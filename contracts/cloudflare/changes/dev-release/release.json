@@ -1,0 +1,67 @@
+{
+ "bodies": {
+  "build": {
+   "branch": "{trigger.branch}",
+   "commit_hash": "{desired.sourceCommit}"
+  },
+  "traffic": {
+   "annotations": {
+    "workers/message": "{idempotencyDigest}"
+   },
+   "strategy": "percentage",
+   "versions": "{desired.versions}"
+  },
+  "upload": {
+   "metadata": {
+    "annotations": {
+     "workers/message": "artifact={desired.artifactDigest}",
+     "workers/tag": "{desired.sourceCommit}"
+    },
+    "bindings": "{desired.bindings}",
+    "compatibility_date": "{desired.compatibilityDate}",
+    "compatibility_flags": "{desired.compatibilityFlags}",
+    "keep_bindings": [
+     "secret_text"
+    ],
+    "main_module": "{artifact.main}"
+   },
+   "modules": "{artifact.modules}"
+  }
+ },
+ "buildCommand": "npm ci --ignore-scripts && npm run build",
+ "deployCommand": "npx wrangler versions upload",
+ "limits": {
+  "buildMs": 1200000,
+  "healthMs": 600000,
+  "observeMs": 300000,
+  "tries": 3
+ },
+ "phases": [
+  "prepared",
+  "build-initiated",
+  "build-completed",
+  "version-uploaded",
+  "version-verified",
+  "traffic-deployed",
+  "deployment-observed",
+  "healthy"
+ ],
+ "protectedWorkers": [
+  "scenographist",
+  "scenographist-preview",
+  "scenographist-production"
+ ],
+ "reads": {
+  "build": "worker.inspect/build",
+  "buildOfVersion": "worker.inspect/build-of-version",
+  "builds": "worker.inspect/builds",
+  "deployments": "worker.inspect/deployments",
+  "triggers": "worker.inspect/triggers",
+  "version": "worker.inspect/version",
+  "versions": "worker.inspect/versions"
+ },
+ "recipes": [
+  "workers-build",
+  "direct-upload"
+ ]
+}
