@@ -392,3 +392,17 @@ test('the committed examples are what the transport does', async () => {
   }
   assert.equal(LIMITS.pages, 10);
 });
+
+test('what belongs to somebody else is left out, and a gap inside one thing is said', async () => {
+  const made = (_s: unknown, _o: string, _f: string, v: unknown) => `ref_${sha256(String(v)).slice(0, 40)}`;
+  const own = (s: any, o: string, f: string, v: unknown) => (v === 'row-2' ? null : made(s, o, f, v));
+  const some = await scripted([ok(rows(1, 3))], { refs: { mint: own } }).run(DNS);
+  assert.deepEqual([said(some), names(some)], [['ok', undefined, undefined, []], ['h1', 'h3']]);
+  assert.equal(JSON.stringify(some).includes('h2'), false);
+  assert.deepEqual(names(await scripted([ok(rows(1, 3))], { refs: { mint: own } }).run(DNS, params(1, { page: { filter: { nameAlias: 'h2' } } }))), []);
+  // An answer about one thing that is not ours is no answer.
+  const one = ok({ uuid: 'row-2', name: 'db' });
+  assert.deepEqual(said(await scripted([one], { refs: { mint: own } }).run(ONE, params(), undefined, scope('aurora', 'production', 'read', { 'target.id': 'db-1' }))), ['failed', 'PROVIDER', false, []]);
+  const gap = await scripted([ok({ uuid: 'row-1', name: 'db' })], { refs: { mint: (s, o, f, v) => ({ refs: made(s, o, f, v) as any, incomplete: true }) } }).run(ONE, params(), undefined, scope('aurora', 'production', 'read', { 'target.id': 'db-1' }));
+  assert.deepEqual([said(gap), (gap as any).data.nameAlias], [['partial', 'PARTIAL', false, ['outside-scope']], 'db']);
+});

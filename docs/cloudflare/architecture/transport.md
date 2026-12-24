@@ -119,7 +119,7 @@ the broker, under one deadline, and says whether every page was whole.
 | --- | --- |
 | `wire.send` | Sends once, to the one reviewed origin. No redirect, no retry of its own. Stops reading at `maxBytes`. Ends the request when `signal` says so, otherwise more than four can be under way. Headers are a plain object with lower-case names |
 | `credentials.lease` | Checks that the grant and its generation still hold. The secret goes to the wire and nowhere else |
-| `refs.mint` | A random reference for a provider identifier. The transport refuses a result with a reference that holds its identifier |
+| `refs.mint` | A random reference for a provider identifier. The transport refuses a result with a reference that holds its identifier. Null means outside the scope: that row is left out without a word. `{ refs, incomplete: true }` makes the result `partial` with the warning `outside-scope` |
 | `supply` | The fields that the projection lists as `supplied` or `beside` |
 | `audit` | Each record is durable before the call returns or its promise resolves. Neither record holds a provider body or an identifier |
 | `writes.claim` | The single-use grant (#84), asked right before the write is sent. Only `true` counts. Without it every write is denied |

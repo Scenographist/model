@@ -45,8 +45,13 @@ export interface TransportOptions {
   readonly templates?: Readonly<Record<string, string>>;
   /** At the last moment before sending. Null when the grant or its generation is gone. */
   readonly credentials: { lease(scope: ResolvedScope, operation: string): Promise<Credential | null> };
-  /** Turns a provider identifier into a reference. The only place where one may go. */
-  readonly refs: { mint(scope: ResolvedScope, operation: string, field: string, value: unknown): string | readonly string[] };
+  /**
+   * Turns a provider identifier into a reference. The only place where one may go.
+   * Null means that the thing is not in this scope: accounts can be shared, so a
+   * list may hold rows of others. Such a row is left out. When a value has parts
+   * and only some are in scope, `incomplete` makes the whole result partial.
+   */
+  readonly refs: { mint(scope: ResolvedScope, operation: string, field: string, value: unknown): string | readonly string[] | null | { readonly refs: readonly string[]; readonly incomplete: true } };
   /** Adds the fields that the projection lists as `supplied`, or as `beside` for a list. */
   readonly supply: { item(scope: ResolvedScope, spec: OperationSpec, projected: JsonObject): JsonObject; beside?(scope: ResolvedScope, spec: OperationSpec, items: readonly JsonObject[]): JsonObject };
   /** Durable before it returns, or before its promise resolves. If either fails or takes too long, there is no answer. */
