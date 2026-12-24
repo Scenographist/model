@@ -5,7 +5,8 @@ in one environment. It answers `inventory.list`, `inventory.search` and
 `inventory.get`.
 
 Everything here is offline and synthetic. No part of it has talked to
-Cloudflare. The scope, policy, audit and transport behind it are test doubles.
+Cloudflare. The scope, policy, audit and transport behind it are test doubles,
+except in the tests on the real transport described below.
 
 ## Use it
 
@@ -20,6 +21,7 @@ Import from `src/cloudflare/inventory/graph/index.ts` only.
 | `buildGraph({scope, declaration, observations})` | The graph itself. Pure |
 | `traverse(graph, from, {direction, kinds, depth})` | A bounded walk |
 | `listOperations(source)` | The catalogue entries for a new kind |
+| `overTransport(options)` | This module's transport port on top of the bounded transport of #82 |
 | `ScopePort`, `PolicyPort`, `AuditPort`, `TransportPort` | What #75, #83, #84 and #82 must provide |
 
 | Tool | Input | Reads the provider |
@@ -130,6 +132,20 @@ in `sources.ts`.
 
 `GET /accounts` is not used. Its description names no permission group, and it
 would list accounts that are not assigned.
+
+## On the bounded transport
+
+The bounded transport (#82) gives projected data only. The readers here need
+the provider's answer, because what may be kept depends on what is assigned.
+`overTransport` puts a memory around the broker's own wire. It holds the last
+answer of one request until the reader has it. Credentials, limits, retries and
+audit stay in the bounded transport. Only reads pass, and no agent gets this
+port. A 404 becomes "not there" here, since every path part is from an assigned
+resource.
+
+`support/integrated.ts` runs a tool on the real transport and the simulator of
+#74. Both are on other branches, so these tests are skipped until those are
+merged. `skipped 1` in the output of this branch is that.
 
 ## Limits
 

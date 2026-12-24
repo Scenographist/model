@@ -186,6 +186,7 @@ export async function collect<T>(ports: CollectorPorts, reading: Reading<T>, dea
         return calls > 1 ? finish('partial', [...reasons, 'LISTING_INCOMPLETE', reason], [...found.values()]) : finish(state, [reason]);
       }
       if (page.partialErrors) reasons.add('PARTIAL_ANSWER');
+      if (page.incomplete) reasons.add('LISTING_INCOMPLETE');
       const items = reading.items(page.result);
       if (items === null) reasons.add('MALFORMED_PAGE');
       for (const item of items ?? []) {
