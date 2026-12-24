@@ -122,10 +122,21 @@ covers the kind, name and content of each module, and does not depend on their
 order or on the multipart boundary. Nothing is run. Names, comments and content
 are not shown or stored. More than 1 MiB is refused.
 
+The wire of #82 carries text. If a byte did not survive that, as in a Wasm
+module, the answer is refused: a digest without it would say `differs`.
+
 ## Examples
 
 `contracts/cloudflare/inventory/worker-map/examples.json` has two successes and
 a refusal. A test compares them with what the tool answers.
+
+## On the bounded transport
+
+`integrated.test.ts` runs every view on the transport of #82 and the simulator
+of #74, in production and in preview, and compares the edges and the active
+version with the simulator's reference. Both are on other branches, so the test
+is skipped here until those are merged. The simulator has no live Pages
+deployment, so `release` is `unknown` there.
 
 ## Limits
 

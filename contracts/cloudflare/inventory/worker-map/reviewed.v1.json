@@ -11,7 +11,7 @@
   },
   {
     "operation": "inventory.read-pages-project/default",
-    "digest": "8332f1ad009fdccd393621a56141adc5cf5f3662d5184a382d5232b4f03467f7",
+    "digest": "5838c964fd6c951f923a31059642bee430294dbde6ef03bd61bd36383f88fd95",
     "risk": {
       "development": "R",
       "preview": "R",
@@ -41,7 +41,7 @@
   },
   {
     "operation": "worker.inspect/deployments",
-    "digest": "b54032a38e1e879e85cec0edb97ad63d3e5ceb5b73a9de86e32116865fce72fd",
+    "digest": "7b95386a921b29d1929473c1e97ef022ebd343d44002bc3b85a43fede1f116a8",
     "risk": {
       "development": "R",
       "preview": "R",
@@ -51,7 +51,7 @@
   },
   {
     "operation": "worker.inspect/pages",
-    "digest": "e631bb3fe1ec4d61e8af7c2defdccbf29f3bcb27e481c3db1fd37b1de33c3359",
+    "digest": "60be5baff4f0b4d6f348d5a02a31b47adcfe22ad7ac32eb9c40ae65dda0c8765",
     "risk": {
       "development": "R",
       "preview": "R",
@@ -61,7 +61,7 @@
   },
   {
     "operation": "worker.inspect/release",
-    "digest": "5d2047d9aa2e26ddd0a6add79cd6a59ca5a5449bf972aae08d15b804965ca8a8",
+    "digest": "6408661b97cbc232b1155c0f47daee81a3045e1ed276975f8a8c444dd2d91309",
     "risk": {
       "development": "R",
       "preview": "R",
@@ -91,7 +91,7 @@
   },
   {
     "operation": "worker.inspect/sourceDigest",
-    "digest": "7bdecd2a2ee89f97d3a5c873291dd2bd42420b21977f5c74f669b4212882f166",
+    "digest": "eb3f49eb71151875a5010fdfbbc13f3e6f0add4d590b97bf7522eb2cca1b2c4e",
     "risk": {
       "development": "S",
       "preview": "S",
@@ -101,7 +101,7 @@
   },
   {
     "operation": "worker.inspect/versions",
-    "digest": "73e0badf8562eaf35b556d126182d89b60df556503e522a54d6dabb69c30fd24",
+    "digest": "57a5098072b46bded36b79028d694d9de5ff431ecb7658e43a7dd2542ba0e674",
     "risk": {
       "development": "R",
       "preview": "R",
@@ -120,8 +120,28 @@
     "reviewedIn": "https://github.com/Scenographist/model/pull/121"
   },
   {
+    "operation": "worker.read-deployments/default",
+    "digest": "55c316f4c913573669e1b1f2b66f484c583b5d93008f8f8181f0cc551e799eb1",
+    "risk": {
+      "development": "R",
+      "preview": "R",
+      "production": "R"
+    },
+    "reviewedIn": "https://github.com/Scenographist/model/pull/121"
+  },
+  {
     "operation": "worker.read-domains/default",
-    "digest": "28dcda6ed9cd69be86409afc50be9c4bc46cbabb13608cf73de7cfd741e15aff",
+    "digest": "af4ea3f81b4f8267dc2261020104644629fe678f49a074bfed85590cb2d4dbc9",
+    "risk": {
+      "development": "R",
+      "preview": "R",
+      "production": "R"
+    },
+    "reviewedIn": "https://github.com/Scenographist/model/pull/121"
+  },
+  {
+    "operation": "worker.read-pages-deployments/default",
+    "digest": "4b1399ad72048a913513ef0cf0500ed4633b7eb48286bc1f09b9d548f67c6f08",
     "risk": {
       "development": "R",
       "preview": "R",
@@ -131,7 +151,7 @@
   },
   {
     "operation": "worker.read-pages-project/default",
-    "digest": "d26d6a13700b4f107bf8b1c24ce07978db4c09148f91830518f85cac30d672a0",
+    "digest": "135fdd7a0a310b12dafdba3be0a0f06e50aa00f785aa4ff3db3d04d0a65d7580",
     "risk": {
       "development": "R",
       "preview": "R",
@@ -172,6 +192,26 @@
   {
     "operation": "worker.read-settings/default",
     "digest": "f43aa17d5187bd790f022c650d1e06ae4ecd900e196e897cb21a1ae3a647cfb4",
+    "risk": {
+      "development": "R",
+      "preview": "R",
+      "production": "R"
+    },
+    "reviewedIn": "https://github.com/Scenographist/model/pull/121"
+  },
+  {
+    "operation": "worker.read-source/default",
+    "digest": "c8f218f8b65cca0e8f8a81aca6cb65d9666520a9aa60c0d586e2f5f607f48800",
+    "risk": {
+      "development": "S",
+      "preview": "S",
+      "production": "S"
+    },
+    "reviewedIn": "https://github.com/Scenographist/model/pull/121"
+  },
+  {
+    "operation": "worker.read-versions/default",
+    "digest": "57d1de121004a2bf0728a78489c58087c2bbc0fbd6f6887e87e8d855e8418037",
     "risk": {
       "development": "R",
       "preview": "R",

@@ -9,7 +9,7 @@ import {
   asArray, asOne, boolAt, type Child, type Children, childrenOf, countAt, type Coverage, heldIn, HEX32, nodeId, type Observation, type ObservedEdge, type ObservedNode, type Reader, SKIP, stringAt,
   type Subject, targetOf, timeAt, WORKERS,
 } from '../graph/index.ts';
-import { BUILDS_READ, DEPLOYMENTS, DOMAINS, PAGES, PAGES_PROJECT, PAGES_PROJECTS, QUEUE_NAMES, ROUTES, SCHEDULES, SETTINGS_READ, SOURCE, VERSIONS } from './operations.ts';
+import { BUILDS_READ, DEPLOYMENTS_READ, DOMAINS, PAGES_PROJECT, PAGES_PROJECTS, PAGES_READ, QUEUE_NAMES, ROUTES, SCHEDULES, SETTINGS_READ, SOURCE_READ, VERSIONS_READ } from './operations.ts';
 import { type SourceSummary, summarizeSource } from './source.ts';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -124,7 +124,7 @@ export async function readSettings(s: Subject): Promise<Settings | { readonly co
 
 export async function readVersions(s: Subject): Promise<Children<Child>> {
   return childrenOf(s, 'worker-version', await s.read({
-    operation: VERSIONS, place: script(s), items: listAt('items'), identity: idOf,
+    operation: VERSIONS_READ, place: script(s), items: listAt('items'), identity: idOf,
     project: (item): Child | null => {
       const id = stringAt(item, 'id', UUID);
       if (id === undefined) return null;
@@ -141,7 +141,7 @@ export async function readVersions(s: Subject): Promise<Children<Child>> {
 export interface Deployment extends Child { readonly createdAt: string | undefined; readonly versions: readonly { readonly id: string; readonly percentage: number }[] }
 export async function readDeployments(s: Subject): Promise<Children<Deployment> & { readonly active: Deployment | null }> {
   const got = childrenOf(s, 'worker-deployment', await s.read({
-    operation: DEPLOYMENTS, place: script(s), items: listAt('deployments'), identity: idOf,
+    operation: DEPLOYMENTS_READ, place: script(s), items: listAt('deployments'), identity: idOf,
     project: (item): Deployment | null => {
       const id = stringAt(item, 'id', UUID);
       const parts = at(item, 'versions');
@@ -244,7 +244,7 @@ const pagesDeployment = (s: Subject, item: unknown): PagesDeployment | null => {
 /** Production and preview share one project. Only this environment's deployments are shown. */
 export async function readPagesDeployments(s: Subject, environment: Environment): Promise<Children<PagesDeployment>> {
   return childrenOf(s, 'pages-deployment', await s.read({
-    operation: PAGES, place: project(s), items: asArray, identity: idOf, project: (item) => (at(item, 'environment') === environment ? pagesDeployment(s, item) : SKIP),
+    operation: PAGES_READ, place: project(s), items: asArray, identity: idOf, project: (item) => (at(item, 'environment') === environment ? pagesDeployment(s, item) : SKIP),
   }));
 }
 
@@ -271,7 +271,7 @@ export async function readPagesProject(s: Subject, environment: 'preview' | 'pro
 /** The source is read, measured and dropped inside the projection. */
 export async function readSource(s: Subject): Promise<{ readonly found: SourceSummary | undefined; readonly coverage: Coverage }> {
   const { items: [found], coverage } = await s.read({
-    operation: SOURCE, place: script(s), items: asOne, single: true, identity: () => 'source',
+    operation: SOURCE_READ, place: script(s), items: asOne, single: true, identity: () => 'source',
     project: (item) => { try { return summarizeSource(item); } catch (error) { if (error instanceof Refusal) return null; throw error; } },
   });
   return { found, coverage };
