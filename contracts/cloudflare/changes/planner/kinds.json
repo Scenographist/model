@@ -73,17 +73,11 @@
    "/databaseRef"
   ],
   "needsRecovery": true,
-  "operations": {
-   "update": {
-    "id": "state.configure/d1-migrations",
-    "method": "POST",
-    "path": "/accounts/{account_id}/d1/database/{database_id}/query",
-    "permission": "D1 Write",
-    "scope": "account"
-   }
-  },
+  "operations": {},
   "resource": "d1",
-  "review": [],
+  "review": [
+   "update"
+  ],
   "settleMs": 60000
  },
  "dns.record": {

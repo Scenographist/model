@@ -176,9 +176,11 @@ test('7. class X needs its switch, its evidence and the class of the catalogue',
   await assert.rejects(planChange(await w.ask('update', 'ref_migrations-main1', history(B), { recoveryRef: proof }), w), refuses('DESTRUCTIVE_DISABLED'));
   w.policyNow = { ...w.policyNow, destructive: true };
   const edit = await planChange(await w.ask('update', 'ref_migrations-main1', history(B), { recoveryRef: proof }), w);
-  assert.equal(edit.risk, 'X');
+  assert.deepEqual([edit.risk, edit.operation, edit.dispatch], ['X', null, 'review-only'], 'only the product\'s own tool applies migrations');
+  await stopped(w, edit, 'REVIEW_ONLY');
+  const drop = await planChange(await w.ask('delete', OTHER, null, { recoveryRef: w.addEvidence('restore-test', OTHER) }), w);
   w.policyNow = { ...w.policyNow, destructive: false };
-  await stopped(w, edit, 'DESTRUCTIVE_DISABLED');
+  await stopped(w, drop, 'DESTRUCTIVE_DISABLED');
   w.policyNow = { ...w.policyNow, destructive: true };
 
   const deletion = await w.ask('delete', OTHER, null, { recoveryRef: w.addEvidence('restore-test', OTHER) });

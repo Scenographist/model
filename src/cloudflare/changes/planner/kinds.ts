@@ -192,13 +192,15 @@ export const KINDS: Readonly<Record<Kind, KindSpec>> = {
     },
     immutable: ['/name', '/jurisdiction', '/locationHint'], defaults: { jurisdiction: null, locationHint: null, readReplication: 'disabled' },
   },
-  /** Which migrations a database has. The planner sees names and digests, never SQL. */
+  /**
+   * Which migrations a database has. The planner sees names and digests, never SQL.
+   * The product's own `operate.ts migrate` applies them, so a person runs it from the packet.
+   */
   'd1.migrations': {
-    ...supervised, resource: 'd1',
+    ...supervised, resource: 'd1', review: ['update'],
     needsRecovery: true, effects: ['DATABASE_SCHEMA'],
     schema: obj({ databaseRef: ref, sourceCommit: gitSha, applied: list(obj({ name: str(MIGRATION, 215), digest: hex64 }), 2000) }),
-    operations: { update: op('state.configure/d1-migrations', 'POST', `${A}/d1/database/{database_id}/query`, 'D1 Write') },
-    immutable: ['/databaseRef'], references: refAt('d1.database', 'databaseRef'), keyed: { '/applied': 'name' }, ordered: ['/applied'],
+    operations: {}, immutable: ['/databaseRef'], references: refAt('d1.database', 'databaseRef'), keyed: { '/applied': 'name' }, ordered: ['/applied'],
     raises: (c) => (/^\/applied\/[^/]+(?:\/|$)/.test(c.path) && c.change !== 'add' ? 'X' : 'R'),
   },
   'r2.bucket': {
