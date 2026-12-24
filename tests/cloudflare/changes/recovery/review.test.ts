@@ -7,7 +7,7 @@ import { sha256 } from '../../../../src/core/digest.ts';
 import { D1, DURABLE_OBJECTS } from '../../../../src/cloudflare/changes/dev-release/testing.ts';
 import { iso } from '../../../../src/cloudflare/changes/planner/index.ts';
 import { look, MAX_TRIES, openCase, releasePromote, settleCase, workerRollback, type RecoveryCase, type Settlement } from '../../../../src/cloudflare/changes/recovery/index.ts';
-import { commitOf, LIMITS, RecoveryWorld, TARGETS } from '../../../../src/cloudflare/changes/recovery/testing.ts';
+import { pack, commitOf, LIMITS, RecoveryWorld, TARGETS } from '../../../../src/cloudflare/changes/recovery/testing.ts';
 import { again, baseline, codes, MINUTE, percentages, promote, release, rollback, run } from './helpers.ts';
 
 const NEXT = [...D1, { name: '0003_third.sql', sha256: sha256('three') }];
@@ -263,4 +263,13 @@ test('15. a crash does not allow a fourth try', async () => {
   assert.deepEqual([d.status, d.code, d.tries.length, w.lab.writes.length], ['failed', 'TOO_MANY_TRIES', 3, 3]);
   assert.equal([...w.cases.docs.values()].some((x) => x.status === 'open' && x.tries.length >= MAX_TRIES), false);
   await assert.rejects(workerRollback(w.input(c, third), w.ctx), { code: 'INVALID' });
+});
+
+test('a version without a runtime does not hide the one of the release', async () => {
+  const w = new RecoveryWorld();
+  const good = await baseline(w);
+  w.upload({ n: 2 });
+  w.lab.addVersion(pack({ n: 1 }), { runtime: {} });
+  const c = await promote(w, 2, good);
+  assert.deepEqual([c.status, c.code], ['open', 'READY']);
 });

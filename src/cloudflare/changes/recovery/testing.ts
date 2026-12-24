@@ -104,7 +104,7 @@ export class RecoveryLab implements Transport {
     if (q.path === `${worker}/versions`) return reply(200, { items: this.versions.slice(0, 100).map((v) => ({ id: v.id, annotations: { 'workers/triggered_by': v.by } })) });
     if (q.path === `${worker}/deployments`) return reply(200, { deployments: this.traffic.length ? [{ id: 'dep', versions: this.traffic, annotations: { 'workers/message': this.#traffic.find((x) => x.at <= this.clock.now())?.mark ?? '' } }] : [] });
     const v = this.versions.find((x) => q.path === `${worker}/versions/${x.id}`);
-    if (v) return reply(200, { id: v.id, annotations: { 'workers/tag': v.pkg.commit, 'workers/message': v.note ?? `artifact=${v.pkg.api.artifactDigest}`, 'workers/triggered_by': v.by }, resources: { script: { etag: v.pkg.api.artifactDigest }, script_runtime: v.runtime, bindings: v.bindings } });
+    if (v) return reply(200, { id: v.id, annotations: { 'workers/tag': v.pkg.commit, 'workers/message': v.note ?? `artifact=${v.pkg.api.artifactDigest}`, 'workers/triggered_by': v.by }, resources: { script: { etag: v.pkg.api.artifactDigest }, ...(Object.keys(v.runtime).length ? { script_runtime: v.runtime } : {}), bindings: v.bindings } });
     if (q.path === project) return reply(200, { name: PROJECT_NAME, canonical_deployment: this.#show(this.site), deployment_configs: { production: { services: this.apiWorker === null ? {} : { API: { service: this.apiWorker, environment: 'production' } } } } });
     const [page, size] = [Number(q.query?.['page']), Number(q.query?.['per_page'])];
     if (q.path === `${project}/deployments`) return size > 25 ? reply(400, null) : reply(200, this.sites.slice((page - 1) * size, page * size).map((s) => this.#show(s)));

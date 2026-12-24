@@ -67,9 +67,13 @@ export class RecoveryAdapter implements Provider, Observer {
     const page = asObject(await this.#wire.call(e.credentialRef, READS.versions, 'GET', `${this.#worker(e)}/versions`, { query: { page: 1, per_page: 100 } }));
     return asArray(page['items']).map(asObject).map((v) => ({ id: segment(asText(v['id'])), secret: (v['annotations'] as JsonObject | undefined)?.['workers/triggered_by'] === 'secret' }));
   }
-  async #facts(e: ServiceEntry, id: string, reachable: readonly { id: string; secret: boolean }[]): Promise<VersionFacts> {
+  async #detail(e: ServiceEntry, id: string): Promise<JsonObject> {
     const d = asObject(await this.#wire.call(e.credentialRef, READS.version, 'GET', `${this.#worker(e)}/versions/${id}`));
     if (d['id'] !== id) throw new Error('unexpected answer');
+    return d;
+  }
+  async #facts(e: ServiceEntry, id: string, reachable: readonly { id: string; secret: boolean }[], detail?: JsonObject): Promise<VersionFacts> {
+    const d = detail ?? await this.#detail(e, id);
     const [resources, notes] = [asObject(d['resources']), asObject(d['annotations'] ?? {})];
     const runtime = asObject(resources['script_runtime']);
     const { bindings, unknown } = readBindings(resources['bindings'], e.resources);
@@ -121,7 +125,10 @@ export class RecoveryAdapter implements Provider, Observer {
     }
     // The newest few: a release goes out soon after its upload.
     for (const v of reachable.slice(0, 5)) {
-      const facts = await this.#facts(e, v.id, reachable);
+      const detail = await this.#detail(e, v.id);
+      // A version without a runtime was not made by a release, so it does not end the search.
+      if (asObject(detail['resources'])['script_runtime'] === undefined) continue;
+      const facts = await this.#facts(e, v.id, reachable, detail);
       if (facts.value['sourceCommit'] === wanted.commit && facts.value['artifactDigest'] === wanted.artifactDigest) return facts;
     }
     return null;
