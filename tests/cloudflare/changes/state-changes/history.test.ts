@@ -63,6 +63,7 @@ test('a changed history has no packet', async () => {
   const cases: [Migration[], string][] = [
     [[m('0001_first.sql', 'edited'), ...FILES.slice(1)], 'MIGRATION_EDITED'], [FILES.slice(1), 'MIGRATION_DELETED'], [[m('0001_other.sql', '0001_first.sql'), ...FILES.slice(1)], 'MIGRATION_RENAMED'],
     [[...APPLIED, m('0001_late.sql')], 'MIGRATION_ORDER'], [[...FILES, m('0004_twin.sql')], 'MIGRATION_NUMBER_DUPLICATE'], [[FILES[1] as Migration, FILES[0] as Migration, FILES[2] as Migration], 'MIGRATION_ORDER'], [[...APPLIED], 'NOTHING_PENDING'],
+    [[...APPLIED, m('0004_fourth.sql'), m('0003_third.sql')], 'MIGRATION_ORDER'], [[...FILES, m('0004_scene_stage.sql')], 'MIGRATION_NUMBER_DUPLICATE'],
   ];
   for (const [files, code] of cases) { const s = await setup(files); await assert.rejects(prepareMigration(s.input, s.ports), refuses(code)); }
 });

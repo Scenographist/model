@@ -19,7 +19,7 @@ test('a call is prepared only for the very resource and value that were approved
   const cases: [string, 'accepted' | 'not-sent', (w: StateWorld) => DispatchRequest][] = [
     ['a creation', 'accepted', create], ['a consumer', 'accepted', consumer], ['a deletion', 'accepted', (w) => request(w, 'state.delete/kv', REFS.kv, null)],
     ['production', 'not-sent', (w) => ({ ...create(w), environment: 'production' })], ['another name', 'not-sent', (w) => create(w, { title: 'other' })],
-    ['a handle that has a resource', 'not-sent', (w) => { w.ids.set(REFS.newKv, { id: 'x', by: 'inventory', fixed: { jurisdiction: null, locationHint: null } }); return create(w); }],
+    ['a handle that has a resource', 'not-sent', (w) => { w.ids.set(REFS.newKv, { id: 'x', by: 'inventory', createdAt: null, fixed: { jurisdiction: null, locationHint: null } }); return create(w); }],
     ['another queue', 'not-sent', (w) => consumer(w, { queueRef: REFS.dead })],
     ['a renamed dead letter queue', 'not-sent', (w) => { w.lab.edit(id(w, REFS.dead), { queue_name: 'renamed' }); return consumer(w); }],
     ['a dead letter queue that is gone', 'not-sent', (w) => { w.lab.drop(id(w, REFS.dead)); return consumer(w); }],
@@ -71,7 +71,7 @@ test('the last look before a deletion needs a full graph, no users and proven em
   const w = new StateWorld();
   const plan = { action: 'delete', target: { ref: REFS.kv, kind: 'kv.namespace' }, dependencies: [] } as unknown as ChangePlan;
   const look = (complete: boolean, refs: string[], empty: boolean | null): Promise<string | null> =>
-    stateGuard(plan, { directory: w.ctx.directory, graph: { dependents: async (r) => ({ complete, refs: r === REFS.kv ? refs : [] }) }, adapter: { empty: async () => empty } as unknown as StateAdapter })();
+    stateGuard(plan, { ...w.ctx,  graph: { dependents: async (r) => ({ complete, refs: r === REFS.kv ? refs : [] }) }, adapter: { empty: async () => empty } as unknown as StateAdapter })();
   assert.deepEqual([await look(true, [], true), await look(false, [], true), await look(true, [REFS.jobs], true), await look(true, [], null), await look(true, [], false)], [null, 'IMPACT_UNKNOWN', 'DEPENDENTS_EXIST', 'CONTENTS_UNKNOWN', 'NOT_EMPTY']);
 });
 

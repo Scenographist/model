@@ -37,13 +37,22 @@ several deletions at once, or anything that reads customers' data.
 
 - **A name is never enough.** A handle stands for a resource only if the inventory
   says so, or if Cloudflare returned its identifier to our own creation. A
-  resource that already has the name stops the change with `NAME_TAKEN`.
+  resource that already has the name stops the change with `NAME_TAKEN`. The
+  identifier of a bucket is its name, so its creation date has to match as well.
 - **One plan, at most one write.** An unclear outcome is looked at, never repeated.
 - **Dead letters keep a home.** A consumer needs a dead letter queue that exists
   and is known, because Cloudflare would silently make a missing one. Circles are
-  refused (`DLQ_LOOP`).
+  refused (`DLQ_LOOP`), and only one consumer change per account is open at a time
+  (`NEIGHBOUR_OPEN`), because two at once could close a circle that neither sees.
+- **Messages stay in development.** The Worker of a consumer has to be a known one
+  of the isolated development environment (`WORKER_NOT_ISOLATED`).
 - **What is unknown is not overwritten.** A paused queue, an unknown dead letter
-  queue or another kind of consumer stops the plan with `UNKNOWN_MANAGED_FIELD`.
+  queue, another kind of consumer or a field this code does not know stops the plan
+  with `UNKNOWN_MANAGED_FIELD`. After a write, such a field leaves the outcome
+  `unknown` instead of done. A value that does not fit its schema makes the
+  resource `inaccessible`, and its text is not stored.
+- **A location is a wish.** Cloudflare may choose another place. The state holds
+  what was asked for. A jurisdiction is different: Cloudflare has to confirm it.
 - **A deletion** needs a resource marked as made for tests, a complete graph with
   no dependents, no content, two people, and a restore test.
 
@@ -69,9 +78,11 @@ await stateCreate({ v: 1, requestId, target: targetRef, resource: 'kv', planRef:
 
 The request was sent, the answer never came, and now something has that name. It
 may be ours. The plan stays `unknown` and its target `inaccessible`. A person
-looks at both in the dashboard and stores a recognition: target, ledger entry and
-the identifier. `recognize` takes it only from a human who is not the actor, only
-while that creation is open, and only if the identifier is the one with that name.
+looks at both in the dashboard and stores a recognition: target, ledger entry,
+identifier and creation date. `recognize` takes it only from a human who is not the
+actor, only while that creation is open, and only if the resource with that name
+has that identifier and date and is what the plan would have made. The decision is
+recorded before anything is bound.
 
 ## Several changes together
 
@@ -83,7 +94,7 @@ receipt comes from the ledger alone:
 | --- | --- | --- |
 | `complete` | Everything is there | Nothing |
 | `partial` | Some changes are made and stay | Plan the rest again, with new approvals |
-| `open` | One outcome is not known yet | Call again. It only looks |
+| `open` | One outcome is not known yet | Call again. It looks at that change, and goes on with the approved rest only once it is done |
 | `failed`, `not-started` | Nothing was made | Plan again |
 
 ## Migrations
@@ -103,14 +114,14 @@ releases, keep the backup, and prepare a new packet.
 
 `workerCompatibility` checks Durable Object classes and bindings. A new class is
 a `migration`: it needs a full deploy, and no earlier version can come back
-after it. A removed or replaced class, or a data binding that points somewhere
-else, is `incompatible`.
+after it. A class that is deleted, renamed, handed over or replaced, or a data
+binding that points somewhere else, is `incompatible`.
 
 ## Recovery
 
 | After | What is possible |
 | --- | --- |
-| A creation | Leave it. Deleting is not offered outside the simulator |
+| A creation | Leave it. The plan names `delete-created` as what recovery would mean, but deleting is not offered outside the simulator |
 | A changed setting | A new plan with the old values and a new approval |
 | A migration | D1 can be restored to a point in time (30 days on the paid plan, 7 on the free one). That overwrites the database in place, so a person decides |
 | A deletion | Only from the backup. Queue messages and KV keys have no history |

@@ -3,7 +3,7 @@
 // has simulated ones. Paths come from handles, never from a request.
 import type { JsonObject } from '../../../core/json-schema.ts';
 import {
-  asArray, asObject, asText, iso, KINDS, refFor, Refused, segment, stateDigest, Wire, type Action, type ApiRequest, type DispatchRequest, type DispatchResult, type Environment, type Kind, type Observer, type Provider, type Snapshot, type Value, type WirePorts,
+  asArray, asObject, asText, iso, KINDS, refFor, Refused, segment, stateDigest, valueProblems, Wire, type Action, type ApiRequest, type DispatchRequest, type DispatchResult, type Environment, type Kind, type Observer, type Provider, type Snapshot, type Value, type WirePorts,
 } from '../planner/index.ts';
 
 export const STATE_KINDS = ['d1.database', 'r2.bucket', 'kv.namespace', 'queue', 'queue.consumer'] as const;
@@ -26,14 +26,21 @@ export interface StateEntry {
   readonly queueRef: string | null;
   readonly credentialRef: string;
 }
-export interface StateDirectory { find(ref: string): Promise<StateEntry | null>; named(kind: StateKind, accountId: string, alias: string): Promise<StateEntry | null> }
+export interface StateDirectory {
+  find(ref: string): Promise<StateEntry | null>;
+  named(kind: StateKind, accountId: string, alias: string): Promise<StateEntry | null>;
+  /** Where a Worker of this account belongs. Null when nobody knows it. */
+  worker(accountId: string, name: string): Promise<{ readonly environment: Environment; readonly isolated: boolean } | null>;
+}
 
 /** Which provider resource a handle is, and who said so. */
 export interface Identity {
   readonly id: string;
   /** `receipt`: Cloudflare answered our own creation with this identifier. */
   readonly by: 'inventory' | 'receipt' | 'person';
-  /** Chosen at creation. Cloudflare does not show them later in the same form. */
+  /** What Cloudflare says about its age. The identifier of a bucket is its name, so only this tells two buckets apart. */
+  readonly createdAt: string | null;
+  /** What was asked for at creation. A location is a wish; Cloudflare may put the resource elsewhere. */
   readonly fixed: { readonly jurisdiction: string | null; readonly locationHint: string | null };
 }
 export interface Identities {
@@ -42,6 +49,8 @@ export interface Identities {
   /** Stored before a creation is sent. */
   begin(ref: string, key: string): Promise<void>;
   begun(ref: string): Promise<string | null>;
+  /** The creation certainly made nothing. */
+  end(ref: string): Promise<void>;
 }
 /** Who uses a resource, from the graph of #85. `complete` is false when a part of the account was not read. */
 export interface Graph { dependents(ref: string): Promise<{ readonly complete: boolean; readonly refs: readonly string[] }> }
@@ -72,6 +81,15 @@ export function variantProblems(kind: Kind, action: Action, value: Value | null)
   if (kind === 'd1.database' && action === 'create' && value?.['readReplication'] === 'auto') return ['REPLICATION_IS_A_SECOND_CHANGE'];
   return [];
 }
+
+/** Everything a consumer or queue may show without being "unknown". A PUT replaces the whole consumer. */
+const CONSUMER_KEYS: ReadonlySet<string> = new Set(['type', 'script', 'script_name', 'dead_letter_queue', 'settings', 'consumer_id', 'queue_id', 'queue_name', 'created_on', 'created_at']);
+const CONSUMER_SETTINGS = { batch_size: '/maxBatchSize', max_retries: '/maxRetries', max_wait_time_ms: '/maxBatchTimeoutSeconds', max_concurrency: null, retry_delay: null } as const;
+const QUEUE_SETTINGS: ReadonlySet<string> = new Set(['delivery_delay', 'delivery_paused', 'message_retention_period']);
+const createdAt = (r: JsonObject): string | null => { const t = r['creation_date'] ?? r['created_at'] ?? r['created_on']; return typeof t === 'string' && t.length <= 40 && !Number.isNaN(Date.parse(t)) ? t : null; };
+
+/** A field that does not fit its schema. A broken rule between good fields is still readable. */
+const unreadable = (kind: StateKind, value: Value): boolean => valueProblems(kind, value).some((p) => !/^\/: [A-Z]/.test(p));
 
 interface Seen { readonly value: Value; readonly unknownFields: readonly string[] }
 
@@ -116,12 +134,18 @@ export class StateAdapter implements Provider, Observer {
     if (found && found[ID_FIELD[e.kind]] !== id) throw new Error('unexpected answer');
     return found;
   }
+  /** The resource of this handle, and not a bucket that someone else made under the same name. */
+  async #own(e: StateEntry, i: Identity): Promise<JsonObject | null> {
+    const r = await this.#byId(e, i.id);
+    return r && (e.kind !== 'r2.bucket' || (i.createdAt !== null && createdAt(r) === i.createdAt)) ? r : null;
+  }
 
   async #seen(e: StateEntry, r: JsonObject, identity: Identity): Promise<Seen> {
     const unknown: string[] = [];
     const { jurisdiction, locationHint } = identity.fixed;
-    // When Cloudflare names a jurisdiction, it must be the one that was asked for.
-    if (typeof r['jurisdiction'] === 'string' && r['jurisdiction'] !== 'default' && r['jurisdiction'] !== jurisdiction) unknown.push('/jurisdiction');
+    // Data that has to stay in one place: silence about it is not a yes.
+    const place = typeof r['jurisdiction'] === 'string' && r['jurisdiction'] !== 'default' ? r['jurisdiction'] : null;
+    if (place !== jurisdiction) unknown.push('/jurisdiction');
     switch (e.kind) {
       case 'd1.database': {
         const mode = r['read_replication'] === undefined || r['read_replication'] === null ? 'disabled' : asObject(r['read_replication'])['mode'];
@@ -133,6 +157,7 @@ export class StateAdapter implements Provider, Observer {
         const s = asObject(r['settings'] ?? {});
         // A paused queue is a state someone chose. No recipe here knows it.
         if (s['delivery_paused'] === true) unknown.push('/deliveryPaused');
+        if (Object.keys(s).some((k) => !QUEUE_SETTINGS.has(k))) unknown.push('/other');
         return { value: { name: asText(r['queue_name']), deliveryDelaySeconds: s['delivery_delay'] ?? 0, messageRetentionSeconds: s['message_retention_period'] ?? 345_600 }, unknownFields: unknown };
       }
       case 'queue.consumer': {
@@ -143,9 +168,13 @@ export class StateAdapter implements Provider, Observer {
         if (r['type'] !== 'worker') unknown.push('/type');
         const wait = Number(s['max_wait_time_ms'] ?? 0);
         if (wait % 1000) unknown.push('/maxBatchTimeoutSeconds');
+        const worker = r['script_name'] ?? r['script'];
+        if (typeof worker !== 'string') unknown.push('/worker');
+        for (const [field, path] of Object.entries(CONSUMER_SETTINGS)) if (path && typeof s[field] !== 'number') unknown.push(path);
+        if (Object.keys(r).some((k) => !CONSUMER_KEYS.has(k)) || Object.keys(s).some((k) => !(k in CONSUMER_SETTINGS))) unknown.push('/other');
         return {
           value: {
-            queueRef: e.queueRef, worker: asText(r['script_name'] ?? r['script'] ?? 'unknown'), deadLetterQueueRef: dlq?.ref ?? e.queueRef, maxRetries: s['max_retries'] ?? 3, maxBatchSize: s['batch_size'] ?? 10,
+            queueRef: e.queueRef, worker: worker ?? 'unknown', deadLetterQueueRef: dlq?.ref ?? e.queueRef, maxRetries: s['max_retries'] ?? 3, maxBatchSize: s['batch_size'] ?? 10,
             maxBatchTimeoutSeconds: Math.floor(wait / 1000), maxConcurrency: s['max_concurrency'] ?? null, retryDelaySeconds: s['retry_delay'] ?? 0,
           }, unknownFields: unknown,
         };
@@ -160,8 +189,13 @@ export class StateAdapter implements Provider, Observer {
     let seen: Seen | null = null;
     let aliasTaken = false;
     if (identity) {
-      const r = await this.#byId(e, identity.id);
-      if (r) { state = 'present'; seen = await this.#seen(e, r, identity); }
+      const r = await this.#own(e, identity);
+      if (r) {
+        seen = await this.#seen(e, r, identity);
+        state = 'present';
+        // Text that does not fit the schema could be anything, so none of it is kept.
+        if (unreadable(e.kind, seen.value)) { state = 'inaccessible'; seen = { value: {}, unknownFields: seen.unknownFields }; }
+      }
     }
     // A queue that does not exist yet has no consumer. One whose creation is open may have.
     const parent = e.kind === 'queue.consumer' ? (await this.#entry(e.queueRef ?? '', 'queue')).ref : null;
@@ -174,19 +208,21 @@ export class StateAdapter implements Provider, Observer {
     }
     const users = await this.#p.graph.dependents(targetRef);
     const body = {
-      targetRef, kind, environment: e.environment, scopeRef: e.scopeRef, alias: e.alias, state, aliasTaken, complete: state !== 'inaccessible' && users.complete, value: seen?.value ?? null, digest: stateDigest(kind, seen?.value ?? null),
+      targetRef, kind, environment: e.environment, scopeRef: e.scopeRef, alias: e.alias, state, aliasTaken, complete: state !== 'inaccessible' && users.complete, value: state === 'present' ? seen?.value ?? null : null, digest: stateDigest(kind, state === 'present' ? seen?.value ?? null : null),
       observedAt: iso(this.#p.clock.now()), isolated: e.isolated, unknownFields: seen?.unknownFields ?? [], dependents: [...users.refs].sort(),
     };
     return { ref: refFor('snap', body), ...body };
   }
 
   /** The resource that has the name of this handle now, for the person who decides whose it is. */
-  async candidate(targetRef: string): Promise<{ readonly id: string; readonly value: Value; readonly createdAt: string | null } | null> {
+  async candidate(targetRef: string, fixed: Identity['fixed'] = NONE): Promise<{ readonly id: string; readonly value: Value; readonly unknownFields: readonly string[]; readonly createdAt: string | null } | null> {
     const e = await this.#entry(targetRef);
     const r = await this.#byName(e);
     if (!r) return null;
-    const created = r['created_at'] ?? r['creation_date'] ?? r['created_on'];
-    return { id: segment(asText(r[ID_FIELD[e.kind]])), value: (await this.#seen(e, r, { id: '', by: 'person', fixed: NONE })).value, createdAt: typeof created === 'string' ? created : null };
+    const { value, unknownFields } = await this.#seen(e, r, { id: '', by: 'person', createdAt: null, fixed });
+    // What is not known is shown as not known, never as the default that stands in for it.
+    const shown = unreadable(e.kind, value) ? {} : Object.fromEntries(Object.entries(value).map(([k, v]) => [k, unknownFields.includes(`/${k}`) ? null : v]));
+    return { id: segment(asText(r[ID_FIELD[e.kind]])), value: shown, unknownFields, createdAt: createdAt(r) };
   }
 
   /** Whether there is nothing in it. Null when nobody can tell. */
@@ -201,20 +237,28 @@ export class StateAdapter implements Provider, Observer {
     return null;
   }
 
-  /** Where the dead letters of a queue go, by handle. Null when it has no consumer. */
+  /** Where the dead letters of a queue go, by handle. Null when they go nowhere. Throws when they go to a queue nobody knows. */
   async deadLetters(queueRef: string): Promise<string | null> {
     const queue = await this.#entry(queueRef, 'queue');
     const c = (await this.#consumers({ ...queue, kind: 'queue.consumer', queueRef }))[0];
     if (!c) return null;
     const name = c['dead_letter_queue'];
-    return typeof name === 'string' && name ? (await this.#p.directory.named('queue', queue.accountId, name))?.ref ?? null : null;
+    if (typeof name !== 'string' || !name) return null;
+    const next = await this.#p.directory.named('queue', queue.accountId, name);
+    if (!next) throw new Error('the dead letters go to an unknown queue');
+    return next.ref;
+  }
+
+  async isolatedWorker(consumerRef: string, name: unknown): Promise<boolean> {
+    const w = await this.#p.directory.worker((await this.#entry(consumerRef, 'queue.consumer')).accountId, String(name));
+    return w?.environment === 'development' && w.isolated;
   }
 
   // --- the one write ---
   async dispatch(q: DispatchRequest): Promise<DispatchResult> {
     let entry: StateEntry | null = null;
     const creates = q.operationId.startsWith('state.create/');
-    return this.#wire.write(q, async () => {
+    const sent = await this.#wire.write(q, async () => {
       entry = await this.#entry(q.targetRef);
       const call = await this.#call(entry, q);
       if (creates) {
@@ -226,9 +270,12 @@ export class StateAdapter implements Provider, Observer {
       if (!creates || !entry) return null;
       const id = segment(asText(asObject(result)[ID_FIELD[entry.kind]]));
       // When this fails the outcome is unknown, and a person has to say whose resource it is.
-      await this.#p.identities.put(entry.ref, { id, by: 'receipt', fixed: { jurisdiction: (q.value?.['jurisdiction'] ?? null) as string | null, locationHint: (q.value?.['locationHint'] ?? null) as string | null } });
+      await this.#p.identities.put(entry.ref, { id, by: 'receipt', createdAt: createdAt(asObject(result)), fixed: { jurisdiction: (q.value?.['jurisdiction'] ?? null) as string | null, locationHint: (q.value?.['locationHint'] ?? null) as string | null } });
       return id;
     });
+    // Refused or never sent, so there is nothing that could be ours. A lost answer throws and never gets here.
+    if (creates && sent.kind !== 'accepted') await this.#p.identities.end(q.targetRef);
+    return sent;
   }
 
   async #call(e: StateEntry, q: DispatchRequest): Promise<Pick<ApiRequest, 'method' | 'path' | 'body'>> {
@@ -238,12 +285,16 @@ export class StateAdapter implements Provider, Observer {
     const base = await this.#base(e);
     if (action === 'delete') {
       if (this.#p.deletion !== 'simulator' || !e.disposable || q.value !== null) throw new Refused('nothing real is deleted');
-      return { method: 'DELETE', path: `${base}/${await this.#id(e.ref)}` };
+      const mine = await this.#p.identities.get(e.ref);
+      if (!mine || !await this.#own(e, mine)) throw new Refused('another resource has this name now');
+      return { method: 'DELETE', path: `${base}/${segment(mine.id)}` };
     }
     const v = q.value;
     if (v === null) throw new Refused('nothing to write');
     const name = e.kind === 'queue.consumer' ? null : v[e.kind === 'kv.namespace' ? 'title' : 'name'];
     if (name !== null && name !== e.alias) throw new Refused('another name');
+    const identity = action === 'create' ? null : await this.#p.identities.get(e.ref);
+    if (identity && !await this.#own(e, identity)) throw new Refused('another resource has this name now');
     const at = action === 'create' ? { method: 'POST' as const, path: base } : { method: KINDS[e.kind].operations.configure?.method ?? 'PATCH', path: `${base}/${await this.#id(e.ref)}` };
     switch (e.kind) {
       case 'd1.database':
@@ -257,6 +308,8 @@ export class StateAdapter implements Provider, Observer {
       }
       case 'queue.consumer': {
         if (v['queueRef'] !== e.queueRef) throw new Refused('another queue');
+        // Messages go to this Worker, so it is as much a target as the queue.
+        if (!await this.isolatedWorker(e.ref, v['worker'])) throw new Refused('not a Worker of the isolated development environment');
         const dlq = await this.#entry(String(v['deadLetterQueueRef']), 'queue');
         // Cloudflare makes a missing dead letter queue by itself. It must be there already, and be the known one.
         const there = await this.#byId(dlq, await this.#id(dlq.ref));

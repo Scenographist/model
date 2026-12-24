@@ -35,14 +35,15 @@ test('each creation and change is one call, and the result is read back', async 
 
 test('every fault of a creation or change ends without a second effect', async () => {
   const faults: readonly [LabFault, string][] = [['timeout-before', 'unknown'], ['timeout-after', 'ok'], ['late', 'unknown'], ['delayed', 'pending'], ['garbage-after', 'unknown'], [{ status: 429 }, 'failed'], [{ status: 403 }, 'failed'], [{ status: 502 }, 'unknown']];
-  for (const [ref, value] of CHANGE) for (const [fault, status] of faults) {
+  for (const [action, list] of [['configure', CHANGE], ['create', CREATE]] as const) for (const [ref, value] of list) for (const [fault, status] of faults) {
     const w = new StateWorld();
     w.lab.faults.push({ fault });
-    const { plan, r } = await run(w, 'configure', ref, value);
-    const seen = fault === 'garbage-after' ? 'ok' : status;
+    const { plan, r } = await run(w, action, ref, value);
+    // A change shows by itself. A creation whose answer was lost does not say whose resource it is.
+    const seen = action === 'create' ? { 'timeout-after': 'unknown', delayed: 'pending' }[String(fault)] ?? status : fault === 'garbage-after' ? 'ok' : status;
     assert.equal(r.status, seen, `${ref} ${JSON.stringify(fault)} ${r.code}`);
     const again = await applyState(plan, w.approve(plan), Q, w.ctx);
-    assert.notEqual(again.code, 'ACCEPTED');
+    assert.ok(['DUPLICATE', 'NO_CHANGE', 'STALE_STATE', 'NAME_TAKEN'].includes(again.code), again.code);
     w.clock.advance(120_000);
     if (r.entryRef) await observe(r.entryRef, plan, w.ctx).catch(() => null);
     assert.ok(w.lab.writes === 1 && w.lab.count() <= 1);
@@ -208,7 +209,7 @@ test('an empty test resource can be deleted in the simulator, once, with two peo
 test('every missing condition of a deletion stops it before the call', async () => {
   const cases: readonly [string, (w: StateWorld) => void, string][] = [
     ['not made for tests', (w) => { const e = w.entries.get(REFS.kv); if (e) w.entries.set(REFS.kv, { ...e, disposable: false }); }, 'NOT_DISPOSABLE'],
-    ['not empty', (w) => { w.lab.drop(String(w.ids.get(REFS.kv)?.id)); const id = w.lab.seed('kv.namespace', { title: 'dev-lab-cache' }, { contents: 1 }); w.ids.set(REFS.kv, { id, by: 'inventory', fixed: { jurisdiction: null, locationHint: null } }); }, 'NOT_EMPTY'],
+    ['not empty', (w) => { w.lab.drop(String(w.ids.get(REFS.kv)?.id)); const id = w.lab.seed('kv.namespace', { title: 'dev-lab-cache' }, { contents: 1 }); w.ids.set(REFS.kv, { id, by: 'inventory', createdAt: null, fixed: { jurisdiction: null, locationHint: null } }); }, 'NOT_EMPTY'],
   ];
   for (const [name, change, code] of cases) {
     const { w, extra } = deletable(REFS.kv);

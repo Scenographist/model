@@ -3,7 +3,7 @@
 import type { ManualClock } from '../../../core/clock.ts';
 import { isPlainObject, type JsonObject } from '../../../core/json-schema.ts';
 import { catalogueOf, iso, type Action, type ApiAnswer, type ApiRequest, type ChangePlan, type ChangeRequest, type Desired, type Kind, type SendContext, type Snapshot, type Transport, type Value } from '../planner/index.ts';
-import { ACTOR, PROJECT, SCOPE, World } from '../planner/testing.ts';
+import { ACTOR, MemoryLocks, PROJECT, SCOPE, World } from '../planner/testing.ts';
 import { compileCatalog } from '../../architecture/catalog/index.ts';
 import { StateAdapter, type Identity, type StateEntry, type StateKind, type StatePorts } from './adapter.ts';
 import type { Recognition, StateContext } from './changes.ts';
@@ -27,6 +27,8 @@ export class StateLab implements Transport {
   #items: Item[] = [];
   #late: { at: number; run: () => void }[] = [];
   #n = 0;
+  /** Cloudflare says something else about the next creation than what was asked. */
+  answerWith: JsonObject | null = null;
   constructor(clock: ManualClock) { this.clock = clock; }
 
   get writes(): number { return this.log.filter((l) => l.method !== 'GET').length; }
@@ -37,7 +39,7 @@ export class StateLab implements Transport {
   /** Puts something there without a call, as the inventory's past or as someone else. */
   seed(kind: StateKind, body: JsonObject, o: { parent?: string; contents?: number; at?: number } = {}): string {
     const id = kind === 'r2.bucket' ? String(body['name']) : `${kind.replace('.', '-')}-${String(++this.#n).padStart(4, '0')}`;
-    this.#items.push({ at: o.at ?? this.clock.now(), kind, parent: o.parent ?? null, id, contents: o.contents ?? 0, body: { ...body, [ID[kind]]: id, created_at: iso(this.clock.now()) } });
+    this.#items.push({ at: o.at ?? this.clock.now(), kind, parent: o.parent ?? null, id, contents: o.contents ?? 0, body: { ...body, [ID[kind]]: id, [kind === 'r2.bucket' ? 'creation_date' : 'created_at']: iso(this.clock.now()) } });
     return id;
   }
   drop(id: string): void { this.#items = this.#items.filter((i) => i.id !== id); }
@@ -77,6 +79,10 @@ export class StateLab implements Transport {
     if (w.inside) return reply(200, Array.from({ length: Math.min(one.contents, 10) }, () => ({ name: 'private-name' })));
     return reply(200, w.kind === 'd1.database' ? { ...one.body, num_tables: one.contents } : one.body);
   }
+  #makeDeadLetters(kind: StateKind, body: JsonObject): void {
+    const dlq = body['dead_letter_queue'];
+    if (kind === 'queue.consumer' && typeof dlq === 'string' && !this.#items.some((i) => i.kind === 'queue' && i.body['queue_name'] === dlq)) this.seed('queue', { queue_name: dlq, settings: {} });
+  }
   #write(q: ApiRequest, delay: number, reply: (s: number, r: unknown) => ApiAnswer): ApiAnswer {
     const w = this.#where(q.path);
     const body = q.body ?? {};
@@ -85,9 +91,8 @@ export class StateLab implements Transport {
     if (q.method === 'POST' && w.id === null) {
       if (siblings.some((i) => i.body[NAME[w.kind]] === body[NAME[w.kind]]) || (w.kind === 'queue.consumer' && siblings.length)) return reply(409, null);
       // Cloudflare makes a dead letter queue that does not exist. Nothing here may ever get that far.
-      const dlq = body['dead_letter_queue'];
-      if (w.kind === 'queue.consumer' && !this.#items.some((i) => i.kind === 'queue' && i.body['queue_name'] === dlq)) this.seed('queue', { queue_name: String(dlq), settings: {} });
-      const id = this.seed(w.kind, w.kind === 'r2.bucket' ? { name: body['name'], storage_class: body['storageClass'], location: body['locationHint'] ?? null } : body, { at: this.clock.now() + delay, ...(w.parent ? { parent: w.parent } : {}) });
+      this.#makeDeadLetters(w.kind, body);
+      const id = this.seed(w.kind, w.kind === 'r2.bucket' ? { name: body['name'], storage_class: body['storageClass'], location: body['locationHint'] ?? null } : { ...body, ...this.answerWith }, { at: this.clock.now() + delay, ...(w.parent ? { parent: w.parent } : {}) });
       this.effects.push({ method: q.method, kind: w.kind, id });
       return reply(200, this.#items.find((i) => i.id === id)?.body);
     }
@@ -95,8 +100,11 @@ export class StateLab implements Transport {
     if (!one) return reply(404, null);
     this.effects.push({ method: q.method, kind: w.kind, id: one.id });
     if (q.method === 'DELETE') { this.drop(one.id); return reply(200, null); }
+    this.#makeDeadLetters(w.kind, body);
     const edit = (): void => {
       const old = one.body['settings'];
+      // A PUT keeps nothing but the identity.
+      if (q.method === 'PUT') { one.body = { ...body, [ID[w.kind]]: one.id, created_at: one.body['created_at'] ?? null }; return; }
       one.body = { ...one.body, ...body, ...(q.method === 'PATCH' && isPlainObject(old) && isPlainObject(body['settings']) ? { settings: { ...old, ...body['settings'] } } : {}) };
     };
     if (delay) this.#late.push({ at: this.clock.now() + delay, run: edit }); else edit();
@@ -121,6 +129,8 @@ export class StateWorld {
   readonly ids = new Map<string, Identity>();
   readonly begun = new Map<string, string>();
   readonly users = new Map<string, readonly string[]>();
+  readonly locks = new MemoryLocks();
+  readonly workers = new Map<string, { environment: 'development' | 'production'; isolated: boolean }>([['dev-lab', { environment: 'development', isolated: true }], ['app-production', { environment: 'production', isolated: false }]]);
   readonly recognitionDocs = new Map<string, Recognition>();
   graphComplete = true;
   /** Breaks the next save of an identity. */
@@ -134,7 +144,7 @@ export class StateWorld {
     const add = (ref: string, kind: StateKind, alias: string, body: JsonObject | null, more: Partial<StateEntry> & { contents?: number } = {}): void => {
       const { contents, ...rest } = more;
       this.entries.set(ref, { ref, kind, alias, environment: 'development', scopeRef: SCOPE, accountId: ACCOUNT, isolated: true, disposable: false, queueRef: null, credentialRef: 'ref_credential-dev-00001', ...rest });
-      if (body) this.ids.set(ref, { id: this.lab.seed(kind, body, { ...(contents === undefined ? {} : { contents }), ...(rest.queueRef ? { parent: this.ids.get(rest.queueRef)?.id ?? '' } : {}) }), by: 'inventory', fixed });
+      if (body) this.ids.set(ref, { id: this.lab.seed(kind, body, { ...(contents === undefined ? {} : { contents }), ...(rest.queueRef ? { parent: this.ids.get(rest.queueRef)?.id ?? '' } : {}) }), by: 'inventory', createdAt: iso(this.clock.now()), fixed });
     };
     add(REFS.db, 'd1.database', 'dev-lab-db', { name: 'dev-lab-db', read_replication: { mode: 'disabled' } }, { contents: 12 });
     add(REFS.newDb, 'd1.database', 'dev-lab-extra', null);
@@ -154,9 +164,9 @@ export class StateWorld {
     const ports = {
       clock: this.clock, transport: this.lab, requestId: '00000000-0000-4000-8000-000000000001', deletion: 'simulator' as const,
       credentials: { resolve: (ref: string) => (ref === 'ref_credential-dev-00001' ? { ref, secret: SECRET } : null) },
-      directory: { find: async (ref: string) => this.entries.get(ref) ?? null, named: async (kind: StateKind, accountId: string, alias: string) => [...this.entries.values()].find((e) => e.kind === kind && e.accountId === accountId && e.alias === alias) ?? null },
+      directory: { find: async (ref: string) => this.entries.get(ref) ?? null, named: async (kind: StateKind, accountId: string, alias: string) => [...this.entries.values()].find((e) => e.kind === kind && e.accountId === accountId && e.alias === alias) ?? null, worker: async (_account: string, name: string) => this.workers.get(name) ?? null },
       identities: {
-        get: async (ref: string) => this.ids.get(ref) ?? null, begin: async (ref: string, key: string) => { this.begun.set(ref, key); }, begun: async (ref: string) => this.begun.get(ref) ?? null,
+        get: async (ref: string) => this.ids.get(ref) ?? null, begin: async (ref: string, key: string) => { this.begun.set(ref, key); }, begun: async (ref: string) => this.begun.get(ref) ?? null, end: async (ref: string) => { this.begun.delete(ref); },
         put: async (ref: string, i: Identity) => { if (this.failIdentity) { this.failIdentity = false; throw new Error('synthetic store failure'); } this.ids.set(ref, i); },
       },
       graph: { dependents: async (ref: string) => ({ complete: this.graphComplete, refs: this.users.get(ref) ?? [] }) },
@@ -166,7 +176,7 @@ export class StateWorld {
     const mine = (ref: string): boolean => this.entries.has(ref);
     this.ctx = {
       clock: this.clock, ledger: w.ledger, approvals: w.approvals, catalogue: w.catalogue, policy: w.policy, prices: w.prices, desired: w.desired, evidence: w.evidence, plans: w.plans, projectRef: PROJECT, actorRef: ACTOR,
-      ownership: { claims: (ref) => this.#owned(ref) }, observer: this.adapter, provider: this.adapter, adapter: this.adapter, directory: ports.directory, identities: ports.identities, graph: ports.graph,
+      ownership: { claims: (ref) => this.#owned(ref) }, observer: this.adapter, provider: this.adapter, adapter: this.adapter, directory: ports.directory, identities: ports.identities, graph: ports.graph, locks: this.locks,
       snapshots: { get: w.snapshots.get, latest: async (ref) => (mine(ref) ? this.adapter.read(ref, (this.entries.get(ref) as StateEntry).kind) : null) },
       recognitions: { get: async (ref) => this.recognitionDocs.get(ref) ?? null },
     };
@@ -187,9 +197,10 @@ export class StateWorld {
     return { action, kind, targetRef: ref, desiredRef: this.world.want(kind, value, extra), snapshotRef: s.ref, ownerRef: (await this.ctx.ownership.claims(ref)).claims[0]?.ref ?? '' };
   }
   approve(plan: ChangePlan): string { return this.world.approve(plan); }
+  createdAt(id: string): string | null { const b = [...['d1.database', 'r2.bucket', 'kv.namespace', 'queue', 'queue.consumer'] as const].flatMap((k) => this.lab.items(k)).find((x) => Object.values(ID).some((f) => x[f] === id)); return (b?.['creation_date'] ?? b?.['created_at'] ?? null) as string | null; }
   recognize(targetRef: string, entryRef: string, resourceId: string, change: Partial<Recognition> = {}): string {
     const ref = `ref_recognition-${String(this.recognitionDocs.size + 1).padStart(6, '0')}`;
-    this.recognitionDocs.set(ref, { targetRef, entryRef, resourceId, principalRef: 'ref_person-reviewer01', principalKind: 'human', at: iso(this.clock.now()), ...change });
+    this.recognitionDocs.set(ref, { targetRef, entryRef, resourceId, resourceCreatedAt: this.createdAt(resourceId), principalRef: 'ref_person-reviewer01', principalKind: 'human', at: iso(this.clock.now()), ...change });
     return ref;
   }
 }

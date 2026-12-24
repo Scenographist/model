@@ -50,7 +50,7 @@ export function compareClasses(base: readonly unknown[], candidate: readonly unk
 }
 
 export interface ClassBinding { readonly name: string; readonly className: string; readonly worker: string; readonly storage: 'sqlite' | 'kv' }
-export interface WorkerShape { readonly classes: readonly unknown[]; readonly bindings: readonly Binding[]; readonly classBindings: readonly ClassBinding[] }
+export interface WorkerShape { /** Its own name, to tell its classes from those of others. */ readonly name?: string; readonly classes: readonly unknown[]; readonly bindings: readonly Binding[]; readonly classBindings: readonly ClassBinding[] }
 export interface Compatibility {
   /** `migration`: only a full deploy can do it, no earlier version can come back, and it has its own approval. */
   readonly status: 'compatible' | 'migration' | 'incompatible';
@@ -75,6 +75,10 @@ export function workerCompatibility(live: WorkerShape, next: WorkerShape): Compa
     else if (n.ref !== b.ref && HOLDS_DATA.has(b.type)) findings.push('DATA_LEFT_BEHIND');
   }
   const added = next.classes.length > live.classes.length;
+  // A new entry may only make classes. Deleting, renaming or handing one over moves or destroys what it stores.
+  if (next.classes.slice(live.classes.length).some((e) => !isPlainObject(e) || Object.entries(e).some(([k, v]) => k !== 'tag' && !(k === 'new_classes' || k === 'new_sqlite_classes' || (Array.isArray(v) && !v.length))))) findings.push('CLASS_MOVED_OR_DELETED');
+  const made = new Set(next.classes.flatMap((e) => (isPlainObject(e) ? [e['new_classes'], e['new_sqlite_classes'], ...(Array.isArray(e['renamed_classes']) ? e['renamed_classes'].map((r) => (isPlainObject(r) ? [r['to']] : [])) : [])] : [])).flat());
+  if (next.name !== undefined && next.classBindings.some((b) => b.worker === next.name && !made.has(b.className))) findings.push('CLASS_NOT_CREATED');
   const codes = [...new Set(findings)].sort();
   if (codes.length) return { status: 'incompatible', findings: codes, blocksRollback: true };
   return added ? { status: 'migration', findings: ['DURABLE_OBJECT_MIGRATION'], blocksRollback: true } : { status: 'compatible', findings: [], blocksRollback: false };
@@ -141,7 +145,11 @@ export async function prepareMigration(input: MigrationInput, ports: MigrationPo
   const applied = await history(input.databaseRef, ports);
   const { findings, additions } = compareD1(applied, input.files);
   const numbers = input.files.map((f) => numberOf(f.name));
-  for (const name of additions) if (!HISTORIC_DUPLICATES.includes(name) && numbers.filter((n) => n === numberOf(name)).length > 1) findings.push({ code: 'MIGRATION_NUMBER_DUPLICATE', field: name });
+  // One pair in the product's past shares a number. That very pair may, and nothing else.
+  const pair = canonicalJson(input.files.filter((f) => HISTORIC_DUPLICATES.some((h) => numberOf(h) === numberOf(f.name))).map((f) => f.name).sort()) === canonicalJson([...HISTORIC_DUPLICATES].sort());
+  for (const name of additions) if (!(pair && HISTORIC_DUPLICATES.includes(name)) && numbers.filter((n) => n === numberOf(name)).length > 1) findings.push({ code: 'MIGRATION_NUMBER_DUPLICATE', field: name });
+  // Wrangler runs them by number, so the packet has to list them that way.
+  additions.forEach((name, i) => { const [n, last] = [numberOf(name), numberOf(additions[i - 1] ?? '')]; if (n !== null && last !== null && n < last) findings.push({ code: 'MIGRATION_ORDER', field: name }); });
   if (findings.length) throw new Refusal(findings[0]?.code ?? 'MIGRATION_ORDER', findings.map((f) => `${f.code}: ${/^\d{1,9}_[A-Za-z0-9_.-]{1,200}\.sql$/.test(f.field) ? f.field : 'a file'}`));
   // What is applied must be the start of what the commit has, in the same order.
   if (applied.some((m, i) => input.files[i]?.name !== m.name)) throw new Refusal('MIGRATION_ORDER', 'the database has these migrations in another order');
