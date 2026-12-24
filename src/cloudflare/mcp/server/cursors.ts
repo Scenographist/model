@@ -6,15 +6,15 @@ const MAX = 256, TTL_MS = 5 * 60_000;
 
 export class CursorStore {
   readonly #clock: Clock;
-  readonly #id: (kind: string) => string;
+  readonly #id: () => string;
   readonly #held = new Map<string, CursorScope & { value: string; expiresAt: number }>();
-  constructor(clock: Clock, id: (kind: string) => string) { this.#clock = clock; this.#id = id; }
+  constructor(clock: Clock, id: () => string) { this.#clock = clock; this.#id = id; }
 
   issue(scope: CursorScope, value: string): string {
     const now = this.#clock.now();
     for (const [k, v] of this.#held) if (v.expiresAt <= now) this.#held.delete(k);
     if (this.#held.size >= MAX) this.#held.delete(this.#held.keys().next().value!);
-    const handle = this.#id('cur');
+    const handle = this.#id();
     this.#held.set(handle, { ...scope, value, expiresAt: now + TTL_MS });
     return handle;
   }

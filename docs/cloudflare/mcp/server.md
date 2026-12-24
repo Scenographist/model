@@ -8,7 +8,7 @@ Issue #94. A local MCP server that offers a short list of typed Cloudflare opera
 node src/cloudflare/mcp/server/main.ts --profile fixture-stage
 ```
 
-The two profiles, `fixture-stage` and `fixture-gallery`, are separate tenants. The server reads and writes MCP messages on standard input and output. It exits with status 2 if the arguments differ from the line above, or if its environment holds a Cloudflare credential.
+The two profiles, `fixture-stage` and `fixture-gallery`, are separate projects. The server reads and writes MCP messages on standard input and output. It exits with status 2 if the arguments differ from the line above, or if its environment holds a Cloudflare credential.
 
 ## What happens to a call
 
@@ -16,7 +16,7 @@ The two profiles, `fixture-stage` and `fixture-gallery`, are separate tenants. T
 2. The call counts against the budget: 120 calls a minute, 8 provider calls at once.
 3. The tool must be registered and offered to this session. Hidden and unknown names get the same answer.
 4. The input must fit a closed schema. Text that looks like a credential is refused and not repeated.
-5. Policy decides on this operation and this target. Listing the tool earlier has no influence.
+5. Policy decides on this operation, its variant and this target. Listing the tool earlier has no influence.
 6. The decision is stored. If that fails, nothing is sent.
 7. The session and policy are checked once more, then the broker is called with a deadline.
 8. The session and policy are checked again. The answer is cleaned, checked against its schema and recorded. An answer that does not fit is dropped whole.
@@ -28,13 +28,13 @@ A read that times out may be retried. An operation that may have changed somethi
 A read (`inventory_list`), shortened:
 
 ```json
-{ "v": 1, "requestId": "…", "status": "ok", "data": { "items": [] }, "evidenceRefs": ["evd_…"], "observedAt": "2026-01-01T00:00:00Z", "warnings": ["simulated"], "auditId": "aud_…" }
+{ "v": 1, "requestId": "…", "status": "ok", "data": { "items": [] }, "evidenceRefs": ["ref_…"], "observedAt": "2026-01-01T00:00:00.000Z", "warnings": ["simulated"], "auditId": "ref_…" }
 ```
 
-The same tool with a target of the other tenant:
+The same tool with a target of the other project:
 
 ```json
-{ "v": 1, "requestId": "…", "status": "denied", "evidenceRefs": [], "observedAt": "2026-01-01T00:00:00.000Z", "warnings": [], "auditId": "aud_…", "error": { "code": "DENIED", "retryable": false } }
+{ "v": 1, "requestId": "…", "status": "denied", "evidenceRefs": [], "observedAt": "2026-01-01T00:00:00.000Z", "warnings": [], "auditId": "ref_…", "error": { "code": "DENIED", "retryable": false } }
 ```
 
 `contracts/cloudflare/mcp/server/transcript.json` holds a whole conversation.
@@ -50,6 +50,7 @@ The same tool with a target of the other tenant:
 - `structuredContent` holds the result. `content` repeats it as JSON text for clients that read only text.
 - Dots in operation names become underscores in tool names, because some model APIs refuse dots.
 - A cancelled request gets no answer. Its audit record is still closed.
+- Several clients drop a tool whose input schema has a choice at the top. So a tool with variants announces one plain object, and the exact variant is checked here.
 - Resources, prompts, sampling, elicitation and tasks are not offered.
 
 ## Ports for other issues
@@ -58,12 +59,16 @@ All are in `src/cloudflare/mcp/server/contract.ts`.
 
 | Port | Owner | Now |
 | --- | --- | --- |
-| `BrokerPort.call(envelope, session, signal)` | #72 | Fixture |
-| `Operation` list | #73 | Fixture, five operations |
+| `BrokerPort.call(envelope, session, signal)` | #72 | Fixture. Same call and result as `cf/boundary` at `662b60d` |
+| `Operation` list | #73 | Fixture, five tools. `fromCatalog` reads a catalogue of `cf/catalog` at `06ca14b` |
 | `SessionPort` and the profile | #75 | Two fixed fixture profiles |
-| `PolicyPort.authorize(session, operation, target)` | #83 | Fixture |
+| `PolicyPort.authorize(session, action)` | #83 | Fixture |
 | `AuditPort.decide` and `finish` | #84 | Fixture, in memory |
 | `EffectPort.submit` | #100 | Not connected |
+
+Each error code belongs to one status, as in #73: `INVALID`, `DENIED` and `STALE` are `denied`; `UNAVAILABLE`, `THROTTLED` and `TIMEOUT` are `unavailable`; `PROVIDER` is `failed`; `UNKNOWN` is `unknown`. Warnings on a refused input name the rule and the field, such as `input-range-page-limit`.
+
+The broker decides again and keeps its own record. Its audit reference is in `evidenceRefs`; `auditId` is the decision made here.
 
 `compileRegistry` refuses operations with free-form inputs such as `url`, `sql`, `script`, `token` or `accountId`, names such as `execute`, and strings or lists without a limit. A profile pins the digest of the reviewed operations, so a changed description or schema stops the start.
 

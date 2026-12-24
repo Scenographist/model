@@ -7,9 +7,9 @@
  */
 import { digestJson } from '../../../core/digest.ts';
 import { canonicalJson, isPlainObject, type JsonObject } from '../../../core/json-schema.ts';
-import { hasEffect, type Operation, type Result } from './contract.ts';
+import { hasEffect, type Result } from './contract.ts';
 import type { Gateway } from './gateway.ts';
-import { wireName } from './registry.ts';
+import type { Tool } from './registry.ts';
 import { cleanText } from './text.ts';
 
 export const MODERN_VERSIONS = ['2026-07-28'] as const;
@@ -27,9 +27,7 @@ export interface ServerOptions { readonly gateway: Gateway; readonly send: Send;
 
 class RpcError extends Error { readonly code: number; readonly data: JsonObject | undefined; constructor(code: number, message: string, data?: JsonObject) { super(message); this.code = code; this.data = data; } }
 
-export function toolOf(op: Operation, output: JsonObject): JsonObject {
-  return { name: wireName(op.name), title: op.title, description: op.description, inputSchema: op.input, outputSchema: output, annotations: { readOnlyHint: !hasEffect(op.risk), destructiveHint: op.risk === 'X' } };
-}
+export const toolOf = (t: Tool): JsonObject => ({ ...t.wire, annotations: { readOnlyHint: !hasEffect(t.risk), destructiveHint: t.risk === 'X' } });
 /** `content` repeats the result as JSON text for clients that do not read `structuredContent`. */
 export const toolResult = (r: Result): JsonObject => ({
   content: [{ type: 'text', text: canonicalJson(r) }], structuredContent: r,
@@ -134,7 +132,7 @@ export class McpServer {
     return { protocolVersion: version, capabilities: { tools: { listChanged: true } }, serverInfo: SERVER_INFO, instructions: INSTRUCTIONS };
   }
 
-  #tools(): JsonObject[] { return this.#gateway.discover().map((op) => toolOf(op, this.#gateway.registry.output(op))); }
+  #tools(): JsonObject[] { return this.#gateway.discover().map(toolOf); }
   #digest(): string { return digestJson(this.#tools()); }
   /** A page position is a digest of the list and the offset, so a cursor for an older list matches nothing. */
   #list(p: JsonObject): JsonObject {

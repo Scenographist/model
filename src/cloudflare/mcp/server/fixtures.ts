@@ -5,70 +5,66 @@
  */
 import { randomBytes } from 'node:crypto';
 import { digestJson } from '../../../core/digest.ts';
-import type { Schema } from '../../../core/json-schema.ts';
 import { ManualClock, type Clock } from '../../../core/clock.ts';
-import { inputSchema, label, ref, utc, type AuditPort, type BrokerPort, type BrokerReply, type Decision, type DecisionRecord, type EffectPort, type Envelope, type Operation, type OutcomeRecord, type PolicyPort, type SessionPort, type TrustedSession } from './contract.ts';
+import { ALIAS, DIGEST, inputSchema, int, JOB, list, object, oneOf, outputSchema, REF, text, UTC, type Action, type AuditPort, type BrokerPort, type Decision, type DecisionRecord, type EffectPort, type Envelope, type Operation, type OutcomeRecord, type PolicyPort, type Result, type SessionPort, type TrustedSession } from './contract.ts';
 import { Gateway, type Limits } from './gateway.ts';
 import { compileRegistry, type Registry } from './registry.ts';
 
-const resource: Schema = {
-  type: 'object', additionalProperties: false, required: ['ref', 'kind', 'nameAlias', 'environment', 'observedAt', 'source', 'relations'],
-  properties: {
-    ref, kind: { enum: ['worker', 'd1', 'r2', 'queue', 'ai-gateway'] }, nameAlias: label(), environment: label(32), revision: label(80), observedAt: utc, source: { const: 'fixture' },
-    relations: { type: 'array', maxItems: 32, items: { type: 'object', additionalProperties: false, required: ['kind', 'to'], properties: { kind: { enum: ['binds', 'produces', 'consumes'] }, to: ref } } },
-  },
-};
-const kinds: Schema = { type: 'array', minItems: 1, maxItems: 5, uniqueItems: true, items: { enum: ['worker', 'd1', 'r2', 'queue', 'ai-gateway'] } };
+const ENVIRONMENT = oneOf('development', 'preview', 'production');
+const resource = object({ ref: REF, kind: oneOf('zone', 'worker', 'd1', 'r2', 'queue', 'ai-gateway'), nameAlias: ALIAS, environment: ENVIRONMENT, revision: ALIAS, observedAt: UTC, source: { const: 'fixture' }, relations: list(REF, 100, { uniqueItems: true }) }, ['revision']);
+const common = { windowHours: null, deadlineMs: 15_000 } as const;
+const listing = (kind: string, description: string): Operation['variants'][number] => ({ ...common, name: kind, description, risk: 'R', input: inputSchema({ properties: { kind: { const: kind } }, paged: true, filter: { nameAlias: ALIAS } }), output: outputSchema(object({ items: list(resource, 100) }), true) });
 
 export const FIXTURE_OPERATIONS: readonly Operation[] = [
-  { name: 'inventory.list', title: 'List project resources', description: 'Lists the resources of one project, a page at a time.', risk: 'R', input: inputSchema({ kinds }, [], { paged: true }), data: { type: 'object', additionalProperties: false, required: ['items'], properties: { items: { type: 'array', maxItems: 100, items: resource } } } },
-  { name: 'worker.inspect', title: 'Inspect a Worker', description: 'Shows the deployed version and binding names of one Worker. Never shows code or secret values.', risk: 'R', input: inputSchema(), data: { type: 'object', additionalProperties: false, required: ['resource', 'compatibilityDate', 'bindings', 'note'], properties: { resource, compatibilityDate: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' }, bindings: { type: 'array', maxItems: 64, items: { type: 'object', additionalProperties: false, required: ['name', 'kind'], properties: { name: label(), kind: label(32) } } }, note: { type: 'string', maxLength: 500 } } } },
-  { name: 'change.plan', title: 'Plan a preview change', description: 'Compares a desired preview setting with the observed one. Changes nothing.', risk: 'L', input: inputSchema({ setting: { enum: ['smart-placement', 'observability'] }, enabled: { type: 'boolean' } }, ['setting', 'enabled']), data: { type: 'object', additionalProperties: false, required: ['ref', 'beforeDigest', 'desiredDigest', 'risks', 'approval'], properties: { ref, beforeDigest: { type: 'string', pattern: '^[0-9a-f]{64}$' }, desiredDigest: { type: 'string', pattern: '^[0-9a-f]{64}$' }, risks: { type: 'array', maxItems: 8, items: label() }, approval: { const: 'human' } } } },
-  { name: 'preview.toggle', title: 'Change a preview setting', description: 'Applies a planned setting to an isolated preview. Runs as a job.', risk: 'D', input: inputSchema({ plan: ref }, ['plan']), data: { type: 'object', additionalProperties: false, required: ['ref', 'state'], properties: { ref, state: { enum: ['queued', 'reserved', 'sent', 'verifying', 'done', 'failed', 'unknown', 'cancelled-before-send'] } } } },
-  { name: 'logs.summary', title: 'Summarize errors', description: 'Counts error classes in one period. Holds no message text.', risk: 'S', input: inputSchema({}, [], { window: true }), data: { type: 'object', additionalProperties: false, required: ['classes'], properties: { classes: { type: 'array', maxItems: 32, items: { type: 'object', additionalProperties: false, required: ['name', 'count'], properties: { name: label(), count: { type: 'integer', minimum: 0 } } } } } } },
+  { name: 'inventory.list', discriminator: 'kind', variants: [listing('all', 'List every resource of this project.'), listing('worker', 'List the Workers of this project.')] },
+  { name: 'worker.inspect', discriminator: null, variants: [{ ...common, name: 'default', description: 'Show the compatibility date and binding names of one Worker. Never shows code or secret values.', risk: 'R', input: inputSchema(), output: outputSchema(object({ resource, compatibilityDate: text('^\\d{4}-\\d{2}-\\d{2}$', 10), bindings: list(object({ name: ALIAS, kind: ALIAS }), 64), note: { type: 'string', maxLength: 500 } })) }] },
+  { name: 'change.plan', discriminator: null, variants: [{ ...common, name: 'default', description: 'Compare a desired preview setting with the observed one. It changes nothing.', risk: 'L', input: inputSchema({ properties: { setting: oneOf('smart-placement', 'observability'), enabled: { type: 'boolean' } } }), output: outputSchema(object({ ref: REF, beforeDigest: DIGEST, afterDigest: DIGEST, preconditions: list(ALIAS, 8), risk: { const: 'D' } })) }] },
+  { name: 'preview.toggle', discriminator: null, variants: [{ ...common, name: 'default', description: 'Apply a planned setting to an isolated development Worker. It runs as a job.', risk: 'D', input: inputSchema({ properties: { planRef: REF } }), output: outputSchema(JOB) }] },
+  { name: 'logs.summary', discriminator: null, variants: [{ ...common, name: 'default', description: 'Count error classes in one period. It returns no message text.', risk: 'S', windowHours: 24, input: inputSchema({ windowed: true }), output: outputSchema(object({ classes: list(object({ name: ALIAS, count: int(0, 1_000_000_000) }), 32) })) }] },
 ];
 /** The digest of the list above as it was reviewed. A changed description or schema no longer starts. */
-export const FIXTURE_REGISTRY_DIGEST = '5f5daaf4864e2307c0e725254dd3f0f46b1c792b41184ed9d0a9190c4cd211a5';
+export const FIXTURE_REGISTRY_DIGEST = '957985d0c952284137bdecf5c385db36cfda435b875f8cceb23c4d85217286b5';
 
-export interface Profile { readonly name: string; readonly kind: 'fixture'; readonly tenant: string; readonly project: string; readonly environment: string; readonly actor: string; readonly offered: readonly string[] }
+export interface Profile { readonly name: string; readonly kind: 'fixture'; readonly project: string; readonly environment: TrustedSession['environment']; readonly subject: string; readonly offered: readonly string[] }
+/** Two projects that must never see each other. */
 export const PROFILES: Readonly<Record<string, Profile>> = {
-  'fixture-stage': { name: 'fixture-stage', kind: 'fixture', tenant: 'tenant-stage', project: 'stage', environment: 'preview', actor: 'agent-stage', offered: ['inventory.list', 'worker.inspect', 'change.plan', 'logs.summary'] },
-  'fixture-gallery': { name: 'fixture-gallery', kind: 'fixture', tenant: 'tenant-gallery', project: 'gallery', environment: 'preview', actor: 'agent-gallery', offered: ['inventory.list', 'worker.inspect'] },
+  'fixture-stage': { name: 'fixture-stage', kind: 'fixture', project: 'stage', environment: 'development', subject: 'agent-stage', offered: ['inventory.list', 'worker.inspect', 'change.plan', 'logs.summary'] },
+  'fixture-gallery': { name: 'fixture-gallery', kind: 'fixture', project: 'gallery', environment: 'development', subject: 'agent-gallery', offered: ['inventory.list', 'worker.inspect'] },
 };
-const id = (kind: string, name: string): string => `${kind}_${digestJson(name).slice(0, 24)}`;
-export const TARGETS = {
-  stage: id('prj', 'stage'), gallery: id('prj', 'gallery'), stageApi: id('res', 'stage-api'), galleryApi: id('res', 'gallery-api'), plan: id('pln', 'stage-plan'),
-} as const;
-const OWNERS: Readonly<Record<string, string>> = { [TARGETS.stage]: 'tenant-stage', [TARGETS.stageApi]: 'tenant-stage', [TARGETS.gallery]: 'tenant-gallery', [TARGETS.galleryApi]: 'tenant-gallery' };
+export const refOf = (name: string): string => `ref_${digestJson(['fixture', name]).slice(0, 32)}`;
+export const TARGETS = { stage: refOf('stage'), gallery: refOf('gallery'), stageApi: refOf('stage-api'), galleryApi: refOf('gallery-api'), plan: refOf('stage-plan') } as const;
+const OWNERS: Readonly<Record<string, string>> = { [TARGETS.stage]: 'stage', [TARGETS.stageApi]: 'stage', [TARGETS.gallery]: 'gallery', [TARGETS.galleryApi]: 'gallery' };
 
-const T = '2026-01-01T00:00:00Z';
-const item = (kind: string, nameAlias: string, relations: { kind: string; to: string }[] = []): Record<string, unknown> => ({ ref: id('res', nameAlias), kind, nameAlias, environment: 'preview', observedAt: T, source: 'fixture', relations });
+const T = '2026-01-01T00:00:00.000Z';
+const item = (kind: string, nameAlias: string, relations: readonly string[] = []): Record<string, unknown> => ({ ref: refOf(nameAlias), kind, nameAlias, environment: 'development', observedAt: T, source: 'fixture', relations: relations.map(refOf) });
 const WORLD: Readonly<Record<string, readonly Record<string, unknown>[]>> = {
-  'tenant-stage': [item('ai-gateway', 'stage-ai'), item('worker', 'stage-api', [{ kind: 'binds', to: id('res', 'stage-db') }, { kind: 'produces', to: id('res', 'stage-jobs') }]), item('d1', 'stage-db'), item('r2', 'stage-files'), item('queue', 'stage-jobs')],
-  'tenant-gallery': [item('worker', 'gallery-api', [{ kind: 'binds', to: id('res', 'gallery-db') }]), item('d1', 'gallery-db')],
+  stage: [item('ai-gateway', 'stage-ai'), item('worker', 'stage-api', ['stage-db', 'stage-jobs']), item('d1', 'stage-db'), item('r2', 'stage-files'), item('queue', 'stage-jobs')],
+  gallery: [item('worker', 'gallery-api', ['gallery-db']), item('d1', 'gallery-db')],
 };
 
 export class FixtureBroker implements BrokerPort {
   readonly calls: { envelope: Envelope; session: TrustedSession }[] = [];
   /** Replaces the next answers, for fault tests. */
   override: ((e: Envelope, s: TrustedSession, signal: AbortSignal) => Promise<unknown>) | null = null;
-  async call(e: Envelope, s: TrustedSession, signal: AbortSignal): Promise<BrokerReply> {
+  async call(e: Envelope, s: TrustedSession, signal: AbortSignal): Promise<Result> {
     this.calls.push({ envelope: e, session: s });
-    if (this.override) return await this.override(e, s, signal) as BrokerReply;
-    const own = WORLD[s.tenant] ?? [], base = { evidenceRefs: [id('evd', `${s.tenant}-${e.operation}`)], observedAt: T, warnings: ['simulated'] };
-    if (e.operation === 'inventory.list') {
-      const wanted = e.input['kinds'] as readonly string[] | undefined, all = own.filter((r) => !wanted || wanted.includes(String(r['kind'])));
-      const from = Number(e.input['cursor'] ?? 0), end = from + Number(e.input['limit'] ?? 25);
-      return { ...base, status: 'ok', data: { items: all.slice(from, end) }, ...(end < all.length ? { next: String(end) } : {}) };
+    if (this.override) return await this.override(e, s, signal) as Result;
+    const { input } = e, own = WORLD[s.project] ?? [];
+    const base = { v: 1, requestId: String(input['requestId']), evidenceRefs: [refOf(`evidence ${s.project} ${e.tool}`)], observedAt: T, warnings: ['simulated'], auditId: refOf(`broker audit ${String(input['requestId'])}`) } as const;
+    const no = (status: 'denied' | 'unavailable', code: 'DENIED' | 'UNAVAILABLE'): Result => ({ ...base, evidenceRefs: [], status, error: { code, retryable: false } });
+    if (e.tool === 'inventory.list') {
+      const page = (input['page'] ?? {}) as { limit?: number; cursor?: string; filter?: { nameAlias?: string } };
+      const all = own.filter((r) => (input['kind'] === 'all' || r['kind'] === input['kind']) && (!page.filter?.nameAlias || r['nameAlias'] === page.filter.nameAlias));
+      const from = Number(page.cursor?.slice(4) ?? 0), end = from + (page.limit ?? 25);
+      return { ...base, status: 'ok', data: { items: all.slice(from, end) }, ...(end < all.length ? { next: `cur_${String(end).padStart(16, '0')}` } : {}) };
     }
-    if (e.operation === 'worker.inspect') {
-      const r = own.find((x) => x['ref'] === e.input['target'] && x['kind'] === 'worker');
-      if (!r) return { ...base, status: 'failed', error: { code: 'INVALID', retryable: false } };
-      return { ...base, status: 'ok', data: { resource: r, compatibilityDate: '2025-10-01', bindings: [{ name: 'DB', kind: 'd1' }], note: 'Synthetic Worker for tests.' } };
+    if (e.tool === 'worker.inspect') {
+      const resource = own.find((x) => x['ref'] === input['target'] && x['kind'] === 'worker');
+      return resource ? { ...base, status: 'ok', data: { resource, compatibilityDate: '2025-10-01', bindings: [{ name: 'DB', kind: 'd1' }], note: 'Synthetic Worker for tests.' } } : no('denied', 'DENIED');
     }
-    if (e.operation === 'change.plan') return { ...base, status: 'ok', data: { ref: TARGETS.plan, beforeDigest: digestJson('before'), desiredDigest: digestJson([e.input['setting'], e.input['enabled']]), risks: ['preview only'], approval: 'human' } };
+    if (e.tool === 'change.plan') return { ...base, status: 'ok', data: { ref: TARGETS.plan, beforeDigest: digestJson('before'), afterDigest: digestJson([input['setting'], input['enabled']]), preconditions: ['state-unchanged'], risk: 'D' } };
     // Telemetry is not connected in the fixture. That is reported, not shown as zero errors.
-    return { ...base, status: 'unavailable', error: { code: 'UNAVAILABLE', retryable: false } };
+    return no('unavailable', 'UNAVAILABLE');
   }
 }
 
@@ -76,17 +72,17 @@ export class FixturePolicy implements PolicyPort {
   offered: Set<string>;
   revision = 1;
   /** Replaces the next decisions, for fault tests. */
-  override: ((s: TrustedSession, op: Operation, target: string) => Decision | Promise<Decision>) | null = null;
-  asked = 0;
+  override: ((s: TrustedSession, a: Action) => Decision | Promise<Decision>) | null = null;
+  readonly asked: Action[] = [];
   readonly #watchers = new Set<() => void>();
   constructor(offered: Iterable<string>) { this.offered = new Set(offered); }
   epoch(): string { return `fixture-${this.revision}`; }
-  offers(_s: TrustedSession, op: Operation): boolean { return this.offered.has(op.name); }
-  authorize(s: TrustedSession, op: Operation, target: string): Decision | Promise<Decision> {
-    this.asked++;
-    if (this.override) return this.override(s, op, target);
-    if (OWNERS[target] !== s.tenant) return { effect: 'deny', reason: 'target-out-of-scope' };
-    if (op.risk === 'H' || op.risk === 'X') return { effect: 'needs-approval', reason: 'human-approval' };
+  offers(_s: TrustedSession, tool: string): boolean { return this.offered.has(tool); }
+  authorize(s: TrustedSession, a: Action): Decision | Promise<Decision> {
+    this.asked.push(a);
+    if (this.override) return this.override(s, a);
+    if (OWNERS[a.target] !== s.project) return { effect: 'deny', reason: 'target-out-of-scope' };
+    if (a.risk === 'H' || a.risk === 'X') return { effect: 'needs-approval', reason: 'human-approval' };
     return { effect: 'allow', reason: 'fixture-grant' };
   }
   set(offered: Iterable<string>): void { this.offered = new Set(offered); this.revision++; for (const f of this.#watchers) f(); }
@@ -100,7 +96,7 @@ export class FixtureAudit implements AuditPort {
   fail: 'decide' | 'finish' | null = null;
   decide(r: DecisionRecord): string {
     if (this.fail === 'decide') throw new Error('disk full');
-    const { at: _at, ...stable } = r, auditId = `aud_${digestJson(stable).slice(0, 32)}`;
+    const { at: _at, ...stable } = r, auditId = `ref_${digestJson(stable).slice(0, 32)}`;
     this.decisions.set(auditId, r);
     return auditId;
   }
@@ -112,17 +108,17 @@ export class FixtureAudit implements AuditPort {
 
 export class FixtureSession implements SessionPort {
   value: TrustedSession | null;
-  constructor(p: Profile, clock: Clock) { this.value = { id: `ses-${p.name}`, actor: p.actor, tenant: p.tenant, project: p.project, environment: p.environment, expiresAt: clock.now() + 8 * 3_600_000 }; }
+  constructor(p: Profile, clock: Clock) { this.value = { subject: p.subject, project: p.project, environment: p.environment, policyRevision: 'policy-1', credentialGeneration: 0, expiresAt: clock.now() + 8 * 3_600_000 }; }
   current(): TrustedSession | null { return this.value; }
 }
 
 export interface World { clock: Clock; registry: Registry; session: FixtureSession; policy: FixturePolicy; broker: FixtureBroker; audit: FixtureAudit; gateway: Gateway }
-export function fixtureWorld<C extends Clock = ManualClock>(o: { profile?: string; clock?: C; limits?: Partial<Limits>; offered?: readonly string[]; effects?: EffectPort; newId?: (kind: string) => string } = {}): World & { clock: C } {
+export function fixtureWorld<C extends Clock = ManualClock>(o: { profile?: string; clock?: C; limits?: Partial<Limits>; offered?: readonly string[]; effects?: EffectPort; newId?: () => string } = {}): World & { clock: C } {
   const p = PROFILES[o.profile ?? 'fixture-stage']!, clock = (o.clock ?? new ManualClock()) as C, registry = compileRegistry(FIXTURE_OPERATIONS, FIXTURE_REGISTRY_DIGEST);
   const session = new FixtureSession(p, clock), policy = new FixturePolicy(o.offered ?? p.offered), broker = new FixtureBroker(), audit = new FixtureAudit();
   let n = 0;
-  const newId = o.newId ?? ((kind: string): string => `${kind}_${digestJson(['fixture', n++]).slice(0, 32)}`);
+  const newId = o.newId ?? ((): string => digestJson(['id', n++]).slice(0, 32));
   const gateway = new Gateway({ registry, session, policy, broker, audit, clock, newId, ...(o.limits ? { limits: o.limits } : {}), ...(o.effects ? { effects: o.effects } : {}) });
   return { clock, registry, session, policy, broker, audit, gateway };
 }
-export const randomId = (kind: string): string => `${kind}_${randomBytes(16).toString('hex')}`;
+export const randomId = (): string => randomBytes(16).toString('hex');

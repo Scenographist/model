@@ -9,7 +9,7 @@ import { McpServer } from '../../../../src/cloudflare/mcp/server/protocol.ts';
 
 type Any = Record<string, any>;
 const M = 'io.modelcontextprotocol/', meta = { [`${M}protocolVersion`]: '2026-07-28', [`${M}clientCapabilities`]: {} };
-const args = (n: number, o: object = {}): object => ({ v: 1, requestId: `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`, target: TARGETS.stage, ...o });
+const args = (n: number, o: object = {}): object => ({ v: 1, requestId: `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`, target: TARGETS.stage, kind: 'all', ...o });
 const init = (version = '2025-11-25', id: number | string = 'i'): JsonObject => ({ jsonrpc: '2.0', id, method: 'initialize', params: { protocolVersion: version, capabilities: {}, clientInfo: { name: 'test', version: '1' } } });
 const tick = async (): Promise<void> => { for (let i = 0; i < 30; i++) await Promise.resolve(); };
 
@@ -96,7 +96,7 @@ test('a cancelled request gets no answer, and late or unknown cancels are ignore
   await call;
   assert.equal(signal?.aborted, true);
   assert.equal(s.sent.length, 0);
-  assert.equal([...s.audit.outcomes.values()][0]?.status, 'failed', 'the record is still closed');
+  assert.equal([...s.audit.outcomes.values()][0]?.status, 'unavailable', 'the record is still closed');
   for (const params of [{ requestId: 7 }, { requestId: 99 }, {}, undefined]) assert.equal(await s.ask({ jsonrpc: '2.0', method: 'notifications/cancelled', ...(params ? { params } : {}) }), undefined);
   s.broker.override = null;
   assert.equal((await s.modern(7, 'tools/call', { name: 'inventory_list', arguments: args(2) }))?.['result'].isError, false);
