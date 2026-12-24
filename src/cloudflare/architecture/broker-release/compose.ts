@@ -4,14 +4,17 @@ import type { Clock } from '../../../core/clock.ts';
 import { digestJson } from '../../../core/digest.ts';
 import type { JsonObject } from '../../../core/json-schema.ts';
 import { Refusal } from '../../../core/refusal.ts';
-import { type BrokerPort, type BrokerResult, type Envelope, readEnvelope, requestIdOf, SessionIssuer, type TrustedSession } from '../boundary/port.ts';
+import { type BrokerPort, type Envelope, readEnvelope, requestIdOf, SessionIssuer, type TrustedSession } from '../boundary/port.ts';
 import { type Catalog, checkResult, type ErrorCode, type OperationSpec, type ResolvedCall, resolveCall, type Result, type Status } from '../catalog/index.ts';
-import { BoundedTransport, type ResolvedScope, type TransportOptions, type Wire } from '../transport/index.ts';
+import { type AuditIntent, BoundedTransport, type ResolvedScope, type TransportOptions, type Wire } from '../transport/index.ts';
 import { type Activation, isActivation } from './activation.ts';
 import type { Installation } from './installation.ts';
 
 export type WireSource = { readonly kind: 'simulated'; readonly wire: Wire } | { readonly kind: 'provider'; readonly wire: Wire; readonly activation: Activation };
-export interface DeploymentPorts extends Pick<TransportOptions, 'templates' | 'credentials' | 'refs' | 'supply' | 'audit' | 'writes' | 'random' | 'newId'> {
+/** `refused` is there when nothing was or will be sent. */
+export interface DeploymentIntent extends AuditIntent { readonly refused?: ErrorCode }
+export interface DeploymentPorts extends Pick<TransportOptions, 'templates' | 'credentials' | 'refs' | 'supply' | 'writes' | 'random' | 'newId'> {
+  readonly audit: { begin(intent: DeploymentIntent): void | Promise<void>; end: TransportOptions['audit']['end'] };
   readonly clock: Clock;
   readonly catalog: Catalog;
   readonly source: WireSource;
@@ -43,7 +46,7 @@ export class Deployment implements BrokerPort {
     this.#transport = new BoundedTransport({ ...ports, wire: source.wire, concurrency: configuration.concurrency });
   }
 
-  async call(envelope: Envelope, session: TrustedSession, signal: AbortSignal): Promise<BrokerResult> {
+  async call(envelope: Envelope, session: TrustedSession, signal: AbortSignal): Promise<Result> {
     const requestId = requestIdOf(envelope) ?? readEnvelope(envelope).requestId;
     const active = this.#installation.active;
     // An upgrade or a rollback ends everything that was opened before it.
@@ -82,18 +85,18 @@ export class Deployment implements BrokerPort {
   }
 
   #auditId(): string { return `ref_${this.#ports.newId()}`; }
-  #answer(requestId: string, auditId: string, status: Status, code: ErrorCode, warnings: readonly string[] = []): BrokerResult {
-    return { v: 1, requestId, status, evidenceRefs: [], observedAt: new Date(this.#ports.clock.now()).toISOString(), warnings, auditId, error: { code, retryable: false } } as BrokerResult;
+  #answer(requestId: string, auditId: string, status: Status, code: ErrorCode, warnings: readonly string[] = []): Result {
+    return { v: 1, requestId, status, evidenceRefs: [], observedAt: new Date(this.#ports.clock.now()).toISOString(), warnings, auditId, error: { code, retryable: false } } as Result;
   }
   /** Denials are in the same trail as calls, with no attempt. */
-  async #refuse(requestId: string, session: TrustedSession | null, operation: string | null, status: 'denied' | 'unavailable', code: ErrorCode): Promise<BrokerResult> {
+  async #refuse(requestId: string, session: TrustedSession | null, operation: string | null, status: 'denied' | 'unavailable', code: ErrorCode): Promise<Result> {
     const auditId = this.#auditId();
     return (await this.#record(auditId, requestId, session, operation ?? 'unknown', status, code)) ? this.#answer(requestId, auditId, status, code) : this.#answer(requestId, auditId, 'unavailable', 'UNAVAILABLE', ['audit-unavailable']);
   }
   async #record(auditId: string, requestId: string, session: TrustedSession | null, operation: string, status: Status, code: ErrorCode | null): Promise<boolean> {
     const at = this.#ports.clock.now(), { project, active } = this.#installation, { audit } = this.#ports;
     try {
-      await audit.begin(Object.freeze({ auditId, operation, requestId, tenant: project, subject: session?.subject ?? 'unknown', environment: active!.configuration.environment, policyRevision: session?.policyRevision ?? 'unknown', inputDigest: digestJson({ requestId, operation }), at }));
+      await audit.begin(Object.freeze({ auditId, operation, requestId, tenant: project, subject: session?.subject ?? 'unknown', environment: active!.configuration.environment, policyRevision: session?.policyRevision ?? 'unknown', inputDigest: digestJson({ requestId, operation }), at, ...(code === null ? {} : { refused: code }) }));
       await audit.end(auditId, Object.freeze({ status, code, attempts: [], resultDigest: null, at }));
       return true;
     } catch { return false; }

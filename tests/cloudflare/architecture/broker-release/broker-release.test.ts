@@ -245,3 +245,16 @@ test('the proposal and the checklist can be read, and the proposal activates not
   assert.throws(() => activate({ host: proposal.host, release: r } as any), /HOST_UNDECIDED/);
   assert.ok(read('activation-checklist.v1.json').items.every((i: any) => i.proof.length > 10));
 });
+
+test('starting a deployment and passing a call through it cost little', async () => {
+  const sim = newSim(), config = { cacheMs: 60_000 };
+  const from = performance.now();
+  for (let n = 0; n < 50; n++) deploy(sim, 'aurora', { config });
+  const start = (performance.now() - from) / 50, d = deploy(sim, 'aurora', { config }), began = performance.now();
+  for (let n = 1; n <= 200; n++) assert.equal((await d.call('dns.records', d.input(n))).status, 'ok');
+  const each = (performance.now() - began) / 200;
+  assert.equal(sim.attempts.length, 1);
+  // Generous, so that a busy machine does not fail it. The document has the numbers seen.
+  assert.ok(start < 50 && each < 25, `${start.toFixed(2)} ms to start, ${each.toFixed(2)} ms a call`);
+  if (process.env['SHOW_COST']) console.log(`cost: ${start.toFixed(2)} ms to start, ${each.toFixed(2)} ms a cached call`);
+});
