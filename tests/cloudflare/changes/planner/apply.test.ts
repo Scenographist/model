@@ -57,7 +57,8 @@ test('a plan for another operation or target, or an unknown one, is denied, audi
 
 test('the catalogue takes the entry as the planner\'s own operation', () => {
   const known = catalogueOf(compileCatalog([{ schema: FRAGMENT_SCHEMA, domain: 'test', issue: 97, seed: false, extends: [], operations: [spec] }], { ungated: true }));
-  assert.deepEqual([known.operation('state.configure/queue', 'development')?.active, known.operation('state.configure/queue', 'development')?.riskFloor], [true, 'H']);
+  assert.deepEqual([known.operation('state.configure/queue', 'development')?.active, known.operation('state.configure/queue', 'development')?.riskFloor], [true, 'D']);
+  assert.equal(known.operation('state.configure/queue', 'production')?.riskFloor, 'H');
   assert.throws(() => applySpec({ kind: 'd1.migrations', action: 'update', discriminator: 'resource', description: 'x', template: null, params: {}, evidence }), /no such operation/);
 });
 

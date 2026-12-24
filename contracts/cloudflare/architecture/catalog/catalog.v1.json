@@ -1,5 +1,5 @@
 {
-  "digest": "dcb1ac102bf7dd1cccd027df6dda15f0279c7b8121fb51064289254c91c262f5",
+  "digest": "0bfbd9fbbd3407e05d73382282618082dce6a95a262ff5567ab6e4d14d26f221",
   "fragments": [
     {
       "domain": "change-seed",
@@ -261,7 +261,7 @@
         "timestamps"
       ],
       "budget": {
-        "calls": 3,
+        "calls": 30,
         "deadlineMs": 15000,
         "rateClass": "workers-read",
         "responseBytes": 1048576
@@ -291,8 +291,9 @@
       "outputSchemaSha256": "bf8ffdb3d8c2fb63b99aa99f56165d86427b00ec09fd7d6daab09247bdf88666",
       "paging": {
         "codec": "single",
-        "maxPages": 1,
+        "maxPages": 10,
         "pageSize": 100,
+        "sizeParam": null,
         "stableId": "/id"
       },
       "permissions": {
@@ -433,6 +434,7 @@
         "codec": "page",
         "maxPages": 10,
         "pageSize": 50,
+        "sizeParam": "per_page",
         "stableId": "/id"
       },
       "permissions": {
@@ -713,6 +715,7 @@
         "codec": "page",
         "maxPages": 10,
         "pageSize": 100,
+        "sizeParam": "per_page",
         "stableId": "/id"
       },
       "permissions": {
@@ -797,7 +800,7 @@
       "windowHours": null
     }
   ],
-  "reviewedDigest": "323ce1e1e4d77762803af33bc61825bd8a07d5dc01fe74764999acb0f8542a19",
+  "reviewedDigest": "7662c11e474d63d4cd7b16af756d4e45b6e7c506fa6271d1315fb610ad5cd159",
   "schema": "sceno.model.cloudflare.catalog/v1",
   "tools": [
     {

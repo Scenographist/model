@@ -16,7 +16,8 @@ export const SCOPE_VALUES = [
   /** From an approved plan that the ledger holds, never from the request. */
   'plan.desired', 'plan.artifact',
 ] as const;
-export type ScopeValue = (typeof SCOPE_VALUES)[number];
+/** `request.enum.<field>` is a required field of the request whose schema lists every value it can have. */
+export type ScopeValue = (typeof SCOPE_VALUES)[number] | `request.enum.${string}`;
 
 /** A fixed request body that was reviewed. Only its blanks are filled in, from the scope. */
 export interface Body { readonly templateId: string; readonly templateSha256: string; readonly values: Readonly<Record<string, ScopeValue>> }
@@ -24,8 +25,11 @@ export interface Body { readonly templateId: string; readonly templateSha256: st
 export type Provider =
   /** Computed in the broker, or put together from the operations in `uses`. */
   | { readonly kind: 'local' }
-  /** Reads or changes the broker's own job records. Nothing is sent. */
-  | { readonly kind: 'journal' }
+  /**
+   * Reads or changes the broker's own job records. Nothing is sent. The policy
+   * engine must also ask for whatever the job itself needs.
+   */
+  | { readonly kind: 'journal'; readonly riskFrom: 'job' }
   | {
     readonly kind: 'rest';
     readonly method: (typeof METHODS)[number];
@@ -73,7 +77,7 @@ export interface OperationSpec {
   readonly outputSchema: Schema;
   /** The only provider fields that may leave the adapter. `supplied` is added by the broker. */
   readonly projection: {
-    /** JSON pointer to the list in the provider's response, or null for a single object. */
+    /** JSON pointer to the list inside `result` (REST) or `data` (GraphQL), or null for a single object. */
     readonly collection: string | null;
     readonly fields: readonly { readonly from: string; readonly to: string; readonly transform: (typeof TRANSFORMS)[number] }[];
     readonly supplied: readonly string[];
@@ -92,7 +96,16 @@ export interface OperationSpec {
   readonly impacts: readonly (typeof IMPACTS)[number][];
   readonly risk: Readonly<Record<Environment, Risk>>;
   readonly approval: Readonly<Record<Environment, Approval>>;
-  readonly paging: { readonly codec: (typeof CODECS)[number]; readonly maxPages: number; readonly pageSize: number; readonly stableId: string } | null;
+  readonly paging: {
+    /** `cursor` reads result_info.cursor or result_info.cursors.after, `page_token` reads result_info.next_page_token, and `single` has everything in one answer. */
+    readonly codec: (typeof CODECS)[number];
+    readonly maxPages: number;
+    readonly pageSize: number;
+    /** JSON pointer inside an item to what identifies it. */
+    readonly stableId: string;
+    /** What the provider calls the page size. Null for `single`, and for a route that has no such parameter. */
+    readonly sizeParam: 'per_page' | 'limit' | null;
+  } | null;
   readonly windowHours: number | null;
   readonly retries: { readonly max: number; readonly on: readonly ErrorCode[] };
   readonly idempotency: 'local-digest' | 'safe-read' | 'single-use-ledger';
@@ -119,14 +132,21 @@ export interface Fragment {
 
 export const operationId = (o: Pick<OperationSpec, 'tool' | 'variant'>): string => `${o.tool}/${o.variant}`;
 
-/** Routes that a development grant may write to. Every other write needs a person: an unknown route is not a safe one. */
+/**
+ * Routes that a development grant may write to. Every other write needs a
+ * person: an unknown route is not a safe one. A whole-script upload is left out,
+ * because it can also carry migrations and secret bindings.
+ */
 const DEVELOPMENT_WRITES = [
-  /^\/accounts\/\{account_id\}\/workers\/scripts\/\{[a-z_]+\}(\/(versions|deployments))?$/,
-  /^\/accounts\/\{account_id\}\/(d1\/database|r2\/buckets|storage\/kv\/namespaces|queues)$/,
-  /^\/accounts\/\{account_id\}\/pages\/projects\/\{[a-z_]+\}\/deployments$/,
+  /^POST \/accounts\/\{account_id\}\/workers\/scripts\/\{[a-z_]+\}\/(versions|deployments)$/,
+  /^POST \/accounts\/\{account_id\}\/builds\/triggers\/\{[a-z_]+\}\/builds$/,
+  /^POST \/accounts\/\{account_id\}\/(d1\/database|r2\/buckets|storage\/kv\/namespaces|queues)$/,
+  /^(PUT|PATCH) \/accounts\/\{account_id\}\/queues\/\{[a-z_]+\}$/,
+  /^POST \/accounts\/\{account_id\}\/queues\/\{[a-z_]+\}\/consumers$/,
+  /^POST \/accounts\/\{account_id\}\/pages\/projects\/\{[a-z_]+\}\/deployments$/,
 ];
 /** POST routes that can be a read, if the body is a reviewed template. Never an ordinary read. */
-const POST_READS = [/^\/accounts\/\{account_id\}\/d1\/database\/\{[a-z_]+\}\/query$/];
+const POST_READS = [/^\/accounts\/\{account_id\}\/d1\/database\/\{[a-z_]+\}\/query$/, /^\/accounts\/\{account_id\}\/workers\/observability\/telemetry\/query$/];
 export const isPostRead = (p: Provider): boolean => p.kind === 'rest' && p.method === 'POST' && p.body !== null && POST_READS.some((x) => x.test(p.path));
 
 /** The lowest risk an operation can have, whatever its author says. What it uses is added by the compiler. */
@@ -134,7 +154,7 @@ export function riskFloor(o: Pick<OperationSpec, 'effect' | 'impacts' | 'provide
   const p = o.provider;
   if (o.effect === 'delete' || (p.kind === 'rest' && p.method === 'DELETE')) return 'X';
   if (p.kind === 'journal') return 'R'; // the job that it is about has its own risk
-  if (o.effect === 'write') return environment === 'development' && !o.impacts.length && (p.kind !== 'rest' || DEVELOPMENT_WRITES.some((x) => x.test(p.path))) ? 'D' : 'H';
+  if (o.effect === 'write') return environment === 'development' && !o.impacts.length && (p.kind !== 'rest' || DEVELOPMENT_WRITES.some((x) => x.test(`${p.method} ${p.path}`))) ? 'D' : 'H';
   if (p.kind === 'local') return 'L';
   // Some reads need a grant that could also write, or send a body. That is not an ordinary read.
   return isPostRead(p) || o.permissions.candidates.some((c) => !/\bread\b/i.test(c.group) || /\b(write|edit|admin)\b/i.test(c.group)) ? 'S' : 'R';
@@ -152,13 +172,14 @@ export const idempotencyFor = (o: Pick<OperationSpec, 'effect'>): OperationSpec[
 /** Only a read that sends something itself is sent again. What an operation uses retries on its own. */
 export const mayRetry = (o: Pick<OperationSpec, 'effect' | 'provider'>): boolean => o.effect === 'read' && (o.provider.kind === 'rest' || o.provider.kind === 'graphql');
 
-type Derived = 'v' | 'inputSchema' | 'outputSchema' | 'approval' | 'risk' | 'retries' | 'idempotency' | 'audit' | 'errors' | 'exposure' | 'uses' | 'impacts' | 'windowHours' | 'projection' | 'provider';
-type DraftProvider = Exclude<Provider, { kind: 'rest' }> | (Omit<Extract<Provider, { kind: 'rest' }>, 'body'> & { readonly body?: Body | null });
+type Derived = 'v' | 'inputSchema' | 'outputSchema' | 'approval' | 'risk' | 'retries' | 'idempotency' | 'audit' | 'errors' | 'exposure' | 'uses' | 'impacts' | 'windowHours' | 'projection' | 'provider' | 'paging';
+type DraftProvider = Exclude<Provider, { kind: 'rest' | 'journal' }> | { readonly kind: 'journal' } | (Omit<Extract<Provider, { kind: 'rest' }>, 'body'> & { readonly body?: Body | null });
 export interface OperationDraft extends Omit<OperationSpec, Derived>, Partial<Pick<OperationSpec, 'exposure' | 'uses' | 'impacts' | 'windowHours' | 'errors' | 'retries'>> {
   readonly input?: Omit<InputShape, 'paged' | 'windowed'>;
   readonly data: Schema;
   readonly provider: DraftProvider;
   readonly projection: Omit<OperationSpec['projection'], 'beside'> & { readonly beside?: readonly string[] };
+  readonly paging: (Omit<NonNullable<OperationSpec['paging']>, 'sizeParam'> & { readonly sizeParam?: 'per_page' | 'limit' | null }) | null;
   /** Raises the risk above the floor. It cannot lower it. An operation with `uses` must reach what it uses. */
   readonly atLeast?: Partial<Record<Environment, Risk>>;
 }
@@ -166,8 +187,9 @@ export interface OperationDraft extends Omit<OperationSpec, Derived>, Partial<Pi
 /** Fills in everything that follows from the rest. The compiler checks the result again. */
 export function operation(draft: OperationDraft): OperationSpec {
   const { input = {}, data, atLeast = {}, ...given } = draft;
-  const provider: Provider = given.provider.kind === 'rest' ? { ...given.provider, body: given.provider.body ?? null } : given.provider;
-  const base = { exposure: 'tool' as const, uses: [], impacts: [], windowHours: null, ...given, provider, projection: { ...given.projection, beside: given.projection.beside ?? [] } };
+  const provider: Provider = given.provider.kind === 'rest' ? { ...given.provider, body: given.provider.body ?? null } : given.provider.kind === 'journal' ? { kind: 'journal', riskFrom: 'job' } : given.provider;
+  const paging = given.paging && { ...given.paging, sizeParam: given.paging.codec === 'single' || provider.kind !== 'rest' ? null : given.paging.sizeParam === undefined ? 'per_page' as const : given.paging.sizeParam };
+  const base = { exposure: 'tool' as const, uses: [], impacts: [], windowHours: null, ...given, provider, paging, projection: { ...given.projection, beside: given.projection.beside ?? [] } };
   const per = <T>(f: (e: Environment) => T) => Object.fromEntries(ENVIRONMENTS.map((e) => [e, f(e)])) as Record<Environment, T>;
   const risk = per((e) => maxRisk(riskFloor(base, e), atLeast[e] ?? 'L'));
   const discriminator: Record<string, Schema> = base.discriminator === null ? {} : { [base.discriminator]: { const: base.variant } };
@@ -190,7 +212,7 @@ const TOOL = text(`^${NAME}\\.${NAME}$`, 48);
 export const WORD = text(`^${NAME}$`, 48);
 const POINTER = text('^(/[A-Za-z0-9_-]+)*$', 200);
 const SENTENCE = text('^[A-Z][A-Za-z0-9 ,.:;()\'/%-]*$', 300);
-const FROM = oneOf(...SCOPE_VALUES);
+const FROM: Schema = { anyOf: [oneOf(...SCOPE_VALUES), text('^request\\.enum\\.[a-z][A-Za-z0-9]*$', 60)] };
 /** At most eight named values, each from the scope. */
 const VALUES = (value: Schema): Schema => list(object({ name: text('^[A-Za-z][A-Za-z0-9_.]*$', 40), value }), 8);
 const EVIDENCE = object({ kind: oneOf('synthetic', 'provider'), source: text('^[A-Za-z0-9][A-Za-z0-9 @._:/#-]*$', 200), readOn: text('^20[0-9]{2}-[01][0-9]-[0-3][0-9]$', 10), sha256: DIGEST });
@@ -205,7 +227,7 @@ export const SPEC_JSON_SCHEMA: Schema = object({
   projection: object({ collection: nullable(POINTER), fields: list(object({ from: POINTER, to: WORD, transform: oneOf(...TRANSFORMS) }), 60), supplied: list(WORD, 30, unique), beside: list(WORD, 10, unique) }),
   provider: { oneOf: [
     object({ kind: { const: 'local' } }),
-    object({ kind: { const: 'journal' } }),
+    object({ kind: { const: 'journal' }, riskFrom: { const: 'job' } }),
     object({
       kind: { const: 'rest' }, method: oneOf(...METHODS), path: text('^(/([a-z0-9][a-z0-9_-]*|\\{[a-z_]+\\}))+$', 200), params: VALUES(FROM),
       query: VALUES({ anyOf: [object({ fixed: text('^[A-Za-z0-9._,:-]+$', 64) }), object({ from: FROM })] }),
@@ -218,7 +240,7 @@ export const SPEC_JSON_SCHEMA: Schema = object({
   }),
   scope: object({ boundary: oneOf('project', 'account', 'zone'), targets: list(oneOf(...RESOURCE_KINDS), RESOURCE_KINDS.length, { ...unique, minItems: 1 }) }),
   effect: oneOf(...EFFECTS), impacts: list(oneOf(...IMPACTS), IMPACTS.length, unique), risk: each(oneOf(...RISKS)), approval: each(oneOf(...APPROVALS)),
-  paging: nullable(object({ codec: oneOf(...CODECS), maxPages: int(1, LIMITS.pages), pageSize: int(1, LIMITS.pageSize), stableId: POINTER })),
+  paging: nullable(object({ codec: oneOf(...CODECS), maxPages: int(1, LIMITS.pages), pageSize: int(1, LIMITS.pageSize), stableId: POINTER, sizeParam: nullable(oneOf('per_page', 'limit')) })),
   windowHours: nullable(int(1, LIMITS.windowHours)),
   retries: object({ max: int(0, LIMITS.retries), on: list(oneOf('THROTTLED', 'TIMEOUT', 'UNAVAILABLE'), 3, unique) }),
   idempotency: oneOf('local-digest', 'safe-read', 'single-use-ledger'),
