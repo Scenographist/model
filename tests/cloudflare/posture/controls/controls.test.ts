@@ -142,7 +142,7 @@ test('access: policies in their order, kinds of condition instead of people', as
   assert.deepEqual(await admin([]), ['access-app observed complete -'], 'no policy is a fact');
   for (const bad of ['DENIED', 'NOT_FOUND', 'PROVIDER']) assert.deepEqual(await admin(bad), ['access-app observed policies-not-read unknown -']);
   for (const same of [[ok, { ...ok, id: 'b' }, { ...ok, id: 'c', precedence: null }], [{ ...ok, id: 'c', precedence: null }, { ...ok, id: 'b' }, ok]]) assert.deepEqual(await admin(same),
-    ['access-app observed complete -', 'access-policy unknown order-ambiguous - 1', 'access-policy unknown order-ambiguous - 2', 'access-policy unknown order-ambiguous - 3']);
+    ['access-app observed complete -', 'access-policy unknown order-ambiguous - 1', 'access-policy unknown order-ambiguous - 2', 'access-policy unknown order-ambiguous precedence-missing - 3']);
   const tied = async (list: unknown) => (await setup(provider({}, RULES, { ...POLICIES, [ID.admin]: list }), without('docs')).items('access')).map((c) => c.ref);
   assert.deepEqual(await tied([ok, { ...ok, id: 'b' }]), await tied([{ ...ok, id: 'b' }, ok]), 'a tie does not follow the order of the list');
   for (const hidden of [{ include: null }, { include: [] }, { include: [{}] }, { include: [{ everyone: {}, email: {} }] }, { include: 'x' }, { require: 7 }, { exclude: [null] }, { decision: 'maybe' }]) {
@@ -153,6 +153,39 @@ test('access: policies in their order, kinds of condition instead of people', as
   const none = setup(answer('access-apps', []));
   assert.deepEqual((await none.items('access')).map((c) => line(c, 'policyCoverage')), ['access-app absent unknown', 'access-app absent unknown']);
   assert.equal(none.calls().length, 1);
+});
+
+test('waf: a constant is seen in any brackets, and one that was not worked out is unknown', async () => {
+  const first = async (rule: object) => line((await setup(provider({}, { ...RULES, [ID.rate]: { ...RULES[ID.rate], rules: [{ id: 'a', action: 'block', enabled: true, expression: 'x', ...rule }] } })).items('waf')).at(-1)!, 'matches', 'overrides', 'skips');
+  for (const [expression, said] of [['true', 'all'], [' ( TRUE ) ', 'all'], ['((true))', 'all'], ['false', 'none'], ['(false)', 'none'], ['http.host eq "true"', 'some'], ['truehost', 'some']] as const) assert.equal(await first({ expression }), `waf-rule observed ${said} - -`, expression);
+  for (const expression of ['not false', '!(false)', 'true or false', '(true) && (true)', '()', 7]) assert.equal(await first({ expression }), 'waf-rule unknown rule-not-readable unknown - -', String(expression));
+});
+
+test('waf: what a rule changes in the ruleset it runs, and what a skip leaves out, is shown or unknown', async () => {
+  const seen = async (rule: object, ...fields: string[]) => {
+    const items = await setup(provider({}, { ...RULES, [ID.managed]: { ...RULES[ID.managed], rules: [{ id: 'a', enabled: true, expression: 'true', ...rule }] } })).items('waf');
+    return line(items.find((c) => c.type === 'waf-rule' && c['phase'] === 'http_request_firewall_managed')!, ...fields);
+  };
+  const run = (overrides: unknown) => seen({ action: 'execute', action_parameters: { id: ID.cloudflare, overrides } }, 'overrides');
+  for (const [overrides, said] of [
+    [undefined, 'none'], [null, 'none'], [{}, 'none'], [{ rules: [] }, 'none'], [{ enabled: false }, 'off'], [{ enabled: false, rules: [{ id: 'x', action: 'block' }] }, 'off'], [{ enabled: false, rules: [{ id: 'x', enabled: true }] }, 'changed'],
+    [{ enabled: false, categories: [{ category: 'x', enabled: true }] }, 'changed'], [{ action: 'log' }, 'log-only'], [{ action: 'log', rules: [{ id: 'x', action: 'log' }] }, 'log-only'], [{ action: 'log', rules: [{ id: 'x', action: 'block' }] }, 'changed'],
+    [{ rules: [{ id: 'x', enabled: false }] }, 'changed'], [{ enabled: true }, 'changed'], [{ sensitivity_level: 'low' }, 'changed'],
+  ] as const) assert.equal(await run(overrides), `waf-rule observed ${said}`, JSON.stringify(overrides));
+  for (const bad of [7, [], { enabled: 'no' }, { action: 1 }, { rules: {} }, { categories: [null] }, { rules: [{ enabled: 0 }] }, { rules: [{ action: 0 }] }]) assert.equal(await run(bad), 'waf-rule unknown rule-not-readable unknown', JSON.stringify(bad));
+
+  const skip = (action_parameters: unknown) => seen({ action: 'skip', action_parameters }, 'skips');
+  for (const [given, said] of [
+    [{ ruleset: 'current' }, 'rest-of-phase'], [{ phase: 'current', products: ['waf'] }, 'other+rest-of-phase'], [{ phases: ['http_ratelimit'] }, 'http_ratelimit'], [{ phases: ['http_request_sbfm', 'http_ratelimit'] }, 'http_ratelimit+other'], [{ rulesets: [CANARY] }, 'named-rules'],
+    [{ rules: { [CANARY]: [CANARY] } }, 'named-rules'], [{ products: [CANARY] }, 'other'],
+  ] as const) assert.equal(await skip(given), `waf-rule observed ${said}`, JSON.stringify(given));
+  for (const bad of [undefined, {}, { ruleset: CANARY }, { phases: 'http_ratelimit' }, { phases: [] }]) assert.equal(await skip(bad), 'waf-rule unknown rule-not-readable -', JSON.stringify(bad));
+});
+
+test('access: bypass and service auth come first, whatever their precedence', async () => {
+  const policy = (id: string, decision: string, precedence: number) => ({ id, decision, precedence, include: [{ everyone: {} }] });
+  const items = await setup(provider({}, RULES, { ...POLICIES, [ID.admin]: [policy('a', 'deny', 1), policy('b', 'non_identity', 3), policy('c', 'allow', 2), policy('d', 'bypass', 4)] }), without('docs')).items('access');
+  assert.deepEqual(items.slice(1).map((c) => line(c, 'position', 'decision')), ['access-policy observed 1 non_identity', 'access-policy observed 2 bypass', 'access-policy observed 3 deny', 'access-policy observed 4 allow']);
 });
 
 test('api shield: a listed operation is not protection, and an unsupported product is unknown', async () => {
@@ -173,6 +206,13 @@ test('gateway: rules in order of precedence, conditions by kind only', async () 
   // Two rules of others with the same number say nothing about ours.
   assert.deepEqual(await gateway(rule(ID.malware, {}), rule(ID.strangerGateway, {})), ['gateway-rule observed malware 1', 'gateway-rule absent office -']);
   for (const bad of [{ traffic: null }, { identity: 7 }, { filters: 'dns' }, { enabled: undefined }]) assert.equal((await gateway(rule(ID.malware, bad), rule(ID.office, { precedence: 9 })))[0], 'gateway-rule unknown rule-not-readable malware 1', JSON.stringify(bad));
+  const applies = async (more: object) => line((await setup(answer('gateway-rules', [rule(ID.malware, more)])).items('gateway')).find((c) => c['alias'] === 'malware')!, 'applies');
+  const end = (expires_at: unknown) => ({ expiration: { expires_at } });
+  for (const [more, said] of [
+    [{}, 'always'], [{ deleted_at: null, expiration: null, schedule: null }, 'always'], [{ deleted_at: '2025-12-01T00:00:00Z' }, 'ended'], [end('2025-12-31T00:00:00Z'), 'ended'], [end('2099-01-01T00:00:00Z'), 'until-its-end'], [{ schedule: { mon: '08:00-12:30' } }, 'scheduled'],
+    [{ schedule: { mon: '08:00-12:30' }, ...end('2099-01-01T00:00:00Z') }, 'until-its-end'],
+  ] as const) assert.equal(await applies(more), `gateway-rule observed ${said}`, JSON.stringify(more));
+  for (const bad of [end('soon'), end(null), { expiration: 'never' }]) assert.equal(await applies(bad), 'gateway-rule unknown rule-not-readable unknown', JSON.stringify(bad));
   assert.deepEqual(await gateway(rule(ID.malware, { precedence: -1 }), rule(ID.office, {})), ['gateway-rule observed office 1', 'gateway-rule unknown malformed-item malware -']);
 });
 

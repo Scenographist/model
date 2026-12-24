@@ -116,7 +116,7 @@
    "requestId": "00000000-0000-4000-8000-0000000000aa",
    "status": "ok",
    "data": {
-    "snapshotRef": "ref_822f183a95da905e7e0fd746b493fbf0ef8652ce",
+    "snapshotRef": "ref_505de30280fb7aafc1183a61a6de19755003ffb3",
     "target": "ref_7e53c5110caada56685397735a2288dd8337b3d5",
     "parts": [
      {
@@ -169,7 +169,11 @@
       "position": 1,
       "action": "skip",
       "enabled": "yes",
-      "matches": "some"
+      "matches": "some",
+      "skips": [
+       "http_ratelimit",
+       "other"
+      ]
      },
      {
       "type": "waf-rule",
@@ -182,6 +186,7 @@
       "action": "execute",
       "enabled": "yes",
       "matches": "all",
+      "overrides": "changed",
       "parent": "managed"
      },
      {
@@ -195,6 +200,7 @@
       "action": "execute",
       "enabled": "no",
       "matches": "some",
+      "overrides": "none",
       "parent": "assigned",
       "parentRef": "ref_e9d97a03879deb72c28cedbe6ffb153d7ae620c9"
      },
@@ -211,6 +217,7 @@
       "action": "execute",
       "enabled": "yes",
       "matches": "all",
+      "overrides": "none",
       "parent": "unknown"
      },
      {
@@ -404,7 +411,7 @@
    "requestId": "00000000-0000-4000-8000-0000000000aa",
    "status": "ok",
    "data": {
-    "snapshotRef": "ref_6a62ec625f1e45bb297d9ea3188d0fa8b9044636",
+    "snapshotRef": "ref_d775ce11f235e8b0c82bc41dff0bdac773042af5",
     "target": "ref_16f31d86dd4a5982b966ed316e1d5c106f2c07c7",
     "parts": [
      {
@@ -438,6 +445,7 @@
       "conditions": [
        "traffic"
       ],
+      "applies": "always",
       "position": 1
      },
      {
@@ -455,6 +463,7 @@
       "conditions": [
        "identity"
       ],
+      "applies": "always",
       "position": 2
      }
     ]

@@ -30,10 +30,10 @@ A long answer has pages. All pages come from one reading and name one snapshot.
 | --- | --- | --- | --- | --- |
 | `dns` | R | `/zones/{zone}/dns_records` | Type, proxied or not, time of change | Names, values, comments, tags |
 | `tls` | R | `/zones/{zone}/settings/ssl` and `/min_tls_version` | Both values | Everything else |
-| `waf` | S | `/zones/{zone}/rulesets`, then `/rulesets/{id}` for assigned entry points | Phase, order, action, on or off, whether a rule matches everything, parent policy | Expressions, names, descriptions, overrides |
+| `waf` | S | `/zones/{zone}/rulesets`, then `/rulesets/{id}` for assigned entry points | Phase, order, action, on or off, whether a rule matches everything or nothing, parent policy, what a skip leaves out, whether overrides switch the parent off | Expressions, names, descriptions, single overrides |
 | `access` | S | `/accounts/{account}/access/apps`, then `/apps/{id}/policies` for assigned applications | Type, order, decision, kinds of condition | Domains, names, people, groups, countries |
 | `apiShield` | R | `/zones/{zone}/api_gateway/operations` | Which assigned operations exist, HTTP method | Hosts and endpoints |
-| `gateway` | S | `/accounts/{account}/gateway/rules` | Order, action, on or off, filters, kinds of condition | Expressions and names |
+| `gateway` | S | `/accounts/{account}/gateway/rules` | Order, action, on or off, whether it has ended or a schedule, filters, kinds of condition | Expressions and names |
 
 S means that the call needs a sensitive-read grant. The answers of these calls
 hold expressions or identities, so reading them is sensitive although none of
@@ -83,6 +83,7 @@ missing. `parts` lists every source with `complete`, `partial`, `denied`,
 | `ruleset-not-assigned` | The phase has a ruleset, and it is not assigned to this project | Ask the owner of the shared zone, or have it assigned |
 | `parent-policy-not-visible` | A rule runs a ruleset that the list does not show | Open the rule in the dashboard |
 | `order-ambiguous` | Two rules have the same precedence, or one has none | Read the order in the dashboard and correct it |
+| `precedence-missing` | An Access policy has no precedence, so its place among all others is not known | The same |
 | `rule-not-readable`, `policy-not-readable` | A field was missing or had an unexpected form. The item keeps its place | Compare with the dashboard and extend the reader |
 | `contradictory-tls-settings` | TLS is off, and a lowest TLS version is set | Decide which of the two is meant |
 | `not-found` on `api-operation` | The plan may not include API Shield | Check the plan |
@@ -90,10 +91,16 @@ missing. `parts` lists every source with `complete`, `partial`, `denied`,
 | `provider-denied`, `grant-required`, `grant-missing` | The token, or the session, may not look | Check the grants in the project profile (#75) |
 | `listing-incomplete`, `throttled`, `timeout` | The list ended early | Ask again |
 
+A firewall rule matches `all` or `none` when its expression is just `true` or
+`false`, in brackets or not. An expression with fields is `some`, even if it can
+never match. `overrides: changed` means that single rules or categories of the
+parent were changed. Which ones is not shown.
+
 `position` counts the assigned Gateway rules, and the Access policies that were
 read. For firewall rules it is the real place in the ruleset. When a list of
 policies is incomplete, each policy says `policies-incomplete`, since an
-earlier one may be missing.
+earlier one may be missing. Access decides Bypass and Service Auth policies first,
+so these come before allow and deny, whatever their precedence says.
 
 ## Shared zones
 
