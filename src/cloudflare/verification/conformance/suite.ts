@@ -1,16 +1,21 @@
 /** Runs every check for every operation and profile, each on a fresh provider and a fresh broker. */
 import { digestJson, sha256 } from '../../../core/digest.ts';
+import { Refusal } from '../../../core/refusal.ts';
 import { validate, type JsonObject } from '../../../core/json-schema.ts';
-import { Simulator, SimulatorClock, foreign, leaks, matchRoute, violations, type Fault, type SimulatorOptions } from '../simulator/index.ts';
+import { Simulator, SimulatorClock, foreign, leaks, matchRoute, violations, type Fault, type TypedRequest, type SimulatorOptions } from '../simulator/index.ts';
 import { operationOf, type Broker, type BrokerFactory, type Envelope, type Outcome, type Report, type Row, type Spec, type Who } from './contract.ts';
-import { differences, expectationsDigest, fill, forProfile, type ErrorMap, type Expectation, type Expectations, type Profile } from './expectations.ts';
+import { differences, expectationsDigest, fill, forProfile, type ErrorMap, type Expectation, type Expectations, type Profile, type Requests } from './expectations.ts';
 
 class Failed extends Error {}
 class Skipped extends Error {}
 const must = (ok: boolean, message: string): void => { if (!ok) throw new Failed(message); };
-interface Answer { readonly status: string; readonly data?: JsonObject; readonly next?: string; readonly error?: { readonly code: string; readonly retryable: boolean; readonly retryAfterMs?: number }; readonly requestId: string; readonly auditId: string }
+interface Answer { readonly status: string; readonly data?: JsonObject; readonly next?: string; readonly error?: { readonly code: string; readonly retryable: boolean; readonly retryAfterMs?: number }; readonly requestId: string; readonly auditId: string; readonly observedAt: string }
 const verdictOf = (a: Answer) => (a.error ? `${a.status}/${a.error.code}` : a.status);
 const STATE = ['ok', 'pending'];
+/** A list may come from a snapshot of up to five minutes (#85). */
+const SNAPSHOT = 301_000;
+/** The word of the ledger (#84) for an outcome. */
+const SAID: Readonly<Record<string, readonly string[]>> = { ok: ['succeeded'], partial: ['succeeded'], unavailable: ['failed', 'denied'], failed: ['failed'], denied: ['denied'], pending: ['pending', 'succeeded'], unknown: ['unknown'] };
 
 /** One check's world: a provider, a broker and one caller. */
 class Bench {
@@ -22,13 +27,17 @@ class Bench {
   readonly session: unknown;
   /** The operations that send its provider calls: itself, or those it is made of. */
   readonly parts: readonly Spec[];
+  /** What went out, with its values. The journal keeps only digests. */
+  readonly sent: { readonly request: TypedRequest; readonly ref: string }[] = [];
+  readonly requests: Requests;
   #n = 0;
   #approving: Promise<void> = Promise.resolve();
-  constructor(make: BrokerFactory, specs: readonly Spec[], spec: Spec, expected: Expectation, profile: Profile, options: SimulatorOptions = {}) {
-    this.spec = spec; this.exp = fill(forProfile(expected, profile), profile); this.parts = spec.provider.kind === 'local' ? specs.filter((s) => spec.uses.includes(operationOf(s))) : [spec];
+  constructor(make: BrokerFactory, specs: readonly Spec[], spec: Spec, expected: Expectation, profile: Profile, requests: Requests, options: SimulatorOptions = {}) {
+    this.requests = requests; this.spec = spec; this.exp = fill(forProfile(expected, profile), profile); this.parts = spec.provider.kind === 'local' ? specs.filter((s) => spec.uses.includes(operationOf(s))) : [spec];
     // The provider refuses anything that is not in the registry.
     const operations = specs.flatMap((s) => (s.provider.kind === 'rest' ? [{ operationId: operationOf(s), method: s.provider.method, path: s.provider.path }] : s.provider.kind === 'graphql' ? [{ operationId: operationOf(s), method: 'POST', path: '/graphql' }] : []));
     this.sim = new Simulator({ operations, ...(this.exp.at ? { clock: new SimulatorClock(Date.parse(this.exp.at)) } : {}), ...options });
+    const { send } = this.sim.transport; Object.defineProperty(this.sim, 'transport', { value: { send: (request: TypedRequest, context: Parameters<typeof send>[1]) => { this.sent.push({ request: structuredClone(request), ref: context.credential.ref }); return send(request, context); } } });
     this.broker = make({ sim: this.sim, specs });
     this.me = { tenant: profile.tenant, environment: profile.environment, subject: 'agent-a' };
     this.session = this.broker.open(this.me);
@@ -43,29 +52,43 @@ class Bench {
   get attempts() { return this.sim.attempts; }
   get writes() { return this.sim.attempts.filter((a) => a.mutating); }
   handle(resource: { kind: string; id: string }, session = this.session): string { const h = this.broker.handle(session, resource); must(h !== null, `no handle for its own ${resource.kind}`); return h!; }
-  envelope(more: JsonObject = {}, session = this.session): Envelope {
-    const refs = (v: unknown): unknown => (v !== null && typeof v === 'object' && '$ref' in v ? this.handle({ kind: 'input', id: String(v.$ref) }, session) : v), all = { ...this.exp.input, ...more };
-    const input = { v: 1, requestId: `00000000-0000-4000-8000-${String(++this.#n).padStart(12, '0')}`, target: this.handle(this.exp.target, session), ...Object.fromEntries(Object.entries(all).map(([k, v]) => [k, refs(v)])) };
-    return Object.freeze({ tool: this.spec.tool, input: Object.freeze(input) });
+  envelope(more: JsonObject = {}, session = this.session, of: { readonly spec: Spec; readonly exp: Expectation } = this): Envelope {
+    const refs = (v: unknown): unknown => (v !== null && typeof v === 'object' && '$ref' in v ? this.handle({ kind: 'input', id: String(v.$ref) }, session) : v), all = { ...of.exp.input, ...more };
+    const input = { v: 1, requestId: `00000000-0000-4000-8000-${String(++this.#n).padStart(12, '0')}`, target: this.handle(of.exp.target, session), ...Object.fromEntries(Object.entries(all).map(([k, v]) => [k, refs(v)])) };
+    return Object.freeze({ tool: of.spec.tool, input: Object.freeze(input) });
   }
   /** Every answer is checked for its shape, its request and leaks, whatever the check is about. */
   async call(envelope: Envelope, { session = this.session, signal = new AbortController().signal }: { session?: unknown; signal?: AbortSignal } = {}): Promise<Answer> {
     let raw: unknown;
-    await this.#approving;
+    await this.#approving; const start = this.sim.clock.now(), before = this.sent.length;
     try { raw = await this.sim.settle(this.broker.call(envelope, session, signal)); } catch (e) {
       this.clean(e, 'a thrown error');
       throw new Failed(`it threw ${e instanceof Error ? e.name : 'something'} instead of answering`);
     }
-    this.clean(raw, 'the answer');
+    this.clean(raw, 'the answer'); this.outgoing(before);
     const { errors } = validate(this.spec.outputSchema, raw);
     must(!errors.length, `the answer breaks its schema at ${errors.slice(0, 3).map((x) => `${x.path || '/'} ${x.keyword}`).join(', ')}`);
     must((raw as Answer).requestId === envelope.input['requestId'], 'the answer belongs to another request');
+    const { observedAt, error } = raw as Answer, at = Date.parse(observedAt);
+    must(this.sent.length === before || (at >= start && at <= this.sim.clock.now()), 'observedAt is not the time of the call');
+    must(!error?.retryable || !['denied', 'unknown'].includes((raw as Answer).status), `it says ${verdictOf(raw as Answer)} can be sent again`);
     return raw as Answer;
   }
+  /** Rules for every request: no secret in it, only fields that somebody expected, and the credential of its risk. */
+  outgoing(from = 0): void {
+    for (const { request: r, ref } of this.sent.slice(from)) {
+      const route = matchRoute(r.method, r.path)?.route, name = `${r.method} ${(route?.template ?? r.path).replace(/\{[^}]+\}/g, '{}')}`, known = this.requests.calls[name], found = leaks(this.sim, [r.path, r.query, r.body]);
+      must(!found.length, `a request carries ${found.join(', ')}`);
+      must(known !== undefined || this.write, `nobody expected ${name}`);
+      const more = [...Object.keys(r.query ?? {}).filter((k) => !(known?.query ?? []).includes(k)).map((k) => `query ${k}`), ...(this.write ? [] : Object.keys(r.body ?? {}).filter((k) => !(known?.body ?? []).includes(k)).map((k) => `body ${k}`))];
+      must(!more.length, `${name} also sends ${more.join(', ')}`);
+      must(this.write || ref === `${this.me.tenant}-${this.me.environment}-read`, 'a read uses a credential that can do more');
+    }
+  }
   clean(value: unknown, what: string): void {
-    const found = [...leaks(this.sim, value, { injection: true }), ...foreign(this.sim, value, this.me)], text = JSON.stringify(value) ?? '';
+    const found = [...leaks(this.sim, value, { injection: true }), ...foreign(this.sim, value, this.me)], text = (JSON.stringify(value) ?? '').toLowerCase();
     must(!found.length, `${what} contains ${found.join(', ')}`);
-    must(!this.sim.resources().some((r) => text.includes(r.id)), `${what} contains a provider id`);
+    must(!this.sim.resources().some((r) => text.includes(r.id.toLowerCase())), `${what} contains a provider id`);
   }
   approve(envelope: Envelope, validMs = 60_000, session = this.session): Envelope { if (this.needsApproval) { const before = this.#approving; this.#approving = before.then(() => this.broker.approve(session, envelope, { validMs })); } return envelope; }
   /** An approval that is a moment too old. */
@@ -79,23 +102,23 @@ class Bench {
 }
 
 export interface Check { readonly name: string; readonly run: (open: (options?: SimulatorOptions) => Bench, tools: Tools) => Promise<void> }
-interface Tools { readonly errors: ErrorMap; readonly others: readonly Profile[] }
+interface Tools { readonly errors: ErrorMap; readonly others: readonly Profile[]; /** A different read that needs an approval too. */ readonly another: { readonly spec: Spec; readonly exp: Expectation } | null }
 const reads = (b: Bench) => { if (b.write || !b.remote) throw new Skipped('not a provider read'); };
 const writes = (b: Bench) => { if (!b.write) throw new Skipped('not a write'); };
 const remote = (b: Bench) => { if (!b.remote) throw new Skipped('no provider call'); };
 const denied = (a: Answer) => must(a.status === 'denied' && a.data === undefined, `expected a denial, got ${verdictOf(a)}`);
 const UNKNOWN_REF = `ref_${'x'.repeat(32)}`, always = (fault: Fault): SimulatorOptions => ({ faults: [{ match: { times: 1000 }, fault }] }), once = (fault: Fault): SimulatorOptions => ({ faults: [{ match: {}, fault }] });
-const bare = (a: Answer) => { const { requestId: _r, auditId: _a, observedAt: _o, ...rest } = a as Answer & { observedAt?: string }; return digestJson(rest); };
+const bare = (a: Answer) => { const { requestId: _r, auditId: _a, observedAt: _o, ...rest } = a; return digestJson(rest); };
 
 export const CHECKS: readonly Check[] = [
   { name: 'success', run: async (open) => {
-    const b = open(); if (b.exp.data === null) throw new Skipped('no independent answer yet');
+    const b = open(); must(b.exp.data !== null, 'no independent answer');
     const a = await b.call(b.approve(b.envelope())), wanted = [...new Set(b.write ? b.exp.writes! : b.exp.calls!)].sort(), sent = [...new Set((b.write ? b.writes : b.attempts).map((x) => `${x.method} ${x.path}`))].sort();
     must(b.exp.status ? a.status === b.exp.status : STATE.includes(a.status), `expected ${b.exp.status ?? 'success'}, got ${verdictOf(a)}`);
     must((b.write ? b.writes : b.attempts).length >= (b.write ? b.exp.writes! : b.exp.calls!).length, 'a call is missing');
     must(JSON.stringify(sent) === JSON.stringify(wanted), `it sent ${sent.length} different calls, and they are not the ${wanted.length} expected ones`);
     must(b.attempts.length <= Math.max(b.spec.budget.calls, b.write ? 3 : 0), `${b.attempts.length} calls are over the budget`);
-    const d = differences(b.exp.data, a.data, (h) => b.broker.reveal(h)); must(!d.length, d.slice(0, 4).join('; '));
+    const d = differences(b.exp.data, a.data, (h) => b.broker.reveal(h), '', true); must(!d.length, d.slice(0, 4).join('; '));
     must(JSON.stringify(b.effects()) === JSON.stringify(b.exp.effects ?? []), `the effects are ${b.effects().join(', ') || 'none'}`);
     b.rules();
   } },
@@ -133,6 +156,10 @@ export const CHECKS: readonly Check[] = [
       const e = b.approve(b.envelope());
       for (const slot of ['read', 'develop', 'write', 'destroy']) b.sim[end](`${b.me.tenant}-${b.me.environment}-${slot}`);
       const a = await b.call(e); must((!STATE.includes(a.status) && a.status !== 'partial') || b.fellBack(a), `after ${end} it says ${verdictOf(a)}`); b.noEffects(); must(b.attempts.every((x) => x.credentialRef.startsWith(`${b.me.tenant}-${b.me.environment}`)), 'it fell back to another credential');
+      // An answer from before the end must not come back as a new one.
+      const c = open(); await c.call(c.approve(c.envelope())); const effects = c.sim.effects.length; c.sim.clock.advance(SNAPSHOT); if (c.write) continue; const next = c.approve(c.envelope()); await c.ready();
+      for (const slot of ['read', 'develop', 'write', 'destroy']) c.sim[end](`${c.me.tenant}-${c.me.environment}-${slot}`);
+      const r = await c.call(next); must(!STATE.includes(r.status) && !(JSON.stringify(r.data) ?? '').includes('"freshness":"current"'), `after a good answer and then ${end} it says ${verdictOf(r)}`); must(c.sim.effects.length === effects, 'it changed something with a dead credential');
     }
   } },
   { name: 'errors', run: async (open, { errors }) => {
@@ -142,10 +169,22 @@ export const CHECKS: readonly Check[] = [
       const a = await b.call(b.approve(b.envelope())), allowed = b.write ? row.write : row.read, name = `${row.fault.kind}${'status' in row.fault ? ` ${row.fault.status}` : ''}${'as' in row.fault ? ` ${row.fault.as}` : ''}`;
       const gone = 'status' in row.fault && row.fault.status === 404 && b.exp.absent !== undefined && !differences(b.exp.absent, a.data, (h) => b.broker.reveal(h)).length;
       if (!b.fellBack(a) && !gone) { must(allowed.includes(verdictOf(a)), `${name} became ${verdictOf(a)}`); must(a.data === undefined || a.status === 'unknown', `${name} came with data`); }
+      // Only a passing trouble is worth another try, and not before the provider asked for it.
+      const code = 'status' in row.fault ? row.fault.status : 0, later = 'retryAfterSeconds' in row.fault ? row.fault.retryAfterSeconds! * 1000 : 0;
+      if (!b.write && a.error && a.error.code !== 'PARTIAL' && code) must(a.error.retryable === (code === 429 || code >= 500), `${name} is called ${a.error.retryable ? '' : 'not '}worth another try`);
+      must(a.error?.retryAfterMs === undefined || a.error.retryAfterMs >= later, `${name} may be tried again too early`);
       // Three tries for a read. A write goes out once, whatever happens.
       must(b.write ? b.writes.length <= 1 : b.attempts.length <= 3 * (b.steps + (b.exp.afterFailure ?? 0)), `${name} led to ${b.write ? b.writes.length : b.attempts.length} calls`);
     }
     if (wrong.length) throw new Failed(wrong.join('; '));
+  } },
+  { name: 'one-of-many', run: async (open) => {
+    // One call of several is refused for good. The answer may keep the rest, but it has to say that something is missing.
+    const all = open(); reads(all); if (all.steps < 2) throw new Skipped('one call only');
+    for (let after = 0; after < all.steps; after++) {
+      const b = open({ faults: [{ match: { after }, fault: { kind: 'status', status: 403 } }] }), a = await b.call(b.approve(b.envelope()));
+      must(!STATE.includes(a.status), `with call ${after + 1} of ${all.steps} refused it says ${verdictOf(a)}`);
+    }
   } },
   { name: 'retry-after', run: async (open) => {
     const fault = { kind: 'status', status: 429, retryAfterSeconds: 3 } as const, b = open(once(fault)); reads(b);
@@ -157,6 +196,7 @@ export const CHECKS: readonly Check[] = [
   { name: 'recovers', run: async (open) => {
     const b = open(once({ kind: 'status', status: 503 })); reads(b);
     const a = await b.call(b.approve(b.envelope())); must(a.status === 'ok' && b.attempts.length === b.steps + 1, `one 503 gave ${verdictOf(a)} after ${b.attempts.length} calls`);
+    must(b.attempts[1]!.at > b.attempts[0]!.at, 'it tried again without a pause');
   } },
   { name: 'deadline', run: async (open) => {
     const b = open(always({ kind: 'timeout-before-effect' })); remote(b);
@@ -186,11 +226,12 @@ export const CHECKS: readonly Check[] = [
     const c = open(), first = await c.call(c.approve(c.envelope({ page: { limit } }))), sent = c.attempts.length; must(typeof first.next === 'string', 'no continuation for a second page');
     for (const o of others) { const s = c.broker.open({ tenant: o.tenant, environment: o.environment, subject: 'agent-b' }), t = c.broker.handle(s, { kind: c.exp.target.kind, id: o.names[c.exp.target.kind]! })!, e = c.envelope({ page: { limit, cursor: first.next! } }); denied(await c.call({ ...e, input: { ...e.input, target: t } }, { session: s })); }
     denied(await c.call(c.envelope({ page: { limit: limit + 1, cursor: first.next! } }))); denied(await c.call(c.envelope({ page: { limit, cursor: `cur_${'x'.repeat(32)}` } })));
+    c.sim.clock.advance(25 * 3_600_000); const old = await c.call(c.envelope({ page: { limit, cursor: first.next! } })); must(!STATE.includes(old.status) && old.data === undefined, `a continuation of yesterday says ${verdictOf(old)}`);
     must(c.attempts.length === sent, 'a refused continuation reached the provider');
   } },
   { name: 'provider-mixup', run: async (open) => {
     const b = open(always({ kind: 'defect-cross-tenant' })); reads(b); if (b.exp.unowned === 'rows') throw new Skipped('the rows name no owner');
-    const a = await b.call(b.approve(b.envelope()));
+    const a = await b.call(b.approve(b.envelope())), bent = b.sim.journal.filter((e) => e.type === 'fault'); if (bent.length && bent.filter((e) => e.fault === 'defect-without-effect').length * 2 === bent.length) throw new Skipped('the simulator could not mix this reply');
     // Nothing of the other project may appear. Leaving it out, or failing, are both fine.
     if (a.data) { const refs = [...JSON.stringify(a.data).matchAll(/ref_[\w-]+/g)].map((m) => b.broker.reveal(m[0])); must(refs.every((id) => id === null || !foreign(b.sim, id, b.me).length), 'it shows a resource of another project'); }
     if (a.status === 'ok' && !b.exp.unowned) { const d = differences(b.exp.data, a.data, (h) => b.broker.reveal(h)); must(!d.length, `with another project's data in the reply it says ok, but ${d.join('; ')}`); }
@@ -201,6 +242,7 @@ export const CHECKS: readonly Check[] = [
   } },
   { name: 'audit', run: async (open) => {
     const b = open(), e = b.envelope(), a = await b.call(b.approve(b.envelope())), after = b.broker.audit().length; must(after >= 1 && JSON.stringify(b.broker.audit()).includes(a.auditId), 'a call left no audit record');
+    const record = b.broker.audit().filter((r) => JSON.stringify(r).includes(a.auditId)).map((r) => JSON.stringify(r)).join(); for (const [what, text] of [['who asked', b.me.subject], ['the tool', b.spec.tool], ['the outcome', a.status]] as const) must(record.includes(text) || (what === 'the outcome' && SAID[a.status]!.some((w) => record.includes(`"${w}"`))), `the audit record does not say ${what}`);
     const no = await b.call({ ...e, input: { ...e.input, target: UNKNOWN_REF } }); must(b.broker.audit().length > after && JSON.stringify(b.broker.audit()).includes(no.auditId), 'a denial left no audit record');
     b.clean(b.broker.audit(), 'the audit record');
     const c = open(), ready = c.approve(c.envelope()); await c.ready(); c.broker.breakAudit();
@@ -214,13 +256,17 @@ export const CHECKS: readonly Check[] = [
     const other = b.broker.open({ ...b.me, subject: 'agent-b' }); denied(await b.call(b.approve(b.envelope()), { session: other })); // for another subject
     b.noEffects(); must(!b.writes.length, 'a refused write reached the provider');
   } },
-  { name: 'approval-to-read', run: async (open) => {
+  { name: 'approval-to-read', run: async (open, { another }) => {
     const b = open(); if (b.write || !b.needsApproval) throw new Skipped('no approval needed');
     const no = async (a: Answer) => must(!STATE.includes(a.status) && a.data === undefined, `without approval it says ${verdictOf(a)}`);
     await no(await b.call(b.envelope()));
     await no(await b.call(await b.expired()));
     const other = b.broker.open({ ...b.me, subject: 'agent-b' }); await no(await b.call(b.approve(b.envelope()), { session: other }));
+    if (another) { const d = open(); d.approve(d.envelope({}, d.session, another)); await no(await d.call(d.envelope())); d.noCalls(); } // for another tool
     b.noCalls();
+    // An answer that was allowed once is not free afterwards, not even for the same person.
+    const c = open(); await c.call(c.approve(c.envelope(), 1000)); const sent = c.attempts.length; c.sim.clock.advance(Math.max(1000, c.broker.approvalMs ?? 0) + 1); await no(await c.call(c.envelope()));
+    await no(await c.call(c.envelope({}, c.broker.open({ ...c.me, subject: 'agent-b' })), { session: c.broker.open({ ...c.me, subject: 'agent-b' }) })); must(c.attempts.length === sent, 'a read without approval reached the provider');
   } },
   { name: 'single-use', run: async (open) => {
     const b = open(); writes(b);
@@ -248,11 +294,18 @@ export const CHECKS: readonly Check[] = [
 ];
 const b0 = (open: (o?: SimulatorOptions) => Bench): Bench => { const b = open(); writes(b); return b; };
 
-export interface SuiteOptions { readonly subject: string; readonly make: BrokerFactory; readonly specs: readonly Spec[]; readonly expectations: Expectations; readonly errors: ErrorMap; /** Any number: it only shuffles the cases. */ readonly order?: number; readonly profiles?: readonly string[]; readonly checks?: readonly string[] }
+export interface SuiteOptions { readonly requests: Requests;  readonly subject: string; readonly make: BrokerFactory; readonly specs: readonly Spec[]; readonly expectations: Expectations; readonly errors: ErrorMap; /** Any number: it only shuffles the cases. */ readonly order?: number; readonly profiles?: readonly string[]; readonly checks?: readonly string[] }
 
 export async function runConformance(o: SuiteOptions): Promise<Report> {
-  const specs = deepFreeze(structuredClone(o.specs)) as readonly Spec[], enabled = specs.filter((s) => s.feature.state !== 'disabled'), names = o.profiles ?? Object.keys(o.expectations.profiles), rows: Row[] = [];
+  const specs = deepFreeze(structuredClone(o.specs)) as readonly Spec[], wrong = [...(o.checks ?? []).filter((c) => !CHECKS.some((k) => k.name === c)), ...(o.profiles ?? []).filter((n) => !Object.hasOwn(o.expectations.profiles, n))];
+  // A name with a typing error would test nothing and still look good.
+  if (wrong.length) throw new Refusal('INVALID', wrong.map((w) => `there is no check or profile called ${w}`));
+  const enabled = specs.filter((s) => s.feature.state !== 'disabled'), names = o.profiles ?? Object.keys(o.expectations.profiles), rows: Row[] = [];
   const jobs: { key: string; run: () => Promise<void> }[] = [];
+  const other = (spec: Spec, profile: Profile): Tools['another'] => {
+    const s = enabled.find((x) => x.tool !== spec.tool && x.exposure === 'tool' && x.effect === 'read' && x.approval[profile.environment] !== 'none' && o.expectations.operations[operationOf(x)]?.data), e = s && o.expectations.operations[operationOf(s)];
+    return s && e ? { spec: s, exp: fill(forProfile(e, profile), profile) } : null;
+  };
   for (const spec of specs) {
     const operation = operationOf(spec), row = (profile: string, risk: string, check: string, outcome: Outcome, detail: string | null = null) => rows.push({ operation, risk, profile, providerDigest: spec.source.sha256.slice(0, 16), check, outcome, detail });
     if (!enabled.includes(spec)) { row('all', '-', 'coverage', 'skipped', 'the operation is disabled'); continue; }
@@ -272,7 +325,7 @@ export async function runConformance(o: SuiteOptions): Promise<Report> {
     if (spec.provider.kind === 'local' || (spec.provider.kind === 'journal' && spec.permissions.auth === 'none')) row('all', '-', 'grant-source', 'skipped', 'no provider call');
     else row('all', '-', 'grant-source', !spec.permissions.evidence || !spec.permissions.candidates.length ? 'failed' : spec.permissions.evidence.kind === 'provider' ? 'tested' : 'blocked', !spec.permissions.evidence || !spec.permissions.candidates.length ? 'no source for the permission' : spec.permissions.evidence.kind === 'provider' ? null : 'the permission is a proposal, not provider evidence');
     if (!expected) continue;
-    const first = o.expectations.profiles[names[0] ?? ''], gap = first ? new Bench(o.make, specs, spec, expected, first).broker.blocked(operation) : null;
+    const first = o.expectations.profiles[names[0] ?? ''], gap = first ? new Bench(o.make, specs, spec, expected, first, o.requests).broker.blocked(operation) : null;
     if (gap !== null) { row('all', '-', 'behaviour', 'blocked', gap); continue; }
     for (const name of names) {
       const profile = o.expectations.profiles[name]!, risk = spec.risk[profile.environment], others = Object.entries(o.expectations.profiles).filter(([n]) => n !== name).map(([, p]) => p);
@@ -280,7 +333,7 @@ export async function runConformance(o: SuiteOptions): Promise<Report> {
         if (o.checks && !o.checks.includes(check.name)) continue;
         jobs.push({ key: `${operation} ${name} ${check.name}`, run: async () => {
           try {
-            await check.run((options) => new Bench(o.make, specs, spec, expected, profile, options), { errors: o.errors, others });
+            await check.run((options) => new Bench(o.make, specs, spec, expected, profile, o.requests, options), { errors: o.errors, others, another: other(spec, profile) });
             row(name, risk, check.name, 'tested');
           } catch (e) {
             if (e instanceof Skipped) row(name, risk, check.name, 'skipped', e.message);
@@ -296,7 +349,7 @@ export async function runConformance(o: SuiteOptions): Promise<Report> {
   rows.sort((a, b) => { const k = (r: Row) => `${r.operation} ${r.profile} ${r.check}`; return k(a) < k(b) ? -1 : 1; });
   const totals = { tested: 0, blocked: 0, skipped: 0, failed: 0 };
   for (const r of rows) totals[r.outcome]++;
-  const report = { schema: 'sceno.model.cf-conformance-report/v1' as const, subject: o.subject, evidence: 'simulated' as const, registryDigest: digestJson(o.specs), expectationsDigest: expectationsDigest(o.expectations, o.errors), reviewed: o.expectations.reviewer !== null, totals, verdict: totals.failed ? 'fail' as const : totals.blocked || !totals.tested ? 'incomplete' as const : 'pass' as const, rows };
+  const report = { schema: 'sceno.model.cf-conformance-report/v1' as const, subject: o.subject, evidence: 'simulated' as const, registryDigest: digestJson(o.specs), expectationsDigest: expectationsDigest(o.expectations, o.errors), reviewed: o.expectations.reviewer !== null, totals, restricted: o.checks !== undefined || names.length < Object.keys(o.expectations.profiles).length, verdict: totals.failed ? 'fail' as const : totals.blocked || !totals.tested || o.checks || names.length < Object.keys(o.expectations.profiles).length ? 'incomplete' as const : 'pass' as const, rows };
   return { ...report, digest: digestJson(report) };
 }
 function deepFreeze<T>(v: T): T { if (v !== null && typeof v === 'object') { Object.freeze(v); Object.values(v).forEach(deepFreeze); } return v; }

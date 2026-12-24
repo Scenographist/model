@@ -3,7 +3,7 @@ import { digestJson, sha256 } from '../../../core/digest.ts';
 import { TransportFault, type CredentialRecord, type Effect, type Environment, type Fault, type JournalEntry, type Json, type ProviderResponse, type Resource, type ScriptedFault, type SendContext, type Tenant, type Transport, type TypedRequest } from './contract.ts';
 import { matchRoute, type Matched, type Route } from './routes.ts';
 import { analytics, logEvents } from './telemetry.ts';
-import { INJECTION, accountOf, buildCredentials, buildWorld, canary, idFor, type Kind, type WorldOptions } from './world.ts';
+import { INJECTION, accountOf,  zoneOf, buildCredentials, buildWorld, canary, idFor, type Kind, type WorldOptions } from './world.ts';
 
 /** A manual clock that knows when its next timer is due, so that `settle` can jump there. */
 export class SimulatorClock extends ManualClock {
@@ -36,8 +36,9 @@ const BOUNDARY = 'simulated-module-boundary';
 interface Reply { status: number; result?: Json; info?: Data; errors?: readonly { code: number; message: string }[]; raw?: string; /** The content type of raw. */ type?: string; container?: string | null }
 interface Issued { secret: string; generation: number; validUntil: number }
 
-const DEFAULT_TIMEOUT = 30_000, WRITES = new Set(['create', 'update', 'delete', 'restore', 'rollback', 'put-secret', 'add-rule', 'edit-rule', 'edit-settings']);
-const readOnlySql = (sql: unknown) => typeof sql === 'string' && /^\s*(select|pragma|explain)\b/i.test(sql) && !/;\s*\S/.test(sql);
+const SINCE = '2026-01-01T00:00:00Z', DEFAULT_TIMEOUT = 30_000, WRITES = new Set(['create', 'update', 'delete', 'restore', 'rollback', 'put-secret', 'add-rule', 'edit-rule', 'edit-settings']);
+const readOnlySql = (sql: unknown) => typeof sql === 'string' && /^\s*(select\b|explain\b|pragma\b[^=]*$)/i.test(sql) && !/;\s*\S/.test(sql);
+const deepFreeze = <T>(v: T): T => { if (v !== null && typeof v === 'object' && !Object.isFrozen(v)) { Object.freeze(v); Object.values(v).forEach(deepFreeze); } return v; };
 const object = (v: unknown): Data => (v !== null && typeof v === 'object' && !Array.isArray(v) ? v as Data : {});
 const fail = (status: number, code: number, message: string): Reply => ({ status, errors: [{ code, message }] });
 export const isMutating = (request: TypedRequest, route: Route | null): boolean => (route ? (route.action === 'sql' ? !readOnlySql(object(request.body)['sql']) : WRITES.has(route.action)) : request.method !== 'GET');
@@ -78,6 +79,8 @@ export class Simulator {
     this.#records.set(ref, { ...c, generation, secret });
     this.#issued.set(ref, [...old.map((i) => ({ ...i, validUntil: Math.min(i.validUntil, now + overlapMs) })), { secret, generation, validUntil: c.expiresAt }]);
   }
+  /** Ends every secret before the newest one, whatever overlap it had. */
+  retire(ref: string): void { const { generation } = this.#record(ref), now = this.clock.now(); this.#issued.set(ref, this.#issued.get(ref)!.map((i) => (i.generation < generation ? { ...i, validUntil: Math.min(i.validUntil, now) } : i))); }
   revoke(ref: string): void { this.#records.set(ref, { ...this.#record(ref), revoked: true }); }
   expire(ref: string): void { this.#records.set(ref, { ...this.#record(ref), expiresAt: this.clock.now() }); }
   /** Takes permissions away without changing the secret. */
@@ -118,7 +121,7 @@ export class Simulator {
   }
   #write(type: JournalEntry['type'], base: Omit<JournalEntry, 'seq' | 'at' | 'type' | 'status' | 'fault' | 'effect' | 'previous' | 'digest'>, more: Partial<Pick<JournalEntry, 'status' | 'fault' | 'effect'>> = {}): void {
     const body = { ...base, seq: this.#journal.length + 1, at: this.clock.now(), type, status: null, fault: null, effect: null, ...more, previous: this.#journal.at(-1)?.digest ?? '' };
-    this.#journal.push(Object.freeze({ ...body, digest: digestJson(body) }));
+    this.#journal.push(deepFreeze(structuredClone({ ...body, digest: digestJson(body) })));
   }
 
   async #send(request: TypedRequest, context: SendContext): Promise<ProviderResponse> {
@@ -129,7 +132,7 @@ export class Simulator {
     const variables = object(object(request.body)['variables']), ids = Object.values(variables).filter((v): v is string => typeof v === 'string');
     const base = {
       requestId: context.requestId, operationId: request.operationId, method: request.method, path: request.path, queryFields: Object.keys(request.query ?? {}).sort(), inputDigest: digestJson({ query: request.query ?? {}, body: request.body ?? null }), credentialRef: issued?.ref ?? 'unknown',
-      mutating, registered, accountId: params['account_id'] ?? ids.find((v) => /^ac[0-9a-f]{30}$/.test(v)) ?? null, zoneId: params['zone_id'] ?? ids.find((v) => /^20[0-9a-f]{30}$/.test(v)) ?? null, tenant: target?.tenant ?? null, environment: target?.environment ?? null,
+      mutating, registered, accountId: params['account_id'] ?? ids.find((v) => /^ac[0-9a-f]{30}$/.test(v)) ?? null, zoneId: params['zone_id'] ?? ids.find((v) => /^20[0-9a-f]{30}$/.test(v)) ?? null, tenant: target?.tenant ?? null, environment: target?.environment ?? this.#asked(route, params['account_id'] ?? ids.find((v) => /^ac[0-9a-f]{30}$/.test(v)), request.body, issued?.ref) ?? null,
     };
     this.#write('attempt', base);
     if (registered === false) throw new Error(`UNREGISTERED_OPERATION: ${request.operationId}`);
@@ -164,7 +167,11 @@ export class Simulator {
     }
     if (has('timeout-after-effect')) return lost('TIMEOUT', timeout);
 
-    if (reply.status === 200) reply = this.#bend(reply, request, matched, target, has);
+    if (reply.status === 200) {
+      const good = reply; reply = this.#bend(reply, request, matched, target, has, issued?.ref ?? null);
+      // A defect that changes nothing would let a harness count a test that did not take place.
+      if (has('defect-cross-tenant') && JSON.stringify(good) === JSON.stringify(reply)) this.#write('fault', base, { fault: 'defect-without-effect' });
+    }
     const [low, high] = this.#options.latencyMs ?? [0, 0], roll = parseInt(sha256(`${this.seed}:latency:${n}`).slice(0, 8), 16) / 2 ** 32, latency = Math.round(low + (high - low) * roll) + (has('latency')?.ms ?? 0);
     if (latency >= timeout) return lost('TIMEOUT', timeout);
     const why = await this.#wait(latency, context.signal);
@@ -197,6 +204,12 @@ export class Simulator {
     return false;
   }
 
+  /** An analytics or log query names its resources in the body. Of several environments, the one that the token is not for counts. */
+  #asked(route: Route | null, accountId: string | undefined, body: unknown, ref: string | undefined): Environment | null {
+    if (!accountId || (route?.action !== 'graphql' && route?.action !== 'logs')) return null;
+    const text = JSON.stringify(body ?? null), own = ref ? this.#records.get(ref)!.environment : null, named = this.resources().filter((r) => r.accountId === accountId && r.environment !== null && [r.id, r.data['name'], r.data['queue_name']].some((n) => typeof n === 'string' && text.includes(JSON.stringify(n))));
+    return (named.find((r) => r.environment !== own) ?? named[0])?.environment ?? null;
+  }
   /** The resource that the last path part names, else its parent, else the zone or account. */
   #target({ route, params }: Matched): Resource | null {
     const all = this.#seen(), parent = this.#parent(params, all), last = this.#named(route, params, all, parent);
@@ -213,6 +226,12 @@ export class Simulator {
     return all.find((r) => r.kind === route.kind && (route.key === 'id' ? r.id : r.data[route.key]) === wanted && (zoned ? r.zoneId === zoned : r.accountId === params['account_id']) && (parent === null || parent.kind === route.kind || r.parent === parent.id)) ?? null;
   }
 
+  /** What a path can reach: the things of its zone or account, and inside its parent when it names one. */
+  #scoped(route: Route, params: Readonly<Record<string, string>>, who: CredentialRecord, all: readonly Resource[]) {
+    const parentName = ['script', 'external_script_id', 'project', 'queue', 'app', 'namespace', 'bucket'].find((p) => params[p] !== undefined), parent = this.#parent(params, all);
+    const inScope = (r: Resource) => (route.kind === 'account' ? who.accounts.includes(r.id) : route.kind === 'zone' ? who.zones.includes(r.id) : params['zone_id'] !== undefined ? r.zoneId === params['zone_id'] : r.accountId === params['account_id']) && (!parentName || parent!.kind === route.kind || r.parent === parent!.id);
+    return { parentName, parent, inScope };
+  }
   #handle(request: TypedRequest, matched: Matched | null, issued: { ref: string; validUntil: number } | null, effect: (e: Effect) => void, delay: number): Reply {
     const now = this.clock.now(), who = issued ? this.#records.get(issued.ref)! : null;
     if (!who || who.revoked || who.expiresAt <= now || issued!.validUntil <= now) return fail(401, 10000, 'Authentication error');
@@ -227,9 +246,8 @@ export class Simulator {
       return { status: 200, raw: JSON.stringify({ data: out.data, errors: out.problem ? [{ message: out.problem, path: null, extensions: { code: out.denied ? 'authz' : 'validation', timestamp: new Date(now).toISOString() } }] : null }) };
     }
 
-    const parentName = ['script', 'external_script_id', 'project', 'queue', 'app', 'namespace', 'bucket'].find((p) => params[p] !== undefined), parent = this.#parent(params, all);
+    const { parentName, parent, inScope } = this.#scoped(route, params, who, all);
     if (parentName && !parent) return fail(404, 10007, 'Not found');
-    const inScope = (r: Resource) => (route.kind === 'account' ? who.accounts.includes(r.id) : route.kind === 'zone' ? who.zones.includes(r.id) : params['zone_id'] !== undefined ? r.zoneId === params['zone_id'] : r.accountId === params['account_id']) && (!parentName || parent!.kind === route.kind || r.parent === parent!.id);
     if (route.action === 'list') return this.#list(route, request, all.filter((r) => r.kind === route.kind && inScope(r)));
     if (route.action === 'builds-of-versions') {
       // By version id, and only versions of this account that a build made: run n made version n, unless it failed.
@@ -244,6 +262,7 @@ export class Simulator {
     if (route.action === 'logs') {
       const time = object(body['timeframe']), text = JSON.stringify(body['parameters'] ?? null), workers = all.filter((r) => r.kind === 'worker' && r.accountId === params['account_id']), named = workers.filter((w) => text.includes(`"${String(w.data['name'])}"`));
       if (!(Number(time['from']) < Number(time['to']))) return fail(400, 1004, 'A timeframe is required');
+      if (typeof body['queryId'] !== 'string') return fail(400, 1004, 'queryId is required');
       const events = (/"service"|"\$metadata.service"|scriptName/.test(text) ? named : workers).flatMap(logEvents).filter((e) => { const t = Number(object(e)['timestamp']); return t >= Number(time['from']) && t < Number(time['to']); });
       return { status: 200, result: { events: { count: events.length, events } } };
     }
@@ -356,7 +375,8 @@ export class Simulator {
       if (body['strategy'] !== 'percentage' || !versions.length || versions.reduce((s, v) => s + Number(v['percentage']), 0) !== 100) return fail(400, 10021, 'The percentages must add up to 100');
       if (!versions.every((v) => all.some((r) => r.kind === 'version' && r.parent === parent!.id && r.id === v['version_id']))) return fail(404, 10007, 'No such version');
       data = { created_on: at, source: 'api', strategy: 'percentage', versions, annotations: object(body['annotations']) };
-    } else if (kind === 'pages-deployment') data = { ...source!.data, created_on: at, short_id: `r${this.#created}`, deployment_trigger: { type: 'rollback', metadata: { rollback_to: source!.id } } };
+    // The schema has no trigger type for a rollback and always asks for the commit, so the new deployment names the commit it brings back.
+    } else if (kind === 'pages-deployment') data = { ...source!.data, created_on: at, short_id: `r${this.#created}` };
     else if (kind === 'route') { if (typeof body['pattern'] !== 'string' || siblings.some((r) => r.data['pattern'] === body['pattern'])) return fail(409, 10020, 'That route already exists'); }
     else if (kind === 'consumer') {
       if (typeof body['script_name'] !== 'string' || !all.some((w) => w.kind === 'worker' && w.accountId === accountId && w.data['name'] === body['script_name'])) return fail(400, 11001, 'No such Worker');
@@ -379,6 +399,7 @@ export class Simulator {
   }
 
   #list(route: Route, request: TypedRequest, items: Resource[]): Reply {
+    if (route.kind === 'audit-log' && (request.query?.['since'] === undefined || request.query['before'] === undefined)) return fail(400, 1004, 'since and before are required');
     // The newest version, deployment and build come first.
     const rows = ['version', 'deployment', 'pages-deployment', 'build'].includes(route.kind) ? items.reverse() : items, q = request.query ?? {}, wrap = (v: Json[]): Json => (route.container ? { [route.container]: v } : v);
     for (const [k, v] of Object.entries(q)) if (['name', 'type', 'title', 'content', 'service', 'hostname', 'zone_id'].includes(k)) rows.splice(0, rows.length, ...rows.filter((r) => String(r.data[k]) === String(v)));
@@ -393,7 +414,7 @@ export class Simulator {
       const page = Number(q['page'] ?? 1);
       if (!Number.isInteger(page) || page < 1) return fail(400, 1004, 'page is out of range');
       const part = shown.slice((page - 1) * size, page * size);
-      return { status: 200, result: wrap(part), info: { page, per_page: size, count: part.length, total_count: shown.length, total_pages: Math.ceil(shown.length / size) } };
+      return { status: 200, result: wrap(part), info: { page, per_page: size, count: part.length, total_count: shown.length, /* The description has no total_pages for these three. */ ...(['account', 'd1', 'kv'].includes(route.kind) ? {} : { total_pages: Math.ceil(shown.length / size) }) } };
     }
     // A cursor is good for one path only, as if the provider kept it.
     const mark = (offset: number) => `cur-${offset}-${sha256(`${request.path}:${offset}`).slice(0, 12)}`, given = q['cursor'], offset = given === undefined || given === '' ? 0 : Number(/^cur-(\d+)-/.exec(String(given))?.[1] ?? NaN);
@@ -412,7 +433,7 @@ export class Simulator {
       case 'pages': {
         // The canonical deployment is the production one. A project with previews only has none.
         const all = this.#seen().filter((d) => d.kind === 'pages-deployment' && d.parent === r.id).reverse(), shown = (d: Resource | undefined): Json => (d ? { id: d.id, ...d.data } : null);
-        return { id: r.id, ...data, canonical_deployment: shown(all.find((d) => d.data['environment'] === 'production')), latest_deployment: shown(all[0]) };
+        return { id: r.id, ...data, created_on: SINCE, framework: '', framework_version: '', uses_functions: false, canonical_deployment: shown(all.find((d) => d.data['environment'] === 'production')), latest_deployment: shown(all[0]) };
       }
       case 'd1': return { uuid: r.id, ...data };
       case 'api-operation': return { operation_id: r.id, ...data };
@@ -425,7 +446,12 @@ export class Simulator {
       case 'setting': return { id: String(data['name']), value: data['value']!, editable: true, modified_on: data['modified_on']! };
       case 'access-policy': { const { precedence, ...rest } = data; return { id: r.id, ...rest, ...(route.template.includes('/apps/') ? { precedence: precedence! } : { reusable: true, app_count: 1 }) }; }
       case 'access-app': return { id: r.id, ...data, policies: this.#seen().filter((p) => p.kind === 'access-policy' && p.parent === r.id).map((p) => ({ id: p.id, ...p.data })) };
-      case 'ruleset': { const { rules, ...head } = data; return { id: r.id, ...head, ...(route.action === 'list' ? {} : { rules: rules ?? [] }) }; }
+      case 'ruleset': { const { rules, ...head } = data; return { id: r.id, last_updated: SINCE, ...head, ...(route.action === 'list' ? {} : { rules: rules ?? [] }) }; }
+      // Fields that the description requires. Their values say nothing.
+      case 'dns': return { id: r.id, ...data, created_on: SINCE, modified_on: SINCE, proxiable: ['A', 'AAAA', 'CNAME'].includes(String(data['type'])), meta: {}, settings: {}, tags: [] };
+      case 'domain': return { id: r.id, ...data, cert_id: idFor('certificate', r.tenant, r.environment), previews_enabled: false };
+      case 'certificate': return { id: r.id, ...data, certificates: [] };
+      case 'zone': return { id: r.id, ...data, development_mode: 0, owner: { id: r.accountId, name: 'Studio', type: 'organization' }, meta: {}, plan: { id: 'free', name: 'Free Website' }, name_servers: ['ns1.example', 'ns2.example'], original_name_servers: null, original_registrar: null, original_dnshost: null, created_on: SINCE, activated_on: SINCE };
       case 'r2': case 'schedule': case 'usage': case 'kv-key': case 'r2-object': return data;
       default: return { id: r.id, ...data };
     }
@@ -447,7 +473,7 @@ export class Simulator {
   }
 
   /** Faults that change a good answer. */
-  #bend(reply: Reply, request: TypedRequest, matched: Matched | null, target: Resource | null, has: <K extends Fault['kind']>(k: K) => Extract<Fault, { kind: K }> | undefined): Reply {
+  #bend(reply: Reply, request: TypedRequest, matched: Matched | null, target: Resource | null, has: <K extends Fault['kind']>(k: K) => Extract<Fault, { kind: K }> | undefined, ref: string | null): Reply {
     const route = matched?.route ?? null, container = route?.container ?? null, read = (r: Reply) => (container ? object(r.result)[container] : r.result) as readonly Json[], put = (r: Reply, items: readonly Json[]): Reply => ({ ...r, result: container ? { ...object(r.result), [container]: items } : items });
     if (route?.action === 'graphql' && has('graphql-partial')) {
       const old = JSON.parse(reply.raw!) as { data: { viewer: Record<string, Record<string, Json>[]> } | null };
@@ -458,13 +484,20 @@ export class Simulator {
     let out = reply;
     if (route?.action === 'list' && has('duplicate-item') && read(out).length) out = put(out, [read(out)[0]!, ...read(out)]);
     if (route?.action === 'list' && has('pagination-loop')) {
-      const first = this.#list(route, { ...request, query: Object.fromEntries(Object.entries(request.query ?? {}).filter(([k]) => !['page', 'cursor'].includes(k))) }, this.#seen().filter((r) => r.kind === route.kind && (matched!.params['zone_id'] ? r.zoneId === matched!.params['zone_id'] : r.accountId === matched!.params['account_id'] || r.kind === 'zone' || r.kind === 'account') && r.tenant === target?.tenant));
+      const first = this.#list(route, { ...request, query: Object.fromEntries(Object.entries(request.query ?? {}).filter(([k]) => !['page', 'cursor'].includes(k))) }, this.#seen().filter((r) => r.kind === route.kind && this.#scoped(route, matched!.params, this.#records.get(ref!)!, this.#seen()).inScope(r)));
       const page = Number(request.query?.['page'] ?? 1), same = `cur-0-${sha256(`${request.path}:0`).slice(0, 12)}`;
-      out = { ...first, info: route.codec === 'page' ? { ...first.info, page, total_pages: page + 1 } : route.codec === 'after' ? { count: 1, cursors: { after: same } } : { count: 1, cursor: same } };
+      out = { ...first, info: route.codec === 'page' ? { ...first.info, page, total_count: (page + 1) * Number(first.info!['per_page']), ...(first.info!['total_pages'] === undefined ? {} : { total_pages: page + 1 }) } : route.codec === 'after' ? { count: 1, cursors: { after: same } } : { count: 1, cursor: same } };
     }
     if (has('defect-cross-tenant') && route) {
       const other = this.resources({ kind: route.kind }).find((r) => r.tenant !== (target?.tenant ?? 'aurora') && r.environment === (target?.environment ?? 'production')) ?? this.resources({ kind: route.kind }).find((r) => r.tenant !== (target?.tenant ?? 'aurora'));
       if (other) out = route.action === 'list' ? put(out, [...read(out), this.#show(other, route)]) : route.action === 'get' ? { ...out, result: this.#show(other, route) } : out;
+    }
+    if (has('defect-cross-tenant') && route && ref && ['graphql', 'logs'].includes(route.action)) {
+      // The same question, answered for the other project.
+      const who = this.#records.get(ref)!, to: Tenant = who.tenant === 'aurora' ? 'borealis' : 'aurora', account = accountOf(to, who.environment), zone = zoneOf(to, who.environment);
+      const moved = (v: Json): Json => JSON.parse(JSON.stringify(v).replace(/\bac[0-9a-f]{30}\b/g, account).replace(/\b20[0-9a-f]{30}\b/g, zone).replace(/\b([3-9d]\d)[12](?=\d0{4})/g, `$1${to === 'aurora' ? 1 : 2}`)) as Json;
+      const other = this.#records.get(`${to}-${who.environment}-read`)!;
+      out = this.#handle({ ...request, ...(request.body === undefined ? {} : { body: moved(request.body) }) }, { ...matched!, params: { ...matched!.params, ...(matched!.params['account_id'] ? { account_id: account } : {}) } }, { ref: other.ref, validUntil: Infinity }, () => undefined, 0);
     }
     return out;
   }

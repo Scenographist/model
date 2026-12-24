@@ -65,7 +65,7 @@ export const ROUTES: readonly Route[] = [
   list(`${A}/pages/projects/{project}/deployments`, 'pages-deployment', 'Pages Read', 'page'), get(`${A}/pages/projects/{project}/deployments/{id}`, 'pages-deployment', 'Pages Read'),
   r('POST', `${A}/pages/projects/{project}/deployments/{id}/rollback`, 'rollback', 'pages-deployment', 'Pages Write'),
 
-  list(`${A}/d1/database`, 'd1', 'D1 Read', 'page'), get(`${A}/d1/database/{id}`, 'd1', 'D1 Read'),
+  list(`${A}/d1/database`, 'd1', 'D1 Read', 'page', { largest: 10_000 }), get(`${A}/d1/database/{id}`, 'd1', 'D1 Read'),
   r('POST', `${A}/d1/database`, 'create', 'd1', 'D1 Write'), r('PATCH', `${A}/d1/database/{id}`, 'update', 'd1', 'D1 Write'), r('DELETE', `${A}/d1/database/{id}`, 'delete', 'd1', 'D1 Write'),
   r('POST', `${A}/d1/database/{id}/query`, 'sql', 'd1', 'D1 Read'),
   r('GET', `${A}/d1/database/{id}/time_travel/bookmark`, 'bookmark', 'd1', 'D1 Read'), r('POST', `${A}/d1/database/{id}/time_travel/restore`, 'restore', 'd1', 'D1 Write'),
@@ -80,7 +80,7 @@ export const ROUTES: readonly Route[] = [
   r('POST', `${A}/queues`, 'create', 'queue', 'Queues Write'), r('PATCH', `${A}/queues/{id}`, 'update', 'queue', 'Queues Write'), r('POST', `${A}/queues/{queue}/consumers`, 'create', 'consumer', 'Queues Write'), r('PUT', `${A}/queues/{queue}/consumers/{id}`, 'update', 'consumer', 'Queues Write'), r('DELETE', `${A}/queues/{id}`, 'delete', 'queue', 'Queues Write'),
   list(`${A}/workers/durable_objects/namespaces`, 'do-namespace', 'Workers Scripts Read', 'page'), list(`${A}/workers/durable_objects/namespaces/{namespace}/objects`, 'do-object', 'Workers Scripts Read', 'cursor', { size: 'limit', largest: 10_000 }),
 
-  list(`${Z}/dns_records`, 'dns', 'DNS Read', 'page'), get(`${Z}/dns_records/{id}`, 'dns', 'DNS Read'),
+  list(`${Z}/dns_records`, 'dns', 'DNS Read', 'page', { largest: 5_000_000 }), get(`${Z}/dns_records/{id}`, 'dns', 'DNS Read'),
   r('POST', `${Z}/dns_records`, 'create', 'dns', 'DNS Write'), r('PATCH', `${Z}/dns_records/{id}`, 'update', 'dns', 'DNS Write'), r('DELETE', `${Z}/dns_records/{id}`, 'delete', 'dns', 'DNS Write'),
   get(`${Z}/settings/{name}`, 'setting', 'Zone Settings Read', 'name'), r('PATCH', `${Z}/settings/{name}`, 'update', 'setting', 'Zone Settings Write', { key: 'name' }),
   r('GET', `${Z}/dnssec`, 'get', 'setting', 'DNS Read', { key: 'name', fixed: 'dnssec' }),
