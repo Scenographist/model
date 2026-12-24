@@ -148,7 +148,7 @@ test('what was not seen is unknown, and never absent', async () => {
   assert.deepEqual([unreadable.status, unreadable.warnings], ['partial', ['binding-not-readable']]);
   assert.deepEqual((unreadable.data as SettingsData).bindings.map((b) => `${b.name} ${b.state}`), ['BUCKET unknown', 'DB matched', 'JOBS unknown', 'META unknown', 'ROOM unknown']);
   const noQueues = await setup({ 'worker.read-queue-names/default': 'DENIED', 'worker.read-schedules/default': 'UNAVAILABLE' }).ask('settings');
-  assert.deepEqual([noQueues.status, noQueues.warnings], ['partial', ['provider-denied', 'provider-failed']]);
+  assert.deepEqual([noQueues.status, noQueues.warnings], ['partial', ['provider-denied', 'provider-unavailable']]);
   const d = noQueues.data as SettingsData;
   assert.deepEqual([d.cronState, d.bindings.find((b) => b.name === 'JOBS')!.state], ['unknown', 'unknown']);
 });
