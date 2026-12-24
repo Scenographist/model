@@ -165,6 +165,10 @@ export class MemoryLedger implements Ledger {
   }
   async get(ref: string): Promise<Entry | null> { return this.#commit('get', () => this.entries.get(ref) ?? null); }
   async find(planRef: string): Promise<Entry | null> { return this.#commit('find', () => [...this.entries.values()].find((e) => e.planRef === planRef) ?? null); }
+  async unanswered(targetRef: string): Promise<Entry | null> {
+    const all = [...this.entries.values()].filter((e) => e.targetRef === targetRef && e.startedAt !== null && ['APPLIED_WITHOUT_ACK', 'NOT_APPLIED'].includes(e.code));
+    return all.sort((a, b) => ((a.startedAt ?? '') < (b.startedAt ?? '') ? 1 : -1))[0] ?? null;
+  }
 }
 
 export class MemoryLocks implements Locks {
