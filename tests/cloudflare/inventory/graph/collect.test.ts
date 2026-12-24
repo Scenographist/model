@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { collect, type Reading, SKIP } from '../../../../src/cloudflare/inventory/graph/index.ts';
-import { WORKER_LIST, ZONE_CHECK, ZONE_LIST } from '../../../../src/cloudflare/inventory/graph/operations.ts';
+import { WORKERS, ZONE_CHECK, ZONES } from '../../../../src/cloudflare/inventory/graph/operations.ts';
 import { ACCOUNT, failure, hex, page, scopeOf, world, ZONE } from './support/fakes.ts';
 
 interface Item { readonly id: string; readonly v?: number }
 const CANARY = 'canary-7f3a-do-not-show';
 const zones = (more: Partial<Reading<Item>> = {}): Reading<Item> => ({
-  operation: ZONE_LIST, place: { account: 'main' }, items: (r) => (Array.isArray(r) ? r : null), identity: (i) => i.id,
+  operation: ZONES.read, place: { account: 'main' }, items: (r) => (Array.isArray(r) ? r : null), identity: (i) => i.id,
   project: (i) => { const x = i as { id?: unknown; v?: number; foreign?: boolean }; return x.foreign ? SKIP : typeof x.id === 'string' ? { id: x.id, ...(x.v === undefined ? {} : { v: x.v }) } : null; }, ...more,
 });
 const ids = (n: number, from = 0): Item[] => Array.from({ length: n }, (_, i) => ({ id: `z${from + i}` }));
@@ -17,7 +17,7 @@ test('a permitted read sends only resolved values, and records intent before the
   w.answer = () => { assert.deepEqual(w.audit.map((e) => e.phase), ['intent']); return page(ids(2)); };
   const { items, coverage } = await collect(w.ports, zones());
   assert.deepEqual([items.length, coverage.state, coverage.calls], [2, 'complete', 1]);
-  assert.deepEqual(w.attempts, [{ operation: 'inventory.list/zone', scope: { accountId: ACCOUNT, path: {} }, params: { pageSize: 50 }, next: undefined }]);
+  assert.deepEqual(w.attempts, [{ operation: 'inventory.read-zone/default', scope: { accountId: ACCOUNT, path: {} }, params: { pageSize: 50 }, next: undefined }]);
   assert.deepEqual(w.audit.map((e) => [e.phase, e.outcome, e.calls]), [['intent', 'permitted', 0], ['result', 'complete', 1]]);
   assert.ok(!JSON.stringify(w.audit).includes(ACCOUNT), 'the audit record holds a digest, not the identity');
 });
@@ -26,15 +26,15 @@ test('every refused read makes no call at all', async () => {
   const accounts = scopeOf().accounts;
   const cases: [string, ReturnType<typeof world>, Reading<Item>, string, string][] = [
     ['not enabled', world(scopeOf({ allowedOps: [] })), zones(), 'disabled', 'NOT_ENABLED'],
-    ['operation disabled in the catalogue', world(), zones({ operation: { ...ZONE_LIST, feature: { state: 'disabled', reason: 'Off.' } } }), 'disabled', 'NOT_ENABLED'],
-    ['no permission evidence', world(), zones({ operation: { ...ZONE_LIST, permissions: { ...ZONE_LIST.permissions, evidence: null } } }), 'inaccessible', 'PERMISSION_UNDECLARED'],
-    ['no candidate group', world(), zones({ operation: { ...ZONE_LIST, permissions: { ...ZONE_LIST.permissions, candidates: [] } } }), 'inaccessible', 'PERMISSION_UNDECLARED'],
+    ['operation disabled in the catalogue', world(), zones({ operation: { ...ZONES.read, feature: { state: 'disabled', reason: 'Off.' } } }), 'disabled', 'NOT_ENABLED'],
+    ['no permission evidence', world(), zones({ operation: { ...ZONES.read, permissions: { ...ZONES.read.permissions, evidence: null } } }), 'inaccessible', 'PERMISSION_UNDECLARED'],
+    ['no candidate group', world(), zones({ operation: { ...ZONES.read, permissions: { ...ZONES.read.permissions, candidates: [] } } }), 'inaccessible', 'PERMISSION_UNDECLARED'],
     ['grant missing', world(scopeOf({ accounts: [{ ...accounts[0]!, grants: ['Billing Read'] }] })), zones(), 'inaccessible', 'GRANT_MISSING'],
     ['a zone grant does not serve an account read', world(scopeOf({ accounts: [{ ...accounts[0]!, grants: [] }] })), zones(), 'inaccessible', 'GRANT_MISSING'],
     ['policy says no', Object.assign(world(), { decision: () => 'deny' as const }), zones(), 'inaccessible', 'POLICY_DENIED'],
     ['policy wants a grant', Object.assign(world(), { decision: () => 'needsGrant' as const }), zones(), 'inaccessible', 'GRANT_REQUIRED'],
-    ['a plain read decision for a sensitive read', Object.assign(world(), { decision: () => 'read' as const }), zones({ operation: { ...ZONE_LIST, risk: { development: 'S', preview: 'S', production: 'S' } } }), 'inaccessible', 'GRANT_REQUIRED'],
-    ['a risk that is no read', Object.assign(world(), { decision: () => 'approved' as const }), zones({ operation: { ...ZONE_LIST, risk: { development: 'H', preview: 'H', production: 'H' } } }), 'inaccessible', 'POLICY_DENIED'],
+    ['a plain read decision for a sensitive read', Object.assign(world(), { decision: () => 'read' as const }), zones({ operation: { ...ZONES.read, risk: { development: 'S', preview: 'S', production: 'S' } } }), 'inaccessible', 'GRANT_REQUIRED'],
+    ['a risk that is no read', Object.assign(world(), { decision: () => 'approved' as const }), zones({ operation: { ...ZONES.read, risk: { development: 'H', preview: 'H', production: 'H' } } }), 'inaccessible', 'POLICY_DENIED'],
     ['an account that is not assigned', world(), zones({ place: { account: 'other' } }), 'inaccessible', 'POLICY_DENIED'],
     ['a zone read without a zone', world(), zones({ operation: ZONE_CHECK }), 'inaccessible', 'POLICY_DENIED'],
     ['a zone that is not assigned', world(), zones({ operation: ZONE_CHECK, place: { account: 'main', zone: 'other' } }), 'inaccessible', 'POLICY_DENIED'],
@@ -54,7 +54,7 @@ test('every refused read makes no call at all', async () => {
 
 test('a sensitive read runs with its own approval', async () => {
   const w = Object.assign(world(), { decision: () => 'approved' as const });
-  const { coverage } = await collect(w.ports, zones({ operation: { ...ZONE_LIST, risk: { development: 'S', preview: 'S', production: 'S' } } }));
+  const { coverage } = await collect(w.ports, zones({ operation: { ...ZONES.read, risk: { development: 'S', preview: 'S', production: 'S' } } }));
   assert.equal(coverage.state, 'complete');
 });
 
@@ -79,7 +79,7 @@ test('pages: a repeat is dropped, an empty page continues, a loop and the tenth 
 test('an operation without pages that offers more is incomplete, and is not followed', async () => {
   const w = world();
   w.answer = () => page(ids(1), 'more');
-  const { coverage } = await collect(w.ports, zones({ operation: WORKER_LIST }));
+  const { coverage } = await collect(w.ports, zones({ operation: WORKERS.read }));
   assert.deepEqual([coverage.state, w.attempts.length, w.attempts[0]!.params], ['partial', 1, {}]);
 });
 

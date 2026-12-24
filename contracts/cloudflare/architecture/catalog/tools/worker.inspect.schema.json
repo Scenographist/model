@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "inputSchema": {
     "additionalProperties": false,
-    "oneOf": [
+    "anyOf": [
       {
         "additionalProperties": false,
         "properties": {
@@ -145,7 +145,7 @@
   "name": "worker.inspect",
   "outputSchema": {
     "additionalProperties": false,
-    "oneOf": [
+    "anyOf": [
       {
         "additionalProperties": false,
         "properties": {

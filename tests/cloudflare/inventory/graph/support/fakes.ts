@@ -12,7 +12,7 @@ export const uuid = (n: number): string => `00000000-0000-4000-8000-${hex(n, 12)
 export const ACCOUNT = hex(0xa1);
 export const ZONE = hex(0x21);
 export const ALL_READS = ['Account Settings Read', 'Zone Read', 'Workers Scripts Read', 'Workers Metadata Read-Only'];
-export const INVENTORY_OPS = ['account', 'zone', 'worker'].flatMap((k) => [`inventory.list/${k}`, `inventory.search/${k}`]).concat('inventory.get/default', 'inventory.zone/default');
+export const INVENTORY_OPS = ['account', 'zone', 'worker'].flatMap((k) => [`inventory.list/${k}`, `inventory.search/${k}`, `inventory.read-${k}/default`]).concat('inventory.get/default', 'inventory.zone/default');
 
 export function scopeOf(more: Partial<AssignedScope> = {}): AssignedScope {
   return {

@@ -4,8 +4,8 @@
 // inventory.search and inventory.get answer from the graph and never read.
 import type { JsonObject, Schema } from '../../../core/json-schema.ts';
 import {
-  ALIAS, CODE, type Evidence, type Fragment, FRAGMENT_SCHEMA, list, object, oneOf, operation, operationId, type OperationSpec, pair, REF, request,
-  RESOURCE, type ResourceKind, text,
+  ALIAS, CODE, type Environment, ENVIRONMENTS, type ErrorCode, type Evidence, type Fragment, FRAGMENT_SCHEMA, list, maxRisk, object, oneOf, operation, type OperationDraft, operationId, type OperationSpec, pair, REF, request,
+  RESOURCE, type ResourceKind, type Risk, type ScopeValue, text,
 } from '../../architecture/catalog/index.ts';
 import { EDGE_KINDS, EDGE_STATES, NODE_STATES } from './graph.ts';
 import { OPENAPI } from './sources.ts';
@@ -46,29 +46,54 @@ export interface ListSource {
   /** JSON pointers to the list in the provider's result, and to the identity in an item. */
   readonly collection?: string;
   readonly stableId?: string;
-  readonly uses?: readonly string[];
+  /** Other provider reads that the list needs. */
+  readonly uses?: readonly OperationSpec[];
 }
 
-/** The two inventory operations for one kind. Adapters of other issues use this to add their kinds. */
-export function listOperations({ kind, plural, path, query = {}, permissions, rateClass, codec, pageSize = 100, collection = '', stableId = '/id', uses = [] }: ListSource): readonly [OperationSpec, OperationSpec] {
+const highest = (parts: readonly OperationSpec[]): Record<Environment, Risk> =>
+  Object.fromEntries(ENVIRONMENTS.map((e) => [e, maxRisk('R', ...parts.map((p) => p.risk[e]))])) as Record<Environment, Risk>;
+const everything = <T extends { readonly errors: readonly ErrorCode[] }>(parts: readonly T[]): ErrorCode[] => [...new Set<ErrorCode>(['DENIED', 'INVALID', 'PARTIAL', 'STALE', ...parts.flatMap((p) => p.errors)])];
+/** The parts of an operation that is put together from provider reads. It can fail in every way they can, and is as sensitive as the most sensitive. */
+export const composed = (parts: readonly OperationSpec[]) =>
+  ({ provider: { kind: 'local' }, permissions: { auth: 'none', candidates: [], evidence: null }, effect: 'read', uses: parts.map(operationId), errors: everything(parts), atLeast: highest(parts) }) as const;
+const onePage = { codec: 'single', maxPages: 1, pageSize: 100, stableId: '/ref' } as const;
+export const localBudget = { rateClass: 'local-graph', deadlineMs: 15_000, calls: 30, responseBytes: 262_144 } as const;
+
+type InternalRead = Pick<OperationDraft, 'permissions' | 'scope'> & {
+  readonly tool: string; readonly description: string; readonly path: string; readonly params: Readonly<Record<string, ScopeValue>>; readonly query?: Readonly<Record<string, { readonly from: ScopeValue }>>;
+  readonly codec: ListSource['codec']; readonly pageSize?: number; readonly stableId: string; readonly collection?: string; readonly rateClass: string;
+};
+/** One provider listing that agents cannot call. What it projects stays in the broker. */
+export function internalRead({ tool, description, path, params, query = {}, codec, pageSize = 100, stableId, collection = '', rateClass, permissions, scope }: InternalRead): OperationSpec {
   const maxPages = codec === 'single' ? 1 : 10;
-  const params: Readonly<Record<string, 'account.id'>> = path.includes('{account_id}') ? { account_id: 'account.id' } : {};
+  return operation({
+    tool, variant: 'default', discriminator: null, exposure: 'internal', description, data: object({ items: list(object({ seen: REF }), 100) }), effect: 'read', feature: { state: 'offline', reason: null },
+    projection: { collection, fields: [{ from: stableId, to: 'seen', transform: 'ref' }], supplied: [] }, provider: { kind: 'rest', method: 'GET', path, params, query }, permissions, scope,
+    paging: { codec, maxPages, pageSize, stableId }, budget: { rateClass, deadlineMs: 15_000, calls: maxPages * 3, responseBytes: 1_048_576 }, source: OPENAPI,
+    examples: pair(request('project'), { items: [{ seen: request('seen')['target'] as string }] }),
+  });
+}
+
+export interface ListOperations { /** The provider call. */ readonly read: OperationSpec; readonly list: OperationSpec; readonly search: OperationSpec; readonly all: readonly OperationSpec[] }
+/** The inventory operations for one kind. Adapters of other issues use this to add their kinds. */
+export function listOperations({ kind, plural, path, query, permissions, rateClass, codec, pageSize, collection, stableId = '/id', uses = [] }: ListSource): ListOperations {
+  const read = internalRead({
+    tool: `inventory.read-${kind}`, description: `Read the ${plural} of one assigned account.`, path, params: path.includes('{account_id}') ? { account_id: 'account.id' } : {}, stableId, codec, rateClass, permissions,
+    scope: { boundary: 'account', targets: ['project'] }, ...(query ? { query } : {}), ...(pageSize === undefined ? {} : { pageSize }), ...(collection === undefined ? {} : { collection }),
+  });
   const shared = {
-    discriminator: 'kind', variant: kind, data: ITEMS, scope: { boundary: 'account', targets: ['project'] }, effect: 'read', feature: { state: 'offline', reason: null }, source: OPENAPI, permissions,
-    projection: { collection, fields: [{ from: stableId, to: 'ref', transform: 'ref' }], supplied: FIELDS.filter((f) => f !== 'ref') },
-    provider: { kind: 'rest', method: 'GET', path, params, query }, paging: { codec, maxPages, pageSize, stableId },
+    discriminator: 'kind', variant: kind, data: ITEMS, scope: { boundary: 'project', targets: ['project'] }, feature: { state: 'offline', reason: null }, source: OPENAPI,
+    projection: { collection: null, fields: [], supplied: FIELDS }, paging: onePage, budget: localBudget,
   } as const;
   const listing = operation({
-    ...shared, tool: 'inventory.list', description: `List the ${plural} assigned to this project.`, input: { properties: { parentRef: REF }, optional: ['parentRef'], filter: FILTER }, uses,
-    budget: { rateClass, deadlineMs: 15_000, calls: maxPages * 3, responseBytes: 1_048_576 }, examples: pair(request('project', { kind }), { items: [exampleItem(kind)] }),
+    ...shared, ...composed([read, ...uses]), tool: 'inventory.list', description: `List the ${plural} assigned to this project.`, input: { properties: { parentRef: REF }, optional: ['parentRef'], filter: FILTER },
+    examples: pair(request('project', { kind }), { items: [exampleItem(kind)] }),
   });
-  // Answered from the graph, without a call. The catalogue cannot describe a paged local tool yet, so
-  // this names the listing that the answer comes from. It asks for the same grants, never for fewer.
   const search = operation({
-    ...shared, tool: 'inventory.search', description: `Find assigned ${plural} by the start of their alias. Reads nothing new.`, input: { properties: { aliasPrefix: ALIAS }, filter: { state: FILTER.state } },
-    uses: [operationId(listing)], budget: { rateClass, deadlineMs: 15_000, calls: 1, responseBytes: 262_144 }, examples: pair(request('project', { kind, aliasPrefix: 'stage' }), { items: [exampleItem(kind)] }),
+    ...shared, ...composed([listing]), tool: 'inventory.search', description: `Find assigned ${plural} by the start of their alias. Reads nothing new.`, input: { properties: { aliasPrefix: ALIAS }, filter: { state: FILTER.state } },
+    examples: pair(request('project', { kind, aliasPrefix: 'stage' }), { items: [exampleItem(kind)] }),
   });
-  return [listing, search];
+  return { read, list: listing, search, all: [read, listing, search] };
 }
 
 export const ZONE_CHECK = operation({
@@ -81,29 +106,27 @@ export const ZONE_CHECK = operation({
 });
 
 /** One read per assigned account. There is no operation that lists accounts: its description names no permission group. */
-export const [ACCOUNT_LIST, ACCOUNT_SEARCH] = listOperations({
+export const ACCOUNTS = listOperations({
   kind: 'account', plural: 'accounts', path: '/accounts/{account_id}', permissions: readGroups('account', ['Account Settings Read']), rateClass: 'accounts-read', codec: 'single',
 });
-export const [ZONE_LIST, ZONE_SEARCH] = listOperations({
+export const ZONES = listOperations({
   // The description names the group "Zone Zone Read". The permissions page calls it "Zone Read".
   kind: 'zone', plural: 'zones', path: '/zones', query: { 'account.id': { from: 'account.id' } }, permissions: readGroups('account', ['Zone Read', 'Zone Zone Read']), rateClass: 'zones-read',
-  codec: 'page', pageSize: 50, uses: [operationId(ZONE_CHECK)],
+  codec: 'page', pageSize: 50, uses: [ZONE_CHECK],
 });
-export const [WORKER_LIST, WORKER_SEARCH] = listOperations({
+export const WORKERS = listOperations({
   kind: 'worker', plural: 'Workers', path: '/accounts/{account_id}/workers/scripts', permissions: readGroups('account', ['Workers Metadata Read-Only', 'Workers Scripts Read']), rateClass: 'workers-read', codec: 'single',
 });
 
 const example = exampleItem('worker', { relations: [request('d1')['target']] });
 const GET = operation({
-  tool: 'inventory.get', variant: 'default', discriminator: null, description: 'Show one assigned resource and its edges. Reads nothing new.',
+  ...composed([ACCOUNTS.list, ZONES.list, WORKERS.list]), tool: 'inventory.get', variant: 'default', discriminator: null, description: 'Show one assigned resource and its edges. Reads nothing new.',
   data: object({ resource: ITEM, edges: list(EDGE, 100), moreEdges: { type: 'boolean' } }), projection: { collection: null, fields: [], supplied: ['resource', 'edges', 'moreEdges'] },
-  provider: { kind: 'local' }, permissions: { auth: 'none', candidates: [], evidence: null }, scope: { boundary: 'project', targets: ['account', 'zone', 'worker'] }, effect: 'read',
-  paging: null, budget: { rateClass: 'local-graph', deadlineMs: 15_000, calls: 0, responseBytes: 262_144 }, errors: ['DENIED', 'INVALID', 'PARTIAL', 'STALE'], uses: [operationId(ACCOUNT_LIST), operationId(ZONE_LIST), operationId(WORKER_LIST)],
-  feature: { state: 'offline', reason: null }, source: OPENAPI,
+  scope: { boundary: 'project', targets: ['account', 'zone', 'worker'] }, paging: null, budget: localBudget, feature: { state: 'offline', reason: null }, source: OPENAPI,
   examples: pair(request('worker'), { resource: example, edges: [{ kind: 'binds', direction: 'out', ref: request('d1')['target'], label: 'DB', state: 'matched', source: 'both', confidence: 'confirmed' }], moreEdges: false }),
 });
 
 export const INVENTORY_FRAGMENT: Fragment = {
   schema: FRAGMENT_SCHEMA, domain: 'inventory', issue: 85, seed: false, extends: [],
-  operations: [ZONE_CHECK, ACCOUNT_LIST, ACCOUNT_SEARCH, ZONE_LIST, ZONE_SEARCH, WORKER_LIST, WORKER_SEARCH, GET],
+  operations: [ZONE_CHECK, ...ACCOUNTS.all, ...ZONES.all, ...WORKERS.all, GET],
 };

@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { compileCatalog, type Result } from '../../../../src/cloudflare/architecture/catalog/index.ts';
+import { compileCatalog, loadFragments, loadReviewed, type Result } from '../../../../src/cloudflare/architecture/catalog/index.ts';
 import { type AssignedScope, createInventory, type Inventory, INVENTORY_FRAGMENT, type InventoryItem, READERS } from '../../../../src/cloudflare/inventory/graph/index.ts';
 import { ACCOUNT, counter, failure, hex, INVENTORY_OPS, page, REF_KEY, REQUEST_ID, scopeOf, type World, worker, world, ZONE } from './support/fakes.ts';
 
-const catalog = compileCatalog([INVENTORY_FRAGMENT]);
+const catalog = compileCatalog([INVENTORY_FRAGMENT], { ungated: true });
 const CANARY = 'canary-7f3a-do-not-show';
 const inventory = (w: World, more: Partial<Parameters<typeof createInventory>[0]> = {}): Inventory =>
   createInventory({ ...w.ports, catalog, declaration: null, readers: READERS, refKey: REF_KEY, random: counter(), ...more });
@@ -15,8 +15,8 @@ const shown = (r: Result) => items(r).map((i) => `${i.nameAlias} ${i.state}`);
 /** Answers like a provider that holds these Workers and zones, assigned or not. */
 const provider = (workers: readonly string[], zones: readonly (readonly [string, string])[] = [[ZONE, ACCOUNT]]): World['answer'] => ({ operation, scope }) => {
   const zone = ([id, account]: readonly [string, string]) => ({ id, name: `${CANARY}.example`, account: { id: account, name: CANARY } });
-  if (operation === 'inventory.list/worker') return page(workers.map((id) => ({ id, etag: `etag-${id}`, compatibility_date: '2026-08-01', last_deployed_from: CANARY })));
-  if (operation === 'inventory.list/zone') return page(zones.filter(([, a]) => a === scope.accountId).map(zone));
+  if (operation === 'inventory.read-worker/default') return page(workers.map((id) => ({ id, etag: `etag-${id}`, compatibility_date: '2026-08-01', last_deployed_from: CANARY })));
+  if (operation === 'inventory.read-zone/default') return page(zones.filter(([, a]) => a === scope.accountId).map(zone));
   if (operation === 'inventory.zone/default') { const z = zones.find(([id]) => id === scope.zoneId); return z ? page(zone(z)) : failure('NOT_FOUND'); }
   return page({ id: scope.accountId, name: CANARY });
 };
@@ -29,7 +29,7 @@ test('list, search and get show assigned resources only', async () => {
   const inv = inventory(w);
   const listed = await ask(inv, 'inventory.list', { kind: 'worker' });
   assert.deepEqual([listed.status, shown(listed)], ['ok', ['api undeclared', 'api-canary undeclared', 'gone absent']]);
-  assert.deepEqual(w.attempts.map((a) => a.operation), ['inventory.list/worker']);
+  assert.deepEqual(w.attempts.map((a) => a.operation), ['inventory.read-worker/default']);
   assert.equal(items(listed)[0]!.source, 'fixture', 'synthetic data says so');
   const found = await ask(inv, 'inventory.search', { kind: 'worker', aliasPrefix: 'api-' });
   assert.deepEqual(shown(found), ['api-canary undeclared']);
@@ -92,7 +92,7 @@ test('a zone is ours, moved, missing or hidden, and each looks different to its 
     ['ours', provider([]), 'matched', [], 1],
     ['moved', provider([], [[ZONE, hex(0xbad)]]), 'inaccessible', ['ownership-changed'], 2],
     ['missing', provider([], []), 'absent', [], 2],
-    ['hidden', ({ operation }) => (operation === 'inventory.list/zone' ? page([]) : failure('DENIED')), 'inaccessible', ['provider-denied'], 2],
+    ['hidden', ({ operation }) => (operation === 'inventory.read-zone/default' ? page([]) : failure('DENIED')), 'inaccessible', ['provider-denied'], 2],
     ['refused', () => failure('DENIED'), 'inaccessible', ['provider-denied'], 2],
     ['down', () => failure('UNAVAILABLE'), 'unavailable', ['provider-failed'], 2],
     ['listed without a holder', () => page([{ id: ZONE }]), 'unknown', ['malformed-item'], 2],
@@ -240,6 +240,13 @@ test('1,000 resources: exact, in few calls and in reasonable time', async (t) =>
   assert.deepEqual([pages, w.attempts.length], [10, 1]);
   t.diagnostic(`1,000 of 2,000 resources in ${pages} pages and ${w.attempts.length} provider call: ${Math.round(ms)} ms`);
   assert.ok(ms < 10_000, `${Math.round(ms)} ms`);
+});
+
+test('the operations are recorded, so the shared catalogue offers them', async () => {
+  const shared = compileCatalog(await loadFragments(), { reviewed: loadReviewed() });
+  const own = INVENTORY_FRAGMENT.operations.map((o) => `${o.tool}/${o.variant}`);
+  assert.deepEqual(shared.unavailable.filter((u) => own.includes(u.operation)), []);
+  assert.deepEqual(shared.tools.map((t) => t.name).filter((n) => n.startsWith('inventory.')), ['inventory.get', 'inventory.list', 'inventory.search'], 'provider reads are not tools');
 });
 
 test('the published examples are what the tools answer', async () => {

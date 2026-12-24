@@ -1,17 +1,17 @@
 // What changed between two sets of operations, and whether somebody has to look.
 import { sha256 } from '../../../core/digest.ts';
 import { canonicalJson, isDenseArray, isPlainObject } from '../../../core/json-schema.ts';
-import { ENVIRONMENTS, riskRank } from './primitives.ts';
+import { type Environment, ENVIRONMENTS, type Risk, riskRank } from './primitives.ts';
 import { operationId, type OperationSpec } from './spec.ts';
 
 export const DIFF_SCHEMA = 'sceno.model.cloudflare.catalog-diff/v1';
 
-/** Changes to these cannot alter what a call does or shows. Every other field, also one added later, needs a review. */
-const HARMLESS: readonly string[] = ['description', 'examples'];
+/** Examples cannot alter what a call does or what an agent reads. Every other field, also one added later, needs a review. */
+const HARMLESS: readonly string[] = ['examples'];
 
 export interface OperationChange {
   readonly operation: string;
-  readonly kind: 'added' | 'removed' | 'changed';
+  readonly kind: 'added' | 'removed' | 'changed' | 'enabled';
   readonly fields: readonly string[];
   /** JSON pointers to what differs, at most 50. */
   readonly pointers: readonly string[];
@@ -22,10 +22,16 @@ export interface OperationChange {
 }
 export interface CatalogDiff { readonly schema: typeof DIFF_SCHEMA; readonly digest: string; readonly compatible: boolean; readonly changes: readonly OperationChange[] }
 
-/** Someone looked at exactly this change. It names both sides, so it cannot be used for another one. */
-export interface Review { readonly operation: string; readonly before: string | null; readonly after: string | null; readonly reviewedBy: string }
+/**
+ * One operation as it was reviewed. It holds the digest of the whole spec without its examples, so
+ * it fits nothing else. These records change only in a reviewed pull request.
+ */
+export interface Reviewed { readonly operation: string; readonly digest: string; readonly risk: Readonly<Record<Environment, Risk>>; /** The pull request. */ readonly reviewedIn: string }
 
 const digest = (v: unknown): string => sha256(canonicalJson(v));
+export const operationDigest = ({ examples: _, ...o }: OperationSpec): string => digest(o);
+export const reviewedAs = (o: OperationSpec, reviewedIn: string): Reviewed => ({ operation: operationId(o), digest: operationDigest(o), risk: o.risk, reviewedIn });
+
 const escape = (k: string): string => k.replaceAll('~', '~0').replaceAll('/', '~1');
 
 function pointers(a: unknown, b: unknown, at: string, out: string[]): void {
@@ -42,22 +48,15 @@ export function diffOperations(before: readonly OperationSpec[], after: readonly
     const [a, b] = [old.get(operation), now.get(operation)];
     const sides = { before: a ? digest(a) : null, after: b ? digest(b) : null };
     if (sides.before === sides.after) continue;
-    if (!a || !b) {
-      // A disabled operation can be added freely, because nobody can call it.
-      changes.push({ operation, kind: a ? 'removed' : 'added', fields: [], pointers: [], needsReview: !b || b.feature.state !== 'disabled', riskLowered: false, ...sides });
-      continue;
-    }
+    if (!a || !b) { changes.push({ operation, kind: a ? 'removed' : 'added', fields: [], pointers: [], needsReview: true, riskLowered: false, ...sides }); continue; }
     const found: string[] = [];
     pointers(a, b, '', found);
     const fields = [...new Set(found.map((p) => p.split('/')[1]!))];
-    const disabledNow = b.feature.state === 'disabled';
     const riskLowered = ENVIRONMENTS.some((e) => riskRank(b.risk[e]) < riskRank(a.risk[e]));
-    changes.push({ operation, kind: 'changed', fields, pointers: found.slice(0, 50), needsReview: !disabledNow && fields.some((f) => !HARMLESS.includes(f)), riskLowered, ...sides });
+    // Its earlier changes may never have been looked at, so all of it counts.
+    if (a.feature.state === 'disabled' && b.feature.state !== 'disabled') { changes.push({ operation, kind: 'enabled', fields, pointers: [''], needsReview: true, riskLowered, ...sides }); continue; }
+    changes.push({ operation, kind: 'changed', fields, pointers: found.slice(0, 50), needsReview: fields.some((f) => !HARMLESS.includes(f)), riskLowered, ...sides });
   }
   const compatible = changes.every((c) => !c.needsReview && !c.riskLowered);
   return { schema: DIFF_SCHEMA, digest: digest(changes), compatible, changes };
 }
-
-/** Operations whose change nobody has reviewed. */
-export const unreviewed = (diff: CatalogDiff, reviews: readonly Review[]): string[] =>
-  diff.changes.filter((c) => c.needsReview && !reviews.some((r) => r.operation === c.operation && r.before === c.before && r.after === c.after && r.reviewedBy !== '')).map((c) => c.operation);

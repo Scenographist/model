@@ -32,7 +32,10 @@ export const RESOURCE_KINDS = [
 ] as const;
 export type ResourceKind = (typeof RESOURCE_KINDS)[number];
 
-/** An opaque handle made by the broker. It is neither a credential nor a provider identifier. */
+/**
+ * An opaque handle made by the broker, from random text. It is neither a
+ * credential nor a provider identifier, and must not contain one.
+ */
 export type Ref = string;
 
 export interface BaseInput { readonly v: 1; readonly requestId: string; readonly target: Ref; readonly deadlineMs?: number }

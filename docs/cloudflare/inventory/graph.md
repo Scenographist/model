@@ -115,6 +115,9 @@ frontend calls the production Worker.
 
 ## Provider calls
 
+Each is an internal operation, such as `inventory.read-zone/default`. A profile
+must allow it as well as the tool that uses it.
+
 From Cloudflare's OpenAPI description 4.0.0, read on 2026-12-24. Its digest is
 in `sources.ts`.
 
@@ -132,12 +135,8 @@ would list accounts that are not assigned.
 
 - The permission groups are candidates from the description. Nobody has checked
   them against a real token.
-- `src/cloudflare/inventory/graph/operations.ts` holds the catalogue fragment,
-  but is not yet called `fragment.ts`. The tests of #73 expect only its seeds in
-  the tree, so the published catalogue does not contain these tools yet.
-- The catalogue cannot describe a paged tool without a provider call, so
-  `inventory.search` is declared with the listing it answers from. It makes no
-  call.
+- `reviewed.v1.json` holds the records that the catalogue asks for. They take
+  effect when the pull request is reviewed and merged, and prove nothing before.
 - One request starts at most 60 reads. Projects with more missing zones than
   that get a partial answer with `budget-spent`.
 
