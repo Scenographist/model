@@ -582,6 +582,25 @@ test('whatever changes something through an operation it uses needs a plan and r
   await refused('PLAN_REQUIRED', () => p.engine.dispatch(s, { operation: 'test.read/policies', target: p.target(s, 'api') }, p.effect));
 });
 
+test('a Worker read opens a zone only for the read inside a zone that it registered', async () => {
+  const withUse = (uses: string[]) => reviewedCatalog([{ ...syntheticFragment, operations: syntheticFragment.operations.map((o) => (o.variant === 'inventory' ? { ...o, uses: ['test.read/helper', ...uses], scope: { ...o.scope, targets: ['worker'] as const } } : o)) }]);
+  const run = async (uses: string[], check: (lease: (group: string, kind: 'zone' | 'pages-project' | 'dns-record' | 'account', alias: string) => Promise<unknown>) => Promise<void>) => {
+    const p = new SyntheticPolicy('alpha', { catalog: withUse(uses) });
+    await p.t.healthy();
+    const s = p.session();
+    await p.engine.dispatch(s, { operation: 'test.read/inventory', target: p.target(s, 'api') }, (c) => check((group, kind, alias) => c.lease(group, p.t.authority.resolve(s, { kind, alias }).ref)));
+  };
+  await run(['test.read/record'], async (lease) => {
+    assert.ok(await lease('DNS Read', 'zone', 'site'));
+    // Not one record in it, not the account, and not with the permission of the Worker read.
+    await refused('GATE_DENIED', () => lease('DNS Read', 'dns-record', 'www'));
+    await refused('GATE_DENIED', () => lease('DNS Read', 'account', 'main'));
+    await refused('GATE_DENIED', () => lease('DNS Read', 'pages-project', 'web'));
+    await refused('GATE_DENIED', () => lease('Workers Scripts Read', 'zone', 'site'));
+  });
+  await run([], async (lease) => refused('GATE_DENIED', () => lease('DNS Read', 'zone', 'site')));
+});
+
 test('a plan runs once whoever asks, and all costs together stay inside the budget', async () => {
   const p = new SyntheticPolicy('alpha', { environment: 'production' });
   const [one, two] = [p.session(), p.session()];
