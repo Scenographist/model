@@ -50,6 +50,27 @@ Also needed: a reviewed receipt of the phase before, an independent sign-off, a 
 Example of a success: 99 right of 100 ids passes `p1-ids`.
 Example of a refusal: 98 of 100 fails, 99 of 99 is too small a sample, and 0 of 0 is missing.
 
+## Evaluations on record
+
+`contracts/cloudflare/verification/scorecard/evaluations/` keeps cases, labels, answers, the score and a digest of each file.
+`evaluations.test.ts` checks the digests and counts the score a second time.
+
+### `posture-findings-2`: the rules of #95, version 2 (a907314, with #90 at 5e87e26)
+
+A model agent wrote 120 new cases with labels. It saw the rule text, the example project and 12 cases without labels. It saw no code and no earlier labels. The files were frozen by digest before the first run.
+
+| Labels | Scored | Critical found | Recall | Wrong findings | Clean cases flagged |
+|---|---|---|---|---|---|
+| As written | 117 of 120 | 32 of 32 | **92.4%** (73 of 79), needs 95% | 5 | 0 of 35 |
+| After repairs of format | 118 of 120 | 32 of 32 | 100% (79 of 79) | 0 | 0 of 36 |
+
+**This does not meet the gate of CF-P3.** It needs a person, two judges for each case, 40 clean cases, and 95% as written.
+
+- All 11 differences in the first row come from what the rule text does not say: the date of the test clock (5), which names are assigned (5) and the words for the state of a binding (1). `repairs.json` changes only these. It was written after the first run, so the second row is an explanation and not a result.
+- Two cases never ran: an undeclared secret in the wrong form, and an exception of more than 90 days, which makes the tool refuse the whole request.
+- 9 repaired cases still differ in missing evidence or severity. In `holdout-032` a skip rule for one path should leave the phase unknown, by the text of #95. The tool passes it.
+- The set is spent. The next score needs new cases.
+
 ## Where #62 leaves room
 
 | Question | Choice |
