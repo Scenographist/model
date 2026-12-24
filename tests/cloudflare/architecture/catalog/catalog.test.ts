@@ -341,6 +341,7 @@ test('operations that other sessions need can be written', () => {
 
   const upload = (method: string, path: string, params: object) => { const o: any = structuredClone(by['worker.upload']); Object.assign(o.provider, { method, path, params: { account_id: 'account.id', ...params } }); return riskFloor(o, 'development'); };
   assert.deepEqual([upload('POST', '/accounts/{account_id}/builds/triggers/{trigger_id}/builds', {}), upload('PATCH', '/accounts/{account_id}/queues/{queue_id}', {}), upload('POST', '/accounts/{account_id}/queues/{queue_id}/consumers', {}), upload('PUT', '/accounts/{account_id}/workers/scripts/{script_name}', {}), upload('PUT', '/accounts/{account_id}/d1/database', {})], ['D', 'D', 'D', 'H', 'H']);
+  assert.deepEqual(['/accounts/{account_id}/storage/kv/namespaces/{id}/bulk/delete', '/zones/{zone_id}/purge_cache', '/accounts/{account_id}/tokens/{id}/revoke-all'].map((p) => upload('POST', p, {})), ['X', 'X', 'X']);
   const logs = operation({ ...common, tool: 'logs.query', input: { properties: { templateId: { enum: ['errors'] } } }, windowHours: 1, feature: { state: 'disabled', reason: 'It needs a write permission.' }, data: small, provider: { kind: 'rest', method: 'POST', path: '/accounts/{account_id}/workers/observability/telemetry/query', params: { account_id: 'account.id' }, query: {}, body: { ...body, values: { name: 'request.enum.templateId' } } }, permissions: { ...token('Workers Observability Write'), evidence: null }, effect: 'read', projection: { ...one, supplied: [], fields: [{ from: '/id', to: 'ref', transform: 'ref' }] }, paging: null, budget, examples: [] });
   assert.deepEqual(problems(added([logs])), []);
   assert.equal(logs.risk.development, 'S');
@@ -361,6 +362,14 @@ test('operations that other sessions need can be written', () => {
   const month = operation({ ...common, tool: 'usage.inspect', windowHours: 744, data: small, provider: { kind: 'local' }, uses: ['metrics.query/default'], atLeast: { development: 'S', preview: 'S', production: 'S' }, permissions: none, effect: 'read', projection: one, paging: null, budget: { ...budget, calls: 30 }, examples: pair(request('job', { window: { from: '2026-01-01T00:00:00.000Z', to: '2026-02-01T00:00:00.000Z' } }), { ref }) });
   assert.deepEqual(problems(added([...operations, month])), [], 'a billing period, put together from smaller reads');
   assert.match(problems(added([...operations, { ...month, windowHours: 745 }])).join(), /SPEC: \/windowHours/);
+  assert.match(wrong('state.schema', (o) => { o.permissions.candidates[0].group = 'D1 Write'; }), /PERMISSIONS: a query that only reads/);
+  assert.match(wrong('state.schema', (o) => { o.budget.responseBytes = 0; }), /BUDGET: a call needs room/);
+  assert.match(wrong('worker.upload', (o) => { o.permissions.candidates[0].group = 'Workers Scripts Read'; }), /PERMISSIONS: a group that only reads is not enough/);
+  assert.match(wrong('worker.upload', (o) => { o.impacts = ['dns']; o.risk.development = 'H'; o.approval.development = 'human'; }), /EFFECT: worker.upload\/default, which it uses, also touches dns/);
+  assert.match(wrong('job.get', (o) => { o.tool = 'state.sChema'; }), /DUPLICATE_OPERATION/);
+  const upload2 = (tool: string) => operation({ ...common, tool, discriminator: 'view', variant: 'gone', data: small, provider: { kind: 'journal' }, permissions: none, effect: 'delete', projection: one, paging: null, budget: { ...budget, calls: 0 }, examples: pair(request('job', { view: 'gone' }), { ref }) });
+  const beside = [...copy(), { schema: 'sceno.model.cloudflare.fragment/v1', domain: 'other', issue: 2, seed: false, extends: ['worker.inspect'], operations: [upload2('worker.inspect')] }];
+  assert.match(problems(beside).join('\n'), /EFFECT: .* owns this tool and only reads, so another fragment cannot add a delete/);
   assert.match(wrong('state.schema', (o) => { o.budget.calls = 2; }), /RETRIES: the budget has fewer calls/);
   for (const transform of ['digest', 'time']) assert.match(wrong('state.schema', (o) => { o.projection.fields[0].transform = transform; }), /PROJECTION: ref cannot hold what/);
   assert.match(wrong('job.cancel', (o) => { o.scope.targets = ['plan']; }), /SCOPE: the journal holds jobs/);
@@ -396,4 +405,35 @@ test('a result that fits two variants passes the schema that MCP shows', () => {
   for (const i of [0, 1]) find(f, ZONE).outputSchema.oneOf[i].properties.data.properties.items.maxItems = 50;
   const c = compileCatalog(f);
   assert.ok(validate(c.tools.find((t) => t.name === 'inventory.list')!.outputSchema, find(f, ZONE).examples[0].result).valid);
+});
+
+test('what a call names has to fit the call', () => {
+  const settings = (change: (o: any) => void) => broken('worker.inspect/settings', change);
+  for (const group of ['Super Administrator Read', 'All Accounts Full Access Read', 'All Zones Read']) assert.match(settings((o) => { o.permissions.candidates = [{ group, scope: 'account' }]; }), /PERMISSIONS: a group for everything/, group);
+  assert.match(settings((o) => { o.permissions.candidates[0].scope = 'zone'; }), /PERMISSIONS: a call like this needs a group for the account/);
+  const at = (path: string, params: object, query: object = {}) => settings((o) => { Object.assign(o.provider, { path, params: { account_id: 'account.id', ...params }, query }); });
+  assert.match(at('/accounts/{account_id}/workers/scripts/stage-app/settings', {}), /FIXED_IDENTIFIER: the name of one resource/);
+  for (const name of ['script_name', 'zone_id', 'bucket', 'id']) assert.match(at('/accounts/{account_id}/x', {}, { [name]: { fixed: 'stage-app' } }), /FIXED_IDENTIFIER/, name);
+  assert.doesNotMatch(at('/accounts/{account_id}/ai/models/search', {}, { type: { fixed: 'text' } }), /FIXED_IDENTIFIER/);
+  assert.match(at('/accounts/{account_id}/cfd_tunnel/{id}/token', { id: 'target.id' }), /FORBIDDEN_FIELD: this route answers with a secret/);
+  assert.doesNotMatch(at('/accounts/{account_id}/workers/scripts/{id}/secrets', { id: 'target.name' }), /FORBIDDEN_FIELD/, 'their names, not their values');
+});
+
+test('a secret does not get out under another name', () => {
+  const from = (pointer: string) => broken('worker.inspect/settings', (o) => { o.projection.fields[0].from = pointer; });
+  for (const pointer of ['/token', '/secret_access_key', '/api_token', '/email', '/owner/email', '/raw', '/config/privateKey', '/jwt']) assert.match(from(pointer), /FORBIDDEN_FIELD: a provider field/, pointer);
+  for (const pointer of ['/key', '/name', '/token_status', '/usage/token_count']) assert.doesNotMatch(from(pointer), /FORBIDDEN_FIELD/, pointer);
+  const out = (name: string, schema: object) => broken(PLAN, (o) => { o.outputSchema.oneOf[0].properties.data.properties[name] = schema; });
+  const word = { type: 'string', maxLength: 40, pattern: '^[a-z]+$' };
+  for (const name of ['jwt', 'bearer', 'passphrase', 'privateKey', 'connectionString', 'targetAccountId', 'sourceZoneTag', 'signingKey']) assert.match(out(name, word), /FORBIDDEN_FIELD/, name);
+  assert.match(out('note', { type: 'string', maxLength: 4096 }), /UNBOUNDED: a string needs a pattern/);
+  for (const pattern of ['^.*$', '^[^x]*$', '^\\S+$', '^a\\W$']) assert.match(out('note', { ...word, pattern }), /PATTERN: say which characters/, pattern);
+  for (const pattern of ['^[a-z.]+$', '^a\\.b$', '^[A-Z]$']) assert.doesNotMatch(out('note', { ...word, pattern }), /PATTERN: say which/, pattern);
+});
+
+test('evidence and reviews are of this repository and not from the future', async () => {
+  const today = new Date().toISOString().slice(0, 10);
+  for (const o of (await loadFragments()).flatMap((f) => f.operations)) for (const e of [o.source, o.permissions.evidence]) assert.ok(e === null || e.readOn <= today, operationId(o));
+  const elsewhere = reviewed.map((r) => ({ ...r, reviewedIn: 'https://github.com/someone/else/pull/1' }));
+  assert.throws(() => compile(seeds, { reviewed: elsewhere }), /the review records are not valid/);
 });
