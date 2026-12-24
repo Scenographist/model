@@ -278,6 +278,15 @@ test('a queue keeps settings that a patch leaves out, and takes one consumer', a
   assert.equal(sim.effects.length, 3);
 });
 
+test('a new bucket has the storage class that was asked for, a date and a place', async () => {
+  const sim = new Simulator(), as = 'aurora-development-develop', path = `/accounts/${scopeOf('aurora', 'development').accountId}/r2/buckets`;
+  const make = async (body: Record<string, string>) => { const r = await call(sim, 'POST', path, { ref: as, body }); return [r.status, JSON.parse(r.body).result]; };
+  const [, cold] = await make({ name: 'cold', storageClass: 'InfrequentAccess', locationHint: 'weur' }), [, plain] = await make({ name: 'plain' });
+  assert.deepEqual([cold.storage_class, cold.location, 'storageClass' in cold, Number.isNaN(Date.parse(cold.creation_date))], ['InfrequentAccess', 'WEUR', false, false]);
+  assert.equal(plain.storage_class, 'Standard');
+  assert.equal((await make({ name: 'odd', storageClass: 'Glacier' }))[0], 400);
+});
+
 test('the journal names every attempt, holds no secret and cannot be changed unseen', async () => {
   const sim = new Simulator();
   await call(sim, 'GET', `${A}/queues`); await call(sim, 'POST', `${W}/deployments`, { body: deploy(1) });
