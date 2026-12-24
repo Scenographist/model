@@ -5,48 +5,21 @@
  "failures": [
   {
    "operations": "*",
-   "check": "cancellation",
+   "check": [
+    "cancellation"
+   ],
    "details": [
-    "cancelled on the way, it says ok"
+    "cancelled on the way, it says ok",
+    "it sent more after the cancellation"
    ],
-   "owner": "#85, #86, #87, #91",
-   "why": "The tools take no AbortSignal, so a caller that gives up cannot stop the calls that follow."
-  },
-  {
-   "operations": [
-    "inventory.list/pages-project"
-   ],
-   "check": "success",
-   "details": [
-    "expected success, got partial/PARTIAL"
-   ],
-   "owner": "#86",
-   "why": "It asks for 100 projects a page. Cloudflare's description allows 10."
-  },
-  {
-   "operations": [
-    "inventory.list/pages-project"
-   ],
-   "check": "recovers",
-   "details": [
-    "one 503 gave partial/PARTIAL after 2 calls"
-   ],
-   "owner": "#86",
-   "why": "The same."
+   "owner": "#86, #87, #90, #91",
+   "why": "inventory.list takes an AbortSignal now. The other tools do not, so a caller that gives up cannot stop them."
   },
   {
    "operations": "*",
-   "check": "errors",
-   "details": [
-    "malformed wrong-shape became partial/PARTIAL",
-    "malformed wrong-shape came with data"
+   "check": [
+    "errors"
    ],
-   "owner": "#85",
-   "why": "A reply of the wrong shape, with nothing readable in it, comes back as partial with an empty list. It should be failed."
-  },
-  {
-   "operations": "*",
-   "check": "errors",
    "details": [
     "connection-reset became failed/PROVIDER"
    ],
@@ -57,13 +30,109 @@
    "operations": [
     "worker.inspect/sourceDigest"
    ],
-   "check": "errors",
+   "check": [
+    "errors"
+   ],
    "details": [
     "malformed html became ok",
     "malformed html came with data"
    ],
    "owner": "#86",
    "why": "An HTML page with status 200 gets a digest, as if it were the Worker's code."
+  },
+  {
+   "operations": [
+    "state.inspect/schema",
+    "state.inspect/migrations"
+   ],
+   "check": [
+    "success",
+    "recovers",
+    "retry-after",
+    "errors",
+    "pagination"
+   ],
+   "details": "*",
+   "owner": "#87",
+   "why": "The projection puts a digest into a field that must be a reference, so the transport refuses its own result. These views never work."
+  },
+  {
+   "operations": [
+    "state.inspect/objectHeaders"
+   ],
+   "check": [
+    "success",
+    "recovers",
+    "retry-after",
+    "errors",
+    "pagination"
+   ],
+   "details": "*",
+   "owner": "#82, #87",
+   "why": "The transport takes no slash in a scope value, so an assigned prefix such as public/ is denied before anything is sent."
+  },
+  {
+   "operations": [
+    "controls.inspect/tls",
+    "controls.inspect/waf"
+   ],
+   "check": [
+    "success",
+    "recovers",
+    "retry-after",
+    "errors",
+    "pagination"
+   ],
+   "details": "*",
+   "owner": "#90",
+   "why": "The settings and the single ruleset are objects, and the operations are declared as lists. Since graph 7df838f a read can say `one`."
+  },
+  {
+   "operations": [
+    "controls.inspect/apiShield"
+   ],
+   "check": [
+    "success",
+    "recovers",
+    "retry-after",
+    "errors",
+    "pagination"
+   ],
+   "details": "*",
+   "owner": "#90",
+   "why": "It asks for 100 operations a page. Cloudflare's description allows 50."
+  },
+  {
+   "operations": [
+    "metrics.query/cpu",
+    "metrics.query/error-rate",
+    "metrics.query/errors",
+    "metrics.query/http-status",
+    "metrics.query/outcomes",
+    "metrics.query/requests",
+    "metrics.query/security-events"
+   ],
+   "check": [
+    "recovers"
+   ],
+   "details": [
+    "one 503 gave failed/PROVIDER after 1 calls"
+   ],
+   "owner": "#91",
+   "why": "The budget is one call beside two retries, so the first 503 ends the query."
+  },
+  {
+   "operations": [
+    "controls.inspect/waf"
+   ],
+   "check": [
+    "approval-to-read"
+   ],
+   "details": [
+    "without approval it says partial/PARTIAL"
+   ],
+   "owner": "#90, #106",
+   "why": "The view is sensitive, but only its second read asks for the grant. The composed broker must refuse the tool itself."
   }
  ]
 }

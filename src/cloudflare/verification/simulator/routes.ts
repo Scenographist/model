@@ -64,7 +64,7 @@ export const ROUTES: readonly Route[] = [
   r('POST', `${A}/pages/projects/{project}/deployments/{id}/rollback`, 'rollback', 'pages-deployment', 'Pages Write'),
 
   list(`${A}/d1/database`, 'd1', 'D1 Read', 'page'), get(`${A}/d1/database/{id}`, 'd1', 'D1 Read'),
-  r('POST', `${A}/d1/database`, 'create', 'd1', 'D1 Write'), r('DELETE', `${A}/d1/database/{id}`, 'delete', 'd1', 'D1 Write'),
+  r('POST', `${A}/d1/database`, 'create', 'd1', 'D1 Write'), r('PATCH', `${A}/d1/database/{id}`, 'update', 'd1', 'D1 Write'), r('DELETE', `${A}/d1/database/{id}`, 'delete', 'd1', 'D1 Write'),
   r('POST', `${A}/d1/database/{id}/query`, 'sql', 'd1', 'D1 Read'),
   r('GET', `${A}/d1/database/{id}/time_travel/bookmark`, 'bookmark', 'd1', 'D1 Read'), r('POST', `${A}/d1/database/{id}/time_travel/restore`, 'restore', 'd1', 'D1 Write'),
   list(`${A}/r2/buckets`, 'r2', 'Workers R2 Storage Read', 'cursor', { container: 'buckets' }), get(`${A}/r2/buckets/{name}`, 'r2', 'Workers R2 Storage Read', 'name'),
@@ -75,7 +75,7 @@ export const ROUTES: readonly Route[] = [
   r('POST', `${A}/storage/kv/namespaces`, 'create', 'kv', 'Workers KV Storage Write'), r('DELETE', `${A}/storage/kv/namespaces/{id}`, 'delete', 'kv', 'Workers KV Storage Write'),
   list(`${A}/queues`, 'queue', 'Queues Read', 'page', { largest: 500 }), get(`${A}/queues/{id}`, 'queue', 'Queues Read'), list(`${A}/queues/{queue}/consumers`, 'consumer', 'Queues Read'),
   r('GET', `${A}/queues/{id}/metrics`, 'metrics', 'queue', 'Queues Read'),
-  r('POST', `${A}/queues`, 'create', 'queue', 'Queues Write'), r('PUT', `${A}/queues/{queue}/consumers/{id}`, 'update', 'consumer', 'Queues Write'), r('DELETE', `${A}/queues/{id}`, 'delete', 'queue', 'Queues Write'),
+  r('POST', `${A}/queues`, 'create', 'queue', 'Queues Write'), r('PATCH', `${A}/queues/{id}`, 'update', 'queue', 'Queues Write'), r('POST', `${A}/queues/{queue}/consumers`, 'create', 'consumer', 'Queues Write'), r('PUT', `${A}/queues/{queue}/consumers/{id}`, 'update', 'consumer', 'Queues Write'), r('DELETE', `${A}/queues/{id}`, 'delete', 'queue', 'Queues Write'),
   list(`${A}/workers/durable_objects/namespaces`, 'do-namespace', 'Workers Scripts Read', 'page'), list(`${A}/workers/durable_objects/namespaces/{namespace}/objects`, 'do-object', 'Workers Scripts Read', 'cursor', { size: 'limit', largest: 10_000 }),
 
   list(`${Z}/dns_records`, 'dns', 'DNS Read', 'page'), get(`${Z}/dns_records/{id}`, 'dns', 'DNS Read'),
@@ -87,6 +87,7 @@ export const ROUTES: readonly Route[] = [
   list(`${A}/access/apps`, 'access-app', 'Access: Apps and Policies Read', 'page'), get(`${A}/access/apps/{id}`, 'access-app', 'Access: Apps and Policies Read'),
   list(`${A}/access/apps/{app}/policies`, 'access-policy', 'Access: Apps and Policies Read', 'page'), r('PUT', `${A}/access/apps/{app}/policies/{id}`, 'update', 'access-policy', 'Access: Apps and Policies Write'),
 
+  list(`${Z}/api_gateway/operations`, 'api-operation', 'Domain API Gateway Read', 'page', { largest: 50 }), list(`${A}/gateway/rules`, 'gateway-rule', 'Zero Trust Read'),
   list(`${A}/logs/audit`, 'audit-log', 'Audit Logs Read', 'cursor', { size: 'limit' }),
   list(`${A}/billing/usage`, 'usage', 'Billing Read', 'none', { unverified: true }),
   r('POST', '/graphql', 'graphql', 'analytics', 'Account Analytics Read'),

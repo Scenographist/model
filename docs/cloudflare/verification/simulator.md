@@ -46,7 +46,7 @@ Raw provider replies contain canaries on purpose, so they fail that check.
 | Zones | One for each environment | One for each environment |
 | Names | The same in both projects | The same in both projects |
 
-Each environment has a Pages project, a Worker with two versions, a deployment, D1, R2, KV, a queue with a dead-letter queue, a Durable Object namespace, routes, a custom domain, DNS, security settings, Access, builds, audit events, telemetry and usage.
+Each environment has a Pages project, a Worker with two versions, a deployment, D1, R2, KV, a queue with a dead-letter queue, a Durable Object namespace, routes, a custom domain, DNS, security settings, Access, API Shield operations, Gateway rules, builds, audit events, telemetry and usage.
 Pages calls the Worker. The Worker binds the stores. Environments are production, preview and development. Preview and development are set up weaker than production, so security checks have something to find.
 
 - Credentials are `<project>-<environment>-<read|develop|write|destroy>`.
