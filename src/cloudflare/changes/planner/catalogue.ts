@@ -2,10 +2,10 @@
 import { digestJson } from '../../../core/digest.ts';
 import { type Catalog, isCatalog, operationId, type OperationSpec } from '../../architecture/catalog/index.ts';
 import { Refusal } from '../../../core/refusal.ts';
-import { KINDS, type Operation } from './kinds.ts';
+import { allOperations, type Operation } from './kinds.ts';
 import type { Catalogue } from './ports.ts';
 
-const mine = (): Map<string, Operation> => new Map(Object.values(KINDS).flatMap((k) => Object.values(k.operations)).map((o) => [o.id, o]));
+const mine = (): Map<string, Operation> => new Map(allOperations().map((o) => [o.id, o]));
 
 /**
  * An operation is active only when the catalogue lists it, nothing blocks it,

@@ -6,7 +6,7 @@ import { Refusal } from '../../../core/refusal.ts';
 import { type BaseInput, type Evidence, object, operation, type OperationSpec, operationId, pair, REF, request, type Result, type ScopeValue } from '../../architecture/catalog/index.ts';
 import { execute, resume, type EffectPorts, type EffectResult, type Guard } from './effect.ts';
 import { type Action, handle, iso } from './primitives.ts';
-import { KINDS, type Kind } from './kinds.ts';
+import { KINDS, operationOf, type Kind } from './kinds.ts';
 import type { ChangePlan } from './plan.ts';
 import type { Entry, PlanStore } from './ports.ts';
 import { word } from './tools.ts';
@@ -21,13 +21,18 @@ export type Templates = Readonly<Record<string, JsonObject>>;
 const example = (name: string): string => handle(name, sha256(`example ${name}`));
 
 /** The catalogue entry of one planner operation. Method, path and permission are the planner's own. */
-export function applySpec(o: { kind: Kind; action: Action; discriminator: string; description: string; template: JsonObject | null; params: Readonly<Record<string, ScopeValue>>; evidence: Evidence }): OperationSpec {
-  const own = KINDS[o.kind].operations[o.action];
+export function applySpec(o: { kind: Kind; action: Action; discriminator: string; description: string; template: JsonObject | null; params: Readonly<Record<string, ScopeValue>>; evidence: Evidence;
+  /** The operation for shared environments, where the kind has its own. */
+  released?: boolean;
+  /** Further handles that the tool asks for, by name. */
+  refs?: readonly string[];
+}): OperationSpec {
+  const own = operationOf(o.kind, o.action, o.released ? 'production' : 'development');
   if (!own) throw new Error('the planner has no such operation');
   const [tool = '', variant = ''] = own.id.split('/');
   const target = KINDS[o.kind].resource;
   return operation({
-    tool, variant, discriminator: o.discriminator, description: o.description, input: { properties: { planRef: REF, grantRef: REF } }, data: APPLIED_DATA,
+    tool, variant, discriminator: o.discriminator, description: o.description, input: { properties: { planRef: REF, grantRef: REF, ...Object.fromEntries((o.refs ?? []).map((r) => [r, REF])) } }, data: APPLIED_DATA,
     projection: { collection: null, fields: [], supplied: ['entryRef', 'planRef', 'targetRef'] },
     provider: {
       kind: 'rest', method: own.method, path: own.path, params: o.params, query: {},
@@ -36,7 +41,7 @@ export function applySpec(o: { kind: Kind; action: Action; discriminator: string
     permissions: { auth: 'account-token', candidates: [{ group: own.permission, scope: own.scope }], evidence: o.evidence },
     scope: { boundary: own.scope, targets: [target] }, effect: own.method === 'DELETE' ? 'delete' : 'write', paging: null,
     budget: { rateClass: `${tool.split('.')[0]}-write`, deadlineMs: 30_000, calls: 1, responseBytes: 65_536 }, feature: { state: 'offline', reason: null }, source: o.evidence,
-    examples: pair(request(target, { [o.discriminator]: variant, planRef: example('plan'), grantRef: example('grant') }), { planRef: example('plan'), targetRef: example('target'), entryRef: example('entry') }),
+    examples: pair(request(target, { [o.discriminator]: variant, planRef: example('plan'), grantRef: example('grant'), ...Object.fromEntries((o.refs ?? []).map((r) => [r, example(r.replace(/Ref$/, ''))])) }), { planRef: example('plan'), targetRef: example('target'), entryRef: example('entry') }),
   });
 }
 

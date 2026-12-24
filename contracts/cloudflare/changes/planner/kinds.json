@@ -398,6 +398,15 @@
     "scope": "account"
    }
   },
+  "released": {
+   "deploy": {
+    "id": "release.promote/traffic",
+    "method": "POST",
+    "path": "/accounts/{account_id}/workers/scripts/{script_name}/deployments",
+    "permission": "Workers Scripts Write",
+    "scope": "account"
+   }
+  },
   "resource": "worker-deployment",
   "review": [],
   "settleMs": 60000
