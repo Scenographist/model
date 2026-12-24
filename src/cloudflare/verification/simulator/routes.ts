@@ -39,7 +39,7 @@ const get = (t: string, kind: Kind, permission: string, key = 'id') => r('GET', 
 export const ROUTES: readonly Route[] = [
   r('GET', '/user/tokens/verify', 'verify-token', 'token', 'API Tokens Read'),
   r('GET', `${A}/tokens/verify`, 'verify-token', 'token', 'API Tokens Read'),
-  list('/accounts', 'account', 'Account Settings Read', 'page'), get(A, 'account', 'Account Settings Read'),
+  list('/accounts', 'account', 'Account Settings Read', 'page', { largest: 50 }), get(A, 'account', 'Account Settings Read'),
   list('/zones', 'zone', 'Zone Read', 'page', { largest: 50 }), get(Z, 'zone', 'Zone Read'),
 
   list(`${A}/workers/scripts`, 'worker', 'Workers Scripts Read'),
@@ -57,7 +57,7 @@ export const ROUTES: readonly Route[] = [
   list(`${Z}/workers/routes`, 'route', 'Workers Routes Read'), r('POST', `${Z}/workers/routes`, 'create', 'route', 'Workers Routes Write'), r('DELETE', `${Z}/workers/routes/{id}`, 'delete', 'route', 'Workers Routes Write'),
   r('POST', `${A}/workers/observability/telemetry/query`, 'logs', 'log', 'Workers Observability Read'),
 
-  list(`${A}/pages/projects`, 'pages', 'Pages Read', 'page'), get(`${A}/pages/projects/{project}`, 'pages', 'Pages Read', 'name'),
+  list(`${A}/pages/projects`, 'pages', 'Pages Read', 'page', { largest: 10 }), get(`${A}/pages/projects/{project}`, 'pages', 'Pages Read', 'name'),
   list(`${A}/pages/projects/{project}/deployments`, 'pages-deployment', 'Pages Read', 'page'), get(`${A}/pages/projects/{project}/deployments/{id}`, 'pages-deployment', 'Pages Read'),
   r('POST', `${A}/pages/projects/{project}/deployments/{id}/rollback`, 'rollback', 'pages-deployment', 'Pages Write'),
 

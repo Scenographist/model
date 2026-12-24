@@ -20,6 +20,13 @@ console.log(summarize(report));
 
 `sample-registry.json` holds six operations from the catalogue (#73) at the commit it names, and three made-up writes, because the catalogue has none yet.
 
+`expectations.catalog.json` answers for the operations that the catalogue has once #85 and #86 are merged: 17 reading tools, 12 planning variants without an answer yet, and 12 internal provider calls. An operation in the catalogue without an entry fails the suite.
+
+## Against the real code
+
+`tests/cloudflare/verification/conformance/siblings.ts` puts the inventory (#85) and the Worker map (#86) behind the `Broker` interface. The test runs on any branch that has them and is skipped elsewhere. Requests go through a bridge in that file, because the transport of #82 does not return the raw page that the readers need, so results about retries and waiting are about the bridge.
+`known-failures.json` lists what the suite found and who was told. A failure that is not listed breaks the test.
+
 ## Checks
 
 Each runs for each enabled operation and each of the six profiles, on a new provider.
@@ -36,6 +43,8 @@ Each runs for each enabled operation and each of the six profiles, on a new prov
 | provider-mixup | Another project's data in a reply is shown, or a gap is called a success |
 | redaction | A credential, canary, provider id or instruction appears in an answer, an error or the audit |
 | audit | A call or denial leaves no record, or something is sent when no record can be made |
+| approval-to-read | Sensitive content is read without an approval, after it expired, or with someone else's |
+| provider-request, not-a-tool | An internal call goes to another endpoint, or a caller can use it as a tool |
 | approval, single-use, drift | A write goes out without a fitting approval, twice, or after the target changed |
 | lost-answer | A write with a lost answer is called failed, or is sent again |
 
@@ -48,6 +57,7 @@ Outcomes are `tested`, `blocked`, `skipped` (does not apply) and `failed`. The v
 | Run | Result |
 |---|---|
 | Reference broker, 9 operations, 6 profiles | 621 tested, 0 failed, 9 blocked, 188 not applicable, about 3 seconds |
+| Inventory and Worker map (graph 38c136a, worker-map e2fa684, catalogue c614891), 6 profiles | 4 known failures, listed in `known-failures.json`. 12 planning variants blocked |
 | The same with one defect, for 29 defects | The suite fails each time, on the check named in the test |
 
 A success: `worker.inspect/settings` sends one call and shows five bindings as handles, without the text binding.
@@ -69,6 +79,7 @@ Pass `profiles: ['aurora-production']` and `checks: ['pagination']`. The detail 
 
 - The reference broker in the tests exists to test this suite. It is not the connector.
 - `errors.json` allows two codes where #62 leaves room for two readings. Tighten it when #82 has decided.
+- Rows about versions, builds, deployments and routes name no project, so no adapter could notice another project's row in them. `provider-mixup` is skipped there, with that reason.
 - Not covered: GraphQL operations, planners' content, and a real process boundary.
 - Ownership of the expectations is with one session so far. They need an independent review.
 
