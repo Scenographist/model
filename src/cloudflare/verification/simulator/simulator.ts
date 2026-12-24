@@ -304,6 +304,12 @@ export class Simulator {
     } else if (kind === 'dns') { if (typeof body['type'] !== 'string' || typeof name !== 'string') return fail(400, 1004, 'type and name are required'); if (siblings.some((r) => r.data['type'] === body['type'] && r.data['name'] === name && r.data['content'] === body['content'])) return fail(409, 81058, 'That record already exists'); }
     else if (typeof name !== 'string' || !name) return fail(400, 1004, `${label} is required`);
     else if (siblings.some((r) => r.data[label] === name)) return fail(409, 10014, 'That name is taken');
+    if (kind === 'r2') {
+      // A location is a wish, and the answer does not use the field names of the request.
+      const storage = body['storageClass'] ?? 'Standard', hint = body['locationHint'];
+      if (storage !== 'Standard' && storage !== 'InfrequentAccess') return fail(400, 10062, 'storageClass is Standard or InfrequentAccess');
+      data = { name: name!, creation_date: at, location: typeof hint === 'string' ? hint.toUpperCase() : 'ENAM', storage_class: storage, object_count: 0, payload_size: 0 };
+    }
     if (kind === 'd1') data = { version: 'production', num_tables: 0, file_size: 0, created_at: at, tables: [], ...data };
     // An account can hold two environments, so a new resource takes the environment that its place or name says.
     const owner = parent ?? all.find((r) => r.id === (zone ?? accountId))!, environment: Environment | null = owner.environment ?? (/preview/.test(String(name)) ? 'preview' : 'production'), id = idFor(kind, owner.tenant as Tenant, environment, this.#created++);

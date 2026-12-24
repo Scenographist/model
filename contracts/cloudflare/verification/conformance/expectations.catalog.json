@@ -7919,6 +7919,34 @@
    "input": {},
    "calls": [],
    "data": null
+  },
+  "usage.inspect/history": {
+   "why": "#93: no provider call. The answer is not worked out yet, since the call needs the facts of a billing period, which this suite does not set up",
+   "target": {
+    "kind": "project",
+    "id": "{project}"
+   },
+   "wrongTarget": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "input": {},
+   "calls": [],
+   "data": null
+  },
+  "usage.inspect/estimate": {
+   "why": "#93: no provider call. The answer is not worked out yet, since the call needs the facts of a billing period, which this suite does not set up",
+   "target": {
+    "kind": "project",
+    "id": "{project}"
+   },
+   "wrongTarget": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "input": {},
+   "calls": [],
+   "data": null
   }
  },
  "internal": {
