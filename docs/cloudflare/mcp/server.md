@@ -1,0 +1,79 @@
+# Cloudflare MCP server
+
+Issue #94. A local MCP server that offers a short list of typed Cloudflare operations to an agent. **It runs on invented data only.** It has no Cloudflare access, no network and no credential.
+
+## Start it
+
+```
+node src/cloudflare/mcp/server/main.ts --profile fixture-stage
+```
+
+The two profiles, `fixture-stage` and `fixture-gallery`, are separate tenants. The server reads and writes MCP messages on standard input and output. It exits with status 2 if the arguments differ from the line above, or if its environment holds a Cloudflare credential.
+
+## What happens to a call
+
+1. The session must exist, be unexpired and not be revoked.
+2. The call counts against the budget: 120 calls a minute, 8 provider calls at once.
+3. The tool must be registered and offered to this session. Hidden and unknown names get the same answer.
+4. The input must fit a closed schema. Text that looks like a credential is refused and not repeated.
+5. Policy decides on this operation and this target. Listing the tool earlier has no influence.
+6. The decision is stored. If that fails, nothing is sent.
+7. The session and policy are checked once more, then the broker is called with a deadline.
+8. The session and policy are checked again. The answer is cleaned, checked against its schema and recorded. An answer that does not fit is dropped whole.
+
+A read that times out may be retried. An operation that may have changed something ends as `unknown` and is never offered for retry. Operations with an effect stay `unavailable` until the job manager of #100 is connected.
+
+## Examples
+
+A read (`inventory_list`), shortened:
+
+```json
+{ "v": 1, "requestId": "…", "status": "ok", "data": { "items": [] }, "evidenceRefs": ["evd_…"], "observedAt": "2026-01-01T00:00:00Z", "warnings": ["simulated"], "auditId": "aud_…" }
+```
+
+The same tool with a target of the other tenant:
+
+```json
+{ "v": 1, "requestId": "…", "status": "denied", "evidenceRefs": [], "observedAt": "2026-01-01T00:00:00.000Z", "warnings": [], "auditId": "aud_…", "error": { "code": "DENIED", "retryable": false } }
+```
+
+`contracts/cloudflare/mcp/server/transcript.json` holds a whole conversation.
+
+## Protocol
+
+| Client opens with | Versions | Behaviour |
+| --- | --- | --- |
+| A version in `_meta` on each request | 2026-07-28 | Nothing is remembered between requests |
+| `initialize` | 2025-11-25, 2025-06-18 | One handshake for each process |
+
+- Refused, failed and invalid calls are tool results with `isError: true`. An unknown or hidden name is the JSON-RPC error `-32602`, as the specification asks.
+- `structuredContent` holds the result. `content` repeats it as JSON text for clients that read only text.
+- Dots in operation names become underscores in tool names, because some model APIs refuse dots.
+- A cancelled request gets no answer. Its audit record is still closed.
+- Resources, prompts, sampling, elicitation and tasks are not offered.
+
+## Ports for other issues
+
+All are in `src/cloudflare/mcp/server/contract.ts`.
+
+| Port | Owner | Now |
+| --- | --- | --- |
+| `BrokerPort.call(envelope, session, signal)` | #72 | Fixture |
+| `Operation` list | #73 | Fixture, five operations |
+| `SessionPort` and the profile | #75 | Two fixed fixture profiles |
+| `PolicyPort.authorize(session, operation, target)` | #83 | Fixture |
+| `AuditPort.decide` and `finish` | #84 | Fixture, in memory |
+| `EffectPort.submit` | #100 | Not connected |
+
+`compileRegistry` refuses operations with free-form inputs such as `url`, `sql`, `script`, `token` or `accountId`, names such as `execute`, and strings or lists without a limit. A profile pins the digest of the reviewed operations, so a changed description or schema stops the start.
+
+## Limits
+
+- Cleaning uses a list of patterns. It cannot recognise every secret. Closed output schemas are the main protection.
+- Audit records of the fixture are lost when the process ends. #84 must provide a durable store.
+- The launcher checks for credentials by variable name. It is not a sandbox. #106 owns isolation.
+- The scene MCP service of the product is a different service with user accounts and scene tools. Nothing here reads it, imports it or shares its tokens.
+
+## Rollback
+
+Nothing starts this server by itself. Revert the commit, or delete the four `mcp/server` folders and this file.
