@@ -128,6 +128,10 @@ the broker, under one deadline, and says whether every page was whole.
 The transport remembers sent writes only in memory. **The ledger behind
 `writes.claim` must be durable**, or a restart would forget them.
 
+A database query that the catalogue calls a read is sent without a claim, and again
+after a failure. So its reviewed text has to be one `SELECT` or `WITH` statement with
+no word that changes anything. Anything else is refused with `TEMPLATE`.
+
 A GraphQL document has a limit of its own, and an answer that fills it looks
 complete. Ask for one record more than the result has room for: then it is
 `partial` with `item-limit`.
