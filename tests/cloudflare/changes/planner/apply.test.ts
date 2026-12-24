@@ -55,6 +55,20 @@ test('a plan for another operation or target, or an unknown one, is denied, audi
   assert.equal(w.cloud.writes.length, 0);
 });
 
+test('an early objection makes no call, and the same request again only looks', async () => {
+  const { w, ctx, ask } = setup();
+  const denied = await applyTool('state.configure', [spec], await ask(), ctx, () => null, async () => 'NOT_REVIEWED');
+  assert.deepEqual([denied.status, denied.warnings, w.cloud.reads.length, w.ledger.decisions.at(-1)?.code], ['denied', ['not-reviewed'], 0, 'NOT_REVIEWED']);
+  const broken = await applyTool('state.configure', [spec], await ask(), ctx, () => null, async () => { throw new Error('x'); });
+  assert.deepEqual([broken.status, w.cloud.reads.length], ['denied', 0]);
+  w.cloud.faults.push({ fault: 'delayed', delayMs: 20_000 });
+  const q = await ask();
+  assert.equal((await applyTool('state.configure', [spec], q, ctx)).status, 'pending');
+  assert.equal((await applyTool('state.configure', [spec], q, ctx)).status, 'pending');
+  w.clock.advance(20_000);
+  assert.deepEqual([(await applyTool('state.configure', [spec], q, ctx)).status, w.cloud.writes.length], ['ok', 1]);
+});
+
 test('the catalogue takes the entry as the planner\'s own operation', () => {
   const known = catalogueOf(compileCatalog([{ schema: FRAGMENT_SCHEMA, domain: 'test', issue: 97, seed: false, extends: [], operations: [spec] }], { ungated: true }));
   assert.deepEqual([known.operation('state.configure/queue', 'development')?.active, known.operation('state.configure/queue', 'development')?.riskFloor], [true, 'D']);
