@@ -217,6 +217,7 @@ test('a write can land long after its timeout, over what came later', async () =
   assert.deepEqual([mode(), sim.effects.length], [undefined, 0]);
   await set('disabled'); assert.equal(mode(), 'disabled');
   sim.clock.advance(60_000); assert.deepEqual([mode(), sim.effects.length], ['auto', 2]);
+  assert.deepEqual(violations(sim), [], 'two different writes, each with one effect');
 });
 
 test('cancellation: before sending there is no call, and while waiting there is no answer', async () => {
