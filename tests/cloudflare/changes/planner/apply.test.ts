@@ -133,10 +133,16 @@ test('the wire tells refused, accepted and unknown apart, and sends no more than
   const full = Array.from({ length: 100 }, (_, i) => ({ i }));
   answers = [ok(full), ok([{ i: 100 }])];
   assert.equal((await wire.all('c', 'x/y', '/x')).length, 101);
-  answers = Array.from({ length: 11 }, () => ok(full));
+  answers = Array.from({ length: 11 }, (_, page) => ok(full.map((x) => ({ ...x, page }))));
   count = sent.length;
   await assert.rejects(wire.all('c', 'x/y', '/x'), /too long/);
   assert.equal(sent.length - count, 10);
+  // A list without pages sends everything every time.
+  const long = Array.from({ length: 150 }, (_, i) => ({ i }));
+  answers = [ok(long), ok(long)];
+  assert.equal((await wire.all('c', 'x/y', '/x')).length, 150);
+  answers = [ok(full), ok(full)];
+  await assert.rejects(wire.all('c', 'x/y', '/x'), /repeats/, 'a full page twice may be cut off');
 });
 
 test('a release and a rollback need a person in every environment, the development deploy does not', () => {
