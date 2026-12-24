@@ -86,8 +86,12 @@ export interface AuditPort {
   record(event: AuditEvent): string | null;
 }
 
-/** The shared codes, and one more: a resource that is not there must not look like one that may not be seen. */
-export type FailureCode = ErrorCode | 'NOT_FOUND';
+/**
+ * The shared codes, and two more. A resource that is not there must not look
+ * like one that may not be seen. And a read that the broker itself refused must
+ * not look like an answer of the provider.
+ */
+export type FailureCode = ErrorCode | 'NOT_FOUND' | 'NOT_SENT';
 
 /** Every value was resolved from the assigned scope. */
 export interface ResolvedScope {
