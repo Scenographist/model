@@ -52,6 +52,8 @@ export function summarizeSource(content: unknown): SourceSummary {
   if (body.byteLength > MAX_SOURCE_BYTES) throw new Refusal('SOURCE_TOO_LARGE', 'the source is larger than the limit');
   const boundary = /^multipart\/form-data;.*\bboundary="?([A-Za-z0-9'()+_,./:=? -]{1,70})"?/i.exec(type)?.[1];
   if (/^multipart\//i.test(type) && !boundary) throw malformed();
+  // An error page is not the code of a Worker.
+  if (!boundary && !['esm', 'script'].includes(kindOf(type))) throw malformed();
   const parts = boundary ? split(body, boundary) : [{ name: '', kind: kindOf(type), body }];
   if (!parts.length) throw malformed();
   // Sorted, so that neither the order of the parts nor the random boundary matters.
