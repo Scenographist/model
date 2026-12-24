@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { canonicalJson, validate } from '../../../../src/core/json-schema.ts';
 import { Refusal } from '../../../../src/core/refusal.ts';
-import { catalogFiles, checkResult, compileCatalog as compile, type CompileOptions, diffOperations, type Fragment, isCatalog, loadFragments, loadReviewed, operation, operationId, type OperationSpec, pair, request, resolveCall, reviewedAs, riskFloor } from '../../../../src/cloudflare/architecture/catalog/index.ts';
+import { catalogFiles, checkResult, compileCatalog as compile, type CompileOptions, diffOperations, type Fragment, isCatalog, loadFragments, loadReviewed, looksReal, operation, operationId, type OperationSpec, pair, request, resolveCall, reviewedAs, riskFloor } from '../../../../src/cloudflare/architecture/catalog/index.ts';
 import { staleFiles } from '../../../../src/cloudflare/architecture/catalog/generate.ts';
 
 const seeds = await loadFragments({ seedsOnly: true });
@@ -224,6 +224,11 @@ test('examples are complete and hold nothing that looks real', () => {
   assert.match(broken(ZONE, (o) => { o.examples.pop(); }), /EXAMPLES/);
   assert.match(broken(ZONE, (o) => { o.examples[0].request.extra = 1; }), /EXAMPLES: success: request/);
   assert.match(broken(ZONE, (o) => { o.examples[0].result.data.items[0].nameAlias = '0123456789abcdef0123456789abcdef'; }), /LOOKS_REAL/);
+  const x = 'aB3'.repeat(20);
+  for (const [canary, real] of [
+    [`cfut_${x}`, true], [`ghp_${x}`, true], [`v1.0-${'0a'.repeat(20)}`, true], [`eyJ${x.slice(0, 20)}.${x}`, true], [['C:', 'Users', 'someone'].join('\\'), true], [['', 'root', '.ssh'].join('/'), true], [x.slice(0, 40), true],
+    [x.slice(0, 41), false], [`ref_${x.slice(0, 36)}`, false], ['0a'.repeat(20), false], ['0a'.repeat(32), false], ['a-long-word-with-dashes-that-has-40-chars', false], ['/accounts/{account_id}/workers/scripts', false],
+  ] as const) assert.equal(looksReal({ text: `See ${canary} here` }), real, canary);
   assert.match(broken(ZONE, (o) => { o.examples[0].result = { ...o.examples[1].result, status: 'failed', error: { code: 'PROVIDER', retryable: false } }; }), /EXAMPLES: success: the status must be ok/);
 });
 
