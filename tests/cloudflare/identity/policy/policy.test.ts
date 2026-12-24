@@ -2,10 +2,11 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { inspect } from 'node:util';
 import { digestJson, sha256 } from '../../../../src/core/digest.ts';
+import { ManualClock } from '../../../../src/core/clock.ts';
 import { Refusal } from '../../../../src/core/refusal.ts';
-import { compileCatalog, type OperationSpec, type Plan, type Risk } from '../../../../src/cloudflare/architecture/catalog/index.ts';
+import { APPROVAL_FOR, compileCatalog, type OperationSpec, type Plan, type Risk } from '../../../../src/cloudflare/architecture/catalog/index.ts';
 import { type ActionRequest, type ApprovalRequest, type Decision, MemoryReservationStore, PolicyEngine, PolicyRefusal, riskOf, sensitiveReads, SignedApprovalVerifier, slotFor } from '../../../../src/cloudflare/identity/policy/index.ts';
-import { syntheticCatalog, syntheticFragment, SyntheticPolicy } from '../../../../src/cloudflare/identity/policy/synthetic.ts';
+import { reviewedCatalog, syntheticCatalog, syntheticFragment, SyntheticPolicy } from '../../../../src/cloudflare/identity/policy/synthetic.ts';
 import { inspectIdentity, type Environment, type Role, type Slot, type TrustedSession } from '../../../../src/cloudflare/identity/profile/index.ts';
 import { CANARY, syntheticKey } from '../../../../src/cloudflare/identity/profile/synthetic.ts';
 
@@ -373,10 +374,11 @@ test('a stop, a revocation or drift at any later point still prevents the effect
   const changes: [string, (p: SyntheticPolicy) => void, string][] = [
     ['stop', (p) => { p.stop = true; }, 'EMERGENCY_STOP'], ['revocation', (p) => p.t.authority.revokeSubject('agent:synthetic-builder'), 'SESSION_NOT_LIVE'],
     ['rotation', (p) => p.t.vault.rotate(p.t.profile.credentialRefs.read.ref, null), 'SESSION_NOT_LIVE'], ['drift', (p) => { p.state.set('api', sha256('drift')); }, 'STATE_CHANGED'],
-    ['time', (p) => p.t.clock.advance(15 * MINUTE), 'APPROVAL_REQUIRED'],
+    ['time', (p) => p.t.clock.advance(1_000), 'APPROVAL_REQUIRED'], ['a read that hangs', (p) => p.t.clock.advance(30_000), 'STATE_UNAVAILABLE'],
   ];
   for (const at of [1, 2]) for (const [name, change, code] of changes) {
     const { p, s, action } = ready('production');
+    if (name === 'time') p.t.clock.advance(15 * MINUTE - 1_000);
     let n = 0;
     p.duringObserve = () => { if (++n === at) change(p); };
     await assert.rejects(() => p.engine.dispatch(s, action, p.effect), (e) => { assert.ok(e instanceof PolicyRefusal, `${name} at ${at}: ${String(e)}`); assert.equal(e.code, code, `${name} at ${at}`); return true; });
@@ -405,8 +407,8 @@ test('a reservation store sees the whole action, and its refusals reach the call
   assert.ok(d.outcome === 'approved');
   for (const requestId of ['r-1', undefined]) await refused('LEDGER_SAYS_NO', () => p.engine.dispatch(s, { ...a, ...(requestId ? { requestId } : {}) }, p.effect));
   const want = {
-    approvalRef: d.approvalRef, nonce, bindingDigest: d.bindingDigest, planDigest: digestJson(plan), subject: s.subject, project: 'alpha-stage', environment: 'production', operation: a.operation, target: { kind: 'worker', alias: 'api' },
-    policyRevision: 'policy-1', risk: 'H', beforeDigest: plan.beforeDigest, afterDigest: plan.afterDigest, rollbackRef: plan.rollbackRef, cost: { currency: 'USD', amount: '0' },
+    approvalRef: d.approvalRef, nonce, bindingDigest: d.bindingDigest, planRef: plan.ref, planDigest: digestJson(plan), subject: s.subject, project: 'alpha-stage', environment: 'production', operation: a.operation, target: { kind: 'worker', alias: 'api' },
+    policyRevision: 'policy-1', risk: 'H', beforeDigest: plan.beforeDigest, afterDigest: plan.afterDigest, rollbackRef: plan.rollbackRef, cost: { currency: 'USD', amount: '0' }, budgetMicroUsd: 5_000_000,
   };
   assert.deepEqual(seen, [{ ...want, requestDigest: digestJson('r-1') }, { ...want, requestDigest: null }]);
   assert.equal(p.effects, 0);
@@ -417,7 +419,7 @@ test('a refusal says whether the approval was used up', async () => {
     const { p, s, action } = ready('production');
     let n = 0;
     p.duringObserve = () => { if (++n === at) { if (down) throw new Error('down'); p.stop = true; } };
-    await assert.rejects(() => p.engine.dispatch(s, action, p.effect), (e) => e instanceof PolicyRefusal && e.reserved === (at === 2));
+    await assert.rejects(() => p.engine.dispatch(s, action, p.effect), (e) => e instanceof PolicyRefusal && e.usedApproval !== null === (at === 2));
   }
 });
 
@@ -535,7 +537,129 @@ test('decisions, requests and refusals show no credential, provider id or caller
 
 test('an engine takes only a compiled catalogue', () => {
   const p = new SyntheticPolicy('alpha');
-  const real = compileCatalog([syntheticFragment]);
+  const real = compileCatalog([syntheticFragment], { ungated: true });
   assert.throws(() => new PolicyEngine({ ...({} as ConstructorParameters<typeof PolicyEngine>[0]), catalog: { ...real } }), TypeError);
   assert.ok(p);
+  assert.throws(() => new PolicyEngine({ ...({} as ConstructorParameters<typeof PolicyEngine>[0]), catalog: real }), /review records/);
+});
+
+test('an operation that was not reviewed, or that uses one, is neither shown nor run', async () => {
+  for (const [skip, operation] of [['test.write/deploy', 'test.write/deploy'], ['test.read/helper', 'test.read/inventory']] as const) {
+    const p = new SyntheticPolicy('alpha', { catalog: reviewedCatalog([syntheticFragment], [skip]) });
+    const s = p.session();
+    const action = operation === 'test.read/inventory' ? { operation, target: p.t.authority.resolve(s, { kind: 'project', alias: 'alpha-stage' }).ref } : p.planned(s, operation, 'api');
+    assert.ok(!p.engine.discover(s).includes(operation));
+    await refused('OPERATION_DISABLED', () => p.engine.dispatch(s, action, p.effect));
+    assert.deepEqual(p.provider, []);
+  }
+  // The permit for state reads leaves it out too.
+  const p = new SyntheticPolicy('alpha', { catalog: reviewedCatalog([syntheticFragment], ['test.read/settings', 'test.read/helper']) });
+  const s = p.session();
+  const action = p.planned(s, 'test.write/deploy', 'api');
+  p.approve(s, action);
+  let open: boolean | null = null;
+  p.duringObserve = () => { open = p.engine.permits(s, { slot: 'read', permissionGroup: 'Workers Scripts Read', ref: action.target }); };
+  await p.engine.dispatch(s, action, p.effect);
+  assert.equal(open, false);
+});
+
+test('whatever changes something through an operation it uses needs a plan and runs once', async () => {
+  const inventory = syntheticFragment.operations.find((o) => o.variant === 'inventory')!;
+  const [H, impacts] = [{ development: 'H', preview: 'H', production: 'H' } as const, ['dns'] as const];
+  const approval = { development: APPROVAL_FOR.H, preview: APPROVAL_FOR.H, production: APPROVAL_FOR.H };
+  const bundle: OperationSpec = { ...inventory, variant: 'bundle', effect: 'write', uses: ['test.write/record'], impacts, risk: H, approval };
+  const { operations } = syntheticCatalog();
+  const only = (o: OperationSpec): Risk => riskOf({ operations }, o, 'development', 'project', null).risk;
+  // Even when an entry calls itself a read of class R.
+  assert.equal(only({ ...bundle, effect: 'read', impacts: [], risk: { development: 'R', preview: 'R', production: 'R' } }), 'H');
+  // A Worker write may touch a route, so what uses it counts as a write to one.
+  assert.equal(only({ ...inventory, uses: ['test.write/plain'] }), 'H');
+  assert.equal(only({ ...inventory, uses: ['test.write/deploy'] }), 'D');
+  // Risk above S without any write has no plan, and so no way to run.
+  const odd = { ...syntheticFragment, operations: syntheticFragment.operations.map((o) => (o.variant === 'policies' ? { ...o, risk: H, approval } : o)) };
+  const p = new SyntheticPolicy('alpha', { catalog: reviewedCatalog([odd]) });
+  const s = p.session('operator', { entitlements: ['sensitive-read'] });
+  await refused('PLAN_REQUIRED', () => p.engine.dispatch(s, { operation: 'test.read/policies', target: p.target(s, 'api') }, p.effect));
+});
+
+test('a plan runs once whoever asks, and all costs together stay inside the budget', async () => {
+  const p = new SyntheticPolicy('alpha', { environment: 'production' });
+  const [one, two] = [p.session(), p.session()];
+  const first = p.planned(one, 'test.write/deploy', 'api', { estimatedCost: { currency: 'USD', amount: '4' } });
+  p.approve(one, first);
+  const dearer = p.planned(two, 'test.write/deploy', 'api', { estimatedCost: { currency: 'USD', amount: '1.0001' } });
+  const last = p.planned(two, 'test.write/deploy', 'api', { estimatedCost: { currency: 'USD', amount: '1' } });
+  for (const a of [dearer, last]) p.approve(two, a);
+  await p.engine.dispatch(one, first, p.effect);
+  await refused('COST_OVER_BUDGET', () => p.engine.dispatch(two, dearer, p.effect));
+  await p.engine.dispatch(two, last, p.effect);
+  assert.equal(p.effects, 2);
+
+  const store = new MemoryReservationStore();
+  const r = { nonce: 'a', planRef: 'p', project: 'x', environment: 'y', cost: { currency: 'USD', amount: '0' }, budgetMicroUsd: 0 } as Parameters<MemoryReservationStore['consume']>[0];
+  assert.deepEqual([await store.consume(r), await store.consume({ ...r, nonce: 'b' }), await store.consume({ ...r, planRef: 'q' }), await store.consume({ ...r, nonce: 'b', planRef: 'q' })], ['consumed', 'already-used', 'already-used', 'consumed']);
+});
+
+test('what was reserved is what runs, even if the plan store changes its answer', async () => {
+  const { p, s, action } = ready('production');
+  const a = p.plans.get(action.planRef)!;
+  const b = { ...a, afterDigest: sha256('something else') };
+  p.plans.set(a.ref, b);
+  p.approve(s, action);
+  p.plans.set(a.ref, a);
+  let n = 0;
+  p.duringObserve = () => { if (++n === 2) p.plans.set(a.ref, b); };
+  await refused('PLAN_INVALID', () => p.engine.dispatch(s, action, p.effect));
+  assert.equal(p.effects, 0);
+  await refused('APPROVAL_USED', () => p.engine.dispatch(s, action, p.effect));
+});
+
+test('a clock that is set back does not revive an approval', async () => {
+  class Corrected extends ManualClock { back = 0; override now(): number { return super.now() - this.back; } }
+  const clock = new Corrected();
+  const p = new SyntheticPolicy('alpha', { environment: 'production', clock });
+  const s = p.session();
+  const action = p.planned(s, 'test.write/deploy', 'api');
+  p.approve(s, action);
+  clock.advance(15 * MINUTE);
+  await refused('APPROVAL_REQUIRED', () => p.engine.dispatch(s, action, p.effect));
+  clock.back = 20_000;
+  await refused('APPROVAL_REQUIRED', () => p.engine.dispatch(s, action, p.effect));
+});
+
+test('a check that throws has not passed', async () => {
+  const fail = (): never => { throw new Error(CANARY); };
+  const p = new SyntheticPolicy('alpha', { policy: { precondition: fail, recovery: fail } });
+  const s = p.session('operator', { subject: 'agent:destroyer' });
+  await refused('PRECONDITION', () => p.engine.dispatch(s, p.planned(s, 'test.write/deploy', 'api', { preconditions: ['state-unchanged', 'quiet'] }), p.effect));
+  await refused('RECOVERY_EVIDENCE', () => p.engine.dispatch(s, p.planned(s, 'test.delete/database', 'scenes'), p.effect));
+});
+
+test('a rejection still counts between the reservation and the effect, and not after', async () => {
+  const { p, s, action, request } = ready('production');
+  let n = 0;
+  p.duringObserve = () => { if (++n === 2) p.engine.submitApproval(p.sign(request, 'person:second', 'reject')); };
+  await refused('APPROVAL_REJECTED', () => p.engine.dispatch(s, action, p.effect));
+  assert.equal(p.effects, 0);
+  const b = ready('production');
+  await b.p.engine.dispatch(b.s, b.action, async () => { await refused('APPROVAL_EXPIRED', () => b.p.engine.submitApproval(b.p.sign(b.request, 'person:second', 'reject'))); });
+});
+
+test('one subject cannot take every open request', () => {
+  const p = new SyntheticPolicy('alpha', { environment: 'production' });
+  const ask = (s: TrustedSession): ApprovalRequest => { const a = p.planned(s, 'test.write/deploy', 'api'); return p.engine.requestApproval(s, a, digestOf(p, a)); };
+  for (let i = 0; i < 100; i++) ask(p.session());
+  assert.throws(() => ask(p.session()), (e) => e instanceof PolicyRefusal && e.code === 'APPROVAL_UNAVAILABLE');
+  assert.ok(ask(p.session('operator', { subject: 'agent:other' })));
+  p.t.clock.advance(15 * MINUTE);
+  assert.ok(ask(p.session()));
+});
+
+test('a lease from a finished dispatch opens nothing, also during the next one', async () => {
+  const p = new SyntheticPolicy('alpha');
+  await p.t.healthy();
+  const s = p.session();
+  const action = { operation: 'test.read/settings', target: p.target(s, 'api') };
+  const kept = await p.engine.dispatch(s, action, async (c) => { assert.ok(await c.lease('Workers Scripts Read')); return c.lease; });
+  await p.engine.dispatch(s, action, async () => { await refused('NO_CREDENTIAL', () => kept('Workers Scripts Read')); });
 });

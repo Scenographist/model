@@ -13,23 +13,28 @@ feature states `offline` (runs against fakes) and `disabled`.
 Import from `src/cloudflare/architecture/catalog/index.ts` only.
 
 ```ts
-import { compileCatalog, loadFragments, resolveCall, checkResult } from './src/cloudflare/architecture/catalog/index.ts';
+import { checkResult, compileCatalog, loadFragments, loadReviewed, resolveCall } from './src/cloudflare/architecture/catalog/index.ts';
 
-const catalog = compileCatalog(await loadFragments());
+const catalog = compileCatalog(await loadFragments(), { reviewed: loadReviewed() });
 const call = resolveCall(catalog, 'inventory.list', request); // throws UNKNOWN_OPERATION or INVALID
 const result = checkResult(call, answer);                     // throws INVALID_RESULT
 ```
 
+In a test or a draft, `compileCatalog(fragments, { ungated: true })` skips the
+review records. Such a catalogue has `reviewedDigest: null`, and a host must
+not run it.
+
 | Export | For |
 | --- | --- |
 | `Fragment`, `operation(draft)`, `object`, `list`, `REF`, `RESOURCE`, … | Writing a fragment |
-| `compileCatalog(fragments, {baseline, reviews})` | One catalogue. Checks everything |
-| `catalog.tools` | What MCP discovery shows. Disabled, internal and blocked variants are absent |
+| `compileCatalog(fragments, options)` | One catalogue. Checks everything |
+| `catalog.tools` | What MCP discovery shows. Disabled, internal and unreviewed variants are absent |
 | `resolveCall`, `checkResult` | The checks at the start and end of every call |
-| `diffOperations`, `unreviewed` | What changed, and what somebody must look at |
+| `diffOperations` | What changed between two lists of operations |
 | `Result`, `Resource`, `Plan`, `Job`, `Window`, `Page` | The shared shapes from #62 |
 
-Generated files, for consumers that do not run TypeScript, are in
+Generated files of the stand-in operations, for consumers that do not run
+TypeScript, are in
 `contracts/cloudflare/architecture/catalog/`: `catalog.v1.json` (everything but
 the schemas, which it names by digest), and for each tool a
 `tools/<tool>.schema.json` and a `tools/<tool>.examples.json`.
@@ -62,33 +67,59 @@ Export a `Fragment` as the default of `src/cloudflare/<area>/<name>/fragment.ts`
 `loadFragments` finds it by name, so no shared file changes.
 
 - `operation()` derives the shared request and result, the risk, the approval,
-  the retries, the idempotency and the audit fields. The compiler checks the
-  outcome again, so writing a spec by hand does not avoid a rule.
+  the retries, the errors, the idempotency and the audit fields. The compiler
+  checks the outcome again, so writing a spec by hand does not avoid a rule.
 - A tool has one owner. To add a variant to a tool that another fragment owns,
   list the tool in `extends`.
 - The three fragments in `catalog/fragments/` have `seed: true`. As soon as an
   owner publishes a tool, the seed's version of that whole tool disappears.
-- An operation that calls several others lists them in `uses`. A helper that
-  agents must not see is `exposure: 'internal'`.
+- Record your operations as reviewed in
+  `contracts/cloudflare/<area>/<name>/reviewed.v1.json`, in the same pull
+  request. Until then they are listed as `needs-review` and nobody can call them.
+
+```bash
+node --disable-warning=ExperimentalWarning src/cloudflare/architecture/catalog/generate.ts --records <area>/<name> <pull request URL>
+```
+
+| You have | Write |
+| --- | --- |
+| One provider call | `provider: { kind: 'rest', … }`. A POST, PUT or PATCH needs a `body`: the id and digest of a reviewed template, and where its blanks come from |
+| A GraphQL query | `kind: 'graphql'` with the id and digest of a stored document, and `accountTag` or `zoneTag` from the scope |
+| Several calls in one tool | `kind: 'local'` with the operations in `uses`. Helpers that agents must not see are `exposure: 'internal'`. The risk, effect and errors must reach those of every part: raise the risk with `atLeast` |
+| The state of a job | `kind: 'journal'`: the broker's own records, nothing sent. `job.cancel` is a journal write. Its floor is R, and `riskFrom: 'job'` obliges the policy engine to ask for what the job itself needs |
+| A choice by the caller, such as a resolution | A required input with an `enum`, passed on as `request.enum.<field>` |
+| A computation | `kind: 'local'` without `uses`, effect `none` |
+| A list with a unit or its coverage | `items`, and the other fields in `projection.beside` |
 
 ## What is refused
 
 | Code | Reason |
 | --- | --- |
-| `SPEC`, `SCHEMA`, `UNBOUNDED`, `SCHEMA_REFERENCE` | Unknown or missing field, open object, text, list or number without a limit |
+| `SPEC`, `SCHEMA`, `UNBOUNDED`, `SCHEMA_REFERENCE` | Unknown or missing field, open object, text, list or number without a sensible limit |
+| `PATTERN` | A pattern that repeats a group, looks around, has more than two open repeats, three groups or three optional parts, or does not cover the whole text |
 | `BASE_FIELDS`, `VARIANT` | The shared request, page, window or result was changed |
-| `FORBIDDEN_FIELD` | An input such as a URL, path, account ID, query or approval, or an output such as a token |
-| `UNSCOPED_ROUTE`, `PATH_PARAMETERS`, `QUERY_PARAMETERS` | A route that is not limited to one account or zone, or a value that does not come from the resolved scope |
-| `PERMISSIONS`, `PERMISSION_EVIDENCE_MISSING` | No known permission group, or no source for it |
-| `RISK_DOWNGRADE`, `APPROVAL`, `EFFECT` | A risk below the floor, below an operation it uses or below the reviewed one |
-| `RETRIES`, `PAGING`, `IDEMPOTENCY`, `BUDGET`, `ERRORS`, `AUDIT` | Does not fit the effect. Only reads are retried |
+| `FORBIDDEN_FIELD` | An input such as a URL, path, account ID, query or approval, or an output such as a token. A name that ends in `Ref` is fine if its schema is `REF` |
+| `UNSCOPED_ROUTE`, `FIXED_IDENTIFIER`, `PATH_PARAMETERS`, `QUERY_PARAMETERS`, `BODY` | A route that does not start at the account or zone of the scope, an identifier in the spec, or a body that is not a template |
+| `PERMISSIONS`, `PERMISSION_EVIDENCE_MISSING`, `EVIDENCE` | No known permission group, or no source for it |
+| `RISK_DOWNGRADE`, `APPROVAL`, `EFFECT` | A risk below the floor, below an operation it uses or below the reviewed one, or an effect that the route does not have |
+| `RETRIES`, `PAGING`, `IDEMPOTENCY`, `BUDGET`, `ERRORS`, `AUDIT` | Does not fit the effect. Only a read that sends something is retried |
 | `DUPLICATE_TOOL`, `DUPLICATE_OPERATION`, `ORPHAN_FRAGMENT`, `ORPHAN_OPERATION`, `USES` | Two owners, or something that belongs nowhere |
-| `EXAMPLES`, `PROJECTION` | Not exactly one valid success and refusal, or output fields without a source |
+| `EXAMPLES`, `PROJECTION`, `LOOKS_REAL` | Not exactly one valid success and refusal, output fields without a source, or text that looks like a real identifier |
 
-The risk floor: a local computation is L, a read R, a read whose permission
-group could also write S, a development write D, any other write H, a deletion
-X. Writes to DNS, routes, TLS, WAF, Access, secrets, migrations, account
-security and billing are H in development too. The approval follows from the risk.
+The risk floor:
+
+| Operation | Floor |
+| --- | --- |
+| Local computation | L |
+| Read, or the broker's own job records | R |
+| Read with a POST body, or whose permission group could also write | S |
+| Write in development, to a route on the short list in `spec.ts` | D |
+| Any other write, also in development | H |
+| Deletion | X |
+
+A route that is not on the list is not assumed to be harmless. So DNS, routes,
+TLS, WAF, Access, secrets, billing and SQL changes are H without anyone having
+to say so. `impacts` records them, and raises a listed route to H as well.
 
 ## Permissions are leads
 
@@ -101,21 +132,25 @@ Routes and paging were read from the official SDK `cloudflare@5.2.0`, the
 version in the product's lockfile. `source` holds the file, the day and the
 digest of the package. It is not a dependency.
 
-## Change a schema
+## Change an operation
+
+A review record holds the digest of the whole operation without its examples. It
+fits only that operation, so any other change makes it `needs-review` and takes
+it out of discovery. That includes its description, which agents read, and
+changes made while it was disabled. An operation that was recorded and is gone is
+listed as `removed` until its record is deleted.
 
 1. Edit the fragment and regenerate.
-2. Compile with the reviewed operations as `baseline`. A change to anything but
-   the description or examples makes the operation `needs-review`, and it
-   disappears from discovery.
-3. A reviewer looks at the diff, and records a `Review` with both digests. It
-   fits only that change.
-4. A lower risk is refused even with a review. Remove the operation, have that
-   reviewed, and add it again.
+2. Show the reviewer `diffOperations(before, after)`. It names each changed place,
+   lower risks, removals, and an operation that was disabled before.
+3. Replace the record in the same pull request.
+
+A lower risk is refused as long as any record with the higher one exists, so
+lowering it means deleting that record in plain sight. A record is not a signature: what protects it
+is that the file changes only in a reviewed pull request.
 
 A removed field, a new required field or another meaning needs a new variant.
 An incompatible change to the shared shapes needs a new `v`.
-The caller has to keep `reviews` where agents cannot write; a digest is not a
-signature.
 
 To refresh a source, read the new version of the SDK, compare the route, paging
 and response, and update `source`. That is a change that needs a review.
@@ -149,8 +184,12 @@ Only the variants with an issue 73 stand-in exist today.
 
 - `canonicalJson` on `main` sorts names that look like integers by number until
   https://github.com/Scenographist/model/pull/59 lands. No name here looks like one.
+- `checkResult` cannot tell a random handle from a provider identifier with
+  `ref_` in front of it. Whoever makes handles must use random text.
 - A pattern check finds names and values that look sensitive. It is a net, not
   proof. The adapter's projection is what keeps provider fields out.
+- The evidence of a permission or a route says where it was read. The compiler
+  checks its form, not whether it is true.
 
 ## Roll back
 

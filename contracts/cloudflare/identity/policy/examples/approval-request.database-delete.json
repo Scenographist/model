@@ -6,7 +6,7 @@
   "project": "alpha-stage",
   "environment": "development",
   "operation": "test.delete/database",
-  "operationDigest": "3c11174fa323798b56a69c5e1124d850c42ff153eb4209b4a56e17a7039b2bfd",
+  "operationDigest": "94daa674ad2c8efbd6d030b62a3d143e914fb5623e830a7f7f371e8ddb78f50b",
   "target": {
     "ref": "ref_d5a32167f198e2cac490c0c3e0215920",
     "kind": "d1",
