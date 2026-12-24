@@ -53,6 +53,14 @@ describe('qualification', { skip: SKIP }, () => {
     assert.deepEqual(q, qualify(b.api, b.authority, b.input()), 'deterministic');
   });
 
+  it('refuses broken documents and an unknown mode', async () => {
+    const b = await bench();
+    const broken = { ...b.roles, roles: b.roles.roles.map((r, i) => (i ? r : { ...r, tools: { ...r.tools, shell: { maxSeconds: 1 } } })) } as typeof b.roles;
+    b.authority.roles.add(b.api.digest(broken));
+    assert.throws(() => qualify(b.api, b.authority, b.input({ roles: broken })), { code: 'invalid-team-documents' });
+    assert.throws(() => qualify(b.api, b.authority, b.input({ mode: 'test' as never, model: { ...b.model, id: 'other' } })), { code: 'invalid-mode' });
+  });
+
   it('abstains on too few, weak, contaminated, self-scored or missing trials', async () => {
     const b = await bench();
     const run = (change: Parameters<typeof b.scored>[0], taskClass = 'routine', policy?: Partial<RoutePolicy>) => {

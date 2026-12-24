@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { cpSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, linkSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import type { AdmissionAnswer } from '../../src/admission/index.ts';
@@ -95,6 +95,66 @@ describe('nothing incomplete looks green', { skip: SKIP }, () => {
       assert.equal(b.conclusion, state === 'failed' ? 'failed' : 'incomplete');
     });
   }
+
+  it('refuses an expected run that is not fully named', async () => {
+    const k = await kit();
+    const { expected } = k.input({}, []);
+    const artifacts = (change: object) => ({ artifacts: expected.artifacts.map((a, i) => (i ? a : { ...a, ...change })) as ExpectedRun['artifacts'] });
+    const cases: [string, Partial<ExpectedRun>][] = [
+      ['repository', { repository: 'example/fork' }], ['commit', { headSha: 'main' }], ['commit', { testedSha: 'main' }], ['workflow', { workflow: '../ci.yml' }],
+      ['run', { runId: '0' }], ['run', { attempt: 0 }], ['run', { attempt: 1.5 }], ['run', { synthetic: undefined as never }], ['run', { event: 'a b' }],
+      ['artifact-names', { artifacts: [...expected.artifacts, expected.artifacts[0]!] }], ['artifact', artifacts({ name: '../x' })], ['artifact', artifacts({ job: 'a b' })], ['artifact', artifacts({ manifestDigest: 'x' })],
+    ];
+    for (const [code, over] of cases) assert.throws(() => buildBundle(k.ci, k.input({}, [], over)), (e: { problems?: readonly string[] }) => e.problems?.includes(code) === true, `${code} ${JSON.stringify(over).slice(0, 60)}`);
+  });
+
+  it('refuses collector records that contradict themselves', async () => {
+    const k = await kit();
+    type Doc = Record<string, never> & { artifacts: Record<string, unknown>[]; members: Record<string, unknown>[] };
+    const first = 'intelligence-tests';
+    const after = async (file: string, change: (doc: Doc) => void): Promise<EvidenceBundle> => {
+      const d = await k.deliver(k.good());
+      const path = join(d.dir, file);
+      const doc = JSON.parse(readFileSync(path, 'utf8')) as Doc;
+      change(doc);
+      writeFileSync(path, JSON.stringify(doc));
+      return buildBundle(k.ci, k.input(d.digests, [d.root], {}, { admission: admitted }));
+    };
+    const set = (key: string, value: unknown) => (doc: Doc): void => { (doc as Record<string, unknown>)[key] = value; };
+    // The list of a whole attempt.
+    const whole: [string, (doc: Doc) => void][] = [
+      ['an unknown field', set('note', 'x')], ['another repository', set('repository', 'example/fork')], ['another schema', set('schema', 'x')],
+      ['an unknown outcome', (d) => { d.artifacts[0]!['outcome'] = 'fine'; }], ['a problem that is not a code', (d) => { d.artifacts[0]!['problems'] = ['a b']; }],
+      ['a verified artifact without a name', (d) => { d.artifacts[0]!['name'] = null; }], ['a name that is a path', (d) => { d.artifacts[0]!['name'] = '../x'; }], ['one name twice', (d) => { d.artifacts[1]!['name'] = d.artifacts[0]!['name']; }],
+    ];
+    for (const [name, change] of whole) {
+      const b = await after('_run.json', change);
+      assert.deepEqual([b.conclusion, b.deliveryProblems.includes('malformed-record')], ['incomplete', true], name);
+    }
+    // One artifact.
+    const row = (b: EvidenceBundle) => b.artifacts.find((a) => a.name === first)!;
+    const one: [string, string, (doc: Doc) => void][] = [
+      ['an unknown field', 'malformed-record', set('note', 'x')], ['another repository', 'record-mismatch', set('repository', 'example/fork')], ['another id', 'record-mismatch', set('id', 'col_x')], ['another outcome', 'record-mismatch', set('outcome', 'unbound')],
+      ['a digest that is none', 'malformed-record', set('manifestDigest', 'x')], ['members that are no list', 'malformed-record', set('members', {})],
+      ['a member outside', 'malformed-record', (d) => { d.members[0]!['path'] = '../x'; }], ['a member twice', 'malformed-record', (d) => { d.members[1]!['path'] = d.members[0]!['path']; }], ['a member without a digest', 'malformed-record', (d) => { d.members[0]!['storedSha256'] = 7; }],
+    ];
+    for (const [name, code, change] of one) {
+      const b = await after(join(first, 'record.json'), change);
+      assert.ok(row(b).problems.includes(code), `${name}: ${row(b).problems.join()}`);
+      assert.deepEqual([row(b).state, b.conclusion], ['blocked', 'incomplete'], name);
+    }
+    const id = await after('_run.json', (d) => { d.artifacts.find((a) => a['name'] === first)!['id'] = 'col_x'; });
+    assert.ok(row(id).problems.includes('record-id-mismatch'));
+  });
+
+  it('refuses a stored file with a second name', async () => {
+    const k = await kit();
+    const d = await k.deliver(k.good());
+    linkSync(join(d.dir, 'intelligence-tests/files/test-events-worker.json'), join(k.base, 'second'));
+    const b = buildBundle(k.ci, k.input(d.digests, [d.root], {}, { admission: admitted }));
+    assert.ok(b.artifacts.some((a) => a.problems.includes('not-a-plain-file')));
+    assert.equal(b.conclusion, 'incomplete');
+  });
 
   it('a delivery for another commit, attempt, event or workflow', async () => {
     const k = await kit();

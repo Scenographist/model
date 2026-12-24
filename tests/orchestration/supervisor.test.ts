@@ -172,6 +172,15 @@ describe('leases', { skip: SKIP }, () => {
     assert.equal(reason(b.supervisor.fence(lease)), 'halted');
   });
 
+  it('gives nobody a subtask that needs a person, and starts nothing during a stop', async () => {
+    const b = await bench();
+    const { key, forHumans } = b.register({ functions: { 'doorway-1': 'cue-reasoning', 'doorway-2': 'testing' } });
+    assert.deepEqual(forHumans.map((a) => a.subtaskId), ['doorway-2']);
+    assert.equal(reason(b.supervisor.claim(key, 'doorway-2', GEO, MINUTE)), 'needs-human');
+    b.s.stop = true;
+    assert.throws(() => b.register({}, sha256('run-2'), 17), { code: 'emergency-stop' });
+  });
+
   it('refuses names that every object has', async () => {
     const b = await bench();
     assert.equal(reason(b.supervisor.claim('constructor', 'x', GEO, MINUTE)), 'unknown-subtask');
@@ -375,7 +384,7 @@ describe('hand-in', { skip: SKIP }, () => {
       { reviews: [{ ...r, reviewerIdentity: 'agent-physics-1' }] }, { reviews: [{ ...r, reviewerIdentity: 'invented' }] }, { reviews: [{ ...r, verdict: 'reject' }] },
       { reviews: [r, { ...r, verdict: 'reject' }] }, { reviews: [{ ...r, baseSha: 'f'.repeat(40) }] }, { reviews: [{ ...r, patchDigest: 'f'.repeat(64) }] },
       { challenges: [{ ...c, reproduced: true }] }, { challenges: [{ ...c, challengerIdentity: GEO }] },
-      { author: GEO2 }, { leaseEpoch: 9 }, { branch: 'agent/doorway/other' }, { headSha: 'd'.repeat(40) },
+      { author: GEO2 }, { patch: Buffer.concat([patch, Buffer.from([0xff, 10])]) }, { leaseEpoch: 9 }, { branch: 'agent/doorway/other' }, { headSha: 'd'.repeat(40) },
       { patch: Buffer.from(patch.toString().replaceAll(GEO_FILE, 'shared/world.ts')) }, { patch: Buffer.concat([patch, Buffer.from([0xff])]) },
     ];
     for (const [i, over] of bad.entries()) assert.equal(hand(over).accepted, false, `case ${i}`);

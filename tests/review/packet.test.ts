@@ -102,6 +102,7 @@ describe('review packet', () => {
     assert.ok(one('a/old.test.mjs', edit('a/old.test.mjs', '@@ -1 +0,0 @@\n-a\n', `deleted file mode 100644\nindex ${'1'.repeat(40)}..${'0'.repeat(40)}`)).includes('test-removed'));
     assert.deepEqual(blockers({}, SOURCE_EDIT, [SRC]).filter((b) => b !== 'review-incomplete'), ['no-regression-test']);
     assert.ok(blockers({}, SOURCE_EDIT + edit(TEST, 'GIT binary patch\n')).includes('binary-change'));
+    assert.ok(blockers({}, `${PATCH}rename from x\n`).includes('patch-not-understood'));
     // A file the receipt does not list.
     assert.ok(blockers({ scope: [SRC, TEST, 'x.mjs'], componentOf: () => 'x' }, PATCH + edit('x.mjs', '@@ -1 +1 @@\n-a\n+b\n'), [SRC, TEST]).includes('out-of-scope'));
   });
