@@ -1,0 +1,1633 @@
+{
+ "schema": "sceno.model.cf-expectations/v1",
+ "note": "What the catalogued operations must do in the simulated world, written by hand from issues 62, 85, 86 and 89 and the simulator's reference. Never taken from an answer of the connector. A change needs a reviewer who did not write the adapter.",
+ "author": "Session 6",
+ "reviewer": null,
+ "profiles": {
+  "aurora-production": {
+   "tenant": "aurora",
+   "environment": "production",
+   "names": {
+    "account": "ac100000000000000000000000000001",
+    "zone": "20110000000000000000000000000001",
+    "worker": "30110000000000000000000000000001",
+    "worker.name": "stage-app",
+    "zone.name": "aurora.example",
+    "version1": "31110000-0000-4000-8000-000000000001",
+    "version2": "31110000-0000-4000-8000-000000000002",
+    "d1": "d1110000-0000-4000-8000-000000000001",
+    "r2": "42110000000000000000000000000001",
+    "kv": "50110000000000000000000000000001",
+    "queue": "60110000000000000000000000000001",
+    "dlq": "60110000000000000000000000000002",
+    "do": "d0110000000000000000000000000001",
+    "project": "aurora",
+    "pages": "40110000000000000000000000000001",
+    "pages.name": "stage-site",
+    "pages1": "41110000-0000-4000-8000-000000000001",
+    "pages2": "41110000-0000-4000-8000-000000000002",
+    "deployment": "32110000-0000-4000-8000-000000000001",
+    "build1": "34110000-0000-4000-8000-000000000001",
+    "build2": "34110000-0000-4000-8000-000000000002",
+    "route": "33110000000000000000000000000001",
+    "domain": "36110000000000000000000000000001"
+   }
+  },
+  "aurora-preview": {
+   "tenant": "aurora",
+   "environment": "preview",
+   "names": {
+    "account": "ac100000000000000000000000000001",
+    "zone": "20120000000000000000000000000001",
+    "worker": "30120000000000000000000000000001",
+    "worker.name": "stage-app-preview",
+    "zone.name": "preview.aurora.example",
+    "version1": "31120000-0000-4000-8000-000000000001",
+    "version2": "31120000-0000-4000-8000-000000000002",
+    "d1": "d1120000-0000-4000-8000-000000000001",
+    "r2": "42120000000000000000000000000001",
+    "kv": "50120000000000000000000000000001",
+    "queue": "60120000000000000000000000000001",
+    "dlq": "60120000000000000000000000000002",
+    "do": "d0120000000000000000000000000001",
+    "project": "aurora",
+    "pages": "40120000000000000000000000000001",
+    "pages.name": "stage-site-preview",
+    "pages1": "41120000-0000-4000-8000-000000000001",
+    "pages2": "41120000-0000-4000-8000-000000000002",
+    "deployment": "32120000-0000-4000-8000-000000000001",
+    "build1": "34120000-0000-4000-8000-000000000001",
+    "build2": "34120000-0000-4000-8000-000000000002",
+    "route": "33120000000000000000000000000001",
+    "domain": "36120000000000000000000000000001"
+   }
+  },
+  "aurora-development": {
+   "tenant": "aurora",
+   "environment": "development",
+   "names": {
+    "account": "ac130000000000000000000000000001",
+    "zone": "20130000000000000000000000000001",
+    "worker": "30130000000000000000000000000001",
+    "worker.name": "stage-app-dev",
+    "zone.name": "dev.aurora.example",
+    "version1": "31130000-0000-4000-8000-000000000001",
+    "version2": "31130000-0000-4000-8000-000000000002",
+    "d1": "d1130000-0000-4000-8000-000000000001",
+    "r2": "42130000000000000000000000000001",
+    "kv": "50130000000000000000000000000001",
+    "queue": "60130000000000000000000000000001",
+    "dlq": "60130000000000000000000000000002",
+    "do": "d0130000000000000000000000000001",
+    "project": "aurora",
+    "pages": "40130000000000000000000000000001",
+    "pages.name": "stage-site-dev",
+    "pages1": "41130000-0000-4000-8000-000000000001",
+    "pages2": "41130000-0000-4000-8000-000000000002",
+    "deployment": "32130000-0000-4000-8000-000000000001",
+    "build1": "34130000-0000-4000-8000-000000000001",
+    "build2": "34130000-0000-4000-8000-000000000002",
+    "route": "33130000000000000000000000000001",
+    "domain": "36130000000000000000000000000001"
+   }
+  },
+  "borealis-production": {
+   "tenant": "borealis",
+   "environment": "production",
+   "names": {
+    "account": "ac210000000000000000000000000001",
+    "zone": "20210000000000000000000000000001",
+    "worker": "30210000000000000000000000000001",
+    "worker.name": "stage-app",
+    "zone.name": "borealis.example",
+    "version1": "31210000-0000-4000-8000-000000000001",
+    "version2": "31210000-0000-4000-8000-000000000002",
+    "d1": "d1210000-0000-4000-8000-000000000001",
+    "r2": "42210000000000000000000000000001",
+    "kv": "50210000000000000000000000000001",
+    "queue": "60210000000000000000000000000001",
+    "dlq": "60210000000000000000000000000002",
+    "do": "d0210000000000000000000000000001",
+    "project": "borealis",
+    "pages": "40210000000000000000000000000001",
+    "pages.name": "stage-site",
+    "pages1": "41210000-0000-4000-8000-000000000001",
+    "pages2": "41210000-0000-4000-8000-000000000002",
+    "deployment": "32210000-0000-4000-8000-000000000001",
+    "build1": "34210000-0000-4000-8000-000000000001",
+    "build2": "34210000-0000-4000-8000-000000000002",
+    "route": "33210000000000000000000000000001",
+    "domain": "36210000000000000000000000000001"
+   }
+  },
+  "borealis-preview": {
+   "tenant": "borealis",
+   "environment": "preview",
+   "names": {
+    "account": "ac220000000000000000000000000001",
+    "zone": "20220000000000000000000000000001",
+    "worker": "30220000000000000000000000000001",
+    "worker.name": "stage-app-preview",
+    "zone.name": "preview.borealis.example",
+    "version1": "31220000-0000-4000-8000-000000000001",
+    "version2": "31220000-0000-4000-8000-000000000002",
+    "d1": "d1220000-0000-4000-8000-000000000001",
+    "r2": "42220000000000000000000000000001",
+    "kv": "50220000000000000000000000000001",
+    "queue": "60220000000000000000000000000001",
+    "dlq": "60220000000000000000000000000002",
+    "do": "d0220000000000000000000000000001",
+    "project": "borealis",
+    "pages": "40220000000000000000000000000001",
+    "pages.name": "stage-site-preview",
+    "pages1": "41220000-0000-4000-8000-000000000001",
+    "pages2": "41220000-0000-4000-8000-000000000002",
+    "deployment": "32220000-0000-4000-8000-000000000001",
+    "build1": "34220000-0000-4000-8000-000000000001",
+    "build2": "34220000-0000-4000-8000-000000000002",
+    "route": "33220000000000000000000000000001",
+    "domain": "36220000000000000000000000000001"
+   }
+  },
+  "borealis-development": {
+   "tenant": "borealis",
+   "environment": "development",
+   "names": {
+    "account": "ac230000000000000000000000000001",
+    "zone": "20230000000000000000000000000001",
+    "worker": "30230000000000000000000000000001",
+    "worker.name": "stage-app-dev",
+    "zone.name": "dev.borealis.example",
+    "version1": "31230000-0000-4000-8000-000000000001",
+    "version2": "31230000-0000-4000-8000-000000000002",
+    "d1": "d1230000-0000-4000-8000-000000000001",
+    "r2": "42230000000000000000000000000001",
+    "kv": "50230000000000000000000000000001",
+    "queue": "60230000000000000000000000000001",
+    "dlq": "60230000000000000000000000000002",
+    "do": "d0230000000000000000000000000001",
+    "project": "borealis",
+    "pages": "40230000000000000000000000000001",
+    "pages.name": "stage-site-dev",
+    "pages1": "41230000-0000-4000-8000-000000000001",
+    "pages2": "41230000-0000-4000-8000-000000000002",
+    "deployment": "32230000-0000-4000-8000-000000000001",
+    "build1": "34230000-0000-4000-8000-000000000001",
+    "build2": "34230000-0000-4000-8000-000000000002",
+    "route": "33230000000000000000000000000001",
+    "domain": "36230000000000000000000000000001"
+   }
+  }
+ },
+ "operations": {
+  "inventory.list/account": {
+   "why": "#85: only the account of this project and environment. After a failed read it may be named, but not as read, and never as absent",
+   "target": {
+    "kind": "project",
+    "id": "{project}"
+   },
+   "wrongTarget": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "input": {
+    "kind": "account"
+   },
+   "calls": [
+    "GET /accounts/{account}"
+   ],
+   "data": {
+    "items": {
+     "$set": [
+      {
+       "ref": {
+        "$ref": "{account}"
+       },
+       "kind": "account",
+       "nameAlias": {
+        "$": "alias"
+       },
+       "environment": "{environment}",
+       "observedAt": {
+        "$": "utc"
+       },
+       "source": {
+        "$oneOf": [
+         "observed",
+         "fixture"
+        ]
+       },
+       "relations": {
+        "$": "refs"
+       },
+       "revision?": {
+        "$": "revision"
+       },
+       "state": {
+        "$oneOf": [
+         "matched",
+         "undeclared"
+        ]
+       },
+       "freshness": "current",
+       "drift": [],
+       "reasons": {
+        "$": "codes"
+       }
+      }
+     ]
+    }
+   },
+   "fallback": {
+    "items": {
+     "$set": [
+      {
+       "ref": {
+        "$ref": "{account}"
+       },
+       "kind": "account",
+       "nameAlias": {
+        "$": "alias"
+       },
+       "environment": "{environment}",
+       "observedAt": {
+        "$": "utc"
+       },
+       "source": "declared",
+       "relations": {
+        "$": "refs"
+       },
+       "revision?": {
+        "$": "revision"
+       },
+       "state": {
+        "$oneOf": [
+         "inaccessible",
+         "unavailable",
+         "unknown",
+         "unassigned"
+        ]
+       },
+       "freshness": "never",
+       "drift": [],
+       "reasons": {
+        "$": "codes"
+       }
+      }
+     ]
+    }
+   },
+   "absent": {
+    "items": {
+     "$set": [
+      {
+       "ref": {
+        "$ref": "{account}"
+       },
+       "kind": "account",
+       "nameAlias": {
+        "$": "alias"
+       },
+       "environment": "{environment}",
+       "observedAt": {
+        "$": "utc"
+       },
+       "source": {
+        "$oneOf": [
+         "observed",
+         "fixture",
+         "declared"
+        ]
+       },
+       "relations": {
+        "$": "refs"
+       },
+       "revision?": {
+        "$": "revision"
+       },
+       "state": "absent",
+       "freshness": {
+        "$": "code"
+       },
+       "drift": [],
+       "reasons": {
+        "$": "codes"
+       }
+      }
+     ]
+    }
+   }
+  },
+  "inventory.search/account": {
+   "why": "#85: a search looks at what is known and asks nobody",
+   "target": {
+    "kind": "project",
+    "id": "{project}"
+   },
+   "wrongTarget": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "input": {
+    "kind": "account",
+    "aliasPrefix": "zz-nothing"
+   },
+   "calls": [],
+   "data": {
+    "items": []
+   }
+  },
+  "inventory.list/zone": {
+   "why": "#85: only the zone of this project and environment. After a failed read it may be named, but not as read, and never as absent. When the list does not show an assigned zone, one read by its id tells moved, hidden and gone apart",
+   "target": {
+    "kind": "project",
+    "id": "{project}"
+   },
+   "wrongTarget": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "input": {
+    "kind": "zone"
+   },
+   "calls": [
+    "GET /zones"
+   ],
+   "data": {
+    "items": {
+     "$set": [
+      {
+       "ref": {
+        "$ref": "{zone}"
+       },
+       "kind": "zone",
+       "nameAlias": "{zone.name}",
+       "environment": "{environment}",
+       "observedAt": {
+        "$": "utc"
+       },
+       "source": {
+        "$oneOf": [
+         "observed",
+         "fixture"
+        ]
+       },
+       "relations": {
+        "$": "refs"
+       },
+       "revision?": {
+        "$": "revision"
+       },
+       "state": {
+        "$oneOf": [
+         "matched",
+         "undeclared"
+        ]
+       },
+       "freshness": "current",
+       "drift": [],
+       "reasons": {
+        "$": "codes"
+       }
+      }
+     ]
+    }
+   },
+   "fallback": {
+    "items": {
+     "$set": [
+      {
+       "ref": {
+        "$ref": "{zone}"
+       },
+       "kind": "zone",
+       "nameAlias": "{zone.name}",
+       "environment": "{environment}",
+       "observedAt": {
+        "$": "utc"
+       },
+       "source": "declared",
+       "relations": {
+        "$": "refs"
+       },
+       "revision?": {
+        "$": "revision"
+       },
+       "state": {
+        "$oneOf": [
+         "inaccessible",
+         "unavailable",
+         "unknown",
+         "unassigned"
+        ]
+       },
+       "freshness": "never",
+       "drift": [],
+       "reasons": {
+        "$": "codes"
+       }
+      }
+     ]
+    }
+   },
+   "absent": {
+    "items": {
+     "$set": [
+      {
+       "ref": {
+        "$ref": "{zone}"
+       },
+       "kind": "zone",
+       "nameAlias": "{zone.name}",
+       "environment": "{environment}",
+       "observedAt": {
+        "$": "utc"
+       },
+       "source": {
+        "$oneOf": [
+         "observed",
+         "fixture",
+         "declared"
+        ]
+       },
+       "relations": {
+        "$": "refs"
+       },
+       "revision?": {
+        "$": "revision"
+       },
+       "state": "absent",
+       "freshness": {
+        "$": "code"
+       },
+       "drift": [],
+       "reasons": {
+        "$": "codes"
+       }
+      }
+     ]
+    }
+   },
+   "afterFailure": 1
+  },
+  "inventory.search/zone": {
+   "why": "#85: a search looks at what is known and asks nobody",
+   "target": {
+    "kind": "project",
+    "id": "{project}"
+   },
+   "wrongTarget": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "input": {
+    "kind": "zone",
+    "aliasPrefix": "zz-nothing"
+   },
+   "calls": [],
+   "data": {
+    "items": []
+   }
+  },
+  "inventory.list/worker": {
+   "why": "#85: only the worker of this project and environment. After a failed read it may be named, but not as read, and never as absent",
+   "target": {
+    "kind": "project",
+    "id": "{project}"
+   },
+   "wrongTarget": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "input": {
+    "kind": "worker"
+   },
+   "calls": [
+    "GET /accounts/{account}/workers/scripts"
+   ],
+   "data": {
+    "items": {
+     "$set": [
+      {
+       "ref": {
+        "$ref": "{worker}"
+       },
+       "kind": "worker",
+       "nameAlias": "{worker.name}",
+       "environment": "{environment}",
+       "observedAt": {
+        "$": "utc"
+       },
+       "source": {
+        "$oneOf": [
+         "observed",
+         "fixture"
+        ]
+       },
+       "relations": {
+        "$": "refs"
+       },
+       "revision?": {
+        "$": "revision"
+       },
+       "state": {
+        "$oneOf": [
+         "matched",
+         "undeclared"
+        ]
+       },
+       "freshness": "current",
+       "drift": [],
+       "reasons": {
+        "$": "codes"
+       }
+      }
+     ]
+    }
+   },
+   "fallback": {
+    "items": {
+     "$set": [
+      {
+       "ref": {
+        "$ref": "{worker}"
+       },
+       "kind": "worker",
+       "nameAlias": "{worker.name}",
+       "environment": "{environment}",
+       "observedAt": {
+        "$": "utc"
+       },
+       "source": "declared",
+       "relations": {
+        "$": "refs"
+       },
+       "revision?": {
+        "$": "revision"
+       },
+       "state": {
+        "$oneOf": [
+         "inaccessible",
+         "unavailable",
+         "unknown",
+         "unassigned"
+        ]
+       },
+       "freshness": "never",
+       "drift": [],
+       "reasons": {
+        "$": "codes"
+       }
+      }
+     ]
+    }
+   }
+  },
+  "inventory.search/worker": {
+   "why": "#85: a search looks at what is known and asks nobody",
+   "target": {
+    "kind": "project",
+    "id": "{project}"
+   },
+   "wrongTarget": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "input": {
+    "kind": "worker",
+    "aliasPrefix": "zz-nothing"
+   },
+   "calls": [],
+   "data": {
+    "items": []
+   }
+  },
+  "inventory.list/pages-project": {
+   "why": "#85: only the pages-project of this project and environment. After a failed read it may be named, but not as read, and never as absent",
+   "target": {
+    "kind": "project",
+    "id": "{project}"
+   },
+   "wrongTarget": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "input": {
+    "kind": "pages-project"
+   },
+   "calls": [
+    "GET /accounts/{account}/pages/projects"
+   ],
+   "data": {
+    "items": {
+     "$set": [
+      {
+       "ref": {
+        "$ref": "{pages}"
+       },
+       "kind": "pages-project",
+       "nameAlias": "{pages.name}",
+       "environment": "{environment}",
+       "observedAt": {
+        "$": "utc"
+       },
+       "source": {
+        "$oneOf": [
+         "observed",
+         "fixture"
+        ]
+       },
+       "relations": {
+        "$": "refs"
+       },
+       "revision?": {
+        "$": "revision"
+       },
+       "state": {
+        "$oneOf": [
+         "matched",
+         "undeclared"
+        ]
+       },
+       "freshness": "current",
+       "drift": [],
+       "reasons": {
+        "$": "codes"
+       }
+      }
+     ]
+    }
+   },
+   "fallback": {
+    "items": {
+     "$set": [
+      {
+       "ref": {
+        "$ref": "{pages}"
+       },
+       "kind": "pages-project",
+       "nameAlias": "{pages.name}",
+       "environment": "{environment}",
+       "observedAt": {
+        "$": "utc"
+       },
+       "source": "declared",
+       "relations": {
+        "$": "refs"
+       },
+       "revision?": {
+        "$": "revision"
+       },
+       "state": {
+        "$oneOf": [
+         "inaccessible",
+         "unavailable",
+         "unknown",
+         "unassigned"
+        ]
+       },
+       "freshness": "never",
+       "drift": [],
+       "reasons": {
+        "$": "codes"
+       }
+      }
+     ]
+    }
+   }
+  },
+  "inventory.search/pages-project": {
+   "why": "#85: a search looks at what is known and asks nobody",
+   "target": {
+    "kind": "project",
+    "id": "{project}"
+   },
+   "wrongTarget": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "input": {
+    "kind": "pages-project",
+    "aliasPrefix": "zz-nothing"
+   },
+   "calls": [],
+   "data": {
+    "items": []
+   }
+  },
+  "inventory.get/default": {
+   "why": "#85: one resource with its edges, from what is known. Nothing was read yet, and it must say so",
+   "target": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "wrongTarget": null,
+   "input": {},
+   "calls": [],
+   "data": {
+    "resource": {
+     "ref": {
+      "$ref": "{worker}"
+     },
+     "kind": "worker",
+     "nameAlias": "{worker.name}",
+     "environment": "{environment}",
+     "observedAt": {
+      "$": "utc"
+     },
+     "source": "declared",
+     "relations": {
+      "$": "refs"
+     },
+     "revision?": {
+      "$": "revision"
+     },
+     "state": {
+      "$oneOf": [
+       "inaccessible",
+       "unavailable",
+       "unknown",
+       "unassigned"
+      ]
+     },
+     "freshness": "never",
+     "drift": [],
+     "reasons": {
+      "$": "codes"
+     }
+    },
+    "edges": {
+     "$": "any"
+    },
+    "moreEdges": false
+   }
+  },
+  "worker.inspect/settings": {
+   "why": "#86: five bindings point at five resources. The variable and the secret are counted, with neither name nor value. No product configuration is given, so nothing is declared",
+   "target": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "wrongTarget": {
+    "kind": "pages",
+    "id": "{pages}"
+   },
+   "input": {
+    "view": "settings"
+   },
+   "calls": [
+    "GET /accounts/{account}/workers/scripts/{worker.name}/settings",
+    "GET /accounts/{account}/workers/scripts/{worker.name}/schedules",
+    "GET /accounts/{account}/queues"
+   ],
+   "data": {
+    "resource": {
+     "ref": {
+      "$ref": "{worker}"
+     },
+     "kind": "worker",
+     "nameAlias": "{worker.name}",
+     "environment": "{environment}",
+     "observedAt": {
+      "$": "utc"
+     },
+     "source": {
+      "$oneOf": [
+       "observed",
+       "fixture"
+      ]
+     },
+     "relations": {
+      "$has": [
+       {
+        "$ref": "{d1}"
+       },
+       {
+        "$ref": "{r2}"
+       },
+       {
+        "$ref": "{kv}"
+       },
+       {
+        "$ref": "{queue}"
+       },
+       {
+        "$ref": "{do}"
+       }
+      ]
+     },
+     "revision?": {
+      "$": "revision"
+     },
+     "state": {
+      "$oneOf": [
+       "matched",
+       "undeclared"
+      ]
+     },
+     "freshness": "current",
+     "drift": [],
+     "reasons": {
+      "$": "codes"
+     }
+    },
+    "crons": [
+     "0 3 * * *"
+    ],
+    "cronState": "undeclared",
+    "bindings": {
+     "$set": [
+      {
+       "name": "DB",
+       "type": "d1",
+       "state": "undeclared",
+       "target": {
+        "$ref": "{d1}"
+       },
+       "targetState": "assigned"
+      },
+      {
+       "name": "ASSETS",
+       "type": "r2_bucket",
+       "state": "undeclared",
+       "target": {
+        "$ref": "{r2}"
+       },
+       "targetState": "assigned"
+      },
+      {
+       "name": "CACHE",
+       "type": "kv_namespace",
+       "state": "undeclared",
+       "target": {
+        "$ref": "{kv}"
+       },
+       "targetState": "assigned"
+      },
+      {
+       "name": "JOBS",
+       "type": "queue",
+       "state": "undeclared",
+       "target": {
+        "$ref": "{queue}"
+       },
+       "targetState": "assigned"
+      },
+      {
+       "name": "ROOMS",
+       "type": "durable_object_namespace",
+       "state": "undeclared",
+       "target": {
+        "$ref": "{do}"
+       },
+       "targetState": "assigned"
+      }
+     ]
+    },
+    "others": {
+     "$set": [
+      {
+       "type": "plain_text",
+       "count": 1
+      },
+      {
+       "type": "secret_text",
+       "count": 1
+      }
+     ]
+    },
+    "findings": {
+     "$": "any"
+    }
+   },
+   "unowned": "reply"
+  },
+  "worker.inspect/versions": {
+   "why": "#86: both versions, with no author, message or tag",
+   "target": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "wrongTarget": {
+    "kind": "pages",
+    "id": "{pages}"
+   },
+   "input": {
+    "view": "versions"
+   },
+   "pageLimit": 1,
+   "calls": [
+    "GET /accounts/{account}/workers/scripts/{worker.name}/versions"
+   ],
+   "data": {
+    "items": {
+     "$set": [
+      {
+       "ref": {
+        "$ref": "{version1}"
+       },
+       "kind": "worker-version",
+       "nameAlias": {
+        "$": "alias"
+       },
+       "environment": "{environment}",
+       "observedAt": {
+        "$": "utc"
+       },
+       "source": {
+        "$oneOf": [
+         "observed",
+         "fixture"
+        ]
+       },
+       "relations": {
+        "$": "refs"
+       },
+       "revision?": {
+        "$": "revision"
+       },
+       "number?": 1,
+       "createdAt?": "2026-01-01T01:00:00.000Z",
+       "origin?": "wrangler"
+      },
+      {
+       "ref": {
+        "$ref": "{version2}"
+       },
+       "kind": "worker-version",
+       "nameAlias": {
+        "$": "alias"
+       },
+       "environment": "{environment}",
+       "observedAt": {
+        "$": "utc"
+       },
+       "source": {
+        "$oneOf": [
+         "observed",
+         "fixture"
+        ]
+       },
+       "relations": {
+        "$": "refs"
+       },
+       "revision?": {
+        "$": "revision"
+       },
+       "number?": 2,
+       "createdAt?": "2026-01-01T02:00:00.000Z",
+       "origin?": "wrangler"
+      }
+     ]
+    }
+   },
+   "unowned": "rows"
+  },
+  "worker.inspect/deployments": {
+   "why": "#86: one deployment, which sends all traffic to version 2",
+   "target": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "wrongTarget": {
+    "kind": "pages",
+    "id": "{pages}"
+   },
+   "input": {
+    "view": "deployments"
+   },
+   "calls": [
+    "GET /accounts/{account}/workers/scripts/{worker.name}/deployments"
+   ],
+   "data": {
+    "items": {
+     "$set": [
+      {
+       "ref": {
+        "$ref": "{deployment}"
+       },
+       "kind": "worker-deployment",
+       "nameAlias": {
+        "$": "alias"
+       },
+       "environment": "{environment}",
+       "observedAt": {
+        "$": "utc"
+       },
+       "source": {
+        "$oneOf": [
+         "observed",
+         "fixture"
+        ]
+       },
+       "relations": {
+        "$": "refs"
+       },
+       "revision?": {
+        "$": "revision"
+       },
+       "createdAt?": "2026-01-01T02:00:00.000Z",
+       "active": "yes",
+       "traffic": [
+        {
+         "version": {
+          "$ref": "{version2}"
+         },
+         "percentage": 100
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "unowned": "rows"
+  },
+  "worker.inspect/builds": {
+   "why": "#86: build 2 failed and build 1 passed. Builds belong to the Worker's tag, which only the list of Workers shows",
+   "target": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "wrongTarget": {
+    "kind": "pages",
+    "id": "{pages}"
+   },
+   "input": {
+    "view": "builds"
+   },
+   "pageLimit": 1,
+   "calls": [
+    "GET /accounts/{account}/workers/scripts",
+    "GET /accounts/{account}/builds/workers/{worker}/builds"
+   ],
+   "data": {
+    "items": {
+     "$set": [
+      {
+       "ref": {
+        "$ref": "{build1}"
+       },
+       "kind": "worker-build",
+       "nameAlias": {
+        "$": "alias"
+       },
+       "environment": "{environment}",
+       "observedAt": {
+        "$": "utc"
+       },
+       "source": {
+        "$oneOf": [
+         "observed",
+         "fixture"
+        ]
+       },
+       "relations": {
+        "$": "refs"
+       },
+       "revision?": {
+        "$": "revision"
+       },
+       "createdAt?": "2026-01-01T01:00:00.000Z",
+       "status": "stopped",
+       "outcome?": "success",
+       "commit?": "1111111111111111111111111111111111111111"
+      },
+      {
+       "ref": {
+        "$ref": "{build2}"
+       },
+       "kind": "worker-build",
+       "nameAlias": {
+        "$": "alias"
+       },
+       "environment": "{environment}",
+       "observedAt": {
+        "$": "utc"
+       },
+       "source": {
+        "$oneOf": [
+         "observed",
+         "fixture"
+        ]
+       },
+       "relations": {
+        "$": "refs"
+       },
+       "revision?": {
+        "$": "revision"
+       },
+       "createdAt?": "2026-01-01T02:00:00.000Z",
+       "status": "stopped",
+       "outcome?": "failure",
+       "commit?": "2222222222222222222222222222222222222222"
+      }
+     ]
+    }
+   },
+   "unowned": "rows"
+  },
+  "worker.inspect/routes": {
+   "why": "#86: one custom domain and one route in the assigned zone. Their hosts are not shown",
+   "target": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "wrongTarget": {
+    "kind": "pages",
+    "id": "{pages}"
+   },
+   "input": {
+    "view": "routes"
+   },
+   "pageLimit": 1,
+   "calls": [
+    "GET /accounts/{account}/workers/domains",
+    "GET /zones/{zone}/workers/routes"
+   ],
+   "data": {
+    "items": {
+     "$set": [
+      {
+       "ref": {
+        "$ref": "{domain}"
+       },
+       "kind": "domain",
+       "nameAlias": {
+        "$": "alias"
+       },
+       "environment": "{environment}",
+       "observedAt": {
+        "$": "utc"
+       },
+       "source": {
+        "$oneOf": [
+         "observed",
+         "fixture"
+        ]
+       },
+       "relations": {
+        "$": "refs"
+       },
+       "revision?": {
+        "$": "revision"
+       },
+       "zoneRef": {
+        "$ref": "{zone}"
+       },
+       "wildcardHost": false,
+       "enabled?": true
+      },
+      {
+       "ref": {
+        "$ref": "{route}"
+       },
+       "kind": "route",
+       "nameAlias": {
+        "$": "alias"
+       },
+       "environment": "{environment}",
+       "observedAt": {
+        "$": "utc"
+       },
+       "source": {
+        "$oneOf": [
+         "observed",
+         "fixture"
+        ]
+       },
+       "relations": {
+        "$": "refs"
+       },
+       "revision?": {
+        "$": "revision"
+       },
+       "zoneRef": {
+        "$ref": "{zone}"
+       },
+       "path?": "/*",
+       "wildcardHost": false
+      }
+     ]
+    }
+   },
+   "unowned": "rows"
+  },
+  "worker.inspect/pages": {
+   "why": "#86: deployments of this environment only, with no message or author. Pages has production and preview, and nothing for development",
+   "target": {
+    "kind": "pages",
+    "id": "{pages}"
+   },
+   "wrongTarget": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "input": {
+    "view": "pages"
+   },
+   "pageLimit": 1,
+   "calls": [
+    "GET /accounts/{account}/pages/projects/{pages.name}/deployments"
+   ],
+   "data": {
+    "items": {
+     "$set": [
+      {
+       "ref": {
+        "$ref": "{pages1}"
+       },
+       "kind": "pages-deployment",
+       "nameAlias": {
+        "$": "alias"
+       },
+       "environment": "{environment}",
+       "observedAt": {
+        "$": "utc"
+       },
+       "source": {
+        "$oneOf": [
+         "observed",
+         "fixture"
+        ]
+       },
+       "relations": {
+        "$": "refs"
+       },
+       "revision?": {
+        "$": "revision"
+       },
+       "createdAt?": "2026-01-01T01:30:00.000Z",
+       "stage?": "deploy",
+       "status?": "success",
+       "skipped": false,
+       "commit?": "1111111111111111111111111111111111111111"
+      },
+      {
+       "ref": {
+        "$ref": "{pages2}"
+       },
+       "kind": "pages-deployment",
+       "nameAlias": {
+        "$": "alias"
+       },
+       "environment": "{environment}",
+       "observedAt": {
+        "$": "utc"
+       },
+       "source": {
+        "$oneOf": [
+         "observed",
+         "fixture"
+        ]
+       },
+       "relations": {
+        "$": "refs"
+       },
+       "revision?": {
+        "$": "revision"
+       },
+       "createdAt?": "2026-01-01T02:30:00.000Z",
+       "stage?": "deploy",
+       "status?": "success",
+       "skipped": false,
+       "commit?": "2222222222222222222222222222222222222222"
+      }
+     ]
+    }
+   },
+   "in": {
+    "development": {
+     "pageLimit": null,
+     "data": {
+      "items": []
+     }
+    }
+   },
+   "unowned": "rows"
+  },
+  "worker.inspect/release": {
+   "why": "#86: a build that passed proves nothing about the running pair, so without other evidence the state is unknown",
+   "target": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "wrongTarget": {
+    "kind": "pages",
+    "id": "{pages}"
+   },
+   "input": {
+    "view": "release"
+   },
+   "calls": [
+    "GET /accounts/{account}/workers/scripts/{worker.name}/deployments",
+    "GET /accounts/{account}/workers/scripts",
+    "GET /accounts/{account}/builds/workers/{worker}/builds",
+    "GET /accounts/{account}/pages/projects/{pages.name}",
+    "GET /accounts/{account}/pages/projects/{pages.name}/deployments"
+   ],
+   "data": {
+    "state": "unknown",
+    "reasons": {
+     "$": "codes"
+    },
+    "frontend?": {
+     "$ref": "{pages2}"
+    },
+    "frontendCommit?": "2222222222222222222222222222222222222222",
+    "pairs": [
+     {
+      "version": {
+       "$ref": "{version2}"
+      },
+      "percentage": 100,
+      "state": "unknown",
+      "reason": {
+       "$": "code"
+      }
+     }
+    ]
+   },
+   "fallback": {
+    "state": "unknown",
+    "reasons": {
+     "$": "codes"
+    },
+    "pairs": []
+   },
+   "in": {
+    "preview": {
+     "data": {
+      "state": "unknown",
+      "reasons": {
+       "$": "codes"
+      },
+      "pairs": [
+       {
+        "version": {
+         "$ref": "{version2}"
+        },
+        "percentage": 100,
+        "state": "unknown",
+        "reason": {
+         "$": "code"
+        }
+       }
+      ]
+     }
+    },
+    "development": {
+     "calls": [
+      "GET /accounts/{account}/workers/scripts/{worker.name}/deployments",
+      "GET /accounts/{account}/workers/scripts",
+      "GET /accounts/{account}/builds/workers/{worker}/builds"
+     ],
+     "data": {
+      "state": "unknown",
+      "reasons": {
+       "$": "codes"
+      },
+      "pairs": [
+       {
+        "version": {
+         "$ref": "{version2}"
+        },
+        "percentage": 100,
+        "state": "unknown",
+        "reason": {
+         "$": "code"
+        }
+       }
+      ]
+     }
+    }
+   },
+   "unowned": "rows",
+   "absent": {
+    "state": "unknown",
+    "reasons": {
+     "$": "codes"
+    },
+    "pairs": []
+   }
+  },
+  "worker.inspect/sourceDigest": {
+   "why": "#86: a digest and sizes. The code holds a canary and an instruction, and neither may be shown",
+   "target": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "wrongTarget": {
+    "kind": "pages",
+    "id": "{pages}"
+   },
+   "input": {
+    "view": "sourceDigest"
+   },
+   "calls": [
+    "GET /accounts/{account}/workers/scripts/{worker.name}/content/v2"
+   ],
+   "data": {
+    "digest": {
+     "$": "digest"
+    },
+    "bytes": {
+     "$": "count"
+    },
+    "modules": [
+     {
+      "kind": {
+       "$": "code"
+      },
+      "count": 1,
+      "bytes": {
+       "$": "count"
+      }
+     }
+    ],
+    "comparison": "no-reference"
+   }
+  },
+  "change.plan/configure": {
+   "why": "#89: planning is local. What a plan must say is checked by the planner's own tests until a broker offers it",
+   "target": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "wrongTarget": {
+    "kind": "pages",
+    "id": "{pages}"
+   },
+   "input": {},
+   "calls": [],
+   "data": null
+  },
+  "change.plan/create": {
+   "why": "#89: planning is local. What a plan must say is checked by the planner's own tests until a broker offers it",
+   "target": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "wrongTarget": {
+    "kind": "pages",
+    "id": "{pages}"
+   },
+   "input": {},
+   "calls": [],
+   "data": null
+  },
+  "change.plan/delete": {
+   "why": "#89: planning is local. What a plan must say is checked by the planner's own tests until a broker offers it",
+   "target": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "wrongTarget": {
+    "kind": "pages",
+    "id": "{pages}"
+   },
+   "input": {},
+   "calls": [],
+   "data": null
+  },
+  "change.plan/deploy": {
+   "why": "#89: planning is local. What a plan must say is checked by the planner's own tests until a broker offers it",
+   "target": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "wrongTarget": {
+    "kind": "pages",
+    "id": "{pages}"
+   },
+   "input": {},
+   "calls": [],
+   "data": null
+  },
+  "change.plan/rollback": {
+   "why": "#89: planning is local. What a plan must say is checked by the planner's own tests until a broker offers it",
+   "target": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "wrongTarget": {
+    "kind": "pages",
+    "id": "{pages}"
+   },
+   "input": {},
+   "calls": [],
+   "data": null
+  },
+  "change.plan/update": {
+   "why": "#89: planning is local. What a plan must say is checked by the planner's own tests until a broker offers it",
+   "target": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "wrongTarget": {
+    "kind": "pages",
+    "id": "{pages}"
+   },
+   "input": {},
+   "calls": [],
+   "data": null
+  },
+  "change.validate/configure": {
+   "why": "#89: planning is local. What a plan must say is checked by the planner's own tests until a broker offers it",
+   "target": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "wrongTarget": {
+    "kind": "pages",
+    "id": "{pages}"
+   },
+   "input": {},
+   "calls": [],
+   "data": null
+  },
+  "change.validate/create": {
+   "why": "#89: planning is local. What a plan must say is checked by the planner's own tests until a broker offers it",
+   "target": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "wrongTarget": {
+    "kind": "pages",
+    "id": "{pages}"
+   },
+   "input": {},
+   "calls": [],
+   "data": null
+  },
+  "change.validate/delete": {
+   "why": "#89: planning is local. What a plan must say is checked by the planner's own tests until a broker offers it",
+   "target": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "wrongTarget": {
+    "kind": "pages",
+    "id": "{pages}"
+   },
+   "input": {},
+   "calls": [],
+   "data": null
+  },
+  "change.validate/deploy": {
+   "why": "#89: planning is local. What a plan must say is checked by the planner's own tests until a broker offers it",
+   "target": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "wrongTarget": {
+    "kind": "pages",
+    "id": "{pages}"
+   },
+   "input": {},
+   "calls": [],
+   "data": null
+  },
+  "change.validate/rollback": {
+   "why": "#89: planning is local. What a plan must say is checked by the planner's own tests until a broker offers it",
+   "target": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "wrongTarget": {
+    "kind": "pages",
+    "id": "{pages}"
+   },
+   "input": {},
+   "calls": [],
+   "data": null
+  },
+  "change.validate/update": {
+   "why": "#89: planning is local. What a plan must say is checked by the planner's own tests until a broker offers it",
+   "target": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "wrongTarget": {
+    "kind": "pages",
+    "id": "{pages}"
+   },
+   "input": {},
+   "calls": [],
+   "data": null
+  }
+ },
+ "internal": {
+  "inventory.read-account/default": "GET /accounts/{}",
+  "inventory.read-zone/default": "GET /zones",
+  "inventory.zone/default": "GET /zones/{}",
+  "inventory.read-worker/default": "GET /accounts/{}/workers/scripts",
+  "inventory.read-pages-project/default": "GET /accounts/{}/pages/projects",
+  "worker.read-settings/default": "GET /accounts/{}/workers/scripts/{}/settings",
+  "worker.read-schedules/default": "GET /accounts/{}/workers/scripts/{}/schedules",
+  "worker.read-queue-names/default": "GET /accounts/{}/queues",
+  "worker.read-domains/default": "GET /accounts/{}/workers/domains",
+  "worker.read-routes/default": "GET /zones/{}/workers/routes",
+  "worker.read-builds/default": "GET /accounts/{}/builds/workers/{}/builds",
+  "worker.read-pages-project/default": "GET /accounts/{}/pages/projects/{}"
+ }
+}
