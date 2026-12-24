@@ -14,7 +14,7 @@ const window = { window: { from: '2026-01-01T00:00:00.000Z', to: '2026-01-01T04:
 const names = (r: any): string[] => r.data.items.map((i: any) => i.nameAlias);
 
 test('every paging codec reads all of a synthetic list through opaque handles', async () => {
-  for (const [op, more] of [[DNS, {}], [BUCKETS, {}], [KEYS, {}], [BUILDS, {}], [WORKERS, {}]] as const) {
+  for (const [op, more] of [[DNS, {}], [BUCKETS, {}], [KEYS, {}], [WORKERS, {}]] as const) {
     const s = simulated();
     const target = op === KEYS ? s.sim.resources().find((r) => r.kind === 'kv' && r.tenant === 'aurora' && r.environment === 'production')!.id : undefined;
     const who = scope('aurora', 'production', 'read', target ? { 'target.id': target } : {});
@@ -28,6 +28,11 @@ test('every paging codec reads all of a synthetic list through opaque handles', 
     assert.deepEqual(leaks(s.sim, [all, single, s.audits]), []);
     assertNoViolations(s.sim);
   }
+  // No route of the simulator pages by token, so a script plays one.
+  const items = rows(1, 5).map(({ id, name }) => ({ id, branch: name }));
+  const s = scripted([({ query }) => { const from = Number(query!['page_token'] ?? 0), to = from + Number(query!['per_page']); return ok(items.slice(from, to), to < items.length ? { next_page_token: String(to) } : {}); }]);
+  const single = await collect({ request: (op, who, p, signal) => s.run(op, p, signal, who) }, s.clock, BUILDS, scope(), params(1, { page: { limit: 2 } }), new AbortController().signal);
+  assert.deepEqual([names({ data: single }), single.complete, s.sent.length], [['h1', 'h2', 'h3', 'h4', 'h5'], true, 3]);
 });
 
 test('1,000 records come in ten requests, and a job never reads an eleventh page', async () => {
