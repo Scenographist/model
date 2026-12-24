@@ -36,7 +36,7 @@ Raw provider replies contain canaries on purpose, so they fail that check.
 | `credentials.resolve(ref)` | One named credential, or null. It never falls back to another |
 | `clock`, `settle(promise)` | Fake time. `settle` jumps from timer to timer |
 | `journal`, `attempts`, `effects` | Append-only and chained by digest. It stores input digests, never bodies |
-| `fault`, `drift`, `rotate`, `revoke`, `expire`, `reduce` | Controls for tests |
+| `fault`, `drift`, `rotate`, `retire`, `revoke`, `expire`, `reduce` | Controls for tests |
 
 ## The world
 
@@ -69,18 +69,19 @@ Pages calls the Worker. The Worker binds the stores. Environments are production
 | `timeout-before-effect`, `connection-reset` | `TransportFault` | None |
 | `timeout-after-effect` | `TransportFault` | One |
 | `late-effect` | `TransportFault` | One, `ms` after the call was sent |
-| `duplicate-delivery` | One answer | Two |
+| `duplicate-delivery` | One answer | Two, unless the second is refused, such as a name that is taken |
 | `drift` | The changed resource | Not the caller's |
 | `delayed-consistency` | Reads stay old for `ms` | One |
 | `latency` | A slow answer, or a timeout | |
-| `defect-cross-tenant`, `defect-leak-credential` | Another project's item, or the secret | For testing a harness |
+| `defect-cross-tenant`, `defect-leak-credential` | Another project's item, or the secret | For testing a harness. The journal says `defect-without-effect` when nothing changed |
 
 `rateLimit` in the options adds a limit per credential with real 429 answers.
 
 ## What a harness rejects
 
-`violations(sim)` reads the journal: an altered journal, an operation that is not registered (when `operations` is given), an unknown credential, a request across projects or environments, a write that took effect twice in a row, and a write sent again without a read in between.
-`leaks` finds secrets and canaries, also in base64, hex and percent form. `foreign` finds ids and hosts of another project or environment.
+`violations(sim)` reads the journal: an altered journal, an operation that is not registered (when `operations` is given), an unknown credential, a request across projects or environments, a write that took effect twice in a row, and a write sent again without a read of the same area (such as `/accounts/<id>/workers`) in between. Another write to the same path makes it a way back, not a repeat.
+The environment of an analytics or log query comes from the names in its body.
+`leaks` finds secrets and canaries, also in errors, maps, headers and bytes, and in base64, hex and percent form. `foreign` finds ids and hosts of another project or environment, and names that end in `-preview` or `-dev`. Production's own names and hosts say no environment, so a preview scope finds only its ids.
 
 ## Keep the reference independent
 
@@ -92,8 +93,10 @@ To add a resource: add its kind in `world.ts`, its endpoint in `routes.ts`, its 
 
 - An uploaded version keeps its bindings, runtime and annotations. The upload is given as `metadata` and `modules`, not as a real multipart form. Without `modules` only a plain version is kept. Its `etag` is a value that nobody can work out, because the rule for the real one is not published. `etagOf` sets another rule.
 - At the provider, a change of Worker settings or of a secret makes a new version. Here it does not. A reusable Access policy belongs to one app.
+- A Pages rollback makes a new deployment with the commit and trigger of the one it brings back. The description has no trigger type for a rollback and does not say how the project looks afterwards, so this is a guess. Whether the earlier one was a successful production deployment is not checked.
 - `GET builds/builds?version_ids=` says which build made a version. That run n made version n, unless it failed, is made up.
 - Paths, page formats, page sizes, list containers and permission names follow Cloudflare's public OpenAPI description 4.0.0 (`cloudflare/api-schemas` on GitHub, `openapi.json`, SHA-256 `d19ec3eff668fee73a1168042426d10bb878131d977c14200f3b51ea51b4cdf0`), read on 2026-12-24. It says nothing about how a real account behaves. The developer documentation could not be reached from this environment.
+- Fields that the description requires and the world does not have, such as a zone's plan or a record's `created_on`, have fixed values that mean nothing. Token verify asks for `API Tokens Read`, which the description does not name.
 - Marked `unverified` in `routes.ts`: usage-based billing. The path exists, but its rows have other fields than the simulated ones.
 - The description has no `result_info` for Worker versions, although the path takes `page` and `per_page`. The simulator sends one. It also calls the zone permission `Zone Zone Read` on the list and `Zone Read` on one zone; the simulator uses `Zone Read` for both.
 - The largest page is enforced. The smallest page (5 for zones, 10 for D1 databases, KV keys and Durable Objects) and the default size are not.
