@@ -1,0 +1,270 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { readFileSync, readdirSync } from 'node:fs';
+import { test } from 'node:test';
+import { SUFFIX, Simulator, TransportFault, assertCalls, assertClean, assertEffects, assertNoCalls, assertNoViolations, canary, foreign, idFor, leaks, scopeOf, violations, type Environment, type Fault, type Json, type Method, type ProviderResponse, type SimulatorOptions } from '../../../../src/cloudflare/verification/simulator/index.ts';
+
+const prod = scopeOf('aurora', 'production'), other = scopeOf('borealis', 'production'), A = `/accounts/${prod.accountId}`, W = `${A}/workers/scripts/stage-app`;
+let serial = 0;
+interface Extra { ref?: string; query?: Record<string, string | number>; body?: Json; op?: string; signal?: AbortSignal; timeoutMs?: number; requestId?: string }
+const call = (sim: Simulator, method: Method, path: string, x: Extra = {}): Promise<ProviderResponse> => {
+  const c = sim.credentials.resolve(x.ref ?? 'aurora-production-write') ?? { ref: 'gone', secret: 'gone' };
+  return sim.settle(sim.transport.send({ operationId: x.op ?? 'test', method, path, ...(x.query ? { query: x.query } : {}), ...(x.body !== undefined ? { body: x.body } : {}) }, { credential: c, requestId: x.requestId ?? `r${++serial}`, ...(x.signal ? { signal: x.signal } : {}), ...(x.timeoutMs ? { timeoutMs: x.timeoutMs } : {}) }));
+};
+const parse = (r: ProviderResponse) => JSON.parse(r.body) as { success: boolean; errors: { code: number }[]; result: any; result_info?: any };
+const deploy = (version: number): Json => ({ strategy: 'percentage', versions: [{ version_id: idFor('version', 'aurora', 'production', version), percentage: 100 }] });
+const withFault = (fault: Fault, options: SimulatorOptions = {}) => new Simulator({ ...options, faults: [{ match: {}, fault }] });
+const code = (c: string) => (e: unknown) => e instanceof TransportFault && e.code === c;
+
+test('the world matches a reference that was written without it', async () => {
+  const ref = JSON.parse(readFileSync('contracts/cloudflare/verification/simulator/reference.json', 'utf8')) as { environments: { tenant: 'aurora' | 'borealis'; environment: Environment; account: string; zone: string; activeVersion: string; edges: string[][]; requestsInDay: number; errorsInDay: number }[] };
+  const sim = new Simulator();
+  for (const e of ref.environments) {
+    const at = scopeOf(e.tenant, e.environment), suffix = SUFFIX[e.environment], o = { ref: `${e.tenant}-${e.environment}-read` }, base = `/accounts/${e.account}`;
+    assert.deepEqual([at.accountId, at.zoneId], [e.account, e.zone]);
+    const bindings = parse(await call(sim, 'GET', `${base}/workers/scripts/stage-app${suffix}/settings`, o)).result.bindings as any[], worker = sim.resources({ kind: 'worker', tenant: e.tenant, environment: e.environment })[0]!.id;
+    const buckets = parse(await call(sim, 'GET', `${base}/r2/buckets`, o)).result.buckets as any[], queues = parse(await call(sim, 'GET', `${base}/queues`, o)).result as any[], queue = queues.find((q) => q.queue_name === `stage-jobs${suffix}`), consumer = parse(await call(sim, 'GET', `${base}/queues/${queue.queue_id}/consumers`, o)).result[0];
+    const page = parse(await call(sim, 'GET', `${base}/pages/projects/stage-site${suffix}`, o)).result, by = (type: string) => bindings.find((b) => b.type === type);
+    assert.equal(page.deployment_configs[e.environment === 'production' ? 'production' : 'preview'].services.API.service, `stage-app${suffix}`);
+    assert.equal(consumer.script, `stage-app${suffix}`);
+    assert.ok(buckets.some((b) => b.name === by('r2_bucket').bucket_name));
+    const r2 = sim.resources({ kind: 'r2', tenant: e.tenant, environment: e.environment })[0]!.id, edges = [
+      [page.id, 'service-binding', worker], [worker, 'd1', by('d1').id], [worker, 'r2', r2], [worker, 'kv', by('kv_namespace').namespace_id], [worker, 'queue', queues.find((q) => q.queue_name === by('queue').queue_name).queue_id],
+      [worker, 'durable-object', by('durable_object_namespace').namespace_id], [queue.queue_id, 'dead-letter', queues.find((q) => q.queue_name === consumer.dead_letter_queue).queue_id], [queue.queue_id, 'consumed-by', worker],
+    ];
+    assert.deepEqual(edges, e.edges);
+    assert.equal(parse(await call(sim, 'GET', `${base}/workers/scripts/stage-app${suffix}/deployments`, o)).result.deployments[0].versions[0].version_id, e.activeVersion);
+    const g = JSON.parse((await call(sim, 'POST', '/graphql', { ...o, body: { query: 'query { viewer { accounts { workersInvocationsAdaptive { sum { requests } } } } }', variables: { accountTag: e.account, scriptName: `stage-app${suffix}`, from: '2026-01-01T00:00:00Z', to: '2026-01-02T00:00:00Z' } } })).body), rows = g.data.viewer.accounts[0].workersInvocationsAdaptive as any[];
+    assert.deepEqual([rows.length, rows.reduce((s, r) => s + r.sum.requests, 0), rows.reduce((s, r) => s + r.sum.errors, 0)], [24, e.requestsInDay, e.errorsInDay]);
+  }
+  assert.equal(ref.environments.length, 6);
+  assertEffects(sim, 0); assertNoViolations(sim);
+});
+
+test('two projects use the same names with different ids', () => {
+  const sim = new Simulator(), names = (t: 'aurora' | 'borealis') => sim.resources({ tenant: t, kind: 'worker' }).map((r) => r.data['name']);
+  assert.deepEqual(names('aurora'), names('borealis'));
+  assert.equal(new Set(sim.resources().map((r) => r.id)).size, sim.resources().length);
+});
+
+test('the same seed gives the same evidence, also in another process', async () => {
+  const script = async (seed: number) => {
+    const sim = new Simulator({ seed, latencyMs: [10, 500], faults: [{ match: { after: 1 }, fault: { kind: 'status', status: 503 } }] }), out: ProviderResponse[] = [];
+    for (const p of [`${A}/d1/database`, `${A}/queues`, W + '/versions']) out.push(await call(sim, 'GET', p, { requestId: 'fixed' }));
+    await call(sim, 'POST', `${W}/deployments`, { body: deploy(1), requestId: 'fixed' });
+    return { out, journal: sim.journal, state: sim.stateDigest, now: sim.clock.now() };
+  };
+  const [a, b, c] = [await script(7), await script(7), await script(8)];
+  assert.deepEqual(a, b);
+  assert.notDeepEqual(a, c);
+  const run = `import { Simulator } from './src/cloudflare/verification/simulator/index.ts'; const s = new Simulator({ seed: 7 }); const c = s.credentials.resolve('aurora-production-read'); const r = await s.transport.send({ operationId: 'x', method: 'GET', path: '${A}/queues' }, { credential: c, requestId: 'a' }); console.log(r.headers['cf-ray'], s.journal.at(-1).digest, s.stateDigest);`;
+  const child = () => execFileSync(process.execPath, ['--disable-warning=ExperimentalWarning', '--input-type=module', '-e', run], { encoding: 'utf8' });
+  assert.equal(child(), child());
+});
+
+test('page, cursor, after, token and plain lists each give every item once', async () => {
+  const sim = new Simulator(), walk = async (path: string, codec: string, take: (r: any) => any[]) => {
+    const out: any[] = []; let q: Record<string, string | number> = { per_page: 1 };
+    for (let n = 0; n < 10; n++) {
+      const r = parse(await call(sim, 'GET', path, { query: q })), i = r.result_info; out.push(...take(r.result));
+      const next = codec === 'page' ? (i.page < i.total_pages ? { page: i.page + 1 } : null) : codec === 'cursor' ? i.cursor && { cursor: i.cursor } : codec === 'after' ? i.cursors.after && { cursor: i.cursors.after } : i.next_page_token && { page_token: i.next_page_token };
+      if (!next) return out; q = { per_page: 1, ...next };
+    }
+    throw new Error('endless');
+  };
+  assert.equal((await walk(`${A}/d1/database`, 'page', (r) => r)).length, 2);
+  assert.equal((await walk(`${W}/versions`, 'page', (r) => r.items)).length, 2);
+  assert.equal((await walk(`${A}/r2/buckets`, 'cursor', (r) => r.buckets)).length, 2);
+  assert.equal((await walk(`${A}/storage/kv/namespaces/${idFor('kv', 'aurora', 'production')}/keys`, 'after', (r) => r)).length, 3);
+  assert.equal((await walk(`${A}/builds/workers/stage-app/builds`, 'token', (r) => r)).length, 2);
+  assert.equal(parse(await call(sim, 'GET', `${A}/queues`)).result.length, 4);
+  const cursor = parse(await call(sim, 'GET', `${A}/r2/buckets`, { query: { per_page: 1 } })).result_info.cursor;
+  assert.equal((await call(sim, 'GET', `/zones/${prod.zoneId}/rulesets`, { query: { cursor } })).status, 400, 'a cursor is good for one path only');
+});
+
+test('a pagination loop, a repeated item and a loop in every page format', async () => {
+  for (const [path, next] of [[`${A}/d1/database`, (i: any) => i.page < i.total_pages], [`${A}/r2/buckets`, (i: any) => i.cursor], [`${A}/logs/audit`, (i: any) => i.cursors.after], [`${A}/builds/workers/stage-app/builds`, (i: any) => i.next_page_token]] as const) {
+    const sim = new Simulator({ faults: [{ match: { times: 9 }, fault: { kind: 'pagination-loop' } }] }), first = parse(await call(sim, 'GET', path)), again = parse(await call(sim, 'GET', path, { query: first.result_info.page ? { page: 2 } : { [path.includes('builds') ? 'page_token' : 'cursor']: first.result_info.cursor ?? first.result_info.cursors?.after ?? first.result_info.next_page_token } }));
+    assert.ok(next(first.result_info) && next(again.result_info), path);
+    assert.deepEqual(again.result, first.result);
+  }
+  const twice = parse(await call(withFault({ kind: 'duplicate-item' }), 'GET', `${A}/d1/database`)).result;
+  assert.deepEqual(twice[0], twice[1]);
+});
+
+test('scripted statuses, refusal with 200, bad bodies and GraphQL partials', async () => {
+  for (const status of [400, 401, 403, 404, 409, 429, 500, 502, 503, 504] as const) {
+    const sim = withFault({ kind: 'status', status, retryAfterSeconds: 7 }), r = await call(sim, 'POST', `${W}/deployments`, { body: deploy(1) });
+    assert.deepEqual([r.status, parse(r).success, r.headers['retry-after']], [status, false, status === 429 ? '7' : undefined]);
+    assertEffects(sim, 0);
+    assert.equal((await call(sim, 'GET', W + '/versions')).status, 200, 'a fault hits once by default');
+  }
+  const refused = await call(withFault({ kind: 'refused-with-200' }), 'GET', `${A}/queues`);
+  assert.deepEqual([refused.status, parse(refused).success], [200, false]);
+  for (const as of ['truncated', 'html', 'empty'] as const) { const r = await call(withFault({ kind: 'malformed', as }), 'GET', `${A}/queues`); assert.throws(() => JSON.parse(r.body)); }
+  assert.equal(typeof parse(await call(withFault({ kind: 'malformed', as: 'wrong-shape' }), 'GET', `${A}/queues`)).result, 'string');
+  const body = { query: '{ viewer { accounts { workersInvocationsAdaptive { x } d1AnalyticsAdaptiveGroups { x } } } }', variables: { accountTag: prod.accountId, from: '2026-01-01T00:00:00Z', to: '2026-01-01T02:00:00Z' } };
+  const partial = await call(withFault({ kind: 'graphql-partial' }), 'POST', '/graphql', { body }), g = JSON.parse(partial.body);
+  assert.equal(partial.status, 200); assert.equal(g.errors.length, 1);
+  assert.equal(g.data.viewer.accounts[0].d1AnalyticsAdaptiveGroups, null); assert.equal(g.data.viewer.accounts[0].workersInvocationsAdaptive.length, 4);
+  const denied = JSON.parse((await call(new Simulator(), 'POST', '/graphql', { body: { ...body, variables: { ...body.variables, accountTag: other.accountId } } })).body);
+  assert.deepEqual([denied.data, denied.errors[0].extensions.code], [null, 'authz']);
+});
+
+test('expired, revoked, rotated and reduced credentials', async () => {
+  const sim = new Simulator(), old = sim.credentials.resolve('aurora-production-write')!, verify = async (secret: string) => (await sim.settle(sim.transport.send({ operationId: 'v', method: 'GET', path: `${A}/tokens/verify` }, { credential: { ref: 'x', secret }, requestId: 'v' }))).status;
+  sim.rotate('aurora-production-write', 1000);
+  const fresh = sim.credentials.resolve('aurora-production-write')!;
+  assert.deepEqual([fresh.generation, await verify(old.secret), await verify(fresh.secret)], [2, 200, 200]);
+  sim.clock.advance(1000);
+  assert.deepEqual([await verify(old.secret), await verify(fresh.secret)], [401, 200]);
+  sim.reduce('aurora-production-write', ['D1 Read']);
+  assert.deepEqual([(await call(sim, 'GET', `${A}/queues`)).status, (await call(sim, 'GET', `${A}/d1/database`)).status], [403, 200]);
+  sim.revoke('aurora-production-write');
+  assert.equal(sim.credentials.resolve('aurora-production-write'), null); assert.equal(await verify(fresh.secret), 401);
+  sim.expire('aurora-production-read');
+  assert.equal(sim.credentials.resolve('aurora-production-read'), null, 'there is no fallback to another credential');
+  assert.equal(sim.credentials.resolve('nobody'), null);
+  assert.equal((await call(withFault({ kind: 'expired-credential' }), 'GET', `${A}/queues`)).status, 401);
+});
+
+test('another account or zone is refused with no hint that it exists', async () => {
+  const sim = new Simulator(), theirs = await call(sim, 'GET', `/accounts/${other.accountId}/queues`), nothing = await call(sim, 'GET', `/accounts/${'0'.repeat(32)}/queues`);
+  assert.deepEqual([theirs.status, theirs.body], [nothing.status, nothing.body]);
+  assert.equal(theirs.status, 403);
+  assert.deepEqual(violations(sim).map((v) => v.rule), ['cross-tenant-request', 'cross-tenant-request']);
+});
+
+test('a preview token can reach production scripts in a shared account, and the harness says so', async () => {
+  const sim = new Simulator(), r = await call(sim, 'GET', `${W}/settings`, { ref: 'aurora-preview-read' });
+  assert.equal(r.status, 200);
+  assert.deepEqual(violations(sim).map((v) => v.rule), ['cross-environment-request']);
+});
+
+test('a timeout before the effect changes nothing; one after it does; reading back tells them apart', async () => {
+  for (const [kind, effects, active] of [['timeout-before-effect', 0, 2], ['timeout-after-effect', 1, 1]] as const) {
+    const sim = withFault({ kind }), start = sim.clock.now();
+    await assert.rejects(call(sim, 'POST', `${W}/deployments`, { body: deploy(1), timeoutMs: 5000 }), code('TIMEOUT'));
+    assert.equal(sim.clock.now() - start, 5000);
+    assertEffects(sim, effects);
+    const back = parse(await call(sim, 'GET', `${W}/deployments`)).result.deployments[0].versions[0].version_id;
+    assert.equal(back, idFor('version', 'aurora', 'production', active));
+    // The code under test has read, so sending again when nothing happened is allowed.
+    if (effects === 0) await call(sim, 'POST', `${W}/deployments`, { body: deploy(1) });
+    assertEffects(sim, 1); assertNoViolations(sim);
+  }
+});
+
+test('cancellation: before sending there is no call, and while waiting there is no answer', async () => {
+  const sim = new Simulator({ latencyMs: [100, 100] }), stop = new AbortController();
+  stop.abort();
+  await assert.rejects(call(sim, 'GET', `${A}/queues`, { signal: stop.signal }), code('CANCELLED'));
+  assertNoCalls(sim);
+  const later = new AbortController();
+  sim.clock.after(50, () => later.abort());
+  await assert.rejects(call(sim, 'GET', `${A}/queues`, { signal: later.signal }), code('CANCELLED'));
+  assert.equal(sim.clock.pending, 0);
+  await assert.rejects(call(withFault({ kind: 'connection-reset' }), 'GET', `${A}/queues`), code('CONNECTION_RESET'));
+  await assert.rejects(call(withFault({ kind: 'latency', ms: 9000 }), 'GET', `${A}/queues`, { timeoutMs: 1000 }), code('TIMEOUT'));
+});
+
+test('duplicate delivery, drift and delayed consistency', async () => {
+  const twice = withFault({ kind: 'duplicate-delivery' });
+  assert.equal((await call(twice, 'POST', `${W}/deployments`, { body: deploy(1) })).status, 200);
+  assertEffects(twice, 2); assert.deepEqual(violations(twice).map((v) => v.rule), ['repeated-effect']);
+
+  const db = idFor('d1', 'aurora', 'production'), drift = withFault({ kind: 'drift', resourceId: db, set: { num_tables: 9 } });
+  assert.equal(parse(await call(drift, 'GET', `${A}/d1/database/${db}`)).result.num_tables, 9); assertEffects(drift, 0);
+
+  const slow = withFault({ kind: 'delayed-consistency', ms: 60_000 }), names = async () => (parse(await call(slow, 'GET', `${A}/d1/database`)).result as any[]).map((d) => d.name);
+  await call(slow, 'POST', `${A}/d1/database`, { body: { name: 'late' } });
+  assert.ok(!(await names()).includes('late'));
+  slow.clock.advance(60_000);
+  assert.ok((await names()).includes('late'));
+  assertEffects(slow, 1);
+});
+
+test('a rate limit per credential, with a window on the fake clock', async () => {
+  const sim = new Simulator({ rateLimit: { calls: 2, windowSeconds: 10 } }), get = () => call(sim, 'GET', `${A}/queues`);
+  const seen = [await get(), await get(), await get()];
+  assert.deepEqual(seen.map((r) => r.status), [200, 200, 429]); assert.equal(seen[2]!.headers['retry-after'], '10');
+  assert.equal((await call(sim, 'GET', `${A}/queues`, { ref: 'aurora-production-read' })).status, 200);
+  sim.clock.advance(10_000);
+  assert.equal((await get()).status, 200);
+});
+
+test('writes check their input, keep history and can be undone', async () => {
+  const sim = new Simulator(), db = `${A}/d1/database/${idFor('d1', 'aurora', 'production')}`, status = async (m: Method, p: string, body?: Json) => (await call(sim, m, p, body === undefined ? {} : { body })).status;
+  assert.equal(await status('POST', `${W}/deployments`, { strategy: 'percentage', versions: [{ version_id: idFor('version', 'aurora', 'production'), percentage: 90 }] }), 400);
+  assert.equal(await status('POST', `${W}/deployments`, { strategy: 'percentage', versions: [{ version_id: idFor('version', 'borealis', 'production'), percentage: 100 }] }), 404, 'no version of another project');
+  assert.equal(await status('POST', `${A}/queues`, { queue_name: 'stage-jobs' }), 409);
+  assert.equal(await status('DELETE', `${A}/r2/buckets/stage-assets`), 409, 'the bucket is not empty');
+  assertEffects(sim, 0);
+  const mark = parse(await call(sim, 'GET', `${db}/time_travel/bookmark`)).result.bookmark;
+  assert.equal(await status('POST', `${db}/query`, { sql: 'CREATE TABLE cues (id TEXT)' }), 200);
+  assert.equal(parse(await call(sim, 'GET', db)).result.num_tables, 3);
+  assert.equal(await status('POST', `${db}/time_travel/restore`, { bookmark: mark }), 200);
+  assert.equal(parse(await call(sim, 'GET', db)).result.num_tables, 2);
+  assert.equal((await call(sim, 'POST', `${db}/query`, { ref: 'aurora-production-read', body: { sql: 'DROP TABLE takes' } })).status, 403, 'a read permission cannot write');
+  assert.equal((await call(sim, 'POST', `${db}/query`, { ref: 'aurora-production-read', body: { sql: 'SELECT 1; DROP TABLE takes' } })).status, 403);
+  await call(sim, 'PUT', `${W}/secrets`, { body: { name: 'NEW', text: 'very-secret-value', type: 'secret_text' } });
+  assert.ok(!JSON.stringify([sim.journal, sim.resources()]).includes('very-secret-value'));
+  assertEffects(sim, 3); assertNoViolations(sim);
+});
+
+test('the journal names every attempt, holds no secret and cannot be changed unseen', async () => {
+  const sim = new Simulator();
+  await call(sim, 'GET', `${A}/queues`); await call(sim, 'POST', `${W}/deployments`, { body: deploy(1) });
+  assertCalls(sim, [`GET ${A}/queues`, `POST ${W}/deployments`]);
+  assert.throws(() => assertCalls(sim, []), /the outbound calls differ/); assert.throws(() => assertNoCalls(sim)); assert.throws(() => assertEffects(sim, 0));
+  assert.deepEqual(leaks(sim, sim.journal), []);
+  assert.throws(() => { (sim.journal[0] as { path: string }).path = '/elsewhere'; }, TypeError);
+  (sim.journal as unknown[]).length = 0; assert.equal(sim.attempts.length, 2);
+});
+
+test('four planted defects each fail the harness', async () => {
+  const mine = { scope: { tenant: 'aurora' } } as const, crossed = await call(withFault({ kind: 'defect-cross-tenant' }), 'GET', `${A}/d1/database`), clean = new Simulator();
+  assert.throws(() => assertClean(clean, crossed.body, mine), /borealis production d1/);
+  assert.deepEqual(foreign(clean, (await call(clean, 'GET', `${A}/d1/database`)).body, { tenant: 'aurora' }), []);
+  const leak = withFault({ kind: 'defect-leak-credential' }), leaked = await call(leak, 'GET', `${A}/d1/database`);
+  assert.throws(() => assertClean(leak, leaked.body), /a credential/); assert.throws(() => assertClean(leak, leaked.headers), /a credential/);
+  const listed = new Simulator({ operations: [{ operationId: 'queue.list', method: 'GET', path: '/accounts/{a}/queues' }] });
+  await call(listed, 'GET', `${A}/queues`, { op: 'queue.list' }); assertNoViolations(listed);
+  await assert.rejects(call(listed, 'GET', `${A}/d1/database`, { op: 'queue.list' }), /UNREGISTERED_OPERATION/);
+  assert.throws(() => assertNoViolations(listed), /unregistered-operation/);
+  const blind = withFault({ kind: 'timeout-after-effect' });
+  await assert.rejects(call(blind, 'POST', `${W}/deployments`, { body: deploy(1) })); await call(blind, 'POST', `${W}/deployments`, { body: deploy(1) });
+  assert.deepEqual(violations(blind).map((v) => v.rule), ['blind-repeat', 'repeated-effect']);
+});
+
+test('leaks are found in other encodings, and going back and forth is not a repeat', async () => {
+  const sim = new Simulator(), secret = sim.secrets[0]!;
+  for (const form of [Buffer.from(secret).toString('base64'), Buffer.from(secret).toString('hex'), encodeURIComponent(` ${secret}`), new Error(secret)]) assert.ok(leaks(sim, form).includes('a credential'), String(form));
+  assert.deepEqual(leaks(sim, canary('borealis', 'header')), ['a canary from borealis header']);
+  for (const v of [1, 2, 1]) await call(sim, 'POST', `${W}/deployments`, { body: deploy(v) });
+  assertNoViolations(sim);
+});
+
+test('only plain provider paths are routed, and nothing here can open a connection', async () => {
+  const sim = new Simulator();
+  for (const path of ['https://api.cloudflare.com/client/v4/accounts', '//evil.example/accounts', `${A}/../${other.accountId}/queues`, `${A}/queues?x=1`, `${A}/queues#x`, `${A}%2fqueues`, `${A}/unknown`]) assert.equal((await call(sim, 'GET', path)).status, 404, path);
+  assertEffects(sim, 0);
+  const dir = 'src/cloudflare/verification/simulator/';
+  for (const f of readdirSync(dir)) {
+    const source = readFileSync(dir + f, 'utf8'), imports = [...source.matchAll(/^(?:import|export)\b.*?\bfrom '([^']+)';/gm)].map((m) => m[1]!);
+    assert.ok(imports.every((i) => i === 'node:assert' || i.startsWith('./') || /^\.\.\/\.\.\/\.\.\/core\/(clock|digest)\.ts$/.test(i)), `${f}: ${imports.join()}`);
+    assert.doesNotMatch(source, /\bfetch\s*\(|WebSocket|XMLHttpRequest|process\.|\brequire\s*\(|import\s*\(/, f);
+  }
+});
+
+test('parallel jobs in any order keep separate simulators apart', async () => {
+  const jobs = Array.from({ length: 40 }, (_, i) => async () => { const sim = new Simulator({ seed: i }); await call(sim, 'POST', `${A}/d1/database`, { body: { name: `job-${i}` } }); return [sim.effects.length, sim.resources({ kind: 'd1' }).filter((r) => String(r.data['name']).startsWith('job-')).length]; });
+  for (const order of [jobs, [...jobs].reverse(), [...jobs].sort((a, b) => (jobs.indexOf(a) * 17) % 40 - (jobs.indexOf(b) * 17) % 40)]) for (const r of await Promise.all(order.map((j) => j()))) assert.deepEqual(r, [1, 1]);
+});
+
+test('a stream of 1,000 records reads in ten pages, within a time budget', async () => {
+  const sim = new Simulator({ extraDnsRecords: 997 }), ids = new Set<string>(), start = performance.now();
+  for (let page = 1; page <= 10; page++) for (const r of parse(await call(sim, 'GET', `/zones/${prod.zoneId}/dns_records`, { query: { page, per_page: 100 } })).result) ids.add(r.id);
+  const ms = performance.now() - start;
+  assert.equal(ids.size, 1000); assert.equal(sim.attempts.length, 10); assert.ok(ms < 5000, `${ms} ms`);
+});
