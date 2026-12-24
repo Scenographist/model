@@ -1,0 +1,143 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { ManualClock } from '../../../../src/core/clock.ts';
+import { digestJson } from '../../../../src/core/digest.ts';
+import { validate } from '../../../../src/core/json-schema.ts';
+import { FixtureAudit, FixturePolicy } from '../../../../src/cloudflare/mcp/server/fixtures.ts';
+import { Gateway } from '../../../../src/cloudflare/mcp/server/gateway.ts';
+import { compileRegistry } from '../../../../src/cloudflare/mcp/server/registry.ts';
+import type { Result, TrustedSession } from '../../../../src/cloudflare/mcp/server/contract.ts';
+import { CHARGES, DAY, hour, HOURLY, METERS, PERIOD, REFS, rule, usageWorld } from '../../../../src/cloudflare/signals/usage/fixtures.ts';
+import { SOURCES, USAGE_DATA, USAGE_OPERATION, type Facts, type Kind, type UsageData } from '../../../../src/cloudflare/signals/usage/inspect.ts';
+import { contractFiles } from '../../../../src/cloudflare/signals/usage/publish.ts';
+
+const NEVER = new AbortController().signal;
+function setup(facts: Partial<Facts> = {}) {
+  const clock = new ManualClock(PERIOD.to + DAY), w = usageWorld(clock, facts);
+  const inspect = async (kind: Kind, project = 'stage', period = PERIOD): Promise<{ data: UsageData; warnings: readonly string[] }> => {
+    const r = await w.inspector.inspect(project, kind, period, NEVER);
+    assert.ok('data' in r, JSON.stringify(r));
+    assert.deepEqual(validate(USAGE_DATA, r.data as never).errors, []);
+    return r;
+  };
+  return { ...w, clock, inspect };
+}
+
+test('an estimate gives a project its share, says what it rests on, and is no bill', async () => {
+  const s = setup(), { data, warnings } = await s.inspect('estimate');
+  // Requests: 9 of 15 million of $1.50 = $0.90. CPU: 63 of 105 million of $1.50 = $0.90.
+  assert.deepEqual(data.lines.map((l) => [l.metric, l.amount]), [['workers.cpu-ms', '0.9000'], ['workers.requests', '0.9000']]);
+  assert.deepEqual([data.amount, data.currency, data.basis, data.bound, data.attribution, data.coverage, data.hasUnallocated, data.lagMs], ['1.8000', 'USD', 'estimated', 'exact', 'rule', 'complete', false, DAY]);
+  assert.deepEqual(warnings, ['estimate-is-not-a-bill', 'plan-fee-not-included']);
+  assert.deepEqual(data.alerts, [{ signal: 'budget', state: 'reached', percent: 80, delivery: 'sent' }]);
+  assert.equal((await s.inspect('estimate')).data.alerts[0]!.delivery, 'repeat', 'reading twice does not alert twice');
+  assert.equal((await s.inspect('estimate', 'gallery')).data.amount, '1.2000');
+});
+
+test('billed charges without a rule stay unallocated, and the project does not see how much', async () => {
+  const { data, warnings } = await setup().inspect('history');
+  // The $5.00 plan fee has no metric, so no rule fits it.
+  assert.deepEqual([data.amount, data.basis, data.bound, data.hasUnallocated], ['1.8000', 'billed', 'at-least', true]);
+  assert.ok(warnings.includes('unallocated-costs'));
+  assert.ok(!JSON.stringify(data).includes('5.00'));
+  const none = (await setup({ rules: [] }).inspect('history')).data;
+  assert.deepEqual([none.amount, none.lines, none.bound, none.attribution, none.hasUnallocated], [undefined, [], 'unknown', 'none', true]);
+});
+
+test('usage shows units of the own resources only', async () => {
+  const { data } = await setup().inspect('usage');
+  assert.deepEqual(data.lines.map((l) => [l.metric, l.quantity, l.unit]), [['d1.rows-written', '1000000.000000', 'row'], ['workers.cpu-ms', '63000000.000000', 'cpu-ms'], ['workers.requests', '9000000.000000', 'request']]);
+  assert.deepEqual([data.amount, data.hasUnallocated, data.coverage], [undefined, true, 'complete']);
+  assert.ok(!JSON.stringify(data).includes('6000000'), 'no usage of the other project');
+});
+
+test('missing data is never zero and never keeps a budget safe', async () => {
+  const late = setup();
+  late.source.chargeList = [];
+  const l = await late.inspect('history');
+  assert.deepEqual([l.data.amount, l.data.coverage, l.data.alerts[0]!.state], [undefined, 'missing', 'unknown']);
+  assert.ok(l.warnings.includes('not-billed-yet'));
+
+  const gap = setup();
+  gap.source.meterList = METERS.map((m) => (m.metric === 'workers.cpu-ms' ? { ...m, to: PERIOD.to - DAY } : m));
+  const g = (await gap.inspect('estimate')).data;
+  assert.deepEqual([g.amount, g.bound, g.coverage, g.hasUnallocated], ['0.9000', 'at-least', 'partial', true], 'a partial metric is not divided');
+  assert.deepEqual(g.alerts, [{ signal: 'budget', state: 'unknown', reason: 'data-incomplete' }]);
+
+  const unlisted = await setup({ reports: null }).inspect('estimate');
+  assert.deepEqual([unlisted.data.amount, unlisted.data.bound], [undefined, 'unknown']);
+
+  // A worker that should report and does not is a gap. Its silence is not zero usage.
+  const silent = setup();
+  silent.source.meterList = METERS.filter((m) => m.resourceRef !== REFS.galleryApi);
+  const q = await silent.inspect('estimate');
+  assert.deepEqual([q.data.coverage, q.data.bound, q.data.amount, q.data.alerts[0]!.state], ['partial', 'unknown', undefined, 'unknown']);
+  const mute = setup();
+  mute.source.meterList = METERS.filter((m) => m.metric !== 'workers.cpu-ms');
+  const u = (await mute.inspect('usage')).data, n = (await mute.inspect('estimate')).data;
+  assert.deepEqual([u.lines.find((l) => l.metric === 'workers.cpu-ms'), u.coverage, u.unknownLines], [{ metric: 'workers.cpu-ms', unit: 'cpu-ms', bound: 'unknown', coverage: 'missing', notes: [] }, 'partial', 1]);
+  assert.deepEqual([n.amount, n.bound, n.unknownLines], ['0.9000', 'at-least', 1]);
+
+  // The shared database is complete too, but its rows belong to no project, so the share of `stage` is unknown.
+  const shared = setup({ rules: [rule('d1.rows-written')] });
+  shared.source.meterList = METERS.filter((m) => m.metric === 'd1.rows-written').map((m) => ({ ...m, quantity: '100000000' }));
+  const d = (await shared.inspect('estimate')).data;
+  assert.deepEqual([d.amount, d.hasUnallocated], [undefined, true]);
+
+  const ai = setup();
+  ai.source.meterList = [...METERS, { ...METERS[0]!, id: 'ai', metric: 'ai.neurons', quantity: '5' }];
+  const a = await ai.inspect('estimate');
+  assert.deepEqual([a.data.bound, a.data.unknownLines, a.data.lines.find((x) => x.metric === 'ai.neurons')!.amount], ['at-least', 1, undefined]);
+  const theirs = await ai.inspect('estimate', 'gallery');
+  assert.deepEqual([theirs.data.unknownLines, theirs.warnings.includes('some-prices-unknown'), JSON.stringify(theirs.data).includes('neurons')], [0, true, false], 'which product another project uses is not told');
+
+  const euro = setup();
+  euro.source.chargeList = CHARGES.map((c, i) => (i ? c : { ...c, currency: 'EUR' }));
+  const e = await euro.inspect('history');
+  assert.deepEqual([e.data.amount, e.warnings.includes('currency-mismatch'), e.data.alerts[0]!.reason], [undefined, true, 'currency-mismatch']);
+});
+
+test('sources that cannot be read answer unavailable', async () => {
+  const s = setup();
+  s.source.chargeList = null;
+  assert.deepEqual(await s.inspector.inspect('stage', 'history', PERIOD, NEVER), { unavailable: 'billing-not-readable' });
+  s.source.meterList = null;
+  for (const k of ['usage', 'estimate', 'anomaly'] as const) assert.deepEqual(await s.inspector.inspect('stage', k, PERIOD, NEVER), { unavailable: 'usage-not-readable' });
+  assert.deepEqual(await setup().inspector.inspect('gallery', 'anomaly', PERIOD, NEVER), { unavailable: 'no-thresholds' });
+  assert.ok(Object.values(SOURCES).every((x) => x.state !== ('enabled' as string)));
+});
+
+test('a rise is reported once, then the cooldown holds', async () => {
+  const s = setup();
+  s.source.meterList = HOURLY;
+  const at = async (i: number): Promise<unknown> => { const x = (await s.inspect('anomaly', 'stage', hour(i))).data.alerts.find((a) => a.metric === 'workers.requests')!; return [x.state, x.reason, x.delivery]; };
+  assert.deepEqual([await at(2), await at(9)], [['unknown', 'too-few-samples', undefined], ['usual', undefined, undefined]]);
+  assert.deepEqual([await at(10), await at(10), await at(11)], [['raised', undefined, 'sent'], ['raised', undefined, 'repeat'], ['raised', undefined, 'cooldown']]);
+  s.clock.advance(6 * 3_600_000);
+  assert.deepEqual(await at(17), ['raised', undefined, 'sent']);
+});
+
+test('through the server: a grant is needed, and another project is refused', async () => {
+  const s = setup(), session: TrustedSession = { subject: 'agent-stage', project: 'stage', environment: 'development', policyRevision: 'r1', credentialGeneration: 0, expiresAt: s.clock.now() + DAY };
+  const policy = new FixturePolicy(['usage.inspect']), audit = new FixtureAudit();
+  let n = 0;
+  const gateway = new Gateway({ registry: compileRegistry([USAGE_OPERATION]), session: { current: () => session }, policy, broker: s.broker, audit, clock: s.clock, newId: () => digestJson(n++).slice(0, 32) });
+  const call = async (o: object = {}): Promise<Result> => (await gateway.invoke('usage_inspect', { v: 1, requestId: `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`, target: REFS.stage, kind: 'estimate', window: { from: new Date(PERIOD.from).toISOString(), to: new Date(PERIOD.to).toISOString() }, ...o })).result;
+  assert.equal((await call()).error?.code, 'DENIED', 'policy knows no such target');
+  assert.equal(s.source.reads, 0);
+  policy.override = () => ({ effect: 'allow', reason: 'test' });
+  const ok = await call();
+  assert.deepEqual([ok.status, (ok.data as { amount: string }).amount], ['ok', '1.8000']);
+  assert.deepEqual([(await call({ kind: 'history' })).status], ['ok']);
+  assert.equal((await call({ target: REFS.gallery })).error?.code, 'DENIED');
+  assert.equal((await call({ kind: 'anomaly' })).error?.code, 'INVALID', 'an anomaly window is at most a day');
+  assert.equal((await call({ window: { from: '2026-01-01T00:00:00.000Z', to: '2027-01-01T00:00:00.000Z' } })).error?.code, 'INVALID');
+  s.source.chargeList = null;
+  const off = await call({ kind: 'history' });
+  assert.deepEqual([off.status, off.data, off.warnings], ['unavailable', undefined, ['billing-not-readable']]);
+});
+
+test('the published usage contracts are current', async () => {
+  for (const [name, text] of Object.entries(await contractFiles())) assert.equal(readFileSync(new URL(`../../../../contracts/cloudflare/signals/usage/${name}`, import.meta.url), 'utf8'), text, name);
+});
