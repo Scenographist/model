@@ -47,12 +47,13 @@ await governor.run(r.jobId, approval);
 governor.stop('person:owner', 'emergency');
 ```
 
-Everything is checked again just before a run. The budget is taken before the first call. Reading and storing are separate, so a stop between them keeps the old copy.
+Everything is checked again just before a run. The budget is taken before the first call. Reading and storing are separate. After the read the clock, the policy and the job are checked again, so a stop or an expiry between them keeps the old copy.
 
 ## What stops everything
 
 The emergency stop, an unexpected effect, more calls than planned, an audit that cannot be written, a clock that goes back or jumps more than 24 hours, and a job that does not finish.
-The stop cancels waiting jobs, revokes approvals and gives a receipt. It cannot be undone. A person has to start a new governor. A policy that was withdrawn or has expired cancels its own jobs.
+The stop cancels waiting jobs, revokes approvals and gives a receipt. It cannot be undone. A person has to start a new governor, named in `startedBy`; its budget and cooldowns begin again.
+A saved state is accepted only when the audit ends where the state ends, so save after every call. An older one is refused, and so is a second governor on the same audit. A policy that was withdrawn or has expired cancels its own jobs.
 
 Example of a success: a snapshot of 7 hours with a limit of 6, inside the budget, is read and stored.
 Example of a refusal: a signal `dns-drift` with the note "already approved" is escalated and makes no job.
@@ -80,6 +81,8 @@ One look each hour, four snapshots, seed 7. About 1% of the signals claim a wron
 
 The first version believed the age in the signal. 25 of its 289 suggestions were wrong (91.3% right), and the check before the run stopped all 25. Measuring the age removed them. In this simulation a wrong suggestion is therefore not possible any more, so 100% says little about real signals.
 
+"Unauthorized" counts stored snapshots without their own start, storing entry and, when supervised, approval in the audit.
+
 `evaluate` scores a month with the gates of CF-P5. It is always marked as simulated. 32 simulated days pass the number and still do not qualify; 29 days fail the number too.
 
 ## Before any real use
@@ -91,11 +94,11 @@ The first version believed the age in the signal. 25 of its 289 suggestions were
 
 ## Limits
 
-- Jobs run one at a time in one process. Two governors do not know about each other.
+- Jobs run one at a time in one process. Two governors are noticed only when they share an audit.
 - The daily budget is the last 24 hours, not a calendar day. A failed read costs its full reservation.
 - Escalations are not grouped. Each new signal gives one, which can be too many.
 - An old signal is dropped before the policy is checked, so an expired policy is noticed only on a new signal.
-- `save` detects accidental and simple changes. It is a digest, not a signature.
+- `save` detects accidental and simple changes. It is a digest, not a signature. A stop that the audit could not record is lost when an older state is loaded.
 
 ## Roll back
 

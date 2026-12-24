@@ -21,11 +21,18 @@ export interface MonthReport {
 }
 export interface Observed { readonly signal: Signal; readonly truth: 'low' | 'high'; readonly reallyStale: boolean; readonly decision: Decision; readonly at: number }
 
+/** Stored snapshots without their own start, storing entry and, when supervised, approval, all from before the store. */
+export function unauthorized(stored: number, audit: readonly AuditEntry[], mode: Mode): number {
+  const before = (what: string, e: AuditEntry) => audit.some((x) => x.what === what && x.ref === e.ref && x.n < e.n), acts = ['supervised', 'restricted'].includes(mode);
+  const allowed = new Set(audit.filter((e) => acts && e.what === 'storing' && before('started', e) && (mode !== 'supervised' || before('approved', e)) && !audit.some((x) => x.what === 'stopped' && x.n < e.n)).map((e) => e.ref));
+  return Math.max(0, stored - allowed.size);
+}
+
 /** Thirty simulated days, one look each hour. The world knows the truth; the governor sees only signals, some of them wrong. */
 export async function shadowMonth(options: { mode: Mode; seed: number; start: number; days?: number }): Promise<{ report: MonthReport; observed: Observed[]; audit: AuditEntry[] }> {
   let now = options.start; const { mode, seed } = options, days = options.days ?? 30, refs = ['worker-api', 'd1-main', 'kv-flags', 'pages-site'], inventory = new SimulatedInventory(refs, () => now), audit: AuditEntry[] = [];
   const policy: Policy = { ref: 'policy-1', tenant: 'aurora', environment: 'development', mode, owner: 'person:owner', optIn: { person: 'person:owner', at: now }, startsAt: now, expiresAt: now + (days + 1) * DAY, staleAfterMs: 12 * HOUR, cooldownMs: HOUR, maxAttempts: 3, callsPerRefresh: 10, dailyCalls: 200 };
-  const governor = new Governor({ inventory, now: () => now, audit: { append: (e) => { audit.push(e); } } }); governor.install(policy);
+  const governor = new Governor({ inventory, now: () => now, audit: { append: (e) => { audit.push(e); }, last: () => audit.at(-1) ?? null } }); governor.install(policy);
   const observed: Observed[] = [], failing = new Set<string>(); let run = 0, done = 0, episodes = 0, recovered = 0;
   for (let h = 1; h <= days * 24; h++) {
     now += HOUR; const signals: { signal: Signal; truth: 'low' | 'high'; reallyStale: boolean }[] = [];
@@ -43,8 +50,7 @@ export async function shadowMonth(options: { mode: Mode; seed: number; start: nu
   const started = audit.filter((e) => e.what === 'started').length, count = (s: string) => observed.filter((o) => o.decision.suggestion === s).length;
   const byGovernor = inventory.stored.length - (['supervised', 'restricted'].includes(mode) ? 0 : days * refs.length), body = {
     mode, days, signals: observed.length, suggested: { refresh: count('refresh'), nothing: count('nothing'), escalate: count('escalate') }, falseActions: observed.filter((o) => o.decision.suggestion === 'refresh' && !o.reallyStale).length, missedEscalations: observed.filter((o) => o.truth === 'high' && o.decision.suggestion !== 'escalate').length,
-    // Every stored snapshot needs its own entry in the audit from before it.
-    unauthorizedEffects: Math.max(0, byGovernor - audit.filter((e) => e.what === 'storing').length), refreshes: { run, done, recoveredAfterFailure: recovered, episodes }, calls: started * policy.callsPerRefresh, auditEntries: audit.length,
+    unauthorizedEffects: unauthorized(byGovernor, audit, mode), refreshes: { run, done, recoveredAfterFailure: recovered, episodes }, calls: started * policy.callsPerRefresh, auditEntries: audit.length,
   };
   governor.stop('person:owner', 'finished'); return { report: { ...body, digest: digestJson([body, audit.at(-1)!.digest]) }, observed, audit };
 }

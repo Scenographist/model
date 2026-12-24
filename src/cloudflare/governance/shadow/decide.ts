@@ -4,8 +4,8 @@ import { MODES, WANTS, type Decision, type History, type Kind, type Policy, type
 const HOUR = 3_600_000, PERSON = /^person:[A-Za-z0-9._-]+$/, REF = /^[a-z][a-z0-9]*(?:[-.][a-z0-9]+)*$/;
 const whole = (n: unknown, min: number) => Number.isSafeInteger(n) && (n as number) >= min;
 export function checkPolicy(p: Policy): void {
-  const bad = !REF.test(p.ref) || !REF.test(p.tenant) || !REF.test(p.environment) || !MODES.includes(p.mode) || !PERSON.test(p.owner) || (p.optIn !== null && !PERSON.test(p.optIn.person)) || !whole(p.startsAt, 0) || !(whole(p.expiresAt, 0) && p.expiresAt > p.startsAt && p.expiresAt - p.startsAt <= 90 * 24 * HOUR) || !whole(p.staleAfterMs, 60_000) || !whole(p.cooldownMs, 60_000) || !whole(p.maxAttempts, 1) || p.maxAttempts > 5 || !whole(p.callsPerRefresh, 1) || !whole(p.dailyCalls, 0);
-  if (bad) throw new Refusal('INVALID_POLICY', 'a policy needs an owner, an end within 90 days, and whole positive limits');
+  const bad = !REF.test(p.ref) || !REF.test(p.tenant) || !REF.test(p.environment) || !MODES.includes(p.mode) || !PERSON.test(p.owner) || (p.optIn !== null && (p.optIn.person !== p.owner || !whole(p.optIn.at, 0))) || !whole(p.startsAt, 0) || !(whole(p.expiresAt, 0) && p.expiresAt > p.startsAt && p.expiresAt - p.startsAt <= 90 * 24 * HOUR) || !whole(p.staleAfterMs, 60_000) || !whole(p.cooldownMs, 60_000) || !whole(p.maxAttempts, 1) || p.maxAttempts > 5 || !whole(p.callsPerRefresh, 1) || !whole(p.dailyCalls, 0);
+  if (bad) throw new Refusal('INVALID_POLICY', 'a policy needs an owner, who is also the one who opts in, an end within 90 days, and whole positive limits');
 }
 
 /** shadow.decide: class L. The rules are in docs/cloudflare/governance/shadow.md, in this order. */
