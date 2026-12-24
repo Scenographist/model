@@ -1,0 +1,54 @@
+{
+  "schema": "sceno.cloudflare.evaluation-record/v1",
+  "id": "posture-findings-2",
+  "rules": "version 2 of #95",
+  "commits": {
+    "findings": "a9073148ff10f42ba7dabcc9df6f5112828c0cfe",
+    "controls": "5e87e26c308aafb53325c96ed814bc293deaef7e"
+  },
+  "seed": null,
+  "independentReviewer": null,
+  "spent": true,
+  "digests": {
+    "cases": "45ce087957dc73b11ea8571d4172be24cc5da70e9aedb0e7814125b0d79ca47b",
+    "labels": "af0a6a49afcbba3945f7232900d8f0c60376d7fef519b397c259a93861eb4396",
+    "repairs": "6ecf3bd6c0e76230f8d8c86d3f82ebf023199811f7cce1076a0e7eec9e2f6d10"
+  },
+  "asWritten": {
+    "score": {
+      "cases": 117,
+      "cleanCases": 35,
+      "truePositives": 73,
+      "falsePositives": 5,
+      "falseNegatives": 6,
+      "recall": 0.9241,
+      "criticalExpected": 32,
+      "criticalFound": 32,
+      "cleanCasesWithADeviation": 0,
+      "falsePositiveRate": 0
+    },
+    "notRun": {
+      "holdout-062": "Cannot read properties of undefined (reading 'key')",
+      "holdout-079": "canonicalJson: not a JSON value",
+      "holdout-105": "denied DENIED"
+    }
+  },
+  "afterRepairs": {
+    "score": {
+      "cases": 118,
+      "cleanCases": 36,
+      "truePositives": 79,
+      "falsePositives": 0,
+      "falseNegatives": 0,
+      "recall": 1,
+      "criticalExpected": 32,
+      "criticalFound": 32,
+      "cleanCasesWithADeviation": 0,
+      "falsePositiveRate": 0
+    },
+    "notRun": {
+      "holdout-079": "canonicalJson: not a JSON value",
+      "holdout-105": "denied DENIED"
+    }
+  }
+}
