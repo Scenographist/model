@@ -64,7 +64,7 @@ export function failureOf({ state, reasons }: Coverage): Answer['failure'] {
   if (reasons.includes('THROTTLED')) return { status: 'unavailable', code: 'THROTTLED' };
   if (reasons.includes('TIMEOUT')) return { status: 'unavailable', code: 'TIMEOUT' };
   // "denied" means that it was decided here. The provider's own refusal is a missing answer.
-  if (reasons.includes('PROVIDER_DENIED') || reasons.includes('BUDGET_SPENT') || reasons.includes('CANCELLED')) return { status: 'unavailable', code: 'UNAVAILABLE' };
+  if (reasons.some((r) => ['PROVIDER_DENIED', 'PROVIDER_UNAVAILABLE', 'BUDGET_SPENT', 'CANCELLED'].includes(r))) return { status: 'unavailable', code: 'UNAVAILABLE' };
   return state === 'unavailable' ? { status: 'failed', code: 'PROVIDER' } : { status: 'denied', code: 'DENIED' };
 }
 
