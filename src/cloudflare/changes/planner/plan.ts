@@ -320,6 +320,8 @@ export async function planChange(request: ChangeRequest, ctx: PlannerContext): P
   return build(f, budgetRisk(f.policy, (await ctx.prices.current()).committedMinor(f.snapshot.environment, null), spendOf(f)));
 }
 
+/** The handle of a set covers every member and their order, so a set that lost one is another set. */
+export const setRefOf = (members: readonly { readonly target: string; readonly action: string; readonly before: string; readonly after: string }[]): string => refFor('set', members);
 export interface PlanSet { readonly ref: string; readonly risk: Risk; readonly plans: readonly ChangePlan[] }
 
 /**
@@ -353,6 +355,6 @@ export async function planSet(requests: readonly ChangeRequest[], ctx: PlannerCo
   const budget = budgetRisk(first.policy, (await ctx.prices.current()).committedMinor(first.snapshot.environment, null), facts.reduce((n, f) => n + spendOf(f), 0));
   const total = maxRisk(budget.risk, ...facts.map((f) => f.risk));
   const reasons = [...budget.reasons, ...(facts.some((f) => f.risk !== total) ? ['SET'] : [])];
-  const setRef = refFor('set', ordered.map((f) => ({ target: f.request.targetRef, action: f.request.action, before: f.snapshot.digest, after: stateDigest(f.request.kind, f.desired.value) })));
+  const setRef = setRefOf(ordered.map((f) => ({ target: f.request.targetRef, action: f.request.action, before: f.snapshot.digest, after: stateDigest(f.request.kind, f.desired.value) })));
   return { ref: setRef, risk: total, plans: ordered.map((f) => build(f, { risk: total, reasons }, setRef)) };
 }
