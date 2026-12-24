@@ -10,7 +10,9 @@ feature states `offline` (runs against fakes) and `disabled`.
 
 ## Use it
 
-Import from `src/cloudflare/architecture/catalog/index.ts` only.
+Import from `src/cloudflare/architecture/catalog/index.ts` only. Code that is
+packaged with the broker (#106) imports `runtime.ts` next to it, which is the same
+without the functions that load files and make examples.
 
 ```ts
 import { checkResult, compileCatalog, loadFragments, loadReviewed, resolveCall } from './src/cloudflare/architecture/catalog/index.ts';
