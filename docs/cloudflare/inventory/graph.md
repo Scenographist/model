@@ -22,6 +22,7 @@ Import from `src/cloudflare/inventory/graph/index.ts` only.
 | `traverse(graph, from, {direction, kinds, depth})` | A bounded walk |
 | `listOperations(source)` | The catalogue entries for a new kind |
 | `overTransport(options)` | This module's transport port on top of the bounded transport of #82 |
+| `underIdentity(options)` | The scope, policy and audit ports on top of #75, #83 and #84, and the way in for a tool call |
 | `ScopePort`, `PolicyPort`, `AuditPort`, `TransportPort` | What #75, #83, #84 and #82 must provide |
 
 | Tool | Input | Reads the provider |
@@ -156,7 +157,37 @@ resource.
 
 `support/integrated.ts` runs a tool on the real transport and the simulator of
 #74. Both are on other branches, so these tests are skipped until those are
-merged. `skipped 1` in the output of this branch is that.
+merged. `skipped 2` in the output of this branch is that and the test below.
+
+## Under the profile, the policy and the ledger
+
+`underIdentity` builds the assigned scope from the signed profile of #75, with
+the ids that its authority confirms. Then every tool call goes through its
+`call`:
+
+1. The target's ref becomes the authority's handle for the same resource.
+2. `AuditedPolicy.run` decides and records. A refusal ends here.
+3. The tool runs. Each read inside it is allowed only while this action runs,
+   only if the action lists it under `uses`, and only if policy still says yes.
+4. `lease(operation, zoneId)` gives the transport one credential for that read.
+5. The ledger gets the outcome. Without a stored record there is no answer.
+
+Called directly, without step 2, the tools read nothing.
+
+- An operation of class S, such as source, schema or key names, needs the
+  `sensitive-read` entitlement and a signed approval. The answer until then is
+  `denied` with `approval-required`.
+- A name whose owner the authority cannot confirm is left out of the scope.
+  `withheld()` lists those names for the broker.
+- `declaredAs` and `prefixes` are not in the profile. The operator gives them
+  as `stated`.
+- The ledger has one record for each tool call. The single requests are in the
+  transport's audit.
+
+With #83 at `3fa2d87` and #84 at `4c46f28` two things do not work yet: the
+ledger refuses the name of an operation with a digit, such as
+`inventory.list/d1`, and an action on a Worker gets no credential for a zone, so
+`worker.inspect/routes` is `partial` with `provider-denied`.
 
 ## Limits
 
