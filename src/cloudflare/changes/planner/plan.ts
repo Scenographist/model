@@ -4,7 +4,7 @@ import { digestJson } from '../../../core/digest.ts';
 import { Refusal } from '../../../core/refusal.ts';
 import { validate } from '../../../core/json-schema.ts';
 import { covers, diffDigest, type Change } from './diff.ts';
-import { KINDS, KIND_NAMES, changesOf, effectsOf, isKind, isLoss, normalize, riskOf, valueProblems, type Kind } from './kinds.ts';
+import { KINDS, KIND_NAMES, changesOf, effectsOf, isKind, isLoss, normalize, operationOf, riskOf, valueProblems, type Kind } from './kinds.ts';
 import { claimDigest, resolveOwner, type OwnerClaim } from './ownership.ts';
 import type { Catalogue, ChangePolicy, Desired, DesiredStore, OwnershipSource, PolicySource, PriceBook, PriceSource, Snapshot, SnapshotStore } from './ports.ts';
 import {
@@ -181,14 +181,15 @@ export async function gather(request: ChangeRequest, ctx: PlannerContext, planne
   const now = ctx.clock.now();
   if (!isKind(request.kind)) throw new Refusal('KIND_UNKNOWN', 'no such resource kind');
   const spec = KINDS[request.kind];
-  const operation = spec.operations[request.action];
-  if (!operation && !spec.review.includes(request.action)) throw new Refusal('ACTION_UNSUPPORTED', `${request.kind} has no ${request.action}`);
+  const listed = spec.operations[request.action];
+  if (!listed && !spec.review.includes(request.action)) throw new Refusal('ACTION_UNSUPPORTED', `${request.kind} has no ${request.action}`);
   const policy = await ctx.policy.current();
   if (request.action === 'delete' && !policy.destructive) throw new Refusal('DESTRUCTIVE_DISABLED', 'deletion is switched off');
 
   const desired = readDesired(await ctx.desired.get(request.desiredRef), request.kind, request.desiredRef);
   if ((request.action === 'delete') !== (desired.state === 'absent')) throw new Refusal('DESIRED_MISMATCH', 'only a deletion wants the resource absent');
   const snapshot = checkSnapshot(await ctx.snapshots.get(request.snapshotRef), request, now, policy.maxSnapshotAgeMs);
+  const operation = operationOf(request.kind, request.action, snapshot.environment);
   if (request.action === 'create') {
     // Never adopt: a resource with the same name belongs to someone until ownership says otherwise.
     if (snapshot.state === 'present') throw new Refusal('ALREADY_EXISTS', 'the resource exists; it is not adopted');

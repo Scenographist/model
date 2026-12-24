@@ -3,7 +3,7 @@
 import { digestJson } from '../../../core/digest.ts';
 import { canonicalJson, validate } from '../../../core/json-schema.ts';
 import { covers, diffDigest } from './diff.ts';
-import { KINDS, effectsOf, riskOf } from './kinds.ts';
+import { KINDS, effectsOf, operationOf, riskOf } from './kinds.ts';
 import { approvalFor, changeIdentity, preconditionsOf, strategyFor, MAX_PLAN_TTL_MS, PLAN_SCHEMA, type ChangePlan } from './plan.ts';
 import { ABSENT, handle, parseTime, riskRank } from './primitives.ts';
 
@@ -35,7 +35,7 @@ export function planProblems(input: unknown): string[] {
   need(digestJson(p.approval) === digestJson(approvalFor(p.risk, noop)), 'APPROVAL');
   need(noop || p.approval.humans > 0, 'APPROVAL');
 
-  const operation = spec.operations[p.action];
+  const operation = operationOf(p.target.kind, p.action, p.target.environment);
   need(noop ? p.operation === null : (p.operation?.id ?? null) === (operation?.id ?? null) && (p.operation?.permission ?? null) === (operation?.permission ?? null), 'OPERATION');
   need(p.dispatch === (noop ? 'none' : operation && spec.executors.includes(p.owner.manager) ? 'executor' : 'review-only'), 'DISPATCH');
 
