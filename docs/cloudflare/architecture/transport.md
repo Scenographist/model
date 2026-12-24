@@ -140,8 +140,10 @@ must project a `digest` or a `ref`.
 
 Paging, headers and errors follow the type files of `cloudflare` 5.2.0 and the
 simulator. No real answer was seen, and a contract check (#103) has to confirm all of it.
-Cloudflare's public OpenAPI description, as read for the simulator, has no route
-that pages by token. Workers Builds uses page numbers there. The `page_token`
-codec is ready for one, and only a scripted provider tests it.
+In Cloudflare's public OpenAPI description 4.0.0 (SHA-256 `d19ec3ef…`) 18 routes
+take a `page_token`, among them `containers/applications` with `per_page`. Others
+take `page_size`, which the catalogue cannot name yet. Workers Builds uses page
+numbers. The simulator has no route with a token, so only a scripted provider
+tests that codec.
 
 To undo this change, revert its commits. Nothing outside the owned paths uses it.
