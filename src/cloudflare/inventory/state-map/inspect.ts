@@ -22,10 +22,14 @@ export interface StateMapOptions {
 }
 export interface StateMap { call(tool: string, input: unknown, signal?: AbortSignal): Promise<Result> }
 
+const MAX_PRODUCERS = 40;
 const STORES: readonly ResourceKind[] = ['d1', 'r2', 'kv', 'queue', 'durable-object'];
 const MAX_PREFIXES = 20;
+/** Pages that one request may read, over all prefixes. #62 sets it for a job. */
+const MAX_PAGES = 10;
 const findings = (...codes: readonly (string | false)[]): JsonObject[] => codes.filter((c) => c !== false).map((code) => ({ code }));
 const byText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+const refusedHere = (warning: string): Listed => ({ items: [], observedAt: [], warnings: [warning], failure: { status: 'unavailable', code: 'UNAVAILABLE' } });
 const failed = (...all: readonly Coverage[]): Listed => ({ items: [], observedAt: timesOf(...all), warnings: codesOf(...all), failure: failureOf(all[0]!) ?? { status: 'failed', code: 'PROVIDER' } });
 
 export function createStateMap({ session, worker, history, schema }: StateMapOptions): StateMap {
@@ -58,7 +62,7 @@ export function createStateMap({ session, worker, history, schema }: StateMapOpt
     const got = await readConsumers(s);
     if (failureOf(got.coverage)) return failed(got.coverage);
     const names = await readQueues(s, s.on.account);
-    const namesKnown = names.coverage.state === 'complete';
+    const namesKnown = names.coverage.state === 'complete' && names.queues.every((q) => q.name !== null);
     if (!failureOf(names.coverage)) session.learn(s.scope, [names.observation]);
     const own = names.queues.find((q) => q.node.providerId === s.on.providerId);
     const place = (ref: string | null, known = true): JsonObject & { state: string } => (ref !== null ? { state: 'assigned', ref } : { state: known ? 'not-assigned' : 'unknown' });
@@ -71,12 +75,15 @@ export function createStateMap({ session, worker, history, schema }: StateMapOpt
     const mine = (script: string | null): boolean => script !== null && s.scope.resources.some((r) => r.kind === 'worker' && r.account === s.on.account && r.providerId === script && linkOf(r) === worker?.name);
     const items = got.items.map((c) => {
       const want = mine(c.script) ? wanted[0] : undefined;
-      const drift = want ? [...(want.maxRetries !== null && c.settings['maxRetries'] !== want.maxRetries ? ['maxRetries'] : []), ...(c.deadLetter !== want.deadLetter ? ['deadLetter'] : [])] : [];
+      // A setting that the answer lacks or garbles is not known to differ.
+      const retries = c.settings['maxRetries'];
+      const unsure = !!want && ((want.maxRetries !== null && retries === undefined) || c.deadLetter === 'unknown');
+      const drift = want ? [...(want.maxRetries !== null && retries !== undefined && retries !== want.maxRetries ? ['maxRetries'] : []), ...(c.deadLetter !== 'unknown' && c.deadLetter !== want.deadLetter ? ['deadLetter'] : [])] : [];
       const [script, dead] = [c.script === null ? { state: 'none' } : c.script === 'unknown' ? { state: 'unknown' } : place(refTo(s, 'worker', c.script)), letters(c.deadLetter)] as const;
       return {
         id: c.id, node: { kind: 'queue-consumer' as const, providerId: c.id, facts: {}, within: targetOf(s) },
         extra: {
-          consumerType: c.type, state: want ? (drift.length ? 'drifted' : 'matched') : c.script === 'unknown' ? 'unknown' : 'undeclared', drift, ...c.settings, workerState: script.state, deadLetterState: dead.state,
+          consumerType: c.type, state: want ? (drift.length ? 'drifted' : unsure ? 'unknown' : 'matched') : c.script === 'unknown' ? 'unknown' : 'undeclared', drift, ...c.settings, workerState: script.state, deadLetterState: dead.state,
           ...('ref' in script ? { workerRef: script.ref } : {}), ...('ref' in dead ? { deadLetterRef: dead.ref } : {}),
         } as JsonObject,
       };
@@ -85,12 +92,12 @@ export function createStateMap({ session, worker, history, schema }: StateMapOpt
     const states = items.map((i) => i.extra);
     const listed = listChildren(session, s, [childrenOf(s, 'queue-consumer', { ...got, items })]);
     return {
-      ...listed, warnings: [...listed.warnings, ...codesOf(names.coverage), ...(own && own.producers === null ? ['producers-not-readable'] : [])],
+      ...listed, warnings: [...listed.warnings, ...codesOf(names.coverage), ...(own && own.producers === null ? ['producers-not-readable'] : []), ...((own?.producers?.length ?? 0) > MAX_PRODUCERS ? ['truncated'] : []), ...(got.items.some((c) => c.script === 'unknown') ? ['consumer-not-readable'] : [])],
       beside: {
-        producers: (own?.producers ?? []).slice(0, 40).map((p) => { const { state, ref } = place(refTo(s, p.type === 'worker' ? 'worker' : 'r2', p.name)) as { state: string; ref?: string }; return { producerType: p.type, state, ...(ref === undefined ? {} : { ref }) }; }),
-        producersKnown: !!own?.producers,
+        producers: (own?.producers ?? []).slice(0, MAX_PRODUCERS).map((p) => { const { state, ref } = place(refTo(s, p.type === 'worker' ? 'worker' : 'r2', p.name)) as { state: string; ref?: string }; return { producerType: p.type, state, ...(ref === undefined ? {} : { ref }) }; }),
+        producersKnown: !!own?.producers && own.producers.length <= MAX_PRODUCERS,
         findings: findings(
-          all && !items.length && 'no-consumer', own?.producers?.length === 0 && 'no-producer', all && wanted.length > 0 && !got.items.some((c) => mine(c.script)) && 'declared-consumer-absent',
+          all && !items.length && 'no-consumer', own?.producers?.length === 0 && 'no-producer', all && wanted.length > 0 && !got.items.some((c) => c.script === 'unknown' || mine(c.script)) && 'declared-consumer-absent',
           states.some((x) => x['deadLetterState'] === 'none') && 'no-dead-letter', states.some((x) => x['deadLetterState'] === 'not-assigned') && 'dead-letter-outside-scope',
           states.some((x) => x['workerState'] === 'not-assigned') && 'consumer-outside-scope',
         ),
@@ -105,35 +112,43 @@ export function createStateMap({ session, worker, history, schema }: StateMapOpt
     const bound = linkOf(s.on) === worker?.name ? worker.bindings.flatMap((b) => (b.target?.kind === 'durable-object' && !b.target.name.includes('/') ? [b.target.name] : [])) : [];
     const declared = new Map<string, boolean | null>([...bound.map((c) => [c, null] as const), ...(linkOf(s.on) === worker?.name ? [...(history?.classes ?? [])].map(([c, { sqlite }]) => [c, sqlite] as const) : [])]);
     const view = (c: ObjectClass): JsonObject => {
-      const drift = typeof declared.get(c.className) === 'boolean' && c.sqlite !== null && declared.get(c.className) !== c.sqlite ? ['sqlite'] : [];
+      const want = declared.get(c.className);
+      const drift = typeof want === 'boolean' && c.sqlite !== null && want !== c.sqlite ? ['sqlite'] : [];
       const ref = refTo(s, 'durable-object', c.id);
-      return { className: c.className, state: !declared.has(c.className) ? 'undeclared' : drift.length ? 'drifted' : 'matched', drift, ...(c.sqlite === null ? {} : { sqlite: c.sqlite }), assigned: ref !== null, ...(ref === null ? {} : { ref }) };
+      return { className: c.className, state: !declared.has(c.className) ? 'undeclared' : drift.length ? 'drifted' : typeof want === 'boolean' && c.sqlite === null ? 'unknown' : 'matched', drift, ...(c.sqlite === null ? {} : { sqlite: c.sqlite }), assigned: ref !== null, ...(ref === null ? {} : { ref }) };
     };
     const missing = [...declared.keys()].filter((c) => !seen.some((x) => x.className === c)).map((className) => ({ className, state: coverage.state === 'complete' ? 'absent' : 'unknown', drift: [], assigned: false }));
     return { items: [...seen.map(view), ...missing].sort((a, b) => byText(a['className'] as string, b['className'] as string)), observedAt: timesOf(coverage), warnings: codesOf(coverage) };
   }
+
+  /** The database keeps its migrations somewhere else than the one constant statement looks. */
+  const ownTable = (s: Subject): boolean => !!worker?.customMigrations.includes(linkOf(s.on));
 
   async function compareSchema(s: Subject): Promise<Listed> {
     const { items: seen, coverage } = await readSchema(s);
     if (failureOf(coverage)) return failed(coverage);
     const whole = coverage.state === 'complete' && !isFull(seen);
     const found = new Map(seen.map((o) => [objectId(o), o]));
-    const expected = (schema ?? []).filter((o) => SQL_NAME.test(o.name));
-    const items = expected.map((o) => {
+    // All are compared. One with an unusual name counts, and is not listed.
+    const all = (schema ?? []).map((o) => {
       const now = found.get(objectId(o));
       return { name: o.name, objectType: o.type, state: now ? (now.digest === o.digest && now.table === o.table ? 'matched' : 'drifted') : whole ? 'absent' : 'unknown' };
     });
+    const items = all.filter((o) => SQL_NAME.test(o.name));
     const known = new Set(schema?.map(objectId));
     const undeclared = seen.filter((o) => !known.has(objectId(o))).length;
-    const differs = undeclared > 0 || items.some((i) => i.state === 'drifted' || i.state === 'absent');
+    // A migration table of another name is one of the objects that nobody declared.
+    const own = ownTable(s);
+    const differs = undeclared > (own ? 1 : 0) || all.some((i) => i.state === 'drifted' || i.state === 'absent');
     return {
-      items: items.sort((a, b) => byText(`${a.objectType} ${a.name}`, `${b.objectType} ${b.name}`)), observedAt: timesOf(coverage), warnings: [...codesOf(coverage), ...(isFull(seen) ? ['truncated'] : [])],
+      items: items.sort((a, b) => byText(`${a.objectType} ${a.name}`, `${b.objectType} ${b.name}`)), observedAt: timesOf(coverage), warnings: [...codesOf(coverage), ...(isFull(seen) ? ['truncated'] : []), ...(items.length < all.length ? ['name-not-shown'] : []), ...(own ? ['custom-migrations-table'] : [])],
       // How many there are, and not what they are called: a name nobody declared can say anything.
-      beside: { undeclared, comparison: schema === null ? 'no-reference' : differs ? 'differs' : whole ? 'match' : 'incomplete' },
+      beside: { undeclared, comparison: schema === null ? 'no-reference' : differs ? 'differs' : whole && !own ? 'match' : 'incomplete' },
     };
   }
 
   async function migrations(s: Subject): Promise<Listed> {
+    if (ownTable(s)) return refusedHere('custom-migrations-table');
     const table = await readMigrationTable(s);
     // An answer that is not understood is no reason to say that nothing was applied.
     if (table.coverage.state !== 'complete') return failed(table.coverage);
@@ -160,18 +175,24 @@ export function createStateMap({ session, worker, history, schema }: StateMapOpt
   }
 
   /** Objects or keys under the prefixes that an operator approved. Without one there is nothing to ask for. */
-  async function under(s: Subject, load: (read: Read, on: Subject['on'], prefix: string) => Promise<{ readonly items: readonly Header[]; readonly coverage: Coverage }>): Promise<Listed> {
-    const approved = (s.on.prefixes ?? []).filter((p) => /^[\x21-\x7e]{1,512}$/.test(p));
-    if (!approved.length) return { items: [], observedAt: [], warnings: ['no-approved-prefix'], failure: { status: 'denied', code: 'DENIED' } };
+  async function under(s: Subject, load: (read: Read, on: Subject['on'], prefix: string, maxPages: number) => Promise<{ readonly items: readonly Header[]; readonly coverage: Coverage }>): Promise<Listed> {
+    const granted = (s.on.prefixes ?? []).map((prefix, i) => ({ prefix, number: i + 1 }));
+    const approved = granted.filter(({ prefix }) => /^[\x21-\x7e]{1,512}$/.test(prefix));
+    const unusable = approved.length < granted.length ? ['prefix-not-usable'] : [];
+    if (!approved.length) return { items: [], observedAt: [], warnings: ['no-approved-prefix', ...unusable], failure: { status: 'denied', code: 'DENIED' } };
     const all: Coverage[] = [];
     const items = new Map<string, JsonObject>();
-    for (const [i, prefix] of approved.slice(0, MAX_PREFIXES).entries()) {
-      const got = await load(s.read, s.on, prefix);
+    let left = MAX_PAGES;
+    let cut = false;
+    for (const { prefix, number } of approved) {
+      if (left <= 0 || number > MAX_PREFIXES) { cut = true; break; }
+      const got = await load(s.read, s.on, prefix, left);
+      left -= got.coverage.calls;
       all.push(got.coverage);
-      for (const { key, facts } of got.items) if (!items.has(key)) items.set(key, { ref: session.refOf(JSON.stringify(['held', s.key, key])), prefix: i + 1, ...facts });
+      for (const { key, facts } of got.items) if (!items.has(key)) items.set(key, { ref: session.refOf(JSON.stringify(['held', s.key, key])), prefix: number, ...facts });
     }
     if (all.every((c) => failureOf(c))) return failed(...all);
-    return { items: [...items.values()], observedAt: timesOf(...all), warnings: [...codesOf(...all), ...(approved.length > MAX_PREFIXES ? ['truncated'] : [])] };
+    return { items: [...items.values()], observedAt: timesOf(...all), warnings: [...codesOf(...all), ...unusable, ...(cut ? ['truncated'] : [])] };
   }
 
   const inspect: Handler = async (call, scope, read) => {
@@ -183,7 +204,8 @@ export function createStateMap({ session, worker, history, schema }: StateMapOpt
       case 'namespace': return page(on('worker'), namespace);
       case 'schema': return page(on('d1'), compareSchema);
       case 'migrations': return page(on('d1'), migrations);
-      case 'objectHeaders': return page(on('r2'), (s) => under(s, readObjects));
+      // The provider wants the jurisdiction in a header, which no operation here can send.
+      case 'objectHeaders': return page(on('r2'), async (s) => (s.on.providerId.includes('/') ? refusedHere('jurisdiction-not-supported') : under(s, readObjects)));
       case 'keyMetadata': return page(on('kv'), (s) => under(s, readKeys));
       default: throw unavailable();
     }

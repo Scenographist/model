@@ -75,8 +75,11 @@ the result.
 
 Objects and keys are listed only under the prefixes in the assignment. An empty
 prefix does not count. Each answer is checked against the prefix again.
-`prefix` in an item is the position of its prefix in the assignment. Ten pages
-of 100 are read for each, then the result says `listing-incomplete`.
+`prefix` in an item is the position of its prefix in the assignment. A prefix
+with a space or another unusual character is left out, with the warning
+`prefix-not-usable`. One request reads ten pages of 100 in all, whatever the
+number of prefixes. What is left then is `listing-incomplete`, or `truncated`
+if whole prefixes were not reached.
 
 ## Findings
 
@@ -90,8 +93,10 @@ of 100 are read for each, then the result says `listing-incomplete`.
 | `consumer-outside-scope` | A Worker that is not assigned reads the queue |
 | `migration-table-absent`, `migration-skipped`, `migration-order-differs`, `migration-repeated`, `migration-unexpected` | What the names of applied migrations say about the history |
 
-An unreadable entry or a count that is higher than the list gives `unknown`, not
-a finding.
+An unreadable entry, a setting that is missing or a count that is higher than
+the list gives `unknown`, not a finding. A queue consumer that does not say which
+Worker it is, or a Durable Object namespace that does not, could be the declared
+one, so nothing is called absent then.
 
 ## Provider calls
 
@@ -110,8 +115,7 @@ An empty page with a cursor is not the end of a list.
 
 `integrated.test.ts` runs every view on the transport of #82 and the simulator
 of #74, in production and in preview. It is skipped here until both are merged.
-The simulator runs no SQL and has no R2 objects, so SQLite and a fixed page
-stand in for those two.
+The simulator runs no SQL, so SQLite stands in for it.
 
 - Give that transport `TEMPLATE_TEXTS` for its request bodies.
 - A prefix with a slash, such as `media/`, needs #82 at `7dbab61` or later.
@@ -121,8 +125,14 @@ stand in for those two.
 - The permission groups are candidates. Nobody has checked them against a real
   token. Whether "D1 Read" really refuses a write is also unverified, which is
   why only constants can be sent.
-- Buckets of another jurisdiction may need a request header that the catalogue
-  cannot describe. One that is missing from the list is `unknown`, not `absent`.
+- Buckets of another jurisdiction need the request header `cf-r2-jurisdiction`,
+  which the catalogue cannot describe. `objectHeaders` refuses them without a
+  call. One that is missing from the list is `unknown`, not `absent`.
+- A database with its own `migrations_table` cannot be asked for its migrations,
+  because the statement is a constant. The view says `custom-migrations-table`,
+  and the schema is then never a `match`.
+- An object with an unusual name, such as `order-items`, is compared but not
+  listed. The warning is `name-not-shown`.
 - A schema is compared by its text. A newer SQLite could word a changed table
   differently, and that would look like drift.
 - The transport must send the `prefix` it is given. The answer is checked, but a

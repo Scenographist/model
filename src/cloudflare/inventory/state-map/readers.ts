@@ -124,13 +124,16 @@ export async function readQueues(context: ReadContext, account: string): Promise
   const ids = new Map(queues.flatMap((q) => (q.name === null ? [] : [[q.name, q.node.providerId] as const])));
   const complete = coverage.state === 'complete';
   const readable = queues.filter((q) => q.consumers !== null);
+  // A consumer that does not say which Worker it is could be any of them, and a dead letter queue without a name any queue.
+  const named = readable.every((q) => q.consumers!.every((c) => c.script !== 'unknown'));
+  const lettersKnown = queues.every((q) => q.name !== null);
   return {
     queues, coverage, ids,
     observation: {
       kind: 'queue', account, coverage, nodes: queues.map((q) => q.node), edges: readable.flatMap((q) => consumerEdges(q.node.providerId, q.consumers!, ids)),
       edgesComplete: [
-        ...(complete ? readable.map((q) => ({ from: { kind: 'queue', providerId: q.node.providerId } as const, kinds: ['dependsOn'] as const })) : []),
-        ...(complete && readable.length === queues.length ? [...heldOf(context, account, 'worker').keys()].map((providerId) => ({ from: { kind: 'worker', providerId } as const, kinds: ['consumes'] as const })) : []),
+        ...(complete && lettersKnown ? readable.filter((q) => q.consumers!.every((c) => c.deadLetter !== 'unknown')).map((q) => ({ from: { kind: 'queue', providerId: q.node.providerId } as const, kinds: ['dependsOn'] as const })) : []),
+        ...(complete && named && readable.length === queues.length ? [...heldOf(context, account, 'worker').keys()].map((providerId) => ({ from: { kind: 'worker', providerId } as const, kinds: ['consumes'] as const })) : []),
       ],
     },
   };
@@ -170,7 +173,7 @@ export interface ObjectClass { readonly id: string; readonly className: string; 
 export const readClasses = ({ read, on }: Subject) => read({
   operation: OBJECTS.read, place: { account: on.account }, items: asArray, identity: (c: ObjectClass) => c.id,
   project: (item): ObjectClass | null | typeof SKIP => {
-    if (stringAt(item, 'script', NAME) !== on.providerId) return isPlainObject(item) ? SKIP : null;
+    if (stringAt(item, 'script', NAME) !== on.providerId) return nameAt(item, 'script') === undefined ? null : SKIP;
     const [id, className] = [stringAt(item, 'id', HEX32), classOf(item)];
     return id === undefined || className === undefined ? null : { id, className, sqlite: boolAt(item, 'use_sqlite') ?? null };
   },
@@ -194,19 +197,21 @@ export const isFull = (items: readonly unknown[]): boolean => items.length >= RO
 
 const MEDIA = /^(image|model|video|audio|text|application)\//;
 export interface Header { readonly key: string; readonly facts: Facts }
-type Listing = (read: Read, on: AssignedResource, prefix: string) => ReturnType<typeof listing>;
-const listing = (read: Read, operation: OperationSpec, on: AssignedResource, path: Readonly<Record<string, string>>, prefix: string, keyName: string, facts: (item: unknown) => Facts) => read({
-  operation, place: { account: on.account, path }, params: { prefix }, items: asArray, identity: (h: Header) => h.key,
+type Listing = (read: Read, on: AssignedResource, prefix: string, maxPages: number) => ReturnType<typeof listing>;
+const listing = (read: Read, operation: OperationSpec, on: AssignedResource, path: Readonly<Record<string, string>>, prefix: string, maxPages: number, keyName: string, facts: (item: unknown) => Facts | null) => read({
+  operation, maxPages, place: { account: on.account, path }, params: { prefix }, items: asArray, identity: (h: Header) => h.key,
   // The prefix was sent, and is checked again. A key outside it was never approved.
-  project: (item): Header | null => { const key = at(item, keyName); return typeof key === 'string' && key.startsWith(prefix) ? { key, facts: facts(item) } : null; },
+  project: (item): Header | null => { const key = at(item, keyName); const f = facts(item); return typeof key === 'string' && key.startsWith(prefix) && f ? { key, facts: f } : null; },
 });
-export const readObjects: Listing = (read, on, prefix) => listing(read, OBJECTS_READ, on, { bucket_name: on.providerId }, prefix, 'key', (i) => {
+export const readObjects: Listing = (read, on, prefix, maxPages) => listing(read, OBJECTS_READ, on, { bucket_name: on.providerId }, prefix, maxPages, 'key', (i) => {
   const type = at(at(i, 'http_metadata'), 'contentType');
   return given({
     sizeBytes: countAt(i, 'size'), modifiedAt: timeAt(i, 'last_modified'), storageClass: code(i, 'storage_class'), media: type === undefined ? 'unknown' : typeof type === 'string' ? MEDIA.exec(type.toLowerCase())?.[1] ?? 'other' : 'other',
   });
 });
-export const readKeys: Listing = (read, on, prefix) => listing(read, KEYS_READ, on, { namespace_id: on.providerId }, prefix, 'name', (i) => {
+export const readKeys: Listing = (read, on, prefix, maxPages) => listing(read, KEYS_READ, on, { namespace_id: on.providerId }, prefix, maxPages, 'name', (i) => {
   const [end, metadata] = [countAt(i, 'expiration'), at(i, 'metadata')];
-  return given({ expiresAt: end === undefined || end > 8.64e12 ? undefined : new Date(end * 1_000).toISOString(), hasMetadata: metadata !== undefined && metadata !== null });
+  // In seconds, and before the year 10000. Without this check a key that expires would look like one that does not.
+  if (at(i, 'expiration') !== undefined && at(i, 'expiration') !== null && (end === undefined || end > 253_402_300_799)) return null;
+  return given({ expiresAt: end === undefined ? undefined : new Date(end * 1_000).toISOString(), hasMetadata: metadata !== undefined && metadata !== null });
 });

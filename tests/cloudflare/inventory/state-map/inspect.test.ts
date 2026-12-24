@@ -226,7 +226,7 @@ test('object headers: approved prefixes only, and no key', async () => {
   for (const prefixes of [undefined, [], ['']]) {
     const s = setup({}, {}, { ...SCOPE, resources: SCOPE.resources.map((x) => { const { prefixes: _p, ...rest } = x; return x.kind === 'r2' && prefixes ? { ...rest, prefixes } : rest; }) });
     const none = await s.ask('objectHeaders', 'assets');
-    assert.deepEqual([none.status, none.warnings, s.w.attempts.length], ['denied', ['no-approved-prefix'], 0]);
+    assert.deepEqual([none.status, none.warnings, s.w.attempts.length], ['denied', ['no-approved-prefix', ...(prefixes?.length ? ['prefix-not-usable'] : [])], 0]);
   }
 });
 
@@ -293,4 +293,74 @@ test('an item without a readable identity proves no absence', async () => {
     const r = await inventory.call('inventory.list', { v: 1, requestId: REQUEST_ID, target: inventory.projectRef(), kind });
     assert.deepEqual([r.status, r.warnings, data<Listing>(r).items.every((i) => i['state'] === 'unknown')], ['partial', ['malformed-item'], true], kind);
   }
+});
+
+test('schema: an object with an unusual name still counts', async () => {
+  const files = { '0001_first.sql': 'CREATE TABLE "order-items" (id TEXT);' };
+  const history = migrationHistory(JSON.stringify({ version: 1, d1: Object.entries(files).map(([name, sql]) => ({ name, sha256: sha256(sql) })) }));
+  const schema = rehearse(history, () => files['0001_first.sql']);
+  const row = { type: 'table', name: 'order-items', tbl_name: 'order-items', sql: 'CREATE TABLE "order-items" (id TEXT)' };
+  const look = async (...rows: object[]) => { const r = await setup({ 'state.query-d1-schema/default': answer(rows) }, { schema }).ask('schema', 'database'); const d = data<Listing>(r); return [d.items.length, d['undeclared'], d['comparison'], r.warnings.join()]; };
+  assert.deepEqual(await look(row), [0, 0, 'match', 'name-not-shown']);
+  assert.deepEqual(await look(), [0, 0, 'differs', 'name-not-shown']);
+  assert.deepEqual(await look({ ...row, sql: 'CREATE TABLE "order-items" (id INTEGER)' }), [0, 0, 'differs', 'name-not-shown']);
+});
+
+test('a queue that is gone by now is said to be gone, with a record', async () => {
+  const s = setup({ 'inventory.read-queue/default': [queue(DLQ, 'app-preview-dlq')] });
+  const r = await s.ask('consumers', 'jobs');
+  assert.deepEqual([r.status, r.warnings, s.w.audit.at(-1)!.operation], ['failed', ['not-found'], 'state.inspect/consumers']);
+});
+
+test('what an answer leaves out is unknown: Worker, retries, dead letter, class, storage', async () => {
+  const look = async (consumer: object, list: object[] = [JOBS_QUEUE, queue(DLQ, 'app-preview-dlq')]) => {
+    const s = setup({ 'state.read-consumers/default': [consumer], 'inventory.read-queue/default': list });
+    const d = data<Listing>(await s.ask('consumers', 'jobs'));
+    const consumes = s.inventory.graph().edges.find((e) => e.kind === 'consumes')!;
+    return [d.items[0]!['state'], (d.items[0]!['drift'] as string[]).join(), d.items[0]!['deadLetterState'], codes(d).join(), consumes.state];
+  };
+  const { script_name: _s, ...nameless } = CONSUMER;
+  assert.deepEqual(await look(nameless, [{ ...JOBS_QUEUE, consumers: [nameless] }, queue(DLQ, 'app-preview-dlq')]), ['unknown', '', 'assigned', '', 'unknown']);
+  assert.deepEqual(await look({ ...CONSUMER, settings: {} }), ['unknown', '', 'assigned', '', 'matched']);
+  assert.deepEqual(await look({ ...CONSUMER, dead_letter_queue: 7 }), ['unknown', '', 'unknown', '', 'matched']);
+  assert.deepEqual(await look({ ...CONSUMER, dead_letter_queue: 7, settings: { max_retries: 9 } }), ['drifted', 'maxRetries', 'unknown', '', 'matched']);
+  assert.deepEqual((await look(CONSUMER, [JOBS_QUEUE, { ...queue(DLQ, 'x'), queue_name: 7 }])).slice(2, 4), ['unknown', ''], 'the dead letter queue has no readable name');
+  const classes = async (...list: object[]) => { const r = await setup({ 'inventory.read-durable-object/default': list }).ask('namespace', 'api'); return [r.warnings.join(), data<Listing>(r).items.map((i) => `${i['className']} ${i['state']}`).join()]; };
+  assert.deepEqual(await classes({ id: ROOM, class: 'Room', script: 'app-preview' }), ['', 'Lobby absent,Room unknown']);
+  assert.deepEqual(await classes({ id: ROOM, class: 'Room', use_sqlite: true }), ['malformed-item', 'Lobby unknown,Room unknown']);
+});
+
+test('more producers than are shown', async () => {
+  const producers = Array.from({ length: 60 }, () => ({ type: 'worker', script: 'app-preview' }));
+  const r = await setup({ 'inventory.read-queue/default': [{ ...JOBS_QUEUE, producers, producers_total_count: 60 }, queue(DLQ, 'app-preview-dlq')] }).ask('consumers', 'jobs');
+  const d = data<Listing>(r);
+  assert.deepEqual([(d['producers'] as object[]).length, d['producersKnown'], r.warnings], [40, false, ['truncated']]);
+});
+
+const withPrefixes = (kind: 'r2' | 'kv', prefixes: string[], providerId?: string): AssignedScope => ({ ...SCOPE, resources: SCOPE.resources.map((x) => (x.kind === kind ? { ...x, prefixes, ...(providerId ? { providerId } : {}) } : x)) });
+test('prefixes keep their number, and share the ten pages of one request', async () => {
+  const s = setup({ 'state.read-objects/default': [object('public/1')] }, {}, withPrefixes('r2', ['My models/', 'public/']));
+  const r = await s.ask('objectHeaders', 'assets');
+  assert.deepEqual([r.warnings, data<Listing>(r).items.map((i) => i['prefix']), s.w.attempts.length], [['prefix-not-usable'], [2], 1]);
+  let n = 0;
+  const many = setup({ 'state.read-keys/default': (a: { params: { prefix: string } }) => page([{ name: `${a.params.prefix}${n++}` }], `p${n}`) }, {}, withPrefixes('kv', Array.from({ length: 20 }, (_, i) => `k${i}:`)));
+  assert.deepEqual([(await many.ask('keyMetadata', 'cache')).warnings, many.w.attempts.length], [['listing-incomplete', 'truncated'], 10]);
+  const small = setup({ 'state.read-keys/default': (a: { params: { prefix: string } }) => page([{ name: `${a.params.prefix}x` }]) }, {}, withPrefixes('kv', Array.from({ length: 10 }, (_, i) => `k${i}:`)));
+  const all = await small.ask('keyMetadata', 'cache');
+  assert.deepEqual([all.status, data<Listing>(all).items.length], ['ok', 10]);
+});
+
+test('what cannot be asked is refused without a call: another jurisdiction, another migration table', async () => {
+  const eu = setup({}, {}, withPrefixes('r2', ['public/'], 'eu/app-assets'));
+  const r = await eu.ask('objectHeaders', 'assets');
+  assert.deepEqual([r.status, r.warnings, eu.w.attempts.length], ['unavailable', ['jurisdiction-not-supported'], 0]);
+  const own = setup({}, { worker: { ...WORKER, customMigrations: ['app-preview'] } });
+  const m = await own.ask('migrations', 'database');
+  assert.deepEqual([m.status, m.warnings, own.w.attempts.length], ['unavailable', ['custom-migrations-table'], 0]);
+  assert.equal(data<Listing>(await own.ask('schema', 'database'))['comparison'], 'incomplete');
+});
+
+test('an expiry that makes no sense drops one key, and not the view', async () => {
+  const r = await setup({ 'state.read-keys/default': [{ name: 'flag:a', expiration: 1_767_225_600_000 }, { name: 'flag:b', expiration: 1_767_225_600 }] }).ask('keyMetadata', 'cache');
+  assert.deepEqual([r.status, r.warnings, data<Listing>(r).items.map((i) => i['expiresAt'])], ['partial', ['malformed-item'], ['2026-01-01T00:00:00.000Z']]);
 });
