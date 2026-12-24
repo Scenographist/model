@@ -1,0 +1,25 @@
+{
+  "name": "@scenographist/model",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Local, offline-first engineering intelligence for Scenographist.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18.0 <23"
+  },
+  "packageManager": "npm@10.9.9",
+  "bin": {
+    "sceno-model": "bin/sceno-model.mjs"
+  },
+  "scripts": {
+    "check": "npm run check:types && npm run check:tracked",
+    "check:types": "tsc -p tsconfig.json",
+    "check:tracked": "node bin/run.mjs scripts/check-tracked.ts",
+    "test": "node bin/run-tests.mjs",
+    "cli": "node bin/sceno-model.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.8",
+    "typescript": "5.9.3"
+  }
+}

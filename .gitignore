@@ -1,0 +1,10 @@
+node_modules/
+coverage/
+*.log
+
+# Local scratch and configuration. Never commit private inputs.
+/.scratch/
+/sceno.local.json
+/.env
+/.env.*
+/.worktrees/
