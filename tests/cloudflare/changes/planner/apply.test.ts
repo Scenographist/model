@@ -69,6 +69,32 @@ test('an early objection makes no call, and the same request again only looks', 
   assert.deepEqual([(await applyTool('state.configure', [spec], q, ctx)).status, w.cloud.writes.length], ['ok', 1]);
 });
 
+test('the outcome of a used plan can be asked for after it expired, and only that', async () => {
+  for (const [fault, late, status] of [['delayed', true, 'ok'], ['lost-request', false, 'failed'], ['lost-answer', false, 'ok'], ['reject', false, 'failed']] as const) {
+    const { w, ctx, ask } = setup();
+    w.cloud.faults.push({ fault, ...(late ? { delayMs: 20_000 } : {}) });
+    const q = await ask();
+    await applyTool('state.configure', [spec], q, ctx);
+    w.clock.advance(3_600_000);
+    // Nothing is checked again that only matters for a new write.
+    const r = await applyTool('state.configure', [spec], q, ctx, () => null, async () => 'NOT_REVIEWED');
+    assert.deepEqual([r.status, w.cloud.writes.length, w.ledger.decisions.at(-1)?.code, r.auditId], [status, 1, 'LOOKED', r.auditId], fault);
+    assert.deepEqual(validate(spec.outputSchema, r).errors, []);
+    const reads = w.cloud.reads.length;
+    assert.equal((await applyTool('state.configure', [spec], q, ctx)).status, status);
+    assert.equal(w.cloud.reads.length, reads, 'a closed outcome needs no read');
+    w.ledger.failAt = { at: 'recordDecision', when: 'before', times: 9 };
+    assert.equal((await applyTool('state.configure', [spec], q, ctx)).status, 'unavailable');
+    w.ledger.failAt = null;
+    assert.equal((await applyTool('state.configure', [spec], q, { ...ctx, projectRef: 'ref_project-other-0001' })).status, 'denied', 'another project learns nothing');
+    assert.equal(w.cloud.writes.length, 1);
+  }
+  const { w, ctx, ask } = setup();
+  const q = await ask();
+  w.clock.advance(3_600_000);
+  assert.deepEqual((await applyTool('state.configure', [spec], q, ctx)).warnings, ['plan-expired'], 'a plan that was never used stays expired');
+});
+
 test('the catalogue takes the entry as the planner\'s own operation', () => {
   const known = catalogueOf(compileCatalog([{ schema: FRAGMENT_SCHEMA, domain: 'test', issue: 97, seed: false, extends: [], operations: [spec] }], { ungated: true }));
   assert.deepEqual([known.operation('state.configure/queue', 'development')?.active, known.operation('state.configure/queue', 'development')?.riskFloor], [true, 'D']);
