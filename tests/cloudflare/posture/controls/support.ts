@@ -16,7 +16,7 @@ export const ACCOUNT_GRANTS = ['Account Settings Read', 'Access: Apps and Polici
 
 export const ID = {
   www: hex(0x71), api: hex(0x72), gone: hex(0x73), strangerDns: hex(0x7f), managed: hex(0x81), rate: hex(0x82), custom: hex(0x83), strangerRules: hex(0x8f), cloudflare: hex(0x8a), admin: uuid(0x91), docs: uuid(0x92), strangerApp: uuid(0x9f),
-  create: uuid(0xa1), strangerApi: uuid(0xaf), malware: uuid(0xb1), office: uuid(0xb2), strangerGateway: uuid(0xbf),
+  create: uuid(0xa1), strangerApi: uuid(0xaf), malware: uuid(0xb2), office: uuid(0xb1), strangerGateway: uuid(0xbf),
 };
 const inZone = { account: 'main', zone: 'site' };
 export const SCOPE: AssignedScope = scopeOf({
@@ -61,8 +61,8 @@ export const ANSWERS: Readonly<Record<string, unknown>> = {
 };
 export const POLICIES: Readonly<Record<string, unknown>> = {
   [ID.admin]: [
-    { id: 'p-2', name: CANARY, decision: 'deny', precedence: 2, include: [{ everyone: {} }] },
-    { id: 'p-1', name: CANARY, decision: 'allow', precedence: 1, reusable: true, include: [{ email: { email: `${CANARY}@example.com` } }, { email: { email: `b.${CANARY}@example.com` } }, { okta: { name: CANARY } }], require: [{ geo: { country_code: 'XX' } }], exclude: [{ [CANARY]: {} }] },
+    { id: 'p-a', name: CANARY, decision: 'deny', precedence: 2, include: [{ everyone: {} }] },
+    { id: 'p-b', name: CANARY, decision: 'allow', precedence: 1, reusable: true, include: [{ email: { email: `${CANARY}@example.com` } }, { email: { email: `b.${CANARY}@example.com` } }, { okta: { name: CANARY } }], require: [{ geo: { country_code: 'XX' } }], exclude: [{ [CANARY]: {} }] },
   ],
   [ID.docs]: [{ id: 'p-9', name: CANARY, decision: 'bypass', precedence: 1, include: [{ everyone: {} }] }],
 };

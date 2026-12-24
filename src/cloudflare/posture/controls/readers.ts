@@ -11,7 +11,7 @@ const ID = /^[A-Za-z0-9_-]{1,64}$/;
 const WORD = /^[A-Za-z0-9_-]{1,64}$/;
 export type Tri = 'yes' | 'no' | 'unknown';
 const tri = (b: boolean | undefined): Tri => (b === undefined ? 'unknown' : b ? 'yes' : 'no');
-const has = (v: unknown, key: string): boolean => isPlainObject(v) && Object.hasOwn(v, key) && v[key] !== null;
+const has = (v: unknown, key: string): boolean => isPlainObject(v) && Object.hasOwn(v, key) && v[key] !== null && v[key] !== undefined;
 /** A word from the list, or undefined when the field is missing, or `other` for a word that is not in the list. */
 const wordAt = (v: unknown, key: string, words: readonly string[]): string | undefined => {
   const w = stringAt(v, key, WORD);
@@ -50,7 +50,7 @@ export const readRulesets = (read: Read, on: On): Promise<Collected<RulesetHead>
   },
 });
 
-export interface Rule { readonly id: string | null; readonly action: string; readonly enabled: Tri; readonly matches: 'all' | 'some' | 'unknown'; /** The ruleset that an `execute` rule runs. */ readonly runs: string | null }
+export interface Rule { readonly id: string | null; readonly action: string; readonly enabled: Tri; readonly matches: 'all' | 'some' | 'unknown'; /** The ruleset it names, which an `execute` rule runs. */ readonly runs: string | null }
 /** The rules of one ruleset. A rule that cannot be read keeps its place, because the order decides what happens. */
 export const readRuleset = async (read: Read, on: On, head: RulesetHead): Promise<Collected<readonly Rule[]>> => read({
   operation: RULESET, place: { ...on, path: { ruleset_id: head.id } }, single: true, items: asOne, identity: () => head.id,
@@ -61,7 +61,7 @@ export const readRuleset = async (read: Read, on: On, head: RulesetHead): Promis
       const action = wordAt(rule, 'action', RULE_ACTIONS) ?? 'unknown';
       return {
         id: stringAt(rule, 'id', ID) ?? null, action, enabled: tri(boolAt(rule, 'enabled')), matches: expression === '' ? 'unknown' : expression === 'true' ? 'all' : 'some',
-        runs: action === 'execute' && isPlainObject(rule) ? stringAt(rule['action_parameters'], 'id', ID) ?? null : null,
+        runs: isPlainObject(rule) ? stringAt(rule['action_parameters'], 'id', ID) ?? null : null,
       };
     });
   },

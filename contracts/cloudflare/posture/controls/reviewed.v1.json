@@ -1,83 +1,83 @@
 [
  {
   "operation": "controls.inspect/access",
-  "digest": "65dfb900259c011d680340ffafc9be5ef3fed79cd42e11e1440a3f576d2214b0",
+  "digest": "44bf12188e17b2244651a4e21818a0fe3fd3b448cb44bc9e280cd2d179dc7e53",
   "risk": {
    "development": "S",
    "preview": "S",
    "production": "S"
   },
-  "reviewedIn": "https://github.com/Scenographist/model/pull/0"
+  "reviewedIn": "https://github.com/Scenographist/model/pull/135"
  },
  {
   "operation": "controls.inspect/apiShield",
-  "digest": "955fd557123bfb7d0b3d13c1e4fc4e412d867cf10f4bb7a33b88a3d26bbe8d64",
+  "digest": "5ef89a79d26b339d2cf418d397056a279736deed4cbbdf9a5b60adebba1ed8cb",
   "risk": {
    "development": "R",
    "preview": "R",
    "production": "R"
   },
-  "reviewedIn": "https://github.com/Scenographist/model/pull/0"
+  "reviewedIn": "https://github.com/Scenographist/model/pull/135"
  },
  {
   "operation": "controls.inspect/dns",
-  "digest": "6bd49f0b0487b7d8c4a554b202b2630b8e1767a2a52d086d263ee362d4f7bde7",
+  "digest": "f56f444afe07f1009b6155cd15a491052f753c6fe6c9608d88ce55e52b70fccf",
   "risk": {
    "development": "R",
    "preview": "R",
    "production": "R"
   },
-  "reviewedIn": "https://github.com/Scenographist/model/pull/0"
+  "reviewedIn": "https://github.com/Scenographist/model/pull/135"
  },
  {
   "operation": "controls.inspect/gateway",
-  "digest": "8c30437a7e76190ffb5178e3353a9c8dc9f87c788dc9af5849b782b612988e92",
+  "digest": "9b2719bf1713f93c47e692e6e13afac9625c3dcd5085a6ec9a1f153a290bc402",
   "risk": {
    "development": "S",
    "preview": "S",
    "production": "S"
   },
-  "reviewedIn": "https://github.com/Scenographist/model/pull/0"
+  "reviewedIn": "https://github.com/Scenographist/model/pull/135"
  },
  {
   "operation": "controls.inspect/tls",
-  "digest": "505833d498aa523467bc9f4f1de43a120082f2be4d491d0d089ca03f3f89c928",
+  "digest": "8ce6e848c1e84f00b3d1d04a443f11c7d8f655accafcb0bc6fd374225b5dde5c",
   "risk": {
    "development": "R",
    "preview": "R",
    "production": "R"
   },
-  "reviewedIn": "https://github.com/Scenographist/model/pull/0"
+  "reviewedIn": "https://github.com/Scenographist/model/pull/135"
  },
  {
   "operation": "controls.inspect/waf",
-  "digest": "4fe332d5901e77ff6c3fcc49f29c24b65fb0f8179147c31e1c92f09bd2a362c3",
+  "digest": "0d7e4517887bca0a00c8e0faff1adc8f22ac8bb9f0d0757fde29ccbefbba7b2a",
   "risk": {
    "development": "S",
    "preview": "S",
    "production": "S"
   },
-  "reviewedIn": "https://github.com/Scenographist/model/pull/0"
+  "reviewedIn": "https://github.com/Scenographist/model/pull/135"
  },
  {
   "operation": "controls.read-access-apps/default",
-  "digest": "b8be6efe1137059beb1851aafaf7b07cef6c2ff297e7751ea58060d0c92f2779",
+  "digest": "dc994037ea7581972d2e4365bf530c801bbc062fb5bdb75072e2d28449804ebf",
   "risk": {
    "development": "S",
    "preview": "S",
    "production": "S"
   },
-  "reviewedIn": "https://github.com/Scenographist/model/pull/0"
+  "reviewedIn": "https://github.com/Scenographist/model/pull/135"
  },
  {
   "operation": "controls.read-access-policies/default",
-  "digest": "9b0c697463b0a2a6e192d3b4bdb08b4994395470e1c5fb80e6297993a06809b6",
+  "digest": "d5fa770ef5406c19fb661b7c42c7976523c321afa2b2c063bdeea3d000f44717",
   "risk": {
    "development": "S",
    "preview": "S",
    "production": "S"
   },
-  "reviewedIn": "https://github.com/Scenographist/model/pull/0"
+  "reviewedIn": "https://github.com/Scenographist/model/pull/135"
  },
  {
   "operation": "controls.read-api-operations/default",
@@ -87,7 +87,7 @@
    "preview": "R",
    "production": "R"
   },
-  "reviewedIn": "https://github.com/Scenographist/model/pull/0"
+  "reviewedIn": "https://github.com/Scenographist/model/pull/135"
  },
  {
   "operation": "controls.read-dns/default",
@@ -97,7 +97,7 @@
    "preview": "R",
    "production": "R"
   },
-  "reviewedIn": "https://github.com/Scenographist/model/pull/0"
+  "reviewedIn": "https://github.com/Scenographist/model/pull/135"
  },
  {
   "operation": "controls.read-gateway-rules/default",
@@ -107,7 +107,7 @@
    "preview": "S",
    "production": "S"
   },
-  "reviewedIn": "https://github.com/Scenographist/model/pull/0"
+  "reviewedIn": "https://github.com/Scenographist/model/pull/135"
  },
  {
   "operation": "controls.read-min-tls-version/default",
@@ -117,7 +117,7 @@
    "preview": "R",
    "production": "R"
   },
-  "reviewedIn": "https://github.com/Scenographist/model/pull/0"
+  "reviewedIn": "https://github.com/Scenographist/model/pull/135"
  },
  {
   "operation": "controls.read-ruleset/default",
@@ -127,7 +127,7 @@
    "preview": "S",
    "production": "S"
   },
-  "reviewedIn": "https://github.com/Scenographist/model/pull/0"
+  "reviewedIn": "https://github.com/Scenographist/model/pull/135"
  },
  {
   "operation": "controls.read-rulesets/default",
@@ -137,7 +137,7 @@
    "preview": "R",
    "production": "R"
   },
-  "reviewedIn": "https://github.com/Scenographist/model/pull/0"
+  "reviewedIn": "https://github.com/Scenographist/model/pull/135"
  },
  {
   "operation": "controls.read-ssl/default",
@@ -147,6 +147,6 @@
    "preview": "R",
    "production": "R"
   },
-  "reviewedIn": "https://github.com/Scenographist/model/pull/0"
+  "reviewedIn": "https://github.com/Scenographist/model/pull/135"
  }
 ]

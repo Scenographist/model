@@ -3,11 +3,11 @@ import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import test from 'node:test';
 import { canonicalJson } from '../../../../src/core/json-schema.ts';
 import { reviewedAs } from '../../../../src/cloudflare/architecture/catalog/index.ts';
-import { CONTROLS, CONTROLS_FRAGMENT, VIEWS } from '../../../../src/cloudflare/posture/controls/index.ts';
-import { provider, setup } from './support.ts';
+import { CONTROLS, VIEWS } from '../../../../src/cloudflare/posture/controls/index.ts';
+import { catalog, provider, setup } from './support.ts';
 
 const ROOT = new URL('../../../../contracts/cloudflare/posture/controls/', import.meta.url);
-const PULL = 'https://github.com/Scenographist/model/pull/0';
+const PULL = 'https://github.com/Scenographist/model/pull/135';
 
 /** These come from the code, so they cannot drift. Set UPDATE_EXAMPLES=1 to rewrite them. */
 async function files(): Promise<Record<string, unknown>> {
@@ -23,7 +23,7 @@ async function files(): Promise<Record<string, unknown>> {
       type: 'object', additionalProperties: false, properties: Object.fromEntries(VIEWS.map((v) => [v, { oneOf: CONTROLS[v] }])),
     },
     'examples.json': { success, 'unknown: API Shield is not there': await hidden.ask('apiShield'), 'refusal: no sensitive grant': await ungranted.ask('access'), 'refusal: a target of somebody else': await setup().ask('dns', `ref_${'0'.repeat(40)}`) },
-    'reviewed.v1.json': CONTROLS_FRAGMENT.operations.map((o) => reviewedAs(o, PULL)).sort((a, b) => (a.operation < b.operation ? -1 : 1)),
+    'reviewed.v1.json': catalog.operations.filter((o) => o.tool.startsWith('controls.')).map((o) => reviewedAs(o, PULL)),
   };
 }
 

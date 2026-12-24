@@ -27,14 +27,12 @@ type Facts = Readonly<Record<string, Json>>;
 const codes = (c: Coverage): string[] => c.reasons.map(codeOf);
 /** The state of something that was looked for in a reading. Only a complete reading can say that it is not there. */
 const missing = (c: Coverage): { state: ControlState; reasons: string[] } =>
-  (c.state === 'complete' && !c.reasons.length ? { state: 'absent', reasons: [] } : { state: 'unknown', reasons: codes(c) });
+  (c.state === 'complete' ? { state: 'absent', reasons: [] } : { state: 'unknown', reasons: codes(c) });
 const sources = (...all: readonly (readonly [string, Coverage])[]): Part[] => all.map(([source, c]) => ({ source, coverage: coverageWord(c.state, c.reasons), reasons: codes(c), observedAt: c.observedAt }));
-/** Several readings of one kind, as good as the worst of them. */
+/** Several readings of one kind. When they differ, together they are partial. */
 const together = (all: readonly Coverage[]): Coverage => {
-  const rank = ['complete', 'partial', 'unavailable', 'disabled', 'inaccessible'];
-  const worst = all.reduce((a, b) => (rank.indexOf(b.state) > rank.indexOf(a.state) ? b : a));
-  const mixed = new Set(all.map((c) => c.state)).size > 1;
-  return { state: mixed ? 'partial' : worst.state, reasons: [...new Set(all.flatMap((c) => c.reasons))].sort(), calls: all.reduce((n, c) => n + c.calls, 0), observedAt: all.map((c) => c.observedAt).sort()[0]! };
+  const state = all.every((c) => c.state === all[0]!.state) ? all[0]!.state : 'partial';
+  return { state, reasons: [...new Set(all.flatMap((c) => c.reasons))].sort(), calls: all.reduce((n, c) => n + c.calls, 0), observedAt: all.map((c) => c.observedAt).sort()[0]! };
 };
 const byText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
@@ -195,8 +193,6 @@ export function createControls({ session, snapshots = new Snapshots(session.opti
       const answered = reads.some((c, i) => failures[i] === null || c.reasons.some((r) => r === 'PROVIDER_DENIED' || r === 'NOT_FOUND'));
       const observedAt = reads.map((c) => c.observedAt);
       if (reads.length && !answered) return { items: [], observedAt, warnings, failure: failures[0]! };
-      // Nothing read under an authority that has ended may be kept.
-      session.check(scope);
       const time = [...observedAt].sort(byText)[0] ?? isoTime(session.options.clock);
       const contentDigest = digestJson({ view, target: p.ref, parts: parts.map(({ observedAt: _at, ...part }) => part), controls });
       const snapshot: ControlSnapshot = {

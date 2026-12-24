@@ -5,7 +5,7 @@
    "requestId": "00000000-0000-4000-8000-0000000000aa",
    "status": "ok",
    "data": {
-    "snapshotRef": "ref_716feaf0952764b1cd33682949f3a484c3619200",
+    "snapshotRef": "ref_642868698abd188d46e972099186f42af9478f17",
     "target": "ref_7e53c5110caada56685397735a2288dd8337b3d5",
     "parts": [
      {
@@ -41,7 +41,7 @@
     ]
    },
    "evidenceRefs": [
-    "ref_bb7dc00b0381e13d6674135aa9bef96b0270e12b"
+    "ref_fb5d1a76c99b187ecc9eaab1ef44be528c28352e"
    ],
    "observedAt": "2026-01-01T00:00:00.000Z",
    "warnings": [],
@@ -52,7 +52,7 @@
    "requestId": "00000000-0000-4000-8000-0000000000aa",
    "status": "ok",
    "data": {
-    "snapshotRef": "ref_4c1d23c50a505b68ad3f13982fce1bfa3c6eb8bb",
+    "snapshotRef": "ref_3526f2b32608eca620fc12911a20f47eb52cba0a",
     "target": "ref_7e53c5110caada56685397735a2288dd8337b3d5",
     "parts": [
      {
@@ -105,7 +105,7 @@
     ]
    },
    "evidenceRefs": [
-    "ref_bb7dc00b0381e13d6674135aa9bef96b0270e12b"
+    "ref_fb5d1a76c99b187ecc9eaab1ef44be528c28352e"
    ],
    "observedAt": "2026-01-01T00:00:00.000Z",
    "warnings": [],
@@ -116,7 +116,7 @@
    "requestId": "00000000-0000-4000-8000-0000000000aa",
    "status": "ok",
    "data": {
-    "snapshotRef": "ref_cb23fb97374f6faa1abf14c60b22ca065b9d9bb2",
+    "snapshotRef": "ref_822f183a95da905e7e0fd746b493fbf0ef8652ce",
     "target": "ref_7e53c5110caada56685397735a2288dd8337b3d5",
     "parts": [
      {
@@ -238,7 +238,7 @@
     ]
    },
    "evidenceRefs": [
-    "ref_bb7dc00b0381e13d6674135aa9bef96b0270e12b"
+    "ref_fb5d1a76c99b187ecc9eaab1ef44be528c28352e"
    ],
    "observedAt": "2026-01-01T00:00:00.000Z",
    "warnings": [],
@@ -249,7 +249,7 @@
    "requestId": "00000000-0000-4000-8000-0000000000aa",
    "status": "ok",
    "data": {
-    "snapshotRef": "ref_997aea03794dd684637e17cf1a6e38ac6022b12c",
+    "snapshotRef": "ref_9e1f1e317403d3142ee195226e588086947c11d8",
     "target": "ref_16f31d86dd4a5982b966ed316e1d5c106f2c07c7",
     "parts": [
      {
@@ -279,7 +279,7 @@
      },
      {
       "type": "access-policy",
-      "ref": "ref_9f073c99a2ee6444abc348b753f2f425aeaaea4a",
+      "ref": "ref_0afdd5e2a6a403cf99df603081d5a6dee819f712",
       "target": "ref_ebafd544f8ce883ea5bde1d67fdb3a00de22a121",
       "state": "observed",
       "reasons": [],
@@ -299,7 +299,7 @@
      },
      {
       "type": "access-policy",
-      "ref": "ref_0d8c8f9da9a95cfcd18db6769bdd640f7d03bb56",
+      "ref": "ref_01c72d2eca21212a98ddb362fea42e5fe72adfa6",
       "target": "ref_ebafd544f8ce883ea5bde1d67fdb3a00de22a121",
       "state": "observed",
       "reasons": [],
@@ -341,7 +341,7 @@
     ]
    },
    "evidenceRefs": [
-    "ref_bb7dc00b0381e13d6674135aa9bef96b0270e12b"
+    "ref_fb5d1a76c99b187ecc9eaab1ef44be528c28352e"
    ],
    "observedAt": "2026-01-01T00:00:00.000Z",
    "warnings": [],
@@ -352,7 +352,7 @@
    "requestId": "00000000-0000-4000-8000-0000000000aa",
    "status": "ok",
    "data": {
-    "snapshotRef": "ref_5813752778c7cab16166ab44838ff40f5479b074",
+    "snapshotRef": "ref_a5085a7e96e8d29b730700ce53328db11a34075a",
     "target": "ref_7e53c5110caada56685397735a2288dd8337b3d5",
     "parts": [
      {
@@ -393,7 +393,7 @@
     ]
    },
    "evidenceRefs": [
-    "ref_bb7dc00b0381e13d6674135aa9bef96b0270e12b"
+    "ref_fb5d1a76c99b187ecc9eaab1ef44be528c28352e"
    ],
    "observedAt": "2026-01-01T00:00:00.000Z",
    "warnings": [],
@@ -404,7 +404,7 @@
    "requestId": "00000000-0000-4000-8000-0000000000aa",
    "status": "ok",
    "data": {
-    "snapshotRef": "ref_b17a39047e90fc54d8cb843c0582ca7f0e737b7d",
+    "snapshotRef": "ref_6a62ec625f1e45bb297d9ea3188d0fa8b9044636",
     "target": "ref_16f31d86dd4a5982b966ed316e1d5c106f2c07c7",
     "parts": [
      {
@@ -425,8 +425,8 @@
     "items": [
      {
       "type": "gateway-rule",
-      "ref": "ref_4f2cfc14fe8a5bbc12f27beea7ab2a356fb33da6",
-      "target": "ref_4f2cfc14fe8a5bbc12f27beea7ab2a356fb33da6",
+      "ref": "ref_6a0ced48be0510fddfbad0374242ffaf2011b7bf",
+      "target": "ref_6a0ced48be0510fddfbad0374242ffaf2011b7bf",
       "alias": "malware",
       "state": "observed",
       "reasons": [],
@@ -442,8 +442,8 @@
      },
      {
       "type": "gateway-rule",
-      "ref": "ref_6a0ced48be0510fddfbad0374242ffaf2011b7bf",
-      "target": "ref_6a0ced48be0510fddfbad0374242ffaf2011b7bf",
+      "ref": "ref_4f2cfc14fe8a5bbc12f27beea7ab2a356fb33da6",
+      "target": "ref_4f2cfc14fe8a5bbc12f27beea7ab2a356fb33da6",
       "alias": "office",
       "state": "observed",
       "reasons": [],
@@ -460,7 +460,7 @@
     ]
    },
    "evidenceRefs": [
-    "ref_bb7dc00b0381e13d6674135aa9bef96b0270e12b"
+    "ref_fb5d1a76c99b187ecc9eaab1ef44be528c28352e"
    ],
    "observedAt": "2026-01-01T00:00:00.000Z",
    "warnings": [],
@@ -472,7 +472,7 @@
   "requestId": "00000000-0000-4000-8000-0000000000aa",
   "status": "partial",
   "data": {
-   "snapshotRef": "ref_df250f09e2663856da949405cf3563cf9433e839",
+   "snapshotRef": "ref_77b91bf2579f89097da6ae774cc9aa06bda7404e",
    "target": "ref_7e53c5110caada56685397735a2288dd8337b3d5",
    "parts": [
     {
@@ -515,7 +515,7 @@
    ]
   },
   "evidenceRefs": [
-   "ref_bb7dc00b0381e13d6674135aa9bef96b0270e12b"
+   "ref_fb5d1a76c99b187ecc9eaab1ef44be528c28352e"
   ],
   "observedAt": "2026-01-01T00:00:00.000Z",
   "warnings": [

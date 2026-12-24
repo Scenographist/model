@@ -30,7 +30,7 @@ export interface Part extends JsonObject { readonly source: string; readonly cov
 const PARTS: Readonly<Record<CoverageState, Part['coverage']>> = { complete: 'complete', partial: 'partial', inaccessible: 'denied', unavailable: 'unavailable', disabled: 'denied' };
 export const coverageWord = (state: CoverageState, reasons: readonly CoverageReason[]): Part['coverage'] =>
   // The provider's own "no" is a missing answer, not a decision made here.
-  (reasons.includes('PROVIDER_DENIED') || reasons.includes('NOT_FOUND') ? 'unavailable' : PARTS[state]);
+  (state !== 'partial' && (reasons.includes('PROVIDER_DENIED') || reasons.includes('NOT_FOUND')) ? 'unavailable' : PARTS[state]);
 
 export interface ControlSnapshot {
   readonly ref: string;
@@ -63,7 +63,6 @@ export class Snapshots {
   }
 
   put(scope: AssignedScope, snapshot: ControlSnapshot): void {
-    this.#kept.delete(snapshot.ref);
     for (const old of this.#kept.keys()) { if (this.#kept.size < this.#max) break; this.#kept.delete(old); }
     this.#kept.set(snapshot.ref, { authority: boundTo(scope), expires: this.#clock.now() + this.#ttlMs, snapshot });
   }

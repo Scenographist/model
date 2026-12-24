@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { compileCatalog, loadFragments, loadReviewed } from '../../../../src/cloudflare/architecture/catalog/index.ts';
 import { type Control, CONTROLS_FRAGMENT, Snapshots, type View, VIEWS } from '../../../../src/cloudflare/posture/controls/index.ts';
-import { ACCOUNT, failure, hex, page, scopeOf, type Script, uuid, ZONE } from '../../inventory/graph/support/fakes.ts';
+import { ACCOUNT, failure, hex, page, REQUEST_ID, scopeOf, type Script, uuid, ZONE } from '../../inventory/graph/support/fakes.ts';
 import { ACCOUNT_GRANTS, ANSWERS, CANARY, catalog, dataOf, exact, ID, line, POLICIES, provider, RULES, SCOPE, setup, without } from './support.ts';
 
 const answer = (operation: string, value: unknown): Script => provider({ [`controls.read-${operation}/default`]: value });
@@ -28,7 +28,7 @@ test('every view makes exactly these calls, all for the assigned zone or account
     assert.equal(r.status, 'ok', view);
     assert.deepEqual(s.calls(), expected[view]);
     const shown = JSON.stringify([r, s.w.audit, s.controls.snapshots.get(SCOPE, dataOf(r).snapshotRef)]);
-    for (const hidden of [CANARY, '192.0.2', 'example', ...Object.values(ID), ZONE, ACCOUNT, 'r-skip', 'r-rate', 'p-1']) assert.ok(!shown.includes(hidden), `${view} shows ${hidden}`);
+    for (const hidden of [CANARY, '192.0.2', 'example', ...Object.values(ID), ZONE, ACCOUNT, 'r-skip', 'r-rate', 'p-a', 'p-b']) assert.ok(!shown.includes(hidden), `${view} shows ${hidden}`);
   }
 });
 
@@ -57,6 +57,7 @@ test('tls: a value that is missing, foreign or unheard of is unknown, and contra
   assert.deepEqual(await tls('NOT_FOUND', 'DENIED'), ['tls-mode unknown not-found -', 'tls-minimum unknown provider-denied -', no]);
   assert.deepEqual(await tls({ id: 'ssl', value: 'off' }, least), ['tls-mode observed contradictory-tls-settings off', 'tls-minimum observed contradictory-tls-settings 1.2', no]);
   assert.deepEqual(await tls({ id: 'ssl', value: 'off' }, { id: 'min_tls_version', value: '1.0' }), ['tls-mode observed off', 'tls-minimum observed 1.0', no]);
+  assert.deepEqual(await tls({ id: 'ssl', value: 'off' }, 'NOT_FOUND'), ['tls-mode observed off', 'tls-minimum unknown not-found -', no]);
   const r = await setup(answer('ssl', { id: 'ssl', value: 'off' })).ask('tls');
   assert.deepEqual([r.status, r.warnings], ['partial', ['contradictory-tls-settings']]);
 });
@@ -83,6 +84,15 @@ test('waf: the order of rules is kept, and each parent policy is resolved or unk
     'waf-rule unknown rule-not-readable 1 unknown unknown unknown', 'waf-rule observed 2 other yes some', 'waf-rule unknown rule-not-readable 3 block unknown all', 'waf-rule unknown rule-not-readable 4 block unknown all',
   ]);
   assert.equal(new Set(rules.map((c) => c.ref)).size, 4);
+  const whole = { id: 'a', action: 'block', enabled: true, expression: 'x' };
+  for (const bad of [{ id: null }, { action: null }, { enabled: null }, { expression: ' ' }]) {
+    const one = await setup(provider({}, { ...RULES, [ID.rate]: { ...RULES[ID.rate], rules: [{ ...whole, ...bad }] } })).items('waf');
+    assert.equal(line(one.at(-1)!), 'waf-rule unknown rule-not-readable', JSON.stringify(bad));
+  }
+  // A ruleset of somebody else is in the list, but may not be resolved.
+  const heads = ANSWERS['controls.read-rulesets/default'] as object[];
+  const theirs = await setup(answer('rulesets', [...heads, { id: ID.strangerRules, kind: 'custom', phase: 'http_request_firewall_managed' }])).items('waf');
+  assert.equal(line(theirs[5]!, 'parent'), 'waf-rule unknown parent-policy-not-visible unknown');
 });
 
 test('waf: a phase is absent only when a complete list shows none, and never protected by what was not seen', async () => {
@@ -131,9 +141,11 @@ test('access: policies in their order, kinds of condition instead of people', as
   const ok = { id: 'a', decision: 'allow', precedence: 1, include: [{ everyone: {} }] };
   assert.deepEqual(await admin([]), ['access-app observed complete -'], 'no policy is a fact');
   for (const bad of ['DENIED', 'NOT_FOUND', 'PROVIDER']) assert.deepEqual(await admin(bad), ['access-app observed policies-not-read unknown -']);
-  assert.deepEqual(await admin([ok, { ...ok, id: 'b' }, { ...ok, id: 'c', precedence: undefined }]),
+  for (const same of [[ok, { ...ok, id: 'b' }, { ...ok, id: 'c', precedence: null }], [{ ...ok, id: 'c', precedence: null }, { ...ok, id: 'b' }, ok]]) assert.deepEqual(await admin(same),
     ['access-app observed complete -', 'access-policy unknown order-ambiguous - 1', 'access-policy unknown order-ambiguous - 2', 'access-policy unknown order-ambiguous - 3']);
-  for (const hidden of [{ include: undefined }, { include: [] }, { include: [{}] }, { include: [{ everyone: {}, email: {} }] }, { include: 'x' }, { require: 7 }, { exclude: [null] }, { decision: 'maybe' }]) {
+  const tied = async (list: unknown) => (await setup(provider({}, RULES, { ...POLICIES, [ID.admin]: list }), without('docs')).items('access')).map((c) => c.ref);
+  assert.deepEqual(await tied([ok, { ...ok, id: 'b' }]), await tied([{ ...ok, id: 'b' }, ok]), 'a tie does not follow the order of the list');
+  for (const hidden of [{ include: null }, { include: [] }, { include: [{}] }, { include: [{ everyone: {}, email: {} }] }, { include: 'x' }, { require: 7 }, { exclude: [null] }, { decision: 'maybe' }]) {
     assert.deepEqual((await admin([{ ...ok, ...hidden }]))[1], 'access-policy unknown policy-not-readable - 1', JSON.stringify(hidden));
   }
   assert.deepEqual(await admin([ok, { decision: 'bypass' }]), ['access-app observed partial -', 'access-policy observed policies-incomplete - 1']);
@@ -157,10 +169,10 @@ test('gateway: rules in order of precedence, conditions by kind only', async () 
   assert.deepEqual((await setup().items('gateway')).map((c) => line(c, ...facts)), ['gateway-rule observed malware 1 block dns traffic', 'gateway-rule observed office 2 allow http identity']);
   const rule = (id: string, more: object) => ({ id, precedence: 5, action: 'block', enabled: true, filters: ['dns'], traffic: 'x', ...more });
   const gateway = async (...rules: object[]) => (await setup(answer('gateway-rules', rules)).items('gateway')).map((c) => line(c, 'alias', 'position'));
-  assert.deepEqual(await gateway(rule(ID.malware, {}), rule(ID.office, {})), ['gateway-rule unknown order-ambiguous malware 1', 'gateway-rule unknown order-ambiguous office 2']);
+  assert.deepEqual(await gateway(rule(ID.malware, {}), rule(ID.office, {})), ['gateway-rule unknown order-ambiguous office 1', 'gateway-rule unknown order-ambiguous malware 2']);
   // Two rules of others with the same number say nothing about ours.
   assert.deepEqual(await gateway(rule(ID.malware, {}), rule(ID.strangerGateway, {})), ['gateway-rule observed malware 1', 'gateway-rule absent office -']);
-  for (const bad of [{ traffic: undefined }, { identity: 7 }, { filters: 'dns' }, { enabled: undefined }]) assert.equal((await gateway(rule(ID.malware, bad), rule(ID.office, { precedence: 9 })))[0], 'gateway-rule unknown rule-not-readable malware 1', JSON.stringify(bad));
+  for (const bad of [{ traffic: null }, { identity: 7 }, { filters: 'dns' }, { enabled: undefined }]) assert.equal((await gateway(rule(ID.malware, bad), rule(ID.office, { precedence: 9 })))[0], 'gateway-rule unknown rule-not-readable malware 1', JSON.stringify(bad));
   assert.deepEqual(await gateway(rule(ID.malware, { precedence: -1 }), rule(ID.office, {})), ['gateway-rule observed office 1', 'gateway-rule unknown malformed-item malware -']);
 });
 
@@ -261,6 +273,38 @@ test('a snapshot holds the whole answer, and its content digest changes only wit
   assert.equal(snapshots.get(SCOPE, later.snapshotRef).contentDigest, kept.contentDigest);
   s.w.answer = provider({}, { ...RULES, [ID.rate]: { ...RULES[ID.rate], rules: [] } });
   assert.notEqual(snapshots.get(SCOPE, dataOf(await s.ask('waf')).snapshotRef).contentDigest, kept.contentDigest);
+});
+
+test('only what is assigned in this very zone and account is looked for', async () => {
+  const other = hex(0x22), second = hex(0xa2);
+  const s = setup(provider(), {
+    ...SCOPE, accounts: [...SCOPE.accounts, { alias: 'second', accountId: second, grants: ACCOUNT_GRANTS }], zones: [...SCOPE.zones, { alias: 'other', zoneId: other, account: 'main', grants: ['DNS Read'] }],
+    resources: [...SCOPE.resources, { alias: 'elsewhere', kind: 'dns-record', account: 'main', zone: 'other', providerId: ID.gone }, { alias: 'far', kind: 'gateway-rule', account: 'second', providerId: ID.strangerGateway }],
+  });
+  assert.deepEqual((await s.items('dns')).map((c) => c['alias']), ['api', 'www']);
+  assert.deepEqual((await s.items('gateway')).map((c) => c['alias']), ['malware', 'office']);
+});
+
+test('a zone that moved to another account is not looked at', async () => {
+  const s = setup((a) => (a.operation === 'inventory.read-zone/default' ? page([{ id: ZONE, account: { id: hex(0xbad) } }]) : provider()(a, new AbortController().signal)), { ...SCOPE, accounts: [{ ...SCOPE.accounts[0]!, grants: [...ACCOUNT_GRANTS, 'Zone Read'] }] });
+  const site = s.ref('site');
+  await s.inventory.call('inventory.list', { v: 1, requestId: REQUEST_ID, target: s.inventory.projectRef(), kind: 'zone' });
+  const before = s.w.attempts.length;
+  assert.equal((await s.ask('dns', site)).status, 'denied');
+  assert.deepEqual([before, s.w.attempts.length], [1, 1]);
+});
+
+test('an answer is as old as its oldest reading, and a source is as good as all of its readings', async () => {
+  const s = setup((a, signal) => { s.w.ports.clock.advance(1000); return provider()(a, signal); });
+  const r = await s.ask('tls');
+  assert.deepEqual([r.observedAt, dataOf(r).parts.map((p) => p.observedAt)], ['2026-01-01T00:00:01.000Z', ['2026-01-01T00:00:01.000Z', '2026-01-01T00:00:02.000Z', '2026-01-01T00:00:02.000Z']]);
+  assert.equal(s.controls.snapshots.get(SCOPE, dataOf(r).snapshotRef).observedAt, r.observedAt);
+  const policies = async (more: Record<string, unknown>) => dataOf(await setup(provider({}, RULES, { ...POLICIES, ...more })).ask('access')).parts[1]!;
+  assert.equal((await policies({ [ID.docs]: 'DENIED' })).coverage, 'partial');
+  assert.equal((await policies({ [ID.docs]: 'PROVIDER', [ID.admin]: 'PROVIDER' })).coverage, 'unavailable');
+  const lost = await setup(provider({ 'controls.read-ssl/default': 'THROTTLED', 'controls.read-min-tls-version/default': 'PROVIDER' })).ask('tls');
+  assert.equal(lost.error?.code, 'THROTTLED', 'the first failure is reported');
+  assert.equal(dataOf(await setup(answer('ssl', 'NOT_FOUND')).ask('tls')).parts[0]!.coverage, 'unavailable');
 });
 
 test('snapshots are bounded in number and time', async () => {
