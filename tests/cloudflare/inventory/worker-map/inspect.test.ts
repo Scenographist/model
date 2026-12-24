@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { compileCatalog, operationId, type Result } from '../../../../src/cloudflare/architecture/catalog/index.ts';
+import { compileCatalog, loadFragments, loadReviewed, operationId, type Result } from '../../../../src/cloudflare/architecture/catalog/index.ts';
 import { type AssignedScope, createInventory, INVENTORY_FRAGMENT, READERS } from '../../../../src/cloudflare/inventory/graph/index.ts';
 import { createWorkerMap, declarationOf, pagesConfig, readPagesProjects, type ReleaseEvidence, WORKER_FRAGMENT, workerConfig, type WorkerMapOptions } from '../../../../src/cloudflare/inventory/worker-map/index.ts';
 import { counter, failure, hex, page, REF_KEY, REQUEST_ID, scopeOf, type Script, uuid, world, ZONE } from '../graph/support/fakes.ts';
@@ -9,7 +9,7 @@ import { counter, failure, hex, page, REF_KEY, REQUEST_ID, scopeOf, type Script,
 const CANARY = 'canary-7f3a-do-not-show';
 const AT = '2026-01-01T00:00:00Z';
 const FRAGMENTS = [INVENTORY_FRAGMENT, WORKER_FRAGMENT];
-const catalog = compileCatalog(FRAGMENTS);
+const catalog = compileCatalog(FRAGMENTS, { ungated: true });
 const OPS = FRAGMENTS.flatMap((f) => f.operations.map(operationId));
 const COMMIT = 'a'.repeat(40);
 const OLD = 'b'.repeat(40);
@@ -68,24 +68,24 @@ const pagesDeployment = (n: number, more: object = {}) => ({
 });
 /** What the provider answers, by operation. A test replaces single entries. */
 const ANSWERS: Readonly<Record<string, unknown>> = {
-  'worker.inspect/settings': { bindings: BINDINGS, compatibility_date: '2026-08-01', annotations: { 'workers/message': CANARY } },
-  'worker.schedules/default': { schedules: [{ cron: '17 * * * *' }] },
-  'worker.queue-names/default': [{ queue_id: QUEUE, queue_name: 'app-production-jobs' }, { queue_id: hex(0x99), queue_name: CANARY }],
+  'worker.read-settings/default': { bindings: BINDINGS, compatibility_date: '2026-08-01', annotations: { 'workers/message': CANARY } },
+  'worker.read-schedules/default': { schedules: [{ cron: '17 * * * *' }] },
+  'worker.read-queue-names/default': [{ queue_id: QUEUE, queue_name: 'app-production-jobs' }, { queue_id: hex(0x99), queue_name: CANARY }],
   'worker.inspect/versions': { items: [2, 1].map((n) => ({ id: version(n), number: n, metadata: { created_on: AT, source: 'wrangler', author_email: `${CANARY}@example.com` } })) },
   'worker.inspect/deployments': { deployments: [
     { id: uuid(0x3002), created_on: '2026-01-02T00:00:00Z', annotations: { 'workers/message': CANARY }, versions: [{ version_id: version(2), percentage: 10 }, { version_id: version(1), percentage: 90 }] },
     { id: uuid(0x3001), created_on: AT, versions: [{ version_id: version(1), percentage: 100 }] },
   ] },
-  'inventory.list/worker': [{ id: 'app-production', tag: 'tag-1', etag: 'e', compatibility_date: '2026-08-01' }, { id: 'stranger', tag: 'tag-2' }],
-  'worker.inspect/builds': [{ build_uuid: uuid(0x4001), status: 'stopped', build_outcome: 'success', created_on: AT, build_trigger_metadata: { commit_hash: COMMIT, commit_message: CANARY, build_token_name: CANARY, environment_variables: { A: CANARY } } }],
-  'worker.inspect/routes': [
+  'inventory.read-worker/default': [{ id: 'app-production', tag: 'tag-1', etag: 'e', compatibility_date: '2026-08-01' }, { id: 'stranger', tag: 'tag-2' }],
+  'worker.read-builds/default': [{ build_uuid: uuid(0x4001), status: 'stopped', build_outcome: 'success', created_on: AT, build_trigger_metadata: { commit_hash: COMMIT, commit_message: CANARY, build_token_name: CANARY, environment_variables: { A: CANARY } } }],
+  'worker.read-domains/default': [
     { id: 'dom-1', hostname: `${CANARY}.example`, service: 'app-production', zone_id: ZONE, enabled: true }, { id: 'dom-2', hostname: 'x', service: 'app-production', zone_id: hex(0xbad) },
     { id: 'dom-3', hostname: 'y', service: 'stranger', zone_id: ZONE },
   ],
-  'worker.routes/default': [{ id: hex(0x51), pattern: `*.${CANARY}.example/api/*`, script: 'app-production' }, { id: hex(0x52), pattern: 'z/*', script: 'stranger' }, { id: hex(0x53), pattern: 'none/*' }],
-  'worker.pages-project/default': { name: 'app', deployment_configs: { production: { services: { API: { service: 'app-production' } }, env_vars: { A: { value: CANARY } } } }, canonical_deployment: pagesDeployment(1) },
+  'worker.read-routes/default': [{ id: hex(0x51), pattern: `*.${CANARY}.example/api/*`, script: 'app-production' }, { id: hex(0x52), pattern: 'z/*', script: 'stranger' }, { id: hex(0x53), pattern: 'none/*' }],
+  'worker.read-pages-project/default': { name: 'app', deployment_configs: { production: { services: { API: { service: 'app-production' } }, env_vars: { A: { value: CANARY } } } }, canonical_deployment: pagesDeployment(1) },
   'worker.inspect/pages': [pagesDeployment(1), pagesDeployment(3, { environment: 'preview' })],
-  'inventory.list/pages-project': [{ name: 'app', deployment_configs: { production: { compatibility_date: '2026-08-01', services: { API: { service: 'app-production' } } } } }],
+  'inventory.read-pages-project/default': [{ name: 'app', deployment_configs: { production: { compatibility_date: '2026-08-01', services: { API: { service: 'app-production' } } } } }],
 };
 const provider = (more: Readonly<Record<string, unknown>> = {}): Script => ({ operation }) => {
   const answer = { ...ANSWERS, ...more }[operation];
@@ -116,7 +116,7 @@ test('settings are compared with the named environment, and no value or private 
   assert.deepEqual(d.others, [{ type: 'plain_text', count: 1 }, { type: 'secret_text', count: 2 }]);
   assert.deepEqual(d.findings, [{ code: 'not-inherited', binding: 'AI' }]);
   assert.deepEqual([d.crons, d.cronState], [['17 * * * *'], 'matched']);
-  assert.deepEqual(calls(), ['worker.inspect/settings', 'worker.schedules/default', 'worker.queue-names/default']);
+  assert.deepEqual(calls(), ['worker.read-settings/default', 'worker.read-schedules/default', 'worker.read-queue-names/default']);
   for (const hidden of [CANARY, 'CANARY', 'OTHER', DB, QUEUE]) assert.ok(!JSON.stringify([r, w.audit]).includes(hidden), hidden);
   // The graph now shows the same edges.
   const db = await inventory.call('inventory.get', { v: 1, requestId: REQUEST_ID, target: ref('database') });
@@ -125,11 +125,11 @@ test('settings are compared with the named environment, and no value or private 
 
 test('drift in bindings: missing, wrong target, wrong type, added, outside the scope', async () => {
   const { ask } = setup({
-    'worker.inspect/settings': { compatibility_date: '2025-01-01', bindings: [
+    'worker.read-settings/default': { compatibility_date: '2025-01-01', bindings: [
       { type: 'd1', name: 'DB', database_id: uuid(0xbad) }, { type: 'kv_namespace', name: 'BUCKET', namespace_id: hex(1) }, { type: 'queue', name: 'JOBS', queue_name: 'somebody-elses' },
       { type: 'ai', name: 'AI' }, { type: 'version_metadata', name: 'META' },
     ] },
-    'worker.schedules/default': { schedules: [{ cron: '* * * * *' }] },
+    'worker.read-schedules/default': { schedules: [{ cron: '* * * * *' }] },
   });
   const d = (await ask('settings')).data as SettingsData;
   assert.deepEqual(d.bindings.map((b) => `${b.name} ${b.state} ${b.targetState}`), [
@@ -144,17 +144,17 @@ test('drift in bindings: missing, wrong target, wrong type, added, outside the s
 });
 
 test('what was not seen is unknown, and never absent', async () => {
-  const unreadable = await setup({ 'worker.inspect/settings': { bindings: [{ type: 'd1', name: 'DB', database_id: DB }, { type: 7 }] } }).ask('settings');
+  const unreadable = await setup({ 'worker.read-settings/default': { bindings: [{ type: 'd1', name: 'DB', database_id: DB }, { type: 7 }] } }).ask('settings');
   assert.deepEqual([unreadable.status, unreadable.warnings], ['partial', ['binding-not-readable']]);
   assert.deepEqual((unreadable.data as SettingsData).bindings.map((b) => `${b.name} ${b.state}`), ['BUCKET unknown', 'DB matched', 'JOBS unknown', 'META unknown', 'ROOM unknown']);
-  const noQueues = await setup({ 'worker.queue-names/default': 'DENIED', 'worker.schedules/default': 'UNAVAILABLE' }).ask('settings');
+  const noQueues = await setup({ 'worker.read-queue-names/default': 'DENIED', 'worker.read-schedules/default': 'UNAVAILABLE' }).ask('settings');
   assert.deepEqual([noQueues.status, noQueues.warnings], ['partial', ['provider-denied', 'provider-failed']]);
   const d = noQueues.data as SettingsData;
   assert.deepEqual([d.cronState, d.bindings.find((b) => b.name === 'JOBS')!.state], ['unknown', 'unknown']);
 });
 
 test('a Worker that is gone is absent in the graph', async () => {
-  const { ask, inventory, ref } = setup({ 'worker.inspect/settings': 'NOT_FOUND' });
+  const { ask, inventory, ref } = setup({ 'worker.read-settings/default': 'NOT_FOUND' });
   const r = await ask('settings');
   assert.deepEqual([r.status, r.warnings], ['failed', ['not-found']]);
   assert.equal([...inventory.graph().nodes.values()].find((n) => inventory.session.refOf(n.key) === ref('api'))!.state, 'absent');
@@ -194,21 +194,21 @@ test('builds are found through the immutable tag, and a missing history is unkno
   const { ask, w, calls } = setup();
   const r = await ask('builds');
   assert.deepEqual(items(r).map((b) => [b['status'], b['outcome'], b['commit']]), [['stopped', 'success', COMMIT]]);
-  assert.deepEqual([calls(), w.attempts[1]!.scope.path], [['inventory.list/worker', 'worker.inspect/builds'], { external_script_id: 'tag-1' }]);
+  assert.deepEqual([calls(), w.attempts[1]!.scope.path], [['inventory.read-worker/default', 'worker.read-builds/default'], { external_script_id: 'tag-1' }]);
   assert.ok(!JSON.stringify([r, w.audit]).includes(CANARY));
-  const none = await setup({ 'worker.inspect/builds': [] }).ask('builds');
+  const none = await setup({ 'worker.read-builds/default': [] }).ask('builds');
   assert.deepEqual([none.status, none.warnings, items(none)], ['partial', ['no-build-history'], []]);
-  const hidden = await setup({ 'worker.inspect/builds': 'DENIED' }).ask('builds');
+  const hidden = await setup({ 'worker.read-builds/default': 'DENIED' }).ask('builds');
   assert.deepEqual([hidden.status, hidden.error, hidden.warnings], ['unavailable', { code: 'UNAVAILABLE', retryable: true }, ['provider-denied']]);
 });
 
 test('routes and domains: assigned zones only, and no host name', async () => {
   const { ask, ref, w } = setup();
   const r = await ask('routes');
-  assert.deepEqual(items(r).map((x) => [x['kind'], x['zone'], x['path'], x['wildcardHost'], x['enabled']]), [['domain', ref('site'), undefined, false, true], ['route', ref('site'), '/api/*', true, undefined]]);
+  assert.deepEqual(items(r).map((x) => [x['kind'], x['zoneRef'], x['path'], x['wildcardHost'], x['enabled']]), [['domain', ref('site'), undefined, false, true], ['route', ref('site'), '/api/*', true, undefined]]);
   assert.ok(!JSON.stringify([r, w.audit]).includes(CANARY));
-  assert.deepEqual(w.attempts.map((a) => [a.operation, a.params, a.scope.zoneId]), [['worker.inspect/routes', { service: 'app-production', pageSize: 100 }, undefined], ['worker.routes/default', {}, ZONE]]);
-  const half = await setup({ 'worker.routes/default': 'DENIED' }).ask('routes');
+  assert.deepEqual(w.attempts.map((a) => [a.operation, a.params, a.scope.zoneId]), [['worker.read-domains/default', { service: 'app-production', pageSize: 100 }, undefined], ['worker.read-routes/default', {}, ZONE]]);
+  const half = await setup({ 'worker.read-routes/default': 'DENIED' }).ask('routes');
   assert.deepEqual([half.status, half.warnings, items(half).length], ['partial', ['provider-denied'], 1]);
 });
 
@@ -241,11 +241,11 @@ test('a release pair is compatible only with evidence about every version that s
   assert.deepEqual(await release([FRONT, ...BOTH.slice(1).map((e) => ({ ...e, revision: OLD }))]), ['compatible', 'mixed-traffic revisions-differ', '10 compatible, 90 compatible', 'ok']);
   const newer = { 'worker.inspect/pages': [pagesDeployment(2), pagesDeployment(1)] };
   assert.deepEqual((await release(BOTH, newer)).slice(0, 2), ['compatible', 'mixed-traffic stale-frontend']);
-  const services = (s: object) => ({ 'worker.pages-project/default': { name: 'app', deployment_configs: { production: { services: s } }, canonical_deployment: pagesDeployment(1) } });
+  const services = (s: object) => ({ 'worker.read-pages-project/default': { name: 'app', deployment_configs: { production: { services: s } }, canonical_deployment: pagesDeployment(1) } });
   assert.deepEqual((await release(BOTH, services({}))).slice(0, 2), ['incompatible', 'mixed-traffic service-binding-absent']);
   assert.deepEqual((await release(BOTH, services({ API: { service: 'app-preview' } }))).slice(0, 2), ['incompatible', 'mixed-traffic service-binding-other-worker']);
-  assert.deepEqual(await release(BOTH, { 'worker.inspect/builds': 'DENIED', 'worker.inspect/deployments': 'UNAVAILABLE' }), ['unknown', 'api-not-observed build-history-unknown', '', 'partial']);
-  assert.deepEqual((await release(BOTH, { 'worker.pages-project/default': 'DENIED' })).slice(0, 2), ['unknown', 'attribution-unknown frontend-not-observed mixed-traffic service-binding-unknown']);
+  assert.deepEqual(await release(BOTH, { 'worker.read-builds/default': 'DENIED', 'worker.inspect/deployments': 'UNAVAILABLE' }), ['unknown', 'api-not-observed build-history-unknown', '', 'partial']);
+  assert.deepEqual((await release(BOTH, { 'worker.read-pages-project/default': 'DENIED' })).slice(0, 2), ['unknown', 'attribution-unknown frontend-not-observed mixed-traffic service-binding-unknown']);
 });
 
 test('a version without traffic is listed, and does not decide', async () => {
@@ -309,6 +309,13 @@ test('Pages projects join the inventory, with the service binding as an edge', a
   const r = await inventory.call('inventory.list', { v: 1, requestId: REQUEST_ID, target: inventory.projectRef(), kind: 'pages-project' });
   const [front] = items(r);
   assert.deepEqual([front!['nameAlias'], front!['state'], front!['relations']], ['front', 'matched', [ref('api')]]);
+});
+
+test('the operations are recorded, so the shared catalogue offers every view', async () => {
+  const shared = compileCatalog(await loadFragments(), { reviewed: loadReviewed() });
+  const own = WORKER_FRAGMENT.operations.map(operationId);
+  assert.deepEqual(shared.unavailable.filter((u) => own.includes(u.operation)), []);
+  assert.deepEqual(shared.operations.filter((o) => o.tool === 'worker.inspect').map((o) => o.variant).sort(), ['builds', 'deployments', 'pages', 'release', 'routes', 'settings', 'sourceDigest', 'versions']);
 });
 
 test('the published examples are what the tool answers', async () => {

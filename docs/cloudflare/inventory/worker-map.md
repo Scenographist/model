@@ -140,8 +140,8 @@ a refusal. A test compares them with what the tool answers.
   an unassigned zone is not reported at all.
 - The parser reads the part of TOML that Wrangler files use. It refuses dates,
   multi-line strings and other forms instead of guessing.
-- The catalogue fragment is in `operations.ts`, not `fragment.ts`, because the
-  tests of #73 expect only its seeds in the tree.
+- `reviewed.v1.json` holds the records that the catalogue asks for. They take
+  effect when the pull request is reviewed and merged, and prove nothing before.
 
 ## Roll back
 

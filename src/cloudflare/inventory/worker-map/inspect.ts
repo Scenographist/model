@@ -159,7 +159,7 @@ export function createWorkerMap({ session, worker, pages, evidence = () => [], a
         const parts = await readRoutes(s);
         const zoneOf = new Map<Child, string>(parts.flatMap((p) => p.items.map((r) => [r, r.zone] as const)));
         const zones = new Map([...session.graph(scope).nodes.values()].filter((n) => n.kind === 'zone').map((n) => [n.alias, session.refOf(n.key)]));
-        return list(s, parts, (c) => ({ zone: zones.get(zoneOf.get(c)!)! }));
+        return list(s, parts, (c) => ({ zoneRef: zones.get(zoneOf.get(c)!)! }));
       });
       case 'pages': return page(async () => list(s, [{ kind: 'pages-deployment', ...await readPagesDeployments(s, scope.environment) }]));
       case 'sourceDigest': {

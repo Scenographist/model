@@ -7,9 +7,9 @@ import { Refusal } from '../../../core/refusal.ts';
 import type { Environment, ResourceKind } from '../../architecture/catalog/index.ts';
 import {
   type AssignedResource, type AssignedScope, asArray, asOne, boolAt, type Collected, countAt, type Coverage, heldIn, HEX32, nodeId, type Observation, type ObservedEdge, type ObservedNode, type Read,
-  type Reader, SKIP, stringAt, timeAt, WORKER_LIST,
+  type Reader, SKIP, stringAt, timeAt, WORKERS,
 } from '../graph/index.ts';
-import { BUILDS, DEPLOYMENTS, PAGES, PAGES_LIST, PAGES_PROJECT, QUEUE_NAMES, ROUTES, ROUTING, SCHEDULES, SETTINGS, SOURCE, VERSIONS } from './operations.ts';
+import { BUILDS_READ, DEPLOYMENTS, DOMAINS, PAGES, PAGES_PROJECT, PAGES_PROJECTS, QUEUE_NAMES, ROUTES, SCHEDULES, SETTINGS_READ, SOURCE, VERSIONS } from './operations.ts';
 import { type SourceSummary, summarizeSource } from './source.ts';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -73,7 +73,7 @@ export interface Settings {
 export async function readSettings(s: Subject): Promise<Settings | { readonly coverage: Coverage; readonly gone?: Observation }> {
   const { scope, read, on } = s;
   const { items: [found], coverage } = await read({
-    operation: SETTINGS, place: script(s), items: asOne, single: true, identity: () => 'settings',
+    operation: SETTINGS_READ, place: script(s), items: asOne, single: true, identity: () => 'settings',
     project: (item) => {
       const all = at(item, 'bindings');
       const bindings = Array.isArray(all) ? all.map(binding) : [null];
@@ -178,13 +178,13 @@ export interface Build extends Child { readonly commit: string | undefined; read
 export async function readBuilds(s: Subject): Promise<Children<Build>> {
   // Builds belong to the Worker's immutable tag, which only its own listing shows.
   const tags = await s.read({
-    operation: WORKER_LIST, place: { account: s.on.account }, items: asArray, identity: (t: string) => t,
+    operation: WORKERS.read, place: { account: s.on.account }, items: asArray, identity: (t: string) => t,
     project: (item) => (at(item, 'id') === s.on.providerId ? stringAt(item, 'tag', /^[A-Za-z0-9_-]{1,64}$/) ?? null : SKIP),
   });
   const [tag] = tags.items;
   if (tag === undefined) return children(s, 'worker-build', { items: [], coverage: tags.coverage.state === 'complete' ? { ...tags.coverage, state: 'unavailable', reasons: ['NOT_FOUND'] } : tags.coverage });
   return children(s, 'worker-build', await s.read({
-    operation: BUILDS, place: { account: s.on.account, path: { external_script_id: tag } }, items: asArray, identity: idOf,
+    operation: BUILDS_READ, place: { account: s.on.account, path: { external_script_id: tag } }, items: asArray, identity: idOf,
     project: (item): Build | null => {
       const [id, status] = [stringAt(item, 'build_uuid', UUID), word(item, 'status')];
       if (id === undefined || status === undefined) return null;
@@ -214,7 +214,7 @@ export async function readRoutes(s: Subject): Promise<readonly Routes[]> {
     ({ id, zone, extra, node: { kind, providerId: id, facts: {}, within: within(s) }, edges: [{ kind: 'routesTo', from: { kind, providerId: id }, to: worker }] });
   const zones = scope.zones.filter((z) => z.account === on.account);
   const domains = await read({
-    operation: ROUTING, place: { account: on.account }, params: { service: on.providerId }, items: asArray, identity: idOf,
+    operation: DOMAINS, place: { account: on.account }, params: { service: on.providerId }, items: asArray, identity: idOf,
     project: (item): Route | null | typeof SKIP => {
       const zone = zones.find((z) => z.zoneId === at(item, 'zone_id'));
       if (!zone || at(item, 'service') !== on.providerId) return SKIP;
@@ -294,7 +294,7 @@ export const readPagesProjects: Reader = async ({ scope, read }) => {
     const held = heldIn(scope, account, 'pages-project');
     if (!held.size) continue;
     const { items, coverage } = await read({
-      operation: PAGES_LIST, place: { account }, items: asArray, identity: (i: { node: ObservedNode }) => nodeId(i.node),
+      operation: PAGES_PROJECTS.read, place: { account }, items: asArray, identity: (i: { node: ObservedNode }) => nodeId(i.node),
       project: (item): { node: ObservedNode; services: [string, string][] | null } | null | typeof SKIP => {
         const name = at(item, 'name');
         if (typeof name !== 'string' || !held.has(name)) return SKIP;
