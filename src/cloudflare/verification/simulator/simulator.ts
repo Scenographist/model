@@ -25,6 +25,8 @@ export interface SimulatorOptions extends WorldOptions {
   readonly operations?: readonly RegisteredOperation[];
   /** Calls that one credential may make in a window. No limit when left out. */
   readonly rateLimit?: { readonly calls: number; readonly windowSeconds: number };
+  /** What the provider calls the hash of an uploaded script. The real rule is not published, so by default it is a value that nobody can work out. */
+  readonly etagOf?: (upload: Readonly<Data>) => string;
   /** How long an answer takes. The seed picks a value between the two. */
   readonly latencyMs?: readonly [number, number];
 }
@@ -292,7 +294,23 @@ export class Simulator {
     const all = this.resources(), kind = route.kind as Kind, at = new Date(this.clock.now()).toISOString(), zone = params['zone_id'], accountId = params['account_id'] ?? all.find((r) => r.id === zone)!.accountId;
     const label = kind === 'kv' ? 'title' : kind === 'queue' ? 'queue_name' : 'name', name = body[label], siblings = all.filter((r) => r.kind === kind && (parent ? r.parent === parent.id : zone ? r.zoneId === zone : r.accountId === accountId));
     let data: Data = { ...body };
-    if (kind === 'version') data = { number: 1 + Math.max(0, ...siblings.map((r) => Number(r.data['number']))), metadata: { created_on: at, source: 'api' }, annotations: object(body['annotations']) };
+    if (kind === 'version') {
+      const number = 1 + Math.max(0, ...siblings.map((r) => Number(r.data['number']))), upload = object(body['metadata']);
+      data = { number, metadata: { created_on: at, source: 'api' }, annotations: object(upload['annotations'] ?? body['annotations']) };
+      // The upload form in words: what the version runs and is bound to. Without it only the version itself is kept.
+      if (body['metadata'] !== undefined) {
+        const modules = Array.isArray(body['modules']) ? body['modules'].map(object) : [], names = (Array.isArray(upload['bindings']) ? upload['bindings'] : []).map(object);
+        if (!modules.some((m) => m['name'] === upload['main_module'])) return fail(400, 10021, 'The main module is missing');
+        if (typeof upload['compatibility_date'] !== 'string') return fail(400, 10021, 'compatibility_date is required');
+        const last = object(siblings.at(-1)?.data['resources'] ?? parent!.data), keep = Array.isArray(upload['keep_bindings']) ? upload['keep_bindings'] : [], runtime = object(last['script_runtime']);
+        const kept = (Array.isArray(last['bindings']) ? last['bindings'] : []).map(object).filter((b) => keep.includes(b['type']!) && !names.some((n) => n['name'] === b['name']));
+        const flags = Array.isArray(upload['compatibility_flags']) ? upload['compatibility_flags'] : [];
+        data['resources'] = {
+          bindings: [...names, ...kept], script: { etag: this.#options.etagOf?.(body) ?? sha256(`${this.seed}:etag:${digestJson(body['modules'] ?? null)}`), handlers: ['fetch'], last_deployed_from: 'api' },
+          script_runtime: { compatibility_date: upload['compatibility_date'], usage_model: 'standard', ...(flags.length ? { compatibility_flags: flags } : {}), ...(runtime['migration_tag'] === undefined ? {} : { migration_tag: runtime['migration_tag'] }) },
+        };
+      }
+    }
     else if (kind === 'deployment') {
       const versions = Array.isArray(body['versions']) ? body['versions'].map(object) : [];
       if (body['strategy'] !== 'percentage' || !versions.length || versions.reduce((s, v) => s + Number(v['percentage']), 0) !== 100) return fail(400, 10021, 'The percentages must add up to 100');
@@ -348,7 +366,8 @@ export class Simulator {
     const { tables: _t, migrations: _m, schema_revision: _s, bindings, ...data } = r.data as Data;
     switch (r.kind) {
       case 'worker': return route.action === 'list' ? { id: String(data['name']), tag: r.id, etag: data['etag']!, created_on: data['created_on']!, modified_on: data['modified_on']!, compatibility_date: data['compatibility_date']! } : { bindings: bindings ?? [], compatibility_date: data['compatibility_date']!, observability: data['observability']! };
-      case 'version': return { id: r.id, ...data, ...(route.action === 'get' ? { resources: { bindings: this.#store.get(r.parent!)?.resource?.data['bindings'] ?? [] } } : {}) };
+      case 'version': if (data['resources'] !== undefined) { const { resources, ...head } = data; return { id: r.id, ...head, ...(route.action === 'list' ? {} : { resources }) }; }
+        return { id: r.id, ...data, ...(route.action === 'get' ? { resources: { bindings: this.#store.get(r.parent!)?.resource?.data['bindings'] ?? [] } } : {}) };
       case 'pages': {
         // The canonical deployment is the production one. A project with previews only has none.
         const all = this.#seen().filter((d) => d.kind === 'pages-deployment' && d.parent === r.id).reverse(), shown = (d: Resource | undefined): Json => (d ? { id: d.id, ...d.data } : null);
