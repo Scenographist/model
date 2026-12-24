@@ -106,11 +106,13 @@ export interface TrustedSession {
 export interface SessionPort {
   /** The same object as long as the session lives. null once it is revoked. */
   current(): TrustedSession | null;
+  /** Calls back when the session is revoked. Returns a function that stops it. */
+  onChange?(fn: () => void): () => void;
 }
 
 export type Decision = { readonly effect: 'allow' | 'deny' | 'needs-approval'; /** For the audit record only. */ readonly reason: string };
 /** The exact action that is asked for. */
-export interface Action { readonly tool: string; readonly variant: string; readonly risk: Risk; readonly target: string; readonly inputDigest: string }
+export interface Action { readonly tool: string; readonly variant: string; readonly risk: Risk; readonly target: string; /** Every other handle in the input, such as a plan. Policy must refuse one of another project. */ readonly refs: readonly string[]; readonly inputDigest: string }
 export interface PolicyPort {
   /** Changes with every grant, scope or revocation. */
   epoch(session: TrustedSession): string;
