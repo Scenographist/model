@@ -8104,6 +8104,54 @@
     "PUT /accounts/{account}/workers/scripts/{worker.name}/secrets"
    ],
    "data": null
+  },
+  "release.promote/traffic": {
+   "why": "#99: one changing call. Checked in recoveries.ts, since no composed broker offers the release",
+   "target": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "wrongTarget": {
+    "kind": "d1",
+    "id": "{d1}"
+   },
+   "input": {},
+   "writes": [
+    "POST /accounts/{account}/workers/scripts/{worker.name}/deployments"
+   ],
+   "data": null
+  },
+  "worker.rollback/default": {
+   "why": "#99: one changing call. Checked in recoveries.ts, since no composed broker offers the release",
+   "target": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "wrongTarget": {
+    "kind": "d1",
+    "id": "{d1}"
+   },
+   "input": {},
+   "writes": [
+    "POST /accounts/{account}/workers/scripts/{worker.name}/deployments"
+   ],
+   "data": null
+  },
+  "release.promote/pages-rollback": {
+   "why": "#99: one changing call. Checked in recoveries.ts, since no composed broker offers the release",
+   "target": {
+    "kind": "pages",
+    "id": "{pages}"
+   },
+   "wrongTarget": {
+    "kind": "d1",
+    "id": "{d1}"
+   },
+   "input": {},
+   "writes": [
+    "POST /accounts/{account}/pages/projects/{pages.name}/deployments/{pages1}/rollback"
+   ],
+   "data": null
   }
  },
  "internal": {
