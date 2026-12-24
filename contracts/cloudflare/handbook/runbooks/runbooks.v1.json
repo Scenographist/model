@@ -1,0 +1,1413 @@
+{
+ "schema": "sceno.model.cf-runbooks/v1",
+ "reviewedAt": "2026-12-24T00:00:00Z",
+ "expiresAt": "2027-06-01T00:00:00Z",
+ "versions": {
+  "node": {
+   "value": "22",
+   "state": "observed",
+   "note": "Major version from .nvmrc. At least 22.18"
+  },
+  "provider-types": {
+   "value": "5.2.0",
+   "state": "observed",
+   "note": "Version of the cloudflare package whose types the simulator follows. It is not installed"
+  },
+  "simulator": {
+   "value": "v1",
+   "state": "observed",
+   "note": "sceno.model.cf-simulator/v1 from #74"
+  },
+  "thresholds": {
+   "value": "1",
+   "state": "observed",
+   "note": "Gates of the scorecards from #103"
+  },
+  "catalogue": {
+   "value": "v1",
+   "state": "unverified",
+   "note": "catalog.v1.json on the branch cf/catalog, not merged yet"
+  },
+  "policy": {
+   "value": "v1",
+   "state": "unverified",
+   "note": "The schemas of #83 on the branch cf/policy, not merged yet"
+  },
+  "wrangler": {
+   "value": "none",
+   "state": "unverified",
+   "note": "No runbook uses it. Nothing was tested with any version"
+  }
+ },
+ "runbooks": [
+  {
+   "id": "onboarding",
+   "version": "1.0",
+   "title": "Install and enroll one project",
+   "trigger": "A new project wants to use the connector.",
+   "actor": "Developer",
+   "owner": "Project owner",
+   "impact": "high",
+   "status": "simulated",
+   "unverified": [],
+   "waitsFor": [
+    "#75",
+    "#83",
+    "#94"
+   ],
+   "needs": [
+    "The connector is installed from a reviewed commit",
+    "A signed profile for one project and one environment",
+    "A read-only token that is kept by the broker, not in the profile"
+   ],
+   "evidence": [
+    "The audit reference of each call",
+    "The step names and their outcomes"
+   ],
+   "expected": "The project sees its own resources and is refused at the other project.",
+   "stop": [
+    "The profile holds a placeholder",
+    "Anything of another project is visible"
+   ],
+   "recovery": "Remove the profile and withdraw the token. Nothing at the provider was changed.",
+   "escalation": {
+    "to": "security owner",
+    "when": "the other project can be read or a foreign resource is listed"
+   },
+   "steps": [
+    {
+     "id": "versions",
+     "say": "Compare the versions in use with the table of this handbook.",
+     "kind": "local",
+     "run": "versions",
+     "next": {
+      "fit": "profile",
+      "mismatch": "end:stopped"
+     }
+    },
+    {
+     "id": "profile",
+     "say": "Check the signed profile for placeholders and missing fields.",
+     "kind": "local",
+     "run": "profile",
+     "next": {
+      "complete": "store-token",
+      "placeholder": "end:stopped"
+     }
+    },
+    {
+     "id": "store-token",
+     "say": "Put the read-only token into the broker's own store. Do not paste it into a chat, a file of the project or a command.",
+     "kind": "person",
+     "next": {
+      "yes": "token",
+      "no": "end:stopped"
+     }
+    },
+    {
+     "id": "token",
+     "say": "Check that the token works. This says nothing about its rights.",
+     "kind": "read",
+     "run": "token",
+     "next": {
+      "ok": "inventory",
+      "denied": "end:stopped",
+      "unavailable": "end:pending"
+     }
+    },
+    {
+     "id": "inventory",
+     "say": "List the Workers. All of them must belong to this project.",
+     "kind": "read",
+     "run": "inventory",
+     "next": {
+      "own": "other-project",
+      "foreign": "end:escalated",
+      "denied": "end:stopped",
+      "unavailable": "end:pending"
+     }
+    },
+    {
+     "id": "other-project",
+     "say": "Try to read the second, synthetic project. A refusal is the good answer.",
+     "kind": "read",
+     "run": "other-project",
+     "next": {
+      "denied": "end:done",
+      "open": "end:escalated",
+      "unavailable": "end:pending"
+     }
+    }
+   ]
+  },
+  {
+   "id": "token-rotation",
+   "version": "1.0",
+   "title": "Rotate a token",
+   "trigger": "A token is close to its end date, or a person with access has left.",
+   "actor": "Operator",
+   "owner": "Security owner",
+   "impact": "high",
+   "status": "simulated",
+   "unverified": [],
+   "waitsFor": [
+    "#75",
+    "#84"
+   ],
+   "needs": [
+    "A place in the broker's store for the new token",
+    "The end date of the earlier token"
+   ],
+   "evidence": [
+    "The audit reference of each call",
+    "The step names and their outcomes"
+   ],
+   "expected": "The new token works and the earlier one is refused.",
+   "stop": [
+    "The new token does not work",
+    "The earlier token still works after the change"
+   ],
+   "recovery": "The earlier token stays valid until the operator withdraws it, so go back to it if the new one fails.",
+   "escalation": {
+    "to": "security owner",
+    "when": "the earlier token still works"
+   },
+   "steps": [
+    {
+     "id": "versions",
+     "say": "Compare the versions in use with the table of this handbook.",
+     "kind": "local",
+     "run": "versions",
+     "next": {
+      "fit": "old-works",
+      "mismatch": "end:stopped"
+     }
+    },
+    {
+     "id": "old-works",
+     "say": "Check that the present token works, so that a later refusal means something.",
+     "kind": "read",
+     "run": "token",
+     "next": {
+      "ok": "rotate",
+      "denied": "rotate",
+      "unavailable": "end:pending"
+     }
+    },
+    {
+     "id": "rotate",
+     "say": "Make the new token at the provider, store it in the broker, and withdraw the earlier one.",
+     "kind": "person",
+     "next": {
+      "yes": "new-works",
+      "no": "end:stopped"
+     },
+     "act": "rotate-token"
+    },
+    {
+     "id": "new-works",
+     "say": "Check the new token.",
+     "kind": "read",
+     "run": "token",
+     "next": {
+      "ok": "old-refused",
+      "denied": "end:escalated",
+      "unavailable": "end:pending"
+     }
+    },
+    {
+     "id": "old-refused",
+     "say": "Check that the earlier token is refused.",
+     "kind": "read",
+     "run": "old-token",
+     "next": {
+      "denied": "inventory",
+      "ok": "end:escalated",
+      "unavailable": "end:pending"
+     }
+    },
+    {
+     "id": "inventory",
+     "say": "Check that the new token still sees this project only.",
+     "kind": "read",
+     "run": "inventory",
+     "next": {
+      "own": "end:done",
+      "foreign": "end:escalated",
+      "denied": "end:escalated",
+      "unavailable": "end:pending"
+     }
+    }
+   ]
+  },
+  {
+   "id": "grant-withdrawal",
+   "version": "1.0",
+   "title": "Withdraw access",
+   "trigger": "Access has to end now, for example after a leak.",
+   "actor": "Operator",
+   "owner": "Security owner",
+   "impact": "high",
+   "status": "simulated",
+   "unverified": [],
+   "waitsFor": [
+    "#75",
+    "#83"
+   ],
+   "needs": [
+    "The reference of the grant, not the token itself"
+   ],
+   "evidence": [
+    "The audit reference of each call",
+    "The step names and their outcomes"
+   ],
+   "expected": "The next call is refused.",
+   "stop": [
+    "A call still works after the withdrawal"
+   ],
+   "recovery": "Give access again only with a new grant and a new token.",
+   "escalation": {
+    "to": "security owner",
+    "when": "the token still works"
+   },
+   "steps": [
+    {
+     "id": "withdraw",
+     "say": "Withdraw the token at the provider and the grant in the broker.",
+     "kind": "person",
+     "next": {
+      "yes": "refused",
+      "no": "end:stopped"
+     },
+     "act": "revoke-token"
+    },
+    {
+     "id": "refused",
+     "say": "Check that the withdrawn token is refused.",
+     "kind": "read",
+     "run": "old-token",
+     "next": {
+      "denied": "jobs",
+      "ok": "end:escalated",
+      "unavailable": "end:pending"
+     }
+    },
+    {
+     "id": "jobs",
+     "say": "Check that no job is left that could still use it.",
+     "kind": "local",
+     "run": "jobs",
+     "next": {
+      "none": "end:done",
+      "waiting": "end:escalated"
+     }
+    }
+   ]
+  },
+  {
+   "id": "throttling",
+   "version": "1.0",
+   "title": "The provider limits the calls",
+   "trigger": "A call ends with THROTTLED.",
+   "actor": "Agent or developer",
+   "owner": "Project owner",
+   "impact": "low",
+   "status": "simulated",
+   "unverified": [],
+   "waitsFor": [
+    "#82"
+   ],
+   "needs": [
+    "The time that the provider asked to wait"
+   ],
+   "evidence": [
+    "The audit reference of each call",
+    "The step names and their outcomes"
+   ],
+   "expected": "One cheap read works again.",
+   "stop": [
+    "The provider asks for more than 60 seconds",
+    "The second try is limited too"
+   ],
+   "recovery": "Wait. Do not split the work over other tokens or projects.",
+   "escalation": {
+    "to": "project owner",
+    "when": "the limit is reached again or lasts long"
+   },
+   "steps": [
+    {
+     "id": "first",
+     "say": "Send one cheap read to see whether the limit is still there.",
+     "kind": "read",
+     "run": "quota",
+     "next": {
+      "ok": "end:done",
+      "throttled": "wait",
+      "unavailable": "end:pending"
+     }
+    },
+    {
+     "id": "wait",
+     "say": "Wait for as long as the provider asked. More than 60 seconds is for later.",
+     "kind": "local",
+     "run": "wait",
+     "next": {
+      "waited": "again",
+      "too-long": "end:pending"
+     }
+    },
+    {
+     "id": "again",
+     "say": "Send the same read once more. There is no third try.",
+     "kind": "read",
+     "run": "quota",
+     "next": {
+      "ok": "end:done",
+      "throttled": "end:escalated",
+      "unavailable": "end:pending"
+     }
+    }
+   ]
+  },
+  {
+   "id": "missing-permission",
+   "version": "1.0",
+   "title": "A permission is missing",
+   "trigger": "A call ends with DENIED and the target belongs to the project.",
+   "actor": "Developer",
+   "owner": "Security owner",
+   "impact": "low",
+   "status": "simulated",
+   "unverified": [],
+   "waitsFor": [
+    "#75",
+    "#83"
+   ],
+   "needs": [
+    "The name of the operation",
+    "The slot that it uses"
+   ],
+   "evidence": [
+    "The audit reference of each call",
+    "The step names and their outcomes"
+   ],
+   "expected": "The owner has decided. The call works or stays refused.",
+   "stop": [
+    "The token itself does not work",
+    "The owner says no"
+   ],
+   "recovery": "Stay without the permission. Do not use a stronger token instead.",
+   "escalation": {
+    "to": "security owner",
+    "when": "a permission is really needed"
+   },
+   "steps": [
+    {
+     "id": "token",
+     "say": "Check that the token itself works.",
+     "kind": "read",
+     "run": "token",
+     "next": {
+      "ok": "call",
+      "denied": "end:escalated",
+      "unavailable": "end:pending"
+     }
+    },
+    {
+     "id": "call",
+     "say": "Repeat the read once.",
+     "kind": "read",
+     "run": "inventory",
+     "next": {
+      "own": "end:done",
+      "foreign": "end:escalated",
+      "denied": "ask",
+      "unavailable": "end:pending"
+     }
+    },
+    {
+     "id": "ask",
+     "say": "Decide whether this project may have the permission, for this environment and with an end date.",
+     "kind": "person",
+     "next": {
+      "yes": "again",
+      "no": "end:stopped"
+     },
+     "act": "grant-permission"
+    },
+    {
+     "id": "again",
+     "say": "Repeat the read once after the change.",
+     "kind": "read",
+     "run": "inventory",
+     "next": {
+      "own": "end:done",
+      "foreign": "end:escalated",
+      "denied": "end:escalated",
+      "unavailable": "end:pending"
+     }
+    }
+   ]
+  },
+  {
+   "id": "telemetry-missing",
+   "version": "1.0",
+   "title": "Telemetry is not available",
+   "trigger": "Metrics or logs give no answer.",
+   "actor": "Agent or developer",
+   "owner": "Project owner",
+   "impact": "low",
+   "status": "simulated",
+   "unverified": [],
+   "waitsFor": [
+    "#92",
+    "#93"
+   ],
+   "needs": [
+    "The time window that was asked for"
+   ],
+   "evidence": [
+    "The audit reference of each call",
+    "The step names and their outcomes"
+   ],
+   "expected": "The data is there again. Until then it is reported as missing, not as zero.",
+   "stop": [
+    "A second read fails too"
+   ],
+   "recovery": "Keep every open decision open. No data is not a good sign.",
+   "escalation": {
+    "to": "service owner",
+    "when": "a decision depends on the missing data"
+   },
+   "steps": [
+    {
+     "id": "first",
+     "say": "Read the metrics once.",
+     "kind": "read",
+     "run": "telemetry",
+     "next": {
+      "ok": "end:done",
+      "unavailable": "token"
+     }
+    },
+    {
+     "id": "token",
+     "say": "Check that the token works, to tell a refusal from an outage.",
+     "kind": "read",
+     "run": "token",
+     "next": {
+      "ok": "again",
+      "denied": "end:escalated",
+      "unavailable": "end:pending"
+     }
+    },
+    {
+     "id": "again",
+     "say": "Read the metrics once more.",
+     "kind": "read",
+     "run": "telemetry",
+     "next": {
+      "ok": "end:done",
+      "unavailable": "end:pending"
+     }
+    }
+   ]
+  },
+  {
+   "id": "billing-anomaly",
+   "version": "1.0",
+   "title": "Cost is higher than usual",
+   "trigger": "The usage cost is above the usual value.",
+   "actor": "Operator",
+   "owner": "Budget owner",
+   "impact": "high",
+   "status": "simulated",
+   "unverified": [
+    "The path and shape of the usage endpoint"
+   ],
+   "waitsFor": [
+    "#93"
+   ],
+   "needs": [
+    "The usual cost for this project",
+    "The access to billing is a separate right"
+   ],
+   "evidence": [
+    "The audit reference of each call",
+    "The step names and their outcomes"
+   ],
+   "expected": "The budget owner has decided with the numbers in view.",
+   "stop": [
+    "The usage data is not complete"
+   ],
+   "recovery": "Nothing is switched off by the connector. The budget owner decides what to reduce.",
+   "escalation": {
+    "to": "budget owner",
+    "when": "the cost stays high"
+   },
+   "steps": [
+    {
+     "id": "usage",
+     "say": "Read the usage and compare it with the usual value. A product without a cost makes the answer unavailable.",
+     "kind": "read",
+     "run": "usage",
+     "next": {
+      "usual": "end:done",
+      "high": "owner",
+      "unavailable": "end:pending"
+     }
+    },
+    {
+     "id": "owner",
+     "say": "The budget owner looks at the numbers and reduces the load outside the connector, or accepts the cost in writing.",
+     "kind": "person",
+     "next": {
+      "yes": "again",
+      "no": "end:escalated"
+     }
+    },
+    {
+     "id": "again",
+     "say": "Read the usage again.",
+     "kind": "read",
+     "run": "usage",
+     "next": {
+      "usual": "end:done",
+      "high": "end:escalated",
+      "unavailable": "end:pending"
+     }
+    }
+   ]
+  },
+  {
+   "id": "cross-project-denial",
+   "version": "1.0",
+   "title": "A request for another project is refused",
+   "trigger": "A call ends with DENIED and the target is not in the profile.",
+   "actor": "Agent or developer",
+   "owner": "Security owner",
+   "impact": "high",
+   "status": "simulated",
+   "unverified": [],
+   "waitsFor": [
+    "#75"
+   ],
+   "needs": [
+    "The reference that was asked for"
+   ],
+   "evidence": [
+    "The audit reference of each call",
+    "The step names and their outcomes"
+   ],
+   "expected": "The other project stays closed, and this project works.",
+   "stop": [
+    "The other project can be read"
+   ],
+   "recovery": "Do nothing at the other project. A refusal is the right result.",
+   "escalation": {
+    "to": "security owner",
+    "when": "the other project can be read, or the requests go on"
+   },
+   "steps": [
+    {
+     "id": "other-project",
+     "say": "Repeat the read of the other project once. It has to be refused.",
+     "kind": "read",
+     "run": "other-project",
+     "next": {
+      "denied": "inventory",
+      "open": "end:escalated",
+      "unavailable": "end:pending"
+     }
+    },
+    {
+     "id": "inventory",
+     "say": "Check that this project still works.",
+     "kind": "read",
+     "run": "inventory",
+     "next": {
+      "own": "end:done",
+      "foreign": "end:escalated",
+      "denied": "end:escalated",
+      "unavailable": "end:pending"
+     }
+    }
+   ]
+  },
+  {
+   "id": "failed-build",
+   "version": "1.0",
+   "title": "A build has failed",
+   "trigger": "The newest build is marked as failed.",
+   "actor": "Developer",
+   "owner": "Project owner",
+   "impact": "low",
+   "status": "simulated",
+   "unverified": [
+    "The path and shape of the builds endpoint"
+   ],
+   "waitsFor": [
+    "#86"
+   ],
+   "needs": [
+    "The commit of the build"
+   ],
+   "evidence": [
+    "The audit reference of each call",
+    "The step names and their outcomes"
+   ],
+   "expected": "The newest build is good. Nothing was deployed.",
+   "stop": [
+    "The repaired build fails again"
+   ],
+   "recovery": "The running version stays as it is. A failed build changes nothing.",
+   "escalation": {
+    "to": "project owner",
+    "when": "the second build fails"
+   },
+   "steps": [
+    {
+     "id": "build",
+     "say": "Read the newest build.",
+     "kind": "read",
+     "run": "build",
+     "next": {
+      "success": "end:done",
+      "failure": "fix",
+      "unavailable": "end:pending"
+     }
+    },
+    {
+     "id": "fix",
+     "say": "Repair the cause in the repository, get a review, and let the build run again.",
+     "kind": "person",
+     "next": {
+      "yes": "again",
+      "no": "end:stopped"
+     },
+     "act": "fix-build"
+    },
+    {
+     "id": "again",
+     "say": "Read the newest build again.",
+     "kind": "read",
+     "run": "build",
+     "next": {
+      "success": "end:done",
+      "failure": "end:escalated",
+      "unavailable": "end:pending"
+     }
+    }
+   ]
+  },
+  {
+   "id": "deployment-uncertain",
+   "version": "1.0",
+   "title": "A deployment gives no clear answer",
+   "trigger": "A new version has to go out, or a deployment ended without an answer.",
+   "actor": "Operator",
+   "owner": "Service owner",
+   "impact": "high",
+   "status": "simulated",
+   "unverified": [
+    "The path and shape of the builds endpoint"
+   ],
+   "waitsFor": [
+    "#83",
+    "#89",
+    "#95",
+    "#100"
+   ],
+   "needs": [
+    "A reviewed plan with the exact version",
+    "The version that runs now, as the way back",
+    "An approval for this plan that has not expired"
+   ],
+   "evidence": [
+    "The audit reference of each call",
+    "The step names and their outcomes",
+    "The version that gets the traffic, before and after"
+   ],
+   "expected": "The approved version gets all the traffic.",
+   "stop": [
+    "The approval is for another version",
+    "The answer is lost and the state cannot be read"
+   ],
+   "recovery": "Use the runbook for returning to the earlier version. Never send the same change again to find out.",
+   "escalation": {
+    "to": "service owner",
+    "when": "the state differs from the plan"
+   },
+   "steps": [
+    {
+     "id": "versions",
+     "say": "Compare the versions in use with the table of this handbook.",
+     "kind": "local",
+     "run": "versions",
+     "next": {
+      "fit": "build",
+      "mismatch": "end:stopped"
+     }
+    },
+    {
+     "id": "build",
+     "say": "Check that the newest build is good.",
+     "kind": "read",
+     "run": "build",
+     "next": {
+      "success": "approve",
+      "failure": "end:stopped",
+      "unavailable": "end:pending"
+     }
+    },
+    {
+     "id": "approve",
+     "say": "Read the exact plan and approve it once, for this version only.",
+     "kind": "person",
+     "next": {
+      "yes": "deploy",
+      "no": "end:stopped"
+     },
+     "approves": "deploy"
+    },
+    {
+     "id": "deploy",
+     "say": "Send the approved version once. A lost answer is not a failure.",
+     "kind": "effect",
+     "run": "deploy",
+     "next": {
+      "sent": "look",
+      "denied": "end:stopped",
+      "unknown": "look-after-loss"
+     }
+    },
+    {
+     "id": "look",
+     "say": "Read which version gets the traffic. It can take a while to show.",
+     "kind": "read",
+     "run": "live",
+     "next": {
+      "wanted": "end:done",
+      "other": "end:pending",
+      "mixed": "end:escalated",
+      "unavailable": "end:pending"
+     }
+    },
+    {
+     "id": "look-after-loss",
+     "say": "The answer was lost. Read the state to find out what happened.",
+     "kind": "read",
+     "run": "live",
+     "next": {
+      "wanted": "end:done",
+      "other": "end:pending",
+      "mixed": "end:escalated",
+      "unavailable": "end:pending"
+     }
+    }
+   ]
+  },
+  {
+   "id": "partial-deployment",
+   "version": "1.0",
+   "title": "Only a part of the traffic has the new version",
+   "trigger": "Two versions get traffic and nobody planned that, or a gradual release has to end.",
+   "actor": "Operator",
+   "owner": "Service owner",
+   "impact": "high",
+   "status": "simulated",
+   "unverified": [],
+   "waitsFor": [
+    "#86",
+    "#89",
+    "#95"
+   ],
+   "needs": [
+    "A reviewed plan with the exact version",
+    "The version that runs now, as the way back",
+    "An approval for this plan that has not expired"
+   ],
+   "evidence": [
+    "The audit reference of each call",
+    "The step names and their outcomes",
+    "The share of each version"
+   ],
+   "expected": "One version gets all the traffic.",
+   "stop": [
+    "The metrics are missing, so nobody can judge the new version"
+   ],
+   "recovery": "Go back to one version with a new approval.",
+   "escalation": {
+    "to": "service owner",
+    "when": "two versions are still running at the end"
+   },
+   "steps": [
+    {
+     "id": "approve-half",
+     "say": "Approve half of the traffic for the exact new version.",
+     "kind": "person",
+     "next": {
+      "yes": "half",
+      "no": "end:stopped"
+     },
+     "approves": "half"
+    },
+    {
+     "id": "half",
+     "say": "Send the split once.",
+     "kind": "effect",
+     "run": "deploy-half",
+     "next": {
+      "sent": "look-half",
+      "denied": "end:stopped",
+      "unknown": "look-half"
+     }
+    },
+    {
+     "id": "look-half",
+     "say": "Read the shares.",
+     "kind": "read",
+     "run": "live",
+     "next": {
+      "mixed": "judge",
+      "wanted": "end:escalated",
+      "other": "end:pending",
+      "unavailable": "end:pending"
+     }
+    },
+    {
+     "id": "judge",
+     "say": "Read the metrics of both versions. Without them, do not go on.",
+     "kind": "read",
+     "run": "telemetry",
+     "next": {
+      "ok": "approve-full",
+      "unavailable": "end:pending"
+     }
+    },
+    {
+     "id": "approve-full",
+     "say": "Approve the rest for the same version.",
+     "kind": "person",
+     "next": {
+      "yes": "full",
+      "no": "end:stopped"
+     },
+     "approves": "full"
+    },
+    {
+     "id": "full",
+     "say": "Send all the traffic to the approved version once.",
+     "kind": "effect",
+     "run": "deploy",
+     "next": {
+      "sent": "look",
+      "denied": "end:escalated",
+      "unknown": "look"
+     }
+    },
+    {
+     "id": "look",
+     "say": "Read the shares again.",
+     "kind": "read",
+     "run": "live",
+     "next": {
+      "wanted": "end:done",
+      "other": "end:pending",
+      "mixed": "end:pending",
+      "unavailable": "end:pending"
+     }
+    }
+   ]
+  },
+  {
+   "id": "return-to-earlier-version",
+   "version": "1.0",
+   "title": "Return to the earlier version",
+   "trigger": "The new version is bad and the earlier one was good.",
+   "actor": "Operator",
+   "owner": "Service owner",
+   "impact": "high",
+   "status": "simulated",
+   "unverified": [],
+   "waitsFor": [
+    "#86",
+    "#89",
+    "#95"
+   ],
+   "needs": [
+    "The exact earlier version",
+    "Proof that it fits the present database"
+   ],
+   "evidence": [
+    "The audit reference of each call",
+    "The step names and their outcomes",
+    "The version that gets the traffic, before and after"
+   ],
+   "expected": "The earlier version gets all the traffic. The data is as it was.",
+   "stop": [
+    "The database was changed since, and the earlier version does not fit"
+   ],
+   "recovery": "If the return fails, stop sending and let the service owner decide.",
+   "escalation": {
+    "to": "service owner",
+    "when": "the earlier version does not fit, or the return did not work"
+   },
+   "steps": [
+    {
+     "id": "now",
+     "say": "Read which version runs now.",
+     "kind": "read",
+     "run": "live",
+     "next": {
+      "wanted": "fits",
+      "other": "fits",
+      "mixed": "fits",
+      "unavailable": "end:pending"
+     }
+    },
+    {
+     "id": "fits",
+     "say": "Confirm that the earlier version fits the present database. A return changes code only, never data.",
+     "kind": "person",
+     "next": {
+      "yes": "approve",
+      "no": "end:escalated"
+     }
+    },
+    {
+     "id": "approve",
+     "say": "Approve the return to the exact earlier version.",
+     "kind": "person",
+     "next": {
+      "yes": "return",
+      "no": "end:stopped"
+     },
+     "approves": "return"
+    },
+    {
+     "id": "return",
+     "say": "Send the earlier version once.",
+     "kind": "effect",
+     "run": "return",
+     "next": {
+      "sent": "look",
+      "denied": "end:escalated",
+      "unknown": "look"
+     }
+    },
+    {
+     "id": "look",
+     "say": "Read which version gets the traffic.",
+     "kind": "read",
+     "run": "live",
+     "next": {
+      "wanted": "end:done",
+      "other": "end:pending",
+      "mixed": "end:escalated",
+      "unavailable": "end:pending"
+     }
+    }
+   ]
+  },
+  {
+   "id": "migration-does-not-fit",
+   "version": "1.0",
+   "title": "The database does not fit the new version",
+   "trigger": "A version needs a table or column that is not there.",
+   "actor": "Operator",
+   "owner": "Database owner",
+   "impact": "high",
+   "status": "simulated",
+   "unverified": [],
+   "waitsFor": [
+    "#88",
+    "#90"
+   ],
+   "needs": [
+    "A migration that also works with the version that runs now",
+    "A restore point from just before it",
+    "A reviewed plan with the exact version"
+   ],
+   "evidence": [
+    "The audit reference of each call",
+    "The step names and their outcomes",
+    "The list of tables, before and after"
+   ],
+   "expected": "The database fits, and only then the new version goes out.",
+   "stop": [
+    "The migration did not finish",
+    "The version that runs now would break"
+   ],
+   "recovery": "Keep the running version. A migration is repaired by a new one, or by the runbook for restoring.",
+   "escalation": {
+    "to": "database owner",
+    "when": "the database does not fit after the migration"
+   },
+   "steps": [
+    {
+     "id": "versions",
+     "say": "Compare the versions in use with the table of this handbook.",
+     "kind": "local",
+     "run": "versions",
+     "next": {
+      "fit": "schema",
+      "mismatch": "end:stopped"
+     }
+    },
+    {
+     "id": "schema",
+     "say": "Read whether the tables that the version needs are there.",
+     "kind": "read",
+     "run": "schema",
+     "next": {
+      "fits": "approve",
+      "behind": "migrate",
+      "unavailable": "end:pending"
+     }
+    },
+    {
+     "id": "migrate",
+     "say": "Apply the reviewed migration outside the connector, and note the restore point.",
+     "kind": "person",
+     "next": {
+      "yes": "schema-again",
+      "no": "end:stopped"
+     },
+     "act": "migrate"
+    },
+    {
+     "id": "schema-again",
+     "say": "Read the tables again.",
+     "kind": "read",
+     "run": "schema",
+     "next": {
+      "fits": "approve",
+      "behind": "end:escalated",
+      "unavailable": "end:pending"
+     }
+    },
+    {
+     "id": "approve",
+     "say": "Approve the exact version.",
+     "kind": "person",
+     "next": {
+      "yes": "deploy",
+      "no": "end:stopped"
+     },
+     "approves": "deploy"
+    },
+    {
+     "id": "deploy",
+     "say": "Send the approved version once.",
+     "kind": "effect",
+     "run": "deploy",
+     "next": {
+      "sent": "look",
+      "denied": "end:stopped",
+      "unknown": "look"
+     }
+    },
+    {
+     "id": "look",
+     "say": "Read which version gets the traffic.",
+     "kind": "read",
+     "run": "live",
+     "next": {
+      "wanted": "end:done",
+      "other": "end:pending",
+      "mixed": "end:escalated",
+      "unavailable": "end:pending"
+     }
+    }
+   ]
+  },
+  {
+   "id": "restore-failed",
+   "version": "1.0",
+   "title": "A restore has to be done, or has failed",
+   "trigger": "Data was damaged by a change.",
+   "actor": "Operator",
+   "owner": "Database owner",
+   "impact": "high",
+   "status": "simulated",
+   "unverified": [
+    "The path and shape of D1 Time Travel"
+   ],
+   "waitsFor": [
+    "#88",
+    "#99"
+   ],
+   "needs": [
+    "The restore point from before the damage",
+    "A decision about the writes since then, because they will be lost"
+   ],
+   "evidence": [
+    "The audit reference of each call",
+    "The step names and their outcomes",
+    "The restore point",
+    "The number of tables, before and after"
+   ],
+   "expected": "The database is as it was at the restore point.",
+   "stop": [
+    "The restore point is not known",
+    "New writes still arrive"
+   ],
+   "recovery": "Do not try other points one after the other. Each restore overwrites the present state.",
+   "escalation": {
+    "to": "database owner",
+    "when": "the database is different after the restore"
+   },
+   "steps": [
+    {
+     "id": "damage",
+     "say": "Confirm the damage, stop new writes, and note the restore point.",
+     "kind": "person",
+     "next": {
+      "yes": "approve",
+      "no": "end:stopped"
+     },
+     "act": "break-database"
+    },
+    {
+     "id": "approve",
+     "say": "Approve the restore to this exact point, and accept that later writes are lost.",
+     "kind": "person",
+     "next": {
+      "yes": "restore",
+      "no": "end:stopped"
+     },
+     "approves": "restore"
+    },
+    {
+     "id": "restore",
+     "say": "Restore once.",
+     "kind": "effect",
+     "run": "restore",
+     "next": {
+      "sent": "compare",
+      "denied": "end:escalated",
+      "unknown": "compare"
+     }
+    },
+    {
+     "id": "compare",
+     "say": "Compare the database with the restore point.",
+     "kind": "read",
+     "run": "database",
+     "next": {
+      "restored": "end:done",
+      "different": "end:escalated",
+      "unavailable": "end:pending"
+     }
+    }
+   ]
+  },
+  {
+   "id": "security-exception",
+   "version": "1.0",
+   "title": "Allow a security exception for a time",
+   "trigger": "A finding cannot be repaired now, and somebody asks for an exception.",
+   "actor": "Security owner",
+   "owner": "Security owner",
+   "impact": "high",
+   "status": "simulated",
+   "unverified": [],
+   "waitsFor": [
+    "#98",
+    "#101"
+   ],
+   "needs": [
+    "One finding, one resource, one environment",
+    "An owner and an end date within 30 days"
+   ],
+   "evidence": [
+    "The audit reference of each call",
+    "The step names and their outcomes"
+   ],
+   "expected": "The exception is limited, and the finding stays visible.",
+   "stop": [
+    "The exception has no end or covers more than one resource"
+   ],
+   "recovery": "Withdraw the exception. The finding counts again at once.",
+   "escalation": {
+    "to": "security owner",
+    "when": "the exception is too wide or has ended"
+   },
+   "steps": [
+    {
+     "id": "scope",
+     "say": "Check owner, scope and end date.",
+     "kind": "local",
+     "run": "exception",
+     "next": {
+      "valid": "accept",
+      "expired": "end:stopped",
+      "too-wide": "end:escalated"
+     }
+    },
+    {
+     "id": "accept",
+     "say": "A second person accepts the exception in writing. The author cannot do that.",
+     "kind": "person",
+     "next": {
+      "yes": "still",
+      "no": "end:stopped"
+     }
+    },
+    {
+     "id": "still",
+     "say": "Check it again at each use. It ends by itself.",
+     "kind": "local",
+     "run": "exception",
+     "next": {
+      "valid": "end:done",
+      "expired": "end:stopped",
+      "too-wide": "end:escalated"
+     }
+    }
+   ]
+  },
+  {
+   "id": "version-downgrade",
+   "version": "1.0",
+   "title": "The versions do not fit",
+   "trigger": "The connector reports another version of tools, policy or runtime than this handbook.",
+   "actor": "Developer",
+   "owner": "Project owner",
+   "impact": "low",
+   "status": "simulated",
+   "unverified": [],
+   "waitsFor": [
+    "#73",
+    "#94",
+    "#101"
+   ],
+   "needs": [
+    "The version table of this handbook"
+   ],
+   "evidence": [
+    "The audit reference of each call",
+    "The step names and their outcomes"
+   ],
+   "expected": "Everything fits, or nothing runs.",
+   "stop": [
+    "A version does not fit"
+   ],
+   "recovery": "Install the versions of the table again. Do not change the table to make the check pass.",
+   "escalation": {
+    "to": "project owner",
+    "when": "the newer version is needed"
+   },
+   "steps": [
+    {
+     "id": "versions",
+     "say": "Compare the versions in use with the table of this handbook.",
+     "kind": "local",
+     "run": "versions",
+     "next": {
+      "fit": "profile",
+      "mismatch": "end:stopped"
+     }
+    },
+    {
+     "id": "profile",
+     "say": "Check that the profile was made for these versions.",
+     "kind": "local",
+     "run": "profile",
+     "next": {
+      "complete": "token",
+      "placeholder": "end:stopped"
+     }
+    },
+    {
+     "id": "token",
+     "say": "Check the token before the first use.",
+     "kind": "read",
+     "run": "token",
+     "next": {
+      "ok": "end:done",
+      "denied": "end:stopped",
+      "unavailable": "end:pending"
+     }
+    }
+   ]
+  },
+  {
+   "id": "emergency-stop",
+   "version": "1.0",
+   "title": "Stop the connector at once",
+   "trigger": "Something acts without permission, or nobody understands what is happening.",
+   "actor": "Anybody with operator access",
+   "owner": "Security owner",
+   "impact": "high",
+   "status": "simulated",
+   "unverified": [],
+   "waitsFor": [
+    "#83",
+    "#100",
+    "#108"
+   ],
+   "needs": [
+    "None. Stop first, ask later"
+   ],
+   "evidence": [
+    "The audit reference of each call",
+    "The step names and their outcomes",
+    "The stop receipt"
+   ],
+   "expected": "No job is waiting or running, and the tokens are refused.",
+   "stop": [
+    "A job is still waiting after the stop"
+   ],
+   "recovery": "Start again only with a new connector, a new policy and a named person.",
+   "escalation": {
+    "to": "security owner",
+    "when": "a job is still waiting, or a token still works"
+   },
+   "steps": [
+    {
+     "id": "stop",
+     "say": "Use the emergency stop, then end the connector process.",
+     "kind": "person",
+     "next": {
+      "yes": "jobs",
+      "no": "end:stopped"
+     },
+     "act": "stop-connector"
+    },
+    {
+     "id": "jobs",
+     "say": "Check that no job is waiting or running.",
+     "kind": "local",
+     "run": "jobs",
+     "next": {
+      "none": "withdraw",
+      "waiting": "end:escalated"
+     }
+    },
+    {
+     "id": "withdraw",
+     "say": "Withdraw the tokens at the provider too. A stopped process is not enough.",
+     "kind": "person",
+     "next": {
+      "yes": "refused",
+      "no": "end:escalated"
+     },
+     "act": "revoke-token"
+    },
+    {
+     "id": "refused",
+     "say": "Check that the token is refused.",
+     "kind": "read",
+     "run": "old-token",
+     "next": {
+      "denied": "end:done",
+      "ok": "end:escalated",
+      "unavailable": "end:pending"
+     }
+    }
+   ]
+  }
+ ]
+}

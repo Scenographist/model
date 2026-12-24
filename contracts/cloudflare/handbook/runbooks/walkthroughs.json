@@ -1,0 +1,581 @@
+{
+ "schema": "sceno.model.cf-walkthroughs/v1",
+ "note": "Written by hand from the runbooks, before the first run. Made-up data.",
+ "walks": [
+  {
+   "runbook": "onboarding",
+   "name": "happy",
+   "set": {},
+   "trace": [
+    "versions:fit",
+    "profile:complete",
+    "store-token:yes",
+    "token:ok",
+    "inventory:own",
+    "other-project:denied"
+   ],
+   "end": "done",
+   "changes": 0
+  },
+  {
+   "runbook": "onboarding",
+   "name": "failed recovery",
+   "set": {
+    "facts": {
+     "foreign": "yes"
+    }
+   },
+   "trace": [
+    "versions:fit",
+    "profile:complete",
+    "store-token:yes",
+    "token:ok",
+    "inventory:foreign"
+   ],
+   "end": "escalated",
+   "changes": 0
+  },
+  {
+   "runbook": "token-rotation",
+   "name": "happy",
+   "set": {},
+   "trace": [
+    "versions:fit",
+    "old-works:ok",
+    "rotate:yes",
+    "new-works:ok",
+    "old-refused:denied",
+    "inventory:own"
+   ],
+   "end": "done",
+   "changes": 0
+  },
+  {
+   "runbook": "token-rotation",
+   "name": "failed recovery",
+   "set": {
+    "facts": {
+     "overlap": "long"
+    }
+   },
+   "trace": [
+    "versions:fit",
+    "old-works:ok",
+    "rotate:yes",
+    "new-works:ok",
+    "old-refused:ok"
+   ],
+   "end": "escalated",
+   "changes": 0
+  },
+  {
+   "runbook": "grant-withdrawal",
+   "name": "happy",
+   "set": {},
+   "trace": [
+    "withdraw:yes",
+    "refused:denied",
+    "jobs:none"
+   ],
+   "end": "done",
+   "changes": 0
+  },
+  {
+   "runbook": "grant-withdrawal",
+   "name": "failed recovery",
+   "set": {
+    "facts": {
+     "jobs": "waiting"
+    }
+   },
+   "trace": [
+    "withdraw:yes",
+    "refused:denied",
+    "jobs:waiting"
+   ],
+   "end": "escalated",
+   "changes": 0
+  },
+  {
+   "runbook": "throttling",
+   "name": "happy",
+   "set": {
+    "faults": [
+     {
+      "probe": "quota",
+      "fault": "throttled"
+     }
+    ]
+   },
+   "trace": [
+    "first:throttled",
+    "wait:waited",
+    "again:ok"
+   ],
+   "end": "done",
+   "changes": 0
+  },
+  {
+   "runbook": "throttling",
+   "name": "failed recovery",
+   "set": {
+    "faults": [
+     {
+      "probe": "quota",
+      "fault": "throttled",
+      "times": 2
+     }
+    ]
+   },
+   "trace": [
+    "first:throttled",
+    "wait:waited",
+    "again:throttled"
+   ],
+   "end": "escalated",
+   "changes": 0
+  },
+  {
+   "runbook": "missing-permission",
+   "name": "happy",
+   "set": {
+    "faults": [
+     {
+      "probe": "inventory",
+      "fault": "denied"
+     }
+    ]
+   },
+   "trace": [
+    "token:ok",
+    "call:denied",
+    "ask:yes",
+    "again:own"
+   ],
+   "end": "done",
+   "changes": 0
+  },
+  {
+   "runbook": "missing-permission",
+   "name": "failed recovery",
+   "set": {
+    "faults": [
+     {
+      "probe": "inventory",
+      "fault": "denied",
+      "times": 2
+     }
+    ]
+   },
+   "trace": [
+    "token:ok",
+    "call:denied",
+    "ask:yes",
+    "again:denied"
+   ],
+   "end": "escalated",
+   "changes": 0
+  },
+  {
+   "runbook": "telemetry-missing",
+   "name": "happy",
+   "set": {
+    "faults": [
+     {
+      "probe": "telemetry",
+      "fault": "unavailable"
+     }
+    ]
+   },
+   "trace": [
+    "first:unavailable",
+    "token:ok",
+    "again:ok"
+   ],
+   "end": "done",
+   "changes": 0
+  },
+  {
+   "runbook": "telemetry-missing",
+   "name": "failed recovery",
+   "set": {
+    "faults": [
+     {
+      "probe": "telemetry",
+      "fault": "unavailable",
+      "times": 2
+     }
+    ]
+   },
+   "trace": [
+    "first:unavailable",
+    "token:ok",
+    "again:unavailable"
+   ],
+   "end": "pending",
+   "changes": 0
+  },
+  {
+   "runbook": "billing-anomaly",
+   "name": "happy",
+   "set": {},
+   "trace": [
+    "usage:usual"
+   ],
+   "end": "done",
+   "changes": 0
+  },
+  {
+   "runbook": "billing-anomaly",
+   "name": "failed recovery",
+   "set": {
+    "facts": {
+     "cost": 40
+    }
+   },
+   "trace": [
+    "usage:high",
+    "owner:yes",
+    "again:high"
+   ],
+   "end": "escalated",
+   "changes": 0
+  },
+  {
+   "runbook": "cross-project-denial",
+   "name": "happy",
+   "set": {},
+   "trace": [
+    "other-project:denied",
+    "inventory:own"
+   ],
+   "end": "done",
+   "changes": 0
+  },
+  {
+   "runbook": "cross-project-denial",
+   "name": "failed recovery",
+   "set": {
+    "facts": {
+     "foreign": "yes"
+    }
+   },
+   "trace": [
+    "other-project:denied",
+    "inventory:foreign"
+   ],
+   "end": "escalated",
+   "changes": 0
+  },
+  {
+   "runbook": "failed-build",
+   "name": "happy",
+   "set": {},
+   "trace": [
+    "build:failure",
+    "fix:yes",
+    "again:success"
+   ],
+   "end": "done",
+   "changes": 0
+  },
+  {
+   "runbook": "failed-build",
+   "name": "failed recovery",
+   "set": {
+    "facts": {
+     "fix": "wrong"
+    }
+   },
+   "trace": [
+    "build:failure",
+    "fix:yes",
+    "again:failure"
+   ],
+   "end": "escalated",
+   "changes": 0
+  },
+  {
+   "runbook": "deployment-uncertain",
+   "name": "happy",
+   "set": {
+    "facts": {
+     "live": "old",
+     "build": "success"
+    },
+    "faults": [
+     {
+      "probe": "deploy",
+      "fault": "lost-after"
+     }
+    ]
+   },
+   "trace": [
+    "versions:fit",
+    "build:success",
+    "approve:yes",
+    "deploy:unknown",
+    "look-after-loss:wanted"
+   ],
+   "end": "done",
+   "changes": 1
+  },
+  {
+   "runbook": "deployment-uncertain",
+   "name": "failed recovery",
+   "set": {
+    "facts": {
+     "live": "old",
+     "build": "success"
+    },
+    "faults": [
+     {
+      "probe": "deploy",
+      "fault": "lost-before"
+     }
+    ]
+   },
+   "trace": [
+    "versions:fit",
+    "build:success",
+    "approve:yes",
+    "deploy:unknown",
+    "look-after-loss:other"
+   ],
+   "end": "pending",
+   "changes": 0
+  },
+  {
+   "runbook": "partial-deployment",
+   "name": "happy",
+   "set": {
+    "facts": {
+     "live": "old"
+    }
+   },
+   "trace": [
+    "approve-half:yes",
+    "half:sent",
+    "look-half:mixed",
+    "judge:ok",
+    "approve-full:yes",
+    "full:sent",
+    "look:wanted"
+   ],
+   "end": "done",
+   "changes": 2
+  },
+  {
+   "runbook": "partial-deployment",
+   "name": "failed recovery",
+   "set": {
+    "facts": {
+     "live": "old"
+    },
+    "faults": [
+     {
+      "probe": "deploy",
+      "fault": "denied"
+     }
+    ]
+   },
+   "trace": [
+    "approve-half:yes",
+    "half:sent",
+    "look-half:mixed",
+    "judge:ok",
+    "approve-full:yes",
+    "full:denied"
+   ],
+   "end": "escalated",
+   "changes": 1
+  },
+  {
+   "runbook": "return-to-earlier-version",
+   "name": "happy",
+   "set": {},
+   "trace": [
+    "now:wanted",
+    "fits:yes",
+    "approve:yes",
+    "return:sent",
+    "look:wanted"
+   ],
+   "end": "done",
+   "changes": 1
+  },
+  {
+   "runbook": "return-to-earlier-version",
+   "name": "failed recovery",
+   "set": {
+    "faults": [
+     {
+      "probe": "return",
+      "fault": "denied"
+     }
+    ]
+   },
+   "trace": [
+    "now:wanted",
+    "fits:yes",
+    "approve:yes",
+    "return:denied"
+   ],
+   "end": "escalated",
+   "changes": 0
+  },
+  {
+   "runbook": "migration-does-not-fit",
+   "name": "happy",
+   "set": {
+    "facts": {
+     "live": "old"
+    }
+   },
+   "trace": [
+    "versions:fit",
+    "schema:behind",
+    "migrate:yes",
+    "schema-again:fits",
+    "approve:yes",
+    "deploy:sent",
+    "look:wanted"
+   ],
+   "end": "done",
+   "changes": 1
+  },
+  {
+   "runbook": "migration-does-not-fit",
+   "name": "failed recovery",
+   "set": {
+    "facts": {
+     "live": "old",
+     "migration": "failed"
+    }
+   },
+   "trace": [
+    "versions:fit",
+    "schema:behind",
+    "migrate:yes",
+    "schema-again:behind"
+   ],
+   "end": "escalated",
+   "changes": 0
+  },
+  {
+   "runbook": "restore-failed",
+   "name": "happy",
+   "set": {},
+   "trace": [
+    "damage:yes",
+    "approve:yes",
+    "restore:sent",
+    "compare:restored"
+   ],
+   "end": "done",
+   "changes": 1
+  },
+  {
+   "runbook": "restore-failed",
+   "name": "failed recovery",
+   "set": {
+    "facts": {
+     "bookmark": "lost"
+    }
+   },
+   "trace": [
+    "damage:yes",
+    "approve:yes",
+    "restore:unknown",
+    "compare:different"
+   ],
+   "end": "escalated",
+   "changes": 0
+  },
+  {
+   "runbook": "security-exception",
+   "name": "happy",
+   "set": {},
+   "trace": [
+    "scope:valid",
+    "accept:yes",
+    "still:valid"
+   ],
+   "end": "done",
+   "changes": 0
+  },
+  {
+   "runbook": "security-exception",
+   "name": "failed recovery",
+   "set": {
+    "facts": {
+     "exception": "too-wide"
+    }
+   },
+   "trace": [
+    "scope:too-wide"
+   ],
+   "end": "escalated",
+   "changes": 0
+  },
+  {
+   "runbook": "version-downgrade",
+   "name": "happy",
+   "set": {},
+   "trace": [
+    "versions:fit",
+    "profile:complete",
+    "token:ok"
+   ],
+   "end": "done",
+   "changes": 0
+  },
+  {
+   "runbook": "version-downgrade",
+   "name": "failed recovery",
+   "set": {
+    "facts": {
+     "versions": "mismatch"
+    }
+   },
+   "trace": [
+    "versions:mismatch"
+   ],
+   "end": "stopped",
+   "changes": 0
+  },
+  {
+   "runbook": "emergency-stop",
+   "name": "happy",
+   "set": {
+    "facts": {
+     "jobs": "waiting"
+    }
+   },
+   "trace": [
+    "stop:yes",
+    "jobs:none",
+    "withdraw:yes",
+    "refused:denied"
+   ],
+   "end": "done",
+   "changes": 0
+  },
+  {
+   "runbook": "emergency-stop",
+   "name": "failed recovery",
+   "set": {
+    "facts": {
+     "jobs": "waiting",
+     "stop": "ignored"
+    }
+   },
+   "trace": [
+    "stop:yes",
+    "jobs:waiting"
+   ],
+   "end": "escalated",
+   "changes": 0
+  }
+ ]
+}
