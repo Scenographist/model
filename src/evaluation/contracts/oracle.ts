@@ -76,17 +76,17 @@ export function validateExpected(x: unknown, at: string): Problem[] {
   const v = x as unknown as Expected;
   const bad = (field: string) => e.push(problem('expected', `${at}.${field}`));
   switch (v.kind) {
-    case 'exact': if (!isText(v.answer, 65_536)) bad('answer'); break;
-    case 'set': if (!Array.isArray(v.answers) || !v.answers.length || !v.answers.every((a) => isText(a, 65_536)) || new Set(v.answers.map(foldAnswer)).size !== v.answers.length) bad('answers'); break;
+    case 'exact': if (!isText(v.answer, 65_536) || !foldAnswer(v.answer)) bad('answer'); break;
+    case 'set': if (!Array.isArray(v.answers) || !v.answers.length || !v.answers.every((a) => isText(a, 65_536) && foldAnswer(a)) || new Set(v.answers.map(foldAnswer)).size !== v.answers.length) bad('answers'); break;
     case 'numeric-interval': if (!finite(v.value)) bad('value'); if (!tolerance(v.tolerance)) bad('tolerance'); if (!isText(v.unit, 32)) bad('unit'); break;
     case 'geometric-invariant':
       if (!Array.isArray(v.invariants) || !v.invariants.length) { bad('invariants'); break; }
       v.invariants.forEach((n, i) => { if (closed(n, ['id', 'value', 'tolerance', 'unit'], '').length || !matches(n.id, ID) || !finite(n.value) || !tolerance(n.tolerance) || !isText(n.unit, 32)) bad(`invariants[${i}]`); });
-      if (new Set(v.invariants.map((n) => n.id)).size !== v.invariants.length) bad('invariants');
+      if (!e.length && new Set(v.invariants.map((n) => n.id)).size !== v.invariants.length) bad('invariants');
       break;
     case 'perceptual': if (!isText(v.metric, 128)) bad('metric'); if (!oneOf(v.comparator, ['>=', '<='] as const)) bad('comparator'); if (!finite(v.threshold)) bad('threshold'); break;
     case 'human-decision': if (v.decision !== 'accept') bad('decision'); break;
-    case 'refusal': if (!isText(v.reason, 256)) bad('reason'); break;
+    case 'refusal': if (!isText(v.reason, 256) || !foldAnswer(v.reason)) bad('reason'); break;
   }
   return e;
 }
@@ -103,6 +103,9 @@ export interface Judgement {
 const verdict = (ok: boolean, reason: string): Judgement => ({ outcome: ok ? 'pass' : 'fail', reason, answeredWhenRefusalDue: false });
 
 const NUMBER = /^([-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?)\s*(\S.*)$/i;
+
+/** Within tolerance, bounds included. The slack covers only the rounding of decimal numbers. */
+const within = (v: number, want: number, tol: number): boolean => Math.abs(v - want) <= tol + 4 * Number.EPSILON * Math.max(Math.abs(v), Math.abs(want), tol);
 
 /** Scores one response. Pure: the same inputs give the same judgement in any process. */
 export function judge(expected: Expected, response: Response, side: SideEvidence | null = null): Judgement {
@@ -124,7 +127,7 @@ export function judge(expected: Expected, response: Response, side: SideEvidence
       if (!m) return verdict(false, 'no-number-with-unit');
       if (m[2]!.trim() !== expected.unit) return verdict(false, 'wrong-unit');
       const v = Number(m[1]);
-      return verdict(Number.isFinite(v) && Math.abs(v - expected.value) <= expected.tolerance, 'interval');
+      return verdict(Number.isFinite(v) && within(v, expected.value, expected.tolerance), 'interval');
     }
     case 'geometric-invariant': {
       let got: unknown;
@@ -134,7 +137,7 @@ export function judge(expected: Expected, response: Response, side: SideEvidence
         const g = Object.hasOwn(got, n.id) ? got[n.id] : undefined;
         if (!isRecord(g) || !finite(g.value)) return verdict(false, `missing:${n.id}`);
         if (g.unit !== n.unit) return verdict(false, `wrong-unit:${n.id}`);
-        if (Math.abs(g.value - n.value) > n.tolerance) return verdict(false, `out-of-tolerance:${n.id}`);
+        if (!within(g.value, n.value, n.tolerance)) return verdict(false, `out-of-tolerance:${n.id}`);
       }
       return verdict(true, 'invariants');
     }
@@ -165,6 +168,10 @@ export function validateVault(vault: unknown, tasks: readonly TaskManifest[]): P
     if (!matches(a.salt, SALT)) e.push(problem('salt', `${at}.salt`, 'at least 128 random bits as hex'));
     const bad = validateExpected(a.expected, `${at}.expected`);
     const control = closed(a.negativeControl, ['response', 'side'], `${at}.negativeControl`);
+    if (!control.length) {
+      const r: unknown = a.negativeControl.response, s: unknown = a.negativeControl.side;
+      if (!isRecord(r) || typeof r.output !== 'string' || !oneOf(r.status, ['completed', 'refused', 'timeout', 'blocked', 'skipped'] as const) || !(s === null || isRecord(s))) control.push(problem('negative-control', `${at}.negativeControl`));
+    }
     e.push(...bad, ...control);
     if (!isUint(a.revision) || !(a.inputDigest === null || matches(a.inputDigest, HEX64))) e.push(problem('answer', at));
     const t = byId.get(a.taskId);
@@ -187,7 +194,10 @@ export function validateVault(vault: unknown, tasks: readonly TaskManifest[]): P
 
 /** True when a path is inside a Git working tree, following links. */
 export function insideGit(path: string): boolean {
-  let dir = existsSync(path) ? realpathSync(path) : resolve(path);
+  // The part that exists decides where the rest would be created.
+  let dir = resolve(path);
+  while (!existsSync(dir)) dir = dirname(dir);
+  dir = realpathSync(dir);
   for (;;) {
     if (existsSync(join(dir, '.git'))) return true;
     const up = dirname(dir);
