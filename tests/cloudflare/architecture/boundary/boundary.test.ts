@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { ManualClock } from '../../../../src/core/clock.ts';
 import { deniedTargets, networkPolicy } from '../../../../src/net/guard.ts';
 import { type AdapterManifest, ADAPTERS, type BrokerPort, checkCompatible, CORE, FakeBroker, type ProfileManifest, requireHost, type SessionFacts, SessionIssuer, type TraceEntry, type TrustedSession } from '../../../../src/cloudflare/architecture/boundary/index.ts';
-import { type Exception, scanBoundary, scanManifest, scanSource } from '../../../../src/cloudflare/architecture/boundary/scan.ts';
+import { type Exception, importsOf, scanBoundary, scanManifest, scanSource } from '../../../../src/cloudflare/architecture/boundary/scan.ts';
 
 const root = fileURLToPath(new URL('../../../../', import.meta.url));
 const json = (p: string) => JSON.parse(readFileSync(`${root}${p}`, 'utf8'));
@@ -135,11 +135,18 @@ test('the scan names each way across the boundary', () => {
     ["import x from '../../../net/guard.ts';", 'outside-import'],
     ['process.env.HOME;', 'environment'], ["process['env'];", 'environment'], ['const { env } = process;', 'environment'], ["process.getBuiltinModule('net');", 'environment'],
     ["const name = 'CLOUDFLARE_API_TOKEN';", 'shared-token'], ["read('/srv/x/.wrangler/config');", 'shared-token'], ['read(`${top}/.wrangler/config`);', 'shared-token'], ['read(`${top}/.env`);', 'shared-token'], ["const line = 'CLOUDFLARE_API_TOKEN=';", 'shared-token'], ["const k = 'CLOUDFLARE_GLOBAL_API_KEY';", 'shared-token'],
+    // A name of its own somewhere else in the file does not hide the global one.
+    ["function pick(global: string) { return global; } await global.fetch('x');", 'dynamic-code'], ["type F = (global: string) => void; global.x;", 'dynamic-code'], ["{ const fetch = 1; } fetch('x');", 'network-global'], ["declare const process: any; process.env;", 'environment'],
+    ["interface navigator { x: 1 } navigator.x;", 'network-global'], ["class A extends WebSocket {}", 'network-global'], ["const f = [typeof fetch, fetch];", 'network-global'], ["module.x;", 'dynamic-code'],
+    ["import './net';", 'outside-import'], ["import './addon.node';", 'outside-import'], ["import x from './x.wasm';", 'outside-import'], ["import '.';", 'outside-import'],
+    ["import x from '../../../cloudflare/%2e%2e/product/pin.ts';", 'product-import'], ["import x from '..\\\\..\\\\..\\\\product/pin.ts';", 'product-import'], ["import x from './%2f.ts';", 'outside-import'],
+    ["db.loadExtension('x');", 'dynamic-code'], ["new DatabaseSync('x', { allowExtension: true });", 'dynamic-code'], ["const p = /^CLOUDFLARE_API_TOKEN=/;", 'shared-token'],
     ['/// <reference types="@cloudflare/workers-types" />', 'provider-package'], ['/// <reference path="../../../product/pin.ts" />', 'product-import'],
   ];
   for (const [text, rule] of cases) assert.deepEqual(rules(text), [rule], text);
   assert.deepEqual(rules("import { x } from '../../../core/digest.ts';\nimport { y } from '../w/v.ts';\nimport { readFileSync } from 'node:fs';\nconst a = { fetch: 1 }; a.fetch; type F = typeof fetch; process.argv;"), []);
-  for (const fine of ['for (const module of list) use(module);', 'const { global } = scope; use(global);', 'function process() {}', 'class A { get fetch() { return 1; } }', 'const { fetch: send } = deps; send();', "import { setTimeout } from 'node:timers/promises';", "import { DatabaseSync } from 'node:sqlite';", 'process.exit(1);']) assert.deepEqual(rules(fine), [], fine);
+  for (const fine of ['for (const module of list) use(module);', 'const { global } = scope; use(global);', 'function process() {}', 'class A { get fetch() { return 1; } }', 'const { fetch: send } = deps; send();', "import { setTimeout } from 'node:timers/promises';", "import { DatabaseSync } from 'node:sqlite';", 'process.exit(1);',
+    'function f(process: string, fetch: number, navigator: string) { return [process, fetch, navigator]; }', 'const { require } = x; use(require);', 'x instanceof Function;', "typeof fetch === 'function';", 'type A = Function;', 'interface B extends Function {}', 'function g(a: unknown): a is Function { return true; }', "import { fetch } from './x.ts'; fetch();", "import x from './x.json' with { type: 'json' };", 'use(later); function later() { var global = 1; return global; }', 'fetch: for (;;) break fetch;']) assert.deepEqual(rules(fine), [], fine);
 });
 
 test('the scan covers the shared core and the tests, and needs a real root', () => {
@@ -151,6 +158,14 @@ test('the scan covers the shared core and the tests, and needs a real root', () 
     put('src/core/http.ts', "import https from 'node:https'; export const get = () => fetch(process.env.X);");
     put('tests/cloudflare/a.test.ts', "import Cloudflare from 'cloudflare'; fetch('x');");
     assert.deepEqual(scanBoundary(dir).map((f) => [f.file, f.rule]), [['src/core/http.ts', 'network-module'], ['src/core/http.ts', 'network-global'], ['src/core/http.ts', 'environment'], ['tests/cloudflare/a.test.ts', 'provider-package']]);
+    rmSync(join(dir, 'src/core'), { recursive: true });
+    put('tool.mjs', "import 'wrangler';");
+    put('bin/deploy', "#!/usr/bin/env node\nimport 'wrangler';");
+    put('bin/notes', "import 'wrangler';");
+    put('node_modules/x/x.js', "import 'wrangler';");
+    put('src/cloudflare/a/b/c.ts', '');
+    symlinkSync('../../product', join(dir, 'src/cloudflare/a/other'));
+    assert.deepEqual(scanBoundary(dir).map((f) => [f.file, f.rule]), [['src/cloudflare/a/other', 'outside-import'], ['bin/deploy', 'provider-package'], ['tests/cloudflare/a.test.ts', 'provider-package'], ['tool.mjs', 'provider-package']]);
   } finally { rmSync(dir, { recursive: true }); }
 });
 
@@ -168,4 +183,17 @@ test('no provider package and no runtime dependency is installed', () => {
   assert.deepEqual([scanManifest(json('package.json')), scanManifest(json('package-lock.json'))], [[], []]);
   assert.deepEqual(scanManifest({ devDependencies: { wrangler: '4.171.1' }, dependencies: { zod: '1' }, packages: { '': {}, 'node_modules/a/node_modules/cloudflare': {} } }), ['cloudflare: provider package', 'wrangler: provider package', 'zod: runtime dependency']);
   assert.deepEqual(scanManifest({ devDependencies: { sdk: 'npm:cloudflare@5.2.0' }, bundleDependencies: ['wrangler'], packages: { 'node_modules/x': { name: '@cloudflare/y' } } }), ['@cloudflare/y: provider package', 'cloudflare: provider package', 'wrangler: provider package']);
+  const hidden = (m: object) => scanManifest(m);
+  assert.deepEqual(hidden({ scripts: { ship: 'npx --yes wrangler@4 deploy', build: 'tsc && wrangler deploy', fine: 'node bin/run.mjs' } }), ['the script build: provider package', 'the script ship: provider package']);
+  for (const from of ['https://registry.npmjs.org/cloudflare/-/cloudflare-5.2.0.tgz', 'github:cloudflare/cloudflare-typescript', 'git+https://github.com/cloudflare/workers-sdk.git', 'https://registry.npmjs.org/@cloudflare/x/-/x-1.0.0.tgz']) {
+    assert.deepEqual(hidden({ devDependencies: { sdk: from } }), ['sdk: provider package from another place'], from);
+    assert.deepEqual(hidden({ packages: { 'node_modules/sdk': { resolved: from } } }), ['sdk: provider package from another place'], from);
+  }
+  assert.deepEqual(hidden({ overrides: { a: { b: { wrangler: '4' } }, 'miniflare@3': '4' } }), ['miniflare: provider package', 'wrangler: provider package']);
+  assert.deepEqual(hidden({ packages: { 'node_modules/a': { dependencies: { workerd: '1' } } } }), ['workerd: provider package']);
+});
+
+test('the imports of a file say where a name cannot be read', () => {
+  assert.deepEqual(importsOf("import a from './a.ts'; export * from './b.ts'; type T = import('./c.ts').T; await import('node:fs'); import('./d.ts');"), ['./a.ts', './b.ts', './c.ts', 'node:fs', './d.ts']);
+  for (const text of ['await import(name);', 'import(`node:${n}`);', "process.getBuiltinModule('net');", "require('net');", "eval('1');", "globalThis.fetch('x');", "fetch('x');"]) assert.deepEqual(importsOf(text), [null], text);
 });
