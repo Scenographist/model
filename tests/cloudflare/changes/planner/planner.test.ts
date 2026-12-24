@@ -4,7 +4,7 @@ import { performance } from 'node:perf_hooks';
 import { test } from 'node:test';
 import { digestJson } from '../../../../src/core/digest.ts';
 import { Refusal } from '../../../../src/core/refusal.ts';
-import { checkResult, compileCatalog, loadFragments, resolveCall } from '../../../../src/cloudflare/architecture/catalog/index.ts';
+import { checkResult, compileCatalog, loadFragments, loadReviewed, resolveCall } from '../../../../src/cloudflare/architecture/catalog/index.ts';
 import { contracts } from '../../../../src/cloudflare/changes/planner/contracts.ts';
 import {
   changePlan, changeValidate, claimsOf, diff, iso, catalogueOf, KIND_NAMES, KINDS, maxRisk, normalize, planChange, planProblems, planSet, reviewPacket, renderPlan, riskOf, riskRank, scan, seal, stateDigest,
@@ -18,7 +18,7 @@ const B = 'b'.repeat(64);
 const COMMIT = 'c'.repeat(40);
 const refuses = (code: string) => (e: unknown): boolean => { assert.ok(e instanceof Refusal, String(e)); assert.equal(e.code, code, e.message); return true; };
 
-const catalog = compileCatalog(await loadFragments(), { ungated: true });
+const catalog = compileCatalog(await loadFragments(), { reviewed: loadReviewed() });
 /** The catalogue accepts this request and this result. */
 const checked = (tool: string, input: unknown, result: unknown): void => { checkResult(resolveCall(catalog, tool, input), result); };
 
@@ -323,6 +323,7 @@ test('the tools refuse open input, audit every call and fail closed without an a
 test('the catalogue of #73 takes the fragment, and blocks what no executor has published', async () => {
   assert.deepEqual(catalog.fragments.filter((f) => f.issue === 89).map((f) => [f.domain, f.operations.length]), [['change-planner', 12]]);
   assert.ok(!catalog.fragments.some((f) => f.domain === 'change-seed'), 'the seed gives way');
+  assert.deepEqual(catalog.unavailable, [], 'the review record fits: run generate.ts --records changes/planner after a change');
   const w = world();
   const r = await w.ask('update', 'ref_worker-app010000', version({ artifactDigest: B }));
   await assert.rejects(planChange(r, { ...w, clock: w.clock, catalogue: catalogueOf(compileCatalog([fragment], { ungated: true })) } as unknown as World), refuses('OPERATION_BLOCKED'));
