@@ -56,6 +56,8 @@ const FIELDS = {
   inputDigest: nullable(DIGEST),
   approvalRef: nullable(REF),
   nonceDigest: nullable(DIGEST),
+  /** Of the plan's reference. A plan is reserved once. */
+  planRefDigest: nullable(DIGEST),
   beforeDigest: nullable(DIGEST),
   afterDigest: nullable(DIGEST),
   observedDigest: nullable(DIGEST),
@@ -108,6 +110,7 @@ export interface AuditRecord {
   readonly inputDigest: string | null;
   readonly approvalRef: string | null;
   readonly nonceDigest: string | null;
+  readonly planRefDigest: string | null;
   readonly beforeDigest: string | null;
   readonly afterDigest: string | null;
   readonly observedDigest: string | null;

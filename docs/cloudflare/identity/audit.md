@@ -49,8 +49,10 @@ The key is a digest of project, environment, actor, operation and the caller's r
 | Finished | `ok`, with `duplicateOf` set to the first audit id |
 | Running | `pending` |
 | Unknown | `unknown` |
-| Certainly not applied | It runs again with a new approval, linked to the first, with a higher `retryCount` |
+| Certainly not applied | It runs again with a new plan and a new approval, linked to the first, with a higher `retryCount` |
 | For another action | `IDEMPOTENCY_CONFLICT` |
+
+One plan is reserved once, whoever asks and under whatever request id. The costs reserved in the last 30 days, without those of writes that certainly did not happen, must fit the budget of the project.
 
 The adapter's result is not stored, so a repeat gets no `value`.
 

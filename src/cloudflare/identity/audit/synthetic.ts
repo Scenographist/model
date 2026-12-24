@@ -71,7 +71,7 @@ export class SyntheticAudit {
 /** A reservation as the policy engine makes it. */
 export function syntheticReservation(n: number, change: Partial<Reservation> = {}): Reservation {
   return {
-    approvalRef: `ref_synthetic-approval${n}`, nonce: `nonce-${n}`, bindingDigest: digestJson(n), planDigest: digestJson(`plan ${n}`), subject: 'agent:synthetic-builder', project: 'alpha-stage', environment: 'production', operation: 'test.write/plain',
-    target: { kind: 'worker', alias: `worker-${n}` }, policyRevision: 'policy-1', risk: 'H', beforeDigest: digestJson(`before ${n}`), afterDigest: digestJson(`after ${n}`), rollbackRef: 'ref_synthetic-rollback00', cost: { currency: 'USD', amount: '0' }, requestDigest: null, ...change,
+    approvalRef: `ref_synthetic-approval${n}`, nonce: `nonce-${n}`, planRef: `ref_synthetic-plan${n}`, bindingDigest: digestJson(n), planDigest: digestJson(`plan ${n}`), subject: 'agent:synthetic-builder', project: 'alpha-stage', environment: 'production', operation: 'test.write/plain',
+    target: { kind: 'worker', alias: `worker-${n}` }, policyRevision: 'policy-1', risk: 'H', beforeDigest: digestJson(`before ${n}`), afterDigest: digestJson(`after ${n}`), rollbackRef: 'ref_synthetic-rollback00', cost: { currency: 'USD', amount: '0' }, budgetMicroUsd: 5_000_000, requestDigest: null, ...change,
   };
 }

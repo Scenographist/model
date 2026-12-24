@@ -96,7 +96,7 @@ test('a crash while retention swaps the file leaves the old journal or the new o
     const ops = new Failing(path);
     const clock = new ManualClock();
     const ledger = await openAt(path, 'a', { ops }, clock);
-    for (let n = 0; n < 3; n++) { const id = (await ledger.reserve(syntheticReservation(n)))!; await ledger.finalize(id, { status: 'failed' }); }
+    for (let n = 0; n < 3; n++) { const id = (await ledger.reserve(syntheticReservation(n)))!; await ledger.abandon(id, 'NOT_SENT'); }
     const { head } = ledger;
     clock.advance(MIN_RETENTION_MS + 1);
     Object.assign(ops, { mode, at: ops.n + step });

@@ -88,7 +88,7 @@ export class AuditedPolicy {
       if (decision.outcome === 'needsGrant') throw new PolicyRefusal(decision, 'APPROVAL_REQUIRED');
       // Before the first request of a write, which reads the state of its target. A read records itself below.
       if (decision.outcome === 'approved' && known) await ledger.recordDecision({ decision: 'approved', facts: { ...facts, approvalRef: decision.approvalRef } });
-      return await engine.dispatch(session, action, (context) => (context.plan ? this.#write(session, context, known!, effect) : this.#read(context, facts, effect)));
+      return await engine.dispatch(session, action, (context) => (context.plan ? this.#write(session, context, effect) : this.#read(context, facts, effect)));
     } catch (e) {
       if (!(e instanceof Refusal)) throw e;
       return this.#refused(facts, known, e);
@@ -113,10 +113,11 @@ export class AuditedPolicy {
 
   // ---- Writes -------------------------------------------------------------
 
-  async #write<T>(session: TrustedSession, context: DispatchContext, known: Known, effect: (context: DispatchContext) => Promise<EffectResult<T>>): Promise<RunResult<T>> {
+  async #write<T>(session: TrustedSession, context: DispatchContext, effect: (context: DispatchContext) => Promise<EffectResult<T>>): Promise<RunResult<T>> {
     const { ledger } = this.#o;
+    const { decision } = context;
     // The engine consumed the approval just before, in the line that made this entry.
-    const { auditId } = ledger.find(known.key)!;
+    const { auditId } = ledger.byApproval(decision.outcome === 'approved' ? decision.approvalRef : '')!;
     await ledger.start(auditId);
     const result = (status: RunResult<T>['status'], code: string | null, value: T | null = null): RunResult<T> => ({ status, auditId, duplicateOf: null, code, value });
     try {
@@ -200,9 +201,9 @@ export class AuditedPolicy {
     const denied = (auditId: string | null, duplicateOf: string | null = null): RunResult<T> => ({ status: UNAVAILABLE.has(e.code) || (e instanceof PolicyRefusal && e.errorClass === 'UNAVAILABLE') ? 'unavailable' : 'denied', auditId, duplicateOf, code: e.code, value: null });
     if (ledger.halted) return { status: 'unavailable', auditId: null, duplicateOf: null, code: 'AUDIT_UNAVAILABLE', value: null };
     try {
-      if (e instanceof PolicyRefusal && e.reserved) {
-        const { auditId } = ledger.find(known!.key)!;
-        await ledger.finalize(auditId, { status: 'failed', reason: e.code });
+      if (e instanceof PolicyRefusal && e.usedApproval !== null) {
+        const { auditId } = ledger.byApproval(e.usedApproval)!;
+        await ledger.abandon(auditId, e.code);
         return denied(auditId);
       }
       // The same request got ahead of this one while both were being decided.

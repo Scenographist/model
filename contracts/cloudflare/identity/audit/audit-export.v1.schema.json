@@ -129,6 +129,7 @@
           "observedDigest",
           "operation",
           "outcome",
+          "planRefDigest",
           "policyRevision",
           "predecessor",
           "previous",
@@ -324,6 +325,18 @@
             ]
           },
           "nonceDigest": {
+            "oneOf": [
+              {
+                "type": "string",
+                "maxLength": 64,
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "planRefDigest": {
             "oneOf": [
               {
                 "type": "string",

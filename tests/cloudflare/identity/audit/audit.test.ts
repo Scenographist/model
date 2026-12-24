@@ -6,6 +6,7 @@ import { canonicalJson } from '../../../../src/core/json-schema.ts';
 import { Refusal } from '../../../../src/core/refusal.ts';
 import { type AuditRecord, firstLink, Ledger, MemoryJournal, MIN_RETENTION_MS, ProviderRefused, recordDigest } from '../../../../src/cloudflare/identity/audit/index.ts';
 import { SyntheticAudit, syntheticReservation } from '../../../../src/cloudflare/identity/audit/synthetic.ts';
+import type { Reservation } from '../../../../src/cloudflare/identity/policy/index.ts';
 import { AUDIT_FIELDS } from '../../../../src/cloudflare/architecture/catalog/index.ts';
 import { FIXTURE_EPOCH, ManualClock } from '../../../../src/core/clock.ts';
 import { CANARY, seededIds } from '../../../../src/cloudflare/identity/profile/synthetic.ts';
@@ -215,7 +216,7 @@ test('two writes to one target do not overlap, and writes to others may finish i
   await refused('ILLEGAL_TRANSITION', () => ledger.finalize(two!, { status: 'failed' }));
   await refused('ILLEGAL_TRANSITION', () => ledger.start(two!));
   const three = await ledger.reserve(syntheticReservation(3));
-  for (const status of ['succeeded', 'unknown'] as const) await refused('ILLEGAL_TRANSITION', () => ledger.finalize(three!, { status }));
+  for (const status of ['succeeded', 'failed', 'unknown'] as const) await refused('ILLEGAL_TRANSITION', () => ledger.finalize(three!, { status }));
   await refused('ILLEGAL_TRANSITION', () => ledger.reconcile(three!, { outcome: 'applied', observedDigest: null, actor: 'agent:x' }));
   // The same request with a fresh approval, while the first is open and after it is done.
   const [same, target] = [digestJson('request'), { kind: 'worker', alias: 'worker-5' } as const];
@@ -229,6 +230,66 @@ test('two writes to one target do not overlap, and writes to others may finish i
   await refused('ILLEGAL_TRANSITION', () => ledger.start(decided));
   await refused('JOURNAL_FOREIGN', () => ledger.reserve(syntheticReservation(4, { project: 'beta-stage' })));
   await refused('JOURNAL_FOREIGN', () => ledger.reserve(syntheticReservation(4, { environment: 'preview' })));
+});
+
+test('only a write that never started can be abandoned', async () => {
+  const ledger = await openLedger();
+  const [one, two] = [await ledger.reserve(syntheticReservation(1)), await ledger.reserve(syntheticReservation(2))];
+  await ledger.start(one!);
+  await refused('ILLEGAL_TRANSITION', () => ledger.abandon(one!, 'NOT_SENT'));
+  await refused('TARGET_BUSY', () => ledger.reserve(syntheticReservation(3, { target: { kind: 'worker', alias: 'worker-1' } })));
+  // Whoever comes first wins, and the other learns it.
+  const both = await Promise.allSettled([ledger.start(two!), ledger.abandon(two!, 'NOT_SENT')]);
+  assert.deepEqual(both.map((r) => r.status), ['fulfilled', 'rejected']);
+  await ledger.finalize(two!, { status: 'unknown' });
+  await refused('ILLEGAL_TRANSITION', () => ledger.abandon(two!, 'NOT_SENT'));
+});
+
+test('a plan is reserved once, whoever asks, also after a restart', async () => {
+  const store = new MemoryJournal();
+  const ledger = await openLedger(store);
+  const first = (await ledger.reserve(syntheticReservation(1)))!;
+  // A later decision that names the same approval is not the write.
+  await ledger.recordDecision({ decision: 'approved', facts: { actor: 'agent:x', operation: 'unregistered', policyRevision: 'policy-1', approvalRef: 'ref_synthetic-approval1' } });
+  assert.equal(ledger.byApproval('ref_synthetic-approval1')?.auditId, first);
+  assert.equal(ledger.byApproval('ref_synthetic-approval2'), null);
+  await ledger.abandon(first, 'NOT_SENT');
+  const same = { planRef: 'ref_synthetic-plan1', subject: 'agent:other', requestDigest: digestJson('another request') };
+  for (const l of [ledger, await openLedger(store)]) assert.equal(await l.reserve(syntheticReservation(2, same)), null);
+});
+
+test('costs add up over 30 days, without those of writes that did not happen', async () => {
+  const store = new MemoryJournal();
+  const clock = new ManualClock();
+  const ledger = await openLedger(store, clock);
+  const cost = (amount: string, currency = 'USD'): Partial<Reservation> => ({ cost: { currency, amount } });
+  const one = (await ledger.reserve(syntheticReservation(1, cost('3'))))!;
+  const two = (await ledger.reserve(syntheticReservation(2, cost('2'))))!;
+  await refused('COST_OVER_BUDGET', () => ledger.reserve(syntheticReservation(3, cost('0.0001'))));
+  await refused('COST_OVER_BUDGET', () => ledger.reserve(syntheticReservation(3, cost('0', 'EUR'))));
+  await ledger.abandon(two, 'NOT_SENT');
+  await ledger.start(one);
+  await ledger.finalize(one, { status: 'succeeded' });
+  const again = await openLedger(store, clock);
+  await refused('COST_OVER_BUDGET', () => again.reserve(syntheticReservation(3, cost('2.0001'))));
+  const three = (await again.reserve(syntheticReservation(3, cost('2'))))!;
+  await again.start(three);
+  await again.finalize(three, { status: 'unknown' });
+  await again.reconcile(three, { outcome: 'not-applied', observedDigest: null, actor: 'agent:x' });
+  assert.ok(await again.reserve(syntheticReservation(4, cost('2'))));
+  clock.advance(MIN_RETENTION_MS);
+  assert.ok(await again.reserve(syntheticReservation(5, cost('5'))));
+});
+
+test('when the plan store changes its answer in the middle, the reserved write is closed and nothing is sent', async () => {
+  const a = await SyntheticAudit.open();
+  const { s, action } = a.write();
+  const plan = a.p.plans.get(action.planRef)!;
+  let n = 0;
+  a.p.duringObserve = () => { if (++n === 2) a.p.plans.set(plan.ref, { ...plan, afterDigest: sha256('something else') }); };
+  const r = await a.audited.run(s, action, a.effect);
+  assert.deepEqual([r.status, r.code, a.p.effects], ['denied', 'PLAN_INVALID', 0]);
+  assert.deepEqual(a.events(), ['decided', 'reserved', 'failed:PLAN_INVALID']);
 });
 
 test('when the journal cannot commit, nothing runs, whichever line it is', async () => {
@@ -334,7 +395,7 @@ test('retention drops only what is old and finished, and the rest still verifies
   await refused('RETENTION', () => ledger.retire(clock.now() - MIN_RETENTION_MS + 1));
   const cutoff = clock.now() - MIN_RETENTION_MS;
   assert.equal(await ledger.retire(cutoff), 3, 'everything before the open write');
-  await ledger.finalize(open, { status: 'failed' });
+  await ledger.abandon(open, 'NOT_SENT');
   const { head } = ledger;
   // Write 2 reaches into the present, so it is kept, and with it all that follows.
   assert.equal(await ledger.retire(cutoff), 0);
