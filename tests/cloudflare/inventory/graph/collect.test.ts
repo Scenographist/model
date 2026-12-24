@@ -100,6 +100,9 @@ test('provider failures keep their meaning and never look like an empty list', a
     const { coverage } = await collect(w.ports, zones());
     assert.deepEqual([coverage.state, coverage.reasons], [state, [reason]], code);
   }
+  const odd = world();
+  odd.answer = () => failure('SOMETHING_NEW' as never);
+  assert.deepEqual((await collect(odd.ports, zones())).coverage.reasons, ['PROVIDER_FAILED'], 'a code nobody knows');
   const single = world();
   single.answer = () => failure('NOT_FOUND');
   const one = await collect(single.ports, zones({ operation: ZONE_CHECK, place: { account: 'main', zone: 'site' }, single: true }));

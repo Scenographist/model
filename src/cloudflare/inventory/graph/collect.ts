@@ -180,7 +180,7 @@ export async function collect<T>(ports: CollectorPorts, reading: Reading<T>, dea
       if (!sameAuthority(scope, currentScope(ports))) return finish('inaccessible', ['SCOPE_CHANGED']);
       if (page.requestId !== null && /^[A-Za-z0-9-]{1,64}$/.test(page.requestId)) requestIds.push(page.requestId);
       if (!page.ok) {
-        const [state, reason] = FAILURE[page.code];
+        const [state, reason] = FAILURE[page.code] ?? FAILURE.UNKNOWN;
         if (reason === 'NOT_FOUND' && reading.single) return finish('complete', [reason]);
         // After a first page something is known, so the answer is incomplete, not missing.
         return calls > 1 ? finish('partial', [...reasons, 'LISTING_INCOMPLETE', reason], [...found.values()]) : finish(state, [reason]);

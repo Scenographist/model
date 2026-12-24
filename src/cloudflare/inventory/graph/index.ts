@@ -7,5 +7,5 @@ export * from './readers.ts';
 export { Cursors, type CursorBinding, refMaker } from './handles.ts';
 export { createInventory, type Inventory, type InventoryOptions } from './inventory.ts';
 export * from './session.ts';
-export { INVENTORY_FRAGMENT, ITEM, listOperations, type ListSource, readGroups } from './operations.ts';
+export { INVENTORY_FRAGMENT, ITEM, listOperations, type ListSource, readGroups, WORKER_LIST, ZONE_LIST } from './operations.ts';
 export { OPENAPI } from './sources.ts';
