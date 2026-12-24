@@ -6,7 +6,7 @@ import type { JsonObject } from '../../../core/json-schema.ts';
 import { iso, refFor, type Binding, type ChangePlan, type EffectPorts, type Kind, type Snapshot, type Value } from '../planner/index.ts';
 import { SCOPE, World } from '../planner/testing.ts';
 import {
-  artifactDigest, PINNED_BUILD_COMMAND, settingRef, STAGE_ONLY_COMMAND, triggerDigest, triggerRest, WorkerAdapter, type ApiAnswer, type ApiRequest, type Payload, type SendContext, type Transport, type TriggerDefinition, type WorkerEntry,
+  artifactDigest, PINNED_BUILD_COMMAND, settingRef, STAGE_ONLY_COMMAND, triggerDigest, triggerRest, WorkerAdapter, type ApiAnswer, type ApiRequest, type BuildRecord, type Payload, type SendContext, type Transport, type TriggerDefinition, type WorkerEntry,
 } from './adapter.ts';
 import { API_CONTRACT, CAPABILITY_VERSION, migrationState, RECEIPT_SCHEMA, sealReceipt, type HealthReceipt, type IdentityReceipt, type PreflightReport, type ReleaseRecord } from './product.ts';
 import type { Probe, ReleaseInput, ReleasePorts, ReleaseStore, Release } from './release.ts';
@@ -19,6 +19,7 @@ export const TARGETS = { version: 'ref_worker-version-dev1', deployment: 'ref_wo
 export const SECRET = 'synthetic-credential-dev';
 export const COMMIT_1 = '1'.repeat(40);
 export const COMMIT_2 = '2'.repeat(40);
+export const LOCKFILE = sha256('lockfile');
 
 export type LabFault =
   /** Nothing arrives, no answer. */
@@ -68,6 +69,8 @@ export class WorkerLab implements Transport {
   /** Puts a version there without a call, as an earlier release or as someone else's change. */
   seedVersion(v: Omit<LabVersion, 'id'>, at = this.clock.now()): string { const id = this.#id('version'); this.#versions.unshift({ at, item: { ...v, id } }); return id; }
   seedTraffic(versions: readonly { version_id: string; percentage: number }[], at = this.clock.now()): void { this.#deployments.unshift({ at, item: { id: this.#id('deployment'), versions } }); }
+  /** Somebody else's build, long done. It made no version that is still there. */
+  seedBuild(commit: string): void { this.#builds.unshift({ uuid: this.#id('build'), commit, startedAt: 0, build: this.trigger.buildCommand, deploy: this.trigger.deployCommand, outcome: 'success', ms: 0, done: true }); }
   dropVersion(id: string): void { this.#versions = this.#versions.filter((v) => v.item.id !== id); }
 
   #settle(): void {
@@ -121,7 +124,7 @@ export class WorkerLab implements Transport {
     }
     if (q.path === `${worker}/deployments`) return reply(200, { deployments: this.#seen(this.#deployments) });
     if (q.path === `${builds}/workers/${TAG}/triggers`) return reply(200, [this.rawTrigger, ...this.otherTriggers]);
-    if (q.path === `${builds}/workers/${TAG}/builds`) return reply(200, this.#builds.map(show));
+    if (q.path === `${builds}/workers/${TAG}/builds`) { const [page, size] = [Number(q.query?.['page'] ?? 1), Number(q.query?.['per_page'] ?? 50)]; return reply(200, this.#builds.map(show).slice((page - 1) * size, page * size)); }
     if (q.path === `${builds}/builds`) return reply(200, this.#builds.filter((b) => b.uuid === this.version(String(q.query?.['version_ids']))?.buildUuid).map(show));
     const one = this.#builds.find((b) => q.path === `${builds}/builds/${b.uuid}`);
     return one ? reply(200, show(one)) : reply(404, null);
@@ -138,6 +141,8 @@ export class WorkerLab implements Transport {
     }
     if (q.path === `/accounts/${ACCOUNT}/workers/scripts/${SCRIPT}/versions`) {
       const m = body['metadata'] as JsonObject;
+      // A binding to static files needs the files, new or kept.
+      if ((m['bindings'] as readonly JsonObject[]).some((b) => b['type'] === 'assets') && m['keep_assets'] !== true) return reply(400, null);
       const kept = (this.#versions[0]?.item.bindings ?? []).filter((b) => (m['keep_bindings'] as readonly string[]).includes(String(b['type'])));
       const id = this.seedVersion({
         modules: body['modules'] as unknown as Payload['modules'], main: String(m['main_module']), annotations: m['annotations'] as JsonObject, buildUuid: null, bindings: [...m['bindings'] as readonly JsonObject[], ...kept],
@@ -211,6 +216,13 @@ export class ReleaseWorld {
   readonly lab = new WorkerLab(this.clock);
   readonly releases = new MemoryReleases();
   readonly payloads = new Map<string, Payload>();
+  /** What the builds recorded. Both releases have the same static files. */
+  readonly records = new Map<string, BuildRecord>();
+  built(p: Payload, sourceCommit: string, change: Partial<BuildRecord> = {}): void {
+    const digest = artifactDigest(p);
+    this.payloads.set(digest, p);
+    this.records.set(digest, { artifactDigest: digest, sourceCommit, buildCommand: PINNED_BUILD_COMMAND, lockfileDigest: LOCKFILE, assetsDigest: sha256('static files'), ...change });
+  }
   entry: WorkerEntry = {
     versionTarget: TARGETS.version, deploymentTarget: TARGETS.deployment, trigger: { ref: TARGETS.trigger, uuid: TRIGGER_UUID }, alias: SCRIPT, scopeRef: SCOPE, environment: 'development', isolated: true, accountId: ACCOUNT, scriptName: SCRIPT,
     scriptTag: TAG, credentialRef: 'ref_credential-dev-00001', resources: RESOURCES,
@@ -225,12 +237,12 @@ export class ReleaseWorld {
 
   constructor() {
     const first = payload('release 1');
-    this.payloads.set(artifactDigest(first), first);
+    this.built(first, COMMIT_1);
     this.version1 = this.lab.seedVersion({ modules: first.modules, main: first.main, runtime: RUNTIME, bindings: PROVIDER_BINDINGS, buildUuid: null, annotations: { 'workers/tag': COMMIT_1, 'workers/message': `artifact=${artifactDigest(first)}` } });
     this.lab.seedTraffic([{ version_id: this.version1, percentage: 100 }]);
     for (const r of RESOURCES) { const kind = KIND_OF[r.type]; if (kind) this.world.cloud.resources.set(r.ref, { ref: r.ref, kind, alias: r.id, value: this.#resourceValue(kind), environment: 'development', scopeRef: SCOPE, isolated: true, dependents: [], manager: 'api' }); }
     const next = payload('release 2');
-    this.payloads.set(artifactDigest(next), next);
+    this.built(next, COMMIT_2);
     this.lab.buildResult = { outcome: 'success', ms: 120_000, payload: next, runtime: RUNTIME, bindings: PROVIDER_BINDINGS };
     this.adapter = new WorkerAdapter({
       clock: this.clock, transport: this.lab, requestId: '00000000-0000-4000-8000-000000000001', payloads: { get: async (d) => this.payloads.get(d) ?? null },
@@ -243,7 +255,7 @@ export class ReleaseWorld {
     const w = this.world;
     this.ports = {
       clock: this.clock, ledger: w.ledger, approvals: w.approvals, catalogue: w.catalogue, policy: w.policy, prices: w.prices, desired: w.desired, evidence: w.evidence, observer, provider: this.adapter,
-      ownership: { claims: (ref: string) => this.#owned(ref) }, plans: w.plans, adapter: this.adapter, directory: { find: async () => this.entry }, payloads: { get: async (d) => this.payloads.get(d) ?? null }, releases: this.releases,
+      ownership: { claims: (ref: string) => this.#owned(ref) }, plans: w.plans, adapter: this.adapter, directory: { find: async () => this.entry }, payloads: { get: async (d) => this.payloads.get(d) ?? null }, builds: { get: async (d) => this.records.get(d) ?? null }, releases: this.releases,
       migrations: { applied: async () => this.migrations },
       health: { probe: async (r) => (this.probe ?? ((x) => this.follow(x)))(r) },
     };
@@ -267,7 +279,7 @@ export class ReleaseWorld {
   input(change: Partial<ReleaseInput> = {}): ReleaseInput {
     return {
       environment: 'development', versionTarget: TARGETS.version, recipe: 'direct-upload', sourceCommit: COMMIT_2, artifactDigest: artifactDigest(payload('release 2')), compatibilityDate: '2026-08-01', compatibilityFlags: ['nodejs_compat'],
-      bindings: BINDINGS, migrationTag: 'v2', buildCommand: PINNED_BUILD_COMMAND, lockfileDigest: sha256('lockfile'), identity: identity(), preflight: preflight(), triggerDigest: null, buildRun: 1, ...change,
+      bindings: BINDINGS, migrationTag: 'v2', buildCommand: PINNED_BUILD_COMMAND, lockfileDigest: LOCKFILE, identity: identity(), preflight: preflight(), triggerDigest: null, buildRun: 1, ...change,
     };
   }
   buildInput(change: Partial<ReleaseInput> = {}): ReleaseInput { return this.input({ recipe: 'workers-build', triggerDigest: triggerDigest(this.lab.definition), ...change }); }

@@ -21,7 +21,7 @@
   },
   {
     "operation": "worker.deploy/version-upload",
-    "digest": "89c53e849e5ef1b00e5b7d18a548acf1f74a2156efa76cf60f3273149188cb51",
+    "digest": "1c61ea7c38944c2934e8946dcc9450111f1091a9def3965424c5858af6854a7b",
     "risk": {
       "development": "D",
       "preview": "H",

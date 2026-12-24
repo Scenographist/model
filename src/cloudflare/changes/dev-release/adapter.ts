@@ -41,6 +41,16 @@ export interface Payload {
   readonly settings: Readonly<Record<string, JsonObject | string>>;
 }
 export interface Payloads { get(artifactDigest: string): Promise<Payload | null> }
+/** What the build that made an artifact recorded about it. Whoever keeps the artifacts attests this, not the caller. */
+export interface BuildRecord {
+  readonly artifactDigest: string;
+  readonly sourceCommit: string;
+  readonly buildCommand: string;
+  readonly lockfileDigest: string;
+  /** Digest of the static files that the same build made for the Worker. Null when it made none. */
+  readonly assetsDigest: string | null;
+}
+export interface BuildRecords { get(artifactDigest: string): Promise<BuildRecord | null> }
 /** Order and nothing else about the module list is ignored. */
 export const artifactDigest = (p: Pick<Payload, 'main' | 'modules'>): string =>
   digestJson({ main: p.main, modules: [...p.modules].map((m) => ({ name: m.name, text: m.text })).sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0)) });
@@ -71,6 +81,9 @@ export function triggerProblems(t: TriggerDefinition): string[] {
   ];
 }
 
+/** How many of the newest versions are searched for one of ours. */
+const LOOK_BACK = 20;
+const MAX_BUILD_PAGES = 20;
 export interface VersionFacts { readonly versionRef: string; readonly value: Value | null; readonly unknownFields: readonly string[]; /** The build that made it. */ readonly buildUuid: string | null }
 export interface BuildFacts { readonly state: 'waiting' | 'succeeded' | 'failed'; readonly code: string; readonly buildUuid: string | null }
 
@@ -207,10 +220,12 @@ export class WorkerAdapter implements Provider, Observer {
     const id = (await this.#versionIds(e)).find((x) => this.#versionRef(e, x) === versionRef);
     return id === undefined ? null : this.#version(e, id);
   }
-  async newest(target: string): Promise<VersionFacts | null> {
+  async newest(target: string): Promise<VersionFacts | null> { return this.find(target, () => true); }
+  /** The newest version that fits. Someone else may have uploaded after us, so a few are looked at. */
+  async find(target: string, fits: (v: VersionFacts) => boolean): Promise<VersionFacts | null> {
     const e = await this.#entry(target);
-    const id = (await this.#versionIds(e))[0];
-    return id === undefined ? null : this.#version(e, id);
+    for (const id of (await this.#versionIds(e)).slice(0, LOOK_BACK)) { const v = await this.#version(e, id); if (fits(v)) return v; }
+    return null;
   }
   async #deployment(e: WorkerEntry): Promise<{ value: Value; unknownFields: string[] } | null> {
     const d = array(object(await this.#call(e, READS.deployments, 'GET', `${this.#worker(e)}/deployments`))['deployments'])[0];
@@ -234,8 +249,15 @@ export class WorkerAdapter implements Provider, Observer {
     return { branch, rest: triggerRest(t), others: all.length - 1, buildCommand: String(t['build_command'] ?? ''), deployCommand: String(t['deploy_command'] ?? ''), rootDirectory: String(t['root_directory'] ?? '') };
   }
   async #buildList(e: WorkerEntry, uuid: string): Promise<{ uuid: string; commit: string }[]> {
-    return array(await this.#call(e, READS.builds, 'GET', `${this.#builds(e)}/workers/${segment(e.scriptTag)}/builds`, { query: { per_page: 50 } })).map(object).filter((b) => b['trigger_uuid'] === uuid)
-      .map((b) => ({ uuid: segment(text(b['build_uuid'])), commit: text(object(b['build_trigger_metadata'])['commit_hash']) }));
+    // Builds are counted, so all of them are needed. One that starts meanwhile only shifts the pages, and then some come twice.
+    const all = new Map<string, JsonObject>();
+    for (let page = 1; ; page++) {
+      const list = array(await this.#call(e, READS.builds, 'GET', `${this.#builds(e)}/workers/${segment(e.scriptTag)}/builds`, { query: { page, per_page: 50 } })).map(object);
+      for (const b of list) all.set(segment(text(b['build_uuid'])), b);
+      if (list.length < 50) break;
+      if (page >= MAX_BUILD_PAGES) throw new Error('too many builds to count');
+    }
+    return [...all].filter(([, b]) => b['trigger_uuid'] === uuid).map(([id, b]) => ({ uuid: id, commit: text(object(b['build_trigger_metadata'])['commit_hash']) }));
   }
   /** How often this trigger built a commit so far. */
   async builds(target: string, sourceCommit: string): Promise<number> {
@@ -326,6 +348,8 @@ export class WorkerAdapter implements Provider, Observer {
         body: {
           metadata: {
             main_module: p.main, compatibility_date: value['compatibilityDate'], compatibility_flags: value['compatibilityFlags'], bindings, keep_bindings: ['secret_text'],
+            // The files of the newest version, like the secrets. `prepare` checked that they are those of this build.
+            keep_assets: bindings.some((b) => b['type'] === 'assets'),
             annotations: { 'workers/tag': value['sourceCommit'], 'workers/message': `artifact=${String(value['artifactDigest'])}` },
           },
           modules: p.modules.map((m) => ({ name: m.name, text: m.text })),

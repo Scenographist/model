@@ -10,10 +10,10 @@ import { digestJson } from '../../../core/digest.ts';
 import { canonicalJson, isPlainObject, validate } from '../../../core/json-schema.ts';
 import { Refusal } from '../../../core/refusal.ts';
 import {
-  execute, iso, normalize, observe, parseTime, refFor, stateDigest, valueProblems, type Binding, type ChangePlan, type EffectPorts, type EffectResult, type Entry, type Kind, type PlanStore, type Value,
+  execute, iso, normalize, observe, parseTime, QUIET_MS, refFor, stateDigest, valueProblems, type Binding, type ChangePlan, type EffectPorts, type EffectResult, type Entry, type Kind, type PlanStore, type Value,
 } from '../planner/index.ts';
 import { object, REF, REQUEST_ID } from '../../architecture/catalog/index.ts';
-import { artifactDigest, PINNED_BUILD_COMMAND, PROTECTED_WORKERS, triggerDigest, triggerProblems, type Directory, type Payloads, type WorkerAdapter } from './adapter.ts';
+import { artifactDigest, PINNED_BUILD_COMMAND, PROTECTED_WORKERS, triggerDigest, triggerProblems, type BuildRecords, type Directory, type Payloads, type VersionFacts, type WorkerAdapter } from './adapter.ts';
 import { isPreflight, isReceipt, preflightExit, qualify, releasePair, simulatedEvidence, type IdentityReceipt, type Migrations, type ReleaseRecord, type SimulatedEvidence } from './product.ts';
 
 export const RELEASE_SCHEMA = 'sceno.cloudflare.dev-release/v1';
@@ -31,7 +31,7 @@ export type Phase = (typeof PHASES)[number];
  */
 export type Status = 'ready' | 'waiting' | 'held' | 'failed' | 'done';
 
-export const LIMITS = { buildMs: 20 * 60_000, observeMs: 5 * 60_000, healthMs: 10 * 60_000, quietMs: 15 * 60_000, tries: 3 } as const;
+export const LIMITS = { buildMs: 20 * 60_000, observeMs: 5 * 60_000, healthMs: 10 * 60_000, unansweredMs: QUIET_MS + 60_000, tries: 3 } as const;
 
 export interface ReleaseInput {
   readonly environment: string;
@@ -66,7 +66,7 @@ export interface Packet {
   readonly preflight: { readonly target: 'preview'; readonly digest: string; readonly codes: readonly string[] };
   readonly provenance: { readonly buildCommand: string; readonly lockfileDigest: string };
   /** What served traffic when the release was prepared. */
-  readonly before: { readonly deploymentDigest: string; readonly versionRef: string | null; readonly value: Value | null };
+  readonly before: { readonly deploymentDigest: string; readonly versionRef: string | null; readonly value: Value | null; /** The newest version. An upload takes its secrets and static files from there. */ readonly newestRef: string };
   /** What differs from the version that serves most of the traffic now. */
   readonly patch: readonly { readonly field: string; readonly from: string; readonly to: string }[];
 }
@@ -111,6 +111,7 @@ export interface ReleasePorts extends EffectPorts {
   readonly adapter: WorkerAdapter;
   readonly directory: Directory;
   readonly payloads: Payloads;
+  readonly builds: BuildRecords;
   readonly releases: ReleaseStore;
   /** What the development database has applied and which class migrations are live. Null when nobody knows. */
   readonly migrations: { applied(versionTarget: string): Promise<Migrations | null> };
@@ -158,6 +159,9 @@ export async function prepare(given: ReleaseInput, ports: ReleasePorts): Promise
   const payload = await ports.payloads.get(input.artifactDigest);
   if (!payload) throw new Refusal('ARTIFACT_MISSING', 'the artifact is not in the store');
   if (artifactDigest(payload) !== input.artifactDigest) deny('ARTIFACT_MISMATCH', 'the stored artifact has other content');
+  const built = await ports.builds.get(input.artifactDigest);
+  if (!built || built.artifactDigest !== input.artifactDigest) throw new Refusal('PROVENANCE_MISSING', 'no build recorded that it made this artifact');
+  if (built.sourceCommit !== input.sourceCommit || built.lockfileDigest !== input.lockfileDigest || built.buildCommand !== input.buildCommand) deny('PROVENANCE_OTHER', 'this artifact was made from another commit, lockfile or command');
   const pending = await migrationProblem(identity, input.versionTarget, ports);
   if (pending) deny(pending, 'the database and class migrations of this commit must be there first');
 
@@ -188,13 +192,21 @@ export async function prepare(given: ReleaseInput, ports: ReleasePorts): Promise
   const serving = main ? await ports.adapter.version(entry.versionTarget, main.versionRef).catch(unreadable) : null;
   // What nobody can name cannot be compared, or come back.
   if (main && (!serving?.value || serving.unknownFields.length || valueProblems('worker.version', serving.value).length)) deny('SERVING_VERSION_UNKNOWN', 'it is not known what serves traffic now, or where it came from');
+  // Neither path can send a secret, and both keep those of the newest version.
+  const secrets = (v: Value): string => digestJson((v['bindings'] as readonly Binding[]).filter((b) => b.type === 'secret').map((b) => `${b.name} ${String(b.ref)}`).sort());
+  if (secrets(newest.value) !== secrets(version)) deny('SECRETS_DIFFER', 'the newest version has other secrets; add or remove them first, as a change of their own');
+  if (!build && input.bindings.some((b) => b.type === 'assets')) {
+    // The same goes for the static files. Nobody would notice that they are of another release.
+    const old = await ports.builds.get(String(newest.value['artifactDigest']));
+    if (newest.unknownFields.length || built.assetsDigest === null || !old || old.artifactDigest !== newest.value['artifactDigest'] || old.assetsDigest !== built.assetsDigest) deny('ASSETS_DIFFER', 'a direct upload keeps the static files of the newest version, and this release has others; use a build');
+  }
   if (newest.value['migrationTag'] !== input.migrationTag) deny('DURABLE_OBJECT_MIGRATION', 'a class migration needs a full deploy and its own approval');
   const wanted = normalize('worker.version', version);
   const now: Value = serving?.value ? normalize('worker.version', serving.value) : {};
   const packet: Packet = {
     recipe: input.recipe, environment: 'development', worker: entry.scriptName, targets: { version: entry.versionTarget, deployment: entry.deploymentTarget, trigger: build ? entry.trigger?.ref ?? null : null }, wanted: { build: wantedBuild, version: wanted },
     identity: structuredClone(identity), preflight: { target: 'preview', digest: digestJson(preflight), codes: [...new Set(preflight.findings.map((f) => f.code).filter((c) => CODE.test(c)))].sort() }, provenance: { buildCommand: input.buildCommand, lockfileDigest: input.lockfileDigest },
-    before: { deploymentDigest: live.digest, versionRef: main?.versionRef ?? null, value: live.value }, patch: differences(now, wanted).map((field) => ({ field, from: shown(now[field]), to: shown(wanted[field]) })),
+    before: { deploymentDigest: live.digest, versionRef: main?.versionRef ?? null, value: live.value, newestRef: newest.versionRef }, patch: differences(now, wanted).map((field) => ({ field, from: shown(now[field]), to: shown(wanted[field]) })),
   };
   const at = iso(ports.clock.now());
   const packetDigest = digestJson(packet);
@@ -280,14 +292,17 @@ export async function advance(releaseRef: string, approval: Approval | null, por
       if (!step) {
         const tried = r.steps.filter((s) => s.step === write.step);
         // A change that was given up may have landed since, or an earlier release may have made it.
-        if (!approval || tried.length) { const done = await alreadyDone(r, write, ports); if (done) return await forward(DONE_AFTER[write.step], done.code, done.change); }
+        if (write.step === 'build' || !approval || tried.length) {
+          const done = await alreadyDone(r, write, ports);
+          // A build is only ours when one of our own requests got no answer. Any other has no approval.
+          if (done && write.step === 'build' && !tried.some((s) => s.code === 'NOT_APPLIED')) return await fail('BUILD_RUN_TAKEN');
+          if (done) return await forward(DONE_AFTER[write.step], done.code, done.change);
+        }
         if (!approval) return answer('denied', 'APPROVAL_NEEDED');
         // A plan that was refused before anything was reserved may come again with a better grant.
         const ran = tried.filter((s) => s.entryRef !== null);
         if (ran.length >= LIMITS.tries) return await fail('TOO_MANY_TRIES');
         if (r.steps.some((s) => s.entryRef !== null && s.planRef === approval.planRef)) return answer('denied', 'PLAN_USED');
-        // "Not applied" means that it was not seen in time. A late one gets longer to show up.
-        if (ran.at(-1)?.code === 'NOT_APPLIED' && clock.now() - parseTime(r.since) < LIMITS.quietMs) return answer('denied', 'QUIET_PERIOD');
         plan = await ports.plans.get(approval.planRef);
         // The approver saw the plan. It must be the plan of this very step.
         if (!plan || plan.ref !== approval.planRef || plan.target.kind !== write.kind || plan.target.ref !== write.target || plan.afterDigest !== stateDigest(write.kind, write.value) || plan.action === 'rollback') return answer('denied', 'PLAN_MISMATCH');
@@ -315,13 +330,13 @@ export async function advance(releaseRef: string, approval: Approval | null, por
         effect = await observe(entry.ref, plan, ports);
         entry = await ports.ledger.find(mine.planRef) ?? entry;
       }
-      if (['reserved', 'pending', 'unknown'].includes(entry.state)) return await wait(entry.state === 'pending' ? 'PROPAGATING' : 'OUTCOME_UNKNOWN', LIMITS.observeMs);
+      if (['reserved', 'pending', 'unknown'].includes(entry.state)) return entry.state === 'pending' ? await wait('PROPAGATING', LIMITS.observeMs) : await wait('OUTCOME_UNKNOWN', LIMITS.unansweredMs);
       if (entry.state === 'failed' || entry.code === 'NOT_APPLIED') {
         await close('failed', entry.code, entry.ref, ENDING.has(entry.code) ? { status: 'failed', fields: objection?.fields ?? [] } : {});
         return answer('failed', entry.code);
       }
       if (write.step === 'upload') {
-        const up = await ports.adapter.newest(r.packet.targets.version);
+        const up = await ports.adapter.find(r.packet.targets.version, (v) => isOurs(v, write.value));
         await close('succeeded', 'VERSION_UPLOADED', entry.ref, { phase: DONE_AFTER.upload, versionRef: up?.versionRef ?? null });
       } else await close('succeeded', write.step === 'build' ? 'BUILD_STARTED' : 'TRAFFIC_MOVED', entry.ref, { phase: DONE_AFTER[write.step] });
       return answer('ok');
@@ -338,13 +353,15 @@ export async function advance(releaseRef: string, approval: Approval | null, por
 async function alreadyDone(r: Release, write: NonNullable<ReturnType<typeof nextWrite>>, ports: ReleasePorts): Promise<{ code: string; change: Partial<Release> } | null> {
   if (write.step === 'build') return await ports.adapter.builds(r.packet.targets.version, r.packet.identity.commit) >= Number(write.value['run']) ? { code: 'ALREADY_STARTED', change: {} } : null;
   if (write.step === 'traffic') return await servesOurs(r, ports) ? { code: 'ALREADY_SERVING', change: {} } : null;
-  const there = await ports.adapter.newest(write.target);
-  return there?.value && !there.unknownFields.length && !differences(write.value, there.value).length ? { code: 'ALREADY_UPLOADED', change: { versionRef: there.versionRef } } : null;
+  const there = await ports.adapter.find(write.target, (v) => isOurs(v, write.value));
+  return there ? { code: 'ALREADY_UPLOADED', change: { versionRef: there.versionRef } } : null;
 }
+
+const isOurs = (v: VersionFacts, wanted: Value): boolean => v.value !== null && !v.unknownFields.length && !differences(wanted, v.value).length;
 
 interface Objection { readonly code: string; readonly fields: readonly string[] }
 /** Objections that no new plan can take away. */
-const ENDING: ReadonlySet<string> = new Set(['BUILD_RUN_TAKEN', 'OTHER_RELEASE', 'VERSION_GONE', 'VERSION_MISMATCH']);
+const ENDING: ReadonlySet<string> = new Set(['BUILD_RUN_TAKEN', 'OTHER_RELEASE', 'NEWEST_CHANGED', 'VERSION_GONE', 'VERSION_MISMATCH']);
 /** What must still be true right before a write. It runs with the target reserved. */
 async function beforeWrite(r: Release, step: WriteStep, ports: ReleasePorts): Promise<Objection | null> {
   const stop = (code: string, fields: readonly string[] = []): Objection => ({ code, fields });
@@ -354,6 +371,7 @@ async function beforeWrite(r: Release, step: WriteStep, ports: ReleasePorts): Pr
   const live = await ports.adapter.read(p.targets.deployment, 'worker.deployment');
   // Someone else released meanwhile. Moving traffic now would undo their work.
   if (live.digest !== p.before.deploymentDigest) return stop('OTHER_RELEASE');
+  if (step === 'upload' && (await ports.adapter.newest(p.targets.version))?.versionRef !== p.before.newestRef) return stop('NEWEST_CHANGED');
   if (step === 'build' && p.wanted.build && await ports.adapter.builds(p.targets.version, p.identity.commit) !== Number(p.wanted.build['run']) - 1) return stop('BUILD_RUN_TAKEN');
   if (step === 'traffic' && r.versionRef) {
     const v = await ports.adapter.version(p.targets.version, r.versionRef);
@@ -389,10 +407,10 @@ async function look(r: Release, ports: ReleasePorts, { fail, wait, forward }: Mo
       // The build uploaded this version itself.
       const live = await adapter.read(p.targets.deployment, 'worker.deployment');
       if (live.digest !== p.before.deploymentDigest) return fail('UNDECLARED_TRAFFIC_CHANGE');
-      const v = await adapter.newest(p.targets.version);
       const run = p.targets.trigger && p.wanted.build ? await adapter.build(p.targets.trigger, p.wanted.build) : null;
       // An earlier build of the same commit has the same source, so only the build itself tells them apart.
-      if (!v?.value || !run?.buildUuid || v.buildUuid !== run.buildUuid) return wait('VERSION_NOT_LISTED', LIMITS.observeMs);
+      const v = run?.buildUuid ? await adapter.find(p.targets.version, (x) => x.buildUuid === run.buildUuid) : null;
+      if (!v?.value) return wait('VERSION_NOT_LISTED', LIMITS.observeMs);
       return forward('version-uploaded', 'VERSION_UPLOADED', { versionRef: v.versionRef });
     }
     case 'version-uploaded': {

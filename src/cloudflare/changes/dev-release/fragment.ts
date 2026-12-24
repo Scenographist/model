@@ -13,7 +13,7 @@ export const TEMPLATES = {
   build: { branch: '{trigger.branch}', commit_hash: '{desired.sourceCommit}' },
   upload: {
     metadata: {
-      main_module: '{artifact.main}', compatibility_date: '{desired.compatibilityDate}', compatibility_flags: '{desired.compatibilityFlags}', bindings: '{desired.bindings}', keep_bindings: ['secret_text'],
+      main_module: '{artifact.main}', compatibility_date: '{desired.compatibilityDate}', compatibility_flags: '{desired.compatibilityFlags}', bindings: '{desired.bindings}', keep_bindings: ['secret_text'], keep_assets: '{keep_assets}',
       annotations: { 'workers/tag': '{desired.sourceCommit}', 'workers/message': 'artifact={desired.artifactDigest}' },
     },
     modules: '{artifact.modules}',

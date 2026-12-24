@@ -4,7 +4,7 @@ import { digestJson } from '../../../core/digest.ts';
 import { canonicalJson, validate } from '../../../core/json-schema.ts';
 import { covers, diffDigest } from './diff.ts';
 import { KINDS, effectsOf, operationOf, riskOf } from './kinds.ts';
-import { approvalFor, changeIdentity, preconditionsOf, strategyFor, MAX_PLAN_TTL_MS, PLAN_SCHEMA, type ChangePlan } from './plan.ts';
+import { approvalFor, changeIdentity, preconditionsOf, strategyFor, MAX_PLAN_TTL_MS, PLAN_SCHEMA, setRefOf, type ChangePlan, type PlanSet } from './plan.ts';
 import { ABSENT, handle, parseTime, riskRank } from './primitives.ts';
 
 const canonicalText = (t: string | null): boolean => { if (t === null) return true; try { return canonicalJson(JSON.parse(t)) === t; } catch { return false; } };
@@ -53,4 +53,12 @@ export function planProblems(input: unknown): string[] {
   need(noop || p.recovery.evidenceRef !== null || !(spec.needsRecovery || p.risk === 'X' || p.action === 'delete' || p.action === 'rollback'), 'RECOVERY');
   need(p.recovery.strategy === strategyFor(p.action, noop, p.recovery.evidenceRef) && (p.recovery.evidenceRef === null || p.rollbackRef === p.recovery.evidenceRef), 'RECOVERY');
   return [...new Set(problems)];
+}
+
+/** What is wrong with a set: a member that is not whole, is not of this set, or is missing. */
+export function setProblems(set: PlanSet): string[] {
+  const bad = set.plans.flatMap((p) => planProblems(p));
+  if (bad.length) return [...new Set(bad)];
+  const same = set.ref === setRefOf(set.plans.map((p) => ({ target: p.target.ref, action: p.action, before: p.beforeDigest, after: p.afterDigest })));
+  return same && set.plans.every((p) => p.setRef === set.ref && p.risk === set.risk) ? [] : ['SET_MEMBERS'];
 }

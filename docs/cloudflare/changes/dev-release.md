@@ -107,8 +107,12 @@ picks it up asks the ledger about that plan:
 - a closed entry: go on, or ask for a new plan.
 
 A step may be tried three times, each with a new plan and approval. Before a new
-try it looks whether the earlier one is there after all. "Not applied" only means
-that nothing was seen for 95 seconds, so the next try waits 15 minutes more.
+try it looks whether the earlier one is there after all. A change without an
+answer stays open for 15 minutes, for this release and for every other one of the
+same Worker. Only then it counts as not applied.
+
+A call that is repeated after its step has ended gives the outcome of that step
+and sends nothing.
 
 ## When something is wrong
 
@@ -122,6 +126,10 @@ that nothing was seen for 95 seconds, so the next try waits 15 minutes more.
 | `OUTCOME_UNKNOWN` and `held` | A change was sent, and nobody knows if it landed | Keep looking. The target stays reserved |
 | `UNHEALTHY`, `RELEASE_PAIR_INCOMPATIBLE` | The version serves, and it is not good | Going back is its own approved plan (#99) |
 | `SERVING_VERSION_UNKNOWN` | What serves now has no known source, or a binding this code cannot read | Deploy a known version by hand first |
+| `PROVENANCE_MISSING`, `PROVENANCE_OTHER` | The store has no build record for the artifact, or one of another commit, lockfile or command | Build the commit again and store the record with it |
+| `SECRETS_DIFFER` | The newest version has other secrets. Every upload keeps those | Add or remove the secret first, as a change of its own (#98) |
+| `ASSETS_DIFFER` | A direct upload keeps the static files of the newest version, and this release has others | Use `workers-build` |
+| `NEWEST_CHANGED` | Someone uploaded a version after `prepare`, so other files and secrets would be kept | Prepare again |
 | `BUILD_RUN_WRONG`, `BUILD_RUN_TAKEN` | Someone built this commit meanwhile | Prepare again with the next number |
 | `HEALTH_UNKNOWN` | No receipt, or not enough proof | Run the product's smoke with the browser step |
 
@@ -129,18 +137,20 @@ that nothing was seen for 95 seconds, so the next try waits 15 minutes more.
 
 - Only simulated. Permission names, paths and answers come from the
   documentation and were never tried.
-- The artifact digest is compared with the `etag` that Cloudflare shows for a
-  version. The simulator uses the digest itself there. What the real `etag`
-  is computed from has to be checked first.
+- **Blocks real use:** the artifact digest is compared with the `etag` that
+  Cloudflare shows for a version. The simulator uses the digest itself there. As
+  long as nobody knows what the real `etag` is computed from, every release stops
+  at `prepare` with `SERVING_VERSION_UNKNOWN`, and nothing is sent.
 - `workers-build` needs a reproducible build: the digest is approved before
   Workers Builds makes the artifact.
 - The version that serves now must say where it came from. A Worker that was
   deployed by hand is refused until that is settled.
 - A write that lands more than about 16 minutes late could follow a second,
   separately approved one. Cloudflare offers no key that would prevent it.
-- The artifact covers the Worker's modules, not the static files of the frontend.
-  Those are only checked at the end, by the build id and asset checks of the
-  health receipt.
+- The artifact covers the Worker's modules. That the static files are those of the
+  release rests on the build record, and on the build id and asset checks of the
+  health receipt at the end.
+- Whoever keeps the artifacts attests the build record. Nothing here can check it.
 - A binding with any field this code does not know is refused. Real answers may
   have more fields than the simulated ones.
 - The variables of a build trigger have their own endpoint, which is not read.

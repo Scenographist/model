@@ -20,6 +20,7 @@
     "bindings": "{desired.bindings}",
     "compatibility_date": "{desired.compatibilityDate}",
     "compatibility_flags": "{desired.compatibilityFlags}",
+    "keep_assets": "{keep_assets}",
     "keep_bindings": [
      "secret_text"
     ],
@@ -34,8 +35,8 @@
   "buildMs": 1200000,
   "healthMs": 600000,
   "observeMs": 300000,
-  "quietMs": 900000,
-  "tries": 3
+  "tries": 3,
+  "unansweredMs": 960000
  },
  "phases": [
   "prepared",
