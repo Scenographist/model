@@ -78,6 +78,10 @@ const MARGIN_MS = 30_000;
  * shows meanwhile. Until then nothing else is sent to its target: a late write would undo it.
  */
 export const QUIET_MS = 15 * 60_000;
+/** A failing look proves nothing. */
+async function proven(entry: Entry, kind: Kind, observer: Observer, limit: <T>(work: () => Promise<T>) => Promise<T>): Promise<boolean> {
+  try { return observer.landed !== undefined && await limit(() => (observer.landed as NonNullable<Observer['landed']>).call(observer, entry.targetRef, kind, entry.idempotencyDigest)) === true; } catch { return false; }
+}
 /** Whether the last write to this target that got no answer may still be on its way. */
 async function quiet(targetRef: string, ports: Pick<EffectPorts, 'clock' | 'ledger'>): Promise<boolean> {
   const e = await ports.ledger.unanswered(targetRef);
@@ -333,7 +337,7 @@ export async function execute(given: EffectRequest, ports: EffectPorts, guard: G
   try { seen = observedDigest(await read(plan.target.ref, plan.target.kind, store), plan); } catch { /* stays null */ }
   // The state comes from our own record of the accepted write. Nobody looked at the provider.
   if (seen === plan.afterDigest && KINDS[plan.target.kind].hidden) return sent ? close('succeeded', 'ACCEPTED_NOT_VERIFIABLE', null) : close('unknown', 'UNREADABLE', null);
-  if (seen === plan.afterDigest) return close('succeeded', sent ? 'APPLIED' : 'APPLIED_WITHOUT_ACK', seen);
+  if (seen === plan.afterDigest) return close('succeeded', sent || await proven(entry, plan.target.kind, ports.observer, store) ? 'APPLIED' : 'APPLIED_WITHOUT_ACK', seen);
   if (seen === plan.beforeDigest) return sent ? close('pending', 'PROPAGATING', seen) : close('unknown', 'NO_ACK', seen);
   return close('unknown', `${sent ? ACCEPTED : ''}${seen === null ? 'UNREADABLE' : 'DIVERGED'}`, seen);
 }
@@ -368,7 +372,10 @@ export async function observe(entryRef: string, planInput: unknown, ports: Pick<
   attempts.push({ type: 'read', what: plan.target.kind, targetRef: plan.target.ref });
   try { seen = observedDigest(await within(clock, deadlineMs, () => ports.observer.read(plan.target.ref, plan.target.kind)), plan); } catch { /* stays null */ }
   const answered = entry.code === 'PROPAGATING' || entry.code.startsWith(ACCEPTED);
-  if (seen === plan.afterDigest) return KINDS[plan.target.kind].hidden ? settle('succeeded', 'ACCEPTED_NOT_VERIFIABLE', null) : settle('succeeded', answered ? 'APPLIED' : 'APPLIED_WITHOUT_ACK', seen);
+  if (seen === plan.afterDigest) {
+    if (KINDS[plan.target.kind].hidden) return settle('succeeded', 'ACCEPTED_NOT_VERIFIABLE', null);
+    return settle('succeeded', answered || await proven(entry, plan.target.kind, ports.observer, (work) => within(clock, deadlineMs, work)) ? 'APPLIED' : 'APPLIED_WITHOUT_ACK', seen);
+  }
   const open = entry.state === 'pending' ? 'pending' : 'unknown';
   if (seen === null) return result('unknown', 'UNREADABLE');
   if (seen !== plan.beforeDigest) return result('unknown', 'DIVERGED');
