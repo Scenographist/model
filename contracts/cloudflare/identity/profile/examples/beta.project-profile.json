@@ -1,0 +1,169 @@
+{
+  "schema": "sceno.cloudflare.project-profile/v1",
+  "version": 1,
+  "project": "beta-stage",
+  "environment": "development",
+  "policyRevision": "policy-1",
+  "issuedAt": "2025-12-31T23:00:00.000Z",
+  "expiresAt": "2026-01-31T00:00:00.000Z",
+  "accountAliases": [
+    {
+      "alias": "main",
+      "ref": "acct-ref:beta-development-main"
+    }
+  ],
+  "zoneAllowlist": [
+    {
+      "alias": "site",
+      "ref": "zone-ref:beta-development-site",
+      "accountAlias": "main"
+    }
+  ],
+  "resources": [
+    {
+      "alias": "web",
+      "kind": "pages-project",
+      "ref": "res-ref:beta-development-web",
+      "parentAlias": "main"
+    },
+    {
+      "alias": "api",
+      "kind": "worker",
+      "ref": "res-ref:beta-development-api",
+      "parentAlias": "main"
+    },
+    {
+      "alias": "scenes",
+      "kind": "d1",
+      "ref": "res-ref:beta-development-scenes",
+      "parentAlias": "main"
+    },
+    {
+      "alias": "assets",
+      "kind": "r2",
+      "ref": "res-ref:beta-development-assets",
+      "parentAlias": "main"
+    },
+    {
+      "alias": "generation",
+      "kind": "queue",
+      "ref": "res-ref:beta-development-generation",
+      "parentAlias": "main"
+    },
+    {
+      "alias": "scene-graph",
+      "kind": "durable-object",
+      "ref": "res-ref:beta-development-scene-graph",
+      "parentAlias": "main"
+    },
+    {
+      "alias": "api-route",
+      "kind": "route",
+      "ref": "res-ref:beta-development-api-route",
+      "parentAlias": "site"
+    },
+    {
+      "alias": "www",
+      "kind": "dns-record",
+      "ref": "res-ref:beta-development-www",
+      "parentAlias": "site"
+    }
+  ],
+  "bindingEdges": [
+    {
+      "from": "web",
+      "to": "api",
+      "relation": "binds"
+    },
+    {
+      "from": "api",
+      "to": "scenes",
+      "relation": "binds"
+    },
+    {
+      "from": "api",
+      "to": "assets",
+      "relation": "binds"
+    },
+    {
+      "from": "api",
+      "to": "generation",
+      "relation": "produces"
+    },
+    {
+      "from": "api",
+      "to": "generation",
+      "relation": "consumes"
+    },
+    {
+      "from": "api",
+      "to": "scene-graph",
+      "relation": "binds"
+    },
+    {
+      "from": "api-route",
+      "to": "api",
+      "relation": "routesTo"
+    }
+  ],
+  "credentialRefs": {
+    "read": {
+      "ref": "cred-ref:beta-development-read",
+      "tokenType": "account",
+      "accountAlias": "main"
+    },
+    "sensitive-read": {
+      "ref": "cred-ref:beta-development-sensitive-read",
+      "tokenType": "account",
+      "accountAlias": "main"
+    },
+    "development": {
+      "ref": "cred-ref:beta-development-development",
+      "tokenType": "account",
+      "accountAlias": "main"
+    },
+    "production": {
+      "ref": "cred-ref:beta-development-production",
+      "tokenType": "account",
+      "accountAlias": "main"
+    },
+    "destructive": {
+      "ref": "cred-ref:beta-development-destructive",
+      "tokenType": "account",
+      "accountAlias": "main"
+    }
+  },
+  "allowedOps": [
+    {
+      "operation": "identity.inspect",
+      "variant": "profile",
+      "maxRisk": "R"
+    },
+    {
+      "operation": "identity.inspect",
+      "variant": "tokenHealth",
+      "maxRisk": "S"
+    },
+    {
+      "operation": "identity.inspect",
+      "variant": "permissions",
+      "maxRisk": "S"
+    },
+    {
+      "operation": "inventory.list",
+      "variant": "all",
+      "maxRisk": "R"
+    },
+    {
+      "operation": "worker.inspect",
+      "variant": "settings",
+      "maxRisk": "R"
+    }
+  ],
+  "budgets": {
+    "callsPerMinute": 60,
+    "concurrentCalls": 4,
+    "pagesPerJob": 10,
+    "spendMicroUsd": 0
+  }
+}

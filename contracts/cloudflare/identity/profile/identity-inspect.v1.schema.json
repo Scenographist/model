@@ -1,0 +1,472 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://scenographist.invalid/model/cloudflare/identity-inspect-v1",
+  "title": "identity.inspect output data",
+  "description": "The data part of the #62 envelope. Token identifiers, broker references and paths have no field here.",
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "view",
+        "aliases",
+        "active",
+        "expiresAt",
+        "blockedReasons",
+        "verifiedGrants",
+        "unknownGrants"
+      ],
+      "properties": {
+        "view": {
+          "const": "profile"
+        },
+        "aliases": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "alias",
+              "kind"
+            ],
+            "properties": {
+              "alias": {
+                "$ref": "#/$defs/alias"
+              },
+              "kind": {
+                "$ref": "#/$defs/kind"
+              }
+            }
+          },
+          "minItems": 0,
+          "maxItems": 553,
+          "uniqueItems": true
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "expiresAt": {
+          "$ref": "#/$defs/time"
+        },
+        "blockedReasons": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_]*(:[a-z-]+)?$",
+            "maxLength": 96
+          },
+          "minItems": 0,
+          "maxItems": 64,
+          "uniqueItems": true
+        },
+        "verifiedGrants": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "slot",
+              "permissionGroup",
+              "scopeAlias",
+              "expiresAt"
+            ],
+            "properties": {
+              "slot": {
+                "$ref": "#/$defs/slot"
+              },
+              "permissionGroup": {
+                "$ref": "#/$defs/permissionGroup"
+              },
+              "scopeAlias": {
+                "$ref": "#/$defs/alias"
+              },
+              "expiresAt": {
+                "$ref": "#/$defs/time"
+              }
+            }
+          },
+          "minItems": 0,
+          "maxItems": 0,
+          "uniqueItems": true
+        },
+        "unknownGrants": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "slot",
+              "permissionGroup",
+              "scopeAlias",
+              "reason"
+            ],
+            "properties": {
+              "slot": {
+                "$ref": "#/$defs/slot"
+              },
+              "permissionGroup": {
+                "$ref": "#/$defs/permissionGroup"
+              },
+              "scopeAlias": {
+                "$ref": "#/$defs/alias"
+              },
+              "reason": {
+                "enum": [
+                  "NOT_ATTESTED",
+                  "EXPIRED",
+                  "SLOT_NOT_CONFIGURED",
+                  "PROVIDER_SUPPORT_UNCONFIRMED",
+                  "CREDENTIAL_NOT_ACTIVE"
+                ]
+              }
+            }
+          },
+          "minItems": 0,
+          "maxItems": 0,
+          "uniqueItems": true
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "view",
+        "aliases",
+        "active",
+        "expiresAt",
+        "blockedReasons",
+        "verifiedGrants",
+        "unknownGrants",
+        "slots"
+      ],
+      "properties": {
+        "view": {
+          "const": "tokenHealth"
+        },
+        "aliases": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "alias",
+              "kind"
+            ],
+            "properties": {
+              "alias": {
+                "$ref": "#/$defs/alias"
+              },
+              "kind": {
+                "$ref": "#/$defs/kind"
+              }
+            }
+          },
+          "minItems": 0,
+          "maxItems": 553,
+          "uniqueItems": true
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "expiresAt": {
+          "$ref": "#/$defs/time"
+        },
+        "blockedReasons": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_]*(:[a-z-]+)?$",
+            "maxLength": 96
+          },
+          "minItems": 0,
+          "maxItems": 64,
+          "uniqueItems": true
+        },
+        "verifiedGrants": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "slot",
+              "permissionGroup",
+              "scopeAlias",
+              "expiresAt"
+            ],
+            "properties": {
+              "slot": {
+                "$ref": "#/$defs/slot"
+              },
+              "permissionGroup": {
+                "$ref": "#/$defs/permissionGroup"
+              },
+              "scopeAlias": {
+                "$ref": "#/$defs/alias"
+              },
+              "expiresAt": {
+                "$ref": "#/$defs/time"
+              }
+            }
+          },
+          "minItems": 0,
+          "maxItems": 0,
+          "uniqueItems": true
+        },
+        "unknownGrants": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "slot",
+              "permissionGroup",
+              "scopeAlias",
+              "reason"
+            ],
+            "properties": {
+              "slot": {
+                "$ref": "#/$defs/slot"
+              },
+              "permissionGroup": {
+                "$ref": "#/$defs/permissionGroup"
+              },
+              "scopeAlias": {
+                "$ref": "#/$defs/alias"
+              },
+              "reason": {
+                "enum": [
+                  "NOT_ATTESTED",
+                  "EXPIRED",
+                  "SLOT_NOT_CONFIGURED",
+                  "PROVIDER_SUPPORT_UNCONFIRMED",
+                  "CREDENTIAL_NOT_ACTIVE"
+                ]
+              }
+            }
+          },
+          "minItems": 0,
+          "maxItems": 0,
+          "uniqueItems": true
+        },
+        "slots": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "slot",
+              "state"
+            ],
+            "properties": {
+              "slot": {
+                "$ref": "#/$defs/slot"
+              },
+              "state": {
+                "$ref": "#/$defs/state"
+              },
+              "expiresAt": {
+                "$ref": "#/$defs/time"
+              },
+              "checkedAt": {
+                "$ref": "#/$defs/time"
+              }
+            }
+          },
+          "minItems": 1,
+          "maxItems": 5,
+          "uniqueItems": true
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "view",
+        "aliases",
+        "active",
+        "expiresAt",
+        "blockedReasons",
+        "verifiedGrants",
+        "unknownGrants"
+      ],
+      "properties": {
+        "view": {
+          "const": "permissions"
+        },
+        "aliases": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "alias",
+              "kind"
+            ],
+            "properties": {
+              "alias": {
+                "$ref": "#/$defs/alias"
+              },
+              "kind": {
+                "$ref": "#/$defs/kind"
+              }
+            }
+          },
+          "minItems": 0,
+          "maxItems": 553,
+          "uniqueItems": true
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "expiresAt": {
+          "$ref": "#/$defs/time"
+        },
+        "blockedReasons": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_]*(:[a-z-]+)?$",
+            "maxLength": 96
+          },
+          "minItems": 0,
+          "maxItems": 64,
+          "uniqueItems": true
+        },
+        "verifiedGrants": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "slot",
+              "permissionGroup",
+              "scopeAlias",
+              "expiresAt"
+            ],
+            "properties": {
+              "slot": {
+                "$ref": "#/$defs/slot"
+              },
+              "permissionGroup": {
+                "$ref": "#/$defs/permissionGroup"
+              },
+              "scopeAlias": {
+                "$ref": "#/$defs/alias"
+              },
+              "expiresAt": {
+                "$ref": "#/$defs/time"
+              }
+            }
+          },
+          "minItems": 0,
+          "maxItems": 256,
+          "uniqueItems": true
+        },
+        "unknownGrants": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "slot",
+              "permissionGroup",
+              "scopeAlias",
+              "reason"
+            ],
+            "properties": {
+              "slot": {
+                "$ref": "#/$defs/slot"
+              },
+              "permissionGroup": {
+                "$ref": "#/$defs/permissionGroup"
+              },
+              "scopeAlias": {
+                "$ref": "#/$defs/alias"
+              },
+              "reason": {
+                "enum": [
+                  "NOT_ATTESTED",
+                  "EXPIRED",
+                  "SLOT_NOT_CONFIGURED",
+                  "PROVIDER_SUPPORT_UNCONFIRMED",
+                  "CREDENTIAL_NOT_ACTIVE"
+                ]
+              }
+            }
+          },
+          "minItems": 0,
+          "maxItems": 256,
+          "uniqueItems": true
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "alias": {
+      "type": "string",
+      "description": "A local name. Never a provider id, and never a wildcard.",
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+      "maxLength": 64
+    },
+    "kind": {
+      "enum": [
+        "project",
+        "account",
+        "zone",
+        "worker",
+        "route",
+        "domain",
+        "pages-project",
+        "d1",
+        "r2",
+        "kv",
+        "queue",
+        "durable-object",
+        "vectorize",
+        "ai-model",
+        "ai-gateway",
+        "workflow",
+        "container",
+        "dns-record",
+        "ruleset",
+        "access-app",
+        "access-policy",
+        "api-operation",
+        "gateway-rule"
+      ]
+    },
+    "slot": {
+      "enum": [
+        "read",
+        "sensitive-read",
+        "development",
+        "production",
+        "destructive"
+      ]
+    },
+    "permissionGroup": {
+      "type": "string",
+      "description": "A provider permission group by its exact name.",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9 :&-]*$",
+      "maxLength": 80
+    },
+    "time": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+      "maxLength": 24
+    },
+    "state": {
+      "enum": [
+        "active",
+        "expired",
+        "inactive",
+        "missing",
+        "revoked",
+        "stale",
+        "unknown"
+      ]
+    }
+  }
+}

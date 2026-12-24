@@ -1,0 +1,7 @@
+{
+  "code": "HANDLE_NOT_FOUND",
+  "errorClass": "DENIED",
+  "problems": [
+    "this session holds no such reference"
+  ]
+}
