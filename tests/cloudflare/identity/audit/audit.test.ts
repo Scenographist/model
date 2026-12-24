@@ -140,6 +140,39 @@ test('a lost answer with the old state stays unknown until it had time to arrive
   assert.equal((await next.run()).status, 'ok');
 });
 
+test('a write without an answer keeps its target closed for 15 minutes, however it was settled, since it may still land', async () => {
+  for (const how of ['not-applied', 'applied', 'person'] as const) {
+    let a = await SyntheticAudit.open();
+    const { s, run } = a.write('api', { after: 'first' });
+    a.answer = 'lost-before';
+    const lost = await run();
+    // Somebody else may have made the very same change, so the state does not show that our write has landed.
+    if (how === 'applied') a.p.state.set('api', sha256('first'));
+    a.p.t.clock.advance(MINUTE);
+    if (how === 'person') await a.audited.resolve(a.resolution(lost.auditId!)); else assert.equal(await a.audited.reconcile(s, lost.auditId!), how);
+    a.answer = 'ok';
+    assert.equal((await a.write('www', { session: s }).run()).status, 'ok', 'other targets are open');
+    const early = await a.write('api', { session: s, after: 'second' }).run();
+    assert.deepEqual([early.status, early.code, a.p.effects], ['denied', 'TARGET_QUIET', 1], how);
+    a.p.t.clock.advance(14 * MINUTE - 1);
+    a = await SyntheticAudit.open({ after: a });
+    const again = a.write('api', { after: 'second' });
+    assert.equal((await again.run()).code, 'TARGET_QUIET', 'also after a restart');
+    a.p.t.clock.advance(1);
+    // The refusal used no approval, so the same one still counts.
+    const done = await again.run();
+    assert.deepEqual([done.status, done.code], ['ok', null], how);
+  }
+});
+
+test('a write that got an answer keeps nothing closed', async () => {
+  const a = await SyntheticAudit.open(), session = a.p.session();
+  for (const [answer, status] of [['refused', 'failed'], ['ok', 'ok'], ['ok', 'ok']] as const) {
+    a.answer = answer;
+    assert.equal((await a.write('api', { session, after: `${a.ledger.records.length}` }).run()).status, status);
+  }
+});
+
 test('a write that certainly did not happen is never reported as done, whatever is asked again', async () => {
   const a = await SyntheticAudit.open();
   const { s, run } = a.write('api', { requestId: 'r' });
@@ -165,6 +198,8 @@ test('the time to arrive counts from the lost answer, and not from the intent, a
   assert.equal(await a.audited.reconcile(w.s, slow.auditId!), null);
   a.p.t.clock.advance(1);
   assert.equal(await a.audited.reconcile(w.s, slow.auditId!), 'not-applied');
+  a.p.t.clock.advance(14 * MINUTE - 1);
+  assert.equal((await a.write('api', { after: 'second' }).run()).code, 'TARGET_QUIET');
 
   a = await SyntheticAudit.open();
   const lost = await a.write().run().then(() => a.write('www'));

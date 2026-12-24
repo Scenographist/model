@@ -56,6 +56,11 @@ const NEXT: Readonly<Record<EntryStatus | 'new', readonly AuditEvent[]>> = {
   unknown: ['readback', 'reconciled'],
   succeeded: [], failed: [], reconciled: [],
 };
+/**
+ * A write without an answer may still land this long after the answer was lost, whatever a readback or a person
+ * says meanwhile: the same state can come from somebody else. A late write would undo a newer one.
+ */
+export const QUIET_MS = 15 * 60_000;
 export const MIN_RETENTION_MS = 30 * 86_400_000;
 
 const refuse = (code: LedgerReason): Refusal => new Refusal(code, LEDGER_REASONS[code]);
@@ -157,6 +162,8 @@ export class Ledger implements ReservationStore {
       if (this.unresolved().length > 0) throw refuse('RECONCILE_FIRST');
       if (earlier && !undone(earlier)) throw refuse('DUPLICATE_REQUEST');
       for (const id of this.#open) { const { facts } = this.#entries.get(id)!; if (facts.targetAlias === r.target.alias && facts.targetKind === r.target.kind) throw refuse('TARGET_BUSY'); }
+      const lost = [...this.#entries.values()].some((e) => e.unknownAt !== null && e.facts.targetAlias === r.target.alias && e.facts.targetKind === r.target.kind && !(this.#o.clock.now() - Date.parse(e.unknownAt) >= QUIET_MS));
+      if (lost) throw refuse('TARGET_QUIET');
       const cost = costMicroUsd(r.cost);
       if (cost === null || this.#spent() + cost > BigInt(r.budgetMicroUsd)) throw overBudget();
       const auditId = this.#newId();

@@ -36,6 +36,8 @@ A write is never sent again because its answer was lost. The target is read inst
 - The state is the old one, and a minute has passed since the answer was lost: **not applied**. The time does not count from the start, because an adapter may send late. Before that it proves nothing, because the write may still arrive.
 - Anything else, or no reading: **still unknown**.
 
+A settled write may still arrive: the state that the plan foresaw can come from somebody else. So its target takes no other write until 15 minutes after the answer was lost. A new one gets `TARGET_QUIET` and keeps its approval. This also holds after a restart and after a person's resolution. Other targets stay open.
+
 While one write of the project is unknown, no other write starts. If reading cannot settle it, a person signs an `audit-resolution` with an operator key, with a reference to the evidence, and `resolve` records it.
 
 An adapter may throw `ProviderRefused` only when the provider answered and certainly did not act. Every other error counts as unknown.
@@ -49,7 +51,7 @@ The key is a digest of project, environment, actor, operation and the caller's r
 | Finished | `ok`, with `duplicateOf` set to the first audit id |
 | Running | `pending` |
 | Unknown | `unknown` |
-| Certainly not applied | It runs again with a new plan and a new approval, linked to the first, with a higher `retryCount` |
+| Certainly not applied | After those 15 minutes, or at once if the provider refused it, it runs again with a new plan and a new approval, linked to the first, with a higher `retryCount` |
 | For another action | `IDEMPOTENCY_CONFLICT` |
 
 One plan is reserved once, whoever asks and under whatever request id. The costs reserved in the last 30 days, without those of writes that certainly did not happen, must fit the budget of the project.
@@ -97,6 +99,8 @@ Never delete a damaged journal to get going again: the unknown writes and used a
 - `fsync` is trusted. A disk that lies about it can lose the last lines.
 - One line at a time: writes to the journal wait for each other. An `append` that never returns blocks new work, and sends nothing.
 - A readback compares digests. If the plan does not foresee the new state exactly, a person has to settle it.
+- The 15 minutes are a choice, not a promise of the provider. Nothing here can recall a request.
+- The planner (#89) has its own `Ledger` port with another shape, and brings its own store in memory. Nothing connects it to this ledger yet.
 - No durable store for a deployed broker exists yet. It has to implement `JournalStore`, with an `append` that fails when someone else has appended.
 
 ## Roll back
