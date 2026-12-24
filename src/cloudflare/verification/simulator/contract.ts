@@ -42,12 +42,12 @@ export class TransportFault extends Error {
 }
 
 export type Tenant = 'aurora' | 'borealis';
-export type Environment = 'production' | 'preview';
+export type Environment = 'production' | 'preview' | 'development';
 export interface Resource {
   readonly id: string;
   readonly kind: string;
   readonly tenant: Tenant;
-  /** Null for what both environments share, such as aurora's account. */
+  /** Null for what environments share, such as aurora's first account. */
   readonly environment: Environment | null;
   readonly accountId: string;
   readonly zoneId: string | null;

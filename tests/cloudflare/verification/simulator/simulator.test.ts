@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readFileSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';
-import { Simulator, TransportFault, assertCalls, assertClean, assertEffects, assertNoCalls, assertNoViolations, canary, foreign, idFor, leaks, scopeOf, violations, type Fault, type Json, type Method, type ProviderResponse, type SimulatorOptions } from '../../../../src/cloudflare/verification/simulator/index.ts';
+import { SUFFIX, Simulator, TransportFault, assertCalls, assertClean, assertEffects, assertNoCalls, assertNoViolations, canary, foreign, idFor, leaks, scopeOf, violations, type Environment, type Fault, type Json, type Method, type ProviderResponse, type SimulatorOptions } from '../../../../src/cloudflare/verification/simulator/index.ts';
 
 const prod = scopeOf('aurora', 'production'), other = scopeOf('borealis', 'production'), A = `/accounts/${prod.accountId}`, W = `${A}/workers/scripts/stage-app`;
 let serial = 0;
@@ -17,15 +17,15 @@ const withFault = (fault: Fault, options: SimulatorOptions = {}) => new Simulato
 const code = (c: string) => (e: unknown) => e instanceof TransportFault && e.code === c;
 
 test('the world matches a reference that was written without it', async () => {
-  const ref = JSON.parse(readFileSync('contracts/cloudflare/verification/simulator/reference.json', 'utf8')) as { environments: { tenant: 'aurora' | 'borealis'; environment: 'production' | 'preview'; account: string; zone: string; activeVersion: string; edges: string[][]; requestsInDay: number; errorsInDay: number }[] };
+  const ref = JSON.parse(readFileSync('contracts/cloudflare/verification/simulator/reference.json', 'utf8')) as { environments: { tenant: 'aurora' | 'borealis'; environment: Environment; account: string; zone: string; activeVersion: string; edges: string[][]; requestsInDay: number; errorsInDay: number }[] };
   const sim = new Simulator();
   for (const e of ref.environments) {
-    const at = scopeOf(e.tenant, e.environment), suffix = e.environment === 'preview' ? '-preview' : '', o = { ref: `${e.tenant}-${e.environment}-read` }, base = `/accounts/${e.account}`;
+    const at = scopeOf(e.tenant, e.environment), suffix = SUFFIX[e.environment], o = { ref: `${e.tenant}-${e.environment}-read` }, base = `/accounts/${e.account}`;
     assert.deepEqual([at.accountId, at.zoneId], [e.account, e.zone]);
     const bindings = parse(await call(sim, 'GET', `${base}/workers/scripts/stage-app${suffix}/settings`, o)).result.bindings as any[], worker = sim.resources({ kind: 'worker', tenant: e.tenant, environment: e.environment })[0]!.id;
     const buckets = parse(await call(sim, 'GET', `${base}/r2/buckets`, o)).result.buckets as any[], queues = parse(await call(sim, 'GET', `${base}/queues`, o)).result as any[], queue = queues.find((q) => q.queue_name === `stage-jobs${suffix}`), consumer = parse(await call(sim, 'GET', `${base}/queues/${queue.queue_id}/consumers`, o)).result[0];
     const page = parse(await call(sim, 'GET', `${base}/pages/projects/stage-site${suffix}`, o)).result, by = (type: string) => bindings.find((b) => b.type === type);
-    assert.equal(page.deployment_configs[e.environment].services.API.service, `stage-app${suffix}`);
+    assert.equal(page.deployment_configs[e.environment === 'production' ? 'production' : 'preview'].services.API.service, `stage-app${suffix}`);
     assert.equal(consumer.script, `stage-app${suffix}`);
     assert.ok(buckets.some((b) => b.name === by('r2_bucket').bucket_name));
     const r2 = sim.resources({ kind: 'r2', tenant: e.tenant, environment: e.environment })[0]!.id, edges = [
@@ -37,6 +37,7 @@ test('the world matches a reference that was written without it', async () => {
     const g = JSON.parse((await call(sim, 'POST', '/graphql', { ...o, body: { query: 'query { viewer { accounts { workersInvocationsAdaptive { sum { requests } } } } }', variables: { accountTag: e.account, scriptName: `stage-app${suffix}`, from: '2026-01-01T00:00:00Z', to: '2026-01-02T00:00:00Z' } } })).body), rows = g.data.viewer.accounts[0].workersInvocationsAdaptive as any[];
     assert.deepEqual([rows.length, rows.reduce((s, r) => s + r.sum.requests, 0), rows.reduce((s, r) => s + r.sum.errors, 0)], [24, e.requestsInDay, e.errorsInDay]);
   }
+  assert.equal(ref.environments.length, 6);
   assertEffects(sim, 0); assertNoViolations(sim);
 });
 

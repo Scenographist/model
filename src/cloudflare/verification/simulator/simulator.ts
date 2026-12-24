@@ -295,7 +295,7 @@ export class Simulator {
     else if (typeof name !== 'string' || !name) return fail(400, 1004, `${label} is required`);
     else if (siblings.some((r) => r.data[label] === name)) return fail(409, 10014, 'That name is taken');
     if (kind === 'd1') data = { version: 'production', num_tables: 0, file_size: 0, created_at: at, tables: [], ...data };
-    // An account can hold both environments, so a new resource takes the environment that its place or name says.
+    // An account can hold two environments, so a new resource takes the environment that its place or name says.
     const owner = parent ?? all.find((r) => r.id === (zone ?? accountId))!, environment: Environment | null = owner.environment ?? (/preview/.test(String(name)) ? 'preview' : 'production'), id = idFor(kind, owner.tenant as Tenant, environment, this.#created++);
     const next: Resource = { id, kind, tenant: owner.tenant, environment, accountId, zoneId: zone ?? null, parent: parent?.id ?? null, data };
     change('create', next, id, null);
@@ -326,7 +326,7 @@ export class Simulator {
   #show(r: Resource, route: Route): Json {
     const { tables: _t, schema_revision: _s, bindings, ...data } = r.data as Data;
     switch (r.kind) {
-      case 'worker': return route.action === 'list' ? { id: String(data['name']), tag: r.id, created_on: data['created_on']!, modified_on: data['modified_on']!, compatibility_date: data['compatibility_date']! } : { bindings: bindings ?? [], compatibility_date: data['compatibility_date']!, observability: data['observability']! };
+      case 'worker': return route.action === 'list' ? { id: String(data['name']), tag: r.id, etag: data['etag']!, created_on: data['created_on']!, modified_on: data['modified_on']!, compatibility_date: data['compatibility_date']! } : { bindings: bindings ?? [], compatibility_date: data['compatibility_date']!, observability: data['observability']! };
       case 'version': return { id: r.id, ...data, ...(route.action === 'get' ? { resources: { bindings: this.#store.get(r.parent!)?.resource?.data['bindings'] ?? [] } } : {}) };
       case 'd1': return { uuid: r.id, ...data };
       case 'queue': return { queue_id: r.id, ...data };

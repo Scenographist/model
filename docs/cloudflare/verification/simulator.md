@@ -42,17 +42,17 @@ Raw provider replies contain canaries on purpose, so they fail that check.
 
 | | aurora | borealis |
 |---|---|---|
-| Accounts | One for production and preview together | One for each environment |
+| Accounts | One for production and preview together, one for development | One for each environment |
 | Zones | One for each environment | One for each environment |
 | Names | The same in both projects | The same in both projects |
 
 Each environment has a Pages project, a Worker with two versions, a deployment, D1, R2, KV, a queue with a dead-letter queue, a Durable Object namespace, routes, DNS, security settings, Access, builds, audit events, telemetry and usage.
-Pages calls the Worker. The Worker binds the stores. Preview is set up weaker than production, so security checks have something to find.
+Pages calls the Worker. The Worker binds the stores. Environments are production, preview and development. Preview and development are set up weaker than production, so security checks have something to find.
 
 - Credentials are `<project>-<environment>-<read|develop|write|destroy>`.
-- An id reads as kind, project (1 or 2), environment (1 production, 2 preview, 0 both), zeros, number.
-- aurora's preview token can reach production scripts, because the account is shared. Only the broker can stop that. `violations` reports it as `cross-environment-request`.
-- Traffic follows a formula in `telemetry.ts`: production has `100·p + h` requests in hour `h`, and a quarter of them fail in hour 14.
+- An id reads as kind, project (1 or 2), environment (1 production, 2 preview, 3 development, 0 shared), zeros, number.
+- aurora's preview token can reach production scripts, because they share an account. Only the broker can stop that. `violations` reports it as `cross-environment-request`.
+- Traffic follows a formula in `telemetry.ts`: production has `100·p + h` requests in hour `h`, and a quarter of them fail in hour 14. Preview has `10·p`. Development has rows that say 0, which is not the same as no rows.
 
 ## Faults
 
