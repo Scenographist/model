@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { digest, findDuplicates, sha256 } from '../../../src/evaluation/contracts/index.ts';
+import { digest, sha256 } from '../../../src/evaluation/contracts/index.ts';
 import {
   acceptSuccessor, checkClaims, checkInput, contentDigest, DOMAINS, FIXTURES, fixture, inputDigest, MissingScale, noScalePlan, overlapWithPublic, PRODUCT_PLAN_DIGESTS, publicInputs,
   renameEntity, reorder, rescale, rotateY, sceneFromPlan, shapeSignature, standardMutations, translate, validateCase, verifyFixtures, type Claims, type FixtureCase,
@@ -46,7 +46,7 @@ test('known opening widths are 1.0, 0.6, 1.0 and 1.2 m in the plan and in the de
 test('an unscaled plan is refused: nothing is measured and no scene is derived', () => {
   assert.throws(() => sceneFromPlan(noScalePlan()), MissingScale);
   const c = fixture('exhibition-plan-no-scale'), r = checkInput(c);
-  assert.deepEqual(r.verdict.observed.refusal, { reason: 'missing-scale', cites: [] });
+  assert.deepEqual(r.verdict.observed!.refusal, { reason: 'missing-scale', cites: [] });
   const guess = checkClaims(c, { ...expectedClaims(c), units: 'm' });
   assert.equal(guess.status, 'blocked');
   assert.deepEqual(codes(guess.problems), ['units']);
@@ -65,7 +65,7 @@ test('moving, turning, reordering and relabelling keep every answer; faults are 
       const r = checkInput(c, m.input), label = `${c.manifest.caseId}/${m.id}`;
       if (m.expect === 'same-answers') { rigid++; assert.equal(r.status, 'match', `${label} ${JSON.stringify(r.differences)} ${JSON.stringify(r.problems)}`); }
       // Without a scale there is no length to be wrong, so a rescaled unscaled plan is rightly still refused.
-      else if (m.kind === 'unit-scale' && c.manifest.units === null) assert.equal(r.verdict.observed.verdict, 'refuse');
+      else if (m.kind === 'unit-scale' && c.manifest.units === null) assert.equal(r.verdict.observed!.verdict, 'refuse');
       else { faults++; assert.equal(r.status, 'mismatch', label); }
     }
   }
@@ -119,7 +119,8 @@ test('a failed comparison leaves expectations and files untouched', () => {
 test('an edited input or expectation cannot re-sign itself', () => {
   const edit = (f: (c: FixtureCase) => void) => { const all = structuredClone(FIXTURES) as FixtureCase[]; f(all.find((c) => c.manifest.caseId === 'games-passage-open')!); return codes(verifyFixtures(all)); };
   assert.deepEqual(edit((c) => { c.manifest.invariants[0]!.value = 0.6; }), ['expectation-changed']);
-  assert.deepEqual(edit((c) => { c.manifest.invariants[0]!.tolerance = 1; }), ['expectation-changed']);
+  assert.deepEqual(edit((c) => { c.manifest.invariants[0]!.tolerance = 0.002; }), ['expectation-changed']);
+  assert.deepEqual(edit((c) => { c.manifest.invariants[0]!.tolerance = 1; }), ['expectation-changed', 'invariant']);
   assert.deepEqual(edit((c) => { if (c.input.kind === 'scene') c.input.scene.objects[0]!.position.x -= 1; }), ['input-changed']);
   assert.deepEqual(edit((c) => { c.manifest.evidence = 'sealed' as 'public-smoke'; }), ['evidence', 'expectation-changed']);
   assert.deepEqual(codes(verifyFixtures(FIXTURES.slice(1))), ['case-removed']);
@@ -142,7 +143,7 @@ test('manifest validation catches an unstable id map, a stale revision and measu
   const bad = (id: string, f: (c: FixtureCase) => void) => { const c = structuredClone(fixture(id)) as FixtureCase; f(c); return codes(validateCase(c)); };
   assert.ok(bad('games-passage-open', (c) => { c.input = renameEntity(c.input, 'block-l'); }).includes('missing-identity'));
   assert.deepEqual(bad('games-passage-open', (c) => { c.manifest.sceneRevision = 9; }), ['stale-revision']);
-  assert.deepEqual(bad('exhibition-plan-no-scale', (c) => { c.manifest.invariants[0]!.unit = 'm'; }), ['measured-without-scale']);
+  assert.deepEqual(bad('exhibition-plan-no-scale', (c) => { Object.assign(c.manifest.invariants[0]!, { kind: 'extent-x', unit: 'm', subjects: ['plinth'] }); }), ['measured-without-scale']);
   assert.deepEqual(bad('games-passage-open', (c) => { c.manifest.oracle.independentReview = { reviewer: c.manifest.oracle.author, reference: 'x' }; }), ['self-review']);
 });
 
@@ -160,7 +161,6 @@ test('a sealed case that is a moved, turned and renamed public scene is caught',
 test('inputs handed to a system under test carry no expected value', () => {
   const text = JSON.stringify(publicInputs());
   for (const k of ['invariants', 'expected', 'tolerance"', 'derivation', 'violated']) assert.ok(!text.includes(k), k);
-  assert.equal(findDuplicates(new Map(publicInputs().map((x) => [x.caseId, x.caseId]))).length, 0);
 });
 
 test('a second process reproduces every digest and result', () => {
