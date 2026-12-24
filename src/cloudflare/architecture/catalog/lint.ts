@@ -14,7 +14,9 @@ export const required = (s: Schema): readonly string[] => (Array.isArray(s['requ
 export const CAPS = Object.freeze({ textLength: 4096, items: 1000, properties: 60, pattern: 200, repeats: 2, options: 3, description: 200, depth: 40 });
 
 const words = (name: string): string[] => name.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
-const SECRETS = ['token', 'tokens', 'secret', 'secrets', 'password', 'passwords', 'credential', 'credentials', 'apikey', 'cookie', 'cookies'];
+const SECRETS = ['token', 'tokens', 'secret', 'secrets', 'password', 'passwords', 'credential', 'credentials', 'apikey', 'cookie', 'cookies', 'jwt', 'bearer', 'passphrase'];
+/** Two words that mean a secret together, however they are written. */
+const JOINED = ['apikey', 'privatekey', 'accesskey', 'signingkey', 'connectionstring'];
 const INPUTS = [...SECRETS, 'url', 'urls', 'uri', 'path', 'host', 'hostname', 'endpoint', 'method', 'header', 'headers', 'body', 'raw', 'sql', 'graphql', 'query', 'command', 'cmd', 'args', 'argv', 'flag', 'flags', 'code', 'script', 'expression', 'template', 'approved', 'approver', 'approval', 'grant', 'risk', 'role'];
 const OUTPUTS = [...SECRETS, 'raw', 'body', 'header', 'headers', 'email', 'emails', 'sql', 'graphql'];
 /** What may follow a word like `token` in an output: a fact about it, not the thing. */
@@ -35,9 +37,13 @@ export function forbiddenField(name: string, schema: unknown, side: 'input' | 'o
   if (name === 'templateId' && isWord(schema)) return false; // one of the reviewed templates
   const joined = w.join('');
   if (/^(account|zone)s?(id|ids|tag|tags|number|name|names)?$/.test(joined)) return true;
-  if (/^(account|zone)s?refs?$/.test(joined)) return true;
-  return w.some((x) => (side === 'input' ? INPUTS : OUTPUTS).includes(x)) || SECRETS.some((x) => joined.includes(x)) || joined.includes('apikey');
+  if (/^(account|zone)s?refs?$/.test(joined) || /(account|zone)s?(id|ids|tag|tags)$/.test(joined)) return true;
+  return w.some((x) => (side === 'input' ? INPUTS : OUTPUTS).includes(x)) || holdsSecret(name);
 }
+/** Whether a name says that it holds a secret. */
+export const holdsSecret = (name: string): boolean => { const joined = words(name).join(''); return [...SECRETS, ...JOINED].some((x) => joined.includes(x)); };
+/** Whether the provider field that a pointer names may leave the adapter. The name of our own field does not matter. */
+export const forbiddenSource = (pointer: string): boolean => pointer.split('/').some((p) => !FACTS.includes(words(p).at(-1) ?? '') && (holdsSecret(p) || words(p).some((x) => OUTPUTS.includes(x))));
 
 /** Text that looks like a provider identifier outside a handle, a token, an address of a person or a home directory. */
 const REAL = /(?<![0-9a-f])(?<!\b(?:ref|cur)_)[0-9a-f]{32}(?![0-9a-f])|bearer\s+\S|-----BEGIN|[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[A-Za-z]|\/(home|Users)\//i;
@@ -78,6 +84,10 @@ export function lintSchema(schema: unknown, side: 'input' | 'output', at: string
   if (types.includes('string') && !('enum' in schema) && !('const' in schema) && !within('maxLength', CAPS.textLength)) add('UNBOUNDED', `a string needs maxLength, at most ${CAPS.textLength}`);
   if (types.includes('array') && !within('maxItems', CAPS.items)) add('UNBOUNDED', `a list needs maxItems, at most ${CAPS.items}`);
   if ((types.includes('integer') || types.includes('number')) && !(('minimum' in schema || 'exclusiveMinimum' in schema) && 'maximum' in schema)) add('UNBOUNDED', 'a number needs a minimum and a maximum');
+  if (types.includes('string') && !('enum' in schema) && !('const' in schema)) {
+    if (typeof schema['pattern'] !== 'string') add('UNBOUNDED', 'a string needs a pattern, an enum or a const');
+    else if (/(^|[^\\])(\\\\)*(\.|\\[SDWP]|\[\^)/.test(schema['pattern'].replace(/\[[^\^\]][^\]]*\]/g, 'x'))) add('PATTERN', 'say which characters are allowed, not which are not');
+  }
   if (typeof schema['pattern'] === 'string') { const p = patternProblem(schema['pattern']); if (p) add('PATTERN', p); }
   const fields = Object.entries((schema['properties'] ?? {}) as JsonObject);
   if (fields.length > CAPS.properties) add('UNBOUNDED', `an object has at most ${CAPS.properties} fields`);
