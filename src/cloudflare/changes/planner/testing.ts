@@ -114,7 +114,7 @@ export class SimulatedCloud implements Provider {
 }
 
 const ENDED: readonly EntryState[] = ['succeeded', 'failed', 'reconciled'];
-export type Boundary = 'recordDecision' | 'reserve' | 'start' | 'abandon' | 'finalize' | 'reconcile' | 'get';
+export type Boundary = 'recordDecision' | 'reserve' | 'start' | 'abandon' | 'finalize' | 'reconcile' | 'get' | 'find';
 
 /** In memory, so it is not durable. `failAt` breaks one method, before or after it commits. */
 export class MemoryLedger implements Ledger {
@@ -163,6 +163,7 @@ export class MemoryLedger implements Ledger {
     return this.#commit('reconcile', () => this.#set(ref, ['pending', 'unknown'], { state: 'reconciled', code: outcome === 'failed' ? 'NOT_APPLIED' : code, receiptDigest }));
   }
   async get(ref: string): Promise<Entry | null> { return this.#commit('get', () => this.entries.get(ref) ?? null); }
+  async find(planRef: string): Promise<Entry | null> { return this.#commit('find', () => [...this.entries.values()].find((e) => e.planRef === planRef) ?? null); }
 }
 
 /** Everything around the planner, with working defaults. Tests change one thing at a time. */

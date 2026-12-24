@@ -11,7 +11,7 @@ Everything here is offline. There is no Cloudflare client, no token and no way t
 | Field | Meaning |
 | --- | --- |
 | `action` | `create`, `configure`, `update`, `deploy`, `rollback` or `delete` |
-| `kind` | one of the 17 kinds in [`kinds.json`](../../../contracts/cloudflare/changes/planner/kinds.json) |
+| `kind` | one of the 18 kinds in [`kinds.json`](../../../contracts/cloudflare/changes/planner/kinds.json) |
 | `target` | the resource |
 | `desiredRef` | a typed desired state, [`desired-state.schema.json`](../../../contracts/cloudflare/changes/planner/desired-state.schema.json) |
 | `snapshotRef` | a recent observation of the resource |

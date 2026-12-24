@@ -342,6 +342,40 @@
   "review": [],
   "settleMs": 60000
  },
+ "worker.build": {
+  "effects": [
+   "RUNS_BUILD",
+   "STAGED_VERSION"
+  ],
+  "executors": [
+   "api"
+  ],
+  "floor": "D",
+  "immutable": [
+   "/worker",
+   "/triggerRef"
+  ],
+  "needsRecovery": false,
+  "operations": {
+   "create": {
+    "id": "worker.build/trigger",
+    "method": "POST",
+    "path": "/accounts/{account_id}/builds/triggers/{trigger_uuid}/builds",
+    "permission": "Workers CI Write",
+    "scope": "account"
+   },
+   "update": {
+    "id": "worker.build/trigger",
+    "method": "POST",
+    "path": "/accounts/{account_id}/builds/triggers/{trigger_uuid}/builds",
+    "permission": "Workers CI Write",
+    "scope": "account"
+   }
+  },
+  "resource": "worker-build",
+  "review": [],
+  "settleMs": 60000
+ },
  "worker.deployment": {
   "effects": [
    "SERVES_TRAFFIC"

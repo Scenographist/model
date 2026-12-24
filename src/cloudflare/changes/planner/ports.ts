@@ -142,6 +142,8 @@ export interface Ledger {
   /** Closes an unknown or pending entry from a readback. */
   reconcile(entryRef: string, outcome: 'succeeded' | 'failed', code: string, receiptDigest: string | null): Promise<Entry>;
   get(entryRef: string): Promise<Entry | null>;
+  /** The one entry of a plan, or null when the plan was never reserved. It tells a restarted process what happened. */
+  find(planRef: string): Promise<Entry | null>;
 }
 
 /** Reads one resource from the provider. This is the only read an executor makes. */

@@ -1767,6 +1767,143 @@
    "additionalProperties": false,
    "properties": {
     "kind": {
+     "const": "worker.build"
+    },
+    "recoveryRef": {
+     "anyOf": [
+      {
+       "maxLength": 68,
+       "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "ref": {
+     "maxLength": 68,
+     "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+     "type": "string"
+    },
+    "removes": {
+     "items": {
+      "maxLength": 1400,
+      "pattern": "^(?:/[A-Za-z0-9_.-]{1,220}){0,6}$",
+      "type": "string"
+     },
+     "maxItems": 200,
+     "minItems": 0,
+     "type": "array",
+     "uniqueItems": true
+    },
+    "state": {
+     "const": "present"
+    },
+    "value": {
+     "additionalProperties": false,
+     "properties": {
+      "run": {
+       "maximum": 1000,
+       "minimum": 1,
+       "type": "integer"
+      },
+      "sourceCommit": {
+       "maxLength": 40,
+       "pattern": "^[0-9a-f]{40}$",
+       "type": "string"
+      },
+      "triggerDigest": {
+       "maxLength": 64,
+       "pattern": "^[0-9a-f]{64}$",
+       "type": "string"
+      },
+      "triggerRef": {
+       "maxLength": 68,
+       "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+       "type": "string"
+      },
+      "worker": {
+       "maxLength": 63,
+       "pattern": "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$",
+       "type": "string"
+      }
+     },
+     "required": [
+      "worker",
+      "triggerRef",
+      "triggerDigest",
+      "sourceCommit",
+      "run"
+     ],
+     "type": "object"
+    }
+   },
+   "required": [
+    "ref",
+    "kind",
+    "state",
+    "value",
+    "removes",
+    "recoveryRef"
+   ],
+   "type": "object"
+  },
+  {
+   "additionalProperties": false,
+   "properties": {
+    "kind": {
+     "const": "worker.build"
+    },
+    "recoveryRef": {
+     "anyOf": [
+      {
+       "maxLength": 68,
+       "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "ref": {
+     "maxLength": 68,
+     "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+     "type": "string"
+    },
+    "removes": {
+     "items": {
+      "maxLength": 1400,
+      "pattern": "^(?:/[A-Za-z0-9_.-]{1,220}){0,6}$",
+      "type": "string"
+     },
+     "maxItems": 200,
+     "minItems": 0,
+     "type": "array",
+     "uniqueItems": true
+    },
+    "state": {
+     "const": "absent"
+    },
+    "value": {
+     "const": null
+    }
+   },
+   "required": [
+    "ref",
+    "kind",
+    "state",
+    "value",
+    "removes",
+    "recoveryRef"
+   ],
+   "type": "object"
+  },
+  {
+   "additionalProperties": false,
+   "properties": {
+    "kind": {
      "const": "worker.deployment"
     },
     "recoveryRef": {

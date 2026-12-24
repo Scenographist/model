@@ -45,6 +45,7 @@
        "queue.consumer",
        "r2.bucket",
        "waf.rule",
+       "worker.build",
        "worker.deployment",
        "worker.route",
        "worker.secret",

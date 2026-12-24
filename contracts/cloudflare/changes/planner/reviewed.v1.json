@@ -1,7 +1,7 @@
 [
   {
     "operation": "change.plan/configure",
-    "digest": "6e702132b58bcb66859a01606a3248f749841da2afd3b1cb3c0a7f007c7c47f6",
+    "digest": "49fec0d310163832cb66b91a3afaa5b40943ccd8e108acbf2fc4706a1b464acc",
     "risk": {
       "development": "L",
       "preview": "L",
@@ -11,7 +11,7 @@
   },
   {
     "operation": "change.plan/create",
-    "digest": "cda269e31a57665b470e4e45bb2a9d37562041087a20220acf4f808694e81336",
+    "digest": "c38638aa85bc5e91d306e4b2584a8a9f768b4bf86d013b28baff5bf7847fc116",
     "risk": {
       "development": "L",
       "preview": "L",
@@ -21,7 +21,7 @@
   },
   {
     "operation": "change.plan/delete",
-    "digest": "228fefd99b7c071d2f7d2d22acf8726cb450803e86ed4da3e97ab529cbee0756",
+    "digest": "c8b519dc08ad931018bf94e84703ae01d417eac0b8cfc17522f6d1d1e590105c",
     "risk": {
       "development": "L",
       "preview": "L",
@@ -31,7 +31,7 @@
   },
   {
     "operation": "change.plan/deploy",
-    "digest": "9b72e86d3b981dd5de7a10ac862a59c1496a3f1cebd0a42f483005b61dccdeba",
+    "digest": "61368f15b08ec12e2901e49abcd0055f5b2208607e5b6c2504f8868ffba80c1f",
     "risk": {
       "development": "L",
       "preview": "L",
@@ -41,7 +41,7 @@
   },
   {
     "operation": "change.plan/rollback",
-    "digest": "c72f09d6068838b5bcf02191e22dfe722e78468c3a32c8e7b35cc50f9bebe512",
+    "digest": "4ab2170357a6bb7f88e081c57748f5720d6075e9f1a81b0605136a5f91877a54",
     "risk": {
       "development": "L",
       "preview": "L",
@@ -51,7 +51,7 @@
   },
   {
     "operation": "change.plan/update",
-    "digest": "b65fcb4556cb41626c25da2f33ffae41df73b0026f06e4af0516b111c808703b",
+    "digest": "ca43dc331fcae8829622d64d39f45e701105e66ac845b28474634adef89c8ae7",
     "risk": {
       "development": "L",
       "preview": "L",
@@ -71,7 +71,7 @@
   },
   {
     "operation": "change.validate/create",
-    "digest": "2ea8a9a2c95b7532bcdeb5b6d7d44d3320267cb1be1d1dad114f86575175e5da",
+    "digest": "aecbe57f29db20a3baa3c422acf740b620e37381be5a68dd7c2497b7bb727ee8",
     "risk": {
       "development": "L",
       "preview": "L",
@@ -111,7 +111,7 @@
   },
   {
     "operation": "change.validate/update",
-    "digest": "133663d4e38d3a62d5abc0b2be08e2f8766b50b0b22cab36141bbe465b8502dc",
+    "digest": "724d55c41cf4a3f44689edd216588fd9e34044f111985ec34c269915a95d3f1f",
     "risk": {
       "development": "L",
       "preview": "L",

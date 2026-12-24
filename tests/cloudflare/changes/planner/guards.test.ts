@@ -134,3 +134,16 @@ test('an operation counts only when the catalogue lists that very call and nothi
   await assert.rejects(plan(fragment(edit.path, edit.permission, true)), refuses('OPERATION_BLOCKED'));
   await assert.rejects(plan(fragment(edit.path, 'Workers Scripts Write')), refuses('OPERATION_CHANGED'));
 });
+
+test('building the same commit again is a change, and its entry can be found by the plan', async () => {
+  const w = world();
+  const TRIGGER = 'ref_trigger-dev00001';
+  const build = (run: number): Value => ({ worker: 'app-dev', triggerRef: TRIGGER, triggerDigest: A, sourceCommit: 'c'.repeat(40), run });
+  w.cloud.put({ ref: TRIGGER, kind: 'worker.build', alias: 'app-dev', value: build(1) });
+  assert.equal((await planChange(await w.ask('update', TRIGGER, build(1)), w)).status, 'no-op');
+  const p = await planChange(await w.ask('update', TRIGGER, build(2)), w);
+  assert.deepEqual([p.operation?.id, p.expectedEffects], ['worker.build/trigger', ['RUNS_BUILD', 'STAGED_VERSION']]);
+  assert.equal(await w.ledger.find(p.ref), null);
+  const r = await execute(w.request(p, w.approve(p)), w);
+  assert.deepEqual([r.code, (await w.ledger.find(p.ref))?.ref], ['APPLIED', r.entryRef]);
+});

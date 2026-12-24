@@ -21,7 +21,7 @@ export interface Operation {
 
 export const KIND_NAMES = [
   'access.policy', 'd1.database', 'd1.migrations', 'dns.record', 'do.namespace', 'kv.namespace', 'pages.deployment', 'queue', 'queue.consumer',
-  'r2.bucket', 'waf.rule', 'worker.deployment', 'worker.route', 'worker.secret', 'worker.settings', 'worker.version', 'zone.setting',
+  'r2.bucket', 'waf.rule', 'worker.build', 'worker.deployment', 'worker.route', 'worker.secret', 'worker.settings', 'worker.version', 'zone.setting',
 ] as const;
 export type Kind = (typeof KIND_NAMES)[number];
 
@@ -126,6 +126,17 @@ const ipv6 = (s: string): string => { try { return new URL(`http://[${s}]/`).hos
 const isIpv6 = (s: string): boolean => { try { return s.includes(':') && new URL(`http://[${s}]/`).hostname.length > 2; } catch { return false; } };
 
 export const KINDS: Readonly<Record<Kind, KindSpec>> = {
+  /** The newest build that a trigger ran. `run` counts the builds of this commit, so building it again is a change. */
+  'worker.build': {
+    ...base, resource: 'worker-build',
+    effects: ['RUNS_BUILD', 'STAGED_VERSION'],
+    schema: obj({ worker: name, triggerRef: ref, triggerDigest: hex64, sourceCommit: gitSha, run: int(1, 1000) }),
+    operations: {
+      create: op('worker.build/trigger', 'POST', `${A}/builds/triggers/{trigger_uuid}/builds`, 'Workers CI Write'),
+      update: op('worker.build/trigger', 'POST', `${A}/builds/triggers/{trigger_uuid}/builds`, 'Workers CI Write'),
+    },
+    immutable: ['/worker', '/triggerRef'],
+  },
   /** The newest uploaded version of a Worker. It serves no traffic. */
   'worker.version': {
     ...base, resource: 'worker-version',

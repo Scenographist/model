@@ -332,7 +332,12 @@ test('the catalogue of #73 takes the fragment, and blocks what no executor has p
 
 test('every operation id is a catalogue id for one call', () => {
   const all = Object.values(KINDS).flatMap((k) => Object.values(k.operations));
-  assert.equal(new Set(all.map((o) => o.id)).size, all.length);
+  const calls = new Map<string, string>();
+  for (const o of all) {
+    const call = JSON.stringify(o);
+    assert.equal(calls.get(o.id) ?? call, call, `${o.id} is one call`);
+    calls.set(o.id, call);
+  }
   for (const o of all) assert.match(o.id, /^(worker|release|state|edge)\.[a-z]+\/[a-z0-9-]+$/);
   assert.equal(KINDS['worker.route'].operations.create, undefined, 'a person adds a new route');
 });
@@ -367,6 +372,7 @@ test('a plan that was edited is caught, even when it is sealed again', async () 
 test('every kind has a valid example, and rules a schema cannot say are checked', () => {
   const sel = { type: 'group', ref: 'ref_group-staff01000' };
   const good: Record<Kind, Value> = {
+    'worker.build': { worker: 'app-dev', triggerRef: 'ref_trigger-dev00001', triggerDigest: A, sourceCommit: COMMIT, run: 1 },
     'worker.version': version(), 'worker.deployment': { worker: 'app-dev', versions: [{ versionRef: 'ref_ver-a00010000000', percentage: 90 }, { versionRef: 'ref_ver-b00010000000', percentage: 10 }], artifactDigest: A },
     'pages.deployment': { project: 'site', releaseRef: 'ref_release-a0010000', artifactDigest: A, buildId: 'abcdef0123', apiWorker: 'app-dev' }, 'd1.database': { name: 'db-1' },
     'd1.migrations': { databaseRef: 'ref_db-main010000000', sourceCommit: COMMIT, applied: [{ name: '0001_first.sql', digest: A }] }, 'r2.bucket': { name: 'files' }, 'kv.namespace': { title: 'cache' },
