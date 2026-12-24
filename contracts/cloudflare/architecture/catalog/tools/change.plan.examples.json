@@ -1,0 +1,134 @@
+[
+  {
+    "name": "success",
+    "operation": "change.plan/deploy",
+    "request": {
+      "action": "deploy",
+      "desiredRef": "ref_example-desired00000",
+      "kind": "worker",
+      "ownerRef": "ref_example-owner0000000",
+      "requestId": "00000000-0000-4000-8000-000000000001",
+      "snapshotRef": "ref_example-snapshot0000",
+      "target": "ref_example-worker000000",
+      "v": 1
+    },
+    "result": {
+      "auditId": "ref_example-audit0000000",
+      "data": {
+        "action": "deploy",
+        "afterDigest": "1947c6ab71fd6d407df7bb512a69f819b0702b7fc69315298cb21fc2e93d9b20",
+        "beforeDigest": "6db7d803e74f1ffa7d8f5adc0bf95b3e15bf4c8373fffadf546227cc6c6742cb",
+        "expiry": "2026-01-01T01:00:00.000Z",
+        "policyRevision": "policy-1",
+        "preconditions": [
+          "state-unchanged"
+        ],
+        "ref": "ref_example-plan00000000",
+        "risk": "D",
+        "rollbackRef": "ref_example-rollback0000",
+        "scopeRef": "ref_example-worker000000"
+      },
+      "evidenceRefs": [
+        "ref_example-evidence0000"
+      ],
+      "observedAt": "2026-01-01T00:00:00.000Z",
+      "requestId": "00000000-0000-4000-8000-000000000001",
+      "status": "ok",
+      "v": 1,
+      "warnings": []
+    }
+  },
+  {
+    "name": "refusal",
+    "operation": "change.plan/deploy",
+    "request": {
+      "action": "deploy",
+      "desiredRef": "ref_example-desired00000",
+      "kind": "worker",
+      "ownerRef": "ref_example-owner0000000",
+      "requestId": "00000000-0000-4000-8000-000000000001",
+      "snapshotRef": "ref_example-snapshot0000",
+      "target": "ref_example-worker000000",
+      "v": 1
+    },
+    "result": {
+      "auditId": "ref_example-audit0000000",
+      "error": {
+        "code": "DENIED",
+        "retryable": false
+      },
+      "evidenceRefs": [],
+      "observedAt": "2026-01-01T00:00:00.000Z",
+      "requestId": "00000000-0000-4000-8000-000000000001",
+      "status": "denied",
+      "v": 1,
+      "warnings": []
+    }
+  },
+  {
+    "name": "success",
+    "operation": "change.plan/rollback",
+    "request": {
+      "action": "rollback",
+      "desiredRef": "ref_example-desired00000",
+      "kind": "worker",
+      "ownerRef": "ref_example-owner0000000",
+      "requestId": "00000000-0000-4000-8000-000000000001",
+      "snapshotRef": "ref_example-snapshot0000",
+      "target": "ref_example-worker000000",
+      "v": 1
+    },
+    "result": {
+      "auditId": "ref_example-audit0000000",
+      "data": {
+        "action": "rollback",
+        "afterDigest": "2fd2e5f74084bfb9769e9c7d09250289400e5adcbf90a29d4eb8877770a5fe2c",
+        "beforeDigest": "6db7d803e74f1ffa7d8f5adc0bf95b3e15bf4c8373fffadf546227cc6c6742cb",
+        "expiry": "2026-01-01T01:00:00.000Z",
+        "policyRevision": "policy-1",
+        "preconditions": [
+          "state-unchanged"
+        ],
+        "ref": "ref_example-plan00000000",
+        "risk": "D",
+        "rollbackRef": "ref_example-rollback0000",
+        "scopeRef": "ref_example-worker000000"
+      },
+      "evidenceRefs": [
+        "ref_example-evidence0000"
+      ],
+      "observedAt": "2026-01-01T00:00:00.000Z",
+      "requestId": "00000000-0000-4000-8000-000000000001",
+      "status": "ok",
+      "v": 1,
+      "warnings": []
+    }
+  },
+  {
+    "name": "refusal",
+    "operation": "change.plan/rollback",
+    "request": {
+      "action": "rollback",
+      "desiredRef": "ref_example-desired00000",
+      "kind": "worker",
+      "ownerRef": "ref_example-owner0000000",
+      "requestId": "00000000-0000-4000-8000-000000000001",
+      "snapshotRef": "ref_example-snapshot0000",
+      "target": "ref_example-worker000000",
+      "v": 1
+    },
+    "result": {
+      "auditId": "ref_example-audit0000000",
+      "error": {
+        "code": "DENIED",
+        "retryable": false
+      },
+      "evidenceRefs": [],
+      "observedAt": "2026-01-01T00:00:00.000Z",
+      "requestId": "00000000-0000-4000-8000-000000000001",
+      "status": "denied",
+      "v": 1,
+      "warnings": []
+    }
+  }
+]
