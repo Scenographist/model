@@ -24,7 +24,7 @@ export function ledgerAudit(ledger: LedgerPort, catalog: Catalog): DeploymentPor
       if (i.refused === undefined && !reads.has(i.operation)) throw new Refusal('NOT_RESERVED', 'a write needs a reservation in the ledger');
       const id = await ledger.recordDecision({
         decision: i.refused === undefined ? 'read' : 'deny', ...(i.refused === undefined ? {} : { reason: 'OTHER' }),
-        facts: { actor: i.subject, operation: i.operation === 'unknown' ? 'unregistered' : i.operation, policyRevision: i.policyRevision, inputDigest: i.inputDigest, receiptRef: i.auditId },
+        facts: { actor: i.subject === 'unknown' ? 'broker:unknown-caller' : i.subject, operation: i.operation === 'unknown' ? 'unregistered' : i.operation, policyRevision: i.policyRevision, inputDigest: i.inputDigest, receiptRef: i.auditId },
       });
       entries.set(i.auditId, i.refused === undefined ? id : null);
     },

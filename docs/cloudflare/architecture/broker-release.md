@@ -1,0 +1,142 @@
+# Composing and releasing the broker
+
+Issue #106. Part A is here: the parts put together, run and tested offline.
+Part B, a package that somebody can install, waits for the owner's decision on
+the host (#72). **Nothing here can be installed, published or started for real.**
+
+## Parts
+
+| File | Does |
+|---|---|
+| `compose.ts` | `Deployment`, a `BrokerPort` for one project and environment: catalogue (#73), scope from policy, transport (#82), audit, cache |
+| `wires.ts`, `http.ts` | Two provider clients with the same behaviour, and the one door they leave through |
+| `release.ts` | The manifest of a package, its digest and its build graph |
+| `installation.ts` | Install, upgrade and roll back |
+| `activation.ts` | The gate to a real provider |
+| `ledger.ts` | Lets the ledger of #84 keep the audit trail |
+
+## Where the boundary is
+
+The host is a process with its own identity. It alone has:
+
+- the policy engine, provider identifiers and references (`authorize`, `refs`, `supply`)
+- the credentials (`credentials.lease`, asked right before each request)
+- the network (`HttpPort.send`). This repository has none
+- the sessions (`deployment.sessions`), the audit store and the installation policy
+
+A caller has a tool name, an input and a session object that it cannot make.
+There is no default token, no shared cache, no way to name an address, and no
+operation that runs a request of the caller's own.
+
+A product gives its own profile and policy as `authorize` and `Configuration`.
+It gets nothing from the permissions that the product itself has. A scope that
+is about another project, subject, environment, policy or credential generation
+than the session is refused, whoever made it.
+
+## Which client
+
+| | Fixed REST | Official SDK, `cloudflare` 5.2.0 |
+|---|---|---|
+| Adapter | `fixedWire(http)` | `sdkWire((o) => new Cloudflare(o), http)` in the host |
+| Requests, results, attempts, errors | The same | The same |
+| Adds dependencies | None | 7, among them `node-fetch` |
+| Use it when | Always possible | The host wants the vendor's client, for example for uploads |
+
+What the real SDK did is in
+[sdk-observed.v1.json](../../../contracts/cloudflare/architecture/broker-release/sdk-observed.v1.json).
+It ran in a folder outside this repository with an injected sender, so no
+request left the process. Four things matter:
+
+- It sends up to three times on 408, 409, 429, 5xx and lost connections, writes
+  included. The adapter sets `maxRetries: 0`, and `singleOrigin` refuses a
+  second request of any client.
+- It reads tokens and the base address from the environment. **A key and e-mail
+  found there win over a token that was passed in.** So the adapter gives every
+  option, and refuses a request with any other credential or address.
+- Its errors hold the provider's text. The adapter never lets it see an answer.
+- With `DEBUG=true` it logs the token. The host must not set that.
+
+Redirects are not followed: the port is told `manual`, and the transport treats
+a 3xx as a failure.
+
+## Release manifest
+
+[package.v1.json](../../../contracts/cloudflare/architecture/broker-release/package.v1.json)
+is a proposal. A manifest holds the version, contract, profile schemas, the
+state versions it reads and writes, exact pins with their integrity, the
+commit, the digest of the catalogue, and the digest of every file.
+
+`verifyRelease(manifest, files, published)` needs a digest that came another way,
+such as the approving pull request. Without one it answers `NO_INTEGRITY_PROOF`.
+`buildGraph` lists the files that the entry point needs. The test holds it to
+`src/core` and `src/cloudflare/architecture` and five Node modules, none of them
+for the network.
+
+## Install, upgrade, roll back
+
+```ts
+installation.install(release, configuration);
+installation.upgrade(next, { ...configuration, revision: 2 }, release.digest);
+installation.rollback(next.digest);
+```
+
+- A step names the package that the operator believes is running, or is `STALE`.
+- A step is refused while a write is under way or its outcome is unknown.
+- A package that cannot read the stored records of the running one is refused,
+  in both directions. To go back after such a change, first write the old form.
+- A rollback restores the package **and** its configuration. There is one step back.
+- Each step ends every session, continuation and cached answer from before it.
+- A refused step changes nothing.
+
+[upgrade.v1.json](../../../contracts/cloudflare/architecture/broker-release/upgrade.v1.json)
+is the rehearsal. The test runs it.
+
+## Activation
+
+`new Deployment` takes a simulated source, or a provider with an `Activation`.
+`activate` gives one only when all of this is true, and lists everything that is not:
+
+1. The owner has chosen a host, in a public record. This repository can never be it.
+2. The package was verified, was built for that host and pins its client.
+3. The catalogue was compiled with review records and is the package's own.
+4. The installation policy, kept apart from the package, names this package and this configuration.
+5. Each item of [the checklist](../../../contracts/cloudflare/architecture/broker-release/activation-checklist.v1.json)
+   is confirmed for this package by a named reviewer who is not its author.
+
+The gate checks that somebody confirmed, not that it is true. It is no substitute
+for the host's own access control.
+
+**A success:** `dns.records` through the simulator answers `ok`, with one attempt
+and one audit record.
+
+**A refusal:** today `activate({ host: null, … })` throws
+`HOST_UNDECIDED: the owner has not chosen where the broker runs`, and nothing is sent.
+
+## Tested with
+
+| Issue | How | Result |
+|---|---|---|
+| #102 at `664c820` | Its suite, on the broker composed here, in all six profiles | 348 tested, 0 failed, 6 blocked: two planners (#89), and four permissions that are proposals |
+| #94 at `5bacdd4` | A tool call through its gateway, in two pages, then after an upgrade | Passes. The upgrade ends the session |
+| #84 at `ca0a515` | `ledgerAudit` with its real `Ledger`, in a separate checkout | Reads and refusals are recorded, and a broken journal stops every call |
+
+#84 is not merged here: its policy fixtures (#83) do not fit the current
+catalogue rules yet. A stand-in is used in the tests. Until that is done, a
+write through `ledgerAudit` is refused before it is sent, because only the
+policy engine can reserve one.
+
+Cost, seen once on the development container: 0.3 ms to start a deployment, 0.1 ms for a
+cached call. This says nothing about a real provider.
+
+## Not proven here
+
+- All evidence is simulated. No request was sent to Cloudflare.
+- A digest shows that files are the same, not who built them. A signature or a
+  second build is part of the checklist.
+- Two deployments in one process share its memory. Real isolation between
+  projects needs a process for each.
+- Installation state is in memory. The host has to store it.
+
+## Roll back
+
+Revert the commits of #106. Nothing outside its paths uses them.

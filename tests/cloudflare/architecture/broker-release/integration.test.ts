@@ -61,6 +61,8 @@ test('the ledger of #84 keeps the trail, and takes no write that was not reserve
   sim.fault({ match: { times: 1 }, fault: { kind: 'status', status: 403 } });
   await d.call('dns.records', d.input(3));
   assert.deepEqual([entries[2]!.end.status, entries[2]!.end.reason], ['failed', 'READ_FAILED']);
+  assert.equal((await d.call('dns.records', d.input(9), { ...d.mine })).status, 'denied');
+  assert.equal(entries.at(-1)!.facts.actor, 'broker:unknown-caller', 'a form that the ledger takes');
   assert.deepEqual(leaks(sim, entries), []);
   const sent = sim.attempts.length, count = entries.length;
   const stopped = [await d.call('worker.upload', d.input(4)), await deploy(sim, 'aurora', { ports: { audit: ledgerAudit(ledger('borealis'), catalog) } }).call('dns.records')];
