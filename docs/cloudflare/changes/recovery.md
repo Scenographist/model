@@ -143,7 +143,7 @@ rollback ref_case-…  halted  DATABASE_AHEAD
 node --disable-warning=ExperimentalWarning --test 'tests/cloudflare/changes/recovery/*.test.ts'
 ```
 
-`incidents.test.ts` holds one healthy release and fourteen incidents: a bad first share, a bad full release, an old API contract, failing old tabs, a missing asset, late health, a deployment by somebody else, a version that is gone, a new migration, a drifted database, a lost answer, a failed restoration, two releases at once and a class migration. `guards.test.ts` has the refusals, the exact list of outgoing calls, crashes between the parts and the redaction checks. `review.test.ts` has a test for each problem that an independent review found, and `states.test.ts` the rest of the guards. `outside.test.ts` compares with the product (set `SCENO_PRODUCT_PATH`) and with the simulator of #74, once it is on the branch.
+`incidents.test.ts` holds one healthy release and fourteen incidents: a bad first share, a bad full release, an old API contract, failing old tabs, a missing asset, late health, a deployment by somebody else, a version that is gone, a new migration, a drifted database, a lost answer, a failed restoration, two releases at once and a class migration. `guards.test.ts` has the refusals, the exact list of outgoing calls, crashes between the parts and the redaction checks. `review.test.ts` has a test for each problem that an independent review found, and `states.test.ts` and `adapter.test.ts` the rest of the guards. `outside.test.ts` compares with the product (set `SCENO_PRODUCT_PATH`) and with the simulator of #74, once it is on the branch.
 
 After a change of the schemas or tools, write the contracts again:
 

@@ -326,7 +326,7 @@ export async function look(caseRef: string, ports: RecoveryPorts): Promise<Recov
   /** A release that failed is not taken back here. The case says what a person can decide. */
   const fail = (code: string, needs?: readonly Need[], more: Partial<RecoveryCase> = {}): Promise<RecoveryCase> => {
     if (p.purpose === 'rollback' && (c.done > 0 || (more.tries ?? c.tries).length > 0)) return to({ ...more, status: 'failed', code: 'RESTORATION_FAILED', needs: needs ?? ['FORWARD_FIX', 'LOOK_AT_PROVIDER'] }, [code]);
-    return to({ ...more, status: 'failed', code, needs: needs ?? (p.purpose === 'verify' || code === 'OTHER_RELEASE' || code === 'OTHER_HAND' ? ['LOOK_AT_PROVIDER'] : p.coverage === 'none' ? ['FORWARD_FIX'] : ['ROLL_BACK']) });
+    return to({ ...more, status: 'failed', code, needs: needs ?? (p.purpose === 'verify' || code === 'OTHER_HAND' ? ['LOOK_AT_PROVIDER'] : p.coverage === 'none' ? ['FORWARD_FIX'] : ['ROLL_BACK']) });
   };
   /** Something else is there. That counts only when it stays. */
   const odd = (): Promise<RecoveryCase> => {
