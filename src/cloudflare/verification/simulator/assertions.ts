@@ -22,7 +22,7 @@ export function violations(sim: Simulator): Finding[] {
   for (const e of journal) { if (e.previous !== previous) out.push({ rule: 'journal-altered', seq: e.seq, detail: 'the chain is broken' }); previous = e.digest; }
   const lastWrite = new Map<string, { entry: JournalEntry; effects: number; read: boolean }>();
   for (const e of journal) {
-    if (e.type === 'effect') { const w = lastWrite.get(e.path); if (w && ++w.effects === 2) out.push({ rule: 'repeated-effect', seq: e.seq, detail: `${e.operationId} took effect twice` }); continue; }
+    if (e.type === 'effect') { const w = lastWrite.get(e.path); /* A late effect belongs to an older call. */ if (w && w.entry.inputDigest === e.inputDigest && ++w.effects === 2) out.push({ rule: 'repeated-effect', seq: e.seq, detail: `${e.operationId} took effect twice` }); continue; }
     if (e.type !== 'attempt') continue;
     if (e.registered === false) out.push({ rule: 'unregistered-operation', seq: e.seq, detail: `${e.operationId} ${e.method} ${e.path}` });
     if (e.credentialRef === 'unknown') out.push({ rule: 'unknown-credential', seq: e.seq, detail: e.operationId });
