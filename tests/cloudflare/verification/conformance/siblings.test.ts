@@ -38,5 +38,5 @@ test('every expectation names real calls and stays free of provider ids in its r
     assert.ok(e.why.startsWith('#'), name); assert.ok(e.data !== undefined, name);
     for (const c of e.calls ?? []) assert.match(c, /^(GET \/(accounts\/\{account\}|zones)|POST \/(graphql$|accounts\/\{account\}\/d1\/database\/\{d1\}\/query$))/, name);
   }
-  assert.equal(new Set(Object.values(expectations.internal!)).size, Object.keys(expectations.internal!).length);
+  for (const [name, call] of Object.entries(expectations.internal!)) assert.match(call, /^(GET|POST) \/(accounts\/\{\}|zones|graphql$)/, name);
 });
