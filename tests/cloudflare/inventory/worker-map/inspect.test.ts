@@ -200,7 +200,7 @@ test('builds are found through the immutable tag, and a missing history is unkno
   const none = await setup({ 'worker.read-builds/default': [] }).ask('builds');
   assert.deepEqual([none.status, none.warnings, items(none)], ['partial', ['no-build-history'], []]);
   const hidden = await setup({ 'worker.read-builds/default': 'DENIED' }).ask('builds');
-  assert.deepEqual([hidden.status, hidden.error, hidden.warnings], ['unavailable', { code: 'UNAVAILABLE', retryable: true }, ['provider-denied']]);
+  assert.deepEqual([hidden.status, hidden.error, hidden.warnings], ['unavailable', { code: 'UNAVAILABLE', retryable: false }, ['provider-denied']]);
 });
 
 test('routes and domains: assigned zones only, and no host name', async () => {
