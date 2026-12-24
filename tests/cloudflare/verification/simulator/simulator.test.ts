@@ -209,6 +209,16 @@ test('a timeout before the effect changes nothing; one after it does; reading ba
   }
 });
 
+test('a write can land long after its timeout, over what came later', async () => {
+  const sim = new Simulator(), as = 'aurora-development-develop', path = `/accounts/${scopeOf('aurora', 'development').accountId}/d1/database/${idFor('d1', 'aurora', 'development')}`;
+  const set = (mode: string) => call(sim, 'PATCH', path, { ref: as, body: { read_replication: { mode } } }), mode = () => (sim.resources({ kind: 'd1', tenant: 'aurora', environment: 'development' })[0]!.data['read_replication'] as { mode: string } | undefined)?.mode;
+  sim.fault({ match: { method: 'PATCH' }, fault: { kind: 'late-effect', ms: 60_000 } });
+  await assert.rejects(set('auto'), { code: 'TIMEOUT' });
+  assert.deepEqual([mode(), sim.effects.length], [undefined, 0]);
+  await set('disabled'); assert.equal(mode(), 'disabled');
+  sim.clock.advance(60_000); assert.deepEqual([mode(), sim.effects.length], ['auto', 2]);
+});
+
 test('cancellation: before sending there is no call, and while waiting there is no answer', async () => {
   const sim = new Simulator({ latencyMs: [100, 100] }), stop = new AbortController();
   stop.abort();
