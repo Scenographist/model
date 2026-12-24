@@ -62,9 +62,10 @@ export class SyntheticPolicy {
   stop: unknown = false;
   recoverable = true;
   duringObserve: (() => void) | null = null;
-  readonly #ids = seededIds('policy');
+  readonly #ids: () => string;
 
-  constructor(tenant: Tenant = 'alpha', options: TenantOptions & { readonly policy?: Partial<PolicyOptions>; readonly ceiling?: AllowedOp['maxRisk'] } = {}) {
+  constructor(tenant: Tenant = 'alpha', options: TenantOptions & { readonly policy?: Partial<PolicyOptions>; readonly ceiling?: AllowedOp['maxRisk']; /** Give each restart its own, or ids repeat. */ readonly seed?: string } = {}) {
+    this.#ids = seededIds(options.seed ?? 'policy');
     const gate = new PolicyGate();
     const catalog = syntheticCatalog();
     const allowedOps = catalog.operations.map((o): AllowedOp => ({ operation: o.tool, variant: o.variant, maxRisk: options.ceiling ?? 'X' }));
