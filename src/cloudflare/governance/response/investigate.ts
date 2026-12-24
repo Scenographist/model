@@ -1,6 +1,6 @@
 import { digestJson, HEX64 } from '../../../core/digest.ts';
 import { Refusal } from '../../../core/refusal.ts';
-import { SYMPTOMS, type Alert, type Cause, type Change, type EvidencePort, type Hypothesis, type Incident, type LogLine, type Observation, type Service, type State, type TimelineEntry } from './contract.ts';
+import { CHANGES, METRICS, SYMPTOMS, type Alert, type Cause, type Change, type EvidencePort, type Hypothesis, type Incident, type LogLine, type Observation, type Service, type State, type TimelineEntry } from './contract.ts';
 
 const HOUR = 3_600_000, DAY = 24 * HOUR;
 const REF = /^[a-z][a-z0-9]*(?:[-.][a-z0-9]+)*$/;
@@ -16,21 +16,28 @@ export const classify = (line: Pick<LogLine, 'text'>): string => CODES.find(([re
 
 export interface Evidence { readonly alert: Alert; readonly from: number; readonly to: number; readonly observations: readonly Observation[]; readonly logCodes: readonly { ref: string; resourceRef: string; at: number; code: string }[]; readonly changes: readonly Change[]; readonly services: readonly Service[]; readonly unavailable: readonly string[] }
 
-/** Reads and limits the evidence. Anything of another environment, outside the window or with an odd name stays out. */
+const SOURCES = ['metrics', 'logs', 'changes'];
+/** Reads and limits the evidence. Anything of another environment or outside the window stays out. So does an entry with an odd name or word, and then `odd-entries` says so. Only known fields are copied. */
 export function collect(input: { alertRef: string; windowRef: string; releaseRef: string | null }, port: EvidencePort): Evidence {
-  const alert = port.alert(input.alertRef), w = port.window(input.windowRef);
+  const given = port.alert(input.alertRef), w = port.window(input.windowRef);
   // The same answer for "does not exist" and "not yours".
-  if (!alert || !w || alert.ref !== input.alertRef) throw new Refusal('NOT_FOUND', 'no such alert or window');
+  if (!given || !w || given.ref !== input.alertRef) throw new Refusal('NOT_FOUND', 'no such alert or window');
+  const alert: Alert = { ref: given.ref, environment: given.environment, symptom: given.symptom, resourceRef: given.resourceRef, releaseRef: given.releaseRef, at: given.at, threshold: given.threshold };
   if (![alert.ref, alert.resourceRef, alert.releaseRef].every(named) || !SYMPTOMS.includes(alert.symptom) || !Number.isFinite(alert.threshold)) throw new Refusal('INVALID', 'the alert has a value that is not valid');
   if (!(w.from < w.to && w.to - w.from <= DAY && alert.at >= w.from && alert.at <= w.to)) throw new Refusal('INVALID', 'the window must be at most 24 hours and contain the alert');
   if (input.releaseRef !== alert.releaseRef) throw new Refusal('INVALID', 'the release is not the one in the alert');
-  const e = port.evidence(alert.environment, w.from, w.to), mine = (x: { environment: string; ref: string; resourceRef: string; at: number }) => x.environment === alert.environment && x.at >= w.from && x.at <= w.to && named(x.ref) && named(x.resourceRef), order = <T extends { at: number; ref: string }>(l: T[]) => l.sort((a, b) => a.at - b.at || (a.ref < b.ref ? -1 : 1));
-  const services = port.services(alert.environment).filter((s) => s.environment === alert.environment && named(s.ref) && HEX64.test(s.stateDigest));
+  const e = port.evidence(alert.environment, w.from, w.to), mine = (x: { environment: string; ref: string; resourceRef: string; at: number }) => x.environment === alert.environment && x.at >= w.from && x.at <= w.to, order = <T extends { at: number; ref: string }>(l: T[]) => l.sort((a, b) => a.at - b.at || (a.ref < b.ref ? -1 : 1));
+  const plain = (x: { ref: string; resourceRef: string }) => named(x.ref) && named(x.resourceRef);
+  const services = port.services(alert.environment).filter((s) => s.environment === alert.environment && named(s.ref) && named(s.kind) && HEX64.test(s.stateDigest)).map((s) => ({ ref: s.ref, environment: s.environment, kind: s.kind, dependsOn: s.dependsOn.filter(named), stateDigest: s.stateDigest }));
   if (!services.some((s) => s.ref === alert.resourceRef)) throw new Refusal('NOT_FOUND', 'no such alert or window');
+  const values = e.observations.filter(mine), changes = e.changes.filter(mine), logs = e.logs.filter(mine);
+  const goodValues = values.filter((o) => plain(o) && METRICS.includes(o.metric) && Number.isFinite(o.value) && (o.baseline === null || Number.isFinite(o.baseline))), goodLogs = logs.filter(plain);
+  const goodChanges = changes.filter((c) => plain(c) && CHANGES.includes(c.kind) && named(c.releaseRef) && named(c.previousRef) && HEX64.test(c.beforeDigest) && HEX64.test(c.afterDigest)), odd = goodValues.length < values.length || goodChanges.length < changes.length || goodLogs.length < logs.length || e.unavailable.some((u) => !SOURCES.includes(u));
   return {
-    alert, from: w.from, to: w.to, services, unavailable: [...e.unavailable].sort(),
-    observations: order(e.observations.filter((o) => mine(o) && Number.isFinite(o.value))), changes: order(e.changes.filter((c) => mine(c) && named(c.releaseRef) && named(c.previousRef))),
-    logCodes: order(e.logs.filter(mine).map((l) => ({ ref: l.ref, resourceRef: l.resourceRef, at: l.at, code: classify(l) }))),
+    alert, from: w.from, to: w.to, services, unavailable: [...new Set<string>([...e.unavailable.filter((u) => SOURCES.includes(u)), ...(odd ? ['odd-entries'] : [])])].sort(),
+    observations: order(goodValues.map((o) => ({ ref: o.ref, environment: o.environment, resourceRef: o.resourceRef, metric: o.metric, at: o.at, value: o.value, baseline: o.baseline }))),
+    changes: order(goodChanges.map((c) => ({ ref: c.ref, environment: c.environment, resourceRef: c.resourceRef, at: c.at, kind: c.kind, releaseRef: c.releaseRef, previousRef: c.previousRef, beforeDigest: c.beforeDigest, afterDigest: c.afterDigest }))),
+    logCodes: order(goodLogs.map((l) => ({ ref: l.ref, resourceRef: l.resourceRef, at: l.at, code: classify(l) }))),
   };
 }
 

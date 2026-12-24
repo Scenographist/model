@@ -9,12 +9,14 @@ export type Symptom = (typeof SYMPTOMS)[number];
 
 export interface Alert { readonly ref: string; readonly environment: Environment; readonly symptom: Symptom; readonly resourceRef: string; readonly releaseRef: string | null; readonly at: number; readonly threshold: number }
 /** One measured value. `baseline` is the usual value, or null when nobody knows. */
-export interface Observation { readonly ref: string; readonly environment: Environment; readonly resourceRef: string; readonly metric: Symptom | 'requests' | 'cost' | 'provider-status'; readonly at: number; readonly value: number; readonly baseline: number | null }
+export const METRICS = [...SYMPTOMS, 'requests', 'cost', 'provider-status'] as const;
+export const CHANGES = ['release', 'rollback', 'configuration', 'migration'] as const;
+export interface Observation { readonly ref: string; readonly environment: Environment; readonly resourceRef: string; readonly metric: (typeof METRICS)[number]; readonly at: number; readonly value: number; readonly baseline: number | null }
 /** `text` is whatever somebody could make a program log. It is classified and dropped. */
 export interface LogLine { readonly ref: string; readonly environment: Environment; readonly resourceRef: string; readonly at: number; readonly text: string }
 export interface Change {
   readonly ref: string; readonly environment: Environment; readonly resourceRef: string; readonly at: number;
-  readonly kind: 'release' | 'rollback' | 'configuration' | 'migration';
+  readonly kind: (typeof CHANGES)[number];
   readonly releaseRef: string | null;
   /** What to go back to, or null when there is nothing. */
   readonly previousRef: string | null;
@@ -73,12 +75,13 @@ export interface Plan {
   readonly risk: 'low' | 'high';
   readonly needs: 'person';
   readonly verification: readonly string[];
+  readonly createdAt: number;
   readonly expiresAt: number;
 }
 export interface Reproduction { readonly schema: 'sceno.model.cf-reproduction/v1'; readonly alert: Alert; readonly from: number; readonly to: number; readonly observations: readonly Observation[]; readonly logCodes: readonly { readonly ref: string; readonly resourceRef: string; readonly at: number; readonly code: string }[]; readonly changes: readonly Change[]; readonly services: readonly Service[]; readonly expectedCause: Cause }
 export interface Packet {
   readonly incidentId: string; readonly planRef: string;
-  /** Found in every issue and pull request made from this incident. */
+  /** Found in every issue and pull request made from this incident. An incident that comes back gets another one. */
   readonly marker: string;
   readonly search: { readonly query: string };
   readonly issue: { readonly title: string; readonly body: string; readonly labels: readonly string[] };

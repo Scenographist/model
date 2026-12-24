@@ -37,7 +37,12 @@ Also needed: a reviewed receipt of the phase before, an independent sign-off, a 
 - Real and simulated cases are never added together to fill a sample.
 - An unknown cost makes the average unknown. It is not zero. Failed work is part of the price.
 - A gap of more than two days between decisions starts the 30 days again.
-- Every run in the manifest must be given. A dataset may be run once.
+- Every run in the manifest must be given. A dataset may be run once, and every frozen evaluation dataset must be run.
+- A run that is left out of a gate is listed. When it fails that gate, the phase is blocked. A sandbox, shadow or production run without an authorization always blocks.
+- A task may be in one dataset only. Each receipt proves one drill.
+- Authors do not count as adjudicators or as reviewers of decisions.
+- An unknown kind, label or value is refused, and so is a decision in the future. More calls than the frozen budget block.
+- The receipt of the phase before must be the only one, and `store.scorecards` must hold its eligible scorecard.
 - A simulated run that calls itself sandbox, shadow or production is refused.
 
 ## Make a run
@@ -78,6 +83,8 @@ A model agent wrote 120 new cases with labels. It saw the rule text, the example
 | "10/10 incident and rollback drills" | Ten of each |
 | False-positive rate | Clean cases that were flagged, divided by all clean cases |
 | Tool calls and configuration | Both are scored on all 100 tasks |
+| How old a shadow period may be | Its last decision is at most 90 days old |
+| Which evidence a fixture gate counts | The simulated runs. Real ones only when there are no others |
 | A class without a number, such as stale requests | At least one case |
 
 A change to a gate is a new version file, never an edit of version 1 after it was used.

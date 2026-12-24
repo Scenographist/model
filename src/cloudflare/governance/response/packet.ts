@@ -17,13 +17,13 @@ const p0 = (b: { reversible: boolean; escalation: unknown }) => b.reversible ===
 export function plan(i: Incident, e: Evidence, now: number): Plan {
   if (digestJson(e) !== i.evidenceDigest) throw new Refusal('STALE', 'the evidence is not the one that the incident was made from');
   if (i.state === 'false-alarm') throw new Refusal('NOTHING_TO_REPAIR', 'the evidence shows a false alarm');
-  const best = i.hypotheses[0]!, change = e.changes.find((c) => c.ref === best.changeRef) ?? null, target = change ? e.services.find((s) => s.ref === change.resourceRef) ?? null : null, migrated = change !== null && e.changes.some((c) => c.kind === 'migration' && c.at >= change.at - HOUR);
+  const best = i.hypotheses[0]!, change = e.changes.find((c) => c.ref === best.changeRef) ?? null, target = change ? e.services.find((s) => s.ref === change.resourceRef) ?? null : null, since = e.changes.filter((c) => c.kind === 'release' && c.releaseRef !== null && c.releaseRef === change?.previousRef).at(-1)?.at ?? -Infinity, migrated = change !== null && e.changes.some((c) => c.kind === 'migration' && c.at >= since);
   const known = best.confidence !== 'low' && !e.unavailable.includes('changes');
-  // A release that came with a migration cannot simply be taken back.
+  // The earlier release may not fit a schema that changed since it went out. When that was is often outside the window, and then every migration in it counts.
   const action = known && change && target && (best.cause === 'stale-publication' ? change.releaseRef : change.previousRef) && !(best.cause === 'bad-release' && migrated) ? REPAIR[best.cause] ?? 'none' : 'none', cause = known ? best.cause : 'unknown-cause';
   const body = {
     incidentId: i.id, action, targetRef: action === 'none' ? null : target!.ref, toRef: action === 'none' ? null : action === 'publish-current-version' ? change!.releaseRef : change!.previousRef, evidenceRefs: best.supporting, stateDigest: action === 'none' ? null : target!.stateDigest, reversible: action !== 'none',
-    escalation: action === 'none' ? { to: ESCALATE[cause][0], reason: ESCALATE[cause][1] } : null, risk: i.risk, needs: 'person' as const, verification: VERIFY, expiresAt: now + HOUR,
+    escalation: action === 'none' ? { to: ESCALATE[cause][0], reason: ESCALATE[cause][1] } : null, risk: i.risk, needs: 'person' as const, verification: VERIFY, createdAt: now, expiresAt: now + HOUR,
   };
   if (p0(body)) throw new Refusal('INVALID', 'a plan needs a reversible step or an escalation');
   return { ref: `plan-${digestJson(body).slice(0, 16)}`, ...body };
@@ -40,9 +40,9 @@ const DO: Record<Action, string> = { 'return-to-previous-release': 'Return to th
  */
 export function packet(i: Incident, p: Plan, e: Evidence): Packet {
   if (p.incidentId !== i.id || digestJson(e) !== i.evidenceDigest) throw new Refusal('STALE', 'the plan or the evidence belongs to another state of the incident');
-  const marker = i.id, code = (s: string) => `\`${s}\``, list = (l: readonly string[]) => (l.length ? l.map(code).join(', ') : 'none'), title = `${i.symptom} on ${i.resourceRef} in ${i.environment}`, best = i.hypotheses[0]!;
+  const marker = i.recurrences ? `${i.id}-again-${i.recurrences}` : i.id, code = (s: string) => `\`${s}\``, list = (l: readonly string[]) => (l.length ? l.map(code).join(', ') : 'none'), title = `${i.symptom} on ${i.resourceRef} in ${i.environment}`, best = i.hypotheses[0]!;
   const body = [
-    `Incident ${code(marker)}. Made from synthetic or normalized evidence by a program. Nobody has checked it yet.`, '', '## What happened', ...i.timeline.map((t) => `- ${iso(t.at)} ${t.what} ${code(t.ref)}`), '', `Impacted: ${list(i.impacted)}`, `Log codes: ${Object.entries(i.logCodes).map(([k, n]) => `${code(k)} ${n}`).join(', ') || 'none'}`, `Lasting: ${i.sustained ? 'yes' : 'no'}`, ...Object.entries(i.deltas).map(([m, d]) => `- ${m}: ${d.value}, usually ${d.baseline} (${code(d.ref)})`), ...(i.missing.length ? [`Not available: ${list(i.missing)}`] : []),
+    `Incident ${code(marker)}. Made from synthetic or normalized evidence by a program. Nobody has checked it yet.`, `Plan ${code(p.ref)}.${i.recurrences ? ` It came back ${i.recurrences} times. The first report has the marker ${code(i.id)}.` : ''}`, '', '## What happened', ...i.timeline.map((t) => `- ${iso(t.at)} ${t.what} ${code(t.ref)}`), '', `Impacted: ${list(i.impacted)}`, `Log codes: ${Object.entries(i.logCodes).map(([k, n]) => `${code(k)} ${n}`).join(', ') || 'none'}`, `Lasting: ${i.sustained ? 'yes' : 'no'}`, ...Object.entries(i.deltas).map(([m, d]) => `- ${m}: ${d.value}, usually ${d.baseline} (${code(d.ref)})`), ...(i.missing.length ? [`Not available: ${list(i.missing)}`] : []),
     '', '## Possible causes', '| Cause | Confidence | For | Against |', '|---|---|---|---|', ...i.hypotheses.map((h) => `| ${WORDS[h.cause]} | ${h.confidence} | ${list(h.supporting)} | ${list(h.contrary)} |`),
     '', '## Proposal', p.action === 'none' ? `${DO.none}. Decision needed from: ${p.escalation!.to}. Reason: ${p.escalation!.reason}.` : `${DO[p.action]} for ${code(p.targetRef!)}: ${code(p.toRef!)}. It can be undone. Risk: ${p.risk}. Valid until ${iso(p.expiresAt)} and only while the state digest is ${code(p.stateDigest!.slice(0, 16))}.`, `Evidence: ${list(p.evidenceRefs)}`, 'A person has to approve and carry this out.',
     '', '## Resolved when', ...p.verification.map((v) => `- [ ] ${v}`),
