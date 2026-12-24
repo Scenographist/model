@@ -54,6 +54,10 @@ test('the ledger of #84 keeps the trail, and takes no write that was not reserve
   let works = true;
   // Test only. It keeps what it is given, as the real one does; that one was tried in a separate checkout.
   const ledger = (project = 'aurora'): LedgerPort => ({ project, environment: 'production', recordDecision: async (i) => { if (!works) throw new Error('disk'); entries.push({ facts: i.facts, decision: i.decision }); return `ledger ${entries.length - 1}`; }, finalize: async (id, end) => { entries[Number(id.slice(7))]!.end = end; } });
+  const direct = ledgerAudit(ledger(), catalog), intent = { auditId: 'ref_partial-record-0', operation: 'dns.records/default', requestId: 'x', tenant: 'aurora', subject: 'agent', environment: 'production' as const, policyRevision: 'policy-1', inputDigest: '0'.repeat(64), at: 0 };
+  await direct.begin(intent);
+  await direct.end(intent.auditId, { status: 'partial', code: 'PARTIAL', attempts: [], resultDigest: null, at: 0 });
+  assert.deepEqual([entries[0]!.end.status, entries.shift()!.end.reason], ['succeeded', 'OTHER'], 'a part is not told as a whole');
   const d = deploy(sim, 'aurora', { slot: 'write', ports: { audit: ledgerAudit(ledger(), catalog) } });
   const good = await d.call('dns.records'), bad = await d.call('dns.records', { ...d.input(2), target: 'ref_somebody-elses-0' });
   assert.deepEqual([good.status, bad.status], ['ok', 'denied']);

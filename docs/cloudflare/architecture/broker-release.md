@@ -62,8 +62,9 @@ Whatever the client writes is compared with what the operation was compiled to:
 method, address and body. Anything else is refused as `WRONG_REQUEST`.
 
 A client that was made without an activation sends to `https://provider.invalid`, a
-name that cannot exist. So a source that is labelled `simulated` by mistake still
-does not reach the provider.
+name that cannot exist. One that was made with an activation carries it, and a
+deployment refuses it for any other package, project or label. A host that wraps
+such a client in an object of its own takes that check away.
 
 Redirects are not followed: the port is told `manual`, and the transport treats
 a 3xx as a failure.
@@ -77,9 +78,11 @@ commit, the digest of the catalogue, and the digest of every file.
 
 `verifyRelease(manifest, files, published)` needs a digest that came another way,
 such as the approving pull request. Without one it answers `NO_INTEGRITY_PROOF`.
-`buildGraph` lists the files that the entry point needs. The test holds it to
-`src/core` and `src/cloudflare/architecture` and five Node modules, none of them
-for the network.
+`verifyGraph(release, files, importsOf)` follows every import from the `entry` of the
+manifest. It refuses a file that is missing, code that nothing needs, and any module
+but five of Node, none of them for the network. The parser comes from the host, for
+example `ts.preProcessFile`. It sees imports, not globals such as `fetch`: the
+boundary test of #72 looks for those in this repository.
 
 ## Install, upgrade, roll back
 
@@ -93,7 +96,9 @@ installation.rollback(installation.running);
   running, or is `STALE`. An operator should pass what they last saw, not ask for it
   in the same moment as in the example.
 - A step is refused while a write is under way or its outcome is unknown. The
-  installation counts the writes of this process itself, from the call to its end.
+  installation knows the writes of this process itself: from the permission to the end,
+  and with an unknown outcome until the host calls `reconciled(auditId)`. After a
+  restart only the `openWrites` of the host knows them.
 - A package that cannot read every record version that was ever written here is
   refused, in both directions. There is no migration yet, so there is no way back
   over such a change.
@@ -102,7 +107,9 @@ installation.rollback(installation.running);
 - A rollback restores the package **and** its configuration. There is one step back.
 - Each step ends every session, continuation and cached answer from before it. A read
   that is under way is denied, sends nothing more, and its record says `denied`.
-- A refused step changes nothing.
+- A step that is refused or fails changes nothing.
+- The quiet time that the provider asked for, and the requests under way, count on for
+  a credential after a step.
 
 ## Time and records
 
@@ -126,7 +133,8 @@ is the rehearsal. The test runs it.
 `activate` gives one only when all of this is true, and lists everything that is not:
 
 1. The owner has chosen a host, in a public record. This repository can never be it.
-2. The package was verified and was built for that host. The official SDK can only be used if the package pins it.
+2. The package was verified, its imports were followed, and it was built for that host.
+   The official SDK can only be used if the package pins exactly the reviewed version.
 3. The catalogue was compiled with review records and is the package's own, with the same list of operations.
 4. The installation policy, kept apart from the package, names this package and this configuration.
 5. Each item of [the checklist](../../../contracts/cloudflare/architecture/broker-release/activation-checklist.v1.json)
@@ -149,6 +157,9 @@ and one audit record.
 | #102 at `664c820` | Its suite, on the broker composed here, in all six profiles | 348 tested, 0 failed, 116 that do not apply, 6 blocked: two planners (#89), and four permissions that are proposals |
 | #94 at `5bacdd4` | A tool call through its gateway, in two pages, then after an upgrade | Passes. The upgrade ends the session |
 | #84 at `ca0a515` | `ledgerAudit` with its real `Ledger`, in a separate checkout | Reads and refusals are recorded, and a broken journal stops every call |
+
+The ledger has no word for a partial answer. It is kept as `succeeded` with the reason
+`OTHER`.
 
 #84 is not merged here: its policy fixtures (#83) do not fit the current
 catalogue rules yet. A stand-in is used in the tests. Until that is done, a
