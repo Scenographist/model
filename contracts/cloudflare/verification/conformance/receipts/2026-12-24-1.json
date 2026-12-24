@@ -1,0 +1,43 @@
+{
+ "schema": "sceno.model.cf-integration-receipt/v1",
+ "evidence": "simulated",
+ "run": 1,
+ "tree": "6450484bf8b98cb8c128b57ccaabc260130ee934",
+ "conflicts": [],
+ "heads": {
+  "cf/catalog": "c614891860728e6220e164c45d702498b6b46678",
+  "cf/boundary": "aef5f559f4933a92cb74c55c1db280f821991265",
+  "cf/simulator": "f5ea862bdb2119f8a5c55d5d512c55e16530b740",
+  "cf/profile": "59758e4af55ec1bc8557f9c3ce7b5830567eb78a",
+  "cf/policy": "e25ac2513c8fa49d5ee750be0ce528f825e4c347",
+  "cf/transport": "88b87f6a6756435f9db63be4d530967920c7f639",
+  "cf/graph": "38c136a762e986ade22f4736f0725e847c60dd36",
+  "cf/worker-map": "e2fa6841d2ec4712860e64b18b025f5a2a504d25",
+  "cf/planner": "c8271ba80802eb423058260ae8efe7257870be59",
+  "claude/eager-dijkstra-d74moj-cf-server": "5f2cb5007fbeaa784322dd10861ee9482182c087",
+  "claude/eager-dijkstra-d74moj-cf-jobs": "d60dc7cb04161957615749bed06c236298b14589",
+  "claude/eager-dijkstra-d74moj-cf-clients": "3e2ff7f6bd652864d2ebc67a2257e0254d6c2fd9",
+  "cf/reference": "63f924ebc6145e0a1841ff515d2b5d489c214ff4",
+  "cf/runbooks": "0000aa0e2e4159817b8f4f0f5b307f267d939741"
+ },
+ "check": "2 type errors",
+ "tests": {
+  "total": 640,
+  "passed": 593,
+  "failed": 46,
+  "skipped": 1
+ },
+ "causes": [
+  {
+   "owner": "#83",
+   "what": "compileCatalog was called with one argument",
+   "state": "fixed at 3fa2d87"
+  },
+  {
+   "owner": "#72",
+   "what": "the import scan refused the server's main file",
+   "state": "fixed at d780740"
+  }
+ ],
+ "conformance": null
+}

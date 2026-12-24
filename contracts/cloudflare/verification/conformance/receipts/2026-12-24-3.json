@@ -1,0 +1,79 @@
+{
+ "schema": "sceno.model.cf-integration-receipt/v1",
+ "evidence": "simulated",
+ "run": 3,
+ "tree": "ebde97967e932a7cb3cd77992e7b098f7f8e53d2",
+ "conflicts": [],
+ "heads": {
+  "cf/catalog": "bef0921e2f48a1661a8a5ec2f214013706d25a37",
+  "cf/boundary": "d78074087463f33acace561f22f991678ad535bc",
+  "cf/simulator": "96d3fa385614e2ae17cb9d87d7bd2327ebe2e864",
+  "cf/profile": "59758e4af55ec1bc8557f9c3ce7b5830567eb78a",
+  "cf/policy": "3fa2d87fa6287677fcd44a7ebaf72466b57eb7fd",
+  "cf/controls": "0ee645447c2e0eb9c4156ebdd285e5cd7e8da1fa",
+  "cf/transport": "834b8f012f137911ebd81b33be969fcaa35b49e5",
+  "cf/broker-release": "23ccf889b9e334371c8dd1fe54fc7bee673e9a76",
+  "cf/audit": "4c46f28b628f928ddb9d38550a73c62aeef204df",
+  "cf/graph": "a1abe146a6cb019b408aedd787d190f139a1e99f",
+  "cf/worker-map": "73f84c82e085a13ee5e1051c6f608b3a315ca0f6",
+  "cf/state-map": "7b4c399258120fe07671a63f6bcc9a78a3f32857",
+  "cf/optional-services": "99c2b50bb5d4b0c0b09461670369560e23ca6cda",
+  "cf/analytics": "89030012734e81b70acc81b3e0a36dafbeef5755",
+  "cf/planner": "0d02cd15e10eeccc3b7c821460700592567324de",
+  "cf/dev-release": "d5781e61ca9367eaa8dffae9f7cd30c8c2a6fada",
+  "claude/eager-dijkstra-d74moj-cf-server": "89e960ac575a6600a40cb47939b937dc749972e8",
+  "claude/eager-dijkstra-d74moj-cf-jobs": "737293f9cb77e732e9c48dd19a0f9cade56905a6",
+  "claude/eager-dijkstra-d74moj-cf-clients": "2ee66ddeedf850df673a92fc9aef47ec5fb9d525",
+  "claude/eager-dijkstra-d74moj-cf-usage": "dc54808311c55b35a0d122570bc29cdf2368b1e4",
+  "claude/eager-dijkstra-d74moj-cf-incident-evidence": "1ec43feeacc264f94aa7b0599743a472476d7a0f",
+  "cf/reference": "eef4e00d2b98f22a62f298bd729c9b43a0a25c47",
+  "cf/runbooks": "51cb96ecdd3da90bfb5e7be4c8fe079455b66c4c"
+ },
+ "check": "pass",
+ "tests": {
+  "total": 1006,
+  "passed": 997,
+  "failed": 6,
+  "skipped": 3
+ },
+ "causes": [
+  {
+   "owner": "#87",
+   "what": "state-map/inspect.test.ts:171 expects the older answer to a malformed page"
+  },
+  {
+   "owner": "#86",
+   "what": "worker-map/inspect.test.ts:265, the same"
+  },
+  {
+   "owner": "#91",
+   "what": "analytics/metrics.test.ts:175, the same"
+  },
+  {
+   "owner": "#90",
+   "what": "controls/controls.test.ts:332, the same"
+  },
+  {
+   "owner": "#102",
+   "what": "two tests: controls and release operations had no expectations yet",
+   "state": "fixed"
+  }
+ ],
+ "conformance": {
+  "tested": 3338,
+  "failed": 474,
+  "blocked": 18,
+  "notApplicable": 2797,
+  "digests": {
+   "aurora-production": "361fc378dcb9cd58f6429cc44bc9a6e976fdaa8f6e657d502fdf7c4119f55ccb",
+   "aurora-preview": "1504c8b780ce8bc3d509dde8bd1ceba75538089d2309fbe1be0299d01b3dabe8",
+   "aurora-development": "a6cf12c71c47b3d0c08041ec462f258ceffe204f3d500418f0df5b7b0286e3be",
+   "borealis-production": "20d8f853812d3cb0e5dedc43081fdc949772d60c05e5ef1027b31eb96a61f4a7",
+   "borealis-preview": "38b4deb4b1b415324ed6c3c556631ce0a1326a10930e2feec066432fdbec82f2",
+   "borealis-development": "15541faa3e06022921c7721a8b48ffb53f6b2475121015310075c6c9e7e857fe"
+  },
+  "note": "Run after the tests, on the same heads of the other issues, with the simulator below and the expectations of the commit that adds this file. Rows that belong to no environment count once.",
+  "simulator": "fa805d9f66dd3a856393cf7e5c84604bad16ac16",
+  "causes": "known-failures.json"
+ }
+}

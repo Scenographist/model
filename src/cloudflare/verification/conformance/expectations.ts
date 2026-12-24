@@ -19,6 +19,8 @@ export interface Expectation {
   /** Writes: the changing calls. Reads around them are the adapter's own business. */
   readonly writes?: readonly string[];
   readonly altered?: JsonObject | null;
+  /** The status of a good answer. `partial` when it cannot be more than that. */
+  readonly status?: 'ok' | 'partial';
   /** Null when no independent answer exists yet. */
   readonly data: unknown;
   readonly effects?: readonly string[];
@@ -39,7 +41,7 @@ export interface Profile { readonly tenant: Tenant; readonly environment: Enviro
 export interface Expectations { readonly schema: string; readonly author: string; readonly reviewer: string | null; readonly profiles: Readonly<Record<string, Profile>>; readonly operations: Readonly<Record<string, Expectation>>; /** Provider calls that only other operations use, with {} for each path part. They must not be tools. */ readonly internal?: Readonly<Record<string, string>> }
 export interface ErrorMap { readonly faults: readonly { readonly fault: Fault; readonly read: readonly string[]; readonly write: readonly string[] }[] }
 
-const TOP = ['author', 'internal', 'note', 'operations', 'profiles', 'reviewer', 'schema'], ENTRY = ['absent', 'afterFailure', 'altered', 'at', 'calls', 'data', 'effects', 'fallback', 'in', 'input', 'pageLimit', 'target', 'unowned', 'why', 'writes', 'wrongTarget'];
+const TOP = ['author', 'internal', 'note', 'operations', 'profiles', 'reviewer', 'schema'], ENTRY = ['absent', 'afterFailure', 'altered', 'at', 'calls', 'data', 'effects', 'fallback', 'in', 'input', 'pageLimit', 'status', 'target', 'unowned', 'why', 'writes', 'wrongTarget'];
 const freeze = <T>(v: T): T => { if (v !== null && typeof v === 'object') { Object.freeze(v); Object.values(v).forEach(freeze); } return v; };
 function read(path: string): JsonObject {
   if (!/^[A-Za-z0-9_./-]+\.json$/.test(path) || path.includes('..')) throw new Refusal('UNSAFE_FIXTURE', 'a fixture is a .json file inside the repository');

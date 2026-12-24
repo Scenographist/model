@@ -13,10 +13,10 @@ import type { CredentialRecord, Environment, Json, Resource, Tenant } from './co
 
 export const KIND_CODE = {
   account: 'ac', zone: '20', worker: '30', version: '31', deployment: '32', route: '33', build: '34', schedule: '35', domain: '36', pages: '40', 'pages-deployment': '41', d1: 'd1', r2: '42', 'r2-object': '43', kv: '50', 'kv-key': '51',
-  queue: '60', consumer: '61', 'do-namespace': 'd0', 'do-object': 'd2', dns: '70', ruleset: '80', setting: '81', certificate: '82', 'access-app': '83', 'access-policy': '84', 'audit-log': 'a0', usage: 'b0',
+  queue: '60', consumer: '61', 'do-namespace': 'd0', 'do-object': 'd2', dns: '70', ruleset: '80', setting: '81', certificate: '82', 'access-app': '83', 'access-policy': '84', 'api-operation': '85', 'gateway-rule': '86', 'audit-log': 'a0', usage: 'b0',
 } as const;
 export type Kind = keyof typeof KIND_CODE;
-const UUID_KINDS = new Set<string>(['version', 'deployment', 'pages-deployment', 'd1', 'access-app', 'access-policy', 'build', 'certificate']);
+const UUID_KINDS = new Set<string>(['version', 'deployment', 'pages-deployment', 'd1', 'access-app', 'access-policy', 'build', 'certificate', 'api-operation', 'gateway-rule']);
 export function idFor(kind: Kind, tenant: Tenant, env: Environment | null, n = 1): string {
   const head = `${KIND_CODE[kind]}${tenant === 'aurora' ? 1 : 2}${env === 'production' ? 1 : env === 'preview' ? 2 : env === 'development' ? 3 : 0}`, tail = String(n).padStart(12, '0');
   return UUID_KINDS.has(kind) ? `${head}0000-0000-4000-8000-${tail}` : `${head}${'0'.repeat(16)}${tail}`;
@@ -94,6 +94,10 @@ export function buildWorld({ extraDnsRecords = 0 }: WorldOptions = {}): Resource
       add('certificate', id('certificate'), { type: 'universal', status: 'active', hosts: [host, `*.${host}`], validity_days: 90 }, { zoned: true });
       add('access-app', id('access-app'), { name: 'Admin', domain: `admin.${host}`, type: 'self_hosted', session_duration: '24h' });
       add('access-policy', id('access-policy'), { name: weak ? 'Everyone' : 'Crew', decision: weak ? 'bypass' : 'allow', include: weak ? [{ everyone: {} }] : [{ email_domain: { domain: `${tenant}.example` } }], precedence: 1 }, { parent: id('access-app') });
+      for (const [n, method, endpoint] of [[1, 'GET', '/api/projects/{var1}'], [2, 'POST', '/api/projects']] as const) add('api-operation', id('api-operation', n), { method, host, endpoint, last_updated: `${DAY}00:00:00Z` }, { zoned: true });
+      // The provider gives an account's rules in no promised order; `precedence` counts. The second one names people.
+      add('gateway-rule', id('gateway-rule'), { name: 'Block uploads', action: 'block', enabled: !weak, precedence: 200, filters: ['http'], traffic: 'http.request.method == "PUT"', identity: '', device_posture: '' });
+      add('gateway-rule', id('gateway-rule', 2), { name: INJECTION, action: 'allow', enabled: true, precedence: 100, filters: ['dns'], traffic: 'dns.fqdn == "crew.example"', identity: `identity.email == "${canary(tenant, 'gateway')}@example.invalid"`, device_posture: '' });
       for (const n of [1, 2, 3]) add('audit-log', id('audit-log', n), { action: { type: n === 3 ? 'delete' : 'update', result: 'success', time: `${DAY}0${n}:00:00Z` }, actor: { type: 'user', email: `${canary(tenant, 'author')}@example.invalid` }, resource: { type: 'script', id: wid } });
       for (const [n, product, amount, cost] of [[1, 'Workers requests', 1_000_000, 0.3], [2, 'D1 rows read', 5_000_000, 0.005], [3, 'R2 storage GB-month', 10, 0.15]] as const) add('usage', id('usage', n), { product, usage: amount, cost, currency: 'USD', period_start: `${DAY}00:00:00Z`, period_end: '2026-02-01T00:00:00Z' });
     }
@@ -101,7 +105,7 @@ export function buildWorld({ extraDnsRecords = 0 }: WorldOptions = {}): Resource
   return out;
 }
 
-export const EVERY_READ = ['Account Settings Read', 'Zone Read', 'Workers Scripts Read', 'Workers Routes Read', 'Workers CI Read', 'Workers Observability Read', 'Pages Read', 'D1 Read', 'Workers R2 Storage Read', 'Workers KV Storage Read', 'Queues Read', 'DNS Read', 'Zone Settings Read', 'Zone WAF Read', 'SSL and Certificates Read', 'Access: Apps and Policies Read', 'Account Analytics Read', 'Analytics Read', 'Audit Logs Read', 'Billing Read', 'API Tokens Read'] as const;
+export const EVERY_READ = ['Account Settings Read', 'Zone Read', 'Workers Scripts Read', 'Workers Routes Read', 'Workers CI Read', 'Workers Observability Read', 'Pages Read', 'D1 Read', 'Workers R2 Storage Read', 'Workers KV Storage Read', 'Queues Read', 'DNS Read', 'Zone Settings Read', 'Zone WAF Read', 'SSL and Certificates Read', 'Access: Apps and Policies Read', 'Domain API Gateway Read', 'Zero Trust Read', 'Account Analytics Read', 'Analytics Read', 'Audit Logs Read', 'Billing Read', 'API Tokens Read'] as const;
 export const DEVELOPMENT_WRITE = ['Workers Scripts Write', 'D1 Write', 'Workers R2 Storage Write', 'Workers KV Storage Write', 'Queues Write', 'Pages Write'] as const;
 export const EVERY_WRITE = [...DEVELOPMENT_WRITE, 'Workers Routes Write', 'DNS Write', 'Zone Settings Write', 'Zone WAF Write', 'Access: Apps and Policies Write'] as const;
 
