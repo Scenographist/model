@@ -32,8 +32,8 @@ export const PROFILES: Readonly<Record<string, Profile>> = {
   'fixture-gallery': { name: 'fixture-gallery', kind: 'fixture', project: 'gallery', environment: 'development', subject: 'agent-gallery', offered: ['inventory.list', 'worker.inspect'] },
 };
 export const refOf = (name: string): string => `ref_${digestJson(['fixture', name]).slice(0, 32)}`;
-export const TARGETS = { stage: refOf('stage'), gallery: refOf('gallery'), stageApi: refOf('stage-api'), galleryApi: refOf('gallery-api'), plan: refOf('stage-plan') } as const;
-const OWNERS: Readonly<Record<string, string>> = { [TARGETS.stage]: 'stage', [TARGETS.stageApi]: 'stage', [TARGETS.gallery]: 'gallery', [TARGETS.galleryApi]: 'gallery' };
+export const TARGETS = { stage: refOf('stage'), gallery: refOf('gallery'), stageApi: refOf('stage-api'), galleryApi: refOf('gallery-api'), plan: refOf('stage-plan'), galleryPlan: refOf('gallery-plan') } as const;
+const OWNERS: Readonly<Record<string, string>> = { [TARGETS.stage]: 'stage', [TARGETS.stageApi]: 'stage', [TARGETS.gallery]: 'gallery', [TARGETS.galleryApi]: 'gallery', [TARGETS.plan]: 'stage', [TARGETS.galleryPlan]: 'gallery' };
 
 const T = '2026-01-01T00:00:00.000Z';
 const item = (kind: string, nameAlias: string, relations: readonly string[] = []): Record<string, unknown> => ({ ref: refOf(nameAlias), kind, nameAlias, environment: 'development', observedAt: T, source: 'fixture', relations: relations.map(refOf) });
@@ -82,6 +82,7 @@ export class FixturePolicy implements PolicyPort {
     this.asked.push(a);
     if (this.override) return this.override(s, a);
     if (OWNERS[a.target] !== s.project) return { effect: 'deny', reason: 'target-out-of-scope' };
+    if (a.refs.some((r) => OWNERS[r] !== undefined && OWNERS[r] !== s.project)) return { effect: 'deny', reason: 'handle-out-of-scope' };
     if (a.risk === 'H' || a.risk === 'X') return { effect: 'needs-approval', reason: 'human-approval' };
     return { effect: 'allow', reason: 'fixture-grant' };
   }
@@ -107,8 +108,12 @@ export class FixtureAudit implements AuditPort {
 }
 
 export class FixtureSession implements SessionPort {
-  value: TrustedSession | null;
-  constructor(p: Profile, clock: Clock) { this.value = { subject: p.subject, project: p.project, environment: p.environment, policyRevision: 'policy-1', credentialGeneration: 0, expiresAt: clock.now() + 8 * 3_600_000 }; }
+  #value: TrustedSession | null;
+  readonly #watchers = new Set<() => void>();
+  get value(): TrustedSession | null { return this.#value; }
+  set value(v: TrustedSession | null) { this.#value = v; for (const f of this.#watchers) f(); }
+  onChange(fn: () => void): () => void { this.#watchers.add(fn); return () => { this.#watchers.delete(fn); }; }
+  constructor(p: Profile, clock: Clock) { this.#value = { subject: p.subject, project: p.project, environment: p.environment, policyRevision: 'policy-1', credentialGeneration: 0, expiresAt: clock.now() + 8 * 3_600_000 }; }
   current(): TrustedSession | null { return this.value; }
 }
 
