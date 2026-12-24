@@ -1,0 +1,558 @@
+{
+ "success": {
+  "dns": {
+   "v": 1,
+   "requestId": "00000000-0000-4000-8000-0000000000aa",
+   "status": "ok",
+   "data": {
+    "snapshotRef": "ref_716feaf0952764b1cd33682949f3a484c3619200",
+    "target": "ref_7e53c5110caada56685397735a2288dd8337b3d5",
+    "parts": [
+     {
+      "source": "dns",
+      "coverage": "complete",
+      "reasons": [],
+      "observedAt": "2026-01-01T00:00:00.000Z"
+     }
+    ],
+    "items": [
+     {
+      "type": "dns-record",
+      "ref": "ref_04b6366526504cb7b6979fa78a877c5e1b02057f",
+      "target": "ref_04b6366526504cb7b6979fa78a877c5e1b02057f",
+      "alias": "api",
+      "state": "observed",
+      "reasons": [],
+      "recordType": "A",
+      "proxied": false,
+      "changedAt": "2026-01-02T00:00:00.000Z"
+     },
+     {
+      "type": "dns-record",
+      "ref": "ref_d5791dc72e2683ff4a8f2a0a1b739828ccf55256",
+      "target": "ref_d5791dc72e2683ff4a8f2a0a1b739828ccf55256",
+      "alias": "www",
+      "state": "observed",
+      "reasons": [],
+      "recordType": "CNAME",
+      "proxied": true,
+      "changedAt": "2026-01-01T00:00:00.000Z"
+     }
+    ]
+   },
+   "evidenceRefs": [
+    "ref_bb7dc00b0381e13d6674135aa9bef96b0270e12b"
+   ],
+   "observedAt": "2026-01-01T00:00:00.000Z",
+   "warnings": [],
+   "auditId": "ref_audit-0000000000000003"
+  },
+  "tls": {
+   "v": 1,
+   "requestId": "00000000-0000-4000-8000-0000000000aa",
+   "status": "ok",
+   "data": {
+    "snapshotRef": "ref_4c1d23c50a505b68ad3f13982fce1bfa3c6eb8bb",
+    "target": "ref_7e53c5110caada56685397735a2288dd8337b3d5",
+    "parts": [
+     {
+      "source": "ssl",
+      "coverage": "complete",
+      "reasons": [],
+      "observedAt": "2026-01-01T00:00:00.000Z"
+     },
+     {
+      "source": "min-tls-version",
+      "coverage": "complete",
+      "reasons": [],
+      "observedAt": "2026-01-01T00:00:00.000Z"
+     },
+     {
+      "source": "certificates",
+      "coverage": "not-read",
+      "reasons": [
+       "not-read"
+      ],
+      "observedAt": "2026-01-01T00:00:00.000Z"
+     }
+    ],
+    "items": [
+     {
+      "type": "tls-mode",
+      "ref": "ref_9a38e7494f611e4673d5648164e5b5c49984521b",
+      "target": "ref_7e53c5110caada56685397735a2288dd8337b3d5",
+      "state": "observed",
+      "reasons": [],
+      "value": "strict"
+     },
+     {
+      "type": "tls-minimum",
+      "ref": "ref_bb6f1f300dd4900550f6401a6923bb7afa9b043d",
+      "target": "ref_7e53c5110caada56685397735a2288dd8337b3d5",
+      "state": "observed",
+      "reasons": [],
+      "value": "1.2"
+     },
+     {
+      "type": "certificate",
+      "ref": "ref_241cbba6d4541041a365efcb7a8147ef26ecc1f5",
+      "target": "ref_7e53c5110caada56685397735a2288dd8337b3d5",
+      "state": "unknown",
+      "reasons": [
+       "not-read"
+      ]
+     }
+    ]
+   },
+   "evidenceRefs": [
+    "ref_bb7dc00b0381e13d6674135aa9bef96b0270e12b"
+   ],
+   "observedAt": "2026-01-01T00:00:00.000Z",
+   "warnings": [],
+   "auditId": "ref_audit-0000000000000008"
+  },
+  "waf": {
+   "v": 1,
+   "requestId": "00000000-0000-4000-8000-0000000000aa",
+   "status": "ok",
+   "data": {
+    "snapshotRef": "ref_cb23fb97374f6faa1abf14c60b22ca065b9d9bb2",
+    "target": "ref_7e53c5110caada56685397735a2288dd8337b3d5",
+    "parts": [
+     {
+      "source": "rulesets",
+      "coverage": "complete",
+      "reasons": [],
+      "observedAt": "2026-01-01T00:00:00.000Z"
+     },
+     {
+      "source": "ruleset-rules",
+      "coverage": "complete",
+      "reasons": [],
+      "observedAt": "2026-01-01T00:00:00.000Z"
+     },
+     {
+      "source": "account-rulesets",
+      "coverage": "not-read",
+      "reasons": [
+       "not-read"
+      ],
+      "observedAt": "2026-01-01T00:00:00.000Z"
+     }
+    ],
+    "items": [
+     {
+      "type": "waf-phase",
+      "ref": "ref_cc29020eb2521cf5d00ef15321fdadd5064cd116",
+      "target": "ref_7e53c5110caada56685397735a2288dd8337b3d5",
+      "phase": "http_request_firewall_custom",
+      "state": "absent",
+      "reasons": []
+     },
+     {
+      "type": "waf-phase",
+      "ref": "ref_ea0b3999941a2fbdacd34dd2401c5491e362a6c4",
+      "target": "ref_f60d33b1c22d3c0ff49cc1e615f32bc9474c2121",
+      "phase": "http_request_firewall_managed",
+      "state": "observed",
+      "reasons": [],
+      "rulesetRef": "ref_f60d33b1c22d3c0ff49cc1e615f32bc9474c2121",
+      "rules": 4
+     },
+     {
+      "type": "waf-rule",
+      "ref": "ref_bf6f722f89ad9b2f90f11abd90df3c26f4fd6d66",
+      "target": "ref_f60d33b1c22d3c0ff49cc1e615f32bc9474c2121",
+      "state": "observed",
+      "reasons": [],
+      "phase": "http_request_firewall_managed",
+      "position": 1,
+      "action": "skip",
+      "enabled": "yes",
+      "matches": "some"
+     },
+     {
+      "type": "waf-rule",
+      "ref": "ref_090f25997a6b513ff0455ce41e31bd12352d35c4",
+      "target": "ref_f60d33b1c22d3c0ff49cc1e615f32bc9474c2121",
+      "state": "observed",
+      "reasons": [],
+      "phase": "http_request_firewall_managed",
+      "position": 2,
+      "action": "execute",
+      "enabled": "yes",
+      "matches": "all",
+      "parent": "managed"
+     },
+     {
+      "type": "waf-rule",
+      "ref": "ref_8ac56869de926f92972f0932d1d90b9b88aeb882",
+      "target": "ref_f60d33b1c22d3c0ff49cc1e615f32bc9474c2121",
+      "state": "observed",
+      "reasons": [],
+      "phase": "http_request_firewall_managed",
+      "position": 3,
+      "action": "execute",
+      "enabled": "no",
+      "matches": "some",
+      "parent": "assigned",
+      "parentRef": "ref_e9d97a03879deb72c28cedbe6ffb153d7ae620c9"
+     },
+     {
+      "type": "waf-rule",
+      "ref": "ref_c251c093c604c6459656ab3ae11a4439bb04b9c3",
+      "target": "ref_f60d33b1c22d3c0ff49cc1e615f32bc9474c2121",
+      "state": "unknown",
+      "reasons": [
+       "parent-policy-not-visible"
+      ],
+      "phase": "http_request_firewall_managed",
+      "position": 4,
+      "action": "execute",
+      "enabled": "yes",
+      "matches": "all",
+      "parent": "unknown"
+     },
+     {
+      "type": "waf-phase",
+      "ref": "ref_d3d40971f21a573e7c4fe39f63060befc5a304d8",
+      "target": "ref_ab3a39b9f3fbc0be40c7f0e6c23f4571aa756608",
+      "phase": "http_ratelimit",
+      "state": "observed",
+      "reasons": [],
+      "rulesetRef": "ref_ab3a39b9f3fbc0be40c7f0e6c23f4571aa756608",
+      "rules": 1
+     },
+     {
+      "type": "waf-rule",
+      "ref": "ref_af239bd87ca5dd99f0133292d401ddeca97daec0",
+      "target": "ref_ab3a39b9f3fbc0be40c7f0e6c23f4571aa756608",
+      "state": "observed",
+      "reasons": [],
+      "phase": "http_ratelimit",
+      "position": 1,
+      "action": "block",
+      "enabled": "yes",
+      "matches": "some"
+     }
+    ]
+   },
+   "evidenceRefs": [
+    "ref_bb7dc00b0381e13d6674135aa9bef96b0270e12b"
+   ],
+   "observedAt": "2026-01-01T00:00:00.000Z",
+   "warnings": [],
+   "auditId": "ref_audit-0000000000000015"
+  },
+  "access": {
+   "v": 1,
+   "requestId": "00000000-0000-4000-8000-0000000000aa",
+   "status": "ok",
+   "data": {
+    "snapshotRef": "ref_997aea03794dd684637e17cf1a6e38ac6022b12c",
+    "target": "ref_16f31d86dd4a5982b966ed316e1d5c106f2c07c7",
+    "parts": [
+     {
+      "source": "access-apps",
+      "coverage": "complete",
+      "reasons": [],
+      "observedAt": "2026-01-01T00:00:00.000Z"
+     },
+     {
+      "source": "access-policies",
+      "coverage": "complete",
+      "reasons": [],
+      "observedAt": "2026-01-01T00:00:00.000Z"
+     }
+    ],
+    "items": [
+     {
+      "type": "access-app",
+      "ref": "ref_ebafd544f8ce883ea5bde1d67fdb3a00de22a121",
+      "target": "ref_ebafd544f8ce883ea5bde1d67fdb3a00de22a121",
+      "alias": "admin",
+      "state": "observed",
+      "reasons": [],
+      "appType": "self_hosted",
+      "policyCoverage": "complete",
+      "policies": 2
+     },
+     {
+      "type": "access-policy",
+      "ref": "ref_9f073c99a2ee6444abc348b753f2f425aeaaea4a",
+      "target": "ref_ebafd544f8ce883ea5bde1d67fdb3a00de22a121",
+      "state": "observed",
+      "reasons": [],
+      "position": 1,
+      "shared": "yes",
+      "admits": [
+       "email",
+       "okta"
+      ],
+      "requires": [
+       "geo"
+      ],
+      "excludes": [
+       "other"
+      ],
+      "decision": "allow"
+     },
+     {
+      "type": "access-policy",
+      "ref": "ref_0d8c8f9da9a95cfcd18db6769bdd640f7d03bb56",
+      "target": "ref_ebafd544f8ce883ea5bde1d67fdb3a00de22a121",
+      "state": "observed",
+      "reasons": [],
+      "position": 2,
+      "shared": "no",
+      "admits": [
+       "everyone"
+      ],
+      "requires": [],
+      "excludes": [],
+      "decision": "deny"
+     },
+     {
+      "type": "access-app",
+      "ref": "ref_064850a90cde475b6bf14da5fde8c0ea94473e13",
+      "target": "ref_064850a90cde475b6bf14da5fde8c0ea94473e13",
+      "alias": "docs",
+      "state": "observed",
+      "reasons": [],
+      "appType": "self_hosted",
+      "policyCoverage": "complete",
+      "policies": 1
+     },
+     {
+      "type": "access-policy",
+      "ref": "ref_6692469fc18dcb5f18212ce698b85e14c4ff6020",
+      "target": "ref_064850a90cde475b6bf14da5fde8c0ea94473e13",
+      "state": "observed",
+      "reasons": [],
+      "position": 1,
+      "shared": "no",
+      "admits": [
+       "everyone"
+      ],
+      "requires": [],
+      "excludes": [],
+      "decision": "bypass"
+     }
+    ]
+   },
+   "evidenceRefs": [
+    "ref_bb7dc00b0381e13d6674135aa9bef96b0270e12b"
+   ],
+   "observedAt": "2026-01-01T00:00:00.000Z",
+   "warnings": [],
+   "auditId": "ref_audit-0000000000000022"
+  },
+  "apiShield": {
+   "v": 1,
+   "requestId": "00000000-0000-4000-8000-0000000000aa",
+   "status": "ok",
+   "data": {
+    "snapshotRef": "ref_5813752778c7cab16166ab44838ff40f5479b074",
+    "target": "ref_7e53c5110caada56685397735a2288dd8337b3d5",
+    "parts": [
+     {
+      "source": "api-operations",
+      "coverage": "complete",
+      "reasons": [],
+      "observedAt": "2026-01-01T00:00:00.000Z"
+     },
+     {
+      "source": "api-enforcement",
+      "coverage": "not-read",
+      "reasons": [
+       "not-read"
+      ],
+      "observedAt": "2026-01-01T00:00:00.000Z"
+     }
+    ],
+    "items": [
+     {
+      "type": "api-operation",
+      "ref": "ref_45cd3f9ec3d0564f84a1cae50a7191af68b68f29",
+      "target": "ref_45cd3f9ec3d0564f84a1cae50a7191af68b68f29",
+      "alias": "create-project",
+      "state": "observed",
+      "reasons": [],
+      "verb": "POST",
+      "changedAt": "2026-01-01T00:00:00.000Z"
+     },
+     {
+      "type": "api-enforcement",
+      "ref": "ref_d4f3753f650e0b42f5fc948092f9d1bf697ff3a1",
+      "target": "ref_7e53c5110caada56685397735a2288dd8337b3d5",
+      "state": "unknown",
+      "reasons": [
+       "not-read"
+      ]
+     }
+    ]
+   },
+   "evidenceRefs": [
+    "ref_bb7dc00b0381e13d6674135aa9bef96b0270e12b"
+   ],
+   "observedAt": "2026-01-01T00:00:00.000Z",
+   "warnings": [],
+   "auditId": "ref_audit-0000000000000025"
+  },
+  "gateway": {
+   "v": 1,
+   "requestId": "00000000-0000-4000-8000-0000000000aa",
+   "status": "ok",
+   "data": {
+    "snapshotRef": "ref_b17a39047e90fc54d8cb843c0582ca7f0e737b7d",
+    "target": "ref_16f31d86dd4a5982b966ed316e1d5c106f2c07c7",
+    "parts": [
+     {
+      "source": "gateway-rules",
+      "coverage": "complete",
+      "reasons": [],
+      "observedAt": "2026-01-01T00:00:00.000Z"
+     },
+     {
+      "source": "other-gateway-rules",
+      "coverage": "not-read",
+      "reasons": [
+       "not-read"
+      ],
+      "observedAt": "2026-01-01T00:00:00.000Z"
+     }
+    ],
+    "items": [
+     {
+      "type": "gateway-rule",
+      "ref": "ref_4f2cfc14fe8a5bbc12f27beea7ab2a356fb33da6",
+      "target": "ref_4f2cfc14fe8a5bbc12f27beea7ab2a356fb33da6",
+      "alias": "malware",
+      "state": "observed",
+      "reasons": [],
+      "action": "block",
+      "enabled": "yes",
+      "filters": [
+       "dns"
+      ],
+      "conditions": [
+       "traffic"
+      ],
+      "position": 1
+     },
+     {
+      "type": "gateway-rule",
+      "ref": "ref_6a0ced48be0510fddfbad0374242ffaf2011b7bf",
+      "target": "ref_6a0ced48be0510fddfbad0374242ffaf2011b7bf",
+      "alias": "office",
+      "state": "observed",
+      "reasons": [],
+      "action": "allow",
+      "enabled": "yes",
+      "filters": [
+       "http"
+      ],
+      "conditions": [
+       "identity"
+      ],
+      "position": 2
+     }
+    ]
+   },
+   "evidenceRefs": [
+    "ref_bb7dc00b0381e13d6674135aa9bef96b0270e12b"
+   ],
+   "observedAt": "2026-01-01T00:00:00.000Z",
+   "warnings": [],
+   "auditId": "ref_audit-0000000000000028"
+  }
+ },
+ "unknown: API Shield is not there": {
+  "v": 1,
+  "requestId": "00000000-0000-4000-8000-0000000000aa",
+  "status": "partial",
+  "data": {
+   "snapshotRef": "ref_df250f09e2663856da949405cf3563cf9433e839",
+   "target": "ref_7e53c5110caada56685397735a2288dd8337b3d5",
+   "parts": [
+    {
+     "source": "api-operations",
+     "coverage": "unavailable",
+     "reasons": [
+      "not-found"
+     ],
+     "observedAt": "2026-01-01T00:00:00.000Z"
+    },
+    {
+     "source": "api-enforcement",
+     "coverage": "not-read",
+     "reasons": [
+      "not-read"
+     ],
+     "observedAt": "2026-01-01T00:00:00.000Z"
+    }
+   ],
+   "items": [
+    {
+     "type": "api-operation",
+     "ref": "ref_45cd3f9ec3d0564f84a1cae50a7191af68b68f29",
+     "target": "ref_45cd3f9ec3d0564f84a1cae50a7191af68b68f29",
+     "alias": "create-project",
+     "state": "unknown",
+     "reasons": [
+      "not-found"
+     ]
+    },
+    {
+     "type": "api-enforcement",
+     "ref": "ref_d4f3753f650e0b42f5fc948092f9d1bf697ff3a1",
+     "target": "ref_7e53c5110caada56685397735a2288dd8337b3d5",
+     "state": "unknown",
+     "reasons": [
+      "not-read"
+     ]
+    }
+   ]
+  },
+  "evidenceRefs": [
+   "ref_bb7dc00b0381e13d6674135aa9bef96b0270e12b"
+  ],
+  "observedAt": "2026-01-01T00:00:00.000Z",
+  "warnings": [
+   "not-found"
+  ],
+  "auditId": "ref_audit-0000000000000003",
+  "error": {
+   "code": "PARTIAL",
+   "retryable": true
+  }
+ },
+ "refusal: no sensitive grant": {
+  "v": 1,
+  "requestId": "00000000-0000-4000-8000-0000000000aa",
+  "status": "denied",
+  "evidenceRefs": [],
+  "observedAt": "2026-01-01T00:00:00.000Z",
+  "warnings": [
+   "grant-required"
+  ],
+  "auditId": "ref_audit-0000000000000002",
+  "error": {
+   "code": "DENIED",
+   "retryable": false
+  }
+ },
+ "refusal: a target of somebody else": {
+  "v": 1,
+  "requestId": "00000000-0000-4000-8000-0000000000aa",
+  "status": "denied",
+  "evidenceRefs": [],
+  "observedAt": "2026-01-01T00:00:00.000Z",
+  "warnings": [],
+  "auditId": "ref_audit-0000000000000001",
+  "error": {
+   "code": "DENIED",
+   "retryable": false
+  }
+ }
+}
