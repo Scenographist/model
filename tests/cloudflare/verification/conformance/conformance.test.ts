@@ -68,5 +68,5 @@ test('differences name the place, and an extra field is one', () => {
   const reveal = (h: string) => (h === 'ref_a' ? 'A' : null), e = { a: 1, 'b?': 2, r: { $ref: 'A' }, l: { $set: [1, 2] } };
   assert.deepEqual(differences(e, { a: 1, r: 'ref_a', l: [2, 1] }, reveal), []);
   assert.deepEqual(differences(e, { a: 2, b: 3, c: 4, r: 'ref_b', l: [1, 1] }, reveal), ['/c: must not be there', '/a: another value', '/b: another value', '/r: refers to another resource', '/l/*: another value']);
-  assert.equal(CHECKS.length, 19);
+  assert.equal(CHECKS.length, 20);
 });

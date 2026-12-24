@@ -1,0 +1,63 @@
+{
+ "schema": "sceno.model.cf-known-failures/v1",
+ "note": "Failures that the suite found and the owners were told about. A new failure breaks the test. Remove an entry once its owner has fixed it.",
+ "reportedOn": "2026-12-24",
+ "failures": [
+  {
+   "operations": [
+    "inventory.list/account",
+    "inventory.list/worker",
+    "inventory.list/zone",
+    "worker.inspect/builds",
+    "worker.inspect/deployments",
+    "worker.inspect/pages",
+    "worker.inspect/release",
+    "worker.inspect/routes",
+    "worker.inspect/settings",
+    "worker.inspect/sourceDigest",
+    "worker.inspect/versions"
+   ],
+   "checks": [
+    "cancellation"
+   ],
+   "owner": "#85, #86",
+   "why": "The tools take no AbortSignal, so a caller that gives up cannot stop the calls that follow."
+  },
+  {
+   "operations": [
+    "inventory.list/pages-project"
+   ],
+   "checks": [
+    "success",
+    "recovers"
+   ],
+   "owner": "#86",
+   "why": "It asks for 100 projects a page. Cloudflare's description allows 10."
+  },
+  {
+   "operations": [
+    "worker.inspect/builds",
+    "worker.inspect/deployments",
+    "worker.inspect/pages",
+    "worker.inspect/routes",
+    "worker.inspect/settings",
+    "worker.inspect/versions"
+   ],
+   "checks": [
+    "errors"
+   ],
+   "owner": "#85, #86",
+   "why": "A reply of the wrong shape, with nothing readable in it, comes back as partial with an empty list. It should be failed."
+  },
+  {
+   "operations": [
+    "worker.inspect/sourceDigest"
+   ],
+   "checks": [
+    "errors"
+   ],
+   "owner": "#86",
+   "why": "An HTML page with status 200 gets a digest, as if it were the Worker's code."
+  }
+ ]
+}
