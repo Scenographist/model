@@ -44,7 +44,8 @@ The simulator knows only its own credentials. So the identity composition asks t
 exact request and end state; one effect when asked again or twice at once; no approval, or one by a model, by the one who asks, for something else, or expired; a state that changed since the plan; 403, 429, 502, no permission, no credential; no answer before or after the effect, an unreadable answer, a late view; a production target; dead letters in a circle; and a write that lands late, over a newer change.
 Whatever came back the first time, the same plan never writes again. An unknown end is reported as unknown.
 
-One failure is known and listed under `writes` in `known-failures.json`: after a lost answer, the planner may settle too early, let a newer change run, and then the old write lands on top (#89, reported). It happens for three changes of #97 and five of #98, among them Access policies, DNS records and the TLS version.
+This found one defect in eight changes, among them Access policies, DNS records and the TLS version. After a lost answer the planner settled too early, let a newer change run and called it done, and then the old write landed on top.
+#89 has fixed it (a0b5f2a). A target now stays closed for 15 minutes after a lost answer, and for a day with DNS. That is a bound and not a proof: a write that lands even later is not caught.
 
 Approvals and the ledger are the planner's own stand-ins here, not #83 and #84. For #98 the handle of a secret is swapped for a made-up value, as the broker would do, and what resolvers answer is made up as well. That is why these variants still count as blocked in the table of reading tools.
 
@@ -110,7 +111,7 @@ Blocked is not passed. In run 7 those are 54 for each profile: the planner's 12 
 | Run 7, 26 branches (receipt `2026-12-24-7.json`) | Stand-in and identity: 4858 tested each, 0 failed, 324 blocked, 3134 not applicable |
 | Run 8, 27 branches, with the host of #94 and #100 (receipt `2026-12-24-8.json`) | Stand-in and identity: 4900 tested each, 0 failed, 366 blocked, 3182 not applicable |
 | The same with one defect, for 29 defects | The suite fails each time, on the check named in the test |
-| State and edge changes, 350 cases with the code of run 7 | 342 passed, 8 failed (the late write described above), and 20 planted defects were each found. The first run showed that the simulator ignored the storage class of a new bucket (#74, fixed) |
+| State and edge changes, 350 cases | First 342 passed and 8 failed (the late write described above). With the planner at a0b5f2a: 350 passed, and 20 planted defects were each found. The first run showed that the simulator ignored the storage class of a new bucket (#74, fixed) |
 | Jobs, usage and health, 85 checks with the code of run 8 | 85 passed, and 15 planted defects were each found |
 | Releases, 25 checks with the code of run 7 | 25 passed, and 10 planted defects were each found |
 
