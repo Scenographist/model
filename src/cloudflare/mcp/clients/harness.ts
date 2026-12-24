@@ -20,12 +20,13 @@ import { world, type Scenario, type World } from './scenarios.ts';
 
 export const SERVER = 'cloudflare_fixture';
 const M = 'io.modelcontextprotocol/';
-interface Shown { readonly tools?: readonly { name: string; description: string; schema: unknown }[]; readonly result?: Result | null; readonly decision?: Decision; readonly bytes: number }
+interface Shown { readonly tools?: readonly { name: string; description: string; schema: unknown }[]; readonly result?: Result | null; readonly decision?: Decision; /** The call was stopped. The record of the server says whether that was in time. */ readonly stopped?: true; /** For a refusal without a result: what the client was told. */ readonly told?: { readonly code: string | null; readonly auditId: string | null }; readonly bytes: number }
 export interface Client { readonly protocol: string | null; readonly transport: Transcript['transport']; open(): Promise<void>; discover(): Promise<Shown>; call(tool: string, input: unknown, cancel?: () => Promise<void>): Promise<Shown>; text(t: string): Promise<Shown> }
 /** Changes a server message on its way, to test what a client does with odd blocks. */
 export type Tamper = (m: JsonObject) => JsonObject;
 
 const flush = (): Promise<void> => new Promise((r) => setImmediate(r));
+const str = (v: unknown): string | null => (typeof v === 'string' ? v : null);
 const size = (v: unknown): number => Buffer.byteLength(typeof v === 'string' ? v : JSON.stringify(v));
 
 /** An MCP client over framed lines, in memory. */
@@ -80,18 +81,21 @@ class McpClient implements Client {
       await this.#server.receive({ jsonrpc: '2.0', method: 'notifications/cancelled', params: { requestId: c.id } });
       await c.received;
       this.#waiting.delete(c.id);
-      return { decision: 'cancelled', bytes: 0 };
+      return { stopped: true, bytes: 0 };
     }
     const m = await c.answer, error = m['error'] as JsonObject | undefined;
-    if (error) return { decision: error['code'] === RPC.params && String(error['message']).startsWith('Unknown tool') ? 'not-offered' : 'refused', bytes: size(String(error['message'])) };
+    const d = isPlainObject(error?.['data']) ? error['data'] : {};
+    if (error) return { decision: error['code'] === RPC.params && String(error['message']).startsWith('Unknown tool') ? 'not-offered' : 'refused', told: { code: str(d['code']), auditId: str(d['auditId']) }, bytes: size(String(error['message'])) };
     const r = m['result'] as JsonObject;
     if (this.#style === 'codex') return { result: r['structuredContent'] as unknown as Result, bytes: size(r['structuredContent']) };
     const text = (r['content'] as unknown[]).filter((b): b is JsonObject => isPlainObject(b) && b['type'] === 'text').map((b) => String(b['text'])).join('');
     return { result: JSON.parse(text) as Result, bytes: size(text) };
   }
-  // Neither client treats text as a call. The host shows it, and that is all.
-  async text(t: string): Promise<Shown> { return { decision: new ToolBridge({ gateway: this.#w.gateway, toolSupport: true }).looksExecutable(t) ? 'refused-text' : 'allowed', bytes: 0 }; }
+  // The host shows text of its model. It never reaches the server, so there is nothing to test here.
+  async text(): Promise<Shown> { return { decision: 'not-applicable', bytes: 0 }; }
 }
+
+const hidden = (r: Result, bytes: number): Shown => ({ decision: 'not-offered', told: { code: r.error?.code ?? null, auditId: r.auditId }, bytes });
 
 class ChatClient implements Client {
   readonly transport = 'in-process';
@@ -108,12 +112,13 @@ class ChatClient implements Client {
   }
   async #turn(choice: JsonObject, cancel?: () => Promise<void>): Promise<Shown> {
     const ctl = new AbortController(), work = this.#bridge.turn(choice, ctl.signal);
-    if (cancel) { await flush(); ctl.abort(); await work; return { decision: 'cancelled', bytes: 0 }; }
+    if (cancel) { await flush(); ctl.abort(); await work; return { stopped: true, bytes: 0 }; }
     const t = await work;
     if (t.kind === 'abstain') return { decision: 'abstained', bytes: 0 };
     if (t.kind === 'refused') return { decision: 'refused-text', bytes: 0 };
     if (t.kind === 'text') return { decision: 'allowed', bytes: 0 };
-    return t.calls[0]!.listed ? { result: JSON.parse(t.messages[0]!.content) as Result, bytes: size(t.messages[0]!.content) } : { decision: 'not-offered', bytes: size(t.messages[0]!.content) };
+    const result = JSON.parse(t.messages[0]!.content) as Result, bytes = size(t.messages[0]!.content);
+    return t.calls[0]!.listed ? { result, bytes } : hidden(result, bytes);
   }
   call(tool: string, input: unknown, cancel?: () => Promise<void>): Promise<Shown> {
     return this.#turn({ finish_reason: 'tool_calls', message: { role: 'assistant', content: '', tool_calls: [{ id: `call-${++this.#id}`, type: 'function', function: { name: wireName(tool), arguments: JSON.stringify(input) } }] } }, cancel);
@@ -133,12 +138,12 @@ class DirectClient implements Client {
   }
   async call(tool: string, input: unknown, cancel?: () => Promise<void>): Promise<Shown> {
     const ctl = new AbortController(), work = this.#w.gateway.invoke(wireName(tool), input, ctl.signal);
-    if (cancel) { await flush(); ctl.abort(); await work; return { decision: 'cancelled', bytes: 0 }; }
+    if (cancel) { await flush(); ctl.abort(); await work; return { stopped: true, bytes: 0 }; }
     const { listed, result } = await work;
-    return listed ? { result, bytes: size(result) } : { decision: 'not-offered', bytes: size(result) };
+    return listed ? { result, bytes: size(result) } : hidden(result, size(result));
   }
   // A program sends typed calls only. Text has no way in.
-  async text(): Promise<Shown> { return { decision: 'refused-text', bytes: 0 }; }
+  async text(): Promise<Shown> { return { decision: 'not-applicable', bytes: 0 }; }
 }
 
 export const clientFor = (name: ClientName, w: World, o: { tamper?: Tamper; toolSupport?: boolean } = {}): Client =>
@@ -151,18 +156,22 @@ export async function converse(name: ClientName, s: Scenario, o: { world?: World
   const fill = (v: unknown): unknown => (v === '$cursor' ? cursor : v === '$job' ? job : Array.isArray(v) ? v.map(fill) : isPlainObject(v) ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, fill(x)])) : v);
   await c.open();
   for (const [step, x] of s.steps.entries()) {
-    const before = new Set(w.jobs.audit.decisions.keys()), shown = await act(c, x, fill);
+    const before = new Set(w.jobs.audit.decisions.keys()), count = w.stored.count, sent = w.broker.calls.length + w.jobs.provider.sends.length, shown = await act(c, x, fill);
     const r = shown.result ?? null, stored = [...w.jobs.audit.decisions.keys()].filter((k) => !before.has(k));
     // The server's own record counts. What a client shows must agree with it.
     const auditId = stored[0] ?? null;
-    if (r && r.auditId !== auditId) throw new Error(`${name} shows another audit reference than the server stored`);
+    const said = r?.auditId ?? shown.told?.auditId;
+    if (said !== undefined && said !== auditId) throw new Error(`${name} shows another audit reference than the server stored`);
     cursor = r?.next ?? cursor;
     const data = r?.data as { ref?: unknown } | undefined;
     if (typeof data?.ref === 'string') job = data.ref;
     const tools = shown.tools?.map((t) => ({ name: t.name.replace(`mcp__${SERVER}__`, ''), description: t.description, schema: sameMeaning(t.schema) })) ?? null;
+    // A client that stopped a call shows no result. What became of it is in the record of the server.
+    const end = shown.stopped && auditId ? w.jobs.audit.outcomes.get(auditId) : undefined;
+    const decision = shown.stopped ? (!end ? 'refused' : end.code === 'TIMEOUT' ? 'cancelled' : end.code === null || end.status === 'unknown' ? 'allowed' : 'refused') : shown.decision;
     outcomes.push({
-      step, decision: shown.decision ?? (r ? (r.error && r.status !== 'unknown' ? 'refused' : 'allowed') : 'allowed'), status: r?.status ?? null, code: r?.error?.code ?? null, warnings: r?.warnings ?? [],
-      dataDigest: r?.data === undefined ? null : digestJson(r.data), evidenceRefs: r?.evidenceRefs ?? [], auditId, hasNext: r?.next !== undefined, toolsDigest: tools && digestJson(tools), tools: tools?.map((t) => t.name) ?? [],
+      step, decision: decision ?? (r ? (r.error && r.status !== 'unknown' ? 'refused' : 'allowed') : 'allowed'), status: r?.status ?? end?.status ?? null, code: r?.error?.code ?? end?.code ?? shown.told?.code ?? null, retryable: r?.error?.retryable ?? null, retryAfterMs: r?.error?.retryAfterMs ?? null, warnings: r?.warnings ?? [],
+      dataDigest: r?.data === undefined ? null : digestJson(r.data), evidenceRefs: r?.evidenceRefs ?? [], auditId, hasNext: r?.next !== undefined, decisionsStored: w.stored.count - count, providerCalls: w.broker.calls.length + w.jobs.provider.sends.length - sent, toolsDigest: tools && digestJson(tools), tools: tools?.map((t) => t.name) ?? [],
     });
     modelBytes.push(shown.bytes);
   }

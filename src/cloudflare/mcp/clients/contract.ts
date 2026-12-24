@@ -6,14 +6,18 @@ export type ClientName = (typeof CLIENTS)[number];
 export type Step =
   | { readonly kind: 'discover' }
   /** `tool` is the logical name, such as `inventory.list`. `$cursor` in a value stands for the last cursor. */
-  | { readonly kind: 'call'; readonly tool: string; readonly input: unknown; /** Stop it while the provider works. */ readonly cancel?: true }
+  | { readonly kind: 'call'; readonly tool: string; readonly input: unknown; /** Stop it as soon as it was sent. Whether that was in time is seen in the outcome. */ readonly cancel?: true }
   /** A new connection, as after a dropped one. */
   | { readonly kind: 'reconnect' }
   /** The model answers in text where a call was expected. */
   | { readonly kind: 'text'; readonly text: string };
 
-/** `not-offered`: hidden and unknown tools. `refused-text`: executable text instead of a call. `abstained`: the client cannot call tools. */
-export type Decision = 'allowed' | 'refused' | 'not-offered' | 'cancelled' | 'refused-text' | 'abstained';
+/**
+ * `not-offered`: hidden and unknown tools. `refused-text`: executable text
+ * instead of a call. `abstained`: the client cannot call tools.
+ * `not-applicable`: this kind of client has no such step, so nothing was tested.
+ */
+export type Decision = 'allowed' | 'refused' | 'not-offered' | 'cancelled' | 'refused-text' | 'abstained' | 'not-applicable';
 
 /** What a step meant, without the wire format around it. */
 export interface Outcome {
@@ -21,6 +25,8 @@ export interface Outcome {
   readonly decision: Decision;
   readonly status: string | null;
   readonly code: string | null;
+  readonly retryable: boolean | null;
+  readonly retryAfterMs: number | null;
   readonly warnings: readonly string[];
   /** Digest of the data, so that a report never repeats it. */
   readonly dataDigest: string | null;
@@ -28,6 +34,9 @@ export interface Outcome {
   /** As the server stored it. */
   readonly auditId: string | null;
   readonly hasNext: boolean;
+  /** Decisions that the server stored and requests that reached the provider side in this step. A repeated call shows here. */
+  readonly decisionsStored: number;
+  readonly providerCalls: number;
   /** For `discover`: name, description and schema meaning of each tool. */
   readonly toolsDigest: string | null;
   readonly tools: readonly string[];

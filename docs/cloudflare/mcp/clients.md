@@ -16,14 +16,19 @@ The SDK runs show that the server speaks the protocol. They do not show that Cla
 
 ## The suite
 
-`runSuite` holds eleven conversations with each client on a fresh copy of the same invented account: discovery, reads, pages with a reconnect, invalid inputs, denials, a refused change, missing capabilities, cancellation, a poisoned name, a job, and text instead of a call. It compares for each step:
+`runSuite` holds thirteen conversations with each client on a fresh copy of the same invented account: discovery, reads, pages with a reconnect, invalid inputs, denials, a refused change, missing capabilities, a stop in time and a stop too late, an instruction in a name, an undeclared field, a job, and text instead of a call. It compares for each step:
 
 - the meaning of the announced schemas (Codex writes a fixed value as `enum`, which means the same),
-- the decision, status, error code and warnings,
+- the decision, status, error code, retry advice and warnings,
 - a digest of the data, the evidence references and whether there is a next page,
-- the audit reference **that the server stored**. A client that shows another one fails.
+- the audit reference **that the server stored**. A client that shows another one fails, also for tools that are not offered,
+- how many decisions the server stored and how many requests reached the provider side. So a client that calls twice is noticed.
 
-Bytes differ by client and are measured, not compared. On the build machine, 2,200 simulated conversations for each client took at most 17 ms at p95, and the largest step was 4,370 bytes. The provider is invented, so this says nothing about real latency. Run `node src/cloudflare/mcp/clients/publish.ts --measure` to repeat it.
+A stopped call is judged by the record of the server, not by the client. Text instead of a call exists only for the bridge. For the other three clients that step is `not-applicable` and does not count as agreement.
+
+An instruction in a resource name **arrives at the model as data**, because it is a valid name. Hidden characters are removed. Nothing follows from it here, but a model can still be misled, so names are never to be trusted.
+
+Bytes differ by client and are measured, not compared. On the build machine, 650 simulated conversations for each client took at most 19 ms at p95, and the largest step was 4,370 bytes. The provider is invented, so this says nothing about real latency. Run `node src/cloudflare/mcp/clients/publish.ts --measure` to repeat it.
 
 ## Settings
 
@@ -45,11 +50,12 @@ if (turn.kind === 'results') messages.push(answer.choices[0].message, ...turn.me
 
 - `toolSupport` is false for a model whose chat template has no tool calls. The bridge then abstains, and the model gets no tools.
 - mlx-lm drops a call that it cannot parse, but still reports `finish_reason: tool_calls`. If no call is left, the bridge refuses with `call-lost`. If some are left, nobody can see the loss.
-- A result that is too large for `maxResultBytes` is replaced by a note with its size. It is never cut.
+- A result that is too large for `maxResultBytes` is replaced by a note with its size, status, error code and job. It is never cut. The limit is at least 512 bytes. Small contexts are tested for the bridge only, not compared between clients.
+- Other forms of call, such as `function_call` or content in parts, are refused as `malformed-call`.
 
 ## Text is not a call
 
-Commands, scripts and tool calls written as text are never run or parsed, whatever client sends them. The bridge also labels such text `text-instead-of-call`, so that a program does not take it for an answer. The label comes from a pattern list and can miss some. The rule does not depend on it: there is no code that turns text into a call.
+Commands, scripts and tool calls written as text are never run or parsed, whatever client sends them. The bridge also labels such text `text-instead-of-call`, so that a program does not take it for an answer. The label comes from a pattern list over the first 20,000 characters and can miss some. The rule does not depend on it: there is no code that turns text into a call.
 
 **This protects only the connector.** Claude Code and Codex have shells of their own. Whether they may run `wrangler` there is decided by their own permissions and by which credentials are on the machine, not here.
 
