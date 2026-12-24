@@ -1,0 +1,795 @@
+{
+  "schema": "sceno.model.geometry-evidence/v1",
+  "evidence": "synthetic",
+  "candidate": {
+    "implementation": "product:scenographist",
+    "version": "0c3769060f444938eb1e9a7a3e7d8a85b444665f",
+    "method": "direct call into modules loaded from Git objects"
+  },
+  "casesSha256": "74eab1175a6b99fc0eb7ab41a848c848f9cc0688cd420d71b2cbeb198cfef3e3",
+  "summary": {
+    "pass": 70,
+    "fail": 0,
+    "unsupported": 7,
+    "inconclusive": 0
+  },
+  "rows": [
+    {
+      "id": "area/unit-square",
+      "unit": "m2",
+      "expected": 1,
+      "observed": 1,
+      "allowed": 1.0010000000000002e-9,
+      "error": 0,
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "id": "area/clockwise",
+      "unit": "m2",
+      "expected": 1,
+      "observed": 1,
+      "allowed": 1.0010000000000002e-9,
+      "error": 0,
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "id": "area/concave",
+      "unit": "m2",
+      "expected": 5,
+      "observed": 5,
+      "allowed": 1.0050000000000001e-9,
+      "error": 0,
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "id": "area/sliver",
+      "unit": "m2",
+      "expected": 0.0005,
+      "observed": 0.0005,
+      "allowed": 1.0000005e-9,
+      "error": 0,
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "id": "area/far-from-origin",
+      "unit": "m2",
+      "expected": 1,
+      "observed": 1,
+      "allowed": 1.0010000000000002e-9,
+      "error": 0,
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "id": "valid/square",
+      "unit": "1",
+      "expected": true,
+      "observed": true,
+      "allowed": null,
+      "error": null,
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "id": "valid/collinear-vertex",
+      "unit": "1",
+      "expected": true,
+      "observed": true,
+      "allowed": null,
+      "error": null,
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "id": "valid/bow-tie",
+      "unit": "1",
+      "expected": false,
+      "observed": false,
+      "allowed": null,
+      "error": null,
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "id": "valid/spike",
+      "unit": "1",
+      "expected": false,
+      "observed": false,
+      "allowed": null,
+      "error": null,
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "id": "valid/pinched",
+      "unit": "1",
+      "expected": false,
+      "observed": false,
+      "allowed": null,
+      "error": null,
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "id": "valid/repeated-vertex",
+      "unit": "1",
+      "expected": false,
+      "observed": false,
+      "allowed": null,
+      "error": null,
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "id": "contains/centre",
+      "unit": "1",
+      "expected": true,
+      "observed": true,
+      "allowed": null,
+      "error": null,
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "id": "contains/vertex",
+      "unit": "1",
+      "expected": true,
+      "observed": true,
+      "allowed": null,
+      "error": null,
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "id": "contains/edge",
+      "unit": "1",
+      "expected": true,
+      "observed": true,
+      "allowed": null,
+      "error": null,
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "id": "contains/notch",
+      "unit": "1",
+      "expected": false,
+      "observed": false,
+      "allowed": null,
+      "error": null,
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "id": "contains/ray-through-vertex",
+      "unit": "1",
+      "expected": false,
+      "observed": false,
+      "allowed": null,
+      "error": null,
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "id": "contains/micron-outside",
+      "unit": "1",
+      "expected": false,
+      "observed": false,
+      "allowed": null,
+      "error": null,
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "id": "intersects/edge-contact",
+      "unit": "1",
+      "expected": true,
+      "observed": true,
+      "allowed": null,
+      "error": null,
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "id": "intersects/corner-contact",
+      "unit": "1",
+      "expected": true,
+      "observed": true,
+      "allowed": null,
+      "error": null,
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "id": "intersects/nested",
+      "unit": "1",
+      "expected": true,
+      "observed": true,
+      "allowed": null,
+      "error": null,
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "id": "intersects/micron-gap",
+      "unit": "1",
+      "expected": false,
+      "observed": false,
+      "allowed": null,
+      "error": null,
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "id": "intersects/in-the-notch",
+      "unit": "1",
+      "expected": false,
+      "observed": false,
+      "allowed": null,
+      "error": null,
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "id": "intersection-area/half",
+      "unit": "m2",
+      "expected": 0.5,
+      "observed": 0.5,
+      "allowed": 1.0005e-9,
+      "error": 0,
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "id": "intersection-area/mixed-winding",
+      "unit": "m2",
+      "expected": 0.5,
+      "observed": 0.5,
+      "allowed": 1.0005e-9,
+      "error": 0,
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "id": "intersection-area/coincident",
+      "unit": "m2",
+      "expected": 1,
+      "observed": 1,
+      "allowed": 1.0010000000000002e-9,
+      "error": 0,
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "id": "intersection-area/edge-contact",
+      "unit": "m2",
+      "expected": 0,
+      "observed": 0,
+      "allowed": 1e-9,
+      "error": 0,
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "id": "intersection-area/concave",
+      "unit": "m2",
+      "expected": 1.75,
+      "observed": 1.75,
+      "allowed": 1.00175e-9,
+      "error": 0,
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "id": "intersection-area/diamond",
+      "unit": "m2",
+      "expected": 1,
+      "observed": 1,
+      "allowed": 1.0010000000000002e-9,
+      "error": 0,
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "id": "distance/three-four-five",
+      "unit": "m",
+      "expected": 5,
+      "observed": 5,
+      "allowed": 1.0050000000000001e-9,
+      "error": 0,
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "id": "distance/contact",
+      "unit": "m",
+      "expected": 0,
+      "observed": 0,
+      "allowed": 1e-9,
+      "error": 0,
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "id": "distance/rotated",
+      "unit": "m",
+      "expected": 2,
+      "observed": 2,
+      "allowed": 1.002e-9,
+      "error": 0,
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "id": "segment/crossing",
+      "unit": "1",
+      "expected": "crossing",
+      "observed": "crossing",
+      "allowed": null,
+      "error": null,
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "id": "segment/t-contact",
+      "unit": "1",
+      "expected": "touch",
+      "observed": "touch",
+      "allowed": null,
+      "error": null,
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "id": "segment/collinear-overlap",
+      "unit": "1",
+      "expected": "overlap",
+      "observed": "overlap",
+      "allowed": null,
+      "error": null,
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "id": "segment/collinear-apart",
+      "unit": "1",
+      "expected": "disjoint",
+      "observed": "disjoint",
+      "allowed": null,
+      "error": null,
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "id": "segment/end-to-end",
+      "unit": "1",
+      "expected": "touch",
+      "observed": "touch",
+      "allowed": null,
+      "error": null,
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "id": "clearance/centred-in-1m-door",
+      "unit": "m",
+      "expected": 0.5,
+      "observed": 0.5,
+      "allowed": 1.0005e-9,
+      "error": 0,
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "id": "clearance/between-waypoints",
+      "unit": "m",
+      "expected": 0.2,
+      "observed": 0.2,
+      "allowed": 1.0002000000000001e-9,
+      "error": 0,
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "id": "clearance/diagonal",
+      "unit": "m",
+      "expected": 1.4142135623730951,
+      "observed": 1.4142135623730951,
+      "allowed": 1.0014142135623731e-9,
+      "error": 0,
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "id": "clearance/tangent",
+      "unit": "m",
+      "expected": 0,
+      "observed": 0,
+      "allowed": 1e-9,
+      "error": 0,
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "id": "clearance/crosses-thin-wall",
+      "unit": "m",
+      "expected": 0,
+      "observed": 0,
+      "allowed": 1e-9,
+      "error": 0,
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "id": "rotation/order",
+      "unit": "m",
+      "expected": 1,
+      "observed": 1,
+      "allowed": 1.0010000000000002e-9,
+      "error": 0,
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "id": "rotation/x-quarter",
+      "unit": "m",
+      "expected": 1,
+      "observed": 1,
+      "allowed": 1.0010000000000002e-9,
+      "error": 0,
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "id": "rotation/degrees",
+      "unit": "m",
+      "expected": 0.7071067811865476,
+      "observed": 0.7071067811865476,
+      "allowed": 1.0007071067811866e-9,
+      "error": 0,
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "id": "rotation/negative",
+      "unit": "m",
+      "expected": 1,
+      "observed": 1,
+      "allowed": 1.0010000000000002e-9,
+      "error": 0,
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "id": "aabb/yaw-45",
+      "unit": "m",
+      "expected": 10.707106781186548,
+      "observed": 10.707106781186548,
+      "allowed": 1.0107071067811866e-9,
+      "error": 0,
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "id": "aabb/quarter-swaps-sides",
+      "unit": "m",
+      "expected": 1,
+      "observed": 1.0000000000000002,
+      "allowed": 1.0010000000000002e-9,
+      "error": 2.220446049250313e-16,
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "id": "aabb-overlap/half",
+      "unit": "m3",
+      "expected": 0.5,
+      "observed": 0.5,
+      "allowed": 1.0005e-9,
+      "error": 0,
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "id": "aabb-overlap/face-contact",
+      "unit": "m3",
+      "expected": 0,
+      "observed": 0,
+      "allowed": 1e-9,
+      "error": 0,
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "id": "ray/axis-box",
+      "unit": "1",
+      "expected": 0.4,
+      "observed": 0.4,
+      "allowed": 1.0004e-9,
+      "error": 0,
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "id": "ray/yaw-45-box",
+      "unit": "1",
+      "expected": 0.3585786437626905,
+      "observed": 0.3585786437626905,
+      "allowed": 1.0003585786437627e-9,
+      "error": 0,
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "id": "ray/miss",
+      "unit": "1",
+      "expected": -1,
+      "observed": -1,
+      "allowed": 1.0010000000000002e-9,
+      "error": 0,
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "id": "ray/stops-short",
+      "unit": "1",
+      "expected": -1,
+      "observed": -1,
+      "allowed": 1.0010000000000002e-9,
+      "error": 0,
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "id": "ray/graze-face",
+      "unit": "1",
+      "expected": 0.4,
+      "observed": 0.4,
+      "allowed": 1.0004e-9,
+      "error": 0,
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "id": "mesh/box-volume",
+      "unit": "m3",
+      "expected": 24,
+      "observed": 24,
+      "allowed": 1.024e-9,
+      "error": 0,
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "id": "mesh/box-far",
+      "unit": "m3",
+      "expected": 1,
+      "observed": 1,
+      "allowed": 1.0010000000000002e-9,
+      "error": 0,
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "id": "mesh/box-mm",
+      "unit": "mm3",
+      "expected": 24000000000,
+      "observed": 24000000000,
+      "allowed": 0.024000001,
+      "error": 0,
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "id": "mesh/wall-with-opening",
+      "unit": "m3",
+      "expected": 2.5,
+      "observed": 2.5,
+      "allowed": 1.0025e-9,
+      "error": 0,
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "id": "mesh/box-watertight",
+      "unit": "1",
+      "expected": true,
+      "observed": true,
+      "allowed": null,
+      "error": null,
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "id": "mesh/missing-face",
+      "unit": "1",
+      "expected": false,
+      "observed": false,
+      "allowed": null,
+      "error": null,
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "id": "mesh/flipped-face",
+      "unit": "1",
+      "expected": false,
+      "observed": false,
+      "allowed": null,
+      "error": null,
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "id": "mesh/cubes-sharing-an-edge",
+      "unit": "1",
+      "expected": false,
+      "observed": false,
+      "allowed": null,
+      "error": null,
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "id": "mesh/cubes-sharing-a-corner",
+      "unit": "1",
+      "expected": false,
+      "observed": false,
+      "allowed": null,
+      "error": null,
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "id": "mesh/unwelded-seams",
+      "unit": "1",
+      "expected": false,
+      "observed": false,
+      "allowed": null,
+      "error": null,
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "id": "mesh/box-genus",
+      "unit": "count",
+      "expected": 0,
+      "observed": 0,
+      "allowed": 0,
+      "error": 0,
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "id": "mesh/plate-genus",
+      "unit": "count",
+      "expected": 1,
+      "observed": 1,
+      "allowed": 0,
+      "error": 0,
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "id": "boolean/cubes-intersection",
+      "unit": "m3",
+      "expected": 0.5,
+      "observed": null,
+      "allowed": null,
+      "error": null,
+      "status": "unsupported",
+      "reason": "product:scenographist has no mesh.intersectionVolume"
+    },
+    {
+      "id": "boolean/cubes-union",
+      "unit": "m3",
+      "expected": 1.5,
+      "observed": null,
+      "allowed": null,
+      "error": null,
+      "status": "unsupported",
+      "reason": "product:scenographist has no mesh.unionVolume"
+    },
+    {
+      "id": "boolean/face-contact",
+      "unit": "m3",
+      "expected": 0,
+      "observed": null,
+      "allowed": null,
+      "error": null,
+      "status": "unsupported",
+      "reason": "product:scenographist has no mesh.intersectionVolume"
+    },
+    {
+      "id": "boolean/coincident",
+      "unit": "m3",
+      "expected": 1,
+      "observed": null,
+      "allowed": null,
+      "error": null,
+      "status": "unsupported",
+      "reason": "product:scenographist has no mesh.unionVolume"
+    },
+    {
+      "id": "boolean/through-the-hole",
+      "unit": "m3",
+      "expected": 0,
+      "observed": null,
+      "allowed": null,
+      "error": null,
+      "status": "unsupported",
+      "reason": "product:scenographist has no mesh.intersectionVolume"
+    },
+    {
+      "id": "cylinder/volume",
+      "unit": "m3",
+      "expected": 1.5707963267948966,
+      "observed": 1.5707963267948966,
+      "allowed": 1.001570796326795e-9,
+      "error": 0,
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "id": "offset/square",
+      "unit": "m2",
+      "expected": 3.7853981633974483,
+      "observed": null,
+      "allowed": null,
+      "error": null,
+      "status": "unsupported",
+      "reason": "product:scenographist has no polygon.offsetArea"
+    },
+    {
+      "id": "offset/zero",
+      "unit": "m2",
+      "expected": 1,
+      "observed": null,
+      "allowed": null,
+      "error": null,
+      "status": "unsupported",
+      "reason": "product:scenographist has no polygon.offsetArea"
+    },
+    {
+      "id": "frame/x",
+      "unit": "mm",
+      "expected": 1000,
+      "observed": 1000,
+      "allowed": 2e-9,
+      "error": 0,
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "id": "frame/y",
+      "unit": "mm",
+      "expected": -3000,
+      "observed": -3000,
+      "allowed": 4e-9,
+      "error": 0,
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "id": "frame/z",
+      "unit": "mm",
+      "expected": 2000,
+      "observed": 2000,
+      "allowed": 3.0000000000000004e-9,
+      "error": 0,
+      "status": "pass",
+      "reason": null
+    }
+  ],
+  "limits": "Agreement on synthetic shapes. It says nothing about a venue, a fabrication tolerance or a receiving application.",
+  "referenceSelfCheck": {
+    "pass": 77,
+    "fail": 0,
+    "unsupported": 0,
+    "inconclusive": 0
+  }
+}
