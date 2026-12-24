@@ -81,7 +81,7 @@
   },
   {
     "operation": "metrics.read-http-status-hour/default",
-    "digest": "615b2d6fd72490b9a75487b78e0e2b65c46abe853c940830e5f9cf6ac808cf30",
+    "digest": "b4f1d4b177f9916f170227eabc2b17360c8d07f955495f4b6fab6c5c074e0243",
     "risk": {
       "development": "R",
       "preview": "R",
@@ -91,7 +91,7 @@
   },
   {
     "operation": "metrics.read-http-status-limits/default",
-    "digest": "171a533be78b619410702d3184c33ea7bc5cfd6660770bd41420f53ac0c7e16f",
+    "digest": "6da5492b1aad16ca5d6604503f21aac0a8274bd84861ffb6f88240adb47b0f01",
     "risk": {
       "development": "R",
       "preview": "R",
@@ -101,7 +101,7 @@
   },
   {
     "operation": "metrics.read-http-status-minute/default",
-    "digest": "1bdd6faeecde29cc1b68c69dae1690f897131226b51641ca63fb525fb4820f45",
+    "digest": "9c68447d51f9345e940896f471e12a81a337c396e316c3ce899ded9f382e58b1",
     "risk": {
       "development": "R",
       "preview": "R",
@@ -121,7 +121,7 @@
   },
   {
     "operation": "metrics.read-security-actions-hour/default",
-    "digest": "5ad3fc455d661f0606c7438a44f87ff68930a5cab86cf3895f6b9ded4a7af3b5",
+    "digest": "4b5cf28ece4008cd3e23e84792c01e10bb522042651face2b621b3efe28b74c9",
     "risk": {
       "development": "S",
       "preview": "S",
@@ -131,7 +131,7 @@
   },
   {
     "operation": "metrics.read-security-actions-limits/default",
-    "digest": "d2c170ebdc2fe5d48a3255df2234c368d8b3419218e9b41d3b49499e357a9305",
+    "digest": "c75ae3656f1eacb027f23f323e7da0c9caf1bbef4fce9e4f00318155e533a222",
     "risk": {
       "development": "S",
       "preview": "S",
@@ -141,7 +141,7 @@
   },
   {
     "operation": "metrics.read-security-actions-minute/default",
-    "digest": "7d0d943f1d5c10867e87c3245e27040bf452d26f837fb7094a21c3b6caec0f27",
+    "digest": "0e288e47f000e917572f025770197f274b833a9fd11a07f2bfa0bfa6eafc0f53",
     "risk": {
       "development": "S",
       "preview": "S",
@@ -151,7 +151,7 @@
   },
   {
     "operation": "metrics.read-worker-cpu-hour/default",
-    "digest": "3d054329920f8d91855c904fa0815593c3b1c61771b96e3a1065fa7b7df7aca0",
+    "digest": "b3bd580b05a4dbf2a19c713d2ccf1d6ba9cc3bb6e0ba0bb88ae890084bdb4b31",
     "risk": {
       "development": "R",
       "preview": "R",
@@ -161,7 +161,7 @@
   },
   {
     "operation": "metrics.read-worker-cpu-limits/default",
-    "digest": "c36f1a6548a1877ba1f8873c45309a93417f202e4f4fd202000ffe821f073b6f",
+    "digest": "af2d90c216bf176c17f2bd78ae03bd548378899b3fea585b44aa9385a9bf77f5",
     "risk": {
       "development": "R",
       "preview": "R",
@@ -171,7 +171,7 @@
   },
   {
     "operation": "metrics.read-worker-cpu-minute/default",
-    "digest": "728edd843a21e6bc1f57460bbf586824beea9cdb391b01642d917872bc87fe26",
+    "digest": "c59f692528fbd739de572749844e2df7d5c4b2e05f6e46861434b9de661099ae",
     "risk": {
       "development": "R",
       "preview": "R",
@@ -181,7 +181,7 @@
   },
   {
     "operation": "metrics.read-worker-outcomes-hour/default",
-    "digest": "40e6694e0f453ab4bd1a5237faee6ab208a08a50c310079b2f0221c936da5903",
+    "digest": "2798c476f95c0190c309d0698dd1c735a28065e30b2f3ad82667d1b258c181b2",
     "risk": {
       "development": "R",
       "preview": "R",
@@ -191,7 +191,7 @@
   },
   {
     "operation": "metrics.read-worker-outcomes-limits/default",
-    "digest": "adf5807b6e3b2c90d1789968aac5430c0ba07905551d5a9f5e43d327f0ccb107",
+    "digest": "8c2dbf69f035c7239fd1993b6a19971fc932a2fd4fb4671d4bc34d0a9a24980c",
     "risk": {
       "development": "R",
       "preview": "R",
@@ -201,7 +201,7 @@
   },
   {
     "operation": "metrics.read-worker-outcomes-minute/default",
-    "digest": "54673aa50888f8afdbdbf7d832b6da7cb4d8dbdfb63f61367fd9f921a5d31e6a",
+    "digest": "f0a4d5a1b4f9ab05290fa1d7e94ebe5c33d84f563744befa3135964c10f12cf6",
     "risk": {
       "development": "R",
       "preview": "R",
@@ -211,7 +211,7 @@
   },
   {
     "operation": "metrics.read-worker-requests-hour/default",
-    "digest": "ad815cb0b3eb99fc36ae23a77978d949fdd0bd1b01fe698ebe194a6d70e27fb6",
+    "digest": "e43bfeb8a9e1e844eae35a4ad9ba53ca66cc9bf7f63285042529aa27c10ef684",
     "risk": {
       "development": "R",
       "preview": "R",
@@ -221,7 +221,7 @@
   },
   {
     "operation": "metrics.read-worker-requests-limits/default",
-    "digest": "f8117355ee1130890753ebda6ffa3a61e456d52807da58226e1627c36405ff33",
+    "digest": "b36ce99dc78539ca58d1b47959bb1d679ff62db0d3d6a1b0e5494d3ea8744258",
     "risk": {
       "development": "R",
       "preview": "R",
@@ -231,7 +231,7 @@
   },
   {
     "operation": "metrics.read-worker-requests-minute/default",
-    "digest": "d3e83aaf10e9edd4d7f66906e7136bf0a2f50f5c2f64591b5a003fd6d59fa857",
+    "digest": "d97bf97acefdef74670fab40a5ee876746ca1a55cfa6c3b24ffc6e8587d3d3ee",
     "risk": {
       "development": "R",
       "preview": "R",
