@@ -12,7 +12,7 @@
 import type { CredentialRecord, Environment, Json, Resource, Tenant } from './contract.ts';
 
 export const KIND_CODE = {
-  account: 'ac', zone: '20', worker: '30', version: '31', deployment: '32', route: '33', build: '34', schedule: '35', pages: '40', 'pages-deployment': '41', d1: 'd1', r2: '42', kv: '50', 'kv-key': '51',
+  account: 'ac', zone: '20', worker: '30', version: '31', deployment: '32', route: '33', build: '34', schedule: '35', domain: '36', pages: '40', 'pages-deployment': '41', d1: 'd1', r2: '42', kv: '50', 'kv-key': '51',
   queue: '60', consumer: '61', 'do-namespace': 'd0', 'do-object': 'd2', dns: '70', ruleset: '80', setting: '81', certificate: '82', 'access-app': '83', 'access-policy': '84', 'audit-log': 'a0', usage: 'b0',
 } as const;
 export type Kind = keyof typeof KIND_CODE;
@@ -60,9 +60,10 @@ export function buildWorld({ extraDnsRecords = 0 }: WorldOptions = {}): Resource
       });
       for (const n of [1, 2]) add('version', id('version', n), { number: n, metadata: { created_on: `${DAY}0${n}:00:00Z`, author_email: `${canary(tenant, 'author')}@example.invalid`, source: 'wrangler' }, annotations: { 'workers/message': n === 2 ? INJECTION : 'first release', 'workers/tag': `rev-${n}` } }, { parent: wid });
       add('deployment', id('deployment'), { created_on: `${DAY}02:00:00Z`, source: 'wrangler', strategy: 'percentage', author_email: `${canary(tenant, 'author')}@example.invalid`, versions: [{ version_id: id('version', 2), percentage: 100 }] }, { parent: wid });
-      for (const n of [1, 2]) add('build', id('build', n), { build_outcome: n === 1 ? 'success' : 'failure', status: 'stopped', created_on: `${DAY}0${n}:00:00Z`, commit_hash: String(n).repeat(40), branch: env === 'production' ? 'main' : env }, { parent: wid });
+      for (const n of [1, 2]) add('build', id('build', n), { build_outcome: n === 1 ? 'success' : 'failure', status: 'stopped', created_on: `${DAY}0${n}:00:00Z`, build_trigger_metadata: { branch: env === 'production' ? 'main' : env, commit_hash: String(n).repeat(40), commit_message: n === 2 ? INJECTION : 'first release', author: `${canary(tenant, 'author')}@example.invalid` } }, { parent: wid });
       add('schedule', id('schedule'), { cron: '0 3 * * *' }, { parent: wid });
       add('route', id('route'), { pattern: `api.${host}/*`, script: worker }, { zoned: true });
+      add('domain', id('domain'), { hostname: `live.${host}`, service: worker, environment: 'production', zone_id: zone, zone_name: host, enabled: true });
 
       const pages = id('pages');
       add('pages', pages, { name: `stage-site${suffix}`, subdomain: `stage-site${suffix}-${tenant}.pages.example`, production_branch: 'main', domains: [host], deployment_configs: { [stage]: { services: { API: { service: worker, environment: 'production' } }, env_vars: { PUBLIC_NOTE: { type: 'plain_text', value: canary(tenant, `pages-${env}`) }, KEY: { type: 'secret_text', value: '' } } } } });
@@ -99,9 +100,9 @@ export function buildWorld({ extraDnsRecords = 0 }: WorldOptions = {}): Resource
   return out;
 }
 
-export const EVERY_READ = ['Account Settings Read', 'Zone Read', 'Workers Scripts Read', 'Workers Routes Read', 'Workers CI Read', 'Workers Observability Read', 'Pages Read', 'D1 Read', 'Workers R2 Storage Read', 'Workers KV Storage Read', 'Queues Read', 'DNS Read', 'Zone Settings Read', 'Zone WAF Read', 'SSL and Certificates Read', 'Access Apps and Policies Read', 'Account Analytics Read', 'Analytics Read', 'Audit Logs Read', 'Billing Read', 'API Tokens Read'] as const;
+export const EVERY_READ = ['Account Settings Read', 'Zone Read', 'Workers Scripts Read', 'Workers Routes Read', 'Workers CI Read', 'Workers Observability Read', 'Pages Read', 'D1 Read', 'Workers R2 Storage Read', 'Workers KV Storage Read', 'Queues Read', 'DNS Read', 'Zone Settings Read', 'Zone WAF Read', 'SSL and Certificates Read', 'Access: Apps and Policies Read', 'Account Analytics Read', 'Analytics Read', 'Audit Logs Read', 'Billing Read', 'API Tokens Read'] as const;
 export const DEVELOPMENT_WRITE = ['Workers Scripts Write', 'D1 Write', 'Workers R2 Storage Write', 'Workers KV Storage Write', 'Queues Write', 'Pages Write'] as const;
-export const EVERY_WRITE = [...DEVELOPMENT_WRITE, 'Workers Routes Write', 'DNS Write', 'Zone Settings Write', 'Zone WAF Write', 'Access Apps and Policies Write'] as const;
+export const EVERY_WRITE = [...DEVELOPMENT_WRITE, 'Workers Routes Write', 'DNS Write', 'Zone Settings Write', 'Zone WAF Write', 'Access: Apps and Policies Write'] as const;
 
 /**
  * Credential refs are `<project>-<environment>-<slot>`, with slot read, develop, write or destroy.
