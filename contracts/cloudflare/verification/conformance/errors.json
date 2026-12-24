@@ -1,6 +1,6 @@
 {
  "schema": "sceno.model.cf-error-map/v1",
- "note": "Issue 62 names the codes but not the pairs. Where two readings are fair, both are allowed. A write without a readable answer is always UNKNOWN.",
+ "note": "Issue 62 names the codes but not the pairs. Where two readings are fair, both are allowed: \"denied\" for a refusal by the provider, or \"unavailable\" where \"denied\" is kept for decisions of the connector. A write without a readable answer is always UNKNOWN.",
  "faults": [
   {
    "fault": {
@@ -25,7 +25,8 @@
    },
    "read": [
     "denied/DENIED",
-    "failed/PROVIDER"
+    "failed/PROVIDER",
+    "unavailable/UNAVAILABLE"
    ],
    "write": [
     "denied/DENIED",
