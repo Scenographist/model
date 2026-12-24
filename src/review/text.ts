@@ -19,38 +19,46 @@ const PRIVATE: readonly (readonly [string, RegExp])[] = [
 ];
 
 /** `name = value`, `name: value` or `name: string = value`. The value stays in a lookahead, so that it can hold another assignment. */
-const ASSIGNMENT = /(?<![\w$])([A-Za-z_$][\w$-]{0,120})["'`]?(\s{0,8})(?::\s{0,8}string\s{0,8})?([:=])(?![=>])(\s{0,8})(?=(?:(["'`])([^\n]{8,200}))|([^\s"'`(){};,]{8,200}))/g;
-const SECRET_WORD = /^(?:password|passwd|passphrase|pwd|secret)$/;
+const ASSIGNMENT = /(?<![\w$])([A-Za-z_$][\w$-]{0,120})["'`]?\]?(\s{0,8})(?::\s{0,8}string(?:\s?\|\s?(?:null|undefined))?\s{0,8})?([:=])(?![=>])(\s{0,8})(?=(?:(["'`])([^\n]{8,200}))|([^\s"'`(){};,]{8,200}))/g;
+const SECRET_WORD = /(?:password|passwd)$|^(?:passphrase|pwd|secret|apikey)$/;
 const KEY_OF = /^(?:api|access|account|auth|client|encryption|private|secret|signing)$/;
 /** Words after the noun that do not make it a name for something else, as in a password field. */
-const SUFFIX = /^(?:prod|production|dev|test|staging|live|old|new|value|\d+)$/;
+const SUFFIX = /^(?:prod|production|dev|test|staging|live|old|new|value|base|\d+)$/;
 /** One part of an ordinary name: letters, a number with a unit, or a version. */
 const PART = /^(?:[A-Za-z]{1,24}|\d{1,4}[a-z]{0,2}|[a-z]{1,3}\d{1,3})$/;
+
+/** The words of a name in any of the usual styles, in lower case. */
+const wordsOf = (name: string): string[] => name.replace(/([a-z0-9])([A-Z])/g, '$1_$2').replace(/([A-Z])([A-Z][a-z])/g, '$1_$2').toLowerCase().split(/[_$-]+/).filter(Boolean);
+/** Words, a class name, a reference to a variable, or the name of something that holds a secret: text that is not itself one. */
+function isOrdinary(value: string): boolean {
+  if (/^\$\{[^}]*\}$|^\$[A-Z_]+$/.test(value) || SECRET_WORD.test(value.toLowerCase()) || /^[A-Za-z]?[a-z]{2,}(?:[A-Z][a-z]{2,})+$/.test(value)) return true;
+  if (/^[A-Za-z_$][\w$]*$/.test(value) && /^(?:token|key|array)$|(?:password|secret)$/.test(wordsOf(value).at(-1) ?? '')) return true;
+  const parts = value.split(/[-_. ,!?:@/()]+/).filter(Boolean);
+  return (parts.length > 1 || /\W/.test(value)) && parts.every((p) => PART.test(p));
+}
 
 /** Whether something named like a secret gets a value that looks like one. */
 function assignsSecret(text: string): boolean {
   for (const m of text.matchAll(ASSIGNMENT)) {
     const [, name = '', before = '', operator, after = '', quote, quoted = '', bare = ''] = m;
-    const words = name.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase().split(/[_$-]+/).filter(Boolean);
+    const words = wordsOf(name);
     while (words.length > 1 && SUFFIX.test(words.at(-1)!)) words.pop();
-    const last = words.at(-1) ?? '';
+    const last = (words.at(-1) ?? '').replace(/\d+$/, '');
     // As in an environment file, a query or a connection string. Code has spaces there.
     const tight = operator === '=' && !before && !after;
     const environment = tight && /^[A-Z][A-Z0-9_]*$/.test(name);
-    const strong = SECRET_WORD.test(last) || last === 'apikey' || (last === 'key' && KEY_OF.test(words.at(-2) ?? ''));
-    if (!strong && !/^(?:token|credentials?)$/.test(last) && !(environment && last === 'key')) continue;
+    const strong = SECRET_WORD.test(last) || (last === 'key' && KEY_OF.test(words.at(-2) ?? ''));
+    if (!strong && !/^(?:token|credentials?|pass)$/.test(last) && !(last === 'key' && /^[A-Z][A-Z0-9_]*$/.test(name))) continue;
     const value = quote ? quoted.slice(0, quoted.includes(quote) ? quoted.indexOf(quote) : undefined) : bare;
-    if (value.length < 8 || SECRET_WORD.test(value.toLowerCase())) continue;
-    const parts = value.split(/[-_. ]/);
-    if (parts.length > 1 && parts.every((p) => PART.test(p))) continue;
+    if (value.length < 8 || isOrdinary(value)) continue;
     const mixed = /\d/.test(value) && /[A-Za-z]/.test(value);
     if (quote) {
-      if (strong || environment || (mixed && value.length >= 16)) return true;
+      if (strong || environment || (mixed && value.length >= (last === 'pass' ? 8 : 16))) return true;
       continue;
     }
     // Without quotes it may be code: a call, an element or a property.
     const end = m.index + m[0].length + value.length;
-    if (text[end] === '(' || /^[\w$.]+\[/.test(value) || (!tight && /^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)+$/.test(value))) continue;
+    if (text[end] === '(' || /^[\w$.]+[[<]/.test(value) || (!tight && /^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)+$/.test(value))) continue;
     if (environment ? /[A-Za-z]/.test(value) : mixed) return true;
   }
   return false;
