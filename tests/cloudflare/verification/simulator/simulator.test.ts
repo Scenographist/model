@@ -97,7 +97,7 @@ test('reads that a release map needs: builds by tag, custom domains and code', a
   assert.match(code.headers['content-type']!, /^multipart\/form-data; boundary=/); assert.equal(code.headers['cf-entrypoint'], 'index.js');
   assert.ok(leaks(sim, code.body, { injection: true }).length, 'code must not be quoted by an adapter');
   assert.notEqual((await get(`${A}/workers/scripts/stage-app-preview/content/v2`)).body, code.body);
-  for (const [path, size] of [['/zones', 51], [`${W}/deployments`, 101], [`${A}/queues`, 501]] as const) assert.equal((await get(path, { per_page: size })).status, 400, path);
+  for (const [path, size] of [['/zones', 51], [`${W}/deployments`, 101], [`${A}/queues`, 501], [`${A}/pages/projects`, 11]] as const) assert.equal((await get(path, { per_page: size })).status, 400, path);
 });
 
 test('a pagination loop, a repeated item and a loop in every page format', async () => {

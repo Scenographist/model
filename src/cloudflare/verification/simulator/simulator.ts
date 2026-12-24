@@ -311,7 +311,8 @@ export class Simulator {
     for (const [k, v] of Object.entries(q)) if (['name', 'type', 'title', 'content', 'service', 'hostname', 'zone_id'].includes(k)) rows.splice(0, rows.length, ...rows.filter((r) => String(r.data[k]) === String(v)));
     if (route.kind === 'zone' && q['account.id'] !== undefined) rows.splice(0, rows.length, ...rows.filter((r) => r.accountId === q['account.id']));
     const shown = rows.map((r) => this.#show(r, route)), size = Number(q['per_page'] ?? q['limit'] ?? Math.min(20, route.largest));
-    if (route.codec === 'none') return { status: 200, result: wrap(shown) };
+    // Custom domains come at once, with counts, and no page can be asked for.
+    if (route.codec === 'none') return { status: 200, result: wrap(shown), ...(route.kind === 'domain' ? { info: { page: 1, per_page: shown.length, count: shown.length, total_count: shown.length, total_pages: 1 } } : {}) };
     if (!Number.isInteger(size) || size < 1 || size > route.largest) return fail(400, 1004, 'per_page is out of range');
     if (route.codec === 'page') {
       const page = Number(q['page'] ?? 1);
