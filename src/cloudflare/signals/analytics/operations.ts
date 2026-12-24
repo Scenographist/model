@@ -40,7 +40,7 @@ export const READS = Object.freeze(Object.fromEntries(FAMILIES.map((f) => [f, { 
 export const QUEUE_NOW = internalRead({
   tool: 'metrics.read-queue', description: 'Read how full one assigned queue is now.', path: '/accounts/{account_id}/queues/{queue_id}/metrics', params: { account_id: 'account.id', queue_id: 'target.id' },
   permissions: { auth: 'account-token', candidates: ['Queues Metadata Read', 'Queues Read'].map((group) => ({ group, scope: 'account' as const })), evidence: OPENAPI },
-  scope: { boundary: 'account', targets: ['queue'] }, codec: 'single', stableId: '/backlog_count', rateClass: 'queues-read',
+  scope: { boundary: 'account', targets: ['queue'] }, codec: 'single', one: true, stableId: '/backlog_count', rateClass: 'queues-read',
 });
 
 /** Documented invocation statuses. A new one counts as `other`. */

@@ -111,7 +111,7 @@
   },
   {
     "operation": "metrics.read-queue/default",
-    "digest": "5f2360b7044e830611057fe626bb4562ea6b4fa5f0ab2ab6e91fee41ed5f474b",
+    "digest": "dc554d8283d1090e9a1e9735677e21f9e63b488166044846d3b3cdf59c5668a8",
     "risk": {
       "development": "R",
       "preview": "R",
