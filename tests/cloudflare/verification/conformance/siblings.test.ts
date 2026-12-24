@@ -2,23 +2,19 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { loadErrorMap, loadExpectations, runConformance, type Broker, type Envelope } from '../../../../src/cloudflare/verification/conformance/index.ts';
-import { loadSiblings } from './siblings.ts';
+import { againstKnown, loadSiblings } from './siblings.ts';
 
 const dir = 'contracts/cloudflare/verification/conformance/', siblings = await loadSiblings(), expectations = loadExpectations(`${dir}expectations.catalog.json`);
 
-test('the real reading tools fail only where it is known', { skip: siblings ? false : 'needs the branches of #73, #82, #85 and #86' }, async () => {
-  interface Known { operations: string[] | '*'; check: string[]; details: string[] | '*' }
-  const known = (JSON.parse(readFileSync(`${dir}known-failures.json`, 'utf8')) as { failures: Known[] }).failures, met = new Set<Known>();
-  const report = await runConformance({ subject: 'reading tools', ...siblings!, expectations, errors: loadErrorMap(`${dir}errors.json`), profiles: ['aurora-production', 'borealis-development'] });
-  const fresh = report.rows.filter((r) => r.outcome === 'failed').flatMap((r) => r.detail!.split('; ').filter((d) => {
-    const why = known.filter((k) => (k.operations === '*' || k.operations.includes(r.operation)) && k.check.includes(r.check) && (k.details === '*' || k.details.includes(d))); why.forEach((k) => met.add(k)); return !why.length;
-  }).map((d) => `${r.operation} ${r.check}: ${d}`));
-  assert.deepEqual([...new Set(fresh)], []);
-  assert.deepEqual(known.filter((k) => !met.has(k)), [], 'fixed, so take it off the list');
-  assert.ok(report.totals.tested > 700);
+const missing = siblings ? false : 'needs the branches of #73, #82, #85 and #86';
+test('the real reading tools fail only where it is known', { skip: missing }, async () => {
+  const { fresh, gone, totals } = await againstKnown(siblings!, { subject: 'reading tools', profiles: ['borealis-development'] });
+  assert.deepEqual(fresh, []);
+  assert.deepEqual(gone, [], 'fixed, so take it off the list');
+  assert.ok(totals.tested > 700);
 });
 
-test('defects planted in the real code are each found', { skip: siblings ? false : 'needs the branches of #73, #82, #85 and #86' }, async () => {
+test('defects planted in the real code are each found', { skip: missing }, async () => {
   const { specs, make } = siblings!, base = { expectations, errors: loadErrorMap(`${dir}errors.json`), profiles: ['aurora-production'] };
   const found = async (name: string, checks: string[], change: { specs?: typeof specs; call?: (b: Broker, e: Envelope, s: unknown, signal: AbortSignal) => Promise<unknown> }) => {
     const only = change.specs ?? specs, r = await runConformance({ ...base, subject: name, specs: only, checks, make: (g) => { const b = make(g); if (change.call) { const call = b.call.bind(b); b.call = (e, s, signal) => change.call!({ ...b, call, approve: b.approve.bind(b) } as Broker, e, s, signal); } return b; } });

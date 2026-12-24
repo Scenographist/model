@@ -1,0 +1,56 @@
+{
+ "schema": "sceno.model.cf-integration-receipt/v1",
+ "evidence": "simulated",
+ "run": 4,
+ "tree": "06ffa203f2ed0770bb3c1d19907d16f2afc734ac",
+ "conflicts": [],
+ "heads": {
+  "cf/catalog": "dfe078a16e55645af2c17bc2c7adea4d902d4aac",
+  "cf/boundary": "d78074087463f33acace561f22f991678ad535bc",
+  "cf/simulator": "fa805d9f66dd3a856393cf7e5c84604bad16ac16",
+  "cf/profile": "59758e4af55ec1bc8557f9c3ce7b5830567eb78a",
+  "cf/policy": "3fa2d87fa6287677fcd44a7ebaf72466b57eb7fd",
+  "cf/controls": "0ee645447c2e0eb9c4156ebdd285e5cd7e8da1fa",
+  "cf/transport": "7dbab617f9f0278eb5c36a4137d6b1c3cb8ad4bf",
+  "cf/broker-release": "1465a557a28599d9ec0895067b21d2c202372fca",
+  "cf/audit": "4c46f28b628f928ddb9d38550a73c62aeef204df",
+  "cf/graph": "29e881dbd58449e931ec83a06f5cfea2efd1ddab",
+  "cf/worker-map": "2144f12fbefcd606d377c6105860e610d73bcc7d",
+  "cf/state-map": "8c5de76620a8fdefdaf2fbf3f0afda683cfdd416",
+  "cf/optional-services": "9d88d973ab3b33d92860d61f7a31d7074f5e1851",
+  "cf/analytics": "636d1106f89ab9464c309bc5525d9cedaf3da0b8",
+  "cf/planner": "8b924c476be22a657a6cf5ad986a6068e055924c",
+  "cf/dev-release": "773824f6d68d5ee463fad3665258510da7d5e317",
+  "cf/state-changes": "948d7886d6f59d2c445acc61a1a12bf3c6ca0a62",
+  "claude/eager-dijkstra-d74moj-cf-server": "89e960ac575a6600a40cb47939b937dc749972e8",
+  "claude/eager-dijkstra-d74moj-cf-jobs": "6a3ab1495e2e7a587b7826b0c1107e510fb6b27a",
+  "claude/eager-dijkstra-d74moj-cf-clients": "4cc86c0577004538df8ad5146dbb4eb5a6da99b8",
+  "claude/eager-dijkstra-d74moj-cf-usage": "dc54808311c55b35a0d122570bc29cdf2368b1e4",
+  "claude/eager-dijkstra-d74moj-cf-incident-evidence": "1ec43feeacc264f94aa7b0599743a472476d7a0f",
+  "cf/reference": "94e53fb21409eeb278aaa48e49c925bb30f8f1e2",
+  "cf/runbooks": "302bac3d0eb7f5fd92490b7b2d5e1677c684d4f9"
+ },
+ "check": "pass",
+ "tests": {
+  "total": 1030,
+  "passed": 930,
+  "failed": 96,
+  "skipped": 4
+ },
+ "causes": [
+  {
+   "owner": "#83",
+   "what": "identity/policy/synthetic.ts:26: a budget of one call beside retries, which the catalogue refuses since dfe078a. 79 tests of #83 and #84 build on it"
+  },
+  {
+   "owner": "#91",
+   "what": "signals/analytics/operations.ts:34: a budget of one call beside retries, which the catalogue refuses since dfe078a. The shared catalogue does not compile, so conformance could not run",
+   "state": "fixed in 2a395e6"
+  },
+  {
+   "owner": "#90",
+   "what": "controls/controls.test.ts:332 expects the older answer to a malformed page"
+  }
+ ],
+ "conformance": null
+}
