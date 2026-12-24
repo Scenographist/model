@@ -9,6 +9,7 @@ import { zip } from '../policy/helpers.ts';
 
 export const REPO = 'Scenographist/scenographist';
 export const SHA = 'a'.repeat(40);
+const DEFAULT_SHA = SHA;
 export const RUN = '4242424242';
 export const WORKFLOW = '.github/workflows/ci.yml';
 
@@ -23,7 +24,8 @@ export type Outcome = 'passed' | 'skipped' | 'assertion-failure';
 
 export interface Artifact { readonly name: string; readonly job: string; readonly members: Readonly<Record<string, Json | string>> }
 
-export async function kit() {
+/** `SHA` in here is the commit the evidence is about. */
+export async function kit(SHA = DEFAULT_SHA) {
   const { product } = await load();
   const ci: ProductCi = await loadProductCi(product, (p) => readFileSync(p, 'utf8'));
   const raw: Raw = {
