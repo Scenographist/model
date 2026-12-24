@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { compileCatalog, loadFragments, loadReviewed, type Result } from '../../../../src/cloudflare/architecture/catalog/index.ts';
-import { type AssignedScope, createInventory, type Inventory, INVENTORY_FRAGMENT, type InventoryItem, READERS } from '../../../../src/cloudflare/inventory/graph/index.ts';
+import { type AssignedScope, codesOf, type CoverageReason, createInventory, failureOf, type Inventory, INVENTORY_FRAGMENT, type InventoryItem, READERS } from '../../../../src/cloudflare/inventory/graph/index.ts';
 import { ACCOUNT, counter, failure, hex, INVENTORY_OPS, page, REF_KEY, REQUEST_ID, scopeOf, type World, worker, world, ZONE } from './support/fakes.ts';
 
 const catalog = compileCatalog([INVENTORY_FRAGMENT], { ungated: true });
@@ -362,4 +362,22 @@ test('a fault and an answer that is refused are recorded, and the record never s
   await assert.rejects(get(async () => ({ data: { surprise: CANARY }, observedAt: [], warnings: [] }) as never), { code: 'INVALID_RESULT' });
   assert.deepEqual(w.audit.map((e) => [e.phase, e.outcome]), [['denied', 'FAULT'], ['denied', 'INVALID_RESULT']]);
   assert.ok(!JSON.stringify(w.audit).includes(CANARY));
+});
+
+test('only what can pass by itself is worth asking again', async () => {
+  const w = world(scopeOf({ resources: [worker('api')] }));
+  const inv = inventory(w);
+  const answer = async (state: 'inaccessible' | 'unavailable', reason: CoverageReason) => {
+    const c = { state, reasons: [reason], calls: 1, observedAt: '2026-01-01T00:00:00.000Z' } as const;
+    const r = await inv.session.call('inventory.list', { v: 1, requestId: REQUEST_ID, target: inv.projectRef(), kind: 'worker' }, { 'inventory.list': async () => ({ data: {}, observedAt: [], warnings: codesOf(c), failure: failureOf(c) ?? null }) });
+    return [r.status, r.error?.code, r.error?.retryable];
+  };
+  assert.deepEqual(await answer('inaccessible', 'PROVIDER_DENIED'), ['unavailable', 'UNAVAILABLE', false], 'the provider said no');
+  assert.deepEqual(await answer('inaccessible', 'GRANT_MISSING'), ['denied', 'DENIED', false]);
+  assert.deepEqual(await answer('unavailable', 'PROVIDER_FAILED'), ['failed', 'PROVIDER', false]);
+  for (const reason of ['PROVIDER_UNAVAILABLE', 'THROTTLED', 'TIMEOUT', 'BUDGET_SPENT', 'CANCELLED'] as const) assert.equal((await answer('unavailable', reason))[2], true, reason);
+  // A part that stays unreadable is not a reason to ask again.
+  w.answer = () => page([{ id: 'api' }, {}]);
+  const part = await ask(inv, 'inventory.list', { kind: 'worker' });
+  assert.deepEqual([part.error, part.warnings], [{ code: 'PARTIAL', retryable: false }, ['malformed-item']]);
 });
