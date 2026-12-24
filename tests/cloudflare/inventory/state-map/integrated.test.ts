@@ -6,13 +6,14 @@ import type { JsonObject } from '../../../../src/core/json-schema.ts';
 import { INVENTORY_FRAGMENT, READERS } from '../../../../src/cloudflare/inventory/graph/index.ts';
 import { WORKER_FRAGMENT } from '../../../../src/cloudflare/inventory/worker-map/index.ts';
 import { createStateMap, STATE_FRAGMENT, STATE_READERS, TEMPLATE_TEXTS } from '../../../../src/cloudflare/inventory/state-map/index.ts';
-import { integrated, missing } from '../graph/support/integrated.ts';
+import { integrated, missing, missingIdentity } from '../graph/support/integrated.ts';
 
 const FRAGMENTS = [INVENTORY_FRAGMENT, WORKER_FRAGMENT, STATE_FRAGMENT];
 const REFERENCE = 'contracts/cloudflare/verification/simulator/reference.json';
 
-for (const environment of ['production', 'preview'] as const) {
-  test(`on the real transport and the simulator, every view answers: ${environment}`, { skip: missing }, async (t) => {
+const SIGNED = { entitlements: ['sensitive-read'], signs: true };
+for (const [environment, identity] of [['production'], ['preview'], ['production', SIGNED]] as const) {
+  test(`on the real transport and the simulator, every view answers: ${environment}${identity ? ', with the real profile, policy and ledger' : ''}`, { skip: identity ? missingIdentity : missing }, async (t) => {
     // The simulator does not run SQL and has no R2 objects. SQLite and a page stand in for those.
     const db = new DatabaseSync(':memory:');
     t.after(() => db.close());
@@ -20,7 +21,7 @@ for (const environment of ['production', 'preview'] as const) {
     const sent: unknown[] = [];
     const json = (result: unknown) => ({ status: 200, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ success: true, errors: [], result, result_info: { is_truncated: false } }) });
     const w = await integrated({
-      fragments: FRAGMENTS, readers: { ...READERS, ...STATE_READERS }, templates: TEMPLATE_TEXTS, environment,
+      fragments: FRAGMENTS, readers: { ...READERS, ...STATE_READERS }, templates: TEMPLATE_TEXTS, environment, ...(identity ? { identity } : {}),
       intercept: ({ operationId, query, body }) => {
         if (operationId.startsWith('state.query-')) { sent.push(body); return json([{ success: true, results: db.prepare(body.sql).all(), meta: {} }]); }
         if (operationId.startsWith('state.read-objects')) { sent.push(query); return json([{ key: 'media-canary.png', size: 3, etag: 'e', last_modified: '2026-01-01T00:00:00.000Z', http_metadata: { contentType: 'image/png' }, custom_metadata: { note: 'canary' }, storage_class: 'Standard' }]); }
@@ -42,6 +43,8 @@ for (const environment of ['production', 'preview'] as const) {
       said[`${view} ${on}`] = r.data as JsonObject;
     }
     assert.deepEqual(w.failed, []);
+    // Whatever could show content needs a signature. Metadata does not.
+    if (identity) assert.deepEqual(w.approved, ['schema', 'objectHeaders', 'keyMetadata', 'migrations'].map((v) => `state.inspect/${v}`));
     assert.deepEqual([(said['schema db'] as JsonObject)['undeclared'], (said['objectHeaders assets']!['items'] as unknown[]).length, (said['keyMetadata cache']!['items'] as unknown[]).length], [1, 1, 2]);
     // Three constant statements and one approved prefix. Nothing else left the broker.
     assert.deepEqual(sent.map((s) => JSON.stringify(s)), [TEMPLATE_TEXTS['d1-schema'], '{"prefix":"media-","per_page":100}', TEMPLATE_TEXTS['d1-migration-table'], TEMPLATE_TEXTS['d1-migrations']]);
