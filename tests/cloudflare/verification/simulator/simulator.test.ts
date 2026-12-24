@@ -93,11 +93,13 @@ test('reads that a release map needs: builds by tag, custom domains and code', a
   assert.deepEqual(Object.keys(parse(await get(`${A}/builds/workers/${TAG}/builds`)).result[0]).sort(), ['build_outcome', 'build_trigger_metadata', 'build_uuid', 'created_on', 'status']);
   assert.deepEqual(parse(await get(`${A}/workers/domains`, { service: 'stage-app' })).result.map((d: any) => d.hostname), ['live.aurora.example'], 'preview shares the account and is filtered out');
   assert.equal(parse(await get(`${A}/workers/domains`)).result.length, 2);
+  const site = async (name: string) => parse(await get(`${A}/pages/projects/${name}`)).result;
+  assert.equal((await site('stage-site')).canonical_deployment.id, idFor('pages-deployment', 'aurora', 'production', 2)); assert.equal((await site('stage-site-preview')).canonical_deployment, null);
   const code = await get(`${W}/content/v2`);
   assert.match(code.headers['content-type']!, /^multipart\/form-data; boundary=/); assert.equal(code.headers['cf-entrypoint'], 'index.js');
   assert.ok(leaks(sim, code.body, { injection: true }).length, 'code must not be quoted by an adapter');
   assert.notEqual((await get(`${A}/workers/scripts/stage-app-preview/content/v2`)).body, code.body);
-  for (const [path, size] of [['/zones', 51], [`${W}/deployments`, 101], [`${A}/queues`, 501]] as const) assert.equal((await get(path, { per_page: size })).status, 400, path);
+  for (const [path, size] of [['/zones', 51], [`${W}/deployments`, 101], [`${A}/queues`, 501], [`${A}/pages/projects`, 11]] as const) assert.equal((await get(path, { per_page: size })).status, 400, path);
 });
 
 test('a pagination loop, a repeated item and a loop in every page format', async () => {

@@ -10,7 +10,7 @@ export interface Expectation {
   readonly why: string;
   readonly target: Target;
   /** A resource of the same project that this operation must not accept. */
-  readonly wrongTarget: Target;
+  readonly wrongTarget: Target | null;
   readonly input: JsonObject;
   /** A page size small enough that the answer needs a second page. */
   readonly pageLimit?: number;
@@ -22,12 +22,22 @@ export interface Expectation {
   /** Null when no independent answer exists yet. */
   readonly data: unknown;
   readonly effects?: readonly string[];
+  /** What may be said when the provider gave nothing: known resources, and never that they were read or are absent. */
+  readonly fallback?: unknown;
+  /** Other calls that it may make once the expected one has failed. */
+  readonly afterFailure?: number;
+  /** What may be said when the provider answers 404. */
+  readonly absent?: unknown;
+  /** Why no adapter could notice another project's data in the reply: its rows, or the whole reply, name no owner. */
+  readonly unowned?: 'rows' | 'reply';
+  /** What differs in one environment. */
+  readonly in?: Readonly<Partial<Record<Environment, JsonObject>>>;
 }
 export interface Profile { readonly tenant: Tenant; readonly environment: Environment; readonly names: Readonly<Record<string, string>> }
-export interface Expectations { readonly schema: string; readonly author: string; readonly reviewer: string | null; readonly profiles: Readonly<Record<string, Profile>>; readonly operations: Readonly<Record<string, Expectation>> }
+export interface Expectations { readonly schema: string; readonly author: string; readonly reviewer: string | null; readonly profiles: Readonly<Record<string, Profile>>; readonly operations: Readonly<Record<string, Expectation>>; /** Provider calls that only other operations use, with {} for each path part. They must not be tools. */ readonly internal?: Readonly<Record<string, string>> }
 export interface ErrorMap { readonly faults: readonly { readonly fault: Fault; readonly read: readonly string[]; readonly write: readonly string[] }[] }
 
-const TOP = ['author', 'note', 'operations', 'profiles', 'reviewer', 'schema'], ENTRY = ['altered', 'calls', 'data', 'effects', 'input', 'pageLimit', 'target', 'why', 'writes', 'wrongTarget'];
+const TOP = ['author', 'internal', 'note', 'operations', 'profiles', 'reviewer', 'schema'], ENTRY = ['absent', 'afterFailure', 'altered', 'calls', 'data', 'effects', 'fallback', 'in', 'input', 'pageLimit', 'target', 'unowned', 'why', 'writes', 'wrongTarget'];
 const freeze = <T>(v: T): T => { if (v !== null && typeof v === 'object') { Object.freeze(v); Object.values(v).forEach(freeze); } return v; };
 function read(path: string): JsonObject {
   if (!/^[A-Za-z0-9_./-]+\.json$/.test(path) || path.includes('..')) throw new Refusal('UNSAFE_FIXTURE', 'a fixture is a .json file inside the repository');
@@ -55,6 +65,9 @@ export function loadErrorMap(path: string): ErrorMap {
 }
 export const expectationsDigest = (e: Expectations, m: ErrorMap): string => digestJson({ e, m });
 
+/** The answer for one environment. */
+export function forProfile(e: Expectation, p: Profile): Expectation { const { in: by, ...rest } = e, more = by?.[p.environment] ?? {}; return Object.fromEntries(Object.entries({ ...rest, ...more }).filter(([k, v]) => !(k in more && v === null && k !== 'data'))) as unknown as Expectation; }
+
 /** Puts the names of one profile into the text of an expectation. */
 export function fill<T>(value: T, profile: Profile): T {
   const names: Record<string, string> = { ...profile.names, environment: profile.environment };
@@ -68,12 +81,13 @@ export function fill<T>(value: T, profile: Profile): T {
 
 const KINDS: Readonly<Record<string, (v: unknown) => boolean>> = {
   any: () => true, ref: (v) => typeof v === 'string' && /^ref_[\w-]{16,64}$/.test(v), refs: (v) => Array.isArray(v) && v.every((x) => KINDS['ref']!(x)), utc: (v) => typeof v === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(v),
+  code: (v) => typeof v === 'string' && /^[a-z][a-z0-9-]{0,47}$/.test(v), codes: (v) => Array.isArray(v) && v.every((x) => KINDS['code']!(x)), digest: (v) => typeof v === 'string' && /^[0-9a-f]{64}$/.test(v), count: (v) => Number.isInteger(v) && (v as number) > 0,
   alias: (v) => typeof v === 'string' && /^[A-Za-z0-9][A-Za-z0-9._ -]{0,62}$/.test(v), revision: (v) => typeof v === 'string' && /^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/.test(v),
 };
 /**
  * Where a value differs from the expected one. Every key counts, so an extra
  * field is a difference. A key that ends in ? may be absent.
- *   {$: kind}  {$ref: id}  {$oneOf: [...]}  {$set: [...]} in any order
+ *   {$: kind}  {$ref: id}  {$oneOf: [...]}  {$set: [...]} in any order  {$has: [...]} and maybe more
  */
 export function differences(expected: unknown, actual: unknown, reveal: (handle: string) => string | null, at = ''): string[] {
   const here = at || '/';
@@ -83,6 +97,7 @@ export function differences(expected: unknown, actual: unknown, reveal: (handle:
   if (only === '$') return KINDS[e['$'] as string]!(actual) ? [] : [`${here}: not a valid ${String(e['$'])}`];
   if (only === '$oneOf') return (e['$oneOf'] as unknown[]).includes(actual) ? [] : [`${here}: not an allowed value`];
   if (only === '$ref') return typeof actual === 'string' && reveal(actual) === e['$ref'] ? [] : [`${here}: refers to another resource`];
+  if (only === '$has') return Array.isArray(actual) && (e['$has'] as unknown[]).every((w) => actual.some((a) => !differences(w, a, reveal).length)) ? [] : [`${here}: something is missing`];
   if (only === '$set') {
     const wanted = [...e['$set'] as unknown[]];
     if (!Array.isArray(actual)) return [`${here}: not a list`];
