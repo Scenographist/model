@@ -93,6 +93,8 @@ test('reads that a release map needs: builds by tag, custom domains and code', a
   assert.deepEqual(Object.keys(parse(await get(`${A}/builds/workers/${TAG}/builds`)).result[0]).sort(), ['build_outcome', 'build_trigger_metadata', 'build_uuid', 'created_on', 'status']);
   assert.deepEqual(parse(await get(`${A}/workers/domains`, { service: 'stage-app' })).result.map((d: any) => d.hostname), ['live.aurora.example'], 'preview shares the account and is filtered out');
   assert.equal(parse(await get(`${A}/workers/domains`)).result.length, 2);
+  const site = async (name: string) => parse(await get(`${A}/pages/projects/${name}`)).result;
+  assert.equal((await site('stage-site')).canonical_deployment.id, idFor('pages-deployment', 'aurora', 'production', 2)); assert.equal((await site('stage-site-preview')).canonical_deployment, null);
   const code = await get(`${W}/content/v2`);
   assert.match(code.headers['content-type']!, /^multipart\/form-data; boundary=/); assert.equal(code.headers['cf-entrypoint'], 'index.js');
   assert.ok(leaks(sim, code.body, { injection: true }).length, 'code must not be quoted by an adapter');

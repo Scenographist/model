@@ -333,6 +333,11 @@ export class Simulator {
     switch (r.kind) {
       case 'worker': return route.action === 'list' ? { id: String(data['name']), tag: r.id, etag: data['etag']!, created_on: data['created_on']!, modified_on: data['modified_on']!, compatibility_date: data['compatibility_date']! } : { bindings: bindings ?? [], compatibility_date: data['compatibility_date']!, observability: data['observability']! };
       case 'version': return { id: r.id, ...data, ...(route.action === 'get' ? { resources: { bindings: this.#store.get(r.parent!)?.resource?.data['bindings'] ?? [] } } : {}) };
+      case 'pages': {
+        // The canonical deployment is the production one. A project with previews only has none.
+        const all = this.#seen().filter((d) => d.kind === 'pages-deployment' && d.parent === r.id).reverse(), shown = (d: Resource | undefined): Json => (d ? { id: d.id, ...d.data } : null);
+        return { id: r.id, ...data, canonical_deployment: shown(all.find((d) => d.data['environment'] === 'production')), latest_deployment: shown(all[0]) };
+      }
       case 'd1': return { uuid: r.id, ...data };
       case 'build': return { build_uuid: r.id, ...data };
       case 'queue': return { queue_id: r.id, ...data };
