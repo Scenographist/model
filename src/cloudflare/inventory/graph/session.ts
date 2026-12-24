@@ -10,7 +10,7 @@ import { Refusal } from '../../../core/refusal.ts';
 import {
   type Catalog, checkResult, type ErrorCode, LIMITS, operationId, resolveCall, type ResolvedCall, type Resource, type ResourceKind, type Result, type Status,
 } from '../../architecture/catalog/index.ts';
-import { collect, type Collected, type CollectorPorts, type Coverage, currentScope, type Reading, writeAudit } from './collect.ts';
+import { authorityOf, collect, type Collected, type CollectorPorts, type Coverage, currentScope, type Reading, writeAudit } from './collect.ts';
 import { buildGraph, type Declaration, type Freshness, freshnessOf, type Graph, type GraphNode, nodeKey, type NodeState, type Observation } from './graph.ts';
 import { type CursorBinding, Cursors, refMaker } from './handles.ts';
 import type { AssignedResource, AssignedScope } from './ports.ts';
@@ -54,8 +54,8 @@ export type Handler = (call: ResolvedCall, scope: AssignedScope, read: Read) => 
 /** A coverage reason as a warning code. */
 export const codeOf = (reason: string): string => reason.toLowerCase().replaceAll('_', '-');
 const byText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
-const placeOf = (o: Observation): string => JSON.stringify([o.kind, o.account, o.zone ?? null, o.subject ?? null]);
-const authorityOf = (s: AssignedScope): string => digestJson(s);
+/** A read about connections does not stand in for one about the resource. */
+const placeOf = (o: Observation): string => JSON.stringify([o.kind, o.account, o.zone ?? null, o.subject ?? null, o.edgesOnly ?? false]);
 export const unavailable = (): Refusal => new Refusal('DENIED', 'the resource is not available');
 
 /** How to report a read that gave nothing. Null when there is something to show. */
@@ -64,7 +64,7 @@ export function failureOf({ state, reasons }: Coverage): Answer['failure'] {
   if (reasons.includes('THROTTLED')) return { status: 'unavailable', code: 'THROTTLED' };
   if (reasons.includes('TIMEOUT')) return { status: 'unavailable', code: 'TIMEOUT' };
   // "denied" means that it was decided here. The provider's own refusal is a missing answer.
-  if (reasons.includes('PROVIDER_DENIED') || reasons.includes('BUDGET_SPENT')) return { status: 'unavailable', code: 'UNAVAILABLE' };
+  if (reasons.includes('PROVIDER_DENIED') || reasons.includes('BUDGET_SPENT') || reasons.includes('CANCELLED')) return { status: 'unavailable', code: 'UNAVAILABLE' };
   return state === 'unavailable' ? { status: 'failed', code: 'PROVIDER' } : { status: 'denied', code: 'DENIED' };
 }
 
@@ -120,18 +120,34 @@ export class GraphSession {
     return last !== undefined && this.options.clock.now() - last <= this.maxAgeMs;
   }
 
+  /** Why the graph may not show everything of a kind. Empty when all of it was read. */
+  gaps(scope: AssignedScope, kind: ResourceKind): string[] {
+    const known = this.#knownFor(scope);
+    const why = known.observations.filter((o) => o.kind === kind && !o.edgesOnly && o.coverage.state !== 'complete').flatMap((o) => o.coverage.reasons.map(codeOf));
+    return why.length || known.readAt.has(kind) ? why : ['not-read'];
+  }
+
+  /** When the provider last answered about one resource, or 0. */
+  answeredAt(scope: AssignedScope, kind: ResourceKind, account: string, subject: string): number {
+    return Math.max(0, ...this.#knownFor(scope).observations.filter((o) => o.kind === kind && o.account === account && o.subject === subject && o.coverage.state !== 'unavailable').map((o) => Date.parse(o.coverage.observedAt)));
+  }
+
   /** Adds what was read under `scope`. Throws when that authority has ended since. `kind` marks a whole kind as read. */
   learn(scope: AssignedScope, fresh: readonly Observation[], kind?: ResourceKind): void {
     this.check(scope);
     const k = this.#knownFor(scope);
     const state = new Map(fresh.map((o) => [placeOf(o), o.coverage.state]));
     // A failed read does not erase the last good answer. That one stays, and ages.
+    // Except a zone that is not known to be ours any more: that ends all that was seen of it.
+    const withdrawn = new Set(fresh.filter((o) => o.withdrawn).map((o) => `${o.account} ${o.subject}`));
+    const zones = new Map(scope.zones.map((z) => [z.alias, `${z.account} ${z.zoneId}`]));
     k.observations = [...k.observations.filter((o) => {
       const now = state.get(placeOf(o));
+      if (withdrawn.size && (withdrawn.has(o.zone === undefined ? '' : zones.get(o.zone)!) || (o.kind === 'zone' && withdrawn.has(`${o.account} ${o.subject}`)))) return false;
       return now !== 'complete' && !(now !== undefined && o.coverage.state !== 'complete');
     }), ...fresh];
-    // Only an answer is worth keeping. After a failure the next request asks again.
-    if (kind !== undefined && fresh.every((o) => o.coverage.state !== 'unavailable')) k.readAt.set(kind, this.options.clock.now());
+    // Only a whole answer, or a refusal, is worth keeping. Otherwise the next request asks again.
+    if (kind !== undefined && fresh.every((o) => o.coverage.state !== 'unavailable' && o.coverage.state !== 'partial')) k.readAt.set(kind, this.options.clock.now());
     k.graph = null;
   }
 
@@ -152,7 +168,7 @@ export class GraphSession {
     const account = new Map(scope.accounts.map((a) => [a.alias, a.accountId]));
     const zone = new Map(scope.zones.map((z) => [z.alias, z.zoneId]));
     const found = scope.resources.find((r) => r.kind === node.kind && nodeKey(scope, account.get(r.account)!, r.zone === undefined ? null : zone.get(r.zone)!, r) === node.key);
-    if (!found || node.reasons.includes('OWNERSHIP_CHANGED') || node.reasons.includes('PARENT_OWNERSHIP_CHANGED')) throw unavailable();
+    if (!found || node.reasons.some((r) => r.includes('OWNERSHIP'))) throw unavailable();
     return found;
   }
 
@@ -196,20 +212,23 @@ export class GraphSession {
     return { data: { ...beside, items: items.slice(0, limit) }, observedAt, warnings, failure, ...next };
   }
 
-  #reads(call: ResolvedCall): Read {
+  #reads(call: ResolvedCall, signal: AbortSignal | undefined): Read {
     const { clock, maxReads = 60 } = this.options;
     const deadline = clock.now() + (call.input.deadlineMs ?? call.spec.budget.deadlineMs);
     let left = maxReads;
     return (reading) => {
       const time = Math.min(deadline - clock.now(), LIMITS.deadlineMs.max);
-      if (left-- > 0 && time >= LIMITS.deadlineMs.min) return collect(this.options, reading, time);
+      if (left-- > 0 && time >= LIMITS.deadlineMs.min) return collect(this.options, reading, time, signal);
       const coverage: Coverage = { state: 'unavailable', reasons: [time < LIMITS.deadlineMs.min ? 'TIMEOUT' : 'BUDGET_SPENT'], calls: 0, observedAt: isoTime(clock) };
       return Promise.resolve({ items: [], coverage });
     };
   }
 
-  /** Answers a tool call. Throws a Refusal for a malformed request, or when the audit record fails. */
-  async call(tool: string, input: unknown, handlers: Readonly<Record<string, Handler>>): Promise<Result> {
+  /**
+   * Answers a tool call. Throws a Refusal for a malformed request, or when the
+   * audit record fails. Once the signal aborts, nothing more is read or said.
+   */
+  async call(tool: string, input: unknown, handlers: Readonly<Record<string, Handler>>, signal?: AbortSignal): Promise<Result> {
     const { catalog, clock } = this.options;
     const started = clock.now();
     const audit = (operation: string, outcome: string, inputDigest: string): string => writeAudit(this.options, {
@@ -233,10 +252,13 @@ export class GraphSession {
     const scope = currentScope(this.options);
     const handler = Object.hasOwn(handlers, call.spec.tool) ? handlers[call.spec.tool] : undefined;
     if (scope === null || !handler || !scope.allowedOps.includes(operationId(call.spec))) return failed('denied', 'DENIED');
+    const cancelled = (): Result => failed('unavailable', 'UNAVAILABLE', ['cancelled']);
+    if (signal?.aborted) return cancelled();
     try {
-      const { data, observedAt, warnings, next, failure } = await handler(call, scope, this.#reads(call));
+      const { data, observedAt, warnings, next, failure } = await handler(call, scope, this.#reads(call, signal));
       // Nothing read under an authority that has ended may leave.
       this.check(scope);
+      if (signal?.aborted) return cancelled();
       const codes = [...new Set(warnings)].sort(byText).slice(0, LIMITS.warnings);
       if (failure) return failed(failure.status, failure.code, codes);
       const status = codes.length ? 'partial' : 'ok';

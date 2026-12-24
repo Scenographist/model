@@ -27,11 +27,14 @@ Import from `src/cloudflare/inventory/graph/index.ts` only.
 | Tool | Input | Reads the provider |
 | --- | --- | --- |
 | `inventory.list` | `kind`, `parentRef?`, `page` with filters `state`, `nameAlias` | When the last read is older than five minutes and there is no cursor |
-| `inventory.search` | `kind`, `aliasPrefix`, `page` with filter `state` | Never |
+| `inventory.search` | `kind`, `aliasPrefix`, `page` with filter `state` | Never. Warns when the last read was not whole |
 | `inventory.get` | the ref as `target` | Never |
 
 `target` for list and search is the project's own ref. This issue covers the
 kinds `account`, `zone` and `worker`.
+
+Every `call` takes an `AbortSignal` as its last argument. Once it aborts, no
+further call is made, and the answer is `unavailable` with `cancelled`.
 
 ## Resources
 
@@ -53,7 +56,12 @@ for Workers, Pages projects and R2 buckets.
 | `unassigned` | Declared by the product, with no assigned resource for it |
 
 Only a complete read can show that something is absent. A listing that stopped
-early, a failure or a missing permission never does.
+early, an item without a readable identity, a failure or a missing permission
+never does.
+
+A zone that a complete listing of its account lacks, and that gives no answer
+when it is read by itself, is not known to be ours any more. All that was seen
+of it is dropped, with its contents, and its reason is `ownership-unconfirmed`.
 
 `freshness` is `current`, `stale` or `never`. A failed refresh keeps the last
 answer, which then ages. `source` is `fixture` for anything read until a real
@@ -69,6 +77,9 @@ transport exists, and `declared` for what was never read.
 | `produces`, `consumes` | Worker | queue |
 | `deploys` | deployment | version |
 | `dependsOn` | Pages project, queue | Worker, dead-letter queue |
+
+A resource that is gone has no edges left. One Worker has one binding of a name,
+so a later read that shows it bound to something else replaces the edge.
 
 Each has a state (`matched`, `drifted`, `undeclared`, `absent`, `unknown`,
 `assigned`), a source and a confidence. `confirmed` needs both the declaration
@@ -88,7 +99,7 @@ and reports `CYCLE`, `DEPTH` or `NODES` when it left something out.
 - Refs are keyed digests. Provider ids, account names and domains are not in
   any answer. The audit record holds digests of the input.
 - A cursor is a random handle bound to the subject, authority, graph, query and
-  page size. It ends after five minutes, and at any change.
+  page size. It ends after five minutes, and when anything in its list changes.
 - Any change to the authority drops everything that was read. The graph is then
   built again from the declaration and the new assignment.
 
@@ -154,7 +165,8 @@ merged. `skipped 1` in the output of this branch is that.
 - `reviewed.v1.json` holds the records that the catalogue asks for. They take
   effect when the pull request is reviewed and merged, and prove nothing before.
 - One request starts at most 60 reads. Projects with more missing zones than
-  that get a partial answer with `budget-spent`.
+  that get a partial answer with `budget-spent`, and the next request starts with
+  what was not read.
 
 ## Roll back
 

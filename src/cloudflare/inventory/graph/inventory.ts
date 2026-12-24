@@ -1,4 +1,5 @@
 // inventory.list, inventory.search and inventory.get for one trusted session.
+import { digestJson } from '../../../core/digest.ts';
 import type { JsonObject } from '../../../core/json-schema.ts';
 import { Refusal } from '../../../core/refusal.ts';
 import type { Page, ResolvedCall, ResourceKind, Result } from '../../architecture/catalog/index.ts';
@@ -7,7 +8,7 @@ import type { Graph, GraphNode } from './graph.ts';
 import { Cursors } from './handles.ts';
 import type { AssignedScope } from './ports.ts';
 import type { Reader } from './readers.ts';
-import { type Answer, codeOf, GraphSession, type Handler, type InventoryItem, type SessionOptions, unavailable } from './session.ts';
+import { type Answer, GraphSession, type Handler, type InventoryItem, type SessionOptions, unavailable } from './session.ts';
 
 export interface InventoryOptions extends SessionOptions {
   readonly readers: Readonly<Partial<Record<ResourceKind, Reader>>>;
@@ -15,7 +16,7 @@ export interface InventoryOptions extends SessionOptions {
 
 export interface Inventory {
   /** Answers a tool call. Throws a Refusal for a malformed request, or when the audit record fails. */
-  call(tool: string, input: unknown): Promise<Result>;
+  call(tool: string, input: unknown, signal?: AbortSignal): Promise<Result>;
   /** The target that stands for this session's project and environment. */
   projectRef(): string;
   /** The graph as this session may see it now, for analysis inside the broker. */
@@ -35,14 +36,15 @@ export function createInventory(options: InventoryOptions): Inventory {
 
   function pageOf(call: ResolvedCall, scope: AssignedScope, graph: Graph, pick: (n: GraphNode) => boolean): Answer {
     const { limit = 50, cursor, filter = {} } = (call.input as { page?: Page }).page ?? {};
-    const binding = session.binding(call, scope, graph.digest, limit);
-    const after = cursor === undefined ? null : cursors.open(cursor, binding);
-    const rest = [...graph.nodes.values()]
+    const all = [...graph.nodes.values()]
       .filter((n) => n.kind === call.spec.variant && pick(n) && (filter['state'] === undefined || n.state === filter['state']) && (filter['nameAlias'] === undefined || n.alias === filter['nameAlias']))
-      .sort((a, b) => byText(position(a), position(b)))
-      .filter((n) => after === null || byText(position(n), after) > 0);
-    const shown = rest.slice(0, limit);
+      .sort((a, b) => byText(position(a), position(b)));
     const related = session.relations(graph);
+    // Bound to this list and not to the whole graph, so that a read of another kind does not end it.
+    const binding = session.binding(call, scope, cursor === undefined && all.length <= limit ? '' : digestJson(all.map((n) => [n, [...(related.get(n.key) ?? [])].sort()])), limit);
+    const after = cursor === undefined ? null : cursors.open(cursor, binding);
+    const rest = all.filter((n) => after === null || byText(position(n), after) > 0);
+    const shown = rest.slice(0, limit);
     const items = shown.map((n) => session.present(n, related));
     return {
       data: { items: items as unknown as readonly JsonObject[] }, observedAt: items.map((i) => i.observedAt), warnings: stale(items),
@@ -65,14 +67,15 @@ export function createInventory(options: InventoryOptions): Inventory {
       const resource = session.present(node, session.relations(graph));
       const edges = near.slice(0, 100).map((e) => ({
         kind: e.kind, direction: e.from === node.key ? 'out' : 'in', ref: session.refOf(e.from === node.key ? e.to : e.from), ...(e.label === null ? {} : { label: e.label }),
-        state: e.state, source: e.source, confidence: e.confidence,
+        state: e.state, source: e.source, confidence: e.confidence, ...(e.observedAt === null ? {} : { observedAt: e.observedAt }),
       }));
       return { data: { resource: resource as unknown as JsonObject, edges, moreEdges: near.length > edges.length }, observedAt: [resource.observedAt], warnings: stale([resource]) };
     },
     'inventory.search': async (call, scope) => {
-      project(call);
+      const kind = project(call);
       const { aliasPrefix } = call.input as unknown as { aliasPrefix: string };
-      return pageOf(call, scope, session.graph(scope), (n) => n.alias.startsWith(aliasPrefix));
+      const out = pageOf(call, scope, session.graph(scope), (n) => n.alias.startsWith(aliasPrefix));
+      return { ...out, warnings: [...out.warnings, ...session.gaps(scope, kind)] };
     },
     'inventory.list': async (call, scope, read) => {
       const kind = project(call);
@@ -80,11 +83,9 @@ export function createInventory(options: InventoryOptions): Inventory {
       // Before any read: a request that will be refused must not cause one.
       const parent = parentRef === undefined ? null : session.node(session.graph(scope), parentRef).key;
       const reader = readers[kind];
-      if (reader && page?.cursor === undefined && !session.isCurrent(scope, kind)) session.learn(scope, await reader({ scope, read }), kind);
+      if (reader && page?.cursor === undefined && !session.isCurrent(scope, kind)) session.learn(scope, await reader({ scope, read, answeredAt: (...about) => session.answeredAt(scope, ...about) }), kind);
       const out = pageOf(call, scope, session.graph(scope), (n) => parent === null || n.parent === parent);
-      const incomplete = session.observations(scope).filter((o) => o.kind === kind && o.coverage.state !== 'complete');
-      const why = reader ? incomplete.flatMap((o) => o.coverage.reasons.map(codeOf)) : ['not-read'];
-      return { ...out, warnings: [...out.warnings, ...why] };
+      return { ...out, warnings: [...out.warnings, ...session.gaps(scope, kind)] };
     },
   };
 
@@ -96,6 +97,6 @@ export function createInventory(options: InventoryOptions): Inventory {
       if (scope === null) throw new Refusal('DENIED', 'the session has no scope');
       return session.graph(scope);
     },
-    call: (tool, input) => session.call(tool, input, handlers),
+    call: (tool, input, signal) => session.call(tool, input, handlers, signal),
   };
 }
