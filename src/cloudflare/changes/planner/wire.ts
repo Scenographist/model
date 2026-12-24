@@ -1,7 +1,7 @@
 // How the adapters of the change issues talk to a transport: one request, one
 // deadline, and three answers to a write. Only simulated transports exist here.
 import type { Clock } from '../../../core/clock.ts';
-import { isPlainObject, type JsonObject } from '../../../core/json-schema.ts';
+import { canonicalJson, isPlainObject, type JsonObject } from '../../../core/json-schema.ts';
 import { within } from './effect.ts';
 import type { DispatchRequest, DispatchResult } from './ports.ts';
 import { parseTime, refFor } from './primitives.ts';
@@ -70,9 +70,17 @@ export class Wire {
   /** Every item of a list. A list that does not end within ten pages is not a basis for "there is none". */
   async all(credentialRef: string, operationId: string, path: string, items: (result: unknown) => unknown[] = asArray): Promise<JsonObject[]> {
     const out: JsonObject[] = [];
+    let before = '';
     for (let page = 1; page <= MAX_PAGES; page++) {
       const answer = await this.#send(credentialRef, operationId, 'GET', path, { query: { page, per_page: PAGE } });
       const got = items(answer['result']).map(asObject);
+      // Not every list documents pages. One that ignores them sends the same again: all of it when that is more than we asked for, and otherwise nobody knows.
+      const same = canonicalJson(got);
+      if (got.length && same === before) {
+        if (page === 2 && got.length > PAGE) return out;
+        throw new Error('the list repeats itself');
+      }
+      before = same;
       out.push(...got);
       // Some lists give shorter pages than asked for, and say so.
       const info = isPlainObject(answer['result_info']) ? answer['result_info'] : {};
