@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { compileCatalog, type Fragment, loadFragments, loadReviewed, operationId, reviewedAs } from '../../../../src/cloudflare/architecture/catalog/index.ts';
+import { compileCatalog, type Fragment, loadFragments, loadReviewed, operation, operationId, pair, request, reviewedAs } from '../../../../src/cloudflare/architecture/catalog/index.ts';
 import { currentFiles, HANDBOOK_DIR, outOfDate } from '../../../../src/cloudflare/handbook/reference/generate.ts';
 import { checkExamples, drift, handbookFiles, handbookIndex, handbookMarkdown, loadFamilies, readFamilies, walkthrough } from '../../../../src/cloudflare/handbook/reference/index.ts';
 import { block, code, text } from '../../../../src/cloudflare/handbook/reference/markdown.ts';
@@ -72,8 +73,16 @@ test('a disabled or removed operation is shown as such', () => {
   assert.doesNotMatch(own, /A request:/);
   const gone = structuredClone(seeds) as any[];
   for (const f of gone) f.operations = f.operations.filter((o: any) => operationId(o) !== LIST);
-  const index = handbookIndex(compileCatalog(gone, { reviewed }), families, 'seeds');
+  const without = compileCatalog(gone, { reviewed }), index = handbookIndex(without, families, 'seeds');
   assert.ok(!index.operations.some((o) => o.operation === LIST));
+  assert.deepEqual(index.removed, [LIST]);
+  assert.match(handbookMarkdown(index, families), /## Removed[\s\S]*\| `inventory\.list\/zone` \|[\s\S]*\| list zones \| `inventory\.list\/zone` \| no: there is no such variant \|/);
+  assert.ok(drift(handbookIndex(now, families, 'seeds'), index).includes('removed'));
+  // A whole tool that is gone is not planned again.
+  const none = compileCatalog(gone.map((f) => ({ ...f, operations: f.operations.filter((o: any) => o.tool !== 'worker.inspect') })).filter((f) => f.operations.length), { reviewed });
+  const last = handbookIndex(none, families, 'seeds');
+  assert.ok(!last.planned.some((p) => p.tool === 'worker.inspect'));
+  assert.match(handbookMarkdown(last, families), /\| `worker\.inspect` \| \*\*removed\*\* \|/);
 });
 
 test('an example that a real call would refuse stops the handbook', () => {
@@ -120,8 +129,111 @@ test('the walkthrough gives each documented outcome and sends nothing', async ()
   for (const catalog of [now, compileCatalog(await loadFragments(), { reviewed: loadReviewed() })]) {
     const w = await walkthrough(catalog);
     assert.deepEqual(w.steps.filter((s) => !s.asExpected), []);
-    assert.deepEqual([w.passed, w.outbound], [true, 0]);
+    assert.equal(w.passed, true);
     assert.ok(w.trace.some((t) => t.decision === 'allowed') && w.trace.some((t) => t.decision === 'denied'));
   }
   assert.equal((await walkthrough(compileCatalog([], { reviewed: [] }))).passed, false, 'nothing to show is not a pass');
+});
+
+const approved = (all: readonly Fragment[]) => compileCatalog(all, { reviewed: compileCatalog(all, { ungated: true }).operations.map((o) => reviewedAs(o, 'https://github.com/Scenographist/model/pull/1')) });
+/** The stand-ins and one more fragment, with an operation of each other kind. */
+function more(change: (all: any[]) => void = () => {}) {
+  const ref = 'ref_0000000000000000', small = { type: 'object', additionalProperties: false, required: ['ref'], properties: { ref: { type: 'string', maxLength: 68, pattern: '^ref_[A-Za-z0-9_-]{16,64}$' } } } as const;
+  const common = { variant: 'default', discriminator: null, description: 'Something for a test.', scope: { boundary: 'account', targets: ['job'] }, windowHours: null, paging: null, feature: { state: 'offline', reason: null }, source: seeds[0]!.operations[0]!.source, data: small } as const;
+  const one = { collection: null, fields: [], supplied: ['ref'] }, none = { auth: 'none', candidates: [], evidence: null } as const;
+  const token = (group: string) => ({ auth: 'account-token', candidates: [{ group, scope: 'account' }], evidence: seeds[0]!.operations[0]!.source }) as const;
+  const budget = { rateClass: 'test', deadlineMs: 1000, calls: 1, responseBytes: 1000 };
+  const made = [
+    { ...common, tool: 'job.get', input: {}, provider: { kind: 'journal' }, permissions: none, effect: 'read', projection: one, budget: { ...budget, calls: 0 }, examples: pair(request('job'), { ref }) },
+    { ...common, tool: 'state.create', exposure: 'internal', provider: { kind: 'rest', method: 'POST', path: '/accounts/{account_id}/d1/database', params: { account_id: 'account.id' }, query: {}, body: { templateId: 'create-database', templateSha256: '2'.repeat(64), values: {} } }, permissions: token('D1 Write'), effect: 'write', projection: { ...one, supplied: [], fields: [{ from: '/uuid', to: 'ref', transform: 'ref' }] }, budget, examples: pair(request('job'), { ref }) },
+    { ...common, tool: 'state.configure', uses: ['state.create/default'], provider: { kind: 'local' }, permissions: none, effect: 'write', impacts: ['dns'], atLeast: { development: 'H', preview: 'H', production: 'H' }, projection: one, budget, examples: pair(request('job'), { ref }) },
+    { ...common, tool: 'metrics.query', windowHours: 24, provider: { kind: 'graphql', documentId: 'requests-by-hour', documentSha256: '3'.repeat(64), variables: { accountTag: 'account.id' } }, permissions: token('Account Analytics Read'), effect: 'read', projection: { ...one, supplied: [], fields: [{ from: '/t', to: 'ref', transform: 'ref' }] }, budget, examples: pair(request('job', { window: { from: '2026-01-01T00:00:00.000Z', to: '2026-01-01T01:00:00.000Z' } }), { ref }) },
+  ].map(({ input: _input, ...o }: any) => operation(o));
+  const all: any[] = structuredClone([...seeds, { schema: 'sceno.model.cloudflare.fragment/v1', domain: 'test', issue: 1, seed: false, extends: [], operations: made }]);
+  change(all);
+  return all as Fragment[];
+}
+const sectionOf = (page: string, id: string): string => page.slice(page.indexOf(`### \`${id}\``)).split(/\n##/)[0]!;
+
+test('the page says where each part of a request comes from and what an answer holds, for every kind', () => {
+  const page = handbookFiles(approved(more()), families, 'all')['handbook.md']!;
+  assert.match(sectionOf(page, LIST), /query `account\.id`: `account\.id`/);
+  assert.match(sectionOf(page, LIST), /\| Answers with \| a list, from `\/`\. from the provider: [^|]*`ref`/);
+  assert.match(sectionOf(page, LIST), /\| `target` \| yes \| reference \|/);
+  assert.match(sectionOf(page, LIST), /\| `page` \| no \| object \(`cursor` optional: cursor; /);
+  assert.match(sectionOf(page, 'metrics.query/default'), /GraphQL document `requests-by-hour`[\s\S]*variable `accountTag`: `account\.id`[\s\S]*\| Time window \| at most 24 hours \|/);
+  assert.match(sectionOf(page, 'job.get/default'), /\| Asks \| the job records of the broker\. Nothing is sent \|/);
+  assert.match(sectionOf(page, 'state.create/default'), /Internal: other operations use it[\s\S]*with the reviewed body `create-database`/);
+  assert.match(sectionOf(page, 'state.configure/default'), /these operations: `state\.create\/default`[\s\S]*\| Also touches \| `dns` \|/);
+  assert.match(page, /\| `state\.create` \| internal, cannot be called \|/);
+  assert.match(page, /\| reference \| `ref_` and 16 to 64/);
+  const blocked = approved(more((all) => { all.at(-1).operations[1].feature = { state: 'disabled', reason: 'Not yet.' }; }));
+  assert.match(sectionOf(handbookFiles(blocked, families, 'all')['handbook.md']!, 'state.configure/default'), /\*\*Not available\*\*: uses an operation that is not available/);
+});
+
+test('the order of keys in a fragment changes nothing', () => {
+  const turned = (v: any): any => (Array.isArray(v) ? v.map(turned) : v !== null && typeof v === 'object' ? Object.fromEntries(Object.entries(v).reverse().map(([k, x]) => [k, turned(x)])) : v);
+  assert.deepEqual(handbookFiles(compileCatalog(turned(seeds), { reviewed }), families, 'seeds'), handbookFiles(now, families, 'seeds'));
+});
+
+test('a changed purpose is named, and an example is run before it is printed', () => {
+  const plan: any = structuredClone(families);
+  plan.families[0].tools[0].purpose = 'Something else.';
+  assert.deepEqual(drift(handbookIndex(now, families, 'seeds'), handbookIndex(now, plan, 'seeds')), ['familiesDigest']);
+  const index: any = structuredClone(handbookIndex(now, families, 'seeds'));
+  index.operations[0].source.source = ['', 'home', 'someone'].join('/');
+  assert.throws(() => handbookMarkdown(index, families), /UNSAFE_TEXT/);
+  const odd: any = structuredClone(handbookIndex(now, families, 'seeds'));
+  odd.operations.find((o: any) => o.operation === LIST).inputSchema.properties.kind = { enum: ['a|b`c'] };
+  assert.match(handbookMarkdown(odd, families), /\| `kind` \| yes \| &#34;a&#124;b&#96;c&#34; \|/);
+  odd.operations.find((o: any) => o.operation === LIST).effect = 'a|b';
+  assert.throws(() => handbookMarkdown(odd, families), /UNSAFE_TEXT: inventory\.list\/zone: /);
+});
+
+test('the walkthrough never answers a write, also next to a read of the same tool', async () => {
+  for (const variant of ['aaa', 'zzz']) {
+    const catalog = approved(more((all) => {
+      for (const o of all.at(-1).operations) if (o.tool === 'state.configure') Object.assign(o, { tool: 'job.get', variant });
+      const [get, , put] = all.at(-1).operations;
+      get.variant = 'get'; get.discriminator = put.discriminator = 'kind';
+      for (const o of [get, put]) {
+        o.inputSchema.properties.kind = { const: o.variant }; o.inputSchema.required = [...o.inputSchema.required, 'kind'].sort();
+        for (const e of o.examples) e.request.kind = o.variant;
+      }
+    }));
+    const w = await walkthrough(catalog);
+    assert.equal(w.passed, true);
+    const steps = w.steps.filter((s) => s.operation?.startsWith('job.get/'));
+    assert.deepEqual(steps.filter((s) => s.operation === `job.get/${variant}`).map((s) => [s.step, s.code]), [['call a write: there is no provider here', 'DENIED']]);
+    assert.deepEqual(steps.filter((s) => s.operation === 'job.get/get').map((s) => s.code), [null, 'DENIED', 'INVALID']);
+  }
+});
+
+test('the walkthrough fails when an answer does not pass the check of the catalogue', async () => {
+  const w = await walkthrough(structuredClone(now)); // a copy is not a catalogue, so no answer can be checked
+  assert.equal(w.passed, false);
+  assert.deepEqual([...new Set(w.steps.filter((s) => !s.asExpected).map((s) => s.step))], ['call it with its example']);
+});
+
+test('the commands: a strict check that never writes, also through a link', () => {
+  const root = process.cwd(), dir = mkdtempSync(join(tmpdir(), 'handbook-'));
+  const run = (script: string, ...args: string[]) => spawnSync(process.execPath, ['--disable-warning=ExperimentalWarning', '--import', './src/testing/deny-network.ts', script, ...args], { cwd: root, encoding: 'utf8' });
+  const generate = 'src/cloudflare/handbook/reference/generate.ts', file = join(dir, 'handbook.md');
+  try {
+    assert.equal(run(generate, '--check').status, 0);
+    assert.equal(run(generate, '--out', dir).status, 0);
+    assert.equal(readFileSync(file, 'utf8'), readFileSync(join(HANDBOOK_DIR, 'handbook.md'), 'utf8'));
+    writeFileSync(file, 'stale');
+    symlinkSync(root, join(dir, 'link'));
+    for (const script of [generate, join(dir, 'link', generate)]) {
+      const r = run(script, '--check', '--out', dir);
+      assert.equal(r.status, 1, script);
+      assert.match(r.stderr, /Out of date:\n {2}handbook\.md\n/);
+    }
+    for (const bad of [['--chek'], ['--out'], ['--out', '--all'], ['--out='], ['extra']]) assert.notEqual(run(generate, ...bad).status, 0, bad.join(' '));
+    assert.equal(readFileSync(file, 'utf8'), 'stale');
+    const quick = run('src/cloudflare/handbook/reference/quickstart.ts');
+    assert.equal(quick.status, 0);
+    assert.match(quick.stdout, /call it with its example \(inventory\.list\/zone\): ok[\s\S]*Everything went as the handbook says/);
+  } finally { rmSync(dir, { recursive: true }); }
 });

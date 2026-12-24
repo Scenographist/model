@@ -6,6 +6,26 @@ Everything here runs on made-up data. No operation can reach a real account, and
 
 The full schemas and fields are in `index.v1.json` next to this file. Catalogue `0bfbd9fbbd3407e05d73382282618082dce6a95a262ff5567ab6e4d14d26f221`.
 
+How to read it:
+
+| Word | Meaning |
+| --- | --- |
+| Offline | Works with made-up data. There is no live operation |
+| Risk `L`, `R`, `S` | Local, read, sensitive read |
+| Risk `D`, `H`, `X` | Development write, needs a person, destructive |
+| `local-digest` | The same input gives the same answer. Nothing is sent |
+| `safe-read` | May be repeated |
+| `single-use-ledger` | Runs once for one approval, and is never repeated blindly |
+| Candidate permission | A name that is thought to be right. Nobody has confirmed it with the provider |
+| reference | `ref_` and 16 to 64 letters, digits, `_` or `-`. Made by the broker. It is not a provider identifier |
+| cursor | `cur_` and the same characters. Comes from `next` of the answer before |
+| request id | A UUID in lower case, made by the caller |
+| UTC time | For example `2026-01-01T00:00:00.000Z`, always with milliseconds |
+| digest | SHA-256, 64 characters of lower-case hexadecimal |
+| alias | A short name of letters, digits, spaces, `.`, `_` or `-`, at most 63 characters |
+| short word | Lower-case letters, digits and `-`, at most 48 characters |
+| revision | Letters, digits, `.`, `_`, `:` or `-`, at most 64 characters |
+
 ## Discovery
 
 | Tool | Status | Purpose | Issue |
@@ -23,6 +43,8 @@ List the Workers that this project may see.
 | --- | --- |
 | Status | Offline: works with made-up data only |
 | Asks | `GET /accounts/{account_id}/workers/scripts` |
+| Filled in from | path `account_id`: `account.id` |
+| Answers with | a list, from `/`. from the provider: `ref` (`/id`, ref), `revision` (`/etag`, digest). added by the broker: `environment`, `kind`, `nameAlias`, `observedAt`, `relations`, `source` |
 | Credential | `account-token` |
 | Candidate permissions | Workers Scripts Read on the account |
 | Risk | development `R`, preview `R`, production `R` |
@@ -41,19 +63,19 @@ List the Workers that this project may see.
 | --- | --- | --- |
 | `deadlineMs` | no | whole number, 100 to 30000 |
 | `kind` | yes | `"worker"` |
-| `page` | no | object with `cursor`, `filter`, `limit` |
-| `requestId` | yes | text, at most 36 characters |
-| `target` | yes | text, at most 68 characters |
+| `page` | no | object (`cursor` optional: cursor; `filter` optional: object (`environment` optional: `"development"`, `"preview"`, `"production"`; `nameAlias` optional: alias); `limit` optional: whole number, 1 to 100) |
+| `requestId` | yes | request id |
+| `target` | yes | reference |
 | `v` | yes | `1` |
 
 A request:
 
 ```json
 {
-  "v": 1,
+  "kind": "worker",
   "requestId": "00000000-0000-4000-8000-000000000001",
   "target": "ref_example-project00000",
-  "kind": "worker"
+  "v": 1
 }
 ```
 
@@ -61,28 +83,28 @@ Its answer:
 
 ```json
 {
-  "v": 1,
-  "requestId": "00000000-0000-4000-8000-000000000001",
+  "auditId": "ref_example-audit0000000",
+  "data": {
+    "items": [
+      {
+        "environment": "development",
+        "kind": "worker",
+        "nameAlias": "stage-api",
+        "observedAt": "2026-01-01T00:00:00.000Z",
+        "ref": "ref_example-worker000000",
+        "relations": [],
+        "source": "fixture"
+      }
+    ]
+  },
   "evidenceRefs": [
     "ref_example-evidence0000"
   ],
   "observedAt": "2026-01-01T00:00:00.000Z",
-  "warnings": [],
-  "auditId": "ref_example-audit0000000",
+  "requestId": "00000000-0000-4000-8000-000000000001",
   "status": "ok",
-  "data": {
-    "items": [
-      {
-        "ref": "ref_example-worker000000",
-        "kind": "worker",
-        "nameAlias": "stage-api",
-        "environment": "development",
-        "observedAt": "2026-01-01T00:00:00.000Z",
-        "source": "fixture",
-        "relations": []
-      }
-    ]
-  }
+  "v": 1,
+  "warnings": []
 }
 ```
 
@@ -90,17 +112,17 @@ The same request without the grant. It does not say whether the target exists:
 
 ```json
 {
-  "v": 1,
-  "requestId": "00000000-0000-4000-8000-000000000001",
-  "evidenceRefs": [],
-  "observedAt": "2026-01-01T00:00:00.000Z",
-  "warnings": [],
   "auditId": "ref_example-audit0000000",
-  "status": "denied",
   "error": {
     "code": "DENIED",
     "retryable": false
-  }
+  },
+  "evidenceRefs": [],
+  "observedAt": "2026-01-01T00:00:00.000Z",
+  "requestId": "00000000-0000-4000-8000-000000000001",
+  "status": "denied",
+  "v": 1,
+  "warnings": []
 }
 ```
 
@@ -112,6 +134,8 @@ List the zones that this project may see.
 | --- | --- |
 | Status | Offline: works with made-up data only |
 | Asks | `GET /zones` |
+| Filled in from | query `account.id`: `account.id` |
+| Answers with | a list, from `/`. from the provider: `nameAlias` (`/name`, alias), `ref` (`/id`, ref), `revision` (`/modified_on`, digest). added by the broker: `environment`, `kind`, `observedAt`, `relations`, `source` |
 | Credential | `account-token` |
 | Candidate permissions | Zone Read on the zone |
 | Risk | development `R`, preview `R`, production `R` |
@@ -130,22 +154,22 @@ List the zones that this project may see.
 | --- | --- | --- |
 | `deadlineMs` | no | whole number, 100 to 30000 |
 | `kind` | yes | `"zone"` |
-| `page` | no | object with `cursor`, `filter`, `limit` |
-| `requestId` | yes | text, at most 36 characters |
-| `target` | yes | text, at most 68 characters |
+| `page` | no | object (`cursor` optional: cursor; `filter` optional: object (`environment` optional: `"development"`, `"preview"`, `"production"`; `nameAlias` optional: alias); `limit` optional: whole number, 1 to 100) |
+| `requestId` | yes | request id |
+| `target` | yes | reference |
 | `v` | yes | `1` |
 
 A request:
 
 ```json
 {
-  "v": 1,
-  "requestId": "00000000-0000-4000-8000-000000000001",
-  "target": "ref_example-project00000",
   "kind": "zone",
   "page": {
     "limit": 50
-  }
+  },
+  "requestId": "00000000-0000-4000-8000-000000000001",
+  "target": "ref_example-project00000",
+  "v": 1
 }
 ```
 
@@ -153,29 +177,29 @@ Its answer:
 
 ```json
 {
-  "v": 1,
-  "requestId": "00000000-0000-4000-8000-000000000001",
-  "evidenceRefs": [
-    "ref_example-evidence0000"
-  ],
-  "observedAt": "2026-01-01T00:00:00.000Z",
-  "warnings": [],
   "auditId": "ref_example-audit0000000",
-  "status": "ok",
   "data": {
     "items": [
       {
-        "ref": "ref_example-zone00000000",
+        "environment": "development",
         "kind": "zone",
         "nameAlias": "stage.example",
-        "environment": "development",
         "observedAt": "2026-01-01T00:00:00.000Z",
-        "source": "fixture",
-        "relations": []
+        "ref": "ref_example-zone00000000",
+        "relations": [],
+        "source": "fixture"
       }
     ]
   },
-  "next": "cur_example-zones0000000"
+  "evidenceRefs": [
+    "ref_example-evidence0000"
+  ],
+  "next": "cur_example-zones0000000",
+  "observedAt": "2026-01-01T00:00:00.000Z",
+  "requestId": "00000000-0000-4000-8000-000000000001",
+  "status": "ok",
+  "v": 1,
+  "warnings": []
 }
 ```
 
@@ -183,17 +207,17 @@ The same request without the grant. It does not say whether the target exists:
 
 ```json
 {
-  "v": 1,
-  "requestId": "00000000-0000-4000-8000-000000000001",
-  "evidenceRefs": [],
-  "observedAt": "2026-01-01T00:00:00.000Z",
-  "warnings": [],
   "auditId": "ref_example-audit0000000",
-  "status": "denied",
   "error": {
     "code": "DENIED",
     "retryable": false
-  }
+  },
+  "evidenceRefs": [],
+  "observedAt": "2026-01-01T00:00:00.000Z",
+  "requestId": "00000000-0000-4000-8000-000000000001",
+  "status": "denied",
+  "v": 1,
+  "warnings": []
 }
 ```
 
@@ -215,6 +239,8 @@ Show the settings of one Worker, with its bindings as references.
 | --- | --- |
 | Status | Offline: works with made-up data only |
 | Asks | `GET /accounts/{account_id}/workers/scripts/{script_name}/settings` |
+| Filled in from | path `account_id`: `account.id`, path `script_name`: `target.name` |
+| Answers with | one object. from the provider: `compatibilityDate` (`/compatibility_date`, copy), `relations` (`/bindings`, ref). added by the broker: `environment`, `kind`, `nameAlias`, `observedAt`, `ref`, `source` |
 | Credential | `account-token` |
 | Candidate permissions | Workers Scripts Read on the account |
 | Risk | development `R`, preview `R`, production `R` |
@@ -232,8 +258,8 @@ Show the settings of one Worker, with its bindings as references.
 | Field | Required | Value |
 | --- | --- | --- |
 | `deadlineMs` | no | whole number, 100 to 30000 |
-| `requestId` | yes | text, at most 36 characters |
-| `target` | yes | text, at most 68 characters |
+| `requestId` | yes | request id |
+| `target` | yes | reference |
 | `v` | yes | `1` |
 | `view` | yes | `"settings"` |
 
@@ -241,9 +267,9 @@ A request:
 
 ```json
 {
-  "v": 1,
   "requestId": "00000000-0000-4000-8000-000000000001",
   "target": "ref_example-worker000000",
+  "v": 1,
   "view": "settings"
 }
 ```
@@ -252,28 +278,28 @@ Its answer:
 
 ```json
 {
-  "v": 1,
-  "requestId": "00000000-0000-4000-8000-000000000001",
-  "evidenceRefs": [
-    "ref_example-evidence0000"
-  ],
-  "observedAt": "2026-01-01T00:00:00.000Z",
-  "warnings": [],
   "auditId": "ref_example-audit0000000",
-  "status": "ok",
   "data": {
-    "ref": "ref_example-worker000000",
+    "compatibilityDate": "2026-01-01",
+    "environment": "development",
     "kind": "worker",
     "nameAlias": "stage-api",
-    "environment": "development",
     "observedAt": "2026-01-01T00:00:00.000Z",
-    "source": "fixture",
+    "ref": "ref_example-worker000000",
     "relations": [
       "ref_example-d10000000000",
       "ref_example-queue0000000"
     ],
-    "compatibilityDate": "2026-01-01"
-  }
+    "source": "fixture"
+  },
+  "evidenceRefs": [
+    "ref_example-evidence0000"
+  ],
+  "observedAt": "2026-01-01T00:00:00.000Z",
+  "requestId": "00000000-0000-4000-8000-000000000001",
+  "status": "ok",
+  "v": 1,
+  "warnings": []
 }
 ```
 
@@ -281,17 +307,17 @@ The same request without the grant. It does not say whether the target exists:
 
 ```json
 {
-  "v": 1,
-  "requestId": "00000000-0000-4000-8000-000000000001",
-  "evidenceRefs": [],
-  "observedAt": "2026-01-01T00:00:00.000Z",
-  "warnings": [],
   "auditId": "ref_example-audit0000000",
-  "status": "denied",
   "error": {
     "code": "DENIED",
     "retryable": false
-  }
+  },
+  "evidenceRefs": [],
+  "observedAt": "2026-01-01T00:00:00.000Z",
+  "requestId": "00000000-0000-4000-8000-000000000001",
+  "status": "denied",
+  "v": 1,
+  "warnings": []
 }
 ```
 
@@ -303,6 +329,8 @@ List the uploaded versions of one Worker.
 | --- | --- |
 | Status | Offline: works with made-up data only |
 | Asks | `GET /accounts/{account_id}/workers/scripts/{script_name}/versions` |
+| Filled in from | path `account_id`: `account.id`, path `script_name`: `target.name` |
+| Answers with | a list, from `/items`. from the provider: `ref` (`/id`, ref), `revision` (`/number`, digest). added by the broker: `environment`, `kind`, `nameAlias`, `observedAt`, `relations`, `source` |
 | Credential | `account-token` |
 | Candidate permissions | Workers Scripts Read on the account |
 | Risk | development `R`, preview `R`, production `R` |
@@ -320,9 +348,9 @@ List the uploaded versions of one Worker.
 | Field | Required | Value |
 | --- | --- | --- |
 | `deadlineMs` | no | whole number, 100 to 30000 |
-| `page` | no | object with `cursor`, `limit` |
-| `requestId` | yes | text, at most 36 characters |
-| `target` | yes | text, at most 68 characters |
+| `page` | no | object (`cursor` optional: cursor; `limit` optional: whole number, 1 to 100) |
+| `requestId` | yes | request id |
+| `target` | yes | reference |
 | `v` | yes | `1` |
 | `view` | yes | `"versions"` |
 
@@ -330,13 +358,13 @@ A request:
 
 ```json
 {
-  "v": 1,
-  "requestId": "00000000-0000-4000-8000-000000000001",
-  "target": "ref_example-worker000000",
-  "view": "versions",
   "page": {
     "limit": 10
-  }
+  },
+  "requestId": "00000000-0000-4000-8000-000000000001",
+  "target": "ref_example-worker000000",
+  "v": 1,
+  "view": "versions"
 }
 ```
 
@@ -344,30 +372,30 @@ Its answer:
 
 ```json
 {
-  "v": 1,
-  "requestId": "00000000-0000-4000-8000-000000000001",
+  "auditId": "ref_example-audit0000000",
+  "data": {
+    "items": [
+      {
+        "environment": "development",
+        "kind": "worker-version",
+        "nameAlias": "stage-api",
+        "observedAt": "2026-01-01T00:00:00.000Z",
+        "ref": "ref_example-version00000",
+        "relations": [
+          "ref_example-worker000000"
+        ],
+        "source": "fixture"
+      }
+    ]
+  },
   "evidenceRefs": [
     "ref_example-evidence0000"
   ],
   "observedAt": "2026-01-01T00:00:00.000Z",
-  "warnings": [],
-  "auditId": "ref_example-audit0000000",
+  "requestId": "00000000-0000-4000-8000-000000000001",
   "status": "ok",
-  "data": {
-    "items": [
-      {
-        "ref": "ref_example-version00000",
-        "kind": "worker-version",
-        "nameAlias": "stage-api",
-        "environment": "development",
-        "observedAt": "2026-01-01T00:00:00.000Z",
-        "source": "fixture",
-        "relations": [
-          "ref_example-worker000000"
-        ]
-      }
-    ]
-  }
+  "v": 1,
+  "warnings": []
 }
 ```
 
@@ -375,17 +403,17 @@ The same request without the grant. It does not say whether the target exists:
 
 ```json
 {
-  "v": 1,
-  "requestId": "00000000-0000-4000-8000-000000000001",
-  "evidenceRefs": [],
-  "observedAt": "2026-01-01T00:00:00.000Z",
-  "warnings": [],
   "auditId": "ref_example-audit0000000",
-  "status": "denied",
   "error": {
     "code": "DENIED",
     "retryable": false
-  }
+  },
+  "evidenceRefs": [],
+  "observedAt": "2026-01-01T00:00:00.000Z",
+  "requestId": "00000000-0000-4000-8000-000000000001",
+  "status": "denied",
+  "v": 1,
+  "warnings": []
 }
 ```
 
@@ -434,6 +462,7 @@ Plan a deployment of one Worker. It changes nothing.
 | --- | --- |
 | Status | Offline: works with made-up data only |
 | Asks | nothing. It is worked out locally |
+| Answers with | one object. added by the broker: `action`, `afterDigest`, `artifactDigest`, `beforeDigest`, `estimatedCost`, `expiry`, `policyRevision`, `preconditions`, `ref`, `risk`, `rollbackRef`, `scopeRef` |
 | Credential | none |
 | Candidate permissions | none |
 | Risk | development `L`, preview `L`, production `L` |
@@ -452,26 +481,26 @@ Plan a deployment of one Worker. It changes nothing.
 | --- | --- | --- |
 | `action` | yes | `"deploy"` |
 | `deadlineMs` | no | whole number, 100 to 30000 |
-| `desiredRef` | yes | text, at most 68 characters |
+| `desiredRef` | yes | reference |
 | `kind` | yes | `"worker"` |
-| `ownerRef` | yes | text, at most 68 characters |
-| `requestId` | yes | text, at most 36 characters |
-| `snapshotRef` | yes | text, at most 68 characters |
-| `target` | yes | text, at most 68 characters |
+| `ownerRef` | yes | reference |
+| `requestId` | yes | request id |
+| `snapshotRef` | yes | reference |
+| `target` | yes | reference |
 | `v` | yes | `1` |
 
 A request:
 
 ```json
 {
-  "v": 1,
-  "requestId": "00000000-0000-4000-8000-000000000001",
-  "target": "ref_example-worker000000",
   "action": "deploy",
-  "kind": "worker",
   "desiredRef": "ref_example-desired00000",
+  "kind": "worker",
+  "ownerRef": "ref_example-owner0000000",
+  "requestId": "00000000-0000-4000-8000-000000000001",
   "snapshotRef": "ref_example-snapshot0000",
-  "ownerRef": "ref_example-owner0000000"
+  "target": "ref_example-worker000000",
+  "v": 1
 }
 ```
 
@@ -479,29 +508,29 @@ Its answer:
 
 ```json
 {
-  "v": 1,
-  "requestId": "00000000-0000-4000-8000-000000000001",
+  "auditId": "ref_example-audit0000000",
+  "data": {
+    "action": "deploy",
+    "afterDigest": "1947c6ab71fd6d407df7bb512a69f819b0702b7fc69315298cb21fc2e93d9b20",
+    "beforeDigest": "6db7d803e74f1ffa7d8f5adc0bf95b3e15bf4c8373fffadf546227cc6c6742cb",
+    "expiry": "2026-01-01T01:00:00.000Z",
+    "policyRevision": "policy-1",
+    "preconditions": [
+      "state-unchanged"
+    ],
+    "ref": "ref_example-plan00000000",
+    "risk": "D",
+    "rollbackRef": "ref_example-rollback0000",
+    "scopeRef": "ref_example-worker000000"
+  },
   "evidenceRefs": [
     "ref_example-evidence0000"
   ],
   "observedAt": "2026-01-01T00:00:00.000Z",
-  "warnings": [],
-  "auditId": "ref_example-audit0000000",
+  "requestId": "00000000-0000-4000-8000-000000000001",
   "status": "ok",
-  "data": {
-    "ref": "ref_example-plan00000000",
-    "action": "deploy",
-    "scopeRef": "ref_example-worker000000",
-    "beforeDigest": "6db7d803e74f1ffa7d8f5adc0bf95b3e15bf4c8373fffadf546227cc6c6742cb",
-    "afterDigest": "1947c6ab71fd6d407df7bb512a69f819b0702b7fc69315298cb21fc2e93d9b20",
-    "preconditions": [
-      "state-unchanged"
-    ],
-    "risk": "D",
-    "expiry": "2026-01-01T01:00:00.000Z",
-    "rollbackRef": "ref_example-rollback0000",
-    "policyRevision": "policy-1"
-  }
+  "v": 1,
+  "warnings": []
 }
 ```
 
@@ -509,17 +538,17 @@ The same request without the grant. It does not say whether the target exists:
 
 ```json
 {
-  "v": 1,
-  "requestId": "00000000-0000-4000-8000-000000000001",
-  "evidenceRefs": [],
-  "observedAt": "2026-01-01T00:00:00.000Z",
-  "warnings": [],
   "auditId": "ref_example-audit0000000",
-  "status": "denied",
   "error": {
     "code": "DENIED",
     "retryable": false
-  }
+  },
+  "evidenceRefs": [],
+  "observedAt": "2026-01-01T00:00:00.000Z",
+  "requestId": "00000000-0000-4000-8000-000000000001",
+  "status": "denied",
+  "v": 1,
+  "warnings": []
 }
 ```
 
@@ -531,6 +560,7 @@ Plan the return of one Worker to an earlier version. It changes nothing.
 | --- | --- |
 | Status | Offline: works with made-up data only |
 | Asks | nothing. It is worked out locally |
+| Answers with | one object. added by the broker: `action`, `afterDigest`, `artifactDigest`, `beforeDigest`, `estimatedCost`, `expiry`, `policyRevision`, `preconditions`, `ref`, `risk`, `rollbackRef`, `scopeRef` |
 | Credential | none |
 | Candidate permissions | none |
 | Risk | development `L`, preview `L`, production `L` |
@@ -549,26 +579,26 @@ Plan the return of one Worker to an earlier version. It changes nothing.
 | --- | --- | --- |
 | `action` | yes | `"rollback"` |
 | `deadlineMs` | no | whole number, 100 to 30000 |
-| `desiredRef` | yes | text, at most 68 characters |
+| `desiredRef` | yes | reference |
 | `kind` | yes | `"worker"` |
-| `ownerRef` | yes | text, at most 68 characters |
-| `requestId` | yes | text, at most 36 characters |
-| `snapshotRef` | yes | text, at most 68 characters |
-| `target` | yes | text, at most 68 characters |
+| `ownerRef` | yes | reference |
+| `requestId` | yes | request id |
+| `snapshotRef` | yes | reference |
+| `target` | yes | reference |
 | `v` | yes | `1` |
 
 A request:
 
 ```json
 {
-  "v": 1,
-  "requestId": "00000000-0000-4000-8000-000000000001",
-  "target": "ref_example-worker000000",
   "action": "rollback",
-  "kind": "worker",
   "desiredRef": "ref_example-desired00000",
+  "kind": "worker",
+  "ownerRef": "ref_example-owner0000000",
+  "requestId": "00000000-0000-4000-8000-000000000001",
   "snapshotRef": "ref_example-snapshot0000",
-  "ownerRef": "ref_example-owner0000000"
+  "target": "ref_example-worker000000",
+  "v": 1
 }
 ```
 
@@ -576,29 +606,29 @@ Its answer:
 
 ```json
 {
-  "v": 1,
-  "requestId": "00000000-0000-4000-8000-000000000001",
+  "auditId": "ref_example-audit0000000",
+  "data": {
+    "action": "rollback",
+    "afterDigest": "2fd2e5f74084bfb9769e9c7d09250289400e5adcbf90a29d4eb8877770a5fe2c",
+    "beforeDigest": "6db7d803e74f1ffa7d8f5adc0bf95b3e15bf4c8373fffadf546227cc6c6742cb",
+    "expiry": "2026-01-01T01:00:00.000Z",
+    "policyRevision": "policy-1",
+    "preconditions": [
+      "state-unchanged"
+    ],
+    "ref": "ref_example-plan00000000",
+    "risk": "D",
+    "rollbackRef": "ref_example-rollback0000",
+    "scopeRef": "ref_example-worker000000"
+  },
   "evidenceRefs": [
     "ref_example-evidence0000"
   ],
   "observedAt": "2026-01-01T00:00:00.000Z",
-  "warnings": [],
-  "auditId": "ref_example-audit0000000",
+  "requestId": "00000000-0000-4000-8000-000000000001",
   "status": "ok",
-  "data": {
-    "ref": "ref_example-plan00000000",
-    "action": "rollback",
-    "scopeRef": "ref_example-worker000000",
-    "beforeDigest": "6db7d803e74f1ffa7d8f5adc0bf95b3e15bf4c8373fffadf546227cc6c6742cb",
-    "afterDigest": "2fd2e5f74084bfb9769e9c7d09250289400e5adcbf90a29d4eb8877770a5fe2c",
-    "preconditions": [
-      "state-unchanged"
-    ],
-    "risk": "D",
-    "expiry": "2026-01-01T01:00:00.000Z",
-    "rollbackRef": "ref_example-rollback0000",
-    "policyRevision": "policy-1"
-  }
+  "v": 1,
+  "warnings": []
 }
 ```
 
@@ -606,17 +636,17 @@ The same request without the grant. It does not say whether the target exists:
 
 ```json
 {
-  "v": 1,
-  "requestId": "00000000-0000-4000-8000-000000000001",
-  "evidenceRefs": [],
-  "observedAt": "2026-01-01T00:00:00.000Z",
-  "warnings": [],
   "auditId": "ref_example-audit0000000",
-  "status": "denied",
   "error": {
     "code": "DENIED",
     "retryable": false
-  }
+  },
+  "evidenceRefs": [],
+  "observedAt": "2026-01-01T00:00:00.000Z",
+  "requestId": "00000000-0000-4000-8000-000000000001",
+  "status": "denied",
+  "v": 1,
+  "warnings": []
 }
 ```
 
