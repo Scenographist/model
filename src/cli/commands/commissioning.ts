@@ -49,7 +49,7 @@ const command: Command = {
     return ok({
       productSha: PRODUCT_SHA, fixture: true, fixtureStatus: 'synthetic',
       warnings: ['SYNTHETIC: approvals, server and answers are made up', `LIVE STATUS: ${after.status}`],
-      data: { live: { status: after.status, eligible: after.eligible, missing: after.missing, unchangedByRehearsal: after.digest === live.digest }, rehearsals, stopPlan: STOP_PLAN },
+      data: { live: { status: after.status, eligible: after.eligible, missing: after.missing }, rehearsals, stopPlan: STOP_PLAN },
     });
   },
 };

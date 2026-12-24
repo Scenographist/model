@@ -66,7 +66,7 @@ export interface RehearsalApproval extends Scope {
 }
 
 const sha = { type: 'string', pattern: HEX64.source };
-const name = { type: 'string', pattern: '^[a-z0-9][a-z0-9 -]{0,63}$' };
+const name = { type: 'string', pattern: '^[a-z0-9]+(?:[ -][a-z0-9]+)*$', maxLength: 64 };
 const count = (minimum: number) => ({ type: 'integer', minimum });
 const properties = {
   schema: { const: APPROVAL_SCHEMA }, origin: { const: 'synthetic' }, item: { enum: APPROVAL_ITEMS.map((i) => i.id) }, decidedBy: name, producedBy: name, verifiedBy: name,
@@ -75,9 +75,14 @@ const properties = {
 };
 const APPROVAL_JSON_SCHEMA = { type: 'object', additionalProperties: false, required: Object.keys(properties), properties };
 
-export interface ItemResult extends PreflightItem { readonly satisfied: boolean; readonly code: string }
+export interface ItemResult extends PreflightItem {
+  readonly satisfied: boolean;
+  readonly code: string;
+  /** Who really checked it and with what, when a readable approval was given. */
+  readonly approval: { readonly decidedBy: string; readonly verifiedBy: string; readonly evidenceDigest: string; readonly rollbackDigest: string } | null;
+}
 
-const result = (i: PreflightItem, code: string): ItemResult => ({ ...i, satisfied: code === 'OK', code });
+const result = (i: PreflightItem, code: string, approval: ItemResult['approval'] = null): ItemResult => ({ ...i, satisfied: code === 'OK', code, approval });
 
 function approvalCode(id: string, given: unknown, scope: Scope, now: number): string {
   if (given === undefined || given === null) return 'MISSING';
@@ -94,7 +99,13 @@ function approvalCode(id: string, given: unknown, scope: Scope, now: number): st
 
 /** The approvals a rehearsal pretends to have. Contract items are not its business. */
 export const rehearsalPreflight = (approvals: Readonly<Record<string, unknown>>, scope: Scope, now: number): ItemResult[] =>
-  APPROVAL_ITEMS.map((i) => result(i, approvalCode(i.id, Object.hasOwn(approvals, i.id) ? approvals[i.id] : undefined, scope, now)));
+  APPROVAL_ITEMS.map((i) => {
+    const given = Object.hasOwn(approvals, i.id) ? approvals[i.id] : undefined;
+    const code = approvalCode(i.id, given, scope, now);
+    if (code === 'MISSING' || code === 'INVALID') return result(i, code);
+    const { decidedBy, verifiedBy, evidenceDigest, rollbackDigest } = given as RehearsalApproval;
+    return result(i, code, { decidedBy, verifiedBy, evidenceDigest, rollbackDigest });
+  });
 
 /** The pin at which the product source was read and found to admit and run fixtures only. */
 export const CONTRACTS_READ_AT = '0c3769060f444938eb1e9a7a3e7d8a85b444665f';

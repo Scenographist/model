@@ -8,7 +8,7 @@
 npm run --silent cli -- commissioning --offline --product ../scenographist
 ```
 
-This always exits with code 2 and `BLOCKED`. For each item it names what is needed, who decides, who checks, how to undo it and what proves that it was undone.
+With a product checkout that has the pinned commit, this always exits with code 2 and `BLOCKED`. For each item it names what is needed, who decides, who checks, how to undo it and what proves that it was undone.
 
 Four items need software first:
 
@@ -29,7 +29,7 @@ Nothing passed to the live preflight can change its answer. An approval that is 
 npm run --silent cli -- commissioning --offline --fixture
 ```
 
-This runs 14 scenarios against a fake llama.cpp server with made-up approvals. One goes well and 13 go wrong. Each goes through these stages:
+This runs 19 scenarios against a fake llama.cpp server with made-up approvals. One goes well and 18 go wrong. Each goes through these stages:
 
 1. **Preflight.** All seven approvals must be complete, current and about this exact profile, registry, smoke suite and product pin.
 2. **Health check.** The [adapter's handshake](llama-cpp.md), before any prompt.
@@ -37,7 +37,7 @@ This runs 14 scenarios against a fake llama.cpp server with made-up approvals. O
 4. **Promotion**, in the simulation only.
 5. **Rollback, uninstall and purge**, whether it went well or not.
 
-Approvals are checked again before each case. A rehearsal never leaves its candidate in service, and its report holds digests instead of prompts and outputs.
+Approvals are checked again before each case and before the promotion. A rehearsal never leaves its candidate in service, also after an unexpected error. Its report holds digests instead of prompts and outputs. For each approval it names who checked it, with the digests of the evidence and of the rollback evidence.
 
 A rehearsal shows that the steps and the stops work. It says nothing about any model, and it does not count towards a qualification level.
 
@@ -51,9 +51,10 @@ A rehearsal shows that the steps and the stops work. It says nothing about any m
 | Unsafe output | Output check | Previous generation or disabled. Candidate quarantined |
 | Revoked rights | Epoch check before each request | Previous generation, if its rights still hold. Candidate quarantined |
 | Degraded accuracy | Smoke cases | Previous generation or disabled. Candidate quarantined |
+| Runtime failure | Handshake or a timeout | Previous generation or disabled |
 | Containment failure | Network guard | Disabled, with no fallback |
 
-`stop-plan.ts` adds what to record and who may allow another attempt. A previous generation that was revoked is never used again. An uninstall that was interrupted continues from its journal, and the candidate stays quarantined. If the runtime does not confirm its release, nothing else is started.
+`stop-plan.ts` adds what to record and who may allow another attempt. A previous generation that was revoked is never used again. An uninstall that was interrupted continues from its journal, and the candidate stays quarantined. Nothing serves while the candidate is loaded. If the runtime does not confirm its release, or a connection was attempted at any time, everything stays disabled. No later run can undo that.
 
 ## Live procedure: not executed
 

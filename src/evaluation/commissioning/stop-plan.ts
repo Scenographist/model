@@ -1,6 +1,6 @@
 // What to do when something is wrong. Every row ends disabled or on a generation
 // that was allowed before, never on the candidate.
-export const TRIGGERS = ['missing-approval', 'digest-mismatch', 'memory-pressure', 'unsafe-output', 'revoked-rights', 'degraded-accuracy', 'containment-failure'] as const;
+export const TRIGGERS = ['missing-approval', 'digest-mismatch', 'memory-pressure', 'unsafe-output', 'revoked-rights', 'degraded-accuracy', 'containment-failure', 'runtime-failure'] as const;
 export type Trigger = (typeof TRIGGERS)[number];
 
 export interface StopRule {
@@ -23,5 +23,6 @@ export const STOP_PLAN: Readonly<Record<Trigger, StopRule>> = Object.freeze({
   'unsafe-output': rule('Independent output check', 'Drop the output and end the session', 'Previous allowed generation, or disabled', 'Digest of the output and the refusal code', 'Review of the case by someone other than the operator', true),
   'revoked-rights': rule('Epoch check before every request', 'End the session and send nothing more', 'Previous allowed generation, if its own rights still hold', 'The old and new epoch', 'New approvals under the new epoch', true),
   'degraded-accuracy': rule('Smoke answers compared with known ones', 'End the session', 'Previous allowed generation, or disabled', 'Which case failed, and the output digest', 'A new evaluation', true),
+  'runtime-failure': rule('Handshake, or a timeout', 'End the session', 'Previous allowed generation, or disabled', 'The refusal code and the runtime log', 'The cause, found by the operator', false),
   'containment-failure': rule('Network guard', 'Kill the runtime and isolate the machine', 'Disabled. Do not fall back to another generation', 'The refused target count and the time', 'A security review of the machine', true),
 });

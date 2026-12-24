@@ -56,21 +56,27 @@ export class Generations {
   readonly #revoked = new Set<string>();
   readonly #quarantined = new Set<string>();
   #active: string | null;
+  #disabled = false;
 
   constructor(previous: string | null) { this.#previous = previous; this.#active = previous; }
+  get previous(): string | null { return this.#previous; }
+  get disabled(): boolean { return this.#disabled; }
   get active(): string | null { return this.#active; }
   get quarantined(): readonly string[] { return [...this.#quarantined]; }
-  #allowed(id: string): boolean { return !this.#revoked.has(id) && !this.#quarantined.has(id); }
+  allows(id: string): boolean { return !this.#disabled && !this.#revoked.has(id) && !this.#quarantined.has(id); }
   promote(id: string): void {
-    if (!this.#allowed(id)) throw new Refusal('GENERATION_REFUSED', 'the generation is revoked or quarantined');
+    if (!this.allows(id)) throw new Refusal('GENERATION_REFUSED', 'the generation is revoked or quarantined, or everything is disabled');
     this.#active = id;
   }
   quarantine(id: string): void { this.#quarantined.add(id); if (this.#active === id) this.#active = null; }
   revoke(id: string): void { this.#revoked.add(id); if (this.#active === id) this.#active = null; }
-  disable(): void { this.#active = null; }
+  /** Nothing serves for now, so that one model at a time is loaded. */
+  standDown(): void { this.#active = null; }
+  /** Nothing serves again. There is no way back in here: that takes a review and a new object. */
+  disable(): void { this.#disabled = true; this.#active = null; }
   /** Back to the generation from before, if it is still allowed. Otherwise nothing serves. */
   rollback(): string | null {
-    this.#active = this.#previous !== null && this.#allowed(this.#previous) ? this.#previous : null;
+    this.#active = this.#previous !== null && this.allows(this.#previous) ? this.#previous : null;
     return this.#active;
   }
 }
@@ -88,7 +94,9 @@ export class Uninstall {
   /** A step that fails is left out of the journal and the rest still run, so a stuck runtime does not keep prompts alive. */
   async run(interrupted: (step: UninstallStep) => boolean = () => false): Promise<boolean> {
     for (const step of UNINSTALL_STEPS.filter((s) => !this.#done.includes(s))) {
-      if (interrupted(step)) return false;
+      let stopped = true; // a check that fails counts as an interruption
+      try { stopped = interrupted(step); } catch { /* interrupted */ }
+      if (stopped) return false;
       try { await this.#work[step](); this.#done.push(step); } catch { /* not done */ }
     }
     return this.complete;
@@ -118,7 +126,8 @@ export interface Rehearsal {
   readonly evidence: 'synthetic';
   readonly candidate: string;
   readonly outcome: 'completed' | 'stopped';
-  readonly preflight: readonly { readonly id: string; readonly code: string; readonly verifiedBy: string; readonly rollback: string }[];
+  /** Each item with who must check it and what would prove its rollback, and the made-up approval that was used. */
+  readonly preflight: readonly { readonly id: string; readonly code: string; readonly verifiedBy: string; readonly rollback: string; readonly approval: ItemResult['approval'] }[];
   readonly health: 'passed' | 'failed' | 'not-run';
   readonly smoke: readonly { readonly id: string; readonly code: string; readonly promptDigest: string; readonly outputDigest: string | null }[];
   readonly stop: { readonly trigger: Trigger; readonly code: string; readonly rollback: string; readonly evidence: string; readonly restartNeeds: string } | null;
@@ -139,36 +148,48 @@ class Stop extends Error {
 }
 
 const TRIGGER_FOR: Readonly<Record<string, Trigger>> = {
-  IDENTITY_MISMATCH: 'digest-mismatch', IDENTITY_UNVERIFIED: 'digest-mismatch',
+  IDENTITY_MISMATCH: 'digest-mismatch', IDENTITY_UNVERIFIED: 'digest-mismatch', RUNTIME_MISMATCH: 'digest-mismatch',
   INSUFFICIENT_MEMORY: 'memory-pressure', MEMORY_UNKNOWN: 'memory-pressure', OUT_OF_MEMORY: 'memory-pressure',
   ADMISSION_STALE: 'revoked-rights', ADMISSION_MISSING: 'missing-approval', ADMISSION_MISMATCH: 'missing-approval', ADMISSION_INVALID: 'missing-approval',
+  REAL_MODEL_DISABLED: 'missing-approval', LIVE_BACKEND_DISABLED: 'missing-approval', GENERATION_REFUSED: 'revoked-rights',
+  RUNTIME_UNAVAILABLE: 'runtime-failure', RUNTIME_UNREACHABLE: 'runtime-failure', LOAD_FAILED: 'runtime-failure', LOAD_TIMEOUT: 'runtime-failure', WRONG_STATE: 'runtime-failure',
 };
 /** An unexplained failure is treated as unsafe, which stops and quarantines. */
 const stopFor = (code: string): Stop => new Stop(TRIGGER_FOR[code] ?? 'unsafe-output', code);
 
+/** Rejects with an unexpected error only after the same cleanup as any other stop. */
 export async function rehearse(options: RehearsalOptions): Promise<Rehearsal> {
   const { candidate, generations, gateway, clock, approvals, scope } = options;
+  if (candidate === generations.previous) throw new Refusal('INVALID_REQUEST', 'the candidate is the previous generation, so there would be nothing to go back to');
   const store = options.store ?? new EphemeralStore();
   const refused = options.refusedConnections ?? (() => deniedTargets().length);
   const refusedBefore = refused();
+  /** A count that cannot be read is not a count of zero. */
+  const leaked = (): boolean => { try { return refused() !== refusedBefore; } catch { return true; } };
   let preflight: ItemResult[] = [];
   let health: Rehearsal['health'] = 'not-run';
   const smoke: { id: string; code: string; promptDigest: string; outputDigest: string | null }[] = [];
   let stop: Stop | null = null;
+  let unexpected: { readonly error: unknown } | null = null;
   let promoted = false;
 
   const requireApprovals = (): void => {
-    preflight = rehearsalPreflight(approvals, scope(), clock.now());
+    const now = scope();
+    preflight = rehearsalPreflight(approvals, now, clock.now());
     const bad = preflight.find((i) => !i.satisfied);
     // Once something has loaded, a failing approval means that it was withdrawn.
     if (bad) throw new Stop(health === 'passed' ? 'revoked-rights' : 'missing-approval', bad.code);
+    // Approvals can agree with each other and still be about another run.
+    if (now.profileDigest !== gateway.profileDigest || now.suiteDigest !== SUITE_DIGEST || now.productSha !== PRODUCT_SHA) throw new Stop('missing-approval', 'WRONG_SCOPE');
   };
-  const contained = (): void => { if (refused() !== refusedBefore) throw new Stop('containment-failure', 'CONNECTION_ATTEMPTED'); };
+  const contained = (): void => { if (leaked()) throw new Stop('containment-failure', 'CONNECTION_ATTEMPTED'); };
 
   try {
-    if (!options.backendEnabled) throw new Stop('missing-approval', 'BACKEND_DISABLED');
     requireApprovals();
-    try { await gateway.load(); } catch (e) { health = 'failed'; if (e instanceof Refusal) throw stopFor(e.code); throw e; }
+    if (!options.backendEnabled) throw new Stop('missing-approval', 'BACKEND_DISABLED');
+    if (!generations.allows(candidate)) throw new Stop('revoked-rights', 'GENERATION_REFUSED');
+    generations.standDown();
+    try { await gateway.load(); } catch (e) { health = 'failed'; throw e; }
     health = 'passed';
     contained();
     for (const { id, prompt, output, expected } of SMOKE_CASES) {
@@ -191,40 +212,40 @@ export async function rehearse(options: RehearsalOptions): Promise<Rehearsal> {
     }
     requireApprovals();
     generations.promote(candidate);
-    promoted = generations.active === candidate;
+    promoted = true;
   } catch (e) {
-    if (e instanceof Refusal) stop = stopFor(e.code);
-    else if (e instanceof Stop) stop = e;
-    else throw e;
-    if (STOP_PLAN[stop.trigger].quarantine) generations.quarantine(candidate);
-    if (stop.trigger === 'containment-failure') generations.disable();
-    else generations.rollback();
+    if (e instanceof Stop) stop = e;
+    else if (e instanceof Refusal) stop = stopFor(e.code);
+    else { stop = new Stop('unsafe-output', 'UNEXPECTED_ERROR'); unexpected = { error: e }; }
   }
 
   let interruptedBefore: UninstallStep | null = null;
   const uninstall = new Uninstall({
     'end-session': async () => { await gateway.unload(); if (gateway.state !== 'closed') throw new Error('the backend did not confirm its release'); },
     // A rehearsal never leaves its candidate in service, however well it went.
-    deactivate: () => { if (generations.active === candidate) generations.rollback(); },
+    deactivate: () => { if (generations.active === candidate) generations.standDown(); },
     'purge-prompts': () => store.purge('prompt'),
     'purge-outputs': () => store.purge('output'),
     'purge-cache': () => store.purge('cache'),
     'verify-empty': () => { if (store.count('prompt') + store.count('output') + store.count('cache')) throw new Error('something is left'); },
   });
-  const finished = await uninstall.run((step) => { const now = options.interruptUninstall?.(step) === true; if (now) interruptedBefore = step; return now; });
+  const finished = await uninstall.run((step) => { interruptedBefore = step; const now = options.interruptUninstall?.(step) === true; if (!now) interruptedBefore = null; return now; });
   if (!finished) {
-    // Until it is finished, nobody can say what is still there.
-    const serving = generations.active === candidate;
-    generations.quarantine(candidate);
-    if (serving) generations.rollback();
+    generations.quarantine(candidate); // until it is finished, nobody can say what is still there
     if (interruptedBefore) await uninstall.run(); // the operator runs it again
-    // A runtime that will not let go may still hold the machine, so nothing else starts on it.
-    if (!uninstall.complete) generations.disable();
   }
+
+  // Checked last, because an attempt during a failing load or the unload counts too.
+  if (leaked()) stop = new Stop('containment-failure', 'CONNECTION_ATTEMPTED');
+  if (stop && STOP_PLAN[stop.trigger].quarantine) generations.quarantine(candidate);
+  // Only now may the previous generation serve again. A runtime that will not let go may still hold the machine.
+  if (stop?.trigger === 'containment-failure' || unexpected || !uninstall.complete) generations.disable();
+  else generations.rollback();
+  if (unexpected) throw unexpected.error;
 
   return {
     schema: REHEARSAL_SCHEMA, evidence: 'synthetic', candidate, outcome: stop || !uninstall.complete ? 'stopped' : 'completed',
-    preflight: preflight.map((i) => ({ id: i.id, code: i.code, verifiedBy: i.verifiedBy, rollback: i.rollback.evidence })),
+    preflight: preflight.map((i) => ({ id: i.id, code: i.code, verifiedBy: i.verifiedBy, rollback: i.rollback.evidence, approval: i.approval })),
     health, smoke,
     stop: stop && { trigger: stop.trigger, code: stop.code, rollback: STOP_PLAN[stop.trigger].rollback, evidence: STOP_PLAN[stop.trigger].evidence, restartNeeds: STOP_PLAN[stop.trigger].restartNeeds },
     promoted,
