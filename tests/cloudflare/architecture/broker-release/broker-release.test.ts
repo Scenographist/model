@@ -148,9 +148,9 @@ test('a package is what its published digest says, or it is nothing', () => {
 
 test('the package holds only what the broker needs, and no way to the network', () => {
   const { files, modules } = buildGraph('src/cloudflare/architecture/broker-release/index.ts', (f) => readFileSync(f, 'utf8'), importsOf);
-  assert.deepEqual(modules, ['node:crypto', 'node:fs', 'node:path', 'node:url', 'node:util']);
+  assert.deepEqual(modules, ['node:crypto', 'node:util']);
   assert.ok(files.every((f) => /^src\/(core|cloudflare\/architecture)\//.test(f)), files.join('\n'));
-  assert.ok(!files.some((f) => /simulator|scan\.ts|fake\.ts|generate\.ts/.test(f)));
+  assert.ok(!files.some((f) => /simulator|scan\.ts|fake\.ts|generate\.ts|load\.ts/.test(f)));
   assert.throws(() => buildGraph('src/cloudflare/x.ts', () => "import '../product/pin.ts';", importsOf), /BUILD_GRAPH/);
   // The whole package can be described and checked as it is now.
   const texts = Object.fromEntries(files.map((f) => [f, readFileSync(f, 'utf8')])), r = describeRelease(texts, meta({ entry: 'src/cloudflare/architecture/broker-release/index.ts' })), v = verifyRelease(r.manifest, texts, r.digest);
@@ -172,12 +172,12 @@ test('nothing reaches a provider without the host, the proof and every confirmat
     ['by somebody else', { confirmations: confirmations.map((c: any) => ({ ...c, confirmedBy: 'passer-by' })) }, /not confirmed/], ['an empty list', { checklist: { ...checklist, items: [] }, confirmations: [] }, /NOT_READY/], ['no policy', { policy: null }, /NOT_READY/],
   ] as [string, any, RegExp][]) assert.throws(() => activate({ ...all, ...change }), code, what);
 
-  const sim = newSim(), wire = { send: async () => { throw new Error('sent'); } };
+  const sim = newSim(), http = { send: async () => { throw new Error('sent'); } }, wire = fixedWire(http, activation), own = { send: async () => { throw new Error('sent'); } };
   const start = (source: any, more: object = {}) => () => deploy(sim, 'aurora', { installed: built, ports: { source, ...more } });
   assert.doesNotThrow(start({ kind: 'provider', wire, activation }));
-  for (const bad of [{ kind: 'provider', wire }, { kind: 'provider', wire, activation: { ...activation } }, { kind: 'live', wire }]) assert.throws(start(bad), /NOT_ACTIVATED/);
+  for (const bad of [{ kind: 'provider', wire: own, activation }, { kind: 'provider', wire: fixedWire(http), activation }, { kind: 'provider', wire }, { kind: 'provider', wire, activation: { ...activation } }, { kind: 'live', wire }]) assert.throws(start(bad), /NOT_ACTIVATED/);
   assert.throws(() => deploy(sim, 'borealis', { installed: built, ports: { source: { kind: 'provider', wire, activation } } }), /NOT_ACTIVATED/, 'another project');
-  assert.throws(start({ kind: 'simulated', wire }, { catalog: compileCatalog([fragment], { ungated: true }) }), /NOT_READY/);
+  assert.throws(start({ kind: 'simulated', wire: own }, { catalog: compileCatalog([fragment], { ungated: true }) }), /NOT_READY/);
   assert.throws(() => new Deployment(new Installation('x', sim.clock, ADAPTER, () => 0), {} as any), /NOT_INSTALLED/);
   assert.equal(sim.attempts.length, 0);
 });

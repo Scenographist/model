@@ -5,7 +5,7 @@ import { digestJson } from '../../../core/digest.ts';
 import type { JsonObject } from '../../../core/json-schema.ts';
 import { Refusal } from '../../../core/refusal.ts';
 import { type BrokerPort, type Envelope, readEnvelope, requestIdOf, SessionIssuer, type TrustedSession } from '../boundary/port.ts';
-import { type Catalog, checkResult, type ErrorCode, type OperationSpec, type ResolvedCall, resolveCall, type Result, type Status } from '../catalog/index.ts';
+import { type Catalog, checkResult, type ErrorCode, type OperationSpec, type ResolvedCall, resolveCall, type Result, type Status } from '../catalog/runtime.ts';
 import { type AuditIntent, BoundedTransport, type ResolvedScope, type TransportOptions, type Wire } from '../transport/index.ts';
 import { type Activation, isActivation } from './activation.ts';
 import type { Installation } from './installation.ts';

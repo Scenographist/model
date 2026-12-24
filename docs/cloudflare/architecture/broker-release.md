@@ -63,8 +63,8 @@ method, address and body. Anything else is refused as `WRONG_REQUEST`.
 
 A client that was made without an activation sends to `https://provider.invalid`, a
 name that cannot exist. One that was made with an activation carries it, and a
-deployment refuses it for any other package, project or label. A host that wraps
-such a client in an object of its own takes that check away.
+deployment refuses it for any other package, project or label. A `provider` source
+takes no other client.
 
 Redirects are not followed: the port is told `manual`, and the transport treats
 a 3xx as a failure.
@@ -80,9 +80,12 @@ commit, the digest of the catalogue, and the digest of every file.
 such as the approving pull request. Without one it answers `NO_INTEGRITY_PROOF`.
 `verifyGraph(release, files, importsOf)` follows every import from the `entry` of the
 manifest. It refuses a file that is missing, code that nothing needs, and any module
-but five of Node, none of them for the network. The parser comes from the host, for
-example `ts.preProcessFile`. It sees imports, not globals such as `fetch`: the
-boundary test of #72 looks for those in this repository.
+but `node:crypto` and `node:util`. It also refuses an import that leads out of the
+package, one whose name cannot be read, `eval`, `require`, `process.getBuiltinModule`,
+the environment and `fetch`, native code, and a `package.json` with scripts. The
+parser comes from the host and is tried on known text first. `importsOf` of
+`boundary/scan.ts` (#72) fits; `ts.preProcessFile` does not, because it skips an
+import with a computed name.
 
 ## Install, upgrade, roll back
 
@@ -117,6 +120,9 @@ installation.rollback(installation.running);
   request starts after the policy engine has answered.
 - A session is checked again after the policy engine, and around the lease of the
   credential and the claim of a write.
+- A write ends every answer that was kept before it, and nothing is kept while one is
+  under way or its outcome is unknown. A change that is made elsewhere is only seen
+  when `cacheMs` is over.
 - A cached answer needs a lease too, so taking a credential back takes effect at once.
 - Every refusal and every cached answer is recorded, with the digest of its input.
   Only an envelope without a valid request id is rejected without a record, because
@@ -136,6 +142,9 @@ is the rehearsal. The test runs it.
 2. The package was verified, its imports were followed, and it was built for that host.
    The official SDK can only be used if the package pins exactly the reviewed version.
 3. The catalogue was compiled with review records and is the package's own, with the same list of operations.
+   Each callable operation has evidence that was read at the provider, for its route and
+   for its permissions. The catalogue calls such an operation `offline`: it has no word
+   for more, and this gate decides.
 4. The installation policy, kept apart from the package, names this package and this configuration.
 5. Each item of [the checklist](../../../contracts/cloudflare/architecture/broker-release/activation-checklist.v1.json)
    is confirmed for this package by a named reviewer who is not its author. The digest

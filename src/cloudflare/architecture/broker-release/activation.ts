@@ -5,7 +5,7 @@ import { isPlainObject, type JsonObject, type Schema, validate } from '../../../
 import { Refusal } from '../../../core/refusal.ts';
 import { type HostDecision, requireHost } from '../boundary/versions.ts';
 import type { Clock } from '../../../core/clock.ts';
-import { type Catalog, isCatalog, list, object, operationId, text } from '../catalog/index.ts';
+import { type Catalog, isCatalog, list, object, operationId, text } from '../catalog/runtime.ts';
 import { hasGraph, isCatalogOf, isVerified, type VerifiedRelease } from './release.ts';
 
 export const CHECKLIST_SCHEMA = 'sceno.model.cloudflare.activation-checklist/v1';
