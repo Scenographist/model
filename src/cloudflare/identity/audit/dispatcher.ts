@@ -8,7 +8,7 @@ import { Refusal } from '../../../core/refusal.ts';
 import { type Plan, PLAN } from '../../architecture/catalog/index.ts';
 import { type ActionRequest, type DispatchContext, type PolicyEngine, PolicyRefusal } from '../policy/index.ts';
 import { exactFields, instant, type ProfileAuthority, type SignedDocument, type TrustedSession, type TrustStore } from '../profile/index.ts';
-import { type Entry, type Ledger, operationKey, writeDigest } from './ledger.ts';
+import { type Entry, type Ledger, operationKey, undone, writeDigest } from './ledger.ts';
 import { type AuditRecord, LEDGER_REASONS, type LedgerReason, type Outcome } from './record.ts';
 
 export interface EffectResult<T> {
@@ -40,7 +40,7 @@ export interface AuditedPolicyOptions {
   readonly clock: Clock;
   /** The same plan store that the engine uses. */
   readonly plan: (session: TrustedSession, planRef: string) => unknown;
-  /** How long after a write the old state may still be stale. Until then it does not prove that nothing happened. */
+  /** How long after a lost answer the old state may still be stale. Until then it does not prove that nothing happened. */
   readonly settleMs?: number;
   /** Keys with the role `operator`, whose issuer is a person. They can settle what a readback cannot. */
   readonly operators?: TrustStore;
@@ -63,7 +63,7 @@ export interface AuditExport {
   readonly records: readonly AuditRecord[];
 }
 
-interface Known { readonly key: string; readonly beforeDigest: string | null; readonly inputDigest: string | null; readonly target: { readonly kind: string; readonly alias: string } }
+interface Known { readonly key: string; readonly beforeDigest: string | null; /** Null when its plan cannot be found. Then only the plan's reference says whether it is the same request. */ readonly inputDigest: string | null; readonly planRefDigest: string; readonly target: { readonly kind: string; readonly alias: string } }
 const DEFAULT_SETTLE_MS = 60_000;
 /** The years that the time format of the contracts allows. */
 const FIRST_MS = Date.UTC(2000, 0);
@@ -153,7 +153,8 @@ export class AuditedPolicy {
     let observedDigest: string | null = null;
     try { observedDigest = await engine.stateOf(session, ref ?? authority.resolve(session, { kind: e.facts.targetKind as never, alias: e.facts.targetAlias! }).ref); } catch (x) { if (!(x instanceof Refusal)) throw x; }
     // The old state proves nothing while the write may still arrive or reads may be stale.
-    const settled = clock.now() - Date.parse(e.startedAt!) >= (this.#o.settleMs ?? DEFAULT_SETTLE_MS);
+    // The time runs from the lost answer: the adapter may have sent long after the intent was written.
+    const settled = clock.now() - Date.parse(e.unknownAt!) >= (this.#o.settleMs ?? DEFAULT_SETTLE_MS);
     const outcome: Outcome | null = observedDigest === e.facts.afterDigest ? 'applied' : observedDigest === e.facts.beforeDigest && settled ? 'not-applied' : null;
     try { await ledger.reconcile(e.auditId, { outcome, observedDigest, actor: session.subject }); } catch (x) {
       if (!(x instanceof Refusal)) throw x;
@@ -175,7 +176,7 @@ export class AuditedPolicy {
     if (!b || !e || b.schema !== RESOLUTION_SCHEMA || b.project !== ledger.project || b.environment !== ledger.environment || (b.outcome !== 'applied' && b.outcome !== 'not-applied')) throw bad();
     if (typeof b.evidenceRef !== 'string' || !/^ref_[A-Za-z0-9_-]{16,64}$/.test(b.evidenceRef) || !/^person:[a-z0-9]+(-[a-z0-9]+)*$/.test(issuer)) throw bad();
     const decidedAt = typeof b.decidedAt === 'string' ? instant(b.decidedAt) : Number.NaN;
-    if (e.startedAt === null || !(decidedAt >= Date.parse(e.startedAt) && decidedAt <= clock.now())) throw bad();
+    if (e.unknownAt === null || !(decidedAt >= Date.parse(e.unknownAt) && decidedAt <= clock.now())) throw bad();
     await ledger.reconcile(b.auditId, { outcome: b.outcome, observedDigest: null, actor: issuer, receiptRef: b.evidenceRef });
   }
 
@@ -184,8 +185,8 @@ export class AuditedPolicy {
   /** The operation that already answers this request. One that certainly changed nothing does not. */
   #earlier(known: Known): Entry | null {
     const e = this.#o.ledger.find(known.key);
-    if (!e || e.status === 'failed' || (e.status === 'reconciled' && e.outcome === 'not-applied')) return null;
-    const same = e.facts.targetAlias === known.target.alias && e.facts.targetKind === known.target.kind && (known.inputDigest === null || known.inputDigest === e.facts.inputDigest);
+    if (!e || undone(e)) return null;
+    const same = e.facts.targetAlias === known.target.alias && e.facts.targetKind === known.target.kind && (known.inputDigest === null ? known.planRefDigest === e.facts.planRefDigest : known.inputDigest === e.facts.inputDigest);
     if (!same) throw reason('IDEMPOTENCY_CONFLICT');
     return e;
   }
@@ -208,7 +209,7 @@ export class AuditedPolicy {
       }
       // The same request got ahead of this one while both were being decided.
       const first = known && (e.code === 'DUPLICATE_REQUEST' || e.code === 'APPROVAL_USED') ? ledger.find(known.key) : null;
-      if (first && first.status !== 'failed') return await this.#repeat(facts, first);
+      if (first && !undone(first)) return await this.#repeat(facts, first);
       return denied(await ledger.recordDecision({ decision: e.code === 'APPROVAL_REQUIRED' ? 'needsGrant' : 'deny', reason: e.code, facts }));
     } catch (x) {
       if (!(x instanceof Refusal)) throw x;
@@ -254,7 +255,7 @@ export class AuditedPolicy {
       const target = { kind, alias };
       return {
         key: operationKey({ project: ledger.project, environment: ledger.environment, actor: session.subject, operation: action.operation, idempotency: action.requestId === undefined ? digestJson(plan) : digestJson(action.requestId) }),
-        beforeDigest: plan && plan.beforeDigest, inputDigest: plan && writeDigest({ operation: action.operation, target, beforeDigest: plan.beforeDigest, afterDigest: plan.afterDigest }), target,
+        planRefDigest: digestJson(action.planRef), beforeDigest: plan && plan.beforeDigest, inputDigest: plan && writeDigest({ operation: action.operation, target, beforeDigest: plan.beforeDigest, afterDigest: plan.afterDigest }), target,
       };
     } catch { return null; }
   }

@@ -33,7 +33,7 @@ reserved ──► started ──► succeeded | failed
 A write is never sent again because its answer was lost. The target is read instead, with `reconcile`:
 
 - The state is the one the plan foresaw: **applied**.
-- The state is the old one, and a minute has passed since the start: **not applied**. Before that it proves nothing, because the write may still arrive.
+- The state is the old one, and a minute has passed since the answer was lost: **not applied**. The time does not count from the start, because an adapter may send late. Before that it proves nothing, because the write may still arrive.
 - Anything else, or no reading: **still unknown**.
 
 While one write of the project is unknown, no other write starts. If reading cannot settle it, a person signs an `audit-resolution` with an operator key, with a reference to the evidence, and `resolve` records it.
