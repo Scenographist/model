@@ -68,7 +68,7 @@ A model agent wrote 120 new cases with labels. It saw the rule text, the example
 
 - All 11 differences in the first row come from what the rule text does not say: the date of the test clock (5), which names are assigned (5) and the words for the state of a binding (1). `repairs.json` changes only these. It was written after the first run, so the second row is an explanation and not a result.
 - Two cases never ran: an undeclared secret in the wrong form, and an exception of more than 90 days, which makes the tool refuse the whole request.
-- 9 repaired cases still differ in missing evidence or severity. In `holdout-032` a skip rule for one path should leave the phase unknown, by the text of #95. The tool passes it.
+- After the repairs, 9 cases still differ in missing evidence or severity. In `holdout-032` a skip rule for one path should leave the phase unknown, by the text of #95. The tool passes it.
 - The set is spent. The next score needs new cases.
 
 ## Where #62 leaves room
