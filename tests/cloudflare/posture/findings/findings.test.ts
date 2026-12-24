@@ -107,7 +107,8 @@ for (const [name, before, after, rule, want, more] of [
   ['the reading after is too old', FLEX, {}, 'tls-mode', ['unknown', ['no-evidence-after'], ['site unknown no-evidence-after']], { ageAfter: 61 * MIN }],
   ['still there', FLEX, FLEX, 'tls-mode', ['unchanged', ['unresolved'], ['site unchanged unresolved']]],
   ['better, and still not approved', FLEX, FULL, 'tls-mode', ['unchanged', ['unresolved'], ['site unchanged unresolved']]],
-  ['equally bad in a new way', { '/provider/dns/api/type': 'CNAME' }, { '/provider/dns/api': '(removed)' }, 'dns-exposure', ['regressed', ['worsened'], ['api regressed worsened']]],
+  ['equally bad in a new way', { '/provider/dns/api/type': 'CNAME' }, { '/provider/dns/api': '(removed)' }, 'dns-exposure', ['unknown', ['different-gap'], ['api unknown different-gap']]],
+  ['another gap that is rated the same', { '/provider/minTls/value': '1.0' }, { '/provider/minTls/value': '1.1' }, 'tls-minimum', ['unknown', ['different-gap'], ['site unknown different-gap']]],
   ['worse', FULL, FLEX, 'tls-mode', ['regressed', ['worsened'], ['site regressed worsened']]],
   ['introduced', {}, FLEX, 'tls-mode', ['regressed', ['introduced'], ['site regressed introduced']]],
   ['fine before and after', {}, {}, 'tls-mode', ['unchanged', [], []]],
@@ -127,8 +128,9 @@ for (const [name, before, after, rule, want, more] of [
 ] as [string, Case['change'], Case['change'], RuleId, [string, string[], string[] | number], Parameters<typeof recheck>[3]?][]) {
   test(`compare: ${name}`, async () => {
     const { said, result, data } = await recheck(before, after, rule, more);
+    if (data.verdict === 'unknown') assert.equal(result.warnings.includes('missing-evidence'), !want[1].includes('different-gap'));
     if (typeof want[2] === 'number') assert.deepEqual([said[0], said[1], data.changes.length], want); else assert.deepEqual(said, [want[0], want[1], [...want[2]].sort()]);
-    assert.equal(result.status, want[0] === 'unknown' ? 'partial' : 'ok');
+    assert.equal(result.status, want[0] === 'unknown' && !want[1].includes('different-gap') ? 'partial' : 'ok');
   });
 }
 
@@ -382,7 +384,7 @@ test('the same gap keeps its ref, and two gaps have two', async () => {
 /** What a changed project gives, with the conditions or reasons, and the confidence. */
 const details = async (change: Case['change'], views?: readonly string[]): Promise<string[]> => {
   const s = setup(worldOf(change));
-  return dataOf(await s.assess(s.posture.capture(await s.readings(views)))).findings.map((f) => [f.ruleId, s.names.get(f.targetRef), ...(f.subject ? [f.subject] : []), ...f.conditions, ...f.reasons, f.confidence].join(' '));
+  return dataOf(await s.assess(s.posture.capture(await s.readings(views)))).findings.map((f) => [f.ruleId, s.names.get(f.targetRef), ...(f.subject ? [f.subject] : []), ...f.conditions.filter((c) => !/^(policies|to)-[0-9a-f]{12}$/.test(c)), ...f.reasons, f.confidence].join(' '));
 };
 const MANAGED = 'http_request_firewall_managed', CUSTOM = 'http_request_firewall_custom';
 const some = 'http.request.uri.path eq "/x"';
@@ -403,7 +405,7 @@ for (const [name, change, want] of [
   ['a block that may be off', custom({ action: 'block', enabled: null }), [`waf-phase site ${CUSTOM} rule-not-readable none`]],
   ['only logging', custom({ action: 'log' }), [`waf-phase site ${CUSTOM} no-active-rule only-logging medium`]],
   ['everyone is denied, except some, and then everyone is allowed', { '/provider/policies/admin': [{ id: 'a', decision: 'deny', precedence: 1, include: [{ everyone: {} }], exclude: [{ ip: { ip: '192.0.2.0/24' } }] }, { id: 'b', decision: 'allow', precedence: 2, include: [{ everyone: {} }] }] }, ['access-coverage admin open-to-everyone high']],
-  ['an open policy next to one that cannot be read', { '/provider/policies/admin': [{ id: 'a', decision: 'perhaps', precedence: 1, include: [{ everyone: {} }] }, { id: 'b', decision: 'allow', precedence: 2, include: [{ everyone: {} }] }] }, ['access-coverage admin open-to-everyone medium']],
+  ['an open policy next to one that cannot be read', { '/provider/policies/admin': [{ id: 'a', decision: 'perhaps', precedence: 1, include: [{ everyone: {} }] }, { id: 'b', decision: 'allow', precedence: 2, include: [{ everyone: {} }] }] }, ['access-coverage admin open-to-everyone policy-not-readable medium']],
   ['an approved group with too wide a scope', { '/grants/verified/-': ['read', 'DNS Read', 'main'] }, ['grant-excess main read DNS Read scope-too-broad high']],
   ['the same, with the approved one after it', { '/grants/verified': [['read', 'DNS Read', 'main'], ['read', 'DNS Read', 'site']] }, ['grant-excess main read DNS Read scope-too-broad high']],
   ['a group that was never approved', { '/grants/verified/-': ['read', 'DNS Write', 'main'] }, ['grant-excess main read DNS Write grant-not-approved reader-can-write high']],
@@ -411,7 +413,7 @@ for (const [name, change, want] of [
   ['drift in a list that is not complete', { '/worker/status': 'partial', '/worker/bindings/0/state': 'drifted' }, ['binding-drift api-worker DB binding-drifted medium', 'binding-drift api-worker bindings-incomplete none']],
   ['an affected package in a list that is not complete', { '/dependencies/complete': false, '/dependencies/packages/0/version': '1.4.1' }, ['dependency-advisory api-worker SYN-2026-0001 affected-version severity-high medium', 'dependency-advisory api-worker SYN-2026-0002 packages-incomplete none']],
   // Access: Bypass and Service Auth are decided before allow and deny.
-  ['Service Auth for everyone after a deny for everyone', admin(everyone('deny', 1), everyone('non_identity', 2)), ['access-coverage admin open-to-everyone high']],
+  ['Service Auth for everyone after a deny for everyone', admin(everyone('deny', 1), everyone('non_identity', 2)), ['access-coverage admin open-without-login high']],
   ['a deny for everyone, and an allow whose place is not known', admin(everyone('deny', 1), everyone('allow', null)), ['access-coverage admin order-ambiguous none']],
   ['an allow for everyone, and a deny whose place is not known', admin(everyone('allow', 1), everyone('deny', null)), ['access-coverage admin order-ambiguous none']],
   ['an allow that is surely before two denies with one precedence', admin(everyone('allow', 1), everyone('deny', 2), everyone('deny', 2)), ['access-coverage admin open-to-everyone high']],
@@ -423,13 +425,24 @@ for (const [name, change, want] of [
   ['an allow for a kind that is not known', admin(everyone('allow', 1, { include: NEW })), ['access-coverage admin audience-not-known none']],
   ['everyone, who must meet something that is not known', admin(everyone('allow', 1, { require: NEW })), ['access-coverage admin audience-not-known none']],
   ['a kind that is not known, with a condition that is', admin(everyone('allow', 1, { include: NEW, require: IP })), []],
-  ['a bypass for a kind that is not known', admin(everyone('bypass', 1, { include: NEW })), ['access-coverage admin bypass-for-other medium']],
+  ['a bypass for a kind that is not known', admin(everyone('bypass', 1, { include: NEW })), ['access-coverage admin audience-not-known bypass-for-other medium']],
   ['a bypass for everyone from one place', admin(everyone('bypass', 1, { require: IP })), ['access-coverage admin bypass-for-ip high']],
   ['a bypass for two kinds', admin(everyone('bypass', 1, { include: [...IP, { geo: { country_code: 'XX' } }] })), ['access-coverage admin bypass-for-geo bypass-for-ip high']],
-  ['a bypass for every kind there is', admin(everyone('bypass', 1, { include: AUDIENCES.filter((k) => k !== 'everyone').map((k) => ({ [k]: {} })) })), [['access-coverage admin', ...AUDIENCES.filter((k) => k !== 'everyone').map((k) => `bypass-for-${k.toLowerCase().replaceAll('_', '-')}`).sort(), 'medium'].join(' ')]],
+  ['a bypass for every kind there is', admin(everyone('bypass', 1, { include: AUDIENCES.filter((k) => k !== 'everyone').map((k) => ({ [k]: {} })) })), [['access-coverage admin', 'audience-not-known', ...AUDIENCES.filter((k) => k !== 'everyone').map((k) => `bypass-for-${k.toLowerCase().replaceAll('_', '-')}`).sort(), 'medium'].join(' ')]],
   ['policies that leave everyone out', admin(everyone('allow', 1, { exclude: ALL }), everyone('bypass', 2, { exclude: ALL })), []],
   ['a deny for a kind that is not known', admin(everyone('deny', 1, { include: NEW }), everyone('allow', 2, { require: IP })), []],
+  ['Service Auth for a place', admin(everyone('non_identity', 1, { include: IP })), ['access-coverage admin no-login-for-ip high']],
+  ['Service Auth for everyone from a place', admin(everyone('non_identity', 1, { require: IP })), ['access-coverage admin no-login-for-ip high']],
+  ['Service Auth for a place, with a token', admin(everyone('non_identity', 1, { include: IP, require: [{ any_valid_service_token: {} }] })), []],
+  ['Service Auth for a token or a place', admin(everyone('non_identity', 1, { include: [{ certificate: {} }, ...IP] })), ['access-coverage admin no-login-for-ip high']],
+  ['a bookmark', { '/provider/apps/admin/type': 'bookmark' }, ['access-coverage admin only-a-bookmark high']],
+  ['a public application that nobody could see', { '/provider/apps': 'DENIED' }, ['access-coverage admin policies-incomplete provider-denied none', 'access-coverage docs provider-denied none', 'access-coverage ops policies-incomplete provider-denied none']],
   // WAF: what looks like protection and is not.
+  ['a skip for some requests, where some protection is enough', custom(SKIP, { action: 'block' }), []],
+  ['a skip for some requests, where all should be protected', managed({ ...SKIP, expression: some }, { action: 'block' }), [`waf-phase site ${MANAGED} skipped-for-some-requests none`]],
+  ['a skip that is written to look narrow', managed({ ...SKIP, expression: 'true or http.host eq "x"' }, { action: 'block' }), [`waf-phase site ${MANAGED} skipped-for-some-requests none`]],
+  ['a parent that cannot be seen, before a block', managed({ action: 'execute', action_parameters: { id: '@stranger' } }, { action: 'block' }), [`waf-phase site ${MANAGED} parent-policy-not-visible none`]],
+  ['a parent that cannot be seen, for some requests, where some protection is enough', custom({ action: 'execute', action_parameters: { id: '@stranger' } }, { action: 'block' }), [`waf-phase site ${MANAGED} earlier-phase-may-skip none`]],
   ['a parent that is switched off', managed(run({ enabled: false })), [`waf-phase site ${MANAGED} no-active-rule parent-switched-off medium`]],
   ['a parent that only logs', managed(run({ action: 'log' })), [`waf-phase site ${MANAGED} no-active-rule only-logging medium`]],
   ['a parent that was changed in parts', managed(run({ rules: [{ id: 'x', enabled: false }] })), [`waf-phase site ${MANAGED} parent-changed-by-overrides none`]],
@@ -450,15 +463,16 @@ for (const [name, change, want] of [
   ['a skip of a later phase after one that may skip it', custom({ ...SKIP, expression: 'true', enabled: null }, { ...skip({ phases: [MANAGED] }), expression: 'true' }, { action: 'block' }), [`waf-phase site ${CUSTOM} rule-not-readable none`, `waf-phase site ${MANAGED} earlier-phase-may-skip none`]],
   ['a skip in a phase that may be skipped itself', { ...custom({ ...skip({ phases: ['http_ratelimit'] }), expression: 'true', enabled: null }, { action: 'block' }), '/provider/rulesets/rate-limit/rules': [{ id: 'a', ...skip({ phases: [MANAGED] }), expression: 'true', enabled: true }, { id: 'b', action: 'block', expression: some, enabled: true }] },
     ['waf-phase site http_ratelimit earlier-phase-may-skip none', `waf-phase site ${MANAGED} earlier-phase-may-skip none`]],
-  ['an earlier parent that may skip', custom({ action: 'execute', expression: 'true', action_parameters: { id: '@managed-rules' } }, { action: 'block' }), [`waf-phase site ${MANAGED} earlier-phase-may-skip none`, 'waf-phase site http_ratelimit earlier-phase-may-skip none']],
+  ['an earlier parent that may skip', custom({ action: 'execute', expression: 'true', action_parameters: { id: '@managed-rules' } }, { action: 'block' }), [`waf-phase site ${CUSTOM} parent-rules-not-read none`, `waf-phase site ${MANAGED} earlier-phase-may-skip none`, 'waf-phase site http_ratelimit earlier-phase-may-skip none']],
   ['a skip of its own phase by name', managed({ ...skip({ phases: [MANAGED] }), expression: 'true' }, { action: 'block' }), [`waf-phase site ${MANAGED} everything-skipped medium`]],
   ['a skip of a later phase that matches something unknown', custom({ ...skip({ phases: [MANAGED] }), expression: '' }, { action: 'block' }), [`waf-phase site ${MANAGED} earlier-phase-may-skip none`]],
-  ['a skip of a later phase for some requests', custom(skip({ phases: [MANAGED] }), { action: 'block' }), []],
+  ['a skip of a later phase for some requests', custom(skip({ phases: [MANAGED] }), { action: 'block' }), [`waf-phase site ${MANAGED} earlier-phase-may-skip none`]],
   ['a skip of a later phase that is off', custom({ ...skip({ phases: [MANAGED] }), expression: 'true', enabled: false }, { action: 'block' }), []],
   ['a skip after a phase that was not read', { '/provider/rulesets/custom-rules/rules': 'DENIED', '/provider/rulesets/rate-limit/rules': [{ id: 'a', action: 'block', expression: some, enabled: true }, { id: 'b', ...skip({ phases: [MANAGED] }), expression: 'true', enabled: true }] },
     [`waf-phase site ${CUSTOM} provider-denied rules-not-read none`, `waf-phase site ${MANAGED} earlier-phase-may-skip earlier-phase-not-visible none`, 'waf-phase site http_ratelimit earlier-phase-not-visible none']],
   ['an allow and a deny with one precedence', admin(everyone('deny', 1), everyone('allow', 1)), ['access-coverage admin order-ambiguous none']],
-  ['Service Auth for everyone, and a deny whose place is not known', admin(everyone('non_identity', 1), everyone('deny', null)), ['access-coverage admin open-to-everyone high']],
+  ['Service Auth for everyone, and a deny whose place is not known', admin(everyone('non_identity', 1), everyone('deny', null)), ['access-coverage admin open-without-login high']],
+  ['a binding that leads where it should', { '/worker/bindings/0/target': 'ref_one-assigned-resource' }, []],
   // Values that an exception has to name.
   ['a record of another type', { '/provider/dns/mail/type': 'CNAME' }, ['dns-exposure mail record-type-cname high']],
   ['a record that nobody approved', { '/provider/dns/old': { type: 'TXT', proxied: false } }, ['dns-exposure old record-not-approved record-type-txt high']],
@@ -531,14 +545,35 @@ test('a setting that was not seen is unknown, also when nobody says why', () => 
   assert.deepEqual(checks.filter((c) => c.rule.startsWith('tls')).map((c) => [c.rule, c.outcome, ...c.reasons]), [['tls-mode', 'unknown', 'not-seen'], ['tls-minimum', 'unknown', 'not-seen']]);
 });
 
+test('a phase that passes says that a part of the firewall was not read', () => {
+  const s = setup(), site = s.ref('site'), of = { ref: 'c', target: site, state: 'observed' as const, reasons: [], phase: 'http_ratelimit' };
+  const part = (coverage: 'complete' | 'not-read') => ({ source: 'x', coverage, reasons: [], observedAt: '2026-01-01T00:00:00.000Z' });
+  const waf = (coverage: 'complete' | 'not-read') => ({ ref: 'x', view: 'waf' as const, target: site, project: 'stage', environment: 'production' as const, policyRevision: 'p', observedAt: '2026-01-01T00:00:00.000Z', contentDigest: 'd', parts: [part(coverage)], controls: [{ ...of, type: 'waf-phase' }, { ...of, type: 'waf-rule', action: 'block', enabled: 'yes', matches: 'all' }] });
+  for (const [coverage, want] of [['complete', 'complete'], ['not-read', 'partial']] as const) {
+    const { checks } = assess({ posture: { ref: 'p', project: 'stage', projectRef: 'r', environment: 'production', observedAt: '2026-01-01T00:00:00.000Z', controls: [waf(coverage)], workers: [], identity: null, dependencies: [] }, baseline: parseBaseline(s.baseline()), clock: s.w.ports.clock, refOf: (x) => x });
+    assert.deepEqual(checks.filter((c) => c.subject === 'http_ratelimit').map((c) => [c.outcome, c.coverage]), [['pass', want]]);
+  }
+});
+
+const TOKEN = [{ service_token: { token_id: 'x' } }], GEO = [{ geo: { country_code: 'XX' } }], PLACE = everyone('bypass', 1, { include: IP });
+const drifted = (target: string): Case['change'] => ({ '/worker/bindings/0/state': 'drifted', '/worker/bindings/0/target': target });
 /** Accept what was found first. What becomes of that when the value changes? */
 for (const [name, accepted, later, rule, want, verdict] of [
   ['a grant on one zone, and later on the whole account', { '/grants/verified/-': ['read', 'DNS Write', 'site'] }, { '/grants/verified/-': ['read', 'DNS Write', 'main'] }, 'grant-excess', ['deviation|critical|grant-excess|main|read DNS Write'], 'regressed'],
-  ['a record that became MX, and later CNAME', { '/provider/dns/api/type': 'MX' }, { '/provider/dns/api/type': 'CNAME' }, 'dns-exposure', ['deviation|medium|dns-exposure|api'], 'regressed'],
-  ['a method that became PUT, and later DELETE', { '/provider/api/create-project/method': 'PUT' }, { '/provider/api/create-project/method': 'DELETE' }, 'api-inventory', ['deviation|medium|api-inventory|create-project'], 'regressed'],
-  ['one secret, and later three', { '/worker/others': [{ type: 'secret_text', count: 1 }] }, { '/worker/others': [{ type: 'secret_text', count: 3 }] }, 'binding-drift', ['deviation|medium|binding-drift|api-worker|type secret_text'], 'regressed'],
-  ['a bypass for one place, and later for a country', admin(everyone('bypass', 1, { include: IP })), admin(everyone('bypass', 1, { include: [{ geo: { country_code: 'XX' } }] })), 'access-coverage', ['deviation|high|access-coverage|admin'], 'regressed'],
+  ['a record that became MX, and later CNAME', { '/provider/dns/api/type': 'MX' }, { '/provider/dns/api/type': 'CNAME' }, 'dns-exposure', ['deviation|medium|dns-exposure|api'], 'unknown'],
+  ['a method that became PUT, and later DELETE', { '/provider/api/create-project/method': 'PUT' }, { '/provider/api/create-project/method': 'DELETE' }, 'api-inventory', ['deviation|medium|api-inventory|create-project'], 'unknown'],
+  ['one secret, and later three', { '/worker/others': [{ type: 'secret_text', count: 1 }] }, { '/worker/others': [{ type: 'secret_text', count: 3 }] }, 'binding-drift', ['deviation|medium|binding-drift|api-worker|type secret_text'], 'unknown'],
+  ['a bypass for one place, and later for a country', admin(everyone('bypass', 1, { include: IP })), admin(everyone('bypass', 1, { include: [{ geo: { country_code: 'XX' } }] })), 'access-coverage', ['deviation|high|access-coverage|admin'], 'unknown'],
   ['an advisory that got worse', { '/dependencies/packages/0/version': '1.4.1', '/baseline/advisories/0/severity': 'low' }, { '/dependencies/packages/0/version': '1.4.1', '/baseline/advisories/0/severity': 'critical' }, 'dependency-advisory', ['deviation|critical|dependency-advisory|api-worker|SYN-2026-0001'], 'unknown'],
+  ['everyone who logs in, and later without a login', admin(everyone('allow', 1)), admin(everyone('non_identity', 1)), 'access-coverage', ['deviation|critical|access-coverage|admin'], 'unknown'],
+  ['a bypass, and later also a policy that cannot be read', admin(PLACE), admin(PLACE, everyone('perhaps', 2)), 'access-coverage', ['deviation|high|access-coverage|admin'], 'regressed'],
+  ['a bypass, and later also a kind that is not known', admin(PLACE), admin(PLACE, everyone('allow', 2, { include: NEW })), 'access-coverage', ['deviation|high|access-coverage|admin'], 'regressed'],
+  ['a bypass that also asks for a token, and later does not', admin({ ...PLACE, require: TOKEN }), admin(PLACE), 'access-coverage', ['deviation|high|access-coverage|admin'], 'unknown'],
+  ['a bypass for one place and one country, and later for either', admin(everyone('bypass', 1, { include: IP, require: GEO })), admin(everyone('bypass', 1, { include: [...IP, ...GEO] })), 'access-coverage', ['deviation|high|access-coverage|admin'], 'unknown'],
+  ['a binding that leads elsewhere, and later to a third place', drifted('ref_one-assigned-resource'), drifted('ref_two-assigned-resource'), 'binding-drift', ['deviation|high|binding-drift|api-worker|DB'], 'unknown'],
+  ['a binding that still leads to the same other place', drifted('ref_one-assigned-resource'), drifted('ref_one-assigned-resource'), 'binding-drift', ['accepted|high|binding-drift|api-worker|DB'], 'unchanged'],
+  ['a bypass, and later also Service Auth with a token', admin(PLACE), admin(PLACE, everyone('non_identity', 2, { include: TOKEN })), 'access-coverage', ['accepted|high|access-coverage|admin'], 'unchanged'],
+  ['the same bypass in another order', admin(PLACE, everyone('bypass', 2, { include: GEO })), admin(everyone('bypass', 1, { include: GEO }), { ...PLACE, precedence: 2 }), 'access-coverage', ['accepted|high|access-coverage|admin'], 'unchanged'],
   ['the same as before', { '/provider/dns/api/type': 'MX' }, { '/provider/dns/api/type': 'MX' }, 'dns-exposure', ['accepted|medium|dns-exposure|api'], 'unchanged'],
 ] as [string, Case['change'], Case['change'], RuleId, string[], string][]) {
   test(`an exception covers what was accepted: ${name}`, async () => {
@@ -558,4 +593,10 @@ for (const [name, accepted, later, rule, want, verdict] of [
 test('an answer of worker.inspect without its count of other bindings is not taken', async () => {
   const s = setup(), worker = s.worker(), { others: _others, ...data } = worker.data as JsonObject;
   refuses(() => s.posture.capture({ workers: [{ ...worker, data }] }), 'INVALID');
+});
+
+test('packages of one Worker say nothing about another', async () => {
+  const s = setup(), input = await s.readings();
+  const elsewhere = { ...input, dependencies: input.dependencies!.map((d) => ({ ...d, target: s.ref('www') })) };
+  assert.deepEqual(linesOf(dataOf(await s.assess(s.posture.capture(elsewhere))), s.names), ['missing-evidence|not-rated|dependency-advisory|api-worker']);
 });

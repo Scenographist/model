@@ -1,7 +1,7 @@
 [
  {
   "operation": "posture.assess/default",
-  "digest": "fefca46c3b89321cc4c39c2df50f4776ab7abaeccbcc66c5f17f63ed449a839a",
+  "digest": "40fcec242e0070945e63372815009e07c33c5381feeb20fd159f4c8231f92fc3",
   "risk": {
    "development": "L",
    "preview": "L",
@@ -11,7 +11,7 @@
  },
  {
   "operation": "posture.compare/default",
-  "digest": "2eeaa9635029bea45701f2f88349b5c56ec1f3d5beb15f0a19a68a061bee9f81",
+  "digest": "94fe05e26d5cfdcd6f2e67ddd779736cff2e4c5c9fd3b2cb058773256ee5cc04",
   "risk": {
    "development": "L",
    "preview": "L",

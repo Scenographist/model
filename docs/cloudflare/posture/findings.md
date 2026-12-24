@@ -39,7 +39,8 @@ documents, so a caller can name one but cannot send one.
 
 ## Rules
 
-`tls-mode` and `tls-minimum` are version 1. All others are version 2.
+`tls-mode` and `tls-minimum` are version 1, `dns-exposure`, `api-inventory` and
+`grant-excess` version 2, and the other four version 3.
 
 | Rule | Finds | Severity |
 | --- | --- | --- |
@@ -47,7 +48,7 @@ documents, so a caller can name one but cannot send one.
 | `tls-minimum` | A lowest TLS version below the approved one | High |
 | `dns-exposure` | An assigned record that is missing, not approved, of another type, or not proxied | High if an address is not proxied, otherwise medium. Low for other records nobody approved |
 | `waf-phase` | An expected phase with no ruleset, no active rule, or a rule that skips it for every request. A managed ruleset that overrides switch off, or set to log only, is not active | High |
-| `access-coverage` | A missing application, or a policy that lets everyone in or bypasses the login | Critical, or high for a bypass that is limited |
+| `access-coverage` | A missing application, one that is only a bookmark, a policy that lets everyone in, a bypass, or Service Auth that asks for no token or certificate | Critical, or high if limited to a place or another kind |
 | `api-inventory` | An operation that is missing, not approved, or has another HTTP method | Medium, or low if not approved |
 | `grant-excess` | A verified permission that is not approved, or reaches further than approved | Critical if a reading credential can write, high for other write permissions, otherwise medium |
 | `binding-drift` | A binding that differs from the configuration, or leads to a resource that is not assigned here. Undeclared secrets count by type, without names | Critical if both, medium if only undeclared, otherwise high |
@@ -74,9 +75,14 @@ Coverage assumptions:
   medium confidence at most.
 - A skip rule in an earlier firewall phase can switch off a later one. That is a
   deviation when it surely runs for every request, and otherwise unknown.
+- A skip for some requests may cover any share of them. If the baseline says
+  `reach: all`, the phase is then unknown. With `reach: any` some protection is
+  enough, so such a skip is not reported. A person who accepts a narrow skip in
+  a managed phase has to choose `any` in the baseline.
 - If overrides change single rules or categories of a managed ruleset, the phase is
   unknown, unless another rule protects it. #90 does not show which ones they
-  change. The same holds for a ruleset of the project that another one runs.
+  change. A ruleset that Cloudflare does not manage is not read when another one
+  runs it. It may hold a skip, so what follows it is unknown too.
 - Access decides Bypass and Service Auth policies first, so a policy that denies
   cannot stop them. A policy without a precedence can be anywhere among the rest.
 - Access shows which kinds of condition a policy has, and not their values. A
@@ -106,9 +112,13 @@ becomes `flexible`, the finding is a deviation again with `does-not-cover`. A ne
 rule version ends all exceptions for the old one.
 
 Conditions hold the value where it can change for the worse: the TLS mode, the
-type of a record, the method of an operation, the kinds in a bypass, the number
-of undeclared secrets and the severity of an advisory. They do not hold what #90
-hides, such as where a record points or which addresses a bypass is for.
+type of a record, the method of an operation, the number of undeclared secrets and
+the severity of an advisory. `policies-…` stands for the kinds in the policies that
+were found, and `to-…` for the resource that a binding leads to, so any change of
+these needs a new exception. What could not be read next to a found policy is a
+condition too. Conditions do not hold what #90 hides, such as where a record points
+or which addresses a bypass is for, and not which resource a binding leads to
+outside this project.
 
 To review one:
 
@@ -135,8 +145,8 @@ where `change.plan` cannot help, such as for a phase without a ruleset.
 | --- | --- |
 | `fixed` | At least one deviation is gone, seen in a newer reading. Nothing is open, new or unseen |
 | `unchanged` | A deviation is still there (`unresolved`), or there was none |
-| `regressed` | A deviation is new (`introduced`), or an old one has `worsened` |
-| `unknown` | Evidence is missing before or after, nothing was read again, or the rule version or baseline differs |
+| `regressed` | A deviation is new (`introduced`), or an old one has `worsened`: a higher severity, or something on top |
+| `unknown` | Evidence is missing before or after, nothing was read again, the rule version or baseline differs, or there is another gap of the same severity instead (`different-gap`) |
 
 The worst news decides, in the order `regressed`, `unknown`, `unchanged`,
 `fixed`. Every row stays in `changes`, so one fix cannot hide what is open.
@@ -154,8 +164,16 @@ readings.
 
 | Labels | Rules | Cases | Clean | TP | FP | FN | Critical found | Recall | False positives |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `author` | Current | 145 | 43 | 82 | 0 | 0 | 26 of 26 | 100% | 0 of 43 clean cases |
+| `author` | Current | 145 | 42 | 82 | 0 | 0 | 26 of 26 | 100% | 0 of 42 clean cases |
 | `session-6` | Version 1 | 145 | 43 | 64 | 16 | 18 | **20 of 26** | **78%** | 0 of 43 clean cases |
+
+Session 6 then had another model agent write 120 new cases for version 2, which had
+seen only this document's rules, `world.json` and 12 cases without labels. The
+[cases, labels and score](https://github.com/Scenographist/model/tree/cf/scorecard/contracts/cloudflare/verification/scorecard/evaluations/posture-findings-2)
+are on the branch `cf/scorecard`. 117 ran. All 32 critical cases were found, recall was
+**92.4%** (73 of 79), 5 findings were wrong, and none of 35 clean cases was flagged. The
+agent named resources, times and binding states that do not exist here, because
+this document did not list them. It does now. That set is used up as well.
 
 **The target of #62 is not met.** It asks for all critical cases and 95% recall
 against independent labels. **The current rules have no independent score.**
@@ -192,9 +210,10 @@ these causes:
 Apart from the zone, no rule was changed for any of these. A person has to decide
 the open ones.
 
-Version 2 came from a review of the code, not from these labels. It also changed the
+Versions 2 and 3 came from reviews of the code. One change of version 3, about skips
+for some requests, also answers a difference in the new cases. They also changed the
 corpus: a skip rule in a case now says what it skips, as the provider requires, two
-exceptions name version 2, and six labels of the author follow the new rules.
+exceptions name version 2, and eight labels of the author follow the new rules.
 
 ### Label the cases independently
 
@@ -221,6 +240,17 @@ exceptions name version 2, and six labels of the author follow the new rules.
 
    Where a whole reading is missing, the resource is `project` for grants, and for
    packages, without a subject.
+   What a case can use:
+
+   - The clock stands at `2026-01-01T00:00:00.000Z`. An exception approved later than
+     that is not valid yet.
+   - Assigned names are `www`, `api`, `mail`, `old` (records), `custom-rules`,
+     `rate-limit`, `managed-rules` (rulesets), `admin`, `ops`, `docs` (applications),
+     `create-project`, `list-projects`, `legacy` (operations), `api-worker`, `site`
+     and `main`. Of these, `old` and `legacy` are assigned and not approved. Another
+     name in `otherDns`, `otherApi` or `otherRulesets` is a stranger's.
+   - A binding has the `state` `matched`, `drifted`, `undeclared`, `absent` or
+     `unknown`, and the `targetState` `assigned`, `not-assigned`, `unknown` or `none`.
 3. Run `UPDATE_EXAMPLES=1 npm test -- tests/cloudflare/posture/findings/examples.test.ts`, then the
    tests of this folder. They hold every set of labels to the thresholds, except
    those that `corpus.test.ts` lists for version 1, with their score.

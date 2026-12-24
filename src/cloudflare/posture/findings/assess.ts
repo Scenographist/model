@@ -164,8 +164,11 @@ export function compare(before: Assessment, after: Assessment, ruleRef: string):
       if (y.outcome === 'pass') return x.outcome === 'deviation' ? ['fixed'] : ['unchanged'];
       if (x.outcome === 'pass') return ['regressed', 'introduced'];
       const step = SEVERITIES.indexOf(y.severity!) - SEVERITIES.indexOf(x.severity!);
-      const worse = step < 0 || (step === 0 && y.conditions.some((c) => !x.conditions.includes(c)));
-      return worse ? ['regressed', 'worsened'] : ['unchanged', 'unresolved'];
+      if (step < 0) return ['regressed', 'worsened'];
+      const [more, less] = [y.conditions.some((c) => !x.conditions.includes(c)), x.conditions.some((c) => !y.conditions.includes(c))];
+      if (step > 0 || !more) return ['unchanged', 'unresolved'];
+      // One gap instead of another that is rated the same: whether it is better or worse is for a person to say.
+      return less ? ['unknown', 'different-gap'] : ['regressed', 'worsened'];
     })();
     if (x?.outcome === 'pass' && y?.outcome === 'pass' && verdict[0] === 'unchanged') { passed += 1; continue; }
     changes.push({ targetRef, ...(subject === null ? {} : { subject }), verdict: verdict[0], reasons: verdict.slice(1), before: b.checks.get(key)?.outcome ?? 'not-there', after: a.checks.get(key)?.outcome ?? 'not-there' });

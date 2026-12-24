@@ -169,8 +169,8 @@
   "requestId": "00000000-0000-4000-8000-0000000000aa",
   "status": "partial",
   "data": {
-   "assessmentRef": "ref_80b28df215353c3355118b6f34ad4dc57b0f7fb1",
-   "snapshotRef": "ref_4c37eaa3a43d1dae207559cce1ad1231caacd48e",
+   "assessmentRef": "ref_23c7c8790e1d7943767b767abc22c2e1ea59b9e3",
+   "snapshotRef": "ref_bae17a0ddd9db985be672e107686d03fd63b8115",
    "baselineRef": "ref_3071832405e841b5d07d61d5cccbb43a3ccf3337",
    "summary": [
     {
@@ -201,18 +201,18 @@
      "accepted": 1
     },
     {
-     "ruleRef": "ref_rule-waf-phase-v2",
+     "ruleRef": "ref_rule-waf-phase-v3",
      "ruleId": "waf-phase",
-     "ruleVersion": 2,
+     "ruleVersion": 3,
      "passed": 3,
      "deviations": 0,
      "missing": 0,
      "accepted": 0
     },
     {
-     "ruleRef": "ref_rule-access-coverage-v2",
+     "ruleRef": "ref_rule-access-coverage-v3",
      "ruleId": "access-coverage",
-     "ruleVersion": 2,
+     "ruleVersion": 3,
      "passed": 3,
      "deviations": 0,
      "missing": 0,
@@ -237,18 +237,18 @@
      "accepted": 0
     },
     {
-     "ruleRef": "ref_rule-binding-drift-v2",
+     "ruleRef": "ref_rule-binding-drift-v3",
      "ruleId": "binding-drift",
-     "ruleVersion": 2,
+     "ruleVersion": 3,
      "passed": 3,
      "deviations": 0,
      "missing": 0,
      "accepted": 0
     },
     {
-     "ruleRef": "ref_rule-dependency-advisory-v2",
+     "ruleRef": "ref_rule-dependency-advisory-v3",
      "ruleId": "dependency-advisory",
-     "ruleVersion": 2,
+     "ruleVersion": 3,
      "passed": 2,
      "deviations": 0,
      "missing": 0,

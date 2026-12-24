@@ -57,7 +57,7 @@ test('a weak setting is found, stays open while it cannot be read, and is fixed 
     const d = dataOf<{ verdict: string; changes: { verdict: string; after: string }[] }>(await w.ask(posture, 'posture.compare', { target: project, beforeRef, afterRef, ruleRef: ruleRefOf(RULES[0]!) }));
     return [d.verdict, d.changes.map((c) => c.after)];
   };
-  const found = (r: Result): string[] => dataOf(r).findings.map((f) => [f.ruleId, f.classification, ...f.conditions].join(' ')).sort();
+  const found = (r: Result): string[] => dataOf(r).findings.map((f) => [f.ruleId, f.classification, ...f.conditions.filter((c) => !c.startsWith('policies-'))].join(' ')).sort();
 
   const first = await assess();
   assert.deepEqual(found(first), FOUND);

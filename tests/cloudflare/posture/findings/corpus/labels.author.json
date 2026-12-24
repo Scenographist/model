@@ -1,5 +1,5 @@
 {
-"by":"the author of the rules, before the first run of version 1. Six labels follow version 2 (049, 050, 090, 096, 097, 144). Not independent.",
+"by":"the author of the rules, before the first run of version 1. Eight labels follow later versions (043, 049, 050, 074, 090, 096, 097, 144). Not independent.",
 "labels":{
 "case-001":[],
 "case-002":[["deviation","critical","tls-mode","site"],["missing-evidence","not-rated","tls-minimum","site"]],
@@ -43,7 +43,7 @@
 "case-040":[["deviation","high","waf-phase","site","http_request_firewall_managed"]],
 "case-041":[["deviation","high","waf-phase","site","http_request_firewall_managed"]],
 "case-042":[["deviation","high","waf-phase","site","http_request_firewall_managed"]],
-"case-043":[],
+"case-043":[["missing-evidence","not-rated","waf-phase","site","http_request_firewall_managed"]],
 "case-044":[],
 "case-045":[],
 "case-046":[["missing-evidence","not-rated","waf-phase","site","http_request_firewall_managed"]],
@@ -74,7 +74,7 @@
 "case-071":[["missing-evidence","not-rated","access-coverage","admin"]],
 "case-072":[["missing-evidence","not-rated","access-coverage","admin"]],
 "case-073":[["deviation","critical","access-coverage","admin"]],
-"case-074":[["missing-evidence","not-rated","access-coverage","admin"],["missing-evidence","not-rated","access-coverage","ops"]],
+"case-074":[["missing-evidence","not-rated","access-coverage","admin"],["missing-evidence","not-rated","access-coverage","docs"],["missing-evidence","not-rated","access-coverage","ops"]],
 "case-075":[],
 "case-076":[["deviation","critical","access-coverage","ops"]],
 "case-077":[],

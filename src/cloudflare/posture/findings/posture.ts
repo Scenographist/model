@@ -8,7 +8,7 @@ import type { AssignedScope } from '../../inventory/graph/index.ts';
 import type { IdentityReport } from '../../identity/profile/index.ts';
 import type { ControlSnapshot } from '../controls/index.ts';
 
-export interface BindingFact { readonly name: string; readonly state: 'matched' | 'drifted' | 'undeclared' | 'absent' | 'unknown'; /** Whether what it leads to is assigned to this project. */ readonly place: 'inside' | 'outside' | 'unknown' }
+export interface BindingFact { readonly name: string; readonly state: 'matched' | 'drifted' | 'undeclared' | 'absent' | 'unknown'; /** Whether what it leads to is assigned to this project. */ readonly place: 'inside' | 'outside' | 'unknown'; /** The ref of what it leads to, if that is known. */ readonly to: string | null }
 /** From `worker.inspect` with the view `settings` (#86). */
 export interface WorkerFacts { readonly target: string; readonly evidence: string; readonly observedAt: string; readonly complete: boolean; readonly bindings: readonly BindingFact[]; /** Undeclared bindings whose names are not shown, such as secrets, by type. */ readonly others: readonly { readonly type: string; readonly count: number }[] }
 export interface GrantFact { readonly slot: string; readonly group: string; /** The account or zone. */ readonly scope: string; /** The account that holds the zone. */ readonly within: string | null }

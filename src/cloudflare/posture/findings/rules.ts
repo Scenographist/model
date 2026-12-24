@@ -4,6 +4,8 @@
 // "Pass" needs evidence. Whatever was not read, or not readable, is unknown.
 // Any change of what a rule decides needs a new version, because a fix counts
 // only when the same version saw the problem and saw it gone.
+import { digestJson } from '../../../core/digest.ts';
+import type { Json } from '../../../core/json-schema.ts';
 import type { Control, ControlSnapshot, View } from '../controls/index.ts';
 import { type Baseline, isBefore, type RuleId, type Severity, versionNumbers } from './contract.ts';
 import type { Posture } from './posture.ts';
@@ -45,7 +47,7 @@ export const ruleRefOf = (r: Pick<Rule, 'id' | 'version'>): string => `ref_rule-
 
 type Seen = Pick<Check, 'evidence' | 'observedAt'>;
 const base = { subject: null, conditions: [], reasons: [], severity: null } as const;
-const pass = (rule: RuleId, target: string, seen: Seen, subject: string | null = null): Check => ({ ...base, rule, target, subject, outcome: 'pass', coverage: 'complete', ...seen });
+const pass = (rule: RuleId, target: string, seen: Seen, subject: string | null = null, whole = true): Check => ({ ...base, rule, target, subject, outcome: 'pass', coverage: whole ? 'complete' : 'partial', ...seen });
 const unknown = (rule: RuleId, target: string, reasons: readonly string[], seen: Seen, subject: string | null = null): Check =>
   ({ ...base, rule, target, subject, outcome: 'unknown', reasons: [...new Set(reasons)].sort(), coverage: 'none', ...seen });
 const deviation = (rule: RuleId, target: string, severity: Severity, conditions: readonly string[], seen: Seen, { subject = null, whole = true }: { readonly subject?: string | null; readonly whole?: boolean } = {}): Check =>
@@ -54,6 +56,9 @@ const nowhere: Seen = { evidence: [], observedAt: null };
 const notCaptured = (rule: RuleId, target: string, subject: string | null = null): Check => unknown(rule, target, ['not-captured'], nowhere, subject);
 const only = (checks: readonly Check[]): Judged => ({ checks, extents: [], notes: [] });
 const word = (value: unknown): string => String(value).toLowerCase().replaceAll(/[^a-z0-9]+/g, '-');
+
+/** A mark for something with several parts, so that any change of it is another condition. */
+const mark = (name: string, of: Json): string => `${name}-${/([0-9a-f]{12})[0-9a-f]*$/.exec(digestJson(of))![1]}`;
 
 const snapshotsOf = (p: Posture, view: View): readonly ControlSnapshot[] => p.controls.filter((s) => s.view === view);
 const seenIn = (s: ControlSnapshot): Seen => ({ evidence: [s.ref], observedAt: s.observedAt });
@@ -110,18 +115,21 @@ const ORDER: readonly string[] = ['http_request_firewall_custom', 'http_ratelimi
 const ACTIVE: ReadonlySet<string> = new Set(['block', 'challenge', 'js_challenge', 'managed_challenge']);
 /** A rule that surely runs for every request. */
 const always = (r: Control): boolean => r['enabled'] === 'yes' && r['matches'] === 'all';
-/** Whether a rule may run for every request. A rule for some of them takes nothing away from the rest. */
-const mayRun = (r: Control): boolean => r['enabled'] !== 'no' && r['matches'] !== 'none' && r['matches'] !== 'some';
+/**
+ * Whether a rule can take away what the baseline expects. An expression with fields may match any share of the
+ * requests, and which is not known. So it counts where all of them should be protected, and not where some are enough.
+ */
+const mayRun = (r: Control, reach: string): boolean => r['enabled'] !== 'no' && r['matches'] !== 'none' && (r['matches'] !== 'some' || reach === 'all');
 const skipsOf = (r: Control): readonly string[] | null => (r['skips'] as readonly string[] | undefined) ?? null;
 const rulesOf = (s: ControlSnapshot, phase: string): readonly Control[] => s.controls.filter((c) => c.type === 'waf-rule' && c['phase'] === phase);
 /** What rules of earlier phases do to this one: skip it for sure, or leave these doubts. */
-function skippedBefore(s: ControlSnapshot, phase: string): 'skipped' | readonly string[] {
+function skippedBefore(s: ControlSnapshot, phase: string, reach: string): 'skipped' | readonly string[] {
   const doubts = new Set<string>();
   // Once something could not be read, or an earlier phase may itself be skipped, nothing after it is sure to run.
   let sure = true;
   for (const earlier of ORDER.slice(0, ORDER.indexOf(phase))) {
     if (s.controls.some((c) => c.type === 'waf-phase' && c['phase'] === earlier && c.state === 'unknown')) { doubts.add('earlier-phase-not-visible'); sure = false; }
-    for (const r of rulesOf(s, earlier).filter(mayRun)) {
+    for (const r of rulesOf(s, earlier).filter((x) => mayRun(x, reach))) {
       const action = r['action'] as string, skips = skipsOf(r);
       if (action === 'skip' && skips) {
         if (skips.includes(phase) && always(r) && sure) return 'skipped';
@@ -142,7 +150,7 @@ const wafPhase: Rule['judge'] = (p, b) => only(b.waf.map(({ target, phase, reach
   const gap = (...conditions: readonly string[]): Check => deviation('waf-phase', target, 'high', conditions, seen, { subject: phase, whole });
   if (entry.state === 'absent') return gap('phase-absent');
   if (entry.state !== 'observed') return unknown('waf-phase', target, why(entry), seen, phase);
-  const above = skippedBefore(s, phase);
+  const above = skippedBefore(s, phase, reach);
   if (above === 'skipped') return gap('skipped-by-earlier-phase');
   // `hiding` doubts are about rules that may switch off what comes after them. The others are about one rule only.
   const hiding = new Set<string>(), doubts = new Set<string>(), weak = new Set<string>();
@@ -152,37 +160,43 @@ const wafPhase: Rule['judge'] = (p, b) => only(b.waf.map(({ target, phase, reach
     if (r['enabled'] === 'no' || matches === 'none') continue;
     if (action === 'skip') {
       const skips = skipsOf(r), rest = !skips || skips.includes('rest-of-phase') || skips.includes(phase);
-      if (!mayRun(r) || !(rest || skips.includes('named-rules'))) continue;
+      if (!mayRun(r, reach) || !(rest || skips.includes('named-rules'))) continue;
       // Whatever comes after a skip for everything does not run.
       if (skips && rest && always(r)) return hiding.size || doubts.size ? open() : gap('everything-skipped', ...weak);
-      hiding.add(rest ? 'rule-not-readable' : 'rules-may-be-skipped');
+      hiding.add(!rest ? 'rules-may-be-skipped' : skips && matches === 'some' ? 'skipped-for-some-requests' : 'rule-not-readable');
       continue;
     }
     if (action === 'log') { weak.add('only-logging'); continue; }
     if (action === 'rewrite' || action === 'score') continue;
     if (action === 'execute') {
       const overrides = r['overrides'];
-      if (parent === 'unknown') { doubts.add('parent-policy-not-visible'); continue; }
-      // Which rules another ruleset of the project holds is not read. It may hold none.
-      if (parent !== 'managed') { doubts.add('parent-rules-not-read'); continue; }
+      // Which rules another ruleset holds is not read, unless Cloudflare manages it. It may hold none, or one that skips.
+      if (parent !== 'managed') { (mayRun(r, reach) ? hiding : doubts).add(parent === 'unknown' ? 'parent-policy-not-visible' : 'parent-rules-not-read'); continue; }
       if (overrides === 'off') { weak.add('parent-switched-off'); continue; }
       if (overrides === 'log-only') { weak.add('only-logging'); continue; }
       if (overrides !== 'none') { doubts.add(overrides === 'changed' ? 'parent-changed-by-overrides' : 'rule-not-readable'); continue; }
     } else if (!ACTIVE.has(action)) { hiding.add('rule-not-readable'); continue; }
     if (r['enabled'] !== 'yes' || matches === 'unknown') { hiding.add('rule-not-readable'); continue; }
     if (reach === 'all' && matches !== 'all') { weak.add('protection-not-general'); continue; }
-    return hiding.size || above.length ? open() : pass('waf-phase', target, seen, phase);
+    return hiding.size || above.length ? open() : pass('waf-phase', target, seen, phase, whole);
   }
   return hiding.size || doubts.size ? open() : gap('no-active-rule', ...weak);
 }));
 
+/** What Service Auth can ask for that a stranger does not have. */
+const CREDENTIALS: ReadonlySet<string> = new Set(['service_token', 'any_valid_service_token', 'certificate', 'common_name']);
+/** What says only where a request comes from. */
+const PLACES: ReadonlySet<string> = new Set(['ip', 'ip_list', 'geo']);
+const shapeOf = (c: Control): Json => ['decision', 'admits', 'requires', 'excludes'].map((k) => c[k] as Json);
 const accessCoverage: Rule['judge'] = (p, b) => only(b.access.map(({ target, public: open }) => {
   const f = controlOf(p, 'access', target, 'access-app');
   if (!f) return notCaptured('access-coverage', target);
   const seen = seenIn(f.s);
-  if (open) return pass('access-coverage', target, seen);
+  if (open) return f.c.state === 'unknown' ? unknown('access-coverage', target, why(f.c), seen) : pass('access-coverage', target, seen);
   if (f.c.state === 'absent') return deviation('access-coverage', target, 'critical', ['application-absent'], seen);
   const whole = f.c['policyCoverage'] === 'complete';
+  // Its policies say who sees the link. They do not protect where it leads.
+  if (f.c['appType'] === 'bookmark') return deviation('access-coverage', target, 'critical', ['only-a-bookmark'], seen);
   const policies = f.s.controls.filter((c) => c.type === 'access-policy' && c.target === target).sort((x, y) => (x['position'] as number) - (y['position'] as number));
   const list = (c: Control, key: string): readonly string[] => c[key] as readonly string[];
   const among = (all: readonly string[], ...allowed: readonly string[]): boolean => all.every((k) => allowed.includes(k));
@@ -198,22 +212,30 @@ const accessCoverage: Rule['judge'] = (p, b) => only(b.access.map(({ target, pub
   const walls = readable.filter((c) => c['decision'] === 'deny' && reach(c) === 'everyone' && !list(c, 'excludes').length);
   /** Two with the same precedence, or one without any: then nobody knows which one comes first. */
   const tied = (x: Control, y: Control): boolean => [x, y].some((c) => c.reasons.includes('precedence-missing')) || [x, y].every((c) => c.reasons.includes('order-ambiguous'));
+  const shapes: Json[] = [];
   for (const c of readable) {
     const decision = c['decision'], to = reach(c);
     if (decision === 'deny' || to === 'nobody') continue;
     if (to === 'not-known') doubts.add('audience-not-known');
+    // Bypass and Service Auth are decided before allow and deny, so no policy that denies can stop them.
     if (decision === 'bypass') {
       const kinds = list(c, 'admits').includes('everyone') ? list(c, 'requires') : list(c, 'admits');
       for (const k of to === 'everyone' ? ['everyone'] : kinds.filter((x) => x !== 'everyone')) found.add(`bypass-for-${word(k)}`);
+      shapes.push(shapeOf(c));
+    } else if (decision === 'non_identity') {
+      // Service Auth asks for no login. Without a token or certificate it asks for nothing that a stranger cannot have.
+      const [admits, requires] = [list(c, 'admits'), list(c, 'requires')];
+      const bare = requires.some((k) => CREDENTIALS.has(k)) ? [] : (admits.includes('everyone') ? requires : admits).filter((k) => PLACES.has(k));
+      if (to === 'everyone') found.add('open-without-login');
+      else for (const k of bare) found.add(`no-login-for-${word(k)}`);
+      if (to === 'everyone' || bare.length) shapes.push(shapeOf(c));
     } else if (to === 'everyone') {
-      // Bypass and Service Auth are decided before allow and deny, so no policy that denies can stop them.
-      if (decision === 'non_identity') found.add('open-to-everyone');
-      else if (walls.some((w) => !tied(w, c) && (w['position'] as number) < (c['position'] as number))) continue;
+      if (walls.some((w) => !tied(w, c) && (w['position'] as number) < (c['position'] as number))) continue;
       else if (walls.some((w) => tied(w, c))) doubts.add('order-ambiguous');
-      else found.add('open-to-everyone');
+      else { found.add('open-to-everyone'); shapes.push(shapeOf(c)); }
     }
   }
-  if (found.size) return deviation('access-coverage', target, found.has('bypass-for-everyone') || found.has('open-to-everyone') ? 'critical' : 'high', [...found], seen, { whole: whole && !doubts.size });
+  if (found.size) return deviation('access-coverage', target, ['bypass-for-everyone', 'open-to-everyone', 'open-without-login'].some((x) => found.has(x)) ? 'critical' : 'high', [...found, mark('policies', shapes.map((x) => digestJson(x)).sort()), ...doubts], seen, { whole: whole && !doubts.size });
   return doubts.size ? unknown('access-coverage', target, [...doubts], seen) : pass('access-coverage', target, seen);
 }));
 
@@ -265,9 +287,10 @@ const bindingDrift: Rule['judge'] = (p, b) => {
     const seen: Seen = { evidence: [w.evidence], observedAt: w.observedAt };
     extents.push({ rule: 'binding-drift', target, complete: w.complete, observedAt: w.observedAt });
     if (!w.complete) checks.push(unknown('binding-drift', target, ['bindings-incomplete'], seen));
-    for (const { name, state, place } of w.bindings) {
+    for (const { name, state, place, to } of w.bindings) {
       const outside = place === 'outside';
       const found = [...(state === 'drifted' || state === 'undeclared' || state === 'absent' ? [`binding-${state}`] : []), ...(outside ? ['binds-outside-scope'] : [])];
+      if (found.length && to !== null) found.push(mark('to', to));
       if (found.length) checks.push(deviation('binding-drift', target, outside && state !== 'matched' ? 'critical' : state === 'undeclared' ? 'medium' : 'high', found, seen, { subject: name, whole: w.complete }));
       else checks.push(state === 'unknown' || place === 'unknown' ? unknown('binding-drift', target, [state === 'unknown' ? 'binding-not-readable' : 'target-not-visible'], seen, name) : pass('binding-drift', target, seen, name));
     }
@@ -282,6 +305,8 @@ const dependencyAdvisory: Rule['judge'] = (p, b) => {
   const reviewed = b.advisories.filter((a) => a.reviewedIn !== null);
   const notes = reviewed.length < b.advisories.length ? ['unreviewed-advisory-ignored'] : [];
   if (!p.dependencies.length) return { checks: reviewed.length ? [notCaptured('dependency-advisory', p.projectRef)] : [], extents, notes };
+  // The baseline expects these Workers, so their packages are missing if nobody handed them over.
+  if (reviewed.length) for (const w of b.bindings) if (!p.dependencies.some((d) => d.target === w)) checks.push(notCaptured('dependency-advisory', w));
   for (const d of p.dependencies) {
     const seen: Seen = { evidence: [d.evidence], observedAt: d.observedAt };
     for (const a of reviewed) {
@@ -311,11 +336,11 @@ export const RULES: readonly Rule[] = Object.freeze([
     step: 'Find out who made the record. Then plan the approved state, or have the baseline reviewed.', plan: (seen) => (seen.includes('record-not-approved') ? null : { action: seen.includes('record-absent') ? 'create' : 'update', kind: 'dns.record', onTarget: true }), verify: inspect('dns'), judge: dnsExposure,
   },
   {
-    id: 'waf-phase', version: 2, title: 'Each expected firewall phase has an active rule that is not skipped', impact: 'Requests that the firewall should stop can reach the application.',
+    id: 'waf-phase', version: 3, title: 'Each expected firewall phase has an active rule that is not skipped', impact: 'Requests that the firewall should stop can reach the application.',
     step: 'Plan the missing rule, or a change of the rule that skips it. If the phase has no ruleset, a person has to create it in the dashboard.', plan: (seen) => (seen.includes('phase-absent') ? null : { action: ['everything-skipped', 'skipped-by-earlier-phase', 'parent-switched-off'].some((x) => seen.includes(x)) ? 'update' : 'create', kind: 'waf.rule', onTarget: false }), verify: inspect('waf'), judge: wafPhase,
   },
   {
-    id: 'access-coverage', version: 2, title: 'Each protected application exists, and no policy lets everyone in', impact: 'People without a login can reach a protected application.',
+    id: 'access-coverage', version: 3, title: 'Each protected application exists, and no policy lets everyone in', impact: 'People without a login can reach a protected application.',
     step: 'Plan the approved policy. If the application is missing, a person has to create it in the dashboard.', plan: (seen) => (seen.includes('application-absent') ? null : { action: 'update', kind: 'access.policy', onTarget: false }), verify: inspect('access'), judge: accessCoverage,
   },
   {
@@ -327,11 +352,11 @@ export const RULES: readonly Rule[] = Object.freeze([
     step: 'Issue a credential with the approved groups and scopes, switch to it, and revoke the old one. A person does this.', plan: () => null, verify: 'Verify the grants again, run identity.inspect with the view permissions, capture, assess with the same baseline, and compare.', judge: grantExcess,
   },
   {
-    id: 'binding-drift', version: 2, title: 'The bindings of a Worker are the ones in its configuration', impact: 'The Worker reads or changes other data than the reviewed release says.',
+    id: 'binding-drift', version: 3, title: 'The bindings of a Worker are the ones in its configuration', impact: 'The Worker reads or changes other data than the reviewed release says.',
     step: 'Deploy the reviewed configuration again, or review the change. Plan it as settings of the Worker.', plan: () => ({ action: 'configure', kind: 'worker.settings', onTarget: true }), verify: 'Run worker.inspect with the view settings again, capture, assess with the same baseline, and compare.', judge: bindingDrift,
   },
   {
-    id: 'dependency-advisory', version: 2, title: 'No release holds a package version with a reviewed advisory', impact: 'The release holds a version with a known weakness. Whether it can be reached was not checked.',
+    id: 'dependency-advisory', version: 3, title: 'No release holds a package version with a reviewed advisory', impact: 'The release holds a version with a known weakness. Whether it can be reached was not checked.',
     step: 'Update the package in the product repository, review and release it. A person does this.', plan: () => null, verify: 'Read the lockfile of the new release, capture, assess with the same baseline, and compare.', judge: dependencyAdvisory,
   },
 ] satisfies readonly Rule[]);

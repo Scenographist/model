@@ -49,7 +49,7 @@ export function createPosture({ session, controls, baselines, exceptions = () =>
   };
 
   function workerFacts(scope: AssignedScope, r: Result): WorkerFacts {
-    const data = r.data as { resource?: { ref?: string; environment?: string }; cronState?: string; bindings?: readonly { name: string; state: BindingFact['state']; targetState: string }[]; others?: readonly { readonly type: string; readonly count: number }[] } | undefined;
+    const data = r.data as { resource?: { ref?: string; environment?: string }; cronState?: string; bindings?: readonly { name: string; target?: string; state: BindingFact['state']; targetState: string }[]; others?: readonly { readonly type: string; readonly count: number }[] } | undefined;
     if ((r.status !== 'ok' && r.status !== 'partial') || !data?.resource?.ref || !data.bindings || !data.others) throw new Refusal('INVALID', 'only an answer of worker.inspect with the view settings can be captured');
     const node = session.node(session.graph(scope), data.resource.ref);
     if (node.kind !== 'worker' || data.resource.environment !== scope.environment) throw unavailable();
@@ -59,7 +59,7 @@ export function createPosture({ session, controls, baselines, exceptions = () =>
       target: data.resource.ref, evidence: session.refOf(`reading ${digestJson([r.requestId, r.auditId, data as unknown as Json])}`), observedAt: past(r.observedAt),
       // Any warning of the reading, such as a binding that could not be read, means that something may be missing.
       others: compared ? data.others.map(({ type, count }) => ({ type, count })) : [],
-      complete: r.status === 'ok' && compared, bindings: data.bindings.map((b) => ({ name: b.name, state: compared ? b.state : 'unknown' as const, place: b.targetState === 'not-assigned' ? 'outside' as const : b.targetState === 'unknown' ? 'unknown' as const : 'inside' as const })),
+      complete: r.status === 'ok' && compared, bindings: data.bindings.map((b) => ({ name: b.name, to: b.target ?? null, state: compared ? b.state : 'unknown' as const, place: b.targetState === 'not-assigned' ? 'outside' as const : b.targetState === 'unknown' ? 'unknown' as const : 'inside' as const })),
     };
   }
   function identityFacts(scope: AssignedScope, { report, observedAt }: NonNullable<CaptureInput['identity']>): IdentityFacts {
@@ -123,7 +123,7 @@ export function createPosture({ session, controls, baselines, exceptions = () =>
       if (target !== session.projectRef()) throw unavailable();
       const [before, after] = [assessments.get(scope, beforeRef), assessments.get(scope, afterRef)];
       const { changes, verdict, reasons, passed } = compare(before, after, ruleRef);
-      return { data: { verdict, why: reasons as Json, ruleRef, passed, changes: changes.slice(0, MAX_SHOWN) as unknown as Json }, observedAt: [after.observedAt], warnings: [...(verdict === 'unknown' ? ['missing-evidence'] : []), ...truncated(changes)] };
+      return { data: { verdict, why: reasons as Json, ruleRef, passed, changes: changes.slice(0, MAX_SHOWN) as unknown as Json }, observedAt: [after.observedAt], warnings: [...(verdict === 'unknown' && reasons.some((r) => r !== 'different-gap') ? ['missing-evidence'] : []), ...truncated(changes)] };
     },
   };
   return { capture, call: (tool, input) => session.call(tool, input, handlers) };

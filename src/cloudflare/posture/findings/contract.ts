@@ -58,7 +58,7 @@ export interface Advisory { readonly id: string; readonly package: string; reado
 export const EXCEPTIONS_SCHEMA: Schema = object({
   schema: { const: 'sceno.cloudflare.posture-exceptions/v1' }, ...shared, reviewedIn: PULL,
   entries: list(object({
-    id: CODE, ruleRef: REF, targetRef: REF, subject: nullable(SUBJECT), conditions: list(CODE, 30, { minItems: 1, uniqueItems: true }), reason: CODE, requestedBy: PERSON, approvedBy: PERSON, approvedAt: UTC, expiresAt: UTC,
+    id: CODE, ruleRef: REF, targetRef: REF, subject: nullable(SUBJECT), conditions: list(CODE, 60, { minItems: 1, uniqueItems: true }), reason: CODE, requestedBy: PERSON, approvedBy: PERSON, approvedAt: UTC, expiresAt: UTC,
   }), 200),
 });
 export interface Exception {

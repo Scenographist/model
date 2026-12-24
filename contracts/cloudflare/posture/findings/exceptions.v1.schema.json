@@ -92,7 +92,7 @@
      },
      "conditions": {
       "type": "array",
-      "maxItems": 30,
+      "maxItems": 60,
       "items": {
        "type": "string",
        "maxLength": 48,
