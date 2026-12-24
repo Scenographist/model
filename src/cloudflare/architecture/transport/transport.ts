@@ -4,7 +4,7 @@ import type { Clock } from '../../../core/clock.ts';
 import { digestJson } from '../../../core/digest.ts';
 import { canonicalJson, isDenseArray, isPlainObject, type JsonObject, validate } from '../../../core/json-schema.ts';
 import { Refusal } from '../../../core/refusal.ts';
-import { checkWindow, type ErrorCode, isCatalog, LIMITS, looksReal, operationId, type OperationSpec, type Result, type Status } from '../catalog/index.ts';
+import { checkWindow, type ErrorCode, isCatalog, LIMITS, looksReal, operationId, type OperationSpec, type Result, type Status } from '../catalog/runtime.ts';
 import { type Answer, at, itemsOf, nextPage, readAnswer, stableId, withholds } from './answer.ts';
 import { compileRequest, type PageAt } from './compile.ts';
 import { Continuations, type Position } from './continuations.ts';

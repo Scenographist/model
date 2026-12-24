@@ -2,7 +2,7 @@
 // reaches a network, and there is no address anywhere: the host owns that.
 import type { Clock } from '../../../core/clock.ts';
 import type { JsonObject } from '../../../core/json-schema.ts';
-import type { Catalog, Environment, OperationSpec, Result, ScopeValue } from '../catalog/index.ts';
+import type { Catalog, Environment, OperationSpec, Result, ScopeValue } from '../catalog/runtime.ts';
 
 /** One request to the provider, below /client/v4. Fits the simulator of #74. */
 export interface WireRequest { readonly operationId: string; readonly method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'; readonly path: string; readonly query?: Readonly<Record<string, string | number>>; readonly body?: WireJson }
