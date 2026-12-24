@@ -1,0 +1,115 @@
+[
+ {
+  "name": "A gateway that is on, with its policy flags.",
+  "request": {
+   "v": 1,
+   "requestId": "00000000-0000-4000-8000-0000000000aa",
+   "target": "ref_00606bd8c76e64ba47ea6f8b3430cb90804cb759",
+   "kind": "aiGateway"
+  },
+  "result": {
+   "v": 1,
+   "requestId": "00000000-0000-4000-8000-0000000000aa",
+   "status": "ok",
+   "data": {
+    "availability": "available",
+    "reasons": [],
+    "documented": true,
+    "enabled": true,
+    "configured": "yes",
+    "entitled": "unknown",
+    "permission": "verified",
+    "observed": "yes",
+    "bindingsKnown": false,
+    "verifiedAt": "2026-01-01T00:00:00.000Z",
+    "items": [
+     {
+      "ref": "ref_063fd6039e99e6f0cf924af62b9da6bb9734ac89",
+      "kind": "ai-gateway",
+      "nameAlias": "gateway",
+      "environment": "preview",
+      "observedAt": "2026-01-01T00:00:00.000Z",
+      "source": "fixture",
+      "relations": [],
+      "state": "undeclared",
+      "freshness": "current",
+      "drift": [],
+      "reasons": [],
+      "boundBy": [],
+      "details": {
+       "createdAt": "2026-01-01T00:00:00.000Z",
+       "authentication": true,
+       "collectLogs": true,
+       "cacheSeconds": 60,
+       "rateLimit": 100,
+       "rateWindowSeconds": 60,
+       "rateTechnique": "sliding",
+       "dlp": true,
+       "spendLimits": false,
+       "zeroRetention": false
+      }
+     }
+    ]
+   },
+   "evidenceRefs": [
+    "ref_90e7c515f512601a1c972be3a7c692d21a37230f"
+   ],
+   "observedAt": "2026-01-01T00:00:00.000Z",
+   "warnings": []
+  }
+ },
+ {
+  "name": "A service that the profile does not turn on. Nothing was called.",
+  "request": {
+   "v": 1,
+   "requestId": "00000000-0000-4000-8000-0000000000aa",
+   "target": "ref_00606bd8c76e64ba47ea6f8b3430cb90804cb759",
+   "kind": "containers"
+  },
+  "result": {
+   "v": 1,
+   "requestId": "00000000-0000-4000-8000-0000000000aa",
+   "status": "ok",
+   "data": {
+    "availability": "disabled",
+    "reasons": [
+     "not-enabled-in-profile"
+    ],
+    "documented": true,
+    "enabled": false,
+    "configured": "yes",
+    "entitled": "unknown",
+    "permission": "unknown",
+    "observed": "unknown",
+    "bindingsKnown": false,
+    "items": []
+   },
+   "evidenceRefs": [
+    "ref_90e7c515f512601a1c972be3a7c692d21a37230f"
+   ],
+   "observedAt": "2026-01-01T00:00:00.000Z",
+   "warnings": []
+  }
+ },
+ {
+  "name": "An unknown ref and a ref of another project get this same refusal.",
+  "request": {
+   "v": 1,
+   "requestId": "00000000-0000-4000-8000-0000000000aa",
+   "target": "ref_0000000000000000000000000000000000000000",
+   "kind": "aiGateway"
+  },
+  "result": {
+   "v": 1,
+   "requestId": "00000000-0000-4000-8000-0000000000aa",
+   "status": "denied",
+   "evidenceRefs": [],
+   "observedAt": "2026-01-01T00:00:00.000Z",
+   "warnings": [],
+   "error": {
+    "code": "DENIED",
+    "retryable": false
+   }
+  }
+ }
+]
