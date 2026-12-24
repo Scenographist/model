@@ -46,6 +46,15 @@ test('every schema is closed, and the examples satisfy theirs', async () => {
   }
 });
 
+test('every text a schema accepts has a length limit', () => {
+  const visit = (v: unknown, at: string): void => {
+    if (v === null || typeof v !== 'object') return;
+    if (!Array.isArray(v) && Reflect.get(v, 'type') === 'string') assert.ok(Object.hasOwn(v, 'maxLength'), at);
+    for (const [k, x] of Object.entries(v)) visit(x, `${at}/${k}`);
+  };
+  for (const [name, schema] of Object.entries(SCHEMAS)) visit(schema, name);
+});
+
 test('two runs give the same bytes', async () => assert.equal(canonicalJson(await examples()), canonicalJson(await examples())));
 
 test('nothing a caller can see holds a credential, a token id, a provider id or a broker reference', async () => {

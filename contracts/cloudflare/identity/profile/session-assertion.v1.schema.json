@@ -26,7 +26,8 @@
     },
     "sessionId": {
       "type": "string",
-      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "maxLength": 36
     },
     "issuer": {
       "$ref": "#/$defs/alias"
@@ -71,7 +72,8 @@
     },
     "epoch": {
       "type": "string",
-      "pattern": "^cfe_[0-9a-f]{32}$"
+      "pattern": "^cfe_[0-9a-f]{32}$",
+      "maxLength": 36
     },
     "issuedAt": {
       "$ref": "#/$defs/time"
@@ -101,7 +103,8 @@
     },
     "time": {
       "type": "string",
-      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$"
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+      "maxLength": 24
     }
   }
 }
