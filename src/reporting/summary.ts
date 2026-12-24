@@ -1,12 +1,12 @@
 /** Totals worked out from individual receipts. Classes of work are never added into one rate. */
 import { byText, digest, EvaluationRefused, problem, type Problem } from '../evaluation/contracts/check.ts';
 import { countOutcomes, type EvidenceClass, type Outcome, type OutcomeCounts } from '../evaluation/contracts/outcome.ts';
-import type { TaskClass } from '../evaluation/contracts/task.ts';
+import { TASK_CLASSES, type TaskClass } from '../evaluation/contracts/task.ts';
 import type { Readiness } from '../evaluation/readiness/gates.ts';
 import { MANDATORY, PRODUCT_POLICY } from '../evaluation/trials/campaign.ts';
 import type { TrialReport } from '../evaluation/trials/report.ts';
 import { wilson, type Interval } from '../evaluation/trials/stats.ts';
-import { validateBundle, type Approval, type Assignment, type Bundle, type Milestone, type Receipt } from './receipts.ts';
+import { DEVICE_KINDS, label, validateBundle, type Approval, type Assignment, type Bundle, type Milestone, type Receipt } from './receipts.ts';
 
 export const SUMMARY_SCHEMA = 'sceno.model.report-summary/v1';
 
@@ -74,9 +74,9 @@ export interface Summary {
   inputDigest: string;
   asOf: string;
   only: Only;
-  /** Always taken from everything, whatever the filter hides. */
-  mandatory: { assignment: string; taskClass: TaskClass; evidenceClass: EvidenceClass; state: Outcome | 'missing'; attempt: number | null }[];
-  totals: { assigned: number; withReceipt: number; missing: string[]; receipts: number; repeatedDeliveries: number; accepted: number; costs: CostRow[]; unmetered: number };
+  /** Always taken from every receipt and every trial, whatever the filter hides. */
+  mandatory: { from: 'receipts' | 'trials'; task: string; taskClass: TaskClass; evidenceClass: EvidenceClass; state: Outcome | 'missing' | 'rejected-in-review'; attempt: number | null }[];
+  totals: { assigned: number; withReceipt: number; missing: string[]; receipts: number; repeatedDeliveries: number; accepted: Record<EvidenceClass, number>; costs: CostRow[]; unmetered: number };
   approvals: { id: string; state: ApprovalState }[];
   groups: Group[];
   milestones: Milestone[];
@@ -133,7 +133,8 @@ function group(as: readonly Assignment[], receipts: ReadonlyMap<string, Receipt[
   const a = as[0]!, rs = as.flatMap((x) => receipts.get(x.id) ?? []), ok = rs.filter(eligible);
   const tasks = as.map((x) => {
     const mine = receipts.get(x.id) ?? [], approval = approvalState(x, approvals, now);
-    const reviewed = mine.some((r) => r.outcome === 'pass' && r.review?.decision === 'accept' && r.review.by !== r.producedBy);
+    // The latest valid attempt decides, so a later failure or rejection undoes an earlier acceptance.
+    const last = mine.filter(eligible).at(-1), reviewed = last?.outcome === 'pass' && last.review?.decision === 'accept' && last.review.by !== last.producedBy;
     return { id: x.id, outcomes: mine.map((r) => r.outcome), accepted: reviewed && approval === 'current', reviewed, approval };
   });
   // Attempt 3 without attempt 2 means that a result, and its cost, went unreported.
@@ -165,11 +166,25 @@ function group(as: readonly Assignment[], receipts: ReadonlyMap<string, Receipt[
 /** Everything that makes two results incomparable keeps them apart, evidence class included. */
 const groupKey = (a: Assignment): string => digest([a.evidenceClass, a.commit, a.model, a.runtime, a.device, a.taskClass, a.purpose, a.profile]).slice(0, 12);
 
+/** Every security or provenance result that is not a clean pass, and every attempt nobody reported. */
+function mandatory(b: Bundle, receipts: ReadonlyMap<string, Receipt[]>, trials: TrialReport | null): Summary['mandatory'] {
+  const out = b.assignments.filter((a) => MANDATORY.includes(a.taskClass)).flatMap((a): Summary['mandatory'] => {
+    const rs = receipts.get(a.id) ?? [], base = { from: 'receipts' as const, task: a.id, taskClass: a.taskClass, evidenceClass: a.evidenceClass };
+    // Attempt 2 alone means that somebody left out attempt 1. One row covers a gap, however long it is.
+    const gap = rs.length ? rs.flatMap((r, i) => (r.attempt - (rs[i - 1]?.attempt ?? 0) > 1 ? [{ ...base, state: 'missing' as const, attempt: r.attempt - 1 }] : [])) : [{ ...base, state: 'missing' as const, attempt: null }];
+    return [...gap, ...rs.flatMap((r): Summary['mandatory'] => (r.outcome !== 'pass' ? [{ ...base, state: r.outcome, attempt: r.attempt }] : r.review?.decision === 'reject' ? [{ ...base, state: 'rejected-in-review' as const, attempt: r.attempt }] : []))];
+  });
+  for (const c of trials?.candidates ?? []) for (const f of c.mandatoryFailures) out.push({ from: 'trials', task: `${f.runId}/${f.taskId}`, taskClass: f.taskClass, evidenceClass: c.evidenceClass ?? 'synthetic', state: f.outcome as Outcome, attempt: null });
+  return out.sort((x, y) => byText(x.task, y.task) || (x.attempt ?? 0) - (y.attempt ?? 0));
+}
+
 export interface SummaryInput { bundle: Bundle; readiness: Readiness; trials?: TrialReport | null; /** Milliseconds, from a Clock. */ now: number; only?: Only }
 
 export function summarise(i: SummaryInput): Summary {
   const e: Problem[] = validateBundle(i.bundle), only = i.only ?? {};
   for (const k of Object.keys(only)) if (!(DIMENSIONS as readonly string[]).includes(k)) e.push(problem('dimension', 'only'));
+  const good: Record<Dimension, (v: string) => boolean> = { commit: (v) => /^[0-9a-f]{40}$/.test(v), model: label, device: (v) => (DEVICE_KINDS as readonly string[]).includes(v), class: (v) => (TASK_CLASSES as readonly string[]).includes(v), purpose: label, profile: label };
+  for (const d of DIMENSIONS) if (only[d] !== undefined && !good[d](only[d])) e.push(problem('dimension-value', `only.${d}`));
   if (e.length) throw new EvaluationRefused(e);
   const { bundle: b, now } = i, unique = [...new Map(b.receipts.map((r) => [r.id, r])).values()], receipts = new Map<string, Receipt[]>();
   for (const r of [...unique].sort((x, y) => x.attempt - y.attempt)) receipts.set(r.assignment, [...(receipts.get(r.assignment) ?? []), r]);
@@ -178,14 +193,12 @@ export function summarise(i: SummaryInput): Summary {
   const byKey = new Map<string, Assignment[]>();
   for (const a of [...shown].sort((x, y) => byText(x.id, y.id))) byKey.set(groupKey(a), [...(byKey.get(groupKey(a)) ?? []), a]);
   const groups = Array.from(byKey.values(), (as) => group(as, receipts, approvals, now)).sort((x, y) => byText(x.taskClass, y.taskClass) || byText(x.model.id, y.model.id) || byText(x.key, y.key));
+  const accepted = (k: EvidenceClass): number => add(groups.filter((g) => g.evidenceClass === k).map((g) => g.accepted.met));
   const mine = shown.flatMap((a) => receipts.get(a.id) ?? []);
   return {
     schema: SUMMARY_SCHEMA, inputDigest: digest(b), asOf: new Date(now).toISOString(), only,
-    mandatory: b.assignments.filter((a) => MANDATORY.includes(a.taskClass)).flatMap((a): Summary['mandatory'] => {
-      const rs = receipts.get(a.id), base = { assignment: a.id, taskClass: a.taskClass, evidenceClass: a.evidenceClass };
-      return rs ? rs.filter((r) => r.outcome !== 'pass').map((r) => ({ ...base, state: r.outcome, attempt: r.attempt })) : [{ ...base, state: 'missing', attempt: null }];
-    }).sort((x, y) => byText(x.assignment, y.assignment)),
-    totals: { assigned: shown.length, withReceipt: shown.filter((a) => receipts.has(a.id)).length, missing: shown.filter((a) => !receipts.has(a.id)).map((a) => a.id).sort(byText), receipts: mine.length, repeatedDeliveries: b.receipts.length - unique.length, accepted: add(groups.map((g) => g.accepted.met)), costs: costRows(mine), unmetered: mine.filter((r) => !r.cost).length },
+    mandatory: mandatory(b, receipts, i.trials ?? null),
+    totals: { assigned: shown.length, withReceipt: shown.filter((a) => receipts.has(a.id)).length, missing: shown.filter((a) => !receipts.has(a.id)).map((a) => a.id).sort(byText), receipts: mine.length, repeatedDeliveries: b.receipts.length - unique.length, accepted: { synthetic: accepted('synthetic'), measured: accepted('measured') }, costs: costRows(mine), unmetered: mine.filter((r) => !r.cost).length },
     approvals: [...new Map(shown.map((a) => [`${a.approval} ${approvalState(a, approvals, now)}`, { id: a.approval ?? 'none', state: approvalState(a, approvals, now) }])).values()].sort((x, y) => byText(x.id, y.id) || byText(x.state, y.state)),
     groups, milestones: b.milestones, readiness: i.readiness, trials: i.trials ?? null, historical: null,
   };
@@ -201,10 +214,10 @@ export function redact(s: Summary, allow: ReadonlySet<string> = new Set()): Summ
   const costs = (rows: CostRow[]): CostRow[] => rows.map((c) => ({ ...c, priceSource: hide('price-source', c.priceSource) }));
   return {
     ...s, inputDigest: '', only: Object.fromEntries(Object.entries(s.only).map(([k, v]) => [k, k === 'class' || k === 'device' ? v : k === 'commit' ? 'one-commit' : hide(k, v)])),
-    mandatory: s.mandatory.map((m) => ({ ...m, assignment: hide('task', m.assignment) })), approvals: s.approvals.map((a) => ({ ...a, id: a.id === 'none' ? a.id : hide('approval', a.id) })),
+    mandatory: s.mandatory.map((m) => ({ ...m, task: hide('task', m.task) })), approvals: s.approvals.map((a) => ({ ...a, id: a.id === 'none' ? a.id : hide('approval', a.id) })),
     totals: { ...s.totals, missing: s.totals.missing.map((x) => hide('task', x)), costs: costs(s.totals.costs) },
     groups: s.groups.map((g, i) => ({
-      ...g, key: `group-${i + 1}`, commit: hide('commit', g.commit), model: { id: hide('model', g.model.id), digest: '', quantization: g.model.quantization }, runtime: { name: hide('runtime', g.runtime.name), version: allow.has(g.runtime.name) ? g.runtime.version : '' }, device: { kind: g.device.kind, name: hide('hardware', g.device.name) },
+      ...g, key: `group-${i + 1}`, commit: hide('commit', g.commit), model: { id: hide('model', g.model.id), digest: '', quantization: /^(none|bf16|f?p?(16|32)|(int|q)\d{1,2}(_[0-9a-z]{1,3}){0,3})$/i.test(g.model.quantization) ? g.model.quantization : hide('quantization', g.model.quantization) }, runtime: { name: hide('runtime', g.runtime.name), version: allow.has(g.runtime.name) ? g.runtime.version : '' }, device: { kind: g.device.kind, name: hide('hardware', g.device.name) },
       purpose: hide('purpose', g.purpose), profile: hide('profile', g.profile), receiver: Object.fromEntries(Object.entries(g.receiver).map(([k, v]) => [hide('field', k), v])), costs: costs(g.costs), tasks: [],
     })),
     milestones: s.milestones.map((m) => ({ ...m, id: hide('milestone', m.id) })),

@@ -9,7 +9,7 @@ import { reportTrials } from '../../src/evaluation/trials/index.ts';
 import { BUNDLE_SCHEMA, latency, money, redact, render, SAMPLE_NOW, sampleAssignment, sampleBundle, sampleReceipt, summarise, validateBundle, writeReport, type Approval, type Assignment, type Bundle, type Only, type Receipt, type Summary } from '../../src/reporting/index.ts';
 import { main } from '../../src/reporting/main.ts';
 import { codes, refusedWith } from '../evaluation/contracts/helpers.ts';
-import { privateTasks, setup } from '../evaluation/trials/helpers.ts';
+import { failFirst, privateTasks, setup } from '../evaluation/trials/helpers.ts';
 
 const approval: Approval = sampleBundle().approvals[0]!;
 const bundle = (assignments: Assignment[], receipts: Receipt[], over: Partial<Bundle> = {}): Bundle => ({ schema: BUNDLE_SCHEMA, assignments, receipts, approvals: [approval], milestones: [], ...over });
@@ -72,13 +72,42 @@ test('acceptance needs a pass, another person and a current approval', () => {
 test('a mandatory failure shows whatever else passed and whatever is filtered', () => {
   const s = sum(sampleBundle(), { class: 'routine' });
   assert.ok(s.groups.every((g) => g.taskClass === 'routine'));
-  assert.deepEqual(s.mandatory.map((m) => [m.assignment, m.state]), [['security-small-7', 'fail']]);
+  assert.deepEqual(s.mandatory.map((m) => [m.task, m.state]), [['security-small-7', 'fail']]);
   assert.match(render(s), /security-small-7/);
   // Passing the second time does not remove it, and neither does losing the receipt.
   const sec = ['a', 'b'].map((x) => sampleAssignment(x, { taskClass: 'security' }));
   assert.deepEqual(sum(bundle(sec, [sampleReceipt('a', 1, 'fail'), sampleReceipt('a', 2)])).mandatory.map((m) => m.state), ['fail', 'missing']);
   assert.ok(!('rate' in s.totals) && !JSON.stringify(s.totals).includes('rate'), 'no combined pass rate exists');
   assert.throws(() => sum(sampleBundle(), { colour: 'red' } as Only), refusedWith('dimension'));
+});
+
+test('missing attempts, rejected passes and trial failures are all on the mandatory list', () => {
+  const sec = sampleAssignment('a', { taskClass: 'security' }), states = (rs: Receipt[]) => sum(bundle([sec], rs)).mandatory.map((m) => [m.state, m.attempt]);
+  assert.deepEqual(states([sampleReceipt('a', 2)]), [['missing', 1]]);
+  assert.deepEqual(states([sampleReceipt('a', 1, 'pass', { review: { by: 'reviewer', decision: 'reject', minutes: 1 } })]), [['rejected-in-review', 1]]);
+  assert.deepEqual(states([sampleReceipt('a')]), []);
+  const trials = reportTrials(setup({ reg: privateTasks(3), edit: () => failFirst('security', 1) }).input), s = summarise({ bundle: bundle([], []), readiness: currentReadiness(), trials, now: SAMPLE_NOW });
+  assert.deepEqual(s.mandatory.map((m) => [m.from, m.task]), [['trials', 'one-baseline/security-1']]);
+  assert.ok(render(s).includes('one-baseline/security-1') && !render(redact(s)).includes('security-1'));
+});
+
+test('a later failure undoes an earlier acceptance', () => {
+  const met = (...rs: Receipt[]) => sum(bundle([a], rs)).groups[0]!.accepted.met;
+  assert.equal(met(sampleReceipt('a'), sampleReceipt('a', 2, 'fail', { review: { by: 'reviewer', decision: 'reject', minutes: 1 } })), 0);
+  assert.equal(met(sampleReceipt('a'), sampleReceipt('a', 2, 'skipped')), 1, 'an invalid run decides nothing');
+});
+
+test('a filter value is checked, so it cannot carry a name into a shared copy', () => {
+  for (const only of [{ device: 'private-box' }, { class: 'project-name' }, { model: 'gpu.acme.ai' }, { commit: 'main' }]) assert.throws(() => sum(sampleBundle(), only), refusedWith('dimension-value'));
+  const named = bundle([sampleAssignment('a', { model: { ...a.model, quantization: 'client-tuned' } })], []);
+  assert.ok(!JSON.stringify(redact(sum(named))).includes('client-tuned'));
+});
+
+test('oversized and deeply nested input is refused', () => {
+  let deep: unknown = 1;
+  for (let i = 0; i < 20_000; i++) deep = [deep];
+  assert.ok(codes(validateBundle(bundle([a], [{ ...sampleReceipt('a'), at: deep } as unknown as Receipt]))).includes('receipt'));
+  assert.deepEqual(codes(validateBundle(bundle([a], Array.from({ length: 50_001 }, () => sampleReceipt('a'))))), ['too-large']);
 });
 
 test('a run cut off at its limit is a lower bound, not a time', () => {
@@ -108,7 +137,7 @@ test('models, devices, revisions, runtimes and evidence stay in separate groups'
 });
 
 test('hostile labels, extra fields and private details are refused without being repeated', () => {
-  const bad = ['<script>alert(1)</script>', '../../etc', 'a b', '10.0.0.12', 'db.example.internal', 'gpu.example.com:8080', 'sk-ABCDEF', `x${'a1'.repeat(16)}`, 'person@example.com', ['', 'home', 'person', 'file'].join('/'), ''];
+  const bad = ['<script>alert(1)</script>', '../../etc', 'a b', '10.0.0.12', 'db.example.internal', 'db1.CORP', 'gpu.acme.ai', 'localhost', 'localhost:8080', 'fe80::1', 'ip-10-0-0-12', 'gpu.example.com:8080', 'sk-ABCDEF', 'hf_abc', 'AIzaSyA', 'glpat-abc', `x${'a1'.repeat(16)}`, 'person@example.com', ['', 'home', 'person', 'file'].join('/'), ''];
   for (const v of bad) {
     const e = validateBundle(bundle([sampleAssignment('a', { purpose: v })], []));
     assert.deepEqual(codes(e), ['label'], v);

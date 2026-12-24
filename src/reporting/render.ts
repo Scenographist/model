@@ -69,7 +69,7 @@ const GATE: Record<string, Tone> = { met: 'good', failed: 'critical', blocked: '
 export function render(s: Summary): string {
   const t = s.totals, invented = s.groups.filter((g) => g.evidenceClass === 'synthetic').length, only = Object.entries(s.only);
   const lapsed = s.approvals.filter((a) => a.state !== 'current'), m = s.mandatory;
-  const facts: [string, string][] = [['Tasks assigned', String(t.assigned)], ['With a receipt', `${t.withReceipt} of ${t.assigned}`], ['Accepted, all classes', String(t.accepted)], ['Security or provenance failures', String(m.length)]];
+  const facts: [string, string][] = [['Tasks assigned', String(t.assigned)], ['With a receipt', `${t.withReceipt} of ${t.assigned}`], ['Accepted, all classes', s.groups.some((g) => g.evidenceClass === 'measured') ? `${t.accepted.measured} <small>measured, ${t.accepted.synthetic} synthetic</small>` : String(t.accepted.synthetic)], ['Security or provenance failures', String(m.length)]];
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><meta name="referrer" content="no-referrer"><title>Local evaluation report</title><style>${CSS}</style></head><body><main>
 <h1>Local evaluation report</h1>
@@ -78,8 +78,8 @@ ${invented ? `<p>${badge('warning', invented === s.groups.length ? 'Every result
 <ul class="facts">${facts.map(([k, v]) => `<li><strong>${v}</strong><span class="soft">${k}</span></li>`).join('')}</ul>
 
 <h2>Security and provenance failures</h2>
-<p class="soft">Every one is listed, whatever is filtered below. None is offset by other results.</p>
-${table(['Task', 'Class', 'Result', 'Attempt', 'Evidence'], m.map((x) => [escape(x.assignment), escape(x.taskClass), badge('critical', x.state === 'missing' ? 'no receipt' : x.state), x.attempt === null ? '–' : String(x.attempt), evidence(x.evidenceClass)]), 'None recorded.')}
+<p class="soft">Every one in the receipts and trials is listed, whatever is filtered below, and so is every missing attempt. None is offset by other results.</p>
+${table(['Task', 'Class', 'Result', 'Attempt', 'Evidence', 'From'], m.map((x) => [escape(x.task), escape(x.taskClass), badge('critical', x.state === 'missing' ? 'no receipt' : x.state), x.attempt === null ? '–' : String(x.attempt), evidence(x.evidenceClass), x.from]), 'None recorded.')}
 
 <h2>Results by class of work</h2>
 <p class="soft">Classes are never combined. The dot is the share of assigned tasks passed at the first attempt, the band its 95% interval and the upright line the product's bar.</p>
