@@ -54,3 +54,10 @@ test('digests ignore key order and nothing else', () => {
   assert.notEqual(digestJson({ a: [1, 2] }), digestJson({ a: [2, 1] }));
   assert.equal(canonicalJson(JSON.parse('{"__proto__":{"b":1,"a":2}}')), '{"__proto__":{"a":2,"b":1}}');
 });
+
+test('canonical JSON sorts number-like keys as text, as the product does', () => {
+  assert.equal(canonicalJson({ a: 3, 9: 2, 10: 1 }), '{"10":1,"9":2,"a":3}');
+  assert.equal(canonicalJson([{ 2: { b: 1, 10: 0 } }]), '[{"2":{"10":0,"b":1}}]');
+  const plain = { a: [], b: {}, c: [1, { d: 'x"\n', e: null }], f: -0 };
+  for (const indent of [0, 2]) assert.equal(canonicalJson(plain, indent), JSON.stringify(plain, null, indent), 'otherwise the text is what JSON.stringify writes');
+});

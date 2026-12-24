@@ -72,23 +72,28 @@ export function isDenseArray(v: unknown): v is readonly unknown[] {
   return ownDataOnly(v);
 }
 
-/** JSON text with keys sorted at every depth. Throws on anything JSON cannot hold. */
-export function canonicalJson(value: unknown, indent?: number): string {
-  const sort = (v: unknown): unknown => {
-    if (v === null || typeof v === 'string' || typeof v === 'boolean') return v;
+/**
+ * JSON text with keys sorted at every depth. Throws on anything JSON cannot hold.
+ * The text is written here, because an object always lists number-like keys first
+ * and in numeric order, however they were added.
+ */
+export function canonicalJson(value: unknown, indent = 0): string {
+  const write = (v: unknown, depth: number): string => {
+    if (v === null || typeof v === 'string' || typeof v === 'boolean') return JSON.stringify(v);
     if (typeof v === 'number') {
       if (!Number.isFinite(v)) throw new TypeError('canonicalJson: a number must be finite');
-      return v;
+      return JSON.stringify(v);
     }
-    if (isDenseArray(v)) return v.map(sort);
-    if (isPlainObject(v)) {
-      const out: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
-      for (const k of Object.keys(v).sort()) out[k] = sort(v[k]);
-      return out;
-    }
+    const group = (open: string, items: readonly string[], close: string): string => {
+      if (!items.length || !indent) return open + items.join(',') + close;
+      const line = (d: number): string => `\n${' '.repeat(indent * d)}`;
+      return open + items.map((x) => line(depth + 1) + x).join(',') + line(depth) + close;
+    };
+    if (isDenseArray(v)) return group('[', v.map((x) => write(x, depth + 1)), ']');
+    if (isPlainObject(v)) return group('{', Object.keys(v).sort().map((k) => `${JSON.stringify(k)}:${indent ? ' ' : ''}${write(v[k], depth + 1)}`), '}');
     throw new TypeError('canonicalJson: not a JSON value');
   };
-  return JSON.stringify(sort(value), null, indent);
+  return write(value, 0);
 }
 
 function typeOf(v: unknown): string | null {
