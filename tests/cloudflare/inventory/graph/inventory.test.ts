@@ -352,3 +352,14 @@ test('a caller that gives up gets no answer, and causes no further call', async 
     assert.deepEqual([r.status, r.error?.code, r.warnings, r.data, w.attempts.length], ['unavailable', 'UNAVAILABLE', ['cancelled'], undefined, 1]);
   }
 });
+
+test('a fault and an answer that is refused are recorded, and the record never says ok', async () => {
+  const w = world(scopeOf({ resources: [worker('api')] }));
+  const inv = inventory(w);
+  const input = { v: 1, requestId: REQUEST_ID, target: inv.projectRef() };
+  const get = (handler: () => Promise<never>) => inv.session.call('inventory.get', input, { 'inventory.get': handler });
+  await assert.rejects(get(async () => { throw new TypeError(CANARY); }), TypeError);
+  await assert.rejects(get(async () => ({ data: { surprise: CANARY }, observedAt: [], warnings: [] }) as never), { code: 'INVALID_RESULT' });
+  assert.deepEqual(w.audit.map((e) => [e.phase, e.outcome]), [['denied', 'FAULT'], ['denied', 'INVALID_RESULT']]);
+  assert.ok(!JSON.stringify(w.audit).includes(CANARY));
+});
