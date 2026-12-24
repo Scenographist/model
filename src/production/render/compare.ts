@@ -1,5 +1,5 @@
 /** Blocked, then structural, then numeric, then perceptual. It returns a report and never touches the reference. */
-import { canonical, digest, HEX64, matches, problem, type Problem } from '../../evaluation/contracts/check.ts';
+import { canonical, digest, EvaluationRefused, HEX64, isRecord, matches, problem, type Problem } from '../../evaluation/contracts/check.ts';
 import type { EvidenceClass } from '../../evaluation/contracts/outcome.ts';
 import { classifyDevice, type DeviceClass } from './device.ts';
 import { imageProblems, linearDigest, type LinearImage } from './image.ts';
@@ -35,7 +35,7 @@ export interface RenderReport {
   findings: Finding[];
   /** Objects too small to judge by shape or colour. */
   notJudged: Structure['notJudged'];
-  /** For information. No figure here decides the status. */
+  /** For information. `meanSsim` and the two worst-tile figures also have limits in the profile; a good average never outweighs a failure. */
   overall: { globalMeanAbs: number | null; meanSsim: number | null; minTileSsim: number | null; maxTileDeltaE: number | null };
   reference: { manifest: string; linear: string; deviceClass: DeviceClass };
   candidate: { manifest: string; linear: string; deviceClass: DeviceClass };
@@ -74,6 +74,7 @@ function blockersOf(q: ComparisonRequest): Problem[] {
 }
 
 export function compareRenders(q: ComparisonRequest): RenderReport {
+  if (!isRecord(q) || !isRecord(q.reference) || !isRecord(q.candidate)) throw new EvaluationRefused([problem('request', 'comparison', 'needs a reference and a candidate')]);
   const blockers = blockersOf(q), profile = PROFILES.find((p) => p.id === q.profileId);
   const side = ({ manifest, image }: Render) => {
     const ok = !validateManifest(manifest).length;

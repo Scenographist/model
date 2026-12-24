@@ -1,6 +1,6 @@
 /** Linear-light images with an object mask. All comparison happens on these, before any display transform. */
 import { createHash } from 'node:crypto';
-import { EvaluationRefused, problem, type Problem } from '../../evaluation/contracts/check.ts';
+import { EvaluationRefused, isRecord, problem, type Problem } from '../../evaluation/contracts/check.ts';
 import { MAX_PIXELS } from './manifest.ts';
 
 export interface LinearImage {
@@ -15,6 +15,7 @@ export interface LinearImage {
 }
 
 export function imageProblems(i: LinearImage, at: string): Problem[] {
+  if (!isRecord(i) || !(i.linear instanceof Float32Array) || !(i.ids instanceof Int32Array) || !Array.isArray(i.objects) || !i.objects.every((x) => typeof x === 'string')) return [problem('image-shape', at)];
   const n = i.width * i.height;
   if (!Number.isSafeInteger(n) || n < 1 || n > MAX_PIXELS || i.linear.length !== n * 3 || i.ids.length !== n) return [problem('image-shape', at)];
   const e: Problem[] = [];

@@ -72,7 +72,8 @@ export function compareStructure(reference: LinearImage, candidate: LinearImage,
     if (!b) { add('missing-object', name, 0, a, `${a} pixels in the reference`); return; }
     if (!a) { add('extra-object', name, b, 0); return; }
     if (!inner[k]) notJudged.push({ object: name, what: 'colour' });
-    if (a < p.minPixels) { notJudged.push({ object: name, what: 'shape' }); return; }
+    // Small in both: an object that grew from nothing much is judged.
+    if (Math.max(a, b) < p.minPixels) { notJudged.push({ object: name, what: 'shape' }); return; }
     judged++;
     const iou = both[k]! / (a + b - both[k]!), out = outside[k]! / a, shift = Math.hypot(rs.x[k]! / a - cs.x[k]! / b, rs.y[k]! / a - cs.y[k]! / b);
     if (iou < p.objectIoU) add('shape-changed', name, iou, p.objectIoU, 'intersection over union');

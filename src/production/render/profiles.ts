@@ -15,7 +15,7 @@ export interface ComparisonProfile {
   /** Device classes this profile may compare, as [reference, candidate]. */
   devices: [DeviceClass, DeviceClass][];
   structural: {
-    /** Pixels an object needs before its shape is judged. Smaller objects only have to be present. */
+    /** Pixels an object needs before its shape is judged. An object smaller than this in both images only has to be present. */
     minPixels: number;
     objectIoU: number;
     /** Mask disagreement beyond the edge band, as a share of the object. */

@@ -7,7 +7,7 @@ Decides whether two renders may be compared, compares them, and says what the re
 3. **Numeric.** Linear light away from edges, limited per object, per tile and per pixel.
 4. **Perceptual.** Worst-tile similarity and colour difference as displayed.
 
-A stage runs only if the one before it passed. Whole-image averages are reported and never decide anything.
+A stage runs only if the one before it passed. A good average never outweighs a failure. The average similarity has its own limit, so it can still reject a pair.
 
 | Device class | Meaning |
 | --- | --- |
@@ -32,6 +32,7 @@ The first variable runs the product's CPU reference renderer. Adding the second 
 - No physical GPU has been used. `GPU_RENDERERS` is empty at the product pin.
 - The thresholds were chosen by judgement and are not calibrated against device variation. `viewport-hardware` has never been run.
 - The browser test uses the viewport's three.js version and default colour settings, not the product's viewport component.
+- Devices are classed by name patterns. A name that no pattern covers reads as unknown, but a misleading name can still pass.
 - Device names, manifests and session logs are self-reported. Nothing is signed.
 - The likely causes named in findings (`camera-drift`, `colour-transform`) are hints.
-- Objects under 16 pixels are only checked for presence. The report lists them in `notJudged`.
+- Objects under 16 pixels in both images are only checked for presence. The report lists them in `notJudged`.
