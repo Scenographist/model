@@ -30,6 +30,8 @@ export interface KindSpec {
   readonly resource: ResourceKind;
   readonly schema: Schema;
   readonly operations: Readonly<Partial<Record<Action, Operation>>>;
+  /** Outside development the same call belongs to another tool, so that no development grant fits it. */
+  readonly released: Readonly<Partial<Record<Action, Operation>>>;
   /** Actions without a provider call here. They always end in a packet for a person. */
   readonly review: readonly Action[];
   /** What the change does beyond the resource itself. */
@@ -101,7 +103,7 @@ const none = (): [] => [];
 const isDate = (v: unknown): boolean => typeof v === 'string' && new Date(`${v}T00:00:00Z`).toJSON()?.slice(0, 10) === v;
 
 const base = {
-  review: [], effects: [], needsRecovery: false, floor: 'D', executors: ['api'], immutable: [], keyed: {}, ordered: [], whole: [], turnover: [], naming: null, canonical: (v: Value): Value => v, sets: [], defaults: {}, references: none, check: none, raises: (): Risk => 'R', settleMs: 60_000,
+  released: {}, review: [], effects: [], needsRecovery: false, floor: 'D', executors: ['api'], immutable: [], keyed: {}, ordered: [], whole: [], turnover: [], naming: null, canonical: (v: Value): Value => v, sets: [], defaults: {}, references: none, check: none, raises: (): Risk => 'R', settleMs: 60_000,
 } satisfies Partial<KindSpec>;
 /** Network, access, secret, migration and routing changes need a person in every environment. */
 const supervised = { ...base, floor: 'H' } satisfies Partial<KindSpec>;
@@ -169,6 +171,7 @@ export const KINDS: Readonly<Record<Kind, KindSpec>> = {
       deploy: op('worker.deploy/traffic', 'POST', `${W}/deployments`, 'Workers Scripts Write'),
       rollback: op('worker.rollback/default', 'POST', `${W}/deployments`, 'Workers Scripts Write'),
     },
+    released: { deploy: op('release.promote/traffic', 'POST', `${W}/deployments`, 'Workers Scripts Write') },
     executors: ['wrangler'], immutable: ['/worker'], keyed: { '/versions': 'versionRef' }, turnover: ['/versions'],
     check: (v) => ((v['versions'] as readonly { percentage: number }[]).reduce((n, x) => n + x.percentage, 0) === 100 ? [] : ['TRAFFIC_SUM']),
     artifact: 'artifactDigest',
@@ -398,13 +401,18 @@ export const effectsOf = (kind: Kind, action: Action, changes: readonly Change[]
  * The class of a change. Each part of the diff has its own class and the change
  * has the highest, so cutting a change into pieces cannot make any piece hide.
  */
+export const operationOf = (kind: Kind, action: Action, environment: Environment): Operation | undefined =>
+  (environment === 'development' ? undefined : KINDS[kind].released[action]) ?? KINDS[kind].operations[action];
+/** Every provider call that some plan can name. */
+export const allOperations = (): Operation[] => Object.values(KINDS).flatMap((k) => [...Object.values(k.operations), ...Object.values(k.released)]);
+
 export function riskOf(input: { kind: Kind; action: Action; environment: Environment; isolated: boolean; changes: readonly Change[] }): { risk: Risk; reasons: string[] } {
   const spec = KINDS[input.kind];
   const found: [Risk, string][] = [[spec.floor, `KIND_${spec.floor}`]];
   if (input.action === 'delete') found.push(['X', 'DELETION']);
   if (input.environment !== 'development') found.push(['H', 'ENVIRONMENT']);
   if (!input.isolated) found.push(['H', 'SHARED_RESOURCE']);
-  if (input.action === 'rollback' && input.environment !== 'development') found.push(['H', 'ROLLBACK']);
+  if (input.action === 'rollback') found.push(['H', 'ROLLBACK']);
   for (const c of input.changes) {
     if (input.action !== 'delete' && isLoss(input.kind, c)) found.push(['H', 'REMOVAL']);
     const raised = spec.raises(c);

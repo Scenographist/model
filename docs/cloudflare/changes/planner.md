@@ -33,6 +33,8 @@ The caller cannot give a path, a URL, an account ID, SQL, a command or a secret:
 | `dispatch` | `executor`, `review-only` or `none` |
 | `rollbackRef`, `recovery` | What recovery would aim at. It is always a new change with its own approval. |
 
+Outside development, sending traffic to a Worker version is `release.promote/traffic`, not `worker.deploy/traffic`. The call is the same, but no development grant fits it. A rollback is class H in every environment.
+
 A plan lives as long as the policy says and never longer than 24 hours.
 
 ## Example: a plan

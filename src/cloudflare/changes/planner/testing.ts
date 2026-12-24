@@ -3,7 +3,7 @@
 import { ManualClock } from '../../../core/clock.ts';
 import { digestJson } from '../../../core/digest.ts';
 import type { EffectPorts, EffectRequest } from './effect.ts';
-import { KIND_NAMES, KINDS, normalize, type Kind } from './kinds.ts';
+import { allOperations, KIND_NAMES, KINDS, normalize, type Kind } from './kinds.ts';
 import type { Locks } from './locks.ts';
 import { collectClaims, PROJECTION_SCHEMA_ID, type ManagerProjection } from './ownership.ts';
 import { stateDigest, type ChangePlan, type ChangeRequest, type PlannerContext } from './plan.ts';
@@ -216,7 +216,7 @@ export class World implements PlannerContext, EffectPorts {
   };
   readonly catalogue = {
     operation: (id: string) => {
-      const found = Object.values(KINDS).flatMap((k) => Object.values(k.operations)).find((o) => o.id === id);
+      const found = allOperations().find((o) => o.id === id);
       return found ? { active: !this.blocked.has(id), permission: found.permission, riskFloor: 'D' as const, digest: digestJson(found) } : null;
     },
   };
