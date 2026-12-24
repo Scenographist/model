@@ -8,7 +8,7 @@ import { checkWindow, type ErrorCode, isCatalog, LIMITS, looksReal, operationId,
 import { type Answer, at, itemsOf, nextPage, readAnswer, stableId, withholds } from './answer.ts';
 import { compileRequest, type PageAt } from './compile.ts';
 import { Continuations, type Position } from './continuations.ts';
-import type { Attempt, Credential, ResolvedScope, TransportOptions, TransportPort, WireRequest } from './ports.ts';
+import { type Attempt, type Credential, CredentialLimits, type ResolvedScope, type TransportOptions, type TransportPort, type WireRequest } from './ports.ts';
 
 /** Why one page or write did not work out. */
 interface Failure { readonly status: Exclude<Status, 'ok' | 'pending'>; readonly code: ErrorCode; readonly retryable: boolean; readonly retryAfterMs?: number; readonly warnings?: readonly string[] }
@@ -34,15 +34,14 @@ export class BoundedTransport implements TransportPort {
   readonly #clock: Clock;
   readonly #operations: ReadonlyMap<string, OperationSpec>;
   readonly #continuations: Continuations;
-  /** Requests under way, and until when the provider wants quiet, for each credential. */
-  readonly #active = new Map<string, number>();
-  readonly #quiet = new Map<string, number>();
+  readonly #limits: CredentialLimits;
   readonly #written = new Set<string>();
 
   constructor(options: TransportOptions) {
     if (!isCatalog(options.catalog)) throw new Refusal('INVALID_CATALOG', 'the catalogue was not compiled here');
     this.#o = { ...options, templates: Object.freeze({ ...options.templates }) };
     this.#clock = options.clock;
+    this.#limits = options.limits ?? new CredentialLimits();
     this.#continuations = new Continuations(options.clock, options.newId);
     const off = new Set(options.catalog.unavailable.map((u) => u.operation));
     this.#operations = new Map(options.catalog.operations.map((o) => [operationId(o), o] as const).filter(([id, o]) => !off.has(id) && (o.provider.kind === 'rest' || o.provider.kind === 'graphql')));
@@ -235,11 +234,11 @@ export class BoundedTransport implements TransportPort {
     const { spec, scope, signal } = job;
     const write = spec.effect !== 'read';
     if (signal.aborted) return CANCELLED;
-    const quiet = (this.#quiet.get(scope.credentialRef) ?? 0) - this.#clock.now();
+    const quiet = (this.#limits.quiet.get(scope.credentialRef) ?? 0) - this.#clock.now();
     if (quiet > 0) return failure('unavailable', 'THROTTLED', true, { retryAfterMs: quiet });
-    const active = this.#active.get(scope.credentialRef) ?? 0;
+    const active = this.#limits.active.get(scope.credentialRef) ?? 0;
     if (active >= (this.#o.concurrency ?? 4)) return failure('unavailable', 'THROTTLED', true, { warnings: ['too-many-requests-under-way'] });
-    this.#active.set(scope.credentialRef, active + 1);
+    this.#limits.active.set(scope.credentialRef, active + 1);
     try {
       let credential: Credential | null = null;
       const lease = await this.#bounded(job, job.end - this.#clock.now(), () => this.#o.credentials.lease(scope, operationId(spec)));
@@ -268,7 +267,7 @@ export class BoundedTransport implements TransportPort {
       const answer = readAnswer(spec, sent.response, now);
       log(answer.kind, answer.providerRequestId);
       const wait = answer.kind === 'throttled' ? answer.waitMs ?? answer.restMs : answer.restMs;
-      if (wait !== null && wait > 0) this.#quiet.set(scope.credentialRef, Math.max(this.#quiet.get(scope.credentialRef) ?? 0, now + Math.min(wait, QUIET_MS)));
+      if (wait !== null && wait > 0) this.#limits.quiet.set(scope.credentialRef, Math.max(this.#limits.quiet.get(scope.credentialRef) ?? 0, now + Math.min(wait, QUIET_MS)));
       switch (answer.kind) {
         case 'ok': return answer;
         case 'denied': return failure('denied', 'DENIED');
@@ -279,8 +278,8 @@ export class BoundedTransport implements TransportPort {
         default: return this.#unusable(spec); // malformed, too large or redirected
       }
     } finally {
-      const left = (this.#active.get(scope.credentialRef) ?? 1) - 1;
-      if (left > 0) this.#active.set(scope.credentialRef, left); else this.#active.delete(scope.credentialRef);
+      const left = (this.#limits.active.get(scope.credentialRef) ?? 1) - 1;
+      if (left > 0) this.#limits.active.set(scope.credentialRef, left); else this.#limits.active.delete(scope.credentialRef);
     }
   }
 
