@@ -42,7 +42,7 @@ The worker needs a valid lease, a live session, an unchanged policy revision, a 
 - A lease that ends before sending puts the job back in the queue, at most three times.
 - A lease that ends after sending is taken over for reading only.
 - After a restart, jobs without a stored intent end. Jobs with one are only looked up, even if the request may never have left.
-- A change that is not seen within the time limit is `unknown`, not `failed`, because it can show up late. An operator can look again with `reconcileUnknown`.
+- A change that is not seen within the time limit is `unknown`, not `failed`, because it can show up late. Only proof from the audit ledger that it did not and cannot happen makes it `failed`. An operator can look again with `reconcileUnknown`.
 - An outcome is shown, and its target is free, only when the receipt is stored. If that fails, the outcome is `unknown`, whatever was seen.
 - Policy, audit and ledger get 5 seconds for each call. A store that hangs ends the step, not the worker.
 

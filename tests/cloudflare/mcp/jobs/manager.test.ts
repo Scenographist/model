@@ -272,7 +272,7 @@ test('the ledger holds no input', async () => {
 
 test('only the listed moves are possible', () => {
   const allowed = STATES.flatMap((a) => STATES.filter((b) => canMove(a, b)).map((b) => `${a} ${b}`));
-  assert.deepEqual(allowed, ['queued reserved', 'queued cancelled-before-send', 'reserved queued', 'reserved sent', 'reserved cancelled-before-send', 'sent verifying', 'sent failed', 'sent unknown', 'verifying done', 'verifying unknown', 'unknown verifying']);
+  assert.deepEqual(allowed, ['queued reserved', 'queued cancelled-before-send', 'reserved queued', 'reserved sent', 'reserved cancelled-before-send', 'sent verifying', 'sent failed', 'sent unknown', 'verifying done', 'verifying failed', 'verifying unknown', 'unknown verifying']);
 });
 
 test('through the server: start, read, cancel, and no job for another project', async () => {
@@ -511,4 +511,16 @@ test('what was never sent is not called a refusal of the provider', async () => 
   w.provider.script = 'not-sent';
   assert.equal(await runOne(w), 'failed');
   assert.deepEqual((await get(w, ref(r))).warnings, ['job-failed', 'not-sent']);
+});
+
+test('only proof that nothing happened turns a lost answer into a failure', async () => {
+  const w = jobWorld(), r = await submit(w);
+  w.provider.script = 'never';
+  assert.equal(await runOne(w), 'unknown');
+  assert.deepEqual((await submit(w, 2)).warnings, ['target-unresolved']);
+  w.provider.proof = true;
+  assert.equal(await drive(w, w.manager.work(w.manager.reconcileUnknown(ref(r))!)), 'failed');
+  assert.deepEqual((await get(w, ref(r))).warnings, ['job-failed', 'change-did-not-happen']);
+  assert.equal(w.provider.sends.length, 1);
+  assert.equal((await submit(w, 3)).status, 'pending', 'the target is free again');
 });
