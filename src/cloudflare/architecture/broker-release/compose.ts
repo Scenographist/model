@@ -10,6 +10,7 @@ import { type AuditIntent, BoundedTransport, type ResolvedScope, type TransportO
 import { type Activation, isActivation } from './activation.ts';
 import type { Installation } from './installation.ts';
 import { isCatalogOf } from './release.ts';
+import { activationOf } from './wires.ts';
 
 export type WireSource = { readonly kind: 'simulated'; readonly wire: Wire } | { readonly kind: 'provider'; readonly wire: Wire; readonly activation: Activation };
 /** `refused` is there when nothing was or will be sent. */
@@ -61,12 +62,15 @@ export class Deployment implements BrokerPort {
     if (!isCatalogOf(release.manifest, catalog)) throw new Refusal('NOT_READY', 'the catalogue is not the one of the package');
     if (source.kind === 'provider' && !(isActivation(source.activation) && source.activation.releaseDigest === release.digest && source.activation.configurationDigest === digestJson(configuration))) throw new Refusal('NOT_ACTIVATED', 'this package and configuration may not reach a provider');
     if (source.kind !== 'provider' && source.kind !== 'simulated') throw new Refusal('NOT_ACTIVATED', 'the source must be simulated or activated');
+    // A client that can reach the provider knows its own activation, whatever the source is called.
+    const made = activationOf(source.wire);
+    if (made !== null && (source.kind !== 'provider' || source.activation !== made)) throw new Refusal('NOT_ACTIVATED', 'the client was made for another package or configuration');
     this.#installation = installation; this.#epoch = epoch; this.#cacheMs = configuration.cacheMs; this.#ports = ports;
     this.sessions = new SessionIssuer(ports.clock);
     this.port = Object.freeze({ call: (e: Envelope, s: TrustedSession, signal: AbortSignal) => this.call(e, s, signal) });
     const current = (): boolean => installation.isCurrent(epoch), { wire } = source, { writes } = ports;
     this.#transport = new BoundedTransport({
-      ...ports, concurrency: configuration.concurrency,
+      ...ports, concurrency: configuration.concurrency, limits: installation.limits,
       // Asked again as late as possible: a package or a session can end while a call waits.
       wire: { send: (r, c) => { if (!current()) throw new Refusal('REPLACED', 'another package is running'); return wire.send(r, c); } },
       credentials: { lease: async (scope, operation) => { if (!this.#stands(scope)) return null; const lease = await ports.credentials.lease(scope, operation); return this.#stands(scope) ? lease : null; } },
@@ -93,9 +97,7 @@ export class Deployment implements BrokerPort {
     try { const { tool, input } = readEnvelope(envelope); inputDigest = digestOf(input); call = resolveCall(this.#ports.catalog, tool, input); } catch (e) {
       return refuse(true, null, 'denied', e instanceof Refusal && e.code === 'INVALID' ? 'INVALID' : 'DENIED');
     }
-    // While a write is under way no other package can take over, so it ends under the one it began with.
-    const { effect } = call.spec, done = effect === 'write' || effect === 'delete' ? this.#installation.startWrite() : null;
-    try { return await this.#run(call, requestId, session, signal, inputDigest); } finally { done?.(); }
+    return this.#run(call, requestId, session, signal, inputDigest);
   }
 
   async #run(call: ResolvedCall, requestId: string, session: TrustedSession, signal: AbortSignal, inputDigest: string): Promise<Result> {
@@ -120,22 +122,33 @@ export class Deployment implements BrokerPort {
       const auditId = this.#auditId(), result = { ...hit.result, requestId, auditId, warnings: [...new Set([...hit.result.warnings, 'cached'])].sort() };
       return (await this.#record(auditId, requestId, session, operation, inputDigest, 'ok', null, true, digestJson(hit.result.data))) ? result : this.#answer(requestId, auditId, 'unavailable', 'UNAVAILABLE', ['audit-unavailable']);
     }
+    // While a permitted write is under way no other package can take over. One with an unknown outcome holds it until it is reconciled.
+    const end = spec.effect === 'write' || spec.effect === 'delete' ? this.#installation.startWrite() : null;
+    let raw: Result | null = null, unknown = true;
+    try {
+      const result = await this.#send(call, requestId, session, signal, inputDigest, scope, (r) => { raw = r; });
+      unknown = result.status === 'unknown';
+      if (cacheable && result.status === 'ok') {
+        for (const [k, e] of this.#cache) if (e.until <= now || this.#cache.size >= CACHE_MOST) this.#cache.delete(k); else break;
+        this.#cache.delete(key);
+        this.#cache.set(key, { until: now + this.#cacheMs, result });
+      }
+      return result;
+    } finally { end?.(unknown ? (raw as Result | null)?.auditId ?? requestId : null); }
+  }
+
+  async #send(call: ResolvedCall, requestId: string, session: TrustedSession, signal: AbortSignal, inputDigest: string, scope: ResolvedScope, seen: (r: Result) => void): Promise<Result> {
+    const { spec, operation } = call;
     let raw: Result;
     // It throws only before anything is recorded or sent.
-    try { raw = await this.#transport.request(operation, scope, input, signal); } catch (e) { return refuse('denied', e instanceof Refusal && e.code === 'INVALID' ? 'INVALID' : 'DENIED'); }
+    try { raw = await this.#transport.request(operation, scope, call.input as JsonObject, signal); } catch (e) { return this.#refuse(requestId, session, operation, inputDigest, 'denied', e instanceof Refusal && e.code === 'INVALID' ? 'INVALID' : 'DENIED', []); }
+    seen(raw);
     if (this.#withdrawn.delete(raw.auditId)) return this.#answer(requestId, raw.auditId, 'denied', 'DENIED');
-    let result: Result;
-    try { result = checkResult(call, raw); } catch {
+    try { return checkResult(call, raw); } catch {
       // The record of the request says what was sent. A second one says that its answer was not given.
       const read = spec.effect === 'read', auditId = this.#auditId(), [status, code] = read ? ['failed', 'PROVIDER'] as const : ['unknown', 'UNKNOWN'] as const;
       return this.#answer(requestId, auditId, status, code, (await this.#record(auditId, requestId, session, operation, inputDigest, status, code, true)) ? [] : ['audit-unavailable']);
     }
-    if (cacheable && result.status === 'ok') {
-      for (const [k, e] of this.#cache) if (e.until <= now || this.#cache.size >= CACHE_MOST) this.#cache.delete(k); else break;
-      this.#cache.delete(key);
-      this.#cache.set(key, { until: now + this.#cacheMs, result });
-    }
-    return result;
   }
 
   /** An upgrade or a rollback ends everything that was opened before it. */

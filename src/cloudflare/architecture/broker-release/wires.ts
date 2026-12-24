@@ -9,6 +9,11 @@ import { baseFor, type Compiled, type HttpPort, singleOrigin } from './http.ts';
 const encode = (v: string | number): string => encodeURIComponent(v).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
 const query = (q: WireRequest['query']): string => (q && Object.keys(q).length ? `?${Object.entries(q).map(([k, v]) => `${encode(k)}=${encode(v)}`).join('&')}` : '');
 
+const reaching = new WeakMap<Wire, Activation>();
+/** The activation that a client was made with, or null if it cannot reach the provider. */
+export const activationOf = (wire: Wire): Activation | null => reaching.get(wire) ?? null;
+const marked = (wire: Wire, activation: Activation | null): Wire => { if (activation !== null && isActivation(activation)) reaching.set(wire, activation); return Object.freeze(wire); };
+
 const compiled = (r: WireRequest, base: string): Compiled => ({ method: r.method, url: `${base}${r.path}${query(r.query)}`, body: r.body === undefined ? null : JSON.stringify(r.body) });
 
 /**
@@ -17,7 +22,7 @@ const compiled = (r: WireRequest, base: string): Compiled => ({ method: r.method
  */
 export const fixedWire = (http: HttpPort, activation: Activation | null = null): Wire => {
   const base = baseFor(activation);
-  return {
+  return marked({
     async send(r, c) {
       const one = compiled(r, base);
       return singleOrigin(http, c.credential.secret, one, base).send({
@@ -25,7 +30,7 @@ export const fixedWire = (http: HttpPort, activation: Activation | null = null):
         headers: { accept: 'application/json', authorization: `Bearer ${c.credential.secret}`, ...(one.body === null ? {} : { 'content-type': 'application/json' }) },
       });
     },
-  };
+  }, activation);
 };
 
 type SdkInit = { readonly method?: string; readonly headers?: unknown; readonly body?: unknown; readonly signal?: AbortSignal | null };
@@ -39,7 +44,7 @@ export interface SdkClient { readonly get: Call; readonly post: Call; readonly p
 export const sdkWire = (create: (options: SdkOptions) => SdkClient, http: HttpPort, activation: Activation | null = null): Wire => {
   if (isActivation(activation) && !activation.client) throw new Refusal('NOT_ACTIVATED', 'the package does not pin the official client');
   const base = baseFor(activation);
-  return {
+  return marked({
   async send(r: WireRequest, c: WireContext): Promise<WireResponse> {
     const out = singleOrigin(http, c.credential.secret, compiled(r, base), base);
     let answer: WireResponse | null = null, fault: unknown = null;
@@ -59,5 +64,5 @@ export const sdkWire = (create: (options: SdkOptions) => SdkClient, http: HttpPo
     if (fault !== null || answer === null) throw fault ?? new Error('the client sent nothing');
     return answer;
   },
-  };
+  }, activation);
 };

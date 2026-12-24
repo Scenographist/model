@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs';
+import ts from 'typescript';
 import { FIXTURE_EPOCH, ManualClock } from '../../../../src/core/clock.ts';
 import { digestJson, sha256 } from '../../../../src/core/digest.ts';
 import { compileCatalog, operationId, reviewedAs, type ScopeValue } from '../../../../src/cloudflare/architecture/catalog/index.ts';
-import { activate, type Activation, type Configuration, describeRelease, Deployment, type DeploymentPorts, fixedWire, type HttpPort, Installation, type ReleaseMeta, sdkWire, type VerifiedRelease, verifyRelease } from '../../../../src/cloudflare/architecture/broker-release/index.ts';
+import { activate, type Activation, type Configuration, describeRelease, Deployment, type DeploymentPorts, fixedWire, type HttpPort, Installation, type ReleaseMeta, sdkWire, type VerifiedRelease, verifyGraph, verifyRelease } from '../../../../src/cloudflare/architecture/broker-release/index.ts';
 import type { Wire } from '../../../../src/cloudflare/architecture/transport/index.ts';
 import { type Environment, Simulator, SimulatorClock, type Tenant } from '../../../../src/cloudflare/verification/simulator/index.ts';
 import { type Audit, fragment, QUERY, scope as scopeOf, UPLOAD } from '../transport/support.ts';
@@ -10,10 +11,11 @@ import { fakeSdk } from './fake-sdk.ts';
 
 export const PR = 'https://github.com/Scenographist/model/pull/1';
 export const catalog = compileCatalog([fragment], { reviewed: compileCatalog([fragment], { ungated: true }).operations.map((o) => reviewedAs(o, PR)) });
-export const PIN = { name: 'cloudflare', version: '5.2.0', integrity: `sha512-${'A'.repeat(86)}==`, license: 'Apache-2.0', source: 'https://registry.npmjs.org/cloudflare/-/cloudflare-5.2.0.tgz' };
-export const FILES = { 'src/cloudflare/index.ts': 'export {};', 'src/core/refusal.ts': 'export {};' };
-export const meta = (more: Partial<ReleaseMeta> = {}): ReleaseMeta => ({ version: '1.0.0', contract: '1.0', profileSchemas: [1], state: { reads: [1], writes: 1 }, node: '>=22.18.0 <23', pins: [PIN], commit: 'c'.repeat(40), catalogDigest: catalog.digest, operations: catalog.operations.map(operationId), host: 'none', ...more });
-export const release = (more: Partial<ReleaseMeta> = {}, files: Readonly<Record<string, string>> = FILES): VerifiedRelease => { const r = describeRelease(files, meta(more)); return verifyRelease(r.manifest, files, r.digest); };
+export const PIN = { name: 'cloudflare', version: '5.2.0', integrity: 'sha512-dVzqDpPFYR9ApEC9e+JJshFJZXcw4HzM8W+3DHzO5oy9+8rLC53G7x6fEf9A7/gSuSCxuvndzui5qJKftfIM9A==', license: 'Apache-2.0', source: 'https://registry.npmjs.org/cloudflare/-/cloudflare-5.2.0.tgz' };
+export const FILES = { 'src/cloudflare/index.ts': "import '../core/refusal.ts';", 'src/core/refusal.ts': 'export {};' };
+export const meta = (more: Partial<ReleaseMeta> = {}): ReleaseMeta => ({ version: '1.0.0', contract: '1.0', profileSchemas: [1], state: { reads: [1], writes: 1 }, node: '>=22.18.0 <23', pins: [PIN], commit: 'c'.repeat(40), catalogDigest: catalog.digest, operations: catalog.operations.map(operationId), entry: 'src/cloudflare/index.ts', host: 'none', ...more });
+export const importsOf = (text: string): string[] => ts.preProcessFile(text, true, true).importedFiles.map((f) => f.fileName);
+export const release = (more: Partial<ReleaseMeta> = {}, files: Readonly<Record<string, string>> = FILES): VerifiedRelease => { const r = describeRelease(files, meta(more)); const v = verifyRelease(r.manifest, files, r.digest); verifyGraph(v, files, importsOf); return v; };
 export const configuration = (project = 'aurora', more: Partial<Configuration> = {}): Configuration => ({ project, environment: 'production', revision: 1, profileSchema: 1, needsContract: '1.0', cacheMs: 0, concurrency: 4, ...more });
 const read = (f: string) => JSON.parse(readFileSync(`contracts/cloudflare/architecture/broker-release/${f}`, 'utf8'));
 /** Everything that `activate` asks for, made up. Only ever used with a sender that is a stub. */
