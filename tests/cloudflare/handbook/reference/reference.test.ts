@@ -21,9 +21,11 @@ function changed(change: (o: any) => void, { approve = true, id = LIST } = {}) {
 const now = compileCatalog(seeds, { reviewed });
 const headings = (page: string): string[] => [...page.matchAll(/^### `(.+)`$/gm)].map((m) => m[1]!);
 
-test('the committed handbook is what the stand-ins generate, in any order', async () => {
-  assert.deepEqual(outOfDate(await currentFiles(false)), []);
-  assert.deepEqual(handbookFiles(compileCatalog([...seeds].reverse(), { reviewed: [...reviewed].reverse() }), families, 'seeds'), await currentFiles(false));
+// A fragment that another session adds does not break the tests here. `--check` says that the page has to be made again.
+const { covers } = JSON.parse(readFileSync(join(HANDBOOK_DIR, 'index.v1.json'), 'utf8')) as { covers: string }, scope = covers === 'seeds' ? ['--seeds'] : [];
+test('the committed handbook is what its fragments generate, in any order', async () => {
+  assert.deepEqual(outOfDate(await currentFiles(covers === 'seeds')), []);
+  assert.deepEqual(handbookFiles(compileCatalog([...seeds].reverse(), { reviewed: [...reviewed].reverse() }), families, 'seeds'), await currentFiles(true));
 });
 
 test('every operation of this checkout is documented exactly once, and only an available one has a request', async () => {
@@ -107,7 +109,7 @@ test('text from a fragment stays text', () => {
   for (const o of index.operations) { o.description = evil; o.feature.reason = evil; o.source.source = evil; for (const c of o.permissions.candidates) c.group = evil; }
   const page = handbookMarkdown(index, families);
   assert.doesNotMatch(page, /<img|\]\(https:\/\/evil/);
-  assert.deepEqual(headings(page), headings(readFileSync(join(HANDBOOK_DIR, 'handbook.md'), 'utf8')));
+  assert.deepEqual(headings(page), headings(handbookMarkdown(handbookIndex(now, families, 'seeds'), families)));
 });
 
 test('nothing that looks real gets into the handbook', () => {
@@ -220,8 +222,8 @@ test('the commands: a strict check that never writes, also through a link', () =
   const run = (script: string, ...args: string[]) => spawnSync(process.execPath, ['--disable-warning=ExperimentalWarning', '--import', './src/testing/deny-network.ts', script, ...args], { cwd: root, encoding: 'utf8' });
   const generate = 'src/cloudflare/handbook/reference/generate.ts', file = join(dir, 'handbook.md');
   try {
-    assert.equal(run(generate, '--check').status, 0);
-    assert.equal(run(generate, '--out', dir).status, 0);
+    assert.equal(run(generate, '--check', ...scope).status, 0);
+    assert.equal(run(generate, '--out', dir, ...scope).status, 0);
     assert.equal(readFileSync(file, 'utf8'), readFileSync(join(HANDBOOK_DIR, 'handbook.md'), 'utf8'));
     writeFileSync(file, 'stale');
     symlinkSync(root, join(dir, 'link'));
@@ -230,10 +232,10 @@ test('the commands: a strict check that never writes, also through a link', () =
       assert.equal(r.status, 1, script);
       assert.match(r.stderr, /Out of date:\n {2}handbook\.md\n/);
     }
-    for (const bad of [['--chek'], ['--out'], ['--out', '--all'], ['--out='], ['extra']]) assert.notEqual(run(generate, ...bad).status, 0, bad.join(' '));
+    for (const bad of [['--chek'], ['--out'], ['--out', '--seeds'], ['--all'], ['--out='], ['extra']]) assert.notEqual(run(generate, ...bad).status, 0, bad.join(' '));
     assert.equal(readFileSync(file, 'utf8'), 'stale');
     const quick = run('src/cloudflare/handbook/reference/quickstart.ts');
     assert.equal(quick.status, 0);
-    assert.match(quick.stdout, /call it with its example \(inventory\.list\/zone\): ok[\s\S]*Everything went as the handbook says/);
+    assert.match(quick.stdout, /call it with its example \(inventory\.list\/zone\): ok[\s\S]*Every status, error code and data was as the handbook says/);
   } finally { rmSync(dir, { recursive: true }); }
 });

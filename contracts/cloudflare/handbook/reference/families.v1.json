@@ -3,6 +3,7 @@
   "source": "https://github.com/Scenographist/model/issues/62",
   "families": [
     { "name": "discovery", "title": "Discovery", "tools": [
+      { "tool": "identity.inspect", "issue": 75, "purpose": "Show the project profile, the health of its credentials and what they may do." },
       { "tool": "inventory.list", "issue": 85, "purpose": "List what this project may see." },
       { "tool": "inventory.get", "issue": 85, "purpose": "Show one resource and its relations." },
       { "tool": "inventory.search", "issue": 85, "purpose": "Find resources by exact fields." },
@@ -31,7 +32,8 @@
       { "tool": "logs.query", "issue": 92, "purpose": "Read redacted log events. Its grant can also write, so it stays disabled." },
       { "tool": "health.inspect", "issue": 92, "purpose": "Relate signals to a release." },
       { "tool": "usage.inspect", "issue": 93, "purpose": "Show usage and estimated cost." },
-      { "tool": "incident.investigate", "issue": 107, "purpose": "Build a timeline with evidence for and against." }
+      { "tool": "incident.investigate", "issue": 107, "purpose": "Build a timeline with evidence for and against." },
+      { "tool": "shadow.decide", "issue": 108, "purpose": "Suggest a response to an incident without acting on it." }
     ] },
     { "name": "change", "title": "Changes and jobs", "tools": [
       { "tool": "change.plan", "issue": 89, "purpose": "Turn an intent into a plan, without any call." },

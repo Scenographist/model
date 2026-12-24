@@ -1,20 +1,20 @@
 // Writes the handbook and its index, or with --check says what is out of date.
-//   node --disable-warning=ExperimentalWarning src/cloudflare/handbook/reference/generate.ts [--all] [--check] [--out <folder>]
-// Without --all it covers the stand-ins only, so that a new fragment of another
-// session does not make the committed files stale.
+//   node --disable-warning=ExperimentalWarning src/cloudflare/handbook/reference/generate.ts [--seeds] [--check] [--out <folder>]
+// It covers every fragment in the checkout. With --seeds, the stand-ins only.
 import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { compileCatalog, loadFragments, loadReviewed } from '../../architecture/catalog/index.ts';
+import { compileCatalog, fragmentFiles, loadFragments, loadReviewed } from '../../architecture/catalog/index.ts';
+import { SEEDS } from '../../architecture/catalog/load.ts';
 import { loadFamilies } from './families.ts';
 import { drift, handbookFiles, type HandbookIndex } from './handbook.ts';
 
 export const HANDBOOK_DIR = fileURLToPath(new URL('../../../../contracts/cloudflare/handbook/reference/', import.meta.url));
 
-export async function currentFiles(all: boolean): Promise<Readonly<Record<string, string>>> {
-  const which = { seedsOnly: !all };
-  return handbookFiles(compileCatalog(await loadFragments(which), { reviewed: loadReviewed(which) }), loadFamilies(), all ? 'all' : 'seeds');
+export async function currentFiles(seedsOnly = false): Promise<Readonly<Record<string, string>>> {
+  const which = { seedsOnly }, only = seedsOnly || fragmentFiles().every((f) => f.startsWith(SEEDS));
+  return handbookFiles(compileCatalog(await loadFragments(which), { reviewed: loadReviewed(which) }), loadFamilies(), only ? 'seeds' : 'all');
 }
 /** Names of files that differ, and what differs in the index. */
 export function outOfDate(files: Readonly<Record<string, string>>, dir = HANDBOOK_DIR): string[] {
@@ -28,10 +28,10 @@ export function outOfDate(files: Readonly<Record<string, string>>, dir = HANDBOO
 
 async function main(args: readonly string[]): Promise<void> {
   // Strict: a misspelt --check must not write.
-  const { all, check, out } = parseArgs({ args: [...args], options: { all: { type: 'boolean' }, check: { type: 'boolean' }, out: { type: 'string' } } }).values;
+  const { seeds, check, out } = parseArgs({ args: [...args], options: { seeds: { type: 'boolean' }, check: { type: 'boolean' }, out: { type: 'string' } } }).values;
   if (out === '') throw new Error('name a folder after --out');
   const dir = out === undefined ? HANDBOOK_DIR : resolve(out);
-  const files = await currentFiles(all === true);
+  const files = await currentFiles(seeds === true);
   const stale = outOfDate(files, dir);
   if (check) {
     if (stale.length) { console.error(`Out of date:\n${stale.map((s) => `  ${s}`).join('\n')}\nRun this without --check and review the difference.`); process.exitCode = 1; }

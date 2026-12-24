@@ -144,7 +144,7 @@ function section(o: IndexedOperation): string {
     ['Risk', ENVIRONMENTS.map((e) => `${e} ${code(o.risk[e])}`).join(', ')], ['Approval', ENVIRONMENTS.map((e) => `${e} ${code(o.approval[e])}`).join(', ')],
     ['Scope', `one ${o.scope.boundary}. Targets: ${words(o.scope.targets)}`], ['Effect', code(o.effect)],
     ...(o.impacts.length ? [['Also touches', words(o.impacts)] as [string, string]] : []),
-    ['Pages', o.paging ? `${PAGING[o.paging.codec]}, at most ${o.paging.pageSize} records on a page and ${o.paging.maxPages} pages` : 'none'],
+    ['Pages', o.paging ? `${PAGING[o.paging.codec]}, the provider gives at most ${o.paging.pageSize} records at a time${o.paging.pageSize < 100 ? ', also for a higher \`limit\`' : ''}, and ${o.paging.maxPages === 1 ? 'one page is' : `${o.paging.maxPages} pages are`} the most` : 'none'],
     ...(o.windowHours === null ? [] : [['Time window', `at most ${o.windowHours} hours`] as [string, string]]),
     ['Limits', `${o.budget.calls} calls, ${o.budget.deadlineMs} ms, ${o.budget.responseBytes} bytes for one answer. Rate class ${code(o.budget.rateClass)}`],
     ['Retries', o.retries.max ? `at most ${o.retries.max}, after ${words(o.retries.on)}` : 'never'], ['Repeating it', code(o.idempotency)],
@@ -164,7 +164,7 @@ export function handbookMarkdown(index: HandbookIndex, families: Families): stri
   };
   const parts: string[] = [
     '# Cloudflare operations', '',
-    `Generated from ${index.covers === 'seeds' ? 'the stand-in fragments of the catalogue' : 'every fragment in this checkout'}. Do not edit it: change the fragment and generate it again.`, '',
+    `Generated from ${index.covers === 'seeds' ? 'the stand-in fragments of the catalogue only, so an operation of another issue may exist and still be called planned here' : 'every fragment in this checkout'}. Do not edit it: change the fragment and generate it again.`, '',
     'Everything here runs on made-up data. No operation can reach a real account, and permission names are candidates that nobody has confirmed with the provider.', '',
     `The full schemas and fields are in \`index.v1.json\` next to this file. Catalogue \`${index.catalogDigest}\`.`, '',
     'How to read it:', '', table(['Word', 'Meaning'], [...LEGEND, ...FORMATS.map(([name, , meaning]): [string, string] => [name, meaning])]),

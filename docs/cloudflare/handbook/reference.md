@@ -8,7 +8,7 @@ programs, with their full schemas. There, `availability` says whether an operati
 can be called. `feature` is only what its owner wrote, also before a review.
 
 **The committed files cover the stand-in operations of the catalogue only.** To see
-those of the other issues too, generate with `--all`. The purposes of the tools,
+those of the other issues too, merge their fragments and generate it again. The purposes of the tools,
 the words people use and the list of what is not supported are written by hand, in
 `families.v1.json`.
 
@@ -56,13 +56,14 @@ node --disable-warning=ExperimentalWarning src/cloudflare/handbook/reference/gen
 | Option | Effect |
 | --- | --- |
 | `--check` | Writes nothing. Names each file, operation and field that is out of date, and ends with exit code 1. `familiesDigest` stands for a change in `families.v1.json` |
-| `--all` | Covers every fragment in the checkout, not only the stand-ins |
-| `--out <folder>` | Writes somewhere else, for example to look at the result of `--all` |
+| `--seeds` | Covers the stand-ins only. Without it, every fragment in the checkout |
+| `--out <folder>` | Writes somewhere else, for example to look at the result first |
 
-The committed files cover the stand-ins only. Otherwise each new fragment on
-another branch would make them stale. `npm test` checks them, and also builds the
-handbook of all fragments in memory. When the first real fragments are merged,
-generate the files with `--all`, and let the test compare that.
+Once a real fragment is merged, `--check` fails until the files are generated again.
+`npm test` does not fail for that, so that the pull requests of others are not held
+up: it compares the committed files with the stand-ins as long as they cover only
+those, and builds the handbook of all fragments in memory. So run `--check` after
+each merge of a fragment.
 
 ## Words
 
@@ -82,7 +83,8 @@ generate the files with `--all`, and let the test compare that.
 ## Extend it
 
 1. Add the operation to your own fragment, as the
-   [catalogue](../architecture/catalog.md) describes. It then shows up by itself.
+   [catalogue](../architecture/catalog.md) describes. Then generate the
+   handbook again.
 2. If its tool is new, add it to a family in
    `contracts/cloudflare/handbook/reference/families.v1.json`, in a pull request to
    the owner of #104. Until then it is listed under "Not in a family yet".

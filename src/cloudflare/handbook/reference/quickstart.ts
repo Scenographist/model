@@ -65,7 +65,7 @@ export async function walkthrough(catalog: Catalog): Promise<Walkthrough> {
 async function main(): Promise<void> {
   const { steps, trace, passed } = await walkthrough(compileCatalog(await loadFragments(), { reviewed: loadReviewed() }));
   for (const s of steps) console.log(`${s.asExpected ? 'ok  ' : 'FAIL'}  ${s.step}${s.operation ? ` (${s.operation})` : ''}: ${s.status}${s.code ? ` ${s.code}` : ''}`);
-  console.log(`\n${trace.length} calls recorded. The broker here has no provider behind it. ${passed ? 'Everything went as the handbook says.' : 'Something is different from the handbook.'}`);
+  console.log(`\n${trace.length} calls recorded. The broker here has no provider behind it. ${passed ? 'Every status, error code and data was as the handbook says.' : 'Something is different from the handbook.'}`);
   if (!passed) process.exitCode = 1;
 }
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) await main();

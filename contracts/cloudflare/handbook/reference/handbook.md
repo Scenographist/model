@@ -1,6 +1,6 @@
 # Cloudflare operations
 
-Generated from the stand-in fragments of the catalogue. Do not edit it: change the fragment and generate it again.
+Generated from the stand-in fragments of the catalogue only, so an operation of another issue may exist and still be called planned here. Do not edit it: change the fragment and generate it again.
 
 Everything here runs on made-up data. No operation can reach a real account, and permission names are candidates that nobody has confirmed with the provider.
 
@@ -30,6 +30,7 @@ How to read it:
 
 | Tool | Status | Purpose | Issue |
 | --- | --- | --- | --- |
+| `identity.inspect` | planned, not available | Show the project profile, the health of its credentials and what they may do. | [75](https://github.com/Scenographist/model/issues/75) |
 | `inventory.list` | offline | List what this project may see. | [85](https://github.com/Scenographist/model/issues/85) |
 | `inventory.get` | planned, not available | Show one resource and its relations. | [85](https://github.com/Scenographist/model/issues/85) |
 | `inventory.search` | planned, not available | Find resources by exact fields. | [85](https://github.com/Scenographist/model/issues/85) |
@@ -51,7 +52,7 @@ List the Workers that this project may see.
 | Approval | development `none`, preview `none`, production `none` |
 | Scope | one account. Targets: `account`, `project` |
 | Effect | `read` |
-| Pages | everything in one answer, shown in pages, at most 100 records on a page and 10 pages |
+| Pages | everything in one answer, shown in pages, the provider gives at most 100 records at a time, and 10 pages are the most |
 | Limits | 30 calls, 15000 ms, 1048576 bytes for one answer. Rate class `workers-read` |
 | Retries | at most 2, after `THROTTLED`, `TIMEOUT`, `UNAVAILABLE` |
 | Repeating it | `safe-read` |
@@ -142,7 +143,7 @@ List the zones that this project may see.
 | Approval | development `none`, preview `none`, production `none` |
 | Scope | one account. Targets: `account`, `project` |
 | Effect | `read` |
-| Pages | by page number, at most 50 records on a page and 10 pages |
+| Pages | by page number, the provider gives at most 50 records at a time, also for a higher `limit`, and 10 pages are the most |
 | Limits | 30 calls, 15000 ms, 1048576 bytes for one answer. Rate class `zones-read` |
 | Retries | at most 2, after `THROTTLED`, `TIMEOUT`, `UNAVAILABLE` |
 | Repeating it | `safe-read` |
@@ -337,7 +338,7 @@ List the uploaded versions of one Worker.
 | Approval | development `none`, preview `none`, production `none` |
 | Scope | one account. Targets: `worker` |
 | Effect | `read` |
-| Pages | by page number, at most 100 records on a page and 10 pages |
+| Pages | by page number, the provider gives at most 100 records at a time, and 10 pages are the most |
 | Limits | 30 calls, 15000 ms, 1048576 bytes for one answer. Rate class `workers-read` |
 | Retries | at most 2, after `THROTTLED`, `TIMEOUT`, `UNAVAILABLE` |
 | Repeating it | `safe-read` |
@@ -443,6 +444,7 @@ The same request without the grant. It does not say whether the target exists:
 | `health.inspect` | planned, not available | Relate signals to a release. | [92](https://github.com/Scenographist/model/issues/92) |
 | `usage.inspect` | planned, not available | Show usage and estimated cost. | [93](https://github.com/Scenographist/model/issues/93) |
 | `incident.investigate` | planned, not available | Build a timeline with evidence for and against. | [107](https://github.com/Scenographist/model/issues/107) |
+| `shadow.decide` | planned, not available | Suggest a response to an incident without acting on it. | [108](https://github.com/Scenographist/model/issues/108) |
 
 ## Changes and jobs
 
