@@ -116,12 +116,20 @@ export interface Action { readonly tool: string; readonly variant: string; reado
 export interface PolicyPort {
   /** Changes with every grant, scope or revocation. */
   epoch(session: TrustedSession): string;
-  /** Whether the tool may be named to this session at all. */
-  offers(session: TrustedSession, tool: string): boolean;
+  /** Whether the tool, or one variant of it, may be named to this session at all. */
+  offers(session: TrustedSession, tool: string, variant?: string): boolean;
   /** The full decision for one call. Asked again every time. */
   authorize(session: TrustedSession, action: Action): Decision | Promise<Decision>;
   /** Calls back after a change. Returns a function that stops it. */
   onChange?(fn: () => void): () => void;
+}
+
+/** What a project may use in all, over every connection of all its agents. */
+export interface BudgetPort {
+  /** Counts one call. Null, or how many milliseconds to wait when none is left. */
+  take(session: TrustedSession): number | null;
+  /** Takes a place for one call to the provider. Null when all are taken. The function gives it back. */
+  hold(session: TrustedSession): (() => void) | null;
 }
 
 export interface Envelope { readonly tool: string; readonly input: Readonly<Record<string, unknown>> }

@@ -13,8 +13,8 @@ The two profiles, `fixture-stage` and `fixture-gallery`, are separate projects. 
 ## What happens to a call
 
 1. The session must exist, be unexpired and not be revoked.
-2. The call counts against the budget: 120 calls a minute, 8 provider calls at once.
-3. The tool must be registered and offered to this session. Hidden and unknown names get the same answer.
+2. The call counts against the budget: 120 calls a minute, 8 provider calls at once. These are for one connection. With a `BudgetPort`, all connections of a project share a second budget.
+3. The tool must be registered and offered to this session. Hidden and unknown names get the same answer. A list shows only the variants that the session may use.
 4. The input must fit a closed schema. Text that looks like a credential is refused and not repeated.
 5. Policy decides on this operation, its variant and this target. Listing the tool earlier has no influence.
 6. The decision is stored. If that fails, nothing is sent.
@@ -66,6 +66,7 @@ All are in `src/cloudflare/mcp/server/contract.ts`.
 | `SessionPort` and the profile | #75 | Two fixed fixture profiles |
 | `PolicyPort.authorize(session, action)` | #83 | Fixture. `action.refs` lists every handle in the input besides the target. Policy must refuse one of another project |
 | `AuditPort.decide` and `finish` | #84 | Fixture, in memory |
+| `BudgetPort.take` and `hold` | #75 | Not connected. The host counts what the profile allows |
 | `EffectPort.submit` | #100 | Not connected |
 
 Each error code belongs to one status, as in #73: `INVALID`, `DENIED` and `STALE` are `denied`; `UNAVAILABLE`, `THROTTLED` and `TIMEOUT` are `unavailable`; `PROVIDER` is `failed`; `UNKNOWN` is `unknown`. Warnings on a refused input name the rule and the field, such as `input-range-page-limit`.
