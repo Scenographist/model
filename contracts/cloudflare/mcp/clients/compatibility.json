@@ -51,8 +51,14 @@
       "version": "1.32.3",
       "protocol": "2025-11-25",
       "day": "2026-12-24",
-      "how": "official client against the spawned fixture server, outside this repository; answers checked against the official JSON schemas",
-      "outcome": "agreed"
+      "how": "tests/cloudflare/mcp/clients/sdk-run.mjs: the official client against the started fixture server, answers checked against the official JSON schemas",
+      "outcome": "agreed",
+      "evidence": {
+        "file": "contracts/cloudflare/mcp/clients/sdk-runs.v1.json",
+        "serverCommit": "0bea126869f70aadc48ddbf0a6aad0b3b02df11e",
+        "scriptSha256": "2e1f821eef9e090cd24623166de0eb3aa7cf18e9131c322aac48887205cbe5f2",
+        "resultsSha256": "e29ade6e070e871ff9e8c4c752097f231ed6a6844a4aeaa088f7edd94b3b156c"
+      }
     },
     {
       "client": "mcp-typescript-sdk-2",
@@ -60,8 +66,14 @@
       "version": "2.6.0",
       "protocol": "2025-11-25 and 2026-07-28",
       "day": "2026-12-24",
-      "how": "official client against the spawned fixture server, outside this repository; answers checked against the official JSON schemas",
-      "outcome": "agreed"
+      "how": "tests/cloudflare/mcp/clients/sdk-run.mjs: the official client against the started fixture server, answers checked against the official JSON schemas",
+      "outcome": "agreed",
+      "evidence": {
+        "file": "contracts/cloudflare/mcp/clients/sdk-runs.v1.json",
+        "serverCommit": "0bea126869f70aadc48ddbf0a6aad0b3b02df11e",
+        "scriptSha256": "2e1f821eef9e090cd24623166de0eb3aa7cf18e9131c322aac48887205cbe5f2",
+        "resultsSha256": "e29ade6e070e871ff9e8c4c752097f231ed6a6844a4aeaa088f7edd94b3b156c"
+      }
     }
   ]
 }

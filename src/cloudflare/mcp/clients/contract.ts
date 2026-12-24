@@ -30,6 +30,12 @@ export interface Outcome {
   readonly warnings: readonly string[];
   /** Digest of the data, so that a report never repeats it. */
   readonly dataDigest: string | null;
+  /** Digest of the whole result that the client was given, so that no field can differ unseen. */
+  readonly resultDigest: string | null;
+  /** The request that the answer names. */
+  readonly requestId: string | null;
+  /** What is wrong with the answer by itself, whatever the other clients got. Normally empty. */
+  readonly faults: readonly string[];
   readonly evidenceRefs: readonly string[];
   /** As the server stored it. */
   readonly auditId: string | null;
@@ -56,6 +62,8 @@ export interface Transcript {
   readonly outcomes: readonly Outcome[];
   /** Bytes of what the model would read, for each step. These differ between clients. */
   readonly modelBytes: readonly number[];
+  /** The fields of an answer that the model would read, for each step. `message` is a text without fields. Not compared, but published where clients differ. */
+  readonly modelReads: readonly (readonly string[])[];
 }
 
 /** Two schemas mean the same when they differ only in how one fixed value is written. */

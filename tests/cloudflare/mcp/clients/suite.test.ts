@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { sha256 } from '../../../../src/core/digest.ts';
 import type { JsonObject } from '../../../../src/core/json-schema.ts';
 import { ToolBridge } from '../../../../src/cloudflare/mcp/clients/bridge.ts';
-import { REAL_RUNS, simulatedRuns, verdict, type Run } from '../../../../src/cloudflare/mcp/clients/compatibility.ts';
+import { REAL_RUNS, SDK_FILE, sdkRuns, simulatedRuns, verdict, type Run } from '../../../../src/cloudflare/mcp/clients/compatibility.ts';
 import { CLIENTS, sameMeaning } from '../../../../src/cloudflare/mcp/clients/contract.ts';
 import { clientFor, converse } from '../../../../src/cloudflare/mcp/clients/harness.ts';
 import { contractFiles } from '../../../../src/cloudflare/mcp/clients/publish.ts';
@@ -40,7 +42,7 @@ test('the comparison notices a client that differs', async () => {
 });
 
 test('a hidden tool is in no list of any client', async () => {
-  for (const c of CLIENTS) assert.deepEqual((await converse(c, scenario('discovery'))).outcomes[0]!.tools, ['change_plan', 'inventory_list', 'job_cancel', 'job_get', 'logs_summary', 'worker_inspect'], c);
+  for (const c of CLIENTS) assert.deepEqual((await converse(c, scenario('discovery'))).outcomes[0]!.tools, ['change_plan', 'inventory_list', 'logs_summary', 'worker_inspect'], c);
 });
 
 test('different protocols at the same time on one gateway do not mix', async () => {
@@ -90,7 +92,90 @@ test('a client that shows another audit reference or other retry advice is notic
   await assert.rejects(converse('codex', scenario('unavailable'), { tamper: wrong }), /another audit reference/);
   const eager = (m: JsonObject): JsonObject => { const r = m['result'] as JsonObject | undefined, c = r?.['structuredContent'] as JsonObject | undefined; return c?.['error'] ? { ...m, result: { ...r, structuredContent: { ...c, error: { ...(c['error'] as JsonObject), retryable: true, retryAfterMs: 1 } } } } : m; };
   const c = compare([await converse('direct', scenario('denied')), await converse('codex', scenario('denied'), { tamper: eager })]);
-  assert.deepEqual([...new Set(c.differences.map((d) => d.field))].sort(), ['retryAfterMs', 'retryable']);
+  assert.deepEqual([...new Set(c.differences.map((d) => d.field))].sort(), ['faults', 'resultDigest', 'retryAfterMs', 'retryable'], 'the text no longer says the same');
+});
+
+const structured = (change: (r: JsonObject) => JsonObject, both = true) => (m: JsonObject): JsonObject => {
+  const r = m['result'] as JsonObject | undefined;
+  if (!r?.['structuredContent']) return m;
+  const wrong = change(r['structuredContent'] as JsonObject);
+  return { ...m, result: { ...r, structuredContent: wrong, ...(both ? { content: [{ type: 'text', text: JSON.stringify(wrong) }] } : {}) } };
+};
+const less = (o: JsonObject, ...names: string[]): JsonObject => Object.fromEntries(Object.entries(o).filter(([k]) => !names.includes(k)));
+
+test('a wrong answer of the server is never agreement', async () => {
+  for (const c of ['claude-code', 'codex'] as const) {
+    const with_ = async (name: string, tamper: (m: JsonObject) => JsonObject) => compare([await converse('direct', scenario(name)), await converse(c, scenario(name), { tamper })]);
+    const fields = async (name: string, tamper: (m: JsonObject) => JsonObject) => { const r = await with_(name, tamper); return [...new Set([...r.differences, ...r.unexpected].map((d) => d.field))].sort(); };
+    await assert.rejects(converse(c, scenario('reads'), { tamper: structured((r) => less(r, 'auditId')) }), /another audit reference/);
+    await assert.rejects(converse(c, scenario('unavailable'), { tamper: (m) => (m['error'] ? { ...m, error: { ...(m['error'] as JsonObject), data: { code: 'DENIED' } } } : m) }), /another audit reference/);
+    assert.deepEqual(await fields('reads', structured((r) => ({ ...r, requestId: requestId(9) }))), ['requestId', 'resultDigest'], c);
+    assert.deepEqual(await fields('reads', structured((r) => ({ ...r, v: 9 }))), ['faults', 'resultDigest'], c);
+    assert.deepEqual(await fields('reads', structured((r) => ({ ...r, observedAt: '2020-01-01T00:00:00.000Z' }))), ['resultDigest'], c);
+    assert.deepEqual(await fields('denied', structured((r) => less(r, 'evidenceRefs', 'warnings'))), ['faults', 'resultDigest'], c);
+    assert.deepEqual(await fields('reads', (m) => { const r = m['result'] as JsonObject | undefined; return r && 'isError' in r ? { ...m, result: { ...r, isError: !r['isError'] } } : m; }), ['faults'], c);
+    const list = (change: (t: JsonObject) => JsonObject) => (m: JsonObject): JsonObject => { const r = m['result'] as JsonObject | undefined; return Array.isArray(r?.['tools']) ? { ...m, result: { ...r, tools: (r['tools'] as JsonObject[]).map(change) } } : m; };
+    assert.deepEqual(await fields('discovery', list((t) => ({ ...t, annotations: { readOnlyHint: false, destructiveHint: true } }))), ['faults'], c);
+    assert.deepEqual(await fields('discovery', list((t) => less(t, 'outputSchema'))), ['faults'], c);
+  }
+  // Each style reads one form. A difference between the two forms shows for both.
+  for (const c of ['claude-code', 'codex'] as const) assert.ok(compare([await converse(c, scenario('reads'), { tamper: structured((r) => ({ ...r, warnings: [] }), false) })]).unexpected.some((u) => u.field === 'faults'), c);
+});
+
+test('an answer to another request is wrong also when all clients get it', async () => {
+  const s = scenario('reads'), all = [];
+  for (const c of CLIENTS) {
+    const w = world(s), invoke = w.gateway.invoke.bind(w.gateway);
+    w.gateway.invoke = async (...a) => { const r = await invoke(...a); return { ...r, result: { ...r.result, requestId: requestId(99) } }; };
+    all.push(await converse(c, s, { world: w }));
+  }
+  const r = compare(all);
+  assert.deepEqual(r.differences, []);
+  assert.deepEqual(r.unexpected.map((u) => [u.client, u.step, u.field]), CLIENTS.flatMap((c) => [0, 1].map((n) => [c, n, 'requestId'])));
+});
+
+test('the client that is alone is named, also when it is the direct one', async () => {
+  const { transcripts } = await runSuite([scenario('reads')]);
+  for (const odd of CLIENTS) {
+    const changed = transcripts.map((t) => (t.client === odd ? { ...t, outcomes: t.outcomes.map((o) => ({ ...o, status: 'partial' })) } : t));
+    assert.deepEqual(compare(changed).differences.map((d) => [d.client, d.step, d.field]), [[odd, 0, 'status'], [odd, 1, 'status']]);
+  }
+});
+
+test('where models read different fields, the published record says so', async () => {
+  const { modelReads } = JSON.parse((await contractFiles())['transcripts.json']!) as { modelReads: { scenario: string; step: number; reads: Record<string, string[]> }[] };
+  assert.deepEqual(modelReads.map((m) => [m.scenario, m.step]), [['unavailable', 1], ['unavailable', 2]], 'only for a tool that is not offered');
+  for (const { reads } of modelReads) {
+    assert.deepEqual([reads['claude-code'], reads['codex']], [['message'], ['message']]);
+    for (const c of ['mlx', 'direct']) assert.ok(reads[c]!.includes('status') && reads[c]!.includes('error'), c);
+  }
+});
+
+test('the server that the templates start holds the published conversations that need nothing more', async () => {
+  const published = JSON.parse(readFileSync(new URL('../../../../contracts/cloudflare/mcp/clients/transcripts.json', import.meta.url), 'utf8')) as { profileAlias: string; scenarios: { name: string; needs: string[]; steps: { kind: string; tool?: string; input?: unknown; cancel?: true }[]; outcomes: { decision: string; status: string | null; code: string | null; tools: string[]; hasNext: boolean }[] }[] };
+  const l = launchFor(published.profileAlias), free = published.scenarios.filter((s) => !s.needs.length && s.steps.every((x) => x.kind !== 'text'));
+  assert.deepEqual(free.map((s) => s.name), ['discovery', 'reads', 'pages', 'invalid', 'unavailable']);
+  for (const s of free) {
+    const child = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', ...l.args], { env: { PATH: process.env['PATH'] }, stdio: ['pipe', 'pipe', 'ignore'] }), waiting = new Map<number, (m: JsonObject) => void>();
+    let rest = '', id = 0, cursor = '';
+    child.stdout.on('data', (b: Buffer) => { const lines = (rest + b.toString()).split('\n'); rest = lines.pop()!; for (const line of lines) { const m = JSON.parse(line) as JsonObject; waiting.get(m['id'] as number)?.(m); } });
+    const ask = (method: string, params: JsonObject): Promise<JsonObject> => new Promise((done) => { waiting.set(++id, done); child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id, method, params })}\n`); });
+    try {
+      await ask('initialize', { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'test', version: '0' } });
+      child.stdin.write('{"jsonrpc":"2.0","method":"notifications/initialized"}\n');
+      for (const [i, x] of s.steps.entries()) {
+        const want = s.outcomes[i]!;
+        // A cursor belongs to a session, and this server starts a new one with each process, so the connection stays.
+        if (x.kind === 'reconnect') continue;
+        if (x.kind === 'discover') { const r = (await ask('tools/list', {}))['result'] as { tools: { name: string }[] }; assert.deepEqual(r.tools.map((t) => t.name), want.tools); continue; }
+        const m = await ask('tools/call', { name: x.tool!.replaceAll('.', '_'), arguments: JSON.parse(JSON.stringify(x.input).replace('$cursor', cursor)) as unknown });
+        if (want.decision === 'not-offered') { assert.match(String((m['error'] as JsonObject)['message']), /^Unknown tool/); continue; }
+        const r = (m['result'] as JsonObject)['structuredContent'] as { status: string; error?: { code: string }; next?: string };
+        cursor = r.next ?? cursor;
+        assert.deepEqual([r.status, r.error?.code ?? null, r.next !== undefined], [want.status, want.code, want.hasNext], `${s.name} ${i}`);
+      }
+    } finally { child.stdin.end(); child.kill(); }
+  }
 });
 
 test('a model without tool support abstains and reaches nothing', async () => {
@@ -154,10 +239,22 @@ test('a simulation is never called tested', async () => {
   assert.deepEqual([verdict('codex', odd), verdict('mlx', odd)], ['simulated-differs', 'simulated-only'], 'a simulation says nothing about the real program, also when it fails');
   assert.equal(verdict('mcp-typescript-sdk-2', RUNS), 'sdk-tested');
   assert.equal(verdict('other', RUNS), 'unknown');
-  const real: Run = { client: 'codex', kind: 'client', version: '1.0.0', protocol: null, day: '2026-01-01', how: 'x', outcome: 'agreed' };
+  const evidence = { file: 'x.json', serverCommit: 'a'.repeat(40), scriptSha256: 'b'.repeat(64), resultsSha256: 'c'.repeat(64) };
+  const real: Run = { client: 'codex', kind: 'client', version: '1.0.0', protocol: null, day: '2026-01-01', how: 'x', outcome: 'agreed', evidence };
   assert.equal(verdict('codex', [...RUNS, real]), 'tested');
   assert.equal(verdict('codex', [real, { ...real, outcome: 'differed' }]), 'not-compatible');
-  for (const bad of [{ ...real, version: null }, { ...real, day: null }, { ...real, how: '' }, { ...real, kind: 'simulated' as const }]) assert.throws(() => verdict('codex', [bad]), /COMPATIBILITY_EVIDENCE/);
+  for (const bad of [{ ...real, version: null }, { ...real, day: null }, { ...real, how: '' }, less(real as unknown as JsonObject, 'evidence') as unknown as Run, ...Object.keys(evidence).map((k) => ({ ...real, evidence: { ...evidence, [k]: '' } })), { ...real, kind: 'simulated' as const }]) assert.throws(() => verdict('codex', [bad]), /COMPATIBILITY_EVIDENCE/);
+});
+
+test('an SDK run counts as far as its record goes', () => {
+  const at = (f: string) => readFileSync(new URL(`../../../../${f}`, import.meta.url), 'utf8'), source = at(SDK_FILE);
+  const e = JSON.parse(source) as { scriptSha256: string; runs: JsonObject[]; packages: JsonObject[] };
+  assert.equal(e.scriptSha256, sha256(at('tests/cloudflare/mcp/clients/sdk-run.mjs')), 'the script is the one that ran');
+  assert.deepEqual(sdkRuns(source).map((r) => r.outcome), ['agreed', 'agreed']);
+  for (const [k, v] of Object.entries({ read: 'partial', secondPage: 0, denied: 'ok', invalid: 'none', unavailable: 'ok', hidden: 'ok', schemaErrors: 1, tools: ['inventory_list'] })) {
+    assert.deepEqual(sdkRuns(JSON.stringify({ ...e, runs: e.runs.map((r, i) => (i === 3 ? { ...r, [k]: v } : r)) })).map((r) => r.outcome), ['agreed', 'differed'], k);
+  }
+  for (const bad of [{ ...e, note: 'x' }, { ...e, serverCommit: 'main' }, { ...e, runs: e.runs.slice(1) }]) assert.throws(() => sdkRuns(JSON.stringify(bad)), /COMPATIBILITY_EVIDENCE/);
 });
 
 test('a fixed value may be written as const or as enum, and nothing else may differ', () => {
