@@ -24,7 +24,7 @@ const ITEMS = object({ items: list(ITEM, 100) });
 const FILTER = { nameAlias: ALIAS, state: oneOf(...NODE_STATES) };
 const FIELDS = Object.keys(ITEM['properties'] as object);
 
-const exampleItem = (kind: ResourceKind, more: JsonObject = {}): JsonObject => ({
+export const exampleItem = (kind: ResourceKind, more: JsonObject = {}): JsonObject => ({
   ref: request(kind)['target'], kind, nameAlias: `stage-${kind}`, environment: 'preview', observedAt: '2026-01-01T00:00:00.000Z', source: 'fixture', relations: [],
   state: 'matched', freshness: 'current', drift: [], reasons: [], ...more,
 });
@@ -61,14 +61,14 @@ export const localBudget = { rateClass: 'local-graph', deadlineMs: 15_000, calls
 
 type InternalRead = Pick<OperationDraft, 'permissions' | 'scope'> & {
   readonly tool: string; readonly description: string; readonly path: string; readonly params: Readonly<Record<string, ScopeValue>>; readonly query?: Readonly<Record<string, { readonly from: ScopeValue }>>;
-  readonly codec: ListSource['codec']; readonly pageSize?: number; readonly stableId: string; readonly collection?: string; readonly rateClass: string;
+  readonly codec: ListSource['codec']; readonly pageSize?: number; readonly stableId: string; readonly collection?: string; readonly rateClass: string; readonly atLeast?: Readonly<Record<Environment, Risk>>;
 };
 /** One provider listing that agents cannot call. What it projects stays in the broker. */
-export function internalRead({ tool, description, path, params, query = {}, codec, pageSize = 100, stableId, collection = '', rateClass, permissions, scope }: InternalRead): OperationSpec {
+export function internalRead({ tool, description, path, params, query = {}, codec, pageSize = 100, stableId, collection = '', rateClass, permissions, scope, atLeast }: InternalRead): OperationSpec {
   const maxPages = codec === 'single' ? 1 : 10;
   return operation({
     tool, variant: 'default', discriminator: null, exposure: 'internal', description, data: object({ items: list(object({ seen: REF }), 100) }), effect: 'read', feature: { state: 'offline', reason: null },
-    projection: { collection, fields: [{ from: stableId, to: 'seen', transform: 'ref' }], supplied: [] }, provider: { kind: 'rest', method: 'GET', path, params, query }, permissions, scope,
+    projection: { collection, fields: [{ from: stableId, to: 'seen', transform: 'ref' }], supplied: [] }, provider: { kind: 'rest', method: 'GET', path, params, query }, permissions, scope, ...(atLeast ? { atLeast } : {}),
     paging: { codec, maxPages, pageSize, stableId }, budget: { rateClass, deadlineMs: 15_000, calls: maxPages * 3, responseBytes: 1_048_576 }, source: OPENAPI,
     examples: pair(request('project'), { items: [{ seen: request('seen')['target'] as string }] }),
   });

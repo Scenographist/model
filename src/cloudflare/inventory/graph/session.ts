@@ -69,7 +69,14 @@ export function failureOf({ state, reasons }: Coverage): Answer['failure'] {
 }
 
 /** A list that was read in full, or as far as its limits allow. */
-export interface Listed { readonly items: readonly JsonObject[]; readonly observedAt: readonly string[]; readonly warnings: readonly string[]; readonly failure?: Answer['failure'] }
+export interface Listed {
+  readonly items: readonly JsonObject[];
+  /** Shown next to the items, on every page. */
+  readonly beside?: JsonObject;
+  readonly observedAt: readonly string[];
+  readonly warnings: readonly string[];
+  readonly failure?: Answer['failure'];
+}
 
 interface Known { readonly authority: string; observations: readonly Observation[]; readonly readAt: Map<ResourceKind, number>; graph: Graph | null }
 
@@ -184,9 +191,9 @@ export class GraphSession {
     const { limit = 50, cursor } = (call.input as { page?: { limit?: number; cursor?: string } }).page ?? {};
     const binding = this.binding(call, scope, 'list', limit);
     const list = cursor === undefined ? await load() : this.#lists.open(cursor, binding);
-    const { items, observedAt, warnings, failure = null } = list;
+    const { items, beside = {}, observedAt, warnings, failure = null } = list;
     const next = items.length > limit ? { next: this.#lists.issue(binding, { ...list, items: items.slice(limit) }) } : {};
-    return { data: { items: items.slice(0, limit) }, observedAt, warnings, failure, ...next };
+    return { data: { ...beside, items: items.slice(0, limit) }, observedAt, warnings, failure, ...next };
   }
 
   #reads(call: ResolvedCall): Read {
