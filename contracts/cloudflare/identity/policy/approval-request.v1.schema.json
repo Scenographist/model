@@ -1,0 +1,259 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "sceno.cloudflare.approval-request/v1",
+  "description": "What the broker shows an approver, who signs all of it. The broker keeps its own copy and compares every byte.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "sessionRef",
+    "subject",
+    "role",
+    "project",
+    "environment",
+    "operation",
+    "operationDigest",
+    "target",
+    "risk",
+    "plan",
+    "recoveryEvidenceRef",
+    "policyRevision",
+    "profileVersion",
+    "epoch",
+    "nonce",
+    "approvalsNeeded",
+    "issuedAt",
+    "expiresAt"
+  ],
+  "properties": {
+    "schema": {
+      "const": "sceno.cloudflare.approval-request/v1"
+    },
+    "sessionRef": {
+      "type": "string",
+      "pattern": "^cfs_[0-9a-f]{32}$",
+      "maxLength": 36
+    },
+    "subject": {
+      "type": "string",
+      "pattern": "^(agent|person):[a-z0-9]+(-[a-z0-9]+)*$",
+      "maxLength": 80
+    },
+    "role": {
+      "type": "string",
+      "enum": [
+        "observer",
+        "developer",
+        "operator"
+      ],
+      "maxLength": 9
+    },
+    "project": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "maxLength": 64
+    },
+    "environment": {
+      "type": "string",
+      "enum": [
+        "development",
+        "preview",
+        "production"
+      ],
+      "maxLength": 11
+    },
+    "operation": {
+      "type": "string",
+      "pattern": "^[a-z][A-Za-z]*(\\.[a-z][A-Za-z]*)+/[a-z][A-Za-z-]*$",
+      "maxLength": 100
+    },
+    "operationDigest": {
+      "type": "string",
+      "pattern": "^(sha256:)?[0-9a-f]{64}$",
+      "maxLength": 71
+    },
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ref",
+        "kind",
+        "alias"
+      ],
+      "properties": {
+        "ref": {
+          "type": "string",
+          "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+          "maxLength": 68
+        },
+        "kind": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "maxLength": 64
+        },
+        "alias": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "maxLength": 64
+        }
+      }
+    },
+    "risk": {
+      "type": "string",
+      "enum": [
+        "S",
+        "D",
+        "H",
+        "X"
+      ],
+      "maxLength": 1
+    },
+    "plan": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "ref",
+            "digest",
+            "action",
+            "beforeDigest",
+            "afterDigest",
+            "artifactDigest",
+            "preconditions",
+            "rollbackRef",
+            "expiry",
+            "costCap"
+          ],
+          "properties": {
+            "ref": {
+              "type": "string",
+              "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+              "maxLength": 68
+            },
+            "digest": {
+              "type": "string",
+              "pattern": "^(sha256:)?[0-9a-f]{64}$",
+              "maxLength": 71
+            },
+            "action": {
+              "type": "string",
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+              "maxLength": 64
+            },
+            "beforeDigest": {
+              "type": "string",
+              "pattern": "^(sha256:)?[0-9a-f]{64}$",
+              "maxLength": 71
+            },
+            "afterDigest": {
+              "type": "string",
+              "pattern": "^(sha256:)?[0-9a-f]{64}$",
+              "maxLength": 71
+            },
+            "artifactDigest": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "pattern": "^(sha256:)?[0-9a-f]{64}$",
+                  "maxLength": 71
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "preconditions": {
+              "type": "array",
+              "maxItems": 32,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+                "maxLength": 64
+              }
+            },
+            "rollbackRef": {
+              "type": "string",
+              "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+              "maxLength": 68
+            },
+            "expiry": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+              "maxLength": 24
+            },
+            "costCap": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "currency",
+                "amount"
+              ],
+              "properties": {
+                "currency": {
+                  "type": "string",
+                  "pattern": "^[A-Z]{3}$",
+                  "maxLength": 3
+                },
+                "amount": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]{1,6})?$",
+                  "maxLength": 20
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "recoveryEvidenceRef": {
+      "oneOf": [
+        {
+          "type": "string",
+          "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+          "maxLength": 68
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "policyRevision": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "profileVersion": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "epoch": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "nonce": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{32}$",
+      "maxLength": 32
+    },
+    "approvalsNeeded": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2
+    },
+    "issuedAt": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+      "maxLength": 24
+    },
+    "expiresAt": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+      "maxLength": 24
+    }
+  }
+}
