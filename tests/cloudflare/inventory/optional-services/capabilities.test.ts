@@ -5,7 +5,7 @@ import { compileCatalog, type Evidence, loadFragments, loadReviewed, operationId
 import { type AssignedResource, type AssignedScope, collect, createInventory, INVENTORY_FRAGMENT, type Observation, READERS } from '../../../../src/cloudflare/inventory/graph/index.ts';
 import { CAPABILITIES, type Capability, CAPABILITY_FRAGMENT, capabilityProfile, type CapabilityProfile, containerListing, createCapabilities } from '../../../../src/cloudflare/inventory/optional-services/index.ts';
 import { counter, failure, hex, page, REF_KEY, REQUEST_ID, scopeOf, type Script, uuid, world } from '../graph/support/fakes.ts';
-import { integrated, missing } from '../graph/support/integrated.ts';
+import { integrated, missing, missingIdentity } from '../graph/support/integrated.ts';
 
 const CANARY = 'canary-7f3a-do-not-show';
 const AT = '2026-01-01T00:00:00Z';
@@ -220,10 +220,10 @@ test('the published examples are what the tool answers', async () => {
   }
 });
 
-test('on the real transport, each service gives the same facts', { skip: missing }, async () => {
+for (const identity of [null, { entitlements: ['sensitive-read'], signs: true }]) test(`on the real transport${identity ? ', with the real profile, policy and ledger' : ''}, each service gives the same facts`, { skip: identity ? missingIdentity : missing }, async () => {
   // The simulator has none of these services, so their answers are the ones above.
   const w = await integrated({
-    fragments: FRAGMENTS, readers: READERS, environment: 'preview', grants: GRANTS, resources: () => SCOPE.resources.filter((r) => !['worker', 'durable-object'].includes(r.kind)),
+    fragments: FRAGMENTS, readers: READERS, environment: 'preview', ...(identity ? { identity } : {}), grants: GRANTS, resources: () => SCOPE.resources.filter((r) => !['worker', 'durable-object'].includes(r.kind)),
     intercept: ({ operationId: id }) => (id in ANSWERS ? { status: 200, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ success: true, result: ANSWERS[id], result_info: { total_count: Array.isArray(ANSWERS[id]) ? ANSWERS[id].length : 1 } }) } : null),
   });
   const map = createCapabilities({ session: w.session, profile: { ...PROFILE, project: 'aurora' } });
@@ -236,6 +236,7 @@ test('on the real transport, each service gives the same facts', { skip: missing
     for (const hidden of [CANARY, APP, OBJECT]) assert.ok(!JSON.stringify(r).includes(hidden), hidden);
   }
   assert.deepEqual(w.failed, []);
+  if (identity) assert.deepEqual(w.approved, []);
 });
 
 test('a caller that gives up causes no further call, and an unreadable item does not hide a service', async () => {
