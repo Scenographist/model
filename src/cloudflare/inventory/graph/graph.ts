@@ -76,6 +76,8 @@ export interface Observation {
   readonly edgesComplete?: readonly { readonly from: Target; readonly kinds: readonly EdgeKind[] }[];
   /** The read was about connections. A resource that is not in `nodes` is then not missing. */
   readonly edgesOnly?: true;
+  /** A complete listing of the account lacked this zone, and a look at the zone itself gave no answer. What was seen before no longer counts. */
+  readonly withdrawn?: true;
 }
 
 export interface DeclaredNode { readonly kind: ResourceKind; readonly name: string; readonly facts: Facts }
@@ -136,6 +138,9 @@ export interface Graph {
 /** Kinds whose provider identity is the name the configuration uses. */
 const NAMED: ReadonlySet<ResourceKind> = new Set<ResourceKind>(['worker', 'pages-project', 'r2', 'vectorize', 'ai-gateway', 'workflow']);
 const LABEL = /^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$/;
+/** Binding names are JavaScript identifiers. One that cannot be shown gets a digest, the same on both sides. */
+const EDGE_LABEL = /^[A-Za-z0-9_$][A-Za-z0-9._$-]{0,62}$/;
+const labelFor = (label: string | undefined): string | null => (label === undefined ? null : EDGE_LABEL.test(label) ? label : `x-${digestJson(label).slice(0, 12)}`);
 const byText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 const targetKey = (t: Target): string => `${t.kind} ${t.providerId}`;
 
@@ -246,8 +251,8 @@ export function buildGraph({ scope, declaration, observations }: GraphInput): Gr
     }
   }
 
-  /** Zones the provider now places in another account. Nothing under them may be shown as ours. */
-  const lost = new Set<string>();
+  /** Zones that are not in our account any more, or not known to be, and why. Nothing under them may be shown as ours. */
+  const lost = new Map<string, readonly [NodeState, string]>();
 
   const place = (kind: ResourceKind, account: string, zone: string | null, subject: string | null): string => JSON.stringify([kind, account, zone, subject]);
   const readsAt = group(reads, ({ o }) => place(o.kind, o.account, o.zone ?? null, o.subject ?? null));
@@ -257,6 +262,7 @@ export function buildGraph({ scope, declaration, observations }: GraphInput): Gr
     const about = single.length ? [...listed, ...single].sort((a, b) => a.at - b.at || byText(a.order, b.order)) : listed;
     let last = null as { at: string; node: ObservedNode | null; conflict: boolean } | null;
     let failed = null as Coverage | null;
+    let withdrawn = false;
     for (const { o, has } of about) {
       const same = (has.get(targetKey(s.target)) ?? []).filter((n) => n.within === undefined);
       const at = o.coverage.observedAt;
@@ -265,12 +271,17 @@ export function buildGraph({ scope, declaration, observations }: GraphInput): Gr
         const node = views.slice(1).reduce<ObservedNode | null>((a, b) => a && join(a, b), views[0]!);
         last = { at, node: node ?? views[0]!, conflict: node === null || (last?.at === at && last.conflict) };
         failed = null;
+        withdrawn = false;
       } else if (o.edgesOnly) continue;
       else if (o.coverage.state === 'complete') {
         // At one instant, being seen outweighs being missing.
         if (!(last?.at === at && last.node)) last = { at, node: null, conflict: false };
         failed = null;
-      } else failed = o.coverage;
+        withdrawn = false;
+      } else {
+        failed = o.coverage;
+        if (o.withdrawn) { withdrawn = true; last = null; }
+      }
     }
     const reasons = new Set<string>(failed?.reasons ?? []);
     const declared = declaredFor.get(s.key) ?? null;
@@ -279,14 +290,20 @@ export function buildGraph({ scope, declaration, observations }: GraphInput): Gr
     if (last === null) {
       state = failed?.state === 'inaccessible' ? 'inaccessible' : failed?.state === 'unavailable' ? 'unavailable' : 'unknown';
       if (!failed) reasons.add('NOT_READ');
+      if (withdrawn) {
+        reasons.add('OWNERSHIP_UNCONFIRMED');
+        lost.set(s.key, ['inaccessible', 'PARENT_OWNERSHIP_UNCONFIRMED']);
+      }
     } else if (last.conflict) {
       state = 'unknown';
       reasons.add('CONFLICTING_OBSERVATIONS');
-    } else if (last.node === null) state = 'absent';
-    else if (last.node.accountId !== undefined && last.node.accountId !== accountId.get(s.account)) {
+    } else if (last.node === null) {
+      state = 'absent';
+      if (s.target.kind === 'zone') lost.set(s.key, ['absent', 'PARENT_ABSENT']);
+    } else if (last.node.accountId !== undefined && last.node.accountId !== accountId.get(s.account)) {
       state = 'inaccessible';
       reasons.add('OWNERSHIP_CHANGED');
-      if (s.target.kind === 'zone') lost.add(s.key);
+      if (s.target.kind === 'zone') lost.set(s.key, ['inaccessible', 'PARENT_OWNERSHIP_CHANGED']);
     } else if (!declared) state = 'undeclared';
     else {
       const seen = last.node.facts;
@@ -303,13 +320,15 @@ export function buildGraph({ scope, declaration, observations }: GraphInput): Gr
       declared: declared?.facts ?? null, observed: usable?.facts ?? null, drift, revision: usable?.revision ?? null, observedAt: last?.at ?? null,
     });
   }
-  // A zone that moved takes its contents with it.
+  // A zone that is gone takes its contents with it.
   for (const n of [...nodes.values()]) {
-    if (n.parent !== null && lost.has(n.parent)) {
-      nodes.set(n.key, { ...n, state: 'inaccessible', reasons: ['PARENT_OWNERSHIP_CHANGED'], observed: null, drift: [], revision: null });
-      lost.add(n.key);
-    }
+    const why = n.parent === null ? undefined : lost.get(n.parent);
+    if (!why) continue;
+    nodes.set(n.key, { ...n, state: why[0], reasons: [why[1]], observed: null, drift: [], revision: null });
+    lost.set(n.key, why);
   }
+  /** When a complete read last showed that a resource is not there. What was read of it before no longer counts. */
+  const goneAt = (key: string): string | null => { const n = nodes.get(key); return n?.state === 'absent' ? n.observedAt : null; };
 
   /** The node for a target seen in a read of `account`. */
   const inner = new Map<string, string>();
@@ -324,7 +343,7 @@ export function buildGraph({ scope, declaration, observations }: GraphInput): Gr
     for (const n of o.nodes) {
       if (!n.within) continue;
       const holder = seatOf.get(`${o.account} ${targetKey(n.within)}`);
-      if (!holder || lost.has(holder.key)) continue;
+      if (!holder || lost.has(holder.key) || (goneAt(holder.key) ?? '') >= o.coverage.observedAt) continue;
       const id = `${o.account} ${targetKey(n.within)} ${targetKey(n)}`;
       const before = latest.get(id);
       const joined = before ? join(before.node, n) : n;
@@ -335,7 +354,7 @@ export function buildGraph({ scope, declaration, observations }: GraphInput): Gr
   // A later complete read of the same holder that lacks one means it is gone.
   for (const [id, { at, read, node }] of latest) {
     const gone = (readsAt.get(place(node.kind, read.account, read.zone ?? null, read.subject ?? null)) ?? [])
-      .some(({ o, at: later, has }) => later > at && o.coverage.state === 'complete' && !has.has(targetKey(node)));
+      .some(({ o, at: later, has }) => later > at && !o.edgesOnly && o.coverage.state === 'complete' && !has.has(targetKey(node)));
     if (gone) latest.delete(id);
   }
   for (const { read, node: n, conflict } of [...latest.values()]) {
@@ -360,6 +379,8 @@ export function buildGraph({ scope, declaration, observations }: GraphInput): Gr
   // Observed edges. For one source and kind, a complete read replaces everything older.
   interface Seen { kind: EdgeKind; from: string; to: string | null; label: string | null; at: string }
   const seenEdges = new Map<string, Seen>();
+  /** One Worker has one binding of a name, whatever it is bound to. */
+  const slot = (kind: EdgeKind): EdgeKind => (kind === 'produces' ? 'binds' : kind);
   const completeAt = new Map<string, string>();
   for (const { o } of reads) {
     const at = o.coverage.observedAt;
@@ -375,10 +396,12 @@ export function buildGraph({ scope, declaration, observations }: GraphInput): Gr
       const from = resolve(o.account, e.from);
       if (from === undefined) continue;
       const to = resolve(o.account, e.to) ?? null;
-      const label = e.label !== undefined && LABEL.test(e.label) ? e.label : null;
+      const label = labelFor(e.label);
+      if (label !== null) for (const [id, s] of seenEdges) if (s.from === from && s.label === label && slot(s.kind) === slot(e.kind) && s.at < at) seenEdges.delete(id);
       seenEdges.set(`${e.kind} ${from} ${label ?? ''} ${label === null || to === null ? to ?? 'hidden' : to}`, { kind: e.kind, from, to, label, at });
     }
   }
+  for (const [id, e] of seenEdges) if ((goneAt(e.from) ?? '') >= e.at) seenEdges.delete(id);
   const used = new Set<Seen>();
   const bySource = group(seenEdges.values(), (e) => `${e.kind} ${e.from}`);
   for (const d of declaration?.edges ?? []) {
@@ -386,11 +409,11 @@ export function buildGraph({ scope, declaration, observations }: GraphInput): Gr
     const to = declaredKey.get(`${d.to.kind} ${d.to.name}`);
     if (from === undefined || to === undefined) throw new Refusal('AMBIGUOUS_DECLARATION', 'a declared edge names a resource that is not declared');
     if (lost.has(from) || lost.has(to)) continue;
-    const label = d.label ?? null;
+    const label = labelFor(d.label);
     const rivals = (bySource.get(`${d.kind} ${from}`) ?? []).filter((e) => (label === null ? e.to === to : e.label === label));
     const same = rivals.find((e) => e.to === to);
     if (same) used.add(same);
-    const complete = completeAt.get(`${d.kind} ${from}`) ?? null;
+    const complete = goneAt(from) ?? completeAt.get(`${d.kind} ${from}`) ?? null;
     const state: EdgeState = same ? 'matched' : rivals.length ? 'drifted' : complete === null ? 'unknown' : 'absent';
     edges.push({
       kind: d.kind, from, to, label, state, source: same ? 'both' : 'declared',

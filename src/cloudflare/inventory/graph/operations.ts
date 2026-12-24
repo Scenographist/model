@@ -5,7 +5,7 @@
 import type { JsonObject, Schema } from '../../../core/json-schema.ts';
 import {
   ALIAS, CODE, type Environment, ENVIRONMENTS, type ErrorCode, type Evidence, type Fragment, FRAGMENT_SCHEMA, list, maxRisk, object, oneOf, operation, type OperationDraft, operationId, type OperationSpec, pair, REF, request,
-  RESOURCE, type ResourceKind, type Risk, type ScopeValue, text,
+  RESOURCE, type ResourceKind, type Risk, type ScopeValue, text, UTC,
 } from '../../architecture/catalog/index.ts';
 import { EDGE_KINDS, EDGE_STATES, NODE_STATES } from './graph.ts';
 import { OPENAPI } from './sources.ts';
@@ -17,9 +17,9 @@ export const ITEM: Schema = object({
   ...(RESOURCE['properties'] as Record<string, Schema>), state: oneOf(...NODE_STATES), freshness: oneOf('current', 'stale', 'never'), drift: list(FACT, 40, unique), reasons: list(CODE, 20, unique),
 }, ['revision']);
 const EDGE = object({
-  kind: oneOf(...EDGE_KINDS), direction: oneOf('out', 'in'), ref: REF, label: text('^[A-Za-z0-9][A-Za-z0-9._-]*$', 63), state: oneOf(...EDGE_STATES),
-  source: oneOf('profile', 'declared', 'observed', 'both'), confidence: oneOf('confirmed', 'single-source', 'contradicted'),
-}, ['label']);
+  kind: oneOf(...EDGE_KINDS), direction: oneOf('out', 'in'), ref: REF, label: text('^[A-Za-z0-9_$][A-Za-z0-9._$-]*$', 63), state: oneOf(...EDGE_STATES),
+  source: oneOf('profile', 'declared', 'observed', 'both'), confidence: oneOf('confirmed', 'single-source', 'contradicted'), observedAt: UTC,
+}, ['label', 'observedAt']);
 const ITEMS = object({ items: list(ITEM, 100) });
 const FILTER = { nameAlias: ALIAS, state: oneOf(...NODE_STATES) };
 const FIELDS = Object.keys(ITEM['properties'] as object);

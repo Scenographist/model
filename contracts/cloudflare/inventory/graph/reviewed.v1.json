@@ -1,7 +1,7 @@
 [
   {
     "operation": "inventory.get/default",
-    "digest": "41ee1694792c7af5ad22e84659346cac58dc86a942928766af304f8b493fd6f4",
+    "digest": "3c5e24bd877cebaa8d7a6149942244231a4d99fae800ab907e497e494619b639",
     "risk": {
       "development": "R",
       "preview": "R",
