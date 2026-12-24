@@ -153,3 +153,19 @@ test('8. a build that somebody else started is not ours', async () => {
   const r = await get(w, ref);
   assert.deepEqual([r.status, w.lab.writes], ['failed', 0]);
 });
+
+test('an old version without a runtime does not stop a release', async () => {
+  const w = new ReleaseWorld();
+  const id = w.lab.traffic[0]?.version_id ?? '';
+  const first = w.lab.version(id);
+  assert.ok(first);
+  const { id: _id, ...like } = first;
+  w.lab.seedVersion({ ...like, runtime: {}, annotations: {} });
+  w.lab.seedVersion(like);
+  const ref = await until(w, w.input(), 'build-completed');
+  const p = await approval(w, ref);
+  const refused = { ...p, grantRef: 'ref_grant-that-is-not-there' };
+  assert.deepEqual([(await advance(ref, refused, w.ports)).code, (await advance(ref, refused, w.ports)).code], ['GRANT_MISSING', 'GRANT_MISSING']);
+  assert.equal((await advance(ref, p, w.ports)).status, 'ok');
+  assert.equal(w.lab.count('upload'), 1);
+});
