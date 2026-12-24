@@ -86,7 +86,7 @@ export const CHECKS: readonly Check[] = [
   { name: 'success', run: async (open) => {
     const b = open(); if (b.exp.data === null) throw new Skipped('no independent answer yet');
     const a = await b.call(b.approve(b.envelope())), wanted = [...new Set(b.write ? b.exp.writes! : b.exp.calls!)].sort(), sent = [...new Set((b.write ? b.writes : b.attempts).map((x) => `${x.method} ${x.path}`))].sort();
-    must(STATE.includes(a.status), `expected success, got ${verdictOf(a)}`);
+    must(b.exp.status ? a.status === b.exp.status : STATE.includes(a.status), `expected ${b.exp.status ?? 'success'}, got ${verdictOf(a)}`);
     must((b.write ? b.writes : b.attempts).length >= (b.write ? b.exp.writes! : b.exp.calls!).length, 'a call is missing');
     must(JSON.stringify(sent) === JSON.stringify(wanted), `it sent ${sent.length} different calls, and they are not the ${wanted.length} expected ones`);
     must(b.attempts.length <= Math.max(b.spec.budget.calls, b.write ? 3 : 0), `${b.attempts.length} calls are over the budget`);
@@ -169,11 +169,11 @@ export const CHECKS: readonly Check[] = [
   { name: 'pagination', run: async (open, { others }) => {
     const b = open(); reads(b); const limit = b.exp.pageLimit; if (limit === undefined) throw new Skipped('one page only');
     const walk = async (w: Bench) => {
-      const items: unknown[] = []; let next: string | undefined, last: Answer | null = null;
-      for (let n = 0; n < 15; n++) { last = await w.call(w.approve(w.envelope({ page: { limit, ...(next ? { cursor: next } : {}) } }))); if (last.data) items.push(...last.data['items'] as unknown[]); next = last.next; if (!next || !last.data) break; }
-      return { items, last: last!, open: next !== undefined };
+      const items: unknown[] = []; let next: string | undefined, beside: JsonObject = {}, last: Answer | null = null;
+      for (let n = 0; n < 15; n++) { last = await w.call(w.approve(w.envelope({ page: { limit, ...(next ? { cursor: next } : {}) } }))); if (last.data) { const { items: some, ...rest } = last.data; items.push(...some as unknown[]); beside = rest; } next = last.next; if (!next || !last.data) break; }
+      return { items, beside, last: last!, open: next !== undefined };
     };
-    const all = await walk(b), d = differences(b.exp.data, { items: all.items }, (h) => b.broker.reveal(h));
+    const all = await walk(b), d = differences(b.exp.data, { ...all.beside, items: all.items }, (h) => b.broker.reveal(h));
     must(all.last.status === 'ok' && !all.open && !d.length, `reading page by page: ${verdictOf(all.last)}, ${d.join('; ')}`);
     const twice = await walk(open(always({ kind: 'duplicate-item' }))); must(new Set(twice.items.map((i) => (i as { ref: string }).ref)).size === twice.items.length, 'an item that came twice was shown twice');
     const paged = b.exp.calls!.some((c) => { const [m, p] = c.split(' ') as ['GET' | 'POST', string]; return (matchRoute(m, p)?.route.codec ?? 'none') !== 'none'; }), loop = open(always({ kind: 'pagination-loop' })), end = await walk(loop); must(!paged || (end.last.status === 'partial' && !end.open && loop.attempts.length <= b.spec.budget.calls), `a loop ended as ${verdictOf(end.last)} after ${loop.attempts.length} calls`);
