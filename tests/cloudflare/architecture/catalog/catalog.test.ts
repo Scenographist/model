@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { canonicalJson, validate } from '../../../../src/core/json-schema.ts';
 import { Refusal } from '../../../../src/core/refusal.ts';
-import { catalogFiles, checkResult, compileCatalog as compile, type CompileOptions, diffOperations, type Fragment, isCatalog, loadFragments, loadReviewed, operation, operationId, type OperationSpec, pair, request, resolveCall, reviewedAs, riskFloor } from '../../../../src/cloudflare/architecture/catalog/index.ts';
+import { catalogFiles, checkResult, compileCatalog as compile, type CompileOptions, diffOperations, type Fragment, isCatalog, loadFragments, loadReviewed, looksReal, operation, operationId, type OperationSpec, pair, request, resolveCall, reviewedAs, riskFloor } from '../../../../src/cloudflare/architecture/catalog/index.ts';
 import { staleFiles } from '../../../../src/cloudflare/architecture/catalog/generate.ts';
 
 const seeds = await loadFragments({ seedsOnly: true });
@@ -224,6 +224,11 @@ test('examples are complete and hold nothing that looks real', () => {
   assert.match(broken(ZONE, (o) => { o.examples.pop(); }), /EXAMPLES/);
   assert.match(broken(ZONE, (o) => { o.examples[0].request.extra = 1; }), /EXAMPLES: success: request/);
   assert.match(broken(ZONE, (o) => { o.examples[0].result.data.items[0].nameAlias = '0123456789abcdef0123456789abcdef'; }), /LOOKS_REAL/);
+  const x = 'aB3'.repeat(20);
+  for (const [canary, real] of [
+    [`cfut_${x}`, true], [`ghp_${x}`, true], [`v1.0-${'0a'.repeat(20)}`, true], [`eyJ${x.slice(0, 20)}.${x}`, true], [['C:', 'Users', 'someone'].join('\\'), true], [['', 'root', '.ssh'].join('/'), true], [x.slice(0, 40), true],
+    [x.slice(0, 41), false], [`ref_${x.slice(0, 36)}`, false], ['0a'.repeat(20), false], ['0a'.repeat(32), false], ['a-long-word-with-dashes-that-has-40-chars', false], ['/accounts/{account_id}/workers/scripts', false],
+  ] as const) assert.equal(looksReal({ text: `See ${canary} here` }), real, canary);
   assert.match(broken(ZONE, (o) => { o.examples[0].result = { ...o.examples[1].result, status: 'failed', error: { code: 'PROVIDER', retryable: false } }; }), /EXAMPLES: success: the status must be ok/);
 });
 
@@ -311,7 +316,7 @@ test('operations that other sessions need can be written', () => {
   const token = (group: string) => ({ auth: 'account-token' as const, candidates: [{ group, scope: 'account' as const }], evidence });
   const ref = 'ref_0000000000000000';
   const one = { collection: null, fields: [], supplied: ['ref'] };
-  const budget = { rateClass: 'test', deadlineMs: 1000, calls: 1, responseBytes: 1000 };
+  const budget = { rateClass: 'test', deadlineMs: 1000, calls: 3, responseBytes: 1000 };
   const body = { templateId: 'read-schema', templateSha256: '2'.repeat(64), values: {} };
   const items = (more: object = {}) => ({ type: 'object', additionalProperties: false, required: ['items', ...Object.keys(more)], properties: { items: { type: 'array', maxItems: 100, items: small }, ...more } });
   const operations = [
@@ -320,7 +325,7 @@ test('operations that other sessions need can be written', () => {
     operation({ ...common, tool: 'state.schema', exposure: 'internal', data: small, provider: { kind: 'rest', method: 'POST', path: '/accounts/{account_id}/d1/database/{database_id}/query', params: { account_id: 'account.id', database_id: 'target.id' }, query: {}, body }, permissions: token('D1 Read'), effect: 'read', projection: { ...one, supplied: [], fields: [{ from: '/name', to: 'ref', transform: 'ref' }] }, paging: null, budget, examples: pair(request('job'), { ref }) }),
     operation({ ...common, tool: 'state.inspect', uses: ['state.schema/default', 'inventory.list/zone'], atLeast: { development: 'S', preview: 'S', production: 'S' }, data: items({ coverage: { enum: ['full', 'partial'] } }), provider: { kind: 'local' }, permissions: none, effect: 'read', projection: { collection: null, fields: [], supplied: ['ref'], beside: ['coverage'] }, paging: { codec: 'cursor', maxPages: 10, pageSize: 50, stableId: '/ref' }, budget: { ...budget, calls: 30 }, examples: pair(request('job'), { items: [{ ref }], coverage: 'full' }) }),
     operation({ ...common, tool: 'metrics.query', windowHours: 24, data: items({ unit: { enum: ['requests'] } }), provider: { kind: 'graphql', documentId: 'requests-by-hour', documentSha256: '3'.repeat(64), variables: { accountTag: 'account.id', from: 'request.window.from' } }, permissions: token('Account Analytics Read'), effect: 'read', projection: { collection: '/viewer/accounts/0/x', fields: [{ from: '/t', to: 'ref', transform: 'ref' }], supplied: [], beside: ['unit'] }, paging: null, budget, examples: pair(request('job', { window: { from: '2026-01-01T00:00:00.000Z', to: '2026-01-01T01:00:00.000Z' } }), { items: [{ ref }], unit: 'requests' }) }),
-    operation({ ...common, tool: 'worker.upload', exposure: 'internal', data: small, provider: { kind: 'rest', method: 'POST', path: '/accounts/{account_id}/workers/scripts/{script_name}/versions', params: { account_id: 'account.id', script_name: 'target.name' }, query: {}, body: { ...body, values: { artifact: 'plan.artifact' } } }, permissions: token('Workers Scripts Write'), effect: 'write', projection: { ...one, supplied: [], fields: [{ from: '/id', to: 'ref', transform: 'ref' }] }, paging: null, budget, examples: pair(request('job'), { ref }) }),
+    operation({ ...common, tool: 'worker.upload', exposure: 'internal', data: small, provider: { kind: 'rest', method: 'POST', path: '/accounts/{account_id}/workers/scripts/{script_name}/versions', params: { account_id: 'account.id', script_name: 'target.name' }, query: {}, body: { ...body, values: { artifact: 'plan.artifact' } } }, permissions: token('Workers Scripts Write'), effect: 'write', projection: { ...one, supplied: [], fields: [{ from: '/id', to: 'ref', transform: 'ref' }] }, paging: null, budget: { ...budget, calls: 1 }, examples: pair(request('job'), { ref }) }),
     operation({ ...common, tool: 'worker.deploy', uses: ['worker.upload/default'], atLeast: { development: 'D', preview: 'H', production: 'H' }, data: small, provider: { kind: 'local' }, permissions: none, effect: 'write', projection: one, paging: null, budget, examples: pair(request('job'), { ref }) }),
   ];
   const added = (ops: OperationSpec[]) => [...copy(), { schema: 'sceno.model.cloudflare.fragment/v1', domain: 'test', issue: 1, seed: false, extends: [], operations: ops }];
@@ -352,6 +357,8 @@ test('operations that other sessions need can be written', () => {
   for (const bad of [null, { type: 'string', maxLength: 9 }, { enum: ['hour', 'x y'] }]) assert.match(byResolution(bad), /closed list of plain words/);
   assert.match(wrong('metrics.query', (o) => { o.paging = { codec: 'page', maxPages: 10, pageSize: 50, stableId: '/t', sizeParam: null }; }), /PAGING: a GraphQL document has no provider pages/);
   assert.doesNotMatch(broken(ZONE, (o) => { o.paging.sizeParam = null; }), /PAGING/, 'a route may have no size parameter');
+  assert.match(wrong('state.schema', (o) => { o.budget.calls = 2; }), /RETRIES: the budget has fewer calls/);
+  for (const transform of ['digest', 'time']) assert.match(wrong('state.schema', (o) => { o.projection.fields[0].transform = transform; }), /PROJECTION: ref cannot hold what/);
   assert.match(wrong('job.cancel', (o) => { o.scope.targets = ['plan']; }), /SCOPE: the journal holds jobs/);
   assert.match(wrong('state.schema', (o) => { o.provider.body = null; }), /BODY|EFFECT/);
   assert.match(wrong('state.inspect', (o) => { o.retries = { max: 2, on: ['TIMEOUT'] }; }), /RETRIES/);

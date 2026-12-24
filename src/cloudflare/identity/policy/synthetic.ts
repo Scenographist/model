@@ -23,7 +23,7 @@ function sketch({ tool, variant, targets, effect, path, group, more = {} }: Sket
     projection: { collection: null, fields: local ? [] : [{ from: '/id', to: 'ref', transform: 'ref' }], supplied: local ? ['ref'] : [] },
     provider: local ? { kind: 'local' } : { kind: 'rest', method: effect === 'read' ? 'GET' : effect === 'delete' ? 'DELETE' : 'POST', path, params, query: {}, ...(effect === 'write' ? { body: { templateId: 'synthetic', templateSha256: sha256('synthetic template'), values: {} } } : {}) },
     permissions: local ? { auth: 'none', candidates: [], evidence: null } : { auth: 'account-token', candidates: [{ group, scope: zone ? 'zone' : 'account' }], evidence },
-    scope: { boundary: local ? 'project' : zone ? 'zone' : 'account', targets }, effect, paging: null, budget: { rateClass: 'synthetic', deadlineMs: 5_000, calls: 1, responseBytes: 1_024 },
+    scope: { boundary: local ? 'project' : zone ? 'zone' : 'account', targets }, effect, paging: null, budget: { rateClass: 'synthetic', deadlineMs: 5_000, calls: effect === 'read' ? 3 : 1, responseBytes: 1_024 },
     feature: { state: 'offline', reason: null }, source: evidence, examples: pair(request('target', { view: variant }), { ref: 'ref_example-target00000' }), ...more,
   });
 }
