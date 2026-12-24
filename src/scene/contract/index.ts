@@ -206,12 +206,13 @@ export async function loadSceneContract(reader: GitObjectReader): Promise<SceneC
         const v = issues ? issuesOf(issues) : [];
         return refuse("invalid-operation", v.length ? listed(v) : (error as Error).message, 400, v);
       }
-      const predicted = { ...next, revision: scene.revision + 1 };
+      const predicted = JSON.parse(canonical({ ...next, revision: scene.revision + 1 })) as Scene;
       const valid = checked(predicted);
       if (!valid.ok) return valid;
       const shape = p.sceneSchema.safeParse(predicted);
       if (!shape.success) { const v = issuesOf(shape.error.issues); return refuse("invalid-scene", listed(v), 400, v); }
-      const final = deepFreeze(JSON.parse(canonical(predicted)) as Scene);
+      // In the schema's key order, like readScene: the product's replacementOps compares values as JSON text.
+      const final = deepFreeze(structuredClone(shape.data));
       return {
         ok: true,
         value: {

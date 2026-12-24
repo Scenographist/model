@@ -21,6 +21,16 @@ export const accepted = <T>(outcome: Outcome<T>): T => {
   if (!outcome.ok) throw new Error(`refused: ${outcome.refusal.code}: ${outcome.refusal.message}`);
   return outcome.value;
 };
+const digest = "a".repeat(64);
+/** An authored CAD object with placeholder digests. */
+export const cad = box("cad", 5, 5, [1, 1, 1], {
+  kind: "native-cad",
+  params: { contract: "scenographist.saved-cad/v1", recipe: {
+    version: 1, units: "m", name: "Block", source: { kind: "explicit-dimensions", phrase: "", assumed: false },
+    components: [{ id: "c", name: "Body", position: { x: 0, y: 0, z: 0 }, size: { width: 1, depth: 1, height: 1 }, material: null, subtract: [] }],
+    maximumSize: { width: 1, depth: 1, height: 1 }, minimumFeature: 0.001,
+  }, recipeSha256: digest, meshSha256: digest, featureIds: ["f"], evaluator: "e", operationId: "op", volumeM3: 1, displayCenterM: [0, 0, 0], units: "m", fidelity: "unreviewed", provenance: "authored" },
+});
 /** Runs one batch against a scene and returns "ok" or the refusal code. */
 export async function attempt(raw: unknown, ops: unknown[], envelope: Partial<BatchEnvelope> | null = {}, base?: number) {
   const c = await contract();

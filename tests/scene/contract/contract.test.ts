@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { canonical } from "../../../src/product/index.ts";
 import type { Scene } from "../../../src/scene/contract/index.ts";
-import { accepted, attempt, box, contract, input, needsProduct, sceneOf } from "../support.ts";
+import { accepted, attempt, box, cad, contract, input, needsProduct, sceneOf } from "../support.ts";
 
 const refused = async (code: string, serverStatus: number | null, raw: unknown, ops: unknown[], envelope = {}, base?: number) => {
   const outcome = await attempt(raw, ops, envelope, base);
@@ -13,15 +13,6 @@ const refused = async (code: string, serverStatus: number | null, raw: unknown, 
   assert.deepEqual(await attempt(raw, ops, envelope, base), outcome);
   return outcome.ok ? null : outcome.refusal;
 };
-const digest = "a".repeat(64);
-const cad = box("cad", 5, 5, [1, 1, 1], {
-  kind: "native-cad",
-  params: { contract: "scenographist.saved-cad/v1", recipe: {
-    version: 1, units: "m", name: "Block", source: { kind: "explicit-dimensions", phrase: "", assumed: false },
-    components: [{ id: "c", name: "Body", position: { x: 0, y: 0, z: 0 }, size: { width: 1, depth: 1, height: 1 }, material: null, subtract: [] }],
-    maximumSize: { width: 1, depth: 1, height: 1 }, minimumFeature: 0.001,
-  }, recipeSha256: digest, meshSha256: digest, featureIds: ["f"], evaluator: "e", operationId: "op", volumeM3: 1, displayCenterM: [0, 0, 0], units: "m", fidelity: "unreviewed", provenance: "authored" },
-});
 
 test("scene contract at the locked revision", needsProduct, async (t) => {
   const c = await contract();
@@ -75,6 +66,11 @@ test("scene contract at the locked revision", needsProduct, async (t) => {
     assert.deepEqual(p.scene.objects[0]!.position, { x: -3, y: 0.5, z: 1 });
     assert.deepEqual(p.scene.objects.slice(1), base.objects.slice(1));
     assert.ok(p.notEvaluated.length > 0);
+  });
+  await t.test("the predicted scene differs from its base only where the batch wrote, also for the product's text comparison", async () => {
+    const out = accepted(await attempt(base, [{ type: "rename", id: "a", name: "Plinth" }]));
+    const back = c.product.replacementOps(out.scene.objects, accepted(c.readScene(base)).objects.map(({ provenance: _, ...o }) => o));
+    assert.deepEqual(back, [{ type: "rename", id: "a", name: "a" }]);
   });
   await t.test("reparenting keeps world coordinates", async () => {
     const p = accepted(await attempt(base, [{ type: "reparent", id: "b", parentId: "a" }]));
