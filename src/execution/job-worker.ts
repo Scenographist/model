@@ -4,9 +4,8 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { sha256 } from '../core/digest.ts';
 import { safePath } from '../policy/engine.ts';
-import { changedPaths, copyCommit, namesTwoPaths } from '../policy/repository.ts';
+import { changedPaths, copyCommit, git, namesTwoPaths } from '../policy/repository.ts';
 import type { StrictRunner } from '../policy/strict-runner.ts';
-import { git } from '../product/git.ts';
 import type { Job, JobResult } from './jobs.ts';
 
 interface Exec {
@@ -58,7 +57,7 @@ async function run(job: Job, root: string): Promise<JobResult> {
       if (namesTwoPaths(bytes)) return { refused: 'unsafe-patch' };
       const listed = exec.patchFiles(tree.dir, bytes);
       if (listed.error || listed.special || !listed.files?.length || !listed.files.every(safePath)) return { refused: 'unsafe-patch' };
-      if (git(tree.dir, ['-c', 'core.hooksPath=/dev/null', 'apply', '--index', '--whitespace=nowarn', '-'], { input: bytes }).status !== 0) return { refused: 'patch-does-not-apply' };
+      if (git(tree.dir, ['apply', '--index', '--whitespace=nowarn', '-'], { input: bytes }).status !== 0) return { refused: 'patch-does-not-apply' };
       // Taken from the trees, so that no header can leave a path out.
       const before = resultTree;
       resultTree = treeNow();

@@ -1,6 +1,6 @@
 import { Refusal } from '../core/refusal.ts';
-import { deepFreeze, HEX40, recordDigest, safePath, sha256 } from '../policy/index.ts';
-import { git, requireCommit } from '../product/git.ts';
+import { deepFreeze, git, HEX40, recordDigest, safePath, sha256 } from '../policy/index.ts';
+import { requireCommit } from '../product/git.ts';
 
 const MAX_FILES = 256;
 const MAX_FILE = 1024 ** 2;

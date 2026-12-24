@@ -28,7 +28,7 @@ export function receiptFor(patch: string, over: object = {}, files: readonly str
     isolation: { qualified: true, problems: [], observed: null }, ...over,
   }) as unknown as EngineeringReceipt;
 }
-export const ciFor = (over: object = {}, testedSha = BASE): EvidenceBundle => seal({ identity: { testedSha }, conclusion: 'synthetic', superseded: false, ...over }) as unknown as EvidenceBundle;
+export const ciFor = (over: object = {}, testedSha = BASE): EvidenceBundle => seal({ identity: { repository: REPO, testedSha }, conclusion: 'synthetic', superseded: false, ...over }) as unknown as EvidenceBundle;
 
 export const ROLES: Readonly<Record<string, string>> = { [WRITER]: 'geometry', 'agent-cad-1': 'cad', 'agent-security-1': 'security', 'runner-1': 'cad' };
 /** A control plane that made every record itself. */

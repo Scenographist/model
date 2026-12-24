@@ -26,7 +26,7 @@ No function writes in `gpu`, `interop` or `security`, so changes there always go
 Every use checks the lease again: holder, epoch, expiry, clock, revocation, emergency stop, and whether the scores and the model still stand.
 A subtask also has a wall-time budget from its first claim, which a takeover does not reset.
 A lease that fails is halted: its signal aborts, its worktree is removed, and a new holder gets a new epoch.
-A subtask has one writer in one worktree, in a synthetic repository. A repository that holds the product's pinned commit is refused, and so is one whose settings or hooks could run a program.
+A subtask has one writer in one worktree, in a synthetic repository. A repository that holds the product's pinned commit is refused, and so is one whose settings could run a program. Its hooks never run.
 Only a subtask that may `propose_patch` gets a worktree or can hand one in.
 Read-only roles use `read`: frozen files at the plan's base commit, never a worktree.
 
@@ -34,7 +34,9 @@ Revoking an agent aborts its work in this process and removes all its worktrees.
 Whoever embeds `Supervisor` should call `sweep` on a timer, which also catches leases that ran out unused.
 
 A patch is accepted only after the required reviewers approved exactly its bytes on its base, and a member of another role tried to break it.
-The changed paths come from applying the patch to the base, not from its headers. The branch head must hold exactly that result.
+The changed paths come from applying the patch to the base, not from its headers. The branch head must be one commit on the base with exactly that result.
+If a writer committed and then lost the lease, the branch stays for a person to look at. Until they delete it, the subtask gets no new worktree.
+An invalidated subtask keeps the budget it has used. Rework that needs more is a new run.
 Reviewers must be on the roster in the role they claim, and are never the author.
 
 ## What is not possible today

@@ -102,7 +102,7 @@ describe('in the sandbox', { skip: NEEDS_SANDBOX, concurrency: 4 }, () => {
     assert.deepEqual(r.replays[0]!.baseline, r.replays[1]!.baseline);
     assert.deepEqual([sha256(patch!), r.sealed?.patchDigest, r.sealed?.resultTree, r.sealed?.verifiedBy], [r.patchDigest, r.patchDigest, r.resultTree, 'verifier-1']);
     assert.deepEqual(r.patchFiles, [SRC, TEST]);
-    assert.ok(!('oracleDigest' in r.sealed!));
+    assert.ok(!JSON.stringify(r).includes(ORACLE), 'the answer is not in the receipt');
     assert.equal(r.sealedFailedBefore, true);
     assert.deepEqual([worktrees(k.repo.dir), status(), objects()], [1, refs, before], 'the repository is as it was');
     assert.equal((await k.engineering.submit(k.submission())).receipt.reason, 'duplicate-submission');
@@ -177,6 +177,33 @@ describe('in the sandbox', { skip: NEEDS_SANDBOX, concurrency: 4 }, () => {
     copyFileSync(at(other), at(id));
     const { receipt } = await k.engineering.submit(k.submission());
     assert.deepEqual([receipt.outcome, receipt.reason], ['refused', 'job-failed']);
+  });
+
+  it('uses a submission up only with a sealed verdict', async () => {
+    const { product } = await load();
+    const real = new ProcessJobs(product);
+    let failing: string | null = 'run';
+    const k = await shop({ jobs: { run: async (job, l) => (job.kind === failing ? { refused: 'timeout' } : real.run(job, l)) } });
+    const reason = async (over: Partial<Submission> = {}) => (await k.engineering.submit(k.submission(over))).receipt.reason;
+    assert.equal(await reason(), 'timeout');
+    failing = 'sealed';
+    assert.equal(await reason(), 'timeout');
+    failing = null;
+    assert.equal(await reason({ writer: 'agent-other', expectedFailures: ['zero'] }), 'baseline-fails-otherwise');
+    const twice = await Promise.all([reason(), reason()]);
+    assert.deepEqual(twice.sort(), ['duplicate-submission', null].sort());
+    const wrong = { fixPatch: k.fix(BROKEN.replace('m * 3', 'm === 0.3048 ? 1 : m * 3')) };
+    assert.equal(await reason(wrong), 'sealed-fail');
+    assert.equal(await reason(wrong), 'duplicate-submission');
+  });
+
+  it('shows the sealed script to the sealed run only', async () => {
+    const { product } = await load();
+    const real = new ProcessJobs(product);
+    const shown: boolean[] = [];
+    const k = await shop({ jobs: { run: async (job, l) => { if ('files' in job) shown.push(job.files.includes(SEALED)); return real.run(job, l); } } });
+    assert.equal((await k.engineering.submit(k.submission())).receipt.outcome, 'verified');
+    assert.deepEqual(shown, [...Array.from({ length: 8 }, () => false), true, true]);
   });
 
   it('keeps what was named in advance, whatever the writer does to it later', async () => {

@@ -72,6 +72,8 @@ export interface ReviewPacket {
   readonly resultTree: string | null;
   readonly receiptDigest: string;
   readonly ciDigest: string | null;
+  /** The repository the CI ran in. It can be another one than the issue's, so a person has to see it. */
+  readonly ciRepository: string | null;
   readonly ciConclusion: EvidenceBundle['conclusion'] | 'missing';
   readonly writer: string;
   readonly verifier: string | null;
@@ -112,7 +114,8 @@ export function readPatch(patch: Buffer): { readonly files: readonly FileChange[
       if (c !== '-') newLeft--;
       if (c === '+') current.added++;
       if (c === '-') current.removed++;
-      const name = c === ' ' ? null : EXPORT.exec(line.slice(1))?.[1];
+      // A form without a name of its own is listed as it stands.
+      const name = c === ' ' ? null : EXPORT.exec(line.slice(1))?.[1] ?? (/^export\s*(?:\*|\{|default\b)/.test(line.slice(1)) ? line.slice(1, 121).trim() : null);
       if (name) names[c === '+' ? 'added' : 'removed'].add(name);
       continue;
     }
@@ -167,7 +170,8 @@ const REVIEW_KEYS = ['reviewer', 'role', 'baseSha', 'patchDigest', 'receiptDiges
  * lists what stands in the way. It is ready only when nothing does.
  */
 export function buildPacket(input: PacketInput): ReviewPacket {
-  const { receipt: r, patch, baseCi: ci, findings, scope, trusted } = input;
+  const { receipt: r, patch, baseCi: ci, scope, trusted } = input;
+  const findings = input.findings.filter((f) => closed(f, ['severity', 'open', 'summary']) && ['high', 'medium', 'low'].includes(f.severity) && typeof f.open === 'boolean' && typeof f.summary === 'string');
   const reviews = input.reviews.filter(wellFormed);
   const blockers = new Set<string>();
   const need = (ok: boolean, code: string): void => { if (!ok) blockers.add(code); };
@@ -190,6 +194,8 @@ export function buildPacket(input: PacketInput): ReviewPacket {
   need(!of('dependency').length, 'dependency-change');
   need(!of('ci').length, 'ci-change');
   need(!of('migration').length, 'migration-needs-a-person');
+  // Nobody can read these here, and neither can the search for private text.
+  need(!files.some((f) => f.binary), 'binary-change');
   need(!of('test').some((f) => f.kind === 'deleted'), 'test-removed');
   need(of('test').some((f) => f.added > 0), 'no-regression-test');
   need(!of('test').some((f) => f.removed > f.added), 'test-shrunk');
@@ -219,14 +225,18 @@ export function buildPacket(input: PacketInput): ReviewPacket {
     approved.add(v.role);
   }
   need(input.requiredRoles.length > 0 && input.requiredRoles.every((role) => approved.has(role)), 'review-missing');
+  need(findings.length === input.findings.length, 'invalid-finding');
   need(!findings.some((f) => f.open && f.severity !== 'low'), 'open-security-finding');
   need(input.risks.length > 0, 'risks-not-stated');
   need(/^[\w.-]+\/[\w.-]+$/.test(input.issue.repository) && Number.isSafeInteger(input.issue.number) && input.issue.number > 0 && HEX64.test(input.issue.bodyDigest) && HEX40.test(r.baseSha), 'invalid-issue');
 
   // Free text is kept only in its inert form, and nothing of it is kept when it looks private.
-  const texts = [input.title, input.issue.title, ...input.risks, ...findings.map((f) => f.summary), ...reviews.flatMap((v) => [v.reviewer, v.role, ...v.objections, ...v.inspectedTests]), r.writer, r.taskId, input.issue.repository, ...r.replays.flatMap((x) => [...x.baseline.failed, ...x.repaired.passed])];
-  const leaks = privateShapes([...texts, patch.toString('utf8')].join('\n'));
+  const texts = [input.title, input.issue.title, ...input.risks, ...findings.map((f) => f.summary), ...reviews.flatMap((v) => [v.reviewer, v.role, ...v.objections, ...v.inspectedTests]), r.writer, r.taskId, input.issue.repository, ...files.map((f) => f.path), ...(read ? [...read.added, ...read.removed] : []), ...r.replays.flatMap((x) => [...x.baseline.failed, ...x.repaired.passed])];
+  // Of the patch only the lines it adds: what the base holds is not disclosed by it.
+  const added = patch.toString('utf8').split('\n').filter((l) => l.startsWith('+')).map((l) => l.slice(1));
+  const leaks = privateShapes([...texts, ...added].join('\n'));
   need(!leaks.length, 'private-text');
+  for (const shape of leaks) blockers.add(`private-text:${shape}`);
   const say = (text: string, max?: number): string => (leaks.length ? '[withheld]' : plain(text, max));
   const heading = leaks.length ? '[withheld]' : title(input.title);
   need(heading.length > 0, 'invalid-title');
@@ -235,20 +245,20 @@ export function buildPacket(input: PacketInput): ReviewPacket {
   const { digest: _, ...body } = {
     digest: '', schema: PACKET_SCHEMA, state: blockers.size ? 'blocked' as const : 'ready-for-owner' as const, blockers: [...blockers].sort(), evidence: 'synthetic' as const, authorizesAction: false as const,
     issue: { ...input.issue, repository: leaks.length ? '[withheld]' : input.issue.repository, title: say(input.issue.title, 200) }, title: heading, baseSha: r.baseSha, patchDigest, resultTree: r.resultTree, receiptDigest: r.digest,
-    ciDigest: ci?.digest ?? null, ciConclusion: ci?.conclusion ?? 'missing' as const, writer: leaks.length ? '[withheld]' : r.writer, verifier, files, components: [...new Set(components.filter((c) => c !== null))].sort(),
-    exports: { added: read?.added ?? [], removed: read?.removed ?? [] }, dependencyChanges: of('dependency').map((f) => f.path), migrations: of('migration').map((f) => f.path),
+    ciDigest: ci?.digest ?? null, ciRepository: ci?.identity.repository ?? null, ciConclusion: ci?.conclusion ?? 'missing' as const, writer: leaks.length ? '[withheld]' : r.writer, verifier, files, components: [...new Set(components.filter((c) => c !== null))].sort(),
+    exports: { added: leaks.length ? [] : read?.added ?? [], removed: leaks.length ? [] : read?.removed ?? [] }, dependencyChanges: of('dependency').map((f) => f.path), migrations: of('migration').map((f) => f.path),
     tests: { files: tests, failedBefore: leaks.length ? [] : last?.baseline.failed ?? [], passAfter: leaks.length ? [] : last?.repaired.passed ?? [], unaffected: last?.after.map((x) => x.command) ?? [] },
     findings: findings.map((f) => ({ severity: f.severity, open: f.open, summary: say(f.summary) })),
     reviews: reviews.map((v) => ({ ...v, inspectedTests: leaks.length ? [] : v.inspectedTests, reviewer: leaks.length ? '[withheld]' : v.reviewer, objections: v.objections.map((o) => say(o)) })),
     reviewMinutes: reviews.reduce((n, v) => n + v.minutes, 0), risks: input.risks.map((x) => say(x)),
-    rollback: `Revert the single commit that carries patch ${patchDigest}. The base is ${r.baseSha}. No data migration or dependency change is part of it.`,
+    rollback: `Revert the single commit that carries patch \`${patchDigest}\`. The base is \`${r.baseSha}\`. No data migration or dependency change is part of it.`,
   };
   return deepFreeze(structuredClone({ ...body, digest: recordDigest(body) }));
 }
 
 const list = (items: readonly string[], none: string): string => (items.length ? items.map((i) => `- ${i}`).join('\n') : none);
 /** One code span. Anything that could end it, a line break included, is dropped. */
-const code = (s: string): string => `\`${s.replace(/[^\w .:/@+$()[\]-]/g, '')}\``;
+const code = (s: string): string => `\`${s.replace(/[^\w .,:;/@+*=$(){}[\]'"-]/g, '')}\``;
 
 /** The draft body. A blocked packet renders too, with its blockers first, so that it cannot be mistaken for a ready one. */
 export function render(p: ReviewPacket): string {
@@ -264,7 +274,7 @@ export function render(p: ReviewPacket): string {
     `Dependency changes: ${p.dependencyChanges.map(code).join(', ') || 'none'}. Migrations: ${p.migrations.map(code).join(', ') || 'none'}.`, '',
     '## Tests', '',
     `Failed before the change: ${p.tests.failedBefore.map(code).join(', ') || 'none'}.`, `Pass after it: ${p.tests.passAfter.map(code).join(', ') || 'none'}.`, `Unchanged: ${p.tests.unaffected.map(code).join(', ') || 'none'}.`, '',
-    `CI for the base commit: ${p.ciConclusion}${p.ciDigest ? ` (${code(p.ciDigest)})` : ''}. CI has not run on this change.`, '',
+    `CI for the base commit${p.ciRepository ? ` in ${code(p.ciRepository)}` : ''}: ${p.ciConclusion}${p.ciDigest ? ` (${code(p.ciDigest)})` : ''}. CI has not run on this change.`, '',
     '## Security findings', '', list(p.findings.map((f) => `${f.severity}, ${f.open ? 'open' : 'closed'}: ${f.summary}`), 'None reported.'), '',
     '## Review', '', `Written by ${code(p.writer)}. Verified by ${code(p.verifier ?? 'nobody')}.`, '',
     list(p.reviews.map((v) => `${code(v.reviewer)} (${code(v.role)}): ${v.verdict}, ${v.minutes} minutes.${v.objections.length ? ` Objections: ${v.objections.join('; ')}` : ''}`), 'No review.'), '',

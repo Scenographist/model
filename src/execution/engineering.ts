@@ -1,6 +1,6 @@
 import { Refusal } from '../core/refusal.ts';
-import { deepFreeze, HEX40, HEX64, recordDigest, sha256 } from '../policy/index.ts';
-import { git, requireCommit } from '../product/git.ts';
+import { deepFreeze, git, HEX40, HEX64, recordDigest, sha256 } from '../policy/index.ts';
+import { requireCommit } from '../product/git.ts';
 import { PRODUCT_SHA } from '../product/pin.ts';
 import { proveIsolation } from './isolation.ts';
 import type { IsolationReport } from './isolation.ts';
@@ -67,7 +67,8 @@ export interface EngineeringReceipt {
   readonly replays: readonly Replay[];
   /** Whether the sealed check gave a wrong answer without the fix. A check that was right all along proves no repair. */
   readonly sealedFailedBefore: boolean | null;
-  readonly sealed: Omit<SealedReceipt, 'oracleDigest'> | null;
+  /** Without the output's digest: after a pass that is the correct answer. */
+  readonly sealed: Omit<SealedReceipt, 'oracleDigest' | 'outputSha256'> | null;
   readonly isolation: IsolationReport;
   readonly digest: string;
 }
@@ -100,6 +101,7 @@ function casesOf(command: string, o: Observed): CommandRecord | null {
 export class Engineering {
   readonly #jobs: JobRunner;
   readonly #authority: ExecutionAuthority;
+  /** Submissions that are running, and those the sealed check has judged. Only a sealed verdict tells a writer something, so only that uses one up. */
   readonly #seen = new Set<string>();
   readonly #issued = new Set<string>();
 
@@ -148,9 +150,9 @@ export class Engineering {
 
     isolation = await proveIsolation(this.#jobs, signal);
     if (!isolation.qualified) return end('refused', isolation.problems[0]!);
-    // Only counted once the host could do the work, so an outage does not use a submission up.
     if (this.#seen.has(key)) return end('refused', 'duplicate-submission');
     this.#seen.add(key);
+    const held = [key];
 
     const base = { repository, baseSha };
     const quick = { timeoutMs: 30_000, memoryMb: 512, ...(signal ? { signal } : {}) };
@@ -168,13 +170,15 @@ export class Engineering {
       const same = recordDigest([taskId, baseSha, profileDigest, whole.resultTree]);
       if (this.#seen.has(same)) throw new Stop('refused', 'duplicate-submission');
       this.#seen.add(same);
+      held.push(same);
+      const sealedScript = profile.commands[profile.sealed]!.script;
       // A run on the bare base cannot show a file the test patch creates.
       const added = testFiles.filter((f) => git(repository, ['cat-file', '-e', `${baseSha}:${f}`]).status !== 0);
 
       const run = async (name: string, patches: readonly Buffer[]): Promise<CommandRecord> => {
         if (this.#stopped()) throw new Stop('refused', 'emergency-stop');
         const c = profile.commands[name]!;
-        const files = patches.length ? profile.visible : profile.visible.filter((f) => !added.includes(f));
+        const files = profile.visible.filter((f) => f !== sealedScript && (patches.length > 0 || !added.includes(f)));
         const o = value<Observed>(await this.#jobs.run({ kind: 'run', ...base, patches: patches.map((p) => p.toString('base64')), files, argv: argvOf(c), timeoutMs: c.timeoutMs }, { timeoutMs: c.timeoutMs, memoryMb: c.memoryMb, ...(signal ? { signal } : {}) }));
         const record = casesOf(name, o);
         if (!record) throw new Stop('rejected', `unreadable-result:${name}`);
@@ -208,7 +212,7 @@ export class Engineering {
       const without = value<Observed>(await this.#jobs.run({ kind: 'run', ...base, patches: [test.toString('base64')], files: profile.visible, argv: argvOf(c), timeoutMs: c.timeoutMs }, { timeoutMs: c.timeoutMs, memoryMb: c.memoryMb, ...(signal ? { signal } : {}) }));
       known.sealedFailedBefore = without.exitCode !== 0 || without.outputSha256 !== oracle;
       if (!known.sealedFailedBefore) throw new Stop('rejected', 'nothing-to-repair');
-      const { oracleDigest: _, ...sealed } = value<SealedReceipt>(await this.#jobs.run({
+      const { oracleDigest: _, outputSha256: __, ...sealed } = value<SealedReceipt>(await this.#jobs.run({
         kind: 'sealed', ...base, patch: whole.patch, expectedDigest: whole.digest, producedBy: writer, verifiedBy: verifier, oracle: { outputSha256: oracle }, command: profile.sealed, files: profile.visible,
         policy: { schema: EXEC_SCHEMA, kind: 'policy', write: [...profile.source, ...profile.tests], deny: [], commands: { [profile.sealed]: { argv: argvOf(c), timeoutMs: c.timeoutMs } }, network: { mode: 'none', require: true } },
       }, { timeoutMs: c.timeoutMs, memoryMb: c.memoryMb, ...(signal ? { signal } : {}) }));
@@ -221,6 +225,8 @@ export class Engineering {
     } catch (error) {
       if (error instanceof Stop) return end(error.outcome, error.reason);
       throw error;
+    } finally {
+      if (known.sealed?.outcome !== 'pass' && known.sealed?.outcome !== 'fail') for (const k of held) this.#seen.delete(k);
     }
   }
 

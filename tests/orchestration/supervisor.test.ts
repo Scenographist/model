@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, rmdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { Supervisor } from '../../src/orchestration/index.ts';
 import type { Answer, Delivery, Lease } from '../../src/orchestration/index.ts';
-import { sha256 } from '../../src/policy/index.ts';
+import { recordDigest, sha256 } from '../../src/policy/index.ts';
 import { git } from '../../src/product/git.ts';
 import { PRODUCT_REPO, SKIP } from '../admission/helpers.ts';
 import { AUDIO, AUDIO_FILE, bench, CAD, GEO, GEO2, GEO_FILE, HUMAN, MINUTE } from './helpers.ts';
@@ -19,11 +19,13 @@ const claim = (b: Bench, key: string, id = 'doorway-2', who = GEO, ttl = 10 * MI
   return a.lease;
 };
 const WHO = Object.fromEntries(['AUTHOR', 'COMMITTER'].flatMap((r) => [[`GIT_${r}_NAME`, 'x'], [`GIT_${r}_EMAIL`, 'x@example.invalid']]));
-/** The files of a worktree as one commit on the base, without moving a branch. */
-const commitOf = (b: Bench, dir: string): string => {
+/** The files of a worktree as one commit on the base, held by its branch. */
+const commitOf = (b: Bench, dir: string, parent = b.repo.head): string => {
   git(dir, ['add', '-A']);
   const tree = git(dir, ['write-tree']).stdout.toString().trim();
-  return git(dir, ['commit-tree', tree, '-p', b.repo.head], { input: 'work', env: WHO }).stdout.toString().trim();
+  const sha = git(dir, ['commit-tree', tree, '-p', parent], { input: 'work', env: WHO }).stdout.toString().trim();
+  git(dir, ['update-ref', 'HEAD', sha]);
+  return sha;
 };
 const patchOf = async (b: Bench, dir: string): Promise<Buffer> => (await b.product.load<{ patchOf(d: string, s: string): { bytes: Buffer } }>('scripts/intelligence/controlled-exec.mjs')).patchOf(dir, b.repo.head).bytes;
 
@@ -74,6 +76,69 @@ describe('leases', { skip: SKIP }, () => {
       assert.equal(readFileSync(join(tree.dir, GEO_FILE), 'utf8'), 'work in progress', act);
       assert.equal(reason(other.fence(next.lease)), 'granted');
     }
+  });
+
+  it('keeps a lease of a closed run out of the next one', async () => {
+    const b = await bench();
+    const first = b.register();
+    const other = new Supervisor(b.options);
+    const [mine, theirs] = [claim(b, first.key), other.claim(first.key, 'doorway-1', AUDIO, 10 * MINUTE)];
+    assert.ok(theirs.granted);
+    b.supervisor.retire(first.key);
+    const { key } = b.register({}, sha256('run-2'));
+    assert.equal(key, first.key);
+    const next = claim(b, key);
+    assert.equal(next.epoch, mine.epoch, 'epochs start again');
+    assert.equal(reason(b.supervisor.fence(mine)), 'stale-lease');
+    assert.equal(reason(b.supervisor.use(mine, 'read_repo')), 'stale-lease');
+    const audio = claim(b, key, 'doorway-1', AUDIO);
+    const tree = b.supervisor.worktree(audio, b.repo.dir);
+    assert.ok(tree.granted);
+    assert.equal(reason(other.fence(theirs.lease)), 'stale-lease', 'the same agent, key and epoch in another run');
+    assert.equal(theirs.lease.signal.aborted, true);
+    assert.equal(existsSync(tree.dir), true);
+    assert.equal(reason(b.supervisor.fence(audio)), 'granted');
+  });
+
+  it('reaches the work even when its record cannot be read', async () => {
+    const under = async (act: (b: Bench, lease: Lease) => void): Promise<[string, boolean]> => {
+      const b = await bench();
+      const lease = claim(b, b.register().key);
+      act(b, lease);
+      const [found] = b.supervisor.sweep();
+      return [found?.reason ?? 'nothing', lease.signal.aborted];
+    };
+    const lock = (b: Bench): void => mkdirSync(join(b.root, 'supervisor.lock'));
+    assert.deepEqual(await under((b) => { lock(b); b.s.stop = true; }), ['emergency-stop', true]);
+    assert.deepEqual(await under((b) => { lock(b); b.clock.advance(10 * MINUTE); }), ['expired', true]);
+    assert.deepEqual(await under((b) => writeFileSync(join(b.root, 'supervisor.json'), '{')), ['invalid-supervisor-state', true]);
+    assert.deepEqual(await under((b) => { b.clock.advance(5 * MINUTE); }), ['nothing', false]);
+  });
+
+  it('counts a renewal as the new end of the lease', async () => {
+    const b = await bench();
+    const lease = claim(b, b.register().key);
+    b.clock.advance(9 * MINUTE);
+    assert.ok(b.supervisor.renew(lease, 5 * MINUTE).granted);
+    b.clock.advance(2 * MINUTE);
+    assert.deepEqual(b.supervisor.sweep(), []);
+    assert.equal(reason(b.supervisor.fence(lease)), 'granted');
+  });
+
+  it('keeps a revocation even when a worktree cannot be removed', async () => {
+    const b = await bench();
+    const { key } = b.register();
+    const lease = claim(b, key);
+    assert.ok(b.supervisor.worktree(lease, b.repo.dir).granted);
+    // A record that names some other directory: never deleted, and no reason to forget the revocation.
+    const file = join(b.root, 'supervisor.json');
+    const doc = JSON.parse(readFileSync(file, 'utf8')) as { state: { worktrees: Record<string, { dir: string }> }; digest: string };
+    Object.values(doc.state.worktrees)[0]!.dir = b.repo.dir;
+    doc.digest = recordDigest(doc.state);
+    writeFileSync(file, JSON.stringify(doc));
+    assert.throws(() => new Supervisor(b.options).revoke(GEO), { code: 'invalid-supervisor-state' });
+    assert.equal(existsSync(b.repo.dir), true);
+    assert.equal(reason(b.supervisor.fence(lease)), 'agent-revoked');
   });
 
   it('reaches work under another supervisor', async () => {
@@ -204,9 +269,12 @@ describe('worktrees and tools', { skip: SKIP }, () => {
     assert.equal(reason(b.supervisor.worktree(lease, b.repo.dir)), 'repository-not-permitted');
     git(b.repo.dir, ['config', '--remove-section', 'filter.z']);
     mkdirSync(join(b.repo.dir, '.git/hooks'), { recursive: true });
-    writeFileSync(join(b.repo.dir, '.git/hooks/post-checkout'), '#!/bin/sh\n', { mode: 0o755 });
-    assert.equal(reason(b.supervisor.worktree(lease, b.repo.dir)), 'repository-not-permitted');
-    assert.equal(existsSync(mark), false);
+    for (const hook of ['post-checkout', 'reference-transaction']) writeFileSync(join(b.repo.dir, '.git/hooks', hook), `#!/bin/sh\ntouch ${mark}\n`, { mode: 0o755 });
+    assert.equal(reason(b.supervisor.worktree(lease, b.repo.dir)), 'granted');
+    b.supervisor.halt(lease);
+    assert.equal(existsSync(mark), false, 'hooks are switched off, whenever they were put there');
+    git(b.repo.dir, ['update-ref', 'refs/heads/x', b.repo.head]);
+    assert.equal(existsSync(mark), true, 'the trap itself works');
   });
 
   it('has one writer in one worktree, and none in the product', async () => {
@@ -294,7 +362,7 @@ describe('hand-in', { skip: SKIP }, () => {
       b.s.deliveries.set('doorway-2', { ...delivery, ...over });
       return b.supervisor.complete(lease, digest, head);
     };
-    return { b, key, lease, tree, patch, delivery, hand };
+    return { b, key, lease, tree, patch, headSha, delivery, hand };
   };
 
   it('needs an independent review and challenge of exactly these bytes', async () => {
@@ -319,7 +387,7 @@ describe('hand-in', { skip: SKIP }, () => {
   });
 
   it('looks at what a patch does, not at what its headers say', async () => {
-    const { b, tree, hand } = await ready();
+    const { b, tree, hand, patch, headSha } = await ready();
     const deliver = (text: string | Buffer, head: string) => {
       const patch = Buffer.from(text);
       return hand({ patch, headSha: head, reviews: [b.review('cad', CAD, GEO, patch, 'doorway-2')], challenges: [b.challenge('physics', 'agent-physics-1', patch)] }, sha256(patch), head).accepted;
@@ -330,10 +398,24 @@ describe('hand-in', { skip: SKIP }, () => {
     const head = commitOf(b, tree.dir);
     for (const [from, to] of [['from', 'to'], ['old', 'new']]) assert.equal(deliver(`diff --git a/${AUDIO_FILE} b/${GEO_FILE}\nsimilarity index 100%\nrename ${from} ${AUDIO_FILE}\nrename ${to} ${GEO_FILE}\n`, head), false);
     assert.equal(deliver(`diff --git a/${GEO_FILE} b/${GEO_FILE}\n--- a/${GEO_FILE}\n+++ b/${GEO_FILE}\n@@ -1 +1 @@\n-not what is there\n+x\n`, head), false, 'does not apply');
-    const good = await patchOf(b, tree.dir);
-    assert.equal(deliver(good, 'e'.repeat(40)), false, 'no such commit');
-    assert.equal(deliver(good, b.repo.head), false, 'the branch holds something else');
-    assert.equal(hand().accepted, true);
+
+    // From here on the patch is the good one, and only the commit is wrong.
+    const at = (head: string): boolean => hand({ headSha: head }, sha256(patch), head).accepted;
+    const branch = (sha: string): unknown => git(tree.dir, ['update-ref', 'HEAD', sha]);
+    git(tree.dir, ['read-tree', '--reset', '-u', headSha]);
+    branch(headSha);
+    assert.equal(at('e'.repeat(40)), false, 'no such commit');
+    assert.equal(at(b.repo.head), false, 'another tree');
+    // A second commit hides what the first one held. The last tree is right, and the history is not.
+    writeFileSync(join(tree.dir, 'hidden.txt'), 'x');
+    const middle = commitOf(b, tree.dir);
+    rmSync(join(tree.dir, 'hidden.txt'));
+    const tip = commitOf(b, tree.dir, middle);
+    assert.equal(git(tree.dir, ['diff', '--quiet', tip, headSha]).status, 0);
+    assert.equal(at(tip), false, 'more than one commit');
+    assert.equal(at(headSha), false, 'the branch holds another commit');
+    branch(headSha);
+    assert.equal(at(headSha), true);
   });
 
   it('does not count a reviewer who was revoked', async () => {
@@ -376,7 +458,9 @@ describe('state and authority', { skip: SKIP }, () => {
     const lease = claim(b, key);
     mkdirSync(block);
     assert.throws(() => b.supervisor.worktree(lease, b.repo.dir));
+    assert.throws(() => b.supervisor.claim(key, 'doorway-1', AUDIO, MINUTE));
     rmdirSync(block);
+    assert.equal(reason(b.supervisor.claim(key, 'doorway-1', AUDIO, MINUTE)), 'granted', 'the product gave the lease back');
     assert.equal(reason(b.supervisor.worktree(lease, b.repo.dir)), 'granted');
   });
 

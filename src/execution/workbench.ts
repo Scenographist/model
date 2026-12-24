@@ -1,6 +1,6 @@
 import type { Lease, Supervisor } from '../orchestration/index.ts';
 import type { ProductModules } from '../policy/index.ts';
-import { git } from '../product/git.ts';
+import { git } from '../policy/repository.ts';
 
 interface Broker {
   handle(request: unknown): { allowed: true; result: unknown } | { allowed: false; reason: string };

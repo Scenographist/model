@@ -47,6 +47,8 @@ describe('review packet', () => {
       ['ci-missing', { baseCi: null }],
       ['ci-altered', { baseCi: { ...ciFor(), conclusion: 'independently-verified' } }],
       ['ci-for-another-commit', { baseCi: ciFor({}, 'd'.repeat(40)) }],
+      ['invalid-finding', { findings: [{ severity: 'low\n\n![x](//evil.invalid/a)' as never, open: false, summary: 'x' }] }],
+      ['invalid-finding', { findings: [{ severity: 'high', open: 0 as never, summary: 'x' }] }],
       ['ci-stale', { baseCi: ciFor({ superseded: true }) }],
       ['ci-failed', { baseCi: ciFor({ conclusion: 'failed' }) }],
       ['ci-incomplete', { baseCi: ciFor({ conclusion: 'incomplete' }) }],
@@ -99,6 +101,7 @@ describe('review packet', () => {
     assert.ok(one('.github/workflows/ci.yml').includes('ci-change'));
     assert.ok(one('a/old.test.mjs', edit('a/old.test.mjs', '@@ -1 +0,0 @@\n-a\n', `deleted file mode 100644\nindex ${'1'.repeat(40)}..${'0'.repeat(40)}`)).includes('test-removed'));
     assert.deepEqual(blockers({}, SOURCE_EDIT, [SRC]).filter((b) => b !== 'review-incomplete'), ['no-regression-test']);
+    assert.ok(blockers({}, SOURCE_EDIT + edit(TEST, 'GIT binary patch\n')).includes('binary-change'));
     // A file the receipt does not list.
     assert.ok(blockers({ scope: [SRC, TEST, 'x.mjs'], componentOf: () => 'x' }, PATCH + edit('x.mjs', '@@ -1 +1 @@\n-a\n+b\n'), [SRC, TEST]).includes('out-of-scope'));
   });
@@ -109,12 +112,13 @@ describe('review packet', () => {
     const api = readPatch(Buffer.from(edit(SRC, '@@ -1,2 +1,2 @@\n-export const gone = 1;\n-export function kept() {}\n+export async function kept(a) {}\n+export class Fresh {}\n')));
     assert.deepEqual([api?.added, api?.removed], [['Fresh'], ['gone']]);
     for (const bad of ['', 'hello', SOURCE_EDIT.split('\n').slice(0, -2).join('\n'), PATCH + SOURCE_EDIT, edit(SRC, '', 'new file mode 120000'), edit(SRC, '', 'rename from a'), 'diff --git "a/x\\303" "b/x\\303"\n', edit(SRC, '', 'old mode 100644\nnew mode 100755')]) assert.equal(readPatch(Buffer.from(bad)), null, bad.slice(0, 40));
+    assert.deepEqual(readPatch(Buffer.from(edit(SRC, "@@ -1,3 +0,0 @@\n-export { a, b };\n-export * from './x.mjs';\n-export default a;\n")))?.removed, ["export * from './x.mjs';", 'export default a;', 'export { a, b };']);
     assert.equal(readPatch(Buffer.from(`${TEST_EDIT}\\ No newline at end of file\n`))?.files.length, 1);
   });
 });
 
 describe('text in a draft', () => {
-  const hostile = ['Closes #12', 'fixes example/repo#12', 'Resolves https://github.com/o/r/issues/1', 'closes GH-7', 'cc @octocat and @org/team', '<!-- hidden --> <img src=x>', '[x](javascript:alert(1))', '| a | b |', '`code` **bold**', 'a\u202eb\u200bc', '&#35;5 &#64;octocat', 'closes\n#5', 'www.example.com', 'fixes github.com/o/r/issues/1', 'closes _GH-7'];
+  const hostile = ['Closes #12', 'fixes example/repo#12', 'Resolves https://github.com/o/r/issues/1', 'closes GH-7', 'cc @octocat and @org/team', '<!-- hidden --> <img src=x>', '[x](javascript:alert(1))', '| a | b |', '`code` **bold**', 'a\u202eb\u200bc', '&#35;5 &#64;octocat', 'closes\n#5', 'www.example.com', 'fixes github.com/o/r/issues/1', 'closes _GH-7', '_www.x.invalid', '_https://x.invalid', '`@octocat`'];
   it('never closes, links, mentions or marks up anything', () => {
     for (const text of hostile) {
       const p = buildPacket(packetInput(PATCH, { title: `Repair ${text}`, risks: [text], findings: [{ severity: 'low', open: true, summary: text }], reviews: [{ ...packetInput().reviews[0]!, objections: [text] }], issue: { ...packetInput().issue, title: text } }));
@@ -130,20 +134,30 @@ describe('text in a draft', () => {
     for (const body of ['Closes #1', 'see https://x.test', 'hi @octocat', '<b>', 'GH-1']) assert.throws(() => requireInert(body), { code: 'unsafe-body' });
   });
 
+  it('renders a path with an at sign, which is not a mention inside code', () => {
+    const path = 'pkg/@scope/units.mjs';
+    const p = buildPacket(packetInput(PATCH + edit(path, '@@ -1 +1 @@\n-a\n+b\n'), { scope: [SRC, TEST, path], componentOf: () => 'x' }, [path, SRC, TEST]));
+    assert.deepEqual(p.blockers, []);
+    assert.ok(render(p).includes('CI for the base commit in `example/synthetic`'));
+    assert.ok(render(p).includes(`\`${path}\``));
+  });
+
   it('withholds all free text when any of it looks private', () => {
     // Joined here so that no such string stands in the repository.
     const secrets = [['ghp', '_', 'a'.repeat(36)], ['-----BEGIN ', 'PRIVATE KEY-----'], ['AKIA', 'ABCDEFGHIJKLMNOP'], ['password = "', 'hunter2hunter2"'], ['someone', '@', 'mail.test'], ['/home/', 'somebody/x'], ['Authorization: ', 'Bearer abcdefghijk'], ['https://u:', 'pw@host.test/'],
-      ['password=', 'hunter2hunter2'], ['AWS_SECRET_', 'ACCESS_KEY=abcdefghijklmnop'], ['DB_PASS', 'WORD=correcthorse'], ['sk', '_live_', 'a'.repeat(24)], ['npm', '_', 'a'.repeat(36)], ['hf', '_', 'a'.repeat(34)], ['Bearer ', 'abcdefghijklmnopqrst'], ['Cookie: sid=', 'abcdefghijk'], ['/root/', '.ssh/x'], ['ghp', '_\u200b', 'a'.repeat(36)], ['pass\u00adword = "', 'hunter2hunter2"']].map((s) => s.join(''));
+      ['password=', 'hunter2hunter2'], ['AWS_SECRET_', 'ACCESS_KEY=abcdefghijklmnop'], ['DB_PASS', 'WORD=correcthorse'], ['sk', '_live_', 'a'.repeat(24)], ['npm', '_', 'a'.repeat(36)], ['hf', '_', 'a'.repeat(34)], ['Bearer ', 'abcdefghijklmnopqrst'], ['Cookie: sid=', 'abcdefghijk'], ['/root/', '.ssh/x'], ['ghp', '_\u200b', 'a'.repeat(36)], ['pass\u00adword = "', 'hunter2hunter2"'],
+      ['aws_secret_', 'access_key = wJalrXUtnFEMI7'], ['db_', 'password=hunter2hunter2'], ['client_', 'secret=abc123def456'], ['my_', 'secret: a1b2c3d4e5f6'], ['postgres://admin:', 's3cretpass99@db/x'], ['const token = "', 'abcdef0123456789abcdef"'], ["headers.set('Authorization', 'Basic ", "abcdefghijkl')"], ['-----BEGIN PGP ', 'PRIVATE KEY BLOCK-----']].map((s) => s.join(''));
     for (const secret of secrets) {
       assert.equal(privateShapes(secret).length > 0, true, secret.slice(0, 8));
       const p = buildPacket(packetInput(PATCH, { risks: [`log said ${secret}`] }));
       assert.ok(p.blockers.includes('private-text'));
       assert.ok(!render(p).includes(secret) && !JSON.stringify(p).includes(secret));
     }
-    for (const ordinary of ['const password = readInput();', 'token: string', 'secretary = 5', 'apiKey: options.apiKey', 'the bearer of this']) assert.deepEqual(privateShapes(ordinary), [], ordinary);
+    for (const ordinary of ['const password = readInput();', 'token: string', 'secretary = 5', 'apiKey: options.apiKey', 'the bearer of this', 'const MAX_TOKENS = config.maxTokens;', 'const PRIMARY_KEY = "scene_id";', 'const MAX_KEYFRAMES = DEFAULT_FRAMES;', 'const STORAGE_KEY = `sceno.settings`;', 'const passwordField = "password-input";', 'const session_id=createSessionIdentifier();', "import icon from './icon@2x.png';", 'secret = derive256key(x)', 'const token = tokens[0]', 'see https://x.test/a:b']) assert.deepEqual(privateShapes(ordinary), [], ordinary);
     const v = packetInput().reviews[0]!;
     const hidden = buildPacket(packetInput(PATCH, { reviews: [{ ...v, inspectedTests: [TEST, `a/${secrets[0]}.mjs`] }] }));
     assert.ok(hidden.blockers.includes('private-text') && !JSON.stringify(hidden).includes(secrets[0]!));
+    assert.ok(!blockers({}, PATCH.replace('m * 3', `'${secrets[0]}'`)).includes('private-text'), 'a line it removes was there before');
     assert.ok(blockers({}, PATCH.replace("'one foot'", `'${secrets[0]}'`)).includes('private-text'), 'a patch is searched too');
   });
 });

@@ -26,6 +26,8 @@ export interface ActionRequest {
   readonly title: string;
   readonly bodySha256: string;
   readonly patchDigest: string;
+  /** The tree the branch head must hold. A real transport has to check that before it sends anything. */
+  readonly resultTree: string | null;
   readonly packetDigest: string;
   readonly expiresAt: number;
 }
@@ -91,7 +93,7 @@ export class Outbox {
     const body = render(packet);
     const request: ActionRequest = {
       schema: ACTION_SCHEMA, action: 'open_pr', draft: true, repository: scope.repository, baseBranch: this.#o.destination.baseBranch, baseSha: packet.baseSha, headBranch: branch, issue: scope.issue, runId: scope.runId,
-      subtaskId: lease.subtaskId, actor: lease.agentId, leaseEpoch: lease.epoch, title: packet.title, bodySha256: sha256(body), patchDigest: packet.patchDigest, packetDigest: packet.digest, expiresAt: this.#o.clock.now() + o.ttlMs,
+      subtaskId: lease.subtaskId, actor: lease.agentId, leaseEpoch: lease.epoch, title: packet.title, bodySha256: sha256(body), patchDigest: packet.patchDigest, resultTree: packet.resultTree, packetDigest: packet.digest, expiresAt: this.#o.clock.now() + o.ttlMs,
     };
     return deepFreeze({
       request, body,
@@ -117,7 +119,7 @@ export class Outbox {
     if (!HEX40.test(tip) || tip !== r.baseSha) return no('base-moved');
     const today = this.#o.rebuild();
     if (today.state !== 'ready-for-owner' || today.digest !== r.packetDigest) return no('evidence-changed');
-    if (r.title !== today.title || r.baseSha !== today.baseSha || r.patchDigest !== today.patchDigest || r.issue !== today.issue.number || r.repository !== today.issue.repository || body !== render(today)) return no('packet-mismatch');
+    if (r.title !== today.title || r.baseSha !== today.baseSha || r.patchDigest !== today.patchDigest || r.resultTree !== today.resultTree || r.issue !== today.issue.number || r.repository !== today.issue.repository || body !== render(today)) return no('packet-mismatch');
     if ([today.writer, today.verifier, ...today.reviews.map((v) => v.reviewer)].includes(approval.approver)) return no('approver-not-separate');
     const answer = supervisor.external(lease, e, [approval], { simulated: true });
     if (!answer.granted || !answer.approvalDigest) return no(answer.reason);

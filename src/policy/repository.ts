@@ -1,30 +1,28 @@
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Refusal } from '../core/refusal.ts';
-import { git } from '../product/git.ts';
+import { git as plainGit } from '../product/git.ts';
+import type { GitOptions, GitResult } from '../product/git.ts';
 import { HEX40 } from './digest.ts';
 import { safePath } from './engine.ts';
+
+/** Git for repositories that are not trusted: as the product reader's, and without hooks. */
+export const git = (dir: string, args: readonly string[], options: GitOptions = {}): GitResult =>
+  plainGit(dir, args, { ...options, env: { ...options.env, GIT_CONFIG_COUNT: '4', GIT_CONFIG_KEY_3: 'core.hooksPath', GIT_CONFIG_VALUE_3: '/dev/null' } });
 
 const MAX_PACK = 64 * 1024 ** 2;
 /** Settings that cannot name a program, another file or another place. */
 const PLAIN = /^(?:core\.(?:repositoryformatversion|filemode|bare|logallrefupdates|ignorecase|precomposeunicode|symlinks|autocrlf|eol)|user\.(?:name|email)|init\.defaultbranch|gc\.auto|branch\..*|remote\..*\.(?:url|fetch))$/;
 
 /**
- * Whether git can work inside a repository without running anything the
- * repository chose: a filter, a hook or an included file.
+ * Whether a repository's settings are only ones that cannot make git run a
+ * program or read another file. Hooks need no check: `git` here never runs them.
  */
 export function plainRepository(dir: string): boolean {
   try {
     const config = git(dir, ['config', '--local', '--no-includes', '--list', '--name-only', '-z']);
-    if (config.status !== 0 || !config.stdout.toString('utf8').split('\0').filter(Boolean).every((k) => PLAIN.test(k))) return false;
-    const common = git(dir, ['rev-parse', '--path-format=absolute', '--git-common-dir']);
-    if (common.status !== 0) return false;
-    let hooks: string[] = [];
-    try {
-      hooks = readdirSync(join(common.stdout.toString('utf8').trim(), 'hooks'));
-    } catch { /* no hooks */ }
-    return hooks.every((h) => h.endsWith('.sample'));
+    return config.status === 0 && config.stdout.toString('utf8').split('\0').filter(Boolean).every((k) => PLAIN.test(k));
   } catch {
     return false;
   }
