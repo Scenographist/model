@@ -327,7 +327,7 @@ test('cleaning finds split secrets and keeps handles, digests and commits', () =
   for (const keep of [`ref_${'a1'.repeat(18)}`, `ref_ab-${'Ab'.repeat(20)}`, 'f'.repeat(64), '0c37690c37690c37690c37690c37690c37690c37'.slice(0, 40), uuid(1), 'stage-api']) assert.equal(cleanText(keep).redactions, 0, keep);
   // Values with several parts, tokens beside a dash or behind a handle, logins in addresses, and folders of a person.
   const odd = [secret('Author', 'ization: Basic dXNlcjpwYXNz next'), secret('Coo', 'kie: a=b; session=s3cr3t'), secret('-', 'aB3'.repeat(13)), secret('aB3'.repeat(13), '-'), secret('ref_gh', 'p_', 'a1'.repeat(12)), secret('post', 'gres://u:', 'pw1@db/x'), secret('/ho', 'me/person17/x'), secret('/Us', 'ers/person17/x'), secret('C:\\Us', 'ers\\person17')];
-  for (const o of odd) { const c = cleanText(`${o}\nafter`); assert.ok(c.redactions && !/dXNl|s3cr3t|aB3aB3|a1a1|pw1|person17/.test(c.text) && c.text.endsWith('\nafter'), o); }
+  for (const o of odd) { const c = cleanText(`${o}\nafter`); assert.ok(c.redactions && !/dXNl|s3cr3t|aB3aB3|a1a1|pw1|person17/.test(c.text) && c.text.endsWith('\nafter') && cleanText(o).redactions, o); }
   assert.deepEqual(cleanValue({ a: ['x@example.com', 1, null] }), { value: { a: ['[redacted]', 1, null] }, redactions: 1 });
 });
 
