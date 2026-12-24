@@ -3,16 +3,17 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { INVENTORY_FRAGMENT, READERS } from '../../../../src/cloudflare/inventory/graph/index.ts';
 import { allDocuments, createMetrics, METRICS_FRAGMENT } from '../../../../src/cloudflare/signals/analytics/index.ts';
-import { integrated, missing } from '../../inventory/graph/support/integrated.ts';
+import { integrated, missing, missingIdentity } from '../../inventory/graph/support/integrated.ts';
 
 const REFERENCE = 'contracts/cloudflare/verification/simulator/reference.json';
 const DAY = { from: '2026-01-01T00:00:00.000Z', to: '2026-01-02T00:00:00.000Z' };
 const LIMITS = { enabled: true, maxDuration: 86_400, maxNumberOfFields: 30, maxPageSize: 10_000, notOlderThan: 2_678_400 };
 
-for (const environment of ['production', 'preview'] as const) {
-  test(`on the real transport and the simulator, the totals of a day are the reference's: ${environment}`, { skip: missing }, async () => {
+const SIGNED = { entitlements: ['sensitive-read'], signs: true };
+for (const [environment, identity] of [['production'], ['preview'], ['production', SIGNED]] as const) {
+  test(`on the real transport and the simulator, the totals of a day are the reference's: ${environment}${identity ? ', with the real profile, policy and ledger' : ''}`, { skip: identity ? missingIdentity : missing }, async () => {
     const w = await integrated({
-      fragments: [INVENTORY_FRAGMENT, METRICS_FRAGMENT], readers: READERS, templates: Object.fromEntries(allDocuments().map((d) => [d.id, d.text])), environment,
+      fragments: [INVENTORY_FRAGMENT, METRICS_FRAGMENT], readers: READERS, templates: Object.fromEntries(allDocuments().map((d) => [d.id, d.text])), environment, startsAfterMs: 30 * 3_600_000, ...(identity ? { identity } : {}),
       // The simulator has no limits of a dataset, and no figures of a queue. The rows are its own.
       intercept: ({ operationId, body }) => {
         const answer = (value: object) => ({ status: 200, headers: { 'content-type': 'application/json' }, body: JSON.stringify(value) });
@@ -22,7 +23,6 @@ for (const environment of ['production', 'preview'] as const) {
         return answer({ data: { viewer: { [side!]: [{ settings: { [dataset!]: LIMITS } }] } }, errors: null });
       },
     });
-    w.clock.advance(30 * 3_600_000);
     const metrics = createMetrics({ session: w.session });
     const total = async (series: string): Promise<Record<string, unknown>> => {
       const r = await w.ask(metrics, 'metrics.query', { target: w.ref('api'), series, resolution: 'hour', window: DAY });
@@ -36,5 +36,6 @@ for (const environment of ['production', 'preview'] as const) {
     const queue = await w.ask(metrics, 'metrics.query', { target: w.ref('jobs'), series: 'queue-backlog' });
     assert.deepEqual([queue.status, (queue.data as unknown as { items: object[] }).items], ['ok', [{ at: '2026-01-02T06:00:00.000Z', state: 'measured', value: 7, bytes: 700, oldestAgeSeconds: 60 }]]);
     assert.deepEqual(w.failed, []);
+    if (identity) assert.deepEqual(w.approved, []);
   });
 }
