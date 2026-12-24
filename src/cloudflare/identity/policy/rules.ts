@@ -1,5 +1,5 @@
 // The policy table. Everything that is not allowed here is denied.
-import { type Approval, APPROVAL_FOR, type Catalog, type Environment, maxRisk, type OperationSpec, type Plan, type Risk, riskFloor, riskRank } from '../../architecture/catalog/index.ts';
+import { type Approval, APPROVAL_FOR, type Catalog, type Environment, maxRisk, operationId, type OperationSpec, type Plan, type Risk, riskFloor, riskRank } from '../../architecture/catalog/index.ts';
 import type { ResourceKind, Role, Slot } from '../profile/index.ts';
 
 /** Writes to these always need a person, whatever the operation calls itself. */
@@ -12,27 +12,33 @@ export interface RiskPart { readonly from: 'operation' | 'floor' | 'target' | 'p
 
 /** The highest risk of everything involved. A source can raise it, and none can lower it. */
 export function riskOf(catalog: Pick<Catalog, 'operations'>, spec: OperationSpec, environment: Environment, kind: string, plan: Pick<Plan, 'risk' | 'action'> | null): { readonly risk: Risk; readonly parts: readonly RiskPart[] } {
-  const writes = spec.effect === 'write' || spec.effect === 'delete';
+  const used = usesOf(catalog, spec);
   const parts: RiskPart[] = [
     { from: 'operation', risk: spec.risk[environment] },
     { from: 'floor', risk: riskFloor(spec, environment) },
-    { from: 'target', risk: writes && GUARDED_KINDS.has(kind) ? 'H' : 'L' },
+    { from: 'target', risk: changes(spec) && GUARDED_KINDS.has(kind) ? 'H' : 'L' },
   ];
-  if (plan && writes) parts.push({ from: 'plan', risk: maxRisk(plan.risk, plan.action === 'delete' ? 'X' : 'L') });
-  const seen = new Set<string>();
-  const follow = (names: readonly string[]): void => {
-    for (const name of names) {
-      if (seen.has(name)) continue;
-      seen.add(name);
-      const used = catalog.operations.find((o) => `${o.tool}/${o.variant}` === name);
-      // A dependency nobody registered could do anything.
-      parts.push({ from: 'dependency', risk: used ? maxRisk(used.risk[environment], riskFloor(used, environment)) : 'X' });
-      if (used) follow(used.uses);
-    }
-  };
-  follow(spec.uses);
+  if (plan && changes(spec)) parts.push({ from: 'plan', risk: maxRisk(plan.risk, plan.action === 'delete' ? 'X' : 'L') });
+  for (const o of used) {
+    // It may touch any kind of target that it is registered for. One that nobody registered could do anything.
+    const guarded = changes(o) && o?.scope.targets.some((k) => GUARDED_KINDS.has(k));
+    parts.push({ from: 'dependency', risk: o ? maxRisk(o.risk[environment], riskFloor(o, environment), guarded ? 'H' : 'L') : 'X' });
+  }
   return { risk: maxRisk(...parts.map((p) => p.risk)), parts };
 }
+
+/** Everything an operation uses, through every level. Null stands for a name that nobody registered. */
+export function usesOf(catalog: Pick<Catalog, 'operations'>, spec: OperationSpec): readonly (OperationSpec | null)[] {
+  const found = new Map<string, OperationSpec | null>();
+  const follow = (names: readonly string[]): void => names.filter((n) => !found.has(n)).forEach((name) => {
+    const o = catalog.operations.find((x) => operationId(x) === name) ?? null;
+    found.set(name, o);
+    if (o) follow(o.uses);
+  });
+  follow(spec.uses);
+  return [...found.values()];
+}
+export const changes = (o: Pick<OperationSpec, 'effect'> | null): boolean => o === null || (o.effect !== 'read' && o.effect !== 'none');
 
 export const approvalFor = (risk: Risk): Approval => APPROVAL_FOR[risk];
 export const roleMay = (role: Role, risk: Risk): boolean => { const top = ROLE_CEILING[role]; return top !== null && riskRank(risk) <= riskRank(top); };
@@ -51,7 +57,7 @@ export function slotFor(risk: Risk, environment: Environment): Slot | null {
 
 export const DENIALS = {
   UNKNOWN_OPERATION: ['DENIED', 'no such operation'],
-  OPERATION_DISABLED: ['DENIED', 'this operation is switched off'],
+  OPERATION_DISABLED: ['DENIED', 'this operation is switched off or was not reviewed'],
   EMERGENCY_STOP: ['DENIED', 'the emergency stop is engaged, or its state is unknown'],
   SESSION_NOT_LIVE: ['STALE', 'the session has ended or something it depends on has changed'],
   IDENTITY_UNAVAILABLE: ['UNAVAILABLE', 'identity facts cannot be read'],

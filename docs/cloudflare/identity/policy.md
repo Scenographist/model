@@ -10,7 +10,7 @@ The rule is simple: what this engine does not allow is denied. The answer comes 
 |---|---|
 | Is the session live, and is the operation registered? | `SESSION_NOT_LIVE`, `UNKNOWN_OPERATION` |
 | Does the target handle belong to this session? | `TARGET_NOT_AVAILABLE` |
-| Is the operation on, and the emergency stop off? | `OPERATION_DISABLED`, `EMERGENCY_STOP` |
+| Is the operation on and reviewed, with everything it uses, and is the emergency stop off? | `OPERATION_DISABLED`, `EMERGENCY_STOP` |
 | Does it fit this kind of target, and does the profile list it at this risk? | `TARGET_KIND`, `NOT_IN_PROFILE` |
 | May this role ask for this class? | `ROLE`, `ENTITLEMENT`, `DESTRUCTIVE_DISABLED` |
 | Is there a current plan for this target? | `PLAN_REQUIRED`, `PLAN_INVALID` |
@@ -23,7 +23,7 @@ The rule is simple: what this engine does not allow is denied. The answer comes 
 
 ## Risk
 
-The class is the highest of five sources: what the operation registered for this environment, the floor for its effect and impact, the kind of target, the plan, and every operation it depends on. A source can raise the class. None can lower it. An unknown dependency counts as X.
+The class is the highest of five sources: what the operation registered for this environment, the floor for its effect and impact, the kind of target, the plan, and every operation it uses. A source can raise the class. None can lower it. What it uses counts as a write to every kind of target it is registered for. An unknown name counts as X.
 
 | Class | Who may ask | Needs | Slot |
 |---|---|---|---|
@@ -60,10 +60,12 @@ Nobody approves their own request. `person:builder` cannot approve for `agent:bu
 1. Decide with local facts. A denial ends here, without a provider call.
 2. Read the state of the target and decide again.
 3. Consume the approval in the reservation store, in one step.
-4. Read the state and decide a third time. A stop, a revocation or drift since step 2 ends here. The approval stays used.
+4. Read the state and decide a third time, for exactly what was reserved. A stop, a revocation, a rejection or drift since step 2 ends here. The approval stays used.
 5. Run `effect` once.
 
-`stateOf` reads a target again without an effect, for the readback after an unclear write. A `PolicyRefusal` says in `reserved` whether its approval was used up.
+`stateOf` reads a target again without an effect, for the readback after an unclear write. A `PolicyRefusal` names in `usedApproval` the approval it had already used up.
+
+A state read that takes longer than 30 seconds counts as failed. A plan runs once, whoever asks and whatever was approved. All reserved costs of a project and environment together must fit its budget.
 
 There is no retry. An error from `effect` does not say whether the provider acted. Issue #84 records it as unknown and asks for a read before anything else happens.
 
@@ -91,6 +93,9 @@ A lost or leaked approver key: call `revokeSubject('person:…')`. It ends every
 - `MemoryReservationStore` works for one process and forgets on restart. Open requests also live in memory and end with the epoch, so a restart asks for new approvals and cannot reuse old ones. A durable store is #84.
 - There is a moment between the last read and the provider's own write. Where the provider supports a condition on the version, the adapter should send it.
 - `state-unchanged` is the only precondition built in. An unknown one is refused.
+- `MemoryReservationStore` adds up costs until it is restarted.
+- One subject can have 100 open requests in a project, and there are 1,000 places in all.
+- An error thrown by `effect` reaches the caller unchanged. `AuditedPolicy` of #84 hides it.
 - Only costs in US dollars can be compared with the budget.
 - Signatures and approver keys are synthetic. No approval service exists.
 

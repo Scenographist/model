@@ -6,7 +6,7 @@
   "project": "alpha-stage",
   "environment": "production",
   "operation": "test.write/dns",
-  "operationDigest": "17fb2d6b158ac44667404bf17cdf90a4550994eb1faa755cbf5657b9eac9978d",
+  "operationDigest": "e677b69140fc26e58b03f0b3f2bedf9ef9c0f5f5d0f52f3b4f89cf3313f2de1b",
   "target": {
     "ref": "ref_fa909ad144bb99b2a8b77319ccc4d4f7",
     "kind": "dns-record",

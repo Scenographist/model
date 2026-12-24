@@ -6,6 +6,10 @@ import type { JsonObject, Schema } from '../../../core/json-schema.ts';
 import { type Fragment, FRAGMENT_SCHEMA, operation, pair, request } from '../../architecture/catalog/index.ts';
 import { SCHEMAS } from './contract.ts';
 
+/** The catalogue takes no pattern with a repeated group. The contract itself stays strict about hyphens. */
+const STRICT_ALIAS = '^[a-z][a-z0-9]*(-[a-z0-9]+)*$';
+const CATALOG_ALIAS = '^[a-z][a-z0-9-]*$';
+
 /** One alternative of the contract, with its named definitions written out, as a catalogue schema must be. */
 function dataFor(view: string): Schema {
   const defs = SCHEMAS.inspect['$defs'] as Readonly<Record<string, Schema>>;
@@ -14,7 +18,7 @@ function dataFor(view: string): Schema {
     if (v === null || typeof v !== 'object') return v;
     const ref = (v as JsonObject)['$ref'];
     if (typeof ref === 'string') return inline(defs[ref.slice('#/$defs/'.length)]);
-    return Object.fromEntries(Object.entries(v).filter(([k]) => k !== 'description').map(([k, x]) => [k, inline(x)]));
+    return Object.fromEntries(Object.entries(v).filter(([k]) => k !== 'description').map(([k, x]) => [k, k === 'pattern' && x === STRICT_ALIAS ? CATALOG_ALIAS : inline(x)]));
   };
   const found = (SCHEMAS.inspect['oneOf'] as readonly Schema[]).find((s) => ((s['properties'] as JsonObject)['view'] as JsonObject)['const'] === view)!;
   return inline(found) as Schema;
