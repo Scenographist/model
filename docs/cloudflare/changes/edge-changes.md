@@ -56,19 +56,21 @@ A **stop** cannot be approved. A **review** effect has to be confirmed by name.
 
 | Change | Stops | Effects to confirm |
 | --- | --- | --- |
-| DNS | `NAME_OUTSIDE_ZONE`, `DELEGATED`, `CNAME_CONFLICT`, `MIXED_PROXY`, `DUPLICATE_RECORD` | `SHARES_NAME`, `SHARED_DOMAIN`, `APEX_ALIAS`, `ORIGIN_EXPOSED`, `ROUTES_BYPASSED`, `TYPE_CHANGED` |
-| Route | `ROUTE_DUPLICATE`, `WORKER_UNKNOWN`, `UNOWNED_ROUTE`, `NEW_DOMAIN` | `SERVES_AT_ONCE`, `TAKES_REQUESTS`, `PARTLY_SHADOWED`, `WORKER_SWITCHED_OFF`, `OLD_PATTERN_FALLS_TO` |
-| TLS | `UNENCRYPTED_ORIGIN` | `WHOLE_ZONE`, `PROTECTION_WEAKER`, `OLD_CLIENTS_REFUSED` |
-| WAF | `RULESET_UNREADABLE`, `SAMPLES_MISSING`, `POSITION_BEYOND_END`, `BLOCKS_NEEDED_TRAFFIC` | `PROTECTION_WEAKER`, `ORDER_CHANGED`, `RULE_SWITCHED_OFF`, `FILTERS_REQUESTS` |
-| Access | `POLICIES_UNREADABLE`, `UNOWNED_APP`, `VISITORS_MISSING`, `LAST_ADMIN`, `ADMIN_OPEN_TO_ALL` | `ACCESS_BROADENED`, `LOSES_ACCESS`, `SHARED_POLICY`, `ACCESS_RULE` |
-| Worker | `SPLIT_TRAFFIC`, `STAGED_VERSION`, `BINDING_RENAMED`, `SECRET_UNAVAILABLE` | `SERVES_AT_ONCE`, `BINDING_REMOVED`, `DATA_LEFT_BEHIND`, `OLDER_RUNTIME`, `LOGS_SWITCHED_OFF`, `OTHER_SECRET`, `OLDER_SECRET` |
+| DNS | `NAME_OUTSIDE_ZONE`, `DELEGATED`, `CNAME_CONFLICT`, `MIXED_PROXY`, `DUPLICATE_RECORD` | `TRAFFIC_MOVES`, `SHARES_NAME`, `SHARED_DOMAIN`, `APEX_ALIAS`, `ORIGIN_EXPOSED`, `NOW_PROXIED`, `ROUTES_BYPASSED`, `HIDES_WILDCARD`, `WILDCARD`, `TYPE_CHANGED`, `DNS_ANSWER` |
+| Route | `ROUTE_DUPLICATE`, `ROUTES_UNREADABLE`, `WORKER_UNKNOWN`, `WORKER_OF_OTHER_ENVIRONMENT`, `UNOWNED_ROUTE`, `NEW_DOMAIN` | `SERVES_AT_ONCE`, `TAKES_REQUESTS`, `TAKES_FROM_ORIGIN`, `PARTLY_SHADOWED`, `OTHER_WORKER`, `WORKER_SWITCHED_OFF`, `OLD_PATTERN_FALLS_TO` |
+| TLS | `UNENCRYPTED_ORIGIN`, `NO_TLS_LEFT`, `SETTINGS_UNREADABLE` | `WHOLE_ZONE`, `PROTECTION_WEAKER`, `OLD_CLIENTS_REFUSED`, `ORIGIN_CERTIFICATE_REQUIRED` |
+| WAF | `RULESET_UNREADABLE`, `SAMPLES_MISSING`, `POSITION_BEYOND_END`, `BLOCKS_NEEDED_TRAFFIC` | `PROTECTION_WEAKER`, `OTHER_REQUESTS`, `ORDER_CHANGED`, `RULE_SWITCHED_OFF`, `FILTERS_REQUESTS` |
+| Access | `POLICIES_UNREADABLE`, `UNOWNED_APP`, `VISITORS_MISSING`, `SELECTOR_MISFIT`, `LAST_ADMIN`, `ADMIN_OPEN_TO_ALL` | `ACCESS_BROADENED`, `LOSES_ACCESS`, `SHARED_POLICY`, `ACCESS_RULE` |
+| Worker | `SPLIT_TRAFFIC`, `STAGED_VERSION`, `BINDING_RENAMED`, `LOGGING_UNREADABLE`, `SECRET_UNAVAILABLE` | `SERVES_AT_ONCE`, `BINDING_REMOVED`, `DATA_LEFT_BEHIND`, `CALLS_ANOTHER_WORKER`, `OLDER_RUNTIME`, `NEWER_RUNTIME`, `RUNTIME_FLAGS_CHANGED`, `LOGS_SWITCHED_OFF`, `OTHER_SECRET`, `OLDER_SECRET` |
 
 WAF and Access changes are tried out on made-up requests and visitors that the
 inventory supplies: ones that must get through and ones that must not. They show
-only what those examples cover.
+only what those examples cover, so a weaker action or a rule that could admit
+someone new is named even when no example shows it.
 
 If anything around the target changes between review and write, the change stops
-with `IMPACT_CHANGED` or the new stop code. While one change in a zone, a Worker
+with `IMPACT_CHANGED` or the new stop code. The review holds a digest of
+everything that was looked at, so this includes changes that give the same codes. While one change in a zone, a Worker
 or the Access policies has no known outcome, others there stop with
 `NEIGHBOUR_OPEN`.
 
@@ -97,7 +99,8 @@ A plan holds the handle of a stored secret and a version number. The value is no
 read, shown or sent: the call carries the handle, and the credential broker of #90
 would have to swap it for the value outside this process. That form is ours, not
 Cloudflare's, so **this operation cannot run against Cloudflare before #90 exists**.
-Cloudflare never says which value a secret has. If the answer to an update is
+Cloudflare never says which value a secret has, so the result says
+`ACCEPTED_NOT_VERIFIABLE` and the receipt has no observed state. If the answer to an update is
 lost, the state stays unknown until a person settles it: set the secret
 again in the dashboard, record the version, and close the entry.
 
@@ -118,10 +121,13 @@ plan, with a new review and approval. It refuses while the outcome is open.
 | WAF create | Position and the tried-out requests | A person removes or disables the rule |
 | WAF edit | The same, and `ORDER_CHANGED` | New plan |
 | Access | Who loses and who gains access. Keep a second way in | New plan, if someone can still enter |
-| Worker settings | The version that will serve | New plan. The old resources must still exist |
+| Worker settings | The version that will serve | New plan. The old resources must still exist. A person, when a secret, setting or Durable Object binding went away |
 | Secret | The old version is kept, and its value is still valid at its service | New plan with the old version |
 
 ## Outcomes of a DNS change
+
+The same call can be repeated for as long as needed, also after the plan expired.
+It never sends anything again.
 
 | Result | Meaning | Next |
 | --- | --- | --- |
@@ -136,6 +142,10 @@ plan, with a new review and approval. It refuses while the outcome is open.
   are proposals, and all stores are in memory.
 - Route patterns, WAF expressions and Access rules cover the forms that the
   planner knows. Any other form makes the resource unreadable, so it is not changed.
+- **Custom Domains are not read.** They bind a Worker to a whole host outside the
+  list of routes. Look at them by hand before a DNS or route change.
+- A neighbouring route with `http://` or `https://` in its pattern stops a route
+  change. Cloudflare does not say which of the two would win.
 - `PATCH W/settings` is a multipart request at Cloudflare. The body here is its
   JSON part.
 - The lock on neighbours covers changes that go through this package. Releases of

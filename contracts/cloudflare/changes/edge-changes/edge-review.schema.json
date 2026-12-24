@@ -627,6 +627,11 @@
     }
    ]
   },
+  "aroundDigest": {
+   "maxLength": 64,
+   "pattern": "^[0-9a-f]{64}$",
+   "type": "string"
+  },
   "before": {
    "anyOf": [
     {
@@ -1459,6 +1464,7 @@
  "required": [
   "action",
   "after",
+  "aroundDigest",
   "before",
   "changes",
   "digest",

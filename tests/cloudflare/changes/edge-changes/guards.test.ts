@@ -70,7 +70,7 @@ test('what cannot be read in full is not written over', async () => {
 
 test('the guard looks again at everything around the target', async () => {
   const cases: [string, string, string, Value, (w: EdgeWorld) => void][] = [
-    ['someone took the pattern', 'UNOWNED_ROUTE', REFS.route, { pattern: 'app.lab.example/api/v2/*' }, (w) => { w.lab.route('app.lab.example/api/v2*', 'theirs'); }],
+    ['someone took the pattern', 'UNOWNED_ROUTE', REFS.route, { pattern: 'app.lab.example/api/v2/*' }, (w) => { w.lab.route('app.lab.example/api/v*', 'theirs'); }],
     ['another route appeared', 'IMPACT_CHANGED', REFS.route, { pattern: 'app.lab.example/api/v2/*' }, (w) => { w.names.set(`worker.route|${REFS.zone}|${w.lab.route('app.lab.example/api/v2/deep/*', 'dev-lab-pages')}`, 'ref_route-lab-deep-001'); }],
     ['an exception went away', 'BLOCKS_NEEDED_TRAFFIC', REFS.rule, { conditions: [{ field: 'http.request.uri.path', operator: 'prefix', values: ['/admin', '/intern'] }] }, (w) => { w.lab.rules[0] = { ...w.lab.rules[0], enabled: false }; }],
     ['the version is gone', 'SECRET_UNAVAILABLE', REFS.secret, { secretVersion: 4 }, (w) => { w.vault.clear(); }],

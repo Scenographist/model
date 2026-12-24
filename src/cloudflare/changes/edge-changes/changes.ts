@@ -8,7 +8,7 @@ import {
   execute, holds, isLoss, iso, KINDS, normalize, OPEN_STATES, parseTime, planChange, readDesired, refFor, type ApplyContext, type Change, type ChangePlan, type ChangeRequest, type Desired, type EffectResult, type Entry, type Guard, type Locks, type PlannerContext, type Value,
 } from '../planner/index.ts';
 import { isEdgeKind, variantProblems, type EdgeAdapter, type EdgeContext, type EdgeDirectory, type EdgeEntry } from './adapter.ts';
-import { accessFindings, dnsFindings, lagSeconds, routeFindings, secretFindings, settingsFindings, tlsFindings, wafFindings, type Finding } from './rules.ts';
+import { accessFindings, dnsFindings, lagSeconds, lostForGood, routeFindings, secretFindings, settingsFindings, tlsFindings, wafFindings, type Finding } from './rules.ts';
 
 export const REVIEW_ID = 'sceno.cloudflare.edge-review/v1';
 /** What a person looks at and confirms. Handles, digests and codes; no secret and no text of a TXT record. */
@@ -27,6 +27,8 @@ export interface EdgeReview {
   readonly after: Value;
   readonly changes: readonly Change[];
   readonly findings: readonly Finding[];
+  /** Digest of everything around the target that was looked at. If it changes, the person saw something else. */
+  readonly aroundDigest: string;
   /** How long the old state may still be seen after the write. */
   readonly lagSeconds: number;
   readonly recovery: { readonly method: 'new-plan' | 'person'; readonly needs: readonly string[] };
@@ -56,7 +58,7 @@ export interface EdgeWork extends PlannerContext, ApplyContext {
   readonly plans: ApplyContext['plans'] & { put(plan: ChangePlan): Promise<void> };
   readonly adapter: EdgeAdapter;
   readonly directory: EdgeDirectory;
-  readonly reviews: { put(review: EdgeReview): Promise<void>; get(planRef: string): Promise<EdgeReview | null> };
+  readonly reviews: { put(review: EdgeReview): Promise<void>; get(planRef: string): Promise<EdgeReview | null>; /** All reviews of one target. */ of(targetRef: string): Promise<readonly EdgeReview[]> };
   readonly confirmations: { get(planRef: string): Promise<Confirmation | null> };
   /** Whether a secret store has this version, switched on. It never gives the value. */
   readonly vault: { has(secretRef: string, version: number): Promise<boolean> };
@@ -67,8 +69,8 @@ export interface EdgeWork extends PlannerContext, ApplyContext {
 function findingsOf(ref: string, before: Value | null, after: Value, around: EdgeContext): Finding[] {
   switch (around.kind) {
     case 'dns.record': return dnsFindings(before, after, around);
-    case 'worker.route': return routeFindings(before, after, around.others, around.workerKnown);
-    case 'zone.setting': return tlsFindings(before, after);
+    case 'worker.route': return routeFindings(before, after, around.others, around.target);
+    case 'zone.setting': return tlsFindings(before, after, around.other);
     case 'waf.rule': return wafFindings(ref, before, after, around.others, around.samples);
     case 'access.policy': return accessFindings(ref, after, around.apps, around.visitors);
     case 'worker.settings': return before ? settingsFindings(before, after, around.live) : [];
@@ -89,17 +91,30 @@ async function scopeOf(plan: ChangePlan, ctx: Pick<EdgeWork, 'directory'>): Prom
   return entry && own ? scopeProblem(entry, own.permission, own.scope) : 'SCOPE_ABSENT';
 }
 
-const undo = (kind: string, action: string, before: Value | null): EdgeReview['recovery'] => {
+const undo = (kind: string, action: string, before: Value | null, after: Value): EdgeReview['recovery'] => {
   if (action === 'create' || !before) return { method: 'person', needs: ['REMOVED_BY_HAND'] };
+  if (kind === 'worker.settings' && lostForGood(before, after).length) return { method: 'person', needs: ['BINDING_SET_BY_HAND'] };
   const needs = { 'dns.record': ['OLD_TARGET_STILL_SERVES'], 'worker.secret': ['OLD_VERSION_KEPT', 'OLD_VALUE_STILL_VALID'], 'worker.settings': ['OLD_RESOURCES_KEPT'], 'access.policy': ['ANOTHER_WAY_IN'] }[kind] ?? [];
   return { method: 'new-plan', needs };
 };
+
+const SLACK_MS = 60_000;
+const applied = (e: Entry | null): e is Entry & { startedAt: string } => e !== null && e.startedAt !== null && (e.state === 'succeeded' || (e.state === 'reconciled' && e.code !== 'NOT_APPLIED'));
+/** Seconds in which resolvers may still have an answer from before an earlier change. A shorter TTL now does not shorten that. */
+async function stillOld(targetRef: string, ctx: Pick<EdgeWork, 'ledger' | 'reviews' | 'clock'>): Promise<number> {
+  const ends = await Promise.all((await ctx.reviews.of(targetRef)).map(async (r) => { const e = await ctx.ledger.find(r.planRef); return applied(e) ? parseTime(e.startedAt) + r.lagSeconds * 1000 : 0; }));
+  return Math.max(0, Math.ceil((Math.max(0, ...ends) - ctx.clock.now()) / 1000));
+}
 
 /**
  * Makes a plan and its review. Something that no approval can allow is refused
  * here. A review is stored with every plan, so none can be applied without one.
  */
 export async function planEdge(request: ChangeRequest, ctx: EdgeWork): Promise<{ plan: ChangePlan; review: EdgeReview | null }> {
+  // What a failing source says could hold anything, so only a code leaves.
+  try { return await make(request, ctx); } catch (error) { throw error instanceof Refusal ? error : new Refusal('SOURCE_UNAVAILABLE', 'something that the plan needs could not be read or stored'); }
+}
+async function make(request: ChangeRequest, ctx: EdgeWork): Promise<{ plan: ChangePlan; review: EdgeReview | null }> {
   if (!isEdgeKind(request.kind)) throw new Refusal('VARIANT_UNAVAILABLE', 'there is no recipe for this change');
   const wanted = readDesired(await ctx.desired.get(request.desiredRef), request.kind, request.desiredRef);
   const snapshot = await ctx.snapshots.get(request.snapshotRef);
@@ -113,7 +128,8 @@ export async function planEdge(request: ChangeRequest, ctx: EdgeWork): Promise<{
   if (scope !== null) throw new Refusal(scope, 'the credential does not have exactly the permission that this change needs');
   const after = normalize(request.kind, wanted.value);
   if (request.kind === 'worker.secret' && !await ctx.vault.has(String(after['secretRef']), Number(after['secretVersion']))) throw new Refusal('SECRET_UNAVAILABLE', 'the secret store has no such version');
-  const findings = sorted(findingsOf(request.targetRef, before, after, await ctx.adapter.context(request.targetRef, after)));
+  const around = await ctx.adapter.context(request.targetRef, after);
+  const findings = sorted(findingsOf(request.targetRef, before, after, around));
   const stops = findings.filter((f) => f.level === 'stop');
   if (stops[0]) throw new Refusal(stops[0].code, stops.map((f) => `${f.code}: ${f.refs.join(', ') || 'the change itself'}`));
   const own = KINDS[request.kind].operations[request.action];
@@ -121,7 +137,7 @@ export async function planEdge(request: ChangeRequest, ctx: EdgeWork): Promise<{
   const body = {
     schema: REVIEW_ID, evidence: 'simulated', planRef: plan.ref, planDigest: plan.digest, targetRef: request.targetRef, kind: request.kind, action: request.action, environment: plan.target.environment,
     scope: { permission: own?.permission ?? null, boundaryRef: (own?.scope === 'account' ? entry?.scopeRef : entry?.zone?.ref) ?? plan.scopeRef },
-    before, after, changes: plan.diff, findings, lagSeconds: request.kind === 'dns.record' ? lagSeconds(before) : 0, recovery: undo(request.kind, request.action, before), expiresAt: plan.expiry,
+    before, after, changes: plan.diff, findings, aroundDigest: digestJson(around), lagSeconds: request.kind === 'dns.record' ? Math.max(lagSeconds(before), await stillOld(request.targetRef, ctx)) : 0, recovery: undo(request.kind, request.action, before, after), expiresAt: plan.expiry,
   } as const;
   const digest = digestJson(body);
   const review: EdgeReview = { ...body, ref: refFor('review', digest), digest };
@@ -160,11 +176,12 @@ export function edgeGuard(plan: ChangePlan, ctx: EdgeWork): Guard {
     if (!entry || !sound(review, plan)) return 'REVIEW_MISSING';
     if (!await holds(groupOf(entry), plan.ref, ctx)) return 'NEIGHBOUR_OPEN';
     if (entry.kind === 'worker.secret' && !await ctx.vault.has(String(review.after['secretRef']), Number(review.after['secretVersion']))) return 'SECRET_UNAVAILABLE';
-    const now = sorted(findingsOf(entry.ref, review.before, review.after, await ctx.adapter.context(entry.ref, review.after)));
+    const around = await ctx.adapter.context(entry.ref, review.after);
+    const now = sorted(findingsOf(entry.ref, review.before, review.after, around));
     const stop = now.find((f) => f.level === 'stop');
     if (stop) return stop.code;
     // Something around the target is different from what the person saw.
-    return canonicalJson(now) === canonicalJson(review.findings) ? null : 'IMPACT_CHANGED';
+    return canonicalJson(now) === canonicalJson(review.findings) && digestJson(around) === review.aroundDigest ? null : 'IMPACT_CHANGED';
   };
 }
 
@@ -179,8 +196,6 @@ export async function applyEdge(plan: ChangePlan, grantRef: string, q: { readonl
 }
 
 export interface Propagation { readonly status: 'settled' | 'pending' | 'overdue' | 'conflict' | 'not-applied'; readonly until: string | null }
-const SLACK_MS = 60_000;
-const applied = (e: Entry | null): e is Entry & { startedAt: string } => e !== null && e.startedAt !== null && (e.state === 'succeeded' || (e.state === 'reconciled' && e.code !== 'NOT_APPLIED'));
 /**
  * Whether the world sees a DNS change that Cloudflare has made. Old answers are
  * normal until the old TTL has run out. It only looks, and never sends anything.

@@ -7,7 +7,7 @@ import {
   asArray, asObject, asText, iso, KINDS, normalize, refFor, Refused, segment, stateDigest, valueProblems, Wire, type Action, type ApiRequest, type Binding, type DispatchRequest, type DispatchResult, type Environment, type Kind, type Observer, type Provider, type Snapshot, type Value, type WirePorts,
 } from '../planner/index.ts';
 import {
-  conditionProblems, expressionOf, hostOf, inZone, parentsIn, readExpression, type AppFact, type Condition, type DnsContext, type LiveFact, type PolicyFact, type RouteFact, type RuleFact, type Selector, type Visitor, type Sample,
+  conditionProblems, expressionOf, hostOf, inZone, parentsIn, readExpression, RULE_ACTIONS, TLS_PAIR, wildcardsOver, WRITABLE, type AppFact, type Condition, type DnsContext, type LiveFact, type PolicyFact, type RouteFact, type RuleFact, type Selector, type Visitor, type Sample, type WorkerFact,
 } from './rules.ts';
 
 export const EDGE_KINDS = ['dns.record', 'worker.route', 'zone.setting', 'waf.rule', 'access.policy', 'worker.settings', 'worker.secret'] as const;
@@ -38,7 +38,8 @@ export interface EdgeDirectory {
   /** The handle of a provider resource, or null when nobody here owns it. */
   known(kind: Kind | 'access.app' | 'access.group' | 'secret', boundary: string, id: string): Promise<string | null>;
   idOf(kind: Kind | 'access.group', ref: string): Promise<string | null>;
-  hasWorker(accountId: string, name: string): Promise<boolean>;
+  /** The Worker with this name, or null when nobody here owns it. */
+  worker(accountId: string, name: string): Promise<{ readonly ref: string; readonly environment: Environment } | null>;
   visitors(ref: string): Promise<readonly Visitor[]>;
   samples(ref: string): Promise<readonly Sample[]>;
 }
@@ -71,9 +72,10 @@ const BINDING_TYPES: Readonly<Record<Binding['type'], readonly [type: string, id
   secret: ['secret_text', null], ratelimit: ['ratelimit', null], 'var-digest': ['plain_text', null], ai: ['ai', null], assets: ['assets', null], 'version-metadata': ['version_metadata', null],
 };
 const KIND_OF: Readonly<Partial<Record<Binding['type'], Kind>>> = { d1: 'd1.database', r2: 'r2.bucket', kv: 'kv.namespace', queue: 'queue', 'durable-object': 'do.namespace', service: 'worker.deployment' };
-/** Bindings that this recipe can add or point somewhere else. The others only stay as they are. */
-const WRITABLE: ReadonlySet<string> = new Set(['d1', 'r2', 'kv', 'queue', 'service']);
 const RULE_KEYS: ReadonlySet<string> = new Set(['id', 'ref', 'version', 'last_updated', 'action', 'expression', 'enabled', 'description', 'categories']);
+/** A neighbour is only read, so these may be there. What they do is taken into account. */
+const NEIGHBOUR_KEYS: ReadonlySet<string> = new Set([...RULE_KEYS, 'action_parameters', 'logging']);
+const ROUTE_KEYS: ReadonlySet<string> = new Set(['id', 'pattern', 'script']);
 const POLICY_KEYS: ReadonlySet<string> = new Set(['id', 'name', 'decision', 'include', 'exclude', 'require', 'session_duration', 'reusable', 'app_count', 'created_at', 'updated_at']);
 const SETTING_KEYS: ReadonlySet<string> = new Set(['bindings', 'compatibility_date', 'compatibility_flags', 'observability', 'usage_model', 'tags', 'logpush']);
 
@@ -100,8 +102,8 @@ export function variantProblems(kind: Kind, action: Action, before: Value | null
 /** Everything around a target that a change could touch. */
 export type EdgeContext =
   | ({ readonly kind: 'dns.record' } & DnsContext)
-  | { readonly kind: 'worker.route'; readonly others: readonly RouteFact[]; readonly workerKnown: boolean }
-  | { readonly kind: 'zone.setting' }
+  | { readonly kind: 'worker.route'; readonly others: readonly RouteFact[]; readonly target: WorkerFact }
+  | { readonly kind: 'zone.setting'; readonly other: string | null }
   | { readonly kind: 'waf.rule'; readonly others: readonly RuleFact[] | null; readonly samples: readonly Sample[] }
   | { readonly kind: 'access.policy'; readonly apps: readonly AppFact[]; readonly visitors: readonly Visitor[] }
   | { readonly kind: 'worker.settings' | 'worker.secret'; readonly live: LiveFact };
@@ -174,10 +176,12 @@ export class EdgeAdapter implements Provider, Observer {
     const out: AppFact[] = [];
     for (const a of await this.#wire.all(e.credentialRef, READS.apps, `${this.#account(e)}/access/apps`)) {
       const list = asArray(a['policies'] ?? []).map(asObject);
+      const order = list.map((p) => p['precedence']);
       if (!list.some((p) => p['id'] === e.id)) continue;
       const ref = await this.#p.directory.known('access.app', e.scopeRef, asText(a['id']));
       const policies = await Promise.all([...list].sort((x, y) => Number(x['precedence']) - Number(y['precedence'])).map((p) => this.#policyFact(e, p)));
-      out.push({ ref, administrative: (a['tags'] as readonly unknown[] | undefined)?.includes('administrative') === true, policies: policies.every((p) => p !== null) ? policies : null });
+      out.push({ ref, administrative: (a['tags'] as readonly unknown[] | undefined)?.includes('administrative') === true, // Without a clear order nobody can say which policy decides.
+        policies: policies.every((p) => p !== null) && order.every((n) => Number.isInteger(n)) && new Set(order).size === order.length ? policies : null });
     }
     return out;
   }
@@ -185,7 +189,8 @@ export class EdgeAdapter implements Provider, Observer {
     const d = asArray(asObject(await this.#wire.call(e.credentialRef, READS.deployments, 'GET', `${this.#script(e)}/deployments`))['deployments']).map(asObject)[0];
     const v = asArray(asObject(await this.#wire.call(e.credentialRef, READS.versions, 'GET', `${this.#script(e)}/versions`, { query: { page: 1, per_page: 1 } }))['items']).map(asObject)[0];
     const serving = d ? asArray(d['versions']).map(asObject) : [];
-    return { serving: serving.length, newestServes: v !== undefined && serving.some((s) => s['version_id'] === v['id']) };
+    const settings = asObject(await this.#wire.call(e.credentialRef, READS.settings, 'GET', `${this.#script(e)}/settings`));
+    return { versions: digestJson(serving.map((s) => ({ id: s['version_id'] ?? null, share: s['percentage'] ?? null }))), moreLogging: isPlainObject(settings['observability']) && Object.keys(settings['observability']).some((k) => k !== 'enabled'), serving: serving.length, newestServes: v !== undefined && serving.some((s) => s['version_id'] === v['id']) };
   }
 
   async #seen(e: EdgeEntry): Promise<Seen> {
@@ -206,7 +211,10 @@ export class EdgeAdapter implements Provider, Observer {
       case 'worker.route': {
         if (e.id === null) return absent;
         const r = await this.#wire.find(e.credentialRef, READS.routes, `${this.#zone(e).path}/workers/routes/${segment(e.id ?? '')}`);
-        return r ? { value: { zoneRef: this.#zone(e).ref, pattern: asText(r['pattern']), worker: typeof r['script'] === 'string' && r['script'] ? r['script'] : null }, unknown } : absent;
+        if (!r) return absent;
+        // A PUT replaces the whole route, so whatever is not understood would be lost. False is what a route without it has.
+        if (Object.entries(r).some(([k, v]) => !ROUTE_KEYS.has(k) && !(k === 'request_limit_fail_open' && v === false))) unknown.push('/other');
+        return { value: { zoneRef: this.#zone(e).ref, pattern: asText(r['pattern']), worker: typeof r['script'] === 'string' && r['script'] ? r['script'] : null }, unknown };
       }
       case 'zone.setting': {
         const r = await this.#wire.find(e.credentialRef, READS.setting, `${this.#zone(e).path}/settings/${segment(e.id ?? '')}`);
@@ -232,7 +240,7 @@ export class EdgeAdapter implements Provider, Observer {
         // A PUT replaces the whole policy, so whatever is not understood would be lost.
         unknown.push(...Object.keys(r).filter((k) => !POLICY_KEYS.has(k)).map(() => '/other'));
         const session = minutes(r['session_duration'] ?? '24h');
-        if (!fact || !session || !apps.length || apps.some((a) => a.ref === null)) return { value: null, unknown: ['/rules'], complete: false };
+        if (!fact || !session || !apps.length || (typeof r['app_count'] === 'number' && r['app_count'] !== apps.length) || apps.some((a) => a.ref === null)) return { value: null, unknown: ['/rules'], complete: false };
         return { value: { name: asText(r['name']), decision: fact.decision, include: fact.include, exclude: fact.exclude, require: fact.require, appRefs: apps.map((a) => a.ref), administrative: apps.some((a) => a.administrative), sessionMinutes: session }, unknown };
       }
       case 'worker.settings': {
@@ -240,7 +248,7 @@ export class EdgeAdapter implements Provider, Observer {
         if (!r) return absent;
         unknown.push(...Object.keys(r).filter((k) => !SETTING_KEYS.has(k)).map(() => '/other'));
         const bindings = await Promise.all(asArray(r['bindings']).map(asObject).map((b) => this.#binding(e, b, unknown)));
-        return { value: { worker: e.script, compatibilityDate: asText(r['compatibility_date']), compatibilityFlags: asArray(r['compatibility_flags'] ?? []).map(asText), bindings, observability: isPlainObject(r['observability']) ? r['observability']['enabled'] === true : false }, unknown: [...new Set(unknown)] };
+        return { value: { worker: e.script, compatibilityDate: asText(r['compatibility_date']), compatibilityFlags: asArray(r['compatibility_flags'] ?? []).map(asText), bindings, observability: isPlainObject(r['observability']) ? r['observability']['enabled'] === true : false }, unknown: [...new Set(unknown)], raw: r };
       }
       case 'worker.secret': {
         const names = asArray(await this.#wire.call(e.credentialRef, READS.secrets, 'GET', `${this.#script(e)}/secrets`)).map((s) => asObject(s)['name']);
@@ -290,19 +298,33 @@ export class EdgeAdapter implements Provider, Observer {
         const [zone, name] = [this.#zone(e), String(after['name']).toLowerCase()];
         if (!inZone(name, zone.name)) return { kind: e.kind, zone: zone.name, records: [], routes: [] };
         const own = await this.#record(e);
-        const records = (await Promise.all([...new Set([name, ...parentsIn(name, zone.name)])].map((n) => this.#records(e, { 'name.exact': n })))).flat().filter((r) => r['id'] !== own?.['id']);
+        const queries: Record<string, string>[] = [...new Set([name, ...parentsIn(name, zone.name), ...wildcardsOver(name, zone.name)])].map((n) => ({ 'name.exact': n }));
+        if (typeof after['content'] === 'string' && after['type'] !== 'MX') queries.push({ 'content.exact': after['content'] });
+        const all = (await Promise.all(queries.map((q) => this.#records(e, q)))).flat();
+        const records = [...new Map(all.map((r) => [asText(r['id']), r])).entries()].filter(([id]) => id !== own?.['id']).sort(([a], [b]) => (a < b ? -1 : 1)).map(([, r]) => r);
         return {
           kind: e.kind, zone: zone.name, routes: (await this.#routes(e)).map(({ id: _id, ...r }) => r),
           // The content of other TXT records stays out: it can be a token.
           records: await Promise.all(records.map(async (r) => ({ ref: await known.known('dns.record', zone.ref, asText(r['id'])), name: asText(r['name']).toLowerCase(), type: String(r['type']), content: r['type'] === 'TXT' ? null : asText(r['content']).toLowerCase(), proxied: r['proxied'] === true }))),
         };
       }
-      case 'worker.route': return { kind: e.kind, others: (await this.#routes(e)).filter((r) => r.id !== e.id).map(({ id: _id, ...r }) => r), workerKnown: after['worker'] === null || await known.hasWorker(e.accountId, String(after['worker'])) };
-      case 'zone.setting': return { kind: e.kind };
+      case 'worker.route': {
+        const worker = after['worker'] === null ? null : await known.worker(e.accountId, String(after['worker']));
+        return { kind: e.kind, target: after['worker'] !== null && !worker ? 'unknown' : worker && worker.environment !== e.environment ? 'other-environment' : 'known', others: (await this.#routes(e)).filter((r) => r.id !== e.id).map(({ id: _id, ...r }) => r) };
+      }
+      case 'zone.setting': {
+        const pair = TLS_PAIR[String(e.id)];
+        const r = pair === undefined ? null : await this.#wire.find(e.credentialRef, READS.setting, `${this.#zone(e).path}/settings/${pair}`);
+        return { kind: e.kind, other: typeof r?.['value'] === 'string' ? r['value'] : null };
+      }
       case 'waf.rule': {
         const others: (RuleFact | null)[] = await Promise.all((await this.#rules(e)).filter((r) => !this.#isRule(e, r)).map(async (r) => {
           const read = readExpression(String(r['expression']));
-          return read && { ref: await known.known('waf.rule', e.rulesetRef ?? '', asText(r['id'])), action: asText(r['action']), enabled: r['enabled'] !== false, ...read };
+          const skips = isPlainObject(r['action_parameters']) ? r['action_parameters'] : {};
+          // An exception can pass over the rest of these rules, or only over other products.
+          const action = r['action'] === 'skip' && skips['ruleset'] !== 'current' && skips['phase'] !== 'current' ? 'skip-other' : asText(r['action']);
+          if (!read || !RULE_ACTIONS.has(action) || Object.keys(r).some((k) => !NEIGHBOUR_KEYS.has(k))) return null;
+          return { ref: await known.known('waf.rule', e.rulesetRef ?? '', asText(r['id'])), action, enabled: r['enabled'] !== false, ...read };
         }));
         return { kind: e.kind, others: others.every((r) => r !== null) ? others : null, samples: await known.samples(targetRef) };
       }
@@ -320,6 +342,7 @@ export class EdgeAdapter implements Provider, Observer {
       const action = (Object.keys(KINDS[e.kind].operations) as Action[]).find((a) => KINDS[e.kind].operations[a]?.id === q.operationId);
       if (!action || q.value === null || q.environment !== e.environment) throw new Refused('not a recipe of this adapter');
       const seen = await this.#seen(e);
+      if (seen.unknown.length) throw new Refused('something here is not understood');
       if (seen.complete === false || (action === 'create') !== (seen.value === null)) throw new Refused('not the approved state');
       if (variantProblems(e.kind, action, seen.value, q.value).length) throw new Refused('no recipe for this change');
       const call = await this.#call(e, action, normalize(e.kind, q.value), seen);
@@ -380,7 +403,7 @@ export class EdgeAdapter implements Provider, Observer {
           if (!field || id === null) throw new Refused('unknown resource');
           return { name: b.name, type, [field]: id };
         }));
-        return { method, path: `${this.#script(e)}/settings`, body: { settings: { compatibility_date: v['compatibilityDate'], compatibility_flags: v['compatibilityFlags'], bindings, observability: { enabled: v['observability'] } } } as JsonObject };
+        return { method, path: `${this.#script(e)}/settings`, body: { settings: { compatibility_date: v['compatibilityDate'], compatibility_flags: v['compatibilityFlags'], bindings, observability: seen.value?.['observability'] === v['observability'] && isPlainObject(seen.raw?.['observability']) ? seen.raw['observability'] : { enabled: v['observability'] } } } as JsonObject };
       }
       case 'worker.secret': {
         if (v['worker'] !== e.script || v['binding'] !== e.alias) throw new Refused('another secret');

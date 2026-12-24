@@ -36,9 +36,9 @@ test('each variant is one call after one person agreed, and the result is read b
     const { plan, review } = await prepare(w, v);
     assert.deepEqual([plan.risk, plan.approval.humans, w.lab.writes], ['H', 1, 0], v[0]);
     assert.deepEqual(validate(REVIEW_SCHEMA, review).errors, []);
-    assert.ok(review.findings.length > 0 || v[1] === 'create', `${v[0]} says what it does`);
+    assert.ok(review.findings.length > 0, `${v[0]} says what it does`);
     const r = await applyEdge(plan, w.approve(plan.ref), Q, w.ctx);
-    assert.deepEqual([r.status, r.code, w.lab.writes, w.lab.effects], ['ok', 'APPLIED', 1, 1], v[0]);
+    assert.deepEqual([r.status, r.code, w.lab.writes, w.lab.effects], ['ok', v[0] === 'worker-secret' ? 'ACCEPTED_NOT_VERIFIABLE' : 'APPLIED', 1, 1], v[0]);
     const s = await w.snap(v[2]);
     assert.deepEqual([s.digest, s.unknownFields], [plan.afterDigest, []]);
   }

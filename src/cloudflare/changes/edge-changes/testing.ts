@@ -33,6 +33,8 @@ export class EdgeLab implements Transport {
   rules: JsonObject[] = [];
   policies = new Map<string, JsonObject>();
   apps: { id: string; tags: string[]; policies: string[] }[] = [];
+  /** Place of a policy in its app. */
+  precedence: (i: number) => number | null = (i) => i + 1;
   script: JsonObject = {};
   secrets: string[] = [];
   /** Newest first. */
@@ -48,7 +50,7 @@ export class EdgeLab implements Transport {
   settle(): void { const now = this.clock.now(); for (const l of this.#late.filter((x) => x.at <= now)) l.run(); this.#late = this.#late.filter((x) => x.at > now); }
   #id(kind: string): string { return `${kind}-${String(++this.#n).padStart(6, '0')}`; }
   record(body: JsonObject): string { const id = this.#id('record'); this.records.push({ id, zone_id: ZONE_ID, ...body }); return id; }
-  route(pattern: string, script: string | null): string { const id = this.#id('route'); this.routes.push({ id, pattern, ...(script ? { script } : {}) }); return id; }
+  route(pattern: string, script: string | null): string { const id = this.#id('route'); this.routes.push({ id, pattern, ...(script ? { script } : {}), request_limit_fail_open: false }); return id; }
   rule(action: string, match: string, conditions: readonly Condition[], more: JsonObject = {}): string { const id = this.#id('rule'); this.rules.push({ id, ref: id, version: '1', action, expression: expressionOf(match, conditions), enabled: true, description: 'made by hand', ...more }); return id; }
 
   async send(q: ApiRequest, context: SendContext): Promise<ApiAnswer> {
@@ -72,7 +74,7 @@ export class EdgeLab implements Transport {
   #reply(status: number, result: unknown): ApiAnswer {
     return { status, headers: {}, body: JSON.stringify({ success: status < 300, errors: status < 300 ? [] : [{ code: 1, message: `refused for ${CREDENTIAL} and ${SECRET_VALUE}` }], messages: [], result }) };
   }
-  #policy(id: string): JsonObject | null { const p = this.policies.get(id); return p ? { id, ...p } : null; }
+  #policy(id: string): JsonObject | null { const p = this.policies.get(id); return p ? { id, app_count: this.apps.filter((a) => a.policies.includes(id)).length, ...p } : null; }
 
   #get(q: ApiRequest): ApiAnswer {
     const zone = q.path.startsWith(`/zones/${ZONE_ID}/`) ? q.path.slice(`/zones/${ZONE_ID}/`.length).split('/') : null;
@@ -80,14 +82,14 @@ export class EdgeLab implements Transport {
     const one = (r: unknown): ApiAnswer => (r ? this.#reply(200, r) : this.#reply(404, null));
     if (zone?.[0] === 'dns_records') {
       if (zone[1]) return one(this.records.find((r) => r['id'] === zone[1]));
-      const [name, comment] = [q.query?.['name.exact'], q.query?.['comment.exact']];
-      return this.#reply(200, this.records.filter((r) => (name === undefined || r['name'] === name) && (comment === undefined || r['comment'] === comment)));
+      const [name, comment, content] = [q.query?.['name.exact'], q.query?.['comment.exact'], q.query?.['content.exact']];
+      return this.#reply(200, this.records.filter((r) => (name === undefined || r['name'] === name) && (comment === undefined || r['comment'] === comment) && (content === undefined || r['content'] === content)));
     }
     if (zone?.[0] === 'workers') return zone[2] ? one(this.routes.find((r) => r['id'] === zone[2])) : this.#reply(200, this.routes);
     if (zone?.[0] === 'settings') return one(this.settings.get(zone[1] ?? ''));
     if (zone?.[0] === 'rulesets') return zone[1] === RULESET_ID ? this.#reply(200, { id: RULESET_ID, rules: this.rules }) : this.#reply(404, null);
     if (account?.[0] === 'access' && account[1] === 'policies') return one(this.#policy(account[2] ?? ''));
-    if (account?.[0] === 'access') return this.#reply(200, this.apps.map((a) => ({ id: a.id, tags: a.tags, policies: a.policies.map((p, i) => ({ ...this.#policy(p), precedence: i + 1 })) })));
+    if (account?.[0] === 'access') return this.#reply(200, this.apps.map((a) => ({ id: a.id, tags: a.tags, policies: a.policies.map((p, i) => ({ ...this.#policy(p), precedence: this.precedence(i) })) })));
     if (account?.[1] === 'scripts' && account[2] === 'dev-lab') {
       if (account[3] === 'settings') return this.#reply(200, this.script);
       if (account[3] === 'secrets') return this.#reply(200, this.secrets.map((name) => ({ name, type: 'secret_text' })));
@@ -117,7 +119,7 @@ export class EdgeLab implements Transport {
       const old = this.routes.find((r) => r['id'] === at);
       if (!old) return this.#reply(404, null);
       if (this.routes.some((r) => r !== old && r['pattern'] === body['pattern'])) return this.#reply(409, null);
-      this.routes[this.routes.indexOf(old)] = { id: at ?? '', ...body };
+      this.routes[this.routes.indexOf(old)] = { id: at ?? '', request_limit_fail_open: false, ...body };
       return done(body);
     }
     if (parts[0] === 'settings') { const old = this.settings.get(at ?? ''); if (!old || old['editable'] === false) return this.#reply(403, null); this.settings.set(at ?? '', { ...old, ...body }); return done(body); }
@@ -168,6 +170,7 @@ export class EdgeWorld {
   readonly secretNow = new Map<string, { secretRef: string; secretVersion: number }>([[REFS.secret, { secretRef: REFS.stored, secretVersion: 3 }]]);
   readonly secretOpen = new Set<string>();
   readonly vault = new Set([`${REFS.stored}@2`, `${REFS.stored}@3`, `${REFS.stored}@4`, `${REFS.otherStored}@1`]);
+  readonly workers = new Map<string, { ref: string; environment: 'development' | 'preview' | 'production' }>([['dev-lab', { ref: 'ref_worker-lab-api-0001', environment: 'development' }], ['dev-lab-pages', { ref: 'ref_worker-lab-page-001', environment: 'development' }], ['live', { ref: 'ref_worker-live-000001', environment: 'production' }]]);
   readonly reviews = new Map<string, EdgeReview>();
   readonly confirmations = new Map<string, Confirmation>();
   readonly locks = new MemoryLocks();
@@ -203,11 +206,12 @@ export class EdgeWorld {
     add(REFS.wide, 'worker.route', 'app.lab.example/*', lab.route('app.lab.example/*', 'dev-lab-pages'), 'Workers Routes Write');
     add(REFS.newRoute, 'worker.route', 'new.lab.example/*', null, 'Workers Routes Write');
     lab.settings.set('min_tls_version', { id: 'min_tls_version', value: '1.2', editable: true });
+    lab.settings.set('tls_1_3', { id: 'tls_1_3', value: 'on', editable: true });
     lab.settings.set('ssl', { id: 'ssl', value: 'full', editable: true });
     add(REFS.tls, 'zone.setting', 'min_tls_version', 'min_tls_version', 'Zone Settings Write');
     add(REFS.ssl, 'zone.setting', 'ssl', 'ssl', 'Zone Settings Write');
     const ruleset = { rulesetRef: REFS.ruleset, rulesetId: RULESET_ID };
-    add(REFS.skip, 'waf.rule', 'office', lab.rule('skip', 'all', [OFFICE]), 'Zone WAF Write', ruleset);
+    add(REFS.skip, 'waf.rule', 'office', lab.rule('skip', 'all', [OFFICE], { action_parameters: { ruleset: 'current' }, logging: { enabled: true } }), 'Zone WAF Write', ruleset);
     add(REFS.rule, 'waf.rule', 'paths', lab.rule('block', 'all', [ADMIN_PATH]), 'Zone WAF Write', ruleset);
     add(REFS.newRule, 'waf.rule', 'score', null, 'Zone WAF Write', ruleset);
     lab.policies.set('policy-admin', { name: 'admins', decision: 'allow', include: [{ group: { id: 'group-admins' } }], exclude: [], require: [], session_duration: '8h', reusable: true });
@@ -234,7 +238,7 @@ export class EdgeWorld {
       credentials: { resolve: (ref) => (ref === 'ref_credential-edge-0001' ? { ref, secret: CREDENTIAL } : null) },
       directory: {
         find: async (ref) => this.entries.get(ref) ?? null, known: async (kind, boundary, id) => this.names.get(`${kind}|${boundary}|${id}`) ?? null,
-        idOf: async (kind, ref) => [...this.names].find(([k, r]) => r === ref && k.startsWith(`${kind}|`))?.[0].split('|')[2] ?? null, hasWorker: async (_a, name) => ['dev-lab', 'dev-lab-pages'].includes(name),
+        idOf: async (kind, ref) => [...this.names].find(([k, r]) => r === ref && k.startsWith(`${kind}|`))?.[0].split('|')[2] ?? null, worker: async (_a, name) => this.workers.get(name) ?? null,
         visitors: async () => this.visitors, samples: async () => this.samples,
       },
       texts: { refOf: async (text) => [...this.texts].find(([, t]) => t === text)?.[0] ?? null, text: async (ref) => this.texts.get(ref) ?? null },
@@ -245,7 +249,7 @@ export class EdgeWorld {
     this.ctx = {
       clock: this.clock, ledger: w.ledger, approvals: w.approvals, catalogue: w.catalogue, policy: w.policy, prices: w.prices, desired: w.desired, evidence: w.evidence, plans: w.plans, projectRef: PROJECT, actorRef: ACTOR,
       ownership: { claims: (ref) => this.#owned(ref) }, observer: { read }, provider: this.adapter, adapter: this.adapter, directory: this.ports.directory, snapshots: w.snapshots, locks: this.locks,
-      reviews: { put: async (r) => { this.reviews.set(r.planRef, structuredClone(r)); }, get: async (ref) => this.reviews.get(ref) ?? null }, confirmations: { get: async (ref) => this.confirmations.get(ref) ?? null },
+      reviews: { put: async (r) => { this.reviews.set(r.planRef, structuredClone(r)); }, get: async (ref) => this.reviews.get(ref) ?? null, of: async (ref) => [...this.reviews.values()].filter((r) => r.targetRef === ref) }, confirmations: { get: async (ref) => this.confirmations.get(ref) ?? null },
       vault: { has: async (ref, version) => this.vault.has(`${ref}@${version}`) },
       probe: { look: async () => this.seen ?? (this.clock.now() >= this.#changedAt + this.lagMs ? ['after', 'after'] : ['before', 'after']) },
     };

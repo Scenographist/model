@@ -41,12 +41,12 @@ test('overlap and precedence agree with trying requests', () => {
 test('a route says whose requests it takes', () => {
   const route = (pattern: string, worker: string | null = 'one'): Value => ({ zoneRef: R('zone'), pattern, worker });
   const others: RouteFact[] = [{ ref: R('wide'), pattern: 'a.example/*', worker: 'two' }];
-  assert.deepEqual(codes(routeFindings(null, route('a.example/x'), others, true)), ['SERVES_AT_ONCE', 'TAKES_REQUESTS']);
-  assert.deepEqual(codes(routeFindings(null, route('a.example/x', 'two'), others, true)), ['SERVES_AT_ONCE']);
-  assert.deepEqual(codes(routeFindings(null, route('*.example/*'), others, true)), ['PARTLY_SHADOWED', 'SERVES_AT_ONCE']);
-  assert.deepEqual(codes(routeFindings(null, route('a.example/*'), others, true)).includes('!ROUTE_DUPLICATE'), true);
-  assert.deepEqual(codes(routeFindings(null, route('a.example/x'), [{ ref: null, pattern: 'a.example/*', worker: 'two' }], true)), ['!UNOWNED_ROUTE', 'SERVES_AT_ONCE']);
-  assert.deepEqual(codes(routeFindings(route('a.example/x'), route('a.example/y', null), [], false)), ['!WORKER_UNKNOWN', 'OLD_PATTERN_FALLS_TO', 'SERVES_AT_ONCE', 'WORKER_SWITCHED_OFF']);
+  assert.deepEqual(codes(routeFindings(null, route('a.example/x'), others, 'known')), ['SERVES_AT_ONCE', 'TAKES_REQUESTS']);
+  assert.deepEqual(codes(routeFindings(null, route('a.example/x', 'two'), others, 'known')), ['SERVES_AT_ONCE']);
+  assert.deepEqual(codes(routeFindings(null, route('*.example/*'), others, 'known')), ['PARTLY_SHADOWED', 'SERVES_AT_ONCE', 'TAKES_FROM_ORIGIN']);
+  assert.deepEqual(codes(routeFindings(null, route('a.example/*'), others, 'known')).includes('!ROUTE_DUPLICATE'), true);
+  assert.deepEqual(codes(routeFindings(null, route('a.example/x'), [{ ref: null, pattern: 'a.example/*', worker: 'two' }], 'known')), ['!UNOWNED_ROUTE', 'SERVES_AT_ONCE']);
+  assert.deepEqual(codes(routeFindings(route('a.example/x'), route('a.example/y', null), [], 'unknown')), ['!WORKER_UNKNOWN', 'OLD_PATTERN_FALLS_TO', 'SERVES_AT_ONCE', 'WORKER_SWITCHED_OFF']);
 });
 
 test('a record collides with what Cloudflare would refuse or silently change', () => {
@@ -54,20 +54,20 @@ test('a record collides with what Cloudflare would refuse or silently change', (
   const v = (change: Value = {}): Value => ({ zoneRef: R('zone'), name: 'a.lab.example', type: 'A', content: '192.0.2.1', textRef: null, priority: null, proxied: true, ttlSeconds: 'auto', ...change });
   const at = (type: string, change: Partial<RecordFact> = {}): RecordFact => ({ ref: R('other'), name: 'a.lab.example', type, content: 'x', proxied: true, ...change });
   const look = (after: Value, records: RecordFact[] = [], before: Value | null = null, routes: DnsContext['routes'] = []): string[] => codes(dnsFindings(before, after, { zone, records, routes }));
-  assert.deepEqual(look(v()), []);
+  assert.deepEqual(look(v()), ['DNS_ANSWER']);
   assert.deepEqual(look(v({ name: 'a.other.example' })), ['!NAME_OUTSIDE_ZONE']);
   assert.deepEqual(look(v({ name: 'evillab.example' })), ['!NAME_OUTSIDE_ZONE']);
   for (const [type, other] of [['CNAME', 'A'], ['A', 'CNAME'], ['CNAME', 'CNAME'], ['AAAA', 'CNAME']] as const) assert.ok(look(v({ type, content: 'b.example' }), [at(other)]).includes('!CNAME_CONFLICT'), `${type} ${other}`);
-  assert.deepEqual(look(v(), [at('TXT'), at('MX')]), []);
+  assert.deepEqual(look(v(), [at('TXT'), at('MX')]), ['DNS_ANSWER']);
   assert.deepEqual(look(v(), [at('A', { proxied: false })]), ['!MIXED_PROXY', 'SHARES_NAME']);
   assert.deepEqual(look(v(), [at('A', { content: '192.0.2.1' })]), ['!DUPLICATE_RECORD', 'SHARES_NAME']);
   assert.deepEqual(look(v({ name: 'x.a.lab.example' }), [at('NS')]), ['!DELEGATED']);
-  assert.deepEqual(look(v(), [at('NS', { name: 'lab.example' })]), [], 'the name servers of the zone itself delegate nothing');
+  assert.deepEqual(look(v(), [at('NS', { name: 'lab.example' })]), ['DNS_ANSWER'], 'the name servers of the zone itself delegate nothing');
   assert.deepEqual(look(v({ name: 'lab.example', type: 'CNAME', content: 'b.example' })), ['APEX_ALIAS']);
   const routes = [{ ref: R('route'), pattern: 'a.lab.example/api/*', worker: 'one' }];
   assert.deepEqual(look(v({ proxied: false }), [], v(), routes), ['ORIGIN_EXPOSED', 'ROUTES_BYPASSED']);
-  assert.deepEqual(look(v({ content: '192.0.2.2' }), [], v(), routes), ['SHARED_DOMAIN']);
-  assert.deepEqual(look(v({ type: 'AAAA', content: '2001:db8::1' }), [], v()), ['TYPE_CHANGED']);
+  assert.deepEqual(look(v({ content: '192.0.2.2' }), [], v(), routes), ['SHARED_DOMAIN', 'TRAFFIC_MOVES']);
+  assert.deepEqual(look(v({ type: 'AAAA', content: '2001:db8::1' }), [], v()), ['TRAFFIC_MOVES', 'TYPE_CHANGED']);
   assert.deepEqual(parentsIn('x.a.lab.example', zone), ['x.a.lab.example', 'a.lab.example']);
   assert.deepEqual([lagSeconds(null), lagSeconds(v()), lagSeconds(v({ ttlSeconds: 3600 }))], [1800, 300, 3600]);
 });
@@ -78,7 +78,7 @@ test('TLS says when it protects less and when it shuts someone out', () => {
     ['min_tls_version', '1.2', '1.0', ['PROTECTION_WEAKER', 'WHOLE_ZONE']], ['min_tls_version', '1.0', '1.2', ['OLD_CLIENTS_REFUSED', 'WHOLE_ZONE']], ['ssl', 'full', 'flexible', ['!UNENCRYPTED_ORIGIN', 'PROTECTION_WEAKER', 'WHOLE_ZONE']], ['ssl', 'strict', 'full', ['PROTECTION_WEAKER', 'WHOLE_ZONE']],
     ['always_use_https', 'on', 'off', ['PROTECTION_WEAKER', 'WHOLE_ZONE']], ['always_use_https', 'off', 'on', ['WHOLE_ZONE']],
   ];
-  for (const [setting, a, b, want] of cases) assert.deepEqual(codes(tlsFindings(s(setting, a), s(setting, b))), want, `${setting} ${a} ${b}`);
+  for (const [setting, a, b, want] of cases) assert.deepEqual(codes(tlsFindings(s(setting, a), s(setting, b), '1.2')), want, `${setting} ${a} ${b}`);
 });
 
 const cond = (field: string, operator: Condition['operator'], ...values: string[]): Condition => ({ field, operator, values });
@@ -108,7 +108,7 @@ test('a rule is judged with the whole ruleset, in order', () => {
   const look = (before: Value | null, after: Value, others: RuleFact[] | null = [office], s = samples): string[] => codes(wafFindings(R('me'), before, after, others, s));
   assert.deepEqual(look(value(block, 2), value(block, 1)), ['!BLOCKS_NEEDED_TRAFFIC', 'ORDER_CHANGED'], 'moved before the exception');
   assert.deepEqual(look(value(block, 2), value(block, 2, { enabled: false })), ['PROTECTION_WEAKER', 'RULE_SWITCHED_OFF']);
-  assert.deepEqual(look(value(block, 2), value(block, 2, { action: 'managed_challenge' })), ['FILTERS_REQUESTS']);
+  assert.deepEqual(look(value(block, 2), value(block, 2, { action: 'managed_challenge' })), ['PROTECTION_WEAKER']);
   assert.deepEqual(look(null, value(block, 4)), ['!POSITION_BEYOND_END']);
   assert.deepEqual(look(value(block, 2), value(block, 1), null), ['!RULESET_UNREADABLE']);
   assert.deepEqual(look(value(block, 2), value(block, 1), [office], samples.slice(1)), ['!SAMPLES_MISSING']);
@@ -141,15 +141,15 @@ test('nobody is locked out and nobody gets in unnoticed', () => {
 test('a live edit of a Worker says what it takes away', () => {
   const b = (name: string, type: string, ref: string | null) => ({ name, type, ref });
   const v = (bindings: object[], change: Value = {}): Value => ({ worker: 'one', compatibilityDate: '2026-06-01', compatibilityFlags: [], bindings, observability: true, ...change });
-  const live = { serving: 1, newestServes: true };
+  const live = { serving: 1, newestServes: true, versions: 'v', moreLogging: false };
   const look = (before: Value, after: Value, now = live): string[] => codes(settingsFindings(before, after, now)).filter((c) => c !== 'SERVES_AT_ONCE');
   const db = b('DB', 'd1', R('db'));
   assert.deepEqual(look(v([db]), v([b('DATA', 'd1', R('db'))])), ['!BINDING_RENAMED']);
   assert.deepEqual(look(v([db]), v([])), ['BINDING_REMOVED']);
   assert.deepEqual(look(v([db]), v([b('DB', 'd1', R('db2'))])), ['DATA_LEFT_BEHIND']);
   assert.deepEqual(look(v([]), v([], { compatibilityDate: '2025-01-01', observability: false })), ['LOGS_SWITCHED_OFF', 'OLDER_RUNTIME']);
-  assert.deepEqual(look(v([]), v([db]), { serving: 2, newestServes: true }), ['!SPLIT_TRAFFIC']);
-  assert.deepEqual(look(v([]), v([db]), { serving: 1, newestServes: false }), ['!STAGED_VERSION']);
+  assert.deepEqual(look(v([]), v([db]), { ...live, serving: 2 }), ['!SPLIT_TRAFFIC']);
+  assert.deepEqual(look(v([]), v([db]), { ...live, newestServes: false }), ['!STAGED_VERSION']);
   const s = (secretRef: string, secretVersion: number): Value => ({ worker: 'one', binding: 'KEY', secretRef, secretVersion });
   assert.deepEqual([codes(secretFindings(s('a', 3), s('a', 4), live)), codes(secretFindings(s('a', 3), s('a', 2), live)), codes(secretFindings(s('a', 3), s('b', 1), live))], [['SERVES_AT_ONCE'], ['OLDER_SECRET', 'SERVES_AT_ONCE'], ['OTHER_SECRET', 'SERVES_AT_ONCE']]);
 });
