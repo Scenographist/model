@@ -85,7 +85,7 @@ export interface Plan {
 export const JOB_STATES = ['queued', 'reserved', 'sent', 'verifying', 'done', 'failed', 'unknown', 'cancelled'] as const;
 export interface Job { readonly ref: Ref; readonly state: (typeof JOB_STATES)[number]; readonly progress?: number; readonly retryAfterMs?: number; readonly receiptRef?: Ref }
 
-export const LIMITS = Object.freeze({ deadlineMs: { min: 100, max: 30_000 }, pageSize: 100, pages: 10, retries: 2, windowHours: 24, responseBytes: 1_048_576, evidence: 50, warnings: 20 });
+export const LIMITS = Object.freeze({ deadlineMs: { min: 100, max: 30_000 }, pageSize: 100, pages: 10, retries: 2, windowHours: 24, localWindowHours: 744, responseBytes: 1_048_576, evidence: 50, warnings: 20 });
 
 type Properties = Readonly<Record<string, Schema>>;
 /** A closed object. Everything is required unless it is listed as optional. */
