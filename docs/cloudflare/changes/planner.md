@@ -101,11 +101,11 @@ An approver is a person and is never the actor. Preview counts as H because the 
 
 1. **Check without calls.** The plan is copied and verified on its own, then the policy, operation, prices, ownership, desired state, evidence and grant. A refusal here has made no provider call, and is audited.
 2. **Reserve.** The ledger consumes the grant and reserves the target in one step. A plan is reserved once, whoever asks.
-3. **Read** the target and its dependencies. The change, dependencies and names are worked out again from what is there and what is wanted. If the plan says anything else, it ends with `PLAN_MISMATCH`: digests alone do not show that a plan hides something. The policy and grant are fetched again.
+3. **Read** the target and its dependencies. The change, dependencies and names are worked out again from what is there and what is wanted. If the plan says anything else, it ends with `PLAN_MISMATCH`: digests alone do not show that a plan hides something. Then everything of step 1 is asked again. Steps 1 to 3 share one time limit.
 4. **Store the start, then write once**, within five seconds or not at all.
 5. **Read back.** The receipt says `succeeded` only when the wanted state was seen.
 
-A lost answer gives `unknown`. `observe` then only reads, and nothing else may touch that target. It concludes `NOT_APPLIED` only after the time in which the write could still land: one minute for most kinds, one day for DNS, plus 35 seconds. A state that is neither old nor new stays `DIVERGED` until a person looks.
+A lost answer gives `unknown`. `observe` then only reads, and nothing else may touch that target. It concludes `NOT_APPLIED` only after the time in which the write could still land: one minute for most kinds, one day for DNS, plus 35 seconds. That is a bound, not a proof: an even later write could still follow. If Cloudflare did accept the write, no waiting time leads to `NOT_APPLIED`. It stays open as `ACCEPTED_NOT_SEEN` and the target stays reserved, until the change shows or a person settles the entry in the ledger (#84). A state that is neither old nor new stays `DIVERGED` until a person looks.
 
 `Ledger.find(planRef)` gives the one entry of a plan, so a process that restarts can tell whether it was ever reserved. A caller of `execute` can add its own last check: it runs after the reads of step 3, only reads, and stops the change with a code.
 
