@@ -107,7 +107,15 @@ An approver is a person and is never the actor. Preview counts as H because the 
 
 A lost answer gives `unknown`. `observe` then only reads, and nothing else may touch that target. It concludes `NOT_APPLIED` only after the time in which the write could still land: one minute for most kinds, one day for DNS, plus 35 seconds. A state that is neither old nor new stays `DIVERGED` until a person looks.
 
+`Ledger.find(planRef)` gives the one entry of a plan, so a process that restarts can tell whether it was ever reserved. A caller of `execute` can add its own last check: it runs after the reads of step 3, only reads, and stops the change with a code.
+
+Migrations of a database have no executor at all. Their plan is a packet, and a person applies it with the product's own `npm run db:migrate:remote`.
+
 If the ledger fails before the start is stored, nothing is sent. If it fails after the write, the entry stays open and `observe` closes it.
+
+## For the issues that write
+
+`applySpec` makes the catalogue entry of a write from the planner's own method, path and permission. `applyTool` takes `{planRef, grantRef}`, checks that the plan is for this very operation and target, and gives the shared result. `Wire` sends one request with one deadline. It tells three outcomes of a write apart: refused, accepted, and no idea.
 
 ## Reasons for a refusal
 

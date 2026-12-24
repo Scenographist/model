@@ -323,7 +323,7 @@ test('the tools refuse open input, audit every call and fail closed without an a
 test('the catalogue of #73 takes the fragment, and blocks what no executor has published', async () => {
   assert.deepEqual(catalog.fragments.filter((f) => f.issue === 89).map((f) => [f.domain, f.operations.length]), [['change-planner', 12]]);
   assert.ok(!catalog.fragments.some((f) => f.domain === 'change-seed'), 'the seed gives way');
-  assert.deepEqual(catalog.unavailable, [], 'the review record fits: run generate.ts --records changes/planner after a change');
+  assert.deepEqual(catalog.unavailable.filter((u) => u.operation.startsWith('change.')), [], 'the review record fits: run generate.ts --records changes/planner after a change');
   const w = world();
   const r = await w.ask('update', 'ref_worker-app010000', version({ artifactDigest: B }));
   await assert.rejects(planChange(r, { ...w, clock: w.clock, catalogue: catalogueOf(compileCatalog([fragment], { ungated: true })) } as unknown as World), refuses('OPERATION_BLOCKED'));
