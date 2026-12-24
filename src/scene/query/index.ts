@@ -5,6 +5,7 @@
  * Only then is anything computed. Every claim names its evidence, and anything
  * that cannot be established comes back as a question or a refusal.
  */
+import { Refusal as CoreRefusal } from "../../core/refusal.ts";
 import { compare, deepFreeze, Refusal } from "../../product/index.ts";
 import type { SceneContract } from "../contract/index.ts";
 import { compareGraphs, readGraph, staleReasons, type Entity } from "../graph/index.ts";
@@ -75,7 +76,11 @@ export async function openSceneQuery(contract: SceneContract, workspace: Workspa
       if (!p) return stop("no-plan", "a scene stores no rooms or doorways, and no plan was supplied for this revision");
       if (p.sceneDigest !== view.graph.sceneDigest || p.plan.revision !== view.graph.revision) return stop("stale-plan", "the plan was drawn for other scene content");
       if (p.plan.units === null) return stop("missing-scale", "the plan has no scale, so no distance can be read off it");
-      return new PlanChecks(p, view);
+      return new PlanChecks({
+        ...p,
+        // The checks throw on a plan or point they cannot use, and say which ids. Those may be hidden, so only the code is passed on.
+        assess: (scene, question) => { try { return p.assess(scene, question); } catch (error) { if (error instanceof CoreRefusal) return stop("plan-refused", `the geometry checks cannot use this plan or question: ${error.code}`); throw error; } },
+      }, view);
     };
     /** A plan that disagrees with the scene cannot decide anything about the scene. */
     const settle = (checks: PlanChecks, claims: Claim[], assumptions: readonly string[]): Body => {

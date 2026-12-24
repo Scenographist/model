@@ -65,6 +65,9 @@ hidden with it. If a doorway answer depends on something hidden, it is refused w
 alternative was a wrong answer. Other answers always say that unreadable records are left
 out without notice.
 
+A plan the geometry checks reject is refused as `plan-refused` with their code only, because their
+message can name hidden ids.
+
 A changed record or right makes every earlier graph `stale-evidence`.
 
 ## Drafts

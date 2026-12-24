@@ -57,6 +57,11 @@ test("the blocked doorway of the three-room exhibition", { skip: missing.length 
     assert.equal(gist(stale.say("Why is the doorway between B and C blocked for a 0.9 m wide body?")), "! stale-plan");
   });
 
+  await t.test("a malformed plan is refused, not thrown", async () => {
+    const good = evidence(), door = good.plan.portals[0]!, bad = { ...good, plan: { ...good.plan, portals: [...good.plan.portals, door] } };
+    assert.equal(gist((await assistant(base, undefined, bad)).say("Why is the doorway between B and C blocked for a 0.9 m wide body?")), "! plan-refused");
+  });
+
   await t.test("a reader who may not see the plinth is not told about it", async () => {
     const r = (await assistant(base, without("object:plinth"), evidence())).say("Why is the doorway between B and C blocked for a 0.9 m wide body?");
     assert.equal(gist(r), "! evidence-withheld");

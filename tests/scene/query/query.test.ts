@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { Refusal } from "../../../src/core/refusal.ts";
 import { resolveFact, type SourceRecords } from "../../../src/scene/graph/index.ts";
 import { openProposer, REQUEST_CONTRACT, type Proposal } from "../../../src/scene/proposals/index.ts";
 import { readQuestion, type Answer, type PlanEvidence, type PlanScene, type Result, type WitnessReport } from "../../../src/scene/query/index.ts";
@@ -233,6 +234,13 @@ test("a blocked doorway names the opening, the cause and the place", needsProduc
     const shifted = await twoRooms((p) => ({ ...p, origin: { x: -10, z: -10.2 }, knownDifferences: [{ id: "crate", reason: "synthetic" }] }), [], ["crate"]);
     const r2 = (await shifted.with(without("object:post"))).say(WHY);
     assert.ok(gist(r2) === "! evidence-withheld" && !JSON.stringify(r2).includes("post"));
+  });
+
+  await t.test("a plan the checks refuse gives a refusal, without the ids in its message", async () => {
+    const bad = await twoRooms((p) => ({ ...p, assess: () => { throw new Refusal("MALFORMED_SCENE", "op-1 is not on one edge of L"); } }));
+    assert.deepEqual((await bad.with()).say(WHY), { status: "refused", reason: "plan-refused", detail: "the geometry checks cannot use this plan or question: MALFORMED_SCENE" });
+    const bug = await twoRooms((p) => ({ ...p, assess: () => { throw new TypeError("a bug"); } })), broken = await bug.with();
+    assert.throws(() => broken.say(WHY), TypeError, "a bug is not dressed up as a refusal");
   });
 
   await t.test("sight needs an eye point", async () => {
