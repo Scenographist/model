@@ -20,8 +20,9 @@ const map = createCapabilities({ session: inventory.session, profile });
 await map.call('capability.inspect', { v: 1, requestId, target: inventory.projectRef(), kind: 'vectorize' });
 ```
 
-A profile of another project or environment counts as none. Unknown fields are
-refused. An entitlement that has ended counts as unknown.
+A profile of another project or environment counts as none. `createCapabilities`
+checks the profile again, whatever its type says. Unknown fields and dates that
+do not exist are refused. An entitlement that has ended counts as unknown.
 
 ## Five questions, five answers
 
@@ -41,7 +42,8 @@ plan lacks it: it gives no reason.
 
 | Value | Provider calls |
 | --- | --- |
-| `disabled`, `not-entitled`, `not-configured`, `no-permission` | none |
+| `disabled`, `not-entitled`, `not-configured` | none |
+| `no-permission` | none. This session has no grant, no approval, or may not make this read |
 | `available` | Every read was complete |
 | `partial` | Something is missing. Nothing is called absent |
 | `unavailable` | The provider refused or did not answer |
@@ -62,8 +64,14 @@ candidates come from Cloudflare's OpenAPI description 4.0.0, read on 2026-12-24.
 Only assigned resources are described. Names of others, descriptions, images,
 commands, variables, keys, headers and addresses are never copied.
 
-`boundBy` lists the Workers that bind a resource. `bindingsKnown` is true only if
-every assigned Worker was read in full. Otherwise an empty list proves nothing.
+`boundBy` lists up to 20 Workers that bind a resource. More gives `truncated`.
+`bindingsKnown` is true only if the last look at every assigned Worker was whole
+and is at most five minutes old. Otherwise an empty list proves nothing.
+
+After a failed read, the facts of an earlier one are still shown, with its time.
+
+The list of models is the same for every account. The first account that this
+session may ask is asked, and no other.
 
 ## Containers
 
@@ -82,8 +90,10 @@ Reads of descriptions only. Nothing here runs a model, fetches a vector, reads a
 prompt or a log, starts a workflow or a container, or creates anything. No price
 was looked up, so whether these reads count against a quota is not known.
 
-At most 10 pages are read for each listing. Versions are read for the first 20
-workflows, and at most 20 container applications. More gives `truncated`.
+At most 10 pages are read for each listing. The versions of all workflows share
+another 10 pages in one request, and at most 20 container applications are read.
+More gives `truncated`, and a workflow whose versions were not read shows no
+count.
 
 ## Grant verification
 

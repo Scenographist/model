@@ -1,7 +1,7 @@
 [
   {
     "operation": "capability.inspect/aiGateway",
-    "digest": "456415c4b9bdffb2a12d8b7be88396dff4b9aab9094685d75f0736ee7a339e9e",
+    "digest": "9b446be24b0926157a7b167f4c71630fc266672c730b4e53d2570db7b4075512",
     "risk": {
       "development": "R",
       "preview": "R",
@@ -11,7 +11,7 @@
   },
   {
     "operation": "capability.inspect/containers",
-    "digest": "e53baeb6a30545007ae83cf96ac4d573241a735777719009304558fd1f8424e2",
+    "digest": "70f05e68e668d7563cbba9c8d906fcbdb45a8546e4d433ad645dbe5ae219ceec",
     "risk": {
       "development": "R",
       "preview": "R",
@@ -21,7 +21,7 @@
   },
   {
     "operation": "capability.inspect/vectorize",
-    "digest": "7b808677c07d062963d8c30a6e155f76346c9763d4c38d4b926517259c87991d",
+    "digest": "1e31cfa820f2bd3c86ad58854ebdee5b88b8bda5b5b5c2fe189c84faecc80c8d",
     "risk": {
       "development": "R",
       "preview": "R",
@@ -41,7 +41,7 @@
   },
   {
     "operation": "capability.inspect/workflows",
-    "digest": "a9a3cb70fc5717dc08af4ee0806e5165fb2862761f36ab384c8c0173d4044cab",
+    "digest": "e1950f5da6e30976070a357c8ae0592d811116bd1c1a5d2970fa4d19c83b64dd",
     "risk": {
       "development": "R",
       "preview": "R",

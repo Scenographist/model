@@ -251,3 +251,105 @@ test('a caller that gives up causes no further call, and an unreadable item does
     assert.deepEqual([d.availability, d.reasons.includes('malformed-item'), d.items.map((i) => i['state'])], ['partial', true, ['unknown']], kind);
   }
 });
+
+const TWO = (first: string[], second: string[], resources: readonly AssignedResource[] = SCOPE.resources): AssignedScope => ({ ...SCOPE, accounts: [{ ...SCOPE.accounts[0]!, grants: first }, { alias: 'other', accountId: hex(0xa2), grants: second }], resources });
+
+test('a profile that was never checked cannot turn a service on', () => {
+  for (const bad of [{ enabled: 'vectorize' }, { v: 99 }, { entitlements: [{ capability: 'vectorize', entitled: true, validUntil: 'soon' }] }, { entitlements: [{ capability: 'vectorize', entitled: true, validUntil: '2026-02-31T00:00:00.000Z' }] }]) {
+    assert.throws(() => setup({}, { ...PROFILE, ...bad } as unknown as CapabilityProfile), { code: 'INVALID_PROFILE' }, JSON.stringify(bad));
+  }
+  const enabled: Capability[] = [];
+  const mine = capabilityProfile({ ...PROFILE, enabled });
+  enabled.push('vectorize');
+  assert.deepEqual(mine.enabled, [], 'a later change to the source does not count');
+});
+
+test('versions of many workflows share ten pages', async () => {
+  const flows = Array.from({ length: 20 }, (_, i) => `flow-${String(i).padStart(2, '0')}`);
+  const scope = { ...SCOPE, resources: flows.map((f) => on('workflow', f, f)) };
+  let n = 0;
+  const { ask, calls } = setup({ [READ.workflows]: flows.map((name) => ({ name, script_name: 'app' })), 'capability.read-workflow-versions/default': ({ next }: { next?: string }) => page([{ id: uuid(100 + n++) }], next ? undefined : 'more') }, PROFILE, scope);
+  const r = await ask('workflows');
+  const d = r.data as unknown as Data;
+  assert.deepEqual([calls().length, d.availability, r.warnings.includes('truncated')], [11, 'partial', true]);
+  assert.deepEqual(d.items.map((i) => (i['details'] as Record<string, unknown>)['versions']), flows.map((_, i) => (i < 5 ? 2 : undefined)));
+});
+
+test('one that exists of many assigned is not a cut answer', async () => {
+  const many = { ...SCOPE, resources: Array.from({ length: 25 }, (_, i) => on('workflow', `flow-${i}`, i ? `gone-${i}` : 'app-build')) };
+  const r = await setup({}, PROFILE, many).ask('workflows');
+  assert.deepEqual([r.status, r.warnings, (r.data as unknown as Data).availability], ['ok', [], 'available']);
+  const apps = { ...SCOPE, resources: Array.from({ length: 21 }, (_, i) => on('container', `app-${i}`, uuid(200 + i))) };
+  const cut = setup({ [READ.containers]: 'NOT_FOUND' }, PROFILE, apps);
+  const c = await cut.ask('containers');
+  assert.deepEqual([c.warnings.includes('truncated'), (c.data as unknown as Data).availability, cut.calls().length], [true, 'partial', 20]);
+});
+
+test('the largest numbers a provider uses do not break an answer', async () => {
+  const top = 2_147_483_647;
+  const c = await setup({ [READ.containers]: { id: APP, max_instances: top } }).look('containers');
+  const g = await setup({ [READ.aiGateway]: [{ id: 'app-gateway', rate_limiting_limit: top }] }).look('aiGateway');
+  assert.deepEqual([(c.items[0]!['details'] as Record<string, unknown>)['maxInstances'], (g.items[0]!['details'] as Record<string, unknown>)['rateLimit']], [top, top]);
+});
+
+test('models: the account that this session may ask is asked', async () => {
+  const second = setup({}, PROFILE, TWO([], GRANTS));
+  assert.deepEqual([(await second.look('workersAI')).availability, second.calls().length], ['available', 1]);
+  const both = setup({}, PROFILE, TWO(GRANTS, GRANTS));
+  await both.look('workersAI');
+  assert.equal(both.calls().length, 1);
+  const none = setup({}, PROFILE, TWO([], []));
+  assert.deepEqual([(await none.look('workersAI')).availability, none.calls().length], ['no-permission', 0]);
+  const down = setup({ [READ.workersAI]: 'TIMEOUT' }, PROFILE, TWO(GRANTS, GRANTS));
+  assert.deepEqual([(await down.look('workersAI')).availability, down.calls().length], ['unavailable', 1], 'a fault is not a reason to try elsewhere');
+});
+
+test('a read that needs an approval, or is not allowed, was refused here', async () => {
+  const wait = setup();
+  wait.w.decision = () => 'needsGrant';
+  const a = await wait.look('vectorize');
+  const off = setup({}, PROFILE, { ...SCOPE, allowedOps: OPS.filter((o) => o !== READ.vectorize) });
+  const b = await off.look('vectorize');
+  assert.deepEqual([a, b].map((d) => [d.availability, d['permission'], d['enabled'], d.reasons]), [['no-permission', 'missing', true, ['grant-required']], ['no-permission', 'missing', true, ['not-enabled']]]);
+  assert.deepEqual([wait.calls(), off.calls()], [[], []]);
+});
+
+const binding = (worker: string, state: 'complete' | 'partial', observedAt = ISO): Observation => {
+  const from = { kind: 'worker', providerId: worker } as const;
+  return {
+    kind: 'worker', account: 'main', subject: worker, nodes: [{ ...from, facts: {} }], coverage: { state, reasons: state === 'complete' ? [] : ['MALFORMED_ITEM'], calls: 1, observedAt }, edges: [{ kind: 'binds', from, to: { kind: 'vectorize', providerId: 'app-search' }, label: 'SEARCH' }],
+    ...(state === 'complete' ? { edgesComplete: [{ from, kinds: ['binds'] }] } : {}),
+  };
+};
+test('twenty-one Workers that bind one index: twenty are shown, and the cut is said', async () => {
+  const workers = Array.from({ length: 21 }, (_, i) => `app-${i}`);
+  const s = setup({}, PROFILE, { ...SCOPE, resources: [on('vectorize', 'search', 'app-search'), ...workers.map((w) => on('worker', w, w))] });
+  s.inventory.session.learn(s.w.scope!, workers.map((w) => binding(w, 'complete')));
+  const r = await s.ask('vectorize');
+  const d = r.data as unknown as Data;
+  assert.deepEqual([(d.items[0]!['boundBy'] as unknown[]).length, r.warnings, d['bindingsKnown']], [20, ['truncated'], true]);
+});
+
+test('bindings are known only while the last look is recent and whole', async () => {
+  const s = setup();
+  const known = async () => (await s.look('vectorize'))['bindingsKnown'];
+  s.inventory.session.learn(s.w.scope!, [binding('app', 'complete')]);
+  assert.equal(await known(), true);
+  s.w.ports.clock.advance(60_000);
+  s.inventory.session.learn(s.w.scope!, [binding('app', 'partial', new Date(s.w.ports.clock.now()).toISOString())]);
+  assert.equal(await known(), false, 'the last look was not whole');
+  s.inventory.session.learn(s.w.scope!, [binding('app', 'complete', new Date(s.w.ports.clock.now()).toISOString())]);
+  assert.equal(await known(), true);
+  s.w.ports.clock.advance(30 * 24 * 3_600_000);
+  assert.equal(await known(), false, 'and a month later nobody knows');
+});
+
+test('facts from before a failed read keep their own time', async () => {
+  const s = setup();
+  await s.look('vectorize');
+  s.w.ports.clock.advance(3_600_000);
+  s.w.answer = provider({ [READ.vectorize]: 'TIMEOUT' });
+  const r = await s.ask('vectorize');
+  const d = r.data as unknown as Data;
+  assert.deepEqual([r.observedAt, d.items[0]!['observedAt'], d.availability, d['verifiedAt'], (d.items[0]!['details'] as Record<string, unknown>)['dimensions']], [ISO, ISO, 'unavailable', undefined, 768]);
+});

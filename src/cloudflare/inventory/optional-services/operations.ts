@@ -61,7 +61,7 @@ export const AVAILABILITY = [
   'not-configured',
   /** The profile states that the account has not bought it. Nothing was read. */
   'not-entitled',
-  /** No verified grant. Nothing was read. */
+  /** This session may not read it: no verified grant, no approval, or a read that is not allowed. Nothing was read. */
   'no-permission',
   /** The provider refused or did not answer. */
   'unavailable',
@@ -72,7 +72,8 @@ export const AVAILABILITY = [
 export type Availability = (typeof AVAILABILITY)[number];
 const YES_NO = oneOf('yes', 'no', 'unknown');
 const bool = { type: 'boolean' } as const;
-const amount = int(0, 1_000_000_000);
+/** A provider may mean "no limit" with the largest number it knows. */
+const amount = int(0, Number.MAX_SAFE_INTEGER);
 /** Each question on its own, so that one answer is never taken for another. */
 const LEVELS = {
   availability: oneOf(...AVAILABILITY), reasons: list(CODE, 10), documented: bool, enabled: bool, configured: YES_NO, entitled: YES_NO, permission: oneOf('verified', 'missing', 'refused', 'unknown'), observed: YES_NO,

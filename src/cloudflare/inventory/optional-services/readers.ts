@@ -12,8 +12,16 @@ const code = (v: unknown, key: string): string | undefined => stringAt(v, key, /
 const given = (o: Readonly<Record<string, Fact | undefined>>): Facts => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as Facts;
 
 export interface Seen { readonly account: string; readonly coverage: Coverage; readonly nodes: readonly ObservedNode[]; readonly edges: readonly ObservedEdge[]; /** Reads about one resource say nothing about others. */ readonly subject?: string; readonly also?: readonly Coverage[] }
-export interface Context { readonly scope: AssignedScope; readonly read: Read }
-const FOLLOWED = 20;
+export interface Context {
+  readonly scope: AssignedScope;
+  readonly read: Read;
+  /** What one request may still do, over all accounts: resources to look at one by one, and pages of their versions. */
+  readonly left: { resources: number; pages: number };
+  /** Set when something was left out for that reason. */
+  cut: boolean;
+}
+/** #62 allows ten pages for a job. */
+export const contextOf = (scope: AssignedScope, read: Read): Context => ({ scope, read, left: { resources: 20, pages: 10 }, cut: false });
 
 /** Reads the assigned resources of one kind in one account. */
 type Reader = (c: Context, account: string) => Promise<readonly Seen[]>;
@@ -48,7 +56,8 @@ const aiGateway: Reader = async ({ scope, read }, account) => {
   return [{ account, coverage, nodes, edges: [] }];
 };
 
-const workflows: Reader = async ({ scope, read }, account) => {
+const workflows: Reader = async (c, account) => {
+  const { scope, read, left } = c;
   const [held, workers] = [heldIn(scope, account, 'workflow'), heldIn(scope, account, 'worker')];
   interface Flow { readonly id: string; readonly script: string | undefined; readonly facts: Facts }
   const { items, coverage } = await read({
@@ -61,13 +70,15 @@ const workflows: Reader = async ({ scope, read }, account) => {
   const also: Coverage[] = [];
   const nodes: ObservedNode[] = [];
   const edges: ObservedEdge[] = [];
-  for (const [n, { id, script, facts }] of items.entries()) {
+  for (const { id, script, facts } of items) {
     let more: Facts = {};
-    if (n < FOLLOWED) {
+    if (left.pages <= 0) c.cut = true;
+    else {
       const versions = await read({
-        operation: WORKFLOW_VERSIONS, place: { account, path: { workflow_name: id } }, items: asArray, identity: (v: { id: string }) => v.id,
+        operation: WORKFLOW_VERSIONS, maxPages: left.pages, place: { account, path: { workflow_name: id } }, items: asArray, identity: (v: { id: string }) => v.id,
         project: (i): { id: string; at: string | null } | null => { const v = stringAt(i, 'id', /^[0-9a-f-]{36}$/); return v === undefined ? null : { id: v, at: timeAt(i, 'created_on') ?? null }; },
       });
+      left.pages -= versions.coverage.calls;
       also.push(versions.coverage);
       // A count of a part would look like the whole.
       if (versions.coverage.state === 'complete') more = given({ versions: versions.items.length, latestVersionAt: versions.items.flatMap((v) => (v.at === null ? [] : [v.at])).sort().at(-1) });
@@ -80,10 +91,12 @@ const workflows: Reader = async ({ scope, read }, account) => {
 };
 
 /** One application at a time: its listing has no known permission. */
-const containers: Reader = async ({ scope, read }, account) => {
+const containers: Reader = async (c, account) => {
+  const { scope, read, left } = c;
   const out: Seen[] = [];
   const objects = heldIn(scope, account, 'durable-object');
-  for (const subject of [...heldIn(scope, account, 'container')].slice(0, FOLLOWED)) {
+  for (const subject of heldIn(scope, account, 'container')) {
+    if (left.resources-- <= 0) { c.cut = true; break; }
     const { items: [found], coverage } = await read({
       operation: CONTAINER, place: { account, path: { application_id: subject } }, items: asOne, single: true, identity: () => 'application',
       project: (i): { object: string | null; facts: Facts } | null => {
@@ -110,8 +123,6 @@ const containers: Reader = async ({ scope, read }, account) => {
 
 export const READ_HELD: Readonly<Record<Exclude<Capability, 'workersAI'>, Reader>> = Object.freeze({ vectorize, aiGateway, workflows, containers });
 export const heldCount = (scope: AssignedScope, capability: Capability): number => scope.resources.filter((r) => r.kind === KIND_OF[capability]).length;
-export const isCut = (scope: AssignedScope, capability: Capability): boolean =>
-  (capability === 'containers' || capability === 'workflows') && scope.accounts.some((a) => heldIn(scope, a.alias, KIND_OF[capability]).size > FOLLOWED);
 
 export interface Model { readonly name: string; readonly task?: string }
 export const readModels = ({ read }: Context, account: string) => read({

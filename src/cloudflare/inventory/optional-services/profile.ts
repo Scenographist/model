@@ -20,7 +20,7 @@ export interface CapabilityProfile {
 
 const bad = (what: string): never => { throw new Refusal('INVALID_PROFILE', what); };
 const capabilities = (v: unknown, key: string): readonly Capability[] =>
-  Array.isArray(v) && v.every((c) => CAPABILITIES.includes(c as Capability)) && new Set(v).size === v.length ? (v as Capability[]) : bad(`${key} must be a list of known services`);
+  Array.isArray(v) && v.every((c) => CAPABILITIES.includes(c as Capability)) && new Set(v).size === v.length ? ([...v] as Capability[]) : bad(`${key} must be a list of known services`);
 const exactly = (v: unknown, keys: readonly string[]): Record<string, unknown> =>
   isPlainObject(v) && Object.keys(v).sort().join() === [...keys].sort().join() ? v : bad(`needs exactly the fields ${keys.join(', ')}`);
 
@@ -32,7 +32,7 @@ export function capabilityProfile(value: unknown): CapabilityProfile {
     const e = exactly(x, ['capability', 'entitled', 'validUntil']);
     const [capability] = capabilities([e['capability']], 'capability');
     const until = e['validUntil'];
-    if (typeof e['entitled'] !== 'boolean' || typeof until !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(until) || Number.isNaN(Date.parse(until))) bad('an entitlement needs a yes or no and a UTC time');
+    if (typeof e['entitled'] !== 'boolean' || typeof until !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(until) || Number.isNaN(Date.parse(until)) || new Date(until).toISOString() !== until) bad('an entitlement needs a yes or no and a UTC time');
     return { capability: capability!, entitled: e['entitled'] as boolean, validUntil: until as string };
   });
   if (new Set(entitlements.map((e) => e.capability)).size !== entitlements.length) bad('two entitlements are about one service');
