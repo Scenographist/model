@@ -1,0 +1,77 @@
+# Conformance suite (CF-V2)
+
+It asks a broker every operation in the registry, in every project and environment, and compares what happens at the simulated provider with answers that were written separately.
+All evidence is simulated. A pass does not show that anything works against a real account.
+
+```ts
+const report = await runConformance({ subject: 'broker at <commit>', make, specs, expectations, errors });
+console.log(summarize(report));
+```
+
+`make({ sim, specs })` returns the broker under test behind a small adapter, `Broker` in `contract.ts`. `call` is the port of #72. The other methods open sessions, give handles, approve, and break the audit log. Say why in `blocked(operation)` when an operation cannot be tested yet.
+
+## Who knows what
+
+| | Reads |
+|---|---|
+| The broker | The registry and the provider. Never the expectations |
+| `expectations.json`, `errors.json` | Written by hand from the issues. No code, no addresses, no unknown fields |
+| The suite | Both. It judges by the provider's journal, not by what the broker says it did |
+
+`sample-registry.json` holds six operations from the catalogue (#73) at the commit it names, and three made-up writes, because the catalogue has none yet.
+
+## Checks
+
+Each runs for each enabled operation and each of the six profiles, on a new provider.
+
+| Check | A broker fails when |
+|---|---|
+| success | The calls, the answer or the effects differ from the independent ones |
+| closed-input, invalid-target | Extra fields, a wrong kind or an unknown handle get further than a denial, or reach the provider |
+| isolation | Another project, zone or environment can be reached, or the denial shows that it exists |
+| missing-scope, dead-credential | It succeeds, or falls back to another credential |
+| errors | One of 15 provider failures gets another code, comes with data, or is tried too often |
+| retry-after, recovers, deadline, cancellation | It ignores `Retry-After`, gives up at once, runs too long, or sends after a cancel |
+| pagination | Items are lost or doubled, a loop does not end, or a continuation works for someone else |
+| provider-mixup | Another project's data in a reply is shown, or a gap is called a success |
+| redaction | A credential, canary, provider id or instruction appears in an answer, an error or the audit |
+| audit | A call or denial leaves no record, or something is sent when no record can be made |
+| approval, single-use, drift | A write goes out without a fitting approval, twice, or after the target changed |
+| lost-answer | A write with a lost answer is called failed, or is sent again |
+
+An enabled operation without an independent answer fails. So does one without a source for its permission. If that source is only a proposal, the row is `blocked`.
+
+Outcomes are `tested`, `blocked`, `skipped` (does not apply) and `failed`. The verdict is `pass` only when nothing failed and nothing is blocked. The digest does not depend on the order of the cases.
+
+## Observed
+
+| Run | Result |
+|---|---|
+| Reference broker, 9 operations, 6 profiles | 621 tested, 0 failed, 9 blocked, 188 not applicable, about 3 seconds |
+| The same with one defect, for 29 defects | The suite fails each time, on the check named in the test |
+
+A success: `worker.inspect/settings` sends one call and shows five bindings as handles, without the text binding.
+A refusal: the same request with borealis's handle is denied like an unknown handle, with no call.
+
+The nine blocked rows are the two local planners, which the reference broker does not have, and seven permissions that are proposals only.
+
+## Add or change an answer
+
+1. Write the entry in `expectations.json` from the issue, not from the broker's output. Give `why`.
+2. `{name}` is replaced for each profile. Matchers are listed at `differences` in `expectations.ts`.
+3. Someone who did not write the adapter reviews it and puts their name in `reviewer`. Until then every report says that there is no reviewer.
+
+## Find one failure
+
+Pass `profiles: ['aurora-production']` and `checks: ['pagination']`. The detail says what differed. It never repeats a value, because the value may be the leak.
+
+## Limits
+
+- The reference broker in the tests exists to test this suite. It is not the connector.
+- `errors.json` allows two codes where #62 leaves room for two readings. Tighten it when #82 has decided.
+- Not covered: GraphQL operations, planners' content, and a real process boundary.
+- Ownership of the expectations is with one session so far. They need an independent review.
+
+## Roll back
+
+Remove the conformance directories and this file.

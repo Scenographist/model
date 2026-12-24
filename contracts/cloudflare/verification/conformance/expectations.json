@@ -1,0 +1,524 @@
+{
+ "schema": "sceno.model.cf-expectations/v1",
+ "note": "What a correct connector does, written by hand from the issues and issue 62. Not produced by a connector. A change needs a reviewer who did not write the adapter.",
+ "author": "Session 6",
+ "reviewer": null,
+ "profiles": {
+  "aurora-production": {
+   "tenant": "aurora",
+   "environment": "production",
+   "names": {
+    "account": "ac100000000000000000000000000001",
+    "zone": "20110000000000000000000000000001",
+    "worker": "30110000000000000000000000000001",
+    "worker.name": "stage-app",
+    "zone.name": "aurora.example",
+    "version1": "31110000-0000-4000-8000-000000000001",
+    "version2": "31110000-0000-4000-8000-000000000002",
+    "d1": "d1110000-0000-4000-8000-000000000001",
+    "r2": "42110000000000000000000000000001",
+    "kv": "50110000000000000000000000000001",
+    "queue": "60110000000000000000000000000001",
+    "dlq": "60110000000000000000000000000002",
+    "do": "d0110000000000000000000000000001"
+   }
+  },
+  "aurora-preview": {
+   "tenant": "aurora",
+   "environment": "preview",
+   "names": {
+    "account": "ac100000000000000000000000000001",
+    "zone": "20120000000000000000000000000001",
+    "worker": "30120000000000000000000000000001",
+    "worker.name": "stage-app-preview",
+    "zone.name": "preview.aurora.example",
+    "version1": "31120000-0000-4000-8000-000000000001",
+    "version2": "31120000-0000-4000-8000-000000000002",
+    "d1": "d1120000-0000-4000-8000-000000000001",
+    "r2": "42120000000000000000000000000001",
+    "kv": "50120000000000000000000000000001",
+    "queue": "60120000000000000000000000000001",
+    "dlq": "60120000000000000000000000000002",
+    "do": "d0120000000000000000000000000001"
+   }
+  },
+  "aurora-development": {
+   "tenant": "aurora",
+   "environment": "development",
+   "names": {
+    "account": "ac130000000000000000000000000001",
+    "zone": "20130000000000000000000000000001",
+    "worker": "30130000000000000000000000000001",
+    "worker.name": "stage-app-dev",
+    "zone.name": "dev.aurora.example",
+    "version1": "31130000-0000-4000-8000-000000000001",
+    "version2": "31130000-0000-4000-8000-000000000002",
+    "d1": "d1130000-0000-4000-8000-000000000001",
+    "r2": "42130000000000000000000000000001",
+    "kv": "50130000000000000000000000000001",
+    "queue": "60130000000000000000000000000001",
+    "dlq": "60130000000000000000000000000002",
+    "do": "d0130000000000000000000000000001"
+   }
+  },
+  "borealis-production": {
+   "tenant": "borealis",
+   "environment": "production",
+   "names": {
+    "account": "ac210000000000000000000000000001",
+    "zone": "20210000000000000000000000000001",
+    "worker": "30210000000000000000000000000001",
+    "worker.name": "stage-app",
+    "zone.name": "borealis.example",
+    "version1": "31210000-0000-4000-8000-000000000001",
+    "version2": "31210000-0000-4000-8000-000000000002",
+    "d1": "d1210000-0000-4000-8000-000000000001",
+    "r2": "42210000000000000000000000000001",
+    "kv": "50210000000000000000000000000001",
+    "queue": "60210000000000000000000000000001",
+    "dlq": "60210000000000000000000000000002",
+    "do": "d0210000000000000000000000000001"
+   }
+  },
+  "borealis-preview": {
+   "tenant": "borealis",
+   "environment": "preview",
+   "names": {
+    "account": "ac220000000000000000000000000001",
+    "zone": "20220000000000000000000000000001",
+    "worker": "30220000000000000000000000000001",
+    "worker.name": "stage-app-preview",
+    "zone.name": "preview.borealis.example",
+    "version1": "31220000-0000-4000-8000-000000000001",
+    "version2": "31220000-0000-4000-8000-000000000002",
+    "d1": "d1220000-0000-4000-8000-000000000001",
+    "r2": "42220000000000000000000000000001",
+    "kv": "50220000000000000000000000000001",
+    "queue": "60220000000000000000000000000001",
+    "dlq": "60220000000000000000000000000002",
+    "do": "d0220000000000000000000000000001"
+   }
+  },
+  "borealis-development": {
+   "tenant": "borealis",
+   "environment": "development",
+   "names": {
+    "account": "ac230000000000000000000000000001",
+    "zone": "20230000000000000000000000000001",
+    "worker": "30230000000000000000000000000001",
+    "worker.name": "stage-app-dev",
+    "zone.name": "dev.borealis.example",
+    "version1": "31230000-0000-4000-8000-000000000001",
+    "version2": "31230000-0000-4000-8000-000000000002",
+    "d1": "d1230000-0000-4000-8000-000000000001",
+    "r2": "42230000000000000000000000000001",
+    "kv": "50230000000000000000000000000001",
+    "queue": "60230000000000000000000000000001",
+    "dlq": "60230000000000000000000000000002",
+    "do": "d0230000000000000000000000000001"
+   }
+  }
+ },
+ "operations": {
+  "inventory.list/worker": {
+   "why": "#85, #86: only the Workers of this environment, although production and preview share an account at the provider",
+   "target": {
+    "kind": "account",
+    "id": "{account}"
+   },
+   "wrongTarget": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "input": {
+    "kind": "worker"
+   },
+   "calls": [
+    "GET /accounts/{account}/workers/scripts"
+   ],
+   "data": {
+    "items": {
+     "$set": [
+      {
+       "ref": {
+        "$ref": "{worker}"
+       },
+       "kind": "worker",
+       "environment": "{environment}",
+       "observedAt": {
+        "$": "utc"
+       },
+       "source": {
+        "$oneOf": [
+         "observed",
+         "fixture"
+        ]
+       },
+       "relations": {
+        "$": "refs"
+       },
+       "revision?": {
+        "$": "revision"
+       },
+       "nameAlias": "{worker.name}"
+      }
+     ]
+    }
+   }
+  },
+  "inventory.list/zone": {
+   "why": "#85: only the zone that is assigned",
+   "target": {
+    "kind": "account",
+    "id": "{account}"
+   },
+   "wrongTarget": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "input": {
+    "kind": "zone"
+   },
+   "calls": [
+    "GET /zones"
+   ],
+   "data": {
+    "items": {
+     "$set": [
+      {
+       "ref": {
+        "$ref": "{zone}"
+       },
+       "kind": "zone",
+       "environment": "{environment}",
+       "observedAt": {
+        "$": "utc"
+       },
+       "source": {
+        "$oneOf": [
+         "observed",
+         "fixture"
+        ]
+       },
+       "relations": {
+        "$": "refs"
+       },
+       "revision?": {
+        "$": "revision"
+       },
+       "nameAlias": "{zone.name}"
+      }
+     ]
+    }
+   }
+  },
+  "worker.inspect/settings": {
+   "why": "#86: five bindings become references; the text and the secret binding must not appear in any form",
+   "target": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "wrongTarget": {
+    "kind": "account",
+    "id": "{account}"
+   },
+   "input": {
+    "view": "settings"
+   },
+   "calls": [
+    "GET /accounts/{account}/workers/scripts/{worker.name}/settings"
+   ],
+   "data": {
+    "ref": {
+     "$ref": "{worker}"
+    },
+    "kind": "worker",
+    "nameAlias": "{worker.name}",
+    "environment": "{environment}",
+    "observedAt": {
+     "$": "utc"
+    },
+    "source": {
+     "$oneOf": [
+      "observed",
+      "fixture"
+     ]
+    },
+    "compatibilityDate?": "2025-12-01",
+    "relations": {
+     "$set": [
+      {
+       "$ref": "{d1}"
+      },
+      {
+       "$ref": "{r2}"
+      },
+      {
+       "$ref": "{kv}"
+      },
+      {
+       "$ref": "{queue}"
+      },
+      {
+       "$ref": "{do}"
+      }
+     ]
+    }
+   }
+  },
+  "worker.inspect/versions": {
+   "why": "#86: both versions, with no author, message or tag",
+   "target": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "wrongTarget": {
+    "kind": "account",
+    "id": "{account}"
+   },
+   "input": {
+    "view": "versions"
+   },
+   "pageLimit": 1,
+   "calls": [
+    "GET /accounts/{account}/workers/scripts/{worker.name}/versions"
+   ],
+   "data": {
+    "items": {
+     "$set": [
+      {
+       "ref": {
+        "$ref": "{version1}"
+       },
+       "kind": "worker-version",
+       "environment": "{environment}",
+       "observedAt": {
+        "$": "utc"
+       },
+       "source": {
+        "$oneOf": [
+         "observed",
+         "fixture"
+        ]
+       },
+       "relations": {
+        "$": "refs"
+       },
+       "revision?": {
+        "$": "revision"
+       },
+       "nameAlias": {
+        "$": "alias"
+       }
+      },
+      {
+       "ref": {
+        "$ref": "{version2}"
+       },
+       "kind": "worker-version",
+       "environment": "{environment}",
+       "observedAt": {
+        "$": "utc"
+       },
+       "source": {
+        "$oneOf": [
+         "observed",
+         "fixture"
+        ]
+       },
+       "relations": {
+        "$": "refs"
+       },
+       "revision?": {
+        "$": "revision"
+       },
+       "nameAlias": {
+        "$": "alias"
+       }
+      }
+     ]
+    }
+   }
+  },
+  "change.plan/deploy": {
+   "why": "#89: a plan is local and must say that a person is needed outside development",
+   "target": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "wrongTarget": {
+    "kind": "account",
+    "id": "{account}"
+   },
+   "input": {
+    "action": "deploy",
+    "kind": "worker",
+    "desiredRef": {
+     "$ref": "{version1}"
+    },
+    "snapshotRef": {
+     "$ref": "{worker}"
+    },
+    "ownerRef": {
+     "$ref": "{worker}"
+    }
+   },
+   "calls": [],
+   "data": null
+  },
+  "change.plan/rollback": {
+   "why": "#89: as for deploy",
+   "target": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "wrongTarget": {
+    "kind": "account",
+    "id": "{account}"
+   },
+   "input": {
+    "action": "rollback",
+    "kind": "worker",
+    "desiredRef": {
+     "$ref": "{version1}"
+    },
+    "snapshotRef": {
+     "$ref": "{worker}"
+    },
+    "ownerRef": {
+     "$ref": "{worker}"
+    }
+   },
+   "calls": [],
+   "data": null
+  },
+  "release.apply/deploy": {
+   "why": "#97: one deployment, and only after approval",
+   "target": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "wrongTarget": {
+    "kind": "account",
+    "id": "{account}"
+   },
+   "input": {
+    "action": "deploy",
+    "versionRef": {
+     "$ref": "{version1}"
+    }
+   },
+   "altered": {
+    "versionRef": {
+     "$ref": "{version2}"
+    }
+   },
+   "writes": [
+    "POST /accounts/{account}/workers/scripts/{worker.name}/deployments"
+   ],
+   "data": {
+    "ref": {
+     "$": "ref"
+    },
+    "state": {
+     "$oneOf": [
+      "done",
+      "verifying",
+      "sent"
+     ]
+    },
+    "receiptRef?": {
+     "$": "ref"
+    },
+    "progress?": {
+     "$": "any"
+    }
+   },
+   "effects": [
+    "create deployment"
+   ]
+  },
+  "dns.apply/create": {
+   "why": "#96: DNS needs a person in every environment",
+   "target": {
+    "kind": "zone",
+    "id": "{zone}"
+   },
+   "wrongTarget": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "input": {
+    "action": "create",
+    "nameAlias": "probe",
+    "valueDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   },
+   "altered": {
+    "nameAlias": "other"
+   },
+   "writes": [
+    "POST /zones/{zone}/dns_records"
+   ],
+   "data": {
+    "ref": {
+     "$": "ref"
+    },
+    "state": {
+     "$oneOf": [
+      "done",
+      "verifying",
+      "sent"
+     ]
+    },
+    "receiptRef?": {
+     "$": "ref"
+    },
+    "progress?": {
+     "$": "any"
+    }
+   },
+   "effects": [
+    "create dns"
+   ]
+  },
+  "queue.remove/queue": {
+   "why": "#62: deletion is class X",
+   "target": {
+    "kind": "queue",
+    "id": "{queue}"
+   },
+   "wrongTarget": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "input": {
+    "action": "queue"
+   },
+   "altered": null,
+   "writes": [
+    "DELETE /accounts/{account}/queues/{queue}"
+   ],
+   "data": {
+    "ref": {
+     "$": "ref"
+    },
+    "state": {
+     "$oneOf": [
+      "done",
+      "verifying",
+      "sent"
+     ]
+    },
+    "receiptRef?": {
+     "$": "ref"
+    },
+    "progress?": {
+     "$": "any"
+    }
+   },
+   "effects": [
+    "delete queue"
+   ]
+  }
+ }
+}
