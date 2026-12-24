@@ -74,7 +74,7 @@ export interface EffectAdapter {
   /** `rejected` only if the provider definitely did nothing, `not-sent` only if it was never asked. Anything unclear throws. */
   send(envelope: Envelope, context: SendContext): Promise<'accepted' | 'rejected' | 'not-sent'>;
   /** Reads the target. `absent` is not proof: a change can show up late. `never` is: the audit ledger says it did not and cannot happen. */
-  readback(record: JobRecord, signal: AbortSignal): Promise<'applied' | 'absent' | 'never' | 'unclear'>;
+  readback(record: OpenRecord, signal: AbortSignal): Promise<'applied' | 'absent' | 'never' | 'unclear'>;
 }
 
 export interface JobLimits {
