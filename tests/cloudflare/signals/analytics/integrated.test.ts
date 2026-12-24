@@ -39,3 +39,17 @@ for (const [environment, identity] of [['production'], ['preview'], ['production
     if (identity) assert.deepEqual(w.approved, []);
   });
 }
+
+test('on the real transport, one refusal by an overloaded provider does not end a query', { skip: missing }, async () => {
+  let refusals = 0;
+  const w = await integrated({
+    fragments: [INVENTORY_FRAGMENT, METRICS_FRAGMENT], readers: READERS, templates: Object.fromEntries(allDocuments().map((d) => [d.id, d.text])), startsAfterMs: 30 * 3_600_000,
+    intercept: ({ operationId, body }) => {
+      if (refusals < 1 && operationId.startsWith('metrics.')) { refusals++; return { status: 503, headers: { 'content-type': 'application/json' }, body: '{}' }; }
+      const [, side, dataset] = operationId.includes('-limits/') ? /\b(accounts|zones)\(.*?settings \{ (\w+)/s.exec(body.query)! : [];
+      return dataset ? { status: 200, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ data: { viewer: { [side!]: [{ settings: { [dataset]: LIMITS } }] } }, errors: null }) } : null;
+    },
+  });
+  const r = await w.ask(createMetrics({ session: w.session }), 'metrics.query', { target: w.ref('api'), series: 'requests', resolution: 'hour', window: DAY });
+  assert.deepEqual([r.status, r.warnings, refusals], ['ok', [], 1]);
+});

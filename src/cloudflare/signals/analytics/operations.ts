@@ -31,7 +31,7 @@ function stored(family: Family, which: Kind): OperationSpec {
     permissions: { auth: 'account-token', candidates: [account ? { group: 'Account Analytics Read', scope: 'account' } : { group: 'Analytics Read', scope: 'zone' }], evidence: PERMISSIONS_PAGE },
     scope: { boundary: account ? 'account' : 'zone', targets: [account ? 'worker' : 'zone'] }, effect: 'read', ...(rows ? { windowHours: 24 } : {}), ...(SECURITY.has(family) ? { atLeast: S } : {}),
     data: object({ seen: REF }), projection: { collection: null, fields: [{ from: '/viewer', to: 'seen', transform: 'ref' }], supplied: [] }, paging: null,
-    budget: { rateClass: 'graphql-read', deadlineMs: 20_000, calls: 1, responseBytes: 1_048_576 }, feature: { state: 'offline', reason: null }, source: PERMISSIONS_PAGE,
+    budget: { rateClass: 'graphql-read', deadlineMs: 20_000, calls: 3, responseBytes: 1_048_576 }, feature: { state: 'offline', reason: null }, source: PERMISSIONS_PAGE,
     examples: pair(request(account ? 'worker' : 'zone', rows ? { window: WINDOW } : {}), { seen: request('seen')['target'] as string }),
   });
 }
