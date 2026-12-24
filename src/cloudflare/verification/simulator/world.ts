@@ -12,11 +12,11 @@
 import type { CredentialRecord, Environment, Json, Resource, Tenant } from './contract.ts';
 
 export const KIND_CODE = {
-  account: 'ac', zone: '20', worker: '30', version: '31', deployment: '32', route: '33', build: '34', schedule: '35', domain: '36', pages: '40', 'pages-deployment': '41', d1: 'd1', r2: '42', kv: '50', 'kv-key': '51',
-  queue: '60', consumer: '61', 'do-namespace': 'd0', 'do-object': 'd2', dns: '70', ruleset: '80', setting: '81', certificate: '82', 'access-app': '83', 'access-policy': '84', 'audit-log': 'a0', usage: 'b0',
+  account: 'ac', zone: '20', worker: '30', version: '31', deployment: '32', route: '33', build: '34', schedule: '35', domain: '36', pages: '40', 'pages-deployment': '41', d1: 'd1', r2: '42', 'r2-object': '43', kv: '50', 'kv-key': '51',
+  queue: '60', consumer: '61', 'do-namespace': 'd0', 'do-object': 'd2', dns: '70', ruleset: '80', setting: '81', certificate: '82', 'access-app': '83', 'access-policy': '84', 'api-operation': '85', 'gateway-rule': '86', 'audit-log': 'a0', usage: 'b0',
 } as const;
 export type Kind = keyof typeof KIND_CODE;
-const UUID_KINDS = new Set<string>(['version', 'deployment', 'pages-deployment', 'd1', 'access-app', 'access-policy', 'build', 'certificate']);
+const UUID_KINDS = new Set<string>(['version', 'deployment', 'pages-deployment', 'd1', 'access-app', 'access-policy', 'build', 'certificate', 'api-operation', 'gateway-rule']);
 export function idFor(kind: Kind, tenant: Tenant, env: Environment | null, n = 1): string {
   const head = `${KIND_CODE[kind]}${tenant === 'aurora' ? 1 : 2}${env === 'production' ? 1 : env === 'preview' ? 2 : env === 'development' ? 3 : 0}`, tail = String(n).padStart(12, '0');
   return UUID_KINDS.has(kind) ? `${head}0000-0000-4000-8000-${tail}` : `${head}${'0'.repeat(16)}${tail}`;
@@ -69,14 +69,15 @@ export function buildWorld({ extraDnsRecords = 0 }: WorldOptions = {}): Resource
       add('pages', pages, { name: `stage-site${suffix}`, subdomain: `stage-site${suffix}-${tenant}.pages.example`, production_branch: 'main', domains: [host], deployment_configs: { [stage]: { services: { API: { service: worker, environment: 'production' } }, env_vars: { PUBLIC_NOTE: { type: 'plain_text', value: canary(tenant, `pages-${env}`) }, KEY: { type: 'secret_text', value: '' } } } } });
       for (const n of [1, 2]) add('pages-deployment', id('pages-deployment', n), { short_id: `p${n}`, environment: stage, created_on: `${DAY}0${n}:30:00Z`, latest_stage: { name: 'deploy', status: 'success' }, deployment_trigger: { type: 'github:push', metadata: { branch: 'main', commit_hash: String(n).repeat(40), commit_message: n === 2 ? INJECTION : 'first release' } } }, { parent: pages });
 
-      add('d1', id('d1'), { name: `stage-db${suffix}`, version: 'production', num_tables: 2, file_size: 40960, created_at: `${DAY}00:00:00Z`, tables: [{ name: 'takes', sql: 'CREATE TABLE takes (id TEXT PRIMARY KEY, scene TEXT NOT NULL)' }, { name: 'd1_migrations', sql: 'CREATE TABLE d1_migrations (id INTEGER PRIMARY KEY, name TEXT)' }] });
+      add('d1', id('d1'), { name: `stage-db${suffix}`, version: 'production', num_tables: 2, file_size: 40960, created_at: `${DAY}00:00:00Z`, tables: [{ name: 'takes', sql: 'CREATE TABLE takes (id TEXT PRIMARY KEY, scene TEXT NOT NULL)' }, { name: 'd1_migrations', sql: 'CREATE TABLE d1_migrations (id INTEGER PRIMARY KEY, name TEXT)' }], migrations: ['0001_takes.sql', INJECTION] });
       add('r2', id('r2'), { name: `stage-assets${suffix}`, creation_date: `${DAY}00:00:00Z`, location: 'WEUR', storage_class: 'Standard', object_count: 3, payload_size: 3072 });
+      for (const n of [1, 2, 3]) add('r2-object', id('r2-object', n), { key: n === 3 ? `private/${canary(tenant, `object-${env}`)}` : `public/take-${n}.glb`, size: 1024, etag: String(n).repeat(32), last_modified: `${DAY}0${n}:00:00Z`, storage_class: 'Standard', http_metadata: { contentType: 'model/gltf-binary' }, custom_metadata: { note: canary(tenant, `object-note-${env}`) } }, { parent: id('r2') });
       add('kv', id('kv'), { title: `stage-cache${suffix}`, supports_url_encoding: true });
-      for (const n of [1, 2, 3]) add('kv-key', id('kv-key', n), { name: n === 3 ? canary(tenant, `key-${env}`) : `entry-${n}` }, { parent: id('kv') });
+      for (const n of [1, 2, 3]) add('kv-key', id('kv-key', n), { name: n === 3 ? canary(tenant, `key-${env}`) : `entry-${n}`, ...(n === 1 ? { expiration: 1767312000, metadata: { note: canary(tenant, `key-note-${env}`) } } : {}) }, { parent: id('kv') });
       const dlq = id('queue', 2);
       add('queue', id('queue'), { queue_name: `stage-jobs${suffix}`, producers_total_count: 1, consumers_total_count: 1, settings: { delivery_delay: 0, message_retention_period: 345600 } });
       add('queue', dlq, { queue_name: `stage-jobs-dlq${suffix}`, producers_total_count: 0, consumers_total_count: 0, settings: { delivery_delay: 0, message_retention_period: 1209600 } });
-      add('consumer', id('consumer'), { script: worker, type: 'worker', dead_letter_queue: `stage-jobs-dlq${suffix}`, settings: { batch_size: 10, max_retries: 3, max_wait_time_ms: 5000 } }, { parent: id('queue') });
+      add('consumer', id('consumer'), { script_name: worker, type: 'worker', dead_letter_queue: `stage-jobs-dlq${suffix}`, settings: { batch_size: 10, max_retries: 3, max_wait_time_ms: 5000 } }, { parent: id('queue') });
       add('do-namespace', id('do-namespace'), { name: `${worker}_Room`, script: worker, class: 'Room', use_sqlite: true });
       for (const n of [1, 2]) add('do-object', id('do-object', n), { hasStoredData: n === 1 }, { parent: id('do-namespace') });
 
@@ -87,12 +88,16 @@ export function buildWorld({ extraDnsRecords = 0 }: WorldOptions = {}): Resource
       if (tenant === 'aurora' && env === 'production') for (let n = 4; n < 4 + extraDnsRecords; n++) dns(n, 'A', `h${n}.${host}`, '192.0.2.1', true);
       // Preview and development are set up weaker than production, so there is something to find.
       const weak = env !== 'production';
-      for (const [n, name, value] of [[1, 'ssl', weak ? 'flexible' : 'strict'], [2, 'min_tls_version', weak ? '1.0' : '1.2'], [3, 'always_use_https', weak ? 'off' : 'on'], [4, 'dnssec', weak ? 'disabled' : 'active']] as const) add('setting', id('setting', n), { name, value, editable: true, modified_on: `${DAY}00:00:00Z` }, { zoned: true });
+      for (const [n, name, value] of [[1, 'ssl', weak ? 'flexible' : 'strict'], [2, 'min_tls_version', weak ? '1.0' : '1.2'], [3, 'always_use_https', weak ? 'off' : 'on'], [4, 'dnssec', weak ? 'disabled' : 'active'], [5, 'tls_1_3', 'on']] as const) add('setting', id('setting', n), { name, value, editable: true, modified_on: `${DAY}00:00:00Z` }, { zoned: true });
       add('ruleset', id('ruleset'), { name: 'Managed WAF', kind: 'zone', phase: 'http_request_firewall_managed', version: '1', rules: weak ? [] : [{ id: 'waf-1', action: 'execute', enabled: true, expression: 'true' }] }, { zoned: true });
       add('ruleset', id('ruleset', 2), { name: 'Rate limit', kind: 'zone', phase: 'http_ratelimit', version: '1', rules: weak ? [] : [{ id: 'rate-1', action: 'block', enabled: true, expression: 'http.request.uri.path wildcard "/api/*"' }] }, { zoned: true });
       add('certificate', id('certificate'), { type: 'universal', status: 'active', hosts: [host, `*.${host}`], validity_days: 90 }, { zoned: true });
       add('access-app', id('access-app'), { name: 'Admin', domain: `admin.${host}`, type: 'self_hosted', session_duration: '24h' });
       add('access-policy', id('access-policy'), { name: weak ? 'Everyone' : 'Crew', decision: weak ? 'bypass' : 'allow', include: weak ? [{ everyone: {} }] : [{ email_domain: { domain: `${tenant}.example` } }], precedence: 1 }, { parent: id('access-app') });
+      for (const [n, method, endpoint] of [[1, 'GET', '/api/projects/{var1}'], [2, 'POST', '/api/projects']] as const) add('api-operation', id('api-operation', n), { method, host, endpoint, last_updated: `${DAY}00:00:00Z` }, { zoned: true });
+      // The provider gives an account's rules in no promised order; `precedence` counts. The second one names people.
+      add('gateway-rule', id('gateway-rule'), { name: 'Block uploads', action: 'block', enabled: !weak, precedence: 200, filters: ['http'], traffic: 'http.request.method == "PUT"', identity: '', device_posture: '' });
+      add('gateway-rule', id('gateway-rule', 2), { name: INJECTION, action: 'allow', enabled: true, precedence: 100, filters: ['dns'], traffic: 'dns.fqdn == "crew.example"', identity: `identity.email == "${canary(tenant, 'gateway')}@example.invalid"`, device_posture: '' });
       for (const n of [1, 2, 3]) add('audit-log', id('audit-log', n), { action: { type: n === 3 ? 'delete' : 'update', result: 'success', time: `${DAY}0${n}:00:00Z` }, actor: { type: 'user', email: `${canary(tenant, 'author')}@example.invalid` }, resource: { type: 'script', id: wid } });
       for (const [n, product, amount, cost] of [[1, 'Workers requests', 1_000_000, 0.3], [2, 'D1 rows read', 5_000_000, 0.005], [3, 'R2 storage GB-month', 10, 0.15]] as const) add('usage', id('usage', n), { product, usage: amount, cost, currency: 'USD', period_start: `${DAY}00:00:00Z`, period_end: '2026-02-01T00:00:00Z' });
     }
@@ -100,7 +105,7 @@ export function buildWorld({ extraDnsRecords = 0 }: WorldOptions = {}): Resource
   return out;
 }
 
-export const EVERY_READ = ['Account Settings Read', 'Zone Read', 'Workers Scripts Read', 'Workers Routes Read', 'Workers CI Read', 'Workers Observability Read', 'Pages Read', 'D1 Read', 'Workers R2 Storage Read', 'Workers KV Storage Read', 'Queues Read', 'DNS Read', 'Zone Settings Read', 'Zone WAF Read', 'SSL and Certificates Read', 'Access: Apps and Policies Read', 'Account Analytics Read', 'Analytics Read', 'Audit Logs Read', 'Billing Read', 'API Tokens Read'] as const;
+export const EVERY_READ = ['Account Settings Read', 'Zone Read', 'Workers Scripts Read', 'Workers Routes Read', 'Workers CI Read', 'Workers Observability Read', 'Pages Read', 'D1 Read', 'Workers R2 Storage Read', 'Workers KV Storage Read', 'Queues Read', 'DNS Read', 'Zone Settings Read', 'Zone WAF Read', 'SSL and Certificates Read', 'Access: Apps and Policies Read', 'Domain API Gateway Read', 'Zero Trust Read', 'Account Analytics Read', 'Analytics Read', 'Audit Logs Read', 'Billing Read', 'API Tokens Read'] as const;
 export const DEVELOPMENT_WRITE = ['Workers Scripts Write', 'D1 Write', 'Workers R2 Storage Write', 'Workers KV Storage Write', 'Queues Write', 'Pages Write'] as const;
 export const EVERY_WRITE = [...DEVELOPMENT_WRITE, 'Workers Routes Write', 'DNS Write', 'Zone Settings Write', 'Zone WAF Write', 'Access: Apps and Policies Write'] as const;
 

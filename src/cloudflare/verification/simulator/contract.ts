@@ -87,6 +87,8 @@ export type Fault =
   | { readonly kind: 'expired-credential' }
   | { readonly kind: 'timeout-before-effect' }
   | { readonly kind: 'timeout-after-effect' }
+  /** No answer comes, and the call takes effect only `ms` after it was sent. */
+  | { readonly kind: 'late-effect'; readonly ms: number }
   | { readonly kind: 'connection-reset' }
   /** The network delivers one request twice. The caller sees one answer. */
   | { readonly kind: 'duplicate-delivery' }
