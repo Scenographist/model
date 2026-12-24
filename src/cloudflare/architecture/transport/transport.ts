@@ -14,11 +14,13 @@ import type { Attempt, Credential, ResolvedScope, TransportOptions, TransportPor
 interface Failure { readonly status: Exclude<Status, 'ok' | 'pending'>; readonly code: ErrorCode; readonly retryable: boolean; readonly retryAfterMs?: number; readonly warnings?: readonly string[] }
 type Sent<T = unknown> = { readonly response: T } | { readonly fault: 'timeout' | 'cancelled' | 'connection' };
 interface Page { readonly data: unknown; readonly partial: boolean; readonly warnings: readonly string[]; readonly next?: string }
-interface Job { readonly wanted: readonly (readonly [string, unknown])[]; /** Provider identifiers that were read. None may show up in a result. */ readonly private: Set<string>; readonly spec: OperationSpec; readonly scope: ResolvedScope; readonly params: JsonObject; readonly signal: AbortSignal; readonly end: number; readonly attempts: Attempt[] }
+interface Job { readonly wanted: readonly (readonly [string, unknown])[]; /** Provider identifiers that were read. None may show up in a result. */ readonly private: Set<string>; /** A part of a value was outside the scope. */ incomplete: boolean; readonly spec: OperationSpec; readonly scope: ResolvedScope; readonly params: JsonObject; readonly signal: AbortSignal; readonly end: number; readonly attempts: Attempt[] }
 
 const isFailure = (v: Answer | Failure): v is Failure => 'status' in v;
 const hasCode = (e: unknown, code: string): boolean => { try { return typeof e === 'object' && e !== null && (e as { code?: unknown }).code === code; } catch { return false; } };
 const failure = (status: Failure['status'], code: ErrorCode, retryable = false, more: Partial<Failure> = {}): Failure => ({ status, code, retryable, ...more });
+/** Belongs to somebody else, so not even its existence is told. */
+const FOREIGN = Symbol('outside the scope');
 const CANCELLED = failure('unavailable', 'UNAVAILABLE', false, { warnings: ['cancelled'] });
 const BACKOFF_MS = 250;
 /** An audit record has to be written in this time, also when the time of the call is over. */
@@ -65,7 +67,7 @@ export class BoundedTransport implements TransportPort {
     const inputDigest = digestJson(params);
     const now = this.#clock.now();
     const budget = Math.min((params['deadlineMs'] as number | undefined) ?? spec.budget.deadlineMs, spec.budget.deadlineMs);
-    const job: Job = { spec, scope, params, signal, end: now + budget, attempts: [], private: new Set(), wanted };
+    const job: Job = { spec, scope, params, signal, end: now + budget, attempts: [], private: new Set(), incomplete: false, wanted };
     const answer = (status: Status, more: JsonObject): Result => ({ v: 1, requestId, status, evidenceRefs: [], observedAt: new Date(this.#clock.now()).toISOString(), warnings: [], auditId, ...more }) as unknown as Result;
     const failed = ({ status, code, retryable, retryAfterMs, warnings = [] }: Failure): Result => answer(status, { warnings, error: { code, retryable, ...(retryAfterMs === undefined ? {} : { retryAfterMs: Math.min(retryAfterMs, 86_400_000) }) } });
 
@@ -78,7 +80,8 @@ export class BoundedTransport implements TransportPort {
       const done = spec.effect === 'read' ? await this.#read(job) : await this.#write(job, requestId, inputDigest);
       if ('code' in done) result = failed(done);
       else {
-        result = answer(done.partial ? 'partial' : 'ok', { data: done.data, warnings: [...new Set(done.warnings)].sort(), ...(done.next ? { next: done.next } : {}), ...(done.partial ? { error: { code: 'PARTIAL', retryable: false } } : {}) });
+        const partial = done.partial || job.incomplete, warnings = [...done.warnings, ...(job.incomplete ? ['outside-scope'] : [])];
+        result = answer(partial ? 'partial' : 'ok', { data: done.data, warnings: [...new Set(warnings)].sort(), ...(done.next ? { next: done.next } : {}), ...(partial ? { error: { code: 'PARTIAL', retryable: false } } : {}) });
         if (!validate(spec.outputSchema, result).valid || looksReal(result) || this.#exposes(job, result)) result = failed(this.#unusable(spec));
       }
     } catch (e) {
@@ -306,26 +309,37 @@ export class BoundedTransport implements TransportPort {
 
   // --- projection ---
 
-  #project({ spec, scope, wanted, private: seen }: Job, items: readonly JsonObject[]): unknown {
-    const rows = items.map((item) => {
+  #project(job: Job, items: readonly JsonObject[]): unknown {
+    const { spec, scope, wanted, private: seen } = job;
+    const rows = items.flatMap((item) => {
       const row: Record<string, unknown> = {};
       const hidden = [...(spec.paging ? [spec.paging.stableId] : []), ...spec.projection.fields.filter((f) => f.transform === 'ref').map((f) => f.from)];
       for (const from of hidden) { const id = at(item, from); if (typeof id === 'string') seen.add(id); }
-      for (const f of spec.projection.fields) { const v = this.#field(scope, spec, f, at(item, f.from)); if (v !== undefined) row[f.to] = v; }
-      return { ...pick(this.#o.supply.item(scope, spec, Object.freeze({ ...row })), spec.projection.supplied), ...row };
+      for (const f of spec.projection.fields) {
+        const v = this.#field(job, f, at(item, f.from));
+        if (v === FOREIGN) {
+          if (spec.projection.collection === null) throw new Error('the answer is about something outside the scope');
+          return [];
+        }
+        if (v !== undefined) row[f.to] = v;
+      }
+      return [{ ...pick(this.#o.supply.item(scope, spec, Object.freeze({ ...row })), spec.projection.supplied), ...row }];
     });
     if (spec.projection.collection === null) return rows[0];
     const kept = rows.filter((row) => wanted.every(([k, v]) => (row as JsonObject)[k] === v));
     return { items: kept, ...(spec.projection.beside.length ? pick(this.#o.supply.beside?.(scope, spec, kept) ?? {}, spec.projection.beside) : {}) };
   }
 
-  #field(scope: ResolvedScope, spec: OperationSpec, field: OperationSpec['projection']['fields'][number], v: unknown): unknown {
+  #field(job: Job, field: OperationSpec['projection']['fields'][number], v: unknown): unknown {
     if (v === undefined || v === null) return undefined;
     switch (field.transform) {
       case 'copy': return ['string', 'number', 'boolean'].includes(typeof v) ? v : undefined;
       case 'digest': return digestJson(v);
       case 'ref': {
-        const ref = this.#o.refs.mint(scope, operationId(spec), field.to, v);
+        const made = this.#o.refs.mint(job.scope, operationId(job.spec), field.to, v);
+        if (made === null) return FOREIGN;
+        const some = typeof made === 'object' && 'refs' in made, ref = some ? made.refs : made;
+        if (some) job.incomplete = true;
         // Whatever the identifier looks like, a reference made from it is not random.
         if ([ref].flat().some((x) => (Array.isArray(v) ? v : [v]).some((id) => String(id).length >= 6 && String(x).includes(String(id))))) throw new Error('a reference holds its identifier');
         return ref;
