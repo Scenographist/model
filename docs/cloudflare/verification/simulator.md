@@ -91,6 +91,7 @@ To add a resource: add its kind in `world.ts`, its endpoint in `routes.ts`, its 
 ## Limits
 
 - An uploaded version keeps its bindings, runtime and annotations. The upload is given as `metadata` and `modules`, not as a real multipart form. Without `modules` only a plain version is kept. Its `etag` is a value that nobody can work out, because the rule for the real one is not published. `etagOf` sets another rule.
+- At the provider, a change of Worker settings or of a secret makes a new version. Here it does not. A reusable Access policy belongs to one app.
 - `GET builds/builds?version_ids=` says which build made a version. That run n made version n, unless it failed, is made up.
 - Paths, page formats, page sizes, list containers and permission names follow Cloudflare's public OpenAPI description 4.0.0 (`cloudflare/api-schemas` on GitHub, `openapi.json`, SHA-256 `d19ec3eff668fee73a1168042426d10bb878131d977c14200f3b51ea51b4cdf0`), read on 2026-12-24. It says nothing about how a real account behaves. The developer documentation could not be reached from this environment.
 - Marked `unverified` in `routes.ts`: usage-based billing. The path exists, but its rows have other fields than the simulated ones.
