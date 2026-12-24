@@ -298,6 +298,23 @@ test('a new bucket has the storage class that was asked for, a date and a place'
   assert.equal((await make({ name: 'odd', storageClass: 'Glacier' }))[0], 400);
 });
 
+test('an uploaded version says what it runs and is bound to, and nobody can guess its etag', async () => {
+  const path = `/accounts/${scopeOf('aurora', 'development').accountId}/workers/scripts/stage-app-dev/versions`, modules = [{ name: 'index.js', text: 'export default {}' }];
+  const up = async (sim: Simulator, metadata: object, more: object = { modules }) => { const r = await call(sim, 'POST', path, { ref: 'aurora-development-develop', body: { metadata, ...more } as never }); return [r.status, JSON.parse(r.body).result]; };
+  const sim = new Simulator(), form = { main_module: 'index.js', compatibility_date: '2026-08-01', bindings: [{ type: 'ai', name: 'AI' }], keep_bindings: ['secret_text'], annotations: { 'workers/tag': 'one' } };
+  const [status, made] = await up(sim, form);
+  assert.deepEqual([status, made.annotations, made.resources.script_runtime], [200, { 'workers/tag': 'one' }, { compatibility_date: '2026-08-01', usage_model: 'standard' }]);
+  // Secrets stay by name when asked for. Everything else that is not sent is gone.
+  assert.deepEqual(made.resources.bindings.map((b: { type: string }) => b.type), ['ai', 'secret_text']);
+  const seen = JSON.parse((await call(sim, 'GET', `${path}/${made.id}`, { ref: 'aurora-development-develop' })).body).result;
+  assert.deepEqual(seen, made);
+  const list = JSON.parse((await call(sim, 'GET', path, { ref: 'aurora-development-develop' })).body).result.items;
+  assert.equal('resources' in list[0], false); assert.equal(list[0].id, made.id);
+  assert.notEqual(made.resources.script.etag, (await up(new Simulator({ seed: 2 }), form))[1].resources.script.etag);
+  assert.equal((await up(new Simulator({ etagOf: () => 'known' }), form))[1].resources.script.etag, 'known');
+  assert.equal((await up(sim, { ...form, main_module: 'other.js' }))[0], 400); assert.equal((await up(sim, { main_module: 'index.js' }))[0], 400);
+});
+
 test('the journal names every attempt, holds no secret and cannot be changed unseen', async () => {
   const sim = new Simulator();
   await call(sim, 'GET', `${A}/queues`); await call(sim, 'POST', `${W}/deployments`, { body: deploy(1) });
