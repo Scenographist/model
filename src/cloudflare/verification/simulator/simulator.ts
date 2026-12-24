@@ -356,7 +356,8 @@ export class Simulator {
       if (body['strategy'] !== 'percentage' || !versions.length || versions.reduce((s, v) => s + Number(v['percentage']), 0) !== 100) return fail(400, 10021, 'The percentages must add up to 100');
       if (!versions.every((v) => all.some((r) => r.kind === 'version' && r.parent === parent!.id && r.id === v['version_id']))) return fail(404, 10007, 'No such version');
       data = { created_on: at, source: 'api', strategy: 'percentage', versions, annotations: object(body['annotations']) };
-    } else if (kind === 'pages-deployment') data = { ...source!.data, created_on: at, short_id: `r${this.#created}`, deployment_trigger: { type: 'rollback', metadata: { rollback_to: source!.id } } };
+    // The schema has no trigger type for a rollback and always asks for the commit, so the new deployment names the commit it brings back.
+    } else if (kind === 'pages-deployment') data = { ...source!.data, created_on: at, short_id: `r${this.#created}` };
     else if (kind === 'route') { if (typeof body['pattern'] !== 'string' || siblings.some((r) => r.data['pattern'] === body['pattern'])) return fail(409, 10020, 'That route already exists'); }
     else if (kind === 'consumer') {
       if (typeof body['script_name'] !== 'string' || !all.some((w) => w.kind === 'worker' && w.accountId === accountId && w.data['name'] === body['script_name'])) return fail(400, 11001, 'No such Worker');

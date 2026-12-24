@@ -44,6 +44,18 @@ test('the world matches a reference that was written without it', async () => {
   assertEffects(sim, 0); assertNoViolations(sim);
 });
 
+test('a Pages rollback makes a new production deployment of the same commit, in the published shape', async () => {
+  const sim = new Simulator(), site = `${A}/pages/projects/stage-site`, page = async () => parse(await call(sim, 'GET', site)).result;
+  const [now, earlier] = parse(await call(sim, 'GET', `${site}/deployments`)).result as any[];
+  assert.equal((await page()).canonical_deployment.id, now.id);
+  assert.equal((await call(sim, 'POST', `${site}/deployments/${earlier.id}/rollback`)).status, 200);
+  const live = (await page()).canonical_deployment;
+  assert.ok(![now.id, earlier.id].includes(live.id));
+  assert.deepEqual([live.environment, live.deployment_trigger], ['production', earlier.deployment_trigger]);
+  assert.ok(['github:push', 'ad_hoc', 'deploy_hook'].includes(live.deployment_trigger.type));
+  assertEffects(sim, 1); assertNoViolations(sim);
+});
+
 test('two projects use the same names with different ids', () => {
   const sim = new Simulator(), names = (t: 'aurora' | 'borealis') => sim.resources({ tenant: t, kind: 'worker' }).map((r) => r.data['name']);
   assert.deepEqual(names('aurora'), names('borealis'));
