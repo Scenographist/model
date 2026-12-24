@@ -149,8 +149,9 @@ export class McpServer {
     return { tools: all.slice(from, end), ...(end < all.length ? { nextCursor: at(end) } : {}) };
   }
   async #call(p: JsonObject, signal: AbortSignal): Promise<JsonObject> {
-    if (typeof p['name'] !== 'string' || (p['arguments'] !== undefined && !isPlainObject(p['arguments']))) throw new RpcError(RPC.params, 'tools/call needs a name and an arguments object');
-    const { listed, result } = await this.#gateway.invoke(p['name'], p['arguments'] ?? {}, signal);
+    if (typeof p['name'] !== 'string') throw new RpcError(RPC.params, 'tools/call needs a name');
+    // Arguments that are no object go on as they are, so that the gateway refuses and records them like any other.
+    const { listed, result } = await this.#gateway.invoke(p['name'], p['arguments'] === undefined ? {} : p['arguments'], signal);
     if (!listed) throw new RpcError(RPC.params, 'Unknown tool', { code: result.error?.code ?? 'DENIED', auditId: result.auditId });
     return toolResult(result);
   }
