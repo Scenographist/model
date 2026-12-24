@@ -121,7 +121,7 @@ export const ACCESS_SELECTORS = ['everyone', 'group', 'service_token', 'login_me
 const selector = obj({ type: oneOf(...ACCESS_SELECTORS), ref: nullable(ref) });
 const selectors = (min: number): Schema => set(selector, 50, min);
 
-const IPV4 = /^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)(?:\.(?!$)|$)){4}$/;
+const IPV4 = /^(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(?:\.(?!$)|$)){4}$/;
 const byText = (a: unknown, b: unknown): number => { const x = JSON.stringify(a); const y = JSON.stringify(b); return x < y ? -1 : x > y ? 1 : 0; };
 /** The short form. An address that does not parse stays as it is and fails its check. */
 const ipv6 = (s: string): string => { try { return new URL(`http://[${s}]/`).hostname.slice(1, -1); } catch { return s; } };
@@ -315,7 +315,7 @@ export const KINDS: Readonly<Record<Kind, KindSpec>> = {
       create: op('edge.configure/waf-create', 'POST', `${Z}/rulesets/{ruleset_id}/rules`, 'Zone WAF Write'),
       update: op('edge.configure/waf-edit', 'PATCH', `${Z}/rulesets/{ruleset_id}/rules/{rule_id}`, 'Zone WAF Write'),
     },
-    immutable: ['/zoneRef', '/rulesetRef'],
+    immutable: ['/zoneRef', '/rulesetRef'], sets: ['/conditions'],
   },
   'access.policy': {
     ...supervised, resource: 'access-policy',

@@ -170,7 +170,7 @@ test('uncertain outcomes are observed, never sent again', async (t) => {
     const { w, plan, grant } = await ready();
     w.cloud.faults.push({ fault: 'diverge' });
     const r = await execute(w.request(plan, grant), w);
-    assert.deepEqual([r.status, r.code], ['unknown', 'DIVERGED']);
+    assert.deepEqual([r.status, r.code], ['unknown', 'ACCEPTED_DIVERGED']);
     w.clock.advance(86_400_000);
     assert.equal((await observe(r.entryRef ?? '', plan, w)).code, 'DIVERGED');
     w.cloud.inaccessible.add(QUEUE);
