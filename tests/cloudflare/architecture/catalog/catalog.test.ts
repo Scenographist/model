@@ -434,8 +434,13 @@ test('a secret does not get out under another name', () => {
 test('evidence and reviews are of this repository and not from the future', async () => {
   const today = new Date().toISOString().slice(0, 10);
   for (const o of (await loadFragments()).flatMap((f) => f.operations)) for (const e of [o.source, o.permissions.evidence]) assert.ok(e === null || e.readOn <= today, operationId(o));
-  const elsewhere = reviewed.map((r) => ({ ...r, reviewedIn: 'https://github.com/someone/else/pull/1' }));
-  assert.throws(() => compile(seeds, { reviewed: elsewhere }), /the review records are not valid/);
+  const root = mkdtempSync(join(tmpdir(), 'reviews-')), dir = join(root, 'contracts/cloudflare/a/b');
+  try {
+    mkdirSync(dir, { recursive: true });
+    const put = (reviewedIn: unknown) => { writeFileSync(join(dir, 'reviewed.v1.json'), JSON.stringify([{ ...reviewed[0], reviewedIn }])); return () => loadReviewed({ root }); };
+    assert.doesNotThrow(put(PR));
+    for (const bad of ['https://github.com/someone/else/pull/1', 'https://github.com/Scenographist/model/issues/1', undefined]) assert.throws(put(bad), /names no pull request of this repository/);
+  } finally { rmSync(root, { recursive: true }); }
 });
 
 test('the entry for the broker loads no file', async () => {

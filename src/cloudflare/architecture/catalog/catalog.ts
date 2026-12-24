@@ -299,7 +299,7 @@ const toolDefinitions = (operations: readonly OperationSpec[]): ToolDefinition[]
   };
 });
 
-const REVIEWED_SCHEMA = list(object({ operation: OPERATION_ID, digest: DIGEST, risk: object(Object.fromEntries(ENVIRONMENTS.map((e) => [e, oneOf(...RISKS)]))), reviewedIn: text('^https://github\\.com/[Ss]cenographist/model/pull/[0-9]+$', 200) }), 1000);
+const REVIEWED_SCHEMA = list(object({ operation: OPERATION_ID, digest: DIGEST, risk: object(Object.fromEntries(ENVIRONMENTS.map((e) => [e, oneOf(...RISKS)]))), reviewedIn: text('^https://github\\.com/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+/pull/[0-9]+$', 200) }), 1000);
 const sealed = new WeakSet<object>();
 
 /** The same fragments give the same bytes in any order. Throws a Refusal with every problem. */
