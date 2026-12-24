@@ -37,6 +37,12 @@ export interface AuditIntent { readonly auditId: string; readonly operation: str
 export interface Attempt { readonly page: number; readonly try: number; readonly at: number; readonly durationMs: number; readonly outcome: string; readonly providerRequestId: string | null }
 export interface AuditOutcome { readonly status: Result['status']; readonly code: string | null; readonly attempts: readonly Attempt[]; readonly resultDigest: string | null; readonly at: number }
 
+/** Requests under way, and until when the provider wants quiet, for each credential. */
+export class CredentialLimits {
+  readonly active = new Map<string, number>();
+  readonly quiet = new Map<string, number>();
+}
+
 export interface TransportOptions {
   readonly catalog: Catalog;
   readonly wire: Wire;
@@ -64,6 +70,8 @@ export interface TransportOptions {
   readonly newId: () => string;
   /** Requests that may be under way at once for one credential. */
   readonly concurrency?: number;
+  /** Shared by every transport that uses the same credentials. Without it a transport only knows its own requests. */
+  readonly limits?: CredentialLimits;
 }
 
 export interface TransportPort { request(operationId: string, scope: ResolvedScope, params: JsonObject, signal: AbortSignal): Promise<Result> }
