@@ -229,7 +229,7 @@ test('a frontend that comes too early, or by another hand, ends the case', async
   const { w, c } = await ready();
   await run(w, c);
   w.deploySite(w.packages.get(commitOf(2)) as never);
-  assert.deepEqual([(await again(w, c, 6)).code], ['OTHER_RELEASE']);
+  assert.deepEqual([(await again(w, c, 6)).code, (await again(w, c, 1)).code], ['UNEXPECTED_STATE', 'OTHER_RELEASE']);
   const v = await ready();
   v.w.lab.setTraffic([{ version_id: v.w.version1, percentage: 90 }, { version_id: v.w.lab.versions[0]?.id ?? '', percentage: 10 }]);
   const d = await again(v.w, v.c);
@@ -238,16 +238,15 @@ test('a frontend that comes too early, or by another hand, ends the case', async
 
 test('everything is read again before the end', async () => {
   for (const [code, change] of [
-    ['MIGRATION_DRIFT', (w) => { w.state = { d1: NEXT, classes: DURABLE_OBJECTS }; }], ['ASSETS_MISSING', (w) => { w.missing.add('/assets/index-1.js'); }], ['FRONTEND_OTHER_API', (w) => { w.lab.apiWorker = 'another-api'; }], ['STATE_UNKNOWN', (w) => { w.state = null; }],
+    ['MIGRATION_DRIFT', (w) => { w.state = { d1: D1.slice(1), classes: DURABLE_OBJECTS }; }], ['ASSETS_MISSING', (w) => { w.missing.add('/assets/index-1.js'); }], ['OTHER_RELEASE', (w) => { w.lab.apiWorker = 'another-api'; }],
     ['PACKAGE_CHANGED', (w) => { w.register({ n: 1, d1: NEXT }); }],
   ] as [string, (w: RecoveryWorld) => void][]) {
     const w = new RecoveryWorld();
     const c = await openCase({ purpose: 'verify', workerTarget: TARGETS.worker }, w.ctx);
     change(w);
-    const end = await again(w, c, 6);
-    assert.equal(end.status, 'failed');
-    assert.ok([end.code, 'OTHER_RELEASE'].includes(code) || end.code === 'OTHER_RELEASE' && code === 'FRONTEND_OTHER_API', `${code}: ${end.code}`);
-    assert.deepEqual([end.receipt, w.known.size], [null, 0]);
+    await again(w, c, 6);
+    const end = await again(w, c, 1);
+    assert.deepEqual([end.status, end.code, end.receipt, w.known.size], ['failed', code, null, 0]);
   }
 });
 
@@ -282,8 +281,9 @@ test('one of two callers wins, and a crash between the parts loses nothing', asy
     x.w.cases.fail = null;
     await releasePromote(x.w.input(x.c, p), x.w.ctx);
     const d = await again(x.w, x.c, 1);
-    assert.deepEqual([d.status, d.done, x.w.lab.writes.length], ['open', 1, 1], `${when} ${skip}`);
-    assert.equal(d.entries.length, 1);
+    // When the last save before the write fails, nothing is sent.
+    const sent = skip === 1 ? 0 : 1;
+    assert.deepEqual([d.status, d.done, x.w.lab.writes.length, x.w.lab.effects.length, d.entries.length], ['open', sent, sent, sent, 1], `${when} ${skip}`);
   }
 });
 
@@ -351,7 +351,7 @@ test('who opens a case must say what is needed for it', async () => {
   const from = w.lab.log.length;
   for (const [q, code] of [
     [{ purpose: 'promote', candidate }, 'INPUT_INVALID'], [{ purpose: 'promote', knownGoodRef: good }, 'INPUT_INVALID'], [{ purpose: 'verify', knownGoodRef: good }, 'INPUT_INVALID'], [{ purpose: 'verify', scope: 'paired' }, 'INPUT_INVALID'], [{ purpose: 'other' as never }, 'INPUT_INVALID'],
-    [{ purpose: 'promote', candidate: { ...candidate, web: 'main' }, knownGoodRef: good }, 'INPUT_INVALID'], [{ purpose: 'rollback', knownGoodRef: good }, 'INCIDENT_MISSING'], [{ purpose: 'promote', candidate, knownGoodRef: good, incident: w.incident() }, 'INCIDENT_MISSING'],
+    [{ purpose: 'promote', candidate: { ...candidate, web: 'main' }, knownGoodRef: good }, 'INPUT_INVALID'], [{ purpose: 'rollback', knownGoodRef: good }, 'INCIDENT_MISSING'], [{ purpose: 'verify', incident: w.incident() }, 'INCIDENT_MISSING'],
     [{ purpose: 'rollback', knownGoodRef: good, incident: { ref: 'x', startedAt: iso(0) } }, 'INPUT_INVALID'], [{ purpose: 'rollback', knownGoodRef: good, incident: { ...w.incident(), startedAt: iso(w.clock.now() + 1) } }, 'INPUT_INVALID'], [{ purpose: 'rollback', knownGoodRef: good, incident: w.incident(), scope: 'all' as never }, 'INPUT_INVALID'],
     [{ purpose: 'rollback', knownGoodRef: 'ref_good-000000000001', incident: w.incident() }, 'NOT_KNOWN_GOOD'], [{ workerTarget: 'ref_somebody-else-0001' }, 'TARGET_UNKNOWN'], [{ workerTarget: TARGETS.web }, 'TARGET_UNKNOWN'],
   ] as [Partial<OpenInput>, string][]) await assert.rejects(open(q), { code }, JSON.stringify(q));

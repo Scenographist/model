@@ -123,6 +123,8 @@ test('7. somebody else deploys at the same time: the change is not sent, or the 
     const r = await releasePromote(w.input(c, a), w.ctx);
   assert.deepEqual([r.status, w.lab.writes], ['failed', []]);
   c = await again(w, c);
+  assert.deepEqual([c.status, c.code], ['open', 'UNEXPECTED_STATE'], 'one look could be an old answer');
+  c = await again(w, c, 1);
   assert.deepEqual([c.status, c.code, c.needs], ['failed', 'OTHER_RELEASE', ['LOOK_AT_PROVIDER']]);
 
   const v = new RecoveryWorld();
@@ -132,7 +134,7 @@ test('7. somebody else deploys at the same time: the change is not sent, or the 
   let d = await promote(v, 2, base);
   await run(v, d);
   v.lab.setTraffic([{ version_id: third, percentage: 100 }]);
-  d = await again(v, d, 6);
+  d = await again(v, await again(v, d, 6), 1);
   assert.deepEqual([d.status, d.code], ['failed', 'OTHER_RELEASE']);
 });
 

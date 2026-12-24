@@ -72,6 +72,10 @@ export interface RecoveryCase {
   readonly done: number; readonly passed: number;
   /** When the last step was seen. Health is measured from there. */
   readonly since: string;
+  /** Until then a change that was given up, also one of an earlier case, may still land. */
+  readonly quietUntil: string | null;
+  /** Since when the service shows neither the last step nor the next one. */
+  readonly oddSince: string | null;
   readonly running: string | null; readonly tries: readonly Try[]; readonly entries: readonly string[]; readonly needs: readonly Need[]; readonly history: readonly { readonly code: string; readonly status: CaseStatus; readonly at: string }[]; readonly receipt: RecoveryReceipt | null;
 }
 export interface RecoveryReceipt {
@@ -85,12 +89,19 @@ export interface CaseStore {
   /** Refuses unless `revision` is one more than what is stored, and refuses a second open case for one Worker. */
   save(next: RecoveryCase): Promise<void>;
   open(workerTarget: string): Promise<RecoveryCase | null>;
+  /** The case that was opened last, whatever became of it. */
+  latest(workerTarget: string): Promise<RecoveryCase | null>;
   /** The case, open or not, that ran this plan. */
   byPlan(workerTarget: string, planRef: string): Promise<RecoveryCase | null>;
 }
 export interface KnownGoodStore { get(ref: string): Promise<KnownGood | null>; put(k: KnownGood): Promise<void> }
 /** A person's own words about the risks of one plan. */
 export interface CaseConfirmation { readonly planRef: string; readonly caseRef: string; readonly codes: readonly string[]; readonly principalRef: string; readonly principalKind: 'human'; readonly at: string }
+/**
+ * What a person saw at the provider when a change neither shows nor disappears.
+ * `live` is the state they looked at, so an older look settles nothing.
+ */
+export interface Settlement { readonly planRef: string; readonly caseRef: string; readonly live: { readonly worker: string; readonly web: string }; readonly principalRef: string; readonly principalKind: 'human'; readonly at: string }
 export interface RecoveryPorts extends ApplyContext {
   readonly adapter: RecoveryAdapter; readonly directory: ServiceDirectory; readonly cases: CaseStore; readonly knownGood: KnownGoodStore; readonly locks: Locks;
   readonly packages: { get(commit: string): Promise<Package | null> };
@@ -100,11 +111,14 @@ export interface RecoveryPorts extends ApplyContext {
   readonly probe: { look(q: { readonly caseRef: string; readonly workerTarget: string; readonly webTarget: string; readonly versionRef: string; readonly since: string }): Promise<Probe | null> };
   readonly limits: { current(environment: Environment): Promise<Limits | null> };
   readonly confirmations: { get(planRef: string): Promise<CaseConfirmation | null> };
+  readonly settlements: { get(planRef: string): Promise<Settlement | null> };
 }
 
 export const MAX_TRIES = 3;
 /** A change that was given up may still land. */
 export const QUIET_MS = 15 * 60_000;
+/** One old answer is not yet a release by somebody else. */
+export const ODD_MS = 60_000;
 const number = (minimum: number, maximum: number): Schema => ({ type: 'integer', minimum, maximum });
 const DAY = 86_400_000;
 export const LIMITS_SCHEMA: Schema = object({
@@ -144,12 +158,12 @@ function expected(p: Packet, done: number): { worker: string; web: string } {
 const kindOf = (side: Side): Kind => (side === 'worker' ? 'worker.deployment' : 'pages.deployment');
 const step = (side: Side, by: Step['by'], action: Step['action'], value: Value): Omit<Step, 'gate'> => ({ side, by, action, value, digest: stateDigest(kindOf(side), value) });
 
-interface Question { readonly purpose: Purpose; readonly scope: Scope; readonly workerTarget: string; readonly webTarget: string; readonly to: Pair | null; readonly known: KnownGood | null }
+interface Question { readonly purpose: Purpose; readonly scope: Scope; readonly workerTarget: string; readonly webTarget: string; readonly to: Pair | null; readonly known: KnownGood | null; /** A release that ends an incident. */ readonly fix: boolean }
 interface Answer { readonly codes: readonly FindingCode[]; readonly target: Target | null; readonly to: Pair | null; readonly coverage: Coverage | null }
 /** Reads what the wanted pair is now and compares it with what serves. The guard asks it again right before a change. */
 async function weigh(q: Question, seen: Seen, ports: RecoveryPorts): Promise<Answer> {
   const { live } = seen;
-  if (q.purpose === 'verify') return { codes: assessServing(live), target: null, to: seen.from, coverage: null };
+  if (q.purpose === 'verify') return { codes: assessServing(live, q.purpose), target: null, to: seen.from, coverage: null };
   const to = q.scope === 'worker-only' && q.to && live.web?.pkg ? { api: q.to.api, web: live.web.pkg.commit } : q.to;
   const [api, web] = [await packageOf(to?.api ?? null, ports), await packageOf(to?.web ?? null, ports)];
   if (!api || !web || !to) throw new Refusal('PACKAGE_UNKNOWN', 'the registry has no sound record of this release');
@@ -161,7 +175,7 @@ async function weigh(q: Question, seen: Seen, ports: RecoveryPorts): Promise<Ans
     const [backApi, backWeb] = [await packageOf(known?.commits.api ?? null, ports), await packageOf(known?.commits.web ?? null, ports)];
     const coverage = backApi && backWeb && !expired ? rollbackCoverage({ api, web }, { api: backApi, web: backWeb }, live.web?.facts.missing?.length === 0) : 'none';
     const serving = known !== null && live.versions.some((v) => v.facts.versionRef === known.versionRef) && live.web?.facts.releaseRef === known.releaseRef;
-    return { codes: [...assessPromotion(live, target, coverage), ...(expired ? ['NOT_KNOWN_GOOD' as const] : []), ...(serving ? [] : ['BASELINE_NOT_SERVING' as const])], target, to, coverage };
+    return { codes: [...assessPromotion(live, target, coverage, q.fix), ...(expired && !q.fix ? ['NOT_KNOWN_GOOD' as const] : []), ...(serving || q.fix ? [] : ['BASELINE_NOT_SERVING' as const])], target, to, coverage };
   }
   if (!known) throw new Refusal('NOT_KNOWN_GOOD', 'a rollback goes to a pair that was verified before');
   const version = await ports.adapter.version(q.workerTarget, { versionRef: known.versionRef });
@@ -176,7 +190,7 @@ async function weigh(q: Question, seen: Seen, ports: RecoveryPorts): Promise<Ans
 }
 
 function plannedSteps(purpose: Purpose, live: Live, target: Target | null, limits: Limits, project: string): Step[] {
-  const top = live.versions[0];
+  const top = live.versions.find((v) => v.facts.versionRef !== target?.version?.versionRef) ?? live.versions[0];
   if (!target?.version || !top || !live.web) return [];
   const { versionRef, value } = target.version;
   const worker = value['worker'];
@@ -225,7 +239,7 @@ export async function openCase(given: OpenInput, ports: RecoveryPorts): Promise<
   if (q.candidate && ![q.candidate.api, q.candidate.web].every((c) => /^[0-9a-f]{40}$/.test(c))) deny('INPUT_INVALID', 'a release is named by its commits');
   if (q.scope !== undefined && !['paired', 'worker-only'].includes(q.scope)) deny('INPUT_INVALID', 'no such scope');
   const { incident } = q;
-  if ((q.purpose === 'rollback') !== (incident !== undefined)) deny('INCIDENT_MISSING', 'a rollback, and only a rollback, belongs to an incident');
+  if (q.purpose === 'rollback' ? incident === undefined : q.purpose === 'verify' && incident !== undefined) deny('INCIDENT_MISSING', 'a rollback belongs to an incident, and a check does not');
   if (incident && !(validate(HANDLE, { ref: incident.ref }).valid && parseTime(incident.startedAt) <= now)) deny('INPUT_INVALID', 'the incident has no valid start');
   const e = await ports.directory.find(q.workerTarget);
   if (!e || e.workerTarget !== q.workerTarget) throw new Refusal('TARGET_UNKNOWN', 'no such service');
@@ -238,18 +252,19 @@ export async function openCase(given: OpenInput, ports: RecoveryPorts): Promise<
   }
   const other = await ports.cases.open(e.workerTarget);
   if (other) {
-    const entry = other.running === null ? null : await ports.ledger.find(other.running);
-    if (entry && OPEN_STATES.includes(entry.state)) deny('OUTCOME_OPEN', 'nobody knows yet what the last change did; look at it first');
-    // One that changed nothing yet can make room. An incident is more urgent than a release on its way, and never the other way round.
-    const idle = !entry && other.done === 0 && !other.tries.length && (other.packet.purpose !== 'rollback' || q.purpose !== 'promote');
-    if (!idle && (q.purpose !== 'rollback' || other.packet.purpose === 'rollback')) deny('CASE_OPEN', 'another case of this service is open');
+    await settled(other, ports);
+    // An incident goes before everything. Otherwise only a case that changed nothing yet makes room, and never a rollback.
+    const idle = other.running === null && other.done === 0 && !other.tries.length && other.packet.purpose !== 'rollback';
+    if (!incident && !idle) deny('CASE_OPEN', 'another case of this service is open');
   }
   const scope = q.scope ?? 'paired';
   const seen = await capture(e.workerTarget, e.webTarget, ports).catch((): never => { throw new Refusal('UNREADABLE', 'the service cannot be read now'); });
-  const a = await weigh({ purpose: q.purpose, scope, workerTarget: e.workerTarget, webTarget: e.webTarget, to: q.candidate ?? known?.commits ?? null, known }, seen, ports)
+  const a = await weigh({ purpose: q.purpose, scope, workerTarget: e.workerTarget, webTarget: e.webTarget, to: q.candidate ?? known?.commits ?? null, known, fix: q.purpose === 'promote' && incident !== undefined }, seen, ports)
     .catch((error: unknown): never => { throw error instanceof Refusal ? error : new Refusal('UNREADABLE', 'the service cannot be read now'); });
   const steps = plannedSteps(q.purpose, seen.live, a.target, limits, e.projectName);
-  const findings = findingsOf([...a.codes, ...(q.purpose !== 'verify' && a.target?.version && !steps.length ? ['SAME_RELEASE' as const] : [])]);
+  // The planner replaces only what it can name.
+  const nameless = steps.some((s) => s.by === 'tool' && (s.side === 'web' ? seen.live.web?.facts : seen.live.versions[0]?.facts)?.unknownFields.some((f) => s.side === 'web' || f === '/artifactDigest'));
+  const findings = findingsOf([...a.codes, ...(nameless ? ['SERVING_UNKNOWN' as const] : []), ...(q.purpose !== 'verify' && a.target?.version && !steps.length ? ['SAME_RELEASE' as const] : [])]);
   const stopped = findings.some((f) => f.level === 'stop');
   const [api, web] = [await packageOf(a.to?.api ?? null, ports), await packageOf(a.to?.web ?? null, ports)];
   // The part that goes away. In a split that is not always the larger one.
@@ -263,14 +278,29 @@ export async function openCase(given: OpenInput, ports: RecoveryPorts): Promise<
   const [at, packetDigest] = [iso(now), digestJson(packet)];
   const code = stopped ? findings.find((f) => f.level === 'stop')?.code ?? '' : packet.steps.length ? 'READY' : 'CHECKING';
   const status: CaseStatus = stopped ? 'halted' : 'open';
-  const c: RecoveryCase = { schema: CASE_SCHEMA_ID, ref: refFor('case', { packetDigest, at }), revision: 1, packet, packetDigest, status, code, done: 0, passed: 0, since: at, running: null, tries: [], entries: [], needs: packet.needs, history: [{ code, status, at }], receipt: null };
+  const c: RecoveryCase = { schema: CASE_SCHEMA_ID, ref: refFor('case', { packetDigest, at }), revision: 1, packet, packetDigest, status, code, done: 0, passed: 0, since: at, quietUntil: quietAfter(await ports.cases.latest(e.workerTarget)), oddSince: null, running: null, tries: [], entries: [], needs: packet.needs, history: [{ code, status, at }], receipt: null };
   // The same question in the same moment has the same answer.
   const twin = await ports.cases.get(c.ref);
   if (twin) return twin;
   // One that may not start leaves the other as it is.
-  if (other && !stopped) await ports.cases.save({ ...other, revision: other.revision + 1, status: 'failed', code: 'SUPERSEDED', history: [...other.history, { code: 'SUPERSEDED', status: 'failed' as const, at }] });
-  await ports.cases.save(c);
+  try {
+    if (other && !stopped) {
+      await settled(other, ports);
+      await ports.cases.save({ ...other, revision: other.revision + 1, status: 'failed', code: 'SUPERSEDED', history: [...other.history, { code: 'SUPERSEDED', status: 'failed' as const, at }] });
+    }
+    await ports.cases.save(c);
+  } catch (error) { throw error instanceof Refusal ? error : new Refusal('CASE_CHANGED', 'another case moved, or the store failed; look again'); }
   return c;
+}
+/** Refuses while nobody knows what the last change of a case did. */
+async function settled(c: RecoveryCase, ports: RecoveryPorts): Promise<void> {
+  const entry = c.running === null ? null : await ports.ledger.find(c.running);
+  if (entry && OPEN_STATES.includes(entry.state)) throw new Refusal('OUTCOME_OPEN', 'nobody knows yet what the last change did; look at it first');
+}
+/** A write that was given up can land after its case has ended. */
+function quietAfter(c: RecoveryCase | null): string | null {
+  const times = [...(c?.quietUntil ? [parseTime(c.quietUntil)] : []), ...(c?.tries ?? []).filter((t) => t.code === 'NOT_APPLIED').map((t) => parseTime(t.at) + QUIET_MS)];
+  return times.length ? iso(Math.max(...times)) : null;
 }
 
 const intact = (c: RecoveryCase | null, ref: string): c is RecoveryCase => c !== null && c.ref === ref && c.schema === CASE_SCHEMA_ID && digestJson(c.packet) === c.packetDigest;
@@ -294,9 +324,14 @@ export async function look(caseRef: string, ports: RecoveryPorts): Promise<Recov
     return c;
   };
   /** A release that failed is not taken back here. The case says what a person can decide. */
-  const fail = (code: string, needs?: readonly Need[]): Promise<RecoveryCase> => {
-    if (p.purpose === 'rollback') return to({ status: 'failed', code: 'RESTORATION_FAILED', needs: needs ?? ['FORWARD_FIX', 'LOOK_AT_PROVIDER'] }, [code]);
-    return to({ status: 'failed', code, needs: needs ?? (p.purpose === 'verify' || code === 'OTHER_RELEASE' || code === 'OTHER_HAND' ? ['LOOK_AT_PROVIDER'] : p.coverage === 'none' ? ['FORWARD_FIX'] : ['ROLL_BACK']) });
+  const fail = (code: string, needs?: readonly Need[], more: Partial<RecoveryCase> = {}): Promise<RecoveryCase> => {
+    if (p.purpose === 'rollback' && (c.done > 0 || (more.tries ?? c.tries).length > 0)) return to({ ...more, status: 'failed', code: 'RESTORATION_FAILED', needs: needs ?? ['FORWARD_FIX', 'LOOK_AT_PROVIDER'] }, [code]);
+    return to({ ...more, status: 'failed', code, needs: needs ?? (p.purpose === 'verify' || code === 'OTHER_RELEASE' || code === 'OTHER_HAND' ? ['LOOK_AT_PROVIDER'] : p.coverage === 'none' ? ['FORWARD_FIX'] : ['ROLL_BACK']) });
+  };
+  /** Something else is there. That counts only when it stays. */
+  const odd = (): Promise<RecoveryCase> => {
+    if (c.oddSince !== null && ports.clock.now() - parseTime(c.oddSince) >= ODD_MS) return fail('OTHER_RELEASE', ['LOOK_AT_PROVIDER']);
+    return to({ code: 'UNEXPECTED_STATE', oddSince: c.oddSince ?? now() });
   };
   if (c.status === 'verified' && c.receipt) { await ports.knownGood.put(c.receipt.knownGood); return c; }
   if (c.status !== 'open') return c;
@@ -312,8 +347,9 @@ export async function look(caseRef: string, ports: RecoveryPorts): Promise<Recov
     }
     if (entry && ended(entry.code, entry.state)) {
       const tries = [...c.tries, { step: c.done, planRef: c.running, entryRef: entry.ref, code: entry.code, at: now() }];
-      await to({ running: null, tries, entries: [...c.entries, entry.ref], code: entry.code });
-      if (tries.filter((t) => t.step === c.done).length >= MAX_TRIES) return fail('TOO_MANY_TRIES');
+      const change = { running: null, tries, entries: [...c.entries, entry.ref] };
+      if (tries.filter((t) => t.step === c.done).length >= MAX_TRIES) return fail('TOO_MANY_TRIES', undefined, change);
+      await to({ ...change, code: entry.code });
     } else worked = entry !== null;
   }
 
@@ -322,6 +358,8 @@ export async function look(caseRef: string, ports: RecoveryPorts): Promise<Recov
     const [worker, web] = [await ports.adapter.read(p.workerTarget, 'worker.deployment'), await ports.adapter.read(p.webTarget, 'pages.deployment')];
     live = { worker: worker.digest, web: web.digest };
   } catch { return to({ code: 'UNREADABLE' }); }
+  // A call that began while this one was reading is not a stranger's.
+  if (c.running !== null && !worked && await ports.ledger.find(c.running)) return look(caseRef, ports);
   const is = (done: number): boolean => canonicalJson(live) === canonicalJson(expected(p, done));
   const next = c.done === c.passed ? p.steps[c.done] : undefined;
   if (next && is(c.done + 1)) {
@@ -329,15 +367,22 @@ export async function look(caseRef: string, ports: RecoveryPorts): Promise<Recov
     if (next.by === 'tool' && !worked && !c.tries.some((t) => t.step === c.done && t.code === 'NOT_APPLIED')) return fail('OTHER_HAND');
     const entry = c.running === null ? null : await ports.ledger.find(c.running);
     const done = c.done + 1;
-    return to({ done, passed: next.gate === 'none' ? done : c.passed, since: now(), running: null, entries: entry ? [...c.entries, entry.ref] : c.entries, code: next.gate === 'none' ? 'READY' : 'CHECKING' });
+    return to({ done, oddSince: null, passed: next.gate === 'none' ? done : c.passed, since: now(), running: null, entries: entry ? [...c.entries, entry.ref] : c.entries, code: next.gate === 'none' ? 'READY' : 'CHECKING' });
   }
   if (worked && is(c.done)) {
     // The change was seen once and now the old state shows again: an old answer, or somebody took it back.
     const started = (await ports.ledger.find(c.running ?? ''))?.startedAt;
     return started && ports.clock.now() - parseTime(started) < p.limits.healthMs ? to({ code: 'CHANGE_NOT_SEEN' }) : fail('OTHER_RELEASE', ['LOOK_AT_PROVIDER']);
   }
-  if (!is(c.done)) return fail('OTHER_RELEASE', ['LOOK_AT_PROVIDER']);
-  if (next) return to({ code: c.tries.at(-1)?.step === c.done ? c.code : next.by === 'person' ? 'PERSON_NEXT' : 'READY' });
+  if (!is(c.done)) return odd();
+  const calm = { oddSince: null };
+  if (next) {
+    // Without these no plan would pass any more, so the case makes room for another one.
+    const known = await ports.knownGood.get(p.knownGoodRef ?? '');
+    if ((await ports.limits.current(p.environment))?.revision !== p.limits.revision) return fail('LIMITS_CHANGED', c.done ? ['ROLL_BACK'] : ['LOOK_AT_PROVIDER']);
+    if (!usable(known, p, ports)) return fail('NOT_KNOWN_GOOD', ['VERIFY_RELEASE_FIRST', 'FORWARD_FIX']);
+  }
+  if (next) return to({ ...calm, code: c.tries.at(-1)?.step === c.done && c.code !== 'UNEXPECTED_STATE' ? c.code : next.by === 'person' ? 'PERSON_NEXT' : 'READY' });
 
   // --- health ---
   const [api, web] = [await packageOf(p.to?.api ?? null, ports), await packageOf(p.to?.web ?? null, ports)];
@@ -346,16 +391,20 @@ export async function look(caseRef: string, ports: RecoveryPorts): Promise<Recov
   const probe = await ports.probe.look({ caseRef: c.ref, workerTarget: p.workerTarget, webTarget: p.webTarget, versionRef: p.versionRef, since: c.since }).catch(() => null);
   const verdict = judge(probe, { gate, versionRef: p.versionRef, api, web, environment: p.environment, since: parseTime(c.since), now: ports.clock.now(), limits: p.limits });
   if (verdict.state === 'fail') return fail(verdict.code);
-  if (verdict.state === 'wait') return to({ code: verdict.code });
-  if (gate === 'traffic') return to({ passed: c.done, code: p.steps[c.done]?.by === 'person' ? 'PERSON_NEXT' : 'READY' });
+  if (verdict.state === 'wait') return to({ ...calm, code: verdict.code });
+  // A lost change of an earlier case could still undo this one.
+  if (gate === 'release' && c.quietUntil !== null && ports.clock.now() < parseTime(c.quietUntil)) return to({ ...calm, code: 'QUIET_PERIOD' });
+  if (gate === 'traffic') return to({ ...calm, passed: c.done, code: p.steps[c.done]?.by === 'person' ? 'PERSON_NEXT' : 'READY' });
 
   // Good numbers are not enough: everything else has to be as it was approved, now.
   let seen: Seen;
   try { seen = await capture(p.workerTarget, p.webTarget, ports); } catch { return to({ code: 'UNREADABLE' }); }
-  const wrong = findingsOf(assessServing(seen.live));
+  const wrong = findingsOf(assessServing(seen.live, p.purpose)).filter((f) => f.level === 'stop');
+  // Not being able to ask is not an answer.
+  if (wrong.length && wrong.every((f) => f.code === 'STATE_UNKNOWN' || f.code === 'ASSETS_UNKNOWN') && ports.clock.now() - parseTime(c.since) < p.limits.healthMs) return to({ ...calm, code: wrong[0]?.code ?? '' });
   if (wrong.length) return fail(wrong[0]?.code ?? '', needsOf(wrong));
   const top = seen.live.versions[0]?.facts;
-  if (canonicalJson(seen.start) !== canonicalJson(expected(p, c.done)) || canonicalJson(seen.from) !== canonicalJson(p.to) || !top || top.versionRef !== p.versionRef || !seen.live.web) return fail('OTHER_RELEASE', ['LOOK_AT_PROVIDER']);
+  if (canonicalJson(seen.start) !== canonicalJson(expected(p, c.done)) || canonicalJson(seen.from) !== canonicalJson(p.to) || !top || top.versionRef !== p.versionRef || !seen.live.web) return odd();
   const health = probe?.receipt as HealthReceipt;
   const at = ports.clock.now();
   const good = {
@@ -369,11 +418,13 @@ export async function look(caseRef: string, ports: RecoveryPorts): Promise<Recov
     productEvidence: [p.identities.api, p.identities.web, health, ...(p.rollback ? [p.rollback] : [])].map(simulatedEvidence), entries: c.entries, knownGood,
     recovery: p.incident ? { startedAt: p.incident.startedAt, tookMs, limitMs: p.limits.recoveryMs, inTime: tookMs <= p.limits.recoveryMs } : null, verifiedAt: iso(at),
   } as const;
-  await to({ status: 'verified', code: body.recovery && !body.recovery.inTime ? 'RECOVERED_LATE' : 'HEALTHY', passed: c.done, needs: [], receipt: { ...body, digest: digestJson(body) } });
+  await to({ ...calm, status: 'verified', code: body.recovery && !body.recovery.inTime ? 'RECOVERED_LATE' : 'HEALTHY', passed: c.done, needs: [], receipt: { ...body, digest: digestJson(body) } });
   await ports.knownGood.put(knownGood);
   return c;
 }
 
+/** A fix goes forward, so it does not need a way back that is still fresh. */
+const usable = (known: KnownGood | null, p: Packet, ports: Pick<RecoveryPorts, 'clock'>): boolean => soundKnownGood(known, p.knownGoodRef ?? '') && ((p.purpose === 'promote' && p.incident !== null) || parseTime(known.expiresAt) > ports.clock.now());
 /** Checks of the case that need no provider call. They also note which plan is about to run, so that a crash loses nothing. */
 export async function caseEarly(plan: ChangePlan, grantRef: string, knownGoodRef: string, ports: RecoveryPorts): Promise<string | null> {
   const e = await ports.directory.find(plan.target.ref);
@@ -388,7 +439,7 @@ export async function caseEarly(plan: ChangePlan, grantRef: string, knownGoodRef
   if (side !== next.side || plan.target.kind !== kindOf(side) || plan.action !== next.action || plan.operation?.id !== operationOf(kindOf(side), next.action, p.environment)?.id || plan.target.environment !== p.environment
     || plan.beforeDigest !== expected(p, c.done)[side] || plan.afterDigest !== next.digest || (next.action === 'rollback' && plan.recovery.evidenceRef !== evidenceRef(knownGoodRef, side))) return 'PLAN_MISMATCH';
   const known = await ports.knownGood.get(knownGoodRef);
-  if (!soundKnownGood(known, knownGoodRef) || parseTime(known.expiresAt) <= ports.clock.now()) return 'NOT_KNOWN_GOOD';
+  if (!usable(known, p, ports)) return 'NOT_KNOWN_GOOD';
   if ((await ports.limits.current(p.environment))?.revision !== p.limits.revision) return 'LIMITS_CHANGED';
   const codes = p.findings.map((f) => f.code);
   if (codes.length) {
@@ -401,6 +452,7 @@ export async function caseEarly(plan: ChangePlan, grantRef: string, knownGoodRef
   // The last change has an outcome that this case has not taken in yet.
   if (c.running !== null && c.running !== plan.ref && await ports.ledger.find(c.running)) return 'LOOK_FIRST';
   const last = c.tries.filter((t) => t.step === c.done).at(-1);
+  if (p.purpose === 'promote' && c.quietUntil !== null && ports.clock.now() < parseTime(c.quietUntil)) return 'QUIET_PERIOD';
   if (last?.code === 'NOT_APPLIED' && ports.clock.now() - parseTime(last.at) < QUIET_MS) return 'QUIET_PERIOD';
   if (c.running !== plan.ref) await ports.cases.save({ ...c, revision: c.revision + 1, running: plan.ref });
   return null;
@@ -417,11 +469,35 @@ export function caseGuard(plan: ChangePlan, ports: RecoveryPorts): Guard {
     const seen = await capture(e.workerTarget, e.webTarget, ports);
     if (canonicalJson(seen.start) !== canonicalJson(expected(p, c.done))) return 'OTHER_RELEASE';
     const known = await ports.knownGood.get(p.knownGoodRef ?? '');
-    const a = await weigh({ purpose: p.purpose, scope: p.scope, workerTarget: p.workerTarget, webTarget: p.webTarget, to: p.to, known }, seen, ports);
+    const a = await weigh({ purpose: p.purpose, scope: p.scope, workerTarget: p.workerTarget, webTarget: p.webTarget, to: p.to, known, fix: p.purpose === 'promote' && p.incident !== null }, seen, ports);
     // Between two stages the traffic is split, as approved.
     const now = findingsOf(a.codes.filter((x) => !(c.done > 0 && x === 'SPLIT_TRAFFIC')));
     const stop = now.find((f) => f.level === 'stop');
     if (stop) return stop.code;
-    return now.some((f) => !p.findings.some((x) => x.code === f.code)) ? 'RISK_CHANGED' : null;
+    if (now.some((f) => !p.findings.some((x) => x.code === f.code))) return 'RISK_CHANGED';
+    // Whoever wants to replace this case at the same moment holds an older revision, and loses.
+    await ports.cases.save({ ...c, revision: c.revision + 1 });
+    return null;
   };
+}
+
+/**
+ * Ends a change whose outcome never became clear, for example because somebody
+ * else deployed over it. Only a person who looked at the provider can say so,
+ * for the state that is there now, and not before the change could have landed.
+ * It sends nothing. Afterwards the service is free for another case.
+ */
+export async function settleCase(caseRef: string, ports: RecoveryPorts): Promise<RecoveryCase> {
+  const c = await look(caseRef, ports);
+  const entry = c.status !== 'open' || c.running === null ? null : await ports.ledger.find(c.running);
+  if (!entry || !OPEN_STATES.includes(entry.state) || entry.startedAt === null) throw new Refusal('NOTHING_TO_SETTLE', 'no change of this case has an open outcome');
+  const said = await ports.settlements.get(entry.planRef);
+  const from = parseTime(entry.startedAt) + QUIET_MS;
+  if (!said || said.planRef !== entry.planRef || said.caseRef !== c.ref || said.principalKind !== 'human' || said.principalRef === ports.actorRef || said.principalRef === entry.actorRef || !validate(HANDLE, { ref: said.principalRef }).valid) throw new Refusal('NOT_SETTLED', 'a person other than the caller has to look at the provider');
+  if (!(parseTime(said.at) >= from && parseTime(said.at) <= ports.clock.now())) throw new Refusal('TOO_EARLY', 'the change could still have landed when they looked');
+  const [worker, web] = await Promise.all([ports.adapter.read(c.packet.workerTarget, 'worker.deployment'), ports.adapter.read(c.packet.webTarget, 'pages.deployment')]).catch((): never => { throw new Refusal('UNREADABLE', 'the service cannot be read now'); });
+  if (said.live.worker !== worker.digest || said.live.web !== web.digest) throw new Refusal('NOT_SETTLED', 'the service is not in the state they looked at');
+  await ports.ledger.recordDecision({ requestId: said.planRef, projectRef: ports.projectRef, actorRef: said.principalRef, operation: entry.operation, environment: c.packet.environment, targetRef: entry.targetRef, planRef: entry.planRef, risk: 'H', policyRevision: null, outcome: 'allowed', code: 'SETTLED_BY_PERSON', at: iso(ports.clock.now()) });
+  await ports.ledger.reconcile(entry.ref, 'failed', 'NOT_APPLIED', digestJson(said));
+  return look(caseRef, ports);
 }

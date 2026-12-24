@@ -16,10 +16,12 @@ Everything here is simulated. There is no Cloudflare client and no token, a writ
 | Purpose | What it does |
 | --- | --- |
 | `verify` | Proves that what serves now is healthy. It changes nothing. This is how the first known good release is made. |
-| `promote` | Sends the new Worker version its approved shares of the traffic (`limits.stages`), checks each one, then waits for the frontend. |
+| `promote` | Sends the new Worker version its approved shares of the traffic (`limits.stages`), checks each one, then waits for the frontend. With an incident it is a **fix**: it may start from a split or from a bad release, and the approver confirms `FIXES_FORWARD`. |
 | `rollback` | Brings back a known good pair. It needs an incident with a start time. |
 
 `openCase` reads the service and writes down a packet that cannot change any more: both releases, Worker version and traffic, D1 and Durable Object history, bindings, assets, the limits, the findings and the steps. `look` reads again and moves the case on. Neither sends a write.
+
+A service has one open case. An incident replaces whatever is open, unless the outcome of its last change is unknown. Without an incident only a case that changed nothing makes room, and never a rollback.
 
 | Status | Meaning |
 | --- | --- |
@@ -41,10 +43,12 @@ They take `planRef`, `grantRef` and `knownGoodRef`. The answer stays `pending`, 
 **The frontend goes out by hand.** A Pages deploy uploads files first, and the product has a command for that. The case only recognises the result. The person adds a note to the product's command, with the artifact digest and build ID of the release:
 
 ```bash
-wrangler pages deploy ../dist/public --project-name scenographist --branch main --commit-hash <commit> --commit-message "artifact=<sha256> build=<build id>"
+../node_modules/.bin/wrangler pages deploy ../dist/public --project-name scenographist --branch main --force --commit-hash <commit> --commit-message "artifact=<sha256> build=<build id>"
 ```
 
-Without the note the running frontend cannot be tied to a release, and the case stops with `SERVING_UNKNOWN`.
+Run it from `cloudflare-pages` in the product. The product needs this `--force` only to make its pinned Wrangler target Pages. It has nothing to do with the `force` of a Worker deployment, which this code never uses.
+
+Without the note the running frontend cannot be tied to a release. During a release the case then ends with `OTHER_RELEASE`, and a new case halts with `SERVING_UNKNOWN`.
 
 ## Can it go back?
 
@@ -68,7 +72,7 @@ These halt a case before anything is sent. Every one is checked again right befo
 | --- | --- |
 | `SERVING_UNKNOWN`, `STATE_UNKNOWN`, `VERSION_CHANGED` | Find out what runs. |
 | `SPLIT_TRAFFIC`, `BASELINE_NOT_SERVING` | Finish or take back the other release first. |
-| `NOT_KNOWN_GOOD` | Verify a release first. References expire. |
+| `NOT_KNOWN_GOOD` | Verify a release first. References expire. If a bad release serves, a fix is the way out. |
 | `MIGRATIONS_PENDING` | Migrate first, with the approval that #97 asks for. |
 | `CLASS_MIGRATION`, `CLASSES_AHEAD` | A full deploy. A version upload cannot carry a class migration, and a rollback cannot cross one. |
 | `DATABASE_AHEAD`, `HISTORY_DIVERGED`, `MIGRATION_DRIFT` | Fix forward, restore the database, or reconcile it. |
@@ -77,9 +81,9 @@ These halt a case before anything is sent. Every one is checked again right befo
 | `FRONTEND_GONE`, `ASSETS_MISSING`, `ASSETS_UNKNOWN`, `FRONTEND_OTHER_API` | Deploy the frontend again, or correct its service binding. |
 | `PAIR_INCOMPATIBLE`, `OLD_CLIENTS_BREAK` | Roll back both sides, or fix forward. |
 
-These do not stop it, but the approver has to confirm exactly this list for this plan: `OPEN_TABS_BREAK`, `OPEN_TABS_LOSE_ASSETS`, `DATA_UNUSED`, `UNTRIED_PAIR`, `NO_WAY_BACK`, `GAP_BETWEEN_SIDES`.
+These do not stop it, but the approver has to confirm exactly this list for this plan: `OPEN_TABS_BREAK`, `OPEN_TABS_LOSE_ASSETS`, `DATA_UNUSED`, `UNTRIED_PAIR`, `NO_WAY_BACK`, `GAP_BETWEEN_SIDES`, `FIXES_FORWARD`. `MIGRATED_AHEAD` only informs: the database is newer than the code that is being verified, as it is between migrating and releasing.
 
-These end a case that is on its way: `ERROR_RATE`, `TOO_SLOW`, `OLD_CLIENTS_FAIL`, `UNHEALTHY`, `PAIR_INCOMPATIBLE`, `HEALTH_OVERDUE`, `OTHER_RELEASE`, `OTHER_HAND`, `TOO_MANY_TRIES`, `LIMITS_CHANGED`, `PACKAGE_CHANGED`. A rollback that ends this way says `RESTORATION_FAILED`.
+These end a case that is on its way: `ERROR_RATE`, `TOO_SLOW`, `OLD_CLIENTS_FAIL`, `UNHEALTHY`, `PAIR_INCOMPATIBLE`, `HEALTH_OVERDUE`, `OTHER_RELEASE`, `OTHER_HAND`, `TOO_MANY_TRIES`, `LIMITS_CHANGED`, `NOT_KNOWN_GOOD`, `PACKAGE_CHANGED`. `OTHER_RELEASE` needs two looks a minute apart, because one can be an old answer. A rollback that ends this way says `RESTORATION_FAILED`.
 
 ## Production checklist
 
@@ -100,12 +104,15 @@ During the release:
 
 - [ ] One plan and one approval for each share of the traffic. Do not go on while the code is `CHECKING`.
 - [ ] Deploy the frontend only at `PERSON_NEXT`, never earlier.
-- [ ] After a lost answer, look. Do not send again while the code is `CHANGE_OPEN`.
+- [ ] After a lost answer, look. Do not send again while the code is `CHANGE_OPEN` or `OUTCOME_UNKNOWN`.
+- [ ] If it stays like that for more than 15 minutes, somebody else may have deployed over it. A person who is not the caller looks at the provider and writes a [settlement](../../../contracts/cloudflare/changes/recovery/settlement.schema.json) for the state they saw. `settleCase` then closes the change. It sends nothing.
 
 After a failure:
 
 - [ ] Write down when the incident began. Recovery time counts from there.
 - [ ] Open a `rollback` case. If it halts, follow `needs`. Do not force it: Cloudflare offers `force` when a secret has changed, and this code never uses it.
+- [ ] `QUIET_PERIOD` means that a lost change could still land. The recovery is not finished before it is over.
+- [ ] When the database is ahead, release a fix: a `promote` case with the incident.
 - [ ] After `RESTORATION_FAILED`, people take over. Fix forward and look at the provider.
 - [ ] Keep the case, the recovery receipt and the ledger entries with the incident.
 
@@ -136,7 +143,7 @@ rollback ref_case-…  halted  DATABASE_AHEAD
 node --disable-warning=ExperimentalWarning --test 'tests/cloudflare/changes/recovery/*.test.ts'
 ```
 
-`incidents.test.ts` holds one healthy release and fourteen incidents: a bad first share, a bad full release, an old API contract, failing old tabs, a missing asset, late health, a deployment by somebody else, a version that is gone, a new migration, a drifted database, a lost answer, a failed restoration, two releases at once and a class migration. `guards.test.ts` has the refusals, the exact list of outgoing calls, crashes between the parts and the redaction checks. `outside.test.ts` compares with the product (set `SCENO_PRODUCT_PATH`) and with the simulator of #74, once it is on the branch.
+`incidents.test.ts` holds one healthy release and fourteen incidents: a bad first share, a bad full release, an old API contract, failing old tabs, a missing asset, late health, a deployment by somebody else, a version that is gone, a new migration, a drifted database, a lost answer, a failed restoration, two releases at once and a class migration. `guards.test.ts` has the refusals, the exact list of outgoing calls, crashes between the parts and the redaction checks. `review.test.ts` has a test for each problem that an independent review found, and `states.test.ts` the rest of the guards. `outside.test.ts` compares with the product (set `SCENO_PRODUCT_PATH`) and with the simulator of #74, once it is on the branch.
 
 After a change of the schemas or tools, write the contracts again:
 
@@ -148,6 +155,7 @@ node src/cloudflare/changes/recovery/emit-contracts.ts
 
 - The probe, the reader of the database history, the asset check, the release registry and the stores are ports with stand-ins for tests. #92 and #100 are to supply the real ones.
 - Cloudflare does not document how the project shows itself after a Pages rollback. The code expects the earlier deployment with its commit and note. If it finds something else, the outcome stays unknown and a person has to look. The first authorized test has to settle this.
+- A Worker or frontend that was deployed by hand, without its artifact note, cannot be replaced through a plan. The case halts with `SERVING_UNKNOWN`, and people use the product's own runbook.
 - Whether open tabs keep their old assets is not measured. The approver is told that they may not.
 - Traffic is split by request, so one browser can meet both versions during a stage.
 - A rollback of the frontend is found among the newest 100 production deployments.

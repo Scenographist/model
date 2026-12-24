@@ -8,7 +8,7 @@ import { D1, DURABLE_OBJECTS, health, record } from '../dev-release/testing.ts';
 import { iso, planChange, refFor, type ApiAnswer, type ApiRequest, type ChangePlan, type ChangeRequest, type Kind, type PlannerContext, type SendContext, type Transport, type Value } from '../planner/index.ts';
 import { MemoryLocks, SCOPE, World } from '../planner/testing.ts';
 import { RecoveryAdapter, webNote, webRef, type ServiceEntry } from './adapter.ts';
-import { evidenceRef, releaseEvidence, type CaseConfirmation, type CaseStore, type KnownGood, type OpenInput, type RecoveryCase, type RecoveryPorts } from './cases.ts';
+import { evidenceRef, type Settlement, releaseEvidence, type CaseConfirmation, type CaseStore, type KnownGood, type OpenInput, type RecoveryCase, type RecoveryPorts } from './cases.ts';
 import type { Limits, Package, Probe, StoredState } from './rules.ts';
 
 export const ACCOUNT = 'ac0000000000000000000000000099';
@@ -132,6 +132,8 @@ export class MemoryCases implements CaseStore {
   fail: { when: 'before' | 'after'; skip: number; times: number } | null = null;
   async get(ref: string): Promise<RecoveryCase | null> { return structuredClone(this.docs.get(ref) ?? null); }
   async open(worker: string): Promise<RecoveryCase | null> { return structuredClone([...this.docs.values()].find((c) => c.packet.workerTarget === worker && c.status === 'open') ?? null); }
+  #last = new Map<string, string>();
+  async latest(worker: string): Promise<RecoveryCase | null> { return structuredClone(this.docs.get(this.#last.get(worker) ?? '') ?? null); }
   readonly #plans = new Map<string, string>();
   async byPlan(worker: string, planRef: string): Promise<RecoveryCase | null> { const c = this.docs.get(this.#plans.get(planRef) ?? ''); return c?.packet.workerTarget === worker ? structuredClone(c) : null; }
   async save(next: RecoveryCase): Promise<void> {
@@ -142,6 +144,7 @@ export class MemoryCases implements CaseStore {
     const other = await this.open(next.packet.workerTarget);
     if (next.status === 'open' && other && other.ref !== next.ref) throw new Error('another case is open');
     this.docs.set(next.ref, structuredClone(next));
+    if (next.revision === 1) this.#last.set(next.packet.workerTarget, next.ref);
     if (next.running !== null) this.#plans.set(next.running, next.ref);
     if (broken) throw new Error('synthetic store failure');
   }
@@ -160,6 +163,7 @@ export class RecoveryWorld {
   readonly known = new Map<string, KnownGood>();
   readonly packages = new Map<string, Package>();
   readonly confirmed = new Map<string, CaseConfirmation>();
+  readonly settlements = new Map<string, Settlement>();
   readonly missing = new Set<string>();
   readonly service: Service = { errors: 0, requests: 1_000, p95Ms: 120, oldClientRequests: 50, oldClientErrors: 0, health: {}, silent: false };
   limitsNow: Limits | null = LIMITS;
@@ -190,7 +194,7 @@ export class RecoveryWorld {
       clock: this.clock, catalogue: w.catalogue, policy: w.policy, prices: w.prices, desired: w.desired, snapshots: w.snapshots, ownership: w.ownership, ledger: w.ledger, approvals: w.approvals, plans: w.plans, projectRef: w.projectRef, actorRef: w.actorRef,
       evidence: releaseEvidence(knownGood, w.evidence), observer: adapter, provider: adapter, adapter, directory, cases: this.cases, knownGood, locks: new MemoryLocks(),
       packages: { get: async (c) => this.packages.get(c) ?? null }, state: { read: async () => this.state }, assets: { missing: async (_t, _r, paths) => paths.filter((p) => this.missing.has(p)) },
-      probe: { look: async (q) => this.#probe(q.versionRef, q.since) }, limits: { current: async () => this.limitsNow }, confirmations: { get: async (ref) => this.confirmed.get(ref) ?? null },
+      probe: { look: async (q) => this.#probe(q.versionRef, q.since) }, limits: { current: async () => this.limitsNow }, confirmations: { get: async (ref) => this.confirmed.get(ref) ?? null }, settlements: { get: async (ref) => this.settlements.get(ref) ?? null },
     };
   }
 

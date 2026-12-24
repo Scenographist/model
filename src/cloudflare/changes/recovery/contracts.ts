@@ -45,13 +45,15 @@ const PACKET: Schema = object({
 });
 const STATUS = oneOf('open', 'halted', 'failed', 'verified');
 export const CASE_SCHEMA: Schema = object({
-  schema: { const: CASE_SCHEMA_ID }, ref: REF, revision: count(1e9), packet: PACKET, packetDigest: DIGEST, status: STATUS, code: CODE, done: count(10), passed: count(10), since: UTC, running: nullable(REF), tries: list(object({ step: count(10), planRef: REF, entryRef: REF, code: CODE, at: UTC }), 50), entries: list(REF, 50),
+  schema: { const: CASE_SCHEMA_ID }, ref: REF, revision: count(1e9), packet: PACKET, packetDigest: DIGEST, status: STATUS, code: CODE, done: count(10), passed: count(10), since: UTC, quietUntil: nullable(UTC), oddSince: nullable(UTC), running: nullable(REF), tries: list(object({ step: count(10), planRef: REF, entryRef: REF, code: CODE, at: UTC }), 50), entries: list(REF, 50),
   needs: NEED, history: list(object({ code: CODE, status: STATUS, at: UTC }), 200), receipt: nullable(RECOVERY_RECEIPT_SCHEMA),
 });
 export const CONFIRMATION_SCHEMA: Schema = object({ planRef: REF, caseRef: REF, codes: list(oneOf(...FINDING_CODES), 50), principalRef: REF, principalKind: { const: 'human' }, at: UTC });
 
+export const SETTLEMENT_SCHEMA: Schema = object({ planRef: REF, caseRef: REF, live: object({ worker: DIGEST, web: DIGEST }), principalRef: REF, principalKind: { const: 'human' }, at: UTC });
+
 const operations = fragment.operations.map((o) => { const id = `${o.tool}/${o.variant}`; const own = allOperations().find((x) => x.id === id); return { id, method: own?.method, path: own?.path, permission: own?.permission, scope: own?.scope, risk: 'H', body: (TEMPLATES as Record<string, unknown>)[id] }; });
 export const contracts = (): Record<string, string> => ({
-  'recovery-case.schema.json': publish(CASE_SCHEMA), 'known-good.schema.json': publish(KNOWN_GOOD_SCHEMA), 'recovery-receipt.schema.json': publish(RECOVERY_RECEIPT_SCHEMA), 'confirmation.schema.json': publish(CONFIRMATION_SCHEMA), 'limits.schema.json': publish(LIMITS_SCHEMA),
+  'recovery-case.schema.json': publish(CASE_SCHEMA), 'known-good.schema.json': publish(KNOWN_GOOD_SCHEMA), 'recovery-receipt.schema.json': publish(RECOVERY_RECEIPT_SCHEMA), 'confirmation.schema.json': publish(CONFIRMATION_SCHEMA), 'settlement.schema.json': publish(SETTLEMENT_SCHEMA), 'limits.schema.json': publish(LIMITS_SCHEMA),
   'recipes.json': `${canonicalJson({ operations, reads: READS, person: [{ step: 'frontend deploy', command: 'cloudflare-pages/README.md of the product' }] } as never, 1)}\n`,
 });

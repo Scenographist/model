@@ -60,7 +60,7 @@ const RULES = {
   BINDING_INCOMPATIBLE: ['stop', ['FORWARD_FIX']], BINDING_GONE: ['stop', ['FORWARD_FIX']], SECRET_CHANGED: ['stop', ['FORWARD_FIX']], VERSION_GONE: ['stop', ['REDEPLOY_WORKER']], VERSION_CHANGED: ['stop', ['REDEPLOY_WORKER']],
   FRONTEND_GONE: ['stop', ['REDEPLOY_FRONTEND']], FRONTEND_OTHER_API: ['stop', ['REDEPLOY_FRONTEND']], ASSETS_UNKNOWN: ['stop', ['LOOK_AT_PROVIDER']], ASSETS_MISSING: ['stop', ['REDEPLOY_FRONTEND']],
   PAIR_INCOMPATIBLE: ['stop', ['ROLL_BACK_BOTH']], OLD_CLIENTS_BREAK: ['stop', ['FORWARD_FIX']],
-  OPEN_TABS_BREAK: ['review', []], OPEN_TABS_LOSE_ASSETS: ['review', []], DATA_UNUSED: ['review', []], UNTRIED_PAIR: ['review', []], NO_WAY_BACK: ['review', []], GAP_BETWEEN_SIDES: ['review', []],
+  OPEN_TABS_BREAK: ['review', []], OPEN_TABS_LOSE_ASSETS: ['review', []], DATA_UNUSED: ['review', []], UNTRIED_PAIR: ['review', []], NO_WAY_BACK: ['review', []], GAP_BETWEEN_SIDES: ['review', []], MIGRATED_AHEAD: ['review', []], FIXES_FORWARD: ['review', []],
 } as const satisfies Record<string, readonly [Level, readonly Need[]]>;
 export type FindingCode = keyof typeof RULES;
 export const FINDING_CODES = Object.keys(RULES).sort() as FindingCode[];
@@ -116,23 +116,29 @@ export function rollbackCoverage(from: { readonly api: Package; readonly web: Pa
   return frontendStored && compatible(to.web, to.api) ? 'paired' : 'none';
 }
 
+/** Migrations go first, so for a while the database is newer than the code that serves. Only additions, and no new class. */
+const migratedAhead = (state: StoredState, pkg: Package): boolean => !compareD1(pkg.d1, state.d1).findings.length && canonicalJson(state.classes) === canonicalJson(pkg.classes);
 /** The state of a release that serves people, on its own: one version, a known pair, and data that fits it. */
-export function assessServing(live: Live): FindingCode[] {
+export function assessServing(live: Live, purpose: 'verify' | 'promote' | 'rollback' = 'verify'): FindingCode[] {
   const top = main(live.versions);
   if (!top?.pkg || !live.web?.pkg) return ['SERVING_UNKNOWN'];
   const worker = top.facts.value['worker'];
   return [
     ...(live.versions.length > 1 ? ['SPLIT_TRAFFIC' as const] : []), ...versionCodes({ ...top.facts, secretSince: false }, top.pkg), ...webCodes(live.web.facts, live.web.pkg, worker),
-    ...(!live.state ? ['STATE_UNKNOWN' as const] : sameState(live.state, top.pkg) ? [] : ['MIGRATION_DRIFT' as const]), ...(compatible(live.web.pkg, top.pkg) ? [] : ['PAIR_INCOMPATIBLE' as const]),
+    ...(!live.state ? ['STATE_UNKNOWN' as const] : sameState(live.state, top.pkg) ? [] : purpose === 'verify' && migratedAhead(live.state, top.pkg) ? ['MIGRATED_AHEAD' as const] : ['MIGRATION_DRIFT' as const]), ...(compatible(live.web.pkg, top.pkg) ? [] : ['PAIR_INCOMPATIBLE' as const]),
   ];
 }
 
-/** May this release go out over what serves now? The API goes first, so the frontend that serves now must understand it. */
-export function assessPromotion(live: Live, target: Target, wayBack: Coverage): FindingCode[] {
+/**
+ * May this release go out over what serves now? The API goes first, so the frontend that serves now must understand it.
+ * A fix during an incident may also start from a split or from a release that is not healthy: often it is the only way out.
+ */
+export function assessPromotion(live: Live, target: Target, wayBack: Coverage, fix = false): FindingCode[] {
   const top = main(live.versions);
   if (!top?.pkg || !live.web?.pkg) return ['SERVING_UNKNOWN'];
   const codes: FindingCode[] = [...versionCodes(target.version, target.api)];
-  if (live.versions.length > 1) codes.push('SPLIT_TRAFFIC');
+  if (fix) codes.push('FIXES_FORWARD');
+  else if (live.versions.length > 1) codes.push('SPLIT_TRAFFIC');
   if (!live.state) codes.push('STATE_UNKNOWN');
   else {
     const [ahead, behind] = [compareD1(live.state.d1, target.api.d1), compareD1(target.api.d1, live.state.d1)];
@@ -141,12 +147,12 @@ export function assessPromotion(live: Live, target: Target, wayBack: Coverage): 
     else if (ahead.additions.length) codes.push('MIGRATIONS_PENDING');
     if (canonicalJson(live.state.classes) !== canonicalJson(target.api.classes)) codes.push(live.state.classes.length < target.api.classes.length && !compareClasses(live.state.classes, target.api.classes).length ? 'CLASS_MIGRATION' : 'HISTORY_DIVERGED');
   }
-  if (target.version) codes.push(...bindingCodes(top.facts.value, target.version.value, false));
+  if (target.version) for (const v of live.versions) if (v.facts.versionRef !== target.version.versionRef) codes.push(...bindingCodes(v.facts.value, target.version.value, false));
   if (!compatible(live.web.pkg, target.api)) codes.push('OLD_CLIENTS_BREAK');
   if (!compatible(target.web, target.api)) codes.push('PAIR_INCOMPATIBLE');
   if (wayBack === 'none') codes.push('NO_WAY_BACK');
   if (target.web.commit !== live.web.pkg.commit && lost(live.web.pkg, target.web)) codes.push('OPEN_TABS_LOSE_ASSETS');
-  if (top.pkg.commit === target.api.commit && live.web.pkg.commit === target.web.commit) codes.push('SAME_RELEASE');
+  if (live.versions.length === 1 && top.pkg.commit === target.api.commit && live.web.pkg.commit === target.web.commit) codes.push('SAME_RELEASE');
   return codes;
 }
 /** Pages may stop serving a file that a newer deployment no longer has. */
@@ -171,6 +177,7 @@ export function assessRollback(live: Live, target: Target, scope: Scope): Findin
   if (target.version) for (const v of live.versions) if (v.facts.versionRef !== target.version.versionRef) codes.push(...bindingCodes(v.facts.value, target.version.value, true));
   codes.push(...webCodes(target.release, target.web, top.facts.value['worker']));
   if (!compatible(target.web, target.api)) codes.push('PAIR_INCOMPATIBLE');
+  if (scope === 'worker-only' && !live.web.pkg) codes.push('SERVING_UNKNOWN');
   // Without its package nobody can say what the present frontend expects, or what its open tabs will do.
   if (!live.web.pkg) codes.push('OPEN_TABS_BREAK');
   else {
@@ -247,5 +254,7 @@ export function judge(p: Probe | null, q: { readonly gate: 'traffic' | 'release'
     if (verdict === 'inconclusive') return wait('HEALTH_INCONCLUSIVE');
   }
   if (p.window.requests < q.limits.minRequests) return wait('TOO_FEW_REQUESTS');
-  return to - from >= q.limits.soakMs ? { state: 'pass', code: 'HEALTHY' } : wait('SOAKING');
+  if (to - from < q.limits.soakMs) return wait('SOAKING');
+  // A limit counts whether or not somebody looked in between.
+  return q.now - q.since > q.limits.healthMs ? fail('HEALTH_OVERDUE') : { state: 'pass', code: 'HEALTHY' };
 }
