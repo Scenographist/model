@@ -79,7 +79,7 @@ test('without a fresh backup that was restored once there is no packet', async (
   const cases: [string, Partial<Proof> | null, string][] = [
     ['ref_backup-000000001', null, 'BACKUP_MISSING'], ['ref_backup-000000001', { verified: false }, 'BACKUP_MISSING'], ['ref_backup-000000001', { databaseRef: 'ref_database-other0001' }, 'BACKUP_MISSING'], ['ref_backup-000000001', { environment: 'production' }, 'BACKUP_MISSING'],
     ['ref_backup-000000001', { expiresAt: '2020-01-01T00:00:00.000Z' }, 'BACKUP_MISSING'], ['ref_backup-000000001', { appliedDigest: 'a'.repeat(64) }, 'BACKUP_STALE'], ['ref_backup-000000001', { takenAt: 'old' }, 'BACKUP_STALE'],
-    ['ref_restore-00000001', null, 'RESTORE_UNTESTED'], ['ref_restore-00000001', { verified: false }, 'RESTORE_UNTESTED'], ['ref_restore-00000001', { backupRef: 'ref_backup-000000002' }, 'RESTORE_UNTESTED'], ['ref_restore-00000001', { takenAt: 'old' }, 'RESTORE_UNTESTED'],
+    ['ref_restore-00000001', null, 'RESTORE_UNTESTED'], ['ref_restore-00000001', { verified: false }, 'RESTORE_UNTESTED'], ['ref_restore-00000001', { environment: 'production' }, 'BACKUP_MISSING'], ['ref_restore-00000001', { backupRef: 'ref_backup-000000002' }, 'RESTORE_UNTESTED'], ['ref_restore-00000001', { takenAt: 'old' }, 'RESTORE_UNTESTED'],
   ];
   for (const [ref, change, code] of cases) {
     const s = await setup();
@@ -96,6 +96,12 @@ test('the plan must be about the same files and the same restore test', async ()
   await assert.rejects(prepareMigration({ ...s.input, desiredRef: other.desiredRef }, s.ports), refuses('PLAN_MISMATCH'));
   const proof = await s.w.ask('update', HISTORY, value(FILES), { recoveryRef: 'ref_restore-00000009' });
   await assert.rejects(prepareMigration({ ...s.input, desiredRef: proof.desiredRef }, s.ports), refuses('PLAN_MISMATCH'));
+  // The database applied one more file than the snapshot knows.
+  const later = await setup();
+  const applied = FILES.slice(0, 3);
+  const backup = later.proofs.get('ref_backup-000000001');
+  later.proofs.set('ref_backup-000000001', { ...backup, appliedDigest: digestJson(applied) } as Proof);
+  await assert.rejects(prepareMigration(later.input, { ...later.ports, applied: { names: async () => applied.map((x) => x.name), recorded: async () => applied } }), refuses('PLAN_MISMATCH'));
 });
 
 const V1 = { tag: 'v1', new_sqlite_classes: ['GenerationJob'] };

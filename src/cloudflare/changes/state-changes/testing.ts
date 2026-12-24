@@ -5,7 +5,7 @@ import { isPlainObject, type JsonObject } from '../../../core/json-schema.ts';
 import { catalogueOf, iso, type Action, type ApiAnswer, type ApiRequest, type ChangePlan, type ChangeRequest, type Desired, type Kind, type SendContext, type Snapshot, type Transport, type Value } from '../planner/index.ts';
 import { ACTOR, PROJECT, SCOPE, World } from '../planner/testing.ts';
 import { compileCatalog } from '../../architecture/catalog/index.ts';
-import { StateAdapter, type Identity, type StateEntry, type StateKind } from './adapter.ts';
+import { StateAdapter, type Identity, type StateEntry, type StateKind, type StatePorts } from './adapter.ts';
 import type { Recognition, StateContext } from './changes.ts';
 import fragment from './fragment.ts';
 
@@ -126,6 +126,7 @@ export class StateWorld {
   /** Breaks the next save of an identity. */
   failIdentity = false;
   readonly adapter: StateAdapter;
+  readonly statePorts: StatePorts;
   readonly ctx: StateContext & { recognitions: { get(ref: string): Promise<Recognition | null> } };
 
   constructor() {
@@ -160,6 +161,7 @@ export class StateWorld {
       },
       graph: { dependents: async (ref: string) => ({ complete: this.graphComplete, refs: this.users.get(ref) ?? [] }) },
     };
+    this.statePorts = ports;
     this.adapter = new StateAdapter(ports);
     const mine = (ref: string): boolean => this.entries.has(ref);
     this.ctx = {
