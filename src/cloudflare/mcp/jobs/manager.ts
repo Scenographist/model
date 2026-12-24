@@ -284,10 +284,11 @@ export class JobManager implements EffectPort {
     const { clock, adapter } = this.#d, until = (j.sentAt ?? clock.now()) + this.#limits.verifyMs;
     for (let n = 0; ; n++) {
       const ctl = new AbortController();
-      let seen: 'applied' | 'absent' | 'unclear' = 'unclear';
+      let seen: 'applied' | 'absent' | 'never' | 'unclear' = 'unclear';
       try { seen = await this.#within(adapter.readback(j.record, ctl.signal), this.#limits.readMs, ctl); } catch { /* unclear */ }
       if (!this.#valid(j, l) || j.state !== 'verifying') return;
       if (seen === 'applied') return this.#settle(j, 'done', 'change-observed');
+      if (seen === 'never') return this.#settle(j, 'failed', 'change-did-not-happen');
       // Not seen is not the same as not done, so this never ends as failed.
       if (clock.now() >= until) return this.#settle(j, 'unknown', seen === 'absent' ? 'change-not-observed' : 'no-clear-answer');
       j.leaseEnds = clock.now() + this.#limits.leaseMs;

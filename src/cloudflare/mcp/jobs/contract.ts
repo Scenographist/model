@@ -13,7 +13,8 @@ const NEXT: Readonly<Record<State, readonly State[]>> = {
   // Back to the queue only when a lease ends before anything was sent.
   reserved: ['queued', 'sent', 'cancelled-before-send'],
   sent: ['verifying', 'failed', 'unknown'],
-  verifying: ['done', 'unknown'],
+  // Failed only on proof that it did not happen, never because it was not seen.
+  verifying: ['done', 'failed', 'unknown'],
   // Only new evidence settles an unknown outcome. It is never sent again.
   unknown: ['verifying'],
   done: [], failed: [], 'cancelled-before-send': [],
@@ -72,8 +73,8 @@ export interface SendContext { readonly jobRef: string; readonly session: Truste
 export interface EffectAdapter {
   /** `rejected` only if the provider definitely did nothing, `not-sent` only if it was never asked. Anything unclear throws. */
   send(envelope: Envelope, context: SendContext): Promise<'accepted' | 'rejected' | 'not-sent'>;
-  /** Reads the target. `absent` is not proof: a change can show up late. */
-  readback(record: JobRecord, signal: AbortSignal): Promise<'applied' | 'absent' | 'unclear'>;
+  /** Reads the target. `absent` is not proof: a change can show up late. `never` is: the audit ledger says it did not and cannot happen. */
+  readback(record: JobRecord, signal: AbortSignal): Promise<'applied' | 'absent' | 'never' | 'unclear'>;
 }
 
 export interface JobLimits {

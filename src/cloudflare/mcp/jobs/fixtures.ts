@@ -56,6 +56,8 @@ export class FixtureProvider implements EffectAdapter {
   lag = 0;
   during: (() => void) | null = null;
   readFault: 'throw' | 'hang' | null = null;
+  /** The ledger can prove that nothing happened. */
+  proof = false;
   async send(envelope: Envelope, context: SendContext): Promise<'accepted' | 'rejected' | 'not-sent'> {
     this.sends.push({ envelope, context });
     this.during?.();
@@ -65,11 +67,11 @@ export class FixtureProvider implements EffectAdapter {
     if (this.script === 'hang') return new Promise(() => {});
     throw new Error('connection reset');
   }
-  async readback(r: JobRecord): Promise<'applied' | 'absent' | 'unclear'> {
+  async readback(r: JobRecord): Promise<'applied' | 'absent' | 'never' | 'unclear'> {
     this.reads++;
     if (this.readFault === 'throw') throw new Error('no answer');
     if (this.readFault === 'hang') return new Promise(() => {});
-    return this.effects.includes(r.jobRef) && this.reads > this.lag ? 'applied' : 'absent';
+    return this.effects.includes(r.jobRef) && this.reads > this.lag ? 'applied' : this.proof ? 'never' : 'absent';
   }
 }
 
