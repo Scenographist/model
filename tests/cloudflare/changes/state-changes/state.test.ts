@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { validate } from '../../../../src/core/json-schema.ts';
 import { Refusal } from '../../../../src/core/refusal.ts';
 import { compileCatalog, resolveCall } from '../../../../src/cloudflare/architecture/catalog/index.ts';
-import { iso, observe, type Action, type ChangePlan, type Value } from '../../../../src/cloudflare/changes/planner/index.ts';
+import { QUIET_MS, iso, observe, type Action, type ChangePlan, type Value } from '../../../../src/cloudflare/changes/planner/index.ts';
 import { applyState, applyStates, impactOf, planState, planStates, recognize, setReceipt, stateChangesFragment, stateConfigure, stateCreate, variantProblems } from '../../../../src/cloudflare/changes/state-changes/index.ts';
 import { contracts, SET_RECEIPT_SCHEMA } from '../../../../src/cloudflare/changes/state-changes/contracts.ts';
 import { CONSUMER, consumerValue, REFS, SECRET, StateWorld, type LabFault } from '../../../../src/cloudflare/changes/state-changes/testing.ts';
@@ -179,7 +179,7 @@ test('a consumer that fails leaves a receipt that says what is there, and can be
     assert.deepEqual([r.status, r.members.map((m) => m.outcome).slice(0, 2)], [status, ['done', 'done']]);
     assert.deepEqual(validate(SET_RECEIPT_SCHEMA, r).errors, []);
     assert.equal(w.lab.items('queue').length, 4, 'what was made stays');
-    w.clock.advance(120_000);
+    w.clock.advance(QUIET_MS);
     const later = await applyStates(set, grants, Q, w.ctx);
     assert.deepEqual([later.status, w.lab.writes], ['partial', 3], 'looking again sends nothing');
     // The rest is one new plan with one new approval.

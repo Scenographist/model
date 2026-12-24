@@ -43,6 +43,7 @@ export class StateLab implements Transport {
     return id;
   }
   drop(id: string): void { this.#items = this.#items.filter((i) => i.id !== id); }
+  fill(id: string, contents: number): void { this.#items = this.#items.map((i) => (i.id === id ? { ...i, contents } : i)); }
   edit(id: string, body: JsonObject): void { const i = this.#items.find((x) => x.id === id); if (i) i.body = { ...i.body, ...body }; }
 
   async send(q: ApiRequest, context: SendContext): Promise<ApiAnswer> {
@@ -166,7 +167,7 @@ export class StateWorld {
       credentials: { resolve: (ref: string) => (ref === 'ref_credential-dev-00001' ? { ref, secret: SECRET } : null) },
       directory: { find: async (ref: string) => this.entries.get(ref) ?? null, named: async (kind: StateKind, accountId: string, alias: string) => [...this.entries.values()].find((e) => e.kind === kind && e.accountId === accountId && e.alias === alias) ?? null, worker: async (_account: string, name: string) => this.workers.get(name) ?? null },
       identities: {
-        get: async (ref: string) => this.ids.get(ref) ?? null, begin: async (ref: string, key: string) => { this.begun.set(ref, key); }, begun: async (ref: string) => this.begun.get(ref) ?? null, end: async (ref: string) => { this.begun.delete(ref); },
+        get: async (ref: string) => this.ids.get(ref) ?? null, begin: async (ref: string, key: string) => { this.begun.set(ref, key); }, begun: async (ref: string) => this.begun.get(ref) ?? null, end: async (ref: string, key: string) => { if (this.begun.get(ref) === key) this.begun.delete(ref); },
         put: async (ref: string, i: Identity) => { if (this.failIdentity) { this.failIdentity = false; throw new Error('synthetic store failure'); } this.ids.set(ref, i); },
       },
       graph: { dependents: async (ref: string) => ({ complete: this.graphComplete, refs: this.users.get(ref) ?? [] }) },

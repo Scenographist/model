@@ -49,8 +49,8 @@ export interface Identities {
   /** Stored before a creation is sent. */
   begin(ref: string, key: string): Promise<void>;
   begun(ref: string): Promise<string | null>;
-  /** The creation certainly made nothing. */
-  end(ref: string): Promise<void>;
+  /** The creation with this key certainly made nothing. Another key means a newer creation, and then this does nothing. */
+  end(ref: string, key: string): Promise<void>;
 }
 /** Who uses a resource, from the graph of #85. `complete` is false when a part of the account was not read. */
 export interface Graph { dependents(ref: string): Promise<{ readonly complete: boolean; readonly refs: readonly string[] }> }
@@ -274,7 +274,7 @@ export class StateAdapter implements Provider, Observer {
       return id;
     });
     // Refused or never sent, so there is nothing that could be ours. A lost answer throws and never gets here.
-    if (creates && sent.kind !== 'accepted') await this.#p.identities.end(q.targetRef);
+    if (creates && sent.kind !== 'accepted') await this.#p.identities.end(q.targetRef, q.idempotencyDigest);
     return sent;
   }
 
@@ -287,6 +287,8 @@ export class StateAdapter implements Provider, Observer {
       if (this.#p.deletion !== 'simulator' || !e.disposable || q.value !== null) throw new Refused('nothing real is deleted');
       const mine = await this.#p.identities.get(e.ref);
       if (!mine || !await this.#own(e, mine)) throw new Refused('another resource has this name now');
+      // The guard asks this too, but a deletion must not depend on a caller that remembers it.
+      if (await this.empty(e.ref) !== true) throw new Refused('there is something in it');
       return { method: 'DELETE', path: `${base}/${segment(mine.id)}` };
     }
     const v = q.value;

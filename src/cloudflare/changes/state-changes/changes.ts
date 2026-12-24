@@ -2,7 +2,7 @@
 import { digestJson } from '../../../core/digest.ts';
 import { Refusal } from '../../../core/refusal.ts';
 import {
-  execute, holds, iso, observe, planChange, planSet, readDesired, resume, stateDigest, type ApplyContext, type ChangePlan, type ChangeRequest, type Desired, type EffectResult, type Entry, type Guard, type Locks, type PlannerContext, type PlanSet,
+  setProblems, execute, holds, iso, observe, planChange, planSet, readDesired, resume, stateDigest, type ApplyContext, type ChangePlan, type ChangeRequest, type Desired, type EffectResult, type Entry, type Guard, type Locks, type PlannerContext, type PlanSet,
 } from '../planner/index.ts';
 import { isStateKind, variantProblems, type Graph, type Identities, type StateAdapter, type StateDirectory } from './adapter.ts';
 
@@ -111,8 +111,14 @@ export const applyState = (plan: ChangePlan, grantRef: string, q: Request, ctx: 
 /** Looks at an open change. A creation that made nothing leaves its handle free again. */
 export async function observeState(entryRef: string, plan: ChangePlan, ctx: StateContext): Promise<EffectResult> {
   const r = await resume(entryRef, plan, ctx);
-  if (plan.action === 'create' && r.code === 'NOT_APPLIED') await ctx.identities.end(plan.target.ref);
+  await release(plan, ctx);
   return r;
+}
+/** Frees the handle of a creation that the ledger closed as not applied, and of no other one. */
+export async function release(plan: ChangePlan, ctx: Pick<StateContext, 'ledger' | 'identities'>): Promise<void> {
+  if (plan.action !== 'create') return;
+  const e = await ctx.ledger.find(plan.ref);
+  if (e?.code === 'NOT_APPLIED' && e.targetRef === plan.target.ref) await ctx.identities.end(plan.target.ref, e.idempotencyDigest);
 }
 
 export const SET_RECEIPT_ID = 'sceno.cloudflare.state-set-receipt/v1';
@@ -130,15 +136,25 @@ export interface SetReceipt {
 
 const memberOf = (plan: ChangePlan, e: Entry | null): Member => {
   const base = { planRef: plan.ref, targetRef: plan.target.ref, kind: plan.target.kind };
-  if (plan.status === 'no-op') return { ...base, outcome: 'done', code: 'NO_CHANGE', entryRef: null };
   if (!e) return { ...base, outcome: 'not-started', code: 'NOT_STARTED', entryRef: null };
   const outcome = e.state === 'succeeded' || (e.state === 'reconciled' && e.code !== 'NOT_APPLIED') ? 'done' : e.state === 'failed' || e.state === 'reconciled' ? 'failed' : 'open';
   return { ...base, outcome, code: e.code, entryRef: e.ref };
 };
-/** Where a set stands. It comes from the ledger alone, so it is right after any crash. */
-export async function setReceipt(set: PlanSet, ctx: Pick<StateContext, 'ledger' | 'clock'>): Promise<SetReceipt> {
+/** A member that needed no change has no ledger entry, so only a look says whether that still holds. */
+async function lookAt(plan: ChangePlan, ctx: Pick<StateContext, 'ledger' | 'adapter'>): Promise<Member> {
+  if (plan.status !== 'no-op') return memberOf(plan, await ctx.ledger.find(plan.ref));
+  const { ref, kind } = plan.target;
+  const now = isStateKind(kind) ? await ctx.adapter.read(ref, kind).catch(() => null) : null;
+  const known = now !== null && now.complete && now.state !== 'inaccessible' && !now.unknownFields.length;
+  const [outcome, code] = !known ? ['open', 'UNREADABLE'] as const : stateDigest(kind, now.value) === plan.afterDigest ? ['done', 'NO_CHANGE'] as const : ['failed', 'DRIFTED'] as const;
+  return { planRef: plan.ref, targetRef: ref, kind, outcome, code, entryRef: null };
+}
+const whole = (set: PlanSet): void => { const problems = setProblems(set); if (problems.length) throw new Refusal('SET_INVALID', problems); };
+/** Where a set stands: for every change the ledger, and for what needed none a look. So it is right after any crash. */
+export async function setReceipt(set: PlanSet, ctx: Pick<StateContext, 'ledger' | 'clock' | 'adapter'>): Promise<SetReceipt> {
+  whole(set);
   const members: Member[] = [];
-  for (const p of set.plans) members.push(memberOf(p, await ctx.ledger.find(p.ref)));
+  for (const p of set.plans) members.push(await lookAt(p, ctx));
   const has = (o: Member['outcome']): boolean => members.some((m) => m.outcome === o);
   const status = members.every((m) => m.outcome === 'done') ? 'complete' : has('open') ? 'open' : members.some((m) => m.outcome === 'done' && m.entryRef) ? 'partial' : has('failed') ? 'failed' : 'not-started';
   const body = { schema: SET_RECEIPT_ID, evidence: 'simulated', setRef: set.ref, status, members, at: iso(ctx.clock.now()) } as const;
@@ -152,8 +168,9 @@ export async function setReceipt(set: PlanSet, ctx: Pick<StateContext, 'ledger' 
  */
 export async function applyStates(set: PlanSet, grants: Readonly<Record<string, string>>, q: Request, ctx: StateContext): Promise<SetReceipt> {
   if (set.plans.some((p) => p.action === 'delete')) throw new Refusal('BULK_DELETION', 'a deletion is never part of a set');
+  whole(set);
   for (const plan of set.plans) {
-    let member = memberOf(plan, await ctx.ledger.find(plan.ref));
+    let member = await lookAt(plan, ctx);
     if (member.outcome === 'open' && member.entryRef) { await observeState(member.entryRef, plan, ctx); member = memberOf(plan, await ctx.ledger.find(plan.ref)); } else if (member.outcome === 'not-started') {
       const grant = grants[plan.ref];
       if (grant === undefined) break;
