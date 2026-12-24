@@ -107,7 +107,9 @@ An approver is a person and is never the actor. Preview counts as H because the 
 4. **Store the start, then write once**, within five seconds or not at all.
 5. **Read back.** The receipt says `succeeded` only when the wanted state was seen.
 
-A lost answer gives `unknown`. `observe` then only reads, and nothing else may touch that target. It concludes `NOT_APPLIED` only after the time in which the write could still land: one minute for most kinds, one day for DNS, plus 35 seconds. That is a bound, not a proof: an even later write could still follow. If Cloudflare did accept the write, no waiting time leads to `NOT_APPLIED`. It stays open as `ACCEPTED_NOT_SEEN` and the target stays reserved, until the change shows or a person settles the entry in the ledger (#84). A state that is neither old nor new stays `DIVERGED` until a person looks.
+A lost answer gives `unknown`. `observe` then only reads, and nothing else may touch that target. It concludes `NOT_APPLIED` only 15 minutes after the write was started, or later for a kind that settles more slowly (one day for DNS). That is a bound, not a proof: an even later write could still follow. If Cloudflare did accept the write, no waiting time leads to `NOT_APPLIED`. It stays open as `ACCEPTED_NOT_SEEN` and the target stays reserved, until the change shows or a person settles the entry in the ledger (#84). A state that is neither old nor new stays `DIVERGED` until a person looks.
+
+The 15 minutes belong to the target, not to the attempt. When the wanted state is seen but no answer came, the entry closes as `APPLIED_WITHOUT_ACK`: somebody else may have made that change, and our own write may still be on its way. Until the time is over every other change of this target is refused as `TARGET_QUIET`, before its approval is used. The ledger has to answer `unanswered(targetRef)` for this.
 
 `Ledger.find(planRef)` gives the one entry of a plan, so a process that restarts can tell whether it was ever reserved. A caller of `execute` can add its own last check: it runs after the reads of step 3, only reads, and stops the change with a code.
 
