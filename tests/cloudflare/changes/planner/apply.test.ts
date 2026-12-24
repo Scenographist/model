@@ -138,3 +138,8 @@ test('the wire tells refused, accepted and unknown apart, and sends no more than
   await assert.rejects(wire.all('c', 'x/y', '/x'), /too long/);
   assert.equal(sent.length - count, 10);
 });
+
+test('a release and a rollback need a person in every environment, the development deploy does not', () => {
+  const make = (action: 'deploy' | 'rollback', released: boolean) => applySpec({ kind: 'worker.deployment', action, released, discriminator: 'change', description: 'x', template: { strategy: 'percentage' }, params: { account_id: 'account.id', script_name: 'target.name' }, evidence }).risk;
+  assert.deepEqual([make('deploy', false).development, make('deploy', true), make('rollback', false)], ['D', { development: 'H', preview: 'H', production: 'H' }, { development: 'H', preview: 'H', production: 'H' }]);
+});
