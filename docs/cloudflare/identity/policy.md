@@ -63,6 +63,8 @@ Nobody approves their own request. `person:builder` cannot approve for `agent:bu
 4. Read the state and decide a third time. A stop, a revocation or drift since step 2 ends here. The approval stays used.
 5. Run `effect` once.
 
+`stateOf` reads a target again without an effect, for the readback after an unclear write. A `PolicyRefusal` says in `reserved` whether its approval was used up.
+
 There is no retry. An error from `effect` does not say whether the provider acted. Issue #84 records it as unknown and asks for a read before anything else happens.
 
 Credentials open only while step 2, 4 or 5 runs. The state reads get the `read` slot, for this target and for registered class R reads.

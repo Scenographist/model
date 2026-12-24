@@ -393,6 +393,46 @@ test('the permit for reading state covers registered class R reads of that kind 
   assert.equal(permits('Workers Scripts Read'), false);
 });
 
+test('a reservation store sees the whole action, and its refusals reach the caller', async () => {
+  const seen: unknown[] = [];
+  const p = new SyntheticPolicy('alpha', { environment: 'production', policy: { reservations: { consume: async (r) => { seen.push(r); throw new Refusal('LEDGER_SAYS_NO', 'synthetic'); } } } });
+  const s = p.session();
+  const a = p.planned(s, 'test.write/deploy', 'api');
+  const plan = p.plans.get(a.planRef)!;
+  const { nonce } = p.approve(s, a);
+  const d = p.engine.authorize(s, a, plan.beforeDigest);
+  assert.ok(d.outcome === 'approved');
+  for (const requestId of ['r-1', undefined]) await refused('LEDGER_SAYS_NO', () => p.engine.dispatch(s, { ...a, ...(requestId ? { requestId } : {}) }, p.effect));
+  const want = {
+    approvalRef: d.approvalRef, nonce, bindingDigest: d.bindingDigest, planDigest: digestJson(plan), subject: s.subject, project: 'alpha-stage', environment: 'production', operation: a.operation, target: { kind: 'worker', alias: 'api' },
+    policyRevision: 'policy-1', risk: 'H', beforeDigest: plan.beforeDigest, afterDigest: plan.afterDigest, rollbackRef: plan.rollbackRef, cost: { currency: 'USD', amount: '0' },
+  };
+  assert.deepEqual(seen, [{ ...want, requestDigest: digestJson('r-1') }, { ...want, requestDigest: null }]);
+  assert.equal(p.effects, 0);
+});
+
+test('a refusal says whether the approval was used up', async () => {
+  for (const at of [1, 2]) for (const down of [false, true]) {
+    const { p, s, action } = ready('production');
+    let n = 0;
+    p.duringObserve = () => { if (++n === at) { if (down) throw new Error('down'); p.stop = true; } };
+    await assert.rejects(() => p.engine.dispatch(s, action, p.effect), (e) => e instanceof PolicyRefusal && e.reserved === (at === 2));
+  }
+});
+
+test('reading the state back needs a live session and no stop', async () => {
+  const { p, s, action } = ready('production');
+  assert.equal(await p.engine.stateOf(s, action.target), p.state.get('api'));
+  p.duringObserve = () => { throw new Error(CANARY); };
+  await refused('STATE_UNAVAILABLE', () => p.engine.stateOf(s, action.target));
+  p.duringObserve = null;
+  p.stop = true;
+  await refused('EMERGENCY_STOP', () => p.engine.stateOf(s, action.target));
+  p.stop = false;
+  await refused('SESSION_STALE', () => p.engine.stateOf({ ...s }, action.target));
+  assert.equal(p.effects, 0);
+});
+
 test('drift found before the reservation leaves the approval unused', async () => {
   const { p, s, action } = ready('production');
   const good = p.state.get('api')!;

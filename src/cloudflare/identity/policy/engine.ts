@@ -8,9 +8,9 @@ import { canonicalJson, validate } from '../../../core/json-schema.ts';
 import { Refusal } from '../../../core/refusal.ts';
 import { type Catalog, isCatalog, operationId, type OperationSpec, type Plan, PLAN, type Risk } from '../../architecture/catalog/index.ts';
 import {
-  type CredentialLease, deepFreeze, IdentityRefusal, instant, type LeaseGate, type LeaseRequest, type ProfileAuthority, type ResourceHandle, type SensitiveReadGate, type Slot, type TrustedSession,
+  type CredentialLease, deepFreeze, IdentityRefusal, instant, type LeaseGate, type LeaseRequest, type ProfileAuthority, type ResourceHandle, type ResourceKind, type SensitiveReadGate, type Slot, type TrustedSession,
 } from '../profile/index.ts';
-import { type ApprovalBinding, type ApprovalRequest, type ApprovalVerifier, REQUEST_SCHEMA } from './approvals.ts';
+import { type ApprovalBinding, type ApprovalRequest, type ApprovalVerifier, type Cost, REQUEST_SCHEMA } from './approvals.ts';
 import { approvalFor, type DenialCode, DENIALS, riskOf, type RiskPart, roleMay, slotFor } from './rules.ts';
 
 /** What a caller names. There is deliberately no field for risk, approval, role or project. */
@@ -21,6 +21,8 @@ export interface ActionRequest {
   readonly target: string;
   readonly planRef?: string;
   readonly recoveryEvidenceRef?: string;
+  /** The caller's id for this request. It decides nothing. The ledger uses its digest to find repeats. */
+  readonly requestId?: string;
 }
 
 interface DecisionBase { readonly operation: string; readonly risk: Risk | null; readonly riskParts: readonly RiskPart[]; readonly policyRevision: string; readonly at: string }
@@ -34,10 +36,13 @@ export type Decision =
 export class PolicyRefusal extends Refusal {
   readonly decision: Decision;
   readonly errorClass: 'DENIED' | 'STALE' | 'UNAVAILABLE';
-  constructor(decision: Decision, code: DenialCode) {
+  /** True when this attempt had already used up its approval. The effect did not run either way. */
+  readonly reserved: boolean;
+  constructor(decision: Decision, code: DenialCode, reserved = false) {
     super(code, DENIALS[code][1]);
     this.name = 'PolicyRefusal';
     this.decision = decision;
+    this.reserved = reserved;
     this.errorClass = DENIALS[code][0];
   }
 }
@@ -51,10 +56,20 @@ export interface Reservation {
   readonly project: string;
   readonly environment: string;
   readonly operation: string;
-  readonly targetAlias: string;
+  readonly target: { readonly kind: ResourceKind; readonly alias: string };
   readonly policyRevision: string;
+  readonly risk: Risk;
+  readonly beforeDigest: string;
+  readonly afterDigest: string;
+  readonly rollbackRef: string;
+  readonly cost: Cost;
+  /** Digest of the caller's request id, or null when it gave none. */
+  readonly requestDigest: string | null;
 }
-/** Must compare and consume in one step, across every process that shares it. #84 makes it durable. */
+/**
+ * Must compare and consume in one step, across every process that shares it.
+ * #84 makes it durable. It may throw a Refusal, which the caller then sees.
+ */
 export interface ReservationStore { consume(reservation: Reservation): Promise<'consumed' | 'already-used'> }
 
 export class MemoryReservationStore implements ReservationStore {
@@ -297,12 +312,12 @@ export class PolicyEngine {
     if (second.decision.outcome === 'approved' && writes) {
       const p = second.pending!;
       let answer: string;
-      try { answer = await this.#o.reservations.consume(this.#reservation(second)); } catch { throw new PolicyRefusal(second.decision, 'APPROVAL_UNAVAILABLE'); }
+      try { answer = await this.#o.reservations.consume(this.#reservation(second, fixed)); } catch (e) { if (e instanceof Refusal) throw e; throw new PolicyRefusal(second.decision, 'APPROVAL_UNAVAILABLE'); }
       if (answer !== 'consumed') throw new PolicyRefusal(second.decision, 'APPROVAL_USED');
       p.used = true;
-      state = await this.#observe(session, second);
+      state = await this.#observe(session, second, true);
       const last = this.#evaluate(session, fixed, state, p);
-      this.#mustRun(last.decision);
+      this.#mustRun(last.decision, true);
       return this.#run(session, last, effect);
     }
     return this.#run(session, second, effect);
@@ -313,16 +328,27 @@ export class PolicyEngine {
     try { return (this.#o.plan(session, action.planRef) as Plan | null)?.beforeDigest ?? null; } catch { return null; }
   }
 
-  #mustRun(decision: Decision): void {
-    if (decision.outcome === 'deny') throw new PolicyRefusal(decision, decision.code);
-    if (decision.outcome === 'needsGrant') throw new PolicyRefusal(decision, 'APPROVAL_REQUIRED');
+  #mustRun(decision: Decision, reserved = false): void {
+    if (decision.outcome === 'deny') throw new PolicyRefusal(decision, decision.code, reserved);
+    if (decision.outcome === 'needsGrant') throw new PolicyRefusal(decision, 'APPROVAL_REQUIRED', reserved);
   }
 
-  async #observe(session: TrustedSession, e: Evaluated): Promise<string> {
-    const target = e.target!;
+  /** The state of a target now, for a readback after an unclear write. It needs a live session and no stop, and changes nothing. */
+  async stateOf(session: TrustedSession, target: string): Promise<string> {
+    const handle = this.#o.authority.open(session, target);
+    if (this.#stopped()) throw new Refusal('EMERGENCY_STOP', DENIALS.EMERGENCY_STOP[1]);
+    const permit = this.#readPermit(session, handle);
+    try { return await this.#with(permit, () => this.#o.observe(session, handle.ref, this.#leaseFor(permit))); } catch { throw new Refusal('STATE_UNAVAILABLE', DENIALS.STATE_UNAVAILABLE[1]); }
+  }
+
+  #readPermit(session: TrustedSession, target: ResourceHandle): Permit {
     const reads = this.#o.catalog.operations.filter((o) => o.effect === 'read' && o.feature.state === 'offline' && (o.scope.targets as readonly string[]).includes(target.kind) && riskOf(this.#o.catalog, o, session.environment, target.kind, null).risk === 'R');
-    const permit: Permit = { session, slot: 'read', groups: reads.flatMap((o) => o.permissions.candidates.map((c) => c.group)), target };
-    try { return await this.#with(permit, () => this.#o.observe(session, target.ref, this.#leaseFor(permit, e.decision))); } catch { throw new PolicyRefusal(e.decision, 'STATE_UNAVAILABLE'); }
+    return { session, slot: 'read', groups: reads.flatMap((o) => o.permissions.candidates.map((c) => c.group)), target };
+  }
+
+  async #observe(session: TrustedSession, { decision, target }: Evaluated, reserved = false): Promise<string> {
+    const permit = this.#readPermit(session, target!);
+    try { return await this.#with(permit, () => this.#o.observe(session, target!.ref, this.#leaseFor(permit))); } catch { throw new PolicyRefusal(decision, 'STATE_UNAVAILABLE', reserved); }
   }
 
   /** Credentials open for `permit` only until `work` has finished. */
@@ -331,25 +357,26 @@ export class PolicyEngine {
     try { return await work(); } finally { if (permit) this.#permits.delete(permit); }
   }
 
-  #leaseFor(permit: Permit | null, decision: Decision): LeaseFor {
+  #leaseFor(permit: Permit | null): LeaseFor {
     return async (permissionGroup, ref = permit?.target.ref) => {
-      if (!permit) throw new PolicyRefusal(decision, 'NOT_IN_PROFILE');
+      if (!permit) throw new Refusal('NO_CREDENTIAL', 'a local operation has no credential');
       return this.#o.authority.lease(permit.session, { slot: permit.slot, permissionGroup, ref: ref! });
     };
   }
 
-  #reservation({ decision, plan, pending, target, binding }: Evaluated): Reservation {
+  #reservation({ decision, plan, pending, target, binding }: Evaluated, { requestId }: ActionRequest): Reservation {
     if (decision.outcome !== 'approved') throw new Error('only an approved action can be reserved');
     return deepFreeze({
       approvalRef: decision.approvalRef, nonce: pending!.request.nonce, bindingDigest: decision.bindingDigest, planDigest: digestJson(plan), subject: binding!.subject, project: binding!.project, environment: binding!.environment,
-      operation: decision.operation, targetAlias: target!.alias, policyRevision: decision.policyRevision,
+      operation: decision.operation, target: { kind: target!.kind, alias: target!.alias }, policyRevision: decision.policyRevision, risk: decision.risk!, beforeDigest: plan!.beforeDigest, afterDigest: plan!.afterDigest,
+      rollbackRef: plan!.rollbackRef, cost: plan!.estimatedCost!, requestDigest: requestId === undefined ? null : digestJson(requestId),
     });
   }
 
   async #run<T>(session: TrustedSession, { decision, spec, target, plan }: Evaluated, effect: (context: DispatchContext) => Promise<T>): Promise<T> {
     const slot = decision.outcome === 'read' || decision.outcome === 'approved' ? decision.slot : null;
     const permit: Permit | null = slot && { session, slot, groups: spec!.permissions.candidates.map((c) => c.group), target: target! };
-    return this.#with(permit, () => effect({ decision, target: target!, plan, lease: this.#leaseFor(permit, decision) }));
+    return this.#with(permit, () => effect({ decision, target: target!, plan, lease: this.#leaseFor(permit) }));
   }
 
   /** For ProfileAuthority: a credential opens only while a dispatch that policy allowed is running. */
