@@ -9,7 +9,7 @@ import { isoTime, type Clock } from '../../../core/clock.ts';
 import { digestJson } from '../../../core/digest.ts';
 import { REF, STATUS_OF } from '../server/contract.ts';
 import { validate } from '../../../core/json-schema.ts';
-import type { Action, AuditPort, DecisionRecord, EffectPort, Envelope, ErrorCode, PolicyPort, Result, Status, TrustedSession } from '../server/contract.ts';
+import type { Action, AuditPort, Decision, DecisionRecord, EffectPort, Envelope, ErrorCode, PolicyPort, Result, Status, TrustedSession } from '../server/contract.ts';
 import { canMove, isSettled, JOB_LIMITS, type EffectAdapter, type JobLimits, type JobRecord, type Lease, type LedgerPort, type State } from './contract.ts';
 
 export interface JobDeps {
@@ -47,7 +47,8 @@ interface Job {
 /** Steps passed, not a forecast of time. */
 const PROGRESS: Readonly<Record<State, number>> = { queued: 0, reserved: 25, sent: 50, verifying: 75, unknown: 75, done: 100, failed: 100, 'cancelled-before-send': 100 };
 const READ_PAUSE_MS = [1_000, 2_000, 4_000, 8_000, 15_000] as const;
-export const ownerOf = (s: TrustedSession): string => digestJson([s.project, s.environment, s.subject, s.credentialGeneration]);
+export const ownerOf = (s: TrustedSession): string => digestJson([s.project, s.environment, s.subject]);
+const planOf = (e: Envelope): string | null => (validate(REF, e.input['planRef'] ?? null).valid ? String(e.input['planRef']) : null);
 
 export class JobManager implements EffectPort {
   readonly #d: JobDeps;
@@ -102,7 +103,9 @@ export class JobManager implements EffectPort {
   #port<T>(work: () => T | Promise<T>): Promise<T> { return this.#within(Promise.resolve().then(work), this.#limits.portMs); }
 
   // --- for the gateway of #94 ---
-  async submit(envelope: Envelope, action: Action, session: TrustedSession, auditId: string): Promise<Result> {
+  async submit(asked: Envelope, of: Action, session: TrustedSession, auditId: string): Promise<Result> {
+    // Copied before the first wait, so that what was authorized is what is sent.
+    const envelope = structuredClone(asked), action = structuredClone(of);
     const requestId = String(envelope.input['requestId']), answer = (code: ErrorCode, warning: string, retryAfterMs?: number): Result => this.#error(requestId, auditId, code, warning, retryAfterMs);
     if (envelope.tool === 'job.cancel') return this.cancel(String(envelope.input['jobRef']), action.target, session, requestId, auditId);
     await this.sweep();
@@ -111,14 +114,17 @@ export class JobManager implements EffectPort {
     const same = [...this.#jobs.values()].find((j) => j.record.key === key);
     if (same) return same.record.action.inputDigest !== action.inputDigest ? answer('INVALID', 'input-request-id-reused') : await same.stored ? this.#show(same, requestId, auditId) : answer('UNAVAILABLE', 'ledger-unavailable');
     // Two changes to one target could each undo the other, and an unresolved one must be cleared up first.
-    const busy = [...this.#jobs.values()].find((j) => j.record.project === session.project && j.record.environment === session.environment && j.record.action.target === action.target && !isSettled(j.state));
+    const planRef = planOf(envelope), alike = (r: JobRecord): boolean => r.project === session.project && r.environment === session.environment;
+    // A plan was made and approved for one change. Only a job that sent nothing gives it back.
+    if (planRef && [...this.#jobs.values()].some((j) => alike(j.record) && j.record.planRef === planRef && j.state !== 'cancelled-before-send')) return answer('STALE', 'plan-already-used');
+    const busy = [...this.#jobs.values()].find((j) => alike(j.record) && j.record.action.target === action.target && !isSettled(j.state));
     if (busy) return answer('STALE', busy.state === 'unknown' ? 'target-unresolved' : 'target-busy');
     const mine = [...this.#jobs.values()].filter((j) => j.record.owner === owner && !isSettled(j.state)), waiting = mine.filter((j) => j.state === 'queued' || j.state === 'reserved').length;
     if (this.queued >= this.#limits.queued || waiting >= this.#limits.queuedPerOwner || mine.length >= this.#limits.openPerOwner || this.#jobs.size >= this.#limits.held) return answer('THROTTLED', 'queue-full', 5_000);
 
-    const record: JobRecord = { jobRef: `ref_${this.#d.newId()}`, owner, project: session.project, environment: session.environment, key, action, submitAuditId: auditId, createdAt: this.#d.clock.now() };
+    const record: JobRecord = { jobRef: `ref_${this.#d.newId()}`, owner, project: session.project, environment: session.environment, key, action, planRef, submitAuditId: auditId, createdAt: this.#d.clock.now() };
     const j = this.#job(record, 'queued', 'submitted');
-    j.envelope = structuredClone(envelope); j.session = session;
+    j.envelope = envelope; j.session = session;
     try { j.epoch = this.#d.policy.epoch(session); } catch { return answer('UNAVAILABLE', 'policy-unavailable'); }
     // Holds the place, so that an equal request that comes during the wait finds it.
     j.leaseEnds = Infinity;
@@ -129,8 +135,9 @@ export class JobManager implements EffectPort {
       const r = await this.#port(() => this.#d.ledger.reserve(record));
       if (!r.isNew) {
         this.#jobs.delete(record.jobRef); stored(false);
+        if (r.key !== key) return answer('STALE', 'plan-already-used');
         const first = this.#jobs.get(r.jobRef);
-        return r.inputDigest !== action.inputDigest ? answer('INVALID', 'input-request-id-reused') : first ? this.#show(first, requestId, auditId) : answer('STALE', 'already-finished');
+        return r.inputDigest !== action.inputDigest ? answer('INVALID', 'input-request-id-reused') : first ? this.#show(first, requestId, auditId) : answer('STALE', 'already-submitted');
       }
     } catch { this.#jobs.delete(record.jobRef); stored(false); return answer('UNAVAILABLE', 'ledger-unavailable'); }
     stored(true);
@@ -146,10 +153,11 @@ export class JobManager implements EffectPort {
     try {
       const epoch = this.#d.policy.epoch(session), a = j.record.action;
       // Reading needs a read of the target. Cancelling carries the risk of the change itself.
-      const decision = await this.#port(() => this.#d.policy.authorize(session, { tool, variant: 'default', risk: tool === 'job.get' ? 'R' : a.risk, target: a.target, inputDigest: digestJson(jobRef) }));
+      const decision = await this.#port(() => this.#d.policy.authorize(session, { tool, variant: 'default', risk: tool === 'job.get' ? 'R' : a.risk, target: a.target, refs: [jobRef], inputDigest: digestJson(jobRef) }));
       if (decision?.effect !== 'allow' || !this.#d.holds(session) || this.#d.policy.epoch(session) !== epoch) return null;
       // A new connection of the same agent takes the job over when the old one has ended. The policy revision stays the one of the submission.
-      if (!j.session || !this.#d.holds(j.session)) j.session = session;
+      // A job accepted under an older credential is not sent under a new one.
+      if (!j.session || (!this.#d.holds(j.session) && j.session.credentialGeneration === session.credentialGeneration)) j.session = session;
       return j;
     } catch { return null; }
   }
@@ -241,9 +249,12 @@ export class JobManager implements EffectPort {
     if ((why = barred())) return unused(why);
     if (!this.#valid(j, l) || !is('reserved')) return unused('lease-ended');
     try { await this.#port(() => ledger.start(j.record.jobRef, auditId)); } catch { return unused('ledger-unavailable'); }
-    // A cancel, a new lease or a revocation may have come during the last wait.
+    // A cancel, a new lease, a revocation or a stop may have come meanwhile. Not every stop changes the
+    // revision, so policy is asked once more. After its answer nothing waits before the send.
+    let last: Decision['effect'] = 'deny';
+    try { last = (await this.#port(() => policy.authorize(session, j.record.action)))?.effect; } catch { /* stays refused */ }
     if (!this.#valid(j, l) || !is('reserved')) return unused('lease-ended');
-    if ((why = barred())) return unused(why);
+    if (last !== 'allow' || (why = barred())) return unused(why ?? 'not-authorized');
 
     j.dispatchAuditId = auditId;
     this.#move(j, 'sent', 'sent'); j.sentAt = clock.now();

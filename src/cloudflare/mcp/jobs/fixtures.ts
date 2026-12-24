@@ -2,10 +2,10 @@
 import { ManualClock } from '../../../core/clock.ts';
 import { digestJson } from '../../../core/digest.ts';
 import { inputSchema, JOB, outputSchema, REF, type Action, type BrokerPort, type Envelope, type Operation, type Result, type TrustedSession } from '../server/contract.ts';
-import { FixtureAudit, FixtureBroker, FixturePolicy, FIXTURE_OPERATIONS, FixtureSession, PROFILES, TARGETS } from '../server/fixtures.ts';
+import { FixtureAudit, FixtureBroker, FixturePolicy, FIXTURE_OPERATIONS, FixtureSession, PROFILES, refOf, TARGETS } from '../server/fixtures.ts';
 import { Gateway } from '../server/gateway.ts';
 import { compileRegistry } from '../server/registry.ts';
-import type { EffectAdapter, JobLimits, JobRecord, LedgerPort, OpenRecord, SendContext } from './contract.ts';
+import type { EffectAdapter, JobLimits, JobRecord, LedgerPort, OpenRecord, Reserved, SendContext } from './contract.ts';
 import { JobManager } from './manager.ts';
 
 /** `job.cancel` is at least a development change here; the manager asks again with the risk of the job itself. */
@@ -21,9 +21,10 @@ export class FixtureLedger implements LedgerPort {
   /** Runs inside a call, to test what happens during a wait. */
   during: ((step: string) => void | Promise<void>) | null = null;
   async #step(name: 'reserve' | 'start' | 'settle'): Promise<void> { await this.during?.(name); if (this.fail === name) throw new Error('disk full'); }
-  async reserve(record: JobRecord): Promise<Awaited<ReturnType<LedgerPort['reserve']>>> {
-    const held = [...this.rows.values()].find((r) => r.record.key === record.key);
-    if (held) return { isNew: false, jobRef: held.record.jobRef, inputDigest: held.record.action.inputDigest };
+  async reserve(record: JobRecord): Promise<Reserved> {
+    const rows = [...this.rows.values()], { project, environment, planRef } = record;
+    const held = rows.find((r) => r.record.key === record.key) ?? rows.find((r) => planRef !== null && r.record.planRef === planRef && r.record.project === project && r.record.environment === environment && r.state !== 'cancelled-before-send');
+    if (held) return { isNew: false, key: held.record.key, jobRef: held.record.jobRef, inputDigest: held.record.action.inputDigest };
     this.rows.set(record.jobRef, { record, started: null, state: 'open', reason: '' });
     try { await this.#step('reserve'); } catch (e) { this.rows.delete(record.jobRef); throw e; }
     return { isNew: true };
@@ -85,8 +86,8 @@ export function jobWorld(limits: Partial<JobLimits> = {}, ledger = new FixtureLe
     clock, policy, audit, ledger, provider, live, session, manager: make(),
     restart() { world.manager.close(); return (world.manager = make()); },
     toggle(n, target = TARGETS.stageApi) {
-      const input = { v: 1, requestId: requestId(n), target, planRef: TARGETS.plan }, inputDigest = digestJson(input);
-      return { envelope: { tool: 'preview.toggle', input }, action: { tool: 'preview.toggle', variant: 'default', risk: 'D', target, inputDigest }, auditId: `ref_${digestJson(['submit', n]).slice(0, 32)}` };
+      const input = { v: 1, requestId: requestId(n), target, planRef: refOf(`plan ${n}`) }, inputDigest = digestJson(input);
+      return { envelope: { tool: 'preview.toggle', input }, action: { tool: 'preview.toggle', variant: 'default', risk: 'D', target, refs: [input.planRef], inputDigest }, auditId: `ref_${digestJson(['submit', n]).slice(0, 32)}` };
     },
   };
   return world;

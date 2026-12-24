@@ -24,25 +24,31 @@ export const isSettled = (s: State): boolean => s === 'done' || s === 'failed' |
 /** What is kept for recovery. Opaque handles and digests only, never the input. */
 export interface JobRecord {
   readonly jobRef: string;
-  /** Digest of project, environment, subject and credential generation. */
+  /** Digest of project, environment and subject. A new credential of the same agent is the same owner. */
   readonly owner: string;
   readonly project: string;
   readonly environment: string;
   /** Digest of owner, operation and request id. Two equal keys are one job. */
   readonly key: string;
   readonly action: Action;
+  /** The plan that this job carries out, or null. */
+  readonly planRef: string | null;
   readonly submitAuditId: string;
   readonly createdAt: number;
 }
 /** `dispatchAuditId` is the one given to `start`, or null. */
 export interface OpenRecord extends JobRecord { readonly dispatchAuditId: string | null }
+export type Reserved = { readonly isNew: true } | { readonly isNew: false; readonly key: string; readonly jobRef: string; readonly inputDigest: string };
 /**
  * The part of the ledger of #84 that jobs need. Each call returns only after
  * its fact is durable, and throws when it is not.
  */
 export interface LedgerPort {
-  /** Atomic. An equal key returns the job that holds it. */
-  reserve(record: JobRecord): { readonly isNew: true } | { readonly isNew: false; readonly jobRef: string; readonly inputDigest: string } | Promise<{ readonly isNew: true } | { readonly isNew: false; readonly jobRef: string; readonly inputDigest: string }>;
+  /**
+   * Atomic. An equal key, or an equal plan in the same project and environment,
+   * returns the job that holds it. Only a job that ended before sending frees its plan.
+   */
+  reserve(record: JobRecord): Reserved | Promise<Reserved>;
   /** The intent. Nothing is sent before this returns. A second start of one job throws. */
   start(jobRef: string, dispatchAuditId: string): void | Promise<void>;
   /** Returns the reference of the receipt. An unknown outcome can be settled again later. */

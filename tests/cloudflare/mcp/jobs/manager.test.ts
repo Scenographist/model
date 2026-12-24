@@ -200,7 +200,7 @@ test('the same request gives the same job, also at the same time and after a res
   assert.equal(ref(await submit(w)), ref(a));
   w.restart();
   const again = await submit(w);
-  assert.deepEqual([again.error?.code, again.warnings], ['STALE', ['already-finished']]);
+  assert.deepEqual([again.error?.code, again.warnings], ['STALE', ['already-submitted']]);
   assert.equal(w.provider.sends.length, 1);
 });
 
@@ -211,9 +211,9 @@ test('two jobs cannot change one target at the same time', async () => {
 });
 
 test('a handle of someone else, an unknown one and a revoked one look the same', async () => {
-  const w = jobWorld(), r = await submit(w), other = jobSession('fixture-gallery', w.clock), copy = structuredClone(w.session), rotated = { ...w.session, credentialGeneration: 1 };
-  w.live.add(other); w.live.add(rotated);
-  const answers = [await get(w, ref(r), other), await get(w, ref(r), copy), await get(w, ref(r), rotated), await get(w, 'ref_0000000000000000')];
+  const w = jobWorld(), r = await submit(w), other = jobSession('fixture-gallery', w.clock), copy = structuredClone(w.session), stranger = { ...w.session, subject: 'another-agent' };
+  w.live.add(other); w.live.add(stranger);
+  const answers = [await get(w, ref(r), other), await get(w, ref(r), copy), await get(w, ref(r), stranger), await get(w, 'ref_0000000000000000')];
   w.policy.override = () => ({ effect: 'deny', reason: 'revoked' });
   answers.push(await get(w, ref(r)), await w.manager.cancel(ref(r), TARGETS.stageApi, w.session, requestId(900), TARGETS.plan));
   for (const a of answers) assert.deepEqual(a, answers[0]);
@@ -436,4 +436,55 @@ test('a job that is still being stored is not given to a worker', async () => {
   w.ledger.during = async (s) => { if (s === 'reserve') lease = await w.manager.lease(); };
   await submit(w);
   assert.equal(lease, null);
+});
+
+test('a new credential of the same agent neither repeats a change nor sends an old job', async () => {
+  const w = jobWorld(), first = await submit(w);
+  assert.equal(await runOne(w), 'done');
+  const rotate = (): typeof w.session => { const next = { ...w.session, credentialGeneration: w.session.credentialGeneration + 1 }; w.live.clear(); w.live.add(next); return (w.session = next); };
+  rotate();
+  const again = await submit(w);
+  assert.deepEqual([ref(again), state(again), w.provider.sends.length], [ref(first), 'done', 1]);
+  // Accepted under the old credential, asked about under the new one: visible, but not sent.
+  const waiting = await submit(w, 2, target(2));
+  openTargets(w); rotate();
+  assert.equal(state(await get(w, ref(waiting), w.session, target(2))), 'queued');
+  assert.equal(await runOne(w), 'cancelled-before-send');
+  assert.equal(w.provider.sends.length, 1);
+});
+
+test('a stop that keeps the revision still counts, up to the send', async () => {
+  for (const when of ['decide', 'start'] as const) {
+    const w = jobWorld(), r = await submit(w), stop = (): void => { w.policy.override = () => ({ effect: 'deny', reason: 'emergency-stop' }); };
+    if (when === 'start') w.ledger.during = (step) => { if (step === 'start') stop(); };
+    else { const decide = w.audit.decide.bind(w.audit); w.audit.decide = (d) => { stop(); return decide(d); }; }
+    assert.equal(await runOne(w), 'cancelled-before-send', when);
+    w.policy.override = null;
+    assert.deepEqual([w.provider.sends.length, (await get(w, ref(r))).warnings], [0, ['job-cancelled-before-send', 'not-authorized']]);
+  }
+});
+
+test('what was authorized is what is sent, whatever the caller changes later', async () => {
+  const w = jobWorld(), t = w.toggle(1), action = { ...t.action }, input = { ...t.envelope.input }, asked = w.manager.submit({ ...t.envelope, input }, action, w.session, t.auditId);
+  Object.assign(action, { target: TARGETS.galleryApi, inputDigest: 'x' }); Object.assign(input, { target: TARGETS.galleryApi });
+  const job = ref(await asked);
+  assert.equal(await runOne(w), 'done');
+  assert.equal(w.provider.sends[0]!.envelope.input['target'], TARGETS.stageApi);
+  assert.equal([...w.ledger.rows.values()].find((r) => r.record.jobRef === job)!.record.action.target, TARGETS.stageApi);
+});
+
+test('one plan is carried out once', async () => {
+  const w = jobWorld(), plan = (n: number, of: number) => { const t = w.toggle(n), input = { ...t.envelope.input, planRef: w.toggle(of).envelope.input['planRef'] }; return w.manager.submit({ ...t.envelope, input }, t.action, w.session, t.auditId); };
+  const used = (r: Result): unknown[] => [r.error?.code, r.warnings];
+  const first = await plan(1, 1);
+  // A job that sent nothing gives the plan back.
+  await w.manager.cancel(ref(first), TARGETS.stageApi, w.session, requestId(9), TARGETS.plan);
+  assert.equal(state(await plan(2, 1)), 'queued');
+  assert.equal(await runOne(w), 'done');
+  assert.deepEqual(used(await plan(3, 1)), ['STALE', ['plan-already-used']]);
+  // The ledger remembers it when the manager does not.
+  w.restart();
+  assert.deepEqual(used(await plan(4, 1)), ['STALE', ['plan-already-used']]);
+  assert.equal(w.provider.sends.length, 1);
+  assert.equal(state(await plan(5, 5)), 'queued');
 });
