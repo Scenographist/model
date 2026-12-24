@@ -3,8 +3,8 @@
 import type { Wire, WireContext, WireRequest, WireResponse } from '../transport/index.ts';
 import { BASE, type HttpPort, singleOrigin } from './http.ts';
 
-// As the client does it, and as an address is written: only the quote differs between the two.
-const encode = (v: string | number): string => encodeURIComponent(v).replace(/'/g, '%27');
+// RFC 3986, as the client does it.
+const encode = (v: string | number): string => encodeURIComponent(v).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
 const query = (q: WireRequest['query']): string => (q && Object.keys(q).length ? `?${Object.entries(q).map(([k, v]) => `${encode(k)}=${encode(v)}`).join('&')}` : '');
 
 /** Fixed REST and persisted GraphQL. It only writes down what the operation was compiled to. */

@@ -91,7 +91,7 @@ test('what the real client was seen to send is what the fixed adapter sends', as
   const shape = (r: HttpRequest) => ({ method: r.method, url: r.url, headers: Object.keys(r.headers).sort(), body: r.body === null ? null : JSON.parse(r.body) });
   for (const c of seen.requests) {
     const spec = catalog.operations.find((o) => operationId(o) === c.operation)!;
-    const compiled = compileRequest(spec, scope('aurora', 'production', 'read', { 'target.id': 'target-id' }), window, spec.paging ? { number: 2, cursor: 'a b&c=/é+\'~*', size: 50 } : null, { requests: QUERY, upload: UPLOAD });
+    const compiled = compileRequest(spec, scope('aurora', 'production', 'read', { 'target.id': 'target-id' }), window, spec.paging ? { number: 2, cursor: 'a b&c=/é+\'~*!()', size: 50 } : null, { requests: QUERY, upload: UPLOAD });
     await fixedWire(http).send(compiled, context());
     await sdkWire(fakeSdk() as any, http).send(compiled, context());
     assert.deepEqual(requests.splice(0).map(shape), [c.sent, c.sent], c.operation);
