@@ -7,9 +7,9 @@
 import { isoTime, type Clock } from '../../../core/clock.ts';
 import { digestJson } from '../../../core/digest.ts';
 import { canonicalJson, isDenseArray, isPlainObject, validate, type Schema } from '../../../core/json-schema.ts';
-import { CURSOR, hasEffect, MAX_WARNINGS, NO_REQUEST, REF, REQUEST_ID, STATUS_OF, type Action, type AuditPort, type BrokerPort, type Decision, type DecisionRecord, type EffectPort, type Envelope, type ErrorCode, type PolicyPort, type Result, type SessionPort, type TrustedSession, type Variant } from './contract.ts';
+import { CURSOR, hasEffect, MAX_WARNINGS, NO_REQUEST, REF, REQUEST_ID, STATUS_OF, type Action, type AuditPort, type BrokerPort, type BudgetPort, type Decision, type DecisionRecord, type EffectPort, type Envelope, type ErrorCode, type PolicyPort, type Result, type SessionPort, type TrustedSession, type Variant } from './contract.ts';
 import { CursorStore, type CursorScope } from './cursors.ts';
-import type { Registry, Tool } from './registry.ts';
+import { narrow, type Registry, type Tool } from './registry.ts';
 import { cleanValue, looksSecret } from './text.ts';
 import { within } from './within.ts';
 
@@ -32,6 +32,8 @@ export interface GatewayDeps {
   /** 32 or more fresh characters. Injected so that tests can repeat. */
   readonly newId: () => string;
   readonly effects?: EffectPort;
+  /** Shared by all connections of a project. `limits` counts only this one. */
+  readonly budget?: BudgetPort;
   readonly limits?: Partial<Limits>;
 }
 /** `listed` is false for a name that is unknown or not offered. Both look the same to the caller. */
@@ -92,12 +94,12 @@ export class Gateway {
   #session(): TrustedSession | null {
     try { const s = this.#d.session.current(); return s && s.expiresAt > this.#d.clock.now() ? s : null; } catch { return null; }
   }
-  #offers(s: TrustedSession, tool: string): boolean { try { return this.#d.policy.offers(s, tool) === true; } catch { return false; } }
+  #offers(s: TrustedSession, tool: string, variant?: string): boolean { try { return this.#d.policy.offers(s, tool, variant) === true; } catch { return false; } }
 
   /** What may be named to this session now. It grants nothing: every call is decided again. */
   discover(): readonly Tool[] {
     const s = this.#session();
-    return s ? this.#d.registry.tools.filter((t) => this.#offers(s, t.op.name)) : [];
+    return s ? this.#d.registry.tools.flatMap((t) => (this.#offers(s, t.op.name) ? narrow(t, (v) => this.#offers(s, t.op.name, v)) ?? [] : [])) : [];
   }
 
   async invoke(name: string, args: unknown, signal: AbortSignal = NEVER): Promise<CallOutcome> {
@@ -134,6 +136,9 @@ export class Gateway {
     this.#calls = this.#calls.filter((t) => t > started - this.#limits.windowMs);
     if (this.#calls.length >= this.#limits.calls) return stop('rate', 'THROTTLED', { retryable: true, retryAfterMs: this.#calls[0]! + this.#limits.windowMs - started });
     this.#calls.push(started);
+    let wait: number | null;
+    try { wait = this.#d.budget?.take(s) ?? null; } catch { return stop('budget-error', 'UNAVAILABLE', { warnings: ['budget-unavailable'], retryable: true }); }
+    if (wait !== null) return stop('rate', 'THROTTLED', { warnings: ['project-budget'], retryable: true, retryAfterMs: wait });
     if (!tool || !listed) return stop('not-offered', 'DENIED');
 
     if (tooBig) return stop('input-size', 'INVALID', { warnings: ['input-size'] });
@@ -141,6 +146,7 @@ export class Gateway {
     const { op } = tool, chosen = op.discriminator === null ? op.variants[0] : op.variants.find((v) => v.name === input[op.discriminator!]);
     if (!chosen) return stop('input-variant', 'INVALID', { warnings: faults(tool.wire.inputSchema, args) });
     variant = chosen;
+    if (!this.#offers(s, op.name, chosen.name)) return stop('not-offered', 'DENIED');
     const wrong = faults(chosen.input, args);
     if (wrong.length) return stop('input-schema', 'INVALID', { warnings: wrong });
     if (chosen.windowHours !== null) {
@@ -155,7 +161,11 @@ export class Gateway {
     if (this.#outstanding >= this.#limits.outstanding) return stop('outstanding', 'THROTTLED', { retryable: true, retryAfterMs: 1_000 });
 
     // Taken before the first wait, so that calls that come together cannot pass the limit together.
+    let place: (() => void) | null;
+    try { place = this.#d.budget ? this.#d.budget.hold(s) : () => {}; } catch { place = null; }
+    if (!place) return stop('outstanding', 'THROTTLED', { warnings: ['project-budget'], retryable: true, retryAfterMs: 1_000 });
     this.#outstanding++;
+    const leave = (): void => { this.#outstanding--; place(); };
     let sending = false;
     const ctl = new AbortController(), effect = hasEffect(chosen.risk);
     const action: Action = { tool: op.name, variant: chosen.name, risk: chosen.risk, target: String(input['target']), refs: [...new Set(strings(input).filter((x) => validate(REF, x).valid && x !== input['target']))].sort(), inputDigest };
@@ -196,7 +206,7 @@ export class Gateway {
       /** Access can end while a decision or a provider call is under way. */
       const lost = (): boolean => {
         const now = this.#session();
-        try { return now !== s || policy.epoch(now) !== epoch || !this.#offers(now, op.name); } catch { return true; }
+        try { return now !== s || policy.epoch(now) !== epoch || !this.#offers(now, op.name, chosen.name); } catch { return true; }
       };
       if (lost()) return await finish(fail('DENIED', auditId, { warnings: ['access-changed'] }));
       if (effect && !this.#d.effects) return await finish(fail('UNAVAILABLE', auditId, { warnings: ['effects-disabled'] }));
@@ -208,8 +218,7 @@ export class Gateway {
         sending = true;
         const sent = (async () => (effect ? this.#d.effects!.submit(envelope, action, s, auditId) : this.#d.broker.call(envelope, s, ctl.signal)))();
         // Counted until it settles, so that a hung provider cannot pile up calls.
-        const settled = (): void => { this.#outstanding--; };
-        sent.then(settled, settled);
+        sent.then(leave, leave);
         reply = await Promise.race([sent, halted]);
       } catch (e) {
         // After a possible write nobody knows the outcome, so a retry is not offered.
@@ -239,7 +248,7 @@ export class Gateway {
       // Access can also end while the receipt is stored.
       return lost() ? { listed, result: fail(effect ? 'UNKNOWN' : 'DENIED', auditId, { warnings: ['access-changed'] }) } : done;
     } finally {
-      if (!sending) this.#outstanding--;
+      if (!sending) leave();
       untime();
       signal.removeEventListener('abort', cancelled);
     }

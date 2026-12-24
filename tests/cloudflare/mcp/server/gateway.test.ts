@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import type { ManualClock } from '../../../../src/core/clock.ts';
 import { Refusal } from '../../../../src/core/refusal.ts';
 import { validate } from '../../../../src/core/json-schema.ts';
-import { inputSchema, type Operation } from '../../../../src/cloudflare/mcp/server/contract.ts';
+import { type BudgetPort, inputSchema, type Operation } from '../../../../src/cloudflare/mcp/server/contract.ts';
 import { FIXTURE_OPERATIONS, fixtureWorld, TARGETS } from '../../../../src/cloudflare/mcp/server/fixtures.ts';
 import { CursorStore } from '../../../../src/cloudflare/mcp/server/cursors.ts';
 import { compileRegistry, fromCatalog, registryProblems } from '../../../../src/cloudflare/mcp/server/registry.ts';
@@ -390,4 +390,46 @@ test('cleaning knows quoted and joined key names, and leaves long names alone', 
   assert.equal(cleanText('0a'.repeat(18) + 'f').text, '[redacted]');
   assert.equal(cleanText('aB3' + 'x'.repeat(37)).text, '[redacted]');
   for (const name of ['scenographist-production-api-worker-logs', 'Scenographist-production-api-worker-logs', 'scenographist-production-api-worker-log1']) assert.equal(cleanText(name).redactions, 0, name);
+});
+
+test('a list shows only the variants that the session may use, and the others are refused', async () => {
+  const w = fixtureWorld(), wire = () => w.gateway.discover().find((t) => t.op.name === 'inventory.list')?.wire;
+  w.policy.hidden.add('inventory.list/worker');
+  assert.deepEqual((wire()!.inputSchema['properties'] as Record<string, unknown>)['kind'], { const: 'all' });
+  assert.equal(wire()!.description, 'List every resource of this project.');
+  const r = await w.gateway.invoke('inventory.list', list({ kind: 'worker' })), d = w.audit.decisions.get(r.result.auditId)!;
+  assert.deepEqual([r.result.error?.code, d.reason, d.variant, w.policy.asked.length, w.broker.calls.length], ['DENIED', 'not-offered', 'worker', 0, 0]);
+  // Also when it is hidden while the provider answers.
+  w.broker.override = async (e) => { w.policy.hidden.add('inventory.list/all'); return { v: 1, requestId: String(e.input['requestId']), status: 'ok', data: { items: [] }, evidenceRefs: [], observedAt: '2026-01-01T00:00:00.000Z', warnings: [], auditId: 'ref_broker-record-00000' }; };
+  assert.deepEqual((await w.gateway.invoke('inventory.list', list())).result.warnings, ['access-changed']);
+  assert.equal(wire(), undefined, 'no variant is left');
+});
+
+test('connections of one project share its budget', async () => {
+  let left = 3, places = 1, given = 0;
+  const budget: BudgetPort = { take: () => (left-- > 0 ? null : 7_000), hold: () => (places > 0 ? (places--, () => { places++; given++; }) : null) };
+  const a = fixtureWorld({ budget }), b = fixtureWorld({ budget });
+  a.broker.override = () => new Promise(() => {});
+  const slow = a.gateway.invoke('inventory.list', list({ deadlineMs: 100 }));
+  await tick();
+  // The place is taken until the provider answers, also after the caller stopped waiting.
+  a.clock.advance(100);
+  assert.equal((await slow).result.status, 'unavailable');
+  assert.deepEqual((({ error, warnings }) => [error, warnings])((await b.gateway.invoke('inventory.list', list())).result), [{ code: 'THROTTLED', retryable: true, retryAfterMs: 1_000 }, ['project-budget']]);
+  places = 1;
+  // A name that nobody has counts as well, and needs no place.
+  await b.gateway.invoke('no.such', list());
+  assert.deepEqual([(await b.gateway.invoke('inventory.list', list())).result.error, b.broker.calls.length, given], [{ code: 'THROTTLED', retryable: true, retryAfterMs: 7_000 }, 0, 0]);
+  left = 2;
+  assert.equal((await b.gateway.invoke('inventory.list', list())).result.status, 'ok');
+  await b.gateway.invoke('inventory.list', list({ target: TARGETS.gallery }));
+  assert.deepEqual([places, given], [1, 2], 'an answer and a refusal both give the place back');
+});
+
+test('a budget that cannot be read stops the call', async () => {
+  const broken = (): never => { throw new Error('no budget'); };
+  for (const [budget, code] of [[{ take: broken, hold: () => () => {} }, 'UNAVAILABLE'], [{ take: () => null, hold: broken }, 'THROTTLED']] as const) {
+    const w = fixtureWorld({ budget });
+    assert.deepEqual([(await w.gateway.invoke('inventory.list', list())).result.error?.code, w.broker.calls.length], [code, 0]);
+  }
 });

@@ -6,7 +6,7 @@
 import { randomBytes } from 'node:crypto';
 import { digestJson } from '../../../core/digest.ts';
 import { ManualClock, type Clock } from '../../../core/clock.ts';
-import { ALIAS, DIGEST, inputSchema, int, JOB, list, object, oneOf, outputSchema, REF, text, UTC, type Action, type AuditPort, type BrokerPort, type Decision, type DecisionRecord, type EffectPort, type Envelope, type Operation, type OutcomeRecord, type PolicyPort, type Result, type SessionPort, type TrustedSession } from './contract.ts';
+import { ALIAS, DIGEST, inputSchema, int, JOB, list, object, oneOf, outputSchema, REF, text, UTC, type Action, type AuditPort, type BrokerPort, type BudgetPort, type Decision, type DecisionRecord, type EffectPort, type Envelope, type Operation, type OutcomeRecord, type PolicyPort, type Result, type SessionPort, type TrustedSession } from './contract.ts';
 import { Gateway, type Limits } from './gateway.ts';
 import { compileRegistry, type Registry } from './registry.ts';
 
@@ -70,6 +70,8 @@ export class FixtureBroker implements BrokerPort {
 
 export class FixturePolicy implements PolicyPort {
   offered: Set<string>;
+  /** Hidden ones, as `tool/variant`. */
+  readonly hidden = new Set<string>();
   revision = 1;
   /** Replaces the next decisions, for fault tests. */
   override: ((s: TrustedSession, a: Action) => Decision | Promise<Decision>) | null = null;
@@ -77,7 +79,7 @@ export class FixturePolicy implements PolicyPort {
   readonly #watchers = new Set<() => void>();
   constructor(offered: Iterable<string>) { this.offered = new Set(offered); }
   epoch(): string { return `fixture-${this.revision}`; }
-  offers(_s: TrustedSession, tool: string): boolean { return this.offered.has(tool); }
+  offers(_s: TrustedSession, tool: string, variant?: string): boolean { return this.offered.has(tool) && !this.hidden.has(`${tool}/${variant}`); }
   authorize(s: TrustedSession, a: Action): Decision | Promise<Decision> {
     this.asked.push(a);
     if (this.override) return this.override(s, a);
@@ -118,12 +120,12 @@ export class FixtureSession implements SessionPort {
 }
 
 export interface World { clock: Clock; registry: Registry; session: FixtureSession; policy: FixturePolicy; broker: FixtureBroker; audit: FixtureAudit; gateway: Gateway }
-export function fixtureWorld<C extends Clock = ManualClock>(o: { profile?: string; clock?: C; limits?: Partial<Limits>; offered?: readonly string[]; effects?: EffectPort; newId?: () => string } = {}): World & { clock: C } {
+export function fixtureWorld<C extends Clock = ManualClock>(o: { profile?: string; clock?: C; limits?: Partial<Limits>; offered?: readonly string[]; effects?: EffectPort; budget?: BudgetPort; newId?: () => string } = {}): World & { clock: C } {
   const p = PROFILES[o.profile ?? 'fixture-stage']!, clock = (o.clock ?? new ManualClock()) as C, registry = compileRegistry(FIXTURE_OPERATIONS, FIXTURE_REGISTRY_DIGEST);
   const session = new FixtureSession(p, clock), policy = new FixturePolicy(o.offered ?? p.offered), broker = new FixtureBroker(), audit = new FixtureAudit();
   let n = 0;
   const newId = o.newId ?? ((): string => digestJson(['id', n++]).slice(0, 32));
-  const gateway = new Gateway({ registry, session, policy, broker, audit, clock, newId, ...(o.limits ? { limits: o.limits } : {}), ...(o.effects ? { effects: o.effects } : {}) });
+  const gateway = new Gateway({ registry, session, policy, broker, audit, clock, newId, ...(o.limits ? { limits: o.limits } : {}), ...(o.effects ? { effects: o.effects } : {}), ...(o.budget ? { budget: o.budget } : {}) });
   return { clock, registry, session, policy, broker, audit, gateway };
 }
 export const randomId = (): string => randomBytes(16).toString('hex');
