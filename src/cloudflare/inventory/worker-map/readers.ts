@@ -6,7 +6,7 @@ import { isPlainObject, type JsonObject } from '../../../core/json-schema.ts';
 import { Refusal } from '../../../core/refusal.ts';
 import type { Environment, ResourceKind } from '../../architecture/catalog/index.ts';
 import {
-  asArray, asOne, boolAt, type Child, type Children, childrenOf, countAt, type Coverage, heldIn, HEX32, nodeId, type Observation, type ObservedEdge, type ObservedNode, type Reader, SKIP, stringAt,
+  asArray, asOne, boolAt, type Child, type Children, childrenOf, countAt, type Coverage, heldIn, HEX32, nameAt, nodeId, type Observation, type ObservedEdge, type ObservedNode, type Reader, SKIP, stringAt,
   type Subject, targetOf, timeAt, WORKERS,
 } from '../graph/index.ts';
 import { BUILDS_READ, DEPLOYMENTS_READ, DOMAINS, PAGES_PROJECT, PAGES_PROJECTS, PAGES_READ, QUEUE_NAMES, ROUTES, SCHEDULES, SETTINGS_READ, SOURCE_READ, VERSIONS_READ } from './operations.ts';
@@ -91,8 +91,9 @@ export async function readSettings(s: Subject): Promise<Settings | { readonly co
     const queues = await read({
       operation: QUEUE_NAMES, place: { account: on.account }, items: asArray, identity: idOf,
       project: (item): { id: string; name: string } | null | typeof SKIP => {
-        const id = stringAt(item, 'queue_id', HEX32);
-        if (id === undefined || !held.has(id)) return SKIP;
+        const id = nameAt(item, 'queue_id');
+        if (id === undefined) return null;
+        if (!held.has(id)) return SKIP;
         const name = stringAt(item, 'queue_name', NAME);
         return name === undefined ? null : { id, name };
       },
@@ -170,7 +171,7 @@ export async function readBuilds(s: Subject): Promise<Children<Build>> {
   // Builds belong to the Worker's immutable tag, which only its own listing shows.
   const tags = await s.read({
     operation: WORKERS.read, place: { account: s.on.account }, items: asArray, identity: (t: string) => t,
-    project: (item) => (at(item, 'id') === s.on.providerId ? stringAt(item, 'tag', /^[A-Za-z0-9_-]{1,64}$/) ?? null : SKIP),
+    project: (item) => (at(item, 'id') === s.on.providerId ? stringAt(item, 'tag', /^[A-Za-z0-9_-]{1,64}$/) ?? null : nameAt(item, 'id') === undefined ? null : SKIP),
   });
   const [tag] = tags.items;
   if (tag === undefined) return childrenOf(s, 'worker-build', { items: [], coverage: tags.coverage.state === 'complete' ? { ...tags.coverage, state: 'unavailable', reasons: ['NOT_FOUND'] } : tags.coverage });
@@ -206,6 +207,7 @@ export async function readRoutes(s: Subject): Promise<readonly Children<Route>[]
   const domains = await read({
     operation: DOMAINS, place: { account: on.account }, params: { service: on.providerId }, items: asArray, identity: idOf,
     project: (item): Route | null | typeof SKIP => {
+      if (nameAt(item, 'service') === undefined || nameAt(item, 'zone_id') === undefined) return null;
       const zone = zones.find((z) => z.zoneId === at(item, 'zone_id'));
       if (!zone || at(item, 'service') !== on.providerId) return SKIP;
       const id = stringAt(item, 'id', /^[A-Za-z0-9-]{1,64}$/);
@@ -218,7 +220,8 @@ export async function readRoutes(s: Subject): Promise<readonly Children<Route>[]
     const routes = await read({
       operation: ROUTES, place: { account: on.account, zone }, items: asArray, identity: idOf,
       project: (item): Route | null | typeof SKIP => {
-        if (at(item, 'script') !== on.providerId) return SKIP;
+        // A route without a script switches Workers off, so only an unreadable item is in doubt.
+        if (at(item, 'script') !== on.providerId) return isPlainObject(item) ? SKIP : null;
         const [id, pattern] = [stringAt(item, 'id', HEX32), stringAt(item, 'pattern', NAME)];
         return id === undefined || pattern === undefined ? null : make('route', id, zone, shape(pattern));
       },
@@ -244,7 +247,7 @@ const pagesDeployment = (s: Subject, item: unknown): PagesDeployment | null => {
 /** Production and preview share one project. Only this environment's deployments are shown. */
 export async function readPagesDeployments(s: Subject, environment: Environment): Promise<Children<PagesDeployment>> {
   return childrenOf(s, 'pages-deployment', await s.read({
-    operation: PAGES_READ, place: project(s), items: asArray, identity: idOf, project: (item) => (at(item, 'environment') === environment ? pagesDeployment(s, item) : SKIP),
+    operation: PAGES_READ, place: project(s), items: asArray, identity: idOf, project: (item) => (at(item, 'environment') === environment ? pagesDeployment(s, item) : nameAt(item, 'environment') === undefined ? null : SKIP),
   }));
 }
 
@@ -286,8 +289,9 @@ export const readPagesProjects: Reader = async ({ scope, read }) => {
     const { items, coverage } = await read({
       operation: PAGES_PROJECTS.read, place: { account }, items: asArray, identity: (i: { node: ObservedNode }) => nodeId(i.node),
       project: (item): { node: ObservedNode; services: [string, string][] | null } | null | typeof SKIP => {
-        const name = at(item, 'name');
-        if (typeof name !== 'string' || !held.has(name)) return SKIP;
+        const name = nameAt(item, 'name');
+        if (name === undefined) return null;
+        if (!held.has(name)) return SKIP;
         const config = at(at(item, 'deployment_configs'), scope.environment);
         const date = stringAt(config, 'compatibility_date', /^\d{4}-\d{2}-\d{2}$/);
         const bound = at(config, 'services');

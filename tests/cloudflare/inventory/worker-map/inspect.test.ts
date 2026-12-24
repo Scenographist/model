@@ -278,9 +278,11 @@ test('source: a digest and sizes, whatever the order, the boundary or the commen
   for (const bad of [
     null, 42, { contentType: 'text/plain' }, { ...good, contentType: 'multipart/form-data' }, { ...good, contentType: 'multipart/form-data; boundary=zzz' }, { ...good, body: good.body.subarray(0, -10) },
     multipart([PARTS[0], PARTS[0]]), { ...good, body: Buffer.concat([Buffer.from('junk'), good.body]) }, { contentType: 'text/plain', body: Buffer.alloc(1_048_577) },
+    // The page of a proxy is not the code of a Worker.
+    { contentType: 'text/html; charset=utf-8', body: Buffer.from('<html></html>') }, { contentType: 'application/json', body: Buffer.from('{}') },
   ]) {
     const x = await digestOf(bad);
-    assert.deepEqual([x.status, x.warnings], ['failed', ['malformed-item']]);
+    assert.deepEqual([x.status, x.warnings], ['failed', [bad === null || bad === 42 ? 'malformed-page' : 'malformed-item']]);
   }
 });
 
@@ -325,4 +327,25 @@ test('the published examples are what the tool answers', async () => {
     const { auditId: _a, ...rest } = await map.call('worker.inspect', request);
     assert.deepEqual(rest, result, name);
   }
+});
+
+test('an answer that cannot be read is not an empty list', async () => {
+  for (const [view, operation] of [['versions', 'versions'], ['deployments', 'deployments'], ['builds', 'builds'], ['pages', 'pages-deployments'], ['settings', 'settings']] as const) {
+    const r = await setup({ [`worker.read-${operation}/default`]: 7 }).ask(view);
+    assert.deepEqual([r.status, r.error?.code, r.data], ['failed', 'PROVIDER', undefined], view);
+  }
+  // Two sources: what the one says still counts, and the other is named.
+  const routes = await setup({ 'worker.read-domains/default': 7 }).ask('routes');
+  assert.deepEqual([routes.status, routes.warnings, items(routes).length], ['partial', ['malformed-page'], 1]);
+  // Something without an identity could be what was asked for.
+  assert.deepEqual((await setup({ 'worker.read-routes/default': [null] }).ask('routes')).warnings, ['malformed-item']);
+});
+
+test('a caller that gives up causes no further call', async () => {
+  const { map, ref, w } = setup();
+  const stop = new AbortController();
+  const answer = w.answer;
+  w.answer = (a, s) => { stop.abort(); return answer(a, s); };
+  const r = await map.call('worker.inspect', { v: 1, requestId: REQUEST_ID, target: ref('api'), view: 'settings' }, stop.signal);
+  assert.deepEqual([r.status, r.warnings, r.data, w.attempts.length], ['unavailable', ['cancelled'], undefined, 1]);
 });
