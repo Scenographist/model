@@ -97,6 +97,7 @@ node --disable-warning=ExperimentalWarning src/cloudflare/architecture/catalog/g
 | --- | --- |
 | `SPEC`, `SCHEMA`, `UNBOUNDED`, `SCHEMA_REFERENCE` | Unknown or missing field, open object, text, list or number without a sensible limit |
 | `PATTERN` | A pattern that repeats a group, looks around, has more than two open repeats, three groups or three optional parts, or does not cover the whole text |
+| `WINDOW` | A provider call covers more than 24 hours. Only a local operation may cover a billing period, 31 days, and what it `uses` stays within 24 hours |
 | `BASE_FIELDS`, `VARIANT` | The shared request, page, window or result was changed |
 | `FORBIDDEN_FIELD` | An input such as a URL, path, account ID, query or approval, or an output such as a token. A name that ends in `Ref` is fine if its schema is `REF` |
 | `UNSCOPED_ROUTE`, `FIXED_IDENTIFIER`, `PATH_PARAMETERS`, `QUERY_PARAMETERS`, `BODY` | A route that does not start at the account or zone of the scope, an identifier in the spec, or a body that is not a template |

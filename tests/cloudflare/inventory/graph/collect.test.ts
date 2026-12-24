@@ -93,7 +93,7 @@ test('two different answers for one identity are both dropped, whichever page ca
 });
 
 test('provider failures keep their meaning and never look like an empty list', async () => {
-  const cases = [['DENIED', 'inaccessible', 'PROVIDER_DENIED'], ['THROTTLED', 'unavailable', 'THROTTLED'], ['TIMEOUT', 'unavailable', 'TIMEOUT'], ['PROVIDER', 'unavailable', 'PROVIDER_FAILED'], ['NOT_FOUND', 'unavailable', 'NOT_FOUND'], ['UNKNOWN', 'unavailable', 'PROVIDER_FAILED']] as const;
+  const cases = [['DENIED', 'inaccessible', 'PROVIDER_DENIED'], ['NOT_SENT', 'inaccessible', 'POLICY_DENIED'], ['THROTTLED', 'unavailable', 'THROTTLED'], ['TIMEOUT', 'unavailable', 'TIMEOUT'], ['PROVIDER', 'unavailable', 'PROVIDER_FAILED'], ['NOT_FOUND', 'unavailable', 'NOT_FOUND'], ['UNKNOWN', 'unavailable', 'PROVIDER_FAILED']] as const;
   for (const [code, state, reason] of cases) {
     const w = world();
     w.answer = () => failure(code);

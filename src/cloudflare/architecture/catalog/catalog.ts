@@ -159,6 +159,7 @@ function specProblems(o: OperationSpec): string[] {
   const page = property(o.inputSchema, 'page');
   if (o.paging ? !(page && same(page, pageSchema(properties(property(page, 'filter'))))) : page) fail('BASE_FIELDS', '`page` must be the shared one, on lists only');
   const window = property(o.inputSchema, 'window');
+  if (o.windowHours !== null && o.windowHours > LIMITS.windowHours && o.provider.kind !== 'local') fail('WINDOW', `a call has a window of at most ${LIMITS.windowHours} h`);
   if (o.windowHours !== null ? !(window && same(window, WINDOW) && required(o.inputSchema).includes('window')) : window) fail('BASE_FIELDS', '`window` must be the shared one, where windowHours is set');
   const data = dataOf(o);
   if (!data || !same(o.outputSchema, outputSchema(data, o.paging !== null))) fail('BASE_FIELDS', 'the result differs from the shared one');
