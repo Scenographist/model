@@ -57,7 +57,7 @@ Outcomes are `tested`, `blocked`, `skipped` (does not apply) and `failed`. The v
 | Run | Result |
 |---|---|
 | Reference broker, 9 operations, 6 profiles | 621 tested, 0 failed, 9 blocked, 188 not applicable, about 3 seconds |
-| Inventory and Worker map (graph 38c136a, worker-map e2fa684, catalogue c614891), 6 profiles | 4 known failures, listed in `known-failures.json`. 12 planning variants blocked |
+| Reading tools at graph d9eff5e, worker-map f6b6cdc, state-map 7b4c399, optional-services 968239a, analytics 39496a3, catalogue c614891, 6 profiles | 2929 tested, 330 failed: 55 for each profile, from 5 causes in `known-failures.json`. 12 planning variants blocked, 2589 not applicable |
 | The same with one defect, for 29 defects | The suite fails each time, on the check named in the test |
 
 A success: `worker.inspect/settings` sends one call and shows five bindings as handles, without the text binding.
