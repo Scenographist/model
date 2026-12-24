@@ -1,0 +1,242 @@
+[
+  {
+    "operation": "metrics.query/cpu",
+    "digest": "d55ed0e2d27fa67e1fcd177d4fdc48a4bf3dfc636b5b417f32be0b44d6ff218b",
+    "risk": {
+      "development": "R",
+      "preview": "R",
+      "production": "R"
+    },
+    "reviewedIn": "https://github.com/Scenographist/model/pull/132"
+  },
+  {
+    "operation": "metrics.query/error-rate",
+    "digest": "8ab9517d7c7ba5378f945be7438b1ffe85f4c5470f92bf3ec51984ebb2ca3a20",
+    "risk": {
+      "development": "R",
+      "preview": "R",
+      "production": "R"
+    },
+    "reviewedIn": "https://github.com/Scenographist/model/pull/132"
+  },
+  {
+    "operation": "metrics.query/errors",
+    "digest": "2e9b105ff7d2c83dbc5125866ef8a937c41e821f4fbd19f37850c650b9acfd15",
+    "risk": {
+      "development": "R",
+      "preview": "R",
+      "production": "R"
+    },
+    "reviewedIn": "https://github.com/Scenographist/model/pull/132"
+  },
+  {
+    "operation": "metrics.query/http-status",
+    "digest": "b972f93517355f22580a12dd696c142d624b904b395691f70bad19103f30b2ef",
+    "risk": {
+      "development": "R",
+      "preview": "R",
+      "production": "R"
+    },
+    "reviewedIn": "https://github.com/Scenographist/model/pull/132"
+  },
+  {
+    "operation": "metrics.query/outcomes",
+    "digest": "18b107daab9ee38b3181854ca2be9f7c99586731e4c56b63bd0daee2d6ce5d83",
+    "risk": {
+      "development": "R",
+      "preview": "R",
+      "production": "R"
+    },
+    "reviewedIn": "https://github.com/Scenographist/model/pull/132"
+  },
+  {
+    "operation": "metrics.query/queue-backlog",
+    "digest": "c138d2b7c6947bba03b280ec6b611a399f4acc68a9ce32d8f46d09e47298d25d",
+    "risk": {
+      "development": "R",
+      "preview": "R",
+      "production": "R"
+    },
+    "reviewedIn": "https://github.com/Scenographist/model/pull/132"
+  },
+  {
+    "operation": "metrics.query/requests",
+    "digest": "48e0d9c61771cd6782e5d8daa3d8db6860cdf879d2d72901ad6828f778fc3448",
+    "risk": {
+      "development": "R",
+      "preview": "R",
+      "production": "R"
+    },
+    "reviewedIn": "https://github.com/Scenographist/model/pull/132"
+  },
+  {
+    "operation": "metrics.query/security-events",
+    "digest": "a327eed347c65d2f22e20b4f038560ab43542937fb786d09dd26f94a21c5dd9b",
+    "risk": {
+      "development": "S",
+      "preview": "S",
+      "production": "S"
+    },
+    "reviewedIn": "https://github.com/Scenographist/model/pull/132"
+  },
+  {
+    "operation": "metrics.read-http-status-hour/default",
+    "digest": "615b2d6fd72490b9a75487b78e0e2b65c46abe853c940830e5f9cf6ac808cf30",
+    "risk": {
+      "development": "R",
+      "preview": "R",
+      "production": "R"
+    },
+    "reviewedIn": "https://github.com/Scenographist/model/pull/132"
+  },
+  {
+    "operation": "metrics.read-http-status-limits/default",
+    "digest": "171a533be78b619410702d3184c33ea7bc5cfd6660770bd41420f53ac0c7e16f",
+    "risk": {
+      "development": "R",
+      "preview": "R",
+      "production": "R"
+    },
+    "reviewedIn": "https://github.com/Scenographist/model/pull/132"
+  },
+  {
+    "operation": "metrics.read-http-status-minute/default",
+    "digest": "1bdd6faeecde29cc1b68c69dae1690f897131226b51641ca63fb525fb4820f45",
+    "risk": {
+      "development": "R",
+      "preview": "R",
+      "production": "R"
+    },
+    "reviewedIn": "https://github.com/Scenographist/model/pull/132"
+  },
+  {
+    "operation": "metrics.read-queue/default",
+    "digest": "5f2360b7044e830611057fe626bb4562ea6b4fa5f0ab2ab6e91fee41ed5f474b",
+    "risk": {
+      "development": "R",
+      "preview": "R",
+      "production": "R"
+    },
+    "reviewedIn": "https://github.com/Scenographist/model/pull/132"
+  },
+  {
+    "operation": "metrics.read-security-actions-hour/default",
+    "digest": "5ad3fc455d661f0606c7438a44f87ff68930a5cab86cf3895f6b9ded4a7af3b5",
+    "risk": {
+      "development": "S",
+      "preview": "S",
+      "production": "S"
+    },
+    "reviewedIn": "https://github.com/Scenographist/model/pull/132"
+  },
+  {
+    "operation": "metrics.read-security-actions-limits/default",
+    "digest": "d2c170ebdc2fe5d48a3255df2234c368d8b3419218e9b41d3b49499e357a9305",
+    "risk": {
+      "development": "S",
+      "preview": "S",
+      "production": "S"
+    },
+    "reviewedIn": "https://github.com/Scenographist/model/pull/132"
+  },
+  {
+    "operation": "metrics.read-security-actions-minute/default",
+    "digest": "7d0d943f1d5c10867e87c3245e27040bf452d26f837fb7094a21c3b6caec0f27",
+    "risk": {
+      "development": "S",
+      "preview": "S",
+      "production": "S"
+    },
+    "reviewedIn": "https://github.com/Scenographist/model/pull/132"
+  },
+  {
+    "operation": "metrics.read-worker-cpu-hour/default",
+    "digest": "3d054329920f8d91855c904fa0815593c3b1c61771b96e3a1065fa7b7df7aca0",
+    "risk": {
+      "development": "R",
+      "preview": "R",
+      "production": "R"
+    },
+    "reviewedIn": "https://github.com/Scenographist/model/pull/132"
+  },
+  {
+    "operation": "metrics.read-worker-cpu-limits/default",
+    "digest": "c36f1a6548a1877ba1f8873c45309a93417f202e4f4fd202000ffe821f073b6f",
+    "risk": {
+      "development": "R",
+      "preview": "R",
+      "production": "R"
+    },
+    "reviewedIn": "https://github.com/Scenographist/model/pull/132"
+  },
+  {
+    "operation": "metrics.read-worker-cpu-minute/default",
+    "digest": "728edd843a21e6bc1f57460bbf586824beea9cdb391b01642d917872bc87fe26",
+    "risk": {
+      "development": "R",
+      "preview": "R",
+      "production": "R"
+    },
+    "reviewedIn": "https://github.com/Scenographist/model/pull/132"
+  },
+  {
+    "operation": "metrics.read-worker-outcomes-hour/default",
+    "digest": "40e6694e0f453ab4bd1a5237faee6ab208a08a50c310079b2f0221c936da5903",
+    "risk": {
+      "development": "R",
+      "preview": "R",
+      "production": "R"
+    },
+    "reviewedIn": "https://github.com/Scenographist/model/pull/132"
+  },
+  {
+    "operation": "metrics.read-worker-outcomes-limits/default",
+    "digest": "adf5807b6e3b2c90d1789968aac5430c0ba07905551d5a9f5e43d327f0ccb107",
+    "risk": {
+      "development": "R",
+      "preview": "R",
+      "production": "R"
+    },
+    "reviewedIn": "https://github.com/Scenographist/model/pull/132"
+  },
+  {
+    "operation": "metrics.read-worker-outcomes-minute/default",
+    "digest": "54673aa50888f8afdbdbf7d832b6da7cb4d8dbdfb63f61367fd9f921a5d31e6a",
+    "risk": {
+      "development": "R",
+      "preview": "R",
+      "production": "R"
+    },
+    "reviewedIn": "https://github.com/Scenographist/model/pull/132"
+  },
+  {
+    "operation": "metrics.read-worker-requests-hour/default",
+    "digest": "ad815cb0b3eb99fc36ae23a77978d949fdd0bd1b01fe698ebe194a6d70e27fb6",
+    "risk": {
+      "development": "R",
+      "preview": "R",
+      "production": "R"
+    },
+    "reviewedIn": "https://github.com/Scenographist/model/pull/132"
+  },
+  {
+    "operation": "metrics.read-worker-requests-limits/default",
+    "digest": "f8117355ee1130890753ebda6ffa3a61e456d52807da58226e1627c36405ff33",
+    "risk": {
+      "development": "R",
+      "preview": "R",
+      "production": "R"
+    },
+    "reviewedIn": "https://github.com/Scenographist/model/pull/132"
+  },
+  {
+    "operation": "metrics.read-worker-requests-minute/default",
+    "digest": "d3e83aaf10e9edd4d7f66906e7136bf0a2f50f5c2f64591b5a003fd6d59fa857",
+    "risk": {
+      "development": "R",
+      "preview": "R",
+      "production": "R"
+    },
+    "reviewedIn": "https://github.com/Scenographist/model/pull/132"
+  }
+]
