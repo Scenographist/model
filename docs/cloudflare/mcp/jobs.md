@@ -15,7 +15,7 @@ queued → reserved → sent → verifying → done | failed | unknown
 | `reserved` | A worker holds it and checks access again. Nothing was sent |
 | `sent` | The request left. It cannot be taken back |
 | `verifying` | The target is read to see whether the change arrived |
-| `done` | The change was seen, and a receipt is stored. This is "completed" |
+| `done` | The change was seen, and its receipt is stored. This is "completed" |
 | `failed` | The provider definitely refused it |
 | `unknown` | Nobody can say yet. It is never sent again and blocks other changes to its target |
 | `cancelled-before-send` | It ended without being sent. In tool results the name is `cancelled`, as in #73 |
@@ -26,9 +26,9 @@ queued → reserved → sent → verifying → done | failed | unknown
 
 ## Handles
 
-A handle belongs to a project, an environment, an agent and a credential generation. Every read needs a live session and a fresh policy decision on the target of the job. A handle of someone else, an unknown one, an expired one and a revoked one get the same answer. After a reconnect the same agent continues with its handle; the job then needs the new session at dispatch.
+A handle belongs to a project, an environment, an agent and a credential generation. Every read needs a live session and a fresh policy decision on the target of the job. A handle of someone else, an unknown one, an expired one and a revoked one get the same answer. The `target` of the call must be the target of the job. After a reconnect the same agent continues with its handle, and the job uses the new session at dispatch. The policy revision stays the one of the submission.
 
-Sending the same `requestId` with the same input returns the same job. Other input under that id is refused.
+Sending the same `requestId` with the same input returns the same job. When that job ended before a restart or was forgotten, the answer is `STALE` with `already-finished`, and nothing is sent. Other input under that id is refused.
 
 ## Before a job is sent
 
@@ -41,9 +41,10 @@ The worker needs a valid lease, a live session, an unchanged policy revision, a 
 - A lease that ends after sending is taken over for reading only.
 - After a restart, jobs without a stored intent end. Jobs with one are only looked up, even if the request may never have left.
 - A change that is not seen within the time limit is `unknown`, not `failed`, because it can show up late. An operator can look again with `reconcileUnknown`.
-- If the receipt cannot be stored, the outcome is `unknown`, whatever was seen.
+- An outcome is shown, and its target is free, only when the receipt is stored. If that fails, the outcome is `unknown`, whatever was seen.
+- Policy, audit and ledger get 5 seconds for each call. A store that hangs ends the step, not the worker.
 
-The limits are in `contracts/cloudflare/mcp/jobs/states.json`. A full queue answers `THROTTLED` with `retryAfterMs`.
+The limits are in `contracts/cloudflare/mcp/jobs/states.json`. A full queue answers `THROTTLED` with `retryAfterMs`. Limits for each agent keep one agent from filling the queue or the memory. An agent keeps its 32 latest settled jobs, for one hour. `retryAfterMs` looks only at the agent's own jobs.
 
 ## Examples
 
@@ -71,7 +72,7 @@ The handle of another project:
 
 ## HTTP
 
-`HttpChannel` is a contract for Streamable HTTP, not a service. Its mode is `off`, it has no listener, and tests call it with plain objects. The order of its checks and its status codes are in `contracts/cloudflare/mcp/jobs/http.json`. It serves only the 2026-07-28 revision, which has no session id. The caller's token is checked and then dropped: gateway, broker and audit never see it.
+`HttpChannel` is a contract for Streamable HTTP, not a service. Its mode is `off`, it has no listener, and tests call it with plain objects. The order of its checks and its status codes are in `contracts/cloudflare/mcp/jobs/http.json`. It serves only the 2026-07-28 revision, which has no session id. The caller's token is checked before the call and once more before the answer. Gateway, broker and audit never see it. A budget belongs to the session, so a new token brings no new budget.
 
 Before anyone switches it on, these are needed:
 

@@ -22,7 +22,10 @@ export function parseLaunch(args: readonly string[], env: Readonly<Record<string
 /** Resolves after the input ends and the work in progress has finished or been stopped. */
 export function serve(profile: string, input: Readable, output: Writable): Promise<void> {
   const world = fixtureWorld({ profile, clock: systemClock, newId: randomId });
-  const server = new McpServer({ gateway: world.gateway, send: (m) => { output.write(frame(m)); } });
+  const server = new McpServer({ gateway: world.gateway, send: (m) => {
+    // A client that does not read gets no more work done until it does.
+    if (!output.write(frame(m)) && !input.isPaused()) { input.pause(); output.once('drain', () => { input.resume(); }); }
+  } });
   const reader = new LineReader(), busy = new Set<Promise<void>>();
   return new Promise((done) => {
     let ended = false;

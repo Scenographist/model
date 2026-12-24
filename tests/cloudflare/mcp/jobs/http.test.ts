@@ -14,9 +14,9 @@ const config: HttpConfig = { mode: 'in-memory', resource: 'https://connector.exa
 function setup(claim: Partial<TokenClaims> = {}, conf: Partial<HttpConfig> = {}) {
   const clock = new ManualClock(), session = new FixtureSession(PROFILES['fixture-stage']!, clock), policy = new FixturePolicy(PROFILES['fixture-stage']!.offered), broker = new FixtureBroker(), audit = new FixtureAudit(), registry = compileRegistry(FIXTURE_OPERATIONS);
   const claims: TokenClaims = { issuer: config.issuer, audience: [config.resource], subject: 'agent-stage', notBefore: clock.now(), expiresAt: clock.now() + 3_600_000, scopes: ['connector:read'], ...claim };
-  const seen = { verified: 0, gateways: 0, ids: 0 };
+  const token = { good: true, hang: false }, seen = { verified: 0, gateways: 0, ids: 0 };
   const channel = new HttpChannel({ ...config, ...conf }, {
-    clock, verify: async (t) => { seen.verified++; return t === TOKEN ? claims : null; }, session: () => session.value,
+    clock, verify: async (t) => { seen.verified++; if (token.hang) return new Promise(() => {}); return token.good && t.startsWith(TOKEN) ? claims : null; }, session: () => session.value,
     gateway: (_s: TrustedSession, current) => { seen.gateways++; return new Gateway({ registry, session: { current }, policy, broker, audit, clock, newId: () => String(seen.ids++).padStart(32, '0') }); },
   });
   const request = (method: string, params: object = {}, o: { headers?: Record<string, string | undefined>; body?: string; http?: string; path?: string; signal?: AbortSignal } = {}): HttpRequest => {
@@ -28,7 +28,7 @@ function setup(claim: Partial<TokenClaims> = {}, conf: Partial<HttpConfig> = {})
     };
   };
   const call = { name: 'inventory_list', arguments: { v: 1, requestId: '00000000-0000-4000-8000-000000000001', target: TARGETS.stage, kind: 'all' } };
-  return { clock, session, policy, broker, audit, channel, request, call, seen, claims };
+  return { token, clock, session, policy, broker, audit, channel, request, call, seen, claims };
 }
 const body = (a: HttpAnswer): Any => JSON.parse(a.body) as Any;
 
@@ -105,7 +105,7 @@ test('access that ends during a call withholds the result', async () => {
     const s = setup();
     s.broker.override = async (e, t, sig) => { s.broker.override = null; const r = await s.broker.call(e, t, sig); end(s); return r; };
     const r = await s.channel.handle(s.request('tools/call', s.call));
-    assert.equal(body(r)['result'].structuredContent.data, undefined);
+    assert.deepEqual([r.status, r.body], [401, '']);
     assert.equal((await s.channel.handle(s.request('tools/call', s.call))).status, 401);
   }
 });
@@ -129,4 +129,45 @@ test('a client that goes away stops its call, and calls at once are bounded', as
 
 test('a loose configuration does not start', () => {
   for (const bad of [{ mode: 'on' as never }, { origins: ['*'] }, { origins: ['http://console.example'] }, { hosts: [] }, { hosts: ['*'] }, { resource: 'https://connector.example/mcp?x' }, { issuer: 'http://issuer.example' }]) assert.throws(() => setup({}, bad), /HTTP_CONFIG/);
+});
+
+test('a token that is revoked during a call loses the result', async () => {
+  const s = setup();
+  s.broker.override = async (e, t, sig) => { s.broker.override = null; const r = await s.broker.call(e, t, sig); s.token.good = false; return r; };
+  assert.equal((await s.channel.handle(s.request('tools/call', s.call))).status, 401);
+});
+
+test('a hung verifier does not use up the channel', async () => {
+  const s = setup();
+  s.token.hang = true;
+  const all = Array.from({ length: 32 }, () => s.channel.handle(s.request('tools/list')));
+  await new Promise((r) => setImmediate(r));
+  s.clock.advance(5_000);
+  assert.ok((await Promise.all(all)).every((r) => r.status === 401));
+  assert.equal(s.channel.active, 0);
+});
+
+test('a new token brings no new budget', async () => {
+  const s = setup();
+  let ok = 0;
+  for (let i = 0; i < 130; i++) {
+    const r = await s.channel.handle(s.request('tools/call', { ...s.call, arguments: { ...s.call.arguments, requestId: `00000000-0000-4000-8000-${String(i).padStart(12, '0')}` } }, { headers: { Authorization: `Bearer ${TOKEN}.${i % 2}` } }));
+    if (body(r)['result'].structuredContent.status === 'ok') ok++;
+  }
+  assert.equal(ok, 120);
+  assert.equal(s.seen.gateways, 1);
+});
+
+test('too many sessions are refused, and none loses its budget', async () => {
+  const s = setup();
+  for (let i = 0; i < 64; i++) { s.session.value = { ...s.session.value!, policyRevision: `r${i}` }; assert.equal((await s.channel.handle(s.request('tools/list'))).status, 200); }
+  s.session.value = { ...s.session.value!, policyRevision: 'one more' };
+  assert.equal((await s.channel.handle(s.request('tools/list'))).status, 503);
+  assert.equal(s.seen.gateways, 64);
+});
+
+test('the version in the body must equal the header, and a message must be JSON-RPC', async () => {
+  const s = setup(), send = (o: object): Promise<HttpAnswer> => s.channel.handle(s.request('tools/list', {}, { body: JSON.stringify(o) }));
+  assert.equal(body(await send({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: { _meta: { [`${M}protocolVersion`]: '2025-11-25', [`${M}clientCapabilities`]: {} } } }))['error'].code, -32020);
+  assert.equal((await send({ method: 'tools/list' })).status, 400);
 });

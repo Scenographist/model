@@ -32,12 +32,15 @@
   "limits": {
     "queued": 32,
     "queuedPerOwner": 8,
-    "held": 256,
+    "openPerOwner": 32,
+    "keptPerOwner": 32,
+    "held": 1024,
     "attempts": 3,
     "leaseMs": 90000,
     "queueMs": 600000,
     "sendMs": 30000,
     "readMs": 10000,
+    "portMs": 5000,
     "verifyMs": 60000,
     "keepMs": 3600000
   }

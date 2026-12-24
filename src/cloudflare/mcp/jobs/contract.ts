@@ -34,7 +34,8 @@ export interface JobRecord {
   readonly submitAuditId: string;
   readonly createdAt: number;
 }
-export interface OpenRecord extends JobRecord { readonly started: boolean }
+/** `dispatchAuditId` is the one given to `start`, or null. */
+export interface OpenRecord extends JobRecord { readonly dispatchAuditId: string | null }
 /**
  * The part of the ledger of #84 that jobs need. Each call returns only after
  * its fact is durable, and throws when it is not.
@@ -62,7 +63,11 @@ export interface EffectAdapter {
 export interface JobLimits {
   readonly queued: number;
   readonly queuedPerOwner: number;
-  /** All jobs in memory, settled ones included. */
+  /** Jobs of one agent that are not settled, unknown ones included. */
+  readonly openPerOwner: number;
+  /** Settled jobs of one agent that can still be read. The oldest is forgotten first. */
+  readonly keptPerOwner: number;
+  /** All jobs in memory. */
   readonly held: number;
   readonly attempts: number;
   readonly leaseMs: number;
@@ -70,11 +75,13 @@ export interface JobLimits {
   readonly queueMs: number;
   readonly sendMs: number;
   readonly readMs: number;
+  /** For each call to policy, audit and ledger. */
+  readonly portMs: number;
   /** How long an outcome is looked for before it is called unknown. */
   readonly verifyMs: number;
   readonly keepMs: number;
 }
-export const JOB_LIMITS: JobLimits = { queued: 32, queuedPerOwner: 8, held: 256, attempts: 3, leaseMs: 90_000, queueMs: 600_000, sendMs: 30_000, readMs: 10_000, verifyMs: 60_000, keepMs: 3_600_000 };
+export const JOB_LIMITS: JobLimits = { queued: 32, queuedPerOwner: 8, openPerOwner: 32, keptPerOwner: 32, held: 1_024, attempts: 3, leaseMs: 90_000, queueMs: 600_000, sendMs: 30_000, readMs: 10_000, portMs: 5_000, verifyMs: 60_000, keepMs: 3_600_000 };
 
 /** `reconcile` may only read. It is what a worker gets for a job that was already sent. */
 export interface Lease { readonly jobRef: string; readonly fence: number; readonly mode: 'send' | 'reconcile'; readonly expiresAt: number }
