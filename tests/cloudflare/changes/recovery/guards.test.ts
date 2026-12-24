@@ -390,7 +390,7 @@ test('the catalogue asks a person for each of these calls', async () => {
   const at = new URL('../../../../contracts/cloudflare/changes/recovery/reviewed.v1.json', import.meta.url);
   const catalog = compileCatalog(await loadFragments(), existsSync(at) ? { reviewed: loadReviewed() } : { ungated: true });
   const mine = catalog.operations.filter((o) => ['release.promote', 'worker.rollback'].includes(o.tool));
-  assert.deepEqual(mine.map((o) => [`${o.tool}/${o.variant}`, o.risk.production]).sort(), [['release.promote/pages-rollback', 'H'], ['release.promote/traffic', 'H'], ['worker.rollback/default', 'H']]);
+  assert.deepEqual(mine.map((o) => [`${o.tool}/${o.variant}`, ...Object.values(o.risk)]).sort(), ['release.promote/pages-rollback', 'release.promote/traffic', 'worker.rollback/default'].map((x) => [x, 'H', 'H', 'H']));
 });
 
 test('real cases and receipts fit the published schemas', async () => {
