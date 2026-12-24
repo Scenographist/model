@@ -6,12 +6,15 @@ import { loadSiblings } from './siblings.ts';
 
 const dir = 'contracts/cloudflare/verification/conformance/', siblings = await loadSiblings(), expectations = loadExpectations(`${dir}expectations.catalog.json`);
 
-test('the inventory and the Worker map fail only where it is known', { skip: siblings ? false : 'needs the branches of #73, #85 and #86' }, async () => {
-  const known = (JSON.parse(readFileSync(`${dir}known-failures.json`, 'utf8')) as { failures: { operations: string[]; checks: string[] }[] }).failures;
-  const report = await runConformance({ subject: 'inventory and Worker map', ...siblings!, expectations, errors: loadErrorMap(`${dir}errors.json`), profiles: ['aurora-production', 'borealis-development'] });
-  const failed = [...new Set(report.rows.filter((r) => r.outcome === 'failed').map((r) => `${r.operation} ${r.check}: ${r.detail}`))];
-  assert.deepEqual(failed.filter((f) => !known.some((k) => k.operations.some((o) => k.checks.some((c) => f.startsWith(`${o} ${c}:`))))), []);
-  assert.ok(report.totals.tested > 300);
+test('the real reading tools fail only where it is known', { skip: siblings ? false : 'needs the branches of #73, #85 and #86' }, async () => {
+  const known = (JSON.parse(readFileSync(`${dir}known-failures.json`, 'utf8')) as { failures: { operations: string[] | '*'; check: string; details: string[] }[] }).failures, met = new Set<string>();
+  const report = await runConformance({ subject: 'reading tools', ...siblings!, expectations, errors: loadErrorMap(`${dir}errors.json`), profiles: ['aurora-production', 'borealis-development'] });
+  const fresh = report.rows.filter((r) => r.outcome === 'failed').flatMap((r) => r.detail!.split('; ').filter((d) => !known.some((k) => {
+    const same = (k.operations === '*' || k.operations.includes(r.operation)) && k.check === r.check && k.details.includes(d); if (same) met.add(`${k.check}: ${d}`); return same;
+  })).map((d) => `${r.operation} ${r.check}: ${d}`));
+  assert.deepEqual([...new Set(fresh)], []);
+  assert.deepEqual(known.flatMap((k) => k.details.map((d) => `${k.check}: ${d}`)).filter((k) => !met.has(k)), [], 'fixed, so take it off the list');
+  assert.ok(report.totals.tested > 700);
 });
 
 test('defects planted in the real code are each found', { skip: siblings ? false : 'needs the branches of #73, #85 and #86' }, async () => {
@@ -33,7 +36,7 @@ test('defects planted in the real code are each found', { skip: siblings ? false
 test('every expectation names real calls and stays free of provider ids in its reasons', () => {
   for (const [name, e] of Object.entries(expectations.operations)) {
     assert.ok(e.why.startsWith('#'), name); assert.ok(e.data !== undefined, name);
-    for (const c of e.calls ?? []) assert.match(c, /^GET \/(accounts\/\{account\}|zones)/, name);
+    for (const c of e.calls ?? []) assert.match(c, /^(GET \/(accounts\/\{account\}|zones)|POST \/(graphql$|accounts\/\{account\}\/d1\/database\/\{d1\}\/query$))/, name);
   }
   assert.equal(new Set(Object.values(expectations.internal!)).size, Object.keys(expectations.internal!).length);
 });

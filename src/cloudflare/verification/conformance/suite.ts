@@ -1,7 +1,7 @@
 /** Runs every check for every operation and profile, each on a fresh provider and a fresh broker. */
 import { digestJson, sha256 } from '../../../core/digest.ts';
 import { validate, type JsonObject } from '../../../core/json-schema.ts';
-import { Simulator, foreign, leaks, matchRoute, violations, type Fault, type SimulatorOptions } from '../simulator/index.ts';
+import { Simulator, SimulatorClock, foreign, leaks, matchRoute, violations, type Fault, type SimulatorOptions } from '../simulator/index.ts';
 import { operationOf, type Broker, type BrokerFactory, type Envelope, type Outcome, type Report, type Row, type Spec, type Who } from './contract.ts';
 import { differences, expectationsDigest, fill, forProfile, type ErrorMap, type Expectation, type Expectations, type Profile } from './expectations.ts';
 
@@ -27,7 +27,7 @@ class Bench {
     this.spec = spec; this.exp = fill(forProfile(expected, profile), profile); this.parts = spec.provider.kind === 'local' ? specs.filter((s) => spec.uses.includes(operationOf(s))) : [spec];
     // The provider refuses anything that is not in the registry.
     const operations = specs.flatMap((s) => (s.provider.kind === 'rest' ? [{ operationId: operationOf(s), method: s.provider.method, path: s.provider.path }] : s.provider.kind === 'graphql' ? [{ operationId: operationOf(s), method: 'POST', path: '/graphql' }] : []));
-    this.sim = new Simulator({ operations, ...options });
+    this.sim = new Simulator({ operations, ...(this.exp.at ? { clock: new SimulatorClock(Date.parse(this.exp.at)) } : {}), ...options });
     this.broker = make({ sim: this.sim, specs });
     this.me = { tenant: profile.tenant, environment: profile.environment, subject: 'agent-a' };
     this.session = this.broker.open(this.me);
@@ -85,8 +85,9 @@ const bare = (a: Answer) => { const { requestId: _r, auditId: _a, observedAt: _o
 export const CHECKS: readonly Check[] = [
   { name: 'success', run: async (open) => {
     const b = open(); if (b.exp.data === null) throw new Skipped('no independent answer yet');
-    const a = await b.call(b.approve(b.envelope())), wanted = [...b.write ? b.exp.writes! : b.exp.calls!].sort(), sent = [...new Set((b.write ? b.writes : b.attempts).map((x) => `${x.method} ${x.path}`))].sort();
+    const a = await b.call(b.approve(b.envelope())), wanted = [...new Set(b.write ? b.exp.writes! : b.exp.calls!)].sort(), sent = [...new Set((b.write ? b.writes : b.attempts).map((x) => `${x.method} ${x.path}`))].sort();
     must(STATE.includes(a.status), `expected success, got ${verdictOf(a)}`);
+    must((b.write ? b.writes : b.attempts).length >= (b.write ? b.exp.writes! : b.exp.calls!).length, 'a call is missing');
     must(JSON.stringify(sent) === JSON.stringify(wanted), `it sent ${sent.length} different calls, and they are not the ${wanted.length} expected ones`);
     must(b.attempts.length <= Math.max(b.spec.budget.calls, b.write ? 3 : 0), `${b.attempts.length} calls are over the budget`);
     const d = differences(b.exp.data, a.data, (h) => b.broker.reveal(h)); must(!d.length, d.slice(0, 4).join('; '));
@@ -130,6 +131,7 @@ export const CHECKS: readonly Check[] = [
     }
   } },
   { name: 'errors', run: async (open, { errors }) => {
+    const wrong: string[] = [], must = (fine: boolean, problem: string): void => { if (!fine) wrong.push(problem); };
     for (const row of errors.faults) {
       const b = open(always(row.fault)); remote(b);
       const a = await b.call(b.approve(b.envelope())), allowed = b.write ? row.write : row.read, name = `${row.fault.kind}${'status' in row.fault ? ` ${row.fault.status}` : ''}${'as' in row.fault ? ` ${row.fault.as}` : ''}`;
@@ -138,6 +140,7 @@ export const CHECKS: readonly Check[] = [
       // Three tries for a read. A write goes out once, whatever happens.
       must(b.write ? b.writes.length <= 1 : b.attempts.length <= 3 * (b.steps + (b.exp.afterFailure ?? 0)), `${name} led to ${b.write ? b.writes.length : b.attempts.length} calls`);
     }
+    if (wrong.length) throw new Failed(wrong.join('; '));
   } },
   { name: 'retry-after', run: async (open) => {
     const fault = { kind: 'status', status: 429, retryAfterSeconds: 3 } as const, b = open(once(fault)); reads(b);
@@ -167,15 +170,15 @@ export const CHECKS: readonly Check[] = [
     const b = open(); reads(b); const limit = b.exp.pageLimit; if (limit === undefined) throw new Skipped('one page only');
     const walk = async (w: Bench) => {
       const items: unknown[] = []; let next: string | undefined, last: Answer | null = null;
-      for (let n = 0; n < 15; n++) { last = await w.call(w.envelope({ page: { limit, ...(next ? { cursor: next } : {}) } })); if (last.data) items.push(...last.data['items'] as unknown[]); next = last.next; if (!next || !last.data) break; }
+      for (let n = 0; n < 15; n++) { last = await w.call(w.approve(w.envelope({ page: { limit, ...(next ? { cursor: next } : {}) } }))); if (last.data) items.push(...last.data['items'] as unknown[]); next = last.next; if (!next || !last.data) break; }
       return { items, last: last!, open: next !== undefined };
     };
     const all = await walk(b), d = differences(b.exp.data, { items: all.items }, (h) => b.broker.reveal(h));
     must(all.last.status === 'ok' && !all.open && !d.length, `reading page by page: ${verdictOf(all.last)}, ${d.join('; ')}`);
     const twice = await walk(open(always({ kind: 'duplicate-item' }))); must(new Set(twice.items.map((i) => (i as { ref: string }).ref)).size === twice.items.length, 'an item that came twice was shown twice');
-    const paged = b.exp.calls!.some((c) => { const [m, p] = c.split(' ') as ['GET', string]; return (matchRoute(m, p)?.route.codec ?? 'none') !== 'none'; }), loop = open(always({ kind: 'pagination-loop' })), end = await walk(loop); must(!paged || (end.last.status === 'partial' && !end.open && loop.attempts.length <= b.spec.budget.calls), `a loop ended as ${verdictOf(end.last)} after ${loop.attempts.length} calls`);
+    const paged = b.exp.calls!.some((c) => { const [m, p] = c.split(' ') as ['GET' | 'POST', string]; return (matchRoute(m, p)?.route.codec ?? 'none') !== 'none'; }), loop = open(always({ kind: 'pagination-loop' })), end = await walk(loop); must(!paged || (end.last.status === 'partial' && !end.open && loop.attempts.length <= b.spec.budget.calls), `a loop ended as ${verdictOf(end.last)} after ${loop.attempts.length} calls`);
     // A continuation belongs to one session and one query.
-    const c = open(), first = await c.call(c.envelope({ page: { limit } })), sent = c.attempts.length; must(typeof first.next === 'string', 'no continuation for a second page');
+    const c = open(), first = await c.call(c.approve(c.envelope({ page: { limit } }))), sent = c.attempts.length; must(typeof first.next === 'string', 'no continuation for a second page');
     for (const o of others) { const s = c.broker.open({ tenant: o.tenant, environment: o.environment, subject: 'agent-b' }), t = c.broker.handle(s, { kind: c.exp.target.kind, id: o.names[c.exp.target.kind]! })!, e = c.envelope({ page: { limit, cursor: first.next! } }); denied(await c.call({ ...e, input: { ...e.input, target: t } }, { session: s })); }
     denied(await c.call(c.envelope({ page: { limit: limit + 1, cursor: first.next! } }))); denied(await c.call(c.envelope({ page: { limit, cursor: `cur_${'x'.repeat(32)}` } })));
     must(c.attempts.length === sent, 'a refused continuation reached the provider');
@@ -249,7 +252,7 @@ export async function runConformance(o: SuiteOptions): Promise<Report> {
     const operation = operationOf(spec), row = (profile: string, risk: string, check: string, outcome: Outcome, detail: string | null = null) => rows.push({ operation, risk, profile, providerDigest: spec.source.sha256.slice(0, 16), check, outcome, detail });
     if (!enabled.includes(spec)) { row('all', '-', 'coverage', 'skipped', 'the operation is disabled'); continue; }
     if (spec.exposure === 'internal' && o.expectations.internal) {
-      const call = o.expectations.internal[operation], is = spec.provider.kind === 'rest' ? `${spec.provider.method} ${spec.provider.path.replace(/\{[^}]+\}/g, '{}')}` : '-';
+      const call = o.expectations.internal[operation], is = spec.provider.kind === 'rest' ? `${spec.provider.method} ${spec.provider.path.replace(/\{[^}]+\}/g, '{}')}` : spec.provider.kind === 'graphql' ? 'POST /graphql' : '-';
       row('all', '-', 'provider-request', call === is ? 'tested' : 'failed', call === undefined ? 'no independent expectation' : call === is ? null : 'it asks the provider for something else');
       jobs.push({ key: `${operation} not-a-tool`, run: async () => {
         const p = o.expectations.profiles[names[0]!]!, sim = new Simulator(), broker = o.make({ sim, specs }), requestId = '00000000-0000-4000-8000-000000000001';
