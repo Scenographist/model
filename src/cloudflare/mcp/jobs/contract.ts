@@ -68,7 +68,7 @@ export interface TargetPort {
   handle(session: TrustedSession, name: string): string | null;
 }
 
-export interface SendContext { readonly jobRef: string; readonly session: TrustedSession; readonly signal: AbortSignal }
+export interface SendContext { readonly jobRef: string; /** What policy allowed. */ readonly action: Action; readonly session: TrustedSession; readonly signal: AbortSignal }
 /** The provider side. #82, #96 and #97 supply it. */
 export interface EffectAdapter {
   /** `rejected` only if the provider definitely did nothing, `not-sent` only if it was never asked. Anything unclear throws. */
