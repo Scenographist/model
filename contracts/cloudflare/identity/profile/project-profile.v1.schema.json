@@ -1,0 +1,443 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://scenographist.invalid/model/cloudflare/project-profile-v1",
+  "title": "ProjectProfile",
+  "description": "One project in one environment: what it may name, and which credential slots it has. Signed by the installation key. Holds no credential and no provider id.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "version",
+    "project",
+    "environment",
+    "policyRevision",
+    "issuedAt",
+    "expiresAt",
+    "accountAliases",
+    "zoneAllowlist",
+    "resources",
+    "bindingEdges",
+    "credentialRefs",
+    "allowedOps",
+    "budgets"
+  ],
+  "properties": {
+    "schema": {
+      "const": "sceno.cloudflare.project-profile/v1"
+    },
+    "version": {
+      "$ref": "#/$defs/version"
+    },
+    "project": {
+      "$ref": "#/$defs/alias"
+    },
+    "environment": {
+      "$ref": "#/$defs/environment"
+    },
+    "policyRevision": {
+      "$ref": "#/$defs/revision"
+    },
+    "issuedAt": {
+      "$ref": "#/$defs/time"
+    },
+    "expiresAt": {
+      "$ref": "#/$defs/time"
+    },
+    "accountAliases": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "alias",
+          "ref"
+        ],
+        "properties": {
+          "alias": {
+            "$ref": "#/$defs/alias"
+          },
+          "ref": {
+            "type": "string",
+            "description": "A broker-local reference. The provider id behind it stays in the broker.",
+            "pattern": "^acct-ref:[a-z0-9]+(-[a-z0-9]+)*$",
+            "maxLength": 80
+          }
+        }
+      },
+      "minItems": 1,
+      "maxItems": 8,
+      "uniqueItems": true
+    },
+    "zoneAllowlist": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "alias",
+          "ref",
+          "accountAlias"
+        ],
+        "properties": {
+          "alias": {
+            "$ref": "#/$defs/alias"
+          },
+          "ref": {
+            "type": "string",
+            "description": "A broker-local reference. The provider id behind it stays in the broker.",
+            "pattern": "^zone-ref:[a-z0-9]+(-[a-z0-9]+)*$",
+            "maxLength": 80
+          },
+          "accountAlias": {
+            "$ref": "#/$defs/alias"
+          }
+        }
+      },
+      "minItems": 0,
+      "maxItems": 32,
+      "uniqueItems": true
+    },
+    "resources": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "alias",
+          "kind",
+          "ref",
+          "parentAlias"
+        ],
+        "properties": {
+          "alias": {
+            "$ref": "#/$defs/alias"
+          },
+          "kind": {
+            "$ref": "#/$defs/kind"
+          },
+          "ref": {
+            "type": "string",
+            "description": "A broker-local reference. The provider id behind it stays in the broker.",
+            "pattern": "^res-ref:[a-z0-9]+(-[a-z0-9]+)*$",
+            "maxLength": 80
+          },
+          "parentAlias": {
+            "$ref": "#/$defs/alias"
+          }
+        }
+      },
+      "minItems": 0,
+      "maxItems": 512,
+      "uniqueItems": true
+    },
+    "bindingEdges": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "from",
+          "to",
+          "relation"
+        ],
+        "properties": {
+          "from": {
+            "$ref": "#/$defs/alias"
+          },
+          "to": {
+            "$ref": "#/$defs/alias"
+          },
+          "relation": {
+            "$ref": "#/$defs/relation"
+          }
+        }
+      },
+      "minItems": 0,
+      "maxItems": 1024,
+      "uniqueItems": true
+    },
+    "credentialRefs": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "read"
+      ],
+      "properties": {
+        "read": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "ref",
+            "tokenType",
+            "accountAlias"
+          ],
+          "properties": {
+            "ref": {
+              "type": "string",
+              "description": "A broker-local reference. The provider id behind it stays in the broker.",
+              "pattern": "^cred-ref:[a-z0-9]+(-[a-z0-9]+)*$",
+              "maxLength": 80
+            },
+            "tokenType": {
+              "enum": [
+                "user",
+                "account"
+              ]
+            },
+            "accountAlias": {
+              "$ref": "#/$defs/alias"
+            }
+          }
+        },
+        "sensitive-read": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "ref",
+            "tokenType",
+            "accountAlias"
+          ],
+          "properties": {
+            "ref": {
+              "type": "string",
+              "description": "A broker-local reference. The provider id behind it stays in the broker.",
+              "pattern": "^cred-ref:[a-z0-9]+(-[a-z0-9]+)*$",
+              "maxLength": 80
+            },
+            "tokenType": {
+              "enum": [
+                "user",
+                "account"
+              ]
+            },
+            "accountAlias": {
+              "$ref": "#/$defs/alias"
+            }
+          }
+        },
+        "development": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "ref",
+            "tokenType",
+            "accountAlias"
+          ],
+          "properties": {
+            "ref": {
+              "type": "string",
+              "description": "A broker-local reference. The provider id behind it stays in the broker.",
+              "pattern": "^cred-ref:[a-z0-9]+(-[a-z0-9]+)*$",
+              "maxLength": 80
+            },
+            "tokenType": {
+              "enum": [
+                "user",
+                "account"
+              ]
+            },
+            "accountAlias": {
+              "$ref": "#/$defs/alias"
+            }
+          }
+        },
+        "production": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "ref",
+            "tokenType",
+            "accountAlias"
+          ],
+          "properties": {
+            "ref": {
+              "type": "string",
+              "description": "A broker-local reference. The provider id behind it stays in the broker.",
+              "pattern": "^cred-ref:[a-z0-9]+(-[a-z0-9]+)*$",
+              "maxLength": 80
+            },
+            "tokenType": {
+              "enum": [
+                "user",
+                "account"
+              ]
+            },
+            "accountAlias": {
+              "$ref": "#/$defs/alias"
+            }
+          }
+        },
+        "destructive": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "ref",
+            "tokenType",
+            "accountAlias"
+          ],
+          "properties": {
+            "ref": {
+              "type": "string",
+              "description": "A broker-local reference. The provider id behind it stays in the broker.",
+              "pattern": "^cred-ref:[a-z0-9]+(-[a-z0-9]+)*$",
+              "maxLength": 80
+            },
+            "tokenType": {
+              "enum": [
+                "user",
+                "account"
+              ]
+            },
+            "accountAlias": {
+              "$ref": "#/$defs/alias"
+            }
+          }
+        }
+      }
+    },
+    "allowedOps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "operation",
+          "variant",
+          "maxRisk"
+        ],
+        "properties": {
+          "operation": {
+            "$ref": "#/$defs/opName"
+          },
+          "variant": {
+            "$ref": "#/$defs/variant"
+          },
+          "maxRisk": {
+            "$ref": "#/$defs/risk"
+          }
+        }
+      },
+      "minItems": 0,
+      "maxItems": 256,
+      "uniqueItems": true
+    },
+    "budgets": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "callsPerMinute",
+        "concurrentCalls",
+        "pagesPerJob",
+        "spendMicroUsd"
+      ],
+      "properties": {
+        "callsPerMinute": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 240
+        },
+        "concurrentCalls": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16
+        },
+        "pagesPerJob": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10
+        },
+        "spendMicroUsd": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000000
+        }
+      }
+    }
+  },
+  "$defs": {
+    "alias": {
+      "type": "string",
+      "description": "A local name. Never a provider id, and never a wildcard.",
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+      "maxLength": 64
+    },
+    "time": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$"
+    },
+    "environment": {
+      "enum": [
+        "development",
+        "preview",
+        "production"
+      ]
+    },
+    "risk": {
+      "enum": [
+        "L",
+        "R",
+        "S",
+        "D",
+        "H",
+        "X"
+      ]
+    },
+    "revision": {
+      "type": "string",
+      "pattern": "^policy-[a-z0-9]+(-[a-z0-9]+)*$",
+      "maxLength": 64
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1000000
+    },
+    "kind": {
+      "enum": [
+        "account",
+        "zone",
+        "worker",
+        "worker-route",
+        "custom-domain",
+        "pages",
+        "d1",
+        "r2",
+        "kv",
+        "queue",
+        "durable-object",
+        "hyperdrive",
+        "ai",
+        "ai-gateway",
+        "vectorize",
+        "workflow",
+        "container",
+        "dns-record",
+        "ruleset",
+        "access-app",
+        "api-operation",
+        "gateway-rule"
+      ]
+    },
+    "relation": {
+      "enum": [
+        "owns",
+        "routesTo",
+        "binds",
+        "produces",
+        "consumes",
+        "deploys",
+        "dependsOn"
+      ]
+    },
+    "opName": {
+      "type": "string",
+      "pattern": "^[a-z][a-zA-Z0-9]*\\.[a-z][a-zA-Z0-9]*$",
+      "maxLength": 64
+    },
+    "variant": {
+      "type": "string",
+      "pattern": "^[a-z][a-zA-Z0-9]*$",
+      "maxLength": 64
+    }
+  }
+}
