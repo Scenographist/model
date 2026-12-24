@@ -269,7 +269,7 @@ export async function runConformance(o: SuiteOptions): Promise<Report> {
     const expected = o.expectations.operations[operation];
     // An operation without independent answers is a failure, not a gap to pass over.
     row('all', '-', 'coverage', expected ? 'tested' : 'failed', expected ? null : 'no independent expectation');
-    if (spec.provider.kind === 'local') row('all', '-', 'grant-source', 'skipped', 'no provider call');
+    if (spec.provider.kind === 'local' || (spec.provider.kind === 'journal' && spec.permissions.auth === 'none')) row('all', '-', 'grant-source', 'skipped', 'no provider call');
     else row('all', '-', 'grant-source', !spec.permissions.evidence || !spec.permissions.candidates.length ? 'failed' : spec.permissions.evidence.kind === 'provider' ? 'tested' : 'blocked', !spec.permissions.evidence || !spec.permissions.candidates.length ? 'no source for the permission' : spec.permissions.evidence.kind === 'provider' ? null : 'the permission is a proposal, not provider evidence');
     if (!expected) continue;
     const first = o.expectations.profiles[names[0] ?? ''], gap = first ? new Bench(o.make, specs, spec, expected, first).broker.blocked(operation) : null;
