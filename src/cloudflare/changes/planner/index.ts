@@ -3,6 +3,7 @@ export * from './catalogue.ts';
 export * from './diff.ts';
 export * from './effect.ts';
 export * from './kinds.ts';
+export * from './locks.ts';
 export * from './ownership.ts';
 export * from './plan.ts';
 export * from './ports.ts';

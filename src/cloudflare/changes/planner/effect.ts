@@ -174,8 +174,9 @@ const receiptOf = (plan: ChangePlan, entryRef: string, observedDigest: string | 
   afterDigest: plan.afterDigest, observedDigest, outcome, code, at: iso(clock.now()),
 });
 
+/** Null when the readback proves nothing. A field nobody understands could be the one that differs. */
 const observedDigest = (s: Snapshot, plan: ChangePlan): string | null =>
-  (s.state === 'inaccessible' || (s.state === 'absent') !== (s.value === null) || !s.complete || s.targetRef !== plan.target.ref || s.kind !== plan.target.kind || s.environment !== plan.target.environment ? null : stateDigest(s.kind, s.value));
+  (s.unknownFields.length || s.state === 'inaccessible' || (s.state === 'absent') !== (s.value === null) || !s.complete || s.targetRef !== plan.target.ref || s.kind !== plan.target.kind || s.environment !== plan.target.environment ? null : stateDigest(s.kind, s.value));
 
 const statusOf = (state: Entry['state'], code: string): EffectStatus =>
   (state === 'succeeded' ? 'ok' : state === 'failed' ? 'failed' : state === 'reconciled' ? (code === 'NOT_APPLIED' ? 'failed' : 'ok') : state === 'unknown' ? 'unknown' : 'pending');
@@ -357,4 +358,14 @@ export async function observe(entryRef: string, planInput: unknown, ports: Pick<
   if (entry.code === 'PROPAGATING' || entry.code.startsWith(ACCEPTED)) return result(late ? 'unknown' : open, late ? 'ACCEPTED_NOT_SEEN' : 'PROPAGATING');
   if (late) return settle('failed', 'NOT_APPLIED', seen);
   return result(open, open === 'pending' ? 'PROPAGATING' : 'NO_ACK');
+}
+
+/**
+ * What a repeated call does with an open entry. One that was never started may belong to
+ * a call that is still reading, so it is left alone until its plan can no longer start.
+ */
+export async function resume(entryRef: string, plan: ChangePlan, ports: Pick<EffectPorts, 'clock' | 'ledger' | 'observer'>): Promise<EffectResult> {
+  const entry = await ports.ledger.get(entryRef);
+  if (entry?.state === 'reserved' && parseTime(plan.expiry) > ports.clock.now()) return { status: 'pending', code: 'NOT_STARTED', auditId: null, entryRef, receipt: null, attempts: [] };
+  return observe(entryRef, plan, ports);
 }
