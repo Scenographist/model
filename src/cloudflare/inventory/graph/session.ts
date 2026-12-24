@@ -1,0 +1,229 @@
+// What one trusted session knows, and the frame around every tool call.
+//
+// The scope is read again for every call. If the authority changed in any way,
+// all observations are dropped and the graph is rebuilt from the declaration
+// and the new assignment, so nothing an earlier grant showed can outlive it.
+import { isoTime } from '../../../core/clock.ts';
+import { digestJson } from '../../../core/digest.ts';
+import type { JsonObject } from '../../../core/json-schema.ts';
+import { Refusal } from '../../../core/refusal.ts';
+import {
+  type Catalog, checkResult, type ErrorCode, LIMITS, operationId, resolveCall, type ResolvedCall, type Resource, type ResourceKind, type Result, type Status,
+} from '../../architecture/catalog/index.ts';
+import { collect, type Collected, type CollectorPorts, type Coverage, currentScope, type Reading, writeAudit } from './collect.ts';
+import { buildGraph, type Declaration, type Freshness, freshnessOf, type Graph, type GraphNode, nodeKey, type NodeState, type Observation } from './graph.ts';
+import { type CursorBinding, refMaker } from './handles.ts';
+import type { AssignedResource, AssignedScope } from './ports.ts';
+
+export interface InventoryItem extends Resource {
+  readonly state: NodeState;
+  readonly freshness: Freshness;
+  readonly drift: readonly string[];
+  readonly reasons: readonly string[];
+}
+
+export interface SessionOptions extends CollectorPorts {
+  readonly catalog: Catalog;
+  readonly declaration: Declaration | null;
+  /** Broker secret for refs, at least 32 bytes. */
+  readonly refKey: Uint8Array;
+  /** Source of random cursor handles. */
+  readonly random: () => string;
+  /** How long a read counts as current. */
+  readonly maxAgeMs?: number;
+  /** Provider reads that one request may start. */
+  readonly maxReads?: number;
+  /** Labels everything observed as a fixture. True until a real transport exists. */
+  readonly synthetic?: boolean;
+}
+
+/** Runs one read within what is left of the request's time and reads. */
+export type Read = <T>(reading: Reading<T>) => Promise<Collected<T>>;
+
+/** What a tool found. `failure` replaces the data. */
+export interface Answer {
+  readonly data: JsonObject;
+  /** When each thing shown was read. The result carries the oldest. */
+  readonly observedAt: readonly string[];
+  readonly warnings: readonly string[];
+  readonly next?: string;
+  readonly failure?: { readonly status: Status; readonly code: ErrorCode } | null;
+}
+export type Handler = (call: ResolvedCall, scope: AssignedScope, read: Read) => Promise<Answer>;
+
+/** A coverage reason as a warning code. */
+export const codeOf = (reason: string): string => reason.toLowerCase().replaceAll('_', '-');
+const byText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+const placeOf = (o: Observation): string => JSON.stringify([o.kind, o.account, o.zone ?? null, o.subject ?? null]);
+const authorityOf = (s: AssignedScope): string => digestJson(s);
+export const unavailable = (): Refusal => new Refusal('DENIED', 'the resource is not available');
+
+/** How to report a read that gave nothing. Null when there is something to show. */
+export function failureOf({ state, reasons }: Coverage): Answer['failure'] {
+  if (state === 'complete' || state === 'partial') return null;
+  if (reasons.includes('THROTTLED')) return { status: 'unavailable', code: 'THROTTLED' };
+  if (reasons.includes('TIMEOUT')) return { status: 'unavailable', code: 'TIMEOUT' };
+  // "denied" means that it was decided here. The provider's own refusal is a missing answer.
+  if (reasons.includes('PROVIDER_DENIED') || reasons.includes('BUDGET_SPENT')) return { status: 'unavailable', code: 'UNAVAILABLE' };
+  return state === 'unavailable' ? { status: 'failed', code: 'PROVIDER' } : { status: 'denied', code: 'DENIED' };
+}
+
+interface Known { readonly authority: string; observations: readonly Observation[]; readonly readAt: Map<ResourceKind, number>; graph: Graph | null }
+
+export class GraphSession {
+  readonly options: SessionOptions;
+  readonly maxAgeMs: number;
+  /** The public ref for a node key or any other broker-side identity. */
+  readonly refOf: (key: string) => string;
+  #known: Known | null = null;
+
+  constructor(options: SessionOptions) {
+    this.options = options;
+    this.maxAgeMs = options.maxAgeMs ?? 5 * 60_000;
+    this.refOf = refMaker(options.refKey);
+  }
+
+  /** The target that stands for this session's project and environment. */
+  projectRef(): string {
+    const { session } = this.options;
+    return this.refOf(nodeKey(session, null, null, { kind: 'project', providerId: session.project }));
+  }
+
+  #knownFor(scope: AssignedScope): Known {
+    const authority = authorityOf(scope);
+    if (this.#known?.authority !== authority) this.#known = { authority, observations: [], readAt: new Map(), graph: null };
+    return this.#known;
+  }
+
+  graph(scope: AssignedScope): Graph {
+    const k = this.#knownFor(scope);
+    return (k.graph ??= buildGraph({ scope, declaration: this.options.declaration, observations: k.observations }));
+  }
+
+  observations(scope: AssignedScope): readonly Observation[] { return this.#knownFor(scope).observations; }
+
+  /** True when a kind was read and answered a short time ago. */
+  isCurrent(scope: AssignedScope, kind: ResourceKind): boolean {
+    const last = this.#knownFor(scope).readAt.get(kind);
+    return last !== undefined && this.options.clock.now() - last <= this.maxAgeMs;
+  }
+
+  /** Adds what was read under `scope`. Throws when that authority has ended since. `kind` marks a whole kind as read. */
+  learn(scope: AssignedScope, fresh: readonly Observation[], kind?: ResourceKind): void {
+    this.check(scope);
+    const k = this.#knownFor(scope);
+    const state = new Map(fresh.map((o) => [placeOf(o), o.coverage.state]));
+    // A failed read does not erase the last good answer. That one stays, and ages.
+    k.observations = [...k.observations.filter((o) => {
+      const now = state.get(placeOf(o));
+      return now !== 'complete' && !(now !== undefined && o.coverage.state !== 'complete');
+    }), ...fresh];
+    // Only an answer is worth keeping. After a failure the next request asks again.
+    if (kind !== undefined && fresh.every((o) => o.coverage.state !== 'unavailable')) k.readAt.set(kind, this.options.clock.now());
+    k.graph = null;
+  }
+
+  /** Throws when the session no longer has exactly this scope. */
+  check(scope: AssignedScope): void {
+    const now = currentScope(this.options);
+    if (now === null || authorityOf(now) !== authorityOf(scope)) throw new Refusal('DENIED', 'the authority changed during the request');
+  }
+
+  /** The same refusal for a ref that never existed and for one that belongs to somebody else. */
+  node(graph: Graph, ref: string): GraphNode {
+    for (const n of graph.nodes.values()) if (this.refOf(n.key) === ref) return n;
+    throw unavailable();
+  }
+
+  /** The assignment behind a node, with its provider identity. For use inside the broker only. */
+  assigned(scope: AssignedScope, node: GraphNode): AssignedResource {
+    const account = new Map(scope.accounts.map((a) => [a.alias, a.accountId]));
+    const zone = new Map(scope.zones.map((z) => [z.alias, z.zoneId]));
+    const found = scope.resources.find((r) => r.kind === node.kind && nodeKey(scope, account.get(r.account)!, r.zone === undefined ? null : zone.get(r.zone)!, r) === node.key);
+    if (!found || node.reasons.includes('OWNERSHIP_CHANGED') || node.reasons.includes('PARENT_OWNERSHIP_CHANGED')) throw unavailable();
+    return found;
+  }
+
+  relations(graph: Graph): ReadonlyMap<string, ReadonlySet<string>> {
+    const out = new Map<string, Set<string>>();
+    for (const e of graph.edges) {
+      if (e.kind === 'owns' || e.state === 'absent') continue;
+      const to = out.get(e.from) ?? new Set();
+      out.set(e.from, to.add(this.refOf(e.to)));
+    }
+    return out;
+  }
+
+  present(n: GraphNode, related: ReadonlyMap<string, ReadonlySet<string>>): InventoryItem {
+    const { clock, session, synthetic = true } = this.options;
+    return {
+      ref: this.refOf(n.key), kind: n.kind, nameAlias: n.alias, environment: session.environment, ...(n.revision === null ? {} : { revision: n.revision }),
+      // Never read: the time is that of this look at the declaration and the assignment.
+      observedAt: n.observedAt ?? isoTime(clock), source: n.observedAt === null ? 'declared' : synthetic ? 'fixture' : 'observed',
+      relations: [...(related.get(n.key) ?? [])].sort(byText).slice(0, 100),
+      state: n.state, freshness: freshnessOf(n.observedAt, clock.now(), this.maxAgeMs), drift: n.drift.slice(0, 40), reasons: n.reasons.map(codeOf).slice(0, 20),
+    };
+  }
+
+  /** What a cursor of this call is bound to. Paging and the request's own id are left out. */
+  binding(call: ResolvedCall, scope: AssignedScope, graph: string, limit: number): CursorBinding {
+    const { page, requestId: _r, deadlineMs: _d, ...query } = call.input as ResolvedCall['input'] & { page?: { filter?: JsonObject } };
+    return { subject: this.options.session.subject, scope, graph, query: { ...query, filter: page?.filter ?? {}, tool: call.operation }, limit };
+  }
+
+  #reads(call: ResolvedCall): Read {
+    const { clock, maxReads = 60 } = this.options;
+    const deadline = clock.now() + (call.input.deadlineMs ?? call.spec.budget.deadlineMs);
+    let left = maxReads;
+    return (reading) => {
+      const time = Math.min(deadline - clock.now(), LIMITS.deadlineMs.max);
+      if (left-- > 0 && time >= LIMITS.deadlineMs.min) return collect(this.options, reading, time);
+      const coverage: Coverage = { state: 'unavailable', reasons: [time < LIMITS.deadlineMs.min ? 'TIMEOUT' : 'BUDGET_SPENT'], calls: 0, observedAt: isoTime(clock) };
+      return Promise.resolve({ items: [], coverage });
+    };
+  }
+
+  /** Answers a tool call. Throws a Refusal for a malformed request, or when the audit record fails. */
+  async call(tool: string, input: unknown, handlers: Readonly<Record<string, Handler>>): Promise<Result> {
+    const { catalog, clock } = this.options;
+    const started = clock.now();
+    const audit = (operation: string, outcome: string, inputDigest: string): string => writeAudit(this.options, {
+      operation, phase: outcome === 'ok' || outcome === 'partial' ? 'result' : 'denied', policyRevision: currentScope(this.options)?.policyRevision ?? null, inputDigest, outcome,
+      providerRequestIds: [], calls: 0, durationMs: clock.now() - started,
+    });
+    let call: ResolvedCall;
+    try {
+      call = resolveCall(catalog, tool, input);
+    } catch (error) {
+      // The input is not trusted enough even to be digested.
+      if (error instanceof Refusal) audit('unresolved', error.code, digestJson(null));
+      throw error;
+    }
+    const inputDigest = digestJson(call.input);
+    const base = { v: 1, requestId: call.input.requestId } as const;
+    const failed = (status: Status, code: ErrorCode, warnings: readonly string[] = []): Result => checkResult(call, {
+      ...base, status, evidenceRefs: [], observedAt: isoTime(clock), warnings, auditId: audit(call.operation, code, inputDigest),
+      error: { code, retryable: ['THROTTLED', 'TIMEOUT', 'UNAVAILABLE'].includes(code) },
+    });
+    const scope = currentScope(this.options);
+    const handler = Object.hasOwn(handlers, call.spec.tool) ? handlers[call.spec.tool] : undefined;
+    if (scope === null || !handler || !scope.allowedOps.includes(operationId(call.spec))) return failed('denied', 'DENIED');
+    try {
+      const { data, observedAt, warnings, next, failure } = await handler(call, scope, this.#reads(call));
+      // Nothing read under an authority that has ended may leave.
+      this.check(scope);
+      const codes = [...new Set(warnings)].sort(byText).slice(0, LIMITS.warnings);
+      if (failure) return failed(failure.status, failure.code, codes);
+      const status = codes.length ? 'partial' : 'ok';
+      return checkResult(call, {
+        ...base, status, data, evidenceRefs: [this.refOf(`evidence ${this.graph(scope).digest}`)],
+        // The oldest thing shown, so that the answer never looks newer than it is.
+        observedAt: [...observedAt].sort(byText)[0] ?? isoTime(clock), warnings: codes, auditId: audit(call.operation, status, inputDigest),
+        ...(next === undefined ? {} : { next }), ...(status === 'partial' ? { error: { code: 'PARTIAL', retryable: true } } : {}),
+      });
+    } catch (error) {
+      if (error instanceof Refusal && (error.code === 'DENIED' || error.code === 'STALE')) return failed('denied', error.code);
+      throw error;
+    }
+  }
+}

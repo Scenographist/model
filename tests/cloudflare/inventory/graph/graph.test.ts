@@ -44,6 +44,7 @@ test('a declaration alone proves nothing: every resource and edge is unknown', (
     assert.deepEqual([n.state, n.observedAt, n.reasons], ['unknown', null, ['NOT_READ']], r.alias);
   }
   assert.deepEqual(lines(g), EXAMPLE.expectedBeforeAnyRead);
+  assert.equal(node(g, 'scenographist-production').state, 'unassigned', 'the preview frontend names the production Worker');
   assert.equal(g.declaredRevision, DECLARED.revision);
 });
 
@@ -97,7 +98,7 @@ test('observed bindings confirm, contradict or add to the declared ones', () => 
     'api consumes generation: unknown, single-source',
     'api produces generation as GENERATION_QUEUE: absent, contradicted',
     'api produces generation-dlq as DLQ: undeclared, single-source',
-    'frontend dependsOn api as SCENOGRAPHIST_API: unknown, single-source',
+    'frontend dependsOn scenographist-production as SCENOGRAPHIST_API: unknown, single-source',
     'generation dependsOn generation-dlq as dead-letter: unknown, single-source',
   ]);
   const text = JSON.stringify([...g.nodes.values(), g.edges]);

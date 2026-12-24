@@ -1,6 +1,6 @@
 {
  "schema": "sceno.model.cf-graph-example/v1",
- "note": "The preview environment of Scenographist. Names and bindings follow wrangler.toml at the product pin. Every identity is made up. The expected edges were written by hand.",
+ "note": "The preview environment of Scenographist. Names and bindings follow wrangler.toml and cloudflare-pages/wrangler.toml at the product pin. The Pages configuration names the production Worker for every environment, so the preview frontend depends on a Worker outside this scope. Every identity is made up. The expected edges were written by hand.",
  "synthetic": true,
  "resources": [
   {
@@ -77,6 +77,11 @@
     "kind": "queue",
     "name": "scenographist-preview-generation-dlq",
     "facts": {}
+   },
+   {
+    "kind": "worker",
+    "name": "scenographist-production",
+    "facts": {}
    }
   ],
   "edges": [
@@ -88,7 +93,7 @@
     },
     "to": {
      "kind": "worker",
-     "name": "scenographist-preview"
+     "name": "scenographist-production"
     },
     "label": "SCENOGRAPHIST_API"
    },
@@ -158,7 +163,7 @@
   "api binds database as DB: unknown, single-source",
   "api consumes generation: unknown, single-source",
   "api produces generation as GENERATION_QUEUE: unknown, single-source",
-  "frontend dependsOn api as SCENOGRAPHIST_API: unknown, single-source",
+  "frontend dependsOn scenographist-production as SCENOGRAPHIST_API: unknown, single-source",
   "generation dependsOn generation-dlq as dead-letter: unknown, single-source"
  ]
 }

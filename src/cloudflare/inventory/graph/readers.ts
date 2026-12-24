@@ -5,18 +5,17 @@
 // stranger leaves a sign.
 import { sha256 } from '../../../core/digest.ts';
 import type { ResourceKind } from '../../architecture/catalog/index.ts';
-import type { Collected, Reading } from './collect.ts';
 import { SKIP } from './collect.ts';
 import { stringAt } from './fields.ts';
 import type { Observation, ObservedNode } from './graph.ts';
 import { ACCOUNT_LIST, WORKER_LIST, ZONE_CHECK, ZONE_LIST } from './operations.ts';
 import type { AssignedScope } from './ports.ts';
+import type { Read } from './session.ts';
 
 export interface ReadContext {
   /** The scope the whole reading runs under. */
   readonly scope: AssignedScope;
-  /** Runs one read within what is left of the request's time and calls. */
-  readonly read: <T>(reading: Reading<T>) => Promise<Collected<T>>;
+  readonly read: Read;
 }
 /** Reads everything of one kind that the scope holds. */
 export type Reader = (context: ReadContext) => Promise<readonly Observation[]>;

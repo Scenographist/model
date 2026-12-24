@@ -24,8 +24,8 @@ const bind = ({ subject, scope, graph, query, limit }: CursorBinding): string =>
  * Remembers places in lists. The handle is random, and the place stays here.
  * It works only for the same person, authority, data, query and page size.
  */
-export class Cursors {
-  readonly #records = new Map<string, { bound: string; after: string; expires: number }>();
+export class Cursors<T> {
+  readonly #records = new Map<string, { bound: string; after: T; expires: number }>();
   readonly #clock: Clock;
   readonly #random: () => string;
   readonly #ttlMs: number;
@@ -39,7 +39,7 @@ export class Cursors {
     this.#max = max;
   }
 
-  issue(binding: CursorBinding, after: string): string {
+  issue(binding: CursorBinding, after: T): string {
     const handle = `cur_${this.#random()}`;
     if (!/^cur_[A-Za-z0-9_-]{16,64}$/.test(handle) || this.#records.has(handle)) throw new Error('the cursor source did not give a new handle');
     // The oldest goes first. Its owner starts the list again.
@@ -49,7 +49,7 @@ export class Cursors {
   }
 
   /** Where to continue. Unknown, expired and foreign handles all give the same refusal. */
-  open(handle: string, binding: CursorBinding): string {
+  open(handle: string, binding: CursorBinding): T {
     const record = this.#records.get(handle);
     if (!record || record.bound !== bind(binding) || !(this.#clock.now() < record.expires)) throw new Refusal('STALE', 'the list cannot be continued; start again');
     return record.after;

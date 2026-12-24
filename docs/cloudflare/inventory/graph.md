@@ -14,6 +14,7 @@ Import from `src/cloudflare/inventory/graph/index.ts` only.
 | Export | For |
 | --- | --- |
 | `createInventory(options)` | The three tools for one trusted session |
+| `GraphSession` | What a session knows, and the frame around every call. Other tools share it |
 | `Reader`, `ReadContext`, `READERS` | Reading one kind of resource. Other issues add their own |
 | `collect(ports, reading)` | One read operation, page by page, with every check before the first call |
 | `buildGraph({scope, declaration, observations})` | The graph itself. Pure |
@@ -102,10 +103,15 @@ refusal. A test compares them with what the tools answer. The refusal:
 of Scenographist with made-up identities:
 
 ```text
-frontend --dependsOn--> api --binds-----> database, assets
-                        api --produces--> generation --dependsOn--> generation-dlq
-                        api --consumes--> generation
+frontend --dependsOn--> scenographist-production (unassigned)
+api --binds-----> database, assets
+api --produces--> generation --dependsOn--> generation-dlq
+api --consumes--> generation
 ```
+
+The first line is what the product configures at the pin:
+`cloudflare-pages/wrangler.toml` has no section for preview, so a preview
+frontend calls the production Worker.
 
 ## Provider calls
 
