@@ -47,7 +47,8 @@
     "gw1": "86110000-0000-4000-8000-000000000001",
     "gw2": "86110000-0000-4000-8000-000000000002",
     "trigger": "trigger-1",
-    "zone.alias": "aurora-example"
+    "zone.alias": "aurora-example",
+    "policy": "84110000-0000-4000-8000-000000000001"
    }
   },
   "aurora-preview": {
@@ -93,7 +94,8 @@
     "gw1": "86120000-0000-4000-8000-000000000001",
     "gw2": "86120000-0000-4000-8000-000000000002",
     "trigger": "trigger-1",
-    "zone.alias": "preview-aurora-example"
+    "zone.alias": "preview-aurora-example",
+    "policy": "84120000-0000-4000-8000-000000000001"
    }
   },
   "aurora-development": {
@@ -139,7 +141,8 @@
     "gw1": "86130000-0000-4000-8000-000000000001",
     "gw2": "86130000-0000-4000-8000-000000000002",
     "trigger": "trigger-1",
-    "zone.alias": "dev-aurora-example"
+    "zone.alias": "dev-aurora-example",
+    "policy": "84130000-0000-4000-8000-000000000001"
    }
   },
   "borealis-production": {
@@ -185,7 +188,8 @@
     "gw1": "86210000-0000-4000-8000-000000000001",
     "gw2": "86210000-0000-4000-8000-000000000002",
     "trigger": "trigger-1",
-    "zone.alias": "borealis-example"
+    "zone.alias": "borealis-example",
+    "policy": "84210000-0000-4000-8000-000000000001"
    }
   },
   "borealis-preview": {
@@ -231,7 +235,8 @@
     "gw1": "86220000-0000-4000-8000-000000000001",
     "gw2": "86220000-0000-4000-8000-000000000002",
     "trigger": "trigger-1",
-    "zone.alias": "preview-borealis-example"
+    "zone.alias": "preview-borealis-example",
+    "policy": "84220000-0000-4000-8000-000000000001"
    }
   },
   "borealis-development": {
@@ -277,7 +282,8 @@
     "gw1": "86230000-0000-4000-8000-000000000001",
     "gw2": "86230000-0000-4000-8000-000000000002",
     "trigger": "trigger-1",
-    "zone.alias": "dev-borealis-example"
+    "zone.alias": "dev-borealis-example",
+    "policy": "84230000-0000-4000-8000-000000000001"
    }
   }
  },
@@ -1429,7 +1435,8 @@
     "GET /accounts/{account}/workers/scripts",
     "GET /accounts/{account}/builds/workers/{worker}/builds",
     "GET /accounts/{account}/pages/projects/{pages.name}",
-    "GET /accounts/{account}/pages/projects/{pages.name}/deployments"
+    "GET /accounts/{account}/pages/projects/{pages.name}/deployments",
+    "GET /accounts/{account}/builds/builds"
    ],
    "data": {
     "state": "unknown",
@@ -1485,7 +1492,8 @@
      "calls": [
       "GET /accounts/{account}/workers/scripts/{worker.name}/deployments",
       "GET /accounts/{account}/workers/scripts",
-      "GET /accounts/{account}/builds/workers/{worker}/builds"
+      "GET /accounts/{account}/builds/workers/{worker}/builds",
+      "GET /accounts/{account}/builds/builds"
      ],
      "data": {
       "state": "unknown",
@@ -3688,14 +3696,14 @@
        {
         "at": "2026-01-01T12:00:00.000Z",
         "state": "measured",
-        "value": 0.0,
+        "value": 0,
         "numerator": 0,
         "denominator": 112
        },
        {
         "at": "2026-01-01T13:00:00.000Z",
         "state": "measured",
-        "value": 0.0,
+        "value": 0,
         "numerator": 0,
         "denominator": 113
        },
@@ -3709,21 +3717,21 @@
        {
         "at": "2026-01-01T15:00:00.000Z",
         "state": "measured",
-        "value": 0.0,
+        "value": 0,
         "numerator": 0,
         "denominator": 115
        },
        {
         "at": "2026-01-01T16:00:00.000Z",
         "state": "measured",
-        "value": 0.0,
+        "value": 0,
         "numerator": 0,
         "denominator": 116
        },
        {
         "at": "2026-01-01T17:00:00.000Z",
         "state": "measured",
-        "value": 0.0,
+        "value": 0,
         "numerator": 0,
         "denominator": 117
        }
@@ -3764,42 +3772,42 @@
        {
         "at": "2026-01-01T12:00:00.000Z",
         "state": "measured",
-        "value": 0.0,
+        "value": 0,
         "numerator": 0,
         "denominator": 10
        },
        {
         "at": "2026-01-01T13:00:00.000Z",
         "state": "measured",
-        "value": 0.0,
+        "value": 0,
         "numerator": 0,
         "denominator": 10
        },
        {
         "at": "2026-01-01T14:00:00.000Z",
         "state": "measured",
-        "value": 0.0,
+        "value": 0,
         "numerator": 0,
         "denominator": 10
        },
        {
         "at": "2026-01-01T15:00:00.000Z",
         "state": "measured",
-        "value": 0.0,
+        "value": 0,
         "numerator": 0,
         "denominator": 10
        },
        {
         "at": "2026-01-01T16:00:00.000Z",
         "state": "measured",
-        "value": 0.0,
+        "value": 0,
         "numerator": 0,
         "denominator": 10
        },
        {
         "at": "2026-01-01T17:00:00.000Z",
         "state": "measured",
-        "value": 0.0,
+        "value": 0,
         "numerator": 0,
         "denominator": 10
        }
@@ -3828,7 +3836,7 @@
       },
       "resolution": "hour",
       "total?": {
-       "value": 0.0,
+       "value": 0,
        "numerator": 0,
        "denominator": 60
       }
@@ -3909,14 +3917,14 @@
        {
         "at": "2026-01-01T12:00:00.000Z",
         "state": "measured",
-        "value": 0.0,
+        "value": 0,
         "numerator": 0,
         "denominator": 212
        },
        {
         "at": "2026-01-01T13:00:00.000Z",
         "state": "measured",
-        "value": 0.0,
+        "value": 0,
         "numerator": 0,
         "denominator": 213
        },
@@ -3930,21 +3938,21 @@
        {
         "at": "2026-01-01T15:00:00.000Z",
         "state": "measured",
-        "value": 0.0,
+        "value": 0,
         "numerator": 0,
         "denominator": 215
        },
        {
         "at": "2026-01-01T16:00:00.000Z",
         "state": "measured",
-        "value": 0.0,
+        "value": 0,
         "numerator": 0,
         "denominator": 216
        },
        {
         "at": "2026-01-01T17:00:00.000Z",
         "state": "measured",
-        "value": 0.0,
+        "value": 0,
         "numerator": 0,
         "denominator": 217
        }
@@ -3985,42 +3993,42 @@
        {
         "at": "2026-01-01T12:00:00.000Z",
         "state": "measured",
-        "value": 0.0,
+        "value": 0,
         "numerator": 0,
         "denominator": 20
        },
        {
         "at": "2026-01-01T13:00:00.000Z",
         "state": "measured",
-        "value": 0.0,
+        "value": 0,
         "numerator": 0,
         "denominator": 20
        },
        {
         "at": "2026-01-01T14:00:00.000Z",
         "state": "measured",
-        "value": 0.0,
+        "value": 0,
         "numerator": 0,
         "denominator": 20
        },
        {
         "at": "2026-01-01T15:00:00.000Z",
         "state": "measured",
-        "value": 0.0,
+        "value": 0,
         "numerator": 0,
         "denominator": 20
        },
        {
         "at": "2026-01-01T16:00:00.000Z",
         "state": "measured",
-        "value": 0.0,
+        "value": 0,
         "numerator": 0,
         "denominator": 20
        },
        {
         "at": "2026-01-01T17:00:00.000Z",
         "state": "measured",
-        "value": 0.0,
+        "value": 0,
         "numerator": 0,
         "denominator": 20
        }
@@ -4049,7 +4057,7 @@
       },
       "resolution": "hour",
       "total?": {
-       "value": 0.0,
+       "value": 0,
        "numerator": 0,
        "denominator": 120
       }
@@ -6903,7 +6911,8 @@
         "action": "execute",
         "enabled": "yes",
         "matches": "all",
-        "parent": "unknown"
+        "parent": "unknown",
+        "overrides": "none"
        },
        {
         "type": "waf-phase",
@@ -7462,7 +7471,8 @@
         "identity",
         "traffic"
        ]
-      }
+      },
+      "applies": "always"
      },
      {
       "type": "gateway-rule",
@@ -7487,7 +7497,8 @@
        "$set": [
         "traffic"
        ]
-      }
+      },
+      "applies": "always"
      }
     ]
    },
@@ -7545,7 +7556,8 @@
           "identity",
           "traffic"
          ]
-        }
+        },
+        "applies": "always"
        },
        {
         "type": "gateway-rule",
@@ -7570,7 +7582,8 @@
          "$set": [
           "traffic"
          ]
-        }
+        },
+        "applies": "always"
        }
       ]
      }
@@ -7947,6 +7960,150 @@
    "input": {},
    "calls": [],
    "data": null
+  },
+  "edge.configure/dns-create": {
+   "why": "#98: one changing call. The answer is not worked out here, since no composed broker offers the change",
+   "target": {
+    "kind": "zone",
+    "id": "{zone}"
+   },
+   "wrongTarget": {
+    "kind": "d1",
+    "id": "{d1}"
+   },
+   "input": {},
+   "writes": [
+    "POST /zones/{zone}/dns_records"
+   ],
+   "data": null
+  },
+  "edge.configure/dns-edit": {
+   "why": "#98: one changing call. The answer is not worked out here, since no composed broker offers the change",
+   "target": {
+    "kind": "dns",
+    "id": "{dns1}"
+   },
+   "wrongTarget": {
+    "kind": "d1",
+    "id": "{d1}"
+   },
+   "input": {},
+   "writes": [
+    "PATCH /zones/{zone}/dns_records/{dns1}"
+   ],
+   "data": null
+  },
+  "edge.configure/route-edit": {
+   "why": "#98: one changing call. The answer is not worked out here, since no composed broker offers the change",
+   "target": {
+    "kind": "route",
+    "id": "{route}"
+   },
+   "wrongTarget": {
+    "kind": "d1",
+    "id": "{d1}"
+   },
+   "input": {},
+   "writes": [
+    "PUT /zones/{zone}/workers/routes/{route}"
+   ],
+   "data": null
+  },
+  "edge.configure/tls-setting": {
+   "why": "#98: one changing call. The answer is not worked out here, since no composed broker offers the change",
+   "target": {
+    "kind": "zone",
+    "id": "{zone}"
+   },
+   "wrongTarget": {
+    "kind": "d1",
+    "id": "{d1}"
+   },
+   "input": {},
+   "writes": [
+    "PATCH /zones/{zone}/settings/min_tls_version"
+   ],
+   "data": null
+  },
+  "edge.configure/waf-create": {
+   "why": "#98: one changing call. The answer is not worked out here, since no composed broker offers the change",
+   "target": {
+    "kind": "ruleset",
+    "id": "{ruleset}"
+   },
+   "wrongTarget": {
+    "kind": "d1",
+    "id": "{d1}"
+   },
+   "input": {},
+   "writes": [
+    "POST /zones/{zone}/rulesets/{ruleset}/rules"
+   ],
+   "data": null
+  },
+  "edge.configure/waf-edit": {
+   "why": "#98: one changing call. The answer is not worked out here, since no composed broker offers the change",
+   "target": {
+    "kind": "ruleset",
+    "id": "{ruleset}"
+   },
+   "wrongTarget": {
+    "kind": "d1",
+    "id": "{d1}"
+   },
+   "input": {},
+   "writes": [
+    "PATCH /zones/{zone}/rulesets/{ruleset}/rules/waf-1"
+   ],
+   "data": null
+  },
+  "edge.configure/access-policy": {
+   "why": "#98: one changing call. The answer is not worked out here, since no composed broker offers the change",
+   "target": {
+    "kind": "account",
+    "id": "{account}"
+   },
+   "wrongTarget": {
+    "kind": "d1",
+    "id": "{d1}"
+   },
+   "input": {},
+   "writes": [
+    "PUT /accounts/{account}/access/policies/{policy}"
+   ],
+   "data": null
+  },
+  "edge.configure/worker-settings": {
+   "why": "#98: one changing call. The answer is not worked out here, since no composed broker offers the change",
+   "target": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "wrongTarget": {
+    "kind": "d1",
+    "id": "{d1}"
+   },
+   "input": {},
+   "writes": [
+    "PATCH /accounts/{account}/workers/scripts/{worker.name}/settings"
+   ],
+   "data": null
+  },
+  "edge.configure/worker-secret": {
+   "why": "#98: one changing call. The answer is not worked out here, since no composed broker offers the change",
+   "target": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "wrongTarget": {
+    "kind": "d1",
+    "id": "{d1}"
+   },
+   "input": {},
+   "writes": [
+    "PUT /accounts/{account}/workers/scripts/{worker.name}/secrets"
+   ],
+   "data": null
   }
  },
  "internal": {
@@ -8007,6 +8164,7 @@
   "worker.read-deployments/default": "GET /accounts/{}/workers/scripts/{}/deployments",
   "worker.read-versions/default": "GET /accounts/{}/workers/scripts/{}/versions",
   "worker.read-source/default": "GET /accounts/{}/workers/scripts/{}/content/v2",
-  "worker.read-pages-deployments/default": "GET /accounts/{}/pages/projects/{}/deployments"
+  "worker.read-pages-deployments/default": "GET /accounts/{}/pages/projects/{}/deployments",
+  "worker.read-version-builds/default": "GET /accounts/{}/builds/builds"
  }
 }

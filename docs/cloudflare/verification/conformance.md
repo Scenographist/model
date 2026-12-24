@@ -40,11 +40,22 @@ The simulator knows only its own credentials. So the identity composition asks t
 
 ## State changes
 
-`expectations.writes.json` says what each of the eight changes of #97 must send, and what the provider must have afterwards. `writes.ts` runs the real planner (#89) and the real adapter (#97) on the simulator, with 21 checks:
-exact request and end state; one effect when asked again or twice at once; no approval, or one by a model, by the one who asks, for something else, or expired; a state that changed since the plan; 403, 429, 502, no permission, no credential; no answer before or after the effect, an unreadable answer, a late view; a production target; and dead letters in a circle.
+`expectations.writes.json` says what each of the eight changes of #97 and the nine of #98 must send, and what the provider must have afterwards. `writes.ts` runs the real planner (#89) and the real adapters (#97, #98) on the simulator, with 22 checks:
+exact request and end state; one effect when asked again or twice at once; no approval, or one by a model, by the one who asks, for something else, or expired; a state that changed since the plan; 403, 429, 502, no permission, no credential; no answer before or after the effect, an unreadable answer, a late view; a production target; dead letters in a circle; and a write that lands late, over a newer change.
 Whatever came back the first time, the same plan never writes again. An unknown end is reported as unknown.
 
-Approvals and the ledger are the planner's own stand-ins here, not #83 and #84. That is why these variants still count as blocked in the table of reading tools.
+One failure is known and listed under `writes` in `known-failures.json`: after a lost answer, the planner may settle too early, let a newer change run, and then the old write lands on top (#89, reported). It happens for three changes of #97 and five of #98, among them Access policies, DNS records and the TLS version.
+
+Approvals and the ledger are the planner's own stand-ins here, not #83 and #84. For #98 the handle of a secret is swapped for a made-up value, as the broker would do, and what resolvers answer is made up as well. That is why these variants still count as blocked in the table of reading tools.
+
+## Releases
+
+`releases.ts` runs whole development releases of #96, from the checked package to the healthy deployment, with 25 checks:
+exact upload and deployment; nothing serves before the second approval; five kinds of wrong approval at both steps; a release or an upload by someone else in between; an unhealthy or old version; a production target; no credential; and eight faults for the upload and for the traffic step, up to a call that takes effect ten minutes late.
+With a willing approver and an hour of time, each step takes effect at most once, and "done" is only said when the approved version has all the traffic.
+
+The code of #96 expects that the `etag` of a version is the digest that this project computes. Cloudflare does not publish what it is. When it is something else, the release is refused before anything is sent (tested). So **no release can run on a real account until that is known**.
+Health answers, approvals and ledger are stand-ins. The route through Workers Builds is not covered.
 
 ## Receipts
 
@@ -77,7 +88,7 @@ Outcomes are `tested`, `blocked`, `skipped` (does not apply) and `failed`. The v
 
 ## Observed
 
-Blocked is not passed. In run 6 those are 36 for each profile: the planner's 12 variants, 3 release writes, 8 state changes, 2 posture tools, and permissions whose source is only a proposal.
+Blocked is not passed. In run 7 those are 54 for each profile: the planner's 12 variants, 3 release writes, 8 state changes, 9 edge changes, 2 posture tools, and permissions whose source is only a proposal.
 
 | Run | Result |
 |---|---|
@@ -85,8 +96,10 @@ Blocked is not passed. In run 6 those are 36 for each profile: the planner's 12 
 | Reading tools of integration run 3, stand-in | 3338 tested, 474 failed, 18 blocked. All causes were reported to their owners |
 | Run 5 | Stand-in: 4696 tested, 84 failed, 204 blocked. Identity: 4684 tested, 96 failed, 204 blocked |
 | Run 6, 25 branches (policy da1a4f2, audit 10c70e6, controls 99eb494, graph 69ecc32 and 21 more) | Stand-in and identity: 4792 tested each, 0 failed, 216 blocked, 3134 not applicable |
+| Run 7, 26 branches (receipt `2026-12-24-7.json`) | Stand-in and identity: 4858 tested each, 0 failed, 324 blocked, 3134 not applicable |
 | The same with one defect, for 29 defects | The suite fails each time, on the check named in the test |
-| State changes, 161 cases with the code of run 6 | 161 passed, and 13 planted defects were each found. The first run showed that the simulator ignored the storage class of a new bucket (#74, fixed) |
+| State and edge changes, 350 cases with the code of run 7 | 342 passed, 8 failed (the late write described above), and 20 planted defects were each found. The first run showed that the simulator ignored the storage class of a new bucket (#74, fixed) |
+| Releases, 25 checks with the code of run 7 | 25 passed, and 10 planted defects were each found |
 
 A success: `worker.inspect/settings` sends one call and shows five bindings as handles, without the text binding.
 A refusal: the same request with borealis's handle is denied like an unknown handle, with no call.
@@ -108,7 +121,7 @@ Pass `profiles: ['aurora-production']` and `checks: ['pagination']`. The detail 
 - The reference broker in the tests exists to test this suite. It is not the connector.
 - `errors.json` allows two codes where #62 leaves room for two readings. Tighten it when #82 has decided.
 - Rows about versions, builds, deployments and routes name no project, so no adapter could notice another project's row in them. `provider-mixup` is skipped there, with that reason.
-- The identity composition covers reads. The state changes run with stand-ins for approvals and ledger. Releases (#96), edge changes (#98) and the planner's own tools (#89) are not covered here.
+- The identity composition covers reads. The state changes run with stand-ins for approvals and ledger. The planner's own tools (#89) are not covered here.
 - Optional services are only checked while disabled. The simulator has none of them.
 - Not covered: planners' content, and a real process boundary.
 - Ownership of the expectations is with one session so far. They need an independent review.
