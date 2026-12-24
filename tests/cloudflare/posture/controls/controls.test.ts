@@ -210,9 +210,10 @@ test('gateway: rules in order of precedence, conditions by kind only', async () 
   const end = (expires_at: unknown) => ({ expiration: { expires_at } });
   for (const [more, said] of [
     [{}, 'always'], [{ deleted_at: null, expiration: null, schedule: null }, 'always'], [{ deleted_at: '2025-12-01T00:00:00Z' }, 'ended'], [end('2025-12-31T00:00:00Z'), 'ended'], [end('2099-01-01T00:00:00Z'), 'until-its-end'], [{ schedule: { mon: '08:00-12:30' } }, 'scheduled'],
+    [{ expiration: { expires_at: '2099-01-01T00:00:00Z', expired: true } }, 'ended'], [{ expiration: { expires_at: '2099-01-01T00:00:00Z', expired: false } }, 'until-its-end'],
     [{ schedule: { mon: '08:00-12:30' }, ...end('2099-01-01T00:00:00Z') }, 'until-its-end'],
   ] as const) assert.equal(await applies(more), `gateway-rule observed ${said}`, JSON.stringify(more));
-  for (const bad of [end('soon'), end(null), { expiration: 'never' }]) assert.equal(await applies(bad), 'gateway-rule unknown rule-not-readable unknown', JSON.stringify(bad));
+  for (const bad of [end('soon'), end(null), { expiration: 'never' }, { expiration: { expires_at: '2099-01-01T00:00:00Z', expired: 'no' } }]) assert.equal(await applies(bad), 'gateway-rule unknown rule-not-readable unknown', JSON.stringify(bad));
   assert.deepEqual(await gateway(rule(ID.malware, { precedence: -1 }), rule(ID.office, {})), ['gateway-rule observed office 1', 'gateway-rule unknown malformed-item malware -']);
 });
 

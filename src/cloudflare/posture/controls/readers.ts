@@ -151,18 +151,18 @@ export const readApiOperations = (read: Read, on: On, held: ReadonlySet<string>)
   return verb === undefined ? null : { id, verb, ...defined({ changedAt: timeAt(item, 'last_updated') }) } as ApiOperation;
 });
 
-export interface GatewayRule { /** When it stops, in milliseconds. Null when it has no end. */ readonly endsAt: number | null; readonly deleted: boolean; readonly scheduled: boolean; readonly id: string; readonly precedence: number; readonly action: string; readonly enabled: Tri; readonly filters: readonly string[]; readonly conditions: readonly string[]; readonly readable: boolean }
+export interface GatewayRule { /** When it stops, in milliseconds. Null when it has no end. */ readonly endsAt: number | null; /** Deleted, or expired by the provider's own word. */ readonly over: boolean; readonly scheduled: boolean; readonly id: string; readonly precedence: number; readonly action: string; readonly enabled: Tri; readonly filters: readonly string[]; readonly conditions: readonly string[]; readonly readable: boolean }
 export const readGatewayRules = (read: Read, on: On, held: ReadonlySet<string>): Promise<Collected<GatewayRule>> => assigned(read, GATEWAY_RULES, { account: on.account }, held, 'id', (item, id) => {
   const precedence = countAt(item, 'precedence'), action = wordAt(item, 'action', GATEWAY_ACTIONS);
   if (precedence === undefined || action === undefined || !isPlainObject(item)) return null;
   const filters = item['filters'];
   const fields = [['traffic', 'traffic'], ['identity', 'identity'], ['device_posture', 'device-posture']] as const;
   const expiration = has(item, 'expiration') ? item['expiration'] : null, until = timeAt(expiration, 'expires_at');
-  const ends = expiration === null || (isPlainObject(expiration) && until !== undefined);
+  const ends = expiration === null || (isPlainObject(expiration) && until !== undefined && (!has(expiration, 'expired') || typeof expiration['expired'] === 'boolean'));
   // Only whether there is a condition. A missing `traffic` is not the same as an empty one.
   const plain = typeof item['traffic'] === 'string' && fields.every(([key]) => !has(item, key) || typeof item[key] === 'string');
   return {
-    endsAt: until === undefined ? null : Date.parse(until), deleted: has(item, 'deleted_at'), scheduled: has(item, 'schedule'),
+    endsAt: until === undefined ? null : Date.parse(until), over: has(item, 'deleted_at') || (isPlainObject(expiration) && expiration['expired'] === true), scheduled: has(item, 'schedule'),
     id, precedence, action, enabled: tri(boolAt(item, 'enabled')), filters: Array.isArray(filters) ? [...new Set(filters.map((f) => ((GATEWAY_FILTERS as readonly unknown[]).includes(f) ? (f as string) : 'other')))].sort() : [],
     conditions: fields.flatMap(([key, name]) => (typeof item[key] === 'string' && item[key].trim() !== '' ? [name] : [])), readable: plain && ends && Array.isArray(filters),
   };
