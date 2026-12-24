@@ -26,13 +26,15 @@ queued → reserved → sent → verifying → done | failed | unknown
 
 ## Handles
 
-A handle belongs to a project, an environment, an agent and a credential generation. Every read needs a live session and a fresh policy decision on the target of the job. A handle of someone else, an unknown one, an expired one and a revoked one get the same answer. The `target` of the call must be the target of the job. After a reconnect the same agent continues with its handle, and the job uses the new session at dispatch. The policy revision stays the one of the submission.
+A handle belongs to a project, an environment and an agent. It survives a new credential of the same agent, but a job that waits under an old credential is not sent under a new one. Every read needs a live session and a fresh policy decision on the target of the job. A handle of someone else, an unknown one, an expired one and a revoked one get the same answer. The `target` of the call must be the target of the job. After a reconnect the same agent continues with its handle, and the job uses the new session at dispatch. The policy revision stays the one of the submission.
 
-Sending the same `requestId` with the same input returns the same job. When that job ended before a restart or was forgotten, the answer is `STALE` with `already-finished`, and nothing is sent. Other input under that id is refused.
+Sending the same `requestId` with the same input returns the same job. When that job ended before a restart or was forgotten, the answer is `STALE` with `already-submitted`, and nothing is sent. This also happens when the ledger stored the job but its answer was lost. Other input under that id is refused.
+
+A plan is carried out once, whatever the request id. Only a job that sent nothing gives its plan back.
 
 ## Before a job is sent
 
-The worker needs a valid lease, a live session, an unchanged policy revision, a new policy decision, a stored audit record and a stored intent, in this order. Lease, session and policy are checked again after the last wait. If one is missing, the job ends as `cancelled-before-send` and the reason is in its warnings.
+The worker needs a valid lease, a live session, an unchanged policy revision, a new policy decision, a stored audit record and a stored intent, in this order. After the last write, lease and session are checked and policy is asked again, because a stop may leave the revision unchanged. Nothing waits between that answer and the request. If one is missing, the job ends as `cancelled-before-send` and the reason is in its warnings.
 
 ## Leases and recovery
 
@@ -67,6 +69,7 @@ The handle of another project:
 | Queue full | `THROTTLED` | `queue-full` |
 | Another change to this target is running | `STALE` | `target-busy` |
 | An earlier change to this target is unresolved | `STALE` | `target-unresolved` |
+| The plan was already carried out or tried | `STALE` | `plan-already-used` |
 | Request id used with other input | `INVALID` | `input-request-id-reused` |
 | The intent cannot be stored | `UNAVAILABLE` | `ledger-unavailable` |
 
@@ -91,6 +94,7 @@ Before anyone switches it on, these are needed:
 
 ## Limits
 
+- Two changes to one target are told apart by the handle. The host must give a resource one handle only.
 - One process owns the jobs. Several processes would need leases inside the ledger.
 - The input of a job lives in memory only. A restart ends jobs that were not sent; the agent must ask again.
 - `applied` is as good as the readback of the adapter. An adapter must recognise its own change, not just the wanted value.
