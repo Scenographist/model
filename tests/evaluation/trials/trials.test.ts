@@ -88,6 +88,25 @@ test('thresholds and plans cannot move after registration', () => {
   assert.deepEqual(codes(validateCampaign({ ...c, execution: 'hosted' })), ['hosted-not-approved']);
 });
 
+test('an intervention limit needs somebody other than the campaign to set it', () => {
+  const s = setup(), c = s.input.campaign;
+  assert.ok(codes(validateCampaign({ ...c, limitApproval: null })).includes('limit-not-approved'));
+  assert.deepEqual(refused(reregister(s.input, { ...c, limitApproval: { by: 'mock-producer', reference: sha256('x') } })), ['limit-not-approved']);
+});
+
+test('variants of one question are not separate trials', () => {
+  const reg = privateTasks(20, ['routine']), text = reg.prompts.get('routine-1')!;
+  const same = { ...reg, prompts: new Map([...reg.prompts.keys()].map((id, i) => [id, `${text} number ${i}`])), tasks: reg.tasks.map((t, i) => ({ ...t, promptDigest: sha256(`${text} number ${i}`) })) };
+  const r = reportTrials(setup({ reg: same, second: true }).input);
+  assert.ok(codes(row(r.candidates[0]!, 'routine').reasons).includes('repeated-task'));
+  assert.ok(r.comparisons.every((x) => x.verdict === 'blocked'));
+});
+
+test('incomplete input refuses the report instead of throwing', () => {
+  const s = setup(), c = s.input.campaign;
+  for (const x of [null, {}, { ...s.input, runs: [null] }, { ...s.input, runs: [{ runId: 'x' }] }, { ...s.input, campaign: null }, { ...s.input, campaign: { ...c, policy: null } }, { ...s.input, campaign: { ...c, candidates: [{ id: 'one', kind: 'vision', plan: { model: { digest: sha256('m') } } }] } }]) assert.equal(reportTrials(x as unknown as TrialInput).status, 'refused');
+});
+
 test('candidates must share everything but the model', () => {
   const s = setup({ second: true }), c = s.input.campaign, [a, b] = c.candidates as [typeof c.candidates[0], typeof c.candidates[0]];
   assert.deepEqual(validateCampaign(c), []);

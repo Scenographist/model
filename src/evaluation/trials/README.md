@@ -13,10 +13,11 @@ Scores several local candidates on the same private tasks. Nothing real has been
 ## Rules
 
 - **Thresholds** are the product's. A campaign may be stricter, never looser, and is registered by digest before the first run.
+- **Variants of one task are not separate trials.** A run that holds any is blocked.
 - **Classes are never pooled.** There is no overall pass rate. A failed security or provenance task is listed by itself.
 - **Every started run is reported.** If a candidate ran twice, its weakest run counts.
 - **Only the model may differ** between candidates, and only the arm within one candidate.
-- **Interventions** are counted by someone other than the producer. The product has set no limit, so every class stays blocked until the owner does.
+- **Interventions** are counted by someone other than the producer. The product has set no limit, so every class stays blocked until the owner does. A campaign with a limit must say who set it. The code checks that it was not the producer, and cannot check that it was the owner.
 - **A comparison names a higher side** only with at least 20 tasks, lower bounds at least 0.02 apart and a 95% interval that excludes zero. Its p-value is not corrected for the number of comparisons.
 
 `thresholds-met` is not a qualification. `notAssessed` lists what the product also needs.

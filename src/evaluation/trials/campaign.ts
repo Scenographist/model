@@ -42,6 +42,8 @@ export interface Campaign {
   /** Hosted models are not allowed here. The field exists so that a hosted run cannot be passed off as a local one. */
   execution: 'local' | 'hosted';
   policy: Policy;
+  /** Who set `maxInterventionRate`, and the digest of the record that says so. null while the limit is null. */
+  limitApproval: { by: string; reference: string } | null;
   candidates: Candidate[];
 }
 export const campaignDigest = (c: Campaign): string => digest(c);
@@ -59,26 +61,31 @@ export function validatePolicy(p: unknown): Problem[] {
   return e;
 }
 
+const PLAN_KEYS = ['schema', 'id', 'split', 'tasksDigest', 'splitsDigest', 'startSha', 'model', 'runtime', 'promptProfile', 'seed', 'taskOrder', 'attempts', 'corpusDigest', 'arms'];
+
 export function validateCampaign(v: unknown): Problem[] {
-  const e = closed(v, ['schema', 'id', 'execution', 'policy', 'candidates'], 'campaign');
+  const e = closed(v, ['schema', 'id', 'execution', 'policy', 'limitApproval', 'candidates'], 'campaign');
   if (e.length || !isRecord(v)) return e;
   const c = v as unknown as Campaign;
   if (c.schema !== CAMPAIGN_SCHEMA) e.push(problem('schema', 'campaign.schema'));
   if (!matches(c.id, ID)) e.push(problem('id', 'campaign.id'));
   if (c.execution !== 'local') e.push(problem('hosted-not-approved', 'campaign.execution', 'hosted comparison needs a separate approval and public synthetic input'));
   e.push(...validatePolicy(c.policy));
+  const a = c.limitApproval;
+  if (a !== null && (closed(a, ['by', 'reference'], 'campaign.limitApproval').length || !matches(a.by, ID) || !matches(a.reference, HEX64))) e.push(problem('limit-approval', 'campaign.limitApproval'));
+  else if (c.policy?.maxInterventionRate !== null && a === null) e.push(problem('limit-not-approved', 'campaign.policy.maxInterventionRate', 'the owner sets this number, not the author of the campaign'));
   if (!Array.isArray(c.candidates) || !c.candidates.length) return [...e, problem('no-candidates', 'campaign.candidates')];
   c.candidates.forEach((x, i) => {
     const at = `campaign.candidates[${i}]`, shape = closed(x, ['id', 'kind', 'plan'], at);
     e.push(...shape);
     if (shape.length) return;
-    if (!matches(x.id, ID) || !oneOf(x.kind, CANDIDATE_KINDS) || !isRecord(x.plan)) e.push(problem('candidate', at));
+    if (!matches(x.id, ID) || !oneOf(x.kind, CANDIDATE_KINDS) || closed(x.plan, PLAN_KEYS, `${at}.plan`).length || !Array.isArray(x.plan.arms) || !x.plan.arms.length) e.push(problem('candidate', at));
     else if (!matches(x.plan.model?.digest, HEX64)) e.push(problem('model', at));
   });
   if (e.length) return e;
   if (new Set(c.candidates.map((x) => x.id)).size !== c.candidates.length) e.push(problem('duplicate-id', 'campaign.candidates'));
   const first = c.candidates[0]!.plan;
   // Only the model may differ. The plan digest covers the rest, so nothing can move later.
-  for (const x of c.candidates.slice(1)) for (const k of ['split', 'tasksDigest', 'startSha', 'runtime', 'promptProfile', 'seed', 'taskOrder', 'attempts', 'corpusDigest', 'arms'] as const) if (canonical(x.plan[k]) !== canonical(first[k])) e.push(problem('unequal-conditions', `campaign.${x.id}.${k}`, `differs from ${c.candidates[0]!.id}`));
+  for (const x of c.candidates.slice(1)) for (const k of ['split', 'tasksDigest', 'splitsDigest', 'startSha', 'runtime', 'promptProfile', 'seed', 'taskOrder', 'attempts', 'corpusDigest', 'arms'] as const) if (canonical(x.plan[k]) !== canonical(first[k])) e.push(problem('unequal-conditions', `campaign.${x.id}.${k}`, `differs from ${c.candidates[0]!.id}`));
   return e;
 }
