@@ -98,6 +98,8 @@ function checkEnums(o: OperationSpec, fail: Fail): void {
   }
 }
 
+/** Examples of what a transform gives. A name, a word or a copied value depends on the provider, so those are not checked. */
+const MADE: Readonly<Record<string, readonly unknown[]>> = { ref: ['ref_0000000000000000', ['ref_0000000000000000']], digest: ['0'.repeat(64)], time: ['2026-01-01T00:00:00.000Z'] };
 function checkProjection(o: OperationSpec, fail: Fail): void {
   const { collection, fields, supplied, beside } = o.projection;
   const data = dataOf(o);
@@ -111,6 +113,11 @@ function checkProjection(o: OperationSpec, fail: Fail): void {
   } else if (beside.length) fail('PROJECTION', 'only a list has fields beside it');
   const named = [...fields.map((f) => f.to), ...supplied];
   if (new Set(named).size !== named.length || !same([...named].sort(), Object.keys(properties(item)).sort())) fail('PROJECTION', 'fields and supplied must name every output field exactly once');
+  // What the transport makes of a provider value has to fit the field, or every real answer would fail.
+  for (const f of fields) {
+    const field = property(item, f.to), made = MADE[f.transform];
+    if (field && made && !made.some((v) => validate(field, v).valid)) fail('PROJECTION', `${f.to} cannot hold what \`${f.transform}\` makes`);
+  }
   const sends = o.provider.kind === 'rest' || o.provider.kind === 'graphql';
   if (!sends && fields.length) fail('PROJECTION', 'there are no provider fields without a provider call');
   if (o.paging && !(sends ? fields.some((f) => f.from === o.paging!.stableId) : supplied.includes(o.paging.stableId.slice(1)))) fail('PROJECTION', 'the stable id must be one of the fields of an item');
@@ -152,6 +159,7 @@ function specProblems(o: OperationSpec): string[] {
   const page = property(o.inputSchema, 'page');
   if (o.paging ? !(page && same(page, pageSchema(properties(property(page, 'filter'))))) : page) fail('BASE_FIELDS', '`page` must be the shared one, on lists only');
   const window = property(o.inputSchema, 'window');
+  if (o.windowHours !== null && o.windowHours > LIMITS.windowHours && o.provider.kind !== 'local') fail('WINDOW', `a call has a window of at most ${LIMITS.windowHours} h`);
   if (o.windowHours !== null ? !(window && same(window, WINDOW) && required(o.inputSchema).includes('window')) : window) fail('BASE_FIELDS', '`window` must be the shared one, where windowHours is set');
   const data = dataOf(o);
   if (!data || !same(o.outputSchema, outputSchema(data, o.paging !== null))) fail('BASE_FIELDS', 'the result differs from the shared one');
@@ -172,6 +180,7 @@ function specProblems(o: OperationSpec): string[] {
     if (o.approval[e] !== APPROVAL_FOR[o.risk[e]]) fail('APPROVAL', `${e} needs ${APPROVAL_FOR[o.risk[e]]} for ${o.risk[e]}`);
   }
   if (!mayRetry(o) && (o.retries.max || o.retries.on.length)) fail('RETRIES', 'only a read that sends something may be sent again');
+  if (o.retries.max && o.budget.calls < 1 + o.retries.max) fail('RETRIES', 'the budget has fewer calls than one request and its retries');
   if (o.effect !== 'read' && o.paging) fail('PAGING', 'only a read has pages');
   if (o.paging && o.paging.sizeParam !== null && (o.paging.codec === 'single' || o.provider.kind !== 'rest')) fail('PAGING', 'only a paged REST call has a size parameter');
   if (o.paging && o.paging.codec !== 'single' && o.provider.kind === 'graphql') fail('PAGING', 'a GraphQL document has no provider pages, so its codec is single');
