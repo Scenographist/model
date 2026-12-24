@@ -139,7 +139,9 @@ must project a `digest` or a `ref`.
 ## Not proven here
 
 Paging, headers and errors follow the type files of `cloudflare` 5.2.0 and the
-simulator. No real answer was seen. `page_token` for Workers Builds is a guess,
-as the simulator says. A contract check (#103) has to confirm all of it.
+simulator. No real answer was seen, and a contract check (#103) has to confirm all of it.
+Cloudflare's public OpenAPI description, as read for the simulator, has no route
+that pages by token. Workers Builds uses page numbers there. The `page_token`
+codec is ready for one, and only a scripted provider tests it.
 
 To undo this change, revert its commits. Nothing outside the owned paths uses it.

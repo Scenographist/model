@@ -1,7 +1,7 @@
 /**
  * Made-up traffic, from closed formulas, so that totals can be checked by hand.
  * For hour h of the day (0 to 23), project number p (aurora 1, borealis 2):
- *   production requests = 100·p + h        preview requests = 10·p
+ *   production requests = 100·p + h     preview requests = 10·p     development requests = 0
  *   errors = 0, except in hour 14 of production, where 1 in 4 requests fails
  */
 import type { Environment, Json, Resource, Tenant } from './contract.ts';
@@ -9,7 +9,7 @@ import { INJECTION, canary } from './world.ts';
 
 export const DAY_START = Date.parse('2026-01-01T00:00:00Z');
 const HOUR = 3_600_000;
-export const requestsAt = (t: Tenant, e: Environment, h: number) => { const p = t === 'aurora' ? 1 : 2; return e === 'production' ? 100 * p + h : 10 * p; };
+export const requestsAt = (t: Tenant, e: Environment, h: number) => { const p = t === 'aurora' ? 1 : 2; return e === 'production' ? 100 * p + h : e === 'preview' ? 10 * p : 0; };
 export const errorsAt = (t: Tenant, e: Environment, h: number) => (e === 'production' && h === 14 ? Math.floor(requestsAt(t, e, h) / 4) : 0);
 /** Dataset, the resource kind that its rows are about, and the dimension that names it. */
 const DATASETS: Readonly<Record<string, { kind: string; dimension: string; scope: 'accounts' | 'zones'; row: (r: Resource, h: number) => Record<string, Json> }>> = {
