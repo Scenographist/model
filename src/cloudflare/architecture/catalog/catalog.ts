@@ -85,6 +85,19 @@ function checkProvider(o: OperationSpec, fail: Fail): void {
   if (o.effect === 'read' ? p.method !== 'GET' && !isPostRead(p) : p.method === 'GET') fail('EFFECT', `a ${p.method} on this route is not a ${o.effect}`);
 }
 
+/** A value that the caller chooses may reach the provider only from a closed list of plain words. */
+function checkEnums(o: OperationSpec, fail: Fail): void {
+  const p = o.provider;
+  const from = p.kind === 'graphql' ? Object.values(p.variables) : p.kind === 'rest' ? [...Object.values(p.query).flatMap((q) => ('from' in q ? [q.from] : [])), ...Object.values(p.body?.values ?? {})] : [];
+  for (const f of from) {
+    if (!f.startsWith('request.')) continue;
+    if (f.startsWith('request.window.')) { if (o.windowHours === null) fail('QUERY_PARAMETERS', 'a window value needs windowHours'); continue; }
+    const name = f.slice('request.enum.'.length), s = property(o.inputSchema, name);
+    const values = s && ('const' in s ? [s['const']] : s['enum']);
+    if (!Array.isArray(values) || !required(o.inputSchema).includes(name) || !values.every((v) => typeof v === 'string' && /^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/.test(v))) fail('QUERY_PARAMETERS', `${name} must be a required field with a closed list of plain words`);
+  }
+}
+
 function checkProjection(o: OperationSpec, fail: Fail): void {
   const { collection, fields, supplied, beside } = o.projection;
   const data = dataOf(o);
@@ -145,10 +158,12 @@ function specProblems(o: OperationSpec): string[] {
   if (o.discriminator === null ? o.variant !== 'default' : !(same(property(o.inputSchema, o.discriminator) ?? null, { const: o.variant }) && required(o.inputSchema).includes(o.discriminator))) fail('VARIANT', 'the discriminator must be a required constant equal to the variant');
 
   checkProvider(o, fail);
+  checkEnums(o, fail);
   checkProjection(o, fail);
 
   const sends = o.provider.kind === 'rest' || o.provider.kind === 'graphql';
   if (o.provider.kind === 'local' ? (o.effect === 'none') !== !o.uses.length : o.effect === 'none') fail('EFFECT', 'only a local operation that uses nothing has no effect');
+  if (o.provider.kind === 'journal' && !same(o.scope.targets, ['job'])) fail('SCOPE', 'the journal holds jobs and nothing else');
   if (o.provider.kind !== 'local' && o.uses.length) fail('USES', 'only a local operation puts others together');
   if (sends ? o.permissions.auth === 'none' || !o.permissions.candidates.length : o.permissions.auth !== 'none' || o.permissions.candidates.length > 0) fail('PERMISSIONS', 'a provider call needs a token type and candidate permission groups, and nothing else has them');
   if (sends && o.feature.state === 'offline' && o.permissions.evidence === null) fail('PERMISSION_EVIDENCE_MISSING', 'say where the permission groups were read, or disable the operation');
@@ -277,8 +292,8 @@ export function compileCatalog(given: readonly Fragment[], options: CompileOptio
     const lowered: string[] = [];
     for (const [id, o] of all) {
       const own = records.filter((r) => r.operation === id);
-      if (own.some((r) => r.digest === operationDigest(o) && same(r.risk, o.risk))) continue;
-      reason.set(id, 'needs-review');
+      if (!own.some((r) => r.digest === operationDigest(o) && same(r.risk, o.risk))) reason.set(id, 'needs-review');
+      // Any older record that asks for more still counts, wherever it is.
       if (own.some((r) => ENVIRONMENTS.some((e) => riskRank(o.risk[e]) < riskRank(r.risk[e])))) lowered.push(`${id}: the risk is lower than the reviewed one`);
     }
     if (lowered.length) throw new Refusal('RISK_DOWNGRADE', lowered);

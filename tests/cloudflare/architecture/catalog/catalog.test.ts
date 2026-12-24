@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { canonicalJson, validate } from '../../../../src/core/json-schema.ts';
 import { Refusal } from '../../../../src/core/refusal.ts';
-import { catalogFiles, checkResult, compileCatalog as compile, type CompileOptions, diffOperations, type Fragment, isCatalog, loadFragments, loadReviewed, operation, operationId, type OperationSpec, pair, request, resolveCall, reviewedAs } from '../../../../src/cloudflare/architecture/catalog/index.ts';
+import { catalogFiles, checkResult, compileCatalog as compile, type CompileOptions, diffOperations, type Fragment, isCatalog, loadFragments, loadReviewed, operation, operationId, type OperationSpec, pair, request, resolveCall, reviewedAs, riskFloor } from '../../../../src/cloudflare/architecture/catalog/index.ts';
 import { staleFiles } from '../../../../src/cloudflare/architecture/catalog/generate.ts';
 
 const seeds = await loadFragments({ seedsOnly: true });
@@ -81,6 +84,7 @@ test('a result must fit the operation, the request and the declared errors', () 
   bad({ ...ok.result, status: 'unknown', data: undefined });
   bad({ ...ok.result, data: { items: [{ ...ok.result.data.items[0], nameAlias: '0123456789abcdef0123456789abcdef' }] } });
   bad({ ...ok.result, data: () => 'canary' });
+  checkResult(call, { ...ok.result, evidenceRefs: ['ref_0123456789abcdef0123456789abcdef'] });
 });
 
 test('names must be unique, and a fragment must belong somewhere', () => {
@@ -149,10 +153,13 @@ test('schemas are bounded, closed and written out', () => {
   assert.match(add({ type: 'string', maxLength: 1e9 }), /UNBOUNDED: a string/);
   assert.match(add({ type: 'array', items: { const: 1 }, maxItems: 1e9 }), /UNBOUNDED: a list/);
   assert.match(add({ const: 1, description: 'x'.repeat(201) }), /UNBOUNDED: a description/);
-  for (const pattern of ['^(a+)+$', '^(a|a)*$', '^(a{1,50}){1,50}$', 'a', '^a|b$', '^a*a*a*$', '^(?=a)a$', '^(a)\\1$']) assert.match(add({ type: 'string', maxLength: 200, pattern }), /PATTERN/, pattern);
+  for (const pattern of ['^(a+)+$', '^(a|a)*$', '^(a{1,50}){1,50}$', 'a', '^a|b$', '^a*a*a*$', '^(?=a)a$', `^${'a?'.repeat(27)}${'a'.repeat(27)}$`, `^${'(a|a)'.repeat(28)}$`, '^(a)\\1$']) assert.match(add({ type: 'string', maxLength: 200, pattern }), /PATTERN/, pattern);
   assert.equal(add({ type: 'string', maxLength: 200, pattern: '^[a-z]+(-[0-9]{1,3})?$' }).includes('PATTERN'), false);
   assert.match(broken(PLAN, (o) => { o.inputSchema.properties.requestId = { type: 'string', maxLength: 9 }; }), /BASE_FIELDS: requestId/);
   assert.match(broken(PLAN, (o) => { o.inputSchema.required = ['action']; }), /BASE_FIELDS/);
+  for (const name of ['sqlRef', 'accountRef', 'apiTokenRef', 'templateId']) assert.match(broken(PLAN, (o) => { o.inputSchema.properties[name] = { type: 'string', maxLength: 4096 }; }), /FORBIDDEN_FIELD/, `${name} as free text`);
+  assert.doesNotMatch(broken(PLAN, (o) => { o.inputSchema.properties.grantRef = o.inputSchema.properties.target; o.inputSchema.properties.templateId = { enum: ['errors'] }; }), /FORBIDDEN_FIELD/);
+  assert.match(broken(PLAN, (o) => { o.outputSchema.oneOf[0].properties.data.properties.apiTokenState = { type: 'string', maxLength: 99 }; }), /FORBIDDEN_FIELD/);
   assert.match(broken(ZONE, (o) => { o.outputSchema.oneOf.pop(); }), /BASE_FIELDS/);
   assert.match(broken(ZONE, (o) => { o.discriminator = 'type'; }), /VARIANT/);
 });
@@ -245,12 +252,20 @@ test('nothing is callable without a record, and a removal is shown', () => {
   const f = copy();
   f.forEach((x) => { x.operations = x.operations.filter((o: OperationSpec) => operationId(o) !== ZONE); });
   assert.deepEqual(compileCatalog(f, { reviewed }).unavailable, [{ operation: ZONE, reason: 'removed' }]);
+  const dir = mkdtempSync(join(tmpdir(), 'catalog-'));
+  try {
+    mkdirSync(join(dir, 'contracts/cloudflare/edge/dns'), { recursive: true });
+    writeFileSync(join(dir, 'contracts/cloudflare/edge/dns/reviewed.v1.json'), JSON.stringify(reviewed));
+    assert.equal(loadReviewed({ root: dir }).length, reviewed.length, 'records count without their fragment');
+  } finally { rmSync(dir, { recursive: true }); }
   for (const bad of [undefined, {}, { ungated: false }, { reviewed, ungated: true }, { reviewed: [{ ...reviewed[0], reviewedIn: '' }] }, { reviewed: [{ operation: ZONE }] }, { reviewed: null }]) assert.throws(() => compile(seeds, bad as any), /INVALID_CATALOG/);
 });
 
 test('a risk below the reviewed one is refused', () => {
   const higher = reviewed.map((r) => (r.operation === ZONE ? { ...r, digest: '1'.repeat(64), risk: { ...r.risk, production: 'S' as const } } : r));
   assert.throws(() => compileCatalog(seeds, { reviewed: higher }), /RISK_DOWNGRADE: inventory.list\/zone/);
+  const both = [...reviewed, ...higher.filter((r) => r.operation === ZONE)];
+  assert.throws(() => compileCatalog(seeds, { reviewed: both }), /RISK_DOWNGRADE/, 'a new record does not replace the old one');
   const forged = reviewed.map((r) => (r.operation === ZONE ? { ...r, risk: { ...r.risk, production: 'S' as const } } : r));
   assert.throws(() => compileCatalog(seeds, { reviewed: forged }), /RISK_DOWNGRADE/);
 });
@@ -319,10 +334,23 @@ test('operations that other sessions need can be written', () => {
   const late = { ...(by['state.inspect']!.examples[1]!.result as any), status: 'unavailable', error: { code: 'TIMEOUT', retryable: true } };
   assert.equal(checkResult(call, late).status, 'unavailable', 'a composite can say that a part timed out');
 
+  const upload = (method: string, path: string, params: object) => { const o: any = structuredClone(by['worker.upload']); Object.assign(o.provider, { method, path, params: { account_id: 'account.id', ...params } }); return riskFloor(o, 'development'); };
+  assert.deepEqual([upload('POST', '/accounts/{account_id}/builds/triggers/{trigger_id}/builds', {}), upload('PATCH', '/accounts/{account_id}/queues/{queue_id}', {}), upload('POST', '/accounts/{account_id}/queues/{queue_id}/consumers', {}), upload('PUT', '/accounts/{account_id}/workers/scripts/{script_name}', {}), upload('PUT', '/accounts/{account_id}/d1/database', {})], ['D', 'D', 'D', 'H', 'H']);
+  const logs = operation({ ...common, tool: 'logs.query', input: { properties: { templateId: { enum: ['errors'] } } }, windowHours: 1, feature: { state: 'disabled', reason: 'It needs a write permission.' }, data: small, provider: { kind: 'rest', method: 'POST', path: '/accounts/{account_id}/workers/observability/telemetry/query', params: { account_id: 'account.id' }, query: {}, body: { ...body, values: { name: 'request.enum.templateId' } } }, permissions: { ...token('Workers Observability Write'), evidence: null }, effect: 'read', projection: { ...one, supplied: [], fields: [{ from: '/id', to: 'ref', transform: 'ref' }] }, paging: null, budget, examples: [] });
+  assert.deepEqual(problems(added([logs])), []);
+  assert.equal(logs.risk.development, 'S');
+
   const wrong = (tool: string, change: (o: any) => void) => { const ops = structuredClone(operations) as any[]; change(ops.find((o) => o.tool === tool)); return problems(added(ops)).join('\n'); };
   assert.match(wrong('worker.deploy', (o) => { o.effect = 'read'; o.idempotency = 'safe-read'; o.errors = [...o.errors, 'PARTIAL'].sort(); }), /EFFECT: worker.upload\/default, which it uses, is a write/);
   assert.match(wrong('metrics.query', (o) => { o.provider.variables = { from: 'request.window.from' }; }), /UNSCOPED_ROUTE/);
   assert.match(wrong('metrics.query', (o) => { o.provider.variables.otherAccount = 'target.id'; }), /UNSCOPED_ROUTE/);
+  const byResolution = (schema: object | null) => wrong('metrics.query', (o) => {
+    o.provider.variables.resolution = 'request.enum.resolution';
+    if (schema) { o.inputSchema.properties.resolution = schema; o.inputSchema.required.push('resolution'); for (const e of o.examples) e.request.resolution = 'hour'; }
+  });
+  assert.equal(byResolution({ enum: ['hour', 'day'] }), '');
+  for (const bad of [null, { type: 'string', maxLength: 9 }, { enum: ['hour', 'x y'] }]) assert.match(byResolution(bad), /closed list of plain words/);
+  assert.match(wrong('job.cancel', (o) => { o.scope.targets = ['plan']; }), /SCOPE: the journal holds jobs/);
   assert.match(wrong('state.schema', (o) => { o.provider.body = null; }), /BODY|EFFECT/);
   assert.match(wrong('state.inspect', (o) => { o.retries = { max: 2, on: ['TIMEOUT'] }; }), /RETRIES/);
 });
