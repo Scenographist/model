@@ -9,13 +9,13 @@ import {
   asArray, asOne, boolAt, type Child, type Children, childrenOf, countAt, type Coverage, heldIn, HEX32, nameAt, nodeId, type Observation, type ObservedEdge, type ObservedNode, type Reader, SKIP, stringAt,
   type Subject, targetOf, timeAt, WORKERS,
 } from '../graph/index.ts';
-import { BUILDS_READ, DEPLOYMENTS_READ, DOMAINS, PAGES_PROJECT, PAGES_PROJECTS, PAGES_READ, QUEUE_NAMES, ROUTES, SCHEDULES, SETTINGS_READ, SOURCE_READ, VERSIONS_READ } from './operations.ts';
+import { BUILDS_READ, DEPLOYMENTS_READ, DOMAINS, PAGES_PROJECT, PAGES_PROJECTS, PAGES_READ, QUEUE_NAMES, ROUTES, SCHEDULES, SETTINGS_READ, SOURCE_READ, VERSION_BUILDS, VERSIONS_READ } from './operations.ts';
+import { BINDING } from './config.ts';
 import { type SourceSummary, summarizeSource } from './source.ts';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const WORD = /^[a-z][a-z0-9_:-]{0,40}$/;
 const NAME = /^[\x21-\x7e]{1,255}$/;
-const BINDING = /^[A-Za-z_$][A-Za-z0-9_$]{0,62}$/;
 const idOf = (x: { readonly id: string }): string => x.id;
 /** The list at one key of an object result. */
 const listAt = (key: string) => (result: unknown): readonly unknown[] | null => (isPlainObject(result) && Array.isArray(result[key]) ? result[key] : null);
@@ -27,6 +27,8 @@ const given = <T extends object>(o: T): T => Object.fromEntries(Object.entries(o
 const script = ({ on }: Subject) => ({ account: on.account, path: { script_name: on.providerId } });
 const project = ({ on }: Subject) => ({ account: on.account, path: { project_name: on.providerId } });
 
+/** Types whose names say nothing private. Others are only counted unless the configuration names them. */
+export const PLAIN_TYPES: ReadonlySet<string> = new Set(['ai', 'assets', 'd1', 'durable_object_namespace', 'kv_namespace', 'queue', 'r2_bucket', 'ratelimit', 'service', 'vectorize', 'version_metadata', 'workflow', 'browser', 'images', 'hyperdrive', 'analytics_engine']);
 export interface SeenBinding {
   readonly name: string;
   readonly type: string;
@@ -37,8 +39,9 @@ export interface SeenBinding {
 interface RawBinding extends Omit<SeenBinding, 'target'> { readonly target: SeenBinding['target'] | { readonly queue: string } }
 
 function binding(item: unknown): RawBinding | null {
-  const [name, type] = [stringAt(item, 'name', BINDING), stringAt(item, 'type', /^[a-z][a-z0-9_]{0,39}$/)];
-  if (name === undefined || type === undefined) return null;
+  const [name, type] = [nameAt(item, 'name'), stringAt(item, 'type', /^[a-z][a-z0-9_]{0,39}$/)];
+  // A secret may be called anything, because it is only counted.
+  if (name === undefined || type === undefined || (PLAIN_TYPES.has(type) && !BINDING.test(name))) return null;
   const to = (kind: ResourceKind, id: string | undefined): RawBinding => ({ name, type, target: id === undefined ? 'unknown' : { kind, providerId: id } });
   switch (type) {
     case 'd1': return to('d1', stringAt(item, 'database_id', UUID) ?? stringAt(item, 'id', UUID));
@@ -75,7 +78,9 @@ export async function readSettings(s: Subject): Promise<Settings | { readonly co
     operation: SETTINGS_READ, place: script(s), items: asOne, single: true, identity: () => 'settings',
     project: (item) => {
       const all = at(item, 'bindings');
-      const bindings = Array.isArray(all) ? all.map(binding) : [null];
+      const read = Array.isArray(all) ? all.map(binding) : [null];
+      // A Worker has one binding of a name. With two there is no telling which one counts.
+      const bindings = read.map((b) => (b !== null && read.filter((other) => other?.name === b.name).length > 1 ? null : b));
       return { compatibilityDate: stringAt(item, 'compatibility_date', /^\d{4}-\d{2}-\d{2}$/) ?? null, bindings: bindings.filter((b) => b !== null), unreadable: bindings.includes(null) };
     },
   });
@@ -190,19 +195,38 @@ export async function readBuilds(s: Subject): Promise<Children<Build>> {
   }));
 }
 
+export interface VersionBuild { readonly id: string; readonly commit: string | undefined }
+/** The build that made one version, or null when none did. */
+export async function readVersionBuild(s: Subject, version: string): Promise<{ readonly found: VersionBuild | null; readonly coverage: Coverage }> {
+  const { items: [seen], coverage } = await s.read({
+    operation: VERSION_BUILDS, place: { account: s.on.account }, params: { version_ids: version }, items: asOne, single: true, identity: () => 'build',
+    project: (item): { build: VersionBuild | null } | null => {
+      const builds = at(item, 'builds');
+      if (!isPlainObject(builds)) return null;
+      if (!Object.hasOwn(builds, version)) return Object.keys(builds).length ? null : { build: null };
+      const id = stringAt(builds[version], 'build_uuid', UUID);
+      return id === undefined ? null : { build: { id, commit: stringAt(at(builds[version], 'build_trigger_metadata'), 'commit_hash', GIT_SHA) } };
+    },
+  });
+  return { found: seen?.build ?? null, coverage };
+}
+
 /** Where a route or domain applies. The host is left out: it names the zone. */
-const shape = (pattern: string): JsonObject => {
-  const cut = pattern.indexOf('/');
-  const path = cut < 0 ? undefined : pattern.slice(cut);
-  return given({ wildcardHost: pattern.slice(0, cut < 0 ? undefined : cut).includes('*'), path: path !== undefined && /^\/[A-Za-z0-9*._/-]{0,127}$/.test(path) ? path : undefined });
+const shape = (pattern: string): { readonly extra: JsonObject; readonly hidden: boolean } => {
+  // A pattern may start with a scheme. What follows it is the host, and not a path.
+  const rest = pattern.replace(/^[A-Za-z*][A-Za-z0-9+.*-]*:\/\//, '');
+  const cut = rest.indexOf('/');
+  const path = cut < 0 ? undefined : rest.slice(cut);
+  const plain = path !== undefined && /^\/[A-Za-z0-9*._/-]{0,127}$/.test(path) && !path.includes('//');
+  return { extra: given({ wildcardHost: rest.slice(0, cut < 0 ? undefined : cut).includes('*'), path: plain ? path : undefined }), hidden: path !== undefined && !plain };
 };
 
-export interface Route extends Child { readonly zone: string }
+export interface Route extends Child { readonly zone: string; /** It has a path that is not shown. */ readonly hidden: boolean }
 export async function readRoutes(s: Subject): Promise<readonly Children<Route>[]> {
   const { scope, read, on } = s;
   const worker = { kind: 'worker', providerId: on.providerId } as const;
-  const make = (kind: 'route' | 'domain', id: string, zone: string, extra: JsonObject): Route =>
-    ({ id, zone, extra, node: { kind, providerId: id, facts: {}, within: targetOf(s) }, edges: [{ kind: 'routesTo', from: { kind, providerId: id }, to: worker }] });
+  const make = (kind: 'route' | 'domain', id: string, zone: string, extra: JsonObject, hidden = false): Route =>
+    ({ id, zone, extra, hidden, node: { kind, providerId: id, facts: {}, within: targetOf(s) }, edges: [{ kind: 'routesTo', from: { kind, providerId: id }, to: worker }] });
   const zones = scope.zones.filter((z) => z.account === on.account);
   const domains = await read({
     operation: DOMAINS, place: { account: on.account }, params: { service: on.providerId }, items: asArray, identity: idOf,
@@ -212,7 +236,7 @@ export async function readRoutes(s: Subject): Promise<readonly Children<Route>[]
       if (!zone || at(item, 'service') !== on.providerId) return SKIP;
       const id = stringAt(item, 'id', /^[A-Za-z0-9-]{1,64}$/);
       const host = stringAt(item, 'hostname', NAME);
-      return id === undefined || host === undefined ? null : make('domain', id, zone.alias, given({ ...shape(host), enabled: boolAt(item, 'enabled') }));
+      return id === undefined || host === undefined ? null : make('domain', id, zone.alias, given({ ...shape(host).extra, enabled: boolAt(item, 'enabled') }));
     },
   });
   const out = [childrenOf(s, 'domain', domains)];
@@ -223,7 +247,9 @@ export async function readRoutes(s: Subject): Promise<readonly Children<Route>[]
         // A route without a script switches Workers off, so only an unreadable item is in doubt.
         if (at(item, 'script') !== on.providerId) return isPlainObject(item) ? SKIP : null;
         const [id, pattern] = [stringAt(item, 'id', HEX32), stringAt(item, 'pattern', NAME)];
-        return id === undefined || pattern === undefined ? null : make('route', id, zone, shape(pattern));
+        if (id === undefined || pattern === undefined) return null;
+        const { extra, hidden } = shape(pattern);
+        return make('route', id, zone, extra, hidden);
       },
     });
     const got = childrenOf(s, 'route', routes);

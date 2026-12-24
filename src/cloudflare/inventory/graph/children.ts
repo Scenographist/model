@@ -53,7 +53,12 @@ export function listChildren(session: GraphSession, s: Subject, parts: readonly 
   if (failed.every((f) => f)) return { items: [], observedAt: timesOf(...all), warnings: codesOf(...all), failure: failed[0]! };
   session.learn(s.scope, parts.map((p) => p.observation));
   const graph = session.graph(s.scope);
+  const holder = graph.nodes.get(s.key)!;
+  // Another read has just shown that the holder is gone, so nothing in it is there either.
+  if (holder.state === 'absent' && timesOf(...all).every((t) => t <= holder.observedAt!)) return { items: [], observedAt: timesOf(...all), warnings: ['not-found'], failure: { status: 'failed', code: 'PROVIDER' } };
   const related = session.relations(graph);
-  const items = parts.flatMap((p) => p.items.map((c) => show(session, graph, related, childKeyOf(s, p.kind, c.id), { ...c.extra, ...more(c) })));
-  return { items, observedAt: timesOf(...all), warnings: [...codesOf(...all), ...note] };
+  const found = parts.flatMap((p) => p.items.map((c) => ({ c, key: childKeyOf(s, p.kind, c.id) })));
+  // A read at the same time may have seen the list without one of them.
+  const items = found.filter(({ key }) => graph.nodes.has(key)).map(({ c, key }) => show(session, graph, related, key, { ...c.extra, ...more(c) }));
+  return { items, observedAt: timesOf(...all), warnings: [...codesOf(...all), ...note, ...(items.length < found.length ? ['changed-during-read'] : [])] };
 }

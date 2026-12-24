@@ -49,9 +49,13 @@ function pair(front: ReleaseEvidence | null, api: ReleaseEvidence | null): reado
 }
 
 export function pairRelease({ frontend, service, versions, evidence, builtCommits }: ReleaseInput): ReleaseResult {
-  const front = frontend && evidenceFor(evidence, 'frontend', frontend.id);
-  const commit = front?.revision ?? frontend?.commit ?? null;
+  const claimed = frontend && evidenceFor(evidence, 'frontend', frontend.id);
   const reasons = new Set<string>();
+  // Evidence about another commit than the provider names is about something else.
+  const contradicted = !!(claimed?.revision && frontend?.commit && claimed.revision !== frontend.commit);
+  if (contradicted) reasons.add('frontend-evidence-contradicted');
+  const front = contradicted ? null : claimed;
+  const commit = frontend?.commit ?? front?.revision ?? null;
   const pairs = (versions ?? []).map(({ id, percentage }): Pair => {
     const api = evidenceFor(evidence, 'api', id);
     const [state, reason] = pair(front, api);

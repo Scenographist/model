@@ -262,14 +262,19 @@ export class GraphSession {
       const codes = [...new Set(warnings)].sort(byText).slice(0, LIMITS.warnings);
       if (failure) return failed(failure.status, failure.code, codes);
       const status = codes.length ? 'partial' : 'ok';
-      return checkResult(call, {
+      const result = {
         ...base, status, data, evidenceRefs: [this.refOf(`evidence ${this.graph(scope).digest}`)],
         // The oldest thing shown, so that the answer never looks newer than it is.
-        observedAt: [...observedAt].sort(byText)[0] ?? isoTime(clock), warnings: codes, auditId: audit(call.operation, status, inputDigest),
+        observedAt: [...observedAt].sort(byText)[0] ?? isoTime(clock), warnings: codes, auditId: this.refOf('not recorded yet'),
         ...(next === undefined ? {} : { next }), ...(status === 'partial' ? { error: { code: 'PARTIAL', retryable: true } } : {}),
-      });
+      } as const;
+      // First the check, so that the record never says "ok" about an answer that was refused.
+      checkResult(call, result);
+      return checkResult(call, { ...result, auditId: audit(call.operation, status, inputDigest) });
     } catch (error) {
       if (error instanceof Refusal && (error.code === 'DENIED' || error.code === 'STALE')) return failed('denied', error.code);
+      // A fault is recorded as well, but for the one that means that nothing can be.
+      if (!(error instanceof Refusal && error.code === 'AUDIT_UNAVAILABLE')) audit(call.operation, error instanceof Refusal ? error.code : 'FAULT', inputDigest);
       throw error;
     }
   }
