@@ -1,7 +1,7 @@
 /** `usage.inspect`: what one project may learn about usage and cost, and what is missing. */
 import { isoTime, type Clock } from '../../../core/clock.ts';
 import { inputSchema, int, list, object, oneOf, outputSchema, STATUS_OF, text, UTC, CODE, type BrokerPort, type ErrorCode, type Operation, type Result, type TrustedSession } from '../../mcp/server/contract.ts';
-import { money, QUANTITY_PLACES, show } from './amount.ts';
+import { isShownWhole, money, QUANTITY_PLACES, show } from './amount.ts';
 import { METRICS, type Metric, type Rate } from './rates.ts';
 import { Alerts, checkBudget, detect, type Budget, type Sample, type Thresholds } from './signals.ts';
 import { allocate, billed, estimate, forProject, latest, measure, total, type Allocation, type Charge, type Line, type Measured, type Meter, type Period, type Rule } from './usage.ts';
@@ -69,6 +69,8 @@ export interface UsageData { kind: Kind; period: { from: string; to: string }; b
 export type Inspected = { readonly data: UsageData; readonly warnings: readonly string[] } | { readonly unavailable: string };
 
 const least = (all: readonly Line['coverage'][]): Line['coverage'] => (!all.length || all.every((c) => c === 'missing') ? 'missing' : all.every((c) => c === 'complete') ? 'complete' : 'partial');
+/** A metric that nobody listed may be used without a trace. */
+const listed = (c: Line['coverage'], gaps: readonly string[]): Line['coverage'] => (c === 'complete' && gaps.includes('metrics-not-listed') ? 'partial' : c);
 const cut = (notes: readonly string[]): string[] => [...new Set(notes)].slice(0, 10);
 
 interface Settled { readonly items: readonly Meter[]; readonly repeats: number; readonly disputed: readonly Meter[] }
@@ -84,8 +86,12 @@ export class UsageInspector {
     return kind === 'usage' ? this.#usage(project, period, signal) : kind === 'anomaly' ? this.#anomaly(project, period, signal) : this.#cost(project, kind, period, signal);
   }
   #base(kind: Kind, period: Period): Pick<UsageData, 'kind' | 'period' | 'billingPeriod'> {
-    const iso = (p: Period): { from: string; to: string } => ({ from: new Date(p.from).toISOString(), to: new Date(p.to).toISOString() }), around = this.#facts.periods.find((p) => p.from <= period.from && period.from < p.to);
+    const iso = (p: Period): { from: string; to: string } => ({ from: new Date(p.from).toISOString(), to: new Date(p.to).toISOString() }), around = this.#facts.periods.find((p) => p.from <= period.from && period.to <= p.to);
     return { kind, period: iso(period), ...(around ? { billingPeriod: iso(around) } : {}) };
+  }
+  /** What the facts leave open for every answer about measured units. */
+  #gaps(period: Period): string[] {
+    return [...(Object.keys(METRICS).some((m) => !Object.hasOwn(this.#facts.reports ?? {}, m)) ? ['metrics-not-listed'] : []), ...(this.#facts.periods.some((p) => (p.from > period.from && p.from < period.to) || (p.to > period.from && p.to < period.to)) ? ['crosses-billing-periods'] : [])];
   }
   /** Revisions are settled over everything that was read, before anything is divided by owner, metric or time. */
   async #meters(period: Period, signal: AbortSignal): Promise<Settled | null> {
@@ -117,9 +123,9 @@ export class UsageInspector {
     const all = await this.#meters(period, signal);
     if (!all) return { unavailable: 'usage-not-readable' };
     const owned = new Set(this.#mine(project)), now = this.#clock.now(), seen = this.#metrics(all, owned).map((metric) => this.#sum(metric, all, period, now, owned));
-    const lags = seen.flatMap((m) => (m.lagMs === null ? [] : [m.lagMs]));
-    return { warnings: [...(seen.length ? [] : ['no-meters']), ...(all.repeats ? ['repeats-dropped'] : []), ...(seen.some((m) => m.provisional && m.quantity !== null) ? ['provisional'] : [])], data: {
-      ...this.#base('usage', period), basis: 'measured', coverage: least(seen.map((m) => m.coverage)), attribution: seen.length ? 'resource' : 'none',
+    const gaps = this.#gaps(period), lags = seen.flatMap((m) => (m.lagMs === null ? [] : [m.lagMs]));
+    return { warnings: [...gaps, ...(seen.length ? [] : ['no-meters']), ...(all.repeats ? ['repeats-dropped'] : []), ...(seen.some((m) => m.provisional && m.quantity !== null) ? ['provisional'] : [])], data: {
+      ...this.#base('usage', period), basis: 'measured', coverage: listed(least(seen.map((m) => m.coverage)), gaps), attribution: seen.length ? 'resource' : 'none',
       hasUnallocated: all.items.some((m) => !this.#facts.owner.has(m.resourceRef)), ...(lags.length ? { lagMs: Math.max(...lags) } : {}), bound: 'unknown', unknownLines: seen.filter((m) => m.quantity === null).length, alerts: [],
       lines: seen.map((m) => ({ metric: m.metric, unit: m.unit, ...(m.quantity === null ? {} : { quantity: show(m.quantity, QUANTITY_PLACES) }), bound: m.quantity === null ? 'unknown' : m.coverage === 'complete' && !m.provisional ? 'exact' : 'at-least', coverage: m.coverage, notes: cut([...(m.provisional ? ['provisional'] : []), ...m.notes]) })),
     } };
@@ -142,11 +148,12 @@ export class UsageInspector {
       return { byProject, complete };
     };
     const notes: string[] = [];
-    let lines: (Line & { readonly resourceRef?: string | null; readonly lagMs?: number | null })[], coverage: Line['coverage'];
-    if (kind === 'history') { const b = billed(all!.items, period, all!.closed); lines = b.lines; coverage = b.coverage; notes.push(...b.notes); } else {
+    let lines: (Line & { readonly resourceRef?: string | null; readonly lagMs?: number | null })[], coverage: Line['coverage'], credits: readonly Pick<Charge, 'metric' | 'resourceRef'>[] = [];
+    if (kind === 'history') { const b = billed(all!.items, period, all!.closed); lines = b.lines; coverage = b.coverage; notes.push(...b.notes); credits = b.credits.filter((c) => { const p = c.resourceRef === null ? undefined : owner.get(c.resourceRef); return p === undefined || p === project; }); } else {
       lines = this.#metrics(meters!).map((metric) => { const m = this.#sum(metric, meters!, period, now); return { ...estimate(m, period, { subscribedOn, ...(rates ? { rates } : {}) }), lagMs: m.lagMs }; });
-      coverage = least(lines.map((l) => l.coverage));
-      if (Object.keys(METRICS).some((m) => !Object.hasOwn(this.#facts.reports ?? {}, m))) { notes.push('metrics-not-listed'); if (coverage === 'complete') coverage = 'partial'; }
+      const gaps = this.#gaps(period);
+      notes.push(...gaps);
+      coverage = listed(least(lines.map((l) => l.coverage)), gaps);
       if (lines.some((l) => l.notes.includes('provisional'))) notes.push('provisional');
       notes.push('estimate-is-not-a-bill', 'plan-fee-not-included');
     }
@@ -165,19 +172,25 @@ export class UsageInspector {
     if (hidden) notes.push('some-prices-unknown');
     if (hasUnallocated) notes.push('unallocated-costs');
     if (credit) notes.push('unallocated-credits');
+    if (credits.length) notes.push('uncertain-credits');
     // A project's part can only be complete if nothing is left that could belong to it.
-    const mine = parts.map(({ line, own }): Line => ({ ...line, amount: line.amount === null ? null : own.reduce((x, p) => x + p.amount, 0n) }));
-    const t = total(mine), loose = open || hasUnallocated || hidden > 0 || coverage !== 'complete', sum = { ...t, bound: t.amount === null || credit ? 'unknown' as const : loose ? 'at-least' as const : t.bound };
+    const mine = parts.map(({ line, own }): Line => ({ ...line, ...(credits.some((c) => c.metric === line.metric) ? { bound: 'unknown' } : {}), amount: line.amount === null ? null : own.reduce((x, p) => x + p.amount, 0n) }));
+    const t = total(mine), loose = open || hasUnallocated || hidden > 0 || coverage !== 'complete', sum = { ...t, bound: t.amount === null || credit || credits.length ? 'unknown' as const : loose ? 'at-least' as const : t.bound };
     const how = new Set(parts.flatMap((p) => p.own.map((a) => a.how))), lags = lines.flatMap((l) => (typeof l.lagMs === 'number' ? [l.lagMs] : []));
     const alerts: OutAlert[] = [], b = budgets.get(project);
     if (b) {
       const s = checkBudget(sum, b);
-      alerts.push({ signal: 'budget', state: s.state, ...(s.percent === null ? {} : { percent: s.percent }), ...(s.reason ? { reason: s.reason } : {}), ...(s.state === 'reached' ? { delivery: this.#alerts.raise({ project, signal: 'budget', subject: kind, occasion: `${period.from}:${s.percent}` }, 0) } : {}) });
+      // A higher step includes the lower ones, so a correction downwards is no news.
+      const step = (percent: number): string => b.alertAt.filter((p) => p <= percent).map((p) => this.#alerts.raise({ project, signal: 'budget', subject: kind, occasion: `${period.from}:${p}` }, 0)).at(-1)!;
+      alerts.push({ signal: 'budget', state: s.state, ...(s.percent === null ? {} : { percent: s.percent }), ...(s.reason ? { reason: s.reason } : {}), ...(s.state === 'reached' ? { delivery: step(s.percent!) } : {}) });
     }
+    // What is shown is rounded down, so a value that was cut is a lower bound.
+    const shown = (x: Pick<Line, 'amount' | 'bound'>): Line['bound'] => (x.bound === 'exact' && x.amount !== null && !isShownWhole(x.amount) ? 'at-least' : x.bound), out = this.#byMetric(mine);
+    if ([sum, ...out].some((x) => shown(x) !== x.bound)) notes.push('rounded-down');
     return { warnings: [...new Set([...notes, ...sum.notes])], data: {
       ...this.#base(kind, period), basis: kind === 'history' ? 'billed' : 'estimated', coverage, attribution: how.size > 1 ? 'mixed' : how.has('rule') ? 'rule' : how.has('resource') ? 'resource' : 'none', hasUnallocated,
-      ...(lags.length ? { lagMs: Math.max(...lags) } : {}), ...(sum.amount === null ? {} : { currency: sum.currency!, amount: money(sum.amount) }), bound: sum.bound, unknownLines: sum.unknownLines, alerts,
-      lines: this.#byMetric(mine).map((l) => ({ metric: l.metric ?? 'unnamed', unit: l.metric ? METRICS[l.metric] : 'charge', ...(l.amount === null ? {} : { amount: money(l.amount), currency: l.currency! }), bound: l.bound, coverage: l.coverage, notes: cut(l.notes) })),
+      ...(lags.length ? { lagMs: Math.max(...lags) } : {}), ...(sum.amount === null ? {} : { currency: sum.currency!, amount: money(sum.amount) }), bound: shown(sum), unknownLines: sum.unknownLines, alerts,
+      lines: out.map((l) => ({ metric: l.metric ?? 'unnamed', unit: l.metric ? METRICS[l.metric] : 'charge', ...(l.amount === null ? {} : { amount: money(l.amount), currency: l.currency! }), bound: shown(l), coverage: l.coverage, notes: cut(l.notes) })),
     } };
   }
 
@@ -202,7 +215,8 @@ export class UsageInspector {
       const a = detect(now!, earlier, t);
       alerts.push({ signal: 'usage', metric, state: a.state, ...(a.state === 'unknown' ? { reason: a.reason } : {}), ...(a.state === 'raised' || a.state === 'new-usage' ? { delivery: this.#alerts.raise({ project, signal: 'usage', subject: metric, occasion: String(period.from) }, t.cooldownMs) } : {}) });
     }
-    return { warnings: alerts.length ? [] : ['no-meters'], data: { ...this.#base('anomaly', period), basis: 'measured', coverage: least(coverage), attribution: alerts.length ? 'resource' : 'none', hasUnallocated: false, bound: 'unknown', unknownLines: 0, lines: [], alerts } };
+    const gaps = this.#gaps(period);
+    return { warnings: [...gaps, ...(alerts.length ? [] : ['no-meters'])], data: { ...this.#base('anomaly', period), basis: 'measured', coverage: listed(least(coverage), gaps), attribution: alerts.length ? 'resource' : 'none', hasUnallocated: false, bound: 'unknown', unknownLines: 0, lines: [], alerts } };
   }
 }
 
