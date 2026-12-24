@@ -155,7 +155,7 @@ catalogue rules yet. A stand-in is used in the tests. Until that is done, a
 write through `ledgerAudit` is refused before it is sent, because only the
 policy engine can reserve one.
 
-Cost, seen once on the development container: 0.3 ms to start a deployment, 0.1 ms for a
+Cost, seen once on the development container: 0.6 ms to start a deployment, 0.3 ms for a
 cached call. This says nothing about a real provider.
 
 ## Not proven here
