@@ -11,6 +11,7 @@ import { CURSOR, hasEffect, MAX_WARNINGS, NO_REQUEST, REF, REQUEST_ID, STATUS_OF
 import { CursorStore, type CursorScope } from './cursors.ts';
 import type { Registry, Tool } from './registry.ts';
 import { cleanValue, looksSecret } from './text.ts';
+import { within } from './within.ts';
 
 export interface Limits {
   readonly outstanding: number;
@@ -39,6 +40,8 @@ export interface CallOutcome { readonly listed: boolean; readonly result: Result
 /** The reference in a result whose decision could not be stored. */
 export const UNRECORDED = 'ref_audit-not-recorded';
 const REMEMBERED_REQUESTS = 4_096;
+/** For each write to the audit port. A call may take this much longer than its deadline, twice at most. */
+const AUDIT_MS = 5_000;
 const NEVER = new AbortController().signal;
 const bytes = (v: unknown): number => Buffer.byteLength(canonicalJson(v));
 
@@ -119,7 +122,7 @@ export class Gateway {
     const unrecorded = (): CallOutcome => ({ listed, result: fail('UNAVAILABLE', UNRECORDED, { warnings: ['audit-unavailable'], retryable: true }) });
     /** Stores a decision. null means it could not be stored, so nothing may follow it. */
     const store = async (effect: Decision['effect'], reason: string): Promise<string | null> => {
-      try { const id = await audit.decide(record(effect, reason)); return validate(REF, id).valid ? id : null; } catch { return null; }
+      try { const id = await within(clock, AUDIT_MS, () => audit.decide(record(effect, reason))); return validate(REF, id).valid ? id : null; } catch { return null; }
     };
     const stop = async (reason: string, code: ErrorCode, o: Extra = {}, effect: Decision['effect'] = 'deny'): Promise<CallOutcome> => {
       const id = await store(effect, reason);
@@ -151,6 +154,9 @@ export class Gateway {
     if (this.#requests.size > REMEMBERED_REQUESTS) this.#requests.delete(this.#requests.keys().next().value!);
     if (this.#outstanding >= this.#limits.outstanding) return stop('outstanding', 'THROTTLED', { retryable: true, retryAfterMs: 1_000 });
 
+    // Taken before the first wait, so that calls that come together cannot pass the limit together.
+    this.#outstanding++;
+    let sending = false;
     const ctl = new AbortController(), effect = hasEffect(chosen.risk);
     const action: Action = { tool: op.name, variant: chosen.name, risk: chosen.risk, target: String(input['target']), inputDigest };
     let halt!: (e: Stopped) => void;
@@ -171,7 +177,7 @@ export class Gateway {
         const approval = decision?.effect === 'needs-approval';
         return await stop(typeof decision?.reason === 'string' ? decision.reason : 'policy', 'DENIED', { warnings: approval ? ['approval-required'] : [] }, approval ? 'needs-approval' : 'deny');
       }
-      const { requestId: _r, v: _v, deadlineMs: _d, page, ...rest } = input, asPage = isPlainObject(page) ? page : {}, { cursor, limit: _l, ...filter } = asPage;
+      const { requestId: _r, v: _v, deadlineMs: _d, page, ...rest } = input, asPage = isPlainObject(page) ? page : {}, { cursor, ...filter } = asPage;
       const scope: CursorScope = { subject, epoch, query: digestJson([op.name, rest, filter]) };
       let position: string | null = null;
       if (typeof cursor === 'string' && (position = this.#cursors.redeem(scope, cursor)) === null) return await stop('cursor', 'STALE', { warnings: ['cursor-expired'] });
@@ -180,7 +186,7 @@ export class Gateway {
       if (auditId === null) return unrecorded();
       const finish = async (r: Result, brokerAuditId: string | null = null, redactions = 0): Promise<CallOutcome> => {
         try {
-          await audit.finish(auditId, { status: r.status, code: r.error?.code ?? null, resultDigest: digestJson(r), brokerAuditId, durationMs: clock.now() - started, redactions });
+          await within(clock, AUDIT_MS, () => audit.finish(auditId, { status: r.status, code: r.error?.code ?? null, resultDigest: digestJson(r), brokerAuditId, durationMs: clock.now() - started, redactions }));
           return { listed, result: r };
         } catch {
           // The call may have happened. Without a receipt its result is withheld.
@@ -199,7 +205,7 @@ export class Gateway {
       let reply: Result;
       try {
         if (ctl.signal.aborted) return await finish(fail('TIMEOUT', auditId, { warnings: ['not-sent'], retryable: true }));
-        this.#outstanding++;
+        sending = true;
         const sent = (async () => (effect ? this.#d.effects!.submit(envelope, action, s, auditId) : this.#d.broker.call(envelope, s, ctl.signal)))();
         // Counted until it settles, so that a hung provider cannot pile up calls.
         const settled = (): void => { this.#outstanding--; };
@@ -224,13 +230,14 @@ export class Gateway {
         const warnings = [...new Set([...(redactions ? ['redacted'] : []), ...r.warnings])].slice(0, MAX_WARNINGS);
         // The broker's own record is evidence. The audit id is always the one of this decision.
         const evidenceRefs = [...new Set([reply.auditId, ...r.evidenceRefs])].slice(0, 50);
-        result = { ...r, warnings, evidenceRefs, auditId, ...(next === undefined ? {} : { next: 'cur_0000000000000000' }), ...(r.error && effect ? { error: { ...r.error, retryable: false } } : {}) };
+        result = { ...r, warnings, evidenceRefs, auditId, ...(next === undefined ? {} : { next: 'cur_0000000000000000' }), ...(r.error && effect && r.error.code !== 'THROTTLED' ? { error: { ...r.error, retryable: false } } : {}) };
         if (!validate(chosen.output, result).valid || (next !== undefined && !validate(CURSOR, next).valid)) return await refuse('output-schema');
         // Issued only for a result that is really returned.
         if (next !== undefined) result = { ...result, next: this.#cursors.issue(scope, next) };
       } catch { return await refuse('provider-shape'); }
       return await finish(result, brokerAuditId, redactions);
     } finally {
+      if (!sending) this.#outstanding--;
       untime();
       signal.removeEventListener('abort', cancelled);
     }

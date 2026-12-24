@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { PassThrough } from 'node:stream';
 import { test } from 'node:test';
 import type { JsonObject } from '../../../../src/core/json-schema.ts';
 import { TARGETS, fixtureWorld } from '../../../../src/cloudflare/mcp/server/fixtures.ts';
 import { LineReader, frame, type Frame } from '../../../../src/cloudflare/mcp/server/framing.ts';
-import { parseLaunch } from '../../../../src/cloudflare/mcp/server/launch.ts';
+import { parseLaunch, serve } from '../../../../src/cloudflare/mcp/server/launch.ts';
 import { McpServer } from '../../../../src/cloudflare/mcp/server/protocol.ts';
 
 type Any = Record<string, any>;
@@ -184,4 +185,33 @@ test('the real process speaks only the protocol on standard output', async () =>
   assert.deepEqual([ok.code, ok.err, lines.length], [0, '', 3]);
   assert.deepEqual([lines[0]!['error'].code, lines[2]!['result'].structuredContent.status], [-32700, 'ok']);
   assert.deepEqual([noProfile.code, noProfile.out, credential.code, credential.out], [2, '', 2, '']);
+});
+
+test('requests in progress and subscriptions are bounded', async () => {
+  const s = setup();
+  s.broker.override = () => new Promise(() => {});
+  s.policy.override = () => new Promise(() => {});
+  const all = Array.from({ length: 65 }, (_, i) => s.server.receive({ jsonrpc: '2.0', id: i, method: 'tools/call', params: { name: 'inventory_list', arguments: args(i), _meta: meta } }));
+  await tick();
+  assert.match(s.sent.find((m) => m['id'] === 64)?.['error'].message, /Too many requests/);
+  s.server.close();
+  await Promise.all(all);
+  assert.equal(s.server.inFlight, 0);
+  const t = setup();
+  for (let i = 0; i < 4; i++) await t.modern(i, 'subscriptions/listen', { notifications: {} });
+  assert.match((await t.modern(4, 'subscriptions/listen', { notifications: {} }))?.['error'].message, /Too many subscriptions/);
+});
+
+test('a client that does not read stops the intake', async () => {
+  const input = new PassThrough(), output = new PassThrough({ highWaterMark: 100 }), done = serve('fixture-stage', input, output);
+  const line = (id: number): string => `${JSON.stringify({ jsonrpc: '2.0', id, method: 'tools/list', params: { _meta: meta } })}\n`;
+  for (let i = 0; i < 50; i++) { input.write(line(i)); await new Promise((r) => setImmediate(r)); }
+  assert.ok(input.isPaused());
+  const held = output.readableLength + output.writableLength;
+  let text = '';
+  output.on('data', (c: Buffer) => { text += c.toString(); });
+  input.end();
+  await done;
+  assert.equal(text.trim().split('\n').length, 50, 'and nothing is lost once it reads');
+  assert.ok(held <= (text.length / 50) * 3, 'at most a few answers wait');
 });

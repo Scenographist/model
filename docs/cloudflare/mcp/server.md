@@ -21,6 +21,8 @@ The two profiles, `fixture-stage` and `fixture-gallery`, are separate projects. 
 7. The session and policy are checked once more, then the broker is called with a deadline.
 8. The session and policy are checked again. The answer is cleaned, checked against its schema and recorded. An answer that does not fit is dropped whole.
 
+A port that does not answer cannot hold a call: policy and provider share the deadline of the call, and each audit write gets 5 seconds more. An audit store that answers later than that can hold a decision without an outcome. Nothing was sent for it.
+
 A read that times out may be retried. An operation that may have changed something ends as `unknown` and is never offered for retry. Operations with an effect stay `unavailable` until the job manager of #100 is connected.
 
 ## Examples
@@ -74,6 +76,7 @@ The broker decides again and keeps its own record. Its audit reference is in `ev
 
 ## Limits
 
+- An unreadable message has no id, so its error has none. The 2025-06-18 schema has no form for that; the newer versions do.
 - Cleaning uses a list of patterns. It cannot recognise every secret. Closed output schemas are the main protection.
 - Audit records of the fixture are lost when the process ends. #84 must provide a durable store.
 - The launcher checks for credentials by variable name. It is not a sandbox. #106 owns isolation.

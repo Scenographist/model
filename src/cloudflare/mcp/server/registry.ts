@@ -24,6 +24,8 @@ function fieldNames(schema: unknown, out: string[] = []): string[] {
   }
   return out;
 }
+/** `runScript` holds the word `run`. */
+const words = (name: string): string => name.replace(/([a-z0-9])([A-Z])/g, '$1-$2');
 /** Strings and arrays without an upper bound could make a request or a page of any size. */
 function unbounded(schema: unknown, at: string, out: string[] = []): string[] {
   if (Array.isArray(schema)) schema.forEach((s, i) => unbounded(s, `${at}/${i}`, out));
@@ -58,7 +60,7 @@ export function registryProblems(ops: readonly Operation[]): string[] {
   for (const op of ops) {
     const tool = typeof op?.name === 'string' ? op.name : '?';
     if (!NAME.test(tool) || tool.length > 48) { e.push(`${tool}: the name must look like group.action`); continue; }
-    if (FORBIDDEN_NAMES.test(tool)) e.push(`${tool}: names a general execution tool`);
+    if (FORBIDDEN_NAMES.test(words(tool))) e.push(`${tool}: names a general execution tool`);
     if (names.has(tool)) e.push(`${tool}: listed twice`);
     else if (wires.has(wireName(tool))) e.push(`${tool}: two names become the same tool name`);
     names.add(tool); wires.add(wireName(tool));
