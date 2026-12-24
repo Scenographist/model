@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { JsonObject } from '../../../../src/core/json-schema.ts';
 import { Refusal } from '../../../../src/core/refusal.ts';
-import { execute } from '../../../../src/cloudflare/changes/planner/index.ts';
+import { execute, QUIET_MS } from '../../../../src/cloudflare/changes/planner/index.ts';
 import { advance, artifactDigest, nextWrite, prepare, releasePair, settingRef, workerDeploy, type Approval, type Release, type ReleaseContext, type ReleaseInput } from '../../../../src/cloudflare/changes/dev-release/index.ts';
 import { BINDINGS, COMMIT_1, COMMIT_2, payload, preflight, PROVIDER_BINDINGS, record, ReleaseWorld, RUNTIME, TARGETS } from '../../../../src/cloudflare/changes/dev-release/testing.ts';
 
@@ -48,7 +48,7 @@ test('H2. a setting can only be what its type has', async () => {
   for (const setting of bad) {
     const w = new ReleaseWorld();
     const p = { ...payload('release 2'), settings: { ENVIRONMENT: 'development', RL_DEFAULT: setting } };
-    w.payloads.set(artifactDigest(p), p);
+    w.built(p, COMMIT_2);
     const ref = await to(w, w.input({ bindings: BINDINGS.map((b) => (b.name === 'RL_DEFAULT' ? { ...b, ref: settingRef(setting) } : b)) }), 'build-completed');
     assert.equal((await advance(ref, await approval(w, ref), w.ports)).code, 'NOT_SENT');
     assert.equal(w.lab.writes, 0);
@@ -120,21 +120,32 @@ test('M3. a change that landed for another caller, or late, is noticed', async (
     late.lab.faults.push({ on, fault: 'late', delayMs });
     const r = await run(late, (await prepare(late.input(), late.ports)).ref);
     assert.deepEqual([r.status, late.lab.count('upload'), late.lab.count('traffic')], ['done', 1, 1], `${on} ${delayMs}`);
-    assert.ok(r.history.some((h) => h.code === 'NOT_APPLIED') && r.history.some((h) => h.code === (on === 'upload' ? 'ALREADY_UPLOADED' : 'ALREADY_SERVING')));
+    assert.ok(!r.history.some((h) => h.code === 'NOT_APPLIED'), 'the attempt itself is still open that long');
+  }
+  // One that lands even later is found before anything is sent again.
+  for (const [on, phase, code] of [['upload', 'build-completed', 'ALREADY_UPLOADED'], ['traffic', 'version-verified', 'ALREADY_SERVING']] as const) {
+    const late = new ReleaseWorld();
+    const ref = await to(late, late.input(), phase);
+    late.lab.faults.push({ on, fault: 'late', delayMs: QUIET_MS + 60_000 });
+    await advance(ref, await approval(late, ref), late.ports);
+    late.clock.advance(QUIET_MS);
+    assert.equal((await advance(ref, null, late.ports)).code, 'NOT_APPLIED');
+    late.clock.advance(60_000);
+    assert.equal((await advance(ref, await approval(late, ref).catch(() => null), late.ports)).code, code);
+    assert.equal(late.lab.count(on), 1);
   }
 });
 
-test('M4. a change that was not seen in time is not sent again at once', async () => {
+test('M4. a change without an answer is not sent again while it may still land', async () => {
   const w = new ReleaseWorld();
   const ref = await to(w, w.input(), 'version-verified');
   w.lab.faults.push({ on: 'traffic', fault: 'timeout-before' });
   await advance(ref, await approval(w, ref), w.ports);
-  w.clock.advance(120_000);
-  assert.equal((await advance(ref, null, w.ports)).code, 'NOT_APPLIED');
   w.clock.advance(14 * 60_000);
-  assert.equal((await advance(ref, await approval(w, ref), w.ports)).code, 'QUIET_PERIOD');
+  assert.equal((await advance(ref, null, w.ports)).code, 'OUTCOME_UNKNOWN');
   assert.equal(w.lab.writes, 2);
   w.clock.advance(60_000);
+  assert.equal((await advance(ref, null, w.ports)).code, 'NOT_APPLIED');
   assert.equal((await advance(ref, await approval(w, ref), w.ports)).code, 'TRAFFIC_MOVED');
 });
 

@@ -12,6 +12,8 @@ export interface ReleaseContext extends ReleasePorts { readonly projectRef: stri
 
 const STEPS = { trigger: 'worker.build', 'version-upload': 'worker.version', traffic: 'worker.deployment' } as const;
 
+const DONE_BY = { build: 'trigger', upload: 'version-upload', traffic: 'traffic' } as const;
+
 async function run(tool: 'worker.build' | 'worker.deploy', given: unknown, ctx: ReleaseContext): Promise<Result<ReleaseData>> {
   const spec = fragment.operations.find((o) => o.tool === tool && o.variant === (given as { step?: unknown } | null)?.step);
   const errors = spec ? validate(spec.inputSchema, given).errors.map((e) => `${e.path || '/'} ${e.keyword}`) : ['/step is not one of the variants'];
@@ -27,7 +29,10 @@ async function run(tool: 'worker.build' | 'worker.deploy', given: unknown, ctx: 
   const kind = STEPS[spec.variant as keyof typeof STEPS];
   // The step, the target and, when the step already runs, the plan must be the ones of this release.
   let out: Advance;
-  if (!write || write.kind !== kind || write.target !== q.target || (open && open.planRef !== q.planRef)) out = { status: 'denied', code: now ? 'WRONG_STEP' : 'RELEASE_UNKNOWN', release: null, effect: null };
+  // The same call once more, after its step has ended: the answer is where the release stands. It sends nothing.
+  const ended = now?.steps.find((s) => s.planRef === q.planRef && s.entryRef !== null && s.outcome !== 'open' && s.grantRef === q.grantRef && s.projectRef === ctx.projectRef && s.actorRef === ctx.actorRef);
+  if (now && ended && DONE_BY[ended.step] === spec.variant && (await ctx.plans.get(q.planRef))?.target.ref === q.target) out = { status: ended.outcome === 'succeeded' ? 'ok' : 'failed', code: ended.code, release: now, effect: null };
+  else if (!write || write.kind !== kind || write.target !== q.target || (open && open.planRef !== q.planRef)) out = { status: 'denied', code: now ? 'WRONG_STEP' : 'RELEASE_UNKNOWN', release: null, effect: null };
   // An opened step goes on under its own approval, and only for whoever opened it.
   else if (open && (open.grantRef !== q.grantRef || open.projectRef !== ctx.projectRef || open.actorRef !== ctx.actorRef)) out = { status: 'denied', code: 'OTHER_ACTOR', release: null, effect: null };
   else out = await advance(q.releaseRef, { requestId: q.requestId, projectRef: ctx.projectRef, actorRef: ctx.actorRef, planRef: q.planRef, grantRef: q.grantRef }, ctx);
@@ -36,7 +41,7 @@ async function run(tool: 'worker.build' | 'worker.deploy', given: unknown, ctx: 
   const base = { v: 1 as const, requestId: q.requestId, evidenceRefs: out.effect?.entryRef ? [out.effect.entryRef] : [], observedAt: iso(ctx.clock.now()), warnings: out.status === 'ok' ? [] : [word(out.code)], auditId };
   const job = (state: Job['state']): Job => ({ ref: q.releaseRef, state, retryAfterMs: 30_000 });
   const data = (r: Release): ReleaseData => ({ releaseRef: r.ref, phase: r.phase, state: r.status, ...(r.receipt ? { receiptRef: refFor('receipt', r.receipt.digest) } : {}) });
-  if (auditId === AUDIT_LOST && out.status === 'denied') return { ...base, status: 'unavailable', warnings: [...base.warnings, 'audit-unavailable'], error: { code: 'UNAVAILABLE', retryable: true } };
+  if (auditId === AUDIT_LOST && (out.status === 'denied' || ended)) return { ...base, status: 'unavailable', warnings: [...base.warnings, 'audit-unavailable'], error: { code: 'UNAVAILABLE', retryable: true } };
   switch (out.status) {
     case 'ok': return { ...base, status: 'ok', data: data(out.release as Release) };
     case 'pending': return { ...base, status: 'pending', data: job(out.code === 'OUTCOME_UNKNOWN' ? 'unknown' : 'verifying') as unknown as ReleaseData };
