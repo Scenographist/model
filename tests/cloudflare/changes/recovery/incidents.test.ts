@@ -192,10 +192,12 @@ test('11. the answer is lost: the outcome is looked up, and nothing is sent twic
     assert.deepEqual([first.status, second.status, w.lab.writes.length], moved ? ['pending', 'pending', 1] : ['unknown', 'unknown', 1]);
     c = await again(w, c, 3);
     if (moved) { assert.deepEqual([c.done, w.lab.effects], [1, ['traffic']]); continue; }
-    assert.deepEqual([c.code, c.tries.length, c.running], ['NOT_APPLIED', 1, null]);
+    assert.deepEqual([c.code, c.tries.length, c.running], ['OUTCOME_UNKNOWN', 0, c.running]);
+    assert.ok(c.running);
     const soon = await run(w, c);
     assert.deepEqual([soon.status, w.lab.writes.length], ['denied', 1], 'the first one could still land');
-    w.clock.advance(15 * MINUTE);
+    c = await again(w, c, 15);
+    assert.deepEqual([c.code, c.tries.length, c.running], ['NOT_APPLIED', 1, null]);
     assert.equal((await run(w, c)).status, 'pending');
     assert.deepEqual([w.lab.writes.length, w.lab.effects], [2, ['traffic']]);
   }

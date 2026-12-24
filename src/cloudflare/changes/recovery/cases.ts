@@ -13,7 +13,7 @@ import { Refusal } from '../../../core/refusal.ts';
 import { object, REF } from '../../architecture/catalog/index.ts';
 import { simulatedEvidence, type HealthReceipt, type IdentityReceipt, type RollbackReceipt, type SimulatedEvidence } from '../dev-release/index.ts';
 import {
-  holds, iso, OPEN_STATES, operationOf, parseTime, refFor, resume, stateDigest, valueProblems, type ApplyContext, type ChangePlan, type EffectPorts, type Environment, type Evidence, type Guard, type Kind, type Locks, type Value,
+  holds, iso, OPEN_STATES, operationOf, parseTime, refFor, resume, stateDigest, valueProblems, type ApplyContext, type ChangePlan, type EffectPorts, type Environment, type Evidence, type Guard, type Kind, type Locks, type Value, QUIET_MS,
 } from '../planner/index.ts';
 import { mainFirst, webRef, type RecoveryAdapter, type ServiceDirectory } from './adapter.ts';
 import {
@@ -72,8 +72,6 @@ export interface RecoveryCase {
   readonly done: number; readonly passed: number;
   /** When the last step was seen. Health is measured from there. */
   readonly since: string;
-  /** Until then a change that was given up, also one of an earlier case, may still land. */
-  readonly quietUntil: string | null;
   /** Since when the service shows neither the last step nor the next one. */
   readonly oddSince: string | null;
   readonly running: string | null; readonly tries: readonly Try[]; readonly entries: readonly string[]; readonly needs: readonly Need[]; readonly history: readonly { readonly code: string; readonly status: CaseStatus; readonly at: string }[]; readonly receipt: RecoveryReceipt | null;
@@ -115,8 +113,6 @@ export interface RecoveryPorts extends ApplyContext {
 }
 
 export const MAX_TRIES = 3;
-/** A change that was given up may still land. */
-export const QUIET_MS = 15 * 60_000;
 /** One old answer is not yet a release by somebody else. */
 export const ODD_MS = 60_000;
 const number = (minimum: number, maximum: number): Schema => ({ type: 'integer', minimum, maximum });
@@ -278,7 +274,7 @@ export async function openCase(given: OpenInput, ports: RecoveryPorts): Promise<
   const [at, packetDigest] = [iso(now), digestJson(packet)];
   const code = stopped ? findings.find((f) => f.level === 'stop')?.code ?? '' : packet.steps.length ? 'READY' : 'CHECKING';
   const status: CaseStatus = stopped ? 'halted' : 'open';
-  const c: RecoveryCase = { schema: CASE_SCHEMA_ID, ref: refFor('case', { packetDigest, at }), revision: 1, packet, packetDigest, status, code, done: 0, passed: 0, since: at, quietUntil: quietAfter(await ports.cases.latest(e.workerTarget)), oddSince: null, running: null, tries: [], entries: [], needs: packet.needs, history: [{ code, status, at }], receipt: null };
+  const c: RecoveryCase = { schema: CASE_SCHEMA_ID, ref: refFor('case', { packetDigest, at }), revision: 1, packet, packetDigest, status, code, done: 0, passed: 0, since: at, oddSince: null, running: null, tries: [], entries: [], needs: packet.needs, history: [{ code, status, at }], receipt: null };
   // The same question in the same moment has the same answer.
   const twin = await ports.cases.get(c.ref);
   if (twin) return twin;
@@ -297,12 +293,6 @@ async function settled(c: RecoveryCase, ports: RecoveryPorts): Promise<void> {
   const entry = c.running === null ? null : await ports.ledger.find(c.running);
   if (entry && OPEN_STATES.includes(entry.state)) throw new Refusal('OUTCOME_OPEN', 'nobody knows yet what the last change did; look at it first');
 }
-/** A write that was given up can land after its case has ended. */
-function quietAfter(c: RecoveryCase | null): string | null {
-  const times = [...(c?.quietUntil ? [parseTime(c.quietUntil)] : []), ...(c?.tries ?? []).filter((t) => t.code === 'NOT_APPLIED').map((t) => parseTime(t.at) + QUIET_MS)];
-  return times.length ? iso(Math.max(...times)) : null;
-}
-
 const intact = (c: RecoveryCase | null, ref: string): c is RecoveryCase => c !== null && c.ref === ref && c.schema === CASE_SCHEMA_ID && digestJson(c.packet) === c.packetDigest;
 const ended = (code: string, state: string): boolean => state === 'failed' || code === 'NOT_APPLIED';
 
@@ -392,8 +382,6 @@ export async function look(caseRef: string, ports: RecoveryPorts): Promise<Recov
   const verdict = judge(probe, { gate, versionRef: p.versionRef, api, web, environment: p.environment, since: parseTime(c.since), now: ports.clock.now(), limits: p.limits });
   if (verdict.state === 'fail') return fail(verdict.code);
   if (verdict.state === 'wait') return to({ ...calm, code: verdict.code });
-  // A lost change of an earlier case could still undo this one.
-  if (gate === 'release' && c.quietUntil !== null && ports.clock.now() < parseTime(c.quietUntil)) return to({ ...calm, code: 'QUIET_PERIOD' });
   if (gate === 'traffic') return to({ ...calm, passed: c.done, code: p.steps[c.done]?.by === 'person' ? 'PERSON_NEXT' : 'READY' });
 
   // Good numbers are not enough: everything else has to be as it was approved, now.
@@ -451,9 +439,6 @@ export async function caseEarly(plan: ChangePlan, grantRef: string, knownGoodRef
   }
   // The last change has an outcome that this case has not taken in yet.
   if (c.running !== null && c.running !== plan.ref && await ports.ledger.find(c.running)) return 'LOOK_FIRST';
-  const last = c.tries.filter((t) => t.step === c.done).at(-1);
-  if (p.purpose === 'promote' && c.quietUntil !== null && ports.clock.now() < parseTime(c.quietUntil)) return 'QUIET_PERIOD';
-  if (last?.code === 'NOT_APPLIED' && ports.clock.now() - parseTime(last.at) < QUIET_MS) return 'QUIET_PERIOD';
   if (c.running !== plan.ref) await ports.cases.save({ ...c, revision: c.revision + 1, running: plan.ref });
   return null;
 }

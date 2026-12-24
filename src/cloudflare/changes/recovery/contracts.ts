@@ -45,7 +45,7 @@ const PACKET: Schema = object({
 });
 const STATUS = oneOf('open', 'halted', 'failed', 'verified');
 export const CASE_SCHEMA: Schema = object({
-  schema: { const: CASE_SCHEMA_ID }, ref: REF, revision: count(1e9), packet: PACKET, packetDigest: DIGEST, status: STATUS, code: CODE, done: count(10), passed: count(10), since: UTC, quietUntil: nullable(UTC), oddSince: nullable(UTC), running: nullable(REF), tries: list(object({ step: count(10), planRef: REF, entryRef: REF, code: CODE, at: UTC }), 50), entries: list(REF, 50),
+  schema: { const: CASE_SCHEMA_ID }, ref: REF, revision: count(1e9), packet: PACKET, packetDigest: DIGEST, status: STATUS, code: CODE, done: count(10), passed: count(10), since: UTC, oddSince: nullable(UTC), running: nullable(REF), tries: list(object({ step: count(10), planRef: REF, entryRef: REF, code: CODE, at: UTC }), 50), entries: list(REF, 50),
   needs: NEED, history: list(object({ code: CODE, status: STATUS, at: UTC }), 200), receipt: nullable(RECOVERY_RECEIPT_SCHEMA),
 });
 export const CONFIRMATION_SCHEMA: Schema = object({ planRef: REF, caseRef: REF, codes: list(oneOf(...FINDING_CODES), 50), principalRef: REF, principalKind: { const: 'human' }, at: UTC });

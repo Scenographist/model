@@ -292,7 +292,7 @@ test('a late landing belongs to the case that sent it', async () => {
   w.lab.faults.push({ on: 'traffic', fault: 'late', delayMs: 10 * MINUTE });
   await run(w, c);
   let d = await again(w, c, 3);
-  assert.deepEqual([d.code, d.done], ['NOT_APPLIED', 0]);
+  assert.deepEqual([d.code, d.done], ['OUTCOME_UNKNOWN', 0]);
   d = await again(w, d, 8);
   assert.deepEqual([d.status, d.code, d.done], ['open', 'CHECKING', 1]);
 });

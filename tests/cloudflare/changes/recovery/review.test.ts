@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { Refusal } from '../../../../src/core/refusal.ts';
 import { sha256 } from '../../../../src/core/digest.ts';
 import { D1, DURABLE_OBJECTS } from '../../../../src/cloudflare/changes/dev-release/testing.ts';
 import { iso } from '../../../../src/cloudflare/changes/planner/index.ts';
@@ -114,28 +115,25 @@ test('4. an incident can be ended by a fix, from a split or from a bad release',
   }
 });
 
-test('5. a recovery is not finished while a lost change could still land', async () => {
-  const { w, good, c } = await ready();
-  await run(w, c);
-  let d = await again(w, c, 6);
-  w.lab.faults.push({ on: 'traffic', fault: 'late', delayMs: 14 * MINUTE });
-  await run(w, d);
-  d = await again(w, d, 3);
-  assert.equal(d.code, 'NOT_APPLIED');
-  let back = await rollback(w, good);
-  await run(w, back);
-  back = await again(w, back, 6);
-  assert.deepEqual([back.status, back.code], ['open', 'QUIET_PERIOD']);
-  back = await again(w, await again(w, back, 6), 1);
-  assert.deepEqual([back.status, back.code, percentages(w)], ['failed', 'RESTORATION_FAILED', [100]], 'it landed, and the case says so');
-  // Without a late landing it only takes longer. The next release waits as well.
-  const x = await ready();
-  x.w.lab.faults.push({ on: 'traffic', fault: 'timeout-before' });
-  await run(x.w, x.c);
-  await again(x.w, x.c, 3);
-  await rollback(x.w, x.good);
-  const next = await fix(x.w, 2, x.good);
-  assert.deepEqual([next.status, (await run(x.w, next)).warnings], ['open', ['quiet-period']], 'also after a case in between');
+test('5. nothing else is sent while a lost change could still land', async () => {
+  for (const lands of [true, false]) {
+    const { w, good, c } = await ready();
+    await run(w, c);
+    let d = await again(w, c, 6);
+    w.lab.faults.push(lands ? { on: 'traffic', fault: 'late', delayMs: 14 * MINUTE } : { on: 'traffic', fault: 'timeout-before' });
+    await run(w, d);
+    d = await again(w, d, 3);
+    assert.equal(d.code, 'OUTCOME_UNKNOWN');
+    const sent = w.lab.writes.length;
+    const early = await rollback(w, good).then(async (back) => (await run(w, back)).status, (e: unknown) => (e instanceof Refusal ? e.code : String(e)));
+    assert.deepEqual([early, w.lab.writes.length], ['OUTCOME_OPEN', sent], 'the recovery waits as well');
+    d = await again(w, d, 12);
+    assert.deepEqual([d.code, d.done], lands ? ['CHECKING', 2] : ['NOT_APPLIED', 1]);
+    let back = await rollback(w, good);
+    assert.equal((await run(w, back)).status, 'pending');
+    back = await again(w, back, 6);
+    assert.deepEqual([back.status, percentages(w), w.lab.writes.length], ['verified', [100], sent + 1]);
+  }
 });
 
 test('6. what the planner cannot name is not promised', async () => {

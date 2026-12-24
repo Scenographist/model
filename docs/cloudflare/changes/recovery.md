@@ -111,7 +111,7 @@ After a failure:
 
 - [ ] Write down when the incident began. Recovery time counts from there.
 - [ ] Open a `rollback` case. If it halts, follow `needs`. Do not force it: Cloudflare offers `force` when a secret has changed, and this code never uses it.
-- [ ] `QUIET_PERIOD` means that a lost change could still land. The recovery is not finished before it is over.
+- [ ] A change without an answer blocks everything else, also a rollback (`OUTCOME_OPEN`), until it shows up or 15 minutes have passed. Traffic stays as it is during that time. If that is too long, a person changes it in Cloudflare and writes a settlement once the 15 minutes are over.
 - [ ] When the database is ahead, release a fix: a `promote` case with the incident.
 - [ ] After `RESTORATION_FAILED`, people take over. Fix forward and look at the provider.
 - [ ] Keep the case, the recovery receipt and the ledger entries with the incident.

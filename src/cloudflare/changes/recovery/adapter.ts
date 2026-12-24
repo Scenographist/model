@@ -101,6 +101,13 @@ export class RecoveryAdapter implements Provider, Observer {
     for (const v of split) versions.push({ percentage: v.percentage, facts: await this.#facts(e, v.id, reachable) });
     return { versions, value: this.#trafficValue(e, split, String(versions[0]?.facts.value['artifactDigest'])) };
   }
+  /** A deployment of the Worker carries the key of the write that made it. A Pages rollback leaves no mark. */
+  async landed(targetRef: string, kind: Kind, idempotencyDigest: string): Promise<boolean> {
+    if (kind !== 'worker.deployment') return false;
+    const e = await this.#entry(targetRef);
+    const live = asArray(asObject(await this.#wire.call(e.credentialRef, READS.deployments, 'GET', `${this.#worker(e)}/deployments`))['deployments'])[0];
+    return targetRef === e.workerTarget && asObject(asObject(live)['annotations'] ?? {})['workers/message'] === idempotencyDigest;
+  }
   #trafficValue(e: ServiceEntry, split: readonly { versionRef: string; percentage: number }[], artifactDigest: string): Value {
     return { worker: e.scriptName, versions: split.map(({ versionRef, percentage }) => ({ versionRef, percentage })), artifactDigest };
   }
