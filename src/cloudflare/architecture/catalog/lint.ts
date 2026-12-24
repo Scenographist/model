@@ -41,7 +41,12 @@ export function forbiddenField(name: string, schema: unknown, side: 'input' | 'o
 
 /** Text that looks like a provider identifier outside a handle, a token, an address of a person or a home directory. */
 const REAL = /(?<![0-9a-f])(?<!\b(?:ref|cur)_)[0-9a-f]{32}(?![0-9a-f])|bearer\s+\S|-----BEGIN|[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[A-Za-z]|\/(home|Users)\//i;
-export const looksReal = (v: unknown): boolean => REAL.test(canonicalJson(v));
+/** Tokens with a known prefix or shape, and home directories of other systems. */
+const TOKENS = /(?<![A-Za-z0-9])(cf[a-z]{1,3}_|gh[opsur]_|github_pat_)[A-Za-z0-9_-]{20}|(?<![A-Za-z0-9])v1\.0-[0-9a-f]{16}|eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{4}|[A-Za-z]:\\{1,2}Users\\|\/root\//;
+/** Forty characters of mixed case with a digit, on their own: what an API token of the provider looks like. */
+const BARE = /(?<![A-Za-z0-9_-])(?!(?:ref|cur)_)(?=[A-Za-z_-]*[0-9])(?=[a-z0-9_-]*[A-Z])(?=[A-Z0-9_-]*[a-z])[A-Za-z0-9_-]{40}(?![A-Za-z0-9_-])/;
+/** Some patterns, not all: a review still has to look. */
+export const looksReal = (v: unknown): boolean => { const all = canonicalJson(v); return [REAL, TOKENS, BARE].some((p) => p.test(all)); };
 
 /**
  * Whether a pattern can only take time in proportion to a small power of the

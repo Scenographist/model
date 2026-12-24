@@ -12,7 +12,7 @@ import type { Kind } from './world.ts';
 
 /** page: page and per_page. cursor: result_info.cursor. after: result_info.cursors.after. none: everything at once. */
 export type Codec = 'page' | 'cursor' | 'after' | 'none';
-export type Action = 'list' | 'get' | 'create' | 'update' | 'delete' | 'verify-token' | 'sql' | 'restore' | 'bookmark' | 'logs' | 'graphql' | 'rollback' | 'put-secret' | 'content';
+export type Action = 'list' | 'get' | 'create' | 'update' | 'delete' | 'verify-token' | 'sql' | 'restore' | 'bookmark' | 'logs' | 'graphql' | 'rollback' | 'put-secret' | 'content' | 'metrics';
 export interface Route {
   readonly method: Method;
   readonly template: string;
@@ -22,6 +22,8 @@ export interface Route {
   readonly codec: Codec;
   /** The largest page the provider gives. */
   readonly largest: number;
+  /** What the page size is called. The other name is ignored, as by the provider. */
+  readonly size: 'per_page' | 'limit';
   /** Where a list sits inside `result`. Null when `result` is the array. */
   readonly container: string | null;
   /** The field of a resource that the last path part names. */
@@ -31,8 +33,8 @@ export interface Route {
   readonly fixed: string | null;
 }
 const A = '/accounts/{account_id}', Z = '/zones/{zone_id}', W = `${A}/workers/scripts/{script}`;
-type More = Partial<Pick<Route, 'codec' | 'largest' | 'container' | 'key' | 'unverified' | 'fixed'>>;
-const r = (method: Method, template: string, action: Action, kind: Route['kind'], permission: string, more: More = {}): Route => ({ method, template, action, kind, permission, codec: 'none', largest: 1000, container: null, key: 'id', unverified: false, fixed: null, ...more });
+type More = Partial<Pick<Route, 'codec' | 'largest' | 'size' | 'container' | 'key' | 'unverified' | 'fixed'>>;
+const r = (method: Method, template: string, action: Action, kind: Route['kind'], permission: string, more: More = {}): Route => ({ method, template, action, kind, permission, codec: 'none', largest: 1000, size: 'per_page', container: null, key: 'id', unverified: false, fixed: null, ...more });
 const list = (t: string, kind: Kind, permission: string, codec: Codec = 'none', more: More = {}) => r('GET', t, 'list', kind, permission, { codec, ...more });
 const get = (t: string, kind: Kind, permission: string, key = 'id') => r('GET', t, 'get', kind, permission, { key });
 
@@ -62,17 +64,19 @@ export const ROUTES: readonly Route[] = [
   r('POST', `${A}/pages/projects/{project}/deployments/{id}/rollback`, 'rollback', 'pages-deployment', 'Pages Write'),
 
   list(`${A}/d1/database`, 'd1', 'D1 Read', 'page'), get(`${A}/d1/database/{id}`, 'd1', 'D1 Read'),
-  r('POST', `${A}/d1/database`, 'create', 'd1', 'D1 Write'), r('DELETE', `${A}/d1/database/{id}`, 'delete', 'd1', 'D1 Write'),
+  r('POST', `${A}/d1/database`, 'create', 'd1', 'D1 Write'), r('PATCH', `${A}/d1/database/{id}`, 'update', 'd1', 'D1 Write'), r('DELETE', `${A}/d1/database/{id}`, 'delete', 'd1', 'D1 Write'),
   r('POST', `${A}/d1/database/{id}/query`, 'sql', 'd1', 'D1 Read'),
   r('GET', `${A}/d1/database/{id}/time_travel/bookmark`, 'bookmark', 'd1', 'D1 Read'), r('POST', `${A}/d1/database/{id}/time_travel/restore`, 'restore', 'd1', 'D1 Write'),
   list(`${A}/r2/buckets`, 'r2', 'Workers R2 Storage Read', 'cursor', { container: 'buckets' }), get(`${A}/r2/buckets/{name}`, 'r2', 'Workers R2 Storage Read', 'name'),
   r('POST', `${A}/r2/buckets`, 'create', 'r2', 'Workers R2 Storage Write'), r('DELETE', `${A}/r2/buckets/{name}`, 'delete', 'r2', 'Workers R2 Storage Write', { key: 'name' }),
+  list(`${A}/r2/buckets/{bucket}/objects`, 'r2-object', 'Workers R2 Storage Read', 'cursor'),
   list(`${A}/storage/kv/namespaces`, 'kv', 'Workers KV Storage Read', 'page'), get(`${A}/storage/kv/namespaces/{id}`, 'kv', 'Workers KV Storage Read'),
-  list(`${A}/storage/kv/namespaces/{namespace}/keys`, 'kv-key', 'Workers KV Storage Read', 'after'),
+  list(`${A}/storage/kv/namespaces/{namespace}/keys`, 'kv-key', 'Workers KV Storage Read', 'cursor', { size: 'limit' }),
   r('POST', `${A}/storage/kv/namespaces`, 'create', 'kv', 'Workers KV Storage Write'), r('DELETE', `${A}/storage/kv/namespaces/{id}`, 'delete', 'kv', 'Workers KV Storage Write'),
   list(`${A}/queues`, 'queue', 'Queues Read', 'page', { largest: 500 }), get(`${A}/queues/{id}`, 'queue', 'Queues Read'), list(`${A}/queues/{queue}/consumers`, 'consumer', 'Queues Read'),
-  r('POST', `${A}/queues`, 'create', 'queue', 'Queues Write'), r('PUT', `${A}/queues/{queue}/consumers/{id}`, 'update', 'consumer', 'Queues Write'), r('DELETE', `${A}/queues/{id}`, 'delete', 'queue', 'Queues Write'),
-  list(`${A}/workers/durable_objects/namespaces`, 'do-namespace', 'Workers Scripts Read', 'page'), list(`${A}/workers/durable_objects/namespaces/{namespace}/objects`, 'do-object', 'Workers Scripts Read', 'after'),
+  r('GET', `${A}/queues/{id}/metrics`, 'metrics', 'queue', 'Queues Read'),
+  r('POST', `${A}/queues`, 'create', 'queue', 'Queues Write'), r('PATCH', `${A}/queues/{id}`, 'update', 'queue', 'Queues Write'), r('POST', `${A}/queues/{queue}/consumers`, 'create', 'consumer', 'Queues Write'), r('PUT', `${A}/queues/{queue}/consumers/{id}`, 'update', 'consumer', 'Queues Write'), r('DELETE', `${A}/queues/{id}`, 'delete', 'queue', 'Queues Write'),
+  list(`${A}/workers/durable_objects/namespaces`, 'do-namespace', 'Workers Scripts Read', 'page'), list(`${A}/workers/durable_objects/namespaces/{namespace}/objects`, 'do-object', 'Workers Scripts Read', 'cursor', { size: 'limit', largest: 10_000 }),
 
   list(`${Z}/dns_records`, 'dns', 'DNS Read', 'page'), get(`${Z}/dns_records/{id}`, 'dns', 'DNS Read'),
   r('POST', `${Z}/dns_records`, 'create', 'dns', 'DNS Write'), r('PATCH', `${Z}/dns_records/{id}`, 'update', 'dns', 'DNS Write'), r('DELETE', `${Z}/dns_records/{id}`, 'delete', 'dns', 'DNS Write'),
@@ -83,7 +87,8 @@ export const ROUTES: readonly Route[] = [
   list(`${A}/access/apps`, 'access-app', 'Access: Apps and Policies Read', 'page'), get(`${A}/access/apps/{id}`, 'access-app', 'Access: Apps and Policies Read'),
   list(`${A}/access/apps/{app}/policies`, 'access-policy', 'Access: Apps and Policies Read', 'page'), r('PUT', `${A}/access/apps/{app}/policies/{id}`, 'update', 'access-policy', 'Access: Apps and Policies Write'),
 
-  list(`${A}/logs/audit`, 'audit-log', 'Audit Logs Read', 'after'),
+  list(`${Z}/api_gateway/operations`, 'api-operation', 'Domain API Gateway Read', 'page', { largest: 50 }), list(`${A}/gateway/rules`, 'gateway-rule', 'Zero Trust Read'),
+  list(`${A}/logs/audit`, 'audit-log', 'Audit Logs Read', 'cursor', { size: 'limit' }),
   list(`${A}/billing/usage`, 'usage', 'Billing Read', 'none', { unverified: true }),
   r('POST', '/graphql', 'graphql', 'analytics', 'Account Analytics Read'),
 ];

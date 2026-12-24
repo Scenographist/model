@@ -25,7 +25,7 @@ export type CoverageState =
 
 export const COVERAGE_REASONS = [
   'NOT_ENABLED', 'PERMISSION_UNDECLARED', 'GRANT_MISSING', 'POLICY_DENIED', 'GRANT_REQUIRED', 'PROVIDER_DENIED', 'SCOPE_CHANGED',
-  'LISTING_INCOMPLETE', 'CONFLICTING_ITEM', 'MALFORMED_ITEM', 'MALFORMED_PAGE', 'THROTTLED', 'TIMEOUT', 'PROVIDER_FAILED', 'NOT_FOUND', 'PARTIAL_ANSWER', 'BUDGET_SPENT',
+  'LISTING_INCOMPLETE', 'CONFLICTING_ITEM', 'MALFORMED_ITEM', 'MALFORMED_PAGE', 'THROTTLED', 'TIMEOUT', 'PROVIDER_UNAVAILABLE', 'PROVIDER_FAILED', 'NOT_FOUND', 'PARTIAL_ANSWER', 'BUDGET_SPENT', 'CANCELLED',
 ] as const;
 export type CoverageReason = (typeof COVERAGE_REASONS)[number];
 
@@ -76,7 +76,7 @@ const FAILURE: Readonly<Record<FailureCode, readonly [CoverageState, CoverageRea
   INVALID: ['unavailable', 'PROVIDER_FAILED'],
   DENIED: ['inaccessible', 'PROVIDER_DENIED'],
   NOT_FOUND: ['unavailable', 'NOT_FOUND'],
-  UNAVAILABLE: ['unavailable', 'PROVIDER_FAILED'],
+  UNAVAILABLE: ['unavailable', 'PROVIDER_UNAVAILABLE'],
   STALE: ['unavailable', 'PROVIDER_FAILED'],
   PARTIAL: ['unavailable', 'PROVIDER_FAILED'],
   THROTTLED: ['unavailable', 'THROTTLED'],
@@ -94,8 +94,8 @@ export function currentScope(ports: Pick<CollectorPorts, 'session' | 'scopes' | 
   return scope;
 }
 
-const sameAuthority = (a: AssignedScope, b: AssignedScope | null): boolean =>
-  b !== null && a.policyRevision === b.policyRevision && a.credentialGeneration === b.credentialGeneration;
+/** All of the scope counts: a resource can be unassigned without a new revision. */
+export const authorityOf = (s: AssignedScope): string => digestJson(s);
 
 export function writeAudit(ports: Pick<CollectorPorts, 'audit' | 'session' | 'clock'>, event: Omit<AuditEvent, 'at' | 'actor' | 'project' | 'environment'>): string {
   const { session, audit, clock } = ports;
@@ -119,17 +119,17 @@ function preflight(ports: CollectorPorts, scope: AssignedScope, op: OperationSpe
   return decision === 'deny' ? ['inaccessible', 'POLICY_DENIED'] : ['inaccessible', 'GRANT_REQUIRED'];
 }
 
-/** Rejects when the signal aborts, even if the transport ignores it. */
+/** Rejects when the signal aborts, even if the transport ignores it. The caller knows why it aborted. */
 function abortable<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
   return new Promise((resolve, reject) => {
-    const stop = (): void => reject(new Refusal('TIMEOUT', 'the deadline passed'));
+    const stop = (): void => reject(new Refusal('TIMEOUT', 'the read was stopped'));
     if (signal.aborted) return stop();
     signal.addEventListener('abort', stop, { once: true });
     work.then(resolve, reject).finally(() => signal.removeEventListener('abort', stop));
   });
 }
 
-export async function collect<T>(ports: CollectorPorts, reading: Reading<T>, deadlineMs: number = reading.operation.budget.deadlineMs): Promise<Collected<T>> {
+export async function collect<T>(ports: CollectorPorts, reading: Reading<T>, deadlineMs: number = reading.operation.budget.deadlineMs, signal?: AbortSignal): Promise<Collected<T>> {
   const { operation: op, place } = reading;
   const { clock } = ports;
   const started = clock.now();
@@ -155,12 +155,17 @@ export async function collect<T>(ports: CollectorPorts, reading: Reading<T>, dea
   if (!scope || !account || (place.zone !== undefined && zone?.account !== account.alias) || (op.scope.boundary === 'zone') !== (place.zone !== undefined)) return finish('inaccessible', ['POLICY_DENIED']);
   const refused = preflight(ports, scope, op, account, zone, place);
   if (refused) return finish(refused[0], [refused[1]]);
+  if (signal?.aborted) return finish('unavailable', ['CANCELLED']);
+  const authority = authorityOf(scope);
+  const ended = (): boolean => { const now = currentScope(ports); return now === null || authorityOf(now) !== authority; };
   writeAudit(ports, { operation: id, phase: 'intent', policyRevision: scope.policyRevision, inputDigest, outcome: 'permitted', providerRequestIds: [], calls: 0, durationMs: 0 });
 
   const resolved: ResolvedScope = { accountId: account.accountId, ...(zone ? { zoneId: zone.zoneId } : {}), path: { ...place.path } };
   const params: Params = { ...reading.params, ...(op.paging && op.paging.codec !== 'single' ? { pageSize: op.paging.pageSize } : {}) };
   const abort = new AbortController();
   const cancel = clock.after(deadlineMs, () => abort.abort());
+  const stop = (): void => abort.abort();
+  signal?.addEventListener('abort', stop, { once: true });
   const seen = new Set<string>();
   const found = new Map<string, T>();
   const digests = new Map<string, string>();
@@ -168,7 +173,7 @@ export async function collect<T>(ports: CollectorPorts, reading: Reading<T>, dea
   let next: string | undefined;
   try {
     for (;;) {
-      if (!sameAuthority(scope, currentScope(ports))) return finish('inaccessible', ['SCOPE_CHANGED']);
+      if (ended()) return finish('inaccessible', ['SCOPE_CHANGED']);
       let page: TransportResult;
       calls += 1;
       try {
@@ -177,7 +182,8 @@ export async function collect<T>(ports: CollectorPorts, reading: Reading<T>, dea
         // Whatever the transport threw may hold provider text. Only its kind is kept.
         page = { ok: false, code: error instanceof Refusal && error.code === 'TIMEOUT' ? 'TIMEOUT' : 'UNKNOWN', requestId: null };
       }
-      if (!sameAuthority(scope, currentScope(ports))) return finish('inaccessible', ['SCOPE_CHANGED']);
+      if (ended()) return finish('inaccessible', ['SCOPE_CHANGED']);
+      if (signal?.aborted) return finish('unavailable', ['CANCELLED']);
       if (page.requestId !== null && /^[A-Za-z0-9-]{1,64}$/.test(page.requestId)) requestIds.push(page.requestId);
       if (!page.ok) {
         const [state, reason] = FAILURE[page.code] ?? FAILURE.UNKNOWN;
@@ -188,6 +194,8 @@ export async function collect<T>(ports: CollectorPorts, reading: Reading<T>, dea
       if (page.partialErrors) reasons.add('PARTIAL_ANSWER');
       if (page.incomplete) reasons.add('LISTING_INCOMPLETE');
       const items = reading.items(page.result);
+      // Nothing could be read. An empty list would look as if there were nothing.
+      if (items === null && calls === 1) return finish('unavailable', [...reasons, 'MALFORMED_PAGE']);
       if (items === null) reasons.add('MALFORMED_PAGE');
       for (const item of items ?? []) {
         const kept = reading.project(item);
@@ -209,6 +217,7 @@ export async function collect<T>(ports: CollectorPorts, reading: Reading<T>, dea
     }
   } finally {
     cancel();
+    signal?.removeEventListener('abort', stop);
   }
   return finish(reasons.size ? 'partial' : 'complete', reasons, [...found.values()]);
 }

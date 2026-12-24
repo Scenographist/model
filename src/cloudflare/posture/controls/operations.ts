@@ -4,28 +4,22 @@
 // sensitive reads (S), although none of that is shown.
 import type { JsonObject, Schema } from '../../../core/json-schema.ts';
 import {
-  ALIAS, CODE, type Environment, type Evidence, type Fragment, FRAGMENT_SCHEMA, int, list, object, oneOf, operation, type OperationSpec, pair, REF, request, type Risk, UTC,
+  ALIAS, CODE, type Environment, type Fragment, FRAGMENT_SCHEMA, int, list, object, oneOf, operation, type OperationSpec, pair, REF, request, type Risk, UTC,
 } from '../../architecture/catalog/index.ts';
-import { sha256 } from '../../../core/digest.ts';
-import { composed, internalRead, localBudget, readGroups } from '../../inventory/graph/index.ts';
+import { composed, internalRead, localBudget, OPENAPI, readGroups } from '../../inventory/graph/index.ts';
 import { CONTROL_STATES, type View } from './snapshot.ts';
 
-/** The issue proposes these groups. A grant still has to be proved in the project profile. */
-const GROUPS: Evidence = {
-  kind: 'synthetic', source: 'Scenographist/model issue 90', readOn: '2026-12-24',
-  sha256: sha256('Candidate groups: DNS Read, Zone Settings Read, Zone WAF Read, Access Apps and Policies Read, Domain API Gateway Read, Zero Trust Read.'),
-};
 const SENSITIVE: Readonly<Record<Environment, Risk>> = { development: 'S', preview: 'S', production: 'S' };
 const onZone = { scope: { boundary: 'zone', targets: ['zone'] }, params: { zone_id: 'zone.id' } } as const;
 const onAccount = { scope: { boundary: 'account', targets: ['account'] }, params: { account_id: 'account.id' } } as const;
-const zoneGroup = (group: string): OperationSpec['permissions'] => readGroups('zone', [group], GROUPS);
-const accountGroups = (...groups: string[]): OperationSpec['permissions'] => readGroups('account', groups, GROUPS);
+const zoneGroup = (group: string): OperationSpec['permissions'] => readGroups('zone', [group]);
+const accountGroups = (...groups: string[]): OperationSpec['permissions'] => readGroups('account', groups);
 
 export const DNS_RECORDS = internalRead({
   ...onZone, tool: 'controls.read-dns', description: 'Read the DNS records of one assigned zone.', path: '/zones/{zone_id}/dns_records', codec: 'page', stableId: '/id', rateClass: 'dns-read', permissions: zoneGroup('DNS Read'),
 });
 const setting = (name: string): OperationSpec => internalRead({
-  ...onZone, tool: `controls.read-${name.replaceAll('_', '-')}`, description: `Read the zone setting ${name.replaceAll('_', ' ')}.`, path: `/zones/{zone_id}/settings/${name}`, codec: 'single', stableId: '/id', rateClass: 'zones-read', permissions: zoneGroup('Zone Settings Read'),
+  ...onZone, tool: `controls.read-${name.replaceAll('_', '-')}`, description: `Read the zone setting ${name.replaceAll('_', ' ')}.`, path: `/zones/{zone_id}/settings/${name}`, codec: 'single', one: true, stableId: '/id', rateClass: 'zones-read', permissions: zoneGroup('Zone Settings Read'),
 });
 export const SSL_MODE = setting('ssl');
 export const MIN_TLS = setting('min_tls_version');
@@ -35,10 +29,10 @@ export const RULESETS = internalRead({
 });
 export const RULESET = internalRead({
   ...onZone, scope: { boundary: 'zone', targets: ['ruleset'] }, tool: 'controls.read-ruleset', description: 'Read the rules of one assigned ruleset.', path: '/zones/{zone_id}/rulesets/{ruleset_id}', params: { zone_id: 'zone.id', ruleset_id: 'target.id' },
-  codec: 'single', stableId: '/id', rateClass: 'rulesets-read', permissions: zoneGroup('Zone WAF Read'), atLeast: SENSITIVE,
+  codec: 'single', one: true, stableId: '/id', rateClass: 'rulesets-read', permissions: zoneGroup('Zone WAF Read'), atLeast: SENSITIVE,
 });
-/** The provider's group is called "Access: Apps and Policies Read". The issue writes it without the colon. */
-const accessGroups = accountGroups('Access: Apps and Policies Read', 'Access Apps and Policies Read');
+/** Issue 90 writes this name without the colon. The provider has it with one. */
+const accessGroups = accountGroups('Access: Apps and Policies Read');
 export const ACCESS_APPS = internalRead({
   ...onAccount, tool: 'controls.read-access-apps', description: 'Read the Access applications of one assigned account.', path: '/accounts/{account_id}/access/apps', codec: 'page', stableId: '/id', rateClass: 'access-read', permissions: accessGroups, atLeast: SENSITIVE,
 });
@@ -47,7 +41,7 @@ export const ACCESS_POLICIES = internalRead({
   params: { account_id: 'account.id', app_id: 'target.id' }, codec: 'page', stableId: '/id', rateClass: 'access-read', permissions: accessGroups, atLeast: SENSITIVE,
 });
 export const API_OPERATIONS = internalRead({
-  ...onZone, tool: 'controls.read-api-operations', description: 'Read the API Shield operations of one assigned zone.', path: '/zones/{zone_id}/api_gateway/operations', codec: 'page', stableId: '/operation_id', rateClass: 'api-gateway-read',
+  ...onZone, tool: 'controls.read-api-operations', description: 'Read the API Shield operations of one assigned zone.', path: '/zones/{zone_id}/api_gateway/operations', codec: 'page', pageSize: 50, stableId: '/operation_id', rateClass: 'api-gateway-read',
   permissions: zoneGroup('Domain API Gateway Read'),
 });
 export const GATEWAY_RULES = internalRead({
@@ -148,7 +142,7 @@ const inspect = (view: View): OperationSpec => operation({
   data: object({ snapshotRef: REF, target: REF, parts: list(PART, 10), items: list(itemOf(view), 100) }),
   projection: { collection: null, fields: [], supplied: Object.keys(propertiesOf(itemOf(view))), beside: ['snapshotRef', 'target', 'parts'] },
   scope: { boundary: targetKind(view), targets: [targetKind(view)] }, paging: { codec: 'single', maxPages: 1, pageSize: 100, stableId: '/ref' }, budget: { ...localBudget, rateClass: 'controls' },
-  feature: { state: 'offline', reason: null }, source: GROUPS,
+  feature: { state: 'offline', reason: null }, source: OPENAPI,
   examples: pair(request(targetKind(view), { view }), {
     snapshotRef: refTo('snapshot'), target: refTo(targetKind(view)), parts: [{ source: PARTS[view][0]!.tool.replace('controls.read-', ''), coverage: 'complete', reasons: [], observedAt: AT }], items: EXAMPLES[view] as JsonObject[],
   }),

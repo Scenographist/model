@@ -533,10 +533,8 @@
   "status": "denied",
   "evidenceRefs": [],
   "observedAt": "2026-01-01T00:00:00.000Z",
-  "warnings": [
-   "grant-required"
-  ],
-  "auditId": "ref_audit-0000000000000002",
+  "warnings": [],
+  "auditId": "ref_audit-0000000000000001",
   "error": {
    "code": "DENIED",
    "retryable": false

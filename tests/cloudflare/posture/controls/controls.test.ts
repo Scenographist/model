@@ -204,13 +204,26 @@ test('a refusal before the call makes no call at all', async () => {
   for (const extra of [{ view: 'secrets' }, { expression: 'true' }, { zone_id: ZONE }]) { const s = setup(); await assert.rejects(s.ask('dns', undefined, extra)); assert.equal(s.w.attempts.length, 0); }
 });
 
-test('without a sensitive grant the plain parts of the firewall are shown and the rules are unknown', async () => {
+test('without a sensitive grant a sensitive view shows nothing and reads nothing, also for a later page', async () => {
   const s = setup();
   s.w.decision = (_o, risk) => (risk === 'R' ? 'read' : 'needsGrant');
-  assert.deepEqual((await s.items('waf')).map((c) => line(c)), ['waf-phase absent', 'waf-phase unknown rules-not-read grant-required', 'waf-phase unknown rules-not-read grant-required']);
-  assert.deepEqual(s.calls(), [`read-rulesets ${ZONE}`]);
-  for (const view of ['access', 'gateway'] as const) { const r = await s.ask(view); assert.deepEqual([r.status, r.error?.code], ['denied', 'DENIED']); }
-  assert.equal(s.w.attempts.length, 1);
+  for (const view of ['waf', 'access', 'gateway'] as const) { const r = await s.ask(view); assert.deepEqual([r.status, r.error?.code, r.data], ['denied', 'DENIED', undefined]); }
+  assert.equal(s.w.attempts.length, 0);
+  for (const view of ['dns', 'tls', 'apiShield'] as const) assert.ok(dataOf(await s.ask(view)).items.length);
+  const t = setup();
+  const first = await t.ask('waf', undefined, { page: { limit: 2 } });
+  assert.ok(first.next);
+  t.w.decision = (_o, risk) => (risk === 'R' ? 'read' : 'needsGrant');
+  assert.equal((await t.ask('waf', undefined, { page: { limit: 2, cursor: first.next } })).status, 'denied');
+});
+
+test('a call that is cancelled sends nothing more', async () => {
+  for (const [view, sent] of [['tls', 1], ['waf', 1], ['access', 1]] as const) {
+    const stop = new AbortController();
+    const s = setup((a, signal) => { stop.abort(); return provider()(a, signal); });
+    const r = await s.controls.call('controls.inspect', { v: 1, requestId: '00000000-0000-4000-8000-0000000000aa', target: s.ref(view === 'access' ? 'main' : 'site'), view }, stop.signal);
+    assert.deepEqual([r.data, s.w.attempts.length], [undefined, sent], view);
+  }
 });
 
 test('nothing assigned means nothing asked', async () => {
@@ -340,14 +353,18 @@ test('whatever the provider answers, only known words come out and nothing is ca
     return v;
   };
   const seen = new Set<string>();
+  let failed = 0;
   for (let i = 0; i < 1500; i++) {
     const view = VIEWS[i % VIEWS.length]!;
     const s = setup((a, signal) => { const r = provider()(a, signal) as { result?: unknown }; return page(spoil(r.result)); });
     const r = await s.ask(view);
     assert.ok(!JSON.stringify([r, s.w.audit]).includes(CANARY), view);
+    // Nothing that could be read at all: no snapshot, and so nothing that could be called absent.
+    if (r.status === 'failed') { assert.deepEqual([r.data, r.error?.code], [undefined, 'PROVIDER']); failed += 1; continue; }
     const { items, parts } = dataOf(r);
     exact(view, items);
     for (const c of items) { seen.add(`${c.type} ${c.state}`); if (c.state === 'absent') assert.ok(parts[0]!.coverage === 'complete' && !parts[0]!.reasons.length); }
   }
   for (const type of ['dns-record', 'tls-mode', 'waf-phase', 'waf-rule', 'access-app', 'access-policy', 'api-operation', 'gateway-rule']) assert.ok(seen.has(`${type} observed`) && seen.has(`${type} unknown`), type);
+  assert.ok(failed > 0 && failed < 300, String(failed));
 });

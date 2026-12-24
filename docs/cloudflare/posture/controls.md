@@ -6,7 +6,8 @@ operations and Gateway rules. It only reads configuration. It never probes a
 site, looks for other resources or changes anything.
 
 Everything here is offline and synthetic. No part of it has talked to
-Cloudflare. The transport is a test double or the simulator (#74).
+Cloudflare. The tests use a test double, and the transport (#82) on the simulator
+(#74), also behind the real profile, policy and ledger (#75, #83, #84).
 
 ## Use it
 
@@ -36,12 +37,15 @@ A long answer has pages. All pages come from one reading and name one snapshot.
 
 S means that the call needs a sensitive-read grant. The answers of these calls
 hold expressions or identities, so reading them is sensitive although none of
-that is shown. Without the grant, `waf` still shows which phases exist if the
-host allows the view, and `access` and `gateway` are refused.
+that is shown. Without the grant the whole view is refused before its first read,
+and so is a later page of a view that was allowed before. In production a person
+has to approve such a view, and only a session with the `sensitive-read`
+entitlement can ask for that.
 
 One request makes at most 10 calls per list and stops at its deadline (15
 seconds unless the request says less) or after the session's read budget. The
-rest is then `unknown`.
+rest is then `unknown`. A caller can cancel with the third argument of `call`.
+Then nothing more is sent.
 
 ### Permission groups
 
@@ -54,8 +58,9 @@ rest is then `unknown`.
 | Domain API Gateway Read | `apiShield` |
 | Zero Trust Read | `gateway` |
 
-These come from issue #90. They are marked as synthetic evidence in the
-catalogue, because nobody has checked them against the provider yet.
+These are among the groups that Cloudflare's API description 4.0.0 lists for these
+operations. The description does not say whether one group alone is enough, and
+no token has been tried.
 
 ## Observed, absent, unknown
 
@@ -118,7 +123,7 @@ UPDATE_EXAMPLES=1 npm test -- tests/cloudflare/posture/controls/examples.test.ts
 ## Limits
 
 - No live provider has been used. Field names come from the published SDK 5.2.0.
-- The simulator has no API Shield and no Gateway, so those two views are tested
-  with scripted answers only.
+- The simulator is written from the published description. It shows that these
+  views follow it, and not that Cloudflare does.
 - The resource graph (#85) does not learn from these reads. `inventory.get`
   still shows a DNS record as never read after `controls.inspect` has seen it.

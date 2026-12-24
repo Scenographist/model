@@ -155,7 +155,30 @@ test('an item of somebody else is skipped silently, and a malformed one of ours 
   assert.deepEqual((await collect(w.ports, zones())).coverage.reasons, ['MALFORMED_ITEM']);
   w.answer = () => page({ not: 'a list' });
   const { coverage } = await collect(w.ports, zones());
-  assert.deepEqual([coverage.state, coverage.reasons], ['partial', ['MALFORMED_PAGE']]);
+  assert.deepEqual([coverage.state, coverage.reasons], ['unavailable', ['MALFORMED_PAGE']], 'nothing was readable');
+  w.answer = ({ next }) => (next ? page('not a list') : page(ids(1), 'more'));
+  assert.deepEqual((await collect(w.ports, zones())).coverage, { ...coverage, state: 'partial', calls: 2 });
   w.answer = () => ({ ok: true, result: ids(1), next: null, requestId: null, partialErrors: 1 });
   assert.deepEqual((await collect(w.ports, zones())).coverage.reasons, ['PARTIAL_ANSWER']);
+});
+
+test('a caller that gives up stops the calls that would follow', async () => {
+  const w = world();
+  const stop = new AbortController();
+  w.answer = () => { stop.abort(); return page(ids(1), 'more'); };
+  const { items, coverage } = await collect(w.ports, zones(), 10_000, stop.signal);
+  assert.deepEqual([items, coverage.state, coverage.reasons, w.attempts.length], [[], 'unavailable', ['CANCELLED'], 1]);
+  assert.deepEqual([(await collect(w.ports, zones(), 10_000, stop.signal)).coverage.reasons, w.attempts.length], [['CANCELLED'], 1]);
+  // Also when the transport never answers.
+  const late = new AbortController();
+  w.answer = () => new Promise(() => {});
+  const waiting = collect(w.ports, zones(), 10_000, late.signal);
+  late.abort();
+  assert.deepEqual((await waiting).coverage.reasons, ['CANCELLED']);
+});
+
+test('a resource that was unassigned without a new revision ends the reading', async () => {
+  const w = world();
+  w.answer = () => { w.scope = { ...w.scope!, resources: [], zones: [] }; return page(ids(1), 'more'); };
+  assert.deepEqual([(await collect(w.ports, zones())).coverage.reasons, w.attempts.length], [['SCOPE_CHANGED'], 1]);
 });

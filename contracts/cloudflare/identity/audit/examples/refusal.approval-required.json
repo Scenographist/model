@@ -1,0 +1,42 @@
+[
+  {
+    "schema": "sceno.cloudflare.audit-record/v1",
+    "seq": 0,
+    "previous": "31f3d9e147519c54fed9f54cc4897fa805e88e4c8329b97588213be833f32a4d",
+    "auditId": "ref_c5174fbbb3bce80de308e8a86e8f9641",
+    "event": "decided",
+    "predecessor": null,
+    "key": null,
+    "decision": "needsGrant",
+    "reason": "APPROVAL_REQUIRED",
+    "outcome": null,
+    "retryCount": 0,
+    "redacted": 0,
+    "actor": "agent:synthetic-builder",
+    "project": "alpha-stage",
+    "environment": "production",
+    "operation": "test.write/plain",
+    "targetAlias": "www",
+    "targetKind": "dns-record",
+    "policyRevision": "policy-1",
+    "inputDigest": "1113e300c09c034c65e29b4707c83c8a290de42ba2443ca3be29e0cc080a41f6",
+    "approvalRef": null,
+    "nonceDigest": null,
+    "planRefDigest": null,
+    "beforeDigest": null,
+    "afterDigest": null,
+    "observedDigest": null,
+    "resultDigest": null,
+    "providerRequestId": null,
+    "costBasis": null,
+    "rollbackRef": null,
+    "receiptRef": null,
+    "timestamps": {
+      "recordedAt": "2026-01-01T00:00:00.000Z",
+      "startedAt": null,
+      "finishedAt": null
+    },
+    "durationMs": null,
+    "digest": "bf30fd8a1d965635e90c3a349b94093726f8eb7e6c0a75855eb18a8feef6de8b"
+  }
+]
