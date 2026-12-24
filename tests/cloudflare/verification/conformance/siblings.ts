@@ -16,7 +16,7 @@ import { loadErrorMap, loadExpectations, operationOf, runConformance, type Broke
 const root = new URL('../../../../src/cloudflare/', import.meta.url), AT = { catalog: 'architecture/catalog/index.ts', graph: 'inventory/graph/index.ts', map: 'inventory/worker-map/index.ts', transport: 'architecture/transport/index.ts' }, MORE = { state: 'inventory/state-map/index.ts', capabilities: 'inventory/optional-services/index.ts', metrics: 'signals/analytics/index.ts', controls: 'posture/controls/index.ts' };
 /** What cannot be asked yet, and why. */
 const BLOCKED: readonly (readonly [RegExp, string])[] = [
-  [/^change\./, 'no broker offers the planner of #89 yet'], [/^worker\.(build|deploy)\//, 'no broker offers the release of #96 yet'], [/^state\.(create|configure)\//, 'no broker offers the changes of #97 yet'],
+  [/^change\./, 'no broker offers the planner of #89 yet'], [/^worker\.(build|deploy)\//, 'no broker offers the release of #96 yet'], [/^state\.(create|configure)\//, 'no broker offers the changes of #97 yet'], [/^edge\.configure\//, 'no broker offers the changes of #98 yet'],
   [/^posture\./, 'the suite does not capture a snapshot or set up a baseline for #95 yet'], [/^job\./, 'the suite does not start a job of #100 yet'], [/^(usage|health)\.inspect\//, 'the suite does not set up facts for #92 and #93 yet'],
 ];
 /** Names of the profile's form. */
