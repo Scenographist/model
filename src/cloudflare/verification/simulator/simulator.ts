@@ -150,6 +150,8 @@ export class Simulator {
     const status = has('status'), effectDelay = has('delayed-consistency')?.ms ?? 0;
     const effect = (e: Effect) => this.#write('effect', base, { effect: e });
     const run = () => this.#handle(request, matched, issued, effect, effectDelay);
+    const late = has('late-effect');
+    if (late) { this.clock.after(late.ms, () => { run(); }); return lost('TIMEOUT', timeout); }
     if (status) reply = fail(status.status, { 400: 1004, 401: 10000, 403: 9109, 404: 7003, 409: 10014, 429: 971, 500: 10013, 502: 10013, 503: 10013, 504: 10013 }[status.status], `scripted ${status.status}: ${canary(target?.tenant ?? 'aurora', 'error')}`);
     else if (has('expired-credential')) reply = fail(401, 10000, 'Authentication error');
     else if (has('refused-with-200')) reply = fail(200, 10001, 'The request was refused');

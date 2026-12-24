@@ -68,6 +68,7 @@ Pages calls the Worker. The Worker binds the stores. Environments are production
 | `expired-credential` | 401 | None |
 | `timeout-before-effect`, `connection-reset` | `TransportFault` | None |
 | `timeout-after-effect` | `TransportFault` | One |
+| `late-effect` | `TransportFault` | One, `ms` after the call was sent |
 | `duplicate-delivery` | One answer | Two |
 | `drift` | The changed resource | Not the caller's |
 | `delayed-consistency` | Reads stay old for `ms` | One |
