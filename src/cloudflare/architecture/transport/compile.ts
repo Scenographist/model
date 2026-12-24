@@ -23,6 +23,17 @@ function checkDocument(text: string): string {
   return text;
 }
 
+/**
+ * A database query that is sent as a read, and so without a claim and again
+ * after a failure. It has to be one statement that starts by reading, and no
+ * word of it outside a text may change anything.
+ */
+function checkQuery(body: unknown): void {
+  const sql = isPlainObject(body) && Object.keys(body).every((k) => k === 'sql' || k === 'params') ? body['sql'] : undefined;
+  const bare = typeof sql === 'string' ? sql.replace(/'(?:[^']|'')*'|"(?:[^"]|"")*"|`(?:[^`]|``)*`|\[[^\]]*\]/g, ' x ') : '';
+  if (!/^\s*(select|with)\b/i.test(bare) || /;|--|\/\*|\{\{|['"`[\]]/.test(bare) || /\b(insert|update|delete|replace\s+into|create|drop|alter|attach|detach|vacuum|reindex|analyze|pragma|begin|commit|rollback|savepoint|release|load_extension)\b/i.test(bare)) throw new Refusal('TEMPLATE', 'a query that is sent as a read is one statement that only reads');
+}
+
 /** Puts values into the blanks of a body. A blank is a whole string, such as "{{artifact}}", so a value cannot add structure. */
 function fill(v: unknown, values: Readonly<Record<string, string>>): WireJson {
   if (typeof v === 'string') {
@@ -61,6 +72,8 @@ export function compileRequest(spec: OperationSpec, scope: ResolvedScope, params
     if (spec.paging.codec === 'page') query['page'] = page.number;
     else if (page.cursor !== null) query[spec.paging.codec === 'cursor' ? 'cursor' : 'page_token'] = page.cursor;
   }
-  const body = p.body ? { body: fill(JSON.parse(checkTemplate(templates, p.body.templateId, p.body.templateSha256)), all(p.body.values)) } : {};
+  const template: unknown = p.body ? JSON.parse(checkTemplate(templates, p.body.templateId, p.body.templateSha256)) : null;
+  if (spec.effect === 'read' && p.method === 'POST' && p.path.includes('/d1/')) checkQuery(template);
+  const body = p.body ? { body: fill(template, all(p.body.values)) } : {};
   return { operationId: id, method: p.method, path, ...(Object.keys(query).length ? { query } : {}), ...body };
 }
