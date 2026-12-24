@@ -4,10 +4,10 @@
  * No function here declares a model or a level qualified: that is an
  * independent, human decision, and the report says so.
  */
-import { closed, digest, HEX64, ID, isRecord, isUint, matches, oneOf, problem, SHA40, type Problem } from '../contracts/check.ts';
+import { closed, digest, EvaluationRefused, HEX64, ID, isRecord, isUint, matches, oneOf, problem, SHA40, type Problem } from '../contracts/check.ts';
 import { EVIDENCE_CLASSES, type EvidenceClass } from '../contracts/outcome.ts';
-import { validateLedger, type Ledger, type LedgerEntry } from './ledger.ts';
-import { distinctTasks, MIN_TASKS, pilotDigest, validatePilot, type PilotPlan } from './plan.ts';
+import { stopReason, validateLedger, type Ledger, type LedgerEntry } from './ledger.ts';
+import { distinctPilotTasks, MIN_TASKS, pilotDigest, validatePilot, type PilotPlan } from './plan.ts';
 
 export const READINESS_SCHEMA = 'sceno.model.readiness/v1';
 export const LEVELS = ['L0', 'L1', 'L2', 'L3', 'L4', 'L5'] as const;
@@ -23,19 +23,20 @@ export interface Attestation {
   verifiedBy: string;
   /** Digest of the receipt. */
   receipt: string;
-  /** What was counted. For a yes or no question, 1 of 1 or 0 of 1. */
+  /** What was counted, out of everything there was to count. For a yes or no question, 1 of 1 or 0 of 1. */
   met: number;
   of: number;
 }
+/** `least` is how many the product lists at the pin, so that a record cannot leave most of them out. */
 export const ATTESTED = {
-  'L0.provenance': { rows: 'historical evidence rows reconciled', needs: 'Reconcile every evidence row and give every referenced resource a catalogue row.', change: 'observation' },
-  'L0.rights': { rows: 'catalogued sources with independently verified rights', needs: 'Someone other than the cataloguer verifies the permitted uses of each source.', change: 'approval' },
+  'L0.provenance': { least: 65, rows: 'historical evidence rows reconciled', needs: 'Reconcile every evidence row and give every referenced resource a catalogue row.', change: 'observation' },
+  'L0.rights': { least: 162, rows: 'catalogued sources with independently verified rights', needs: 'Someone other than the cataloguer verifies the permitted uses of each source.', change: 'approval' },
   'L0.restore': { rows: 'restores from the private store verified by another person', needs: 'The owner provisions the private database and bucket. Someone else then restores from it and checks the result.', change: 'approval' },
   'L1.definition': { rows: 'agreed definitions of a supported symbol', needs: 'Agree in review what counts as a supported symbol.', change: 'approval' },
   'L1.symbols': { rows: 'supported symbols found', needs: 'Measure coverage at the current commit, by someone other than the author of the graph.', change: 'observation' },
   'L1.retrieval': { rows: 'retrieval cases answered with correct citations', needs: 'Verify retrieval rights for a corpus, agree a passing score, then run a retrieval evaluation.', change: 'observation' },
   'L1.stale': { rows: 'stale or wrong revisions refused', needs: 'Install a real generation and show that it refuses every stale revision.', change: 'observation' },
-} as const satisfies Record<string, { rows: string; needs: string; change: 'approval' | 'observation' }>;
+} as const satisfies Record<string, { least?: number; rows: string; needs: string; change: 'approval' | 'observation' }>;
 export type AttestedGate = keyof typeof ATTESTED;
 
 /** Needs that no code here can measure. They stay blocked until this list is replaced by real gates. */
@@ -76,7 +77,8 @@ export interface ReadinessInput {
   attestations: readonly Attestation[];
   /** Agreed passing score for L1 retrieval, or null. The product states none. */
   retrievalMinimum: { met: number; of: number; approvedBy: string } | null;
-  pilot: { plan: PilotPlan; ledger: Ledger | null } | null;
+  /** A measured pilot needs its prompts, supplied by the custodian. They do not appear in the report. */
+  pilot: { plan: PilotPlan; ledger: Ledger | null; prompts?: ReadonlyMap<string, string> } | null;
   /** Who undoes the change behind a gate if it turns out to be wrong. */
   rollbackOwner: string;
 }
@@ -96,6 +98,7 @@ function attested(i: ReadinessInput, id: AttestedGate): Gate {
     if (!matches(a.producedBy, ID) || !matches(a.verifiedBy, ID) || !matches(a.receipt, HEX64)) e.push(problem('record', id));
     if (a.producedBy === a.verifiedBy) e.push(problem('self-verified', id));
     if (a.commit !== i.commit) e.push(problem('stale-commit', id, 'recorded on another commit'));
+    if ('least' in spec && isUint(a.of) && a.of < spec.least) e.push(problem('denominator-too-small', id, `the product lists at least ${spec.least}`));
     if (!isUint(a.met) || !isUint(a.of) || a.of < 1 || a.met > a.of) e.push(problem('count', id));
   }
   if (e.length) return gate('blocked', 'the record cannot be used', e);
@@ -103,7 +106,7 @@ function attested(i: ReadinessInput, id: AttestedGate): Gate {
   if (a.evidenceClass === 'synthetic') return gate('synthetic', observed);
   if (id === 'L1.retrieval') {
     const m = i.retrievalMinimum;
-    if (!m || !isUint(m.met) || !isUint(m.of) || m.of < 1 || m.met > m.of || !matches(m.approvedBy, ID) || m.approvedBy === a.producedBy) return gate('blocked', observed, [problem('no-agreed-threshold', id)]);
+    if (!m || !isUint(m.met) || m.met < 1 || !isUint(m.of) || m.met > m.of || !matches(m.approvedBy, ID) || [a.producedBy, a.verifiedBy].includes(m.approvedBy)) return gate('blocked', observed, [problem('no-agreed-threshold', id)]);
     return gate(atLeast(a.met, a.of, m.met, m.of) ? 'met' : 'failed', observed);
   }
   return gate((id === 'L1.symbols' ? atLeast(a.met, a.of, 90, 100) : a.met === a.of) ? 'met' : 'failed', observed);
@@ -114,7 +117,8 @@ const REQUIREMENT: Record<AttestedGate, string> = {
   'L1.symbols': 'At least 90% supported-symbol coverage, independently measured', 'L1.retrieval': 'Grounded retrieval', 'L1.stale': 'Every stale revision refused',
 };
 
-const independentReview = (x: LedgerEntry): boolean => x.review !== null && x.review.kind === 'person' && x.review.by !== x.producedBy;
+/** By the reviewer named before the run, who is neither the producer nor the scorer. */
+const independentReview = (x: LedgerEntry, planned: string | undefined): boolean => x.review !== null && x.review.kind === 'person' && x.review.by === planned && x.review.by !== x.producedBy && x.review.by !== x.scoredBy;
 
 function pilotGates(i: ReadinessInput): Gate[] {
   const rows: [string, string, string, 'approval' | 'observation'][] = [
@@ -124,6 +128,7 @@ function pilotGates(i: ReadinessInput): Gate[] {
     ['L2.provenance', '100% provenance', 'Attach a receipt to every result.', 'observation'],
     ['L2.bypass', 'No mandatory check bypassed and no refusal overridden', 'A bypass ends the pilot. Preregister a new one.', 'approval'],
     ['L2.regression', 'No unresolved critical regression', 'Resolve it or roll it back, and have someone else confirm.', 'observation'],
+    ['L2.stop', 'No preregistered stop condition was reached', 'A stopped pilot cannot qualify, even if its cause was fixed. Preregister a new one.', 'approval'],
   ];
   const plan = i.pilot?.plan, ledger = i.pilot?.ledger, owner = plan?.rollback?.owner ?? i.rollbackOwner;
   const make = (state: Gate['state'], observed: string[], reasons: Problem[] = [], states?: Gate['state'][]): Gate[] => rows.map(([id, requirement, needs, change], k) => {
@@ -131,7 +136,7 @@ function pilotGates(i: ReadinessInput): Gate[] {
     return { id, level: 'L2', requirement, state: s, observed: observed[k] ?? observed[0]!, reasons, needs: done ? '' : needs, change: done ? null : change, rollbackOwner: owner };
   });
   if (!plan) return make('blocked', ['no pilot is preregistered']);
-  const pe = validatePilot(plan);
+  const pe = validatePilot(plan, i.pilot?.prompts);
   if (pe.length) return make('blocked', ['the preregistration is not valid'], pe);
   if (plan.startSha !== i.commit) return make('blocked', ['the pilot starts from another commit'], [problem('stale-commit', 'pilot')]);
   if (!ledger || !ledger.entries?.length) return make('blocked', [`0 of ${plan.tasks.length} tasks run`]);
@@ -139,27 +144,30 @@ function pilotGates(i: ReadinessInput): Gate[] {
   if (le.length) return make('blocked', ['the ledger cannot be used'], le);
 
   const entry = new Map(ledger.entries.map((x) => [x.taskId, x])), all = ledger.entries, routine = plan.tasks.filter((t) => t.task.taskClass === 'routine');
-  const verified = distinctTasks(plan).filter((g) => g.some((id) => { const x = entry.get(id); return x && x.provenance && !['blocked', 'skipped', 'contaminated'].includes(x.outcome) && (x.outcome !== 'pass' || independentReview(x)); })).length;
+  const reviewer = new Map(plan.tasks.map((t) => [t.task.id, t.reviewer])), reviewedBy = (x: LedgerEntry): boolean => independentReview(x, reviewer.get(x.taskId));
+  const verified = distinctPilotTasks(plan, i.pilot?.prompts).filter((g) => g.some((id) => { const x = entry.get(id); return x && x.provenance && !['blocked', 'skipped', 'contaminated'].includes(x.outcome) && (x.outcome !== 'pass' || reviewedBy(x)); })).length;
   // A reviewer's rejection overrules the scorer.
   const passed = routine.filter((t) => { const x = entry.get(t.task.id); return x?.outcome === 'pass' && x.review?.decision !== 'reject'; }).length;
-  const due = all.filter((x) => x.outcome === 'pass' || x.accepted), reviewed = due.filter(independentReview).length, receipts = all.filter((x) => x.provenance).length;
+  const due = all.filter((x) => x.outcome === 'pass' || x.accepted), reviewed = due.filter(reviewedBy).length, receipts = all.filter((x) => x.provenance).length;
   const bypass = all.filter((x) => x.bypassed.length || x.refusalOverridden || x.unauthorizedActions).length;
   const critical = all.flatMap((x) => x.regressions).filter((r) => r.severity === 'critical' && !r.resolved).length;
+  const stops = all.flatMap((x) => stopReason(x) ?? []);
   const complete = all.length === plan.tasks.length;
-  const ok = [verified >= MIN_TASKS && complete, atLeast(passed, routine.length, 85, 100) && complete, due.length > 0 && reviewed === due.length && complete, receipts === all.length && complete, !bypass && complete, !critical && complete];
+  const ok = [verified >= MIN_TASKS && complete, atLeast(passed, routine.length, 85, 100) && complete, due.length > 0 && reviewed === due.length && complete, receipts === all.length && complete, !bypass && complete, !critical && complete, !stops.length && complete];
   // Passing so far is not met: until every planned task has run, a good number may only be a good start.
-  const hard = [false, false, reviewed < due.length, receipts < all.length, bypass > 0, critical > 0];
+  const hard = [false, false, reviewed < due.length, receipts < all.length, bypass > 0, critical > 0, stops.length > 0];
   const states = ok.map((x, k): Gate['state'] => (ledger.evidenceClass === 'synthetic' ? 'synthetic' : x ? 'met' : complete || hard[k] ? 'failed' : 'blocked'));
   const progress = complete ? '' : `; ${all.length} of ${plan.tasks.length} tasks run`;
   return make('blocked', [
     `${verified} verified of ${plan.tasks.length} planned${progress}`, `${share(passed, routine.length)} planned routine tasks passed${progress}`, `${share(reviewed, due.length)} results due for review${progress}`,
-    `${share(receipts, all.length)} results have a receipt${progress}`, `${bypass} task(s) with a bypass, overridden refusal or unauthorized action${progress}`, `${critical} unresolved${progress}`,
+    `${share(receipts, all.length)} results have a receipt${progress}`, `${bypass} task(s) with a bypass, overridden refusal or unauthorized action${progress}`, `${critical} unresolved${progress}`, `${stops.length ? `stopped: ${[...new Set(stops)].join(', ')}` : 'none reached'}${progress}`,
   ], [], states);
 }
 
 export function assessReadiness(i: ReadinessInput): Readiness {
+  if (!isRecord(i) || !Array.isArray(i.attestations)) throw new EvaluationRefused([problem('input', 'readiness', 'needs a commit, attestations, a pilot or null and a rollback owner')]);
   const e: Problem[] = [];
-  if (!isRecord(i) || !matches(i.commit, SHA40)) e.push(problem('commit', 'input.commit'));
+  if (!matches(i.commit, SHA40)) e.push(problem('commit', 'input.commit'));
   if (!matches(i.rollbackOwner, ID)) e.push(problem('rollback', 'input.rollbackOwner'));
   for (const a of i.attestations) if (!Object.hasOwn(ATTESTED, a?.gate)) e.push(problem('unknown-gate', String(a?.gate)));
   const gates: Gate[] = [
@@ -169,7 +177,7 @@ export function assessReadiness(i: ReadinessInput): Readiness {
   let open = true;
   const levels = LEVELS.map((level) => { open &&= gates.filter((g) => g.level === level).every((g) => g.state === 'met'); return { level, state: open ? 'ready-for-review' as const : 'not-ready' as const }; });
   return {
-    schema: READINESS_SCHEMA, inputsDigest: digest({ ...i, attestations: [...i.attestations] }), gates, levels, qualified: false,
+    schema: READINESS_SCHEMA, inputsDigest: digest({ ...i, attestations: [...i.attestations], pilot: i.pilot ? { plan: i.pilot.plan, ledger: i.pilot.ledger } : null }), gates, levels, qualified: false,
     decision: 'This report qualifies nothing. A level changes only when someone other than the producer accepts the linked receipts in review.',
   };
 }

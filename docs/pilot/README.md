@@ -34,11 +34,11 @@ The historical Drive prototype targets could not be read, so they are not mapped
 
 ## Rules fixed in advance
 
-- **Distinct** means no shared issue, patch, parent, input or prompt. Variants count once.
+- **Distinct** means no shared issue, patch, parent, input or prompt. Variants count once. Reworded copies show only in the text, so the custodian must supply every prompt before a real plan is valid.
 - **Roles:** the producer cannot write, hold, score or review an answer.
 - **Denominators:** every planned routine task counts, whether or not it ran. A retry cannot replace a failure.
-- **Reviews:** a person other than the producer reviews every passing or accepted result. Their rejection overrules the scorer.
-- **Stops:** the first bypass, overridden refusal, unauthorized action, contaminated task or critical regression ends the pilot. Later entries make the ledger invalid.
+- **Reviews:** the reviewer named in the plan checks every passing or accepted result. They are neither the producer nor the scorer. Their rejection overrules the scorer.
+- **Stops:** the first bypass, overridden refusal, unauthorized action, contaminated task or critical regression ends the pilot. Later entries make the ledger invalid, and a stopped pilot cannot meet L2 even if the cause was fixed.
 - **Rollback:** the plan names an owner and written steps.
 
 The five-family minimum and the 40% cap are this repository's proposal, not a product rule. The owner can change them before approving a plan.

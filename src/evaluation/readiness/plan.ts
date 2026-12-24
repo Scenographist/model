@@ -3,8 +3,8 @@
  * seeing a result is fixed here first, and the owner approves this exact
  * digest. Registering a plan starts nothing.
  */
-import { closed, digest, HEX64, ID, isRecord, isText, isUint, matches, oneOf, problem, SHA40, type Problem } from '../contracts/check.ts';
-import { findDuplicates, lineageGroups } from '../contracts/lineage.ts';
+import { closed, digest, HEX64, ID, isRecord, isText, isUint, matches, oneOf, problem, SHA40, sha256, type Problem } from '../contracts/check.ts';
+import { distinctTasks, findDuplicates } from '../contracts/lineage.ts';
 import { EVIDENCE_CLASSES, type EvidenceClass } from '../contracts/outcome.ts';
 import { TASK_FAMILIES, validateTasks, type TaskFamily, type TaskManifest } from '../contracts/task.ts';
 
@@ -50,6 +50,10 @@ export const pilotDigest = (p: PilotPlan): string => digest(p);
 export const MAX_FAMILY_SHARE = 0.4;
 export const MIN_FAMILIES = 5;
 
+/**
+ * Checks a plan. A measured one also needs every prompt, since reworded copies
+ * of a task can only be found in the text. The custodian runs that check.
+ */
 export function validatePilot(v: unknown, prompts: ReadonlyMap<string, string> = new Map()): Problem[] {
   const e = closed(v, ['schema', 'id', 'evidenceClass', 'startSha', 'producer', 'tasks', 'quota', 'sampling', 'stopConditions', 'limits', 'rollback'], 'pilot');
   if (e.length || !isRecord(v)) return e;
@@ -81,9 +85,12 @@ export function validatePilot(v: unknown, prompts: ReadonlyMap<string, string> =
     if (p.evidenceClass === 'measured' && t.task.visibility !== 'private') bad('public-task', at);
     for (const role of ['owner', 'reviewer', 'scorer'] as const) if (!matches(t[role], ID)) bad('role', `${at}.${role}`);
     if (t.reviewer === p.producer || t.scorer === p.producer || t.task.oracle.custodian === p.producer || t.task.oracle.author === p.producer) bad('not-independent', at, 'the producer may not review, score, author or hold the answer');
+    if (t.reviewer === t.scorer) bad('reviewer-is-scorer', at, 'the review must be a second opinion');
     if (t.scorer !== t.task.oracle.custodian) bad('scorer-without-answers', at, 'the scorer must be the custodian of the hidden answer');
   }
-  const groups = distinctTasks(p, prompts);
+  const unread = p.tasks.filter(({ task: t }) => { const text = prompts.get(t.id); return text === undefined || sha256(text) !== t.promptDigest; }).map((t) => t.task.id);
+  if (p.evidenceClass === 'measured' || prompts.size) { if (unread.length) bad('prompts-not-checked', 'tasks', `${unread.length} prompts are missing or are not the registered ones`); }
+  const groups = distinctPilotTasks(p, prompts);
   if (groups.length < MIN_TASKS) bad('too-few-tasks', 'tasks', `${groups.length} distinct of at least ${MIN_TASKS}`);
   for (const g of groups) if (g.length > 1) bad('reused-task', `tasks.${g.join(',')}`, 'variants of one task count once');
   const count = new Map<string, number>();
@@ -95,13 +102,5 @@ export function validatePilot(v: unknown, prompts: ReadonlyMap<string, string> =
   return e;
 }
 
-/**
- * Tasks grouped by shared issue, patch, parent, input or prompt. A group is one
- * task, whatever it is called. Unlike a split, two tasks from the same area of
- * the product stay distinct here.
- */
-export function distinctTasks(p: PilotPlan, prompts: ReadonlyMap<string, string> = new Map()): string[][] {
-  const tasks = p.tasks.map((t) => ({ ...t.task, lineage: { ...t.task.lineage, sourceFamily: `task ${t.task.id}` } }));
-  // Prompts may be withheld. Equal digests still reveal an exact repeat.
-  return lineageGroups(tasks, prompts.size ? findDuplicates(prompts) : []).map((g) => g.taskIds);
-}
+/** Tasks that count separately. Variants of one task are one group, whatever they are called. */
+export const distinctPilotTasks = (p: PilotPlan, prompts: ReadonlyMap<string, string> = new Map()): string[][] => distinctTasks(p.tasks.map((t) => t.task), prompts.size ? findDuplicates(prompts) : []);
