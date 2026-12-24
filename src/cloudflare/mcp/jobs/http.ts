@@ -7,11 +7,12 @@
  * is no session id that could be stolen or trusted by mistake.
  */
 import type { Clock } from '../../../core/clock.ts';
-import { digestJson, sha256 } from '../../../core/digest.ts';
+import { digestJson } from '../../../core/digest.ts';
 import { isPlainObject, type JsonObject } from '../../../core/json-schema.ts';
 import { Refusal } from '../../../core/refusal.ts';
 import type { TrustedSession } from '../server/contract.ts';
 import type { Gateway } from '../server/gateway.ts';
+import { within } from '../server/within.ts';
 import { McpServer, MODERN_VERSIONS, RPC } from '../server/protocol.ts';
 
 export interface HttpRequest { readonly method: string; readonly path: string; readonly headers: Readonly<Record<string, string | undefined>>; readonly body: Uint8Array; /** Aborted when the client goes away. */ readonly signal?: AbortSignal }
@@ -38,7 +39,7 @@ export interface HttpDeps {
   /** One gateway for each session, so that budgets are not shared. */
   readonly gateway: (session: TrustedSession, current: () => TrustedSession | null) => Gateway;
 }
-const MAX_BODY = 131_072, MAX_ACTIVE = 32, MAX_GATEWAYS = 64, HEADER_MISMATCH = -32020, META = 'io.modelcontextprotocol/';
+const MAX_BODY = 131_072, MAX_ACTIVE = 32, MAX_GATEWAYS = 64, VERIFY_MS = 5_000, HEADER_MISMATCH = -32020, META = 'io.modelcontextprotocol/';
 const json = (status: number, body: JsonObject | null, headers: Record<string, string> = {}): HttpAnswer => ({ status, headers: { 'cache-control': 'no-store', ...(body ? { 'content-type': 'application/json' } : {}), ...headers }, body: body ? JSON.stringify(body) : '' });
 const rpc = (code: number, message: string, id?: unknown, data?: JsonObject): JsonObject => ({ jsonrpc: '2.0', ...(typeof id === 'string' || typeof id === 'number' ? { id } : {}), error: { code, message, ...(data ? { data } : {}) } });
 
@@ -52,7 +53,7 @@ export function headerValue(raw: string): string | null {
 export class HttpChannel {
   readonly #c: HttpConfig;
   readonly #d: HttpDeps;
-  readonly #gateways = new Map<string, { gateway: Gateway; session: TrustedSession; claims: TokenClaims }>();
+  readonly #gateways = new Map<string, { gateway: Gateway; session: TrustedSession }>();
   #active = 0;
   constructor(config: HttpConfig, deps: HttpDeps) {
     const e: string[] = [];
@@ -85,7 +86,8 @@ export class HttpChannel {
     const challenge = (extra = ''): Record<string, string> => ({ 'www-authenticate': `Bearer resource_metadata="${c.metadataUrl}", scope="${c.scope}"${extra}` });
     const token = /^Bearer ([A-Za-z0-9._~+/-]+=*)$/i.exec(h['authorization'] ?? '')?.[1];
     if (!token || token.length > 8_192) return json(401, null, challenge());
-    const claims = await this.#d.verify(token).catch(() => null), now = this.#d.clock.now();
+    const verify = (): Promise<TokenClaims | null> => within(this.#d.clock, VERIFY_MS, () => this.#d.verify(token)).catch(() => null);
+    const claims = await verify(), now = this.#d.clock.now();
     if (!claims || claims.issuer !== c.issuer || !claims.audience.includes(c.resource) || !claims.subject || !(claims.notBefore <= now && now < claims.expiresAt)) return json(401, null, challenge(', error="invalid_token"'));
     if (!claims.scopes.includes(c.scope)) return json(403, null, challenge(', error="insufficient_scope"'));
     const session = this.#d.session(claims);
@@ -98,7 +100,7 @@ export class HttpChannel {
     if (r.body.length > MAX_BODY) return json(413, null);
     let m: unknown;
     try { m = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(r.body)); } catch { return json(400, rpc(RPC.parse, 'Unreadable message')); }
-    if (!isPlainObject(m) || typeof m['method'] !== 'string') return json(400, rpc(RPC.invalid, 'Not a single JSON-RPC 2.0 request'));
+    if (!isPlainObject(m) || m['jsonrpc'] !== '2.0' || typeof m['method'] !== 'string') return json(400, rpc(RPC.invalid, 'Not a single JSON-RPC 2.0 request'));
 
     const id = m['id'], params = isPlainObject(m['params']) ? m['params'] : {}, meta = isPlainObject(params['_meta']) ? params['_meta'] : {}, asked = h['mcp-protocol-version'];
     const mismatch = (what: string): HttpAnswer => json(400, rpc(HEADER_MISMATCH, `Header mismatch: ${what}`, id));
@@ -110,27 +112,34 @@ export class HttpChannel {
     if (meta[`${META}protocolVersion`] === undefined || !isPlainObject(meta[`${META}clientCapabilities`])) return json(400, rpc(RPC.params, `_meta needs ${META}protocolVersion and ${META}clientCapabilities`, id));
     if (meta[`${META}protocolVersion`] !== asked) return mismatch('MCP-Protocol-Version');
 
-    const out: JsonObject[] = [], server = new McpServer({ gateway: this.#gateway(session, claims, token), send: (x) => { out.push(x); }, listChanged: false });
+    const gateway = this.#gateway(session, claims);
+    if (!gateway) return json(503, null, { 'retry-after': '60' });
+    const out: JsonObject[] = [], server = new McpServer({ gateway, send: (x) => { out.push(x); }, listChanged: false });
     const gone = (): void => { server.close(); };
     if (r.signal?.aborted) gone(); else r.signal?.addEventListener('abort', gone, { once: true });
     try { await server.receive(m); } finally { r.signal?.removeEventListener('abort', gone); server.close(); }
     // The client left, so nobody reads this. 499 never travels.
     if (!out[0]) return json(499, null);
+    // Access can end while the call runs, by time or by revocation.
+    const after = await verify();
+    if (!after || after.expiresAt <= this.#d.clock.now() || this.#d.session(after) !== session) return json(401, null, challenge(', error="invalid_token"'));
     const code = isPlainObject(out[0]['error']) ? out[0]['error']['code'] : null;
     return json(code === RPC.method ? 404 : code === RPC.invalid || code === RPC.version ? 400 : 200, out[0]);
   }
 
-  /** The token stays here. A gateway gets the session and a way to ask whether it still holds. */
-  #gateway(session: TrustedSession, claims: TokenClaims, token: string): Gateway {
-    const now = this.#d.clock.now(), key = digestJson([sha256(token), session]);
-    for (const [k, g] of this.#gateways) if (g.claims.expiresAt <= now || g.session.expiresAt <= now) this.#gateways.delete(k);
+  /**
+   * The token stays here. A gateway belongs to a session, so that a new token
+   * brings no new budget. null when too many sessions are open: removing one
+   * would reset its budget.
+   */
+  #gateway(session: TrustedSession, claims: TokenClaims): Gateway | null {
+    const now = this.#d.clock.now(), key = digestJson(session);
+    for (const [k, g] of this.#gateways) if (g.session.expiresAt <= now) this.#gateways.delete(k);
     const held = this.#gateways.get(key);
     if (held && held.session === session) return held.gateway;
-    if (this.#gateways.size >= MAX_GATEWAYS) this.#gateways.delete(this.#gateways.keys().next().value!);
-    // Access ends with the token, even in the middle of a call.
-    const current = (): TrustedSession | null => (claims.expiresAt > this.#d.clock.now() ? this.#d.session(claims) : null);
-    const gateway = this.#d.gateway(session, current);
-    this.#gateways.set(key, { gateway, session, claims });
+    if (!held && this.#gateways.size >= MAX_GATEWAYS) return null;
+    const gateway = this.#d.gateway(session, () => this.#d.session(claims));
+    this.#gateways.set(key, { gateway, session });
     return gateway;
   }
 }

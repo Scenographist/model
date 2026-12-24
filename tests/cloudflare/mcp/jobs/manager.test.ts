@@ -16,7 +16,7 @@ async function drive<T>(w: JobWorld, p: Promise<T>, step = 1_000): Promise<T> {
 const submit = (w: JobWorld, n = 1, target?: string, s = w.session): Promise<Result> => { const t = w.toggle(n, target); return w.manager.submit(t.envelope, t.action, s, t.auditId); };
 const ref = (r: Result): string => (r.data as { ref: string }).ref;
 const state = (r: Result): string => (r.data as { state: string }).state;
-const get = (w: JobWorld, job: string, s = w.session): Promise<Result> => w.manager.get(job, s, requestId(900), TARGETS.plan);
+const get = (w: JobWorld, job: string, s = w.session, t: string = TARGETS.stageApi): Promise<Result> => w.manager.get(job, t, s, requestId(900), TARGETS.plan);
 const runOne = async (w: JobWorld): Promise<State | null> => drive(w, w.manager.work((await w.manager.lease())!));
 const target = (n: number): string => `ref_target-number-${String(n).padStart(4, '0')}`;
 const openTargets = (w: JobWorld): void => { w.policy.override = () => ({ effect: 'allow', reason: 'test' }); };
@@ -38,16 +38,16 @@ test('a job is queued, sent once, checked by reading and given a receipt', async
 
 test('a job that is cancelled in the queue or during any wait before sending sends nothing', async () => {
   const a = jobWorld(), ra = await submit(a);
-  const c = await a.manager.cancel(ref(ra), a.session, requestId(2), TARGETS.plan);
+  const c = await a.manager.cancel(ref(ra), TARGETS.stageApi, a.session, requestId(2), TARGETS.plan);
   assert.deepEqual([c.status, state(c), c.warnings], ['ok', 'cancelled', ['job-cancelled-before-send', 'cancelled']]);
   assert.equal(await a.manager.lease(), null);
   // While the intent is stored: the last moment before sending.
   const b = jobWorld(), rb = await submit(b);
-  b.ledger.during = async (step) => { if (step === 'start') { b.ledger.during = null; await b.manager.cancel(ref(rb), b.session, requestId(2), TARGETS.plan); } };
+  b.ledger.during = async (step) => { if (step === 'start') { b.ledger.during = null; await b.manager.cancel(ref(rb), TARGETS.stageApi, b.session, requestId(2), TARGETS.plan); } };
   assert.equal(await runOne(b), 'cancelled-before-send');
   // While policy decides.
   const d = jobWorld(), rd = await submit(d), lease = (await d.manager.lease())!;
-  d.policy.override = async () => { d.policy.override = null; await d.manager.cancel(ref(rd), d.session, requestId(2), TARGETS.plan); return { effect: 'allow', reason: 'late' }; };
+  d.policy.override = async () => { d.policy.override = null; await d.manager.cancel(ref(rd), TARGETS.stageApi, d.session, requestId(2), TARGETS.plan); return { effect: 'allow', reason: 'late' }; };
   assert.equal(await drive(d, d.manager.work(lease)), 'cancelled-before-send');
   for (const w of [a, b, d]) assert.equal(w.provider.sends.length, 0);
 });
@@ -58,7 +58,7 @@ test('a cancel after sending changes nothing and says so', async () => {
   let answer: Result | undefined;
   const work = w.manager.work((await w.manager.lease())!);
   await flush();
-  answer = await w.manager.cancel(ref(r), w.session, requestId(2), TARGETS.plan);
+  answer = await w.manager.cancel(ref(r), TARGETS.stageApi, w.session, requestId(2), TARGETS.plan);
   assert.deepEqual([answer.status, state(answer)], ['pending', 'verifying']);
   assert.ok(answer.warnings.includes('cancel-too-late'));
   assert.equal(await drive(w, work), 'done', 'the change happened and is reported');
@@ -215,7 +215,7 @@ test('a handle of someone else, an unknown one and a revoked one look the same',
   w.live.add(other); w.live.add(rotated);
   const answers = [await get(w, ref(r), other), await get(w, ref(r), copy), await get(w, ref(r), rotated), await get(w, 'ref_0000000000000000')];
   w.policy.override = () => ({ effect: 'deny', reason: 'revoked' });
-  answers.push(await get(w, ref(r)), await w.manager.cancel(ref(r), w.session, requestId(900), TARGETS.plan));
+  answers.push(await get(w, ref(r)), await w.manager.cancel(ref(r), TARGETS.stageApi, w.session, requestId(900), TARGETS.plan));
   for (const a of answers) assert.deepEqual(a, answers[0]);
   assert.deepEqual([answers[0]!.status, answers[0]!.data, answers[0]!.warnings], ['denied', undefined, []]);
   w.policy.override = null;
@@ -289,4 +289,151 @@ test('through the server: start, read, cancel, and no job for another project', 
   const theirs = jobGateway(w, () => other).gateway;
   assert.deepEqual((await theirs.invoke('job_get', base(5, { target: TARGETS.galleryApi, jobRef: ref(r) }))).result.status, 'denied');
   assert.equal(broker.calls.length, 0);
+});
+
+/** Ends a hung wait by moving the clock once. */
+const after = async <T>(w: JobWorld, p: Promise<T>, ms = 5_000): Promise<T> => { await flush(); w.clock.advance(ms); return p; };
+
+test('an outcome is shown, and the target free, only with its receipt', async () => {
+  const w = jobWorld(), r = await submit(w);
+  let release = (): void => {};
+  w.ledger.during = (s) => (s === 'settle' ? new Promise<void>((f) => { release = f; }) : undefined);
+  const work = w.manager.work((await w.manager.lease())!);
+  await flush();
+  assert.equal(state(await get(w, ref(r))), 'verifying');
+  assert.deepEqual((await submit(w, 2)).warnings, ['target-busy']);
+  assert.equal(await w.manager.lease(), null, 'and nobody else takes it over');
+  w.ledger.during = null; release();
+  assert.equal(await work, 'done');
+  // A ledger that never answers.
+  const x = jobWorld(), q = await submit(x);
+  x.ledger.during = (s) => (s === 'settle' ? new Promise(() => {}) : undefined);
+  const hung = x.manager.work((await x.manager.lease())!);
+  await flush();
+  assert.equal(await after(x, hung), 'unknown');
+  assert.deepEqual((await get(x, ref(q))).warnings, ['job-unknown', 'receipt-missing']);
+});
+
+test('a hung ledger or audit store ends the submission or the worker', async () => {
+  const w = jobWorld();
+  w.ledger.during = () => new Promise(() => {});
+  assert.deepEqual((await after(w, submit(w))).warnings, ['ledger-unavailable']);
+  assert.equal(w.manager.held, 0);
+  for (const what of ['start', 'decide'] as const) {
+    const x = jobWorld();
+    await submit(x);
+    if (what === 'start') x.ledger.during = (s) => (s === 'start' ? new Promise(() => {}) : undefined); else Object.assign(x.audit, { decide: () => new Promise(() => {}) });
+    assert.equal(await after(x, x.manager.work((await x.manager.lease())!)), 'cancelled-before-send', what);
+    assert.deepEqual([x.provider.sends.length, x.clock.pending], [0, 0]);
+  }
+});
+
+test('one agent cannot fill the manager for others', async () => {
+  const w = jobWorld({ openPerOwner: 4, keptPerOwner: 5, held: 20 }), other = jobSession('fixture-gallery', w.clock);
+  openTargets(w);
+  w.live.add(other);
+  const first = await submit(w, 1, target(1));
+  for (let n = 1; n <= 100; n++) { const r = await submit(w, n, target(n)); await w.manager.cancel(ref(r), target(n), w.session, requestId(900), TARGETS.plan); }
+  await w.manager.sweep();
+  assert.equal(w.manager.held, 5);
+  assert.equal((await get(w, ref(first), w.session, target(1))).status, 'denied', 'the oldest is forgotten');
+  w.provider.script = 'never';
+  for (let n = 200; n < 204; n++) { await submit(w, n, target(n)); await runOne(w); }
+  assert.equal((await submit(w, 300, target(300))).error?.code, 'THROTTLED', 'unknown jobs count as open');
+  assert.equal((await submit(w, 301, target(301), other)).status, 'pending');
+});
+
+test('waiting time tells nothing about the jobs of others', async () => {
+  const w = jobWorld(), other = jobSession('fixture-gallery', w.clock);
+  openTargets(w);
+  w.live.add(other);
+  for (let n = 1; n <= 5; n++) await submit(w, n, target(n));
+  assert.equal(((await submit(w, 9, target(9), other)).data as { retryAfterMs: number }).retryAfterMs, 2_000);
+});
+
+test('every stored permission gets an outcome', async () => {
+  // After a restart.
+  const w = jobWorld(), r = await submit(w);
+  w.provider.script = 'hang';
+  const work = w.manager.work((await w.manager.lease())!);
+  await flush();
+  w.provider.effects.push(ref(r));
+  w.manager.close();
+  await work;
+  w.restart();
+  await runOne(w);
+  assert.equal((await get(w, ref(r))).evidenceRefs.length, 2);
+  assert.deepEqual([...w.audit.outcomes.values()].map((o) => o.status), ['ok']);
+  // After a cancel while the decision or the intent is stored.
+  for (const step of ['decide', 'start'] as const) {
+    const x = jobWorld(), q = await submit(x), cancel = async (): Promise<void> => { await x.manager.cancel(ref(q), TARGETS.stageApi, x.session, requestId(2), TARGETS.plan); };
+    if (step === 'start') x.ledger.during = async (s) => { if (s === 'start') await cancel(); };
+    else { const decide = x.audit.decide.bind(x.audit); Object.assign(x.audit, { decide: async (d: Parameters<typeof decide>[0]) => { await cancel(); return decide(d); } }); }
+    assert.equal(await runOne(x), 'cancelled-before-send');
+    assert.deepEqual([[...x.audit.decisions.values()].map((d) => d.effect), [...x.audit.outcomes.values()].map((o) => o.status), x.provider.sends.length], [['allow'], ['denied'], 0], step);
+  }
+  const p = jobWorld();
+  await submit(p);
+  p.policy.override = () => ({ effect: 'needs-approval', reason: 'human' });
+  await runOne(p);
+  assert.deepEqual([...p.audit.decisions.values()].map((d) => d.effect), ['needs-approval']);
+});
+
+test('an audit store without a reference is no audit store', async () => {
+  const w = jobWorld();
+  await submit(w);
+  Object.assign(w.audit, { decide: () => undefined });
+  assert.equal(await runOne(w), 'cancelled-before-send');
+  assert.equal(w.provider.sends.length, 0);
+});
+
+test('reading a job does not renew the policy it was accepted under', async () => {
+  const w = jobWorld(), r = await submit(w);
+  w.policy.set(w.policy.offered);
+  assert.equal(state(await get(w, ref(r))), 'queued');
+  await runOne(w);
+  assert.deepEqual([w.provider.sends.length, (await get(w, ref(r))).warnings[1]], [0, 'policy-changed']);
+});
+
+test('an equal request waits for the first to be stored', async () => {
+  const w = jobWorld();
+  w.ledger.during = async () => { await flush(); };
+  w.ledger.fail = 'reserve';
+  assert.deepEqual((await Promise.all([submit(w), submit(w)])).map((r) => r.warnings), [['ledger-unavailable'], ['ledger-unavailable']]);
+});
+
+test('the target must be the one of the job, and a cancel carries the risk of the change', async () => {
+  const w = jobWorld(), r = await submit(w);
+  assert.equal((await get(w, ref(r), w.session, TARGETS.stage)).status, 'denied');
+  w.policy.asked.length = 0;
+  await get(w, ref(r));
+  await w.manager.cancel(ref(r), TARGETS.stageApi, w.session, requestId(3), TARGETS.plan);
+  assert.deepEqual(w.policy.asked.map((a) => [a.tool, a.risk]), [['job.get', 'R'], ['job.cancel', 'D']]);
+});
+
+test('access that ends while policy decides hides the job, and an ended session submits nothing', async () => {
+  for (const end of [(w: JobWorld) => { w.live.clear(); }, (w: JobWorld) => { w.policy.set(w.policy.offered); }]) {
+    const w = jobWorld(), r = await submit(w);
+    w.policy.override = async () => { end(w); return { effect: 'allow', reason: 'late' }; };
+    assert.equal((await get(w, ref(r))).status, 'denied');
+  }
+  const w = jobWorld();
+  w.live.clear();
+  assert.deepEqual([(await submit(w)).status, w.ledger.rows.size], ['denied', 0]);
+});
+
+test('a long check keeps its lease', async () => {
+  const w = jobWorld({ leaseMs: 20_000 });
+  await submit(w);
+  w.provider.script = 'never';
+  assert.equal(await runOne(w), 'unknown');
+  assert.ok(w.provider.reads > 4);
+});
+
+test('a job that is still being stored is not given to a worker', async () => {
+  const w = jobWorld();
+  let lease: unknown = 'not asked';
+  w.ledger.during = async (s) => { if (s === 'reserve') lease = await w.manager.lease(); };
+  await submit(w);
+  assert.equal(lease, null);
 });

@@ -16,7 +16,7 @@ export const JOB_OPERATIONS: readonly Operation[] = [
 
 /** Survives a restart of the manager, as a real one would. */
 export class FixtureLedger implements LedgerPort {
-  readonly rows = new Map<string, { record: JobRecord; started: boolean; state: string; reason: string }>();
+  readonly rows = new Map<string, { record: JobRecord; started: string | null; state: string; reason: string }>();
   fail: 'reserve' | 'start' | 'settle' | null = null;
   /** Runs inside a call, to test what happens during a wait. */
   during: ((step: string) => void | Promise<void>) | null = null;
@@ -24,15 +24,15 @@ export class FixtureLedger implements LedgerPort {
   async reserve(record: JobRecord): Promise<Awaited<ReturnType<LedgerPort['reserve']>>> {
     const held = [...this.rows.values()].find((r) => r.record.key === record.key);
     if (held) return { isNew: false, jobRef: held.record.jobRef, inputDigest: held.record.action.inputDigest };
-    this.rows.set(record.jobRef, { record, started: false, state: 'open', reason: '' });
+    this.rows.set(record.jobRef, { record, started: null, state: 'open', reason: '' });
     try { await this.#step('reserve'); } catch (e) { this.rows.delete(record.jobRef); throw e; }
     return { isNew: true };
   }
-  async start(jobRef: string): Promise<void> {
+  async start(jobRef: string, auditId: string): Promise<void> {
     await this.#step('start');
     const r = this.rows.get(jobRef);
     if (!r || r.started || r.state !== 'open') throw new Error('not startable');
-    r.started = true;
+    r.started = auditId;
   }
   async settle(jobRef: string, state: string, reason: string): Promise<string> {
     await this.#step('settle');
@@ -41,7 +41,7 @@ export class FixtureLedger implements LedgerPort {
     r.state = state; r.reason = reason;
     return `ref_${digestJson(['receipt', jobRef, state]).slice(0, 32)}`;
   }
-  open(): OpenRecord[] { return [...this.rows.values()].filter((r) => r.state === 'open' || r.state === 'unknown').map((r) => ({ ...r.record, started: r.started })); }
+  open(): OpenRecord[] { return [...this.rows.values()].filter((r) => r.state === 'open' || r.state === 'unknown').map((r) => ({ ...r.record, dispatchAuditId: r.started })); }
 }
 
 /** `lost` applies the change and drops the answer. `never` drops the request itself. */
@@ -94,7 +94,7 @@ export function jobWorld(limits: Partial<JobLimits> = {}, ledger = new FixtureLe
 
 /** `job.get` goes to the manager, everything else to the broker. */
 export const jobBroker = (manager: () => JobManager, rest: BrokerPort): BrokerPort => ({
-  call: (e, s, signal): Promise<Result> => (e.tool === 'job.get' ? manager().get(String(e.input['jobRef']), s, String(e.input['requestId']), `ref_${digestJson(['job.get', e.input['requestId']]).slice(0, 32)}`) : rest.call(e, s, signal)),
+  call: (e, s, signal): Promise<Result> => (e.tool === 'job.get' ? manager().get(String(e.input['jobRef']), String(e.input['target']), s, String(e.input['requestId']), `ref_${digestJson(['job.get', e.input['requestId']]).slice(0, 32)}`) : rest.call(e, s, signal)),
 });
 /** The server of #94 with jobs connected. */
 export function jobGateway(w: JobWorld, session: () => TrustedSession | null = () => w.session): { gateway: Gateway; broker: FixtureBroker } {
