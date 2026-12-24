@@ -110,13 +110,13 @@ export function syntheticDocuments(tenant: Tenant, now: number, options: TenantO
     accountAliases: [{ alias: 'main', ref: `acct-ref:${id('main')}` }],
     zoneAllowlist: [{ alias: 'site', ref: `zone-ref:${id('site')}`, accountAlias: 'main' }],
     resources: [
-      { alias: 'web', kind: 'pages', ref: `res-ref:${id('web')}`, parentAlias: 'main' },
+      { alias: 'web', kind: 'pages-project', ref: `res-ref:${id('web')}`, parentAlias: 'main' },
       { alias: 'api', kind: 'worker', ref: `res-ref:${id('api')}`, parentAlias: 'main' },
       { alias: 'scenes', kind: 'd1', ref: `res-ref:${id('scenes')}`, parentAlias: 'main' },
       { alias: 'assets', kind: 'r2', ref: `res-ref:${id('assets')}`, parentAlias: 'main' },
       { alias: 'generation', kind: 'queue', ref: `res-ref:${id('generation')}`, parentAlias: 'main' },
       { alias: 'scene-graph', kind: 'durable-object', ref: `res-ref:${id('scene-graph')}`, parentAlias: 'main' },
-      { alias: 'api-route', kind: 'worker-route', ref: `res-ref:${id('api-route')}`, parentAlias: 'site' },
+      { alias: 'api-route', kind: 'route', ref: `res-ref:${id('api-route')}`, parentAlias: 'site' },
       { alias: 'www', kind: 'dns-record', ref: `res-ref:${id('www')}`, parentAlias: 'site' },
     ],
     bindingEdges: [

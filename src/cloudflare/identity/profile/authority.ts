@@ -138,6 +138,8 @@ export const DEFAULT_LIMITS: Limits = {
 export type ReferenceKind = 'handle' | 'cursor' | 'permission' | 'plan';
 interface Reference { readonly kind: ReferenceKind; readonly sessionRef: string; readonly boundTo: string; readonly expiresAt: number; readonly value: unknown }
 interface Target { readonly alias: string; readonly kind: ResourceKind; readonly ref: string; readonly parentAlias: string | null }
+/** A project is the installation itself. It has no provider id, so nothing at the provider can be called on it. */
+const isProject = (t: Target): boolean => t.kind === 'project';
 
 export class ProfileAuthority {
   readonly #options: AuthorityOptions;
@@ -201,6 +203,7 @@ export class ProfileAuthority {
     this.#profile = profile;
     this.#manifest = manifest;
     this.#targets = new Map<string, Target>([
+      { alias: profile.project, kind: 'project' as const, ref: '', parentAlias: null },
       ...profile.accountAliases.map((a): Target => ({ alias: a.alias, kind: 'account', ref: a.ref, parentAlias: null })),
       ...profile.zoneAllowlist.map((z): Target => ({ alias: z.alias, kind: 'zone', ref: z.ref, parentAlias: z.accountAlias })),
       ...profile.resources,
@@ -374,7 +377,7 @@ export class ProfileAuthority {
     const { expiresAt } = this.#live(session);
     const target = this.#targets.get(query.alias);
     if (target?.kind !== query.kind) throw new IdentityRefusal('NOT_ASSIGNED');
-    this.#observe(target);
+    if (!isProject(target)) this.#observe(target);
     const key = `${session.ref} ${target.alias}`;
     let ref = this.#handles.get(key);
     if (ref === undefined || !this.#references.has(ref)) {
@@ -388,7 +391,7 @@ export class ProfileAuthority {
   open(session: TrustedSession, ref: string): ResourceHandle {
     const { expiresAt } = this.#live(session);
     const target = this.#target(session, ref);
-    this.#observe(target);
+    if (!isProject(target)) this.#observe(target);
     return this.#handle(ref, target, expiresAt);
   }
 
@@ -425,6 +428,7 @@ export class ProfileAuthority {
   /** Follows the parents up to the account and checks that every observed id agrees. */
   #observe(target: Target, allowStale = false): Observation {
     const now = this.#now();
+    if (isProject(target)) throw new IdentityRefusal('NO_PROVIDER_SCOPE');
     const seen = this.#options.directory.lookup(target.ref);
     if (!seen) throw new IdentityRefusal('OWNERSHIP_UNKNOWN');
     if (target.parentAlias === null) {
@@ -462,7 +466,7 @@ export class ProfileAuthority {
     const now = this.#now();
     if (this.#references.size >= this.#limits.maxReferences) for (const [k, r] of this.#references) if (r.expiresAt <= now) this.#references.delete(k);
     if (this.#references.size >= this.#limits.maxReferences) throw new IdentityRefusal('CAPACITY');
-    const ref = `cfr_${this.#options.ids()}`;
+    const ref = `${kind === 'cursor' ? 'cur' : 'ref'}_${this.#options.ids()}`;
     if (this.#references.has(ref)) throw new Error('the id source repeated itself');
     this.#references.set(ref, { kind, sessionRef: session.ref, boundTo, expiresAt, value });
     return ref;

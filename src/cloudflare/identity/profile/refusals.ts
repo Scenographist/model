@@ -26,6 +26,7 @@ export const REFUSALS = {
   BINDING_MISMATCH: ['DENIED', 'the reference was issued for a different request'],
   EDGE_NOT_ALLOWED: ['DENIED', 'the profile does not relate these two resources that way'],
   OPERATION_NOT_ALLOWED: ['DENIED', 'the profile does not list this operation'],
+  NO_PROVIDER_SCOPE: ['DENIED', 'a project has no provider id; name one of its accounts, zones or resources'],
   OWNERSHIP_MISMATCH: ['DENIED', 'the last observation puts this resource under another parent'],
   SLOT_NOT_CONFIGURED: ['DENIED', 'the profile has no credential for this slot'],
   CREDENTIAL_REVOKED: ['DENIED', 'the credential in this slot was revoked'],

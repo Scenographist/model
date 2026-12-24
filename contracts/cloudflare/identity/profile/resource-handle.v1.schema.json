@@ -40,30 +40,31 @@
   "$defs": {
     "ref": {
       "type": "string",
-      "pattern": "^cfr_[0-9a-f]{32}$"
+      "pattern": "^ref_[0-9a-f]{32}$"
     },
     "kind": {
       "enum": [
+        "project",
         "account",
         "zone",
         "worker",
-        "worker-route",
-        "custom-domain",
-        "pages",
+        "route",
+        "domain",
+        "pages-project",
         "d1",
         "r2",
         "kv",
         "queue",
         "durable-object",
-        "hyperdrive",
-        "ai",
-        "ai-gateway",
         "vectorize",
+        "ai-model",
+        "ai-gateway",
         "workflow",
         "container",
         "dns-record",
         "ruleset",
         "access-app",
+        "access-policy",
         "api-operation",
         "gateway-rule"
       ]

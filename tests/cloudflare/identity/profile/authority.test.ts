@@ -47,7 +47,7 @@ test('a handle works only in the session that received it, and only if the sessi
   assert.equal(t.authority.resolve(one, { kind: 'd1', alias: 'scenes' }).ref, h.ref);
   refuses('HANDLE_NOT_FOUND', () => t.authority.open(two, h.ref));
   refuses('SESSION_STALE', () => t.authority.open({ ...one }, h.ref));
-  refuses('HANDLE_NOT_FOUND', () => t.authority.open(one, 'cfr_00000000000000000000000000000000'));
+  refuses('HANDLE_NOT_FOUND', () => t.authority.open(one, 'ref_00000000000000000000000000000000'));
   t.authority.revokeSession(one);
   refuses('SESSION_STALE', () => t.authority.open(one, h.ref));
   assert.equal(t.authority.resolve(two, { kind: 'd1', alias: 'scenes' }).kind, 'd1');
@@ -62,13 +62,13 @@ test('an unassigned name gets one answer, whether it is absent, of another kind 
 test('edges need both ends and the exact relation', () => {
   const t = new SyntheticTenant('alpha');
   const s = t.session();
-  const ref = (kind: 'worker' | 'd1' | 'pages', alias: string): string => t.authority.resolve(s, { kind, alias }).ref;
-  const [web, api, db] = [ref('pages', 'web'), ref('worker', 'api'), ref('d1', 'scenes')];
+  const ref = (kind: 'worker' | 'd1' | 'pages-project', alias: string): string => t.authority.resolve(s, { kind, alias }).ref;
+  const [web, api, db] = [ref('pages-project', 'web'), ref('worker', 'api'), ref('d1', 'scenes')];
   t.authority.assertEdge(s, web, api, 'binds');
   refuses('EDGE_NOT_ALLOWED', () => t.authority.assertEdge(s, api, web, 'binds'));
   refuses('EDGE_NOT_ALLOWED', () => t.authority.assertEdge(s, web, api, 'deploys'));
   refuses('EDGE_NOT_ALLOWED', () => t.authority.assertEdge(s, web, db, 'binds'));
-  refuses('HANDLE_NOT_FOUND', () => t.authority.assertEdge(s, web, 'cfr_00000000000000000000000000000000', 'binds'));
+  refuses('HANDLE_NOT_FOUND', () => t.authority.assertEdge(s, web, 'ref_00000000000000000000000000000000', 'binds'));
 });
 
 test('a rotated token cannot reuse an old cursor, plan, cached permission, handle or session', async () => {
@@ -514,4 +514,24 @@ test('nothing opens once the grant manifest has expired', () => {
   t.clock.advance(MINUTE);
   refuses('GRANTS_EXPIRED', () => t.authority.challenge());
   refuses('GRANTS_EXPIRED', () => t.start({ grants }));
+});
+
+test('a project handle names the installation and reaches no provider', async () => {
+  const t = await new SyntheticTenant('alpha', { authority: allowAll }).healthy();
+  const s = t.session();
+  const { ref, kind } = t.authority.resolve(s, { kind: 'project', alias: 'alpha-stage' });
+  assert.equal(kind, 'project');
+  assert.equal(t.authority.open(s, ref).alias, 'alpha-stage');
+  refuses('NOT_ASSIGNED', () => t.authority.resolve(s, { kind: 'project', alias: 'beta-stage' }));
+  refuses('NO_PROVIDER_SCOPE', () => t.authority.scope(s, ref));
+  await refusesAsync('NO_PROVIDER_SCOPE', () => t.authority.lease(s, readApi(t, s, { ref })));
+  refuses('PROFILE_INVALID', () => t.start({ profile: t.sign('installation', { ...t.profile, project: 'api' }) }));
+});
+
+test('cursors and references have the prefixes of the operation catalogue', () => {
+  const t = new SyntheticTenant('alpha');
+  const s = t.session();
+  assert.match(t.authority.issue(s, 'cursor', 1, { boundTo: 1, ttlMs: MINUTE }), /^cur_[0-9a-f]{32}$/);
+  assert.match(t.authority.issue(s, 'plan', 1, { boundTo: 1, ttlMs: MINUTE }), /^ref_[0-9a-f]{32}$/);
+  assert.match(t.authority.resolve(s, { kind: 'zone', alias: 'site' }).ref, /^ref_[0-9a-f]{32}$/);
 });

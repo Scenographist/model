@@ -125,7 +125,7 @@
     "permissionGroup": {
       "type": "string",
       "description": "A provider permission group by its exact name.",
-      "pattern": "^[A-Z][A-Za-z0-9]*( [A-Za-z0-9&]+)*$",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9 :&-]*$",
       "maxLength": 80
     },
     "evidenceRef": {

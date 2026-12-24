@@ -35,6 +35,7 @@ export function inspectIdentity(authority: ProfileAuthority, session: TrustedSes
   const report: IdentityReport = {
     view,
     aliases: [
+      { alias: profile.project, kind: 'project' as const },
       ...profile.accountAliases.map((a) => ({ alias: a.alias, kind: 'account' as const })),
       ...profile.zoneAllowlist.map((z) => ({ alias: z.alias, kind: 'zone' as const })),
       ...profile.resources.map((r) => ({ alias: r.alias, kind: r.kind })),

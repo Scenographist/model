@@ -2,6 +2,10 @@
   "active": true,
   "aliases": [
     {
+      "alias": "alpha-stage",
+      "kind": "project"
+    },
+    {
       "alias": "main",
       "kind": "account"
     },
@@ -11,7 +15,7 @@
     },
     {
       "alias": "web",
-      "kind": "pages"
+      "kind": "pages-project"
     },
     {
       "alias": "api",
@@ -35,7 +39,7 @@
     },
     {
       "alias": "api-route",
-      "kind": "worker-route"
+      "kind": "route"
     },
     {
       "alias": "www",

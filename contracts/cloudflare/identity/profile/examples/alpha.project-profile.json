@@ -22,7 +22,7 @@
   "resources": [
     {
       "alias": "web",
-      "kind": "pages",
+      "kind": "pages-project",
       "ref": "res-ref:alpha-development-web",
       "parentAlias": "main"
     },
@@ -58,7 +58,7 @@
     },
     {
       "alias": "api-route",
-      "kind": "worker-route",
+      "kind": "route",
       "ref": "res-ref:alpha-development-api-route",
       "parentAlias": "site"
     },

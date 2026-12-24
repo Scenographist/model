@@ -39,7 +39,7 @@
             }
           },
           "minItems": 0,
-          "maxItems": 552,
+          "maxItems": 553,
           "uniqueItems": true
         },
         "active": {
@@ -163,7 +163,7 @@
             }
           },
           "minItems": 0,
-          "maxItems": 552,
+          "maxItems": 553,
           "uniqueItems": true
         },
         "active": {
@@ -314,7 +314,7 @@
             }
           },
           "minItems": 0,
-          "maxItems": 552,
+          "maxItems": 553,
           "uniqueItems": true
         },
         "active": {
@@ -412,26 +412,27 @@
     },
     "kind": {
       "enum": [
+        "project",
         "account",
         "zone",
         "worker",
-        "worker-route",
-        "custom-domain",
-        "pages",
+        "route",
+        "domain",
+        "pages-project",
         "d1",
         "r2",
         "kv",
         "queue",
         "durable-object",
-        "hyperdrive",
-        "ai",
-        "ai-gateway",
         "vectorize",
+        "ai-model",
+        "ai-gateway",
         "workflow",
         "container",
         "dns-record",
         "ruleset",
         "access-app",
+        "access-policy",
         "api-operation",
         "gateway-rule"
       ]
@@ -448,7 +449,7 @@
     "permissionGroup": {
       "type": "string",
       "description": "A provider permission group by its exact name.",
-      "pattern": "^[A-Z][A-Za-z0-9]*( [A-Za-z0-9&]+)*$",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9 :&-]*$",
       "maxLength": 80
     },
     "time": {

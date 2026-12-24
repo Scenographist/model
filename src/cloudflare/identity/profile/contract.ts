@@ -10,9 +10,10 @@ export type Slot = (typeof SLOTS)[number];
 export const RISKS = ['L', 'R', 'S', 'D', 'H', 'X'] as const;
 export type Risk = (typeof RISKS)[number];
 export type Relation = 'owns' | 'routesTo' | 'binds' | 'produces' | 'consumes' | 'deploys' | 'dependsOn';
+/** The names of the operation catalogue (#73) for everything a profile can assign. */
 export type ResourceKind =
-  | 'account' | 'zone' | 'worker' | 'worker-route' | 'custom-domain' | 'pages' | 'd1' | 'r2' | 'kv' | 'queue' | 'durable-object' | 'hyperdrive'
-  | 'ai' | 'ai-gateway' | 'vectorize' | 'workflow' | 'container' | 'dns-record' | 'ruleset' | 'access-app' | 'api-operation' | 'gateway-rule';
+  | 'project' | 'account' | 'zone' | 'worker' | 'route' | 'domain' | 'pages-project' | 'd1' | 'r2' | 'kv' | 'queue' | 'durable-object'
+  | 'vectorize' | 'ai-model' | 'ai-gateway' | 'workflow' | 'container' | 'dns-record' | 'ruleset' | 'access-app' | 'access-policy' | 'api-operation' | 'gateway-rule';
 export type Role = 'observer' | 'developer' | 'operator' | 'approver';
 
 export interface CredentialRef { readonly ref: string; readonly tokenType: 'user' | 'account'; readonly accountAlias: string }
@@ -135,11 +136,11 @@ export function profileProblems(p: ProjectProfile): string[] {
   const zones = new Set(p.zoneAllowlist.map((z) => z.alias));
   const all = [...p.accountAliases, ...p.zoneAllowlist, ...p.resources];
   const aliases = new Set(all.map((r) => r.alias));
-  if (aliases.size !== all.length) problems.push('two entries share an alias');
+  if (aliases.size !== all.length || aliases.has(p.project)) problems.push('two entries share an alias');
   if (new Set(all.map((r) => r.ref)).size !== all.length) problems.push('two entries share a reference');
   if ([p.project, ...aliases].some((a) => PROVIDER_ID.test(a))) problems.push('an alias looks like a provider id');
   if (p.zoneAllowlist.some((z) => !accounts.has(z.accountAlias))) problems.push('a zone names an account that is not listed');
-  if (p.resources.some((r) => r.kind === 'account' || r.kind === 'zone')) problems.push('accounts and zones have their own lists');
+  if (p.resources.some((r) => r.kind === 'project' || r.kind === 'account' || r.kind === 'zone')) problems.push('projects, accounts and zones are not listed as resources');
   if (p.resources.some((r) => !accounts.has(r.parentAlias) && !zones.has(r.parentAlias))) problems.push('a resource names a parent that is not listed');
   if (p.bindingEdges.some((e) => e.from === e.to || !aliases.has(e.from) || !aliases.has(e.to))) problems.push('an edge has a missing or repeated end');
   const creds = Object.values(p.credentialRefs);
