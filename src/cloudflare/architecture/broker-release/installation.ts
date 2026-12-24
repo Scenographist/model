@@ -41,6 +41,7 @@ export class Installation {
   #epoch = 0;
   /** Writes of this process that have not ended, and records of those whose outcome is unknown. */
   #writing = 0;
+  #writes = 0;
   readonly #unresolved = new Set<string>();
   /** What the provider wants of a credential does not end with a package. */
   readonly limits = new CredentialLimits();
@@ -56,11 +57,13 @@ export class Installation {
   get receipts(): readonly Receipt[] { return this.#receipts; }
   get running(): Running | null { const a = this.#active; return a && { releaseDigest: a.release.digest, configurationDigest: digestJson(a.configuration) }; }
   /** Holds every step back until the returned function is called. With an audit id it goes on until `reconciled`. */
-  startWrite(): (unknown: string | null) => void { this.#writing++; let open = true; return (unknown) => { if (!open) return; open = false; this.#writing--; if (unknown !== null) this.#unresolved.add(unknown); }; }
+  startWrite(): (unknown: string | null) => void { this.#writing++; this.#writes++; let open = true; return (unknown) => { if (!open) return; open = false; this.#writing--; this.#writes++; if (unknown !== null) this.#unresolved.add(unknown); }; }
   /** Audit ids of writes that may or may not have happened, or may still happen. */
   get unresolved(): readonly string[] { return [...this.#unresolved]; }
+  /** Changes with every write. Null while one may still change something, so that nothing read then is kept. */
+  get quietSince(): number | null { return this.#writing || this.#unresolved.size ? null : this.#writes; }
   /** The host has read back what became of a write (#84). */
-  reconciled(auditId: string): void { if (!this.#unresolved.delete(auditId)) throw new Refusal('NOT_FOUND', 'no write with this record is unresolved'); }
+  reconciled(auditId: string): void { if (!this.#unresolved.delete(auditId)) throw new Refusal('NOT_FOUND', 'no write with this record is unresolved'); this.#writes++; }
   isCurrent(epoch: number): boolean { return this.#active?.epoch === epoch; }
 
   install(release: VerifiedRelease, configuration: Configuration): Receipt {

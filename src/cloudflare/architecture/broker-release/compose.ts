@@ -45,7 +45,7 @@ export class Deployment implements BrokerPort {
   readonly #cacheMs: number;
   readonly #ports: DeploymentPorts;
   readonly #transport: BoundedTransport;
-  readonly #cache = new Map<string, { readonly until: number; readonly result: Result }>();
+  readonly #cache = new Map<string, { readonly until: number; readonly writes: number; readonly result: Result }>();
   readonly #sessionOf = new WeakMap<ResolvedScope, TrustedSession>();
   /** Calls whose package was replaced before their record was finished. */
   readonly #withdrawn = new Set<string>();
@@ -64,7 +64,7 @@ export class Deployment implements BrokerPort {
     if (source.kind !== 'provider' && source.kind !== 'simulated') throw new Refusal('NOT_ACTIVATED', 'the source must be simulated or activated');
     // A client that can reach the provider knows its own activation, whatever the source is called.
     const made = activationOf(source.wire);
-    if (made !== null && (source.kind !== 'provider' || source.activation !== made)) throw new Refusal('NOT_ACTIVATED', 'the client was made for another package or configuration');
+    if (source.kind === 'provider' ? made === null || source.activation !== made : made !== null) throw new Refusal('NOT_ACTIVATED', 'the client was made for another package or configuration');
     this.#installation = installation; this.#epoch = epoch; this.#cacheMs = configuration.cacheMs; this.#ports = ports;
     this.sessions = new SessionIssuer(ports.clock);
     this.port = Object.freeze({ call: (e: Envelope, s: TrustedSession, signal: AbortSignal) => this.call(e, s, signal) });
@@ -114,8 +114,8 @@ export class Deployment implements BrokerPort {
 
     const { requestId: _r, deadlineMs: _d, ...rest } = input;
     const cacheable = this.#cacheMs > 0 && spec.effect === 'read' && spec.risk[session.environment] === 'R';
-    const key = digestJson({ operation, scope, rest }), now = clock.now(), hit = cacheable ? this.#cache.get(key) : undefined;
-    if (hit && hit.until > now && !signal.aborted) {
+    const key = digestJson({ operation, scope, rest }), now = clock.now(), writes = this.#installation.quietSince, hit = cacheable ? this.#cache.get(key) : undefined;
+    if (hit && hit.until > now && hit.writes === writes && !signal.aborted) {
       // A credential that was taken back also takes back what was read with it.
       const { credentials } = this.#ports, held = scope, lease = await this.#within(async () => credentials.lease(held, operation), signal);
       if (typeof lease === 'string' || lease.value?.ref !== scope.credentialRef || !this.#stands(scope)) return refuse('denied', 'DENIED');
@@ -128,10 +128,11 @@ export class Deployment implements BrokerPort {
     try {
       const result = await this.#send(call, requestId, session, signal, inputDigest, scope, (r) => { raw = r; });
       unknown = result.status === 'unknown';
-      if (cacheable && result.status === 'ok') {
+      // An answer from around a write may be from before it.
+      if (cacheable && result.status === 'ok' && writes !== null && writes === this.#installation.quietSince) {
         for (const [k, e] of this.#cache) if (e.until <= now || this.#cache.size >= CACHE_MOST) this.#cache.delete(k); else break;
         this.#cache.delete(key);
-        this.#cache.set(key, { until: now + this.#cacheMs, result });
+        this.#cache.set(key, { until: now + this.#cacheMs, writes, result });
       }
       return result;
     } finally { end?.(unknown ? (raw as Result | null)?.auditId ?? requestId : null); }

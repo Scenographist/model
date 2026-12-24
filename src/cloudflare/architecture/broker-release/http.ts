@@ -38,6 +38,7 @@ export function singleOrigin(http: HttpPort, bearer: string, compiled: Compiled,
       const given = Object.entries(request.headers).map(([k, v]) => [k.toLowerCase(), v] as const);
       const headers = Object.fromEntries(given.filter(([k]) => HEADERS.includes(k)));
       if (headers['authorization'] !== `Bearer ${bearer}` || given.some(([k]) => k.startsWith('x-auth-'))) throw new Refusal('WRONG_CREDENTIAL', 'the request has another credential than the one that was leased');
+      if (compiled.body !== null && !/^application\/json(;\s*charset=utf-8)?$/i.test(headers['content-type'] ?? '')) throw new Refusal('WRONG_REQUEST', 'the body is JSON and has to be sent as that');
       // A client may lay out a body in its own way, so its meaning is compared, and the compiled text is sent.
       if (method !== compiled.method || url !== compiled.url || meaning(request.body) !== meaning(compiled.body)) throw new Refusal('WRONG_REQUEST', 'the client wrote another request than the operation');
       sent = true;
