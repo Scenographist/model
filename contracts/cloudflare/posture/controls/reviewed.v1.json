@@ -1,7 +1,7 @@
 [
  {
   "operation": "controls.inspect/access",
-  "digest": "44bf12188e17b2244651a4e21818a0fe3fd3b448cb44bc9e280cd2d179dc7e53",
+  "digest": "6ee99cf62f93b2d1a2f57d2a9a3679bb3875870ec07f6b27bf9b8673720febc1",
   "risk": {
    "development": "S",
    "preview": "S",
@@ -11,7 +11,7 @@
  },
  {
   "operation": "controls.inspect/apiShield",
-  "digest": "5ef89a79d26b339d2cf418d397056a279736deed4cbbdf9a5b60adebba1ed8cb",
+  "digest": "4e0d594a65f8c534b95a4b8f7ef0c841f3d8ad38a2e2241af185a8e9cc6413db",
   "risk": {
    "development": "R",
    "preview": "R",
@@ -21,7 +21,7 @@
  },
  {
   "operation": "controls.inspect/dns",
-  "digest": "f56f444afe07f1009b6155cd15a491052f753c6fe6c9608d88ce55e52b70fccf",
+  "digest": "ace82330bc254250873e90fe537baaae13e8fbf36a3a9614d50b9df3535b53d2",
   "risk": {
    "development": "R",
    "preview": "R",
@@ -31,7 +31,7 @@
  },
  {
   "operation": "controls.inspect/gateway",
-  "digest": "9b2719bf1713f93c47e692e6e13afac9625c3dcd5085a6ec9a1f153a290bc402",
+  "digest": "10f396f701546b89688b4f8b91acfc9baee2f8b1702c9efd3e3260fa31262690",
   "risk": {
    "development": "S",
    "preview": "S",
@@ -41,7 +41,7 @@
  },
  {
   "operation": "controls.inspect/tls",
-  "digest": "8ce6e848c1e84f00b3d1d04a443f11c7d8f655accafcb0bc6fd374225b5dde5c",
+  "digest": "5871b78343bc63aeea694cced852fd98575c0e7586288e02aea3c221c07e9877",
   "risk": {
    "development": "R",
    "preview": "R",
@@ -51,7 +51,7 @@
  },
  {
   "operation": "controls.inspect/waf",
-  "digest": "0d7e4517887bca0a00c8e0faff1adc8f22ac8bb9f0d0757fde29ccbefbba7b2a",
+  "digest": "3a389e68009f7da97bd5b4a5c476353e4209169c1dd4e7f40d38b533b7ff85e3",
   "risk": {
    "development": "S",
    "preview": "S",
@@ -61,7 +61,7 @@
  },
  {
   "operation": "controls.read-access-apps/default",
-  "digest": "dc994037ea7581972d2e4365bf530c801bbc062fb5bdb75072e2d28449804ebf",
+  "digest": "69031bb2108b5d84bee6daa1292c4fed92c2247b7fe4fd1ed1ec84c354a4e2d7",
   "risk": {
    "development": "S",
    "preview": "S",
@@ -71,7 +71,7 @@
  },
  {
   "operation": "controls.read-access-policies/default",
-  "digest": "d5fa770ef5406c19fb661b7c42c7976523c321afa2b2c063bdeea3d000f44717",
+  "digest": "53987ff69cca67df31ad78ec3a9d2fce6e417dda2ec638b703c0cdb5bf6568a7",
   "risk": {
    "development": "S",
    "preview": "S",
@@ -81,7 +81,7 @@
  },
  {
   "operation": "controls.read-api-operations/default",
-  "digest": "d6d97277d3c0e66e78e283890e7c64d786c4c4eefe912fb139ebaddd7142f74f",
+  "digest": "ec82567b04b299b6d7521d286c2407efd57162931c49579618fe595469eb6857",
   "risk": {
    "development": "R",
    "preview": "R",
@@ -91,7 +91,7 @@
  },
  {
   "operation": "controls.read-dns/default",
-  "digest": "632c773a5d3dec065a2f3eec02488331a833d29b3cb42f3d2e67a54be9cad108",
+  "digest": "ec4e0bbaf0e68608861ecd95f012f48ad9d931fab99e7f5418d5d6e24a296002",
   "risk": {
    "development": "R",
    "preview": "R",
@@ -101,7 +101,7 @@
  },
  {
   "operation": "controls.read-gateway-rules/default",
-  "digest": "8f50cc4f89c8107793194382936ae5a6ec4e2b5fc3d9c16ee28e74d160acc94a",
+  "digest": "986cdb1c01d3d16afb97a2433fd39241b5d15ae7c84e13802209badd8a3f3779",
   "risk": {
    "development": "S",
    "preview": "S",
@@ -111,7 +111,7 @@
  },
  {
   "operation": "controls.read-min-tls-version/default",
-  "digest": "3c9b62c67db4d6cf0b08d7ee3ad1dd6fd9bdd760438211bd3c72dedac20d7b2a",
+  "digest": "bc84bd5bd14fae82c186d4d13f079468e1882c384047d6990eab2ee530b50a9c",
   "risk": {
    "development": "R",
    "preview": "R",
@@ -121,7 +121,7 @@
  },
  {
   "operation": "controls.read-ruleset/default",
-  "digest": "83aeb479a94ae4ae325284aa700a9dc924d81686f0b6546298e7d0c61e8a1656",
+  "digest": "214256882ec3fd6cabedc08a680054072dc9306a838bfeb0db8712e7f6e0bde9",
   "risk": {
    "development": "S",
    "preview": "S",
@@ -131,7 +131,7 @@
  },
  {
   "operation": "controls.read-rulesets/default",
-  "digest": "b77677cf1877ec2b133f3dfcad8cef06dc514229b584b3ecf0eb65c5ee485876",
+  "digest": "b2423fa1a5985e0d209b8606e77d3779bc9797a4c405cc4c9c34703c4ab448c7",
   "risk": {
    "development": "R",
    "preview": "R",
@@ -141,7 +141,7 @@
  },
  {
   "operation": "controls.read-ssl/default",
-  "digest": "b1e7f5017e511a73f29bb84827f03b8dbe48a49eb5b957eb41c48764c1e376bc",
+  "digest": "887c99944a0aef54f65bd3fb60fd92093220e8181440ecb83a7d999389182b71",
   "risk": {
    "development": "R",
    "preview": "R",

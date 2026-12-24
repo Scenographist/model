@@ -211,10 +211,10 @@ test('without a sensitive grant a sensitive view shows nothing and reads nothing
   assert.equal(s.w.attempts.length, 0);
   for (const view of ['dns', 'tls', 'apiShield'] as const) assert.ok(dataOf(await s.ask(view)).items.length);
   const t = setup();
-  const first = await t.ask('waf', undefined, { limit: 2 });
+  const first = await t.ask('waf', undefined, { page: { limit: 2 } });
   assert.ok(first.next);
   t.w.decision = (_o, risk) => (risk === 'R' ? 'read' : 'needsGrant');
-  assert.equal((await t.ask('waf', undefined, { limit: 2, cursor: first.next })).status, 'denied');
+  assert.equal((await t.ask('waf', undefined, { page: { limit: 2, cursor: first.next } })).status, 'denied');
 });
 
 test('a call that is cancelled sends nothing more', async () => {

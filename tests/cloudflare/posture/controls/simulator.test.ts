@@ -7,8 +7,18 @@ import { assertNoViolations } from '../../../../src/cloudflare/verification/simu
 import { integrated, type World } from '../../inventory/graph/support/integrated.ts';
 import { dataOf, exact, line } from './support.ts';
 
-const PRODUCTION: readonly string[] = [];
-const PREVIEW: readonly string[] = [];
+const PRODUCTION = [
+  'dns-record observed apex CNAME true', 'dns-record observed api-record AAAA true', 'tls-mode observed strict', 'tls-minimum observed 1.2', 'certificate unknown not-read',
+  'waf-phase absent http_request_firewall_custom', 'waf-phase observed http_request_firewall_managed', 'waf-rule unknown parent-policy-not-visible http_request_firewall_managed execute yes', 'waf-phase observed http_ratelimit',
+  'waf-rule observed http_ratelimit block yes', 'access-app observed admin', 'access-policy observed allow email_domain', 'api-operation observed create POST', 'api-operation observed read GET', 'api-enforcement unknown not-read',
+  // The provider sends them the other way round. Precedence counts.
+  'gateway-rule observed names allow yes', 'gateway-rule observed uploads block yes',
+];
+const PREVIEW = [
+  'dns-record observed apex CNAME true', 'dns-record observed api-record AAAA true', 'tls-mode observed flexible', 'tls-minimum observed 1.0', 'certificate unknown not-read',
+  'waf-phase absent http_request_firewall_custom', 'waf-phase observed http_request_firewall_managed', 'waf-phase observed http_ratelimit', 'access-app observed admin', 'access-policy observed bypass everyone',
+  'api-operation observed create POST', 'api-operation observed read GET', 'api-enforcement unknown not-read', 'gateway-rule observed names allow yes', 'gateway-rule observed uploads block no',
+];
 
 type Env = 'production' | 'preview' | 'development';
 async function on(environment: Env, more: Partial<World> = {}) {
@@ -60,7 +70,10 @@ test('a credential with fewer permissions gives unknown, not absent', async () =
 });
 
 test('behind the real profile, policy and ledger, sensitive views wait for a person and send nothing before', async () => {
-  const s = await on('production', { identity: { entitlements: ['posture.read', 'inventory.read'] } });
+  // Without the entitlement nobody can sign it.
+  const plain = await on('production', { identity: { signs: true } });
+  assert.deepEqual([(await plain.look('waf')).warnings, plain.ledger.records.at(-1).reason, plain.approved, plain.calls()], [[], 'ENTITLEMENT', [], []]);
+  const s = await on('production', { identity: { entitlements: ['sensitive-read'] } });
   for (const view of ['waf', 'access', 'gateway']) {
     const r = await s.look(view);
     assert.deepEqual([r.status, r.warnings, r.data], ['denied', ['approval-required'], undefined], view);
@@ -71,7 +84,7 @@ test('behind the real profile, policy and ledger, sensitive views wait for a per
 });
 
 test('behind the real profile, policy and ledger, a signed sensitive view runs whole, as one record', async () => {
-  const s = await on('production', { identity: { entitlements: ['posture.read', 'inventory.read'], signs: true } });
+  const s = await on('production', { identity: { entitlements: ['sensitive-read'], signs: true } });
   for (const view of ['waf', 'access', 'gateway']) { const r = await s.look(view); assert.ok(dataOf(r).items.some((c) => c.state === 'observed'), view); assert.equal(r.auditId, s.ledger.records.at(-1).auditId); }
   assert.deepEqual(s.approved, ['controls.inspect/waf', 'controls.inspect/access', 'controls.inspect/gateway']);
   assert.deepEqual(s.failed, []);
