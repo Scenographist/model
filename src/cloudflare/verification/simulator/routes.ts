@@ -12,7 +12,7 @@ import type { Kind } from './world.ts';
 
 /** page: page and per_page. cursor: result_info.cursor. after: result_info.cursors.after. none: everything at once. */
 export type Codec = 'page' | 'cursor' | 'after' | 'none';
-export type Action = 'list' | 'get' | 'create' | 'update' | 'delete' | 'verify-token' | 'sql' | 'restore' | 'bookmark' | 'logs' | 'graphql' | 'rollback' | 'put-secret' | 'content' | 'metrics';
+export type Action = 'list' | 'get' | 'create' | 'update' | 'delete' | 'verify-token' | 'sql' | 'restore' | 'bookmark' | 'logs' | 'graphql' | 'rollback' | 'put-secret' | 'content' | 'metrics' | 'builds-of-versions' | 'add-rule' | 'edit-rule' | 'edit-settings' | 'secret-names';
 export interface Route {
   readonly method: Method;
   readonly template: string;
@@ -51,12 +51,14 @@ export const ROUTES: readonly Route[] = [
   list(`${W}/deployments`, 'deployment', 'Workers Scripts Read', 'page', { container: 'deployments', largest: 100 }), get(`${W}/deployments/{id}`, 'deployment', 'Workers Scripts Read'),
   r('POST', `${W}/deployments`, 'create', 'deployment', 'Workers Scripts Write'),
   list(`${W}/schedules`, 'schedule', 'Workers Scripts Read', 'none', { container: 'schedules' }),
-  r('PUT', `${W}/secrets`, 'put-secret', 'worker', 'Workers Scripts Write', { key: 'name' }),
+  r('PUT', `${W}/secrets`, 'put-secret', 'worker', 'Workers Scripts Write', { key: 'name' }), r('GET', `${W}/secrets`, 'secret-names', 'worker', 'Workers Scripts Read', { key: 'name' }),
+  r('PATCH', `${W}/settings`, 'edit-settings', 'worker', 'Workers Scripts Write', { key: 'name' }),
   r('GET', `${W}/content/v2`, 'content', 'worker', 'Workers Scripts Read', { key: 'name' }),
   list(`${A}/workers/domains`, 'domain', 'Workers Scripts Read'),
   // Builds hang on the Worker's tag, not on its name.
   list(`${A}/builds/workers/{external_script_id}/builds`, 'build', 'Workers CI Read', 'page', { largest: 200 }),
-  list(`${Z}/workers/routes`, 'route', 'Workers Routes Read'), r('POST', `${Z}/workers/routes`, 'create', 'route', 'Workers Routes Write'), r('DELETE', `${Z}/workers/routes/{id}`, 'delete', 'route', 'Workers Routes Write'),
+  r('GET', `${A}/builds/builds`, 'builds-of-versions', 'build', 'Workers CI Read'),
+  list(`${Z}/workers/routes`, 'route', 'Workers Routes Read'), get(`${Z}/workers/routes/{id}`, 'route', 'Workers Routes Read'), r('PUT', `${Z}/workers/routes/{id}`, 'update', 'route', 'Workers Routes Write'), r('POST', `${Z}/workers/routes`, 'create', 'route', 'Workers Routes Write'), r('DELETE', `${Z}/workers/routes/{id}`, 'delete', 'route', 'Workers Routes Write'),
   r('POST', `${A}/workers/observability/telemetry/query`, 'logs', 'log', 'Workers Observability Read'),
 
   list(`${A}/pages/projects`, 'pages', 'Pages Read', 'page', { largest: 10 }), get(`${A}/pages/projects/{project}`, 'pages', 'Pages Read', 'name'),
@@ -83,8 +85,10 @@ export const ROUTES: readonly Route[] = [
   get(`${Z}/settings/{name}`, 'setting', 'Zone Settings Read', 'name'), r('PATCH', `${Z}/settings/{name}`, 'update', 'setting', 'Zone Settings Write', { key: 'name' }),
   r('GET', `${Z}/dnssec`, 'get', 'setting', 'DNS Read', { key: 'name', fixed: 'dnssec' }),
   list(`${Z}/rulesets`, 'ruleset', 'Zone WAF Read', 'after', { largest: 50 }), get(`${Z}/rulesets/{id}`, 'ruleset', 'Zone WAF Read'), r('PUT', `${Z}/rulesets/{id}`, 'update', 'ruleset', 'Zone WAF Write'),
+  r('POST', `${Z}/rulesets/{id}/rules`, 'add-rule', 'ruleset', 'Zone WAF Write'), r('PATCH', `${Z}/rulesets/{id}/rules/{rule}`, 'edit-rule', 'ruleset', 'Zone WAF Write'),
   list(`${Z}/ssl/certificate_packs`, 'certificate', 'SSL and Certificates Read', 'page', { largest: 50 }),
   list(`${A}/access/apps`, 'access-app', 'Access: Apps and Policies Read', 'page'), get(`${A}/access/apps/{id}`, 'access-app', 'Access: Apps and Policies Read'),
+  get(`${A}/access/policies/{id}`, 'access-policy', 'Access: Apps and Policies Read'), r('PUT', `${A}/access/policies/{id}`, 'update', 'access-policy', 'Access: Apps and Policies Write'),
   list(`${A}/access/apps/{app}/policies`, 'access-policy', 'Access: Apps and Policies Read', 'page'), r('PUT', `${A}/access/apps/{app}/policies/{id}`, 'update', 'access-policy', 'Access: Apps and Policies Write'),
 
   list(`${Z}/api_gateway/operations`, 'api-operation', 'Domain API Gateway Read', 'page', { largest: 50 }), list(`${A}/gateway/rules`, 'gateway-rule', 'Zero Trust Read'),
