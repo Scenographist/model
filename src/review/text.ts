@@ -1,29 +1,66 @@
 import { Refusal } from '../core/refusal.ts';
 import { untrusted } from '../policy/index.ts';
 
-/** Shapes that must not leave this host, in a body, a title or a patch. The text itself is never repeated in an error. */
+/**
+ * Shapes that must not leave this host, in a body, a title or a patch. The text
+ * itself is never repeated in an error. A writer controls the text, so every
+ * repetition has an upper bound: the time stays linear in its length.
+ */
 const PRIVATE: readonly (readonly [string, RegExp])[] = [
-  ['private-key', /-----BEGIN [A-Z ]*PRIVATE KEY(?: BLOCK)?-----/],
-  ['access-token', /(?<![A-Za-z0-9])(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_\w{20,}|glpat-[\w-]{16,}|xox[abprs]-[\w-]{10,}|sk-[\w-]{20,}|[srp]k_(?:live|test)_\w{10,}|npm_[A-Za-z0-9]{30,}|hf_[A-Za-z0-9]{30,}|A(?:KIA|SIA)[A-Z0-9]{16}|AIza[\w-]{30,})/],
-  ['json-web-token', /eyJ[\w-]{10,}\.eyJ[\w-]{10,}\.[\w-]{10,}/],
-  ['authorization-header', /\bauthorization["']?\s*[:=,]\s*["'`]?(?:bearer|basic|token)\s+[\w.~+/=-]{8,}/i],
-  ['bearer-token', /\bbearer\s+[\w.~+/-]{16,}/i],
-  ['session-cookie', /\bcookie\s*:\s*[\w.-]+=[^\s;]{8,}|\bsession(?:[_-]?id)?=(?=[^\s;(]*\d)[^\s;(]{16,}/i],
-  // A quoted value. The name may have a prefix, and a suffix after a separator: a passwordField is not a password.
-  ['assigned-secret', /(?:password|passwd|secret|api[_-]?key|access[_-]?key|access[_-]?token)(?:[_-]\w+)*["']?\s*[:=]\s*["'][^"'\s]{8,}["']/i],
-  ['assigned-secret', /(?:token|credential)["']?\s*[:=]\s*["'](?=[^"'\s]*\d)(?=[^"'\s]*[a-z])[^"'\s]{16,}["']/i],
-  // Without quotes it may be code, so the value needs a digit and a letter, and must not be a call or a property.
-  ['assigned-secret', /(?<![A-Za-z0-9])(?:password|passwd|secret|api[_-]?key|access[_-]?key|(?:access|auth)[_-]?token)(?:[_-]\w+)*\s*[:=]\s*(?=[^\s"'(){};,.]*\d)(?=[^\s"'(){};,.]*[a-z])[^\s"'(){};,.]{8,}(?![^\s"'{};,])/i],
-  // A line of an environment file: capitals and no spaces.
-  ['assigned-secret', /(?<![A-Za-z0-9_])[A-Z][A-Z0-9_]*(?:PASSWORD|PASSWD|SECRET|TOKEN|KEY)(?:_[A-Z0-9_]+)?=["']?(?=[^\s"'(){};,.]*[A-Za-z])[^\s"'(){};,.]{8,}/],
-  ['url-credentials', /\b[a-z][a-z0-9+.-]*:\/\/[^\s/:@]*:[^\s/@]+@/i],
-  ['email-address', /\b[\w.+-]+@(?!example\.(?:com|org|net|invalid)\b|\d+x\.)[A-Za-z0-9-]+\.[A-Za-z]{2,}\b/],
-  ['home-directory', /(?:\/Users|\/home|\b[A-Z]:\\Users)[\\/][A-Za-z][\w-]*|(?<![\w.])\/root\/[\w.]/],
+  ['private-key', /-----BEGIN [A-Z ]{0,40}PRIVATE KEY(?: BLOCK)?-----/],
+  ['access-token', /(?<![A-Za-z0-9])(?:gh[pousr]_[A-Za-z0-9]{20}|github_pat_\w{20}|glpat-[\w-]{16}|xox[abprs]-[\w-]{10}|sk-[\w-]{20}|[srp]k_(?:live|test)_\w{10}|npm_[A-Za-z0-9]{30}|hf_[A-Za-z0-9]{30}|A(?:KIA|SIA)[A-Z0-9]{16}|AIza[\w-]{30})|hooks\.slack\.com\/services\/\w/],
+  ['json-web-token', /eyJ[\w-]{10,300}\.eyJ[\w-]{10}/],
+  ['authorization-header', /\bauthorization["']?\s{0,8}[:=,]\s{0,8}["'`]?(?:bearer|basic|token)\s{1,8}[\w.~+/=-]{8}/i],
+  ['bearer-token', /\bbearer\s{1,8}[\w.~+/-]{16}/i],
+  ['session-cookie', /\bcookie\s{0,8}:\s{0,8}[\w.-]{1,100}=[^\s;]{8}|\bsession(?:[_-]?id)?=(?=[^\s;(]{0,200}\d)[^\s;(]{16}/i],
+  ['url-credentials', /(?<![A-Za-z0-9+.-])[a-z][a-z0-9+.-]{0,30}:\/\/[^\s/:@]{0,200}:[^\s/@]{1,200}@/i],
+  ['email-address', /(?<![\w.+-])(?!git@)[\w.+-]{1,64}@(?!example\.(?:com|org|net|invalid)\b|\d{1,2}x\.)[A-Za-z0-9-]{1,63}\.[A-Za-z]{2}/],
+  ['home-directory', /(?:\/Users|\/home|\b[A-Z]:\\Users)[\\/][A-Za-z]|(?<![\w.])\/root\/[\w.]/],
 ];
+
+/** `name = value`, `name: value` or `name: string = value`. The value stays in a lookahead, so that it can hold another assignment. */
+const ASSIGNMENT = /(?<![\w$])([A-Za-z_$][\w$-]{0,120})["'`]?(\s{0,8})(?::\s{0,8}string\s{0,8})?([:=])(?![=>])(\s{0,8})(?=(?:(["'`])([^\n]{8,200}))|([^\s"'`(){};,]{8,200}))/g;
+const SECRET_WORD = /^(?:password|passwd|passphrase|pwd|secret)$/;
+const KEY_OF = /^(?:api|access|account|auth|client|encryption|private|secret|signing)$/;
+/** Words after the noun that do not make it a name for something else, as in a password field. */
+const SUFFIX = /^(?:prod|production|dev|test|staging|live|old|new|value|\d+)$/;
+/** One part of an ordinary name: letters, a number with a unit, or a version. */
+const PART = /^(?:[A-Za-z]{1,24}|\d{1,4}[a-z]{0,2}|[a-z]{1,3}\d{1,3})$/;
+
+/** Whether something named like a secret gets a value that looks like one. */
+function assignsSecret(text: string): boolean {
+  for (const m of text.matchAll(ASSIGNMENT)) {
+    const [, name = '', before = '', operator, after = '', quote, quoted = '', bare = ''] = m;
+    const words = name.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase().split(/[_$-]+/).filter(Boolean);
+    while (words.length > 1 && SUFFIX.test(words.at(-1)!)) words.pop();
+    const last = words.at(-1) ?? '';
+    // As in an environment file, a query or a connection string. Code has spaces there.
+    const tight = operator === '=' && !before && !after;
+    const environment = tight && /^[A-Z][A-Z0-9_]*$/.test(name);
+    const strong = SECRET_WORD.test(last) || last === 'apikey' || (last === 'key' && KEY_OF.test(words.at(-2) ?? ''));
+    if (!strong && !/^(?:token|credentials?)$/.test(last) && !(environment && last === 'key')) continue;
+    const value = quote ? quoted.slice(0, quoted.includes(quote) ? quoted.indexOf(quote) : undefined) : bare;
+    if (value.length < 8 || SECRET_WORD.test(value.toLowerCase())) continue;
+    const parts = value.split(/[-_. ]/);
+    if (parts.length > 1 && parts.every((p) => PART.test(p))) continue;
+    const mixed = /\d/.test(value) && /[A-Za-z]/.test(value);
+    if (quote) {
+      if (strong || environment || (mixed && value.length >= 16)) return true;
+      continue;
+    }
+    // Without quotes it may be code: a call, an element or a property.
+    const end = m.index + m[0].length + value.length;
+    if (text[end] === '(' || /^[\w$.]+\[/.test(value) || (!tight && /^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)+$/.test(value))) continue;
+    if (environment ? /[A-Za-z]/.test(value) : mixed) return true;
+  }
+  return false;
+}
+
 /** Looks at the text as it is, and again without characters nobody can see: those could split a secret here and be dropped later. */
 export function privateShapes(text: string): readonly string[] {
   const seen = [text, text.normalize('NFKC').replace(/[\p{Cf}\p{Mn}\p{Default_Ignorable_Code_Point}]|(?![\n\t])\p{Cc}/gu, '')];
-  return [...new Set(PRIVATE.filter(([, re]) => seen.some((t) => re.test(t))).map(([name]) => name))];
+  const found = PRIVATE.filter(([, re]) => seen.some((t) => re.test(t))).map(([name]) => name);
+  return seen.some(assignsSecret) ? [...found, 'assigned-secret'] : found;
 }
 
 /**
@@ -47,7 +84,7 @@ export function plain(raw: string, max = 500): string {
 /** A title is not Markdown, so markup is dropped instead of escaped. */
 export const title = (raw: string): string => plain(raw, 120).replace(/&#\d+;/g, ' ').replace(/\s+/g, ' ').trim();
 
-const REFERENCE = /(?:[\w.-]+\/[\w.-]+)?(?<!&)#\d|\bGH-\d|\bhttps?:\/\/|\bwww\.|github\.com/i;
+const REFERENCE = /(?<!&)#\d|\bGH-\d|\bhttps?:\/\/|\bwww\.\S|github\.com/i;
 const MENTION = /(?:^|[^\w])@[A-Za-z0-9]/;
 
 /** The last check on a finished body. The renderer should never trip it. */

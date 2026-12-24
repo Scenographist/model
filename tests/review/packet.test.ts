@@ -118,7 +118,7 @@ describe('review packet', () => {
 });
 
 describe('text in a draft', () => {
-  const hostile = ['Closes #12', 'fixes example/repo#12', 'Resolves https://github.com/o/r/issues/1', 'closes GH-7', 'cc @octocat and @org/team', '<!-- hidden --> <img src=x>', '[x](javascript:alert(1))', '| a | b |', '`code` **bold**', 'a\u202eb\u200bc', '&#35;5 &#64;octocat', 'closes\n#5', 'www.example.com', 'fixes github.com/o/r/issues/1', 'closes _GH-7', '_www.x.invalid', '_https://x.invalid', '`@octocat`'];
+  const hostile = ['Closes #12', 'fixes example/repo#12', 'Resolves https://github.com/o/r/issues/1', 'closes GH-7', 'cc @octocat and @org/team', '<!-- hidden --> <img src=x>', '[x](javascript:alert(1))', '| a | b |', '`code` **bold**', 'a\u202eb\u200bc', '&#35;5 &#64;octocat', 'closes\n#5', 'www.example.com', 'fixes github.com/o/r/issues/1', 'closes _GH-7', '_www.x.invalid', '_https://x.invalid', '`@octocat`', 'ab www. cd'];
   it('never closes, links, mentions or marks up anything', () => {
     for (const text of hostile) {
       const p = buildPacket(packetInput(PATCH, { title: `Repair ${text}`, risks: [text], findings: [{ severity: 'low', open: true, summary: text }], reviews: [{ ...packetInput().reviews[0]!, objections: [text] }], issue: { ...packetInput().issue, title: text } }));
@@ -142,18 +142,29 @@ describe('text in a draft', () => {
     assert.ok(render(p).includes(`\`${path}\``));
   });
 
+  it('takes no longer than the length of a text, whatever is in it', () => {
+    const units = ['_a', 'secret_', 'secret=', 'KEY_', 'KEY=', 'a-', 'eyJ', 'eyJaaaaaaaaaa.', 'a.', 'a@', 'a://', '://a:', 'authorization ', 'bearer ', 'session=1', 'cookie:a', '"password":"', ' ', '\u200b', '`', 'www.', 'https'];
+    const started = process.cpuUsage().user;
+    for (const u of units) for (const head of ['', 'const secret', 'A']) privateShapes(head + u.repeat(100_000 / u.length));
+    for (const u of units) { plain(u.repeat(100_000)); try { requireInert(u.repeat(100_000 / u.length)); } catch { /* refused */ } }
+    const seconds = (process.cpuUsage().user - started) / 1e6;
+    assert.ok(seconds < 20, `${seconds} s for 9 million characters`);
+  });
+
   it('withholds all free text when any of it looks private', () => {
     // Joined here so that no such string stands in the repository.
     const secrets = [['ghp', '_', 'a'.repeat(36)], ['-----BEGIN ', 'PRIVATE KEY-----'], ['AKIA', 'ABCDEFGHIJKLMNOP'], ['password = "', 'hunter2hunter2"'], ['someone', '@', 'mail.test'], ['/home/', 'somebody/x'], ['Authorization: ', 'Bearer abcdefghijk'], ['https://u:', 'pw@host.test/'],
       ['password=', 'hunter2hunter2'], ['AWS_SECRET_', 'ACCESS_KEY=abcdefghijklmnop'], ['DB_PASS', 'WORD=correcthorse'], ['sk', '_live_', 'a'.repeat(24)], ['npm', '_', 'a'.repeat(36)], ['hf', '_', 'a'.repeat(34)], ['Bearer ', 'abcdefghijklmnopqrst'], ['Cookie: sid=', 'abcdefghijk'], ['/root/', '.ssh/x'], ['ghp', '_\u200b', 'a'.repeat(36)], ['pass\u00adword = "', 'hunter2hunter2"'],
-      ['aws_secret_', 'access_key = wJalrXUtnFEMI7'], ['db_', 'password=hunter2hunter2'], ['client_', 'secret=abc123def456'], ['my_', 'secret: a1b2c3d4e5f6'], ['postgres://admin:', 's3cretpass99@db/x'], ['const token = "', 'abcdef0123456789abcdef"'], ["headers.set('Authorization', 'Basic ", "abcdefghijkl')"], ['-----BEGIN PGP ', 'PRIVATE KEY BLOCK-----']].map((s) => s.join(''));
+      ['aws_secret_', 'access_key = wJalrXUtnFEMI7'], ['db_', 'password=hunter2hunter2'], ['client_', 'secret=abc123def456'], ['my_', 'secret: a1b2c3d4e5f6'], ['postgres://admin:', 's3cretpass99@db/x'], ['const token = "', 'abcdef0123456789abcdef"'], ["headers.set('Authorization', 'Basic ", "abcdefghijkl')"], ['-----BEGIN PGP ', 'PRIVATE KEY BLOCK-----'],
+      ['GITHUB_', 'TOKEN: abcdef0123456789abcd'], ['db_', 'password=S3cr3t.Passw0rd'], ['API_', 'TOKEN=abc.def0123456789'], ['client', 'Secret: abc123def456ghi789'], ['Account', 'Key=Zm9vYmFyMTIz=='], ['Shared', 'AccessKey=Zm9vYmFyMTIz='], ['DB_', 'PASSWORD="p@ss word12"'],
+      ['https://hooks.', 'slack.com/services/T0/B0/x'], ['const password: ', 'string = "hunter2hunter2"'], ['log: ', 'password=hunter2hunter2'], ['?api_', 'key=abc123def456']].map((s) => s.join(''));
     for (const secret of secrets) {
       assert.equal(privateShapes(secret).length > 0, true, secret.slice(0, 8));
       const p = buildPacket(packetInput(PATCH, { risks: [`log said ${secret}`] }));
       assert.ok(p.blockers.includes('private-text'));
       assert.ok(!render(p).includes(secret) && !JSON.stringify(p).includes(secret));
     }
-    for (const ordinary of ['const password = readInput();', 'token: string', 'secretary = 5', 'apiKey: options.apiKey', 'the bearer of this', 'const MAX_TOKENS = config.maxTokens;', 'const PRIMARY_KEY = "scene_id";', 'const MAX_KEYFRAMES = DEFAULT_FRAMES;', 'const STORAGE_KEY = `sceno.settings`;', 'const passwordField = "password-input";', 'const session_id=createSessionIdentifier();', "import icon from './icon@2x.png';", 'secret = derive256key(x)', 'const token = tokens[0]', 'see https://x.test/a:b']) assert.deepEqual(privateShapes(ordinary), [], ordinary);
+    for (const ordinary of ['const password = readInput();', 'token: string', 'secretary = 5', 'apiKey: options.apiKey', 'the bearer of this', 'const MAX_TOKENS = config.maxTokens;', 'const PRIMARY_KEY = "scene_id";', 'const MAX_KEYFRAMES = DEFAULT_FRAMES;', 'const STORAGE_KEY = `sceno.settings`;', 'const passwordField = "password-input";', 'const session_id=createSessionIdentifier();', "import icon from './icon@2x.png';", 'secret = derive256key(x)', 'const token = tokens[0]', 'see https://x.test/a:b', "token: 'color-surface-raised-100'", "const token = 'spacing-large-24px'", "const apiKey = 'x-api-key'", "const secret = 'STRIPE_SECRET_NAME'", "password: 'password'", 'const access_token = tokens[index2];', 'secret_key = load_key_v2', 'if (LAST_KEY==previousKey) {}', 'git@github.com:x/y.git', 'secret => value12345']) assert.deepEqual(privateShapes(ordinary), [], ordinary);
     const v = packetInput().reviews[0]!;
     const hidden = buildPacket(packetInput(PATCH, { reviews: [{ ...v, inspectedTests: [TEST, `a/${secrets[0]}.mjs`] }] }));
     assert.ok(hidden.blockers.includes('private-text') && !JSON.stringify(hidden).includes(secrets[0]!));

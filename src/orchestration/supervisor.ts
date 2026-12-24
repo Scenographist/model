@@ -10,7 +10,7 @@ import { evaluationsOf, qualify } from './qualify.ts';
 import { project } from './projection.ts';
 import type { Projection } from './projection.ts';
 import type { Assignment, PlanQualification, QualifyInput, TeamAuthority } from './qualify.ts';
-import type { BrokerAnswer, Challenge, ExternalRequest, HumanApproval, Problem, Review, Role, Scope, TeamApi, TeamStore, Worktree } from './team-api.ts';
+import type { BrokerAnswer, Challenge, ExternalRequest, HumanApproval, LeaseAnswer, Problem, Review, Role, Scope, TeamApi, TeamStore, Worktree } from './team-api.ts';
 
 /** No product session driver exists at the pin, so nothing here can start an agent. */
 export const SESSION_DRIVER = Object.freeze({ available: false, reason: 'the pinned product has no session driver' });
@@ -324,7 +324,10 @@ export class Supervisor {
   renew(lease: Lease, ttlMs: number): Answer<{ lease: Lease }> {
     const ok = this.fence(lease);
     if (!ok.granted) return ok;
-    const r = this.#state.locked((state) => this.#store(state).renew(lease.key, lease.subtaskId, lease.agentId, this.#o.clock.now(), ttlMs, lease.epoch));
+    const r = this.#state.locked((state): LeaseAnswer => {
+      const lost = this.#check(state, lease);
+      return lost ? { granted: false, reason: lost } : this.#store(state).renew(lease.key, lease.subtaskId, lease.agentId, this.#o.clock.now(), ttlMs, lease.epoch);
+    });
     if (!r.granted) return no(r.reason ?? 'refused');
     const renewed = Object.freeze({ ...lease, expiresAt: r.expiresAt! });
     const live = this.#held(lease);
@@ -466,9 +469,10 @@ export class Supervisor {
     // The paths come from the trees before and after, because a header can leave one out. The branch head has to be this result.
     const effect = patchEffect(d.repository, run.plan.baseSha, d.patch);
     if (!effect || !HEX40.test(d.headSha) || git(d.repository, ['rev-parse', '--verify', '--quiet', `${d.headSha}^{tree}`]).stdout.toString('utf8').trim() !== effect.tree) return null;
-    // One commit on the base, held by the branch. A longer history could carry something that the last tree no longer shows.
+    // One commit on the base, held by the branch. Its parents come from the object itself, since a grafts file can change what git's log shows. A longer history could carry something that the last tree no longer shows.
     const at = (...args: string[]): string => git(d.repository, args).stdout.toString('utf8').trim();
-    if (at('rev-list', '--parents', '-n', '1', d.headSha) !== `${d.headSha} ${run.plan.baseSha}` || at('rev-parse', '--verify', '--quiet', `refs/heads/${d.branch}`) !== d.headSha) return null;
+    const parents = at('cat-file', 'commit', d.headSha).split('\n\n', 1)[0]!.split('\n').filter((l) => l.startsWith('parent '));
+    if (parents.length !== 1 || parents[0] !== `parent ${run.plan.baseSha}` || at('rev-parse', '--verify', '--quiet', `refs/heads/${d.branch}`) !== d.headSha) return null;
     const verdict = api.acceptDeliverable({ decision, patchText, reviews: d.reviews, challenges: d.challenges, authorIdentity: d.author });
     return { accepted: verdict.accepted, patchDigest: sha256(d.patch), baseSha: run.plan.baseSha, branch: d.branch, headSha: d.headSha, authorIdentity: d.author, leaseEpoch: d.leaseEpoch, changedPaths: effect.changed };
   }

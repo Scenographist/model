@@ -183,13 +183,23 @@ describe('in the sandbox', { skip: NEEDS_SANDBOX, concurrency: 4 }, () => {
     const { product } = await load();
     const real = new ProcessJobs(product);
     let failing: string | null = 'run';
-    const k = await shop({ jobs: { run: async (job, l) => (job.kind === failing ? { refused: 'timeout' } : real.run(job, l)) } });
+    let stopAfter = false;
+    const k = await shop({ jobs: { run: async (job, l) => {
+      if (job.kind === failing) return { refused: 'timeout' };
+      const r = await real.run(job, l);
+      if (job.kind === 'sealed' && stopAfter) { stopAfter = false; k.s.stop = true; }
+      return r;
+    } } });
     const reason = async (over: Partial<Submission> = {}) => (await k.engineering.submit(k.submission(over))).receipt.reason;
     assert.equal(await reason(), 'timeout');
     failing = 'sealed';
     assert.equal(await reason(), 'timeout');
     failing = null;
     assert.equal(await reason({ writer: 'agent-other', expectedFailures: ['zero'] }), 'baseline-fails-otherwise');
+    // Stopped just after the sealed check passed.
+    stopAfter = true;
+    assert.equal(await reason(), 'emergency-stop');
+    k.s.stop = false;
     const twice = await Promise.all([reason(), reason()]);
     assert.deepEqual(twice.sort(), ['duplicate-submission', null].sort());
     const wrong = { fixPatch: k.fix(BROKEN.replace('m * 3', 'm === 0.3048 ? 1 : m * 3')) };

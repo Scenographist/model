@@ -413,6 +413,10 @@ describe('hand-in', { skip: SKIP }, () => {
     const tip = commitOf(b, tree.dir, middle);
     assert.equal(git(tree.dir, ['diff', '--quiet', tip, headSha]).status, 0);
     assert.equal(at(tip), false, 'more than one commit');
+    mkdirSync(join(b.repo.dir, '.git/info'), { recursive: true });
+    writeFileSync(join(b.repo.dir, '.git/info/grafts'), `${tip} ${b.repo.head}\n`);
+    assert.equal(at(tip), false, 'a grafts file changes what git shows, not what the commit holds');
+    rmSync(join(b.repo.dir, '.git/info/grafts'));
     assert.equal(at(headSha), false, 'the branch holds another commit');
     branch(headSha);
     assert.equal(at(headSha), true);

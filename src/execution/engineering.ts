@@ -101,7 +101,7 @@ function casesOf(command: string, o: Observed): CommandRecord | null {
 export class Engineering {
   readonly #jobs: JobRunner;
   readonly #authority: ExecutionAuthority;
-  /** Submissions that are running, and those the sealed check has judged. Only a sealed verdict tells a writer something, so only that uses one up. */
+  /** Submissions that are running, and those that are verified or failed the sealed check. Only that check tells a writer something it could guess with, so nothing else uses one up. */
   readonly #seen = new Set<string>();
   readonly #issued = new Set<string>();
 
@@ -153,6 +153,7 @@ export class Engineering {
     if (this.#seen.has(key)) return end('refused', 'duplicate-submission');
     this.#seen.add(key);
     const held = [key];
+    let judged = false;
 
     const base = { repository, baseSha };
     const quick = { timeoutMs: 30_000, memoryMb: 512, ...(signal ? { signal } : {}) };
@@ -217,16 +218,18 @@ export class Engineering {
         policy: { schema: EXEC_SCHEMA, kind: 'policy', write: [...profile.source, ...profile.tests], deny: [], commands: { [profile.sealed]: { argv: argvOf(c), timeoutMs: c.timeoutMs } }, network: { mode: 'none', require: true } },
       }, { timeoutMs: c.timeoutMs, memoryMb: c.memoryMb, ...(signal ? { signal } : {}) }));
       known.sealed = sealed;
+      judged = sealed.outcome === 'fail';
       if (sealed.outcome !== 'pass') throw new Stop(sealed.outcome === 'fail' ? 'rejected' : 'refused', `sealed-${sealed.outcome}`);
       if (sealed.patchDigest !== whole.digest || sealed.resultTree !== whole.resultTree || sealed.startSha !== baseSha) throw new Stop('refused', 'sealed-mismatch');
       if (signal?.aborted) throw new Stop('refused', 'cancelled');
       if (this.#stopped()) throw new Stop('refused', 'emergency-stop');
+      judged = true;
       return end('verified');
     } catch (error) {
       if (error instanceof Stop) return end(error.outcome, error.reason);
       throw error;
     } finally {
-      if (known.sealed?.outcome !== 'pass' && known.sealed?.outcome !== 'fail') for (const k of held) this.#seen.delete(k);
+      if (!judged) for (const k of held) this.#seen.delete(k);
     }
   }
 
