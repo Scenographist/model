@@ -37,10 +37,10 @@ export type Answer = 'ok' | 'refused' | 'lost-after' | 'lost-before' | 'crash-af
 
 /** What a restart finds. */
 interface Past { readonly p: SyntheticPolicy; readonly clock: ManualClock; readonly auditStore: JournalStore; readonly queueStore: JournalStore }
-export interface Options { readonly after?: Past; readonly audit?: JournalStore; readonly queue?: JournalStore; readonly extra?: readonly Fragment[]; readonly knows?: (ref: string) => boolean }
+export interface Options { readonly after?: Past; readonly audit?: JournalStore; readonly queue?: JournalStore; readonly extra?: readonly Fragment[]; readonly knows?: (ref: string) => boolean; readonly wholeLedger?: boolean }
 export type World = Awaited<ReturnType<typeof hostWorld>>;
 let worlds = 0, usual: Catalog | null = null;
-export async function hostWorld({ after, audit = after?.auditStore ?? new MemoryJournal(), queue = after?.queueStore ?? new MemoryJournal(), extra = [], knows = () => false }: Options = {}) {
+export async function hostWorld({ after, audit = after?.auditStore ?? new MemoryJournal(), queue = after?.queueStore ?? new MemoryJournal(), extra = [], knows = () => false, wholeLedger = false }: Options = {}) {
   const name = `host ${++worlds}`, catalog = extra.length ? reviewedCatalog([syntheticFragment, change, ...OWN, ...extra]) : (usual ??= reviewedCatalog([syntheticFragment, change, ...OWN]));
   let ledger!: Ledger, reader: RealSession | null = null, answer: Answer = 'ok', ids = 0;
   const p = new SyntheticPolicy('alpha', { environment: 'production', seed: name, catalog, ...(after ? { clock: after.clock } : {}), policy: { reservations: { consume: (r) => ledger.consume(r) } } }), { authority, profile } = p.t, clock = p.t.clock as ManualClock;
@@ -59,7 +59,7 @@ export async function hostWorld({ after, audit = after?.auditStore ?? new Memory
     if (answer === 'lost-after') throw new Error('timeout');
     return { value: { done: true } };
   };
-  const adapter = auditedEffects({ audited, ledger, engine: p.engine, authority, sessions, reader: () => reader, effect });
+  const adapter = auditedEffects({ audited, ledger, engine: p.engine, authority, sessions, reader: () => reader, wholeLedger, effect });
   const manager = new JobManager({ clock, policy, holds: sessions.holds, audit: record, ledger: await JobJournal.open({ store: queue, project: profile.project, environment: profile.environment }), adapter, targets: authorityTargets(authority, sessions), newId });
   const reads: string[] = [];
   /** Replace it to put another adapter behind the server. */

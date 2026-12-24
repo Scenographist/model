@@ -13,7 +13,7 @@ import { usageBroker, UsageInspector } from '../../../../src/cloudflare/signals/
 import { leaks } from '../../../../src/cloudflare/verification/simulator/index.ts';
 import { deploy, newSim } from '../../architecture/broker-release/support.ts';
 import { fragment as transportFragment } from '../../architecture/transport/support.ts';
-import { type Answer, flush, hostWorld, job, state } from './support.ts';
+import { type Answer, flush, hostWorld, job, requestId, state } from './support.ts';
 
 type World = Awaited<ReturnType<typeof hostWorld>>;
 
@@ -65,6 +65,7 @@ test('an approved change becomes a job that runs once, through the ledger', asyn
   assert.equal(w.effects, 0);
   w.setReader(w.p.session('observer', { subject: 'agent:readback' }));
   assert.equal(await w.runOne(), 'done');
+  assert.ok(w.ledger.records.some((x) => x.event === 'succeeded' && x.planRefDigest === null && x.operation === 'preview.release/traffic'), 'the permission to carry it out was used');
   assert.equal(w.effects, 1);
   assert.deepEqual(w.ledger.records.filter((x) => x.planRefDigest !== null).map((x) => x.event), ['reserved', 'started', 'succeeded']);
   // The same agent in a new connection, with handles of its own.
@@ -187,4 +188,42 @@ test('a journal that cannot be written stops everything', async () => {
   audit.before = () => { throw new Error('disk full'); };
   for (const r of [await c.call('test.read', { view: 'settings', target: c.target('api') }), await c.call('preview.release', input)]) assert.deepEqual([r.status, r.warnings], ['unavailable', ['audit-unavailable']]);
   assert.deepEqual([w.reads, w.effects, w.manager.held], [[], 0, 0]);
+});
+
+/** Sends a change whose answer never comes, as a process that dies would leave it. */
+async function crashed(answer: 'crash-after' | 'crash-before', id: string) {
+  const w = await hostWorld(), c = w.connect(w.p.session()), sent = await c.call('preview.release', { ...w.approved(c), requestId: id });
+  const older = new MemoryJournal(); older.header = (w.auditStore as MemoryJournal).header; older.lines = [...(w.auditStore as MemoryJournal).lines];
+  w.setAnswer(answer);
+  void w.manager.work((await w.manager.lease())!);
+  for (let i = 0; i < 50; i++) await flush();
+  w.manager.close();
+  return { w, sent, older };
+}
+
+test('a ledger that is lost or older than the queue leaves the outcome unknown', async () => {
+  for (const kind of ['new', 'older'] as const) for (const wholeLedger of [false, true]) {
+    const { w, older } = await crashed('crash-after', requestId(1)), x = await hostWorld({ after: w, audit: kind === 'new' ? new MemoryJournal() : older, wholeLedger });
+    x.setReader(x.p.session('observer', { subject: 'agent:readback' }));
+    assert.deepEqual([await x.runOne(), x.effects], ['unknown', 1], kind);
+  }
+});
+
+test('a request that the ledger already answered ends as that write did', async () => {
+  // Only the queue is lost. The same request comes again with a new plan and a new approval.
+  const { w } = await crashed('crash-before', requestId(7)), x = await hostWorld({ after: w, queue: new MemoryJournal() }), d = x.connect(x.p.session());
+  const r = await d.call('preview.release', { ...x.approved(d), requestId: requestId(7) });
+  x.setReader(x.p.session('observer', { subject: 'agent:readback' }));
+  assert.deepEqual([r.status, await x.runOne(), x.effects], ['pending', 'failed', 0]);
+  assert.ok(x.events().includes('decided:DUPLICATE_REQUEST') && x.ledger.unresolved().length === 0, 'it was settled first, not passed over');
+});
+
+test('the ledger never calls a change a success because somebody asked for it', async () => {
+  const w = await hostWorld(), c = w.connect(w.p.session()), input = { ...w.approved(c), requestId: requestId(3) }, r = await c.call('preview.release', input);
+  assert.equal(w.ledger.entry(r.auditId)!.status, 'decided');
+  w.setReader(w.p.session('observer', { subject: 'agent:readback' })); w.setAnswer('refused');
+  assert.equal(await w.runOne(), 'failed');
+  const again = await c.call('preview.release', input);
+  assert.deepEqual([w.ledger.entry(r.auditId)!.status, w.ledger.entry(again.auditId)!.status], ['decided', 'decided']);
+  assert.ok(!w.ledger.records.some((x) => x.operation === 'preview.release/traffic' && x.event === 'succeeded'));
 });

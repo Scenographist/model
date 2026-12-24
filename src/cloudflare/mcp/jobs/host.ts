@@ -9,7 +9,7 @@ import type { DispatchContext, PolicyEngine } from '../../identity/policy/index.
 import type { ProfileAuthority, ResourceKind, TrustedSession as RealSession } from '../../identity/profile/index.ts';
 import type { Envelope } from '../server/contract.ts';
 import type { HostSessions } from '../server/host.ts';
-import type { EffectAdapter, JobRecord, TargetPort } from './contract.ts';
+import type { EffectAdapter, TargetPort } from './contract.ts';
 
 /** The null of a refusal, and nothing of any other error. */
 const orNull = <T>(work: () => T): T | null => { try { return work(); } catch (e) { if (e instanceof Refusal) return null; throw e; } };
@@ -29,21 +29,39 @@ export interface AuditedEffects {
   readonly sessions: HostSessions;
   /** The host's own session for readbacks, because the agent's may be gone. Null while there is none. */
   readonly reader: () => RealSession | null;
+  /**
+   * Set only if both are sure: this ledger is whole (opened with the `expect` of #84),
+   * and no other process still works with it. Then a change that the ledger does not
+   * have did not happen, also after a restart. Otherwise it stays unknown.
+   */
+  readonly wholeLedger?: boolean;
   /** Throws `ProviderRefused` only if the provider certainly did not act. */
   readonly effect: (context: DispatchContext, envelope: Envelope, signal: AbortSignal) => Promise<EffectResult<unknown>>;
 }
 
-export function auditedEffects({ audited, ledger, engine, authority, sessions, reader, effect }: AuditedEffects): EffectAdapter {
-  /** The write that a job's plan was reserved for. A plan is reserved at most once. */
-  const entryOf = (record: JobRecord) => {
-    const planRefDigest = digestJson(record.planRef), found = ledger.records.find((r) => r.event === 'reserved' && r.planRefDigest === planRefDigest);
+const MAX_RUNS = 1_024;
+
+export function auditedEffects({ audited, ledger, engine, authority, sessions, reader, wholeLedger = false, effect }: AuditedEffects): EffectAdapter {
+  /** What became of the plans that ran here: still running, answered by an earlier write, or ended. */
+  const runs = new Map<string, 'running' | 'ended' | { readonly earlier: string }>();
+  /** The write that a plan was reserved for. A plan is reserved at most once. */
+  const reservedFor = (planRefDigest: string) => {
+    const found = ledger.records.find((r) => r.event === 'reserved' && r.planRefDigest === planRefDigest);
     return found ? ledger.entry(found.auditId) : null;
   };
   return {
     async send(envelope, { action, session, signal }) {
       const real = sessions.real(session), { input } = envelope;
       if (!real || typeof input['planRef'] !== 'string') return 'not-sent';
-      const r = await audited.run(real, { operation: `${action.tool}/${action.variant}`, target: action.target, planRef: input['planRef'], requestId: String(input['requestId']) }, (context) => effect(context, envelope, signal));
+      const plan = digestJson(input['planRef']);
+      runs.set(plan, 'running');
+      // The oldest that ended is forgotten, which only makes an answer less certain.
+      if (runs.size > MAX_RUNS) for (const [k, v] of runs) if (v !== 'running') { runs.delete(k); break; }
+      let earlier: string | null = null;
+      const r = await audited.run(real, { operation: `${action.tool}/${action.variant}`, target: action.target, planRef: input['planRef'], requestId: String(input['requestId']) }, (context) => effect(context, envelope, signal))
+        .then((x) => { earlier = x.duplicateOf; return x; })
+        // This also happens long after the job manager stopped waiting.
+        .finally(() => { runs.set(plan, earlier === null ? 'ended' : { earlier }); });
       // Denied and unavailable come only from before the effect. After it, `run` answers ok, failed or unknown.
       if (r.status === 'ok') return 'accepted';
       if (r.status === 'failed') return 'rejected';
@@ -52,9 +70,13 @@ export function auditedEffects({ audited, ledger, engine, authority, sessions, r
     },
     async readback(record) {
       if (record.planRef === null || ledger.halted) return 'unclear';
-      const e = entryOf(record), session = reader();
-      // Nothing runs without a reservation, unless its record was retired.
-      if (!e) return ledger.retired === 0 ? 'never' : 'unclear';
+      const plan = digestJson(record.planRef), run = runs.get(plan), e = typeof run === 'object' ? ledger.entry(run.earlier) : reservedFor(plan), session = reader();
+      if (!e) {
+        // Nothing is sent without a reservation. That proves something only if none can still
+        // come, and if none was lost: the ledger must know the decision that came before it.
+        const knows = record.dispatchAuditId !== null && ledger.entry(record.dispatchAuditId) !== null;
+        return knows && (run === 'ended' || (run === undefined && wholeLedger)) ? 'never' : 'unclear';
+      }
       if (e.status === 'failed' || (e.status === 'reconciled' && e.outcome === 'not-applied')) return 'never';
       if (e.status === 'reconciled') return 'applied';
       if (!session) return 'unclear';

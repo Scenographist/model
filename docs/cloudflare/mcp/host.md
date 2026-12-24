@@ -33,15 +33,28 @@ What became of a lost answer is decided by the ledger of #84:
 |---|---|
 | Applied, and the target shows it | `done` |
 | Refused by the provider, or read back as not applied after the settle time | `failed` |
-| Never reserved | `failed`, because nothing can have been sent |
+| Never reserved, and the sending ended in this process | `failed`, because nothing can have been sent |
+| Never reserved, after a restart | `unknown`, unless the host sets `wholeLedger` |
+| Another write already answered this request | As that write ended |
 | Still unknown | `unknown`. It is never sent again |
+
+A missing reservation alone proves nothing. The sending may still be under way
+after the job manager stopped waiting, another process may be alive, or the
+ledger may be an older copy. `wholeLedger` is the word of the host that neither
+of the last two is possible: it opened the ledger with `expect`, and it holds a
+lock that ends with a process. Without it, a crash in the short time between the
+start of a job and its reservation leaves the target blocked until a person has
+looked.
+
+The ledger never says `succeeded` for asking. The record of the request stays
+`decided`, and only the record of the change itself says how it ended.
 
 After a crash, both journals are read. A job that waited is cancelled. A job that was started is only looked up.
 
 ## What to know
 
 - **Handles belong to one session (#75).** The job manager compares resources by kind and alias, so two sessions cannot change one resource at the same time.
-- **A plan and its approval belong to one session as well (#83).** A new connection can read its earlier jobs. It cannot carry out one that still waits.
+- **A plan and its approval belong to one session as well (#83).** A new connection can read its earlier jobs, also finished ones while the process lives. After a restart only jobs that were open or unknown are known. It cannot carry out one that still waits.
 - **An emergency stop also hides `job.get` and `job.cancel`,** because the engine then allows only local operations. Nothing waiting is sent during a stop.
 - **An operation of class X cannot be asked for here.** Its recovery evidence has no field yet, so policy refuses it.
 - **Reads of class S need an approval,** and so does `usage.inspect`.

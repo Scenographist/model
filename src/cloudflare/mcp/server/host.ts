@@ -86,24 +86,27 @@ const SUBJECT = /^(agent|person|broker):[a-z0-9]+(-[a-z0-9]+)*$/;
 
 /** Decisions of the server in the ledger of #84. A write has an entry of its own there, made by `AuditedPolicy`. */
 export function ledgerAudit(ledger: Ledger, policyRevision: () => string): AuditPort {
-  const allowed = new Map<string, boolean>();
+  /** Whether an id stands for the asking for a change, for carrying it out, or for a read. */
+  const allowed = new Map<string, 'asked' | 'carried-out' | 'read'>();
   return {
     async decide(r) {
       const effect = r.risk !== null && hasEffect(r.risk), id = await ledger.recordDecision({
         decision: r.effect === 'allow' ? (effect ? 'approved' : 'read') : r.effect === 'needs-approval' ? 'needsGrant' : 'deny', reason: r.effect === 'allow' ? null : known(r.reason),
         facts: { actor: SUBJECT.test(r.subject) ? r.subject : 'broker:unknown-caller', operation: r.tool === 'unregistered' ? r.tool : `${r.tool}/${r.variant}`, policyRevision: policyRevision(), inputDigest: r.inputDigest },
       });
-      if (r.effect === 'allow') allowed.set(id, effect);
+      if (r.effect === 'allow') allowed.set(id, !effect ? 'read' : r.reason.startsWith('dispatch:') ? 'carried-out' : 'asked');
       return id;
     },
     async finish(auditId, o) {
-      const effect = allowed.get(auditId);
-      if (effect === undefined) throw new Refusal('ILLEGAL_TRANSITION', 'nothing was allowed under this id');
+      const kind = allowed.get(auditId);
+      if (kind === undefined) throw new Refusal('ILLEGAL_TRANSITION', 'nothing was allowed under this id');
       allowed.delete(auditId);
       // Neither success nor failure. The entry of the write itself says that it is unknown.
       if (o.status === 'unknown') return;
       const good = o.status === 'ok' || o.status === 'partial' || o.status === 'pending';
-      await ledger.finalize(auditId, { status: good ? 'succeeded' : 'failed', reason: good ? null : effect ? 'OTHER' : 'READ_FAILED', resultDigest: o.resultDigest });
+      // The job was taken, or an earlier one was shown. Neither means that anything changed.
+      if (good && kind === 'asked') return;
+      await ledger.finalize(auditId, { status: good ? 'succeeded' : 'failed', reason: good ? null : kind === 'read' ? 'READ_FAILED' : 'OTHER', resultDigest: o.resultDigest });
     },
   };
 }

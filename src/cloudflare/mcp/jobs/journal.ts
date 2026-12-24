@@ -30,6 +30,9 @@ const damaged = (): Refusal => new Refusal('JOURNAL_DAMAGED', 'the journal of th
 export class JobJournal implements LedgerPort {
   readonly #store: JournalStore;
   readonly #rows = new Map<string, Row>();
+  readonly #keys = new Map<string, Row>();
+  /** The job that holds each plan. One that sent nothing gives it back. */
+  readonly #plans = new Map<string, Row>();
   #seq = 0;
   #last: string;
   #halted = false;
@@ -57,7 +60,7 @@ export class JobJournal implements LedgerPort {
 
   reserve(record: JobRecord): Promise<Reserved> {
     return this.#one(async () => {
-      const held = [...this.#rows.values()].find((r) => r.record.key === record.key) ?? this.#holder(record.planRef);
+      const held = this.#keys.get(record.key) ?? this.#holder(record.planRef);
       if (held) return { isNew: false, key: held.record.key, jobRef: held.record.jobRef, inputDigest: held.record.action.inputDigest };
       await this.#append({ event: 'queued', record });
       return { isNew: true };
@@ -68,19 +71,24 @@ export class JobJournal implements LedgerPort {
   settle(jobRef: string, state: End, reason: string): Promise<string> { return this.#one(async () => `ref_${await this.#append({ event: 'settled', jobRef, state, reason })}`); }
   open(): OpenRecord[] { return [...this.#rows.values()].filter((r) => r.state === 'open' || r.state === 'unknown').map((r) => ({ ...r.record, dispatchAuditId: r.started })); }
 
-  /** The job that holds a plan. One that sent nothing gives it back. */
-  #holder(planRef: string | null): Row | undefined { return planRef === null ? undefined : [...this.#rows.values()].find((r) => r.record.planRef === planRef && r.state !== 'cancelled-before-send'); }
+  #holder(planRef: string | null): Row | undefined { return planRef === null ? undefined : this.#plans.get(planRef); }
   #possible(c: Change): boolean {
-    if (c.event === 'queued') return !this.#rows.has(c.record.jobRef) && ![...this.#rows.values()].some((r) => r.record.key === c.record.key) && !this.#holder(c.record.planRef);
+    if (c.event === 'queued') return !this.#rows.has(c.record.jobRef) && !this.#keys.has(c.record.key) && !this.#holder(c.record.planRef);
     const r = this.#rows.get(c.jobRef);
     if (c.event === 'started') return r?.state === 'open' && r.started === null;
     // Only a job that was started can have an outcome.
     return r !== undefined && (r.state === 'open' || r.state === 'unknown') && (c.state === 'cancelled-before-send' ? r.state === 'open' : r.started !== null);
   }
   #apply(c: Change, digest: string): void {
-    if (c.event === 'queued') this.#rows.set(c.record.jobRef, { record: c.record, started: null, state: 'open' });
-    else if (c.event === 'started') this.#rows.get(c.jobRef)!.started = c.dispatchAuditId;
-    else this.#rows.get(c.jobRef)!.state = c.state;
+    if (c.event === 'queued') {
+      const row: Row = { record: c.record, started: null, state: 'open' };
+      this.#rows.set(c.record.jobRef, row); this.#keys.set(c.record.key, row);
+      if (c.record.planRef !== null) this.#plans.set(c.record.planRef, row);
+    } else {
+      const row = this.#rows.get(c.jobRef)!;
+      if (c.event === 'started') row.started = c.dispatchAuditId; else row.state = c.state;
+      if (row.state === 'cancelled-before-send' && row.record.planRef !== null) this.#plans.delete(row.record.planRef);
+    }
     this.#seq++; this.#last = digest;
   }
   async #append(change: Change): Promise<string> {

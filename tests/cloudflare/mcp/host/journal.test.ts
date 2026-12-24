@@ -67,7 +67,7 @@ test('a changed, missing, moved or foreign line is noticed', async () => {
   const queued = { event: 'queued', record: record(1) }, started = { event: 'started', jobRef: ref('job 1'), dispatchAuditId: ref('dispatch') };
   store.lines = chained([queued, started]);
   assert.equal((await open(store)).open().length, 1);
-  for (const bodies of [[queued, started, started], [queued, queued], [started], [{ event: 'queued', record: record(1, { project: 'beta-stage' }) }], [{ event: 'queued', record: record(1, { environment: 'preview' }) }]]) {
+  for (const bodies of [[queued, started, started], [queued, queued], [queued, { event: 'queued', record: record(2, { key: record(1).key }) }], [queued, { event: 'queued', record: record(2, { planRef: record(1).planRef }) }], [started], [{ event: 'queued', record: record(1, { project: 'beta-stage' }) }], [{ event: 'queued', record: record(1, { environment: 'preview' }) }]]) {
     store.lines = chained(bodies);
     await assert.rejects(open(store), code('JOURNAL_DAMAGED'));
   }
