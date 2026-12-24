@@ -1,0 +1,497 @@
+{
+ "access.policy": {
+  "effects": [
+   "WHO_MAY_ENTER"
+  ],
+  "executors": [
+   "api"
+  ],
+  "floor": "H",
+  "immutable": [],
+  "needsRecovery": false,
+  "operations": {
+   "update": {
+    "id": "access.policy.update",
+    "method": "PUT",
+    "path": "/accounts/{account_id}/access/policies/{policy_id}",
+    "permission": "Access: Apps and Policies Write",
+    "scope": "account"
+   }
+  },
+  "review": [],
+  "settleMs": 60000
+ },
+ "d1.database": {
+  "effects": [],
+  "executors": [
+   "api"
+  ],
+  "floor": "D",
+  "immutable": [
+   "/name",
+   "/jurisdiction",
+   "/locationHint"
+  ],
+  "needsRecovery": false,
+  "operations": {
+   "configure": {
+    "id": "d1.database.edit",
+    "method": "PATCH",
+    "path": "/accounts/{account_id}/d1/database/{database_id}",
+    "permission": "D1 Write",
+    "scope": "account"
+   },
+   "create": {
+    "id": "d1.database.create",
+    "method": "POST",
+    "path": "/accounts/{account_id}/d1/database",
+    "permission": "D1 Write",
+    "scope": "account"
+   },
+   "delete": {
+    "id": "d1.database.delete",
+    "method": "DELETE",
+    "path": "/accounts/{account_id}/d1/database/{database_id}",
+    "permission": "D1 Write",
+    "scope": "account"
+   }
+  },
+  "review": [],
+  "settleMs": 60000
+ },
+ "d1.migrations": {
+  "effects": [
+   "DATABASE_SCHEMA"
+  ],
+  "executors": [
+   "api"
+  ],
+  "floor": "H",
+  "immutable": [
+   "/databaseRef"
+  ],
+  "needsRecovery": true,
+  "operations": {
+   "update": {
+    "id": "d1.migrations.apply",
+    "method": "POST",
+    "path": "/accounts/{account_id}/d1/database/{database_id}/query",
+    "permission": "D1 Write",
+    "scope": "account"
+   }
+  },
+  "review": [],
+  "settleMs": 60000
+ },
+ "dns.record": {
+  "effects": [
+   "PUBLIC_DNS"
+  ],
+  "executors": [
+   "api"
+  ],
+  "floor": "H",
+  "immutable": [
+   "/zoneRef"
+  ],
+  "needsRecovery": false,
+  "operations": {
+   "create": {
+    "id": "dns.record.create",
+    "method": "POST",
+    "path": "/zones/{zone_id}/dns_records",
+    "permission": "DNS Write",
+    "scope": "zone"
+   },
+   "update": {
+    "id": "dns.record.edit",
+    "method": "PATCH",
+    "path": "/zones/{zone_id}/dns_records/{dns_record_id}",
+    "permission": "DNS Write",
+    "scope": "zone"
+   }
+  },
+  "review": [],
+  "settleMs": 86400000
+ },
+ "do.namespace": {
+  "effects": [
+   "BLOCKS_ROLLBACK",
+   "SERVES_TRAFFIC"
+  ],
+  "executors": [
+   "wrangler"
+  ],
+  "floor": "H",
+  "immutable": [
+   "/worker",
+   "/storage",
+   "/className"
+  ],
+  "needsRecovery": true,
+  "operations": {},
+  "review": [
+   "create",
+   "update"
+  ],
+  "settleMs": 60000
+ },
+ "kv.namespace": {
+  "effects": [],
+  "executors": [
+   "api"
+  ],
+  "floor": "D",
+  "immutable": [
+   "/title"
+  ],
+  "needsRecovery": false,
+  "operations": {
+   "create": {
+    "id": "kv.namespace.create",
+    "method": "POST",
+    "path": "/accounts/{account_id}/storage/kv/namespaces",
+    "permission": "Workers KV Storage Write",
+    "scope": "account"
+   },
+   "delete": {
+    "id": "kv.namespace.delete",
+    "method": "DELETE",
+    "path": "/accounts/{account_id}/storage/kv/namespaces/{namespace_id}",
+    "permission": "Workers KV Storage Write",
+    "scope": "account"
+   }
+  },
+  "review": [],
+  "settleMs": 60000
+ },
+ "pages.deployment": {
+  "effects": [
+   "SERVES_TRAFFIC"
+  ],
+  "executors": [
+   "wrangler"
+  ],
+  "floor": "D",
+  "immutable": [
+   "/project"
+  ],
+  "needsRecovery": false,
+  "operations": {
+   "deploy": {
+    "id": "pages.deployment.create",
+    "method": "POST",
+    "path": "/accounts/{account_id}/pages/projects/{project_name}/deployments",
+    "permission": "Pages Write",
+    "scope": "account"
+   },
+   "rollback": {
+    "id": "pages.deployment.rollback",
+    "method": "POST",
+    "path": "/accounts/{account_id}/pages/projects/{project_name}/deployments/{deployment_id}/rollback",
+    "permission": "Pages Write",
+    "scope": "account"
+   }
+  },
+  "review": [],
+  "settleMs": 60000
+ },
+ "queue": {
+  "effects": [],
+  "executors": [
+   "api"
+  ],
+  "floor": "D",
+  "immutable": [
+   "/name"
+  ],
+  "needsRecovery": false,
+  "operations": {
+   "configure": {
+    "id": "queue.edit",
+    "method": "PATCH",
+    "path": "/accounts/{account_id}/queues/{queue_id}",
+    "permission": "Queues Write",
+    "scope": "account"
+   },
+   "create": {
+    "id": "queue.create",
+    "method": "POST",
+    "path": "/accounts/{account_id}/queues",
+    "permission": "Queues Write",
+    "scope": "account"
+   },
+   "delete": {
+    "id": "queue.delete",
+    "method": "DELETE",
+    "path": "/accounts/{account_id}/queues/{queue_id}",
+    "permission": "Queues Write",
+    "scope": "account"
+   }
+  },
+  "review": [],
+  "settleMs": 60000
+ },
+ "queue.consumer": {
+  "effects": [],
+  "executors": [
+   "api"
+  ],
+  "floor": "D",
+  "immutable": [
+   "/queueRef"
+  ],
+  "needsRecovery": false,
+  "operations": {
+   "configure": {
+    "id": "queue.consumer.edit",
+    "method": "PUT",
+    "path": "/accounts/{account_id}/queues/{queue_id}/consumers/{consumer_id}",
+    "permission": "Queues Write",
+    "scope": "account"
+   },
+   "create": {
+    "id": "queue.consumer.create",
+    "method": "POST",
+    "path": "/accounts/{account_id}/queues/{queue_id}/consumers",
+    "permission": "Queues Write",
+    "scope": "account"
+   }
+  },
+  "review": [],
+  "settleMs": 60000
+ },
+ "r2.bucket": {
+  "effects": [],
+  "executors": [
+   "api"
+  ],
+  "floor": "D",
+  "immutable": [
+   "/name",
+   "/jurisdiction",
+   "/locationHint"
+  ],
+  "needsRecovery": false,
+  "operations": {
+   "configure": {
+    "id": "r2.bucket.edit",
+    "method": "PATCH",
+    "path": "/accounts/{account_id}/r2/buckets/{bucket_name}",
+    "permission": "Workers R2 Storage Write",
+    "scope": "account"
+   },
+   "create": {
+    "id": "r2.bucket.create",
+    "method": "POST",
+    "path": "/accounts/{account_id}/r2/buckets",
+    "permission": "Workers R2 Storage Write",
+    "scope": "account"
+   },
+   "delete": {
+    "id": "r2.bucket.delete",
+    "method": "DELETE",
+    "path": "/accounts/{account_id}/r2/buckets/{bucket_name}",
+    "permission": "Workers R2 Storage Write",
+    "scope": "account"
+   }
+  },
+  "review": [],
+  "settleMs": 60000
+ },
+ "waf.rule": {
+  "effects": [
+   "REQUEST_FILTER"
+  ],
+  "executors": [
+   "api"
+  ],
+  "floor": "H",
+  "immutable": [
+   "/zoneRef",
+   "/rulesetRef"
+  ],
+  "needsRecovery": false,
+  "operations": {
+   "create": {
+    "id": "waf.rule.create",
+    "method": "POST",
+    "path": "/zones/{zone_id}/rulesets/{ruleset_id}/rules",
+    "permission": "Zone WAF Write",
+    "scope": "zone"
+   },
+   "update": {
+    "id": "waf.rule.edit",
+    "method": "PATCH",
+    "path": "/zones/{zone_id}/rulesets/{ruleset_id}/rules/{rule_id}",
+    "permission": "Zone WAF Write",
+    "scope": "zone"
+   }
+  },
+  "review": [],
+  "settleMs": 60000
+ },
+ "worker.deployment": {
+  "effects": [
+   "SERVES_TRAFFIC"
+  ],
+  "executors": [
+   "wrangler"
+  ],
+  "floor": "D",
+  "immutable": [
+   "/worker"
+  ],
+  "needsRecovery": false,
+  "operations": {
+   "deploy": {
+    "id": "worker.deployment.create",
+    "method": "POST",
+    "path": "/accounts/{account_id}/workers/scripts/{script_name}/deployments",
+    "permission": "Workers Scripts Write",
+    "scope": "account"
+   },
+   "rollback": {
+    "id": "worker.deployment.rollback",
+    "method": "POST",
+    "path": "/accounts/{account_id}/workers/scripts/{script_name}/deployments",
+    "permission": "Workers Scripts Write",
+    "scope": "account"
+   }
+  },
+  "review": [],
+  "settleMs": 60000
+ },
+ "worker.route": {
+  "effects": [
+   "SERVES_TRAFFIC"
+  ],
+  "executors": [
+   "api"
+  ],
+  "floor": "H",
+  "immutable": [
+   "/zoneRef"
+  ],
+  "needsRecovery": false,
+  "operations": {
+   "create": {
+    "id": "worker.route.create",
+    "method": "POST",
+    "path": "/zones/{zone_id}/workers/routes",
+    "permission": "Workers Routes Write",
+    "scope": "zone"
+   },
+   "update": {
+    "id": "worker.route.update",
+    "method": "PUT",
+    "path": "/zones/{zone_id}/workers/routes/{route_id}",
+    "permission": "Workers Routes Write",
+    "scope": "zone"
+   }
+  },
+  "review": [],
+  "settleMs": 60000
+ },
+ "worker.secret": {
+  "effects": [
+   "NEW_VERSION",
+   "SERVES_TRAFFIC"
+  ],
+  "executors": [
+   "api",
+   "wrangler"
+  ],
+  "floor": "H",
+  "immutable": [
+   "/worker",
+   "/binding"
+  ],
+  "needsRecovery": false,
+  "operations": {
+   "configure": {
+    "id": "worker.secret.put",
+    "method": "PUT",
+    "path": "/accounts/{account_id}/workers/scripts/{script_name}/secrets",
+    "permission": "Workers Scripts Write",
+    "scope": "account"
+   }
+  },
+  "review": [],
+  "settleMs": 60000
+ },
+ "worker.settings": {
+  "effects": [
+   "NEW_VERSION",
+   "SERVES_TRAFFIC"
+  ],
+  "executors": [
+   "api"
+  ],
+  "floor": "H",
+  "immutable": [
+   "/worker"
+  ],
+  "needsRecovery": false,
+  "operations": {
+   "configure": {
+    "id": "worker.settings.edit",
+    "method": "PATCH",
+    "path": "/accounts/{account_id}/workers/scripts/{script_name}/settings",
+    "permission": "Workers Scripts Write",
+    "scope": "account"
+   }
+  },
+  "review": [],
+  "settleMs": 60000
+ },
+ "worker.version": {
+  "effects": [
+   "STAGED_VERSION"
+  ],
+  "executors": [
+   "wrangler"
+  ],
+  "floor": "D",
+  "immutable": [
+   "/worker"
+  ],
+  "needsRecovery": false,
+  "operations": {
+   "update": {
+    "id": "worker.version.upload",
+    "method": "POST",
+    "path": "/accounts/{account_id}/workers/scripts/{script_name}/versions",
+    "permission": "Workers Scripts Write",
+    "scope": "account"
+   }
+  },
+  "review": [],
+  "settleMs": 60000
+ },
+ "zone.setting": {
+  "effects": [
+   "WHOLE_ZONE"
+  ],
+  "executors": [
+   "api"
+  ],
+  "floor": "H",
+  "immutable": [
+   "/zoneRef",
+   "/setting"
+  ],
+  "needsRecovery": false,
+  "operations": {
+   "configure": {
+    "id": "zone.setting.edit",
+    "method": "PATCH",
+    "path": "/zones/{zone_id}/settings/{setting_id}",
+    "permission": "Zone Settings Write",
+    "scope": "zone"
+   }
+  },
+  "review": [],
+  "settleMs": 60000
+ }
+}

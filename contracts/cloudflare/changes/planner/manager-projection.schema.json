@@ -1,0 +1,132 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "additionalProperties": false,
+ "properties": {
+  "environment": {
+   "enum": [
+    "development",
+    "preview",
+    "production"
+   ]
+  },
+  "manager": {
+   "enum": [
+    "wrangler",
+    "api",
+    "terraform",
+    "pulumi"
+   ]
+  },
+  "resources": {
+   "items": {
+    "additionalProperties": false,
+    "properties": {
+     "fields": {
+      "items": {
+       "maxLength": 1300,
+       "pattern": "^(?:/[A-Za-z0-9_.-]{1,200}){0,6}$",
+       "type": "string"
+      },
+      "maxItems": 200,
+      "minItems": 1,
+      "type": "array",
+      "uniqueItems": true
+     },
+     "kind": {
+      "enum": [
+       "access.policy",
+       "d1.database",
+       "d1.migrations",
+       "dns.record",
+       "do.namespace",
+       "kv.namespace",
+       "pages.deployment",
+       "queue",
+       "queue.consumer",
+       "r2.bucket",
+       "waf.rule",
+       "worker.deployment",
+       "worker.route",
+       "worker.secret",
+       "worker.settings",
+       "worker.version",
+       "zone.setting"
+      ]
+     },
+     "pending": {
+      "enum": [
+       "none",
+       "create",
+       "update",
+       "replace",
+       "delete"
+      ]
+     },
+     "ref": {
+      "maxLength": 81,
+      "pattern": "^[a-z][a-z0-9]{1,15}_[a-z0-9]{4,64}$",
+      "type": "string"
+     }
+    },
+    "required": [
+     "ref",
+     "kind",
+     "fields",
+     "pending"
+    ],
+    "type": "object"
+   },
+   "maxItems": 5000,
+   "minItems": 0,
+   "type": "array"
+  },
+  "schema": {
+   "const": "sceno.cloudflare.manager-projection/v1"
+  },
+  "stateDigest": {
+   "maxLength": 64,
+   "pattern": "^[0-9a-f]{64}$",
+   "type": "string"
+  },
+  "stateRef": {
+   "maxLength": 81,
+   "pattern": "^[a-z][a-z0-9]{1,15}_[a-z0-9]{4,64}$",
+   "type": "string"
+  },
+  "stateVersion": {
+   "anyOf": [
+    {
+     "maximum": 9007199254740991,
+     "minimum": 0,
+     "type": "integer"
+    },
+    {
+     "type": "null"
+    }
+   ]
+  },
+  "verifiedAt": {
+   "anyOf": [
+    {
+     "maxLength": 24,
+     "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ]
+  }
+ },
+ "required": [
+  "schema",
+  "manager",
+  "stateRef",
+  "stateDigest",
+  "stateVersion",
+  "verifiedAt",
+  "environment",
+  "resources"
+ ],
+ "type": "object"
+}

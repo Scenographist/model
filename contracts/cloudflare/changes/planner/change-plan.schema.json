@@ -1,0 +1,567 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "additionalProperties": false,
+ "properties": {
+  "action": {
+   "enum": [
+    "create",
+    "configure",
+    "update",
+    "deploy",
+    "rollback",
+    "delete"
+   ]
+  },
+  "afterDigest": {
+   "maxLength": 64,
+   "pattern": "^[0-9a-f]{64}$",
+   "type": "string"
+  },
+  "approval": {
+   "additionalProperties": false,
+   "properties": {
+    "humans": {
+     "maximum": 2,
+     "minimum": 0,
+     "type": "integer"
+    },
+    "independentConfirmation": {
+     "type": "boolean"
+    },
+    "recoveryEvidence": {
+     "type": "boolean"
+    },
+    "risk": {
+     "enum": [
+      "R",
+      "S",
+      "L",
+      "D",
+      "H",
+      "X"
+     ]
+    },
+    "singleUse": {
+     "const": true
+    }
+   },
+   "required": [
+    "risk",
+    "humans",
+    "independentConfirmation",
+    "recoveryEvidence",
+    "singleUse"
+   ],
+   "type": "object"
+  },
+  "artifactDigest": {
+   "anyOf": [
+    {
+     "maxLength": 64,
+     "pattern": "^[0-9a-f]{64}$",
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ]
+  },
+  "beforeDigest": {
+   "maxLength": 64,
+   "pattern": "^[0-9a-f]{64}$",
+   "type": "string"
+  },
+  "changeDigest": {
+   "maxLength": 64,
+   "pattern": "^[0-9a-f]{64}$",
+   "type": "string"
+  },
+  "createdAt": {
+   "maxLength": 24,
+   "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+   "type": "string"
+  },
+  "dependencies": {
+   "items": {
+    "additionalProperties": false,
+    "properties": {
+     "kind": {
+      "enum": [
+       "access.policy",
+       "d1.database",
+       "d1.migrations",
+       "dns.record",
+       "do.namespace",
+       "kv.namespace",
+       "pages.deployment",
+       "queue",
+       "queue.consumer",
+       "r2.bucket",
+       "waf.rule",
+       "worker.deployment",
+       "worker.route",
+       "worker.secret",
+       "worker.settings",
+       "worker.version",
+       "zone.setting"
+      ]
+     },
+     "path": {
+      "maxLength": 1300,
+      "pattern": "^(?:/[A-Za-z0-9_.-]{1,200}){0,6}$",
+      "type": "string"
+     },
+     "ref": {
+      "maxLength": 81,
+      "pattern": "^[a-z][a-z0-9]{1,15}_[a-z0-9]{4,64}$",
+      "type": "string"
+     },
+     "state": {
+      "enum": [
+       "present",
+       "planned"
+      ]
+     }
+    },
+    "required": [
+     "ref",
+     "kind",
+     "path",
+     "state"
+    ],
+    "type": "object"
+   },
+   "maxItems": 500,
+   "minItems": 0,
+   "type": "array"
+  },
+  "desiredRef": {
+   "maxLength": 81,
+   "pattern": "^[a-z][a-z0-9]{1,15}_[a-z0-9]{4,64}$",
+   "type": "string"
+  },
+  "diff": {
+   "items": {
+    "additionalProperties": false,
+    "properties": {
+     "after": {
+      "anyOf": [
+       {
+        "maxLength": 100000,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "before": {
+      "anyOf": [
+       {
+        "maxLength": 100000,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "change": {
+      "enum": [
+       "add",
+       "remove",
+       "replace"
+      ]
+     },
+     "path": {
+      "maxLength": 1300,
+      "pattern": "^(?:/[A-Za-z0-9_.-]{1,200}){0,6}$",
+      "type": "string"
+     }
+    },
+    "required": [
+     "path",
+     "change",
+     "before",
+     "after"
+    ],
+    "type": "object"
+   },
+   "maxItems": 5000,
+   "minItems": 0,
+   "type": "array"
+  },
+  "diffDigest": {
+   "maxLength": 64,
+   "pattern": "^[0-9a-f]{64}$",
+   "type": "string"
+  },
+  "digest": {
+   "maxLength": 64,
+   "pattern": "^[0-9a-f]{64}$",
+   "type": "string"
+  },
+  "dispatch": {
+   "enum": [
+    "none",
+    "executor",
+    "review-only"
+   ]
+  },
+  "estimatedCost": {
+   "oneOf": [
+    {
+     "additionalProperties": false,
+     "properties": {
+      "basis": {
+       "maxLength": 64,
+       "pattern": "^[0-9a-f]{64}$",
+       "type": "string"
+      },
+      "currency": {
+       "maxLength": 3,
+       "pattern": "^[A-Z]{3}$",
+       "type": "string"
+      },
+      "monthlyMinor": {
+       "maximum": 9007199254740991,
+       "minimum": 0,
+       "type": "integer"
+      },
+      "status": {
+       "const": "known"
+      }
+     },
+     "required": [
+      "status",
+      "currency",
+      "monthlyMinor",
+      "basis"
+     ],
+     "type": "object"
+    },
+    {
+     "additionalProperties": false,
+     "properties": {
+      "reason": {
+       "const": "NO_PRICE"
+      },
+      "status": {
+       "const": "unknown"
+      }
+     },
+     "required": [
+      "status",
+      "reason"
+     ],
+     "type": "object"
+    }
+   ]
+  },
+  "expectedEffects": {
+   "items": {
+    "maxLength": 64,
+    "pattern": "^[A-Z][A-Z0-9_]{1,63}$",
+    "type": "string"
+   },
+   "maxItems": 20,
+   "minItems": 0,
+   "type": "array",
+   "uniqueItems": true
+  },
+  "expiry": {
+   "maxLength": 24,
+   "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+   "type": "string"
+  },
+  "operation": {
+   "anyOf": [
+    {
+     "additionalProperties": false,
+     "properties": {
+      "digest": {
+       "maxLength": 64,
+       "pattern": "^[0-9a-f]{64}$",
+       "type": "string"
+      },
+      "id": {
+       "maxLength": 64,
+       "pattern": "^[a-z0-9]+(?:\\.[a-z0-9]+){1,3}$",
+       "type": "string"
+      },
+      "permission": {
+       "maxLength": 80,
+       "pattern": "^[A-Za-z0-9 :-]{3,80}$",
+       "type": "string"
+      }
+     },
+     "required": [
+      "id",
+      "permission",
+      "digest"
+     ],
+     "type": "object"
+    },
+    {
+     "type": "null"
+    }
+   ]
+  },
+  "owner": {
+   "additionalProperties": false,
+   "properties": {
+    "claimDigest": {
+     "maxLength": 64,
+     "pattern": "^[0-9a-f]{64}$",
+     "type": "string"
+    },
+    "manager": {
+     "enum": [
+      "wrangler",
+      "api",
+      "terraform",
+      "pulumi"
+     ]
+    },
+    "ref": {
+     "maxLength": 81,
+     "pattern": "^[a-z][a-z0-9]{1,15}_[a-z0-9]{4,64}$",
+     "type": "string"
+    },
+    "stateRef": {
+     "maxLength": 81,
+     "pattern": "^[a-z][a-z0-9]{1,15}_[a-z0-9]{4,64}$",
+     "type": "string"
+    },
+    "stateVersion": {
+     "maximum": 9007199254740991,
+     "minimum": 0,
+     "type": "integer"
+    }
+   },
+   "required": [
+    "ref",
+    "manager",
+    "stateRef",
+    "stateVersion",
+    "claimDigest"
+   ],
+   "type": "object"
+  },
+  "policyRevision": {
+   "maxLength": 64,
+   "pattern": "^[0-9a-f]{64}$",
+   "type": "string"
+  },
+  "preconditions": {
+   "items": {
+    "additionalProperties": false,
+    "properties": {
+     "code": {
+      "maxLength": 64,
+      "pattern": "^[A-Z][A-Z0-9_]{1,63}$",
+      "type": "string"
+     },
+     "expected": {
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9_.:-]{1,128}$",
+      "type": "string"
+     },
+     "subjectRef": {
+      "maxLength": 81,
+      "pattern": "^[a-z][a-z0-9]{1,15}_[a-z0-9]{4,64}$",
+      "type": "string"
+     }
+    },
+    "required": [
+     "code",
+     "subjectRef",
+     "expected"
+    ],
+    "type": "object"
+   },
+   "maxItems": 600,
+   "minItems": 1,
+   "type": "array"
+  },
+  "recovery": {
+   "additionalProperties": false,
+   "properties": {
+    "evidenceRef": {
+     "anyOf": [
+      {
+       "maxLength": 81,
+       "pattern": "^[a-z][a-z0-9]{1,15}_[a-z0-9]{4,64}$",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "freshApproval": {
+     "const": true
+    },
+    "strategy": {
+     "enum": [
+      "none",
+      "restore-previous-state",
+      "delete-created",
+      "known-good-release",
+      "restore-from-evidence"
+     ]
+    }
+   },
+   "required": [
+    "strategy",
+    "evidenceRef",
+    "freshApproval"
+   ],
+   "type": "object"
+  },
+  "ref": {
+   "maxLength": 81,
+   "pattern": "^[a-z][a-z0-9]{1,15}_[a-z0-9]{4,64}$",
+   "type": "string"
+  },
+  "risk": {
+   "enum": [
+    "R",
+    "S",
+    "L",
+    "D",
+    "H",
+    "X"
+   ]
+  },
+  "riskReasons": {
+   "items": {
+    "maxLength": 64,
+    "pattern": "^[A-Z][A-Z0-9_]{1,63}$",
+    "type": "string"
+   },
+   "maxItems": 20,
+   "minItems": 0,
+   "type": "array",
+   "uniqueItems": true
+  },
+  "rollbackRef": {
+   "maxLength": 81,
+   "pattern": "^[a-z][a-z0-9]{1,15}_[a-z0-9]{4,64}$",
+   "type": "string"
+  },
+  "schema": {
+   "const": "sceno.cloudflare.change-plan/v1"
+  },
+  "scopeRef": {
+   "maxLength": 81,
+   "pattern": "^[a-z][a-z0-9]{1,15}_[a-z0-9]{4,64}$",
+   "type": "string"
+  },
+  "setRef": {
+   "anyOf": [
+    {
+     "maxLength": 81,
+     "pattern": "^[a-z][a-z0-9]{1,15}_[a-z0-9]{4,64}$",
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ]
+  },
+  "status": {
+   "enum": [
+    "change",
+    "no-op"
+   ]
+  },
+  "target": {
+   "additionalProperties": false,
+   "properties": {
+    "alias": {
+     "maxLength": 460,
+     "pattern": "^[A-Za-z0-9*][A-Za-z0-9._/*-]{0,459}$",
+     "type": "string"
+    },
+    "environment": {
+     "enum": [
+      "development",
+      "preview",
+      "production"
+     ]
+    },
+    "isolated": {
+     "type": "boolean"
+    },
+    "kind": {
+     "enum": [
+      "access.policy",
+      "d1.database",
+      "d1.migrations",
+      "dns.record",
+      "do.namespace",
+      "kv.namespace",
+      "pages.deployment",
+      "queue",
+      "queue.consumer",
+      "r2.bucket",
+      "waf.rule",
+      "worker.deployment",
+      "worker.route",
+      "worker.secret",
+      "worker.settings",
+      "worker.version",
+      "zone.setting"
+     ]
+    },
+    "ref": {
+     "maxLength": 81,
+     "pattern": "^[a-z][a-z0-9]{1,15}_[a-z0-9]{4,64}$",
+     "type": "string"
+    }
+   },
+   "required": [
+    "ref",
+    "kind",
+    "environment",
+    "alias",
+    "isolated"
+   ],
+   "type": "object"
+  }
+ },
+ "required": [
+  "schema",
+  "ref",
+  "digest",
+  "changeDigest",
+  "status",
+  "action",
+  "scopeRef",
+  "target",
+  "desiredRef",
+  "beforeDigest",
+  "afterDigest",
+  "artifactDigest",
+  "diff",
+  "diffDigest",
+  "owner",
+  "dependencies",
+  "preconditions",
+  "risk",
+  "riskReasons",
+  "expectedEffects",
+  "estimatedCost",
+  "approval",
+  "operation",
+  "dispatch",
+  "createdAt",
+  "expiry",
+  "rollbackRef",
+  "recovery",
+  "policyRevision",
+  "setRef"
+ ],
+ "type": "object"
+}
