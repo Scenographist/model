@@ -86,6 +86,17 @@ An enabled operation without an independent answer fails. So does one without a 
 
 Outcomes are `tested`, `blocked`, `skipped` (does not apply) and `failed`. The verdict is `pass` only when nothing failed and nothing is blocked. The digest does not depend on the order of the cases.
 
+## Tools that send nothing
+
+`locals.ts` checks jobs (#100), usage (#93) and health (#92) behind the real server, policy engine and ledger, on the host of #94.
+The facts are made up, and the answers were worked out by hand. Example: two projects made 20 million requests, 10 million are free, and a million costs 0.30. The whole is 3.00 and the part of the project with 12 million is 1.80.
+
+- Usage and health: the right numbers, no approval, one for something else, one that ran out, a handle of nobody or of another agent, a missing right, an ended session, no ledger, a source that is unreadable or breaks, no agreed rule for a shared cost, extra fields, a window that is too long, and the same question twice.
+- Jobs: runs once, another agent, an unknown job, stopped before it was sent, stopped too late, stopped twice, only by an operator, many questions, no ledger, an ended session.
+
+Three mistakes were in this suite and not in the tools: usage needs a person's approval, a shared cost needs an agreed rule, and a closed bill is a full answer.
+In the table of reading tools these seven operations still count as blocked, because they run on another host.
+
 ## Observed
 
 Blocked is not passed. In run 7 those are 54 for each profile: the planner's 12 variants, 3 release writes, 8 state changes, 9 edge changes, 2 posture tools, and permissions whose source is only a proposal.
@@ -97,8 +108,10 @@ Blocked is not passed. In run 7 those are 54 for each profile: the planner's 12 
 | Run 5 | Stand-in: 4696 tested, 84 failed, 204 blocked. Identity: 4684 tested, 96 failed, 204 blocked |
 | Run 6, 25 branches (policy da1a4f2, audit 10c70e6, controls 99eb494, graph 69ecc32 and 21 more) | Stand-in and identity: 4792 tested each, 0 failed, 216 blocked, 3134 not applicable |
 | Run 7, 26 branches (receipt `2026-12-24-7.json`) | Stand-in and identity: 4858 tested each, 0 failed, 324 blocked, 3134 not applicable |
+| Run 8, 27 branches, with the host of #94 and #100 (receipt `2026-12-24-8.json`) | Stand-in and identity: 4900 tested each, 0 failed, 366 blocked, 3182 not applicable |
 | The same with one defect, for 29 defects | The suite fails each time, on the check named in the test |
 | State and edge changes, 350 cases with the code of run 7 | 342 passed, 8 failed (the late write described above), and 20 planted defects were each found. The first run showed that the simulator ignored the storage class of a new bucket (#74, fixed) |
+| Jobs, usage and health, 85 checks with the code of run 8 | 85 passed, and 15 planted defects were each found |
 | Releases, 25 checks with the code of run 7 | 25 passed, and 10 planted defects were each found |
 
 A success: `worker.inspect/settings` sends one call and shows five bindings as handles, without the text binding.
