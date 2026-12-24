@@ -103,7 +103,7 @@ export interface OperationSpec {
     readonly pageSize: number;
     /** JSON pointer inside an item to what identifies it. */
     readonly stableId: string;
-    /** What the provider calls the page size. Null for `single`. */
+    /** What the provider calls the page size. Null for `single`, and for a route that has no such parameter. */
     readonly sizeParam: 'per_page' | 'limit' | null;
   } | null;
   readonly windowHours: number | null;
@@ -188,7 +188,7 @@ export interface OperationDraft extends Omit<OperationSpec, Derived>, Partial<Pi
 export function operation(draft: OperationDraft): OperationSpec {
   const { input = {}, data, atLeast = {}, ...given } = draft;
   const provider: Provider = given.provider.kind === 'rest' ? { ...given.provider, body: given.provider.body ?? null } : given.provider.kind === 'journal' ? { kind: 'journal', riskFrom: 'job' } : given.provider;
-  const paging = given.paging && { ...given.paging, sizeParam: given.paging.codec === 'single' || provider.kind !== 'rest' ? null : given.paging.sizeParam ?? 'per_page' as const };
+  const paging = given.paging && { ...given.paging, sizeParam: given.paging.codec === 'single' || provider.kind !== 'rest' ? null : given.paging.sizeParam === undefined ? 'per_page' as const : given.paging.sizeParam };
   const base = { exposure: 'tool' as const, uses: [], impacts: [], windowHours: null, ...given, provider, paging, projection: { ...given.projection, beside: given.projection.beside ?? [] } };
   const per = <T>(f: (e: Environment) => T) => Object.fromEntries(ENVIRONMENTS.map((e) => [e, f(e)])) as Record<Environment, T>;
   const risk = per((e) => maxRisk(riskFloor(base, e), atLeast[e] ?? 'L'));

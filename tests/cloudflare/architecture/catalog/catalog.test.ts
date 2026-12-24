@@ -350,6 +350,8 @@ test('operations that other sessions need can be written', () => {
   });
   assert.equal(byResolution({ enum: ['hour', 'day'] }), '');
   for (const bad of [null, { type: 'string', maxLength: 9 }, { enum: ['hour', 'x y'] }]) assert.match(byResolution(bad), /closed list of plain words/);
+  assert.match(wrong('metrics.query', (o) => { o.paging = { codec: 'page', maxPages: 10, pageSize: 50, stableId: '/t', sizeParam: null }; }), /PAGING: a GraphQL document has no provider pages/);
+  assert.doesNotMatch(broken(ZONE, (o) => { o.paging.sizeParam = null; }), /PAGING/, 'a route may have no size parameter');
   assert.match(wrong('job.cancel', (o) => { o.scope.targets = ['plan']; }), /SCOPE: the journal holds jobs/);
   assert.match(wrong('state.schema', (o) => { o.provider.body = null; }), /BODY|EFFECT/);
   assert.match(wrong('state.inspect', (o) => { o.retries = { max: 2, on: ['TIMEOUT'] }; }), /RETRIES/);
