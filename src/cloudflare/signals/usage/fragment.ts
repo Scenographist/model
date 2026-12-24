@@ -1,5 +1,4 @@
-// usage.inspect in the operation catalogue (#73). See mcp/jobs/catalog.ts for
-// why this file is not called `fragment.ts` yet.
+// usage.inspect in the operation catalogue (#73).
 import type { JsonObject } from '../../../core/json-schema.ts';
 import { type Fragment, FRAGMENT_SCHEMA, operation, pair, request } from '../../architecture/catalog/index.ts';
 import { USAGE_DATA, USAGE_OPERATION } from './inspect.ts';

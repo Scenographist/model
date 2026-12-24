@@ -1,7 +1,4 @@
-// job.get and job.cancel in the operation catalogue (#73). The loader finds a
-// fragment by the file name `fragment.ts`. This file takes that name once the
-// conformance suite (#102) has an answer for these operations: it fails on any
-// operation without one.
+// job.get and job.cancel in the operation catalogue (#73). The loader finds it by its file name.
 import { type Fragment, FRAGMENT_SCHEMA, JOB, operation, pair, REF, request } from '../../architecture/catalog/index.ts';
 
 const ref = 'ref_example-job000000000';

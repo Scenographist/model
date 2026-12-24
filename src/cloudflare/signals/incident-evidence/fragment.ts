@@ -1,5 +1,4 @@
-// health.inspect and logs.query in the operation catalogue (#73). See
-// mcp/jobs/catalog.ts for why this file is not called `fragment.ts` yet.
+// health.inspect and logs.query in the operation catalogue (#73).
 import { digestJson } from '../../../core/digest.ts';
 import type { JsonObject, Schema } from '../../../core/json-schema.ts';
 import { type Fragment, FRAGMENT_SCHEMA, oneOf, operation, pair, REF, request } from '../../architecture/catalog/index.ts';

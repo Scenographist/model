@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { digestJson } from '../../../../src/core/digest.ts';
 import { canonicalJson } from '../../../../src/core/json-schema.ts';
-import { compileCatalog, type Fragment, loadFragments, operationId } from '../../../../src/cloudflare/architecture/catalog/index.ts';
+import { compileCatalog, loadFragments, loadReviewed, operationId } from '../../../../src/cloudflare/architecture/catalog/index.ts';
 import { MemoryJournal } from '../../../../src/cloudflare/identity/audit/index.ts';
 import type { JobRecord } from '../../../../src/cloudflare/mcp/jobs/contract.ts';
 import { JOB_OPERATIONS } from '../../../../src/cloudflare/mcp/jobs/fixtures.ts';
@@ -11,7 +11,6 @@ import type { Operation } from '../../../../src/cloudflare/mcp/server/contract.t
 import { compileRegistry, fromCatalog } from '../../../../src/cloudflare/mcp/server/registry.ts';
 import { HEALTH_OPERATION, LOGS_OPERATION } from '../../../../src/cloudflare/signals/incident-evidence/tools.ts';
 import { USAGE_OPERATION } from '../../../../src/cloudflare/signals/usage/inspect.ts';
-import { OWN } from './support.ts';
 
 const ref = (n: string): string => `ref_${digestJson(n).slice(0, 32)}`;
 const record = (n: number, o: Partial<JobRecord> = {}): JobRecord => ({
@@ -95,7 +94,7 @@ test('after one failed line nothing more is written until it is read again', asy
 });
 
 test('the catalogue says the same as the modules, next to the operations of the others', async () => {
-  const catalog = compileCatalog([...await loadFragments(), ...OWN as Fragment[]], { ungated: true }), byId = new Map(catalog.operations.map((o) => [operationId(o), o]));
+  const catalog = compileCatalog(await loadFragments(), { reviewed: loadReviewed() }), byId = new Map(catalog.operations.map((o) => [operationId(o), o]));
   /** The order in a list of allowed values means nothing. */
   const sorted = (x: unknown): unknown => JSON.parse(JSON.stringify(x), (k, y) => (k === 'enum' ? [...y].sort() : y));
   const all = [...JOB_OPERATIONS, USAGE_OPERATION, HEALTH_OPERATION, LOGS_OPERATION] as Operation[];

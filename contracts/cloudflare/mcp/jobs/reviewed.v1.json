@@ -1,0 +1,22 @@
+[
+  {
+    "operation": "job.cancel/default",
+    "digest": "874d6dc5928501e9e5ff70f5d8c2b38ef5338d1deef6ff6041bd47c84ca62c05",
+    "risk": {
+      "development": "D",
+      "preview": "D",
+      "production": "D"
+    },
+    "reviewedIn": "https://github.com/Scenographist/model/pull/139"
+  },
+  {
+    "operation": "job.get/default",
+    "digest": "88db52008a0780cadc464310dcf8afc25a838d509a781202bfcd2d647dea1711",
+    "risk": {
+      "development": "R",
+      "preview": "R",
+      "production": "R"
+    },
+    "reviewedIn": "https://github.com/Scenographist/model/pull/139"
+  }
+]

@@ -8,7 +8,7 @@ import type { DispatchContext } from '../../../../src/cloudflare/identity/policy
 import { reviewedCatalog, syntheticFragment, SyntheticPolicy } from '../../../../src/cloudflare/identity/policy/synthetic.ts';
 import type { TrustedSession as RealSession } from '../../../../src/cloudflare/identity/profile/index.ts';
 import { seededIds } from '../../../../src/cloudflare/identity/profile/synthetic.ts';
-import jobs from '../../../../src/cloudflare/mcp/jobs/catalog.ts';
+import jobs from '../../../../src/cloudflare/mcp/jobs/fragment.ts';
 import { auditedEffects, authorityTargets } from '../../../../src/cloudflare/mcp/jobs/host.ts';
 import { JobJournal } from '../../../../src/cloudflare/mcp/jobs/journal.ts';
 import { JobManager } from '../../../../src/cloudflare/mcp/jobs/manager.ts';
@@ -16,8 +16,8 @@ import type { BrokerPort, Result } from '../../../../src/cloudflare/mcp/server/c
 import { Gateway } from '../../../../src/cloudflare/mcp/server/gateway.ts';
 import { auditedReads, enginePolicy, HostSessions, ledgerAudit, profileBudget } from '../../../../src/cloudflare/mcp/server/host.ts';
 import { compileRegistry, fromCatalog } from '../../../../src/cloudflare/mcp/server/registry.ts';
-import incident from '../../../../src/cloudflare/signals/incident-evidence/catalog.ts';
-import usage from '../../../../src/cloudflare/signals/usage/catalog.ts';
+import incident from '../../../../src/cloudflare/signals/incident-evidence/fragment.ts';
+import usage from '../../../../src/cloudflare/signals/usage/fragment.ts';
 
 export const OWN: readonly Fragment[] = [jobs, usage, incident];
 const evidence = { kind: 'synthetic' as const, source: 'Scenographist/model issue 100', readOn: '2026-12-24', sha256: sha256('synthetic evidence') };
