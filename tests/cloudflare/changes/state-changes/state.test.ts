@@ -84,6 +84,7 @@ test('a creation without an answer is recognized by a person, not by its name', 
     await assert.rejects(say({ at: '2020-01-01T00:00:00.000Z' }), refuses('NOT_OPEN'));
     await assert.rejects(say({ targetRef: REFS.db }), refuses('NOT_OPEN'));
     await assert.rejects(say({}, 'another'), refuses('OTHER_RESOURCE'));
+    await assert.rejects(say({ resourceCreatedAt: there.createdAt }, 'another'), refuses('OTHER_RESOURCE'));
     assert.equal(w.ids.has(ref), false);
     const done = await say({});
     assert.deepEqual([done.status, w.ids.get(ref)?.by, w.lab.writes], ['ok', 'person', 1], done.code);

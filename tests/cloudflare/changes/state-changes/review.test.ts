@@ -92,7 +92,8 @@ test('a bucket that someone made again under the same name is not ours', async (
   const s = await w.adapter.read(REFS.bucket, 'r2.bucket');
   assert.deepEqual([s.state, s.aliasTaken], ['absent', true]);
   assert.equal((await applyState(plan, w.approve(plan), Q, w.ctx)).status, 'failed');
-  assert.equal(w.lab.writes, 0);
+  const direct = await w.adapter.dispatch({ operationId: 'state.delete/r2', targetRef: REFS.bucket, value: null, environment: 'development', afterDigest: 'a'.repeat(64), idempotencyDigest: 'b'.repeat(64), deadlineMs: 5_000, notAfter: new Date(w.clock.now() + 60_000).toISOString() });
+  assert.deepEqual([direct.kind, w.lab.writes], ['not-sent', 0], 'the adapter looks for itself');
 });
 
 test('only new classes are a migration', () => {
@@ -115,6 +116,8 @@ test('messages go only to a Worker of the isolated environment', async () => {
   const grant = w.approve(plan);
   w.workers.set('dev-lab', { environment: 'production', isolated: false });
   assert.equal((await applyState(plan, grant, Q, w.ctx)).code, 'WORKER_NOT_ISOLATED');
+  w.workers.set('dev-lab', { environment: 'development', isolated: false });
+  await assert.rejects(planned(w, 'configure', REFS.consumer, consumerValue({ maxRetries: 7 })), refuses('WORKER_NOT_ISOLATED'));
   // The adapter does not rely on the guard.
   const again = await (async () => { w.workers.set('dev-lab', { environment: 'development', isolated: true }); const p = await planned(w, 'configure', REFS.consumer, consumerValue({ maxRetries: 8 })); w.workers.delete('dev-lab'); return execute({ ...Q, projectRef: w.ctx.projectRef, actorRef: w.ctx.actorRef, plan: p, grantRef: w.approve(p) }, w.ctx); })();
   assert.deepEqual([again.code, w.lab.writes], ['NOT_SENT', 0]);
