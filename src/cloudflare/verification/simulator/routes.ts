@@ -12,7 +12,7 @@ import type { Kind } from './world.ts';
 
 /** page: page and per_page. cursor: result_info.cursor. after: result_info.cursors.after. none: everything at once. */
 export type Codec = 'page' | 'cursor' | 'after' | 'none';
-export type Action = 'list' | 'get' | 'create' | 'update' | 'delete' | 'verify-token' | 'sql' | 'restore' | 'bookmark' | 'logs' | 'graphql' | 'rollback' | 'put-secret' | 'content' | 'metrics';
+export type Action = 'list' | 'get' | 'create' | 'update' | 'delete' | 'verify-token' | 'sql' | 'restore' | 'bookmark' | 'logs' | 'graphql' | 'rollback' | 'put-secret' | 'content' | 'metrics' | 'builds-of-versions';
 export interface Route {
   readonly method: Method;
   readonly template: string;
@@ -56,6 +56,7 @@ export const ROUTES: readonly Route[] = [
   list(`${A}/workers/domains`, 'domain', 'Workers Scripts Read'),
   // Builds hang on the Worker's tag, not on its name.
   list(`${A}/builds/workers/{external_script_id}/builds`, 'build', 'Workers CI Read', 'page', { largest: 200 }),
+  r('GET', `${A}/builds/builds`, 'builds-of-versions', 'build', 'Workers CI Read'),
   list(`${Z}/workers/routes`, 'route', 'Workers Routes Read'), r('POST', `${Z}/workers/routes`, 'create', 'route', 'Workers Routes Write'), r('DELETE', `${Z}/workers/routes/{id}`, 'delete', 'route', 'Workers Routes Write'),
   r('POST', `${A}/workers/observability/telemetry/query`, 'logs', 'log', 'Workers Observability Read'),
 
