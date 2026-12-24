@@ -5,6 +5,7 @@ import { Refusal } from '../../../../src/core/refusal.ts';
 import { validate } from '../../../../src/core/json-schema.ts';
 import { inputSchema, type Operation } from '../../../../src/cloudflare/mcp/server/contract.ts';
 import { FIXTURE_OPERATIONS, fixtureWorld, TARGETS } from '../../../../src/cloudflare/mcp/server/fixtures.ts';
+import { CursorStore } from '../../../../src/cloudflare/mcp/server/cursors.ts';
 import { compileRegistry, fromCatalog, registryProblems } from '../../../../src/cloudflare/mcp/server/registry.ts';
 import { cleanText, cleanValue } from '../../../../src/cloudflare/mcp/server/text.ts';
 
@@ -310,4 +311,65 @@ test('cleaning finds split secrets and keeps handles, digests and commits', () =
   assert.equal(cleanText(secret('pass', 'word: hunter2 rest')).text, '[redacted] rest');
   for (const keep of [`ref_${'a1'.repeat(18)}`, `ref_ab-${'Ab'.repeat(20)}`, 'f'.repeat(64), '0c37690c37690c37690c37690c37690c37690c37'.slice(0, 40), uuid(1), 'stage-api']) assert.equal(cleanText(keep).redactions, 0, keep);
   assert.deepEqual(cleanValue({ a: ['x@example.com', 1, null] }), { value: { a: ['[redacted]', 1, null] }, redactions: 1 });
+});
+
+test('calls that arrive together share the limit on provider calls', async () => {
+  const w = fixtureWorld();
+  w.broker.override = () => new Promise(() => {});
+  const all = Array.from({ length: 60 }, () => w.gateway.invoke('inventory.list', list({ deadlineMs: 100 })));
+  await tick();
+  assert.equal(w.broker.calls.length, 8);
+  w.clock.advance(100);
+  assert.equal((await Promise.all(all)).filter((r) => r.result.error?.code === 'THROTTLED').length, 52);
+  // Refused calls give their place back.
+  const v = fixtureWorld();
+  for (let i = 0; i < 20; i++) await v.gateway.invoke('inventory.list', list({ target: TARGETS.gallery }));
+  assert.equal(v.gateway.outstanding, 0);
+});
+
+test('a hung audit store ends the call instead of holding it', async () => {
+  for (const step of ['decide', 'finish'] as const) {
+    const w = fixtureWorld();
+    Object.assign(w.audit, { [step]: () => new Promise(() => {}) });
+    const call = w.gateway.invoke('inventory.list', list());
+    await tick();
+    w.clock.advance(5_000);
+    const { result } = await call;
+    assert.deepEqual([result.status, result.data], ['unavailable', undefined], step);
+    assert.equal(w.broker.calls.length, step === 'decide' ? 0 : 1);
+    assert.deepEqual([w.gateway.outstanding, w.clock.pending], [0, 0]);
+  }
+});
+
+test('an effect is offered for retry only when the queue was full', async () => {
+  const run = async (code: 'THROTTLED' | 'TIMEOUT' | 'UNAVAILABLE', during = (_w: W): void => {}): Promise<{ status: string; error?: unknown }> => {
+    const w: W = fixtureWorld({ offered: ['preview.toggle'], effects: { submit: async (e) => { during(w); return { v: 1, requestId: String(e.input['requestId']), auditId: TARGETS.plan, status: 'unavailable', evidenceRefs: [], observedAt: '2026-01-01T00:00:00.000Z', warnings: [], error: { code, retryable: true, retryAfterMs: 5_000 } }; } } });
+    return (await w.gateway.invoke('preview.toggle', inspect({ planRef: TARGETS.plan }))).result;
+  };
+  assert.deepEqual((await run('THROTTLED')).error, { code: 'THROTTLED', retryable: true, retryAfterMs: 5_000 });
+  for (const code of ['TIMEOUT', 'UNAVAILABLE'] as const) assert.deepEqual((await run(code)).error, { code, retryable: false, retryAfterMs: 5_000 });
+  assert.equal((await run('THROTTLED', (w) => { w.session.value = null; })).status, 'unknown', 'access that ends after an effect leaves it unknown');
+});
+
+test('a cursor belongs to one page size, and the store stays small', async () => {
+  const w = fixtureWorld(), { result } = await w.gateway.invoke('inventory.list', list(paged(2)));
+  assert.equal((await w.gateway.invoke('inventory.list', list(paged(3, { cursor: result.next })))).result.error?.code, 'STALE');
+  let k = 0;
+  const store = new CursorStore(w.clock, () => `c${k++}`), scope = { subject: 's', epoch: 'e', query: 'q' };
+  for (let i = 0; i < 1_000; i++) store.issue(scope, 'x');
+  assert.equal(store.size, 256);
+  assert.deepEqual([store.redeem(scope, 'c0'), store.redeem(scope, 'c999')], [null, 'x']);
+});
+
+test('general tools are found inside joined words', () => {
+  for (const name of ['worker.runScript', 'd1.executeSql', 'zone.rawRequest']) assert.match(registryProblems([{ ...FIXTURE_OPERATIONS[1]!, name }]).join('\n'), /general execution/, name);
+  assert.deepEqual(registryProblems([{ ...FIXTURE_OPERATIONS[1]!, name: 'trunk.inspect' }]), []);
+});
+
+test('cleaning knows quoted and joined key names, and leaves long names alone', () => {
+  const v = 'hunter' + '2';
+  for (const text of [`{"password":"${v} ${v}"}`, `client_secret=${v}`, `CLOUDFLARE_API_KEY=${v}`, `api_token: ${v}`, `'token': '${v}'`]) assert.ok(!cleanText(text).text.includes(v), text);
+  assert.equal(cleanText('0a'.repeat(18) + 'f').text, '[redacted]');
+  assert.equal(cleanText('aB3' + 'x'.repeat(37)).text, '[redacted]');
+  for (const name of ['scenographist-production-api-worker-logs', 'Scenographist-production-api-worker-logs', 'scenographist-production-api-worker-log1']) assert.equal(cleanText(name).redactions, 0, name);
 });

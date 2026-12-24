@@ -7,9 +7,12 @@ const SECRETS: readonly RegExp[] = [
   /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}(?:\.[A-Za-z0-9_-]*)?/g,
   /\b(?:gh[pousr]_|github_pat_|sk-|xox[a-z]-|hf_|glpat-|npm_|cf(?:ut|at|k|p)_)[A-Za-z0-9_-]{12,}/g,
   /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g,
-  /\b(?:token|secret|password|passwd|api[_-]?key|authorization|cookie)\b\s*[:=]\s*\S+/gi,
-  // A bare 40-character token, unless it is a Git commit.
-  /\b(?![0-9a-f]{40}\b)[A-Za-z0-9_-]{40}\b/g,
+  // Also inside a longer name, such as client_secret, and between quotes.
+  /(?:token|secret|password|passwd|api[_-]?key|authorization|cookie)["']?\s*[:=]\s*(?:"[^"]*"?|'[^']*'?|\S+)/gi,
+  // A bare 40-character token. Without both a digit and a capital it is a Git commit or a long name.
+  /\b(?=[A-Za-z_-]*\d)(?=[a-z0-9_-]*[A-Z])[A-Za-z0-9_-]{40}\b/g,
+  // A global key.
+  /\b[0-9a-f]{37}\b/g,
   // Provider account, zone and database ids.
   /\b[0-9a-f]{32}\b/g,
   /\b[\w.+-]+@[\w-]+(?:\.[\w-]+)+\b/g,
