@@ -36,8 +36,8 @@ test('1. a rollback that is half done makes room when no plan could pass any mor
       back = await again(w, back);
       assert.deepEqual([back.status, back.code, back.history.at(-2)?.code], ['failed', 'RESTORATION_FAILED', why === 'limits' ? 'LIMITS_CHANGED' : 'NOT_KNOWN_GOOD']);
     }
+    if (why === 'expiry') { await assert.rejects(rollback(w, good), { code: 'NOT_KNOWN_GOOD' }); continue; }
     let next = await rollback(w, good);
-    if (why === 'expiry') { assert.deepEqual([next.status, codes(next).includes('NOT_KNOWN_GOOD')], ['halted', true]); continue; }
     assert.deepEqual([next.status, next.packet.steps.map((s) => s.side)], ['open', ['worker']], 'only what is left');
     await run(w, next);
     next = await again(w, next, 6);
@@ -111,7 +111,7 @@ test('4. an incident can be ended by a fix, from a split or from a bad release',
     assert.equal(c.code, 'PERSON_NEXT');
     w.deploySite(pkg);
     c = await again(w, await again(w, c), 6);
-    assert.deepEqual([c.status, w.lab.traffic[0]?.version_id, c.receipt?.recovery?.inTime], ['verified', version, true]);
+    assert.deepEqual([c.status, w.lab.traffic[0]?.version_id, c.receipt?.recovery?.inTime], ['verified', version, false], 'the incident began a week ago');
   }
 });
 
@@ -158,7 +158,7 @@ test('7. a look in the middle of a call does not take the change for a stranger\
   const adapter = Object.create(w.ctx.adapter, { read: { value: async (...q: Parameters<typeof w.ctx.adapter.read>) => { await gate; return w.ctx.adapter.read(...q); } } }) as typeof w.ctx.adapter;
   const reserve = w.world.ledger.reserve.bind(w.world.ledger);
   w.world.ledger.reserve = async (e) => { polled = look(c.ref, { ...w.ctx, adapter }); for (let i = 0; i < 20; i++) await Promise.resolve(); return reserve(e); };
-  await releasePromote(w.input(c, a), { ...w.ctx, cases: { get: w.cases.get.bind(w.cases), open: w.cases.open.bind(w.cases), latest: w.cases.latest.bind(w.cases), save: w.cases.save.bind(w.cases), byPlan: async () => null } });
+  await releasePromote(w.input(c, a), { ...w.ctx, cases: { get: w.cases.get.bind(w.cases), open: w.cases.open.bind(w.cases), incidentStart: w.cases.incidentStart.bind(w.cases), save: w.cases.save.bind(w.cases), byPlan: async () => null } });
   release();
   await polled;
   const d = await look(c.ref, w.ctx);
@@ -195,10 +195,8 @@ test('10. a reader that is down, or one old answer, is not a bad release', async
   w.state = state;
   const assets = { missing: async () => { throw new Error('down'); } };
   assert.equal((await look(c.ref, { ...w.ctx, assets })).code, 'ASSETS_UNKNOWN');
-  const now = w.lab.traffic;
-  w.lab.setTraffic([{ version_id: w.upload({ n: 2 }).version, percentage: 100 }]);
-  assert.equal((await look(c.ref, w.ctx)).code, 'UNEXPECTED_STATE');
-  w.lab.setTraffic(now);
+  const old = Object.create(w.ctx.adapter, { read: { value: async (...q: Parameters<typeof w.ctx.adapter.read>) => ({ ...await w.ctx.adapter.read(...q), digest: '0'.repeat(64) }) } }) as typeof w.ctx.adapter;
+  assert.equal((await look(c.ref, { ...w.ctx, adapter: old })).code, 'UNEXPECTED_STATE');
   const end = await again(w, c, 1);
   assert.deepEqual([end.status, end.oddSince], ['verified', null]);
   const v = new RecoveryWorld();

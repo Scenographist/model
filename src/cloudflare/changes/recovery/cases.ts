@@ -17,8 +17,8 @@ import {
 } from '../planner/index.ts';
 import { mainFirst, webRef, type RecoveryAdapter, type ServiceDirectory } from './adapter.ts';
 import {
-  assessPromotion, assessRollback, assessServing, findingsOf, firstBack, judge, needsOf, packageProblems, rollbackCoverage, rollbackReceipt,
-  type Coverage, type Finding, type FindingCode, type Limits, type Live, type Need, type Package, type Probe, type Scope, type StoredState, type Target,
+  assessPromotion, assessRollback, assessServing, comesBack, findingsOf, firstBack, judge, needsOf, packageProblems, rollbackCoverage, rollbackReceipt,
+  type Coverage, type Finding, type FindingCode, type Limits, type Live, type Need, type Package, type Probe, type Scope, type StoredState, type Target, type Verdict,
 } from './rules.ts';
 
 export const CASE_SCHEMA_ID = 'sceno.cloudflare.recovery-case/v1';
@@ -87,8 +87,8 @@ export interface CaseStore {
   /** Refuses unless `revision` is one more than what is stored, and refuses a second open case for one Worker. */
   save(next: RecoveryCase): Promise<void>;
   open(workerTarget: string): Promise<RecoveryCase | null>;
-  /** The case that was opened last, whatever became of it. */
-  latest(workerTarget: string): Promise<RecoveryCase | null>;
+  /** The earliest start that any case of this Worker has given for an incident. */
+  incidentStart(workerTarget: string, incidentRef: string): Promise<string | null>;
   /** The case, open or not, that ran this plan. */
   byPlan(workerTarget: string, planRef: string): Promise<RecoveryCase | null>;
 }
@@ -154,7 +154,7 @@ function expected(p: Packet, done: number): { worker: string; web: string } {
 const kindOf = (side: Side): Kind => (side === 'worker' ? 'worker.deployment' : 'pages.deployment');
 const step = (side: Side, by: Step['by'], action: Step['action'], value: Value): Omit<Step, 'gate'> => ({ side, by, action, value, digest: stateDigest(kindOf(side), value) });
 
-interface Question { readonly purpose: Purpose; readonly scope: Scope; readonly workerTarget: string; readonly webTarget: string; readonly to: Pair | null; readonly known: KnownGood | null; /** A release that ends an incident. */ readonly fix: boolean }
+interface Question { readonly purpose: Purpose; readonly scope: Scope; readonly workerTarget: string; readonly webTarget: string; readonly to: Pair | null; /** The version that was approved. Null while the case is being opened. */ readonly versionRef: string | null; readonly known: KnownGood | null; /** A release that ends an incident. */ readonly fix: boolean }
 interface Answer { readonly codes: readonly FindingCode[]; readonly target: Target | null; readonly to: Pair | null; readonly coverage: Coverage | null }
 /** Reads what the wanted pair is now and compares it with what serves. The guard asks it again right before a change. */
 async function weigh(q: Question, seen: Seen, ports: RecoveryPorts): Promise<Answer> {
@@ -166,10 +166,12 @@ async function weigh(q: Question, seen: Seen, ports: RecoveryPorts): Promise<Ans
   const known = q.known;
   const expired = !known || parseTime(known.expiresAt) <= ports.clock.now();
   if (q.purpose === 'promote') {
-    const version = await ports.adapter.version(q.workerTarget, { commit: api.commit, artifactDigest: api.api.artifactDigest });
+    const version = await ports.adapter.version(q.workerTarget, q.versionRef === null ? { commit: api.commit, artifactDigest: api.api.artifactDigest } : { versionRef: q.versionRef });
     const target: Target = { api, web, version, release: null };
     const [backApi, backWeb] = [await packageOf(known?.commits.api ?? null, ports), await packageOf(known?.commits.web ?? null, ports)];
-    const coverage = backApi && backWeb && !expired ? rollbackCoverage({ api, web }, { api: backApi, web: backWeb }, live.web?.facts.missing?.length === 0) : 'none';
+    // The packages may fit and the version still be gone, or lack a secret that changed since.
+    const back = known && backApi ? live.versions.find((v) => v.facts.versionRef === known.versionRef)?.facts ?? await ports.adapter.version(q.workerTarget, { versionRef: known.versionRef }) : null;
+    const coverage = backApi && backWeb && !expired && comesBack(back, backApi, version) && digestJson(back?.value) === known?.versionDigest ? rollbackCoverage({ api, web }, { api: backApi, web: backWeb }, live.web?.facts.missing?.length === 0) : 'none';
     const serving = known !== null && live.versions.some((v) => v.facts.versionRef === known.versionRef) && live.web?.facts.releaseRef === known.releaseRef;
     return { codes: [...assessPromotion(live, target, coverage, q.fix), ...(expired && !q.fix ? ['NOT_KNOWN_GOOD' as const] : []), ...(serving || q.fix ? [] : ['BASELINE_NOT_SERVING' as const])], target, to, coverage };
   }
@@ -246,6 +248,12 @@ export async function openCase(given: OpenInput, ports: RecoveryPorts): Promise<
     known = await ports.knownGood.get(q.knownGoodRef);
     if (!soundKnownGood(known, q.knownGoodRef) || known.workerTarget !== e.workerTarget || known.webTarget !== e.webTarget || known.environment !== e.environment) throw new Refusal('NOT_KNOWN_GOOD', 'no verified release of this service has this handle');
   }
+  // All of this is known here, so nobody outside is asked before it is right.
+  const pair = q.candidate ?? known?.commits ?? null;
+  if (pair && !(await packageOf(pair.api, ports) && await packageOf(pair.web, ports))) deny('PACKAGE_UNKNOWN', 'the registry has no sound record of this release');
+  if (known && !(q.purpose === 'promote' && incident) && parseTime(known.expiresAt) <= now) deny('NOT_KNOWN_GOOD', 'that release was verified too long ago; verify it again, or fix forward');
+  // An incident keeps its first start, however often somebody opens a case for it.
+  const first = incident ? await ports.cases.incidentStart(e.workerTarget, incident.ref) : null;
   const other = await ports.cases.open(e.workerTarget);
   if (other) {
     await settled(other, ports);
@@ -255,7 +263,7 @@ export async function openCase(given: OpenInput, ports: RecoveryPorts): Promise<
   }
   const scope = q.scope ?? 'paired';
   const seen = await capture(e.workerTarget, e.webTarget, ports).catch((): never => { throw new Refusal('UNREADABLE', 'the service cannot be read now'); });
-  const a = await weigh({ purpose: q.purpose, scope, workerTarget: e.workerTarget, webTarget: e.webTarget, to: q.candidate ?? known?.commits ?? null, known, fix: q.purpose === 'promote' && incident !== undefined }, seen, ports)
+  const a = await weigh({ purpose: q.purpose, scope, workerTarget: e.workerTarget, webTarget: e.webTarget, to: q.candidate ?? known?.commits ?? null, versionRef: null, known, fix: q.purpose === 'promote' && incident !== undefined }, seen, ports)
     .catch((error: unknown): never => { throw error instanceof Refusal ? error : new Refusal('UNREADABLE', 'the service cannot be read now'); });
   const steps = plannedSteps(q.purpose, seen.live, a.target, limits, e.projectName);
   // The planner replaces only what it can name.
@@ -268,7 +276,7 @@ export async function openCase(given: OpenInput, ports: RecoveryPorts): Promise<
   const packet: Packet = {
     purpose: q.purpose, scope, environment: e.environment, workerTarget: e.workerTarget, webTarget: e.webTarget, from: seen.from, to: a.to, versionRef: a.target ? a.target.version?.versionRef ?? null : seen.live.versions[0]?.facts.versionRef ?? null, knownGoodRef: known?.ref ?? null, start: seen.start,
     steps: stopped ? [] : steps, findings, needs: needsOf(findings), coverage: a.coverage, rollback: q.purpose === 'rollback' && leaving && api ? rollbackReceipt(leaving, api) : null,
-    identities: api && web ? { api: api.identity, web: web.identity } : null, limits, incident: incident ?? null,
+    identities: api && web ? { api: api.identity, web: web.identity } : null, limits, incident: incident ? { ref: incident.ref, startedAt: first !== null && parseTime(first) < parseTime(incident.startedAt) ? first : incident.startedAt } : null,
   };
   if (packet.steps.some((s) => valueProblems(kindOf(s.side), s.value).length)) deny('INPUT_INVALID', 'a step does not fit its schema');
   const [at, packetDigest] = [iso(now), digestJson(packet)];
@@ -354,10 +362,19 @@ export async function look(caseRef: string, ports: RecoveryPorts): Promise<Recov
   const next = c.done === c.passed ? p.steps[c.done] : undefined;
   if (next && is(c.done + 1)) {
     // A try that was given up may land late. Everything else that was not started here is not ours.
-    if (next.by === 'tool' && !worked && !c.tries.some((t) => t.step === c.done && t.code === 'NOT_APPLIED')) return fail('OTHER_HAND');
+    if (next.by === 'tool' && !worked) {
+      const mine = await late(c, next, ports).catch(() => null);
+      if (mine === null) return to({ code: 'UNREADABLE' });
+      if (!mine) return fail('OTHER_HAND');
+    }
     const entry = c.running === null ? null : await ports.ledger.find(c.running);
     const done = c.done + 1;
-    return to({ done, oddSince: null, passed: next.gate === 'none' ? done : c.passed, since: now(), running: null, entries: entry ? [...c.entries, entry.ref] : c.entries, code: next.gate === 'none' ? 'READY' : 'CHECKING' });
+    // Somebody may have released between our last look and our write. It is gone now, but not without a word.
+    const before = next.side === 'worker' && entry ? await ports.adapter.replaced(p.workerTarget, entry.idempotencyDigest).catch(() => 'unreadable') : null;
+    if (before === 'unreadable') return to({ code: 'UNREADABLE' });
+    const over = before !== null && before !== expected(p, c.done).worker;
+    const moved = await to({ done, oddSince: null, passed: next.gate === 'none' ? done : c.passed, since: now(), running: null, entries: entry ? [...c.entries, entry.ref] : c.entries, code: next.gate === 'none' ? 'READY' : 'CHECKING' }, over ? ['OVERWROTE_RELEASE'] : []);
+    return over && p.purpose === 'promote' ? fail('OTHER_RELEASE', ['LOOK_AT_PROVIDER']) : moved;
   }
   if (worked && is(c.done)) {
     // The change was seen once and now the old state shows again: an old answer, or somebody took it back.
@@ -366,11 +383,22 @@ export async function look(caseRef: string, ports: RecoveryPorts): Promise<Recov
   }
   if (!is(c.done)) return odd();
   const calm = { oddSince: null };
+  // Something else may have served in the meantime and be gone again. Then the numbers are not those of this release.
+  if (!next || c.done > 0) {
+    const cut = await ports.adapter.interrupted(p.workerTarget, parseTime(c.since)).catch(() => null);
+    if (cut === null) return to({ code: 'UNREADABLE' });
+    if (cut) return fail('OTHER_RELEASE', ['LOOK_AT_PROVIDER']);
+  }
   if (next) {
     // Without these no plan would pass any more, so the case makes room for another one.
     const known = await ports.knownGood.get(p.knownGoodRef ?? '');
     if ((await ports.limits.current(p.environment))?.revision !== p.limits.revision) return fail('LIMITS_CHANGED', c.done ? ['ROLL_BACK'] : ['LOOK_AT_PROVIDER']);
     if (!usable(known, p, ports)) return fail('NOT_KNOWN_GOOD', ['VERIFY_RELEASE_FIRST', 'FORWARD_FIX']);
+  }
+  if (next) {
+    const still = await stillHealthy(c, ports);
+    if (still.state === 'fail') return fail(still.code);
+    if (still.state === 'wait') return to({ ...calm, code: still.code });
   }
   if (next) return to({ ...calm, code: c.tries.at(-1)?.step === c.done && c.code !== 'UNEXPECTED_STATE' ? c.code : next.by === 'person' ? 'PERSON_NEXT' : 'READY' });
 
@@ -382,12 +410,16 @@ export async function look(caseRef: string, ports: RecoveryPorts): Promise<Recov
   const verdict = judge(probe, { gate, versionRef: p.versionRef, api, web, environment: p.environment, since: parseTime(c.since), now: ports.clock.now(), limits: p.limits });
   if (verdict.state === 'fail') return fail(verdict.code);
   if (verdict.state === 'wait') return to({ ...calm, code: verdict.code });
-  if (gate === 'traffic') return to({ ...calm, passed: c.done, code: p.steps[c.done]?.by === 'person' ? 'PERSON_NEXT' : 'READY' });
+  // Nobody with an older frontend came by, so nothing is known about them.
+  const notes = probe?.window.oldClientRequests === 0 ? ['OLD_CLIENTS_NOT_SEEN'] : [];
+  if (gate === 'traffic') return to({ ...calm, passed: c.done, code: p.steps[c.done]?.by === 'person' ? 'PERSON_NEXT' : 'READY' }, notes);
 
   // Good numbers are not enough: everything else has to be as it was approved, now.
   let seen: Seen;
   try { seen = await capture(p.workerTarget, p.webTarget, ports); } catch { return to({ code: 'UNREADABLE' }); }
-  const wrong = findingsOf(assessServing(seen.live, p.purpose)).filter((f) => f.level === 'stop');
+  const all = findingsOf(assessServing(seen.live, p.purpose));
+  const wrong = all.filter((f) => f.level === 'stop');
+  notes.push(...all.filter((f) => f.level === 'review' && !p.findings.some((x) => x.code === f.code)).map((f) => f.code));
   // Not being able to ask is not an answer.
   if (wrong.length && wrong.every((f) => f.code === 'STATE_UNKNOWN' || f.code === 'ASSETS_UNKNOWN') && ports.clock.now() - parseTime(c.since) < p.limits.healthMs) return to({ ...calm, code: wrong[0]?.code ?? '' });
   if (wrong.length) return fail(wrong[0]?.code ?? '', needsOf(wrong));
@@ -406,9 +438,30 @@ export async function look(caseRef: string, ports: RecoveryPorts): Promise<Recov
     productEvidence: [p.identities.api, p.identities.web, health, ...(p.rollback ? [p.rollback] : [])].map(simulatedEvidence), entries: c.entries, knownGood,
     recovery: p.incident ? { startedAt: p.incident.startedAt, tookMs, limitMs: p.limits.recoveryMs, inTime: tookMs <= p.limits.recoveryMs } : null, verifiedAt: iso(at),
   } as const;
-  await to({ ...calm, status: 'verified', code: body.recovery && !body.recovery.inTime ? 'RECOVERED_LATE' : 'HEALTHY', passed: c.done, needs: [], receipt: { ...body, digest: digestJson(body) } });
+  await to({ ...calm, status: 'verified', code: body.recovery && !body.recovery.inTime ? 'RECOVERED_LATE' : 'HEALTHY', passed: c.done, needs: [], receipt: { ...body, digest: digestJson(body) } }, notes);
   await ports.knownGood.put(knownGood);
   return c;
+}
+
+/** Whether a change that was given up made what is there now. Only the Worker keeps our mark. */
+async function late(c: RecoveryCase, next: Step, ports: RecoveryPorts): Promise<boolean> {
+  for (const t of c.tries.filter((x) => x.step === c.done && x.code === 'NOT_APPLIED')) {
+    if (next.side === 'web') return true;
+    const entry = await ports.ledger.find(t.planRef);
+    if (entry && await ports.adapter.landed(c.packet.workerTarget, 'worker.deployment', entry.idempotencyDigest)) return true;
+  }
+  return false;
+}
+/** A share that passed can turn bad while it waits for the next approval, so the latest numbers count before each further step. */
+async function stillHealthy(c: RecoveryCase, ports: RecoveryPorts): Promise<Verdict> {
+  const p = c.packet;
+  if (p.purpose !== 'promote' || c.done === 0) return { state: 'pass', code: 'HEALTHY' };
+  const [api, web, now] = [await packageOf(p.to?.api ?? null, ports), await packageOf(p.to?.web ?? null, ports), ports.clock.now()];
+  if (!api || !web || p.versionRef === null) return { state: 'fail', code: 'PACKAGE_CHANGED' };
+  // Long enough for a whole soak time, and never so long that it counts as overdue.
+  const since = Math.max(parseTime(c.since), now - Math.min(2 * p.limits.soakMs, Math.floor((p.limits.soakMs + p.limits.healthMs) / 2)));
+  const probe = await ports.probe.look({ caseRef: c.ref, workerTarget: p.workerTarget, webTarget: p.webTarget, versionRef: p.versionRef, since: iso(since) }).catch(() => null);
+  return judge(probe, { gate: 'traffic', versionRef: p.versionRef, api, web, environment: p.environment, since, now: ports.clock.now(), limits: p.limits });
 }
 
 /** A fix goes forward, so it does not need a way back that is still fresh. */
@@ -430,13 +483,16 @@ export async function caseEarly(plan: ChangePlan, grantRef: string, knownGoodRef
   if (!usable(known, p, ports)) return 'NOT_KNOWN_GOOD';
   if ((await ports.limits.current(p.environment))?.revision !== p.limits.revision) return 'LIMITS_CHANGED';
   const codes = p.findings.map((f) => f.code);
-  if (codes.length) {
+  // Also without a risk to confirm: a plan that was approved for another case has other limits.
+  {
     const [said, grant] = [await ports.confirmations.get(plan.ref), await ports.approvals.get(grantRef)];
     // The one who approves is the one who read the risks, and never the one who acts.
     if (!said || said.planRef !== plan.ref || said.caseRef !== c.ref || said.principalKind !== 'human' || said.principalRef === ports.actorRef || !grant?.approvals.some((a) => a.principalKind === 'human' && a.principalRef === said.principalRef)) return 'NOT_CONFIRMED';
     if (!(parseTime(said.at) >= parseTime(plan.createdAt) && parseTime(said.at) <= ports.clock.now())) return 'NOT_CONFIRMED';
     if (canonicalJson([...new Set(said.codes)].sort()) !== canonicalJson(codes)) return 'RISK_NOT_CONFIRMED';
   }
+  const still = await stillHealthy(c, ports);
+  if (still.state !== 'pass') return still.code;
   // The last change has an outcome that this case has not taken in yet.
   if (c.running !== null && c.running !== plan.ref && await ports.ledger.find(c.running)) return 'LOOK_FIRST';
   if (c.running !== plan.ref) await ports.cases.save({ ...c, revision: c.revision + 1, running: plan.ref });
@@ -454,12 +510,15 @@ export function caseGuard(plan: ChangePlan, ports: RecoveryPorts): Guard {
     const seen = await capture(e.workerTarget, e.webTarget, ports);
     if (canonicalJson(seen.start) !== canonicalJson(expected(p, c.done))) return 'OTHER_RELEASE';
     const known = await ports.knownGood.get(p.knownGoodRef ?? '');
-    const a = await weigh({ purpose: p.purpose, scope: p.scope, workerTarget: p.workerTarget, webTarget: p.webTarget, to: p.to, known, fix: p.purpose === 'promote' && p.incident !== null }, seen, ports);
+    const a = await weigh({ purpose: p.purpose, scope: p.scope, workerTarget: p.workerTarget, webTarget: p.webTarget, to: p.to, versionRef: p.versionRef, known, fix: p.purpose === 'promote' && p.incident !== null }, seen, ports);
     // Between two stages the traffic is split, as approved.
     const now = findingsOf(a.codes.filter((x) => !(c.done > 0 && x === 'SPLIT_TRAFFIC')));
     const stop = now.find((f) => f.level === 'stop');
     if (stop) return stop.code;
     if (now.some((f) => !p.findings.some((x) => x.code === f.code))) return 'RISK_CHANGED';
+    const still = await stillHealthy(c, ports);
+    if (still.state !== 'pass') return still.code;
+    if (c.done > 0 && await ports.adapter.interrupted(p.workerTarget, parseTime(c.since))) return 'OTHER_RELEASE';
     // Whoever wants to replace this case at the same moment holds an older revision, and loses.
     await ports.cases.save({ ...c, revision: c.revision + 1 });
     return null;

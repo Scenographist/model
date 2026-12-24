@@ -60,7 +60,7 @@ const RULES = {
   BINDING_INCOMPATIBLE: ['stop', ['FORWARD_FIX']], BINDING_GONE: ['stop', ['FORWARD_FIX']], SECRET_CHANGED: ['stop', ['FORWARD_FIX']], VERSION_GONE: ['stop', ['REDEPLOY_WORKER']], VERSION_CHANGED: ['stop', ['REDEPLOY_WORKER']],
   FRONTEND_GONE: ['stop', ['REDEPLOY_FRONTEND']], FRONTEND_OTHER_API: ['stop', ['REDEPLOY_FRONTEND']], ASSETS_UNKNOWN: ['stop', ['LOOK_AT_PROVIDER']], ASSETS_MISSING: ['stop', ['REDEPLOY_FRONTEND']],
   PAIR_INCOMPATIBLE: ['stop', ['ROLL_BACK_BOTH']], OLD_CLIENTS_BREAK: ['stop', ['FORWARD_FIX']],
-  OPEN_TABS_BREAK: ['review', []], OPEN_TABS_LOSE_ASSETS: ['review', []], DATA_UNUSED: ['review', []], UNTRIED_PAIR: ['review', []], NO_WAY_BACK: ['review', []], GAP_BETWEEN_SIDES: ['review', []], MIGRATED_AHEAD: ['review', []], FIXES_FORWARD: ['review', []],
+  OPEN_TABS_BREAK: ['review', []], OPEN_TABS_LOSE_ASSETS: ['review', []], DATA_UNUSED: ['review', []], UNTRIED_PAIR: ['review', []], NO_WAY_BACK: ['review', []], GAP_BETWEEN_SIDES: ['review', []], SETTINGS_GO_BACK: ['review', []], OLD_BINDING_RETURNS: ['review', []], MIGRATED_AHEAD: ['review', []], FIXES_FORWARD: ['review', []],
 } as const satisfies Record<string, readonly [Level, readonly Need[]]>;
 export type FindingCode = keyof typeof RULES;
 export const FINDING_CODES = Object.keys(RULES).sort() as FindingCode[];
@@ -87,6 +87,14 @@ function bindingCodes(from: Value, to: Value, back: boolean): FindingCode[] {
   // An older version does not know a store that was added since. Its data stays, unused.
   return codes.map((c) => (back && c === 'DATA_BINDING_REMOVED' ? 'DATA_UNUSED' : 'BINDING_INCOMPATIBLE'));
 }
+/** What else an older version brings back with its code. */
+function oldCodes(from: Value, to: Value): FindingCode[] {
+  const settings = (v: Value): string => canonicalJson([v['compatibilityDate'] ?? null, [...(v['compatibilityFlags'] as readonly string[])].sort(), bindingsOf(v).filter((b) => b.type === 'var-digest').map((b) => `${b.name} ${String(b.ref)}`).sort()]);
+  const now = new Set(bindingsOf(from).map((b) => b.name));
+  return [...(settings(from) === settings(to) ? [] : ['SETTINGS_GO_BACK' as const]), ...(bindingsOf(to).some((b) => b.type !== 'var-digest' && !now.has(b.name)) ? ['OLD_BINDING_RETURNS' as const] : [])];
+}
+/** Whether this version could get all traffic again if `from` had to go. */
+export const comesBack = (v: VersionFacts | null, pkg: Package, from: VersionFacts | null): boolean => !versionCodes(v, pkg).length && v !== null && (from === null || !bindingCodes(from.value, v.value, true).includes('BINDING_INCOMPATIBLE'));
 /** What stands between the stored data as it is and older code. */
 function backwards(state: StoredState, target: Package): FindingCode[] {
   const d1 = compareD1(target.d1, state.d1);
@@ -166,7 +174,9 @@ export type Scope = 'paired' | 'worker-only';
 export function assessRollback(live: Live, target: Target, scope: Scope): FindingCode[] {
   const top = main(live.versions);
   if (!top || !live.web) return ['SERVING_UNKNOWN'];
-  const codes: FindingCode[] = [...versionCodes(target.version, target.api)];
+  // A Worker that stays where it is brings no old secret back.
+  const stays = target.version !== null && live.versions.length === 1 && top.facts.versionRef === target.version.versionRef;
+  const codes: FindingCode[] = [...versionCodes(stays && target.version ? { ...target.version, secretSince: false } : target.version, target.api)];
   if (!live.state) codes.push('STATE_UNKNOWN');
   else {
     codes.push(...backwards(live.state, target.api));
@@ -174,7 +184,7 @@ export function assessRollback(live: Live, target: Target, scope: Scope): Findin
     const { state } = live;
     if (!live.versions.some((v) => v.pkg && sameState(state, v.pkg)) && !sameState(state, target.api)) codes.push('MIGRATION_DRIFT');
   }
-  if (target.version) for (const v of live.versions) if (v.facts.versionRef !== target.version.versionRef) codes.push(...bindingCodes(v.facts.value, target.version.value, true));
+  if (target.version) for (const v of live.versions) if (v.facts.versionRef !== target.version.versionRef) codes.push(...bindingCodes(v.facts.value, target.version.value, true), ...oldCodes(v.facts.value, target.version.value));
   codes.push(...webCodes(target.release, target.web, top.facts.value['worker']));
   if (!compatible(target.web, target.api)) codes.push('PAIR_INCOMPATIBLE');
   if (scope === 'worker-only' && !live.web.pkg) codes.push('SERVING_UNKNOWN');
@@ -215,8 +225,9 @@ export interface Probe {
   readonly at: string;
   readonly frontend: ReleaseRecord;
   readonly api: ReleaseRecord;
-  /** The product's own health receipt. */
+  /** The product's own health receipt. It has no time and names only the frontend, so the probe says when and against which Worker version it was made. */
   readonly receipt: unknown;
+  readonly receiptOf: { readonly digest: string; readonly at: string; readonly versionRef: string } | null;
   readonly window: {
     readonly versionRef: string; readonly from: string; readonly to: string; readonly requests: number; readonly errors: number; readonly p95Ms: number;
     /** From tabs that still run an earlier frontend. */
@@ -249,6 +260,9 @@ export function judge(p: Probe | null, q: { readonly gate: 'traffic' | 'release'
     if (releasePair(p.frontend, p.api).state === 'incompatible') return fail('PAIR_INCOMPATIBLE');
     if (canonicalJson(p.api) !== canonicalJson(q.api.api.record) || canonicalJson(p.frontend) !== canonicalJson(q.web.web.record)) return wait('IDENTITY_NOT_SEEN');
     if (!isReceipt(p.receipt, 'health') || p.receipt.release !== q.web.identity.digest || p.receipt.environment !== q.environment) return wait('HEALTH_RECEIPT_INVALID');
+    const made = p.receiptOf;
+    const madeAt = made ? parseTime(made.at) : NaN;
+    if (!made || made.digest !== p.receipt.digest || made.versionRef !== q.versionRef || !(madeAt >= q.since && madeAt <= at && q.now - madeAt <= q.limits.soakMs)) return wait('HEALTH_OF_ANOTHER_TIME');
     const verdict = qualify(p.receipt);
     if (verdict === 'failed') return fail('UNHEALTHY');
     if (verdict === 'inconclusive') return wait('HEALTH_INCONCLUSIVE');

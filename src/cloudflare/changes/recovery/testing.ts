@@ -32,7 +32,7 @@ export function pack({ n, d1 = D1, classes = CLASSES, contract = API_CONTRACT, w
 }
 
 export type LabFault = 'timeout-before' | 'timeout-after' | 'late' | 'delayed' | { readonly status: number };
-interface Version { readonly id: string; readonly pkg: Package; readonly bindings: readonly JsonObject[]; readonly runtime: JsonObject; readonly by: string; readonly note?: string }
+export interface Version { readonly id: string; readonly pkg: Package; readonly bindings: readonly JsonObject[]; readonly runtime: JsonObject; readonly by: string; readonly note?: string }
 interface Site { readonly id: string; readonly pkg: Package; readonly status: string; readonly environment: string; readonly note?: string }
 interface At<T> { readonly at: number; readonly item: T }
 
@@ -102,7 +102,7 @@ export class RecoveryLab implements Transport {
   #get(q: ApiRequest, reply: (s: number, r: unknown) => ApiAnswer): ApiAnswer {
     const [worker, project] = [`/accounts/${ACCOUNT}/workers/scripts/${SCRIPT}`, `/accounts/${ACCOUNT}/pages/projects/${PROJECT_NAME}`];
     if (q.path === `${worker}/versions`) return reply(200, { items: this.versions.slice(0, 100).map((v) => ({ id: v.id, annotations: { 'workers/triggered_by': v.by } })) });
-    if (q.path === `${worker}/deployments`) return reply(200, { deployments: this.traffic.length ? [{ id: 'dep', versions: this.traffic, annotations: { 'workers/message': this.#traffic.find((x) => x.at <= this.clock.now())?.mark ?? '' } }] : [] });
+    if (q.path === `${worker}/deployments`) return reply(200, { deployments: this.traffic.length ? this.#traffic.filter((x) => x.at <= this.clock.now()).slice(0, 10).map((x, i) => ({ id: `dep-${i}`, created_on: iso(x.at), versions: x.item, annotations: { 'workers/message': x.mark ?? '' } })) : [] });
     const v = this.versions.find((x) => q.path === `${worker}/versions/${x.id}`);
     if (v) return reply(200, { id: v.id, annotations: { 'workers/tag': v.pkg.commit, 'workers/message': v.note ?? `artifact=${v.pkg.api.artifactDigest}`, 'workers/triggered_by': v.by }, resources: { script: { etag: v.pkg.api.artifactDigest }, ...(Object.keys(v.runtime).length ? { script_runtime: v.runtime } : {}), bindings: v.bindings } });
     if (q.path === project) return reply(200, { name: PROJECT_NAME, canonical_deployment: this.#show(this.site), deployment_configs: { production: { services: this.apiWorker === null ? {} : { API: { service: this.apiWorker, environment: 'production' } } } } });
@@ -132,8 +132,7 @@ export class MemoryCases implements CaseStore {
   fail: { when: 'before' | 'after'; skip: number; times: number } | null = null;
   async get(ref: string): Promise<RecoveryCase | null> { return structuredClone(this.docs.get(ref) ?? null); }
   async open(worker: string): Promise<RecoveryCase | null> { return structuredClone([...this.docs.values()].find((c) => c.packet.workerTarget === worker && c.status === 'open') ?? null); }
-  #last = new Map<string, string>();
-  async latest(worker: string): Promise<RecoveryCase | null> { return structuredClone(this.docs.get(this.#last.get(worker) ?? '') ?? null); }
+  async incidentStart(worker: string, ref: string): Promise<string | null> { return [...this.docs.values()].filter((c) => c.packet.workerTarget === worker && c.packet.incident?.ref === ref).map((c) => c.packet.incident?.startedAt ?? '').sort()[0] ?? null; }
   readonly #plans = new Map<string, string>();
   async byPlan(worker: string, planRef: string): Promise<RecoveryCase | null> { const c = this.docs.get(this.#plans.get(planRef) ?? ''); return c?.packet.workerTarget === worker ? structuredClone(c) : null; }
   async save(next: RecoveryCase): Promise<void> {
@@ -144,7 +143,6 @@ export class MemoryCases implements CaseStore {
     const other = await this.open(next.packet.workerTarget);
     if (next.status === 'open' && other && other.ref !== next.ref) throw new Error('another case is open');
     this.docs.set(next.ref, structuredClone(next));
-    if (next.revision === 1) this.#last.set(next.packet.workerTarget, next.ref);
     if (next.running !== null) this.#plans.set(next.running, next.ref);
     if (broken) throw new Error('synthetic store failure');
   }
@@ -209,8 +207,9 @@ export class RecoveryWorld {
     const [api, web] = [this.lab.versions.find((v) => v.id === top?.version_id)?.pkg, this.lab.site?.pkg];
     if (s.silent || !api || !web) return null;
     const now = iso(this.clock.now());
+    const receipt = health(web.identity.digest, { environment: 'production', ...s.health });
     return this.onProbe({
-      at: now, frontend: web.web.record as ReleaseRecord, api: api.api.record, receipt: health(web.identity.digest, { environment: 'production', ...s.health }),
+      at: now, frontend: web.web.record as ReleaseRecord, api: api.api.record, receipt, receiptOf: { digest: receipt.digest, at: now, versionRef },
       window: { versionRef, from: since, to: now, requests: s.requests, errors: s.errors, p95Ms: s.p95Ms, oldClientRequests: s.oldClientRequests, oldClientErrors: s.oldClientErrors },
     });
   }

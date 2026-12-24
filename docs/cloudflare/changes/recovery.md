@@ -58,7 +58,7 @@ Without the note the running frontend cannot be tied to a release. During a rele
 | --- | --- |
 | `worker-only` | The earlier Worker also fits the new frontend. |
 | `paired` | Both sides have to go back. |
-| `none` | A migration was added, or the earlier frontend is gone. The only way is forward. The approver sees `NO_WAY_BACK` and has to confirm it. |
+| `none` | A migration was added, or the earlier frontend or Worker version is gone, or a secret changed since. The only way is forward. The approver sees `NO_WAY_BACK` and has to confirm it. |
 
 The verdict on migrations is the product's own `rollbackReceipt`. A test compares it with the product's code at the pinned commit for 3,600 pairs of releases.
 
@@ -72,7 +72,7 @@ These halt a case before anything is sent. Every one is checked again right befo
 | --- | --- |
 | `SERVING_UNKNOWN`, `STATE_UNKNOWN`, `VERSION_CHANGED` | Find out what runs. |
 | `SPLIT_TRAFFIC`, `BASELINE_NOT_SERVING` | Finish or take back the other release first. |
-| `NOT_KNOWN_GOOD` | Verify a release first. References expire. If a bad release serves, a fix is the way out. |
+| `NOT_KNOWN_GOOD`, when it expires on the way | Verify a release first. References expire. If a bad release serves, a fix is the way out. |
 | `MIGRATIONS_PENDING` | Migrate first, with the approval that #97 asks for. |
 | `CLASS_MIGRATION`, `CLASSES_AHEAD` | A full deploy. A version upload cannot carry a class migration, and a rollback cannot cross one. |
 | `DATABASE_AHEAD`, `HISTORY_DIVERGED`, `MIGRATION_DRIFT` | Fix forward, restore the database, or reconcile it. |
@@ -81,9 +81,15 @@ These halt a case before anything is sent. Every one is checked again right befo
 | `FRONTEND_GONE`, `ASSETS_MISSING`, `ASSETS_UNKNOWN`, `FRONTEND_OTHER_API` | Deploy the frontend again, or correct its service binding. |
 | `PAIR_INCOMPATIBLE`, `OLD_CLIENTS_BREAK` | Roll back both sides, or fix forward. |
 
-These do not stop it, but the approver has to confirm exactly this list for this plan: `OPEN_TABS_BREAK`, `OPEN_TABS_LOSE_ASSETS`, `DATA_UNUSED`, `UNTRIED_PAIR`, `NO_WAY_BACK`, `GAP_BETWEEN_SIDES`, `FIXES_FORWARD`. `MIGRATED_AHEAD` only informs: the database is newer than the code that is being verified, as it is between migrating and releasing.
+These do not stop it, but the approver has to confirm exactly this list for this plan and this case, also when it is empty: `OPEN_TABS_BREAK`, `OPEN_TABS_LOSE_ASSETS`, `DATA_UNUSED`, `UNTRIED_PAIR`, `NO_WAY_BACK`, `GAP_BETWEEN_SIDES`, `FIXES_FORWARD`, `SETTINGS_GO_BACK`, `OLD_BINDING_RETURNS`. `MIGRATED_AHEAD` only informs: the database is newer than the code that is being verified, as it is between migrating and releasing.
 
 These end a case that is on its way: `ERROR_RATE`, `TOO_SLOW`, `OLD_CLIENTS_FAIL`, `UNHEALTHY`, `PAIR_INCOMPATIBLE`, `HEALTH_OVERDUE`, `OTHER_RELEASE`, `OTHER_HAND`, `TOO_MANY_TRIES`, `LIMITS_CHANGED`, `NOT_KNOWN_GOOD`, `PACKAGE_CHANGED`. `OTHER_RELEASE` needs two looks a minute apart, because one can be an old answer. A rollback that ends this way says `RESTORATION_FAILED`.
+
+A share that passed is measured again before every further step, over the latest few minutes. Without an answer nothing more is sent. Traffic that somebody else served in between ends the case with `OTHER_RELEASE`, also when it is gone again. If our own change replaced somebody else's, the history says `OVERWROTE_RELEASE`: a release then stops, and a rollback goes on.
+
+The history also says `OLD_CLIENTS_NOT_SEEN` when no older frontend sent a request, and `MIGRATED_AHEAD` when the database moved during a check. An incident keeps its first start, however often a case is opened for it.
+
+An unknown release and an expired reference are refused before anything is read from the provider (`PACKAGE_UNKNOWN`, `NOT_KNOWN_GOOD`), so there is no case for them.
 
 ## Production checklist
 
@@ -143,7 +149,7 @@ rollback ref_case-…  halted  DATABASE_AHEAD
 node --disable-warning=ExperimentalWarning --test 'tests/cloudflare/changes/recovery/*.test.ts'
 ```
 
-`incidents.test.ts` holds one healthy release and fourteen incidents: a bad first share, a bad full release, an old API contract, failing old tabs, a missing asset, late health, a deployment by somebody else, a version that is gone, a new migration, a drifted database, a lost answer, a failed restoration, two releases at once and a class migration. `guards.test.ts` has the refusals, the exact list of outgoing calls, crashes between the parts and the redaction checks. `review.test.ts` has a test for each problem that an independent review found, and `states.test.ts` and `adapter.test.ts` the rest of the guards. `outside.test.ts` compares with the product (set `SCENO_PRODUCT_PATH`) and with the simulator of #74, once it is on the branch.
+`incidents.test.ts` holds one healthy release and fourteen incidents: a bad first share, a bad full release, an old API contract, failing old tabs, a missing asset, late health, a deployment by somebody else, a version that is gone, a new migration, a drifted database, a lost answer, a failed restoration, two releases at once and a class migration. `guards.test.ts` has the refusals, the exact list of outgoing calls, crashes between the parts and the redaction checks. `review.test.ts` and `review2.test.ts` have a test for each problem that two independent reviews found, and `states.test.ts` and `adapter.test.ts` the rest of the guards. `outside.test.ts` compares with the product (set `SCENO_PRODUCT_PATH`) and with the simulator of #74, once it is on the branch.
 
 After a change of the schemas or tools, write the contracts again:
 
@@ -153,6 +159,9 @@ node src/cloudflare/changes/recovery/emit-contracts.ts
 
 ## Limits
 
+- The product's health receipt has no time and names only the frontend. The probe has to say when it was made and against which Worker version, and that word is all there is.
+- Traffic in between is found in Cloudflare's list of latest deployments. A frontend that was switched and switched back is not noticed, and neither is a change that has dropped off that list.
+- Times are compared with the clock of this machine. If it jumps ahead by more than 15 minutes right after a lost change, that change counts as not applied while it may still land.
 - The probe, the reader of the database history, the asset check, the release registry and the stores are ports with stand-ins for tests. #92 and #100 are to supply the real ones.
 - Cloudflare does not document how the project shows itself after a Pages rollback. The code expects the earlier deployment with its commit and note. If it finds something else, the outcome stays unknown and a person has to look. The first authorized test has to settle this.
 - A Worker or frontend that was deployed by hand, without its artifact note, cannot be replaced through a plan. The case halts with `SERVING_UNKNOWN`, and people use the product's own runbook.

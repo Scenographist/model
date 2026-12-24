@@ -27,16 +27,17 @@ test('health counts only for this version, this release and this time', () => {
   const [api, web] = [pack({ n: 2 }), pack({ n: 2 })];
   const t0 = Date.parse('2026-01-01T00:00:00.000Z');
   const at = (minutes: number): string => iso(t0 + minutes * MINUTE);
-  const good: Probe = { at: at(6), api: api.api.record, frontend: web.web.record, receipt: health(web.identity.digest, { environment: 'production' }), window: { versionRef: 'ref_version-two00001', from: at(0), to: at(6), requests: 200, errors: 2, p95Ms: 800, oldClientRequests: 50, oldClientErrors: 1 } };
+  const fine = health(web.identity.digest, { environment: 'production' });
+  const good: Probe = { at: at(6), api: api.api.record, frontend: web.web.record, receipt: fine, receiptOf: { digest: fine.digest, at: at(6), versionRef: 'ref_version-two00001' }, window: { versionRef: 'ref_version-two00001', from: at(0), to: at(6), requests: 200, errors: 2, p95Ms: 800, oldClientRequests: 50, oldClientErrors: 1 } };
   const ask = (change: Partial<Probe>, w: Partial<Probe['window']> = {}, gate: 'traffic' | 'release' = 'release', now = 6): string => {
     const v = judge({ ...good, ...change, window: { ...good.window, ...w } }, { gate, versionRef: 'ref_version-two00001', api, web, environment: 'production', since: t0, now: t0 + now * MINUTE, limits: LIMITS });
     return `${v.state} ${v.code}`;
   };
   assert.equal(ask({}), 'pass HEALTHY');
-  const receipt = (change: Parameters<typeof health>[1], of = web.identity.digest): Partial<Probe> => ({ receipt: health(of, { environment: 'production', ...change }) });
+  const receipt = (change: Parameters<typeof health>[1], of = web.identity.digest): Partial<Probe> => { const r = health(of, { environment: 'production', ...change }); return { receipt: r, receiptOf: { digest: r.digest, at: at(6), versionRef: 'ref_version-two00001' } }; };
   const cases: [string, Partial<Probe>, Partial<Probe['window']>][] = [
     ['wait HEALTH_OF_ANOTHER_TIME', {}, { versionRef: 'ref_version-one00001' }], ['wait HEALTH_OF_ANOTHER_TIME', {}, { from: at(-1) }], ['wait HEALTH_OF_ANOTHER_TIME', { at: at(7) }, {}], ['wait HEALTH_OF_ANOTHER_TIME', { at: at(5) }, {}],
-    ['wait HEALTH_OF_ANOTHER_TIME', {}, { from: 'yesterday' }], ['wait SOAKING', { at: at(4) }, { to: at(4) }], ['wait TOO_FEW_REQUESTS', {}, { requests: 199, errors: 0 }], ['wait TOO_FEW_REQUESTS', {}, { requests: 10, errors: 9 }],
+    ['wait HEALTH_OF_ANOTHER_TIME', {}, { from: 'yesterday' }], ['wait SOAKING', { at: at(4), receiptOf: { digest: fine.digest, at: at(4), versionRef: 'ref_version-two00001' } }, { to: at(4) }], ['wait TOO_FEW_REQUESTS', {}, { requests: 199, errors: 0 }], ['wait TOO_FEW_REQUESTS', {}, { requests: 10, errors: 9 }],
     ['wait HEALTH_MISSING', {}, { requests: -1 }], ['wait HEALTH_MISSING', {}, { errors: 201 }], ['wait HEALTH_MISSING', {}, { oldClientErrors: 51 }], ['wait HEALTH_MISSING', {}, { p95Ms: Number.NaN }],
     ['fail ERROR_RATE', {}, { errors: 3 }], ['fail TOO_SLOW', {}, { p95Ms: 801 }], ['fail OLD_CLIENTS_FAIL', {}, { oldClientErrors: 2 }],
     ['fail PAIR_INCOMPATIBLE', { api: record('api', commitOf(2), { apiContract: V2 }) }, {}], ['wait IDENTITY_NOT_SEEN', { api: record('api', commitOf(1)) }, {}], ['wait IDENTITY_NOT_SEEN', { frontend: record('frontend', commitOf(1)) }, {}],
@@ -130,7 +131,7 @@ test('the calls of one stage are known, few, and hold no secret', async () => {
     `GET ${W}/deployments`, `GET ${W}/versions/{id}`, // the state that was approved
     `GET ${W}/deployments`, `GET ${W}/versions`, `GET ${W}/versions/{id}`, `GET ${P}`, `GET ${W}/versions`, `GET ${W}/versions/{id}`, // the case, asked again
     `GET ${W}/versions`, `GET ${W}/versions/{id}`, `POST ${W}/deployments`, `GET ${W}/deployments`, `GET ${W}/versions/{id}`, // the change and the look after it
-    `GET ${W}/deployments`, `GET ${W}/versions/{id}`, `GET ${P}`, // the case
+    `GET ${W}/deployments`, `GET ${W}/versions/{id}`, `GET ${P}`, `GET ${W}/deployments`, `GET ${W}/versions/{id}`, // the case, and what the change replaced
   ]);
   assert.ok(mine.length <= 20);
   assert.deepEqual(mine.find((l) => l.method === 'POST')?.body?.['versions'], [{ version_id: w.version1, percentage: 90 }, { version_id: w.lab.versions[0]?.id, percentage: 10 }]);
@@ -146,7 +147,7 @@ test('what stops a release', async () => {
     ['BINDING_GONE', (w) => { w.lab.versions[0] = { ...(w.lab.versions[0] as RecoveryWorld['lab']['versions'][number]), bindings: [...PROVIDER_BINDINGS, { name: 'X', type: 'r2_bucket', bucket_name: 'someone-else' }] }; }],
     ['VERSION_GONE', (w) => { w.lab.versions.shift(); }], ['VERSION_GONE', (w) => { w.lab.versions[0] = { ...(w.lab.versions[0] as RecoveryWorld['lab']['versions'][number]), by: 'x', note: 'made by hand', pkg: pack({ n: 3 }) }; }], ['SPLIT_TRAFFIC', (w) => { w.lab.setTraffic([{ version_id: w.version1, percentage: 60 }, { version_id: w.lab.versions[0]?.id ?? '', percentage: 40 }]); }],
     ['BASELINE_NOT_SERVING', (w) => { w.lab.setTraffic([{ version_id: w.lab.versions[0]?.id ?? '', percentage: 100 }]); }], ['BASELINE_NOT_SERVING', (w) => { w.deploySite(w.packages.get(commitOf(2)) as never); }],
-    ['SERVING_UNKNOWN', (w) => { w.lab.setSite(w.lab.addSite(w.one, { note: 'made by hand' })); }], ['SERVING_UNKNOWN', (w) => { w.packages.delete(commitOf(1)); }], ['NOT_KNOWN_GOOD', (w) => { w.clock.advance(8 * 86_400_000); }],
+    ['SERVING_UNKNOWN', (w) => { w.lab.setSite(w.lab.addSite(w.one, { note: 'made by hand' })); }], ['SERVING_UNKNOWN', (w) => { w.packages.delete(commitOf(1)); }],
     ['SECRET_CHANGED', (w) => { w.lab.addVersion(w.one, { by: 'secret' }); }],
   ];
   for (const [code, change, build] of cases) {
@@ -171,7 +172,7 @@ test('what stops a rollback', async () => {
     ['FRONTEND_GONE', (w) => { w.lab.sites = w.lab.sites.filter((s) => s.id !== w.site1); }], ['FRONTEND_GONE', (w) => { w.lab.sites = w.lab.sites.map((s) => (s.id === w.site1 ? { ...s, status: 'failure' } : s)); }],
     ['FRONTEND_GONE', (w) => { w.lab.sites = w.lab.sites.map((s) => (s.id === w.site1 ? { ...s, environment: 'preview' } : s)); }], ['FRONTEND_OTHER_API', (w) => { w.lab.apiWorker = 'another-api'; }],
     ['VERSION_CHANGED', (w) => { w.lab.versions = w.lab.versions.map((v) => (v.id === w.version1 ? { ...v, runtime: { ...v.runtime, compatibility_date: '2026-01-01' } } : v)); }], ['SECRET_CHANGED', (w) => { w.lab.versions = w.lab.versions.map((v, i) => (i === 0 ? { ...v, by: 'secret' } : v)); }],
-    ['CLASSES_AHEAD', (w) => { w.state = { d1: D1, classes: [...DURABLE_OBJECTS, { tag: 'v3' }] }; }], ['HISTORY_DIVERGED', (w) => { w.state = { d1: D1.slice(1), classes: DURABLE_OBJECTS }; }], ['NOT_KNOWN_GOOD', (w) => { w.clock.advance(8 * 86_400_000); }],
+    ['CLASSES_AHEAD', (w) => { w.state = { d1: D1, classes: [...DURABLE_OBJECTS, { tag: 'v3' }] }; }], ['HISTORY_DIVERGED', (w) => { w.state = { d1: D1.slice(1), classes: DURABLE_OBJECTS }; }],
     ['BINDING_INCOMPATIBLE', (w) => { w.lab.versions = w.lab.versions.map((v) => (v.id === w.version1 ? v : { ...v, bindings: PROVIDER_BINDINGS.map((b) => (b['name'] === 'BUCKET' ? { ...b, bucket_name: 'lab-exports' } : b)) })); }],
   ];
   for (const [code, change] of cases) {

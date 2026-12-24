@@ -47,6 +47,9 @@ export interface Traffic { readonly value: Value; readonly versions: readonly { 
 /** The artifact of a split is that of the larger part. */
 export const mainFirst = <T extends { readonly percentage: number; readonly versionRef: string }>(list: readonly T[]): T[] => [...list].sort((a, b) => b.percentage - a.percentage || (a.versionRef < b.versionRef ? -1 : 1));
 
+const markOf = (d: JsonObject | undefined): unknown => asObject(d?.['annotations'] ?? {})['workers/message'];
+const shape = (split: readonly { readonly versionRef: string; readonly percentage: number }[]): string => split.map((v) => `${v.versionRef} ${v.percentage}`).sort().join();
+
 export class RecoveryAdapter implements Provider, Observer {
   readonly #p: RecoveryAdapterPorts;
   readonly #wire: Wire;
@@ -91,8 +94,11 @@ export class RecoveryAdapter implements Provider, Observer {
       }),
     };
   }
-  async #split(e: ServiceEntry): Promise<{ id: string; versionRef: string; percentage: number }[]> {
-    const d = asArray(asObject(await this.#wire.call(e.credentialRef, READS.deployments, 'GET', `${this.#worker(e)}/deployments`))['deployments'])[0];
+  async #deployments(e: ServiceEntry): Promise<JsonObject[]> {
+    return asArray(asObject(await this.#wire.call(e.credentialRef, READS.deployments, 'GET', `${this.#worker(e)}/deployments`))['deployments']).map(asObject);
+  }
+  async #split(e: ServiceEntry): Promise<{ id: string; versionRef: string; percentage: number }[]> { return this.#splitOf(e, (await this.#deployments(e))[0]); }
+  #splitOf(e: ServiceEntry, d: unknown): { id: string; versionRef: string; percentage: number }[] {
     const versions = asArray(asObject(d)['versions']).map(asObject).map((v) => { const id = segment(asText(v['version_id'])); return { id, versionRef: this.#versionRef(e, id), percentage: Number(v['percentage']) }; });
     if (!versions.length) throw new Error('unexpected answer');
     return mainFirst(versions);
@@ -109,8 +115,28 @@ export class RecoveryAdapter implements Provider, Observer {
   async landed(targetRef: string, kind: Kind, idempotencyDigest: string): Promise<boolean> {
     if (kind !== 'worker.deployment') return false;
     const e = await this.#entry(targetRef);
-    const live = asArray(asObject(await this.#wire.call(e.credentialRef, READS.deployments, 'GET', `${this.#worker(e)}/deployments`))['deployments'])[0];
-    return targetRef === e.workerTarget && asObject(asObject(live)['annotations'] ?? {})['workers/message'] === idempotencyDigest;
+    return targetRef === e.workerTarget && markOf((await this.#deployments(e))[0]) === idempotencyDigest;
+  }
+  /** Whether other traffic was served after `since`, although the present one is back. The provider lists its latest deployments. */
+  async interrupted(workerTarget: string, since: number): Promise<boolean> {
+    const e = await this.#entry(workerTarget);
+    const list = await this.#deployments(e);
+    const now = shape(this.#splitOf(e, list[0]));
+    return list.some((d) => {
+      const at = Date.parse(asText(d['created_on']));
+      if (Number.isNaN(at)) throw new Error('unexpected answer');
+      return at > since && shape(this.#splitOf(e, d)) !== now;
+    });
+  }
+  /** The state that the write with this key replaced. Null when the list does not say. */
+  async replaced(workerTarget: string, idempotencyDigest: string): Promise<string | null> {
+    const e = await this.#entry(workerTarget);
+    const list = await this.#deployments(e);
+    const mine = list.findIndex((d) => markOf(d) === idempotencyDigest);
+    if (mine < 0 || !list[mine + 1]) return null;
+    const split = this.#splitOf(e, list[mine + 1]);
+    const top = await this.#detail(e, String(split[0]?.id));
+    return stateDigest('worker.deployment', this.#trafficValue(e, split, asText(asObject(asObject(top['resources'])['script'])['etag'])));
   }
   #trafficValue(e: ServiceEntry, split: readonly { versionRef: string; percentage: number }[], artifactDigest: string): Value {
     return { worker: e.scriptName, versions: split.map(({ versionRef, percentage }) => ({ versionRef, percentage })), artifactDigest };
