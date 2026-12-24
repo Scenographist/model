@@ -8,7 +8,7 @@ import { checkResult, compileCatalog, loadFragments, loadReviewed, resolveCall }
 import { contracts } from '../../../../src/cloudflare/changes/planner/contracts.ts';
 import {
   changePlan, changeValidate, claimsOf, diff, iso, catalogueOf, KIND_NAMES, KINDS, maxRisk, normalize, planChange, planProblems, planSet, reviewPacket, renderPlan, riskOf, riskRank, scan, seal, stateDigest,
-  valueProblems, word, type ChangePlan, type Kind, type Value,
+  valueProblems, word, type ChangePlan, type Kind, type Value,  setProblems,
 } from '../../../../src/cloudflare/changes/planner/index.ts';
 import fragment from '../../../../src/cloudflare/changes/planner/fragment.ts';
 import { World } from '../../../../src/cloudflare/changes/planner/testing.ts';
@@ -251,6 +251,11 @@ test('a set orders creations before their users and refuses overlap, cycles and 
   assert.deepEqual(set.plans.map((p) => p.target.ref), ['ref_queue-dlq0010000', 'ref_aconsumer-main01']);
   assert.deepEqual(set.plans[1]?.dependencies.map((d) => d.state).sort(), ['planned', 'present']);
   assert.deepEqual((await planSet([queue, consumer], w)), set, 'the order of the requests does not matter');
+  assert.deepEqual(setProblems(set), []);
+  assert.deepEqual(setProblems({ ...set, plans: set.plans.slice(0, 1) }), ['SET_MEMBERS'], 'one is missing');
+  assert.deepEqual(setProblems({ ...set, plans: [...set.plans].reverse() }), ['SET_MEMBERS']);
+  assert.deepEqual(setProblems({ ...set, risk: 'R' }), ['SET_MEMBERS']);
+  assert.ok(setProblems({ ...set, plans: set.plans.map((p) => ({ ...p, status: 'no-op' as const })) }).includes('DIGEST'));
   await assert.rejects(planSet([queue, queue], w), refuses('SET_OVERLAP'));
   await assert.rejects(planSet([], w), refuses('SET_SIZE'));
   w.cloud.put({ ref: 'ref_queue-prod010000', kind: 'queue', alias: 'app-jobs', value: { name: 'app-jobs' }, environment: 'production' });
