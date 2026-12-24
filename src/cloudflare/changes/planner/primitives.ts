@@ -1,23 +1,16 @@
 // Names, risk classes and schema pieces shared by every change contract.
 import { digestJson } from '../../../core/digest.ts';
 import type { JsonObject, Schema } from '../../../core/json-schema.ts';
+import { REF } from '../../architecture/catalog/index.ts';
 
 export const ACTIONS = ['create', 'configure', 'update', 'deploy', 'rollback', 'delete'] as const;
 export type Action = (typeof ACTIONS)[number];
-export const ENVIRONMENTS = ['development', 'preview', 'production'] as const;
-export type Environment = (typeof ENVIRONMENTS)[number];
 
-/** Policy classes from issue 62, weakest first. */
-export const RISKS = ['R', 'S', 'L', 'D', 'H', 'X'] as const;
-export type Risk = (typeof RISKS)[number];
-export const riskRank = (r: Risk): number => RISKS.indexOf(r);
-export const maxRisk = (...risks: readonly Risk[]): Risk => risks.reduce((a, b) => (riskRank(b) > riskRank(a) ? b : a), 'R');
+export { ENVIRONMENTS, maxRisk, RISKS, riskRank, type Environment, type Risk } from '../../architecture/catalog/index.ts';
 
 export const MANAGERS = ['wrangler', 'api', 'terraform', 'pulumi'] as const;
 export type Manager = (typeof MANAGERS)[number];
 
-/** Opaque handle: a kind prefix, then characters that carry no meaning. */
-export const REF = '^[a-z][a-z0-9]{1,15}_[a-z0-9]{4,64}$';
 export const NAME = '^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$';
 export const BINDING = '^[A-Z][A-Z0-9_]{0,63}$';
 export const HOST = '^(?=.{1,253}$)(?:\\*\\.)?(?:[a-z0-9_](?:[a-z0-9_-]{0,61}[a-z0-9])?\\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$';
@@ -27,7 +20,8 @@ export const CODE = '^[A-Z][A-Z0-9_]{1,63}$';
 export const TIME = '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$';
 
 export const str = (pattern: string, maxLength = 256): Schema => ({ type: 'string', pattern, maxLength });
-export const ref: Schema = str(REF, 81);
+/** The opaque handle of the catalogue. What follows `ref_` carries no meaning. */
+export const ref: Schema = REF;
 export const name: Schema = str(NAME, 63);
 export const hex64: Schema = str('^[0-9a-f]{64}$', 64);
 export const gitSha: Schema = str('^[0-9a-f]{40}$', 40);
@@ -54,7 +48,8 @@ export const parseTime = (value: string): number => {
 };
 export const iso = (ms: number): string => new Date(ms).toISOString();
 
+export const handle = (prefix: string, digest: string): string => `ref_${prefix}-${digest.slice(0, 40)}`;
 /** A stable handle for a document, from its digest. */
-export const refFor = (prefix: string, value: unknown): string => `${prefix}_${digestJson(value).slice(0, 40)}`;
+export const refFor = (prefix: string, value: unknown): string => handle(prefix, digestJson(value));
 
 export type Value = JsonObject;

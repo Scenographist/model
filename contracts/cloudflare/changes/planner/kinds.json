@@ -11,13 +11,14 @@
   "needsRecovery": false,
   "operations": {
    "update": {
-    "id": "access.policy.update",
+    "id": "edge.configure/access-policy",
     "method": "PUT",
     "path": "/accounts/{account_id}/access/policies/{policy_id}",
     "permission": "Access: Apps and Policies Write",
     "scope": "account"
    }
   },
+  "resource": "access-policy",
   "review": [],
   "settleMs": 60000
  },
@@ -35,27 +36,28 @@
   "needsRecovery": false,
   "operations": {
    "configure": {
-    "id": "d1.database.edit",
+    "id": "state.configure/d1",
     "method": "PATCH",
     "path": "/accounts/{account_id}/d1/database/{database_id}",
     "permission": "D1 Write",
     "scope": "account"
    },
    "create": {
-    "id": "d1.database.create",
+    "id": "state.create/d1",
     "method": "POST",
     "path": "/accounts/{account_id}/d1/database",
     "permission": "D1 Write",
     "scope": "account"
    },
    "delete": {
-    "id": "d1.database.delete",
+    "id": "state.delete/d1",
     "method": "DELETE",
     "path": "/accounts/{account_id}/d1/database/{database_id}",
     "permission": "D1 Write",
     "scope": "account"
    }
   },
+  "resource": "d1",
   "review": [],
   "settleMs": 60000
  },
@@ -73,13 +75,14 @@
   "needsRecovery": true,
   "operations": {
    "update": {
-    "id": "d1.migrations.apply",
+    "id": "state.configure/d1-migrations",
     "method": "POST",
     "path": "/accounts/{account_id}/d1/database/{database_id}/query",
     "permission": "D1 Write",
     "scope": "account"
    }
   },
+  "resource": "d1",
   "review": [],
   "settleMs": 60000
  },
@@ -97,20 +100,21 @@
   "needsRecovery": false,
   "operations": {
    "create": {
-    "id": "dns.record.create",
+    "id": "edge.configure/dns-create",
     "method": "POST",
     "path": "/zones/{zone_id}/dns_records",
     "permission": "DNS Write",
     "scope": "zone"
    },
    "update": {
-    "id": "dns.record.edit",
+    "id": "edge.configure/dns-edit",
     "method": "PATCH",
     "path": "/zones/{zone_id}/dns_records/{dns_record_id}",
     "permission": "DNS Write",
     "scope": "zone"
    }
   },
+  "resource": "dns-record",
   "review": [],
   "settleMs": 86400000
  },
@@ -130,6 +134,7 @@
   ],
   "needsRecovery": true,
   "operations": {},
+  "resource": "durable-object",
   "review": [
    "create",
    "update"
@@ -148,20 +153,21 @@
   "needsRecovery": false,
   "operations": {
    "create": {
-    "id": "kv.namespace.create",
+    "id": "state.create/kv",
     "method": "POST",
     "path": "/accounts/{account_id}/storage/kv/namespaces",
     "permission": "Workers KV Storage Write",
     "scope": "account"
    },
    "delete": {
-    "id": "kv.namespace.delete",
+    "id": "state.delete/kv",
     "method": "DELETE",
     "path": "/accounts/{account_id}/storage/kv/namespaces/{namespace_id}",
     "permission": "Workers KV Storage Write",
     "scope": "account"
    }
   },
+  "resource": "kv",
   "review": [],
   "settleMs": 60000
  },
@@ -179,20 +185,21 @@
   "needsRecovery": false,
   "operations": {
    "deploy": {
-    "id": "pages.deployment.create",
+    "id": "release.promote/pages",
     "method": "POST",
     "path": "/accounts/{account_id}/pages/projects/{project_name}/deployments",
     "permission": "Pages Write",
     "scope": "account"
    },
    "rollback": {
-    "id": "pages.deployment.rollback",
+    "id": "release.promote/pages-rollback",
     "method": "POST",
     "path": "/accounts/{account_id}/pages/projects/{project_name}/deployments/{deployment_id}/rollback",
     "permission": "Pages Write",
     "scope": "account"
    }
   },
+  "resource": "pages-deployment",
   "review": [],
   "settleMs": 60000
  },
@@ -208,27 +215,28 @@
   "needsRecovery": false,
   "operations": {
    "configure": {
-    "id": "queue.edit",
+    "id": "state.configure/queue",
     "method": "PATCH",
     "path": "/accounts/{account_id}/queues/{queue_id}",
     "permission": "Queues Write",
     "scope": "account"
    },
    "create": {
-    "id": "queue.create",
+    "id": "state.create/queue",
     "method": "POST",
     "path": "/accounts/{account_id}/queues",
     "permission": "Queues Write",
     "scope": "account"
    },
    "delete": {
-    "id": "queue.delete",
+    "id": "state.delete/queue",
     "method": "DELETE",
     "path": "/accounts/{account_id}/queues/{queue_id}",
     "permission": "Queues Write",
     "scope": "account"
    }
   },
+  "resource": "queue",
   "review": [],
   "settleMs": 60000
  },
@@ -244,20 +252,21 @@
   "needsRecovery": false,
   "operations": {
    "configure": {
-    "id": "queue.consumer.edit",
+    "id": "state.configure/queue-consumer",
     "method": "PUT",
     "path": "/accounts/{account_id}/queues/{queue_id}/consumers/{consumer_id}",
     "permission": "Queues Write",
     "scope": "account"
    },
    "create": {
-    "id": "queue.consumer.create",
+    "id": "state.create/queue-consumer",
     "method": "POST",
     "path": "/accounts/{account_id}/queues/{queue_id}/consumers",
     "permission": "Queues Write",
     "scope": "account"
    }
   },
+  "resource": "queue-consumer",
   "review": [],
   "settleMs": 60000
  },
@@ -275,27 +284,28 @@
   "needsRecovery": false,
   "operations": {
    "configure": {
-    "id": "r2.bucket.edit",
+    "id": "state.configure/r2",
     "method": "PATCH",
     "path": "/accounts/{account_id}/r2/buckets/{bucket_name}",
     "permission": "Workers R2 Storage Write",
     "scope": "account"
    },
    "create": {
-    "id": "r2.bucket.create",
+    "id": "state.create/r2",
     "method": "POST",
     "path": "/accounts/{account_id}/r2/buckets",
     "permission": "Workers R2 Storage Write",
     "scope": "account"
    },
    "delete": {
-    "id": "r2.bucket.delete",
+    "id": "state.delete/r2",
     "method": "DELETE",
     "path": "/accounts/{account_id}/r2/buckets/{bucket_name}",
     "permission": "Workers R2 Storage Write",
     "scope": "account"
    }
   },
+  "resource": "r2",
   "review": [],
   "settleMs": 60000
  },
@@ -314,20 +324,21 @@
   "needsRecovery": false,
   "operations": {
    "create": {
-    "id": "waf.rule.create",
+    "id": "edge.configure/waf-create",
     "method": "POST",
     "path": "/zones/{zone_id}/rulesets/{ruleset_id}/rules",
     "permission": "Zone WAF Write",
     "scope": "zone"
    },
    "update": {
-    "id": "waf.rule.edit",
+    "id": "edge.configure/waf-edit",
     "method": "PATCH",
     "path": "/zones/{zone_id}/rulesets/{ruleset_id}/rules/{rule_id}",
     "permission": "Zone WAF Write",
     "scope": "zone"
    }
   },
+  "resource": "ruleset",
   "review": [],
   "settleMs": 60000
  },
@@ -345,20 +356,21 @@
   "needsRecovery": false,
   "operations": {
    "deploy": {
-    "id": "worker.deployment.create",
+    "id": "worker.deploy/traffic",
     "method": "POST",
     "path": "/accounts/{account_id}/workers/scripts/{script_name}/deployments",
     "permission": "Workers Scripts Write",
     "scope": "account"
    },
    "rollback": {
-    "id": "worker.deployment.rollback",
+    "id": "worker.rollback/default",
     "method": "POST",
     "path": "/accounts/{account_id}/workers/scripts/{script_name}/deployments",
     "permission": "Workers Scripts Write",
     "scope": "account"
    }
   },
+  "resource": "worker-deployment",
   "review": [],
   "settleMs": 60000
  },
@@ -375,22 +387,18 @@
   ],
   "needsRecovery": false,
   "operations": {
-   "create": {
-    "id": "worker.route.create",
-    "method": "POST",
-    "path": "/zones/{zone_id}/workers/routes",
-    "permission": "Workers Routes Write",
-    "scope": "zone"
-   },
    "update": {
-    "id": "worker.route.update",
+    "id": "edge.configure/route-edit",
     "method": "PUT",
     "path": "/zones/{zone_id}/workers/routes/{route_id}",
     "permission": "Workers Routes Write",
     "scope": "zone"
    }
   },
-  "review": [],
+  "resource": "route",
+  "review": [
+   "create"
+  ],
   "settleMs": 60000
  },
  "worker.secret": {
@@ -410,13 +418,14 @@
   "needsRecovery": false,
   "operations": {
    "configure": {
-    "id": "worker.secret.put",
+    "id": "edge.configure/worker-secret",
     "method": "PUT",
     "path": "/accounts/{account_id}/workers/scripts/{script_name}/secrets",
     "permission": "Workers Scripts Write",
     "scope": "account"
    }
   },
+  "resource": "worker",
   "review": [],
   "settleMs": 60000
  },
@@ -435,13 +444,14 @@
   "needsRecovery": false,
   "operations": {
    "configure": {
-    "id": "worker.settings.edit",
+    "id": "edge.configure/worker-settings",
     "method": "PATCH",
     "path": "/accounts/{account_id}/workers/scripts/{script_name}/settings",
     "permission": "Workers Scripts Write",
     "scope": "account"
    }
   },
+  "resource": "worker",
   "review": [],
   "settleMs": 60000
  },
@@ -459,13 +469,14 @@
   "needsRecovery": false,
   "operations": {
    "update": {
-    "id": "worker.version.upload",
+    "id": "worker.deploy/version-upload",
     "method": "POST",
     "path": "/accounts/{account_id}/workers/scripts/{script_name}/versions",
     "permission": "Workers Scripts Write",
     "scope": "account"
    }
   },
+  "resource": "worker-version",
   "review": [],
   "settleMs": 60000
  },
@@ -484,13 +495,14 @@
   "needsRecovery": false,
   "operations": {
    "configure": {
-    "id": "zone.setting.edit",
+    "id": "edge.configure/tls-setting",
     "method": "PATCH",
     "path": "/zones/{zone_id}/settings/{setting_id}",
     "permission": "Zone Settings Write",
     "scope": "zone"
    }
   },
+  "resource": "zone",
   "review": [],
   "settleMs": 60000
  }

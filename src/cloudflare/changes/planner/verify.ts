@@ -5,7 +5,7 @@ import { validate } from '../../../core/json-schema.ts';
 import { diffDigest } from './diff.ts';
 import { KINDS, riskOf } from './kinds.ts';
 import { approvalFor, changeIdentity, MAX_PLAN_TTL_MS, PLAN_SCHEMA, type ChangePlan } from './plan.ts';
-import { ABSENT, parseTime, riskRank } from './primitives.ts';
+import { ABSENT, handle, parseTime, riskRank } from './primitives.ts';
 
 /** What is wrong with a plan, as codes. An empty list means it is whole. */
 export function planProblems(input: unknown): string[] {
@@ -18,7 +18,7 @@ export function planProblems(input: unknown): string[] {
   const need = (ok: boolean, code: string): void => { if (!ok) problems.push(code); };
   const noop = p.status === 'no-op';
 
-  need(digestJson(body) === digest && ref === `plan_${digest.slice(0, 40)}`, 'DIGEST');
+  need(digestJson(body) === digest && ref === handle('plan', digest), 'DIGEST');
   need(diffDigest(p.diff) === p.diffDigest, 'DIFF_DIGEST');
   need(changeIdentity(p) === p.changeDigest, 'CHANGE_DIGEST');
   need(noop === (p.beforeDigest === p.afterDigest) && noop === (p.diff.length === 0), 'NO_OP');

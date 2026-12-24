@@ -1,13 +1,14 @@
-// What the planner and the executors need from other issues. The shapes are this
-// queue's request, not a published contract: #73 catalogue, #75 profiles, #83
-// approvals, #84 ledger and #85 snapshots own the real ones.
+// What the planner and the executors need from other issues. `catalogue.ts` reads
+// the published catalogue of #73. The rest is this queue's request: #83
+// approvals, #84 ledger and #85 snapshots own the real contracts.
+import type { ChangePlan } from './plan.ts';
 import type { ClaimSet } from './ownership.ts';
 import type { Action, Environment, Risk, Value } from './primitives.ts';
 import type { Kind } from './kinds.ts';
 
 /** From #73. Null means the catalogue does not know the operation, which blocks it. */
 export interface Catalogue {
-  operation(id: string): { readonly active: boolean; readonly permission: string; readonly riskFloor: Risk; readonly digest: string } | null;
+  operation(id: string, environment: Environment): { readonly active: boolean; readonly permission: string; readonly riskFloor: Risk; readonly digest: string } | null;
 }
 
 /** From #85. `isolated` is an attested fact about the resource, never a guess from its name. */
@@ -88,6 +89,9 @@ export interface Grant {
 }
 /** Answers only for grants the approval service issued and has not revoked. */
 export interface ApprovalSource { get(grantRef: string): Promise<Grant | null> }
+
+/** Keeps plans by handle. A plan is immutable: the handle comes from its digest. */
+export interface PlanStore { put(plan: ChangePlan): Promise<void>; get(planRef: string): Promise<ChangePlan | null> }
 
 export type EntryState = 'reserved' | 'pending' | 'succeeded' | 'failed' | 'unknown' | 'reconciled';
 export const OPEN_STATES: readonly EntryState[] = ['reserved', 'pending', 'unknown'];

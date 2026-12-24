@@ -1,6 +1,7 @@
 // Every resource kind a change may touch, with its desired-state schema and the
 // facts the planner needs about it. A kind that is not here does not exist.
 import { validate, type Schema } from '../../../core/json-schema.ts';
+import type { ResourceKind } from '../../architecture/catalog/index.ts';
 import type { Change, Keyed } from './diff.ts';
 import {
   BINDING, HOST, MIGRATION, type Action, type Environment, type Manager, type Risk, type Value,
@@ -25,6 +26,8 @@ export const KIND_NAMES = [
 export type Kind = (typeof KIND_NAMES)[number];
 
 export interface KindSpec {
+  /** What the catalogue of #73 calls the resource. Several kinds of change can touch one resource. */
+  readonly resource: ResourceKind;
   readonly schema: Schema;
   readonly operations: Readonly<Partial<Record<Action, Operation>>>;
   /** Actions without a provider call here. They always end in a packet for a person. */
@@ -111,13 +114,13 @@ const isIpv6 = (s: string): boolean => { try { return s.includes(':') && new URL
 export const KINDS: Readonly<Record<Kind, KindSpec>> = {
   /** The newest uploaded version of a Worker. It serves no traffic. */
   'worker.version': {
-    ...base,
+    ...base, resource: 'worker-version',
     effects: ['STAGED_VERSION'],
     schema: obj({
       worker: name, artifactDigest: hex64, sourceCommit: gitSha, recipe: oneOf('workers-build', 'direct-upload'), triggerRef: nullable(ref),
       compatibilityDate: date, compatibilityFlags: flags, bindings: list(binding, 100), migrationTag: nullable(str('^[A-Za-z0-9_-]{1,64}$', 64)),
     }, ['compatibilityFlags', 'triggerRef', 'migrationTag']),
-    operations: { update: op('worker.version.upload', 'POST', `${W}/versions`, 'Workers Scripts Write') },
+    operations: { update: op('worker.deploy/version-upload', 'POST', `${W}/versions`, 'Workers Scripts Write') },
     executors: ['wrangler'], immutable: ['/worker'], keyed: { '/bindings': 'name' }, sets: ['/compatibilityFlags'],
     defaults: { compatibilityFlags: [], triggerRef: null, migrationTag: null },
     references: bindingRefs,
@@ -130,12 +133,12 @@ export const KINDS: Readonly<Record<Kind, KindSpec>> = {
     artifact: 'artifactDigest',
   },
   'worker.deployment': {
-    ...base,
+    ...base, resource: 'worker-deployment',
     effects: ['SERVES_TRAFFIC'],
     schema: obj({ worker: name, versions: list(obj({ versionRef: ref, percentage: int(1, 100) }), 2, 1), artifactDigest: hex64 }),
     operations: {
-      deploy: op('worker.deployment.create', 'POST', `${W}/deployments`, 'Workers Scripts Write'),
-      rollback: op('worker.deployment.rollback', 'POST', `${W}/deployments`, 'Workers Scripts Write'),
+      deploy: op('worker.deploy/traffic', 'POST', `${W}/deployments`, 'Workers Scripts Write'),
+      rollback: op('worker.rollback/default', 'POST', `${W}/deployments`, 'Workers Scripts Write'),
     },
     executors: ['wrangler'], immutable: ['/worker'], keyed: { '/versions': 'versionRef' },
     check: (v) => ((v['versions'] as readonly { percentage: number }[]).reduce((n, x) => n + x.percentage, 0) === 100 ? [] : ['TRAFFIC_SUM']),
@@ -143,74 +146,74 @@ export const KINDS: Readonly<Record<Kind, KindSpec>> = {
   },
   /** Cloudflare Pages is a separate product. Its rollback never touches the Worker. */
   'pages.deployment': {
-    ...base,
+    ...base, resource: 'pages-deployment',
     effects: ['SERVES_TRAFFIC'],
     schema: obj({ project: name, releaseRef: ref, artifactDigest: hex64, buildId: str('^[a-z0-9]{8,64}$', 64), apiWorker: name }),
     operations: {
-      deploy: op('pages.deployment.create', 'POST', `${A}/pages/projects/{project_name}/deployments`, 'Pages Write'),
-      rollback: op('pages.deployment.rollback', 'POST', `${A}/pages/projects/{project_name}/deployments/{deployment_id}/rollback`, 'Pages Write'),
+      deploy: op('release.promote/pages', 'POST', `${A}/pages/projects/{project_name}/deployments`, 'Pages Write'),
+      rollback: op('release.promote/pages-rollback', 'POST', `${A}/pages/projects/{project_name}/deployments/{deployment_id}/rollback`, 'Pages Write'),
     },
     executors: ['wrangler'], immutable: ['/project'], artifact: 'artifactDigest',
   },
   'd1.database': {
-    ...base,
+    ...base, resource: 'd1',
     schema: obj({ name, jurisdiction: JURISDICTION, locationHint: LOCATION, readReplication: oneOf('auto', 'disabled') }, ['jurisdiction', 'locationHint', 'readReplication']),
     operations: {
-      create: op('d1.database.create', 'POST', `${A}/d1/database`, 'D1 Write'),
-      configure: op('d1.database.edit', 'PATCH', `${A}/d1/database/{database_id}`, 'D1 Write'),
-      delete: op('d1.database.delete', 'DELETE', `${A}/d1/database/{database_id}`, 'D1 Write'),
+      create: op('state.create/d1', 'POST', `${A}/d1/database`, 'D1 Write'),
+      configure: op('state.configure/d1', 'PATCH', `${A}/d1/database/{database_id}`, 'D1 Write'),
+      delete: op('state.delete/d1', 'DELETE', `${A}/d1/database/{database_id}`, 'D1 Write'),
     },
     immutable: ['/name', '/jurisdiction', '/locationHint'], defaults: { jurisdiction: null, locationHint: null, readReplication: 'disabled' },
   },
   /** Which migrations a database has. The planner sees names and digests, never SQL. */
   'd1.migrations': {
-    ...supervised,
+    ...supervised, resource: 'd1',
     needsRecovery: true, effects: ['DATABASE_SCHEMA'],
     schema: obj({ databaseRef: ref, sourceCommit: gitSha, applied: list(obj({ name: str(MIGRATION, 215), digest: hex64 }), 2000) }),
-    operations: { update: op('d1.migrations.apply', 'POST', `${A}/d1/database/{database_id}/query`, 'D1 Write') },
+    operations: { update: op('state.configure/d1-migrations', 'POST', `${A}/d1/database/{database_id}/query`, 'D1 Write') },
     immutable: ['/databaseRef'], references: refAt('d1.database', 'databaseRef'), keyed: { '/applied': 'name' }, ordered: ['/applied'],
     raises: (c) => (/^\/applied\/[^/]+(?:\/|$)/.test(c.path) && c.change !== 'add' ? 'X' : 'R'),
   },
   'r2.bucket': {
-    ...base,
+    ...base, resource: 'r2',
     schema: obj({ name, jurisdiction: JURISDICTION, locationHint: LOCATION, storageClass: oneOf('Standard', 'InfrequentAccess') }, ['jurisdiction', 'locationHint', 'storageClass']),
     operations: {
-      create: op('r2.bucket.create', 'POST', `${A}/r2/buckets`, 'Workers R2 Storage Write'),
-      configure: op('r2.bucket.edit', 'PATCH', `${A}/r2/buckets/{bucket_name}`, 'Workers R2 Storage Write'),
-      delete: op('r2.bucket.delete', 'DELETE', `${A}/r2/buckets/{bucket_name}`, 'Workers R2 Storage Write'),
+      create: op('state.create/r2', 'POST', `${A}/r2/buckets`, 'Workers R2 Storage Write'),
+      configure: op('state.configure/r2', 'PATCH', `${A}/r2/buckets/{bucket_name}`, 'Workers R2 Storage Write'),
+      delete: op('state.delete/r2', 'DELETE', `${A}/r2/buckets/{bucket_name}`, 'Workers R2 Storage Write'),
     },
     immutable: ['/name', '/jurisdiction', '/locationHint'], defaults: { jurisdiction: null, locationHint: null, storageClass: 'Standard' },
   },
   'kv.namespace': {
-    ...base,
+    ...base, resource: 'kv',
     schema: obj({ title: name }),
     operations: {
-      create: op('kv.namespace.create', 'POST', `${A}/storage/kv/namespaces`, 'Workers KV Storage Write'),
-      delete: op('kv.namespace.delete', 'DELETE', `${A}/storage/kv/namespaces/{namespace_id}`, 'Workers KV Storage Write'),
+      create: op('state.create/kv', 'POST', `${A}/storage/kv/namespaces`, 'Workers KV Storage Write'),
+      delete: op('state.delete/kv', 'DELETE', `${A}/storage/kv/namespaces/{namespace_id}`, 'Workers KV Storage Write'),
     },
     immutable: ['/title'],
   },
   queue: {
-    ...base,
+    ...base, resource: 'queue',
     schema: obj({ name, deliveryDelaySeconds: int(0, 43_200), messageRetentionSeconds: int(60, 1_209_600) }, ['deliveryDelaySeconds', 'messageRetentionSeconds']),
     operations: {
-      create: op('queue.create', 'POST', `${A}/queues`, 'Queues Write'),
-      configure: op('queue.edit', 'PATCH', `${A}/queues/{queue_id}`, 'Queues Write'),
-      delete: op('queue.delete', 'DELETE', `${A}/queues/{queue_id}`, 'Queues Write'),
+      create: op('state.create/queue', 'POST', `${A}/queues`, 'Queues Write'),
+      configure: op('state.configure/queue', 'PATCH', `${A}/queues/{queue_id}`, 'Queues Write'),
+      delete: op('state.delete/queue', 'DELETE', `${A}/queues/{queue_id}`, 'Queues Write'),
     },
     immutable: ['/name'], defaults: { deliveryDelaySeconds: 0, messageRetentionSeconds: 345_600 },
     // A shorter retention discards messages that are already waiting.
     raises: (c) => (c.path === '/messageRetentionSeconds' && Number(c.after) < Number(c.before) ? 'H' : 'R'),
   },
   'queue.consumer': {
-    ...base,
+    ...base, resource: 'queue-consumer',
     schema: obj({
       queueRef: ref, worker: name, deadLetterQueueRef: ref, maxRetries: int(0, 100), maxBatchSize: int(1, 100), maxBatchTimeoutSeconds: int(0, 60),
       maxConcurrency: nullable(int(1, 250)), retryDelaySeconds: int(0, 43_200),
     }, ['maxConcurrency', 'retryDelaySeconds']),
     operations: {
-      create: op('queue.consumer.create', 'POST', `${A}/queues/{queue_id}/consumers`, 'Queues Write'),
-      configure: op('queue.consumer.edit', 'PUT', `${A}/queues/{queue_id}/consumers/{consumer_id}`, 'Queues Write'),
+      create: op('state.create/queue-consumer', 'POST', `${A}/queues/{queue_id}/consumers`, 'Queues Write'),
+      configure: op('state.configure/queue-consumer', 'PUT', `${A}/queues/{queue_id}/consumers/{consumer_id}`, 'Queues Write'),
     },
     immutable: ['/queueRef'], defaults: { maxConcurrency: null, retryDelaySeconds: 0 }, references: refAt('queue', 'queueRef', 'deadLetterQueueRef'),
     check: (v) => (v['queueRef'] === v['deadLetterQueueRef'] ? ['DLQ_IS_SOURCE'] : []),
@@ -218,7 +221,7 @@ export const KINDS: Readonly<Record<Kind, KindSpec>> = {
   },
   /** One class of a Worker and the lifecycle history that made it. */
   'do.namespace': {
-    ...supervised,
+    ...supervised, resource: 'durable-object',
     needsRecovery: true, review: ['create', 'update'], effects: ['BLOCKS_ROLLBACK', 'SERVES_TRAFFIC'],
     schema: obj({
       worker: name, binding: str(BINDING, 64), className: str('^[A-Za-z_$][A-Za-z0-9_$]{0,127}$', 128), storage: oneOf('sqlite', 'kv'),
@@ -227,7 +230,7 @@ export const KINDS: Readonly<Record<Kind, KindSpec>> = {
     operations: {}, executors: ['wrangler'], immutable: ['/worker', '/storage', '/className'], keyed: { '/history': 'tag' }, ordered: ['/history'],
   },
   'dns.record': {
-    ...supervised,
+    ...supervised, resource: 'dns-record',
     effects: ['PUBLIC_DNS'],
     schema: obj({
       zoneRef: zone, name: str(HOST, 253), type: oneOf('A', 'AAAA', 'CNAME', 'MX', 'TXT'), content: nullable(str('^[A-Za-z0-9.:_-]{1,253}$', 253)),
@@ -235,8 +238,8 @@ export const KINDS: Readonly<Record<Kind, KindSpec>> = {
       textRef: nullable(ref), priority: nullable(int(0, 65_535)), proxied: bool, ttlSeconds: { anyOf: [constant('auto'), int(30, 86_400)] },
     }, ['content', 'textRef', 'priority', 'proxied', 'ttlSeconds']),
     operations: {
-      create: op('dns.record.create', 'POST', `${Z}/dns_records`, 'DNS Write'),
-      update: op('dns.record.edit', 'PATCH', `${Z}/dns_records/{dns_record_id}`, 'DNS Write'),
+      create: op('edge.configure/dns-create', 'POST', `${Z}/dns_records`, 'DNS Write'),
+      update: op('edge.configure/dns-edit', 'PATCH', `${Z}/dns_records/{dns_record_id}`, 'DNS Write'),
     },
     immutable: ['/zoneRef'], defaults: { content: null, textRef: null, priority: null, proxied: false, ttlSeconds: 'auto' }, settleMs: 86_400_000,
     check: (v) => {
@@ -251,25 +254,26 @@ export const KINDS: Readonly<Record<Kind, KindSpec>> = {
       ];
     },
   },
+  /** A new route joins a Worker to a public name, so only a person adds one. */
   'worker.route': {
-    ...supervised,
+    ...supervised, resource: 'route',
+    review: ['create'],
     effects: ['SERVES_TRAFFIC'],
     schema: obj({ zoneRef: zone, pattern: str('^(?:\\*\\.?)?[a-z0-9.-]{1,253}/[A-Za-z0-9._~/-]{0,200}\\*?$', 460), worker: nullable(name) }),
     operations: {
-      create: op('worker.route.create', 'POST', `${Z}/workers/routes`, 'Workers Routes Write'),
-      update: op('worker.route.update', 'PUT', `${Z}/workers/routes/{route_id}`, 'Workers Routes Write'),
+      update: op('edge.configure/route-edit', 'PUT', `${Z}/workers/routes/{route_id}`, 'Workers Routes Write'),
     },
     immutable: ['/zoneRef'],
   },
   'zone.setting': {
-    ...supervised,
+    ...supervised, resource: 'zone',
     effects: ['WHOLE_ZONE'],
     schema: { oneOf: Object.entries(TLS_SETTINGS).map(([setting, values]) => obj({ zoneRef: zone, setting: constant(setting), value: oneOf(...values) })) },
-    operations: { configure: op('zone.setting.edit', 'PATCH', `${Z}/settings/{setting_id}`, 'Zone Settings Write') },
+    operations: { configure: op('edge.configure/tls-setting', 'PATCH', `${Z}/settings/{setting_id}`, 'Zone Settings Write') },
     immutable: ['/zoneRef', '/setting'],
   },
   'waf.rule': {
-    ...supervised,
+    ...supervised, resource: 'ruleset',
     effects: ['REQUEST_FILTER'],
     schema: obj({
       zoneRef: zone, rulesetRef: ref, action: oneOf('block', 'managed_challenge', 'js_challenge', 'log', 'skip'), enabled: bool, position: int(1, 1000),
@@ -277,38 +281,38 @@ export const KINDS: Readonly<Record<Kind, KindSpec>> = {
       conditions: list(obj({ field: oneOf(...WAF_FIELDS), operator: oneOf('in', 'not_in', 'prefix', 'ge'), values: set(str('^[A-Za-z0-9./:_-]{1,128}$', 128), 100, 1) }), 10, 1),
     }),
     operations: {
-      create: op('waf.rule.create', 'POST', `${Z}/rulesets/{ruleset_id}/rules`, 'Zone WAF Write'),
-      update: op('waf.rule.edit', 'PATCH', `${Z}/rulesets/{ruleset_id}/rules/{rule_id}`, 'Zone WAF Write'),
+      create: op('edge.configure/waf-create', 'POST', `${Z}/rulesets/{ruleset_id}/rules`, 'Zone WAF Write'),
+      update: op('edge.configure/waf-edit', 'PATCH', `${Z}/rulesets/{ruleset_id}/rules/{rule_id}`, 'Zone WAF Write'),
     },
     immutable: ['/zoneRef', '/rulesetRef'],
   },
   'access.policy': {
-    ...supervised,
+    ...supervised, resource: 'access-policy',
     effects: ['WHO_MAY_ENTER'],
     schema: obj({
       name, decision: oneOf('allow', 'deny', 'non_identity', 'bypass'), include: selectors(1), exclude: selectors(0), require: selectors(0),
       appRefs: set(ref, 100, 1), administrative: bool, sessionMinutes: int(1, 43_200),
     }, ['exclude', 'require']),
-    operations: { update: op('access.policy.update', 'PUT', `${A}/access/policies/{policy_id}`, 'Access: Apps and Policies Write') },
+    operations: { update: op('edge.configure/access-policy', 'PUT', `${A}/access/policies/{policy_id}`, 'Access: Apps and Policies Write') },
     sets: ['/include', '/exclude', '/require', '/appRefs'], defaults: { exclude: [], require: [] },
     check: (v) => (['include', 'exclude', 'require'].flatMap((k) => v[k] as readonly { type: string; ref: string | null }[])
       .some((s) => ['everyone', 'any_valid_service_token'].includes(s.type) !== (s.ref === null)) ? ['ACCESS_SELECTOR'] : []),
   },
   /** Settings of a live Worker. Cloudflare turns an edit into a new version that serves at once. */
   'worker.settings': {
-    ...supervised,
+    ...supervised, resource: 'worker',
     effects: ['NEW_VERSION', 'SERVES_TRAFFIC'],
     schema: obj({ worker: name, compatibilityDate: date, compatibilityFlags: flags, bindings: list(binding, 100), observability: bool }, ['compatibilityFlags', 'observability']),
-    operations: { configure: op('worker.settings.edit', 'PATCH', `${W}/settings`, 'Workers Scripts Write') },
+    operations: { configure: op('edge.configure/worker-settings', 'PATCH', `${W}/settings`, 'Workers Scripts Write') },
     immutable: ['/worker'], keyed: { '/bindings': 'name' }, sets: ['/compatibilityFlags'], defaults: { compatibilityFlags: [], observability: true },
     references: bindingRefs, check: (v) => [...bindingCheck(v), ...(isDate(v['compatibilityDate']) ? [] : ['COMPATIBILITY_DATE'])],
   },
   /** Points a Worker secret at a version in a secret store. The value never passes through here. */
   'worker.secret': {
-    ...supervised,
+    ...supervised, resource: 'worker',
     effects: ['NEW_VERSION', 'SERVES_TRAFFIC'],
     schema: obj({ worker: name, binding: str(BINDING, 64), secretRef: ref, secretVersion: int(1, 1_000_000) }),
-    operations: { configure: op('worker.secret.put', 'PUT', `${W}/secrets`, 'Workers Scripts Write') },
+    operations: { configure: op('edge.configure/worker-secret', 'PUT', `${W}/secrets`, 'Workers Scripts Write') },
     executors: ['api', 'wrangler'], immutable: ['/worker', '/binding'],
   },
 };

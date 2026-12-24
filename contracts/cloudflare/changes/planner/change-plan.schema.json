@@ -33,9 +33,9 @@
     },
     "risk": {
      "enum": [
+      "L",
       "R",
       "S",
-      "L",
       "D",
       "H",
       "X"
@@ -112,8 +112,8 @@
       "type": "string"
      },
      "ref": {
-      "maxLength": 81,
-      "pattern": "^[a-z][a-z0-9]{1,15}_[a-z0-9]{4,64}$",
+      "maxLength": 68,
+      "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
       "type": "string"
      },
      "state": {
@@ -136,8 +136,8 @@
    "type": "array"
   },
   "desiredRef": {
-   "maxLength": 81,
-   "pattern": "^[a-z][a-z0-9]{1,15}_[a-z0-9]{4,64}$",
+   "maxLength": 68,
+   "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
    "type": "string"
   },
   "diff": {
@@ -285,8 +285,8 @@
        "type": "string"
       },
       "id": {
-       "maxLength": 64,
-       "pattern": "^[a-z0-9]+(?:\\.[a-z0-9]+){1,3}$",
+       "maxLength": 97,
+       "pattern": "^[a-z][a-zA-Z0-9]*\\.[a-z][a-zA-Z0-9]*/[a-z][a-z0-9-]*$",
        "type": "string"
       },
       "permission": {
@@ -324,13 +324,13 @@
      ]
     },
     "ref": {
-     "maxLength": 81,
-     "pattern": "^[a-z][a-z0-9]{1,15}_[a-z0-9]{4,64}$",
+     "maxLength": 68,
+     "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
      "type": "string"
     },
     "stateRef": {
-     "maxLength": 81,
-     "pattern": "^[a-z][a-z0-9]{1,15}_[a-z0-9]{4,64}$",
+     "maxLength": 68,
+     "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
      "type": "string"
     },
     "stateVersion": {
@@ -368,8 +368,8 @@
       "type": "string"
      },
      "subjectRef": {
-      "maxLength": 81,
-      "pattern": "^[a-z][a-z0-9]{1,15}_[a-z0-9]{4,64}$",
+      "maxLength": 68,
+      "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
       "type": "string"
      }
     },
@@ -390,8 +390,8 @@
     "evidenceRef": {
      "anyOf": [
       {
-       "maxLength": 81,
-       "pattern": "^[a-z][a-z0-9]{1,15}_[a-z0-9]{4,64}$",
+       "maxLength": 68,
+       "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
        "type": "string"
       },
       {
@@ -420,15 +420,15 @@
    "type": "object"
   },
   "ref": {
-   "maxLength": 81,
-   "pattern": "^[a-z][a-z0-9]{1,15}_[a-z0-9]{4,64}$",
+   "maxLength": 68,
+   "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
    "type": "string"
   },
   "risk": {
    "enum": [
+    "L",
     "R",
     "S",
-    "L",
     "D",
     "H",
     "X"
@@ -446,23 +446,23 @@
    "uniqueItems": true
   },
   "rollbackRef": {
-   "maxLength": 81,
-   "pattern": "^[a-z][a-z0-9]{1,15}_[a-z0-9]{4,64}$",
+   "maxLength": 68,
+   "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
    "type": "string"
   },
   "schema": {
    "const": "sceno.cloudflare.change-plan/v1"
   },
   "scopeRef": {
-   "maxLength": 81,
-   "pattern": "^[a-z][a-z0-9]{1,15}_[a-z0-9]{4,64}$",
+   "maxLength": 68,
+   "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
    "type": "string"
   },
   "setRef": {
    "anyOf": [
     {
-     "maxLength": 81,
-     "pattern": "^[a-z][a-z0-9]{1,15}_[a-z0-9]{4,64}$",
+     "maxLength": 68,
+     "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
      "type": "string"
     },
     {
@@ -516,8 +516,8 @@
      ]
     },
     "ref": {
-     "maxLength": 81,
-     "pattern": "^[a-z][a-z0-9]{1,15}_[a-z0-9]{4,64}$",
+     "maxLength": 68,
+     "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
      "type": "string"
     }
    },

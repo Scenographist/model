@@ -9,9 +9,9 @@ import { stateDigest, type ChangePlan, type ChangeRequest, type PlannerContext }
 import type { ChangePolicy, Decision, Desired, DispatchRequest, DispatchResult, Entry, EntryState, Evidence, Grant, Ledger, PriceBook, Provider, Reservation, Snapshot } from './ports.ts';
 import { iso, refFor, type Environment, type Manager, type Value } from './primitives.ts';
 
-export const SCOPE = 'acct_synthetic01';
-export const PROJECT = 'project_synthetic01';
-export const ACTOR = 'agent_executor01';
+export const SCOPE = 'ref_acct-synthetic01';
+export const PROJECT = 'ref_project-synthetic01';
+export const ACTOR = 'ref_agent-executor01';
 export const POLICY: ChangePolicy = {
   revision: digestJson('synthetic policy 1'), planTtlMs: 900_000, maxSnapshotAgeMs: 300_000, maxOwnerAgeMs: 3_600_000, budgeted: ['d1.database', 'r2.bucket', 'queue', 'kv.namespace'],
   currency: 'USD', approvalAboveMinor: 1_000, capMinor: 10_000, destructive: false,
@@ -179,6 +179,7 @@ export class World implements PlannerContext, EffectPorts {
   readonly blocked = new Set<string>();
   readonly desiredDocs = new Map<string, unknown>();
   readonly grants = new Map<string, Grant>();
+  readonly planDocs = new Map<string, ChangePlan>();
   readonly evidenceDocs = new Map<string, Evidence>();
   /** Extra projections, next to the one each resource's own manager gives. */
   readonly projections: ManagerProjection[] = [];
@@ -192,6 +193,10 @@ export class World implements PlannerContext, EffectPorts {
   readonly prices = { current: async (): Promise<PriceBook> => this.priceBook };
   readonly desired = { get: async (ref: string): Promise<unknown> => this.desiredDocs.get(ref) ?? null };
   readonly approvals = { get: async (ref: string): Promise<Grant | null> => this.grants.get(ref) ?? null };
+  readonly plans = {
+    put: async (p: ChangePlan): Promise<void> => { this.planDocs.set(p.ref, structuredClone(p)); },
+    get: async (ref: string): Promise<ChangePlan | null> => this.planDocs.get(ref) ?? null,
+  };
   readonly evidence = { get: async (ref: string): Promise<Evidence | null> => this.evidenceDocs.get(ref) ?? null };
   readonly snapshots = {
     get: async (ref: string): Promise<Snapshot | null> => this.#snapshots.get(ref) ?? null,
@@ -212,7 +217,7 @@ export class World implements PlannerContext, EffectPorts {
 
   projection(r: Pick<Stored, 'ref' | 'kind' | 'manager' | 'environment'>, change: Partial<ManagerProjection> = {}, fields: readonly string[] = ['']): ManagerProjection {
     return {
-      schema: PROJECTION_SCHEMA_ID, manager: r.manager, stateRef: `state_${r.manager}01`, stateDigest: digestJson(`${r.manager} state`), stateVersion: 7, verifiedAt: iso(this.clock.now()),
+      schema: PROJECTION_SCHEMA_ID, manager: r.manager, stateRef: `ref_state-${r.manager}-000001`, stateDigest: digestJson(`${r.manager} state`), stateVersion: 7, verifiedAt: iso(this.clock.now()),
       environment: r.environment, resources: [{ ref: r.ref, kind: r.kind, fields, pending: 'none' }], ...change,
     };
   }
@@ -226,7 +231,7 @@ export class World implements PlannerContext, EffectPorts {
   addSnapshot(s: Snapshot): void { this.#snapshots.set(s.ref, s); }
 
   want(kind: Kind, value: Value | null, extra: Partial<Desired> = {}): string {
-    const ref = `want_${String(++this.#n).padStart(6, '0')}`;
+    const ref = `ref_want-${String(++this.#n).padStart(12, '0')}`;
     this.desiredDocs.set(ref, { ref, kind, state: value === null ? 'absent' : 'present', value, removes: [], recoveryRef: null, ...extra });
     return ref;
   }
@@ -236,24 +241,29 @@ export class World implements PlannerContext, EffectPorts {
     const r = this.cloud.resources.get(targetRef);
     if (!r) throw new Error('put the resource first');
     const owner = (await this.ownership.claims(targetRef)).claims[0];
-    return { action, kind: r.kind, targetRef, desiredRef: this.want(r.kind, value, extra), snapshotRef: this.observeNow(targetRef), ownerRef: owner?.ref ?? 'owner_none01' };
+    return { action, kind: r.kind, targetRef, desiredRef: this.want(r.kind, value, extra), snapshotRef: this.observeNow(targetRef), ownerRef: owner?.ref ?? 'ref_owner-none010000' };
   }
 
   /** A grant that is valid for this plan. */
   approve(plan: ChangePlan, change: Partial<Grant> = {}): string {
-    const ref = change.ref ?? `grant_${String(++this.#n).padStart(6, '0')}`;
+    const ref = change.ref ?? `ref_grant-${String(++this.#n).padStart(12, '0')}`;
     this.grants.set(ref, {
       ref, planRef: plan.ref, planDigest: plan.digest, environment: plan.target.environment, scopeRef: plan.scopeRef, risk: plan.risk, policyRevision: plan.policyRevision, actorRef: ACTOR,
-      approvals: ['person_reviewer01', 'person_reviewer02'].slice(0, Math.max(1, plan.approval.humans)).map((principalRef) => ({ principalRef, principalKind: 'human' as const, at: iso(this.clock.now()) })),
+      approvals: ['ref_person-reviewer01', 'ref_person-reviewer02'].slice(0, Math.max(1, plan.approval.humans)).map((principalRef) => ({ principalRef, principalKind: 'human' as const, at: iso(this.clock.now()) })),
       expiresAt: plan.expiry, ...change,
     });
     return ref;
   }
 
   addEvidence(kind: Evidence['kind'], subjectRef: string, change: Partial<Evidence> = {}): string {
-    const ref = change.ref ?? `proof_${String(++this.#n).padStart(6, '0')}`;
+    const ref = change.ref ?? `ref_proof-${String(++this.#n).padStart(12, '0')}`;
     this.evidenceDocs.set(ref, { ref, kind, subjectRef, environment: 'development', verified: true, expiresAt: iso(this.clock.now() + 86_400_000), ...change });
     return ref;
+  }
+
+  /** The same request in the form of the tools. */
+  tool(r: ChangeRequest, change: Record<string, unknown> = {}): Record<string, unknown> {
+    return { v: 1, requestId: '00000000-0000-4000-8000-000000000001', target: r.targetRef, action: r.action, kind: r.kind, desiredRef: r.desiredRef, snapshotRef: r.snapshotRef, ownerRef: r.ownerRef, ...change };
   }
 
   request(plan: ChangePlan, grantRef: string, change: Partial<EffectRequest> = {}): EffectRequest {

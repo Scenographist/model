@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { execute, iso, observe, planChange, type ChangePlan, type EffectResult, type Grant, type Value } from '../../../../src/cloudflare/changes/planner/index.ts';
 import { World, type Boundary, type Fault } from '../../../../src/cloudflare/changes/planner/testing.ts';
 
-const QUEUE = 'queue_main01';
+const QUEUE = 'ref_queue-main010000';
 const want = (delay: number): Value => ({ name: 'app-dev-jobs', deliveryDelaySeconds: delay });
 
 function world(): World {
@@ -57,16 +57,16 @@ test('a refused preflight makes no call at all', async (t) => {
   const grants: [string, string, (w: World, p: ChangePlan) => Partial<Grant>][] = [
     ['another plan', 'GRANT_MISMATCH', () => ({ planDigest: 'a'.repeat(64) })],
     ['another environment', 'GRANT_MISMATCH', () => ({ environment: 'production' })],
-    ['another account', 'GRANT_MISMATCH', () => ({ scopeRef: 'acct_other0001' })],
-    ['another actor', 'GRANT_MISMATCH', () => ({ actorRef: 'agent_other0001' })],
+    ['another account', 'GRANT_MISMATCH', () => ({ scopeRef: 'ref_acct-other000100' })],
+    ['another actor', 'GRANT_MISMATCH', () => ({ actorRef: 'ref_agent-other00010' })],
     ['another policy', 'GRANT_MISMATCH', () => ({ policyRevision: 'a'.repeat(64) })],
     ['a weaker class', 'GRANT_TOO_WEAK', () => ({ risk: 'L' })],
     ['expired', 'GRANT_EXPIRED', (w) => ({ expiresAt: iso(w.clock.now()) })],
-    ['a model approved', 'APPROVER_NOT_HUMAN', (w) => ({ approvals: [{ principalRef: 'model_a00001', principalKind: 'model', at: iso(w.clock.now()) }] })],
-    ['a service approved', 'APPROVER_NOT_HUMAN', (w) => ({ approvals: [{ principalRef: 'service_a001', principalKind: 'service', at: iso(w.clock.now()) }] })],
+    ['a model approved', 'APPROVER_NOT_HUMAN', (w) => ({ approvals: [{ principalRef: 'ref_model-a000010000', principalKind: 'model', at: iso(w.clock.now()) }] })],
+    ['a service approved', 'APPROVER_NOT_HUMAN', (w) => ({ approvals: [{ principalRef: 'ref_service-a0010000', principalKind: 'service', at: iso(w.clock.now()) }] })],
     ['nobody approved', 'APPROVALS_MISSING', () => ({ approvals: [] })],
     ['the actor approved itself', 'APPROVALS_MISSING', (w) => ({ approvals: [{ principalRef: w.actorRef, principalKind: 'human', at: iso(w.clock.now()) }] })],
-    ['approved before the plan existed', 'GRANT_MISMATCH', (w) => ({ approvals: [{ principalRef: 'person_a0001', principalKind: 'human', at: iso(w.clock.now() - 1) }] })],
+    ['approved before the plan existed', 'GRANT_MISMATCH', (w) => ({ approvals: [{ principalRef: 'ref_person-a00010000', principalKind: 'human', at: iso(w.clock.now() - 1) }] })],
   ];
   for (const [name, code, change] of grants) await t.test(`grant: ${name}`, async () => {
     const { w, plan } = await ready();
@@ -78,7 +78,7 @@ test('a refused preflight makes no call at all', async (t) => {
   const facts: [string, string, (w: World, p: ChangePlan) => void][] = [
     ['the plan expired', 'PLAN_EXPIRED', (w) => { w.clock.advance(900_000); }],
     ['the policy changed', 'POLICY_CHANGED', (w) => { w.policyNow = { ...w.policyNow, revision: 'a'.repeat(64) }; }],
-    ['the operation was blocked', 'OPERATION_CHANGED', (w) => { w.blocked.add('queue.edit'); }],
+    ['the operation was blocked', 'OPERATION_CHANGED', (w) => { w.blocked.add('state.configure/queue'); }],
     ['the prices changed', 'COST_CHANGED', (w) => { w.priceBook = { ...w.priceBook, revision: 'a'.repeat(64) }; }],
     ['a second owner appeared', 'OWNER_CONFLICT', (w) => { w.projections.push(w.projection({ ref: QUEUE, kind: 'queue', environment: 'development', manager: 'terraform' })); }],
     ['the desired state was swapped', 'DESIRED_CHANGED', (w, p) => { w.desiredDocs.set(p.desiredRef, { ref: p.desiredRef, kind: 'queue', state: 'present', value: want(99), removes: [], recoveryRef: null }); }],
@@ -92,7 +92,7 @@ test('a refused preflight makes no call at all', async (t) => {
   await t.test('an edited plan, a no-op and a missing grant', async () => {
     const { w, plan, grant } = await ready();
     assert.equal((await execute(w.request({ ...plan, risk: 'L' }, grant), w)).code, 'PLAN_INVALID');
-    assert.equal((await execute(w.request(plan, 'grant_none0001'), w)).code, 'GRANT_MISSING');
+    assert.equal((await execute(w.request(plan, 'ref_grant-none000100'), w)).code, 'GRANT_MISSING');
     const noop = await planChange(await w.ask('configure', QUEUE, want(0)), w);
     assert.equal((await execute(w.request(noop, w.approve(noop)), w)).code, 'NO_CHANGE');
     assert.equal(w.cloud.reads.length, 0);
@@ -101,10 +101,10 @@ test('a refused preflight makes no call at all', async (t) => {
 
 test('a grant works once', async () => {
   const w = world();
-  w.cloud.put({ ref: 'queue_two001', kind: 'queue', alias: 'app-dev-two', value: { name: 'app-dev-two' } });
+  w.cloud.put({ ref: 'ref_queue-two0010000', kind: 'queue', alias: 'app-dev-two', value: { name: 'app-dev-two' } });
   const { plan, grant } = await ready(w);
   await execute(w.request(plan, grant), w);
-  const other = await planChange(await w.ask('configure', 'queue_two001', { name: 'app-dev-two', deliveryDelaySeconds: 1 }), w);
+  const other = await planChange(await w.ask('configure', 'ref_queue-two0010000', { name: 'app-dev-two', deliveryDelaySeconds: 1 }), w);
   w.approve(other, { ref: grant });
   assert.equal((await execute(w.request(other, grant), w)).code, 'GRANT_USED');
   assert.equal(w.cloud.writes.length, 1);
@@ -122,13 +122,13 @@ test('deletion needs two people and verified evidence, and happens only in the s
   w.policyNow = { ...w.policyNow, destructive: true };
   const proof = w.addEvidence('restore-test', QUEUE);
   const plan = await planChange(await w.ask('delete', QUEUE, null, { recoveryRef: proof }), w);
-  const one = (await execute(w.request(plan, w.approve(plan, { approvals: [{ principalRef: 'person_a0001', principalKind: 'human', at: iso(w.clock.now()) }] })), w));
+  const one = (await execute(w.request(plan, w.approve(plan, { approvals: [{ principalRef: 'ref_person-a00010000', principalKind: 'human', at: iso(w.clock.now()) }] })), w));
   assert.equal(one.code, 'APPROVALS_MISSING');
-  const twice = { principalRef: 'person_a0001', principalKind: 'human', at: iso(w.clock.now()) } as const;
+  const twice = { principalRef: 'ref_person-a00010000', principalKind: 'human', at: iso(w.clock.now()) } as const;
   assert.equal((await execute(w.request(plan, w.approve(plan, { approvals: [twice, twice] })), w)).code, 'APPROVALS_MISSING', 'the same person twice is one person');
   const good = w.evidenceDocs.get(proof);
   assert.ok(good);
-  for (const change of [{ verified: false }, { subjectRef: 'queue_other01' }, { environment: 'production' as const }, { expiresAt: iso(w.clock.now()) }]) {
+  for (const change of [{ verified: false }, { subjectRef: 'ref_queue-other01000' }, { environment: 'production' as const }, { expiresAt: iso(w.clock.now()) }]) {
     w.evidenceDocs.set(proof, { ...good, ...change });
     assert.equal((await execute(w.request(plan, w.approve(plan)), w)).code, 'RECOVERY_UNVERIFIED');
   }
@@ -223,7 +223,7 @@ test('observing needs the matching plan and records no payload', async () => {
   const r = await execute(w.request(plan, grant), w);
   const other = await planChange(await w.ask('configure', QUEUE, want(77)), w);
   assert.equal((await observe(r.entryRef ?? '', other, w)).code, 'ENTRY_MISMATCH');
-  assert.equal((await observe('entry_none0001', plan, w)).code, 'ENTRY_MISMATCH');
+  assert.equal((await observe('ref_entry-none000100', plan, w)).code, 'ENTRY_MISMATCH');
   assert.equal((await observe(r.entryRef ?? '', { ...plan, risk: 'L' }, w)).code, 'PLAN_INVALID');
   const stored = JSON.stringify([w.ledger.decisions, [...w.ledger.entries.values()]]);
   assert.doesNotMatch(stored, /deliveryDelaySeconds|app-dev-jobs/);

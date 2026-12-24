@@ -9,7 +9,7 @@ import { claimDigest, resolveOwner, type OwnerClaim } from './ownership.ts';
 import type { Catalogue, ChangePolicy, Desired, DesiredStore, OwnershipSource, PolicySource, PriceBook, PriceSource, Snapshot, SnapshotStore } from './ports.ts';
 import {
   ABSENT, ACTIONS, CODE, ENVIRONMENTS, MANAGERS, POINTER, RISKS, type Action, type Environment, type Manager, type Risk,
-  bool, constant, hex64, int, iso, list, maxRisk, nullable, obj, oneOf, parseTime, ref, refFor, set, str, time,
+  bool, constant, handle, hex64, int, iso, list, maxRisk, nullable, obj, oneOf, parseTime, ref, refFor, set, str, time,
 } from './primitives.ts';
 import { scan } from './scan.ts';
 
@@ -90,7 +90,7 @@ export const PLAN_SCHEMA = obj({
     obj({ status: constant('unknown'), reason: constant('NO_PRICE') }),
   ] },
   approval: obj({ risk, humans: int(0, 2), independentConfirmation: bool, recoveryEvidence: bool, singleUse: constant(true) }),
-  operation: nullable(obj({ id: str('^[a-z0-9]+(?:\\.[a-z0-9]+){1,3}$', 64), permission: str('^[A-Za-z0-9 :-]{3,80}$', 80), digest: hex64 })),
+  operation: nullable(obj({ id: str('^[a-z][a-zA-Z0-9]*\\.[a-z][a-zA-Z0-9]*/[a-z][a-z0-9-]*$', 97), permission: str('^[A-Za-z0-9 :-]{3,80}$', 80), digest: hex64 })),
   dispatch: oneOf('none', 'executor', 'review-only'), createdAt: time, expiry: time, rollbackRef: ref,
   recovery: obj({ strategy: oneOf(...STRATEGIES), evidenceRef: nullable(ref), freshApproval: constant(true) }), policyRevision: hex64, setRef: nullable(ref),
 });
@@ -220,13 +220,13 @@ export async function gather(request: ChangeRequest, ctx: PlannerContext, planne
 
   let known: ChangePlan['operation'] = null;
   if (operation) {
-    const entry = ctx.catalogue.operation(operation.id);
+    const entry = ctx.catalogue.operation(operation.id, snapshot.environment);
     if (!entry?.active) throw new Refusal('OPERATION_BLOCKED', `the catalogue has no active ${operation.id}`);
     if (entry.permission !== operation.permission) throw new Refusal('OPERATION_CHANGED', `the catalogue asks another permission for ${operation.id}`);
     known = { id: operation.id, permission: operation.permission, digest: entry.digest };
   }
   const found = riskOf({ kind: request.kind, action: request.action, environment: snapshot.environment, isolated: snapshot.isolated, changes });
-  const floor = operation ? ctx.catalogue.operation(operation.id)?.riskFloor ?? 'X' : 'H';
+  const floor = operation ? ctx.catalogue.operation(operation.id, snapshot.environment)?.riskFloor ?? 'X' : 'H';
   const prices = await ctx.prices.current();
   const cost = estimate(prices, policy, request.kind, request.action);
   if (changes.length && cost.status === 'unknown' && policy.budgeted.includes(request.kind)) throw new Refusal('COST_UNKNOWN', `no price is known for ${request.kind} ${request.action}, and it needs a budget decision`);
@@ -238,9 +238,9 @@ export async function gather(request: ChangeRequest, ctx: PlannerContext, planne
 
 /** Raises the class when this spending, with what is already approved, passes a limit. */
 function budgetRisk(policy: ChangePolicy, committed: number, spend: number): { risk: Risk; reasons: string[] } {
-  if (spend === 0) return { risk: 'R', reasons: [] };
+  if (spend === 0) return { risk: 'L', reasons: [] };
   if (committed + spend > policy.capMinor) throw new Refusal('COST_OVER_CAP', 'the monthly cost would pass the cap');
-  return committed + spend > policy.approvalAboveMinor ? { risk: 'H', reasons: ['BUDGET'] } : { risk: 'R', reasons: [] };
+  return committed + spend > policy.approvalAboveMinor ? { risk: 'H', reasons: ['BUDGET'] } : { risk: 'L', reasons: [] };
 }
 
 const spendOf = (f: Facts): number => (f.changes.length && f.cost.status === 'known' ? f.cost.monthlyMinor : 0);
@@ -290,7 +290,7 @@ export function build(f: Facts, extra: { risk: Risk; reasons: readonly string[] 
 /** Adds the digest and the handle that follows from it. */
 export function seal(body: Omit<ChangePlan, 'ref' | 'digest'>): ChangePlan {
   const digest = digestJson(body);
-  return { ...body, digest, ref: `plan_${digest.slice(0, 40)}` };
+  return { ...body, digest, ref: handle('plan', digest) };
 }
 
 export async function planChange(request: ChangeRequest, ctx: PlannerContext): Promise<ChangePlan> {

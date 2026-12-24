@@ -10,7 +10,7 @@ const SECRET = [
   /-----BEGIN/, /\bBearer\s+\S/i, /\b(?:gh[pousr]_|github_pat_|sk-|sk_live_|sk_test_|rk_live_|xox[abprs]-|AKIA|ASIA|AIza|whsec_|hf_|cfut_|cfat_|cfk_)[A-Za-z0-9_-]{8,}/,
   /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/, /\b(?:password|passwd|secret|token|api[_-]?key)\s*[=:]\s*\S/i,
 ];
-const HEX_OR_REF = /^(?:[0-9a-f]{40}|[0-9a-f]{64}|[a-z][a-z0-9]{1,15}_[a-z0-9]{4,64})$/;
+const HEX_OR_REF = /^(?:[0-9a-f]{40}|[0-9a-f]{64}|ref_[A-Za-z0-9_-]{16,64})$/;
 
 /** Long text of mixed character classes looks generated. Digests and handles do not count. */
 function looksGenerated(text: string): boolean {

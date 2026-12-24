@@ -110,7 +110,7 @@ async function preflight(request: EffectRequest, ports: EffectPorts): Promise<{ 
   const policy = await ports.policy.current();
   if (policy.revision !== plan.policyRevision) throw new Refusal('POLICY_CHANGED', 'the policy changed after planning');
   if (plan.action === 'delete' && !policy.destructive) throw new Refusal('DESTRUCTIVE_DISABLED', 'deletion is switched off');
-  const entry = ports.catalogue.operation(plan.operation.id);
+  const entry = ports.catalogue.operation(plan.operation.id, environment);
   if (!entry?.active || entry.digest !== plan.operation.digest || entry.permission !== plan.operation.permission) throw new Refusal('OPERATION_CHANGED', 'the catalogue changed after planning');
   const prices = await ports.prices.current();
   const priced = plan.preconditions.find((c) => c.code === 'PRICE_REVISION')?.expected;
