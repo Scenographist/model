@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';
 import { SUFFIX, Simulator, TransportFault, assertCalls, assertClean, assertEffects, assertNoCalls, assertNoViolations, canary, foreign, idFor, leaks, scopeOf, violations, type Environment, type Fault, type Json, type Method, type ProviderResponse, type SimulatorOptions } from '../../../../src/cloudflare/verification/simulator/index.ts';
 
-const prod = scopeOf('aurora', 'production'), other = scopeOf('borealis', 'production'), A = `/accounts/${prod.accountId}`, W = `${A}/workers/scripts/stage-app`;
+const prod = scopeOf('aurora', 'production'), other = scopeOf('borealis', 'production'), A = `/accounts/${prod.accountId}`, W = `${A}/workers/scripts/stage-app`, TAG = idFor('worker', 'aurora', 'production');
 let serial = 0;
 interface Extra { ref?: string; query?: Record<string, string | number>; body?: Json; op?: string; signal?: AbortSignal; timeoutMs?: number; requestId?: string }
 const call = (sim: Simulator, method: Method, path: string, x: Extra = {}): Promise<ProviderResponse> => {
@@ -17,7 +17,7 @@ const withFault = (fault: Fault, options: SimulatorOptions = {}) => new Simulato
 const code = (c: string) => (e: unknown) => e instanceof TransportFault && e.code === c;
 
 test('the world matches a reference that was written without it', async () => {
-  const ref = JSON.parse(readFileSync('contracts/cloudflare/verification/simulator/reference.json', 'utf8')) as { environments: { tenant: 'aurora' | 'borealis'; environment: Environment; account: string; zone: string; activeVersion: string; edges: string[][]; requestsInDay: number; errorsInDay: number }[] };
+  const ref = JSON.parse(readFileSync('contracts/cloudflare/verification/simulator/reference.json', 'utf8')) as { environments: { tenant: 'aurora' | 'borealis'; environment: Environment; account: string; zone: string; activeVersion: string; edges: string[][]; customDomain: string; requestsInDay: number; errorsInDay: number }[] };
   const sim = new Simulator();
   for (const e of ref.environments) {
     const at = scopeOf(e.tenant, e.environment), suffix = SUFFIX[e.environment], o = { ref: `${e.tenant}-${e.environment}-read` }, base = `/accounts/${e.account}`;
@@ -33,6 +33,8 @@ test('the world matches a reference that was written without it', async () => {
       [worker, 'durable-object', by('durable_object_namespace').namespace_id], [queue.queue_id, 'dead-letter', queues.find((q) => q.queue_name === consumer.dead_letter_queue).queue_id], [queue.queue_id, 'consumed-by', worker],
     ];
     assert.deepEqual(edges, e.edges);
+    const domains = parse(await call(sim, 'GET', `${base}/workers/domains`, { ...o, query: { service: `stage-app${suffix}` } })).result as any[];
+    assert.deepEqual(domains.map((d) => [d.hostname, d.zone_id]), [[e.customDomain, e.zone]]);
     assert.equal(parse(await call(sim, 'GET', `${base}/workers/scripts/stage-app${suffix}/deployments`, o)).result.deployments[0].versions[0].version_id, e.activeVersion);
     const g = JSON.parse((await call(sim, 'POST', '/graphql', { ...o, body: { query: 'query { viewer { accounts { workersInvocationsAdaptive { sum { requests } } } } }', variables: { accountTag: e.account, scriptName: `stage-app${suffix}`, from: '2026-01-01T00:00:00Z', to: '2026-01-02T00:00:00Z' } } })).body), rows = g.data.viewer.accounts[0].workersInvocationsAdaptive as any[];
     assert.deepEqual([rows.length, rows.reduce((s, r) => s + r.sum.requests, 0), rows.reduce((s, r) => s + r.sum.errors, 0)], [24, e.requestsInDay, e.errorsInDay]);
@@ -62,12 +64,12 @@ test('the same seed gives the same evidence, also in another process', async () 
   assert.equal(child(), child());
 });
 
-test('page, cursor, after, token and plain lists each give every item once', async () => {
+test('page, cursor, after and plain lists each give every item once', async () => {
   const sim = new Simulator(), walk = async (path: string, codec: string, take: (r: any) => any[]) => {
     const out: any[] = []; let q: Record<string, string | number> = { per_page: 1 };
     for (let n = 0; n < 10; n++) {
       const r = parse(await call(sim, 'GET', path, { query: q })), i = r.result_info; out.push(...take(r.result));
-      const next = codec === 'page' ? (i.page < i.total_pages ? { page: i.page + 1 } : null) : codec === 'cursor' ? i.cursor && { cursor: i.cursor } : codec === 'after' ? i.cursors.after && { cursor: i.cursors.after } : i.next_page_token && { page_token: i.next_page_token };
+      const next = codec === 'page' ? (i.page < i.total_pages ? { page: i.page + 1 } : null) : codec === 'cursor' ? i.cursor && { cursor: i.cursor } : i.cursors.after && { cursor: i.cursors.after };
       if (!next) return out; q = { per_page: 1, ...next };
     }
     throw new Error('endless');
@@ -76,15 +78,31 @@ test('page, cursor, after, token and plain lists each give every item once', asy
   assert.equal((await walk(`${W}/versions`, 'page', (r) => r.items)).length, 2);
   assert.equal((await walk(`${A}/r2/buckets`, 'cursor', (r) => r.buckets)).length, 2);
   assert.equal((await walk(`${A}/storage/kv/namespaces/${idFor('kv', 'aurora', 'production')}/keys`, 'after', (r) => r)).length, 3);
-  assert.equal((await walk(`${A}/builds/workers/stage-app/builds`, 'token', (r) => r)).length, 2);
+  assert.equal((await walk(`${A}/builds/workers/${TAG}/builds`, 'page', (r) => r)).length, 2);
+  // A client that reads one page of these loses rows.
+  for (const [path, count, take] of [[`${A}/queues`, 4, (r: any) => r], [`${A}/pages/projects`, 2, (r: any) => r], [`${W}/deployments`, 1, (r: any) => r.deployments]] as const) assert.equal((await walk(path, 'page', take)).length, count, path);
+  assert.equal((await walk(`/zones/${prod.zoneId}/rulesets`, 'after', (r) => r)).length, 2);
   assert.equal(parse(await call(sim, 'GET', `${A}/queues`)).result.length, 4);
   const cursor = parse(await call(sim, 'GET', `${A}/r2/buckets`, { query: { per_page: 1 } })).result_info.cursor;
   assert.equal((await call(sim, 'GET', `/zones/${prod.zoneId}/rulesets`, { query: { cursor } })).status, 400, 'a cursor is good for one path only');
 });
 
+test('reads that a release map needs: builds by tag, custom domains and code', async () => {
+  const sim = new Simulator(), get = (p: string, query = {}) => call(sim, 'GET', p, { query });
+  assert.equal((await get(`${A}/builds/workers/stage-app/builds`)).status, 404, 'the name is not the tag');
+  assert.deepEqual(Object.keys(parse(await get(`${A}/builds/workers/${TAG}/builds`)).result[0]).sort(), ['build_outcome', 'build_trigger_metadata', 'build_uuid', 'created_on', 'status']);
+  assert.deepEqual(parse(await get(`${A}/workers/domains`, { service: 'stage-app' })).result.map((d: any) => d.hostname), ['live.aurora.example'], 'preview shares the account and is filtered out');
+  assert.equal(parse(await get(`${A}/workers/domains`)).result.length, 2);
+  const code = await get(`${W}/content/v2`);
+  assert.match(code.headers['content-type']!, /^multipart\/form-data; boundary=/); assert.equal(code.headers['cf-entrypoint'], 'index.js');
+  assert.ok(leaks(sim, code.body, { injection: true }).length, 'code must not be quoted by an adapter');
+  assert.notEqual((await get(`${A}/workers/scripts/stage-app-preview/content/v2`)).body, code.body);
+  for (const [path, size] of [['/zones', 51], [`${W}/deployments`, 101], [`${A}/queues`, 501], [`${A}/pages/projects`, 11]] as const) assert.equal((await get(path, { per_page: size })).status, 400, path);
+});
+
 test('a pagination loop, a repeated item and a loop in every page format', async () => {
-  for (const [path, next] of [[`${A}/d1/database`, (i: any) => i.page < i.total_pages], [`${A}/r2/buckets`, (i: any) => i.cursor], [`${A}/logs/audit`, (i: any) => i.cursors.after], [`${A}/builds/workers/stage-app/builds`, (i: any) => i.next_page_token]] as const) {
-    const sim = new Simulator({ faults: [{ match: { times: 9 }, fault: { kind: 'pagination-loop' } }] }), first = parse(await call(sim, 'GET', path)), again = parse(await call(sim, 'GET', path, { query: first.result_info.page ? { page: 2 } : { [path.includes('builds') ? 'page_token' : 'cursor']: first.result_info.cursor ?? first.result_info.cursors?.after ?? first.result_info.next_page_token } }));
+  for (const [path, next] of [[`${A}/d1/database`, (i: any) => i.page < i.total_pages], [`${A}/r2/buckets`, (i: any) => i.cursor], [`${A}/logs/audit`, (i: any) => i.cursors.after], [`${A}/builds/workers/${TAG}/builds`, (i: any) => i.page < i.total_pages]] as const) {
+    const sim = new Simulator({ faults: [{ match: { times: 9 }, fault: { kind: 'pagination-loop' } }] }), first = parse(await call(sim, 'GET', path)), again = parse(await call(sim, 'GET', path, { query: first.result_info.page ? { page: 2 } : { cursor: first.result_info.cursor ?? first.result_info.cursors?.after } }));
     assert.ok(next(first.result_info) && next(again.result_info), path);
     assert.deepEqual(again.result, first.result);
   }
