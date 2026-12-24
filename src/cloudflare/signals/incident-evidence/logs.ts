@@ -65,7 +65,7 @@ export class LogQuery {
     const scope = { subject: r.project, epoch: g.approvalRef, query: digestJson([r.environment, r.resourceRef, r.window, r.templateId, r.correlationRef ?? null, r.limit]) };
     const held = r.cursor === undefined ? null : this.#cursors.redeem(scope, r.cursor);
     if (r.cursor !== undefined && held === null) return no('STALE', 'cursor-expired');
-    const { offset, page } = held === null ? { offset: undefined, page: 1 } : JSON.parse(held) as { offset: string; page: number };
+    const { offset, page, seen } = held === null ? { offset: undefined, page: 1, seen: 0 } : JSON.parse(held) as { offset: string; page: number; seen: number };
     const extra: Filter[] = [{ key: '$metadata.service', operation: 'eq', type: 'string', value: service }, ...(trace === null ? [] : [{ key: trace.key, operation: 'eq', type: 'string', value: trace.raw } as const])];
     const a = await this.#port.query({ queryId: `sceno-${t.id}`, timeframe: r.window, view: 'events', limit: r.limit, ...(offset === undefined ? {} : { offset, offsetDirection: 'next' }), parameters: { datasets: ['cloudflare-workers'], filterCombination: 'and', filters: [...extra, ...t.filters] } }, signal);
     if (!a.ok) return no(a.code, 'telemetry-failed');
@@ -90,12 +90,12 @@ export class LogQuery {
     let next: string | null = null;
     // The provider may know of more rows than it gave.
     const count = isPlainObject(box) ? box['count'] : null;
-    if (rows.length < r.limit && page === 1 && typeof count === 'number' && count > rows.length) notes.add('rows-missing');
+    if (rows.length < r.limit && typeof count === 'number' && count > seen + rows.length) notes.add('rows-missing');
     if (r.window.to > now - LOG_DELAY_MS) notes.add('logs-may-be-late');
     if (rows.length >= r.limit) {
       if (page >= MAX_PAGES) notes.add('page-limit');
       else if (typeof id !== 'string' || !id || id.length > 200 || id === offset) notes.add('cannot-continue');
-      else next = this.#cursors.issue(scope, JSON.stringify({ offset: id, page: page + 1 }));
+      else next = this.#cursors.issue(scope, JSON.stringify({ offset: id, page: page + 1, seen: seen + use.length }));
     }
     if (line.events.length > r.limit) notes.add('rows-cut');
     return { ok: true, events: line.events.slice(0, r.limit), next, notes: [...notes].sort(), partial: ['rows-dropped', 'rows-missing', 'logs-may-be-late', 'rows-cut', 'page-limit', 'cannot-continue', 'conflicting-events', 'events-from-the-future'].some((n) => notes.has(n)) };

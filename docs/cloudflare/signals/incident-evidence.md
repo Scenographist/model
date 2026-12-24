@@ -35,13 +35,14 @@ is in `contracts/cloudflare/signals/incident-evidence/examples.json`.
 | --- | --- |
 | `observed` | A count from a named source |
 | `correlation` | Not after the first errors. Nothing more is known |
-| `hypothesis` | Clearly before the errors, nothing against it, and a link: in the same periods the new version fails at least twice as often as the old one, or the contracts of frontend and API differ |
+| `hypothesis` | Clearly before the errors, nothing against it, and a link: in the same periods the new version fails at least twice as often as the old one, or the errors are in the frontend or API whose contracts differ |
 | `verified` | A person's review names this cause of these errors, and the evidence does not contradict it. A review of another incident does not count |
 
 The code never gives `verified` by itself.
 
 **When errors start.** Errors count from five on and from 1 in 100. Periods
-with little traffic are joined until there are 100 requests. It is a rise when
+with little traffic are joined until there are 100 requests, and until few
+errors either add up to five or stay below 1 in 100. It is a rise when
 errors are at least twice as frequent as before. A rise after a gap may have
 started in the gap. Without a rise, the start is unknown (`start-not-seen`).
 
@@ -50,13 +51,19 @@ started in the gap. Without a rise, the start is unknown (`start-not-seen`).
 order is `uncertain`.
 
 **Evidence against a change.** The same errors came before it, they ended while
-the change stayed, or the old version failed alike.
+the change stayed, or the old version failed alike. Only a later change to the
+same part or to the failing part can have undone it. Versions are compared
+within each period, because traffic moves from one to the other over time.
+
+**The release pair** is shown but explains nothing when its reading is too old.
+If there may be a second answer, it is `unknown`.
 
 ## Missing data
 
 `missingEvidence` lists what is absent, late, cut, unreadable or contradictory. A part
 with a gap in its metrics is `unknown` or `degraded`, never `healthy`. The same
-is true with little traffic. Failing parts come first when the list is cut.
+is true with little traffic, and when the logs show clearly more failed requests
+than the metrics (`metrics-and-logs-disagree`). Failing parts come first when the list is cut.
 
 Database errors are visible only in logs. A log row names the Worker, so
 `uses` says which database it has. With several databases it is not known
@@ -76,7 +83,7 @@ most 100 rows and a query 10 pages. The rows are checked again here, because it
 is not verified how the provider applies the filters.
 
 Logs of the last five minutes may still be missing (`logs-may-be-late`). If the
-provider counts more rows than it gave, the answer says `rows-missing`. That
+provider counts more rows than it gave over all pages, the answer says `rows-missing`. That
 reading of `count` is an assumption.
 
 | From a row | Comes out |

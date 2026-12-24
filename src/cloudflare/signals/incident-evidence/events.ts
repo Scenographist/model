@@ -75,8 +75,7 @@ export interface Timeline { readonly events: readonly EvidenceEvent[]; readonly 
 /** Sorted, without repeats, inside the window and never more than 10,000. What was left out is said. */
 export function timeline(all: readonly EvidenceEvent[], window: { readonly from: number; readonly to: number }, now: number): Timeline {
   const notes = new Set<string>(), held = new Map<string, EvidenceEvent>(), bad = new Set<string>();
-  if (all.length > MAX_EVENTS) notes.add('events-cut');
-  for (const e of all.slice(0, MAX_EVENTS)) {
+  for (const e of all) {
     if (e.at > now + CLOCK_SLACK_MS) { notes.add('events-from-the-future'); continue; }
     if (e.at < window.from || e.at >= window.to) { notes.add('events-outside-window'); continue; }
     const h = held.get(e.ref);
@@ -84,7 +83,10 @@ export function timeline(all: readonly EvidenceEvent[], window: { readonly from:
     else if (canonicalJson(h) === canonicalJson(e)) notes.add('repeats-dropped');
     else { bad.add(e.ref); notes.add('conflicting-events'); }
   }
-  return { events: [...held.values()].filter((e) => !bad.has(e.ref)).sort((a, b) => a.at - b.at || (a.ref < b.ref ? -1 : 1)), notes: [...notes].sort() };
+  // Cut only now, so that neither the order of arrival nor a repeat decides what is kept.
+  const events = [...held.values()].filter((e) => !bad.has(e.ref)).sort((a, b) => a.at - b.at || (a.ref < b.ref ? -1 : 1));
+  if (events.length > MAX_EVENTS) { events.length = MAX_EVENTS; notes.add('events-cut'); }
+  return { events, notes: [...notes].sort() };
 }
 
 const LONGEST_TRACE_MS = 15 * 60_000;

@@ -47,7 +47,24 @@ export function compare(a: Cohort, b: Cohort): 'risen' | 'not-risen' | 'insuffic
   return isBad(b) && times(a, b, RULES.ratio) ? 'risen' : 'not-risen';
 }
 
-/** Neighbouring periods joined until a rate means something. `joined`: no gap since the slice before. */
+/**
+ * Compares two versions within each period and adds up the differences. Traffic
+ * moves to a new version while the errors of everything rise, so totals over
+ * several periods would blame the new version for the time it ran in.
+ */
+export function compareWithin(pairs: readonly { readonly old: Cohort; readonly fresh: Cohort }[]): 'risen' | 'not-risen' | 'insufficient' {
+  const old = cohort(pairs.map((p) => p.old)), fresh = cohort(pairs.map((p) => p.fresh));
+  if (old.requests < RULES.minRequests || fresh.requests < RULES.minRequests) return 'insufficient';
+  // The ratio of Mantel and Haenszel, in whole numbers.
+  let a = 0n, b = 0n;
+  for (const p of pairs) { const all = BigInt(p.old.requests + p.fresh.requests); if (all) { a += (BigInt(p.old.errors) * BigInt(p.fresh.requests) * 1_000_000n) / all; b += (BigInt(p.fresh.errors) * BigInt(p.old.requests) * 1_000_000n) / all; } }
+  return isBad(fresh) && b >= BigInt(RULES.ratio) * a && b > 0n ? 'risen' : 'not-risen';
+}
+
+/**
+ * Neighbouring periods joined until a rate means something: enough requests, and
+ * either five errors or fewer than 1 in 100. `joined`: no gap since the slice before.
+ */
 interface Slice extends Span, Cohort { readonly bad: boolean; readonly joined: boolean }
 export function slices(buckets: readonly Bucket[]): Slice[] {
   const out: Slice[] = [];
@@ -56,10 +73,12 @@ export function slices(buckets: readonly Bucket[]): Slice[] {
   for (const b of buckets) {
     if (b.requests === null || b.errors === null) { close(); end = NaN; continue; }
     if (b.from !== end) close();
+    // Clear trouble starts a slice of its own, so that its beginning stays sharp.
+    else if (open && (open as Cohort).requests >= RULES.minRequests && b.requests >= RULES.minRequests && isBad({ requests: b.requests, errors: b.errors })) close();
     const o = open as { from: number; to: number; requests: number; errors: number; joined: boolean } | null;
     open = o ? { ...o, to: b.to, requests: o.requests + b.requests, errors: o.errors + b.errors } : { from: b.from, to: b.to, requests: b.requests, errors: b.errors, joined: b.from === end };
     end = b.to;
-    if (open.requests >= RULES.minRequests) close();
+    if (open.requests >= RULES.minRequests && (open.errors >= RULES.minErrors || open.errors * 10_000 < RULES.badRate * open.requests)) close();
   }
   close();
   return out;
@@ -98,7 +117,10 @@ export function investigate(f: Facts, window: Window, now: number): Investigatio
     for (const x of items) { const k = key(x), h = held.get(k); if (h === undefined) held.set(k, x); else if (h === null || digestJson(h) !== digestJson(x)) { held.set(k, null); missing.add(`${name}-conflicting`); } }
     return [...held.values()].filter((x): x is T => x !== null);
   }
-  const resources = settle('resources', (Array.isArray(f.resources) ? f.resources : []).map(parseResource).filter((r) => r !== null), (r) => r.ref), known = new Map(resources.map((r) => [r.ref, r]));
+  const given = Array.isArray(f.resources) ? f.resources : [], readable = given.map(parseResource).filter((r) => r !== null);
+  if (!readable.length) missing.add('resources-missing');
+  if (readable.length < given.length) missing.add('resources-unreadable');
+  const resources = settle('resources', readable, (r) => r.ref), known = new Map(resources.map((r) => [r.ref, r]));
 
   const metrics = take('metrics', f.buckets, parseBucket, RULES.maxBuckets);
   const buckets = settle('metrics', metrics.items.filter((b) => {
@@ -115,6 +137,8 @@ export function investigate(f: Facts, window: Window, now: number): Investigatio
   const parts: ComponentState[] = [], rises: Run[] = [], delays: Run[] = [];
   const databaseOf = (e: EvidenceEvent): string | null => { const r = known.get(e.resourceRef)!; return r.component === 'database' ? r.ref : r.uses?.length === 1 ? r.uses[0]! : null; };
   const d1 = events.filter((e) => e.kind === 'd1-error');
+  /** Typed events of failed requests, clearly more than the metrics counted. One request can have an event of each kind. */
+  const disagree = (ref: string, errors: number): boolean => { const of = (kind: string, codes?: string): number => events.filter((e) => e.resourceRef === ref && e.kind === kind && (!codes || e.code === codes)).length, seen = Math.max(of('worker-error'), of('http-status', 'http-5xx')); return seen >= RULES.minErrors && seen > RULES.ratio * errors; };
   for (const { ref, component } of resources) {
     const state = (s: ComponentState['state'], reason: string): void => { parts.push({ component, resourceRef: ref, state: s, reason }); };
     if (component === 'database') {
@@ -137,14 +161,17 @@ export function investigate(f: Facts, window: Window, now: number): Investigatio
     if (last && last.to >= all.at(-1)!.to && all.at(-1)!.to >= b.at(-1)!.to) state('degraded', queue ? 'backlog' : 'error-rate');
     else if (!covered || !metrics.complete) state('unknown', 'metrics-incomplete');
     else if (!enough) state('unknown', 'too-little-traffic');
+    else if (disagree(ref, cohort(b).errors)) { missing.add('metrics-and-logs-disagree'); state('unknown', 'logs-disagree'); }
     else state('healthy', last ? 'recovered' : queue ? 'backlog-low' : 'errors-low');
   }
   const groups = new Map<string, EvidenceEvent[]>();
   for (const e of events) { const k = `${e.kind} ${e.code} ${e.resourceRef}`, g = groups.get(k); if (g) g.push(e); else groups.set(k, [e]); }
-  const database: { readonly ref: string; readonly at: number; readonly resourceRef: string; readonly events: readonly EvidenceEvent[] }[] = [];
+  const database: { readonly ref: string; readonly at: Span; readonly resourceRef: string; readonly events: readonly EvidenceEvent[] }[] = [];
   for (const [, g] of [...groups].sort(([a], [b]) => (a < b ? -1 : 1))) {
     const e = g[0]!, ref = signal(e.kind === 'http-status' ? e.code : `${e.kind}-${e.code}`, e.resourceRef, e.at, g.at(-1)!.at, g.length, e.basis);
-    if (e.kind === 'd1-error' && g.length >= RULES.minEvents) database.push({ ref, at: e.at, resourceRef: e.resourceRef, events: g });
+    // It starts where several come close together. One early stray says nothing about the start.
+    const first = g.find((x, i) => (g[i + RULES.minEvents - 1]?.at ?? Infinity) - x.at <= RULES.nearMs);
+    if (e.kind === 'd1-error' && g.length >= RULES.minEvents) database.push({ ref, at: first ? { from: first.at, to: first.at } : { from: e.at, to: g.at(-1)!.at }, resourceRef: e.resourceRef, events: g });
   }
 
   const changed = take('changes', f.changes, parseChange, RULES.maxChanges), changes = settle('changes', changed.items.filter((c) => {
@@ -153,11 +180,18 @@ export function investigate(f: Facts, window: Window, now: number): Investigatio
     return true;
   }), (c) => c.ref).sort((a, b) => a.at - b.at || (a.ref < b.ref ? -1 : 1));
 
-  const seenPair = f.pair?.state === 'read' && Array.isArray(f.pair.items) && f.pair.items.length === 1 ? parsePair(f.pair.items[0]) : null, handles = new Set([...known.keys(), ...changes.flatMap((c) => [c.ref, c.versionRef, c.buildRef]), ...buckets.map((b) => b.versionRef)]);
+  const pairRead = f.pair?.state === 'read' && Array.isArray(f.pair.items) ? f.pair : null;
+  // If there may be a second answer, there is none. An old one is shown and explains nothing.
+  if (pairRead && pairRead.more !== false) missing.add('release-pair-cut');
+  const pairLate = pairRead !== null && !(pairRead.through >= end);
+  if (pairLate) missing.add('release-pair-late');
+  const seenPair = pairRead && pairRead.more === false && pairRead.items.length === 1 ? parsePair(pairRead.items[0]) : null, handles = new Set([...known.keys(), ...changes.flatMap((c) => [c.ref, c.versionRef, c.buildRef]), ...buckets.map((b) => b.versionRef)]);
   // A handle that nothing else in this release knows is not repeated.
   const own = (r: string | null): string | null => (r !== null && handles.has(r) ? r : null);
   const pair: ReleasePair = seenPair ? { ...seenPair, frontendRef: own(seenPair.frontendRef), apiRef: own(seenPair.apiRef) } : { state: 'unknown', reasons: ['pair-not-observed'], frontendRef: null, apiRef: null };
   if (pair.state === 'unknown') missing.add('release-pair-unknown');
+  /** The resources that the two sides of the pair run on, as far as this release shows them. */
+  const sides = new Set([pair.frontendRef, pair.apiRef].flatMap((r) => (r === null ? [] : [...(known.has(r) ? [r] : []), ...changes.filter((c) => [c.ref, c.versionRef, c.buildRef].includes(r)).map((c) => c.resourceRef), ...buckets.filter((b) => b.versionRef === r).map((b) => b.resourceRef)])));
 
   const reviews = new Map((Array.isArray(f.reviews) ? f.reviews : []).map(parseReview).filter((r) => r !== null).map((r) => [r.causeRef, r.reviewRef]));
   /** The candidates for one stretch of trouble. */
@@ -173,29 +207,30 @@ export function investigate(f: Facts, window: Window, now: number): Investigatio
       found.push({ ref, effectRef, code, changeRef, order: o, level: linked && o === 'before' && !contrary.length ? 'hypothesis' : 'correlation', supporting: [...new Set(supporting)], contrary: [...new Set(contrary)] });
     };
     /** Facts that speak against a change: the same trouble before it, or trouble that ended while the change stayed. */
-    const against = (span: Span, changeRef: string | null): string[] => {
+    const against = (span: Span, changeRef: string | null, where: readonly string[]): string[] => {
       if (isQueue) return [];
       const earlier = rises.filter((r) => r.resourceRef === effect.resourceRef && r.to <= span.from && times(effect.total, r.total, 1)).map((r) => signal('error-rate', r.resourceRef, r.from, r.to, r.total.errors));
-      const undone = changes.some((c) => c.ref !== changeRef && c.at > effect.from && order(spanOf(c), { from: effect.to + RULES.nearMs, to: Infinity }) === 'before');
+      const undone = changes.some((c) => c.ref !== changeRef && (where.includes(c.resourceRef) || c.resourceRef === effect.resourceRef) && c.at > effect.from && order(spanOf(c), { from: effect.to + RULES.nearMs, to: Infinity }) === 'before');
       return [...earlier, ...(effect.ended && !undone ? [signal('ended-by-itself', effect.resourceRef, effect.to, end, 0)] : [])];
     };
+    const alike = new Map<string, string>();
     for (const c of changes) {
-      const span = spanOf(c), supporting = [c.ref, effectRef], contrary = against(span, c.ref);
+      const span = spanOf(c), supporting = [c.ref, effectRef], contrary = against(span, c.ref, [c.resourceRef]);
       let linked = false;
       if (!isQueue && c.kind === 'deployment' && c.versionRef && c.resourceRef === effect.resourceRef) {
         // Both versions in the same periods and during the trouble: the best evidence there is here.
         const during = buckets.filter((b) => b.resourceRef === c.resourceRef && b.versionRef !== null && b.requests !== null && b.errors !== null && b.from >= span.to && b.from < effect.to && b.to > effect.from);
         const fresh = new Set(during.filter((b) => b.versionRef === c.versionRef).map((b) => b.from)), old = new Set(during.filter((b) => b.versionRef !== c.versionRef).map((b) => b.from)), both = during.filter((b) => fresh.has(b.from) && old.has(b.from));
-        const mine = cohort(both.filter((b) => b.versionRef === c.versionRef)), others = cohort(both.filter((b) => b.versionRef !== c.versionRef)), side = compare(others, mine);
-        if (side === 'risen') { linked = true; supporting.push(signal('version-differs', c.resourceRef, both[0]!.from, both.at(-1)!.to, mine.errors)); } else if (side === 'not-risen' && isBad(others)) contrary.push(signal('versions-alike', c.resourceRef, both[0]!.from, both.at(-1)!.to, others.errors)); else missing.add('no-version-comparison');
+        const mine = cohort(both.filter((b) => b.versionRef === c.versionRef)), others = cohort(both.filter((b) => b.versionRef !== c.versionRef)), at = [...new Set(both.map((b) => b.from))], side = compareWithin(at.map((from) => { const p = both.filter((b) => b.from === from); return { fresh: cohort(p.filter((b) => b.versionRef === c.versionRef)), old: cohort(p.filter((b) => b.versionRef !== c.versionRef)) }; }));
+        if (side === 'risen') { linked = true; supporting.push(signal('version-differs', c.resourceRef, both[0]!.from, both.at(-1)!.to, mine.errors)); } else if (side === 'not-risen' && isBad(others)) { alike.set(c.ref, signal('versions-alike', c.resourceRef, both[0]!.from, both.at(-1)!.to, others.errors)); contrary.push(alike.get(c.ref)!); } else missing.add('no-version-comparison');
       }
       add(c.kind === 'deployment' ? 'release' : 'configuration', c.ref, span, linked, supporting, contrary);
     }
     if (!isQueue) {
       if (pair.state === 'incompatible') {
-        const latest = changes.filter((c) => c.kind === 'deployment' && ['frontend', 'worker'].includes(known.get(c.resourceRef)!.component)).at(-1), span = latest ? spanOf(latest) : { from: -Infinity, to: Infinity };
-        // Contracts that differ explain failing calls. When the pair came to be decides whether they explain these.
-        add('release-pair', latest?.ref ?? null, span, latest !== undefined, [pair.apiRef, pair.frontendRef, latest?.ref ?? null, effectRef].filter((r): r is string => r !== null), against(span, latest?.ref ?? null));
+        const latest = changes.filter((c) => c.kind === 'deployment' && (sides.size ? sides.has(c.resourceRef) : ['frontend', 'worker'].includes(known.get(c.resourceRef)!.component))).at(-1), same = latest ? alike.get(latest.ref) : undefined, span = latest ? spanOf(latest) : { from: -Infinity, to: Infinity };
+        // Contracts that differ explain failing calls between these two. When the pair came to be decides whether they explain these.
+        add('release-pair', latest?.ref ?? null, span, latest !== undefined && !pairLate && sides.has(effect.resourceRef), [pair.apiRef, pair.frontendRef, latest?.ref ?? null, effectRef].filter((r): r is string => r !== null), [...against(span, latest?.ref ?? null, [...sides]), ...(same ? [same] : [])]);
       }
       for (const d of delays) add('queue-delay', null, d.began, false, [id('signal', 'queue-backlog', d.resourceRef, d.from), effectRef], []);
       for (const g of database.filter((x) => x.resourceRef === effect.resourceRef || known.get(effect.resourceRef)!.uses?.includes(x.resourceRef))) {
@@ -203,7 +238,7 @@ export function investigate(f: Facts, window: Window, now: number): Investigatio
         const joined = [...new Set(g.events.flatMap((e) => (e.correlationRef ? [e.correlationRef] : [])))].slice(0, 100).map((t) => join(events, t));
         if (joined.some((j) => j.state === 'conflict')) missing.add('trace-conflict');
         const shared = joined.filter((j) => j.state === 'joined' && j.events.some((e) => e.kind !== 'd1-error')).flatMap((j) => j.events.map((e) => e.ref));
-        add('database', null, { from: g.at - CLOCK_SLACK_MS, to: g.at + CLOCK_SLACK_MS }, false, [g.ref, effectRef, ...shared], []);
+        add('database', null, { from: g.at.from - CLOCK_SLACK_MS, to: g.at.to + CLOCK_SLACK_MS }, false, [g.ref, effectRef, ...shared], []);
       }
     }
     const near = (a: string, b: string): boolean => { const x = when.get(a)!, y = when.get(b)!; return x.from - y.to <= RULES.nearMs && y.from - x.to <= RULES.nearMs; };

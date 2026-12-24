@@ -88,6 +88,17 @@ test('a handle is followed by the field it came from, and an answer that may be 
   w.telemetry.override = () => ({ ok: true, result: { events: { events: [], count: 5_000 } } });
   const short = ok(await w.logs.query(ask(), NEVER));
   assert.deepEqual([short.notes, short.partial], [['rows-missing'], true]);
+  // The same on a later page: three rows exist, two were given, and then nothing.
+  const x = incidentWorld({ grant: grant() }), answer = (rows: unknown[]) => () => ({ ok: true, result: { events: { events: rows, count: 3 } } }) as const;
+  x.telemetry.override = answer([row(1, 10, { outcome: 'exception' }), row(2, 11, { outcome: 'exception' })]);
+  const first = ok(await x.logs.query(ask({ limit: 2 }), NEVER));
+  x.telemetry.override = answer([]);
+  const second = ok(await x.logs.query(ask({ limit: 2, cursor: first.next! }), NEVER));
+  assert.deepEqual([second.notes, second.partial, second.next], [['rows-missing'], true, null]);
+  x.telemetry.override = answer([row(1, 10, { outcome: 'exception' }), row(2, 11, { outcome: 'exception' })]);
+  const again = ok(await x.logs.query(ask({ limit: 2 }), NEVER));
+  x.telemetry.override = answer([row(3, 12, { outcome: 'exception' })]);
+  assert.deepEqual(ok(await x.logs.query(ask({ limit: 2, cursor: again.next! }), NEVER)).notes, [], 'all three were given');
   w.telemetry.override = null; w.telemetry.rows = [];
   const fresh = ok(await w.logs.query(ask({ window: { from: START, to: NOW } }), NEVER));
   assert.deepEqual([fresh.notes, fresh.partial], [['logs-may-be-late'], true]);
