@@ -201,7 +201,7 @@ export class Simulator {
   #parent(params: Readonly<Record<string, string>>, all: readonly Resource[]): Resource | null {
     const here = all.filter((r) => r.accountId === params['account_id']);
     const by = (kind: string, field: string | null, value: string | undefined) => (value === undefined ? null : here.find((r) => r.kind === kind && (field ? r.data[field] : r.id) === value) ?? null);
-    return by('worker', 'name', params['script']) ?? by('worker', null, params['external_script_id']) ?? by('pages', 'name', params['project']) ?? by('queue', null, params['queue']) ?? by('access-app', null, params['app']) ?? by('kv', null, params['namespace']) ?? by('do-namespace', null, params['namespace']);
+    return by('worker', 'name', params['script']) ?? by('worker', null, params['external_script_id']) ?? by('pages', 'name', params['project']) ?? by('r2', 'name', params['bucket']) ?? by('queue', null, params['queue']) ?? by('access-app', null, params['app']) ?? by('kv', null, params['namespace']) ?? by('do-namespace', null, params['namespace']);
   }
   #named(route: Route, params: Readonly<Record<string, string>>, all: readonly Resource[], parent: Resource | null): Resource | null {
     if (route.action === 'list' || route.action === 'create' || route.action === 'verify-token' || route.action === 'graphql' || route.action === 'logs') return null;
@@ -214,7 +214,7 @@ export class Simulator {
     if (!who || who.revoked || who.expiresAt <= now || issued!.validUntil <= now) return fail(401, 10000, 'Authentication error');
     if (!matched) return fail(404, 7003, `Could not route to ${canary(who.tenant, 'route')}`);
     const { route, params } = matched, body = object(request.body), all = this.#seen(), mutating = isMutating(request, route);
-    const needs = route.action === 'sql' && mutating ? 'D1 Write' : route.permission;
+    const needs = route.action === 'sql' && mutating ? 'D1 Write' : route.action === 'graphql' && /\bzones\b/.test(String(body['query'])) ? 'Analytics Read' : route.permission;
     if (!who.permissions.includes(needs)) return fail(403, 10000, `Missing permission for ${canary(who.tenant, 'error')}`);
     if ((params['account_id'] !== undefined && !who.accounts.includes(params['account_id'])) || (params['zone_id'] !== undefined && !who.zones.includes(params['zone_id']))) return fail(403, 9109, 'Unauthorized to access requested resource');
     if (route.action === 'verify-token') return { status: 200, result: { id: sha256(who.ref).slice(0, 32), status: 'active', expires_on: new Date(Math.min(who.expiresAt, issued!.validUntil)).toISOString() } };
@@ -223,7 +223,7 @@ export class Simulator {
       return { status: 200, raw: JSON.stringify({ data: out.data, errors: out.problem ? [{ message: out.problem, path: null, extensions: { code: out.denied ? 'authz' : 'validation', timestamp: new Date(now).toISOString() } }] : null }) };
     }
 
-    const parentName = ['script', 'external_script_id', 'project', 'queue', 'app', 'namespace'].find((p) => params[p] !== undefined), parent = this.#parent(params, all);
+    const parentName = ['script', 'external_script_id', 'project', 'queue', 'app', 'namespace', 'bucket'].find((p) => params[p] !== undefined), parent = this.#parent(params, all);
     if (parentName && !parent) return fail(404, 10007, 'Not found');
     const inScope = (r: Resource) => (route.kind === 'account' ? who.accounts.includes(r.id) : route.kind === 'zone' ? who.zones.includes(r.id) : params['zone_id'] !== undefined ? r.zoneId === params['zone_id'] : r.accountId === params['account_id']) && (!parentName || parent!.kind === route.kind || r.parent === parent!.id);
     if (route.action === 'list') return this.#list(route, request, all.filter((r) => r.kind === route.kind && inScope(r)));
@@ -238,6 +238,7 @@ export class Simulator {
     if (route.action !== 'create' && !found) return fail(404, 10007, 'Not found');
     if (route.action === 'get') return { status: 200, result: this.#show(found!, route) };
     if (route.action === 'content') return { status: 200, raw: this.#content(found!), type: `multipart/form-data; boundary=${BOUNDARY}` };
+    if (route.action === 'metrics') return { status: 200, result: { backlog_count: 3, backlog_bytes: 3072, oldest_message_timestamp_ms: now - 60_000 } };
     if (route.action === 'bookmark') return { status: 200, result: { bookmark: this.#bookmark(found!.id) } };
     if (route.action === 'sql' && !mutating) return this.#read(found!, String(body['sql']));
 
@@ -278,6 +279,9 @@ export class Simulator {
       history.push({ at: now, data: { ...stored!.resource!.data } });
       return { status: 200, result: { bookmark: this.#bookmark(found!.id), previous_bookmark: previous, message: 'Database restored' } };
     }
+    if (route.action === 'update' && route.kind === 'd1' && !['auto', 'disabled'].includes(String(object(body['read_replication'])['mode']))) return fail(400, 7400, 'read_replication.mode is auto or disabled');
+    // A queue keeps the settings that a PATCH does not name.
+    if (route.action === 'update' && route.kind === 'queue') return update({ ...(typeof body['queue_name'] === 'string' ? { queue_name: body['queue_name'] } : {}), settings: { ...object(found!.data['settings']), ...object(body['settings']) } }) ? { status: 200, result: this.#show(stored!.resource!, route) } : fail(404, 10007, 'Not found');
     if (route.action === 'update') return update(body) ? { status: 200, result: this.#show(stored!.resource!, route) } : fail(404, 10007, 'Not found');
     return this.#create(route, matched, body, parent, found, change);
   }
@@ -294,7 +298,10 @@ export class Simulator {
       data = { created_on: at, source: 'api', strategy: 'percentage', versions, annotations: object(body['annotations']) };
     } else if (kind === 'pages-deployment') data = { ...source!.data, created_on: at, short_id: `r${this.#created}`, deployment_trigger: { type: 'rollback', metadata: { rollback_to: source!.id } } };
     else if (kind === 'route') { if (typeof body['pattern'] !== 'string' || siblings.some((r) => r.data['pattern'] === body['pattern'])) return fail(409, 10020, 'That route already exists'); }
-    else if (kind === 'dns') { if (typeof body['type'] !== 'string' || typeof name !== 'string') return fail(400, 1004, 'type and name are required'); if (siblings.some((r) => r.data['type'] === body['type'] && r.data['name'] === name && r.data['content'] === body['content'])) return fail(409, 81058, 'That record already exists'); }
+    else if (kind === 'consumer') {
+      if (typeof body['script_name'] !== 'string' || !all.some((w) => w.kind === 'worker' && w.accountId === accountId && w.data['name'] === body['script_name'])) return fail(400, 11001, 'No such Worker');
+      if (siblings.length) return fail(409, 11004, 'The queue already has a consumer');
+    } else if (kind === 'dns') { if (typeof body['type'] !== 'string' || typeof name !== 'string') return fail(400, 1004, 'type and name are required'); if (siblings.some((r) => r.data['type'] === body['type'] && r.data['name'] === name && r.data['content'] === body['content'])) return fail(409, 81058, 'That record already exists'); }
     else if (typeof name !== 'string' || !name) return fail(400, 1004, `${label} is required`);
     else if (siblings.some((r) => r.data[label] === name)) return fail(409, 10014, 'That name is taken');
     if (kind === 'd1') data = { version: 'production', num_tables: 0, file_size: 0, created_at: at, tables: [], ...data };
@@ -309,11 +316,12 @@ export class Simulator {
     // The newest version, deployment and build come first.
     const rows = ['version', 'deployment', 'pages-deployment', 'build'].includes(route.kind) ? items.reverse() : items, q = request.query ?? {}, wrap = (v: Json[]): Json => (route.container ? { [route.container]: v } : v);
     for (const [k, v] of Object.entries(q)) if (['name', 'type', 'title', 'content', 'service', 'hostname', 'zone_id'].includes(k)) rows.splice(0, rows.length, ...rows.filter((r) => String(r.data[k]) === String(v)));
+    if (route.kind === 'kv-key' || route.kind === 'r2-object') rows.splice(0, rows.length, ...rows.filter((r) => String(r.data[route.kind === 'kv-key' ? 'name' : 'key']).startsWith(String(q['prefix'] ?? ''))));
     if (route.kind === 'zone' && q['account.id'] !== undefined) rows.splice(0, rows.length, ...rows.filter((r) => r.accountId === q['account.id']));
-    const shown = rows.map((r) => this.#show(r, route)), size = Number(q['per_page'] ?? q['limit'] ?? Math.min(20, route.largest));
+    const shown = rows.map((r) => this.#show(r, route)), size = Number(q[route.size] ?? Math.min(20, route.largest));
     // Custom domains come at once, with counts, and no page can be asked for.
     if (route.codec === 'none') return { status: 200, result: wrap(shown), ...(route.kind === 'domain' ? { info: { page: 1, per_page: shown.length, count: shown.length, total_count: shown.length, total_pages: 1 } } : {}) };
-    if (!Number.isInteger(size) || size < 1 || size > route.largest) return fail(400, 1004, 'per_page is out of range');
+    if (!Number.isInteger(size) || size < 1 || size > route.largest) return fail(400, 1004, `${route.size} is out of range`);
     if (route.codec === 'page') {
       const page = Number(q['page'] ?? 1);
       if (!Number.isInteger(page) || page < 1) return fail(400, 1004, 'page is out of range');
@@ -329,17 +337,26 @@ export class Simulator {
 
   /** What the provider shows of a resource. */
   #show(r: Resource, route: Route): Json {
-    const { tables: _t, schema_revision: _s, bindings, ...data } = r.data as Data;
+    const { tables: _t, migrations: _m, schema_revision: _s, bindings, ...data } = r.data as Data;
     switch (r.kind) {
       case 'worker': return route.action === 'list' ? { id: String(data['name']), tag: r.id, etag: data['etag']!, created_on: data['created_on']!, modified_on: data['modified_on']!, compatibility_date: data['compatibility_date']! } : { bindings: bindings ?? [], compatibility_date: data['compatibility_date']!, observability: data['observability']! };
       case 'version': return { id: r.id, ...data, ...(route.action === 'get' ? { resources: { bindings: this.#store.get(r.parent!)?.resource?.data['bindings'] ?? [] } } : {}) };
+      case 'pages': {
+        // The canonical deployment is the production one. A project with previews only has none.
+        const all = this.#seen().filter((d) => d.kind === 'pages-deployment' && d.parent === r.id).reverse(), shown = (d: Resource | undefined): Json => (d ? { id: d.id, ...d.data } : null);
+        return { id: r.id, ...data, canonical_deployment: shown(all.find((d) => d.data['environment'] === 'production')), latest_deployment: shown(all[0]) };
+      }
       case 'd1': return { uuid: r.id, ...data };
+      case 'api-operation': return { operation_id: r.id, ...data };
       case 'build': return { build_uuid: r.id, ...data };
-      case 'queue': return { queue_id: r.id, ...data };
+      case 'queue': {
+        const all = this.#seen().filter((x) => x.accountId === r.accountId), sends = all.filter((w) => w.kind === 'worker' && (w.data['bindings'] as readonly Json[] | undefined)?.some((b) => object(b)['queue_name'] === data['queue_name']));
+        return { queue_id: r.id, ...data, producers: sends.map((w) => ({ type: 'worker', script: w.data['name']! })), consumers: all.filter((c) => c.kind === 'consumer' && c.parent === r.id).map((c) => this.#show(c, route)) };
+      }
       case 'consumer': return { consumer_id: r.id, ...data };
       case 'setting': return { id: String(data['name']), value: data['value']!, editable: true, modified_on: data['modified_on']! };
       case 'ruleset': { const { rules, ...head } = data; return { id: r.id, ...head, ...(route.action === 'list' ? {} : { rules: rules ?? [] }) }; }
-      case 'r2': case 'schedule': case 'usage': case 'kv-key': return data;
+      case 'r2': case 'schedule': case 'usage': case 'kv-key': case 'r2-object': return data;
       default: return { id: r.id, ...data };
     }
   }
@@ -350,8 +367,12 @@ export class Simulator {
   }
   #bookmarkAt(id: string, index: number): string { return `bm-${String(index).padStart(8, '0')}-${sha256(`${id}:${index}`).slice(0, 16)}`; }
   #bookmark(id: string): string { return this.#bookmarkAt(id, this.#d1.get(id)!.length - 1); }
+  /** Understands the catalogue with a condition on one name, the migration table, and a count. Everything else has no rows. */
   #read(db: Resource, sql: string): Reply {
-    const tables = db.data['tables'] as readonly Json[], results: Json = /sqlite_(master|schema)/i.test(sql) ? tables.map((t) => ({ type: 'table', ...object(t) })) : /count\(/i.test(sql) ? [{ count: 3 }] : [];
+    const named = /\bname\s*(=|<>)\s*'([^']*)'/i.exec(sql), catalogue = (db.data['tables'] as readonly Json[]).map((t) => ({ type: 'table', tbl_name: object(t)['name']!, ...object(t) })).filter((t) => !named || (object(t)['name'] === named[2]) === (named[1] === '='));
+    const migrations = ((db.data['migrations'] ?? []) as readonly string[]).map((name, i) => ({ id: i + 1, name, applied_at: '2026-01-01 00:00:00' }));
+    const found: readonly Data[] = /sqlite_(master|schema)/i.test(sql) ? catalogue : /count\(/i.test(sql) ? [{ count: 3 }] : /\bfrom\s+d1_migrations\b/i.test(sql) ? migrations : [];
+    const columns = /^\s*select\s+([\w\s,]+?)\s+from\b/i.exec(sql)?.[1]!.split(',').map((c) => c.trim()), results: Json = found.map((row) => (columns ? Object.fromEntries(columns.filter((c) => c in row).map((c) => [c, row[c]!])) : { ...row }));
     return { status: 200, result: [{ success: true, results, meta: { changed_db: false, rows_read: results.length } }] };
   }
 
