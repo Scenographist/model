@@ -152,7 +152,14 @@ export interface Ledger {
 }
 
 /** Reads one resource from the provider. This is the only read an executor makes. */
-export interface Observer { read(targetRef: string, kind: Kind): Promise<Snapshot> }
+export interface Observer {
+  read(targetRef: string, kind: Kind): Promise<Snapshot>;
+  /**
+   * Whether what is there now carries the mark of this very write. Only for kinds where the
+   * provider keeps one. One request lands once, so such a write is no longer on its way.
+   */
+  landed?(targetRef: string, kind: Kind, idempotencyDigest: string): Promise<boolean>;
+}
 
 export interface DispatchRequest {
   readonly operationId: string;

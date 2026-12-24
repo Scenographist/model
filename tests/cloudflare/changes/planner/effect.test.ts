@@ -247,6 +247,20 @@ test('a write without an answer keeps its target closed until it can no longer l
     assert.equal((await change(w, 9)).code, 'APPLIED');
     assert.deepEqual(w.cloud.snapshot(QUEUE).value?.['deliveryDelaySeconds'], 9);
   });
+  await t.test('unless the provider shows our own mark on it', async () => {
+    for (const [answer, code] of [[true, 'APPLIED'], [false, 'TARGET_QUIET'], [new Error('synthetic'), 'TARGET_QUIET']] as const) for (const fault of ['lost-answer', 'late'] as const) {
+      const { w, plan, grant } = await ready();
+      w.cloud.faults.push({ fault });
+      const asked: string[] = [];
+      const ports = { ...w, clock: w.clock, ledger: w.ledger, observer: { read: (ref: string) => w.cloud.read(ref), landed: async (...q: unknown[]) => { asked.push(q.join(' ')); if (answer instanceof Error) throw answer; return answer; } } };
+      const r = await execute(w.request(plan, grant), Object.assign(Object.create(w) as World, ports));
+      w.clock.advance(60_000);
+      const end = fault === 'late' ? await observe(r.entryRef ?? '', plan, ports) : r;
+      assert.equal(end.code, answer === true ? 'APPLIED' : 'APPLIED_WITHOUT_ACK');
+      assert.deepEqual(asked, [`${QUEUE} queue ${w.ledger.entries.get(r.entryRef ?? '')?.idempotencyDigest}`]);
+      assert.equal((await change(w, 9)).code, code);
+    }
+  });
   await t.test('and nothing says "not applied" before that', async () => {
     const { w, plan, grant } = await ready();
     w.cloud.faults.push({ fault: 'late', delayMs: 800_000 });
