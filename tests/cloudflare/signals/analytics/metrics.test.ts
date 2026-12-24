@@ -185,7 +185,7 @@ test('what the plan does not allow is not asked for', async () => {
 
 test('a step that has not ended is open, and not part of the total', async () => {
   const d = await setup([invocations(28, 10, 0), invocations(29, 20, 0), invocations(30, 1, 0)]).look('requests', span(28, 32));
-  assert.deepEqual([states(d), d.items[2]!['value'], d.total, d['lagSeconds']], [['measured', 'measured', 'open', 'open'], 1, { value: 30 }, 0]);
+  assert.deepEqual([states(d), d.items[2]!['value'], d.total, d['lagSeconds']], [['measured', 'open', 'open', 'open'], 1, { value: 10 }, 0]);
 });
 
 test('windows, points and calls are limited before anything is sent', async () => {
@@ -241,7 +241,7 @@ test('a queue that grows, is emptied, and stops answering in full', async () => 
   s.clock.advance(60_000); seen.push(await at(250, 25_000, start - 5_000));
   s.clock.advance(60_000); seen.push(await at(0, 0, 0));
   const d = seen.at(-1)!.data as unknown as Data;
-  assert.deepEqual(d.items.map(({ at: _a, ...i }) => i), [
+  assert.deepEqual(d.items.map(({ at: _a, ...i }) => i).reverse(), [
     { state: 'measured', value: 10, bytes: 1000, oldestAgeSeconds: 5 }, { state: 'measured', value: 250, bytes: 25_000, oldestAgeSeconds: 65 },
     // Empty: a depth of zero, and no age. Nothing is negative after the reset.
     { state: 'measured', value: 0, bytes: 0 },
@@ -249,7 +249,7 @@ test('a queue that grows, is emptied, and stops answering in full', async () => 
   assert.deepEqual([d.sampling, d['unit'], d.completeness], [{ method: 'none', state: 'approximate' }, 'messages', 'complete']);
   s.clock.advance(60_000);
   const missing = await at(3, null, s.clock.now() + 60_000);
-  assert.deepEqual([missing.status, missing.warnings, (missing.data as unknown as Data).items.at(-1)], ['partial', ['clock-disagrees', 'field-missing'], { at: new Date(s.clock.now()).toISOString(), state: 'measured', value: 3 }]);
+  assert.deepEqual([missing.status, missing.warnings, (missing.data as unknown as Data).items[0]], ['partial', ['clock-disagrees', 'field-missing'], { at: new Date(s.clock.now()).toISOString(), state: 'measured', value: 3 }]);
   assert.deepEqual([(await at(null, null, null)).status, (await at('5', -1, 1.5)).status], ['failed', 'failed']);
   s.clock.advance(24 * HOUR);
   assert.equal(((await at(1, 1, 0)).data as unknown as Data).items.length, 1, 'looks are kept for a day');
@@ -306,4 +306,58 @@ test('a caller that gives up causes no further query', async () => {
   s.w.answer = (a, signal) => { stop.abort(); return answer(a, signal); };
   const r = await s.map.call('metrics.query', { v: 1, requestId: REQUEST_ID, target: s.ref('api'), series: 'requests', window: span(0, 3), resolution: 'hour' }, stop.signal);
   assert.deepEqual([r.status, r.warnings, s.calls().length], ['unavailable', ['cancelled'], 1]);
+});
+
+test('a step that lost a row is not measured, because its sum is too low', async () => {
+  const lost = await setup([outcome(0, 'success', 5), outcome(0, '', 95), outcome(1, 'success', 1)]).ask('outcomes', span(0, 2));
+  assert.deepEqual([states(lost.data as unknown as Data), lost.warnings], [['unknown', 'measured'], ['malformed-item']], 'the step of the bad row is known');
+  assert.deepEqual(states(await setup([http(0, 200, 5), http(0, 999, 5), http(1, 200, 1)]).look('http-status', span(0, 2))), ['unknown', 'measured']);
+  const nowhere = { ...outcome(0, 'success', 9), dimensions: { scriptName: 'app', status: 'success' } };
+  assert.deepEqual(states(await setup([outcome(0, 'success', 5), nowhere]).look('outcomes', span(0, 2))), ['unknown', 'unknown'], 'it could belong to any step');
+  assert.deepEqual(states(await setup([outcome(0, 'success', 5)], { partial: 1 }).look('outcomes', span(0, 1))), ['unknown']);
+  assert.deepEqual(states(await setup([invocations(0, 5, 0)], { partial: 1 }).look('requests', span(0, 1))), ['measured'], 'one row is all there is of this step');
+});
+
+test('the row limit counts what the provider sent, and not what could be read', async () => {
+  const bad = { ...http(0, 200, 1), dimensions: {} };
+  const rows = (first: object) => [first, ...Array.from({ length: ROW_LIMIT - 1 }, (_, i) => invocations(i ? 1 : 0, 1, 0))];
+  const r = await setup(rows(bad)).ask('requests');
+  assert.deepEqual([r.warnings, states(r.data as unknown as Data)], [['malformed-item', 'row-limit-reached'], ['measured', 'unknown', 'unknown']]);
+});
+
+test('queries at the same time share one limit, and give back what they do not use', async () => {
+  const s = setup([invocations(0, 1, 0)], { maxCalls: 4 });
+  const all = await Promise.all(Array.from({ length: 20 }, () => s.ask('requests')));
+  assert.deepEqual([all.filter((r) => r.status === 'ok').length, s.calls().length], [2, 4]);
+  const off = setup([], { maxCalls: 3, limits: { enabled: false } });
+  const said = [];
+  for (let i = 0; i < 3; i++) said.push((await off.ask('requests')).warnings[0]);
+  assert.deepEqual([said, off.calls().length], [['dataset-not-enabled', 'dataset-not-enabled', 'query-budget-spent'], 2], 'each sets two aside and uses one');
+});
+
+test('a step that ended a moment ago may still grow', async () => {
+  const s = setup([invocations(29, 30, 0)]);
+  s.clock.advance(1_000);
+  const early = await s.look('requests', span(29, 30));
+  assert.deepEqual([states(early), early.items[0]!['value'], early.total], [['open'], 30, undefined]);
+  s.state.rows = [invocations(29, 910, 0)];
+  s.clock.advance(HOUR);
+  const late = await s.look('requests', span(29, 30));
+  assert.deepEqual([states(late), late.total], [['measured'], { value: 910 }]);
+});
+
+test('sixty looks at a queue: the present is first, and an incomplete one is not forgotten', async () => {
+  let n = 0;
+  const s = setup([], { queue: () => ({ backlog_count: n, backlog_bytes: n === 30 ? null : 1, oldest_message_timestamp_ms: 0 }) });
+  for (n = 1; n < 60; n++) { await s.ask('queue-backlog'); s.clock.advance(1_000); }
+  const r = await s.ask('queue-backlog');
+  const d = r.data as unknown as Data;
+  assert.deepEqual([d.items[0]!['value'], d.items[0]!.at, d.completeness, r.warnings], [60, r.observedAt, 'partial', ['earlier-look-incomplete']]);
+});
+
+test('a sample interval that is not believed, and one on a step that is not trusted', async () => {
+  const huge = await setup([http(0, 200, 5, 2_000_000), http(1, 200, 5)]).look('http-status', span(0, 2));
+  assert.deepEqual([states(huge), huge.sampling], [['unknown', 'measured'], { method: 'adaptive', state: 'unknown' }]);
+  const twice = await setup([http(0, 200, 5, 10), http(0, 200, 5, 10), http(1, 200, 5)]).look('http-status', span(0, 2));
+  assert.deepEqual([states(twice), twice.sampling], [['unknown', 'measured'], { method: 'adaptive', state: 'estimated', interval: 10 }]);
 });

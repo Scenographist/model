@@ -54,7 +54,9 @@ const count = int(0, Number.MAX_SAFE_INTEGER);
 const amount = { type: 'number', minimum: 0, maximum: Number.MAX_SAFE_INTEGER } as const;
 const ratio = { numerator: count, denominator: count, value: { type: 'number', minimum: 0, maximum: 1 } } as const;
 const by = (names: readonly string[]) => ({ value: count, groups: list(object({ name: oneOf(...names), value: count }), names.length) });
-const interval = { sampleInterval: { type: 'number', minimum: 1, maximum: 1_000_000 } } as const;
+/** A higher sample interval is not believed. */
+export const MAX_INTERVAL = 1_000_000;
+const interval = { sampleInterval: { type: 'number', minimum: 1, maximum: MAX_INTERVAL } } as const;
 
 interface Series { readonly target: ResourceKind; readonly unit: Unit; readonly family: Family | null; readonly description: string; readonly fields: Readonly<Record<string, Schema>>; readonly total: readonly string[]; readonly example: JsonObject }
 export const SERIES = {
