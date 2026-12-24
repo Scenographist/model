@@ -51,7 +51,7 @@
   },
   {
     "operation": "capability.read-container/default",
-    "digest": "708067261e48118c69e042342c599e2a6362c4301cff5408491829d1454579b3",
+    "digest": "dbc4e8c61221def3aedac327809e41fb315cb06b79f3679834210058cd378e9e",
     "risk": {
       "development": "R",
       "preview": "R",

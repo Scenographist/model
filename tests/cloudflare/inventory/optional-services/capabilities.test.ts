@@ -5,6 +5,7 @@ import { compileCatalog, type Evidence, loadFragments, loadReviewed, operationId
 import { type AssignedResource, type AssignedScope, collect, createInventory, INVENTORY_FRAGMENT, type Observation, READERS } from '../../../../src/cloudflare/inventory/graph/index.ts';
 import { CAPABILITIES, type Capability, CAPABILITY_FRAGMENT, capabilityProfile, type CapabilityProfile, containerListing, createCapabilities } from '../../../../src/cloudflare/inventory/optional-services/index.ts';
 import { counter, failure, hex, page, REF_KEY, REQUEST_ID, scopeOf, type Script, uuid, world } from '../graph/support/fakes.ts';
+import { integrated, missing } from '../graph/support/integrated.ts';
 
 const CANARY = 'canary-7f3a-do-not-show';
 const AT = '2026-01-01T00:00:00Z';
@@ -217,4 +218,22 @@ test('the published examples are what the tool answers', async () => {
     const { auditId: _a, ...rest } = await map.call('capability.inspect', request);
     assert.deepEqual(rest, result, name);
   }
+});
+
+test('on the real transport, each service gives the same facts', { skip: missing }, async () => {
+  // The simulator has none of these services, so their answers are the ones above.
+  const w = await integrated({
+    fragments: FRAGMENTS, readers: READERS, environment: 'preview', grants: GRANTS, resources: () => SCOPE.resources.filter((r) => !['worker', 'durable-object'].includes(r.kind)),
+    intercept: ({ operationId: id }) => (id in ANSWERS ? { status: 200, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ success: true, result: ANSWERS[id], result_info: { total_count: Array.isArray(ANSWERS[id]) ? ANSWERS[id].length : 1 } }) } : null),
+  });
+  const map = createCapabilities({ session: w.session, profile: { ...PROFILE, project: 'aurora' } });
+  const here = setup();
+  for (const kind of CAPABILITIES) {
+    const r = await w.ask(map, 'capability.inspect', { target: w.inventory.projectRef(), kind });
+    const d = r.data as unknown as Data;
+    const facts = ({ createdAt, details, model, task }: Record<string, unknown>) => ({ createdAt, model, task, details: { ...(details as object | undefined), workerRef: 0, workerState: 0, objectRef: 0, objectState: 0 } });
+    assert.deepEqual([r.status, d.availability, d['permission'], d.items.map(facts)], ['ok', 'available', 'verified', (await here.look(kind)).items.map(facts)], kind);
+    for (const hidden of [CANARY, APP, OBJECT]) assert.ok(!JSON.stringify(r).includes(hidden), hidden);
+  }
+  assert.deepEqual(w.failed, []);
 });

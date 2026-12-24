@@ -39,7 +39,7 @@ const containers = { rateClass: 'containers-read', scope: { boundary: 'account',
 /** One application by its id. The description names a permission group for this read. */
 export const CONTAINER = internalRead({
   ...containers, tool: 'capability.read-container', description: 'Read the summary of one assigned container application.', path: `${A}/containers/applications/{application_id}`, params: { ...account, application_id: 'target.id' },
-  permissions: readGroups('account', ['Workers Containers Read']), codec: 'single', stableId: '/id',
+  permissions: readGroups('account', ['Workers Containers Read']), codec: 'single', one: true, stableId: '/id',
 });
 /**
  * The listing of container applications. The description names no permission

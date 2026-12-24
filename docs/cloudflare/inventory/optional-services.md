@@ -91,6 +91,12 @@ An operator checks the token's groups and writes them into the assignment (#75).
 A name in the table above is a candidate, not a grant. After a read the provider
 answers, `permission` is `verified`; after a refusal it is `refused`.
 
+## On the bounded transport
+
+One test runs all five services on the transport of #82, and expects the same
+facts as from the test double. It is skipped here until #82 and #74 are merged.
+The simulator has none of these services, so fixed answers stand in for them.
+
 ## Limits
 
 - No permission group was checked against a real token.
