@@ -48,6 +48,15 @@ One failure is known and listed under `writes` in `known-failures.json`: after a
 
 Approvals and the ledger are the planner's own stand-ins here, not #83 and #84. That is why these variants still count as blocked in the table of reading tools.
 
+## Releases
+
+`releases.ts` runs whole development releases of #96, from the checked package to the healthy deployment, with 25 checks:
+exact upload and deployment; nothing serves before the second approval; five kinds of wrong approval at both steps; a release or an upload by someone else in between; an unhealthy or old version; a production target; no credential; and eight faults for the upload and for the traffic step, up to a call that takes effect ten minutes late.
+With a willing approver and an hour of time, each step takes effect at most once, and "done" is only said when the approved version has all the traffic.
+
+The code of #96 expects that the `etag` of a version is the digest that this project computes. Cloudflare does not publish what it is. When it is something else, the release is refused before anything is sent (tested). So **no release can run on a real account until that is known**.
+Health answers, approvals and ledger are stand-ins. The route through Workers Builds is not covered.
+
 ## Receipts
 
 `receipts/` has one file for each time all open branches were merged and tested together: every commit, the resulting tree, test totals, the cause of each failure and the conformance digests. A receipt says what was seen then. It is never edited to match a later state, except to say that a cause was fixed.
@@ -89,6 +98,7 @@ Blocked is not passed. In run 6 those are 36 for each profile: the planner's 12 
 | Run 6, 25 branches (policy da1a4f2, audit 10c70e6, controls 99eb494, graph 69ecc32 and 21 more) | Stand-in and identity: 4792 tested each, 0 failed, 216 blocked, 3134 not applicable |
 | The same with one defect, for 29 defects | The suite fails each time, on the check named in the test |
 | State changes, 164 cases with the code of run 6 | 161 passed, 3 failed (the late write described above), and 13 planted defects were each found. The first run showed that the simulator ignored the storage class of a new bucket (#74, fixed) |
+| Releases, 25 checks with the code of run 6 | 25 passed, and 10 planted defects were each found |
 
 A success: `worker.inspect/settings` sends one call and shows five bindings as handles, without the text binding.
 A refusal: the same request with borealis's handle is denied like an unknown handle, with no call.
@@ -110,7 +120,7 @@ Pass `profiles: ['aurora-production']` and `checks: ['pagination']`. The detail 
 - The reference broker in the tests exists to test this suite. It is not the connector.
 - `errors.json` allows two codes where #62 leaves room for two readings. Tighten it when #82 has decided.
 - Rows about versions, builds, deployments and routes name no project, so no adapter could notice another project's row in them. `provider-mixup` is skipped there, with that reason.
-- The identity composition covers reads. The state changes run with stand-ins for approvals and ledger. Releases (#96), edge changes (#98) and the planner's own tools (#89) are not covered here.
+- The identity composition covers reads. The state changes run with stand-ins for approvals and ledger. Edge changes (#98) and the planner's own tools (#89) are not covered here.
 - Optional services are only checked while disabled. The simulator has none of them.
 - Not covered: planners' content, and a real process boundary.
 - Ownership of the expectations is with one session so far. They need an independent review.
