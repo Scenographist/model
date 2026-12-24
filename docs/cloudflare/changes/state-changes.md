@@ -128,7 +128,8 @@ binding that points somewhere else, is `incompatible`.
 
 ## Limits
 
-- The names of the read operations are proposals for #87.
+- The names of the read operations are proposals for #87. The simulator of #74 accepts
+  all of these calls, but it is no proof of what Cloudflare does.
 - `num_tables`, the consumer's fields and the list of keys were taken from the
   documentation and the simulator, not from a real account.
 - The stores for handles, identities, proofs and recognitions are interfaces. The

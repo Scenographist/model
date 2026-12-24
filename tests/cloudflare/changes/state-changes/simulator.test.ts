@@ -5,9 +5,9 @@
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { test } from 'node:test';
-import type { ApiAnswer, Transport } from '../../../../src/cloudflare/changes/planner/index.ts';
-import { applyState, planState } from '../../../../src/cloudflare/changes/state-changes/index.ts';
-import { ACCOUNT, REFS, StateWorld } from '../../../../src/cloudflare/changes/state-changes/testing.ts';
+import type { Action, ApiRequest, Transport, Value } from '../../../../src/cloudflare/changes/planner/index.ts';
+import { applyState, planState, type StateEntry } from '../../../../src/cloudflare/changes/state-changes/index.ts';
+import { ACCOUNT, consumerValue, REFS, StateWorld } from '../../../../src/cloudflare/changes/state-changes/testing.ts';
 
 const at = new URL('../../../../src/cloudflare/verification/simulator/index.ts', import.meta.url);
 const skip = existsSync(at) ? false : 'the simulator of #74 is not on this branch';
@@ -16,33 +16,43 @@ interface Sim {
   credentials: { resolve(ref: string): { ref: string; secret: string } | null }; resources(filter: object): readonly { id: string; accountId: string; data: Record<string, unknown> }[];
 }
 
-test('creations and an approved deletion are accepted by the simulator of issue 74', { skip }, async () => {
+test('every call of this issue is accepted by the simulator of issue 74', { skip }, async () => {
   const w = new StateWorld();
   w.world.policyNow = { ...w.world.policyNow, destructive: true };
-  const recoveryRef = w.world.addEvidence('restore-test', REFS.kv);
-  for (const [action, ref, value, extra] of [['create', REFS.newDb, { name: 'dev-lab-extra' }, {}], ['create', REFS.newBucket, { name: 'dev-lab-more' }, {}], ['create', REFS.newKv, { title: 'dev-lab-flags' }, {}], ['create', REFS.newQueue, { name: 'dev-lab-mail' }, {}], ['delete', REFS.kv, null, { recoveryRef }]] as const) {
-    const plan = await planState(await w.ask(action, ref, value, extra), w.ctx);
-    assert.equal((await applyState(plan, w.approve(plan), { requestId: '00000000-0000-4000-8000-000000000001' }, w.ctx)).status, 'ok');
+  const recoveryRef = w.world.addEvidence('restore-test', REFS.newKv);
+  const settings = { deliveryDelaySeconds: 30, messageRetentionSeconds: 345_600 };
+  const consumer = consumerValue({ queueRef: REFS.newQueue, deadLetterQueueRef: REFS.newDead });
+  const steps: readonly [Action, string, Value | null][] = [
+    ['create', REFS.newDb, { name: 'dev-lab-extra' }], ['create', REFS.newBucket, { name: 'dev-lab-more' }], ['create', REFS.newKv, { title: 'dev-lab-flags' }], ['create', REFS.newQueue, { name: 'dev-lab-mail' }], ['create', REFS.newDead, { name: 'dev-lab-mail-dead' }], ['create', REFS.newConsumer, consumer],
+    ['configure', REFS.newDb, { name: 'dev-lab-extra', readReplication: 'auto' }], ['configure', REFS.newQueue, { name: 'dev-lab-mail', ...settings }], ['configure', REFS.newConsumer, { ...consumer, maxRetries: 5 }], ['delete', REFS.newKv, null],
+  ];
+  w.entries.set(REFS.newKv, { ...w.entries.get(REFS.newKv) as StateEntry, disposable: true });
+  for (const [action, ref, value] of steps) {
+    const plan = await planState(await w.ask(action, ref, value, action === 'delete' ? { recoveryRef } : {}), w.ctx);
+    assert.equal((await applyState(plan, w.approve(plan), { requestId: '00000000-0000-4000-8000-000000000001' }, w.ctx)).status, 'ok', `${action} ${ref}`);
   }
   const { Simulator } = await import(at.href) as { Simulator: new (o: object) => Sim };
   const sim = new Simulator({ seed: 7 });
   const credential = sim.credentials.resolve('aurora-development-develop');
-  assert.ok(credential);
-  const account = sim.resources({ kind: 'worker', tenant: 'aurora', environment: 'development' })[0]?.accountId;
-  assert.ok(account);
-  const send = (method: 'GET' | 'POST' | 'DELETE', path: string, body?: object): Promise<ApiAnswer> => sim.settle(sim.transport.send({ operationId: 'conformance', method, path, ...(body ? { body: body as never } : {}) }, { credential, requestId: 'conformance', timeoutMs: 5_000 }));
-  const field: Record<string, string> = { 'd1/database': 'uuid', 'r2/buckets': 'name', 'storage/kv/namespaces': 'id', queues: 'queue_id' };
-  let kv = '';
+  const worker = sim.resources({ kind: 'worker', tenant: 'aurora', environment: 'development' })[0];
+  assert.ok(credential && worker);
+  // The same calls, with the identifiers that the other simulator gives.
+  const ids = new Map([[ACCOUNT, worker.accountId], ['dev-lab', String(worker.data['name'])]]);
+  const send = async (method: ApiRequest['method'], path: string, body?: object): Promise<Record<string, unknown>> => {
+    const answer = await sim.settle(sim.transport.send({ operationId: 'conformance', method, path, ...(body ? { body: body as never } : {}) }, { credential, requestId: 'conformance', timeoutMs: 5_000 }));
+    assert.equal(answer.status, 200, `${method} ${path}: ${answer.body}`);
+    return ((JSON.parse(answer.body) as { result: Record<string, unknown> | null }).result ?? {});
+  };
+  const mine = [REFS.newDb, REFS.newBucket, REFS.newKv, REFS.newQueue, REFS.newDead, REFS.newConsumer].map((r) => w.ids.get(r)?.id ?? '');
   for (const l of w.lab.log.filter((x) => x.method !== 'GET')) {
-    const path: string = l.path.replace(ACCOUNT, account);
-    if (l.method === 'DELETE') { assert.equal((await send('DELETE', path.replace(/[^/]+$/, kv))).status, 200); continue; }
-    const answer: ApiAnswer = await send('POST', path, l.body as object);
-    assert.equal(answer.status, 200, `${path}: ${answer.body}`);
-    const collection: string = path.replace(`/accounts/${account}/`, '');
-    const id: unknown = (JSON.parse(answer.body) as { result: Record<string, unknown> }).result[field[collection] as string];
-    assert.equal(typeof id, 'string', collection);
-    if (collection === 'storage/kv/namespaces') kv = String(id);
-    assert.equal((await send('GET', `${path}/${String(id)}`)).status, 200, 'the identifier of the answer is the one to read by');
+    const path = l.path.split('/').map((s) => ids.get(s) ?? s).join('/');
+    const body = l.body && 'script_name' in l.body ? { ...l.body, script_name: worker.data['name'] } : l.body;
+    const result = await send(l.method as ApiRequest['method'], path, body ?? undefined);
+    if (l.method !== 'POST') continue;
+    const id = result[path.endsWith('/consumers') ? 'consumer_id' : ({ database: 'uuid', buckets: 'name', namespaces: 'id', queues: 'queue_id' } as Record<string, string>)[path.split('/').at(-1) ?? ''] ?? ''];
+    assert.equal(typeof id, 'string', path);
+    ids.set(mine.shift() ?? '', String(id));
+    if (!path.endsWith('/consumers')) await send('GET', `${path}/${String(id)}`);
   }
-  assert.equal(sim.effects.filter((e) => e.effect).length, 5);
+  assert.equal(sim.effects.filter((e) => e.effect).length, steps.length);
 });
