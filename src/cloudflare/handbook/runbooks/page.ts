@@ -1,7 +1,21 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import type { Handbook } from './contract.ts';
+import { PROBES } from './desk.ts';
 import { print } from './handbook.ts';
+
+/** Which tool of the connector does what a probe does. Null when there is none. */
+export type Tools = Readonly<Record<string, { readonly operation: string | null; readonly note: string }>>;
+export const readTools = (): Tools => (JSON.parse(readFileSync('contracts/cloudflare/handbook/runbooks/tools.v1.json', 'utf8')) as { probes: Tools }).probes;
+const toolTable = (tools: Tools): string => `## Tools behind the steps
+
+The walkthroughs ask the simulator. This is the tool of the connector that does the same, once its branch is merged. A dash means that there is none.
+
+| Step | Does | Tool | Note |
+|---|---|---|---|
+${Object.entries(PROBES).map(([k, p]) => `| ${k} | ${p.says} | ${tools[k]?.operation ? `\`${tools[k].operation}\`` : '-'} | ${tools[k]?.note ?? ''} |`).join('\n')}
+
+`;
 
 /** The parts of the page that do not come from the data. */
 const intro = `# Runbooks (CF-H2)
@@ -53,7 +67,7 @@ The check refuses a missing outcome, a step that leads nowhere, a circle, a chan
 
 ## Limits
 
-- The probes talk to the simulator directly. The tools of #93, #95, #99, #101 and #104 are not connected.
+- The probes talk to the simulator directly, not through the tools in the table above. Production changes (#99) have no tool yet.
 - The operator's answers in a walkthrough come from a file. Nobody has practised these runbooks.
 - **Nobody independent has walked through them.** #105 asks for that before it can close.
 
@@ -62,5 +76,5 @@ The check refuses a missing outcome, a step that leads nowhere, a circle, a chan
 Remove the \`handbook/runbooks\` directories and this file.
 `;
 
-export const page = (h: Handbook): string => `${intro}${print(h)}\n${outro}`;
+export const page = (h: Handbook): string => `${intro}${print(h)}\n${toolTable(readTools())}${outro}`;
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) writeFileSync('docs/cloudflare/handbook/runbooks.md', page(JSON.parse(readFileSync('contracts/cloudflare/handbook/runbooks/runbooks.v1.json', 'utf8')) as Handbook));

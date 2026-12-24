@@ -1,0 +1,86 @@
+{
+ "schema": "sceno.model.cf-runbook-tools/v1",
+ "note": "Which connector tool does what a probe of the desk does. Null means that there is none, with the reason. Checked against the catalogue of #73 when it is there.",
+ "probes": {
+  "versions": {
+   "operation": null,
+   "note": "Local comparison with the table of this handbook."
+  },
+  "profile": {
+   "operation": null,
+   "note": "The checks of the signed profile (#75). It has no tool."
+  },
+  "exception": {
+   "operation": null,
+   "note": "A person reads the exception. The assessment of #95 applies exceptions by itself, and has no tool that checks one."
+  },
+  "wait": {
+   "operation": null,
+   "note": "No tool. The transport (#82) waits by itself, up to its own limit."
+  },
+  "jobs": {
+   "operation": "job.get/default",
+   "note": "It answers for one known job. There is no list of jobs, so the operator needs their handles."
+  },
+  "token": {
+   "operation": null,
+   "note": "No tool. The broker checks the health of its credential before each use (#75, #83)."
+  },
+  "old-token": {
+   "operation": null,
+   "note": "No tool, on purpose: nobody may hand a token to the connector. The operator checks this with the provider."
+  },
+  "inventory": {
+   "operation": "inventory.list/worker",
+   "note": ""
+  },
+  "other-project": {
+   "operation": "inventory.get/default",
+   "note": "With the handle of the other project."
+  },
+  "quota": {
+   "operation": "inventory.zone/default",
+   "note": "Any cheap read will do."
+  },
+  "telemetry": {
+   "operation": "metrics.query/requests",
+   "note": ""
+  },
+  "usage": {
+   "operation": "usage.inspect/anomaly",
+   "note": "It works on facts that were collected before. It does not ask the provider."
+  },
+  "build": {
+   "operation": "worker.inspect/builds",
+   "note": ""
+  },
+  "live": {
+   "operation": "worker.inspect/deployments",
+   "note": ""
+  },
+  "schema": {
+   "operation": "state.inspect/schema",
+   "note": "A sensitive view, so it needs its own approval."
+  },
+  "database": {
+   "operation": "state.inspect/schema",
+   "note": "It shows tables and not contents. Whether the data is right, a person has to check."
+  },
+  "deploy": {
+   "operation": "worker.deploy/traffic",
+   "note": "Development only. Production has no tool yet (#99)."
+  },
+  "deploy-half": {
+   "operation": null,
+   "note": "No tool. The release of #96 moves all traffic at once."
+  },
+  "return": {
+   "operation": null,
+   "note": "The planner (#89) can plan a rollback. No tool carries it out yet (#99)."
+  },
+  "restore": {
+   "operation": null,
+   "note": "No tool. Restoring stays with a person."
+  }
+ }
+}

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { ACTS, check, ENDS, page, PROBES, textProblems, walkThrough, type Handbook, type Runbook, type Walk } from '../../../../src/cloudflare/handbook/runbooks/index.ts';
+import { ACTS, check, ENDS, page, PROBES, readTools, textProblems, walkThrough, type Handbook, type Runbook, type Walk } from '../../../../src/cloudflare/handbook/runbooks/index.ts';
 import { leaks } from '../../../../src/cloudflare/verification/simulator/index.ts';
 import { loadThresholds } from '../../../../src/cloudflare/verification/scorecard/index.ts';
 
@@ -49,4 +49,22 @@ test('broken runbooks and other versions are refused', async () => {
   for (const [text, part] of [['Set <account id>', /placeholder/], ['TODO: write', /placeholder/], ['Run wrangler deploy', /command/], ['curl the endpoint', /command/], ['Use 0123456789abcdef0123456789abcdef', /identifier/], ['Export CLOUDFLARE_API_TOKEN', /credential/], ['Open /etc/key', /private path/]] as const) broken((r) => { step(r, 'look').say = text; }, part);
   assert.match(check(book(), NOW, { ...versions, node: '24' }).join(), /version of node/); assert.match(check(book(), NOW, { ...versions, other: '1' }).join(), /not in the handbook/); assert.match(check(book(), Date.parse('2027-06-01T00:00:00Z'), versions).join(), /expired/);
   const h = structuredClone(book()) as any; h.runbooks[0].steps[0].next = {}; await assert.rejects(walkThrough(h.runbooks[0], {}), (e: any) => e.code === 'BROKEN_RUNBOOK');
+});
+
+const CATALOGUE = new URL('../../../../src/cloudflare/architecture/catalog/index.ts', import.meta.url);
+test('every probe names its tool or says why there is none', () => {
+  const tools = readTools();
+  assert.deepEqual(Object.keys(tools).sort(), Object.keys(PROBES).sort());
+  for (const [k, t] of Object.entries(tools)) assert.ok(t.operation ?? t.note, k);
+});
+test('the tools exist in the catalogue, and only a changing step has a changing tool', { skip: existsSync(CATALOGUE) ? false : 'needs the branch of #73 and the tools of the other issues' }, async () => {
+  const lib = await import(CATALOGUE.href), catalog = lib.compileCatalog(await lib.loadFragments(), { ungated: true }) as { operations: readonly { tool: string; variant: string; effect: string }[] };
+  const known = new Map(catalog.operations.map((o) => [`${o.tool}/${o.variant}`, o.effect])), missing: string[] = [];
+  for (const [k, { operation }] of Object.entries(readTools())) {
+    if (operation === null) continue;
+    if (!known.has(operation)) { missing.push(operation); continue; }
+    assert.equal(known.get(operation) === 'write', PROBES[k]!.kind === 'effect', operation);
+  }
+  // These are on branches whose fragments are not published yet.
+  assert.deepEqual(missing.filter((m) => !['job.get/default', 'usage.inspect/anomaly'].includes(m)), []);
 });

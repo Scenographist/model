@@ -710,6 +710,33 @@ Waits for: #83, #100, #108.
 
 **Escalate** to the security owner when a job is still waiting, or a token still works.
 
+## Tools behind the steps
+
+The walkthroughs ask the simulator. This is the tool of the connector that does the same, once its branch is merged. A dash means that there is none.
+
+| Step | Does | Tool | Note |
+|---|---|---|---|
+| versions | Compares the versions in use with the table of this handbook | - | Local comparison with the table of this handbook. |
+| profile | Looks for placeholders and missing fields in the profile | - | The checks of the signed profile (#75). It has no tool. |
+| exception | Checks owner, scope and end date of the exception | - | A person reads the exception. The assessment of #95 applies exceptions by itself, and has no tool that checks one. |
+| wait | Waits for as long as the provider asked, at most 60 seconds | - | No tool. The transport (#82) waits by itself, up to its own limit. |
+| jobs | Counts jobs that could still run | `job.get/default` | It answers for one known job. There is no list of jobs, so the operator needs their handles. |
+| token | Asks the provider whether the token works. It says nothing about its rights | - | No tool. The broker checks the health of its credential before each use (#75, #83). |
+| old-token | Checks that the earlier token no longer works | - | No tool, on purpose: nobody may hand a token to the connector. The operator checks this with the provider. |
+| inventory | Lists the Workers and compares their owner with the profile | `inventory.list/worker` |  |
+| other-project | Tries to read the synthetic second project. It has to be refused | `inventory.get/default` | With the handle of the other project. |
+| quota | Sends one cheap read | `inventory.zone/default` | Any cheap read will do. |
+| telemetry | Reads request metrics | `metrics.query/requests` |  |
+| usage | Compares usage cost with the usual value | `usage.inspect/anomaly` | It works on facts that were collected before. It does not ask the provider. |
+| build | Reads the newest build | `worker.inspect/builds` |  |
+| live | Reads which version gets the traffic | `worker.inspect/deployments` |  |
+| schema | Reads the tables that the wanted version needs | `state.inspect/schema` | A sensitive view, so it needs its own approval. |
+| database | Compares the database with the restore point | `state.inspect/schema` | It shows tables and not contents. Whether the data is right, a person has to check. |
+| deploy | Sends the approved version once | `worker.deploy/traffic` | Development only. Production has no tool yet (#99). |
+| deploy-half | Sends the approved version to half of the traffic, once | - | No tool. The release of #96 moves all traffic at once. |
+| return | Sends the earlier version once | - | The planner (#89) can plan a rollback. No tool carries it out yet (#99). |
+| restore | Restores the approved point once | - | No tool. Restoring stays with a person. |
+
 ## Templates
 
 In `contracts/cloudflare/handbook/runbooks/templates/`: onboarding, triage, migration, rollback and release note.
@@ -727,7 +754,7 @@ The check refuses a missing outcome, a step that leads nowhere, a circle, a chan
 
 ## Limits
 
-- The probes talk to the simulator directly. The tools of #93, #95, #99, #101 and #104 are not connected.
+- The probes talk to the simulator directly, not through the tools in the table above. Production changes (#99) have no tool yet.
 - The operator's answers in a walkthrough come from a file. Nobody has practised these runbooks.
 - **Nobody independent has walked through them.** #105 asks for that before it can close.
 
