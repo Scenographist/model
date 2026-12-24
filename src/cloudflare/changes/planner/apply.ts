@@ -4,7 +4,7 @@ import { digestJson, sha256 } from '../../../core/digest.ts';
 import { type JsonObject, type Schema, validate } from '../../../core/json-schema.ts';
 import { Refusal } from '../../../core/refusal.ts';
 import { type BaseInput, type Evidence, object, operation, type OperationSpec, operationId, pair, REF, request, type Result, type ScopeValue } from '../../architecture/catalog/index.ts';
-import { execute, type EffectPorts, type EffectResult, type Guard } from './effect.ts';
+import { execute, observe, type EffectPorts, type EffectResult, type Guard } from './effect.ts';
 import { type Action, handle, iso } from './primitives.ts';
 import { KINDS, type Kind } from './kinds.ts';
 import type { ChangePlan } from './plan.ts';
@@ -40,7 +40,13 @@ export function applySpec(o: { kind: Kind; action: Action; discriminator: string
   });
 }
 
-export async function applyTool(tool: string, specs: readonly OperationSpec[], given: unknown, ctx: ApplyContext, guardOf: (plan: ChangePlan) => Guard | null = () => null): Promise<Result<Applied>> {
+/**
+ * Runs an approved plan for a tool. The same call again never sends anything: it looks at the open outcome.
+ * `early` is a check of the caller's own that needs no provider call, and answers with a code to deny with.
+ */
+export async function applyTool(
+  tool: string, specs: readonly OperationSpec[], given: unknown, ctx: ApplyContext, guardOf: (plan: ChangePlan) => Guard | null = () => null, early: (plan: ChangePlan) => Promise<string | null> = async () => null,
+): Promise<Result<Applied>> {
   const spec = specs.find((s) => s.tool === tool && s.discriminator !== null && s.variant === (given as Record<string, unknown> | null)?.[s.discriminator]);
   const errors = spec ? validate(spec.inputSchema, given).errors.map((e) => `${e.path || '/'} ${e.keyword}`) : ['/ is not one of the variants'];
   const deny = async (q: ApplyInput | null, code: string): Promise<string | null> => ctx.ledger.recordDecision({
@@ -54,10 +60,13 @@ export async function applyTool(tool: string, specs: readonly OperationSpec[], g
   try {
     plan = await ctx.plans.get(q.planRef);
     if (plan && (plan.ref !== q.planRef || plan.target.ref !== q.target || plan.operation?.id !== operationId(spec))) { plan = null; code = 'PLAN_MISMATCH'; }
-  } catch { code = 'SOURCE_UNAVAILABLE'; }
-  const out: EffectResult = plan
+    const objection = plan ? await early(plan) : null;
+    if (objection !== null) { plan = null; code = objection; }
+  } catch { plan = null; code = 'SOURCE_UNAVAILABLE'; }
+  let out: EffectResult = plan
     ? await execute({ requestId: q.requestId, projectRef: ctx.projectRef, actorRef: ctx.actorRef, plan, grantRef: q.grantRef, ...(q.deadlineMs === undefined ? {} : { deadlineMs: q.deadlineMs }) }, ctx, guardOf(plan))
     : { status: 'denied', code, auditId: await deny(q, code), entryRef: null, receipt: null, attempts: [] };
+  if (plan && out.code === 'DUPLICATE' && out.entryRef && (out.status === 'pending' || out.status === 'unknown')) out = { ...await observe(out.entryRef, plan, ctx), auditId: out.auditId };
   return envelope(q, out, ctx.clock.now());
 }
 
