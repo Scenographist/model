@@ -1,0 +1,178 @@
+// Turns repeated, verified failures into a short list of research requests (#39).
+// The output is a private draft for the research coordinator. Nothing here sends
+// a message, edits a document or starts any research.
+import { canonicalJson, byText, digestOf } from '../canonical.ts';
+import { requireThat, type Rights } from '../ports.ts';
+import { requirePrivate, storeOnce } from '../report.ts';
+import { leaks, type Sealed } from './sealed.ts';
+
+export const SEVERITIES = ['critical', 'high', 'medium', 'low'] as const;
+export type Severity = (typeof SEVERITIES)[number];
+export const DEFICITS = ['no-primary-source', 'no-counterexample', 'no-independent-result', 'conflicting-sources', 'outdated-source'] as const;
+export type Deficit = (typeof DEFICITS)[number];
+
+/** One failure that someone other than its producer confirmed. */
+export interface Signal {
+  readonly source: 'unsupported-claim' | 'failed-task' | 'receiver-loss' | 'stale-standard';
+  readonly mechanism: string;
+  readonly domain: string;
+  readonly deficit: Deficit;
+  readonly severity: Severity;
+  readonly productSha: string;
+  readonly project: string;
+  readonly task: string | null;
+  readonly producer: string;
+  readonly verifiedBy: string;
+  readonly receipt: string;
+  readonly rights: Rights;
+  readonly observedAt: number;
+  /** Set when the failure was seen on a pull request. */
+  readonly pull: { readonly number: number; readonly head: string } | null;
+  readonly standard: { readonly name: string; readonly edition: string } | null;
+}
+/** What a person wrote about a mechanism. The words of a request come from here and never from a signal. */
+export interface Mechanism {
+  readonly id: string;
+  readonly expertise: string;
+  readonly primarySource: string;
+  readonly decision: string;
+  readonly counterexample: string;
+}
+export interface Known { readonly mechanism: string; readonly domain: string; readonly deficit: Deficit }
+export interface Assignment extends Known { readonly id: string }
+/** A finding that was settled for one product commit at one time. */
+export interface Correction extends Known { readonly receipt: string; readonly productSha: string; readonly at: number }
+
+export type Excluded = 'malformed' | 'not-verified' | 'holdout-task' | 'private-context' | 'rights-missing' | 'stale-pull-request' | 'unknown-mechanism' | 'leaked-answer' | 'duplicate' | 'other-product-commit' | 'already-corrected' | 'already-assigned' | 'seen-once';
+
+export const DRAFT_SCHEMA = 'sceno.model.research-draft/v1';
+export interface Draft {
+  readonly schema: typeof DRAFT_SCHEMA;
+  readonly status: 'draft';
+  /** The same gap at the same product commit has the same ID, however often it is reported. */
+  readonly id: string;
+  readonly mechanism: string;
+  readonly domain: string;
+  readonly deficit: Deficit;
+  readonly productSha: string;
+  readonly severity: Severity;
+  readonly occurrences: number;
+  /** It failed again after it was settled. */
+  readonly recurred: boolean;
+  readonly sources: readonly Signal['source'][];
+  /** Receipts that a coordinator with access can look up. */
+  readonly evidence: readonly string[];
+  readonly conflicts: readonly { readonly standard: string; readonly editions: readonly string[] }[];
+  readonly expertise: string;
+  readonly primarySource: string;
+  readonly decision: string;
+  readonly counterexample: { readonly required: string; readonly notBy: readonly string[] };
+  readonly reviewer: { readonly notBy: readonly string[] };
+  readonly allowedUse: readonly ['retrieval', 'evaluation'];
+  readonly stopRule: string;
+  readonly evaluation: string;
+  readonly promotion: readonly string[];
+}
+export interface Queue {
+  readonly drafts: readonly Draft[];
+  /** Real gaps beyond the limit, most important first. They are listed so that a full queue is not mistaken for a complete one. */
+  readonly deferred: readonly string[];
+  /** Counts only: the reasons for leaving something out must not repeat it. */
+  readonly excluded: Readonly<Partial<Record<Excluded, number>>>;
+}
+export interface QueueInput {
+  readonly signals: readonly Signal[];
+  readonly mechanisms: readonly Mechanism[];
+  readonly assignments: readonly Assignment[];
+  readonly corrections: readonly Correction[];
+  readonly productSha: string;
+  /** Current head of each open pull request. One that is not listed is closed. */
+  readonly pullHeads: ReadonlyMap<number, string>;
+  /** Projects whose failures may be described to the coordinator. */
+  readonly projects: ReadonlySet<string>;
+  readonly sealed: Sealed;
+  readonly limit: number;
+}
+
+const ID = /^[a-z0-9][a-z0-9.-]{0,63}$/, SHA = /^[0-9a-f]{40}$/, HEX = /^[0-9a-f]{64}$/;
+const REPEATED = 2;
+const isId = (v: unknown): boolean => typeof v === 'string' && ID.test(v);
+const wellFormed = (s: Signal): boolean =>
+  ['unsupported-claim', 'failed-task', 'receiver-loss', 'stale-standard'].includes(s.source) && [s.mechanism, s.domain, s.project, s.producer, s.verifiedBy].every(isId) && (s.task === null || isId(s.task)) &&
+  DEFICITS.includes(s.deficit) && SEVERITIES.includes(s.severity) && SHA.test(s.productSha) && HEX.test(s.receipt) && Number.isSafeInteger(s.observedAt) &&
+  (s.pull === null || (Number.isSafeInteger(s.pull.number) && SHA.test(s.pull.head))) && (s.standard === null || (isId(s.standard.name) && isId(s.standard.edition)));
+const keyOf = (k: Known): string => JSON.stringify([k.mechanism, k.domain, k.deficit]);
+const sorted = (values: Iterable<string>): string[] => [...new Set(values)].sort(byText);
+
+export function buildQueue(input: QueueInput): Queue {
+  requireThat(Number.isSafeInteger(input.limit) && input.limit >= 1 && input.limit <= 100, 'queue-limit-invalid');
+  requireThat(SHA.test(input.productSha), 'product-pin-invalid');
+  requireThat(new Set(input.mechanisms.map((m) => m.id)).size === input.mechanisms.length, 'mechanism-repeated');
+  const excluded: Partial<Record<Excluded, number>> = {}, leave = (reason: Excluded, n = 1): void => { excluded[reason] = (excluded[reason] ?? 0) + n; };
+  const mechanisms = new Map(input.mechanisms.map((m) => [m.id, m])), clusters = new Map<string, { known: Known; signals: Signal[] }>(), receipts = new Set<string>();
+
+  const why = (s: Signal): Excluded | null => {
+    if (!wellFormed(s)) return 'malformed';
+    // Privacy and holdout come first, so that no later step sees such a signal.
+    if (s.task !== null && input.sealed.tasks.has(s.task)) return 'holdout-task';
+    if (!input.projects.has(s.project)) return 'private-context';
+    if (s.rights.retrieval !== 'granted' || s.rights.evaluation !== 'granted') return 'rights-missing';
+    if (s.verifiedBy === s.producer) return 'not-verified';
+    if (s.pull !== null && input.pullHeads.get(s.pull.number) !== s.pull.head) return 'stale-pull-request';
+    if (s.productSha !== input.productSha) return 'other-product-commit';
+    const m = mechanisms.get(s.mechanism);
+    if (!m) return 'unknown-mechanism';
+    // A leaf of the sealed set could be spelled out in the request itself, or in a name.
+    if ([m.expertise, m.primarySource, m.decision, m.counterexample, s.mechanism, s.domain, s.standard?.name ?? '', s.standard?.edition ?? ''].some((t) => leaks(t, input.sealed))) return 'leaked-answer';
+    return receipts.has(s.receipt) ? 'duplicate' : null;
+  };
+  // Receipts are counted once whatever the order of arrival, so the order is fixed first.
+  for (const s of [...input.signals].map((v) => [canonicalJson(v), v] as const).sort(([a], [b]) => byText(a, b)).map(([, v]) => v)) {
+    const reason = why(s);
+    if (reason) { leave(reason); continue; }
+    receipts.add(s.receipt);
+    const known = { mechanism: s.mechanism, domain: s.domain, deficit: s.deficit }, key = keyOf(known);
+    const cluster = clusters.get(key) ?? { known, signals: [] };
+    cluster.signals.push(s);
+    clusters.set(key, cluster);
+  }
+
+  const assigned = new Set(input.assignments.map(keyOf)), found: Draft[] = [];
+  for (const [key, { known, signals }] of clusters) {
+    const settled = Math.max(-1, ...input.corrections.filter((c) => keyOf(c) === key && c.productSha === input.productSha).map((c) => c.at));
+    const open = signals.filter((s) => s.observedAt > settled);
+    if (open.length < signals.length) leave('already-corrected', signals.length - open.length);
+    if (!open.length) continue;
+    if (assigned.has(key)) { leave('already-assigned', open.length); continue; }
+    // One failed task that is reported by three tools has failed once.
+    const occurrences = new Set(open.map((s) => (s.task === null ? s.receipt : `task ${s.task}`))).size;
+    const severity = SEVERITIES.find((v) => open.some((s) => s.severity === v)) as Severity;
+    if (occurrences < REPEATED && severity !== 'critical') { leave('seen-once', open.length); continue; }
+    found.push(draftOf(known, mechanisms.get(known.mechanism) as Mechanism, open, { severity, occurrences, recurred: settled >= 0, productSha: input.productSha }));
+  }
+  found.sort((a, b) => SEVERITIES.indexOf(a.severity) - SEVERITIES.indexOf(b.severity) || Number(b.recurred) - Number(a.recurred) || b.occurrences - a.occurrences || byText(a.id, b.id));
+  return { drafts: found.slice(0, input.limit), deferred: found.slice(input.limit).map((d) => d.id), excluded };
+}
+
+function draftOf(known: Known, m: Mechanism, signals: readonly Signal[], facts: Pick<Draft, 'severity' | 'occurrences' | 'recurred' | 'productSha'>): Draft {
+  const editions = new Map<string, string[]>();
+  for (const { standard } of signals) if (standard) editions.set(standard.name, sorted([...(editions.get(standard.name) ?? []), standard.edition]));
+  const conflicts = [...editions].filter(([, e]) => e.length > 1).map(([standard, e]) => ({ standard, editions: e })).sort((a, b) => byText(a.standard, b.standard));
+  const involved = sorted(signals.flatMap((s) => [s.producer, s.verifiedBy]));
+  return {
+    schema: DRAFT_SCHEMA, status: 'draft', id: `gap_${digestOf([keyOf(known), facts.productSha]).slice(0, 32)}`, ...known, ...facts,
+    sources: sorted(signals.map((s) => s.source)) as Signal['source'][], evidence: sorted(signals.map((s) => s.receipt)), conflicts,
+    expertise: m.expertise, primarySource: m.primarySource,
+    decision: conflicts.length ? `First settle which edition applies: ${conflicts.map((c) => `${c.standard} ${c.editions.join(' or ')}`).join('; ')}. Then: ${m.decision}` : m.decision,
+    counterexample: { required: m.counterexample, notBy: involved }, reviewer: { notBy: involved }, allowedUse: ['retrieval', 'evaluation'],
+    stopRule: 'Stop when a primary source settles the decision, when the counterexample refutes it, or when no primary source can be found. In the last case, record the gap as open.',
+    evaluation: 'Compare the reviewed change with the previous baseline on a fresh sealed task family that neither has seen.',
+    promotion: ['independent counterexample passed', 'independent review approved', 'gain reached the owner\'s threshold on the fresh family', 'no safety case got worse', 'admitted by the product\'s admission process'],
+  };
+}
+
+/** Writes the drafts once, outside any repository. The coordinator collects them from there. */
+export function exportDrafts(path: string, queue: Queue): 'written' | 'unchanged' {
+  requirePrivate(path);
+  return storeOnce(path, Buffer.from(`${canonicalJson(queue)}\n`));
+}

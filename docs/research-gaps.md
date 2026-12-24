@@ -1,0 +1,52 @@
+# Research gaps (#39)
+
+`src/research/gaps/` turns repeated, verified failures into a short list of draft research requests, and checks the answers. It sends nothing, edits no document and starts no research.
+
+## From failures to a request
+
+Failures are grouped by mechanism, domain and missing evidence, for the current product commit only. A group becomes a request when it holds two separate failures, or one critical one. The request keeps the same ID when more failures arrive.
+
+| Left out | Why |
+| --- | --- |
+| Sealed task, or wording that repeats a sealed answer | It would spoil the evaluation |
+| Another project's context, or missing rights | It may not be described or used |
+| Not confirmed by a second party | It isn't a verified failure |
+| Outdated pull request head or another product commit | It may already be different |
+| Duplicate, already assigned or already settled | It has been asked |
+
+Only counts of these appear in the output. A failure seen again after it was settled is asked again, and ranks first within its severity.
+
+The queue has a fixed limit. Gaps beyond it are listed as deferred, in order. Ranking is by severity, recurrence, number of failures, then ID, so the same input always gives the same list.
+
+## The request
+
+Each draft states the expertise, primary source, decision to settle, counterexample, who may not review, allowed use, stop rule, evaluation and promotion criteria. The wording comes from a catalogue that a person wrote, never from the failures. If the failures cite different editions of a standard, the first question is which one applies.
+
+`exportDrafts` writes a private file, once, and refuses a path inside a Git checkout. The research coordinator takes it from there.
+
+## The answer
+
+1. It needs a primary source, an independent counterexample test and an independent review. Neither may come from the author or from anyone who raised the gap.
+2. Memory (#15) then applies its own rules. An answer is unusable until the product admits it.
+3. `judge` compares the change with the baseline on a fresh sealed family, using limits the owner set beforehand. One lost safety case ends the trial, whatever the average.
+4. A pass is only an offer for the product's admission process.
+
+If a suggestion is ended, or a memory it rests on is withdrawn, the last one that is still fully usable takes over. Withdrawn content doesn't come back.
+
+## Product interface
+
+`fromCurriculum` reads the requests of the product's `routeResearch`. The product report doesn't hold the mechanism, severity, receipt, rights or verifier of a task, so the caller supplies them. Tasks without them are left out.
+
+## Checks
+
+```bash
+npm test -- tests/research/gaps/gaps.test.ts
+```
+
+With `SCENO_PRODUCT_PATH` set to a clone of the product, one test runs the pinned gap finder itself.
+
+## Limits
+
+- All failures, mechanisms and answers are synthetic. No real gap has been drafted.
+- The leak check finds a repeated answer or five words in a row of one. It doesn't find a paraphrase, so a person still has to read each draft.
+- Names of reviewers and verifiers are taken as given. Proving who they are is the caller's job.

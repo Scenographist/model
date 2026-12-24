@@ -1,16 +1,15 @@
 import assert from "node:assert/strict";
 import { createPrivateKey, createPublicKey } from "node:crypto";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { test, type TestContext } from "node:test";
-import { pathToFileURL } from "node:url";
 import { digestOf } from "../../src/research/canonical.ts";
 import { MemoryReader, type AuthoritySnapshot } from "../../src/memory/reader.ts";
 import { fromProduct, productFingerprint, type ProductReading } from "../../src/memory/product.ts";
 import { evidenceProblems } from "../../src/memory/records.ts";
-import { git, requireCommit } from "../../src/product/git.ts";
-import { PRODUCT_REPOSITORY, PRODUCT_SHA } from "../../src/product/pin.ts";
+import { PRODUCT_REPOSITORY } from "../../src/product/pin.ts";
+import { productModules } from "../research/product-modules.ts";
 import { FILE, hex, sha } from "./fixtures.ts";
 
 const FINGERPRINT = `f_${"1".repeat(32)}`, ASSERTION = `a_${"2".repeat(32)}`;
@@ -54,19 +53,9 @@ test("parts that do not belong together are refused, and unprovable ones are lef
   assert.deepEqual(flaky.records.map(evidenceProblems), [["flaky-result"]]);
 });
 
-/** The product's own modules, taken from its Git objects at the pinned commit. Never from its working tree. */
 async function product(t: TestContext) {
-  const repo = process.env["SCENO_PRODUCT_PATH"];
-  if (!repo) return null;
-  requireCommit(repo, PRODUCT_SHA);
-  const root = mkdtempSync(join(tmpdir(), "sceno-product-"));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
-  const names = git(repo, ["ls-tree", "-r", "--name-only", PRODUCT_SHA, "scripts/intelligence", "schemas/intelligence", "docs/intelligence/authority-matrix.json"]).stdout.toString().trim().split("\n");
-  for (const name of names.filter((n) => /^scripts\/intelligence\/[a-z0-9-]+\.mjs$|\.json$/.test(n) && !n.includes(".test."))) {
-    mkdirSync(dirname(join(root, name)), { recursive: true });
-    writeFileSync(join(root, name), git(repo, ["show", `${PRODUCT_SHA}:${name}`]).stdout);
-  }
-  const load = (name: string) => import(pathToFileURL(join(root, "scripts/intelligence", `${name}.mjs`)).href) as Promise<Record<string, any>>;
+  const load = await productModules(t);
+  if (!load) return null;
   return { admission: await load("admission"), authority: await load("authority"), sync: await load("generation-sync"), schemas: await load("schemas") };
 }
 
