@@ -12,7 +12,7 @@ import {
 } from '../../architecture/catalog/index.ts';
 import { collect, type Collected, type CollectorPorts, type Coverage, currentScope, type Reading, writeAudit } from './collect.ts';
 import { buildGraph, type Declaration, type Freshness, freshnessOf, type Graph, type GraphNode, nodeKey, type NodeState, type Observation } from './graph.ts';
-import { type CursorBinding, refMaker } from './handles.ts';
+import { type CursorBinding, Cursors, refMaker } from './handles.ts';
 import type { AssignedResource, AssignedScope } from './ports.ts';
 
 export interface InventoryItem extends Resource {
@@ -68,6 +68,9 @@ export function failureOf({ state, reasons }: Coverage): Answer['failure'] {
   return state === 'unavailable' ? { status: 'failed', code: 'PROVIDER' } : { status: 'denied', code: 'DENIED' };
 }
 
+/** A list that was read in full, or as far as its limits allow. */
+export interface Listed { readonly items: readonly JsonObject[]; readonly observedAt: readonly string[]; readonly warnings: readonly string[]; readonly failure?: Answer['failure'] }
+
 interface Known { readonly authority: string; observations: readonly Observation[]; readonly readAt: Map<ResourceKind, number>; graph: Graph | null }
 
 export class GraphSession {
@@ -75,12 +78,14 @@ export class GraphSession {
   readonly maxAgeMs: number;
   /** The public ref for a node key or any other broker-side identity. */
   readonly refOf: (key: string) => string;
+  readonly #lists: Cursors<Listed>;
   #known: Known | null = null;
 
   constructor(options: SessionOptions) {
     this.options = options;
     this.maxAgeMs = options.maxAgeMs ?? 5 * 60_000;
     this.refOf = refMaker(options.refKey);
+    this.#lists = new Cursors(options.clock, options.random, { max: 100 });
   }
 
   /** The target that stands for this session's project and environment. */
@@ -169,6 +174,19 @@ export class GraphSession {
   binding(call: ResolvedCall, scope: AssignedScope, graph: string, limit: number): CursorBinding {
     const { page, requestId: _r, deadlineMs: _d, ...query } = call.input as ResolvedCall['input'] & { page?: { filter?: JsonObject } };
     return { subject: this.options.session.subject, scope, graph, query: { ...query, filter: page?.filter ?? {}, tool: call.operation }, limit };
+  }
+
+  /**
+   * One page of a list that a tool reads. The first call reads all of it. Later
+   * pages come from that same reading, so they neither repeat nor miss an item.
+   */
+  async page(call: ResolvedCall, scope: AssignedScope, load: () => Promise<Listed>): Promise<Answer> {
+    const { limit = 50, cursor } = (call.input as { page?: { limit?: number; cursor?: string } }).page ?? {};
+    const binding = this.binding(call, scope, 'list', limit);
+    const list = cursor === undefined ? await load() : this.#lists.open(cursor, binding);
+    const { items, observedAt, warnings, failure = null } = list;
+    const next = items.length > limit ? { next: this.#lists.issue(binding, { ...list, items: items.slice(limit) }) } : {};
+    return { data: { items: items.slice(0, limit) }, observedAt, warnings, failure, ...next };
   }
 
   #reads(call: ResolvedCall): Read {

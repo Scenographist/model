@@ -160,6 +160,33 @@ test('versions belong to the Worker that holds them, and to nobody else', () => 
   assert.equal([...later.nodes.values()].filter((n) => n.kind === 'worker-version').length, 0);
 });
 
+test('partial views of one resource are joined, and only a contradiction is a conflict', () => {
+  const name = 'scenographist-preview';
+  const views = [read('worker', [seen('worker', name, { compatibilityDate: '2026-08-01' })]), read('worker', [seen('worker', name, {}, { revision: 'r1' })], { subject: name })];
+  for (const order of [views, [...views].reverse()]) {
+    const n = node(build(order), 'api');
+    assert.deepEqual([n.state, n.revision, n.observed], ['matched', 'r1', { compatibilityDate: '2026-08-01' }]);
+  }
+  assert.deepEqual(node(build([...views, read('worker', [seen('worker', name, {}, { revision: 'r2' })], { subject: name })]), 'api').reasons, ['CONFLICTING_OBSERVATIONS']);
+  // A read about bindings says nothing about whether the Worker exists.
+  assert.deepEqual(node(build([views[0]!, read('worker', [], { subject: name, edgesOnly: true, coverage: cover('complete', T1) })]), 'api').state, 'matched');
+});
+
+test('a deployment names a version without hiding what the version list said, or deleting it', () => {
+  const within = { kind: 'worker', providerId: 'scenographist-preview' } as const;
+  const listed = read('worker-version', [seen('worker-version', uuid(7), { number: 7 }, { within, label: 'v7' })], { subject: within.providerId });
+  const deployed = (at: string) => read('worker-deployment', [seen('worker-deployment', uuid(8), {}, { within, label: 'live' }), seen('worker-version', uuid(7), {}, { within })], {
+    subject: within.providerId, coverage: cover('complete', at), edges: [{ kind: 'deploys', from: { kind: 'worker-deployment', providerId: uuid(8) }, to: { kind: 'worker-version', providerId: uuid(7) } }],
+  });
+  for (const at of [T0, T1]) {
+    const g = build([listed, deployed(at)]);
+    assert.deepEqual([node(g, 'api.v7').observed, node(g, 'api.v7').state], [{ number: 7 }, 'undeclared']);
+    assert.ok(lines(g).includes('api.live deploys api.v7: undeclared, single-source'));
+  }
+  const next = read('worker-deployment', [], { subject: within.providerId, coverage: cover('complete', T1) });
+  assert.equal(node(build([listed, deployed(T0), next]), 'api.v7').state, 'undeclared', 'a version outlives its deployment');
+});
+
 test('a scope or declaration that could mean two things is refused', () => {
   const bad: [string, AssignedScope][] = [
     ['one identity, two aliases', scopeOf({ resources: [worker('a'), worker('b', { providerId: 'a' })] })],

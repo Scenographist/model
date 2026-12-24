@@ -74,6 +74,8 @@ export interface Observation {
   readonly edges?: readonly ObservedEdge[];
   /** Resources for which every edge of these kinds is in this observation. */
   readonly edgesComplete?: readonly { readonly from: Target; readonly kinds: readonly EdgeKind[] }[];
+  /** The read was about connections. A resource that is not in `nodes` is then not missing. */
+  readonly edgesOnly?: true;
 }
 
 export interface DeclaredNode { readonly kind: ResourceKind; readonly name: string; readonly facts: Facts }
@@ -150,6 +152,17 @@ function group<T>(items: Iterable<T>, by: (item: T) => string): Map<string, T[]>
 /** Fully scoped, so equal names in two projects, environments or accounts never meet. */
 export const nodeKey = (scope: Pick<AssignedScope, 'project' | 'environment'>, accountId: string | null, zoneId: string | null, t: Target): string =>
   digestJson([scope.project, scope.environment, accountId, zoneId, t.kind, t.providerId]);
+
+/** The key of something inside an assigned resource, such as a version of a Worker. */
+export const childKey = (scope: Pick<AssignedScope, 'project' | 'environment'>, accountId: string, zoneId: string | null, within: Target, t: Target): string =>
+  nodeKey(scope, accountId, zoneId, { kind: t.kind, providerId: `${targetKey(within)} ${t.providerId}` });
+
+/** Two views of one resource as one, or null when they contradict each other. `b` wins where only one can. */
+function join(a: ObservedNode, b: ObservedNode): ObservedNode | null {
+  const clash = Object.keys(b.facts).some((k) => Object.hasOwn(a.facts, k) && a.facts[k] !== b.facts[k]);
+  if (clash || (a.revision !== undefined && b.revision !== undefined && a.revision !== b.revision) || (a.accountId !== undefined && b.accountId !== undefined && a.accountId !== b.accountId)) return null;
+  return { ...a, ...b, facts: { ...a.facts, ...b.facts } };
+}
 
 /** Refuses a scope in which a name or an identity could mean two things. */
 export function checkScope(scope: AssignedScope): void {
@@ -248,11 +261,12 @@ export function buildGraph({ scope, declaration, observations }: GraphInput): Gr
       const same = (has.get(targetKey(s.target)) ?? []).filter((n) => n.within === undefined);
       const at = o.coverage.observedAt;
       if (same.length) {
-        const [node] = same as [ObservedNode];
-        const clash: boolean = same.some((n) => digestJson(n) !== digestJson(node)) || (last?.at === at && last.node !== null && digestJson(last.node) !== digestJson(node));
-        last = { at, node, conflict: clash };
+        const views: readonly ObservedNode[] = last?.at === at && last.node !== null ? [last.node, ...same] : same;
+        const node = views.slice(1).reduce<ObservedNode | null>((a, b) => a && join(a, b), views[0]!);
+        last = { at, node: node ?? views[0]!, conflict: node === null || (last?.at === at && last.conflict) };
         failed = null;
-      } else if (o.coverage.state === 'complete') {
+      } else if (o.edgesOnly) continue;
+      else if (o.coverage.state === 'complete') {
         // At one instant, being seen outweighs being missing.
         if (!(last?.at === at && last.node)) last = { at, node: null, conflict: false };
         failed = null;
@@ -313,18 +327,20 @@ export function buildGraph({ scope, declaration, observations }: GraphInput): Gr
       if (!holder || lost.has(holder.key)) continue;
       const id = `${o.account} ${targetKey(n.within)} ${targetKey(n)}`;
       const before = latest.get(id);
-      latest.set(id, { at, read: o, node: n, conflict: before?.at === at && digestJson(before.node) !== digestJson(n) });
+      const joined = before ? join(before.node, n) : n;
+      // A later view wins, and keeps what it does not mention. Two at one time must agree.
+      latest.set(id, { at, read: o, node: joined ?? n, conflict: before?.at === at && (joined === null || before.conflict) });
     }
   }
   // A later complete read of the same holder that lacks one means it is gone.
   for (const [id, { at, read, node }] of latest) {
-    const gone = (readsAt.get(place(read.kind, read.account, read.zone ?? null, read.subject ?? null)) ?? [])
+    const gone = (readsAt.get(place(node.kind, read.account, read.zone ?? null, read.subject ?? null)) ?? [])
       .some(({ o, at: later, has }) => later > at && o.coverage.state === 'complete' && !has.has(targetKey(node)));
     if (gone) latest.delete(id);
   }
   for (const { read, node: n, conflict } of [...latest.values()]) {
     const holder = seatOf.get(`${read.account} ${targetKey(n.within!)}`)!;
-    const key = nodeKey(scope, accountId.get(read.account)!, holder.zone === null ? null : zoneId.get(holder.zone)!, { kind: n.kind, providerId: `${targetKey(n.within!)} ${n.providerId}` });
+    const key = childKey(scope, accountId.get(read.account)!, holder.zone === null ? null : zoneId.get(holder.zone)!, n.within!, n);
     inner.set(`${read.account} ${targetKey(n)}`, key);
     const label = n.label !== undefined && LABEL.test(n.label) ? n.label : digestJson(n.providerId).slice(0, 8);
     nodes.set(key, {
