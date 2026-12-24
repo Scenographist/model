@@ -10,10 +10,22 @@ const REFERENCE = 'contracts/cloudflare/verification/simulator/reference.json';
 /** The simulator's words for an edge, and ours. Queues are read by the state map. */
 const EDGES: Readonly<Record<string, string>> = { 'service-binding': 'dependsOn', d1: 'binds', r2: 'binds', kv: 'binds', 'durable-object': 'binds', queue: 'produces' };
 
+const BUILD = '00000000-0000-4000-8000-00000000b11d';
 const SIGNED = { entitlements: ['sensitive-read'], signs: true };
 for (const [environment, identity] of [['production'], ['preview'], ['production', SIGNED]] as const) {
   test(`on the real transport and the simulator, every view answers and the edges are the reference's: ${environment}${identity ? ', with the real profile, policy and ledger' : ''}`, { skip: identity ? missingIdentity : missing }, async () => {
-    const w = await integrated({ fragments: [INVENTORY_FRAGMENT, WORKER_FRAGMENT], readers: { ...READERS, 'pages-project': readPagesProjects }, environment, ...(identity ? { identity } : {}) });
+    const asked: string[] = [];
+    const w = await integrated({
+      fragments: [INVENTORY_FRAGMENT, WORKER_FRAGMENT], readers: { ...READERS, 'pages-project': readPagesProjects }, environment, ...(identity ? { identity } : {}),
+      // The simulator cannot say which build made a version, so this stands in for that one call.
+      intercept: ({ operationId, query }) => {
+        if (!operationId.startsWith('worker.read-version-builds')) return null;
+        const version = new URLSearchParams(query as Record<string, string>).get('version_ids')!;
+        asked.push(version);
+        const builds = { [version]: { build_uuid: BUILD, build_trigger_metadata: { commit_hash: 'c'.repeat(40), commit_message: 'canary' } } };
+        return { status: 200, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ success: true, errors: [], result: { builds } }) };
+      },
+    });
     const map = createWorkerMap({ session: w.session, worker: null, pages: null });
     assert.equal((await w.ask(w.inventory, 'inventory.list', { target: w.inventory.projectRef(), kind: 'pages-project' })).status, 'ok');
     const said: Record<string, JsonObject> = {};
@@ -40,7 +52,11 @@ for (const [environment, identity] of [['production'], ['preview'], ['production
     const [live] = said['deployments']!['items'] as unknown as { active: string; traffic: { version: string; percentage: number }[] }[];
     const version = (said['versions']!['items'] as unknown as { ref: string; number: number }[]).find((v) => v.ref === live!.traffic[0]!.version);
     assert.deepEqual([live!.active, live!.traffic.length, version?.number], ['yes', 1, Number(reference.activeVersion.slice(-1))]);
-    // It has no live Pages deployment to compare with, and that must not look compatible.
+    // Nobody attests anything here, and that must not look compatible.
     assert.equal(said['release']!['state'], 'unknown');
+    assert.equal(asked.length, 1, 'one version has all the traffic');
+    const [pair] = said['release']!['pairs'] as unknown as { build: string; buildCommit: string }[];
+    assert.match(pair!.build, /^ref_/);
+    assert.equal(pair!.buildCommit, 'c'.repeat(40));
   });
 }

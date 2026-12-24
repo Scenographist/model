@@ -41,10 +41,10 @@ export const BUILDS_READ = internalRead({
   ...onWorker, tool: 'worker.read-builds', description: 'Read the Workers Builds runs of one Worker.', path: '/accounts/{account_id}/builds/workers/{external_script_id}/builds', params: { account_id: 'account.id', external_script_id: 'target.id' },
   permissions: readGroups('account', ['Workers CI Read', 'Workers Metadata Read-Only']), codec: 'page', stableId: '/build_uuid', rateClass: 'builds-read',
 });
-/** Which build made one version. A version that no build made is not in the answer. */
+/** Which build made one version. The answer is a map by version, and only its reader looks inside. */
 export const VERSION_BUILDS = internalRead({
   ...onWorker, tool: 'worker.read-version-builds', description: 'Read which Workers Builds run made one version.', path: '/accounts/{account_id}/builds/builds', params: { account_id: 'account.id' },
-  query: { version_ids: { from: 'target.id' } }, permissions: readGroups('account', ['Workers CI Read', 'Workers Metadata Read-Only']), codec: 'single', one: true, stableId: '/build_uuid', rateClass: 'builds-read',
+  query: { version_ids: { from: 'target.id' } }, permissions: readGroups('account', ['Workers CI Read', 'Workers Metadata Read-Only']), codec: 'single', one: true, stableId: '/builds', rateClass: 'builds-read',
 });
 export const DOMAINS = internalRead({
   ...onWorker, tool: 'worker.read-domains', description: 'Read the custom domains of one Worker.', path: '/accounts/{account_id}/workers/domains', params: { account_id: 'account.id' }, query: { service: { from: 'target.name' } },
