@@ -1,0 +1,158 @@
+# Connector operation catalogue (#73)
+
+One `OperationSpec` describes one variant of one connector tool: its input and
+output, the fixed provider call behind it, the permissions, the risk and the
+budget. `compileCatalog` turns fragments from several sessions into one sorted,
+frozen catalogue, or refuses with every problem it found.
+
+Nothing here contacts Cloudflare or grants anything. Version 1 has only the
+feature states `offline` (runs against fakes) and `disabled`.
+
+## Use it
+
+Import from `src/cloudflare/architecture/catalog/index.ts` only.
+
+```ts
+import { compileCatalog, loadFragments, resolveCall, checkResult } from './src/cloudflare/architecture/catalog/index.ts';
+
+const catalog = compileCatalog(await loadFragments());
+const call = resolveCall(catalog, 'inventory.list', request); // throws UNKNOWN_OPERATION or INVALID
+const result = checkResult(call, answer);                     // throws INVALID_RESULT
+```
+
+| Export | For |
+| --- | --- |
+| `Fragment`, `operation(draft)`, `object`, `list`, `REF`, `RESOURCE`, … | Writing a fragment |
+| `compileCatalog(fragments, {baseline, reviews})` | One catalogue. Checks everything |
+| `catalog.tools` | What MCP discovery shows. Disabled, internal and blocked variants are absent |
+| `resolveCall`, `checkResult` | The checks at the start and end of every call |
+| `diffOperations`, `unreviewed` | What changed, and what somebody must look at |
+| `Result`, `Resource`, `Plan`, `Job`, `Window`, `Page` | The shared shapes from #62 |
+
+Generated files, for consumers that do not run TypeScript, are in
+`contracts/cloudflare/architecture/catalog/`: `catalog.v1.json` (everything but
+the schemas, which it names by digest), and for each tool a
+`tools/<tool>.schema.json` and a `tools/<tool>.examples.json`.
+
+```bash
+node --disable-warning=ExperimentalWarning src/cloudflare/architecture/catalog/generate.ts --check
+```
+
+## Example
+
+Request and successful result:
+
+```json
+{"v":1,"requestId":"00000000-0000-4000-8000-000000000001","target":"ref_example-project00000","kind":"worker"}
+```
+
+```json
+{"v":1,"requestId":"00000000-0000-4000-8000-000000000001","status":"ok","data":{"items":[{"ref":"ref_example-worker000000","kind":"worker","nameAlias":"stage-api","environment":"development","observedAt":"2026-01-01T00:00:00.000Z","source":"fixture","relations":[]}]},"evidenceRefs":["ref_example-evidence0000"],"observedAt":"2026-01-01T00:00:00.000Z","warnings":[],"auditId":"ref_example-audit0000000"}
+```
+
+The same request without a grant. It does not say whether the target exists:
+
+```json
+{"v":1,"requestId":"00000000-0000-4000-8000-000000000001","status":"denied","evidenceRefs":[],"observedAt":"2026-01-01T00:00:00.000Z","warnings":[],"auditId":"ref_example-audit0000000","error":{"code":"DENIED","retryable":false}}
+```
+
+## Add your operations
+
+Export a `Fragment` as the default of `src/cloudflare/<area>/<name>/fragment.ts`.
+`loadFragments` finds it by name, so no shared file changes.
+
+- `operation()` derives the shared request and result, the risk, the approval,
+  the retries, the idempotency and the audit fields. The compiler checks the
+  outcome again, so writing a spec by hand does not avoid a rule.
+- A tool has one owner. To add a variant to a tool that another fragment owns,
+  list the tool in `extends`.
+- The three fragments in `catalog/fragments/` have `seed: true`. As soon as an
+  owner publishes a tool, the seed's version of that whole tool disappears.
+- An operation that calls several others lists them in `uses`. A helper that
+  agents must not see is `exposure: 'internal'`.
+
+## What is refused
+
+| Code | Reason |
+| --- | --- |
+| `SPEC`, `SCHEMA`, `UNBOUNDED`, `SCHEMA_REFERENCE` | Unknown or missing field, open object, text, list or number without a limit |
+| `BASE_FIELDS`, `VARIANT` | The shared request, page, window or result was changed |
+| `FORBIDDEN_FIELD` | An input such as a URL, path, account ID, query or approval, or an output such as a token |
+| `UNSCOPED_ROUTE`, `PATH_PARAMETERS`, `QUERY_PARAMETERS` | A route that is not limited to one account or zone, or a value that does not come from the resolved scope |
+| `PERMISSIONS`, `PERMISSION_EVIDENCE_MISSING` | No known permission group, or no source for it |
+| `RISK_DOWNGRADE`, `APPROVAL`, `EFFECT` | A risk below the floor, below an operation it uses or below the reviewed one |
+| `RETRIES`, `PAGING`, `IDEMPOTENCY`, `BUDGET`, `ERRORS`, `AUDIT` | Does not fit the effect. Only reads are retried |
+| `DUPLICATE_TOOL`, `DUPLICATE_OPERATION`, `ORPHAN_FRAGMENT`, `ORPHAN_OPERATION`, `USES` | Two owners, or something that belongs nowhere |
+| `EXAMPLES`, `PROJECTION` | Not exactly one valid success and refusal, or output fields without a source |
+
+The risk floor: a local computation is L, a read R, a read whose permission
+group could also write S, a development write D, any other write H, a deletion
+X. Writes to DNS, routes, TLS, WAF, Access, secrets, migrations, account
+security and billing are H in development too. The approval follows from the risk.
+
+## Permissions are leads
+
+`permissions.candidates` are group names that an issue proposes. The official
+SDK does not name groups, and the provider's documentation could not be reached
+from the build environment, so their evidence has the kind `synthetic`. No spec
+says that a token has a grant: that is proved in the project profile (#75).
+
+Routes and paging were read from the official SDK `cloudflare@5.2.0`, the
+version in the product's lockfile. `source` holds the file, the day and the
+digest of the package. It is not a dependency.
+
+## Change a schema
+
+1. Edit the fragment and regenerate.
+2. Compile with the reviewed operations as `baseline`. A change to anything but
+   the description or examples makes the operation `needs-review`, and it
+   disappears from discovery.
+3. A reviewer looks at the diff, and records a `Review` with both digests. It
+   fits only that change.
+4. A lower risk is refused even with a review. Remove the operation, have that
+   reviewed, and add it again.
+
+A removed field, a new required field or another meaning needs a new variant.
+An incompatible change to the shared shapes needs a new `v`.
+The caller has to keep `reviews` where agents cannot write; a digest is not a
+signature.
+
+To refresh a source, read the new version of the SDK, compare the route, paging
+and response, and update `source`. That is a change that needs a review.
+
+## Where the proposed capabilities go
+
+Only the variants with an issue 73 stand-in exist today.
+
+| Tool and variants | Issue |
+| --- | --- |
+| `identity.inspect` profile, tokenHealth, permissions | #75 |
+| `inventory.list`, `inventory.search`, `inventory.get` by kind | #85 (seed here) |
+| `worker.inspect` settings, versions, deployments, builds, routes, pages, sourceDigest | #86 (seed here) |
+| `state.inspect` metadata, consumers, namespace, schema, migrations, objectHeaders, keyMetadata | #87 |
+| `capability.inspect` vectorize, workersAI, aiGateway, workflows, containers | #88 |
+| `change.validate`, `change.plan` create, configure, update, deploy, rollback, delete | #89 (seed here) |
+| `controls.inspect` dns, tls, waf, access, apiShield, gateway | #90 |
+| `metrics.query` by series | #91 |
+| `logs.query` (disabled: it needs a write permission), `health.inspect` | #92 |
+| `usage.inspect` | #93 |
+| `posture.assess`, `posture.compare` | #95 |
+| `worker.build`, `worker.deploy` | #96 |
+| `state.create`, `state.configure` | #97 |
+| `edge.configure` | #98 |
+| `release.promote`, `worker.rollback` | #99 |
+| `job.get`, `job.cancel` | #100 |
+| `incident.investigate`, `remediation.plan` | #107 |
+| `shadow.decide` | #108 |
+
+## Limits
+
+- `canonicalJson` on `main` sorts names that look like integers by number until
+  https://github.com/Scenographist/model/pull/59 lands. No name here looks like one.
+- A pattern check finds names and values that look sensitive. It is a net, not
+  proof. The adapter's projection is what keeps provider fields out.
+
+## Roll back
+
+Revert the pull request. Nothing outside the owned directories imports it.
+Consumers pin a commit, so they keep the version they have.
