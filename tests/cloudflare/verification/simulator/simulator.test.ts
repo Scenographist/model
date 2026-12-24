@@ -83,6 +83,9 @@ test('page, cursor, after and plain lists each give every item once', async () =
   // A client that reads one page of these loses rows.
   for (const [path, count, take] of [[`${A}/queues`, 4, (r: any) => r], [`${A}/pages/projects`, 2, (r: any) => r], [`${W}/deployments`, 1, (r: any) => r.deployments]] as const) assert.equal((await walk(path, 'page', take)).length, count, path);
   assert.equal((await walk(`/zones/${prod.zoneId}/rulesets`, 'after', (r) => r)).length, 2);
+  const shield = (size: number) => call(sim, 'GET', `/zones/${prod.zoneId}/api_gateway/operations`, { query: { per_page: size } });
+  assert.equal((await shield(100)).status, 400, 'at most 50 a page'); assert.deepEqual(JSON.parse((await shield(50)).body).result.map((o: any) => [o.method, o.id, typeof o.operation_id]), [['GET', undefined, 'string'], ['POST', undefined, 'string']]);
+  assert.equal(JSON.parse((await call(sim, 'GET', `/accounts/${prod.accountId}/gateway/rules`)).body).result.length, 4, 'one account, two environments');
   assert.equal(parse(await call(sim, 'GET', `${A}/queues`)).result.length, 4);
   const cursor = parse(await call(sim, 'GET', `${A}/r2/buckets`, { query: { per_page: 1 } })).result_info.cursor;
   assert.equal((await call(sim, 'GET', `/zones/${prod.zoneId}/rulesets`, { query: { cursor } })).status, 400, 'a cursor is good for one path only');
@@ -261,6 +264,18 @@ test('writes check their input, keep history and can be undone', async () => {
   await call(sim, 'PUT', `${W}/secrets`, { body: { name: 'NEW', text: 'very-secret-value', type: 'secret_text' } });
   assert.ok(!JSON.stringify([sim.journal, sim.resources()]).includes('very-secret-value'));
   assertEffects(sim, 3); assertNoViolations(sim);
+});
+
+test('a queue keeps settings that a patch leaves out, and takes one consumer', async () => {
+  const sim = new Simulator(), dev = scopeOf('aurora', 'development'), as = 'aurora-development-develop', A = `/accounts/${dev.accountId}`, q = (n: number) => idFor('queue', 'aurora', 'development', n), of = async (p: Promise<ProviderResponse>) => { const r = await p; return [r.status, JSON.parse(r.body).result]; };
+  const [, queue] = await of(call(sim, 'PATCH', `${A}/queues/${q(1)}`, { ref: as, body: { settings: { delivery_paused: true } } }));
+  assert.deepEqual([queue.queue_name, queue.settings], ['stage-jobs-dev', { delivery_delay: 0, message_retention_period: 345600, delivery_paused: true }]);
+  const consumer = (n: number, script_name: string) => of(call(sim, 'POST', `${A}/queues/${q(n)}/consumers`, { ref: as, body: { type: 'worker', script_name } }));
+  assert.equal((await consumer(1, 'stage-app-dev'))[0], 409); assert.equal((await consumer(2, 'nobody'))[0], 400); assert.equal((await consumer(2, 'stage-app-dev'))[0], 200);
+  assert.equal((await of(call(sim, 'GET', `${A}/queues/${q(2)}`, { ref: as })))[1].consumers.length, 1);
+  const db = (mode: string) => of(call(sim, 'PATCH', `${A}/d1/database/${idFor('d1', 'aurora', 'development')}`, { ref: as, body: { read_replication: { mode } } }));
+  assert.equal((await db('always'))[0], 400); assert.deepEqual((await db('auto'))[1].read_replication, { mode: 'auto' });
+  assert.equal(sim.effects.length, 3);
 });
 
 test('the journal names every attempt, holds no secret and cannot be changed unseen', async () => {

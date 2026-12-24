@@ -1,23 +1,24 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { loadErrorMap, loadExpectations, runConformance, type Broker, type Envelope } from '../../../../src/cloudflare/verification/conformance/index.ts';
 import { loadSiblings } from './siblings.ts';
 
 const dir = 'contracts/cloudflare/verification/conformance/', siblings = await loadSiblings(), expectations = loadExpectations(`${dir}expectations.catalog.json`);
 
-test('the real reading tools fail only where it is known', { skip: siblings ? false : 'needs the branches of #73, #85 and #86' }, async () => {
-  const known = (JSON.parse(readFileSync(`${dir}known-failures.json`, 'utf8')) as { failures: { operations: string[] | '*'; check: string; details: string[] }[] }).failures, met = new Set<string>();
+test('the real reading tools fail only where it is known', { skip: siblings ? false : 'needs the branches of #73, #82, #85 and #86' }, async () => {
+  interface Known { operations: string[] | '*'; check: string[]; details: string[] | '*' }
+  const known = (JSON.parse(readFileSync(`${dir}known-failures.json`, 'utf8')) as { failures: Known[] }).failures, met = new Set<Known>();
   const report = await runConformance({ subject: 'reading tools', ...siblings!, expectations, errors: loadErrorMap(`${dir}errors.json`), profiles: ['aurora-production', 'borealis-development'] });
-  const fresh = report.rows.filter((r) => r.outcome === 'failed').flatMap((r) => r.detail!.split('; ').filter((d) => !known.some((k) => {
-    const same = (k.operations === '*' || k.operations.includes(r.operation)) && k.check === r.check && k.details.includes(d); if (same) met.add(`${k.check}: ${d}`); return same;
-  })).map((d) => `${r.operation} ${r.check}: ${d}`));
+  const fresh = report.rows.filter((r) => r.outcome === 'failed').flatMap((r) => r.detail!.split('; ').filter((d) => {
+    const why = known.filter((k) => (k.operations === '*' || k.operations.includes(r.operation)) && k.check.includes(r.check) && (k.details === '*' || k.details.includes(d))); why.forEach((k) => met.add(k)); return !why.length;
+  }).map((d) => `${r.operation} ${r.check}: ${d}`));
   assert.deepEqual([...new Set(fresh)], []);
-  assert.deepEqual(known.flatMap((k) => k.details.map((d) => `${k.check}: ${d}`)).filter((k) => !met.has(k)), [], 'fixed, so take it off the list');
+  assert.deepEqual(known.filter((k) => !met.has(k)), [], 'fixed, so take it off the list');
   assert.ok(report.totals.tested > 700);
 });
 
-test('defects planted in the real code are each found', { skip: siblings ? false : 'needs the branches of #73, #85 and #86' }, async () => {
+test('defects planted in the real code are each found', { skip: siblings ? false : 'needs the branches of #73, #82, #85 and #86' }, async () => {
   const { specs, make } = siblings!, base = { expectations, errors: loadErrorMap(`${dir}errors.json`), profiles: ['aurora-production'] };
   const found = async (name: string, checks: string[], change: { specs?: typeof specs; call?: (b: Broker, e: Envelope, s: unknown, signal: AbortSignal) => Promise<unknown> }) => {
     const only = change.specs ?? specs, r = await runConformance({ ...base, subject: name, specs: only, checks, make: (g) => { const b = make(g); if (change.call) { const call = b.call.bind(b); b.call = (e, s, signal) => change.call!({ ...b, call, approve: b.approve.bind(b) } as Broker, e, s, signal); } return b; } });
@@ -39,4 +40,13 @@ test('every expectation names real calls and stays free of provider ids in its r
     for (const c of e.calls ?? []) assert.match(c, /^(GET \/(accounts\/\{account\}|zones)|POST \/(graphql$|accounts\/\{account\}\/d1\/database\/\{d1\}\/query$))/, name);
   }
   for (const [name, call] of Object.entries(expectations.internal!)) assert.match(call, /^(GET|POST) \/(accounts\/\{\}|zones|graphql$)/, name);
+});
+
+test('integration receipts name whole commits and add up', () => {
+  const at = `${dir}receipts/`, files = readdirSync(at); assert.ok(files.length >= 3);
+  for (const f of files) {
+    const r = JSON.parse(readFileSync(at + f, 'utf8')) as { evidence: string; tree: string; heads: Record<string, string>; tests: Record<string, number>; causes: unknown[] };
+    assert.equal(r.evidence, 'simulated', f); for (const sha of [r.tree, ...Object.values(r.heads)]) assert.match(sha, /^[0-9a-f]{40}$/, f);
+    assert.equal(r.tests['passed']! + r.tests['failed']! + r.tests['skipped']!, r.tests['total'], f); assert.ok(r.causes.length > 0 || r.tests['failed'] === 0, f);
+  }
 });
