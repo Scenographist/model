@@ -77,8 +77,10 @@ const op = (id: string, method: Operation['method'], path: string, permission: s
 const BINDING_TARGETS = {
   d1: 'd1.database', r2: 'r2.bucket', kv: 'kv.namespace', queue: 'queue', 'durable-object': 'do.namespace', service: 'worker.deployment',
 } as const;
-/** Bindings without a separate resource behind them. */
-const PLAIN_BINDINGS = ['ai', 'assets', 'version-metadata', 'ratelimit', 'secret', 'var-digest'] as const;
+/** Bindings that carry no setting of their own. */
+const BARE_BINDINGS = ['ai', 'assets', 'version-metadata'] as const;
+/** A secret points at its handle. The other two carry a setting, and `ref` is a handle made of its digest, so a changed setting shows. */
+const PLAIN_BINDINGS = [...BARE_BINDINGS, 'ratelimit', 'secret', 'var-digest'] as const;
 export interface Binding { readonly name: string; readonly type: keyof typeof BINDING_TARGETS | (typeof PLAIN_BINDINGS)[number]; readonly ref: string | null }
 const binding: Schema = obj({ name: str(BINDING, 64), type: oneOf(...Object.keys(BINDING_TARGETS), ...PLAIN_BINDINGS), ref: nullable(ref) });
 const flags = set(str('^[a-z0-9_]{1,64}$', 64), 40);
@@ -86,7 +88,7 @@ const flags = set(str('^[a-z0-9_]{1,64}$', 64), 40);
 const bindingRefs = (value: Value): Reference[] => (value['bindings'] as readonly Binding[]).flatMap((b) =>
   (b.type in BINDING_TARGETS && b.ref !== null ? [{ ref: b.ref, kind: BINDING_TARGETS[b.type as keyof typeof BINDING_TARGETS], path: `/bindings/${b.name}/ref` }] : []));
 const bindingCheck = (value: Value): string[] =>
-  (value['bindings'] as readonly Binding[]).some((b) => (b.type in BINDING_TARGETS || b.type === 'secret') === (b.ref === null)) ? ['BINDING_REFERENCE'] : [];
+  (value['bindings'] as readonly Binding[]).some((b) => (BARE_BINDINGS as readonly string[]).includes(b.type) !== (b.ref === null)) ? ['BINDING_REFERENCE'] : [];
 
 /** A binding to a secret appears, goes or points elsewhere. */
 export const touchesSecret = (c: Change): boolean => covers('/bindings', c.path) && [c.before, c.after].some((t) => t !== null && t.includes('"type":"secret"'));
