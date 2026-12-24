@@ -26,7 +26,8 @@ test('the world matches a reference that was written without it', async () => {
     const buckets = parse(await call(sim, 'GET', `${base}/r2/buckets`, o)).result.buckets as any[], queues = parse(await call(sim, 'GET', `${base}/queues`, o)).result as any[], queue = queues.find((q) => q.queue_name === `stage-jobs${suffix}`), consumer = parse(await call(sim, 'GET', `${base}/queues/${queue.queue_id}/consumers`, o)).result[0];
     const page = parse(await call(sim, 'GET', `${base}/pages/projects/stage-site${suffix}`, o)).result, by = (type: string) => bindings.find((b) => b.type === type);
     assert.equal(page.deployment_configs[e.environment === 'production' ? 'production' : 'preview'].services.API.service, `stage-app${suffix}`);
-    assert.equal(consumer.script, `stage-app${suffix}`);
+    assert.deepEqual([queue.producers, queue.consumers], [[{ type: 'worker', script: `stage-app${suffix}` }], [consumer]]);
+    assert.equal(consumer.script_name, `stage-app${suffix}`);
     assert.ok(buckets.some((b) => b.name === by('r2_bucket').bucket_name));
     const r2 = sim.resources({ kind: 'r2', tenant: e.tenant, environment: e.environment })[0]!.id, edges = [
       [page.id, 'service-binding', worker], [worker, 'd1', by('d1').id], [worker, 'r2', r2], [worker, 'kv', by('kv_namespace').namespace_id], [worker, 'queue', queues.find((q) => q.queue_name === by('queue').queue_name).queue_id],
@@ -77,7 +78,7 @@ test('page, cursor, after and plain lists each give every item once', async () =
   assert.equal((await walk(`${A}/d1/database`, 'page', (r) => r)).length, 2);
   assert.equal((await walk(`${W}/versions`, 'page', (r) => r.items)).length, 2);
   assert.equal((await walk(`${A}/r2/buckets`, 'cursor', (r) => r.buckets)).length, 2);
-  assert.equal((await walk(`${A}/storage/kv/namespaces/${idFor('kv', 'aurora', 'production')}/keys`, 'after', (r) => r)).length, 3);
+  assert.equal((await walk(`${A}/storage/kv/namespaces/${idFor('kv', 'aurora', 'production')}/keys`, 'cursor', (r) => r)).length, 3);
   assert.equal((await walk(`${A}/builds/workers/${TAG}/builds`, 'page', (r) => r)).length, 2);
   // A client that reads one page of these loses rows.
   for (const [path, count, take] of [[`${A}/queues`, 4, (r: any) => r], [`${A}/pages/projects`, 2, (r: any) => r], [`${W}/deployments`, 1, (r: any) => r.deployments]] as const) assert.equal((await walk(path, 'page', take)).length, count, path);
@@ -93,15 +94,47 @@ test('reads that a release map needs: builds by tag, custom domains and code', a
   assert.deepEqual(Object.keys(parse(await get(`${A}/builds/workers/${TAG}/builds`)).result[0]).sort(), ['build_outcome', 'build_trigger_metadata', 'build_uuid', 'created_on', 'status']);
   assert.deepEqual(parse(await get(`${A}/workers/domains`, { service: 'stage-app' })).result.map((d: any) => d.hostname), ['live.aurora.example'], 'preview shares the account and is filtered out');
   assert.equal(parse(await get(`${A}/workers/domains`)).result.length, 2);
+  const site = async (name: string) => parse(await get(`${A}/pages/projects/${name}`)).result;
+  assert.equal((await site('stage-site')).canonical_deployment.id, idFor('pages-deployment', 'aurora', 'production', 2)); assert.equal((await site('stage-site-preview')).canonical_deployment, null);
   const code = await get(`${W}/content/v2`);
   assert.match(code.headers['content-type']!, /^multipart\/form-data; boundary=/); assert.equal(code.headers['cf-entrypoint'], 'index.js');
   assert.ok(leaks(sim, code.body, { injection: true }).length, 'code must not be quoted by an adapter');
   assert.notEqual((await get(`${A}/workers/scripts/stage-app-preview/content/v2`)).body, code.body);
-  for (const [path, size] of [['/zones', 51], [`${W}/deployments`, 101], [`${A}/queues`, 501]] as const) assert.equal((await get(path, { per_page: size })).status, 400, path);
+  for (const [path, size] of [['/zones', 51], [`${W}/deployments`, 101], [`${A}/queues`, 501], [`${A}/pages/projects`, 11]] as const) assert.equal((await get(path, { per_page: size })).status, 400, path);
+});
+
+test('storage lists show headers and names, and only under the prefix', async () => {
+  const sim = new Simulator(), objects = `${A}/r2/buckets/stage-assets/objects`, keys = `${A}/storage/kv/namespaces/${idFor('kv', 'aurora', 'production')}/keys`, list = async (path: string, query = {}) => parse(await call(sim, 'GET', path, { query }));
+  assert.deepEqual((await list(objects, { prefix: 'public/' })).result.map((o: any) => [o.key, o.size]), [['public/take-1.glb', 1024], ['public/take-2.glb', 1024]]);
+  const first = await list(objects, { per_page: 2 }); assert.equal(first.result.length, 2);
+  assert.equal((await list(objects, { per_page: 2, cursor: first.result_info.cursor })).result.length, 1);
+  assert.deepEqual((await list(keys, { prefix: 'entry-' })).result.map((k: any) => k.name), ['entry-1', 'entry-2']);
+  // Keys are paged with `limit`. The provider has no `per_page` there.
+  assert.deepEqual([(await list(keys, { limit: 1 })).result.length, (await list(keys, { per_page: 1 })).result.length], [1, 3]);
+  assert.equal((await call(sim, 'GET', `${A}/r2/buckets/stage-assets-dev/objects`)).status, 404);
+  assert.equal((await list(`${A}/queues/${idFor('queue', 'aurora', 'production')}/metrics`)).result.backlog_count, 3);
+  const sql = async (text: string) => parse(await call(sim, 'POST', `${A}/d1/database/${idFor('d1', 'aurora', 'production')}/query`, { body: { sql: text } })).result[0].results;
+  assert.deepEqual(await sql("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'd1_migrations'"), [{ name: 'd1_migrations' }]);
+  assert.deepEqual((await sql("SELECT type, name FROM sqlite_master WHERE name <> 'd1_migrations'")), [{ type: 'table', name: 'takes' }]);
+  assert.deepEqual((await sql('SELECT id, name FROM d1_migrations ORDER BY id'))[0], { id: 1, name: '0001_takes.sql' });
+  assertEffects(sim, 0);
+});
+
+test('GraphQL rows split by status and action, and a dataset says what it allows', async () => {
+  const at = { from: '2026-01-01T12:00:00Z', to: '2026-01-01T18:00:00Z' }, ask = async (query: string, more: object, ref = 'aurora-production-read') => JSON.parse((await call(new Simulator(), 'POST', '/graphql', { ref, body: { query, variables: { ...at, ...more } } })).body).data.viewer;
+  const worker = { accountTag: scopeOf('aurora', 'production').accountId, scriptName: 'stage-app' }, zone = { zoneTag: idFor('zone', 'aurora', 'production') };
+  const outcomes = (await ask('{ workersInvocationsAdaptive { dimensions { status } } }', worker)).accounts[0].workersInvocationsAdaptive as any[];
+  // Hours 12 to 17 have 112 to 117 requests. A quarter of the 114 at 14 o'clock fails.
+  assert.deepEqual([outcomes.length, outcomes.filter((r) => r.dimensions.status === 'scriptThrewException').map((r) => r.sum.requests), outcomes.reduce((s, r) => s + r.sum.requests, 0)], [7, [28], 687]);
+  const http = (await ask('{ zones { httpRequestsAdaptiveGroups { count dimensions { edgeResponseStatus } } } }', zone)).zones[0].httpRequestsAdaptiveGroups as any[];
+  assert.deepEqual(http.filter((r) => r.dimensions.edgeResponseStatus === 500).map((r) => r.count), [28]);
+  const events = (await ask('{ firewallEventsAdaptiveGroups { count dimensions { action } } }', zone)).zones[0].firewallEventsAdaptiveGroups as any[];
+  assert.deepEqual(events.map((r) => [r.dimensions.datetimeHour, r.dimensions.action, r.count]), [['2026-01-01T13:00:00Z', 'block', 1], ['2026-01-01T14:00:00Z', 'block', 2], ['2026-01-01T16:00:00Z', 'block', 1], ['2026-01-01T17:00:00Z', 'block', 2]]);
+  assert.equal((await ask('{ settings { firewallEventsAdaptiveGroups { enabled } } }', { zoneTag: zone.zoneTag })).zones[0].settings.firewallEventsAdaptiveGroups.enabled, true);
 });
 
 test('a pagination loop, a repeated item and a loop in every page format', async () => {
-  for (const [path, next] of [[`${A}/d1/database`, (i: any) => i.page < i.total_pages], [`${A}/r2/buckets`, (i: any) => i.cursor], [`${A}/logs/audit`, (i: any) => i.cursors.after], [`${A}/builds/workers/${TAG}/builds`, (i: any) => i.page < i.total_pages]] as const) {
+  for (const [path, next] of [[`${A}/d1/database`, (i: any) => i.page < i.total_pages], [`${A}/r2/buckets`, (i: any) => i.cursor], [`/zones/${idFor('zone', 'aurora', 'production')}/rulesets`, (i: any) => i.cursors.after], [`${A}/logs/audit`, (i: any) => i.cursor], [`${A}/builds/workers/${TAG}/builds`, (i: any) => i.page < i.total_pages]] as const) {
     const sim = new Simulator({ faults: [{ match: { times: 9 }, fault: { kind: 'pagination-loop' } }] }), first = parse(await call(sim, 'GET', path)), again = parse(await call(sim, 'GET', path, { query: first.result_info.page ? { page: 2 } : { cursor: first.result_info.cursor ?? first.result_info.cursors?.after } }));
     assert.ok(next(first.result_info) && next(again.result_info), path);
     assert.deepEqual(again.result, first.result);

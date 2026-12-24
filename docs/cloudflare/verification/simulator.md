@@ -92,9 +92,10 @@ To add a resource: add its kind in `world.ts`, its endpoint in `routes.ts`, its 
 - Paths, page formats, page sizes, list containers and permission names follow Cloudflare's public OpenAPI description 4.0.0 (`cloudflare/api-schemas` on GitHub, `openapi.json`, SHA-256 `d19ec3eff668fee73a1168042426d10bb878131d977c14200f3b51ea51b4cdf0`), read on 2026-12-24. It says nothing about how a real account behaves. The developer documentation could not be reached from this environment.
 - Marked `unverified` in `routes.ts`: usage-based billing. The path exists, but its rows have other fields than the simulated ones.
 - The description has no `result_info` for Worker versions, although the path takes `page` and `per_page`. The simulator sends one. It also calls the zone permission `Zone Zone Read` on the list and `Zone Read` on one zone; the simulator uses `Zone Read` for both.
+- The largest page is enforced. The smallest page (5 for zones, 10 for D1 databases, KV keys and Durable Objects) and the default size are not.
 - Also not verified: error codes, rate-limit header text, GraphQL error codes and GraphQL dataset fields.
-- GraphQL is not parsed. Dataset names come from the query, and scope, window and resource from the variables.
-- SQL is not run. Table names, counts and a `CREATE TABLE` are recognized.
+- GraphQL is not parsed. Dataset names and the split by status or action come from the query, and scope, window and resource from the variables. What a dataset allows is made up.
+- SQL is not run. The catalogue (with a condition on one name), the migration table, counts and a `CREATE TABLE` are recognized. Any other query has no rows.
 - Real consistency, limits and latency are not modelled.
 
 ## Roll back
