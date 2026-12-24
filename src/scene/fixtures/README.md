@@ -3,11 +3,11 @@
 Thirteen frozen synthetic cases with expected facts worked out by hand. They are **public smoke tests**: they can show that a checker works, never that a model does.
 
 ```ts
-import { publicInputs, fixture, checkClaims, checkInput } from '../scene/fixtures/index.ts';
+import { publicInputs, caseFor, checkClaims } from '../scene/fixtures/index.ts';
 
-const inputs = publicInputs();                          // give these to the system under test
-const c = fixture('exhibition-plan-three-room');        // manifest and expected facts
-const report = checkClaims(c, claims);                  // match, mismatch or blocked
+const inputs = publicInputs();          // numbered, for the system under test
+const c = caseFor(inputs[0].ref);       // manifest and expected facts, for the scorer
+const report = checkClaims(c, claims);  // match, mismatch or blocked
 ```
 
 | Domain | Accepted | Rejected or refused |
@@ -20,6 +20,10 @@ const report = checkClaims(c, claims);                  // match, mismatch or bl
 - Units are metres and degrees, right-handed, Y up. Where the scale is unknown, `units` is `null` and nothing may be measured.
 - `standardMutations` moves, turns, reorders and relabels a case (answers must hold), or rescales it, drops an identity or breaks its geometry (the check must fail).
 - `overlapWithPublic` tells the custodian of sealed cases whether one is a public case that was moved, turned or renamed.
+
+## Disputed case
+
+`exhibition-scene-main-route` expects `accept`, which covers the opening widths only. The plinth stands on the leg from `s2` to `op-bc`, so the walked route is obstructed, and the product says so too. The answer stays frozen. A successor needs an independent reviewer. Until then every report on this case carries `disputed`, and a mismatch there says nothing against a checker.
 
 ## Limits
 

@@ -1,7 +1,7 @@
 /** The frozen fixture set, its lock, and the only way a case may be replaced. */
-import { byText, digest, EvaluationRefused, frozen, HEX64, matches, problem, type Problem } from '../../evaluation/contracts/check.ts';
+import { byText, digest, EvaluationRefused, frozen, sha256, HEX64, matches, problem, type Problem } from '../../evaluation/contracts/check.ts';
 import { PRODUCT_PIN } from '../../evaluation/contracts/smoke-suite.ts';
-import { FIXTURE_SCHEMA, inputDigest, validateCase, type FixtureCase, type FixtureInput } from './contract.ts';
+import { FIXTURE_SCHEMA, inputDigest, shapeProblems, validateCase, type FixtureCase, type FixtureInput } from './contract.ts';
 import { drafts } from './domains.ts';
 import { corners2d } from './measure.ts';
 import { LOCK } from './lock.ts';
@@ -24,8 +24,24 @@ export const fixture = (caseId: string): FixtureCase => {
   if (!c) throw new EvaluationRefused([problem('unknown-case', caseId)]);
   return c;
 };
-/** Inputs only, for whoever is being tested. */
-export const publicInputs = (): { caseId: string; input: FixtureInput }[] => FIXTURES.map((c) => ({ caseId: c.manifest.caseId, input: structuredClone(c.input) }));
+/** In an order that says nothing about the answers. */
+const HANDOUT = [...FIXTURES].sort((a, b) => byText(sha256(a.manifest.caseId), sha256(b.manifest.caseId)));
+/**
+ * Inputs only, for whoever is being tested. Case ids and scene titles such as
+ * "too-wide" give answers away, so both are replaced by a number. Object ids stay.
+ */
+export const publicInputs = (): { ref: string; input: FixtureInput }[] => HANDOUT.map((c, i) => {
+  const input = structuredClone(c.input), ref = `case-${String(i + 1).padStart(2, '0')}`;
+  if (input.kind === 'scene') Object.assign(input.scene, { id: ref, title: ref });
+  else Object.assign(input.plan, { id: ref, familyId: ref });
+  return { ref, input };
+});
+/** For the scorer: the case behind a handed-out reference. */
+export function caseFor(ref: string): FixtureCase {
+  const i = publicInputs().findIndex((x) => x.ref === ref);
+  if (i < 0) throw new EvaluationRefused([problem('unknown-case', String(ref))]);
+  return HANDOUT[i]!;
+}
 
 /** Checks every case and the lock. The lock is compared, never regenerated. */
 export function verifyFixtures(cases: readonly FixtureCase[] = FIXTURES, lock: Readonly<Record<string, { input: string; manifest: string }>> = LOCK): Problem[] {
@@ -53,7 +69,9 @@ export interface SuccessorReview {
  * old version keeps its digest.
  */
 export function acceptSuccessor(previous: FixtureCase, next: FixtureCase, review: SuccessorReview | null): { version: number; lock: { input: string; manifest: string } } {
-  const p = previous.manifest, n = next.manifest, e = validateCase(next);
+  const p = previous.manifest, shape = shapeProblems(next);
+  if (shape.length) throw new EvaluationRefused(shape);
+  const n = next.manifest, e = validateCase(next);
   if (n.caseId !== p.caseId || n.version !== p.version + 1) e.push(problem('version', n.caseId, `expected ${p.caseId} version ${p.version + 1}`));
   if (n.predecessor !== digest(p)) e.push(problem('predecessor', n.caseId));
   if (!review) e.push(problem('review-missing', n.caseId, 'an expectation is never refreshed automatically'));

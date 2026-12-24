@@ -1,4 +1,4 @@
-import { digest, EvaluationRefused, sha256, smokeSuite, assignSplits, PRODUCT_PIN, PLAN_SCHEMA, RUN_SCHEMA, tasksDigest, validateTask } from '../../../src/evaluation/contracts/index.ts';
+import { corpusDigest, digest, EvaluationRefused, sha256, smokeSuite, assignSplits, PRODUCT_PIN, PLAN_SCHEMA, RUN_SCHEMA, tasksDigest, validateTask } from '../../../src/evaluation/contracts/index.ts';
 import type { Arm, ArmRun, Expected, Registration, ScoreInput, Split, SplitLock, TaskManifest, TaskResult, TrialPlan, VisibleText } from '../../../src/evaluation/contracts/index.ts';
 import assert from 'node:assert/strict';
 
@@ -30,13 +30,14 @@ export interface Bench {
 export function bench(over: Partial<TrialPlan> = {}, reg = smokeSuite(), split: Split = 'public-smoke'): Bench {
   for (const t of reg.tasks) assert.deepEqual(validateTask(t), []);
   const lock = split === 'public-smoke' ? assignSplits(reg.tasks, 'seed') : { ...assignSplits(reg.tasks, 'seed'), assignment: Object.fromEntries(reg.tasks.map((t) => [t.id, split])) };
+  const visible: VisibleText[] = [...[...reg.prompts].map(([id, text]) => ({ where: `prompt:${id}`, text })), { where: 'corpus:doc-1', text: 'A neutral synthetic document.' }, ...[...new Set(reg.tasks.flatMap((t) => t.evidenceScope))].map((p) => ({ where: `file:${p}`, text: 'neutral file' }))];
   const plan: TrialPlan = {
-    schema: PLAN_SCHEMA, id: 'plan-1', split, tasksDigest: tasksDigest(reg.tasks), startSha: PRODUCT_PIN,
+    schema: PLAN_SCHEMA, id: 'plan-1', split, tasksDigest: tasksDigest(reg.tasks), splitsDigest: digest(lock), startSha: PRODUCT_PIN,
     model: { id: 'mock-model', digest: sha256('weights'), quantization: 'none', generation: null },
     runtime: { name: 'mock-runtime', version: '1.0.0', processor: 'mock-cpu' },
-    promptProfile: sha256('profile'), seed: 7, taskOrder: reg.tasks.map((t) => t.id), attempts: 1, corpusDigest: sha256('corpus'), arms: ['baseline', 'retrieval', 'tools'], ...over,
+    promptProfile: sha256('profile'), seed: 7, taskOrder: reg.tasks.map((t) => t.id), attempts: 1, corpusDigest: corpusDigest(visible), arms: ['baseline', 'retrieval', 'tools'], ...over,
   };
-  return { reg, lock, plan, visible: [...[...reg.prompts].map(([id, text]) => ({ where: `prompt:${id}`, text })), { where: 'corpus:doc-1', text: 'A neutral synthetic document.' }] };
+  return { reg, lock, plan, visible };
 }
 export function run(b: Bench, arm: Arm, edit: (r: TaskResult, t: TaskManifest) => TaskResult = (r) => r, over: Partial<ArmRun> = {}): ArmRun {
   const p = b.plan;

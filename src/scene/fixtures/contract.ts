@@ -3,7 +3,7 @@
  * facts that were worked out by hand. Every case here is PUBLIC SMOKE: it can
  * show that a checker works, never that a model does.
  */
-import { byText, closed, digest, HEX64, ID, isRecord, isUint, matches, problem, SHA40, type Problem } from '../../evaluation/contracts/check.ts';
+import { byText, closed, digest, HEX64, ID, isRecord, isText, isUint, matches, oneOf, problem, SHA40, type Problem } from '../../evaluation/contracts/check.ts';
 import type { Scene, SpatialPlan } from './scene-type.ts';
 
 export const FIXTURE_SCHEMA = 'sceno.model.scene-fixture/v1';
@@ -106,10 +106,48 @@ export function idsOf(input: FixtureInput): string[] {
   return [...p.rooms, ...p.walls, ...p.openings, ...p.objects, ...p.route.stops, ...p.route.segments, ...p.constraints].map((x) => x.id);
 }
 
+const KIND_UNIT: Record<InvariantKind, Unit> = {
+  'clear-width': 'm', 'extent-x': 'm', 'extent-y': 'm', 'extent-z': 'm', 'net-volume': 'm3', 'centre-distance': 'm', 'polyline-length': 'm', 'frame-width': 'm', 'frame-height': 'm', 'horizontal-fov': 'deg', 'object-count': 'count',
+};
+const REQUIREMENTS = { 'min-clear-width': ['metres', 2], 'opening-inside-host': [null, 2], 'capsule-passes': ['radius', 2], 'subject-in-frame': [null, 2], 'stair-fits': [null, 1] } as const;
+/** A tolerance wider than one part in a hundred would accept a wrong answer. */
+const MAX_TOLERANCE = 0.01;
+const texts = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === 'string');
+
+/** Shape first, so that a proposal read from a file is refused and never crashes the check. */
+export function shapeProblems(c: unknown): Problem[] {
+  const e = closed(c, ['input', 'manifest'], 'fixture');
+  if (e.length || !isRecord(c)) return e;
+  const m = c.manifest, i = c.input, at = isRecord(m) && typeof m.caseId === 'string' ? m.caseId : 'fixture';
+  e.push(...closed(m, MANIFEST_KEYS, at));
+  if (e.length || !isRecord(m)) return e;
+  const bad = (code: string, where: string, ok: boolean): void => { if (!ok) e.push(problem(code, `${at}.${where}`)); };
+  const body = isRecord(i) ? (i.kind === 'scene' ? i.scene : i.kind === 'spatial-plan' ? i.plan : null) : null, lists = isRecord(i) && i.kind === 'scene' ? ['objects'] : ['rooms', 'walls', 'openings', 'objects', 'constraints'];
+  bad('input', 'input', isRecord(body) && lists.every((k) => Array.isArray(body[k]) && (body[k] as unknown[]).every((x) => isRecord(x) && typeof x.id === 'string')) && (lists.length === 1 || (isRecord(body.route) && Array.isArray(body.route.stops) && Array.isArray(body.route.segments))));
+  bad('units', 'units', m.units === 'm' || m.units === null);
+  bad('frame', 'frame', !closed(m.frame, ['handedness', 'up', 'origin', 'rotation'], '').length && isRecord(m.frame) && m.frame.handedness === 'right' && m.frame.up === 'y' && isText(m.frame.origin) && m.frame.rotation === 'degrees, x then y then z');
+  bad('id-map', 'idMap', Array.isArray(m.idMap) && m.idMap.every((x) => !closed(x, ['source', 'id'], '').length && isText(x.source) && isText(x.id)));
+  bad('losses', 'losses', Array.isArray(m.losses) && m.losses.every((x) => !closed(x, ['at', 'reason'], '').length));
+  bad('allowed', 'allowed', Array.isArray(m.allowed) && m.allowed.every((x) => oneOf(x, ['translate', 'rotate-y', 'reorder', 'display'] as const)));
+  bad('invariant', 'invariants', Array.isArray(m.invariants) && m.invariants.every((x: FixtureInvariant) => !closed(x, ['id', 'kind', 'subjects', 'value', 'unit', 'tolerance', 'derivation'], '').length && matches(x.id, ID) && texts(x.subjects) && typeof x.kind === 'string' && Object.hasOwn(KIND_UNIT, x.kind) && KIND_UNIT[x.kind] === x.unit
+    && Number.isFinite(x.value) && Number.isFinite(x.tolerance) && x.tolerance >= 0 && x.tolerance <= MAX_TOLERANCE * Math.max(1, Math.abs(x.value))));
+  bad('requirement', 'requirements', Array.isArray(m.requirements) && m.requirements.every((x: unknown) => {
+    if (!isRecord(x) || typeof x.kind !== 'string' || !Object.hasOwn(REQUIREMENTS, x.kind)) return false;
+    const [limit, n] = REQUIREMENTS[x.kind as keyof typeof REQUIREMENTS];
+    return !closed(x, ['id', 'kind', 'subjects', ...(limit ? [limit] : [])], '').length && matches(x.id, ID) && texts(x.subjects) && x.subjects.length === n && (!limit || (Number.isFinite(x[limit]) && (x[limit] as number) > 0));
+  }));
+  bad('expected', 'expected', readableExpectation(m.expected));
+  bad('oracle', 'oracle', !closed(m.oracle, ['author', 'method', 'revision', 'independentReview'], '').length && isRecord(m.oracle) && isUint(m.oracle.revision) && (m.oracle.independentReview === null || !closed(m.oracle.independentReview, ['reviewer', 'reference'], '').length));
+  return e;
+}
+export const readableExpectation = (x: unknown): x is Expectation => !closed(x, ['verdict', 'violated', 'refusal'], '').length && isRecord(x) && oneOf(x.verdict, ['accept', 'reject', 'refuse'] as const) && texts(x.violated)
+  && (x.refusal === null || (!closed(x.refusal, ['reason', 'cites'], '').length && isRecord(x.refusal) && oneOf(x.refusal.reason, ['missing-scale', 'incompatible-constraints'] as const) && texts(x.refusal.cites)));
+
 export function validateCase(c: FixtureCase): Problem[] {
-  const m = c.manifest, at = isRecord(m) && typeof m.caseId === 'string' ? m.caseId : 'fixture';
-  const e = closed(m, MANIFEST_KEYS, at);
-  if (e.length) return e;
+  const shape = shapeProblems(c);
+  if (shape.length) return shape;
+  const m = c.manifest, at = String(m.caseId);
+  const e: Problem[] = [];
   if (m.schema !== FIXTURE_SCHEMA) e.push(problem('schema', at));
   if (!matches(m.caseId, ID) || !isUint(m.version) || m.version < 1) e.push(problem('identity', at));
   if (m.version === 1 ? m.predecessor !== null : !matches(m.predecessor, HEX64)) e.push(problem('predecessor', at));

@@ -26,7 +26,7 @@ These roles are names in a document. The code checks that they differ. It cannot
 
 ## Outcomes
 
-`pass`, `fail`, `refusal`, `timeout`, `blocked`, `skipped` and `contaminated` are kept apart. The denominator is always every assigned task. A missing attempt, an extra attempt, a changed budget or pin, an unauthorized tool, a stale oracle or a leaked answer makes the run not comparable. The per-task outcomes are still kept.
+`pass`, `fail`, `refusal`, `timeout`, `blocked`, `skipped` and `contaminated` are kept apart. The denominator is always every assigned task. A missing attempt, an extra attempt, an edited split lock, a changed budget or pin, an unauthorized tool, a stale oracle or a leaked answer makes the run not comparable. The per-task outcomes are still kept.
 
 ## Relation to the product scorer
 
@@ -47,6 +47,7 @@ These roles are names in a document. The code checks that they differ. It cannot
 - No sealed or holdout task exists yet. A custodian outside this repository has to write them.
 - Duplicate detection compares text. It misses the same task reworded or translated.
 - Leak detection finds literal answers and encoded canaries. Answers under 12 characters are listed as unchecked and need a recorded manual check.
+- The leak check covers only the text the scorer was given. A prompt or corpus that does not match its digest is refused. A scoped file that was not supplied blocks qualification, but the code cannot tell whether a supplied file is the right one.
 - The research folder on Google Drive could not be read, so nothing here is taken from it.
 
 ## Undo

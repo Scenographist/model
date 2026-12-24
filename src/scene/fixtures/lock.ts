@@ -1,9 +1,11 @@
+import { frozen } from '../../evaluation/contracts/check.ts';
+
 /**
  * Digests of every frozen input and manifest, computed once and committed. They are
  * compared, never regenerated: no code in this repository writes this file.
  * To change a case, add a new version with acceptSuccessor() in registry.ts.
  */
-export const LOCK: Readonly<Record<string, { input: string; manifest: string }>> = Object.freeze({
+export const LOCK: Readonly<Record<string, { input: string; manifest: string }>> = frozen({
   'exhibition-plan-three-room': { input: '775e96226b1a0123773ccc7a9bfe55eed1f3b00f6aabab9e3bea98e7c70d78ce', manifest: '6cf978f0a6f77310e3dfcb8f938ac25547b9a9abf81d250686ce60e013979070' },
   'exhibition-plan-conflict': { input: '6751a651d3ea81cc64614d25a30db0a02f291d73cbd47c1ccc1ba82b8826e554', manifest: 'e0bcbeab52dcdc9219ac970ff1240720ec620de30e1f7f71e8779a50d91cb762' },
   'exhibition-plan-no-scale': { input: '3f2fb898ed57a00c9235c05d3739277256b39a5abf211c2849ac18e87c772481', manifest: 'b1e43c9a4e5774c5563321f61d738ae336431991c9f18559a3a54937235a3b0f' },
