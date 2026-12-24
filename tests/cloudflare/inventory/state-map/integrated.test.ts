@@ -32,11 +32,11 @@ for (const environment of ['production', 'preview'] as const) {
 
     const said: Record<string, JsonObject> = {};
     for (const [view, on, warnings] of [
-      ['metadata', 'db'], ['metadata', 'assets'], ['metadata', 'cache'], ['metadata', 'jobs'], ['schema', 'db'], ['namespace', 'api'], ['objectHeaders', 'assets'],
-      // Its queues do not name their producers, and it gives keys outside the prefix that was asked for. Both are said.
+      ['metadata', 'db'], ['metadata', 'assets'], ['metadata', 'cache'], ['metadata', 'jobs'], ['schema', 'db'], ['namespace', 'api'], ['objectHeaders', 'assets'], ['consumers', 'jobs'],
+      // It gives keys outside the prefix that was asked for.
       // The reviewed migrations are not given here.
       ['migrations', 'db', ['no-reference']],
-      ['consumers', 'jobs', ['producers-not-readable']], ['keyMetadata', 'cache', ['malformed-item']],
+      ['keyMetadata', 'cache', ['malformed-item']],
     ] as const) {
       const r = await w.ask(map, 'state.inspect', { target: w.ref(on), view });
       assert.deepEqual([r.status, r.warnings], [warnings ? 'partial' : 'ok', warnings ?? []], `${view} ${on}`);
@@ -49,8 +49,9 @@ for (const environment of ['production', 'preview'] as const) {
     assert.deepEqual(sent.map((s) => JSON.stringify(s)), [TEMPLATE_TEXTS['d1-schema'], '{"prefix":"media-","per_page":100}', TEMPLATE_TEXTS['d1-migration-table'], TEMPLATE_TEXTS['d1-migrations']]);
 
     const reference = (JSON.parse(readFileSync(REFERENCE, 'utf8')) as { environments: { tenant: string; environment: string; edges: [string, string, string][] }[] }).environments.find((e) => e.tenant === 'aurora' && e.environment === environment)!;
-    const [consumer] = said['consumers jobs']!['items'] as unknown as { deadLetterRef: string}[];
-    assert.ok(reference.edges.some(([from, kind, to]) => from === w.id('queue') && kind === 'dead-letter' && to === w.id('queue', 2)));
-    assert.equal(consumer!.deadLetterRef, w.ref('jobs-dlq'));
+    const linked = (kind: string, from: string, to: string): boolean => reference.edges.some((e) => e[0] === from && e[1] === kind && e[2] === to);
+    assert.ok(linked('dead-letter', w.id('queue'), w.id('queue', 2)) && linked('consumed-by', w.id('queue'), w.id('worker')) && linked('queue', w.id('worker'), w.id('queue')));
+    const jobs = said['consumers jobs'] as unknown as { items: { deadLetterRef: string; workerRef: string }[]; producers: { ref: string }[]; producersKnown: boolean };
+    assert.deepEqual([jobs.items.map((c) => [c.deadLetterRef, c.workerRef]), jobs.producers.map((x) => x.ref), jobs.producersKnown], [[[w.ref('jobs-dlq'), w.ref('api')]], [w.ref('api')], true]);
   });
 }
