@@ -1,0 +1,159 @@
+[
+ {
+  "name": "Two Workers are assigned. One is missing at the provider. A third, unassigned one leaves no trace.",
+  "tool": "inventory.list",
+  "request": {
+   "v": 1,
+   "requestId": "00000000-0000-4000-8000-0000000000aa",
+   "target": "ref_00606bd8c76e64ba47ea6f8b3430cb90804cb759",
+   "kind": "worker"
+  },
+  "result": {
+   "v": 1,
+   "requestId": "00000000-0000-4000-8000-0000000000aa",
+   "status": "ok",
+   "data": {
+    "items": [
+     {
+      "ref": "ref_779a0beca79cedc77459df9054634e39a310ba61",
+      "kind": "worker",
+      "nameAlias": "api",
+      "environment": "preview",
+      "revision": "877c958e2f450f47",
+      "observedAt": "2026-01-01T00:00:00.000Z",
+      "source": "fixture",
+      "relations": [],
+      "state": "undeclared",
+      "freshness": "current",
+      "drift": [],
+      "reasons": []
+     },
+     {
+      "ref": "ref_2a2b5d092821d2c72c33e5bcea2cdac3e65cbcde",
+      "kind": "worker",
+      "nameAlias": "gone",
+      "environment": "preview",
+      "observedAt": "2026-01-01T00:00:00.000Z",
+      "source": "fixture",
+      "relations": [],
+      "state": "absent",
+      "freshness": "current",
+      "drift": [],
+      "reasons": []
+     }
+    ]
+   },
+   "evidenceRefs": [
+    "ref_23920bc31159ac7c24094553e5bdb7add880daa0"
+   ],
+   "observedAt": "2026-01-01T00:00:00.000Z",
+   "warnings": []
+  }
+ },
+ {
+  "name": "Search answers from what was read.",
+  "tool": "inventory.search",
+  "request": {
+   "v": 1,
+   "requestId": "00000000-0000-4000-8000-0000000000aa",
+   "target": "ref_00606bd8c76e64ba47ea6f8b3430cb90804cb759",
+   "kind": "worker",
+   "aliasPrefix": "ap"
+  },
+  "result": {
+   "v": 1,
+   "requestId": "00000000-0000-4000-8000-0000000000aa",
+   "status": "ok",
+   "data": {
+    "items": [
+     {
+      "ref": "ref_779a0beca79cedc77459df9054634e39a310ba61",
+      "kind": "worker",
+      "nameAlias": "api",
+      "environment": "preview",
+      "revision": "877c958e2f450f47",
+      "observedAt": "2026-01-01T00:00:00.000Z",
+      "source": "fixture",
+      "relations": [],
+      "state": "undeclared",
+      "freshness": "current",
+      "drift": [],
+      "reasons": []
+     }
+    ]
+   },
+   "evidenceRefs": [
+    "ref_23920bc31159ac7c24094553e5bdb7add880daa0"
+   ],
+   "observedAt": "2026-01-01T00:00:00.000Z",
+   "warnings": []
+  }
+ },
+ {
+  "name": "One resource with its edges.",
+  "tool": "inventory.get",
+  "request": {
+   "v": 1,
+   "requestId": "00000000-0000-4000-8000-0000000000aa",
+   "target": "ref_779a0beca79cedc77459df9054634e39a310ba61"
+  },
+  "result": {
+   "v": 1,
+   "requestId": "00000000-0000-4000-8000-0000000000aa",
+   "status": "ok",
+   "data": {
+    "resource": {
+     "ref": "ref_779a0beca79cedc77459df9054634e39a310ba61",
+     "kind": "worker",
+     "nameAlias": "api",
+     "environment": "preview",
+     "revision": "877c958e2f450f47",
+     "observedAt": "2026-01-01T00:00:00.000Z",
+     "source": "fixture",
+     "relations": [],
+     "state": "undeclared",
+     "freshness": "current",
+     "drift": [],
+     "reasons": []
+    },
+    "edges": [
+     {
+      "kind": "owns",
+      "direction": "in",
+      "ref": "ref_50a9a382e68c17f388c36a8c4a480ef9dd150393",
+      "state": "assigned",
+      "source": "profile",
+      "confidence": "single-source"
+     }
+    ],
+    "moreEdges": false
+   },
+   "evidenceRefs": [
+    "ref_23920bc31159ac7c24094553e5bdb7add880daa0"
+   ],
+   "observedAt": "2026-01-01T00:00:00.000Z",
+   "warnings": []
+  }
+ },
+ {
+  "name": "An unknown ref and a ref of another project get this same refusal.",
+  "tool": "inventory.get",
+  "request": {
+   "v": 1,
+   "requestId": "00000000-0000-4000-8000-0000000000aa",
+   "target": "ref_0000000000000000000000000000000000000000"
+  },
+  "result": {
+   "v": 1,
+   "requestId": "00000000-0000-4000-8000-0000000000aa",
+   "status": "denied",
+   "evidenceRefs": [],
+   "observedAt": "2026-01-01T00:00:00.000Z",
+   "warnings": [],
+   "error": {
+    "code": "DENIED",
+    "retryable": false
+   }
+  }
+ }
+]

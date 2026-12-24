@@ -1,0 +1,174 @@
+# Resource graph (#85)
+
+The graph joins what the product declares with what was read, for one project
+in one environment. It answers `inventory.list`, `inventory.search` and
+`inventory.get`.
+
+Everything here is offline and synthetic. No part of it has talked to
+Cloudflare. The scope, policy, audit and transport behind it are test doubles,
+except in the tests on the real transport described below.
+
+## Use it
+
+Import from `src/cloudflare/inventory/graph/index.ts` only.
+
+| Export | For |
+| --- | --- |
+| `createInventory(options)` | The three tools for one trusted session |
+| `GraphSession` | What a session knows, and the frame around every call. Other tools share it |
+| `Reader`, `ReadContext`, `READERS` | Reading one kind of resource. Other issues add their own |
+| `collect(ports, reading)` | One read operation, page by page, with every check before the first call |
+| `buildGraph({scope, declaration, observations})` | The graph itself. Pure |
+| `traverse(graph, from, {direction, kinds, depth})` | A bounded walk |
+| `listOperations(source)` | The catalogue entries for a new kind |
+| `overTransport(options)` | This module's transport port on top of the bounded transport of #82 |
+| `ScopePort`, `PolicyPort`, `AuditPort`, `TransportPort` | What #75, #83, #84 and #82 must provide |
+
+| Tool | Input | Reads the provider |
+| --- | --- | --- |
+| `inventory.list` | `kind`, `parentRef?`, `page` with filters `state`, `nameAlias` | When the last read is older than five minutes and there is no cursor |
+| `inventory.search` | `kind`, `aliasPrefix`, `page` with filter `state` | Never. Warns when the last read was not whole |
+| `inventory.get` | the ref as `target` | Never |
+
+`target` for list and search is the project's own ref. This issue covers the
+kinds `account`, `zone` and `worker`.
+
+Every `call` takes an `AbortSignal` as its last argument. Once it aborts, no
+further call is made, and the answer is `unavailable` with `cancelled`.
+
+## Resources
+
+A resource is keyed by project, environment, account, zone, kind and provider
+identity. Names are never compared to decide who owns something. A product
+name is linked to an assigned resource when the assignment says so
+(`declaredAs`), or when the provider uses the name as the identity, as it does
+for Workers, Pages projects and R2 buckets.
+
+| State | Meaning |
+| --- | --- |
+| `matched` | Read, and every declared fact was seen and agrees |
+| `drifted` | Read, and a declared fact differs. `drift` names it |
+| `undeclared` | Read and assigned, but not in the product's configuration |
+| `absent` | A complete read did not contain it |
+| `inaccessible` | Not permitted, or now held by another account |
+| `unavailable` | The provider did not answer |
+| `unknown` | Not enough was seen to say |
+| `unassigned` | Declared by the product, with no assigned resource for it |
+
+Only a complete read can show that something is absent. A listing that stopped
+early, an item without a readable identity, a failure or a missing permission
+never does.
+
+A zone that a complete listing of its account lacks, and that gives no answer
+when it is read by itself, is not known to be ours any more. All that was seen
+of it is dropped, with its contents, and its reason is `ownership-unconfirmed`.
+
+`freshness` is `current`, `stale` or `never`. A failed refresh keeps the last
+answer, which then ages. `source` is `fixture` for anything read until a real
+transport exists, and `declared` for what was never read.
+
+## Edges
+
+| Edge | From | To |
+| --- | --- | --- |
+| `owns` | account, zone or resource | what it holds. From the assignment only |
+| `routesTo` | route or domain | Worker |
+| `binds` | Worker | database, bucket, namespace |
+| `produces`, `consumes` | Worker | queue |
+| `deploys` | deployment | version |
+| `dependsOn` | Pages project, queue | Worker, dead-letter queue |
+
+A resource that is gone has no edges left. One Worker has one binding of a name,
+so a later read that shows it bound to something else replaces the edge.
+
+Each has a state (`matched`, `drifted`, `undeclared`, `absent`, `unknown`,
+`assigned`), a source and a confidence. `confirmed` needs both the declaration
+and a read. An observed edge to something outside the scope is not reported. If
+it replaces a declared edge, that edge shows as `drifted`, and what it points to
+now is not named.
+
+A walk visits at most 200 nodes to a depth of at most 6. It enters a cycle once
+and reports `CYCLE`, `DEPTH` or `NODES` when it left something out.
+
+## What a caller cannot learn
+
+- An unknown ref, a ref of another project and an operation that is not enabled
+  give the same refusal. None causes a provider call.
+- Items that are not assigned are dropped before their other fields are looked
+  at. The answer is the same with 0 and with 500 of them.
+- Refs are keyed digests. Provider ids, account names and domains are not in
+  any answer. The audit record holds digests of the input.
+- A cursor is a random handle bound to the subject, authority, graph, query and
+  page size. It ends after five minutes, and when anything in its list changes.
+- Any change to the authority drops everything that was read. The graph is then
+  built again from the declaration and the new assignment.
+
+## Examples
+
+`contracts/cloudflare/inventory/graph/examples.json` has three successes and a
+refusal. A test compares them with what the tools answer. The refusal:
+
+```json
+{"v":1,"requestId":"00000000-0000-4000-8000-0000000000aa","status":"denied","evidenceRefs":[],"observedAt":"2026-01-01T00:00:00.000Z","warnings":[],"error":{"code":"DENIED","retryable":false}}
+```
+
+`contracts/cloudflare/inventory/graph/preview.json` is the preview environment
+of Scenographist with made-up identities:
+
+```text
+frontend --dependsOn--> scenographist-production (unassigned)
+api --binds-----> database, assets
+api --produces--> generation --dependsOn--> generation-dlq
+api --consumes--> generation
+```
+
+The first line is what the product configures at the pin:
+`cloudflare-pages/wrangler.toml` has no section for preview, so a preview
+frontend calls the production Worker.
+
+## Provider calls
+
+Each is an internal operation, such as `inventory.read-zone/default`. A profile
+must allow it as well as the tool that uses it.
+
+From Cloudflare's OpenAPI description 4.0.0, read on 2026-12-24. Its digest is
+in `sources.ts`.
+
+| Call | Why | Permission groups, any one |
+| --- | --- | --- |
+| `GET /accounts/{account_id}` | An assigned account answers under its own id | Account Settings Read |
+| `GET /zones?account.id=` | Assigned zones in an account | Zone Read |
+| `GET /zones/{zone_id}` | Whether a zone missing from the list moved | Zone Read, Zone Settings Read |
+| `GET /accounts/{account_id}/workers/scripts` | Workers. The provider does not page this | Workers Metadata Read-Only, Workers Scripts Read |
+
+`GET /accounts` is not used. Its description names no permission group, and it
+would list accounts that are not assigned.
+
+## On the bounded transport
+
+The bounded transport (#82) gives projected data only. The readers here need
+the provider's answer, because what may be kept depends on what is assigned.
+`overTransport` puts a memory around the broker's own wire. It holds the last
+answer of one request until the reader has it. Credentials, limits, retries and
+audit stay in the bounded transport. Only reads pass, and no agent gets this
+port. A 404 becomes "not there" here, since every path part is from an assigned
+resource.
+
+`support/integrated.ts` runs a tool on the real transport and the simulator of
+#74. Both are on other branches, so these tests are skipped until those are
+merged. `skipped 1` in the output of this branch is that.
+
+## Limits
+
+- The permission groups are candidates from the description. Nobody has checked
+  them against a real token.
+- `reviewed.v1.json` holds the records that the catalogue asks for. They take
+  effect when the pull request is reviewed and merged, and prove nothing before.
+- One request starts at most 60 reads. Projects with more missing zones than
+  that get a partial answer with `budget-spent`, and the next request starts with
+  what was not read.
+
+## Roll back
+
+Remove `src`, `tests` and `contracts` under `cloudflare/inventory/graph/` and
+this file. Nothing in `src/core` or the CLI uses them.
