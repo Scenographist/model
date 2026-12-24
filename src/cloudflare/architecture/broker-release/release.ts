@@ -85,7 +85,7 @@ function sameFiles(manifest: ReleaseManifest, files: Readonly<Record<string, str
 }
 
 /** What the package may import by itself. The provider client and the network are given to it by the host. */
-const MODULES: readonly string[] = ['node:crypto', 'node:util'];
+const MODULES: readonly string[] = ['node:async_hooks', 'node:crypto', 'node:util'];
 /** What may lie in the package without being reached. Everything else could run, or make something run. */
 const INERT = /(^|\/)(LICENSE|README)$|\.(json|md|txt)$/;
 export type ImportsOf = (text: string) => readonly (string | null)[];

@@ -14,6 +14,7 @@ the host (#72). **Nothing here can be installed, published or started for real.*
 | `installation.ts` | Install, upgrade and roll back |
 | `activation.ts` | The gate to a real provider |
 | `ledger.ts` | Lets the ledger of #84 keep the audit trail |
+| `policed.ts` | Puts the policy engine (#83) and its ledger (#84) in front of a deployment |
 
 ## Where the boundary is
 
@@ -165,15 +166,32 @@ and one audit record.
 |---|---|---|
 | #102 at `664c820` | Its suite, on the broker composed here, in all six profiles | 348 tested, 0 failed, 116 that do not apply, 6 blocked: two planners (#89), and four permissions that are proposals |
 | #94 at `5bacdd4` | A tool call through its gateway, in two pages, then after an upgrade | Passes. The upgrade ends the session |
-| #84 at `ca0a515` | `ledgerAudit` with its real `Ledger`, in a separate checkout | Reads and refusals are recorded, and a broken journal stops every call |
+| #75, #83 and #84 at `fb20b55` | `policed`, with their real authority, engine and ledger over the simulator | See below. Also `ledgerAudit` alone, for reads and refusals |
 
-The ledger has no word for a partial answer. It is kept as `succeeded` with the reason
-`OTHER`.
+## With policy and ledger
 
-#84 is not merged here: its policy fixtures (#83) do not fit the current
-catalogue rules yet. A stand-in is used in the tests. Until that is done, a
-write through `ledgerAudit` is refused before it is sent, because only the
-policy engine can reserve one.
+`policed({ … })` returns the ports for `new Deployment` and, with `over(deployment)`,
+the way in for an adapter. One call is then one action of the ledger's
+`AuditedPolicy`: decided, recorded and, for a write, reserved before the broker runs.
+
+- Calls that go around it get no scope, credential or claim. They are refused, in the same ledger.
+- The secret stays inside `use` of #75 while the call runs, and is opened again before
+  each request. A stop or a revocation between two requests ends the call. An answer that
+  repeats the secret is withheld.
+- The caller cannot name a plan. The host finds the approved one with `approvalOf`.
+- A write whose answer is lost is read back at once. While its outcome is unknown the
+  package stays in place. `settle(session, auditId)` reads again and releases it.
+- If the readback finds that the write took effect, or if a request is repeated, the
+  answer is gone. The result is `unknown` with the warning `applied`, and for a repeat
+  `duplicate` with the first record in `evidenceRefs`. `applied` means that it is done:
+  nobody has to send it again.
+
+The caller gets the audit id of the ledger. A partial answer is kept there as
+`succeeded`: the ledger has no word for it. `ledgerAudit` adds the reason `OTHER`.
+
+The host still has to bring the plan store (#89), the read of a target's state for the
+engine, and a journal on a disk. The tests use invented plans, approvers and keys, and
+a journal in memory.
 
 Cost, seen once on the development container: 0.6 ms to start a deployment, 0.3 ms for a
 cached call. This says nothing about a real provider.

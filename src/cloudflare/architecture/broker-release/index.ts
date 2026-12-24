@@ -4,4 +4,5 @@ export { checkUrl, type Compiled, type HttpPort, type HttpRequest, NOWHERE, ORIG
 export { type Configuration, Installation, type Receipt, type Running } from './installation.ts';
 export { buildGraph, describeRelease, hasGraph, type ImportsOf, isCatalogOf, isVerified, type Pin, RELEASE_SCHEMA, type ReleaseManifest, type ReleaseMeta, type VerifiedRelease, verifyGraph, verifyRelease } from './release.ts';
 export { type LedgerPort, ledgerAudit } from './ledger.ts';
+export { type AuditedPort, type Policed, policed, type PolicedAction, type PolicedContext, type PolicedOptions } from './policed.ts';
 export { activationOf, fixedWire, type SdkClient, type SdkOptions, sdkWire } from './wires.ts';

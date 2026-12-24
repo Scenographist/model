@@ -148,7 +148,7 @@ test('a package is what its published digest says, or it is nothing', () => {
 
 test('the package holds only what the broker needs, and no way to the network', () => {
   const { files, modules } = buildGraph('src/cloudflare/architecture/broker-release/index.ts', (f) => readFileSync(f, 'utf8'), importsOf);
-  assert.deepEqual(modules, ['node:crypto', 'node:util']);
+  assert.deepEqual(modules, ['node:async_hooks', 'node:crypto', 'node:util']);
   assert.ok(files.every((f) => /^src\/(core|cloudflare\/architecture)\//.test(f)), files.join('\n'));
   assert.ok(!files.some((f) => /simulator|scan\.ts|fake\.ts|generate\.ts|load\.ts/.test(f)));
   assert.throws(() => buildGraph('src/cloudflare/x.ts', () => "import '../product/pin.ts';", importsOf), /BUILD_GRAPH/);
