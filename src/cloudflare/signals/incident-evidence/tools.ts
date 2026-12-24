@@ -2,16 +2,17 @@
 import { isoTime, type Clock } from '../../../core/clock.ts';
 import { CODE, inputSchema, int, list, object, oneOf, outputSchema, REF, STATUS_OF, UTC, type BrokerPort, type ErrorCode, type Operation, type Result, type TrustedSession } from '../../mcp/server/contract.ts';
 import { EVENT_CODES, EVENT_KINDS } from './events.ts';
-import { investigate, MAX_CAUSES, MAX_SIGNALS, type Facts, type Window } from './investigate.ts';
+import { COMPONENTS, PAIR_REASONS, type Facts, type Window } from './facts.ts';
+import { investigate, MOST } from './investigate.ts';
 import { TEMPLATE_IDS, type LogQuery, type TemplateId } from './logs.ts';
 
-const BASIS = oneOf('field', 'text'), REFS = list(REF, 20);
+const BASIS = oneOf('field', 'text'), REFS = list(REF, MOST.refs);
 export const HEALTH_DATA = object({
-  componentStates: list(object({ component: oneOf('frontend', 'worker', 'database', 'queue'), resourceRef: REF, state: oneOf('healthy', 'degraded', 'unknown'), reason: CODE }), 50),
-  signals: list(object({ ref: REF, level: { const: 'observed' }, code: CODE, resourceRef: REF, from: UTC, to: UTC, count: int(0, 9_007_199_254_740_991), basis: BASIS }), MAX_SIGNALS),
-  releasePair: object({ state: oneOf('compatible', 'incompatible', 'unknown'), reasons: list(CODE, 20), frontendRef: REF, apiRef: REF }, ['frontendRef', 'apiRef']),
-  possibleCauses: list(object({ ref: REF, code: oneOf('release', 'release-pair', 'configuration', 'queue-delay', 'database', 'unknown'), rank: int(1, 100), level: oneOf('correlation', 'hypothesis', 'verified'), changeRef: REF, order: oneOf('before', 'uncertain', 'none'), supporting: REFS, contrary: REFS, alongside: REFS, reviewRef: REF }, ['changeRef', 'reviewRef']), MAX_CAUSES + 1),
-  missingEvidence: list(CODE, 30),
+  componentStates: list(object({ component: oneOf(...COMPONENTS), resourceRef: REF, state: oneOf('healthy', 'degraded', 'unknown'), reason: CODE }), MOST.parts),
+  signals: list(object({ ref: REF, level: { const: 'observed' }, code: CODE, resourceRef: REF, from: UTC, to: UTC, count: int(0, 9_007_199_254_740_991), basis: BASIS }), MOST.signals),
+  releasePair: object({ state: oneOf('compatible', 'incompatible', 'unknown'), reasons: list(oneOf(...PAIR_REASONS), 20), frontendRef: REF, apiRef: REF }, ['frontendRef', 'apiRef']),
+  possibleCauses: list(object({ ref: REF, effectRef: REF, code: oneOf('release', 'release-pair', 'configuration', 'queue-delay', 'database', 'unknown'), rank: int(1, 100), level: oneOf('correlation', 'hypothesis', 'verified'), changeRef: REF, order: oneOf('before', 'uncertain', 'none'), supporting: REFS, contrary: REFS, alongside: REFS, reviewRef: REF }, ['changeRef', 'reviewRef']), MOST.effects * (MOST.causes + 1)),
+  missingEvidence: list(CODE, 40),
 });
 export const LOGS_DATA = object({ items: list(object({ ref: REF, kind: oneOf(...EVENT_KINDS), code: oneOf(...EVENT_CODES), at: UTC, resourceRef: REF, basis: BASIS, versionRef: REF, correlationRef: REF }, ['versionRef', 'correlationRef']), 100) });
 export const HEALTH_OPERATION: Operation = { name: 'health.inspect', discriminator: null, variants: [{
@@ -47,10 +48,10 @@ export function incidentBroker(d: { facts: FactsPort; logs: LogQuery; /** The pr
     if (tool === 'health.inspect') {
       const facts = await d.facts.facts(session, String(input['releaseRef']), window, signal);
       if (!facts) return no('DENIED');
-      const r = investigate({ ...facts, events: { state: 'not-permitted' } }, window, d.clock.now()), few = (x: readonly string[]): string[] => x.slice(0, 20);
+      const r = investigate({ ...facts, events: { state: 'not-permitted' } }, window, d.clock.now()), few = (x: readonly string[]): string[] => x.slice(0, MOST.refs), { state, reasons, frontendRef, apiRef } = r.releasePair;
       return yes({
-        componentStates: r.componentStates.slice(0, 50), signals: r.signals.map((s) => ({ ...s, from: iso(s.from), to: iso(s.to) })),
-        releasePair: drop({ ...r.releasePair, reasons: few(r.releasePair.reasons) }), possibleCauses: r.possibleCauses.map((c) => drop({ ...c, supporting: few(c.supporting), contrary: few(c.contrary), alongside: few(c.alongside) })), missingEvidence: r.missingEvidence.slice(0, 30),
+        componentStates: r.componentStates, signals: r.signals.map((s) => ({ ...s, from: iso(s.from), to: iso(s.to) })),
+        releasePair: drop({ state, reasons, frontendRef, apiRef }), possibleCauses: r.possibleCauses.map((c) => drop({ ...c, supporting: few(c.supporting), contrary: few(c.contrary), alongside: few(c.alongside) })), missingEvidence: r.missingEvidence.slice(0, 40),
       }, r.notes, r.missingEvidence.some((m) => !NORMAL.has(m)) || r.componentStates.some((s) => s.state === 'unknown'), r.signals.map((s) => s.ref));
     }
     if (tool === 'logs.query') {

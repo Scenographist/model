@@ -19,6 +19,7 @@ export interface EvidenceEvent {
   readonly code: string;
   /** Time at the source, in milliseconds. */
   readonly at: number;
+  /** The Worker that logged it, also for a database error. */
   readonly resourceRef: string;
   /** `text`: read from a message, which anybody who can make the program log can write. */
   readonly basis: 'field' | 'text';

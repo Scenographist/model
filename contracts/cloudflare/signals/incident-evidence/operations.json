@@ -177,7 +177,7 @@
                       },
                       "signals": {
                         "type": "array",
-                        "maxItems": 100,
+                        "maxItems": 50,
                         "items": {
                           "type": "object",
                           "additionalProperties": false,
@@ -253,9 +253,24 @@
                             "type": "array",
                             "maxItems": 20,
                             "items": {
-                              "type": "string",
-                              "maxLength": 48,
-                              "pattern": "^[a-z][a-z0-9-]*$"
+                              "enum": [
+                                "contracts-match",
+                                "attribution-unknown",
+                                "api-contract-mismatch",
+                                "capability-contract-mismatch",
+                                "revisions-differ",
+                                "mixed-traffic",
+                                "stale-frontend",
+                                "frontend-not-observed",
+                                "api-not-observed",
+                                "service-binding-absent",
+                                "service-binding-other-worker",
+                                "service-binding-unknown",
+                                "build-history-unknown",
+                                "build-does-not-prove-deployment",
+                                "pair-not-observed",
+                                "other"
+                              ]
                             }
                           },
                           "frontendRef": {
@@ -272,7 +287,7 @@
                       },
                       "possibleCauses": {
                         "type": "array",
-                        "maxItems": 41,
+                        "maxItems": 27,
                         "items": {
                           "type": "object",
                           "additionalProperties": false,
@@ -280,6 +295,7 @@
                             "alongside",
                             "code",
                             "contrary",
+                            "effectRef",
                             "level",
                             "order",
                             "rank",
@@ -288,6 +304,11 @@
                           ],
                           "properties": {
                             "ref": {
+                              "type": "string",
+                              "maxLength": 68,
+                              "pattern": "^ref_[A-Za-z0-9_-]{16,64}$"
+                            },
+                            "effectRef": {
                               "type": "string",
                               "maxLength": 68,
                               "pattern": "^ref_[A-Za-z0-9_-]{16,64}$"
@@ -328,7 +349,7 @@
                             },
                             "supporting": {
                               "type": "array",
-                              "maxItems": 20,
+                              "maxItems": 5,
                               "items": {
                                 "type": "string",
                                 "maxLength": 68,
@@ -337,7 +358,7 @@
                             },
                             "contrary": {
                               "type": "array",
-                              "maxItems": 20,
+                              "maxItems": 5,
                               "items": {
                                 "type": "string",
                                 "maxLength": 68,
@@ -346,7 +367,7 @@
                             },
                             "alongside": {
                               "type": "array",
-                              "maxItems": 20,
+                              "maxItems": 5,
                               "items": {
                                 "type": "string",
                                 "maxLength": 68,
@@ -363,7 +384,7 @@
                       },
                       "missingEvidence": {
                         "type": "array",
-                        "maxItems": 30,
+                        "maxItems": 40,
                         "items": {
                           "type": "string",
                           "maxLength": 48,
@@ -483,7 +504,7 @@
                       },
                       "signals": {
                         "type": "array",
-                        "maxItems": 100,
+                        "maxItems": 50,
                         "items": {
                           "type": "object",
                           "additionalProperties": false,
@@ -559,9 +580,24 @@
                             "type": "array",
                             "maxItems": 20,
                             "items": {
-                              "type": "string",
-                              "maxLength": 48,
-                              "pattern": "^[a-z][a-z0-9-]*$"
+                              "enum": [
+                                "contracts-match",
+                                "attribution-unknown",
+                                "api-contract-mismatch",
+                                "capability-contract-mismatch",
+                                "revisions-differ",
+                                "mixed-traffic",
+                                "stale-frontend",
+                                "frontend-not-observed",
+                                "api-not-observed",
+                                "service-binding-absent",
+                                "service-binding-other-worker",
+                                "service-binding-unknown",
+                                "build-history-unknown",
+                                "build-does-not-prove-deployment",
+                                "pair-not-observed",
+                                "other"
+                              ]
                             }
                           },
                           "frontendRef": {
@@ -578,7 +614,7 @@
                       },
                       "possibleCauses": {
                         "type": "array",
-                        "maxItems": 41,
+                        "maxItems": 27,
                         "items": {
                           "type": "object",
                           "additionalProperties": false,
@@ -586,6 +622,7 @@
                             "alongside",
                             "code",
                             "contrary",
+                            "effectRef",
                             "level",
                             "order",
                             "rank",
@@ -594,6 +631,11 @@
                           ],
                           "properties": {
                             "ref": {
+                              "type": "string",
+                              "maxLength": 68,
+                              "pattern": "^ref_[A-Za-z0-9_-]{16,64}$"
+                            },
+                            "effectRef": {
                               "type": "string",
                               "maxLength": 68,
                               "pattern": "^ref_[A-Za-z0-9_-]{16,64}$"
@@ -634,7 +676,7 @@
                             },
                             "supporting": {
                               "type": "array",
-                              "maxItems": 20,
+                              "maxItems": 5,
                               "items": {
                                 "type": "string",
                                 "maxLength": 68,
@@ -643,7 +685,7 @@
                             },
                             "contrary": {
                               "type": "array",
-                              "maxItems": 20,
+                              "maxItems": 5,
                               "items": {
                                 "type": "string",
                                 "maxLength": 68,
@@ -652,7 +694,7 @@
                             },
                             "alongside": {
                               "type": "array",
-                              "maxItems": 20,
+                              "maxItems": 5,
                               "items": {
                                 "type": "string",
                                 "maxLength": 68,
@@ -669,7 +711,7 @@
                       },
                       "missingEvidence": {
                         "type": "array",
-                        "maxItems": 30,
+                        "maxItems": 40,
                         "items": {
                           "type": "string",
                           "maxLength": 48,

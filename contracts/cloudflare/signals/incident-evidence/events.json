@@ -45,6 +45,7 @@
   "mostEvents": 10000,
   "rules": {
     "minRequests": 100,
+    "minErrors": 5,
     "badRate": 100,
     "ratio": 2,
     "backlog": 1000,

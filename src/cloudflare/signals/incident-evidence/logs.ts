@@ -29,8 +29,8 @@ export interface QueryBody { readonly queryId: string; readonly timeframe: { rea
 
 export interface Grant { readonly approvalRef: string; readonly project: string; readonly environment: string; /** The credential can only do this one read. */ readonly isolated: true; readonly expiresAt: number }
 export interface TelemetryPort {
-  /** The provider's name of a Worker that this project owns, or null. */
-  service(project: string, resourceRef: string): string | null;
+  /** The provider's name of a Worker of this project in this environment, or null. */
+  service(project: string, environment: string, resourceRef: string): string | null;
   /** Sends one reviewed body. The answer is `result` of the provider and is not trusted. */
   query(body: QueryBody, signal: AbortSignal): Promise<{ readonly ok: true; readonly result: unknown } | { readonly ok: false; readonly code: 'THROTTLED' | 'TIMEOUT' | 'PROVIDER' }>;
 }
@@ -39,6 +39,10 @@ export type LogAnswer = { readonly ok: true; readonly events: readonly EvidenceE
 
 export const MAX_PAGES = 10;
 const MAX_TRACES = 2_048;
+/** Logs this fresh may not have arrived yet. */
+export const LOG_DELAY_MS = 5 * 60_000;
+const usable = (v: unknown): v is string => typeof v === 'string' && v.length > 0 && v.length <= 200;
+interface TraceSource { readonly key: '$metadata.traceId' | '$metadata.requestId'; readonly raw: string }
 export class LogQuery {
   readonly #port: TelemetryPort;
   readonly #grant: Grant | null;
@@ -46,7 +50,7 @@ export class LogQuery {
   readonly #handles: Handles;
   readonly #cursors: CursorStore;
   /** Which provider trace a handle stands for. Only traces that were shown can be asked for. */
-  readonly #traces = new Map<string, string>();
+  readonly #traces = new Map<string, TraceSource>();
   constructor(d: { port: TelemetryPort; grant: Grant | null; clock: Clock; handles: Handles; newId: () => string }) {
     this.#port = d.port; this.#grant = d.grant; this.#clock = d.clock; this.#handles = d.handles; this.#cursors = new CursorStore(d.clock, () => `cur_${d.newId()}`);
   }
@@ -54,15 +58,15 @@ export class LogQuery {
     const no = (code: ErrorCode, note: string): LogAnswer => ({ ok: false, code, note }), g = this.#grant, now = this.#clock.now(), t = TEMPLATES[r.templateId];
     if (!g || g.project !== r.project || g.environment !== r.environment || g.expiresAt <= now || g.isolated !== true || !/^ref_/.test(g.approvalRef)) return no('UNAVAILABLE', 'telemetry-not-granted');
     if (t.needsCorrelation !== (r.correlationRef !== undefined)) return no('INVALID', t.needsCorrelation ? 'correlation-needed' : 'correlation-not-used');
-    const service = this.#port.service(r.project, r.resourceRef);
-    if (service === null) return no('DENIED', 'not-available');
+    const service = this.#port.service(r.project, r.environment, r.resourceRef);
+    if (typeof service !== 'string' || !service) return no('DENIED', 'not-available');
     const trace = r.correlationRef === undefined ? null : this.#traces.get(r.correlationRef);
     if (trace === undefined) return no('STALE', 'correlation-expired');
     const scope = { subject: r.project, epoch: g.approvalRef, query: digestJson([r.environment, r.resourceRef, r.window, r.templateId, r.correlationRef ?? null, r.limit]) };
     const held = r.cursor === undefined ? null : this.#cursors.redeem(scope, r.cursor);
     if (r.cursor !== undefined && held === null) return no('STALE', 'cursor-expired');
     const { offset, page } = held === null ? { offset: undefined, page: 1 } : JSON.parse(held) as { offset: string; page: number };
-    const extra: Filter[] = [{ key: '$metadata.service', operation: 'eq', type: 'string', value: service }, ...(trace === null ? [] : [{ key: '$metadata.traceId', operation: 'eq', type: 'string', value: trace } as const])];
+    const extra: Filter[] = [{ key: '$metadata.service', operation: 'eq', type: 'string', value: service }, ...(trace === null ? [] : [{ key: trace.key, operation: 'eq', type: 'string', value: trace.raw } as const])];
     const a = await this.#port.query({ queryId: `sceno-${t.id}`, timeframe: r.window, view: 'events', limit: r.limit, ...(offset === undefined ? {} : { offset, offsetDirection: 'next' }), parameters: { datasets: ['cloudflare-workers'], filterCombination: 'and', filters: [...extra, ...t.filters] } }, signal);
     if (!a.ok) return no(a.code, 'telemetry-failed');
     const box = isPlainObject(a.result) ? a.result['events'] : null, rows = isPlainObject(box) ? box['events'] : null;
@@ -74,9 +78,9 @@ export class LogQuery {
     for (const row of use) {
       const events = fromLogRow(row, { project: r.project, service, resourceRef: r.resourceRef, handles: this.#handles });
       if (!events) { notes.add('rows-dropped'); continue; }
-      const meta = (row as { $metadata: { traceId?: unknown; requestId?: unknown } }).$metadata, raw = typeof meta.traceId === 'string' && meta.traceId ? meta.traceId : meta.requestId;
+      const meta = (row as { $metadata: { traceId?: unknown; requestId?: unknown } }).$metadata, source: TraceSource = usable(meta.traceId) ? { key: '$metadata.traceId', raw: meta.traceId } : { key: '$metadata.requestId', raw: String(meta.requestId) };
       const fit = events.filter((e) => t.kinds.includes(e.kind) && (r.correlationRef === undefined || e.correlationRef === r.correlationRef));
-      for (const e of fit) if (e.correlationRef) this.#remember(e.correlationRef, raw as string);
+      for (const e of fit) if (e.correlationRef) this.#remember(e.correlationRef, source);
       if (!fit.length) notes.add('rows-dropped');
       // One row can hold three kinds, so the page still ends at its limit.
       found.push(...fit);
@@ -84,13 +88,17 @@ export class LogQuery {
     const line = timeline(found, r.window, now), last = use.at(-1), id = isPlainObject(last) && isPlainObject(last['$metadata']) ? last['$metadata']['id'] : null;
     for (const n of line.notes) notes.add(n);
     let next: string | null = null;
+    // The provider may know of more rows than it gave.
+    const count = isPlainObject(box) ? box['count'] : null;
+    if (rows.length < r.limit && page === 1 && typeof count === 'number' && count > rows.length) notes.add('rows-missing');
+    if (r.window.to > now - LOG_DELAY_MS) notes.add('logs-may-be-late');
     if (rows.length >= r.limit) {
       if (page >= MAX_PAGES) notes.add('page-limit');
       else if (typeof id !== 'string' || !id || id.length > 200 || id === offset) notes.add('cannot-continue');
       else next = this.#cursors.issue(scope, JSON.stringify({ offset: id, page: page + 1 }));
     }
     if (line.events.length > r.limit) notes.add('rows-cut');
-    return { ok: true, events: line.events.slice(0, r.limit), next, notes: [...notes].sort(), partial: ['rows-dropped', 'rows-cut', 'page-limit', 'cannot-continue', 'conflicting-events', 'events-from-the-future'].some((n) => notes.has(n)) };
+    return { ok: true, events: line.events.slice(0, r.limit), next, notes: [...notes].sort(), partial: ['rows-dropped', 'rows-missing', 'logs-may-be-late', 'rows-cut', 'page-limit', 'cannot-continue', 'conflicting-events', 'events-from-the-future'].some((n) => notes.has(n)) };
   }
-  #remember(ref: string, raw: string): void { this.#traces.delete(ref); this.#traces.set(ref, raw); if (this.#traces.size > MAX_TRACES) this.#traces.delete(this.#traces.keys().next().value!); }
+  #remember(ref: string, source: TraceSource): void { this.#traces.delete(ref); this.#traces.set(ref, source); if (this.#traces.size > MAX_TRACES) this.#traces.delete(this.#traces.keys().next().value!); }
 }

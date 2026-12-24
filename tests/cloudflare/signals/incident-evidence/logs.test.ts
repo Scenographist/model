@@ -9,7 +9,7 @@ import { FixtureAudit, FixturePolicy } from '../../../../src/cloudflare/mcp/serv
 import { Gateway } from '../../../../src/cloudflare/mcp/server/gateway.ts';
 import { compileRegistry } from '../../../../src/cloudflare/mcp/server/registry.ts';
 import { classifyD1, fromLogRow, handles, join, timeline, type EvidenceEvent } from '../../../../src/cloudflare/signals/incident-evidence/events.ts';
-import { at, event, facts, grant, HANDLES, incidentWorld, MINUTE, NOW, REFS, refOf, row, SERVICE, START, WINDOW } from '../../../../src/cloudflare/signals/incident-evidence/fixtures.ts';
+import { at, buckets, deployment, event, facts, grant, HANDLES, incidentWorld, MINUTE, read, NOW, REFS, refOf, row, SERVICE, START, WINDOW } from '../../../../src/cloudflare/signals/incident-evidence/fixtures.ts';
 import { TEMPLATES, type LogAnswer, type LogRequest } from '../../../../src/cloudflare/signals/incident-evidence/logs.ts';
 import { contractFiles, window } from '../../../../src/cloudflare/signals/incident-evidence/publish.ts';
 import { HEALTH_OPERATION, LOGS_OPERATION, operations } from '../../../../src/cloudflare/signals/incident-evidence/tools.ts';
@@ -79,6 +79,24 @@ test('one reviewed body goes out, and rows are checked again', async () => {
   assert.ok(b.events.every((e) => e.correlationRef === ref));
 });
 
+test('a handle is followed by the field it came from, and an answer that may be short says so', async () => {
+  const w = incidentWorld({ grant: grant() }), plain = row(1, 10, { outcome: 'exception' });
+  w.telemetry.rows = [{ ...plain, $metadata: { ...(plain['$metadata'] as object), requestId: 'r-9' } }];
+  const ref = ok(await w.logs.query(ask(), NEVER)).events[0]!.correlationRef!;
+  assert.equal(ok(await w.logs.query(ask({ templateId: 'by-correlation', correlationRef: ref }), NEVER)).events.length, 1);
+  assert.deepEqual(w.telemetry.sent.at(-1)!.parameters.filters.at(-1), { key: '$metadata.requestId', operation: 'eq', type: 'string', value: 'r-9' });
+  w.telemetry.override = () => ({ ok: true, result: { events: { events: [], count: 5_000 } } });
+  const short = ok(await w.logs.query(ask(), NEVER));
+  assert.deepEqual([short.notes, short.partial], [['rows-missing'], true]);
+  w.telemetry.override = null; w.telemetry.rows = [];
+  const fresh = ok(await w.logs.query(ask({ window: { from: START, to: NOW } }), NEVER));
+  assert.deepEqual([fresh.notes, fresh.partial], [['logs-may-be-late'], true]);
+  const live = incidentWorld({ grant: { ...grant(), environment: 'production' } });
+  assert.equal(no(await live.logs.query(ask({ environment: 'production' }), NEVER)), 'DENIED not-available', 'the port decides by project and environment');
+  w.telemetry.service = () => undefined as never;
+  assert.equal(no(await w.logs.query(ask(), NEVER)), 'DENIED not-available');
+});
+
 test('pages continue only for the same question, and stop after ten', async () => {
   const w = incidentWorld({ grant: grant() }), rows = Array.from({ length: 30 }, (_, i) => row(i, 10, { outcome: 'exception' }));
   w.telemetry.rows = rows;
@@ -119,6 +137,17 @@ test('through the server: health for a read-only session, and logs only where th
   assert.equal(plain.telemetry.sent.length, 0);
   assert.equal((await plain.call('health_inspect', { releaseRef: refOf('someone else') })).error?.code, 'DENIED');
   assert.equal((await plain.call('health_inspect', { releaseRef: REFS.release, target: REFS.gallery })).error?.code, 'DENIED');
+  // The longest answer there can be still fits: many parts, rises, versions and changes.
+  const many = Array.from({ length: 60 }, (_, i) => refOf(`worker ${i}`)), one = buckets({ errors: (m) => (m % 20 === 15 ? 500 : 5) }).filter((b) => b.resourceRef === REFS.worker);
+  plain.held.facts = facts({
+    resources: many.map((ref) => ({ ref, component: 'worker' as const })), buckets: read(many.flatMap((resourceRef, i) => one.map((b) => ({ ...b, resourceRef, ...(i > 2 && i < 40 ? { errors: 0 } : {}) })))),
+    changes: read(Array.from({ length: 200 }, (_, i) => deployment(i % 100, { ref: refOf(`change ${i}`), resourceRef: many[i % 3]!, versionRef: refOf(`v${i}`) }))),
+  });
+  const big = await plain.call('health_inspect', { releaseRef: REFS.release }), data = big.data as { componentStates: { resourceRef: string }[]; missingEvidence: string[]; signals: { ref: string }[]; possibleCauses: { effectRef: string }[] };
+  assert.ok(data.componentStates.some((p) => p.resourceRef === many[59]), 'what fails is not cut');
+  assert.ok(data.possibleCauses.every((c) => data.signals.some((x) => x.ref === c.effectRef)), 'nor what a cause points at');
+  assert.deepEqual([big.status, data.componentStates.length, ['parts-cut', 'signals-cut', 'effects-cut', 'causes-cut'].every((m) => data.missingEvidence.includes(m))], ['partial', 50, true]);
+  assert.ok(Buffer.byteLength(JSON.stringify(big)) < 60_000);
   const other: TrustedSession = { subject: 'agent-gallery', project: 'gallery', environment: 'development', policyRevision: 'r1', credentialGeneration: 0, expiresAt: NOW }, before = plain.asked.length;
   assert.equal((await plain.broker.call({ tool: 'health.inspect', input: { v: 1, requestId: 'x', target: REFS.stage, releaseRef: REFS.release, window } }, other, NEVER)).error?.code, 'DENIED', 'the broker checks the target itself');
   assert.equal(plain.asked.length, before);

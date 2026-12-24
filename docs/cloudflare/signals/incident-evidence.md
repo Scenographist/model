@@ -16,6 +16,9 @@ A release at 12:58, a queue delay from 13:00 and errors from 13:10:
 | The queue delay, 10 minutes before | `correlation`, rank 1 |
 | Something else | `unknown`, last |
 
+`effectRef` names the errors that a cause might explain. Each rise has its own
+list, at most three.
+
 Both candidates have rank 1 and name each other in `alongside`. The note
 `causes-not-separable` says that the evidence does not decide. The full answer
 is in `contracts/cloudflare/signals/incident-evidence/examples.json`.
@@ -32,25 +35,34 @@ is in `contracts/cloudflare/signals/incident-evidence/examples.json`.
 | --- | --- |
 | `observed` | A count from a named source |
 | `correlation` | Not after the first errors. Nothing more is known |
-| `hypothesis` | Clearly before the errors, nothing against it, and a link: only the new version fails while the old one gets traffic too, or the contracts of frontend and API differ |
-| `verified` | A person's review names this cause, and the evidence does not contradict it |
+| `hypothesis` | Clearly before the errors, nothing against it, and a link: in the same periods the new version fails at least twice as often as the old one, or the contracts of frontend and API differ |
+| `verified` | A person's review names this cause of these errors, and the evidence does not contradict it. A review of another incident does not count |
 
 The code never gives `verified` by itself.
 
-**Time order.** A change that is clearly later than the first errors is ruled
-out. "Clearly" includes how far each clock may be off. If nobody knows that,
-the order is `uncertain`.
+**When errors start.** Errors count from five on and from 1 in 100. Periods
+with little traffic are joined until there are 100 requests. It is a rise when
+errors are at least twice as frequent as before. A rise after a gap may have
+started in the gap. Without a rise, the start is unknown (`start-not-seen`).
 
-**Before and after.** Errors count as risen when they are at least 1 in 100 and
-at least twice as frequent as before, with 100 requests or more on both sides.
-If they did not rise after a change, that is evidence against it.
+**Time order.** A change that is clearly later than the start is ruled out.
+"Clearly" includes how far each clock may be off. If nobody knows that, the
+order is `uncertain`.
+
+**Evidence against a change.** The same errors came before it, they ended while
+the change stayed, or the old version failed alike.
 
 ## Missing data
 
-`missingEvidence` lists what is absent, late, cut or contradictory. A part with
-a gap in its metrics is `unknown`, never `healthy`. The same is true with little
-traffic. Database errors are visible only in logs, so without them the database
-is `unknown` and the answer `partial`.
+`missingEvidence` lists what is absent, late, cut, unreadable or contradictory. A part
+with a gap in its metrics is `unknown` or `degraded`, never `healthy`. The same
+is true with little traffic. Failing parts come first when the list is cut.
+
+Database errors are visible only in logs. A log row names the Worker, so
+`uses` says which database it has. With several databases it is not known
+which one failed. The absence of such errors does not prove a healthy database.
+
+Of two contradictory records, neither is used.
 
 ## Logs
 
@@ -62,6 +74,10 @@ call. No other credential is tried.
 A caller chooses one of four templates and cannot write a filter. A page has at
 most 100 rows and a query 10 pages. The rows are checked again here, because it
 is not verified how the provider applies the filters.
+
+Logs of the last five minutes may still be missing (`logs-may-be-late`). If the
+provider counts more rows than it gave, the answer says `rows-missing`. That
+reading of `count` is an assumption.
 
 | From a row | Comes out |
 | --- | --- |

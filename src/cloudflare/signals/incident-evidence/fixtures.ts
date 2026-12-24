@@ -6,7 +6,7 @@ import { ManualClock, type Clock } from '../../../core/clock.ts';
 import { digestJson } from '../../../core/digest.ts';
 import type { TrustedSession } from '../../mcp/server/contract.ts';
 import { handles, type EvidenceEvent, type EventKind } from './events.ts';
-import type { Bucket, Change, Facts, ReleasePair, Window } from './investigate.ts';
+import type { Bucket, Change, Facts, ReleasePair, Window } from './facts.ts';
 import { LogQuery, type Grant, type QueryBody, type TelemetryPort } from './logs.ts';
 import { incidentBroker, type FactsPort } from './tools.ts';
 
@@ -16,8 +16,8 @@ export const NOW = START + 180 * MINUTE;
 export const at = (minutes: number): number => START + minutes * MINUTE;
 export const refOf = (name: string): string => `ref_${digestJson(['incident-fixture', name]).slice(0, 32)}`;
 export const REFS = { stage: refOf('stage'), gallery: refOf('gallery'), release: refOf('release-42'), pages: refOf('pages'), worker: refOf('worker'), db: refOf('db'), queue: refOf('queue'), v1: refOf('version-1'), v2: refOf('version-2'), build: refOf('build-2'), approval: refOf('approval') } as const;
-export const RESOURCES: Facts['resources'] = [{ ref: REFS.pages, component: 'frontend' }, { ref: REFS.worker, component: 'worker' }, { ref: REFS.db, component: 'database' }, { ref: REFS.queue, component: 'queue' }];
-export const PAIR: ReleasePair = { state: 'compatible', reasons: ['contracts-match'], frontendRef: refOf('frontend-build'), apiRef: REFS.v2 };
+export const RESOURCES: Facts['resources'] = [{ ref: REFS.pages, component: 'frontend' }, { ref: REFS.worker, component: 'worker', uses: [REFS.db] }, { ref: REFS.db, component: 'database' }, { ref: REFS.queue, component: 'queue' }];
+export const PAIR: ReleasePair = { state: 'compatible', reasons: ['contracts-match'], frontendRef: REFS.build, apiRef: REFS.v2 };
 
 /** Errors in 1,000 requests of the Worker and the backlog of the queue, by minute. */
 export function buckets(o: { errors?: (minute: number) => number; backlog?: (minute: number) => number; versions?: (minute: number) => Readonly<Record<string, { requests: number; errors: number }>> } = {}): Bucket[] {
@@ -31,7 +31,7 @@ export function buckets(o: { errors?: (minute: number) => number; backlog?: (min
 }
 export const deployment = (minute: number, o: Partial<Change> = {}): Change => ({ ref: refOf(`deployment ${minute}`), kind: 'deployment', resourceRef: REFS.worker, at: at(minute), offByMs: 1_000, versionRef: REFS.v2, buildRef: REFS.build, ...o });
 export const drift = (minute: number, o: Partial<Change> = {}): Change => ({ ref: refOf(`drift ${minute}`), kind: 'configuration', resourceRef: REFS.worker, at: at(minute), offByMs: 1_000, versionRef: null, buildRef: null, ...o });
-export const event = (kind: EventKind, code: string, minute: number, n = 0, o: Partial<EvidenceEvent> = {}): EvidenceEvent => ({ ref: refOf(`${kind} ${minute} ${n}`), kind, code, at: at(minute) + n, resourceRef: kind === 'd1-error' ? REFS.db : REFS.worker, basis: kind === 'd1-error' ? 'text' : 'field', versionRef: null, correlationRef: null, ...o });
+export const event = (kind: EventKind, code: string, minute: number, n = 0, o: Partial<EvidenceEvent> = {}): EvidenceEvent => ({ ref: refOf(`${kind} ${minute} ${n}`), kind, code, at: at(minute) + n, resourceRef: REFS.worker, basis: kind === 'd1-error' ? 'text' : 'field', versionRef: null, correlationRef: null, ...o });
 export const read = <T>(items: readonly T[], o: { through?: number; more?: boolean } = {}) => ({ state: 'read', through: NOW, more: false, items, ...o }) as const;
 export const facts = (o: Partial<Facts> = {}): Facts => ({ releaseRef: REFS.release, resources: RESOURCES, pair: read([PAIR]), buckets: read(buckets()), changes: read<Change>([]), events: { state: 'not-permitted' }, reviews: [], ...o });
 
@@ -49,7 +49,7 @@ export class FixtureTelemetry implements TelemetryPort {
   rows: unknown[] = [];
   readonly sent: QueryBody[] = [];
   override: (() => Awaited<ReturnType<TelemetryPort['query']>>) | null = null;
-  service(project: string, resourceRef: string): string | null { return project === 'stage' && resourceRef === REFS.worker ? SERVICE : null; }
+  service(project: string, environment: string, resourceRef: string): string | null { return project === 'stage' && environment === 'development' && resourceRef === REFS.worker ? SERVICE : null; }
   /** Ignores the filters on purpose: the caller must not rely on them. */
   async query(b: QueryBody): ReturnType<TelemetryPort['query']> {
     this.sent.push(b);
