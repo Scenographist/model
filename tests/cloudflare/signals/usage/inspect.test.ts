@@ -10,6 +10,7 @@ import { compileRegistry } from '../../../../src/cloudflare/mcp/server/registry.
 import type { Result, TrustedSession } from '../../../../src/cloudflare/mcp/server/contract.ts';
 import { CHARGES, DAY, FACTS, hour, HOURLY, METERS, PERIOD, REFS, rule, usageWorld } from '../../../../src/cloudflare/signals/usage/fixtures.ts';
 import { SOURCES, USAGE_DATA, USAGE_OPERATION, type Facts, type Kind, type UsageData } from '../../../../src/cloudflare/signals/usage/inspect.ts';
+import type { Charge } from '../../../../src/cloudflare/signals/usage/usage.ts';
 import { contractFiles } from '../../../../src/cloudflare/signals/usage/publish.ts';
 
 const NEVER = new AbortController().signal;
@@ -186,4 +187,48 @@ test('through the server: a grant is needed, and another project is refused', as
 
 test('the published usage contracts are current', async () => {
   for (const [name, text] of Object.entries(await contractFiles())) assert.equal(readFileSync(new URL(`../../../../contracts/cloudflare/signals/usage/${name}`, import.meta.url), 'utf8'), text, name);
+});
+
+test('a credit whose amount is not known takes away the lower bound, for the project that it can concern', async () => {
+  const two: Charge = { ...CHARGES[0]!, resourceRef: REFS.stageApi, amount: '2.00' }, credit = { ...two, id: 'credit' }, run = async (...more: Charge[]) => { const s = setup(); s.source.chargeList = [two, ...more]; const r = await s.inspect('history'); return [r.data.amount, r.data.bound, r.data.alerts[0]!.state, r.data.lines[0]!.bound, r.warnings.includes('uncertain-credits')]; };
+  const lost = ['2.0000', 'unknown', 'unknown', 'unknown', true];
+  assert.deepEqual(await run({ ...credit, amount: '-1.50' }, { ...credit, amount: '-1.40' }), lost, 'two versions that differ');
+  assert.deepEqual((await run({ ...credit, amount: '-1.50', currency: '$' })).slice(1), lost.slice(1), 'a currency that cannot be read');
+  assert.deepEqual(await run({ ...credit, amount: '-1.50', period: { from: PERIOD.from - DAY, to: PERIOD.to - DAY } }), lost, 'partly in another period');
+  assert.deepEqual((await run({ ...credit, amount: '-0.50', state: 'open' })).slice(1), lost.slice(1), 'a credit that may still grow');
+  assert.deepEqual(await run({ ...credit, amount: '1.50' }, { ...credit, amount: '1.40' }), ['2.0000', 'at-least', 'reached', 'exact', false], 'a disputed cost can only add');
+  assert.deepEqual((await run({ ...credit, resourceRef: REFS.galleryApi, amount: '-1.50' }, { ...credit, resourceRef: REFS.galleryApi, amount: '-1.40' })).slice(2, 5), ['reached', 'exact', false], 'the credit of another project');
+  assert.deepEqual(await run({ ...credit, amount: '-0.50' }), ['1.5000', 'exact', 'reached', 'exact', false], 'a clear credit is simply subtracted');
+});
+
+test('usage and anomaly also say when nobody listed a metric', async () => {
+  const { 'd1.storage': _left, ...some } = FACTS.reports!, s = setup({ reports: some }), full = setup();
+  s.source.meterList = full.source.meterList = HOURLY.map((m) => m);
+  for (const kind of ['usage', 'anomaly'] as const) {
+    const r = await s.inspect(kind, 'stage', hour(9)), whole = await full.inspect(kind, 'stage', hour(9));
+    assert.deepEqual([r.warnings.includes('metrics-not-listed'), whole.warnings.includes('metrics-not-listed')], [true, false], kind);
+    assert.notEqual(r.data.coverage, 'complete');
+  }
+  // Everything that is listed was measured, and still one metric is open.
+  const listed = { ...Object.fromEntries(Object.keys(FACTS.reports!).map((m) => [m, []])), 'workers.requests': [REFS.stageApi] } as unknown as NonNullable<Facts['reports']>, { 'd1.storage': _gone, ...short } = listed;
+  for (const [reports, coverage] of [[listed, 'complete'], [short, 'partial']] as const) for (const kind of ['usage', 'anomaly'] as const) { const x = setup({ reports }); x.source.meterList = HOURLY; assert.equal((await x.inspect(kind, 'stage', hour(9))).data.coverage, coverage, kind); }
+});
+
+test('what is shown is never above the true amount, and a cut amount is not called exact', async () => {
+  const run = async (amount: string) => { const s = setup(); s.source.chargeList = [{ ...CHARGES[0]!, resourceRef: REFS.stageApi, amount }]; const r = await s.inspect('history'); return [r.data.amount, r.data.bound, r.data.lines[0]!.amount, r.data.lines[0]!.bound, r.warnings.includes('rounded-down'), r.data.alerts[0]!.percent]; };
+  assert.deepEqual(await run('1.99996'), ['1.9999', 'at-least', '1.9999', 'at-least', true, 80], 'and the budget uses the whole number');
+  assert.deepEqual(await run('0.00004'), ['0.0000', 'at-least', '0.0000', 'at-least', true, undefined]);
+  assert.deepEqual(await run('1.9999'), ['1.9999', 'exact', '1.9999', 'exact', false, 80]);
+});
+
+test('a window over the end of a billing period names none', async () => {
+  const next = { from: PERIOD.to, to: PERIOD.to + 28 * DAY }, s = setup({ periods: [PERIOD, next] }), over = await s.inspect('usage', 'stage', { from: PERIOD.to - DAY, to: PERIOD.to + DAY });
+  assert.deepEqual([over.data.billingPeriod, over.warnings.includes('crosses-billing-periods')], [undefined, true]);
+  const inside = await s.inspect('usage', 'stage', { from: PERIOD.to - DAY, to: PERIOD.to });
+  assert.deepEqual([inside.data.billingPeriod?.to, inside.warnings.includes('crosses-billing-periods')], [new Date(PERIOD.to).toISOString(), false]);
+});
+
+test('a correction downwards raises no new budget alert, and a higher step does', async () => {
+  const s = setup(), at = async (amount: string, revision: number) => { s.source.chargeList = [{ ...CHARGES[0]!, resourceRef: REFS.stageApi, amount, revision }]; const a = (await s.inspect('history')).data.alerts[0]!; return [a.percent, a.delivery]; };
+  assert.deepEqual([await at('1.70', 1), await at('1.10', 2), await at('1.70', 3), await at('2.00', 4)], [[80, 'new'], [50, 'repeat'], [80, 'repeat'], [100, 'new']]);
 });

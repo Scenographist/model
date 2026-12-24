@@ -100,19 +100,22 @@ export function total(lines: readonly Line[]): Total {
   return { currency: currencies[0]!, amount: known.reduce((a, l) => a + l.amount!, 0n), bound: unknownLines || known.some((l) => l.bound !== 'exact') ? 'at-least' : 'exact', unknownLines, notes: unknownLines ? ['lines-unknown'] : [] };
 }
 
+const READABLE = /^[A-Z]{3}$/;
 /**
  * Charges of one billing period. Only the source can say that a period is
  * closed, so that no line is still to come. No charge does not mean free.
  */
-export function billed(charges: readonly Charge[], period: Period, closed = false): { lines: (Line & { readonly resourceRef: string | null })[]; coverage: Coverage; notes: string[] } {
-  const { items, repeats, conflicts } = latest(charges), inside = items.filter((c) => c.period.from === period.from && c.period.to === period.to);
+export function billed(charges: readonly Charge[], period: Period, closed = false): { lines: (Line & { readonly resourceRef: string | null })[]; coverage: Coverage; notes: string[]; /** Credits whose amount for this period is not known. They can lower the total. */ credits: Pick<Charge, 'metric' | 'resourceRef'>[] } {
+  const { items, repeats, conflicts, disputed } = latest(charges), inside = items.filter((c) => c.period.from === period.from && c.period.to === period.to);
   const notes = [...(repeats ? ['repeats-dropped'] : []), ...(conflicts.length ? ['conflicting-charges'] : []), ...(items.some((c) => c.period.from < period.to && c.period.to > period.from && !inside.includes(c)) ? ['other-billing-period'] : [])];
+  const near = (c: Charge): boolean => c.period.from < period.to && c.period.to > period.from;
+  const credits = [...disputed, ...items.filter((c) => !inside.includes(c) || c.state === 'open' || !READABLE.test(c.currency))].filter((c) => near(c) && c.amount.startsWith('-')).map(({ metric, resourceRef }) => ({ metric, resourceRef }));
   const open = !closed || inside.some((c) => c.state === 'open') || conflicts.length > 0 || notes.includes('other-billing-period');
   const lines = inside.map((c) => {
-    const ok = /^[A-Z]{3}$/.test(c.currency);
+    const ok = READABLE.test(c.currency);
     return { metric: c.metric, basis: 'billed', currency: ok ? c.currency : null, amount: ok ? amount(c.amount) : null, bound: !ok ? 'unknown' : c.state === 'open' ? 'at-least' : 'exact', coverage: c.state === 'open' ? 'partial' : 'complete', rateId: null, notes: ok ? [] : ['currency-unreadable'], resourceRef: c.resourceRef } as const;
   });
-  return { lines, coverage: !inside.length ? 'missing' : open ? 'partial' : 'complete', notes: [...notes, ...(!inside.length ? ['not-billed-yet'] : closed ? [] : ['period-not-closed'])] };
+  return { lines, credits, coverage: !inside.length ? 'missing' : open ? 'partial' : 'complete', notes: [...notes, ...(!inside.length ? ['not-billed-yet'] : closed ? [] : ['period-not-closed'])] };
 }
 
 /** How a shared charge may be divided. Someone must have agreed to it, for a period and a metric. */

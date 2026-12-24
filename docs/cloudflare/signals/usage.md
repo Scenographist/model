@@ -14,7 +14,8 @@ It reads no provider, changes no bill and buys nothing.
 | `anomaly` | Whether the last window is far above earlier ones | `measured` | 24 hours |
 
 `usage` also shows the billing period around its window, as `billingPeriod`. A
-cost for any other window is `not-a-billing-period`: the included quantities are
+window over the end of a period shows none and warns
+`crosses-billing-periods`. A cost for any other window is `not-a-billing-period`: the included quantities are
 for a whole period, and a short window would look nearly free.
 
 Amounts of a different basis are never added up. The risk class is `S`.
@@ -45,11 +46,15 @@ The same request when billing cannot be read:
 usage, a price or an invoice is missing. A bill is complete only when the source
 says that the period is closed. A resource that should report and is
 silent is a gap. `reports` lists which resources should report which metric. A
-metric that it leaves out makes an estimate partial. `at-least` does not allow
-for credits that arrive later. An unallocated credit makes the bound `unknown`.
+metric that it leaves out makes the answer partial (`metrics-not-listed`). `at-least` does not allow
+for credits that arrive later. A credit makes the bound `unknown` when it is
+unallocated, or when its amount for this period is disputed, open or unreadable
+(`uncertain-credits`).
 
 **Numbers are exact.** Quantities have 6 places, prices 9 and amounts 15, in
-whole-number arithmetic. Only the shown amount is rounded, to 4 places.
+whole-number arithmetic. Only the shown amount is cut, down to 4
+places. It is then `at-least`, with the warning `rounded-down`. Budgets use the
+whole number.
 
 **Prices have dates.** `rates.json` holds public prices as read on 24 December
 2026. A period that starts before that day, ends after 1 April 2027 or contains
@@ -85,7 +90,8 @@ not show it, because #93 names no input for it.
 **A budget** can be `reached` on incomplete data and never `within`. Currencies
 are not converted. **An anomaly** needs enough finished earlier windows of the
 same length, a ratio and a smallest rise, all set by the owner. The first
-answer that shows an alert says `new`, later ones `repeat`. The state itself is in
+answer that shows an alert says `new`, later ones `repeat`. A budget step
+includes the lower ones, so a correction downwards is no new alert. The state itself is in
 every answer, so nothing is lost if one answer does not arrive. The memory of
 alerts is lost at a restart.
 

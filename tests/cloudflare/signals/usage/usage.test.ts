@@ -18,7 +18,7 @@ test('numbers are exact, and a number that does not fit is refused', () => {
   assert.equal(quantity('12.5'), 12_500_000n);
   for (const bad of ['', '1e3', '.5', '01', '1,5', '+1', 'NaN', '0.0000001', '1 ', '9'.repeat(19)]) assert.throws(() => quantity(bad), /USAGE_NUMBER/, bad);
   assert.deepEqual([5n, 15n, 25n, -5n, -15n, 14n].map((n) => divide(n, 10n)), [0n, 2n, 2n, 0n, -2n, 1n], 'half to even');
-  assert.deepEqual([money(amount('1.99995')), money(amount('-0.5')), show(5n, 6), show(1_234n, 3, 0)], ['2.0000', '-0.5000', '0.000005', '1']);
+  assert.deepEqual([money(amount('1.99999')), money(amount('-0.5')), money(amount('-0.50001')), show(5n, 6), show(1_234n, 3, 0)], ['1.9999', '-0.5000', '-0.5001', '0.000005', '1'], 'never above the true amount');
   assert.equal(parse('-1.5', 2), -150n);
 });
 

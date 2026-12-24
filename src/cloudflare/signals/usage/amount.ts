@@ -26,8 +26,11 @@ export function show(n: bigint, from: number, places = from): string {
 }
 export const quantity = (text: string): bigint => parse(text, QUANTITY_PLACES, 'a quantity');
 export const amount = (text: string): bigint => parse(text, AMOUNT_PLACES, 'an amount');
-/** Four places: enough for a price of a single operation, and what the plan of #73 allows. */
-export const money = (n: bigint): string => show(n, AMOUNT_PLACES, 4);
+const SHOWN = 10n ** BigInt(AMOUNT_PLACES - 4);
+/** Four places, as in the plan of #73. Always down, so that "at least" this much stays true. */
+export const money = (n: bigint): string => show(n - ((n % SHOWN) + SHOWN) % SHOWN, AMOUNT_PLACES, 4);
+/** Whether `money` leaves nothing out. */
+export const isShownWhole = (n: bigint): boolean => n % SHOWN === 0n;
 
 /** Splits an amount by weights, a credit like a cost. The parts always add up to the whole; what is left over goes to the largest remainders. */
 export function split(total: bigint, weights: readonly bigint[]): bigint[] {
