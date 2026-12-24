@@ -59,11 +59,21 @@ export interface LineageGroup {
   links: string[];
 }
 
+/** `owner/repo#12` and its address are one issue. */
+const issueName = (s: string): string => normaliseText(s.replace(/^https?:\/\/[^/]+\/([^/]+\/[^/]+)\/(?:issues|pull)\/(\d+).*$/i, '$1#$2'));
+/** Two spellings of one origin: a shortened commit and the full one, or a bare `#12` and any issue 12. The second can join too much, never too little. */
+function aliases(keys: readonly string[]): [string, string][] {
+  const patches = keys.filter((k) => /^patch:[0-9a-f]{7,40}$/.test(k)).sort(byText), issues = keys.filter((k) => k.startsWith('issue:')), out: [string, string][] = [];
+  patches.forEach((k, i) => { for (const x of patches.slice(i + 1)) { if (!x.startsWith(k)) break; out.push([k, x]); } });
+  for (const k of issues.filter((x) => /^issue:\d+$/.test(x))) for (const x of issues) if (x !== k && x.endsWith(` ${k.slice(6)}`)) out.push([k, x]);
+  return out;
+}
+
 export function lineageKeys(t: TaskManifest): string[] {
   const l = t.lineage;
   return [
     `family:${normaliseText(l.sourceFamily)}`,
-    ...(l.issue === null ? [] : [`issue:${normaliseText(l.issue)}`]),
+    ...(l.issue === null ? [] : [`issue:${issueName(l.issue)}`]),
     ...l.patches.map((p) => `patch:${p.toLowerCase()}`),
     ...(t.inputDigest === null ? [] : [`input:${t.inputDigest}`]),
     `prompt:${t.promptDigest}`,
@@ -86,6 +96,8 @@ export function lineageGroups(tasks: readonly TaskManifest[], duplicates: readon
   };
   const uses = new Map<string, number>();
   for (const t of tasks) for (const k of new Set(lineageKeys(t))) { join(`task:${t.id}`, k); uses.set(k, (uses.get(k) ?? 0) + 1); }
+  const same = aliases([...uses.keys()]);
+  for (const [a, b] of same) { join(a, b); for (const k of [a, b]) uses.set(k, uses.get(k)! + 1); }
   for (const d of duplicates) join(`task:${d.a}`, `task:${d.b}`);
   const groups = new Map<string, TaskManifest[]>();
   for (const t of tasks) {
@@ -99,3 +111,11 @@ export function lineageGroups(tasks: readonly TaskManifest[], duplicates: readon
     return { key: digest(taskIds).slice(0, 16), taskIds, links: [...links].sort(byText) };
   }).sort((a, b) => byText(a.taskIds[0]!, b.taskIds[0]!));
 }
+
+/**
+ * Groups for counting, not for splitting: tasks that share an issue, patch,
+ * parent, input or prompt are one task. Two tasks from the same area of the
+ * product stay distinct.
+ */
+export const distinctTasks = (tasks: readonly TaskManifest[], duplicates: readonly Duplicate[] = []): string[][] =>
+  lineageGroups(tasks.map((t) => ({ ...t, lineage: { ...t.lineage, sourceFamily: `task ${t.id}` } })), duplicates).map((g) => g.taskIds);
