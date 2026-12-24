@@ -30,14 +30,16 @@ export interface Expectation {
   readonly absent?: unknown;
   /** Why no adapter could notice another project's data in the reply: its rows, or the whole reply, name no owner. */
   readonly unowned?: 'rows' | 'reply';
-  /** What differs in one environment. */
-  readonly in?: Readonly<Partial<Record<Environment, JsonObject>>>;
+  /** The time at the provider, when the answer depends on it. */
+  readonly at?: string;
+  /** What differs in one environment, or in one profile. */
+  readonly in?: Readonly<Partial<Record<Environment | `${Tenant}-${Environment}`, JsonObject>>>;
 }
 export interface Profile { readonly tenant: Tenant; readonly environment: Environment; readonly names: Readonly<Record<string, string>> }
 export interface Expectations { readonly schema: string; readonly author: string; readonly reviewer: string | null; readonly profiles: Readonly<Record<string, Profile>>; readonly operations: Readonly<Record<string, Expectation>>; /** Provider calls that only other operations use, with {} for each path part. They must not be tools. */ readonly internal?: Readonly<Record<string, string>> }
 export interface ErrorMap { readonly faults: readonly { readonly fault: Fault; readonly read: readonly string[]; readonly write: readonly string[] }[] }
 
-const TOP = ['author', 'internal', 'note', 'operations', 'profiles', 'reviewer', 'schema'], ENTRY = ['absent', 'afterFailure', 'altered', 'calls', 'data', 'effects', 'fallback', 'in', 'input', 'pageLimit', 'target', 'unowned', 'why', 'writes', 'wrongTarget'];
+const TOP = ['author', 'internal', 'note', 'operations', 'profiles', 'reviewer', 'schema'], ENTRY = ['absent', 'afterFailure', 'altered', 'at', 'calls', 'data', 'effects', 'fallback', 'in', 'input', 'pageLimit', 'target', 'unowned', 'why', 'writes', 'wrongTarget'];
 const freeze = <T>(v: T): T => { if (v !== null && typeof v === 'object') { Object.freeze(v); Object.values(v).forEach(freeze); } return v; };
 function read(path: string): JsonObject {
   if (!/^[A-Za-z0-9_./-]+\.json$/.test(path) || path.includes('..')) throw new Refusal('UNSAFE_FIXTURE', 'a fixture is a .json file inside the repository');
@@ -66,7 +68,7 @@ export function loadErrorMap(path: string): ErrorMap {
 export const expectationsDigest = (e: Expectations, m: ErrorMap): string => digestJson({ e, m });
 
 /** The answer for one environment. */
-export function forProfile(e: Expectation, p: Profile): Expectation { const { in: by, ...rest } = e, more = by?.[p.environment] ?? {}; return Object.fromEntries(Object.entries({ ...rest, ...more }).filter(([k, v]) => !(k in more && v === null && k !== 'data'))) as unknown as Expectation; }
+export function forProfile(e: Expectation, p: Profile): Expectation { const { in: by, ...rest } = e, more = { ...by?.[p.environment], ...by?.[`${p.tenant}-${p.environment}`] } as JsonObject; return Object.fromEntries(Object.entries({ ...rest, ...more }).filter(([k, v]) => !(k in more && v === null && k !== 'data'))) as unknown as Expectation; }
 
 /** Puts the names of one profile into the text of an expectation. */
 export function fill<T>(value: T, profile: Profile): T {

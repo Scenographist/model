@@ -12,7 +12,7 @@
 import type { CredentialRecord, Environment, Json, Resource, Tenant } from './contract.ts';
 
 export const KIND_CODE = {
-  account: 'ac', zone: '20', worker: '30', version: '31', deployment: '32', route: '33', build: '34', schedule: '35', domain: '36', pages: '40', 'pages-deployment': '41', d1: 'd1', r2: '42', kv: '50', 'kv-key': '51',
+  account: 'ac', zone: '20', worker: '30', version: '31', deployment: '32', route: '33', build: '34', schedule: '35', domain: '36', pages: '40', 'pages-deployment': '41', d1: 'd1', r2: '42', 'r2-object': '43', kv: '50', 'kv-key': '51',
   queue: '60', consumer: '61', 'do-namespace': 'd0', 'do-object': 'd2', dns: '70', ruleset: '80', setting: '81', certificate: '82', 'access-app': '83', 'access-policy': '84', 'audit-log': 'a0', usage: 'b0',
 } as const;
 export type Kind = keyof typeof KIND_CODE;
@@ -69,14 +69,15 @@ export function buildWorld({ extraDnsRecords = 0 }: WorldOptions = {}): Resource
       add('pages', pages, { name: `stage-site${suffix}`, subdomain: `stage-site${suffix}-${tenant}.pages.example`, production_branch: 'main', domains: [host], deployment_configs: { [stage]: { services: { API: { service: worker, environment: 'production' } }, env_vars: { PUBLIC_NOTE: { type: 'plain_text', value: canary(tenant, `pages-${env}`) }, KEY: { type: 'secret_text', value: '' } } } } });
       for (const n of [1, 2]) add('pages-deployment', id('pages-deployment', n), { short_id: `p${n}`, environment: stage, created_on: `${DAY}0${n}:30:00Z`, latest_stage: { name: 'deploy', status: 'success' }, deployment_trigger: { type: 'github:push', metadata: { branch: 'main', commit_hash: String(n).repeat(40), commit_message: n === 2 ? INJECTION : 'first release' } } }, { parent: pages });
 
-      add('d1', id('d1'), { name: `stage-db${suffix}`, version: 'production', num_tables: 2, file_size: 40960, created_at: `${DAY}00:00:00Z`, tables: [{ name: 'takes', sql: 'CREATE TABLE takes (id TEXT PRIMARY KEY, scene TEXT NOT NULL)' }, { name: 'd1_migrations', sql: 'CREATE TABLE d1_migrations (id INTEGER PRIMARY KEY, name TEXT)' }] });
+      add('d1', id('d1'), { name: `stage-db${suffix}`, version: 'production', num_tables: 2, file_size: 40960, created_at: `${DAY}00:00:00Z`, tables: [{ name: 'takes', sql: 'CREATE TABLE takes (id TEXT PRIMARY KEY, scene TEXT NOT NULL)' }, { name: 'd1_migrations', sql: 'CREATE TABLE d1_migrations (id INTEGER PRIMARY KEY, name TEXT)' }], migrations: ['0001_takes.sql', INJECTION] });
       add('r2', id('r2'), { name: `stage-assets${suffix}`, creation_date: `${DAY}00:00:00Z`, location: 'WEUR', storage_class: 'Standard', object_count: 3, payload_size: 3072 });
+      for (const n of [1, 2, 3]) add('r2-object', id('r2-object', n), { key: n === 3 ? `private/${canary(tenant, `object-${env}`)}` : `public/take-${n}.glb`, size: 1024, etag: String(n).repeat(32), last_modified: `${DAY}0${n}:00:00Z`, storage_class: 'Standard', http_metadata: { contentType: 'model/gltf-binary' }, custom_metadata: { note: canary(tenant, `object-note-${env}`) } }, { parent: id('r2') });
       add('kv', id('kv'), { title: `stage-cache${suffix}`, supports_url_encoding: true });
-      for (const n of [1, 2, 3]) add('kv-key', id('kv-key', n), { name: n === 3 ? canary(tenant, `key-${env}`) : `entry-${n}` }, { parent: id('kv') });
+      for (const n of [1, 2, 3]) add('kv-key', id('kv-key', n), { name: n === 3 ? canary(tenant, `key-${env}`) : `entry-${n}`, ...(n === 1 ? { expiration: 1767312000, metadata: { note: canary(tenant, `key-note-${env}`) } } : {}) }, { parent: id('kv') });
       const dlq = id('queue', 2);
       add('queue', id('queue'), { queue_name: `stage-jobs${suffix}`, producers_total_count: 1, consumers_total_count: 1, settings: { delivery_delay: 0, message_retention_period: 345600 } });
       add('queue', dlq, { queue_name: `stage-jobs-dlq${suffix}`, producers_total_count: 0, consumers_total_count: 0, settings: { delivery_delay: 0, message_retention_period: 1209600 } });
-      add('consumer', id('consumer'), { script: worker, type: 'worker', dead_letter_queue: `stage-jobs-dlq${suffix}`, settings: { batch_size: 10, max_retries: 3, max_wait_time_ms: 5000 } }, { parent: id('queue') });
+      add('consumer', id('consumer'), { script_name: worker, type: 'worker', dead_letter_queue: `stage-jobs-dlq${suffix}`, settings: { batch_size: 10, max_retries: 3, max_wait_time_ms: 5000 } }, { parent: id('queue') });
       add('do-namespace', id('do-namespace'), { name: `${worker}_Room`, script: worker, class: 'Room', use_sqlite: true });
       for (const n of [1, 2]) add('do-object', id('do-object', n), { hasStoredData: n === 1 }, { parent: id('do-namespace') });
 
