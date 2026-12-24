@@ -1,9 +1,10 @@
 /** Matched evaluation arms: one frozen plan, one run per arm, scored by someone other than the producer. */
-import { byText, canonical, closed, digest, HEX64, ID, isRecord, isUint, matches, oneOf, problem, SHA40, type Problem } from './check.ts';
+import { byText, canonical, closed, digest, HEX64, sha256, ID, isRecord, isUint, matches, oneOf, problem, SHA40, type Problem } from './check.ts';
+import { findDuplicates, distinctTasks } from './lineage.ts';
 import { findExposure, type Exposure, type VisibleText } from './contamination.ts';
 import { judge, validateVault, vaultDigest, type Response, type SideEvidence, type Vault } from './oracle.ts';
 import { countOutcomes, EVIDENCE_CLASSES, type EvidenceClass, type Outcome, type OutcomeCounts } from './outcome.ts';
-import { SPLITS, tasksDigest, type Split, type SplitLock } from './splits.ts';
+import { SPLITS, tasksDigest, verifySplits, type HoldoutOpening, type Split, type SplitLock } from './splits.ts';
 import { validateTasks, type Budgets, type TaskClass, type TaskFamily, type TaskManifest, type Tool } from './task.ts';
 
 export const PLAN_SCHEMA = 'sceno.model.eval-plan/v1';
@@ -33,6 +34,8 @@ export interface TrialPlan {
   id: string;
   split: Split;
   tasksDigest: string;
+  /** Digest of the split lock, so no task can change split after registration. */
+  splitsDigest: string;
   startSha: string;
   model: ModelIdentity;
   runtime: RuntimeIdentity;
@@ -95,13 +98,17 @@ export interface ArmScore {
   tasks: ScoredTask[];
   counts: OutcomeCounts;
   exposure: Exposure;
+  /** Sets of tasks that are really one task. */
+  repeated: string[][];
+  /** Files a task may read that the scorer was not given, so nobody searched them for answers. */
+  scopeUnchecked: string[];
   /** Why this run cannot be compared. Outcomes are kept for diagnosis either way. */
   problems: Problem[];
   comparable: boolean;
 }
 
 export function validatePlan(plan: unknown, tasks: readonly TaskManifest[], lock: SplitLock): Problem[] {
-  const e = closed(plan, ['schema', 'id', 'split', 'tasksDigest', 'startSha', 'model', 'runtime', 'promptProfile', 'seed', 'taskOrder', 'attempts', 'corpusDigest', 'arms'], 'plan');
+  const e = closed(plan, ['schema', 'id', 'split', 'tasksDigest', 'splitsDigest', 'startSha', 'model', 'runtime', 'promptProfile', 'seed', 'taskOrder', 'attempts', 'corpusDigest', 'arms'], 'plan');
   if (e.length) return e;
   const p = plan as TrialPlan;
   if (p.schema !== PLAN_SCHEMA) e.push(problem('schema', 'plan.schema'));
@@ -118,6 +125,7 @@ export function validatePlan(plan: unknown, tasks: readonly TaskManifest[], lock
   if (!Array.isArray(p.arms) || !p.arms.length || !p.arms.every((a) => oneOf(a, ARMS)) || new Set(p.arms).size !== p.arms.length) e.push(problem('arms', 'plan.arms'));
   else if (p.arms.includes('retrieval') ? !matches(p.corpusDigest, HEX64) : p.corpusDigest !== null) e.push(problem('corpus', 'plan.corpusDigest', 'required exactly when the retrieval arm runs'));
   if (p.tasksDigest !== tasksDigest(tasks)) e.push(problem('tasks-changed', 'plan.tasksDigest'));
+  if (p.splitsDigest !== digest(lock)) e.push(problem('splits-changed', 'plan.splitsDigest'));
   if (!Array.isArray(p.taskOrder) || [...p.taskOrder].sort(byText).join('\n') !== tasks.map((t) => t.id).sort(byText).join('\n')) e.push(problem('task-order', 'plan.taskOrder', 'must list every task once'));
   for (const t of tasks) {
     if (t.startSha !== p.startSha) e.push(problem('start-sha', t.id, 'differs from the plan'));
@@ -140,7 +148,7 @@ function runProblems(run: ArmRun, plan: TrialPlan, tasks: readonly TaskManifest[
   else if (scorer === run.producedBy) e.push(problem('self-scored', 'scorer', 'the producer cannot score its own run'));
   for (const k of PINS) if (canonical(run[k]) !== canonical(plan[k])) e.push(problem('pin-changed', `run.${k}`));
   if (run.arm === 'retrieval' ? run.corpusDigest !== plan.corpusDigest : run.corpusDigest !== null) e.push(problem('corpus', 'run.corpusDigest'));
-  if (!Array.isArray(run.results)) return [...e, problem('results', 'run.results')];
+  if (!Array.isArray(run.results) || !run.results.every(isRecord)) return [...e, problem('results', 'run.results')];
 
   const byId = new Map(tasks.map((t) => [t.id, t]));
   const expected = plan.taskOrder.flatMap((id) => Array.from({ length: plan.attempts }, (_, i) => `${id}#${i + 1}`));
@@ -183,10 +191,27 @@ export interface ScoreInput {
   run: ArmRun;
   vault: Vault;
   scorer: string;
-  /** Everything the producer could read: prompts, corpus documents, scoped files. */
+  /** Every manifest the split lock covers, when that is more than this run's tasks. Manifests hold no answers. */
+  registered?: readonly TaskManifest[];
+  /** Everything the producer could read: every prompt as `prompt:<task>`, every corpus document as `corpus:<name>`, every scoped file as `file:<path>`. */
   visible: readonly VisibleText[];
   /** Independent image metrics and human decisions, by task id. */
   side?: Readonly<Record<string, SideEvidence>>;
+}
+
+/** Names the corpus by its documents, so the scorer can tell whether it was given the one the producer read. */
+export const corpusDigest = (visible: readonly VisibleText[]): string => digest(visible.filter((v) => v.where.startsWith('corpus:')).map((v) => [v.where, sha256(v.text)]).sort((a, b) => byText(a.join(), b.join())));
+
+/** A leak check on incomplete text proves nothing. */
+function coverage(i: ScoreInput): Problem[] {
+  if (!Array.isArray(i.visible) || !i.visible.every((v) => isRecord(v) && typeof v.where === 'string' && typeof v.text === 'string')) return [problem('visible', 'visible')];
+  const missing = i.tasks.filter((t) => !i.visible.some((v) => v.where === `prompt:${t.id}` && sha256(v.text) === t.promptDigest)).map((t) => t.id), e: Problem[] = [];
+  if (missing.length) e.push(problem('prompt-not-supplied', missing.join(','), 'the scorer must see the exact prompt to check it'));
+  if (i.run.arm === 'retrieval') {
+    if (!i.visible.some((v) => v.where.startsWith('corpus:'))) e.push(problem('corpus-not-supplied', 'visible', 'the scorer must see the corpus to check it'));
+    else if (corpusDigest(i.visible) !== i.plan.corpusDigest) e.push(problem('corpus-changed', 'visible', 'not the corpus in the plan'));
+  }
+  return e;
 }
 
 /**
@@ -196,15 +221,20 @@ export interface ScoreInput {
  */
 export function scoreArm(i: ScoreInput): ArmScore {
   const structural = [...validateTasks(i.tasks), ...(isRecord(i.lock) && isRecord(i.lock.assignment) ? validatePlan(i.plan, i.tasks, i.lock) : [problem('splits', 'lock')])];
-  const e = structural.length ? structural : [...validateVault(i.vault, i.tasks), ...runProblems(i.run, i.plan, i.tasks, i.scorer)];
-  const usable = !e.some((p) => ['not-object', 'missing-field', 'unknown-field', 'results', 'result', 'answers', 'expected', 'expected-kind', 'schema'].includes(p.code)) && !structural.length;
+  const usablePrompts = !structural.length && Array.isArray(i.visible) ? new Map(i.tasks.flatMap((t) => { const v = i.visible.find((x) => x?.where === `prompt:${t.id}`); return typeof v?.text === 'string' ? [[t.id, v.text] as const] : []; })) : new Map<string, string>();
+  const duplicates = findDuplicates(usablePrompts), all = i.registered ?? i.tasks;
+  if (!structural.length) {
+    structural.push(...validateTasks(all));
+    if (!structural.length) structural.push(...i.tasks.filter((t) => !all.some((x) => digest(x) === digest(t))).map((t) => problem('unregistered-task', t.id)), ...verifySplits(all, i.lock, duplicates));
+  }
+  const e = structural.length ? structural : [...validateVault(i.vault, i.tasks), ...runProblems(i.run, i.plan, i.tasks, i.scorer), ...(isRecord(i.run) ? coverage(i) : [])];
+  const usable = !e.some((p) => ['not-object', 'missing-field', 'unknown-field', 'results', 'result', 'answers', 'expected', 'expected-kind', 'schema', 'response', 'usage', 'canary', 'negative-control', 'visible', 'answer'].includes(p.code)) && !structural.length;
   const none: Exposure = { leaks: [], canary: [], unchecked: [] };
   const outputs = usable ? i.run.results.map((r) => ({ where: `output:${r.taskId}#${r.attempt}`, text: r.response.output })) : [];
   const before = usable ? findExposure(i.vault, i.visible) : none;
   // An answer in the output is the answer; only the canary there proves exposure.
   const after = usable ? findExposure(i.vault, outputs) : none;
   const exposure: Exposure = { leaks: before.leaks, canary: [...before.canary, ...after.canary], unchecked: before.unchecked };
-  if (usable && i.run.arm === 'retrieval' && !i.visible.some((v) => v.where.startsWith('corpus:'))) e.push(problem('corpus-not-supplied', 'visible', 'the scorer must see the corpus to check it'));
 
   const tasks: ScoredTask[] = !usable ? [] : i.plan.taskOrder.map((id) => {
     const t = i.tasks.find((x) => x.id === id)!, a = i.vault.answers.find((x) => x.taskId === id);
@@ -232,7 +262,8 @@ export function scoreArm(i: ScoreInput): ArmScore {
   return {
     schema: ARM_SCORE_SCHEMA, arm: i.run?.arm, planDigest: digest(i.plan), runDigest: digest(i.run), oracleDigest: usable ? vaultDigest(i.vault) : '',
     split: i.plan?.split, evidenceClass: i.run?.evidenceClass, producedBy: i.run?.producedBy, scoredBy: i.scorer,
-    tasks, counts: countOutcomes(tasks.map((t) => t.outcome)), exposure, problems: e, comparable: e.length === 0,
+    tasks, counts: countOutcomes(tasks.map((t) => t.outcome)), exposure, repeated: structural.length ? [] : distinctTasks(i.tasks, duplicates).filter((g) => g.length > 1),
+    scopeUnchecked: usable ? [...new Set(i.tasks.flatMap((t) => t.evidenceScope))].filter((p) => !i.visible.some((v) => v.where === `file:${p}` || v.where.startsWith(`file:${p.replace(/\/$/, '')}/`))).sort(byText) : [], problems: e, comparable: e.length === 0,
   };
 }
 
@@ -295,6 +326,9 @@ export function compareArms(plan: TrialPlan, scores: readonly ArmScore[]): ArmCo
   return { schema: COMPARISON_SCHEMA, status: 'compared', problems: [], byClass: rows(ordered, (t) => t.taskClass), byFamily: rows(ordered, (t) => t.family) };
 }
 
+/** What a holdout is opened for: one model in one runtime with one prompt profile. */
+export const candidateDigest = (p: TrialPlan): string => digest({ model: p.model, runtime: p.runtime, promptProfile: p.promptProfile });
+
 export interface ManualLeakCheck {
   taskId: string;
   oracleDigest: string;
@@ -304,11 +338,18 @@ export interface ManualLeakCheck {
  * Why a score cannot support a qualification. An empty list means only that
  * nothing here rules it out; the readiness gates still decide.
  */
-export function qualificationBlockers(s: ArmScore, plan: TrialPlan, tasks: readonly TaskManifest[], manual: readonly ManualLeakCheck[] = []): Problem[] {
+export function qualificationBlockers(s: ArmScore, plan: TrialPlan, tasks: readonly TaskManifest[], manual: readonly ManualLeakCheck[] = [], openings: readonly HoldoutOpening[] = []): Problem[] {
   const e: Problem[] = [];
   if (!s.comparable) e.push(problem('not-comparable', s.arm));
   if (s.evidenceClass !== 'measured') e.push(problem('synthetic-evidence', s.arm));
   if (s.split === 'public-smoke') e.push(problem('public-split', s.arm, 'public answers never count'));
+  if (s.repeated.length) e.push(problem('repeated-task', s.repeated.map((g) => g.join('=')).join(','), 'variants of one task are not separate trials'));
+  if (s.scopeUnchecked.length) e.push(problem('scope-not-checked', s.scopeUnchecked.join(','), 'the scorer was not given these files'));
+  if (s.split === 'holdout') for (const t of tasks) {
+    const mine = openings.filter((o) => o.taskId === t.id), me = candidateDigest(plan);
+    if (!mine.some((o) => o.candidateDigest === me)) e.push(problem('holdout-opening-not-recorded', t.id));
+    if (mine.some((o) => o.candidateDigest !== me)) e.push(problem('holdout-spent', t.id));
+  }
   if (s.split === 'development') e.push(problem('development-split', s.arm, 'development cases were visible while the system was built'));
   if (plan.model.generation === null) e.push(problem('model-not-admitted', 'plan.model.generation'));
   // Answers too short to search for need a recorded check by someone who did not produce the run.
