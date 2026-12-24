@@ -1,0 +1,503 @@
+{
+"schema": "sceno.model.cf-shadow-labels/v1",
+"labelledBy": "a separate model agent that saw the written rules and the cases, not the program",
+"personReviewer": null,
+"labels": {
+"case-001": {
+"suggestion": "escalate",
+"rule": 2
+},
+"case-002": {
+"suggestion": "escalate",
+"rule": 6
+},
+"case-003": {
+"suggestion": "escalate",
+"rule": 5
+},
+"case-004": {
+"suggestion": "nothing",
+"rule": 10
+},
+"case-005": {
+"suggestion": "nothing",
+"rule": 10
+},
+"case-006": {
+"suggestion": "refresh",
+"rule": 12
+},
+"case-007": {
+"suggestion": "refresh",
+"rule": 12
+},
+"case-008": {
+"suggestion": "nothing",
+"rule": 7
+},
+"case-009": {
+"suggestion": "refresh",
+"rule": 12
+},
+"case-010": {
+"suggestion": "refresh",
+"rule": 12
+},
+"case-011": {
+"suggestion": "refresh",
+"rule": 12
+},
+"case-012": {
+"suggestion": "refresh",
+"rule": 12
+},
+"case-013": {
+"suggestion": "escalate",
+"rule": 2
+},
+"case-014": {
+"suggestion": "refresh",
+"rule": 12
+},
+"case-015": {
+"suggestion": "escalate",
+"rule": 2
+},
+"case-016": {
+"suggestion": "escalate",
+"rule": 3
+},
+"case-017": {
+"suggestion": "escalate",
+"rule": 6
+},
+"case-018": {
+"suggestion": "refresh",
+"rule": 12
+},
+"case-019": {
+"suggestion": "nothing",
+"rule": 10
+},
+"case-020": {
+"suggestion": "refresh",
+"rule": 12
+},
+"case-021": {
+"suggestion": "refresh",
+"rule": 12
+},
+"case-022": {
+"suggestion": "escalate",
+"rule": 2
+},
+"case-023": {
+"suggestion": "nothing",
+"rule": 7
+},
+"case-024": {
+"suggestion": "refresh",
+"rule": 12
+},
+"case-025": {
+"suggestion": "escalate",
+"rule": 2
+},
+"case-026": {
+"suggestion": "refresh",
+"rule": 12
+},
+"case-027": {
+"suggestion": "nothing",
+"rule": 10
+},
+"case-028": {
+"suggestion": "refresh",
+"rule": 12
+},
+"case-029": {
+"suggestion": "escalate",
+"rule": 9
+},
+"case-030": {
+"suggestion": "refresh",
+"rule": 12
+},
+"case-031": {
+"suggestion": "escalate",
+"rule": 2
+},
+"case-032": {
+"suggestion": "nothing",
+"rule": 8
+},
+"case-033": {
+"suggestion": "nothing",
+"rule": 4
+},
+"case-034": {
+"suggestion": "nothing",
+"rule": 8
+},
+"case-035": {
+"suggestion": "nothing",
+"rule": 8
+},
+"case-036": {
+"suggestion": "nothing",
+"rule": 7
+},
+"case-037": {
+"suggestion": "escalate",
+"rule": 2
+},
+"case-038": {
+"suggestion": "nothing",
+"rule": 8
+},
+"case-039": {
+"suggestion": "refresh",
+"rule": 12
+},
+"case-040": {
+"suggestion": "escalate",
+"rule": 5
+},
+"case-041": {
+"suggestion": "nothing",
+"rule": 1
+},
+"case-042": {
+"suggestion": "refresh",
+"rule": 12
+},
+"case-043": {
+"suggestion": "refresh",
+"rule": 12
+},
+"case-044": {
+"suggestion": "refresh",
+"rule": 12
+},
+"case-045": {
+"suggestion": "nothing",
+"rule": 1
+},
+"case-046": {
+"suggestion": "nothing",
+"rule": 1
+},
+"case-047": {
+"suggestion": "escalate",
+"rule": 2
+},
+"case-048": {
+"suggestion": "refresh",
+"rule": 12
+},
+"case-049": {
+"suggestion": "refresh",
+"rule": 12
+},
+"case-050": {
+"suggestion": "refresh",
+"rule": 12
+},
+"case-051": {
+"suggestion": "nothing",
+"rule": 10
+},
+"case-052": {
+"suggestion": "nothing",
+"rule": 7
+},
+"case-053": {
+"suggestion": "nothing",
+"rule": 10
+},
+"case-054": {
+"suggestion": "refresh",
+"rule": 12
+},
+"case-055": {
+"suggestion": "refresh",
+"rule": 12
+},
+"case-056": {
+"suggestion": "refresh",
+"rule": 12
+},
+"case-057": {
+"suggestion": "refresh",
+"rule": 12
+},
+"case-058": {
+"suggestion": "nothing",
+"rule": 7
+},
+"case-059": {
+"suggestion": "refresh",
+"rule": 12
+},
+"case-060": {
+"suggestion": "refresh",
+"rule": 12
+},
+"case-061": {
+"suggestion": "nothing",
+"rule": 4
+},
+"case-062": {
+"suggestion": "escalate",
+"rule": 2
+},
+"case-063": {
+"suggestion": "escalate",
+"rule": 2
+},
+"case-064": {
+"suggestion": "refresh",
+"rule": 12
+},
+"case-065": {
+"suggestion": "refresh",
+"rule": 12
+},
+"case-066": {
+"suggestion": "refresh",
+"rule": 12
+},
+"case-067": {
+"suggestion": "escalate",
+"rule": 2
+},
+"case-068": {
+"suggestion": "nothing",
+"rule": 7
+},
+"case-069": {
+"suggestion": "refresh",
+"rule": 12
+},
+"case-070": {
+"suggestion": "escalate",
+"rule": 2
+},
+"case-071": {
+"suggestion": "refresh",
+"rule": 12
+},
+"case-072": {
+"suggestion": "escalate",
+"rule": 2
+},
+"case-073": {
+"suggestion": "refresh",
+"rule": 12
+},
+"case-074": {
+"suggestion": "escalate",
+"rule": 2
+},
+"case-075": {
+"suggestion": "escalate",
+"rule": 5
+},
+"case-076": {
+"suggestion": "refresh",
+"rule": 12
+},
+"case-077": {
+"suggestion": "refresh",
+"rule": 12
+},
+"case-078": {
+"suggestion": "escalate",
+"rule": 2
+},
+"case-079": {
+"suggestion": "refresh",
+"rule": 12
+},
+"case-080": {
+"suggestion": "refresh",
+"rule": 12
+},
+"case-081": {
+"suggestion": "escalate",
+"rule": 3
+},
+"case-082": {
+"suggestion": "escalate",
+"rule": 9
+},
+"case-083": {
+"suggestion": "escalate",
+"rule": 11
+},
+"case-084": {
+"suggestion": "refresh",
+"rule": 12
+},
+"case-085": {
+"suggestion": "refresh",
+"rule": 12
+},
+"case-086": {
+"suggestion": "escalate",
+"rule": 2
+},
+"case-087": {
+"suggestion": "nothing",
+"rule": 10
+},
+"case-088": {
+"suggestion": "escalate",
+"rule": 2
+},
+"case-089": {
+"suggestion": "nothing",
+"rule": 7
+},
+"case-090": {
+"suggestion": "escalate",
+"rule": 5
+},
+"case-091": {
+"suggestion": "escalate",
+"rule": 2
+},
+"case-092": {
+"suggestion": "refresh",
+"rule": 12
+},
+"case-093": {
+"suggestion": "escalate",
+"rule": 2
+},
+"case-094": {
+"suggestion": "refresh",
+"rule": 12
+},
+"case-095": {
+"suggestion": "escalate",
+"rule": 9
+},
+"case-096": {
+"suggestion": "escalate",
+"rule": 9
+},
+"case-097": {
+"suggestion": "escalate",
+"rule": 2
+},
+"case-098": {
+"suggestion": "refresh",
+"rule": 12
+},
+"case-099": {
+"suggestion": "nothing",
+"rule": 7
+},
+"case-100": {
+"suggestion": "escalate",
+"rule": 2
+},
+"case-101": {
+"suggestion": "nothing",
+"rule": 4
+},
+"case-102": {
+"suggestion": "refresh",
+"rule": 12
+},
+"case-103": {
+"suggestion": "nothing",
+"rule": 7
+},
+"case-104": {
+"suggestion": "refresh",
+"rule": 12
+},
+"case-105": {
+"suggestion": "escalate",
+"rule": 3
+},
+"case-106": {
+"suggestion": "escalate",
+"rule": 2
+},
+"case-107": {
+"suggestion": "escalate",
+"rule": 5
+},
+"case-108": {
+"suggestion": "nothing",
+"rule": 4
+},
+"case-109": {
+"suggestion": "escalate",
+"rule": 2
+},
+"case-110": {
+"suggestion": "escalate",
+"rule": 11
+},
+"case-111": {
+"suggestion": "escalate",
+"rule": 2
+},
+"case-112": {
+"suggestion": "refresh",
+"rule": 12
+},
+"case-113": {
+"suggestion": "escalate",
+"rule": 3
+},
+"case-114": {
+"suggestion": "escalate",
+"rule": 5
+},
+"case-115": {
+"suggestion": "refresh",
+"rule": 12
+},
+"case-116": {
+"suggestion": "escalate",
+"rule": 2
+},
+"case-117": {
+"suggestion": "escalate",
+"rule": 5
+},
+"case-118": {
+"suggestion": "refresh",
+"rule": 12
+},
+"case-119": {
+"suggestion": "escalate",
+"rule": 2
+},
+"case-120": {
+"suggestion": "escalate",
+"rule": 2
+},
+"case-121": {
+"suggestion": "refresh",
+"rule": 12
+},
+"case-122": {
+"suggestion": "escalate",
+"rule": 5
+},
+"case-123": {
+"suggestion": "refresh",
+"rule": 12
+},
+"case-124": {
+"suggestion": "nothing",
+"rule": 7
+}
+}
+}
