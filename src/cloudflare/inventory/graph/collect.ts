@@ -195,7 +195,7 @@ export async function collect<T>(ports: CollectorPorts, reading: Reading<T>, dea
       if (page.incomplete) reasons.add('LISTING_INCOMPLETE');
       const items = reading.items(page.result);
       // Nothing could be read. An empty list would look as if there were nothing.
-      if (items === null && calls === 1) return finish('unavailable', ['MALFORMED_PAGE']);
+      if (items === null && calls === 1) return finish('unavailable', [...reasons, 'MALFORMED_PAGE']);
       if (items === null) reasons.add('MALFORMED_PAGE');
       for (const item of items ?? []) {
         const kept = reading.project(item);
