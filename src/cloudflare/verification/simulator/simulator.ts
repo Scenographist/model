@@ -341,6 +341,7 @@ export class Simulator {
         return { id: r.id, ...data, canonical_deployment: shown(all.find((d) => d.data['environment'] === 'production')), latest_deployment: shown(all[0]) };
       }
       case 'd1': return { uuid: r.id, ...data };
+      case 'api-operation': return { operation_id: r.id, ...data };
       case 'build': return { build_uuid: r.id, ...data };
       case 'queue': {
         const all = this.#seen().filter((x) => x.accountId === r.accountId), sends = all.filter((w) => w.kind === 'worker' && (w.data['bindings'] as readonly Json[] | undefined)?.some((b) => object(b)['queue_name'] === data['queue_name']));

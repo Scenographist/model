@@ -83,6 +83,9 @@ test('page, cursor, after and plain lists each give every item once', async () =
   // A client that reads one page of these loses rows.
   for (const [path, count, take] of [[`${A}/queues`, 4, (r: any) => r], [`${A}/pages/projects`, 2, (r: any) => r], [`${W}/deployments`, 1, (r: any) => r.deployments]] as const) assert.equal((await walk(path, 'page', take)).length, count, path);
   assert.equal((await walk(`/zones/${prod.zoneId}/rulesets`, 'after', (r) => r)).length, 2);
+  const shield = (size: number) => call(sim, 'GET', `/zones/${prod.zoneId}/api_gateway/operations`, { query: { per_page: size } });
+  assert.equal((await shield(100)).status, 400, 'at most 50 a page'); assert.deepEqual(JSON.parse((await shield(50)).body).result.map((o: any) => [o.method, o.id, typeof o.operation_id]), [['GET', undefined, 'string'], ['POST', undefined, 'string']]);
+  assert.equal(JSON.parse((await call(sim, 'GET', `/accounts/${prod.accountId}/gateway/rules`)).body).result.length, 4, 'one account, two environments');
   assert.equal(parse(await call(sim, 'GET', `${A}/queues`)).result.length, 4);
   const cursor = parse(await call(sim, 'GET', `${A}/r2/buckets`, { query: { per_page: 1 } })).result_info.cursor;
   assert.equal((await call(sim, 'GET', `/zones/${prod.zoneId}/rulesets`, { query: { cursor } })).status, 400, 'a cursor is good for one path only');

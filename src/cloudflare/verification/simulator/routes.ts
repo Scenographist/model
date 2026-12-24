@@ -87,6 +87,7 @@ export const ROUTES: readonly Route[] = [
   list(`${A}/access/apps`, 'access-app', 'Access: Apps and Policies Read', 'page'), get(`${A}/access/apps/{id}`, 'access-app', 'Access: Apps and Policies Read'),
   list(`${A}/access/apps/{app}/policies`, 'access-policy', 'Access: Apps and Policies Read', 'page'), r('PUT', `${A}/access/apps/{app}/policies/{id}`, 'update', 'access-policy', 'Access: Apps and Policies Write'),
 
+  list(`${Z}/api_gateway/operations`, 'api-operation', 'Domain API Gateway Read', 'page', { largest: 50 }), list(`${A}/gateway/rules`, 'gateway-rule', 'Zero Trust Read'),
   list(`${A}/logs/audit`, 'audit-log', 'Audit Logs Read', 'cursor', { size: 'limit' }),
   list(`${A}/billing/usage`, 'usage', 'Billing Read', 'none', { unverified: true }),
   r('POST', '/graphql', 'graphql', 'analytics', 'Account Analytics Read'),
