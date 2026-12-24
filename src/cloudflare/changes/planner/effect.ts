@@ -200,6 +200,7 @@ export async function execute(given: EffectRequest, ports: EffectPorts, guard: G
   const attempts: Attempt[] = [];
   let auditId: string | null = null;
   const result = (status: EffectStatus, code: string, entryRef: string | null = null, receipt: EffectReceipt | null = null): EffectResult => ({ status, code, auditId, entryRef, receipt, attempts });
+  /** `auditId` is the last decision that was stored. A later one that cannot be stored changes nothing. */
   const decide = async (outcome: 'allowed' | 'denied', code: string): Promise<boolean> => {
     const q = planRisk(request.plan);
     try {
@@ -231,8 +232,11 @@ export async function execute(given: EffectRequest, ports: EffectPorts, guard: G
       projectRef: request.projectRef, environment: plan.target.environment, actorRef: request.actorRef, operation: operation.id, idempotencyDigest: digestJson({ plan: plan.ref }),
       planRef: plan.ref, planDigest: plan.digest, targetRef: plan.target.ref, grantRef: request.grantRef,
     }));
-    if (r.status === 'grant-used') return result('denied', 'GRANT_USED');
-    if (r.status === 'busy') return result('denied', 'TARGET_BUSY', r.entry.ref);
+    if (r.status === 'grant-used' || r.status === 'busy') {
+      const code = r.status === 'busy' ? 'TARGET_BUSY' : 'GRANT_USED';
+      await decide('denied', code);
+      return result('denied', code, r.status === 'busy' ? r.entry.ref : null);
+    }
     if (r.status === 'duplicate') return result(statusOf(r.entry.state, r.entry.code), 'DUPLICATE', r.entry.ref);
     entry = r.entry;
   } catch { return result('denied', 'AUDIT_UNAVAILABLE'); }
@@ -243,6 +247,8 @@ export async function execute(given: EffectRequest, ports: EffectPorts, guard: G
   };
   /** Ends an entry for which nothing was sent. */
   const stop = async (code: string): Promise<EffectResult> => {
+    // The record says "allowed" already. Without a second one it would look as if this had been sent.
+    await decide('denied', code);
     try { await store(() => ledger.abandon(entry.ref, code)); } catch { return result('failed', 'AUDIT_UNAVAILABLE', entry.ref); }
     return result('failed', code, entry.ref);
   };

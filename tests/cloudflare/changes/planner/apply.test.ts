@@ -46,6 +46,12 @@ test('a plan for another operation or target, or an unknown one, is denied, audi
   for (const bad of [null, await ask({ resource: 'd1' }), await ask({ url: 'https://evil.test' })]) await assert.rejects(applyTool('state.configure', [spec], bad, ctx), (e) => e instanceof Refusal && e.code === 'INVALID' && !e.message.includes('evil'));
   const guarded = await applyTool('state.configure', [spec], await ask(), ctx, () => async () => 'NOT_NOW');
   assert.deepEqual([guarded.status, guarded.warnings], ['failed', ['not-now']]);
+  assert.deepEqual(w.ledger.decisions.slice(-2).map((d) => [d.outcome, d.code]), [['allowed', 'ALLOWED'], ['denied', 'NOT_NOW']], 'a late refusal is audited too');
+  w.ledger.failAt = { at: 'recordDecision', when: 'before', times: 9 };
+  for (const change of [{}, { planRef: 'ref_plan-of-nobody-01' }]) {
+    const lost = await applyTool('state.configure', [spec], await ask(change), ctx);
+    assert.deepEqual([lost.status, lost.warnings.at(-1), validate(spec.outputSchema, lost).errors], ['unavailable', 'audit-unavailable', []]);
+  }
   assert.equal(w.cloud.writes.length, 0);
 });
 

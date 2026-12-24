@@ -43,10 +43,10 @@ export function applySpec(o: { kind: Kind; action: Action; discriminator: string
 export async function applyTool(tool: string, specs: readonly OperationSpec[], given: unknown, ctx: ApplyContext, guardOf: (plan: ChangePlan) => Guard | null = () => null): Promise<Result<Applied>> {
   const spec = specs.find((s) => s.tool === tool && s.discriminator !== null && s.variant === (given as Record<string, unknown> | null)?.[s.discriminator]);
   const errors = spec ? validate(spec.inputSchema, given).errors.map((e) => `${e.path || '/'} ${e.keyword}`) : ['/ is not one of the variants'];
-  const deny = async (q: ApplyInput | null, code: string): Promise<string> => ctx.ledger.recordDecision({
+  const deny = async (q: ApplyInput | null, code: string): Promise<string | null> => ctx.ledger.recordDecision({
     requestId: q?.requestId ?? 'invalid', projectRef: ctx.projectRef, actorRef: ctx.actorRef, operation: spec ? operationId(spec) : tool, environment: null, targetRef: q?.target ?? null, planRef: q?.planRef ?? null, risk: null, policyRevision: null,
     outcome: 'denied', code, at: iso(ctx.clock.now()),
-  }).catch(() => handle('audit-lost', '0'.repeat(20)));
+  }).catch(() => null);
   if (!spec || errors.length) { await deny(null, 'INVALID'); throw new Refusal('INVALID', [...new Set(errors)].slice(0, 10)); }
   const q = given as ApplyInput;
   let plan: ChangePlan | null = null;
@@ -61,9 +61,14 @@ export async function applyTool(tool: string, specs: readonly OperationSpec[], g
   return envelope(q, out, ctx.clock.now());
 }
 
+/** Stands where the catalogue wants an audit handle and none could be stored. The status then says `unavailable`. */
+export const AUDIT_LOST = handle('audit-lost', '0'.repeat(20));
+
 /** The result of an effect in the form of the catalogue. */
 export function envelope(q: Pick<ApplyInput, 'requestId' | 'planRef' | 'target'>, out: EffectResult, now: number): Result<Applied> {
-  const base = { v: 1 as const, requestId: q.requestId, evidenceRefs: out.entryRef ? [out.entryRef] : [], observedAt: iso(now), warnings: out.status === 'ok' ? [] : [word(out.code)], auditId: out.auditId ?? handle('audit-lost', '0'.repeat(20)) };
+  const base = { v: 1 as const, requestId: q.requestId, evidenceRefs: out.entryRef ? [out.entryRef] : [], observedAt: iso(now), warnings: out.status === 'ok' ? [] : [word(out.code)], auditId: out.auditId ?? AUDIT_LOST };
+  // Without a record there is no decision to report. Nothing was sent either.
+  if (out.auditId === null && out.status === 'denied') return { ...base, status: 'unavailable', warnings: [...new Set([...base.warnings, 'audit-unavailable'])], error: { code: 'UNAVAILABLE', retryable: true } };
   const job = { ref: out.entryRef ?? q.planRef, state: out.status === 'unknown' ? 'unknown' : 'verifying', retryAfterMs: 30_000 } as unknown as Applied;
   switch (out.status) {
     case 'ok': return { ...base, status: 'ok', data: { planRef: q.planRef, targetRef: q.target, entryRef: out.entryRef ?? q.planRef } };
