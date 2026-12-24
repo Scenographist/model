@@ -6,8 +6,8 @@ import { isPlainObject, type JsonObject } from '../../../core/json-schema.ts';
 import { Refusal } from '../../../core/refusal.ts';
 import type { Environment, ResourceKind } from '../../architecture/catalog/index.ts';
 import {
-  type AssignedResource, type AssignedScope, asArray, asOne, boolAt, type Collected, countAt, type Coverage, heldIn, HEX32, nodeId, type Observation, type ObservedEdge, type ObservedNode, type Read,
-  type Reader, SKIP, stringAt, timeAt, WORKERS,
+  asArray, asOne, boolAt, type Child, type Children, childrenOf, countAt, type Coverage, heldIn, HEX32, nodeId, type Observation, type ObservedEdge, type ObservedNode, type Reader, SKIP, stringAt,
+  type Subject, targetOf, timeAt, WORKERS,
 } from '../graph/index.ts';
 import { BUILDS_READ, DEPLOYMENTS, DOMAINS, PAGES, PAGES_PROJECT, PAGES_PROJECTS, QUEUE_NAMES, ROUTES, SCHEDULES, SETTINGS_READ, SOURCE, VERSIONS } from './operations.ts';
 import { type SourceSummary, summarizeSource } from './source.ts';
@@ -24,7 +24,6 @@ const at = (item: unknown, key: string): unknown => (isPlainObject(item) && Obje
 const word = (item: unknown, key: string): string | undefined => stringAt(item, key, WORD)?.replaceAll(/[_:]/g, '-');
 const given = <T extends object>(o: T): T => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as T;
 
-export interface Subject { readonly scope: AssignedScope; readonly read: Read; readonly on: AssignedResource }
 const script = ({ on }: Subject) => ({ account: on.account, path: { script_name: on.providerId } });
 const project = ({ on }: Subject) => ({ account: on.account, path: { project_name: on.providerId } });
 
@@ -52,7 +51,7 @@ function binding(item: unknown): RawBinding | null {
       const bucket = stringAt(item, 'bucket_name', NAME);
       const where = at(item, 'jurisdiction');
       // One name can exist once in every jurisdiction.
-      return to('r2', bucket === undefined || where === undefined ? bucket : typeof where === 'string' && WORD.test(where) ? `${where}/${bucket}` : undefined);
+      return to('r2', bucket === undefined || where === undefined ? bucket : where === 'default' ? bucket : typeof where === 'string' && WORD.test(where) ? `${where}/${bucket}` : undefined);
     }
     case 'queue': { const queue = stringAt(item, 'queue_name', NAME); return { name, type, target: queue === undefined ? 'unknown' : { queue } }; }
     default: return { name, type, target: null };
@@ -123,16 +122,8 @@ export async function readSettings(s: Subject): Promise<Settings | { readonly co
   };
 }
 
-const within = ({ on }: Subject) => ({ kind: on.kind, providerId: on.providerId });
-const observe = (s: Subject, kind: ResourceKind, { items, coverage }: Collected<{ readonly node: ObservedNode; readonly edges?: readonly ObservedEdge[]; readonly nodes?: readonly ObservedNode[] }>): Observation => ({
-  kind, account: s.on.account, subject: s.on.providerId, coverage, nodes: items.flatMap((i) => [i.node, ...(i.nodes ?? [])]), edges: items.flatMap((i) => i.edges ?? []),
-});
-export interface Child { readonly id: string; readonly extra: JsonObject; readonly node: ObservedNode; readonly edges?: readonly ObservedEdge[]; readonly nodes?: readonly ObservedNode[] }
-export interface Children<T extends Child> { readonly items: readonly T[]; readonly coverage: Coverage; readonly observation: Observation }
-const children = <T extends Child>(s: Subject, kind: ResourceKind, got: Collected<T>): Children<T> => ({ ...got, observation: observe(s, kind, got) });
-
 export async function readVersions(s: Subject): Promise<Children<Child>> {
-  return children(s, 'worker-version', await s.read({
+  return childrenOf(s, 'worker-version', await s.read({
     operation: VERSIONS, place: script(s), items: listAt('items'), identity: idOf,
     project: (item): Child | null => {
       const id = stringAt(item, 'id', UUID);
@@ -141,7 +132,7 @@ export async function readVersions(s: Subject): Promise<Children<Child>> {
       const meta = at(item, 'metadata');
       return {
         id, extra: given({ number, createdAt: timeAt(meta, 'created_on'), origin: word(meta, 'source') }),
-        node: given({ kind: 'worker-version', providerId: id, facts: number === undefined ? {} : { number }, within: within(s), label: number === undefined ? undefined : `v${number}` }) as ObservedNode,
+        node: given({ kind: 'worker-version', providerId: id, facts: number === undefined ? {} : { number }, within: targetOf(s), label: number === undefined ? undefined : `v${number}` }) as ObservedNode,
       };
     },
   }));
@@ -149,7 +140,7 @@ export async function readVersions(s: Subject): Promise<Children<Child>> {
 
 export interface Deployment extends Child { readonly createdAt: string | undefined; readonly versions: readonly { readonly id: string; readonly percentage: number }[] }
 export async function readDeployments(s: Subject): Promise<Children<Deployment> & { readonly active: Deployment | null }> {
-  const got = children(s, 'worker-deployment', await s.read({
+  const got = childrenOf(s, 'worker-deployment', await s.read({
     operation: DEPLOYMENTS, place: script(s), items: listAt('deployments'), identity: idOf,
     project: (item): Deployment | null => {
       const id = stringAt(item, 'id', UUID);
@@ -162,8 +153,8 @@ export async function readDeployments(s: Subject): Promise<Children<Deployment> 
       const createdAt = timeAt(item, 'created_on');
       const self = { kind: 'worker-deployment', providerId: id } as const;
       return {
-        id, createdAt, versions, extra: given({ createdAt }), node: { ...self, facts: {}, within: within(s) },
-        nodes: versions.map((v) => ({ kind: 'worker-version', providerId: v.id, facts: {}, within: within(s) })),
+        id, createdAt, versions, extra: given({ createdAt }), node: { ...self, facts: {}, within: targetOf(s) },
+        nodes: versions.map((v) => ({ kind: 'worker-version', providerId: v.id, facts: {}, within: targetOf(s) })),
         edges: versions.map((v) => ({ kind: 'deploys', from: self, to: { kind: 'worker-version', providerId: v.id } })),
       };
     },
@@ -182,8 +173,8 @@ export async function readBuilds(s: Subject): Promise<Children<Build>> {
     project: (item) => (at(item, 'id') === s.on.providerId ? stringAt(item, 'tag', /^[A-Za-z0-9_-]{1,64}$/) ?? null : SKIP),
   });
   const [tag] = tags.items;
-  if (tag === undefined) return children(s, 'worker-build', { items: [], coverage: tags.coverage.state === 'complete' ? { ...tags.coverage, state: 'unavailable', reasons: ['NOT_FOUND'] } : tags.coverage });
-  return children(s, 'worker-build', await s.read({
+  if (tag === undefined) return childrenOf(s, 'worker-build', { items: [], coverage: tags.coverage.state === 'complete' ? { ...tags.coverage, state: 'unavailable', reasons: ['NOT_FOUND'] } : tags.coverage });
+  return childrenOf(s, 'worker-build', await s.read({
     operation: BUILDS_READ, place: { account: s.on.account, path: { external_script_id: tag } }, items: asArray, identity: idOf,
     project: (item): Build | null => {
       const [id, status] = [stringAt(item, 'build_uuid', UUID), word(item, 'status')];
@@ -192,7 +183,7 @@ export async function readBuilds(s: Subject): Promise<Children<Build>> {
       const outcome = word(item, 'build_outcome');
       return {
         id, commit, succeeded: status === 'stopped' && outcome === 'success', extra: given({ createdAt: timeAt(item, 'created_on'), status, outcome, commit }),
-        node: { kind: 'worker-build', providerId: id, facts: {}, within: within(s) },
+        node: { kind: 'worker-build', providerId: id, facts: {}, within: targetOf(s) },
       };
     },
   }));
@@ -206,12 +197,11 @@ const shape = (pattern: string): JsonObject => {
 };
 
 export interface Route extends Child { readonly zone: string }
-export type Routes = Children<Route> & { readonly kind: 'route' | 'domain' };
-export async function readRoutes(s: Subject): Promise<readonly Routes[]> {
+export async function readRoutes(s: Subject): Promise<readonly Children<Route>[]> {
   const { scope, read, on } = s;
   const worker = { kind: 'worker', providerId: on.providerId } as const;
   const make = (kind: 'route' | 'domain', id: string, zone: string, extra: JsonObject): Route =>
-    ({ id, zone, extra, node: { kind, providerId: id, facts: {}, within: within(s) }, edges: [{ kind: 'routesTo', from: { kind, providerId: id }, to: worker }] });
+    ({ id, zone, extra, node: { kind, providerId: id, facts: {}, within: targetOf(s) }, edges: [{ kind: 'routesTo', from: { kind, providerId: id }, to: worker }] });
   const zones = scope.zones.filter((z) => z.account === on.account);
   const domains = await read({
     operation: DOMAINS, place: { account: on.account }, params: { service: on.providerId }, items: asArray, identity: idOf,
@@ -223,7 +213,7 @@ export async function readRoutes(s: Subject): Promise<readonly Routes[]> {
       return id === undefined || host === undefined ? null : make('domain', id, zone.alias, given({ ...shape(host), enabled: boolAt(item, 'enabled') }));
     },
   });
-  const out: Routes[] = [{ kind: 'domain', ...children(s, 'domain', domains) }];
+  const out = [childrenOf(s, 'domain', domains)];
   for (const { alias: zone } of zones) {
     const routes = await read({
       operation: ROUTES, place: { account: on.account, zone }, items: asArray, identity: idOf,
@@ -233,8 +223,8 @@ export async function readRoutes(s: Subject): Promise<readonly Routes[]> {
         return id === undefined || pattern === undefined ? null : make('route', id, zone, shape(pattern));
       },
     });
-    const got = children(s, 'route', routes);
-    out.push({ kind: 'route', ...got, observation: { ...got.observation, zone } });
+    const got = childrenOf(s, 'route', routes);
+    out.push({ ...got, observation: { ...got.observation, zone } });
   }
   return out;
 }
@@ -248,12 +238,12 @@ const pagesDeployment = (s: Subject, item: unknown): PagesDeployment | null => {
   const createdAt = timeAt(item, 'created_on');
   return {
     id, createdAt, commit, deployed: stage === 'deploy' && status === 'success' && !skipped, extra: given({ createdAt, stage, status, skipped, commit }),
-    node: { kind: 'pages-deployment', providerId: id, facts: {}, within: within(s) },
+    node: { kind: 'pages-deployment', providerId: id, facts: {}, within: targetOf(s) },
   };
 };
 /** Production and preview share one project. Only this environment's deployments are shown. */
 export async function readPagesDeployments(s: Subject, environment: Environment): Promise<Children<PagesDeployment>> {
-  return children(s, 'pages-deployment', await s.read({
+  return childrenOf(s, 'pages-deployment', await s.read({
     operation: PAGES, place: project(s), items: asArray, identity: idOf, project: (item) => (at(item, 'environment') === environment ? pagesDeployment(s, item) : SKIP),
   }));
 }

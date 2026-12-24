@@ -1,13 +1,11 @@
 // worker.inspect for one trusted session.
 import type { Json, JsonObject } from '../../../core/json-schema.ts';
-import type { ResourceKind, Result } from '../../architecture/catalog/index.ts';
+import type { Result } from '../../architecture/catalog/index.ts';
 import {
-  type Answer, type AssignedResource, type AssignedScope, childKey, codeOf, type Coverage, failureOf, type Graph, type GraphSession, type Handler, type Listed, type Read, unavailable,
+  type Answer, type Child, childKeyOf, type Children, codesOf, type Coverage, failureOf, type GraphSession, type Handler, linkOf, listChildren, type Listed, type Subject, subjectOf, timesOf, unavailable,
 } from '../graph/index.ts';
 import { configFindings, type PagesConfig, type WorkerConfig } from './config.ts';
-import {
-  type Child, type Children, readBuilds, readDeployments, readPagesDeployments, readPagesProject, readRoutes, readSettings, readSource, readVersions, type SeenBinding, type Subject,
-} from './readers.ts';
+import { readBuilds, readDeployments, readPagesDeployments, readPagesProject, readRoutes, readSettings, readSource, readVersions, type SeenBinding } from './readers.ts';
 import { pairRelease, type ReleaseEvidence } from './release.ts';
 
 export interface WorkerMapOptions {
@@ -25,45 +23,16 @@ export interface WorkerMap { call(tool: string, input: unknown): Promise<Result>
 /** Types whose names say nothing private. Others are only counted unless the configuration names them. */
 const PLAIN_TYPES: ReadonlySet<string> = new Set(['ai', 'assets', 'd1', 'durable_object_namespace', 'kv_namespace', 'queue', 'r2_bucket', 'ratelimit', 'service', 'vectorize', 'version_metadata', 'workflow', 'browser', 'images', 'hyperdrive', 'analytics_engine']);
 const EXPECTED: ReadonlySet<string> = new Set(['NOT_FOUND']);
-const codes = (...all: readonly Coverage[]): string[] => all.filter((c) => c.state !== 'complete' || c.reasons.length).flatMap((c) => c.reasons.map(codeOf));
-const times = (...all: readonly Coverage[]): string[] => all.map((c) => c.observedAt);
 const same = (a: readonly string[], b: readonly string[]): boolean => a.length === b.length && a.every((x, i) => x === b[i]);
-const linkOf = (r: AssignedResource): string => r.declaredAs ?? r.providerId;
 
 export function createWorkerMap({ session, worker, pages, evidence = () => [], artifacts = () => [] }: WorkerMapOptions): WorkerMap {
-  /** The assigned resource behind a target, or the one refusal. */
-  const subject = (scope: AssignedScope, read: Read, ref: string, kind: ResourceKind): Subject & { readonly key: string } => {
-    const node = session.node(session.graph(scope), ref);
-    if (node.kind !== kind) throw unavailable();
-    return { scope, read, on: session.assigned(scope, node), key: node.key };
-  };
-  const refOf = ({ scope, on }: Subject, kind: ResourceKind, id: string): string => {
-    const account = scope.accounts.find((a) => a.alias === on.account)!.accountId;
-    const zone = on.zone === undefined ? null : scope.zones.find((z) => z.alias === on.zone)!.zoneId;
-    return childKey(scope, account, zone, on, { kind, providerId: id });
-  };
-  const show = (graph: Graph, related: ReturnType<GraphSession['relations']>, key: string, extra: JsonObject): JsonObject => {
-    const { state: _s, freshness: _f, drift: _d, reasons: _r, ...resource } = session.present(graph.nodes.get(key)!, related);
-    return { ...resource, ...extra };
-  };
-  /** One listing as items. `more` adds what depends on the whole list. */
-  const list = (s: Subject, parts: readonly (Children<Child> & { kind: ResourceKind })[], more: (c: Child) => JsonObject = () => ({}), note: readonly string[] = []): Listed => {
-    const all = parts.map((p) => p.coverage);
-    const failed = all.map(failureOf);
-    // With several sources, one that answered is worth showing.
-    if (failed.every((f) => f)) return { items: [], observedAt: times(...all), warnings: codes(...all), failure: failed[0]! };
-    session.learn(s.scope, parts.map((p) => p.observation));
-    const graph = session.graph(s.scope);
-    const related = session.relations(graph);
-    const items = parts.flatMap((p) => p.items.map((c) => show(graph, related, refOf(s, p.kind, c.id), { ...c.extra, ...more(c) })));
-    return { items, observedAt: times(...all), warnings: [...codes(...all), ...note] };
-  };
+  const list = (s: Subject, parts: readonly Children<Child>[], more?: (c: Child) => JsonObject, note?: readonly string[]): Listed => listChildren(session, s, parts, more, note);
 
-  async function settings(s: Subject & { key: string }): Promise<Answer> {
+  async function settings(s: Subject): Promise<Answer> {
     const got = await readSettings(s);
     if (!('observation' in got)) {
       if (got.gone) session.learn(s.scope, [got.gone]);
-      return { data: {}, observedAt: [], warnings: codes(got.coverage), failure: failureOf(got.coverage) ?? { status: 'failed', code: 'PROVIDER' } };
+      return { data: {}, observedAt: [], warnings: codesOf(got.coverage), failure: failureOf(got.coverage) ?? { status: 'failed', code: 'PROVIDER' } };
     }
     session.learn(s.scope, [got.observation]);
     const graph = session.graph(s.scope);
@@ -90,11 +59,11 @@ export function createWorkerMap({ session, worker, pages, evidence = () => [], a
         resource: session.present(graph.nodes.get(s.key)!, session.relations(graph)) as unknown as Json, crons: got.crons?.slice(0, 20) ?? [], cronState, bindings: bindings.slice(0, 200) as Json[],
         others: [...others].sort().map(([type, count]) => ({ type, count })), findings: [...(declared ? configFindings(declared, pages) : []), ...live, ...crossing].slice(0, 100) as unknown as Json[],
       },
-      observedAt: times(got.coverage), warnings: [...codes(got.coverage, ...got.also), ...(got.unreadable ? ['binding-not-readable'] : []), ...(bindings.length > 200 ? ['truncated'] : [])],
+      observedAt: timesOf(got.coverage), warnings: [...codesOf(got.coverage, ...got.also), ...(got.unreadable ? ['binding-not-readable'] : []), ...(bindings.length > 200 ? ['truncated'] : [])],
     };
   }
 
-  async function release(s: Subject & { key: string }): Promise<Answer> {
+  async function release(s: Subject): Promise<Answer> {
     const { environment } = s.scope;
     const projects = s.scope.resources.filter((r) => r.kind === 'pages-project');
     const front = projects.length === 1 ? projects[0] : projects.find((r) => pages !== null && linkOf(r) === pages.project);
@@ -117,7 +86,7 @@ export function createWorkerMap({ session, worker, pages, evidence = () => [], a
         service = !targets.length || targets.includes(undefined) ? 'absent' : targets.every((t) => t === s.on.providerId) ? 'this-worker' : 'other-worker';
         if (live?.deployed) {
           frontend = { id: live.id, commit: live.commit ?? null, newer: list.items.some((d) => d.deployed && live.createdAt !== undefined && d.createdAt !== undefined && d.createdAt > live.createdAt) };
-          shown = session.refOf(refOf(f, 'pages-deployment', live.id));
+          shown = session.refOf(childKeyOf(f, 'pages-deployment', live.id));
         }
       }
     }
@@ -130,30 +99,30 @@ export function createWorkerMap({ session, worker, pages, evidence = () => [], a
       data: {
         state: result.state, reasons: [...result.reasons, ...(frontend === null && environment === 'preview' ? ['preview-has-no-single-frontend'] : [])].slice(0, 20),
         ...(shown === null ? {} : { frontend: shown }), ...(result.frontendCommit === null ? {} : { frontendCommit: result.frontendCommit }),
-        pairs: result.pairs.map((p) => ({ version: session.refOf(refOf(s, 'worker-version', p.versionId)), percentage: p.percentage, state: p.state, reason: p.reason, ...(p.commit === null ? {} : { commit: p.commit }) })),
+        pairs: result.pairs.map((p) => ({ version: session.refOf(childKeyOf(s, 'worker-version', p.versionId)), percentage: p.percentage, state: p.state, reason: p.reason, ...(p.commit === null ? {} : { commit: p.commit }) })),
       },
-      observedAt: times(...seen), warnings: codes(...seen).filter((c) => !EXPECTED.has(c.toUpperCase().replaceAll('-', '_'))),
+      observedAt: timesOf(...seen), warnings: codesOf(...seen).filter((c) => !EXPECTED.has(c.toUpperCase().replaceAll('-', '_'))),
     };
   }
 
   const inspect: Handler = async (call, scope, read) => {
     const view = call.spec.variant;
-    const s = subject(scope, read, call.input.target, view === 'pages' ? 'pages-project' : 'worker');
+    const s = subjectOf(session, scope, read, call.input.target, [view === 'pages' ? 'pages-project' : 'worker']);
     const page = (load: () => Promise<Listed>): Promise<Answer> => session.page(call, scope, load);
     switch (view) {
       case 'settings': return settings(s);
       case 'release': return release(s);
-      case 'versions': return page(async () => list(s, [{ kind: 'worker-version', ...await readVersions(s) }]));
+      case 'versions': return page(async () => list(s, [await readVersions(s)]));
       case 'deployments': return page(async () => {
         const got = await readDeployments(s);
         const active = (c: Child): string => (got.active === null ? 'unknown' : c.id === got.active.id ? 'yes' : 'no');
-        return list(s, [{ kind: 'worker-deployment', ...got }], (c) => ({
-          active: active(c), traffic: got.items.find((d) => d.id === c.id)!.versions.map((v) => ({ version: session.refOf(refOf(s, 'worker-version', v.id)), percentage: v.percentage })),
+        return list(s, [got], (c) => ({
+          active: active(c), traffic: got.items.find((d) => d.id === c.id)!.versions.map((v) => ({ version: session.refOf(childKeyOf(s, 'worker-version', v.id)), percentage: v.percentage })),
         }));
       });
       case 'builds': return page(async () => {
         const got = await readBuilds(s);
-        return list(s, [{ kind: 'worker-build', ...got }], undefined, got.coverage.state === 'complete' && !got.items.length ? ['no-build-history'] : []);
+        return list(s, [got], undefined, got.coverage.state === 'complete' && !got.items.length ? ['no-build-history'] : []);
       });
       case 'routes': return page(async () => {
         const parts = await readRoutes(s);
@@ -161,13 +130,13 @@ export function createWorkerMap({ session, worker, pages, evidence = () => [], a
         const zones = new Map([...session.graph(scope).nodes.values()].filter((n) => n.kind === 'zone').map((n) => [n.alias, session.refOf(n.key)]));
         return list(s, parts, (c) => ({ zoneRef: zones.get(zoneOf.get(c)!)! }));
       });
-      case 'pages': return page(async () => list(s, [{ kind: 'pages-deployment', ...await readPagesDeployments(s, scope.environment) }]));
+      case 'pages': return page(async () => list(s, [await readPagesDeployments(s, scope.environment)]));
       case 'sourceDigest': {
         const { found, coverage } = await readSource(s);
-        if (!found) return { data: {}, observedAt: [], warnings: codes(coverage), failure: failureOf(coverage) ?? { status: 'failed', code: 'PROVIDER' } };
+        if (!found) return { data: {}, observedAt: [], warnings: codesOf(coverage), failure: failureOf(coverage) ?? { status: 'failed', code: 'PROVIDER' } };
         const known = artifacts(s.on.alias);
         const match = known.find((a) => a.digest === found.digest);
-        return { data: { ...found, comparison: match ? 'match' : known.length ? 'differs' : 'no-reference', ...(match ? { commit: match.commit } : {}) } as unknown as JsonObject, observedAt: times(coverage), warnings: codes(coverage) };
+        return { data: { ...found, comparison: match ? 'match' : known.length ? 'differs' : 'no-reference', ...(match ? { commit: match.commit } : {}) } as unknown as JsonObject, observedAt: timesOf(coverage), warnings: codesOf(coverage) };
       }
       default: throw unavailable();
     }
