@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { checkResult, LIMITS, resolveCall } from '../../../../src/cloudflare/architecture/catalog/index.ts';
+import { checkResult, LIMITS, operationId, resolveCall } from '../../../../src/cloudflare/architecture/catalog/index.ts';
 import { sha256 } from '../../../../src/core/digest.ts';
-import { collect } from '../../../../src/cloudflare/architecture/transport/index.ts';
+import { collect, CredentialLimits } from '../../../../src/cloudflare/architecture/transport/index.ts';
 import { exhausted, retryAfter } from '../../../../src/cloudflare/architecture/transport/answer.ts';
 import { compileRequest } from '../../../../src/cloudflare/architecture/transport/compile.ts';
 import { assertNoViolations, leaks } from '../../../../src/cloudflare/verification/simulator/index.ts';
@@ -405,4 +405,26 @@ test('what belongs to somebody else is left out, and a gap inside one thing is s
   assert.deepEqual(said(await scripted([one], { refs: { mint: own } }).run(ONE, params(), undefined, scope('aurora', 'production', 'read', { 'target.id': 'db-1' }))), ['failed', 'PROVIDER', false, []]);
   const gap = await scripted([ok({ uuid: 'row-1', name: 'db' })], { refs: { mint: (s, o, f, v) => ({ refs: made(s, o, f, v) as any, incomplete: true }) } }).run(ONE, params(), undefined, scope('aurora', 'production', 'read', { 'target.id': 'db-1' }));
   assert.deepEqual([said(gap), (gap as any).data.nameAlias], [['partial', 'PARTIAL', false, ['outside-scope']], 'db']);
+});
+
+test('a slash is text in a query value and nowhere else', () => {
+  const get = (values: Record<string, string>, provider: object) => compileRequest({ ...catalog.operations.find((o) => operationId(o) === BUCKETS)!, paging: null, provider: { kind: 'rest', method: 'GET', path: '/accounts/{a}/r2/buckets', params: { a: 'account.id' }, query: { prefix: { from: 'target.name' } }, body: null, ...provider } } as any, scope('aurora', 'production', 'read', values), {}, null, {});
+  assert.deepEqual(get({ 'target.name': 'public/images/' }, {}).query, { prefix: 'public/images/' });
+  for (const bad of ['/x', '../x', 'a b', 'a?b', 'a&b', 'a%2fb', 'a\nb', '']) assert.throws(() => get({ 'target.name': bad }, {}), /SCOPE/, bad);
+  assert.throws(() => get({ 'target.name': 'a/b' }, { path: '/accounts/{a}/r2/buckets/{b}', params: { a: 'account.id', b: 'target.name' }, query: {} }), /SCOPE/);
+});
+
+test('two transports with the same limits share the quiet time and the requests of a credential', async () => {
+  const limits = new CredentialLimits(), busy = { status: 429, headers: { 'retry-after': '60' }, body: '{}' };
+  const first = scripted([busy], { limits }), second = scripted([ok(rows(0, 1))], { limits }), apart = scripted([ok(rows(0, 1))]);
+  await first.run(DNS);
+  assert.deepEqual([said(await second.run(DNS))[1], second.sent.length], ['THROTTLED', 0]);
+  assert.equal((await apart.run(DNS)).status, 'ok');
+  const together = new CredentialLimits(), holds = scripted(['hang'], { limits: together, concurrency: 1 }), next = scripted([ok(rows(0, 1))], { limits: together, concurrency: 1 });
+  const stop = new AbortController(), waiting = holds.transport.request(DNS, scope(), params() as any, stop.signal);
+  while (!holds.sent.length) await new Promise((r) => setImmediate(r));
+  assert.deepEqual([(await next.transport.request(DNS, scope(), params(2, { deadlineMs: 100 }) as any, stop.signal)).status, next.sent.length], ['unavailable', 0]);
+  stop.abort();
+  await waiting;
+  assert.equal((await next.run(DNS, params(3))).status, 'ok');
 });
