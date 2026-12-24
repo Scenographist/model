@@ -52,7 +52,7 @@ export class WorkerLab implements Transport {
   /** What the next build makes. */
   buildResult: { outcome: string; ms: number; payload: Payload | null; runtime?: JsonObject; bindings?: readonly JsonObject[]; deploys?: boolean } = { outcome: 'success', ms: 120_000, payload: null };
   #versions: Shown<LabVersion>[] = [];
-  #deployments: Shown<{ id: string; versions: readonly { version_id: string; percentage: number }[] }>[] = [];
+  #deployments: Shown<{ id: string; versions: readonly { version_id: string; percentage: number }[]; annotations: JsonObject }>[] = [];
   #builds: LabBuild[] = [];
   #late: { at: number; run: () => void }[] = [];
   #n = 0;
@@ -68,7 +68,7 @@ export class WorkerLab implements Transport {
 
   /** Puts a version there without a call, as an earlier release or as someone else's change. */
   seedVersion(v: Omit<LabVersion, 'id'>, at = this.clock.now()): string { const id = this.#id('version'); this.#versions.unshift({ at, item: { ...v, id } }); return id; }
-  seedTraffic(versions: readonly { version_id: string; percentage: number }[], at = this.clock.now()): void { this.#deployments.unshift({ at, item: { id: this.#id('deployment'), versions } }); }
+  seedTraffic(versions: readonly { version_id: string; percentage: number }[], at = this.clock.now(), annotations: JsonObject = {}): void { this.#deployments.unshift({ at, item: { id: this.#id('deployment'), versions, annotations } }); }
   /** Somebody else's build, long done. It made no version that is still there. */
   seedBuild(commit: string): void { this.#builds.unshift({ uuid: this.#id('build'), commit, startedAt: 0, build: this.trigger.buildCommand, deploy: this.trigger.deployCommand, outcome: 'success', ms: 0, done: true }); }
   dropVersion(id: string): void { this.#versions = this.#versions.filter((v) => v.item.id !== id); }
@@ -154,7 +154,7 @@ export class WorkerLab implements Transport {
     if (q.path === `/accounts/${ACCOUNT}/workers/scripts/${SCRIPT}/deployments`) {
       const versions = body['versions'] as unknown as { version_id: string; percentage: number }[];
       if (!versions.every((v) => this.version(v.version_id))) return reply(404, null);
-      this.seedTraffic(versions, at);
+      this.seedTraffic(versions, at, body['annotations'] as JsonObject);
       this.effects.push({ what: 'traffic', id: versions[0]?.version_id ?? '' });
       return reply(200, { id: this.#deployments[0]?.item.id });
     }
@@ -251,7 +251,7 @@ export class ReleaseWorld {
     });
     const mine = (ref: string): boolean => Object.values(TARGETS).includes(ref as typeof TARGETS.version);
     // The planner reads bound resources from its own stand-in and this Worker from the lab.
-    const observer = { read: (ref: string, kind: Kind): Promise<Snapshot> => (mine(ref) ? this.adapter.read(ref, kind) : this.world.cloud.read(ref)) };
+    const observer = { read: (ref: string, kind: Kind): Promise<Snapshot> => (mine(ref) ? this.adapter.read(ref, kind) : this.world.cloud.read(ref)), landed: (ref: string, kind: Kind, key: string): Promise<boolean> => (mine(ref) ? this.adapter.landed(ref, kind, key) : Promise.resolve(false)) };
     const w = this.world;
     this.ports = {
       clock: this.clock, ledger: w.ledger, approvals: w.approvals, catalogue: w.catalogue, policy: w.policy, prices: w.prices, desired: w.desired, evidence: w.evidence, observer, provider: this.adapter,

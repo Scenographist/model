@@ -24,6 +24,8 @@ const until = async (w: ReleaseWorld, input: ReleaseInput, phase: Release['phase
 const refuses = (code: string) => (e: unknown): boolean => { assert.ok(e instanceof Refusal, String(e)); assert.equal(e.code, code, e.message); return true; };
 const upload = (w: ReleaseWorld, text: string, commit: string): string => w.lab.seedVersion({ modules: payload(text).modules, main: 'index.js', runtime: RUNTIME, bindings: PROVIDER_BINDINGS, buildUuid: null, annotations: { 'workers/tag': commit, 'workers/message': `artifact=${artifactDigest(payload(text))}` } });
 
+const newestId = async (w: ReleaseWorld): Promise<string> => w.lab.effects.filter((e) => e.what === 'upload').at(-1)?.id ?? '';
+
 test('1. another release waits until a lost traffic change can no longer land', async () => {
   const w = new ReleaseWorld();
   const one = await until(w, w.input(), 'version-verified');
@@ -37,6 +39,18 @@ test('1. another release waits until a lost traffic change can no longer land', 
   // It landed, and it is the first release that says so.
   assert.equal(await next(w, one), 'TRAFFIC_MOVED');
   assert.deepEqual([w.lab.count('traffic'), w.lab.log.filter((l) => l.method === 'POST' && l.path.endsWith('/deployments')).length], [1, 1]);
+});
+
+test('1. a deployment that carries our mark has landed, so nobody has to wait for it', async () => {
+  for (const [byHand, code] of [[false, 'APPLIED'], [true, 'APPLIED_WITHOUT_ACK']] as const) {
+    const w = new ReleaseWorld();
+    const ref = await until(w, w.input(), 'version-verified');
+    w.lab.faults.push({ on: 'traffic', fault: byHand ? 'timeout-before' : 'timeout-after' });
+    const p = await approval(w, ref);
+    if (byHand) { const { dispatch } = w.adapter; w.adapter.dispatch = async (q) => { const v = w.lab.version(w.lab.traffic[0]?.version_id ?? ''); assert.ok(v); w.adapter.dispatch = dispatch; const sent = dispatch.call(w.adapter, q); w.lab.seedTraffic([{ version_id: (await newestId(w)), percentage: 100 }]); return sent; }; }
+    await advance(ref, p, w.ports);
+    assert.equal((await w.world.ledger.find(p.planRef))?.code, code);
+  }
 });
 
 test('2. an artifact is only released as what its own build says it is', async () => {

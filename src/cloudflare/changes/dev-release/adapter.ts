@@ -300,6 +300,15 @@ export class WorkerAdapter implements Provider, Observer {
     return { ref: refFor('snap', body), ...body };
   }
 
+  /** A deployment carries the key of the write that made it. The other kinds have no such mark. */
+  async landed(targetRef: string, kind: Kind, idempotencyDigest: string): Promise<boolean> {
+    if (kind !== 'worker.deployment') return false;
+    const e = await this.#entry(targetRef);
+    const live = array(object(await this.#call(e, READS.deployments, 'GET', `${this.#worker(e)}/deployments`))['deployments'])[0];
+    const notes = live === undefined ? null : object(live)['annotations'];
+    return targetRef === e.deploymentTarget && isPlainObject(notes) && notes['workers/message'] === idempotencyDigest;
+  }
+
   // --- the one write ---
   async dispatch(q: DispatchRequest): Promise<DispatchResult> {
     let e: WorkerEntry;
