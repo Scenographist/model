@@ -75,6 +75,7 @@ export const SKIP = Symbol('not in scope');
 const FAILURE: Readonly<Record<FailureCode, readonly [CoverageState, CoverageReason]>> = {
   INVALID: ['unavailable', 'PROVIDER_FAILED'],
   DENIED: ['inaccessible', 'PROVIDER_DENIED'],
+  NOT_SENT: ['inaccessible', 'POLICY_DENIED'],
   NOT_FOUND: ['unavailable', 'NOT_FOUND'],
   UNAVAILABLE: ['unavailable', 'PROVIDER_UNAVAILABLE'],
   STALE: ['unavailable', 'PROVIDER_FAILED'],
