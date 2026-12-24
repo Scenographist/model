@@ -8,7 +8,7 @@ import { findingsOfAll, score } from './evaluate.ts';
 import { catalog, dataOf, LABELS, setup, worldOf } from './support.ts';
 
 const ROOT = new URL('../../../../contracts/cloudflare/posture/findings/', import.meta.url);
-const PULL = 'https://github.com/Scenographist/model/pull/0';
+const PULL = 'https://github.com/Scenographist/model/pull/137';
 const schema = (id: string, title: string, body: object): object => ({ $schema: 'https://json-schema.org/draft/2020-12/schema', $id: id, title, ...body });
 
 /** These come from the code, so they cannot drift. Set UPDATE_EXAMPLES=1 to rewrite them. */

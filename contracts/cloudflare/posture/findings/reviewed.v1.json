@@ -7,7 +7,7 @@
    "preview": "L",
    "production": "L"
   },
-  "reviewedIn": "https://github.com/Scenographist/model/pull/0"
+  "reviewedIn": "https://github.com/Scenographist/model/pull/137"
  },
  {
   "operation": "posture.compare/default",
@@ -17,6 +17,6 @@
    "preview": "L",
    "production": "L"
   },
-  "reviewedIn": "https://github.com/Scenographist/model/pull/0"
+  "reviewedIn": "https://github.com/Scenographist/model/pull/137"
  }
 ]
