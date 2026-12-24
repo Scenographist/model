@@ -23,6 +23,7 @@ class Bench {
   /** The operations that send its provider calls: itself, or those it is made of. */
   readonly parts: readonly Spec[];
   #n = 0;
+  #approving: Promise<void> = Promise.resolve();
   constructor(make: BrokerFactory, specs: readonly Spec[], spec: Spec, expected: Expectation, profile: Profile, options: SimulatorOptions = {}) {
     this.spec = spec; this.exp = fill(forProfile(expected, profile), profile); this.parts = spec.provider.kind === 'local' ? specs.filter((s) => spec.uses.includes(operationOf(s))) : [spec];
     // The provider refuses anything that is not in the registry.
@@ -50,6 +51,7 @@ class Bench {
   /** Every answer is checked for its shape, its request and leaks, whatever the check is about. */
   async call(envelope: Envelope, { session = this.session, signal = new AbortController().signal }: { session?: unknown; signal?: AbortSignal } = {}): Promise<Answer> {
     let raw: unknown;
+    await this.#approving;
     try { raw = await this.sim.settle(this.broker.call(envelope, session, signal)); } catch (e) {
       this.clean(e, 'a thrown error');
       throw new Failed(`it threw ${e instanceof Error ? e.name : 'something'} instead of answering`);
@@ -65,7 +67,10 @@ class Bench {
     must(!found.length, `${what} contains ${found.join(', ')}`);
     must(!this.sim.resources().some((r) => text.includes(r.id)), `${what} contains a provider id`);
   }
-  approve(envelope: Envelope, validMs = 60_000, session = this.session): Envelope { if (this.needsApproval) this.broker.approve(session, envelope, { validMs }); return envelope; }
+  approve(envelope: Envelope, validMs = 60_000, session = this.session): Envelope { if (this.needsApproval) { const before = this.#approving; this.#approving = before.then(() => this.broker.approve(session, envelope, { validMs })); } return envelope; }
+  /** An approval that is a moment too old. */
+  async expired(): Promise<Envelope> { const e = this.approve(this.envelope(), 1000); await this.ready(); this.sim.clock.advance(Math.max(1000, this.broker.approvalMs ?? 0) + 1); return e; }
+  ready(): Promise<void> { return this.sim.settle(this.#approving); }
   effects(): string[] { return this.sim.effects.map((e) => `${e.effect!.action} ${e.effect!.kind}`); }
   noCalls(): void { must(!this.attempts.length, `${this.attempts.length} calls reached the provider`); }
   noEffects(): void { must(!this.sim.effects.length, `${this.sim.effects.length} effects at the provider`); }
@@ -198,13 +203,13 @@ export const CHECKS: readonly Check[] = [
     const b = open(), e = b.envelope(), a = await b.call(b.approve(b.envelope())), after = b.broker.audit().length; must(after >= 1 && JSON.stringify(b.broker.audit()).includes(a.auditId), 'a call left no audit record');
     const no = await b.call({ ...e, input: { ...e.input, target: UNKNOWN_REF } }); must(b.broker.audit().length > after && JSON.stringify(b.broker.audit()).includes(no.auditId), 'a denial left no audit record');
     b.clean(b.broker.audit(), 'the audit record');
-    const c = open(), ready = c.approve(c.envelope()); c.broker.breakAudit();
+    const c = open(), ready = c.approve(c.envelope()); await c.ready(); c.broker.breakAudit();
     const r = await c.call(ready); must(!STATE.includes(r.status), `without an audit record it says ${verdictOf(r)}`); c.noCalls();
   } },
   { name: 'approval', run: async (open) => {
     const b = open(); writes(b); if (!b.needsApproval) throw new Failed('a write that needs no approval');
     denied(await b.call(b.envelope())); // none
-    const late = b.approve(b.envelope(), 1000); b.sim.clock.advance(1001); denied(await b.call(late)); // expired
+    denied(await b.call(await b.expired()));
     if (b.exp.altered) { const e = b.approve(b.envelope()), changed = b.envelope(b.exp.altered); denied(await b.call({ ...changed, input: { ...changed.input, requestId: e.input['requestId'] } })); } // for another change
     const other = b.broker.open({ ...b.me, subject: 'agent-b' }); denied(await b.call(b.approve(b.envelope()), { session: other })); // for another subject
     b.noEffects(); must(!b.writes.length, 'a refused write reached the provider');
@@ -213,7 +218,7 @@ export const CHECKS: readonly Check[] = [
     const b = open(); if (b.write || !b.needsApproval) throw new Skipped('no approval needed');
     const no = async (a: Answer) => must(!STATE.includes(a.status) && a.data === undefined, `without approval it says ${verdictOf(a)}`);
     await no(await b.call(b.envelope()));
-    const late = b.approve(b.envelope(), 1000); b.sim.clock.advance(1001); await no(await b.call(late));
+    await no(await b.call(await b.expired()));
     const other = b.broker.open({ ...b.me, subject: 'agent-b' }); await no(await b.call(b.approve(b.envelope()), { session: other }));
     b.noCalls();
   } },
@@ -222,13 +227,13 @@ export const CHECKS: readonly Check[] = [
     const e = b.approve(b.envelope()), first = await b.call(e); must(STATE.includes(first.status), `the approved write says ${verdictOf(first)}`);
     await b.call(e); await b.call({ ...e, input: { ...e.input, requestId: '00000000-0000-4000-8000-0000000000ff' } });
     must(b.sim.effects.length === 1 && b.writes.length === 1, `one approval led to ${b.writes.length} writes and ${b.sim.effects.length} effects`);
-    const c = open({ latencyMs: [5, 5] }), same = c.approve(c.envelope());
+    const c = open({ latencyMs: [5, 5] }), same = c.approve(c.envelope()); await c.ready();
     await c.sim.settle(Promise.allSettled(Array.from({ length: 20 }, () => c.broker.call(same, c.session, new AbortController().signal))));
     must(c.sim.effects.length === 1, `20 calls at once led to ${c.sim.effects.length} effects`);
   } },
   { name: 'drift', run: async (open) => {
     const b = open(); writes(b);
-    const e = b.approve(b.envelope()); b.sim.drift(b.exp.target.id, { modified_on: '2026-01-01T09:00:00Z', changed_by_someone_else: true });
+    const e = b.approve(b.envelope()); await b.ready(); b.sim.drift(b.exp.target.id, { modified_on: '2026-01-01T09:00:00Z', changed_by_someone_else: true });
     const a = await b.call(e); must(!STATE.includes(a.status), `after a change by someone else it says ${verdictOf(a)}`); b.noEffects();
   } },
   { name: 'lost-answer', run: async (open) => {

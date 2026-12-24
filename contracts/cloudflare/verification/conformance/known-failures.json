@@ -1,76 +1,8 @@
 {
  "schema": "sceno.model.cf-known-failures/v1",
- "note": "What the suite found in the code of other issues, and the owners were told. Each text is matched whole, so a new failure breaks the test, and so does an entry that no longer happens.",
+ "note": "What the suite found in the code of other issues, and the owners were told. Each text is matched whole, so a new failure breaks the test, and so does an entry that no longer happens. `only` names the composition: `identity` is the one with the real profile, policy engine and ledger, `stand-in` the one without.",
  "reportedOn": "2026-12-24",
  "failures": [
-  {
-   "operations": "*",
-   "check": [
-    "cancellation"
-   ],
-   "details": [
-    "cancelled on the way, it says ok",
-    "it sent more after the cancellation"
-   ],
-   "owner": "#86, #87, #90, #91",
-   "why": "inventory.list takes an AbortSignal now. The other tools do not, so a caller that gives up cannot stop them."
-  },
-  {
-   "operations": "*",
-   "check": [
-    "errors"
-   ],
-   "details": [
-    "connection-reset became failed/PROVIDER"
-   ],
-   "owner": "#85",
-   "why": "UNAVAILABLE from the transport becomes PROVIDER, which says that a retry is no use."
-  },
-  {
-   "operations": [
-    "worker.inspect/sourceDigest"
-   ],
-   "check": [
-    "errors"
-   ],
-   "details": [
-    "malformed html became ok",
-    "malformed html came with data"
-   ],
-   "owner": "#86",
-   "why": "An HTML page with status 200 gets a digest, as if it were the Worker's code."
-  },
-  {
-   "operations": [
-    "state.inspect/schema",
-    "state.inspect/migrations"
-   ],
-   "check": [
-    "success",
-    "recovers",
-    "retry-after",
-    "errors",
-    "pagination"
-   ],
-   "details": "*",
-   "owner": "#87",
-   "why": "The projection puts a digest into a field that must be a reference, so the transport refuses its own result. These views never work."
-  },
-  {
-   "operations": [
-    "state.inspect/objectHeaders"
-   ],
-   "check": [
-    "success",
-    "recovers",
-    "retry-after",
-    "errors",
-    "pagination"
-   ],
-   "details": "*",
-   "owner": "#82, #87",
-   "why": "The transport takes no slash in a scope value, so an assigned prefix such as public/ is denied before anything is sent."
-  },
   {
    "operations": [
     "controls.inspect/tls",
@@ -79,9 +11,7 @@
    "check": [
     "success",
     "recovers",
-    "retry-after",
-    "errors",
-    "pagination"
+    "retry-after"
    ],
    "details": "*",
    "owner": "#90",
@@ -94,9 +24,7 @@
    "check": [
     "success",
     "recovers",
-    "retry-after",
-    "errors",
-    "pagination"
+    "retry-after"
    ],
    "details": "*",
    "owner": "#90",
@@ -104,22 +32,32 @@
   },
   {
    "operations": [
-    "metrics.query/cpu",
-    "metrics.query/error-rate",
-    "metrics.query/errors",
-    "metrics.query/http-status",
-    "metrics.query/outcomes",
-    "metrics.query/requests",
-    "metrics.query/security-events"
+    "controls.inspect/access",
+    "controls.inspect/dns",
+    "controls.inspect/gateway"
    ],
    "check": [
-    "recovers"
+    "cancellation"
    ],
    "details": [
-    "one 503 gave failed/PROVIDER after 1 calls"
+    "cancelled on the way, it says ok"
    ],
-   "owner": "#91",
-   "why": "The budget is one call beside two retries, so the first 503 ends the query."
+   "owner": "#90",
+   "why": "The tools take no AbortSignal, so a caller that gives up cannot stop them."
+  },
+  {
+   "operations": [
+    "controls.inspect/tls",
+    "controls.inspect/waf"
+   ],
+   "check": [
+    "cancellation"
+   ],
+   "details": [
+    "it sent more after the cancellation"
+   ],
+   "owner": "#90",
+   "why": "The same."
   },
   {
    "operations": [
@@ -131,8 +69,23 @@
    "details": [
     "without approval it says partial/PARTIAL"
    ],
-   "owner": "#90, #106",
-   "why": "The view is sensitive, but only its second read asks for the grant. The composed broker must refuse the tool itself."
+   "owner": "#90",
+   "why": "The view is sensitive, but only its second read asks for the grant. The real policy engine asks for the view itself, so this happens only without it.",
+   "only": "stand-in"
+  },
+  {
+   "only": "identity",
+   "operations": [
+    "worker.inspect/routes"
+   ],
+   "check": [
+    "success",
+    "recovers",
+    "pagination"
+   ],
+   "details": "*",
+   "owner": "#83, #86",
+   "why": "Routes are read in the zone. The permit of the policy engine covers the Worker only, so the lease for the zone is refused and the answer stays partial."
   }
  ]
 }

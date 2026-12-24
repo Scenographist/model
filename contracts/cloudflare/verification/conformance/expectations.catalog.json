@@ -46,7 +46,8 @@
     "op2": "85110000-0000-4000-8000-000000000002",
     "gw1": "86110000-0000-4000-8000-000000000001",
     "gw2": "86110000-0000-4000-8000-000000000002",
-    "trigger": "trigger-1"
+    "trigger": "trigger-1",
+    "zone.alias": "aurora-example"
    }
   },
   "aurora-preview": {
@@ -91,7 +92,8 @@
     "op2": "85120000-0000-4000-8000-000000000002",
     "gw1": "86120000-0000-4000-8000-000000000001",
     "gw2": "86120000-0000-4000-8000-000000000002",
-    "trigger": "trigger-1"
+    "trigger": "trigger-1",
+    "zone.alias": "preview-aurora-example"
    }
   },
   "aurora-development": {
@@ -136,7 +138,8 @@
     "op2": "85130000-0000-4000-8000-000000000002",
     "gw1": "86130000-0000-4000-8000-000000000001",
     "gw2": "86130000-0000-4000-8000-000000000002",
-    "trigger": "trigger-1"
+    "trigger": "trigger-1",
+    "zone.alias": "dev-aurora-example"
    }
   },
   "borealis-production": {
@@ -181,7 +184,8 @@
     "op2": "85210000-0000-4000-8000-000000000002",
     "gw1": "86210000-0000-4000-8000-000000000001",
     "gw2": "86210000-0000-4000-8000-000000000002",
-    "trigger": "trigger-1"
+    "trigger": "trigger-1",
+    "zone.alias": "borealis-example"
    }
   },
   "borealis-preview": {
@@ -226,7 +230,8 @@
     "op2": "85220000-0000-4000-8000-000000000002",
     "gw1": "86220000-0000-4000-8000-000000000001",
     "gw2": "86220000-0000-4000-8000-000000000002",
-    "trigger": "trigger-1"
+    "trigger": "trigger-1",
+    "zone.alias": "preview-borealis-example"
    }
   },
   "borealis-development": {
@@ -271,7 +276,8 @@
     "op2": "85230000-0000-4000-8000-000000000002",
     "gw1": "86230000-0000-4000-8000-000000000001",
     "gw2": "86230000-0000-4000-8000-000000000002",
-    "trigger": "trigger-1"
+    "trigger": "trigger-1",
+    "zone.alias": "dev-borealis-example"
    }
   }
  },
@@ -458,7 +464,7 @@
         "$ref": "{zone}"
        },
        "kind": "zone",
-       "nameAlias": "{zone.name}",
+       "nameAlias": "{zone.alias}",
        "environment": "{environment}",
        "observedAt": {
         "$": "utc"
@@ -498,7 +504,7 @@
         "$ref": "{zone}"
        },
        "kind": "zone",
-       "nameAlias": "{zone.name}",
+       "nameAlias": "{zone.alias}",
        "environment": "{environment}",
        "observedAt": {
         "$": "utc"
@@ -535,7 +541,7 @@
         "$ref": "{zone}"
        },
        "kind": "zone",
-       "nameAlias": "{zone.name}",
+       "nameAlias": "{zone.alias}",
        "environment": "{environment}",
        "observedAt": {
         "$": "utc"
@@ -7685,6 +7691,134 @@
    "input": {},
    "writes": [
     "POST /accounts/{account}/workers/scripts/{worker.name}/deployments"
+   ],
+   "data": null
+  },
+  "state.create/d1": {
+   "why": "#97: one changing call. The answer is not worked out yet, since no composed broker offers the change",
+   "target": {
+    "kind": "project",
+    "id": "{project}"
+   },
+   "wrongTarget": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "input": {},
+   "writes": [
+    "POST /accounts/{account}/d1/database"
+   ],
+   "data": null
+  },
+  "state.create/kv": {
+   "why": "#97: one changing call. The answer is not worked out yet, since no composed broker offers the change",
+   "target": {
+    "kind": "project",
+    "id": "{project}"
+   },
+   "wrongTarget": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "input": {},
+   "writes": [
+    "POST /accounts/{account}/storage/kv/namespaces"
+   ],
+   "data": null
+  },
+  "state.create/r2": {
+   "why": "#97: one changing call. The answer is not worked out yet, since no composed broker offers the change",
+   "target": {
+    "kind": "project",
+    "id": "{project}"
+   },
+   "wrongTarget": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "input": {},
+   "writes": [
+    "POST /accounts/{account}/r2/buckets"
+   ],
+   "data": null
+  },
+  "state.create/queue": {
+   "why": "#97: one changing call. The answer is not worked out yet, since no composed broker offers the change",
+   "target": {
+    "kind": "project",
+    "id": "{project}"
+   },
+   "wrongTarget": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "input": {},
+   "writes": [
+    "POST /accounts/{account}/queues"
+   ],
+   "data": null
+  },
+  "state.create/queue-consumer": {
+   "why": "#97: one changing call. The answer is not worked out yet, since no composed broker offers the change",
+   "target": {
+    "kind": "queue",
+    "id": "{queue}"
+   },
+   "wrongTarget": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "input": {},
+   "writes": [
+    "POST /accounts/{account}/queues/{queue}/consumers"
+   ],
+   "data": null
+  },
+  "state.configure/d1": {
+   "why": "#97: one changing call. The answer is not worked out yet, since no composed broker offers the change",
+   "target": {
+    "kind": "d1",
+    "id": "{d1}"
+   },
+   "wrongTarget": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "input": {},
+   "writes": [
+    "PATCH /accounts/{account}/d1/database/{d1}"
+   ],
+   "data": null
+  },
+  "state.configure/queue": {
+   "why": "#97: one changing call. The answer is not worked out yet, since no composed broker offers the change",
+   "target": {
+    "kind": "queue",
+    "id": "{queue}"
+   },
+   "wrongTarget": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "input": {},
+   "writes": [
+    "PATCH /accounts/{account}/queues/{queue}"
+   ],
+   "data": null
+  },
+  "state.configure/queue-consumer": {
+   "why": "#97: one changing call. The answer is not worked out yet, since no composed broker offers the change",
+   "target": {
+    "kind": "queue",
+    "id": "{queue}"
+   },
+   "wrongTarget": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "input": {},
+   "writes": [
+    "PUT /accounts/{account}/queues/{queue}/consumers/{consumer}"
    ],
    "data": null
   }
