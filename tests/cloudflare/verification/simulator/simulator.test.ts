@@ -348,6 +348,39 @@ test('a version names the build that made it, only inside its own account', asyn
   assert.equal((await of(`/accounts/${other.accountId}`, foreign))[0], 403); assert.equal((await of(A, ''))[0], 400); assert.equal((await of(A, Array(21).fill(ids[0]).join()))[0], 400);
 });
 
+test('routes, single rules, reusable policies and Worker settings can be changed, and what a replacement leaves out is gone', async () => {
+  const sim = new Simulator(), one = (kind: 'route' | 'ruleset' | 'access-policy') => sim.resources({ kind, tenant: 'aurora', environment: 'production' })[0]!.id, Z = `/zones/${prod.zoneId}`;
+  const go = async (method: 'GET' | 'PUT' | 'POST' | 'PATCH', path: string, body?: object) => { const r = await call(sim, method, path, body ? { body: body as never } : {}); return [r.status, parse(r).result] as [number, any]; };
+  const route = `${Z}/workers/routes/${one('route')}`;
+  assert.deepEqual((await go('PUT', route, { pattern: 'api.aurora.example/v2/*' }))[1], { id: one('route'), pattern: 'api.aurora.example/v2/*' });
+  assert.equal((await go('PUT', route, {}))[0], 400);
+
+  const rules = `${Z}/rulesets/${one('ruleset')}/rules`, rule = { action: 'block', expression: 'true' };
+  const added = (await go('POST', rules, { ...rule, ref: 'mine', position: { index: 1 } }))[1];
+  assert.deepEqual([added.version, added.rules.map((x: any) => x.ref ?? x.id)], ['2', ['mine', 'waf-1']]);
+  // A rule is replaced whole, and keeps its place when none is given.
+  assert.deepEqual((await go('PATCH', `${rules}/${added.rules[0].id}`, { ...rule, action: 'log' }))[1].rules[0], { id: added.rules[0].id, enabled: true, ...rule, action: 'log' });
+  for (const [path, body, status] of [[`${rules}/nobody`, rule, 404], [`${rules}/waf-1`, { action: 'log' }, 400], [`${rules}/waf-1`, { ...rule, position: { index: 9 } }, 400]] as const) assert.equal((await go('PATCH', path, body))[0], status);
+
+  const policy = `${A}/access/policies/${one('access-policy')}`;
+  await go('PUT', policy, { name: 'crew', decision: 'allow', include: [{ group: { id: 'g1' } }] });
+  assert.deepEqual((await go('GET', policy))[1], { id: one('access-policy'), name: 'crew', decision: 'allow', include: [{ group: { id: 'g1' } }], reusable: true, app_count: 1 });
+  assert.equal((await go('GET', `${A}/access/apps`))[1][0].policies[0].name, 'crew');
+
+  const before = (await go('GET', `${W}/settings`))[1].bindings, keep = before.filter((b: any) => b.name !== 'CACHE');
+  assert.equal((await go('PATCH', `${W}/settings`, { settings: { bindings: [{ name: 'NEW', type: 'inherit' }] } }))[0], 400);
+  assert.deepEqual((await go('PATCH', `${W}/settings`, { settings: { bindings: keep.map((b: any) => ({ name: b.name, type: 'inherit' })) } }))[1].bindings, keep);
+  assert.deepEqual((await go('GET', `${W}/secrets`))[1], [{ name: 'SESSION_KEY', type: 'secret_text' }]);
+  // Refused calls changed nothing.
+  assertEffects(sim, 5);
+});
+
+test('DNS records are found by exact name, content or comment', async () => {
+  const sim = new Simulator(), found = async (query: Record<string, string>) => parse(await call(sim, 'GET', `/zones/${prod.zoneId}/dns_records`, { query })).result.length;
+  await call(sim, 'POST', `/zones/${prod.zoneId}/dns_records`, { body: { type: 'A', name: 'new.aurora.example', content: '192.0.2.9', comment: 'mark-1' } });
+  assert.deepEqual([await found({ 'name.exact': 'NEW.aurora.example' }), await found({ 'content.exact': '192.0.2.9' }), await found({ 'comment.exact': 'mark-1' }), await found({ 'comment.exact': 'mark' })], [1, 1, 1, 0]);
+});
+
 test('an upload without modules is kept as a plain version', async () => {
   const sim = new Simulator(), r = await call(sim, 'POST', `${W}/versions`, { body: { metadata: { main_module: 'index.js' }, artifact: '7' } });
   assert.equal(r.status, 200); assertEffects(sim, 1);

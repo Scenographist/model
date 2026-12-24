@@ -36,7 +36,7 @@ const BOUNDARY = 'simulated-module-boundary';
 interface Reply { status: number; result?: Json; info?: Data; errors?: readonly { code: number; message: string }[]; raw?: string; /** The content type of raw. */ type?: string; container?: string | null }
 interface Issued { secret: string; generation: number; validUntil: number }
 
-const DEFAULT_TIMEOUT = 30_000, WRITES = new Set(['create', 'update', 'delete', 'restore', 'rollback', 'put-secret']);
+const DEFAULT_TIMEOUT = 30_000, WRITES = new Set(['create', 'update', 'delete', 'restore', 'rollback', 'put-secret', 'add-rule', 'edit-rule', 'edit-settings']);
 const readOnlySql = (sql: unknown) => typeof sql === 'string' && /^\s*(select|pragma|explain)\b/i.test(sql) && !/;\s*\S/.test(sql);
 const object = (v: unknown): Data => (v !== null && typeof v === 'object' && !Array.isArray(v) ? v as Data : {});
 const fail = (status: number, code: number, message: string): Reply => ({ status, errors: [{ code, message }] });
@@ -209,7 +209,7 @@ export class Simulator {
   }
   #named(route: Route, params: Readonly<Record<string, string>>, all: readonly Resource[], parent: Resource | null): Resource | null {
     if (route.action === 'list' || route.action === 'create' || route.action === 'verify-token' || route.action === 'graphql' || route.action === 'logs') return null;
-    const zoned = params['zone_id'], names = Object.keys(params), wanted = route.fixed ?? params[names.at(-1)!];
+    const zoned = params['zone_id'], names = Object.keys(params), wanted = route.fixed ?? params[route.action === 'edit-rule' ? 'id' : names.at(-1)!];
     return all.find((r) => r.kind === route.kind && (route.key === 'id' ? r.id : r.data[route.key]) === wanted && (zoned ? r.zoneId === zoned : r.accountId === params['account_id']) && (parent === null || parent.kind === route.kind || r.parent === parent.id)) ?? null;
   }
 
@@ -252,6 +252,7 @@ export class Simulator {
     if (route.action !== 'create' && !found) return fail(404, 10007, 'Not found');
     if (route.action === 'get') return { status: 200, result: this.#show(found!, route) };
     if (route.action === 'content') return { status: 200, raw: this.#content(found!), type: `multipart/form-data; boundary=${BOUNDARY}` };
+    if (route.action === 'secret-names') return { status: 200, result: (found!.data['bindings'] as readonly Json[]).map(object).filter((b) => b['type'] === 'secret_text').map((b) => ({ name: b['name']!, type: 'secret_text' })) };
     if (route.action === 'metrics') return { status: 200, result: { backlog_count: 3, backlog_bytes: 3072, oldest_message_timestamp_ms: now - 60_000 } };
     if (route.action === 'bookmark') return { status: 200, result: { bookmark: this.#bookmark(found!.id) } };
     if (route.action === 'sql' && !mutating) return this.#read(found!, String(body['sql']));
@@ -276,6 +277,23 @@ export class Simulator {
       update({ bindings: [...bindings, { type: 'secret_text', name }], modified_on: new Date(now).toISOString() });
       return { status: 200, result: { name, type: 'secret_text' } };
     }
+    if (route.action === 'edit-settings') {
+      // Only what is named changes, but `bindings` is the whole list, and an inherited one has to be there already.
+      const next = object(body['settings']), old = (found!.data['bindings'] as readonly Json[]).map(object), wanted = next['bindings'];
+      const bindings = Array.isArray(wanted) ? wanted.map(object).map((b) => (b['type'] === 'inherit' ? old.find((o) => o['name'] === (b['old_name'] ?? b['name'])) : b)) : old;
+      if (bindings.some((b) => !b)) return fail(400, 10057, 'There is nothing to inherit');
+      update({ bindings: bindings as Json, ...Object.fromEntries(['compatibility_date', 'compatibility_flags', 'observability'].filter((k) => next[k] !== undefined).map((k) => [k, next[k]!])), modified_on: new Date(now).toISOString() });
+      return { status: 200, result: this.#show(stored!.resource!, route) };
+    }
+    if (route.action === 'add-rule' || route.action === 'edit-rule') {
+      const rules = ((found!.data['rules'] ?? []) as readonly Json[]).map(object), at = rules.findIndex((x) => x['id'] === params['rule']), { position, ...rule } = body;
+      if (route.action === 'edit-rule' && at < 0) return fail(404, 10007, 'No such rule');
+      if (typeof rule['action'] !== 'string' || typeof rule['expression'] !== 'string') return fail(400, 20005, 'action and expression are required');
+      const whole = { enabled: true, ...rule, id: at < 0 ? `rule-${sha256(`${found!.id}:${this.#created++}`).slice(0, 12)}` : params['rule']! }, rest = rules.filter((_, i) => i !== at), place = Number(object(position)['index'] ?? (at < 0 ? rest.length + 1 : at + 1));
+      if (!Number.isInteger(place) || place < 1 || place > rest.length + 1) return fail(400, 20016, 'The position does not exist');
+      update({ rules: [...rest.slice(0, place - 1), whole, ...rest.slice(place - 1)], version: String(Number(found!.data['version']) + 1) });
+      return { status: 200, result: this.#show(stored!.resource!, route) };
+    }
     if (route.action === 'sql') {
       const sql = String(body['sql'] ?? ''), table = /create\s+table\s+(?:if\s+not\s+exists\s+)?"?(\w+)/i.exec(sql)?.[1], tables = [...found!.data['tables'] as readonly Json[]];
       if (!/^\s*(create|alter|drop|insert|update|delete)\b/i.test(sql)) return fail(400, 7500, 'near "?": syntax error');
@@ -296,6 +314,18 @@ export class Simulator {
     if (route.action === 'update' && route.kind === 'd1' && !['auto', 'disabled'].includes(String(object(body['read_replication'])['mode']))) return fail(400, 7400, 'read_replication.mode is auto or disabled');
     // A queue keeps the settings that a PATCH does not name.
     if (route.action === 'update' && route.kind === 'queue') return update({ ...(typeof body['queue_name'] === 'string' ? { queue_name: body['queue_name'] } : {}), settings: { ...object(found!.data['settings']), ...object(body['settings']) } }) ? { status: 200, result: this.#show(stored!.resource!, route) } : fail(404, 10007, 'Not found');
+    // These two are replaced whole: what the request leaves out is gone.
+    if (route.action === 'update' && route.kind === 'route') {
+      if (typeof body['pattern'] !== 'string') return fail(400, 1004, 'pattern is required');
+      if (all.some((r) => r.kind === 'route' && r.zoneId === found!.zoneId && r.id !== found!.id && r.data['pattern'] === body['pattern'])) return fail(409, 10020, 'That route already exists');
+      change('update', { ...stored!.resource!, data: { pattern: body['pattern'], ...(body['script'] === undefined ? {} : { script: body['script'] }) } }, found!.id, stored!.resource);
+      return { status: 200, result: this.#show(stored!.resource!, route) };
+    }
+    if (route.action === 'update' && route.kind === 'access-policy' && params['app'] === undefined) {
+      if (typeof body['name'] !== 'string' || typeof body['decision'] !== 'string' || !Array.isArray(body['include'])) return fail(400, 12130, 'name, decision and include are required');
+      change('update', { ...stored!.resource!, data: { ...body, precedence: found!.data['precedence']! } }, found!.id, stored!.resource);
+      return { status: 200, result: this.#show(stored!.resource!, route) };
+    }
     if (route.action === 'update') return update(body) ? { status: 200, result: this.#show(stored!.resource!, route) } : fail(404, 10007, 'Not found');
     return this.#create(route, matched, body, parent, found, change);
   }
@@ -352,6 +382,7 @@ export class Simulator {
     // The newest version, deployment and build come first.
     const rows = ['version', 'deployment', 'pages-deployment', 'build'].includes(route.kind) ? items.reverse() : items, q = request.query ?? {}, wrap = (v: Json[]): Json => (route.container ? { [route.container]: v } : v);
     for (const [k, v] of Object.entries(q)) if (['name', 'type', 'title', 'content', 'service', 'hostname', 'zone_id'].includes(k)) rows.splice(0, rows.length, ...rows.filter((r) => String(r.data[k]) === String(v)));
+    for (const [k, v] of Object.entries(q)) if (['name.exact', 'content.exact', 'comment.exact'].includes(k)) rows.splice(0, rows.length, ...rows.filter((r) => String(r.data[k.split('.')[0]!] ?? '').toLowerCase() === String(v).toLowerCase()));
     if (route.kind === 'kv-key' || route.kind === 'r2-object') rows.splice(0, rows.length, ...rows.filter((r) => String(r.data[route.kind === 'kv-key' ? 'name' : 'key']).startsWith(String(q['prefix'] ?? ''))));
     if (route.kind === 'zone' && q['account.id'] !== undefined) rows.splice(0, rows.length, ...rows.filter((r) => r.accountId === q['account.id']));
     const shown = rows.map((r) => this.#show(r, route)), size = Number(q[route.size] ?? Math.min(20, route.largest));
@@ -375,7 +406,7 @@ export class Simulator {
   #show(r: Resource, route: Route): Json {
     const { tables: _t, migrations: _m, schema_revision: _s, bindings, ...data } = r.data as Data;
     switch (r.kind) {
-      case 'worker': return route.action === 'list' ? { id: String(data['name']), tag: r.id, etag: data['etag']!, created_on: data['created_on']!, modified_on: data['modified_on']!, compatibility_date: data['compatibility_date']! } : { bindings: bindings ?? [], compatibility_date: data['compatibility_date']!, observability: data['observability']! };
+      case 'worker': return route.action === 'list' ? { id: String(data['name']), tag: r.id, etag: data['etag']!, created_on: data['created_on']!, modified_on: data['modified_on']!, compatibility_date: data['compatibility_date']! } : { bindings: bindings ?? [], compatibility_date: data['compatibility_date']!, ...(data['compatibility_flags'] === undefined ? {} : { compatibility_flags: data['compatibility_flags'] }), observability: data['observability']! };
       case 'version': if (data['resources'] !== undefined) { const { resources, ...head } = data; return { id: r.id, ...head, ...(route.action === 'list' ? {} : { resources }) }; }
         return { id: r.id, ...data, ...(route.action === 'get' ? { resources: { bindings: this.#store.get(r.parent!)?.resource?.data['bindings'] ?? [] } } : {}) };
       case 'pages': {
@@ -392,6 +423,8 @@ export class Simulator {
       }
       case 'consumer': return { consumer_id: r.id, ...data };
       case 'setting': return { id: String(data['name']), value: data['value']!, editable: true, modified_on: data['modified_on']! };
+      case 'access-policy': { const { precedence, ...rest } = data; return { id: r.id, ...rest, ...(route.template.includes('/apps/') ? { precedence: precedence! } : { reusable: true, app_count: 1 }) }; }
+      case 'access-app': return { id: r.id, ...data, policies: this.#seen().filter((p) => p.kind === 'access-policy' && p.parent === r.id).map((p) => ({ id: p.id, ...p.data })) };
       case 'ruleset': { const { rules, ...head } = data; return { id: r.id, ...head, ...(route.action === 'list' ? {} : { rules: rules ?? [] }) }; }
       case 'r2': case 'schedule': case 'usage': case 'kv-key': case 'r2-object': return data;
       default: return { id: r.id, ...data };
