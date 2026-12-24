@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { EvidenceEvent } from '../../../../src/cloudflare/signals/incident-evidence/events.ts';
+import { digestJson } from '../../../../src/core/digest.ts';
+import { timeline, type EvidenceEvent } from '../../../../src/cloudflare/signals/incident-evidence/events.ts';
 import { at, buckets, deployment, drift, event, facts, NOW, PAIR, read, REFS, refOf, STORY, WINDOW } from '../../../../src/cloudflare/signals/incident-evidence/fixtures.ts';
 import type { Facts } from '../../../../src/cloudflare/signals/incident-evidence/facts.ts';
-import { compare, investigate, order, type Cause, type Investigation } from '../../../../src/cloudflare/signals/incident-evidence/investigate.ts';
+import { compare, compareWithin, investigate, order, type Cause, type Investigation } from '../../../../src/cloudflare/signals/incident-evidence/investigate.ts';
 
 const run = (o: Partial<Facts> = {}, now = NOW): Investigation => investigate(facts(o), WINDOW, now);
 const state = (r: Investigation, ref: string): string => { const c = r.componentStates.find((x) => x.resourceRef === ref)!; return `${c.state} ${c.reason}`; };
@@ -235,4 +236,73 @@ test('a cut list of signals keeps what a cause points at', () => {
   const early = others.flatMap((resourceRef) => own.map((b, i) => ({ ...b, resourceRef, errors: i === 5 || i === 7 ? 10 : 0 })));
   const r = run({ resources: [REFS.worker, ...others].map((ref) => ({ ref, component: 'worker' as const })), buckets: read([...early, ...own.map((b) => ({ ...b, errors: b.from >= at(100) ? 200 : 0 }))]) });
   assert.deepEqual([r.signals.length, r.missingEvidence.includes('signals-cut'), r.signals.some((s) => s.ref === r.possibleCauses[0]!.effectRef)], [50, true, true]);
+});
+
+const INCOMPATIBLE = { ...PAIR, state: 'incompatible' as const, reasons: ['api-contract-mismatch'] };
+
+test('versions are compared within each period, not over all of them', () => {
+  // Both fail alike, 2 in 100 and later 50 in 100, while the traffic moves to the new one.
+  const early = { [REFS.v1]: { requests: 900, errors: 18 }, [REFS.v2]: { requests: 100, errors: 2 } }, later = { [REFS.v1]: { requests: 100, errors: 50 }, [REFS.v2]: { requests: 900, errors: 450 } };
+  const o = { buckets: read(buckets({ errors: (m) => (m >= 80 ? 500 : m >= 70 ? 20 : 0), versions: (m) => (m >= 80 ? later : m >= 70 ? early : {}) })), changes: read([deployment(58)]) };
+  const r = run(o), c = cause(r, 'release')!;
+  assert.deepEqual([c.level, c.contrary.length, r.signals.some((s) => s.code === 'version-differs')], ['correlation', 1, false]);
+  const pair = cause(run({ ...o, pair: read([INCOMPATIBLE]) }), 'release-pair')!;
+  assert.deepEqual([pair.level, pair.contrary, pair.rank], ['correlation', c.contrary, c.rank], 'the pair came with that release, so the same speaks against it');
+  const n = (requests: number, errors: number) => ({ requests, errors });
+  assert.deepEqual([compareWithin([{ old: n(900, 18), fresh: n(100, 4) }, { old: n(100, 25), fresh: n(900, 450) }]), compareWithin([{ old: n(900, 0), fresh: n(100, 0) }]), compareWithin([{ old: n(99, 0), fresh: n(900, 400) }]), compareWithin([])], ['risen', 'not-risen', 'insufficient', 'insufficient']);
+});
+
+test('a pair explains only errors of its own parts, and only while its reading is whole', () => {
+  const other = refOf('other worker'), resources = [...facts().resources, { ref: other, component: 'worker' as const }], calm = buckets(), base = { resources, changes: read([deployment(58)]), pair: read([INCOMPATIBLE]) };
+  const elsewhere = run({ ...base, buckets: read([...calm, ...rising(70).filter((b) => b.resourceRef === REFS.worker).map((b) => ({ ...b, resourceRef: other }))]) });
+  assert.equal(cause(elsewhere, 'release-pair')!.level, 'correlation');
+  const o = { buckets: read(rising(70)), changes: read([deployment(58)]) };
+  // A later release of a part outside the pair is not when the pair came to be.
+  const late = run({ ...o, resources, buckets: read([...rising(70), ...calm.filter((b) => b.resourceRef === REFS.worker).map((b) => ({ ...b, resourceRef: other }))]), changes: read([deployment(58), deployment(66, { resourceRef: other, versionRef: null, buildRef: null })]), pair: read([INCOMPATIBLE]) });
+  assert.equal(cause(late, 'release-pair')!.changeRef, deployment(58).ref);
+  const old = run({ ...o, pair: read([INCOMPATIBLE], { through: at(60) }) });
+  assert.deepEqual([cause(old, 'release-pair')!.level, old.missingEvidence.includes('release-pair-late')], ['correlation', true]);
+  const cut = run({ ...o, pair: read([INCOMPATIBLE], { more: true }) });
+  assert.deepEqual([cut.releasePair.state, cause(cut, 'release-pair'), cut.missingEvidence.includes('release-pair-cut')], ['unknown', undefined, true]);
+});
+
+test('a change somewhere else does not undo anything', () => {
+  const b = read(buckets({ errors: (m) => (m >= 30 && m < 45 ? 150 : 5) })), count = (...more: ReturnType<typeof deployment>[]) => { const r = run({ buckets: b, changes: read([deployment(28), ...more]), pair: read([INCOMPATIBLE]) }); return [cause(r, 'release')!.contrary.length, cause(r, 'release-pair')!.level]; };
+  assert.deepEqual([count(), count(drift(44, { resourceRef: REFS.queue })), count(drift(44))], [[1, 'correlation'], [1, 'correlation'], [0, 'hypothesis']]);
+});
+
+test('few errors in each period add up', () => {
+  const steady = (requests: number, errors: (m: number) => number) => { const all = buckets().map((b) => (b.resourceRef === REFS.worker ? { ...b, requests, errors: errors((b.from - at(0)) / 60_000) } : b)); return run({ buckets: read(all), changes: read([deployment(58)]) }); };
+  const four = steady(100, () => 4);
+  assert.deepEqual([state(four, REFS.worker), four.signals.map((s) => s.count)], ['degraded error-rate', [96]]);
+  assert.equal(state(steady(100, (m) => (m % 10 ? 0 : 1)), REFS.worker), 'healthy errors-low', '1 in 200');
+  // Two errors just before the rise do not move its beginning.
+  const r = steady(200, (m) => (m >= 65 ? 50 : m >= 55 ? 2 : 0));
+  assert.deepEqual([r.signals[0]!.from, cause(r, 'release')!.order], [at(65), 'before']);
+});
+
+test('logs that contradict the metrics are said, and nothing is called healthy then', () => {
+  const log = Array.from({ length: 500 }, (_, i) => event('http-status', 'http-5xx', 40, i)), calm = { buckets: read(buckets()) };
+  const r = run({ ...calm, events: read(log) });
+  assert.deepEqual([state(r, REFS.worker), r.missingEvidence.includes('metrics-and-logs-disagree')], ['unknown logs-disagree', true]);
+  assert.equal(state(run({ ...calm, events: read(log.slice(0, 4)) }), REFS.worker), 'healthy errors-low');
+  assert.equal(state(run({ ...calm, events: read(log.slice(0, 100).map((e) => ({ ...e, code: 'http-4xx' }))) }), REFS.worker), 'healthy errors-low', 'the caller made these');
+});
+
+test('a part that cannot be read, or no part at all, is said', () => {
+  assert.deepEqual([run({ resources: [] }).missingEvidence.includes('resources-missing'), run({ resources: [...facts().resources, { ref: 'worker-1' } as never] }).missingEvidence.includes('resources-unreadable'), run().missingEvidence.some((m) => m.startsWith('resources'))], [true, true, false]);
+});
+
+test('one early stray database error is not the start', () => {
+  const stray = event('d1-error', 'schema', 10), late = [1, 2, 3].map((n) => event('d1-error', 'schema', 90, n)), o = { buckets: read(rising(70)) };
+  assert.equal(cause(run({ ...o, events: read([stray, ...late]) }), 'database'), undefined, 'the others came after the errors began');
+  assert.equal(cause(run({ ...o, events: read([stray, ...[1, 2, 3].map((n) => event('d1-error', 'schema', 62, n))]) }), 'database')!.order, 'before');
+  assert.equal(cause(run({ ...o, events: read([10, 40, 100].map((m) => event('d1-error', 'schema', m))) }), 'database')!.order, 'uncertain', 'never close together');
+});
+
+test('what is kept of too many events does not depend on their order', () => {
+  const many = Array.from({ length: 10_001 }, (_, i) => event('worker-error', 'exception', 10 + (i % 100), i)), a = timeline(many, WINDOW, NOW), b = timeline([...many].reverse(), WINDOW, NOW);
+  assert.ok(digestJson(a) === digestJson(b) && a.events.length === 10_000 && a.notes.includes('events-cut'));
+  const once = timeline([...many.slice(0, 9_999), ...many.slice(0, 9_999)], WINDOW, NOW);
+  assert.deepEqual([once.events.length, once.notes], [9_999, ['repeats-dropped']], 'repeats take no room');
 });
