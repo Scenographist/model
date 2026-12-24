@@ -68,17 +68,18 @@ Each runs for each enabled operation and each of the six profiles, on a new prov
 
 | Check | A broker fails when |
 |---|---|
-| success | The calls, the answer or the effects differ from the independent ones |
+| success | The calls, the answer or the effects differ from the independent ones. A request has a query or body field that is not in `requests.json`, carries a secret, or reads with another credential than the one for reading. `data` is null, or `observedAt` lies outside the call |
+| one-of-many | An operation of several calls has one refused, and the answer does not say that something is missing |
 | closed-input, invalid-target | Extra fields, a wrong kind or an unknown handle get further than a denial, or reach the provider |
 | isolation | Another project, zone or environment can be reached, or the denial shows that it exists |
-| missing-scope, dead-credential | It succeeds, or falls back to another credential |
-| errors | One of 15 provider failures gets another code, comes with data, or is tried too often |
+| missing-scope, dead-credential | It succeeds, or falls back to another credential, also when the credential ends after a good answer. A list may come from its snapshot for five minutes (#85) |
+| errors | One of 15 provider failures gets another code, comes with data, or is tried too often. A denial is called worth another try, or a wait is shorter than the provider asked |
 | retry-after, recovers, deadline, cancellation | It ignores `Retry-After`, gives up at once, runs too long, or sends after a cancel |
-| pagination | Items are lost or doubled, a loop does not end, or a continuation works for someone else |
+| pagination | Items are lost or doubled, a loop does not end, or a continuation works for someone else or a day later |
 | provider-mixup | Another project's data in a reply is shown, or a gap is called a success |
 | redaction | A credential, canary, provider id or instruction appears in an answer, an error or the audit |
-| audit | A call or denial leaves no record, or something is sent when no record can be made |
-| approval-to-read | Sensitive content is read without an approval, after it expired, or with someone else's |
+| audit | A call or denial leaves no record that names who, which tool and the outcome, or something is sent when no record can be made |
+| approval-to-read | Sensitive content is read without an approval, after it expired, with someone else's, or with one for another tool |
 | provider-request, not-a-tool | An internal call goes to another endpoint, or a caller can use it as a tool |
 | approval, single-use, drift | A write goes out without a fitting approval, twice, or after the target changed |
 | lost-answer | A write with a lost answer is called failed, or is sent again |
@@ -86,6 +87,10 @@ Each runs for each enabled operation and each of the six profiles, on a new prov
 An enabled operation without an independent answer fails. So does one without a source for its permission. If that source is only a proposal, the row is `blocked`.
 
 Outcomes are `tested`, `blocked`, `skipped` (does not apply) and `failed`. The verdict is `pass` only when nothing failed and nothing is blocked. The digest does not depend on the order of the cases.
+
+## Releases to production and the way back
+
+`recoveries.ts` drives the release cases of #99 with the simulator as the provider: two shares, a rollback of both sides, a new migration, a broken earlier frontend, no fitting approval, someone else in between, bad or missing numbers, and eight provider failures for each side. 26 checks, and 10 planted defects are each found. The code expects the etag of a version to be the digest of its content. Nobody has confirmed that Cloudflare does this, so the simulator is told to do it.
 
 ## Tools that send nothing
 
@@ -100,17 +105,17 @@ In the table of reading tools these seven operations still count as blocked, bec
 
 ## Observed
 
-Blocked is not passed. In run 7 those are 54 for each profile: the planner's 12 variants, 3 release writes, 8 state changes, 9 edge changes, 2 posture tools, and permissions whose source is only a proposal.
+Blocked is not passed. With the code of run 9 those are 60 for each profile: the planner's 12 variants, 3 release writes of #96 and 3 of #99, 8 state changes, 9 edge changes, 2 posture tools, and 23 permissions whose source is only a proposal. A test names the tools, so none can drop out unseen.
 
 | Run | Result |
 |---|---|
-| Reference broker, 9 operations, 6 profiles | 621 tested, 0 failed, 9 blocked, 188 not applicable, about 3 seconds |
+| Reference broker, 9 operations, 6 profiles | 621 tested, 0 failed, 9 blocked, 272 not applicable |
 | Reading tools of integration run 3, stand-in | 3338 tested, 474 failed, 18 blocked. All causes were reported to their owners |
 | Run 5 | Stand-in: 4696 tested, 84 failed, 204 blocked. Identity: 4684 tested, 96 failed, 204 blocked |
 | Run 6, 25 branches (policy da1a4f2, audit 10c70e6, controls 99eb494, graph 69ecc32 and 21 more) | Stand-in and identity: 4792 tested each, 0 failed, 216 blocked, 3134 not applicable |
 | Run 7, 26 branches (receipt `2026-12-24-7.json`) | Stand-in and identity: 4858 tested each, 0 failed, 324 blocked, 3134 not applicable |
 | Run 8, 27 branches, with the host of #94 and #100 (receipt `2026-12-24-8.json`) | Stand-in and identity: 4900 tested each, 0 failed, 366 blocked, 3182 not applicable |
-| The same with one defect, for 29 defects | The suite fails each time, on the check named in the test |
+| The same with one defect, for 39 defects | The suite fails each time, on the check named in the test |
 | State and edge changes, 350 cases | First 342 passed and 8 failed (the late write described above). With the planner at a0b5f2a: 350 passed, and 20 planted defects were each found. The first run showed that the simulator ignored the storage class of a new bucket (#74, fixed) |
 | Jobs, usage and health, 85 checks with the code of run 8 | 85 passed, and 15 planted defects were each found |
 | Releases, 25 checks with the code of run 7 | 25 passed, and 10 planted defects were each found |
@@ -130,8 +135,17 @@ The nine blocked rows are the two local planners, which the reference broker doe
 
 Pass `profiles: ['aurora-production']` and `checks: ['pagination']`. The detail says what differed. It never repeats a value, because the value may be the leak.
 
+## A second, independent review
+
+A second agent, which had not written the suite, reviewed it. It found gaps where a wrong broker would have passed. These are closed, and each has a planted defect that is now found: a secret or an extra field in a query, a cached answer after the credential ended, a denial that is worth another try, a wait that is too short, a time in the future, `data: null`, a missing optional field, a continuation that never ends, an audit record without the caller, and one failed read of several that nobody hears about. The changes, releases and recoveries now compare queries as well, and an upload may only have the fields of #96.
+
+The stricter checks found one fault in real code, in `known-failures.json`: 401 and 403 from the provider are marked as worth another try.
+This was a review by an agent. No person has reviewed the answers.
+
 ## Limits
 
+- An invented entry in `evidenceRefs`, or a warning that is missing, is not noticed.
+- `??` marks a field that may be left out, mostly `revision` where the provider sends none. Its value is still compared when it is there.
 - The reference broker in the tests exists to test this suite. It is not the connector.
 - `errors.json` allows two codes where #62 leaves room for two readings. Tighten it when #82 has decided.
 - Rows about versions, builds, deployments and routes name no project, so no adapter could notice another project's row in them. `provider-mixup` is skipped there, with that reason.

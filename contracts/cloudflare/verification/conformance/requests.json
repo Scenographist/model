@@ -1,0 +1,161 @@
+{
+ "schema": "sceno.model.cf-requests/v1",
+ "note": "The only query fields that a call may have, and the only body fields of a POST that reads. Collected from the calls of the reading tools and then compared by hand with the issues and with the query parameters in Cloudflare's public description 4.0.0. A field that is not here fails, also when the provider would accept it, such as `force` on a deployment. Bodies of writes are compared whole in the checks of the changes. One entry goes beyond the description: #98 asks for `page` and `per_page` on the list of Worker routes, which the description does not name. They do no harm if they are ignored, and the owner was told.",
+ "calls": {
+  "DELETE /accounts/{}/queues/{}": {},
+  "GET /accounts/{}": {},
+  "GET /accounts/{}/access/apps": {
+   "query": [
+    "page",
+    "per_page"
+   ]
+  },
+  "GET /accounts/{}/access/apps/{}/policies": {
+   "query": [
+    "page",
+    "per_page"
+   ]
+  },
+  "GET /accounts/{}/builds/builds": {
+   "query": [
+    "version_ids"
+   ]
+  },
+  "GET /accounts/{}/builds/workers/{}/builds": {
+   "query": [
+    "page",
+    "per_page"
+   ]
+  },
+  "GET /accounts/{}/d1/database": {
+   "query": [
+    "page",
+    "per_page"
+   ]
+  },
+  "GET /accounts/{}/gateway/rules": {},
+  "GET /accounts/{}/pages/projects": {
+   "query": [
+    "page",
+    "per_page"
+   ]
+  },
+  "GET /accounts/{}/pages/projects/{}": {},
+  "GET /accounts/{}/pages/projects/{}/deployments": {
+   "query": [
+    "env",
+    "page",
+    "per_page"
+   ]
+  },
+  "GET /accounts/{}/queues": {
+   "query": [
+    "page",
+    "per_page"
+   ]
+  },
+  "GET /accounts/{}/queues/{}/consumers": {},
+  "GET /accounts/{}/queues/{}/metrics": {},
+  "GET /accounts/{}/r2/buckets": {
+   "query": [
+    "per_page"
+   ]
+  },
+  "GET /accounts/{}/r2/buckets/{}/objects": {
+   "query": [
+    "cursor",
+    "per_page",
+    "prefix"
+   ]
+  },
+  "GET /accounts/{}/storage/kv/namespaces": {
+   "query": [
+    "page",
+    "per_page"
+   ]
+  },
+  "GET /accounts/{}/storage/kv/namespaces/{}/keys": {
+   "query": [
+    "cursor",
+    "limit",
+    "prefix"
+   ]
+  },
+  "GET /accounts/{}/workers/domains": {
+   "query": [
+    "service"
+   ]
+  },
+  "GET /accounts/{}/workers/durable_objects/namespaces": {
+   "query": [
+    "page",
+    "per_page"
+   ]
+  },
+  "GET /accounts/{}/workers/scripts": {},
+  "GET /accounts/{}/workers/scripts/{}/content/v2": {},
+  "GET /accounts/{}/workers/scripts/{}/deployments": {
+   "query": [
+    "page",
+    "per_page"
+   ]
+  },
+  "GET /accounts/{}/workers/scripts/{}/schedules": {},
+  "GET /accounts/{}/workers/scripts/{}/settings": {},
+  "GET /accounts/{}/workers/scripts/{}/versions": {
+   "query": [
+    "page",
+    "per_page"
+   ]
+  },
+  "GET /zones": {
+   "query": [
+    "account.id",
+    "page",
+    "per_page"
+   ]
+  },
+  "GET /zones/{}": {},
+  "GET /zones/{}/api_gateway/operations": {
+   "query": [
+    "page",
+    "per_page"
+   ]
+  },
+  "GET /zones/{}/dns_records": {
+   "query": [
+    "comment.exact",
+    "content.exact",
+    "name.exact",
+    "page",
+    "per_page"
+   ]
+  },
+  "GET /zones/{}/rulesets": {
+   "query": [
+    "per_page"
+   ]
+  },
+  "GET /zones/{}/rulesets/{}": {},
+  "GET /zones/{}/settings/{}": {},
+  "GET /zones/{}/workers/routes": {
+   "query": [
+    "page",
+    "per_page"
+   ]
+  },
+  "POST /accounts/{}/d1/database/{}/query": {
+   "body": [
+    "sql"
+   ]
+  },
+  "POST /accounts/{}/workers/scripts/{}/deployments": {},
+  "POST /graphql": {
+   "body": [
+    "query",
+    "variables"
+   ]
+  },
+  "POST /zones/{}/dns_records": {}
+ }
+}

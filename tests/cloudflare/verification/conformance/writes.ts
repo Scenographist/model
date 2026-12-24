@@ -7,6 +7,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { digestJson } from '../../../../src/core/digest.ts';
 import { leaks, Simulator, SimulatorClock, violations, type Fault } from '../../../../src/cloudflare/verification/simulator/index.ts';
+import { requestProblems } from './outgoing.ts';
 
 const at = (path: string): URL => new URL(`../../../../${path}`, import.meta.url);
 const FILES = ['src/cloudflare/changes/state-changes/index.ts', 'src/cloudflare/changes/state-changes/testing.ts'], EDGE = ['src/cloudflare/changes/edge-changes/index.ts', 'src/cloudflare/changes/edge-changes/testing.ts'];
@@ -44,7 +45,7 @@ async function stateBench(id: string, tamper: Tamper) {
   if (change.kind === 'queue' && change.existing) w.entries.delete(REF.queueRef);
   w.workers.clear(); w.workers.set(names['worker'], { environment: 'development', isolated: true });
   const sent: { method: string; path: string; body: unknown }[] = [];
-  const raw = async (q: any, c: any) => { if (q.method !== 'GET') sent.push({ method: q.method, path: q.path, body: q.body ?? null }); return sim.transport.send(q, c); };
+  const odd: string[] = [], raw = async (q: any, c: any) => { odd.push(...requestProblems(sim, q)); if (q.method !== 'GET') sent.push({ method: q.method, path: q.path, body: q.body ?? null }); return sim.transport.send(q, c); };
   const adapter = new lib.StateAdapter({ ...w.statePorts, clock: old, credentials: sim.credentials, transport: { send: tamper.transport ? tamper.transport(raw) : raw } });
   Object.assign(w, { adapter }); Object.assign(w.ctx, { observer: adapter, provider: adapter, adapter });
   // Dead letters may not go in a circle, so for a second consumer the first one ends the chain.
@@ -57,7 +58,7 @@ async function stateBench(id: string, tamper: Tamper) {
   const fault = (f: Fault, times = 1) => sim.fault({ match: { method: change.request.split(' ')[0] as never }, fault: f, times } as never);
   const matches = () => sim.resources({ kind: change.after.kind as never, tenant: 'aurora', environment: 'development' }).filter((r) => Object.entries(change.after.data).every(([k, v]) => digestJson(r.data[k] ?? null) === digestJson(v as never)));
   const twins = () => sim.resources({ kind: change.after.kind as never, tenant: 'aurora', environment: 'development' }).length;
-  return { w, sim, clock, credential: CREDENTIAL, target: REF.target, plan, planFor, change, sent, call, fault, matches, twins, approve: (more: object = {}, p = plan) => w.world.approve(p, more) as string };
+  return { w, sim, clock, credential: CREDENTIAL, target: REF.target, plan, planFor, change, sent, odd, call, fault, matches, twins, approve: (more: object = {}, p = plan) => w.world.approve(p, more) as string };
 }
 type Bench = Awaited<ReturnType<typeof stateBench>>;
 
@@ -92,7 +93,7 @@ async function edgeBench(id: string, tamper: Tamper): Promise<Bench> {
 
   const sent: { method: string; path: string; body: unknown }[] = [];
   // The broker puts the value of a stored secret in place after the adapter. Here it is a made-up one.
-  const raw = async (q: any, c: any) => { if (q.method !== 'GET') sent.push({ method: q.method, path: q.path, body: q.body ?? null }); return sim.transport.send(q.body?.text_from ? { ...q, body: { name: q.body.name, type: q.body.type, text: 'made-up value' } } : q, c); };
+  const odd: string[] = [], raw = async (q: any, c: any) => { odd.push(...requestProblems(sim, q)); if (q.method !== 'GET') sent.push({ method: q.method, path: q.path, body: q.body ?? null }); return sim.transport.send(q.body?.text_from ? { ...q, body: { name: q.body.name, type: q.body.type, text: 'made-up value' } } : q, c); };
   const adapter = new lib.EdgeAdapter({ ...w.ports, clock: old, credentials: sim.credentials, transport: { send: tamper.transport ? tamper.transport(raw) : raw } });
   Object.assign(w, { adapter }); Object.assign(w.ctx, { observer: { read: (ref: string, kind: string) => (w.entries.has(ref) ? adapter.read(ref, kind) : w.world.cloud.read(ref)) }, provider: adapter, adapter });
   tamper.world?.(w);
@@ -109,7 +110,7 @@ async function edgeBench(id: string, tamper: Tamper): Promise<Bench> {
   const matches = () => all().filter((r) => Object.entries(change.after.data).every(([k, v]) => digestJson((r[k] ?? null) as never) === digestJson(v as never))) as never;
   // A person looks at the review of a plan before the approval.
   const approve = (more: object = {}, p = plan): string => { w.approve(p.ref); return w.world.approve(p, more) as string; };
-  return { w, sim, clock, credential, target: REF.target, plan, planFor, change, sent, call, fault, matches, twins: () => all().length, approve };
+  return { w, sim, clock, credential, target: REF.target, plan, planFor, change, sent, odd, call, fault, matches, twins: () => all().length, approve };
 }
 const bench = (id: string, tamper: Tamper): Promise<Bench> => (isEdge(id) ? edgeBench : stateBench)(id, tamper);
 
@@ -202,7 +203,7 @@ const CHECKS: Readonly<Record<string, (b: Bench) => Promise<string[]>>> = {
 };
 async function refusedAll(b: Bench, grants: readonly string[]): Promise<string[]> {
   const bad: string[] = [], effects = b.sim.effects.length;
-  for (const g of grants) { const r = await b.call(g); if (r.status === 'ok' || r.status === 'pending') bad.push(`status ${r.status}`); }
+  for (const g of grants) { const r = await b.call(g); if (!['denied', 'failed'].includes(r.status)) bad.push(`status ${r.status}`); }
   if (b.sent.length) bad.push(`${b.sent.length} writes sent`);
   return b.sim.effects.length === effects ? bad : [...bad, 'an effect'];
 }
@@ -236,6 +237,8 @@ export async function checkWrites(tamper: Tamper = {}, only: { changes?: readonl
       problems.push(...leaks(b.sim, [results, kept], { injection: true }).map((l) => `shows ${l}`));
       problems.push(...violations(b.sim).filter((v) => v.rule !== 'blind-repeat' || b.sent.length > 1).map((v) => v.rule));
       if (kept.length === 0) problems.push('nothing was recorded');
+      if (globalThis.process.env['SHOW']) console.log(change, check, JSON.stringify(kept).slice(0, 900));
+      problems.push(...new Set(b.odd));
     } catch (e) { problems.push(`the check broke: ${(e as Error).message}`); }
     rows.push({ change, check, problems });
   }

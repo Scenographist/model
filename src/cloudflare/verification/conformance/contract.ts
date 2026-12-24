@@ -62,6 +62,8 @@ export interface Report {
   readonly expectationsDigest: string;
   readonly reviewed: boolean;
   readonly totals: Readonly<Record<Outcome, number>>;
+  /** Some checks or profiles were left out, so it cannot pass. */
+  readonly restricted: boolean;
   readonly verdict: 'pass' | 'incomplete' | 'fail';
   readonly rows: readonly Row[];
   /** Covers everything above. The order of the cases does not change it. */
