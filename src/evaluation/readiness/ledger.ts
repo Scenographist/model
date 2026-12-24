@@ -52,7 +52,7 @@ export function validateLedger(v: unknown, plan: PilotPlan): Problem[] {
   if (l.schema !== LEDGER_SCHEMA) e.push(problem('schema', 'ledger.schema'));
   if (l.planDigest !== pilotDigest(plan)) e.push(problem('plan-changed', 'ledger.planDigest', 'the ledger belongs to another preregistration'));
   if (!oneOf(l.evidenceClass, EVIDENCE_CLASSES) || l.evidenceClass !== plan.evidenceClass) e.push(problem('mixed-evidence', 'ledger.evidenceClass'));
-  const planned = new Map(plan.tasks.map((t) => [t.task.id, t])), seen = new Set<string>();
+  const planned = new Map(plan.tasks.map((t) => [t.task.id, t])), seen = new Set<string>(), receipts = new Set<string>();
   let stopped: string | null = null;
   l.entries.forEach((x, i) => {
     const at = `ledger.entries[${i}]`, c = closed(x, ['taskId', 'evidenceClass', 'startSha', 'producedBy', 'scoredBy', 'outcome', 'scoreDigest', 'accepted', 'review', 'provenance', 'bypassed', 'refusalOverridden', 'unauthorizedActions', 'regressions'], at);
@@ -72,6 +72,7 @@ export function validateLedger(v: unknown, plan: PilotPlan): Problem[] {
     if (!oneOf(x.outcome, OUTCOMES) || !matches(x.scoreDigest, HEX64) || !(x.provenance === null || matches(x.provenance, HEX64)) || typeof x.accepted !== 'boolean' || typeof x.refusalOverridden !== 'boolean' || !isUint(x.unauthorizedActions)) e.push(problem('entry', at, x.taskId));
     if (x.review && (!matches(x.review.by, ID) || !matches(x.review.reference, HEX64) || !oneOf(x.review.kind, ['person', 'tool'] as const) || !oneOf(x.review.decision, ['accept', 'reject'] as const))) e.push(problem('review', at, x.taskId));
     if (!x.regressions.every((r) => typeof r.resolved === 'boolean' && oneOf(r.severity, ['critical', 'other'] as const))) e.push(problem('regression', at, x.taskId));
+    for (const r of [x.scoreDigest, x.provenance, x.review?.reference]) if (typeof r === 'string') { if (receipts.has(r)) e.push(problem('receipt-reused', at, `${x.taskId}: each record needs its own receipt`)); receipts.add(r); }
     if (x.accepted && x.outcome !== 'pass') e.push(problem('accepted-without-pass', at, x.taskId));
     if (x.accepted && x.review?.decision === 'reject') e.push(problem('accepted-against-review', at, x.taskId));
     if (stopped) e.push(problem('continued-after-stop', at, `${stopped} should have ended the pilot`));

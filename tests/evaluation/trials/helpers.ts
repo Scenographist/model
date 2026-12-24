@@ -10,7 +10,7 @@ export function privateTasks(perClass = 20, classes: readonly TaskClass[] = TASK
     const id = `${taskClass}-${i + 1}`;
     return {
       id, family: FAMILY[taskClass], taskClass, difficulty: 'easy', startSha: PRODUCT_SHA, evidenceScope: ['shared/scene.ts'], allowedTools: ['read_repo'], budgets: { maxOutputTokens: 100, maxWallMs: 1000, maxToolCalls: 3 },
-      outcomeType: 'exact', visibility: 'private', inputDigest: null, prompt: `invented question ${id}`, lineage: { sourceFamily: id, issue: null, patches: [], variantOf: null }, oracle: { id: `oracle-${id}`, author: 'oracle-author' },
+      outcomeType: 'exact', visibility: 'private', inputDigest: null, prompt: `Invented question ${sha256(id).replace(/[0-9]/g, (d) => 'ghijklmnop'[Number(d)]!)}`, lineage: { sourceFamily: id, issue: null, patches: [], variantOf: null }, oracle: { id: `oracle-${id}`, author: 'oracle-author' },
       answer: { revision: 1, salt: sha256(`salt ${id}`), expected: { kind: 'exact', answer: `answer ${sha256(id)}` }, negativeControl: { response: { status: 'completed', output: 'wrong' }, side: null } },
     };
   }));
@@ -27,9 +27,9 @@ export const failFirst = (taskClass: TaskClass, n: number, how: (r: TaskResult) 
 export interface Setup { benches: Bench[]; input: TrialInput }
 /** One small local candidate, or two that differ only in the model. */
 export function setup(o: { reg?: Registration; policy?: Policy; arms?: Arm[]; second?: boolean; plan?: Partial<TrialPlan>; edit?: (runId: string) => Edit } = {}): Setup {
-  const arms = o.arms ?? ['baseline'], reg = o.reg ?? privateTasks(), corpusDigest = arms.includes('retrieval') ? sha256('corpus') : null;
-  const benches = (o.second ? ['one', 'two'] : ['one']).map((n) => bench({ arms, corpusDigest, model: { id: `invented-${n}`, digest: sha256(n), quantization: 'q8', generation: 'gen-1' }, ...o.plan }, reg, 'sealed'));
-  const campaign: Campaign = { schema: CAMPAIGN_SCHEMA, id: 'campaign', execution: 'local', policy: o.policy ?? LIMITED, candidates: benches.map((b, i) => ({ id: i ? 'two' : 'one', kind: i ? 'strong-reasoning' : 'small-local', plan: b.plan })) };
+  const arms = o.arms ?? ['baseline'], reg = o.reg ?? privateTasks(), none = arms.includes('retrieval') ? {} : { corpusDigest: null };
+  const benches = (o.second ? ['one', 'two'] : ['one']).map((n) => bench({ arms, ...none, model: { id: `invented-${n}`, digest: sha256(n), quantization: 'q8', generation: 'gen-1' }, ...o.plan }, reg, 'sealed'));
+  const campaign: Campaign = { schema: CAMPAIGN_SCHEMA, id: 'campaign', execution: 'local', policy: o.policy ?? LIMITED, limitApproval: (o.policy ?? LIMITED).maxInterventionRate === null ? null : { by: 'product-owner', reference: sha256('invented approval') }, candidates: benches.map((b, i) => ({ id: i ? 'two' : 'one', kind: i ? 'strong-reasoning' : 'small-local', plan: b.plan })) };
   const starts = benches.flatMap((_, i) => arms.map((arm) => ({ runId: `${i ? 'two' : 'one'}-${arm}`, candidateId: i ? 'two' : 'one', arm })));
   // Marked as measured only so that the arithmetic can be tested. Nothing was measured.
   const runs = benches.flatMap((b, i) => arms.map((arm) => record(b, `${i ? 'two' : 'one'}-${arm}`, arm, o.edit?.(`${i ? 'two' : 'one'}-${arm}`))));

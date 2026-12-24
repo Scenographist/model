@@ -8,6 +8,10 @@ import { PILOT_SCHEMA, pilotDigest, STOP_CONDITIONS, type PilotPlan, type PilotT
 
 const FAMILIES: [TaskFamily, TaskClass][] = [['repository-navigation', 'routine'], ['software-engineering', 'routine'], ['debugging', 'routine'], ['geometry', 'routine'], ['timing', 'routine']];
 
+/** Unlike each other once numbers are ignored, so that they count as separate tasks. */
+export const rehearsalPrompts = (p: PilotPlan): Map<string, string> => new Map(p.tasks.map((t) => [t.task.id, promptOf(t.task.id)]));
+const promptOf = (id: string): string => `Invented rehearsal question ${sha256(id).replace(/[0-9]/g, (d) => 'ghijklmnop'[Number(d)]!)}`;
+
 /** `count` tasks, all routine, spread evenly over five families. */
 export function rehearsalPlan(count = 50): PilotPlan {
   const tasks = Array.from({ length: count }, (_, i): PilotTask => {
@@ -16,7 +20,7 @@ export function rehearsalPlan(count = 50): PilotPlan {
       origin: 'synthetic', owner: 'task-owner', reviewer: 'human-reviewer', scorer: 'custodian',
       task: {
         schema: TASK_SCHEMA, id, family, taskClass, difficulty: 'easy', startSha: PRODUCT_SHA, evidenceScope: ['shared/scene.ts'], allowedTools: ['read_repo'], budgets: { maxOutputTokens: 1_000, maxWallMs: 60_000, maxToolCalls: 5 },
-        outcomeType: 'exact', visibility: 'private', promptDigest: sha256(`${id} prompt`), inputDigest: null, lineage: { sourceFamily: 'rehearsal', issue: `rehearsal issue ${i + 1}`, patches: [], variantOf: null },
+        outcomeType: 'exact', visibility: 'private', promptDigest: sha256(promptOf(id)), inputDigest: null, lineage: { sourceFamily: 'rehearsal', issue: `rehearsal issue ${i + 1}`, patches: [], variantOf: null },
         oracle: { id: `${id}-oracle`, revision: 1, custodian: 'custodian', author: 'oracle-author', commitment: sha256(`${id} answer`), negativeControl: sha256(`${id} control`) },
       },
     };

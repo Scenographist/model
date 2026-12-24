@@ -5,6 +5,7 @@
  */
 import { byText, closed, digest, HEX64, ID, isRecord, isUint, matches, oneOf, problem, type Problem } from '../contracts/check.ts';
 import { countOutcomes, type EvidenceClass, type OutcomeCounts } from '../contracts/outcome.ts';
+import type { HoldoutOpening } from '../contracts/splits.ts';
 import { TASK_CLASSES, type TaskClass, type TaskManifest } from '../contracts/task.ts';
 import { ARMS, qualificationBlockers, scoreArm, type Arm, type ArmScore, type ManualLeakCheck, type ScoredTask, type ScoreInput } from '../contracts/trial.ts';
 import { AREA_OF, AREAS, campaignDigest, MANDATORY, validateCampaign, type Area, type Campaign, type Policy } from './campaign.ts';
@@ -26,6 +27,8 @@ export interface RunRecord {
   interventions: Interventions | null;
   humanReview: HumanReview | null;
   manualLeakChecks: ManualLeakCheck[];
+  /** For a holdout: who opened it, and for which candidate. */
+  holdoutOpenings?: HoldoutOpening[];
 }
 export interface TrialInput {
   campaign: Campaign;
@@ -121,7 +124,7 @@ const SHORT = ['below-lower-bound', 'below-class-bar', 'too-many-interventions']
 interface Scored { record: RunRecord; score: ArmScore; tasks: readonly TaskManifest[]; blockers: Problem[]; interventions: Record<string, number> | null }
 
 function scoreRun(record: RunRecord): Scored {
-  const { input, interventions: iv } = record, score = scoreArm(input), blockers = [...score.problems, ...qualificationBlockers(score, input.plan, input.tasks, record.manualLeakChecks).filter((p) => p.code !== 'not-comparable')];
+  const { input, interventions: iv } = record, score = scoreArm(input), blockers = [...score.problems, ...qualificationBlockers(score, input.plan, input.tasks, record.manualLeakChecks, record.holdoutOpenings).filter((p) => p.code !== 'not-comparable')];
   let counts: Record<string, number> | null = null;
   if (iv !== null) {
     const bad = closed(iv, ['recordedBy', 'counts'], 'interventions');
@@ -159,7 +162,10 @@ function classResult(taskClass: TaskClass, runs: readonly Scored[], p: Policy): 
   };
 }
 
+const complete = (i: unknown): boolean => isRecord(i) && Array.isArray(i.starts) && Array.isArray(i.runs) && i.starts.every(isRecord) && i.runs.every((r: unknown) => isRecord(r) && isRecord(r.input) && isRecord(r.input.run) && Array.isArray(r.input.tasks) && Array.isArray(r.manualLeakChecks));
+
 function inputProblems(i: TrialInput): Problem[] {
+  if (!complete(i)) return [problem('input', 'trials', 'needs a campaign, starts and complete run records')];
   const e = validateCampaign(i.campaign);
   if (e.length) return e;
   if (!matches(i.registered, HEX64) || campaignDigest(i.campaign) !== i.registered) e.push(problem('campaign-changed', 'registered', 'plans or thresholds moved after registration'));
@@ -170,6 +176,7 @@ function inputProblems(i: TrialInput): Problem[] {
     // A run that was started and dropped is the usual sign of picking the best attempt.
     if (!i.runs.some((r) => r.runId === s.runId)) e.push(problem('run-not-reported', s.runId, 'every started run must be reported, abandoned ones included'));
   }
+  if (i.runs.some((r) => r.input.run.producedBy === i.campaign.limitApproval?.by)) e.push(problem('limit-not-approved', 'campaign.limitApproval', 'the producer cannot set its own limit'));
   const digests = new Set<string>();
   for (const r of i.runs) {
     const s = started.get(r.runId);
@@ -188,8 +195,8 @@ function inputProblems(i: TrialInput): Problem[] {
 }
 
 export function reportTrials(i: TrialInput): TrialReport {
-  const problems = inputProblems(i), p = i.campaign?.policy;
-  const report: TrialReport = { schema: TRIAL_REPORT_SCHEMA, campaignDigest: digest(i.campaign), status: problems.length ? 'refused' : 'reported', problems, policy: problems.length ? null : p, candidates: [], comparisons: [], notAssessed: [...NOT_ASSESSED], qualified: false };
+  const problems = inputProblems(i), p = i?.campaign?.policy;
+  const report: TrialReport = { schema: TRIAL_REPORT_SCHEMA, campaignDigest: problems.length ? '' : digest(i.campaign), status: problems.length ? 'refused' : 'reported', problems, policy: problems.length ? null : p, candidates: [], comparisons: [], notAssessed: [...NOT_ASSESSED], qualified: false };
   if (problems.length) return report;
   const scored = new Map(i.runs.map((r) => [r.runId, scoreRun(r)]));
   const cells = i.campaign.candidates.flatMap((c) => c.plan.arms.map((arm) => ({ candidateId: c.id, arm, runs: i.starts.filter((s) => s.candidateId === c.id && s.arm === arm).map((s) => scored.get(s.runId)!) })));
@@ -210,7 +217,8 @@ export function reportTrials(i: TrialInput): TrialReport {
     for (const t of ra.score.tasks.filter((x) => x.taskClass === taskClass)) { const u = t.outcome === 'pass', v = rb.score.tasks.find((x) => x.taskId === t.taskId)?.outcome === 'pass'; cell[u && v ? 0 : u ? 1 : v ? 2 : 3] += 1; }
     const s = paired(...cell, p.z);
     if (!s.n) return [];
-    const usable = [ra, rb].every((r) => r.score.comparable) && ra.score.evidenceClass === rb.score.evidenceClass && ra.score.oracleDigest === rb.score.oracleDigest;
+    // Variants of one task would inflate n, so they block the comparison too.
+    const usable = [ra, rb].every((r) => r.score.comparable && !r.score.repeated.length) && ra.score.evidenceClass === rb.score.evidenceClass && ra.score.oracleDigest === rb.score.oracleDigest;
     const near = Math.abs(wilson(s.both + s.onlyA, s.n, p.z).lower - wilson(s.both + s.onlyB, s.n, p.z).lower) < p.tieMargin, clear = s.interval!.lower > 0 || s.interval!.upper < 0;
     return [{ ...s, taskClass, a: { candidateId: a.candidateId, arm: a.arm }, b: { candidateId: b.candidateId, arm: b.arm }, verdict: !usable ? 'blocked' : s.n < p.minTrials ? 'too-few-trials' : near || !clear ? 'no-clear-difference' : s.difference! > 0 ? 'a-higher' : 'b-higher' }];
   }));
