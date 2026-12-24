@@ -114,9 +114,7 @@ The simulator runs no SQL and has no R2 objects, so SQLite and a fixed page
 stand in for those two.
 
 - Give that transport `TEMPLATE_TEXTS` for its request bodies.
-- It accepts no `/` in a value, so a prefix such as `media/` is refused before
-  anything is sent, and `objectHeaders` says `provider-denied`. The prefix is
-  encoded in the query, so allowing it there is safe. That is for #82.
+- A prefix with a slash, such as `media/`, needs #82 at `7dbab61` or later.
 
 ## Limits
 
