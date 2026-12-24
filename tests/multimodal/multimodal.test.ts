@@ -198,8 +198,8 @@ test('a wrong landmark position is caught by the ones held back', () => {
   assert.equal(why(floor(PHOTO, LANDMARKS.map((l) => (l.name === 'b' ? { ...l, x: 3.5 } : l)))), 'reprojection-too-large');
   assert.equal(why(floor(PHOTO, LANDMARKS.map((l) => (l.name === 'f' ? { ...l, z: 2 } : l)))), 'reprojection-too-large');
   // Two names swapped: the floor would fold over itself. That is a wrong name, not a mirror.
-  const swap: Record<string, string> = { b: 'c', c: 'b' };
-  assert.equal(why(floor(PHOTO, LANDMARKS.map((l) => ({ ...l, name: swap[l.name] ?? l.name })))), 'reprojection-too-large');
+  const roles = { a: 'fit', b: 'fit', f: 'fit', d: 'fit', c: 'check', e: 'check' } as const, swap: Record<string, string> = { b: 'f', f: 'b' };
+  assert.equal(why(floor(PHOTO, LANDMARKS.map((l) => ({ ...l, role: roles[l.name as 'a'], name: swap[l.name] ?? l.name })))), 'reprojection-too-large');
 });
 
 test('landmarks on one line, hidden points, doubles and points outside give no number', () => {
