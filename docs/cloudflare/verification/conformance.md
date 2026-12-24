@@ -20,12 +20,23 @@ console.log(summarize(report));
 
 `sample-registry.json` holds six operations from the catalogue (#73) at the commit it names, and three made-up writes, because the catalogue has none yet.
 
-`expectations.catalog.json` answers for the reading tools of #85, #86, #87, #88, #90 and #91 and for their internal provider calls. The 12 planning variants of #89 and the three release writes of #96 are named without an answer. An operation in the catalogue without an entry fails the suite. Expected traffic is worked out by hand from the published formula, never read back from the simulator.
+`expectations.catalog.json` answers for the reading tools of #85, #86, #87, #88, #90 and #91 and for their internal provider calls. The 12 planning variants of #89, the three release writes of #96 and the eight state changes of #97 are named without an answer. An operation in the catalogue without an entry fails the suite. Expected traffic is worked out by hand from the published formula, never read back from the simulator.
 
 ## Against the real code
 
 `tests/cloudflare/verification/conformance/siblings.ts` puts the inventory (#85), Worker map (#86), state map (#87), optional services (#88), security controls (#90) and metrics (#91) behind the `Broker` interface. The test runs on any branch that has them and is skipped elsewhere. Requests go through the bounded transport of #82 and the adapter of #85. The file adds only what a host adds: assignments, credentials, approvals and a memory for audit events.
-`known-failures.json` lists what the suite found and who was told. A failure that is not listed breaks the test, and so does an entry that no longer happens.
+
+There are two compositions:
+
+| Composition | Who decides and records | Test |
+|---|---|---|
+| stand-in | A list of approvals and a list of events in the test file. A failure here belongs to the tools or the transport | `siblings.test.ts` |
+| identity | The profile (#75), the policy engine (#83) and the ledger (#84), through `underIdentity` of #85. An approval is signed by the synthetic owner and lasts an hour | `identity.test.ts` |
+
+The simulator knows only its own credentials. So the identity composition asks the profile's vault for each lease, takes the answer as a yes or no, and then uses the simulator's credential.
+`npm test` runs nine checks of the identity composition on one profile, because each case signs and verifies a new profile. The receipts hold the full runs.
+
+`known-failures.json` lists what the suite found and who was told. `only` names the composition in which it happens. A failure that is not listed breaks the test, and so does an entry that no longer happens.
 
 ## Receipts
 
@@ -58,10 +69,14 @@ Outcomes are `tested`, `blocked`, `skipped` (does not apply) and `failed`. The v
 
 ## Observed
 
+Blocked is not passed. In run 6 those are 36 for each profile: the planner's 12 variants, 3 release writes, 8 state changes, 2 posture tools, and permissions whose source is only a proposal.
+
 | Run | Result |
 |---|---|
 | Reference broker, 9 operations, 6 profiles | 621 tested, 0 failed, 9 blocked, 188 not applicable, about 3 seconds |
-| Reading tools of integration run 3 (graph 7df838f, transport 834b8f0 and 21 more), 6 profiles | 3338 tested, 474 failed: 79 for each profile, from the causes in `known-failures.json`. 18 operations blocked, 2797 not applicable |
+| Reading tools of integration run 3, stand-in | 3338 tested, 474 failed, 18 blocked. All causes were reported to their owners |
+| Run 5 | Stand-in: 4696 tested, 84 failed, 204 blocked. Identity: 4684 tested, 96 failed, 204 blocked |
+| Run 6, 25 branches (policy da1a4f2, audit 10c70e6, controls 99eb494, graph 69ecc32 and 21 more) | Stand-in and identity: 4792 tested each, 0 failed, 216 blocked, 3134 not applicable |
 | The same with one defect, for 29 defects | The suite fails each time, on the check named in the test |
 
 A success: `worker.inspect/settings` sends one call and shows five bindings as handles, without the text binding.
@@ -84,7 +99,7 @@ Pass `profiles: ['aurora-production']` and `checks: ['pagination']`. The detail 
 - The reference broker in the tests exists to test this suite. It is not the connector.
 - `errors.json` allows two codes where #62 leaves room for two readings. Tighten it when #82 has decided.
 - Rows about versions, builds, deployments and routes name no project, so no adapter could notice another project's row in them. `provider-mixup` is skipped there, with that reason.
-- Policy (#83) and the ledger (#84) are not in that composition. Its approvals are a list in the test file.
+- The identity composition covers reads. The engine's plans, reservations and readbacks need a write that a composed broker offers.
 - Optional services are only checked while disabled. The simulator has none of them.
 - Not covered: planners' content, and a real process boundary.
 - Ownership of the expectations is with one session so far. They need an independent review.
