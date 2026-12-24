@@ -85,6 +85,19 @@ function checkProvider(o: OperationSpec, fail: Fail): void {
   if (o.effect === 'read' ? p.method !== 'GET' && !isPostRead(p) : p.method === 'GET') fail('EFFECT', `a ${p.method} on this route is not a ${o.effect}`);
 }
 
+/** A value that the caller chooses may reach the provider only from a closed list of plain words. */
+function checkEnums(o: OperationSpec, fail: Fail): void {
+  const p = o.provider;
+  const from = p.kind === 'graphql' ? Object.values(p.variables) : p.kind === 'rest' ? [...Object.values(p.query).flatMap((q) => ('from' in q ? [q.from] : [])), ...Object.values(p.body?.values ?? {})] : [];
+  for (const f of from) {
+    if (!f.startsWith('request.')) continue;
+    if (f.startsWith('request.window.')) { if (o.windowHours === null) fail('QUERY_PARAMETERS', 'a window value needs windowHours'); continue; }
+    const name = f.slice('request.enum.'.length), s = property(o.inputSchema, name);
+    const values = s && ('const' in s ? [s['const']] : s['enum']);
+    if (!Array.isArray(values) || !required(o.inputSchema).includes(name) || !values.every((v) => typeof v === 'string' && /^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/.test(v))) fail('QUERY_PARAMETERS', `${name} must be a required field with a closed list of plain words`);
+  }
+}
+
 function checkProjection(o: OperationSpec, fail: Fail): void {
   const { collection, fields, supplied, beside } = o.projection;
   const data = dataOf(o);
@@ -145,10 +158,12 @@ function specProblems(o: OperationSpec): string[] {
   if (o.discriminator === null ? o.variant !== 'default' : !(same(property(o.inputSchema, o.discriminator) ?? null, { const: o.variant }) && required(o.inputSchema).includes(o.discriminator))) fail('VARIANT', 'the discriminator must be a required constant equal to the variant');
 
   checkProvider(o, fail);
+  checkEnums(o, fail);
   checkProjection(o, fail);
 
   const sends = o.provider.kind === 'rest' || o.provider.kind === 'graphql';
   if (o.provider.kind === 'local' ? (o.effect === 'none') !== !o.uses.length : o.effect === 'none') fail('EFFECT', 'only a local operation that uses nothing has no effect');
+  if (o.provider.kind === 'journal' && !same(o.scope.targets, ['job'])) fail('SCOPE', 'the journal holds jobs and nothing else');
   if (o.provider.kind !== 'local' && o.uses.length) fail('USES', 'only a local operation puts others together');
   if (sends ? o.permissions.auth === 'none' || !o.permissions.candidates.length : o.permissions.auth !== 'none' || o.permissions.candidates.length > 0) fail('PERMISSIONS', 'a provider call needs a token type and candidate permission groups, and nothing else has them');
   if (sends && o.feature.state === 'offline' && o.permissions.evidence === null) fail('PERMISSION_EVIDENCE_MISSING', 'say where the permission groups were read, or disable the operation');
@@ -158,6 +173,8 @@ function specProblems(o: OperationSpec): string[] {
   }
   if (!mayRetry(o) && (o.retries.max || o.retries.on.length)) fail('RETRIES', 'only a read that sends something may be sent again');
   if (o.effect !== 'read' && o.paging) fail('PAGING', 'only a read has pages');
+  if (o.paging && o.paging.sizeParam !== null && (o.paging.codec === 'single' || o.provider.kind !== 'rest')) fail('PAGING', 'only a paged REST call has a size parameter');
+  if (o.paging && o.paging.codec !== 'single' && o.provider.kind === 'graphql') fail('PAGING', 'a GraphQL document has no provider pages, so its codec is single');
   if (o.idempotency !== idempotencyFor(o)) fail('IDEMPOTENCY', 'does not fit the effect');
   const most = sends ? (o.paging?.maxPages ?? 1) * (o.retries.max + 1) : o.uses.length ? LIMITS.pages * (LIMITS.retries + 1) : 0;
   if (o.budget.calls > most || (most > 0 && o.budget.calls < 1)) fail('BUDGET', `calls must be ${most ? `1 to ${most}` : 'zero'}`);
@@ -276,8 +293,8 @@ export function compileCatalog(given: readonly Fragment[], options: CompileOptio
     const lowered: string[] = [];
     for (const [id, o] of all) {
       const own = records.filter((r) => r.operation === id);
-      if (own.some((r) => r.digest === operationDigest(o) && same(r.risk, o.risk))) continue;
-      reason.set(id, 'needs-review');
+      if (!own.some((r) => r.digest === operationDigest(o) && same(r.risk, o.risk))) reason.set(id, 'needs-review');
+      // Any older record that asks for more still counts, wherever it is.
       if (own.some((r) => ENVIRONMENTS.some((e) => riskRank(o.risk[e]) < riskRank(r.risk[e])))) lowered.push(`${id}: the risk is lower than the reviewed one`);
     }
     if (lowered.length) throw new Refusal('RISK_DOWNGRADE', lowered);
@@ -320,6 +337,14 @@ export function catalogFiles(c: Catalog): Readonly<Record<string, string>> {
 
 export interface ResolvedCall { readonly operation: string; readonly spec: OperationSpec; readonly input: BaseInput & JsonObject }
 
+/** A schema cannot say that the times are real, in order and not too far apart. */
+export function checkWindow(spec: OperationSpec, input: JsonObject): void {
+  if (spec.windowHours === null) return;
+  const { from, to } = input['window'] as { from: string; to: string };
+  const [a, b] = [from, to].map((t) => { const ms = Date.parse(t); return Number.isFinite(ms) && new Date(ms).toISOString() === t ? ms : NaN; }) as [number, number];
+  if (!(a < b && b - a <= spec.windowHours * 3_600_000)) throw new Refusal('INVALID', `/window must be real, in order and at most ${spec.windowHours} h`);
+}
+
 /**
  * Finds the operation for a request and checks the request against it. A tool
  * that is disabled, blocked, internal or absent gives the same answer.
@@ -337,11 +362,7 @@ export function resolveCall(catalog: Catalog, tool: unknown, given: unknown): Re
   const { errors } = validate(spec.inputSchema, input);
   // Only the place and the rule: a value or an unknown name could be anything.
   if (errors.length) throw new Refusal('INVALID', errors.slice(0, 10).map((e) => `${e.path || '/'} ${e.keyword}`));
-  if (spec.windowHours !== null) {
-    const { from, to } = input['window'] as { from: string; to: string };
-    const [a, b] = [from, to].map((t) => { const ms = Date.parse(t); return Number.isFinite(ms) && new Date(ms).toISOString() === t ? ms : NaN; }) as [number, number];
-    if (!(a < b && b - a <= spec.windowHours * 3_600_000)) throw new Refusal('INVALID', `/window must be real, in order and at most ${spec.windowHours} h`);
-  }
+  checkWindow(spec, input);
   return deepFreeze({ operation: operationId(spec), spec, input: input as unknown as ResolvedCall['input'] });
 }
 
