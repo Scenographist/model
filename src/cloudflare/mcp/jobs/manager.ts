@@ -115,8 +115,6 @@ export class JobManager implements EffectPort {
     if (same) return same.record.action.inputDigest !== action.inputDigest ? answer('INVALID', 'input-request-id-reused') : await same.stored ? this.#show(same, requestId, auditId) : answer('UNAVAILABLE', 'ledger-unavailable');
     // Two changes to one target could each undo the other, and an unresolved one must be cleared up first.
     const planRef = planOf(envelope), alike = (r: JobRecord): boolean => r.project === session.project && r.environment === session.environment;
-    // A plan was made and approved for one change. Only a job that sent nothing gives it back.
-    if (planRef && [...this.#jobs.values()].some((j) => alike(j.record) && j.record.planRef === planRef && j.state !== 'cancelled-before-send')) return answer('STALE', 'plan-already-used');
     const busy = [...this.#jobs.values()].find((j) => alike(j.record) && j.record.action.target === action.target && !isSettled(j.state));
     if (busy) return answer('STALE', busy.state === 'unknown' ? 'target-unresolved' : 'target-busy');
     const mine = [...this.#jobs.values()].filter((j) => j.record.owner === owner && !isSettled(j.state)), waiting = mine.filter((j) => j.state === 'queued' || j.state === 'reserved').length;
@@ -135,6 +133,7 @@ export class JobManager implements EffectPort {
       const r = await this.#port(() => this.#d.ledger.reserve(record));
       if (!r.isNew) {
         this.#jobs.delete(record.jobRef); stored(false);
+        // A plan was made and approved for one change. Only a job that sent nothing gives it back.
         if (r.key !== key) return answer('STALE', 'plan-already-used');
         const first = this.#jobs.get(r.jobRef);
         return r.inputDigest !== action.inputDigest ? answer('INVALID', 'input-request-id-reused') : first ? this.#show(first, requestId, auditId) : answer('STALE', 'already-submitted');
