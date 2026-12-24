@@ -40,9 +40,11 @@ The simulator knows only its own credentials. So the identity composition asks t
 
 ## State changes
 
-`expectations.writes.json` says what each of the eight changes of #97 must send, and what the provider must have afterwards. `writes.ts` runs the real planner (#89) and the real adapter (#97) on the simulator, with 21 checks:
-exact request and end state; one effect when asked again or twice at once; no approval, or one by a model, by the one who asks, for something else, or expired; a state that changed since the plan; 403, 429, 502, no permission, no credential; no answer before or after the effect, an unreadable answer, a late view; a production target; and dead letters in a circle.
+`expectations.writes.json` says what each of the eight changes of #97 must send, and what the provider must have afterwards. `writes.ts` runs the real planner (#89) and the real adapter (#97) on the simulator, with 22 checks:
+exact request and end state; one effect when asked again or twice at once; no approval, or one by a model, by the one who asks, for something else, or expired; a state that changed since the plan; 403, 429, 502, no permission, no credential; no answer before or after the effect, an unreadable answer, a late view; a production target; dead letters in a circle; and a write that lands late, over a newer change.
 Whatever came back the first time, the same plan never writes again. An unknown end is reported as unknown.
+
+One failure is known and listed under `writes` in `known-failures.json`: after a lost answer, the planner may settle too early, let a newer change run, and then the old write lands on top (#89, reported).
 
 Approvals and the ledger are the planner's own stand-ins here, not #83 and #84. That is why these variants still count as blocked in the table of reading tools.
 
@@ -86,7 +88,7 @@ Blocked is not passed. In run 6 those are 36 for each profile: the planner's 12 
 | Run 5 | Stand-in: 4696 tested, 84 failed, 204 blocked. Identity: 4684 tested, 96 failed, 204 blocked |
 | Run 6, 25 branches (policy da1a4f2, audit 10c70e6, controls 99eb494, graph 69ecc32 and 21 more) | Stand-in and identity: 4792 tested each, 0 failed, 216 blocked, 3134 not applicable |
 | The same with one defect, for 29 defects | The suite fails each time, on the check named in the test |
-| State changes, 161 cases with the code of run 6 | 161 passed, and 13 planted defects were each found. The first run showed that the simulator ignored the storage class of a new bucket (#74, fixed) |
+| State changes, 164 cases with the code of run 6 | 161 passed, 3 failed (the late write described above), and 13 planted defects were each found. The first run showed that the simulator ignored the storage class of a new bucket (#74, fixed) |
 
 A success: `worker.inspect/settings` sends one call and shows five bindings as handles, without the text binding.
 A refusal: the same request with borealis's handle is denied like an unknown handle, with no call.
