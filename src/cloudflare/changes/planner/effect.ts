@@ -5,7 +5,7 @@ import { digestJson } from '../../../core/digest.ts';
 import { Refusal } from '../../../core/refusal.ts';
 import { REF, REQUEST_ID } from '../../architecture/catalog/index.ts';
 import { canonicalJson, validate } from '../../../core/json-schema.ts';
-import { changesOf, KINDS, type Kind } from './kinds.ts';
+import { changesOf, isLoss, KINDS, type Kind } from './kinds.ts';
 import { claimDigest, resolveOwner } from './ownership.ts';
 import { estimate, readDesired, stateDigest, type ChangePlan } from './plan.ts';
 import type {
@@ -76,6 +76,9 @@ const MARGIN_MS = 30_000;
 
 class TimedOut extends Error {}
 
+/** Starts the code of an unclear outcome when the provider did say that it took the write. */
+const ACCEPTED = 'ACCEPTED_';
+
 /** Settles with the promise or, when the clock passes the limit first, throws TimedOut. */
 export function within<T>(clock: Clock, ms: number, start: () => Promise<T>): Promise<T> {
   return new Promise<T>((resolve, reject) => {
@@ -136,10 +139,12 @@ async function preflight(request: EffectRequest, ports: EffectPorts): Promise<{ 
   if (plan.risk === 'X' && !policy.destructive) throw new Refusal('DESTRUCTIVE_DISABLED', 'changes of class X are switched off');
   const entry = ports.catalogue.operation(plan.operation.id, environment);
   if (!entry?.active || entry.digest !== plan.operation.digest || entry.permission !== plan.operation.permission) throw new Refusal('OPERATION_CHANGED', 'the catalogue changed after planning');
+  if (parseTime(plan.expiry) - parseTime(plan.createdAt) > policy.planTtlMs) throw new Refusal('PLAN_INVALID', 'the plan lives longer than the policy allows');
   if (riskRank(plan.risk) < riskRank(entry.riskFloor)) throw new Refusal('PLAN_INVALID', 'the class is below that of the operation');
   const prices = await ports.prices.current();
   const priced = plan.preconditions.find((c) => c.code === 'PRICE_REVISION')?.expected;
   if (priced !== prices.revision || digestJson(estimate(prices, policy, kind, plan.action)) !== digestJson(plan.estimatedCost)) throw new Refusal('COST_CHANGED', 'the prices changed after planning');
+  if (plan.estimatedCost.status === 'unknown' && policy.budgeted.includes(kind)) throw new Refusal('COST_UNKNOWN', 'this kind of resource needs a known price');
   if (plan.estimatedCost.status === 'known' && plan.estimatedCost.monthlyMinor > 0) {
     const total = prices.committedMinor(environment, plan.ref) + plan.estimatedCost.monthlyMinor;
     if (total > policy.capMinor) throw new Refusal('COST_OVER_CAP', 'the monthly cost would pass the cap');
@@ -151,6 +156,8 @@ async function preflight(request: EffectRequest, ports: EffectPorts): Promise<{ 
   if (claimDigest(owner) !== plan.owner.claimDigest) throw new Refusal('OWNER_CONFLICT', 'ownership changed after planning');
   const desired = readDesired(await ports.desired.get(plan.desiredRef), kind, plan.desiredRef);
   if (stateDigest(kind, desired.value) !== plan.afterDigest) throw new Refusal('DESIRED_CHANGED', 'the desired state changed after planning');
+  // The planner asks this too, but the plan may have come from somewhere else.
+  if (!['create', 'delete'].includes(plan.action) && plan.diff.some((c) => (isLoss(kind, c) || desired.omitted.includes(c.path)) && !desired.removes.includes(c.path))) throw new Refusal('OMITTED_FIELD', 'the plan removes something that nobody asked to remove');
   if (plan.recovery.evidenceRef !== null) {
     const e = await ports.evidence.get(plan.recovery.evidenceRef);
     if (!e || e.ref !== plan.recovery.evidenceRef || !e.verified || e.environment !== environment || !(parseTime(e.expiresAt) > now)) throw new Refusal('RECOVERY_UNVERIFIED', 'the recovery evidence is missing, unverified or out of date');
@@ -168,7 +175,7 @@ const receiptOf = (plan: ChangePlan, entryRef: string, observedDigest: string | 
 });
 
 const observedDigest = (s: Snapshot, plan: ChangePlan): string | null =>
-  (s.state === 'inaccessible' || !s.complete || s.targetRef !== plan.target.ref || s.kind !== plan.target.kind || s.environment !== plan.target.environment ? null : stateDigest(s.kind, s.value));
+  (s.state === 'inaccessible' || (s.state === 'absent') !== (s.value === null) || !s.complete || s.targetRef !== plan.target.ref || s.kind !== plan.target.kind || s.environment !== plan.target.environment ? null : stateDigest(s.kind, s.value));
 
 const statusOf = (state: Entry['state'], code: string): EffectStatus =>
   (state === 'succeeded' ? 'ok' : state === 'failed' ? 'failed' : state === 'reconciled' ? (code === 'NOT_APPLIED' ? 'failed' : 'ok') : state === 'unknown' ? 'unknown' : 'pending');
@@ -212,10 +219,13 @@ export async function execute(given: EffectRequest, ports: EffectPorts, guard: G
     } catch { return false; }
   };
 
+  // One limit for everything before the write, however many sources are asked.
+  const before = clock.now() + deadlineMs;
+  const soon = <T>(work: () => Promise<T>): Promise<T> => (before > clock.now() ? within(clock, before - clock.now(), work) : Promise.reject(new TimedOut()));
   let ready: Awaited<ReturnType<typeof preflight>>;
   try {
     if (!sane) throw new Refusal('REQUEST_INVALID', 'the request does not fit its schema');
-    ready = await preflight(request, ports);
+    ready = await soon(() => preflight(request, ports));
   } catch (error) {
     // The message of a failing source could hold anything, so only a code leaves.
     const code = error instanceof Refusal ? error.code : 'SOURCE_UNAVAILABLE';
@@ -241,9 +251,9 @@ export async function execute(given: EffectRequest, ports: EffectPorts, guard: G
     entry = r.entry;
   } catch { return result('denied', 'AUDIT_UNAVAILABLE'); }
 
-  const read = (targetRef: string, kind: Kind): Promise<Snapshot> => {
+  const read = (targetRef: string, kind: Kind, limit = soon): Promise<Snapshot> => {
     attempts.push({ type: 'read', what: kind, targetRef });
-    return within(clock, deadlineMs, () => ports.observer.read(targetRef, kind));
+    return limit(() => ports.observer.read(targetRef, kind));
   };
   /** Ends an entry for which nothing was sent. */
   const stop = async (code: string): Promise<EffectResult> => {
@@ -270,16 +280,15 @@ export async function execute(given: EffectRequest, ports: EffectPorts, guard: G
       const dep = await read(ref, kind);
       if (dep.state !== 'present' || dep.targetRef !== ref || dep.kind !== kind || dep.environment !== plan.target.environment || dep.scopeRef !== plan.scopeRef) return await stop('DEPENDENCY_MISSING');
     }
-    const objection = guard ? await within(clock, deadlineMs, guard) : null;
+    const objection = guard ? await soon(guard) : null;
     if (objection !== null) return await stop(/^[A-Z][A-Z0-9_]{0,63}$/.test(objection) ? objection : 'GUARD');
   } catch { return stop('UNREADABLE'); }
-  // Reading took time. What allowed this must still hold now.
+  // Reading took time. Everything that allowed this must still hold now.
   let last: number;
   try {
-    const policy = await within(clock, deadlineMs, () => ports.policy.current());
-    if (policy.revision !== plan.policyRevision) return await stop('POLICY_CHANGED');
-    const grant = checkGrant(await within(clock, deadlineMs, () => ports.approvals.get(request.grantRef)), plan, request.projectRef, request.actorRef, request.grantRef, clock.now());
+    const { grant } = await soon(() => preflight(request, ports));
     if (!(parseTime(plan.expiry) > clock.now())) return await stop('PLAN_EXPIRED');
+    if (!(parseTime(grant.expiresAt) > clock.now())) return await stop('GRANT_EXPIRED');
     last = Math.min(parseTime(plan.expiry), parseTime(grant.expiresAt));
   } catch (error) { return stop(error instanceof Refusal ? error.code : 'SOURCE_UNAVAILABLE'); }
   const startedAt = clock.now();
@@ -304,15 +313,16 @@ export async function execute(given: EffectRequest, ports: EffectPorts, guard: G
   if (sent?.kind === 'not-sent') return close('failed', 'NOT_SENT', null);
 
   let seen: string | null = null;
-  try { seen = observedDigest(await read(plan.target.ref, plan.target.kind), plan); } catch { /* stays null */ }
+  try { seen = observedDigest(await read(plan.target.ref, plan.target.kind, store), plan); } catch { /* stays null */ }
   if (seen === plan.afterDigest) return close('succeeded', sent ? 'APPLIED' : 'APPLIED_WITHOUT_ACK', seen);
   if (seen === plan.beforeDigest) return sent ? close('pending', 'PROPAGATING', seen) : close('unknown', 'NO_ACK', seen);
-  return close('unknown', seen === null ? 'UNREADABLE' : 'DIVERGED', seen);
+  return close('unknown', `${sent ? ACCEPTED : ''}${seen === null ? 'UNREADABLE' : 'DIVERGED'}`, seen);
 }
 
 /**
  * Looks again at an open entry. It only reads, however often it is called.
- * "Not applied" is concluded only after the time in which the write could still land.
+ * "Not applied" is concluded only after the time in which the write could still land,
+ * and never for a write that the provider accepted: no waiting time disproves that.
  */
 export async function observe(entryRef: string, planInput: unknown, ports: Pick<EffectPorts, 'clock' | 'ledger' | 'observer'>, deadlineMs = DEFAULT_DEADLINE_MS): Promise<EffectResult> {
   const { clock, ledger } = ports;
@@ -342,6 +352,9 @@ export async function observe(entryRef: string, planInput: unknown, ports: Pick<
   const open = entry.state === 'pending' ? 'pending' : 'unknown';
   if (seen === null) return result('unknown', 'UNREADABLE');
   if (seen !== plan.beforeDigest) return result('unknown', 'DIVERGED');
-  if (clock.now() - parseTime(entry.startedAt) >= KINDS[plan.target.kind].settleMs + MAX_START_DELAY_MS + MARGIN_MS) return settle('failed', 'NOT_APPLIED', seen);
+  const late = clock.now() - parseTime(entry.startedAt) >= KINDS[plan.target.kind].settleMs + MAX_START_DELAY_MS + MARGIN_MS;
+  // It stays open, so the target stays reserved until the change shows or a person settles it.
+  if (entry.code === 'PROPAGATING' || entry.code.startsWith(ACCEPTED)) return result(late ? 'unknown' : open, late ? 'ACCEPTED_NOT_SEEN' : 'PROPAGATING');
+  if (late) return settle('failed', 'NOT_APPLIED', seen);
   return result(open, open === 'pending' ? 'PROPAGATING' : 'NO_ACK');
 }
