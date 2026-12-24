@@ -74,6 +74,9 @@ test('pages: a repeat is dropped, an empty page continues, a loop and the tenth 
   assert.deepEqual(await run(() => page(ids(1, n), `p${n++}`)), [10, 'partial', 'LISTING_INCOMPLETE', 10]);
   n = 0;
   assert.deepEqual(await run(() => page(ids(1, n), ++n === 10 ? null : `p${n}`)), [10, 'complete', '', 10], 'exactly ten pages are all of them');
+  const w = world();
+  w.answer = () => page(ids(1, n), `p${n++}`);
+  assert.deepEqual([(await collect(w.ports, { ...zones(), maxPages: 3 })).coverage.state, w.attempts.length], ['partial', 3], 'reads that share one job get fewer');
 });
 
 test('an operation without pages that offers more is incomplete, and is not followed', async () => {
