@@ -17,7 +17,7 @@ export interface ControlsOptions {
   /** Where later assessments find the snapshots. */
   readonly snapshots?: Snapshots;
 }
-export interface Controls { readonly snapshots: Snapshots; call(tool: string, input: unknown): Promise<Result> }
+export interface Controls { readonly snapshots: Snapshots; /** Once `signal` aborts, nothing more is read. */ call(tool: string, input: unknown, signal?: AbortSignal): Promise<Result> }
 
 /** Where a view looks, and what is assigned there. */
 interface Place { readonly scope: AssignedScope; readonly read: Read; readonly on: On; readonly key: string; readonly ref: string }
@@ -185,6 +185,9 @@ export function createControls({ session, snapshots = new Snapshots(session.opti
     const view = call.spec.variant;
     if (!isView(view)) throw unavailable();
     const p = placeOf(scope, read, call.input.target, targetKind(view));
+    const risk = call.spec.risk[scope.environment], { policy, session: who, clock } = session.options;
+    // Before the first read, and for each page. Otherwise the plain reads of a sensitive view would show a part of it.
+    if (risk !== 'R' && policy.authorize(who, digestJson(p.ref), { operationId: call.operation, risk }, clock) !== 'approved') throw unavailable();
     return session.page(call, scope, async (): Promise<Listed> => {
       const { controls, parts, reads, notes = [] } = await VIEW[view](p);
       const failures = reads.map(failureOf);
@@ -203,5 +206,5 @@ export function createControls({ session, snapshots = new Snapshots(session.opti
       return { items: controls as readonly JsonObject[], beside: { snapshotRef: snapshot.ref, target: p.ref, parts: parts as Json }, observedAt, warnings };
     });
   };
-  return { snapshots, call: (tool, input) => session.call(tool, input, { 'controls.inspect': inspect }) };
+  return { snapshots, call: (tool, input, signal) => session.call(tool, input, { 'controls.inspect': inspect }, signal) };
 }
