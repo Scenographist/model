@@ -9,18 +9,18 @@
  * - direct: a program that calls the gateway without a model format.
  */
 import { digestJson } from '../../../core/digest.ts';
-import { isPlainObject, type JsonObject } from '../../../core/json-schema.ts';
+import { canonicalJson, isPlainObject, type JsonObject, validate } from '../../../core/json-schema.ts';
 import { wireName } from '../server/registry.ts';
 import { McpServer, RPC, toolOf } from '../server/protocol.ts';
 import { LineReader, frame } from '../server/framing.ts';
-import type { Result } from '../server/contract.ts';
+import { NO_REQUEST, REQUEST_ID, type Result } from '../server/contract.ts';
 import { ToolBridge } from './bridge.ts';
 import { sameMeaning, type ClientName, type Decision, type Outcome, type Step, type Transcript } from './contract.ts';
 import { world, type Scenario, type World } from './scenarios.ts';
 
 export const SERVER = 'cloudflare_fixture';
 const M = 'io.modelcontextprotocol/';
-interface Shown { readonly tools?: readonly { name: string; description: string; schema: unknown }[]; readonly result?: Result | null; readonly decision?: Decision; /** The call was stopped. The record of the server says whether that was in time. */ readonly stopped?: true; /** For a refusal without a result: what the client was told. */ readonly told?: { readonly code: string | null; readonly auditId: string | null }; readonly bytes: number }
+interface Shown { readonly tools?: readonly { name: string; description: string; schema: unknown }[]; readonly result?: Result | null; readonly decision?: Decision; /** The call was stopped. The record of the server says whether that was in time. */ readonly stopped?: true; /** For a refusal without a result: what the client was told. */ readonly told?: { readonly code: string | null; readonly auditId: string | null }; /** What is wrong with the message around the result. */ readonly faults?: readonly string[]; readonly reads?: readonly string[]; readonly bytes: number }
 export interface Client { readonly protocol: string | null; readonly transport: Transcript['transport']; open(): Promise<void>; discover(): Promise<Shown>; call(tool: string, input: unknown, cancel?: () => Promise<void>): Promise<Shown>; text(t: string): Promise<Shown> }
 /** Changes a server message on its way, to test what a client does with odd blocks. */
 export type Tamper = (m: JsonObject) => JsonObject;
@@ -65,14 +65,17 @@ class McpClient implements Client {
   async #ask(method: string, params?: JsonObject): Promise<JsonObject> { return this.#start(method, params).answer; }
 
   async discover(): Promise<Shown> {
-    const tools: { name: string; description: string; schema: unknown }[] = [];
+    const tools: { name: string; description: string; schema: unknown }[] = [], raw: unknown[] = [];
     let cursor: string | undefined;
     do {
-      const r = (await this.#ask('tools/list', cursor === undefined ? {} : { cursor }))['result'] as { tools: { name: string; description: string; inputSchema: JsonObject }[]; nextCursor?: string };
+      const r = (await this.#ask('tools/list', cursor === undefined ? {} : { cursor }))['result'] as { tools: { name: string; description: string; inputSchema: JsonObject; outputSchema?: unknown; annotations?: unknown }[]; nextCursor?: string };
       for (const t of r.tools) tools.push({ name: `mcp__${SERVER}__${t.name}`, description: t.description, schema: this.#style === 'codex' ? sameMeaning(t.inputSchema) : t.inputSchema });
+      raw.push(...r.tools.map((t) => [t.name, t.outputSchema ?? null, t.annotations ?? null]));
       cursor = r.nextCursor;
     } while (cursor !== undefined);
-    return { tools, bytes: size(tools) };
+    // The two others never get these parts, so they are held against the server's own.
+    const own = this.#w.gateway.discover().map(toolOf).map((t) => [t['name'], t['outputSchema'], t['annotations']]);
+    return { tools, bytes: size(tools), faults: canonicalJson(raw) === canonicalJson(own) ? [] : ['tool-details'] };
   }
   async call(tool: string, input: unknown, cancel?: () => Promise<void>): Promise<Shown> {
     const c = this.#start('tools/call', { name: wireName(tool), arguments: input });
@@ -85,17 +88,19 @@ class McpClient implements Client {
     }
     const m = await c.answer, error = m['error'] as JsonObject | undefined;
     const d = isPlainObject(error?.['data']) ? error['data'] : {};
-    if (error) return { decision: error['code'] === RPC.params && String(error['message']).startsWith('Unknown tool') ? 'not-offered' : 'refused', told: { code: str(d['code']), auditId: str(d['auditId']) }, bytes: size(String(error['message'])) };
+    if (error) return { decision: error['code'] === RPC.params && String(error['message']).startsWith('Unknown tool') ? 'not-offered' : 'refused', told: { code: str(d['code']), auditId: str(d['auditId']) }, reads: ['message'], bytes: size(String(error['message'])) };
     const r = m['result'] as JsonObject;
-    if (this.#style === 'codex') return { result: r['structuredContent'] as unknown as Result, bytes: size(r['structuredContent']) };
     const text = (r['content'] as unknown[]).filter((b): b is JsonObject => isPlainObject(b) && b['type'] === 'text').map((b) => String(b['text'])).join('');
-    return { result: JSON.parse(text) as Result, bytes: size(text) };
+    const structured = r['structuredContent'] as unknown as Result, spoken = JSON.parse(text) as Result, good = ['ok', 'partial', 'pending'].includes(structured?.status);
+    // A real client may read either form, so both must say the same.
+    const faults = [...(r['isError'] === !good ? [] : ['is-error']), ...(isPlainObject(structured) && canonicalJson(structured) === canonicalJson(spoken) ? [] : ['text-differs'])];
+    return this.#style === 'codex' ? { result: structured, faults, bytes: size(structured) } : { result: spoken, faults, bytes: size(text) };
   }
   // The host shows text of its model. It never reaches the server, so there is nothing to test here.
   async text(): Promise<Shown> { return { decision: 'not-applicable', bytes: 0 }; }
 }
 
-const hidden = (r: Result, bytes: number): Shown => ({ decision: 'not-offered', told: { code: r.error?.code ?? null, auditId: r.auditId }, bytes });
+const hidden = (r: Result, bytes: number): Shown => ({ decision: 'not-offered', told: { code: r.error?.code ?? null, auditId: r.auditId }, reads: Object.keys(r).sort(), bytes });
 
 class ChatClient implements Client {
   readonly transport = 'in-process';
@@ -151,7 +156,7 @@ export const clientFor = (name: ClientName, w: World, o: { tamper?: Tamper; tool
 
 /** Holds one conversation and writes down what it meant. */
 export async function converse(name: ClientName, s: Scenario, o: { world?: World; tamper?: Tamper; toolSupport?: boolean } = {}): Promise<Transcript> {
-  const w = o.world ?? world(s), c = clientFor(name, w, o), outcomes: Outcome[] = [], modelBytes: number[] = [];
+  const w = o.world ?? world(s), c = clientFor(name, w, o), outcomes: Outcome[] = [], modelBytes: number[] = [], modelReads: (readonly string[])[] = [];
   let cursor = '', job = '';
   const fill = (v: unknown): unknown => (v === '$cursor' ? cursor : v === '$job' ? job : Array.isArray(v) ? v.map(fill) : isPlainObject(v) ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, fill(x)])) : v);
   await c.open();
@@ -160,8 +165,10 @@ export async function converse(name: ClientName, s: Scenario, o: { world?: World
     const r = shown.result ?? null, stored = [...w.jobs.audit.decisions.keys()].filter((k) => !before.has(k));
     // The server's own record counts. What a client shows must agree with it.
     const auditId = stored[0] ?? null;
-    const said = r?.auditId ?? shown.told?.auditId;
-    if (said !== undefined && said !== auditId) throw new Error(`${name} shows another audit reference than the server stored`);
+    if ((r ?? shown.told) && (r ?? shown.told)!.auditId !== auditId) throw new Error(`${name} shows another audit reference than the server stored`);
+    if (x.kind === 'call' && !r && !shown.told && !shown.stopped && !shown.decision) throw new Error(`${name} got an answer without a result`);
+    const called = x.kind === 'call' ? w.registry.get(x.tool) : undefined;
+    const faults = [...(shown.faults ?? []), ...(r && called && !validate(called.wire.outputSchema, r).valid ? ['schema'] : [])];
     cursor = r?.next ?? cursor;
     const data = r?.data as { ref?: unknown } | undefined;
     if (typeof data?.ref === 'string') job = data.ref;
@@ -171,12 +178,14 @@ export async function converse(name: ClientName, s: Scenario, o: { world?: World
     const decision = shown.stopped ? (!end ? 'refused' : end.code === 'TIMEOUT' ? 'cancelled' : end.code === null || end.status === 'unknown' ? 'allowed' : 'refused') : shown.decision;
     outcomes.push({
       step, decision: decision ?? (r ? (r.error && r.status !== 'unknown' ? 'refused' : 'allowed') : 'allowed'), status: r?.status ?? end?.status ?? null, code: r?.error?.code ?? end?.code ?? shown.told?.code ?? null, retryable: r?.error?.retryable ?? null, retryAfterMs: r?.error?.retryAfterMs ?? null, warnings: r?.warnings ?? [],
-      dataDigest: r?.data === undefined ? null : digestJson(r.data), evidenceRefs: r?.evidenceRefs ?? [], auditId, hasNext: r?.next !== undefined, decisionsStored: w.stored.count - count, providerCalls: w.broker.calls.length + w.jobs.provider.sends.length - sent, toolsDigest: tools && digestJson(tools), tools: tools?.map((t) => t.name) ?? [],
+      dataDigest: r?.data === undefined ? null : digestJson(r.data), resultDigest: r && digestJson(r), requestId: r && String(r.requestId), faults, evidenceRefs: r?.evidenceRefs ?? [], auditId, hasNext: r?.next !== undefined, decisionsStored: w.stored.count - count, providerCalls: w.broker.calls.length + w.jobs.provider.sends.length - sent, toolsDigest: tools && digestJson(tools), tools: tools?.map((t) => t.name) ?? [],
     });
-    modelBytes.push(shown.bytes);
+    modelBytes.push(shown.bytes); modelReads.push(shown.reads ?? (r ? Object.keys(r).sort() : []));
   }
-  return { v: 1, client: name, version: null, evidence: 'simulated', transport: c.transport, protocol: c.protocol, profileAlias: 'fixture-stage', scenario: s.name, calls: s.steps, expectedDecisions: s.expected, outcomes, modelBytes };
+  return { v: 1, client: name, version: null, evidence: 'simulated', transport: c.transport, protocol: c.protocol, profileAlias: s.jobs ? 'fixture-stage with jobs' : 'fixture-stage', scenario: s.name, calls: s.steps, expectedDecisions: s.expected, outcomes, modelBytes, modelReads };
 }
+/** The id that an answer to this input must name. */
+export const askedId = (input: unknown): string => (isPlainObject(input) && validate(REQUEST_ID, input['requestId'] ?? null).valid ? String(input['requestId']) : NO_REQUEST);
 async function act(c: Client, x: Step, fill: (v: unknown) => unknown): Promise<Shown> {
   if (x.kind === 'discover') return c.discover();
   if (x.kind === 'reconnect') { await c.open(); return { bytes: 0 }; }

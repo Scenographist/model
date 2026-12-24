@@ -10,25 +10,33 @@ Issue #101. One set of conversations that every client must hold in the same way
 | Codex | stdio | Simulated only | Its source: openai/codex at `69820490` |
 | Local MLX model | `ToolBridge`, no MCP | Simulated only | Answer format in the source of mlx-lm 0.32.2. No model was loaded |
 | Own orchestration | `Gateway.invoke` | Simulated only | Our own code |
-| MCP TypeScript SDK 1.32.3 and 2.6.0 | stdio | SDK tested | Official libraries against the running fixture server, outside this repository |
+| MCP TypeScript SDK 1.32.3 and 2.6.0 | stdio | SDK tested | Official libraries against the running fixture server. The script is `tests/cloudflare/mcp/clients/sdk-run.mjs`, the record `contracts/cloudflare/mcp/clients/sdk-runs.v1.json` |
 
-The SDK runs show that the server speaks the protocol. They do not show that Claude Code or Codex work. `verdict` in `compatibility.ts` says "tested" only for a run of the program itself, with version, day and method, and refuses a simulated run that names a version.
+The SDK runs show that the server speaks the protocol. They do not show that Claude Code or Codex work. `verdict` in `compatibility.ts` says "tested" only for a run of the program itself, with version, day and method, and refuses a simulated run that names a version. A real run also needs the commit of the server and the digests of its script and record.
+
+The SDK script needs packages that this repository does not have, so CI does not run it. The record holds the package versions and hashes, the commit of the server and what each client saw. The outcome is worked out from that. A test checks that the script is still the one that ran. Nothing proves that the record was not edited, so repeat the run to be sure. The first lines of the script say how.
 
 ## The suite
 
-`runSuite` holds thirteen conversations with each client on a fresh copy of the same invented account: discovery, reads, pages with a reconnect, invalid inputs, denials, a refused change, missing capabilities, a stop in time and a stop too late, an instruction in a name, an undeclared field, a job, and text instead of a call. It compares for each step:
+`runSuite` holds fourteen conversations with each client on a fresh copy of the same invented account: discovery with and without jobs, reads, pages with a reconnect, invalid inputs, denials, a refused change, missing capabilities, a stop in time and a stop too late, an instruction in a name, an undeclared field, a job, and text instead of a call. It compares for each step:
 
 - the meaning of the announced schemas (Codex writes a fixed value as `enum`, which means the same),
 - the decision, status, error code, retry advice and warnings,
-- a digest of the data, the evidence references and whether there is a next page,
+- a digest of the data and of the whole result, the evidence references and whether there is a next page,
 - the audit reference **that the server stored**. A client that shows another one fails, also for tools that are not offered,
 - how many decisions the server stored and how many requests reached the provider side. So a client that calls twice is noticed.
+
+Clients can also agree on something wrong. So each answer is checked by itself: it must match the published output schema and name the request that was asked, its text and its structured form must say the same, `isError` must fit the status, and the listed tools must have the output schemas and annotations of the server. No client is right by its name: when one differs from the others, that one is named. If two stand against two, the direct one decides.
+
+One difference is real and stays: for a tool that is not offered, Claude Code and Codex get a short protocol error, while the MLX bridge and a program get a whole result with status and retry advice. `modelReads` in `transcripts.json` lists these steps.
+
+`transcripts.json` also says what each conversation `needs`. Without needs, the server that the templates start can hold it as published, and a test does that with a real process. `jobs` needs the job manager of #100, which that server does not have: there, `preview_toggle`, `job_get` and `job_cancel` are unknown tools. `prepared-account` needs an invented fault that only the suite can set.
 
 A stopped call is judged by the record of the server, not by the client. Text instead of a call exists only for the bridge. For the other three clients that step is `not-applicable` and does not count as agreement.
 
 An instruction in a resource name **arrives at the model as data**, because it is a valid name. Hidden characters are removed. Nothing follows from it here, but a model can still be misled, so names are never to be trusted.
 
-Bytes differ by client and are measured, not compared. On the build machine, 650 simulated conversations for each client took at most 19 ms at p95, and the largest step was 4,370 bytes. The provider is invented, so this says nothing about real latency. Run `node src/cloudflare/mcp/clients/publish.ts --measure` to repeat it.
+Bytes differ by client and are measured, not compared. On the build machine, 700 simulated conversations for each client took at most 21 ms at p95, and the largest step was 5,015 bytes. The provider is invented, so this says nothing about real latency. Run `node src/cloudflare/mcp/clients/publish.ts --measure` to repeat it.
 
 ## Settings
 
