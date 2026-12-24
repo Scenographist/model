@@ -97,14 +97,15 @@ node --disable-warning=ExperimentalWarning src/cloudflare/architecture/catalog/g
 | --- | --- |
 | `SPEC`, `SCHEMA`, `UNBOUNDED`, `SCHEMA_REFERENCE` | Unknown or missing field, open object, text, list or number without a sensible limit |
 | `PATTERN` | A pattern that repeats a group, looks around, has more than two open repeats, three groups or three optional parts, or does not cover the whole text |
+| `WINDOW` | A provider call covers more than 24 hours. Only a local operation may cover a billing period, 31 days, and what it `uses` stays within 24 hours |
 | `BASE_FIELDS`, `VARIANT` | The shared request, page, window or result was changed |
 | `FORBIDDEN_FIELD` | An input such as a URL, path, account ID, query or approval, or an output such as a token. A name that ends in `Ref` is fine if its schema is `REF` |
 | `UNSCOPED_ROUTE`, `FIXED_IDENTIFIER`, `PATH_PARAMETERS`, `QUERY_PARAMETERS`, `BODY` | A route that does not start at the account or zone of the scope, an identifier in the spec, or a body that is not a template |
 | `PERMISSIONS`, `PERMISSION_EVIDENCE_MISSING`, `EVIDENCE` | No known permission group, or no source for it |
 | `RISK_DOWNGRADE`, `APPROVAL`, `EFFECT` | A risk below the floor, below an operation it uses or below the reviewed one, or an effect that the route does not have |
-| `RETRIES`, `PAGING`, `IDEMPOTENCY`, `BUDGET`, `ERRORS`, `AUDIT` | Does not fit the effect. Only a read that sends something is retried |
+| `RETRIES`, `PAGING`, `IDEMPOTENCY`, `BUDGET`, `ERRORS`, `AUDIT` | Does not fit the effect. Only a read that sends something is retried, and its budget has room for the retries |
 | `DUPLICATE_TOOL`, `DUPLICATE_OPERATION`, `ORPHAN_FRAGMENT`, `ORPHAN_OPERATION`, `USES` | Two owners, or something that belongs nowhere |
-| `EXAMPLES`, `PROJECTION`, `LOOKS_REAL` | Not exactly one valid success and refusal, output fields without a source, or text that looks like a real identifier |
+| `EXAMPLES`, `PROJECTION`, `LOOKS_REAL` | Not exactly one valid success and refusal, output fields without a source or of another form than their transform makes, or text that looks like a real identifier |
 
 The risk floor:
 

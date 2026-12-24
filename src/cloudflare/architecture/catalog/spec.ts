@@ -106,6 +106,7 @@ export interface OperationSpec {
     /** What the provider calls the page size. Null for `single`, and for a route that has no such parameter. */
     readonly sizeParam: 'per_page' | 'limit' | null;
   } | null;
+  /** At most 24 for a call to the provider. An operation that sends nothing itself may cover a billing period, 31 days. */
   readonly windowHours: number | null;
   readonly retries: { readonly max: number; readonly on: readonly ErrorCode[] };
   readonly idempotency: 'local-digest' | 'safe-read' | 'single-use-ledger';
@@ -241,7 +242,7 @@ export const SPEC_JSON_SCHEMA: Schema = object({
   scope: object({ boundary: oneOf('project', 'account', 'zone'), targets: list(oneOf(...RESOURCE_KINDS), RESOURCE_KINDS.length, { ...unique, minItems: 1 }) }),
   effect: oneOf(...EFFECTS), impacts: list(oneOf(...IMPACTS), IMPACTS.length, unique), risk: each(oneOf(...RISKS)), approval: each(oneOf(...APPROVALS)),
   paging: nullable(object({ codec: oneOf(...CODECS), maxPages: int(1, LIMITS.pages), pageSize: int(1, LIMITS.pageSize), stableId: POINTER, sizeParam: nullable(oneOf('per_page', 'limit')) })),
-  windowHours: nullable(int(1, LIMITS.windowHours)),
+  windowHours: nullable(int(1, LIMITS.localWindowHours)),
   retries: object({ max: int(0, LIMITS.retries), on: list(oneOf('THROTTLED', 'TIMEOUT', 'UNAVAILABLE'), 3, unique) }),
   idempotency: oneOf('local-digest', 'safe-read', 'single-use-ledger'),
   budget: object({ rateClass: CODE, deadlineMs: int(LIMITS.deadlineMs.min, LIMITS.deadlineMs.max), calls: int(0, LIMITS.pages * (LIMITS.retries + 1)), responseBytes: int(0, LIMITS.responseBytes) }),
