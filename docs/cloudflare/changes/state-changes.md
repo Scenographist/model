@@ -88,7 +88,9 @@ recorded before anything is bound.
 
 `planStates` puts queue, dead letter queue and consumer in the right order.
 `applyStates` stops at the first change that is not done and undoes nothing. Its
-receipt comes from the ledger alone:
+receipt takes every change from the ledger. A member that needed no change is read
+again each time, so it can become `DRIFTED`. A set with a missing or edited member
+is refused (`SET_INVALID`):
 
 | Status | Meaning | Next |
 | --- | --- | --- |

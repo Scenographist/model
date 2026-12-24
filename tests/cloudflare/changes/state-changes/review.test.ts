@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Refusal } from '../../../../src/core/refusal.ts';
-import { execute, planSet, type Action, type ChangePlan, type Value } from '../../../../src/cloudflare/changes/planner/index.ts';
+import { execute, planSet, QUIET_MS, type Action, type ChangePlan, type Value } from '../../../../src/cloudflare/changes/planner/index.ts';
 import { applyState, applyStates, observeState, planState, planStates, recognize, setReceipt, workerCompatibility } from '../../../../src/cloudflare/changes/state-changes/index.ts';
 import { CONSUMER, consumerValue, REFS, StateWorld } from '../../../../src/cloudflare/changes/state-changes/testing.ts';
 
@@ -138,7 +138,7 @@ test('after a definite no the same handle can be planned again', async () => {
   lost.lab.faults.push({ fault: 'timeout-before' });
   const { plan, r } = await run(lost, 'create', REFS.newKv, { title: 'dev-lab-flags' });
   assert.equal(r.status, 'unknown');
-  lost.clock.advance(120_000);
+  lost.clock.advance(QUIET_MS);
   assert.equal((await observeState(String(r.entryRef), plan, lost.ctx)).code, 'NOT_APPLIED');
   lost.lab.seed('kv.namespace', { title: 'dev-lab-flags' });
   await assert.rejects(planned(lost, 'create', REFS.newKv, { title: 'dev-lab-flags' }), refuses('NAME_TAKEN'), 'it can only be of someone else');
@@ -187,7 +187,8 @@ test('a second call for a set does not cancel the first, and deletions never run
   for (let i = 0; i < 40; i++) { void applyStates(set, grants, Q, w.ctx); for (let k = 0; k < i; k++) await Promise.resolve(); }
   await new Promise((r) => { setImmediate(r); });
   assert.equal((await applyStates(set, grants, Q, w.ctx)).status, 'complete');
-  assert.deepEqual([w.lab.writes, (await setReceipt(set, w.ctx)).members.map((m) => m.code)], [2, ['APPLIED', 'APPLIED']]);
+  // A second caller may see the change before its answer has come. Then nobody claims that it was answered.
+  assert.deepEqual([w.lab.writes, (await setReceipt(set, w.ctx)).members.every((m) => ['APPLIED', 'APPLIED_WITHOUT_ACK'].includes(m.code))], [2, true]);
 
   const d = new StateWorld();
   d.world.policyNow = { ...d.world.policyNow, destructive: true };
