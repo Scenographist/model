@@ -1,0 +1,80 @@
+/** Jobs for operations that change something and may outlive a connection. */
+import type { Action, Envelope, TrustedSession } from '../server/contract.ts';
+
+/**
+ * queued → reserved → sent → verifying → done | failed | unknown
+ *    └────────┴→ cancelled-before-send
+ * `sent` is the line: before it nothing has left, after it nothing is taken back.
+ */
+export const STATES = ['queued', 'reserved', 'sent', 'verifying', 'done', 'failed', 'unknown', 'cancelled-before-send'] as const;
+export type State = (typeof STATES)[number];
+const NEXT: Readonly<Record<State, readonly State[]>> = {
+  queued: ['reserved', 'cancelled-before-send'],
+  // Back to the queue only when a lease ends before anything was sent.
+  reserved: ['queued', 'sent', 'cancelled-before-send'],
+  sent: ['verifying', 'failed', 'unknown'],
+  verifying: ['done', 'unknown'],
+  // Only new evidence settles an unknown outcome. It is never sent again.
+  unknown: ['verifying'],
+  done: [], failed: [], 'cancelled-before-send': [],
+};
+export const canMove = (from: State, to: State): boolean => NEXT[from].includes(to);
+export const isSettled = (s: State): boolean => s === 'done' || s === 'failed' || s === 'cancelled-before-send';
+
+/** What is kept for recovery. Opaque handles and digests only, never the input. */
+export interface JobRecord {
+  readonly jobRef: string;
+  /** Digest of project, environment, subject and credential generation. */
+  readonly owner: string;
+  readonly project: string;
+  readonly environment: string;
+  /** Digest of owner, operation and request id. Two equal keys are one job. */
+  readonly key: string;
+  readonly action: Action;
+  readonly submitAuditId: string;
+  readonly createdAt: number;
+}
+export interface OpenRecord extends JobRecord { readonly started: boolean }
+/**
+ * The part of the ledger of #84 that jobs need. Each call returns only after
+ * its fact is durable, and throws when it is not.
+ */
+export interface LedgerPort {
+  /** Atomic. An equal key returns the job that holds it. */
+  reserve(record: JobRecord): { readonly isNew: true } | { readonly isNew: false; readonly jobRef: string; readonly inputDigest: string } | Promise<{ readonly isNew: true } | { readonly isNew: false; readonly jobRef: string; readonly inputDigest: string }>;
+  /** The intent. Nothing is sent before this returns. A second start of one job throws. */
+  start(jobRef: string, dispatchAuditId: string): void | Promise<void>;
+  /** Returns the reference of the receipt. An unknown outcome can be settled again later. */
+  settle(jobRef: string, state: 'done' | 'failed' | 'unknown' | 'cancelled-before-send', reason: string): string | Promise<string>;
+  /** Everything not settled, and everything settled as unknown. */
+  open(): readonly OpenRecord[];
+}
+
+export interface SendContext { readonly jobRef: string; readonly session: TrustedSession; readonly signal: AbortSignal }
+/** The provider side. #82, #96 and #97 supply it. */
+export interface EffectAdapter {
+  /** `rejected` only if the provider definitely did nothing. Anything unclear throws. */
+  send(envelope: Envelope, context: SendContext): Promise<'accepted' | 'rejected'>;
+  /** Reads the target. `absent` is not proof: a change can show up late. */
+  readback(record: JobRecord, signal: AbortSignal): Promise<'applied' | 'absent' | 'unclear'>;
+}
+
+export interface JobLimits {
+  readonly queued: number;
+  readonly queuedPerOwner: number;
+  /** All jobs in memory, settled ones included. */
+  readonly held: number;
+  readonly attempts: number;
+  readonly leaseMs: number;
+  /** From submission to sending. */
+  readonly queueMs: number;
+  readonly sendMs: number;
+  readonly readMs: number;
+  /** How long an outcome is looked for before it is called unknown. */
+  readonly verifyMs: number;
+  readonly keepMs: number;
+}
+export const JOB_LIMITS: JobLimits = { queued: 32, queuedPerOwner: 8, held: 256, attempts: 3, leaseMs: 90_000, queueMs: 600_000, sendMs: 30_000, readMs: 10_000, verifyMs: 60_000, keepMs: 3_600_000 };
+
+/** `reconcile` may only read. It is what a worker gets for a job that was already sent. */
+export interface Lease { readonly jobRef: string; readonly fence: number; readonly mode: 'send' | 'reconcile'; readonly expiresAt: number }
