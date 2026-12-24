@@ -108,7 +108,7 @@ test('models, devices, revisions, runtimes and evidence stay in separate groups'
 });
 
 test('hostile labels, extra fields and private details are refused without being repeated', () => {
-  const bad = ['<script>alert(1)</script>', '../../etc', 'a b', '10.0.0.12', 'db.example.internal', 'gpu.example.com:8080', 'sk-ABCDEF', `x${'a1'.repeat(16)}`, 'person@example.com', '/home/person/file', ''];
+  const bad = ['<script>alert(1)</script>', '../../etc', 'a b', '10.0.0.12', 'db.example.internal', 'gpu.example.com:8080', 'sk-ABCDEF', `x${'a1'.repeat(16)}`, 'person@example.com', ['', 'home', 'person', 'file'].join('/'), ''];
   for (const v of bad) {
     const e = validateBundle(bundle([sampleAssignment('a', { purpose: v })], []));
     assert.deepEqual(codes(e), ['label'], v);
