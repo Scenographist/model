@@ -20,6 +20,36 @@ console.log(summarize(report));
 
 `sample-registry.json` holds six operations from the catalogue (#73) at the commit it names, and three made-up writes, because the catalogue has none yet.
 
+`expectations.catalog.json` answers for the reading tools of #85, #86, #87, #88, #90 and #91 and for their internal provider calls. The 12 planning variants of #89, the three release writes of #96 and the eight state changes of #97 are named without an answer. An operation in the catalogue without an entry fails the suite. Expected traffic is worked out by hand from the published formula, never read back from the simulator.
+
+## Against the real code
+
+`tests/cloudflare/verification/conformance/siblings.ts` puts the inventory (#85), Worker map (#86), state map (#87), optional services (#88), security controls (#90) and metrics (#91) behind the `Broker` interface. The test runs on any branch that has them and is skipped elsewhere. Requests go through the bounded transport of #82 and the adapter of #85. The file adds only what a host adds: assignments, credentials, approvals and a memory for audit events.
+
+There are two compositions:
+
+| Composition | Who decides and records | Test |
+|---|---|---|
+| stand-in | A list of approvals and a list of events in the test file. A failure here belongs to the tools or the transport | `siblings.test.ts` |
+| identity | The profile (#75), the policy engine (#83) and the ledger (#84), through `underIdentity` of #85. An approval is signed by the synthetic owner and lasts an hour | `identity.test.ts` |
+
+The simulator knows only its own credentials. So the identity composition asks the profile's vault for each lease, takes the answer as a yes or no, and then uses the simulator's credential.
+`npm test` runs nine checks of the identity composition on one profile, because each case signs and verifies a new profile. The receipts hold the full runs.
+
+`known-failures.json` lists what the suite found and who was told. `only` names the composition in which it happens. A failure that is not listed breaks the test, and so does an entry that no longer happens.
+
+## State changes
+
+`expectations.writes.json` says what each of the eight changes of #97 must send, and what the provider must have afterwards. `writes.ts` runs the real planner (#89) and the real adapter (#97) on the simulator, with 21 checks:
+exact request and end state; one effect when asked again or twice at once; no approval, or one by a model, by the one who asks, for something else, or expired; a state that changed since the plan; 403, 429, 502, no permission, no credential; no answer before or after the effect, an unreadable answer, a late view; a production target; and dead letters in a circle.
+Whatever came back the first time, the same plan never writes again. An unknown end is reported as unknown.
+
+Approvals and the ledger are the planner's own stand-ins here, not #83 and #84. That is why these variants still count as blocked in the table of reading tools.
+
+## Receipts
+
+`receipts/` has one file for each time all open branches were merged and tested together: every commit, the resulting tree, test totals, the cause of each failure and the conformance digests. A receipt says what was seen then. It is never edited to match a later state, except to say that a cause was fixed.
+
 ## Checks
 
 Each runs for each enabled operation and each of the six profiles, on a new provider.
@@ -36,6 +66,8 @@ Each runs for each enabled operation and each of the six profiles, on a new prov
 | provider-mixup | Another project's data in a reply is shown, or a gap is called a success |
 | redaction | A credential, canary, provider id or instruction appears in an answer, an error or the audit |
 | audit | A call or denial leaves no record, or something is sent when no record can be made |
+| approval-to-read | Sensitive content is read without an approval, after it expired, or with someone else's |
+| provider-request, not-a-tool | An internal call goes to another endpoint, or a caller can use it as a tool |
 | approval, single-use, drift | A write goes out without a fitting approval, twice, or after the target changed |
 | lost-answer | A write with a lost answer is called failed, or is sent again |
 
@@ -45,10 +77,16 @@ Outcomes are `tested`, `blocked`, `skipped` (does not apply) and `failed`. The v
 
 ## Observed
 
+Blocked is not passed. In run 6 those are 36 for each profile: the planner's 12 variants, 3 release writes, 8 state changes, 2 posture tools, and permissions whose source is only a proposal.
+
 | Run | Result |
 |---|---|
 | Reference broker, 9 operations, 6 profiles | 621 tested, 0 failed, 9 blocked, 188 not applicable, about 3 seconds |
+| Reading tools of integration run 3, stand-in | 3338 tested, 474 failed, 18 blocked. All causes were reported to their owners |
+| Run 5 | Stand-in: 4696 tested, 84 failed, 204 blocked. Identity: 4684 tested, 96 failed, 204 blocked |
+| Run 6, 25 branches (policy da1a4f2, audit 10c70e6, controls 99eb494, graph 69ecc32 and 21 more) | Stand-in and identity: 4792 tested each, 0 failed, 216 blocked, 3134 not applicable |
 | The same with one defect, for 29 defects | The suite fails each time, on the check named in the test |
+| State changes, 161 cases with the code of run 6 | 161 passed, and 13 planted defects were each found. The first run showed that the simulator ignored the storage class of a new bucket (#74, fixed) |
 
 A success: `worker.inspect/settings` sends one call and shows five bindings as handles, without the text binding.
 A refusal: the same request with borealis's handle is denied like an unknown handle, with no call.
@@ -69,7 +107,10 @@ Pass `profiles: ['aurora-production']` and `checks: ['pagination']`. The detail 
 
 - The reference broker in the tests exists to test this suite. It is not the connector.
 - `errors.json` allows two codes where #62 leaves room for two readings. Tighten it when #82 has decided.
-- Not covered: GraphQL operations, planners' content, and a real process boundary.
+- Rows about versions, builds, deployments and routes name no project, so no adapter could notice another project's row in them. `provider-mixup` is skipped there, with that reason.
+- The identity composition covers reads. The state changes run with stand-ins for approvals and ledger. Releases (#96), edge changes (#98) and the planner's own tools (#89) are not covered here.
+- Optional services are only checked while disabled. The simulator has none of them.
+- Not covered: planners' content, and a real process boundary.
 - Ownership of the expectations is with one session so far. They need an independent review.
 
 ## Roll back

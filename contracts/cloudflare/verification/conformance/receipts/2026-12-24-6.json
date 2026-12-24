@@ -1,0 +1,81 @@
+{
+ "schema": "sceno.model.cf-integration-receipt/v1",
+ "evidence": "simulated",
+ "run": 6,
+ "tree": "ea7993d938bee619724ad37310fa562582816ff2",
+ "conflicts": [],
+ "heads": {
+  "cf/catalog": "1f878d81ffc01e29e0a5f122eddc749125cccac8",
+  "cf/boundary": "d78074087463f33acace561f22f991678ad535bc",
+  "cf/simulator": "fa805d9f66dd3a856393cf7e5c84604bad16ac16",
+  "cf/profile": "59758e4af55ec1bc8557f9c3ce7b5830567eb78a",
+  "cf/policy": "da1a4f20af5679152d4ab8191111c60e7fe3b835",
+  "cf/controls": "aa2a11f35cd48c566e2ec97868699adbf997d058",
+  "cf/transport": "43a80749a24e2f7e1ecd033dfe4907adc749c8a1",
+  "cf/broker-release": "b1c30ac2029f4309a74d15f663d1a7bf9806d629",
+  "cf/audit": "10c70e6358e2fa6b0c6e58a20dd7e36be3573cba",
+  "cf/graph": "69ecc324c019d5d1a54278000ba979b8c7115664",
+  "cf/worker-map": "c77fdd1de980a333f30a19d15038df6005e21354",
+  "cf/state-map": "8256d42a6b816a49201b1fffc22073b969acdb47",
+  "cf/optional-services": "3703a296f3c77299601c5f1ce37f749e6c470432",
+  "cf/analytics": "5f8bbf1834e855a1abb4e5d4575041ed9e97e921",
+  "cf/planner": "430512b80280daa84be414f2ecf5e21d8f8c7552",
+  "cf/dev-release": "773824f6d68d5ee463fad3665258510da7d5e317",
+  "cf/state-changes": "0b65ac5143169ddf9a66ab422bc04ebefba9748e",
+  "claude/eager-dijkstra-d74moj-cf-server": "89e960ac575a6600a40cb47939b937dc749972e8",
+  "claude/eager-dijkstra-d74moj-cf-jobs": "ddb42b806dd233e7576fbf88192c2360acf7eab3",
+  "claude/eager-dijkstra-d74moj-cf-clients": "201fd9612924010fe3b6d6f936d569a19fd2aac3",
+  "claude/eager-dijkstra-d74moj-cf-usage": "b960ac470fb07eb43b2bed166c0877dc9da59a2a",
+  "claude/eager-dijkstra-d74moj-cf-incident-evidence": "a10e98d4bc2dbeabf08e925ea0a4680fd1b74ff4",
+  "cf/findings": "0e89c4736e896bd6a22fd4d4fbd69a3fb41d2b67",
+  "cf/reference": "b875a6cc5c3a3eda769edfa5dcb912607dbfa271",
+  "cf/runbooks": "302bac3d0eb7f5fd92490b7b2d5e1677c684d4f9"
+ },
+ "check": "pass",
+ "tests": {
+  "total": 1211,
+  "passed": 1202,
+  "failed": 5,
+  "skipped": 4
+ },
+ "causes": [
+  {
+   "owner": "#102",
+   "what": "posture.assess and posture.compare (#95) had no entry in the expectations, which five conformance tests report",
+   "state": "fixed in the commit that adds this file"
+  }
+ ],
+ "conformance": {
+  "tested": 4792,
+  "failed": 0,
+  "blocked": 216,
+  "notApplicable": 3134,
+  "digests": {
+   "aurora-production": "85ba36923661627fc42a153b9d79580687a4f663c84eaaae04ed154cf3d3b153",
+   "aurora-preview": "93bc428bf87bf212d4d5ea72df9a850f4e3997b408861eb86af2d4146595d258",
+   "aurora-development": "415d37b59b9528fce8ab6e7158c71cafd664a1a0386af175d56f22a076cbcc4b",
+   "borealis-production": "81b7b938eb9b77a0f84d5062d864926a27b730802927f772ae9c94210440bb8d",
+   "borealis-preview": "7c9930ac1690ad3e50c864d3395555b659bdf6f7ce6eb54f7f518ff7e0da91d4",
+   "borealis-development": "08472f34e59a73edd36e11ca0e32f4db57b631b48466d6d3ce8b097d0ecde96d"
+  },
+  "note": "Run after the tests, on the same heads of the other issues, with the simulator below and the expectations of the commit that adds this file. Rows that belong to no environment count once.",
+  "simulator": "fa805d9f66dd3a856393cf7e5c84604bad16ac16",
+  "causes": "known-failures.json"
+ },
+ "conformanceUnderIdentity": {
+  "tested": 4792,
+  "failed": 0,
+  "blocked": 216,
+  "notApplicable": 3134,
+  "digests": {
+   "aurora-production": "85ba36923661627fc42a153b9d79580687a4f663c84eaaae04ed154cf3d3b153",
+   "aurora-preview": "93bc428bf87bf212d4d5ea72df9a850f4e3997b408861eb86af2d4146595d258",
+   "aurora-development": "415d37b59b9528fce8ab6e7158c71cafd664a1a0386af175d56f22a076cbcc4b",
+   "borealis-production": "81b7b938eb9b77a0f84d5062d864926a27b730802927f772ae9c94210440bb8d",
+   "borealis-preview": "7c9930ac1690ad3e50c864d3395555b659bdf6f7ce6eb54f7f518ff7e0da91d4",
+   "borealis-development": "08472f34e59a73edd36e11ca0e32f4db57b631b48466d6d3ce8b097d0ecde96d"
+  },
+  "note": "With the real profile, policy engine and ledger, unchanged.",
+  "causes": "known-failures.json"
+ }
+}

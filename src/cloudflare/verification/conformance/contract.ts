@@ -40,7 +40,9 @@ export interface Broker {
   /** The resource behind a handle that the broker gave out. The suite uses it to check answers. */
   reveal(handle: string): string | null;
   /** An independent approver says yes to exactly this call. */
-  approve(session: unknown, envelope: Envelope, options: { readonly validMs: number }): void;
+  approve(session: unknown, envelope: Envelope, options: { readonly validMs: number }): void | Promise<void>;
+  /** How long an approval lasts, when the broker decides that itself and not `validMs`. */
+  readonly approvalMs?: number;
   call(envelope: Envelope, session: unknown, signal: AbortSignal): Promise<unknown>;
   audit(): readonly unknown[];
   /** From now on audit records cannot be saved. */

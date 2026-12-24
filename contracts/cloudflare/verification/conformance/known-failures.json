@@ -1,0 +1,6 @@
+{
+ "schema": "sceno.model.cf-known-failures/v1",
+ "note": "What the suite found in the code of other issues, and the owners were told. Each text is matched whole, so a new failure breaks the test, and so does an entry that no longer happens. `only` names the composition: `identity` is the one with the real profile, policy engine and ledger, `stand-in` the one without. Empty since integration run 6: everything reported before is fixed.",
+ "reportedOn": "2026-12-24",
+ "failures": []
+}
