@@ -33,8 +33,9 @@ export function ledgerAudit(ledger: LedgerPort, catalog: Catalog): DeploymentPor
       if (id === undefined) throw new Refusal('NOT_RESERVED', 'nothing began under this id');
       entries.delete(auditId);
       if (id === null) return;
+      // The ledger has no word for a part of an answer. A reason next to `succeeded` stands for it.
       const good = o.status === 'ok' || o.status === 'partial';
-      await ledger.finalize(id, { status: good ? 'succeeded' : 'failed', ...(good ? {} : { reason: 'READ_FAILED' }), resultDigest: o.resultDigest, providerRequestId: o.attempts.at(-1)?.providerRequestId ?? null });
+      await ledger.finalize(id, { status: good ? 'succeeded' : 'failed', ...(o.status === 'ok' ? {} : { reason: good ? 'OTHER' : 'READ_FAILED' }), resultDigest: o.resultDigest, providerRequestId: o.attempts.at(-1)?.providerRequestId ?? null });
     },
   };
 }

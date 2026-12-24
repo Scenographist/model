@@ -3,10 +3,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { digestJson } from '../../../../src/core/digest.ts';
-import { activate, Deployment, type DeploymentPorts, fixedWire, type HttpRequest, NOWHERE, type SdkOptions, sdkWire, singleOrigin } from '../../../../src/cloudflare/architecture/broker-release/index.ts';
+import { activate, activationOf, Deployment, describeRelease, type DeploymentPorts, fixedWire, type HttpRequest, NOWHERE, type SdkOptions, sdkWire, singleOrigin, verifyGraph, verifyRelease } from '../../../../src/cloudflare/architecture/broker-release/index.ts';
 import { scope } from '../transport/support.ts';
 import { fakeSdk } from './fake-sdk.ts';
-import { activation, configuration, deploy, gate, newSim, release } from './support.ts';
+import { activation, configuration, deploy, FILES, gate, importsOf, meta, newSim, PIN, release } from './support.ts';
 
 const said = (r: any) => [r.status, r.error?.code ?? null, r.warnings];
 const DENIED = ['denied', 'DENIED', []];
@@ -30,13 +30,19 @@ function holding(where: 'authorize' | 'begin' | 'lease' | 'claim' | 'end', slot:
 const upgrade = (d: ReturnType<typeof deploy>) => d.installation.upgrade(release({ version: '1.1.0' }), configuration('aurora', { revision: 2 }), d.installation.running!);
 
 test('a write holds the package in place until it has ended', async () => {
-  for (const where of ['authorize', 'begin', 'lease', 'claim', 'end'] as const) {
+  for (const where of ['begin', 'lease', 'claim', 'end'] as const) {
     let refused = 0;
     const { sim, d } = holding(where, 'write', (x) => { assert.throws(() => upgrade(x), /OPEN_WRITES/); refused++; });
     assert.deepEqual([(await d.call('worker.upload')).status, refused, sim.effects.length], ['ok', 1, 1], where);
     upgrade(d);
     assert.deepEqual(said(await d.call('worker.upload', d.input(2))), DENIED);
     assert.equal(sim.effects.length, 1);
+  }
+  // Whoever has no permission holds nothing: until the policy engine has said yes, another package can take over.
+  for (const allowed of [true, false]) {
+    const sim = newSim();
+    const d: ReturnType<typeof deploy> = deploy(sim, 'aurora', { slot: 'write', ports: { authorize: () => { upgrade(d); return allowed ? { ...agent, credentialRef: 'aurora-production-write' } : null; } } });
+    assert.deepEqual([said(await d.call('worker.upload')), sim.effects.length, d.installation.active!.epoch], [DENIED, 0, 2]);
   }
   // Also after a write that was refused.
   const { d } = holding('claim', 'write', () => { throw new Error('ledger'); });
@@ -205,4 +211,71 @@ test('a deployment takes only the catalogue of its package, and an adapter canno
   const d = deploy(sim, 'aurora');
   assert.deepEqual(Object.keys(d.deployment.port), ['call']);
   assert.ok(Object.isFrozen(d.deployment.port) && !(d.deployment.port instanceof Deployment));
+});
+
+test('a client that can reach the provider works only with its own activation, whatever it is called', async () => {
+  const sim = newSim(), http = { send: async () => { throw new Error('sent'); } }, built = release({ host: 'separate-package' }), mine = activation(built);
+  for (const wire of [fixedWire(http, mine), sdkWire(fakeSdk() as any, http, mine)]) {
+    assert.equal(activationOf(wire), mine);
+    assert.ok(Object.isFrozen(wire));
+    assert.throws(() => deploy(sim, 'borealis', { ports: { source: { kind: 'simulated', wire } } }), /NOT_ACTIVATED/);
+    assert.throws(() => deploy(sim, 'aurora', { installed: built, ports: { source: { kind: 'simulated', wire } } }), /NOT_ACTIVATED/);
+    const again = activation(built);
+    assert.throws(() => deploy(sim, 'aurora', { installed: built, ports: { source: { kind: 'provider', wire, activation: again } } }), /made for another/);
+    assert.doesNotThrow(() => deploy(sim, 'aurora', { installed: built, ports: { source: { kind: 'provider', wire, activation: mine } } }));
+  }
+  assert.equal(activationOf(fixedWire(http)), null);
+});
+
+test('a write with an unknown outcome holds the package until it is reconciled', async () => {
+  const sim = newSim(), d = deploy(sim, 'aurora', { slot: 'write' });
+  sim.fault({ match: { times: 1 }, fault: { kind: 'timeout-after-effect' } });
+  const r = await d.call('worker.upload');
+  assert.deepEqual([r.status, d.installation.unresolved], ['unknown', [r.auditId]]);
+  assert.throws(() => upgrade(d), /OPEN_WRITES/);
+  assert.throws(() => d.installation.reconciled('ref_another-record-0'), /NOT_FOUND/);
+  d.installation.reconciled(r.auditId);
+  upgrade(d);
+  assert.deepEqual(d.installation.unresolved, []);
+});
+
+test('a step that fails in the middle changes nothing, and no epoch comes twice', () => {
+  const sim = newSim(), d = deploy(sim, 'aurora'), { now } = sim.clock, before = [d.installation.active, d.installation.receipts, d.installation.running];
+  sim.clock.now = () => { throw new Error('clock'); };
+  assert.throws(() => upgrade(d), /clock/);
+  sim.clock.now = now;
+  assert.deepEqual([d.installation.active, d.installation.receipts, d.installation.running], before);
+  assert.throws(() => d.installation.rollback(d.installation.running!), /NO_ROLLBACK/);
+  upgrade(d);
+  d.installation.rollback(d.installation.running!);
+  const epochs = d.installation.receipts.map((r) => r.epoch);
+  assert.equal(new Set(epochs).size, epochs.length);
+  assert.deepEqual([...epochs].sort((a, b) => a - b), epochs);
+});
+
+test('only the reviewed client, and code that was followed from its entry, is activated', () => {
+  const start = (files: Record<string, string>, more = {}) => { const r = describeRelease(files, meta({ host: 'separate-package', ...more })); return verifyRelease(r.manifest, files, r.digest); };
+  const unchecked = start(FILES);
+  assert.throws(() => activate(gate(unchecked)), /imports of the package were not checked/);
+  verifyGraph(unchecked, FILES, importsOf);
+  assert.doesNotThrow(() => activate(gate(unchecked)));
+  const entry = 'src/cloudflare/index.ts';
+  for (const [why, files] of [
+    ['the network', { [entry]: "import 'node:https';" }], ['a missing file', { [entry]: "import './gone.ts';" }], ['a package', { [entry]: "import 'cloudflare';" }], ['a late import', { [entry]: "const x = import('node:net');" }],
+    ['code beside it', { [entry]: '', 'src/core/extra.ts': '' }], ['no entry', { 'src/core/extra.ts': '' }], ['outside', { [entry]: "import '../product/pin.ts';", 'src/product/pin.ts': '' }],
+  ] as [string, Record<string, string>][]) assert.throws(() => verifyGraph(start(files), files, importsOf), /BUILD_GRAPH/, why);
+  assert.throws(() => verifyGraph({ ...unchecked }, FILES, importsOf), /NO_INTEGRITY_PROOF/);
+  const source = (v: string) => `https://registry.npmjs.org/cloudflare/-/cloudflare-${v}.tgz`;
+  assert.throws(() => release({ pins: [{ ...PIN, source: source('6.6.6') }] }), /INVALID_RELEASE/);
+  for (const pin of [{ version: '0.0.1', source: source('0.0.1') }, { integrity: `sha512-${'A'.repeat(86)}==` }]) assert.throws(() => activate(gate(release({ host: 'separate-package', pins: [{ ...PIN, ...pin }] }))), /not the reviewed one/);
+});
+
+test('the quiet time of a credential outlives the package', async () => {
+  const sim = newSim(), d = deploy(sim, 'aurora');
+  sim.fault({ match: { times: 1 }, fault: { kind: 'status', status: 429, retryAfterSeconds: 3000 } } as any);
+  assert.equal((await d.call('dns.records')).error?.code, 'THROTTLED');
+  upgrade(d);
+  const next = d.start(), sent = sim.attempts.length;
+  assert.equal((await d.call('dns.records', d.input(2), d.session(next), next)).error?.code, 'THROTTLED');
+  assert.equal(sim.attempts.length, sent);
 });

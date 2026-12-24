@@ -22,6 +22,8 @@ export interface ReleaseMeta {
   readonly commit: string;
   readonly catalogDigest: string;
   readonly operations: readonly string[];
+  /** The file that a host starts. Everything else is reached from it. */
+  readonly entry: string;
   readonly host: 'none' | 'separate-package' | 'product-repository';
 }
 export interface ReleaseManifest extends ReleaseMeta { readonly schema: typeof RELEASE_SCHEMA; readonly files: readonly { readonly path: string; readonly sha256: string }[] }
@@ -34,7 +36,7 @@ const MANIFEST: Schema = object({
   schema: { const: RELEASE_SCHEMA }, version: text(`^${VERSION}$`, 20), contract: text('^[0-9]{1,4}\\.[0-9]{1,4}$', 9), profileSchemas: list(int(1, 1000), 10, { minItems: 1, uniqueItems: true }),
   state: object({ reads: list(int(1, 1000), 10, { minItems: 1, uniqueItems: true }), writes: int(1, 1000) }), node: text('^>=22\\.[0-9]+\\.[0-9]+ <23$', 30), pins: list(PIN, 5), commit: text('^[0-9a-f]{40}$', 40), catalogDigest: DIGEST,
   operations: list(text('^[a-z][a-zA-Z0-9]*\\.[a-z][a-zA-Z0-9]*/[a-z][a-z0-9-]*$', 100), 500, { uniqueItems: true }), host: oneOf('none', 'separate-package', 'product-repository'),
-  files: list(object({ path: text(`^${PATH}(/${PATH})*$`, 200), sha256: DIGEST }), 2000, { minItems: 1 }),
+  entry: text(`^${PATH}(/${PATH})*$`, 200), files: list(object({ path: text(`^${PATH}(/${PATH})*$`, 200), sha256: DIGEST }), 2000, { minItems: 1 }),
 });
 
 function checked(given: unknown): ReleaseManifest {
@@ -43,6 +45,7 @@ function checked(given: unknown): ReleaseManifest {
   const m = structuredClone(given) as unknown as ReleaseManifest;
   const paths = m.files.map((f) => f.path), low = paths.map((p) => p.toLowerCase());
   if (new Set(low).size !== low.length || new Set(m.pins.map((p) => p.name)).size !== m.pins.length) throw new Refusal('INVALID_RELEASE', 'a file or a package is listed twice');
+  if (m.pins.some((p) => p.source !== `https://registry.npmjs.org/${p.name}/-/${p.name}-${p.version}.tgz`)) throw new Refusal('INVALID_RELEASE', 'a package comes from another place than its name and version');
   if (!m.state.reads.includes(m.state.writes)) throw new Refusal('INVALID_RELEASE', 'a release must be able to read what it writes');
   return m;
 }
@@ -65,11 +68,33 @@ export function verifyRelease(given: unknown, files: Readonly<Record<string, str
   if (typeof published !== 'string' || !/^[0-9a-f]{64}$/.test(published)) throw new Refusal('NO_INTEGRITY_PROOF', 'there is no published digest to compare with');
   const manifest = freeze(checked(given));
   if (digestJson(manifest) !== published) throw new Refusal('INTEGRITY', 'the manifest is not the published one');
-  const wrong = [...manifest.files.filter((f) => !Object.hasOwn(files, f.path) || sha256(files[f.path]!) !== f.sha256).map((f) => `${f.path} is missing or different`), ...Object.keys(files).filter((p) => !manifest.files.some((f) => f.path === p)).map(() => 'a file is not in the manifest')];
-  if (wrong.length) throw new Refusal('INTEGRITY', wrong.slice(0, 10));
+  sameFiles(manifest, files);
   const release = Object.freeze({ manifest, digest: published });
   verified.add(release);
   return release;
+}
+function sameFiles(manifest: ReleaseManifest, files: Readonly<Record<string, string>>): void {
+  const wrong = [...manifest.files.filter((f) => !Object.hasOwn(files, f.path) || sha256(files[f.path]!) !== f.sha256).map((f) => `${f.path} is missing or different`), ...Object.keys(files).filter((p) => !manifest.files.some((f) => f.path === p)).map(() => 'a file is not in the manifest')];
+  if (wrong.length) throw new Refusal('INTEGRITY', wrong.slice(0, 10));
+}
+
+/** What the package may import by itself. The provider client and the network are given to it by the host. */
+const MODULES: readonly string[] = ['node:crypto', 'node:fs', 'node:path', 'node:url', 'node:util'];
+const CODE = /\.[cm]?[jt]sx?$/;
+const graphed = new WeakSet<object>();
+export const hasGraph = (r: VerifiedRelease): boolean => graphed.has(r);
+/**
+ * Follows every import from the entry. Each file has to be there, each piece of
+ * code has to be reached, and nothing else may be loaded. `importsOf` is a
+ * parser of the host, for example that of the TypeScript compiler.
+ */
+export function verifyGraph(release: VerifiedRelease, files: Readonly<Record<string, string>>, importsOf: (text: string) => readonly string[]): void {
+  if (!isVerified(release)) throw new Refusal('NO_INTEGRITY_PROOF', 'the package was not checked against its published digest');
+  sameFiles(release.manifest, files);
+  const graph = buildGraph(release.manifest.entry, (path) => { if (!Object.hasOwn(files, path)) throw new Refusal('BUILD_GRAPH', 'a file that is needed is not in the package'); return files[path]!; }, importsOf);
+  if (graph.modules.some((m) => !MODULES.includes(m))) throw new Refusal('BUILD_GRAPH', 'the package loads a module that it may not have');
+  if (Object.keys(files).some((f) => CODE.test(f) && !graph.files.includes(f))) throw new Refusal('BUILD_GRAPH', 'the package has code that nothing in it needs');
+  graphed.add(release);
 }
 
 /** The digest covers the operations as well. The list is compared too, because people read the list. */

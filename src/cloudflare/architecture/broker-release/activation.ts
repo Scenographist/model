@@ -5,12 +5,14 @@ import { isPlainObject, type JsonObject, type Schema, validate } from '../../../
 import { Refusal } from '../../../core/refusal.ts';
 import { type HostDecision, requireHost } from '../boundary/versions.ts';
 import { type Catalog, isCatalog, list, object, text } from '../catalog/index.ts';
-import { isCatalogOf, isVerified, type VerifiedRelease } from './release.ts';
+import { hasGraph, isCatalogOf, isVerified, type VerifiedRelease } from './release.ts';
 
 export const CHECKLIST_SCHEMA = 'sceno.model.cloudflare.activation-checklist/v1';
 export interface Checklist { readonly schema: typeof CHECKLIST_SCHEMA; readonly items: readonly { readonly id: string; readonly question: string; readonly proof: string }[] }
 /** Of `activation-checklist.v1.json` as it was reviewed. A shorter list is not that list. */
 export const CHECKLIST_DIGEST = 'fa739b9944b899370d93da504ded49b5273e7b5fe77e7bfdbd2deca3a10c86c2';
+/** Of the pin in `package.v1.json`: version, integrity, license and source as they were reviewed. */
+export const PIN_DIGEST = 'ffb1c4df5c47477668dda10124b626341d2a32faa8797d2af18b4268c007d77b';
 /** One answer of the owner or a named reviewer. */
 export interface Confirmation { readonly id: string; readonly confirmedBy: string; readonly record: string; readonly releaseDigest: string }
 /** Given by whoever installs it, apart from the package and its configuration. */
@@ -35,6 +37,8 @@ export function activate(given: { readonly host: HostDecision | null; readonly r
   if (invalid.length || !isPlainObject(given.configuration)) throw new Refusal('NOT_READY', invalid.length ? invalid : 'the configuration cannot be read');
   const { manifest, digest } = release, configurationDigest = digestJson(given.configuration), out: string[] = [];
   if (manifest.host !== host.host) out.push('the package was built for another host');
+  if (!hasGraph(release)) out.push('the imports of the package were not checked');
+  if (manifest.pins.some((p) => digestJson(p) !== PIN_DIGEST)) out.push('a pinned package is not the reviewed one');
   if (!isCatalog(catalog) || catalog.reviewedDigest === null) out.push('the catalogue was not compiled with review records');
   else if (!isCatalogOf(manifest, catalog)) out.push('the catalogue is not the one of the package');
   if (policy.releaseDigest !== digest) out.push('the installation policy names another package');

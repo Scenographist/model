@@ -1,17 +1,16 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import ts from 'typescript';
 import { deniedTargets } from '../../../../src/net/guard.ts';
 import { digestJson } from '../../../../src/core/digest.ts';
 import { FIXTURE_EPOCH } from '../../../../src/core/clock.ts';
 import { compileCatalog, operationId } from '../../../../src/cloudflare/architecture/catalog/index.ts';
-import { activate, buildGraph, CHECKLIST_DIGEST, checkUrl, Deployment, describeRelease, fixedWire, type HttpRequest, Installation, sdkWire, singleOrigin, verifyRelease } from '../../../../src/cloudflare/architecture/broker-release/index.ts';
+import { activate, buildGraph, CHECKLIST_DIGEST, checkUrl, Deployment, describeRelease, fixedWire, type HttpRequest, Installation, sdkWire, singleOrigin, verifyGraph, verifyRelease } from '../../../../src/cloudflare/architecture/broker-release/index.ts';
 import { compileRequest } from '../../../../src/cloudflare/architecture/transport/index.ts';
 import { assertNoViolations, leaks } from '../../../../src/cloudflare/verification/simulator/index.ts';
 import { fragment, QUERY, scope, UPLOAD } from '../transport/support.ts';
 import { fakeSdk } from './fake-sdk.ts';
-import { ADAPTER, activation as activated, catalog, configuration, deploy, FILES, gate, type Kind, meta, newSim, PIN, release } from './support.ts';
+import { ADAPTER, activation as activated, catalog, configuration, deploy, FILES, gate, importsOf, type Kind, meta, newSim, PIN, release } from './support.ts';
 
 const DIR = 'contracts/cloudflare/architecture/broker-release/';
 const read = (f: string) => JSON.parse(readFileSync(DIR + f, 'utf8'));
@@ -148,15 +147,16 @@ test('a package is what its published digest says, or it is nothing', () => {
 });
 
 test('the package holds only what the broker needs, and no way to the network', () => {
-  const importsOf = (text: string) => ts.preProcessFile(text, true, true).importedFiles.map((f) => f.fileName);
   const { files, modules } = buildGraph('src/cloudflare/architecture/broker-release/index.ts', (f) => readFileSync(f, 'utf8'), importsOf);
   assert.deepEqual(modules, ['node:crypto', 'node:fs', 'node:path', 'node:url', 'node:util']);
   assert.ok(files.every((f) => /^src\/(core|cloudflare\/architecture)\//.test(f)), files.join('\n'));
   assert.ok(!files.some((f) => /simulator|scan\.ts|fake\.ts|generate\.ts/.test(f)));
   assert.throws(() => buildGraph('src/cloudflare/x.ts', () => "import '../product/pin.ts';", importsOf), /BUILD_GRAPH/);
   // The whole package can be described and checked as it is now.
-  const texts = Object.fromEntries(files.map((f) => [f, readFileSync(f, 'utf8')])), r = describeRelease(texts, meta());
-  assert.equal(verifyRelease(r.manifest, texts, r.digest).manifest.files.length, files.length);
+  const texts = Object.fromEntries(files.map((f) => [f, readFileSync(f, 'utf8')])), r = describeRelease(texts, meta({ entry: 'src/cloudflare/architecture/broker-release/index.ts' })), v = verifyRelease(r.manifest, texts, r.digest);
+  assert.equal(v.manifest.files.length, files.length);
+  assert.doesNotThrow(() => verifyGraph(v, texts, importsOf));
+  assert.throws(() => verifyGraph(v, { ...texts, [files[0]!]: '' }, importsOf), /INTEGRITY/, 'other text than was verified');
 });
 
 test('nothing reaches a provider without the host, the proof and every confirmation', () => {
