@@ -28,10 +28,10 @@ export interface Integrated {
   /** Lets the simulated time pass until the tool has answered. */
   readonly ask: (map: { call(tool: string, input: unknown): Promise<Result> }, tool: string, input: object) => Promise<Result>;
 }
-export interface World { readonly fragments: readonly Fragment[]; readonly readers: InventoryOptions['readers']; readonly templates?: Readonly<Record<string, string>>; readonly environment?: 'production' | 'preview' | 'development'; readonly declaration?: Declaration | null; /** Answers in place of the simulator, for what it does not have. */ readonly intercept?: (request: any) => { status: number; headers: Record<string, string>; body: string } | null; readonly resources?: (id: (kind: string, n?: number) => string) => readonly AssignedResource[] }
+export interface World { readonly fragments: readonly Fragment[]; readonly readers: InventoryOptions['readers']; readonly templates?: Readonly<Record<string, string>>; readonly environment?: 'production' | 'preview' | 'development'; readonly declaration?: Declaration | null; /** Beside what the simulator asks for. */ readonly grants?: readonly string[]; /** Answers in place of the simulator, for what it does not have. */ readonly intercept?: (request: any) => { status: number; headers: Record<string, string>; body: string } | null; readonly resources?: (id: (kind: string, n?: number) => string) => readonly AssignedResource[] }
 
 /** The project aurora of the simulator. Its account also holds another environment. */
-export async function integrated({ fragments, readers, templates = {}, environment = 'production', declaration = null, intercept = () => null, resources }: World): Promise<Integrated> {
+export async function integrated({ fragments, readers, templates = {}, environment = 'production', declaration = null, grants: more = [], intercept = () => null, resources }: World): Promise<Integrated> {
   const [{ BoundedTransport }, { EVERY_READ, idFor, scopeOf, Simulator, SimulatorClock }] = [await load(TRANSPORT), await load(SIMULATOR)];
   const catalog = compileCatalog(fragments, { ungated: true });
   const clock = new SimulatorClock();
@@ -40,11 +40,11 @@ export async function integrated({ fragments, readers, templates = {}, environme
   const id = (kind: string, n = 1): string => idFor(kind, 'aurora', environment, n) as string;
   const suffix = { production: '', preview: '-preview', development: '-dev' }[environment];
   const on = (alias: string, kind: AssignedResource['kind'], providerId: string, more: Partial<AssignedResource> = {}): AssignedResource => ({ alias, kind, account: 'main', providerId, ...more });
-  const grants = [...EVERY_READ, 'Workers Containers Read'] as string[];
+  const grants = [...EVERY_READ, ...more] as string[];
   const scope: AssignedScope = {
     project: 'aurora', environment, policyRevision: 'policy-1', credentialGeneration: 1, expiresAt: Number.MAX_SAFE_INTEGER, accounts: [{ alias: 'main', accountId, grants }], zones: [{ alias: 'site', zoneId, account: 'main', grants }],
     resources: [
-      on('api', 'worker', `stage-app${suffix}`), on('web', 'pages-project', `stage-site${suffix}`), on('db', 'd1', id('d1')), on('assets', 'r2', `stage-assets${suffix}`, { prefixes: ['media/'] }), on('cache', 'kv', id('kv'), { prefixes: ['entry-'] }),
+      on('api', 'worker', `stage-app${suffix}`), on('web', 'pages-project', `stage-site${suffix}`), on('db', 'd1', id('d1')), on('assets', 'r2', `stage-assets${suffix}`, { prefixes: ['media-'] }), on('cache', 'kv', id('kv'), { prefixes: ['entry-'] }),
       on('jobs', 'queue', id('queue')), on('jobs-dlq', 'queue', id('queue', 2)), on('room', 'durable-object', id('do-namespace')), ...(resources?.(id) ?? []),
     ],
     allowedOps: catalog.operations.map(operationId),
