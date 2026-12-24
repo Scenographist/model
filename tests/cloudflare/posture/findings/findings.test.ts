@@ -7,7 +7,7 @@ import { kindsWith } from '../../../../src/cloudflare/changes/planner/index.ts';
 import { inspectIdentity } from '../../../../src/cloudflare/identity/profile/index.ts';
 import { SyntheticTenant } from '../../../../src/cloudflare/identity/profile/synthetic.ts';
 import { createInventory, INVENTORY_FRAGMENT, READERS } from '../../../../src/cloudflare/inventory/graph/index.ts';
-import { type Check, createPosture, FINDINGS_FRAGMENT, Kept, parseBaseline, parseExceptions, type Posture, type Rule, ruleRefOf, RULES, type RuleId } from '../../../../src/cloudflare/posture/findings/index.ts';
+import { assess, type Check, compare, createPosture, FINDINGS_FRAGMENT, Kept, parseBaseline, parseExceptions, type Posture, type Rule, ruleRefOf, RULES, type RuleId } from '../../../../src/cloudflare/posture/findings/index.ts';
 import { Snapshots } from '../../../../src/cloudflare/posture/controls/index.ts';
 import { ACCOUNT, counter, REF_KEY, REQUEST_ID, scopeOf, world, ZONE } from '../../inventory/graph/support/fakes.ts';
 import { CANARY, type Case, CASES, dataOf, linesOf, REVIEW, SCOPE, setup, type World, worldOf } from './support.ts';
@@ -116,6 +116,7 @@ for (const [name, before, after, rule, want, more] of [
   ['a change of something else', FLEX, { ...FLEX, '/provider/dns/www/proxied': false, '/provider/otherApi/x': { method: 'GET' } }, 'tls-mode', ['unchanged', ['unresolved'], ['site unchanged unresolved']]],
   ['an undeclared binding is gone', { '/worker/bindings/-': { name: 'OLD', type: 'kv_namespace', state: 'undeclared', targetState: 'assigned' } }, {}, 'binding-drift', ['fixed', [], ['api-worker OLD fixed']]],
   ['it is not listed, in a list that is not complete', { '/worker/bindings/-': { name: 'OLD', type: 'kv_namespace', state: 'undeclared', targetState: 'assigned' } }, { '/worker/status': 'partial' }, 'binding-drift', ['unknown', ['no-evidence-after'], ['api-worker unknown no-evidence-after', 'api-worker OLD unknown no-evidence-after']]],
+  ['it is not listed, in a list that is too old', { '/worker/bindings/-': { name: 'OLD', type: 'kv_namespace', state: 'undeclared', targetState: 'assigned' } }, { '/worker/bindings': [] }, 'binding-drift', ['unknown', ['no-evidence-after'], ['DB', 'ASSETS', 'STAGE', 'OLD'].map((x) => `api-worker ${x} unknown no-evidence-after`)], { ageAfter: 61 * MIN }],
   ['a new grant', {}, { '/grants/verified/-': ['read', 'Billing Read', 'main'] }, 'grant-excess', ['regressed', ['introduced'], ['main read Billing Read regressed introduced']]],
   ['a grant is gone', { '/grants/verified/-': ['read', 'Billing Read', 'main'] }, {}, 'grant-excess', ['fixed', [], ['main read Billing Read fixed']]],
   ['all grants are gone', { '/grants/verified/-': ['read', 'Billing Read', 'main'] }, { '/grants/verified': [] }, 'grant-excess', ['fixed', [], ['main read Billing Read fixed']]],
@@ -372,4 +373,93 @@ test('the same gap keeps its ref, and two gaps have two', async () => {
   s.become(worldOf({ ...FULL, '/provider/dns/www/proxied': false } as Case['change']) as World);
   assert.deepEqual(dataOf(await s.assess()).findings.map((f) => f.ref).sort(), [...first].sort());
   assert.equal(new Set(first).size, 2);
+});
+
+/** What a changed project gives, with the conditions or reasons, and the confidence. */
+const details = async (change: Case['change'], views?: readonly string[]): Promise<string[]> => {
+  const s = setup(worldOf(change));
+  return dataOf(await s.assess(s.posture.capture(await s.readings(views)))).findings.map((f) => [f.ruleId, s.names.get(f.targetRef), ...(f.subject ? [f.subject] : []), ...f.conditions, ...f.reasons, f.confidence].join(' '));
+};
+const MANAGED = 'http_request_firewall_managed', CUSTOM = 'http_request_firewall_custom';
+const some = 'http.request.uri.path eq "/x"';
+const custom = (...rules: JsonObject[]) => ({ '/provider/rulesets/custom-rules/rules': rules.map((r, i) => ({ id: `r${i}`, expression: some, enabled: true, ...r })) });
+
+for (const [name, change, want] of [
+  ['a skip that may be off', { '/provider/rulesets/managed-rules/rules': [{ id: 's', action: 'skip', expression: 'true' }, { id: 'b', action: 'block', expression: 'true', enabled: true }] }, [`waf-phase site ${MANAGED} rule-not-readable none`]],
+  ['an unreadable rule before a skip for everything', custom({ action: 'block', enabled: null }, { action: 'skip', expression: 'true' }), [`waf-phase site ${CUSTOM} rule-not-readable none`, `waf-phase site http_ratelimit earlier-phase-may-skip none`, `waf-phase site ${MANAGED} earlier-phase-may-skip none`]],
+  ['a rule that only scores', custom({ action: 'score' }), [`waf-phase site ${CUSTOM} no-active-rule medium`]],
+  ['an earlier skip that is off', custom({ action: 'skip', expression: 'true', enabled: false }, { action: 'block' }), []],
+  ['a block that may be off', custom({ action: 'block', enabled: null }), [`waf-phase site ${CUSTOM} rule-not-readable none`]],
+  ['only logging', custom({ action: 'log' }), [`waf-phase site ${CUSTOM} no-active-rule only-logging medium`]],
+  ['everyone is denied, except some, and then everyone is allowed', { '/provider/policies/admin': [{ id: 'a', decision: 'deny', precedence: 1, include: [{ everyone: {} }], exclude: [{ ip: { ip: '192.0.2.0/24' } }] }, { id: 'b', decision: 'allow', precedence: 2, include: [{ everyone: {} }] }] }, ['access-coverage admin open-to-everyone high']],
+  ['an open policy next to one that cannot be read', { '/provider/policies/admin': [{ id: 'a', decision: 'perhaps', precedence: 1, include: [{ everyone: {} }] }, { id: 'b', decision: 'allow', precedence: 2, include: [{ everyone: {} }] }] }, ['access-coverage admin open-to-everyone medium']],
+  ['an approved group with too wide a scope', { '/grants/verified/-': ['read', 'DNS Read', 'main'] }, ['grant-excess main read DNS Read scope-too-broad high']],
+  ['the same, with the approved one after it', { '/grants/verified': [['read', 'DNS Read', 'main'], ['read', 'DNS Read', 'site']] }, ['grant-excess main read DNS Read scope-too-broad high']],
+  ['a group that was never approved', { '/grants/verified/-': ['read', 'DNS Write', 'main'] }, ['grant-excess main read DNS Write grant-not-approved reader-can-write high']],
+  ['an approved grant next to one of the same group that nobody verified', { '/grants/unknown/-': ['read', 'DNS Read', 'main'] }, ['grant-excess main read DNS Read grant-not-verified none']],
+  ['drift in a list that is not complete', { '/worker/status': 'partial', '/worker/bindings/0/state': 'drifted' }, ['binding-drift api-worker DB binding-drifted medium', 'binding-drift api-worker bindings-incomplete none']],
+  ['an affected package in a list that is not complete', { '/dependencies/complete': false, '/dependencies/packages/0/version': '1.4.1' }, ['dependency-advisory api-worker SYN-2026-0001 affected-version medium', 'dependency-advisory api-worker SYN-2026-0002 packages-incomplete none']],
+] as [string, Case['change'], string[]][]) {
+  test(`assess: ${name}`, async () => assert.deepEqual((await details(change)).sort(), [...want].sort()));
+}
+
+test('a view that was not read leaves every expectation in it open', async () => {
+  const left = async (change: Case['change'], ...views: string[]) => (await details(change, views)).map((l) => l.replace(' not-captured none', '')).sort();
+  assert.deepEqual(await left({}, 'tls', 'waf', 'access'), ['api-inventory create-project', 'api-inventory list-projects', 'api-inventory site', 'dns-exposure api', 'dns-exposure mail', 'dns-exposure site', 'dns-exposure www']);
+  assert.deepEqual(await left({}, 'dns', 'apiShield'), [
+    'access-coverage admin', 'access-coverage docs', 'access-coverage ops', 'tls-minimum site', 'tls-mode site', `waf-phase site ${CUSTOM}`, 'waf-phase site http_ratelimit', `waf-phase site ${MANAGED}`,
+  ].sort());
+});
+
+test('an exception is never put on missing evidence', async () => {
+  const s = setup(worldOf({ ...CASES.find((c) => c.area === 'exceptions')!.change, ...NO_SSL }));
+  const [f] = dataOf(await s.assess()).findings;
+  assert.deepEqual([f!.classification, f!.exception], ['missing-evidence', undefined]);
+});
+
+test('a configuration without this binding still shows that it is undeclared', async () => {
+  assert.deepEqual(await details({ '/worker/bindings': [{ name: 'OLD', type: 'd1', state: 'undeclared', targetState: 'assigned' }] }), ['binding-drift api-worker OLD binding-undeclared high']);
+});
+
+test('a grant that nobody approved and that has run out is no deviation any more', async () => {
+  const s = setup(worldOf({ '/grants/verified/-': ['read', 'Billing Read', 'main'] }));
+  const input = await s.readings(), report = input.identity!.report;
+  const ended = { ...report, verifiedGrants: report.verifiedGrants.map((g) => (g.permissionGroup === 'Billing Read' ? { ...g, expiresAt: '2026-01-01T00:00:00.000Z' } : g)) };
+  assert.deepEqual(linesOf(dataOf(await s.assess(s.posture.capture({ ...input, identity: { ...input.identity!, report: ended } }))), s.names), ['missing-evidence|not-rated|grant-excess|main|read Billing Read']);
+});
+
+test('answers carry the time of the oldest reading, and not of the assessment', async () => {
+  const s = setup(worldOf(FLEX));
+  const first = dataOf(await s.assess()).assessmentRef;
+  s.w.ports.clock.advance(MIN);
+  const early = await s.readings();
+  s.w.ports.clock.advance(MIN);
+  const late = await s.readings();
+  const taken = s.posture.capture({ ...late, workers: early.workers! });
+  s.w.ports.clock.advance(MIN);
+  const second = await s.assess(taken);
+  const compared = await s.ask('posture.compare', { beforeRef: first, afterRef: dataOf(second).assessmentRef, ruleRef: ruleRef('tls-mode') });
+  assert.deepEqual([second.observedAt, compared.observedAt], ['2026-01-01T00:01:00.000Z', '2026-01-01T00:01:00.000Z']);
+});
+
+test('the functions behind the tools refuse to mix projects and rule versions on their own', () => {
+  const s = setup();
+  const posture: Posture = { ref: 'p', project: 'stage', projectRef: 'r', environment: 'production', observedAt: '2026-01-01T00:00:00.000Z', controls: [], workers: [], identity: null, dependencies: [] };
+  const run = (more: Partial<Posture> = {}, rules: readonly Rule[] = RULES, change: JsonObject = {}) =>
+    assess({ posture: { ...posture, ...more }, baseline: parseBaseline(s.baseline(change)), clock: s.w.ports.clock, refOf: (x) => x, rules });
+  refuses(() => run({ project: 'other' }), 'DENIED');
+  refuses(() => run({ environment: 'preview' }), 'DENIED');
+  const a = run();
+  refuses(() => compare(a, run({ project: 'other' }, RULES, { project: 'other' }), ruleRef('tls-mode')), 'DENIED');
+  refuses(() => compare(a, run({ environment: 'preview' }, RULES, { environment: 'preview' }), ruleRef('tls-mode')), 'DENIED');
+  const v2 = run({ ref: 'q' }, RULES.map((r) => ({ ...r, version: 2 })));
+  for (const [x, y, ref] of [[a, v2, 'ref_rule-tls-mode-v1'], [a, v2, 'ref_rule-tls-mode-v2'], [v2, a, 'ref_rule-tls-mode-v1']] as const) assert.deepEqual(compare(x, y, ref).reasons, ['rule-version-not-in-both']);
+});
+
+test('a setting that was not seen is unknown, also when nobody says why', () => {
+  const s = setup(), site = s.ref('site');
+  const control = (type: string) => ({ type, ref: 'c', target: site, state: 'unknown' as const, reasons: [] });
+  const tls = { ref: 'x', view: 'tls' as const, target: site, project: 'stage', environment: 'production' as const, policyRevision: 'p', observedAt: '2026-01-01T00:00:00.000Z', contentDigest: 'd', parts: [], controls: [control('tls-mode'), control('tls-minimum')] };
+  const { checks } = assess({ posture: { ref: 'p', project: 'stage', projectRef: 'r', environment: 'production', observedAt: tls.observedAt, controls: [tls], workers: [], identity: null, dependencies: [] }, baseline: parseBaseline(s.baseline()), clock: s.w.ports.clock, refOf: (x) => x });
+  assert.deepEqual(checks.filter((c) => c.rule.startsWith('tls')).map((c) => [c.rule, c.outcome, ...c.reasons]), [['tls-mode', 'unknown', 'not-seen'], ['tls-minimum', 'unknown', 'not-seen']]);
 });

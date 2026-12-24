@@ -93,13 +93,13 @@ export function createPosture({ session, controls, baselines, exceptions = () =>
     return postures.put(scope, { ref: session.refOf(`posture ${digestJson(body as unknown as Json)}`), ...body }).ref;
   }
 
-  /** A document that does not exist and one of another project give the same refusal. */
-  function document<T extends { readonly ref: string; readonly project: string; readonly environment: string }>(scope: AssignedScope, ref: string, find: (ref: string) => unknown, parse: (v: unknown) => T): T {
+  /** One that does not exist gives the same refusal as one of another project, which `assess` refuses. */
+  function document<T extends { readonly ref: string }>(ref: string, find: (ref: string) => unknown, parse: (v: unknown) => T): T {
     const found = find(ref);
     if (found === null || found === undefined) throw unavailable();
     let d: T;
     try { d = parse(found); } catch (error) { if (error instanceof Refusal) throw unavailable(); throw error; }
-    if (d.ref !== ref || d.project !== scope.project || d.environment !== scope.environment) throw unavailable();
+    if (d.ref !== ref) throw unavailable();
     return d;
   }
 
@@ -109,7 +109,7 @@ export function createPosture({ session, controls, baselines, exceptions = () =>
       if (target !== session.projectRef()) throw unavailable();
       const posture = postures.get(scope, snapshotRef);
       const result = assess({
-        posture, baseline: document(scope, baselineRef, baselines, parseBaseline), exceptions: exceptionsRef === undefined ? null : document(scope, exceptionsRef, exceptions, parseExceptions), clock, refOf: session.refOf, rules,
+        posture, baseline: document(baselineRef, baselines, parseBaseline), exceptions: exceptionsRef === undefined ? null : document(exceptionsRef, exceptions, parseExceptions), clock, refOf: session.refOf, rules,
       });
       assessments.put(scope, result);
       return {

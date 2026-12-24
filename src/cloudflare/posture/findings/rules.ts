@@ -147,7 +147,6 @@ const accessCoverage: Rule['judge'] = (p, b) => only(b.access.map(({ target, pub
   const seen = seenIn(f.s);
   if (open) return pass('access-coverage', target, seen);
   if (f.c.state === 'absent') return deviation('access-coverage', target, 'critical', ['application-absent'], seen);
-  if (f.c.state !== 'observed') return unknown('access-coverage', target, why(f.c), seen);
   const whole = f.c['policyCoverage'] === 'complete';
   const policies = f.s.controls.filter((c) => c.type === 'access-policy' && c.target === target).sort((x, y) => (x['position'] as number) - (y['position'] as number));
   const list = (c: Control, key: string): readonly string[] => c[key] as readonly string[];
@@ -193,12 +192,11 @@ const grantExcess: Rule['judge'] = (p, b) => {
   const seen: Seen = { evidence: [facts.evidence], observedAt: facts.observedAt };
   const approved = b.grants;
   const checks = new Map<string, Check>();
-  // The broadest first, so that overlapping grants of one group give one finding, at the scope that decides.
-  for (const g of [...facts.verified].sort((x, y) => Number(x.within !== null) - Number(y.within !== null))) {
+  // Overlapping grants of one group give one finding, and one that is too broad decides.
+  for (const g of facts.verified) {
     const same = approved.filter((a) => a.slot === g.slot && a.group === g.group);
     const subject = `${g.slot} ${g.group}`, account = g.within ?? g.scope, key = JSON.stringify([account, subject]);
     if (same.some((a) => a.scopeRef === g.scope || a.scopeRef === g.within)) { if (!checks.has(key)) checks.set(key, pass('grant-excess', account, seen, subject)); continue; }
-    if (checks.get(key)?.outcome === 'deviation') continue;
     const writes = !/\bread\b/i.test(g.group), reader = g.slot === 'read' || g.slot === 'sensitive-read';
     checks.set(key, deviation('grant-excess', account, writes && reader ? 'critical' : writes ? 'high' : 'medium', [same.length ? 'scope-too-broad' : 'grant-not-approved', ...(writes && reader ? ['reader-can-write'] : [])], seen, { subject }));
   }
@@ -220,7 +218,7 @@ const bindingDrift: Rule['judge'] = (p, b) => {
     for (const { name, state, place } of w.bindings) {
       const outside = place === 'outside';
       const found = [...(state === 'drifted' || state === 'undeclared' || state === 'absent' ? [`binding-${state}`] : []), ...(outside ? ['binds-outside-scope'] : [])];
-      if (found.length) checks.push(deviation('binding-drift', target, outside && state !== 'matched' ? 'critical' : state === 'undeclared' && !outside ? 'medium' : 'high', found, seen, { subject: name, whole: w.complete }));
+      if (found.length) checks.push(deviation('binding-drift', target, outside && state !== 'matched' ? 'critical' : state === 'undeclared' ? 'medium' : 'high', found, seen, { subject: name, whole: w.complete }));
       else checks.push(state === 'unknown' || place === 'unknown' ? unknown('binding-drift', target, [state === 'unknown' ? 'binding-not-readable' : 'target-not-visible'], seen, name) : pass('binding-drift', target, seen, name));
     }
   }
