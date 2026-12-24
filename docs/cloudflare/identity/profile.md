@@ -70,9 +70,13 @@ This is deliberately coarse. A change in one slot also ends sessions that only r
 
 **Rotation.** Add the new credential to the store under the same reference. The broker sees the new generation before the next use. Overlap at the provider lets a call already in progress finish. Nothing new starts on the old generation. Check health, then open new sessions.
 
-**Revocation.** `revokeCredential`, `revokeSubject` and `revokeProfile` count at once and survive a restart. If the record cannot be saved, the broker stops. Revoke at the provider as well: this module cannot do that.
+**Revocation.** `revokeCredential`, `revokeSubject` and `revokeProfile` count at once and survive a restart. If the record cannot be saved, the broker stops, and the revocation is **not** kept: after the restart, do it again before opening sessions. During an outage of the credential store, the last generation it reported is revoked. Revoke at the provider as well: this module cannot do that.
 
 **Recovery.** Restore the revocation record before starting. If it is lost, rotate every credential and sign a higher profile version before enrolling again.
+
+**Repair.** An expired grant manifest is replaced with `installGrants`, and an expired or revoked profile with `installProfile` and a higher version. The same version with other content is refused.
+
+**A replaced resource.** The provider id behind an alias is fixed for the epoch when it is first used. If a resource was deleted and made again, sign a new profile version. Two aliases with the same provider id are both refused.
 
 ## Examples
 
@@ -95,6 +99,6 @@ const lease = await t.authority.lease(session, { slot: 'read', permissionGroup: 
 - The credential store, the provider answers and the ownership directory are fakes. Real scope evidence and operator ownership are still open.
 - Permission group names in the fixtures are candidates and need checking against the provider.
 - Holding `ProfileAuthority`, a `ProviderScope` or a lease means being inside the broker. JavaScript cannot protect them from code in the same process, so agents must be in another one (#72).
-- The echo check finds the credential as it is, in the values a result holds. It does not find an encoded or split copy.
+- The echo check finds the credential as it is, in the values a result holds. It drops what it cannot search, such as functions, class instances and `Response` objects, so return plain data. It does not find an encoded or split copy.
 - Sessions, handles and used assertions are in memory. A restart ends them all, which is safe.
 - The state store must be private and tamper-evident. This module checks its shape, not its origin.

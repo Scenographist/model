@@ -510,11 +510,173 @@ test('each trust boundary holds by itself when the others agree', () => {
 
 test('nothing opens once the grant manifest has expired', () => {
   const t = new SyntheticTenant('alpha');
-  const grants = t.sign('operator', { ...t.manifest, expiresAt: new Date(t.clock.now() + MINUTE).toISOString() });
+  const at = (ms: number): string => new Date(t.clock.now() + ms).toISOString();
+  const grants = t.sign('operator', { ...t.manifest, issuedAt: at(0), expiresAt: at(MINUTE) });
   t.start({ grants });
   t.clock.advance(MINUTE);
   refuses('GRANTS_EXPIRED', () => t.authority.challenge());
   refuses('GRANTS_EXPIRED', () => t.start({ grants }));
+  // A newer manifest repairs a running broker.
+  t.start({ grants: t.sign('operator', { ...t.manifest, issuedAt: at(0), expiresAt: at(MINUTE) }) });
+  t.clock.advance(MINUTE);
+  refuses('GRANTS_EXPIRED', () => t.authority.challenge());
+  t.authority.installGrants(t.sign('operator', { ...t.manifest, issuedAt: at(0) }));
+  t.session();
+});
+
+test('a newer profile repairs a revoked or expired one without a restart, and grants alone do not', () => {
+  const t = new SyntheticTenant('alpha');
+  const next = { ...t.profile, version: 2 };
+  const manifest = { ...t.manifest, profileVersion: 2, issuedAt: new Date(t.clock.now()).toISOString() };
+  t.authority.revokeProfile();
+  refuses('PROFILE_REVOKED', () => t.authority.installGrants(t.sign('operator', { ...t.manifest, issuedAt: manifest.issuedAt })));
+  t.authority.installProfile(t.sign('installation', next), t.sign('operator', manifest));
+  t.session();
+});
+
+test('a revoked generation never comes back, whatever the store says in between', async () => {
+  const t = await new SyntheticTenant('alpha').healthy();
+  const { ref } = t.profile.credentialRefs.read;
+  t.vault.rotate(ref, null);
+  t.authority.revokeCredential('read');
+  const real = t.vault.status.bind(t.vault);
+  t.vault.status = (r) => (r === ref ? { generation: 0, state: 'missing', expiresAt: null } : real(r));
+  t.authority.revokeCredential('read');
+  t.vault.status = real;
+  await refusesAsync('CREDENTIAL_REVOKED', () => t.authority.checkTokenHealth('read'));
+  t.vault.rotate(ref, null);
+  assert.equal(await t.authority.checkTokenHealth('read'), 'active');
+});
+
+test('a store that has lost a credential for a while does not lower what is revoked', async () => {
+  for (const restart of [false, true]) {
+    const t = await new SyntheticTenant('alpha').healthy();
+    const { ref } = t.profile.credentialRefs.read;
+    t.vault.rotate(ref, null);
+    t.authority.challenge();
+    if (restart) t.authority.revokeCredential('read');
+    const real = t.vault.status.bind(t.vault);
+    t.vault.status = (r) => (r === ref ? { generation: 0, state: 'missing', expiresAt: null } : real(r));
+    if (restart) t.start();
+    t.authority.revokeCredential('read');
+    t.vault.status = real;
+    await refusesAsync('CREDENTIAL_REVOKED', () => t.authority.checkTokenHealth('read'));
+  }
+});
+
+test('a revocation during an outage of the store is recorded', async () => {
+  const t = await new SyntheticTenant('alpha').healthy();
+  const s = t.session();
+  t.vault.offline = true;
+  t.authority.revokeCredential('read');
+  t.vault.offline = false;
+  refuses('SESSION_STALE', () => t.authority.resolve(s, { kind: 'worker', alias: 'api' }));
+  await refusesAsync('CREDENTIAL_REVOKED', () => t.authority.checkTokenHealth('read'));
+  t.start();
+  await refusesAsync('CREDENTIAL_REVOKED', () => t.authority.checkTokenHealth('read'));
+});
+
+test('of two overlapping health checks, the one that started last counts', async () => {
+  const answers: ((v: unknown) => void)[] = [];
+  const t = await new SyntheticTenant('alpha').healthy();
+  t.start({ verifier: () => new Promise((resolve) => { answers.push(resolve); }) });
+  const [first, second] = [t.authority.checkTokenHealth('read'), t.authority.checkTokenHealth('read')];
+  while (answers.length < 2) await Promise.resolve();
+  const answer = (status: string): unknown => ({ success: true, result: { status } });
+  answers[1]!(answer('disabled'));
+  assert.equal(await second, 'inactive');
+  answers[0]!(answer('active'));
+  assert.equal(await first, 'inactive');
+  const s = t.session({ entitlements: ['sensitive-read'] });
+  assert.equal(t.authority.slotState(s, 'read').state, 'inactive');
+  // A token that is known not to work supports no grant.
+  assert.ok(t.authority.grants(s).verified.every((g) => g.slot !== 'read'));
+  await refusesAsync('CREDENTIAL_INACTIVE', () => t.authority.lease(s, readApi(t, s)));
+});
+
+test('a credential that is revoked or rotated while a health check opens it is not sent', async () => {
+  for (const change of [(t: SyntheticTenant) => t.authority.revokeCredential('read'), (t: SyntheticTenant) => t.vault.rotate(t.profile.credentialRefs.read.ref, null)]) {
+    const t = new SyntheticTenant('alpha');
+    t.vault.duringOpen = () => { t.vault.duringOpen = null; change(t); };
+    await refusesAsync('SESSION_STALE', () => t.authority.checkTokenHealth('read'));
+    assert.deepEqual(t.calls, []);
+  }
+});
+
+test('a lease stays what it was asked for when the caller changes the request', async () => {
+  let open = true;
+  const t = await new SyntheticTenant('alpha', { authority: { gate: { permits: (_s, r) => r.slot === 'read' || open } } }).healthy();
+  const s = t.session();
+  const request = { slot: 'destructive', permissionGroup: 'D1 Write', ref: t.authority.resolve(s, { kind: 'd1', alias: 'scenes' }).ref } as { -readonly [K in keyof LeaseRequest]: LeaseRequest[K] };
+  const lease = await t.authority.lease(s, request);
+  open = false;
+  Object.assign(request, { slot: 'read', permissionGroup: 'D1 Read' });
+  await refusesAsync('GATE_DENIED', () => lease.use(() => 1));
+});
+
+test('a directory that fails says nothing about why', async () => {
+  const t = await new SyntheticTenant('alpha').healthy();
+  t.start({ directory: { lookup: () => { throw new Error('/vault/path acct-ref'); } } });
+  const s = t.session();
+  refuses('OWNERSHIP_UNKNOWN', () => t.authority.resolve(s, { kind: 'worker', alias: 'api' }));
+  await refusesAsync('OWNERSHIP_UNKNOWN', () => t.authority.checkTokenHealth('read'));
+});
+
+test('a restart takes only the installation and the exact documents it had', () => {
+  const t = new SyntheticTenant('alpha');
+  const signed = (change: object, grants: object = {}): object => ({ profile: t.sign('installation', { ...t.profile, ...change }), grants: t.sign('operator', { ...t.manifest, ...change, ...grants }) });
+  refuses('INSTALLATION_MISMATCH', () => t.start(signed({ environment: 'production' })));
+  refuses('INSTALLATION_MISMATCH', () => t.start(signed({ project: 'other-stage' })));
+  // The same version with other content, and the same time of issue with other grants.
+  refuses('PROFILE_ROLLBACK', () => t.start({ profile: t.sign('installation', { ...t.profile, budgets: { ...t.profile.budgets, spendMicroUsd: 1 } }) }));
+  refuses('PROFILE_ROLLBACK', () => t.start({ grants: t.sign('operator', { ...t.manifest, grants: [] }) }));
+  t.start();
+  t.session();
+});
+
+test('the token of one account cannot be granted for another account', () => {
+  const extra = (tokenType: 'user' | 'account'): SyntheticTenant => new SyntheticTenant('alpha', {
+    tokenType, profile: { accountAliases: [{ alias: 'main', ref: 'acct-ref:alpha-development-main' }, { alias: 'other', ref: 'acct-ref:alpha-development-other' }] },
+    grants: [{ slot: 'read', permissionGroup: 'D1 Read', scopeAlias: 'other', status: 'verified', evidenceRef: 'evidence:synthetic-scope-review', expiresAt: '2026-01-02T00:00:00.000Z' }],
+  });
+  refuses('GRANTS_INVALID', () => extra('account'));
+  extra('user');
+});
+
+test('two names for one thing are both refused, and a name keeps its first thing', () => {
+  const zones = [{ alias: 'site', ref: 'zone-ref:alpha-development-site', accountAlias: 'main' }, { alias: 'shop', ref: 'zone-ref:alpha-development-shop', accountAlias: 'main' }];
+  const t = new SyntheticTenant('alpha', { profile: { zoneAllowlist: zones } });
+  const s = t.session();
+  const site = t.directory.get(zones[0]!.ref)!;
+  const other = syntheticId('another zone');
+  t.directory.set(zones[1]!.ref, site);
+  for (const alias of ['site', 'shop']) refuses('OWNERSHIP_MISMATCH', () => t.authority.resolve(s, { kind: 'zone', alias }));
+  t.directory.set(zones[1]!.ref, { ...site, id: other, zoneId: other });
+  const { ref } = t.authority.resolve(s, { kind: 'zone', alias: 'site' });
+  const replaced = syntheticId('a replacement');
+  t.directory.set(zones[0]!.ref, { ...site, id: replaced, zoneId: replaced });
+  refuses('OWNERSHIP_MISMATCH', () => t.authority.scope(s, ref));
+  refuses('OWNERSHIP_MISMATCH', () => t.authority.ownershipCheckScope(s, { kind: 'zone', alias: 'site' }));
+  // A new profile version is how the operator accepts the replacement.
+  t.authority.installProfile(t.sign('installation', { ...t.profile, version: 2 }), t.sign('operator', { ...t.manifest, profileVersion: 2 }));
+  t.authority.resolve(t.session(), { kind: 'zone', alias: 'site' });
+});
+
+test('a caller without permission learns nothing about the state of a slot', async () => {
+  const t = await new SyntheticTenant('alpha').healthy();
+  t.vault.revoke(t.profile.credentialRefs.production!.ref);
+  const s = t.session();
+  await refusesAsync('GATE_DENIED', () => t.authority.lease(s, readApi(t, s, { slot: 'production', permissionGroup: 'Workers Scripts Write' })));
+});
+
+test('a result that cannot be searched for the credential is dropped', async () => {
+  const t = await new SyntheticTenant('alpha').healthy();
+  const s = t.session();
+  const lease = await t.authority.lease(s, readApi(t, s));
+  class Holder { readonly #kept: string; constructor(m: string) { this.#kept = m; } get size(): number { return this.#kept.length; } }
+  const hidden: ((m: string) => unknown)[] = [(m) => new URL(`https://example.invalid/?t=${m}`), (m) => new URLSearchParams({ t: m }), (m) => new String(m), (m) => () => m, (m) => new Response(m), (m) => new Holder(m), (m) => ({ a: [new Holder(m)] }), (m) => ({ [Symbol(m)]: 1 }), (m) => Symbol(m)];
+  for (const f of hidden) await refusesAsync('CREDENTIAL_ECHOED', () => lease.use(f));
+  assert.deepEqual(await lease.use(() => ({ at: new Date(0), list: [1, null], none: undefined })), { at: new Date(0), list: [1, null], none: undefined });
 });
 
 test('a project handle names the installation and reaches no provider', async () => {

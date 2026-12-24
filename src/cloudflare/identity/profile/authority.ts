@@ -25,6 +25,8 @@ export interface ProviderSupport { readonly permissionGroup: string; readonly sl
 
 /** What must survive a restart. Losing it would bring revoked things back. */
 export interface RevocationState {
+  /** Whose record this is. Null before the first installation. */
+  readonly installation: { readonly project: string; readonly environment: Environment; readonly profileDigest: string; readonly grantsDigest: string } | null;
   readonly profileVersion: number;
   readonly grantsIssuedAt: string;
   readonly profileRevoked: boolean;
@@ -140,6 +142,7 @@ interface Reference { readonly kind: ReferenceKind; readonly sessionRef: string;
 interface Target { readonly alias: string; readonly kind: ResourceKind; readonly ref: string; readonly parentAlias: string | null }
 /** A project is the installation itself. It has no provider id, so nothing at the provider can be called on it. */
 const isProject = (t: Target): boolean => t.kind === 'project';
+const installationOf = (p: ProjectProfile, m: GrantManifest): NonNullable<RevocationState['installation']> => ({ project: p.project, environment: p.environment, profileDigest: digestJson(p), grantsDigest: digestJson(m) });
 
 export class ProfileAuthority {
   readonly #options: AuthorityOptions;
@@ -157,7 +160,12 @@ export class ProfileAuthority {
   #usedAssertions = new Map<string, number>();
   #references = new Map<string, Reference>();
   #handles = new Map<string, string>();
-  #health = new Map<Slot, TokenHealth>();
+  #health = new Map<Slot, TokenHealth & { readonly order: number }>();
+  #checks = 0;
+  /** The highest generation the store ever reported for a credential. */
+  #seenGeneration = new Map<string, number>();
+  /** The provider id behind each alias, fixed for the epoch when it is first used. */
+  #pinned = new Map<string, string>();
 
   constructor(options: AuthorityOptions) {
     this.#options = options;
@@ -171,16 +179,17 @@ export class ProfileAuthority {
 
   /** Replaces the profile and its grants with a higher version. Nothing of the old epoch survives. */
   installProfile(profile: unknown, grants: unknown): void {
-    this.#ready();
+    // An expired or revoked profile is no obstacle: a newer one is how that is repaired.
+    if (!this.#stateSaved) throw new IdentityRefusal('STATE_UNAVAILABLE');
     this.#install(profile, grants);
   }
 
   /** Replaces only the grants, with a manifest issued later than the current one. */
   installGrants(grants: unknown): void {
-    this.#ready();
+    this.#ready(true);
     const manifest = this.#openGrants(grants, this.#profile);
     if (!(instant(manifest.issuedAt) > instant(this.#manifest.issuedAt))) throw new IdentityRefusal('PROFILE_ROLLBACK');
-    this.#save({ ...this.#state, grantsIssuedAt: manifest.issuedAt });
+    this.#save({ ...this.#state, grantsIssuedAt: manifest.issuedAt, installation: installationOf(this.#profile, manifest) });
     this.#manifest = manifest;
     this.#newEpoch();
   }
@@ -197,9 +206,16 @@ export class ProfileAuthority {
     if (this.#state.profileRevoked && profile.version === this.#state.profileVersion) throw new IdentityRefusal('PROFILE_REVOKED');
     if (!(instant(profile.issuedAt) <= now + this.#limits.clockSkewMs && now < instant(profile.expiresAt))) throw new IdentityRefusal('PROFILE_EXPIRED');
     const manifest = this.#openGrants(grantsDocument, profile);
-    if (profile.version === this.#state.profileVersion && instant(manifest.issuedAt) < instant(this.#state.grantsIssuedAt)) throw new IdentityRefusal('PROFILE_ROLLBACK');
+    const installation = installationOf(profile, manifest);
+    const before = this.#state.installation;
+    if (before && (before.project !== installation.project || before.environment !== installation.environment)) throw new IdentityRefusal('INSTALLATION_MISMATCH');
+    if (profile.version === this.#state.profileVersion) {
+      const age = instant(manifest.issuedAt) - instant(this.#state.grantsIssuedAt);
+      // One version, or one time of issue, stands for one content.
+      if (age < 0 || before?.profileDigest !== installation.profileDigest || (age === 0 && before.grantsDigest !== installation.grantsDigest)) throw new IdentityRefusal('PROFILE_ROLLBACK');
+    }
 
-    this.#save({ ...this.#state, profileVersion: profile.version, grantsIssuedAt: manifest.issuedAt, profileRevoked: false });
+    this.#save({ ...this.#state, profileVersion: profile.version, grantsIssuedAt: manifest.issuedAt, profileRevoked: false, installation });
     this.#profile = profile;
     this.#manifest = manifest;
     this.#targets = new Map<string, Target>([
@@ -238,6 +254,7 @@ export class ProfileAuthority {
     this.#references.clear();
     this.#handles.clear();
     this.#health.clear();
+    this.#pinned.clear();
     this.#fingerprint = this.#print(this.#now());
   }
 
@@ -253,12 +270,12 @@ export class ProfileAuthority {
   }
 
   /** Runs before every use. Returns the time that the use is judged by. */
-  #ready(): number {
+  #ready(grantsMayHaveExpired = false): number {
     if (!this.#stateSaved) throw new IdentityRefusal('STATE_UNAVAILABLE');
     const now = this.#now();
     if (this.#state.profileRevoked) throw new IdentityRefusal('PROFILE_REVOKED');
     if (now >= instant(this.#profile.expiresAt)) throw new IdentityRefusal('PROFILE_EXPIRED');
-    if (now >= instant(this.#manifest.expiresAt)) throw new IdentityRefusal('GRANTS_EXPIRED');
+    if (!grantsMayHaveExpired && now >= instant(this.#manifest.expiresAt)) throw new IdentityRefusal('GRANTS_EXPIRED');
     if (this.#print(now) !== this.#fingerprint) this.#newEpoch();
     return now;
   }
@@ -266,10 +283,11 @@ export class ProfileAuthority {
   #loadState(): RevocationState {
     let raw: unknown;
     try { raw = this.#options.state.load(); } catch { throw new IdentityRefusal('STATE_UNAVAILABLE'); }
-    if (raw === null && this.#options.firstEnrollment === true) return { profileVersion: 0, grantsIssuedAt: new Date(0).toISOString(), profileRevoked: false, subjects: [], credentials: [] };
-    const s = exactFields(raw, ['profileVersion', 'grantsIssuedAt', 'profileRevoked', 'subjects', 'credentials']);
+    if (raw === null && this.#options.firstEnrollment === true) return { installation: null, profileVersion: 0, grantsIssuedAt: new Date(0).toISOString(), profileRevoked: false, subjects: [], credentials: [] };
+    const s = exactFields(raw, ['installation', 'profileVersion', 'grantsIssuedAt', 'profileRevoked', 'subjects', 'credentials']);
     const strings = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === 'string');
-    if (!s || !Number.isSafeInteger(s.profileVersion) || typeof s.grantsIssuedAt !== 'string' || Number.isNaN(instant(s.grantsIssuedAt)) || typeof s.profileRevoked !== 'boolean' || !strings(s.subjects)
+    const i = s && s.installation !== null ? exactFields(s.installation, ['project', 'environment', 'profileDigest', 'grantsDigest']) : null;
+    if (!s || (s.installation !== null && !(i && strings(Object.values(i)))) || !Number.isSafeInteger(s.profileVersion) || typeof s.grantsIssuedAt !== 'string' || Number.isNaN(instant(s.grantsIssuedAt)) || typeof s.profileRevoked !== 'boolean' || !strings(s.subjects)
       || !Array.isArray(s.credentials) || !s.credentials.every((c) => { const f = exactFields(c, ['ref', 'generation']); return f && typeof f.ref === 'string' && Number.isSafeInteger(f.generation); })) throw new IdentityRefusal('STATE_UNAVAILABLE');
     return deepFreeze(structuredClone(raw)) as RevocationState;
   }
@@ -292,9 +310,11 @@ export class ProfileAuthority {
   /** Revokes the credential now in the slot, and every earlier one. A later rotation fills the slot again. */
   revokeCredential(slot: Slot): void {
     const ref = this.#profile.credentialRefs[slot]?.ref;
-    const status = this.#status(slot);
-    if (ref === undefined || status === null) throw new IdentityRefusal('SLOT_NOT_CONFIGURED');
-    this.#revoke({ ...this.#state, credentials: [...this.#state.credentials.filter((c) => c.ref !== ref), { ref, generation: status.generation }] });
+    if (ref === undefined) throw new IdentityRefusal('SLOT_NOT_CONFIGURED');
+    // During an outage of the store, the last generation it reported is revoked.
+    try { this.#status(slot); } catch (e) { if (!(e instanceof IdentityRefusal)) throw e; }
+    const earlier = this.#state.credentials.find((c) => c.ref === ref)?.generation ?? 0;
+    this.#revoke({ ...this.#state, credentials: [...this.#state.credentials.filter((c) => c.ref !== ref), { ref, generation: Math.max(earlier, this.#seenGeneration.get(ref) ?? 0) }] });
   }
 
   /** Ends one session and everything issued to it. */
@@ -308,7 +328,8 @@ export class ProfileAuthority {
     try { this.#save(state); } finally {
       this.#sessions.clear();
       this.#references.clear();
-      if (this.#stateSaved) this.#newEpoch();
+      // Without the store there is no fingerprint yet. The next use makes one, or is refused.
+      if (this.#stateSaved) try { this.#newEpoch(); } catch (e) { if (!(e instanceof IdentityRefusal)) throw e; this.#fingerprint = ''; }
     }
   }
 
@@ -435,7 +456,7 @@ export class ProfileAuthority {
   #observe(target: Target, allowStale = false): Observation {
     const now = this.#now();
     if (isProject(target)) throw new IdentityRefusal('NO_PROVIDER_SCOPE');
-    const seen = this.#options.directory.lookup(target.ref);
+    const seen = this.#lookup(target);
     if (!seen) throw new IdentityRefusal('OWNERSHIP_UNKNOWN');
     if (target.parentAlias === null) {
       if (seen.id !== seen.accountId || seen.zoneId !== null) throw new IdentityRefusal('OWNERSHIP_MISMATCH');
@@ -445,9 +466,22 @@ export class ProfileAuthority {
       if (seen.accountId !== above.accountId) throw new IdentityRefusal('OWNERSHIP_MISMATCH');
       if (seen.zoneId !== (target.kind === 'zone' ? seen.id : above.zoneId)) throw new IdentityRefusal('OWNERSHIP_MISMATCH');
     }
+    // Two names for one thing, or one name whose thing was replaced: neither is what the profile assigned.
+    for (const other of this.#targets.values()) {
+      if (other.kind !== target.kind || other.alias === target.alias) continue;
+      const o = this.#lookup(other);
+      if (o && o.id === seen.id && o.accountId === seen.accountId && o.zoneId === seen.zoneId) throw new IdentityRefusal('OWNERSHIP_MISMATCH');
+    }
+    if ((this.#pinned.get(target.alias) ?? seen.id) !== seen.id) throw new IdentityRefusal('OWNERSHIP_MISMATCH');
     const age = now - seen.observedAt;
     if (!allowStale && !(age >= -this.#limits.clockSkewMs && age <= this.#limits.ownershipMaxAgeMs)) throw new IdentityRefusal('OWNERSHIP_STALE');
+    this.#pinned.set(target.alias, seen.id);
     return seen;
+  }
+
+  /** A directory that fails has observed nothing. Its error may hold anything, so it goes no further. */
+  #lookup(target: Target): Observation | null {
+    try { return this.#options.directory.lookup(target.ref); } catch { return null; }
   }
 
   // ---- References that die with the session -------------------------------
@@ -499,6 +533,7 @@ export class ProfileAuthority {
     if (ref === undefined) return null;
     let s: CredentialStatus;
     try { s = this.#options.credentials.status(ref); } catch { throw new IdentityRefusal('CREDENTIALS_UNAVAILABLE'); }
+    this.#seenGeneration.set(ref, Math.max(s.generation, this.#seenGeneration.get(ref) ?? 0));
     const revoked = this.#state.credentials.some((c) => c.ref === ref && s.generation <= c.generation);
     return revoked && s.state === 'active' ? { ...s, state: 'revoked' } : s;
   }
@@ -528,15 +563,24 @@ export class ProfileAuthority {
     const { tokenType, accountAlias } = this.#profile.credentialRefs[slot]!;
     const request = verifyRequest(tokenType, this.#observe(this.#targets.get(accountAlias)!).accountId);
     const epoch = this.#epoch;
+    const order = ++this.#checks;
     let health: TokenHealth;
     try {
       const secret = await this.#options.credentials.open(ref, status.generation);
       // Read inside the callback, so only the four safe fields leave it.
-      health = await secret.use(async (material) => readTokenHealth(await this.#options.verifier(request, material), status.generation, now));
-    } catch { throw new IdentityRefusal('TOKEN_HEALTH_UNAVAILABLE'); }
+      health = await secret.use(async (material) => {
+        // Opening may have taken a while. A credential that was revoked meanwhile is not sent.
+        this.#ready();
+        if (epoch !== this.#epoch) throw new IdentityRefusal('SESSION_STALE');
+        return readTokenHealth(await this.#options.verifier(request, material), status.generation, now);
+      });
+    } catch { if (this.#epoch !== epoch) throw new IdentityRefusal('SESSION_STALE'); throw new IdentityRefusal('TOKEN_HEALTH_UNAVAILABLE'); }
     this.#ready();
     if (epoch !== this.#epoch) throw new IdentityRefusal('SESSION_STALE');
-    this.#health.set(slot, health);
+    // Answers can overtake each other. The check that started last counts.
+    const newer = this.#health.get(slot);
+    if (newer && newer.order > order) return newer.state;
+    this.#health.set(slot, { ...health, order });
     return health.state;
   }
 
@@ -573,7 +617,7 @@ export class ProfileAuthority {
   #grantProblem(g: Grant, now: number): UnknownGrantReason | null {
     const status = this.#status(g.slot);
     if (!status || status.state === 'missing') return 'SLOT_NOT_CONFIGURED';
-    if (this.#slotState(g.slot, status, now) !== 'active') return 'CREDENTIAL_NOT_ACTIVE';
+    if (this.#slotState(g.slot, status, now) !== 'active' || ['inactive', 'expired'].includes(this.#health.get(g.slot)?.state ?? '')) return 'CREDENTIAL_NOT_ACTIVE';
     if (g.status !== 'verified') return 'NOT_ATTESTED';
     if (instant(g.expiresAt) <= now) return 'EXPIRED';
     if (!this.#options.support.some((s) => s.permissionGroup === g.permissionGroup && s.slots.includes(g.slot))) return 'PROVIDER_SUPPORT_UNCONFIRMED';
@@ -581,20 +625,23 @@ export class ProfileAuthority {
   }
 
   /** Lends a credential for one target, after every check that needs no provider call. */
-  async lease(session: TrustedSession, request: LeaseRequest): Promise<CredentialLease> {
+  async lease(session: TrustedSession, asked: LeaseRequest): Promise<CredentialLease> {
+    // A copy, so that nobody can change what is being asked for between the checks.
+    const request: LeaseRequest = Object.freeze({ slot: asked.slot, permissionGroup: asked.permissionGroup, ref: asked.ref });
     const check = (): { ref: string; status: CredentialStatus; expiresAt: number | null } => {
       const { now } = this.#live(session);
       const target = this.#target(session, request.ref);
       this.#observe(target);
+      // First, so that a caller without permission learns nothing about the slot.
+      if (!(this.#options.gate ?? READ_ONLY_GATE).permits(session, request)) throw new IdentityRefusal('GATE_DENIED');
       const { ref, status } = this.#usable(request.slot, now);
-      // A grant covers the account or zone it names. An account grant says nothing about the zones in it.
-      const scopeAlias = target.kind === 'account' || target.kind === 'zone' ? target.alias : target.parentAlias;
-      if (!this.#manifest.grants.some((g) => g.slot === request.slot && g.permissionGroup === request.permissionGroup && g.scopeAlias === scopeAlias && this.#grantProblem(g, now) === null)) throw new IdentityRefusal('GRANT_NOT_VERIFIED');
       const { state, expiresAt } = this.slotState(session, request.slot);
       if (state === 'expired') throw new IdentityRefusal('CREDENTIAL_EXPIRED');
       if (state === 'inactive') throw new IdentityRefusal('CREDENTIAL_INACTIVE');
+      // A grant covers the account or zone it names. An account grant says nothing about the zones in it.
+      const scopeAlias = target.kind === 'account' || target.kind === 'zone' ? target.alias : target.parentAlias;
+      if (!this.#manifest.grants.some((g) => g.slot === request.slot && g.permissionGroup === request.permissionGroup && g.scopeAlias === scopeAlias && this.#grantProblem(g, now) === null)) throw new IdentityRefusal('GRANT_NOT_VERIFIED');
       if (state !== 'active') throw new IdentityRefusal('TOKEN_HEALTH_STALE');
-      if (!(this.#options.gate ?? READ_ONLY_GATE).permits(session, request)) throw new IdentityRefusal('GATE_DENIED');
       return { ref, status, expiresAt };
     };
     const { ref, status, expiresAt } = check();
