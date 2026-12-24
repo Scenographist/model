@@ -94,7 +94,7 @@ test('a zone is ours, moved, missing or hidden, and each looks different to its 
     ['missing', provider([], []), 'absent', [], 2],
     ['hidden', ({ operation }) => (operation === 'inventory.read-zone/default' ? page([]) : failure('DENIED')), 'inaccessible', ['ownership-unconfirmed', 'provider-denied'], 2],
     ['refused', () => failure('DENIED'), 'inaccessible', ['provider-denied'], 2],
-    ['down', () => failure('UNAVAILABLE'), 'unavailable', ['provider-failed'], 2],
+    ['down', () => failure('UNAVAILABLE'), 'unavailable', ['provider-unavailable'], 2],
     ['listed without a holder', ({ operation }) => page(operation === 'inventory.read-zone/default' ? [{ id: ZONE }] : { id: ZONE }), 'unknown', ['malformed-item'], 2],
   ];
   for (const [what, answer, state, reasons, calls] of cases) {
@@ -185,8 +185,8 @@ test('a failed refresh keeps the last answer, marks it stale and asks again next
   w.ports.clock.advance(5 * 60_000 + 1);
   w.answer = () => failure('UNAVAILABLE');
   const old = await ask(inv, 'inventory.list', { kind: 'worker' });
-  assert.deepEqual([old.status, old.error, old.warnings, old.observedAt], ['partial', { code: 'PARTIAL', retryable: true }, ['provider-failed', 'stale'], '2026-01-01T00:00:00.000Z']);
-  assert.deepEqual(items(old).map((i) => [i.state, i.freshness, i.reasons]), [['undeclared', 'stale', ['provider-failed']]]);
+  assert.deepEqual([old.status, old.error, old.warnings, old.observedAt], ['partial', { code: 'PARTIAL', retryable: true }, ['provider-unavailable', 'stale'], '2026-01-01T00:00:00.000Z']);
+  assert.deepEqual(items(old).map((i) => [i.state, i.freshness, i.reasons]), [['undeclared', 'stale', ['provider-unavailable']]]);
   w.answer = provider(['api']);
   assert.equal((await ask(inv, 'inventory.list', { kind: 'worker' })).status, 'ok');
   assert.equal(w.attempts.length, 3);
