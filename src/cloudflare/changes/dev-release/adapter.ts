@@ -109,6 +109,29 @@ const goodSetting = (type: Binding['type'], v: JsonObject | string): boolean => 
   const s = v['simple'];
   return isPlainObject(s) && Object.keys(s).sort().join() === 'limit,period' && Object.values(s).every((n) => Number.isSafeInteger(n));
 };
+/** Bindings as the planner writes them, and a pointer for each that is not fully understood. */
+export function readBindings(raw: unknown, resources: WorkerEntry['resources']): { bindings: Binding[]; unknown: string[] } {
+  const unknown: string[] = [];
+  const bindings = array(raw).map((b): Binding => {
+    const o = object(b);
+    // A name outside the pattern could be any text, so it is not repeated.
+    const name = typeof o['name'] === 'string' && BINDING_NAME.test(o['name']) ? o['name'] : 'UNREADABLE';
+    const type = (Object.keys(PROVIDER_TYPE) as Binding['type'][]).find((t) => PROVIDER_TYPE[t][0] === o['type']);
+    if (!type) { unknown.push(`/bindings/${name}`); return { name, type: 'ai', ref: null }; }
+    const idField = PROVIDER_TYPE[type][1];
+    const expected = ['name', 'type', ...(idField ? [idField] : []), ...(EXPECTED[type] ?? [])];
+    if (name === 'UNREADABLE' || Object.keys(o).some((k) => !expected.includes(k))) unknown.push(`/bindings/${name}`);
+    let ref: string | null = null;
+    if (idField || type === 'secret') {
+      ref = resources.find((r) => r.type === type && r.id === (idField ? o[idField] : name))?.ref ?? null;
+      // Bound to something that the inventory does not know, perhaps in another environment.
+      if (ref === null) unknown.push(`/bindings/${name}/ref`);
+    } else if (type === 'var-digest') ref = settingRef(typeof o['text'] === 'string' ? o['text'] : '');
+    else if (type === 'ratelimit') ref = settingRef({ namespace_id: o['namespace_id'] ?? null, simple: o['simple'] ?? null });
+    return { name, type, ref };
+  });
+  return { bindings, unknown };
+}
 const ANNOTATION = /^artifact=([0-9a-f]{64})$/;
 
 /** The reads this adapter makes. #86 owns `worker.inspect`; its fragment does not have all of these yet. */
@@ -155,25 +178,7 @@ export class WorkerAdapter implements Provider, Observer {
     const resources = object(d['resources']);
     const runtime = object(resources['script_runtime']);
     const annotations = isPlainObject(d['annotations']) ? d['annotations'] : {};
-    const unknown: string[] = [];
-    const bindings = array(resources['bindings']).map((b): Binding => {
-      const o = object(b);
-      // A name outside the pattern could be any text, so it is not repeated.
-      const name = typeof o['name'] === 'string' && BINDING_NAME.test(o['name']) ? o['name'] : 'UNREADABLE';
-      const type = (Object.keys(PROVIDER_TYPE) as Binding['type'][]).find((t) => PROVIDER_TYPE[t][0] === o['type']);
-      if (!type) { unknown.push(`/bindings/${name}`); return { name, type: 'ai', ref: null }; }
-      const idField = PROVIDER_TYPE[type][1];
-      const expected = ['name', 'type', ...(idField ? [idField] : []), ...(EXPECTED[type] ?? [])];
-      if (name === 'UNREADABLE' || Object.keys(o).some((k) => !expected.includes(k))) unknown.push(`/bindings/${name}`);
-      let ref: string | null = null;
-      if (idField || type === 'secret') {
-        ref = e.resources.find((r) => r.type === type && r.id === (idField ? o[idField] : name))?.ref ?? null;
-        // Bound to something that the inventory does not know, perhaps in another environment.
-        if (ref === null) unknown.push(`/bindings/${name}/ref`);
-      } else if (type === 'var-digest') ref = settingRef(typeof o['text'] === 'string' ? o['text'] : '');
-      else if (type === 'ratelimit') ref = settingRef({ namespace_id: o['namespace_id'] ?? null, simple: o['simple'] ?? null });
-      return { name, type, ref };
-    });
+    const { bindings, unknown } = readBindings(resources['bindings'], e.resources);
     const digest = text(object(resources['script'])['etag']);
     // Who made this version: our own upload says so, and a build is known to the Builds API.
     let origin: Value | null = null;

@@ -15,7 +15,7 @@ export const contracts = (): Record<string, string> => ({
   'desired-state.schema.json': publish(DESIRED_SCHEMA),
   'manager-projection.schema.json': publish(PROJECTION_SCHEMA),
   'kinds.json': `${canonicalJson(Object.fromEntries(KIND_NAMES.map((k) => {
-    const { resource, floor, executors, immutable, effects, review, needsRecovery, settleMs, operations } = KINDS[k];
-    return [k, { resource, floor, executors, immutable, effects, review, needsRecovery, settleMs, operations }];
+    const { resource, floor, executors, immutable, effects, review, needsRecovery, settleMs, operations, released } = KINDS[k];
+    return [k, { resource, floor, executors, immutable, effects, review, needsRecovery, settleMs, operations, ...(Object.keys(released).length ? { released } : {}) }];
   })), 1)}\n`,
 });
