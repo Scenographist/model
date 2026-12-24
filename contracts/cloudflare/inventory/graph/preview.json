@@ -1,0 +1,169 @@
+{
+ "schema": "sceno.model.cf-graph-example/v1",
+ "note": "The preview environment of Scenographist. Names and bindings follow wrangler.toml and cloudflare-pages/wrangler.toml at the product pin. The Pages configuration names the production Worker for every environment, so the preview frontend depends on a Worker outside this scope. Every identity is made up. The expected edges were written by hand.",
+ "synthetic": true,
+ "resources": [
+  {
+   "alias": "api",
+   "kind": "worker",
+   "account": "main",
+   "providerId": "scenographist-preview"
+  },
+  {
+   "alias": "frontend",
+   "kind": "pages-project",
+   "account": "main",
+   "providerId": "scenographist"
+  },
+  {
+   "alias": "database",
+   "kind": "d1",
+   "account": "main",
+   "providerId": "00000000-0000-4000-8000-000000000001",
+   "declaredAs": "scenographist-preview"
+  },
+  {
+   "alias": "assets",
+   "kind": "r2",
+   "account": "main",
+   "providerId": "scenographist-preview-assets"
+  },
+  {
+   "alias": "generation",
+   "kind": "queue",
+   "account": "main",
+   "providerId": "00000000000000000000000000000031",
+   "declaredAs": "scenographist-preview-generation"
+  },
+  {
+   "alias": "generation-dlq",
+   "kind": "queue",
+   "account": "main",
+   "providerId": "00000000000000000000000000000032",
+   "declaredAs": "scenographist-preview-generation-dlq"
+  }
+ ],
+ "declaration": {
+  "revision": "0c3769060f444938eb1e9a7a3e7d8a85b444665f",
+  "nodes": [
+   {
+    "kind": "worker",
+    "name": "scenographist-preview",
+    "facts": {
+     "compatibilityDate": "2026-08-01"
+    }
+   },
+   {
+    "kind": "pages-project",
+    "name": "scenographist",
+    "facts": {}
+   },
+   {
+    "kind": "d1",
+    "name": "scenographist-preview",
+    "facts": {}
+   },
+   {
+    "kind": "r2",
+    "name": "scenographist-preview-assets",
+    "facts": {}
+   },
+   {
+    "kind": "queue",
+    "name": "scenographist-preview-generation",
+    "facts": {}
+   },
+   {
+    "kind": "queue",
+    "name": "scenographist-preview-generation-dlq",
+    "facts": {}
+   },
+   {
+    "kind": "worker",
+    "name": "scenographist-production",
+    "facts": {}
+   }
+  ],
+  "edges": [
+   {
+    "kind": "dependsOn",
+    "from": {
+     "kind": "pages-project",
+     "name": "scenographist"
+    },
+    "to": {
+     "kind": "worker",
+     "name": "scenographist-production"
+    },
+    "label": "SCENOGRAPHIST_API"
+   },
+   {
+    "kind": "binds",
+    "from": {
+     "kind": "worker",
+     "name": "scenographist-preview"
+    },
+    "to": {
+     "kind": "d1",
+     "name": "scenographist-preview"
+    },
+    "label": "DB"
+   },
+   {
+    "kind": "binds",
+    "from": {
+     "kind": "worker",
+     "name": "scenographist-preview"
+    },
+    "to": {
+     "kind": "r2",
+     "name": "scenographist-preview-assets"
+    },
+    "label": "BUCKET"
+   },
+   {
+    "kind": "produces",
+    "from": {
+     "kind": "worker",
+     "name": "scenographist-preview"
+    },
+    "to": {
+     "kind": "queue",
+     "name": "scenographist-preview-generation"
+    },
+    "label": "GENERATION_QUEUE"
+   },
+   {
+    "kind": "consumes",
+    "from": {
+     "kind": "worker",
+     "name": "scenographist-preview"
+    },
+    "to": {
+     "kind": "queue",
+     "name": "scenographist-preview-generation"
+    }
+   },
+   {
+    "kind": "dependsOn",
+    "from": {
+     "kind": "queue",
+     "name": "scenographist-preview-generation"
+    },
+    "to": {
+     "kind": "queue",
+     "name": "scenographist-preview-generation-dlq"
+    },
+    "label": "dead-letter"
+   }
+  ]
+ },
+ "expectedBeforeAnyRead": [
+  "api binds assets as BUCKET: unknown, single-source",
+  "api binds database as DB: unknown, single-source",
+  "api consumes generation: unknown, single-source",
+  "api produces generation as GENERATION_QUEUE: unknown, single-source",
+  "frontend dependsOn scenographist-production as SCENOGRAPHIST_API: unknown, single-source",
+  "generation dependsOn generation-dlq as dead-letter: unknown, single-source"
+ ]
+}
