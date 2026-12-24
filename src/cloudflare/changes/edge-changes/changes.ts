@@ -63,6 +63,8 @@ export interface EdgeWork extends PlannerContext, ApplyContext {
   /** Whether a secret store has this version, switched on. It never gives the value. */
   readonly vault: { has(secretRef: string, version: number): Promise<boolean> };
   readonly probe: DnsProbe;
+  /** Stores when a plan was first found applied, and gives that first time ever after. */
+  readonly landed: { first(planRef: string, at: string): Promise<string> };
   readonly locks: Locks;
 }
 
@@ -72,7 +74,7 @@ function findingsOf(ref: string, before: Value | null, after: Value, around: Edg
     case 'worker.route': return routeFindings(before, after, around.others, around.target);
     case 'zone.setting': return tlsFindings(before, after, around.other);
     case 'waf.rule': return wafFindings(ref, before, after, around.others, around.samples);
-    case 'access.policy': return accessFindings(ref, after, around.apps, around.visitors);
+    case 'access.policy': return accessFindings(ref, after, around.apps, around.visitors, before);
     case 'worker.settings': return before ? settingsFindings(before, after, around.live) : [];
     case 'worker.secret': return before ? secretFindings(before, after, around.live) : [];
   }
@@ -91,8 +93,11 @@ async function scopeOf(plan: ChangePlan, ctx: Pick<EdgeWork, 'directory'>): Prom
   return entry && own ? scopeProblem(entry, own.permission, own.scope) : 'SCOPE_ABSENT';
 }
 
-const undo = (kind: string, action: string, before: Value | null, after: Value): EdgeReview['recovery'] => {
+const undo = (ref: string, kind: string, action: string, before: Value | null, after: Value, around: EdgeContext): EdgeReview['recovery'] => {
   if (action === 'create' || !before) return { method: 'person', needs: ['REMOVED_BY_HAND'] };
+  // Some earlier states would be refused as a new plan, so nobody may count on one.
+  const stops = ['zone.setting', 'waf.rule', 'access.policy'].includes(kind) ? findingsOf(ref, after, before, around).filter((f) => f.level === 'stop').map((f) => f.code) : [];
+  if (stops.length) return { method: 'person', needs: [...new Set(stops)].sort() };
   if (kind === 'worker.settings' && lostForGood(before, after).length) return { method: 'person', needs: ['BINDING_SET_BY_HAND'] };
   const needs = { 'dns.record': ['OLD_TARGET_STILL_SERVES'], 'worker.secret': ['OLD_VERSION_KEPT', 'OLD_VALUE_STILL_VALID'], 'worker.settings': ['OLD_RESOURCES_KEPT'], 'access.policy': ['ANOTHER_WAY_IN'] }[kind] ?? [];
   return { method: 'new-plan', needs };
@@ -100,9 +105,12 @@ const undo = (kind: string, action: string, before: Value | null, after: Value):
 
 const SLACK_MS = 60_000;
 const applied = (e: Entry | null): e is Entry & { startedAt: string } => e !== null && e.startedAt !== null && (e.state === 'succeeded' || (e.state === 'reconciled' && e.code !== 'NOT_APPLIED'));
+/** From when the old answers run out. A change that was only found later may have landed just before that. */
+const visibleSince = async (e: Entry & { startedAt: string }, ctx: Pick<EdgeWork, 'landed' | 'clock'>): Promise<number> =>
+  parseTime(e.state === 'reconciled' ? await ctx.landed.first(e.planRef, iso(ctx.clock.now())) : e.startedAt);
 /** Seconds in which resolvers may still have an answer from before an earlier change. A shorter TTL now does not shorten that. */
-async function stillOld(targetRef: string, ctx: Pick<EdgeWork, 'ledger' | 'reviews' | 'clock'>): Promise<number> {
-  const ends = await Promise.all((await ctx.reviews.of(targetRef)).map(async (r) => { const e = await ctx.ledger.find(r.planRef); return applied(e) ? parseTime(e.startedAt) + r.lagSeconds * 1000 : 0; }));
+async function stillOld(targetRef: string, ctx: Pick<EdgeWork, 'ledger' | 'reviews' | 'clock' | 'landed'>): Promise<number> {
+  const ends = await Promise.all((await ctx.reviews.of(targetRef)).map(async (r) => { const e = await ctx.ledger.find(r.planRef); return applied(e) ? await visibleSince(e, ctx) + r.lagSeconds * 1000 : 0; }));
   return Math.max(0, Math.ceil((Math.max(0, ...ends) - ctx.clock.now()) / 1000));
 }
 
@@ -137,7 +145,7 @@ async function make(request: ChangeRequest, ctx: EdgeWork): Promise<{ plan: Chan
   const body = {
     schema: REVIEW_ID, evidence: 'simulated', planRef: plan.ref, planDigest: plan.digest, targetRef: request.targetRef, kind: request.kind, action: request.action, environment: plan.target.environment,
     scope: { permission: own?.permission ?? null, boundaryRef: (own?.scope === 'account' ? entry?.scopeRef : entry?.zone?.ref) ?? plan.scopeRef },
-    before, after, changes: plan.diff, findings, aroundDigest: digestJson(around), lagSeconds: request.kind === 'dns.record' ? Math.max(lagSeconds(before), await stillOld(request.targetRef, ctx)) : 0, recovery: undo(request.kind, request.action, before, after), expiresAt: plan.expiry,
+    before, after, changes: plan.diff, findings, aroundDigest: digestJson(around), lagSeconds: request.kind === 'dns.record' ? Math.max(around.kind === 'dns.record' ? lagSeconds(before, after, around) : 0, await stillOld(request.targetRef, ctx)) : 0, recovery: undo(request.targetRef, request.kind, request.action, before, after, around), expiresAt: plan.expiry,
   } as const;
   const digest = digestJson(body);
   const review: EdgeReview = { ...body, ref: refFor('review', digest), digest };
@@ -200,10 +208,10 @@ export interface Propagation { readonly status: 'settled' | 'pending' | 'overdue
  * Whether the world sees a DNS change that Cloudflare has made. Old answers are
  * normal until the old TTL has run out. It only looks, and never sends anything.
  */
-export async function propagation(plan: ChangePlan, ctx: Pick<EdgeWork, 'ledger' | 'reviews' | 'probe' | 'clock'>): Promise<Propagation> {
+export async function propagation(plan: ChangePlan, ctx: Pick<EdgeWork, 'ledger' | 'reviews' | 'probe' | 'clock' | 'landed'>): Promise<Propagation> {
   const [entry, review] = [await ctx.ledger.find(plan.ref), await ctx.reviews.get(plan.ref)];
   if (!applied(entry) || !sound(review, plan)) return { status: 'not-applied', until: null };
-  const until = parseTime(entry.startedAt) + review.lagSeconds * 1000 + SLACK_MS;
+  const until = await visibleSince(entry, ctx) + review.lagSeconds * 1000 + SLACK_MS;
   const seen = await ctx.probe.look({ targetRef: plan.target.ref, beforeDigest: plan.beforeDigest, afterDigest: plan.afterDigest }).catch((): Seen[] => []);
   if (seen.includes('other')) return { status: 'conflict', until: iso(until) };
   if (seen.length && seen.every((s) => s === 'after')) return { status: 'settled', until: null };
@@ -219,7 +227,12 @@ export async function compensation(plan: ChangePlan, ctx: Pick<EdgeWork, 'ledger
   if (!entry || !sound(review, plan)) throw new Refusal('NOTHING_TO_UNDO', 'this plan was never applied');
   if (OPEN_STATES.includes(entry.state)) throw new Refusal('OUTCOME_OPEN', 'nobody knows yet what this plan did; look at it first');
   if (!applied(entry)) throw new Refusal('NOTHING_TO_UNDO', 'this plan changed nothing');
-  if (review.recovery.method === 'person' || !review.before) throw new Refusal('PERSON_ONLY', 'something that was made is removed by a person');
+  if (review.recovery.method === 'person' || !review.before) throw new Refusal('PERSON_ONLY', `only a person can take this back: ${review.recovery.needs.join(', ')}`);
+  // Going back to before this plan would also undo, without a word, what came after it.
+  for (const r of await ctx.reviews.of(plan.target.ref)) {
+    const e = r.planRef === plan.ref ? null : await ctx.ledger.find(r.planRef);
+    if (e && (OPEN_STATES.includes(e.state) || (applied(e) && parseTime(e.startedAt) >= parseTime(entry.startedAt)))) throw new Refusal('NEWER_CHANGE', 'the target was changed again after this plan; start from the newest change');
+  }
   if (plan.target.kind === 'worker.secret' && !await ctx.vault.has(String(review.before['secretRef']), Number(review.before['secretVersion']))) throw new Refusal('SECRET_UNAVAILABLE', 'the earlier version is gone from the secret store');
   const back = (c: Change): Change => ({ path: c.path, change: c.change === 'add' ? 'remove' : c.change === 'remove' ? 'add' : 'replace', before: c.after, after: c.before });
   return { kind: plan.target.kind, state: 'present', value: review.before, removes: plan.diff.map(back).filter((c) => isLoss(plan.target.kind, c)).map((c) => c.path), recoveryRef: null };

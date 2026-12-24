@@ -52,7 +52,7 @@ test('a route says whose requests it takes', () => {
 test('a record collides with what Cloudflare would refuse or silently change', () => {
   const zone = 'lab.example';
   const v = (change: Value = {}): Value => ({ zoneRef: R('zone'), name: 'a.lab.example', type: 'A', content: '192.0.2.1', textRef: null, priority: null, proxied: true, ttlSeconds: 'auto', ...change });
-  const at = (type: string, change: Partial<RecordFact> = {}): RecordFact => ({ ref: R('other'), name: 'a.lab.example', type, content: 'x', proxied: true, ...change });
+  const at = (type: string, change: Partial<RecordFact> = {}): RecordFact => ({ ref: R('other'), name: 'a.lab.example', type, content: 'x', proxied: true, ttlSeconds: 300, ...change });
   const look = (after: Value, records: RecordFact[] = [], before: Value | null = null, routes: DnsContext['routes'] = []): string[] => codes(dnsFindings(before, after, { zone, records, routes }));
   assert.deepEqual(look(v()), ['DNS_ANSWER']);
   assert.deepEqual(look(v({ name: 'a.other.example' })), ['!NAME_OUTSIDE_ZONE']);
@@ -69,7 +69,7 @@ test('a record collides with what Cloudflare would refuse or silently change', (
   assert.deepEqual(look(v({ content: '192.0.2.2' }), [], v(), routes), ['SHARED_DOMAIN', 'TRAFFIC_MOVES']);
   assert.deepEqual(look(v({ type: 'AAAA', content: '2001:db8::1' }), [], v()), ['TRAFFIC_MOVES', 'TYPE_CHANGED']);
   assert.deepEqual(parentsIn('x.a.lab.example', zone), ['x.a.lab.example', 'a.lab.example']);
-  assert.deepEqual([lagSeconds(null), lagSeconds(v()), lagSeconds(v({ ttlSeconds: 3600 }))], [1800, 300, 3600]);
+  assert.deepEqual([lagSeconds(null, v(), { zone: 'lab.example', records: [], routes: [] }), lagSeconds(v(), v(), { zone: 'lab.example', records: [], routes: [] }), lagSeconds(v({ proxied: false, ttlSeconds: 3600 }), v(), { zone: 'lab.example', records: [], routes: [] })], [1800, 300, 3600]);
 });
 
 test('TLS says when it protects less and when it shuts someone out', () => {

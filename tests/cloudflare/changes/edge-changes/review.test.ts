@@ -103,7 +103,7 @@ test('a secret or setting that is replaced by something else is lost, and a pers
 
 test('a DNS change says everything it moves (8)', async () => {
   const v = (change: Value = {}): Value => ({ zoneRef: 'z', name: 'a.lab.example', type: 'A', content: '192.0.2.1', textRef: null, priority: null, proxied: true, ttlSeconds: 'auto', ...change });
-  const at = (type: string, change: Partial<RecordFact> = {}): RecordFact => ({ ref: 'other', name: 'a.lab.example', type, content: 'x', proxied: false, ...change });
+  const at = (type: string, change: Partial<RecordFact> = {}): RecordFact => ({ ref: 'other', name: 'a.lab.example', type, content: 'x', proxied: false, ttlSeconds: 300, ...change });
   const look = (before: Value | null, after: Value, records: RecordFact[] = [], pattern: string | null = null): string[] => codes(dnsFindings(before, after, { zone: 'lab.example', records, routes: pattern ? [{ ref: 'route', pattern, worker: 'one' }] : [] }));
   assert.deepEqual(look(v({ proxied: false }), v(), [], 'a.lab.example/*'), ['NOW_PROXIED']);
   assert.deepEqual(look(v(), v({ content: '192.0.2.2' })), ['TRAFFIC_MOVES']);
@@ -116,7 +116,7 @@ test('a DNS change says everything it moves (8)', async () => {
   assert.deepEqual(look(null, { ...alias, name: 'lab.example' }, [at('MX', { name: 'lab.example' })]), ['APEX_ALIAS']);
   assert.deepEqual(look(null, v({ proxied: false }), [at('A', { name: 'b.lab.example', content: '192.0.2.1', proxied: true })]), ['ORIGIN_EXPOSED']);
   assert.deepEqual(look(null, v(), [at('A', { name: 'b.lab.example', content: '192.0.2.1', proxied: true })]), ['DNS_ANSWER']);
-  assert.deepEqual(look(null, v({ type: 'TXT', content: null, textRef: 't', proxied: false }), [at('A', { name: '*.lab.example' })]), ['HIDES_WILDCARD']);
+  assert.deepEqual(look(null, v({ type: 'TXT', content: null, textRef: 't', proxied: false }), [at('A', { name: '*.lab.example' })]), ['HIDES_WILDCARD', 'STOPS_ANSWERING']);
   assert.deepEqual(look(null, v({ name: '*.lab.example' })), ['WILDCARD']);
   assert.deepEqual(wildcardsOver('x.a.lab.example', 'lab.example'), ['*.a.lab.example', '*.lab.example']);
   // And the adapter really asks for them.
@@ -170,7 +170,7 @@ test('a weaker rule is called weaker, and both kinds of sample are needed in ful
   const twin: RuleFact[] = [{ ref: 'twin', action: 'block', enabled: true, match: 'all', conditions: [c] }];
   for (const action of ['log', 'js_challenge', 'managed_challenge']) assert.deepEqual(look(v(), v({ action }), samples, twin), ['PROTECTION_WEAKER'], action);
   assert.deepEqual(look(v({ action: 'log' }), v(), samples, twin), ['FILTERS_REQUESTS']);
-  assert.deepEqual(look(v(), v({ conditions: [{ ...c, values: ['/admin/deep'] }] }), samples, twin), ['OTHER_REQUESTS']);
+  assert.deepEqual(look(v(), v({ conditions: [{ ...c, values: ['/admin/deep'] }] }), samples, twin), ['OTHER_REQUESTS', 'PROTECTION_WEAKER']);
   assert.deepEqual(look(v(), v({ match: 'any' }), samples, twin), ['OTHER_REQUESTS']);
   assert.deepEqual(look(v({ action: 'skip' }), v({ action: 'skip', conditions: [{ ...c, values: ['/y'] }] }), samples, twin), ['OTHER_REQUESTS', 'PROTECTION_WEAKER']);
   assert.deepEqual(look(v({ action: 'skip', enabled: false }), v({ action: 'skip', position: 2 }), samples, twin), ['ORDER_CHANGED', 'PROTECTION_WEAKER']);

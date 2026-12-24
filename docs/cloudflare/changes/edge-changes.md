@@ -56,11 +56,11 @@ A **stop** cannot be approved. A **review** effect has to be confirmed by name.
 
 | Change | Stops | Effects to confirm |
 | --- | --- | --- |
-| DNS | `NAME_OUTSIDE_ZONE`, `DELEGATED`, `CNAME_CONFLICT`, `MIXED_PROXY`, `DUPLICATE_RECORD` | `TRAFFIC_MOVES`, `SHARES_NAME`, `SHARED_DOMAIN`, `APEX_ALIAS`, `ORIGIN_EXPOSED`, `NOW_PROXIED`, `ROUTES_BYPASSED`, `HIDES_WILDCARD`, `WILDCARD`, `TYPE_CHANGED`, `DNS_ANSWER` |
+| DNS | `NAME_OUTSIDE_ZONE`, `DELEGATED`, `CNAME_CONFLICT`, `MIXED_PROXY`, `DUPLICATE_RECORD` | `TRAFFIC_MOVES`, `STOPS_ANSWERING`, `LOSES_PROXY`, `TTL_RAISED`, `SHARES_NAME`, `SHARED_DOMAIN`, `APEX_ALIAS`, `ORIGIN_EXPOSED`, `NOW_PROXIED`, `ROUTES_BYPASSED`, `HIDES_WILDCARD`, `WILDCARD`, `TYPE_CHANGED`, `DNS_ANSWER` |
 | Route | `ROUTE_DUPLICATE`, `ROUTES_UNREADABLE`, `WORKER_UNKNOWN`, `WORKER_OF_OTHER_ENVIRONMENT`, `UNOWNED_ROUTE`, `NEW_DOMAIN` | `SERVES_AT_ONCE`, `TAKES_REQUESTS`, `TAKES_FROM_ORIGIN`, `PARTLY_SHADOWED`, `OTHER_WORKER`, `WORKER_SWITCHED_OFF`, `OLD_PATTERN_FALLS_TO` |
-| TLS | `UNENCRYPTED_ORIGIN`, `NO_TLS_LEFT`, `SETTINGS_UNREADABLE` | `WHOLE_ZONE`, `PROTECTION_WEAKER`, `OLD_CLIENTS_REFUSED`, `ORIGIN_CERTIFICATE_REQUIRED` |
+| TLS | `UNENCRYPTED_ORIGIN`, `NO_TLS_LEFT`, `SETTINGS_UNREADABLE` | `WHOLE_ZONE`, `PROTECTION_WEAKER`, `OLD_CLIENTS_REFUSED`, `ORIGIN_CERTIFICATE_REQUIRED`, `ORIGIN_HTTPS_REQUIRED` |
 | WAF | `RULESET_UNREADABLE`, `SAMPLES_MISSING`, `POSITION_BEYOND_END`, `BLOCKS_NEEDED_TRAFFIC` | `PROTECTION_WEAKER`, `OTHER_REQUESTS`, `ORDER_CHANGED`, `RULE_SWITCHED_OFF`, `FILTERS_REQUESTS` |
-| Access | `POLICIES_UNREADABLE`, `UNOWNED_APP`, `VISITORS_MISSING`, `SELECTOR_MISFIT`, `LAST_ADMIN`, `ADMIN_OPEN_TO_ALL` | `ACCESS_BROADENED`, `LOSES_ACCESS`, `SHARED_POLICY`, `ACCESS_RULE` |
+| Access | `POLICIES_UNREADABLE`, `UNOWNED_APP`, `VISITORS_MISSING`, `SELECTOR_MISFIT`, `LAST_ADMIN`, `ADMIN_OPEN_TO_ALL` | `ACCESS_BROADENED`, `LOSES_ACCESS`, `SHARED_POLICY`, `SESSION_LONGER`, `ACCESS_RULE` |
 | Worker | `SPLIT_TRAFFIC`, `STAGED_VERSION`, `BINDING_RENAMED`, `LOGGING_UNREADABLE`, `SECRET_UNAVAILABLE` | `SERVES_AT_ONCE`, `BINDING_REMOVED`, `DATA_LEFT_BEHIND`, `CALLS_ANOTHER_WORKER`, `OLDER_RUNTIME`, `NEWER_RUNTIME`, `RUNTIME_FLAGS_CHANGED`, `LOGS_SWITCHED_OFF`, `OTHER_SECRET`, `OLDER_SECRET` |
 
 WAF and Access changes are tried out on made-up requests and visitors that the
@@ -110,7 +110,10 @@ read or sent either.
 ## Review and rollback for each change
 
 Nothing is taken back by itself. `compensation` gives the earlier state for a new
-plan, with a new review and approval. It refuses while the outcome is open.
+plan, with a new review and approval. It refuses while the outcome is open, and
+when the same target was changed again after that plan (`NEWER_CHANGE`). When the
+earlier state would itself be refused, such as an unencrypted origin, the review
+says `person` from the start.
 
 | Change | Look at before approving | To take it back |
 | --- | --- | --- |
@@ -133,11 +136,13 @@ It never sends anything again.
 | --- | --- | --- |
 | `pending`, `dns-propagating` | Cloudflare has it. Old answers are still normal | Call again |
 | `ok` | Every probe gives the new answer | Nothing |
-| `unknown`, `dns-overdue` | Old answers after TTL plus a minute, or no probe answers | A person looks at the zone |
+| `unknown`, `dns-overdue` | Old answers after `lagSeconds` plus a minute, counted from when the change was first found, or no probe answers | A person looks at the zone |
 | `unknown`, `dns-conflict` | Some probe gives a third answer | A person looks. Do not change it again |
 
 ## Limits
 
+- Plain settings are shown as salted handles. `settingSalt` has to stay private,
+  because a short setting could be guessed by anyone who has it.
 - Prerequisites #86 and #90 are interfaces here. The names of the read operations
   are proposals, and all stores are in memory.
 - Route patterns, WAF expressions and Access rules cover the forms that the

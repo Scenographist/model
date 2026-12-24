@@ -79,7 +79,7 @@ export function routeFindings(before: Value | null, after: Value, others: readon
 }
 
 // --- DNS ---
-export interface RecordFact { readonly ref: string | null; readonly name: string; readonly type: string; readonly content: string | null; readonly proxied: boolean }
+export interface RecordFact { readonly ref: string | null; readonly name: string; readonly type: string; readonly content: string | null; readonly proxied: boolean; readonly ttlSeconds: number }
 /** `records` has those of the name, of its parents, of the wildcards above it, and those with the same content anywhere in the zone. */
 export interface DnsContext { readonly zone: string; readonly records: readonly RecordFact[]; readonly routes: readonly RouteFact[] }
 const ADDRESS: ReadonlySet<string> = new Set(['A', 'AAAA', 'CNAME']);
@@ -129,16 +129,26 @@ export function dnsFindings(before: Value | null, after: Value, ctx: DnsContext)
     // Any record at a name switches the wildcard off for it, whatever its type.
     const wild = ctx.records.filter((r) => wildcardsOver(name, ctx.zone).includes(r.name));
     if (wild.length) out.push(review('HIDES_WILDCARD', wild.map((r) => r.ref)));
+    const covered = wild.filter((r) => r.proxied);
+    // Until now the wildcard sent this name through the proxy, with its routes and its protection.
+    if (covered.length && address && after['proxied'] === false) out.push(review('LOSES_PROXY', covered.map((r) => r.ref)), ...(hosts.length ? [review('ROUTES_BYPASSED', at)] : []));
+    if (wild.some((r) => ADDRESS.has(r.type)) && !address) out.push(review('STOPS_ANSWERING', at));
   }
   if (name.startsWith('*.')) out.push(review('WILDCARD'));
   if (before && before['type'] !== type) out.push(review('TYPE_CHANGED'));
+  // The name had an address, and now it has none. Its routes and visitors get nothing any more.
+  if (before && ADDRESS.has(String(before['type'])) && !address && !same.some((r) => ADDRESS.has(r.type))) out.push(review('STOPS_ANSWERING', at));
+  if (before && ttl(after) > ttl(before)) out.push(review('TTL_RAISED'));
   return out.length ? out : [review('DNS_ANSWER')];
 }
-/** How long resolvers may still give the old answer. A proxied record always has 300 seconds. */
-export function lagSeconds(before: Value | null): number {
-  // Nothing was there, and resolvers remember that too.
-  if (!before) return 1_800;
-  return before['ttlSeconds'] === 'auto' ? 300 : Number(before['ttlSeconds']);
+const ttl = (v: Value): number => (v['ttlSeconds'] === 'auto' || v['proxied'] === true ? 300 : Number(v['ttlSeconds']));
+/** How long resolvers may still give the old answer: from the record, from others of its name and type, or from a wildcard. */
+export function lagSeconds(before: Value | null, after: Value, ctx: DnsContext): number {
+  const name = String(after['name']).toLowerCase();
+  const same = ctx.records.filter((r) => r.name === name);
+  const old = [...same.filter((r) => r.type === after['type'] || r.type === before?.['type']), ...(before || same.length ? [] : ctx.records.filter((r) => wildcardsOver(name, ctx.zone).includes(r.name)))];
+  // Without a record there was no answer, and resolvers remember that too.
+  return Math.max(before ? ttl(before) : 1_800, ...old.map((r) => r.ttlSeconds));
 }
 
 // --- TLS ---
@@ -157,6 +167,8 @@ export function tlsFindings(before: Value | null, after: Value, other: string | 
   if (setting === 'ssl' && is < 2) out.push(stop('UNENCRYPTED_ORIGIN'));
   // From here on Cloudflare refuses an origin whose certificate is self-signed, expired or for another name.
   if (setting === 'ssl' && value === 'strict' && was !== is) out.push(review('ORIGIN_CERTIFICATE_REQUIRED'));
+  // An origin that only speaks HTTP is down from here on.
+  if (setting === 'ssl' && is >= 2 && was < 2) out.push(review('ORIGIN_HTTPS_REQUIRED'));
   if (is < was) out.push(review('PROTECTION_WEAKER'));
   if (is > was && setting === 'min_tls_version') out.push(review('OLD_CLIENTS_REFUSED'));
   return out;
@@ -220,6 +232,17 @@ export function decide(rules: readonly RuleFact[], request: Readonly<Record<stri
   }
   return 'pass';
 }
+/** Whether every request that fits `a` surely fits `b`. When nobody can tell, it says no. */
+const implies = (a: Condition, b: Condition): boolean => a.field === b.field && a.operator === b.operator && (
+  a.operator === 'ge' ? Number(a.values[0]) >= Number(b.values[0])
+    : a.operator === 'not_in' ? b.values.every((v) => a.values.includes(v))
+      : a.values.every((v) => b.values.includes(v) || (a.operator === 'prefix' && b.values.some((x) => v.startsWith(x)))));
+/** Whether `wide` surely catches every request that `narrow` catches. */
+const catchesAll = (wide: RuleFact, narrow: RuleFact): boolean => {
+  const fitsWide = (n: Condition): boolean => (wide.match === 'any' ? wide.conditions.some((w) => implies(n, w)) : wide.conditions.every((w) => implies(n, w)));
+  if (narrow.match === 'any') return narrow.conditions.every(fitsWide);
+  return wide.match === 'any' ? narrow.conditions.some(fitsWide) : wide.conditions.every((w) => narrow.conditions.some((n) => implies(n, w)));
+};
 const rule = (ref: string, v: Value): RuleFact => ({ ref, action: String(v['action']), enabled: v['enabled'] === true, match: String(v['match']), conditions: v['conditions'] as readonly Condition[] });
 /** `others` is the whole ruleset in order without this rule, or null when a rule in it cannot be read. */
 export function wafFindings(ref: string, before: Value | null, after: Value, others: readonly RuleFact[] | null, samples: readonly Sample[]): Finding[] {
@@ -239,7 +262,8 @@ export function wafFindings(ref: string, before: Value | null, after: Value, oth
   const other = before !== null && digestJson([before['match'], before['conditions']]) !== digestJson([after['match'], after['conditions']]);
   const [a, b] = [before ? STRENGTH[String(before['action'])] ?? 0 : 1, STRENGTH[String(after['action'])] ?? 0];
   // The samples are only examples. A weaker action, or an exception that is wider or switched on, is one whatever they show.
-  const loose = (before !== null && b < a) || (after['action'] === 'skip' && after['enabled'] === true && (other || before?.['enabled'] !== true));
+  const less = before !== null && before['enabled'] === true && a >= 2 && !catchesAll(rule(ref, after), rule(ref, before));
+  const loose = (before !== null && b < a) || less || (after['action'] === 'skip' && after['enabled'] === true && (other || before?.['enabled'] !== true));
   if (open.length || loose) out.push(review('PROTECTION_WEAKER', open.map((s) => s.ref)));
   if (other) out.push(review('OTHER_REQUESTS'));
   if (before && before['position'] !== after['position']) out.push(review('ORDER_CHANGED'));
@@ -275,7 +299,7 @@ export function enters(app: readonly PolicyFact[], v: Visitor): boolean {
   return own.find((p) => ['allow', 'deny'].includes(p.decision) && applies(p))?.decision === 'allow';
 }
 const policy = (ref: string, v: Value): PolicyFact => ({ ref, decision: String(v['decision']), include: v['include'] as readonly Selector[], exclude: (v['exclude'] ?? []) as readonly Selector[], require: (v['require'] ?? []) as readonly Selector[] });
-export function accessFindings(ref: string, after: Value, apps: readonly AppFact[], visitors: readonly Visitor[]): Finding[] {
+export function accessFindings(ref: string, after: Value, apps: readonly AppFact[], visitors: readonly Visitor[], before: Value | null = null): Finding[] {
   if (apps.some((a) => a.policies === null)) return [stop('POLICIES_UNREADABLE')];
   if (apps.some((a) => a.ref === null)) return [stop('UNOWNED_APP')];
   if (!visitors.some((v) => v.admin) || !visitors.some((v) => !v.admin && !v.service && !v.holds.length)) return [stop('VISITORS_MISSING')];
@@ -299,6 +323,8 @@ export function accessFindings(ref: string, after: Value, apps: readonly AppFact
   if (out2.size) out.push(stop('LAST_ADMIN', [...out2]));
   if (gain.size || (now && wider(now, next))) out.push(review('ACCESS_BROADENED', [...gain]));
   if (lose.size) out.push(review('LOSES_ACCESS', [...lose]));
+  // Someone who was let in once stays in for that long, also after the policy has changed.
+  if (before && Number(after['sessionMinutes']) > Number(before['sessionMinutes'])) out.push(review('SESSION_LONGER'));
   if (apps.length > 1) out.push(review('SHARED_POLICY', apps.map((a) => a.ref)));
   // Nothing changes for the visitors we know. Someone still has to look at it.
   return out.length ? out : [review('ACCESS_RULE')];

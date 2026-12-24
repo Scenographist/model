@@ -57,6 +57,11 @@ export interface EdgePorts extends WirePorts {
   readonly directory: EdgeDirectory;
   readonly texts: Texts;
   readonly secrets: SecretRecords;
+  /**
+   * Mixed into the handle of every plain setting. It has to stay private to this deployment:
+   * without it, whoever sees a handle could guess a short setting. At least 16 characters.
+   */
+  readonly settingSalt: string;
   /** Without it nothing is written. A real transport must never set this. */
   readonly execution?: 'simulator';
 }
@@ -167,9 +172,9 @@ export class EdgeAdapter implements Provider, Observer {
     return out;
   }
   async #policyFact(e: EdgeEntry, r: JsonObject): Promise<PolicyFact | null> {
-    const [include, exclude, require] = [await this.#selectors(e, r['include']), await this.#selectors(e, r['exclude']), await this.#selectors(e, r['require'])];
-    if (!include || !exclude || !require || !['allow', 'deny', 'non_identity', 'bypass'].includes(String(r['decision']))) return null;
-    return { ref: await this.#p.directory.known('access.policy', e.scopeRef, asText(r['id'])), decision: String(r['decision']), include, exclude, require };
+    const [include, exclude, needed] = [await this.#selectors(e, r['include']), await this.#selectors(e, r['exclude']), await this.#selectors(e, r['require'])];
+    if (!include || !exclude || !needed || !['allow', 'deny', 'non_identity', 'bypass'].includes(String(r['decision']))) return null;
+    return { ref: await this.#p.directory.known('access.policy', e.scopeRef, asText(r['id'])), decision: String(r['decision']), include, exclude, require: needed };
   }
   /** The apps that use this policy, each with all of its policies in order. */
   async #apps(e: EdgeEntry): Promise<AppFact[]> {
@@ -260,6 +265,10 @@ export class EdgeAdapter implements Provider, Observer {
       }
     }
   }
+  #setting(value: unknown): string {
+    if (this.#p.settingSalt.length < 16) throw new Error('no salt for settings');
+    return refFor('setting', { salt: this.#p.settingSalt, value });
+  }
   async #binding(e: EdgeEntry, o: JsonObject, unknown: string[]): Promise<JsonObject> {
     const name = typeof o['name'] === 'string' && /^[A-Z][A-Z0-9_]{0,63}$/.test(o['name']) ? o['name'] : 'UNREADABLE';
     const type = (Object.keys(BINDING_TYPES) as Binding['type'][]).find((t) => BINDING_TYPES[t][0] === o['type']);
@@ -270,8 +279,8 @@ export class EdgeAdapter implements Provider, Observer {
     let ref: string | null = null;
     if (field) ref = await this.#p.directory.known(KIND_OF[type] as Kind, e.scopeRef, asText(o[field]));
     else if (type === 'secret') ref = await this.#p.directory.known('secret', e.script ?? '', name);
-    else if (type === 'var-digest') ref = refFor('setting', String(o['text'] ?? ''));
-    else if (type === 'ratelimit') ref = refFor('setting', { namespace_id: o['namespace_id'] ?? null, simple: o['simple'] ?? null });
+    else if (type === 'var-digest') ref = this.#setting(String(o['text'] ?? ''));
+    else if (type === 'ratelimit') ref = this.#setting({ namespace_id: o['namespace_id'] ?? null, simple: o['simple'] ?? null });
     if (ref === null && (field || type === 'secret')) unknown.push(`/bindings/${name}/ref`);
     return { name, type, ref };
   }
@@ -305,7 +314,7 @@ export class EdgeAdapter implements Provider, Observer {
         return {
           kind: e.kind, zone: zone.name, routes: (await this.#routes(e)).map(({ id: _id, ...r }) => r),
           // The content of other TXT records stays out: it can be a token.
-          records: await Promise.all(records.map(async (r) => ({ ref: await known.known('dns.record', zone.ref, asText(r['id'])), name: asText(r['name']).toLowerCase(), type: String(r['type']), content: r['type'] === 'TXT' ? null : asText(r['content']).toLowerCase(), proxied: r['proxied'] === true }))),
+          records: await Promise.all(records.map(async (r) => ({ ref: await known.known('dns.record', zone.ref, asText(r['id'])), name: asText(r['name']).toLowerCase(), type: String(r['type']), content: r['type'] === 'TXT' ? null : asText(r['content']).toLowerCase(), proxied: r['proxied'] === true, ttlSeconds: r['ttl'] === 1 || r['proxied'] === true ? 300 : Number(r['ttl']) }))),
         };
       }
       case 'worker.route': {

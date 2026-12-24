@@ -172,6 +172,7 @@ export class EdgeWorld {
   readonly vault = new Set([`${REFS.stored}@2`, `${REFS.stored}@3`, `${REFS.stored}@4`, `${REFS.otherStored}@1`]);
   readonly workers = new Map<string, { ref: string; environment: 'development' | 'preview' | 'production' }>([['dev-lab', { ref: 'ref_worker-lab-api-0001', environment: 'development' }], ['dev-lab-pages', { ref: 'ref_worker-lab-page-001', environment: 'development' }], ['live', { ref: 'ref_worker-live-000001', environment: 'production' }]]);
   readonly reviews = new Map<string, EdgeReview>();
+  readonly landed = new Map<string, string>();
   readonly confirmations = new Map<string, Confirmation>();
   readonly locks = new MemoryLocks();
   visitors: Visitor[] = [
@@ -190,7 +191,7 @@ export class EdgeWorld {
   readonly adapter: EdgeAdapter;
   readonly ctx: EdgeWork;
 
-  constructor() {
+  constructor(settingSalt = 'synthetic-salt-of-this-test') {
     const zone = { ref: REFS.zone, id: ZONE_ID, name: 'lab.example' };
     const { lab } = this;
     const add = (ref: string, kind: EdgeKind, alias: string, id: string | null, permission: string, more: Partial<EdgeEntry> = {}): void => {
@@ -234,7 +235,7 @@ export class EdgeWorld {
     const w = this.world;
     for (const [ref, kind, alias, value] of [[REFS.db, 'd1.database', 'dev-lab-db', { name: 'dev-lab-db' }], [REFS.otherDb, 'd1.database', 'dev-lab-db-2', { name: 'dev-lab-db-2' }], [REFS.bucket, 'r2.bucket', 'dev-lab-files', { name: 'dev-lab-files' }]] as const) w.cloud.put({ ref, kind, alias, value });
     this.ports = {
-      clock: this.clock, transport: lab, requestId: '00000000-0000-4000-8000-000000000001', execution: 'simulator',
+      clock: this.clock, transport: lab, requestId: '00000000-0000-4000-8000-000000000001', settingSalt, execution: 'simulator',
       credentials: { resolve: (ref) => (ref === 'ref_credential-edge-0001' ? { ref, secret: CREDENTIAL } : null) },
       directory: {
         find: async (ref) => this.entries.get(ref) ?? null, known: async (kind, boundary, id) => this.names.get(`${kind}|${boundary}|${id}`) ?? null,
@@ -251,6 +252,7 @@ export class EdgeWorld {
       ownership: { claims: (ref) => this.#owned(ref) }, observer: { read }, provider: this.adapter, adapter: this.adapter, directory: this.ports.directory, snapshots: w.snapshots, locks: this.locks,
       reviews: { put: async (r) => { this.reviews.set(r.planRef, structuredClone(r)); }, get: async (ref) => this.reviews.get(ref) ?? null, of: async (ref) => [...this.reviews.values()].filter((r) => r.targetRef === ref) }, confirmations: { get: async (ref) => this.confirmations.get(ref) ?? null },
       vault: { has: async (ref, version) => this.vault.has(`${ref}@${version}`) },
+      landed: { first: async (ref, at) => { if (!this.landed.has(ref)) this.landed.set(ref, at); return this.landed.get(ref) ?? at; } },
       probe: { look: async () => this.seen ?? (this.clock.now() >= this.#changedAt + this.lagMs ? ['after', 'after'] : ['before', 'after']) },
     };
   }
