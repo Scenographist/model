@@ -3,7 +3,7 @@
 import { sha256 } from '../../../core/digest.ts';
 import { isPlainObject, type JsonObject } from '../../../core/json-schema.ts';
 import { Refusal } from '../../../core/refusal.ts';
-import { operationId, type OperationSpec, type ScopeValue } from '../catalog/index.ts';
+import { operationId, type OperationSpec, type ScopeValue } from '../catalog/runtime.ts';
 import type { ResolvedScope, WireJson, WireRequest } from './ports.ts';
 
 const PLAIN = /^[A-Za-z0-9][A-Za-z0-9._~:-]{0,199}$/;

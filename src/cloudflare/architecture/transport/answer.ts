@@ -2,7 +2,7 @@
 // text leaves this file except through the projection.
 import { digestJson } from '../../../core/digest.ts';
 import { canonicalJson, isDenseArray, isPlainObject, type JsonObject } from '../../../core/json-schema.ts';
-import type { OperationSpec } from '../catalog/index.ts';
+import type { OperationSpec } from '../catalog/runtime.ts';
 import type { WireResponse } from './ports.ts';
 
 export type Kind = 'ok' | 'denied' | 'refused' | 'throttled' | 'unavailable' | 'malformed' | 'too-large' | 'redirected';
