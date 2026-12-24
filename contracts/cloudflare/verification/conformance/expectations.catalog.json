@@ -7821,6 +7821,104 @@
     "PUT /accounts/{account}/queues/{queue}/consumers/{consumer}"
    ],
    "data": null
+  },
+  "posture.assess/default": {
+   "why": "#95: no provider call. The answer is not worked out yet, since the call needs a captured snapshot and a reviewed baseline, which this suite does not set up",
+   "target": {
+    "kind": "project",
+    "id": "{project}"
+   },
+   "wrongTarget": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "input": {},
+   "calls": [],
+   "data": null
+  },
+  "posture.compare/default": {
+   "why": "#95: no provider call. The answer is not worked out yet, since the call needs two assessments, which this suite does not set up",
+   "target": {
+    "kind": "project",
+    "id": "{project}"
+   },
+   "wrongTarget": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "input": {},
+   "calls": [],
+   "data": null
+  },
+  "job.get/default": {
+   "why": "#100: no provider call. The answer is not worked out yet, since the call needs a job, which this suite does not set up",
+   "target": {
+    "kind": "project",
+    "id": "{project}"
+   },
+   "wrongTarget": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "input": {},
+   "calls": [],
+   "data": null
+  },
+  "job.cancel/default": {
+   "why": "#100: no provider call. The answer is not worked out yet, since the call needs a job, which this suite does not set up",
+   "target": {
+    "kind": "project",
+    "id": "{project}"
+   },
+   "wrongTarget": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "input": {},
+   "calls": [],
+   "data": null
+  },
+  "usage.inspect/usage": {
+   "why": "#93: no provider call. The answer is not worked out yet, since the call needs the facts of a billing period, which this suite does not set up",
+   "target": {
+    "kind": "project",
+    "id": "{project}"
+   },
+   "wrongTarget": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "input": {},
+   "calls": [],
+   "data": null
+  },
+  "usage.inspect/anomaly": {
+   "why": "#93: no provider call. The answer is not worked out yet, since the call needs the facts of a billing period, which this suite does not set up",
+   "target": {
+    "kind": "project",
+    "id": "{project}"
+   },
+   "wrongTarget": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "input": {},
+   "calls": [],
+   "data": null
+  },
+  "health.inspect/default": {
+   "why": "#92: no provider call. The answer is not worked out yet, since the call needs the facts of an incident, which this suite does not set up",
+   "target": {
+    "kind": "project",
+    "id": "{project}"
+   },
+   "wrongTarget": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "input": {},
+   "calls": [],
+   "data": null
   }
  },
  "internal": {

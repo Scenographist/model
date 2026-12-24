@@ -69,10 +69,14 @@ Outcomes are `tested`, `blocked`, `skipped` (does not apply) and `failed`. The v
 
 ## Observed
 
+Blocked is not passed. In run 6 those are 36 for each profile: the planner's 12 variants, 3 release writes, 8 state changes, 2 posture tools, and permissions whose source is only a proposal.
+
 | Run | Result |
 |---|---|
 | Reference broker, 9 operations, 6 profiles | 621 tested, 0 failed, 9 blocked, 188 not applicable, about 3 seconds |
-| Reading tools of integration run 3 (graph 7df838f, transport 834b8f0 and 21 more), 6 profiles | 3338 tested, 474 failed: 79 for each profile, from the causes in `known-failures.json`. 18 operations blocked, 2797 not applicable |
+| Reading tools of integration run 3, stand-in | 3338 tested, 474 failed, 18 blocked. All causes were reported to their owners |
+| Run 5 | Stand-in: 4696 tested, 84 failed, 204 blocked. Identity: 4684 tested, 96 failed, 204 blocked |
+| Run 6, 25 branches (policy da1a4f2, audit 10c70e6, controls 99eb494, graph 69ecc32 and 21 more) | Stand-in and identity: 4792 tested each, 0 failed, 216 blocked, 3134 not applicable |
 | The same with one defect, for 29 defects | The suite fails each time, on the check named in the test |
 
 A success: `worker.inspect/settings` sends one call and shows five bindings as handles, without the text binding.

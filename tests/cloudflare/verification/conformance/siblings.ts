@@ -14,6 +14,11 @@ import type { Resource, Simulator } from '../../../../src/cloudflare/verificatio
 import { loadErrorMap, loadExpectations, operationOf, runConformance, type Broker, type BrokerFactory, type Envelope, type Report, type Spec, type Who } from '../../../../src/cloudflare/verification/conformance/index.ts';
 
 const root = new URL('../../../../src/cloudflare/', import.meta.url), AT = { catalog: 'architecture/catalog/index.ts', graph: 'inventory/graph/index.ts', map: 'inventory/worker-map/index.ts', transport: 'architecture/transport/index.ts' }, MORE = { state: 'inventory/state-map/index.ts', capabilities: 'inventory/optional-services/index.ts', metrics: 'signals/analytics/index.ts', controls: 'posture/controls/index.ts' };
+/** What cannot be asked yet, and why. */
+const BLOCKED: readonly (readonly [RegExp, string])[] = [
+  [/^change\./, 'no broker offers the planner of #89 yet'], [/^worker\.(build|deploy)\//, 'no broker offers the release of #96 yet'], [/^state\.(create|configure)\//, 'no broker offers the changes of #97 yet'],
+  [/^posture\./, 'the suite does not capture a snapshot or set up a baseline for #95 yet'], [/^job\./, 'the suite does not start a job of #100 yet'], [/^(usage|health)\.inspect\//, 'the suite does not set up facts for #92 and #93 yet'],
+];
 /** Names of the profile's form. */
 const aliasOf = (name: unknown): string => String(name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 const HOUR = 3_600_000, WHO = ['identity/policy/synthetic.ts', 'identity/audit/index.ts'];
@@ -67,7 +72,7 @@ class Composed implements Broker {
   #maps = new WeakMap<Session, ReadonlyMap<string, string>>();
   readonly #sim: Simulator; readonly #cat: any; readonly #catalog: any; readonly #graph: any; readonly #map: any; readonly #more: Readonly<Partial<Record<Part, any>>>;
   constructor(sim: Simulator, cat: any, catalog: any, graph: any, map: any, more: Readonly<Partial<Record<Part, any>>>) { this.#sim = sim; this.#cat = cat; this.#catalog = catalog; this.#graph = graph; this.#map = map; this.#more = more; this.#templates = { ...Object.fromEntries(Object.entries(more.state?.TEMPLATES ?? {}).map(([k, v]: [string, any]) => [k, v.text ?? JSON.stringify(v.body)])), ...Object.fromEntries((more.metrics?.allDocuments() ?? []).map((d: { id: string; text: string }) => [d.id, d.text])) }; }
-  blocked(operation: string): string | null { return operation.startsWith('change.') ? 'no broker offers the planner of #89 yet' : /^worker\.(build|deploy)\//.test(operation) ? 'no broker offers the release of #96 yet' : /^state\.(create|configure)\//.test(operation) ? 'no broker offers the changes of #97 yet' : null; }
+  blocked(operation: string): string | null { return BLOCKED.find(([p]) => p.test(operation))?.[1] ?? null; }
 
   /** The assignment is what an operator would write down: this environment's own resources, and nothing else. */
   open(who: Who): Session {
