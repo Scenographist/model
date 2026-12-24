@@ -140,6 +140,9 @@ export class PolicyEngine {
     this.#operations = new Map(options.catalog.operations.map((o) => [operationId(o), o]));
   }
 
+  /** Is this the name of an operation, rather than some text of the caller? */
+  registered(operation: string): boolean { return this.#operations.has(operation); }
+
   /** The operations this session could ask for on some target. It applies the very checks a call does. */
   discover(session: TrustedSession): readonly string[] {
     return [...this.#operations.values()].filter((spec) => spec.scope.targets.some((kind) => {

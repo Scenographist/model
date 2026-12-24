@@ -96,6 +96,7 @@ test('dependencies count through every level', () => {
 test('a helper that is not a tool cannot be called or discovered', () => {
   const p = new SyntheticPolicy('alpha');
   const s = p.session();
+  assert.deepEqual(['test.read/helper', 'constructor', CANARY].map((o) => p.engine.registered(o)), [true, false, false]);
   assert.equal(verdict(p.engine.authorize(s, { operation: 'test.read/helper', target: p.target(s, 'api') })), 'UNKNOWN_OPERATION');
   assert.ok(!p.engine.discover(s).includes('test.read/helper') && p.engine.discover(s).includes('test.read/inventory'));
 });
