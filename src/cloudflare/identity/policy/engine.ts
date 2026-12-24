@@ -128,7 +128,7 @@ export const OBSERVE_MS = 30_000;
 const CLOCK_SKEW_MS = 30_000;
 
 interface Pending { readonly request: ApprovalRequest; readonly text: string; readonly approvalRef: string; readonly approvers: string[]; rejected: boolean; used: boolean; /** The effect was started. */ sent: boolean }
-interface Permit { readonly session: TrustedSession; readonly slot: Slot; readonly groups: readonly string[]; readonly target: ResourceHandle }
+interface Permit { readonly session: TrustedSession; readonly slot: Slot; readonly groups: readonly string[]; /** Those of the reads inside a zone that the operation uses. */ readonly zoneGroups: readonly string[]; readonly target: ResourceHandle }
 
 /** What an adapter gets while its one dispatch runs. */
 export interface DispatchContext {
@@ -376,7 +376,7 @@ export class PolicyEngine {
 
   #readPermit(session: TrustedSession, target: ResourceHandle): Permit {
     const reads = this.#o.catalog.operations.filter((o) => o.effect === 'read' && o.feature.state === 'offline' && !this.#unavailable.has(operationId(o)) && (o.scope.targets as readonly string[]).includes(target.kind) && riskOf(this.#o.catalog, o, session.environment, target.kind, null).risk === 'R');
-    return { session, slot: 'read', groups: reads.flatMap((o) => this.#groups(o)), target };
+    return { session, slot: 'read', groups: reads.flatMap((o) => this.#groups(o)), zoneGroups: [], target };
   }
 
   async #observe(session: TrustedSession, { decision, target }: Evaluated, usedApproval: string | null = null): Promise<string> {
@@ -418,17 +418,29 @@ export class PolicyEngine {
 
   async #run<T>(session: TrustedSession, { decision, spec, target, plan }: Evaluated, effect: (context: DispatchContext) => Promise<T>): Promise<T> {
     const slot = decision.outcome === 'read' || decision.outcome === 'approved' ? decision.slot : null;
-    const permit: Permit | null = slot && { session, slot, groups: this.#groups(spec!), target: target! };
+    const permit: Permit | null = slot && { session, slot, groups: this.#groups(spec!), zoneGroups: this.#zoneGroups(spec!), target: target! };
     return this.#with(permit, () => effect({ decision, target: target!, plan, lease: this.#leaseFor(permit) }));
   }
 
   /** Its own permission groups and those of everything it uses. */
   #groups(spec: OperationSpec): string[] { return [spec, ...usesOf(this.#o.catalog, spec)].flatMap((o) => o?.permissions.candidates.map((c) => c.group) ?? []); }
 
+  /** A Worker has routes in zones, but it is not in one. Reads that were registered for that may open the zone, and nothing else may. */
+  #zoneGroups(spec: OperationSpec): string[] { return usesOf(this.#o.catalog, spec).flatMap((o) => (o?.effect === 'read' && o.scope.boundary === 'zone' ? o.permissions.candidates.map((c) => c.group) : [])); }
+
+  #reaches(p: Permit, { ref, permissionGroup }: LeaseRequest): boolean {
+    if (p.target.ref === ref) return true;
+    const inZone = p.zoneGroups.includes(permissionGroup);
+    if (p.target.kind !== 'project' && !inZone) return false;
+    // Opens only what belongs to the session's own project.
+    const { kind } = this.#o.authority.open(p.session, ref);
+    return p.target.kind === 'project' || kind === 'zone';
+  }
+
   /** For ProfileAuthority: a credential opens only while a dispatch that policy allowed is running. */
   permits(session: TrustedSession, request: LeaseRequest): boolean {
     if (this.#stopped()) return false;
-    return [...this.#permits].some((p) => p.session === session && p.slot === request.slot && p.groups.includes(request.permissionGroup) && (p.target.ref === request.ref || (p.target.kind === 'project' && this.#o.authority.open(session, request.ref).project === p.target.project)));
+    return [...this.#permits].some((p) => p.session === session && p.slot === request.slot && p.groups.includes(request.permissionGroup) && this.#reaches(p, request));
   }
 }
 
