@@ -185,8 +185,10 @@ export class WorkerAdapter implements Provider, Observer {
     const page = object(await this.#call(e, READS.versions, 'GET', `${this.#worker(e)}/versions`, { query: { page: 1, per_page: 100 } }));
     return array(page['items']).map((v) => segment(text(object(v)['id'])));
   }
-  async #version(e: WorkerEntry, id: string): Promise<VersionFacts> {
-    const d = object(await this.#call(e, READS.version, 'GET', `${this.#worker(e)}/versions/${id}`));
+  async #version(e: WorkerEntry, id: string): Promise<VersionFacts> { return this.#facts(e, id, await this.#detail(e, id)); }
+  #detail(e: WorkerEntry, id: string): Promise<unknown> { return this.#call(e, READS.version, 'GET', `${this.#worker(e)}/versions/${id}`); }
+  async #facts(e: WorkerEntry, id: string, detail: unknown): Promise<VersionFacts> {
+    const d = object(detail);
     if (d['id'] !== id) throw new Error('unexpected answer');
     const resources = object(d['resources']);
     const runtime = object(resources['script_runtime']);
@@ -220,11 +222,22 @@ export class WorkerAdapter implements Provider, Observer {
     const id = (await this.#versionIds(e)).find((x) => this.#versionRef(e, x) === versionRef);
     return id === undefined ? null : this.#version(e, id);
   }
-  async newest(target: string): Promise<VersionFacts | null> { return this.find(target, () => true); }
+  async newest(target: string): Promise<VersionFacts | null> {
+    const e = await this.#entry(target);
+    const id = (await this.#versionIds(e))[0];
+    return id === undefined ? null : this.#version(e, id);
+  }
   /** The newest version that fits. Someone else may have uploaded after us, so a few are looked at. */
   async find(target: string, fits: (v: VersionFacts) => boolean): Promise<VersionFacts | null> {
     const e = await this.#entry(target);
-    for (const id of (await this.#versionIds(e)).slice(0, LOOK_BACK)) { const v = await this.#version(e, id); if (fits(v)) return v; }
+    for (const id of (await this.#versionIds(e)).slice(0, LOOK_BACK)) {
+      const detail = await this.#detail(e, id);
+      // A version without a runtime is not of our making, so it does not end the search. Any other odd answer does.
+      const d = object(detail);
+      if (d['id'] === id && isPlainObject(d['resources']) && d['resources']['script_runtime'] === undefined) continue;
+      const v = await this.#facts(e, id, detail);
+      if (fits(v)) return v;
+    }
     return null;
   }
   async #deployment(e: WorkerEntry): Promise<{ value: Value; unknownFields: string[] } | null> {

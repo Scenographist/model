@@ -120,7 +120,7 @@ export class WorkerLab implements Transport {
     if (q.path.startsWith(`${worker}/versions/`)) {
       const v = this.#seen(this.#versions).find((x) => q.path === `${worker}/versions/${x.id}`);
       if (!v) return reply(404, null);
-      return reply(200, { id: v.id, annotations: v.annotations, resources: { script: { etag: artifactDigest(v) }, script_runtime: v.runtime, bindings: v.bindings } });
+      return reply(200, { id: v.id, annotations: v.annotations, resources: { script: { etag: artifactDigest(v) }, ...(Object.keys(v.runtime).length ? { script_runtime: v.runtime } : {}), bindings: v.bindings } });
     }
     if (q.path === `${worker}/deployments`) return reply(200, { deployments: this.#seen(this.#deployments) });
     if (q.path === `${builds}/workers/${TAG}/triggers`) return reply(200, [this.rawTrigger, ...this.otherTriggers]);
