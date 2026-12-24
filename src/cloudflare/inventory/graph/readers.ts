@@ -8,7 +8,7 @@ import type { ResourceKind } from '../../architecture/catalog/index.ts';
 import { SKIP } from './collect.ts';
 import { stringAt } from './fields.ts';
 import type { Observation, ObservedNode } from './graph.ts';
-import { ACCOUNT_LIST, WORKER_LIST, ZONE_CHECK, ZONE_LIST } from './operations.ts';
+import { ACCOUNTS, WORKERS, ZONE_CHECK, ZONES } from './operations.ts';
 import type { AssignedScope } from './ports.ts';
 import type { Read } from './session.ts';
 
@@ -37,7 +37,7 @@ export const readAccounts: Reader = async ({ scope, read }) => {
   const out: Observation[] = [];
   for (const { alias, accountId } of scope.accounts) {
     const { items, coverage } = await read({
-      operation: ACCOUNT_LIST, place: { account: alias }, items: asOne, single: true, identity: nodeId,
+      operation: ACCOUNTS.read, place: { account: alias }, items: asOne, single: true, identity: nodeId,
       project: (item): ObservedNode | null => (stringAt(item, 'id', HEX32) === accountId ? { kind: 'account', providerId: accountId, facts: {} } : null),
     });
     out.push({ kind: 'account', account: alias, subject: accountId, coverage, nodes: items });
@@ -61,7 +61,7 @@ export const readZones: Reader = async ({ scope, read }) => {
     // Nothing to look for, so there is no reason to ask.
     if (!assigned.length) continue;
     const listed = await read({
-      operation: ZONE_LIST, place: { account }, items: asArray, identity: nodeId, project: zone(new Set(assigned.map((z) => z.zoneId))),
+      operation: ZONES.read, place: { account }, items: asArray, identity: nodeId, project: zone(new Set(assigned.map((z) => z.zoneId))),
     });
     for (const n of listed.items) out.push({ kind: 'zone', account, subject: n.providerId, coverage: listed.coverage, nodes: [n] });
     // The listing holds only zones of this account that the token may see. One that is missing may have
@@ -80,7 +80,7 @@ export const readWorkers: Reader = async ({ scope, read }) => {
     const held = heldIn(scope, account, 'worker');
     if (!held.size) continue;
     const { items, coverage } = await read({
-      operation: WORKER_LIST, place: { account }, items: asArray, identity: nodeId,
+      operation: WORKERS.read, place: { account }, items: asArray, identity: nodeId,
       project: (item): ObservedNode | null | typeof SKIP => {
         const name = stringAt(item, 'id', /^[A-Za-z0-9_-]{1,255}$/);
         if (name === undefined || !held.has(name)) return SKIP;
