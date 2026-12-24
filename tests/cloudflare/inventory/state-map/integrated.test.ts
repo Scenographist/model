@@ -32,11 +32,9 @@ for (const environment of ['production', 'preview'] as const) {
 
     const said: Record<string, JsonObject> = {};
     for (const [view, on, warnings] of [
-      ['metadata', 'db'], ['metadata', 'assets'], ['metadata', 'cache'], ['metadata', 'jobs'], ['schema', 'db'], ['namespace', 'api'], ['objectHeaders', 'assets'], ['consumers', 'jobs'],
-      // It gives keys outside the prefix that was asked for.
+      ['metadata', 'db'], ['metadata', 'assets'], ['metadata', 'cache'], ['metadata', 'jobs'], ['schema', 'db'], ['namespace', 'api'], ['objectHeaders', 'assets'], ['consumers', 'jobs'], ['keyMetadata', 'cache'],
       // The reviewed migrations are not given here.
       ['migrations', 'db', ['no-reference']],
-      ['keyMetadata', 'cache', ['malformed-item']],
     ] as const) {
       const r = await w.ask(map, 'state.inspect', { target: w.ref(on), view });
       assert.deepEqual([r.status, r.warnings], [warnings ? 'partial' : 'ok', warnings ?? []], `${view} ${on}`);
