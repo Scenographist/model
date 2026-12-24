@@ -23,7 +23,7 @@ const META = 'io.modelcontextprotocol/';
 const PAGE = 50, MAX_IN_FLIGHT = 64, MAX_LISTENERS = 4;
 type Id = string | number;
 export type Send = (message: JsonObject) => void;
-export interface ServerOptions { readonly gateway: Gateway; readonly send: Send; readonly pageSize?: number }
+export interface ServerOptions { readonly gateway: Gateway; readonly send: Send; readonly pageSize?: number; /** False for a channel that carries single answers only. */ readonly listChanged?: boolean }
 
 class RpcError extends Error { readonly code: number; readonly data: JsonObject | undefined; constructor(code: number, message: string, data?: JsonObject) { super(message); this.code = code; this.data = data; } }
 
@@ -38,6 +38,7 @@ export class McpServer {
   readonly #gateway: Gateway;
   readonly #send: Send;
   readonly #page: number;
+  readonly #capabilities: JsonObject;
   readonly #inFlight = new Map<Id, AbortController>();
   readonly #listeners = new Set<Id>();
   /** Listeners that asked for nothing this server sends. */
@@ -49,6 +50,7 @@ export class McpServer {
 
   constructor(o: ServerOptions) {
     this.#gateway = o.gateway; this.#send = o.send; this.#page = o.pageSize ?? PAGE;
+    this.#capabilities = { tools: o.listChanged === false ? {} : { listChanged: true } };
     this.#listing = this.#digest();
     this.#unwatch = o.gateway.onChange(() => this.#changed());
   }
@@ -99,10 +101,10 @@ export class McpServer {
       this.#checkMeta(meta);
       const wrap = (r: JsonObject, cached = false): JsonObject => ({ resultType: 'complete', ...r, ...(cached ? { ttlMs: 0, cacheScope: 'private' } : {}), _meta: { [`${META}serverInfo`]: SERVER_INFO } });
       switch (method) {
-        case 'server/discover': return wrap({ supportedVersions: MODERN_VERSIONS, capabilities: { tools: { listChanged: true } }, instructions: INSTRUCTIONS }, true);
+        case 'server/discover': return wrap({ supportedVersions: MODERN_VERSIONS, capabilities: this.#capabilities, instructions: INSTRUCTIONS }, true);
         case 'tools/list': return wrap(this.#list(p), true);
         case 'tools/call': return wrap(await this.#call(p, signal));
-        case 'subscriptions/listen': return this.#listen(id, p);
+        case 'subscriptions/listen': if ((this.#capabilities['tools'] as JsonObject)['listChanged']) return this.#listen(id, p); throw new RpcError(RPC.method, 'Method not found');
         default: throw new RpcError(RPC.method, 'Method not found');
       }
     }
@@ -129,7 +131,7 @@ export class McpServer {
     this.#legacy = 'opened';
     // An unknown version is answered with one this server speaks; the client then decides.
     const version = LEGACY_VERSIONS.find((v) => v === asked) ?? LEGACY_VERSIONS[0];
-    return { protocolVersion: version, capabilities: { tools: { listChanged: true } }, serverInfo: SERVER_INFO, instructions: INSTRUCTIONS };
+    return { protocolVersion: version, capabilities: this.#capabilities, serverInfo: SERVER_INFO, instructions: INSTRUCTIONS };
   }
 
   #tools(): JsonObject[] { return this.#gateway.discover().map(toolOf); }
