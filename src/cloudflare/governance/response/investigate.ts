@@ -1,0 +1,92 @@
+import { digestJson, HEX64 } from '../../../core/digest.ts';
+import { Refusal } from '../../../core/refusal.ts';
+import { SYMPTOMS, type Alert, type Cause, type Change, type EvidencePort, type Hypothesis, type Incident, type LogLine, type Observation, type Service, type State, type TimelineEntry } from './contract.ts';
+
+const HOUR = 3_600_000, DAY = 24 * HOUR;
+const REF = /^[a-z][a-z0-9]*(?:[-.][a-z0-9]+)*$/;
+const named = (r: string | null): boolean => r === null || (r.length <= 80 && REF.test(r));
+/** Environment, release and symptom. Without a release the resource takes its place, or unrelated faults would become one. */
+export const incidentId = (a: Pick<Alert, 'environment' | 'releaseRef' | 'symptom' | 'resourceRef'>): string => `incident-${digestJson([a.environment, a.releaseRef ?? { resource: a.resourceRef }, a.symptom]).slice(0, 16)}`;
+
+/** The only things that a log line can become. The order decides when several fit. */
+const CODES: readonly (readonly [RegExp, string])[] = [
+  [/no such (column|table)/i, 'd1-schema'], [/exceeded .*(cpu|memory) limit/i, 'worker-limit'], [/too many requests|\b429\b/i, 'throttled'], [/consumer .*(failed|threw)|max retries/i, 'queue-consumer'], [/uncaught|exception|error/i, 'worker-exception'],
+];
+export const classify = (line: Pick<LogLine, 'text'>): string => CODES.find(([re]) => re.test(line.text.slice(0, 2000)))?.[1] ?? 'other';
+
+export interface Evidence { readonly alert: Alert; readonly from: number; readonly to: number; readonly observations: readonly Observation[]; readonly logCodes: readonly { ref: string; resourceRef: string; at: number; code: string }[]; readonly changes: readonly Change[]; readonly services: readonly Service[]; readonly unavailable: readonly string[] }
+
+/** Reads and limits the evidence. Anything of another environment, outside the window or with an odd name stays out. */
+export function collect(input: { alertRef: string; windowRef: string; releaseRef: string | null }, port: EvidencePort): Evidence {
+  const alert = port.alert(input.alertRef), w = port.window(input.windowRef);
+  // The same answer for "does not exist" and "not yours".
+  if (!alert || !w || alert.ref !== input.alertRef) throw new Refusal('NOT_FOUND', 'no such alert or window');
+  if (![alert.ref, alert.resourceRef, alert.releaseRef].every(named) || !SYMPTOMS.includes(alert.symptom) || !Number.isFinite(alert.threshold)) throw new Refusal('INVALID', 'the alert has a value that is not valid');
+  if (!(w.from < w.to && w.to - w.from <= DAY && alert.at >= w.from && alert.at <= w.to)) throw new Refusal('INVALID', 'the window must be at most 24 hours and contain the alert');
+  if (input.releaseRef !== alert.releaseRef) throw new Refusal('INVALID', 'the release is not the one in the alert');
+  const e = port.evidence(alert.environment, w.from, w.to), mine = (x: { environment: string; ref: string; resourceRef: string; at: number }) => x.environment === alert.environment && x.at >= w.from && x.at <= w.to && named(x.ref) && named(x.resourceRef), order = <T extends { at: number; ref: string }>(l: T[]) => l.sort((a, b) => a.at - b.at || (a.ref < b.ref ? -1 : 1));
+  const services = port.services(alert.environment).filter((s) => s.environment === alert.environment && named(s.ref) && HEX64.test(s.stateDigest));
+  if (!services.some((s) => s.ref === alert.resourceRef)) throw new Refusal('NOT_FOUND', 'no such alert or window');
+  return {
+    alert, from: w.from, to: w.to, services, unavailable: [...e.unavailable].sort(),
+    observations: order(e.observations.filter((o) => mine(o) && Number.isFinite(o.value))), changes: order(e.changes.filter((c) => mine(c) && named(c.releaseRef) && named(c.previousRef))),
+    logCodes: order(e.logs.filter(mine).map((l) => ({ ref: l.ref, resourceRef: l.resourceRef, at: l.at, code: classify(l) }))),
+  };
+}
+
+/** The resource, everything it uses, and everything that uses it, directly or not. */
+function neighbours(start: string, services: readonly Service[]): { below: Set<string>; above: Set<string> } {
+  const walk = (next: (r: string) => readonly string[]) => { const seen = new Set<string>(), todo = [...next(start)]; while (todo.length) { const r = todo.pop()!; if (r !== start && !seen.has(r)) { seen.add(r); todo.push(...next(r)); } } return seen; };
+  return { below: walk((r) => services.find((s) => s.ref === r)?.dependsOn ?? []), above: walk((r) => services.filter((s) => s.dependsOn.includes(r)).map((s) => s.ref)) };
+}
+
+/**
+ * Tests each known cause against the evidence. Every rule can also find
+ * evidence against itself. `unknown-cause` always stays on the list.
+ */
+export function hypothesize(e: Evidence): Hypothesis[] {
+  const { alert } = e, { below } = neighbours(alert.resourceRef, e.services), near = (r: string) => r === alert.resourceRef || below.has(r);
+  const same = e.observations.filter((o) => o.metric === alert.symptom && o.resourceRef === alert.resourceRef), bad = same.filter((o) => o.value > alert.threshold), start = bad[0]?.at ?? null, code = (c: string) => e.logCodes.filter((l) => l.code === c && near(l.resourceRef)).map((l) => l.ref);
+  // One bad value and then good ones, without any repair, speaks against every lasting cause.
+  const passed = bad.length <= 1 ? same.filter((o) => o.at > alert.at && o.value <= alert.threshold).slice(0, 3).map((o) => o.ref) : [], went = passed.length >= 3 ? passed : [];
+  const out: Hypothesis[] = [], add = (cause: Cause, supporting: string[], contrary: string[], change: Change | null = null) => {
+    if (!supporting.length) return;
+    // High needs two kinds of evidence and nothing against it.
+    const kinds = new Set(supporting.map((r) => (e.changes.some((c) => c.ref === r) ? 'change' : e.logCodes.some((l) => l.ref === r) ? 'log' : 'metric')));
+    out.push({ cause, confidence: contrary.length ? 'low' : kinds.size >= 2 && !e.unavailable.length ? 'high' : 'medium', supporting: [...new Set(supporting)].sort(), contrary: [...new Set(contrary)].sort(), changeRef: change?.ref ?? null });
+  };
+  const firstBad = bad.slice(0, 3).map((o) => o.ref), before = (c: Change) => bad.filter((o) => o.at < c.at).map((o) => o.ref), last = (kind: Change['kind']) => e.changes.filter((c) => c.kind === kind && near(c.resourceRef) && start !== null && c.at <= Math.max(start, alert.at)).at(-1) ?? null;
+
+  const rollback = last('rollback'), release = last('release'), config = last('configuration'), migration = e.changes.filter((c) => c.kind === 'migration' && near(c.resourceRef)).at(-1) ?? null, schema = code('d1-schema');
+  if (rollback) { const after = bad.filter((o) => o.at > rollback.at).map((o) => o.ref); add('failed-rollback', after.length ? [rollback.ref, ...after.slice(0, 3)] : [], same.filter((o) => o.at > rollback.at && o.value <= alert.threshold).map((o) => o.ref), rollback); }
+  if (schema.length) add('schema-mismatch', [...schema.slice(0, 5), ...(migration ? [migration.ref] : []), ...(release ? [release.ref] : [])], [], migration ?? release);
+  if (release && bad.length) add('bad-release', [release.ref, ...firstBad, ...code('worker-exception').slice(0, 3)], [...before(release), ...(rollback ? [rollback.ref] : []), ...schema.slice(0, 1), ...went], release);
+  if (config && bad.length) add('configuration-change', [config.ref, ...firstBad, ...code('queue-consumer').slice(0, 3)], [...before(config), ...(release && release.at > config.at ? [release.ref] : []), ...went], config);
+  if (alert.symptom === 'stale-version' && bad.length) add('stale-publication', [...firstBad, ...(release ? [release.ref] : [])], [], release);
+
+  const outage = e.observations.filter((o) => o.metric === 'provider-status' && o.value > 0); if (outage.length) add('provider-outage', [...outage.slice(0, 3).map((o) => o.ref), ...firstBad.slice(0, 1)], start !== null && outage[0]!.at > start + HOUR ? [bad[0]!.ref] : []);
+  const surge = e.observations.filter((o) => o.metric === 'requests' && near(o.resourceRef) && o.baseline !== null && o.baseline > 0 && o.value >= 3 * o.baseline); if (surge.length) add('traffic-surge', [...surge.slice(0, 3).map((o) => o.ref), ...code('throttled').slice(0, 2), ...code('worker-limit').slice(0, 2)], []);
+  // A false alarm has to be shown: enough good values after the alert. Silence is not enough.
+  const good = same.filter((o) => o.at > alert.at && o.value <= alert.threshold); if (bad.length <= 1 && good.length >= 3) add('false-alarm', good.slice(0, 3).map((o) => o.ref), code('worker-exception').concat(schema));
+
+  const rank = { high: 0, medium: 1, low: 2 }, specific: Cause[] = ['failed-rollback', 'schema-mismatch', 'provider-outage', 'stale-publication', 'configuration-change', 'bad-release', 'traffic-surge', 'false-alarm'];
+  out.sort((a, b) => rank[a.confidence] - rank[b.confidence] || specific.indexOf(a.cause) - specific.indexOf(b.cause));
+  return [...out, { cause: 'unknown-cause', confidence: 'low', supporting: [], contrary: out.flatMap((h) => (h.confidence === 'high' ? h.supporting : [])).slice(0, 5), changeRef: null }];
+}
+
+export function describeIncident(e: Evidence, previous: Incident | null): Incident {
+  const { alert } = e, id = incidentId(alert), { above } = neighbours(alert.resourceRef, e.services), hypotheses = hypothesize(e), logCodes: Record<string, number> = {};
+  for (const l of e.logCodes) logCodes[l.code] = (logCodes[l.code] ?? 0) + 1;
+  const deltas: Record<string, { value: number; baseline: number; ref: string }> = {}, bad = e.observations.filter((o) => o.metric === alert.symptom && o.resourceRef === alert.resourceRef && o.value > alert.threshold);
+  for (const o of e.observations) if (o.baseline !== null && Math.abs(o.value - o.baseline) > Math.abs((deltas[o.metric]?.value ?? 0) - (deltas[o.metric]?.baseline ?? 0))) deltas[o.metric] = { value: o.value, baseline: o.baseline, ref: o.ref };
+  const timeline: TimelineEntry[] = [
+    ...e.changes.map((c) => ({ at: c.at, what: c.kind, ref: c.ref })), ...bad.slice(0, 1).map((o) => ({ at: o.at, what: 'first bad value', ref: o.ref })), { at: alert.at, what: 'alert', ref: alert.ref },
+  ].sort((a, b) => a.at - b.at || (a.ref < b.ref ? -1 : 1));
+  const falseAlarm = hypotheses[0]!.cause === 'false-alarm' && hypotheses[0]!.confidence !== 'low' && !e.unavailable.length, reopened = previous !== null && (previous.state === 'resolved' || previous.state === 'false-alarm') && !previous.alertRefs.includes(alert.ref);
+  const state: State = previous && !reopened ? previous.state : falseAlarm ? 'false-alarm' : 'open';
+  return {
+    id, environment: alert.environment, releaseRef: alert.releaseRef, symptom: alert.symptom, resourceRef: alert.resourceRef, state, startedAt: previous && !reopened ? previous.startedAt : alert.at,
+    alertRefs: [...new Set([...(previous?.alertRefs ?? []), alert.ref])].sort(), recurrences: (previous?.recurrences ?? 0) + (reopened ? 1 : 0), timeline, logCodes, impacted: [alert.resourceRef, ...[...above].sort()], sustained: bad.length >= 3, deltas, hypotheses,
+    missing: e.unavailable, risk: alert.environment === 'production' ? 'high' : 'low', owner: null, evidenceDigest: digestJson(e),
+  };
+}
