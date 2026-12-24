@@ -221,7 +221,7 @@
   },
   {
     "operation": "state.query-d1-migration-table/default",
-    "digest": "2de4aadb32377909f50cca999cfdee01acbaf785bf0d874a5c70057ece5ff4aa",
+    "digest": "39303cc452a0aa5f81adbc185e7322bdc3fd180454eed3259c65a96ac307b77a",
     "risk": {
       "development": "S",
       "preview": "S",
@@ -231,7 +231,7 @@
   },
   {
     "operation": "state.query-d1-migrations/default",
-    "digest": "316e8364600c327e4c9202a6bd2d33d01f7fc4905e7ee99e0d9d07dd4ddee7ff",
+    "digest": "46e2f71b280e384a4b657211680c8e84f8f9170c5bfc869f7b858ca57fec8c5e",
     "risk": {
       "development": "S",
       "preview": "S",
@@ -241,7 +241,7 @@
   },
   {
     "operation": "state.query-d1-schema/default",
-    "digest": "60e96537a81caf744d87c02d7396e48947cb6ed7de64665877a8c0dd761c2800",
+    "digest": "e4c391ca1f30ef86f0182ad6a5c0db707ac14bef87c18f103c3c12eacd06b3cd",
     "risk": {
       "development": "S",
       "preview": "S",
@@ -261,7 +261,7 @@
   },
   {
     "operation": "state.read-keys/default",
-    "digest": "6dac6dc91b34e375ed183f5b877119b3a9722ae3abe87429841b249c16105c17",
+    "digest": "d7778b8e93dc993094b621189579dd9ed039d49344a6b309e8eb3a87afe6c171",
     "risk": {
       "development": "S",
       "preview": "S",

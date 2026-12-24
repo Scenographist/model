@@ -181,7 +181,7 @@ test('schema: compared by definition, with unknown names only counted', async ()
   assert.equal(data<Listing>(await setup({}, { schema: null }).ask('schema', 'database'))['comparison'], 'no-reference');
   for (const bad of [null, [], [{ success: false, results: [] }], [{ results: TABLE }], [...answer([]), ...answer([])]]) {
     const r = await setup({ 'state.query-d1-schema/default': bad }).ask('schema', 'database');
-    assert.deepEqual([r.warnings, r.status, data<Listing>(r)['comparison']], [['malformed-page'], 'partial', 'incomplete']);
+    assert.deepEqual([r.warnings, r.status, r.error?.code, r.data], [['malformed-page'], 'failed', 'PROVIDER', undefined]);
   }
 });
 
@@ -275,5 +275,22 @@ test('the published examples are what the tool answers', async () => {
   for (const { name, request, result } of examples) {
     const { auditId: _a, ...rest } = await map.call('state.inspect', request);
     assert.deepEqual(rest, result, name);
+  }
+});
+
+test('a caller that gives up causes no further call', async () => {
+  const { map, ref, w } = setup();
+  const stop = new AbortController();
+  const answer = w.answer;
+  w.answer = (a, s) => { stop.abort(); return answer(a, s); };
+  const r = await map.call('state.inspect', { v: 1, requestId: REQUEST_ID, target: ref('database'), view: 'migrations' }, stop.signal);
+  assert.deepEqual([r.status, r.warnings, r.data, w.attempts.length], ['unavailable', ['cancelled'], undefined, 1]);
+});
+
+test('an item without a readable identity proves no absence', async () => {
+  for (const [kind, operation] of [['d1', 'd1'], ['kv', 'kv'], ['queue', 'queue'], ['durable-object', 'durable-object']] as const) {
+    const { inventory } = setup({ [`inventory.read-${operation}/default`]: [{ odd: true }] });
+    const r = await inventory.call('inventory.list', { v: 1, requestId: REQUEST_ID, target: inventory.projectRef(), kind });
+    assert.deepEqual([r.status, r.warnings, data<Listing>(r).items.every((i) => i['state'] === 'unknown')], ['partial', ['malformed-item'], true], kind);
   }
 });

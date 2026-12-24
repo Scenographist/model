@@ -3,7 +3,7 @@
 import { isPlainObject } from '../../../core/json-schema.ts';
 import type { OperationSpec, ResourceKind } from '../../architecture/catalog/index.ts';
 import {
-  asArray, type AssignedResource, boolAt, countAt, type Coverage, type Facts, HEX32, type Observation, type ObservedEdge, type ObservedNode, type Read, type ReadContext, type Reader, SKIP, stringAt,
+  asArray, type AssignedResource, boolAt, countAt, type Coverage, type Facts, HEX32, nameAt, type Observation, type ObservedEdge, type ObservedNode, type Read, type ReadContext, type Reader, SKIP, stringAt,
   type Subject, timeAt,
 } from '../graph/index.ts';
 import { BUCKETS, CONSUMERS_READ, DATABASES, KEYS_READ, MIGRATION_TABLE_QUERY, MIGRATIONS_QUERY, NAMESPACES, OBJECTS, OBJECTS_READ, QUEUES, SCHEMA_QUERY } from './operations.ts';
@@ -23,15 +23,17 @@ interface Kind {
   readonly operation: OperationSpec;
   readonly items: (result: unknown) => readonly unknown[] | null;
   readonly id: (item: unknown) => string | undefined;
+  /** The field behind it. An item without one could be ours. */
+  readonly key: string;
   /** What the configuration calls it. Compared with `declaredAs`, and never shown. */
   readonly name?: (item: unknown) => string | undefined;
   readonly facts: (item: unknown) => Facts;
 }
 /** The one way to turn an item into a node. Null when it is not assigned. */
-const nodeFrom = (k: Kind, held: ReadonlyMap<string, AssignedResource>, item: unknown): ObservedNode | null => {
+const nodeFrom = (k: Kind, held: ReadonlyMap<string, AssignedResource>, item: unknown): ObservedNode | null | typeof SKIP => {
   const id = k.id(item);
   const on = id === undefined ? undefined : held.get(id);
-  if (!on) return null;
+  if (!on) return nameAt(item, k.key) === undefined ? null : SKIP;
   const name = k.name?.(item);
   return { kind: k.kind, providerId: id!, facts: { ...k.facts(item), ...(k.name && on.declaredAs !== undefined ? { nameMatches: name === undefined ? null : name === on.declaredAs } : {}) } };
 };
@@ -41,27 +43,27 @@ const readerOf = (k: Kind): Reader => async (context) => {
   for (const { alias: account } of context.scope.accounts) {
     const held = heldOf(context, account, k.kind);
     if (!held.size) continue;
-    const { items: nodes, coverage } = await context.read({ operation: k.operation, place: { account }, items: k.items, identity: (n: ObservedNode) => n.providerId, project: (item): ObservedNode | typeof SKIP => nodeFrom(k, held, item) ?? SKIP });
+    const { items: nodes, coverage } = await context.read({ operation: k.operation, place: { account }, items: k.items, identity: (n: ObservedNode) => n.providerId, project: (item) => nodeFrom(k, held, item) });
     out.push({ kind: k.kind, account, coverage, nodes });
   }
   return out;
 };
 
 const D1: Kind = {
-  kind: 'd1', operation: DATABASES.read, items: asArray, id: (i) => stringAt(i, 'uuid', UUID), name: (i) => stringAt(i, 'name', NAME),
+  kind: 'd1', key: 'uuid', operation: DATABASES.read, items: asArray, id: (i) => stringAt(i, 'uuid', UUID), name: (i) => stringAt(i, 'name', NAME),
   facts: (i) => given({ createdAt: timeAt(i, 'created_at'), sizeBytes: countAt(i, 'file_size'), tables: countAt(i, 'num_tables'), jurisdiction: code(i, 'jurisdiction'), engine: code(i, 'version') }),
 };
 const R2: Kind = {
-  kind: 'r2', operation: BUCKETS.read, items: listAt('buckets'),
+  kind: 'r2', key: 'name', operation: BUCKETS.read, items: listAt('buckets'),
   // One name can exist once in every jurisdiction, so both make the identity.
   id: (i) => { const [name, where] = [stringAt(i, 'name', NAME), at(i, 'jurisdiction')]; return where === undefined || where === 'default' ? name : name !== undefined && code(i, 'jurisdiction') !== undefined ? `${where as string}/${name}` : undefined; },
   facts: (i) => given({ createdAt: timeAt(i, 'creation_date'), location: code(i, 'location'), storageClass: code(i, 'storage_class'), jurisdiction: code(i, 'jurisdiction') }),
 };
 const KV: Kind = {
-  kind: 'kv', operation: NAMESPACES.read, items: asArray, id: (i) => stringAt(i, 'id', HEX32), facts: (i) => given({ urlEncoding: boolAt(i, 'supports_url_encoding'), jurisdiction: code(i, 'jurisdiction') }),
+  kind: 'kv', key: 'id', operation: NAMESPACES.read, items: asArray, id: (i) => stringAt(i, 'id', HEX32), facts: (i) => given({ urlEncoding: boolAt(i, 'supports_url_encoding'), jurisdiction: code(i, 'jurisdiction') }),
 };
 const QUEUE: Kind = {
-  kind: 'queue', operation: QUEUES.read, items: asArray, id: (i) => stringAt(i, 'queue_id', HEX32), name: (i) => stringAt(i, 'queue_name', NAME),
+  kind: 'queue', key: 'queue_id', operation: QUEUES.read, items: asArray, id: (i) => stringAt(i, 'queue_id', HEX32), name: (i) => stringAt(i, 'queue_name', NAME),
   facts: (i) => given({
     createdAt: timeAt(i, 'created_on'), producers: countAt(i, 'producers_total_count'), consumers: countAt(i, 'consumers_total_count'), jurisdiction: code(i, 'jurisdiction'), deliveryPaused: boolAt(at(i, 'settings'), 'delivery_paused'),
     deliveryDelaySeconds: countAt(at(i, 'settings'), 'delivery_delay'), retentionSeconds: countAt(at(i, 'settings'), 'message_retention_period'),
@@ -70,7 +72,7 @@ const QUEUE: Kind = {
 export const CLASS = /^[A-Za-z_$][A-Za-z0-9_$]{0,62}$/;
 const classOf = (i: unknown): string | undefined => stringAt(i, 'class', CLASS);
 const OBJECT: Kind = {
-  kind: 'durable-object', operation: OBJECTS.read, items: asArray, id: (i) => stringAt(i, 'id', HEX32), facts: (i) => given({ className: classOf(i), sqlite: boolAt(i, 'use_sqlite') }),
+  kind: 'durable-object', key: 'id', operation: OBJECTS.read, items: asArray, id: (i) => stringAt(i, 'id', HEX32), facts: (i) => given({ className: classOf(i), sqlite: boolAt(i, 'use_sqlite') }),
 };
 
 export interface Consumer {
@@ -114,9 +116,9 @@ export async function readQueues(context: ReadContext, account: string): Promise
   const held = heldOf(context, account, 'queue');
   const { items: queues, coverage } = await context.read({
     operation: QUEUES.read, place: { account }, items: asArray, identity: (q: SeenQueue) => q.node.providerId,
-    project: (item): SeenQueue | typeof SKIP => {
+    project: (item): SeenQueue | null | typeof SKIP => {
       const node = nodeFrom(QUEUE, held, item);
-      return node ? { node, name: QUEUE.name!(item) ?? null, consumers: nested(item, 'consumers', consumer), producers: nested(item, 'producers', producer) } : SKIP;
+      return node === null || node === SKIP ? node : { node, name: QUEUE.name!(item) ?? null, consumers: nested(item, 'consumers', consumer), producers: nested(item, 'producers', producer) };
     },
   });
   const ids = new Map(queues.flatMap((q) => (q.name === null ? [] : [[q.name, q.node.providerId] as const])));
@@ -168,7 +170,7 @@ export interface ObjectClass { readonly id: string; readonly className: string; 
 export const readClasses = ({ read, on }: Subject) => read({
   operation: OBJECTS.read, place: { account: on.account }, items: asArray, identity: (c: ObjectClass) => c.id,
   project: (item): ObjectClass | null | typeof SKIP => {
-    if (stringAt(item, 'script', NAME) !== on.providerId) return SKIP;
+    if (stringAt(item, 'script', NAME) !== on.providerId) return isPlainObject(item) ? SKIP : null;
     const [id, className] = [stringAt(item, 'id', HEX32), classOf(item)];
     return id === undefined || className === undefined ? null : { id, className, sqlite: boolAt(item, 'use_sqlite') ?? null };
   },

@@ -20,7 +20,7 @@ export interface StateMapOptions {
   /** The schema that the reviewed migrations make, from `rehearse`. */
   readonly schema: readonly SchemaObject[] | null;
 }
-export interface StateMap { call(tool: string, input: unknown): Promise<Result> }
+export interface StateMap { call(tool: string, input: unknown, signal?: AbortSignal): Promise<Result> }
 
 const STORES: readonly ResourceKind[] = ['d1', 'r2', 'kv', 'queue', 'durable-object'];
 const MAX_PREFIXES = 20;
@@ -188,5 +188,5 @@ export function createStateMap({ session, worker, history, schema }: StateMapOpt
       default: throw unavailable();
     }
   };
-  return { call: (tool, input) => session.call(tool, input, { 'state.inspect': inspect }) };
+  return { call: (tool, input, signal) => session.call(tool, input, { 'state.inspect': inspect }, signal) };
 }
