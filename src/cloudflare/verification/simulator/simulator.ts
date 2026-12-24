@@ -214,7 +214,7 @@ export class Simulator {
     if (!who || who.revoked || who.expiresAt <= now || issued!.validUntil <= now) return fail(401, 10000, 'Authentication error');
     if (!matched) return fail(404, 7003, `Could not route to ${canary(who.tenant, 'route')}`);
     const { route, params } = matched, body = object(request.body), all = this.#seen(), mutating = isMutating(request, route);
-    const needs = route.action === 'sql' && mutating ? 'D1 Write' : route.permission;
+    const needs = route.action === 'sql' && mutating ? 'D1 Write' : route.action === 'graphql' && /\bzones\b/.test(String(body['query'])) ? 'Analytics Read' : route.permission;
     if (!who.permissions.includes(needs)) return fail(403, 10000, `Missing permission for ${canary(who.tenant, 'error')}`);
     if ((params['account_id'] !== undefined && !who.accounts.includes(params['account_id'])) || (params['zone_id'] !== undefined && !who.zones.includes(params['zone_id']))) return fail(403, 9109, 'Unauthorized to access requested resource');
     if (route.action === 'verify-token') return { status: 200, result: { id: sha256(who.ref).slice(0, 32), status: 'active', expires_on: new Date(Math.min(who.expiresAt, issued!.validUntil)).toISOString() } };

@@ -126,7 +126,7 @@ test('GraphQL rows split by status and action, and a dataset says what it allows
   const outcomes = (await ask('{ workersInvocationsAdaptive { dimensions { status } } }', worker)).accounts[0].workersInvocationsAdaptive as any[];
   // Hours 12 to 17 have 112 to 117 requests. A quarter of the 114 at 14 o'clock fails.
   assert.deepEqual([outcomes.length, outcomes.filter((r) => r.dimensions.status === 'scriptThrewException').map((r) => r.sum.requests), outcomes.reduce((s, r) => s + r.sum.requests, 0)], [7, [28], 687]);
-  const http = (await ask('{ httpRequestsAdaptiveGroups { count dimensions { edgeResponseStatus } } }', zone)).zones[0].httpRequestsAdaptiveGroups as any[];
+  const http = (await ask('{ zones { httpRequestsAdaptiveGroups { count dimensions { edgeResponseStatus } } } }', zone)).zones[0].httpRequestsAdaptiveGroups as any[];
   assert.deepEqual(http.filter((r) => r.dimensions.edgeResponseStatus === 500).map((r) => r.count), [28]);
   const events = (await ask('{ firewallEventsAdaptiveGroups { count dimensions { action } } }', zone)).zones[0].firewallEventsAdaptiveGroups as any[];
   assert.deepEqual(events.map((r) => [r.dimensions.datetimeHour, r.dimensions.action, r.count]), [['2026-01-01T13:00:00Z', 'block', 1], ['2026-01-01T14:00:00Z', 'block', 2], ['2026-01-01T16:00:00Z', 'block', 1], ['2026-01-01T17:00:00Z', 'block', 2]]);
