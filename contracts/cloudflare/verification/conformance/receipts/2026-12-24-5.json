@@ -1,0 +1,96 @@
+{
+ "schema": "sceno.model.cf-integration-receipt/v1",
+ "evidence": "simulated",
+ "run": 5,
+ "tree": "94bf251b8591a5edca9f3a3b161c2878ee9cfd7d",
+ "conflicts": [],
+ "heads": {
+  "cf/catalog": "dfe078a16e55645af2c17bc2c7adea4d902d4aac",
+  "cf/boundary": "d78074087463f33acace561f22f991678ad535bc",
+  "cf/simulator": "fa805d9f66dd3a856393cf7e5c84604bad16ac16",
+  "cf/profile": "59758e4af55ec1bc8557f9c3ce7b5830567eb78a",
+  "cf/policy": "3fa2d87fa6287677fcd44a7ebaf72466b57eb7fd",
+  "cf/controls": "0ee645447c2e0eb9c4156ebdd285e5cd7e8da1fa",
+  "cf/transport": "7dbab617f9f0278eb5c36a4137d6b1c3cb8ad4bf",
+  "cf/broker-release": "1465a557a28599d9ec0895067b21d2c202372fca",
+  "cf/audit": "4c46f28b628f928ddb9d38550a73c62aeef204df",
+  "cf/graph": "dc88aa28745ae2f1deb88eb88e8232ced72b428d",
+  "cf/worker-map": "9723039bfc0856659ecf9ab7bd94be96e721f1d8",
+  "cf/state-map": "4084d31fb866bc831696c1c18f6146be25a3a27d",
+  "cf/optional-services": "5c555213d61191d9a40ade06d0f09a211fa48a96",
+  "cf/analytics": "2a395e61316bfba3713e323baac271b4468b88a9",
+  "cf/planner": "8b924c476be22a657a6cf5ad986a6068e055924c",
+  "cf/dev-release": "773824f6d68d5ee463fad3665258510da7d5e317",
+  "cf/state-changes": "948d7886d6f59d2c445acc61a1a12bf3c6ca0a62",
+  "claude/eager-dijkstra-d74moj-cf-server": "89e960ac575a6600a40cb47939b937dc749972e8",
+  "claude/eager-dijkstra-d74moj-cf-jobs": "c41cf8f2f2b0a91250bde9444b4c163ea438a7ec",
+  "claude/eager-dijkstra-d74moj-cf-clients": "cc16c5b8727d0f1d1cab7b89e92f66b732b75d36",
+  "claude/eager-dijkstra-d74moj-cf-usage": "dc54808311c55b35a0d122570bc29cdf2368b1e4",
+  "claude/eager-dijkstra-d74moj-cf-incident-evidence": "1ec43feeacc264f94aa7b0599743a472476d7a0f",
+  "cf/reference": "94e53fb21409eeb278aaa48e49c925bb30f8f1e2",
+  "cf/runbooks": "302bac3d0eb7f5fd92490b7b2d5e1677c684d4f9"
+ },
+ "check": "pass",
+ "tests": {
+  "total": 1102,
+  "passed": 1015,
+  "failed": 83,
+  "skipped": 4
+ },
+ "causes": [
+  {
+   "owner": "#83",
+   "what": "identity/policy/synthetic.ts:26: a budget of one call beside retries, which the catalogue refuses since dfe078a. 79 tests of #83 and #84 build on it"
+  },
+  {
+   "owner": "#84",
+   "what": "identity/audit/record.ts:52 accepts no operation name with a digit or a hyphen before the slash, which 64 of 134 operations have. It throws. One integrated test of #87 fails by it"
+  },
+  {
+   "owner": "#83, #86",
+   "what": "policy/engine.ts: an action on a Worker gets no lease for its zone, so worker.inspect/routes stays partial under the real policy. One integrated test of #86 fails by it"
+  },
+  {
+   "owner": "#90",
+   "what": "controls/controls.test.ts:332 expects the older answer to a malformed page"
+  },
+  {
+   "owner": "#102",
+   "what": "siblings.test.ts reached the 60 s limit while the whole suite ran beside it",
+   "state": "fixed"
+  }
+ ],
+ "conformance": {
+  "tested": 4696,
+  "failed": 84,
+  "blocked": 204,
+  "notApplicable": 3122,
+  "digests": {
+   "aurora-production": "844a25503e37a7f6c5507db1fcfd03fa6b67bb2747b911a2c230a6e44dec75be",
+   "aurora-preview": "c3161ddb4ba1a69ecbed0be367c1109b4839045b01cf3fe625d895a40e057c71",
+   "aurora-development": "11097fae2a8acbf4e9b4ea26a68b7b73f4aebf843dac01057f890e3540d53b04",
+   "borealis-production": "7fe0ecdf04fc21be98db5886ab1955945e4c5661ee251db40fc8d7bf72f6fa8a",
+   "borealis-preview": "7c3f4638fdf208df333432b9d9d3e12e783320ae326628f8065c2ff6bee97880",
+   "borealis-development": "b54d350718bf6d6e2e09035b2d13e9f6139eaa7009f3552f9b0e320402673646"
+  },
+  "note": "Run after the tests, on the same heads of the other issues, with the simulator below and the expectations of the commit that adds this file. Rows that belong to no environment count once.",
+  "simulator": "fa805d9f66dd3a856393cf7e5c84604bad16ac16",
+  "causes": "known-failures.json"
+ },
+ "conformanceUnderIdentity": {
+  "tested": 4684,
+  "failed": 96,
+  "blocked": 204,
+  "notApplicable": 3122,
+  "digests": {
+   "aurora-production": "b88d81dea9ae866a0e940a609b40f81c15bc59a3c4f87dcbef57325e10ad737a",
+   "aurora-preview": "fcc4ab99209f6cbae3525989bda0efcfba57a8d2fabf91b3a723b591be5590c8",
+   "aurora-development": "bbf6cd1f36bcf381bd38da0cf231ffbd33fe3f2182506651bb937300fb0d42db",
+   "borealis-production": "8b2a15133489b83fa3302280a8ed574c9d51ca809f5e9e3d485f5f1ee015d962",
+   "borealis-preview": "ff8177f6f1c8a45cab5dd6d1c6e5c7583a54998ae744b9f68eb4a53a5eec89d8",
+   "borealis-development": "8e135b2d269de7b2bd7734e137ce7ddf918c2d3907f6325978c49758b7f67655"
+  },
+  "note": "With the real profile, policy engine and ledger. identity/audit/record.ts:52 was changed locally so that it takes the names of the catalogue. Without that nothing runs.",
+  "causes": "known-failures.json"
+ }
+}
