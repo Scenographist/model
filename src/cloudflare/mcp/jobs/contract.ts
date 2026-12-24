@@ -31,6 +31,8 @@ export interface JobRecord {
   /** Digest of owner, operation and request id. Two equal keys are one job. */
   readonly key: string;
   readonly action: Action;
+  /** What the target handle stands for. A handle can end with its session, this does not. */
+  readonly resource: string;
   /** The plan that this job carries out, or null. */
   readonly planRef: string | null;
   readonly submitAuditId: string;
@@ -57,11 +59,19 @@ export interface LedgerPort {
   open(): readonly OpenRecord[];
 }
 
+/** Handles of #75 belong to one session, so two sessions have different ones for the same resource. */
+export interface TargetPort {
+  /** The lasting name of what a handle stands for, or null if this session may not use the handle. */
+  name(session: TrustedSession, handle: string): string | null;
+  /** The handle of this session for that name, or null if it may not have one. */
+  handle(session: TrustedSession, name: string): string | null;
+}
+
 export interface SendContext { readonly jobRef: string; readonly session: TrustedSession; readonly signal: AbortSignal }
 /** The provider side. #82, #96 and #97 supply it. */
 export interface EffectAdapter {
-  /** `rejected` only if the provider definitely did nothing. Anything unclear throws. */
-  send(envelope: Envelope, context: SendContext): Promise<'accepted' | 'rejected'>;
+  /** `rejected` only if the provider definitely did nothing, `not-sent` only if it was never asked. Anything unclear throws. */
+  send(envelope: Envelope, context: SendContext): Promise<'accepted' | 'rejected' | 'not-sent'>;
   /** Reads the target. `absent` is not proof: a change can show up late. */
   readback(record: JobRecord, signal: AbortSignal): Promise<'applied' | 'absent' | 'unclear'>;
 }

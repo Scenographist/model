@@ -5,7 +5,7 @@ import { inputSchema, JOB, outputSchema, REF, type Action, type BrokerPort, type
 import { FixtureAudit, FixtureBroker, FixturePolicy, FIXTURE_OPERATIONS, FixtureSession, PROFILES, refOf, TARGETS } from '../server/fixtures.ts';
 import { Gateway } from '../server/gateway.ts';
 import { compileRegistry } from '../server/registry.ts';
-import type { EffectAdapter, JobLimits, JobRecord, LedgerPort, OpenRecord, Reserved, SendContext } from './contract.ts';
+import type { EffectAdapter, JobLimits, JobRecord, LedgerPort, OpenRecord, Reserved, SendContext, TargetPort } from './contract.ts';
 import { JobManager } from './manager.ts';
 
 /** `job.cancel` is at least a development change here; the manager asks again with the risk of the job itself. */
@@ -46,7 +46,7 @@ export class FixtureLedger implements LedgerPort {
 }
 
 /** `lost` applies the change and drops the answer. `never` drops the request itself. */
-export type SendScript = 'accepted' | 'rejected' | 'lost' | 'never' | 'hang';
+export type SendScript = 'accepted' | 'rejected' | 'not-sent' | 'lost' | 'never' | 'hang';
 export class FixtureProvider implements EffectAdapter {
   readonly sends: { envelope: Envelope; context: SendContext }[] = [];
   readonly effects: string[] = [];
@@ -56,10 +56,10 @@ export class FixtureProvider implements EffectAdapter {
   lag = 0;
   during: (() => void) | null = null;
   readFault: 'throw' | 'hang' | null = null;
-  async send(envelope: Envelope, context: SendContext): Promise<'accepted' | 'rejected'> {
+  async send(envelope: Envelope, context: SendContext): Promise<'accepted' | 'rejected' | 'not-sent'> {
     this.sends.push({ envelope, context });
     this.during?.();
-    if (this.script === 'rejected') return 'rejected';
+    if (this.script === 'rejected' || this.script === 'not-sent') return this.script;
     if (this.script === 'accepted' || this.script === 'lost') this.effects.push(context.jobRef);
     if (this.script === 'accepted') return 'accepted';
     if (this.script === 'hang') return new Promise(() => {});
@@ -77,11 +77,11 @@ export interface JobWorld { clock: ManualClock; policy: FixturePolicy; audit: Fi
 export const jobSession = (name: 'fixture-stage' | 'fixture-gallery', clock: ManualClock): TrustedSession => new FixtureSession(PROFILES[name]!, clock).value!;
 export const requestId = (n: number): string => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 
-export function jobWorld(limits: Partial<JobLimits> = {}, ledger = new FixtureLedger()): JobWorld {
+export function jobWorld(limits: Partial<JobLimits> = {}, ledger = new FixtureLedger(), targets?: TargetPort): JobWorld {
   const clock = new ManualClock(), policy = new FixturePolicy([...PROFILES['fixture-stage']!.offered, 'preview.toggle', 'job.get', 'job.cancel']), audit = new FixtureAudit(), provider = new FixtureProvider(), session = jobSession('fixture-stage', clock);
   const live = new Set([session]);
   let ids = 0;
-  const make = (): JobManager => new JobManager({ clock, policy, audit, ledger, adapter: provider, limits, holds: (s) => live.has(s as TrustedSession) && (s as TrustedSession).expiresAt > clock.now(), newId: () => digestJson(['job', ids++]).slice(0, 32) });
+  const make = (): JobManager => new JobManager({ clock, policy, audit, ledger, adapter: provider, limits, ...(targets ? { targets } : {}), holds: (s) => live.has(s as TrustedSession) && (s as TrustedSession).expiresAt > clock.now(), newId: () => digestJson(['job', ids++]).slice(0, 32) });
   const world: JobWorld = {
     clock, policy, audit, ledger, provider, live, session, manager: make(),
     restart() { world.manager.close(); return (world.manager = make()); },

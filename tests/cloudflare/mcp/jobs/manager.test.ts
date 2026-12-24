@@ -488,3 +488,27 @@ test('one plan is carried out once', async () => {
   assert.equal(w.provider.sends.length, 1);
   assert.equal(state(await plan(5, 5)), 'queued');
 });
+
+test('two sessions with their own handles still share one place for a resource', async () => {
+  // As in #75: each session has its own handle for `api`, and none for what it was not given.
+  const names = new Map<unknown, string>(), handleOf = (s: unknown): string | null => names.get(s) ?? null;
+  const w = jobWorld({}, undefined, { name: (s, h) => (handleOf(s) === h ? 'worker/api' : null), handle: (s, n) => (n === 'worker/api' ? handleOf(s) : null) });
+  openTargets(w);
+  const again = { ...w.session }, stranger = { ...w.session };
+  w.live.add(again); w.live.add(stranger);
+  names.set(w.session, target(1)); names.set(again, target(2));
+  const r = await submit(w, 1, target(1));
+  assert.equal(r.status, 'pending');
+  assert.deepEqual((await submit(w, 2, target(2), again)).warnings, ['target-busy']);
+  assert.deepEqual([await submit(w, 3, target(1), again), await submit(w, 4, target(1), stranger)].map((x) => [x.status, x.warnings]), Array(2).fill(['denied', ['target-not-available']]));
+  // After a reconnect: its own handle and the job itself will do, the handle of the old session will not.
+  assert.deepEqual(await Promise.all([target(2), ref(r), target(1)].map(async (t) => (await get(w, ref(r), again, t)).status)), ['pending', 'pending', 'denied']);
+  assert.equal((await get(w, ref(r), stranger, ref(r))).status, 'denied', 'no access to the resource any more');
+});
+
+test('what was never sent is not called a refusal of the provider', async () => {
+  const w = jobWorld(), r = await submit(w);
+  w.provider.script = 'not-sent';
+  assert.equal(await runOne(w), 'failed');
+  assert.deepEqual((await get(w, ref(r))).warnings, ['job-failed', 'not-sent']);
+});

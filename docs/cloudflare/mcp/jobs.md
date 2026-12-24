@@ -26,7 +26,7 @@ queued → reserved → sent → verifying → done | failed | unknown
 
 ## Handles
 
-A handle belongs to a project, an environment and an agent. It survives a new credential of the same agent, but a job that waits under an old credential is not sent under a new one. Every read needs a live session and a fresh policy decision on the target of the job. A handle of someone else, an unknown one, an expired one and a revoked one get the same answer. The `target` of the call must be the target of the job. After a reconnect the same agent continues with its handle, and the job uses the new session at dispatch. The policy revision stays the one of the submission.
+A handle belongs to a project, an environment and an agent. It survives a new credential of the same agent, but a job that waits under an old credential is not sent under a new one. Every read needs a live session and a fresh policy decision on the target of the job. A handle of someone else, an unknown one, an expired one and a revoked one get the same answer. The `target` of the call is the job itself, as in the catalogue of #73, or the resource that the job changes. After a reconnect the same agent continues with its job handle, and the job uses the new session at dispatch. Where approvals or plans belong to one session, as in #83, policy refuses such a dispatch and nothing is sent. The policy revision stays the one of the submission.
 
 Sending the same `requestId` with the same input returns the same job. When that job ended before a restart or was forgotten, the answer is `STALE` with `already-submitted`, and nothing is sent. This also happens when the ledger stored the job but its answer was lost. Other input under that id is refused.
 
@@ -94,7 +94,7 @@ Before anyone switches it on, these are needed:
 
 ## Limits
 
-- Two changes to one target are told apart by the handle. The host must give a resource one handle only.
+- A handle of #75 belongs to one session. `TargetPort` gives the lasting name behind it, so that two sessions cannot change one resource at the same time. A host may leave it out only where a handle means the same to every session.
 - One process owns the jobs. Several processes would need leases inside the ledger.
 - The input of a job lives in memory only. A restart ends jobs that were not sent; the agent must ask again.
 - `applied` is as good as the readback of the adapter. An adapter must recognise its own change, not just the wanted value.
