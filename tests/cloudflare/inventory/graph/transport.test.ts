@@ -65,7 +65,7 @@ test('failures keep their code, and only a 404 means that nothing is there', asy
   const failed = (code: string) => ({ status: 'failed', data: undefined, error: { code, retryable: false } }) as unknown as Partial<Result>;
   for (const [code, status, want] of [['THROTTLED', 429, 'THROTTLED'], ['DENIED', 403, 'DENIED'], ['DENIED', 404, 'NOT_FOUND'], ['STALE', 404, 'STALE']] as const) assert.deepEqual(await setup(failed(code), ['{}'], status).run(), { ok: false, code: want, requestId: uuid(1) });
   // Refused before anything was sent: an old answer must not turn up here.
-  assert.deepEqual(await setup(failed('DENIED'), []).run(), { ok: false, code: 'DENIED', requestId: uuid(1) });
+  assert.deepEqual(await setup(failed('DENIED'), []).run(), { ok: false, code: 'NOT_SENT', requestId: uuid(1) });
   assert.deepEqual(await setup({ data: { items: [] } }, []).run(), { ok: false, code: 'PROVIDER', requestId: uuid(1) });
 });
 

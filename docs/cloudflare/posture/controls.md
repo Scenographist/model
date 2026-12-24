@@ -86,6 +86,7 @@ missing. `parts` lists every source with `complete`, `partial`, `denied`,
 | `rule-not-readable`, `policy-not-readable` | A field was missing or had an unexpected form. The item keeps its place | Compare with the dashboard and extend the reader |
 | `contradictory-tls-settings` | TLS is off, and a lowest TLS version is set | Decide which of the two is meant |
 | `not-found` on `api-operation` | The plan may not include API Shield | Check the plan |
+| `policy-denied` | The broker refused the read itself. The provider was not asked | Check the session and the policy (#83) |
 | `provider-denied`, `grant-required`, `grant-missing` | The token, or the session, may not look | Check the grants in the project profile (#75) |
 | `listing-incomplete`, `throttled`, `timeout` | The list ended early | Ask again |
 
