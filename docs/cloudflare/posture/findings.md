@@ -142,12 +142,38 @@ readings.
 | Labels | Cases | Clean | TP | FP | FN | Critical found | Recall | False positives |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `author` | 145 | 43 | 80 | 0 | 0 | 26 of 26 | 100% | 0 of 43 clean cases |
+| `session-6` | 145 | 43 | 64 | 16 | 18 | **20 of 26** | **78%** | 0 of 43 clean cases |
 
-**These numbers are not independent.** One author wrote the rules, the cases and
-the labels. The labels were written before the first run and all agreed in it.
-That shows that the code does what its author meant. It does not show that the
-rules are right, or how they do on real configurations. The CF-P3 threshold of
-#62 stays open until somebody else has labelled cases.
+**The target of #62 is not met.** It asks for all critical cases and 95% recall
+against independent labels.
+
+- `author` is not independent. One author wrote the rules, the cases and these
+  labels, before the first run. That shows only that the code does what its
+  author meant.
+- `session-6` was labelled blind by another model agent, not a person. It had read
+  this document, with the author's totals in it. Its score stands as it was handed in.
+
+Looked at afterwards, and so no longer blind, the 30 differing cases of `session-6` have
+these causes:
+
+- **Names (12 false positives and 12 misses).** This document did not say how to
+  write a permission, or which resource an advisory belongs to. With these two
+  matched, the score is 24 of 26 and 93%.
+- **Grants on a zone (3 and 3).** The rule reports them on the account, so that a
+  grant with another scope is the same finding. The labels name the zone. With
+  this matched too, it is 26 of 26 and 96%. The finding does not say which zone
+  is meant. That is a gap in the rule, not a wrong label.
+- **Values that are not known (cases 032 and 088).** The rules say missing evidence
+  for a record type or method that #90 does not know. The labels say deviation.
+- **A phase with only a stranger's ruleset (case 058).** The rules say missing
+  evidence, since nothing shows whether it protects. The labels say deviation.
+- **A Worker read in part (case 112).** The rules still report a drift that was
+  seen. The labels report only the missing evidence.
+- **How much missing evidence is listed.** The rules also list what depends on the
+  missing part, such as records that nobody approved. For Access they leave out
+  an application that may be public (case 074), and the labels do not.
+
+No rule was changed for any of these. A person has to decide the open ones.
 
 ### Label the cases independently
 
@@ -161,9 +187,22 @@ rules are right, or how they do on real configurations. The CF-P3 threshold of
 
    Each label is a classification, a severity (`not-rated` for missing evidence),
    a rule, a resource and, for firewall phases, grants, bindings and advisories, a
-   subject. An empty list is a clean case.
+   subject. An empty list is a clean case. The names are:
+
+   | Rule | Resource | Subject |
+   | --- | --- | --- |
+   | `tls-mode`, `tls-minimum` | The zone | None |
+   | `dns-exposure`, `access-coverage`, `api-inventory` | The record, application or operation | None |
+   | `waf-phase` | The zone | The phase |
+   | `grant-excess` | The account, also for a grant on a zone | Slot and permission, such as `read DNS Write` |
+   | `binding-drift` | The Worker | The binding |
+   | `dependency-advisory` | The Worker that holds the packages | The advisory |
+
+   Where a whole reading is missing, the resource is `project` for grants, and for
+   packages, without a subject.
 3. Run `UPDATE_EXAMPLES=1 npm test -- tests/cloudflare/posture/findings/examples.test.ts`, then the
-   tests of this folder. They hold every set of labels to the thresholds.
+   tests of this folder. They hold every set of labels to the thresholds, except
+   those that `corpus.test.ts` lists as missed, with their score.
 4. Report each difference. Do not change a rule to fit these cases. For a real
    holdout, write new cases and keep them out of this repository until the rules
    are frozen.
