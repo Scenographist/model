@@ -68,6 +68,8 @@ export interface Reading<T> {
   readonly identity: (item: T) => string;
   /** For a read of one named resource: "not found" is then an answer. For a listing it never is. */
   readonly single?: true;
+  /** Fewer pages than the operation allows, when several reads of it share one job. */
+  readonly maxPages?: number;
 }
 
 export const SKIP = Symbol('not in scope');
@@ -212,7 +214,7 @@ export async function collect<T>(ports: CollectorPorts, reading: Reading<T>, dea
         else if (before !== digest) { found.delete(identity); reasons.add('CONFLICTING_ITEM'); }
       }
       if (page.next === null) break;
-      if (!op.paging || op.paging.codec === 'single' || seen.has(page.next) || calls >= op.paging.maxPages) { reasons.add('LISTING_INCOMPLETE'); break; }
+      if (!op.paging || op.paging.codec === 'single' || seen.has(page.next) || calls >= Math.min(op.paging.maxPages, reading.maxPages ?? Infinity)) { reasons.add('LISTING_INCOMPLETE'); break; }
       seen.add(page.next);
       next = page.next;
     }
