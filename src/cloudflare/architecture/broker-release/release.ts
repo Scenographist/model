@@ -3,7 +3,9 @@
 import { digestJson, sha256 } from '../../../core/digest.ts';
 import { isPlainObject, type Schema, validate } from '../../../core/json-schema.ts';
 import { Refusal } from '../../../core/refusal.ts';
+import { type Catalog, isCatalog } from '../catalog/catalog.ts';
 import { DIGEST, int, list, object, oneOf, text } from '../catalog/primitives.ts';
+import { operationId } from '../catalog/spec.ts';
 
 export const RELEASE_SCHEMA = 'sceno.model.cloudflare.broker-release/v1';
 export interface Pin { readonly name: string; readonly version: string; readonly integrity: string; readonly license: string; readonly source: string }
@@ -69,6 +71,9 @@ export function verifyRelease(given: unknown, files: Readonly<Record<string, str
   verified.add(release);
   return release;
 }
+
+/** The digest covers the operations as well. The list is compared too, because people read the list. */
+export const isCatalogOf = (m: ReleaseManifest, catalog: Catalog): boolean => isCatalog(catalog) && catalog.digest === m.catalogDigest && digestJson(catalog.operations.map(operationId).sort()) === digestJson([...m.operations].sort());
 
 /** Every file that an entry point needs. `importsOf` gives the module names in a text. */
 export function buildGraph(entry: string, read: (path: string) => string, importsOf: (text: string) => readonly string[]): { readonly files: readonly string[]; readonly modules: readonly string[] } {

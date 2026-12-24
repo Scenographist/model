@@ -1,7 +1,8 @@
+import { readFileSync } from 'node:fs';
 import { FIXTURE_EPOCH, ManualClock } from '../../../../src/core/clock.ts';
-import { sha256 } from '../../../../src/core/digest.ts';
+import { digestJson, sha256 } from '../../../../src/core/digest.ts';
 import { compileCatalog, operationId, reviewedAs, type ScopeValue } from '../../../../src/cloudflare/architecture/catalog/index.ts';
-import { type Configuration, describeRelease, Deployment, type DeploymentPorts, fixedWire, type HttpPort, Installation, type ReleaseMeta, sdkWire, type VerifiedRelease, verifyRelease } from '../../../../src/cloudflare/architecture/broker-release/index.ts';
+import { activate, type Activation, type Configuration, describeRelease, Deployment, type DeploymentPorts, fixedWire, type HttpPort, Installation, type ReleaseMeta, sdkWire, type VerifiedRelease, verifyRelease } from '../../../../src/cloudflare/architecture/broker-release/index.ts';
 import type { Wire } from '../../../../src/cloudflare/architecture/transport/index.ts';
 import { type Environment, Simulator, SimulatorClock, type Tenant } from '../../../../src/cloudflare/verification/simulator/index.ts';
 import { type Audit, fragment, QUERY, scope as scopeOf, UPLOAD } from '../transport/support.ts';
@@ -14,6 +15,15 @@ export const FILES = { 'src/cloudflare/index.ts': 'export {};', 'src/core/refusa
 export const meta = (more: Partial<ReleaseMeta> = {}): ReleaseMeta => ({ version: '1.0.0', contract: '1.0', profileSchemas: [1], state: { reads: [1], writes: 1 }, node: '>=22.18.0 <23', pins: [PIN], commit: 'c'.repeat(40), catalogDigest: catalog.digest, operations: catalog.operations.map(operationId), host: 'none', ...more });
 export const release = (more: Partial<ReleaseMeta> = {}, files: Readonly<Record<string, string>> = FILES): VerifiedRelease => { const r = describeRelease(files, meta(more)); return verifyRelease(r.manifest, files, r.digest); };
 export const configuration = (project = 'aurora', more: Partial<Configuration> = {}): Configuration => ({ project, environment: 'production', revision: 1, profileSchema: 1, needsContract: '1.0', cacheMs: 0, concurrency: 4, ...more });
+const read = (f: string) => JSON.parse(readFileSync(`contracts/cloudflare/architecture/broker-release/${f}`, 'utf8'));
+/** Everything that `activate` asks for, made up. Only ever used with a sender that is a stub. */
+export function gate(built: VerifiedRelease = release({ host: 'separate-package' }), config = configuration()) {
+  const checklist = read('activation-checklist.v1.json');
+  const confirmations = checklist.items.map((i: any) => ({ id: i.id, confirmedBy: 'reviewer', record: 'https://github.com/Scenographist/model/issues/106#issuecomment-1', releaseDigest: built.digest }));
+  const host = { host: 'separate-package', decidedBy: 'owner', decidedOn: '2026-12-24', record: 'https://github.com/Scenographist/model/issues/72' } as const;
+  return { host, release: built, catalog, configuration: config as any, policy: { releaseDigest: built.digest, configurationDigest: digestJson(config), author: 'author', reviewers: ['reviewer'] }, checklist, confirmations };
+}
+export const activation = (built?: VerifiedRelease): Activation => activate(gate(built));
 export const ADAPTER = { kind: 'adapter', adapter: 'library', needsContract: '1.0' } as const;
 
 /** The simulator behind the HTTP port of a host. */

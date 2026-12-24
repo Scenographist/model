@@ -6,12 +6,12 @@ import { deniedTargets } from '../../../../src/net/guard.ts';
 import { digestJson } from '../../../../src/core/digest.ts';
 import { FIXTURE_EPOCH } from '../../../../src/core/clock.ts';
 import { compileCatalog, operationId } from '../../../../src/cloudflare/architecture/catalog/index.ts';
-import { activate, buildGraph, checkUrl, Deployment, describeRelease, fixedWire, type HttpRequest, Installation, sdkWire, singleOrigin, verifyRelease } from '../../../../src/cloudflare/architecture/broker-release/index.ts';
+import { activate, buildGraph, CHECKLIST_DIGEST, checkUrl, Deployment, describeRelease, fixedWire, type HttpRequest, Installation, sdkWire, singleOrigin, verifyRelease } from '../../../../src/cloudflare/architecture/broker-release/index.ts';
 import { compileRequest } from '../../../../src/cloudflare/architecture/transport/index.ts';
 import { assertNoViolations, leaks } from '../../../../src/cloudflare/verification/simulator/index.ts';
 import { fragment, QUERY, scope, UPLOAD } from '../transport/support.ts';
 import { fakeSdk } from './fake-sdk.ts';
-import { ADAPTER, catalog, configuration, deploy, FILES, type Kind, meta, newSim, PIN, release } from './support.ts';
+import { ADAPTER, activation as activated, catalog, configuration, deploy, FILES, gate, type Kind, meta, newSim, PIN, release } from './support.ts';
 
 const DIR = 'contracts/cloudflare/architecture/broker-release/';
 const read = (f: string) => JSON.parse(readFileSync(DIR + f, 'utf8'));
@@ -84,6 +84,7 @@ test('the official client and fixed REST give the same requests, answers and att
   }
 });
 
+const on = activated();
 test('what the real client was seen to send is what the fixed adapter sends', async () => {
   const seen = read('sdk-observed.v1.json');
   assert.equal(seen.package.version, '5.2.0');
@@ -92,8 +93,8 @@ test('what the real client was seen to send is what the fixed adapter sends', as
   for (const c of seen.requests) {
     const spec = catalog.operations.find((o) => operationId(o) === c.operation)!;
     const compiled = compileRequest(spec, scope('aurora', 'production', 'read', { 'target.id': 'target-id' }), window, spec.paging ? { number: 2, cursor: 'a b&c=/é+\'~*!()', size: 50 } : null, { requests: QUERY, upload: UPLOAD });
-    await fixedWire(http).send(compiled, context());
-    await sdkWire(fakeSdk() as any, http).send(compiled, context());
+    await fixedWire(http, on).send(compiled, context());
+    await sdkWire(fakeSdk() as any, http, on).send(compiled, context());
     assert.deepEqual(requests.splice(0).map(shape), [c.sent, c.sent], c.operation);
   }
   assert.equal(seen.facts['an ambient key and e-mail win over an explicit token'], true, 'why every option is given');
@@ -103,25 +104,25 @@ test('what the real client was seen to send is what the fixed adapter sends', as
 test('a client that takes its settings from the environment, retries or goes elsewhere is stopped', async () => {
   const sent: HttpRequest[] = [], http = (status = 200, headers = {}) => ({ send: async (r: HttpRequest) => { sent.push(r); return { status, headers, body: 'provider-canary' }; } });
   const ambient = { CLOUDFLARE_API_TOKEN: 'ambient', CLOUDFLARE_API_KEY: 'ambient', CLOUDFLARE_EMAIL: 'ambient', CLOUDFLARE_BASE_URL: 'https://elsewhere.example/client/v4' };
-  await sdkWire(fakeSdk(ambient) as any, http()).send(listZones, context());
+  await sdkWire(fakeSdk(ambient) as any, http(), on).send(listZones, context());
   assert.deepEqual([sent.length, sent[0]!.url, sent[0]!.headers], [1, 'https://api.cloudflare.com/client/v4/zones?account.id=abc&page=1', { accept: 'application/json', authorization: 'Bearer lease-canary' }]);
   // Had an option been left out, the ambient one would have been used. That is refused too.
   const forgetful = (drop: string) => (o: any) => { const { [drop]: _, ...rest } = o; return fakeSdk(ambient)(rest); };
-  for (const drop of ['apiToken', 'baseURL']) await assert.rejects(sdkWire(forgetful(drop) as any, http()).send(listZones, context()), /WRONG_/, drop);
-  await assert.rejects(sdkWire(((o: any) => fakeSdk(ambient)({ fetch: o.fetch, baseURL: o.baseURL })) as any, http()).send(listZones, context()), /WRONG_CREDENTIAL/);
+  for (const drop of ['apiToken', 'baseURL']) await assert.rejects(sdkWire(forgetful(drop) as any, http(), on).send(listZones, context()), /WRONG_/, drop);
+  await assert.rejects(sdkWire(((o: any) => fakeSdk(ambient)({ fetch: o.fetch, baseURL: o.baseURL })) as any, http(), on).send(listZones, context()), /WRONG_CREDENTIAL/);
   assert.equal(sent.length, 1);
 
-  for (const status of [429, 503]) { sent.length = 0; assert.equal((await sdkWire(fakeSdk({}, { retries: 2 }) as any, http(status)).send(listZones, context())).status, status); assert.equal(sent.length, 1); }
+  for (const status of [429, 503]) { sent.length = 0; assert.equal((await sdkWire(fakeSdk({}, { retries: 2 }) as any, http(status), on).send(listZones, context())).status, status); assert.equal(sent.length, 1); }
   sent.length = 0;
-  await assert.rejects(sdkWire(fakeSdk({}, { twice: true }) as any, http()).send(listZones, context()), /NESTED_RETRY/);
+  await assert.rejects(sdkWire(fakeSdk({}, { twice: true }) as any, http(), on).send(listZones, context()), /NESTED_RETRY/);
   assert.equal(sent.length, 1);
 
-  const moved = await sdkWire(fakeSdk() as any, http(302, { location: 'https://elsewhere.example' })).send(listZones, context());
+  const moved = await sdkWire(fakeSdk() as any, http(302, { location: 'https://elsewhere.example' }), on).send(listZones, context());
   assert.deepEqual([moved.status, sent.at(-1)!.redirect], [302, 'manual']);
   // An error of the client repeats the answer and the request. Neither gets out.
   const leaky = { send: async () => { throw Object.assign(new Error('reset'), { code: 'CONNECTION_RESET' }); } };
-  await assert.rejects(sdkWire(fakeSdk() as any, leaky).send(listZones, context()), (e: any) => e.code === 'CONNECTION_RESET' && !/canary/.test(`${e.stack} ${JSON.stringify(e)}`));
-  await assert.rejects(sdkWire((() => ({ get: async () => ({}) })) as any, http()).send(listZones, context()), /sent nothing/);
+  await assert.rejects(sdkWire(fakeSdk() as any, leaky, on).send(listZones, context()), (e: any) => e.code === 'CONNECTION_RESET' && !/canary/.test(`${e.stack} ${JSON.stringify(e)}`));
+  await assert.rejects(sdkWire((() => ({ get: async () => ({}) })) as any, http(), on).send(listZones, context()), /sent nothing/);
 });
 
 test('only the reviewed address can be called', async () => {
@@ -129,7 +130,7 @@ test('only the reviewed address can be called', async () => {
   for (const bad of ['http://api.cloudflare.com/client/v4/zones', 'https://api.cloudflare.com.elsewhere.example/client/v4/zones', 'https://elsewhere.example/client/v4/zones', 'https://user:x@api.cloudflare.com/client/v4/zones', 'https://api.cloudflare.com:8443/client/v4/zones', 'https://api.cloudflare.com/client/v5/zones', 'https://api.cloudflare.com/client/v4/../../x', 'https://api.cloudflare.com/client/v4/%2e%2e/x', 'https://api.cloudflare.com/client/v4//x', 'https://API.cloudflare.com/client/v4/zones', 'https://api.cloudflare.com/client/v4/zones#x', 'https://127.0.0.1/client/v4/zones', 'zones', '']) assert.throws(() => checkUrl(bad), /WRONG_ORIGIN/, bad);
   const base = { method: 'GET', url: 'https://api.cloudflare.com/client/v4/zones', headers: { Authorization: 'Bearer t' }, body: null, redirect: 'manual' as const, signal: undefined, maxBytes: 1 };
   const never = { send: async () => { throw new Error('sent'); } };
-  for (const bad of [{ headers: {} }, { headers: { authorization: 'Bearer other' } }, { headers: { authorization: 'Bearer t', 'X-Auth-Key': 'k' } }, { method: 'CONNECT' }]) await assert.rejects(singleOrigin(never, 't').send({ ...base, ...bad } as any), /WRONG_/);
+  for (const bad of [{ headers: {} }, { headers: { authorization: 'Bearer other' } }, { headers: { authorization: 'Bearer t', 'X-Auth-Key': 'k' } }, { method: 'CONNECT' }]) await assert.rejects(singleOrigin(never, 't', { method: 'GET', url: base.url, body: null }, 'https://api.cloudflare.com/client/v4').send({ ...base, ...bad } as any), /WRONG_/);
 });
 
 test('a package is what its published digest says, or it is nothing', () => {
@@ -159,17 +160,14 @@ test('the package holds only what the broker needs, and no way to the network', 
 });
 
 test('nothing reaches a provider without the host, the proof and every confirmation', () => {
-  const host = { host: 'separate-package', decidedBy: 'owner', decidedOn: '2026-12-24', record: 'https://github.com/Scenographist/model/issues/72' } as const;
-  const checklist = read('activation-checklist.v1.json'), built = release({ host: 'separate-package' }), config = configuration();
-  const confirmations = checklist.items.map((i: any) => ({ id: i.id, confirmedBy: 'reviewer', record: 'https://github.com/Scenographist/model/issues/106#issuecomment-1', releaseDigest: built.digest }));
-  const policy = { releaseDigest: built.digest, configurationDigest: digestJson(config), author: 'author', reviewers: ['reviewer'] };
-  const all = { host, release: built, catalog, configuration: config as any, policy, checklist, confirmations };
+  const built = release({ host: 'separate-package' }), all = gate(built), { host, policy, checklist, confirmations } = all;
+  assert.equal(digestJson(checklist), CHECKLIST_DIGEST, 'a changed list needs a changed digest in the code, and so a review');
   const activation = activate(all);
   const other = describeRelease(FILES, meta({ host: 'separate-package' }));
   for (const [what, change, code] of [
     ['no host', { host: null }, /HOST_UNDECIDED/], ['this repository', { host: { ...host, host: 'model-repository' } }, /HOST_NOT_ALLOWED/], ['no proof', { release: other }, /NO_INTEGRITY_PROOF/], ['a copy', { release: { ...built } }, /NO_INTEGRITY_PROOF/],
-    ['another host', { release: release() }, /built for another host/], ['no client', { release: release({ host: 'separate-package', pins: [] }) }, /no pinned provider client/], ['unreviewed', { catalog: compileCatalog([fragment], { ungated: true }) }, /review records/],
-    ['another configuration', { configuration: configuration('aurora', { cacheMs: 1 }) }, /another configuration/], ['own review', { policy: { ...policy, reviewers: ['author'] } }, /cannot review/],
+    ['another host', { release: release() }, /built for another host/], ['no such operation', { release: release({ host: 'separate-package', operations: [] }) }, /not the one of the package/], ['a short list', { checklist: { ...checklist, items: checklist.items.slice(0, 1) } }, /not the reviewed one/], ['unreviewed', { catalog: compileCatalog([fragment], { ungated: true }) }, /review records/],
+    ['another configuration', { configuration: configuration('aurora', { cacheMs: 1 }) }, /another configuration/], ['own review in capitals', { policy: { ...policy, author: 'Reviewer' } }, /cannot review/], ['own review', { policy: { ...policy, reviewers: ['author'] } }, /cannot review/],
     ['one missing', { confirmations: confirmations.slice(1) }, new RegExp(`${checklist.items[0].id} is not confirmed`)], ['an old one', { confirmations: confirmations.map((c: any) => ({ ...c, releaseDigest: '0'.repeat(64) })) }, /not confirmed for this package/],
     ['by somebody else', { confirmations: confirmations.map((c: any) => ({ ...c, confirmedBy: 'passer-by' })) }, /not confirmed/], ['an empty list', { checklist: { ...checklist, items: [] }, confirmations: [] }, /NOT_READY/], ['no policy', { policy: null }, /NOT_READY/],
   ] as [string, any, RegExp][]) assert.throws(() => activate({ ...all, ...change }), code, what);
@@ -192,7 +190,8 @@ test('install, upgrade and roll back, and a refused step changes nothing', async
   for (const step of file.steps) {
     const before = d.installation.active;
     d.setOpen(step.openWrites ?? 0);
-    const run = () => (step.action === 'rollback' ? d.installation.rollback(releases[step.expected]!.digest) : d.installation.upgrade(releases[step.to]!, configuration('aurora', step.configuration), releases[step.expected]!.digest));
+    const expected = { releaseDigest: releases[step.expected]!.digest, configurationDigest: step.configurationDigest ?? d.installation.running!.configurationDigest };
+    const run = () => (step.action === 'rollback' ? d.installation.rollback(expected) : d.installation.upgrade(releases[step.to]!, configuration('aurora', step.configuration), expected));
     if (step.refused) { assert.throws(run, new RegExp(`Refusal: ${step.refused}`), step.name); assert.equal(d.installation.active, before, step.name); continue; }
     const receipt = run();
     assert.deepEqual([receipt.version, receipt.configurationRevision, d.installation.active!.epoch], [releases[step.to]!.manifest.version, step.configuration.revision, before!.epoch + 1], step.name);
@@ -204,7 +203,7 @@ test('an upgrade ends the sessions and continuations of the old package, and a r
   const sim = newSim({ extraDnsRecords: 5 }), v1 = release(), v2 = release({ version: '1.1.0' });
   const d = deploy(sim, 'aurora', { installed: v1 });
   const first = await d.call('dns.records', d.input(1, { page: { limit: 2 } }));
-  d.installation.upgrade(v2, configuration('aurora', { revision: 2 }), v1.digest);
+  d.installation.upgrade(v2, configuration('aurora', { revision: 2 }), d.installation.running!);
   const calls = sim.attempts.length;
   assert.deepEqual(said(await d.call('dns.records', d.input(2))), ['denied', 'DENIED', []]);
   const next = d.start(), session = d.session(next);
@@ -212,7 +211,7 @@ test('an upgrade ends the sessions and continuations of the old package, and a r
   assert.deepEqual(said(await d.call('dns.records', d.input(3, { page: { limit: 2, cursor: first.next } }), session, next)), ['denied', 'STALE', []]);
   assert.equal(sim.attempts.length, calls);
   assert.equal((await d.call('dns.records', d.input(4), session, next)).status, 'ok');
-  d.installation.rollback(v2.digest);
+  d.installation.rollback(d.installation.running!);
   assert.deepEqual([d.installation.active!.release.digest, d.installation.active!.configuration.revision], [v1.digest, 1]);
   assert.deepEqual(said(await d.call('dns.records', d.input(5))), ['denied', 'DENIED', []], 'the first deployment stays closed');
   assert.deepEqual(said(await d.call('dns.records', d.input(5), session, next)), ['denied', 'DENIED', []]);

@@ -25,13 +25,15 @@ The host is a process with its own identity. It alone has:
 - the sessions (`deployment.sessions`), the audit store and the installation policy
 
 A caller has a tool name, an input and a session object that it cannot make.
+An adapter gets `deployment.port`, which can call and nothing else.
 There is no default token, no shared cache, no way to name an address, and no
 operation that runs a request of the caller's own.
 
 A product gives its own profile and policy as `authorize` and `Configuration`.
 It gets nothing from the permissions that the product itself has. A scope that
 is about another project, subject, environment, policy or credential generation
-than the session is refused, whoever made it.
+than the session is refused, whoever made it. The scope is copied first, so a later
+change of it does nothing.
 
 ## Which client
 
@@ -40,7 +42,7 @@ than the session is refused, whoever made it.
 | Adapter | `fixedWire(http)` | `sdkWire((o) => new Cloudflare(o), http)` in the host |
 | Requests, results, attempts, errors | The same | The same |
 | Adds dependencies | None | 7, among them `node-fetch` |
-| Use it when | Always possible | The host wants the vendor's client, for example for uploads |
+| Use it when | Always possible. The package then needs no pin | The host wants the vendor's client, for example for uploads |
 
 What the real SDK did is in
 [sdk-observed.v1.json](../../../contracts/cloudflare/architecture/broker-release/sdk-observed.v1.json).
@@ -55,6 +57,13 @@ request left the process. Four things matter:
   option, and refuses a request with any other credential or address.
 - Its errors hold the provider's text. The adapter never lets it see an answer.
 - With `DEBUG=true` it logs the token. The host must not set that.
+
+Whatever the client writes is compared with what the operation was compiled to:
+method, address and body. Anything else is refused as `WRONG_REQUEST`.
+
+A client that was made without an activation sends to `https://provider.invalid`, a
+name that cannot exist. So a source that is labelled `simulated` by mistake still
+does not reach the provider.
 
 Redirects are not followed: the port is told `manual`, and the transport treats
 a 3xx as a failure.
@@ -76,17 +85,37 @@ for the network.
 
 ```ts
 installation.install(release, configuration);
-installation.upgrade(next, { ...configuration, revision: 2 }, release.digest);
-installation.rollback(next.digest);
+installation.upgrade(next, { ...configuration, revision: 2 }, installation.running);
+installation.rollback(installation.running);
 ```
 
-- A step names the package that the operator believes is running, or is `STALE`.
-- A step is refused while a write is under way or its outcome is unknown.
-- A package that cannot read the stored records of the running one is refused,
-  in both directions. To go back after such a change, first write the old form.
+- A step names the package and the configuration that the operator believes are
+  running, or is `STALE`. An operator should pass what they last saw, not ask for it
+  in the same moment as in the example.
+- A step is refused while a write is under way or its outcome is unknown. The
+  installation counts the writes of this process itself, from the call to its end.
+- A package that cannot read every record version that was ever written here is
+  refused, in both directions. There is no migration yet, so there is no way back
+  over such a change.
+- A changed configuration needs a revision that was never used. Another project or
+  environment needs its own installation.
 - A rollback restores the package **and** its configuration. There is one step back.
-- Each step ends every session, continuation and cached answer from before it.
+- Each step ends every session, continuation and cached answer from before it. A read
+  that is under way is denied, sends nothing more, and its record says `denied`.
 - A refused step changes nothing.
+
+## Time and records
+
+- The policy engine and each audit record have five seconds. The deadline of a
+  request starts after the policy engine has answered.
+- A session is checked again after the policy engine, and around the lease of the
+  credential and the claim of a write.
+- A cached answer needs a lease too, so taking a credential back takes effect at once.
+- Every refusal and every cached answer is recorded, with the digest of its input.
+  Only an envelope without a valid request id is rejected without a record, because
+  nothing could be answered.
+
+## The rehearsal
 
 [upgrade.v1.json](../../../contracts/cloudflare/architecture/broker-release/upgrade.v1.json)
 is the rehearsal. The test runs it.
@@ -97,11 +126,12 @@ is the rehearsal. The test runs it.
 `activate` gives one only when all of this is true, and lists everything that is not:
 
 1. The owner has chosen a host, in a public record. This repository can never be it.
-2. The package was verified, was built for that host and pins its client.
-3. The catalogue was compiled with review records and is the package's own.
+2. The package was verified and was built for that host. The official SDK can only be used if the package pins it.
+3. The catalogue was compiled with review records and is the package's own, with the same list of operations.
 4. The installation policy, kept apart from the package, names this package and this configuration.
 5. Each item of [the checklist](../../../contracts/cloudflare/architecture/broker-release/activation-checklist.v1.json)
-   is confirmed for this package by a named reviewer who is not its author.
+   is confirmed for this package by a named reviewer who is not its author. The digest
+   of that list is in the code, so a shorter one is refused.
 
 The gate checks that somebody confirmed, not that it is true. It is no substitute
 for the host's own access control.
@@ -116,7 +146,7 @@ and one audit record.
 
 | Issue | How | Result |
 |---|---|---|
-| #102 at `664c820` | Its suite, on the broker composed here, in all six profiles | 348 tested, 0 failed, 6 blocked: two planners (#89), and four permissions that are proposals |
+| #102 at `664c820` | Its suite, on the broker composed here, in all six profiles | 348 tested, 0 failed, 116 that do not apply, 6 blocked: two planners (#89), and four permissions that are proposals |
 | #94 at `5bacdd4` | A tool call through its gateway, in two pages, then after an upgrade | Passes. The upgrade ends the session |
 | #84 at `ca0a515` | `ledgerAudit` with its real `Ledger`, in a separate checkout | Reads and refusals are recorded, and a broken journal stops every call |
 

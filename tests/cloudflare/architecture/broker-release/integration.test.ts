@@ -30,7 +30,7 @@ test('the MCP server of #94 calls through the composed broker', async () => {
   let session: typeof d.mine | null = d.mine, n = 0;
   const decisions: unknown[] = [];
   const gateway = new Gateway({
-    registry: compileRegistry(fromCatalog(catalog, 'production')), session: { current: () => session }, broker: d.deployment, clock: sim.clock, newId: () => digestJson(n++).slice(0, 32),
+    registry: compileRegistry(fromCatalog(catalog, 'production')), session: { current: () => session }, broker: d.deployment.port, clock: sim.clock, newId: () => digestJson(n++).slice(0, 32),
     policy: { epoch: () => 'epoch-1', offers: () => true, authorize: () => ({ effect: 'allow', reason: 'test' }) },
     audit: { decide: (r) => { decisions.push(r); return `ref_${digestJson(`audit ${decisions.length}`).slice(0, 32)}`; }, finish: () => {} },
   });
@@ -42,7 +42,7 @@ test('the MCP server of #94 calls through the composed broker', async () => {
   assert.deepEqual(leaks(sim, [first, second, decisions, d.audits]), []);
   const sent = sim.attempts.length;
   // The server has no way around a deployment that was replaced.
-  d.installation.upgrade(release({ version: '1.0.1' }), configuration('aurora', { revision: 2 }), d.installation.active!.release.digest);
+  d.installation.upgrade(release({ version: '1.0.1' }), configuration('aurora', { revision: 2 }), d.installation.running!);
   assert.equal((await call(d.input(3))).result.status, 'denied');
   session = null;
   assert.equal((await call(d.input(4))).result.status, 'denied');
