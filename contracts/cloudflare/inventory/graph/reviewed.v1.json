@@ -41,7 +41,7 @@
   },
   {
     "operation": "inventory.read-account/default",
-    "digest": "8a13da4b6d1957b12c1d6eb8e145890a9846d8d7f698e50f8421ae3283ff3ed2",
+    "digest": "1001bc73aa076f1f3d94dbbffcd97b7f0824775728cdd15529dda858f8a8942b",
     "risk": {
       "development": "R",
       "preview": "R",
