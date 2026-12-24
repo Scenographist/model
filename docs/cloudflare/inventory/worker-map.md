@@ -146,8 +146,9 @@ a refusal. A test compares them with what the tool answers.
 `integrated.test.ts` runs every view on the transport of #82 and the simulator
 of #74, in production and in preview, and compares the edges and the active
 version with the simulator's reference. Both are on other branches, so the test
-is skipped here until those are merged. The simulator has no live Pages
-deployment, so `release` is `unknown` there.
+is skipped here until those are merged. Nobody attests
+anything there, so `release` is `unknown`. The simulator cannot say which build
+made a version. The test answers that one call itself.
 
 ## Limits
 

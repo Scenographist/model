@@ -211,7 +211,7 @@
   },
   {
     "operation": "worker.read-version-builds/default",
-    "digest": "639b0bfd36a4151c3ac521b0220d73fefa54015e6f172fdf714b7163a83c2db8",
+    "digest": "756ffb6db215f0049b618c5a6fd9bc34f2dac735d33d8673753b58bd8be45244",
     "risk": {
       "development": "R",
       "preview": "R",
