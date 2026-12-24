@@ -1,0 +1,380 @@
+{
+  "schema": "sceno.model.candidate-registry/v1",
+  "kind": "real",
+  "sources": [],
+  "roles": {
+    "code": [
+      "Qwen3-Coder-Next",
+      "Qwen3-Coder-30B-A3B-Instruct",
+      "Qwen3.6-35B-A3B",
+      "Qwen3.8-27B",
+      "Qwen3.5-9B"
+    ],
+    "structured-tools": [
+      "Qwen3.5-9B",
+      "Qwen3.8-27B",
+      "Qwen3.6-35B-A3B"
+    ],
+    "visual-reasoning": [
+      "Qwen3-VL-8B-Instruct",
+      "Qwen3.5-9B"
+    ],
+    "long-context": [
+      "Qwen3.6-35B-A3B",
+      "Qwen3.8-27B",
+      "Qwen3-Coder-Next"
+    ],
+    "spatial-math": [
+      "Qwen3.8-27B",
+      "Qwen3.6-35B-A3B",
+      "Qwen3.5-9B"
+    ],
+    "embedding": [
+      "Qwen3-Embedding-0.6B"
+    ],
+    "reranking": [
+      "Qwen3-Reranker-0.6B"
+    ],
+    "hosted-comparison": [
+      "DeepSeek-V4-Flash"
+    ]
+  },
+  "candidates": [
+    {
+      "id": "Qwen3.5-9B",
+      "publisher": "Qwen",
+      "status": "current",
+      "kind": "chat",
+      "architecture": {
+        "status": "unknown",
+        "reason": "not yet read from the publisher"
+      },
+      "totalParameters": {
+        "status": "unknown",
+        "reason": "not yet read from the publisher"
+      },
+      "activeParameters": {
+        "status": "unknown",
+        "reason": "not yet read from the publisher"
+      },
+      "contextTokens": {
+        "status": "unknown",
+        "reason": "not yet read from the publisher"
+      },
+      "modalities": {
+        "status": "unknown",
+        "reason": "not yet read from the publisher"
+      },
+      "toolCallParser": {
+        "status": "unknown",
+        "reason": "not yet read from the publisher"
+      },
+      "processorSha256": null,
+      "permittedUses": [],
+      "admission": {
+        "status": "pending",
+        "generation": null
+      },
+      "builds": []
+    },
+    {
+      "id": "Qwen3.8-27B",
+      "publisher": "Qwen",
+      "status": "current",
+      "kind": "chat",
+      "architecture": {
+        "status": "unknown",
+        "reason": "not yet read from the publisher"
+      },
+      "totalParameters": {
+        "status": "unknown",
+        "reason": "not yet read from the publisher"
+      },
+      "activeParameters": {
+        "status": "unknown",
+        "reason": "not yet read from the publisher"
+      },
+      "contextTokens": {
+        "status": "unknown",
+        "reason": "not yet read from the publisher"
+      },
+      "modalities": {
+        "status": "unknown",
+        "reason": "not yet read from the publisher"
+      },
+      "toolCallParser": {
+        "status": "unknown",
+        "reason": "not yet read from the publisher"
+      },
+      "processorSha256": null,
+      "permittedUses": [],
+      "admission": {
+        "status": "pending",
+        "generation": null
+      },
+      "builds": []
+    },
+    {
+      "id": "Qwen3.6-35B-A3B",
+      "publisher": "Qwen",
+      "status": "current",
+      "kind": "chat",
+      "architecture": {
+        "status": "unknown",
+        "reason": "not yet read from the publisher"
+      },
+      "totalParameters": {
+        "status": "unknown",
+        "reason": "not yet read from the publisher"
+      },
+      "activeParameters": {
+        "status": "unknown",
+        "reason": "not yet read from the publisher"
+      },
+      "contextTokens": {
+        "status": "unknown",
+        "reason": "not yet read from the publisher"
+      },
+      "modalities": {
+        "status": "unknown",
+        "reason": "not yet read from the publisher"
+      },
+      "toolCallParser": {
+        "status": "unknown",
+        "reason": "not yet read from the publisher"
+      },
+      "processorSha256": null,
+      "permittedUses": [],
+      "admission": {
+        "status": "pending",
+        "generation": null
+      },
+      "builds": []
+    },
+    {
+      "id": "Qwen3-Coder-Next",
+      "publisher": "Qwen",
+      "status": "current",
+      "kind": "chat",
+      "architecture": {
+        "status": "unknown",
+        "reason": "not yet read from the publisher"
+      },
+      "totalParameters": {
+        "status": "unknown",
+        "reason": "not yet read from the publisher"
+      },
+      "activeParameters": {
+        "status": "unknown",
+        "reason": "not yet read from the publisher"
+      },
+      "contextTokens": {
+        "status": "unknown",
+        "reason": "not yet read from the publisher"
+      },
+      "modalities": {
+        "status": "unknown",
+        "reason": "not yet read from the publisher"
+      },
+      "toolCallParser": {
+        "status": "unknown",
+        "reason": "not yet read from the publisher"
+      },
+      "processorSha256": null,
+      "permittedUses": [],
+      "admission": {
+        "status": "pending",
+        "generation": null
+      },
+      "builds": []
+    },
+    {
+      "id": "Qwen3-Coder-30B-A3B-Instruct",
+      "publisher": "Qwen",
+      "status": "historical",
+      "kind": "chat",
+      "architecture": {
+        "status": "unknown",
+        "reason": "not yet read from the publisher"
+      },
+      "totalParameters": {
+        "status": "unknown",
+        "reason": "not yet read from the publisher"
+      },
+      "activeParameters": {
+        "status": "unknown",
+        "reason": "not yet read from the publisher"
+      },
+      "contextTokens": {
+        "status": "unknown",
+        "reason": "not yet read from the publisher"
+      },
+      "modalities": {
+        "status": "unknown",
+        "reason": "not yet read from the publisher"
+      },
+      "toolCallParser": {
+        "status": "unknown",
+        "reason": "not yet read from the publisher"
+      },
+      "processorSha256": null,
+      "permittedUses": [],
+      "admission": {
+        "status": "pending",
+        "generation": null
+      },
+      "builds": []
+    },
+    {
+      "id": "DeepSeek-V4-Flash",
+      "publisher": "deepseek-ai",
+      "status": "current",
+      "kind": "chat",
+      "architecture": {
+        "status": "unknown",
+        "reason": "not yet read from the publisher"
+      },
+      "totalParameters": {
+        "status": "unknown",
+        "reason": "not yet read from the publisher"
+      },
+      "activeParameters": {
+        "status": "unknown",
+        "reason": "not yet read from the publisher"
+      },
+      "contextTokens": {
+        "status": "unknown",
+        "reason": "not yet read from the publisher"
+      },
+      "modalities": {
+        "status": "unknown",
+        "reason": "not yet read from the publisher"
+      },
+      "toolCallParser": {
+        "status": "unknown",
+        "reason": "not yet read from the publisher"
+      },
+      "processorSha256": null,
+      "permittedUses": [],
+      "admission": {
+        "status": "pending",
+        "generation": null
+      },
+      "builds": []
+    },
+    {
+      "id": "Qwen3-VL-8B-Instruct",
+      "publisher": "Qwen",
+      "status": "current",
+      "kind": "chat",
+      "architecture": {
+        "status": "unknown",
+        "reason": "not yet read from the publisher"
+      },
+      "totalParameters": {
+        "status": "unknown",
+        "reason": "not yet read from the publisher"
+      },
+      "activeParameters": {
+        "status": "unknown",
+        "reason": "not yet read from the publisher"
+      },
+      "contextTokens": {
+        "status": "unknown",
+        "reason": "not yet read from the publisher"
+      },
+      "modalities": {
+        "status": "unknown",
+        "reason": "not yet read from the publisher"
+      },
+      "toolCallParser": {
+        "status": "unknown",
+        "reason": "not yet read from the publisher"
+      },
+      "processorSha256": {
+        "status": "unknown",
+        "reason": "not yet read from the publisher"
+      },
+      "permittedUses": [],
+      "admission": {
+        "status": "pending",
+        "generation": null
+      },
+      "builds": []
+    },
+    {
+      "id": "Qwen3-Embedding-0.6B",
+      "publisher": "Qwen",
+      "status": "current",
+      "kind": "embedding",
+      "architecture": {
+        "status": "unknown",
+        "reason": "not yet read from the publisher"
+      },
+      "totalParameters": {
+        "status": "unknown",
+        "reason": "not yet read from the publisher"
+      },
+      "activeParameters": {
+        "status": "unknown",
+        "reason": "not yet read from the publisher"
+      },
+      "contextTokens": {
+        "status": "unknown",
+        "reason": "not yet read from the publisher"
+      },
+      "modalities": {
+        "status": "unknown",
+        "reason": "not yet read from the publisher"
+      },
+      "toolCallParser": {
+        "status": "unknown",
+        "reason": "not yet read from the publisher"
+      },
+      "processorSha256": null,
+      "permittedUses": [],
+      "admission": {
+        "status": "pending",
+        "generation": null
+      },
+      "builds": []
+    },
+    {
+      "id": "Qwen3-Reranker-0.6B",
+      "publisher": "Qwen",
+      "status": "current",
+      "kind": "reranker",
+      "architecture": {
+        "status": "unknown",
+        "reason": "not yet read from the publisher"
+      },
+      "totalParameters": {
+        "status": "unknown",
+        "reason": "not yet read from the publisher"
+      },
+      "activeParameters": {
+        "status": "unknown",
+        "reason": "not yet read from the publisher"
+      },
+      "contextTokens": {
+        "status": "unknown",
+        "reason": "not yet read from the publisher"
+      },
+      "modalities": {
+        "status": "unknown",
+        "reason": "not yet read from the publisher"
+      },
+      "toolCallParser": {
+        "status": "unknown",
+        "reason": "not yet read from the publisher"
+      },
+      "processorSha256": null,
+      "permittedUses": [],
+      "admission": {
+        "status": "pending",
+        "generation": null
+      },
+      "builds": []
+    }
+  ]
+}
