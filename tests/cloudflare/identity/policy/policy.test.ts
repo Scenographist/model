@@ -599,6 +599,36 @@ test('a Worker read opens a zone only for the read inside a zone that it registe
     await refused('GATE_DENIED', () => lease('Workers Scripts Read', 'zone', 'site'));
   });
   await run([], async (lease) => refused('GATE_DENIED', () => lease('DNS Read', 'zone', 'site')));
+
+  // The look at a target's state gets the target, and no zone.
+  const tried: Promise<void>[] = [];
+  const p: SyntheticPolicy = new SyntheticPolicy('alpha', { catalog: withUse(['test.read/record']), policy: { observe: async (session, ref) => {
+    const lease = (permissionGroup: string, at: string) => p.t.authority.lease(session, { ref: at, slot: 'read', permissionGroup });
+    assert.ok(await lease('Workers Scripts Read', ref));
+    tried.push(refused('GATE_DENIED', () => lease('DNS Read', p.t.authority.resolve(session, { kind: 'zone', alias: 'site' }).ref)));
+    await tried.at(-1);
+    return p.state.get('api')!;
+  } } });
+  await p.t.healthy();
+  const s = p.session();
+  assert.equal(await p.engine.stateOf(s, p.target(s, 'api')), p.state.get('api'));
+  assert.equal(tried.length, 1);
+
+  // A write inside a zone needs that zone as its target. Being used by something else does not open it.
+  const record = syntheticFragment.operations.find((o) => o.tool === 'test.write' && o.variant === 'record')!;
+  // A local write that uses it, with everything else as for the write itself.
+  const { provider, permissions, projection } = syntheticFragment.operations.find((o) => o.variant === 'inventory')!;
+  const composed = { ...record, tool: 'test.compose', provider, permissions, projection, uses: ['test.read/helper', 'test.write/record'], scope: { ...record.scope, boundary: 'project' as const, targets: ['worker'] as const } };
+  const q = new SyntheticPolicy('alpha', { catalog: reviewedCatalog([{ ...syntheticFragment, operations: [...syntheticFragment.operations, composed] }]) });
+  await q.t.healthy();
+  const t = q.session(), action = q.planned(t, 'test.compose/record', 'api');
+  q.approve(t, action);
+  const zone = q.t.authority.resolve(t, { kind: 'zone', alias: 'site' }).ref;
+  const open = await q.engine.dispatch(t, action, async (c) => {
+    const may = (permissionGroup: string, ref: string): boolean => (['read', 'development', 'production'] as const).some((slot) => q.engine.permits(t, { slot, permissionGroup, ref }));
+    return [may('DNS Write', c.target.ref), may('DNS Write', zone)];
+  });
+  assert.deepEqual(open, [true, false]);
 });
 
 test('a plan runs once whoever asks, and all costs together stay inside the budget', async () => {
