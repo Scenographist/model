@@ -39,6 +39,8 @@ interface Job {
   begun: number;
   attempts: number;
   dispatchAuditId: string | null;
+  /** The ledger does not have the start that `dispatchAuditId` names. */
+  unstored: boolean;
   /** Ends when the ledger has stored the job, or has not. */
   stored: Promise<boolean>;
   receiptRef: string | null;
@@ -73,9 +75,13 @@ export class JobManager implements EffectPort {
   get queued(): number { return [...this.#jobs.values()].filter((j) => j.state === 'queued' || j.state === 'reserved').length; }
 
   #job(record: JobRecord, state: State, reason: string): Job {
-    return { record, envelope: null, session: null, epoch: '', state, reason, fence: 0, leaseEnds: null, begun: 0, attempts: 0, dispatchAuditId: null, stored: Promise.resolve(true), receiptRef: null, sentAt: null, settledAt: null, stopAsked: false };
+    return { record, envelope: null, session: null, epoch: '', state, reason, fence: 0, leaseEnds: null, begun: 0, attempts: 0, dispatchAuditId: null, unstored: false, stored: Promise.resolve(true), receiptRef: null, sentAt: null, settledAt: null, stopAsked: false };
   }
-  #restored(record: JobRecord, dispatchAuditId: string | null): Job { const j = this.#job(record, dispatchAuditId ? 'verifying' : 'queued', 'restarted'); j.dispatchAuditId = dispatchAuditId; j.sentAt = dispatchAuditId ? this.#d.clock.now() : null; return j; }
+  #restored(record: JobRecord, stored: string | null): Job {
+    const dispatchAuditId = stored ?? this.#d.adapter.started?.(record) ?? null, j = this.#job(record, dispatchAuditId ? 'verifying' : 'queued', 'restarted');
+    j.dispatchAuditId = dispatchAuditId; j.unstored = stored === null && dispatchAuditId !== null; j.sentAt = dispatchAuditId ? this.#d.clock.now() : null;
+    return j;
+  }
   #move(j: Job, to: State, reason: string): void {
     if (!canMove(j.state, to)) throw new Error(`a job cannot go from ${j.state} to ${to}`);
     j.state = to; j.reason = reason;
@@ -94,14 +100,21 @@ export class JobManager implements EffectPort {
     const from = j.state;
     // Nobody else may take the job over during this wait, which has a limit of its own.
     j.leaseEnds = Infinity;
+    const work = Promise.resolve().then(() => this.#d.ledger.settle(j.record.jobRef, to, reason));
     let receipt: string | null = null;
-    try { receipt = await this.#port(() => this.#d.ledger.settle(j.record.jobRef, to, reason)); } catch { /* unknown below */ }
+    try { receipt = await this.#port(() => work); } catch { void work.then((late) => this.#arrived(j, to, reason, late), () => {}); }
     if (j.state !== from) return;
     const stored = receipt !== null && validate(REF, receipt).valid;
     this.#move(j, stored ? to : 'unknown', stored || to === 'unknown' ? reason : 'receipt-missing');
     j.receiptRef = stored ? receipt : null;
     const [status, code] = j.state === 'done' ? ['ok', null] as const : j.state === 'failed' ? ['failed', 'PROVIDER'] as const : ['unknown', 'UNKNOWN'] as const;
     if (j.dispatchAuditId) await this.#close(j, j.dispatchAuditId, status, code);
+  }
+  /** The receipt came after the wait for it had ended. */
+  #arrived(j: Job, to: 'done' | 'failed' | 'unknown', reason: string, receipt: string): void {
+    if (j.state !== 'unknown' || !validate(REF, receipt).valid) return;
+    if (to !== 'unknown') { this.#move(j, 'verifying', reason); this.#move(j, to, reason); }
+    j.receiptRef = receipt;
   }
   async #close(j: Job, auditId: string, status: Status, code: ErrorCode | null): Promise<void> {
     try { await this.#port(() => this.#d.audit.finish(auditId, { status, code, resultDigest: digestJson([j.record.jobRef, j.state, j.reason]), brokerAuditId: j.receiptRef, durationMs: this.#d.clock.now() - j.record.createdAt, redactions: 0 })); } catch { /* The ledger holds the outcome. */ }
@@ -129,7 +142,7 @@ export class JobManager implements EffectPort {
     const mine = [...this.#jobs.values()].filter((j) => j.record.owner === owner && !isSettled(j.state)), waiting = mine.filter((j) => j.state === 'queued' || j.state === 'reserved').length;
     if (this.queued >= this.#limits.queued || waiting >= this.#limits.queuedPerOwner || mine.length >= this.#limits.openPerOwner || this.#jobs.size >= this.#limits.held) return answer('THROTTLED', 'queue-full', 5_000);
 
-    const record: JobRecord = { jobRef: `ref_${this.#d.newId()}`, owner, project: session.project, environment: session.environment, key, action, resource, planRef, submitAuditId: auditId, createdAt: this.#d.clock.now() };
+    const record: JobRecord = { jobRef: `ref_${this.#d.newId()}`, owner, project: session.project, environment: session.environment, key, requestDigest: digestJson(requestId), action, resource, planRef, submitAuditId: auditId, createdAt: this.#d.clock.now() };
     const j = this.#job(record, 'queued', 'submitted');
     j.envelope = envelope; j.session = session;
     try { j.epoch = this.#d.policy.epoch(session); } catch { return answer('UNAVAILABLE', 'policy-unavailable'); }
@@ -138,8 +151,9 @@ export class JobManager implements EffectPort {
     let stored = (_: boolean): void => {};
     j.stored = new Promise((r) => { stored = r; });
     this.#jobs.set(record.jobRef, j);
+    const reserving = Promise.resolve().then(() => this.#d.ledger.reserve(record));
     try {
-      const r = await this.#port(() => this.#d.ledger.reserve(record));
+      const r = await this.#port(() => reserving);
       if (!r.isNew) {
         this.#jobs.delete(record.jobRef); stored(false);
         // A plan was made and approved for one change. Only a job that sent nothing gives it back.
@@ -147,7 +161,12 @@ export class JobManager implements EffectPort {
         const first = this.#jobs.get(r.jobRef);
         return r.inputDigest !== action.inputDigest ? answer('INVALID', 'input-request-id-reused') : first ? this.#show(first, requestId, auditId) : answer('STALE', 'already-submitted');
       }
-    } catch { this.#jobs.delete(record.jobRef); stored(false); return answer('UNAVAILABLE', 'ledger-unavailable'); }
+    } catch {
+      this.#jobs.delete(record.jobRef); stored(false);
+      // Stored too late, it would hold its plan for ever, and nobody would work on it.
+      void reserving.then((r) => (r.isNew ? this.#d.ledger.settle(record.jobRef, 'cancelled-before-send', 'not-accepted') : '')).catch(() => {});
+      return answer('UNAVAILABLE', 'ledger-unavailable');
+    }
     stored(true);
     if (j.state === 'queued') j.leaseEnds = null;
     return this.#show(j, requestId, auditId);
@@ -163,6 +182,7 @@ export class JobManager implements EffectPort {
       const own = this.#targets.handle(session, j.record.resource);
       if (typeof own !== 'string' || (target !== jobRef && target !== own)) return null;
       const epoch = this.#d.policy.epoch(session), a = j.record.action;
+      if (tool === 'job.cancel' && !this.#d.policy.offers(session, a.tool, a.variant)) return null;
       // Reading needs a read of the target. Cancelling carries the risk of the change itself.
       const decision = await this.#port(() => this.#d.policy.authorize(session, { tool, variant: 'default', risk: tool === 'job.get' ? 'R' : a.risk, target: own, refs: [jobRef], inputDigest: digestJson(jobRef) }));
       if (decision?.effect !== 'allow' || !this.#d.holds(session) || this.#d.policy.epoch(session) !== epoch) return null;
@@ -172,6 +192,8 @@ export class JobManager implements EffectPort {
       return j;
     } catch { return null; }
   }
+  /** For policy: whether this handle was given to this agent and is still known. */
+  knows(session: TrustedSession, jobRef: string): boolean { return this.#jobs.get(jobRef)?.record.owner === ownerOf(session); }
   async get(jobRef: string, target: string, session: TrustedSession, requestId: string, auditId: string): Promise<Result> {
     const j = await this.#find(jobRef, target, session, 'job.get');
     return j ? this.#show(j, requestId, auditId) : this.#error(requestId, auditId, 'DENIED');
@@ -242,7 +264,7 @@ export class JobManager implements EffectPort {
     const barred = (): string | null => {
       if (clock.now() - j.record.createdAt >= this.#limits.queueMs) return 'deadline';
       if (!session || !envelope || !this.#d.holds(session)) return 'session-ended';
-      try { return policy.epoch(session) === epoch && policy.offers(session, j.record.action.tool) ? null : 'policy-changed'; } catch { return 'policy-unavailable'; }
+      try { return policy.epoch(session) === epoch && policy.offers(session, j.record.action.tool, j.record.action.variant) ? null : 'policy-changed'; } catch { return 'policy-unavailable'; }
     };
     let why = barred();
     if (why || !session || !envelope) return end(why ?? 'session-ended');
@@ -281,6 +303,11 @@ export class JobManager implements EffectPort {
 
   /** Reads the target until the change shows or time runs out. It cannot send: it has no input. */
   async #verify(j: Job, l: Lease): Promise<void> {
+    if (j.unstored) {
+      // Without it no outcome could be stored. If it fails, the job ends as unknown.
+      try { await this.#port(() => this.#d.ledger.start(j.record.jobRef, j.dispatchAuditId!)); j.unstored = false; } catch { /* unknown below */ }
+      if (!this.#valid(j, l) || j.state !== 'verifying') return;
+    }
     const { clock, adapter } = this.#d, until = (j.sentAt ?? clock.now()) + this.#limits.verifyMs;
     for (let n = 0; ; n++) {
       const ctl = new AbortController();

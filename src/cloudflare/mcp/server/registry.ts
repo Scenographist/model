@@ -100,6 +100,19 @@ export function registryProblems(ops: readonly Operation[]): string[] {
 export interface Tool { readonly op: Operation; /** What clients see. */ readonly wire: { readonly name: string; readonly description: string; readonly inputSchema: Schema; readonly outputSchema: Schema }; /** The highest of its variants. */ readonly risk: Risk }
 export interface Registry { readonly digest: string; readonly tools: readonly Tool[]; get(name: string): Tool | undefined }
 
+function asTool(op: Operation): Tool {
+  const results = distinct(op.variants.flatMap((v) => (v.output['oneOf'] as readonly Schema[] | undefined) ?? [v.output]));
+  return {
+    op, risk: op.variants.map((v) => v.risk).reduce((a, b) => (riskRank(b) > riskRank(a) ? b : a)),
+    wire: { name: wireName(op.name), description: op.variants.map((v) => (op.variants.length > 1 ? `${v.name}: ${v.description}` : v.description)).join(' '), inputSchema: merge(op.variants.map((v) => v.input)), outputSchema: { ...merge(results), ...(results.length > 1 ? { oneOf: results } : {}) } },
+  };
+}
+/** The tool as someone sees it who may use only some variants. Null when there is none. */
+export function narrow(tool: Tool, may: (variant: string) => boolean): Tool | null {
+  const variants = tool.op.variants.filter((v) => may(v.name));
+  return variants.length === tool.op.variants.length ? tool : variants.length ? asTool({ ...tool.op, variants }) : null;
+}
+
 /** Compiles a registry, or refuses it. `expected` is the digest that was reviewed, so later edits to a description or schema are caught. */
 export function compileRegistry(given: readonly Operation[], expected?: string): Registry {
   const e = registryProblems(given);
@@ -107,13 +120,7 @@ export function compileRegistry(given: readonly Operation[], expected?: string):
   const ops = (structuredClone(given) as Operation[]).sort((a, b) => (a.name < b.name ? -1 : 1));
   const digest = digestJson(ops);
   if (expected !== undefined && digest !== expected) throw new Refusal('REGISTRY_CHANGED', 'the operations are not the reviewed ones');
-  const tools = ops.map((op): Tool => {
-    const results = distinct(op.variants.flatMap((v) => (v.output['oneOf'] as readonly Schema[] | undefined) ?? [v.output]));
-    return {
-      op, risk: op.variants.map((v) => v.risk).reduce((a, b) => (riskRank(b) > riskRank(a) ? b : a)),
-      wire: { name: wireName(op.name), description: op.variants.map((v) => (op.variants.length > 1 ? `${v.name}: ${v.description}` : v.description)).join(' '), inputSchema: merge(op.variants.map((v) => v.input)), outputSchema: { ...merge(results), ...(results.length > 1 ? { oneOf: results } : {}) } },
-    };
-  });
+  const tools = ops.map(asTool);
   const byName = new Map(tools.flatMap((t) => [[t.op.name, t], [t.wire.name, t]] as const));
   return { digest, tools, get: (n) => byName.get(n) };
 }
