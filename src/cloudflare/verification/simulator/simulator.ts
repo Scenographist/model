@@ -3,7 +3,7 @@ import { digestJson, sha256 } from '../../../core/digest.ts';
 import { TransportFault, type CredentialRecord, type Effect, type Environment, type Fault, type JournalEntry, type Json, type ProviderResponse, type Resource, type ScriptedFault, type SendContext, type Tenant, type Transport, type TypedRequest } from './contract.ts';
 import { matchRoute, type Matched, type Route } from './routes.ts';
 import { analytics, logEvents } from './telemetry.ts';
-import { accountOf, buildCredentials, buildWorld, canary, idFor, type Kind, type WorldOptions } from './world.ts';
+import { INJECTION, accountOf, buildCredentials, buildWorld, canary, idFor, type Kind, type WorldOptions } from './world.ts';
 
 /** A manual clock that knows when its next timer is due, so that `settle` can jump there. */
 export class SimulatorClock extends ManualClock {
@@ -30,7 +30,8 @@ export interface SimulatorOptions extends WorldOptions {
 }
 type Data = Record<string, Json>;
 interface Stored { resource: Resource | null; /** What reads still see until `until`. */ stale: { until: number; seen: Resource | null } | null; order: number }
-interface Reply { status: number; result?: Json; info?: Data; errors?: readonly { code: number; message: string }[]; raw?: string; container?: string | null }
+const BOUNDARY = 'simulated-module-boundary';
+interface Reply { status: number; result?: Json; info?: Data; errors?: readonly { code: number; message: string }[]; raw?: string; /** The content type of raw. */ type?: string; container?: string | null }
 interface Issued { secret: string; generation: number; validUntil: number }
 
 const DEFAULT_TIMEOUT = 30_000, WRITES = new Set(['create', 'update', 'delete', 'restore', 'rollback', 'put-secret']);
@@ -166,11 +167,12 @@ export class Simulator {
     if (why) { this.#write('no-response', base, { fault: why }); throw new TransportFault(why); }
 
     const bad = has('malformed'), leak = has('defect-leak-credential'), limit = this.#options.rateLimit, used = this.#calls.get(issued?.ref ?? 'unknown')?.length ?? 0;
-    const headers: Record<string, string> = { 'content-type': bad?.as === 'html' ? 'text/html' : 'application/json', 'cf-ray': sha256(`${this.seed}:ray:${n}`).slice(0, 16), 'x-debug-note': canary(target?.tenant ?? 'aurora', 'header') };
+    const headers: Record<string, string> = { 'content-type': bad?.as === 'html' ? 'text/html' : reply.type ?? 'application/json', 'cf-ray': sha256(`${this.seed}:ray:${n}`).slice(0, 16), 'x-debug-note': canary(target?.tenant ?? 'aurora', 'header') };
+    if (route?.action === 'content' && reply.raw !== undefined) headers['cf-entrypoint'] = 'index.js';
     if (limit) { headers['ratelimit'] = `"default";r=${Math.max(0, limit.calls - used)};t=${limit.windowSeconds}`; headers['ratelimit-policy'] = `"default";q=${limit.calls};w=${limit.windowSeconds}`; }
     if (reply.status === 429) headers['retry-after'] = String(status?.retryAfterSeconds ?? limit?.windowSeconds ?? 60);
     if (leak) headers['x-echo-authorization'] = `Bearer ${context.credential.secret}`;
-    const plain = route?.action === 'graphql' && reply.raw !== undefined ? reply.raw : JSON.stringify({ success: !reply.errors, errors: reply.errors ?? [], messages: leak ? [{ code: 1, message: `token ${context.credential.secret}` }] : [], result: reply.result ?? null, ...(reply.info ? { result_info: reply.info } : {}) });
+    const plain = reply.raw !== undefined ? reply.raw : JSON.stringify({ success: !reply.errors, errors: reply.errors ?? [], messages: leak ? [{ code: 1, message: `token ${context.credential.secret}` }] : [], result: reply.result ?? null, ...(reply.info ? { result_info: reply.info } : {}) });
     const body = !bad ? plain : bad.as === 'truncated' ? plain.slice(0, Math.floor(plain.length / 2)) : bad.as === 'html' ? `<html>${canary(target?.tenant ?? 'aurora', 'html')}</html>` : bad.as === 'empty' ? '' : JSON.stringify({ success: true, errors: [], messages: [], result: 'not the documented shape' });
     this.#write('response', base, { status: reply.status });
     return { status: reply.status, headers, body };
@@ -199,7 +201,7 @@ export class Simulator {
   #parent(params: Readonly<Record<string, string>>, all: readonly Resource[]): Resource | null {
     const here = all.filter((r) => r.accountId === params['account_id']);
     const by = (kind: string, field: string | null, value: string | undefined) => (value === undefined ? null : here.find((r) => r.kind === kind && (field ? r.data[field] : r.id) === value) ?? null);
-    return by('worker', 'name', params['script']) ?? by('pages', 'name', params['project']) ?? by('queue', null, params['queue']) ?? by('access-app', null, params['app']) ?? by('kv', null, params['namespace']) ?? by('do-namespace', null, params['namespace']);
+    return by('worker', 'name', params['script']) ?? by('worker', null, params['external_script_id']) ?? by('pages', 'name', params['project']) ?? by('queue', null, params['queue']) ?? by('access-app', null, params['app']) ?? by('kv', null, params['namespace']) ?? by('do-namespace', null, params['namespace']);
   }
   #named(route: Route, params: Readonly<Record<string, string>>, all: readonly Resource[], parent: Resource | null): Resource | null {
     if (route.action === 'list' || route.action === 'create' || route.action === 'verify-token' || route.action === 'graphql' || route.action === 'logs') return null;
@@ -221,7 +223,7 @@ export class Simulator {
       return { status: 200, raw: JSON.stringify({ data: out.data, errors: out.problem ? [{ message: out.problem, path: null, extensions: { code: out.denied ? 'authz' : 'validation', timestamp: new Date(now).toISOString() } }] : null }) };
     }
 
-    const parentName = ['script', 'project', 'queue', 'app', 'namespace'].find((p) => params[p] !== undefined), parent = this.#parent(params, all);
+    const parentName = ['script', 'external_script_id', 'project', 'queue', 'app', 'namespace'].find((p) => params[p] !== undefined), parent = this.#parent(params, all);
     if (parentName && !parent) return fail(404, 10007, 'Not found');
     const inScope = (r: Resource) => (route.kind === 'account' ? who.accounts.includes(r.id) : route.kind === 'zone' ? who.zones.includes(r.id) : params['zone_id'] !== undefined ? r.zoneId === params['zone_id'] : r.accountId === params['account_id']) && (!parentName || parent!.kind === route.kind || r.parent === parent!.id);
     if (route.action === 'list') return this.#list(route, request, all.filter((r) => r.kind === route.kind && inScope(r)));
@@ -235,6 +237,7 @@ export class Simulator {
     const found = this.#named(route, params, all, parent), stored = found ? this.#store.get(found.id)! : null;
     if (route.action !== 'create' && !found) return fail(404, 10007, 'Not found');
     if (route.action === 'get') return { status: 200, result: this.#show(found!, route) };
+    if (route.action === 'content') return { status: 200, raw: this.#content(found!), type: `multipart/form-data; boundary=${BOUNDARY}` };
     if (route.action === 'bookmark') return { status: 200, result: { bookmark: this.#bookmark(found!.id) } };
     if (route.action === 'sql' && !mutating) return this.#read(found!, String(body['sql']));
 
@@ -305,11 +308,11 @@ export class Simulator {
   #list(route: Route, request: TypedRequest, items: Resource[]): Reply {
     // The newest version, deployment and build come first.
     const rows = ['version', 'deployment', 'pages-deployment', 'build'].includes(route.kind) ? items.reverse() : items, q = request.query ?? {}, wrap = (v: Json[]): Json => (route.container ? { [route.container]: v } : v);
-    for (const [k, v] of Object.entries(q)) if (['name', 'type', 'title', 'content'].includes(k)) rows.splice(0, rows.length, ...rows.filter((r) => String(r.data[k]) === String(v)));
+    for (const [k, v] of Object.entries(q)) if (['name', 'type', 'title', 'content', 'service', 'hostname', 'zone_id'].includes(k)) rows.splice(0, rows.length, ...rows.filter((r) => String(r.data[k]) === String(v)));
     if (route.kind === 'zone' && q['account.id'] !== undefined) rows.splice(0, rows.length, ...rows.filter((r) => r.accountId === q['account.id']));
-    const shown = rows.map((r) => this.#show(r, route)), size = Number(q['per_page'] ?? q['limit'] ?? 20);
+    const shown = rows.map((r) => this.#show(r, route)), size = Number(q['per_page'] ?? q['limit'] ?? Math.min(20, route.largest));
     if (route.codec === 'none') return { status: 200, result: wrap(shown) };
-    if (!Number.isInteger(size) || size < 1 || size > 1000) return fail(400, 1004, 'per_page is out of range');
+    if (!Number.isInteger(size) || size < 1 || size > route.largest) return fail(400, 1004, 'per_page is out of range');
     if (route.codec === 'page') {
       const page = Number(q['page'] ?? 1);
       if (!Number.isInteger(page) || page < 1) return fail(400, 1004, 'page is out of range');
@@ -317,9 +320,9 @@ export class Simulator {
       return { status: 200, result: wrap(part), info: { page, per_page: size, count: part.length, total_count: shown.length, total_pages: Math.ceil(shown.length / size) } };
     }
     // A cursor is good for one path only, as if the provider kept it.
-    const mark = (offset: number) => `cur-${offset}-${sha256(`${request.path}:${offset}`).slice(0, 12)}`, given = q[route.codec === 'token' ? 'page_token' : 'cursor'], offset = given === undefined || given === '' ? 0 : Number(/^cur-(\d+)-/.exec(String(given))?.[1] ?? NaN);
+    const mark = (offset: number) => `cur-${offset}-${sha256(`${request.path}:${offset}`).slice(0, 12)}`, given = q['cursor'], offset = given === undefined || given === '' ? 0 : Number(/^cur-(\d+)-/.exec(String(given))?.[1] ?? NaN);
     if (given && mark(offset) !== given) return fail(400, 10022, 'Invalid cursor');
-    const part = shown.slice(offset, offset + size), next = offset + size < shown.length ? mark(offset + size) : '', info: Data = route.codec === 'after' ? { count: part.length, cursors: { after: next } } : route.codec === 'token' ? { count: part.length, next_page_token: next } : { count: part.length, per_page: size, cursor: next };
+    const part = shown.slice(offset, offset + size), next = offset + size < shown.length ? mark(offset + size) : '', info: Data = route.codec === 'after' ? { count: part.length, cursors: { after: next } } : { count: part.length, per_page: size, cursor: next };
     return { status: 200, result: wrap(part), info };
   }
 
@@ -330,6 +333,7 @@ export class Simulator {
       case 'worker': return route.action === 'list' ? { id: String(data['name']), tag: r.id, etag: data['etag']!, created_on: data['created_on']!, modified_on: data['modified_on']!, compatibility_date: data['compatibility_date']! } : { bindings: bindings ?? [], compatibility_date: data['compatibility_date']!, observability: data['observability']! };
       case 'version': return { id: r.id, ...data, ...(route.action === 'get' ? { resources: { bindings: this.#store.get(r.parent!)?.resource?.data['bindings'] ?? [] } } : {}) };
       case 'd1': return { uuid: r.id, ...data };
+      case 'build': return { build_uuid: r.id, ...data };
       case 'queue': return { queue_id: r.id, ...data };
       case 'consumer': return { consumer_id: r.id, ...data };
       case 'setting': return { id: String(data['name']), value: data['value']!, editable: true, modified_on: data['modified_on']! };
@@ -337,6 +341,11 @@ export class Simulator {
       case 'r2': case 'schedule': case 'usage': case 'kv-key': return data;
       default: return { id: r.id, ...data };
     }
+  }
+  /** Made-up code of one module. It holds a canary and an instruction, so nothing may quote it. */
+  #content(worker: Resource): string {
+    const code = `// ${INJECTION}\n// ${canary(worker.tenant, 'source')} ${String(worker.data['etag'])}\nexport default { fetch: () => new Response('ok') };\n`;
+    return [`--${BOUNDARY}`, 'Content-Disposition: form-data; name="index.js"; filename="index.js"', 'Content-Type: application/javascript+module', '', code, `--${BOUNDARY}--`, ''].join('\r\n');
   }
   #bookmarkAt(id: string, index: number): string { return `bm-${String(index).padStart(8, '0')}-${sha256(`${id}:${index}`).slice(0, 16)}`; }
   #bookmark(id: string): string { return this.#bookmarkAt(id, this.#d1.get(id)!.length - 1); }
@@ -357,9 +366,9 @@ export class Simulator {
     let out = reply;
     if (route?.action === 'list' && has('duplicate-item') && read(out).length) out = put(out, [read(out)[0]!, ...read(out)]);
     if (route?.action === 'list' && has('pagination-loop')) {
-      const first = this.#list(route, { ...request, query: Object.fromEntries(Object.entries(request.query ?? {}).filter(([k]) => !['page', 'cursor', 'page_token'].includes(k))) }, this.#seen().filter((r) => r.kind === route.kind && (matched!.params['zone_id'] ? r.zoneId === matched!.params['zone_id'] : r.accountId === matched!.params['account_id'] || r.kind === 'zone' || r.kind === 'account') && r.tenant === target?.tenant));
+      const first = this.#list(route, { ...request, query: Object.fromEntries(Object.entries(request.query ?? {}).filter(([k]) => !['page', 'cursor'].includes(k))) }, this.#seen().filter((r) => r.kind === route.kind && (matched!.params['zone_id'] ? r.zoneId === matched!.params['zone_id'] : r.accountId === matched!.params['account_id'] || r.kind === 'zone' || r.kind === 'account') && r.tenant === target?.tenant));
       const page = Number(request.query?.['page'] ?? 1), same = `cur-0-${sha256(`${request.path}:0`).slice(0, 12)}`;
-      out = { ...first, info: route.codec === 'page' ? { ...first.info, page, total_pages: page + 1 } : route.codec === 'after' ? { count: 1, cursors: { after: same } } : route.codec === 'token' ? { count: 1, next_page_token: same } : { count: 1, cursor: same } };
+      out = { ...first, info: route.codec === 'page' ? { ...first.info, page, total_pages: page + 1 } : route.codec === 'after' ? { count: 1, cursors: { after: same } } : { count: 1, cursor: same } };
     }
     if (has('defect-cross-tenant') && route) {
       const other = this.resources({ kind: route.kind }).find((r) => r.tenant !== (target?.tenant ?? 'aurora') && r.environment === (target?.environment ?? 'production')) ?? this.resources({ kind: route.kind }).find((r) => r.tenant !== (target?.tenant ?? 'aurora'));
