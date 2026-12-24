@@ -58,7 +58,7 @@ export interface Advisory { readonly id: string; readonly package: string; reado
 export const EXCEPTIONS_SCHEMA: Schema = object({
   schema: { const: 'sceno.cloudflare.posture-exceptions/v1' }, ...shared, reviewedIn: PULL,
   entries: list(object({
-    id: CODE, ruleRef: REF, targetRef: REF, subject: nullable(SUBJECT), conditions: list(CODE, 20, { minItems: 1, uniqueItems: true }), reason: CODE, requestedBy: PERSON, approvedBy: PERSON, approvedAt: UTC, expiresAt: UTC,
+    id: CODE, ruleRef: REF, targetRef: REF, subject: nullable(SUBJECT), conditions: list(CODE, 30, { minItems: 1, uniqueItems: true }), reason: CODE, requestedBy: PERSON, approvedBy: PERSON, approvedAt: UTC, expiresAt: UTC,
   }), 200),
 });
 export interface Exception {
@@ -67,6 +67,10 @@ export interface Exception {
 }
 export interface Exceptions { readonly schema: string; readonly ref: string; readonly revision: string; readonly project: string; readonly environment: Environment; readonly reviewedIn: string; readonly entries: readonly Exception[] }
 export const MAX_EXCEPTION_DAYS = 90;
+
+/** Three plain numbers. Anything else, such as a pre-release or a range, cannot be placed. */
+export const versionNumbers = (v: string): readonly number[] | null => { const m = /^(\d{1,9})\.(\d{1,9})\.(\d{1,9})$/.exec(v); return m ? m.slice(1).map(Number) : null; };
+export const isBefore = (a: readonly number[], b: readonly number[]): boolean => { for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i]! < b[i]!; return false; };
 
 const once = (keys: readonly string[]): boolean => new Set(keys).size === keys.length;
 function parsed<T extends { readonly project: string; readonly environment: Environment; readonly ref: string }>(schema: Schema, value: unknown, what: string): T {
@@ -79,6 +83,8 @@ export function parseBaseline(value: unknown): Baseline {
   const b = parsed<Baseline>(BASELINE_SCHEMA, value, 'baseline');
   const unique = [b.tls.map((x) => x.target), b.dns.map((x) => x.target), b.waf.map((x) => `${x.target} ${x.phase}`), b.access.map((x) => x.target), b.api.map((x) => x.target), b.advisories.map((x) => x.id)].every(once);
   if (!unique) throw new Refusal('INVALID', 'the baseline expects two things of one target');
+  // Such an advisory would never match, and nobody would notice.
+  for (const a of b.advisories) if (a.fixed !== null && !isBefore(versionNumbers(a.introduced)!, versionNumbers(a.fixed)!)) throw new Refusal('INVALID', `advisory ${a.id} is fixed before it was introduced`);
   return b;
 }
 export function parseExceptions(value: unknown): Exceptions {

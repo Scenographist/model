@@ -3,6 +3,7 @@ import test from 'node:test';
 import type { Json, JsonObject } from '../../../../src/core/json-schema.ts';
 import { Refusal } from '../../../../src/core/refusal.ts';
 import { compileCatalog, operationId, type Result } from '../../../../src/cloudflare/architecture/catalog/index.ts';
+import { AUDIENCES } from '../../../../src/cloudflare/posture/controls/operations.ts';
 import { kindsWith } from '../../../../src/cloudflare/changes/planner/index.ts';
 import { inspectIdentity } from '../../../../src/cloudflare/identity/profile/index.ts';
 import { SyntheticTenant } from '../../../../src/cloudflare/identity/profile/synthetic.ts';
@@ -213,6 +214,9 @@ test('a baseline and exceptions must be reviewed, closed, bounded and free of co
   for (const [field, extra] of [['tls', {}], ['dns', {}], ['waf', {}], ['access', {}], ['api', {}], ['advisories', {}]] as const) refuses(() => parseBaseline({ ...b, [field]: [...b[field]!, { ...b[field]![0] as object, ...extra }] }), 'INVALID', /two things/);
   for (const more of [{ reviewedIn: 'https://example.com/pull/1' }, { note: CANARY }, { maxAgeMinutes: 0 }, { maxAgeMinutes: 1441 }]) refuses(() => parseBaseline({ ...b, ...more }), 'INVALID');
   try { parseBaseline({ ...b, project: `${CANARY} x` }); assert.fail(); } catch (e) { assert.doesNotMatch(String(e), new RegExp(CANARY)); }
+  const advisory = b['advisories']![0] as JsonObject;
+  for (const [introduced, fixed] of [['2.0.0', '1.4.2'], ['1.4.2', '1.4.2']]) refuses(() => parseBaseline({ ...b, advisories: [{ ...advisory, introduced: introduced!, fixed: fixed! }] }), 'INVALID', /fixed before it was introduced/);
+  for (const fixed of [null, '1.10.0']) assert.ok(parseBaseline({ ...b, advisories: [{ ...advisory, introduced: '1.9.0', fixed }] }));
   const e = (more: JsonObject = {}) => s.exceptions([{ ...entry, ...more }]);
   assert.equal(parseExceptions(e()).entries.length, 1);
   refuses(() => parseExceptions(e({ expiresAt: '2026-04-01T00:00:00.001Z' })), 'INVALID', /at most 90 days/);
@@ -316,11 +320,11 @@ test('a Worker that was read without its configuration shows nothing missing, an
   const s = setup(worldOf({ '/baseline/bindings': ['@api-worker'] }));
   const input = await s.readings();
   const worker = input.workers![0]!, data = worker.data as unknown as { bindings: { state: string }[] };
-  const undeclared = { ...worker, data: { ...worker.data as object, cronState: 'undeclared', bindings: data.bindings.map((b) => ({ ...b, state: 'undeclared' })) } } as unknown as Result;
+  const undeclared = { ...worker, data: { ...worker.data as object, cronState: 'undeclared', others: [{ type: 'secret_text', count: 2 }], bindings: data.bindings.map((b) => ({ ...b, state: 'undeclared' })) } } as unknown as Result;
   assert.deepEqual(linesOf(dataOf(await s.assess(s.posture.capture({ ...input, workers: [undeclared] }))), s.names), ['', '|DB', '|ASSETS', '|STAGE'].map((x) => `missing-evidence|not-rated|binding-drift|api-worker${x}`).sort());
   // One declared binding shows that there was a configuration.
   const mixed = { ...undeclared, data: { ...undeclared.data as object, cronState: 'unknown', bindings: data.bindings.map((b, i) => ({ ...b, state: i ? 'undeclared' : 'matched' })) } } as unknown as Result;
-  assert.deepEqual(linesOf(dataOf(await s.assess(s.posture.capture({ ...input, workers: [mixed] }))), s.names), ['ASSETS', 'STAGE'].map((x) => `deviation|medium|binding-drift|api-worker|${x}`));
+  assert.deepEqual(linesOf(dataOf(await s.assess(s.posture.capture({ ...input, workers: [mixed] }))), s.names), ['ASSETS', 'STAGE', 'type secret_text'].map((x) => `deviation|medium|binding-drift|api-worker|${x}`));
 });
 
 test('a binding whose place cannot be seen is unknown, and a deviation next to it stays', async () => {
@@ -335,7 +339,7 @@ test('a verified grant that has run out since then is not known any more', async
   const input = await s.readings();
   const report = input.identity!.report;
   const short = { ...report, verifiedGrants: report.verifiedGrants.map((g, i) => (i ? g : { ...g, expiresAt: '2026-01-01T00:00:00.000Z' })) };
-  assert.deepEqual(linesOf(dataOf(await s.assess(s.posture.capture({ ...input, identity: { ...input.identity!, report: short } }))), s.names), ['missing-evidence|not-rated|grant-excess|main|read DNS Read']);
+  assert.deepEqual(linesOf(dataOf(await s.assess(s.posture.capture({ ...input, identity: { ...input.identity!, report: short } }))), s.names), ['missing-evidence|not-rated|grant-excess|site|read DNS Read']);
 });
 
 test('the real identity.inspect report (#75) can be captured and checked', async () => {
@@ -384,11 +388,18 @@ const MANAGED = 'http_request_firewall_managed', CUSTOM = 'http_request_firewall
 const some = 'http.request.uri.path eq "/x"';
 const custom = (...rules: JsonObject[]) => ({ '/provider/rulesets/custom-rules/rules': rules.map((r, i) => ({ id: `r${i}`, expression: some, enabled: true, ...r })) });
 
+const skip = (action_parameters: JsonObject): JsonObject => ({ action: 'skip', action_parameters }), SKIP = skip({ ruleset: 'current' });
+const managed = (...rules: JsonObject[]) => ({ '/provider/rulesets/managed-rules/rules': rules.map((r, i) => ({ id: `m${i}`, expression: 'true', enabled: true, ...r })) });
+const run = (overrides: Json): JsonObject => ({ action: 'execute', action_parameters: { id: '@provider-managed', overrides } });
+const ALL = [{ everyone: {} }], NEW = [{ kind_of_tomorrow: {} }], IP = [{ ip: { ip: '192.0.2.0/24' } }];
+const everyone = (decision: string, precedence: number | null, more: JsonObject = {}): JsonObject => ({ decision, precedence, include: ALL, ...more });
+const admin = (...policies: JsonObject[]) => ({ '/provider/policies/admin': policies.map((p, i) => ({ id: `p${i}`, ...p })) });
+
 for (const [name, change, want] of [
-  ['a skip that may be off', { '/provider/rulesets/managed-rules/rules': [{ id: 's', action: 'skip', expression: 'true' }, { id: 'b', action: 'block', expression: 'true', enabled: true }] }, [`waf-phase site ${MANAGED} rule-not-readable none`]],
-  ['an unreadable rule before a skip for everything', custom({ action: 'block', enabled: null }, { action: 'skip', expression: 'true' }), [`waf-phase site ${CUSTOM} rule-not-readable none`, `waf-phase site http_ratelimit earlier-phase-may-skip none`, `waf-phase site ${MANAGED} earlier-phase-may-skip none`]],
+  ['a skip that may be off', { '/provider/rulesets/managed-rules/rules': [{ id: 's', action: 'skip', action_parameters: { ruleset: 'current' }, expression: 'true' }, { id: 'b', action: 'block', expression: 'true', enabled: true }] }, [`waf-phase site ${MANAGED} rule-not-readable none`]],
+  ['an unreadable rule before a skip for everything', custom({ action: 'block', enabled: null }, { action: 'skip', action_parameters: { ruleset: 'current' }, expression: 'true' }), [`waf-phase site ${CUSTOM} rule-not-readable none`]],
   ['a rule that only scores', custom({ action: 'score' }), [`waf-phase site ${CUSTOM} no-active-rule medium`]],
-  ['an earlier skip that is off', custom({ action: 'skip', expression: 'true', enabled: false }, { action: 'block' }), []],
+  ['an earlier skip that is off', custom({ action: 'skip', action_parameters: { ruleset: 'current' }, expression: 'true', enabled: false }, { action: 'block' }), []],
   ['a block that may be off', custom({ action: 'block', enabled: null }), [`waf-phase site ${CUSTOM} rule-not-readable none`]],
   ['only logging', custom({ action: 'log' }), [`waf-phase site ${CUSTOM} no-active-rule only-logging medium`]],
   ['everyone is denied, except some, and then everyone is allowed', { '/provider/policies/admin': [{ id: 'a', decision: 'deny', precedence: 1, include: [{ everyone: {} }], exclude: [{ ip: { ip: '192.0.2.0/24' } }] }, { id: 'b', decision: 'allow', precedence: 2, include: [{ everyone: {} }] }] }, ['access-coverage admin open-to-everyone high']],
@@ -398,7 +409,63 @@ for (const [name, change, want] of [
   ['a group that was never approved', { '/grants/verified/-': ['read', 'DNS Write', 'main'] }, ['grant-excess main read DNS Write grant-not-approved reader-can-write high']],
   ['an approved grant next to one of the same group that nobody verified', { '/grants/unknown/-': ['read', 'DNS Read', 'main'] }, ['grant-excess main read DNS Read grant-not-verified none']],
   ['drift in a list that is not complete', { '/worker/status': 'partial', '/worker/bindings/0/state': 'drifted' }, ['binding-drift api-worker DB binding-drifted medium', 'binding-drift api-worker bindings-incomplete none']],
-  ['an affected package in a list that is not complete', { '/dependencies/complete': false, '/dependencies/packages/0/version': '1.4.1' }, ['dependency-advisory api-worker SYN-2026-0001 affected-version medium', 'dependency-advisory api-worker SYN-2026-0002 packages-incomplete none']],
+  ['an affected package in a list that is not complete', { '/dependencies/complete': false, '/dependencies/packages/0/version': '1.4.1' }, ['dependency-advisory api-worker SYN-2026-0001 affected-version severity-high medium', 'dependency-advisory api-worker SYN-2026-0002 packages-incomplete none']],
+  // Access: Bypass and Service Auth are decided before allow and deny.
+  ['Service Auth for everyone after a deny for everyone', admin(everyone('deny', 1), everyone('non_identity', 2)), ['access-coverage admin open-to-everyone high']],
+  ['a deny for everyone, and an allow whose place is not known', admin(everyone('deny', 1), everyone('allow', null)), ['access-coverage admin order-ambiguous none']],
+  ['an allow for everyone, and a deny whose place is not known', admin(everyone('allow', 1), everyone('deny', null)), ['access-coverage admin order-ambiguous none']],
+  ['an allow that is surely before two denies with one precedence', admin(everyone('allow', 1), everyone('deny', 2), everyone('deny', 2)), ['access-coverage admin open-to-everyone high']],
+  ['an allow after two denies with one precedence', admin(everyone('deny', 1), everyone('deny', 1), everyone('allow', 2)), []],
+  ['a deny that is surely first, next to one whose place is not known', admin(everyone('deny', 1), everyone('allow', 2), everyone('deny', null)), []],
+  ['everyone, who must also be everyone', admin(everyone('allow', 1, { require: ALL })), ['access-coverage admin open-to-everyone high']],
+  ['a bypass for everyone, who must also be everyone', admin(everyone('bypass', 1, { require: ALL })), ['access-coverage admin bypass-for-everyone high']],
+  ['a deny for everyone, who must also be everyone, and then an allow', admin(everyone('deny', 1, { require: ALL }), everyone('allow', 2)), []],
+  ['an allow for a kind that is not known', admin(everyone('allow', 1, { include: NEW })), ['access-coverage admin audience-not-known none']],
+  ['everyone, who must meet something that is not known', admin(everyone('allow', 1, { require: NEW })), ['access-coverage admin audience-not-known none']],
+  ['a kind that is not known, with a condition that is', admin(everyone('allow', 1, { include: NEW, require: IP })), []],
+  ['a bypass for a kind that is not known', admin(everyone('bypass', 1, { include: NEW })), ['access-coverage admin bypass-for-other medium']],
+  ['a bypass for everyone from one place', admin(everyone('bypass', 1, { require: IP })), ['access-coverage admin bypass-for-ip high']],
+  ['a bypass for two kinds', admin(everyone('bypass', 1, { include: [...IP, { geo: { country_code: 'XX' } }] })), ['access-coverage admin bypass-for-geo bypass-for-ip high']],
+  ['a bypass for every kind there is', admin(everyone('bypass', 1, { include: AUDIENCES.filter((k) => k !== 'everyone').map((k) => ({ [k]: {} })) })), [['access-coverage admin', ...AUDIENCES.filter((k) => k !== 'everyone').map((k) => `bypass-for-${k.toLowerCase().replaceAll('_', '-')}`).sort(), 'medium'].join(' ')]],
+  ['policies that leave everyone out', admin(everyone('allow', 1, { exclude: ALL }), everyone('bypass', 2, { exclude: ALL })), []],
+  ['a deny for a kind that is not known', admin(everyone('deny', 1, { include: NEW }), everyone('allow', 2, { require: IP })), []],
+  // WAF: what looks like protection and is not.
+  ['a parent that is switched off', managed(run({ enabled: false })), [`waf-phase site ${MANAGED} no-active-rule parent-switched-off medium`]],
+  ['a parent that only logs', managed(run({ action: 'log' })), [`waf-phase site ${MANAGED} no-active-rule only-logging medium`]],
+  ['a parent that was changed in parts', managed(run({ rules: [{ id: 'x', enabled: false }] })), [`waf-phase site ${MANAGED} parent-changed-by-overrides none`]],
+  ['a parent with overrides that cannot be read', managed(run(7)), [`waf-phase site ${MANAGED} rule-not-readable none`]],
+  ['a parent that is off, and then a block', managed(run({ enabled: false }), { action: 'block' }), []],
+  ['a parent that was changed, and then a block', managed(run({ rules: [{ id: 'x', enabled: false }] }), { action: 'block' }), []],
+  ['only a block that matches nothing', custom({ action: 'block', expression: '(false)' }), [`waf-phase site ${CUSTOM} no-active-rule medium`]],
+  ['a skip in brackets before the only block', custom({ ...SKIP, expression: '(true)' }, { action: 'block' }), [`waf-phase site ${CUSTOM} everything-skipped medium`]],
+  ['a skip that matches nothing', custom({ ...SKIP, expression: 'false' }, { action: 'block' }), []],
+  ['a parent of the project whose rules were not read', managed({ action: 'execute', action_parameters: { id: '@custom-rules' } }), [`waf-phase site ${MANAGED} parent-rules-not-read none`]],
+  ['a skip of the next phase only', custom({ ...skip({ phases: ['http_ratelimit'] }), expression: 'true' }, { action: 'block' }), ['waf-phase site http_ratelimit skipped-by-earlier-phase medium']],
+  ['a skip of something else only', custom({ ...skip({ products: ['waf'] }), expression: 'true' }, { action: 'block' }), []],
+  ['a skip of rules by name', custom({ ...skip({ rulesets: ['x'] }), expression: 'true' }, { action: 'block' }), [`waf-phase site ${CUSTOM} rules-may-be-skipped none`, `waf-phase site ${MANAGED} earlier-phase-may-skip none`, 'waf-phase site http_ratelimit earlier-phase-may-skip none']],
+  ['a skip that does not say what', custom({ action: 'skip', expression: 'true' }, { action: 'block' }), [`waf-phase site ${CUSTOM} rule-not-readable none`, `waf-phase site ${MANAGED} earlier-phase-may-skip none`, 'waf-phase site http_ratelimit earlier-phase-may-skip none']],
+  ['a skip of a later phase that is itself skipped', custom({ ...SKIP, expression: 'true' }, { ...skip({ phases: [MANAGED] }), expression: 'true' }), [`waf-phase site ${CUSTOM} everything-skipped medium`]],
+  ['a skip of a later phase after a rule that cannot be read', custom({ action: 'new' , expression: 'true' }, { ...skip({ phases: [MANAGED] }), expression: 'true' }, { action: 'block' }), [`waf-phase site ${CUSTOM} rule-not-readable none`, `waf-phase site ${MANAGED} earlier-phase-may-skip none`, 'waf-phase site http_ratelimit earlier-phase-may-skip none']],
+  ['a skip of a later phase that may be off', custom({ ...skip({ phases: [MANAGED] }), expression: 'true', enabled: null }, { action: 'block' }), [`waf-phase site ${MANAGED} earlier-phase-may-skip none`]],
+  ['a skip of a later phase after one that may skip it', custom({ ...SKIP, expression: 'true', enabled: null }, { ...skip({ phases: [MANAGED] }), expression: 'true' }, { action: 'block' }), [`waf-phase site ${CUSTOM} rule-not-readable none`, `waf-phase site ${MANAGED} earlier-phase-may-skip none`]],
+  ['a skip in a phase that may be skipped itself', { ...custom({ ...skip({ phases: ['http_ratelimit'] }), expression: 'true', enabled: null }, { action: 'block' }), '/provider/rulesets/rate-limit/rules': [{ id: 'a', ...skip({ phases: [MANAGED] }), expression: 'true', enabled: true }, { id: 'b', action: 'block', expression: some, enabled: true }] },
+    ['waf-phase site http_ratelimit earlier-phase-may-skip none', `waf-phase site ${MANAGED} earlier-phase-may-skip none`]],
+  ['an earlier parent that may skip', custom({ action: 'execute', expression: 'true', action_parameters: { id: '@managed-rules' } }, { action: 'block' }), [`waf-phase site ${MANAGED} earlier-phase-may-skip none`, 'waf-phase site http_ratelimit earlier-phase-may-skip none']],
+  ['a skip of its own phase by name', managed({ ...skip({ phases: [MANAGED] }), expression: 'true' }, { action: 'block' }), [`waf-phase site ${MANAGED} everything-skipped medium`]],
+  ['a skip of a later phase that matches something unknown', custom({ ...skip({ phases: [MANAGED] }), expression: '' }, { action: 'block' }), [`waf-phase site ${MANAGED} earlier-phase-may-skip none`]],
+  ['a skip of a later phase for some requests', custom(skip({ phases: [MANAGED] }), { action: 'block' }), []],
+  ['a skip of a later phase that is off', custom({ ...skip({ phases: [MANAGED] }), expression: 'true', enabled: false }, { action: 'block' }), []],
+  ['a skip after a phase that was not read', { '/provider/rulesets/custom-rules/rules': 'DENIED', '/provider/rulesets/rate-limit/rules': [{ id: 'a', action: 'block', expression: some, enabled: true }, { id: 'b', ...skip({ phases: [MANAGED] }), expression: 'true', enabled: true }] },
+    [`waf-phase site ${CUSTOM} provider-denied rules-not-read none`, `waf-phase site ${MANAGED} earlier-phase-may-skip earlier-phase-not-visible none`, 'waf-phase site http_ratelimit earlier-phase-not-visible none']],
+  ['an allow and a deny with one precedence', admin(everyone('deny', 1), everyone('allow', 1)), ['access-coverage admin order-ambiguous none']],
+  ['Service Auth for everyone, and a deny whose place is not known', admin(everyone('non_identity', 1), everyone('deny', null)), ['access-coverage admin open-to-everyone high']],
+  // Values that an exception has to name.
+  ['a record of another type', { '/provider/dns/mail/type': 'CNAME' }, ['dns-exposure mail record-type-cname high']],
+  ['a record that nobody approved', { '/provider/dns/old': { type: 'TXT', proxied: false } }, ['dns-exposure old record-not-approved record-type-txt high']],
+  ['an operation that nobody approved', { '/provider/api/legacy': { method: 'DELETE' } }, ['api-inventory legacy operation-not-approved verb-delete high']],
+  ['an operation with another method', { '/provider/api/create-project/method': 'PUT' }, ['api-inventory create-project verb-put high']],
+  ['secrets that nobody declared', { '/worker/others': [{ type: 'secret_text', count: 3 }] }, ['binding-drift api-worker type secret_text binding-undeclared count-3 high']],
+  ['a grant on a zone and on its account', { '/grants/verified/-': ['read', 'DNS Write', 'main'], '/grants/unknown/-': ['read', 'DNS Write', 'site'] }, ['grant-excess main read DNS Write grant-not-approved reader-can-write high', 'grant-excess site read DNS Write grant-not-verified none']],
 ] as [string, Case['change'], string[]][]) {
   test(`assess: ${name}`, async () => assert.deepEqual((await details(change)).sort(), [...want].sort()));
 }
@@ -462,4 +529,33 @@ test('a setting that was not seen is unknown, also when nobody says why', () => 
   const tls = { ref: 'x', view: 'tls' as const, target: site, project: 'stage', environment: 'production' as const, policyRevision: 'p', observedAt: '2026-01-01T00:00:00.000Z', contentDigest: 'd', parts: [], controls: [control('tls-mode'), control('tls-minimum')] };
   const { checks } = assess({ posture: { ref: 'p', project: 'stage', projectRef: 'r', environment: 'production', observedAt: tls.observedAt, controls: [tls], workers: [], identity: null, dependencies: [] }, baseline: parseBaseline(s.baseline()), clock: s.w.ports.clock, refOf: (x) => x });
   assert.deepEqual(checks.filter((c) => c.rule.startsWith('tls')).map((c) => [c.rule, c.outcome, ...c.reasons]), [['tls-mode', 'unknown', 'not-seen'], ['tls-minimum', 'unknown', 'not-seen']]);
+});
+
+/** Accept what was found first. What becomes of that when the value changes? */
+for (const [name, accepted, later, rule, want, verdict] of [
+  ['a grant on one zone, and later on the whole account', { '/grants/verified/-': ['read', 'DNS Write', 'site'] }, { '/grants/verified/-': ['read', 'DNS Write', 'main'] }, 'grant-excess', ['deviation|critical|grant-excess|main|read DNS Write'], 'regressed'],
+  ['a record that became MX, and later CNAME', { '/provider/dns/api/type': 'MX' }, { '/provider/dns/api/type': 'CNAME' }, 'dns-exposure', ['deviation|medium|dns-exposure|api'], 'regressed'],
+  ['a method that became PUT, and later DELETE', { '/provider/api/create-project/method': 'PUT' }, { '/provider/api/create-project/method': 'DELETE' }, 'api-inventory', ['deviation|medium|api-inventory|create-project'], 'regressed'],
+  ['one secret, and later three', { '/worker/others': [{ type: 'secret_text', count: 1 }] }, { '/worker/others': [{ type: 'secret_text', count: 3 }] }, 'binding-drift', ['deviation|medium|binding-drift|api-worker|type secret_text'], 'regressed'],
+  ['a bypass for one place, and later for a country', admin(everyone('bypass', 1, { include: IP })), admin(everyone('bypass', 1, { include: [{ geo: { country_code: 'XX' } }] })), 'access-coverage', ['deviation|high|access-coverage|admin'], 'regressed'],
+  ['an advisory that got worse', { '/dependencies/packages/0/version': '1.4.1', '/baseline/advisories/0/severity': 'low' }, { '/dependencies/packages/0/version': '1.4.1', '/baseline/advisories/0/severity': 'critical' }, 'dependency-advisory', ['deviation|critical|dependency-advisory|api-worker|SYN-2026-0001'], 'unknown'],
+  ['the same as before', { '/provider/dns/api/type': 'MX' }, { '/provider/dns/api/type': 'MX' }, 'dns-exposure', ['accepted|medium|dns-exposure|api'], 'unchanged'],
+] as [string, Case['change'], Case['change'], RuleId, string[], string][]) {
+  test(`an exception covers what was accepted: ${name}`, async () => {
+    const s = setup(worldOf(accepted)), before = await s.assess(), { findings } = dataOf(before);
+    assert.deepEqual(findings.map((f) => f.classification), ['deviation']);
+    const [f] = findings, ruleRef = f!.ruleRef;
+    const exceptions = s.store(s.exceptions([{ id: 'one', rule, version: f!.ruleVersion, targetRef: f!.targetRef, subject: f!.subject ?? null, conditions: [...f!.conditions], reason: 'r', requestedBy: 'person:a', approvedBy: 'person:b', approvedAt: '2025-12-30T00:00:00.000Z', expiresAt: '2026-01-10T00:00:00.000Z' }]));
+    s.w.ports.clock.advance(MIN);
+    s.become(worldOf(later));
+    const after = await s.ask('posture.assess', { snapshotRef: s.posture.capture(await s.readings()), baselineRef: s.store(s.baseline()), exceptionsRef: exceptions });
+    assert.deepEqual(linesOf(dataOf(after), s.names), want);
+    const change = await s.ask('posture.compare', { beforeRef: dataOf(before).assessmentRef, afterRef: dataOf(after).assessmentRef, ruleRef });
+    assert.equal(dataOf<{ verdict: string }>(change).verdict, verdict);
+  });
+}
+
+test('an answer of worker.inspect without its count of other bindings is not taken', async () => {
+  const s = setup(), worker = s.worker(), { others: _others, ...data } = worker.data as JsonObject;
+  refuses(() => s.posture.capture({ workers: [{ ...worker, data }] }), 'INVALID');
 });

@@ -5,7 +5,7 @@
 // Any change of what a rule decides needs a new version, because a fix counts
 // only when the same version saw the problem and saw it gone.
 import type { Control, ControlSnapshot, View } from '../controls/index.ts';
-import type { Baseline, RuleId, Severity } from './contract.ts';
+import { type Baseline, isBefore, type RuleId, type Severity, versionNumbers } from './contract.ts';
 import type { Posture } from './posture.ts';
 
 export type Outcome = 'pass' | 'deviation' | 'unknown';
@@ -14,7 +14,7 @@ export interface Check {
   readonly target: string;
   readonly subject: string | null;
   readonly outcome: Outcome;
-  /** For a deviation: exactly what was seen. An exception has to name each. */
+  /** For a deviation: exactly what was seen, with the value where a change of it matters. An exception has to name each. */
   readonly conditions: readonly string[];
   /** For unknown: what was missing. */
   readonly reasons: readonly string[];
@@ -96,7 +96,7 @@ const dnsExposure: Rule['judge'] = (p, b) => {
     else if (c.state === 'absent') checks.push(want ? deviation('dns-exposure', c.target, 'medium', ['record-absent'], seen) : pass('dns-exposure', c.target, seen));
     else {
       const exposed = ADDRESSES.has(type!) && proxied === false && want?.proxied !== false;
-      const found = [...(want ? [] : ['record-not-approved']), ...(want && !want.recordTypes.includes(type!) ? ['record-type-changed'] : []), ...(exposed ? ['not-proxied'] : [])];
+      const found = [...(want ? [] : ['record-not-approved']), ...(want?.recordTypes.includes(type!) ? [] : [`record-type-${word(type)}`]), ...(exposed ? ['not-proxied'] : [])];
       checks.push(found.length ? deviation('dns-exposure', c.target, exposed ? 'high' : want || ADDRESSES.has(type!) ? 'medium' : 'low', found, seen) : pass('dns-exposure', c.target, seen));
     }
   }
@@ -108,37 +108,72 @@ const dnsExposure: Rule['judge'] = (p, b) => {
 /** The order in which the provider runs the phases. */
 const ORDER: readonly string[] = ['http_request_firewall_custom', 'http_ratelimit', 'http_request_firewall_managed'];
 const ACTIVE: ReadonlySet<string> = new Set(['block', 'challenge', 'js_challenge', 'managed_challenge']);
+/** A rule that surely runs for every request. */
+const always = (r: Control): boolean => r['enabled'] === 'yes' && r['matches'] === 'all';
+/** Whether a rule may run for every request. A rule for some of them takes nothing away from the rest. */
+const mayRun = (r: Control): boolean => r['enabled'] !== 'no' && r['matches'] !== 'none' && r['matches'] !== 'some';
+const skipsOf = (r: Control): readonly string[] | null => (r['skips'] as readonly string[] | undefined) ?? null;
+const rulesOf = (s: ControlSnapshot, phase: string): readonly Control[] => s.controls.filter((c) => c.type === 'waf-rule' && c['phase'] === phase);
+/** What rules of earlier phases do to this one: skip it for sure, or leave these doubts. */
+function skippedBefore(s: ControlSnapshot, phase: string): 'skipped' | readonly string[] {
+  const doubts = new Set<string>();
+  // Once something could not be read, or an earlier phase may itself be skipped, nothing after it is sure to run.
+  let sure = true;
+  for (const earlier of ORDER.slice(0, ORDER.indexOf(phase))) {
+    if (s.controls.some((c) => c.type === 'waf-phase' && c['phase'] === earlier && c.state === 'unknown')) { doubts.add('earlier-phase-not-visible'); sure = false; }
+    for (const r of rulesOf(s, earlier).filter(mayRun)) {
+      const action = r['action'] as string, skips = skipsOf(r);
+      if (action === 'skip' && skips) {
+        if (skips.includes(phase) && always(r) && sure) return 'skipped';
+        if (skips.includes(phase) || skips.includes('named-rules')) doubts.add('earlier-phase-may-skip');
+        if (skips.some((x) => ORDER.includes(x))) sure = false;
+        if (skips.includes('rest-of-phase')) { if (always(r)) break; sure = false; }
+      } else if (['skip', 'unknown', 'other'].includes(action) || (action === 'execute' && r['parent'] !== 'managed')) { doubts.add('earlier-phase-may-skip'); sure = false; }
+    }
+  }
+  return [...doubts];
+}
 const wafPhase: Rule['judge'] = (p, b) => only(b.waf.map(({ target, phase, reach }) => {
   const s = snapshotsOf(p, 'waf').find((x) => x.target === target);
   const entry = s?.controls.find((c) => c.type === 'waf-phase' && c['phase'] === phase);
   if (!s || !entry) return notCaptured('waf-phase', target, phase);
   // What the account applies to all its zones is not read today, so this is partial.
   const seen = seenIn(s), whole = s.parts.every((x) => x.coverage === 'complete');
-  if (entry.state === 'absent') return deviation('waf-phase', target, 'high', ['phase-absent'], seen, { subject: phase, whole });
+  const gap = (...conditions: readonly string[]): Check => deviation('waf-phase', target, 'high', conditions, seen, { subject: phase, whole });
+  if (entry.state === 'absent') return gap('phase-absent');
   if (entry.state !== 'observed') return unknown('waf-phase', target, why(entry), seen, phase);
-  // A rule of an earlier phase can skip this one. Only a readable one that is not for everything rules that out.
-  const doubts = new Set<string>(), weak = new Set<string>(), earlier = ORDER.slice(0, ORDER.indexOf(phase));
-  const above = new Set<string>(s.controls.flatMap((c) => (!earlier.includes(c['phase'] as string) ? [] : c.type === 'waf-phase' ? (c.state === 'unknown' ? ['earlier-phase-not-visible'] : [])
-    : ['skip', 'unknown', 'other'].includes(c['action'] as string) && c['enabled'] !== 'no' && c['matches'] !== 'some' ? ['earlier-phase-may-skip'] : [])));
-  for (const r of s.controls.filter((c) => c.type === 'waf-rule' && c['phase'] === phase)) {
-    const action = r['action'] as string, enabled = r['enabled'] as string, matches = r['matches'] as string;
-    if (enabled === 'no') continue;
-    const sure = enabled === 'yes' && matches !== 'unknown';
+  const above = skippedBefore(s, phase);
+  if (above === 'skipped') return gap('skipped-by-earlier-phase');
+  // `hiding` doubts are about rules that may switch off what comes after them. The others are about one rule only.
+  const hiding = new Set<string>(), doubts = new Set<string>(), weak = new Set<string>();
+  const open = (): Check => unknown('waf-phase', target, [...hiding, ...doubts, ...above], seen, phase);
+  for (const r of rulesOf(s, phase)) {
+    const action = r['action'] as string, matches = r['matches'] as string, parent = r['parent'];
+    if (r['enabled'] === 'no' || matches === 'none') continue;
     if (action === 'skip') {
+      const skips = skipsOf(r), rest = !skips || skips.includes('rest-of-phase') || skips.includes(phase);
+      if (!mayRun(r) || !(rest || skips.includes('named-rules'))) continue;
       // Whatever comes after a skip for everything does not run.
-      if (sure && matches === 'all') return doubts.size ? unknown('waf-phase', target, [...doubts], seen, phase) : deviation('waf-phase', target, 'high', ['everything-skipped', ...weak], seen, { subject: phase, whole });
-      if (!sure) doubts.add('rule-not-readable');
+      if (skips && rest && always(r)) return hiding.size || doubts.size ? open() : gap('everything-skipped', ...weak);
+      hiding.add(rest ? 'rule-not-readable' : 'rules-may-be-skipped');
       continue;
     }
     if (action === 'log') { weak.add('only-logging'); continue; }
     if (action === 'rewrite' || action === 'score') continue;
-    if (action === 'execute' ? r['parent'] === 'unknown' : !ACTIVE.has(action)) { doubts.add(action === 'execute' ? 'parent-policy-not-visible' : 'rule-not-readable'); continue; }
-    if (!sure) { doubts.add('rule-not-readable'); continue; }
+    if (action === 'execute') {
+      const overrides = r['overrides'];
+      if (parent === 'unknown') { doubts.add('parent-policy-not-visible'); continue; }
+      // Which rules another ruleset of the project holds is not read. It may hold none.
+      if (parent !== 'managed') { doubts.add('parent-rules-not-read'); continue; }
+      if (overrides === 'off') { weak.add('parent-switched-off'); continue; }
+      if (overrides === 'log-only') { weak.add('only-logging'); continue; }
+      if (overrides !== 'none') { doubts.add(overrides === 'changed' ? 'parent-changed-by-overrides' : 'rule-not-readable'); continue; }
+    } else if (!ACTIVE.has(action)) { hiding.add('rule-not-readable'); continue; }
+    if (r['enabled'] !== 'yes' || matches === 'unknown') { hiding.add('rule-not-readable'); continue; }
     if (reach === 'all' && matches !== 'all') { weak.add('protection-not-general'); continue; }
-    // An earlier rule that could not be read may have switched this one off. A parent that is not visible cannot.
-    return doubts.has('rule-not-readable') || above.size ? unknown('waf-phase', target, [...doubts, ...above], seen, phase) : pass('waf-phase', target, seen, phase);
+    return hiding.size || above.length ? open() : pass('waf-phase', target, seen, phase);
   }
-  return doubts.size ? unknown('waf-phase', target, [...doubts], seen, phase) : deviation('waf-phase', target, 'high', ['no-active-rule', ...weak], seen, { subject: phase, whole });
+  return hiding.size || doubts.size ? open() : gap('no-active-rule', ...weak);
 }));
 
 const accessCoverage: Rule['judge'] = (p, b) => only(b.access.map(({ target, public: open }) => {
@@ -150,18 +185,32 @@ const accessCoverage: Rule['judge'] = (p, b) => only(b.access.map(({ target, pub
   const whole = f.c['policyCoverage'] === 'complete';
   const policies = f.s.controls.filter((c) => c.type === 'access-policy' && c.target === target).sort((x, y) => (x['position'] as number) - (y['position'] as number));
   const list = (c: Control, key: string): readonly string[] => c[key] as readonly string[];
-  const everyone = (c: Control): boolean => list(c, 'admits').includes('everyone') && !list(c, 'requires').length;
+  const among = (all: readonly string[], ...allowed: readonly string[]): boolean => all.every((k) => allowed.includes(k));
+  /** Whether it is for everyone. To require "everyone" too asks for nothing more, and a kind that #90 does not know could be anything. */
+  const reach = (c: Control): 'everyone' | 'some' | 'nobody' | 'not-known' => {
+    const [admits, requires] = [list(c, 'admits'), list(c, 'requires')];
+    if (list(c, 'excludes').includes('everyone')) return 'nobody';
+    if (!(admits.includes('everyone') || admits.includes('other')) || !among(requires, 'everyone', 'other')) return 'some';
+    return admits.includes('everyone') && !requires.includes('other') ? 'everyone' : 'not-known';
+  };
   const doubts = new Set<string>(whole ? [] : ['policies-incomplete', ...f.c.reasons]), found = new Set<string>();
-  let closed: Control | null = null;
-  for (const c of policies) {
-    if (c.reasons.includes('policy-not-readable')) { doubts.add('policy-not-readable'); continue; }
-    const decision = c['decision'];
-    // Bypass is decided before all others, so no earlier policy can stop it.
-    if (decision === 'bypass') found.add(everyone(c) ? 'bypass-for-everyone' : 'bypass-for-some');
-    else if (decision === 'deny') { if (everyone(c) && !list(c, 'excludes').length) closed ??= c; }
-    else if (everyone(c)) {
-      if (!closed) found.add('open-to-everyone');
-      else if (closed.reasons.includes('order-ambiguous') && c.reasons.includes('order-ambiguous')) doubts.add('order-ambiguous');
+  const readable = policies.filter((c) => { const ok = !c.reasons.includes('policy-not-readable'); if (!ok) doubts.add('policy-not-readable'); return ok; });
+  const walls = readable.filter((c) => c['decision'] === 'deny' && reach(c) === 'everyone' && !list(c, 'excludes').length);
+  /** Two with the same precedence, or one without any: then nobody knows which one comes first. */
+  const tied = (x: Control, y: Control): boolean => [x, y].some((c) => c.reasons.includes('precedence-missing')) || [x, y].every((c) => c.reasons.includes('order-ambiguous'));
+  for (const c of readable) {
+    const decision = c['decision'], to = reach(c);
+    if (decision === 'deny' || to === 'nobody') continue;
+    if (to === 'not-known') doubts.add('audience-not-known');
+    if (decision === 'bypass') {
+      const kinds = list(c, 'admits').includes('everyone') ? list(c, 'requires') : list(c, 'admits');
+      for (const k of to === 'everyone' ? ['everyone'] : kinds.filter((x) => x !== 'everyone')) found.add(`bypass-for-${word(k)}`);
+    } else if (to === 'everyone') {
+      // Bypass and Service Auth are decided before allow and deny, so no policy that denies can stop them.
+      if (decision === 'non_identity') found.add('open-to-everyone');
+      else if (walls.some((w) => !tied(w, c) && (w['position'] as number) < (c['position'] as number))) continue;
+      else if (walls.some((w) => tied(w, c))) doubts.add('order-ambiguous');
+      else found.add('open-to-everyone');
     }
   }
   if (found.size) return deviation('access-coverage', target, found.has('bypass-for-everyone') || found.has('open-to-everyone') ? 'critical' : 'high', [...found], seen, { whole: whole && !doubts.size });
@@ -177,8 +226,8 @@ const apiInventory: Rule['judge'] = (p, b) => {
     done.add(c.target);
     if (c.state === 'unknown') checks.push(unknown('api-inventory', c.target, why(c), seen));
     else if (c.state === 'absent') checks.push(want ? deviation('api-inventory', c.target, 'medium', ['operation-absent'], seen) : pass('api-inventory', c.target, seen));
-    else if (!want) checks.push(deviation('api-inventory', c.target, 'low', ['operation-not-approved'], seen));
-    else checks.push(want.verb === c['verb'] ? pass('api-inventory', c.target, seen) : deviation('api-inventory', c.target, 'medium', ['verb-changed'], seen));
+    else if (!want) checks.push(deviation('api-inventory', c.target, 'low', ['operation-not-approved', `verb-${word(c['verb'])}`], seen));
+    else checks.push(want.verb === c['verb'] ? pass('api-inventory', c.target, seen) : deviation('api-inventory', c.target, 'medium', [`verb-${word(c['verb'])}`], seen));
   }
   for (const zone of b.apiZones) if (!snapshotsOf(p, 'apiShield').some((s) => s.target === zone)) checks.push(notCaptured('api-inventory', zone));
   for (const { target } of b.api) if (!done.has(target)) checks.push(notCaptured('api-inventory', target));
@@ -192,19 +241,20 @@ const grantExcess: Rule['judge'] = (p, b) => {
   const seen: Seen = { evidence: [facts.evidence], observedAt: facts.observedAt };
   const approved = b.grants;
   const checks = new Map<string, Check>();
-  // Overlapping grants of one group give one finding, and one that is too broad decides.
+  // The target is the account or zone of the grant, so the same group with another reach is another finding, and
+  // accepting one does not accept the other.
   for (const g of facts.verified) {
     const same = approved.filter((a) => a.slot === g.slot && a.group === g.group);
-    const subject = `${g.slot} ${g.group}`, account = g.within ?? g.scope, key = JSON.stringify([account, subject]);
-    if (same.some((a) => a.scopeRef === g.scope || a.scopeRef === g.within)) { if (!checks.has(key)) checks.set(key, pass('grant-excess', account, seen, subject)); continue; }
+    const subject = `${g.slot} ${g.group}`, key = JSON.stringify([g.scope, subject]);
+    if (same.some((a) => a.scopeRef === g.scope || a.scopeRef === g.within)) { checks.set(key, pass('grant-excess', g.scope, seen, subject)); continue; }
     const writes = !/\bread\b/i.test(g.group), reader = g.slot === 'read' || g.slot === 'sensitive-read';
-    checks.set(key, deviation('grant-excess', account, writes && reader ? 'critical' : writes ? 'high' : 'medium', [same.length ? 'scope-too-broad' : 'grant-not-approved', ...(writes && reader ? ['reader-can-write'] : [])], seen, { subject }));
+    checks.set(key, deviation('grant-excess', g.scope, writes && reader ? 'critical' : writes ? 'high' : 'medium', [same.length ? 'scope-too-broad' : 'grant-not-approved', ...(writes && reader ? ['reader-can-write'] : [])], seen, { subject }));
   }
   for (const g of facts.unverified) {
-    const account = g.within ?? g.scope, subject = `${g.slot} ${g.group}`, key = JSON.stringify([account, subject]);
-    if (!checks.has(key) || checks.get(key)!.outcome === 'pass') checks.set(key, unknown('grant-excess', account, ['grant-not-verified'], seen, subject));
+    const subject = `${g.slot} ${g.group}`, key = JSON.stringify([g.scope, subject]);
+    if (!checks.has(key) || checks.get(key)!.outcome === 'pass') checks.set(key, unknown('grant-excess', g.scope, ['grant-not-verified'], seen, subject));
   }
-  return { checks: [...checks.values()], extents: facts.accounts.map((target) => ({ rule: 'grant-excess', target, complete: true, observedAt: facts.observedAt })), notes: [] };
+  return { checks: [...checks.values()], extents: facts.scopes.map((target) => ({ rule: 'grant-excess', target, complete: true, observedAt: facts.observedAt })), notes: [] };
 };
 
 const bindingDrift: Rule['judge'] = (p, b) => {
@@ -221,13 +271,12 @@ const bindingDrift: Rule['judge'] = (p, b) => {
       if (found.length) checks.push(deviation('binding-drift', target, outside && state !== 'matched' ? 'critical' : state === 'undeclared' ? 'medium' : 'high', found, seen, { subject: name, whole: w.complete }));
       else checks.push(state === 'unknown' || place === 'unknown' ? unknown('binding-drift', target, [state === 'unknown' ? 'binding-not-readable' : 'target-not-visible'], seen, name) : pass('binding-drift', target, seen, name));
     }
+    // Secrets and the like come as a type and a number. Their names are not shown, so this names the type.
+    for (const { type, count } of w.others) checks.push(deviation('binding-drift', target, 'medium', ['binding-undeclared', `count-${count}`], seen, { subject: `type ${type}`, whole: w.complete }));
   }
   return { checks, extents, notes: [] };
 };
 
-/** Three plain numbers. Anything else, such as a pre-release or a range, cannot be placed. */
-const numbers = (v: string): readonly number[] | null => { const m = /^(\d{1,9})\.(\d{1,9})\.(\d{1,9})$/.exec(v); return m ? m.slice(1).map(Number) : null; };
-const before = (a: readonly number[], b: readonly number[]): boolean => { for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i]! < b[i]!; return false; };
 const dependencyAdvisory: Rule['judge'] = (p, b) => {
   const checks: Check[] = [], extents: Extent[] = [];
   const reviewed = b.advisories.filter((a) => a.reviewedIn !== null);
@@ -236,9 +285,9 @@ const dependencyAdvisory: Rule['judge'] = (p, b) => {
   for (const d of p.dependencies) {
     const seen: Seen = { evidence: [d.evidence], observedAt: d.observedAt };
     for (const a of reviewed) {
-      const versions = d.packages.filter((x) => x.name === a.package).map((x) => (x.version === null ? null : numbers(x.version)));
-      const hit = versions.some((v) => v !== null && !before(v, numbers(a.introduced)!) && (a.fixed === null || before(v, numbers(a.fixed)!)));
-      if (hit) checks.push(deviation('dependency-advisory', d.target, a.severity, ['affected-version'], seen, { subject: a.id, whole: d.complete }));
+      const versions = d.packages.filter((x) => x.name === a.package).map((x) => (x.version === null ? null : versionNumbers(x.version)));
+      const hit = versions.some((v) => v !== null && !isBefore(v, versionNumbers(a.introduced)!) && (a.fixed === null || isBefore(v, versionNumbers(a.fixed)!)));
+      if (hit) checks.push(deviation('dependency-advisory', d.target, a.severity, ['affected-version', `severity-${a.severity}`], seen, { subject: a.id, whole: d.complete }));
       else if (versions.includes(null)) checks.push(unknown('dependency-advisory', d.target, ['version-not-known'], seen, a.id));
       else checks.push(d.complete ? pass('dependency-advisory', d.target, seen, a.id) : unknown('dependency-advisory', d.target, ['packages-incomplete'], seen, a.id));
     }
@@ -258,31 +307,31 @@ export const RULES: readonly Rule[] = Object.freeze([
     step: 'Plan the approved lowest version. First check which clients still use an older one.', plan: () => ZONE_SETTING, verify: inspect('tls'), judge: tlsMinimum,
   },
   {
-    id: 'dns-exposure', version: 1, title: 'Every assigned record is approved, and proxied where it should be', impact: 'A name leads past the proxy or to a place that nobody approved, so the zone rules do not apply to it.',
+    id: 'dns-exposure', version: 2, title: 'Every assigned record is approved, and proxied where it should be', impact: 'A name leads past the proxy or to a place that nobody approved, so the zone rules do not apply to it.',
     step: 'Find out who made the record. Then plan the approved state, or have the baseline reviewed.', plan: (seen) => (seen.includes('record-not-approved') ? null : { action: seen.includes('record-absent') ? 'create' : 'update', kind: 'dns.record', onTarget: true }), verify: inspect('dns'), judge: dnsExposure,
   },
   {
-    id: 'waf-phase', version: 1, title: 'Each expected firewall phase has an active rule that is not skipped', impact: 'Requests that the firewall should stop can reach the application.',
-    step: 'Plan the missing rule, or a change of the rule that skips it. If the phase has no ruleset, a person has to create it in the dashboard.', plan: (seen) => (seen.includes('phase-absent') ? null : { action: seen.includes('everything-skipped') ? 'update' : 'create', kind: 'waf.rule', onTarget: false }), verify: inspect('waf'), judge: wafPhase,
+    id: 'waf-phase', version: 2, title: 'Each expected firewall phase has an active rule that is not skipped', impact: 'Requests that the firewall should stop can reach the application.',
+    step: 'Plan the missing rule, or a change of the rule that skips it. If the phase has no ruleset, a person has to create it in the dashboard.', plan: (seen) => (seen.includes('phase-absent') ? null : { action: ['everything-skipped', 'skipped-by-earlier-phase', 'parent-switched-off'].some((x) => seen.includes(x)) ? 'update' : 'create', kind: 'waf.rule', onTarget: false }), verify: inspect('waf'), judge: wafPhase,
   },
   {
-    id: 'access-coverage', version: 1, title: 'Each protected application exists, and no policy lets everyone in', impact: 'People without a login can reach a protected application.',
+    id: 'access-coverage', version: 2, title: 'Each protected application exists, and no policy lets everyone in', impact: 'People without a login can reach a protected application.',
     step: 'Plan the approved policy. If the application is missing, a person has to create it in the dashboard.', plan: (seen) => (seen.includes('application-absent') ? null : { action: 'update', kind: 'access.policy', onTarget: false }), verify: inspect('access'), judge: accessCoverage,
   },
   {
-    id: 'api-inventory', version: 1, title: 'API Shield lists exactly the approved operations', impact: 'Checks that API Shield makes for each operation miss the ones it does not list.',
+    id: 'api-inventory', version: 2, title: 'API Shield lists exactly the approved operations', impact: 'Checks that API Shield makes for each operation miss the ones it does not list.',
     step: 'Compare the list with the API contract of the release, and correct the one that is wrong. A person does this in the dashboard.', plan: () => null, verify: inspect('apiShield'), judge: apiInventory,
   },
   {
-    id: 'grant-excess', version: 1, title: 'No credential has more permissions than approved', impact: 'Whoever holds the credential can do more than the project needs.',
+    id: 'grant-excess', version: 2, title: 'No credential has more permissions than approved', impact: 'Whoever holds the credential can do more than the project needs.',
     step: 'Issue a credential with the approved groups and scopes, switch to it, and revoke the old one. A person does this.', plan: () => null, verify: 'Verify the grants again, run identity.inspect with the view permissions, capture, assess with the same baseline, and compare.', judge: grantExcess,
   },
   {
-    id: 'binding-drift', version: 1, title: 'The bindings of a Worker are the ones in its configuration', impact: 'The Worker reads or changes other data than the reviewed release says.',
+    id: 'binding-drift', version: 2, title: 'The bindings of a Worker are the ones in its configuration', impact: 'The Worker reads or changes other data than the reviewed release says.',
     step: 'Deploy the reviewed configuration again, or review the change. Plan it as settings of the Worker.', plan: () => ({ action: 'configure', kind: 'worker.settings', onTarget: true }), verify: 'Run worker.inspect with the view settings again, capture, assess with the same baseline, and compare.', judge: bindingDrift,
   },
   {
-    id: 'dependency-advisory', version: 1, title: 'No release holds a package version with a reviewed advisory', impact: 'The release holds a version with a known weakness. Whether it can be reached was not checked.',
+    id: 'dependency-advisory', version: 2, title: 'No release holds a package version with a reviewed advisory', impact: 'The release holds a version with a known weakness. Whether it can be reached was not checked.',
     step: 'Update the package in the product repository, review and release it. A person does this.', plan: () => null, verify: 'Read the lockfile of the new release, capture, assess with the same baseline, and compare.', judge: dependencyAdvisory,
   },
 ] satisfies readonly Rule[]);

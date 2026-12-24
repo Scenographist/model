@@ -10,10 +10,10 @@ import type { ControlSnapshot } from '../controls/index.ts';
 
 export interface BindingFact { readonly name: string; readonly state: 'matched' | 'drifted' | 'undeclared' | 'absent' | 'unknown'; /** Whether what it leads to is assigned to this project. */ readonly place: 'inside' | 'outside' | 'unknown' }
 /** From `worker.inspect` with the view `settings` (#86). */
-export interface WorkerFacts { readonly target: string; readonly evidence: string; readonly observedAt: string; readonly complete: boolean; readonly bindings: readonly BindingFact[] }
+export interface WorkerFacts { readonly target: string; readonly evidence: string; readonly observedAt: string; readonly complete: boolean; readonly bindings: readonly BindingFact[]; /** Undeclared bindings whose names are not shown, such as secrets, by type. */ readonly others: readonly { readonly type: string; readonly count: number }[] }
 export interface GrantFact { readonly slot: string; readonly group: string; /** The account or zone. */ readonly scope: string; /** The account that holds the zone. */ readonly within: string | null }
 /** From `identity.inspect` with the view `permissions` (#75). */
-export interface IdentityFacts { readonly evidence: string; readonly observedAt: string; /** All assigned accounts, also those without a grant. */ readonly accounts: readonly string[]; readonly verified: readonly GrantFact[]; readonly unverified: readonly GrantFact[] }
+export interface IdentityFacts { readonly evidence: string; readonly observedAt: string; /** All assigned accounts and zones, also those without a grant. */ readonly scopes: readonly string[]; readonly verified: readonly GrantFact[]; readonly unverified: readonly GrantFact[] }
 /** What a lockfile or a build record says is in one release. A version that is not known is null, never a guess. */
 export interface DependencyFacts { readonly target: string; readonly evidence: string; readonly observedAt: string; readonly complete: boolean; readonly packages: readonly { readonly name: string; readonly version: string | null }[] }
 

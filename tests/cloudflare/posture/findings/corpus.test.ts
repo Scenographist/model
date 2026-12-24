@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { RULE_IDS, RULES } from '../../../../src/cloudflare/posture/findings/index.ts';
 import { findingsOfAll, score } from './evaluate.ts';
-import { CASES, LABELS, setup, worldOf } from './support.ts';
+import { CASES, FOUND_V1, LABELS, setup, worldOf } from './support.ts';
 
 test('the corpus has the size that #62 asks for, and covers every rule in both directions', () => {
   const { labels } = LABELS.get('author')!;
@@ -15,20 +15,21 @@ test('the corpus has the size that #62 asks for, and covers every rule in both d
 });
 
 /**
- * Sets that miss the target, with their score as it was handed in. The labels
- * and the rules stay as they are. docs/cloudflare/posture/findings.md says why.
+ * Labels made for version 1 of the rules, with their score. The labels, the
+ * findings of that version and the score stay as they are. Later rules are not
+ * scored against them: whoever changed the rules had seen them by then.
  */
-const MISSED: Readonly<Record<string, object>> = {
+const VERSION_1: Readonly<Record<string, object>> = {
   'session-6': { cases: 145, cleanCases: 43, truePositives: 64, falsePositives: 16, falseNegatives: 18, recall: 0.7805, criticalExpected: 26, criticalFound: 20, cleanCasesWithADeviation: 0, falsePositiveRate: 0 },
 };
-for (const [name, missed] of Object.entries(MISSED)) {
-  test(`the labels of "${name}" were NOT met, and the record says so`, async () => {
-    const { by: _by, differing, ...counts } = score(LABELS.get(name)!, await findingsOfAll());
+for (const [name, missed] of Object.entries(VERSION_1)) {
+  test(`the labels of "${name}" were NOT met by version 1, and the record says so`, () => {
+    const { by: _by, differing, ...counts } = score(LABELS.get(name)!, new Map(Object.entries(FOUND_V1.findings)));
     assert.deepEqual([counts, differing.length], [missed, 30]);
   });
 }
 
-for (const [name, labels] of [...LABELS].filter(([n]) => !Object.hasOwn(MISSED, n))) {
+for (const [name, labels] of [...LABELS].filter(([n]) => !Object.hasOwn(VERSION_1, n))) {
   test(`against the labels of "${name}": every critical deviation, 95% recall, 5% false positives`, async () => {
     const s = score(labels, await findingsOfAll());
     assert.equal(s.criticalFound, s.criticalExpected);

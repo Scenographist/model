@@ -10,7 +10,7 @@ import { ruleRefOf, RULES } from './rules.ts';
 const LOCAL: Evidence = { kind: 'synthetic', source: 'Scenographist/model issue 95', readOn: '2026-12-24', sha256: sha256('L posture.assess; L posture.compare') };
 /** A local tool has no pages. The worst come first, and the counts always cover everything. */
 export const MAX_SHOWN = 500;
-const CODES = list(CODE, 20, { uniqueItems: true });
+const CODES = list(CODE, 30, { uniqueItems: true });
 const words = (pick: (r: (typeof RULES)[number]) => string): Schema => oneOf(...new Set(RULES.map(pick)));
 const PROPOSAL = object({ tool: { const: 'change.plan' }, action: oneOf('configure', 'create', 'update'), kind: oneOf('access.policy', 'dns.record', 'waf.rule', 'worker.settings', 'zone.setting'), targetRef: REF, needs: list(oneOf('target', 'desiredRef', 'snapshotRef', 'ownerRef'), 4, { uniqueItems: true }) }, ['targetRef']);
 /** All text in a finding is one of the rules' own sentences, so nothing from a provider can appear in it. */

@@ -32,7 +32,7 @@ export const SCOPE: AssignedScope = scopeOf({
 type Map_<T = JsonObject> = Record<string, T>;
 export interface World {
   provider: { dns: Map_ | string; otherDns: Map_; ssl: Json; minTls: Json; rulesets: Map_<{ phase: string; rules: Json }> | string; otherRulesets: Map_<{ phase: string; rules: Json }>; apps: Map_ | string; policies: Map_<Json>; api: Map_ | string; otherApi: Map_ };
-  worker: { status: 'ok' | 'partial'; bindings: JsonObject[] } | null;
+  worker: { status: 'ok' | 'partial'; bindings: JsonObject[]; others?: JsonObject[] } | null;
   grants: { verified: [string, string, string][]; unknown: [string, string, string][] } | null;
   dependencies: { complete: boolean; packages: { name: string; version: string | null }[] } | null;
   baseline: JsonObject;
@@ -42,6 +42,8 @@ export interface Case { readonly id: string; readonly area: string; readonly cha
 const CORPUS = new URL('./corpus/', import.meta.url);
 const read = (name: string): unknown => JSON.parse(readFileSync(new URL(name, CORPUS), 'utf8'));
 export const CASES = read('cases.json') as readonly Case[];
+/** What version 1 of the rules found. Labels made for that version are scored against this, and never against later rules. */
+export const FOUND_V1 = read('findings.rules-v1.json') as { readonly rules: readonly string[]; readonly findings: Readonly<Record<string, readonly string[]>> };
 export interface Labels { readonly by: string; readonly labels: Readonly<Record<string, readonly (readonly string[])[]>> }
 /** The author's labels, and those of anybody who adds `labels.<name>.json`. */
 export const LABELS: ReadonlyMap<string, Labels> = new Map(readdirSync(CORPUS).filter((f) => /^labels\..+\.json$/.test(f)).sort().map((f) => [f.slice(7, -5), read(f) as Labels]));
@@ -111,7 +113,7 @@ export function setup(first: World = worldOf()) {
   /** An answer in the shape of worker.inspect, settings (#86). */
   const worker = (): Result => ({
     v: 1, requestId: REQUEST_ID, status: now.worker!.status, evidenceRefs: [], observedAt: at(), warnings: now.worker!.status === 'ok' ? [] : ['binding-not-readable'], auditId: 'audit',
-    data: { resource: { ref: ref('api-worker'), environment: SCOPE.environment }, bindings: now.worker!.bindings, cronState: 'matched' },
+    data: { resource: { ref: ref('api-worker'), environment: SCOPE.environment }, bindings: now.worker!.bindings, others: now.worker!.others ?? [], cronState: 'matched' },
   } as unknown as Result);
   const identity = (): NonNullable<CaptureInput['identity']> => {
     const grant = ([slot, permissionGroup, scopeAlias]: [string, string, string]) => ({ slot, permissionGroup, scopeAlias });

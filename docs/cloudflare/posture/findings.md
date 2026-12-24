@@ -37,18 +37,20 @@ the future, and two readings of one thing.
 `baselines` and `exceptions` give a document by ref. The broker holds these
 documents, so a caller can name one but cannot send one.
 
-## Rules, version 1
+## Rules
+
+`tls-mode` and `tls-minimum` are version 1. All others are version 2.
 
 | Rule | Finds | Severity |
 | --- | --- | --- |
 | `tls-mode` | A mode that is not approved | Critical for `off` and `flexible`, otherwise high |
 | `tls-minimum` | A lowest TLS version below the approved one | High |
 | `dns-exposure` | An assigned record that is missing, not approved, of another type, or not proxied | High if an address is not proxied, otherwise medium. Low for other records nobody approved |
-| `waf-phase` | An expected phase with no ruleset, no active rule, or a rule before it that skips everything | High |
+| `waf-phase` | An expected phase with no ruleset, no active rule, or a rule that skips it for every request. A managed ruleset that overrides switch off, or set to log only, is not active | High |
 | `access-coverage` | A missing application, or a policy that lets everyone in or bypasses the login | Critical, or high for a bypass that is limited |
 | `api-inventory` | An operation that is missing, not approved, or has another HTTP method | Medium, or low if not approved |
 | `grant-excess` | A verified permission that is not approved, or reaches further than approved | Critical if a reading credential can write, high for other write permissions, otherwise medium |
-| `binding-drift` | A binding that differs from the configuration, or leads to a resource that is not assigned here | Critical if both, medium if only undeclared, otherwise high |
+| `binding-drift` | A binding that differs from the configuration, or leads to a resource that is not assigned here. Undeclared secrets count by type, without names | Critical if both, medium if only undeclared, otherwise high |
 | `dependency-advisory` | A package version with a reviewed advisory | The advisory's own |
 
 `contracts/cloudflare/posture/findings/rules.v1.json` has the text of each rule.
@@ -70,11 +72,17 @@ Coverage assumptions:
 - Evidence older than `maxAgeMinutes` of the baseline is missing evidence.
 - Account-wide firewall rulesets are not read (#90). So a `waf-phase` finding has
   medium confidence at most.
-- A skip rule in an earlier firewall phase can switch off a later one. #90 does
-  not show which phases a rule skips, so the later phase is then unknown.
+- A skip rule in an earlier firewall phase can switch off a later one. That is a
+  deviation when it surely runs for every request, and otherwise unknown.
+- If overrides change single rules or categories of a managed ruleset, the phase is
+  unknown, unless another rule protects it. #90 does not show which ones they
+  change. The same holds for a ruleset of the project that another one runs.
+- Access decides Bypass and Service Auth policies first, so a policy that denies
+  cannot stop them. A policy without a precedence can be anywhere among the rest.
 - Access shows which kinds of condition a policy has, and not their values. A
   policy for "any login method" passes, although it can admit anyone who
-  can receive a one-time code. Review such policies by hand.
+  can receive a one-time code. So does one for an Access group, which can contain
+  everyone. Review such policies by hand. A kind that #90 does not know is unknown.
 - Only assigned resources are checked. A stranger's record is never reported.
 - `api-inventory` says what API Shield lists. It does not say that API Shield
   enforces anything.
@@ -96,6 +104,11 @@ another who approved. It ends after at most 90 days.
 An exception does not cover a new condition. If `full` was accepted and the mode
 becomes `flexible`, the finding is a deviation again with `does-not-cover`. A new
 rule version ends all exceptions for the old one.
+
+Conditions hold the value where it can change for the worse: the TLS mode, the
+type of a record, the method of an operation, the kinds in a bypass, the number
+of undeclared secrets and the severity of an advisory. They do not hold what #90
+hides, such as where a record points or which addresses a bypass is for.
 
 To review one:
 
@@ -139,19 +152,21 @@ small change to one project (`world.json`), sent through the real reader of #90,
 `capture` and `posture.assess`. Workers, grants and packages enter as finished
 readings.
 
-| Labels | Cases | Clean | TP | FP | FN | Critical found | Recall | False positives |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `author` | 145 | 43 | 80 | 0 | 0 | 26 of 26 | 100% | 0 of 43 clean cases |
-| `session-6` | 145 | 43 | 64 | 16 | 18 | **20 of 26** | **78%** | 0 of 43 clean cases |
+| Labels | Rules | Cases | Clean | TP | FP | FN | Critical found | Recall | False positives |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `author` | Current | 145 | 43 | 82 | 0 | 0 | 26 of 26 | 100% | 0 of 43 clean cases |
+| `session-6` | Version 1 | 145 | 43 | 64 | 16 | 18 | **20 of 26** | **78%** | 0 of 43 clean cases |
 
 **The target of #62 is not met.** It asks for all critical cases and 95% recall
-against independent labels.
+against independent labels. **The current rules have no independent score.**
 
 - `author` is not independent. One author wrote the rules, the cases and these
   labels, before the first run. That shows only that the code does what its
   author meant.
 - `session-6` was labelled blind by another model agent, not a person. It had read
-  this document, with the author's totals in it. Its score stands as it was handed in.
+  this document, with the author's totals in it. Its score stands as it was handed in,
+  against what version 1 found (`corpus/findings.rules-v1.json`). The current rules
+  are not scored on it, because their author had seen these labels.
 
 Looked at afterwards, and so no longer blind, the 30 differing cases of `session-6` have
 these causes:
@@ -161,8 +176,9 @@ these causes:
   matched, the score is 24 of 26 and 93%.
 - **Grants on a zone (3 and 3).** The rule reports them on the account, so that a
   grant with another scope is the same finding. The labels name the zone. With
-  this matched too, it is 26 of 26 and 96%. The finding does not say which zone
-  is meant. That is a gap in the rule, not a wrong label.
+  this matched too, it is 26 of 26 and 96%. A review then showed that this was a
+  fault: an exception for one zone also covered the whole account. Version 2 names
+  the zone.
 - **Values that are not known (cases 032 and 088).** The rules say missing evidence
   for a record type or method that #90 does not know. The labels say deviation.
 - **A phase with only a stranger's ruleset (case 058).** The rules say missing
@@ -173,7 +189,12 @@ these causes:
   missing part, such as records that nobody approved. For Access they leave out
   an application that may be public (case 074), and the labels do not.
 
-No rule was changed for any of these. A person has to decide the open ones.
+Apart from the zone, no rule was changed for any of these. A person has to decide
+the open ones.
+
+Version 2 came from a review of the code, not from these labels. It also changed the
+corpus: a skip rule in a case now says what it skips, as the provider requires, two
+exceptions name version 2, and six labels of the author follow the new rules.
 
 ### Label the cases independently
 
@@ -194,15 +215,15 @@ No rule was changed for any of these. A person has to decide the open ones.
    | `tls-mode`, `tls-minimum` | The zone | None |
    | `dns-exposure`, `access-coverage`, `api-inventory` | The record, application or operation | None |
    | `waf-phase` | The zone | The phase |
-   | `grant-excess` | The account, also for a grant on a zone | Slot and permission, such as `read DNS Write` |
-   | `binding-drift` | The Worker | The binding |
+   | `grant-excess` | The account or zone of the grant | Slot and permission, such as `read DNS Write` |
+   | `binding-drift` | The Worker | The binding, or `type secret_text` for undeclared secrets |
    | `dependency-advisory` | The Worker that holds the packages | The advisory |
 
    Where a whole reading is missing, the resource is `project` for grants, and for
    packages, without a subject.
 3. Run `UPDATE_EXAMPLES=1 npm test -- tests/cloudflare/posture/findings/examples.test.ts`, then the
    tests of this folder. They hold every set of labels to the thresholds, except
-   those that `corpus.test.ts` lists as missed, with their score.
+   those that `corpus.test.ts` lists for version 1, with their score.
 4. Report each difference. Do not change a rule to fit these cases. For a real
    holdout, write new cases and keep them out of this repository until the rules
    are frozen.

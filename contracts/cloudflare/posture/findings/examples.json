@@ -160,7 +160,7 @@
     "approvedBy": "person:decides",
     "approvedAt": "2025-12-30T00:00:00.000Z",
     "expiresAt": "2026-01-10T00:00:00.000Z",
-    "ruleRef": "ref_rule-dns-exposure-v1"
+    "ruleRef": "ref_rule-dns-exposure-v2"
    }
   ]
  },
@@ -169,8 +169,8 @@
   "requestId": "00000000-0000-4000-8000-0000000000aa",
   "status": "partial",
   "data": {
-   "assessmentRef": "ref_2fec02886a5d4bcaf8576669fe4743248b85d44a",
-   "snapshotRef": "ref_85073968040e2caf2cc98fa6a9a6f60b7a806edf",
+   "assessmentRef": "ref_80b28df215353c3355118b6f34ad4dc57b0f7fb1",
+   "snapshotRef": "ref_4c37eaa3a43d1dae207559cce1ad1231caacd48e",
    "baselineRef": "ref_3071832405e841b5d07d61d5cccbb43a3ccf3337",
    "summary": [
     {
@@ -192,63 +192,63 @@
      "accepted": 0
     },
     {
-     "ruleRef": "ref_rule-dns-exposure-v1",
+     "ruleRef": "ref_rule-dns-exposure-v2",
      "ruleId": "dns-exposure",
-     "ruleVersion": 1,
+     "ruleVersion": 2,
      "passed": 3,
      "deviations": 0,
      "missing": 0,
      "accepted": 1
     },
     {
-     "ruleRef": "ref_rule-waf-phase-v1",
+     "ruleRef": "ref_rule-waf-phase-v2",
      "ruleId": "waf-phase",
-     "ruleVersion": 1,
+     "ruleVersion": 2,
      "passed": 3,
      "deviations": 0,
      "missing": 0,
      "accepted": 0
     },
     {
-     "ruleRef": "ref_rule-access-coverage-v1",
+     "ruleRef": "ref_rule-access-coverage-v2",
      "ruleId": "access-coverage",
-     "ruleVersion": 1,
+     "ruleVersion": 2,
      "passed": 3,
      "deviations": 0,
      "missing": 0,
      "accepted": 0
     },
     {
-     "ruleRef": "ref_rule-api-inventory-v1",
+     "ruleRef": "ref_rule-api-inventory-v2",
      "ruleId": "api-inventory",
-     "ruleVersion": 1,
+     "ruleVersion": 2,
      "passed": 3,
      "deviations": 0,
      "missing": 0,
      "accepted": 0
     },
     {
-     "ruleRef": "ref_rule-grant-excess-v1",
+     "ruleRef": "ref_rule-grant-excess-v2",
      "ruleId": "grant-excess",
-     "ruleVersion": 1,
+     "ruleVersion": 2,
      "passed": 4,
      "deviations": 0,
      "missing": 0,
      "accepted": 0
     },
     {
-     "ruleRef": "ref_rule-binding-drift-v1",
+     "ruleRef": "ref_rule-binding-drift-v2",
      "ruleId": "binding-drift",
-     "ruleVersion": 1,
+     "ruleVersion": 2,
      "passed": 3,
      "deviations": 0,
      "missing": 0,
      "accepted": 0
     },
     {
-     "ruleRef": "ref_rule-dependency-advisory-v1",
+     "ruleRef": "ref_rule-dependency-advisory-v2",
      "ruleId": "dependency-advisory",
-     "ruleVersion": 1,
+     "ruleVersion": 2,
      "passed": 2,
      "deviations": 0,
      "missing": 0,
@@ -316,10 +316,10 @@
      "expiry": "2026-01-01T01:00:00.000Z"
     },
     {
-     "ref": "ref_071092497545e9c880eb3aa3bab5a9c4704e0f41",
+     "ref": "ref_b68eb8f7f656dd03b1e8d7125f8a371a532603be",
      "ruleId": "dns-exposure",
-     "ruleVersion": 1,
-     "ruleRef": "ref_rule-dns-exposure-v1",
+     "ruleVersion": 2,
+     "ruleRef": "ref_rule-dns-exposure-v2",
      "targetRef": "ref_17e4f0b7a0e689ca52b8ec7fad60a56b2c71e9da",
      "classification": "accepted",
      "severity": "high",

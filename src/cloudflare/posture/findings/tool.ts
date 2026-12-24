@@ -49,8 +49,8 @@ export function createPosture({ session, controls, baselines, exceptions = () =>
   };
 
   function workerFacts(scope: AssignedScope, r: Result): WorkerFacts {
-    const data = r.data as { resource?: { ref?: string; environment?: string }; cronState?: string; bindings?: readonly { name: string; state: BindingFact['state']; targetState: string }[] } | undefined;
-    if ((r.status !== 'ok' && r.status !== 'partial') || !data?.resource?.ref || !data.bindings) throw new Refusal('INVALID', 'only an answer of worker.inspect with the view settings can be captured');
+    const data = r.data as { resource?: { ref?: string; environment?: string }; cronState?: string; bindings?: readonly { name: string; state: BindingFact['state']; targetState: string }[]; others?: readonly { readonly type: string; readonly count: number }[] } | undefined;
+    if ((r.status !== 'ok' && r.status !== 'partial') || !data?.resource?.ref || !data.bindings || !data.others) throw new Refusal('INVALID', 'only an answer of worker.inspect with the view settings can be captured');
     const node = session.node(session.graph(scope), data.resource.ref);
     if (node.kind !== 'worker' || data.resource.environment !== scope.environment) throw unavailable();
     // Read without a configuration to compare with, every binding is "undeclared". That is nothing seen, and not drift.
@@ -58,6 +58,7 @@ export function createPosture({ session, controls, baselines, exceptions = () =>
     return {
       target: data.resource.ref, evidence: session.refOf(`reading ${digestJson([r.requestId, r.auditId, data as unknown as Json])}`), observedAt: past(r.observedAt),
       // Any warning of the reading, such as a binding that could not be read, means that something may be missing.
+      others: compared ? data.others.map(({ type, count }) => ({ type, count })) : [],
       complete: r.status === 'ok' && compared, bindings: data.bindings.map((b) => ({ name: b.name, state: compared ? b.state : 'unknown' as const, place: b.targetState === 'not-assigned' ? 'outside' as const : b.targetState === 'unknown' ? 'unknown' as const : 'inside' as const })),
     };
   }
@@ -70,7 +71,7 @@ export function createPosture({ session, controls, baselines, exceptions = () =>
     // A grant that has run out since then is no longer known.
     const lapsed = (g: { readonly expiresAt: string }): boolean => !(clock.now() < Date.parse(g.expiresAt));
     return {
-      evidence: session.refOf(`reading ${digestJson([report as unknown as Json, observedAt])}`), observedAt: past(observedAt), accounts: scope.accounts.map((a) => refFor(scope, 'account', a.alias)),
+      evidence: session.refOf(`reading ${digestJson([report as unknown as Json, observedAt])}`), observedAt: past(observedAt), scopes: [...scope.accounts.map((a) => refFor(scope, 'account', a.alias)), ...scope.zones.map((z) => refFor(scope, 'zone', z.alias))],
       verified: report.verifiedGrants.filter((g) => !lapsed(g)).map(fact), unverified: [...report.unknownGrants, ...report.verifiedGrants.filter(lapsed)].map(fact),
     };
   }

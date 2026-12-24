@@ -1,5 +1,5 @@
 {
-"by":"the author of the rules, before the first run. Not independent.",
+"by":"the author of the rules, before the first run of version 1. Six labels follow version 2 (049, 050, 090, 096, 097, 144). Not independent.",
 "labels":{
 "case-001":[],
 "case-002":[["deviation","critical","tls-mode","site"],["missing-evidence","not-rated","tls-minimum","site"]],
@@ -49,8 +49,8 @@
 "case-046":[["missing-evidence","not-rated","waf-phase","site","http_request_firewall_managed"]],
 "case-047":[["missing-evidence","not-rated","waf-phase","site","http_request_firewall_managed"]],
 "case-048":[["deviation","high","waf-phase","site","http_request_firewall_custom"]],
-"case-049":[["missing-evidence","not-rated","waf-phase","site","http_ratelimit"],["missing-evidence","not-rated","waf-phase","site","http_request_firewall_managed"]],
-"case-050":[["deviation","high","waf-phase","site","http_request_firewall_custom"],["missing-evidence","not-rated","waf-phase","site","http_ratelimit"],["missing-evidence","not-rated","waf-phase","site","http_request_firewall_managed"]],
+"case-049":[["deviation","high","waf-phase","site","http_request_firewall_managed"]],
+"case-050":[["deviation","high","waf-phase","site","http_request_firewall_custom"],["deviation","high","waf-phase","site","http_ratelimit"]],
 "case-051":[],
 "case-052":[],
 "case-053":[["deviation","high","waf-phase","site","http_request_firewall_custom"]],
@@ -90,14 +90,14 @@
 "case-087":[],
 "case-088":[["missing-evidence","not-rated","api-inventory","list-projects"],["missing-evidence","not-rated","api-inventory","legacy"]],
 "case-089":[["deviation","medium","grant-excess","main","read Billing Read"]],
-"case-090":[["deviation","critical","grant-excess","main","read DNS Write"]],
+"case-090":[["deviation","critical","grant-excess","site","read DNS Write"]],
 "case-091":[["deviation","critical","grant-excess","main","sensitive-read Workers Scripts Write"]],
 "case-092":[["deviation","high","grant-excess","main","production Account Settings Write"]],
 "case-093":[["deviation","high","grant-excess","main","development D1 Write"]],
 "case-094":[["deviation","medium","grant-excess","main","read DNS Read"]],
 "case-095":[["deviation","medium","grant-excess","main","read DNS Read"]],
-"case-096":[["missing-evidence","not-rated","grant-excess","main","production Zone WAF Write"]],
-"case-097":[["deviation","medium","grant-excess","main","production Zone Read"],["missing-evidence","not-rated","grant-excess","main","production Workers Scripts Write"]],
+"case-096":[["missing-evidence","not-rated","grant-excess","site","production Zone WAF Write"]],
+"case-097":[["deviation","medium","grant-excess","site","production Zone Read"],["missing-evidence","not-rated","grant-excess","main","production Workers Scripts Write"]],
 "case-098":[],
 "case-099":[],
 "case-100":[],
@@ -144,6 +144,6 @@
 "case-141":[["deviation","critical","tls-mode","site"],["missing-evidence","not-rated","tls-minimum","site"],["deviation","critical","access-coverage","admin"],["deviation","critical","binding-drift","api-worker","DB"]],
 "case-142":[["missing-evidence","not-rated","dns-exposure","www"],["missing-evidence","not-rated","dns-exposure","api"],["missing-evidence","not-rated","dns-exposure","mail"],["missing-evidence","not-rated","dns-exposure","old"],["deviation","critical","dependency-advisory","api-worker","SYN-2026-0002"]],
 "case-143":[],
-"case-144":[["deviation","critical","grant-excess","main","read DNS Write"],["deviation","high","waf-phase","site","http_request_firewall_managed"],["deviation","high","tls-minimum","site"]],
+"case-144":[["deviation","critical","grant-excess","site","read DNS Write"],["deviation","high","waf-phase","site","http_request_firewall_managed"],["deviation","high","tls-minimum","site"]],
 "case-145":[]
 }}

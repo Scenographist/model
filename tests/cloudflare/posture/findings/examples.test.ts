@@ -5,7 +5,7 @@ import { canonicalJson, checkSchema, validate } from '../../../../src/core/json-
 import { reviewedAs } from '../../../../src/cloudflare/architecture/catalog/index.ts';
 import { BASELINE_SCHEMA, CHANGE, EXCEPTIONS_SCHEMA, FINDING, ruleRefOf, RULES } from '../../../../src/cloudflare/posture/findings/index.ts';
 import { findingsOfAll, score } from './evaluate.ts';
-import { catalog, dataOf, LABELS, setup, worldOf } from './support.ts';
+import { catalog, dataOf, FOUND_V1, LABELS, setup, worldOf } from './support.ts';
 
 const ROOT = new URL('../../../../contracts/cloudflare/posture/findings/', import.meta.url);
 const PULL = 'https://github.com/Scenographist/model/pull/137';
@@ -14,7 +14,7 @@ const schema = (id: string, title: string, body: object): object => ({ $schema: 
 /** These come from the code, so they cannot drift. Set UPDATE_EXAMPLES=1 to rewrite them. */
 async function files(): Promise<Record<string, unknown>> {
   const s = setup(worldOf({ '/provider/ssl/value': 'flexible', '/provider/dns/www/proxied': false, '/provider/minTls': 'DENIED' }));
-  const [baseline, exceptions] = [s.baseline(), s.exceptions([{ id: 'www-move', rule: 'dns-exposure', version: 1, targetRef: '@www', subject: null, conditions: ['not-proxied'], reason: 'migration', requestedBy: 'person:asks', approvedBy: 'person:decides', approvedAt: '2025-12-30T00:00:00.000Z', expiresAt: '2026-01-10T00:00:00.000Z' }])];
+  const [baseline, exceptions] = [s.baseline(), s.exceptions([{ id: 'www-move', rule: 'dns-exposure', version: 2, targetRef: '@www', subject: null, conditions: ['not-proxied'], reason: 'migration', requestedBy: 'person:asks', approvedBy: 'person:decides', approvedAt: '2025-12-30T00:00:00.000Z', expiresAt: '2026-01-10T00:00:00.000Z' }])];
   const assess = async () => s.ask('posture.assess', { snapshotRef: s.posture.capture(await s.readings()), baselineRef: s.store(baseline), exceptionsRef: s.store(exceptions) });
   const before = await assess();
   s.w.ports.clock.advance(300_000);
@@ -32,8 +32,8 @@ async function files(): Promise<Record<string, unknown>> {
       baseline, exceptions, 'success: findings': before, 'success: a fix that a new reading shows': await compare(after), 'unknown: no reading after the change': await compare(hidden),
       'refusal: a posture that is not known': await s.ask('posture.assess', { snapshotRef: `ref_${'0'.repeat(40)}`, baselineRef: baseline['ref'] }), 'refusal: a baseline that the broker does not hold': await s.ask('posture.assess', { snapshotRef: dataOf(before).snapshotRef, baselineRef: `ref_${'0'.repeat(40)}` }),
     },
-    // One entry for each set of labels. Run it again when somebody adds one.
-    'evaluation.v1.json': [...LABELS].map(([name, labels]) => ({ labels: name, rules: RULES.map(ruleRefOf), ...score(labels, found) })),
+    // One entry for each set of labels. The author's follow the current rules. Every other set belongs to version 1.
+    'evaluation.v1.json': [...LABELS].map(([name, labels]) => (name === 'author' ? { labels: name, rules: RULES.map(ruleRefOf), ...score(labels, found) } : { labels: name, rules: FOUND_V1.rules, ...score(labels, new Map(Object.entries(FOUND_V1.findings))) })),
     'reviewed.v1.json': catalog.operations.filter((o) => o.tool.startsWith('posture.')).map((o) => reviewedAs(o, PULL)),
   };
 }
