@@ -17,6 +17,7 @@
     ],
     "verifying": [
       "done",
+      "failed",
       "unknown"
     ],
     "done": [],
