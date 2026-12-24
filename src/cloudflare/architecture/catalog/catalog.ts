@@ -4,10 +4,10 @@ import { digestJson } from '../../../core/digest.ts';
 import { canonicalJson, checkSchema, isPlainObject, type JsonObject, type Schema, SchemaError, validate } from '../../../core/json-schema.ts';
 import { Refusal } from '../../../core/refusal.ts';
 import { operationDigest, type Reviewed } from './diff.ts';
-import { byText, deepFreeze, lintSchema, looksReal, properties, property, required, same } from './lint.ts';
+import { byText, deepFreeze, forbiddenSource, holdsSecret, lintSchema, looksReal, properties, property, required, same } from './lint.ts';
 import { BASE_INPUT, type BaseInput, DIGEST, ENVIRONMENTS, LIMITS, list, object, oneOf, outputSchema, pageSchema, type Result, RISKS, riskRank, text, WINDOW } from './primitives.ts';
 import {
-  APPROVAL_FOR, AUDIT_FIELDS, EFFECTS, type Evidence, type Fragment, FRAGMENT_JSON_SCHEMA, idempotencyFor, isPostRead, mayRetry, neededErrors, operationId, type OperationSpec, riskFloor, SPEC_JSON_SCHEMA,
+  APPROVAL_FOR, AUDIT_FIELDS, canWrite, EFFECTS, type Evidence, type Fragment, FRAGMENT_JSON_SCHEMA, idempotencyFor, isPostRead, isTelemetry, mayRetry, neededErrors, OPERATION_ID, operationId, type OperationSpec, riskFloor, SPEC_JSON_SCHEMA,
   TOOL_NAME, VARIANT_NAME,
 } from './spec.ts';
 
@@ -61,8 +61,26 @@ type Fail = (code: string, message: string) => void;
 const scopedRoute = (path: string, query: Readonly<Record<string, unknown>>): boolean =>
   /^\/(accounts\/\{account_id\}|zones\/\{zone_id\})(\/|$)/.test(path) || path === '/user/tokens/verify' || (path === '/zones' && same(query['account.id'] ?? null, { from: 'account.id' }));
 
+/** Collections whose parts have names that people choose. A name in a route would be one customer's thing. */
+const NAMED = /\/(scripts|buckets|projects|workflows|gateways|indexes|databases?|namespaces|queues|applications)\/(?!\{|search(\/|$)|bulk(\/|$))[^/]+/;
+/** A read of one of these gives the secret itself. */
+const givesSecret = (path: string): boolean => { const last = path.split('/').at(-1)!; return holdsSecret(last) && !/^(tokens|secrets)$/.test(last); };
+
+/** Names of groups that fit the call at least in kind. Whether one is enough is only known from the provider. */
+function checkGroups(o: OperationSpec, fail: Fail): void {
+  const p = o.provider, { candidates } = o.permissions;
+  if (p.kind !== 'rest' && p.kind !== 'graphql') return;
+  if (candidates.some((c) => /administrator|full access|\ball (accounts|zones|users)\b/i.test(c.group))) fail('PERMISSIONS', 'a group for everything is never the one that is needed');
+  const scopes = p.kind === 'graphql' ? [...('accountTag' in p.variables ? ['account'] : []), ...('zoneTag' in p.variables ? ['zone'] : [])] : p.path === '/zones' ? ['account', 'zone'] : p.path.startsWith('/zones/') ? ['zone'] : p.path.startsWith('/user/') ? ['user'] : ['account'];
+  if (candidates.some((c) => !scopes.includes(c.scope))) fail('PERMISSIONS', `a call like this needs a group for the ${scopes.join(' or ')}`);
+  const writes = o.effect === 'write' || o.effect === 'delete';
+  if (writes && candidates.length && !candidates.some((c) => canWrite(c.group))) fail('PERMISSIONS', `a group that only reads is not enough for a ${o.effect}`);
+  if (isPostRead(p) && !isTelemetry(p) && candidates.some((c) => canWrite(c.group))) fail('PERMISSIONS', 'a query that only reads needs a group that only reads, so that the provider refuses anything else');
+}
+
 function checkProvider(o: OperationSpec, fail: Fail): void {
   const p = o.provider;
+  checkGroups(o, fail);
   if (p.kind === 'graphql') {
     if (o.effect !== 'read') fail('EFFECT', 'a GraphQL document can only read');
     if (p.variables['accountTag'] !== 'account.id' && p.variables['zoneTag'] !== 'zone.id') fail('UNSCOPED_ROUTE', 'a document needs accountTag from account.id or zoneTag from zone.id');
@@ -80,6 +98,8 @@ function checkProvider(o: OperationSpec, fail: Fail): void {
   if (Object.keys(p.query).some((n) => ['page', 'per_page', 'cursor', 'page_token', 'limit'].includes(n))) fail('QUERY_PARAMETERS', 'paging belongs to the codec');
   if (!scopedRoute(p.path, p.query)) fail('UNSCOPED_ROUTE', 'a route starts at {account_id} or {zone_id}');
   if (/[0-9a-f]{12}/.test(p.path) || Object.values(p.query).some((q) => 'fixed' in q && /[0-9a-f]{12}/i.test(q.fixed))) fail('FIXED_IDENTIFIER', 'an identifier comes from the scope, not from the spec');
+  if (NAMED.test(p.path) || Object.entries(p.query).some(([k, q]) => 'fixed' in q && /(^|[._-])(id|name|tag|script|worker|bucket|project|database|queue|service|zone|account)s?$/.test(k))) fail('FIXED_IDENTIFIER', 'the name of one resource comes from the scope, not from the spec');
+  if (o.effect === 'read' && givesSecret(p.path)) fail('FORBIDDEN_FIELD', 'this route answers with a secret');
   if (['GET', 'DELETE'].includes(p.method) && p.body !== null) fail('BODY', `a ${p.method} has no body`);
   if (['POST', 'PUT', 'PATCH'].includes(p.method) && p.body === null) fail('BODY', 'the request body must be a reviewed template');
   if (o.effect === 'read' ? p.method !== 'GET' && !isPostRead(p) : p.method === 'GET') fail('EFFECT', `a ${p.method} on this route is not a ${o.effect}`);
@@ -118,6 +138,7 @@ function checkProjection(o: OperationSpec, fail: Fail): void {
     const field = property(item, f.to), made = MADE[f.transform];
     if (field && made && !made.some((v) => validate(field, v).valid)) fail('PROJECTION', `${f.to} cannot hold what \`${f.transform}\` makes`);
   }
+  if (fields.some((f) => forbiddenSource(f.from))) fail('FORBIDDEN_FIELD', 'a provider field with this name does not leave the adapter, whatever it is called here');
   const sends = o.provider.kind === 'rest' || o.provider.kind === 'graphql';
   if (!sends && fields.length) fail('PROJECTION', 'there are no provider fields without a provider call');
   if (o.paging && !(sends ? fields.some((f) => f.from === o.paging!.stableId) : supplied.includes(o.paging.stableId.slice(1)))) fail('PROJECTION', 'the stable id must be one of the fields of an item');
@@ -187,6 +208,7 @@ function specProblems(o: OperationSpec): string[] {
   if (o.idempotency !== idempotencyFor(o)) fail('IDEMPOTENCY', 'does not fit the effect');
   const most = sends ? (o.paging?.maxPages ?? 1) * (o.retries.max + 1) : o.uses.length ? LIMITS.pages * (LIMITS.retries + 1) : 0;
   if (o.budget.calls > most || (most > 0 && o.budget.calls < 1)) fail('BUDGET', `calls must be ${most ? `1 to ${most}` : 'zero'}`);
+  if (sends && o.budget.responseBytes < 1) fail('BUDGET', 'a call needs room for its answer');
   const missing = neededErrors(o).filter((c) => !o.errors.includes(c));
   if (missing.length) fail('ERRORS', `also needs ${missing.join(', ')}`);
   if (o.audit.length !== AUDIT_FIELDS.length) fail('AUDIT', 'must hold every shared field');
@@ -231,8 +253,11 @@ function crossProblems(fragments: readonly Fragment[], all: ReadonlyMap<string, 
     }
     for (const o of f.operations) {
       const id = operationId(o);
-      if (seen.has(id)) out.push(`${id}: DUPLICATE_OPERATION: it is defined twice`);
-      seen.add(id);
+      // Names that differ only in case are too easy to mix up.
+      if (seen.has(id.toLowerCase())) out.push(`${id}: DUPLICATE_OPERATION: it is defined twice`);
+      seen.add(id.toLowerCase());
+      const owner = f.extends.includes(o.tool) ? owners.get(o.tool) : undefined;
+      if (owner && owner.operations.filter((x) => x.tool === o.tool).every((x) => EFFECTS.indexOf(x.effect) < EFFECTS.indexOf(o.effect)) && EFFECTS.indexOf(o.effect) >= EFFECTS.indexOf('write')) out.push(`${id}: EFFECT: ${owner.domain} owns this tool and only reads, so another fragment cannot add a ${o.effect} to it`);
       if (discriminators.has(o.tool) && discriminators.get(o.tool) !== o.discriminator) out.push(`${id}: VARIANT: variants of a tool share one discriminator`);
       discriminators.set(o.tool, o.discriminator);
     }
@@ -247,6 +272,8 @@ function crossProblems(fragments: readonly Fragment[], all: ReadonlyMap<string, 
       if (!part) { out.push(`${id}: USES: ${u} is not in the catalogue`); continue; }
       if (EFFECTS.indexOf(o.effect) < EFFECTS.indexOf(part.effect)) out.push(`${id}: EFFECT: ${u}, which it uses, is a ${part.effect}`);
       for (const e of ENVIRONMENTS) if (riskRank(o.risk[e]) < riskRank(part.risk[e])) out.push(`${id}: RISK_DOWNGRADE: ${e} is below ${u}, which it uses`);
+      const hidden = part.impacts.filter((i) => !o.impacts.includes(i));
+      if (hidden.length) out.push(`${id}: EFFECT: ${u}, which it uses, also touches ${hidden.join(', ')}`);
       const lost = part.errors.filter((c) => !o.errors.includes(c));
       if (lost.length) out.push(`${id}: ERRORS: ${u}, which it uses, can also give ${lost.join(', ')}`);
     }
@@ -272,7 +299,7 @@ const toolDefinitions = (operations: readonly OperationSpec[]): ToolDefinition[]
   };
 });
 
-const REVIEWED_SCHEMA = list(object({ operation: text('^[A-Za-z0-9.-]+/[A-Za-z0-9-]+$', 97), digest: DIGEST, risk: object(Object.fromEntries(ENVIRONMENTS.map((e) => [e, oneOf(...RISKS)]))), reviewedIn: text('^https://github\\.com/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+/pull/[0-9]+$', 200) }), 1000);
+const REVIEWED_SCHEMA = list(object({ operation: OPERATION_ID, digest: DIGEST, risk: object(Object.fromEntries(ENVIRONMENTS.map((e) => [e, oneOf(...RISKS)]))), reviewedIn: text('^https://github\\.com/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+/pull/[0-9]+$', 200) }), 1000);
 const sealed = new WeakSet<object>();
 
 /** The same fragments give the same bytes in any order. Throws a Refusal with every problem. */
