@@ -5,13 +5,15 @@ import { Refusal } from '../../../core/refusal.ts';
 import { amount, divide } from './amount.ts';
 import type { Total } from './usage.ts';
 
+/** For one billing period. */
 export interface Budget { readonly currency: string; readonly amount: string; /** Percent, rising, for example 50, 80, 100. */ readonly alertAt: readonly number[] }
 export interface BudgetSignal { readonly state: 'within' | 'reached' | 'unknown'; readonly percent: number | null; readonly reason: string | null }
 /** Missing data can show that a budget is reached, and can never show that it is not. */
 export function checkBudget(spent: Total, b: Budget): BudgetSignal {
   const limit = amount(b.amount);
-  if (limit <= 0n || !b.alertAt.length || b.alertAt.some((p, i) => !Number.isInteger(p) || p <= 0 || (i > 0 && p <= b.alertAt[i - 1]!))) throw new Refusal('USAGE_BUDGET', 'a budget needs an amount above zero and rising whole percents');
+  if (limit <= 0n || !b.alertAt.length || b.alertAt.some((p, i) => !Number.isInteger(p) || p <= 0 || p > 1_000 || (i > 0 && p <= b.alertAt[i - 1]!))) throw new Refusal('USAGE_BUDGET', 'a budget needs an amount above zero and rising whole percents up to 1000');
   if (spent.amount === null) return { state: 'unknown', percent: null, reason: spent.notes[0] ?? 'nothing-known' };
+  if (spent.bound === 'unknown') return { state: 'unknown', percent: null, reason: 'data-incomplete' };
   if (spent.currency !== b.currency) return { state: 'unknown', percent: null, reason: 'currency-mismatch' };
   const reached = b.alertAt.filter((p) => spent.amount! * 100n >= limit * BigInt(p)).at(-1) ?? null;
   if (reached !== null) return { state: 'reached', percent: reached, reason: spent.bound === 'exact' ? null : 'at-least' };
@@ -46,8 +48,8 @@ export class Alerts {
   readonly #seen = new Set<string>();
   readonly #quiet = new Map<string, number>();
   constructor(clock: Clock) { this.#clock = clock; }
-  /** `sent` once, then `repeat` for the same occasion and `cooldown` for another one that comes too soon. */
-  raise(k: AlertKey, cooldownMs: number): 'sent' | 'repeat' | 'cooldown' {
+  /** `new` once, then `repeat` for the same occasion and `cooldown` for another one that comes too soon. */
+  raise(k: AlertKey, cooldownMs: number): 'new' | 'repeat' | 'cooldown' {
     const now = this.#clock.now(), id = digestJson(k), subject = digestJson([k.project, k.signal, k.subject]);
     if (this.#seen.has(id)) return 'repeat';
     // A budget has a higher step for a reason, so its steps do not silence each other.
@@ -55,6 +57,6 @@ export class Alerts {
     this.#seen.add(id); this.#quiet.set(subject, now + cooldownMs);
     if (this.#seen.size > MAX_ALERTS) this.#seen.delete(this.#seen.values().next().value!);
     if (this.#quiet.size > MAX_ALERTS) this.#quiet.delete(this.#quiet.keys().next().value!);
-    return 'sent';
+    return 'new';
   }
 }

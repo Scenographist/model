@@ -69,6 +69,9 @@ test('repeats count once, a later revision wins, and one id for two things is no
   const c = measured('workers.requests', [m, other, { ...m, quantity: '1' }]);
   assert.deepEqual([c.quantity, c.coverage, c.notes], [quantity('6000000'), 'partial', ['conflicting-meters']]);
   assert.deepEqual(latest([m, { ...m, quantity: '1' }]).conflicts, [m.id]);
+  // A later revision settles a contradiction, in any order of arrival.
+  const a = { ...m, quantity: '1' }, b = { ...m, quantity: '2' }, last = { ...m, revision: 2 };
+  for (const all of [[a, b, last], [last, a, b], [a, last, b]]) assert.deepEqual([latest(all).items, latest(all).conflicts], [[last], []]);
 });
 
 test('missing usage is missing, a gap is partial, and an overlap is no number at all', () => {
@@ -109,7 +112,9 @@ test('late, open, repeated and foreign charges', () => {
   const open = billed([{ ...c, state: 'open' }], PERIOD);
   assert.deepEqual([open.coverage, total(open.lines).bound], ['partial', 'at-least']);
   // The invoice comes later with a higher revision and another amount.
-  const late = billed([{ ...c, state: 'open' }, { ...c, revision: 2, amount: '1.75' }, { ...c, revision: 2, amount: '1.75' }], PERIOD);
+  const late = billed([{ ...c, state: 'open' }, { ...c, revision: 2, amount: '1.75' }, { ...c, revision: 2, amount: '1.75' }], PERIOD, true);
+  const waiting = billed([c], PERIOD);
+  assert.deepEqual([waiting.coverage, waiting.notes], ['partial', ['period-not-closed']], 'one invoiced line does not show that the others are there');
   assert.deepEqual([money(total(late.lines).amount!), late.coverage, late.notes], ['1.7500', 'complete', ['repeats-dropped']]);
   const next = { from: PERIOD.from + DAY, to: PERIOD.to + DAY };
   assert.deepEqual([billed([{ ...c, period: next }], PERIOD).coverage, billed([c, { ...c, id: 'd', period: next }], PERIOD).coverage], ['missing', 'partial']);
@@ -130,10 +135,15 @@ test('a shared charge is divided only by one agreed rule, and the parts add up',
   assert.deepEqual(show4({ rules: [rule('workers.requests', { method: { kind: 'fixed-share', shares: { stage: 500_000, gallery: 300_000 } } })] }), [['gallery', '0.4500', undefined], ['stage', '0.7500', undefined], [null, '0.3000', 'outside-the-rule']]);
   assert.deepEqual(show4({ rules: [rule('workers.requests', { method: { kind: 'fixed-share', shares: { stage: 900_000, gallery: 300_000 } } })] }), [[null, '1.5000', 'rule-invalid']]);
   assert.deepEqual(show4({ line: { ...base.line, resourceRef: REFS.stageApi } }), [['stage', '1.5000', undefined]]);
-  assert.deepEqual(show4({ line: { ...base.line, resourceRef: REFS.shared }, rules: [] }), [[null, '1.5000', 'no-rule']], 'a shared resource belongs to nobody');
+  assert.deepEqual(show4({ line: { ...base.line, resourceRef: REFS.shared }, rules: [] }), [[null, '1.5000', 'resource-without-owner']], 'a shared resource belongs to nobody');
+  assert.deepEqual(show4({ line: { ...base.line, resourceRef: REFS.shared } }), [[null, '1.5000', 'resource-without-owner']], 'a rule for a metric says nothing about one named resource');
+  const half = { kind: 'fixed-share', shares: { stage: 500_000 } } as const;
+  assert.deepEqual(show4({ line: { ...base.line, resourceRef: REFS.shared }, rules: [rule('workers.requests', { resourceRef: REFS.shared, method: half })] }), [['stage', '0.7500', undefined], [null, '0.7500', 'outside-the-rule']]);
+  assert.deepEqual(show4({ line: { ...base.line, resourceRef: REFS.shared }, rules: [rule('workers.requests', { resourceRef: REFS.shared })] }), [[null, '1.5000', 'rule-invalid']]);
+  assert.deepEqual(show4({ line: { ...base.line, amount: amount('-1.50') } }), [['gallery', '-0.6000', undefined], ['stage', '-0.9000', undefined]], 'a credit is divided like a cost');
   assert.deepEqual(show4({ line: { ...base.line, amount: null } }), []);
   // Thirds of one smallest unit too many: nothing is lost and nothing appears.
-  for (const n of [0n, 1n, 2n, 100n, 10n ** 15n + 1n]) assert.equal(split(n, [1n, 1n, 1n]).reduce((a, b) => a + b, 0n), n);
+  for (const n of [0n, 1n, -100n, 2n, 100n, 10n ** 15n + 1n]) assert.equal(split(n, [1n, 1n, 1n]).reduce((a, b) => a + b, 0n), n);
   assert.throws(() => split(1n, [0n]), RangeError);
   const view = forProject(allocate({ ...base, rules: [] }), 'stage');
   assert.deepEqual(view, { own: [], hasUnallocated: true }, 'a project learns that something is unallocated, and not how much');
@@ -146,6 +156,7 @@ test('cost per verified task counts failed work and has no value without a resul
   const zero = costPerTask([t('a', false, '3')]);
   assert.deepEqual([zero.value, zero.state, zero.reason, money(zero.numerator!)], [null, 'not-applicable', 'no-verified-task', '3.0000']);
   assert.equal(costPerTask([]).state, 'not-applicable');
+  assert.deepEqual([costPerTask([t('a', true, '1'), t('a', true, '2')]).state, costPerTask([t('a', true, '1'), t('a', true, '2')]).reason], ['incomplete', 'conflicting-tasks']);
   const gap = costPerTask([t('a', true, '1'), t('b', false, null)]);
   assert.deepEqual([gap.value, gap.state, gap.missingCosts], [null, 'incomplete', 1]);
   assert.equal(costPerTask([t('a', true, '1'), t('b', true, '1', { currency: 'EUR' })]).reason, 'currency-mismatch');
@@ -159,8 +170,9 @@ test('missing data can show that a budget is reached, never that it is not', () 
   assert.deepEqual(checkBudget(spent('12', 'at-least'), b), { state: 'reached', percent: 100, reason: 'at-least' });
   assert.deepEqual(checkBudget(spent('4.99', 'at-least'), b), { state: 'unknown', percent: null, reason: 'data-incomplete' });
   assert.equal(checkBudget(total([]), b).state, 'unknown');
+  assert.equal(checkBudget({ ...spent('12'), bound: 'unknown' }, b).state, 'unknown', 'a credit nobody assigned could lower it');
   assert.equal(checkBudget(spent('1', 'exact', 'EUR'), b).reason, 'currency-mismatch');
-  for (const bad of [{ ...b, amount: '0' }, { ...b, alertAt: [] }, { ...b, alertAt: [80, 50] }, { ...b, alertAt: [0.5] }]) assert.throws(() => checkBudget(spent('1'), bad), /USAGE_BUDGET/);
+  for (const bad of [{ ...b, amount: '0' }, { ...b, alertAt: [] }, { ...b, alertAt: [80, 50] }, { ...b, alertAt: [0.5] }, { ...b, alertAt: [1_001] }]) assert.throws(() => checkBudget(spent('1'), bad), /USAGE_BUDGET/);
 });
 
 test('unusual usage needs enough finished windows of the same length', () => {
@@ -178,9 +190,9 @@ test('unusual usage needs enough finished windows of the same length', () => {
 
 test('an alert comes once, then waits, and stays bounded', () => {
   const clock = new ManualClock(), a = new Alerts(clock), k = (occasion: string, subject = 'workers.requests') => ({ project: 'stage', signal: 'usage' as const, subject, occasion });
-  assert.deepEqual([a.raise(k('1'), 1_000), a.raise(k('1'), 1_000), a.raise(k('2'), 1_000), a.raise(k('1', 'd1.rows-read'), 1_000)], ['sent', 'repeat', 'cooldown', 'sent']);
+  assert.deepEqual([a.raise(k('1'), 1_000), a.raise(k('1'), 1_000), a.raise(k('2'), 1_000), a.raise(k('1', 'd1.rows-read'), 1_000)], ['new', 'repeat', 'cooldown', 'new']);
   clock.advance(1_000);
-  assert.deepEqual([a.raise(k('2'), 1_000), a.raise(k('1'), 1_000)], ['sent', 'repeat']);
+  assert.deepEqual([a.raise(k('2'), 1_000), a.raise(k('1'), 1_000)], ['new', 'repeat']);
   const b = (occasion: string) => ({ project: 'stage', signal: 'budget' as const, subject: 'estimate', occasion });
-  assert.deepEqual([a.raise(b('p:50'), 1_000), a.raise(b('p:80'), 1_000), a.raise(b('p:80'), 1_000)], ['sent', 'sent', 'repeat']);
+  assert.deepEqual([a.raise(b('p:50'), 1_000), a.raise(b('p:80'), 1_000), a.raise(b('p:80'), 1_000)], ['new', 'new', 'repeat']);
 });

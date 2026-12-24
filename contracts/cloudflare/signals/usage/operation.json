@@ -164,286 +164,7 @@
                         }
                       }
                     },
-                    "basis": {
-                      "enum": [
-                        "measured",
-                        "billed",
-                        "estimated"
-                      ]
-                    },
-                    "coverage": {
-                      "enum": [
-                        "complete",
-                        "partial",
-                        "missing"
-                      ]
-                    },
-                    "attribution": {
-                      "enum": [
-                        "resource",
-                        "rule",
-                        "mixed",
-                        "none"
-                      ]
-                    },
-                    "hasUnallocated": {
-                      "type": "boolean"
-                    },
-                    "lagMs": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "maximum": 9007199254740991
-                    },
-                    "currency": {
-                      "type": "string",
-                      "maxLength": 3,
-                      "pattern": "^[A-Z]{3}$"
-                    },
-                    "amount": {
-                      "type": "string",
-                      "maxLength": 30,
-                      "pattern": "^-?[0-9]{1,21}(\\.[0-9]{1,6})?$"
-                    },
-                    "bound": {
-                      "enum": [
-                        "exact",
-                        "at-least",
-                        "unknown"
-                      ]
-                    },
-                    "unknownLines": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "maximum": 1000000
-                    },
-                    "lines": {
-                      "type": "array",
-                      "maxItems": 100,
-                      "items": {
-                        "type": "object",
-                        "additionalProperties": false,
-                        "required": [
-                          "bound",
-                          "coverage",
-                          "metric",
-                          "notes",
-                          "unit"
-                        ],
-                        "properties": {
-                          "metric": {
-                            "enum": [
-                              "workers.requests",
-                              "workers.cpu-ms",
-                              "d1.rows-read",
-                              "d1.rows-written",
-                              "d1.storage",
-                              "queues.operations",
-                              "r2.storage-standard",
-                              "r2.class-a",
-                              "r2.class-b",
-                              "kv.keys-read",
-                              "kv.keys-written",
-                              "kv.storage",
-                              "ai.neurons",
-                              "logs.events",
-                              "unnamed"
-                            ]
-                          },
-                          "unit": {
-                            "type": "string",
-                            "maxLength": 48,
-                            "pattern": "^[a-z][a-z0-9-]*$"
-                          },
-                          "quantity": {
-                            "type": "string",
-                            "maxLength": 30,
-                            "pattern": "^-?[0-9]{1,21}(\\.[0-9]{1,6})?$"
-                          },
-                          "amount": {
-                            "type": "string",
-                            "maxLength": 30,
-                            "pattern": "^-?[0-9]{1,21}(\\.[0-9]{1,6})?$"
-                          },
-                          "currency": {
-                            "type": "string",
-                            "maxLength": 3,
-                            "pattern": "^[A-Z]{3}$"
-                          },
-                          "bound": {
-                            "enum": [
-                              "exact",
-                              "at-least",
-                              "unknown"
-                            ]
-                          },
-                          "coverage": {
-                            "enum": [
-                              "complete",
-                              "partial",
-                              "missing"
-                            ]
-                          },
-                          "notes": {
-                            "type": "array",
-                            "maxItems": 10,
-                            "items": {
-                              "type": "string",
-                              "maxLength": 48,
-                              "pattern": "^[a-z][a-z0-9-]*$"
-                            }
-                          }
-                        }
-                      }
-                    },
-                    "alerts": {
-                      "type": "array",
-                      "maxItems": 50,
-                      "items": {
-                        "type": "object",
-                        "additionalProperties": false,
-                        "required": [
-                          "signal",
-                          "state"
-                        ],
-                        "properties": {
-                          "signal": {
-                            "enum": [
-                              "budget",
-                              "usage"
-                            ]
-                          },
-                          "metric": {
-                            "enum": [
-                              "workers.requests",
-                              "workers.cpu-ms",
-                              "d1.rows-read",
-                              "d1.rows-written",
-                              "d1.storage",
-                              "queues.operations",
-                              "r2.storage-standard",
-                              "r2.class-a",
-                              "r2.class-b",
-                              "kv.keys-read",
-                              "kv.keys-written",
-                              "kv.storage",
-                              "ai.neurons",
-                              "logs.events"
-                            ]
-                          },
-                          "state": {
-                            "enum": [
-                              "within",
-                              "reached",
-                              "raised",
-                              "new-usage",
-                              "usual",
-                              "unknown"
-                            ]
-                          },
-                          "percent": {
-                            "type": "integer",
-                            "minimum": 1,
-                            "maximum": 1000
-                          },
-                          "reason": {
-                            "type": "string",
-                            "maxLength": 48,
-                            "pattern": "^[a-z][a-z0-9-]*$"
-                          },
-                          "delivery": {
-                            "enum": [
-                              "sent",
-                              "repeat",
-                              "cooldown"
-                            ]
-                          }
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            },
-            {
-              "type": "object",
-              "additionalProperties": false,
-              "required": [
-                "auditId",
-                "data",
-                "error",
-                "evidenceRefs",
-                "observedAt",
-                "requestId",
-                "status",
-                "v",
-                "warnings"
-              ],
-              "properties": {
-                "v": {
-                  "const": 1
-                },
-                "requestId": {
-                  "type": "string",
-                  "maxLength": 36,
-                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
-                },
-                "evidenceRefs": {
-                  "type": "array",
-                  "maxItems": 50,
-                  "items": {
-                    "type": "string",
-                    "maxLength": 68,
-                    "pattern": "^ref_[A-Za-z0-9_-]{16,64}$"
-                  }
-                },
-                "observedAt": {
-                  "type": "string",
-                  "maxLength": 24,
-                  "pattern": "^20[0-9]{2}-[01][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-5][0-9]\\.[0-9]{3}Z$"
-                },
-                "warnings": {
-                  "type": "array",
-                  "maxItems": 20,
-                  "items": {
-                    "type": "string",
-                    "maxLength": 48,
-                    "pattern": "^[a-z][a-z0-9-]*$"
-                  },
-                  "uniqueItems": true
-                },
-                "auditId": {
-                  "type": "string",
-                  "maxLength": 68,
-                  "pattern": "^ref_[A-Za-z0-9_-]{16,64}$"
-                },
-                "status": {
-                  "const": "partial"
-                },
-                "data": {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "required": [
-                    "alerts",
-                    "attribution",
-                    "basis",
-                    "bound",
-                    "coverage",
-                    "hasUnallocated",
-                    "kind",
-                    "lines",
-                    "period",
-                    "unknownLines"
-                  ],
-                  "properties": {
-                    "kind": {
-                      "enum": [
-                        "usage",
-                        "history",
-                        "estimate",
-                        "anomaly"
-                      ]
-                    },
-                    "period": {
+                    "billingPeriod": {
                       "type": "object",
                       "additionalProperties": false,
                       "required": [
@@ -651,7 +372,326 @@
                           },
                           "delivery": {
                             "enum": [
-                              "sent",
+                              "new",
+                              "repeat",
+                              "cooldown"
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "auditId",
+                "data",
+                "error",
+                "evidenceRefs",
+                "observedAt",
+                "requestId",
+                "status",
+                "v",
+                "warnings"
+              ],
+              "properties": {
+                "v": {
+                  "const": 1
+                },
+                "requestId": {
+                  "type": "string",
+                  "maxLength": 36,
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                },
+                "evidenceRefs": {
+                  "type": "array",
+                  "maxItems": 50,
+                  "items": {
+                    "type": "string",
+                    "maxLength": 68,
+                    "pattern": "^ref_[A-Za-z0-9_-]{16,64}$"
+                  }
+                },
+                "observedAt": {
+                  "type": "string",
+                  "maxLength": 24,
+                  "pattern": "^20[0-9]{2}-[01][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-5][0-9]\\.[0-9]{3}Z$"
+                },
+                "warnings": {
+                  "type": "array",
+                  "maxItems": 20,
+                  "items": {
+                    "type": "string",
+                    "maxLength": 48,
+                    "pattern": "^[a-z][a-z0-9-]*$"
+                  },
+                  "uniqueItems": true
+                },
+                "auditId": {
+                  "type": "string",
+                  "maxLength": 68,
+                  "pattern": "^ref_[A-Za-z0-9_-]{16,64}$"
+                },
+                "status": {
+                  "const": "partial"
+                },
+                "data": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "alerts",
+                    "attribution",
+                    "basis",
+                    "bound",
+                    "coverage",
+                    "hasUnallocated",
+                    "kind",
+                    "lines",
+                    "period",
+                    "unknownLines"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "enum": [
+                        "usage",
+                        "history",
+                        "estimate",
+                        "anomaly"
+                      ]
+                    },
+                    "period": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "from",
+                        "to"
+                      ],
+                      "properties": {
+                        "from": {
+                          "type": "string",
+                          "maxLength": 24,
+                          "pattern": "^20[0-9]{2}-[01][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-5][0-9]\\.[0-9]{3}Z$"
+                        },
+                        "to": {
+                          "type": "string",
+                          "maxLength": 24,
+                          "pattern": "^20[0-9]{2}-[01][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-5][0-9]\\.[0-9]{3}Z$"
+                        }
+                      }
+                    },
+                    "billingPeriod": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "from",
+                        "to"
+                      ],
+                      "properties": {
+                        "from": {
+                          "type": "string",
+                          "maxLength": 24,
+                          "pattern": "^20[0-9]{2}-[01][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-5][0-9]\\.[0-9]{3}Z$"
+                        },
+                        "to": {
+                          "type": "string",
+                          "maxLength": 24,
+                          "pattern": "^20[0-9]{2}-[01][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-5][0-9]\\.[0-9]{3}Z$"
+                        }
+                      }
+                    },
+                    "basis": {
+                      "enum": [
+                        "measured",
+                        "billed",
+                        "estimated"
+                      ]
+                    },
+                    "coverage": {
+                      "enum": [
+                        "complete",
+                        "partial",
+                        "missing"
+                      ]
+                    },
+                    "attribution": {
+                      "enum": [
+                        "resource",
+                        "rule",
+                        "mixed",
+                        "none"
+                      ]
+                    },
+                    "hasUnallocated": {
+                      "type": "boolean"
+                    },
+                    "lagMs": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "currency": {
+                      "type": "string",
+                      "maxLength": 3,
+                      "pattern": "^[A-Z]{3}$"
+                    },
+                    "amount": {
+                      "type": "string",
+                      "maxLength": 30,
+                      "pattern": "^-?[0-9]{1,21}(\\.[0-9]{1,6})?$"
+                    },
+                    "bound": {
+                      "enum": [
+                        "exact",
+                        "at-least",
+                        "unknown"
+                      ]
+                    },
+                    "unknownLines": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1000000
+                    },
+                    "lines": {
+                      "type": "array",
+                      "maxItems": 100,
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "bound",
+                          "coverage",
+                          "metric",
+                          "notes",
+                          "unit"
+                        ],
+                        "properties": {
+                          "metric": {
+                            "enum": [
+                              "workers.requests",
+                              "workers.cpu-ms",
+                              "d1.rows-read",
+                              "d1.rows-written",
+                              "d1.storage",
+                              "queues.operations",
+                              "r2.storage-standard",
+                              "r2.class-a",
+                              "r2.class-b",
+                              "kv.keys-read",
+                              "kv.keys-written",
+                              "kv.storage",
+                              "ai.neurons",
+                              "logs.events",
+                              "unnamed"
+                            ]
+                          },
+                          "unit": {
+                            "type": "string",
+                            "maxLength": 48,
+                            "pattern": "^[a-z][a-z0-9-]*$"
+                          },
+                          "quantity": {
+                            "type": "string",
+                            "maxLength": 30,
+                            "pattern": "^-?[0-9]{1,21}(\\.[0-9]{1,6})?$"
+                          },
+                          "amount": {
+                            "type": "string",
+                            "maxLength": 30,
+                            "pattern": "^-?[0-9]{1,21}(\\.[0-9]{1,6})?$"
+                          },
+                          "currency": {
+                            "type": "string",
+                            "maxLength": 3,
+                            "pattern": "^[A-Z]{3}$"
+                          },
+                          "bound": {
+                            "enum": [
+                              "exact",
+                              "at-least",
+                              "unknown"
+                            ]
+                          },
+                          "coverage": {
+                            "enum": [
+                              "complete",
+                              "partial",
+                              "missing"
+                            ]
+                          },
+                          "notes": {
+                            "type": "array",
+                            "maxItems": 10,
+                            "items": {
+                              "type": "string",
+                              "maxLength": 48,
+                              "pattern": "^[a-z][a-z0-9-]*$"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "alerts": {
+                      "type": "array",
+                      "maxItems": 50,
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "signal",
+                          "state"
+                        ],
+                        "properties": {
+                          "signal": {
+                            "enum": [
+                              "budget",
+                              "usage"
+                            ]
+                          },
+                          "metric": {
+                            "enum": [
+                              "workers.requests",
+                              "workers.cpu-ms",
+                              "d1.rows-read",
+                              "d1.rows-written",
+                              "d1.storage",
+                              "queues.operations",
+                              "r2.storage-standard",
+                              "r2.class-a",
+                              "r2.class-b",
+                              "kv.keys-read",
+                              "kv.keys-written",
+                              "kv.storage",
+                              "ai.neurons",
+                              "logs.events"
+                            ]
+                          },
+                          "state": {
+                            "enum": [
+                              "within",
+                              "reached",
+                              "raised",
+                              "new-usage",
+                              "usual",
+                              "unknown"
+                            ]
+                          },
+                          "percent": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 1000
+                          },
+                          "reason": {
+                            "type": "string",
+                            "maxLength": 48,
+                            "pattern": "^[a-z][a-z0-9-]*$"
+                          },
+                          "delivery": {
+                            "enum": [
+                              "new",
                               "repeat",
                               "cooldown"
                             ]
@@ -1309,286 +1349,7 @@
                         }
                       }
                     },
-                    "basis": {
-                      "enum": [
-                        "measured",
-                        "billed",
-                        "estimated"
-                      ]
-                    },
-                    "coverage": {
-                      "enum": [
-                        "complete",
-                        "partial",
-                        "missing"
-                      ]
-                    },
-                    "attribution": {
-                      "enum": [
-                        "resource",
-                        "rule",
-                        "mixed",
-                        "none"
-                      ]
-                    },
-                    "hasUnallocated": {
-                      "type": "boolean"
-                    },
-                    "lagMs": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "maximum": 9007199254740991
-                    },
-                    "currency": {
-                      "type": "string",
-                      "maxLength": 3,
-                      "pattern": "^[A-Z]{3}$"
-                    },
-                    "amount": {
-                      "type": "string",
-                      "maxLength": 30,
-                      "pattern": "^-?[0-9]{1,21}(\\.[0-9]{1,6})?$"
-                    },
-                    "bound": {
-                      "enum": [
-                        "exact",
-                        "at-least",
-                        "unknown"
-                      ]
-                    },
-                    "unknownLines": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "maximum": 1000000
-                    },
-                    "lines": {
-                      "type": "array",
-                      "maxItems": 100,
-                      "items": {
-                        "type": "object",
-                        "additionalProperties": false,
-                        "required": [
-                          "bound",
-                          "coverage",
-                          "metric",
-                          "notes",
-                          "unit"
-                        ],
-                        "properties": {
-                          "metric": {
-                            "enum": [
-                              "workers.requests",
-                              "workers.cpu-ms",
-                              "d1.rows-read",
-                              "d1.rows-written",
-                              "d1.storage",
-                              "queues.operations",
-                              "r2.storage-standard",
-                              "r2.class-a",
-                              "r2.class-b",
-                              "kv.keys-read",
-                              "kv.keys-written",
-                              "kv.storage",
-                              "ai.neurons",
-                              "logs.events",
-                              "unnamed"
-                            ]
-                          },
-                          "unit": {
-                            "type": "string",
-                            "maxLength": 48,
-                            "pattern": "^[a-z][a-z0-9-]*$"
-                          },
-                          "quantity": {
-                            "type": "string",
-                            "maxLength": 30,
-                            "pattern": "^-?[0-9]{1,21}(\\.[0-9]{1,6})?$"
-                          },
-                          "amount": {
-                            "type": "string",
-                            "maxLength": 30,
-                            "pattern": "^-?[0-9]{1,21}(\\.[0-9]{1,6})?$"
-                          },
-                          "currency": {
-                            "type": "string",
-                            "maxLength": 3,
-                            "pattern": "^[A-Z]{3}$"
-                          },
-                          "bound": {
-                            "enum": [
-                              "exact",
-                              "at-least",
-                              "unknown"
-                            ]
-                          },
-                          "coverage": {
-                            "enum": [
-                              "complete",
-                              "partial",
-                              "missing"
-                            ]
-                          },
-                          "notes": {
-                            "type": "array",
-                            "maxItems": 10,
-                            "items": {
-                              "type": "string",
-                              "maxLength": 48,
-                              "pattern": "^[a-z][a-z0-9-]*$"
-                            }
-                          }
-                        }
-                      }
-                    },
-                    "alerts": {
-                      "type": "array",
-                      "maxItems": 50,
-                      "items": {
-                        "type": "object",
-                        "additionalProperties": false,
-                        "required": [
-                          "signal",
-                          "state"
-                        ],
-                        "properties": {
-                          "signal": {
-                            "enum": [
-                              "budget",
-                              "usage"
-                            ]
-                          },
-                          "metric": {
-                            "enum": [
-                              "workers.requests",
-                              "workers.cpu-ms",
-                              "d1.rows-read",
-                              "d1.rows-written",
-                              "d1.storage",
-                              "queues.operations",
-                              "r2.storage-standard",
-                              "r2.class-a",
-                              "r2.class-b",
-                              "kv.keys-read",
-                              "kv.keys-written",
-                              "kv.storage",
-                              "ai.neurons",
-                              "logs.events"
-                            ]
-                          },
-                          "state": {
-                            "enum": [
-                              "within",
-                              "reached",
-                              "raised",
-                              "new-usage",
-                              "usual",
-                              "unknown"
-                            ]
-                          },
-                          "percent": {
-                            "type": "integer",
-                            "minimum": 1,
-                            "maximum": 1000
-                          },
-                          "reason": {
-                            "type": "string",
-                            "maxLength": 48,
-                            "pattern": "^[a-z][a-z0-9-]*$"
-                          },
-                          "delivery": {
-                            "enum": [
-                              "sent",
-                              "repeat",
-                              "cooldown"
-                            ]
-                          }
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            },
-            {
-              "type": "object",
-              "additionalProperties": false,
-              "required": [
-                "auditId",
-                "data",
-                "error",
-                "evidenceRefs",
-                "observedAt",
-                "requestId",
-                "status",
-                "v",
-                "warnings"
-              ],
-              "properties": {
-                "v": {
-                  "const": 1
-                },
-                "requestId": {
-                  "type": "string",
-                  "maxLength": 36,
-                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
-                },
-                "evidenceRefs": {
-                  "type": "array",
-                  "maxItems": 50,
-                  "items": {
-                    "type": "string",
-                    "maxLength": 68,
-                    "pattern": "^ref_[A-Za-z0-9_-]{16,64}$"
-                  }
-                },
-                "observedAt": {
-                  "type": "string",
-                  "maxLength": 24,
-                  "pattern": "^20[0-9]{2}-[01][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-5][0-9]\\.[0-9]{3}Z$"
-                },
-                "warnings": {
-                  "type": "array",
-                  "maxItems": 20,
-                  "items": {
-                    "type": "string",
-                    "maxLength": 48,
-                    "pattern": "^[a-z][a-z0-9-]*$"
-                  },
-                  "uniqueItems": true
-                },
-                "auditId": {
-                  "type": "string",
-                  "maxLength": 68,
-                  "pattern": "^ref_[A-Za-z0-9_-]{16,64}$"
-                },
-                "status": {
-                  "const": "partial"
-                },
-                "data": {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "required": [
-                    "alerts",
-                    "attribution",
-                    "basis",
-                    "bound",
-                    "coverage",
-                    "hasUnallocated",
-                    "kind",
-                    "lines",
-                    "period",
-                    "unknownLines"
-                  ],
-                  "properties": {
-                    "kind": {
-                      "enum": [
-                        "usage",
-                        "history",
-                        "estimate",
-                        "anomaly"
-                      ]
-                    },
-                    "period": {
+                    "billingPeriod": {
                       "type": "object",
                       "additionalProperties": false,
                       "required": [
@@ -1796,7 +1557,326 @@
                           },
                           "delivery": {
                             "enum": [
-                              "sent",
+                              "new",
+                              "repeat",
+                              "cooldown"
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "auditId",
+                "data",
+                "error",
+                "evidenceRefs",
+                "observedAt",
+                "requestId",
+                "status",
+                "v",
+                "warnings"
+              ],
+              "properties": {
+                "v": {
+                  "const": 1
+                },
+                "requestId": {
+                  "type": "string",
+                  "maxLength": 36,
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                },
+                "evidenceRefs": {
+                  "type": "array",
+                  "maxItems": 50,
+                  "items": {
+                    "type": "string",
+                    "maxLength": 68,
+                    "pattern": "^ref_[A-Za-z0-9_-]{16,64}$"
+                  }
+                },
+                "observedAt": {
+                  "type": "string",
+                  "maxLength": 24,
+                  "pattern": "^20[0-9]{2}-[01][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-5][0-9]\\.[0-9]{3}Z$"
+                },
+                "warnings": {
+                  "type": "array",
+                  "maxItems": 20,
+                  "items": {
+                    "type": "string",
+                    "maxLength": 48,
+                    "pattern": "^[a-z][a-z0-9-]*$"
+                  },
+                  "uniqueItems": true
+                },
+                "auditId": {
+                  "type": "string",
+                  "maxLength": 68,
+                  "pattern": "^ref_[A-Za-z0-9_-]{16,64}$"
+                },
+                "status": {
+                  "const": "partial"
+                },
+                "data": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "alerts",
+                    "attribution",
+                    "basis",
+                    "bound",
+                    "coverage",
+                    "hasUnallocated",
+                    "kind",
+                    "lines",
+                    "period",
+                    "unknownLines"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "enum": [
+                        "usage",
+                        "history",
+                        "estimate",
+                        "anomaly"
+                      ]
+                    },
+                    "period": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "from",
+                        "to"
+                      ],
+                      "properties": {
+                        "from": {
+                          "type": "string",
+                          "maxLength": 24,
+                          "pattern": "^20[0-9]{2}-[01][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-5][0-9]\\.[0-9]{3}Z$"
+                        },
+                        "to": {
+                          "type": "string",
+                          "maxLength": 24,
+                          "pattern": "^20[0-9]{2}-[01][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-5][0-9]\\.[0-9]{3}Z$"
+                        }
+                      }
+                    },
+                    "billingPeriod": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "from",
+                        "to"
+                      ],
+                      "properties": {
+                        "from": {
+                          "type": "string",
+                          "maxLength": 24,
+                          "pattern": "^20[0-9]{2}-[01][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-5][0-9]\\.[0-9]{3}Z$"
+                        },
+                        "to": {
+                          "type": "string",
+                          "maxLength": 24,
+                          "pattern": "^20[0-9]{2}-[01][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-5][0-9]\\.[0-9]{3}Z$"
+                        }
+                      }
+                    },
+                    "basis": {
+                      "enum": [
+                        "measured",
+                        "billed",
+                        "estimated"
+                      ]
+                    },
+                    "coverage": {
+                      "enum": [
+                        "complete",
+                        "partial",
+                        "missing"
+                      ]
+                    },
+                    "attribution": {
+                      "enum": [
+                        "resource",
+                        "rule",
+                        "mixed",
+                        "none"
+                      ]
+                    },
+                    "hasUnallocated": {
+                      "type": "boolean"
+                    },
+                    "lagMs": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "currency": {
+                      "type": "string",
+                      "maxLength": 3,
+                      "pattern": "^[A-Z]{3}$"
+                    },
+                    "amount": {
+                      "type": "string",
+                      "maxLength": 30,
+                      "pattern": "^-?[0-9]{1,21}(\\.[0-9]{1,6})?$"
+                    },
+                    "bound": {
+                      "enum": [
+                        "exact",
+                        "at-least",
+                        "unknown"
+                      ]
+                    },
+                    "unknownLines": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1000000
+                    },
+                    "lines": {
+                      "type": "array",
+                      "maxItems": 100,
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "bound",
+                          "coverage",
+                          "metric",
+                          "notes",
+                          "unit"
+                        ],
+                        "properties": {
+                          "metric": {
+                            "enum": [
+                              "workers.requests",
+                              "workers.cpu-ms",
+                              "d1.rows-read",
+                              "d1.rows-written",
+                              "d1.storage",
+                              "queues.operations",
+                              "r2.storage-standard",
+                              "r2.class-a",
+                              "r2.class-b",
+                              "kv.keys-read",
+                              "kv.keys-written",
+                              "kv.storage",
+                              "ai.neurons",
+                              "logs.events",
+                              "unnamed"
+                            ]
+                          },
+                          "unit": {
+                            "type": "string",
+                            "maxLength": 48,
+                            "pattern": "^[a-z][a-z0-9-]*$"
+                          },
+                          "quantity": {
+                            "type": "string",
+                            "maxLength": 30,
+                            "pattern": "^-?[0-9]{1,21}(\\.[0-9]{1,6})?$"
+                          },
+                          "amount": {
+                            "type": "string",
+                            "maxLength": 30,
+                            "pattern": "^-?[0-9]{1,21}(\\.[0-9]{1,6})?$"
+                          },
+                          "currency": {
+                            "type": "string",
+                            "maxLength": 3,
+                            "pattern": "^[A-Z]{3}$"
+                          },
+                          "bound": {
+                            "enum": [
+                              "exact",
+                              "at-least",
+                              "unknown"
+                            ]
+                          },
+                          "coverage": {
+                            "enum": [
+                              "complete",
+                              "partial",
+                              "missing"
+                            ]
+                          },
+                          "notes": {
+                            "type": "array",
+                            "maxItems": 10,
+                            "items": {
+                              "type": "string",
+                              "maxLength": 48,
+                              "pattern": "^[a-z][a-z0-9-]*$"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "alerts": {
+                      "type": "array",
+                      "maxItems": 50,
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "signal",
+                          "state"
+                        ],
+                        "properties": {
+                          "signal": {
+                            "enum": [
+                              "budget",
+                              "usage"
+                            ]
+                          },
+                          "metric": {
+                            "enum": [
+                              "workers.requests",
+                              "workers.cpu-ms",
+                              "d1.rows-read",
+                              "d1.rows-written",
+                              "d1.storage",
+                              "queues.operations",
+                              "r2.storage-standard",
+                              "r2.class-a",
+                              "r2.class-b",
+                              "kv.keys-read",
+                              "kv.keys-written",
+                              "kv.storage",
+                              "ai.neurons",
+                              "logs.events"
+                            ]
+                          },
+                          "state": {
+                            "enum": [
+                              "within",
+                              "reached",
+                              "raised",
+                              "new-usage",
+                              "usual",
+                              "unknown"
+                            ]
+                          },
+                          "percent": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 1000
+                          },
+                          "reason": {
+                            "type": "string",
+                            "maxLength": 48,
+                            "pattern": "^[a-z][a-z0-9-]*$"
+                          },
+                          "delivery": {
+                            "enum": [
+                              "new",
                               "repeat",
                               "cooldown"
                             ]
@@ -2454,286 +2534,7 @@
                         }
                       }
                     },
-                    "basis": {
-                      "enum": [
-                        "measured",
-                        "billed",
-                        "estimated"
-                      ]
-                    },
-                    "coverage": {
-                      "enum": [
-                        "complete",
-                        "partial",
-                        "missing"
-                      ]
-                    },
-                    "attribution": {
-                      "enum": [
-                        "resource",
-                        "rule",
-                        "mixed",
-                        "none"
-                      ]
-                    },
-                    "hasUnallocated": {
-                      "type": "boolean"
-                    },
-                    "lagMs": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "maximum": 9007199254740991
-                    },
-                    "currency": {
-                      "type": "string",
-                      "maxLength": 3,
-                      "pattern": "^[A-Z]{3}$"
-                    },
-                    "amount": {
-                      "type": "string",
-                      "maxLength": 30,
-                      "pattern": "^-?[0-9]{1,21}(\\.[0-9]{1,6})?$"
-                    },
-                    "bound": {
-                      "enum": [
-                        "exact",
-                        "at-least",
-                        "unknown"
-                      ]
-                    },
-                    "unknownLines": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "maximum": 1000000
-                    },
-                    "lines": {
-                      "type": "array",
-                      "maxItems": 100,
-                      "items": {
-                        "type": "object",
-                        "additionalProperties": false,
-                        "required": [
-                          "bound",
-                          "coverage",
-                          "metric",
-                          "notes",
-                          "unit"
-                        ],
-                        "properties": {
-                          "metric": {
-                            "enum": [
-                              "workers.requests",
-                              "workers.cpu-ms",
-                              "d1.rows-read",
-                              "d1.rows-written",
-                              "d1.storage",
-                              "queues.operations",
-                              "r2.storage-standard",
-                              "r2.class-a",
-                              "r2.class-b",
-                              "kv.keys-read",
-                              "kv.keys-written",
-                              "kv.storage",
-                              "ai.neurons",
-                              "logs.events",
-                              "unnamed"
-                            ]
-                          },
-                          "unit": {
-                            "type": "string",
-                            "maxLength": 48,
-                            "pattern": "^[a-z][a-z0-9-]*$"
-                          },
-                          "quantity": {
-                            "type": "string",
-                            "maxLength": 30,
-                            "pattern": "^-?[0-9]{1,21}(\\.[0-9]{1,6})?$"
-                          },
-                          "amount": {
-                            "type": "string",
-                            "maxLength": 30,
-                            "pattern": "^-?[0-9]{1,21}(\\.[0-9]{1,6})?$"
-                          },
-                          "currency": {
-                            "type": "string",
-                            "maxLength": 3,
-                            "pattern": "^[A-Z]{3}$"
-                          },
-                          "bound": {
-                            "enum": [
-                              "exact",
-                              "at-least",
-                              "unknown"
-                            ]
-                          },
-                          "coverage": {
-                            "enum": [
-                              "complete",
-                              "partial",
-                              "missing"
-                            ]
-                          },
-                          "notes": {
-                            "type": "array",
-                            "maxItems": 10,
-                            "items": {
-                              "type": "string",
-                              "maxLength": 48,
-                              "pattern": "^[a-z][a-z0-9-]*$"
-                            }
-                          }
-                        }
-                      }
-                    },
-                    "alerts": {
-                      "type": "array",
-                      "maxItems": 50,
-                      "items": {
-                        "type": "object",
-                        "additionalProperties": false,
-                        "required": [
-                          "signal",
-                          "state"
-                        ],
-                        "properties": {
-                          "signal": {
-                            "enum": [
-                              "budget",
-                              "usage"
-                            ]
-                          },
-                          "metric": {
-                            "enum": [
-                              "workers.requests",
-                              "workers.cpu-ms",
-                              "d1.rows-read",
-                              "d1.rows-written",
-                              "d1.storage",
-                              "queues.operations",
-                              "r2.storage-standard",
-                              "r2.class-a",
-                              "r2.class-b",
-                              "kv.keys-read",
-                              "kv.keys-written",
-                              "kv.storage",
-                              "ai.neurons",
-                              "logs.events"
-                            ]
-                          },
-                          "state": {
-                            "enum": [
-                              "within",
-                              "reached",
-                              "raised",
-                              "new-usage",
-                              "usual",
-                              "unknown"
-                            ]
-                          },
-                          "percent": {
-                            "type": "integer",
-                            "minimum": 1,
-                            "maximum": 1000
-                          },
-                          "reason": {
-                            "type": "string",
-                            "maxLength": 48,
-                            "pattern": "^[a-z][a-z0-9-]*$"
-                          },
-                          "delivery": {
-                            "enum": [
-                              "sent",
-                              "repeat",
-                              "cooldown"
-                            ]
-                          }
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            },
-            {
-              "type": "object",
-              "additionalProperties": false,
-              "required": [
-                "auditId",
-                "data",
-                "error",
-                "evidenceRefs",
-                "observedAt",
-                "requestId",
-                "status",
-                "v",
-                "warnings"
-              ],
-              "properties": {
-                "v": {
-                  "const": 1
-                },
-                "requestId": {
-                  "type": "string",
-                  "maxLength": 36,
-                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
-                },
-                "evidenceRefs": {
-                  "type": "array",
-                  "maxItems": 50,
-                  "items": {
-                    "type": "string",
-                    "maxLength": 68,
-                    "pattern": "^ref_[A-Za-z0-9_-]{16,64}$"
-                  }
-                },
-                "observedAt": {
-                  "type": "string",
-                  "maxLength": 24,
-                  "pattern": "^20[0-9]{2}-[01][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-5][0-9]\\.[0-9]{3}Z$"
-                },
-                "warnings": {
-                  "type": "array",
-                  "maxItems": 20,
-                  "items": {
-                    "type": "string",
-                    "maxLength": 48,
-                    "pattern": "^[a-z][a-z0-9-]*$"
-                  },
-                  "uniqueItems": true
-                },
-                "auditId": {
-                  "type": "string",
-                  "maxLength": 68,
-                  "pattern": "^ref_[A-Za-z0-9_-]{16,64}$"
-                },
-                "status": {
-                  "const": "partial"
-                },
-                "data": {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "required": [
-                    "alerts",
-                    "attribution",
-                    "basis",
-                    "bound",
-                    "coverage",
-                    "hasUnallocated",
-                    "kind",
-                    "lines",
-                    "period",
-                    "unknownLines"
-                  ],
-                  "properties": {
-                    "kind": {
-                      "enum": [
-                        "usage",
-                        "history",
-                        "estimate",
-                        "anomaly"
-                      ]
-                    },
-                    "period": {
+                    "billingPeriod": {
                       "type": "object",
                       "additionalProperties": false,
                       "required": [
@@ -2941,7 +2742,326 @@
                           },
                           "delivery": {
                             "enum": [
-                              "sent",
+                              "new",
+                              "repeat",
+                              "cooldown"
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "auditId",
+                "data",
+                "error",
+                "evidenceRefs",
+                "observedAt",
+                "requestId",
+                "status",
+                "v",
+                "warnings"
+              ],
+              "properties": {
+                "v": {
+                  "const": 1
+                },
+                "requestId": {
+                  "type": "string",
+                  "maxLength": 36,
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                },
+                "evidenceRefs": {
+                  "type": "array",
+                  "maxItems": 50,
+                  "items": {
+                    "type": "string",
+                    "maxLength": 68,
+                    "pattern": "^ref_[A-Za-z0-9_-]{16,64}$"
+                  }
+                },
+                "observedAt": {
+                  "type": "string",
+                  "maxLength": 24,
+                  "pattern": "^20[0-9]{2}-[01][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-5][0-9]\\.[0-9]{3}Z$"
+                },
+                "warnings": {
+                  "type": "array",
+                  "maxItems": 20,
+                  "items": {
+                    "type": "string",
+                    "maxLength": 48,
+                    "pattern": "^[a-z][a-z0-9-]*$"
+                  },
+                  "uniqueItems": true
+                },
+                "auditId": {
+                  "type": "string",
+                  "maxLength": 68,
+                  "pattern": "^ref_[A-Za-z0-9_-]{16,64}$"
+                },
+                "status": {
+                  "const": "partial"
+                },
+                "data": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "alerts",
+                    "attribution",
+                    "basis",
+                    "bound",
+                    "coverage",
+                    "hasUnallocated",
+                    "kind",
+                    "lines",
+                    "period",
+                    "unknownLines"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "enum": [
+                        "usage",
+                        "history",
+                        "estimate",
+                        "anomaly"
+                      ]
+                    },
+                    "period": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "from",
+                        "to"
+                      ],
+                      "properties": {
+                        "from": {
+                          "type": "string",
+                          "maxLength": 24,
+                          "pattern": "^20[0-9]{2}-[01][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-5][0-9]\\.[0-9]{3}Z$"
+                        },
+                        "to": {
+                          "type": "string",
+                          "maxLength": 24,
+                          "pattern": "^20[0-9]{2}-[01][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-5][0-9]\\.[0-9]{3}Z$"
+                        }
+                      }
+                    },
+                    "billingPeriod": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "from",
+                        "to"
+                      ],
+                      "properties": {
+                        "from": {
+                          "type": "string",
+                          "maxLength": 24,
+                          "pattern": "^20[0-9]{2}-[01][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-5][0-9]\\.[0-9]{3}Z$"
+                        },
+                        "to": {
+                          "type": "string",
+                          "maxLength": 24,
+                          "pattern": "^20[0-9]{2}-[01][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-5][0-9]\\.[0-9]{3}Z$"
+                        }
+                      }
+                    },
+                    "basis": {
+                      "enum": [
+                        "measured",
+                        "billed",
+                        "estimated"
+                      ]
+                    },
+                    "coverage": {
+                      "enum": [
+                        "complete",
+                        "partial",
+                        "missing"
+                      ]
+                    },
+                    "attribution": {
+                      "enum": [
+                        "resource",
+                        "rule",
+                        "mixed",
+                        "none"
+                      ]
+                    },
+                    "hasUnallocated": {
+                      "type": "boolean"
+                    },
+                    "lagMs": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "currency": {
+                      "type": "string",
+                      "maxLength": 3,
+                      "pattern": "^[A-Z]{3}$"
+                    },
+                    "amount": {
+                      "type": "string",
+                      "maxLength": 30,
+                      "pattern": "^-?[0-9]{1,21}(\\.[0-9]{1,6})?$"
+                    },
+                    "bound": {
+                      "enum": [
+                        "exact",
+                        "at-least",
+                        "unknown"
+                      ]
+                    },
+                    "unknownLines": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1000000
+                    },
+                    "lines": {
+                      "type": "array",
+                      "maxItems": 100,
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "bound",
+                          "coverage",
+                          "metric",
+                          "notes",
+                          "unit"
+                        ],
+                        "properties": {
+                          "metric": {
+                            "enum": [
+                              "workers.requests",
+                              "workers.cpu-ms",
+                              "d1.rows-read",
+                              "d1.rows-written",
+                              "d1.storage",
+                              "queues.operations",
+                              "r2.storage-standard",
+                              "r2.class-a",
+                              "r2.class-b",
+                              "kv.keys-read",
+                              "kv.keys-written",
+                              "kv.storage",
+                              "ai.neurons",
+                              "logs.events",
+                              "unnamed"
+                            ]
+                          },
+                          "unit": {
+                            "type": "string",
+                            "maxLength": 48,
+                            "pattern": "^[a-z][a-z0-9-]*$"
+                          },
+                          "quantity": {
+                            "type": "string",
+                            "maxLength": 30,
+                            "pattern": "^-?[0-9]{1,21}(\\.[0-9]{1,6})?$"
+                          },
+                          "amount": {
+                            "type": "string",
+                            "maxLength": 30,
+                            "pattern": "^-?[0-9]{1,21}(\\.[0-9]{1,6})?$"
+                          },
+                          "currency": {
+                            "type": "string",
+                            "maxLength": 3,
+                            "pattern": "^[A-Z]{3}$"
+                          },
+                          "bound": {
+                            "enum": [
+                              "exact",
+                              "at-least",
+                              "unknown"
+                            ]
+                          },
+                          "coverage": {
+                            "enum": [
+                              "complete",
+                              "partial",
+                              "missing"
+                            ]
+                          },
+                          "notes": {
+                            "type": "array",
+                            "maxItems": 10,
+                            "items": {
+                              "type": "string",
+                              "maxLength": 48,
+                              "pattern": "^[a-z][a-z0-9-]*$"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "alerts": {
+                      "type": "array",
+                      "maxItems": 50,
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "signal",
+                          "state"
+                        ],
+                        "properties": {
+                          "signal": {
+                            "enum": [
+                              "budget",
+                              "usage"
+                            ]
+                          },
+                          "metric": {
+                            "enum": [
+                              "workers.requests",
+                              "workers.cpu-ms",
+                              "d1.rows-read",
+                              "d1.rows-written",
+                              "d1.storage",
+                              "queues.operations",
+                              "r2.storage-standard",
+                              "r2.class-a",
+                              "r2.class-b",
+                              "kv.keys-read",
+                              "kv.keys-written",
+                              "kv.storage",
+                              "ai.neurons",
+                              "logs.events"
+                            ]
+                          },
+                          "state": {
+                            "enum": [
+                              "within",
+                              "reached",
+                              "raised",
+                              "new-usage",
+                              "usual",
+                              "unknown"
+                            ]
+                          },
+                          "percent": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 1000
+                          },
+                          "reason": {
+                            "type": "string",
+                            "maxLength": 48,
+                            "pattern": "^[a-z][a-z0-9-]*$"
+                          },
+                          "delivery": {
+                            "enum": [
+                              "new",
                               "repeat",
                               "cooldown"
                             ]
@@ -3599,286 +3719,7 @@
                         }
                       }
                     },
-                    "basis": {
-                      "enum": [
-                        "measured",
-                        "billed",
-                        "estimated"
-                      ]
-                    },
-                    "coverage": {
-                      "enum": [
-                        "complete",
-                        "partial",
-                        "missing"
-                      ]
-                    },
-                    "attribution": {
-                      "enum": [
-                        "resource",
-                        "rule",
-                        "mixed",
-                        "none"
-                      ]
-                    },
-                    "hasUnallocated": {
-                      "type": "boolean"
-                    },
-                    "lagMs": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "maximum": 9007199254740991
-                    },
-                    "currency": {
-                      "type": "string",
-                      "maxLength": 3,
-                      "pattern": "^[A-Z]{3}$"
-                    },
-                    "amount": {
-                      "type": "string",
-                      "maxLength": 30,
-                      "pattern": "^-?[0-9]{1,21}(\\.[0-9]{1,6})?$"
-                    },
-                    "bound": {
-                      "enum": [
-                        "exact",
-                        "at-least",
-                        "unknown"
-                      ]
-                    },
-                    "unknownLines": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "maximum": 1000000
-                    },
-                    "lines": {
-                      "type": "array",
-                      "maxItems": 100,
-                      "items": {
-                        "type": "object",
-                        "additionalProperties": false,
-                        "required": [
-                          "bound",
-                          "coverage",
-                          "metric",
-                          "notes",
-                          "unit"
-                        ],
-                        "properties": {
-                          "metric": {
-                            "enum": [
-                              "workers.requests",
-                              "workers.cpu-ms",
-                              "d1.rows-read",
-                              "d1.rows-written",
-                              "d1.storage",
-                              "queues.operations",
-                              "r2.storage-standard",
-                              "r2.class-a",
-                              "r2.class-b",
-                              "kv.keys-read",
-                              "kv.keys-written",
-                              "kv.storage",
-                              "ai.neurons",
-                              "logs.events",
-                              "unnamed"
-                            ]
-                          },
-                          "unit": {
-                            "type": "string",
-                            "maxLength": 48,
-                            "pattern": "^[a-z][a-z0-9-]*$"
-                          },
-                          "quantity": {
-                            "type": "string",
-                            "maxLength": 30,
-                            "pattern": "^-?[0-9]{1,21}(\\.[0-9]{1,6})?$"
-                          },
-                          "amount": {
-                            "type": "string",
-                            "maxLength": 30,
-                            "pattern": "^-?[0-9]{1,21}(\\.[0-9]{1,6})?$"
-                          },
-                          "currency": {
-                            "type": "string",
-                            "maxLength": 3,
-                            "pattern": "^[A-Z]{3}$"
-                          },
-                          "bound": {
-                            "enum": [
-                              "exact",
-                              "at-least",
-                              "unknown"
-                            ]
-                          },
-                          "coverage": {
-                            "enum": [
-                              "complete",
-                              "partial",
-                              "missing"
-                            ]
-                          },
-                          "notes": {
-                            "type": "array",
-                            "maxItems": 10,
-                            "items": {
-                              "type": "string",
-                              "maxLength": 48,
-                              "pattern": "^[a-z][a-z0-9-]*$"
-                            }
-                          }
-                        }
-                      }
-                    },
-                    "alerts": {
-                      "type": "array",
-                      "maxItems": 50,
-                      "items": {
-                        "type": "object",
-                        "additionalProperties": false,
-                        "required": [
-                          "signal",
-                          "state"
-                        ],
-                        "properties": {
-                          "signal": {
-                            "enum": [
-                              "budget",
-                              "usage"
-                            ]
-                          },
-                          "metric": {
-                            "enum": [
-                              "workers.requests",
-                              "workers.cpu-ms",
-                              "d1.rows-read",
-                              "d1.rows-written",
-                              "d1.storage",
-                              "queues.operations",
-                              "r2.storage-standard",
-                              "r2.class-a",
-                              "r2.class-b",
-                              "kv.keys-read",
-                              "kv.keys-written",
-                              "kv.storage",
-                              "ai.neurons",
-                              "logs.events"
-                            ]
-                          },
-                          "state": {
-                            "enum": [
-                              "within",
-                              "reached",
-                              "raised",
-                              "new-usage",
-                              "usual",
-                              "unknown"
-                            ]
-                          },
-                          "percent": {
-                            "type": "integer",
-                            "minimum": 1,
-                            "maximum": 1000
-                          },
-                          "reason": {
-                            "type": "string",
-                            "maxLength": 48,
-                            "pattern": "^[a-z][a-z0-9-]*$"
-                          },
-                          "delivery": {
-                            "enum": [
-                              "sent",
-                              "repeat",
-                              "cooldown"
-                            ]
-                          }
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            },
-            {
-              "type": "object",
-              "additionalProperties": false,
-              "required": [
-                "auditId",
-                "data",
-                "error",
-                "evidenceRefs",
-                "observedAt",
-                "requestId",
-                "status",
-                "v",
-                "warnings"
-              ],
-              "properties": {
-                "v": {
-                  "const": 1
-                },
-                "requestId": {
-                  "type": "string",
-                  "maxLength": 36,
-                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
-                },
-                "evidenceRefs": {
-                  "type": "array",
-                  "maxItems": 50,
-                  "items": {
-                    "type": "string",
-                    "maxLength": 68,
-                    "pattern": "^ref_[A-Za-z0-9_-]{16,64}$"
-                  }
-                },
-                "observedAt": {
-                  "type": "string",
-                  "maxLength": 24,
-                  "pattern": "^20[0-9]{2}-[01][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-5][0-9]\\.[0-9]{3}Z$"
-                },
-                "warnings": {
-                  "type": "array",
-                  "maxItems": 20,
-                  "items": {
-                    "type": "string",
-                    "maxLength": 48,
-                    "pattern": "^[a-z][a-z0-9-]*$"
-                  },
-                  "uniqueItems": true
-                },
-                "auditId": {
-                  "type": "string",
-                  "maxLength": 68,
-                  "pattern": "^ref_[A-Za-z0-9_-]{16,64}$"
-                },
-                "status": {
-                  "const": "partial"
-                },
-                "data": {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "required": [
-                    "alerts",
-                    "attribution",
-                    "basis",
-                    "bound",
-                    "coverage",
-                    "hasUnallocated",
-                    "kind",
-                    "lines",
-                    "period",
-                    "unknownLines"
-                  ],
-                  "properties": {
-                    "kind": {
-                      "enum": [
-                        "usage",
-                        "history",
-                        "estimate",
-                        "anomaly"
-                      ]
-                    },
-                    "period": {
+                    "billingPeriod": {
                       "type": "object",
                       "additionalProperties": false,
                       "required": [
@@ -4086,7 +3927,326 @@
                           },
                           "delivery": {
                             "enum": [
-                              "sent",
+                              "new",
+                              "repeat",
+                              "cooldown"
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "auditId",
+                "data",
+                "error",
+                "evidenceRefs",
+                "observedAt",
+                "requestId",
+                "status",
+                "v",
+                "warnings"
+              ],
+              "properties": {
+                "v": {
+                  "const": 1
+                },
+                "requestId": {
+                  "type": "string",
+                  "maxLength": 36,
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                },
+                "evidenceRefs": {
+                  "type": "array",
+                  "maxItems": 50,
+                  "items": {
+                    "type": "string",
+                    "maxLength": 68,
+                    "pattern": "^ref_[A-Za-z0-9_-]{16,64}$"
+                  }
+                },
+                "observedAt": {
+                  "type": "string",
+                  "maxLength": 24,
+                  "pattern": "^20[0-9]{2}-[01][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-5][0-9]\\.[0-9]{3}Z$"
+                },
+                "warnings": {
+                  "type": "array",
+                  "maxItems": 20,
+                  "items": {
+                    "type": "string",
+                    "maxLength": 48,
+                    "pattern": "^[a-z][a-z0-9-]*$"
+                  },
+                  "uniqueItems": true
+                },
+                "auditId": {
+                  "type": "string",
+                  "maxLength": 68,
+                  "pattern": "^ref_[A-Za-z0-9_-]{16,64}$"
+                },
+                "status": {
+                  "const": "partial"
+                },
+                "data": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "alerts",
+                    "attribution",
+                    "basis",
+                    "bound",
+                    "coverage",
+                    "hasUnallocated",
+                    "kind",
+                    "lines",
+                    "period",
+                    "unknownLines"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "enum": [
+                        "usage",
+                        "history",
+                        "estimate",
+                        "anomaly"
+                      ]
+                    },
+                    "period": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "from",
+                        "to"
+                      ],
+                      "properties": {
+                        "from": {
+                          "type": "string",
+                          "maxLength": 24,
+                          "pattern": "^20[0-9]{2}-[01][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-5][0-9]\\.[0-9]{3}Z$"
+                        },
+                        "to": {
+                          "type": "string",
+                          "maxLength": 24,
+                          "pattern": "^20[0-9]{2}-[01][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-5][0-9]\\.[0-9]{3}Z$"
+                        }
+                      }
+                    },
+                    "billingPeriod": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "from",
+                        "to"
+                      ],
+                      "properties": {
+                        "from": {
+                          "type": "string",
+                          "maxLength": 24,
+                          "pattern": "^20[0-9]{2}-[01][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-5][0-9]\\.[0-9]{3}Z$"
+                        },
+                        "to": {
+                          "type": "string",
+                          "maxLength": 24,
+                          "pattern": "^20[0-9]{2}-[01][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-5][0-9]\\.[0-9]{3}Z$"
+                        }
+                      }
+                    },
+                    "basis": {
+                      "enum": [
+                        "measured",
+                        "billed",
+                        "estimated"
+                      ]
+                    },
+                    "coverage": {
+                      "enum": [
+                        "complete",
+                        "partial",
+                        "missing"
+                      ]
+                    },
+                    "attribution": {
+                      "enum": [
+                        "resource",
+                        "rule",
+                        "mixed",
+                        "none"
+                      ]
+                    },
+                    "hasUnallocated": {
+                      "type": "boolean"
+                    },
+                    "lagMs": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "currency": {
+                      "type": "string",
+                      "maxLength": 3,
+                      "pattern": "^[A-Z]{3}$"
+                    },
+                    "amount": {
+                      "type": "string",
+                      "maxLength": 30,
+                      "pattern": "^-?[0-9]{1,21}(\\.[0-9]{1,6})?$"
+                    },
+                    "bound": {
+                      "enum": [
+                        "exact",
+                        "at-least",
+                        "unknown"
+                      ]
+                    },
+                    "unknownLines": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1000000
+                    },
+                    "lines": {
+                      "type": "array",
+                      "maxItems": 100,
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "bound",
+                          "coverage",
+                          "metric",
+                          "notes",
+                          "unit"
+                        ],
+                        "properties": {
+                          "metric": {
+                            "enum": [
+                              "workers.requests",
+                              "workers.cpu-ms",
+                              "d1.rows-read",
+                              "d1.rows-written",
+                              "d1.storage",
+                              "queues.operations",
+                              "r2.storage-standard",
+                              "r2.class-a",
+                              "r2.class-b",
+                              "kv.keys-read",
+                              "kv.keys-written",
+                              "kv.storage",
+                              "ai.neurons",
+                              "logs.events",
+                              "unnamed"
+                            ]
+                          },
+                          "unit": {
+                            "type": "string",
+                            "maxLength": 48,
+                            "pattern": "^[a-z][a-z0-9-]*$"
+                          },
+                          "quantity": {
+                            "type": "string",
+                            "maxLength": 30,
+                            "pattern": "^-?[0-9]{1,21}(\\.[0-9]{1,6})?$"
+                          },
+                          "amount": {
+                            "type": "string",
+                            "maxLength": 30,
+                            "pattern": "^-?[0-9]{1,21}(\\.[0-9]{1,6})?$"
+                          },
+                          "currency": {
+                            "type": "string",
+                            "maxLength": 3,
+                            "pattern": "^[A-Z]{3}$"
+                          },
+                          "bound": {
+                            "enum": [
+                              "exact",
+                              "at-least",
+                              "unknown"
+                            ]
+                          },
+                          "coverage": {
+                            "enum": [
+                              "complete",
+                              "partial",
+                              "missing"
+                            ]
+                          },
+                          "notes": {
+                            "type": "array",
+                            "maxItems": 10,
+                            "items": {
+                              "type": "string",
+                              "maxLength": 48,
+                              "pattern": "^[a-z][a-z0-9-]*$"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "alerts": {
+                      "type": "array",
+                      "maxItems": 50,
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "signal",
+                          "state"
+                        ],
+                        "properties": {
+                          "signal": {
+                            "enum": [
+                              "budget",
+                              "usage"
+                            ]
+                          },
+                          "metric": {
+                            "enum": [
+                              "workers.requests",
+                              "workers.cpu-ms",
+                              "d1.rows-read",
+                              "d1.rows-written",
+                              "d1.storage",
+                              "queues.operations",
+                              "r2.storage-standard",
+                              "r2.class-a",
+                              "r2.class-b",
+                              "kv.keys-read",
+                              "kv.keys-written",
+                              "kv.storage",
+                              "ai.neurons",
+                              "logs.events"
+                            ]
+                          },
+                          "state": {
+                            "enum": [
+                              "within",
+                              "reached",
+                              "raised",
+                              "new-usage",
+                              "usual",
+                              "unknown"
+                            ]
+                          },
+                          "percent": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 1000
+                          },
+                          "reason": {
+                            "type": "string",
+                            "maxLength": 48,
+                            "pattern": "^[a-z][a-z0-9-]*$"
+                          },
+                          "delivery": {
+                            "enum": [
+                              "new",
                               "repeat",
                               "cooldown"
                             ]

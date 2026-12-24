@@ -9,9 +9,13 @@ It reads no provider, changes no bill and buys nothing.
 | Kind | Answers | Basis | Longest window |
 | --- | --- | --- | --- |
 | `usage` | Units of the project's own resources | `measured` | 31 days |
-| `history` | What was billed in one billing period | `billed` | 31 days |
-| `estimate` | Units times public prices | `estimated` | 31 days |
+| `history` | What was billed | `billed` | Exactly one billing period |
+| `estimate` | Units times public prices | `estimated` | Exactly one billing period |
 | `anomaly` | Whether the last window is far above earlier ones | `measured` | 24 hours |
+
+`usage` also shows the billing period around its window, as `billingPeriod`. A
+cost for any other window is `not-a-billing-period`: the included quantities are
+for a whole period, and a short window would look nearly free.
 
 Amounts of a different basis are never added up. The risk class is `S`.
 
@@ -38,8 +42,11 @@ The same request when billing cannot be read:
 
 **Unknown is not zero.** Without a number there is no `amount` field, and
 `unknownLines` or a warning says so. `bound` is `at-least` when part of the
-usage, a price or an invoice is missing. A resource that should report and is
-silent is a gap. `reports` lists which resources should report which metric.
+usage, a price or an invoice is missing. A bill is complete only when the source
+says that the period is closed. A resource that should report and is
+silent is a gap. `reports` lists which resources should report which metric. A
+metric that it leaves out makes an estimate partial. `at-least` does not allow
+for credits that arrive later. An unallocated credit makes the bound `unknown`.
 
 **Numbers are exact.** Quantities have 6 places, prices 9 and amounts 15, in
 whole-number arithmetic. Only the shown amount is rounded, to 4 places.
@@ -56,15 +63,19 @@ whole account, and then divides the cost.
 **A shared cost needs a rule.** A cost goes to a project if the charge names a
 resource that only this project owns, or if exactly one approved rule covers the
 metric and the period. A measured share also needs complete usage from every
+resource. A charge that names a resource without an owner needs a rule for that
 resource. Everything else stays unallocated. The parts always add up.
 
 **A project sees its own part**, and only that unallocated costs exist. It does
-not see their size or the usage of others. One limit: with a measured share and
+not see their size or the usage of others. `coverage` and `lagMs` of an estimate
+are for the whole account, so they can show that somebody's data is late. A
+second limit: with a measured share and
 the public price, a project can work out the usage of the whole account. The
 person who approves such a rule should know that.
 
 **Repeats count once.** A higher revision replaces a lower one. The same id and
-revision with different content is a conflict, and neither is used.
+revision with different content is a conflict, and neither is used until a later
+revision settles it.
 
 **Cost per verified task** is all known spending, failed tasks included, divided
 by the verified tasks. With no verified task it is `not-applicable`. If one cost
@@ -73,8 +84,10 @@ not show it, because #93 names no input for it.
 
 **A budget** can be `reached` on incomplete data and never `within`. Currencies
 are not converted. **An anomaly** needs enough finished earlier windows of the
-same length, a ratio and a smallest rise, all set by the owner. Each alert is
-given once. The memory of alerts is lost at a restart.
+same length, a ratio and a smallest rise, all set by the owner. The first
+answer that shows an alert says `new`, later ones `repeat`. The state itself is in
+every answer, so nothing is lost if one answer does not arrive. The memory of
+alerts is lost at a restart.
 
 ## Provider sources
 

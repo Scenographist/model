@@ -17,16 +17,21 @@ export type Coverage = 'complete' | 'partial' | 'missing';
 export type Basis = 'measured' | 'billed' | 'estimated';
 
 const plain = (v: unknown): string => canonicalJson(JSON.parse(JSON.stringify(v, (_, x: unknown) => (typeof x === 'bigint' ? `${x}n` : x))));
-/** Drops repeats and older revisions. An id that stands for two different things cannot be trusted at all. */
-export function latest<T extends { readonly id: string; readonly revision: number }>(items: readonly T[]): { items: T[]; repeats: number; conflicts: string[] } {
-  const held = new Map<string, T>(), bad = new Set<string>();
+/**
+ * Drops repeats and older revisions. Two different contents for the newest
+ * revision of an id cannot both be right, so neither is used. The order of
+ * arrival does not matter, and a later revision settles it.
+ */
+export function latest<T extends { readonly id: string; readonly revision: number }>(items: readonly T[]): { items: T[]; repeats: number; conflicts: string[]; /** Every version of what was dropped as contradictory. */ disputed: T[] } {
+  const top = new Map<string, Map<string, T>>();
   let repeats = 0;
   for (const x of items) {
-    const h = held.get(x.id);
-    if (!h) { held.set(x.id, x); continue; }
-    if (h.revision === x.revision) { if (plain(h) === plain(x)) repeats++; else bad.add(x.id); } else if (x.revision > h.revision) held.set(x.id, x);
+    const held = top.get(x.id), revision = held?.values().next().value?.revision ?? -Infinity;
+    if (x.revision > revision) top.set(x.id, new Map([[plain(x), x]]));
+    else if (x.revision === revision) { const k = plain(x); if (held!.has(k)) repeats++; else held!.set(k, x); }
   }
-  return { items: [...held.values()].filter((x) => !bad.has(x.id)), repeats, conflicts: [...bad].sort() };
+  const one = [...top.values()].filter((v) => v.size === 1).map((v) => [...v.values()][0]!), more = [...top].filter(([, v]) => v.size > 1);
+  return { items: one, repeats, conflicts: more.map(([id]) => id).sort(), disputed: more.flatMap(([, v]) => [...v.values()]) };
 }
 
 export interface Measured { readonly metric: Metric; readonly unit: string; readonly quantity: bigint | null; readonly coverage: Coverage; readonly provisional: boolean; readonly lagMs: number | null; readonly notes: readonly string[] }
@@ -95,20 +100,23 @@ export function total(lines: readonly Line[]): Total {
   return { currency: currencies[0]!, amount: known.reduce((a, l) => a + l.amount!, 0n), bound: unknownLines || known.some((l) => l.bound !== 'exact') ? 'at-least' : 'exact', unknownLines, notes: unknownLines ? ['lines-unknown'] : [] };
 }
 
-/** Charges of one billing period. An open period can still grow, and a period without a charge is not free. */
-export function billed(charges: readonly Charge[], period: Period): { lines: (Line & { readonly resourceRef: string | null })[]; coverage: Coverage; notes: string[] } {
+/**
+ * Charges of one billing period. Only the source can say that a period is
+ * closed, so that no line is still to come. No charge does not mean free.
+ */
+export function billed(charges: readonly Charge[], period: Period, closed = false): { lines: (Line & { readonly resourceRef: string | null })[]; coverage: Coverage; notes: string[] } {
   const { items, repeats, conflicts } = latest(charges), inside = items.filter((c) => c.period.from === period.from && c.period.to === period.to);
   const notes = [...(repeats ? ['repeats-dropped'] : []), ...(conflicts.length ? ['conflicting-charges'] : []), ...(items.some((c) => c.period.from < period.to && c.period.to > period.from && !inside.includes(c)) ? ['other-billing-period'] : [])];
-  const open = inside.some((c) => c.state === 'open') || conflicts.length > 0 || notes.includes('other-billing-period');
+  const open = !closed || inside.some((c) => c.state === 'open') || conflicts.length > 0 || notes.includes('other-billing-period');
   const lines = inside.map((c) => {
     const ok = /^[A-Z]{3}$/.test(c.currency);
     return { metric: c.metric, basis: 'billed', currency: ok ? c.currency : null, amount: ok ? amount(c.amount) : null, bound: !ok ? 'unknown' : c.state === 'open' ? 'at-least' : 'exact', coverage: c.state === 'open' ? 'partial' : 'complete', rateId: null, notes: ok ? [] : ['currency-unreadable'], resourceRef: c.resourceRef } as const;
   });
-  return { lines, coverage: !inside.length ? 'missing' : open ? 'partial' : 'complete', notes: [...notes, ...(inside.length ? [] : ['not-billed-yet'])] };
+  return { lines, coverage: !inside.length ? 'missing' : open ? 'partial' : 'complete', notes: [...notes, ...(!inside.length ? ['not-billed-yet'] : closed ? [] : ['period-not-closed'])] };
 }
 
 /** How a shared charge may be divided. Someone must have agreed to it, for a period and a metric. */
-export interface Rule { readonly id: string; readonly metric: Metric; readonly from: number; readonly to: number; readonly approvalRef: string; readonly method: { readonly kind: 'measured-share' } | { readonly kind: 'fixed-share'; /** Millionths for each project. The rest stays unallocated. */ readonly shares: Readonly<Record<string, number>> } }
+export interface Rule { readonly id: string; readonly metric: Metric; /** Set for a rule about one shared resource. Without it, the rule is for costs that name no resource. */ readonly resourceRef?: string; readonly from: number; readonly to: number; readonly approvalRef: string; readonly method: { readonly kind: 'measured-share' } | { readonly kind: 'fixed-share'; /** Millionths for each project. The rest stays unallocated. */ readonly shares: Readonly<Record<string, number>> } }
 export interface Allocation { readonly project: string | null; readonly amount: bigint; readonly how: 'resource' | 'rule' | 'none'; readonly ruleId: string | null; readonly notes: readonly string[] }
 export interface AllocationInput {
   readonly line: Pick<Line, 'metric' | 'amount' | 'bound'> & { readonly resourceRef?: string | null };
@@ -125,10 +133,12 @@ export function allocate(o: AllocationInput): Allocation[] {
   if (whole === null) return [];
   const owner = resourceRef ? o.owner.get(resourceRef) : undefined;
   if (owner !== undefined) return [{ project: owner, amount: whole, how: 'resource', ruleId: null, notes: [] }];
-  const rules = o.rules.filter((r) => r.metric === metric && r.from <= o.period.from && r.to >= o.period.to && /^ref_/.test(r.approvalRef));
-  if (rules.length !== 1) return [rest(whole, rules.length ? 'rules-conflict' : 'no-rule')];
+  const named = resourceRef ?? null, rules = o.rules.filter((r) => r.metric === metric && (r.resourceRef ?? null) === named && r.from <= o.period.from && r.to >= o.period.to && /^ref_/.test(r.approvalRef));
+  if (rules.length !== 1) return [rest(whole, rules.length ? 'rules-conflict' : named === null ? 'no-rule' : 'resource-without-owner')];
   const rule = rules[0]!, m = rule.method;
   if (m.kind === 'measured-share') {
+    // Usage is known for a metric, not for one shared resource.
+    if (named !== null) return [rest(whole, 'rule-invalid')];
     if (!o.usage?.complete) return [rest(whole, 'usage-incomplete')];
     const projects = [...o.usage.byProject].sort(([a], [b]) => (a < b ? -1 : 1)), weights = projects.map(([, q]) => q);
     if (!weights.some((w) => w > 0n)) return [rest(whole, 'no-usage')];
@@ -140,7 +150,7 @@ export function allocate(o: AllocationInput): Allocation[] {
   return [...shares.map(([project], i): Allocation => ({ project, amount: parts[i]!, how: 'rule', ruleId: rule.id, notes: [] })), ...(sum < 1_000_000 ? [rest(parts.at(-1)!, 'outside-the-rule')] : [])];
 }
 /** What one project may see: its own part, and only the fact that something is unallocated. */
-export const forProject = (parts: readonly Allocation[], project: string): { own: Allocation[]; hasUnallocated: boolean } => ({ own: parts.filter((p) => p.project === project), hasUnallocated: parts.some((p) => p.project === null && p.amount > 0n) });
+export const forProject = (parts: readonly Allocation[], project: string): { own: Allocation[]; hasUnallocated: boolean } => ({ own: parts.filter((p) => p.project === project), hasUnallocated: parts.some((p) => p.project === null && p.amount !== 0n) });
 
 export interface Task { readonly id: string; readonly revision: number; readonly verified: boolean; /** Exact amount, or null when the cost of this task is not known. */ readonly cost: bigint | null; readonly currency: string }
 export interface UnitCost { readonly value: bigint | null; readonly state: 'known' | 'not-applicable' | 'incomplete'; readonly reason: string | null; readonly numerator: bigint | null; readonly denominator: number; readonly missingCosts: number; readonly currency: string | null }
@@ -151,7 +161,7 @@ export function costPerTask(tasks: readonly Task[]): UnitCost {
   const out = (state: UnitCost['state'], reason: string | null, value: bigint | null = null): UnitCost => ({ value, state, reason, numerator, denominator, missingCosts, currency: mixed ? null : currencies[0] ?? null });
   if (mixed) return out('incomplete', 'currency-mismatch');
   // Zero results make the cost undefined, however much was spent.
-  if (!denominator) return out('not-applicable', 'no-verified-task');
+  if (!denominator) return conflicts.length ? out('incomplete', 'conflicting-tasks') : out('not-applicable', 'no-verified-task');
   if (missingCosts) return out('incomplete', 'costs-missing');
   return out('known', null, divide(numerator!, BigInt(denominator)));
 }

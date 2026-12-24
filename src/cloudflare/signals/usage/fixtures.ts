@@ -2,7 +2,7 @@
 import type { Clock } from '../../../core/clock.ts';
 import { amount, quantity } from './amount.ts';
 import { UsageInspector, usageBroker, type Facts, type UsageSource } from './inspect.ts';
-import type { Metric } from './rates.ts';
+import { METRICS, type Metric } from './rates.ts';
 import type { Charge, Meter, Period, Rule } from './usage.ts';
 import { digestJson } from '../../../core/digest.ts';
 
@@ -39,12 +39,14 @@ export const HOURLY: readonly Meter[] = [...Array.from({ length: 10 }, (_, i) =>
 export class FixtureUsage implements UsageSource {
   meterList: readonly Meter[] | null = METERS;
   chargeList: readonly Charge[] | null = CHARGES;
+  closed = true;
   reads = 0;
   async meters(p: Period): Promise<readonly Meter[] | null> { this.reads++; return this.meterList?.filter((m) => m.from < p.to && m.to > p.from) ?? null; }
-  async charges(): Promise<readonly Charge[] | null> { this.reads++; return this.chargeList; }
+  async charges(): ReturnType<UsageSource['charges']> { this.reads++; return this.chargeList && { items: this.chargeList, closed: this.closed }; }
 }
+const NOTHING = Object.fromEntries(Object.keys(METRICS).map((m) => [m, []])) as unknown as Record<Metric, readonly string[]>;
 export const FACTS: Facts = {
-  reports: { 'workers.requests': [REFS.stageApi, REFS.galleryApi], 'workers.cpu-ms': [REFS.stageApi, REFS.galleryApi], 'd1.rows-written': [REFS.stageDb, REFS.shared] }, owner: OWNER, rules: [rule('workers.requests'), rule('workers.cpu-ms')], subscribedOn: '2026-03-10',
+  periods: [PERIOD], reports: { ...NOTHING, 'workers.requests': [REFS.stageApi, REFS.galleryApi], 'workers.cpu-ms': [REFS.stageApi, REFS.galleryApi], 'd1.rows-written': [REFS.stageDb, REFS.shared] }, owner: OWNER, rules: [rule('workers.requests'), rule('workers.cpu-ms')], subscribedOn: '2026-03-10',
   budgets: new Map([['stage', { currency: 'USD', amount: '2.00', alertAt: [50, 80, 100] }]]),
   thresholds: new Map([['stage', { minSamples: 4, ratioPercent: 200, minRise: quantity('1000'), cooldownMs: 6 * 3_600_000 }]]),
 };

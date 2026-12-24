@@ -29,10 +29,11 @@ export const amount = (text: string): bigint => parse(text, AMOUNT_PLACES, 'an a
 /** Four places: enough for a price of a single operation, and what the plan of #73 allows. */
 export const money = (n: bigint): string => show(n, AMOUNT_PLACES, 4);
 
-/** Splits an amount by weights. The parts always add up to the whole; what is left over goes to the largest remainders. */
+/** Splits an amount by weights, a credit like a cost. The parts always add up to the whole; what is left over goes to the largest remainders. */
 export function split(total: bigint, weights: readonly bigint[]): bigint[] {
   const sum = weights.reduce((a, b) => a + b, 0n);
-  if (sum <= 0n || weights.some((w) => w < 0n) || total < 0n) throw new RangeError('weights must be zero or more, with one above zero');
+  if (sum <= 0n || weights.some((w) => w < 0n) ) throw new RangeError('weights must be zero or more, with one above zero');
+  if (total < 0n) return split(-total, weights).map((p) => -p);
   const parts = weights.map((w, i) => ({ i, whole: (total * w) / sum, rest: (total * w) % sum }));
   let left = total - parts.reduce((a, p) => a + p.whole, 0n);
   for (const p of [...parts].sort((a, b) => (a.rest === b.rest ? a.i - b.i : a.rest > b.rest ? -1 : 1))) { if (left <= 0n) break; p.whole++; left--; }
