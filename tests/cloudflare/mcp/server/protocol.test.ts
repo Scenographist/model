@@ -144,6 +144,11 @@ test('list changes reach only those who asked, and only when the list differs', 
   assert.equal(s.sent.length, 1);
   s.server.close();
   assert.deepEqual(s.sent.slice(1).map((m) => [m['id'], m['result'].resultType]), [['b', 'complete']]);
+  const ended = setup();
+  await ended.modern('a', 'subscriptions/listen', { notifications: { toolsListChanged: true } });
+  ended.sent.length = 0;
+  ended.session.value = null;
+  assert.equal(ended.sent[0]!['method'], 'notifications/tools/list_changed', 'a revoked session has no tools');
   const old = setup();
   await old.legacy();
   old.sent.length = 0;

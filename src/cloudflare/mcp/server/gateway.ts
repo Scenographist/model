@@ -87,7 +87,7 @@ export class Gateway {
   }
   /** Provider calls not yet settled, including those whose caller has stopped waiting. */
   get outstanding(): number { return this.#outstanding; }
-  onChange(fn: () => void): () => void { return this.#d.policy.onChange?.(fn) ?? (() => {}); }
+  onChange(fn: () => void): () => void { const a = this.#d.policy.onChange?.(fn), b = this.#d.session.onChange?.(fn); return () => { a?.(); b?.(); }; }
 
   #session(): TrustedSession | null {
     try { const s = this.#d.session.current(); return s && s.expiresAt > this.#d.clock.now() ? s : null; } catch { return null; }
@@ -158,7 +158,7 @@ export class Gateway {
     this.#outstanding++;
     let sending = false;
     const ctl = new AbortController(), effect = hasEffect(chosen.risk);
-    const action: Action = { tool: op.name, variant: chosen.name, risk: chosen.risk, target: String(input['target']), inputDigest };
+    const action: Action = { tool: op.name, variant: chosen.name, risk: chosen.risk, target: String(input['target']), refs: [...new Set(strings(input).filter((x) => validate(REF, x).valid && x !== input['target']))].sort(), inputDigest };
     let halt!: (e: Stopped) => void;
     const halted = new Promise<never>((_, reject) => { halt = reject; });
     halted.catch(() => {});
@@ -235,7 +235,9 @@ export class Gateway {
         // Issued only for a result that is really returned.
         if (next !== undefined) result = { ...result, next: this.#cursors.issue(scope, next) };
       } catch { return await refuse('provider-shape'); }
-      return await finish(result, brokerAuditId, redactions);
+      const done = await finish(result, brokerAuditId, redactions);
+      // Access can also end while the receipt is stored.
+      return lost() ? { listed, result: fail(effect ? 'UNKNOWN' : 'DENIED', auditId, { warnings: ['access-changed'] }) } : done;
     } finally {
       if (!sending) this.#outstanding--;
       untime();
