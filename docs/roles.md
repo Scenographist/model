@@ -11,7 +11,7 @@ A subtask is assigned only if all of these hold. Otherwise it goes to a person, 
 
 - One role owns every path and holds every action. No owner, or two roles within 0.02, means a person decides.
 - The scores belong to the exact model that will run: name, digest and generation.
-- At least 20 trials scored by somebody else, a Wilson 95% lower bound of at least 0.70, and the class bar. The worst run counts.
+- At least 20 trials scored by somebody else, a Wilson 95% lower bound of at least 0.70, and the class bar. Every sealed run for that role, model and class has to pass, so a good run cannot hide a bad one.
 - The scores were earned under the same budget the subtask gets.
 - A person accepted the roles document, and the evaluations document was sealed. Both are named by digest.
 - The function may work in that role's domain and take every action.
@@ -24,19 +24,25 @@ No function writes in `gpu`, `interop` or `security`, so changes there always go
 
 `Supervisor` runs the product's `TeamStore`. A lease lasts at most one hour and has an epoch.
 Every use checks the lease again: holder, epoch, expiry, clock, revocation, emergency stop, and whether the scores and the model still stand.
+A subtask also has a wall-time budget from its first claim, which a takeover does not reset.
 A lease that fails is halted: its signal aborts, its worktree is removed, and a new holder gets a new epoch.
-A subtask has one writer in one worktree, in a synthetic repository. A repository that holds the product's pinned commit is refused.
-Read-only roles get `project`: frozen files at one commit, never a worktree.
+A subtask has one writer in one worktree, in a synthetic repository. A repository that holds the product's pinned commit is refused, and so is one whose settings or hooks could run a program.
+Only a subtask that may `propose_patch` gets a worktree or can hand one in.
+Read-only roles use `read`: frozen files at the plan's base commit, never a worktree.
+
+Revoking an agent aborts its work in this process and removes all its worktrees. Another process notices at its next call.
+Whoever embeds `Supervisor` should call `sweep` on a timer, which also catches leases that ran out unused.
 
 A patch is accepted only after the required reviewers approved exactly its bytes on its base, and a member of another role tried to break it.
+The changed paths come from applying the patch to the base, not from its headers. The branch head must hold exactly that result.
 Reviewers must be on the roster in the role they claim, and are never the author.
 
 ## What is not possible today
 
-- **Real work.** Admission v1 has no model subject (see [the admission gap](decisions/admission-gap.md)), so every real model is refused. The product's own scores are synthetic; they run only as a `rehearsal`, which qualifies nobody.
+- **Real work.** Admission v1 has no model subject (see [the admission gap](decisions/admission-gap.md)), so every real model is refused. The product's own scores are synthetic; they run only as a `rehearsal`, which qualifies nobody and can ask only for a simulated external action.
 - **L3.** The owner has not set `maxInterventionRate`. Until then no role meets L3, whatever its scores.
 - **Starting agents.** The pinned product has no session driver. `SESSION_DRIVER` says so.
-- **Two hosts.** The state directory is local. After a crash a leftover `supervisor.lock` or `team.lock` stops work until a person removes it.
+- **Two hosts.** The state directory is local. A supervisor waits a quarter of a second for another one, then refuses with `supervisor-busy`. After a crash a leftover `supervisor.lock` or `team.lock` refuses everything until a person removes it.
 
 ## Functions
 

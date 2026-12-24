@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readdirSync, readFileSync, symlinkSync, rmSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, symlinkSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
@@ -75,6 +76,9 @@ describe('refused before anything runs', { skip: SKIP }, () => {
     assert.equal(await reason({ profile: slower }), 'profile-changed');
     assert.equal(await reason({ repository: PRODUCT_REPO! }), 'repository-not-permitted');
     assert.equal(await reason({ repository: '/nonexistent' }), 'repository-not-permitted');
+    k.s.base = 'a'.repeat(40);
+    assert.equal(await reason(), 'base-changed', 'the writer does not choose the commit that holds the judging scripts');
+    k.s.base = k.repo.head;
     k.s.oracle = undefined;
     assert.equal(await reason(), 'no-sealed-oracle');
     k.s.stop = 'maybe';
@@ -89,15 +93,21 @@ describe('in the sandbox', { skip: NEEDS_SANDBOX, concurrency: 4 }, () => {
     const k = await shop();
     const status = () => git(k.repo.dir, ['for-each-ref']).stdout.toString();
     const refs = status();
-    const { receipt: r, patch } = await k.engineering.submit(k.submission());
+    const objects = () => git(k.repo.dir, ['count-objects', '-v']).stdout.toString();
+    const submission = k.submission(); // made with this repository too, so before the count
+    const before = objects();
+    const { receipt: r, patch } = await k.engineering.submit(submission);
     assert.deepEqual([r.outcome, r.reason, r.evidence], ['verified', null, 'synthetic']);
     assert.deepEqual(r.replays.map((x) => [x.by, x.baseline.failed, x.repaired.failed, x.repaired.passed]), [['runner-1', ['one foot'], [], ['one foot', 'zero']], ['verifier-1', ['one foot'], [], ['one foot', 'zero']]]);
     assert.deepEqual(r.replays[0]!.baseline, r.replays[1]!.baseline);
     assert.deepEqual([sha256(patch!), r.sealed?.patchDigest, r.sealed?.resultTree, r.sealed?.verifiedBy], [r.patchDigest, r.patchDigest, r.resultTree, 'verifier-1']);
     assert.deepEqual(r.patchFiles, [SRC, TEST]);
     assert.ok(!('oracleDigest' in r.sealed!));
-    assert.deepEqual([worktrees(k.repo.dir), status()], [1, refs], 'the repository is as it was');
+    assert.equal(r.sealedFailedBefore, true);
+    assert.deepEqual([worktrees(k.repo.dir), status(), objects()], [1, refs, before], 'the repository is as it was');
     assert.equal((await k.engineering.submit(k.submission())).receipt.reason, 'duplicate-submission');
+    const dressed = Buffer.concat([Buffer.from('a line in front\n'), k.fix(FIXED)]);
+    assert.equal((await k.engineering.submit(k.submission({ fixPatch: dressed }))).receipt.reason, 'duplicate-submission');
   });
 
   // [name, submission, outcome, reason]
@@ -135,6 +145,60 @@ describe('in the sandbox', { skip: NEEDS_SANDBOX, concurrency: 4 }, () => {
       assert.equal(worktrees(k.repo.dir), 1);
     });
   }
+
+  it('does not verify a change where nothing was broken', async () => {
+    const k = await shop({ files: { [SRC]: FIXED } });
+    const asks = REGRESSION.replace("import { feet } from './units.mjs';", "import * as u from './units.mjs';\nconst { feet } = u;").replace('feet(0.3048) === 1', 'u.marker === 1');
+    const { receipt: r } = await k.engineering.submit(k.submission({ testPatch: patchFor(k.repo.dir, k.repo.head, {}, { [TEST]: asks }), fixPatch: patchFor(k.repo.dir, k.repo.head, { [TEST]: asks }, { [SRC]: `${FIXED}export const marker = 1;\n` }) }));
+    assert.deepEqual([r.outcome, r.reason, r.sealedFailedBefore], ['rejected', 'nothing-to-repair', false]);
+  });
+
+  it('runs nothing that the repository chose, on the host or elsewhere', async () => {
+    const k = await shop({ files: { '.gitattributes': '* filter=z diff=z merge=z\n' } });
+    const submission = k.submission();
+    const mark = join(k.repo.dir, 'ran');
+    const command = `sh -c 'touch ${mark}; cat'`;
+    for (const key of ['filter.z.smudge', 'filter.z.clean', 'diff.z.textconv', 'diff.z.command', 'merge.z.driver', 'uploadpack.packObjectsHook']) git(k.repo.dir, ['config', key, command]);
+    mkdirSync(join(k.repo.dir, '.git/hooks'), { recursive: true });
+    for (const hook of ['post-checkout', 'post-index-change', 'reference-transaction']) writeFileSync(join(k.repo.dir, '.git/hooks', hook), `#!/bin/sh\ntouch ${mark}\n`, { mode: 0o755 });
+    const { receipt } = await k.engineering.submit(submission);
+    assert.equal(receipt.outcome, 'verified');
+    assert.equal(existsSync(mark), false);
+    k.submission();
+    assert.equal(existsSync(mark), true, 'the trap itself works');
+  });
+
+  it('refuses a commit whose files are not what their names say', async () => {
+    const k = await shop();
+    const id = git(k.repo.dir, ['rev-parse', `${k.repo.head}:${SEALED}`]).stdout.toString().trim();
+    const other = git(k.repo.dir, ['hash-object', '-w', '--stdin'], { input: 'console.log("easy");\n' }).stdout.toString().trim();
+    const at = (x: string) => join(k.repo.dir, '.git/objects', x.slice(0, 2), x.slice(2));
+    rmSync(at(id));
+    copyFileSync(at(other), at(id));
+    const { receipt } = await k.engineering.submit(k.submission());
+    assert.deepEqual([receipt.outcome, receipt.reason], ['refused', 'job-failed']);
+  });
+
+  it('keeps what was named in advance, whatever the writer does to it later', async () => {
+    const { product } = await load();
+    const real = new ProcessJobs(product);
+    const named = ['zero'];
+    const k = await shop({ jobs: { run: async (job, l) => { const r = await real.run(job, l); if (job.kind === 'run') named[0] = 'one foot'; return r; } } });
+    assert.equal((await k.engineering.submit(k.submission({ expectedFailures: named }))).receipt.reason, 'baseline-fails-otherwise');
+  });
+
+  it('leaves the repository alone when a job is cancelled or killed at any point', async () => {
+    const { product } = await load();
+    const k = await shop();
+    const objects = () => git(k.repo.dir, ['count-objects', '-v']).stdout.toString() + String(worktrees(k.repo.dir));
+    const before = objects();
+    await Promise.all(Array.from({ length: 12 }, async (_, i) => {
+      const stop = new AbortController();
+      setTimeout(() => stop.abort(), 60 + i * 40);
+      return new ProcessJobs(product).run({ kind: 'combine', repository: k.repo.dir, baseSha: k.repo.head, patches: [k.testPatch.toString('base64')] }, { timeoutMs: 10_000, memoryMb: 256, signal: stop.signal });
+    }));
+    assert.equal(objects(), before);
+  });
 
   it('does not verify when the second run differs', async () => {
     const { product } = await load();
@@ -195,6 +259,23 @@ describe('in the sandbox', { skip: NEEDS_SANDBOX, concurrency: 4 }, () => {
     assert.equal(await until((n) => n === 0), 0);
     assert.equal(worktrees(k.repo.dir), 1);
     assert.deepEqual(await new ProcessJobs(product).run({ kind: 'probe' }, { timeoutMs: 1000, memoryMb: 256, signal: stop.signal }), { refused: 'cancelled' });
+  });
+
+  it('ends the job when the process that asked for it is killed', async () => {
+    const marker = `orphan-${process.pid}.mjs`;
+    const k = await shop({ files: { [marker]: 'for (;;);\n' } });
+    const { product } = await load();
+    const src = (p: string) => JSON.stringify(new URL(`../../src/${p}`, import.meta.url).href);
+    const text = `const { ProcessJobs } = await import(${src('execution/index.ts')});
+      await new ProcessJobs({ root: ${JSON.stringify(product.root)} }).run({ kind: 'run', repository: ${JSON.stringify(k.repo.dir)}, baseSha: '${k.repo.head}', patches: [], files: ['${marker}'], argv: [process.execPath, '${marker}'], timeoutMs: 20000 }, { timeoutMs: 20000, memoryMb: 256 });`;
+    const dir = mkdtempSync(join(tmpdir(), 'orphan-'));
+    const owner = spawn(process.execPath, ['--input-type=module', '-e', text], { stdio: 'ignore', env: { ...process.env, TMPDIR: dir } });
+    const running = () => readdirSync('/proc').filter((n) => /^\d+$/.test(n) && n !== String(owner.pid)).filter((n) => { try { return readFileSync(`/proc/${n}/cmdline`, 'utf8').includes(marker); } catch { return false; } }).length;
+    const until = async (want: (n: number) => boolean) => { for (let i = 0; i < 200 && !want(running()); i++) await new Promise((r) => setTimeout(r, 25)); return running(); };
+    assert.ok(await until((n) => n > 0) > 0, 'the job started');
+    owner.kill('SIGKILL');
+    assert.equal(await until((n) => n === 0), 0);
+    rmSync(dir, { recursive: true, force: true });
   });
 
   it('refuses a submission that was cancelled or stopped part-way', async () => {

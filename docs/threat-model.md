@@ -13,7 +13,7 @@ Everything is offline. The tests use synthetic files only.
 | Product modules at the pin, re-hashed from the commit down | The product working tree, branches, replace refs |
 | The Bubblewrap profile, when a probe starts it now | A setting that says isolation exists |
 
-The engine compares identity labels. It does not authenticate anyone: the process that embeds it must know who is calling.
+The engine compares identity labels. It does not authenticate anyone: the process that embeds it must know who is calling. That process also decides who may put a file into quarantine: storing needs no decision, reading does.
 
 ## Decisions
 
@@ -35,7 +35,7 @@ An allow needs all of these. Anything missing is a denial.
 
 An asset with several classes, or a batch, gets the strictest result. Training is always denied.
 
-A decision lasts at most five minutes and is checked again at each use. A changed or withdrawn asset, a revoked grant or project, and a stop end it at once. A human approval covers one exact request and is spent by it.
+A decision lasts at most five minutes and is checked again at each use. A changed or withdrawn asset, a revoked grant or project, and a stop end it at once. A human approval covers one exact request on the facts as they were, and is spent by it. Any of those events also ends it. Use `consume` for an action that cannot be undone, so that one decision gives one action. An allowed decision names its principal, tool, paths and target. The code that acts on it must compare them, and must start its own sandbox: `recheck` does not probe isolation again.
 
 To the caller, an unknown asset and another project's asset are both `not-visible`. The audit record keeps the difference.
 
@@ -45,14 +45,22 @@ To the caller, an unknown asset and another project's asset are both `not-visibl
 | --- | --- | --- |
 | Instructions in a brief, OCR, comment, metadata or tool output | Content cannot be an operator. A request marked as coming from content is denied. Text is carried as `untrusted-data` with a fence it cannot close. | The caller has to mark the origin honestly. A model can still be misled in what it writes, so its output is checked, not believed. |
 | Archive traversal, links, bombs, nesting | The product's zip and gzip reader, one budget over all nested archives, depth 2 | Formats other than zip and gzip are refused, not read |
-| Misleading extension, polyglot, program, macro, script | Content signature must match the extension. Active content is refused. | Signatures are a filter. The sandbox is the boundary. |
-| Model weights or pickles as documents | Refused by signature | A format without a known signature is `unsupported-format` or fails as text |
+| Misleading extension, polyglot, program, macro, script | Content signature must match the extension. Active content is refused. A PNG may hold only pixel data and small fixed-size chunks, and its pixels must inflate to exactly the stated size. | Bytes hidden between zip entries are not reported. Signatures are a filter. The sandbox is the boundary. |
+| Model weights or binary pickles as documents | Refused by signature | A format without a known signature is `unsupported-format` or is read as text. An old text pickle counts as text; nothing here loads it. |
 | A parser bug | One process per file in the strict sandbox: no network, read-only input, no environment, time limit. Its answer is checked as untrusted input. | A kernel or Bubblewrap flaw |
 | Parser memory use | V8 heap cap, 64 MiB expansion budget | The product profile sets no cgroup |
 | Access lost while derived data remains | The derived cache purges an entry with its sources, project and parents | Copies made outside the cache |
 | Audit log as a leak | Codes and keyed tags only | Whoever holds the key can match a known name |
-| Audit log edited | Hash chain | Removing the newest entries shows only against a hash kept elsewhere |
-| Generated patches, dependencies, publication | Path and target grants, human approval | Covered by the execution and review modules |
+| Audit log edited | Hash chain | Removing the newest entries, or rewriting the whole log, shows only against a hash kept elsewhere |
+| A patch that hides what it changes | Renames and copies are refused. Changed paths come from the trees before and after. | A person still has to read the change |
+| A repository that runs a program through a filter, hook or attribute | Jobs work in a private copy of one commit, hashed again, without the source's settings. Writers' worktrees need a repository without such settings. | A person may still run git in that repository by hand |
+| Generated code that escapes or reads the answer | Strict sandbox for every run. Scripts and base commit are fixed by a person. The sealed script, its output and why it failed are never shown to the writer. | Candidate code shares a process with the public tests, so only the sealed output and the unchanged runs prove a repair. The verdict alone says one bit for each submission, and duplicates are counted only until a restart. |
+| Code that exhausts the host | Time, output and heap limits, and an address-space limit | There is no cgroup. As container root the process limit does not hold. |
+| A stale or second supervisor | Epochs, one lock, and removal only of a worktree of the same epoch | One host only. A leftover lock needs a person. |
+| A forged receipt, review or CI bundle | A packet asks the service that made each record whether it did, and checks that a receipt's own runs show a repair | Whoever embeds this must connect those questions to the real services. `issued` forgets on restart, which blocks. |
+| An approval used for something else | It covers one request: place, branch, actor, lease epoch, body, patch, packet and expiry. The broker spends it once. | Only a fake transport exists |
+| Private text or live references in a draft | Known shapes, looked for with hidden characters removed; text is made inert, and withheld if anything looks private | Shapes are a filter. An unknown kind of secret passes, so a person reads the draft before approval. |
+| Dependency, CI or migration changes | Recognized by path, and they block a packet | An unusual file name is only a source change, inside the allowed paths |
 | GPU jobs, model acquisition | No operation for them exists, so they are denied | Later issues |
 
 ## Limits
@@ -60,11 +68,12 @@ To the caller, an unknown asset and another project's asset are both `not-visibl
 | Limit | Value |
 | --- | --- |
 | Stored file | 12 MiB |
-| Archive entries, all levels | 1,000 |
+| All waiting files | 1,000 files, 256 MiB |
+| Archive entries with folders, all levels | 1,000 |
 | Expanded bytes, all levels | 64 MiB |
 | Nesting | 2 |
 | Expansion ratio | 100 |
-| Image pixels | 64 million |
+| Image pixels | 64 million, and the pixel data counts as expanded bytes |
 | Parse time | 10 s |
 
 A caller can lower a limit and cannot raise one. Text, Markdown, CSV, JSON, PNG, zip and gzip are accepted. PDF, Office files, 3D assets and source files are refused until a parser for them is reviewed.

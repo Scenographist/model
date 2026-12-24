@@ -4,7 +4,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { ProductModules } from '../policy/index.ts';
-import { git } from '../product/git.ts';
 
 /** One unit of work in a separate process. Patches are base64. */
 export type Job =
@@ -33,6 +32,8 @@ export const NO_JOBS: JobRunner = Object.freeze({ run: async () => ({ refused: '
 
 const WORKER = fileURLToPath(new URL('./job-worker.ts', import.meta.url));
 const PRLIMIT = '/usr/bin/prlimit';
+/** Ends the job when this process ends, however it ends. */
+const SETPRIV = '/usr/bin/setpriv';
 const MAX_ANSWER = 16 * 1024 ** 2;
 /** Room for git, the probe and start-up around the command's own time. */
 const GRACE_MS = 30_000;
@@ -40,7 +41,8 @@ const GRACE_MS = 30_000;
 /**
  * Starts each job as its own process group, under limits the sandbox inherits,
  * with an empty environment and a private temporary directory. Stopping kills
- * the group; Bubblewrap ends with its parent. The directory goes either way.
+ * the group; Bubblewrap ends with its parent. The directory goes either way,
+ * and with it the job's private copy of the repository.
  */
 export class ProcessJobs implements JobRunner {
   readonly #product: ProductModules;
@@ -51,23 +53,22 @@ export class ProcessJobs implements JobRunner {
   async run(job: Job, { timeoutMs, memoryMb, signal }: JobLimits): Promise<JobResult> {
     if (process.platform !== 'linux') return { refused: 'isolation-unavailable' };
     try {
-      accessSync(PRLIMIT, constants.X_OK);
+      for (const tool of [PRLIMIT, SETPRIV]) accessSync(tool, constants.X_OK);
     } catch {
       return { refused: 'limits-unavailable' };
     }
     if (signal?.aborted) return { refused: 'cancelled' };
     const dir = mkdtempSync(join(tmpdir(), 'sceno-job-'));
-    let killed = false;
     try {
       return await new Promise<JobResult>((resolve) => {
-        const child = spawn(PRLIMIT, [
+        const child = spawn(SETPRIV, [
+          '--pdeathsig', 'KILL', PRLIMIT,
           `--data=${memoryMb * 1024 ** 2}`, `--cpu=${Math.ceil(timeoutMs / 1000) + 5}`, '--core=0', '--nofile=256', `--fsize=${64 * 1024 ** 2}`, '--',
           process.execPath, '--disable-warning=ExperimentalWarning', WORKER, this.#product.root,
         ], { detached: true, stdio: ['pipe', 'pipe', 'ignore'], cwd: dir, env: { PATH: '/usr/bin:/bin', HOME: dir, TMPDIR: dir, LANG: 'C', TZ: 'UTC' } });
         let refused: string | null = null;
         const stop = (reason: string): void => {
           refused ??= reason;
-          killed = true;
           try { process.kill(-child.pid!, 'SIGKILL'); } catch { /* already gone */ }
         };
         const cancel = (): void => stop('cancelled');
@@ -93,8 +94,6 @@ export class ProcessJobs implements JobRunner {
       });
     } finally {
       rmSync(dir, { recursive: true, force: true });
-      // A killed job leaves the record of its worktree in the repository.
-      if (killed && 'repository' in job) try { git(job.repository, ['worktree', 'prune']); } catch { /* the repository is gone */ }
     }
   }
 }

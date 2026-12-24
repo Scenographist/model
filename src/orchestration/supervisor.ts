@@ -3,11 +3,13 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import type { Clock } from '../core/clock.ts';
 import { Refusal } from '../core/refusal.ts';
-import { canonicalJson, HEX40, recordDigest, sha256 } from '../policy/index.ts';
+import { canonicalJson, HEX40, patchEffect, plainRepository, recordDigest, safePath, sha256 } from '../policy/index.ts';
 import { git, requireCommit } from '../product/git.ts';
 import { PRODUCT_SHA } from '../product/pin.ts';
 import type { Tool } from './functions.ts';
 import { evaluationsOf, qualify } from './qualify.ts';
+import { project } from './projection.ts';
+import type { Projection } from './projection.ts';
 import type { Assignment, PlanQualification, QualifyInput, TeamAuthority } from './qualify.ts';
 import type { BrokerAnswer, Challenge, ExternalRequest, HumanApproval, Problem, Review, Role, Scope, TeamApi, TeamStore, Worktree } from './team-api.ts';
 
@@ -63,8 +65,10 @@ interface State {
   runs: Record<string, Run>;
   /** Use of each subtask's budget. It survives a new lease, so taking over does not refill it. */
   used: Record<string, { startedAt: number; toolCalls: number; outputTokens: number }>;
-  worktrees: Record<string, { dir: string; repository: string; branch: string; baseSha: string; epoch: number }>;
+  worktrees: Record<string, { dir: string; repository: string; branch: string; baseSha: string; epoch: number; agentId: string }>;
 }
+/** Waits up to a quarter of a second for another supervisor to finish. */
+const LOCK_TRIES = 50;
 const EMPTY: State = { revoked: [], runs: {}, used: {}, worktrees: {} };
 
 /** One file, replaced whole under a lock. A missing or damaged file stops work instead of starting empty. */
@@ -106,26 +110,49 @@ class StateFile {
       closeSync(fd);
     }
     if (flag === 'w') renameSync(target, this.#file);
+    // Without this a revocation could be lost with the power.
+    const dir = openSync(dirname(this.#file), 'r');
+    try {
+      fsyncSync(dir);
+    } finally {
+      closeSync(dir);
+    }
   }
 
   create(): void {
     this.#write(EMPTY, 'wx');
   }
 
-  update<T>(change: (state: State) => T): T {
-    try {
-      mkdirSync(this.#lock, { mode: 0o700 });
-    } catch {
-      throw new Refusal('supervisor-busy', 'another supervisor holds the lock');
+  /** Runs with the lock held. A lock left by a crash is never taken over: then everything here is refused. */
+  locked<T>(run: (state: State) => T): T {
+    for (let tries = 0; ; tries++) {
+      try {
+        mkdirSync(this.#lock, { mode: 0o700 });
+        break;
+      } catch {
+        if (tries === LOCK_TRIES) throw new Refusal('supervisor-busy', 'another supervisor holds the lock');
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5);
+      }
     }
     try {
-      const state = this.read();
-      const result = change(state);
-      this.#write(state, 'w');
-      return result;
+      return run(this.read());
     } finally {
       rmdirSync(this.#lock);
     }
+  }
+
+  /** As `locked`, and saves. `undo` takes back what `change` did elsewhere when the save fails. */
+  update<T>(change: (state: State) => T, undo?: (result: T, state: State) => void): T {
+    return this.locked((state) => {
+      const result = change(state);
+      try {
+        this.#write(state, 'w');
+      } catch (error) {
+        undo?.(result, state);
+        throw error;
+      }
+      return result;
+    });
   }
 }
 
@@ -139,7 +166,7 @@ export class Supervisor {
   readonly #o: SupervisorOptions;
   readonly #root: string;
   readonly #state: StateFile;
-  readonly #live = new Map<string, { epoch: number; agentId: string; stop: AbortController }>();
+  readonly #live = new Map<string, { epoch: number; agentId: string; stop: AbortController; lease: Lease }>();
 
   constructor(options: SupervisorOptions) {
     this.#o = options;
@@ -182,7 +209,7 @@ export class Supervisor {
       if (!r.ok) throw new Refusal('registration-refused', r.reason ?? 'the product refused the plan');
       state.runs[r.key] = structuredClone({ scope, plan, roles: roles.roles, qualification });
       return r.key;
-    });
+    }, (k, state) => { this.#store(state).retire(k); });
     return { key, qualification, forHumans: qualification.assignments.filter((a) => a.outcome === 'human') };
   }
 
@@ -190,23 +217,30 @@ export class Supervisor {
     if (this.#stopped()) return no('emergency-stop');
     const id = `${key}/${subtaskId}`;
     return this.#state.update((state) => {
-      const run = state.runs[key];
+      const run = runOf(state, key);
       const a = run?.qualification.assignments.find((x) => x.subtaskId === subtaskId);
       if (!run || !a) return no('unknown-subtask');
       if (a.outcome !== 'assigned') return no('needs-human');
       if (state.revoked.includes(agentId)) return no('agent-revoked');
       const lost = this.#unauthorized(run);
       if (lost) return no(lost);
+      if (this.#overtime(state, id, run)) return no('budget-spent');
       const r = this.#store(state).claim(key, subtaskId, agentId, this.#o.clock.now(), ttlMs);
       if (!r.granted) return no(r.reason ?? 'refused', r.waitingFor);
       // The product granted a new epoch, so an earlier holder's work here is over.
       this.#live.get(id)?.stop.abort('superseded');
       const stop = new AbortController();
-      this.#live.set(id, { epoch: r.epoch!, agentId, stop });
       state.used[id] ??= { startedAt: this.#o.clock.now(), toolCalls: 0, outputTokens: 0 };
       this.#discard(state, id);
-      return { granted: true as const, lease: Object.freeze({ key, subtaskId, agentId, epoch: r.epoch!, expiresAt: r.expiresAt!, mode: run.qualification.mode, signal: stop.signal }) };
+      const lease: Lease = Object.freeze({ key, subtaskId, agentId, epoch: r.epoch!, expiresAt: r.expiresAt!, mode: run.qualification.mode, signal: stop.signal });
+      this.#live.set(id, { epoch: lease.epoch, agentId, stop, lease });
+      return { granted: true as const, lease };
     });
+  }
+
+  #overtime(state: State, id: string, run: Run): boolean {
+    const used = state.used[id];
+    return used !== undefined && this.#o.clock.now() - used.startedAt > run.qualification.budget.maxWallMs;
   }
 
   /** Whether what qualified a run still stands. */
@@ -222,25 +256,55 @@ export class Supervisor {
    * signal aborts, the product frees it, and its worktree is removed.
    */
   fence(lease: Lease): Answer {
-    const state = this.#state.read();
-    const live = this.#live.get(`${lease.key}/${lease.subtaskId}`);
+    const id = `${lease.key}/${lease.subtaskId}`;
+    const live = this.#live.get(id);
     if (!live || live.epoch !== lease.epoch || live.agentId !== lease.agentId) return no('stale-lease');
-    const run = state.runs[lease.key];
-    let reason = this.#stopped() ? 'emergency-stop' : state.revoked.includes(lease.agentId) ? 'agent-revoked' : live.stop.signal.aborted ? 'halted' : run ? this.#unauthorized(run) : 'unknown-subtask';
-    if (!reason) {
-      // A renewal by one millisecond is the product's only question that checks holder, epoch, expiry and clock together.
-      const r = this.#store(state).renew(lease.key, lease.subtaskId, lease.agentId, this.#o.clock.now(), 1, lease.epoch);
-      if (r.granted) return { granted: true };
-      reason = r.reason ?? 'refused';
+    let reason: string | null;
+    try {
+      reason = this.#state.locked((state) => this.#check(state, lease, live.stop.signal));
+    } catch (error) {
+      // Somebody else is at work, or crashed. Nothing is known, so nothing is allowed, and nothing is thrown away.
+      if (error instanceof Refusal && error.code === 'supervisor-busy') return no(error.code);
+      throw error;
     }
+    if (reason === null) return { granted: true };
     this.halt(lease, reason);
     return no(reason);
+  }
+
+  #check(state: State, lease: Lease, signal: AbortSignal): string | null {
+    const run = runOf(state, lease.key);
+    const reason = this.#stopped() ? 'emergency-stop' : state.revoked.includes(lease.agentId) ? 'agent-revoked' : signal.aborted ? 'halted' : !run ? 'unknown-subtask' : this.#overtime(state, `${lease.key}/${lease.subtaskId}`, run) ? 'budget-spent' : this.#unauthorized(run);
+    if (reason) return reason;
+    // A renewal by one millisecond is the product's only question that checks holder, epoch, expiry and clock together.
+    const r = this.#store(state).renew(lease.key, lease.subtaskId, lease.agentId, this.#o.clock.now(), 1, lease.epoch);
+    return r.granted ? null : r.reason ?? 'refused';
+  }
+
+  /** What a lease was given for, from the registered plan. */
+  assignment(lease: Lease): Answer<{ scope: Scope; planDigest: string; baseSha: string; branch: string; paths: readonly string[] }> {
+    const ok = this.fence(lease);
+    if (!ok.granted) return ok;
+    const { run, subtask } = permitted(this.#state.read(), lease, 'propose_patch');
+    return { granted: true, scope: run.scope, planDigest: run.qualification.planDigest, baseSha: run.plan.baseSha, branch: subtask.branch, paths: subtask.paths };
+  }
+
+  /**
+   * Checks every lease this supervisor gave out and halts the ones that fail.
+   * An expiry or a revocation made elsewhere is otherwise only noticed at the
+   * next use, so whoever embeds this calls it on a timer.
+   */
+  sweep(): readonly { readonly lease: Lease; readonly reason: string }[] {
+    return [...this.#live.values()].flatMap(({ lease }) => {
+      const a = this.fence(lease);
+      return a.granted || a.reason === 'supervisor-busy' ? [] : [{ lease, reason: a.reason }];
+    });
   }
 
   renew(lease: Lease, ttlMs: number): Answer<{ lease: Lease }> {
     const ok = this.fence(lease);
     if (!ok.granted) return ok;
-    const r = this.#store(this.#state.read()).renew(lease.key, lease.subtaskId, lease.agentId, this.#o.clock.now(), ttlMs, lease.epoch);
+    const r = this.#state.locked((state) => this.#store(state).renew(lease.key, lease.subtaskId, lease.agentId, this.#o.clock.now(), ttlMs, lease.epoch));
     return r.granted ? { granted: true, lease: Object.freeze({ ...lease, expiresAt: r.expiresAt! }) } : no(r.reason ?? 'refused');
   }
 
@@ -252,36 +316,39 @@ export class Supervisor {
     live.stop.abort(reason);
     this.#state.update((state) => {
       this.#store(state).release(lease.key, lease.subtaskId, lease.agentId, lease.epoch);
-      this.#discard(state, id);
+      // Another supervisor may have given the subtask to somebody else since. Their worktree stays.
+      this.#discard(state, id, lease.epoch);
     });
     this.#live.delete(id);
   }
 
-  /** Takes an agent off the team for good, and halts whatever it holds. */
+  /**
+   * Takes an agent off the team for good. Its work here is aborted first, even
+   * if the record cannot be written, and all its worktrees go. Work it does
+   * under another supervisor is refused there at the next use or `sweep`.
+   */
   revoke(agentId: string): void {
-    this.#state.update((state) => { if (!state.revoked.includes(agentId)) state.revoked.push(agentId); });
-    for (const [id, live] of [...this.#live]) {
-      if (live.agentId !== agentId) continue;
-      live.stop.abort('agent-revoked');
-      this.#state.update((state) => this.#discard(state, id));
-      this.#live.delete(id);
-    }
+    const mine = [...this.#live].filter(([, live]) => live.agentId === agentId);
+    for (const [, live] of mine) live.stop.abort('agent-revoked');
+    this.#state.update((state) => {
+      if (!state.revoked.includes(agentId)) state.revoked.push(agentId);
+      for (const [id, w] of Object.entries(state.worktrees)) if (w.agentId === agentId) this.#discard(state, id);
+    });
+    for (const [id] of mine) this.#live.delete(id);
   }
 
   /**
    * One tool use: granted only inside the function, the role's own bounds, the
    * subtask's paths and the budget its scores were earned under.
    */
-  use(lease: Lease, tool: Tool, what: { readonly paths?: readonly string[]; readonly command?: string; readonly outputTokens?: number } = {}): Answer {
+  use(lease: Lease, tool: Tool, what: { readonly paths?: readonly string[]; readonly command?: string; readonly outputTokens?: number } = {}): Answer<{ maxSeconds: number }> {
     const ok = this.fence(lease);
     if (!ok.granted) return ok;
     return this.#state.update((state) => {
-      const run = state.runs[lease.key]!;
-      const a = run.qualification.assignments.find((x) => x.subtaskId === lease.subtaskId)!;
-      const subtask = run.plan.subtasks.find((s) => s.id === lease.subtaskId)!;
-      const bounds = run.roles.find((r) => r.id === a.roleId)?.tools[tool];
-      if (!a.tools.includes(tool) || !bounds || !subtask.actions.includes(tool)) return no('tool-not-permitted');
+      const { run, subtask, bounds } = permitted(state, lease, tool);
+      if (!bounds) return no('tool-not-permitted');
       const paths = what.paths ?? [];
+      if (!paths.every(safePath)) return no('unsafe-path');
       if (tool === 'run_tests' && !bounds.commands?.includes(what.command ?? '')) return no('command-not-permitted');
       if (tool === 'propose_patch' && (!paths.length || paths.length > (bounds.maxFiles ?? 0) || !paths.every((p) => subtask.paths.includes(p) && bounds.paths?.some((g) => this.#o.api.globMatcher(g)(p))))) return no('path-not-owned');
       const used = state.used[`${lease.key}/${lease.subtaskId}`]!;
@@ -291,8 +358,16 @@ export class Supervisor {
       if (used.toolCalls + 1 > budget.maxToolCalls || used.outputTokens + tokens > budget.maxOutputTokens || this.#o.clock.now() - used.startedAt > budget.maxWallMs) return no('budget-spent');
       used.toolCalls += 1;
       used.outputTokens += tokens;
-      return { granted: true as const };
+      return { granted: true as const, maxSeconds: bounds.maxSeconds };
     });
+  }
+
+  /** What a lease may read: frozen files at the base commit of its plan, and nobody's worktree. Counts as one tool call. */
+  read(lease: Lease, repository: string, paths: readonly string[]): Answer<{ projection: Projection }> {
+    const ok = this.use(lease, 'read_repo', { paths });
+    if (!ok.granted) return ok;
+    const run = runOf(this.#state.read(), lease.key);
+    return run ? { granted: true, projection: project(repository, run.plan.baseSha, paths) } : no('unknown-subtask');
   }
 
   /**
@@ -309,11 +384,13 @@ export class Supervisor {
       if (!(error instanceof Refusal)) throw error;
       product = error.code !== 'PRODUCT_COMMIT_MISSING';
     }
-    if (product) return no('repository-not-permitted');
+    // Git runs here with the repository's own settings, so they may not name a program.
+    if (product || !plainRepository(repository)) return no('repository-not-permitted');
     const id = `${lease.key}/${lease.subtaskId}`;
     return this.#state.update((state) => {
+      const { run, bounds } = permitted(state, lease, 'propose_patch');
+      if (!bounds) return no('tool-not-permitted');
       if (state.worktrees[id]) return no('worktree-held');
-      const run = state.runs[lease.key]!;
       let tree: Worktree;
       try {
         tree = this.#store(state).allocateWorktree(lease.key, lease.subtaskId, lease.agentId, lease.epoch, this.#o.clock.now(), repository);
@@ -321,15 +398,15 @@ export class Supervisor {
         return no('worktree-refused');
       }
       const { branch } = run.plan.subtasks.find((s) => s.id === lease.subtaskId)!;
-      state.worktrees[id] = { dir: realpathSync(tree.dir), repository: realpathSync(repository), branch, baseSha: run.plan.baseSha, epoch: lease.epoch };
+      state.worktrees[id] = { dir: realpathSync(tree.dir), repository: realpathSync(repository), branch, baseSha: run.plan.baseSha, epoch: lease.epoch, agentId: lease.agentId };
       return { granted: true as const, dir: state.worktrees[id].dir };
-    });
+    }, (_, state) => this.#discard(state, id));
   }
 
-  /** Removes a recorded worktree. Its branch goes too, unless somebody committed to it. */
-  #discard(state: State, id: string): void {
+  /** Removes a recorded worktree, of one epoch only if one is given. Its branch goes too, unless somebody committed to it. */
+  #discard(state: State, id: string, epoch?: number): void {
     const w = state.worktrees[id];
-    if (!w) return;
+    if (!w || (epoch !== undefined && w.epoch !== epoch)) return;
     if (dirname(w.dir) !== realpathSync(tmpdir()) || !WORKTREE.test(basename(w.dir))) throw new Refusal('invalid-supervisor-state', 'a recorded worktree is not a temporary directory');
     rmSync(w.dir, { recursive: true, force: true });
     try {
@@ -352,9 +429,13 @@ export class Supervisor {
     const patchText = d.patch.toString('utf8');
     if (!Buffer.from(patchText).equals(d.patch)) return null; // the product hashes text; other bytes would not survive that
     const listed = api.patchFiles(d.repository, d.patch);
-    if (listed.error || listed.special || !listed.files?.length) return null;
+    if (listed.error || listed.special) return null;
+    // The paths come from the trees before and after, because a header can leave one out. The branch head has to be this result.
+    const effect = patchEffect(d.repository, run.plan.baseSha, d.patch);
+    if (!effect || !HEX40.test(d.headSha) || git(d.repository, ['rev-parse', '--verify', '--quiet', `${d.headSha}^{tree}`]).stdout.toString('utf8').trim() !== effect.tree) return null;
+    if (git(d.repository, ['merge-base', '--is-ancestor', run.plan.baseSha, d.headSha]).status !== 0) return null;
     const verdict = api.acceptDeliverable({ decision, patchText, reviews: d.reviews, challenges: d.challenges, authorIdentity: d.author });
-    return { accepted: verdict.accepted, patchDigest: sha256(d.patch), baseSha: run.plan.baseSha, branch: d.branch, headSha: d.headSha, authorIdentity: d.author, leaseEpoch: d.leaseEpoch, changedPaths: listed.files };
+    return { accepted: verdict.accepted, patchDigest: sha256(d.patch), baseSha: run.plan.baseSha, branch: d.branch, headSha: d.headSha, authorIdentity: d.author, leaseEpoch: d.leaseEpoch, changedPaths: effect.changed };
   }
 
   /** Hands in a finished patch. Accepted only with the independent reviews and challenge the plan requires. */
@@ -362,24 +443,34 @@ export class Supervisor {
     const ok = this.fence(lease);
     if (!ok.granted) return { accepted: false, reasons: [{ code: ok.reason, detail: 'the lease does not hold' }] };
     if (!HEX40.test(headSha)) return { accepted: false, reasons: [{ code: 'head-sha', detail: 'headSha' }] };
-    const state = this.#state.read();
-    const run = state.runs[lease.key]!;
-    const { branch } = run.plan.subtasks.find((s) => s.id === lease.subtaskId)!;
-    const r = this.#store(state).complete(lease.key, lease.agentId, { schema: this.#o.api.HANDOFF_SCHEMA, runId: run.scope.runId, subtaskId: lease.subtaskId, agentId: lease.agentId, leaseEpoch: lease.epoch, branch, headSha, patchDigest }, this.#o.clock.now());
-    if (r.accepted) {
-      const id = `${lease.key}/${lease.subtaskId}`;
-      this.#live.get(id)?.stop.abort('completed');
-      this.#live.delete(id);
-      this.#state.update((s) => this.#discard(s, id));
-    }
-    return { accepted: r.accepted, reasons: r.reasons };
+    return this.#state.update((state) => {
+      const { run, subtask, bounds } = permitted(state, lease, 'propose_patch');
+      if (!bounds) return { accepted: false, reasons: [{ code: 'tool-not-permitted', detail: 'propose_patch' }] };
+      const { branch } = subtask;
+      const r = this.#store(state).complete(lease.key, lease.agentId, { schema: this.#o.api.HANDOFF_SCHEMA, runId: run.scope.runId, subtaskId: lease.subtaskId, agentId: lease.agentId, leaseEpoch: lease.epoch, branch, headSha, patchDigest }, this.#o.clock.now());
+      if (r.accepted) {
+        const id = `${lease.key}/${lease.subtaskId}`;
+        this.#live.get(id)?.stop.abort('completed');
+        this.#live.delete(id);
+        this.#discard(state, id);
+      }
+      return { accepted: r.accepted, reasons: r.reasons };
+    });
   }
 
-  /** Asks the product's broker about one external action. A grant uses up its approval, and sends nothing. */
-  external(lease: Lease, request: ExternalRequest, approvals: readonly HumanApproval[]): BrokerAnswer {
+  /**
+   * Asks the product's broker about one external action. A grant uses up its
+   * approval, and sends nothing. A rehearsal can only ask for a simulation:
+   * its scores are synthetic and qualify nobody for the real thing.
+   */
+  external(lease: Lease, request: ExternalRequest, approvals: readonly HumanApproval[], how: { readonly simulated: boolean } = { simulated: false }): BrokerAnswer & { readonly simulated: boolean } {
+    const { simulated } = how;
     const ok = this.fence(lease);
-    if (!ok.granted) return { granted: false, reason: ok.reason };
-    return this.#store(this.#state.read()).external(lease.key, lease.agentId, request, approvals, this.#o.clock.now());
+    if (!ok.granted) return { granted: false, reason: ok.reason, simulated };
+    return this.#state.locked((state) => {
+      if (!simulated && runOf(state, lease.key)?.qualification.mode !== 'live') return { granted: false, reason: 'rehearsal-only', simulated };
+      return { ...this.#store(state).external(lease.key, lease.agentId, request, approvals, this.#o.clock.now()), simulated };
+    });
   }
 
   /** Reopens a subtask after an edit, with everything that was built on it. Their leases end. */
@@ -394,8 +485,9 @@ export class Supervisor {
   /** Closes a run. A changed plan is a new run with a new run ID, and starts without leases or approvals. */
   retire(key: string): boolean {
     return this.#state.update((state) => {
-      const run = state.runs[key];
-      if (!run) return false;
+      const run = runOf(state, key);
+      // After a crash the product may know a run that this record does not.
+      if (!run) return this.#store(state).retire(key);
       for (const s of run.plan.subtasks) {
         this.#end(state, `${key}/${s.id}`, 'retired');
         delete state.used[`${key}/${s.id}`];
@@ -410,4 +502,16 @@ export class Supervisor {
     this.#live.delete(id);
     this.#discard(state, id);
   }
+}
+
+const runOf = (state: State, key: string): Run | undefined => (Object.hasOwn(state.runs, key) ? state.runs[key] : undefined);
+
+/** A tool's bounds, if the function, the role and the subtask all allow it. */
+function permitted(state: State, lease: Lease, tool: Tool) {
+  const run = runOf(state, lease.key);
+  const a = run?.qualification.assignments.find((x) => x.subtaskId === lease.subtaskId);
+  const subtask = run?.plan.subtasks.find((s) => s.id === lease.subtaskId);
+  if (!run || !a || !subtask) throw new Refusal('invalid-supervisor-state', 'a leased subtask is not in its run');
+  const bounds = a.tools.includes(tool) && subtask.actions.includes(tool) ? run.roles.find((r) => r.id === a.roleId)?.tools[tool] : undefined;
+  return { run, subtask, bounds };
 }

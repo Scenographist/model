@@ -2,7 +2,7 @@ import type { EvidenceBundle } from '../../src/ci/index.ts';
 import type { EngineeringReceipt } from '../../src/execution/index.ts';
 import { RECEIPT_SCHEMA } from '../../src/execution/index.ts';
 import { recordDigest, sha256 } from '../../src/policy/index.ts';
-import type { PacketInput, SpecialistReview } from '../../src/review/index.ts';
+import type { PacketInput, SpecialistReview, TrustedRecords } from '../../src/review/index.ts';
 
 export const BASE = 'b'.repeat(40);
 export const SRC = 'shared/lens/units.mjs';
@@ -24,16 +24,20 @@ export function receiptFor(patch: string, over: object = {}, files: readonly str
   const replay = (by: string) => ({ by, baseline: run('regression', ['zero'], ['one foot']), repaired: run('regression', ['one foot', 'zero'], []), before: [run('other', ['centimetres'], [])], after: [run('other', ['centimetres'], [])] });
   return seal({
     schema: RECEIPT_SCHEMA, evidence: 'synthetic', outcome: 'verified', reason: null, taskId: 'units-1', baseSha: BASE, profileDigest: sha256('p'), testPatchDigest: sha256('t'), fixPatchDigest: sha256('f'), patchDigest: sha256(patch), patchFiles: files,
-    resultTree: id('c'), writer: WRITER, replays: [replay('runner-1'), replay('verifier-1')], sealed: { schema: 's', outcome: 'pass', startSha: BASE, patchDigest: sha256(patch), resultTree: id('c'), producedBy: WRITER, verifiedBy: 'verifier-1' },
+    resultTree: id('c'), writer: WRITER, replays: [replay('runner-1'), replay('verifier-1')], sealedFailedBefore: true, sealed: { schema: 's', outcome: 'pass', startSha: BASE, patchDigest: sha256(patch), resultTree: id('c'), producedBy: WRITER, verifiedBy: 'verifier-1' },
     isolation: { qualified: true, problems: [], observed: null }, ...over,
   }) as unknown as EngineeringReceipt;
 }
 export const ciFor = (over: object = {}, testedSha = BASE): EvidenceBundle => seal({ identity: { testedSha }, conclusion: 'synthetic', superseded: false, ...over }) as unknown as EvidenceBundle;
 
+export const ROLES: Readonly<Record<string, string>> = { [WRITER]: 'geometry', 'agent-cad-1': 'cad', 'agent-security-1': 'security', 'runner-1': 'cad' };
+/** A control plane that made every record itself. */
+export const TRUST: TrustedRecords = { receipt: () => true, ci: () => true, review: () => true, roleOf: (who) => ROLES[who] };
+
 export function packetInput(patch = PATCH, over: Partial<PacketInput> = {}, files: readonly string[] = [SRC, TEST]): PacketInput {
   const receipt = over.receipt ?? receiptFor(patch, {}, files);
   return {
-    issue: { repository: REPO, number: 19, title: 'Feet are wrong', bodyDigest: sha256('body') }, title: 'Correct the length of a foot', scope: [SRC, TEST], componentOf: (p) => (p.startsWith('shared/lens/') ? 'geometry' : null), requiredRoles: ['cad'],
+    trusted: TRUST, issue: { repository: REPO, number: 19, title: 'Feet are wrong', bodyDigest: sha256('body') }, title: 'Correct the length of a foot', scope: [SRC, TEST], componentOf: (p) => (p.startsWith('shared/lens/') ? 'geometry' : null), requiredRoles: ['cad'],
     receipt, patch: Buffer.from(patch), baseCi: ciFor(), reviews: [reviewOf(receipt, patch)], findings: [], risks: ['Only lengths were checked.'], ...over,
   };
 }

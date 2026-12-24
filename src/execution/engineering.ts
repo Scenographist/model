@@ -34,6 +34,8 @@ export interface Submission {
 export interface ExecutionAuthority {
   /** Digests of the profiles a person fixed, for each task. */
   readonly profileOf: (taskId: string) => string | undefined;
+  /** The commit a person fixed for each task. It holds the judging scripts, so a writer may not choose it. */
+  readonly baseOf: (taskId: string) => string | undefined;
   readonly runner: string;
   readonly verifier: string;
   /** Digest of the sealed command's correct output. Never put into a receipt. */
@@ -63,6 +65,8 @@ export interface EngineeringReceipt {
   readonly resultTree: string | null;
   readonly writer: string;
   readonly replays: readonly Replay[];
+  /** Whether the sealed check gave a wrong answer without the fix. A check that was right all along proves no repair. */
+  readonly sealedFailedBefore: boolean | null;
   readonly sealed: Omit<SealedReceipt, 'oracleDigest'> | null;
   readonly isolation: IsolationReport;
   readonly digest: string;
@@ -97,6 +101,7 @@ export class Engineering {
   readonly #jobs: JobRunner;
   readonly #authority: ExecutionAuthority;
   readonly #seen = new Set<string>();
+  readonly #issued = new Set<string>();
 
   constructor(jobs: JobRunner, authority: ExecutionAuthority) {
     if (![authority.runner, authority.verifier].every((i) => IDENTITY.test(i)) || authority.runner === authority.verifier) throw new Refusal('identities-not-separate', 'runner and verifier must differ');
@@ -106,25 +111,29 @@ export class Engineering {
 
   async submit(input: Submission): Promise<{ readonly receipt: EngineeringReceipt; readonly patch: Buffer | null }> {
     const { profile, digest: profileDigest } = defineProfile(input.profile);
-    const { runner, verifier, profileOf, oracleOf } = this.#authority;
+    const { runner, verifier, profileOf, baseOf, oracleOf } = this.#authority;
     const { taskId, baseSha, repository, writer, signal } = input;
     if (!IDENTITY.test(taskId) || !HEX40.test(baseSha)) throw new Refusal('invalid-submission', 'task or base');
     if (![input.testPatch, input.fixPatch].every((p) => Buffer.isBuffer(p) && p.length > 0 && p.length <= MAX_PATCH)) throw new Refusal('invalid-submission', 'patch size');
-    if (!input.expectedFailures.length) throw new Refusal('invalid-submission', 'name the cases the baseline must fail');
+    // The writer's arrays and buffers may change while jobs run, so work on copies.
+    const expected = Array.from(input.expectedFailures).sort();
+    if (!expected.length || !expected.every((x) => typeof x === 'string') || new Set(expected).size !== expected.length) throw new Refusal('invalid-submission', 'name the cases the baseline must fail');
     if (!IDENTITY.test(writer) || writer === runner || writer === verifier) throw new Refusal('identities-not-separate', 'the writer may not run or verify its own patch');
-    // The writer's buffers may change while jobs run, so work on copies.
     const [test, fix] = [Buffer.from(input.testPatch), Buffer.from(input.fixPatch)];
     const [testPatchDigest, fixPatchDigest] = [sha256(test), sha256(fix)];
     let isolation: IsolationReport = { qualified: false, problems: ['not-checked'], observed: null };
-    const known: { patchDigest: string | null; patchFiles: readonly string[]; resultTree: string | null; replays: Replay[]; sealed: EngineeringReceipt['sealed'] } = { patchDigest: null, patchFiles: [], resultTree: null, replays: [], sealed: null };
+    const known: { patchDigest: string | null; patchFiles: readonly string[]; resultTree: string | null; replays: Replay[]; sealedFailedBefore: boolean | null; sealed: EngineeringReceipt['sealed'] } = { patchDigest: null, patchFiles: [], resultTree: null, replays: [], sealedFailedBefore: null, sealed: null };
     let patch: Buffer | null = null;
     const end = (outcome: EngineeringReceipt['outcome'], reason: string | null = null) => {
       const body = { schema: RECEIPT_SCHEMA, evidence: 'synthetic' as const, outcome, reason, taskId, baseSha, profileDigest, testPatchDigest, fixPatchDigest, ...known, writer, isolation };
-      return { receipt: deepFreeze(structuredClone({ ...body, digest: recordDigest(body) })), patch: outcome === 'verified' ? patch : null };
+      const receipt = deepFreeze(structuredClone({ ...body, digest: recordDigest(body) }));
+      if (outcome === 'verified') this.#issued.add(receipt.digest);
+      return { receipt, patch: outcome === 'verified' ? patch : null };
     };
 
     if (this.#stopped()) return end('refused', 'emergency-stop');
     if (profileOf(taskId) !== profileDigest) return end('refused', 'profile-changed');
+    if (baseOf(taskId) !== baseSha) return end('refused', 'base-changed');
     const oracle = oracleOf(taskId);
     if (!oracle || !HEX64.test(oracle)) return end('refused', 'no-sealed-oracle');
     try {
@@ -155,6 +164,10 @@ export class Engineering {
       patch = Buffer.from(whole.patch, 'base64');
       if (sha256(patch) !== whole.digest) throw new Stop('refused', 'patch-digest-mismatch');
       Object.assign(known, { patchDigest: whole.digest, patchFiles: whole.files, resultTree: whole.resultTree });
+      // The same change in other bytes, for example with a line of text in front, is the same submission.
+      const same = recordDigest([taskId, baseSha, profileDigest, whole.resultTree]);
+      if (this.#seen.has(same)) throw new Stop('refused', 'duplicate-submission');
+      this.#seen.add(same);
       // A run on the bare base cannot show a file the test patch creates.
       const added = testFiles.filter((f) => git(repository, ['cat-file', '-e', `${baseSha}:${f}`]).status !== 0);
 
@@ -181,7 +194,6 @@ export class Engineering {
       };
       const first = await replay(runner, [test, fix]);
       known.replays.push(first);
-      const expected = [...input.expectedFailures].sort();
       if (first.baseline.exitCode === 0) throw new Stop('rejected', 'baseline-does-not-fail');
       if (recordDigest(first.baseline.failed) !== recordDigest(expected)) throw new Stop('rejected', 'baseline-fails-otherwise');
       if (first.repaired.exitCode !== 0 || recordDigest([...first.baseline.passed, ...expected].sort()) !== recordDigest(first.repaired.passed)) throw new Stop('rejected', 'regression-not-repaired');
@@ -193,6 +205,9 @@ export class Engineering {
       if (recordDigest({ ...second, by: null }) !== recordDigest({ ...first, by: null })) throw new Stop('rejected', 'not-reproduced');
 
       const c = profile.commands[profile.sealed]!;
+      const without = value<Observed>(await this.#jobs.run({ kind: 'run', ...base, patches: [test.toString('base64')], files: profile.visible, argv: argvOf(c), timeoutMs: c.timeoutMs }, { timeoutMs: c.timeoutMs, memoryMb: c.memoryMb, ...(signal ? { signal } : {}) }));
+      known.sealedFailedBefore = without.exitCode !== 0 || without.outputSha256 !== oracle;
+      if (!known.sealedFailedBefore) throw new Stop('rejected', 'nothing-to-repair');
       const { oracleDigest: _, ...sealed } = value<SealedReceipt>(await this.#jobs.run({
         kind: 'sealed', ...base, patch: whole.patch, expectedDigest: whole.digest, producedBy: writer, verifiedBy: verifier, oracle: { outputSha256: oracle }, command: profile.sealed, files: profile.visible,
         policy: { schema: EXEC_SCHEMA, kind: 'policy', write: [...profile.source, ...profile.tests], deny: [], commands: { [profile.sealed]: { argv: argvOf(c), timeoutMs: c.timeoutMs } }, network: { mode: 'none', require: true } },
@@ -207,6 +222,11 @@ export class Engineering {
       if (error instanceof Stop) return end(error.outcome, error.reason);
       throw error;
     }
+  }
+
+  /** Whether a verified receipt came from here. Its digest alone proves nothing: anybody can compute one. */
+  issued(receiptDigest: string): boolean {
+    return this.#issued.has(receiptDigest);
   }
 
   #stopped(): boolean {

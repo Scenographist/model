@@ -4,6 +4,7 @@ export * from './digest.ts';
 export * from './engine.ts';
 export * from './product-modules.ts';
 export * from './quarantine.ts';
+export * from './repository.ts';
 export * from './rules.ts';
 export * from './strict-runner.ts';
 export * from './untrusted.ts';

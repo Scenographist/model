@@ -62,8 +62,8 @@ export async function shop(o: { files?: Readonly<Record<string, string>>; profil
   const repo = buildSyntheticRepo([{ message: 'synthetic: units', files: { ...FILES, ...o.files } }]);
   process.once('exit', () => repo.dispose());
   const profile = o.profile ?? PROFILE;
-  const s = { stop: false as unknown, profile: defineProfile(profile).digest as string | undefined, oracle: ORACLE as string | undefined };
-  const authority: ExecutionAuthority = { runner: 'runner-1', verifier: 'verifier-1', profileOf: () => s.profile, oracleOf: () => s.oracle, stopped: () => s.stop };
+  const s = { stop: false as unknown, profile: defineProfile(profile).digest as string | undefined, oracle: ORACLE as string | undefined, base: repo.head as string | undefined };
+  const authority: ExecutionAuthority = { runner: 'runner-1', verifier: 'verifier-1', profileOf: () => s.profile, baseOf: () => s.base, oracleOf: () => s.oracle, stopped: () => s.stop };
   const jobs = o.jobs ?? new ProcessJobs(product);
   const engineering = new Engineering(jobs, authority);
   const testPatch = patchFor(repo.dir, repo.head, {}, { [TEST]: REGRESSION });

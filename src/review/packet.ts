@@ -1,7 +1,7 @@
 import type { EvidenceBundle } from '../ci/index.ts';
 import type { EngineeringReceipt } from '../execution/index.ts';
 import { RECEIPT_SCHEMA } from '../execution/index.ts';
-import { closed, deepFreeze, HEX40, HEX64, recordDigest, sha256 } from '../policy/index.ts';
+import { closed, deepFreeze, HEX40, HEX64, recordDigest, safePath, sha256 } from '../policy/index.ts';
 import { plain, privateShapes, requireInert, title } from './text.ts';
 
 export const PACKET_SCHEMA = 'sceno.model.review-packet/v1';
@@ -26,7 +26,20 @@ export interface SpecialistReview {
 }
 export interface Finding { readonly severity: 'high' | 'medium' | 'low'; readonly open: boolean; readonly summary: string }
 
+/** What the control plane knows for itself. A digest inside a record proves only that nobody changed it since it was made. */
+export interface TrustedRecords {
+  /** Whether the engineering service issued a verified receipt with this digest. */
+  readonly receipt: (digest: string) => boolean;
+  /** Whether the CI consumer built the bundle with this digest. */
+  readonly ci: (digest: string) => boolean;
+  /** Whether the review channel took a review with this digest from the reviewer it names. */
+  readonly review: (digest: string) => boolean;
+  /** Role of an identity on the team's roster. */
+  readonly roleOf: (identity: string) => string | undefined;
+}
+
 export interface PacketInput {
+  readonly trusted: TrustedRecords;
   readonly issue: IssueSnapshot;
   readonly title: string;
   /** Exact paths the task allows. */
@@ -76,8 +89,11 @@ export interface ReviewPacket {
   readonly digest: string;
 }
 
-const DEPENDENCY = /(?:^|\/)(?:package(?:-lock)?\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml|requirements[\w.-]*\.txt|pyproject\.toml|Cargo\.(?:toml|lock)|go\.(?:mod|sum))$/;
-const areaOf = (path: string): FileChange['area'] => (DEPENDENCY.test(path) ? 'dependency' : path.startsWith('.github/') ? 'ci' : /(?:^|\/)migrations\//.test(path) ? 'migration' : /(?:\.test\.|\.spec\.|(?:^|\/)tests?\/)/.test(path) ? 'test' : 'source');
+const DEPENDENCY = /(?:^|\/)(?:package(?:-lock)?\.json|npm-shrinkwrap\.json|[\w.-]+\.lockb?|pnpm-(?:lock|workspace)\.yaml|(?:requirements|constraints)[\w.-]*|pyproject\.toml|setup\.(?:py|cfg)|Pipfile|environment\.ya?ml|Cargo\.toml|go\.(?:mod|sum|work)|Gemfile|composer\.json|pom\.xml|build\.gradle(?:\.kts)?|\.npmrc|\.yarnrc(?:\.yml)?|\.gitmodules|(?:[\w.-]+\.)?(?:Dockerfile|Containerfile)(?:\.[\w.-]+)?)$/i;
+/** What builds, checks or deploys. */
+const PIPELINE = /^\.(?:github|gitlab|circleci|husky)\/|(?:^|\/)(?:\.gitlab-ci\.yml|\.gitattributes|Jenkinsfile|azure-pipelines\.yml|(?:docker-)?compose[\w.-]*\.ya?ml|wrangler\.(?:toml|jsonc?))$/i;
+const MIGRATION = /(?:^|\/)(?:migrations?|migrate)\/|\.sql$/i;
+const areaOf = (path: string): FileChange['area'] => (DEPENDENCY.test(path) ? 'dependency' : PIPELINE.test(path) ? 'ci' : MIGRATION.test(path) ? 'migration' : /(?:\.test\.|\.spec\.|(?:^|\/)tests?\/)/.test(path) ? 'test' : 'source');
 const EXPORT = /^export\s+(?:default\s+)?(?:declare\s+)?(?:async\s+)?(?:const|let|var|function\*?|class|interface|type|enum)\s+([A-Za-z_$][\w$]*)/;
 
 /** Reads what a patch does from its own bytes. Null when a part of it is not understood. */
@@ -126,6 +142,24 @@ const intact = (record: { readonly digest: string }): boolean => {
   const { digest, ...body } = record;
   return recordDigest(body) === digest;
 };
+/** Whether a receipt's own runs show what its outcome says. */
+function showsRepair(r: EngineeringReceipt): boolean {
+  const [first, second] = r.replays;
+  if (r.replays.length !== 2 || !first || !second || first.by === second.by || [first.by, second.by].includes(r.writer)) return false;
+  if (recordDigest({ ...first, by: null }) !== recordDigest({ ...second, by: null })) return false;
+  const { baseline, repaired, before, after } = first;
+  const s = r.sealed;
+  return baseline.exitCode !== 0 && baseline.failed.length > 0 && repaired.exitCode === 0 && !repaired.failed.length && [...baseline.failed, ...baseline.passed].every((c) => repaired.passed.includes(c))
+    && before.length > 0 && before.length === after.length && before.every((b, i) => b.exitCode === 0 && after[i]!.exitCode === 0 && b.command === after[i]!.command && b.outputSha256 === after[i]!.outputSha256)
+    && repaired.resultTree === r.resultTree && r.sealedFailedBefore === true
+    && s?.outcome === 'pass' && s.patchDigest === r.patchDigest && s.startSha === r.baseSha && s.resultTree === r.resultTree && s.producedBy === r.writer && s.verifiedBy === second.by;
+}
+
+const IDENTITY = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
+/** Every field in a form that is safe to show. */
+const wellFormed = (v: SpecialistReview): boolean => closed(v, REVIEW_KEYS) && [v.reviewer, v.role].every((x) => typeof x === 'string' && IDENTITY.test(x)) && Number.isFinite(v.minutes) && v.minutes > 0
+  && [v.baseSha, v.patchDigest, v.receiptDigest].every((x) => typeof x === 'string' && /^[0-9a-f]{40,64}$/.test(x)) && (v.verdict === 'approve' || v.verdict === 'reject')
+  && Array.isArray(v.objections) && v.objections.every((o) => typeof o === 'string') && Array.isArray(v.inspectedTests) && v.inspectedTests.every(safePath);
 const REVIEW_KEYS = ['reviewer', 'role', 'baseSha', 'patchDigest', 'receiptDigest', 'sawOriginalFailure', 'inspectedTests', 'verdict', 'objections', 'minutes'];
 
 /**
@@ -133,13 +167,15 @@ const REVIEW_KEYS = ['reviewer', 'role', 'baseSha', 'patchDigest', 'receiptDiges
  * lists what stands in the way. It is ready only when nothing does.
  */
 export function buildPacket(input: PacketInput): ReviewPacket {
-  const { receipt: r, patch, baseCi: ci, reviews, findings, scope } = input;
+  const { receipt: r, patch, baseCi: ci, findings, scope, trusted } = input;
+  const reviews = input.reviews.filter(wellFormed);
   const blockers = new Set<string>();
   const need = (ok: boolean, code: string): void => { if (!ok) blockers.add(code); };
   const patchDigest = sha256(patch);
 
   need(r.schema === RECEIPT_SCHEMA && intact(r), 'receipt-altered');
-  need(r.outcome === 'verified' && r.sealed?.outcome === 'pass' && r.isolation.qualified, 'not-verified');
+  need(trusted.receipt(r.digest) === true, 'receipt-not-issued');
+  need(r.outcome === 'verified' && r.isolation.qualified && showsRepair(r), 'not-verified');
   need(r.patchDigest === patchDigest, 'patch-changed');
   const verifier = r.sealed?.verifiedBy ?? null;
   need(verifier !== null && verifier !== r.writer, 'verifier-not-separate');
@@ -156,10 +192,12 @@ export function buildPacket(input: PacketInput): ReviewPacket {
   need(!of('migration').length, 'migration-needs-a-person');
   need(!of('test').some((f) => f.kind === 'deleted'), 'test-removed');
   need(of('test').some((f) => f.added > 0), 'no-regression-test');
+  need(!of('test').some((f) => f.removed > f.added), 'test-shrunk');
 
   if (!ci) blockers.add('ci-missing');
   else {
     need(intact(ci), 'ci-altered');
+    need(trusted.ci(ci.digest) === true, 'ci-not-issued');
     need(ci.identity.testedSha === r.baseSha, 'ci-for-another-commit');
     need(!ci.superseded, 'ci-stale');
     need(ci.conclusion === 'independently-verified' || ci.conclusion === 'synthetic', `ci-${ci.conclusion}`);
@@ -167,15 +205,16 @@ export function buildPacket(input: PacketInput): ReviewPacket {
 
   const apart = new Set([r.writer, ...r.replays.map((x) => x.by), ...(verifier ? [verifier] : [])]);
   const tests = of('test').map((f) => f.path);
+  need(reviews.length === input.reviews.length, 'invalid-review');
   const approved = new Set<string>();
   const people = new Set<string>();
   for (const v of reviews) {
-    const shaped = closed(v, REVIEW_KEYS) && Number.isFinite(v.minutes) && v.minutes > 0 && Array.isArray(v.objections) && Array.isArray(v.inspectedTests);
-    if (!shaped) { blockers.add('invalid-review'); continue; }
+    if (trusted.roleOf(v.reviewer) !== v.role || trusted.review(recordDigest(v)) !== true) { blockers.add('reviewer-unknown'); continue; }
     if (apart.has(v.reviewer) || people.has(v.reviewer)) { blockers.add('reviewer-not-separate'); continue; }
     people.add(v.reviewer);
     if (v.baseSha !== r.baseSha || v.patchDigest !== patchDigest || v.receiptDigest !== r.digest) { blockers.add('stale-review'); continue; }
-    if (v.verdict !== 'approve') { blockers.add('reviewer-objects'); continue; }
+    // An approval that still objects to something is not one.
+    if (v.verdict !== 'approve' || v.objections.length) { blockers.add('reviewer-objects'); continue; }
     if (v.sawOriginalFailure !== true || !tests.every((t) => v.inspectedTests.includes(t))) { blockers.add('review-incomplete'); continue; }
     approved.add(v.role);
   }
@@ -185,7 +224,7 @@ export function buildPacket(input: PacketInput): ReviewPacket {
   need(/^[\w.-]+\/[\w.-]+$/.test(input.issue.repository) && Number.isSafeInteger(input.issue.number) && input.issue.number > 0 && HEX64.test(input.issue.bodyDigest) && HEX40.test(r.baseSha), 'invalid-issue');
 
   // Free text is kept only in its inert form, and nothing of it is kept when it looks private.
-  const texts = [input.title, input.issue.title, ...input.risks, ...findings.map((f) => f.summary), ...reviews.flatMap((v) => (Array.isArray(v.objections) ? v.objections.map(String) : []))];
+  const texts = [input.title, input.issue.title, ...input.risks, ...findings.map((f) => f.summary), ...reviews.flatMap((v) => [v.reviewer, v.role, ...v.objections, ...v.inspectedTests]), r.writer, r.taskId, input.issue.repository, ...r.replays.flatMap((x) => [...x.baseline.failed, ...x.repaired.passed])];
   const leaks = privateShapes([...texts, patch.toString('utf8')].join('\n'));
   need(!leaks.length, 'private-text');
   const say = (text: string, max?: number): string => (leaks.length ? '[withheld]' : plain(text, max));
@@ -195,20 +234,21 @@ export function buildPacket(input: PacketInput): ReviewPacket {
   const last = r.replays.at(-1);
   const { digest: _, ...body } = {
     digest: '', schema: PACKET_SCHEMA, state: blockers.size ? 'blocked' as const : 'ready-for-owner' as const, blockers: [...blockers].sort(), evidence: 'synthetic' as const, authorizesAction: false as const,
-    issue: { ...input.issue, title: say(input.issue.title, 200) }, title: heading, baseSha: r.baseSha, patchDigest, resultTree: r.resultTree, receiptDigest: r.digest,
-    ciDigest: ci?.digest ?? null, ciConclusion: ci?.conclusion ?? 'missing' as const, writer: r.writer, verifier, files, components: [...new Set(components.filter((c) => c !== null))].sort(),
+    issue: { ...input.issue, repository: leaks.length ? '[withheld]' : input.issue.repository, title: say(input.issue.title, 200) }, title: heading, baseSha: r.baseSha, patchDigest, resultTree: r.resultTree, receiptDigest: r.digest,
+    ciDigest: ci?.digest ?? null, ciConclusion: ci?.conclusion ?? 'missing' as const, writer: leaks.length ? '[withheld]' : r.writer, verifier, files, components: [...new Set(components.filter((c) => c !== null))].sort(),
     exports: { added: read?.added ?? [], removed: read?.removed ?? [] }, dependencyChanges: of('dependency').map((f) => f.path), migrations: of('migration').map((f) => f.path),
-    tests: { files: tests, failedBefore: last?.baseline.failed ?? [], passAfter: last?.repaired.passed ?? [], unaffected: last?.after.map((x) => x.command) ?? [] },
+    tests: { files: tests, failedBefore: leaks.length ? [] : last?.baseline.failed ?? [], passAfter: leaks.length ? [] : last?.repaired.passed ?? [], unaffected: last?.after.map((x) => x.command) ?? [] },
     findings: findings.map((f) => ({ severity: f.severity, open: f.open, summary: say(f.summary) })),
-    reviews: reviews.filter((v) => closed(v, REVIEW_KEYS) && Array.isArray(v.objections)).map((v) => ({ ...v, objections: v.objections.map((o) => say(String(o))) })),
-    reviewMinutes: reviews.reduce((n, v) => n + (Number.isFinite(v.minutes) ? v.minutes : 0), 0), risks: input.risks.map((x) => say(x)),
+    reviews: reviews.map((v) => ({ ...v, inspectedTests: leaks.length ? [] : v.inspectedTests, reviewer: leaks.length ? '[withheld]' : v.reviewer, objections: v.objections.map((o) => say(o)) })),
+    reviewMinutes: reviews.reduce((n, v) => n + v.minutes, 0), risks: input.risks.map((x) => say(x)),
     rollback: `Revert the single commit that carries patch ${patchDigest}. The base is ${r.baseSha}. No data migration or dependency change is part of it.`,
   };
   return deepFreeze(structuredClone({ ...body, digest: recordDigest(body) }));
 }
 
 const list = (items: readonly string[], none: string): string => (items.length ? items.map((i) => `- ${i}`).join('\n') : none);
-const code = (s: string): string => `\`${s.replace(/`/g, '')}\``;
+/** One code span. Anything that could end it, a line break included, is dropped. */
+const code = (s: string): string => `\`${s.replace(/[^\w .:/@+$()[\]-]/g, '')}\``;
 
 /** The draft body. A blocked packet renders too, with its blockers first, so that it cannot be mistaken for a ready one. */
 export function render(p: ReviewPacket): string {

@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, rmdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { Supervisor } from '../../src/orchestration/index.ts';
 import type { Answer, Delivery, Lease } from '../../src/orchestration/index.ts';
 import { sha256 } from '../../src/policy/index.ts';
@@ -16,6 +18,13 @@ const claim = (b: Bench, key: string, id = 'doorway-2', who = GEO, ttl = 10 * MI
   assert.ok(a.granted, reason(a));
   return a.lease;
 };
+const WHO = Object.fromEntries(['AUTHOR', 'COMMITTER'].flatMap((r) => [[`GIT_${r}_NAME`, 'x'], [`GIT_${r}_EMAIL`, 'x@example.invalid']]));
+/** The files of a worktree as one commit on the base, without moving a branch. */
+const commitOf = (b: Bench, dir: string): string => {
+  git(dir, ['add', '-A']);
+  const tree = git(dir, ['write-tree']).stdout.toString().trim();
+  return git(dir, ['commit-tree', tree, '-p', b.repo.head], { input: 'work', env: WHO }).stdout.toString().trim();
+};
 const patchOf = async (b: Bench, dir: string): Promise<Buffer> => (await b.product.load<{ patchOf(d: string, s: string): { bytes: Buffer } }>('scripts/intelligence/controlled-exec.mjs')).patchOf(dir, b.repo.head).bytes;
 
 describe('leases', { skip: SKIP }, () => {
@@ -29,6 +38,79 @@ describe('leases', { skip: SKIP }, () => {
     assert.equal(reason(b.supervisor.claim(key, 'doorway-1', GEO, MINUTE)), 'wrong-role');
     assert.equal(reason(b.supervisor.claim(key, 'doorway-1', 'stranger', MINUTE)), 'unassigned');
     assert.equal(reason(b.supervisor.claim(key, 'doorway-9', GEO, MINUTE)), 'unknown-subtask');
+  });
+
+  it('gives one of two claims from two processes', async () => {
+    const b = await bench();
+    const { key } = b.register();
+    const child = fileURLToPath(new URL('./claim-child.ts', import.meta.url));
+    const start = [GEO, GEO2].map((agent) => {
+      const p = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', child, b.root, key, agent], { stdio: ['pipe', 'pipe', 'inherit'] });
+      let out = '';
+      const ready = new Promise<void>((r) => p.stdout.on('data', (d: Buffer) => { out += d; if (out.startsWith('ready')) r(); }));
+      return { p, ready, done: new Promise<string>((r) => p.on('close', () => r(out.trim().split('\n')[1] ?? ''))) };
+    });
+    await Promise.all(start.map((x) => x.ready));
+    for (const x of start) x.p.stdin.write('go');
+    assert.deepEqual((await Promise.all(start.map((x) => x.done))).sort(), ['granted', 'held']);
+  });
+
+  it('does not let a stale supervisor touch the new holder', async () => {
+    for (const act of ['fence', 'halt', 'revoke', 'sweep'] as const) {
+      const b = await bench();
+      const { key } = b.register();
+      const old = claim(b, key);
+      assert.ok(b.supervisor.worktree(old, b.repo.dir).granted);
+      b.clock.advance(10 * MINUTE);
+      const other = new Supervisor(b.options);
+      const next = other.claim(key, 'doorway-2', GEO2, 10 * MINUTE);
+      assert.ok(next.granted);
+      const tree = other.worktree(next.lease, b.repo.dir);
+      assert.ok(tree.granted);
+      writeFileSync(join(tree.dir, GEO_FILE), 'work in progress');
+      if (act === 'revoke') b.supervisor.revoke(GEO);
+      else if (act === 'sweep') assert.deepEqual(b.supervisor.sweep().map((x) => x.lease), [old]);
+      else b.supervisor[act](old);
+      assert.equal(readFileSync(join(tree.dir, GEO_FILE), 'utf8'), 'work in progress', act);
+      assert.equal(reason(other.fence(next.lease)), 'granted');
+    }
+  });
+
+  it('reaches work under another supervisor', async () => {
+    const b = await bench();
+    const { key } = b.register();
+    const lease = claim(b, key);
+    const tree = b.supervisor.worktree(lease, b.repo.dir);
+    assert.ok(tree.granted);
+    new Supervisor(b.options).revoke(GEO);
+    assert.equal(existsSync(tree.dir), false, 'the worktree goes at once');
+    assert.deepEqual(b.supervisor.sweep(), [{ lease, reason: 'agent-revoked' }]);
+    assert.equal(lease.signal.aborted, true);
+    assert.deepEqual(b.supervisor.sweep(), []);
+  });
+
+  it('allows nothing under a leftover lock, and still aborts a revoked agent', async () => {
+    const b = await bench();
+    const { key, qualification } = b.register();
+    const lease = claim(b, key);
+    const lock = join(b.root, 'supervisor.lock');
+    mkdirSync(lock);
+    assert.equal(reason(b.supervisor.fence(lease)), 'supervisor-busy');
+    assert.equal(reason(b.supervisor.renew(lease, MINUTE)), 'supervisor-busy');
+    assert.deepEqual(b.supervisor.complete(lease, 'a'.repeat(64), 'a'.repeat(40)).reasons.map((r) => r.code), ['supervisor-busy']);
+    assert.equal(b.supervisor.external(lease, { ...b.scope, agentId: GEO, action: 'push', subtaskId: 'doorway-2', target: 'x', planDigest: qualification.planDigest, leaseEpoch: 1, payloadDigest: sha256('x') }, []).reason, 'supervisor-busy');
+    assert.throws(() => b.supervisor.claim(key, 'doorway-1', AUDIO, MINUTE), { code: 'supervisor-busy' });
+    assert.equal(lease.signal.aborted, false, 'a busy moment is not a reason to throw work away');
+    assert.throws(() => b.supervisor.revoke(GEO), { code: 'supervisor-busy' });
+    assert.equal(lease.signal.aborted, true);
+    rmdirSync(lock);
+    assert.equal(reason(b.supervisor.fence(lease)), 'halted');
+  });
+
+  it('refuses names that every object has', async () => {
+    const b = await bench();
+    assert.equal(reason(b.supervisor.claim('constructor', 'x', GEO, MINUTE)), 'unknown-subtask');
+    assert.equal(b.supervisor.retire('constructor'), false);
   });
 
   it('fences an expired lease when somebody else takes over', async () => {
@@ -98,6 +180,35 @@ describe('leases', { skip: SKIP }, () => {
 });
 
 describe('worktrees and tools', { skip: SKIP }, () => {
+  it('gives a subtask that only reads no worktree and no hand-in, but frozen files', async () => {
+    const b = await bench();
+    const plan = { ...b.plan, subtasks: b.plan.subtasks.map((s) => ({ ...s, actions: ['read_repo'] })) };
+    const { key } = b.register({ plan });
+    const lease = claim(b, key);
+    assert.equal(reason(b.supervisor.worktree(lease, b.repo.dir)), 'tool-not-permitted');
+    assert.deepEqual(b.supervisor.complete(lease, 'a'.repeat(64), 'a'.repeat(40)).reasons.map((r) => r.code), ['tool-not-permitted']);
+    const seen = b.supervisor.read(lease, b.repo.dir, [GEO_FILE]);
+    assert.ok(seen.granted);
+    assert.deepEqual([seen.projection.baseSha, seen.projection.files[0]?.text], [b.repo.head, 'export const metre = 1;\n']);
+    assert.equal(reason(b.supervisor.read(lease, b.repo.dir, ['../../etc/shadow'])), 'unsafe-path');
+    b.supervisor.halt(lease);
+    assert.equal(reason(b.supervisor.read(lease, b.repo.dir, [GEO_FILE])), 'stale-lease');
+  });
+
+  it('refuses a repository whose settings or hooks could run a program', async () => {
+    const b = await bench();
+    const { key } = b.register();
+    const lease = claim(b, key);
+    const mark = join(b.root, 'ran');
+    git(b.repo.dir, ['config', 'filter.z.smudge', `sh -c 'touch ${mark}; cat'`]);
+    assert.equal(reason(b.supervisor.worktree(lease, b.repo.dir)), 'repository-not-permitted');
+    git(b.repo.dir, ['config', '--remove-section', 'filter.z']);
+    mkdirSync(join(b.repo.dir, '.git/hooks'), { recursive: true });
+    writeFileSync(join(b.repo.dir, '.git/hooks/post-checkout'), '#!/bin/sh\n', { mode: 0o755 });
+    assert.equal(reason(b.supervisor.worktree(lease, b.repo.dir)), 'repository-not-permitted');
+    assert.equal(existsSync(mark), false);
+  });
+
   it('has one writer in one worktree, and none in the product', async () => {
     const b = await bench();
     const { key } = b.register();
@@ -126,8 +237,7 @@ describe('worktrees and tools', { skip: SKIP }, () => {
     const lease = claim(b, key);
     assert.ok(b.supervisor.worktree(lease, b.repo.dir).granted);
     const { branch } = b.plan.subtasks[1]!;
-    const env = Object.fromEntries(['AUTHOR', 'COMMITTER'].flatMap((r) => [[`GIT_${r}_NAME`, 'x'], [`GIT_${r}_EMAIL`, 'x@example.invalid']]));
-    const commit = git(b.repo.dir, ['commit-tree', `${b.repo.head}^{tree}`, '-p', b.repo.head], { input: 'work', env }).stdout.toString().trim();
+    const commit = git(b.repo.dir, ['commit-tree', `${b.repo.head}^{tree}`, '-p', b.repo.head], { input: 'work', env: WHO }).stdout.toString().trim();
     git(b.repo.dir, ['update-ref', `refs/heads/${branch}`, commit]);
     b.supervisor.halt(lease);
     assert.equal(git(b.repo.dir, ['rev-parse', `refs/heads/${branch}`]).stdout.toString().trim(), commit);
@@ -159,7 +269,9 @@ describe('worktrees and tools', { skip: SKIP }, () => {
     const { key } = b.register();
     const lease = claim(b, key, 'doorway-2', GEO, 60 * MINUTE);
     b.clock.advance(b.budget.maxWallMs + 1);
-    assert.equal(reason(b.supervisor.use(lease, 'read_repo')), 'budget-spent');
+    assert.deepEqual(b.supervisor.complete(lease, 'a'.repeat(64), 'a'.repeat(40)).reasons.map((r) => r.code), ['budget-spent']);
+    assert.equal(lease.signal.aborted, true);
+    assert.equal(reason(b.supervisor.claim(key, 'doorway-2', GEO2, MINUTE)), 'budget-spent', 'a takeover gets no new time');
   });
 });
 
@@ -173,13 +285,14 @@ describe('hand-in', { skip: SKIP }, () => {
     assert.ok(tree.granted);
     writeFileSync(join(tree.dir, GEO_FILE), 'export const metre = 1000;\n');
     const patch = await patchOf(b, tree.dir);
+    const headSha = commitOf(b, tree.dir);
     const delivery: Delivery = {
-      repository: b.repo.dir, patch, author: GEO, leaseEpoch: lease.epoch, branch: plan.subtasks[1]!.branch, headSha: 'e'.repeat(40),
+      repository: b.repo.dir, patch, author: GEO, leaseEpoch: lease.epoch, branch: plan.subtasks[1]!.branch, headSha,
       reviews: [b.review('cad', CAD, GEO, patch, 'doorway-2')], challenges: [b.challenge('physics', 'agent-physics-1', patch)],
     };
-    const hand = (over: Partial<Delivery> = {}, digest = sha256(patch)) => {
+    const hand = (over: Partial<Delivery> = {}, digest = sha256(patch), head = headSha) => {
       b.s.deliveries.set('doorway-2', { ...delivery, ...over });
-      return b.supervisor.complete(lease, digest, delivery.headSha);
+      return b.supervisor.complete(lease, digest, head);
     };
     return { b, key, lease, tree, patch, delivery, hand };
   };
@@ -203,6 +316,24 @@ describe('hand-in', { skip: SKIP }, () => {
     assert.deepEqual([lease.signal.aborted, existsSync(tree.dir)], [true, false]);
     assert.equal(reason(b.supervisor.claim(key, 'doorway-2', GEO, MINUTE)), 'completed');
     assert.equal(reason(b.supervisor.claim(key, 'doorway-1', AUDIO, MINUTE)), 'granted');
+  });
+
+  it('looks at what a patch does, not at what its headers say', async () => {
+    const { b, tree, hand } = await ready();
+    const deliver = (text: string | Buffer, head: string) => {
+      const patch = Buffer.from(text);
+      return hand({ patch, headSha: head, reviews: [b.review('cad', CAD, GEO, patch, 'doorway-2')], challenges: [b.challenge('physics', 'agent-physics-1', patch)] }, sha256(patch), head).accepted;
+    };
+    // A rename onto the owned file, in both spellings, takes somebody else's file away.
+    git(tree.dir, ['rm', '-q', '-f', AUDIO_FILE]);
+    writeFileSync(join(tree.dir, GEO_FILE), 'export const gain = 1;\n');
+    const head = commitOf(b, tree.dir);
+    for (const [from, to] of [['from', 'to'], ['old', 'new']]) assert.equal(deliver(`diff --git a/${AUDIO_FILE} b/${GEO_FILE}\nsimilarity index 100%\nrename ${from} ${AUDIO_FILE}\nrename ${to} ${GEO_FILE}\n`, head), false);
+    assert.equal(deliver(`diff --git a/${GEO_FILE} b/${GEO_FILE}\n--- a/${GEO_FILE}\n+++ b/${GEO_FILE}\n@@ -1 +1 @@\n-not what is there\n+x\n`, head), false, 'does not apply');
+    const good = await patchOf(b, tree.dir);
+    assert.equal(deliver(good, 'e'.repeat(40)), false, 'no such commit');
+    assert.equal(deliver(good, b.repo.head), false, 'the branch holds something else');
+    assert.equal(hand().accepted, true);
   });
 
   it('does not count a reviewer who was revoked', async () => {
@@ -235,6 +366,20 @@ describe('hand-in', { skip: SKIP }, () => {
 });
 
 describe('state and authority', { skip: SKIP }, () => {
+  it('takes everything back when its record cannot be written', async () => {
+    const b = await bench();
+    const block = join(b.root, 'supervisor.json.next');
+    mkdirSync(block);
+    assert.throws(() => b.register());
+    rmdirSync(block);
+    const { key } = b.register({}, sha256('run-2'));
+    const lease = claim(b, key);
+    mkdirSync(block);
+    assert.throws(() => b.supervisor.worktree(lease, b.repo.dir));
+    rmdirSync(block);
+    assert.equal(reason(b.supervisor.worktree(lease, b.repo.dir)), 'granted');
+  });
+
   it('stops on a missing or damaged record', async () => {
     const b = await bench();
     const { key } = b.register();
@@ -253,11 +398,12 @@ describe('state and authority', { skip: SKIP }, () => {
     const lease = claim(b, key);
     const request = { ...b.scope, agentId: GEO, action: 'open_pr', subtaskId: 'doorway-2', target: b.plan.subtasks[1]!.branch, planDigest: qualification.planDigest, leaseEpoch: lease.epoch, payloadDigest: sha256('body'), draft: true };
     const approval = { schema: b.api.APPROVAL_SCHEMA, approver: HUMAN, requestDigest: b.api.requestDigest(request), expiresAt: b.clock.now() + MINUTE };
-    const ask = (r = request) => b.supervisor.external(lease, r, [approval]).reason;
+    const ask = (r = request) => b.supervisor.external(lease, r, [approval], { simulated: true }).reason;
     assert.equal(ask(), 'untrusted-approval');
     b.s.approved.add(b.api.digest(approval));
     assert.equal(ask({ ...request, action: 'merge' }), 'never-delegated');
     assert.equal(ask({ ...request, payloadDigest: sha256('other') }), 'no-approval');
+    assert.deepEqual(b.supervisor.external(lease, request, [approval]), { granted: false, reason: 'rehearsal-only', simulated: false });
     assert.equal(ask(), 'approved');
     assert.equal(ask(), 'approval-used');
     assert.equal(new Supervisor(b.options).external(lease, request, [approval]).reason, 'stale-lease');

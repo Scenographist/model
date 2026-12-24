@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { sha256 } from '../core/digest.ts';
 import { safePath } from '../policy/engine.ts';
+import { changedPaths, copyCommit, namesTwoPaths } from '../policy/repository.ts';
 import type { StrictRunner } from '../policy/strict-runner.ts';
 import { git } from '../product/git.ts';
 import type { Job, JobResult } from './jobs.ts';
@@ -41,26 +42,33 @@ async function run(job: Job, root: string): Promise<JobResult> {
     return r.refused !== undefined ? { refused: r.refused } : { value: JSON.parse(r.stdout.toString('utf8')) };
   }
   const exec = await load<Exec>('controlled-exec.mjs');
+  // All work happens in a private copy. The submitted repository is only read, and its settings, hooks and filters stay behind.
+  const repository = copyCommit(job.repository, job.baseSha, join(tmp, 'repository'));
   if (job.kind === 'sealed') {
-    const { repository: repo, baseSha: startSha, patch, files: publicFiles, kind: _, ...rest } = job;
-    return { value: exec.verifySealedPatch({ ...rest, repo, startSha, patch: Buffer.from(patch, 'base64'), publicFiles }) };
+    const { repository: _r, baseSha: startSha, patch, files: publicFiles, kind: _, ...rest } = job;
+    return { value: exec.verifySealedPatch({ ...rest, repo: repository, startSha, patch: Buffer.from(patch, 'base64'), publicFiles }) };
   }
-  const tree = exec.worktreeAt(job.repository, job.baseSha);
+  const tree = exec.worktreeAt(repository, job.baseSha);
   try {
-    const listing: string[][] = [];
+    const listing: (readonly string[])[] = [];
+    const treeNow = (): string => git(tree.dir, ['write-tree']).stdout.toString('utf8').trim();
+    let resultTree = treeNow();
     for (const text of job.patches) {
       const bytes = Buffer.from(text, 'base64');
-      // Git lists only the new name of a rename or copy, which would hide the file it takes away.
-      if (/^(?:rename|copy) (?:from|to) /m.test(bytes.toString('latin1'))) return { refused: 'unsafe-patch' };
+      if (namesTwoPaths(bytes)) return { refused: 'unsafe-patch' };
       const listed = exec.patchFiles(tree.dir, bytes);
-      if (listed.error || listed.special || !listed.files?.length || !listed.files.every((f) => safePath(f) && !/(?:^|\/)\.git(?:\/|$)/i.test(f))) return { refused: 'unsafe-patch' };
+      if (listed.error || listed.special || !listed.files?.length || !listed.files.every(safePath)) return { refused: 'unsafe-patch' };
       if (git(tree.dir, ['-c', 'core.hooksPath=/dev/null', 'apply', '--index', '--whitespace=nowarn', '-'], { input: bytes }).status !== 0) return { refused: 'patch-does-not-apply' };
-      listing.push(listed.files);
+      // Taken from the trees, so that no header can leave a path out.
+      const before = resultTree;
+      resultTree = treeNow();
+      const changed = changedPaths(tree.dir, before, resultTree);
+      if (!changed?.length) return { refused: 'unsafe-patch' };
+      listing.push(changed);
     }
-    const resultTree = git(tree.dir, ['write-tree']).stdout.toString('utf8').trim();
     if (job.kind === 'combine') {
       const { bytes, digest } = exec.patchOf(tree.dir, job.baseSha);
-      return { value: { listed: listing, patch: bytes.toString('base64'), digest, files: exec.patchFiles(tree.dir, bytes).files, resultTree } };
+      return { value: { listed: listing, patch: bytes.toString('base64'), digest, files: changedPaths(tree.dir, job.baseSha, resultTree), resultTree } };
     }
     const r = strict.runStrictCommand(job.argv, { root: tree.dir, files: job.files, timeoutMs: job.timeoutMs });
     if (r.refused !== undefined) return { refused: r.refused };
