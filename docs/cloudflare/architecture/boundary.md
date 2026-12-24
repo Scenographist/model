@@ -100,14 +100,21 @@ which this work does not change.
 In `src/cloudflare/`, and in `src/core/`, which it may import, it refuses network and process modules, `fetch` and its
 relatives, computed imports and evaluated code, `process.env`, the names of
 shared Cloudflare credentials, every package, and imports from `src/product/` or
-outside the repository. In the rest of the repository, tests included, and
-in the lockfile, it refuses provider packages, also under another name. So the offline model cannot import a provider client:
+outside the repository. The compiler resolves each name, so a parameter that is
+called `fetch` is fine, and does not hide a use of the real one elsewhere in the file.
+A relative import has to name a file that the scan reads, or JSON: Node also runs a
+file without an extension, and loads native code. Links are refused.
+
+In the rest of the repository, tests included, and in the manifest, its scripts and
+the lockfile, it refuses provider packages, also under another name or from another place. So the offline model cannot import a provider client:
 none is installed, and nothing it can reach has network code.
 
 An exception needs an entry with a reason in `exceptions.v1.json`. If its file
 exists and no longer needs it, the tests fail. The two for the catalogue wait for
-#73. An injected transport that would be called
-`fetch` needs another name, such as `send`.
+#73.
+
+`importsOf(text)` gives the imports of a file, and `null` for each place where the
+code gets at something that cannot be named, for the build graph of #106.
 
 The test process also blocks sockets, and the tests check that nothing tried.
 
