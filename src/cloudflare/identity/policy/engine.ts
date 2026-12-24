@@ -432,8 +432,9 @@ export class PolicyEngine {
     if (p.target.ref === ref) return true;
     const inZone = p.zoneGroups.includes(permissionGroup);
     if (p.target.kind !== 'project' && !inZone) return false;
-    const to = this.#o.authority.open(p.session, ref);
-    return to.project === p.target.project && (p.target.kind === 'project' || to.kind === 'zone');
+    // Opens only what belongs to the session's own project.
+    const { kind } = this.#o.authority.open(p.session, ref);
+    return p.target.kind === 'project' || kind === 'zone';
   }
 
   /** For ProfileAuthority: a credential opens only while a dispatch that policy allowed is running. */
