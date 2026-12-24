@@ -69,7 +69,7 @@ export async function kit(SHA = DEFAULT_SHA) {
    * Runs the product's real collector and writer over in-memory artifacts.
    * Returns the delivery directory and the manifest digests a trusted source would hold.
    */
-  const deliver = async (artifacts: readonly Artifact[], o: { attempt?: number; root?: string; expected?: readonly Artifact[]; event?: string; headRepository?: string } = {}) => {
+  const deliver = async (artifacts: readonly Artifact[], o: { attempt?: number; root?: string; expected?: readonly Artifact[]; event?: string; headRepository?: string; status?: string; conclusion?: string | null } = {}) => {
     const attempt = o.attempt ?? 1;
     const root = o.root ?? join(base, `d${seq++}`);
     const build = (a: Artifact) => {
@@ -82,7 +82,7 @@ export async function kit(SHA = DEFAULT_SHA) {
     };
     const built = artifacts.map((a) => ({ a, ...build(a) }));
     const trusted = Object.fromEntries((o.expected ?? artifacts).map((a) => [a.name, { manifestDigest: build(a).digest, job: a.job }]));
-    const meta = { id: Number(RUN), run_attempt: attempt, path: WORKFLOW, head_sha: SHA, event: o.event ?? 'push', status: 'completed', conclusion: 'success', repository: { full_name: REPO }, head_repository: { full_name: o.headRepository ?? REPO } };
+    const meta = { id: Number(RUN), run_attempt: attempt, path: WORKFLOW, head_sha: SHA, event: o.event ?? 'push', status: o.status ?? 'completed', conclusion: o.conclusion === undefined ? 'success' : o.conclusion, repository: { full_name: REPO }, head_repository: { full_name: o.headRepository ?? REPO } };
     const transport = {
       getJson: async (path: string) => (path.includes('/artifacts?') ? { total_count: built.length, artifacts: built.map((b, i) => ({ id: i + 1, name: b.a.name, size_in_bytes: b.bytes.length, expired: false, digest: `sha256:${sha256(b.bytes)}`, workflow_run: { id: Number(RUN), head_sha: SHA } })) } : meta),
       getZip: async (path: string) => built[Number(/artifacts\/(\d+)\/zip/.exec(path)![1]) - 1]!.bytes,
@@ -100,7 +100,7 @@ export async function kit(SHA = DEFAULT_SHA) {
         ...([1, 2] as const).map((shard) => ({ name: `intelligence-e2e-${shard}`, job: 'studio-e2e-shard', kind: 'browser' as const, shard, manifestDigest: digests[`intelligence-e2e-${shard}`] ?? 'f'.repeat(64) })),
       ], ...over,
     },
-    deliveries, gateNeeds: needs, sideRecords: [], ...more,
+    deliveries, gateNeeds: { runId: over.runId ?? RUN, attempt: over.attempt ?? 1, testedSha: over.testedSha ?? SHA, needs }, sideRecords: [], ...more,
   });
   return { ci, events, receipt, good, deliver, input, needs, base };
 }

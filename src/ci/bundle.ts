@@ -1,12 +1,14 @@
 import type { AdmissionAnswer } from '../admission/index.ts';
 import { Refusal } from '../core/refusal.ts';
-import { deepFreeze, HEX40, HEX64, recordDigest, sha256 } from '../policy/index.ts';
+import { deepFreeze, HEX40, HEX64, recordDigest } from '../policy/index.ts';
 import { PRODUCT_REPOSITORY, PRODUCT_SHA } from '../product/pin.ts';
 import { readCi24 } from './ci24.ts';
 import type { Ci24Report } from './ci24.ts';
 import { attemptDirs, DeliveryError, readAttempt } from './delivery.ts';
 import type { CollectedArtifact, CollectedAttempt } from './delivery.ts';
 import type { GateRow, ProductCi } from './product-ci.ts';
+import { readSide } from './side.ts';
+import type { SideRecord, SideRow } from './side.ts';
 
 export const BUNDLE_SCHEMA = 'sceno.model.ci-evidence-bundle/v1';
 
@@ -47,20 +49,15 @@ export interface ExpectedRun {
   readonly event: string;
 }
 
-export interface SideRecord {
-  readonly kind: 'mutation' | 'dependency' | 'deployment';
-  /** The commit the producer says it looked at, and the digest a trusted source gives for the bytes. */
-  readonly testedSha: string;
-  readonly digest: string;
-  readonly bytes: Uint8Array | null;
-}
+/** The `needs` object of the ci-gate job, and the run a trusted source took it from. */
+export interface GateNeeds { readonly runId: string; readonly attempt: number; readonly testedSha: string; readonly needs: unknown }
 
 export interface BundleInput {
   readonly expected: ExpectedRun;
   /** Directories in the layout of the product collector. The same run may be in more than one. */
   readonly deliveries: readonly string[];
-  /** The `needs` object of the ci-gate job, or null when it was not collected. */
-  readonly gateNeeds: unknown;
+  /** Null when it was not collected. */
+  readonly gateNeeds: GateNeeds | null;
   readonly sideRecords: readonly SideRecord[];
   readonly ci24?: { readonly receipt: unknown; readonly baseSha: string; readonly patchDigest: string };
   /** Asks whether a current decision admits this record for evaluation. Without it, nothing is independently verified. */
@@ -94,13 +91,17 @@ export interface EvidenceBundle {
   /** A bundle describes evidence. It never allows anything to run, merge, deploy or release. */
   readonly authorizesExecution: false;
   readonly claimsRelease: false;
+  /** What GitHub said about the run as a whole. */
+  readonly run: { readonly status: string; readonly result: string | null } | null;
+  /** About the required checks, the gate and the run. A `ci24` of null means that no receipt was asked for. */
   readonly conclusion: 'failed' | 'incomplete' | 'synthetic' | 'unverified' | 'independently-verified';
   readonly artifacts: readonly ArtifactRow[];
   readonly unexpectedArtifacts: number;
   readonly checks: readonly CheckRow[];
   readonly counts: Readonly<Record<EvidenceState, number>>;
-  readonly gate: { readonly state: 'passed' | 'failed' | 'missing'; readonly route: string | null; readonly jobs: readonly GateRow[] };
-  readonly side: readonly { readonly kind: SideRecord['kind']; readonly state: EvidenceState; readonly problems: readonly string[]; readonly digest: string }[];
+  readonly gate: { readonly state: 'passed' | 'failed' | 'missing' | 'blocked'; readonly route: string | null; readonly jobs: readonly GateRow[] };
+  /** Advisory. It can hold the conclusion back and can never improve it. */
+  readonly side: readonly SideRow[];
   readonly attempts: readonly { readonly attempt: number; readonly state: 'delivered' | 'not-delivered' | 'blocked'; readonly artifacts: number }[];
   /** A later attempt of the same run was delivered. */
   readonly superseded: boolean;
@@ -175,6 +176,7 @@ interface Doc { readonly digest: string; readonly record: Record<string, unknown
 
 /** One evidence document out of an artifact: bounded, schema-checked and bound to this run. */
 function document(ci: ProductCi, a: CollectedArtifact, e: ExpectedRun, attempt: number, job: string, kind: 'test-events' | 'browser-receipt', path: string): Doc | string {
+  if (a.withheld.has(path)) return 'withheld-document';
   const bytes = a.files.get(path);
   if (!bytes) return 'missing-document';
   let record: unknown;
@@ -193,6 +195,8 @@ function document(ci: ProductCi, a: CollectedArtifact, e: ExpectedRun, attempt: 
 }
 
 interface TestEvents { readonly suite: string; readonly check: { readonly ok: boolean }; readonly counts: Record<string, number>; readonly files: readonly { readonly outcome: string }[]; readonly events: readonly { readonly id: string; readonly outcome: string }[] }
+interface Receipt { readonly outcome: string; readonly shard: { readonly slot: number }; readonly counts: Record<string, number> | null; readonly check: { readonly problems: readonly { readonly id?: string }[] }; readonly flaky: number | null; readonly completed: readonly string[] }
+const brokenCases = (r: Receipt): string[] => r.check.problems.flatMap((p) => (p.id === undefined ? [] : [p.id]));
 const failedIds = (t: TestEvents): string[] => t.events.filter((x) => x.outcome === 'assertion-failure' || x.outcome === 'setup-blocked').map((x) => x.id).sort();
 
 export function buildBundle(ci: ProductCi, input: BundleInput): EvidenceBundle {
@@ -280,11 +284,21 @@ export function buildBundle(ci: ProductCi, input: BundleInput): EvidenceBundle {
       else if ((doc.record['shard'] as { slot?: number } | null)?.slot !== s.shard) blocked.push(label('wrong-slot'));
       else docs.push(doc);
     }
-    const receipts = docs.map((d) => d.record as unknown as { outcome: string; counts: Record<string, number> | null; check: { problems: readonly { id?: string }[] }; flaky: number | null });
+    const receipts = docs.map((d) => d.record as unknown as Receipt);
     const counts: Record<string, number> = { shards: docs.length, expectedShards: shards.length };
     for (const r of receipts) for (const [k, v] of Object.entries({ ...r.counts, flaky: r.flaky ?? 0 })) counts[k] = (counts[k] ?? 0) + v;
-    const failing = [...new Set(receipts.flatMap((r) => r.check.problems.flatMap((p) => (p.id === undefined ? [] : [p.id]))))].sort();
-    const extra = { counts, recordDigest: docs.length ? recordDigest(docs.map((d) => d.digest)) : null, failing };
+    const failing = [...new Set(receipts.flatMap(brokenCases))].sort();
+    const nowPassing = new Set(receipts.filter((r) => r.outcome === 'passed').flatMap((r) => r.completed));
+    const recovered = new Set<string>();
+    for (const [attempt, old] of received.attempts) {
+      if (attempt >= e.attempt || received.blocked.has(attempt)) continue;
+      for (const s of shards) {
+        const before = old.artifacts.find((x) => x.name === s.name && x.outcome === 'verified');
+        const prior = before ? document(ci, before, e, attempt, s.job, 'browser-receipt', `browser-receipt-${s.shard}.json`) : 'missing-document';
+        if (typeof prior !== 'string') for (const id of brokenCases(prior.record as unknown as Receipt)) if (nowPassing.has(id) && !failing.includes(id)) recovered.add(id);
+      }
+    }
+    const extra = { counts, recordDigest: docs.length ? recordDigest(docs.map((d) => d.digest)) : null, failing, recoveredOnRetry: [...recovered].sort() };
     if (receipts.some((r) => r.outcome === 'failed')) return row('failed', ['tests-failed', ...absent, ...blocked], extra);
     if (blocked.length) return row('blocked', [...blocked, ...absent], extra);
     if (absent.length) return row('missing', absent, extra);
@@ -292,33 +306,20 @@ export function buildBundle(ci: ProductCi, input: BundleInput): EvidenceBundle {
     const codes = set.problems.map((p) => p.code);
     if (codes.length && codes.every((c) => c === 'all-skipped')) return row('skipped', codes, extra);
     if (!set.ok || receipts.some((r) => r.outcome !== 'passed')) return row('blocked', codes.length ? codes : ['shard-not-passed'], extra);
+    // The product accepts a shard that only skipped, as long as another one ran something. Here it is not green.
+    const idle = receipts.filter((r) => !r.counts?.['passed']).map((r) => `shard-${r.shard.slot}:all-skipped`);
+    if (idle.length) return row('skipped', idle, extra);
     const p = passed('browser-receipt', docs);
     return row(p.state, p.problems, extra);
   })());
 
-  const side = input.sideRecords.map((s) => {
-    const problems: string[] = [];
-    let state: EvidenceState = e.synthetic ? 'synthetic' : 'unverified';
-    if (s.bytes === null) {
-      state = 'missing';
-      problems.push('not-delivered');
-    } else {
-      if (s.testedSha !== e.testedSha) problems.push('stale-revision');
-      if (sha256(s.bytes) !== s.digest) problems.push('digest-mismatch');
-      try {
-        if (s.bytes.length > 8 * 1024 ** 2) problems.push('too-large');
-        else ci.parse(s.bytes);
-      } catch {
-        problems.push('malformed-document');
-      }
-      if (problems.length) state = 'blocked';
-    }
-    return { kind: s.kind, state, problems, digest: HEX64.test(s.digest) ? s.digest : 'invalid' };
-  });
+  const side = readSide(ci, input.sideRecords, e);
 
   let gate: EvidenceBundle['gate'] = { state: 'missing', route: null, jobs: [] };
-  if (input.gateNeeds !== null && input.gateNeeds !== undefined) {
-    const verdict = ci.gate(input.gateNeeds, e.event);
+  const g = input.gateNeeds;
+  if (g && (g.runId !== e.runId || g.attempt !== e.attempt || g.testedSha !== e.testedSha)) gate = { state: 'blocked', route: null, jobs: [] };
+  else if (g) {
+    const verdict = ci.gate(g.needs, e.event);
     // Job names and results outside the gate table are caller text, so they are not repeated.
     const word = (s: string): string => (/^[A-Za-z0-9_()-]{1,64}$/.test(s) ? s : 'invalid');
     gate = { state: verdict.ok ? 'passed' : 'failed', route: word(verdict.route), jobs: verdict.rows.map((r) => ({ job: word(r.job), result: word(r.result), verdict: r.verdict === 'pass' ? 'pass' : 'fail' })) };
@@ -329,10 +330,13 @@ export function buildBundle(ci: ProductCi, input: BundleInput): EvidenceBundle {
   const highest = Math.max(e.attempt, ...received.attempts.keys(), ...received.blocked);
   // What was asked for has to be usable. A later attempt means that this one is no longer the result of the run.
   const superseded = highest > e.attempt;
-  const sideOpen = side.some((s) => s.state === 'missing' || s.state === 'blocked');
-  const ci24Open = ci24 !== null && (ci24.securityCases.satisfied < 12 || ci24.scenarios.satisfied < 12);
-  const conclusion = counts.failed > 0 || gate.state === 'failed' ? 'failed'
-    : counts.missing + counts.blocked + counts.skipped > 0 || gate.state === 'missing' || superseded || sideOpen || ci24Open ? 'incomplete'
+  const sideOpen = side.some((s) => s.state !== 'synthetic' && s.state !== 'unverified');
+  const ci24Open = ci24 !== null && !ci24.complete;
+  const run = current && !wrongRun ? { status: current.run.status, result: current.run.conclusion } : null;
+  const runFailed = run !== null && ['failure', 'timed_out', 'startup_failure'].includes(run.result ?? '');
+  const runOpen = run?.status !== 'completed' || run.result !== 'success';
+  const conclusion = counts.failed > 0 || gate.state === 'failed' || runFailed ? 'failed'
+    : counts.missing + counts.blocked + counts.skipped > 0 || gate.state !== 'passed' || runOpen || superseded || sideOpen || ci24Open ? 'incomplete'
       : e.synthetic ? 'synthetic'
         : counts.unverified > 0 ? 'unverified' : 'independently-verified';
 
@@ -343,12 +347,11 @@ export function buildBundle(ci: ProductCi, input: BundleInput): EvidenceBundle {
   }));
   const { artifacts: _, ...identity } = e;
   const body = {
-    schema: BUNDLE_SCHEMA, productPin: PRODUCT_SHA, identity, authorizesExecution: false, claimsRelease: false, conclusion,
+    schema: BUNDLE_SCHEMA, productPin: PRODUCT_SHA, identity, authorizesExecution: false, claimsRelease: false, run, conclusion,
     artifacts: [...artifacts].sort((a, b) => (a.name < b.name ? -1 : 1)),
     unexpectedArtifacts: (current?.artifacts.filter((a) => !e.artifacts.some((w) => w.name === a.name)).length ?? 0) + (current?.unnamed ?? 0),
     checks, counts, gate,
-    side: side.sort((a, b) => (`${a.kind}${a.digest}` < `${b.kind}${b.digest}` ? -1 : 1)),
-    attempts, deliveryProblems: [...new Set(received.problems)].sort(),
+    side, attempts, deliveryProblems: [...new Set(received.problems)].sort(),
     superseded, ci24,
   } as const;
   return deepFreeze({ ...body, digest: recordDigest(body) });

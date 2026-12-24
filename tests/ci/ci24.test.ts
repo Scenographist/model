@@ -11,14 +11,14 @@ const make = (ci: ProductCi) => ({
   schema: ci.ci24.schema, mode: 'offline-fixtures', ...expected, outcome: 'passed',
   cases: ci.ci24.cases.map((c) => ({ id: c.id, title: 't', outcome: 'passed', tests: c.groups.map((g) => ({ ...g, outcome: 'passed', exitCode: 0 })), controls: c.controls.map((g) => ({ source: g.source, guardSha256: sha256(g.guard), file: g.file, name: g.name, outcome: 'detected' })) })),
   scenarios: ci.ci24.scenarios.map((c) => ({ id: c.id, outcome: 'passed', tests: c.groups.map((g) => ({ ...g, outcome: 'passed', exitCode: 0 })) })),
-  supporting: [],
+  supporting: ci.ci24.supporting.map((g) => ({ ...g, outcome: 'passed', exitCode: 0 })),
 });
 
 describe('CI24', { skip: SKIP }, () => {
   it('reports two separate sets of twelve, each case with its negative controls', async () => {
     const { ci } = await kit();
     const r = readCi24(ci, make(ci), expected);
-    assert.deepEqual(r.problems, []);
+    assert.deepEqual([r.problems, r.complete], [[], true]);
     for (const set of [r.securityCases, r.scenarios]) {
       assert.deepEqual([set.required, set.satisfied, set.rows.length], [12, 12, 12]);
       assert.ok(set.rows.every((x) => x.state === 'synthetic'), 'a fixture pass is not a verified run');
@@ -43,6 +43,12 @@ describe('CI24', { skip: SKIP }, () => {
     assert.equal(edit(3, (c) => ({ tests: c.tests.map((t) => ({ ...t, outcome: 'failed' })) })), 'failed');
     assert.equal(edit(3, (c) => ({ tests: c.tests.map((t) => ({ ...t, names: t.names.slice(1) })) })), 'blocked');
     assert.equal(edit(3, () => ({ tests: [] })), 'blocked');
+    assert.equal(edit(3, (c) => ({ tests: c.tests.map((t) => ({ ...t, exitCode: 1 })) })), 'blocked');
+    // What the receipt says against itself counts too.
+    for (const [doc, want] of [[{ ...full, outcome: 'not-passed' }, 'receipt-not-passed'], [{ ...full, supporting: [] }, 'supporting-not-passed'], [{ ...full, supporting: full.supporting.map((g, i) => (i ? g : { ...g, outcome: 'failed', exitCode: 1 })) }, 'supporting-not-passed']] as const) {
+      const r = report(doc);
+      assert.deepEqual([r.problems, r.complete, r.securityCases.satisfied], [[want], false, 12]);
+    }
   });
 
   it('blocks everything for another commit, patch, mode or shape', async () => {

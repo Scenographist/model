@@ -7,6 +7,7 @@ export const DELIVERY_LIMITS: Readonly<Record<'fileBytes' | 'totalBytes' | 'file
 const COLLECTION = 'sceno.intelligence.collection/v1';
 const NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
 const CODE = /^[a-z][a-z0-9:-]{0,63}$/;
+const WORD = /^[a-z_]{1,32}$/;
 const OUTCOMES = ['verified', 'unbound', 'untrusted', 'refused', 'missing'];
 
 export interface CollectedRun {
@@ -15,6 +16,8 @@ export interface CollectedRun {
   readonly workflowPath: string;
   readonly headSha: string;
   readonly event: string;
+  readonly status: string;
+  readonly conclusion: string | null;
 }
 export interface CollectedArtifact {
   readonly name: string;
@@ -24,6 +27,8 @@ export interface CollectedArtifact {
   readonly problems: readonly string[];
   /** Redacted text of the stored members, already checked against the digests in the record. */
   readonly files: ReadonlyMap<string, Buffer>;
+  /** Members the collector saw and did not keep, because they were unreadable or private. */
+  readonly withheld: ReadonlySet<string>;
   /** Same bytes and same record give the same value, whatever directory they came in. */
   readonly contentDigest: string;
 }
@@ -93,8 +98,8 @@ function runOf(v: unknown): CollectedRun {
   const r = v as Record<string, unknown> | null;
   need(r !== null && typeof r === 'object' && typeof r['id'] === 'string' && /^[1-9]\d{0,19}$/.test(r['id']) && Number.isSafeInteger(r['attempt']) && (r['attempt'] as number) >= 1 &&
     typeof r['headSha'] === 'string' && HEX40.test(r['headSha']) && typeof r['workflowPath'] === 'string' && /^\.github\/workflows\/[A-Za-z0-9_.-]{1,100}\.ya?ml$/.test(r['workflowPath']) &&
-    typeof r['event'] === 'string' && /^[a-z_]{1,64}$/.test(r['event']), 'malformed-record');
-  return { id: r!['id'] as string, attempt: r!['attempt'] as number, headSha: r!['headSha'] as string, workflowPath: r!['workflowPath'] as string, event: r!['event'] as string };
+    typeof r['event'] === 'string' && /^[a-z_]{1,64}$/.test(r['event']) && typeof r['status'] === 'string' && WORD.test(r['status']) && (r['conclusion'] === null || (typeof r['conclusion'] === 'string' && WORD.test(r['conclusion']))), 'malformed-record');
+  return { id: r!['id'] as string, attempt: r!['attempt'] as number, headSha: r!['headSha'] as string, workflowPath: r!['workflowPath'] as string, event: r!['event'] as string, status: r!['status'] as string, conclusion: r!['conclusion'] as string | null };
 }
 
 /**
@@ -138,11 +143,12 @@ export function readAttempt(ci: ProductCi, dir: string, repository: string): Col
   return { run, artifacts, unnamed };
 
   function readArtifact(name: string, row: Record<string, unknown>, isTrusted: boolean): CollectedArtifact {
-    const problems = [...(row['problems'] as string[])];
+    const problems = (row['problems'] as string[]).map((c) => (ci.collectorProblems.includes(c) ? c : 'unknown-problem'));
+    const withheld = new Set<string>();
     const files = new Map<string, Buffer>();
     const base = { name, recordId: null as string | null, outcome: row['outcome'] as string, manifestDigest: null as string | null };
     const finish = (record: unknown): CollectedArtifact => ({
-      ...base, problems: [...new Set(problems)].sort(), files,
+      ...base, problems: [...new Set(problems)].sort(), files, withheld,
       contentDigest: recordDigest([runDigest, row, record ?? null, [...files].map(([p, b]) => [p, sha256(b)]).sort()]),
     });
     const id = ci.eventId(repository, run.id, run.attempt, name);
@@ -165,7 +171,10 @@ export function readAttempt(ci: ProductCi, dir: string, repository: string): Col
       const stored = new Map<string, string>();
       for (const m of members as Record<string, unknown>[]) {
         need(m !== null && typeof m === 'object' && safePath(m['path']) && !stored.has(m['path'] as string), 'malformed-record');
-        if (m['stored'] !== true) continue;
+        if (m['stored'] !== true) {
+          withheld.add(m['path'] as string);
+          continue;
+        }
         need(typeof m['storedSha256'] === 'string' && HEX64.test(m['storedSha256']), 'malformed-record');
         stored.set(m['path'] as string, m['storedSha256'] as string);
       }
