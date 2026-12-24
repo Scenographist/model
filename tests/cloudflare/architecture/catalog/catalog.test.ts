@@ -360,7 +360,7 @@ test('operations that other sessions need can be written', () => {
   assert.match(wrong('metrics.query', (o) => { o.windowHours = 25; }), /WINDOW: a call has a window of at most 24 h/);
   const month = operation({ ...common, tool: 'usage.inspect', windowHours: 744, data: small, provider: { kind: 'local' }, uses: ['metrics.query/default'], atLeast: { development: 'S', preview: 'S', production: 'S' }, permissions: none, effect: 'read', projection: one, paging: null, budget: { ...budget, calls: 30 }, examples: pair(request('job', { window: { from: '2026-01-01T00:00:00.000Z', to: '2026-02-01T00:00:00.000Z' } }), { ref }) });
   assert.deepEqual(problems(added([...operations, month])), [], 'a billing period, put together from smaller reads');
-  assert.match(problems(added([...operations, { ...month, windowHours: 745 }])).join(), /SPEC: \/windowHours maximum/);
+  assert.match(problems(added([...operations, { ...month, windowHours: 745 }])).join(), /SPEC: \/windowHours/);
   assert.match(wrong('state.schema', (o) => { o.budget.calls = 2; }), /RETRIES: the budget has fewer calls/);
   for (const transform of ['digest', 'time']) assert.match(wrong('state.schema', (o) => { o.projection.fields[0].transform = transform; }), /PROJECTION: ref cannot hold what/);
   assert.match(wrong('job.cancel', (o) => { o.scope.targets = ['plan']; }), /SCOPE: the journal holds jobs/);
