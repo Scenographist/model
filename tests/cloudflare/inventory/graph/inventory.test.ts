@@ -92,10 +92,10 @@ test('a zone is ours, moved, missing or hidden, and each looks different to its 
     ['ours', provider([]), 'matched', [], 1],
     ['moved', provider([], [[ZONE, hex(0xbad)]]), 'inaccessible', ['ownership-changed'], 2],
     ['missing', provider([], []), 'absent', [], 2],
-    ['hidden', ({ operation }) => (operation === 'inventory.read-zone/default' ? page([]) : failure('DENIED')), 'inaccessible', ['provider-denied'], 2],
+    ['hidden', ({ operation }) => (operation === 'inventory.read-zone/default' ? page([]) : failure('DENIED')), 'inaccessible', ['ownership-unconfirmed', 'provider-denied'], 2],
     ['refused', () => failure('DENIED'), 'inaccessible', ['provider-denied'], 2],
-    ['down', () => failure('UNAVAILABLE'), 'unavailable', ['provider-failed'], 2],
-    ['listed without a holder', () => page([{ id: ZONE }]), 'unknown', ['malformed-item'], 2],
+    ['down', () => failure('UNAVAILABLE'), 'unavailable', ['provider-unavailable'], 2],
+    ['listed without a holder', ({ operation }) => page(operation === 'inventory.read-zone/default' ? [{ id: ZONE }] : { id: ZONE }), 'unknown', ['malformed-item'], 2],
   ];
   for (const [what, answer, state, reasons, calls] of cases) {
     const w = world();
@@ -185,8 +185,8 @@ test('a failed refresh keeps the last answer, marks it stale and asks again next
   w.ports.clock.advance(5 * 60_000 + 1);
   w.answer = () => failure('UNAVAILABLE');
   const old = await ask(inv, 'inventory.list', { kind: 'worker' });
-  assert.deepEqual([old.status, old.error, old.warnings, old.observedAt], ['partial', { code: 'PARTIAL', retryable: true }, ['provider-failed', 'stale'], '2026-01-01T00:00:00.000Z']);
-  assert.deepEqual(items(old).map((i) => [i.state, i.freshness, i.reasons]), [['undeclared', 'stale', ['provider-failed']]]);
+  assert.deepEqual([old.status, old.error, old.warnings, old.observedAt], ['partial', { code: 'PARTIAL', retryable: true }, ['provider-unavailable', 'stale'], '2026-01-01T00:00:00.000Z']);
+  assert.deepEqual(items(old).map((i) => [i.state, i.freshness, i.reasons]), [['undeclared', 'stale', ['provider-unavailable']]]);
   w.answer = provider(['api']);
   assert.equal((await ask(inv, 'inventory.list', { kind: 'worker' })).status, 'ok');
   assert.equal(w.attempts.length, 3);
@@ -255,4 +255,100 @@ test('the published examples are what the tools answer', async () => {
   w.answer = provider(['api', 'unrelated']);
   const inv = inventory(w);
   for (const { name, tool, request, result } of examples) assert.deepEqual(body(await inv.call(tool, request)), result, name);
+});
+
+test('a zone that leaves the account is not shown from memory, whatever the look at it says', async () => {
+  for (const code of ['DENIED', 'UNAVAILABLE', 'NOT_FOUND'] as const) {
+    const w = world(scopeOf({ resources: [worker('api')] }));
+    w.answer = provider(['api']);
+    const inv = inventory(w);
+    assert.deepEqual(shown(await ask(inv, 'inventory.list', { kind: 'zone' })), ['site matched']);
+    const { scope } = { scope: w.scope! };
+    // A route in the zone, as another tool would have read it.
+    const at = new Date(w.ports.clock.now()).toISOString();
+    inv.session.learn(scope, [{
+      kind: 'route', account: 'main', zone: 'site', subject: 'api', coverage: { state: 'complete', reasons: [], calls: 1, observedAt: at },
+      nodes: [{ kind: 'route', providerId: 'r1', facts: {}, within: { kind: 'worker', providerId: 'api' } }], edges: [{ kind: 'routesTo', from: { kind: 'route', providerId: 'r1' }, to: { kind: 'worker', providerId: 'api' } }],
+    }]);
+    const routes = () => inv.graph().edges.filter((e) => e.kind === 'routesTo').length;
+    assert.equal(routes(), 1);
+    w.ports.clock.advance(6 * 60_000);
+    w.answer = ({ operation }) => (operation === 'inventory.read-zone/default' ? page([]) : failure(code));
+    const state = { DENIED: 'inaccessible', UNAVAILABLE: 'unavailable', NOT_FOUND: 'absent' }[code];
+    assert.deepEqual(shown(await ask(inv, 'inventory.list', { kind: 'zone' })), [`site ${state}`], code);
+    const zone = [...inv.graph().nodes.values()].find((n) => n.kind === 'zone')!;
+    assert.deepEqual([inv.graph().edges.some((e) => e.to === zone.key || e.from === zone.key), code === 'NOT_FOUND' || routes() === 0], [false, true], code);
+    // A later failure of the listing does not bring it back.
+    w.ports.clock.advance(6 * 60_000);
+    w.answer = () => failure('UNAVAILABLE');
+    assert.notDeepEqual(shown(await ask(inv, 'inventory.list', { kind: 'zone' })), ['site matched'], code);
+  }
+});
+
+test('an item without a readable identity could be ours, so nothing is called absent', async () => {
+  for (const item of [{ name: 'api' }, { id: null }, null]) {
+    const w = world(scopeOf({ resources: [worker('api')] }));
+    w.answer = () => page([item]);
+    const r = await ask(inventory(w), 'inventory.list', { kind: 'worker' });
+    assert.deepEqual([r.status, r.warnings, shown(r)], ['partial', ['malformed-item'], ['api unknown']]);
+  }
+});
+
+test('a search says what was not read', async () => {
+  const w = world(scopeOf({ resources: [worker('api')] }));
+  const inv = inventory(w);
+  const search = () => ask(inv, 'inventory.search', { kind: 'worker', aliasPrefix: 'a', page: { filter: { state: 'undeclared' } } });
+  const first = await search();
+  assert.deepEqual([first.status, first.warnings, items(first)], ['partial', ['not-read'], []]);
+  w.answer = () => failure('THROTTLED');
+  await ask(inv, 'inventory.list', { kind: 'worker' });
+  assert.deepEqual((await search()).warnings, ['throttled']);
+  w.answer = provider(['api']);
+  await ask(inv, 'inventory.list', { kind: 'worker' });
+  assert.deepEqual([(await search()).status, shown(await search())], ['ok', ['api undeclared']]);
+});
+
+test('a part of a list is read again at once, and a whole one is not', async () => {
+  const w = world(scopeOf({ resources: [worker('api')] }));
+  w.answer = () => ({ ...(page([{ id: 'api' }]) as { ok: true; result: unknown; next: null; requestId: string }), incomplete: true });
+  const inv = inventory(w);
+  const list = () => ask(inv, 'inventory.list', { kind: 'worker' });
+  assert.deepEqual([(await list()).warnings, (await list()).warnings, w.attempts.length], [['listing-incomplete'], ['listing-incomplete'], 2]);
+  w.answer = provider(['api']);
+  await list();
+  await list();
+  assert.equal(w.attempts.length, 3);
+});
+
+test('with more missing zones than one request may read, the next request goes on where it stopped', async () => {
+  const zones = Array.from({ length: 70 }, (_, i) => ({ alias: `z${i}`, zoneId: hex(0x1000 + i), account: 'main', grants: ['Zone Read'] }));
+  const w = world(scopeOf({ zones }));
+  w.answer = ({ operation, scope }) => (operation === 'inventory.read-zone/default' ? page([]) : page({ id: scope.zoneId, account: { id: ACCOUNT } }));
+  const inv = inventory(w);
+  const list = () => ask(inv, 'inventory.list', { kind: 'zone', page: { limit: 100 } });
+  const counts = async () => { const all = shown(await list()); return [all.filter((s) => s.endsWith(' matched')).length, w.attempts.length]; };
+  assert.deepEqual(await counts(), [59, 60]);
+  w.ports.clock.advance(1_000);
+  assert.deepEqual((await counts())[0], 70);
+});
+
+test('a cursor outlives a read of another kind', async () => {
+  const w = world(scopeOf({ resources: [worker('a'), worker('b')] }));
+  w.answer = provider(['a', 'b']);
+  const inv = inventory(w);
+  const first = await ask(inv, 'inventory.list', { kind: 'worker', page: { limit: 1 } });
+  await ask(inv, 'inventory.list', { kind: 'zone' });
+  assert.deepEqual(shown(await ask(inv, 'inventory.list', { kind: 'worker', page: { limit: 1, cursor: first.next } })), ['b undeclared']);
+});
+
+test('a caller that gives up gets no answer, and causes no further call', async () => {
+  const w = world(scopeOf({ resources: [worker('api')] }));
+  const stop = new AbortController();
+  const inv = inventory(w);
+  const list = () => inv.call('inventory.list', { v: 1, requestId: REQUEST_ID, target: inv.projectRef(), kind: 'zone' }, stop.signal);
+  w.answer = () => { stop.abort(); return page([]); };
+  for (let i = 0; i < 2; i++) {
+    const r = await list();
+    assert.deepEqual([r.status, r.error?.code, r.warnings, r.data, w.attempts.length], ['unavailable', 'UNAVAILABLE', ['cancelled'], undefined, 1]);
+  }
 });

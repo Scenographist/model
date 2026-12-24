@@ -8,6 +8,8 @@ export const stringAt = (v: unknown, key: string, pattern: RegExp): string | und
   const s = v[key];
   return typeof s === 'string' && pattern.test(s) ? s : undefined;
 };
+/** Any name at all. An item without one could be anybody's, also one that is looked for. */
+export const nameAt = (v: unknown, key: string): string | undefined => stringAt(v, key, /^[^]{1,1024}$/);
 export const countAt = (v: unknown, key: string): number | undefined => {
   if (!isPlainObject(v) || !Object.hasOwn(v, key)) return undefined;
   const n = v[key];

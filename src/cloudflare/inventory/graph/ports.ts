@@ -108,6 +108,8 @@ export type TransportResult =
       readonly requestId: string | null;
       /** Parts of a GraphQL answer that failed although the request succeeded. */
       readonly partialErrors?: number;
+      /** The list ends here although there may be more. */
+      readonly incomplete?: true;
     }
   | { readonly ok: false; readonly code: FailureCode; readonly requestId: string | null };
 

@@ -5,7 +5,8 @@ in one environment. It answers `inventory.list`, `inventory.search` and
 `inventory.get`.
 
 Everything here is offline and synthetic. No part of it has talked to
-Cloudflare. The scope, policy, audit and transport behind it are test doubles.
+Cloudflare. The scope, policy, audit and transport behind it are test doubles,
+except in the tests on the real transport described below.
 
 ## Use it
 
@@ -20,16 +21,21 @@ Import from `src/cloudflare/inventory/graph/index.ts` only.
 | `buildGraph({scope, declaration, observations})` | The graph itself. Pure |
 | `traverse(graph, from, {direction, kinds, depth})` | A bounded walk |
 | `listOperations(source)` | The catalogue entries for a new kind |
+| `overTransport(options)` | This module's transport port on top of the bounded transport of #82 |
+| `underIdentity(options)` | The scope, policy and audit ports on top of #75, #83 and #84, and the way in for a tool call |
 | `ScopePort`, `PolicyPort`, `AuditPort`, `TransportPort` | What #75, #83, #84 and #82 must provide |
 
 | Tool | Input | Reads the provider |
 | --- | --- | --- |
 | `inventory.list` | `kind`, `parentRef?`, `page` with filters `state`, `nameAlias` | When the last read is older than five minutes and there is no cursor |
-| `inventory.search` | `kind`, `aliasPrefix`, `page` with filter `state` | Never |
+| `inventory.search` | `kind`, `aliasPrefix`, `page` with filter `state` | Never. Warns when the last read was not whole |
 | `inventory.get` | the ref as `target` | Never |
 
 `target` for list and search is the project's own ref. This issue covers the
 kinds `account`, `zone` and `worker`.
+
+Every `call` takes an `AbortSignal` as its last argument. Once it aborts, no
+further call is made, and the answer is `unavailable` with `cancelled`.
 
 ## Resources
 
@@ -51,7 +57,12 @@ for Workers, Pages projects and R2 buckets.
 | `unassigned` | Declared by the product, with no assigned resource for it |
 
 Only a complete read can show that something is absent. A listing that stopped
-early, a failure or a missing permission never does.
+early, an item without a readable identity, a failure or a missing permission
+never does.
+
+A zone that a complete listing of its account lacks, and that gives no answer
+when it is read by itself, is not known to be ours any more. All that was seen
+of it is dropped, with its contents, and its reason is `ownership-unconfirmed`.
 
 `freshness` is `current`, `stale` or `never`. A failed refresh keeps the last
 answer, which then ages. `source` is `fixture` for anything read until a real
@@ -67,6 +78,9 @@ transport exists, and `declared` for what was never read.
 | `produces`, `consumes` | Worker | queue |
 | `deploys` | deployment | version |
 | `dependsOn` | Pages project, queue | Worker, dead-letter queue |
+
+A resource that is gone has no edges left. One Worker has one binding of a name,
+so a later read that shows it bound to something else replaces the edge.
 
 Each has a state (`matched`, `drifted`, `undeclared`, `absent`, `unknown`,
 `assigned`), a source and a confidence. `confirmed` needs both the declaration
@@ -86,7 +100,7 @@ and reports `CYCLE`, `DEPTH` or `NODES` when it left something out.
 - Refs are keyed digests. Provider ids, account names and domains are not in
   any answer. The audit record holds digests of the input.
 - A cursor is a random handle bound to the subject, authority, graph, query and
-  page size. It ends after five minutes, and at any change.
+  page size. It ends after five minutes, and when anything in its list changes.
 - Any change to the authority drops everything that was read. The graph is then
   built again from the declaration and the new assignment.
 
@@ -131,6 +145,50 @@ in `sources.ts`.
 `GET /accounts` is not used. Its description names no permission group, and it
 would list accounts that are not assigned.
 
+## On the bounded transport
+
+The bounded transport (#82) gives projected data only. The readers here need
+the provider's answer, because what may be kept depends on what is assigned.
+`overTransport` puts a memory around the broker's own wire. It holds the last
+answer of one request until the reader has it. Credentials, limits, retries and
+audit stay in the bounded transport. Only reads pass, and no agent gets this
+port. A 404 becomes "not there" here, since every path part is from an assigned
+resource.
+
+`support/integrated.ts` runs a tool on the real transport and the simulator of
+#74. Both are on other branches, so these tests are skipped until those are
+merged. `skipped 2` in the output of this branch is that and the test below.
+
+## Under the profile, the policy and the ledger
+
+`underIdentity` builds the assigned scope from the signed profile of #75, with
+the ids that its authority confirms. Then every tool call goes through its
+`call`:
+
+1. The target's ref becomes the authority's handle for the same resource.
+2. `AuditedPolicy.run` decides and records. A refusal ends here.
+3. The tool runs. Each read inside it is allowed only while this action runs,
+   only if the action lists it under `uses`, and only if policy still says yes.
+4. `lease(operation, zoneId)` gives the transport one credential for that read.
+5. The ledger gets the outcome. Without a stored record there is no answer.
+
+Called directly, without step 2, the tools read nothing.
+
+- An operation of class S, such as source, schema or key names, needs the
+  `sensitive-read` entitlement and a signed approval. The answer until then is
+  `denied` with `approval-required`.
+- A name whose owner the authority cannot confirm is left out of the scope.
+  `withheld()` lists those names for the broker.
+- `declaredAs` and `prefixes` are not in the profile. The operator gives them
+  as `stated`.
+- The ledger has one record for each tool call. The single requests are in the
+  transport's audit.
+
+With #83 at `3fa2d87` and #84 at `4c46f28` two things do not work yet: the
+ledger refuses the name of an operation with a digit, such as
+`inventory.list/d1`, and an action on a Worker gets no credential for a zone, so
+`worker.inspect/routes` is `partial` with `provider-denied`.
+
 ## Limits
 
 - The permission groups are candidates from the description. Nobody has checked
@@ -138,7 +196,8 @@ would list accounts that are not assigned.
 - `reviewed.v1.json` holds the records that the catalogue asks for. They take
   effect when the pull request is reviewed and merged, and prove nothing before.
 - One request starts at most 60 reads. Projects with more missing zones than
-  that get a partial answer with `budget-spent`.
+  that get a partial answer with `budget-spent`, and the next request starts with
+  what was not read.
 
 ## Roll back
 
