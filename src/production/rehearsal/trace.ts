@@ -98,6 +98,8 @@ const COMMAND_KEYS: Record<Command['kind'], string[]> = {
   play: [], pause: [], interrupt: [], seek: ['to'], branch: ['branch'], authority: ['authority', 'online'], 'select-authority': ['authority'],
   cancel: ['cue'], arm: ['cue'], target: ['target', 'available'], calibrate: ['source', 'map'],
 };
+/** null for a value that JSON cannot hold. */
+const digestOf = (v: unknown): string | null => { try { return digest(v); } catch { return null; } };
 const LIMITS = { inputs: 10_000, items: 2_000 };
 const isValue = (v: unknown): v is Value => typeof v === 'string' || typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v));
 
@@ -150,7 +152,8 @@ export function validateTrace(v: unknown): Problem[] {
     const at = `inputs[${k}]`;
     if (!isRecord(i) || !matches(i.id, ID) || !isUint(i.seq) || !isUint(i.wallTick, MAX_V2_TICK)) { bad('input', at); return; }
     // The same delivery may arrive twice. The same id with other content may not.
-    const d = digest(i), before = seen.get(i.id);
+    const d = digestOf(i), before = seen.get(i.id);
+    if (d === null) { bad('input', at, 'holds a value that is not JSON'); return; }
     if (before !== undefined) { if (before !== d) bad('conflicting-input', at, i.id); return; }
     seen.set(i.id, d);
     if (i.seq <= seq || i.wallTick < wall) bad('input-order', at, 'seq must rise and wallTick must not fall');
@@ -175,6 +178,7 @@ export function validateTrace(v: unknown): Problem[] {
       if (x.kind === 'branch' && !branches.has(x.branch)) bad('unknown-branch', at, String(x.branch));
       if ((x.kind === 'authority' || x.kind === 'select-authority') && !authorities.has(x.authority)) bad('unknown-authority', at, String(x.authority));
       if ((x.kind === 'cancel' || x.kind === 'arm') && !cues.has(x.cue)) bad('unknown-cue', at, String(x.cue));
+      if ((x.kind === 'authority' && typeof x.online !== 'boolean') || (x.kind === 'target' && typeof x.available !== 'boolean')) bad('command', at, 'must be true or false');
       if (x.kind === 'target' && !targets.has(x.target)) bad('unknown-target', at, String(x.target));
       if (x.kind === 'calibrate') { if (!sources.has(x.source)) bad('unknown-source', at, String(x.source)); map(x.map, at); }
     } else bad('input', at);

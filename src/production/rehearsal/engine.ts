@@ -7,7 +7,7 @@
  * arrives on the tick an effect is due still wins, and a restart exactly on a
  * cue's tick fires that cue once.
  */
-import { byText, digest, EvaluationRefused, problem } from '../../evaluation/contracts/check.ts';
+import { byText, closed, digest, EvaluationRefused, problem } from '../../evaluation/contracts/check.ts';
 import { sourceToShow, type ClockMap } from './clock.ts';
 import { payloadDigest, traceDigest, validateTrace, type Command, type Input, type SensorEvent, type Trace, type TraceCue, type Value } from './trace.ts';
 
@@ -21,7 +21,10 @@ export type LogEntry = { wallTick: number; projectTick: number; run: number } & 
 );
 type Entry = LogEntry extends infer T ? T extends LogEntry ? Omit<T, 'wallTick' | 'projectTick' | 'run'> : never : never;
 
-interface Pending { occurrence: string; cue: string; due: number; cause: string }
+/** `via` lists every observation the cue rests on, through its prerequisites too. */
+interface Pending { occurrence: string; cue: string; due: number; cause: string; via: string[] }
+interface Support { name: string; tick: number; expires: number; via: string[] }
+const own = <T>(r: Record<string, T>, k: string): T | undefined => (Object.hasOwn(r, k) ? r[k] : undefined);
 /** Plain JSON, so a checkpoint can be stored and compared. */
 export interface State {
   wall: number;
@@ -40,8 +43,9 @@ export interface State {
   observed: Record<string, string>;
   quarantined: string[];
   lastSequence: Record<string, number>;
-  latest: Record<string, number>;
-  meanings: Record<string, { tick: number; expires: number; event: string }>;
+  latest: Record<string, { tick: number; sequence: number }>;
+  /** By rule. A meaning holds while any rule that gives it does. */
+  meanings: Record<string, Support>;
   unavailable: string[];
   values: Record<string, string>;
   maps: Record<string, ClockMap>;
@@ -103,13 +107,13 @@ class Machine {
     this.log({ layer: 'effect', occurrence: p.occurrence, cue: cue.id, target: cue.target, effect: cue.effect, simulated: true });
   }
 
-  decide(cue: TraceCue, cause: string): void {
+  decide(cue: TraceCue, cause: string, via: string[] = []): void {
     const s = this.s;
     const no = !s.authority ? 'no-authority' : s.cancelled.includes(cue.id) ? 'cancelled' : cue.branch !== null && cue.branch !== s.branch ? 'other-branch' : s.unavailable.includes(cue.target) ? 'target-unavailable' : null;
     // A time cue whose moment has gone does not fire late. One that waits for a meaning may still fire later.
     if (!no || cue.trigger.type === 'time') s.fired[cue.id] = s.project;
     if (no) { this.log({ layer: 'decision', cue: cue.id, status: 'suppressed', detail: no, cause }); return; }
-    s.pending.push({ occurrence: `${s.run}/${cue.id}`, cue: cue.id, due: s.wall + this.t.policy.effectDelayTicks, cause });
+    s.pending.push({ occurrence: `${s.run}/${cue.id}`, cue: cue.id, due: s.wall + this.t.policy.effectDelayTicks, cause, via });
     this.log({ layer: 'decision', cue: cue.id, status: 'scheduled', detail: '', cause });
   }
   drop(which: (p: Pending) => boolean, why: string): void {
@@ -126,9 +130,9 @@ class Machine {
       if (s.observed[key] === d) return say('duplicate');
       // Neither version can be trusted, so whatever the first one started is withdrawn.
       s.quarantined.push(key);
-      for (const [name, m] of Object.entries(s.meanings)) if (m.event === key) delete s.meanings[name];
+      for (const [rule, m] of Object.entries(s.meanings)) if (m.via.includes(key)) delete s.meanings[rule];
       say('quarantined', 'the same id arrived with different content');
-      this.drop((x) => x.cause === key, 'its observation was quarantined');
+      this.drop((x) => x.via.includes(key), 'an observation it rests on was quarantined');
       return;
     }
     s.observed[key] = d;
@@ -138,13 +142,14 @@ class Machine {
     const tick = sourceToShow(e.sourceTime, s.maps[e.source]!);
     if (tick === null) return say('uncalibrated', 'outside the calibrated range');
     if (tick > s.wall + p.driftTicks) return say('from-the-future', `${tick - s.wall} ticks ahead`);
-    const last = s.lastSequence[e.source], gap = last !== undefined && e.sequence > last + 1 ? `${e.sequence - last - 1} missing before this one` : '';
+    const last = own(s.lastSequence, e.source), gap = last !== undefined && e.sequence > last + 1 ? `${e.sequence - last - 1} missing before this one` : '';
     s.lastSequence[e.source] = Math.max(last ?? 0, e.sequence);
     const age = s.wall - tick, topic = `${e.source}/${e.kind}`;
     if (age > e.expiresAfter) return say('stale', `${age} ticks old, valid for ${e.expiresAfter}`);
     if (age > p.lateTicks) return say('late', `${age} ticks old, limit ${p.lateTicks}`);
-    if (Object.hasOwn(s.latest, topic) && s.latest[topic]! > tick) return say('superseded', 'a newer observation was already used');
-    s.latest[topic] = tick;
+    const newest = own(s.latest, topic);
+    if (newest && (newest.tick > tick || (newest.tick === tick && newest.sequence > e.sequence))) return say('superseded', 'a newer observation was already used');
+    s.latest[topic] = { tick, sequence: e.sequence };
     say('accepted', gap);
     this.interpret(e, key, tick);
   }
@@ -152,16 +157,18 @@ class Machine {
   interpret(e: SensorEvent, key: string, tick: number): void {
     const s = this.s, met = (w: { op: string; value: Value }): boolean => (w.op === 'equals' ? e.value === w.value : typeof e.value === 'number' && e.value >= (w.value as number));
     for (const r of this.t.rules.filter((x) => x.source === e.source && x.kind === e.kind)) {
-      if (!met(r.when)) { delete s.meanings[r.emits]; continue; }
-      const missing = r.requires.find((q) => { const m = s.meanings[q.name]; return !m || s.wall - m.tick > q.withinTicks || s.wall > m.expires; });
+      if (!met(r.when)) { delete s.meanings[r.id]; continue; }
+      const support = r.requires.map((q) => Object.values(s.meanings).filter((m) => m.name === q.name && s.wall - m.tick <= q.withinTicks && s.wall <= m.expires).sort((a, b) => b.tick - a.tick || byText(a.via.join(), b.via.join()))[0]);
+      const missing = r.requires.find((_, k) => !support[k]);
       if (missing) { this.log({ layer: 'interpretation', rule: r.id, event: key, meaning: r.emits, status: 'held', detail: `${missing.name} is missing or too old` }); continue; }
-      s.meanings[r.emits] = { tick, expires: tick + e.expiresAfter, event: key };
+      const via = [...new Set([key, ...support.flatMap((m) => m!.via)])].sort(byText);
+      s.meanings[r.id] = { name: r.emits, tick, expires: tick + e.expiresAfter, via };
       this.log({ layer: 'interpretation', rule: r.id, event: key, meaning: r.emits, status: 'holds', detail: '' });
       const cues = this.t.cues.filter((c) => c.trigger.type === 'meaning' && c.trigger.name === r.emits).sort((a, b) => a.order - b.order || byText(a.id, b.id));
       for (const c of cues) {
         if (!s.playing) this.log({ layer: 'decision', cue: c.id, status: 'suppressed', detail: 'not-playing', cause: key });
         else if (Object.hasOwn(s.fired, c.id)) this.log({ layer: 'decision', cue: c.id, status: 'suppressed', detail: 'already-fired', cause: key });
-        else this.decide(c, key);
+        else this.decide(c, key, via);
       }
     }
   }
@@ -250,12 +257,24 @@ export interface ReplayOptions {
   performed?: readonly string[];
 }
 
+/** Whether a checkpoint can be read at all. Its digest shows that it was not altered by accident, not who made it. */
+function checkpointProblem(c: Checkpoint, trace: Trace): string | null {
+  if (closed(c, ['schema', 'traceDigest', 'stateDigest', 'state'], 'from').length || c.schema !== 'sceno.model.rehearsal-checkpoint/v1') return 'checkpoint';
+  const want = start(trace) as unknown as Record<string, unknown>, got = c.state as unknown;
+  if (closed(got, Object.keys(want), 'from.state').length) return 'checkpoint';
+  const kind = (v: unknown): string => (Array.isArray(v) ? 'list' : v === null ? 'null' : typeof v);
+  for (const [k, v] of Object.entries(want)) { const g = (got as Record<string, unknown>)[k]; if (kind(g) !== kind(v) && !(v === null && typeof g === 'string')) return 'checkpoint'; }
+  let d: string;
+  try { d = digest(got); } catch { return 'checkpoint'; }
+  return d === c.stateDigest ? null : 'checkpoint-changed';
+}
+
 export function replay(trace: Trace, o: ReplayOptions): Replay {
   const invalid = validateTrace(trace);
   if (invalid.length) throw new EvaluationRefused(invalid);
-  const td = traceDigest(trace), from = o.from;
+  const td = traceDigest(trace), from = o.from, broken = from ? checkpointProblem(from, trace) : null;
+  if (broken) throw new EvaluationRefused([problem(broken, 'from')]);
   if (from && from.traceDigest !== td) throw new EvaluationRefused([problem('checkpoint-of-another-trace', 'from')]);
-  if (from && digest(from.state) !== from.stateDigest) throw new EvaluationRefused([problem('checkpoint-changed', 'from')]);
   const s = structuredClone(from?.state ?? start(trace));
   if (!Number.isSafeInteger(o.through) || o.through < s.wall) throw new EvaluationRefused([problem('through', 'through', `must be a tick from ${s.wall}`)]);
   const m = new Machine(structuredClone(trace), s), before = s.log.length;

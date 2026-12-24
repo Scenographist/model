@@ -43,6 +43,7 @@ export function v1ToV2(tick: number, rounding?: Rounding): number {
 /** The v2 tick a frame starts on. Always from frame zero, never from a rounded previous frame. */
 export const frameToTick = (frame: number, r: Rational, rounding: Rounding = 'nearest'): number =>
   within(divide(whole(frame, Number.MAX_SAFE_INTEGER, 'frame') * BigInt(rate(r).den) * BigInt(V2_TICKS_PER_SECOND), BigInt(r.num), rounding), MAX_V2_TICK, 'frame');
+/** The frame playing at a tick, as in the product. To invert `frameToTick`, which rounds to nearest, ask for `nearest` here too. */
 export const tickToFrame = (tick: number, r: Rational, rounding: Rounding = 'floor'): number =>
   Number(divide(whole(tick, MAX_V2_TICK, 'tick') * BigInt(rate(r).num), BigInt(r.den) * BigInt(V2_TICKS_PER_SECOND), rounding));
 /** Whether every frame of this rate starts on a whole v2 tick. */
