@@ -64,6 +64,8 @@ export interface KindSpec {
   /** Time after which a missing change is no longer explained by propagation. */
   readonly settleMs: number;
   readonly artifact?: string;
+  /** The provider never shows this state, so a receipt can only say that the write was accepted. */
+  readonly hidden?: true;
 }
 
 export interface Reference { readonly ref: string; readonly kind: Kind; readonly path: string }
@@ -344,7 +346,7 @@ export const KINDS: Readonly<Record<Kind, KindSpec>> = {
     effects: ['NEW_VERSION', 'SERVES_TRAFFIC'],
     schema: obj({ worker: name, binding: str(BINDING, 64), secretRef: ref, secretVersion: int(1, 1_000_000) }),
     operations: { configure: op('edge.configure/worker-secret', 'PUT', `${W}/secrets`, 'Workers Scripts Write') },
-    executors: ['api', 'wrangler'], immutable: ['/worker', '/binding'],
+    executors: ['api', 'wrangler'], immutable: ['/worker', '/binding'], hidden: true,
   },
 };
 
