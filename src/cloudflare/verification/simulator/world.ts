@@ -88,7 +88,7 @@ export function buildWorld({ extraDnsRecords = 0 }: WorldOptions = {}): Resource
       if (tenant === 'aurora' && env === 'production') for (let n = 4; n < 4 + extraDnsRecords; n++) dns(n, 'A', `h${n}.${host}`, '192.0.2.1', true);
       // Preview and development are set up weaker than production, so there is something to find.
       const weak = env !== 'production';
-      for (const [n, name, value] of [[1, 'ssl', weak ? 'flexible' : 'strict'], [2, 'min_tls_version', weak ? '1.0' : '1.2'], [3, 'always_use_https', weak ? 'off' : 'on'], [4, 'dnssec', weak ? 'disabled' : 'active']] as const) add('setting', id('setting', n), { name, value, editable: true, modified_on: `${DAY}00:00:00Z` }, { zoned: true });
+      for (const [n, name, value] of [[1, 'ssl', weak ? 'flexible' : 'strict'], [2, 'min_tls_version', weak ? '1.0' : '1.2'], [3, 'always_use_https', weak ? 'off' : 'on'], [4, 'dnssec', weak ? 'disabled' : 'active'], [5, 'tls_1_3', 'on']] as const) add('setting', id('setting', n), { name, value, editable: true, modified_on: `${DAY}00:00:00Z` }, { zoned: true });
       add('ruleset', id('ruleset'), { name: 'Managed WAF', kind: 'zone', phase: 'http_request_firewall_managed', version: '1', rules: weak ? [] : [{ id: 'waf-1', action: 'execute', enabled: true, expression: 'true' }] }, { zoned: true });
       add('ruleset', id('ruleset', 2), { name: 'Rate limit', kind: 'zone', phase: 'http_ratelimit', version: '1', rules: weak ? [] : [{ id: 'rate-1', action: 'block', enabled: true, expression: 'http.request.uri.path wildcard "/api/*"' }] }, { zoned: true });
       add('certificate', id('certificate'), { type: 'universal', status: 'active', hosts: [host, `*.${host}`], validity_days: 90 }, { zoned: true });

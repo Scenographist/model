@@ -209,6 +209,17 @@ test('a timeout before the effect changes nothing; one after it does; reading ba
   }
 });
 
+test('a write can land long after its timeout, over what came later', async () => {
+  const sim = new Simulator(), as = 'aurora-development-develop', path = `/accounts/${scopeOf('aurora', 'development').accountId}/d1/database/${idFor('d1', 'aurora', 'development')}`;
+  const set = (mode: string) => call(sim, 'PATCH', path, { ref: as, body: { read_replication: { mode } } }), mode = () => (sim.resources({ kind: 'd1', tenant: 'aurora', environment: 'development' })[0]!.data['read_replication'] as { mode: string } | undefined)?.mode;
+  sim.fault({ match: { method: 'PATCH' }, fault: { kind: 'late-effect', ms: 60_000 } });
+  await assert.rejects(set('auto'), { code: 'TIMEOUT' });
+  assert.deepEqual([mode(), sim.effects.length], [undefined, 0]);
+  await set('disabled'); assert.equal(mode(), 'disabled');
+  sim.clock.advance(60_000); assert.deepEqual([mode(), sim.effects.length], ['auto', 2]);
+  assert.deepEqual(violations(sim), [], 'two different writes, each with one effect');
+});
+
 test('cancellation: before sending there is no call, and while waiting there is no answer', async () => {
   const sim = new Simulator({ latencyMs: [100, 100] }), stop = new AbortController();
   stop.abort();
@@ -287,6 +298,23 @@ test('a new bucket has the storage class that was asked for, a date and a place'
   assert.equal((await make({ name: 'odd', storageClass: 'Glacier' }))[0], 400);
 });
 
+test('an uploaded version says what it runs and is bound to, and nobody can guess its etag', async () => {
+  const path = `/accounts/${scopeOf('aurora', 'development').accountId}/workers/scripts/stage-app-dev/versions`, modules = [{ name: 'index.js', text: 'export default {}' }];
+  const up = async (sim: Simulator, metadata: object, more: object = { modules }) => { const r = await call(sim, 'POST', path, { ref: 'aurora-development-develop', body: { metadata, ...more } as never }); return [r.status, JSON.parse(r.body).result]; };
+  const sim = new Simulator(), form = { main_module: 'index.js', compatibility_date: '2026-08-01', bindings: [{ type: 'ai', name: 'AI' }], keep_bindings: ['secret_text'], annotations: { 'workers/tag': 'one' } };
+  const [status, made] = await up(sim, form);
+  assert.deepEqual([status, made.annotations, made.resources.script_runtime], [200, { 'workers/tag': 'one' }, { compatibility_date: '2026-08-01', usage_model: 'standard' }]);
+  // Secrets stay by name when asked for. Everything else that is not sent is gone.
+  assert.deepEqual(made.resources.bindings.map((b: { type: string }) => b.type), ['ai', 'secret_text']);
+  const seen = JSON.parse((await call(sim, 'GET', `${path}/${made.id}`, { ref: 'aurora-development-develop' })).body).result;
+  assert.deepEqual(seen, made);
+  const list = JSON.parse((await call(sim, 'GET', path, { ref: 'aurora-development-develop' })).body).result.items;
+  assert.equal('resources' in list[0], false); assert.equal(list[0].id, made.id);
+  assert.notEqual(made.resources.script.etag, (await up(new Simulator({ seed: 2 }), form))[1].resources.script.etag);
+  assert.equal((await up(new Simulator({ etagOf: () => 'known' }), form))[1].resources.script.etag, 'known');
+  assert.equal((await up(sim, { ...form, main_module: 'other.js' }))[0], 400); assert.equal((await up(sim, { main_module: 'index.js' }))[0], 400);
+});
+
 test('the journal names every attempt, holds no secret and cannot be changed unseen', async () => {
   const sim = new Simulator();
   await call(sim, 'GET', `${A}/queues`); await call(sim, 'POST', `${W}/deployments`, { body: deploy(1) });
@@ -310,6 +338,52 @@ test('four planted defects each fail the harness', async () => {
   const blind = withFault({ kind: 'timeout-after-effect' });
   await assert.rejects(call(blind, 'POST', `${W}/deployments`, { body: deploy(1) })); await call(blind, 'POST', `${W}/deployments`, { body: deploy(1) });
   assert.deepEqual(violations(blind).map((v) => v.rule), ['blind-repeat', 'repeated-effect']);
+});
+
+test('a version names the build that made it, only inside its own account', async () => {
+  const sim = new Simulator(), of = async (account: string, ids: string) => { const r = await call(sim, 'GET', `${account}/builds/builds`, { query: { version_ids: ids } }); return [r.status, r.status === 200 ? Object.keys(parse(r).result.builds) : null]; };
+  const ids = sim.resources({ kind: 'version', tenant: 'aurora', environment: 'production' }).map((v) => v.id), foreign = sim.resources({ kind: 'version', tenant: 'borealis', environment: 'production' })[0]!.id;
+  // The second run failed, so nobody can say that it made the second version.
+  assert.deepEqual(await of(A, ids.join()), [200, [ids[0]]]); assert.deepEqual(await of(A, foreign), [200, []]);
+  assert.equal((await of(`/accounts/${other.accountId}`, foreign))[0], 403); assert.equal((await of(A, ''))[0], 400); assert.equal((await of(A, Array(21).fill(ids[0]).join()))[0], 400);
+});
+
+test('routes, single rules, reusable policies and Worker settings can be changed, and what a replacement leaves out is gone', async () => {
+  const sim = new Simulator(), one = (kind: 'route' | 'ruleset' | 'access-policy') => sim.resources({ kind, tenant: 'aurora', environment: 'production' })[0]!.id, Z = `/zones/${prod.zoneId}`;
+  const go = async (method: 'GET' | 'PUT' | 'POST' | 'PATCH', path: string, body?: object) => { const r = await call(sim, method, path, body ? { body: body as never } : {}); return [r.status, parse(r).result] as [number, any]; };
+  const route = `${Z}/workers/routes/${one('route')}`;
+  assert.deepEqual((await go('PUT', route, { pattern: 'api.aurora.example/v2/*' }))[1], { id: one('route'), pattern: 'api.aurora.example/v2/*' });
+  assert.equal((await go('PUT', route, {}))[0], 400);
+
+  const rules = `${Z}/rulesets/${one('ruleset')}/rules`, rule = { action: 'block', expression: 'true' };
+  const added = (await go('POST', rules, { ...rule, ref: 'mine', position: { index: 1 } }))[1];
+  assert.deepEqual([added.version, added.rules.map((x: any) => x.ref ?? x.id)], ['2', ['mine', 'waf-1']]);
+  // A rule is replaced whole, and keeps its place when none is given.
+  assert.deepEqual((await go('PATCH', `${rules}/${added.rules[0].id}`, { ...rule, action: 'log' }))[1].rules[0], { id: added.rules[0].id, enabled: true, ...rule, action: 'log' });
+  for (const [path, body, status] of [[`${rules}/nobody`, rule, 404], [`${rules}/waf-1`, { action: 'log' }, 400], [`${rules}/waf-1`, { ...rule, position: { index: 9 } }, 400]] as const) assert.equal((await go('PATCH', path, body))[0], status);
+
+  const policy = `${A}/access/policies/${one('access-policy')}`;
+  await go('PUT', policy, { name: 'crew', decision: 'allow', include: [{ group: { id: 'g1' } }] });
+  assert.deepEqual((await go('GET', policy))[1], { id: one('access-policy'), name: 'crew', decision: 'allow', include: [{ group: { id: 'g1' } }], reusable: true, app_count: 1 });
+  assert.equal((await go('GET', `${A}/access/apps`))[1][0].policies[0].name, 'crew');
+
+  const before = (await go('GET', `${W}/settings`))[1].bindings, keep = before.filter((b: any) => b.name !== 'CACHE');
+  assert.equal((await go('PATCH', `${W}/settings`, { settings: { bindings: [{ name: 'NEW', type: 'inherit' }] } }))[0], 400);
+  assert.deepEqual((await go('PATCH', `${W}/settings`, { settings: { bindings: keep.map((b: any) => ({ name: b.name, type: 'inherit' })) } }))[1].bindings, keep);
+  assert.deepEqual((await go('GET', `${W}/secrets`))[1], [{ name: 'SESSION_KEY', type: 'secret_text' }]);
+  // Refused calls changed nothing.
+  assertEffects(sim, 5);
+});
+
+test('DNS records are found by exact name, content or comment', async () => {
+  const sim = new Simulator(), found = async (query: Record<string, string>) => parse(await call(sim, 'GET', `/zones/${prod.zoneId}/dns_records`, { query })).result.length;
+  await call(sim, 'POST', `/zones/${prod.zoneId}/dns_records`, { body: { type: 'A', name: 'new.aurora.example', content: '192.0.2.9', comment: 'mark-1' } });
+  assert.deepEqual([await found({ 'name.exact': 'NEW.aurora.example' }), await found({ 'content.exact': '192.0.2.9' }), await found({ 'comment.exact': 'mark-1' }), await found({ 'comment.exact': 'mark' })], [1, 1, 1, 0]);
+});
+
+test('an upload without modules is kept as a plain version', async () => {
+  const sim = new Simulator(), r = await call(sim, 'POST', `${W}/versions`, { body: { metadata: { main_module: 'index.js' }, artifact: '7' } });
+  assert.equal(r.status, 200); assertEffects(sim, 1);
 });
 
 test('leaks are found in other encodings, and going back and forth is not a repeat', async () => {
