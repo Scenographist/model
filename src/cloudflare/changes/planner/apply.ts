@@ -8,7 +8,7 @@ import { execute, resume, type EffectPorts, type EffectResult, type Guard } from
 import { type Action, handle, iso } from './primitives.ts';
 import { KINDS, type Kind } from './kinds.ts';
 import type { ChangePlan } from './plan.ts';
-import type { PlanStore } from './ports.ts';
+import type { Entry, PlanStore } from './ports.ts';
 import { word } from './tools.ts';
 
 export const APPLIED_DATA: Schema = object({ planRef: REF, targetRef: REF, entryRef: REF });
@@ -56,18 +56,35 @@ export async function applyTool(
   if (!spec || errors.length) { await deny(null, 'INVALID'); throw new Refusal('INVALID', [...new Set(errors)].slice(0, 10)); }
   const q = given as ApplyInput;
   let plan: ChangePlan | null = null;
+  let entry: Entry | null = null;
   let code = 'PLAN_UNKNOWN';
   try {
     plan = await ctx.plans.get(q.planRef);
     if (plan && (plan.ref !== q.planRef || plan.target.ref !== q.target || plan.operation?.id !== operationId(spec))) { plan = null; code = 'PLAN_MISMATCH'; }
-    const objection = plan ? await early(plan) : null;
+    // A plan that was already used has nothing left to approve. Its outcome can be asked for long after it expired.
+    const used = plan ? await ctx.ledger.find(plan.ref) : null;
+    if (plan && used?.planDigest === plan.digest && used.projectRef === ctx.projectRef) entry = used;
+    const objection = plan && !entry ? await early(plan) : null;
     if (objection !== null) { plan = null; code = objection; }
-  } catch { plan = null; code = 'SOURCE_UNAVAILABLE'; }
+  } catch { plan = null; entry = null; code = 'SOURCE_UNAVAILABLE'; }
+  if (plan && entry) return envelope(q, await look(plan, entry, q, ctx), ctx.clock.now());
   let out: EffectResult = plan
     ? await execute({ requestId: q.requestId, projectRef: ctx.projectRef, actorRef: ctx.actorRef, plan, grantRef: q.grantRef, ...(q.deadlineMs === undefined ? {} : { deadlineMs: q.deadlineMs }) }, ctx, guardOf(plan))
     : { status: 'denied', code, auditId: await deny(q, code), entryRef: null, receipt: null, attempts: [] };
   if (plan && out.code === 'DUPLICATE' && out.entryRef && (out.status === 'pending' || out.status === 'unknown')) out = { ...await resume(out.entryRef, plan, ctx).catch(() => out), auditId: out.auditId };
   return envelope(q, out, ctx.clock.now());
+}
+
+/** The outcome of a plan that was used before. It reads at most, and is audited like every other call. */
+async function look(plan: ChangePlan, entry: Entry, q: ApplyInput, ctx: ApplyContext): Promise<EffectResult> {
+  const none: EffectResult = { status: 'denied', code: 'AUDIT_UNAVAILABLE', auditId: null, entryRef: entry.ref, receipt: null, attempts: [] };
+  try {
+    const auditId = await ctx.ledger.recordDecision({
+      requestId: q.requestId, projectRef: ctx.projectRef, actorRef: ctx.actorRef, operation: plan.operation?.id ?? 'review', environment: plan.target.environment, targetRef: plan.target.ref, planRef: plan.ref, risk: plan.risk, policyRevision: plan.policyRevision,
+      outcome: 'allowed', code: 'LOOKED', at: iso(ctx.clock.now()),
+    });
+    return { ...await resume(entry.ref, plan, ctx).catch((): EffectResult => ({ ...none, status: 'unknown', code: 'SOURCE_UNAVAILABLE' })), auditId };
+  } catch { return none; }
 }
 
 /** Stands where the catalogue wants an audit handle and none could be stored. The status then says `unavailable`. */
