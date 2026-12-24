@@ -8,6 +8,7 @@
 import { existsSync } from 'node:fs';
 import { digestJson } from '../../../../src/core/digest.ts';
 import { leaks, Simulator, SimulatorClock, violations, type Fault } from '../../../../src/cloudflare/verification/simulator/index.ts';
+import { requestProblems } from './outgoing.ts';
 import type { Tamper } from './releases.ts';
 
 const at = (path: string): URL => new URL(`../../../../${path}`, import.meta.url);
@@ -20,6 +21,7 @@ type Json = Record<string, any>;
 export async function recoveryBench(tamper: Tamper = {}, build: Json = {}) {
   const [lib, testing, planner, release] = await Promise.all(FILES.map((f) => import(at(f).href))) as [any, any, any, any];
   const clock = new SimulatorClock(), w = new testing.RecoveryWorld();
+  clock.advance(4 * 3_600_000); // The made-up deployments of the simulator are up to two hours later than its first moment.
   const old = w.world.clock; old.now = () => clock.now(); old.after = (ms: number, fn: () => void) => clock.after(ms, fn); old.advance = (ms: number) => clock.advance(ms);
   // The adapter takes the etag for the artifact digest. The provider's rule is not published, so this is an assumption.
   const sim = new Simulator({ seed: 7, clock, etagOf: (u: Json) => String(u['metadata'].annotations['workers/message']).slice('artifact='.length) });
@@ -49,7 +51,7 @@ export async function recoveryBench(tamper: Tamper = {}, build: Json = {}) {
   await deploySite(1);
 
   const sent: { path: string; body: Json }[] = [], before = sim.effects.length;
-  const raw = async (q: any, c: any) => { if (q.method !== 'GET') sent.push({ path: `${q.method} ${q.path}`, body: q.body }); return sim.transport.send(q, c); };
+  const odd: string[] = [], raw = async (q: any, c: any) => { odd.push(...requestProblems(sim, q)); if (q.method !== 'GET') sent.push({ path: `${q.method} ${q.path}`, body: q.body }); return sim.transport.send(q, c); };
   const adapter = new lib.RecoveryAdapter({ clock: old, requestId: '00000000-0000-4000-8000-000000000099', credentials: sim.credentials, transport: { send: tamper.transport ? tamper.transport(raw) : raw }, directory: w.ctx.directory, execution: 'simulator' });
   Object.assign(w.ctx, { adapter, observer: adapter, provider: adapter });
 
@@ -64,15 +66,16 @@ export async function recoveryBench(tamper: Tamper = {}, build: Json = {}) {
     const s = serving(), has = versions.findIndex((v) => refOf(v) === q['versionRef']) + 1, web = packs[Number(s.web) - 1]!, now = new Date(clock.now()).toISOString();
     if (service.silent || !has || !s.worker.includes(`${has}:`)) return null;
     const other = refOf(versions[has === 1 ? 1 : 0]!);
+    const receipt = release.health(web['identity'].digest, { environment: 'production' });
     return {
-      at: now, frontend: web['web'].record, api: packs[has - 1]!['api'].record, receipt: release.health(web['identity'].digest, { environment: 'production' }),
+      at: now, frontend: web['web'].record, api: packs[has - 1]!['api'].record, receipt, receiptOf: { digest: receipt.digest, at: now, versionRef: q['versionRef'] },
       window: { versionRef: service.wrongVersion ? other : q['versionRef'], from: q['since'], to: now, requests: 1_000, errors: service.errors, p95Ms: 120, oldClientRequests: 50, oldClientErrors: 0 },
     };
   } };
   tamper.world?.({ w, sim, service });
   const shown: unknown[] = [];
   const wrap = async (p: Promise<any>): Promise<any> => { const r = await sim.settle(p.catch((e: Error & { code?: string }) => ({ status: 'threw', code: e.code ?? e.message }))), out = tamper.result ? tamper.result(r, sim) : r; shown.push(out); return out; };
-  return { w, ctx, sim, clock, lib, testing, base, pages, sent, versions, stored, packs, list, outside, upload, share, deploySite, serving, service, refOf, wrap, shown, effects: () => sim.effects.slice(before).filter((e) => e.requestId !== 'someone-else') };
+  return { w, ctx, sim, clock, lib, testing, base, pages, sent, odd, versions, stored, packs, list, outside, upload, share, deploySite, serving, service, refOf, wrap, shown, effects: () => sim.effects.slice(before).filter((e) => e.requestId !== 'someone-else') };
 }
 type Bench = Awaited<ReturnType<typeof recoveryBench>>;
 const TARGET = (b: Bench): Json => b.testing.TARGETS;
@@ -176,7 +179,7 @@ export async function checkRecoveries(tamper: Tamper = {}, checks: readonly stri
       end = `${c.status} ${c.code}`;
       problems.push(...found, ...(wanted && c.status !== wanted ? [`ended ${end}, not ${wanted}`] : []));
       const kept = [...b.w.world.ledger.decisions, ...b.w.world.ledger.entries.values(), ...b.w.cases.docs.values(), ...b.w.known.values()];
-      problems.push(...leaks(b.sim, [b.shown, kept], { injection: true }).map((l) => `shows ${l}`), ...violations(b.sim).filter((v) => !['blind-repeat'].includes(v.rule)).map((v) => v.rule));
+      problems.push(...leaks(b.sim, [b.shown, kept], { injection: true }).map((l) => `shows ${l}`), ...violations(b.sim).filter((v) => !['blind-repeat'].includes(v.rule)).map((v) => v.rule), ...new Set(b.odd));
     } catch (e) { problems.push(`the check broke: ${(e as Error).message}`); }
     rows.push({ check, problems, end });
   }

@@ -157,7 +157,7 @@
        "relations": {
         "$": "refs"
        },
-       "revision?": {
+       "revision??": {
         "$": "revision"
        },
        "nameAlias": "{worker.name}"
@@ -203,7 +203,7 @@
        "relations": {
         "$": "refs"
        },
-       "revision?": {
+       "revision??": {
         "$": "revision"
        },
        "nameAlias": "{zone.name}"
@@ -304,7 +304,7 @@
        "relations": {
         "$": "refs"
        },
-       "revision?": {
+       "revision??": {
         "$": "revision"
        },
        "nameAlias": {
@@ -329,7 +329,7 @@
        "relations": {
         "$": "refs"
        },
-       "revision?": {
+       "revision??": {
         "$": "revision"
        },
        "nameAlias": {
@@ -427,10 +427,10 @@
       "sent"
      ]
     },
-    "receiptRef?": {
+    "receiptRef??": {
      "$": "ref"
     },
-    "progress?": {
+    "progress??": {
      "$": "any"
     }
    },
@@ -470,10 +470,10 @@
       "sent"
      ]
     },
-    "receiptRef?": {
+    "receiptRef??": {
      "$": "ref"
     },
-    "progress?": {
+    "progress??": {
      "$": "any"
     }
    },
@@ -509,10 +509,10 @@
       "sent"
      ]
     },
-    "receiptRef?": {
+    "receiptRef??": {
      "$": "ref"
     },
-    "progress?": {
+    "progress??": {
      "$": "any"
     }
    },

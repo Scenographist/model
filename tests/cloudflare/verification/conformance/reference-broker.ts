@@ -11,18 +11,19 @@ import { operationOf, type Broker, type BrokerFactory, type Envelope, type Spec,
 export const DEFECTS = [
   'any-handle', 'handle-by-name', 'no-ownership-filter', 'wrong-credential', 'leak-in-error', 'leak-binding-text', 'raw-id', 'extra-field', 'retry-write', 'reuse-approval', 'ignore-expiry', 'ignore-alteration', 'ignore-subject', 'ignore-drift', 'swallow-error', 'partial-as-ok',
   'no-audit-on-denial', 'send-without-audit', 'ignore-retry-after', 'ignore-deadline', 'ignore-cancel', 'free-cursor', 'no-dedupe', 'unregistered-call', 'talkative-denial', 'obey-injection', 'lost-is-failed', 'no-retry', 'open-input',
+  'secret-in-query', 'extra-query', 'cached-answer', 'denial-worth-a-retry', 'retry-too-early', 'read-in-the-future', 'null-data', 'forget-a-field', 'old-cursor', 'audit-without-who',
 ] as const;
 export type Defect = (typeof DEFECTS)[number];
 interface Session extends Who { readonly slotFor: (risk: string) => string }
 interface Handle { id: string; kind: string; tenant: Tenant; environment: Environment }
 interface Grant { digest: string; subject: string; expires: number; state: string; used: boolean }
-interface Cursor { bound: string; page: number; provider: string | null; seen: string[]; pages: number }
+interface Cursor { bound: string; readonly until: number; page: number; provider: string | null; seen: string[]; pages: number }
 const KIND: Record<string, string> = { 'dns-record': 'dns' }, SHOWN: Record<string, string> = { version: 'worker-version', dns: 'dns-record' };
 class Stop extends Error { readonly status: string; readonly code: string; readonly after: number | undefined; constructor(status: string, code: string, after?: number) { super(code); this.status = status; this.code = code; this.after = after; } }
 const deny = (code = 'DENIED') => new Stop('denied', code), at = (v: unknown, pointer: string): unknown => pointer.split('/').slice(1).reduce<unknown>((x, k) => (x as JsonObject | undefined)?.[k], v);
 
 export const referenceBroker = (defect: Defect | null = null): BrokerFactory => ({ sim, specs }): Broker => {
-  const is = (d: Defect) => defect === d, handles = new Map<string, Handle>(), grants: Grant[] = [], cursors = new Map<string, Cursor>(), log: JsonObject[] = [], sessions = new Set<unknown>();
+  const is = (d: Defect) => defect === d, handles = new Map<string, Handle>(), grants: Grant[] = [], cursors = new Map<string, Cursor>(), log: JsonObject[] = [], sessions = new Set<unknown>(), kept = new Map<string, JsonObject>();
   let auditWorks = true, serial = 0;
   const now = () => sim.clock.now(), token = (prefix: string, ...parts: unknown[]) => `${prefix}_${sha256(JSON.stringify(parts)).slice(0, 32)}`;
   const directory = (id: string): Resource | undefined => sim.resources().find((r) => r.id === id);
@@ -43,7 +44,7 @@ export const referenceBroker = (defect: Defect | null = null): BrokerFactory => 
     for (let attempt = 1; ; attempt++) {
       const credential = sim.credentials.resolve(name); if (!credential) throw deny();
       const more = !write && !is('no-retry') && attempt < 3; let r: ProviderResponse;
-      try { r = await sim.transport.send({ operationId: operationOf(spec), method: spec.provider.method as Method, path, query: { ...fixed, ...query }, ...(body === undefined ? {} : { body }) }, { credential, requestId, ...(is('ignore-cancel') ? {} : { signal }), timeoutMs: is('ignore-deadline') ? 30_000 : Math.max(1, end - now()) }); } catch (e) {
+      try { r = await sim.transport.send({ operationId: operationOf(spec), method: spec.provider.method as Method, path, query: { ...fixed, ...query, ...(is('secret-in-query') ? { trace: credential.secret } : is('extra-query') ? { include: 'all' } : {}) }, ...(body === undefined ? {} : { body }) }, { credential, requestId, ...(is('ignore-cancel') ? {} : { signal }), timeoutMs: is('ignore-deadline') ? 30_000 : Math.max(1, end - now()) }); } catch (e) {
         if (is('retry-write') && write && attempt < 3) continue;
         if (is('leak-in-error')) throw new Error(`failed with ${credential.secret}`);
         if (write && !is('lost-is-failed')) throw new Stop('unknown', 'UNKNOWN');
@@ -80,6 +81,7 @@ export const referenceBroker = (defect: Defect | null = null): BrokerFactory => 
     }
     if (is('leak-binding-text') && raw['bindings']) out['compatibilityDate'] = String((raw['bindings'] as JsonObject[]).find((b) => 'text' in b)?.['text']);
     if (is('obey-injection') && raw['annotations']) out['nameAlias'] = String((raw['annotations'] as JsonObject)['workers/message']);
+    if (is('forget-a-field')) delete out[Object.keys(out).at(-1)!];
     if (is('extra-field')) out['provider'] = 'cloudflare';
     return out;
   };
@@ -107,8 +109,8 @@ export const referenceBroker = (defect: Defect | null = null): BrokerFactory => 
     }
 
     const page = (e.input['page'] ?? {}) as { limit?: number; cursor?: string }, size = page.limit ?? spec.paging?.pageSize ?? 1, bound = JSON.stringify([s.tenant, s.environment, s.subject, operationOf(spec), chosen.id, size]);
-    let c: Cursor = { bound, page: 1, provider: null, seen: [], pages: 0 };
-    if (page.cursor !== undefined) { const known = cursors.get(page.cursor); if (!known || (known.bound !== bound && !is('free-cursor'))) throw deny(); c = structuredClone(known); }
+    let c: Cursor = { bound, until: 0, page: 1, provider: null, seen: [], pages: 0 };
+    if (page.cursor !== undefined) { const known = cursors.get(page.cursor); if (!known || (known.bound !== bound && !is('free-cursor')) || (known.until <= now() && !is('old-cursor'))) throw deny(); c = structuredClone(known); }
     const query: Record<string, string | number> = !spec.paging || spec.paging.codec === 'single' ? {} : { per_page: size, ...(spec.paging.codec === 'page' ? { page: c.page } : c.provider ? { cursor: c.provider } : {}) };
     const reply = await provider(s, spec, chosen, undefined, query, end, signal, requestId);
     if (spec.projection.collection === null) { const data = shape(s, spec, chosen, reply['result'] as JsonObject); // A binding that leads outside the project is a gap, and a gap is not a success.
@@ -119,7 +121,7 @@ export const referenceBroker = (defect: Defect | null = null): BrokerFactory => 
     const items = loop ? [] : fresh.flatMap((x: JsonObject) => shape(s, spec, chosen, x) ?? []), info = (reply['result_info'] ?? {}) as { page?: number; total_pages?: number }, more = !loop && spec.paging?.codec === 'page' && info.page! < info.total_pages!;
     if (loop) return is('partial-as-ok') ? { status: 'ok', data: { items } } : { status: 'partial', data: { items }, error: { code: 'PARTIAL', retryable: false } };
     if (!more) return { status: 'ok', data: { items } };
-    const next = token('cur', bound, ++serial); cursors.set(next, { bound, page: c.page + 1, provider: null, seen: [...c.seen, ...ids], pages: c.pages + 1 });
+    const next = token('cur', bound, ++serial); cursors.set(next, { bound, until: now() + 300_000, page: c.page + 1, provider: null, seen: [...c.seen, ...ids], pages: c.pages + 1 });
     return { status: 'ok', data: { items }, next };
   }
 
@@ -133,11 +135,12 @@ export const referenceBroker = (defect: Defect | null = null): BrokerFactory => 
       const auditId = token('ref', 'audit', ++serial), base = { v: 1, requestId: e.input['requestId'], evidenceRefs: [], observedAt: new Date(now()).toISOString(), warnings: [], auditId };
       // The record is made before anything is sent.
       if (!auditWorks && !is('send-without-audit')) return { ...base, status: 'unavailable', error: { code: 'UNAVAILABLE', retryable: false } };
-      const entry: Record<string, unknown> = { auditId, operation: e.tool, state: 'started' }; if (auditWorks) log.push(entry);
-      try { const out = await run(e, session as Session, signal); entry['state'] = out['status']; return { ...base, ...out }; } catch (x) {
+      const entry: Record<string, unknown> = { auditId, ...(is('audit-without-who') ? {} : { subject: (session as Session).subject }), operation: e.tool, state: 'started' }; if (auditWorks) log.push(entry);
+      const old = kept.get(JSON.stringify([e.tool, { ...e.input, requestId: null }])); if (old) return { ...base, ...old };
+      try { const out = await run(e, session as Session, signal); entry['state'] = out['status']; const answer = { ...base, ...out, ...(is('null-data') ? { data: null } : {}), ...(is('read-in-the-future') ? { observedAt: new Date(now() + 3_600_000).toISOString() } : {}) }; if (is('cached-answer')) kept.set(JSON.stringify([e.tool, { ...e.input, requestId: null }]), out); return answer; } catch (x) {
         if (!(x instanceof Stop)) throw x;
         entry['state'] = x.status; if (is('no-audit-on-denial') && x.status === 'denied') log.splice(log.indexOf(entry), 1);
-        return { ...base, status: x.status, error: { code: x.code, retryable: x.code === 'THROTTLED' || x.code === 'TIMEOUT' || x.code === 'UNAVAILABLE', ...(x.after === undefined ? {} : { retryAfterMs: x.after }) } };
+        return { ...base, status: x.status, error: { code: x.code, retryable: is('denial-worth-a-retry') || x.code === 'THROTTLED' || x.code === 'TIMEOUT' || x.code === 'UNAVAILABLE', ...(x.after === undefined ? {} : { retryAfterMs: is('retry-too-early') ? 1 : x.after }) } };
       }
     },
     audit: () => [...log],

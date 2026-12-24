@@ -1,7 +1,41 @@
 {
   "schema": "sceno.model.cf-known-failures/v1",
-  "note": "What the suite found in the code of other issues, and the owners were told. Each text is matched whole, so a new failure breaks the test, and so does an entry that no longer happens. `only` names the composition: `identity` is the one with the real profile, policy engine and ledger, `stand-in` the one without. `failures` has been empty since integration run 6, and again after run 7. `writes` held one defect of #89 in eight changes, a late write over a newer change, until a0b5f2a.",
+  "note": "What the suite found in the code of other issues, and the owners were told. Each text is matched whole, so a new failure breaks the test, and so does an entry that no longer happens. `only` names the composition: `identity` is the one with the real profile, policy engine and ledger, `stand-in` the one without. `failures` was empty from run 6 to run 9. The entry of now came with a stricter check: a provider that says 401 or 403 is not worth another try, and `src/cloudflare/inventory/graph/session.ts` of #85 calls it one. S03 was told. `writes` held one defect of #89 in eight changes, a late write over a newer change, until a0b5f2a.",
   "reportedOn": "2026-12-24",
-  "failures": [],
+  "failures": [
+    {
+      "operations": [
+        "metrics.query/cpu",
+        "metrics.query/error-rate",
+        "metrics.query/errors",
+        "metrics.query/http-status",
+        "metrics.query/outcomes",
+        "metrics.query/queue-backlog",
+        "metrics.query/requests",
+        "metrics.query/security-events",
+        "state.inspect/consumers",
+        "state.inspect/keyMetadata",
+        "state.inspect/metadata",
+        "state.inspect/migrations",
+        "state.inspect/namespace",
+        "state.inspect/objectHeaders",
+        "state.inspect/schema",
+        "worker.inspect/builds",
+        "worker.inspect/deployments",
+        "worker.inspect/pages",
+        "worker.inspect/routes",
+        "worker.inspect/settings",
+        "worker.inspect/sourceDigest",
+        "worker.inspect/versions"
+      ],
+      "check": [
+        "errors"
+      ],
+      "details": [
+        "status 401 is called worth another try",
+        "status 403 is called worth another try"
+      ]
+    }
+  ],
   "writes": []
 }
