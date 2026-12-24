@@ -263,6 +263,9 @@ export class RightsGraph {
     return { allow: findings.length === 0, epoch: this.#epoch, permission, acceptance, findings };
   }
 
+  /** Whether this record is about these bytes. Only for callers that already hold an allowing decision. */
+  isDigest(assetId: string, digest: string): boolean { return this.#assets.get(assetId)?.digest === digest; }
+
   /** The notices that must go along with this asset. */
   attributions(assetId: string): readonly string[] {
     const asset = this.#assets.get(assetId);
