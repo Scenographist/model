@@ -10,7 +10,7 @@ import { digestJson } from '../../../core/digest.ts';
 import { REF, STATUS_OF } from '../server/contract.ts';
 import { validate } from '../../../core/json-schema.ts';
 import type { Action, AuditPort, Decision, DecisionRecord, EffectPort, Envelope, ErrorCode, PolicyPort, Result, Status, TrustedSession } from '../server/contract.ts';
-import { canMove, isSettled, JOB_LIMITS, type EffectAdapter, type JobLimits, type JobRecord, type Lease, type LedgerPort, type State } from './contract.ts';
+import { canMove, isSettled, JOB_LIMITS, type EffectAdapter, type JobLimits, type JobRecord, type Lease, type LedgerPort, type State, type TargetPort } from './contract.ts';
 
 export interface JobDeps {
   readonly clock: Clock;
@@ -20,6 +20,8 @@ export interface JobDeps {
   readonly audit: AuditPort;
   readonly ledger: LedgerPort;
   readonly adapter: EffectAdapter;
+  /** Left out only where a handle means the same to every session. */
+  readonly targets?: TargetPort;
   readonly newId: () => string;
   readonly limits?: Partial<JobLimits>;
 }
@@ -50,9 +52,12 @@ const READ_PAUSE_MS = [1_000, 2_000, 4_000, 8_000, 15_000] as const;
 export const ownerOf = (s: TrustedSession): string => digestJson([s.project, s.environment, s.subject]);
 const planOf = (e: Envelope): string | null => (validate(REF, e.input['planRef'] ?? null).valid ? String(e.input['planRef']) : null);
 
+const SAME: TargetPort = { name: (_, handle) => handle, handle: (_, name) => name };
+
 export class JobManager implements EffectPort {
   readonly #d: JobDeps;
   readonly #limits: JobLimits;
+  readonly #targets: TargetPort;
   readonly #jobs = new Map<string, Job>();
   readonly #waiting = new Set<() => void>();
   #closed = false;
@@ -60,6 +65,7 @@ export class JobManager implements EffectPort {
   constructor(deps: JobDeps) {
     this.#d = deps;
     this.#limits = { ...JOB_LIMITS, ...deps.limits };
+    this.#targets = deps.targets ?? SAME;
     // After a restart the inputs are gone. What was not started is ended; what was started is only looked up.
     for (const { dispatchAuditId, ...record } of deps.ledger.open()) this.#jobs.set(record.jobRef, this.#restored(record, dispatchAuditId));
   }
@@ -113,14 +119,17 @@ export class JobManager implements EffectPort {
     const owner = ownerOf(session), key = digestJson([owner, action.tool, action.variant, requestId]);
     const same = [...this.#jobs.values()].find((j) => j.record.key === key);
     if (same) return same.record.action.inputDigest !== action.inputDigest ? answer('INVALID', 'input-request-id-reused') : await same.stored ? this.#show(same, requestId, auditId) : answer('UNAVAILABLE', 'ledger-unavailable');
+    let resource: string | null = null;
+    try { resource = this.#targets.name(session, action.target); } catch { /* refused below */ }
+    if (typeof resource !== 'string') return answer('DENIED', 'target-not-available');
     // Two changes to one target could each undo the other, and an unresolved one must be cleared up first.
     const planRef = planOf(envelope), alike = (r: JobRecord): boolean => r.project === session.project && r.environment === session.environment;
-    const busy = [...this.#jobs.values()].find((j) => alike(j.record) && j.record.action.target === action.target && !isSettled(j.state));
+    const busy = [...this.#jobs.values()].find((j) => alike(j.record) && j.record.resource === resource && !isSettled(j.state));
     if (busy) return answer('STALE', busy.state === 'unknown' ? 'target-unresolved' : 'target-busy');
     const mine = [...this.#jobs.values()].filter((j) => j.record.owner === owner && !isSettled(j.state)), waiting = mine.filter((j) => j.state === 'queued' || j.state === 'reserved').length;
     if (this.queued >= this.#limits.queued || waiting >= this.#limits.queuedPerOwner || mine.length >= this.#limits.openPerOwner || this.#jobs.size >= this.#limits.held) return answer('THROTTLED', 'queue-full', 5_000);
 
-    const record: JobRecord = { jobRef: `ref_${this.#d.newId()}`, owner, project: session.project, environment: session.environment, key, action, planRef, submitAuditId: auditId, createdAt: this.#d.clock.now() };
+    const record: JobRecord = { jobRef: `ref_${this.#d.newId()}`, owner, project: session.project, environment: session.environment, key, action, resource, planRef, submitAuditId: auditId, createdAt: this.#d.clock.now() };
     const j = this.#job(record, 'queued', 'submitted');
     j.envelope = envelope; j.session = session;
     try { j.epoch = this.#d.policy.epoch(session); } catch { return answer('UNAVAILABLE', 'policy-unavailable'); }
@@ -148,11 +157,14 @@ export class JobManager implements EffectPort {
   async #find(jobRef: string, target: string, session: TrustedSession, tool: 'job.get' | 'job.cancel'): Promise<Job | null> {
     await this.sweep();
     const j = this.#jobs.get(jobRef);
-    if (this.#closed || !j || !this.#d.holds(session) || j.record.owner !== ownerOf(session) || j.record.action.target !== target) return null;
+    if (this.#closed || !j || !this.#d.holds(session) || j.record.owner !== ownerOf(session)) return null;
     try {
+      // The catalogue of #73 has the job itself as the target. The resource is accepted too.
+      const own = this.#targets.handle(session, j.record.resource);
+      if (typeof own !== 'string' || (target !== jobRef && target !== own)) return null;
       const epoch = this.#d.policy.epoch(session), a = j.record.action;
       // Reading needs a read of the target. Cancelling carries the risk of the change itself.
-      const decision = await this.#port(() => this.#d.policy.authorize(session, { tool, variant: 'default', risk: tool === 'job.get' ? 'R' : a.risk, target: a.target, refs: [jobRef], inputDigest: digestJson(jobRef) }));
+      const decision = await this.#port(() => this.#d.policy.authorize(session, { tool, variant: 'default', risk: tool === 'job.get' ? 'R' : a.risk, target: own, refs: [jobRef], inputDigest: digestJson(jobRef) }));
       if (decision?.effect !== 'allow' || !this.#d.holds(session) || this.#d.policy.epoch(session) !== epoch) return null;
       // A new connection of the same agent takes the job over when the old one has ended. The policy revision stays the one of the submission.
       // A job accepted under an older credential is not sent under a new one.
@@ -258,10 +270,10 @@ export class JobManager implements EffectPort {
     j.dispatchAuditId = auditId;
     this.#move(j, 'sent', 'sent'); j.sentAt = clock.now();
     const ctl = new AbortController();
-    let outcome: 'accepted' | 'rejected' | 'unclear' = 'unclear';
+    let outcome: 'accepted' | 'rejected' | 'not-sent' | 'unclear' = 'unclear';
     try { outcome = await this.#within(adapter.send(envelope, { jobRef: j.record.jobRef, session, signal: ctl.signal }), this.#limits.sendMs, ctl); } catch { /* It may have arrived. */ }
     if (!this.#valid(j, l) || !is('sent')) return j.state;
-    if (outcome === 'rejected') { await this.#settle(j, 'failed', 'provider-refused'); return j.state; }
+    if (outcome === 'rejected' || outcome === 'not-sent') { await this.#settle(j, 'failed', outcome === 'rejected' ? 'provider-refused' : 'not-sent'); return j.state; }
     this.#move(j, 'verifying', outcome === 'accepted' ? 'accepted' : 'no-clear-answer');
     await this.#verify(j, l);
     return j.state;
