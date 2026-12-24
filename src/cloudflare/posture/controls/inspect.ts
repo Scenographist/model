@@ -172,10 +172,10 @@ export function createControls({ session, snapshots = new Snapshots(session.opti
       const order = [...items].sort((a, b) => a.precedence - b.precedence || byText(a.id, b.id));
       const position = new Map(order.map((r, i) => [r.id, i + 1]));
       const now = session.options.clock.now();
-      const controls = each(p, 'gateway-rule', all, items, coverage, ({ id, precedence, readable, endsAt, deleted, scheduled, ...facts }) => {
+      const controls = each(p, 'gateway-rule', all, items, coverage, ({ id, precedence, readable, endsAt, over, scheduled, ...facts }) => {
         const reasons = [...(readable && facts.enabled !== 'unknown' ? [] : ['rule-not-readable']), ...(items.some((x) => x.id !== id && x.precedence === precedence) ? ['order-ambiguous'] : [])];
         // An end counts more than a schedule.
-        const applies = deleted || (endsAt !== null && endsAt <= now) ? 'ended' : !readable ? 'unknown' : endsAt !== null ? 'until-its-end' : scheduled ? 'scheduled' : 'always';
+        const applies = over || (endsAt !== null && endsAt <= now) ? 'ended' : !readable ? 'unknown' : endsAt !== null ? 'until-its-end' : scheduled ? 'scheduled' : 'always';
         return { ...facts, applies, position: position.get(id)!, reasons, ...(reasons.length ? { state: 'unknown' } : {}) };
       });
       const last = Number.MAX_SAFE_INTEGER;
