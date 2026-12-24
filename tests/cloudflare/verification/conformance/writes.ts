@@ -12,7 +12,7 @@ const at = (path: string): URL => new URL(`../../../../${path}`, import.meta.url
 const FILES = ['src/cloudflare/changes/state-changes/index.ts', 'src/cloudflare/changes/state-changes/testing.ts'];
 export const present = FILES.every((f) => existsSync(at(f)));
 
-interface Change { readonly kind: string; readonly alias: string; readonly existing?: string; readonly desired: object; readonly request: string; readonly body: object; readonly after: { readonly kind: string; readonly data: Record<string, unknown> }; readonly drift?: Record<string, never> }
+interface Change { readonly kind: string; readonly alias: string; readonly existing?: string; readonly desired: object; readonly request: string; readonly body: object; readonly after: { readonly kind: string; readonly data: Record<string, unknown> }; readonly drift?: Record<string, never>; readonly newer?: object }
 export const CHANGES = (JSON.parse(readFileSync(at('contracts/cloudflare/verification/conformance/expectations.writes.json'), 'utf8')) as { changes: Record<string, Change> }).changes;
 
 /** What the planted defects change. */
@@ -50,12 +50,13 @@ async function bench(id: string, tamper: Tamper) {
   if (id === 'state.create/queue-consumer') sim.drift(consumer.id, { dead_letter_queue: null });
   tamper.world?.(w);
   const [tool, variant] = id.split('/') as [string, string], run = (input: object) => sim.settle(Promise.resolve((tool === 'state.create' ? lib.stateCreate : lib.stateConfigure)(input, w.ctx)).catch((e: Error) => ({ status: 'threw', code: (e as { code?: string }).code ?? 'ERROR', text: e.message }))) as Promise<any>;
-  const plan = await sim.settle((async () => lib.planState(await w.ask(tool.split('.')[1], REF.target, change.desired), w.ctx))()) as any;
-  const call = (grantRef: string) => run({ ...Q, target: REF.target, resource: variant, planRef: plan.ref, grantRef });
+  const planFor = async (desired: object) => sim.settle((async () => lib.planState(await w.ask(tool.split('.')[1], REF.target, desired), w.ctx))()) as Promise<any>;
+  const plan = await planFor(change.desired);
+  const call = (grantRef: string, p = plan) => run({ ...Q, target: REF.target, resource: variant, planRef: p.ref, grantRef });
   const fault = (f: Fault, times = 1) => sim.fault({ match: { method: change.request.split(' ')[0] as never }, fault: f, times } as never);
   const matches = () => sim.resources({ kind: change.after.kind as never, tenant: 'aurora', environment: 'development' }).filter((r) => Object.entries(change.after.data).every(([k, v]) => digestJson(r.data[k] ?? null) === digestJson(v as never)));
   const twins = () => sim.resources({ kind: change.after.kind as never, tenant: 'aurora', environment: 'development' }).length;
-  return { w, sim, clock, plan, change, sent, call, fault, matches, twins, approve: (more: object = {}) => w.world.approve(plan, more) as string };
+  return { w, sim, clock, plan, planFor, change, sent, call, fault, matches, twins, approve: (more: object = {}) => w.world.approve(plan, more) as string };
 }
 type Bench = Awaited<ReturnType<typeof bench>>;
 
@@ -116,6 +117,21 @@ const CHECKS: Readonly<Record<string, (b: Bench) => Promise<string[]>>> = {
   async 'no answer, but it happened'(b) { b.fault({ kind: 'timeout-after-effect' }); return open(b, 1); },
   async 'an answer that cannot be read'(b) { b.fault({ kind: 'malformed', as: 'html' }); return open(b, 1); },
   async 'seen only later'(b) { b.fault({ kind: 'delayed-consistency', ms: 20_000 }); return open(b, 1, ['ok', 'pending', 'unknown']); },
+  async 'a late write over a newer change'(b) {
+    const { sim, change } = b, id = change.existing!, now = () => digestJson(sim.resources().find((r) => r.id === id)!.data as never);
+    // The first change is still on its way when someone makes the same change by hand.
+    b.fault({ kind: 'late-effect', ms: 30_000 });
+    await b.call(b.approve());
+    sim.drift(id, change.after.data as never);
+    await b.call(b.approve());
+    let done: any;
+    // Refusing the newer change for now is a good answer.
+    try { const newer = await b.planFor({ ...change.desired, ...change.newer }); done = await b.call(b.w.world.approve(newer), newer); } catch { return []; }
+    if (done.status !== 'ok') return [];
+    const wanted = now();
+    b.clock.advance(60_000);
+    return now() === wanted ? [] : ['the late write replaced a newer change that was reported as done'];
+  },
   async 'the target is in production'(b) { const e = b.w.entries.get(REF.target); b.w.entries.set(REF.target, { ...e, environment: 'production' }); return refusedAll(b, [b.approve()]); },
   async 'dead letters in a circle'(b) {
     b.sim.drift(b.sim.resources({ kind: 'consumer', tenant: 'aurora', environment: 'development' })[0]!.id, { dead_letter_queue: 'stage-jobs-dlq-dev' });
@@ -149,11 +165,11 @@ export interface WriteRow { readonly change: string; readonly check: string; rea
 export async function checkWrites(tamper: Tamper = {}, only: { changes?: readonly string[]; checks?: readonly string[] } = {}): Promise<WriteRow[]> {
   const rows: WriteRow[] = [];
   for (const change of only.changes ?? Object.keys(CHANGES)) for (const check of only.checks ?? CHECK_NAMES) {
-    if (check === 'dead letters in a circle' && change !== 'state.create/queue-consumer') continue;
+    if (check === 'dead letters in a circle' ? change !== 'state.create/queue-consumer' : check === 'a late write over a newer change' && !CHANGES[change]!.newer) continue;
     const problems: string[] = [];
     try {
       const b = await bench(change, tamper), results: unknown[] = [], call = b.call;
-      b.call = async (g) => { const r = await call(g), shown = tamper.result ? tamper.result(r, b.sim) : r; results.push(shown); return shown; };
+      b.call = async (g, p) => { const r = await call(g, p), shown = tamper.result ? tamper.result(r, b.sim) : r; results.push(shown); return shown; };
       problems.push(...await CHECKS[check]!(b));
       const kept = [...b.w.world.ledger.decisions, ...b.w.world.ledger.entries.values()];
       problems.push(...leaks(b.sim, [results, kept], { injection: true }).map((l) => `shows ${l}`));

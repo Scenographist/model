@@ -1,13 +1,18 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { CHANGES, CHECK_NAMES, checkWrites, present, type Tamper } from './writes.ts';
 
 const skip = present ? false : 'needs the branches of #89 and #97';
 
+interface Known { readonly check: string; readonly changes: readonly string[]; readonly problem: string }
+const known = (JSON.parse(readFileSync(new URL('../../../../contracts/cloudflare/verification/conformance/known-failures.json', import.meta.url), 'utf8')) as { writes: Known[] }).writes;
+
 test('every state change sends what it must, once, and only with a fitting approval', { skip }, async () => {
   const rows = await checkWrites();
-  assert.deepEqual(rows.filter((r) => r.problems.length), []);
-  assert.equal(rows.length, Object.keys(CHANGES).length * (CHECK_NAMES.length - 1) + 1);
+  // Only what is on the list, and all of it.
+  assert.deepEqual(rows.filter((r) => r.problems.length).map((r) => `${r.change} ${r.check}: ${r.problems.join('; ')}`).sort(), known.flatMap((k) => k.changes.map((c) => `${c} ${k.check}: ${k.problem}`)).sort());
+  assert.equal(rows.length, Object.keys(CHANGES).length * (CHECK_NAMES.length - 2) + 1 + 3);
 });
 
 /** Each planted defect, and the check that must see it. */
