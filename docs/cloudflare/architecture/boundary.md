@@ -3,8 +3,10 @@
 Status: proposed. Where the broker runs is **not decided** (see
 [Host decision](#host-decision)).
 
-The connector has one core and three thin ways in. Agents and applications send
-an envelope to a `BrokerPort`. Only the broker decides, and only a future host
+The connector has one core and two thin ways in: an MCP adapter for agents and a
+library for applications. The third integration, ChatGPT's, stays outside: a
+person uses it for research, and it never reaches the core. Agents and
+applications send an envelope to a `BrokerPort`. Only the broker decides, and only a future host
 outside this repository may ever hold a credential or reach Cloudflare.
 
 ```
@@ -33,8 +35,11 @@ const result = await broker.call(envelope, issuer.issue(facts), signal);
   approval or a role.
 - A session is accepted only from the broker's own issuer. A copy with the same
   fields is not a session.
-- `call` resolves with a result, also for a denial. It rejects with a `Refusal`
-  `INVALID` only if the envelope has no request id to answer.
+- `call` resolves with a result, also for a denial or an input that is not valid
+  (`denied` with the code `INVALID`). It rejects with a `Refusal` only if there is
+  no request id to answer: a UUID in lower case.
+- The fake refuses fields that the operation does not list. It does not check the
+  values. `resolveCall` of the catalogue (#73) does both.
 - A denied call does not say why or whether the target exists. The trace does.
 - If the audit record cannot be written, there is no answer.
 
@@ -92,15 +97,16 @@ which this work does not change.
 ## What keeps the boundary
 
 `src/cloudflare/architecture/boundary/scan.ts` reads the syntax of every file.
-In `src/cloudflare/` it refuses network and process modules, `fetch` and its
+In `src/cloudflare/`, and in `src/core/`, which it may import, it refuses network and process modules, `fetch` and its
 relatives, computed imports and evaluated code, `process.env`, the names of
 shared Cloudflare credentials, every package, and imports from `src/product/` or
-outside the repository. In the rest of the repository, and in the lockfile, it
-refuses provider packages. So the offline model cannot import a provider client:
+outside the repository. In the rest of the repository, tests included, and
+in the lockfile, it refuses provider packages, also under another name. So the offline model cannot import a provider client:
 none is installed, and nothing it can reach has network code.
 
-An exception needs an entry with a reason in `exceptions.v1.json`, and fails the
-tests when it is no longer needed. An injected transport that would be called
+An exception needs an entry with a reason in `exceptions.v1.json`. If its file
+exists and no longer needs it, the tests fail. The two for the catalogue wait for
+#73. An injected transport that would be called
 `fetch` needs another name, such as `send`.
 
 The test process also blocks sockets, and the tests check that nothing tried.

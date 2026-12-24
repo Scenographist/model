@@ -27,8 +27,8 @@ export interface BrokerResult {
 
 export interface BrokerPort {
   /**
-   * Resolves with a result, also when it is denied. Rejects with a Refusal
-   * `INVALID` only when there is no request id to answer.
+   * Resolves with a result, also when it is denied or not valid. Rejects with a
+   * Refusal `INVALID` only when there is no request id to answer.
    */
   call(envelope: Envelope, session: TrustedSession, signal: AbortSignal): Promise<BrokerResult>;
 }
@@ -57,6 +57,7 @@ export class SessionIssuer {
   constructor(clock: Clock) { this.#clock = clock; }
 
   issue(facts: SessionFacts): TrustedSession {
+    if (!isPlainObject(facts)) throw new Refusal('INVALID_SESSION', 'the facts of a session are not valid');
     const { subject, project, environment, policyRevision, credentialGeneration, expiresAt } = facts;
     const words = [subject, project, policyRevision].every((s) => typeof s === 'string' && /^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/.test(s));
     if (!words || !['development', 'preview', 'production'].includes(environment) || !Number.isSafeInteger(credentialGeneration) || credentialGeneration < 0 || !Number.isSafeInteger(expiresAt)) throw new Refusal('INVALID_SESSION', 'the facts of a session are not valid');
@@ -72,12 +73,21 @@ export class SessionIssuer {
 
 const REQUEST_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
+/** The request id of an envelope, if it has one that can be answered. */
+export function requestIdOf(envelope: unknown): string | null {
+  try {
+    const input = isPlainObject(envelope) ? envelope['input'] : null;
+    const id = isPlainObject(input) ? input['requestId'] : null;
+    return typeof id === 'string' && REQUEST_ID.test(id) ? id : null;
+  } catch { return null; }
+}
+
 /** A private copy of the envelope, or a Refusal that repeats nothing of it. */
 export function readEnvelope(envelope: unknown): Envelope & { readonly requestId: string } {
   if (!isPlainObject(envelope) || Object.keys(envelope).sort().join() !== 'input,tool' || typeof envelope['tool'] !== 'string' || !isPlainObject(envelope['input'])) throw new Refusal('INVALID', 'an envelope holds a tool and an input, and nothing else');
   let input: JsonObject;
   try { input = structuredClone(envelope['input']) as JsonObject; } catch { throw new Refusal('INVALID', 'the input must be plain data'); }
   const requestId = input['requestId'];
-  if (typeof requestId !== 'string' || !REQUEST_ID.test(requestId)) throw new Refusal('INVALID', 'the input needs a request id');
+  if (typeof requestId !== 'string' || !REQUEST_ID.test(requestId)) throw new Refusal('INVALID', 'the input needs a request id: a UUID in lower case');
   return { tool: envelope['tool'], input, requestId };
 }

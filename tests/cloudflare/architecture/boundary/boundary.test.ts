@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { ManualClock } from '../../../../src/core/clock.ts';
@@ -14,13 +16,13 @@ const fixture = contract('trace.v1.json');
 const [read, write] = fixture.calls;
 
 const facts: SessionFacts = { subject: 'agent-1', project: 'scenographist', environment: 'development', policyRevision: 'policy-1', credentialGeneration: 1, expiresAt: Date.parse('2026-01-01T01:00:00Z') };
-function setup(audit?: (e: TraceEntry) => void) {
+function setup(audit?: (e: TraceEntry) => void | Promise<void>) {
   const clock = new ManualClock();
   const issuer = new SessionIssuer(clock);
   const trace: TraceEntry[] = [];
   const broker = new FakeBroker({
     clock, holds: issuer.holds, audit: audit ?? ((e) => { trace.push(e); }),
-    operations: { 'worker.inspect': { effect: 'read', answers: { scenographist: { 'ref_example-worker000000': { nameAlias: 'stage-api' } } } }, 'worker.deploy': { effect: 'write' } },
+    operations: { 'worker.inspect': { effect: 'read', fields: ['view'], answers: { scenographist: { 'ref_example-worker000000': { nameAlias: 'stage-api' } } } }, 'worker.deploy': { effect: 'write', fields: ['planRef', 'view'] } },
   });
   return { clock, issuer, trace, broker, session: issuer.issue(facts), signal: new AbortController().signal };
 }
@@ -41,10 +43,10 @@ test('a denial looks the same whatever the reason', async () => {
   const s = setup();
   const other = s.issuer.issue({ ...facts, project: 'other' });
   const ask = (tool: string, session: unknown, target = 'ref_example-worker000000') => s.broker.call({ tool, input: { ...read.envelope.input, target } }, session as TrustedSession, s.signal);
-  const results = [await ask('worker.inspect', s.session, 'ref_someone-elses-0000000'), await ask('worker.inspect', other), await ask('worker.inspect', s.session, '__proto__'), await ask('cloudflare.request', s.session), await ask('worker.deploy', s.session),
+  const results = [await ask('worker.inspect', s.session, 'ref_someone-elses-0000000'), await ask('worker.inspect', other), await ask('worker.inspect', s.session, '__proto__'), await ask('worker.inspect', s.issuer.issue({ ...facts, project: 'constructor' }), 'name'), await ask('cloudflare.request', s.session), await ask('worker.deploy', s.session),
     await ask('worker.inspect', { ...facts }), await ask('worker.inspect', null), await ask('worker.inspect', setup().session)];
   assert.equal(new Set(results.map(({ auditId, ...r }) => JSON.stringify(r))).size, 1);
-  assert.deepEqual(s.trace.map((t) => t.reason), ['target-not-granted', 'target-not-granted', 'target-not-granted', 'unknown-operation', 'write-without-provider', 'no-session', 'no-session', 'no-session']);
+  assert.deepEqual(s.trace.map((t) => t.reason), ['target-not-granted', 'target-not-granted', 'target-not-granted', 'target-not-granted', 'unknown-operation', 'write-without-provider', 'no-session', 'no-session', 'no-session']);
 });
 
 test('a session ends, cannot be changed and needs valid facts', async () => {
@@ -53,24 +55,33 @@ test('a session ends, cannot be changed and needs valid facts', async () => {
   s.clock.advance(3_600_000);
   assert.equal((await s.broker.call(read.envelope, s.session, s.signal)).status, 'denied');
   for (const bad of [{ subject: '' }, { project: 'a b' }, { environment: 'staging' }, { credentialGeneration: -1 }, { expiresAt: NaN }]) assert.throws(() => s.issuer.issue({ ...facts, ...bad } as SessionFacts), /INVALID_SESSION/);
+  assert.throws(() => s.issuer.issue(null as any), /INVALID_SESSION/);
 });
 
 test('a malformed envelope is refused without repeating it', async () => {
   const s = setup();
-  for (const bad of [null, {}, { ...read.envelope, approved: 'canary' }, { tool: 'worker.inspect', input: { requestId: 'canary' } }, { tool: 1, input: {} }, { tool: 'worker.inspect', input: Object.defineProperty({}, 'requestId', { enumerable: true, get: () => 'canary' }) }]) {
+  for (const bad of [null, {}, { tool: 'worker.inspect', input: { requestId: 'canary' } }, { tool: 1, input: {} }, { tool: 'worker.inspect', input: Object.defineProperty({}, 'requestId', { enumerable: true, get: () => 'canary' }) }]) {
     await assert.rejects(s.broker.call(bad as any, s.session, s.signal), (e: Error) => /^INVALID/.test(e.message) && !e.message.includes('canary'));
   }
   assert.equal(s.trace.length, 0);
+  const { input, tool } = read.envelope;
+  for (const bad of [{ tool, input, approved: true }, { tool: 1, input }, { tool, input: { ...input, accountId: 'canary' } }, { tool, input: { ...input, v: 2 } }, { tool, input: { ...input, view: () => 'canary' } }]) {
+    const r = await s.broker.call(bad as any, s.session, s.signal);
+    assert.deepEqual([r.status, r.error?.code, r.requestId, s.trace.at(-1)?.reason], ['denied', 'INVALID', input.requestId, 'invalid-input']);
+  }
+  assert.equal((await s.broker.call(read.envelope, s.session, undefined as any)).error?.code, 'INVALID');
 });
 
 test('without an audit record there is no answer, and a cancelled call has none', async () => {
-  const down = setup(() => { throw new Error('disk full'); });
-  const r = await down.broker.call(read.envelope, down.session, down.signal);
-  assert.equal(r.status, 'unavailable');
-  assert.equal(r.data, undefined);
+  for (const audit of [() => { throw new Error('disk full'); }, async () => { throw new Error('disk full'); }]) {
+    const down = setup(audit);
+    const r = await down.broker.call(read.envelope, down.session, down.signal);
+    assert.deepEqual([r.status, r.warnings, r.data], ['unavailable', ['audit-unavailable'], undefined]);
+  }
   const s = setup();
   const cancelled = await s.broker.call(read.envelope, s.session, AbortSignal.abort());
   assert.deepEqual([cancelled.status, cancelled.warnings, cancelled.data], ['unavailable', ['cancelled'], undefined]);
+  assert.equal(s.trace.at(-1)!.decision, 'cancelled');
 });
 
 test('the port cannot be called without a trusted session', () => {
@@ -95,7 +106,9 @@ test('only versions that fit run together', () => {
   assert.throws(() => checkCompatible(CORE, adapter, { ...profile, needsContract: '2.0' }), /INCOMPATIBLE: the profile/);
   assert.throws(() => checkCompatible(CORE, { ...adapter, adapter: 'proxy' } as any, profile), /INCOMPATIBLE/);
   assert.throws(() => checkCompatible(CORE, { ...adapter, force: true } as any, profile), /INVALID_MANIFEST/);
-  assert.throws(() => checkCompatible({ ...CORE, contract: 'latest' }, adapter, profile), /INVALID_MANIFEST/);
+  assert.throws(() => checkCompatible(CORE, { ...adapter, adapter: 'chatgpt-managed' } as any, profile), /INCOMPATIBLE/);
+  for (const bad of [{ project: '' }, { project: 42 }, { schema: '1' }]) assert.throws(() => checkCompatible(CORE, adapter, { ...profile, ...bad } as any), /INVALID_MANIFEST/);
+  for (const bad of [{ contract: 'latest' }, { host: 42 }, { profileSchemas: ['1'] }]) assert.throws(() => checkCompatible({ ...CORE, ...bad } as any, adapter, profile), /INVALID_MANIFEST/);
 });
 
 test('there is no host until the owner decides, and never this repository', () => {
@@ -104,7 +117,9 @@ test('there is no host until the owner decides, and never this repository', () =
   assert.throws(() => requireHost(null), /HOST_UNDECIDED/);
   assert.throws(() => requireHost({ ...decision, host: 'model-repository' }), /HOST_NOT_ALLOWED/);
   assert.throws(() => requireHost({ ...decision, decidedBy: '' }), /HOST_UNDECIDED/);
-  assert.equal(requireHost(decision), decision);
+  for (const bad of [{ host: 'laptop' }, { host: undefined }, { decidedOn: '2026-99-99' }, { record: 'https://github.com/' }, { record: undefined }, { force: true }]) assert.throws(() => requireHost({ ...decision, ...bad } as any), /^Refusal: HOST_/);
+  assert.throws(() => requireHost(undefined), /HOST_UNDECIDED/);
+  assert.deepEqual(requireHost(decision), decision);
 });
 
 test('the scan names each way across the boundary', () => {
@@ -119,10 +134,24 @@ test('the scan names each way across the boundary', () => {
     ["import x from '../../../product/pin.ts';", 'product-import'], ["import x from '@scenographist/scene';", 'product-import'], ["import x from '../../../../../scenographist/worker/services/mcp/server.ts';", 'outside-import'], ["import x from '/srv/x.ts';", 'outside-import'],
     ["import x from '../../../net/guard.ts';", 'outside-import'],
     ['process.env.HOME;', 'environment'], ["process['env'];", 'environment'], ['const { env } = process;', 'environment'], ["process.getBuiltinModule('net');", 'environment'],
-    ["const name = 'CLOUDFLARE_API_TOKEN';", 'shared-token'], ["read('/srv/x/.wrangler/config');", 'shared-token'],
+    ["const name = 'CLOUDFLARE_API_TOKEN';", 'shared-token'], ["read('/srv/x/.wrangler/config');", 'shared-token'], ['read(`${top}/.wrangler/config`);', 'shared-token'], ['read(`${top}/.env`);', 'shared-token'], ["const line = 'CLOUDFLARE_API_TOKEN=';", 'shared-token'], ["const k = 'CLOUDFLARE_GLOBAL_API_KEY';", 'shared-token'],
+    ['/// <reference types="@cloudflare/workers-types" />', 'provider-package'], ['/// <reference path="../../../product/pin.ts" />', 'product-import'],
   ];
   for (const [text, rule] of cases) assert.deepEqual(rules(text), [rule], text);
   assert.deepEqual(rules("import { x } from '../../../core/digest.ts';\nimport { y } from '../w/v.ts';\nimport { readFileSync } from 'node:fs';\nconst a = { fetch: 1 }; a.fetch; type F = typeof fetch; process.argv;"), []);
+  for (const fine of ['for (const module of list) use(module);', 'const { global } = scope; use(global);', 'function process() {}', 'class A { get fetch() { return 1; } }', 'const { fetch: send } = deps; send();', "import { setTimeout } from 'node:timers/promises';", "import { DatabaseSync } from 'node:sqlite';", 'process.exit(1);']) assert.deepEqual(rules(fine), [], fine);
+});
+
+test('the scan covers the shared core and the tests, and needs a real root', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'boundary-'));
+  try {
+    const put = (f: string, text: string) => { mkdirSync(dirname(join(dir, f)), { recursive: true }); writeFileSync(join(dir, f), text); };
+    assert.throws(() => scanBoundary(dir), /no connector code/);
+    put('src/cloudflare/a/b/c.ts', "import { get } from '../../../core/http.ts'; get();");
+    put('src/core/http.ts', "import https from 'node:https'; export const get = () => fetch(process.env.X);");
+    put('tests/cloudflare/a.test.ts', "import Cloudflare from 'cloudflare'; fetch('x');");
+    assert.deepEqual(scanBoundary(dir).map((f) => [f.file, f.rule]), [['src/core/http.ts', 'network-module'], ['src/core/http.ts', 'network-global'], ['src/core/http.ts', 'environment'], ['tests/cloudflare/a.test.ts', 'provider-package']]);
+  } finally { rmSync(dir, { recursive: true }); }
 });
 
 test('this repository does not cross the boundary, and every exception is used', () => {
@@ -138,4 +167,5 @@ test('this repository does not cross the boundary, and every exception is used',
 test('no provider package and no runtime dependency is installed', () => {
   assert.deepEqual([scanManifest(json('package.json')), scanManifest(json('package-lock.json'))], [[], []]);
   assert.deepEqual(scanManifest({ devDependencies: { wrangler: '4.171.1' }, dependencies: { zod: '1' }, packages: { '': {}, 'node_modules/a/node_modules/cloudflare': {} } }), ['cloudflare: provider package', 'wrangler: provider package', 'zod: runtime dependency']);
+  assert.deepEqual(scanManifest({ devDependencies: { sdk: 'npm:cloudflare@5.2.0' }, bundleDependencies: ['wrangler'], packages: { 'node_modules/x': { name: '@cloudflare/y' } } }), ['@cloudflare/y: provider package', 'cloudflare: provider package', 'wrangler: provider package']);
 });
