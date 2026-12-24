@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ManualClock } from '../../../../src/core/clock.ts';
-import { execute, holds, observe, planChange, resume, Wire, type ApiAnswer, type ChangePlan, type Value } from '../../../../src/cloudflare/changes/planner/index.ts';
+import { execute, holds, observe, planChange, planProblems, resume, seal, Wire, type ApiAnswer, type ChangePlan, type Value } from '../../../../src/cloudflare/changes/planner/index.ts';
 import { MemoryLocks, World } from '../../../../src/cloudflare/changes/planner/testing.ts';
 
 const [ONE, TWO] = ['ref_queue-main0000001', 'ref_queue-main0000002'];
@@ -72,4 +72,20 @@ test('a list says how long its pages are, and a broken answer is not quoted', as
   await assert.rejects(all(), /incomplete/);
   answers.push({ status: 200, headers: {}, body: 'jane@customer.test' });
   await assert.rejects(all(), (e: Error) => e.message === 'unexpected answer');
+});
+
+test('traffic outside development is another tool, and going back always needs a person', async () => {
+  const A = 'a'.repeat(64);
+  const at = (versionRef: string): Value => ({ worker: 'app', versions: [{ versionRef, percentage: 100 }], artifactDigest: A });
+  for (const [environment, id, risk] of [['development', 'worker.deploy/traffic', 'D'], ['preview', 'release.promote/traffic', 'H'], ['production', 'release.promote/traffic', 'H']] as const) {
+    const w = new World();
+    w.cloud.put({ ref: 'ref_traffic-0000000001', kind: 'worker.deployment', alias: 'app', value: at('ref_version-a0000001'), environment });
+    const plan = await planChange(await w.ask('deploy', 'ref_traffic-0000000001', at('ref_version-b0000001')), w);
+    assert.deepEqual([plan.operation?.id, plan.risk, planProblems(plan)], [id, risk, []]);
+    const { ref: _ref, digest: _digest, ...body } = plan;
+    const other = { ...plan.operation, id: id === 'worker.deploy/traffic' ? 'release.promote/traffic' : 'worker.deploy/traffic' } as ChangePlan['operation'];
+    assert.deepEqual(planProblems(seal({ ...body, operation: other })), ['OPERATION']);
+    const back = await planChange(await w.ask('rollback', 'ref_traffic-0000000001', at('ref_version-b0000001'), { recoveryRef: w.addEvidence('release', 'ref_traffic-0000000001', { environment }) }), w);
+    assert.deepEqual([back.operation?.id, back.risk], ['worker.rollback/default', 'H']);
+  }
 });

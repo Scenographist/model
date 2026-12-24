@@ -315,6 +315,8 @@ export async function execute(given: EffectRequest, ports: EffectPorts, guard: G
 
   let seen: string | null = null;
   try { seen = observedDigest(await read(plan.target.ref, plan.target.kind, store), plan); } catch { /* stays null */ }
+  // The state comes from our own record of the accepted write. Nobody looked at the provider.
+  if (seen === plan.afterDigest && KINDS[plan.target.kind].hidden) return sent ? close('succeeded', 'ACCEPTED_NOT_VERIFIABLE', null) : close('unknown', 'UNREADABLE', null);
   if (seen === plan.afterDigest) return close('succeeded', sent ? 'APPLIED' : 'APPLIED_WITHOUT_ACK', seen);
   if (seen === plan.beforeDigest) return sent ? close('pending', 'PROPAGATING', seen) : close('unknown', 'NO_ACK', seen);
   return close('unknown', `${sent ? ACCEPTED : ''}${seen === null ? 'UNREADABLE' : 'DIVERGED'}`, seen);
@@ -349,7 +351,7 @@ export async function observe(entryRef: string, planInput: unknown, ports: Pick<
   let seen: string | null = null;
   attempts.push({ type: 'read', what: plan.target.kind, targetRef: plan.target.ref });
   try { seen = observedDigest(await within(clock, deadlineMs, () => ports.observer.read(plan.target.ref, plan.target.kind)), plan); } catch { /* stays null */ }
-  if (seen === plan.afterDigest) return settle('succeeded', 'APPLIED', seen);
+  if (seen === plan.afterDigest) return KINDS[plan.target.kind].hidden ? settle('succeeded', 'ACCEPTED_NOT_VERIFIABLE', null) : settle('succeeded', 'APPLIED', seen);
   const open = entry.state === 'pending' ? 'pending' : 'unknown';
   if (seen === null) return result('unknown', 'UNREADABLE');
   if (seen !== plan.beforeDigest) return result('unknown', 'DIVERGED');
