@@ -1,22 +1,31 @@
-// Finds fragments by file name, so that no session has to edit a shared list.
-import { readdirSync } from 'node:fs';
+// Finds fragments and review records by file name, so that no session has to
+// edit a shared list.
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Refusal } from '../../../core/refusal.ts';
+import type { Reviewed } from './diff.ts';
 import type { Fragment } from './spec.ts';
 
-const CLOUDFLARE = fileURLToPath(new URL('../../', import.meta.url));
+const ROOT = fileURLToPath(new URL('../../../../', import.meta.url));
+export const SEEDS = 'architecture/catalog/fragments/';
 
 /** Paths under src/cloudflare: `<area>/<name>/fragment.ts`, and the stand-ins here. */
-export const fragmentFiles = (root = CLOUDFLARE): string[] =>
-  (readdirSync(root, { recursive: true }) as string[]).map((f) => f.replaceAll('\\', '/')).filter((f) => /^[a-z0-9-]+\/[a-z0-9-]+\/(fragment|fragments\/[a-z0-9-]+)\.ts$/.test(f)).sort();
+export const fragmentFiles = (root = ROOT): string[] =>
+  (readdirSync(join(root, 'src/cloudflare'), { recursive: true }) as string[]).map((f) => f.replaceAll('\\', '/')).filter((f) => /^[a-z0-9-]+\/[a-z0-9-]+\/fragment\.ts$/.test(f) || (f.startsWith(SEEDS) && /\/[a-z0-9-]+\.ts$/.test(f))).sort();
 
-export async function loadFragments(root = CLOUDFLARE): Promise<Fragment[]> {
+export async function loadFragments({ root = ROOT, seedsOnly = false }: { root?: string; seedsOnly?: boolean } = {}): Promise<Fragment[]> {
   const out: Fragment[] = [];
-  for (const file of fragmentFiles(root)) {
-    const { default: fragment } = (await import(pathToFileURL(join(root, file)).href)) as { default?: Fragment };
+  for (const file of fragmentFiles(root).filter((f) => !seedsOnly || f.startsWith(SEEDS))) {
+    const { default: fragment } = (await import(pathToFileURL(join(root, 'src/cloudflare', file)).href)) as { default?: Fragment };
     if (!fragment) throw new Refusal('INVALID_CATALOG', `${file} has no default export`);
     out.push(fragment);
   }
   return out;
+}
+
+/** The review records next to the contracts of each owner: `contracts/cloudflare/<area>/<name>/reviewed.v1.json`. */
+export function loadReviewed({ root = ROOT, seedsOnly = false }: { root?: string; seedsOnly?: boolean } = {}): Reviewed[] {
+  const owners = new Set(fragmentFiles(root).filter((f) => !seedsOnly || f.startsWith(SEEDS)).map((f) => f.split('/').slice(0, 2).join('/')));
+  return [...owners].map((o) => join(root, 'contracts/cloudflare', o, 'reviewed.v1.json')).filter((f) => existsSync(f)).flatMap((f) => JSON.parse(readFileSync(f, 'utf8')) as Reviewed[]);
 }

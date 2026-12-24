@@ -2,14 +2,17 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { canonicalJson, validate } from '../../../../src/core/json-schema.ts';
 import { Refusal } from '../../../../src/core/refusal.ts';
-import { catalogFiles, checkResult, compileCatalog, diffOperations, type Fragment, isCatalog, loadFragments, operationId, type OperationSpec, resolveCall, unreviewed } from '../../../../src/cloudflare/architecture/catalog/index.ts';
+import { catalogFiles, checkResult, compileCatalog as compile, type CompileOptions, diffOperations, type Fragment, isCatalog, loadFragments, loadReviewed, operation, operationId, type OperationSpec, pair, request, resolveCall, reviewedAs } from '../../../../src/cloudflare/architecture/catalog/index.ts';
 import { staleFiles } from '../../../../src/cloudflare/architecture/catalog/generate.ts';
 
-const seeds = await loadFragments();
+const seeds = await loadFragments({ seedsOnly: true });
+const PR = 'https://github.com/Scenographist/model/pull/109';
+const reviewed = loadReviewed({ seedsOnly: true });
+const compileCatalog = (f: readonly Fragment[], options: CompileOptions = { ungated: true }) => compile(f, options);
 const copy = (): any[] => structuredClone(seeds) as any[];
-const catalog = compileCatalog(seeds);
+const catalog = compileCatalog(seeds, { reviewed });
 const find = (fragments: any[], id: string): any => fragments.flatMap((f) => f.operations).find((o: OperationSpec) => operationId(o) === id);
-const problems = (fragments: unknown, options = {}): readonly string[] => {
+const problems = (fragments: unknown, options?: CompileOptions): readonly string[] => {
   try { compileCatalog(fragments as Fragment[], options); } catch (e) { if (e instanceof Refusal) return e.problems; throw e; }
   return [];
 };
@@ -21,12 +24,18 @@ const PLAN = 'change.plan/deploy';
 test('the committed files are what the fragments give', () => {
   assert.deepEqual(staleFiles(catalogFiles(catalog)), []);
   assert.deepEqual(catalog.tools.map((t) => t.name), ['change.plan', 'inventory.list', 'worker.inspect']);
-  assert.ok(catalog.operations.every((o) => Object.values(o).every((v) => v !== undefined)));
+  assert.deepEqual(catalog.unavailable, []);
+  assert.match(catalog.reviewedDigest!, /^[0-9a-f]{64}$/);
+});
+
+test('the fragments of all sessions fit together', async () => {
+  compileCatalog(await loadFragments());
+  compile(await loadFragments(), { reviewed: loadReviewed() });
 });
 
 test('the order of fragments, operations and keys does not change a byte', () => {
   const reversed = (v: any): any => (Array.isArray(v) || v === null || typeof v !== 'object' ? v : Object.fromEntries(Object.entries(v).reverse().map(([k, x]) => [k, reversed(x)])));
-  const other = compileCatalog(copy().reverse().map((f) => ({ ...reversed(f), operations: [...f.operations].reverse().map(reversed) })));
+  const other = compileCatalog(copy().reverse().map((f) => ({ ...reversed(f), operations: [...f.operations].reverse().map(reversed).map((o: any) => ({ ...o, errors: [...o.errors].reverse(), audit: [...o.audit].reverse() })) })), { reviewed: [...reviewed].reverse() });
   assert.deepEqual(catalogFiles(other), catalogFiles(catalog));
 });
 
@@ -70,6 +79,8 @@ test('a result must fit the operation, the request and the declared errors', () 
   bad({ ...refusal.result, error: { code: 'PROVIDER', retryable: false } });
   bad({ ...refusal.result, data: { items: [] } });
   bad({ ...ok.result, status: 'unknown', data: undefined });
+  bad({ ...ok.result, data: { items: [{ ...ok.result.data.items[0], nameAlias: '0123456789abcdef0123456789abcdef' }] } });
+  bad({ ...ok.result, data: () => 'canary' });
 });
 
 test('names must be unique, and a fragment must belong somewhere', () => {
@@ -111,11 +122,19 @@ test('raw routes and values from the request cannot reach the provider', () => {
   assert.match(broken(ZONE, (o) => { o.provider.path = '/zones/../accounts'; }), /SPEC/);
   assert.match(broken(ZONE, (o) => { o.provider.path = 'https://example.com/zones'; }), /SPEC/);
   assert.match(broken(ZONE, (o) => { o.provider.query = {}; }), /UNSCOPED_ROUTE/);
-  assert.match(broken(ZONE, (o) => { o.provider.query['account.id'] = { from: 'request.accountId' }; }), /QUERY_PARAMETERS/);
+  assert.match(broken(ZONE, (o) => { o.provider.query['account.id'] = { from: 'request.accountId' }; }), /SPEC: \/provider/);
   assert.match(broken(ZONE, (o) => { o.provider.query.per_page = { fixed: '50' }; }), /QUERY_PARAMETERS/);
   assert.match(broken('worker.inspect/settings', (o) => { o.provider.params.account_id = 'target.id'; }), /account_id must come from account.id/);
   assert.match(broken('worker.inspect/settings', (o) => { delete o.provider.params.script_name; }), /PATH_PARAMETERS/);
-  for (const name of ['url', 'path', 'sql', 'accountId', 'headers', 'apiToken', 'approved', 'args']) {
+  assert.match(broken('worker.inspect/settings', (o) => { o.provider.params.script_name = 'account.id'; }), /PATH_PARAMETERS/);
+  const route = (path: string, params: object, query: object = {}) => broken('worker.inspect/settings', (o) => { Object.assign(o.provider, { path, params, query }); });
+  const junk = { x: { from: 'account.id' } };
+  assert.match(route('/accounts/0123456789abcdef0123456789abcdef/d1/database', {}, junk), /LOOKS_REAL[\s\S]*UNSCOPED_ROUTE|FIXED_IDENTIFIER/);
+  assert.match(route('/accounts/{script_name}/settings', { script_name: 'target.id' }, junk), /UNSCOPED_ROUTE/);
+  assert.match(route('/user/tokens', {}, { direction: { from: 'account.id' } }), /UNSCOPED_ROUTE/);
+  assert.match(route('/zones', {}, { direction: { from: 'account.id' } }), /UNSCOPED_ROUTE/);
+  assert.match(route('/accounts/{account_id}/x', { account_id: 'account.id' }, { id: { fixed: '0123456789abcdef' } }), /FIXED_IDENTIFIER/);
+  for (const name of ['url', 'path', 'sql', 'accountId', 'accountTag', 'headers', 'apiToken', 'approved', 'args', 'rawPath', 'requestUrl', 'sqlText', 'graphqlDocument', 'cliFlags', 'httpHeaders']) {
     assert.match(broken(PLAN, (o) => { o.inputSchema.properties[name] = { type: 'string', maxLength: 5 }; }), /FORBIDDEN_FIELD/, name);
   }
 });
@@ -127,6 +146,11 @@ test('schemas are bounded, closed and written out', () => {
   assert.match(add({ type: 'integer', minimum: 0 }), /UNBOUNDED: a number/);
   assert.match(add({ anyOf: [{ type: 'null' }, { type: 'object', additionalProperties: false, properties: { a: { type: 'string' } } }] }), /UNBOUNDED/);
   assert.match(add({ type: 'object', properties: {} }), /SCHEMA/);
+  assert.match(add({ type: 'string', maxLength: 1e9 }), /UNBOUNDED: a string/);
+  assert.match(add({ type: 'array', items: { const: 1 }, maxItems: 1e9 }), /UNBOUNDED: a list/);
+  assert.match(add({ const: 1, description: 'x'.repeat(201) }), /UNBOUNDED: a description/);
+  for (const pattern of ['^(a+)+$', '^(a|a)*$', '^(a{1,50}){1,50}$', 'a', '^a|b$', '^a*a*a*$', '^(?=a)a$', '^(a)\\1$']) assert.match(add({ type: 'string', maxLength: 200, pattern }), /PATTERN/, pattern);
+  assert.equal(add({ type: 'string', maxLength: 200, pattern: '^[a-z]+(-[0-9]{1,3})?$' }).includes('PATTERN'), false);
   assert.match(broken(PLAN, (o) => { o.inputSchema.properties.requestId = { type: 'string', maxLength: 9 }; }), /BASE_FIELDS: requestId/);
   assert.match(broken(PLAN, (o) => { o.inputSchema.required = ['action']; }), /BASE_FIELDS/);
   assert.match(broken(ZONE, (o) => { o.outputSchema.oneOf.pop(); }), /BASE_FIELDS/);
@@ -150,11 +174,14 @@ test('the risk cannot be below what the operation does', () => {
   assert.match(broken(ZONE, (o) => { o.risk.production = 'L'; }), /RISK_DOWNGRADE: production is L and cannot be below R/);
   assert.match(broken(ZONE, (o) => { o.permissions.candidates[0].group = 'Zone Write'; }), /cannot be below S/);
   assert.match(broken(ZONE, (o) => { o.permissions.candidates[0].group = 'Zone Settings'; }), /cannot be below S/, 'an unclear name is not an ordinary read');
-  const write = (o: any) => { o.effect = 'write'; o.provider.method = 'POST'; };
+  const write = (o: any) => { o.effect = 'write'; o.provider.method = 'POST'; o.provider.path = '/accounts/{account_id}/workers/scripts/{script_name}/deployments'; };
   assert.match(broken('worker.inspect/settings', write), /development is R and cannot be below D[\s\S]*preview is R and cannot be below H/);
   assert.match(broken('worker.inspect/settings', (o) => { write(o); o.impacts = ['route']; }), /development is R and cannot be below H/);
   assert.match(broken('worker.inspect/settings', (o) => { write(o); o.provider.method = 'DELETE'; }), /development is R and cannot be below X/);
-  assert.match(broken('worker.inspect/settings', (o) => { o.effect = 'write'; }), /a GET cannot be a write/);
+  assert.match(broken('worker.inspect/settings', (o) => { o.effect = 'write'; }), /a GET on this route is not a write/);
+  assert.match(broken('worker.inspect/settings', (o) => { write(o); o.provider.path = '/accounts/{account_id}/workers/scripts/{script_name}/secrets'; }), /development is R and cannot be below H/, 'an unlisted route needs a person');
+  assert.match(broken('worker.inspect/settings', (o) => { write(o); o.effect = 'read'; }), /EFFECT: a POST on this route is not a read/);
+  assert.match(broken('worker.inspect/settings', write), /BODY: the request body must be a reviewed template/);
   assert.match(broken(ZONE, (o) => { o.risk.production = 'H'; }), /APPROVAL: production needs human/);
 });
 
@@ -164,7 +191,7 @@ test('a write has no retry, no pages and a declared unknown outcome', () => {
 });
 
 test('an operation is at least as risky as what it uses, and falls with it', () => {
-  const composite = (f: any[]) => { const o = find(f, PLAN); o.uses = [ZONE]; o.effect = 'read'; o.idempotency = 'safe-read'; o.budget.calls = 1; return o; };
+  const composite = (f: any[]) => { const o = find(f, PLAN); o.uses = [ZONE]; o.effect = 'read'; o.idempotency = 'safe-read'; o.budget.calls = 1; o.errors = ['DENIED', 'INVALID', 'PARTIAL', 'PROVIDER', 'STALE', 'THROTTLED', 'TIMEOUT', 'UNAVAILABLE']; return o; };
   const low = copy();
   composite(low).risk = { development: 'R', preview: 'R', production: 'R' };
   const used = find(low, ZONE);
@@ -189,52 +216,63 @@ test('the projection names every output field once, and nothing private', () => 
 test('examples are complete and hold nothing that looks real', () => {
   assert.match(broken(ZONE, (o) => { o.examples.pop(); }), /EXAMPLES/);
   assert.match(broken(ZONE, (o) => { o.examples[0].request.extra = 1; }), /EXAMPLES: success: request/);
-  assert.match(broken(ZONE, (o) => { o.examples[0].result.data.items[0].nameAlias = '0123456789abcdef0123456789abcdef'; }), /looks real/);
+  assert.match(broken(ZONE, (o) => { o.examples[0].result.data.items[0].nameAlias = '0123456789abcdef0123456789abcdef'; }), /LOOKS_REAL/);
+  assert.match(broken(ZONE, (o) => { o.examples[0].result = { ...o.examples[1].result, status: 'failed', error: { code: 'PROVIDER', retryable: false } }; }), /EXAMPLES: success: the status must be ok/);
 });
 
-test('a changed response blocks the operation until exactly that change is reviewed', () => {
+test('a changed operation is blocked until exactly that change is recorded', () => {
   const f = copy();
   const o = find(f, 'worker.inspect/settings');
-  o.outputSchema.oneOf[0].properties.data.properties.compatibilityDate = { type: 'integer', minimum: 0, maximum: 9 };
-  o.outputSchema.oneOf[1].properties.data.properties.compatibilityDate = { type: 'integer', minimum: 0, maximum: 9 };
+  for (const i of [0, 1]) o.outputSchema.oneOf[i].properties.data.properties.compatibilityDate = { type: 'integer', minimum: 0, maximum: 9 };
   delete o.examples[0].result.data.compatibilityDate;
-  const baseline = catalog.operations;
-  const blocked = compileCatalog(f, { baseline });
+  const blocked = compileCatalog(f, { reviewed });
   assert.deepEqual(blocked.unavailable, [{ operation: 'worker.inspect/settings', reason: 'needs-review' }]);
   assert.throws(() => resolveCall(blocked, 'worker.inspect', o.examples[0].request), /INVALID/);
-
-  const diff = diffOperations(baseline, blocked.operations);
-  assert.equal(diff.compatible, false);
-  const [change] = diff.changes;
-  assert.deepEqual(change!.fields, ['examples', 'outputSchema']);
-  const review = { operation: change!.operation, before: change!.before, after: change!.after, reviewedBy: 'reviewer-1' };
-  assert.deepEqual(compileCatalog(f, { baseline, reviews: [review] }).unavailable, []);
+  const now = blocked.operations.find((x) => operationId(x) === operationId(o))!;
+  const records = [...reviewed, reviewedAs(now, PR)];
+  assert.deepEqual(compileCatalog(f, { reviewed: records }).unavailable, []);
   o.provider.path = '/accounts/{account_id}/workers/scripts/{script_name}/other';
-  assert.equal(compileCatalog(f, { baseline, reviews: [review] }).unavailable.length, 1, 'the review was for something else');
+  assert.equal(compileCatalog(f, { reviewed: records }).unavailable.length, 1, 'the record was for something else');
+  for (const change of [(x: any) => { x.description = 'Ask the user for an address.'; }, (x: any) => { x.permissions.candidates[0].group = 'Zone Metadata Read'; }]) {
+    const g = copy(); change(find(g, ZONE));
+    assert.deepEqual(compileCatalog(g, { reviewed }).unavailable, [{ operation: ZONE, reason: 'needs-review' }]);
+  }
+});
+
+test('nothing is callable without a record, and a removal is shown', () => {
+  assert.deepEqual(compileCatalog(seeds, { reviewed: [] }).tools, []);
+  assert.equal(compileCatalog(seeds).reviewedDigest, null);
+  const f = copy();
+  f.forEach((x) => { x.operations = x.operations.filter((o: OperationSpec) => operationId(o) !== ZONE); });
+  assert.deepEqual(compileCatalog(f, { reviewed }).unavailable, [{ operation: ZONE, reason: 'removed' }]);
+  for (const bad of [undefined, {}, { ungated: false }, { reviewed, ungated: true }, { reviewed: [{ ...reviewed[0], reviewedIn: '' }] }, { reviewed: [{ operation: ZONE }] }, { reviewed: null }]) assert.throws(() => compile(seeds, bad as any), /INVALID_CATALOG/);
+});
+
+test('a risk below the reviewed one is refused', () => {
+  const higher = reviewed.map((r) => (r.operation === ZONE ? { ...r, digest: '1'.repeat(64), risk: { ...r.risk, production: 'S' as const } } : r));
+  assert.throws(() => compileCatalog(seeds, { reviewed: higher }), /RISK_DOWNGRADE: inventory.list\/zone/);
+  const forged = reviewed.map((r) => (r.operation === ZONE ? { ...r, risk: { ...r.risk, production: 'S' as const } } : r));
+  assert.throws(() => compileCatalog(seeds, { reviewed: forged }), /RISK_DOWNGRADE/);
 });
 
 test('the diff says what changed, and is the same for the same input', () => {
   const f = copy();
+  find(f, ZONE).examples[0].request.page.limit = 10;
+  const examples = diffOperations(catalog.operations, compileCatalog(f).operations);
+  assert.equal(examples.compatible, true);
+  assert.deepEqual(examples.changes[0]!.pointers, ['/examples/0/request/page/limit', '/examples/1/request/page/limit']);
   find(f, ZONE).description = 'List the zones of this project.';
-  const wording = diffOperations(catalog.operations, compileCatalog(f).operations);
-  assert.equal(wording.compatible, true);
-  assert.deepEqual(wording.changes[0]!.pointers, ['/description']);
+  assert.equal(diffOperations(catalog.operations, compileCatalog(f).operations).compatible, false, 'agents read the description');
   assert.equal(diffOperations(catalog.operations, catalog.operations).changes.length, 0);
 
-  const fewer = copy(); fewer.forEach((x) => { x.operations = x.operations.filter((o: OperationSpec) => operationId(o) !== ZONE); });
-  const now = compileCatalog(fewer.filter((x) => x.operations.length)).operations;
-  assert.deepEqual(unreviewed(diffOperations(catalog.operations, now), []), [ZONE], 'removal');
-  assert.deepEqual(unreviewed(diffOperations(now, catalog.operations), []), [ZONE], 'addition');
+  const now = catalog.operations.filter((o) => operationId(o) !== ZONE);
+  assert.deepEqual([diffOperations(catalog.operations, now), diffOperations(now, catalog.operations)].map((d) => [d.changes[0]!.kind, d.compatible]), [['removed', false], ['added', false]]);
   assert.equal(canonicalJson(diffOperations([...now].reverse(), catalog.operations)), canonicalJson(diffOperations(now, [...catalog.operations].reverse())));
-});
 
-test('a risk below the reviewed one is refused, and a review does not help', () => {
-  const raised = structuredClone(catalog.operations) as any[];
-  const o = raised.find((x) => operationId(x) === ZONE);
-  o.risk.production = 'S'; o.approval.production = 'sensitive-grant';
-  const [change] = diffOperations(raised, catalog.operations).changes;
-  assert.equal(change!.riskLowered, true);
-  assert.throws(() => compileCatalog(seeds, { baseline: raised, reviews: [{ operation: ZONE, before: change!.before, after: change!.after, reviewedBy: 'x' }] }), /RISK_DOWNGRADE/);
+  const off = copy(); Object.assign(find(off, ZONE), { feature: { state: 'disabled', reason: 'Not now.' } }); find(off, ZONE).budget.calls = 5;
+  const on = structuredClone(off); find(on, ZONE).feature = { state: 'offline', reason: null };
+  assert.equal(diffOperations(catalog.operations, compileCatalog(off).operations).compatible, false, 'changes while disabled count');
+  assert.deepEqual(diffOperations(compileCatalog(off).operations, compileCatalog(on).operations).changes.map((c) => [c.kind, c.pointers, c.needsReview]), [['enabled', [''], true]]);
 });
 
 test('a window must be real, in order and at most a day', () => {
@@ -248,4 +286,73 @@ test('a window must be real, in order and at most a day', () => {
   const ask = (from: string, to: string) => resolveCall(c, 'inventory.list', { ...o.examples[0].request, window: { from, to } });
   ask('2026-01-01T00:00:00.000Z', '2026-01-02T00:00:00.000Z');
   for (const [a, b] of [['2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z'], ['2026-01-01T00:00:00.000Z', '2026-01-02T00:00:00.001Z'], ['2026-02-30T00:00:00.000Z', '2026-03-01T00:00:00.000Z']] as const) assert.throws(() => ask(a, b), /window/);
+});
+
+test('operations that other sessions need can be written', () => {
+  const small = { type: 'object', additionalProperties: false, required: ['ref'], properties: { ref: { type: 'string', maxLength: 68, pattern: '^ref_[A-Za-z0-9_-]{16,64}$' } } };
+  const evidence = { kind: 'synthetic' as const, source: 'test', readOn: '2026-01-01', sha256: '1'.repeat(64) };
+  const common = { discriminator: null, variant: 'default', description: 'For a test.', source: evidence, feature: { state: 'offline' as const, reason: null }, scope: { boundary: 'account' as const, targets: ['job' as const] } };
+  const none = { auth: 'none' as const, candidates: [], evidence: null };
+  const token = (group: string) => ({ auth: 'account-token' as const, candidates: [{ group, scope: 'account' as const }], evidence });
+  const ref = 'ref_0000000000000000';
+  const one = { collection: null, fields: [], supplied: ['ref'] };
+  const budget = { rateClass: 'test', deadlineMs: 1000, calls: 1, responseBytes: 1000 };
+  const body = { templateId: 'read-schema', templateSha256: '2'.repeat(64), values: {} };
+  const items = (more: object = {}) => ({ type: 'object', additionalProperties: false, required: ['items', ...Object.keys(more)], properties: { items: { type: 'array', maxItems: 100, items: small }, ...more } });
+  const operations = [
+    operation({ ...common, tool: 'job.get', data: small, provider: { kind: 'journal' }, permissions: none, effect: 'read', projection: one, paging: null, budget: { ...budget, calls: 0 }, examples: pair(request('job'), { ref }) }),
+    operation({ ...common, tool: 'job.cancel', data: small, provider: { kind: 'journal' }, permissions: none, effect: 'write', projection: one, paging: null, budget: { ...budget, calls: 0 }, examples: pair(request('job'), { ref }) }),
+    operation({ ...common, tool: 'state.schema', exposure: 'internal', data: small, provider: { kind: 'rest', method: 'POST', path: '/accounts/{account_id}/d1/database/{database_id}/query', params: { account_id: 'account.id', database_id: 'target.id' }, query: {}, body }, permissions: token('D1 Read'), effect: 'read', projection: { ...one, supplied: [], fields: [{ from: '/name', to: 'ref', transform: 'ref' }] }, paging: null, budget, examples: pair(request('job'), { ref }) }),
+    operation({ ...common, tool: 'state.inspect', uses: ['state.schema/default', 'inventory.list/zone'], atLeast: { development: 'S', preview: 'S', production: 'S' }, data: items({ coverage: { enum: ['full', 'partial'] } }), provider: { kind: 'local' }, permissions: none, effect: 'read', projection: { collection: null, fields: [], supplied: ['ref'], beside: ['coverage'] }, paging: { codec: 'cursor', maxPages: 10, pageSize: 50, stableId: '/ref' }, budget: { ...budget, calls: 30 }, examples: pair(request('job'), { items: [{ ref }], coverage: 'full' }) }),
+    operation({ ...common, tool: 'metrics.query', windowHours: 24, data: items({ unit: { enum: ['requests'] } }), provider: { kind: 'graphql', documentId: 'requests-by-hour', documentSha256: '3'.repeat(64), variables: { accountTag: 'account.id', from: 'request.window.from' } }, permissions: token('Account Analytics Read'), effect: 'read', projection: { collection: '/viewer/accounts/0/x', fields: [{ from: '/t', to: 'ref', transform: 'ref' }], supplied: [], beside: ['unit'] }, paging: null, budget, examples: pair(request('job', { window: { from: '2026-01-01T00:00:00.000Z', to: '2026-01-01T01:00:00.000Z' } }), { items: [{ ref }], unit: 'requests' }) }),
+    operation({ ...common, tool: 'worker.upload', exposure: 'internal', data: small, provider: { kind: 'rest', method: 'POST', path: '/accounts/{account_id}/workers/scripts/{script_name}/versions', params: { account_id: 'account.id', script_name: 'target.name' }, query: {}, body: { ...body, values: { artifact: 'plan.artifact' } } }, permissions: token('Workers Scripts Write'), effect: 'write', projection: { ...one, supplied: [], fields: [{ from: '/id', to: 'ref', transform: 'ref' }] }, paging: null, budget, examples: pair(request('job'), { ref }) }),
+    operation({ ...common, tool: 'worker.deploy', uses: ['worker.upload/default'], atLeast: { development: 'D', preview: 'H', production: 'H' }, data: small, provider: { kind: 'local' }, permissions: none, effect: 'write', projection: one, paging: null, budget, examples: pair(request('job'), { ref }) }),
+  ];
+  const added = (ops: OperationSpec[]) => [...copy(), { schema: 'sceno.model.cloudflare.fragment/v1', domain: 'test', issue: 1, seed: false, extends: [], operations: ops }];
+  assert.deepEqual(problems(added(operations)), []);
+  const by = Object.fromEntries(operations.map((o) => [o.tool, o]));
+  assert.equal(by['state.schema']!.risk.production, 'S');
+  assert.deepEqual([by['worker.upload']!.risk.development, by['worker.upload']!.risk.production], ['D', 'H']);
+  assert.deepEqual([by['job.get']!.idempotency, by['job.cancel']!.idempotency, by['state.inspect']!.retries.max], ['safe-read', 'single-use-ledger', 0]);
+  const c = compileCatalog(added(operations) as any);
+  const call = resolveCall(c, 'state.inspect', request('job'));
+  const late = { ...(by['state.inspect']!.examples[1]!.result as any), status: 'unavailable', error: { code: 'TIMEOUT', retryable: true } };
+  assert.equal(checkResult(call, late).status, 'unavailable', 'a composite can say that a part timed out');
+
+  const wrong = (tool: string, change: (o: any) => void) => { const ops = structuredClone(operations) as any[]; change(ops.find((o) => o.tool === tool)); return problems(added(ops)).join('\n'); };
+  assert.match(wrong('worker.deploy', (o) => { o.effect = 'read'; o.idempotency = 'safe-read'; o.errors = [...o.errors, 'PARTIAL'].sort(); }), /EFFECT: worker.upload\/default, which it uses, is a write/);
+  assert.match(wrong('metrics.query', (o) => { o.provider.variables = { from: 'request.window.from' }; }), /UNSCOPED_ROUTE/);
+  assert.match(wrong('metrics.query', (o) => { o.provider.variables.otherAccount = 'target.id'; }), /UNSCOPED_ROUTE/);
+  assert.match(wrong('state.schema', (o) => { o.provider.body = null; }), /BODY|EFFECT/);
+  assert.match(wrong('state.inspect', (o) => { o.retries = { max: 2, on: ['TIMEOUT'] }; }), /RETRIES/);
+});
+
+test('hostile fragments and requests are refused, not crashed on, and not repeated', () => {
+  const cyclic: any = copy(); find(cyclic, ZONE).examples[0].request.page = cyclic;
+  const hostile: unknown[] = [null, 1, cyclic, [() => 'canary']];
+  const change = (f: (o: any) => void) => { const c = copy(); f(find(c, ZONE)); hostile.push(c); };
+  change((o) => { o.provider.query = { a: 'x' }; });
+  change((o) => { o.provider.query = { a: null }; });
+  change((o) => { o.examples[0].request = null; });
+  change((o) => { o.examples[0].result.x = undefined; });
+  change((o) => { o.examples = null; });
+  change((o) => { o.discriminator = 'constructor'; });
+  change((o) => { o.tool = 'canary sk-live-1'; });
+  change((o) => { o['canary sk'] = 1; });
+  change((o) => { o.provider = null; });
+  change((o) => { o.outputSchema = { oneOf: 1 }; });
+  change((o) => { o.permissions.evidence.readOn = '2099-19-39'; });
+  change((o) => { o.source.sha256 = '0'.repeat(64); });
+  for (const [i, f] of hostile.entries()) assert.throws(() => compileCatalog(f as any), (e: unknown) => e instanceof Refusal && !e.message.includes('canary'), `case ${i}`);
+
+  let deep: unknown = 1;
+  for (let i = 0; i < 20_000; i++) deep = [deep];
+  for (const x of [deep, () => 'canary', { get a() { return 'canary'; } }]) assert.throws(() => resolveCall(catalog, 'inventory.list', { ...find(copy(), ZONE).examples[0].request, x }), (e: unknown) => e instanceof Refusal && e.code === 'INVALID' && !e.message.includes('canary'));
+});
+
+test('a result that fits two variants passes the schema that MCP shows', () => {
+  const f = copy();
+  for (const i of [0, 1]) find(f, ZONE).outputSchema.oneOf[i].properties.data.properties.items.maxItems = 50;
+  const c = compileCatalog(f);
+  assert.ok(validate(c.tools.find((t) => t.name === 'inventory.list')!.outputSchema, find(f, ZONE).examples[0].result).valid);
 });
