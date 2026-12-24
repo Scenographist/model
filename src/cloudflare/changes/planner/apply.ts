@@ -32,6 +32,8 @@ export function applySpec(o: { kind: Kind; action: Action; discriminator: string
   const [tool = '', variant = ''] = own.id.split('/');
   const target = KINDS[o.kind].resource;
   return operation({
+    // The same call is class D for a development deploy. A release or a rollback needs a person everywhere.
+    ...(o.released || o.action === 'rollback' ? { atLeast: { development: 'H' as const } } : {}),
     tool, variant, discriminator: o.discriminator, description: o.description, input: { properties: { planRef: REF, grantRef: REF, ...Object.fromEntries((o.refs ?? []).map((r) => [r, REF])) } }, data: APPLIED_DATA,
     projection: { collection: null, fields: [], supplied: ['entryRef', 'planRef', 'targetRef'] },
     provider: {
