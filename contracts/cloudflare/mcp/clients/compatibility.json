@@ -1,0 +1,67 @@
+{
+  "note": "A simulated run is never evidence about the real program.",
+  "verdicts": {
+    "claude-code": "simulated-only",
+    "codex": "simulated-only",
+    "mlx": "simulated-only",
+    "direct": "simulated-only",
+    "mcp-typescript-sdk-1": "sdk-tested",
+    "mcp-typescript-sdk-2": "sdk-tested"
+  },
+  "runs": [
+    {
+      "client": "claude-code",
+      "kind": "simulated",
+      "version": null,
+      "protocol": "2025-11-25",
+      "day": null,
+      "how": "src/cloudflare/mcp/clients/suite.ts",
+      "outcome": "agreed"
+    },
+    {
+      "client": "codex",
+      "kind": "simulated",
+      "version": null,
+      "protocol": "2026-07-28",
+      "day": null,
+      "how": "src/cloudflare/mcp/clients/suite.ts",
+      "outcome": "agreed"
+    },
+    {
+      "client": "mlx",
+      "kind": "simulated",
+      "version": null,
+      "protocol": null,
+      "day": null,
+      "how": "src/cloudflare/mcp/clients/suite.ts",
+      "outcome": "agreed"
+    },
+    {
+      "client": "direct",
+      "kind": "simulated",
+      "version": null,
+      "protocol": null,
+      "day": null,
+      "how": "src/cloudflare/mcp/clients/suite.ts",
+      "outcome": "agreed"
+    },
+    {
+      "client": "mcp-typescript-sdk-1",
+      "kind": "sdk",
+      "version": "1.32.3",
+      "protocol": "2025-11-25",
+      "day": "2026-12-24",
+      "how": "official client against the spawned fixture server, outside this repository; answers checked against the official JSON schemas",
+      "outcome": "agreed"
+    },
+    {
+      "client": "mcp-typescript-sdk-2",
+      "kind": "sdk",
+      "version": "2.6.0",
+      "protocol": "2025-11-25 and 2026-07-28",
+      "day": "2026-12-24",
+      "how": "official client against the spawned fixture server, outside this repository; answers checked against the official JSON schemas",
+      "outcome": "agreed"
+    }
+  ]
+}
