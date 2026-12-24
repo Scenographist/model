@@ -127,6 +127,9 @@ test("draft edits on a frozen scene", needsProduct, async (t) => {
 
     const removed = draft(run(s, { b: ["*"] }, [op({ type: "remove", id: "b" })]));
     assert.ok(removed.compensation.status === "verified" && removed.compensation.reordersObjects);
+    const picture = sceneOf([box("a", 0, 0), box("b", 4, 0, [1, 1, 1], { provenance: "visual only" })]);
+    const lost = draft(run(picture, { b: ["*"] }, [op({ type: "remove", id: "b" })]));
+    assert.ok(lost.compensation.status === "unsupported" && /does not restore b\.provenance/.test(lost.compensation.reason), JSON.stringify(lost.compensation));
     const setting = draft(run(s, { "setting:lens-arch": ["*"] }, [op({ type: "set scene setting", key: "lens-arch", value: { units: "metric", minRouteWidth: 1, clearances: {}, sun: null } })]));
     assert.ok(setting.compensation.status === "unsupported" && /no operation removes a setting/.test(setting.compensation.reason));
     const lock = draft(run(s, { a: ["position", "locked"] }, [move("a"), op({ type: "set locked", id: "a", locked: true })]));
