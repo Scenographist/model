@@ -34,8 +34,8 @@ export const without = (...aliases: string[]): AssignedScope => ({ ...SCOPE, res
 const head = (id: string, phase: string, kind = 'zone') => ({ id, name: CANARY, description: CANARY, kind, phase, version: '3', last_updated: '2026-01-01T00:00:00Z' });
 export const RULES: Readonly<Record<string, object>> = {
   [ID.managed]: { ...head(ID.managed, 'http_request_firewall_managed'), rules: [
-    { id: 'r-skip', action: 'skip', enabled: true, expression: `http.host eq "${CANARY}"`, description: CANARY, action_parameters: { phases: ['x'] } },
-    { id: 'r-managed', action: 'execute', enabled: true, expression: 'true', action_parameters: { id: ID.cloudflare, overrides: { rules: [CANARY] } } },
+    { id: 'r-skip', action: 'skip', enabled: true, expression: `http.host eq "${CANARY}"`, description: CANARY, action_parameters: { phases: ['http_ratelimit', CANARY] } },
+    { id: 'r-managed', action: 'execute', enabled: true, expression: 'true', action_parameters: { id: ID.cloudflare, overrides: { rules: [{ id: CANARY, enabled: false }] } } },
     { id: 'r-shared', action: 'execute', enabled: false, expression: `ip.src eq ${CANARY}`, action_parameters: { id: ID.custom } },
     { id: 'r-lost', action: 'execute', enabled: true, expression: 'true', action_parameters: { id: ID.strangerRules } },
   ] },

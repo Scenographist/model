@@ -109,12 +109,13 @@ export function createControls({ session, snapshots = new Snapshots(session.opti
           const run = rule.runs === null ? undefined : items.find((r) => r.id === rule.runs);
           const parent = rule.action !== 'execute' ? null : run && mine.has(run.id) ? 'assigned' : run?.kind === 'managed' ? 'managed' : 'unknown';
           const reasons = [
-            ...(rule.id === null || rule.action === 'unknown' || rule.enabled === 'unknown' || rule.matches === 'unknown' ? ['rule-not-readable'] : []),
+            ...(rule.id === null || rule.action === 'unknown' || rule.enabled === 'unknown' || rule.matches === 'unknown' || rule.overrides === 'unknown' || (rule.action === 'skip' && rule.skips === null) ? ['rule-not-readable'] : []),
             ...(parent === 'unknown' ? ['parent-policy-not-visible'] : []),
           ];
           controls.push({
             // The place is part of the identity of a rule without an id, so that two of them stay two.
             type: 'waf-rule', ref: inside(p, 'rule', entry.id, rule.id ?? `at ${i}`), target, state: reasons.length ? 'unknown' : 'observed', reasons, phase, position: i + 1, action: rule.action, enabled: rule.enabled, matches: rule.matches,
+            ...(rule.overrides === null ? {} : { overrides: rule.overrides }), ...(rule.skips === null ? {} : { skips: rule.skips }),
             ...(parent === null ? {} : { parent, ...(parent === 'assigned' ? { parentRef: refOf(p, all.find((r) => r.providerId === run!.id)!) } : {}) }),
           });
         });
@@ -140,10 +141,12 @@ export function createControls({ session, snapshots = new Snapshots(session.opti
         const whole = known && got.coverage.state === 'complete';
         controls.push({ ...app, policyCoverage: whole ? 'complete' : known ? 'partial' : 'unknown', ...(whole ? { policies: got.items.length } : {}), ...(known ? {} : { reasons: ['policies-not-read'] }) });
         const last = Number.MAX_SAFE_INTEGER;
-        const ordered = [...got.items].sort((a, b) => (a.precedence ?? last) - (b.precedence ?? last) || byText(a.id, b.id));
+        // Bypass and Service Auth are decided before allow and deny, whatever their precedence says.
+        const early = (x: (typeof got.items)[number]): number => (x.decision === 'bypass' || x.decision === 'non_identity' ? 0 : 1);
+        const ordered = [...got.items].sort((a, b) => early(a) - early(b) || (a.precedence ?? last) - (b.precedence ?? last) || byText(a.id, b.id));
         ordered.forEach((x, i) => {
           const unordered = x.precedence === null || got.items.some((y) => y !== x && y.precedence === x.precedence);
-          const reasons = [...(x.readable ? [] : ['policy-not-readable']), ...(unordered ? ['order-ambiguous'] : []), ...(whole ? [] : ['policies-incomplete'])];
+          const reasons = [...(x.readable ? [] : ['policy-not-readable']), ...(unordered ? ['order-ambiguous'] : []), ...(x.precedence === null ? ['precedence-missing'] : []), ...(whole ? [] : ['policies-incomplete'])];
           controls.push({
             type: 'access-policy', ref: inside(p, 'policy', r.providerId, x.id), target: app.ref, state: x.readable && !unordered ? 'observed' : 'unknown', reasons, position: i + 1, shared: x.shared,
             admits: x.admits, requires: x.requires, excludes: x.excludes, ...(x.decision === null ? {} : { decision: x.decision }),
@@ -168,9 +171,12 @@ export function createControls({ session, snapshots = new Snapshots(session.opti
       const { items, coverage } = await readGatewayRules(p.read, p.on, ids(all));
       const order = [...items].sort((a, b) => a.precedence - b.precedence || byText(a.id, b.id));
       const position = new Map(order.map((r, i) => [r.id, i + 1]));
-      const controls = each(p, 'gateway-rule', all, items, coverage, ({ id, precedence, readable, ...facts }) => {
+      const now = session.options.clock.now();
+      const controls = each(p, 'gateway-rule', all, items, coverage, ({ id, precedence, readable, endsAt, deleted, scheduled, ...facts }) => {
         const reasons = [...(readable && facts.enabled !== 'unknown' ? [] : ['rule-not-readable']), ...(items.some((x) => x.id !== id && x.precedence === precedence) ? ['order-ambiguous'] : [])];
-        return { ...facts, position: position.get(id)!, reasons, ...(reasons.length ? { state: 'unknown' } : {}) };
+        // An end counts more than a schedule.
+        const applies = deleted || (endsAt !== null && endsAt <= now) ? 'ended' : !readable ? 'unknown' : endsAt !== null ? 'until-its-end' : scheduled ? 'scheduled' : 'always';
+        return { ...facts, applies, position: position.get(id)!, reasons, ...(reasons.length ? { state: 'unknown' } : {}) };
       });
       const last = Number.MAX_SAFE_INTEGER;
       return {

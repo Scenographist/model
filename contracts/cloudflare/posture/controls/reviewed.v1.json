@@ -31,7 +31,7 @@
  },
  {
   "operation": "controls.inspect/gateway",
-  "digest": "10f396f701546b89688b4f8b91acfc9baee2f8b1702c9efd3e3260fa31262690",
+  "digest": "1103187749d3209419ec6779a48f723bfa5107a244763deb2f5812fec4d19665",
   "risk": {
    "development": "S",
    "preview": "S",
@@ -51,7 +51,7 @@
  },
  {
   "operation": "controls.inspect/waf",
-  "digest": "3a389e68009f7da97bd5b4a5c476353e4209169c1dd4e7f40d38b533b7ff85e3",
+  "digest": "b2aaec3277ed5ff686a3445fbacde7cb5e1d4595ab051e32915e3d33aa1ddcc0",
   "risk": {
    "development": "S",
    "preview": "S",

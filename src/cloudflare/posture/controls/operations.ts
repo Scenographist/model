@@ -51,7 +51,7 @@ export const GATEWAY_RULES = internalRead({
 
 const POSITION = int(1, 100_000);
 const yesNo = oneOf('yes', 'no', 'unknown');
-const reach = oneOf('all', 'some', 'unknown');
+const reach = oneOf('all', 'some', 'none', 'unknown');
 /** Every action the provider documents for these phases. Any other word is shown as `other`. */
 export const RULE_ACTIONS = ['block', 'challenge', 'js_challenge', 'managed_challenge', 'log', 'skip', 'execute', 'rewrite', 'score', 'other', 'unknown'] as const;
 export const PHASES = ['http_request_firewall_custom', 'http_request_firewall_managed', 'http_ratelimit'] as const;
@@ -75,19 +75,21 @@ const base = { ref: REF, target: REF, state: oneOf(...CONTROL_STATES), reasons: 
 const control = (type: string, always: Readonly<Record<string, Schema>>, seen: Readonly<Record<string, Schema>> = {}): Schema => object({ type: { const: type }, ...base, ...always, ...seen }, Object.keys(seen));
 const some = (values: readonly string[]): Schema => list(oneOf(...values), values.length, { uniqueItems: true });
 
+/** What a skip rule leaves out: what follows in its phase, a whole later phase, rulesets or rules it names, or something this module does not show. */
+export const SKIPS = ['rest-of-phase', ...PHASES, 'named-rules', 'other'] as const;
 export const CONTROLS: Readonly<Record<View, readonly Schema[]>> = {
   dns: [control('dns-record', { alias: ALIAS }, { recordType: oneOf(...DNS_TYPES), proxied: { type: 'boolean' }, changedAt: UTC })],
   tls: [control('tls-mode', {}, { value: oneOf(...TLS_MODES) }), control('tls-minimum', {}, { value: oneOf(...TLS_VERSIONS) }), control('certificate', {})],
   waf: [
     control('waf-phase', { phase: oneOf(...PHASES) }, { rulesetRef: REF, rules: int(0, 100_000) }),
-    control('waf-rule', { phase: oneOf(...PHASES), position: POSITION, action: oneOf(...RULE_ACTIONS), enabled: yesNo, matches: reach }, { parent: oneOf('managed', 'assigned', 'unknown'), parentRef: REF }),
+    control('waf-rule', { phase: oneOf(...PHASES), position: POSITION, action: oneOf(...RULE_ACTIONS), enabled: yesNo, matches: reach }, { overrides: oneOf('none', 'off', 'log-only', 'changed', 'unknown'), skips: some(SKIPS), parent: oneOf('managed', 'assigned', 'unknown'), parentRef: REF }),
   ],
   access: [
     control('access-app', { alias: ALIAS, policyCoverage: oneOf('complete', 'partial', 'unknown') }, { appType: oneOf(...APP_TYPES), policies: int(0, 100_000) }),
     control('access-policy', { position: POSITION, shared: yesNo, admits: some(AUDIENCES), requires: some(AUDIENCES), excludes: some(AUDIENCES) }, { decision: oneOf(...DECISIONS) }),
   ],
   apiShield: [control('api-operation', { alias: ALIAS }, { verb: oneOf(...HTTP_METHODS), changedAt: UTC }), control('api-enforcement', {})],
-  gateway: [control('gateway-rule', { alias: ALIAS }, { position: POSITION, action: oneOf(...GATEWAY_ACTIONS), enabled: yesNo, filters: some(GATEWAY_FILTERS), conditions: some(CONDITIONS) })],
+  gateway: [control('gateway-rule', { alias: ALIAS }, { position: POSITION, action: oneOf(...GATEWAY_ACTIONS), enabled: yesNo, applies: oneOf('always', 'scheduled', 'until-its-end', 'ended', 'unknown'), filters: some(GATEWAY_FILTERS), conditions: some(CONDITIONS) })],
 };
 const propertiesOf = (s: Schema): Readonly<Record<string, Schema>> => s['properties'] as Record<string, Schema>;
 /** The catalogue wants one shape for the items of a list. This is the widest one. The exact shape of each type is in CONTROLS. */
@@ -131,7 +133,7 @@ const EXAMPLES: Readonly<Record<View, readonly JsonObject[]>> = {
     { type: 'api-operation', ref: refTo('api-operation'), target: refTo('api-operation'), alias: 'create-project', ...seen, verb: 'POST', changedAt: AT },
     { type: 'api-enforcement', ref: refTo('api-enforcement'), target: refTo('zone'), state: 'unknown', reasons: ['not-read'] },
   ],
-  gateway: [{ type: 'gateway-rule', ref: refTo('gateway-rule'), target: refTo('gateway-rule'), alias: 'block-malware', ...seen, position: 1, action: 'block', enabled: 'yes', filters: ['dns'], conditions: ['traffic'] }],
+  gateway: [{ type: 'gateway-rule', ref: refTo('gateway-rule'), target: refTo('gateway-rule'), alias: 'block-malware', ...seen, position: 1, action: 'block', enabled: 'yes', applies: 'always', filters: ['dns'], conditions: ['traffic'] }],
 };
 const ACCOUNT_VIEWS: ReadonlySet<View> = new Set<View>(['access', 'gateway']);
 /** What a view looks at: a zone, or an account for the products that belong to one. */

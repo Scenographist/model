@@ -4,7 +4,7 @@ import { isPlainObject } from '../../../core/json-schema.ts';
 import type { OperationSpec } from '../../architecture/catalog/index.ts';
 import { asArray, asOne, boolAt, type Collected, countAt, type Read, SKIP, stringAt, timeAt } from '../../inventory/graph/index.ts';
 import {
-  ACCESS_APPS, ACCESS_POLICIES, API_OPERATIONS, APP_TYPES, AUDIENCES, DECISIONS, DNS_RECORDS, DNS_TYPES, GATEWAY_ACTIONS, GATEWAY_FILTERS, GATEWAY_RULES, HTTP_METHODS, RULE_ACTIONS, RULESET, RULESETS,
+  ACCESS_APPS, ACCESS_POLICIES, API_OPERATIONS, APP_TYPES, AUDIENCES, DECISIONS, DNS_RECORDS, DNS_TYPES, GATEWAY_ACTIONS, GATEWAY_FILTERS, GATEWAY_RULES, HTTP_METHODS, PHASES, RULE_ACTIONS, RULESET, RULESETS,
 } from './operations.ts';
 
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
@@ -50,18 +50,62 @@ export const readRulesets = (read: Read, on: On): Promise<Collected<RulesetHead>
   },
 });
 
-export interface Rule { readonly id: string | null; readonly action: string; readonly enabled: Tri; readonly matches: 'all' | 'some' | 'unknown'; /** The ruleset it names, which an `execute` rule runs. */ readonly runs: string | null }
+export type Matches = 'all' | 'some' | 'none' | 'unknown';
+export type Overrides = 'none' | 'off' | 'log-only' | 'changed' | 'unknown';
+export interface Rule {
+  readonly id: string | null; readonly action: string; readonly enabled: Tri; readonly matches: Matches;
+  /** The ruleset it names, which an `execute` rule runs. */
+  readonly runs: string | null;
+  /** What an `execute` rule changes in the ruleset it runs. Null for other rules. */
+  readonly overrides: Overrides | null;
+  /** What a `skip` rule leaves out. Null when that cannot be read, and for other rules. */
+  readonly skips: readonly string[] | null;
+}
+/** Constants are recognized in brackets too. Whether an expression with fields can ever match is not decided here. */
+function matchesOf(rule: unknown): Matches {
+  const expression = isPlainObject(rule) && typeof rule['expression'] === 'string' ? rule['expression'].toLowerCase() : '';
+  const words = expression.replaceAll(/[()\s]/g, '');
+  if (words === '') return 'unknown';
+  if (words === 'true') return 'all';
+  if (words === 'false') return 'none';
+  // Something like "not false" has no field, so it is a constant that was not worked out.
+  return expression.replaceAll(/\b(true|false|not|and|or|xor)\b|[()\s!&|^]/g, '') === '' ? 'unknown' : 'some';
+}
+const parameters = (rule: unknown): Readonly<Record<string, unknown>> => (isPlainObject(rule) && isPlainObject(rule['action_parameters']) ? rule['action_parameters'] : {});
+/** An override of one rule wins over one of a category, and that over one of the whole ruleset. */
+function overridesOf(rule: unknown): Overrides {
+  if (!has(parameters(rule), 'overrides')) return 'none';
+  const o = parameters(rule)['overrides'];
+  if (!isPlainObject(o)) return 'unknown';
+  const parts = ['categories', 'rules'].map((k) => (has(o, k) ? o[k] : []));
+  if (!parts.every(Array.isArray) || (has(o, 'enabled') && typeof o['enabled'] !== 'boolean') || (has(o, 'action') && typeof o['action'] !== 'string')) return 'unknown';
+  const inner = parts.flat() as unknown[];
+  if (!inner.every((x) => isPlainObject(x) && (!has(x, 'enabled') || typeof x['enabled'] === 'boolean') && (!has(x, 'action') || typeof x['action'] === 'string'))) return 'unknown';
+  if (o['enabled'] === false && !inner.some((x) => (x as Record<string, unknown>)['enabled'] === true)) return 'off';
+  if (o['action'] === 'log' && inner.every((x) => !has(x, 'action') || (x as Record<string, unknown>)['action'] === 'log')) return 'log-only';
+  return inner.length || Object.keys(o).some((k) => has(o, k) && k !== 'categories' && k !== 'rules') ? 'changed' : 'none';
+}
+function skipsOf(rule: unknown): readonly string[] | null {
+  const p = parameters(rule), found = new Set<string>();
+  for (const key of ['ruleset', 'phase']) if (has(p, key)) { if (p[key] !== 'current') return null; found.add('rest-of-phase'); }
+  if (has(p, 'phases')) {
+    if (!Array.isArray(p['phases'])) return null;
+    for (const phase of p['phases']) found.add((PHASES as readonly unknown[]).includes(phase) ? (phase as string) : 'other');
+  }
+  if (has(p, 'rulesets') || has(p, 'rules')) found.add('named-rules');
+  if (has(p, 'products')) found.add('other');
+  return found.size ? [...found].sort() : null;
+}
 /** The rules of one ruleset. A rule that cannot be read keeps its place, because the order decides what happens. */
 export const readRuleset = async (read: Read, on: On, head: RulesetHead): Promise<Collected<readonly Rule[]>> => read({
   operation: RULESET, place: { ...on, path: { ruleset_id: head.id } }, single: true, items: asOne, identity: () => head.id,
   project: (item) => {
     if (!isPlainObject(item) || item['id'] !== head.id || item['phase'] !== head.phase || !Array.isArray(item['rules'])) return null;
     return item['rules'].map((rule): Rule => {
-      const expression = isPlainObject(rule) && typeof rule['expression'] === 'string' ? rule['expression'].trim() : '';
       const action = wordAt(rule, 'action', RULE_ACTIONS) ?? 'unknown';
       return {
-        id: stringAt(rule, 'id', ID) ?? null, action, enabled: tri(boolAt(rule, 'enabled')), matches: expression === '' ? 'unknown' : expression === 'true' ? 'all' : 'some',
-        runs: isPlainObject(rule) ? stringAt(rule['action_parameters'], 'id', ID) ?? null : null,
+        id: stringAt(rule, 'id', ID) ?? null, action, enabled: tri(boolAt(rule, 'enabled')), matches: matchesOf(rule),
+        runs: stringAt(parameters(rule), 'id', ID) ?? null, overrides: action === 'execute' ? overridesOf(rule) : null, skips: action === 'skip' ? skipsOf(rule) : null,
       };
     });
   },
@@ -107,16 +151,19 @@ export const readApiOperations = (read: Read, on: On, held: ReadonlySet<string>)
   return verb === undefined ? null : { id, verb, ...defined({ changedAt: timeAt(item, 'last_updated') }) } as ApiOperation;
 });
 
-export interface GatewayRule { readonly id: string; readonly precedence: number; readonly action: string; readonly enabled: Tri; readonly filters: readonly string[]; readonly conditions: readonly string[]; readonly readable: boolean }
+export interface GatewayRule { /** When it stops, in milliseconds. Null when it has no end. */ readonly endsAt: number | null; readonly deleted: boolean; readonly scheduled: boolean; readonly id: string; readonly precedence: number; readonly action: string; readonly enabled: Tri; readonly filters: readonly string[]; readonly conditions: readonly string[]; readonly readable: boolean }
 export const readGatewayRules = (read: Read, on: On, held: ReadonlySet<string>): Promise<Collected<GatewayRule>> => assigned(read, GATEWAY_RULES, { account: on.account }, held, 'id', (item, id) => {
   const precedence = countAt(item, 'precedence'), action = wordAt(item, 'action', GATEWAY_ACTIONS);
   if (precedence === undefined || action === undefined || !isPlainObject(item)) return null;
   const filters = item['filters'];
   const fields = [['traffic', 'traffic'], ['identity', 'identity'], ['device_posture', 'device-posture']] as const;
+  const expiration = has(item, 'expiration') ? item['expiration'] : null, until = timeAt(expiration, 'expires_at');
+  const ends = expiration === null || (isPlainObject(expiration) && until !== undefined);
   // Only whether there is a condition. A missing `traffic` is not the same as an empty one.
   const plain = typeof item['traffic'] === 'string' && fields.every(([key]) => !has(item, key) || typeof item[key] === 'string');
   return {
+    endsAt: until === undefined ? null : Date.parse(until), deleted: has(item, 'deleted_at'), scheduled: has(item, 'schedule'),
     id, precedence, action, enabled: tri(boolAt(item, 'enabled')), filters: Array.isArray(filters) ? [...new Set(filters.map((f) => ((GATEWAY_FILTERS as readonly unknown[]).includes(f) ? (f as string) : 'other')))].sort() : [],
-    conditions: fields.flatMap(([key, name]) => (typeof item[key] === 'string' && item[key].trim() !== '' ? [name] : [])), readable: plain && Array.isArray(filters),
+    conditions: fields.flatMap(([key, name]) => (typeof item[key] === 'string' && item[key].trim() !== '' ? [name] : [])), readable: plain && ends && Array.isArray(filters),
   };
 });
