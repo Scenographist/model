@@ -8,7 +8,7 @@ import { FileJournal, MemoryJournal } from '../../../../src/cloudflare/identity/
 import { FixtureTelemetry, HANDLES, NOW, REFS, STORY, WINDOW } from '../../../../src/cloudflare/signals/incident-evidence/fixtures.ts';
 import { LogQuery } from '../../../../src/cloudflare/signals/incident-evidence/logs.ts';
 import { incidentBroker } from '../../../../src/cloudflare/signals/incident-evidence/tools.ts';
-import { FACTS, FixtureUsage, hour, HOURLY, OWNER, PERIOD } from '../../../../src/cloudflare/signals/usage/fixtures.ts';
+import { DAY, FACTS, FixtureUsage, hour, HOURLY, METERS, OWNER, PERIOD } from '../../../../src/cloudflare/signals/usage/fixtures.ts';
 import { usageBroker, UsageInspector } from '../../../../src/cloudflare/signals/usage/inspect.ts';
 import { leaks } from '../../../../src/cloudflare/verification/simulator/index.ts';
 import { deploy, newSim } from '../../architecture/broker-release/support.ts';
@@ -137,7 +137,7 @@ test('a sensitive read needs a person each time the grant ends, and answers with
   const source = new FixtureUsage(); source.meterList = HOURLY;
   const inspector = new UsageInspector({ source, clock: new ManualClock(PERIOD.to), facts: { ...FACTS, owner: new Map([...OWNER].map(([ref, p]) => [ref, p === 'stage' ? 'alpha-stage' : p])) } });
   w.back.read = usageBroker(inspector, new Map([[target, 'alpha-stage']]), w.clock, () => 'ref_usage-record-00000');
-  const ask = (kind: string) => c.call('usage.inspect', { kind, target, window: hours });
+  const iso = (p: { from: number; to: number }) => ({ from: new Date(p.from).toISOString(), to: new Date(p.to).toISOString() }), ask = (kind: string, window: object = hours) => c.call('usage.inspect', { kind, target, window });
   assert.deepEqual([(await ask('usage')).warnings, source.reads], [['approval-required'], 0]);
   w.p.approve(c.real, { operation: 'usage.inspect/usage', target });
   const r = await ask('usage'), data = r.data as { lines: { metric: string; quantity?: string }[]; amount?: string };
@@ -145,7 +145,15 @@ test('a sensitive read needs a person each time the grant ends, and answers with
   assert.equal(data.lines.find((l) => l.metric === 'workers.requests')?.quantity, '9000.000000');
   assert.equal(data.amount, undefined, 'units have no price');
   assert.equal((await ask('anomaly')).status, 'denied', 'the approval is for one operation');
-  assert.deepEqual((await ask('estimate')).warnings, ['input-value-kind'], 'a cost needs a longer window than the catalogue allows');
+  // A cost is for a whole billing period of 30 days, which the catalogue allows for a local operation.
+  source.meterList = METERS;
+  for (const kind of ['estimate', 'history']) {
+    assert.deepEqual((await ask(kind, iso(PERIOD))).warnings, ['approval-required']);
+    w.p.approve(c.real, { operation: `usage.inspect/${kind}`, target });
+    assert.equal(((await ask(kind, iso(PERIOD))).data as { amount?: string }).amount, '1.8000', kind);
+  }
+  assert.equal((await ask('estimate')).status, 'unavailable', 'a day has no cost');
+  assert.equal((await ask('estimate', iso({ from: PERIOD.from, to: PERIOD.from + 32 * DAY }))).error?.code, 'INVALID');
   const n = source.reads;
   w.clock.advance(3_600_000);
   assert.notEqual((await ask('usage')).status, 'ok');

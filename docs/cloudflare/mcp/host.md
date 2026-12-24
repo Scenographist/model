@@ -58,7 +58,7 @@ After a crash, both journals are read. A job that waited is cancelled. A job tha
 - **An emergency stop also hides `job.get` and `job.cancel`,** because the engine then allows only local operations. Nothing waiting is sent during a stop.
 - **An operation of class X cannot be asked for here.** Its recovery evidence has no field yet, so policy refuses it.
 - **Reads of class S need an approval,** and so does `usage.inspect`.
-- `usage.inspect` for `history` and `estimate` is disabled in the catalogue. A cost is for a billing period, and the catalogue allows windows of 24 hours at most.
+- `usage.inspect` works here for all four kinds, because the catalogue allows a local operation a window of 31 days. The data is invented, and no source of real usage or bills is connected.
 - `logs.query` is disabled. It needs a permission that can also write, which nobody has verified or granted.
 - The fragments are called `catalog.ts` and not `fragment.ts`, so the loader does not find them yet. The conformance suite (#102) fails on an operation that it has no answer for. Rename them once it has.
 - The queue journal grows without limit. It has no retention yet.

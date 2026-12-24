@@ -92,10 +92,10 @@ test('the catalogue says the same as the modules, next to the operations of the 
   const all = [...JOB_OPERATIONS, USAGE_OPERATION, HEALTH_OPERATION, LOGS_OPERATION] as Operation[];
   for (const op of all) for (const v of op.variants) {
     const o = byId.get(`${op.name}/${v.name}`)!;
-    assert.deepEqual(sorted([o.discriminator, o.description, o.inputSchema, o.outputSchema, o.budget.deadlineMs, o.windowHours]), sorted([op.discriminator, v.description, v.input, v.output, v.deadlineMs, v.windowHours === null ? null : 24]), `${op.name}/${v.name}`);
+    assert.deepEqual(sorted([o.discriminator, o.description, o.inputSchema, o.outputSchema, o.budget.deadlineMs, o.windowHours]), sorted([op.discriminator, v.description, v.input, v.output, v.deadlineMs, v.windowHours]), `${op.name}/${v.name}`);
     assert.ok(Object.values(o.risk).every((r) => r === v.risk), op.name);
   }
-  assert.deepEqual(catalog.unavailable.map((u) => u.operation), ['logs.query/default', 'usage.inspect/estimate', 'usage.inspect/history']);
+  assert.deepEqual(catalog.unavailable.map((u) => u.operation), ['logs.query/default']);
   const names = compileRegistry(fromCatalog(catalog, 'production')).tools.map((t) => t.op.name);
   assert.ok(['health.inspect', 'job.get', 'job.cancel', 'usage.inspect'].every((n) => names.includes(n)) && !names.includes('logs.query'));
 });
