@@ -34,6 +34,8 @@ test('health counts only for this version, this release and this time', () => {
     return `${v.state} ${v.code}`;
   };
   assert.equal(ask({}), 'pass HEALTHY');
+  const early = (minutes: number): string => ask({ at: at(4), receiptOf: { digest: fine.digest, at: at(minutes), versionRef: 'ref_version-two00001' } }, { to: at(4) }, 'release', 4);
+  assert.deepEqual([early(0), early(-0.5)], ['wait SOAKING', 'wait HEALTH_OF_ANOTHER_TIME'], 'a receipt from just before the change is not about it');
   const receipt = (change: Parameters<typeof health>[1], of = web.identity.digest): Partial<Probe> => { const r = health(of, { environment: 'production', ...change }); return { receipt: r, receiptOf: { digest: r.digest, at: at(6), versionRef: 'ref_version-two00001' } }; };
   const cases: [string, Partial<Probe>, Partial<Probe['window']>][] = [
     ['wait HEALTH_OF_ANOTHER_TIME', {}, { versionRef: 'ref_version-one00001' }], ['wait HEALTH_OF_ANOTHER_TIME', {}, { from: at(-1) }], ['wait HEALTH_OF_ANOTHER_TIME', { at: at(7) }, {}], ['wait HEALTH_OF_ANOTHER_TIME', { at: at(5) }, {}],
