@@ -26,6 +26,8 @@ export async function loadFragments({ root = ROOT, seedsOnly = false }: { root?:
 
 /** The review records next to the contracts of each owner: `contracts/cloudflare/<area>/<name>/reviewed.v1.json`. */
 export function loadReviewed({ root = ROOT, seedsOnly = false }: { root?: string; seedsOnly?: boolean } = {}): Reviewed[] {
-  const owners = new Set(fragmentFiles(root).filter((f) => !seedsOnly || f.startsWith(SEEDS)).map((f) => f.split('/').slice(0, 2).join('/')));
-  return [...owners].map((o) => join(root, 'contracts/cloudflare', o, 'reviewed.v1.json')).filter((f) => existsSync(f)).flatMap((f) => JSON.parse(readFileSync(f, 'utf8')) as Reviewed[]);
+  // By the records themselves, so that a fragment that disappeared is still missed.
+  const top = join(root, 'contracts/cloudflare');
+  const files = (existsSync(top) ? (readdirSync(top, { recursive: true }) as string[]) : []).map((f) => f.replaceAll('\\', '/')).filter((f) => /^[a-z0-9-]+\/[a-z0-9-]+\/reviewed\.v1\.json$/.test(f) && (!seedsOnly || SEEDS.startsWith(f.slice(0, f.lastIndexOf('/') + 1)))).sort();
+  return files.flatMap((f) => JSON.parse(readFileSync(join(top, f), 'utf8')) as Reviewed[]);
 }

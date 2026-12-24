@@ -86,7 +86,8 @@ node --disable-warning=ExperimentalWarning src/cloudflare/architecture/catalog/g
 | One provider call | `provider: { kind: 'rest', … }`. A POST, PUT or PATCH needs a `body`: the id and digest of a reviewed template, and where its blanks come from |
 | A GraphQL query | `kind: 'graphql'` with the id and digest of a stored document, and `accountTag` or `zoneTag` from the scope |
 | Several calls in one tool | `kind: 'local'` with the operations in `uses`. Helpers that agents must not see are `exposure: 'internal'`. The risk, effect and errors must reach those of every part: raise the risk with `atLeast` |
-| The state of a job | `kind: 'journal'`: the broker's own records, nothing sent. `job.cancel` is a journal write |
+| The state of a job | `kind: 'journal'`: the broker's own records, nothing sent. `job.cancel` is a journal write. Its floor is R, and `riskFrom: 'job'` obliges the policy engine to ask for what the job itself needs |
+| A choice by the caller, such as a resolution | A required input with an `enum`, passed on as `request.enum.<field>` |
 | A computation | `kind: 'local'` without `uses`, effect `none` |
 | A list with a unit or its coverage | `items`, and the other fields in `projection.beside` |
 
@@ -95,9 +96,9 @@ node --disable-warning=ExperimentalWarning src/cloudflare/architecture/catalog/g
 | Code | Reason |
 | --- | --- |
 | `SPEC`, `SCHEMA`, `UNBOUNDED`, `SCHEMA_REFERENCE` | Unknown or missing field, open object, text, list or number without a sensible limit |
-| `PATTERN` | A pattern that repeats a group, looks around, has more than two open repeats or does not cover the whole text |
+| `PATTERN` | A pattern that repeats a group, looks around, has more than two open repeats, three groups or three optional parts, or does not cover the whole text |
 | `BASE_FIELDS`, `VARIANT` | The shared request, page, window or result was changed |
-| `FORBIDDEN_FIELD` | An input such as a URL, path, account ID, query or approval, or an output such as a token. Names that end in `Ref` are fine |
+| `FORBIDDEN_FIELD` | An input such as a URL, path, account ID, query or approval, or an output such as a token. A name that ends in `Ref` is fine if its schema is `REF` |
 | `UNSCOPED_ROUTE`, `FIXED_IDENTIFIER`, `PATH_PARAMETERS`, `QUERY_PARAMETERS`, `BODY` | A route that does not start at the account or zone of the scope, an identifier in the spec, or a body that is not a template |
 | `PERMISSIONS`, `PERMISSION_EVIDENCE_MISSING`, `EVIDENCE` | No known permission group, or no source for it |
 | `RISK_DOWNGRADE`, `APPROVAL`, `EFFECT` | A risk below the floor, below an operation it uses or below the reviewed one, or an effect that the route does not have |
@@ -144,8 +145,8 @@ listed as `removed` until its record is deleted.
    lower risks, removals, and an operation that was disabled before.
 3. Replace the record in the same pull request.
 
-A lower risk is refused as long as the old record exists, so lowering one means
-deleting its record in plain sight. A record is not a signature: what protects it
+A lower risk is refused as long as any record with the higher one exists, so
+lowering it means deleting that record in plain sight. A record is not a signature: what protects it
 is that the file changes only in a reviewed pull request.
 
 A removed field, a new required field or another meaning needs a new variant.
@@ -183,6 +184,8 @@ Only the variants with an issue 73 stand-in exist today.
 
 - `canonicalJson` on `main` sorts names that look like integers by number until
   https://github.com/Scenographist/model/pull/59 lands. No name here looks like one.
+- `checkResult` cannot tell a random handle from a provider identifier with
+  `ref_` in front of it. Whoever makes handles must use random text.
 - A pattern check finds names and values that look sensitive. It is a net, not
   proof. The adapter's projection is what keeps provider fields out.
 - The evidence of a permission or a route says where it was read. The compiler

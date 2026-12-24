@@ -1,5 +1,6 @@
 // Checks on schemas and text that go beyond the closed JSON Schema subset.
 import { canonicalJson, isPlainObject, type JsonObject, type Schema } from '../../../core/json-schema.ts';
+import { REF, UTC } from './primitives.ts';
 
 export const same = (a: unknown, b: unknown): boolean => canonicalJson(a) === canonicalJson(b);
 export const byText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
@@ -10,7 +11,7 @@ export const properties = (s: unknown): Readonly<Record<string, Schema>> => (isP
 export const property = (s: unknown, name: string): Schema | undefined => { const p = properties(s); return Object.hasOwn(p, name) ? p[name] : undefined; };
 export const required = (s: Schema): readonly string[] => (Array.isArray(s['required']) ? (s['required'] as string[]) : []);
 
-export const CAPS = Object.freeze({ textLength: 4096, items: 1000, properties: 60, pattern: 200, repeats: 2, description: 200, depth: 40 });
+export const CAPS = Object.freeze({ textLength: 4096, items: 1000, properties: 60, pattern: 200, repeats: 2, options: 3, description: 200, depth: 40 });
 
 const words = (name: string): string[] => name.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
 const SECRETS = ['token', 'tokens', 'secret', 'secrets', 'password', 'passwords', 'credential', 'credentials', 'apikey', 'cookie', 'cookies'];
@@ -19,18 +20,27 @@ const OUTPUTS = [...SECRETS, 'raw', 'body', 'header', 'headers', 'email', 'email
 /** What may follow a word like `token` in an output: a fact about it, not the thing. */
 const FACTS = ['ref', 'refs', 'status', 'state', 'count', 'counts', 'kind', 'expiry', 'health'];
 
-/** Whether a field with this name could carry something that must not pass. References are opaque, so `planRef` and `grantRef` are fine. */
-export function forbiddenName(name: string, side: 'input' | 'output'): boolean {
+const isRef = (s: unknown): boolean => same(s, REF) || (isPlainObject(s) && s['type'] === 'array' && same(s['items'] ?? null, REF));
+const isWord = (s: unknown): boolean => isPlainObject(s) && ('enum' in s || 'const' in s);
+const isFact = (s: unknown): boolean => isRef(s) || isWord(s) || same(s, UTC) || (isPlainObject(s) && ['integer', 'number', 'boolean'].includes(s['type'] as string));
+
+/**
+ * Whether a field could carry something that must not pass. A true reference is
+ * opaque, so `planRef` and `grantRef` are fine, but only with the shared schema.
+ */
+export function forbiddenField(name: string, schema: unknown, side: 'input' | 'output'): boolean {
   const w = words(name);
   const last = w.at(-1) ?? '';
-  if (last === 'ref' || last === 'refs' || (side === 'output' && FACTS.includes(last))) return false;
+  if (((last === 'ref' || last === 'refs') && isRef(schema)) || (side === 'output' && FACTS.includes(last) && isFact(schema))) return false;
+  if (name === 'templateId' && isWord(schema)) return false; // one of the reviewed templates
   const joined = w.join('');
   if (/^(account|zone)s?(id|ids|tag|tags|number|name|names)?$/.test(joined)) return true;
+  if (/^(account|zone)s?refs?$/.test(joined)) return true;
   return w.some((x) => (side === 'input' ? INPUTS : OUTPUTS).includes(x)) || SECRETS.some((x) => joined.includes(x)) || joined.includes('apikey');
 }
 
-/** Text that looks like a provider identifier, a token, an address of a person or a home directory. */
-const REAL = /(?<![0-9a-f])[0-9a-f]{32}(?![0-9a-f])|bearer\s+\S|-----BEGIN|[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[A-Za-z]|\/(home|Users)\//i;
+/** Text that looks like a provider identifier outside a handle, a token, an address of a person or a home directory. */
+const REAL = /(?<![0-9a-f])(?<!\b(?:ref|cur)_)[0-9a-f]{32}(?![0-9a-f])|bearer\s+\S|-----BEGIN|[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[A-Za-z]|\/(home|Users)\//i;
 export const looksReal = (v: unknown): boolean => REAL.test(canonicalJson(v));
 
 /**
@@ -45,6 +55,7 @@ export function patternProblem(pattern: string): string | null {
   let depth = 0;
   for (const c of bare) if (c === '(') depth++; else if (c === ')') depth--; else if (c === '|' && depth === 0) return 'alternatives belong in a group, or ^ and $ do not cover all of them';
   if (/\)([*+]|\{)/.test(bare)) return 'a pattern does not repeat a group';
+  if ((bare.match(/\?/g) ?? []).length > CAPS.options || (bare.match(/\(/g) ?? []).length > CAPS.options) return `a pattern has at most ${CAPS.options} groups and ${CAPS.options} optional parts`;
   if ((bare.match(/[*+]|\{\d+,\d*\}/g) ?? []).length > CAPS.repeats) return `a pattern has at most ${CAPS.repeats} open repeats`;
   return null;
 }
@@ -66,7 +77,7 @@ export function lintSchema(schema: unknown, side: 'input' | 'output', at: string
   const fields = Object.entries((schema['properties'] ?? {}) as JsonObject);
   if (fields.length > CAPS.properties) add('UNBOUNDED', `an object has at most ${CAPS.properties} fields`);
   for (const [name, s] of fields) {
-    if (forbiddenName(name, side)) out.push(`${at}/${name}: FORBIDDEN_FIELD: this name is not allowed here`);
+    if (forbiddenField(name, s, side)) out.push(`${at}/${name}: FORBIDDEN_FIELD: this name is not allowed here`);
     lintSchema(s, side, `${at}/${name}`, out, depth + 1);
   }
   if (isPlainObject(schema['items'])) lintSchema(schema['items'], side, `${at}/*`, out, depth + 1);
