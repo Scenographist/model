@@ -24,6 +24,13 @@ function fieldNames(schema: unknown, out: string[] = []): string[] {
   }
   return out;
 }
+/** Text in a schema that a model would read. Patterns are for machines. */
+function schemaText(schema: unknown, out: string[] = []): string[] {
+  if (typeof schema === 'string') out.push(schema);
+  else if (Array.isArray(schema)) for (const s of schema) schemaText(s, out);
+  else if (isPlainObject(schema)) for (const [k, v] of Object.entries(schema)) if (k !== 'pattern') schemaText(v, out);
+  return out;
+}
 /** `runScript` holds the word `run`. */
 const words = (name: string): string => name.replace(/([a-z0-9])([A-Z])/g, '$1-$2');
 /** Strings and arrays without an upper bound could make a request or a page of any size. */
@@ -77,6 +84,8 @@ export function registryProblems(ops: readonly Operation[]): string[] {
       for (const [what, schema] of [['input', v.input], ['output', v.output]] as const) {
         try { checkSchema(schema); } catch (err) { e.push(`${at}: ${what}: ${(err as Error).message}`); continue; }
         e.push(...unbounded(schema, `${at}: ${what}`));
+        // Reviewers see the text; what they cannot see is refused here.
+        if (schemaText(schema).some((t) => t.length > 300 || /[\n\r]/.test(t) || cleanText(t).redactions)) e.push(`${at}: ${what}: a text in the schema is too long, has several lines, or holds hidden characters or something like a secret`);
       }
       if (!isPlainObject(v.input) || v.input['type'] !== 'object' || 'oneOf' in v.input || 'anyOf' in v.input) e.push(`${at}: the input must be one object`);
       for (const k of ['v', 'requestId', 'target']) if (!Object.hasOwn(props(v.input), k) || !required(v.input).includes(k)) e.push(`${at}: the base field ${k} is missing or optional`);

@@ -64,7 +64,7 @@ All are in `src/cloudflare/mcp/server/contract.ts`.
 | `BrokerPort.call(envelope, session, signal)` | #72 | Fixture. Same call and result as `cf/boundary` at `662b60d` |
 | `Operation` list | #73 | Fixture, five tools. `fromCatalog` reads a catalogue of `cf/catalog` at `06ca14b` |
 | `SessionPort` and the profile | #75 | Two fixed fixture profiles |
-| `PolicyPort.authorize(session, action)` | #83 | Fixture |
+| `PolicyPort.authorize(session, action)` | #83 | Fixture. `action.refs` lists every handle in the input besides the target. Policy must refuse one of another project |
 | `AuditPort.decide` and `finish` | #84 | Fixture, in memory |
 | `EffectPort.submit` | #100 | Not connected |
 
@@ -78,6 +78,8 @@ The broker decides again and keeps its own record. Its audit reference is in `ev
 
 - An unreadable message has no id, so its error has none. The 2025-06-18 schema has no form for that; the newer versions do.
 - Cleaning uses a list of patterns. It cannot recognise every secret. Closed output schemas are the main protection.
+- The server cannot tell to which project an item in an answer belongs. The broker must return only the session's own.
+- A client is told about a changed policy or a revoked session, not about a session that runs out. Its next call is refused.
 - Audit records of the fixture are lost when the process ends. #84 must provide a durable store.
 - The launcher checks for credentials by variable name. It is not a sandbox. #106 owns isolation.
 - The scene MCP service of the product is a different service with user accounts and scene tools. Nothing here reads it, imports it or shares its tokens.
