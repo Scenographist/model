@@ -118,7 +118,7 @@ Waits for: #75, #83, #94.
 <a id="token-rotation"></a>
 ## Rotate a token
 
-`token-rotation` version 1.0. Impact: high. Actor: Operator. Owner: Security owner. **Status: walked through on a simulator only.**
+`token-rotation` version 1.1. Impact: high. Actor: Operator. Owner: Security owner. **Status: walked through on a simulator only.**
 
 Waits for: #75, #84.
 
@@ -138,10 +138,11 @@ Waits for: #75, #84.
 |---|---|---|---|
 | versions | Connector, local | Compare the versions in use with the table of this handbook. | fit: old-works<br>mismatch: **stopped** |
 | old-works | Connector, reads | Check that the present token works, so that a later refusal means something. | ok: rotate<br>denied: rotate<br>unavailable: **pending** |
-| rotate | **Operator only** | Make the new token at the provider, store it in the broker, and withdraw the earlier one. | yes: new-works<br>no: **stopped** |
-| new-works | Connector, reads | Check the new token. | ok: old-refused<br>denied: **escalated**<br>unavailable: **pending** |
-| old-refused | Connector, reads | Check that the earlier token is refused. | denied: inventory<br>ok: **escalated**<br>unavailable: **pending** |
-| inventory | Connector, reads | Check that the new token still sees this project only. | own: **done**<br>foreign: **escalated**<br>denied: **escalated**<br>unavailable: **pending** |
+| rotate | **Operator only** | Make the new token at the provider and store it in the broker. Leave the earlier one valid for now. | yes: new-works<br>no: **stopped** |
+| new-works | Connector, reads | Check the new token. | ok: inventory<br>denied: **escalated**<br>unavailable: **pending** |
+| inventory | Connector, reads | Check that the new token still sees this project only. | own: withdraw-old<br>foreign: **escalated**<br>denied: **escalated**<br>unavailable: **pending** |
+| withdraw-old | **Operator only** | Withdraw the earlier token at the provider. | yes: old-refused<br>no: **pending** |
+| old-refused | Connector, reads | Check that the earlier token is refused. | denied: **done**<br>ok: **escalated**<br>unavailable: **pending** |
 
 **Expected:** The new token works and the earlier one is refused.
 
@@ -150,7 +151,7 @@ Waits for: #75, #84.
 - The new token does not work
 - The earlier token still works after the change
 
-**Recovery:** The earlier token stays valid until the operator withdraws it, so go back to it if the new one fails.
+**Recovery:** The earlier token stays valid until its own step, so store it again if the new one fails.
 
 **Escalate** to the security owner when the earlier token still works.
 
@@ -334,7 +335,7 @@ Waits for: #93.
 <a id="cross-project-denial"></a>
 ## A request for another project is refused
 
-`cross-project-denial` version 1.0. Impact: high. Actor: Agent or developer. Owner: Security owner. **Status: walked through on a simulator only.**
+`cross-project-denial` version 1.1. Impact: high. Actor: Agent or developer. Owner: Security owner. **Status: walked through on a simulator only.**
 
 Waits for: #75.
 
@@ -351,18 +352,18 @@ Waits for: #75.
 
 | Step | Who | What | Then |
 |---|---|---|---|
-| other-project | Connector, reads | Repeat the read of the other project once. It has to be refused. | denied: inventory<br>open: **escalated**<br>unavailable: **pending** |
+| read-record | **Operator only** | Read the audit entry of the refused request. Do not send the request again. Was it refused, with no call to the provider? | yes: inventory<br>no: **escalated** |
 | inventory | Connector, reads | Check that this project still works. | own: **done**<br>foreign: **escalated**<br>denied: **escalated**<br>unavailable: **pending** |
 
 **Expected:** The other project stays closed, and this project works.
 
 **Stop when**
 
-- The other project can be read
+- The audit shows a call to the other project
 
 **Recovery:** Do nothing at the other project. A refusal is the right result.
 
-**Escalate** to the security owner when the other project can be read, or the requests go on.
+**Escalate** to the security owner when the other project was read, or the requests go on.
 
 <a id="failed-build"></a>
 ## A build has failed
@@ -403,7 +404,7 @@ Waits for: #86.
 <a id="deployment-uncertain"></a>
 ## A deployment gives no clear answer
 
-`deployment-uncertain` version 1.0. Impact: high. Actor: Operator. Owner: Service owner. **Status: walked through on a simulator only.**
+`deployment-uncertain` version 1.1. Impact: high. Actor: Operator. Owner: Service owner. **Status: walked through on a simulator only.**
 
 Not verified, a guess even in the simulator: The path and shape of the builds endpoint.
 
@@ -425,7 +426,9 @@ Waits for: #83, #89, #95, #100.
 
 | Step | Who | What | Then |
 |---|---|---|---|
-| versions | Connector, local | Compare the versions in use with the table of this handbook. | fit: build<br>mismatch: **stopped** |
+| versions | Connector, local | Compare the versions in use with the table of this handbook. | fit: look-first<br>mismatch: **stopped** |
+| look-first | Connector, reads | Read which version gets the traffic now. Perhaps the approved one is live already. | wanted: **done**<br>other: none-open<br>mixed: **escalated**<br>unavailable: **pending** |
+| none-open | **Operator only** | Read the ledger. No earlier deployment of this version may be without an answer. If there is one, it can still arrive, so send nothing. | yes: build<br>no: **pending** |
 | build | Connector, reads | Check that the newest build is good. | success: approve<br>failure: **stopped**<br>unavailable: **pending** |
 | approve | **Operator only** | Read the exact plan and approve it once, for this version only. | yes: deploy<br>no: **stopped** |
 | deploy | Connector, **changes** | Send the approved version once. A lost answer is not a failure. | sent: look<br>denied: **stopped**<br>unknown: look-after-loss |
@@ -438,6 +441,7 @@ Waits for: #83, #89, #95, #100.
 
 - The approval is for another version
 - The answer is lost and the state cannot be read
+- An earlier deployment of this version has no answer yet
 
 **Recovery:** Use the runbook for returning to the earlier version. Never send the same change again to find out.
 
@@ -446,7 +450,7 @@ Waits for: #83, #89, #95, #100.
 <a id="partial-deployment"></a>
 ## Only a part of the traffic has the new version
 
-`partial-deployment` version 1.0. Impact: high. Actor: Operator. Owner: Service owner. **Status: walked through on a simulator only.**
+`partial-deployment` version 1.1. Impact: high. Actor: Operator. Owner: Service owner. **Status: walked through on a simulator only.**
 
 Waits for: #86, #89, #95.
 
@@ -466,13 +470,18 @@ Waits for: #86, #89, #95.
 
 | Step | Who | What | Then |
 |---|---|---|---|
+| look-first | Connector, reads | Read the shares as they are now. | mixed: judge<br>other: approve-half<br>wanted: **done**<br>unavailable: **pending** |
 | approve-half | **Operator only** | Approve half of the traffic for the exact new version. | yes: half<br>no: **stopped** |
 | half | Connector, **changes** | Send the split once. | sent: look-half<br>denied: **stopped**<br>unknown: look-half |
 | look-half | Connector, reads | Read the shares. | mixed: judge<br>wanted: **escalated**<br>other: **pending**<br>unavailable: **pending** |
-| judge | Connector, reads | Read the metrics of both versions. Without them, do not go on. | ok: approve-full<br>unavailable: **pending** |
-| approve-full | **Operator only** | Approve the rest for the same version. | yes: full<br>no: **stopped** |
+| judge | Connector, reads | Read the metrics of both versions. Without them nobody can judge the new version, so go back. | ok: not-worse<br>unavailable: approve-return |
+| not-worse | **Operator only** | Compare errors and latency of the new version with the earlier one. Is it no worse? | yes: approve-full<br>no: approve-return |
+| approve-full | **Operator only** | Approve the rest for the same version. | yes: full<br>no: approve-return |
 | full | Connector, **changes** | Send all the traffic to the approved version once. | sent: look<br>denied: **escalated**<br>unknown: look |
 | look | Connector, reads | Read the shares again. | wanted: **done**<br>other: **pending**<br>mixed: **pending**<br>unavailable: **pending** |
+| approve-return | **Operator only** | Approve all the traffic for the earlier version. | yes: return<br>no: **escalated** |
+| return | Connector, **changes** | Send all the traffic to the earlier version once. | sent: look-back<br>denied: **escalated**<br>unknown: look-back |
+| look-back | Connector, reads | Read the shares again. The earlier version has to have everything. | wanted: **done**<br>other: **pending**<br>mixed: **pending**<br>unavailable: **pending** |
 
 **Expected:** One version gets all the traffic.
 
@@ -480,7 +489,7 @@ Waits for: #86, #89, #95.
 
 - The metrics are missing, so nobody can judge the new version
 
-**Recovery:** Go back to one version with a new approval.
+**Recovery:** The steps from approve-return on go back to the earlier version, with their own approval.
 
 **Escalate** to the service owner when two versions are still running at the end.
 
@@ -567,7 +576,7 @@ Waits for: #88, #90.
 <a id="restore-failed"></a>
 ## A restore has to be done, or has failed
 
-`restore-failed` version 1.0. Impact: high. Actor: Operator. Owner: Database owner. **Status: walked through on a simulator only.**
+`restore-failed` version 1.1. Impact: high. Actor: Operator. Owner: Database owner. **Status: walked through on a simulator only.**
 
 Not verified, a guess even in the simulator: The path and shape of D1 Time Travel.
 
@@ -592,7 +601,8 @@ Waits for: #88, #99.
 | damage | **Operator only** | Confirm the damage, stop new writes, and note the restore point. | yes: approve<br>no: **stopped** |
 | approve | **Operator only** | Approve the restore to this exact point, and accept that later writes are lost. | yes: restore<br>no: **stopped** |
 | restore | Connector, **changes** | Restore once. | sent: compare<br>denied: **escalated**<br>unknown: compare |
-| compare | Connector, reads | Compare the database with the restore point. | restored: **done**<br>different: **escalated**<br>unavailable: **pending** |
+| compare | Connector, reads | Compare the number of tables with the restore point. This says nothing about the rows. | same-tables: contents<br>different: **escalated**<br>unavailable: **pending** |
+| contents | **Operator only** | Compare row counts and some known rows with the time before the damage. Are they right? | yes: **done**<br>no: **escalated** |
 
 **Expected:** The database is as it was at the restore point.
 
@@ -677,7 +687,7 @@ Waits for: #73, #94, #101.
 <a id="emergency-stop"></a>
 ## Stop the connector at once
 
-`emergency-stop` version 1.0. Impact: high. Actor: Anybody with operator access. Owner: Security owner. **Status: walked through on a simulator only.**
+`emergency-stop` version 1.1. Impact: high. Actor: Anybody with operator access. Owner: Security owner. **Status: walked through on a simulator only.**
 
 Waits for: #83, #100, #108.
 
@@ -695,9 +705,9 @@ Waits for: #83, #100, #108.
 
 | Step | Who | What | Then |
 |---|---|---|---|
-| stop | **Operator only** | Use the emergency stop, then end the connector process. | yes: jobs<br>no: **stopped** |
-| jobs | Connector, local | Check that no job is waiting or running. | none: withdraw<br>waiting: **escalated** |
-| withdraw | **Operator only** | Withdraw the tokens at the provider too. A stopped process is not enough. | yes: refused<br>no: **escalated** |
+| stop | **Operator only** | Use the emergency stop, then end the connector process. | yes: withdraw<br>no: **stopped** |
+| withdraw | **Operator only** | Withdraw the tokens at the provider at once. A stopped process is not enough. | yes: jobs<br>no: **escalated** |
+| jobs | Connector, local | Check that no job is waiting or running. | none: refused<br>waiting: **escalated** |
 | refused | Connector, reads | Check that the token is refused. | denied: **done**<br>ok: **escalated**<br>unavailable: **pending** |
 
 **Expected:** No job is waiting or running, and the tokens are refused.
@@ -731,10 +741,10 @@ The walkthroughs ask the simulator. This is the tool of the connector that does 
 | build | Reads the newest build | `worker.inspect/builds` |  |
 | live | Reads which version gets the traffic | `worker.inspect/deployments` |  |
 | schema | Reads the tables that the wanted version needs | `state.inspect/schema` | A sensitive view, so it needs its own approval. |
-| database | Compares the database with the restore point | `state.inspect/schema` | It shows tables and not contents. Whether the data is right, a person has to check. |
-| deploy | Sends the approved version once | `worker.deploy/traffic` | Development only. Production has no tool yet (#99). |
-| deploy-half | Sends the approved version to half of the traffic, once | - | No tool. The release of #96 moves all traffic at once. |
-| return | Sends the earlier version once | - | The planner (#89) can plan a rollback. No tool carries it out yet (#99). |
+| database | Compares only the number of tables with the restore point | `state.inspect/schema` | It shows tables and not contents. Whether the data is right, a person has to check. |
+| deploy | Sends the approved version once | `worker.deploy/traffic` | Development. In production `release.promote/traffic` does it, inside a release case (#99). |
+| deploy-half | Sends the approved version to half of the traffic, once | `release.promote/traffic` | Production only, in the shares of the approved release case (#99). The release of #96 in development moves all traffic at once. |
+| return | Sends the earlier version once | `worker.rollback/default` | Production only (#99). In development nothing carries a rollback out. |
 | restore | Restores the approved point once | - | No tool. Restoring stays with a person. |
 
 ## Templates
@@ -752,9 +762,11 @@ node --disable-warning=ExperimentalWarning src/cloudflare/handbook/runbooks/page
 
 The check refuses a missing outcome, a step that leads nowhere, a circle, a change without its own approval, a lost answer that is not looked at, a placeholder, an identifier, a private path, a credential name, a command that changes something, an expired handbook and other versions.
 
+It also says when the handbook has expired. The tests use a fixed date, so they stay green after that.
+
 ## Limits
 
-- The probes talk to the simulator directly, not through the tools in the table above. Production changes (#99) have no tool yet.
+- The probes talk to the simulator directly, not through the tools in the table above. The tools for production (#99) are on a branch and were only tried on the simulator.
 - The operator's answers in a walkthrough come from a file. Nobody has practised these runbooks.
 - **Nobody independent has walked through them.** #105 asks for that before it can close.
 

@@ -65,9 +65,11 @@ node --disable-warning=ExperimentalWarning src/cloudflare/handbook/runbooks/page
 
 The check refuses a missing outcome, a step that leads nowhere, a circle, a change without its own approval, a lost answer that is not looked at, a placeholder, an identifier, a private path, a credential name, a command that changes something, an expired handbook and other versions.
 
+It also says when the handbook has expired. The tests use a fixed date, so they stay green after that.
+
 ## Limits
 
-- The probes talk to the simulator directly, not through the tools in the table above. Production changes (#99) have no tool yet.
+- The probes talk to the simulator directly, not through the tools in the table above. The tools for production (#99) are on a branch and were only tried on the simulator.
 - The operator's answers in a walkthrough come from a file. Nobody has practised these runbooks.
 - **Nobody independent has walked through them.** #105 asks for that before it can close.
 
@@ -77,4 +79,8 @@ Remove the \`handbook/runbooks\` directories and this file.
 `;
 
 export const page = (h: Handbook): string => `${intro}${print(h)}\n${toolTable(readTools())}${outro}`;
-if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) writeFileSync('docs/cloudflare/handbook/runbooks.md', page(JSON.parse(readFileSync('contracts/cloudflare/handbook/runbooks/runbooks.v1.json', 'utf8')) as Handbook));
+if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const h = JSON.parse(readFileSync('contracts/cloudflare/handbook/runbooks/runbooks.v1.json', 'utf8')) as Handbook;
+  writeFileSync('docs/cloudflare/handbook/runbooks.md', page(h));
+  if (Date.now() >= Date.parse(h.expiresAt)) { console.error(`The handbook expired on ${h.expiresAt.slice(0, 10)}. Somebody has to review it.`); process.exitCode = 1; }
+}

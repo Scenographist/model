@@ -142,7 +142,7 @@
   },
   {
    "id": "token-rotation",
-   "version": "1.0",
+   "version": "1.1",
    "title": "Rotate a token",
    "trigger": "A token is close to its end date, or a person with access has left.",
    "actor": "Operator",
@@ -167,7 +167,7 @@
     "The new token does not work",
     "The earlier token still works after the change"
    ],
-   "recovery": "The earlier token stays valid until the operator withdraws it, so go back to it if the new one fails.",
+   "recovery": "The earlier token stays valid until its own step, so store it again if the new one fails.",
    "escalation": {
     "to": "security owner",
     "when": "the earlier token still works"
@@ -196,7 +196,7 @@
     },
     {
      "id": "rotate",
-     "say": "Make the new token at the provider, store it in the broker, and withdraw the earlier one.",
+     "say": "Make the new token at the provider and store it in the broker. Leave the earlier one valid for now.",
      "kind": "person",
      "next": {
       "yes": "new-works",
@@ -210,19 +210,8 @@
      "kind": "read",
      "run": "token",
      "next": {
-      "ok": "old-refused",
+      "ok": "inventory",
       "denied": "end:escalated",
-      "unavailable": "end:pending"
-     }
-    },
-    {
-     "id": "old-refused",
-     "say": "Check that the earlier token is refused.",
-     "kind": "read",
-     "run": "old-token",
-     "next": {
-      "denied": "inventory",
-      "ok": "end:escalated",
       "unavailable": "end:pending"
      }
     },
@@ -232,9 +221,30 @@
      "kind": "read",
      "run": "inventory",
      "next": {
-      "own": "end:done",
+      "own": "withdraw-old",
       "foreign": "end:escalated",
       "denied": "end:escalated",
+      "unavailable": "end:pending"
+     }
+    },
+    {
+     "id": "withdraw-old",
+     "say": "Withdraw the earlier token at the provider.",
+     "kind": "person",
+     "next": {
+      "yes": "old-refused",
+      "no": "end:pending"
+     },
+     "act": "withdraw-old"
+    },
+    {
+     "id": "old-refused",
+     "say": "Check that the earlier token is refused.",
+     "kind": "read",
+     "run": "old-token",
+     "next": {
+      "denied": "end:done",
+      "ok": "end:escalated",
       "unavailable": "end:pending"
      }
     }
@@ -581,7 +591,7 @@
   },
   {
    "id": "cross-project-denial",
-   "version": "1.0",
+   "version": "1.1",
    "title": "A request for another project is refused",
    "trigger": "A call ends with DENIED and the target is not in the profile.",
    "actor": "Agent or developer",
@@ -601,23 +611,21 @@
    ],
    "expected": "The other project stays closed, and this project works.",
    "stop": [
-    "The other project can be read"
+    "The audit shows a call to the other project"
    ],
    "recovery": "Do nothing at the other project. A refusal is the right result.",
    "escalation": {
     "to": "security owner",
-    "when": "the other project can be read, or the requests go on"
+    "when": "the other project was read, or the requests go on"
    },
    "steps": [
     {
-     "id": "other-project",
-     "say": "Repeat the read of the other project once. It has to be refused.",
-     "kind": "read",
-     "run": "other-project",
+     "id": "read-record",
+     "say": "Read the audit entry of the refused request. Do not send the request again. Was it refused, with no call to the provider?",
+     "kind": "person",
      "next": {
-      "denied": "inventory",
-      "open": "end:escalated",
-      "unavailable": "end:pending"
+      "yes": "inventory",
+      "no": "end:escalated"
      }
     },
     {
@@ -702,7 +710,7 @@
   },
   {
    "id": "deployment-uncertain",
-   "version": "1.0",
+   "version": "1.1",
    "title": "A deployment gives no clear answer",
    "trigger": "A new version has to go out, or a deployment ended without an answer.",
    "actor": "Operator",
@@ -731,7 +739,8 @@
    "expected": "The approved version gets all the traffic.",
    "stop": [
     "The approval is for another version",
-    "The answer is lost and the state cannot be read"
+    "The answer is lost and the state cannot be read",
+    "An earlier deployment of this version has no answer yet"
    ],
    "recovery": "Use the runbook for returning to the earlier version. Never send the same change again to find out.",
    "escalation": {
@@ -745,8 +754,29 @@
      "kind": "local",
      "run": "versions",
      "next": {
-      "fit": "build",
+      "fit": "look-first",
       "mismatch": "end:stopped"
+     }
+    },
+    {
+     "id": "look-first",
+     "say": "Read which version gets the traffic now. Perhaps the approved one is live already.",
+     "kind": "read",
+     "run": "live",
+     "next": {
+      "wanted": "end:done",
+      "other": "none-open",
+      "mixed": "end:escalated",
+      "unavailable": "end:pending"
+     }
+    },
+    {
+     "id": "none-open",
+     "say": "Read the ledger. No earlier deployment of this version may be without an answer. If there is one, it can still arrive, so send nothing.",
+     "kind": "person",
+     "next": {
+      "yes": "build",
+      "no": "end:pending"
      }
     },
     {
@@ -809,7 +839,7 @@
   },
   {
    "id": "partial-deployment",
-   "version": "1.0",
+   "version": "1.1",
    "title": "Only a part of the traffic has the new version",
    "trigger": "Two versions get traffic and nobody planned that, or a gradual release has to end.",
    "actor": "Operator",
@@ -836,12 +866,24 @@
    "stop": [
     "The metrics are missing, so nobody can judge the new version"
    ],
-   "recovery": "Go back to one version with a new approval.",
+   "recovery": "The steps from approve-return on go back to the earlier version, with their own approval.",
    "escalation": {
     "to": "service owner",
     "when": "two versions are still running at the end"
    },
    "steps": [
+    {
+     "id": "look-first",
+     "say": "Read the shares as they are now.",
+     "kind": "read",
+     "run": "live",
+     "next": {
+      "mixed": "judge",
+      "other": "approve-half",
+      "wanted": "end:done",
+      "unavailable": "end:pending"
+     }
+    },
     {
      "id": "approve-half",
      "say": "Approve half of the traffic for the exact new version.",
@@ -877,12 +919,21 @@
     },
     {
      "id": "judge",
-     "say": "Read the metrics of both versions. Without them, do not go on.",
+     "say": "Read the metrics of both versions. Without them nobody can judge the new version, so go back.",
      "kind": "read",
      "run": "telemetry",
      "next": {
-      "ok": "approve-full",
-      "unavailable": "end:pending"
+      "ok": "not-worse",
+      "unavailable": "approve-return"
+     }
+    },
+    {
+     "id": "not-worse",
+     "say": "Compare errors and latency of the new version with the earlier one. Is it no worse?",
+     "kind": "person",
+     "next": {
+      "yes": "approve-full",
+      "no": "approve-return"
      }
     },
     {
@@ -891,7 +942,7 @@
      "kind": "person",
      "next": {
       "yes": "full",
-      "no": "end:stopped"
+      "no": "approve-return"
      },
      "approves": "full"
     },
@@ -909,6 +960,39 @@
     {
      "id": "look",
      "say": "Read the shares again.",
+     "kind": "read",
+     "run": "live",
+     "next": {
+      "wanted": "end:done",
+      "other": "end:pending",
+      "mixed": "end:pending",
+      "unavailable": "end:pending"
+     }
+    },
+    {
+     "id": "approve-return",
+     "say": "Approve all the traffic for the earlier version.",
+     "kind": "person",
+     "next": {
+      "yes": "return",
+      "no": "end:escalated"
+     },
+     "approves": "return"
+    },
+    {
+     "id": "return",
+     "say": "Send all the traffic to the earlier version once.",
+     "kind": "effect",
+     "run": "return",
+     "next": {
+      "sent": "look-back",
+      "denied": "end:escalated",
+      "unknown": "look-back"
+     }
+    },
+    {
+     "id": "look-back",
+     "say": "Read the shares again. The earlier version has to have everything.",
      "kind": "read",
      "run": "live",
      "next": {
@@ -1124,7 +1208,7 @@
   },
   {
    "id": "restore-failed",
-   "version": "1.0",
+   "version": "1.1",
    "title": "A restore has to be done, or has failed",
    "trigger": "Data was damaged by a change.",
    "actor": "Operator",
@@ -1192,13 +1276,22 @@
     },
     {
      "id": "compare",
-     "say": "Compare the database with the restore point.",
+     "say": "Compare the number of tables with the restore point. This says nothing about the rows.",
      "kind": "read",
      "run": "database",
      "next": {
-      "restored": "end:done",
+      "same-tables": "contents",
       "different": "end:escalated",
       "unavailable": "end:pending"
+     }
+    },
+    {
+     "id": "contents",
+     "say": "Compare row counts and some known rows with the time before the damage. Are they right?",
+     "kind": "person",
+     "next": {
+      "yes": "end:done",
+      "no": "end:escalated"
      }
     }
    ]
@@ -1335,7 +1428,7 @@
   },
   {
    "id": "emergency-stop",
-   "version": "1.0",
+   "version": "1.1",
    "title": "Stop the connector at once",
    "trigger": "Something acts without permission, or nobody understands what is happening.",
    "actor": "Anybody with operator access",
@@ -1371,10 +1464,20 @@
      "say": "Use the emergency stop, then end the connector process.",
      "kind": "person",
      "next": {
-      "yes": "jobs",
+      "yes": "withdraw",
       "no": "end:stopped"
      },
      "act": "stop-connector"
+    },
+    {
+     "id": "withdraw",
+     "say": "Withdraw the tokens at the provider at once. A stopped process is not enough.",
+     "kind": "person",
+     "next": {
+      "yes": "jobs",
+      "no": "end:escalated"
+     },
+     "act": "revoke-token"
     },
     {
      "id": "jobs",
@@ -1382,19 +1485,9 @@
      "kind": "local",
      "run": "jobs",
      "next": {
-      "none": "withdraw",
+      "none": "refused",
       "waiting": "end:escalated"
      }
-    },
-    {
-     "id": "withdraw",
-     "say": "Withdraw the tokens at the provider too. A stopped process is not enough.",
-     "kind": "person",
-     "next": {
-      "yes": "refused",
-      "no": "end:escalated"
-     },
-     "act": "revoke-token"
     },
     {
      "id": "refused",

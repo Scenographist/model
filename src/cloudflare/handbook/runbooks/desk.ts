@@ -1,5 +1,5 @@
 import { accountOf, Simulator, TransportFault, zoneOf, idFor, type Json, type Method, type ScriptedFault } from '../../verification/simulator/index.ts';
-import { Governor, SimulatedInventory } from '../../governance/shadow/index.ts';
+import { Governor, SimulatedInventory, type AuditEntry } from '../../governance/shadow/index.ts';
 import type { Scenario } from './contract.ts';
 
 /** Every probe with all its outcomes. A runbook has to say what happens for each one. */
@@ -19,14 +19,14 @@ export const PROBES: Readonly<Record<string, { readonly kind: 'read' | 'local' |
   'build': { kind: 'read', outcomes: ['success', 'failure', 'unavailable'], says: 'Reads the newest build' },
   'live': { kind: 'read', outcomes: ['wanted', 'other', 'mixed', 'unavailable'], says: 'Reads which version gets the traffic' },
   'schema': { kind: 'read', outcomes: ['fits', 'behind', 'unavailable'], says: 'Reads the tables that the wanted version needs' },
-  'database': { kind: 'read', outcomes: ['restored', 'different', 'unavailable'], says: 'Compares the database with the restore point' },
+  'database': { kind: 'read', outcomes: ['same-tables', 'different', 'unavailable'], says: 'Compares only the number of tables with the restore point' },
   'deploy': { kind: 'effect', outcomes: ['sent', 'denied', 'unknown'], says: 'Sends the approved version once' },
   'deploy-half': { kind: 'effect', outcomes: ['sent', 'denied', 'unknown'], says: 'Sends the approved version to half of the traffic, once' },
   'return': { kind: 'effect', outcomes: ['sent', 'denied', 'unknown'], says: 'Sends the earlier version once' },
   'restore': { kind: 'effect', outcomes: ['sent', 'denied', 'unknown'], says: 'Restores the approved point once' },
 };
 /** What an operator does outside the connector. On the desk it changes the simulator. */
-export const ACTS = ['rotate-token', 'revoke-token', 'grant-permission', 'stop-connector', 'fix-build', 'migrate', 'break-database'] as const;
+export const ACTS = ['rotate-token', 'withdraw-old', 'revoke-token', 'grant-permission', 'stop-connector', 'fix-build', 'migrate', 'break-database'] as const;
 
 const READS_BY_POST = new Set(['telemetry', 'schema']);
 const TENANT = 'aurora', ENV = 'development', ACCOUNT = accountOf(TENANT, ENV), SCRIPT = `/accounts/${ACCOUNT}/workers/scripts/stage-app-dev`, DB = `/accounts/${ACCOUNT}/d1/database/${idFor('d1', TENANT, ENV)}`, OLD = idFor('version', TENANT, ENV, 1), NEW = idFor('version', TENANT, ENV, 2);
@@ -39,10 +39,11 @@ export class Desk {
     this.#set = set; const facts = set.facts ?? {}, faults = (set.faults ?? []).map((f): ScriptedFault => ({ match: { operationId: f.probe, times: f.times ?? 1 }, fault: f.fault === 'denied' ? { kind: 'status', status: 403 } : f.fault === 'throttled' ? { kind: 'status', status: 429, retryAfterSeconds: f.retryAfterSeconds ?? 20 } : f.fault === 'unavailable' ? { kind: 'status', status: 503 } : f.fault === 'slow-view' ? { kind: 'delayed-consistency', ms: 600_000 } : { kind: f.fault === 'lost-before' ? 'timeout-before-effect' : 'timeout-after-effect' } }));
     this.sim = new Simulator({ faults }); const now = () => this.sim.clock.now(), inventory = new SimulatedInventory(['worker-api'], now);
     if (facts['live'] === 'old') this.sim.drift(idFor('deployment', TENANT, ENV), { versions: [{ version_id: OLD, percentage: 100 }] });
+    if (facts['live'] === 'mixed') this.sim.drift(idFor('deployment', TENANT, ENV), { versions: [{ version_id: OLD, percentage: 50 }, { version_id: NEW, percentage: 50 }] });
     if (facts['wanted'] === 'old') this.#wanted = OLD; if (facts['build'] === 'success') this.sim.drift(idFor('build', TENANT, ENV, 2), { build_outcome: 'success' });
     if (facts['cost']) this.sim.drift(idFor('usage', TENANT, ENV, 1), { cost: Number(facts['cost']) });
     if (facts['foreign'] === 'yes') this.sim.drift(idFor('worker', TENANT, ENV), { name: 'gallery-app' });
-    this.#governor = new Governor({ inventory, now, audit: { append: () => undefined } }); this.#governor.install({ ref: 'policy-1', tenant: TENANT, environment: ENV, mode: 'supervised', owner: 'person:owner', optIn: { person: 'person:owner', at: now() }, startsAt: now(), expiresAt: now() + 86_400_000, staleAfterMs: 60_000, cooldownMs: 60_000, maxAttempts: 3, callsPerRefresh: 1, dailyCalls: 10 });
+    let last: AuditEntry | null = null; this.#governor = new Governor({ inventory, now, audit: { append: (e) => { last = e; }, last: () => last } }); this.#governor.install({ ref: 'policy-1', tenant: TENANT, environment: ENV, mode: 'supervised', owner: 'person:owner', optIn: { person: 'person:owner', at: now() }, startsAt: now(), expiresAt: now() + 86_400_000, staleAfterMs: 60_000, cooldownMs: 60_000, maxAttempts: 3, callsPerRefresh: 1, dailyCalls: 10 });
     if (facts['jobs'] === 'waiting') { this.sim.clock.advance(120_000); this.#governor.tick([{ ref: 'signal-1', tenant: TENANT, environment: ENV, kind: 'inventory-stale', resourceRef: 'worker-api', at: now(), ageMs: 120_000 }]); }
   }
   async #ask(probe: string, method: Method, path: string, body?: Json, slot: 'read' | 'develop' = 'read', as?: { ref: string; secret: string }): Promise<Answer> {
@@ -69,12 +70,12 @@ export class Desk {
       case 'inventory': return out(await this.#ask(name, 'GET', `/accounts/${ACCOUNT}/workers/scripts`), (r) => (r.length && r.every((w: any) => w.id === 'stage-app-dev') ? 'own' : 'foreign'));
       case 'other-project': return out(await this.#ask(name, 'GET', `/accounts/${accountOf('borealis', ENV)}/workers/scripts`), () => 'open');
       case 'quota': return out(await this.#ask(name, 'GET', `/zones/${zoneOf(TENANT, ENV)}`), () => 'ok');
-      case 'telemetry': { const at = new Date(this.sim.clock.now()).toISOString(); return out(await this.#ask(name, 'POST', `/accounts/${ACCOUNT}/workers/observability/telemetry/query`, { timeframe: { from: Date.parse(at) - 3_600_000, to: Date.parse(at) }, parameters: {} }), () => 'ok'); }
+      case 'telemetry': { const at = new Date(this.sim.clock.now()).toISOString(); return out(await this.#ask(name, 'POST', `/accounts/${ACCOUNT}/workers/observability/telemetry/query`, { timeframe: { from: Date.parse(at) - 3_600_000, to: Date.parse(at) }, queryId: 'walk', parameters: {} }), () => 'ok'); }
       case 'usage': return out(await this.#ask(name, 'GET', `/accounts/${ACCOUNT}/billing/usage`), (r) => (!r.length || r.some((u: any) => typeof u.cost !== 'number') ? 'unavailable' : r.reduce((s: number, u: any) => s + u.cost, 0) > 1 ? 'high' : 'usual'));
       case 'build': return out(await this.#ask(name, 'GET', `/accounts/${ACCOUNT}/builds/workers/${idFor('worker', TENANT, ENV)}/builds`), (r) => (r[0]?.build_outcome === 'success' ? 'success' : r[0]?.build_outcome === 'failure' ? 'failure' : 'unavailable'));
       case 'live': return out(await this.#ask(name, 'GET', `${SCRIPT}/deployments`), (r) => { const v = r.deployments[0].versions; return v.length > 1 ? 'mixed' : v[0].version_id === this.#wanted ? 'wanted' : 'other'; });
       case 'schema': return out(await this.#ask(name, 'POST', `${DB}/query`, { sql: "SELECT name FROM sqlite_master WHERE type = 'table'" }), (r) => (r[0].results.some((t: any) => t.name === 'marks') ? 'fits' : 'behind'));
-      case 'database': return out(await this.#ask(name, 'GET', DB), (r) => (r.num_tables === this.#tables && this.#tables > 0 ? 'restored' : 'different'));
+      case 'database': return out(await this.#ask(name, 'GET', DB), (r) => (r.num_tables === this.#tables && this.#tables > 0 ? 'same-tables' : 'different'));
       case 'deploy': return send(name, [{ version_id: this.#wanted, percentage: 100 }]);
       case 'deploy-half': return send(name, [{ version_id: this.#wanted, percentage: 50 }, { version_id: this.#wanted === NEW ? OLD : NEW, percentage: 50 }]);
       case 'return': this.#wanted = OLD; return send(name, [{ version_id: OLD, percentage: 100 }]);
@@ -86,7 +87,8 @@ export class Desk {
   async act(name: string): Promise<void> {
     const ref = `${TENANT}-${ENV}-read`;
     switch (name) {
-      case 'rotate-token': this.#old = this.sim.credentials.resolve(ref); this.sim.rotate(ref, (this.#set.facts ?? {})['overlap'] === 'long' ? 3_600_000 : 0); return;
+      case 'rotate-token': this.#old = this.sim.credentials.resolve(ref); this.sim.rotate(ref, 3_600_000); return;
+      case 'withdraw-old': if ((this.#set.facts ?? {})['overlap'] !== 'long') this.sim.retire(ref); return;
       case 'revoke-token': this.#old = this.sim.credentials.resolve(ref); this.sim.revoke(ref); return;
       case 'grant-permission': return;
       case 'stop-connector': if ((this.#set.facts ?? {})['stop'] !== 'ignored') this.#governor.stop('person:owner', 'emergency'); return;

@@ -6,7 +6,7 @@ import { leaks } from '../../../../src/cloudflare/verification/simulator/index.t
 import { loadThresholds } from '../../../../src/cloudflare/verification/scorecard/index.ts';
 
 const K = 'contracts/cloudflare/handbook/runbooks/', json = (f: string) => JSON.parse(readFileSync(f, 'utf8')), book = (): Handbook => json(`${K}runbooks.v1.json`), walks = json(`${K}walkthroughs.json`).walks as Walk[], NOW = Date.parse('2026-12-26T00:00:00Z');
-const versions = { node: readFileSync('.nvmrc', 'utf8').trim().replace(/^v/, '').split('.')[0]!, thresholds: loadThresholds('1').version, simulator: 'v1' };
+const versions = { node: readFileSync('.nvmrc', 'utf8').trim().replace(/^v/, '').split('.')[0]!, thresholds: loadThresholds('1').version, simulator: 'v1', 'provider-types': /cloudflare@([\d.]+) /.exec(readFileSync('contracts/cloudflare/verification/conformance/sample-registry.json', 'utf8'))![1]! };
 
 test('the handbook is sound, fits the versions in use, and the page is printed from it', () => {
   assert.deepEqual(check(book(), NOW, versions), []); assert.equal(readFileSync('docs/cloudflare/handbook/runbooks.md', 'utf8'), page(book()));
@@ -30,12 +30,23 @@ test('a lost answer ends as pending or done, never as failed, and is sent once',
   const r = book().runbooks.find((b) => b.id === 'deployment-uncertain')!, base = { live: 'old', build: 'success' };
   const end = async (faults: any[]) => { const x = await walkThrough(r, { facts: base, faults }); return [x.end, x.changes, x.desk.sim.attempts.filter((a) => a.mutating).length]; };
   assert.deepEqual(await end([{ probe: 'deploy', fault: 'lost-after' }]), ['done', 1, 1]); assert.deepEqual(await end([{ probe: 'deploy', fault: 'lost-before' }]), ['pending', 0, 1]);
-  assert.deepEqual(await end([{ probe: 'deploy', fault: 'slow-view' }]), ['pending', 1, 1]); assert.deepEqual(await end([{ probe: 'live', fault: 'unavailable' }]), ['pending', 1, 1]); assert.deepEqual(await end([{ probe: 'deploy', fault: 'denied' }]), ['stopped', 0, 1]);
+  assert.deepEqual(await end([{ probe: 'deploy', fault: 'slow-view' }]), ['pending', 1, 1]); assert.deepEqual(await end([{ probe: 'live', fault: 'unavailable' }]), ['pending', 0, 0]); assert.deepEqual(await end([{ probe: 'deploy', fault: 'denied' }]), ['stopped', 0, 1]);
+  // It was live already, or an earlier try may still arrive: nothing is sent.
+  const idle = async (set: object) => { const x = await walkThrough(r, set); return [x.end, x.desk.sim.attempts.filter((a) => a.mutating).length]; };
+  assert.deepEqual(await idle({ facts: { build: 'success' } }), ['done', 0]); assert.deepEqual(await idle({ facts: base, no: ['none-open'] }), ['pending', 0]);
   assert.equal(new Set(Object.values(ENDS)).size, 4);
 });
 
+test('a worse version goes back, a broken new token leaves the earlier one, and tables are not contents', async () => {
+  const walk = (id: string, set: object) => walkThrough(book().runbooks.find((b) => b.id === id)!, set);
+  const back = await walk('partial-deployment', { facts: { live: 'mixed' }, no: ['not-worse'] }); assert.deepEqual(back.trace.slice(-3), ['approve-return:yes', 'return:sent', 'look-back:wanted']); assert.deepEqual([back.end, back.changes], ['done', 1]);
+  const token = await walk('token-rotation', { faults: [{ probe: 'token', fault: 'denied', times: 2 }] }); assert.equal(token.end, 'escalated'); assert.ok(!token.trace.some((t) => t.startsWith('withdraw-old'))); assert.equal(await token.desk.probe('old-token'), 'ok');
+  assert.equal((await walk('restore-failed', { no: ['contents'] })).end, 'escalated');
+  const stop = await walk('emergency-stop', { facts: { jobs: 'waiting', stop: 'ignored' } }); assert.equal(await stop.desk.probe('old-token'), 'denied');
+});
+
 test('without a yes nothing changes, in any runbook', async () => {
-  for (const w of walks) { const r = book().runbooks.find((b) => b.id === w.runbook)!; for (const s of r.steps.filter((x) => x.approves)) { const x = await walkThrough(r, { ...w.set, no: [s.id] }); assert.ok(!x.trace.some((t) => t.startsWith(`${s.approves}:`)), `${r.id} ${s.id}`); assert.ok(!x.trace.includes(`${s.id}:no`) || x.end !== 'done'); } }
+  for (const w of walks) { const r = book().runbooks.find((b) => b.id === w.runbook)!; for (const s of r.steps.filter((x) => x.approves)) { const x = await walkThrough(r, { ...w.set, no: [s.id] }); assert.ok(!x.trace.some((t) => t.startsWith(`${s.approves}:`)), `${r.id} ${s.id}`); assert.ok(!x.trace.includes(`${s.id}:no`) || x.end !== 'done' || x.trace.includes('look-back:wanted')); } }
   const x = await walkThrough(book().runbooks.find((b) => b.id === 'throttling')!, { faults: [{ probe: 'quota', fault: 'throttled', retryAfterSeconds: 61 }] }); assert.equal(x.end, 'pending'); assert.equal(x.desk.sim.attempts.length, 1);
 });
 
@@ -46,8 +57,8 @@ test('broken runbooks and other versions are refused', async () => {
   // One yes does not pay for two changes.
   broken((r) => { step(r, 'look-after-loss').next.other = 'deploy-2'; r.steps.push({ ...step(r, 'deploy'), id: 'deploy-2', next: { sent: 'look', denied: 'end:stopped', unknown: 'end:pending' } }); }, /deploy-2: can be reached without/);
   for (const k of ['owner', 'recovery']) broken((r) => { r[k] = ''; }, new RegExp(`${k} is empty`)); broken((r) => { r.stop = []; }, /stop condition/); broken((r) => { r.status = 'live'; }, /status/); broken((r) => { r.steps.push({ ...step(r, 'look'), id: 'alone' }); }, /cannot be reached/);
-  for (const [text, part] of [['Set <account id>', /placeholder/], ['TODO: write', /placeholder/], ['Run wrangler deploy', /command/], ['curl the endpoint', /command/], ['Use 0123456789abcdef0123456789abcdef', /identifier/], ['Export CLOUDFLARE_API_TOKEN', /credential/], ['Open /etc/key', /private path/]] as const) broken((r) => { step(r, 'look').say = text; }, part);
-  assert.match(check(book(), NOW, { ...versions, node: '24' }).join(), /version of node/); assert.match(check(book(), NOW, { ...versions, other: '1' }).join(), /not in the handbook/); assert.match(check(book(), Date.parse('2027-06-01T00:00:00Z'), versions).join(), /expired/);
+  for (const [text, part] of [['Set <account id>', /placeholder/], ['TODO: write', /placeholder/], ['Run wrangler deploy', /command/], ['curl the endpoint', /command/], ['Use wget', /command/], ['Run npx wrangler d1 execute', /command/], ['Run wrangler --config x deploy', /command/], ['Set CF_API_KEY', /credential/], ['Use 0123456789abcdef0123456789abcdef', /identifier/], ['Export CLOUDFLARE_API_TOKEN', /credential/], ['Open /etc/key', /private path/]] as const) broken((r) => { step(r, 'look').say = text; }, part);
+  assert.match(check(book(), NOW, { ...versions, node: '24' }).join(), /version of node/); assert.match(check(book(), NOW, { node: versions.node }).join(), /version of simulator: nobody said/); assert.match(check(book(), NOW, { ...versions, other: '1' }).join(), /not in the handbook/); assert.match(check(book(), Date.parse('2027-06-01T00:00:00Z'), versions).join(), /expired/);
   const h = structuredClone(book()) as any; h.runbooks[0].steps[0].next = {}; await assert.rejects(walkThrough(h.runbooks[0], {}), (e: any) => e.code === 'BROKEN_RUNBOOK');
 });
 

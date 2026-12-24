@@ -68,15 +68,15 @@
   },
   "deploy": {
    "operation": "worker.deploy/traffic",
-   "note": "Development only. Production has no tool yet (#99)."
+   "note": "Development. In production `release.promote/traffic` does it, inside a release case (#99)."
   },
   "deploy-half": {
-   "operation": null,
-   "note": "No tool. The release of #96 moves all traffic at once."
+   "operation": "release.promote/traffic",
+   "note": "Production only, in the shares of the approved release case (#99). The release of #96 in development moves all traffic at once."
   },
   "return": {
-   "operation": null,
-   "note": "The planner (#89) can plan a rollback. No tool carries it out yet (#99)."
+   "operation": "worker.rollback/default",
+   "note": "Production only (#99). In development nothing carries a rollback out."
   },
   "restore": {
    "operation": null,

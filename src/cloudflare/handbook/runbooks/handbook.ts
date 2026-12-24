@@ -3,7 +3,7 @@ import { ENDS, type End, type Handbook, type Runbook, type Scenario, type Step }
 import { ACTS, Desk, PROBES } from './desk.ts';
 
 const BAD_TEXT: readonly (readonly [RegExp, string])[] = [
-  [/\b[0-9a-f]{32}\b|\b[0-9a-f]{8}-[0-9a-f]{4}-/i, 'a real-looking identifier'], [/bearer\s|api[_-]?token\s*=|CLOUDFLARE_|-----BEGIN|CANARY-/i, 'a credential or its name'], [/\bcurl\b|api\.cloudflare\.com|\bwrangler\s+(?!version)\w+|--env[ =]production/i, 'a command that could change something'],
+  [/\b[0-9a-f]{32}\b|\b[0-9a-f]{8}-[0-9a-f]{4}-/i, 'a real-looking identifier'], [/bearer\s|api[_-]?token\s*=|CLOUDFLARE_|\bCF_API|-----BEGIN|CANARY-/i, 'a credential or its name'], [/\b(curl|wget|Invoke-WebRequest|Invoke-RestMethod)\b|api\.cloudflare\.com|\bwrangler\s+(?!--?version\b|version\b)[\w-]+|--env[ =]production/i, 'a command that could change something'],
   [/\b(TODO|TBD|FIXME|XXX)\b|<[a-z][a-z0-9 _-]*>|\{\{/i, 'a placeholder'], [/(^|\s)(\/(home|Users|root|etc)\/|~\/|[A-Z]:\\)/, 'a private path'], [/[\u0000-\u0008\u200b-\u200f\u202a-\u202e]/, 'a hidden character'],
 ];
 export const textProblems = (text: string): string[] => BAD_TEXT.flatMap(([re, what]) => (re.test(text) ? [what] : []));
@@ -13,6 +13,7 @@ export function check(h: Handbook, now: number, versions: Readonly<Record<string
   const out: string[] = [], ids = new Set<string>(), start = Date.parse(h.reviewedAt), end = Date.parse(h.expiresAt);
   if (!(start <= now && now < end && end - start <= 180 * 86_400_000)) out.push('the handbook has expired, or has no end within 180 days');
   for (const [k, v] of Object.entries(h.versions)) if (versions[k] !== undefined && versions[k] !== v.value) out.push(`version of ${k}: the handbook is for ${v.value}, in use is ${versions[k]}`);
+  for (const [k, v] of Object.entries(h.versions)) if (v.state === 'observed' && versions[k] === undefined) out.push(`version of ${k}: nobody said which one is in use`);
   for (const k of Object.keys(versions)) if (!Object.hasOwn(h.versions, k)) out.push(`version of ${k} is not in the handbook`);
   for (const r of h.runbooks) { if (ids.has(r.id)) out.push(`${r.id}: twice`); ids.add(r.id); out.push(...checkOne(r).map((p) => `${r.id}: ${p}`)); }
   return out;
