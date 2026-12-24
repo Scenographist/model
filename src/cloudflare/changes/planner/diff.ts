@@ -30,13 +30,14 @@ function shape(value: unknown, path: string, keyed: Keyed, ordered: readonly str
   return out;
 }
 
-export function diff(before: Value | null, after: Value | null, keyed: Keyed = {}, ordered: readonly string[] = []): Change[] {
+/** `whole` names the lists whose items show as one change, so that a change of type and handle cannot come apart. */
+export function diff(before: Value | null, after: Value | null, keyed: Keyed = {}, ordered: readonly string[] = [], whole: readonly string[] = []): Change[] {
   const changes: Change[] = [];
   const text = (v: unknown): string | null => (v === undefined ? null : canonicalJson(v));
   const walk = (a: unknown, b: unknown, path: string): void => {
     const x = shape(a, path, keyed, ordered);
     const y = shape(b, path, keyed, ordered);
-    if (isPlainObject(x) && isPlainObject(y)) {
+    if (isPlainObject(x) && isPlainObject(y) && !whole.some((w) => path.startsWith(`${w}/`))) {
       for (const k of [...new Set([...Object.keys(x), ...Object.keys(y)])].sort()) {
         walk(Object.hasOwn(x, k) ? x[k] : undefined, Object.hasOwn(y, k) ? y[k] : undefined, `${path}/${k}`);
       }
@@ -51,6 +52,18 @@ export function diff(before: Value | null, after: Value | null, keyed: Keyed = {
 }
 
 export const diffDigest = (changes: readonly Change[]): string => digestJson(changes);
+
+/**
+ * Whether something is gone afterwards: the value itself, a field inside it that
+ * became null, or a member of an unordered set.
+ */
+export function loses(c: Change, sets: readonly string[] = []): boolean {
+  if (c.change !== 'replace') return c.change === 'remove';
+  const [a, b] = [JSON.parse(c.before ?? 'null') as unknown, JSON.parse(c.after ?? 'null') as unknown];
+  if (b === null) return true;
+  if (isDenseArray(a) && isDenseArray(b)) return sets.includes(c.path) && a.some((x) => !b.some((y) => same(x, y)));
+  return isPlainObject(a) && isPlainObject(b) && Object.keys(a).some((k) => a[k] !== null && (b[k] ?? null) === null);
+}
 
 /** Does `field` cover `path`? A field covers itself and everything below it. */
 export const covers = (field: string, path: string): boolean => field === '' || path === field || path.startsWith(`${field}/`);

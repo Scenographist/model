@@ -69,8 +69,8 @@ export interface PolicySource { current(): Promise<ChangePolicy> }
 export interface PriceBook {
   readonly revision: string;
   readonly entries: readonly { readonly kind: Kind; readonly action: Action; readonly monthlyMinor: number }[];
-  /** Cost of changes already approved this month in this environment. */
-  committedMinor(environment: Environment): number;
+  /** Monthly cost of changes that were approved in this environment and still count, without the named plan itself. */
+  committedMinor(environment: Environment, exceptPlanRef: string | null): number;
 }
 export interface PriceSource { current(): Promise<PriceBook> }
 
@@ -79,6 +79,7 @@ export interface Grant {
   readonly ref: string;
   readonly planRef: string;
   readonly planDigest: string;
+  readonly projectRef: string;
   readonly environment: Environment;
   readonly scopeRef: string;
   readonly risk: Risk;
@@ -127,10 +128,17 @@ export type Reservation =
 /** Every method either commits before it resolves or throws. A throw means "do not act". */
 export interface Ledger {
   recordDecision(decision: Decision): Promise<string>;
-  /** Consumes the grant and reserves the target in one step, or does neither. */
+  /**
+   * Consumes the grant and reserves the target in one step, or does neither.
+   * A plan is reserved once, ever: `planRef` alone decides what is a duplicate,
+   * whoever asks and for whichever project.
+   */
   reserve(entry: Omit<Entry, 'ref' | 'state' | 'code' | 'startedAt' | 'receiptDigest'>): Promise<Reservation>;
   start(entryRef: string, at: string): Promise<Entry>;
-  finalize(entryRef: string, state: Exclude<EntryState, 'reserved'>, code: string, receiptDigest: string | null): Promise<Entry>;
+  /** Closes as failed an entry that was never started. Refuses, in the same step, one that was. */
+  abandon(entryRef: string, code: string): Promise<Entry>;
+  /** Only from `pending`. */
+  finalize(entryRef: string, state: Exclude<EntryState, 'reserved' | 'reconciled'>, code: string, receiptDigest: string | null): Promise<Entry>;
   /** Closes an unknown or pending entry from a readback. */
   reconcile(entryRef: string, outcome: 'succeeded' | 'failed', code: string, receiptDigest: string | null): Promise<Entry>;
   get(entryRef: string): Promise<Entry | null>;
@@ -147,6 +155,8 @@ export interface DispatchRequest {
   readonly afterDigest: string;
   readonly idempotencyDigest: string;
   readonly deadlineMs: number;
+  /** The adapter sends nothing after this moment and answers `not-sent`. */
+  readonly notAfter: string;
 }
 export type DispatchResult =
   | { readonly kind: 'accepted'; readonly receiptRef: string }

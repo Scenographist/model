@@ -18,7 +18,7 @@ const B = 'b'.repeat(64);
 const COMMIT = 'c'.repeat(40);
 const refuses = (code: string) => (e: unknown): boolean => { assert.ok(e instanceof Refusal, String(e)); assert.equal(e.code, code, e.message); return true; };
 
-const catalog = compileCatalog(await loadFragments());
+const catalog = compileCatalog(await loadFragments(), { ungated: true });
 /** The catalogue accepts this request and this result. */
 const checked = (tool: string, input: unknown, result: unknown): void => { checkResult(resolveCall(catalog, tool, input), result); };
 
@@ -325,7 +325,7 @@ test('the catalogue of #73 takes the fragment, and blocks what no executor has p
   assert.ok(!catalog.fragments.some((f) => f.domain === 'change-seed'), 'the seed gives way');
   const w = world();
   const r = await w.ask('update', 'ref_worker-app010000', version({ artifactDigest: B }));
-  await assert.rejects(planChange(r, { ...w, clock: w.clock, catalogue: catalogueOf(compileCatalog([fragment])) } as unknown as World), refuses('OPERATION_BLOCKED'));
+  await assert.rejects(planChange(r, { ...w, clock: w.clock, catalogue: catalogueOf(compileCatalog([fragment], { ungated: true })) } as unknown as World), refuses('OPERATION_BLOCKED'));
   assert.throws(() => catalogueOf({ ...catalog }), refuses('INVALID_CATALOG'));
 });
 
@@ -420,7 +420,7 @@ test('the approval text shows what a person decides on', async () => {
 
 test('the published contracts match the code', () => {
   for (const [name, body] of Object.entries(contracts())) {
-    assert.equal(readFileSync(new URL(`../../../../contracts/cloudflare/changes/planner/${name}`, import.meta.url), 'utf8'), body, `${name}: run node bin/run.mjs src/cloudflare/changes/planner/emit-contracts.ts`);
+    assert.ok(readFileSync(new URL(`../../../../contracts/cloudflare/changes/planner/${name}`, import.meta.url), 'utf8') === body, `${name}: run node bin/run.mjs src/cloudflare/changes/planner/emit-contracts.ts`);
   }
 });
 

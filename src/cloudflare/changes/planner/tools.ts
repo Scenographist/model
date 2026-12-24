@@ -17,7 +17,8 @@ export const inputFor = (action: Action) => ({ properties: { kind: oneOf(...kind
 const inputs = Object.fromEntries(ACTIONS.map((a) => [a, inputSchema({ ...inputFor(a), properties: { ...inputFor(a).properties, action: constant(a) } })])) as Record<Action, Schema>;
 
 const MAX_CHANGES = 200;
-const pointer = text('^(?:/[A-Za-z0-9_.-]{1,200}){0,6}$', 1300);
+/** A JSON pointer. The plan's own schema checks its form. */
+const pointer = text('^[A-Za-z0-9_./-]{0,1400}$', 1400);
 /** The shared Plan of issue 62, and what a caller needs to know next. Values stay in the stored plan. */
 export const PLAN_DATA: Schema = object({
   ...PLAN['properties'] as Record<string, Schema>,

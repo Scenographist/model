@@ -3,13 +3,15 @@
 import type { Clock } from '../../../core/clock.ts';
 import { digestJson } from '../../../core/digest.ts';
 import { Refusal } from '../../../core/refusal.ts';
-import { KINDS, type Kind } from './kinds.ts';
+import { REF, REQUEST_ID } from '../../architecture/catalog/index.ts';
+import { canonicalJson, validate } from '../../../core/json-schema.ts';
+import { changesOf, KINDS, type Kind } from './kinds.ts';
 import { claimDigest, resolveOwner } from './ownership.ts';
 import { estimate, readDesired, stateDigest, type ChangePlan } from './plan.ts';
 import type {
   ApprovalSource, Catalogue, DesiredStore, DispatchResult, Entry, EvidenceSource, Grant, Ledger, Observer, OwnershipSource, PolicySource, PriceSource, Provider, Snapshot,
 } from './ports.ts';
-import { iso, parseTime, riskRank, type Risk, type Value } from './primitives.ts';
+import { int, iso, obj, parseTime, riskRank, type Risk, type Value } from './primitives.ts';
 import { planProblems } from './verify.ts';
 
 export const RECEIPT_SCHEMA_ID = 'sceno.cloudflare.effect-receipt/v1';
@@ -67,6 +69,10 @@ export interface EffectResult {
 }
 
 export const DEFAULT_DEADLINE_MS = 10_000;
+/** A write leaves this soon after its start was stored, or not at all. */
+export const MAX_START_DELAY_MS = 5_000;
+/** How long after the last moment to send a missing change is still not "not applied". */
+const MARGIN_MS = 30_000;
 
 class TimedOut extends Error {}
 
@@ -79,10 +85,11 @@ export function within<T>(clock: Clock, ms: number, start: () => Promise<T>): Pr
 }
 
 /** Refuses unless this grant is one live human decision on exactly this plan. */
-export function checkGrant(grant: Grant | null, plan: ChangePlan, actorRef: string, grantRef: string, now: number): Grant {
+export function checkGrant(grant: Grant | null, plan: ChangePlan, projectRef: string, actorRef: string, grantRef: string, now: number): Grant {
   if (!grant || grant.ref !== grantRef) throw new Refusal('GRANT_MISSING', 'no such grant');
   if (grant.planRef !== plan.ref || grant.planDigest !== plan.digest) throw new Refusal('GRANT_MISMATCH', 'the grant is for another plan');
   if (grant.environment !== plan.target.environment || grant.scopeRef !== plan.scopeRef) throw new Refusal('GRANT_MISMATCH', 'the grant is for another environment or account');
+  if (grant.projectRef !== projectRef) throw new Refusal('GRANT_MISMATCH', 'the grant is for another project');
   if (grant.actorRef !== actorRef) throw new Refusal('GRANT_MISMATCH', 'the grant is for another actor');
   if (grant.policyRevision !== plan.policyRevision) throw new Refusal('GRANT_MISMATCH', 'the grant was given under another policy');
   if (riskRank(grant.risk) < riskRank(plan.risk)) throw new Refusal('GRANT_TOO_WEAK', `the plan is class ${plan.risk}`);
@@ -94,6 +101,23 @@ export function checkGrant(grant: Grant | null, plan: ChangePlan, actorRef: stri
   const people = new Set(grant.approvals.map((a) => a.principalRef).filter((p) => p !== actorRef));
   if (people.size < plan.approval.humans) throw new Refusal('APPROVALS_MISSING', `${plan.approval.humans} person(s) other than the actor must approve`);
   return grant;
+}
+
+const REQUEST_SCHEMA = obj({ requestId: REQUEST_ID, projectRef: REF, actorRef: REF, grantRef: REF, deadlineMs: int(100, 30_000) }, ['deadlineMs']);
+
+/**
+ * What a plan says must follow from what is there and what is wanted. Digests
+ * alone do not prove that: a plan that hides a change can carry correct ones.
+ */
+function follows(plan: ChangePlan, live: Snapshot, value: Value | null): boolean {
+  const { kind } = plan.target;
+  const spec = KINDS[kind];
+  const needs = value === null ? [] : spec.references(value).map((r) => ({ ref: r.ref, kind: r.kind, path: r.path }));
+  const artifact = spec.artifact && value !== null ? value[spec.artifact] : null;
+  const named = plan.action === 'create' && spec.naming !== null && value !== null ? value[spec.naming] : live.alias;
+  return canonicalJson(changesOf(kind, live.value, value)) === canonicalJson(plan.diff)
+    && canonicalJson(needs) === canonicalJson(plan.dependencies.map((d) => ({ ref: d.ref, kind: d.kind, path: d.path })))
+    && plan.artifactDigest === (artifact ?? null) && live.alias === plan.target.alias && named === plan.target.alias;
 }
 
 /** Everything that can be known to be wrong without calling the provider. */
@@ -109,14 +133,15 @@ async function preflight(request: EffectRequest, ports: EffectPorts): Promise<{ 
 
   const policy = await ports.policy.current();
   if (policy.revision !== plan.policyRevision) throw new Refusal('POLICY_CHANGED', 'the policy changed after planning');
-  if (plan.action === 'delete' && !policy.destructive) throw new Refusal('DESTRUCTIVE_DISABLED', 'deletion is switched off');
+  if (plan.risk === 'X' && !policy.destructive) throw new Refusal('DESTRUCTIVE_DISABLED', 'changes of class X are switched off');
   const entry = ports.catalogue.operation(plan.operation.id, environment);
   if (!entry?.active || entry.digest !== plan.operation.digest || entry.permission !== plan.operation.permission) throw new Refusal('OPERATION_CHANGED', 'the catalogue changed after planning');
+  if (riskRank(plan.risk) < riskRank(entry.riskFloor)) throw new Refusal('PLAN_INVALID', 'the class is below that of the operation');
   const prices = await ports.prices.current();
   const priced = plan.preconditions.find((c) => c.code === 'PRICE_REVISION')?.expected;
   if (priced !== prices.revision || digestJson(estimate(prices, policy, kind, plan.action)) !== digestJson(plan.estimatedCost)) throw new Refusal('COST_CHANGED', 'the prices changed after planning');
   if (plan.estimatedCost.status === 'known' && plan.estimatedCost.monthlyMinor > 0) {
-    const total = prices.committedMinor(environment) + plan.estimatedCost.monthlyMinor;
+    const total = prices.committedMinor(environment, plan.ref) + plan.estimatedCost.monthlyMinor;
     if (total > policy.capMinor) throw new Refusal('COST_OVER_CAP', 'the monthly cost would pass the cap');
     if (total > policy.approvalAboveMinor && riskRank(plan.risk) < riskRank('H')) throw new Refusal('COST_CHANGED', 'other spending since planning makes this a budget decision');
   }
@@ -129,9 +154,11 @@ async function preflight(request: EffectRequest, ports: EffectPorts): Promise<{ 
   if (plan.recovery.evidenceRef !== null) {
     const e = await ports.evidence.get(plan.recovery.evidenceRef);
     if (!e || e.ref !== plan.recovery.evidenceRef || !e.verified || e.environment !== environment || !(parseTime(e.expiresAt) > now)) throw new Refusal('RECOVERY_UNVERIFIED', 'the recovery evidence is missing, unverified or out of date');
+    const fits = plan.action === 'rollback' ? e.kind === 'release' : plan.action === 'delete' ? e.kind === 'restore-test' : e.kind !== 'release';
+    if (!fits) throw new Refusal('RECOVERY_UNVERIFIED', 'this kind of evidence does not cover this change');
     if (e.subjectRef !== plan.target.ref && !plan.dependencies.some((d) => d.ref === e.subjectRef)) throw new Refusal('RECOVERY_UNVERIFIED', 'the recovery evidence is about another resource');
   }
-  const grant = checkGrant(await ports.approvals.get(request.grantRef), plan, request.actorRef, request.grantRef, now);
+  const grant = checkGrant(await ports.approvals.get(request.grantRef), plan, request.projectRef, request.actorRef, request.grantRef, now);
   return { plan, value: desired.value, grant };
 }
 
@@ -154,28 +181,39 @@ const planRisk = (plan: unknown): { ref: string | null; target: string | null; r
 };
 
 /** Runs one approved plan. Every refusal before the reservation makes no provider call at all. */
-export async function execute(request: EffectRequest, ports: EffectPorts): Promise<EffectResult> {
+export async function execute(given: EffectRequest, ports: EffectPorts): Promise<EffectResult> {
   const { clock, ledger } = ports;
-  const deadlineMs = Math.min(30_000, Math.max(100, request.deadlineMs ?? DEFAULT_DEADLINE_MS));
+  const { plan: planGiven, ...rest } = given;
+  const sane = validate(REQUEST_SCHEMA, rest).valid;
+  // A copy: the caller may change its own object while this waits.
+  let copy: unknown = null;
+  try { copy = structuredClone(planGiven); } catch { /* not data, so not a plan */ }
+  const request: EffectRequest = { ...structuredClone(sane ? rest : { requestId: 'invalid', projectRef: 'invalid', actorRef: 'invalid', grantRef: 'invalid' }), plan: copy };
+  const deadlineMs = request.deadlineMs ?? DEFAULT_DEADLINE_MS;
+  const store = <T>(work: () => Promise<T>): Promise<T> => within(clock, deadlineMs, work);
   const attempts: Attempt[] = [];
   let auditId: string | null = null;
   const result = (status: EffectStatus, code: string, entryRef: string | null = null, receipt: EffectReceipt | null = null): EffectResult => ({ status, code, auditId, entryRef, receipt, attempts });
   const decide = async (outcome: 'allowed' | 'denied', code: string): Promise<boolean> => {
     const q = planRisk(request.plan);
     try {
-      auditId = await ledger.recordDecision({
+      auditId = await store(() => ledger.recordDecision({
         requestId: request.requestId, projectRef: request.projectRef, actorRef: request.actorRef, operation: q.operation, environment: q.environment, targetRef: q.target, planRef: q.ref,
         risk: q.risk, policyRevision: q.policy, outcome, code, at: iso(clock.now()),
-      });
+      }));
       return true;
     } catch { return false; }
   };
 
   let ready: Awaited<ReturnType<typeof preflight>>;
-  try { ready = await preflight(request, ports); } catch (error) {
-    if (!(error instanceof Refusal)) throw error;
-    await decide('denied', error.code);
-    return result('denied', error.code);
+  try {
+    if (!sane) throw new Refusal('REQUEST_INVALID', 'the request does not fit its schema');
+    ready = await preflight(request, ports);
+  } catch (error) {
+    // The message of a failing source could hold anything, so only a code leaves.
+    const code = error instanceof Refusal ? error.code : 'SOURCE_UNAVAILABLE';
+    await decide('denied', code);
+    return result('denied', code);
   }
   const { plan, value } = ready;
   const operation = plan.operation as NonNullable<ChangePlan['operation']>;
@@ -183,10 +221,10 @@ export async function execute(request: EffectRequest, ports: EffectPorts): Promi
 
   let entry: Entry;
   try {
-    const r = await ledger.reserve({
+    const r = await store(() => ledger.reserve({
       projectRef: request.projectRef, environment: plan.target.environment, actorRef: request.actorRef, operation: operation.id, idempotencyDigest: digestJson({ plan: plan.ref }),
       planRef: plan.ref, planDigest: plan.digest, targetRef: plan.target.ref, grantRef: request.grantRef,
-    });
+    }));
     if (r.status === 'grant-used') return result('denied', 'GRANT_USED');
     if (r.status === 'busy') return result('denied', 'TARGET_BUSY', r.entry.ref);
     if (r.status === 'duplicate') return result(statusOf(r.entry.state, r.entry.code), 'DUPLICATE', r.entry.ref);
@@ -199,13 +237,13 @@ export async function execute(request: EffectRequest, ports: EffectPorts): Promi
   };
   /** Ends an entry for which nothing was sent. */
   const stop = async (code: string): Promise<EffectResult> => {
-    try { await ledger.finalize(entry.ref, 'failed', code, null); } catch { return result('failed', 'AUDIT_UNAVAILABLE', entry.ref); }
+    try { await store(() => ledger.abandon(entry.ref, code)); } catch { return result('failed', 'AUDIT_UNAVAILABLE', entry.ref); }
     return result('failed', code, entry.ref);
   };
   /** Stores an outcome. When that fails the entry stays open and the answer is "unknown". */
   const close = async (outcome: 'succeeded' | 'failed' | 'pending' | 'unknown', code: string, seen: string | null): Promise<EffectResult> => {
     const receipt = receiptOf(plan, entry.ref, seen, outcome, code, clock);
-    try { await ledger.finalize(entry.ref, outcome, code, digestJson(receipt)); } catch { return result('unknown', 'AUDIT_UNAVAILABLE', entry.ref, { ...receipt, outcome: 'unknown', code: 'AUDIT_UNAVAILABLE' }); }
+    try { await store(() => ledger.finalize(entry.ref, outcome, code, digestJson(receipt))); } catch { return result('unknown', 'AUDIT_UNAVAILABLE', entry.ref, { ...receipt, outcome: 'unknown', code: 'AUDIT_UNAVAILABLE' }); }
     return result(outcome === 'succeeded' ? 'ok' : outcome, code, entry.ref, receipt);
   };
 
@@ -213,6 +251,7 @@ export async function execute(request: EffectRequest, ports: EffectPorts): Promi
   try {
     const live = await read(plan.target.ref, plan.target.kind);
     if (observedDigest(live, plan) !== plan.beforeDigest || live.unknownFields.length || live.isolated !== plan.target.isolated || live.scopeRef !== plan.scopeRef) return await stop('STALE_STATE');
+    if (!follows(plan, live, value)) return await stop('PLAN_MISMATCH');
     if (plan.action === 'create' && live.aliasTaken) return await stop('NAME_TAKEN');
     if (plan.action === 'delete' && live.dependents.length) return await stop('DEPENDENTS_EXIST');
     for (const [ref, kind] of new Map(plan.dependencies.map((d) => [d.ref, d.kind]))) {
@@ -220,15 +259,31 @@ export async function execute(request: EffectRequest, ports: EffectPorts): Promi
       if (dep.state !== 'present' || dep.targetRef !== ref || dep.kind !== kind || dep.environment !== plan.target.environment || dep.scopeRef !== plan.scopeRef) return await stop('DEPENDENCY_MISSING');
     }
   } catch { return stop('UNREADABLE'); }
-  // Reading took time. An approval that ran out meanwhile no longer counts.
-  if (!(Math.min(parseTime(plan.expiry), parseTime(ready.grant.expiresAt)) > clock.now())) return stop('GRANT_EXPIRED');
-  try { entry = await ledger.start(entry.ref, iso(clock.now())); } catch { return stop('AUDIT_UNAVAILABLE'); }
+  // Reading took time. What allowed this must still hold now.
+  let last: number;
+  try {
+    const policy = await within(clock, deadlineMs, () => ports.policy.current());
+    if (policy.revision !== plan.policyRevision) return await stop('POLICY_CHANGED');
+    const grant = checkGrant(await within(clock, deadlineMs, () => ports.approvals.get(request.grantRef)), plan, request.projectRef, request.actorRef, request.grantRef, clock.now());
+    if (!(parseTime(plan.expiry) > clock.now())) return await stop('PLAN_EXPIRED');
+    last = Math.min(parseTime(plan.expiry), parseTime(grant.expiresAt));
+  } catch (error) { return stop(error instanceof Refusal ? error.code : 'SOURCE_UNAVAILABLE'); }
+  const startedAt = clock.now();
+  last = Math.min(last, startedAt + MAX_START_DELAY_MS);
+  try { entry = await store(() => ledger.start(entry.ref, iso(startedAt))); } catch {
+    // Perhaps the start was stored. Nothing was sent and nothing will be, so either way this failed.
+    const { ref } = entry;
+    try { await store(() => ledger.finalize(ref, 'failed', 'AUDIT_UNAVAILABLE', null)); } catch { return stop('AUDIT_UNAVAILABLE'); }
+    return result('failed', 'AUDIT_UNAVAILABLE', ref);
+  }
+  // From here an observer may count the time in which the write can land, so a late write must not leave.
+  if (!(last > clock.now())) return close('failed', 'NOT_SENT', null);
 
   attempts.push({ type: 'write', what: operation.id, targetRef: plan.target.ref });
   let sent: DispatchResult | null = null;
   try {
     sent = await within(clock, deadlineMs, () => ports.provider.dispatch({
-      operationId: operation.id, targetRef: plan.target.ref, environment: plan.target.environment, value, afterDigest: plan.afterDigest, idempotencyDigest: entry.idempotencyDigest, deadlineMs,
+      operationId: operation.id, targetRef: plan.target.ref, environment: plan.target.environment, value, afterDigest: plan.afterDigest, idempotencyDigest: entry.idempotencyDigest, deadlineMs, notAfter: iso(last),
     }));
   } catch { /* no answer: the write may have happened */ }
   if (sent?.kind === 'rejected') return close('failed', 'PROVIDER_REJECTED', null);
@@ -258,7 +313,7 @@ export async function observe(entryRef: string, planInput: unknown, ports: Pick<
   const settle = async (outcome: 'succeeded' | 'failed', code: string, seen: string | null): Promise<EffectResult> => {
     const receipt = receiptOf(plan, entryRef, seen, outcome, code, clock);
     try {
-      if (entry.startedAt === null) await ledger.finalize(entryRef, 'failed', code, digestJson(receipt));
+      if (entry.startedAt === null) await ledger.abandon(entryRef, code);
       else await ledger.reconcile(entryRef, outcome, code, digestJson(receipt));
     } catch { return result('unknown', 'AUDIT_UNAVAILABLE'); }
     return result(outcome === 'succeeded' ? 'ok' : 'failed', code, receipt);
@@ -273,6 +328,6 @@ export async function observe(entryRef: string, planInput: unknown, ports: Pick<
   const open = entry.state === 'pending' ? 'pending' : 'unknown';
   if (seen === null) return result('unknown', 'UNREADABLE');
   if (seen !== plan.beforeDigest) return result('unknown', 'DIVERGED');
-  if (clock.now() - parseTime(entry.startedAt) >= KINDS[plan.target.kind].settleMs + 30_000) return settle('failed', 'NOT_APPLIED', seen);
+  if (clock.now() - parseTime(entry.startedAt) >= KINDS[plan.target.kind].settleMs + MAX_START_DELAY_MS + MARGIN_MS) return settle('failed', 'NOT_APPLIED', seen);
   return result(open, open === 'pending' ? 'PROPAGATING' : 'NO_ACK');
 }

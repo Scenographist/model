@@ -2,7 +2,7 @@
 // facts the planner needs about it. A kind that is not here does not exist.
 import { validate, type Schema } from '../../../core/json-schema.ts';
 import type { ResourceKind } from '../../architecture/catalog/index.ts';
-import type { Change, Keyed } from './diff.ts';
+import { covers, diff, loses, type Change, type Keyed } from './diff.ts';
 import {
   BINDING, HOST, MIGRATION, type Action, type Environment, type Manager, type Risk, type Value,
   bool, constant, date, gitSha, hex64, int, list, maxRisk, name, nullable, obj, oneOf, ref, set, str,
@@ -45,6 +45,14 @@ export interface KindSpec {
   readonly keyed: Keyed;
   /** Named lists whose order also means something. */
   readonly ordered: readonly string[];
+  /** Named lists whose items change as one. */
+  readonly whole: readonly string[];
+  /** Lists whose items come and go in normal use, so that a missing one is no loss. */
+  readonly turnover: readonly string[];
+  /** The field that holds the resource's own name. */
+  readonly naming: string | null;
+  /** Another spelling of the same value, made equal. */
+  readonly canonical: (value: Value) => Value;
   /** Lists without order. Normalizing sorts them. */
   readonly sets: readonly string[];
   readonly defaults: Value;
@@ -80,13 +88,16 @@ const bindingRefs = (value: Value): Reference[] => (value['bindings'] as readonl
 const bindingCheck = (value: Value): string[] =>
   (value['bindings'] as readonly Binding[]).some((b) => (b.type in BINDING_TARGETS || b.type === 'secret') === (b.ref === null)) ? ['BINDING_REFERENCE'] : [];
 
+/** A binding to a secret appears, goes or points elsewhere. */
+export const touchesSecret = (c: Change): boolean => covers('/bindings', c.path) && [c.before, c.after].some((t) => t !== null && t.includes('"type":"secret"'));
+
 const refAt = (kind: Kind, ...paths: readonly string[]) => (value: Value): Reference[] =>
   paths.flatMap((p) => (typeof value[p] === 'string' ? [{ ref: value[p], kind, path: `/${p}` }] : []));
 const none = (): [] => [];
 const isDate = (v: unknown): boolean => typeof v === 'string' && new Date(`${v}T00:00:00Z`).toJSON()?.slice(0, 10) === v;
 
 const base = {
-  review: [], effects: [], needsRecovery: false, floor: 'D', executors: ['api'], immutable: [], keyed: {}, ordered: [], sets: [], defaults: {}, references: none, check: none, raises: (): Risk => 'R', settleMs: 60_000,
+  review: [], effects: [], needsRecovery: false, floor: 'D', executors: ['api'], immutable: [], keyed: {}, ordered: [], whole: [], turnover: [], naming: null, canonical: (v: Value): Value => v, sets: [], defaults: {}, references: none, check: none, raises: (): Risk => 'R', settleMs: 60_000,
 } satisfies Partial<KindSpec>;
 /** Network, access, secret, migration and routing changes need a person in every environment. */
 const supervised = { ...base, floor: 'H' } satisfies Partial<KindSpec>;
@@ -109,6 +120,9 @@ const selector = obj({ type: oneOf(...ACCESS_SELECTORS), ref: nullable(ref) });
 const selectors = (min: number): Schema => set(selector, 50, min);
 
 const IPV4 = /^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)(?:\.(?!$)|$)){4}$/;
+const byText = (a: unknown, b: unknown): number => { const x = JSON.stringify(a); const y = JSON.stringify(b); return x < y ? -1 : x > y ? 1 : 0; };
+/** The short form. An address that does not parse stays as it is and fails its check. */
+const ipv6 = (s: string): string => { try { return new URL(`http://[${s}]/`).hostname.slice(1, -1); } catch { return s; } };
 const isIpv6 = (s: string): boolean => { try { return s.includes(':') && new URL(`http://[${s}]/`).hostname.length > 2; } catch { return false; } };
 
 export const KINDS: Readonly<Record<Kind, KindSpec>> = {
@@ -129,7 +143,7 @@ export const KINDS: Readonly<Record<Kind, KindSpec>> = {
       ...((v['recipe'] === 'workers-build') === (v['triggerRef'] !== null) ? [] : ['RECIPE_TRIGGER']),
     ],
     // Cloudflare refuses an upload that changes a Durable Object class; it needs a full deploy.
-    raises: (c) => (c.path === '/migrationTag' ? 'H' : 'R'),
+    raises: (c) => (c.path === '/migrationTag' || touchesSecret(c) ? 'H' : 'R'), whole: ['/bindings'],
     artifact: 'artifactDigest',
   },
   'worker.deployment': {
@@ -140,7 +154,7 @@ export const KINDS: Readonly<Record<Kind, KindSpec>> = {
       deploy: op('worker.deploy/traffic', 'POST', `${W}/deployments`, 'Workers Scripts Write'),
       rollback: op('worker.rollback/default', 'POST', `${W}/deployments`, 'Workers Scripts Write'),
     },
-    executors: ['wrangler'], immutable: ['/worker'], keyed: { '/versions': 'versionRef' },
+    executors: ['wrangler'], immutable: ['/worker'], keyed: { '/versions': 'versionRef' }, turnover: ['/versions'],
     check: (v) => ((v['versions'] as readonly { percentage: number }[]).reduce((n, x) => n + x.percentage, 0) === 100 ? [] : ['TRAFFIC_SUM']),
     artifact: 'artifactDigest',
   },
@@ -156,7 +170,7 @@ export const KINDS: Readonly<Record<Kind, KindSpec>> = {
     executors: ['wrangler'], immutable: ['/project'], artifact: 'artifactDigest',
   },
   'd1.database': {
-    ...base, resource: 'd1',
+    ...base, resource: 'd1', naming: 'name',
     schema: obj({ name, jurisdiction: JURISDICTION, locationHint: LOCATION, readReplication: oneOf('auto', 'disabled') }, ['jurisdiction', 'locationHint', 'readReplication']),
     operations: {
       create: op('state.create/d1', 'POST', `${A}/d1/database`, 'D1 Write'),
@@ -175,7 +189,7 @@ export const KINDS: Readonly<Record<Kind, KindSpec>> = {
     raises: (c) => (/^\/applied\/[^/]+(?:\/|$)/.test(c.path) && c.change !== 'add' ? 'X' : 'R'),
   },
   'r2.bucket': {
-    ...base, resource: 'r2',
+    ...base, resource: 'r2', naming: 'name',
     schema: obj({ name, jurisdiction: JURISDICTION, locationHint: LOCATION, storageClass: oneOf('Standard', 'InfrequentAccess') }, ['jurisdiction', 'locationHint', 'storageClass']),
     operations: {
       create: op('state.create/r2', 'POST', `${A}/r2/buckets`, 'Workers R2 Storage Write'),
@@ -185,7 +199,7 @@ export const KINDS: Readonly<Record<Kind, KindSpec>> = {
     immutable: ['/name', '/jurisdiction', '/locationHint'], defaults: { jurisdiction: null, locationHint: null, storageClass: 'Standard' },
   },
   'kv.namespace': {
-    ...base, resource: 'kv',
+    ...base, resource: 'kv', naming: 'title',
     schema: obj({ title: name }),
     operations: {
       create: op('state.create/kv', 'POST', `${A}/storage/kv/namespaces`, 'Workers KV Storage Write'),
@@ -194,7 +208,7 @@ export const KINDS: Readonly<Record<Kind, KindSpec>> = {
     immutable: ['/title'],
   },
   queue: {
-    ...base, resource: 'queue',
+    ...base, resource: 'queue', naming: 'name',
     schema: obj({ name, deliveryDelaySeconds: int(0, 43_200), messageRetentionSeconds: int(60, 1_209_600) }, ['deliveryDelaySeconds', 'messageRetentionSeconds']),
     operations: {
       create: op('state.create/queue', 'POST', `${A}/queues`, 'Queues Write'),
@@ -230,7 +244,8 @@ export const KINDS: Readonly<Record<Kind, KindSpec>> = {
     operations: {}, executors: ['wrangler'], immutable: ['/worker', '/storage', '/className'], keyed: { '/history': 'tag' }, ordered: ['/history'],
   },
   'dns.record': {
-    ...supervised, resource: 'dns-record',
+    ...supervised, resource: 'dns-record', naming: 'name',
+    canonical: (v) => (v['type'] === 'AAAA' && typeof v['content'] === 'string' ? { ...v, content: ipv6(v['content']) } : v),
     effects: ['PUBLIC_DNS'],
     schema: obj({
       zoneRef: zone, name: str(HOST, 253), type: oneOf('A', 'AAAA', 'CNAME', 'MX', 'TXT'), content: nullable(str('^[A-Za-z0-9.:_-]{1,253}$', 253)),
@@ -274,6 +289,7 @@ export const KINDS: Readonly<Record<Kind, KindSpec>> = {
   },
   'waf.rule': {
     ...supervised, resource: 'ruleset',
+    canonical: (v) => ({ ...v, conditions: [...v['conditions'] as readonly { values: readonly string[] }[]].map((c) => ({ ...c, values: [...c.values].sort() })).sort(byText) }),
     effects: ['REQUEST_FILTER'],
     schema: obj({
       zoneRef: zone, rulesetRef: ref, action: oneOf('block', 'managed_challenge', 'js_challenge', 'log', 'skip'), enabled: bool, position: int(1, 1000),
@@ -304,7 +320,7 @@ export const KINDS: Readonly<Record<Kind, KindSpec>> = {
     effects: ['NEW_VERSION', 'SERVES_TRAFFIC'],
     schema: obj({ worker: name, compatibilityDate: date, compatibilityFlags: flags, bindings: list(binding, 100), observability: bool }, ['compatibilityFlags', 'observability']),
     operations: { configure: op('edge.configure/worker-settings', 'PATCH', `${W}/settings`, 'Workers Scripts Write') },
-    immutable: ['/worker'], keyed: { '/bindings': 'name' }, sets: ['/compatibilityFlags'], defaults: { compatibilityFlags: [], observability: true },
+    immutable: ['/worker'], keyed: { '/bindings': 'name' }, whole: ['/bindings'], sets: ['/compatibilityFlags'], defaults: { compatibilityFlags: [], observability: true },
     references: bindingRefs, check: (v) => [...bindingCheck(v), ...(isDate(v['compatibilityDate']) ? [] : ['COMPATIBILITY_DATE'])],
   },
   /** Points a Worker secret at a version in a secret store. The value never passes through here. */
@@ -333,12 +349,10 @@ export function valueProblems(kind: Kind, value: unknown): string[] {
   return [...keyed, ...spec.check(full).map((c) => `/: ${c}`)];
 }
 
-const byText = (a: unknown, b: unknown): number => { const x = JSON.stringify(a); const y = JSON.stringify(b); return x < y ? -1 : x > y ? 1 : 0; };
-
 /** One form per meaning: defaults filled in, sets sorted, named lists in name order. */
 export function normalize(kind: Kind, value: Value): Value {
   const spec = KINDS[kind];
-  const out: Record<string, unknown> = { ...spec.defaults, ...value };
+  const out: Record<string, unknown> = { ...spec.canonical({ ...spec.defaults, ...value }) };
   for (const path of spec.sets) out[path.slice(1)] = [...(out[path.slice(1)] as unknown[])].sort(byText);
   for (const [path, key] of Object.entries(spec.keyed)) {
     if (spec.ordered.includes(path)) continue;
@@ -346,6 +360,22 @@ export function normalize(kind: Kind, value: Value): Value {
   }
   return out;
 }
+
+/** Whether a person would miss something after this change. */
+export const isLoss = (kind: Kind, c: Change): boolean => loses(c, KINDS[kind].sets) && !KINDS[kind].turnover.some((t) => covers(t, c.path));
+
+/** The canonical difference between two states of a kind. */
+export function changesOf(kind: Kind, before: Value | null, after: Value | null): Change[] {
+  const { keyed, ordered, whole } = KINDS[kind];
+  return diff(before === null ? null : normalize(kind, before), after === null ? null : normalize(kind, after), keyed, ordered, whole);
+}
+
+/** What the change does beyond the resource itself. */
+export const effectsOf = (kind: Kind, action: Action, changes: readonly Change[]): string[] => (!changes.length ? [] : [
+  ...KINDS[kind].effects, ...(action === 'delete' ? ['DATA_LOSS'] : []),
+  // Nothing here can say whether the secret exists or whose it is.
+  ...(kind === 'worker.secret' || changes.some((c) => touchesSecret(c) || c.path === '' && c.after?.includes('"type":"secret"')) ? ['UNVERIFIED_SECRET_REFERENCE'] : []),
+].sort());
 
 /**
  * The class of a change. Each part of the diff has its own class and the change
@@ -359,7 +389,7 @@ export function riskOf(input: { kind: Kind; action: Action; environment: Environ
   if (!input.isolated) found.push(['H', 'SHARED_RESOURCE']);
   if (input.action === 'rollback' && input.environment !== 'development') found.push(['H', 'ROLLBACK']);
   for (const c of input.changes) {
-    if (c.change === 'remove' && input.action !== 'delete') found.push(['H', 'REMOVAL']);
+    if (input.action !== 'delete' && isLoss(input.kind, c)) found.push(['H', 'REMOVAL']);
     const raised = spec.raises(c);
     if (raised !== 'R') found.push([raised, 'FIELD']);
   }

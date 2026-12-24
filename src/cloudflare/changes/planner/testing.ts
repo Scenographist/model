@@ -96,6 +96,7 @@ export class SimulatedCloud implements Provider {
     const { fault, delayMs = 60_000 } = this.faults.shift() ?? { fault: null };
     const applied = fault === null || !['reject', 'not-sent', 'lost-request'].includes(fault);
     if (fault !== 'not-sent') this.writes.push({ operationId: q.operationId, targetRef: q.targetRef, applied });
+    if (!(Date.parse(q.notAfter) > this.clock.now())) { this.writes.pop(); return { kind: 'not-sent', code: 'TOO_LATE' }; }
     if (fault === 'reject') return { kind: 'rejected', code: 'PROVIDER' };
     if (fault === 'not-sent') return { kind: 'not-sent', code: 'UNAVAILABLE' };
     if (fault === 'delayed' || fault === 'late') this.#visible.push({ at: this.clock.now() + delayMs, ref: q.targetRef, value: q.value });
@@ -113,7 +114,7 @@ export class SimulatedCloud implements Provider {
 }
 
 const ENDED: readonly EntryState[] = ['succeeded', 'failed', 'reconciled'];
-export type Boundary = 'recordDecision' | 'reserve' | 'start' | 'finalize' | 'reconcile' | 'get';
+export type Boundary = 'recordDecision' | 'reserve' | 'start' | 'abandon' | 'finalize' | 'reconcile' | 'get';
 
 /** In memory, so it is not durable. `failAt` breaks one method, before or after it commits. */
 export class MemoryLedger implements Ledger {
@@ -141,8 +142,7 @@ export class MemoryLedger implements Ledger {
   async recordDecision(d: Decision): Promise<string> { return this.#commit('recordDecision', () => { this.decisions.push(d); return refFor('audit', { n: this.decisions.length, d }); }); }
   async reserve(e: Omit<Entry, 'ref' | 'state' | 'code' | 'startedAt' | 'receiptDigest'>): Promise<Reservation> {
     return this.#commit('reserve', () => {
-      const key = { project: e.projectRef, environment: e.environment, actor: e.actorRef, operation: e.operation, idempotency: e.idempotencyDigest };
-      const ref = refFor('entry', key);
+      const ref = refFor('entry', { plan: e.planRef });
       const old = this.entries.get(ref);
       if (old) return { status: 'duplicate', entry: old };
       const busy = [...this.entries.values()].find((x) => x.targetRef === e.targetRef && !ENDED.includes(x.state));
@@ -155,8 +155,9 @@ export class MemoryLedger implements Ledger {
     });
   }
   async start(ref: string, at: string): Promise<Entry> { return this.#commit('start', () => this.#set(ref, ['reserved'], { state: 'pending', code: 'STARTED', startedAt: at })); }
-  async finalize(ref: string, state: Exclude<EntryState, 'reserved'>, code: string, receiptDigest: string | null): Promise<Entry> {
-    return this.#commit('finalize', () => this.#set(ref, ['reserved', 'pending'], { state, code, receiptDigest }));
+  async abandon(ref: string, code: string): Promise<Entry> { return this.#commit('abandon', () => this.#set(ref, ['reserved'], { state: 'failed', code })); }
+  async finalize(ref: string, state: Exclude<EntryState, 'reserved' | 'reconciled'>, code: string, receiptDigest: string | null): Promise<Entry> {
+    return this.#commit('finalize', () => this.#set(ref, ['pending'], { state, code, receiptDigest }));
   }
   async reconcile(ref: string, outcome: 'succeeded' | 'failed', code: string, receiptDigest: string | null): Promise<Entry> {
     return this.#commit('reconcile', () => this.#set(ref, ['pending', 'unknown'], { state: 'reconciled', code: outcome === 'failed' ? 'NOT_APPLIED' : code, receiptDigest }));
@@ -248,7 +249,7 @@ export class World implements PlannerContext, EffectPorts {
   approve(plan: ChangePlan, change: Partial<Grant> = {}): string {
     const ref = change.ref ?? `ref_grant-${String(++this.#n).padStart(12, '0')}`;
     this.grants.set(ref, {
-      ref, planRef: plan.ref, planDigest: plan.digest, environment: plan.target.environment, scopeRef: plan.scopeRef, risk: plan.risk, policyRevision: plan.policyRevision, actorRef: ACTOR,
+      ref, planRef: plan.ref, planDigest: plan.digest, projectRef: PROJECT, environment: plan.target.environment, scopeRef: plan.scopeRef, risk: plan.risk, policyRevision: plan.policyRevision, actorRef: ACTOR,
       approvals: ['ref_person-reviewer01', 'ref_person-reviewer02'].slice(0, Math.max(1, plan.approval.humans)).map((principalRef) => ({ principalRef, principalKind: 'human' as const, at: iso(this.clock.now()) })),
       expiresAt: plan.expiry, ...change,
     });

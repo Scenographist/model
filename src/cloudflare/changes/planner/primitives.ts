@@ -13,8 +13,9 @@ export type Manager = (typeof MANAGERS)[number];
 
 export const NAME = '^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$';
 export const BINDING = '^[A-Z][A-Z0-9_]{0,63}$';
+export const POINTER_MAX = 1400;
 export const HOST = '^(?=.{1,253}$)(?:\\*\\.)?(?:[a-z0-9_](?:[a-z0-9_-]{0,61}[a-z0-9])?\\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$';
-export const POINTER = '^(?:/[A-Za-z0-9_.-]{1,200}){0,6}$';
+export const POINTER = '^(?:/[A-Za-z0-9_.-]{1,220}){0,6}$';
 export const MIGRATION = '^\\d{1,9}_[A-Za-z0-9_.-]{1,200}\\.sql$';
 export const CODE = '^[A-Z][A-Z0-9_]{1,63}$';
 export const TIME = '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$';

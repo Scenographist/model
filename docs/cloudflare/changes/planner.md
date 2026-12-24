@@ -6,18 +6,20 @@ Everything here is offline. There is no Cloudflare client, no token and no way t
 
 ## What it takes and gives
 
-`change.validate` and `change.plan` are class L tools in the envelope of #62. Input:
+`change.validate` and `change.plan` are class L tools of the [operation catalogue](../architecture/catalog.md) (#73). They use its handles, risk classes, request and result. `fragment.ts` replaces the catalogue's stand-in for them.
 
 | Field | Meaning |
 | --- | --- |
 | `action` | `create`, `configure`, `update`, `deploy`, `rollback` or `delete` |
 | `kind` | one of the 17 kinds in [`kinds.json`](../../../contracts/cloudflare/changes/planner/kinds.json) |
-| `target`, `targetRef` | the resource; both must be the same handle |
+| `target` | the resource |
 | `desiredRef` | a typed desired state, [`desired-state.schema.json`](../../../contracts/cloudflare/changes/planner/desired-state.schema.json) |
 | `snapshotRef` | a recent observation of the resource |
 | `ownerRef` | the ownership claim the caller relies on |
 
-The answer is a [`change-plan.schema.json`](../../../contracts/cloudflare/changes/planner/change-plan.schema.json) document. The handles are opaque. The caller cannot give a path, a URL, an account ID, SQL, a command or a secret: the schemas are closed, and a second check names what it found without repeating it.
+`change.plan` stores the plan and answers with the shared `Plan` of #62 plus the changed paths. The values stay in the stored [`change-plan.schema.json`](../../../contracts/cloudflare/changes/planner/change-plan.schema.json), which the approver reads. A refusal has its reason as the only warning, such as `omitted-field`. `change.validate` runs the same rules, stores nothing, and lists every problem.
+
+The caller cannot give a path, a URL, an account ID, SQL, a command or a secret: the schemas are closed, and a second check names what it found without repeating it.
 
 | Plan field | Why it is there |
 | --- | --- |
@@ -39,18 +41,18 @@ A new upload that also drops a binding. The caller had to name the removal, and 
 
 ```text
 update worker.version: app-dev (development)
-  plan      plan_5510600b800bfea0eb1d6624f9f957d6b7c44ba9
+  plan      ref_plan-6a1bb76ce87ed5707c5946f8887604c45ed1e07b
   class     H (KIND_D, REMOVAL)
   approval  1 person other than the actor, once, for this exact plan
   owner     wrangler, state version 7
-  sent by   executor, worker.version.upload, needs "Workers Scripts Write"
+  sent by   executor, worker.deploy/version-upload, needs "Workers Scripts Write"
   effects   STAGED_VERSION
   cost      0.00 USD a month (prices c913ebf3374c)
   valid     2026-01-01T00:00:00.000Z to 2026-01-01T00:15:00.000Z
-  recovery  restore-previous-state, aims at snap_5f26b1e5df2619c6ec64505be38944969ab2fbb8, needs its own approval
-  before    9a0d4f968d29a310ff3f1059ab5118b9669ef6126e5e596acaafe594da0b8ae6
-  after     6992e2716f9cb725b0fbaafb6a24733053945e74f30ff8bc9fcd6df277448995
-  needs     d1.database db_main01
+  recovery  restore-previous-state, aims at ref_snap-b2f153d0f6140731c24e1d8d8b18a3a041b77ce1, needs its own approval
+  before    78991d718d3f903cc8efb42dace9a0da0288bd5aced9c8e6ea3f9c0f7e44bc23
+  after     f3014f95dd1abd1b4dc6c760c895c273963876ac7eabdff199b66421746e8f11
+  needs     d1.database ref_db-main010000000
 changes:
   ~ /artifactDigest  "aaaa…" -> "bbbb…"
   - /bindings/AI  {"ref":null,"type":"ai"}
@@ -75,7 +77,7 @@ There is no winner between two managers. The rules, in order:
 1. Every manager must have been read, and every claim needs a state version that was confirmed recently. Otherwise `OWNER_UNVERIFIED`.
 2. No two claims may reach the same field. Otherwise `OWNER_CONFLICT`. Two states of one manager count as two.
 3. The caller must name the claim that covers every changed field. Otherwise `OWNER_MISMATCH` or `OWNER_PARTIAL`.
-4. That manager may have no unapplied change of its own. Otherwise `OWNER_PENDING`.
+4. No claimant may have an unapplied change, also not on other fields. Otherwise `OWNER_PENDING`.
 
 Terraform and Pulumi resources always give a review packet. So do Wrangler-owned settings, routes and queues: a direct edit would be undone by the next deploy. A packet tells a person where to make the change. Nothing applies it.
 
@@ -88,20 +90,22 @@ The class is the highest of the kind's floor, the environment, sharing, and ever
 | Class | When | Approval |
 | --- | --- | --- |
 | D | An isolated development resource | One person |
-| H | Preview, production, shared resources, removals, DNS, routes, TLS, WAF, Access, settings, secrets, migrations, a budget decision | One person |
-| X | Any deletion, in every environment; editing or reordering applied migrations | Two people, evidence of recovery, and a policy that switches deletion on |
+| H | Preview, production, shared resources, removals, DNS, routes, TLS, WAF, Access, settings, secrets, bindings to secrets, migrations, a budget decision | One person |
+| X | Any deletion, in every environment; editing or reordering applied migrations; every member of a set with one of these | Two people, evidence of recovery, and a policy that switches class X on |
+
+A removal is more than a missing field. A setting that falls back to its default because it was left out, a set that loses a member and a handle that becomes null count too. Each must be named in `removes`.
 
 An approver is a person and is never the actor. Preview counts as H because the product's preview runs with production settings.
 
 ## From a plan to an effect
 
-1. **Check without calls.** The plan is verified on its own, then the policy, operation, prices, ownership, desired state, evidence and grant. A refusal here has made no provider call, and is audited.
-2. **Reserve.** The ledger consumes the grant and reserves the target in one step.
-3. **Read** the target and its dependencies. Any difference from the plan ends it. The grant is spent, because the plan is dead anyway.
-4. **Store the start, then write once.**
+1. **Check without calls.** The plan is copied and verified on its own, then the policy, operation, prices, ownership, desired state, evidence and grant. A refusal here has made no provider call, and is audited.
+2. **Reserve.** The ledger consumes the grant and reserves the target in one step. A plan is reserved once, whoever asks.
+3. **Read** the target and its dependencies. The change, dependencies and names are worked out again from what is there and what is wanted. If the plan says anything else, it ends with `PLAN_MISMATCH`: digests alone do not show that a plan hides something. The policy and grant are fetched again.
+4. **Store the start, then write once**, within five seconds or not at all.
 5. **Read back.** The receipt says `succeeded` only when the wanted state was seen.
 
-A lost answer gives `unknown`. `observe` then only reads, and nothing else may touch that target. It concludes `NOT_APPLIED` only after the time in which the write could still land: one minute for most kinds, one day for DNS, plus 30 seconds. A state that is neither old nor new stays `DIVERGED` until a person looks.
+A lost answer gives `unknown`. `observe` then only reads, and nothing else may touch that target. It concludes `NOT_APPLIED` only after the time in which the write could still land: one minute for most kinds, one day for DNS, plus 35 seconds. A state that is neither old nor new stays `DIVERGED` until a person looks.
 
 If the ledger fails before the start is stored, nothing is sent. If it fails after the write, the entry stays open and `observe` closes it.
 
@@ -113,7 +117,7 @@ If the ledger fails before the start is stored, nothing is sent. If it fails aft
 | `DESIRED_INVALID`, `DESIRED_MISMATCH`, `KIND_UNKNOWN`, `ACTION_UNSUPPORTED` | The request does not fit the contracts |
 | `SNAPSHOT_MISSING`, `_STALE`, `_INCOMPLETE`, `_INACCESSIBLE`, `_MISMATCH` | The current state is not known well enough |
 | `UNKNOWN_MANAGED_FIELD` | The live resource has something the schema does not know, and an update could lose it |
-| `ALREADY_EXISTS`, `NAME_TAKEN`, `TARGET_ABSENT` | The action does not fit what is there |
+| `ALREADY_EXISTS`, `NAME_TAKEN`, `NAME_MISMATCH`, `TARGET_ABSENT` | The action does not fit what is there |
 | `OMITTED_FIELD`, `REPLACEMENT_REFUSED` | The change would remove something silently, or need a new resource |
 | `DEPENDENCY_MISSING`, `DEPENDENCY_ENVIRONMENT`, `DEPENDENTS_EXIST` | Something it needs is not there, belongs to another environment, or still needs it |
 | `COST_UNKNOWN`, `COST_OVER_CAP`, `DESTRUCTIVE_DISABLED`, `RECOVERY_REQUIRED`, `OPERATION_BLOCKED`, `OPERATION_CHANGED` | The policy or catalogue does not allow it |
@@ -121,18 +125,21 @@ If the ledger fails before the start is stored, nothing is sent. If it fails aft
 
 ## What it needs from other issues
 
-`ports.ts` lists the shapes. They are this queue's request. None of the owning issues had published a contract when this was written, so in-memory stand-ins in `testing.ts` are used, for tests only.
+`catalogue.ts` reads the published catalogue of #73. An operation that it does not list, or lists with another call, is blocked. Today that is every write, until #96 to #99 publish theirs.
+
+`ports.ts` lists the other shapes. They are this queue's request: #83, #84 and the snapshots of #85 had no published contract when this was written, so in-memory stand-ins in `testing.ts` are used, for tests only.
 
 | Port | Owner | What must hold |
 | --- | --- | --- |
-| `Catalogue` | #73 | An unknown or inactive operation blocks |
 | `ApprovalSource` | #83 | Answers only for grants it issued and has not revoked |
-| `Ledger` | #84 | Commits before it answers. Consuming the grant and reserving the target is one step |
+| `Ledger` | #84 | Commits before it answers. Consuming the grant and reserving the target is one step. A plan is reserved once, ever. `abandon` refuses a started entry in the same step |
 | `SnapshotStore`, `Observer` | #85 | Says "inaccessible", never "absent", when it may not look |
 
 ## Limits
 
 - The planner trusts its ports. A ledger that is not durable, or an approval source that invents grants, breaks the guarantees.
+- A secret handle is not checked: nothing here knows whether the secret exists or whose it is. Such a plan says `UNVERIFIED_SECRET_REFERENCE`.
+- If the process stops between the last check and the write, only the adapter can still refuse. It gets the last moment to send as `notAfter`.
 - `isolated` is a fact the snapshot attests. The planner cannot check it.
 - The check for secrets is a second line. The closed schemas are the first.
 - Permission names and paths are candidates from Cloudflare's documentation, read on 2026-12-24. They were not tried against an account.

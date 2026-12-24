@@ -3,12 +3,12 @@ import type { Clock } from '../../../core/clock.ts';
 import { digestJson } from '../../../core/digest.ts';
 import { Refusal } from '../../../core/refusal.ts';
 import { validate } from '../../../core/json-schema.ts';
-import { covers, diff, diffDigest, type Change } from './diff.ts';
-import { KINDS, KIND_NAMES, isKind, normalize, riskOf, valueProblems, type Kind } from './kinds.ts';
+import { covers, diffDigest, type Change } from './diff.ts';
+import { KINDS, KIND_NAMES, changesOf, effectsOf, isKind, isLoss, normalize, riskOf, valueProblems, type Kind } from './kinds.ts';
 import { claimDigest, resolveOwner, type OwnerClaim } from './ownership.ts';
 import type { Catalogue, ChangePolicy, Desired, DesiredStore, OwnershipSource, PolicySource, PriceBook, PriceSource, Snapshot, SnapshotStore } from './ports.ts';
 import {
-  ABSENT, ACTIONS, CODE, ENVIRONMENTS, MANAGERS, POINTER, RISKS, type Action, type Environment, type Manager, type Risk,
+  ABSENT, ACTIONS, CODE, ENVIRONMENTS, MANAGERS, POINTER, POINTER_MAX, RISKS, type Action, type Environment, type Manager, type Risk,
   bool, constant, handle, hex64, int, iso, list, maxRisk, nullable, obj, oneOf, parseTime, ref, refFor, set, str, time,
 } from './primitives.ts';
 import { scan } from './scan.ts';
@@ -78,11 +78,11 @@ const risk = oneOf(...RISKS);
 const kind = oneOf(...KIND_NAMES);
 export const PLAN_SCHEMA = obj({
   schema: constant(PLAN_SCHEMA_ID), ref, digest: hex64, changeDigest: hex64, status: oneOf('change', 'no-op'), action: oneOf(...ACTIONS), scopeRef: ref,
-  target: obj({ ref, kind, environment: oneOf(...ENVIRONMENTS), alias: str('^[A-Za-z0-9*][A-Za-z0-9._/*-]{0,459}$', 460), isolated: bool }),
+  target: obj({ ref, kind, environment: oneOf(...ENVIRONMENTS), alias: str('^[A-Za-z0-9*_][A-Za-z0-9._/*-]{0,459}$', 460), isolated: bool }),
   desiredRef: ref, beforeDigest: hex64, afterDigest: hex64, artifactDigest: nullable(hex64),
-  diff: list(obj({ path: str(POINTER, 1300), change: oneOf('add', 'remove', 'replace'), before: nullable(text), after: nullable(text) }), 5000), diffDigest: hex64,
+  diff: list(obj({ path: str(POINTER, POINTER_MAX), change: oneOf('add', 'remove', 'replace'), before: nullable(text), after: nullable(text) }), 5000), diffDigest: hex64,
   owner: obj({ ref, manager: oneOf(...MANAGERS), stateRef: ref, stateVersion: int(0, Number.MAX_SAFE_INTEGER), claimDigest: hex64 }),
-  dependencies: list(obj({ ref, kind, path: str(POINTER, 1300), state: oneOf('present', 'planned') }), 500),
+  dependencies: list(obj({ ref, kind, path: str(POINTER, POINTER_MAX), state: oneOf('present', 'planned') }), 500),
   preconditions: list(obj({ code: str(CODE, 64), subjectRef: ref, expected: str('^[A-Za-z0-9_.:-]{1,128}$', 128) }), 600, 1),
   risk, riskReasons: set(str(CODE, 64), 20), expectedEffects: set(str(CODE, 64), 20),
   estimatedCost: { oneOf: [
@@ -97,10 +97,10 @@ export const PLAN_SCHEMA = obj({
 
 export const DESIRED_SCHEMA = {
   oneOf: KIND_NAMES.flatMap((k) => ['present', 'absent'].map((state) => obj({
-    ref, kind: constant(k), state: constant(state), value: state === 'present' ? KINDS[k].schema : constant(null), removes: set(str(POINTER, 1300), 200), recoveryRef: nullable(ref),
+    ref, kind: constant(k), state: constant(state), value: state === 'present' ? KINDS[k].schema : constant(null), removes: set(str(POINTER, POINTER_MAX), 200), recoveryRef: nullable(ref),
   }))),
 };
-const DESIRED_FRAME = obj({ ref, kind, state: oneOf('present', 'absent'), removes: set(str(POINTER, 1300), 200), recoveryRef: nullable(ref) });
+const DESIRED_FRAME = obj({ ref, kind, state: oneOf('present', 'absent'), removes: set(str(POINTER, POINTER_MAX), 200), recoveryRef: nullable(ref) });
 
 export interface PlannerContext {
   readonly clock: Clock;
@@ -114,8 +114,11 @@ export interface PlannerContext {
 
 const issues = (errors: readonly { path: string; keyword: string }[]): string[] => [...new Set(errors.map((e) => `${e.path || '/'}: ${e.keyword}`))];
 
+/** `omitted` lists the optional fields that were left out and got their default. */
+export interface ReadDesired extends Desired { readonly omitted: readonly string[] }
+
 /** Checks untrusted desired state. No message repeats any of its text. */
-export function readDesired(input: unknown, kindWanted: Kind, refWanted: string): Desired {
+export function readDesired(input: unknown, kindWanted: Kind, refWanted: string): ReadDesired {
   const forbidden = scan(input);
   if (forbidden.length) throw new Refusal(forbidden[0] as string, forbidden.map((f) => `desired state holds ${f.slice(10).toLowerCase()} text`));
   if (typeof input !== 'object' || input === null || Array.isArray(input)) throw new Refusal('DESIRED_INVALID', '/: type');
@@ -126,11 +129,13 @@ export function readDesired(input: unknown, kindWanted: Kind, refWanted: string)
   if (d.kind !== kindWanted || d.ref !== refWanted) throw new Refusal('DESIRED_MISMATCH', 'the desired state is for another kind or handle');
   if (d.state === 'absent') {
     if (value !== null) throw new Refusal('DESIRED_INVALID', '/value: an absent resource has no value');
-    return { ...d, value: null };
+    return { ...d, value: null, omitted: [] };
   }
   const problems = valueProblems(d.kind, value);
   if (problems.length) throw new Refusal('DESIRED_INVALID', problems.map((p) => `/value${p}`));
-  return { ...d, value: normalize(d.kind, value as Desired['value'] & object) };
+  const spec = KINDS[d.kind];
+  const omitted = Object.keys(spec.defaults).filter((k) => !Object.hasOwn(value as object, k)).map((k) => `/${k}`);
+  return { ...d, value: normalize(d.kind, value as Desired['value'] & object), omitted };
 }
 
 function checkSnapshot(s: Snapshot | null, request: ChangeRequest, now: number, maxAgeMs: number): Snapshot {
@@ -153,7 +158,7 @@ export const stateDigest = (k: Kind, value: Desired['value']): string => (value 
 /** Everything a plan is made from. Building the plan from it is pure. */
 export interface Facts {
   readonly request: ChangeRequest;
-  readonly desired: Desired;
+  readonly desired: ReadDesired;
   readonly snapshot: Snapshot;
   readonly owner: OwnerClaim;
   readonly changes: readonly Change[];
@@ -190,14 +195,18 @@ export async function gather(request: ChangeRequest, ctx: PlannerContext, planne
     if (snapshot.aliasTaken) throw new Refusal('NAME_TAKEN', 'another resource has this name; it is not adopted');
   } else if (snapshot.state === 'absent') throw new Refusal('TARGET_ABSENT', 'there is no such resource');
 
-  const changes = diff(snapshot.value === null ? null : normalize(request.kind, snapshot.value), desired.value, spec.keyed, spec.ordered);
+  const named = spec.naming !== null && desired.value !== null ? desired.value[spec.naming] : snapshot.alias;
+  if (request.action === 'create' && named !== snapshot.alias) throw new Refusal('NAME_MISMATCH', 'the snapshot looked for another name than the desired state gives');
+  const changes = changesOf(request.kind, snapshot.value, desired.value);
   if (request.action !== 'create' && request.action !== 'delete') {
     const fixed = changes.filter((c) => spec.immutable.some((f) => covers(f, c.path)));
     if (fixed.length) throw new Refusal('REPLACEMENT_REFUSED', fixed.map((c) => `${c.path} cannot change without a new resource`));
-    const lost = changes.filter((c) => c.change === 'remove' && !desired.removes.includes(c.path));
+    // A field that was left out falls back to its default. That is a loss too, when it held something else.
+    const gone = changes.filter((c) => isLoss(request.kind, c) || desired.omitted.includes(c.path));
+    const lost = gone.filter((c) => !desired.removes.includes(c.path));
     if (lost.length) throw new Refusal('OMITTED_FIELD', lost.map((c) => `${c.path} would be removed; list it in removes if that is intended`));
-    const unused = desired.removes.filter((p) => !changes.some((c) => c.change === 'remove' && c.path === p));
-    if (unused.length) throw new Refusal('DESIRED_INVALID', unused.map((p) => `/removes names ${p}, which is not removed`));
+    const unused = desired.removes.flatMap((p, i) => (gone.some((c) => c.path === p) ? [] : [i]));
+    if (unused.length) throw new Refusal('DESIRED_INVALID', unused.map((i) => `/removes/${i}: names something that is not removed`));
   }
   const owner = resolveOwner({
     set: await ctx.ownership.claims(request.targetRef), ownerRef: request.ownerRef, targetRef: request.targetRef, kind: request.kind,
@@ -252,6 +261,23 @@ export const changeIdentity = (p: Pick<ChangePlan, 'action' | 'scopeRef' | 'targ
 export const approvalFor = (r: Risk, noop: boolean): ChangePlan['approval'] =>
   ({ risk: r, humans: noop ? 0 : r === 'X' ? 2 : 1, independentConfirmation: !noop && r === 'X', recoveryEvidence: !noop && r === 'X', singleUse: true });
 
+export const strategyFor = (action: Action, noop: boolean, evidenceRef: string | null): RecoveryStrategy =>
+  (noop ? 'none' : action === 'create' ? 'delete-created' : action === 'rollback' ? 'known-good-release' : evidenceRef !== null ? 'restore-from-evidence' : 'restore-previous-state');
+
+/** What must still hold when the change is sent. */
+export const preconditionsOf = (p: {
+  action: Action; targetRef: string; scopeRef: string; before: string; owner: { ref: string; claimDigest: string }; policyRevision: string; evidenceRef: string | null; dependencies: ChangePlan['dependencies'];
+}, priceRevision: string): Precondition[] => [
+  { code: 'STATE_DIGEST', subjectRef: p.targetRef, expected: p.before },
+  { code: 'OWNER_CLAIM', subjectRef: p.owner.ref, expected: p.owner.claimDigest },
+  { code: 'POLICY_REVISION', subjectRef: p.scopeRef, expected: p.policyRevision },
+  { code: 'PRICE_REVISION', subjectRef: p.scopeRef, expected: priceRevision },
+  ...(p.action === 'create' ? [{ code: 'NAME_FREE', subjectRef: p.targetRef, expected: 'true' }] : []),
+  ...(p.action === 'delete' ? [{ code: 'NO_DEPENDENTS', subjectRef: p.targetRef, expected: '0' }] : []),
+  ...(p.evidenceRef !== null ? [{ code: 'RECOVERY_EVIDENCE', subjectRef: p.evidenceRef, expected: 'verified' }] : []),
+  ...p.dependencies.map((d) => ({ code: 'DEPENDENCY_PRESENT', subjectRef: d.ref, expected: 'true' })),
+];
+
 export function build(f: Facts, extra: { risk: Risk; reasons: readonly string[] }, setRef: string | null = null): ChangePlan {
   const { request, desired, snapshot, owner, policy } = f;
   const spec = KINDS[request.kind];
@@ -259,8 +285,12 @@ export function build(f: Facts, extra: { risk: Risk; reasons: readonly string[] 
   const afterDigest = stateDigest(request.kind, desired.value);
   const total = maxRisk(f.risk, extra.risk);
   const artifact = spec.artifact && desired.value !== null ? desired.value[spec.artifact] : null;
-  const strategy: RecoveryStrategy = noop ? 'none' : request.action === 'create' ? 'delete-created' : request.action === 'rollback' ? 'known-good-release'
-    : desired.recoveryRef !== null ? 'restore-from-evidence' : 'restore-previous-state';
+  if (!noop && total === 'X') {
+    // Also when another member of the set made it so.
+    if (!policy.destructive) throw new Refusal('DESTRUCTIVE_DISABLED', 'changes of class X are switched off');
+    if (desired.recoveryRef === null) throw new Refusal('RECOVERY_REQUIRED', 'a change of class X needs evidence that the previous state can come back');
+  }
+  const strategy = strategyFor(request.action, noop, desired.recoveryRef);
   const frame = {
     schema: PLAN_SCHEMA_ID, status: noop ? 'no-op' : 'change', action: request.action, scopeRef: snapshot.scopeRef,
     target: { ref: request.targetRef, kind: request.kind, environment: snapshot.environment, alias: snapshot.alias, isolated: snapshot.isolated },
@@ -268,17 +298,8 @@ export function build(f: Facts, extra: { risk: Risk; reasons: readonly string[] 
     diff: f.changes, diffDigest: diffDigest(f.changes),
     owner: { ref: owner.ref, manager: owner.manager, stateRef: owner.stateRef, stateVersion: owner.stateVersion as number, claimDigest: claimDigest(owner) },
     dependencies: f.dependencies,
-    preconditions: [
-      { code: 'STATE_DIGEST', subjectRef: request.targetRef, expected: snapshot.digest },
-      { code: 'OWNER_CLAIM', subjectRef: owner.ref, expected: claimDigest(owner) },
-      { code: 'POLICY_REVISION', subjectRef: snapshot.scopeRef, expected: policy.revision },
-      { code: 'PRICE_REVISION', subjectRef: snapshot.scopeRef, expected: f.priceRevision },
-      ...(request.action === 'create' ? [{ code: 'NAME_FREE', subjectRef: request.targetRef, expected: 'true' }] : []),
-      ...(request.action === 'delete' ? [{ code: 'NO_DEPENDENTS', subjectRef: request.targetRef, expected: '0' }] : []),
-      ...(desired.recoveryRef !== null ? [{ code: 'RECOVERY_EVIDENCE', subjectRef: desired.recoveryRef, expected: 'verified' }] : []),
-      ...f.dependencies.map((d) => ({ code: 'DEPENDENCY_PRESENT', subjectRef: d.ref, expected: 'true' })),
-    ],
-    risk: total, riskReasons: [...new Set([...f.reasons, ...extra.reasons])].sort(), expectedEffects: noop ? [] : [...spec.effects, ...(request.action === 'delete' ? ['DATA_LOSS'] : [])].sort(),
+    preconditions: preconditionsOf({ action: request.action, targetRef: request.targetRef, scopeRef: snapshot.scopeRef, before: snapshot.digest, owner: { ref: owner.ref, claimDigest: claimDigest(owner) }, policyRevision: policy.revision, evidenceRef: desired.recoveryRef, dependencies: f.dependencies }, f.priceRevision),
+    risk: total, riskReasons: [...new Set([...f.reasons, ...extra.reasons])].sort(), expectedEffects: effectsOf(request.kind, request.action, f.changes),
     estimatedCost: f.cost, approval: approvalFor(total, noop), operation: noop ? null : f.operation,
     dispatch: noop ? 'none' : f.operation && spec.executors.includes(owner.manager) ? 'executor' : 'review-only',
     createdAt: iso(f.now), expiry: iso(f.now + Math.min(policy.planTtlMs, MAX_PLAN_TTL_MS)), rollbackRef: desired.recoveryRef ?? snapshot.ref,
@@ -295,7 +316,7 @@ export function seal(body: Omit<ChangePlan, 'ref' | 'digest'>): ChangePlan {
 
 export async function planChange(request: ChangeRequest, ctx: PlannerContext): Promise<ChangePlan> {
   const f = await gather(request, ctx);
-  return build(f, budgetRisk(f.policy, (await ctx.prices.current()).committedMinor(f.snapshot.environment), spendOf(f)));
+  return build(f, budgetRisk(f.policy, (await ctx.prices.current()).committedMinor(f.snapshot.environment, null), spendOf(f)));
 }
 
 export interface PlanSet { readonly ref: string; readonly risk: Risk; readonly plans: readonly ChangePlan[] }
@@ -328,7 +349,7 @@ export async function planSet(requests: readonly ChangeRequest[], ctx: PlannerCo
     ordered.push(next);
     left = left.filter((f) => f !== next);
   }
-  const budget = budgetRisk(first.policy, (await ctx.prices.current()).committedMinor(first.snapshot.environment), facts.reduce((n, f) => n + spendOf(f), 0));
+  const budget = budgetRisk(first.policy, (await ctx.prices.current()).committedMinor(first.snapshot.environment, null), facts.reduce((n, f) => n + spendOf(f), 0));
   const total = maxRisk(budget.risk, ...facts.map((f) => f.risk));
   const reasons = [...budget.reasons, ...(facts.some((f) => f.risk !== total) ? ['SET'] : [])];
   const setRef = refFor('set', ordered.map((f) => ({ target: f.request.targetRef, action: f.request.action, before: f.snapshot.digest, after: stateDigest(f.request.kind, f.desired.value) })));

@@ -107,8 +107,8 @@
       ]
      },
      "path": {
-      "maxLength": 1300,
-      "pattern": "^(?:/[A-Za-z0-9_.-]{1,200}){0,6}$",
+      "maxLength": 1400,
+      "pattern": "^(?:/[A-Za-z0-9_.-]{1,220}){0,6}$",
       "type": "string"
      },
      "ref": {
@@ -174,8 +174,8 @@
       ]
      },
      "path": {
-      "maxLength": 1300,
-      "pattern": "^(?:/[A-Za-z0-9_.-]{1,200}){0,6}$",
+      "maxLength": 1400,
+      "pattern": "^(?:/[A-Za-z0-9_.-]{1,220}){0,6}$",
       "type": "string"
      }
     },
@@ -481,7 +481,7 @@
    "properties": {
     "alias": {
      "maxLength": 460,
-     "pattern": "^[A-Za-z0-9*][A-Za-z0-9._/*-]{0,459}$",
+     "pattern": "^[A-Za-z0-9*_][A-Za-z0-9._/*-]{0,459}$",
      "type": "string"
     },
     "environment": {

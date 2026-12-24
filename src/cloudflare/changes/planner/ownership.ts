@@ -5,7 +5,7 @@ import { digestJson } from '../../../core/digest.ts';
 import { Refusal } from '../../../core/refusal.ts';
 import { covers, type Change } from './diff.ts';
 import { KIND_NAMES, type Kind } from './kinds.ts';
-import { ENVIRONMENTS, MANAGERS, POINTER, type Environment, type Manager, constant, hex64, int, list, nullable, obj, oneOf, parseTime, ref, refFor, set, str, time } from './primitives.ts';
+import { ENVIRONMENTS, MANAGERS, POINTER, POINTER_MAX, type Environment, type Manager, constant, hex64, int, list, nullable, obj, oneOf, parseTime, ref, refFor, set, str, time } from './primitives.ts';
 
 export const PROJECTION_SCHEMA_ID = 'sceno.cloudflare.manager-projection/v1';
 
@@ -35,7 +35,7 @@ export interface ManagerProjection {
 export const PROJECTION_SCHEMA = obj({
   schema: constant(PROJECTION_SCHEMA_ID), manager: oneOf(...MANAGERS), stateRef: ref, stateDigest: hex64, stateVersion: nullable(int(0, Number.MAX_SAFE_INTEGER)),
   verifiedAt: nullable(time), environment: oneOf(...ENVIRONMENTS),
-  resources: list(obj({ ref, kind: oneOf(...KIND_NAMES), fields: set(str(POINTER, 1300), 200, 1), pending: oneOf('none', 'create', 'update', 'replace', 'delete') }), 5000),
+  resources: list(obj({ ref, kind: oneOf(...KIND_NAMES), fields: set(str(POINTER, POINTER_MAX), 200, 1), pending: oneOf('none', 'create', 'update', 'replace', 'delete') }), 5000),
 });
 
 export interface OwnerClaim {
@@ -77,7 +77,7 @@ const overlap = (a: OwnerClaim, b: OwnerClaim): boolean => a.fields.some((x) => 
  *   OWNER_UNVERIFIED  no claim, an unread manager, an unconfirmed or old state version
  *   OWNER_CONFLICT    two claims reach the same field, or one manager holds it in two states
  *   OWNER_MISMATCH    the caller named another owner
- *   OWNER_PENDING     the owner already has an unapplied change for this resource
+ *   OWNER_PENDING     a claimant already has an unapplied change for this resource
  *   OWNER_PARTIAL     a changed field belongs to nobody or to a second owner
  */
 export function resolveOwner(input: {
@@ -94,9 +94,11 @@ export function resolveOwner(input: {
   claims.forEach((a, i) => claims.slice(i + 1).forEach((b) => {
     if (overlap(a, b)) throw new Refusal('OWNER_CONFLICT', a.manager === b.manager ? `two ${a.manager} states claim this resource` : `${[a.manager, b.manager].sort().join(' and ')} both claim it`);
   }));
+  // Any manager that is about to act could undo or outrun this change.
+  const busy = claims.find((c) => c.pending !== 'none');
+  if (busy) throw new Refusal('OWNER_PENDING', `the ${busy.manager} state has an unapplied ${busy.pending}`);
   const owner = claims.find((c) => c.ref === input.ownerRef);
   if (!owner) throw new Refusal('OWNER_MISMATCH', 'the named owner holds no claim on this resource');
-  if (owner.pending !== 'none') throw new Refusal('OWNER_PENDING', `the ${owner.manager} state has an unapplied ${owner.pending}`);
   const outside = input.changes.filter((c) => !owner.fields.some((f) => covers(f, c.path)));
   if (outside.length) throw new Refusal('OWNER_PARTIAL', outside.map((c) => `${c.path || '/'} is outside this owner's fields`));
   return owner;
