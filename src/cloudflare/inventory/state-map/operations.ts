@@ -40,14 +40,14 @@ export const OBJECTS_READ = internalRead({
 });
 export const KEYS_READ = internalRead({
   tool: 'state.read-keys', description: 'List key metadata under one approved prefix.', path: '/accounts/{account_id}/storage/kv/namespaces/{namespace_id}/keys', params: { ...account, namespace_id: 'parent.id' },
-  query: { prefix: { from: 'target.name' } }, scope: { boundary: 'account', targets: ['kv'] }, permissions: readGroups('account', ['Workers KV Storage Read']), codec: 'cursor', stableId: '/name', rateClass: 'kv-read',
+  query: { prefix: { from: 'target.name' } }, scope: { boundary: 'account', targets: ['kv'] }, permissions: readGroups('account', ['Workers KV Storage Read']), codec: 'cursor', sizeParam: 'limit', stableId: '/name', rateClass: 'kv-read',
   atLeast: SENSITIVE,
 });
 
 /** One constant statement. "D1 Read" could read every row, so nothing but the reviewed template may be sent with it. */
 const query = (id: QueryId, description: string): OperationSpec => operation({
   tool: `state.query-${id}`, variant: 'default', discriminator: null, exposure: 'internal', description, data: object({ items: list(object({ seen: REF }), 100) }), effect: 'read', feature: { state: 'offline', reason: null },
-  projection: { collection: '/0/results', fields: [{ from: '/name', to: 'seen', transform: 'digest' }], supplied: [] },
+  projection: { collection: '/0/results', fields: [{ from: '/name', to: 'seen', transform: 'ref' }], supplied: [] },
   provider: {
     kind: 'rest', method: 'POST', path: '/accounts/{account_id}/d1/database/{database_id}/query', params: { ...account, database_id: 'target.id' }, query: {}, body: { templateId: id, templateSha256: TEMPLATES[id].sha256, values: {} },
   },

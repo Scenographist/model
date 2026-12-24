@@ -106,6 +106,18 @@ From Cloudflare's OpenAPI description 4.0.0, read on 2026-12-24. A = `/accounts/
 
 An empty page with a cursor is not the end of a list.
 
+## On the bounded transport
+
+`integrated.test.ts` runs every view on the transport of #82 and the simulator
+of #74, in production and in preview. It is skipped here until both are merged.
+The simulator runs no SQL and has no R2 objects, so SQLite and a fixed page
+stand in for those two.
+
+- Give that transport `TEMPLATE_TEXTS` for its request bodies.
+- It accepts no `/` in a value, so a prefix such as `media/` is refused before
+  anything is sent, and `objectHeaders` says `provider-denied`. The prefix is
+  encoded in the query, so allowing it there is safe. That is for #82.
+
 ## Limits
 
 - The permission groups are candidates. Nobody has checked them against a real
