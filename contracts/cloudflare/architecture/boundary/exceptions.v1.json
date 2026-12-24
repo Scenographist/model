@@ -1,0 +1,17 @@
+[
+  {
+    "file": "src/cloudflare/architecture/boundary/scan.ts",
+    "rule": "package",
+    "reason": "The scan parses source with the TypeScript compiler. It is a development check and no run-time module imports it."
+  },
+  {
+    "file": "src/cloudflare/architecture/catalog/generate.ts",
+    "rule": "dynamic-import",
+    "reason": "A development command. It loads one fragment by a fixed file name inside src/cloudflare."
+  },
+  {
+    "file": "src/cloudflare/architecture/catalog/load.ts",
+    "rule": "dynamic-import",
+    "reason": "Loads fragments that the scan itself covers, by a fixed file name inside src/cloudflare."
+  }
+]
