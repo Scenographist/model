@@ -38,7 +38,7 @@ const fragment: Fragment = {
       // The only group known to be enough can also write.
       permissions: { auth: 'account-token', candidates: [{ group: 'Workers Observability Write', scope: 'account' }], evidence: null }, scope: { boundary: 'account', targets: ['project'] },
       effect: 'read', paging: { codec: 'single', maxPages: 1, pageSize: 100, stableId: '/id' }, windowHours: logs.windowHours,
-      budget: { rateClass: 'telemetry', deadlineMs: logs.deadlineMs, calls: 1, responseBytes: 1_048_576 },
+      budget: { rateClass: 'telemetry', deadlineMs: logs.deadlineMs, calls: 3, responseBytes: 1_048_576 },
       feature: { state: 'disabled', reason: 'The query needs a permission that can also write. Nobody has verified or granted it.' }, source, examples: [],
     }),
   ],
