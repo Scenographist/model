@@ -37,5 +37,6 @@ export interface Decision {
 export type JobState = 'waiting' | 'running' | 'done' | 'failed' | 'unknown' | 'cancelled';
 export interface Job { readonly id: string; readonly policyDigest: string; readonly tenant: string; readonly environment: string; readonly resourceRef: string; readonly signalRef: string; readonly calls: number; readonly expiresAt: number; readonly state: JobState; readonly why: string | null }
 export interface AuditEntry { readonly n: number; readonly at: number; readonly what: string; readonly ref: string; readonly detail: string; readonly previous: string; readonly digest: string }
-export interface AuditSink { append(entry: AuditEntry): void }
+/** `last` is the newest entry, or null. A governor whose own state does not end there does not run. */
+export interface AuditSink { append(entry: AuditEntry): void; last(): Pick<AuditEntry, 'n' | 'digest'> | null }
 export interface StopReceipt { readonly at: number; readonly by: string; readonly reason: string; readonly jobsCancelled: readonly string[]; readonly approvalsRevoked: number; readonly policiesStopped: readonly string[]; readonly auditHead: string; readonly digest: string }

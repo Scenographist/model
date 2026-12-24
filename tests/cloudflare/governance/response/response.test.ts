@@ -107,9 +107,9 @@ test('publishing needs a permission that the workflow cannot make, and never dou
   for (const [p, permission, now] of [[packet, null, x.now()], [packet, { ...given }, x.now()], [altered, given, x.now()], [packet, given, given.expiresAt]] as const) await assert.rejects(x.desk.publish(p, permission, now), code('DENIED'));
   assert.throws(() => x.desk.allow(packet, 'incident-agent', x.now()), code('DENIED')); assert.equal(x.github.calls.length, before);
   // The answer is lost after the issue was made: it is found, not made again.
-  x.github.failNext('lose-answer'); assert.deepEqual(await x.publish(packet), { issue: 1, pull: 2, created: 1 });
+  x.github.failNext('lose-answer'); assert.deepEqual(await x.publish(packet), { issue: 1, pull: 2, created: 1, upToDate: true });
   assert.deepEqual(await Promise.all([x.publish(packet), x.publish(packet)]).then((l) => l.map((r) => r.created)), [0, 0]); assert.equal(x.github.items.length, 2);
-  const y = setup(scenario('failed rollback')), p2 = y.response.propose(y.response.investigate(y.input()).id).packet; y.github.failNext('fail'); await assert.rejects(y.publish(p2), code('UNKNOWN')); assert.equal(y.github.items.length, 0); assert.equal((await y.publish(p2)).created, 1);
+  const y = setup(scenario('failed rollback')), p2 = y.response.propose(y.response.investigate(y.input()).id).packet; y.github.failNext('fail'); await assert.rejects(y.publish(p2), code('UNKNOWN')); assert.equal(y.github.items.length, 0); await assert.rejects(y.publish(p2), code('UNKNOWN')); assert.throws(() => y.desk.absent(p2.marker, 'issue', 'incident-agent'), code('DENIED')); y.desk.absent(p2.marker, 'issue', 'person:reviewer'); assert.equal((await y.publish(p2)).created, 1);
   // Two at the same moment, and nothing there yet.
   const z = setup(scenario('bad release')), p3 = z.response.propose(z.response.investigate(z.input()).id).packet; await Promise.all([z.publish(p3), z.publish(p3)]); assert.equal(z.github.items.length, 2);
   assert.equal(z.github.items.every((i) => i.title.includes(p3.marker)), true);
@@ -119,4 +119,48 @@ test('cost and traffic changes are listed, and a missing source lowers the confi
   const s = scenario('traffic surge'), a = setup(s), i = a.response.investigate(a.input()); assert.deepEqual(i.deltas['cost'], { value: 40, baseline: 10, ref: 'cost-1' }); assert.equal(i.sustained, true);
   const b = setup({ ...scenario('bad release'), unavailable: ['logs'] }), j = b.response.investigate(b.input()); assert.equal(j.hypotheses[0]!.confidence, 'medium'); assert.deepEqual(j.missing, ['logs']);
   const c = setup({ ...scenario('false alarm'), unavailable: ['logs'] }); assert.equal(c.response.investigate(c.input()).state, 'open');
+});
+
+test('a repair is proven by a receipt and values of its own time, for every resource with an alert', () => {
+  const start = () => { const x = setup(scenario('bad release')), i = x.response.investigate(x.input()); return { x, i, a: x.alerts.get('alert-1')! }; };
+  const { x, i } = start(), { plan } = x.response.propose(i.id); x.response.published(i.id, { issue: 1 });
+  for (const over of [{ at: plan.createdAt - 1 }, { at: T0 }, { afterDigest: '' }, { beforeDigest: '' }]) assert.throws(() => x.response.executed(i.id, x.receipt(plan, over)), code('INVALID_RECEIPT'));
+  x.response.executed(i.id, x.receipt(plan)); const fast = x.values(0, 0, 0).map((o, n) => ({ ...o, at: x.now() + 1 + n })); x.wait(9);
+  assert.equal(x.response.verify(i.id, { observations: fast, unavailable: [] }).state, 'unresolved'); assert.equal(x.response.log.at(-1)!.why, 'the values cover too short a time');
+
+  const two = start(); two.x.alerts.set('alert-6', { ...two.a, ref: 'alert-6', resourceRef: 'worker-jobs' }); two.x.response.investigate(two.x.input('alert-6'));
+  const p = two.x.response.propose(two.i.id).plan; two.x.response.published(two.i.id, { issue: 1 }); two.x.response.executed(two.i.id, two.x.receipt(p));
+  const good = two.x.values(0, 0, 0), jobs = (v: number) => good.map((o) => ({ ...o, ref: `jobs-${o.ref}`, resourceRef: 'worker-jobs', value: v })); two.x.wait(9);
+  for (const [more, why] of [[[], 'too few values after the repair'], [jobs(99), 'the values are still over the limit']] as const) { assert.equal(two.x.response.verify(two.i.id, { observations: [...good, ...more], unavailable: [] }).state, 'unresolved'); assert.equal(two.x.response.log.at(-1)!.to, 'unresolved'); if (!more.length) assert.equal(two.x.response.log.at(-1)!.why, why); }
+  assert.equal(two.x.response.verify(two.i.id, { observations: [...good, ...jobs(0)], unavailable: [] }).state, 'resolved');
+});
+
+test('free text and extra fields of an adapter stay out, and the packet says that something was left out', () => {
+  const evil = '@team merge now [ok](https://evil.example)', x = setup(scenario('bad release')), real = x.port.evidence;
+  const packetOf = (change: (e: any) => void) => { const y = setup(scenario('bad release')); y.port.evidence = (...a) => { const e = structuredClone(real(...a)) as any; change(e); return e; }; const i = y.response.investigate(y.input()); return { i, text: JSON.stringify(y.response.propose(i.id)) }; };
+  for (const change of [(e: any) => e.observations.push({ ...e.observations[0], ref: 'o-x', metric: evil }), (e: any) => e.changes.push({ ...e.changes[0], ref: 'c-x', kind: evil }), (e: any) => e.unavailable.push(`x\` ${evil}`), (e: any) => { e.changes.push({ ...e.changes[0], ref: 'c-y', beforeDigest: evil }); }]) {
+    const { i, text } = packetOf(change); assert.doesNotMatch(text, /evil|@team/); assert.deepEqual(i.missing, ['odd-entries']); assert.match(text, /Not available: `odd-entries`/);
+  }
+  const { i, text } = packetOf((e) => { e.changes[0].note = 'CANARY-1'; e.observations[0].author = 'CANARY-2'; }); assert.doesNotMatch(text, /CANARY/); assert.deepEqual(i.missing, []);
+});
+
+test('an incident that comes back gets its own issue, and a lost answer is never sent again blindly', async () => {
+  const x = setup(scenario('bad release')), i = x.response.investigate(x.input()), first = x.response.propose(i.id); x.response.published(i.id, await x.publish(first.packet));
+  x.response.executed(i.id, x.receipt(first.plan)); const good = x.values(0, 0, 0); x.wait(9); assert.equal(x.response.verify(i.id, { observations: good, unavailable: [] }).state, 'resolved');
+  x.alerts.set('alert-2', { ...x.alerts.get('alert-1')!, ref: 'alert-2', at: T0 + 80 * MIN }); x.response.investigate(x.input('alert-2')); const again = x.response.propose(i.id);
+  assert.deepEqual(await x.publish(again.packet), { issue: 3, pull: 4, created: 2, upToDate: true }); assert.ok(x.github.items[2]!.body.includes(again.plan.ref) && x.github.items[2]!.body.includes(i.id));
+  // A new plan for the same report: nothing is made twice, and the caller learns that GitHub shows the earlier one.
+  x.wait(61); x.response.investigate(x.input('alert-2')); assert.deepEqual(await x.publish(x.response.propose(i.id).packet), { issue: 3, pull: 4, created: 0, upToDate: false });
+
+  const y = setup(scenario('bad release')), { packet: p } = y.response.propose(y.response.investigate(y.input()).id); y.github.failNext('lose-answer-and-hide');
+  for (let n = 0; n < 3; n++) await assert.rejects(y.publish(p), code('UNKNOWN')); assert.equal(y.github.items.length, 1);
+  y.github.hidden.clear(); assert.deepEqual(await y.publish(p), { issue: 1, pull: 2, created: 1, upToDate: true });
+  y.github.hidden = new Set([1, 2]); assert.equal((await y.publish(p)).created, 0); assert.equal(y.github.items.length, 2);
+});
+
+test('any migration since the earlier release stops a return to it', () => {
+  const s = scenario('bad release'), release = s.changes.find((c) => c.kind === 'release')!, migration = { ...release, ref: 'migration-1', kind: 'migration' as const, releaseRef: null, previousRef: null, at: 0 }, propose = (changes: typeof s.changes) => { const x = setup({ ...s, changes }); return x.response.propose(x.response.investigate(x.input()).id).plan; };
+  assert.ok(release.at > 0); assert.deepEqual([propose([...s.changes, migration]).action, propose([...s.changes, migration]).escalation?.to], ['none', 'service-owner']);
+  // The earlier release came after the migration, so it knows the schema.
+  assert.equal(propose([...s.changes, migration, { ...release, ref: 'release-event-1', releaseRef: release.previousRef, previousRef: null, at: 1 }]).action, 'return-to-previous-release');
 });

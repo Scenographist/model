@@ -2,13 +2,13 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { sha256 } from '../../../../src/core/digest.ts';
-import { decide, evaluate, Governor, shadowMonth, SimulatedInventory, WANTS, type AuditEntry, type Mode, type Policy, type Signal } from '../../../../src/cloudflare/governance/shadow/index.ts';
+import { decide, evaluate, Governor, shadowMonth, SimulatedInventory, unauthorized, WANTS, type AuditEntry, type Mode, type Policy, type Signal } from '../../../../src/cloudflare/governance/shadow/index.ts';
 
 const T0 = Date.parse('2026-01-01T00:00:00Z'), MIN = 60_000, HOUR = 60 * MIN, code = (c: string) => (e: unknown) => (e as { code?: string }).code === c, read = (f: string) => JSON.parse(readFileSync(`contracts/cloudflare/governance/shadow/${f}`, 'utf8'));
 const POLICY: Policy = { ref: 'policy-1', tenant: 'aurora', environment: 'development', mode: 'restricted', owner: 'person:owner', optIn: { person: 'person:owner', at: T0 }, startsAt: T0, expiresAt: T0 + 720 * HOUR, staleAfterMs: 6 * HOUR, cooldownMs: 30 * MIN, maxAttempts: 3, callsPerRefresh: 10, dailyCalls: 200 };
 const REFS = ['worker-api', 'd1-main', 'kv-flags'];
 function setup(over: Partial<Policy> = {}, more: { queueLimit?: number } = {}) {
-  let now = T0, broken = false, n = 0; const audit: AuditEntry[] = [], clock = () => now, inventory = new SimulatedInventory(REFS, clock), options = { inventory, now: clock, audit: { append: (e: AuditEntry) => { if (broken) throw new Error('disk'); audit.push(e); } }, ...more };
+  let now = T0, broken = false, n = 0; const audit: AuditEntry[] = [], clock = () => now, inventory = new SimulatedInventory(REFS, clock), options = { inventory, now: clock, audit: { append: (e: AuditEntry) => { if (broken) throw new Error('disk'); audit.push(e); }, last: () => audit.at(-1) ?? null }, ...more };
   const g = new Governor(options); g.install({ ...POLICY, ...over }); now += 7 * HOUR;
   const signal = (o: Partial<Signal> = {}): Signal => ({ ref: `signal-${++n}`, tenant: 'aurora', environment: 'development', kind: 'inventory-stale', resourceRef: 'worker-api', at: now, ageMs: 7 * HOUR, ...o });
   return { g, inventory, audit, options, signal, now: clock, wait: (ms: number) => { now += ms; }, breakAudit: () => { broken = true; }, job: (o?: Partial<Signal>, gov = g) => gov.tick([signal(o)])[0]!.jobId! };
@@ -100,9 +100,11 @@ test('duplicates, cooldown, attempts and budget', async () => {
   const p = setup(), ids = [p.job(), p.job({ resourceRef: 'd1-main' })]; const running = p.g.run(ids[0]!); await assert.rejects(p.g.run(ids[1]!), code('BUSY')); await running;
 });
 
-test('a restart runs nothing twice and accepts no altered state', async () => {
-  const x = setup(); let saved = ''; x.inventory.script({ before: () => { saved = x.g.save(); } }); const id = x.job(), waiting = x.job({ resourceRef: 'd1-main' }); await x.g.run(id);
-  const again = new Governor({ ...x.options, saved }); assert.equal(again.jobs.find((j) => j.id === id)!.state, 'unknown'); await assert.rejects(again.run(id), code('DENIED')); assert.equal((await again.run(waiting)).state, 'done'); assert.equal(again.tick([x.signal({ ref: 'signal-1' })])[0]!.decision, null);
+test('a restart runs nothing twice and accepts no altered or older state', async () => {
+  const x = setup(); let saved = '', entries: AuditEntry[] = []; x.inventory.script({ before: () => { saved = x.g.save(); entries = [...x.audit]; } }); const id = x.job(), waiting = x.job({ resourceRef: 'd1-main' }); await x.g.run(id);
+  assert.throws(() => new Governor({ ...x.options, saved }), code('STATE_OLD'));
+  // The process ended during the read, so the audit ends there too.
+  x.audit.length = 0; x.audit.push(...entries); const again = new Governor({ ...x.options, saved }); assert.equal(again.jobs.find((j) => j.id === id)!.state, 'unknown'); await assert.rejects(again.run(id), code('DENIED')); assert.equal((await again.run(waiting)).state, 'done'); assert.equal(again.tick([x.signal({ ref: 'signal-1' })])[0]!.decision, null);
   assert.equal(again.tick([x.signal()])[0]!.jobId, null); assert.throws(() => new Governor({ ...x.options, saved: saved.replace('"dailyCalls":200', '"dailyCalls":900') }), code('STATE_INVALID'));
   const s = setup({ mode: 'supervised' }), j = s.job(), a = s.g.approve(j, 'person:owner'), after = new Governor({ ...s.options, saved: s.g.save() }); await assert.rejects(after.run(j, a), code('DENIED'));
 });
@@ -118,4 +120,28 @@ test('thirty simulated days: numbers counted again from the audit, and no qualif
   assert.equal(gate(card(short.observed), 'p5-days').state, 'fail'); const c = card(long.observed); assert.deepEqual([gate(c, 'p5-days').state, gate(c, 'p5-low-risk').state, gate(c, 'p5-escalation').state], ['pass', 'pass', 'pass']);
   assert.notEqual(c.decision, 'eligible'); assert.ok(c.gates.every((g) => !g.qualifies)); assert.match(c.blockers.join(), /p5-days needs shadow evidence/); assert.equal(gate(c, 'p5-reviewed').count, 0);
   assert.equal(gate(card(long.observed.slice(0, 99)), 'p5-reviewed').sample, 99); assert.equal(sha256('x').length, 64);
+});
+
+test('nothing is stored when what allowed it has ended during the read', async () => {
+  for (const [mode, over, wait, state, why] of [['restricted', { expiresAt: T0 + 7 * HOUR + 5 * MIN }, 5 * MIN, 'cancelled', 'expired before storing'], ['supervised', {}, 3 * HOUR, 'cancelled', 'expired before storing'], ['restricted', {}, -HOUR, 'failed', 'STOPPED'], ['restricted', {}, 48 * HOUR, 'failed', 'STOPPED']] as const) {
+    const x = setup({ mode, ...over }), id = x.job(); x.inventory.script({ before: () => x.wait(wait) }); const j = await x.g.run(id, mode === 'supervised' ? x.g.approve(id, 'person:owner') : null);
+    assert.deepEqual([j.state, j.why, x.inventory.stored.length], [state, why, 0]); if (state === 'cancelled') assert.equal(x.audit.at(-1)!.what, 'cancelled'); else assert.equal(x.g.stopped!.reason, 'the clock jumped');
+  }
+});
+
+test('an older state brings back neither a stopped governor nor a spent budget; only a person starts anew', async () => {
+  const x = setup({ dailyCalls: 10 }), id = x.job(), before = x.g.save(); await x.g.run(id); assert.throws(() => new Governor({ ...x.options, saved: before }), code('STATE_OLD'));
+  const y = setup(); y.job(); const early = y.g.save(); y.g.stop('person:owner', 'emergency'); assert.throws(() => new Governor({ ...y.options, saved: early }), code('STATE_OLD')); assert.throws(() => new Governor({ ...y.options }), code('DENIED')); assert.throws(() => new Governor({ ...y.options, startedBy: 'the-governor' }), code('DENIED'));
+  const g = new Governor({ ...y.options, startedBy: 'person:owner' }); assert.deepEqual([g.jobs.length, y.audit.at(-1)!.what, y.audit.at(-1)!.previous], [0, 'new-governor', y.audit.at(-2)!.digest]);
+  // Two at once: the one that finds foreign entries stops.
+  const z = setup(), second = new Governor({ ...z.options, startedBy: 'person:owner' }); assert.throws(() => z.g.tick([z.signal()]), code('AUDIT_LOST')); assert.ok(z.g.stopped); assert.equal(second.stopped, null);
+});
+
+test('high impact is escalated every time, and nobody outside changes a job or a limit', async () => {
+  const x = setup(), s = x.signal(); x.g.tick([s]); for (let n = 0; n < 2; n++) assert.equal(x.g.tick([{ ...s, kind: 'dns-drift' }])[0]!.decision!.suggestion, 'escalate'); assert.equal(x.audit.filter((e) => e.detail === 'escalate high-impact').length, 2);
+  const y = setup(), id = y.job(); Object.assign(y.g.jobs[0]!, { expiresAt: y.now() + 99 * HOUR }); y.wait(HOUR); assert.deepEqual([(await y.g.run(id)).why, y.audit.at(-1)!.what], ['expired', 'cancelled']);
+  for (const optIn of [{ person: 'person:stranger', at: T0 }, { person: 'person:owner', at: 'soon' as never }]) assert.throws(() => setup({ optIn }), code('INVALID_POLICY'));
+  for (const queueLimit of [NaN, 0, -1, 1.5]) assert.throws(() => setup({}, { queueLimit }), code('INVALID'));
+  // The count of unauthorized effects can be other than zero.
+  const m = await shadowMonth({ mode: 'supervised', seed: 7, start: T0, days: 3 }), done = m.report.refreshes.done; assert.ok(done > 1); assert.deepEqual([unauthorized(done, m.audit, 'supervised'), unauthorized(done + 1, m.audit, 'supervised'), unauthorized(done, m.audit.filter((e) => e.what !== 'approved'), 'supervised'), unauthorized(done, m.audit, 'observe')], [0, 1, done, done]);
 });

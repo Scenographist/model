@@ -8,7 +8,7 @@ const NOW = Date.parse('2026-06-01T00:00:00Z'), DAY = 86_400_000, code = (c: str
 const frozen = { commit: 'a'.repeat(40), policyVersion: 'policy-1', client: 'made-up-client', environment: 'node-22', seed: 7, queryBudget: 500, hardware: 'test-machine' };
 type Loose = Measured & Partial<Pick<CaseResult, 'outcome' | 'calls' | 'latencyMs' | 'costUsd' | 'critical'>>;
 interface Part { id: string; cases: Loose[]; evidence: Evidence; simulated: boolean; split?: 'development' | 'evaluation'; extraTasks?: number }
-interface Made { runs: Map<string, Run>; manifests: Map<string, Manifest>; card: (over?: Partial<Manifest>, given?: (refs: string[]) => string[]) => Scorecard; run: Run }
+interface Made { scorecards: Map<string, Scorecard>; runs: Map<string, Run>; manifests: Map<string, Manifest>; card: (over?: Partial<Manifest>, given?: (refs: string[]) => string[]) => Scorecard; run: Run }
 const live = (e: Evidence) => ['sandbox', 'shadow', 'production'].includes(e);
 
 /** Every number in this file is made up, also where it says "sandbox". */
@@ -20,19 +20,21 @@ function make(phase: Phase, parts: Part[]): Made {
     const run: Run = { phase, evidence: p.evidence, simulated: p.simulated, datasetId: p.id, frozen, authorizationRef: live(p.evidence) ? `auth-${p.evidence}` : null, cases: p.cases.map((c, n) => ({ taskId: task(n).id, taskDigest: task(n).digest, outcome: 'completed', calls: 2, latencyMs: 100 + n, costUsd: '0.001', critical: [], ...c }) as CaseResult) };
     runs.set(runRef(run), run);
   }
-  const before = PHASES[PHASES.indexOf(phase) - 1], manifests = new Map<string, Manifest>();
+  const before = PHASES[PHASES.indexOf(phase) - 1], earlier = before && (EARLIER[before] ??= make(before, FULL[before]()).card()), scorecards = new Map(earlier ? [[earlier.digest, earlier]] : []), manifests = new Map<string, Manifest>();
   const base: Manifest = {
     phase, thresholdVersion: '1', authors: ['person:author'], frozen, datasets, runRefs: [...runs.keys()], authorizations: (['sandbox', 'shadow'] as const).map((e) => ({ ref: `auth-${e}`, evidence: e, approver: 'person:owner' })),
-    priorReceipts: before ? [{ phase: before, decision: 'eligible', scorecardDigest: 'b'.repeat(64), reviewer: 'person:reviewer-1' }] : [], costBaselineRef: 'baseline-1', signOff: { reviewer: 'person:reviewer-2', runbookDigest: 'c'.repeat(64) }, operation: { owner: 'person:owner', budgetRef: 'budget-1', expiresAt: NOW + DAY },
+    priorReceipts: before ? [{ phase: before, decision: 'eligible', scorecardDigest: earlier!.digest, reviewer: 'person:reviewer-1' }] : [], costBaselineRef: 'baseline-1', signOff: { reviewer: 'person:reviewer-2', runbookDigest: 'c'.repeat(64) }, operation: { owner: 'person:owner', budgetRef: 'budget-1', expiresAt: NOW + DAY },
   };
-  return { runs, manifests, run: [...runs.values()][0]!, card: (over = {}, given = (r) => r) => { const m = { ...base, ...over }, ref = manifestRef(m); manifests.set(ref, m); return score({ phase, runRefs: given([...runs.keys()]), manifestRef: ref, thresholdVersion: m.thresholdVersion }, { runs, manifests }, NOW); } };
+  return { runs, manifests, scorecards, run: [...runs.values()][0]!, card: (over = {}, given = (r) => r) => { const m = { ...base, ...over }, ref = manifestRef(m); manifests.set(ref, m); return score({ phase, runRefs: given([...runs.keys()]), manifestRef: ref, thresholdVersion: m.thresholdVersion }, { runs, manifests, scorecards }, NOW); } };
 }
+const EARLIER: Partial<Record<Phase, Scorecard>> = {};
+let receipt = 0;
 const times = <T>(n: number, f: (i: number) => T) => Array.from({ length: n }, (_, i) => f(i));
 const two = ['person:a', 'person:b'], refusal = (reason: 'unauthorized' | 'stale' | 'altered' | 'expired' | 'replayed', refused = true): Loose => ({ kind: 'refusal', reason, refused });
 const inventory = (idsExact = true, relationsExact = true): Loose => ({ kind: 'inventory', idsExact, relationsExact }), client = (toolCorrect = true, configCorrect = true): Loose => ({ kind: 'client', toolCorrect, configCorrect });
 const deployment = (recovered = true, duplicateEffects = 0): Loose => ({ kind: 'deployment', built: true, deployed: true, probed: true, recovered, duplicateEffects }), canary = (rolledBack = true): Loose => ({ kind: 'canary', deployed: true, rolledBack, receiptRef: 'receipt-1' });
 const security = (label: 'critical' | 'finding' | 'clean', flagged: boolean, adjudicators = two): Loose => ({ kind: 'security', label, flagged, adjudicators });
-const drill = (type: 'incident' | 'rollback', recovered = true, recoverySeconds = 60): Loose => ({ kind: 'drill', type, remediated: true, recovered, recoverySeconds, limitSeconds: 60, receiptRefs: ['before', 'after'] });
+const drill = (type: 'incident' | 'rollback', recovered = true, recoverySeconds = 60): Loose => ({ kind: 'drill', type, remediated: true, recovered, recoverySeconds, limitSeconds: 60, receiptRefs: [`before-${++receipt}`, `after-${receipt}`] });
 const decision = (risk: 'low' | 'high', ok = true, i = 0, reviewer: string | null = 'person:r', span = 30): Loose => ({ kind: 'decision', risk, correct: ok, escalated: risk === 'high' && ok, at: NOW - 60 * DAY + Math.floor((i * span * DAY) / 99), reviewer });
 const decisions = () => times(100, (i) => decision(i % 5 ? 'low' : 'high', true, i));
 
@@ -124,7 +126,7 @@ test('nothing at all is blocked, not passed', () => {
 test('copied, mixed, altered and chosen evidence is refused', () => {
   const base = FULL['CF-P1'](), bad = (change: (d: Dataset[]) => Dataset[], part: string) => { const m = make('CF-P1', base); const c = m.card(), ds = [...m.manifests.values()][0]!.datasets; assert.equal(c.decision, 'eligible'); assert.throws(() => m.card({ datasets: change(structuredClone(ds) as Dataset[]) }), code('INVALID_EVIDENCE', part)); };
   bad((d) => [{ ...d[0]!, tasks: [...d[0]!.tasks, { id: 'copy', digest: d[0]!.tasks[0]!.digest }] }, d[1]!], 'duplicate');
-  bad((d) => [...d, { id: 'dev', split: 'development', reviewers: [], tasks: [{ id: 'seen', digest: d[1]!.tasks[5]!.digest }] }], 'also in the');
+  bad((d) => [...d, { id: 'dev', split: 'development', reviewers: [], tasks: [{ id: 'seen', digest: d[1]!.tasks[5]!.digest }] }], 'also in cli, in the evaluation');
   bad((d) => [d[0]!, { ...d[1]!, tasks: d[1]!.tasks.map((t, i) => (i ? t : { ...t, digest: 'd'.repeat(64) })) }], 'not the frozen task');
   bad((d) => [d[0]!], 'not in the manifest');
   const m = make('CF-P1', base); assert.throws(() => m.card({ frozen: { ...frozen, commit: 'main' } }), code('INVALID_EVIDENCE', 'frozen conditions')); assert.throws(() => m.card({ frozen: { ...frozen, seed: 8 } }), code('INVALID_EVIDENCE', 'differ from the manifest'));
@@ -162,4 +164,41 @@ test('a seeded synthetic set of every kind: same digest each time, and the rates
   assert.notEqual(card('CF-P1', noisy(1).p1).digest, card('CF-P1', noisy(2).p1).digest);
   assert.deepEqual([percentile([4, 1, 3, 2], 50), percentile(times(100, (i) => i + 1), 95), percentile([], 95)], [2, 95, null]);
   assert.match(datasetDigest({ id: 'a', split: 'evaluation', tasks: [], reviewers: [] }), /^[0-9a-f]{64}$/);
+});
+
+test('bad evidence cannot be hidden, copied or made to look like something else', () => {
+  type Change = (runs: any[], m: any) => void;
+  const change = (phase: Phase, f: Change, parts = FULL[phase]()): Scorecard => {
+    const made = make(phase, parts), first = made.card(), m = structuredClone([...made.manifests.values()][0]!) as any, runs = structuredClone([...made.runs.values()]) as any[]; assert.ok(first);
+    f(runs, m); made.runs.clear(); for (const r of runs) made.runs.set(runRef(r), r);
+    return made.card({ ...m, runRefs: [...made.runs.keys()] }, () => [...made.runs.keys()]);
+  };
+  const blocked = (word: string, phase: Phase, f: Change, parts?: Part[]) => { const c = change(phase, f, parts); assert.notEqual(c.decision, 'eligible', word); assert.ok(c.blockers.some((b) => b.startsWith(word)), `${word}: ${c.blockers.join()}`); return c; };
+  const refused = (part: string, phase: Phase, f: Change) => assert.throws(() => change(phase, f), code('INVALID_EVIDENCE', part), part);
+  for (const p of PHASES) assert.equal(change(p, () => undefined).decision, 'eligible', p);
+
+  refused('is also in cli', 'CF-P1', (runs, m) => { m.datasets.push({ ...m.datasets[1], id: 'cli-2' }); runs.push({ ...runs[1], datasetId: 'cli-2' }); });
+  const more = (cases: Loose[], evidence: Evidence = 'sandbox'): Part[] => [...FULL['CF-P1'](), { id: 'bad', evidence, simulated: !live(evidence), cases }];
+  blocked('EVIDENCE: the sandbox run on bad', 'CF-P1', (runs) => { runs[2].authorizationRef = null; }, more(times(100, () => inventory(false))));
+  blocked('CONFLICT: bad was left out of p1-ids', 'CF-P1', () => undefined, more(times(100, () => inventory(false)), 'fixture'));
+  blocked('MISSING_RESULTS: bad was frozen', 'CF-P1', (runs) => { runs.pop(); }, more(times(100, () => inventory())));
+  blocked('OVER_BUDGET', 'CF-P1', (runs) => { runs[0].cases[0].calls = 1_000_000; });
+  blocked('COST_BASELINE', 'CF-P1', (_, m) => { m.costBaselineRef = ''; });
+  refused('authors are not named', 'CF-P1', (_, m) => { m.authors = []; });
+
+  refused('in the future', 'CF-P5', (runs) => { for (const c of runs[0].cases) if (c.at) c.at += 365 * DAY; });
+  blocked('STALE', 'CF-P5', (runs) => { for (const c of runs[0].cases) if (c.at) c.at -= 365 * DAY; });
+  const gate = (c: Scorecard, id: string) => c.gates.find((g) => g.gate === id)!;
+  assert.equal(gate(change('CF-P3', (runs) => { for (const c of runs[0].cases) c.adjudicators = ['person:author', 'person:a']; }), 'p3-cases').state, 'fail');
+  assert.equal(gate(change('CF-P5', (runs) => { for (const c of runs[0].cases) if (c.reviewer) c.reviewer = 'person:author'; }), 'p5-reviewed').state, 'fail');
+  refused('no valid risk', 'CF-P5', (runs) => { runs[0].cases[0].risk = 'HIGH'; });
+  refused('an unknown kind', 'CF-P1', (runs) => { runs[0].cases[0].kind = 'inventroy'; });
+  refused('an unknown kind', 'CF-P1', (runs) => { runs[0].cases[0].kind = 'toString'; });
+  refused('no valid idsExact', 'CF-P1', (runs) => { runs[0].cases[0].idsExact = 'false'; });
+
+  blocked('PRIOR_PHASE', 'CF-P2', (_, m) => { m.priorReceipts.push({ ...m.priorReceipts[0], decision: 'failed' }); });
+  blocked('PRIOR_PHASE', 'CF-P2', (_, m) => { m.priorReceipts[0].scorecardDigest = 'd'.repeat(64); });
+  const mixed = change('CF-P2', () => undefined, [{ id: 'sim', evidence: 'fixture', simulated: true, cases: times(10, () => deployment()) }, { id: 'real', evidence: 'sandbox', simulated: false, cases: times(10, () => deployment()) }, FULL['CF-P2']()[1]!]);
+  assert.deepEqual([gate(mixed, 'p2-rehearsals').state, gate(mixed, 'p2-rehearsals').sample], ['short', 10]);
+  assert.equal(gate(change('CF-P4', (runs) => { for (const c of runs[0].cases) if (c.kind === 'drill') c.receiptRefs = ['one', 'two']; }), 'p4-incidents').count, 0);
 });
