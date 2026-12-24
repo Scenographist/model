@@ -21,6 +21,7 @@ A refusal at any step makes no provider call.
 | Installation | The project profile | Attest grants or open sessions |
 | Operator | The grant manifest | Change what is assigned, or open sessions |
 | Session issuer | Session assertions | Change assignments or grants |
+| Approver | Single approvals, checked by #83 | Do anything here |
 
 The role is part of the signed bytes, and one key cannot hold two roles. A session with the role `approver` must belong to a `person:`. Policy decisions and approvals belong to #83.
 
@@ -30,7 +31,7 @@ The role is part of the signed bytes, and one key cannot hold two roles. A sessi
 |---|---|
 | `read` | Class R. The only required slot. |
 | `sensitive-read` | Class S |
-| `development` | Class D writes in development |
+| `development` | Writes in development, class D or H |
 | `production` | Class H writes in preview and production |
 | `destructive` | Class X |
 

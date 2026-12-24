@@ -145,6 +145,7 @@ test('a revoked credential stays revoked after a restart, and a later rotation f
 test('subjects and profiles stay revoked across a restart', () => {
   const t = new SyntheticTenant('alpha');
   t.authority.revokeSubject('agent:synthetic-builder');
+  assert.deepEqual([t.authority.isRevoked('agent:synthetic-builder'), t.authority.isRevoked('person:reviewer')], [true, false]);
   refuses('SUBJECT_REVOKED', () => t.session());
   assert.equal(t.session({ subject: 'agent:other' }).subject, 'agent:other');
   t.start();

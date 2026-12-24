@@ -364,6 +364,12 @@ export class ProfileAuthority {
     return { epoch: this.#epoch, profileVersion: this.#profile.version };
   }
 
+  /** For identities that never open a session here, such as an approver. */
+  isRevoked(subject: string): boolean {
+    this.#ready();
+    return this.#state.subjects.includes(subject);
+  }
+
   /** For records that outlive a session, such as an approval: is the epoch they were made in still the current one? */
   isCurrentEpoch(epoch: string): boolean {
     this.#ready();

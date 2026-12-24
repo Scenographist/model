@@ -3,8 +3,8 @@ import { canonicalJson } from '../../../core/json-schema.ts';
 import { exactFields } from './contract.ts';
 import { IdentityRefusal } from './refusals.ts';
 
-/** Three separate authorities. A key speaks for exactly one of them. */
-export type KeyRole = 'installation' | 'operator' | 'session';
+/** Four separate authorities. A key speaks for exactly one of them. */
+export type KeyRole = 'installation' | 'operator' | 'session' | 'approver';
 export interface TrustedKey { readonly keyId: string; readonly role: KeyRole; readonly issuer: string; readonly publicKey: KeyObject }
 export interface SignedDocument { readonly keyId: string; readonly body: unknown; readonly signature: string }
 
