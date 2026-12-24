@@ -98,7 +98,7 @@ function load(source: SourceEntry, manifest: Manifest, inputs: Inputs): { record
   const stop = (state: SourceState, code: string | null = null) =>
     ({ record: { ...entry, state, code, contentSha256: null, header: [], rows: 0 }, table: null });
   if (!allowed(inputs.policy, { principal: inputs.principal, project: manifest.project, classification: source.classification,
-    purpose: "reconciliation", operation: "parse", origin: source.ownerClass, now: inputs.now })) return stop("refused-by-policy");
+    purpose: "reconciliation", operation: "parse", origin: source.ownerClass, subject: source.sha256, now: inputs.now })) return stop("refused-by-policy");
   try {
     const bytes = inputs.read(source.path);
     if (bytes === null) return stop("source-missing");

@@ -254,3 +254,11 @@ test("a damaged, missing or misplaced cache is refused", (t) => {
   assert.throws(() => c.open().save([repair()], 2), { code: "cache-invalid" });
   assert.throws(() => new MemoryCacheFile(join(c.root, "cache"), join(c.root, "cache", "mark.json")), { code: "checkpoint-inside-cache" });
 });
+
+test("policy is asked about each record, and one refusal hides only that record", () => {
+  const one = repair(), two = repair({ summary: "Another way to repair it.", patch: { digest: hex("patch-9"), author: "agent-one" }, admissionId: "adm-9" }), asked: string[] = [];
+  const reader = new MemoryReader({ authority: new FakeAuthority([one, two]), now: () => 0, holdout: new Set(), policy: { decide: (r) => { asked.push(r.subject); return { allow: r.subject !== recordId(two).slice(2), reason: "test" }; } } }, [one, two]);
+  const found = reader.recall(ask());
+  assert.deepEqual(found.status === "found" && found.candidates.map((c) => c.id), [recordId(one)]);
+  assert.deepEqual([...new Set(asked)].sort(), [one, two].map((r) => recordId(r).slice(2)).sort());
+});

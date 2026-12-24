@@ -94,7 +94,7 @@ export class RetrievalEngine {
   #mayUse(chunk: Chunk, query: Query, epoch: number): boolean {
     const now = this.#o.now();
     return chunk.project === query.project && (chunk.commit === null || chunk.commit === query.commit) && intact(chunk) &&
-      allowed(this.#o.policy, { principal: query.principal, project: query.project, classification: chunk.classification, purpose: query.purpose, operation: "retrieve", origin: chunk.kind, now }) &&
+      allowed(this.#o.policy, { principal: query.principal, project: query.project, classification: chunk.classification, purpose: query.purpose, operation: "retrieve", origin: chunk.kind, subject: subjectOf(chunk), now }) &&
       admitted(this.#o.admission, { subjectDigest: subjectOf(chunk), project: query.project, purpose: query.purpose, now }, epoch);
   }
 

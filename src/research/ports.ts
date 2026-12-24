@@ -22,6 +22,11 @@ export interface PolicyRequest {
   purpose: Purpose | "reconciliation";
   operation: Operation;
   origin: string;
+  /**
+   * SHA-256 of what is asked about. A policy that keeps its own record of an asset
+   * goes by this, and not by the class and origin above, which the caller wrote.
+   */
+  subject: string;
   now: number;
 }
 export interface PolicyDecision { allow: boolean; reason: string }

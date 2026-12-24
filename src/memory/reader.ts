@@ -104,6 +104,8 @@ export class MemoryReader {
   #current(s: AuthoritySnapshot, query: MemoryQuery): Set<string> {
     const now = this.#o.now(), state = new Map<string, boolean | "open">();
     const own = (id: string, r: MemoryRecord): boolean => {
+      // Asked for each record, by its own digest: a permission for one is not a permission for the next.
+      if (!allowed(this.#o.policy, { principal: query.principal, project: r.project, classification: ["internal"], purpose: query.purpose, operation: "retrieve", origin: "memory", subject: id.slice(2), now })) return false;
       const a = r.admissionId !== null && Object.hasOwn(s.admissions, r.admissionId) ? s.admissions[r.admissionId] : undefined;
       return a !== undefined && a.state === "approved" && a.subject === id && a.project === r.project && a.testedSha === r.testedSha &&
         a.reviewer === r.review?.by && s.reviewers.includes(a.reviewer) && now < a.expiresAt && a.rights[query.purpose] === "granted" &&
@@ -127,7 +129,7 @@ export class MemoryReader {
   recall(query: MemoryQuery): Recall {
     if ((query.purpose as Purpose) === "training" || (query.fingerprint === undefined && query.component === undefined)) return NOTHING;
     const s = this.#authority();
-    if (!s || !allowed(this.#o.policy, { principal: query.principal, project: query.project, classification: ["internal"], purpose: query.purpose, operation: "retrieve", origin: "memory", now: this.#o.now() })) return NOTHING;
+    if (!s) return NOTHING;
     const current = this.#current(s, query);
     const usable = [...current].map((id) => [id, this.#records.get(id) as MemoryRecord] as const);
     // A replacement counts only while it is itself usable. If it falls, the older record must still stand on its own.

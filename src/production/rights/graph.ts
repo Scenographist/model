@@ -250,7 +250,7 @@ export class RightsGraph {
     if (!asset || asset.project !== ask.project) return no('not-visible');
     const purpose = ask.use.action === 'train' ? 'training' : ask.use.action === 'evaluate' ? 'evaluation' : 'retrieval';
     const visible = ask.use.action === 'train' ? 'retrieval' : purpose;
-    if (!allowed(this.#o.policy, { principal: ask.principal, project: asset.project, classification: asset.classification, purpose: visible, operation: OPERATION[ask.use.action], origin: asset.origin, now })) return no('not-visible');
+    if (!allowed(this.#o.policy, { principal: ask.principal, project: asset.project, classification: asset.classification, purpose: visible, operation: OPERATION[ask.use.action], origin: asset.origin, subject: asset.digest, now })) return no('not-visible');
 
     const findings: Finding[] = [...this.#permission(asset, ask.use, now)];
     const permission = findings.length ? 'denied' : 'permitted';

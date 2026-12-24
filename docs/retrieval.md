@@ -44,6 +44,12 @@ The test prints the figures by domain and by kind.
 node bin/run-tests.mjs tests/retrieval/retrieval.test.ts
 ```
 
+## Policy and admission
+
+`src/research/authority.ts` connects the ports to the policy engine (#5) and admission reader (#6). It passes the digest of what is asked about, never the class the caller gave it. Neither is on `main` yet, so the test against the real engine is skipped until then.
+
+`admission/v1` has no kind for a research claim. With the real reader, every claim is refused. That stays so until the product adds one.
+
 ## Limits
 
 - Response time isn't equalised. Every chunk is checked on every query, so time grows with the whole corpus, denied chunks included. Don't expose timing to callers who may not know the corpus size.
