@@ -38,6 +38,14 @@ The simulator knows only its own credentials. So the identity composition asks t
 
 `known-failures.json` lists what the suite found and who was told. `only` names the composition in which it happens. A failure that is not listed breaks the test, and so does an entry that no longer happens.
 
+## State changes
+
+`expectations.writes.json` says what each of the eight changes of #97 must send, and what the provider must have afterwards. `writes.ts` runs the real planner (#89) and the real adapter (#97) on the simulator, with 21 checks:
+exact request and end state; one effect when asked again or twice at once; no approval, or one by a model, by the one who asks, for something else, or expired; a state that changed since the plan; 403, 429, 502, no permission, no credential; no answer before or after the effect, an unreadable answer, a late view; a production target; and dead letters in a circle.
+Whatever came back the first time, the same plan never writes again. An unknown end is reported as unknown.
+
+Approvals and the ledger are the planner's own stand-ins here, not #83 and #84. That is why these variants still count as blocked in the table of reading tools.
+
 ## Receipts
 
 `receipts/` has one file for each time all open branches were merged and tested together: every commit, the resulting tree, test totals, the cause of each failure and the conformance digests. A receipt says what was seen then. It is never edited to match a later state, except to say that a cause was fixed.
@@ -78,6 +86,7 @@ Blocked is not passed. In run 6 those are 36 for each profile: the planner's 12 
 | Run 5 | Stand-in: 4696 tested, 84 failed, 204 blocked. Identity: 4684 tested, 96 failed, 204 blocked |
 | Run 6, 25 branches (policy da1a4f2, audit 10c70e6, controls 99eb494, graph 69ecc32 and 21 more) | Stand-in and identity: 4792 tested each, 0 failed, 216 blocked, 3134 not applicable |
 | The same with one defect, for 29 defects | The suite fails each time, on the check named in the test |
+| State changes, 161 cases with the code of run 6 | 161 passed, and 13 planted defects were each found. The first run showed that the simulator ignored the storage class of a new bucket (#74, fixed) |
 
 A success: `worker.inspect/settings` sends one call and shows five bindings as handles, without the text binding.
 A refusal: the same request with borealis's handle is denied like an unknown handle, with no call.
@@ -99,7 +108,7 @@ Pass `profiles: ['aurora-production']` and `checks: ['pagination']`. The detail 
 - The reference broker in the tests exists to test this suite. It is not the connector.
 - `errors.json` allows two codes where #62 leaves room for two readings. Tighten it when #82 has decided.
 - Rows about versions, builds, deployments and routes name no project, so no adapter could notice another project's row in them. `provider-mixup` is skipped there, with that reason.
-- The identity composition covers reads. The engine's plans, reservations and readbacks need a write that a composed broker offers.
+- The identity composition covers reads. The state changes run with stand-ins for approvals and ledger. Releases (#96), edge changes (#98) and the planner's own tools (#89) are not covered here.
 - Optional services are only checked while disabled. The simulator has none of them.
 - Not covered: planners' content, and a real process boundary.
 - Ownership of the expectations is with one session so far. They need an independent review.
