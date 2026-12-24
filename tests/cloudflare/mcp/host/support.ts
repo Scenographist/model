@@ -14,7 +14,7 @@ import { JobJournal } from '../../../../src/cloudflare/mcp/jobs/journal.ts';
 import { JobManager } from '../../../../src/cloudflare/mcp/jobs/manager.ts';
 import type { BrokerPort, Result } from '../../../../src/cloudflare/mcp/server/contract.ts';
 import { Gateway } from '../../../../src/cloudflare/mcp/server/gateway.ts';
-import { auditedReads, enginePolicy, HostSessions, ledgerAudit } from '../../../../src/cloudflare/mcp/server/host.ts';
+import { auditedReads, enginePolicy, HostSessions, ledgerAudit, profileBudget } from '../../../../src/cloudflare/mcp/server/host.ts';
 import { compileRegistry, fromCatalog } from '../../../../src/cloudflare/mcp/server/registry.ts';
 import incident from '../../../../src/cloudflare/signals/incident-evidence/catalog.ts';
 import usage from '../../../../src/cloudflare/signals/usage/catalog.ts';
@@ -49,7 +49,7 @@ export async function hostWorld({ after, audit = after?.auditStore ?? new Memory
   ledger = await Ledger.open({ store: audit, project: profile.project, environment: profile.environment, clock, ids: seededIds(name) });
   const plan = (_: RealSession, ref: string) => p.plans.get(ref) ?? null, newId = (): string => digestJson([name, ids++]).slice(0, 32);
   const audited = new AuditedPolicy({ engine: p.engine, ledger, authority, clock, plan }), sessions = new HostSessions(authority, clock);
-  const policy = enginePolicy({ engine: p.engine, authority, catalog, sessions, plan, knows: (_, ref) => knows(ref) }), record = ledgerAudit(ledger, () => authority.challenge().policyRevision);
+  const policy = enginePolicy({ engine: p.engine, authority, catalog, sessions, plan, knows: (s, ref) => knows(ref) || manager.knows(s, ref) }), budget = profileBudget({ authority, sessions, clock }), record = ledgerAudit(ledger, () => authority.challenge().policyRevision);
   const effect = async (c: DispatchContext): Promise<EffectResult<unknown>> => {
     if (answer === 'refused') throw new ProviderRefused();
     if (answer === 'lost-before') throw new Error('connection reset');
@@ -60,7 +60,7 @@ export async function hostWorld({ after, audit = after?.auditStore ?? new Memory
     return { value: { done: true } };
   };
   const adapter = auditedEffects({ audited, ledger, engine: p.engine, authority, sessions, reader: () => reader, wholeLedger, effect });
-  const manager = new JobManager({ clock, policy, holds: sessions.holds, audit: record, ledger: await JobJournal.open({ store: queue, project: profile.project, environment: profile.environment }), adapter, targets: authorityTargets(authority, sessions), newId });
+  const manager: JobManager = new JobManager({ clock, policy, holds: sessions.holds, audit: record, ledger: await JobJournal.open({ store: queue, project: profile.project, environment: profile.environment }), adapter, targets: authorityTargets(authority, sessions), newId });
   const reads: string[] = [];
   /** Replace it to put another adapter behind the server. */
   const back: { read: BrokerPort } = { read: { async call(e): Promise<Result> { reads.push(e.tool); return { v: 1, requestId: String(e.input['requestId']), status: 'ok', data: { ref: 'ref_example-target00000' }, evidenceRefs: [], observedAt: new Date(clock.now()).toISOString(), warnings: [], auditId: 'ref_adapter-record-0000' }; } } };
@@ -69,7 +69,7 @@ export async function hostWorld({ after, audit = after?.auditStore ?? new Memory
   const registry = compileRegistry(fromCatalog(catalog, 'production'));
   /** One connection of one agent, as the launcher would make it. */
   const connect = (real: RealSession) => {
-    const { session, port } = sessions.open(real), gateway = new Gateway({ registry, session: port, policy, broker, audit: record, clock, effects: manager, newId });
+    const { session, port } = sessions.open(real), gateway = new Gateway({ registry, session: port, policy, broker, audit: record, clock, effects: manager, budget, newId });
     let n = 0;
     return { real, session, gateway, target: (alias: string) => p.target(real, alias), project: () => authority.resolve(real, { kind: 'project', alias: profile.project }).ref, call: async (tool: string, input: object, id = `${name} ${gatewayCount} ${n++}`): Promise<Result> => (await gateway.invoke(tool.replace('.', '_'), { v: 1, requestId: uuid(id), ...input })).result };
   };

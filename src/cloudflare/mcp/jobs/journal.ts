@@ -12,7 +12,7 @@ import type { JobRecord, LedgerPort, OpenRecord, Reserved } from './contract.ts'
 
 const NAME = text('^[a-z][A-Za-z0-9.-]*$', 64), TIME = int(0, 9_007_199_254_740_991), ENDS = ['done', 'failed', 'unknown', 'cancelled-before-send'] as const;
 const RECORD = object({
-  jobRef: REF, owner: DIGEST, project: NAME, environment: oneOf('development', 'preview', 'production'), key: DIGEST, resource: text('^[A-Za-z0-9_-]+(/[a-z0-9-]+)?$', 160), planRef: { oneOf: [REF, { type: 'null' }] }, submitAuditId: REF, createdAt: TIME,
+  jobRef: REF, owner: DIGEST, project: NAME, environment: oneOf('development', 'preview', 'production'), key: DIGEST, requestDigest: DIGEST, resource: text('^[A-Za-z0-9_-]+(/[a-z0-9-]+)?$', 160), planRef: { oneOf: [REF, { type: 'null' }] }, submitAuditId: REF, createdAt: TIME,
   action: object({ tool: NAME, variant: NAME, risk: oneOf(...RISKS), target: REF, refs: list(REF, 100), inputDigest: DIGEST }),
 });
 const link = { seq: TIME, previous: DIGEST, digest: DIGEST };
@@ -24,7 +24,7 @@ export const LINE: Schema = { oneOf: [
 ] };
 type End = (typeof ENDS)[number];
 type Change = { readonly event: 'queued'; readonly record: JobRecord } | { readonly event: 'started'; readonly jobRef: string; readonly dispatchAuditId: string } | { readonly event: 'settled'; readonly jobRef: string; readonly state: End; readonly reason: string };
-interface Row { readonly record: JobRecord; started: string | null; state: End | 'open' }
+interface Row { readonly record: JobRecord; started: string | null; state: End | 'open'; receipt: string | null }
 const damaged = (): Refusal => new Refusal('JOURNAL_DAMAGED', 'the journal of the jobs does not verify'), stopped = (): Refusal => new Refusal('JOURNAL_UNAVAILABLE', 'the journal of the jobs cannot be written');
 
 export class JobJournal implements LedgerPort {
@@ -40,21 +40,24 @@ export class JobJournal implements LedgerPort {
   private constructor(store: JournalStore, first: string) { this.#store = store; this.#last = first; }
 
   /** Reads and verifies everything. A journal of another project is refused. */
-  static async open({ store, project, environment }: { readonly store: JournalStore; readonly project: string; readonly environment: string }): Promise<JobJournal> {
+  static async open({ store, project, environment, expect }: { readonly store: JournalStore; readonly project: string; readonly environment: string; /** A head known from elsewhere, as in #84. */ readonly expect?: { readonly seq: number; readonly digest: string } }): Promise<JobJournal> {
     const first = firstLink(project, environment), found = await store.load();
     if (!found) await store.create({ schema: JOURNAL_SCHEMA, project, environment, start: { seq: 0, previous: first }, retired: 0 });
     else if (found.header.project !== project || found.header.environment !== environment) throw new Refusal('JOURNAL_FOREIGN', 'the journal belongs to another project or environment');
-    else if (found.header.start.seq !== 0 || found.header.start.previous !== first) throw damaged();
+    else if (found.header.start.seq !== 0 || found.header.start.previous !== first || found.header.retired !== 0) throw damaged();
     const journal = new JobJournal(store, first);
+    let seen = !expect || (expect.seq === -1 && expect.digest === first);
     for (const text of found?.lines ?? []) {
       let line: unknown;
       try { line = JSON.parse(text); } catch { throw damaged(); }
-      if (!validate(LINE, line).valid) throw damaged();
+      if (!validate(LINE, line).valid || canonicalJson(line) !== text) throw damaged();
       const { digest, ...body } = line as JsonObject & { digest: string }, change = body as unknown as Change & { seq: number; previous: string };
       if (digestJson(body) !== digest || change.seq !== journal.#seq || change.previous !== journal.#last || !journal.#possible(change)) throw damaged();
       if (change.event === 'queued' && (change.record.project !== project || change.record.environment !== environment)) throw damaged();
       journal.#apply(change, digest);
+      if (expect?.seq === change.seq && expect.digest === digest) seen = true;
     }
+    if (!seen) throw new Refusal('JOURNAL_TRUNCATED', 'the journal of the jobs misses a line that is known from elsewhere');
     return journal;
   }
 
@@ -67,8 +70,16 @@ export class JobJournal implements LedgerPort {
     });
   }
   async start(jobRef: string, dispatchAuditId: string): Promise<void> { await this.#one(() => this.#append({ event: 'started', jobRef, dispatchAuditId })); }
-  /** The receipt is the line itself. */
-  settle(jobRef: string, state: End, reason: string): Promise<string> { return this.#one(async () => `ref_${await this.#append({ event: 'settled', jobRef, state, reason })}`); }
+  /** The receipt is the line itself. The same end twice is one line. */
+  settle(jobRef: string, state: End, reason: string): Promise<string> {
+    return this.#one(async () => {
+      const r = this.#rows.get(jobRef);
+      if (r?.state === state && r.receipt) return r.receipt;
+      return `ref_${await this.#append({ event: 'settled', jobRef, state, reason })}`;
+    });
+  }
+  /** The last line. Keep it elsewhere: with it, a cut or older journal can be noticed. */
+  get head(): { readonly seq: number; readonly digest: string } { return { seq: this.#seq - 1, digest: this.#last }; }
   open(): OpenRecord[] { return [...this.#rows.values()].filter((r) => r.state === 'open' || r.state === 'unknown').map((r) => ({ ...r.record, dispatchAuditId: r.started })); }
 
   #holder(planRef: string | null): Row | undefined { return planRef === null ? undefined : this.#plans.get(planRef); }
@@ -81,12 +92,12 @@ export class JobJournal implements LedgerPort {
   }
   #apply(c: Change, digest: string): void {
     if (c.event === 'queued') {
-      const row: Row = { record: c.record, started: null, state: 'open' };
+      const row: Row = { record: c.record, started: null, state: 'open', receipt: null };
       this.#rows.set(c.record.jobRef, row); this.#keys.set(c.record.key, row);
       if (c.record.planRef !== null) this.#plans.set(c.record.planRef, row);
     } else {
       const row = this.#rows.get(c.jobRef)!;
-      if (c.event === 'started') row.started = c.dispatchAuditId; else row.state = c.state;
+      if (c.event === 'started') row.started = c.dispatchAuditId; else { row.state = c.state; row.receipt = `ref_${digest}`; }
       if (row.state === 'cancelled-before-send' && row.record.planRef !== null) this.#plans.delete(row.record.planRef);
     }
     this.#seq++; this.#last = digest;

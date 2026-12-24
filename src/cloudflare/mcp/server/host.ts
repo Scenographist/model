@@ -10,7 +10,7 @@ import { type Catalog, operationId } from '../../architecture/catalog/index.ts';
 import type { AuditedPolicy, Ledger } from '../../identity/audit/index.ts';
 import { type DenialCode, DENIALS, type PolicyEngine } from '../../identity/policy/index.ts';
 import type { ProfileAuthority, TrustedSession as RealSession } from '../../identity/profile/index.ts';
-import { hasEffect, STATUS_OF, type AuditPort, type BrokerPort, type Decision, type Envelope, type ErrorCode, type PolicyPort, type Result, type SessionPort, type TrustedSession } from './contract.ts';
+import { hasEffect, STATUS_OF, type AuditPort, type BrokerPort, type BudgetPort, type Decision, type Envelope, type ErrorCode, type PolicyPort, type Result, type SessionPort, type TrustedSession } from './contract.ts';
 import { UNRECORDED } from './gateway.ts';
 
 /** Keeps the session of #75 in here and hands out the smaller one of #72 in its place. */
@@ -48,7 +48,7 @@ export interface EnginePolicy {
   readonly sessions: HostSessions;
   /** The plan store that the engine uses too. */
   readonly plan: (session: RealSession, ref: string) => unknown;
-  /** Whether a handle that is neither a plan nor a resource, such as a release, was given to this session. */
+  /** Whether a handle that is neither a plan nor a resource, such as a job or a release, was given to this session. */
   readonly knows?: (session: TrustedSession, ref: string) => boolean;
 }
 const deny = (reason: string): Decision => ({ effect: 'deny', reason });
@@ -60,12 +60,16 @@ export function enginePolicy({ engine, authority, catalog, sessions, plan, knows
   const isResource = (s: RealSession, ref: string): boolean => { try { authority.open(s, ref); return true; } catch (e) { if (e instanceof Refusal) return false; throw e; } };
   return {
     epoch: (s) => authority.assertSession(live(s)).epoch,
-    offers: (s, tool) => { const real = sessions.real(s); return real !== null && engine.discover(real).some((id) => id.startsWith(`${tool}/`)); },
+    offers: (s, tool, variant) => { const real = sessions.real(s); return real !== null && engine.discover(real).some((id) => (variant === undefined ? id.startsWith(`${tool}/`) : id === `${tool}/${variant}`)); },
     authorize(s, action) {
       const real = sessions.real(s), id = `${action.tool}/${action.variant}`, o = spec.get(id);
       if (!real) return deny('SESSION_NOT_LIVE');
-      // A job is no resource of the profile. The job manager checks the owner, and asks again about the resource behind it.
-      if (o?.provider.kind === 'journal') return engine.discover(real).includes(id) ? { effect: 'allow', reason: 'job' } : deny('OPERATION_DISABLED');
+      // A job is no resource of the profile, so `knows` answers for it. The job manager asks again about the resource
+      // behind it, and lets nobody stop a change who may not make it.
+      if (o?.provider.kind === 'journal') {
+        if (!engine.discover(real).includes(id)) return deny('OPERATION_DISABLED');
+        return [action.target, ...action.refs].every((ref) => isResource(real, ref) || knows?.(s, ref) === true) ? { effect: 'allow', reason: 'job' } : deny('TARGET_NOT_AVAILABLE');
+      }
       let planRef: string | undefined;
       for (const ref of action.refs) {
         if (hasEffect(action.risk) && planRef === undefined && isPlan(real, ref)) planRef = ref;
@@ -75,6 +79,35 @@ export function enginePolicy({ engine, authority, catalog, sessions, plan, knows
       const before = planRef === undefined ? null : (plan(real, planRef) as { beforeDigest?: string }).beforeDigest ?? null;
       const d = engine.authorize(real, { operation: id, target: action.target, ...(planRef === undefined ? {} : { planRef }) }, before);
       return d.outcome === 'deny' ? deny(d.code) : d.outcome === 'needsGrant' ? { effect: 'needs-approval', reason: 'APPROVAL_REQUIRED' } : { effect: 'allow', reason: d.outcome };
+    },
+  };
+}
+
+const MINUTE = 60_000;
+/** The budgets of the profile (#75), counted over all connections of the project. */
+export function profileBudget({ authority, sessions, clock }: { readonly authority: ProfileAuthority; readonly sessions: HostSessions; readonly clock: Clock }): BudgetPort {
+  const used = new Map<string, { calls: number[]; places: number }>();
+  const of = (s: TrustedSession) => {
+    const real = sessions.real(s);
+    if (!real) throw new Refusal('SESSION_NOT_LIVE', 'the session has ended');
+    const key = `${real.project}/${real.environment}`, own = used.get(key) ?? { calls: [], places: 0 };
+    used.set(key, own);
+    return { own, budgets: authority.profile(real).budgets };
+  };
+  return {
+    take(s) {
+      const { own, budgets } = of(s), now = clock.now();
+      own.calls = own.calls.filter((t) => t > now - MINUTE);
+      if (own.calls.length >= budgets.callsPerMinute) return (own.calls[0] ?? now) + MINUTE - now;
+      own.calls.push(now);
+      return null;
+    },
+    hold(s) {
+      const { own, budgets } = of(s);
+      if (own.places >= budgets.concurrentCalls) return null;
+      own.places++;
+      let held = true;
+      return () => { if (held) { held = false; own.places--; } };
     },
   };
 }

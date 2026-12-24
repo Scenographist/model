@@ -15,7 +15,7 @@ import { OWN } from './support.ts';
 
 const ref = (n: string): string => `ref_${digestJson(n).slice(0, 32)}`;
 const record = (n: number, o: Partial<JobRecord> = {}): JobRecord => ({
-  jobRef: ref(`job ${n}`), owner: digestJson('owner'), project: 'alpha-stage', environment: 'production', key: digestJson(`key ${n}`), resource: 'worker/api', planRef: ref(`plan ${n}`), submitAuditId: ref('audit'), createdAt: 1,
+  jobRef: ref(`job ${n}`), owner: digestJson('owner'), project: 'alpha-stage', environment: 'production', key: digestJson(`key ${n}`), requestDigest: digestJson(n), resource: 'worker/api', planRef: ref(`plan ${n}`), submitAuditId: ref('audit'), createdAt: 1,
   action: { tool: 'preview.release', variant: 'traffic', risk: 'H', target: ref('target'), refs: [ref(`plan ${n}`)], inputDigest: digestJson('input') }, ...o,
 });
 const open = (store: MemoryJournal, project = 'alpha-stage'): Promise<JobJournal> => JobJournal.open({ store, project, environment: 'production' });
@@ -71,7 +71,16 @@ test('a changed, missing, moved or foreign line is noticed', async () => {
     store.lines = chained(bodies);
     await assert.rejects(open(store), code('JOURNAL_DAMAGED'));
   }
+  // Valid for a careless reader, but not what was written.
+  for (const line of [kept[0]!.replace('{', '{"event":"text of a provider",'), ` ${kept[0]!}`]) {
+    store.lines = [line, ...kept.slice(1)];
+    await assert.rejects(open(store), code('JOURNAL_DAMAGED'));
+  }
   store.lines = kept;
+  const { header } = store;
+  store.header = { ...header!, retired: 99 };
+  await assert.rejects(open(store), code('JOURNAL_DAMAGED'));
+  store.header = header;
   await assert.rejects(open(store, 'beta-stage'), code('JOURNAL_FOREIGN'));
 });
 
@@ -98,4 +107,26 @@ test('the catalogue says the same as the modules, next to the operations of the 
   assert.deepEqual(catalog.unavailable.map((u) => u.operation), ['logs.query/default']);
   const names = compileRegistry(fromCatalog(catalog, 'production')).tools.map((t) => t.op.name);
   assert.ok(['health.inspect', 'job.get', 'job.cancel', 'usage.inspect'].every((n) => names.includes(n)) && !names.includes('logs.query'));
+});
+
+test('a head that is kept elsewhere shows that the end was cut', async () => {
+  const store = new MemoryJournal(), expecting = (expect: { seq: number; digest: string }) => JobJournal.open({ store, project: 'alpha-stage', environment: 'production', expect }), empty = (await open(store)).head;
+  assert.equal(empty.seq, -1);
+  const j = await expecting(empty);
+  await j.reserve(record(1)); await j.start(ref('job 1'), ref('dispatch'));
+  const { head } = j;
+  await j.settle(ref('job 1'), 'done', 'change-observed');
+  assert.deepEqual([(await expecting(head)).head, (await expecting(empty)).head], [j.head, j.head], 'more lines than expected are fine');
+  await assert.rejects(expecting({ ...head, digest: j.head.digest }), code('JOURNAL_TRUNCATED'), 'the line is there and says something else');
+  store.lines.length = 1;
+  await assert.rejects(expecting(head), code('JOURNAL_TRUNCATED'));
+  await assert.rejects(JobJournal.open({ store: new MemoryJournal(), project: 'alpha-stage', environment: 'production', expect: head }), code('JOURNAL_TRUNCATED'));
+});
+
+test('the same end twice is one line with one receipt', async () => {
+  const store = new MemoryJournal(), j = await open(store), at = ref('job 1');
+  await j.reserve(record(1)); await j.start(at, ref('dispatch'));
+  const receipt = await j.settle(at, 'done', 'change-observed');
+  assert.deepEqual([await j.settle(at, 'done', 'change-observed'), await (await open(store)).settle(at, 'done', 'again'), store.lines.length], [receipt, receipt, 3]);
+  await assert.rejects(j.settle(at, 'failed', 'not-sent'), code('ILLEGAL_TRANSITION'));
 });

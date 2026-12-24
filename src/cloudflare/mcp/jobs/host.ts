@@ -4,12 +4,12 @@
  */
 import { digestJson } from '../../../core/digest.ts';
 import { Refusal } from '../../../core/refusal.ts';
-import type { AuditedPolicy, EffectResult, Ledger } from '../../identity/audit/index.ts';
+import { type AuditedPolicy, type EffectResult, type Ledger, operationKey, ProviderRefused, undone } from '../../identity/audit/index.ts';
 import type { DispatchContext, PolicyEngine } from '../../identity/policy/index.ts';
 import type { ProfileAuthority, ResourceKind, TrustedSession as RealSession } from '../../identity/profile/index.ts';
 import type { Envelope } from '../server/contract.ts';
 import type { HostSessions } from '../server/host.ts';
-import type { EffectAdapter, TargetPort } from './contract.ts';
+import type { EffectAdapter, JobRecord, OpenRecord, TargetPort } from './contract.ts';
 
 /** The null of a refusal, and nothing of any other error. */
 const orNull = <T>(work: () => T): T | null => { try { return work(); } catch (e) { if (e instanceof Refusal) return null; throw e; } };
@@ -42,12 +42,21 @@ export interface AuditedEffects {
 const MAX_RUNS = 1_024;
 
 export function auditedEffects({ audited, ledger, engine, authority, sessions, reader, wholeLedger = false, effect }: AuditedEffects): EffectAdapter {
-  /** What became of the plans that ran here: still running, answered by an earlier write, or ended. */
-  const runs = new Map<string, 'running' | 'ended' | { readonly earlier: string }>();
+  /** The plans that ran here. */
+  const runs = new Map<string, 'running' | 'ended'>();
   /** The write that a plan was reserved for. A plan is reserved at most once. */
   const reservedFor = (planRefDigest: string) => {
     const found = ledger.records.find((r) => r.event === 'reserved' && r.planRefDigest === planRefDigest);
     return found ? ledger.entry(found.auditId) : null;
+  };
+  const nameOf = ({ tool, variant }: JobRecord['action']): string => `${tool}/${variant}`;
+  /**
+   * An earlier write that already answers the request of this job, with another plan. The ledger
+   * finds it by the request, so it is also found after a restart.
+   */
+  const earlier = (record: OpenRecord) => {
+    const asked = ledger.entry(record.dispatchAuditId ?? record.submitAuditId);
+    return asked && ledger.find(operationKey({ project: record.project, environment: record.environment, actor: asked.facts.actor, operation: nameOf(record.action), idempotency: record.requestDigest }));
   };
   return {
     async send(envelope, { action, session, signal }) {
@@ -57,11 +66,16 @@ export function auditedEffects({ audited, ledger, engine, authority, sessions, r
       runs.set(plan, 'running');
       // The oldest that ended is forgotten, which only makes an answer less certain.
       if (runs.size > MAX_RUNS) for (const [k, v] of runs) if (v !== 'running') { runs.delete(k); break; }
-      let earlier: string | null = null;
-      const r = await audited.run(real, { operation: `${action.tool}/${action.variant}`, target: action.target, planRef: input['planRef'], requestId: String(input['requestId']) }, (context) => effect(context, envelope, signal))
-        .then((x) => { earlier = x.duplicateOf; return x; })
+      const operation = nameOf(action);
+      let withheld = false;
+      const r = await audited.run(real, { operation, target: action.target, planRef: input['planRef'], requestId: String(input['requestId']) }, async (context) => {
+        // Writing the intent took time. The wait may be over, and the engine offers nothing to a session that ended or during a stop.
+        if (signal.aborted || !engine.discover(real).includes(operation)) { withheld = true; throw new ProviderRefused(); }
+        return effect(context, envelope, signal);
+      })
         // This also happens long after the job manager stopped waiting.
-        .finally(() => { runs.set(plan, earlier === null ? 'ended' : { earlier }); });
+        .finally(() => { runs.set(plan, 'ended'); });
+      if (withheld) return 'not-sent';
       // Denied and unavailable come only from before the effect. After it, `run` answers ok, failed or unknown.
       if (r.status === 'ok') return 'accepted';
       if (r.status === 'failed') return 'rejected';
@@ -70,21 +84,25 @@ export function auditedEffects({ audited, ledger, engine, authority, sessions, r
     },
     async readback(record) {
       if (record.planRef === null || ledger.halted) return 'unclear';
-      const plan = digestJson(record.planRef), run = runs.get(plan), e = typeof run === 'object' ? ledger.entry(run.earlier) : reservedFor(plan), session = reader();
-      if (!e) {
+      const plan = digestJson(record.planRef), run = runs.get(plan), own = reservedFor(plan), e = own ?? earlier(record), session = reader();
+      /** What to say when nothing in the ledger changed anything for this job. */
+      const nothing = (): 'never' | 'unclear' => {
+        if (own) return 'never';
         // Nothing is sent without a reservation. That proves something only if none can still
         // come, and if none was lost: the ledger must know the decision that came before it.
         const knows = record.dispatchAuditId !== null && ledger.entry(record.dispatchAuditId) !== null;
         return knows && (run === 'ended' || (run === undefined && wholeLedger)) ? 'never' : 'unclear';
-      }
-      if (e.status === 'failed' || (e.status === 'reconciled' && e.outcome === 'not-applied')) return 'never';
+      };
+      if (!e) return nothing();
+      if (undone(e)) return nothing();
       if (e.status === 'reconciled') return 'applied';
       if (!session) return 'unclear';
-      if (e.status === 'unknown') { const outcome = await audited.reconcile(session, e.auditId); return outcome === 'applied' ? 'applied' : outcome === 'not-applied' ? 'never' : 'unclear'; }
+      if (e.status === 'unknown') { const outcome = await audited.reconcile(session, e.auditId); return outcome === 'applied' ? 'applied' : outcome === 'not-applied' ? nothing() : 'unclear'; }
       if (e.status !== 'succeeded') return 'unclear';
       // The provider said yes. It counts once the target shows it.
       const ref = resolve(authority, session, record.resource);
       return ref !== null && await engine.stateOf(session, ref) === e.facts.afterDigest ? 'applied' : 'absent';
     },
+    started: (record) => (record.planRef === null ? null : reservedFor(digestJson(record.planRef))?.auditId ?? null),
   };
 }

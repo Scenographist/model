@@ -37,10 +37,12 @@ export class FixtureLedger implements LedgerPort {
   }
   async settle(jobRef: string, state: string, reason: string): Promise<string> {
     await this.#step('settle');
-    const r = this.rows.get(jobRef);
+    const r = this.rows.get(jobRef), receipt = `ref_${digestJson(['receipt', jobRef, state]).slice(0, 32)}`;
+    if (r?.state === state) return receipt;
     if (!r || !(r.state === 'open' || r.state === 'unknown')) throw new Error('not open');
+    if (state !== 'cancelled-before-send' && !r.started) throw new Error('not started');
     r.state = state; r.reason = reason;
-    return `ref_${digestJson(['receipt', jobRef, state]).slice(0, 32)}`;
+    return receipt;
   }
   open(): OpenRecord[] { return [...this.rows.values()].filter((r) => r.state === 'open' || r.state === 'unknown').map((r) => ({ ...r.record, dispatchAuditId: r.started })); }
 }
@@ -59,6 +61,7 @@ export class FixtureProvider implements EffectAdapter {
   readFault: 'throw' | 'hang' | null = null;
   /** The ledger can prove that nothing happened. */
   proof = false;
+  started: (r: JobRecord) => string | null = () => null;
   async send(envelope: Envelope, context: SendContext): Promise<'accepted' | 'rejected' | 'not-sent'> {
     this.sends.push({ envelope, context });
     this.during?.();

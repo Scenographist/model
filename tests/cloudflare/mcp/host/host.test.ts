@@ -235,3 +235,77 @@ test('the ledger never calls a change a success because somebody asked for it', 
   assert.deepEqual([w.ledger.entry(r.auditId)!.status, w.ledger.entry(again.auditId)!.status], ['decided', 'decided']);
   assert.ok(!w.ledger.records.some((x) => x.operation === 'preview.release/traffic' && x.event === 'succeeded'));
 });
+
+test('a queue that is older than the ledger hides no change', async () => {
+  for (const wholeLedger of [false, true]) for (const [answer, cut, end] of [['ok', 2, 'done'], ['crash-after', 1, 'done'], ['refused', 2, 'failed']] as const) {
+    const w = await hostWorld(), c = w.connect(w.p.session()), r = await c.call('preview.release', w.approved(c)), queue = w.queueStore as MemoryJournal;
+    w.setReader(w.p.session('observer', { subject: 'agent:readback' })); w.setAnswer(answer);
+    if (answer === 'crash-after') { void w.manager.work((await w.manager.lease())!); for (let i = 0; i < 50; i++) await flush(); w.manager.close(); } else assert.equal(await w.runOne(), end);
+    queue.lines = queue.lines.slice(0, -cut);
+    assert.equal(queue.lines.length, 1, 'only that the job was queued');
+    const x = await hostWorld({ after: w, wholeLedger }), d = x.connect(x.p.session());
+    x.setReader(x.p.session('observer', { subject: 'agent:readback' }));
+    assert.equal(await x.runOne(), end);
+    assert.deepEqual([state(await d.call('job.get', { target: job(r), jobRef: job(r) })), x.effects], [end, w.effects]);
+  }
+});
+
+test('an earlier write for the same request is still found after a restart', async () => {
+  const { w } = await crashed('crash-after', requestId(7)), x = await hostWorld({ after: w, queue: new MemoryJournal() }), d = x.connect(x.p.session()), now = x.p.state.get('api')!;
+  // Planned from the old state, as the first one was. Nobody can look yet, so the job stays open.
+  x.p.state.set('api', x.ledger.unresolved()[0]!.facts.beforeDigest!);
+  const input = x.approved(d);
+  x.p.state.set('api', now);
+  assert.equal((await d.call('preview.release', { ...input, requestId: requestId(7) })).status, 'pending');
+  void x.manager.work((await x.manager.lease())!);
+  for (let i = 0; i < 50; i++) await flush();
+  assert.ok(x.events().includes('decided:DUPLICATE_REQUEST'));
+  x.manager.close();
+  for (const wholeLedger of [true, false]) {
+    const y = await hostWorld({ after: x, wholeLedger, audit: copy(x.auditStore), queue: copy(x.queueStore) });
+    y.setReader(y.p.session('observer', { subject: 'agent:readback' }));
+    assert.deepEqual([await y.runOne(), y.effects], ['done', 1]);
+  }
+});
+const copy = (store: unknown): MemoryJournal => { const { header, lines } = store as MemoryJournal, m = new MemoryJournal(); m.header = header; m.lines = [...lines]; return m; };
+
+test('what ends while the intent is written stops the change', async () => {
+  const cases: readonly [string, (w: World) => void, string][] = [['a stop', (w) => { w.p.stop = true; }, 'failed'], ['a revocation', (w) => w.p.t.authority.revokeSubject('agent:synthetic-builder'), 'failed'], ['time', (w) => { w.clock.advance(30_000); }, 'failed']];
+  for (const [name, change, end] of cases) {
+    const w = await hostWorld(), c = w.connect(w.p.session()), store = w.auditStore as MemoryJournal, append = store.append.bind(store);
+    await c.call('preview.release', w.approved(c));
+    let go: (() => void) | null = null;
+    store.append = (line) => (line.includes('"event":"started"') && !go ? new Promise((r) => { go = () => r(append(line)); }) : append(line));
+    const work = w.manager.work((await w.manager.lease())!);
+    for (let i = 0; i < 50; i++) await flush();
+    assert.ok(go !== null && w.effects === 0);
+    change(w);
+    for (let i = 0; i < 50; i++) await flush();
+    (go as () => void)();
+    assert.deepEqual([await w.drive(work), w.effects], [end, 0], name);
+    assert.equal(w.ledger.unresolved().length, 0);
+    const last = JSON.parse((w.queueStore as MemoryJournal).lines.at(-1)!) as { reason: string };
+    assert.equal(last.reason, name === 'time' ? 'change-did-not-happen' : 'not-sent', 'the provider was not asked');
+  }
+});
+
+test('one session cannot get a new budget with a new connection', async () => {
+  const w = await hostWorld(), real = w.p.session(), results: string[] = [];
+  for (let i = 0; i < 70; i++) { const c = w.connect(real), r = await c.call('test.read', { view: 'settings', target: c.target('api') }); results.push(r.error?.code ?? r.status); }
+  assert.deepEqual([results.filter((r) => r === 'ok').length, results.filter((r) => r === 'THROTTLED').length, w.reads.length], [60, 10, 60]);
+});
+
+test('a list names no variant that the role may not use', async () => {
+  const w = await hostWorld(), views = (role: 'observer' | 'operator', entitlements: string[] = []) => { const t = w.connect(w.p.session(role, { entitlements } as never)).gateway.discover().find((x) => x.op.name === 'test.read')!; return t.op.variants.map((v) => v.name); };
+  assert.ok(views('operator', ['sensitive-read']).includes('policies'));
+  assert.ok(!views('observer').includes('policies') && views('observer').includes('settings'));
+  const c = w.connect(w.p.session('observer')), r = await c.call('test.read', { view: 'policies', target: c.target('api') });
+  assert.deepEqual([r.status, w.ledger.records.at(-1)!.reason], ['denied', 'UNKNOWN_OPERATION']);
+});
+
+test('nobody may ask to stop a job that they do not have', async () => {
+  const w = await hostWorld(), c = w.connect(w.p.session()), r = await c.call('preview.release', w.approved(c)), nobody = 'ref_nobody-has-this-0000';
+  const no = await c.call('job.cancel', { target: nobody, jobRef: nobody }), last = w.ledger.entry(no.auditId)!;
+  assert.deepEqual([no.status, last.decision], ['denied', 'deny']);
+  assert.equal(state(await c.call('job.cancel', { target: job(r), jobRef: job(r) })), 'cancelled');
+});

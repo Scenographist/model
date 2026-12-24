@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { digestJson } from '../../../../src/core/digest.ts';
 import type { OpenRecord } from '../../../../src/cloudflare/mcp/jobs/contract.ts';
+import { profileBudget } from '../../../../src/cloudflare/mcp/server/host.ts';
 import { auditedEffects } from '../../../../src/cloudflare/mcp/jobs/host.ts';
 import type { Action, DecisionRecord, Result } from '../../../../src/cloudflare/mcp/server/contract.ts';
 import { UNRECORDED } from '../../../../src/cloudflare/mcp/server/gateway.ts';
@@ -15,7 +16,7 @@ type Connection = ReturnType<World['connect']>;
 function change(w: World, c: Connection, approve = true) {
   const input = approve ? w.approved(c) : { action: 'traffic', target: c.target('api'), planRef: w.p.planned(c.real, 'preview.release/traffic', 'api').planRef };
   const action: Action = { tool: 'preview.release', variant: 'traffic', risk: 'H', target: input.target, refs: [input.planRef], inputDigest: digestJson(input) };
-  let record: OpenRecord = { dispatchAuditId: null, jobRef: 'ref_job-000000000000', owner: digestJson('owner'), project: 'alpha-stage', environment: 'production', key: digestJson('key'), action, resource: 'worker/api', planRef: input.planRef, submitAuditId: 'ref_audit-0000000000', createdAt: 0 };
+  let record: OpenRecord = { dispatchAuditId: null, jobRef: 'ref_job-000000000000', owner: digestJson('owner'), project: 'alpha-stage', environment: 'production', key: digestJson('key'), requestDigest: digestJson(requestId(1)), action, resource: 'worker/api', planRef: input.planRef, submitAuditId: 'ref_audit-0000000000', createdAt: 0 };
   return { get record() { return record; }, /** As the manager does: the decision is in the ledger first. */ decided: async () => { record = { ...record, dispatchAuditId: await w.ledger.recordDecision({ decision: 'approved', facts: { actor: 'agent:synthetic-builder', operation: 'preview.release/traffic', policyRevision: 'policy-1' } }) }; }, send: () => w.adapter.send({ tool: 'preview.release', input: { v: 1, requestId: requestId(1), ...input } }, { jobRef: record.jobRef, action, session: c.session, signal: NEVER }), look: () => w.adapter.readback(record, NEVER) };
 }
 
@@ -37,8 +38,10 @@ test('a session that was handed out ends with the real one, and a new epoch is a
 });
 
 test('reading and stopping jobs follows the role as well', async () => {
-  const w = await hostWorld(), ask = async (role: 'observer' | 'operator', tool: string) => { const c = w.connect(w.p.session(role)); return (await w.policy.authorize(c.session, { tool, variant: 'default', risk: 'D', target: 'ref_job-000000000000', refs: [], inputDigest: digestJson(1) })).effect; };
-  assert.deepEqual([await ask('observer', 'job.get'), await ask('observer', 'job.cancel'), await ask('operator', 'job.cancel')], ['allow', 'deny', 'allow']);
+  const mine = 'ref_job-000000000000', w = await hostWorld({ knows: (ref) => ref === mine }), ask = async (role: 'observer' | 'operator', tool: string, target = mine, refs: string[] = []) => { const c = w.connect(w.p.session(role)); return (await w.policy.authorize(c.session, { tool, variant: 'default', risk: 'H', target, refs, inputDigest: digestJson(1) })).reason; };
+  assert.deepEqual([await ask('observer', 'job.get'), await ask('observer', 'job.cancel'), await ask('operator', 'job.cancel')], ['job', 'OPERATION_DISABLED', 'job']);
+  const foreign = 'ref_nobody-has-this-0000';
+  assert.deepEqual([await ask('operator', 'job.cancel', foreign), await ask('operator', 'job.cancel', mine, [foreign])], ['TARGET_NOT_AVAILABLE', 'TARGET_NOT_AVAILABLE']);
 });
 
 test('the ledger gets every decision, and no outcome that nobody knows', async () => {
@@ -99,9 +102,12 @@ test('a readback claims no more than the ledger and the target show', async () =
 
 test('a missing reservation proves something only when none can come and none was lost', async () => {
   const w = await hostWorld(), a = change(w, w.connect(w.p.session()));
-  const over = (o: object, wholeLedger = true) => auditedEffects({ audited: w.audited, engine: w.p.engine, authority: w.p.t.authority, sessions: w.sessions, reader: () => null, wholeLedger, effect: async () => ({ value: null }), ledger: { records: [], entry: () => ({}), halted: false, ...o } as never }).readback(a.record, NEVER);
+  const over = (o: object, wholeLedger = true) => auditedEffects({ audited: w.audited, engine: w.p.engine, authority: w.p.t.authority, sessions: w.sessions, reader: () => null, wholeLedger, effect: async () => ({ value: null }), ledger: { records: [], entry: () => ({ facts: { actor: 'agent:synthetic-builder' } }), find: () => null, halted: false, ...o } as never }).readback(a.record, NEVER);
   await a.decided();
   assert.deepEqual([await over({}), await over({}, false), await over({ entry: () => null }), await over({ halted: true })], ['never', 'unclear', 'unclear', 'unclear']);
+  // An earlier write for the same request that changed nothing says nothing about this one.
+  const find = () => ({ auditId: 'ref_earlier-write-000000', status: 'failed' });
+  assert.deepEqual([await over({ find }), await over({ find }, false)], ['never', 'unclear']);
 });
 
 test('while the sending goes on nobody may say that it did not happen', async () => {
@@ -130,4 +136,19 @@ test('a repeat of a write is judged by that write, not by its own plan', async (
   w.p.state.set('api', after);
   assert.notEqual(again.record.planRef, first.record.planRef);
   assert.deepEqual([await again.send(), await again.look(), w.effects], ['accepted', 'applied', 1]);
+});
+
+test('the budget of the profile counts every connection of the project, and forgets after a minute', async () => {
+  const w = await hostWorld(), budget = profileBudget({ authority: w.p.t.authority, sessions: w.sessions, clock: w.clock }), all = Array.from({ length: 3 }, (_, i) => w.connect(w.p.session('operator', { subject: `agent:number-${'abc'[i]}` })).session);
+  for (let i = 0; i < 59; i++) assert.equal(budget.take(all[i % 3]!), null);
+  w.clock.advance(1_000);
+  assert.equal(budget.take(all[0]!), null);
+  assert.equal(budget.take(all[1]!), 59_000);
+  w.clock.advance(59_000);
+  assert.equal(budget.take(all[2]!), null);
+  const places = [0, 1, 2, 0].map((i) => budget.hold(all[i]!));
+  assert.ok(places.every((x) => x !== null) && budget.hold(all[1]!) === null);
+  places[0]!(); places[0]!();
+  assert.ok(budget.hold(all[1]!) !== null && budget.hold(all[1]!) === null, 'a place given back twice is one place');
+  assert.throws(() => budget.take({ ...all[0]! }), { code: 'SESSION_NOT_LIVE' });
 });
