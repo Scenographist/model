@@ -184,10 +184,12 @@ Called directly, without step 2, the tools read nothing.
 - The ledger has one record for each tool call. The single requests are in the
   transport's audit.
 
-With #83 at `3fa2d87` and #84 at `4c46f28` two things do not work yet: the
-ledger refuses the name of an operation with a digit, such as
-`inventory.list/d1`, and an action on a Worker gets no credential for a zone, so
-`worker.inspect/routes` is `partial` with `provider-denied`.
+This needs #83 at `da1a4f2` and #84 at `10c70e6` or later. Before those, the
+ledger refused operation names with a digit, and an action on a Worker got no
+credential for a zone.
+
+A read that the broker refused itself has the reason `policy-denied`.
+`provider-denied` means that the provider was asked and said no.
 
 ## Limits
 

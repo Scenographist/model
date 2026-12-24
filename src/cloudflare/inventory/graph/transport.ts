@@ -78,7 +78,8 @@ export function overTransport<Q, C extends { readonly requestId: string }>({ cat
         const answer = kept.get(requestId);
         const fail = (code: FailureCode): TransportResult => ({ ok: false, code, requestId });
         // The bounded transport does not tell "not there" from "not allowed". This is an assigned resource, so its reader may know.
-        if (result.data === undefined) return fail(result.error?.code === 'DENIED' && answer?.status === 404 ? 'NOT_FOUND' : result.error?.code ?? 'UNKNOWN');
+        // Nor does it say who refused. Without an answer, nothing was sent.
+        if (result.data === undefined) return fail(result.error?.code !== 'DENIED' ? result.error?.code ?? 'UNKNOWN' : !answer ? 'NOT_SENT' : answer.status === 404 ? 'NOT_FOUND' : 'DENIED');
         const type = answer ? contentType(id, answer) : null;
         if (type !== null) {
           // The wire gives text. A byte that was not text is lost, and a digest without it would be wrong.
