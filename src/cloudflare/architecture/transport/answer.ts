@@ -34,7 +34,8 @@ export function exhausted(header: string | undefined): number | null {
 }
 
 const STATUS = (s: number): Kind | null => {
-  if (s >= 200 && s < 300) return null;
+  if (s < 200 || s > 599) return 'malformed';
+  if (s < 300) return null;
   if (s >= 300 && s < 400) return 'redirected';
   // 404 as well: whether something exists outside the grant is not ours to tell.
   if (s === 401 || s === 403 || s === 404) return 'denied';
@@ -42,13 +43,16 @@ const STATUS = (s: number): Kind | null => {
   return s === 408 || s >= 500 ? 'unavailable' : 'refused';
 };
 
+/** Only the code counts, never the text. */
+const unauthorized = (e: unknown): boolean => isPlainObject(e) && isPlainObject(e['extensions']) && e['extensions']['code'] === 'authz';
+
 export function readAnswer(spec: OperationSpec, response: unknown, now: number): Answer {
   const r = (isPlainObject(response) ? response : {}) as Partial<WireResponse>;
   const headers = (isPlainObject(r.headers) ? r.headers : {}) as Readonly<Record<string, string>>;
   const header = (n: string): string | undefined => (Object.hasOwn(headers, n) && typeof headers[n] === 'string' ? headers[n] : undefined);
   const ray = header('cf-ray');
   const base = { value: null, partial: false, info: {}, waitMs: retryAfter(header('retry-after'), now), restMs: exhausted(header('ratelimit')), providerRequestId: ray && /^[0-9a-f]{16}(-[A-Z]{3})?$/.test(ray) ? ray : null };
-  if (typeof r.status !== 'number' || !Number.isInteger(r.status) || typeof r.body !== 'string') return { ...base, kind: 'malformed' };
+  if (!isPlainObject(r.headers) || typeof r.status !== 'number' || !Number.isInteger(r.status) || typeof r.body !== 'string') return { ...base, kind: 'malformed' };
   const status = STATUS(r.status);
   if (status) return { ...base, kind: status };
   if (Buffer.byteLength(r.body) > spec.budget.responseBytes) return { ...base, kind: 'too-large' };
@@ -58,7 +62,7 @@ export function readAnswer(spec: OperationSpec, response: unknown, now: number):
   if (spec.provider.kind === 'graphql') {
     const errors = body['errors'] ?? [];
     if (!isDenseArray(errors)) return { ...base, kind: 'malformed' };
-    if (!isPlainObject(body['data'])) return { ...base, kind: errors.length ? 'refused' : 'malformed' };
+    if (!isPlainObject(body['data'])) return { ...base, kind: errors.length ? (errors.some(unauthorized) ? 'denied' : 'refused') : 'malformed' };
     return { ...base, kind: 'ok', value: body['data'], partial: errors.length > 0 };
   }
   // Success is said in the body, not by the status.
@@ -89,17 +93,25 @@ export function itemsOf(spec: OperationSpec, value: unknown): readonly JsonObjec
 }
 export const stableId = (spec: OperationSpec, item: JsonObject): string => digestJson(at(item, spec.paging!.stableId));
 
+/** Whether the answer says that there is more, in a way that cannot be followed. */
+export function withholds(info: JsonObject, count: number): boolean {
+  const over = (k: string, n: number): boolean => typeof info[k] === 'number' && (info[k] as number) > n;
+  return info['is_truncated'] === true || over('total_pages', 1) || over('total_count', count);
+}
+
 /** Where the next page is, or null at the end. `undefined` when the answer does not say so in a usable way. */
 export function nextPage(spec: OperationSpec, info: JsonObject, page: number, size: number, count: number): { readonly number: number; readonly cursor: string | null } | null | undefined {
   const codec = spec.paging!.codec;
   if (codec === 'single') return null;
   if (codec === 'page') {
-    const total = info['total_pages'];
-    const more = Number.isSafeInteger(total) && (total as number) >= 0 ? page < (total as number) : count >= size;
+    const whole = (k: string): number | null => (Number.isSafeInteger(info[k]) && (info[k] as number) >= 0 ? (info[k] as number) : null);
+    const pages = whole('total_pages'), records = whole('total_count');
+    // A short page proves nothing: the provider may give fewer than asked. Without a total, only an empty page is the end.
+    const more = count > 0 && (pages !== null ? page < pages : records !== null ? page * (whole('per_page') || size) < records : true);
     return more ? { number: page + 1, cursor: null } : null;
   }
   const cursors = isPlainObject(info['cursors']) ? info['cursors'] : {};
-  const cursor = codec === 'page_token' ? info['next_page_token'] : info['cursor'] ?? cursors['after'];
+  const cursor = codec === 'page_token' ? info['next_page_token'] : [info['cursor'], cursors['after']].find((c) => c !== undefined && c !== null && c !== '');
   if (cursor === undefined || cursor === null || cursor === '') return null;
   return typeof cursor === 'string' && cursor.length <= 2048 && !/[\u0000-\u001f\u007f]/.test(cursor) ? { number: page + 1, cursor } : undefined;
 }

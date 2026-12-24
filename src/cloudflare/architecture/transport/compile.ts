@@ -55,7 +55,7 @@ export function compileRequest(spec: OperationSpec, scope: ResolvedScope, params
   });
   const query: Record<string, string | number> = Object.fromEntries(Object.entries(p.query).map(([k, q]) => [k, 'fixed' in q ? q.fixed : value(q.from)]));
   if (page && spec.paging && spec.paging.codec !== 'single') {
-    query[spec.paging.sizeParam!] = page.size;
+    if (spec.paging.sizeParam !== null) query[spec.paging.sizeParam] = page.size;
     if (spec.paging.codec === 'page') query['page'] = page.number;
     else if (page.cursor !== null) query[spec.paging.codec === 'cursor' ? 'cursor' : 'page_token'] = page.cursor;
   }

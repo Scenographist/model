@@ -4,8 +4,8 @@ import type { Clock } from '../../../core/clock.ts';
 import { digestJson } from '../../../core/digest.ts';
 import { canonicalJson, isDenseArray, isPlainObject, type JsonObject, validate } from '../../../core/json-schema.ts';
 import { Refusal } from '../../../core/refusal.ts';
-import { type ErrorCode, isCatalog, LIMITS, looksReal, operationId, type OperationSpec, type Result, type Status } from '../catalog/index.ts';
-import { type Answer, at, itemsOf, nextPage, readAnswer, stableId } from './answer.ts';
+import { checkWindow, type ErrorCode, isCatalog, LIMITS, looksReal, operationId, type OperationSpec, type Result, type Status } from '../catalog/index.ts';
+import { type Answer, at, itemsOf, nextPage, readAnswer, stableId, withholds } from './answer.ts';
 import { compileRequest, type PageAt } from './compile.ts';
 import { Continuations, type Position } from './continuations.ts';
 import type { Attempt, Credential, ResolvedScope, TransportOptions, TransportPort, WireRequest } from './ports.ts';
@@ -17,10 +17,15 @@ interface Page { readonly data: unknown; readonly partial: boolean; readonly war
 interface Job { readonly wanted: readonly (readonly [string, unknown])[]; /** Provider identifiers that were read. None may show up in a result. */ readonly private: Set<string>; readonly spec: OperationSpec; readonly scope: ResolvedScope; readonly params: JsonObject; readonly signal: AbortSignal; readonly end: number; readonly attempts: Attempt[] }
 
 const isFailure = (v: Answer | Failure): v is Failure => 'status' in v;
-const isPlainFault = (e: unknown, code: string): boolean => typeof e === 'object' && e !== null && (e as { code?: unknown }).code === code;
+const hasCode = (e: unknown, code: string): boolean => { try { return typeof e === 'object' && e !== null && (e as { code?: unknown }).code === code; } catch { return false; } };
 const failure = (status: Failure['status'], code: ErrorCode, retryable = false, more: Partial<Failure> = {}): Failure => ({ status, code, retryable, ...more });
 const CANCELLED = failure('unavailable', 'UNAVAILABLE', false, { warnings: ['cancelled'] });
 const BACKOFF_MS = 250;
+/** An audit record has to be written in this time, also when the time of the call is over. */
+const AUDIT_MS = 5000;
+/** However long the provider asks for, a credential is tried again after this. */
+const QUIET_MS = 3_600_000;
+const PROVIDER_ID = /^[0-9a-f-]{16,}$/i;
 
 export class BoundedTransport implements TransportPort {
   readonly #o: TransportOptions;
@@ -49,6 +54,7 @@ export class BoundedTransport implements TransportPort {
     try { params = structuredClone(given); } catch { throw new Refusal('INVALID', 'the parameters must be plain data'); }
     const { errors } = validate(spec.inputSchema, params);
     if (errors.length) throw new Refusal('INVALID', errors.slice(0, 10).map((e) => `${e.path || '/'} ${e.keyword}`));
+    checkWindow(spec, params);
 
     // The provider is not asked to filter, so each filter must be about a field that the projection has.
     const wanted = Object.entries(((params['page'] as JsonObject | undefined)?.['filter'] ?? {}) as JsonObject);
@@ -63,9 +69,9 @@ export class BoundedTransport implements TransportPort {
     const answer = (status: Status, more: JsonObject): Result => ({ v: 1, requestId, status, evidenceRefs: [], observedAt: new Date(this.#clock.now()).toISOString(), warnings: [], auditId, ...more }) as unknown as Result;
     const failed = ({ status, code, retryable, retryAfterMs, warnings = [] }: Failure): Result => answer(status, { warnings, error: { code, retryable, ...(retryAfterMs === undefined ? {} : { retryAfterMs: Math.min(retryAfterMs, 86_400_000) }) } });
 
-    try {
-      this.#o.audit.begin(Object.freeze({ auditId, operation, requestId, tenant: scope.tenant, subject: scope.subject, environment: scope.environment, policyRevision: scope.policyRevision, inputDigest, at: now }));
-    } catch { return failed(failure('unavailable', 'UNAVAILABLE', false, { warnings: ['audit-unavailable'] })); }
+    const recorded = async (write: () => void | Promise<void>, ms: number): Promise<boolean> => 'response' in (await this.#bounded(null, ms, async () => { await write(); }));
+    const begun = await recorded(() => this.#o.audit.begin(Object.freeze({ auditId, operation, requestId, tenant: scope.tenant, subject: scope.subject, environment: scope.environment, policyRevision: scope.policyRevision, inputDigest, at: now })), Math.min(budget, AUDIT_MS));
+    if (!begun) return failed(failure('unavailable', 'UNAVAILABLE', false, { warnings: ['audit-unavailable'] }));
 
     let result: Result;
     try {
@@ -80,13 +86,13 @@ export class BoundedTransport implements TransportPort {
       if (job.attempts.length) result = failed(this.#unusable(spec));
       else result = failed(e instanceof Refusal ? failure('denied', 'DENIED') : failure('unavailable', 'UNAVAILABLE'));
     }
-    try {
-      this.#o.audit.end(auditId, Object.freeze({ status: result.status, code: result.error?.code ?? null, attempts: job.attempts, resultDigest: result.data === undefined ? null : digestJson(result.data), at: this.#clock.now() }));
-    } catch {
+    const final = result;
+    const ended = await recorded(() => this.#o.audit.end(auditId, Object.freeze({ status: final.status, code: final.error?.code ?? null, attempts: job.attempts, resultDigest: final.data === undefined ? null : digestJson(final.data), at: this.#clock.now() })), AUDIT_MS);
+    if (!ended) {
       const wrote = spec.effect !== 'read' && job.attempts.length > 0;
       return failed(failure(wrote ? 'unknown' : 'unavailable', wrote ? 'UNKNOWN' : 'UNAVAILABLE', false, { warnings: ['audit-unavailable'] }));
     }
-    return result;
+    return final;
   }
 
   #ref(): string { const id = this.#o.newId(); if (!/^[A-Za-z0-9_-]{16,64}$/.test(id)) throw new Error('newId must give random text'); return `ref_${id}`; }
@@ -98,7 +104,7 @@ export class BoundedTransport implements TransportPort {
     const shown = canonicalJson(result);
     const ids = (['account.id', 'zone.id', 'target.id', 'parent.id'] as const).map((k) => scope.values[k]);
     // A name can be an id too, for example of a Worker. Only what looks like one is private.
-    return [...ids, ...read].some((id) => id !== undefined && /^[0-9a-f-]{16,}$/i.test(id) && shown.includes(id));
+    return [...ids, ...read].some((id) => id !== undefined && PROVIDER_ID.test(id) && shown.includes(id));
   }
 
   // --- reading ---
@@ -107,7 +113,8 @@ export class BoundedTransport implements TransportPort {
   #binding({ spec, scope, params }: Job): string {
     const { requestId: _r, deadlineMs: _d, page, ...rest } = params;
     const { cursor: _c, ...asked } = (page ?? {}) as JsonObject;
-    return digestJson({ operation: operationId(spec), catalog: this.#o.catalog.digest, scope, rest, asked });
+    const values = pick(scope.values, Object.keys(scope.values));
+    return digestJson({ operation: operationId(spec), catalog: this.#o.catalog.digest, scope: { ...scope, values }, rest, asked });
   }
 
   async #read(job: Job): Promise<Failure | Page> {
@@ -118,14 +125,14 @@ export class BoundedTransport implements TransportPort {
       if (isFailure(page)) return page;
       const items = itemsOf(spec, page.value);
       if (!items) return failure('failed', 'PROVIDER');
-      const shown = items.slice(0, LIMITS.pageSize);
-      const cut = shown.length < items.length;
-      return { data: this.#project(job, shown), partial: page.partial || cut, warnings: [...(page.partial ? ['provider-partial'] : []), ...(cut ? ['item-limit'] : [])] };
+      const shown = items.slice(0, roomFor(spec));
+      const cut = shown.length < items.length, held = spec.projection.collection !== null && withholds(page.info, items.length);
+      return { data: this.#project(job, shown), partial: page.partial || cut || held, warnings: [...(page.partial ? ['provider-partial'] : []), ...(cut ? ['item-limit'] : []), ...(held ? ['more-not-shown'] : [])] };
     }
 
     const asked = (params['page'] ?? {}) as { limit?: number; cursor?: string };
     const size = Math.min(asked.limit ?? paging.pageSize, paging.pageSize);
-    const binding = this.#binding(job);
+    const binding = this.#binding(job), owner = canonicalJson([job.scope.tenant, job.scope.subject]);
     let position: Position = { number: 1, cursor: null, pagesRead: 0, seen: new Set(), cursors: new Set() };
     if (asked.cursor !== undefined) {
       const saved = this.#continuations.open(asked.cursor, binding);
@@ -150,25 +157,31 @@ export class BoundedTransport implements TransportPort {
       for (const item of items) { const id = stableId(spec, item); if (position.seen.has(id) || fresh.has(id)) repeated++; else fresh.set(id, item); }
       const pagesRead = position.pagesRead + 1;
       const all = [...fresh];
-      const shown = all.slice(0, size);
+      // A provider may give more than was asked for. All of it is shown if there is room.
+      const shown = all.slice(0, paging.codec === 'single' ? size : roomFor(spec));
+      const cut = paging.codec !== 'single' && shown.length < all.length;
+      const partial = page.partial || cut;
+      if (cut) warnings.push('item-limit');
       const seen = new Set([...position.seen, ...shown.map(([id]) => id)]);
       const read = shown.map(([, item]) => item);
 
       if (paging.codec === 'single') {
         // Everything came at once. What was not shown is read again for the next page.
-        if (all.length <= size) return { data: this.#project(job, read), partial: page.partial, warnings };
+        if (withholds(page.info, items.length)) return this.#stopped(job, read, [...warnings, 'more-not-shown']);
+        if (all.length <= size) return { data: this.#project(job, read), partial, warnings };
         if (pagesRead >= most) return this.#stopped(job, read, [...warnings, 'page-limit']);
-        return { data: this.#project(job, read), partial: page.partial, warnings, next: this.#continuations.save(binding, { ...position, pagesRead, seen }) };
+        return { data: this.#project(job, read), partial, warnings, next: this.#continuations.save(owner, binding, { ...position, pagesRead, seen }) };
       }
       if (repeated) warnings.push('duplicates-removed');
-      if (!next) return { data: this.#project(job, read), partial: page.partial, warnings };
+      if (!next && paging.codec !== 'page' && page.info['is_truncated'] === true) return this.#stopped(job, read, [...warnings, 'more-not-shown']);
+      if (!next) return { data: this.#project(job, read), partial, warnings };
       const mark = next.cursor === null ? null : digestJson(next.cursor);
       const loop = (mark !== null && position.cursors.has(mark)) || next.cursor !== null && next.cursor === position.cursor || (items.length > 0 && all.length === 0);
       if (loop) return this.#stopped(job, read, [...warnings, 'page-loop']);
       if (pagesRead >= most) return this.#stopped(job, read, [...warnings, 'page-limit']);
       position = { number: next.number, cursor: next.cursor, pagesRead, seen, cursors: mark === null ? position.cursors : new Set([...position.cursors, mark]) };
       // An empty page that is not the last says nothing, so read on, inside the same limits.
-      if (shown.length) return { data: this.#project(job, read), partial: page.partial, warnings, next: this.#continuations.save(binding, position) };
+      if (shown.length) return { data: this.#project(job, read), partial, warnings, next: this.#continuations.save(owner, binding, position) };
     }
   }
 
@@ -198,10 +211,16 @@ export class BoundedTransport implements TransportPort {
     const id = operationId(spec);
     const request = compileRequest(spec, scope, job.params, null, this.#o.templates!);
     const key = canonicalJson([scope.tenant, id, requestId]);
-    // Claimed before it is sent, and never given back: a lost answer must not become a second write.
-    if (this.#written.has(key) || !this.#o.writes?.claim(scope, id, requestId, inputDigest)) return failure('denied', 'DENIED');
-    this.#written.add(key);
-    const got = await this.#attempt(job, request, 1, 1);
+    const permit = async (): Promise<Failure | null> => {
+      // Noted before the ledger is asked, so that two equal calls cannot both get through.
+      if (this.#written.has(key)) return failure('denied', 'DENIED');
+      this.#written.add(key);
+      const got = await this.#bounded(job, job.end - this.#clock.now(), async () => this.#o.writes?.claim(scope, id, requestId, inputDigest));
+      if ('response' in got) { if (got.response === true) return null; this.#written.delete(key); return failure('denied', 'DENIED'); }
+      // The grant may be used up, but nothing was sent.
+      return got.fault === 'cancelled' ? CANCELLED : got.fault === 'timeout' ? failure('unavailable', 'TIMEOUT') : failure('unavailable', 'UNAVAILABLE');
+    };
+    const got = await this.#attempt(job, request, 1, 1, permit);
     if (isFailure(got)) return got;
     const items = itemsOf(spec, got.value);
     return items ? { data: this.#project(job, items), partial: false, warnings: [] } : failure('unknown', 'UNKNOWN');
@@ -209,7 +228,7 @@ export class BoundedTransport implements TransportPort {
 
   // --- one request ---
 
-  async #attempt(job: Job, request: WireRequest, page: number, n: number): Promise<Answer | Failure> {
+  async #attempt(job: Job, request: WireRequest, page: number, n: number, permit?: () => Promise<Failure | null>): Promise<Answer | Failure> {
     const { spec, scope, signal } = job;
     const write = spec.effect !== 'read';
     if (signal.aborted) return CANCELLED;
@@ -220,14 +239,13 @@ export class BoundedTransport implements TransportPort {
     this.#active.set(scope.credentialRef, active + 1);
     try {
       let credential: Credential | null = null;
-      let late: Sent | null = null;
-      try {
-        const got = await this.#bounded(job, job.end - this.#clock.now(), () => this.#o.credentials.lease(scope, operationId(spec)));
-        if ('fault' in got) late = got; else credential = got.response;
-      } catch { /* the same as none */ }
+      const lease = await this.#bounded(job, job.end - this.#clock.now(), () => this.#o.credentials.lease(scope, operationId(spec)));
+      if ('response' in lease) credential = lease.response;
       // Nothing was sent yet, so this is certain for a write as well.
-      if (late && 'fault' in late && late.fault !== 'connection') return late.fault === 'cancelled' ? CANCELLED : failure('unavailable', 'TIMEOUT');
+      else if (lease.fault !== 'connection') return lease.fault === 'cancelled' ? CANCELLED : failure('unavailable', 'TIMEOUT');
       if (!credential || credential.ref !== scope.credentialRef) return failure('denied', 'DENIED');
+      const refused = await permit?.();
+      if (refused) return refused;
       if (signal.aborted) return CANCELLED;
       const started = this.#clock.now();
       if (started >= job.end) return failure('unavailable', 'TIMEOUT', false);
@@ -247,12 +265,13 @@ export class BoundedTransport implements TransportPort {
       const answer = readAnswer(spec, sent.response, now);
       log(answer.kind, answer.providerRequestId);
       const wait = answer.kind === 'throttled' ? answer.waitMs ?? answer.restMs : answer.restMs;
-      if (wait !== null && wait > 0) this.#quiet.set(scope.credentialRef, Math.max(this.#quiet.get(scope.credentialRef) ?? 0, now + wait));
+      if (wait !== null && wait > 0) this.#quiet.set(scope.credentialRef, Math.max(this.#quiet.get(scope.credentialRef) ?? 0, now + Math.min(wait, QUIET_MS)));
       switch (answer.kind) {
         case 'ok': return answer;
         case 'denied': return failure('denied', 'DENIED');
         case 'refused': return failure('failed', 'PROVIDER');
-        case 'throttled': return failure('unavailable', 'THROTTLED', true, wait === null ? {} : { retryAfterMs: wait });
+        // A write has used up its grant, so the same request cannot simply be repeated.
+        case 'throttled': return failure('unavailable', 'THROTTLED', !write, wait === null ? {} : { retryAfterMs: wait });
         case 'unavailable': return write ? failure('unknown', 'UNKNOWN') : failure('unavailable', 'UNAVAILABLE', true, answer.waitMs === null ? {} : { retryAfterMs: answer.waitMs });
         default: return this.#unusable(spec); // malformed, too large or redirected
       }
@@ -263,15 +282,15 @@ export class BoundedTransport implements TransportPort {
   }
 
   /** Races work against the time and the caller. Whatever it does later is ignored. */
-  #bounded<T>(job: Job, ms: number, work: (signal: AbortSignal) => Promise<T>): Promise<Sent<T>> {
+  #bounded<T>(job: Job | null, ms: number, work: (signal: AbortSignal) => Promise<T>): Promise<Sent<T>> {
     return new Promise((resolve) => {
       const stop = new AbortController();
-      const finish = (s: Sent<T>): void => { cancel(); job.signal.removeEventListener('abort', aborted); resolve(s); };
+      const finish = (s: Sent<T>): void => { cancel(); job?.signal.removeEventListener('abort', aborted); resolve(s); };
       const aborted = (): void => { finish({ fault: 'cancelled' }); stop.abort(); };
       const cancel = this.#clock.after(Math.max(0, ms), () => { finish({ fault: 'timeout' }); stop.abort(); });
-      job.signal.addEventListener('abort', aborted, { once: true });
+      job?.signal.addEventListener('abort', aborted, { once: true });
       // The fault of a wire may hold provider text, so only its code counts.
-      const lost = (e: unknown): void => { finish({ fault: isPlainFault(e, 'TIMEOUT') ? 'timeout' : 'connection' }); };
+      const lost = (e: unknown): void => { finish({ fault: hasCode(e, 'TIMEOUT') ? 'timeout' : 'connection' }); };
       try { work(stop.signal).then((response) => { finish({ response }); }, lost); } catch (e) { lost(e); }
     });
   }
@@ -290,8 +309,8 @@ export class BoundedTransport implements TransportPort {
   #project({ spec, scope, wanted, private: seen }: Job, items: readonly JsonObject[]): unknown {
     const rows = items.map((item) => {
       const row: Record<string, unknown> = {};
-      const id = spec.paging ? at(item, spec.paging.stableId) : undefined;
-      if (typeof id === 'string') seen.add(id);
+      const hidden = [...(spec.paging ? [spec.paging.stableId] : []), ...spec.projection.fields.filter((f) => f.transform === 'ref').map((f) => f.from)];
+      for (const from of hidden) { const id = at(item, from); if (typeof id === 'string') seen.add(id); }
       for (const f of spec.projection.fields) { const v = this.#field(scope, spec, f, at(item, f.from)); if (v !== undefined) row[f.to] = v; }
       return { ...pick(this.#o.supply.item(scope, spec, Object.freeze({ ...row })), spec.projection.supplied), ...row };
     });
@@ -305,27 +324,45 @@ export class BoundedTransport implements TransportPort {
     switch (field.transform) {
       case 'copy': return ['string', 'number', 'boolean'].includes(typeof v) ? v : undefined;
       case 'digest': return digestJson(v);
-      case 'ref': return this.#o.refs.mint(scope, operationId(spec), field.to, v);
+      case 'ref': {
+        const ref = this.#o.refs.mint(scope, operationId(spec), field.to, v);
+        // Whatever the identifier looks like, a reference made from it is not random.
+        if ([ref].flat().some((x) => (Array.isArray(v) ? v : [v]).some((id) => String(id).length >= 6 && String(x).includes(String(id))))) throw new Error('a reference holds its identifier');
+        return ref;
+      }
       case 'time': { const ms = typeof v === 'string' ? Date.parse(v) : NaN; return Number.isFinite(ms) ? new Date(ms).toISOString() : undefined; }
       case 'code': return typeof v === 'string' && /^[a-z][a-z0-9_-]{0,47}$/i.test(v) ? v.toLowerCase().replaceAll('_', '-') : undefined;
       // A name that does not fit could be anything, so only a stand-in for it is shown.
-      case 'alias': return typeof v === 'string' && /^[A-Za-z0-9][A-Za-z0-9._ -]{0,62}$/.test(v) ? v : `hidden-${digestJson(v).slice(0, 12)}`;
+      case 'alias': return typeof v === 'string' && /^[A-Za-z0-9][A-Za-z0-9._ -]{0,62}$/.test(v) && !PROVIDER_ID.test(v) && !looksReal(v) ? v : `hidden-${digestJson(v).slice(0, 12)}`;
     }
   }
 }
 
+/** How many items the result has room for, by its own schema. */
+function roomFor(spec: OperationSpec): number {
+  const most = at(spec.outputSchema, '/oneOf/0/properties/data/properties/items/maxItems');
+  return typeof most === 'number' ? Math.min(most, LIMITS.pageSize) : LIMITS.pageSize;
+}
 const pick = (from: JsonObject, names: readonly string[]): JsonObject => Object.fromEntries(names.filter((n) => Object.hasOwn(from, n) && from[n] !== undefined).map((n) => [n, from[n]]));
 
-/** Everything that a bounded job can read, following its own handles. At most ten provider pages in all. */
-export async function collect(port: TransportPort, operation: string, scope: ResolvedScope, params: JsonObject, signal: AbortSignal): Promise<{ readonly items: readonly JsonObject[]; readonly complete: boolean; readonly last: Result }> {
+/**
+ * Everything that a bounded job can read, following its own handles: at most ten
+ * provider pages, and one deadline for all of them. `complete` is false if any
+ * page was not whole.
+ */
+export async function collect(port: TransportPort, clock: Clock, operation: string, scope: ResolvedScope, params: JsonObject, signal: AbortSignal): Promise<{ readonly items: readonly JsonObject[]; readonly complete: boolean; readonly last: Result }> {
+  const { min, max } = LIMITS.deadlineMs;
+  const end = clock.now() + (typeof params['deadlineMs'] === 'number' ? params['deadlineMs'] : max);
+  const page = (isPlainObject(params['page']) ? params['page'] : {}) as JsonObject;
   const items: JsonObject[] = [];
-  let next: string | undefined;
-  for (let n = 0; ; n++) {
-    const page = (isPlainObject(params['page']) ? params['page'] : {}) as JsonObject;
-    const last = await port.request(operation, scope, next === undefined ? params : { ...params, page: { ...page, cursor: next } }, signal);
+  let next: string | undefined, whole = true;
+  for (let n = 1; ; n++) {
+    const deadlineMs = n === 1 ? params['deadlineMs'] : end - clock.now();
+    const last = await port.request(operation, scope, { ...params, ...(deadlineMs === undefined ? {} : { deadlineMs }), ...(next === undefined ? {} : { page: { ...page, cursor: next } }) }, signal);
     const found = (last.data as { items?: unknown } | undefined)?.items;
     if (isDenseArray(found)) items.push(...(found as JsonObject[]));
+    whole &&= last.status === 'ok';
     next = last.next;
-    if (next === undefined || n + 1 >= LIMITS.pages) return { items, complete: last.status === 'ok' && next === undefined, last };
+    if (next === undefined || n >= LIMITS.pages || end - clock.now() < min) return { items, complete: whole && next === undefined, last };
   }
 }

@@ -15,7 +15,8 @@ const result = await transport.request('inventory.list/zone', scope, input, sign
 `scope` comes from the policy engine, never from the caller. `input` is the
 request of the tool, and is checked again here. The call throws a `Refusal` only
 for an unknown operation or an input that is not valid. Everything else is a
-result. Whoever returns it still runs `checkResult` of the catalogue.
+result. Whoever returns it still runs `checkResult` of the catalogue, and records
+a `Refusal`, since the transport has nothing to record yet.
 
 `tests/cloudflare/architecture/transport/support.ts` wires it to the
 [simulator](../verification/simulator.md) in a few lines.
@@ -47,12 +48,12 @@ stateDiagram-v2
 | --- | --- | --- |
 | 401, 403, 404 | `denied` `DENIED` | the same |
 | Other 4xx, or `success: false` with any status | `failed` `PROVIDER` | the same |
-| 429 | retried, then `unavailable` `THROTTLED` | `unavailable` `THROTTLED`, sent once |
+| 429 | retried, then `unavailable` `THROTTLED` | `unavailable` `THROTTLED`, not retryable: the grant is used up |
 | 408, 5xx, lost connection | retried, then `unavailable` `UNAVAILABLE` | `unknown` |
 | No answer in time | retried, then `unavailable` `TIMEOUT` | `unknown` |
-| 3xx, cut off, too large, wrong shape | `failed` `PROVIDER` | `unknown` |
+| 3xx, no real status, cut off, too large, wrong shape | `failed` `PROVIDER` | `unknown` |
 | GraphQL data with errors | `partial`, warning `provider-partial` | not possible |
-| GraphQL errors only | `failed` `PROVIDER` | not possible |
+| GraphQL errors only | `failed` `PROVIDER`, or `denied` for the code `authz` | not possible |
 | Cancelled before sending | `unavailable`, warning `cancelled` | the same |
 | Cancelled after sending | `unavailable`, warning `cancelled` | `unknown`, warning `cancelled` |
 | Handle unknown, expired or somebody else's | `denied` `STALE` | not possible |
@@ -70,35 +71,44 @@ what comes next, by reading.
 | Budget | Value |
 | --- | --- |
 | Provider pages for one job, continuations included | `paging.maxPages`, at most 10 |
-| Records on one page | the asked limit, at most `paging.pageSize` and 100 |
+| Records on one page | the asked limit, at most `paging.pageSize`. If the provider gives more, up to what the result has room for |
 | Tries for one page | `retries.max` more, at most 2, for safe reads only |
 | Requests in one call | `budget.calls` |
 | Time | the smaller of `deadlineMs` and `budget.deadlineMs` |
 | Time for one try of a read | half of what is left, or all of it for the last try |
 | Bytes in one answer | `budget.responseBytes` |
 | Requests under way for one credential | 4 |
-| A continuation | 10 minutes, and the newest 1,000 |
+| A continuation | 10 minutes, and the newest 1,000 of one tenant and subject |
+| An audit record | 5 seconds |
+| A pause that the provider asks for | kept for at most one hour, then tried again |
 
 Before a retry it waits 125 to 250 ms, then 250 to 500 ms, or longer if the
 provider asks for that in `Retry-After`. If the wait would pass the deadline, the
 result comes at once with `retryAfterMs`. A `RateLimit` header with nothing left
-also keeps the credential quiet, for every operation.
+also keeps the credential quiet, for every operation. That is stricter than
+needed where limits hold for one endpoint: `budget.rateClass` and
+`RateLimit-Policy` are not used yet.
 
 ## Pages
 
 One call reads one provider page and returns a handle for the next. An empty page
 that is not the last is skipped. `collect` follows the handles for callers inside
-the broker.
+the broker, under one deadline, and says whether every page was whole.
 
 - A handle is random. The provider's cursor stays in memory here, bound to the
   tenant, subject, environment, credential and its generation, policy revision,
   scope values, operation, target, filter, limit and catalogue. With any other of
   these the answer is `STALE`.
 - Records are deduplicated by the catalogue's stable id over the whole job.
-- A cursor that comes back, or a page of only known records, ends the list with
-  `page-loop`. Ten pages end it with `page-limit`. Both are `partial` and have no
-  handle. **A `partial` list is not complete, and nothing may be concluded from
+- A short page is not the end. Without a total from the provider, only an empty
+  page is, which costs one more request.
+- A list that ends early is `partial` and says why:
+  `page-loop` (a cursor that comes back, or a page of only known records),
+  `page-limit` (ten pages), `call-limit` (`budget.calls`), `more-not-shown` (the
+  provider says that there is more, but not where) and `item-limit` (one page had
+  more than the result has room for). **A `partial` list is not complete, and nothing may be concluded from
   what is missing in it.**
+- Reading the same handle again is a safe read, and does not count for the ten pages.
 - `single` operations get everything in one answer. Each next page reads it again.
 - A filter is applied to the projected records, so a page can be empty and still
   have a next one. A page that shifts while it is being read can hide a record.
@@ -107,17 +117,22 @@ the broker.
 
 | Port | Obligation |
 | --- | --- |
-| `wire.send` | Sends once, to the one reviewed origin. No redirect, no retry of its own. Stops reading at `maxBytes`, honours `signal` |
+| `wire.send` | Sends once, to the one reviewed origin. No redirect, no retry of its own. Stops reading at `maxBytes`. Ends the request when `signal` says so, otherwise more than four can be under way. Headers are a plain object with lower-case names |
 | `credentials.lease` | Checks that the grant and its generation still hold. The secret goes to the wire and nowhere else |
-| `refs.mint` | A random reference for a provider identifier. The transport refuses a result that contains the identifier itself |
+| `refs.mint` | A random reference for a provider identifier. The transport refuses a result with a reference that holds its identifier |
 | `supply` | The fields that the projection lists as `supplied` or `beside` |
-| `audit` | `begin` is durable before it returns. Neither record holds a provider body or an identifier |
-| `writes.claim` | The single-use grant (#84). Without it every write is denied |
+| `audit` | Each record is durable before the call returns or its promise resolves. Neither record holds a provider body or an identifier |
+| `writes.claim` | The single-use grant (#84), asked right before the write is sent. Only `true` counts. Without it every write is denied |
 
 The transport remembers sent writes only in memory. **The ledger behind
 `writes.claim` must be durable**, or a restart would forget them.
 
-An `alias` is a name from the provider that has a harmless form. That does not
+A GraphQL document has a limit of its own, and an answer that fills it looks
+complete. Ask for one record more than the result has room for: then it is
+`partial` with `item-limit`.
+
+An `alias` is a name from the provider that has a harmless form. Any other
+name is shown as `hidden-` and part of its digest. A harmless form does not
 make it harmless: for names that can hold data, such as KV keys, the catalogue
 must project a `digest` or a `ref`.
 

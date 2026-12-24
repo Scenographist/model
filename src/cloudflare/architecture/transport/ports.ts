@@ -49,10 +49,10 @@ export interface TransportOptions {
   readonly refs: { mint(scope: ResolvedScope, operation: string, field: string, value: unknown): string | readonly string[] };
   /** Adds the fields that the projection lists as `supplied`, or as `beside` for a list. */
   readonly supply: { item(scope: ResolvedScope, spec: OperationSpec, projected: JsonObject): JsonObject; beside?(scope: ResolvedScope, spec: OperationSpec, items: readonly JsonObject[]): JsonObject };
-  /** `begin` must be durable before it returns. If either throws, there is no answer. */
-  readonly audit: { begin(intent: AuditIntent): void; end(auditId: string, outcome: AuditOutcome): void };
-  /** The single-use grant of a write (#84). Without it every write is denied. */
-  readonly writes?: { claim(scope: ResolvedScope, operation: string, requestId: string, inputDigest: string): boolean };
+  /** Durable before it returns, or before its promise resolves. If either fails or takes too long, there is no answer. */
+  readonly audit: { begin(intent: AuditIntent): void | Promise<void>; end(auditId: string, outcome: AuditOutcome): void | Promise<void> };
+  /** Uses up the single-use grant of a write (#84), right before it is sent. Only `true` lets it through. Without it every write is denied. */
+  readonly writes?: { claim(scope: ResolvedScope, operation: string, requestId: string, inputDigest: string): boolean | Promise<boolean> };
   /** Between 0 and 1. For jitter only. */
   readonly random: () => number;
   /** 32 characters of [A-Za-z0-9_-] that cannot be guessed. */
