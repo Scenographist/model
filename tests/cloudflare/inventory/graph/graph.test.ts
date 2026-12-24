@@ -251,3 +251,33 @@ test('a graph of 1,000 resources and 2,000 edges builds and walks in bounded tim
   t.diagnostic(`1,000 resources and 2,000 declared edges built in ${Math.round(built)} ms`);
   assert.ok(built < 5_000, `${Math.round(built)} ms`);
 });
+
+test('a resource that is gone has no edges left, and no children', () => {
+  const version = seen('worker-version', uuid(9), {}, { within: { kind: 'worker', providerId: 'scenographist-preview' }, label: 'v9' });
+  const before = [settings([bind('DB', 'd1', DB)]), read('worker-version', [version], { subject: 'scenographist-preview' })];
+  assert.ok(lines(build(before)).some((l) => l.startsWith('api binds database as DB: matched')));
+  const g = build([...before, read('worker', [], { coverage: cover('complete', T1) })]);
+  assert.equal(node(g, 'api').state, 'absent');
+  assert.deepEqual(lines(g).filter((l) => l.startsWith('api ') && !/: absent, contradicted$/.test(l)), []);
+  assert.ok(![...g.nodes.values()].some((n) => n.kind === 'worker-version'));
+});
+
+test('a later read that shows a name bound to something else replaces the edge, also when it is partial', () => {
+  const other = uuid(2);
+  const scope = scopeOf({ resources: [...PREVIEW, { alias: 'other', kind: 'd1', account: 'main', providerId: other }] });
+  const partial = settings([bind('DB', 'd1', other)], { coverage: cover('partial', T1, 'MALFORMED_ITEM'), edgesComplete: [] });
+  const db = lines(build([settings([bind('DB', 'd1', DB)]), partial], scope)).filter((l) => l.includes(' as DB'));
+  assert.deepEqual(db, ['api binds database as DB: drifted, contradicted', 'api binds other as DB: undeclared, single-source']);
+  const queue = settings([bind('DB', 'queue', QUEUE, 'produces')], { coverage: cover('partial', T1, 'MALFORMED_ITEM'), edgesComplete: [] });
+  assert.ok(!lines(build([settings([bind('DB', 'd1', DB)]), queue])).some((l) => / as DB: matched/.test(l)));
+});
+
+test('any binding name keeps its edge', () => {
+  for (const [name, label] of [['_DB', '_DB'], ['$db', '$db'], ['Ünsafe name', undefined]] as const) {
+    const declaration: Declaration = { ...DECLARED, edges: DECLARED.edges.map((e) => (e.label === 'DB' ? { ...e, label: name } : e)) };
+    const [edge] = build([settings([bind(name, 'd1', DB)])], preview, declaration).edges.filter((e) => e.kind === 'binds' && e.confidence === 'confirmed');
+    assert.ok(edge, name);
+    if (label) assert.equal(edge.label, label);
+    else assert.match(edge.label!, /^x-[0-9a-f]{12}$/);
+  }
+});

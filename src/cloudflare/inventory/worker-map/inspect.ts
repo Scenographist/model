@@ -18,7 +18,7 @@ export interface WorkerMapOptions {
   /** Digests of artifacts that were built and checked outside the provider. */
   readonly artifacts?: (workerAlias: string) => readonly { readonly digest: string; readonly commit: string }[];
 }
-export interface WorkerMap { call(tool: string, input: unknown): Promise<Result> }
+export interface WorkerMap { call(tool: string, input: unknown, signal?: AbortSignal): Promise<Result> }
 
 /** Types whose names say nothing private. Others are only counted unless the configuration names them. */
 const PLAIN_TYPES: ReadonlySet<string> = new Set(['ai', 'assets', 'd1', 'durable_object_namespace', 'kv_namespace', 'queue', 'r2_bucket', 'ratelimit', 'service', 'vectorize', 'version_metadata', 'workflow', 'browser', 'images', 'hyperdrive', 'analytics_engine']);
@@ -141,5 +141,5 @@ export function createWorkerMap({ session, worker, pages, evidence = () => [], a
       default: throw unavailable();
     }
   };
-  return { call: (tool, input) => session.call(tool, input, { 'worker.inspect': inspect }) };
+  return { call: (tool, input, signal) => session.call(tool, input, { 'worker.inspect': inspect }, signal) };
 }
