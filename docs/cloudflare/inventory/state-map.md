@@ -112,7 +112,7 @@ An empty page with a cursor is not the end of a list.
   token. Whether "D1 Read" really refuses a write is also unverified, which is
   why only constants can be sent.
 - Buckets of another jurisdiction may need a request header that the catalogue
-  cannot describe. If the provider leaves them out of the list, they look absent.
+  cannot describe. One that is missing from the list is `unknown`, not `absent`.
 - A schema is compared by its text. A newer SQLite could word a changed table
   differently, and that would look like drift.
 - The transport must send the `prefix` it is given. The answer is checked, but a
