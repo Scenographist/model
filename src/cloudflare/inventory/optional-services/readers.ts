@@ -3,7 +3,7 @@
 // keys, headers and addresses are left where they are.
 import { isPlainObject } from '../../../core/json-schema.ts';
 import type { ResourceKind } from '../../architecture/catalog/index.ts';
-import { asArray, asOne, type AssignedScope, boolAt, countAt, type Coverage, type Fact, type Facts, heldIn, HEX32, type ObservedEdge, type ObservedNode, type Read, SKIP, stringAt, timeAt } from '../graph/index.ts';
+import { asArray, asOne, type AssignedScope, boolAt, countAt, type Coverage, type Fact, type Facts, heldIn, HEX32, nameAt, type ObservedEdge, type ObservedNode, type Read, SKIP, stringAt, timeAt } from '../graph/index.ts';
 import { type Capability, CONTAINER, GATEWAYS, INDEXES, KIND_OF, MODELS, WORKFLOW_VERSIONS, WORKFLOWS } from './operations.ts';
 
 const NAME = /^[\x21-\x7e]{1,255}$/;
@@ -23,9 +23,9 @@ const vectorize: Reader = async ({ scope, read }, account) => {
   const held = heldIn(scope, account, 'vectorize');
   const { items: nodes, coverage } = await read({
     operation: INDEXES, place: { account }, items: asArray, identity: (n: ObservedNode) => n.providerId,
-    project: (i): ObservedNode | typeof SKIP => {
+    project: (i): ObservedNode | null | typeof SKIP => {
       const name = stringAt(i, 'name', NAME);
-      return name !== undefined && held.has(name) ? node('vectorize', name, given({ createdAt: timeAt(i, 'created_on'), dimensions: countAt(at(i, 'config'), 'dimensions'), metric: code(at(i, 'config'), 'metric') })) : SKIP;
+      return name !== undefined && held.has(name) ? node('vectorize', name, given({ createdAt: timeAt(i, 'created_on'), dimensions: countAt(at(i, 'config'), 'dimensions'), metric: code(at(i, 'config'), 'metric') })) : nameAt(i, 'name') === undefined ? null : SKIP;
     },
   });
   return [{ account, coverage, nodes, edges: [] }];
@@ -37,12 +37,12 @@ const aiGateway: Reader = async ({ scope, read }, account) => {
   const held = heldIn(scope, account, 'ai-gateway');
   const { items: nodes, coverage } = await read({
     operation: GATEWAYS, place: { account }, items: asArray, identity: (n: ObservedNode) => n.providerId,
-    project: (i): ObservedNode | typeof SKIP => {
+    project: (i): ObservedNode | null | typeof SKIP => {
       const id = stringAt(i, 'id', NAME);
       return id !== undefined && held.has(id) ? node('ai-gateway', id, given({
         createdAt: timeAt(i, 'created_at'), authentication: boolAt(i, 'authentication'), collectLogs: boolAt(i, 'collect_logs'), cacheSeconds: countAt(i, 'cache_ttl'), rateLimit: countAt(i, 'rate_limiting_limit'),
         rateWindowSeconds: countAt(i, 'rate_limiting_interval'), rateTechnique: code(i, 'rate_limiting_technique'), dlp: enabled(i, 'dlp'), spendLimits: enabled(i, 'spend_limits'), zeroRetention: boolAt(i, 'zdr'), logpush: boolAt(i, 'logpush'),
-      })) : SKIP;
+      })) : nameAt(i, 'id') === undefined ? null : SKIP;
     },
   });
   return [{ account, coverage, nodes, edges: [] }];
@@ -53,9 +53,9 @@ const workflows: Reader = async ({ scope, read }, account) => {
   interface Flow { readonly id: string; readonly script: string | undefined; readonly facts: Facts }
   const { items, coverage } = await read({
     operation: WORKFLOWS, place: { account }, items: asArray, identity: (f: Flow) => f.id,
-    project: (i): Flow | typeof SKIP => {
+    project: (i): Flow | null | typeof SKIP => {
       const id = stringAt(i, 'name', NAME);
-      return id !== undefined && held.has(id) ? { id, script: stringAt(i, 'script_name', NAME), facts: given({ createdAt: timeAt(i, 'created_on'), className: stringAt(i, 'class_name', /^[A-Za-z_$][A-Za-z0-9_$]{0,62}$/) }) } : SKIP;
+      return id !== undefined && held.has(id) ? { id, script: stringAt(i, 'script_name', NAME), facts: given({ createdAt: timeAt(i, 'created_on'), className: stringAt(i, 'class_name', /^[A-Za-z_$][A-Za-z0-9_$]{0,62}$/) }) } : nameAt(i, 'name') === undefined ? null : SKIP;
     },
   });
   const also: Coverage[] = [];

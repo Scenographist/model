@@ -11,7 +11,7 @@ export interface CapabilityOptions {
   readonly session: GraphSession;
   readonly profile: CapabilityProfile | null;
 }
-export interface Capabilities { call(tool: string, input: unknown): Promise<Result> }
+export interface Capabilities { call(tool: string, input: unknown, signal?: AbortSignal): Promise<Result> }
 
 type YesNo = 'yes' | 'no' | 'unknown';
 interface Levels { availability: Availability; reasons: string[]; documented: boolean; enabled: boolean; configured: YesNo; entitled: YesNo; permission: 'verified' | 'missing' | 'refused' | 'unknown'; observed: YesNo; bindingsKnown: boolean; verifiedAt?: string }
@@ -89,5 +89,5 @@ export function createCapabilities({ session, profile: given }: CapabilityOption
     if (call.input.target !== session.projectRef()) throw unavailable();
     return session.page(call, scope, () => look({ scope, read }, call.spec.variant as Capability));
   };
-  return { call: (tool, input) => session.call(tool, input, { 'capability.inspect': inspect }) };
+  return { call: (tool, input, signal) => session.call(tool, input, { 'capability.inspect': inspect }, signal) };
 }

@@ -237,3 +237,16 @@ test('on the real transport, each service gives the same facts', { skip: missing
   }
   assert.deepEqual(w.failed, []);
 });
+
+test('a caller that gives up causes no further call, and an unreadable item does not hide a service', async () => {
+  const { w, map, inventory } = setup();
+  const stop = new AbortController();
+  const answer = w.answer;
+  w.answer = (a, signal) => { stop.abort(); return answer(a, signal); };
+  const r = await map.call('capability.inspect', { v: 1, requestId: REQUEST_ID, target: inventory.projectRef(), kind: 'workflows' }, stop.signal);
+  assert.deepEqual([r.status, r.warnings, w.attempts.length], ['unavailable', ['cancelled'], 1]);
+  for (const kind of ['vectorize', 'aiGateway', 'workflows'] as const) {
+    const d = await setup({ [READ[kind]]: [{}] }).look(kind);
+    assert.deepEqual([d.availability, d.reasons.includes('malformed-item'), d.items.map((i) => i['state'])], ['partial', true, ['unknown']], kind);
+  }
+});
