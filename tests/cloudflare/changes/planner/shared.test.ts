@@ -62,7 +62,8 @@ test('looking again does not cancel a call that is still reading', async () => {
 test('a list says how long its pages are, and a broken answer is not quoted', async () => {
   const answers: ApiAnswer[] = [];
   const wire = new Wire({ clock: new ManualClock(), requestId: 'r', credentials: { resolve: (ref) => ({ ref, secret: 's' }) }, transport: { send: async () => answers.shift() as ApiAnswer } });
-  const page = (n: number, result_info?: object): void => { answers.push({ status: 200, headers: {}, body: JSON.stringify({ success: true, result: Array.from({ length: n }, (_, i) => ({ i })), result_info }) }); };
+  let id = 0;
+  const page = (n: number, result_info?: object): void => { answers.push({ status: 200, headers: {}, body: JSON.stringify({ success: true, result: Array.from({ length: n }, () => ({ id: id++ })), result_info }) }); };
   const all = (): Promise<unknown[]> => wire.all('c', 'x/y', '/x');
   page(20, { per_page: 20 }); page(20, { per_page: 20 }); page(3, { per_page: 20 });
   assert.equal((await all()).length, 43);
@@ -70,6 +71,8 @@ test('a list says how long its pages are, and a broken answer is not quoted', as
   assert.equal((await all()).length, 25);
   page(20, { total_count: 25 }); page(0, { total_count: 25 });
   await assert.rejects(all(), /incomplete/);
+  page(20, { total_count: 25 }); answers.push(answers[0] as ApiAnswer);
+  await assert.rejects(all(), /repeats/, 'the same page twice is not 40 items');
   answers.push({ status: 200, headers: {}, body: 'jane@customer.test' });
   await assert.rejects(all(), (e: Error) => e.message === 'unexpected answer');
 });
