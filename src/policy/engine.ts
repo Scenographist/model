@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { Refusal } from '../core/refusal.ts';
 import { AuditLog } from './audit.ts';
 import { closed, deepFreeze, HEX64, recordDigest } from './digest.ts';
@@ -72,7 +73,7 @@ export type PolicyDecision = Readonly<{
   requestDigest: string;
   issuedAt: number;
 }> & (
-  | Readonly<{ allow: true; reason: 'allowed'; project: string; purpose: Purpose; operation: Operation; assets: readonly string[]; expiresAt: number }>
+  | Readonly<{ allow: true; reason: 'allowed'; principal: string; project: string; purpose: Purpose; operation: Operation; assets: readonly string[]; expiresAt: number; tool: string | null; paths: readonly string[] | null; target: string | null }>
   | Readonly<{ allow: false; reason: DenyReason }>
 );
 export type Allowed = Extract<PolicyDecision, { allow: true }>;
@@ -112,11 +113,11 @@ const need = (ok: boolean, code: string): void => {
 };
 const isTime = (t: unknown): t is number => Number.isSafeInteger(t) && (t as number) >= 0;
 const strings = (v: unknown, test: (s: string) => boolean, max = 256): v is string[] =>
-  Array.isArray(v) && v.length <= max && new Set(v).size === v.length && v.every((s) => typeof s === 'string' && test(s));
+  Array.isArray(v) && v.length <= max && new Set(v).size === v.length && Array.from(v).every((s) => typeof s === 'string' && test(s));
 
 function validRequest(r: unknown): r is PolicyRequest {
   if (!closed(r, REQUEST_KEYS, ['tool', 'paths', 'target'])) return false;
-  return typeof r['principal'] === 'string' && ID.test(r['principal'])
+  return Object.values(r).every((v) => v !== undefined) && typeof r['principal'] === 'string' && ID.test(r['principal'])
     && typeof r['project'] === 'string' && ID.test(r['project'])
     && includes(PURPOSES, r['purpose']) && includes(OPERATIONS, r['operation'])
     && typeof r['destination'] === 'string'
@@ -154,12 +155,11 @@ export class PolicyEngine {
   readonly #operators = new Map<string, Operator>();
   readonly #assets = new Map<string, AssetFacts>();
   readonly #grants = new Map<string, Grant>();
-  readonly #approvals = new Map<string, number>();
+  readonly #approvals = new Map<string, { readonly until: number; readonly project: string; readonly assets: readonly string[] }>();
   readonly #live = new Map<string, { decision: Allowed; grantId: string }>();
   readonly #listeners = new Set<(event: Invalidation) => void>();
   #stopped = false;
   #externalSeen = false;
-  #seq = 0;
   #now = 0;
 
   constructor(options: PolicyEngineOptions) {
@@ -186,6 +186,11 @@ export class PolicyEngine {
     return now;
   }
 
+  /** Taking a right away must work even while the clock is wrong, so this keeps the last good time. */
+  #lastTime(): void {
+    try { this.#time(); } catch { /* the last good time stands */ }
+  }
+
   #note(event: string, principal: string, code: string, project?: string, assets?: readonly string[]): void {
     this.audit.append({ at: this.#now, event, allow: true, code, principal, project, assets });
   }
@@ -201,17 +206,29 @@ export class PolicyEngine {
     need(facts.rights === null || (closed(facts.rights, ['purposes', 'expiresAt']) && isTime(facts.rights.expiresAt) && strings(facts.rights.purposes, (p) => includes(PURPOSES, p) && p !== 'training')), 'invalid-asset');
     const key = `${facts.project}\0${facts.digest}`;
     // A changed description withdraws every answer given under the old one.
-    if (this.#assets.has(key)) this.#invalidate({ kind: 'asset', project: facts.project, digest: facts.digest, withdrawn: false });
+    const changed = this.#assets.has(key);
     this.#assets.set(key, deepFreeze(structuredClone(facts)));
     this.#note('asset-registered', operator, 'recorded', facts.project, [facts.digest]);
+    if (changed) this.#invalidate({ kind: 'asset', project: facts.project, digest: facts.digest, withdrawn: false });
+  }
+
+  /** Takes back a clean inspection. It can only remove rights, so it needs no operator. */
+  distrust(project: string, digest: string): void {
+    const key = `${project}\0${digest}`;
+    const facts = this.#assets.get(key);
+    if (facts?.inspection !== 'clean') return;
+    this.#lastTime();
+    this.#assets.set(key, deepFreeze({ ...facts, inspection: 'not-inspected' as const }));
+    this.audit.append({ at: this.#now, event: 'asset-distrusted', allow: false, code: 'not-inspected', project, assets: [digest] });
+    this.#invalidate({ kind: 'asset', project, digest, withdrawn: false });
   }
 
   withdrawAsset(operator: string, project: string, digest: string): void {
     this.#operator(operator);
-    this.#time();
+    this.#lastTime();
     this.#assets.delete(`${project}\0${digest}`);
-    this.#invalidate({ kind: 'asset', project, digest, withdrawn: true });
     this.#note('asset-withdrawn', operator, 'withdrawn', project, [digest]);
+    this.#invalidate({ kind: 'asset', project, digest, withdrawn: true });
   }
 
   grant(operator: string, input: GrantInput): void {
@@ -234,41 +251,41 @@ export class PolicyEngine {
 
   revokeGrant(operator: string, id: string): void {
     this.#operator(operator);
-    this.#time();
+    this.#lastTime();
     const g = this.#grants.get(id);
     need(g !== undefined, 'unknown-grant');
     this.#grants.delete(id);
     // Another principal may still read the project, but what this one derived is dropped.
-    this.#invalidate({ kind: 'project', project: g!.project, withdrawn: false });
     this.#note('grant-revoked', operator, 'revoked', g!.project);
+    this.#invalidate({ kind: 'project', project: g!.project, withdrawn: false });
   }
 
   /** Ends every grant of a project and forgets its assets. Access needs new grants and new registrations. */
   revokeProject(operator: string, project: string): void {
     this.#operator(operator);
-    this.#time();
+    this.#lastTime();
     for (const [id, g] of this.#grants) if (g.project === project) this.#grants.delete(id);
     for (const [key, a] of this.#assets) if (a.project === project) this.#assets.delete(key);
-    this.#invalidate({ kind: 'project', project, withdrawn: true });
     this.#note('project-revoked', operator, 'revoked', project);
+    this.#invalidate({ kind: 'project', project, withdrawn: true });
   }
 
   /** A human allows one exact request, once. */
   approve(operator: string, request: PolicyRequest, expiresAt: number): void {
     this.#operator(operator, true);
     const now = this.#time();
+    need(!this.stopped(), 'emergency-stop');
     need(validRequest(request), 'malformed-request');
     need(isTime(expiresAt) && expiresAt > now && expiresAt - now <= MAX_APPROVAL_MS, 'invalid-expiry');
-    this.#approvals.set(recordDigest(request), expiresAt);
+    this.#approvals.set(recordDigest(request), { until: expiresAt, project: request.project, assets: [...request.assets] });
     this.#note('request-approved', operator, 'approved', request.project, request.assets);
   }
 
   engageStop(operator: string): void {
     this.#operator(operator);
     this.#stopped = true;
-    this.#approvals.clear();
-    this.#invalidate({ kind: 'all' });
     this.#note('stop-engaged', operator, 'engaged');
+    this.#invalidate({ kind: 'all' });
   }
 
   /** Decisions and approvals from before the stop stay dead. */
@@ -287,11 +304,9 @@ export class PolicyEngine {
     } catch {
       // Unknown state counts as engaged.
     }
-    if (engaged && !this.#externalSeen) {
-      this.#approvals.clear();
-      this.#invalidate({ kind: 'all' });
-    }
+    const first = engaged && !this.#externalSeen;
     this.#externalSeen = engaged;
+    if (first) this.#invalidate({ kind: 'all' });
     return engaged;
   }
 
@@ -301,9 +316,10 @@ export class PolicyEngine {
   }
 
   #invalidate(event: Invalidation): void {
-    for (const [id, { decision }] of this.#live) {
-      if (event.kind === 'all' || (decision.project === event.project && (event.kind === 'project' || decision.assets.includes(event.digest)))) this.#live.delete(id);
-    }
+    const hit = (x: { readonly project: string; readonly assets: readonly string[] }): boolean => event.kind === 'all' || (x.project === event.project && (event.kind === 'project' || x.assets.includes(event.digest)));
+    for (const [id, { decision }] of this.#live) if (hit(decision)) this.#live.delete(id);
+    // A person approved the facts as they were.
+    for (const [key, approval] of this.#approvals) if (hit(approval)) this.#approvals.delete(key);
     // One failing listener must not keep another from purging.
     let failure: unknown;
     for (const listener of this.#listeners) {
@@ -321,7 +337,8 @@ export class PolicyEngine {
   decide(request: PolicyRequest): PolicyDecision {
     const valid = validRequest(request);
     const requestDigest = valid ? recordDigest(request) : recordDigest('malformed');
-    const id = `dec_${recordDigest([++this.#seq, requestDigest]).slice(0, 32)}`;
+    // Random, so that knowing a request does not give its decision away.
+    const id = `dec_${randomBytes(16).toString('hex')}`;
     const finish = (reason: DenyReason, code: string = reason): PolicyDecision => {
       this.audit.append({
         at: this.#now, event: 'decision', allow: false, code,
@@ -375,7 +392,7 @@ export class PolicyEngine {
     if (rule.requires.includes('synthetic') && facts.some((f) => !f.synthetic)) return finish('not-synthetic');
     if (rule.requires.includes('isolation') && !this.#isolated()) return finish('isolation-unavailable');
     if (rule.requires.includes('human')) {
-      const until = this.#approvals.get(requestDigest);
+      const until = this.#approvals.get(requestDigest)?.until;
       this.#approvals.delete(requestDigest);
       if (until === undefined || now >= until) return finish('human-approval-required');
       expiresAt = Math.min(expiresAt, until);
@@ -383,7 +400,8 @@ export class PolicyEngine {
 
     const decision: Allowed = deepFreeze({
       schema: DECISION_SCHEMA, id, requestDigest, issuedAt: now, allow: true, reason: 'allowed',
-      project: request.project, purpose: request.purpose, operation: request.operation, assets: [...request.assets], expiresAt,
+      principal: request.principal, project: request.project, purpose: request.purpose, operation: request.operation, assets: [...request.assets], expiresAt,
+      tool: request.tool ?? null, paths: request.paths ? [...request.paths] : null, target: request.target ?? null,
     });
     for (const [key, live] of this.#live) if (now >= live.decision.expiresAt) this.#live.delete(key);
     this.#live.set(id, { decision, grantId: grant.id });
@@ -427,5 +445,12 @@ export class PolicyEngine {
     if (!live) return no('decision-unknown');
     if (now >= live.decision.expiresAt) return no('decision-expired');
     return { ok: true, decision: live.decision };
+  }
+
+  /** As `recheck`, and spends the decision. Whatever cannot be undone uses this, so that one approval gives one action. */
+  consume(decision: Pick<PolicyDecision, 'id'>): ReturnType<PolicyEngine['recheck']> {
+    const r = this.recheck(decision);
+    if (r.ok) this.#live.delete(decision.id);
+    return r;
   }
 }

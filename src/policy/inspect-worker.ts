@@ -4,7 +4,7 @@
  */
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
-import { crc32 } from 'node:zlib';
+import { crc32, inflateSync } from 'node:zlib';
 
 interface Bounded {
   readZip(b: Uint8Array, o: object): { path: string; data: Buffer }[];
@@ -33,7 +33,23 @@ const used = { entries: 0, expandedBytes: 0, depth: 0 };
 const starts = (b: Buffer, ...magic: number[]): boolean => magic.every((m, i) => b[i] === m);
 const TEXT = ['txt', 'md', 'csv'];
 
+/** Chunks with a small fixed size. Text, profiles and private chunks can carry anything, so they are refused. */
+const CHUNKS: Readonly<Record<string, number>> = { IHDR: 13, PLTE: 768, IDAT: Infinity, IEND: 0, tRNS: 256, gAMA: 4, cHRM: 32, sRGB: 1, pHYs: 9, bKGD: 6, tIME: 7, sBIT: 4 };
+const CHANNELS: Readonly<Record<number, readonly [number, readonly number[]]>> = { 0: [1, [1, 2, 4, 8, 16]], 2: [3, [8, 16]], 3: [1, [1, 2, 4, 8]], 4: [2, [8, 16]], 6: [4, [8, 16]] };
+
+/** Bytes the pixel data must inflate to. */
+function rawSize(head: Buffer): number {
+  const [w, h, depth, colour, interlace] = [head.readUInt32BE(0), head.readUInt32BE(4), head[8]!, head[9]!, head[12]!];
+  const [channels, depths] = CHANNELS[colour] ?? refuse('malformed') as never;
+  if (!depths.includes(depth) || head[10] !== 0 || head[11] !== 0 || interlace > 1) refuse('malformed');
+  const pass = (x: number, y: number): number => (x > 0 && y > 0 ? y * (1 + Math.ceil((x * channels * depth) / 8)) : 0);
+  if (!interlace) return pass(w, h);
+  return [[0, 0, 8, 8], [4, 0, 8, 8], [0, 4, 4, 8], [2, 0, 4, 4], [0, 2, 2, 4], [1, 0, 2, 2], [0, 1, 1, 2]].reduce((n, [x0, y0, dx, dy]) => n + pass(Math.ceil((w - x0!) / dx!), Math.ceil((h - y0!) / dy!)), 0);
+}
+
 function png(b: Buffer): void {
+  const data: Buffer[] = [];
+  let raw = 0;
   let end = false;
   let first = true;
   for (let i = 8; i < b.length; ) {
@@ -43,13 +59,23 @@ function png(b: Buffer): void {
     const type = b.toString('latin1', i + 4, i + 8);
     if (crc32(b.subarray(i + 4, i + 8 + size)) !== b.readUInt32BE(i + 8 + size)) refuse('malformed');
     if (first !== (type === 'IHDR')) refuse('malformed');
+    if (!Object.hasOwn(CHUNKS, type)) refuse('unsupported-chunk');
+    if (size > CHUNKS[type]!) refuse('malformed');
     if (first && (size !== 13 || b.readUInt32BE(i + 8) === 0 || b.readUInt32BE(i + 12) === 0)) refuse('malformed');
     if (first && b.readUInt32BE(i + 8) * b.readUInt32BE(i + 12) > job.limits.pixels) refuse('too-large');
+    if (first) raw = rawSize(b.subarray(i + 8, i + 8 + size));
+    if (type === 'IDAT') data.push(b.subarray(i + 8, i + 8 + size));
     first = false;
     end = type === 'IEND';
     i += 12 + size;
   }
-  if (!end) refuse('malformed');
+  if (!end || !data.length) refuse('malformed');
+  if (raw > job.limits.expandedBytes - used.expandedBytes) refuse('too-large');
+  const packed = Buffer.concat(data);
+  // One byte more than allowed is enough to see that there is more.
+  const { buffer, engine } = inflateSync(packed, { maxOutputLength: raw + 1, info: true }) as unknown as { buffer: Buffer; engine: { bytesWritten: number } };
+  if (buffer.length !== raw || engine.bytesWritten !== packed.length) refuse('malformed');
+  used.expandedBytes += raw;
 }
 
 function inspect(b: Buffer, extension: string, depth: number): string {
@@ -71,7 +97,8 @@ function inspect(b: Buffer, extension: string, depth: number): string {
     const left = expandedBytes - used.expandedBytes;
     // Nested archives share one budget.
     const files = bounded.readZip(b, { limits: { zipEntries: archiveEntries - used.entries, zipEntryBytes: left, zipTotalBytes: left, ratio } });
-    used.entries += files.length;
+    // The reader drops folders, so the count comes from the archive's own end record, which it has just checked.
+    used.entries += b.readUInt16LE(b.lastIndexOf(Buffer.from([0x50, 0x4b, 5, 6])) + 10);
     for (const f of files) used.expandedBytes += f.data.length;
     if (files.some((f) => /(?:^|\/)(?:data\.pkl|vbaproject\.bin)$/i.test(f.path))) refuse('active-content');
     for (const f of files) inspect(f.data, extensionOf(f.path), depth + 1);
@@ -79,6 +106,7 @@ function inspect(b: Buffer, extension: string, depth: number): string {
   }
   if (starts(b, 0x1f, 0x8b)) {
     match('gz');
+    if (used.entries >= job.limits.archiveEntries) refuse('too-many-entries');
     const left = job.limits.expandedBytes - used.expandedBytes;
     if (left < 1) refuse('too-large');
     const out = bounded.gunzipBounded(b, { limits: { gzipBytes: left, ratio: job.limits.ratio } });

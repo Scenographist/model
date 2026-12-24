@@ -258,6 +258,82 @@ describe('time, revocation and stop', () => {
   });
 });
 
+describe('taking rights away', () => {
+  const ready = (over: Parameters<typeof world>[0] = {}): World => {
+    const w = world(over);
+    w.engine.registerAsset('registrar', facts());
+    w.engine.grant('registrar', grant());
+    return w;
+  };
+
+  it('ends an approval with the facts it was given for', () => {
+    const send = request('external-action');
+    const cases: ((w: World) => void)[] = [
+      (w) => { w.engine.revokeProject('registrar', 'stage-one'); w.engine.registerAsset('registrar', facts()); w.engine.grant('registrar', grant()); },
+      (w) => { w.engine.withdrawAsset('registrar', 'stage-one', A); w.engine.registerAsset('registrar', facts()); },
+      (w) => { w.engine.revokeGrant('registrar', 'grant-one'); w.engine.grant('registrar', grant()); },
+      (w) => w.engine.registerAsset('registrar', facts({ origin: 'tool-output' })),
+    ];
+    for (const act of cases) {
+      const w = ready();
+      w.engine.approve('human-ana', send, T0 + HOUR / 4);
+      act(w);
+      assert.equal(reason(w, send), 'human-approval-required');
+    }
+    const w = ready();
+    w.engine.approve('human-ana', send, T0 + HOUR / 4);
+    assert.equal(reason(w, send), 'allowed');
+  });
+
+  it('gives no approval during a stop', () => {
+    const w = ready();
+    w.external = true;
+    assert.throws(() => w.engine.approve('human-ana', request('external-action'), T0 + HOUR / 4), code('emergency-stop'));
+    w.external = false;
+    w.engine.engageStop('registrar');
+    assert.throws(() => w.engine.approve('human-ana', request('external-action'), T0 + HOUR / 4), code('emergency-stop'));
+  });
+
+  it('works while the clock runs backwards', () => {
+    const acts: ((w: World) => void)[] = [(w) => w.engine.revokeGrant('registrar', 'grant-one'), (w) => w.engine.withdrawAsset('registrar', 'stage-one', A), (w) => w.engine.revokeProject('registrar', 'stage-one')];
+    for (const act of acts) {
+      const w = ready();
+      const d = w.engine.decide(request('source-read'));
+      w.now = T0 - 1;
+      act(w);
+      w.now = T0;
+      assert.equal(w.engine.recheck(d).ok, false);
+      assert.equal(reason(w, request('source-read')), 'not-visible');
+    }
+  });
+
+  it('holds and is on record even when a listener fails', () => {
+    const w = ready();
+    w.engine.onInvalidate(() => { throw new Error('listener'); });
+    assert.throws(() => w.engine.registerAsset('registrar', facts({ classification: ['confidential'] })), /listener/);
+    assert.notEqual(reason(w, request('model-input')), 'allowed');
+    assert.throws(() => w.engine.engageStop('registrar'), /listener/);
+    assert.ok(w.engine.audit.entries().some((e) => e.event === 'stop-engaged'));
+  });
+
+  it('gives an id that cannot be guessed, and says what was allowed', () => {
+    const [one, two] = [ready(), ready()].map((w) => w.engine.decide(request('tool-exec')));
+    assert.ok(one?.allow && two?.allow);
+    assert.notEqual(one.id, two.id);
+    assert.deepEqual([one.principal, one.tool, one.paths, one.target], ['agent-one', 'unit-tests', null, null]);
+    const w = ready();
+    w.engine.approve('human-ana', request('external-action'), T0 + HOUR / 4);
+    const d = w.engine.decide(request('external-action'));
+    assert.ok(d.allow && d.target === 'fake/target');
+    assert.deepEqual([w.engine.consume(d).ok, w.engine.consume(d).ok, w.engine.recheck(d).ok], [true, false, false]);
+  });
+
+  it('denies a request with holes or undefined fields instead of failing', () => {
+    const w = ready();
+    for (const bad of [{ ...request('source-read'), tool: undefined }, { ...request('source-read'), assets: new Array(1) }]) assert.equal(w.engine.decide(bad as never).reason, 'malformed-request');
+  });
+});
+
 describe('derived cache', () => {
   const ready = (): { w: World; cache: DerivedCache<string> } => {
     const w = world();

@@ -24,6 +24,9 @@ export const QUARANTINE_LIMITS: QuarantineLimits = Object.freeze({
   fileBytes: 12 * 1024 ** 2, archiveEntries: 1_000, expandedBytes: 64 * 1024 ** 2, depth: 2, ratio: 100, pixels: 64_000_000, parseMs: 10_000,
 });
 
+/** All files that wait here together. */
+export const STORE_LIMITS = Object.freeze({ files: 1_000, bytes: 256 * 1024 ** 2 });
+
 export interface Verdict {
   /** `unavailable` means that nothing looked at the file. It is never a pass. */
   readonly outcome: 'clean' | 'refused' | 'unavailable';
@@ -45,7 +48,8 @@ export class Quarantine {
   readonly #runner: StrictRunner;
   readonly #parser: string;
   readonly #limits: QuarantineLimits;
-  readonly #items = new Map<string, { project: string; digest: string; extension: string; verdict: Verdict | null }>();
+  readonly #items = new Map<string, { project: string; digest: string; extension: string; verdict: Verdict | null; size: number }>();
+  #stored = 0;
 
   /** `dir` must not exist yet: the quarantine owns it. */
   constructor(options: { dir: string; engine: PolicyEngine; runner: StrictRunner; parser: string; limits?: Partial<QuarantineLimits> }) {
@@ -66,6 +70,7 @@ export class Quarantine {
         if (item.project !== event.project || (event.kind === 'asset' && item.digest !== event.digest)) continue;
         rmSync(join(this.#dir, key), { force: true });
         this.#items.delete(key);
+        this.#stored -= item.size;
       }
     });
   }
@@ -94,12 +99,17 @@ export class Quarantine {
     const known = this.#items.get(key);
     if (known) {
       // The same bytes under another extension are another claim, and need another look.
-      if (known.extension !== extension) this.#items.set(key, { ...known, extension, verdict: null });
+      if (known.extension !== extension) {
+        this.#items.set(key, { ...known, extension, verdict: null });
+        this.#engine.distrust(project, digest);
+      }
       return digest;
     }
+    if (this.#items.size >= STORE_LIMITS.files || this.#stored + bytes.length > STORE_LIMITS.bytes) throw new PolicyError('quarantine-full');
     writeFileSync(join(this.#dir, key), bytes, { flag: 'wx', mode: 0o600 });
     chmodSync(join(this.#dir, key), 0o400);
-    this.#items.set(key, { project, digest, extension, verdict: null });
+    this.#items.set(key, { project, digest, extension, verdict: null, size: bytes.length });
+    this.#stored += bytes.length;
     return digest;
   }
 
@@ -151,6 +161,7 @@ export class Quarantine {
       rmSync(root, { recursive: true, force: true });
     }
     if (verdict.outcome !== 'unavailable') this.#items.set(this.#key(project, digest), { ...item, verdict });
+    if (verdict.outcome === 'refused') this.#engine.distrust(project, digest);
     return verdict;
   }
 

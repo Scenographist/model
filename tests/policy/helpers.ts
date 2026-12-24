@@ -62,7 +62,8 @@ export function zip(entries: readonly ZipEntry[]): Buffer {
   let offset = 0;
   for (const e of entries) {
     const name = Buffer.from(e.name, 'latin1');
-    const packed = deflateRawSync(e.data);
+    const folder = e.name.endsWith('/');
+    const packed = folder ? Buffer.alloc(0) : deflateRawSync(e.data);
     const h = Buffer.alloc(30);
     h.writeUInt32LE(0x04034b50, 0);
     h.writeUInt16LE(20, 4);
@@ -77,7 +78,7 @@ export function zip(entries: readonly ZipEntry[]): Buffer {
     c.writeUInt16LE(20, 6);
     c.writeUInt16LE(8, 10);
     h.copy(c, 16, 14, 28);
-    c.writeUInt32LE(((e.mode ?? 0o100644) << 16) >>> 0, 38);
+    c.writeUInt32LE(((e.mode ?? (folder ? 0o040755 : 0o100644)) << 16) >>> 0, 38);
     c.writeUInt32LE(offset, 42);
     local.push(h, name, packed);
     central.push(c, name);
@@ -93,7 +94,7 @@ export function zip(entries: readonly ZipEntry[]): Buffer {
   return Buffer.concat([...local, dir, end]);
 }
 
-export function png(width = 2, height = 2, tail: Uint8Array = Buffer.alloc(0)): Buffer {
+export function png(width = 2, height = 2, tail: Uint8Array = Buffer.alloc(0), pixels?: Buffer, extra: readonly [string, Buffer][] = []): Buffer {
   const chunk = (type: string, data: Buffer): Buffer => {
     const body = Buffer.concat([Buffer.from(type, 'latin1'), data]);
     const out = Buffer.alloc(body.length + 8);
@@ -107,5 +108,5 @@ export function png(width = 2, height = 2, tail: Uint8Array = Buffer.alloc(0)): 
   head.writeUInt32BE(height, 4);
   head[8] = 8;
   const magic = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
-  return Buffer.concat([magic, chunk('IHDR', head), chunk('IDAT', deflateSync(Buffer.alloc(6))), chunk('IEND', Buffer.alloc(0)), tail]);
+  return Buffer.concat([magic, chunk('IHDR', head), ...extra.map(([type, data]) => chunk(type, data)), chunk('IDAT', deflateSync(pixels ?? Buffer.alloc(Math.min(height * (1 + width), 4096)))), chunk('IEND', Buffer.alloc(0)), tail]);
 }

@@ -166,7 +166,10 @@ describe('quarantine in the strict sandbox', { skip: repo ? false : 'SCENO_PRODU
     assert.equal(s.q.read(d, v.digest).toString(), 'hello');
     // The same bytes under another extension have to be looked at again.
     s.q.put('stage-one', 'note.zip', text('hello'));
-    assert.throws(() => s.q.read(d, v.digest), code('not-inspected'));
+    assert.throws(() => s.q.read(d, v.digest), code('decision-unknown'));
+    for (const op of ['tool-exec', 'model-input'] as const) assert.equal(s.w.engine.decide(request(op, { assets: [v.digest] })).reason, 'not-inspected');
+    assert.equal(s.inspect('note.zip', text('hello')).outcome, 'refused');
+    assert.equal(s.w.engine.decide(request('source-read', { assets: [v.digest] })).reason, 'not-inspected');
   });
 
   it('notices stored bytes that changed', () => {
@@ -209,6 +212,10 @@ describe('quarantine in the strict sandbox', { skip: repo ? false : 'SCENO_PRODU
     check('a.zip', deep, 'refused:nesting-limit');
     const two = zip([{ name: 'a.txt', data: text('x') }, { name: 'b.txt', data: text('x') }]);
     check('a.zip', zip([{ name: '1.zip', data: two }, { name: '2.zip', data: two }]), 'refused:too-many-entries', { archiveEntries: 5 });
+    // Folders and gzip members count as well.
+    const folders = zip(['a/', 'b/', 'c/'].map((name) => ({ name, data: Buffer.alloc(0) })));
+    check('a.zip', zip([{ name: '1.zip', data: folders }, { name: '2.zip', data: folders }]), 'refused:too-many-entries', { archiveEntries: 6 });
+    check('a.zip', zip([{ name: '1.gz', data: gzipSync('x') }, { name: '2.gz', data: gzipSync('x') }]), 'refused:too-many-entries', { archiveEntries: 3 });
   });
 
   it('refuses active content, model weights and formats without an approved parser', () => {
@@ -225,6 +232,10 @@ describe('quarantine in the strict sandbox', { skip: repo ? false : 'SCENO_PRODU
     check('mesh.obj', text('v 0 0 0\n'), 'refused:unsupported-format');
     check('image.png', png(2, 2, text('tail')), 'refused:trailing-data');
     check('image.png', png(60_000, 60_000), 'refused:too-large');
+    // The pixels have to be there, be valid, and be exactly as many as the header says.
+    for (const pixels of [Buffer.alloc(0), Buffer.alloc(5), Buffer.alloc(7), Buffer.alloc(20 * 1024 ** 2)]) assert.equal(setup(runner, parser).inspect('image.png', png(2, 2, undefined, pixels)).outcome, 'refused');
+    check('image.png', png(9_000, 9_000), 'refused:too-large');
+    for (const type of ['zTXt', 'tEXt', 'iCCP', 'prVt']) check('image.png', png(2, 2, undefined, undefined, [[type, text('x')]]), 'refused:unsupported-chunk');
   });
 
   it('refuses malformed text and JSON with the product codes', () => {

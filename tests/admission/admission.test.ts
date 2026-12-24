@@ -37,7 +37,7 @@ describe('decisions', { skip: SKIP }, () => {
   it('refuses weights, tokenizers and documents dressed as evidence, even with a valid approval', async () => {
     const f = await scene();
     const reader = new DecisionReader(f.options);
-    for (const path of ['model/weights.safetensors', 'q4.gguf', 'tokenizer.json', 'papers/claim.pdf', 'lib/runtime.so']) {
+    for (const path of ['model/weights.safetensors', 'q4.gguf', 'tokenizer.json', 'papers/claim.pdf', 'lib/runtime.so', 'pytorch_model.bin', 'libcuda.so.1', 'model.safetensors.index.json', 'vocab.json', 'weights.safetensors.gz']) {
       const record = f.record(`disguise-${path.length}`, { members: [{ path, size: 1, sha256: 'a'.repeat(64) }] });
       const { entry } = f.admit('manifest', record);
       assert.equal(why(reader.checkRecord('manifest', record, f.scope())), 'disguised-subject', path);
@@ -235,6 +235,45 @@ describe('cached results', { skip: SKIP }, () => {
     assert.deepEqual(cache.get(f.scope(), 'answer'), { hit: false, reason: 'not-admitted' });
     assert.deepEqual(cache.get(f.scope(), 'answer'), { hit: false, reason: 'miss' });
     assert.deepEqual(cache.get(f.scope(), 'other'), { hit: true, value: 'v4' });
+  });
+
+  it('drops what was made from a parent that is replaced or stale', async () => {
+    const f = await scene();
+    const one = f.admit('manifest', f.record('one'));
+    const k = new KnowledgeReader(f.dir, f.options);
+    k.install(f.generation([one.entry]));
+    const d = f.digest(one.entry.evidence);
+    const cache = new AdmittedCache<string>(k);
+    cache.put(f.scope(), 'parent', 'p1', [d]);
+    cache.put(f.scope(), 'child', 'from-p1', [], ['parent']);
+    cache.put(f.scope(), 'grandchild', 'g', [], ['child']);
+    cache.put(f.scope(), 'parent', 'p2', [d]);
+    for (const key of ['child', 'grandchild']) assert.deepEqual(cache.get(f.scope(), key), { hit: false, reason: 'miss' });
+    // A value made from itself, or from something that goes with it, has no sound source.
+    assert.equal(why(cache.put(f.scope(), 'parent', 'x', [], ['parent']) as Refused), 'malformed-request');
+    cache.put(f.scope(), 'child', 'c', [], ['parent']);
+    assert.equal(why(cache.put(f.scope(), 'parent', 'x', [], ['child']) as Refused), 'not-admitted');
+    assert.equal(cache.size, 0);
+
+    // The same subject under a new decision: a fake reader, because the product keeps one decision for each request.
+    let decision = 'a';
+    const reader = { read: () => ({ granted: true, epoch: 1, generation: 1, testedSha: f.scope().testedSha, evidence: [{ answer: { subjectDigest: d, decisionDigest: decision }, record: {} }] }) };
+    const again = new AdmittedCache<string>(reader as never);
+    again.put(f.scope(), 'parent', 'old', [d]);
+    decision = 'b';
+    assert.equal(why(again.put(f.scope(), 'child', 'from-old', [], ['parent']) as Refused), 'not-admitted');
+    assert.equal(again.size, 0);
+  });
+
+  it('keeps its epoch floor when a generation is installed or restored', async () => {
+    const f = await scene();
+    const bundle = f.generation([f.admit('manifest', f.record('one')).entry]);
+    const { digest } = new KnowledgeReader(f.dir, f.options).install(bundle) as { digest: string };
+    const k = new KnowledgeReader(f.dir, { ...f.options, floor: { epoch: 5, time: 0 } });
+    assert.equal(why(k.install(bundle)), 'epoch-rollback');
+    assert.equal(why(k.restore(digest)), 'epoch-rollback');
+    assert.equal(why(k.restore(null)), 'granted', 'turning knowledge off always works');
+    assert.equal(why(k.read(f.scope({ consumer: `${REVIEWER} ` }))), 'malformed-request');
   });
 
   it('cannot get past revocation, expiry or the kill switch', async () => {

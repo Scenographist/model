@@ -62,7 +62,7 @@ const listed = (list: readonly string[], v: unknown): boolean => typeof v === 's
 
 // Names of weights, tokenizers, native libraries and documents. An evidence record that lists one is
 // carrying an unsupported subject. A renamed file is not caught here: its bytes are never loaded either.
-const FOREIGN = /\.(?:safetensors|gguf|ggml|onnx|pt|pth|ckpt|h5|npz|tflite|mlmodel|pkl|pickle|parquet|arrow|pdf|docx?|pptx?|xlsx?|epub|so|dll|dylib|exe|wasm|whl|spm)$|(?:^|\/)tokenizer(?:_config)?\.(?:json|model)$/i;
+const FOREIGN = /\.(?:safetensors|gguf|ggml|onnx|pt|pth|ckpt|h5|npz|tflite|mlmodel|pkl|pickle|parquet|arrow|pdf|docx?|pptx?|xlsx?|epub|so|dll|dylib|exe|wasm|whl|spm|bin)(?:\.(?:gz|zst|xz|bz2|zip|\d+|index\.json))*$|(?:^|\/)(?:tokenizer(?:_config)?\.(?:json|model)|vocab\.(?:json|txt)|merges\.txt)$/i;
 
 /** True when a string anywhere in the record names a file that admission/v1 has no kind for. */
 export function carriesUnsupported(value: unknown, depth = 0): boolean {
@@ -90,7 +90,7 @@ class Gate {
   }
 
   enter(r: { purpose: string; project: string; testedSha: string; consumer: string }): { snapshot: AuthoritySnapshot; controls: Controls; now: number } {
-    need(r !== null && typeof r === 'object' && listed(ADMISSION_PURPOSES, r.purpose) && HEX40.test(r.testedSha) && typeof r.consumer === 'string' && r.consumer !== '', 'malformed-request');
+    need(r !== null && typeof r === 'object' && listed(ADMISSION_PURPOSES, r.purpose) && HEX40.test(r.testedSha) && typeof r.consumer === 'string' && /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(r.consumer), 'malformed-request');
     need(r.purpose !== 'training', 'training-denied');
     need(r.project === this.o.project, 'wrong-repository');
     let controls: Controls;
@@ -112,6 +112,17 @@ class Gate {
     // Whoever holds a reviewer key decides. It may not also be the one that uses the result.
     need(!controls.publicKeys.some((k) => k.keyId === r.consumer && k.identity !== 'local-agent'), 'consumer-is-reviewer');
     return { snapshot, controls, now };
+  }
+
+  /** Before the active generation changes: the authority must not be behind what this reader has already seen. */
+  current(): void {
+    let epoch: unknown;
+    try {
+      epoch = this.o.readAuthority().epoch;
+    } catch {
+      throw new RefusedError('authority-unavailable');
+    }
+    need(isUint(epoch) && epoch >= this.#epoch, 'epoch-rollback');
   }
 
   answer(run: () => Granted): AdmissionAnswer {
@@ -266,6 +277,7 @@ export class KnowledgeReader {
   install(bundle: { readonly evidence: readonly unknown[] }): { readonly ok: true; readonly digest: string } | Refused {
     try {
       need(Array.isArray(bundle?.evidence) && !bundle.evidence.some((e) => carriesUnsupported(e)), 'disguised-subject');
+      this.#gate.current();
       return { ok: true, digest: this.#product(() => this.#store.install(bundle)).digest };
     } catch (error) {
       return this.#gate.refused(error);
@@ -275,6 +287,7 @@ export class KnowledgeReader {
   /** Goes back to an earlier generation only if it is still authorized today. `null` turns knowledge off. */
   restore(digest: string | null): { readonly ok: true; readonly digest: string | null } | Refused {
     try {
+      if (digest !== null) this.#gate.current();
       return { ok: true, digest: this.#product(() => this.#store.rollback(digest)) };
     } catch (error) {
       return this.#gate.refused(error);
@@ -285,6 +298,7 @@ export class KnowledgeReader {
 interface CacheEntry<T> {
   /** Every admitted subject behind the value, including those behind its parents. */
   readonly sources: ReadonlyMap<string, string>;
+  readonly parents: ReadonlySet<string>;
   readonly value: T;
 }
 
@@ -321,16 +335,35 @@ export class AdmittedCache<T> {
 
   put(r: Scope, key: string, value: T, subjects: readonly string[], parents: readonly string[] = []): { readonly ok: true } | Refused {
     const all = new Set(subjects);
-    for (const p of parents) {
-      const parent = this.#entries.get(this.#key(r, p));
+    const from = parents.map((p) => this.#key(r, p));
+    const id = this.#key(r, key);
+    if (from.includes(id)) return Object.freeze({ granted: false, reason: 'malformed-request', epoch: 0 });
+    for (const p of from) {
+      const parent = this.#entries.get(p);
       if (!parent) return Object.freeze({ granted: false, reason: 'not-admitted', epoch: 0 });
       for (const s of parent.sources.keys()) all.add(s);
     }
     if (all.size === 0) return Object.freeze({ granted: false, reason: 'malformed-request', epoch: 0 });
     const current = this.#current(r, all);
     if (!(current instanceof Map)) return current as Refused;
-    this.#entries.set(this.#key(r, key), { sources: current, value });
+    // A parent made under an earlier decision is stale, and so is anything made from it.
+    for (const p of from) {
+      const stale = [...this.#entries.get(p)!.sources].some(([s, decision]) => current.get(s) !== decision);
+      if (!stale) continue;
+      this.#drop(p);
+      return Object.freeze({ granted: false, reason: 'not-admitted', epoch: 0 });
+    }
+    this.#drop(id);
+    // Dropping the old value can take a parent with it, when the parent was made from this key.
+    if (!from.every((p) => this.#entries.has(p))) return Object.freeze({ granted: false, reason: 'not-admitted', epoch: 0 });
+    this.#entries.set(id, { sources: current, parents: new Set(from), value });
     return { ok: true };
+  }
+
+  /** Removes an entry and everything computed from it. */
+  #drop(id: string): void {
+    this.#entries.delete(id);
+    for (const [child, e] of [...this.#entries]) if (e.parents.has(id)) this.#drop(child);
   }
 
   get(r: Scope, key: string): { readonly hit: true; readonly value: T } | { readonly hit: false; readonly reason: Refusal | 'miss' | 'decision-changed' } {
@@ -340,12 +373,12 @@ export class AdmittedCache<T> {
     const current = this.#current(r, entry.sources.keys());
     if (!(current instanceof Map)) {
       // Dropping an entry that a later caller could have used only costs a recomputation.
-      this.#entries.delete(id);
+      this.#drop(id);
       return { hit: false, reason: (current as Refused).reason };
     }
     for (const [s, decision] of entry.sources) {
       if (current.get(s) !== decision) {
-        this.#entries.delete(id);
+        this.#drop(id);
         return { hit: false, reason: 'decision-changed' };
       }
     }
