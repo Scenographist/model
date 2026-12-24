@@ -17,23 +17,24 @@ const SCOPE = { accountId: ACCOUNT, path: {} };
 const PAGE = { success: true, result: [{ id: 'raw' }] };
 
 /** A bounded transport that says what the test wants, after it has sent `bodies` through the wire. */
-function setup(outcome: Partial<Result>, bodies: readonly (string | object)[] = [PAGE], status = 200) {
+function setup(outcome: Partial<Result>, bodies: readonly (string | object)[] = [PAGE], status = 200, type = 'application/json') {
+  const seen: string[] = [];
   const asked: { operation: string; scope: { values: Readonly<Record<string, string>> }; input: JsonObject }[] = [];
   let sent = 0;
   let n = 0;
   const port = overTransport<string, { readonly requestId: string }>({
-    catalog, newRequestId: () => uuid(++n), asker: () => ({ tenant: 'stage', subject: 'agent-1', environment: 'preview', credentialRef: 'read', credentialGeneration: 1, policyRevision: 'policy-1' }),
-    wire: { send: async () => { const b = bodies[sent++]!; return { status, headers: {}, body: typeof b === 'string' ? b : JSON.stringify(b) }; } },
+    catalog, content: ['inventory.read-named/default'], newRequestId: () => uuid(++n), asker: () => ({ tenant: 'stage', subject: 'agent-1', environment: 'preview', credentialRef: 'read', credentialGeneration: 1, policyRevision: 'policy-1' }),
+    wire: { send: async () => { const b = bodies[sent++]!; return { status, headers: { 'content-type': type }, body: typeof b === 'string' ? b : JSON.stringify(b) }; } },
     bounded: (wire) => ({
       request: async (operation, scope, input) => {
         asked.push({ operation, scope, input });
-        for (const _ of bodies) await wire.send('request', { requestId: input['requestId'] as string });
+        for (const _ of bodies) seen.push((await wire.send('request', { requestId: input['requestId'] as string })).body);
         return { v: 1, requestId: input['requestId'], status: 'ok', evidenceRefs: [], observedAt: '', warnings: [], auditId: 'ref_a', ...outcome } as unknown as Result;
       },
     }),
   });
   const run = (operation = 'inventory.read-worker/default', params: Parameters<typeof port.request>[2] = {}, scope: Parameters<typeof port.request>[1] = SCOPE, next?: string) => port.request(operation, scope, params, new AbortController().signal, next);
-  return { run, asked };
+  return { run, asked, seen };
 }
 
 test('a reader gets the last answer that the provider gave, not the projection', async () => {
@@ -66,6 +67,21 @@ test('failures keep their code, and only a 404 means that nothing is there', asy
   // Refused before anything was sent: an old answer must not turn up here.
   assert.deepEqual(await setup(failed('DENIED'), []).run(), { ok: false, code: 'DENIED', requestId: uuid(1) });
   assert.deepEqual(await setup({ data: { items: [] } }, []).run(), { ok: false, code: 'PROVIDER', requestId: uuid(1) });
+});
+
+test('content reaches its reader as bytes, and the bounded transport sees only its type', async () => {
+  const of = (body: string, type = 'text/javascript') => setup({ data: {} }, [body], 200, type);
+  const s = of('export default 1;');
+  assert.deepEqual(await s.run('inventory.read-named/default'), { ok: true, result: { contentType: 'text/javascript', body: new Uint8Array(Buffer.from('export default 1;')) }, requestId: uuid(1), next: null });
+  assert.deepEqual(s.seen, ['{"success":true,"result":{"contentType":"text/javascript"}}']);
+  // A byte was lost on the way, or the answer is over the limit, or this operation does not give content.
+  assert.deepEqual(await of('\ufffdasm').run('inventory.read-named/default'), { ok: false, code: 'PROVIDER', requestId: uuid(1) });
+  const large = of('x'.repeat(2_000_000));
+  await large.run('inventory.read-named/default').catch(() => {});
+  assert.equal(large.seen[0]!.length, 2_000_000);
+  const other = of('export default 1;');
+  await other.run('inventory.read-worker/default').catch(() => {});
+  assert.deepEqual(other.seen, ['export default 1;']);
 });
 
 test('what is not a read of the provider cannot pass', async () => {

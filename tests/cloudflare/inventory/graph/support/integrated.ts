@@ -19,6 +19,8 @@ export interface Integrated {
   readonly inventory: Inventory;
   readonly session: GraphSession;
   readonly scope: AssignedScope;
+  /** Operation and code of every read that failed. */
+  readonly failed: readonly string[];
   readonly id: (kind: string, n?: number) => string;
   readonly ref: (alias: string) => string;
   /** Every call that the simulator got, in order. */
@@ -26,10 +28,10 @@ export interface Integrated {
   /** Lets the simulated time pass until the tool has answered. */
   readonly ask: (map: { call(tool: string, input: unknown): Promise<Result> }, tool: string, input: object) => Promise<Result>;
 }
-export interface World { readonly fragments: readonly Fragment[]; readonly readers: InventoryOptions['readers']; readonly templates?: Readonly<Record<string, string>>; readonly environment?: 'production' | 'preview' | 'development'; readonly declaration?: Declaration | null; readonly resources?: (id: (kind: string, n?: number) => string) => readonly AssignedResource[] }
+export interface World { readonly fragments: readonly Fragment[]; readonly readers: InventoryOptions['readers']; readonly templates?: Readonly<Record<string, string>>; readonly environment?: 'production' | 'preview' | 'development'; readonly declaration?: Declaration | null; /** Answers in place of the simulator, for what it does not have. */ readonly intercept?: (request: any) => { status: number; headers: Record<string, string>; body: string } | null; readonly resources?: (id: (kind: string, n?: number) => string) => readonly AssignedResource[] }
 
 /** The project aurora of the simulator. Its account also holds another environment. */
-export async function integrated({ fragments, readers, templates = {}, environment = 'production', declaration = null, resources }: World): Promise<Integrated> {
+export async function integrated({ fragments, readers, templates = {}, environment = 'production', declaration = null, intercept = () => null, resources }: World): Promise<Integrated> {
   const [{ BoundedTransport }, { EVERY_READ, idFor, scopeOf, Simulator, SimulatorClock }] = [await load(TRANSPORT), await load(SIMULATOR)];
   const catalog = compileCatalog(fragments, { ungated: true });
   const clock = new SimulatorClock();
@@ -51,20 +53,21 @@ export async function integrated({ fragments, readers, templates = {}, environme
   const handle = (): string => fresh().padEnd(32, '0');
   let n = 0;
   const transport = overTransport<unknown, { readonly requestId: string }>({
-    catalog, wire: { send: (q, c) => sim.transport.send(q, c) }, newRequestId: () => `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`,
+    catalog, content: ['worker.read-source/default'], wire: { send: async (q, c) => intercept(q) ?? sim.transport.send(q, c) }, newRequestId: () => `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`,
     asker: () => ({ tenant: 'aurora', subject: 'agent-1', environment, credentialRef: `aurora-${environment}-read`, credentialGeneration: 1, policyRevision: 'policy-1' }),
     bounded: (wire) => new BoundedTransport({
       catalog, wire, clock, templates, random: () => 0.5, newId: handle, credentials: { lease: async (s: { credentialRef: string }) => sim.credentials.resolve(s.credentialRef) },
       refs: { mint: () => `ref_${handle()}` }, supply: { item: () => ({}) }, audit: { begin: () => {}, end: () => {} },
     }),
   });
+  const failed: string[] = [];
   const audit = counter('ref_audit');
   const ports: CollectorPorts = {
-    clock, transport, session: { subject: 'agent-1', project: 'aurora', environment, expiresAt: Number.MAX_SAFE_INTEGER }, scopes: { current: () => scope }, policy: { authorize: () => 'approved' }, audit: { record: () => audit() },
+    clock, transport: { request: async (...a) => { const r = await transport.request(...a); if (!r.ok) failed.push(`${a[0]} ${r.code}`); return r; } }, session: { subject: 'agent-1', project: 'aurora', environment, expiresAt: Number.MAX_SAFE_INTEGER }, scopes: { current: () => scope }, policy: { authorize: () => 'approved' }, audit: { record: () => audit() },
   };
   const inventory = createInventory({ ...ports, catalog, declaration, readers, refKey: REF_KEY, random: counter() });
   return {
-    sim, clock, inventory, session: inventory.session, scope, id, ref: (alias) => inventory.session.refOf([...inventory.graph().nodes.values()].find((x) => x.alias === alias)!.key),
+    sim, clock, inventory, session: inventory.session, scope, failed, id, ref: (alias) => inventory.session.refOf([...inventory.graph().nodes.values()].find((x) => x.alias === alias)!.key),
     calls: () => sim.attempts.map((a: { operationId: string }) => a.operationId),
     ask: (map, tool, input) => sim.settle(map.call(tool, { v: 1, requestId: '00000000-0000-4000-8000-0000000000aa', ...input })),
   };
