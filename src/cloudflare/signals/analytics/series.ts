@@ -11,11 +11,13 @@ export const POINT_STATES = [
   'no-rows',
   /** Something is missing or contradictory, or the rate has no denominator. */
   'unknown',
-  /** The step has not ended, so its value can still grow. */
+  /** The value can still grow: the step has not ended, or it ended less than SETTLE_MS ago. */
   'open',
   /** Older than what the provider keeps for this plan. It was not asked for. */
   'not-retained',
 ] as const;
+/** How long the provider may take to count. An assumption, on the careful side: its documentation gives no delay. */
+export const SETTLE_MS = 3_600_000;
 export type PointState = (typeof POINT_STATES)[number];
 
 export interface Row {
@@ -38,6 +40,8 @@ export interface Plan extends Window {
   readonly rows: readonly Row[];
   /** False when any part of the answer was lost, so a missing row proves nothing. */
   readonly whole: boolean;
+  /** Rows were lost, and a step can have several. So no step can be trusted to have all of its own. */
+  readonly holes: boolean;
   /** The answer reached its row limit. */
   readonly cut: boolean;
   /** Turns the rows of one step into fields. Null when they give no answer, for example a rate of nothing. */
@@ -60,9 +64,9 @@ export function pointsOf(p: Plan): { readonly points: readonly Point[]; readonly
   const whole = p.whole && strays === 0;
   const points = [...steps].map(([at, rows]): Point => {
     if (at < p.askedFrom) return { at, state: 'not-retained', fields: null, rows: [] };
-    const trusted = rows.every((r) => r.n !== null) && new Set(rows.map((r) => r.key)).size === rows.length && !(p.cut && at >= last);
+    const trusted = rows.every((r) => r.n !== null) && new Set(rows.map((r) => r.key)).size === rows.length && !(p.cut && at >= last) && !p.holes;
     if (!trusted) return { at, state: 'unknown', fields: null, rows: [] };
-    const open = at + p.step > p.now;
+    const open = at + p.step + SETTLE_MS > p.now;
     if (!rows.length) return { at, state: open ? 'open' : whole ? 'no-rows' : 'unknown', fields: null, rows };
     const { fields, known } = p.fold(rows);
     return { at, state: open ? 'open' : known ? 'measured' : 'unknown', fields, rows };

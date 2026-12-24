@@ -42,21 +42,28 @@ answer 500.
 | --- | --- |
 | `measured` | There were rows. The value may be zero |
 | `no-rows` | The answer was whole and had no row. Cloudflare does not say whether that means zero |
-| `unknown` | Rows were lost, malformed, repeated or cut off, or a rate has no denominator |
-| `open` | The step has not ended. A value can still grow |
+| `unknown` | Rows were lost, malformed, repeated or cut off, a rate has no denominator, or a queue did not say its depth |
+| `open` | The step has not ended, or ended less than an hour ago. A value can still grow |
 | `not-retained` | Older than what the plan keeps. It was not asked for |
 
 `states` counts them for the whole window, also when the points come in pages.
 `completeness` is `partial` as soon as something was lost. Then the result has
 `status: "partial"` and a warning.
 
-`total` covers the ended steps, and is left out if anything was lost. It is
+If a row cannot be placed in a step, or errors come with the data, every step of
+`outcomes`, `http-status` and `security-events` is `unknown`: their values are
+sums, and any of them could be too low. The other series have one row for each
+step, so a row that is there is the whole value.
+
+`total` covers the steps that are not `open`, and is left out if anything was lost. It is
 worked out from counts. Rates are never averaged, and percentiles of several
 steps are never put together.
 
 `lagSeconds` is the time from the end of the newest step with rows until now. A
 quiet Worker therefore has a large lag too. How long Cloudflare takes to show new
-data was not found in its documentation.
+data was not found in its documentation. So a step stays `open`
+for one hour after its end. That hour is an assumption on the careful side. If the
+delay is longer, a `measured` value can still grow.
 
 ## Windows
 
@@ -95,25 +102,27 @@ zones. Such a zone gives `dataset-not-enabled`, not zero events.
 
 | `sampling.state` | Meaning |
 | --- | --- |
-| `exact` | Every row had a sample interval of 1 |
+| `exact` | Every row had a sample interval of 1, and none was lost |
 | `estimated` | At least one was higher. `interval` is the highest |
-| `unknown` | The dataset did not say. This is always so for the Worker series |
+| `unknown` | The dataset did not say, which is always so for the Worker series, or a row was lost. An interval above 1,000,000 is not believed |
 | `approximate` | Queue values. Cloudflare calls them best effort |
 
 ## Queue backlog
 
 The provider gives the present only, so there is no window. The points are the
-looks that this session took in the last 24 hours, kept in memory. Nothing is
+looks that this session took in the last 24 hours, kept in memory, newest first. Nothing is
 known about the time between two looks. A change of the assignment forgets them.
 
-A field that is missing is left out. An oldest time of 0 means unknown, so there
+A field that is missing is left out. `earlier-look-incomplete` says that this was
+so for a look before the present one. An oldest time of 0 means unknown, so there
 is no age. A time in the future gives `clock-disagrees`.
 
 ## Cost
 
 One history query is two GraphQL calls, and one look at a queue is one REST call.
 Cloudflare allows a user 300 GraphQL queries in five minutes. A session stops at
-100 calls in five minutes, `maxCalls`, and then answers `THROTTLED`. Several
+100 calls in five minutes, `maxCalls`, and then answers `THROTTLED`. A query sets
+its calls aside before it starts, so queries at the same time share the limit. Several
 sessions of one user are not added together here. No price for these reads was
 looked up.
 

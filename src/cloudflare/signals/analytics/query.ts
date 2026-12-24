@@ -39,11 +39,18 @@ const FOLD: Readonly<Record<Exclude<SeriesName, 'queue-backlog'>, (rows: readonl
 
 export function createMetrics({ session, maxCalls = 100 }: MetricsOptions): Metrics {
   const { clock } = session.options;
-  const spent: number[] = [];
-  const mayCall = (n: number): boolean => { while (spent.length && spent[0]! <= clock.now() - FIVE_MINUTES) spent.shift(); return spent.length + n <= maxCalls; };
-  const charge = ({ calls }: Coverage): void => { for (let i = 0; i < calls; i++) spent.push(clock.now()); };
+  let spent: { at: number }[] = [];
+  /** Runs `work` with `n` calls set aside, so that queries at the same time cannot spend the same ones. What it did not use is given back. */
+  const within = async (n: number, work: (charge: (c: Coverage) => void) => Promise<Listed>): Promise<Listed> => {
+    spent = spent.filter((s) => s.at > clock.now() - FIVE_MINUTES);
+    if (spent.length + n > maxCalls) return refuse('unavailable', 'THROTTLED', 'query-budget-spent', isoTime(clock));
+    const held = Array.from({ length: n }, () => ({ at: clock.now() }));
+    spent.push(...held);
+    const charge = ({ calls }: Coverage): void => { for (let i = 0; i < calls; i++) { const one = held.pop(); if (one) one.at = clock.now(); else spent.push({ at: clock.now() }); } };
+    try { return await work(charge); } finally { spent = spent.filter((s) => !held.includes(s)); }
+  };
 
-  interface Seen { readonly at: number; readonly fields: JsonObject }
+  interface Seen { readonly at: number; readonly fields: JsonObject; /** The provider left something out. */ readonly lacks: boolean }
   let looks: { readonly authority: string; readonly by: Map<string, readonly Seen[]> } = { authority: '', by: new Map() };
   /** Earlier looks at one queue. A change of authority forgets them all. */
   const looksFor = (scope: AssignedScope): Map<string, readonly Seen[]> => {
@@ -74,60 +81,63 @@ export function createMetrics({ session, maxCalls = 100 }: MetricsOptions): Metr
     if (!isAligned({ from, to, step })) return say('denied', 'INVALID', 'window-not-aligned');
     if ((to - from) / step > MAX_POINTS) return say('denied', 'INVALID', 'too-many-points');
     if (from >= now) return say('denied', 'INVALID', 'window-in-the-future');
-    if (!mayCall(2)) return say('unavailable', 'THROTTLED', 'query-budget-spent');
 
-    const zone = SOURCES[family].side === 'zones' ? zoneOf(scope, node) : null;
-    const on = zone ? null : session.assigned(scope, node);
-    const place = zone ? { account: zone.account, zone: zone.alias } : { account: on!.account };
-    const asked = await read(readingLimits(family, place));
-    charge(asked.coverage);
-    const failed = failureOf(asked.coverage);
-    const [limits] = asked.items;
-    if (failed) return { items: [], observedAt: [asked.coverage.observedAt], warnings: codesOf(asked.coverage), failure: failed };
-    if (!limits) return say('failed', 'PROVIDER', 'dataset-limits-unknown');
-    if (!limits.enabled) return say('unavailable', 'UNAVAILABLE', 'dataset-not-enabled');
-    if (limits.maxPageSize < ROW_LIMIT || limits.maxFields < SOURCES[family].fields) return say('unavailable', 'UNAVAILABLE', 'dataset-limits-too-low');
-    // The first whole step that is still kept.
-    const kept = Math.ceil((now - limits.notOlderThan * 1000) / step) * step;
-    const askedFrom = Math.max(from, kept);
-    if (askedFrom >= to) return say('unavailable', 'UNAVAILABLE', 'older-than-retention');
-    if (to - askedFrom > limits.maxDuration * 1000) return say('denied', 'INVALID', 'window-too-long-for-dataset');
+    return within(2, async (charge) => {
+      const zone = SOURCES[family].side === 'zones' ? zoneOf(scope, node) : null;
+      const on = zone ? null : session.assigned(scope, node);
+      const place = zone ? { account: zone.account, zone: zone.alias } : { account: on!.account };
+      const asked = await read(readingLimits(family, place));
+      charge(asked.coverage);
+      const failed = failureOf(asked.coverage);
+      const [limits] = asked.items;
+      if (failed) return { items: [], observedAt: [asked.coverage.observedAt], warnings: codesOf(asked.coverage), failure: failed };
+      if (!limits) return say('failed', 'PROVIDER', 'dataset-limits-unknown');
+      if (!limits.enabled) return say('unavailable', 'UNAVAILABLE', 'dataset-not-enabled');
+      if (limits.maxPageSize < ROW_LIMIT || limits.maxFields < SOURCES[family].fields) return say('unavailable', 'UNAVAILABLE', 'dataset-limits-too-low');
+      // The first whole step that is still kept.
+      const kept = Math.ceil((now - limits.notOlderThan * 1000) / step) * step;
+      const askedFrom = Math.max(from, kept);
+      if (askedFrom >= to) return say('unavailable', 'UNAVAILABLE', 'older-than-retention');
+      if (to - askedFrom > limits.maxDuration * 1000) return say('denied', 'INVALID', 'window-too-long-for-dataset');
 
-    const script = on ? on.providerId : null;
-    const reading = readingRows(family, resolution, step, { ...place, ...(script === null ? {} : { path: { scriptName: script } }) }, script, { from: new Date(askedFrom).toISOString(), to: window.to });
-    const { items: rows, coverage } = await read(reading);
-    charge(coverage);
-    const gone = failureOf(coverage);
-    if (gone) return { items: [], observedAt: [coverage.observedAt], warnings: codesOf(coverage), failure: gone };
-    // An HTTP 200 that holds errors and no rows at all is a failure, not an empty answer.
-    if (!rows.length && coverage.state !== 'complete') return { items: [], observedAt: [coverage.observedAt], warnings: codesOf(coverage), failure: { status: 'failed', code: 'PROVIDER' } };
+      const script = on ? on.providerId : null;
+      const reading = readingRows(family, resolution, step, { ...place, ...(script === null ? {} : { path: { scriptName: script } }) }, script, { from: new Date(askedFrom).toISOString(), to: window.to });
+      const { items: rows, coverage } = await read(reading);
+      charge(coverage);
+      const gone = failureOf(coverage);
+      if (gone) return { items: [], observedAt: [coverage.observedAt], warnings: codesOf(coverage), failure: gone };
+      // An HTTP 200 that holds errors and no rows at all is a failure, not an empty answer.
+      if (!rows.length && coverage.state !== 'complete') return { items: [], observedAt: [coverage.observedAt], warnings: codesOf(coverage), failure: { status: 'failed', code: 'PROVIDER' } };
 
-    const cut = rows.length >= ROW_LIMIT;
-    const plan: Plan = { from, to, step, now, askedFrom, rows, whole: coverage.state === 'complete' && !cut, cut, fold: FOLD[name] };
-    const { points, strays } = pointsOf(plan);
-    const broken = rows.some((r) => r.n === null) || new Set(rows.map((r) => `${r.at} ${r.key}`)).size !== rows.length;
-    const lost = askedFrom > from || cut || strays > 0 || broken;
-    const warnings = [...codesOf(coverage), ...(askedFrom > from ? ['older-than-retention'] : []), ...(cut ? ['row-limit-reached'] : []), ...(strays ? ['row-outside-window'] : []), ...(broken ? ['malformed-item'] : [])];
-    const good = points.filter((p) => p.state !== 'open').flatMap((p) => p.rows);
-    const all = [asked.coverage, coverage];
-    const facts = beside(points, step, all, lost);
-    const total = SERIES[name].total as readonly string[];
-    const whole = facts.completeness === 'complete' && good.length > 0;
-    const seen = highest(points.flatMap((p) => p.rows));
-    const folded = whole && total.length ? FOLD[name](good).fields : {};
-    return {
-      items: points.map((p) => ({ at: new Date(p.at).toISOString(), state: p.state, ...p.fields })), observedAt: [coverage.observedAt], warnings,
-      beside: {
-        unit: SERIES[name].unit, sampling: seen ? { method: 'adaptive', state: seen > 1 ? 'estimated' : 'exact', interval: seen } : { method: 'adaptive', state: 'unknown' }, ...facts, resolution,
-        source: { dataset: SOURCES[family].dataset, queryId: documentOf(family, resolution).id }, ...(askedFrom > from ? { retainedFrom: new Date(kept).toISOString() } : {}),
-        // Of ended steps only, and only when none is missing.
-        ...(whole && total.length ? { total: Object.fromEntries(total.filter((k) => k in folded).map((k) => [k, folded[k]!])) } : {}),
-      },
-    };
+      const cut = reading.received() >= ROW_LIMIT;
+      // Rows that could not be placed at all, or errors next to the data.
+      const holes = coverage.state !== 'complete' && SOURCES[family].grouped;
+      const plan: Plan = { from, to, step, now, askedFrom, rows, whole: coverage.state === 'complete' && !cut, holes, cut, fold: FOLD[name] };
+      const { points, strays } = pointsOf(plan);
+      const broken = rows.some((r) => r.n === null) || new Set(rows.map((r) => `${r.at} ${r.key}`)).size !== rows.length;
+      const lost = askedFrom > from || cut || strays > 0 || broken;
+      const warnings = [...codesOf(coverage), ...(askedFrom > from ? ['older-than-retention'] : []), ...(cut ? ['row-limit-reached'] : []), ...(strays ? ['row-outside-window'] : []), ...(broken ? ['malformed-item'] : [])];
+      const good = points.filter((p) => p.state === 'measured' || p.state === 'unknown').flatMap((p) => p.rows);
+      const all = [asked.coverage, coverage];
+      const facts = beside(points, step, all, lost);
+      const total = SERIES[name].total as readonly string[];
+      const whole = facts.completeness === 'complete' && good.length > 0;
+      const seen = highest(rows);
+      const sampling = seen > 1 ? { state: 'estimated', interval: seen } : seen && !broken && !holes ? { state: 'exact', interval: seen } : { state: 'unknown' };
+      const folded = whole && total.length ? FOLD[name](good).fields : {};
+      return {
+        items: points.map((p) => ({ at: new Date(p.at).toISOString(), state: p.state, ...p.fields })), observedAt: [coverage.observedAt], warnings,
+        beside: {
+          unit: SERIES[name].unit, sampling: { method: 'adaptive', ...sampling }, ...facts, resolution,
+          source: { dataset: SOURCES[family].dataset, queryId: documentOf(family, resolution).id }, ...(askedFrom > from ? { retainedFrom: new Date(kept).toISOString() } : {}),
+          // Of steps that no longer grow, and only when none is missing.
+          ...(whole && total.length ? { total: Object.fromEntries(total.filter((k) => k in folded).map((k) => [k, folded[k]!])) } : {}),
+        },
+      };
+    });
   }
 
-  async function backlog(read: Read, scope: AssignedScope, node: GraphNode): Promise<Listed> {
-    if (!mayCall(1)) return refuse('unavailable', 'THROTTLED', 'query-budget-spent', isoTime(clock));
+  const backlog = (read: Read, scope: AssignedScope, node: GraphNode): Promise<Listed> => within(1, async (charge) => {
     const on = session.assigned(scope, node);
     const { items: [look], coverage } = await read(readingQueue(on.account, on.providerId));
     charge(coverage);
@@ -137,16 +147,18 @@ export function createMetrics({ session, maxCalls = 100 }: MetricsOptions): Metr
     const oldest = look.oldest === null || look.oldest === 0 ? null : now - look.oldest;
     const ahead = oldest !== null && oldest < 0;
     const fields = defined({ value: look.messages, bytes: look.bytes, oldestAgeSeconds: oldest === null || ahead ? null : Math.floor(oldest / 1000) });
-    const by = looksFor(scope);
-    const kept = [...(by.get(node.key) ?? []).filter((l) => l.at > now - DAY && l.at < now), { at: now, fields }].slice(-MAX_POINTS);
-    by.set(node.key, kept);
     const missing = Object.values(look).some((v) => v === null);
-    const points = kept.map((l) => ({ at: l.at, state: 'measured' as const, rows: [{ at: l.at, key: '', n: {} }], fields: l.fields }));
+    const by = looksFor(scope);
+    const kept = [...(by.get(node.key) ?? []).filter((l) => l.at > now - DAY && l.at < now), { at: now, fields, lacks: missing || ahead }].slice(-MAX_POINTS);
+    by.set(node.key, kept);
+    const points = kept.map((l) => ({ at: l.at, state: 'value' in l.fields ? 'measured' as const : 'unknown' as const, rows: [{ at: l.at, key: '', n: {} }], fields: l.fields }));
+    const before = kept.slice(0, -1).some((l) => l.lacks);
     return {
-      items: points.map((p) => ({ at: new Date(p.at).toISOString(), state: p.state, ...p.fields })), observedAt: [coverage.observedAt], warnings: [...codesOf(coverage), ...(missing ? ['field-missing'] : []), ...(ahead ? ['clock-disagrees'] : [])],
-      beside: { unit: 'messages', sampling: { method: 'none', state: 'approximate' }, ...beside(points, 0, [coverage], missing || ahead), source: { dataset: 'queue-metrics', queryId: 'queue-now' } },
+      // The present comes first, so that it is on the first page.
+      items: points.map((p) => ({ at: new Date(p.at).toISOString(), state: p.state, ...p.fields })).reverse(), observedAt: [coverage.observedAt], warnings: [...codesOf(coverage), ...(missing ? ['field-missing'] : []), ...(ahead ? ['clock-disagrees'] : []), ...(before ? ['earlier-look-incomplete'] : [])],
+      beside: { unit: 'messages', sampling: { method: 'none', state: 'approximate' }, ...beside(points, 0, [coverage], missing || ahead || before), source: { dataset: 'queue-metrics', queryId: 'queue-now' } },
     };
-  }
+  });
 
   const query: Handler = (call, scope, read) => {
     const node = session.node(session.graph(scope), call.input.target);

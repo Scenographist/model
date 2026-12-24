@@ -2,7 +2,7 @@
 import { isPlainObject, type JsonObject } from '../../../core/json-schema.ts';
 import type { Reading } from '../../inventory/graph/index.ts';
 import { DOCUMENTS, type Family, type Resolution, SOURCES, timeOf } from './documents.ts';
-import { ACTIONS, OUTCOMES, QUEUE_NOW, READS } from './operations.ts';
+import { ACTIONS, MAX_INTERVAL, OUTCOMES, QUEUE_NOW, READS } from './operations.ts';
 import type { Row } from './series.ts';
 
 const at = (v: unknown, ...path: readonly string[]): unknown => path.reduce<unknown>((o, k) => (isPlainObject(o) && Object.hasOwn(o, k) ? o[k] : undefined), v);
@@ -37,7 +37,7 @@ const OUTCOME = { success: 'success', clientDisconnected: 'client-disconnected',
 type Part = Pick<Row, 'key' | 'n' | 'group'>;
 const sampled = (i: unknown): Record<'count' | 'interval', number> | null => {
   const n = all({ count: count(at(i, 'count')), interval: amount(at(i, 'avg', 'sampleInterval')) });
-  return n && n.interval >= 1 ? n : null;
+  return n && n.interval >= 1 && n.interval <= MAX_INTERVAL ? n : null;
 };
 /** What each family keeps of a row. Null when the row cannot be placed in a group. */
 const PARTS: Readonly<Record<Family, (i: unknown) => Part | null>> = {
@@ -65,18 +65,22 @@ const PARTS: Readonly<Record<Family, (i: unknown) => Part | null>> = {
 };
 const TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/;
 
+export interface RowReading extends Reading<Row & { readonly nth: number }> { /** How many rows the answer had, also those that could not be read. */ readonly received: () => number }
 /** Rows are told apart by their place in the answer, so that a repeated one is seen as repeated. */
-export function readingRows(family: Family, resolution: Resolution, step: number, place: Where & { readonly path?: Readonly<Record<string, string>> }, script: string | null, window: { readonly from: string; readonly to: string }): Reading<Row & { readonly nth: number }> {
+export function readingRows(family: Family, resolution: Resolution, step: number, place: Where & { readonly path?: Readonly<Record<string, string>> }, script: string | null, window: { readonly from: string; readonly to: string }): RowReading {
   let nth = 0;
+  let received = 0;
   return {
+    received: () => received,
     operation: READS[family][resolution], place, params: window, identity: (r) => String(r.nth),
-    items: (r) => { const rows = at(only(r, family), SOURCES[family].dataset); return Array.isArray(rows) ? rows : null; },
+    items: (r) => { const rows = at(only(r, family), SOURCES[family].dataset); if (!Array.isArray(rows)) return null; received += rows.length; return rows; },
     project: (i) => {
       const time = at(i, 'dimensions', timeOf(resolution));
       const ms = typeof time === 'string' && TIME.test(time) ? Date.parse(time) : NaN;
       if (!(ms % step === 0) || (script !== null && at(i, 'dimensions', 'scriptName') !== script)) return null;
       const part = PARTS[family](i);
-      return part === null ? null : { nth: nth++, at: ms, ...part };
+      // Its step is known, so only that one is in doubt.
+      return { nth: nth++, at: ms, ...(part ?? { key: '', n: null }) };
     },
   };
 }

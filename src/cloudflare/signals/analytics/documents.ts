@@ -14,15 +14,15 @@ export type Family = (typeof FAMILIES)[number];
 export const ROW_LIMIT = 5000;
 const TIME = { minute: 'datetimeMinute', hour: 'datetimeHour' } as const satisfies Record<Resolution, string>;
 
-interface Source { readonly side: 'accounts' | 'zones'; readonly dataset: string; readonly filter: string; readonly select: string; readonly dimensions: readonly string[]; /** Leaf fields, for the dataset's own limit. */ readonly fields: number }
+interface Source { readonly side: 'accounts' | 'zones'; readonly dataset: string; readonly filter: string; readonly select: string; readonly dimensions: readonly string[]; /** Leaf fields, for the dataset's own limit. */ readonly fields: number; /** One step can have several rows, which are added up. */ readonly grouped: boolean }
 const worker = { side: 'accounts', dataset: 'workersInvocationsAdaptive', filter: 'scriptName: $scriptName, ' } as const;
 export const SOURCES: Readonly<Record<Family, Source>> = {
-  'worker-requests': { ...worker, select: 'sum { requests errors }', dimensions: ['scriptName'], fields: 4 },
-  'worker-cpu': { ...worker, select: 'sum { requests } quantiles { cpuTimeP50 cpuTimeP99 }', dimensions: ['scriptName'], fields: 5 },
-  'worker-outcomes': { ...worker, select: 'sum { requests }', dimensions: ['scriptName', 'status'], fields: 4 },
+  'worker-requests': { ...worker, select: 'sum { requests errors }', dimensions: ['scriptName'], fields: 4, grouped: false },
+  'worker-cpu': { ...worker, select: 'sum { requests } quantiles { cpuTimeP50 cpuTimeP99 }', dimensions: ['scriptName'], fields: 5, grouped: false },
+  'worker-outcomes': { ...worker, select: 'sum { requests }', dimensions: ['scriptName', 'status'], fields: 4, grouped: true },
   // Only what visitors asked for, not what Workers fetched on their behalf.
-  'http-status': { side: 'zones', dataset: 'httpRequestsAdaptiveGroups', filter: 'requestSource: "eyeball", ', select: 'count avg { sampleInterval }', dimensions: ['edgeResponseStatus'], fields: 4 },
-  'security-actions': { side: 'zones', dataset: 'firewallEventsAdaptiveGroups', filter: '', select: 'count avg { sampleInterval }', dimensions: ['action'], fields: 4 },
+  'http-status': { side: 'zones', dataset: 'httpRequestsAdaptiveGroups', filter: 'requestSource: "eyeball", ', select: 'count avg { sampleInterval }', dimensions: ['edgeResponseStatus'], fields: 4, grouped: true },
+  'security-actions': { side: 'zones', dataset: 'firewallEventsAdaptiveGroups', filter: '', select: 'count avg { sampleInterval }', dimensions: ['action'], fields: 4, grouped: true },
 };
 export const timeOf = (resolution: Resolution): string => TIME[resolution];
 
