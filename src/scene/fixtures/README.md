@@ -21,9 +21,15 @@ const report = checkClaims(c, claims);  // match, mismatch or blocked
 - `standardMutations` moves, turns, reorders and relabels a case (answers must hold), or rescales it, drops an identity or breaks its geometry (the check must fail).
 - `overlapWithPublic` tells the custodian of sealed cases whether one is a public case that was moved, turned or renamed.
 
-## Disputed case
+## Disputed cases
 
-`exhibition-scene-main-route` expects `accept`, which covers the opening widths only. The plinth stands on the leg from `s2` to `op-bc`, so the walked route is obstructed, and the product says so too. The answer stays frozen. A successor needs an independent reviewer. Until then every report on this case carries `disputed`, and a mismatch there says nothing against a checker.
+| Case | Frozen answer | Dispute |
+| --- | --- | --- |
+| `exhibition-scene-main-route` | `accept` | It covers opening widths only. The plinth stands on the leg from `s2` to `op-bc`, so the walked route is obstructed, and the product says so too |
+| `architecture-door-past-wall-end` | `wall-net-volume` 1.98 m³ | It subtracts the whole door. Only 0.7 m of the door is in the wall, so a true cut leaves 2.106 m³ |
+| `exhibition-plan-no-scale` | `objects` 3 | A plan counts `plan.objects`, a scene counts walls too, which would give 11 |
+
+These answers stay frozen. A successor needs an independent reviewer. Until then every report on these cases carries `disputed`, and a mismatch there says nothing against a checker.
 
 ## Limits
 

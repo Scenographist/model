@@ -36,6 +36,8 @@ export interface Claims {
 /** Open findings about frozen expectations. The answers stay frozen until someone else reviews a successor. */
 export const DISPUTED: Readonly<Record<string, string>> = Object.freeze({
   'exhibition-scene-main-route': 'The verdict covers opening widths only. The plinth stands on the leg from s2 to op-bc, so the walked route is obstructed; the product reports op-bc as obstructed.',
+  'architecture-door-past-wall-end': 'wall-net-volume (1.98) subtracts the whole door box. Only 0.7 m of the door lies in the wall, so a true cut leaves 2.4 - 0.7 x 2.1 x 0.2 = 2.106 m3.',
+  'exhibition-plan-no-scale': 'objects (3) counts plan.objects only. Scene cases count walls too, which would give 11 here.',
 });
 
 const sameVerdict = (a: Expectation, b: Expectation): boolean => {
