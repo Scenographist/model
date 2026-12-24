@@ -231,6 +231,16 @@ export class Simulator {
     if (parentName && !parent) return fail(404, 10007, 'Not found');
     const inScope = (r: Resource) => (route.kind === 'account' ? who.accounts.includes(r.id) : route.kind === 'zone' ? who.zones.includes(r.id) : params['zone_id'] !== undefined ? r.zoneId === params['zone_id'] : r.accountId === params['account_id']) && (!parentName || parent!.kind === route.kind || r.parent === parent!.id);
     if (route.action === 'list') return this.#list(route, request, all.filter((r) => r.kind === route.kind && inScope(r)));
+    if (route.action === 'builds-of-versions') {
+      // By version id, and only versions of this account that a build made: run n made version n, unless it failed.
+      const ids = String(request.query?.['version_ids'] ?? '').split(',').filter(Boolean), out: Record<string, Json> = {};
+      if (!ids.length || ids.length > 20) return fail(400, 12000, 'version_ids takes 1 to 20 ids');
+      for (const v of all.filter((r) => r.kind === 'version' && inScope(r) && ids.includes(r.id))) {
+        const run = all.filter((r) => r.kind === 'build' && r.parent === v.parent)[Number(v.data['number']) - 1];
+        if (run?.data['build_outcome'] === 'success') out[v.id] = this.#show(run, route);
+      }
+      return { status: 200, result: { builds: out } };
+    }
     if (route.action === 'logs') {
       const time = object(body['timeframe']), text = JSON.stringify(body['parameters'] ?? null), workers = all.filter((r) => r.kind === 'worker' && r.accountId === params['account_id']), named = workers.filter((w) => text.includes(`"${String(w.data['name'])}"`));
       if (!(Number(time['from']) < Number(time['to']))) return fail(400, 1004, 'A timeframe is required');
@@ -297,16 +307,16 @@ export class Simulator {
     if (kind === 'version') {
       const number = 1 + Math.max(0, ...siblings.map((r) => Number(r.data['number']))), upload = object(body['metadata']);
       data = { number, metadata: { created_on: at, source: 'api' }, annotations: object(upload['annotations'] ?? body['annotations']) };
-      // The upload form in words: what the version runs and is bound to. Without it only the version itself is kept.
-      if (body['metadata'] !== undefined) {
-        const modules = Array.isArray(body['modules']) ? body['modules'].map(object) : [], names = (Array.isArray(upload['bindings']) ? upload['bindings'] : []).map(object);
+      // The upload form in words: what the version runs and is bound to. Without modules only the version itself is kept.
+      if (Array.isArray(body['modules'])) {
+        const modules = body['modules'].map(object), names = (Array.isArray(upload['bindings']) ? upload['bindings'] : []).map(object);
         if (!modules.some((m) => m['name'] === upload['main_module'])) return fail(400, 10021, 'The main module is missing');
         if (typeof upload['compatibility_date'] !== 'string') return fail(400, 10021, 'compatibility_date is required');
         const last = object(siblings.at(-1)?.data['resources'] ?? parent!.data), keep = Array.isArray(upload['keep_bindings']) ? upload['keep_bindings'] : [], runtime = object(last['script_runtime']);
         const kept = (Array.isArray(last['bindings']) ? last['bindings'] : []).map(object).filter((b) => keep.includes(b['type']!) && !names.some((n) => n['name'] === b['name']));
         const flags = Array.isArray(upload['compatibility_flags']) ? upload['compatibility_flags'] : [];
         data['resources'] = {
-          bindings: [...names, ...kept], script: { etag: this.#options.etagOf?.(body) ?? sha256(`${this.seed}:etag:${digestJson(body['modules'] ?? null)}`), handlers: ['fetch'], last_deployed_from: 'api' },
+          bindings: [...names, ...kept], script: { etag: this.#options.etagOf?.(body) ?? sha256(`${this.seed}:etag:${digestJson(body['modules'])}`), handlers: ['fetch'], last_deployed_from: 'api' },
           script_runtime: { compatibility_date: upload['compatibility_date'], usage_model: 'standard', ...(flags.length ? { compatibility_flags: flags } : {}), ...(runtime['migration_tag'] === undefined ? {} : { migration_tag: runtime['migration_tag'] }) },
         };
       }

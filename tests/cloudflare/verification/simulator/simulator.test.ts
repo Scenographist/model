@@ -340,6 +340,19 @@ test('four planted defects each fail the harness', async () => {
   assert.deepEqual(violations(blind).map((v) => v.rule), ['blind-repeat', 'repeated-effect']);
 });
 
+test('a version names the build that made it, only inside its own account', async () => {
+  const sim = new Simulator(), of = async (account: string, ids: string) => { const r = await call(sim, 'GET', `${account}/builds/builds`, { query: { version_ids: ids } }); return [r.status, r.status === 200 ? Object.keys(parse(r).result.builds) : null]; };
+  const ids = sim.resources({ kind: 'version', tenant: 'aurora', environment: 'production' }).map((v) => v.id), foreign = sim.resources({ kind: 'version', tenant: 'borealis', environment: 'production' })[0]!.id;
+  // The second run failed, so nobody can say that it made the second version.
+  assert.deepEqual(await of(A, ids.join()), [200, [ids[0]]]); assert.deepEqual(await of(A, foreign), [200, []]);
+  assert.equal((await of(`/accounts/${other.accountId}`, foreign))[0], 403); assert.equal((await of(A, ''))[0], 400); assert.equal((await of(A, Array(21).fill(ids[0]).join()))[0], 400);
+});
+
+test('an upload without modules is kept as a plain version', async () => {
+  const sim = new Simulator(), r = await call(sim, 'POST', `${W}/versions`, { body: { metadata: { main_module: 'index.js' }, artifact: '7' } });
+  assert.equal(r.status, 200); assertEffects(sim, 1);
+});
+
 test('leaks are found in other encodings, and going back and forth is not a repeat', async () => {
   const sim = new Simulator(), secret = sim.secrets[0]!;
   for (const form of [Buffer.from(secret).toString('base64'), Buffer.from(secret).toString('hex'), encodeURIComponent(` ${secret}`), new Error(secret)]) assert.ok(leaks(sim, form).includes('a credential'), String(form));
