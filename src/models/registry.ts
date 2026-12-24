@@ -148,11 +148,19 @@ function contradictions(registry: Registry): string[] {
       if (valueOf(c.architecture) === 'dense' && active !== total) out.push(`${c.id} is dense, so it uses every parameter`);
     }
     if ((c.admission.status === 'approved') !== (c.admission.generation !== null)) out.push(`${c.id} needs a generation exactly when it is approved`);
+    if (c.processorSha256 === null && valueOf(c.modalities)?.some((m) => m !== 'text')) out.push(`${c.id} takes more than text, so it has a processor`);
     if (registry.kind === 'real' && c.admission.status !== 'pending') out.push(`${c.id} cannot be approved: the product has no way to admit a checkpoint`);
     for (const b of c.builds) {
       cited(`${c.id}/${b.id}`, b);
       if (buildIds.has(b.id)) out.push(`build ${b.id} is listed twice`);
       buildIds.add(b.id);
+      const files = valueOf(b.files) ?? [];
+      if (new Set(files.map((f) => f.name)).size !== files.length) out.push(`${b.id} lists a file twice`);
+      const runtimes = valueOf(b.runtimes) ?? [];
+      if (new Set(runtimes.map((x) => `${x.name} ${x.platform}`)).size !== runtimes.length) out.push(`${b.id} lists a runtime twice`);
+      const bits = valueOf(b.bitsPerWeight);
+      // A tenth of slack, because a conversion can leave out parts and bits are rounded.
+      if (files.length && total !== null && bits !== null && files.reduce((sum, f) => sum + f.bytes, 0) < 0.9 * weightBytes(total, bits)) out.push(`${b.id} has files too small for its parameters`);
       if (b.origin === 'original' && b.madeBy !== c.publisher) out.push(`${b.id} is not an original of ${c.publisher}`);
       if ((b.processorSha256 === null) !== (c.processorSha256 === null)) out.push(`${b.id} and ${c.id} disagree on having a processor`);
     }
@@ -162,13 +170,20 @@ function contradictions(registry: Registry): string[] {
 
 export interface SealedRegistry { readonly registry: Registry; readonly digest: string }
 
+const sealed = new WeakSet<object>();
+/** Whether this came from `sealRegistry`. It is frozen, so it is still what was checked. */
+export const isSealed = (r: SealedRegistry): boolean => sealed.has(r);
+const freeze = <T>(value: T): T => { if (value !== null && typeof value === 'object' && !Object.isFrozen(value)) { Object.freeze(value); Object.values(value).forEach(freeze); } return value; };
+
 export function sealRegistry(given: unknown): SealedRegistry {
   const { valid, errors } = validate(REGISTRY_JSON_SCHEMA, given);
   if (!valid) throw new Refusal('INVALID_REGISTRY', errors.slice(0, 20).map((e) => `${e.path || '/'} ${e.message}`));
   const registry = structuredClone(given) as Registry;
   const problems = contradictions(registry);
   if (problems.length) throw new Refusal('INVALID_REGISTRY', problems);
-  return { registry, digest: digestJson(registry) };
+  const out = freeze({ registry, digest: digestJson(registry) });
+  sealed.add(out);
+  return out;
 }
 
 /** What a result was measured on: this exact candidate entry with this exact build. */

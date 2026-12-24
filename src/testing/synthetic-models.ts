@@ -28,10 +28,11 @@ export function fixtureRegistry(candidates: readonly Candidate[] = [fixtureCandi
   });
 }
 
-export const fixtureTask = (overrides: Partial<Task> = {}): Task => ({ role: 'code', data: 'public', contextTokens: 4096, input: ['text'], needsTools: true, ...overrides });
+export const fixtureTask = (overrides: Partial<Task> = {}): Task => ({ role: 'code', data: 'public', contextTokens: 4096, input: ['text'], needsTools: true, taskClass: 'cross-file', maxSeconds: 60, ...overrides });
 export const fixtureHost = (overrides: Partial<Host> = {}): Host => ({ platform: 'metal', runtime: 'fixture-runtime', memoryBytes: 16 * GIB, ...overrides });
 
 export const fixtureResult = (candidate: Candidate, overrides: Partial<RoleResult> = {}, build = candidate.builds[0]!): RoleResult => ({
-  schema: RESULT_SCHEMA, role: 'code', buildDigest: buildDigest(candidate, build), origin: 'sealed-evaluation', suiteDigest: sha256('suite'), runner: 'runner', scorer: 'scorer',
+  schema: RESULT_SCHEMA, role: 'code', buildDigest: buildDigest(candidate, build), origin: 'sealed-evaluation', suiteDigest: sha256('suite'),
+  taskClass: 'cross-file', runtime: 'fixture-runtime', platform: 'metal', secondsPerTask: 60, runner: 'runner', scorer: 'scorer',
   result: { passes: 48, trials: 50 }, baseline: { name: 'text-search', passes: 10, trials: 50 }, stronger: { unavailable: 'no approved stronger model' }, ...overrides,
 });
