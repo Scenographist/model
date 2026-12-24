@@ -120,6 +120,19 @@ test('storage lists show headers and names, and only under the prefix', async ()
   assertEffects(sim, 0);
 });
 
+test('GraphQL rows split by status and action, and a dataset says what it allows', async () => {
+  const at = { from: '2026-01-01T12:00:00Z', to: '2026-01-01T18:00:00Z' }, ask = async (query: string, more: object, ref = 'aurora-production-read') => JSON.parse((await call(new Simulator(), 'POST', '/graphql', { ref, body: { query, variables: { ...at, ...more } } })).body).data.viewer;
+  const worker = { accountTag: scopeOf('aurora', 'production').accountId, scriptName: 'stage-app' }, zone = { zoneTag: idFor('zone', 'aurora', 'production') };
+  const outcomes = (await ask('{ workersInvocationsAdaptive { dimensions { status } } }', worker)).accounts[0].workersInvocationsAdaptive as any[];
+  // Hours 12 to 17 have 112 to 117 requests. A quarter of the 114 at 14 o'clock fails.
+  assert.deepEqual([outcomes.length, outcomes.filter((r) => r.dimensions.status === 'scriptThrewException').map((r) => r.sum.requests), outcomes.reduce((s, r) => s + r.sum.requests, 0)], [7, [28], 687]);
+  const http = (await ask('{ httpRequestsAdaptiveGroups { count dimensions { edgeResponseStatus } } }', zone)).zones[0].httpRequestsAdaptiveGroups as any[];
+  assert.deepEqual(http.filter((r) => r.dimensions.edgeResponseStatus === 500).map((r) => r.count), [28]);
+  const events = (await ask('{ firewallEventsAdaptiveGroups { count dimensions { action } } }', zone)).zones[0].firewallEventsAdaptiveGroups as any[];
+  assert.deepEqual(events.map((r) => [r.dimensions.datetimeHour, r.dimensions.action, r.count]), [['2026-01-01T13:00:00Z', 'block', 1], ['2026-01-01T14:00:00Z', 'block', 2], ['2026-01-01T16:00:00Z', 'block', 1], ['2026-01-01T17:00:00Z', 'block', 2]]);
+  assert.equal((await ask('{ settings { firewallEventsAdaptiveGroups { enabled } } }', { zoneTag: zone.zoneTag })).zones[0].settings.firewallEventsAdaptiveGroups.enabled, true);
+});
+
 test('a pagination loop, a repeated item and a loop in every page format', async () => {
   for (const [path, next] of [[`${A}/d1/database`, (i: any) => i.page < i.total_pages], [`${A}/r2/buckets`, (i: any) => i.cursor], [`/zones/${idFor('zone', 'aurora', 'production')}/rulesets`, (i: any) => i.cursors.after], [`${A}/logs/audit`, (i: any) => i.cursor], [`${A}/builds/workers/${TAG}/builds`, (i: any) => i.page < i.total_pages]] as const) {
     const sim = new Simulator({ faults: [{ match: { times: 9 }, fault: { kind: 'pagination-loop' } }] }), first = parse(await call(sim, 'GET', path)), again = parse(await call(sim, 'GET', path, { query: first.result_info.page ? { page: 2 } : { cursor: first.result_info.cursor ?? first.result_info.cursors?.after } }));

@@ -94,7 +94,7 @@ To add a resource: add its kind in `world.ts`, its endpoint in `routes.ts`, its 
 - The description has no `result_info` for Worker versions, although the path takes `page` and `per_page`. The simulator sends one. It also calls the zone permission `Zone Zone Read` on the list and `Zone Read` on one zone; the simulator uses `Zone Read` for both.
 - The largest page is enforced. The smallest page (5 for zones, 10 for D1 databases, KV keys and Durable Objects) and the default size are not.
 - Also not verified: error codes, rate-limit header text, GraphQL error codes and GraphQL dataset fields.
-- GraphQL is not parsed. Dataset names come from the query, and scope, window and resource from the variables.
+- GraphQL is not parsed. Dataset names and the split by status or action come from the query, and scope, window and resource from the variables. What a dataset allows is made up.
 - SQL is not run. The catalogue (with a condition on one name), the migration table, counts and a `CREATE TABLE` are recognized. Any other query has no rows.
 - Real consistency, limits and latency are not modelled.
 
