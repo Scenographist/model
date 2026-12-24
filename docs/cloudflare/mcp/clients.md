@@ -1,0 +1,76 @@
+# Clients of the Cloudflare connector
+
+Issue #101. One set of conversations that every client must hold in the same way, settings to copy, and an honest table of what was really tested. **No real client has been run. All four clients in the suite are simulated.**
+
+## What is known
+
+| Client | How it connects | State | What that rests on |
+| --- | --- | --- | --- |
+| Claude Code | stdio | Simulated only | Settings and tool names from its public documentation |
+| Codex | stdio | Simulated only | Its source: openai/codex at `69820490` |
+| Local MLX model | `ToolBridge`, no MCP | Simulated only | Answer format in the source of mlx-lm 0.32.2. No model was loaded |
+| Own orchestration | `Gateway.invoke` | Simulated only | Our own code |
+| MCP TypeScript SDK 1.32.3 and 2.6.0 | stdio | SDK tested | Official libraries against the running fixture server, outside this repository |
+
+The SDK runs show that the server speaks the protocol. They do not show that Claude Code or Codex work. `verdict` in `compatibility.ts` says "tested" only for a run of the program itself, with version, day and method, and refuses a simulated run that names a version.
+
+## The suite
+
+`runSuite` holds eleven conversations with each client on a fresh copy of the same invented account: discovery, reads, pages with a reconnect, invalid inputs, denials, a refused change, missing capabilities, cancellation, a poisoned name, a job, and text instead of a call. It compares for each step:
+
+- the meaning of the announced schemas (Codex writes a fixed value as `enum`, which means the same),
+- the decision, status, error code and warnings,
+- a digest of the data, the evidence references and whether there is a next page,
+- the audit reference **that the server stored**. A client that shows another one fails.
+
+Bytes differ by client and are measured, not compared. On the build machine, 2,200 simulated conversations for each client took at most 17 ms at p95, and the largest step was 4,370 bytes. The provider is invented, so this says nothing about real latency. Run `node src/cloudflare/mcp/clients/publish.ts --measure` to repeat it.
+
+## Settings
+
+Nothing here installs anything. Copy by hand:
+
+- Claude Code: `contracts/cloudflare/mcp/clients/claude-code.mcp.json` as `.mcp.json` in the root of this repository. Start Claude Code there, because the path is relative.
+- Codex: append `contracts/cloudflare/mcp/clients/codex.config.toml` to its `config.toml` and set `cwd`.
+
+Both start the fixture server and hold no credential. The server needs none and refuses to start when it finds one for Cloudflare in its environment. If your shell has one, start the client from a shell without it. Codex passes only a short list of variables to a server (`rmcp-client/src/utils.rs`).
+
+## A local model
+
+```ts
+const bridge = new ToolBridge({ gateway, toolSupport: true, maxResultBytes: 16_384 });
+// Send bridge.tools() as `tools` to the chat endpoint, then:
+const turn = await bridge.turn(answer.choices[0]);
+if (turn.kind === 'results') messages.push(answer.choices[0].message, ...turn.messages);
+```
+
+- `toolSupport` is false for a model whose chat template has no tool calls. The bridge then abstains, and the model gets no tools.
+- mlx-lm drops a call that it cannot parse, but still reports `finish_reason: tool_calls`. If no call is left, the bridge refuses with `call-lost`. If some are left, nobody can see the loss.
+- A result that is too large for `maxResultBytes` is replaced by a note with its size. It is never cut.
+
+## Text is not a call
+
+Commands, scripts and tool calls written as text are never run or parsed, whatever client sends them. The bridge also labels such text `text-instead-of-call`, so that a program does not take it for an answer. The label comes from a pattern list and can miss some. The rule does not depend on it: there is no code that turns text into a call.
+
+**This protects only the connector.** Claude Code and Codex have shells of their own. Whether they may run `wrangler` there is decided by their own permissions and by which credentials are on the machine, not here.
+
+## Examples
+
+The same read, as each client's model sees it: a `tools/call` result (Claude Code reads its text, Codex its `structuredContent`), or a `role: tool` message (MLX). All three hold:
+
+```json
+{ "v": 1, "requestId": "…", "status": "ok", "data": { "items": [] }, "evidenceRefs": ["ref_…"], "observedAt": "…", "warnings": ["simulated"], "auditId": "ref_…" }
+```
+
+A model answers with a script:
+
+```json
+{ "kind": "refused", "reason": "text-instead-of-call" }
+```
+
+## Real evidence, when it is allowed
+
+Needed for each program: its version, a home folder without settings or credentials, the template above, a list of tools and one read, and the audit records of the server. Listing tools needs no model. A tool call by a hosted model sends the invented inventory to that provider and costs money, so it needs its own permission.
+
+## Rollback
+
+Nothing uses this by itself. Remove the settings from the client, then revert the commit or delete the four `mcp/clients` folders and this file.
