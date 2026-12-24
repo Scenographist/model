@@ -1,0 +1,12 @@
+{
+  "ref": "cfs_d07b98c6352f77dafd9b76e3c2833b45",
+  "subject": "agent:synthetic-builder",
+  "role": "observer",
+  "entitlements": [
+    "sensitive-read"
+  ],
+  "project": "alpha-stage",
+  "environment": "development",
+  "policyRevision": "policy-1",
+  "expiresAt": "2026-01-01T01:00:00.000Z"
+}

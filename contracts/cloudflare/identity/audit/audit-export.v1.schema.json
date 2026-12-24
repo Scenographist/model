@@ -1,0 +1,528 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "sceno.cloudflare.audit-export/v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "counters",
+    "environment",
+    "exportedAt",
+    "head",
+    "project",
+    "records",
+    "schema",
+    "window"
+  ],
+  "properties": {
+    "schema": {
+      "const": "sceno.cloudflare.audit-export/v1"
+    },
+    "project": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "maxLength": 64
+    },
+    "environment": {
+      "enum": [
+        "development",
+        "preview",
+        "production"
+      ]
+    },
+    "window": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "from",
+        "to"
+      ],
+      "properties": {
+        "from": {
+          "type": "string",
+          "maxLength": 24,
+          "pattern": "^20[0-9]{2}-[01][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-5][0-9]\\.[0-9]{3}Z$"
+        },
+        "to": {
+          "type": "string",
+          "maxLength": 24,
+          "pattern": "^20[0-9]{2}-[01][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-5][0-9]\\.[0-9]{3}Z$"
+        }
+      }
+    },
+    "exportedAt": {
+      "type": "string",
+      "maxLength": 24,
+      "pattern": "^20[0-9]{2}-[01][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-5][0-9]\\.[0-9]{3}Z$"
+    },
+    "head": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "digest",
+        "seq"
+      ],
+      "properties": {
+        "seq": {
+          "type": "integer",
+          "minimum": -1,
+          "maximum": 1000000000000
+        },
+        "digest": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "counters": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "records",
+        "redactedValues",
+        "retiredRecords",
+        "unresolved"
+      ],
+      "properties": {
+        "records": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000000000
+        },
+        "redactedValues": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000000000
+        },
+        "retiredRecords": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000000000
+        },
+        "unresolved": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000000000
+        }
+      }
+    },
+    "records": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "actor",
+          "afterDigest",
+          "approvalRef",
+          "auditId",
+          "beforeDigest",
+          "costBasis",
+          "decision",
+          "digest",
+          "durationMs",
+          "environment",
+          "event",
+          "inputDigest",
+          "key",
+          "nonceDigest",
+          "observedDigest",
+          "operation",
+          "outcome",
+          "planRefDigest",
+          "policyRevision",
+          "predecessor",
+          "previous",
+          "project",
+          "providerRequestId",
+          "reason",
+          "receiptRef",
+          "redacted",
+          "resultDigest",
+          "retryCount",
+          "rollbackRef",
+          "schema",
+          "seq",
+          "targetAlias",
+          "targetKind",
+          "timestamps"
+        ],
+        "properties": {
+          "schema": {
+            "const": "sceno.cloudflare.audit-record/v1"
+          },
+          "seq": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000000000
+          },
+          "previous": {
+            "type": "string",
+            "maxLength": 64,
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "digest": {
+            "type": "string",
+            "maxLength": 64,
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "auditId": {
+            "type": "string",
+            "maxLength": 68,
+            "pattern": "^ref_[A-Za-z0-9_-]{16,64}$"
+          },
+          "predecessor": {
+            "oneOf": [
+              {
+                "type": "string",
+                "maxLength": 68,
+                "pattern": "^ref_[A-Za-z0-9_-]{16,64}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "event": {
+            "enum": [
+              "decided",
+              "reserved",
+              "started",
+              "succeeded",
+              "failed",
+              "unknown",
+              "readback",
+              "reconciled",
+              "recovered"
+            ]
+          },
+          "key": {
+            "oneOf": [
+              {
+                "type": "string",
+                "maxLength": 64,
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "decision": {
+            "oneOf": [
+              {
+                "enum": [
+                  "deny",
+                  "needsGrant",
+                  "read",
+                  "approved",
+                  "duplicate"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reason": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z][A-Z_]*$",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "outcome": {
+            "oneOf": [
+              {
+                "enum": [
+                  "applied",
+                  "not-applied"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "actor": {
+            "type": "string",
+            "pattern": "^(agent|person|broker):[a-z0-9]+(-[a-z0-9]+)*$",
+            "maxLength": 80
+          },
+          "project": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+            "maxLength": 64
+          },
+          "environment": {
+            "enum": [
+              "development",
+              "preview",
+              "production"
+            ]
+          },
+          "operation": {
+            "type": "string",
+            "pattern": "^([a-z][A-Za-z]*(\\.[a-z][A-Za-z]*)+/[a-z][A-Za-z-]*|unregistered)$",
+            "maxLength": 100
+          },
+          "targetAlias": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "targetKind": {
+            "oneOf": [
+              {
+                "type": "string",
+                "maxLength": 48,
+                "pattern": "^[a-z][a-z0-9-]*$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "policyRevision": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9.-]*$",
+            "maxLength": 64
+          },
+          "inputDigest": {
+            "oneOf": [
+              {
+                "type": "string",
+                "maxLength": 64,
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "approvalRef": {
+            "oneOf": [
+              {
+                "type": "string",
+                "maxLength": 68,
+                "pattern": "^ref_[A-Za-z0-9_-]{16,64}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "nonceDigest": {
+            "oneOf": [
+              {
+                "type": "string",
+                "maxLength": 64,
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "planRefDigest": {
+            "oneOf": [
+              {
+                "type": "string",
+                "maxLength": 64,
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "beforeDigest": {
+            "oneOf": [
+              {
+                "type": "string",
+                "maxLength": 64,
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "afterDigest": {
+            "oneOf": [
+              {
+                "type": "string",
+                "maxLength": 64,
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "observedDigest": {
+            "oneOf": [
+              {
+                "type": "string",
+                "maxLength": 64,
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "resultDigest": {
+            "oneOf": [
+              {
+                "type": "string",
+                "maxLength": 64,
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "providerRequestId": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9a-f]{16}(-[A-Z]{3})?$",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "costBasis": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "amount",
+                  "currency"
+                ],
+                "properties": {
+                  "currency": {
+                    "type": "string",
+                    "pattern": "^[A-Z]{3}$",
+                    "maxLength": 3
+                  },
+                  "amount": {
+                    "type": "string",
+                    "pattern": "^(0|[1-9][0-9]{0,11})(\\.[0-9]{1,6})?$",
+                    "maxLength": 20
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rollbackRef": {
+            "oneOf": [
+              {
+                "type": "string",
+                "maxLength": 68,
+                "pattern": "^ref_[A-Za-z0-9_-]{16,64}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "receiptRef": {
+            "oneOf": [
+              {
+                "type": "string",
+                "maxLength": 68,
+                "pattern": "^ref_[A-Za-z0-9_-]{16,64}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "timestamps": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "finishedAt",
+              "recordedAt",
+              "startedAt"
+            ],
+            "properties": {
+              "recordedAt": {
+                "type": "string",
+                "maxLength": 24,
+                "pattern": "^20[0-9]{2}-[01][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-5][0-9]\\.[0-9]{3}Z$"
+              },
+              "startedAt": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 24,
+                    "pattern": "^20[0-9]{2}-[01][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-5][0-9]\\.[0-9]{3}Z$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "finishedAt": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 24,
+                    "pattern": "^20[0-9]{2}-[01][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-5][0-9]\\.[0-9]{3}Z$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          },
+          "durationMs": {
+            "oneOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000000000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "retryCount": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000
+          },
+          "redacted": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          }
+        }
+      }
+    }
+  }
+}

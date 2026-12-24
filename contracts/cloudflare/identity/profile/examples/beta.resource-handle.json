@@ -1,0 +1,9 @@
+{
+  "ref": "ref_a1eaf1d0340d07ac6a85f649967740fd",
+  "kind": "worker",
+  "alias": "api",
+  "project": "beta-stage",
+  "environment": "development",
+  "policyRevision": "policy-1",
+  "expiresAt": "2026-01-01T01:00:00.000Z"
+}

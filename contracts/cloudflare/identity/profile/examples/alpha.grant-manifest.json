@@ -1,0 +1,116 @@
+{
+  "schema": "sceno.cloudflare.grant-manifest/v1",
+  "project": "alpha-stage",
+  "environment": "development",
+  "profileVersion": 1,
+  "policyRevision": "policy-1",
+  "attestedBy": "person:synthetic-owner",
+  "issuedAt": "2025-12-31T23:00:00.000Z",
+  "expiresAt": "2026-01-11T00:00:00.000Z",
+  "grants": [
+    {
+      "slot": "read",
+      "permissionGroup": "Workers Scripts Read",
+      "scopeAlias": "main",
+      "status": "verified",
+      "evidenceRef": "evidence:synthetic-scope-review",
+      "expiresAt": "2026-01-11T00:00:00.000Z"
+    },
+    {
+      "slot": "read",
+      "permissionGroup": "D1 Read",
+      "scopeAlias": "main",
+      "status": "verified",
+      "evidenceRef": "evidence:synthetic-scope-review",
+      "expiresAt": "2026-01-11T00:00:00.000Z"
+    },
+    {
+      "slot": "read",
+      "permissionGroup": "Zone Read",
+      "scopeAlias": "site",
+      "status": "verified",
+      "evidenceRef": "evidence:synthetic-scope-review",
+      "expiresAt": "2026-01-11T00:00:00.000Z"
+    },
+    {
+      "slot": "read",
+      "permissionGroup": "DNS Read",
+      "scopeAlias": "site",
+      "status": "verified",
+      "evidenceRef": "evidence:synthetic-scope-review",
+      "expiresAt": "2026-01-11T00:00:00.000Z"
+    },
+    {
+      "slot": "read",
+      "permissionGroup": "Zone Settings Read",
+      "scopeAlias": "site",
+      "status": "verified",
+      "evidenceRef": "evidence:synthetic-scope-review",
+      "expiresAt": "2026-01-11T00:00:00.000Z"
+    },
+    {
+      "slot": "read",
+      "permissionGroup": "Zone WAF Read",
+      "scopeAlias": "site",
+      "status": "verified",
+      "evidenceRef": "evidence:synthetic-scope-review",
+      "expiresAt": "2026-01-11T00:00:00.000Z"
+    },
+    {
+      "slot": "sensitive-read",
+      "permissionGroup": "Access Apps and Policies Read",
+      "scopeAlias": "main",
+      "status": "verified",
+      "evidenceRef": "evidence:synthetic-scope-review",
+      "expiresAt": "2026-01-11T00:00:00.000Z"
+    },
+    {
+      "slot": "sensitive-read",
+      "permissionGroup": "Zero Trust Read",
+      "scopeAlias": "main",
+      "status": "verified",
+      "evidenceRef": "evidence:synthetic-scope-review",
+      "expiresAt": "2026-01-11T00:00:00.000Z"
+    },
+    {
+      "slot": "development",
+      "permissionGroup": "Workers Scripts Write",
+      "scopeAlias": "main",
+      "status": "verified",
+      "evidenceRef": "evidence:synthetic-scope-review",
+      "expiresAt": "2026-01-11T00:00:00.000Z"
+    },
+    {
+      "slot": "production",
+      "permissionGroup": "Workers Scripts Write",
+      "scopeAlias": "main",
+      "status": "verified",
+      "evidenceRef": "evidence:synthetic-scope-review",
+      "expiresAt": "2026-01-11T00:00:00.000Z"
+    },
+    {
+      "slot": "production",
+      "permissionGroup": "DNS Write",
+      "scopeAlias": "site",
+      "status": "verified",
+      "evidenceRef": "evidence:synthetic-scope-review",
+      "expiresAt": "2026-01-11T00:00:00.000Z"
+    },
+    {
+      "slot": "production",
+      "permissionGroup": "Zone WAF Write",
+      "scopeAlias": "site",
+      "status": "verified",
+      "evidenceRef": "evidence:synthetic-scope-review",
+      "expiresAt": "2026-01-11T00:00:00.000Z"
+    },
+    {
+      "slot": "destructive",
+      "permissionGroup": "D1 Write",
+      "scopeAlias": "main",
+      "status": "verified",
+      "evidenceRef": "evidence:synthetic-scope-review",
+      "expiresAt": "2026-01-11T00:00:00.000Z"
+    }
+  ]
+}

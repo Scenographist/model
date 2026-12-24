@@ -1,0 +1,432 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "sceno.cloudflare.policy-decision/v1",
+  "description": "What policy answers. A denial carries a fixed reason and no text from the caller.",
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "operation",
+        "risk",
+        "riskParts",
+        "policyRevision",
+        "at",
+        "outcome",
+        "code",
+        "reason"
+      ],
+      "properties": {
+        "operation": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "risk": {
+          "oneOf": [
+            {
+              "type": "string",
+              "enum": [
+                "L",
+                "R",
+                "S",
+                "D",
+                "H",
+                "X"
+              ],
+              "maxLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "riskParts": {
+          "type": "array",
+          "maxItems": 64,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "from",
+              "risk"
+            ],
+            "properties": {
+              "from": {
+                "type": "string",
+                "enum": [
+                  "operation",
+                  "floor",
+                  "target",
+                  "plan",
+                  "dependency"
+                ],
+                "maxLength": 10
+              },
+              "risk": {
+                "type": "string",
+                "enum": [
+                  "L",
+                  "R",
+                  "S",
+                  "D",
+                  "H",
+                  "X"
+                ],
+                "maxLength": 1
+              }
+            }
+          }
+        },
+        "policyRevision": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "at": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+          "maxLength": 24
+        },
+        "outcome": {
+          "const": "deny"
+        },
+        "code": {
+          "type": "string",
+          "pattern": "^[A-Z_]+$",
+          "maxLength": 40
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "operation",
+        "risk",
+        "riskParts",
+        "policyRevision",
+        "at",
+        "outcome",
+        "slot"
+      ],
+      "properties": {
+        "operation": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "risk": {
+          "oneOf": [
+            {
+              "type": "string",
+              "enum": [
+                "L",
+                "R",
+                "S",
+                "D",
+                "H",
+                "X"
+              ],
+              "maxLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "riskParts": {
+          "type": "array",
+          "maxItems": 64,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "from",
+              "risk"
+            ],
+            "properties": {
+              "from": {
+                "type": "string",
+                "enum": [
+                  "operation",
+                  "floor",
+                  "target",
+                  "plan",
+                  "dependency"
+                ],
+                "maxLength": 10
+              },
+              "risk": {
+                "type": "string",
+                "enum": [
+                  "L",
+                  "R",
+                  "S",
+                  "D",
+                  "H",
+                  "X"
+                ],
+                "maxLength": 1
+              }
+            }
+          }
+        },
+        "policyRevision": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "at": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+          "maxLength": 24
+        },
+        "outcome": {
+          "const": "read"
+        },
+        "slot": {
+          "oneOf": [
+            {
+              "type": "string",
+              "enum": [
+                "read",
+                "sensitive-read",
+                "development",
+                "production",
+                "destructive"
+              ],
+              "maxLength": 14
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "operation",
+        "risk",
+        "riskParts",
+        "policyRevision",
+        "at",
+        "outcome",
+        "approval",
+        "approvalsNeeded",
+        "approvalsGiven"
+      ],
+      "properties": {
+        "operation": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "risk": {
+          "oneOf": [
+            {
+              "type": "string",
+              "enum": [
+                "L",
+                "R",
+                "S",
+                "D",
+                "H",
+                "X"
+              ],
+              "maxLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "riskParts": {
+          "type": "array",
+          "maxItems": 64,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "from",
+              "risk"
+            ],
+            "properties": {
+              "from": {
+                "type": "string",
+                "enum": [
+                  "operation",
+                  "floor",
+                  "target",
+                  "plan",
+                  "dependency"
+                ],
+                "maxLength": 10
+              },
+              "risk": {
+                "type": "string",
+                "enum": [
+                  "L",
+                  "R",
+                  "S",
+                  "D",
+                  "H",
+                  "X"
+                ],
+                "maxLength": 1
+              }
+            }
+          }
+        },
+        "policyRevision": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "at": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+          "maxLength": 24
+        },
+        "outcome": {
+          "const": "needsGrant"
+        },
+        "approval": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "approvalsNeeded": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2
+        },
+        "approvalsGiven": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "operation",
+        "risk",
+        "riskParts",
+        "policyRevision",
+        "at",
+        "outcome",
+        "slot",
+        "approvalRef",
+        "bindingDigest"
+      ],
+      "properties": {
+        "operation": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "risk": {
+          "oneOf": [
+            {
+              "type": "string",
+              "enum": [
+                "L",
+                "R",
+                "S",
+                "D",
+                "H",
+                "X"
+              ],
+              "maxLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "riskParts": {
+          "type": "array",
+          "maxItems": 64,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "from",
+              "risk"
+            ],
+            "properties": {
+              "from": {
+                "type": "string",
+                "enum": [
+                  "operation",
+                  "floor",
+                  "target",
+                  "plan",
+                  "dependency"
+                ],
+                "maxLength": 10
+              },
+              "risk": {
+                "type": "string",
+                "enum": [
+                  "L",
+                  "R",
+                  "S",
+                  "D",
+                  "H",
+                  "X"
+                ],
+                "maxLength": 1
+              }
+            }
+          }
+        },
+        "policyRevision": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "at": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+          "maxLength": 24
+        },
+        "outcome": {
+          "const": "approved"
+        },
+        "slot": {
+          "type": "string",
+          "enum": [
+            "read",
+            "sensitive-read",
+            "development",
+            "production",
+            "destructive"
+          ],
+          "maxLength": 14
+        },
+        "approvalRef": {
+          "type": "string",
+          "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+          "maxLength": 68
+        },
+        "bindingDigest": {
+          "type": "string",
+          "pattern": "^(sha256:)?[0-9a-f]{64}$",
+          "maxLength": 71
+        }
+      }
+    }
+  ]
+}

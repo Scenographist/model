@@ -1,0 +1,86 @@
+{
+  "active": true,
+  "aliases": [
+    {
+      "alias": "alpha-stage",
+      "kind": "project"
+    },
+    {
+      "alias": "main",
+      "kind": "account"
+    },
+    {
+      "alias": "site",
+      "kind": "zone"
+    },
+    {
+      "alias": "web",
+      "kind": "pages-project"
+    },
+    {
+      "alias": "api",
+      "kind": "worker"
+    },
+    {
+      "alias": "scenes",
+      "kind": "d1"
+    },
+    {
+      "alias": "assets",
+      "kind": "r2"
+    },
+    {
+      "alias": "generation",
+      "kind": "queue"
+    },
+    {
+      "alias": "scene-graph",
+      "kind": "durable-object"
+    },
+    {
+      "alias": "api-route",
+      "kind": "route"
+    },
+    {
+      "alias": "www",
+      "kind": "dns-record"
+    }
+  ],
+  "blockedReasons": [],
+  "expiresAt": "2026-01-01T01:00:00.000Z",
+  "slots": [
+    {
+      "checkedAt": "2026-01-01T00:00:00.000Z",
+      "expiresAt": "2026-01-11T00:00:00.000Z",
+      "slot": "read",
+      "state": "active"
+    },
+    {
+      "checkedAt": "2026-01-01T00:00:00.000Z",
+      "expiresAt": "2026-01-11T00:00:00.000Z",
+      "slot": "sensitive-read",
+      "state": "active"
+    },
+    {
+      "checkedAt": "2026-01-01T00:00:00.000Z",
+      "expiresAt": "2026-01-11T00:00:00.000Z",
+      "slot": "development",
+      "state": "active"
+    },
+    {
+      "checkedAt": "2026-01-01T00:00:00.000Z",
+      "expiresAt": "2026-01-11T00:00:00.000Z",
+      "slot": "production",
+      "state": "active"
+    },
+    {
+      "checkedAt": "2026-01-01T00:00:00.000Z",
+      "expiresAt": "2026-01-11T00:00:00.000Z",
+      "slot": "destructive",
+      "state": "active"
+    }
+  ],
+  "unknownGrants": [],
+  "verifiedGrants": [],
+  "view": "tokenHealth"
+}
