@@ -437,3 +437,8 @@ test('evidence and reviews are of this repository and not from the future', asyn
   const elsewhere = reviewed.map((r) => ({ ...r, reviewedIn: 'https://github.com/someone/else/pull/1' }));
   assert.throws(() => compile(seeds, { reviewed: elsewhere }), /the review records are not valid/);
 });
+
+test('the entry for the broker loads no file', async () => {
+  const [all, runtime] = await Promise.all([import('../../../../src/cloudflare/architecture/catalog/index.ts'), import('../../../../src/cloudflare/architecture/catalog/runtime.ts')]);
+  assert.deepEqual(Object.keys(all).filter((k) => !(k in runtime)), ['fragmentFiles', 'loadFragments', 'loadReviewed', 'pair', 'request']);
+});
