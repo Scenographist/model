@@ -44,7 +44,7 @@ export async function integrated({ fragments, readers, templates = {}, environme
   const scope: AssignedScope = {
     project: 'aurora', environment, policyRevision: 'policy-1', credentialGeneration: 1, expiresAt: Number.MAX_SAFE_INTEGER, accounts: [{ alias: 'main', accountId, grants }], zones: [{ alias: 'site', zoneId, account: 'main', grants }],
     resources: [
-      on('api', 'worker', `stage-app${suffix}`), on('web', 'pages-project', `stage-site${suffix}`), on('db', 'd1', id('d1')), on('assets', 'r2', `stage-assets${suffix}`, { prefixes: ['media/'] }), on('cache', 'kv', id('kv'), { prefixes: ['entry-'] }),
+      on('api', 'worker', `stage-app${suffix}`), on('web', 'pages-project', `stage-site${suffix}`), on('db', 'd1', id('d1')), on('assets', 'r2', `stage-assets${suffix}`, { prefixes: ['media-'] }), on('cache', 'kv', id('kv'), { prefixes: ['entry-'] }),
       on('jobs', 'queue', id('queue')), on('jobs-dlq', 'queue', id('queue', 2)), on('room', 'durable-object', id('do-namespace')), ...(resources?.(id) ?? []),
     ],
     allowedOps: catalog.operations.map(operationId),
