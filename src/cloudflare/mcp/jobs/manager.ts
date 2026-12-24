@@ -271,7 +271,7 @@ export class JobManager implements EffectPort {
     this.#move(j, 'sent', 'sent'); j.sentAt = clock.now();
     const ctl = new AbortController();
     let outcome: 'accepted' | 'rejected' | 'not-sent' | 'unclear' = 'unclear';
-    try { outcome = await this.#within(adapter.send(envelope, { jobRef: j.record.jobRef, session, signal: ctl.signal }), this.#limits.sendMs, ctl); } catch { /* It may have arrived. */ }
+    try { outcome = await this.#within(adapter.send(envelope, { jobRef: j.record.jobRef, action: a, session, signal: ctl.signal }), this.#limits.sendMs, ctl); } catch { /* It may have arrived. */ }
     if (!this.#valid(j, l) || !is('sent')) return j.state;
     if (outcome === 'rejected' || outcome === 'not-sent') { await this.#settle(j, 'failed', outcome === 'rejected' ? 'provider-refused' : 'not-sent'); return j.state; }
     this.#move(j, 'verifying', outcome === 'accepted' ? 'accepted' : 'no-clear-answer');
