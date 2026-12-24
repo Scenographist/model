@@ -7,6 +7,8 @@ import { operationId, type OperationSpec, type ScopeValue } from '../catalog/ind
 import type { ResolvedScope, WireJson, WireRequest } from './ports.ts';
 
 const PLAIN = /^[A-Za-z0-9][A-Za-z0-9._~:-]{0,199}$/;
+/** A query value is encoded whole, so a slash, as in the prefix of an object, is only text there. */
+const PLAIN_QUERY = /^[A-Za-z0-9][A-Za-z0-9._~:/-]{0,199}$/;
 
 export function checkTemplate(templates: Readonly<Record<string, string>>, id: string, digest: string): string {
   const text = Object.hasOwn(templates, id) ? templates[id] : undefined;
@@ -38,11 +40,11 @@ export interface PageAt { readonly number: number; readonly cursor: string | nul
 
 export function compileRequest(spec: OperationSpec, scope: ResolvedScope, params: JsonObject, page: PageAt | null, templates: Readonly<Record<string, string>>): WireRequest {
   const id = operationId(spec), p = spec.provider;
-  const value = (from: ScopeValue): string => {
+  const value = (from: ScopeValue, plain = PLAIN): string => {
     // The input was checked against its closed schema, so these are times and listed words.
     const window = params['window'] as { from: string; to: string } | undefined;
     const v = from === 'request.window.from' ? window?.from : from === 'request.window.to' ? window?.to : from.startsWith('request.enum.') ? params[from.slice('request.enum.'.length)] : Object.hasOwn(scope.values, from) ? scope.values[from] : undefined;
-    if (typeof v !== 'string' || !PLAIN.test(v)) throw new Refusal('SCOPE', `${from} is missing or not a plain value`);
+    if (typeof v !== 'string' || !plain.test(v)) throw new Refusal('SCOPE', `${from} is missing or not a plain value`);
     return v;
   };
   const all = (m: Readonly<Record<string, ScopeValue>>): Record<string, string> => Object.fromEntries(Object.entries(m).map(([k, from]) => [k, value(from)]));
@@ -53,7 +55,7 @@ export function compileRequest(spec: OperationSpec, scope: ResolvedScope, params
     if (/^\.+$/.test(v)) throw new Refusal('SCOPE', 'a path part cannot be dots');
     return encodeURIComponent(v);
   });
-  const query: Record<string, string | number> = Object.fromEntries(Object.entries(p.query).map(([k, q]) => [k, 'fixed' in q ? q.fixed : value(q.from)]));
+  const query: Record<string, string | number> = Object.fromEntries(Object.entries(p.query).map(([k, q]) => [k, 'fixed' in q ? q.fixed : value(q.from, PLAIN_QUERY)]));
   if (page && spec.paging && spec.paging.codec !== 'single') {
     if (spec.paging.sizeParam !== null) query[spec.paging.sizeParam] = page.size;
     if (spec.paging.codec === 'page') query['page'] = page.number;

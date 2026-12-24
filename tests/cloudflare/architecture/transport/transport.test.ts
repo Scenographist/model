@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { checkResult, LIMITS, resolveCall } from '../../../../src/cloudflare/architecture/catalog/index.ts';
+import { checkResult, LIMITS, operationId, resolveCall } from '../../../../src/cloudflare/architecture/catalog/index.ts';
 import { sha256 } from '../../../../src/core/digest.ts';
 import { collect } from '../../../../src/cloudflare/architecture/transport/index.ts';
 import { exhausted, retryAfter } from '../../../../src/cloudflare/architecture/transport/answer.ts';
@@ -405,4 +405,11 @@ test('what belongs to somebody else is left out, and a gap inside one thing is s
   assert.deepEqual(said(await scripted([one], { refs: { mint: own } }).run(ONE, params(), undefined, scope('aurora', 'production', 'read', { 'target.id': 'db-1' }))), ['failed', 'PROVIDER', false, []]);
   const gap = await scripted([ok({ uuid: 'row-1', name: 'db' })], { refs: { mint: (s, o, f, v) => ({ refs: made(s, o, f, v) as any, incomplete: true }) } }).run(ONE, params(), undefined, scope('aurora', 'production', 'read', { 'target.id': 'db-1' }));
   assert.deepEqual([said(gap), (gap as any).data.nameAlias], [['partial', 'PARTIAL', false, ['outside-scope']], 'db']);
+});
+
+test('a slash is text in a query value and nowhere else', () => {
+  const get = (values: Record<string, string>, provider: object) => compileRequest({ ...catalog.operations.find((o) => operationId(o) === BUCKETS)!, paging: null, provider: { kind: 'rest', method: 'GET', path: '/accounts/{a}/r2/buckets', params: { a: 'account.id' }, query: { prefix: { from: 'target.name' } }, body: null, ...provider } } as any, scope('aurora', 'production', 'read', values), {}, null, {});
+  assert.deepEqual(get({ 'target.name': 'public/images/' }, {}).query, { prefix: 'public/images/' });
+  for (const bad of ['/x', '../x', 'a b', 'a?b', 'a&b', 'a%2fb', 'a\nb', '']) assert.throws(() => get({ 'target.name': bad }, {}), /SCOPE/, bad);
+  assert.throws(() => get({ 'target.name': 'a/b' }, { path: '/accounts/{a}/r2/buckets/{b}', params: { a: 'account.id', b: 'target.name' }, query: {} }), /SCOPE/);
 });
