@@ -1,0 +1,47 @@
+// Whether a deployment may reach a provider at all. In this repository the
+// answer is always no: the host is not decided, and there is no client to use.
+import { digestJson } from '../../../core/digest.ts';
+import { isPlainObject, type JsonObject, type Schema, validate } from '../../../core/json-schema.ts';
+import { Refusal } from '../../../core/refusal.ts';
+import { type HostDecision, requireHost } from '../boundary/versions.ts';
+import { type Catalog, isCatalog, list, object, text } from '../catalog/index.ts';
+import { isVerified, type VerifiedRelease } from './release.ts';
+
+export const CHECKLIST_SCHEMA = 'sceno.model.cloudflare.activation-checklist/v1';
+export interface Checklist { readonly schema: typeof CHECKLIST_SCHEMA; readonly items: readonly { readonly id: string; readonly question: string; readonly proof: string }[] }
+/** One answer of the owner or a named reviewer. */
+export interface Confirmation { readonly id: string; readonly confirmedBy: string; readonly record: string; readonly releaseDigest: string }
+/** Given by whoever installs it, apart from the package and its configuration. */
+export interface InstallationPolicy { readonly releaseDigest: string; readonly configurationDigest: string; readonly author: string; readonly reviewers: readonly string[] }
+
+const ID = text('^[a-z][a-z0-9-]*$', 60), LINE = text('^[^\\n]+$', 300);
+const CHECKLIST: Schema = object({ schema: { const: CHECKLIST_SCHEMA }, items: list(object({ id: ID, question: LINE, proof: LINE }), 50, { minItems: 1 }) });
+const PERSON = text('^[A-Za-z0-9][A-Za-z0-9-]*$', 39), HEX = text('^[0-9a-f]{64}$', 64);
+const CONFIRMATIONS: Schema = list(object({ id: ID, confirmedBy: PERSON, record: text('^https://github\\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/(issues|pull)/[0-9]+(#[A-Za-z0-9_-]+)?$', 300), releaseDigest: HEX }), 50);
+const POLICY: Schema = object({ releaseDigest: HEX, configurationDigest: HEX, author: PERSON, reviewers: list(PERSON, 20, { minItems: 1, uniqueItems: true }) });
+
+export interface Activation { readonly releaseDigest: string; readonly configurationDigest: string; readonly host: HostDecision['host'] }
+const granted = new WeakSet<object>();
+export const isActivation = (a: unknown): a is Activation => typeof a === 'object' && a !== null && granted.has(a);
+
+/** Throws with everything that is missing. Nothing is sent, and nothing is remembered. */
+export function activate(given: { readonly host: HostDecision | null; readonly release: VerifiedRelease; readonly catalog: Catalog; readonly configuration: JsonObject; readonly policy: InstallationPolicy; readonly checklist: Checklist; readonly confirmations: readonly Confirmation[] }): Activation {
+  const { release, catalog, policy, checklist, confirmations } = given;
+  const host = requireHost(given.host);
+  if (!isVerified(release)) throw new Refusal('NO_INTEGRITY_PROOF', 'the package was not checked against its published digest');
+  const invalid = [[CHECKLIST, checklist, 'the checklist'], [CONFIRMATIONS, confirmations, 'the confirmations'], [POLICY, policy, 'the installation policy']].filter(([s, v]) => !validate(s as Schema, v).valid).map(([, , what]) => `${String(what)} cannot be read`);
+  if (invalid.length || !isPlainObject(given.configuration)) throw new Refusal('NOT_READY', invalid.length ? invalid : 'the configuration cannot be read');
+  const { manifest, digest } = release, configurationDigest = digestJson(given.configuration), out: string[] = [];
+  if (manifest.host !== host.host) out.push('the package was built for another host');
+  if (!manifest.pins.length) out.push('the package has no pinned provider client');
+  if (!isCatalog(catalog) || catalog.reviewedDigest === null) out.push('the catalogue was not compiled with review records');
+  else if (catalog.digest !== manifest.catalogDigest) out.push('the catalogue is not the one of the package');
+  if (policy.releaseDigest !== digest) out.push('the installation policy names another package');
+  if (policy.configurationDigest !== configurationDigest) out.push('the installation policy names another configuration');
+  if (policy.reviewers.includes(policy.author)) out.push('the author of the package cannot review it');
+  for (const { id } of checklist.items) if (!confirmations.some((c) => c.id === id && c.releaseDigest === digest && policy.reviewers.includes(c.confirmedBy) && c.confirmedBy !== policy.author)) out.push(`${id} is not confirmed for this package`);
+  if (out.length) throw new Refusal('NOT_READY', out);
+  const activation = Object.freeze({ releaseDigest: digest, configurationDigest, host: host.host });
+  granted.add(activation);
+  return activation;
+}

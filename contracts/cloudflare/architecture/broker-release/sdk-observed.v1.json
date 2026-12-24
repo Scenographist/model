@@ -1,0 +1,156 @@
+{
+  "schema": "sceno.model.cloudflare.sdk-observed/v1",
+  "package": {
+    "name": "cloudflare",
+    "version": "5.2.0",
+    "integrity": "sha512-dVzqDpPFYR9ApEC9e+JJshFJZXcw4HzM8W+3DHzO5oy9+8rLC53G7x6fEf9A7/gSuSCxuvndzui5qJKftfIM9A=="
+  },
+  "observedOn": "2026-12-24",
+  "how": "The real package, in a folder outside this repository, with an injected sender. No request left the process.",
+  "facts": {
+    "sends for 400 by default": 1,
+    "sends for 400 with maxRetries 0": 1,
+    "sends for 403 by default": 1,
+    "sends for 403 with maxRetries 0": 1,
+    "sends for 408 by default": 3,
+    "sends for 408 with maxRetries 0": 1,
+    "sends for 409 by default": 3,
+    "sends for 409 with maxRetries 0": 1,
+    "sends for 429 by default": 3,
+    "sends for 429 with maxRetries 0": 1,
+    "sends for 500 by default": 3,
+    "sends for 500 with maxRetries 0": 1,
+    "sends for 503 by default": 3,
+    "sends for 503 with maxRetries 0": 1,
+    "an ambient key and e-mail win over an explicit token": true,
+    "the base address is read from the environment when it is left out": true,
+    "null options are not read from the environment": true,
+    "an absolute path replaces the base address": true,
+    "an error holds the text of the answer": true,
+    "extra headers": [
+      "api-version",
+      "user-agent",
+      "x-stainless-arch",
+      "x-stainless-lang",
+      "x-stainless-os",
+      "x-stainless-package-version",
+      "x-stainless-retry-count",
+      "x-stainless-runtime",
+      "x-stainless-runtime-version",
+      "x-stainless-timeout"
+    ],
+    "DEBUG=true logs the authorization header": true
+  },
+  "requests": [
+    {
+      "operation": "build.list/default",
+      "sent": {
+        "method": "GET",
+        "url": "https://api.cloudflare.com/client/v4/accounts/ac100000000000000000000000000001/builds/workers/stage-app/builds?per_page=50&page_token=a%20b%26c%3D%2F%C3%A9%2B%27~%2A",
+        "headers": [
+          "accept",
+          "authorization"
+        ],
+        "body": null
+      }
+    },
+    {
+      "operation": "d1.database/default",
+      "sent": {
+        "method": "GET",
+        "url": "https://api.cloudflare.com/client/v4/accounts/ac100000000000000000000000000001/d1/database/target-id",
+        "headers": [
+          "accept",
+          "authorization"
+        ],
+        "body": null
+      }
+    },
+    {
+      "operation": "dns.records/default",
+      "sent": {
+        "method": "GET",
+        "url": "https://api.cloudflare.com/client/v4/zones/20110000000000000000000000000001/dns_records?per_page=50&page=2",
+        "headers": [
+          "accept",
+          "authorization"
+        ],
+        "body": null
+      }
+    },
+    {
+      "operation": "metrics.usage/default",
+      "sent": {
+        "method": "POST",
+        "url": "https://api.cloudflare.com/client/v4/graphql",
+        "headers": [
+          "accept",
+          "authorization",
+          "content-type"
+        ],
+        "body": {
+          "query": "query Requests($accountTag: string, $from: Time, $to: Time) { viewer { accounts(filter: { accountTag: $accountTag }) { workersInvocationsAdaptive(limit: 100) { sum { requests } } } } }",
+          "variables": {
+            "accountTag": "ac100000000000000000000000000001",
+            "from": "2026-01-01T00:00:00.000Z",
+            "to": "2026-01-01T04:00:00.000Z"
+          }
+        }
+      }
+    },
+    {
+      "operation": "state.buckets/default",
+      "sent": {
+        "method": "GET",
+        "url": "https://api.cloudflare.com/client/v4/accounts/ac100000000000000000000000000001/r2/buckets?per_page=50&cursor=a%20b%26c%3D%2F%C3%A9%2B%27~%2A",
+        "headers": [
+          "accept",
+          "authorization"
+        ],
+        "body": null
+      }
+    },
+    {
+      "operation": "state.keys/default",
+      "sent": {
+        "method": "GET",
+        "url": "https://api.cloudflare.com/client/v4/accounts/ac100000000000000000000000000001/storage/kv/namespaces/target-id/keys?limit=50&cursor=a%20b%26c%3D%2F%C3%A9%2B%27~%2A",
+        "headers": [
+          "accept",
+          "authorization"
+        ],
+        "body": null
+      }
+    },
+    {
+      "operation": "worker.names/default",
+      "sent": {
+        "method": "GET",
+        "url": "https://api.cloudflare.com/client/v4/accounts/ac100000000000000000000000000001/workers/scripts",
+        "headers": [
+          "accept",
+          "authorization"
+        ],
+        "body": null
+      }
+    },
+    {
+      "operation": "worker.upload/default",
+      "sent": {
+        "method": "POST",
+        "url": "https://api.cloudflare.com/client/v4/accounts/ac100000000000000000000000000001/workers/scripts/stage-app/versions",
+        "headers": [
+          "accept",
+          "authorization",
+          "content-type"
+        ],
+        "body": {
+          "metadata": {
+            "main_module": "index.js"
+          },
+          "artifact": "7777777777777777777777777777777777777777777777777777777777777777"
+        }
+      }
+    }
+  ]
+}

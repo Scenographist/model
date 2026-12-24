@@ -1,0 +1,25 @@
+{
+  "schema": "sceno.model.cloudflare.upgrade-rehearsal/v1",
+  "evidence": "synthetic",
+  "releases": {
+    "a": { "version": "1.0.0" },
+    "b": { "version": "1.1.0", "contract": "1.1" },
+    "newer-state": { "version": "1.2.0", "contract": "1.1", "state": { "reads": [1, 2], "writes": 2 } },
+    "other-major": { "version": "2.0.0", "contract": "2.0" }
+  },
+  "start": "a",
+  "steps": [
+    { "name": "another package is running than expected", "action": "upgrade", "expected": "b", "to": "b", "configuration": { "revision": 2 }, "refused": "STALE" },
+    { "name": "nothing to go back to", "action": "rollback", "expected": "a", "refused": "NO_ROLLBACK" },
+    { "name": "the profile needs another major version", "action": "upgrade", "expected": "a", "to": "other-major", "configuration": { "revision": 2 }, "refused": "INCOMPATIBLE" },
+    { "name": "a write is unresolved", "action": "upgrade", "expected": "a", "to": "b", "configuration": { "revision": 2 }, "openWrites": 1, "refused": "OPEN_WRITES" },
+    { "name": "a changed configuration without a new revision", "action": "upgrade", "expected": "a", "to": "b", "configuration": { "revision": 1, "cacheMs": 5 }, "refused": "NOT_AN_UPGRADE" },
+    { "name": "a configuration for another project", "action": "upgrade", "expected": "a", "to": "b", "configuration": { "revision": 2, "project": "borealis" }, "refused": "INVALID_CONFIGURATION" },
+    { "name": "upgrade", "action": "upgrade", "expected": "a", "to": "b", "configuration": { "revision": 2, "cacheMs": 5000 } },
+    { "name": "an older version is not an upgrade", "action": "upgrade", "expected": "b", "to": "a", "configuration": { "revision": 3 }, "refused": "NOT_AN_UPGRADE" },
+    { "name": "roll back the package and its configuration together", "action": "rollback", "expected": "b", "to": "a", "configuration": { "revision": 1 } },
+    { "name": "only one step back", "action": "rollback", "expected": "a", "refused": "NO_ROLLBACK" },
+    { "name": "upgrade to a package that writes newer records", "action": "upgrade", "expected": "a", "to": "newer-state", "configuration": { "revision": 2 } },
+    { "name": "the old package cannot read those records", "action": "rollback", "expected": "newer-state", "refused": "STATE_VERSION" }
+  ]
+}
