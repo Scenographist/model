@@ -46,7 +46,7 @@ export function buildWorld({ extraDnsRecords = 0 }: WorldOptions = {}): Resource
       const accountId = accountOf(tenant, env), zone = zoneOf(tenant, env), id = (k: Kind, n = 1) => idFor(k, tenant, env, n), suffix = SUFFIX[env], host = `${env === 'production' ? '' : env === 'preview' ? 'preview.' : 'dev.'}${tenant}.example`, stage = env === 'production' ? env : 'preview';
       const add = (kind: Kind, rid: string, data: Record<string, Json>, more: { zoned?: boolean; parent?: string } = {}) => out.push({ id: rid, kind, tenant, environment: env, accountId, zoneId: more.zoned ? zone : null, parent: more.parent ?? null, data });
       if (tenant === 'borealis' || env === 'development') add('account', accountId, { name: 'Studio', type: 'standard' });
-      add('zone', zone, { name: host, status: 'active', account: { id: accountId, name: 'Studio' } }, { zoned: true });
+      add('zone', zone, { name: host, status: 'active', modified_on: `${DAY}00:00:00Z`, account: { id: accountId, name: 'Studio' } }, { zoned: true });
 
       // One Worker behind a Pages site, bound to every kind of store.
       const worker = `stage-app${suffix}`, wid = id('worker');

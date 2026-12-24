@@ -306,6 +306,7 @@ export class Simulator {
     // The newest version, deployment and build come first.
     const rows = ['version', 'deployment', 'pages-deployment', 'build'].includes(route.kind) ? items.reverse() : items, q = request.query ?? {}, wrap = (v: Json[]): Json => (route.container ? { [route.container]: v } : v);
     for (const [k, v] of Object.entries(q)) if (['name', 'type', 'title', 'content'].includes(k)) rows.splice(0, rows.length, ...rows.filter((r) => String(r.data[k]) === String(v)));
+    if (route.kind === 'zone' && q['account.id'] !== undefined) rows.splice(0, rows.length, ...rows.filter((r) => r.accountId === q['account.id']));
     const shown = rows.map((r) => this.#show(r, route)), size = Number(q['per_page'] ?? q['limit'] ?? 20);
     if (route.codec === 'none') return { status: 200, result: wrap(shown) };
     if (!Number.isInteger(size) || size < 1 || size > 1000) return fail(400, 1004, 'per_page is out of range');
