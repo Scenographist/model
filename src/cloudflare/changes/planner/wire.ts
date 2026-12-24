@@ -42,15 +42,21 @@ export class Wire {
   constructor(ports: WirePorts) { this.#p = ports; }
 
   async call(credentialRef: string, operationId: string, method: ApiRequest['method'], path: string, more: Pick<ApiRequest, 'query' | 'body'> = {}): Promise<unknown> {
+    return (await this.#send(credentialRef, operationId, method, path, more))['result'];
+  }
+  async #send(credentialRef: string, operationId: string, method: ApiRequest['method'], path: string, more: Pick<ApiRequest, 'query' | 'body'>): Promise<JsonObject> {
     const credential = this.#p.credentials.resolve(credentialRef);
     if (!credential || credential.ref !== credentialRef) throw new Refused('no credential');
     const timeoutMs = this.#p.timeoutMs ?? 5_000;
     const answer = await within(this.#p.clock, timeoutMs, () => this.#p.transport.send({ operationId, method, path, ...more }, { credential, requestId: this.#p.requestId, timeoutMs }));
     if (REFUSALS.has(answer.status)) throw new Refused('refused', answer.status);
     if (answer.status !== 200 && answer.status !== 201) throw new Error('no usable answer');
-    const envelope = asObject(JSON.parse(answer.body));
+    let parsed: unknown = null;
+    // The message of a parse error quotes the answer.
+    try { parsed = JSON.parse(answer.body); } catch { /* not an object, so refused below */ }
+    const envelope = asObject(parsed);
     if (envelope['success'] !== true) throw new Error('no usable answer');
-    return envelope['result'];
+    return envelope;
   }
 
   /** A resource, or null when the provider says that it does not exist. */
@@ -65,9 +71,14 @@ export class Wire {
   async all(credentialRef: string, operationId: string, path: string, items: (result: unknown) => unknown[] = asArray): Promise<JsonObject[]> {
     const out: JsonObject[] = [];
     for (let page = 1; page <= MAX_PAGES; page++) {
-      const got = items(await this.call(credentialRef, operationId, 'GET', path, { query: { page, per_page: PAGE } })).map(asObject);
+      const answer = await this.#send(credentialRef, operationId, 'GET', path, { query: { page, per_page: PAGE } });
+      const got = items(answer['result']).map(asObject);
       out.push(...got);
-      if (got.length < PAGE) return out;
+      // Some lists give shorter pages than asked for, and say so.
+      const info = isPlainObject(answer['result_info']) ? answer['result_info'] : {};
+      const total = info['total_count'];
+      if (typeof total === 'number' && !got.length && out.length < total) throw new Error('the list is incomplete');
+      if (typeof total === 'number' ? out.length >= total : got.length < (typeof info['per_page'] === 'number' ? Math.min(info['per_page'], PAGE) : PAGE)) return out;
     }
     throw new Error('the list is too long');
   }

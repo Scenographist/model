@@ -4,7 +4,7 @@ import { digestJson, sha256 } from '../../../core/digest.ts';
 import { type JsonObject, type Schema, validate } from '../../../core/json-schema.ts';
 import { Refusal } from '../../../core/refusal.ts';
 import { type BaseInput, type Evidence, object, operation, type OperationSpec, operationId, pair, REF, request, type Result, type ScopeValue } from '../../architecture/catalog/index.ts';
-import { execute, observe, type EffectPorts, type EffectResult, type Guard } from './effect.ts';
+import { execute, resume, type EffectPorts, type EffectResult, type Guard } from './effect.ts';
 import { type Action, handle, iso } from './primitives.ts';
 import { KINDS, type Kind } from './kinds.ts';
 import type { ChangePlan } from './plan.ts';
@@ -66,7 +66,7 @@ export async function applyTool(
   let out: EffectResult = plan
     ? await execute({ requestId: q.requestId, projectRef: ctx.projectRef, actorRef: ctx.actorRef, plan, grantRef: q.grantRef, ...(q.deadlineMs === undefined ? {} : { deadlineMs: q.deadlineMs }) }, ctx, guardOf(plan))
     : { status: 'denied', code, auditId: await deny(q, code), entryRef: null, receipt: null, attempts: [] };
-  if (plan && out.code === 'DUPLICATE' && out.entryRef && (out.status === 'pending' || out.status === 'unknown')) out = { ...await observe(out.entryRef, plan, ctx), auditId: out.auditId };
+  if (plan && out.code === 'DUPLICATE' && out.entryRef && (out.status === 'pending' || out.status === 'unknown')) out = { ...await resume(out.entryRef, plan, ctx).catch(() => out), auditId: out.auditId };
   return envelope(q, out, ctx.clock.now());
 }
 

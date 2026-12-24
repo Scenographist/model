@@ -4,6 +4,7 @@ import { ManualClock } from '../../../core/clock.ts';
 import { digestJson } from '../../../core/digest.ts';
 import type { EffectPorts, EffectRequest } from './effect.ts';
 import { KIND_NAMES, KINDS, normalize, type Kind } from './kinds.ts';
+import type { Locks } from './locks.ts';
 import { collectClaims, PROJECTION_SCHEMA_ID, type ManagerProjection } from './ownership.ts';
 import { stateDigest, type ChangePlan, type ChangeRequest, type PlannerContext } from './plan.ts';
 import type { ChangePolicy, Decision, Desired, DispatchRequest, DispatchResult, Entry, EntryState, Evidence, Grant, Ledger, PriceBook, Provider, Reservation, Snapshot } from './ports.ts';
@@ -164,6 +165,15 @@ export class MemoryLedger implements Ledger {
   }
   async get(ref: string): Promise<Entry | null> { return this.#commit('get', () => this.entries.get(ref) ?? null); }
   async find(planRef: string): Promise<Entry | null> { return this.#commit('find', () => [...this.entries.values()].find((e) => e.planRef === planRef) ?? null); }
+}
+
+export class MemoryLocks implements Locks {
+  readonly held = new Map<string, string>();
+  async take(group: string, planRef: string, expected: string | null): Promise<string> {
+    if ((this.held.get(group) ?? null) === expected) this.held.set(group, planRef);
+    return this.held.get(group) ?? '';
+  }
+  async holder(group: string): Promise<string | null> { return this.held.get(group) ?? null; }
 }
 
 /** Everything around the planner, with working defaults. Tests change one thing at a time. */
