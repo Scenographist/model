@@ -58,12 +58,16 @@ What this finds in the product at `0c3769060f444938eb1e9a7a3e7d8a85b444665f`:
 | `drifted` | Another type, or another target |
 | `undeclared` | Observed, but not in the configuration |
 | `absent` | Declared, and a complete answer did not have it |
-| `unknown` | Part of the answer was missing |
+| `unknown` | Part of the answer was missing, or nothing links the target with the name in the file |
 
 `targetState` is `assigned`, `not-assigned`, `none` or `unknown`. A binding to
 something outside the scope is reported without naming it, as
 `binds-outside-scope`. Variables and secrets that the configuration does not
 name are counted by type. Their names and values are not shown.
+
+If the file states a provider id that is not a placeholder, that id decides.
+Otherwise the assignment must state the link with `declaredAs`. A name that
+occurs twice in the provider's answer counts as unreadable.
 
 A binding names a queue by name, while the assignment holds its id. The queue
 list of the provider joins the two.
@@ -84,7 +88,13 @@ deployment and Worker version, such as a runtime probe or a deployment receipt.
 A successful build with the right commit does not change the state. It gives
 the reason `build-does-not-prove-deployment`. Other reasons are
 `mixed-traffic`, `stale-frontend` (a newer deployment succeeded and is not
-live), `revisions-differ` and `build-history-unknown`. Preview has no single
+live), `revisions-differ`, `build-history-unknown` and
+`frontend-evidence-contradicted` (it names another commit than the provider, so
+it is not used). A frontend may bind other services. Only the bindings that the
+Pages file gives to this Worker decide.
+
+Each version with traffic is joined with the build that made it, as `build` and
+`buildCommit`. A version that Workers Builds did not make has neither. Preview has no single
 live frontend, so its state is never `compatible`.
 
 ## Graph edges
@@ -106,6 +116,7 @@ From Cloudflare's OpenAPI description 4.0.0, read on 2026-12-24. A = `/accounts/
 | `GET …/versions`, `…/deployments` | the same | 100 |
 | `GET …/content/v2` | Workers Content Read-Only, Workers Scripts Read | not paged |
 | `GET A/builds/workers/{external_script_id}/builds` | Workers CI Read, Workers Metadata Read-Only | 100 |
+| `GET A/builds/builds?version_ids=` | Workers CI Read, Workers Metadata Read-Only | not paged, one version per call |
 | `GET A/workers/domains` | Workers Metadata Read-Only, Workers Scripts Read | 100 |
 | `GET /zones/{zone_id}/workers/routes` | Workers Routes Read | not paged |
 | `GET A/pages/projects`, `/{project_name}`, `/deployments` | Pages Metadata Read, Pages Read | 100 |
@@ -149,6 +160,10 @@ deployment, so `release` is `unknown` there.
   description. If the dates disagree, `active` is `unknown`.
 - A domain or binding outside the assigned scope is not named, and a domain in
   an unassigned zone is not reported at all.
+- The path of a route is shown when it is plain. `path-not-shown` says that one
+  was left out.
+- Bindings of types that `config.ts` does not know, such as mTLS certificates and
+  dispatch namespaces, are not expected. If present, they are counted by type.
 - The parser reads the part of TOML that Wrangler files use. It refuses dates,
   multi-line strings and other forms instead of guessing.
 - `reviewed.v1.json` holds the records that the catalogue asks for. They take

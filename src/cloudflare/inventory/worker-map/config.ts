@@ -13,13 +13,21 @@ import { parseToml, type Toml, type TomlTable } from './toml.ts';
 
 /** Binding types as the provider's settings name them. */
 export type BindingType =
-  | 'ai' | 'assets' | 'd1' | 'durable_object_namespace' | 'kv_namespace' | 'queue' | 'r2_bucket' | 'ratelimit' | 'service' | 'vectorize' | 'version_metadata' | 'workflow';
+  | 'ai' | 'analytics_engine' | 'assets' | 'browser' | 'd1' | 'durable_object_namespace' | 'hyperdrive' | 'images' | 'kv_namespace' | 'queue' | 'r2_bucket' | 'ratelimit' | 'service' | 'vectorize' | 'version_metadata' | 'workflow';
 export interface DeclaredTarget { readonly kind: ResourceKind; readonly name: string }
-export interface DeclaredBinding { readonly name: string; readonly type: BindingType; readonly target: DeclaredTarget | null }
+export interface DeclaredBinding {
+  readonly name: string;
+  readonly type: BindingType;
+  readonly target: DeclaredTarget | null;
+  /** The provider's id, where the file states one that is not a placeholder. */
+  readonly providerId: string | null;
+}
 export interface DeclaredConsumer { readonly queue: string; readonly deadLetter: string | null; readonly maxRetries: number | null }
 
 export interface WorkerConfig {
   readonly environment: Environment;
+  /** What the same Worker is called in the other environments. */
+  readonly otherNames: readonly string[];
   /** The section it was read from. Development is the root section. */
   readonly section: string;
   readonly name: string;
@@ -31,6 +39,8 @@ export interface WorkerConfig {
   readonly notInherited: readonly DeclaredBinding[];
   /** Bindings whose resource id is still a placeholder, so nothing was provisioned from this file. */
   readonly placeholders: readonly string[];
+  /** Databases that keep their migrations in a table of another name, by database name. */
+  readonly customMigrations: readonly string[];
 }
 
 export interface PagesConfig {
@@ -59,30 +69,40 @@ const optional = (t: TomlTable, key: string): string | null => (Object.hasOwn(t,
 /** Wrangler's templates use an id of zeros until a resource exists. */
 const isPlaceholder = (id: string | null): boolean => id !== null && /^[0-]+$/.test(id);
 
-/** Every binding in one section, without looking at any other. */
-function bindingsOf(section: TomlTable, inherited: TomlTable): { bindings: DeclaredBinding[]; placeholders: string[] } {
+/** Names a binding must have. What an answer shows is held to the same. */
+export const BINDING = /^[A-Za-z_$][A-Za-z0-9_$]{0,62}$/;
+
+/** Every binding in one section, without looking at any other. `own` is the name of the Worker. */
+function bindingsOf(section: TomlTable, inherited: TomlTable, own: string): { bindings: DeclaredBinding[]; placeholders: string[] } {
   const bindings: DeclaredBinding[] = [];
   const placeholders: string[] = [];
   const add = (name: string, type: BindingType, target: DeclaredTarget | null, id: string | null = null): void => {
     if (bindings.some((b) => b.name === name)) bad('two bindings have one name');
-    bindings.push({ name, type, target });
+    if (!BINDING.test(name)) bad('a binding must have the name of a variable');
+    bindings.push({ name, type, target, providerId: isPlaceholder(id) ? null : id });
     if (isPlaceholder(id)) placeholders.push(name);
   };
   for (const r of rows(section, 'd1_databases')) add(word(r, 'binding'), 'd1', { kind: 'd1', name: word(r, 'database_name') }, optional(r, 'database_id'));
   for (const r of rows(section, 'r2_buckets')) add(word(r, 'binding'), 'r2_bucket', { kind: 'r2', name: word(r, 'bucket_name') });
-  // The file gives a namespace no name of its own, so the binding's stands for it.
-  for (const r of rows(section, 'kv_namespaces')) add(word(r, 'binding'), 'kv_namespace', { kind: 'kv', name: word(r, 'binding') }, optional(r, 'id'));
+  // The file gives a namespace no name of its own, so the first binding's stands for it.
+  for (const r of rows(section, 'kv_namespaces')) {
+    const id = optional(r, 'id');
+    const first = bindings.find((b) => b.type === 'kv_namespace' && b.providerId !== null && b.providerId === id);
+    add(word(r, 'binding'), 'kv_namespace', { kind: 'kv', name: first?.name ?? word(r, 'binding') }, id);
+  }
   for (const r of rows(sub(section, 'queues'), 'producers')) add(word(r, 'binding'), 'queue', { kind: 'queue', name: word(r, 'queue') });
   for (const r of rows(sub(section, 'durable_objects'), 'bindings')) {
     const script = optional(r, 'script_name');
-    add(word(r, 'name'), 'durable_object_namespace', { kind: 'durable-object', name: `${script === null ? '' : `${script}/`}${word(r, 'class_name')}` });
+    add(word(r, 'name'), 'durable_object_namespace', { kind: 'durable-object', name: `${script === null || script === own ? '' : `${script}/`}${word(r, 'class_name')}` });
   }
   for (const r of rows(section, 'services')) add(word(r, 'binding'), 'service', { kind: 'worker', name: word(r, 'service') });
   for (const r of rows(section, 'vectorize')) add(word(r, 'binding'), 'vectorize', { kind: 'vectorize', name: word(r, 'index_name') });
   for (const r of rows(section, 'workflows')) add(word(r, 'binding'), 'workflow', { kind: 'workflow', name: word(r, 'name') });
   for (const r of rows(sub(section, 'unsafe'), 'bindings')) if (word(r, 'type') === 'ratelimit') add(word(r, 'name'), 'ratelimit', null);
   for (const r of rows(section, 'ratelimits')) add(word(r, 'name'), 'ratelimit', null);
-  if (Object.hasOwn(section, 'ai')) add(word(sub(section, 'ai'), 'binding'), 'ai', null);
+  for (const r of rows(section, 'hyperdrive')) add(word(r, 'binding'), 'hyperdrive', null, optional(r, 'id'));
+  for (const r of rows(section, 'analytics_engine_datasets')) add(word(r, 'binding'), 'analytics_engine', null);
+  for (const type of ['ai', 'browser', 'images'] as const) if (Object.hasOwn(section, type)) add(word(sub(section, type), 'binding'), type, null);
   if (Object.hasOwn(section, 'version_metadata')) add(word(sub(section, 'version_metadata'), 'binding'), 'version_metadata', null);
   const assets = optional(sub(inherited, 'assets'), 'binding');
   if (assets !== null) add(assets, 'assets', null);
@@ -98,17 +118,23 @@ export function workerConfig(source: string, environment: Environment): WorkerCo
   if (named !== null && !Object.hasOwn(environments(root), named)) throw new Refusal('UNDECLARED_ENVIRONMENT', 'the configuration has no section for this environment');
   const section = named === null ? root : sub(environments(root), named);
   const inherit = (key: string): TomlTable => (Object.hasOwn(section, key) ? section : root);
-  const { bindings, placeholders } = bindingsOf(section, inherit('assets'));
+  const nameIn = (env: string | null): string => {
+    const own = env === null ? root : sub(environments(root), env);
+    return env === null || Object.hasOwn(own, 'name') ? word(own, 'name') : `${word(root, 'name')}-${env}`;
+  };
+  const name = nameIn(named);
+  const { bindings, placeholders } = bindingsOf(section, inherit('assets'), name);
   const crons = sub(inherit('triggers'), 'triggers')['crons'] ?? [];
   if (!Array.isArray(crons) || !crons.every((c) => typeof c === 'string' && /^[0-9A-Za-z*/,\- #]{1,64}$/.test(c))) bad('crons must be a list of cron expressions');
   return {
     environment, section: named === null ? 'root' : `env.${named}`,
-    name: named === null || Object.hasOwn(section, 'name') ? word(section, 'name') : `${word(root, 'name')}-${named}`,
+    name, otherNames: [...new Set([null, ...Object.keys(environments(root))].map(nameIn))].filter((n) => n !== name).sort(),
+    customMigrations: rows(section, 'd1_databases').filter((r) => (optional(r, 'migrations_table') ?? 'd1_migrations') !== 'd1_migrations').map((r) => word(r, 'database_name')),
     compatibilityDate: optional(inherit('compatibility_date'), 'compatibility_date'), crons: [...(crons as readonly string[])].sort(), bindings, placeholders,
     consumers: rows(sub(section, 'queues'), 'consumers').map((r) => ({
       queue: word(r, 'queue'), deadLetter: optional(r, 'dead_letter_queue'), maxRetries: typeof r['max_retries'] === 'number' ? r['max_retries'] : null,
     })),
-    notInherited: named === null ? [] : bindingsOf(root, root).bindings.filter((b) => !bindings.some((own) => own.name === b.name)),
+    notInherited: named === null ? [] : bindingsOf(root, root, name).bindings.filter((b) => !bindings.some((own) => own.name === b.name)),
   };
 }
 
@@ -159,6 +185,6 @@ export function configFindings(worker: WorkerConfig, pages: PagesConfig | null):
     ...worker.notInherited.map((b) => ({ code: 'not-inherited' as const, binding: b.name })),
     ...worker.placeholders.map((binding) => ({ code: 'placeholder-id' as const, binding })),
     // The frontend of this environment would call the Worker of another.
-    ...(pages?.services ?? []).filter((s) => s.service !== worker.name).map((s) => ({ code: 'other-environment' as const, binding: s.binding })),
+    ...(pages?.services ?? []).filter((s) => worker.otherNames.includes(s.service)).map((s) => ({ code: 'other-environment' as const, binding: s.binding })),
   ];
 }
