@@ -77,7 +77,12 @@ test('a crash at any system call sends nothing without a durable intent, and nev
     for (const e of left) assert.equal(await b.audited.reconcile(s, e.auditId), effects ? 'applied' : 'not-applied', name);
     // The same request again: it runs only if it had certainly not run.
     b.p.state.set('api', sha256('alpha api before'));
-    const again = await b.write('api', { requestId: 'r', session: s }).run();
+    // Nobody can know that an unanswered write is not still on its way.
+    if (left.length && !effects) {
+      assert.equal((await b.write('api', { requestId: 'r', session: s }).run()).code, 'TARGET_QUIET', name);
+      b.p.t.clock.advance(14 * 60_000);
+    }
+    const again = await b.write('api', { requestId: 'r', session: b.p.session() }).run();
     assert.equal(b.p.effects, 1, name);
     assert.ok(effects ? again.status === 'ok' && again.duplicateOf !== null : again.status === 'ok', `${name} ${again.code}`);
     await b.ledger.close();
