@@ -72,7 +72,11 @@ test('refusals are tool results, and hidden names answer like unknown ones', asy
   const hidden = (await s.modern(2, 'tools/call', { name: 'preview_toggle', arguments: args(2) }))?.['error'], unknown = (await s.modern(3, 'tools/call', { name: 'rm -rf', arguments: args(2) }))?.['error'];
   assert.deepEqual([hidden.code, hidden.message, hidden.data.code], [-32602, 'Unknown tool', 'DENIED']);
   assert.deepEqual({ ...unknown, data: { ...unknown.data, auditId: 0 } }, { ...hidden, data: { ...hidden.data, auditId: 0 } });
-  for (const params of [{}, { name: 1 }, { name: 'inventory_list', arguments: [] }]) assert.equal((await s.modern(4, 'tools/call', params))?.['error'].code, -32602);
+  for (const params of [{}, { name: 1 }]) assert.equal((await s.modern(4, 'tools/call', params))?.['error'].code, -32602);
+  for (const bad of [[], 'x', 7, null]) {
+    const held = s.audit.decisions.size, r = (await s.modern(5, 'tools/call', { name: 'inventory_list', arguments: bad }))?.['result'];
+    assert.deepEqual([r.isError, r.structuredContent.error.code, r.structuredContent.requestId, s.audit.decisions.size > held], [true, 'INVALID', '00000000-0000-4000-8000-000000000000', true], 'recorded like any other refusal');
+  }
 });
 
 test('pages of tools use a cursor that dies with the list', async () => {
