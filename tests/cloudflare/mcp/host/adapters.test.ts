@@ -1,0 +1,101 @@
+// Each adapter on its own, in the cases that a whole call seldom reaches.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { digestJson } from '../../../../src/core/digest.ts';
+import type { JobRecord } from '../../../../src/cloudflare/mcp/jobs/contract.ts';
+import { auditedEffects } from '../../../../src/cloudflare/mcp/jobs/host.ts';
+import type { Action, DecisionRecord, Result } from '../../../../src/cloudflare/mcp/server/contract.ts';
+import { UNRECORDED } from '../../../../src/cloudflare/mcp/server/gateway.ts';
+import { flush, hostWorld, requestId } from './support.ts';
+
+const NEVER = new AbortController().signal;
+type World = Awaited<ReturnType<typeof hostWorld>>;
+type Connection = ReturnType<World['connect']>;
+/** An approved change, in the forms that the ports take. */
+function change(w: World, c: Connection, approve = true) {
+  const input = approve ? w.approved(c) : { action: 'traffic', target: c.target('api'), planRef: w.p.planned(c.real, 'preview.release/traffic', 'api').planRef };
+  const action: Action = { tool: 'preview.release', variant: 'traffic', risk: 'H', target: input.target, refs: [input.planRef], inputDigest: digestJson(input) };
+  const record: JobRecord = { jobRef: 'ref_job-000000000000', owner: digestJson('owner'), project: 'alpha-stage', environment: 'production', key: digestJson('key'), action, resource: 'worker/api', planRef: input.planRef, submitAuditId: 'ref_audit-0000000000', createdAt: 0 };
+  return { record, send: () => w.adapter.send({ tool: 'preview.release', input: { v: 1, requestId: requestId(1), ...input } }, { jobRef: record.jobRef, action, session: c.session, signal: NEVER }), look: () => w.adapter.readback(record, NEVER) };
+}
+
+test('a session that was handed out ends with the real one, and a new epoch is a new generation', async () => {
+  const w = await hostWorld(), a = w.connect(w.p.session()), again = w.connect(w.p.session('observer'));
+  assert.deepEqual([a.session.credentialGeneration, again.session.credentialGeneration], [1, 1]);
+  assert.ok(w.sessions.holds(a.session) && !w.sessions.holds({ ...a.session }), 'a copy is no session');
+  assert.ok(!('role' in a.session) && !('ref' in a.session) && !('entitlements' in a.session), 'the gateway never sees these');
+  w.p.t.authority.revokeSubject('agent:someone-else');
+  assert.deepEqual([w.sessions.holds(a.session), w.sessions.real(a.session), a.gateway.discover()], [false, null, []]);
+  assert.throws(() => w.policy.epoch(a.session), { code: 'SESSION_NOT_LIVE' });
+  assert.equal((await w.policy.authorize(a.session, change(w, w.connect(w.p.session())).record.action)).effect, 'deny');
+  assert.equal(w.connect(w.p.session()).session.credentialGeneration, 2);
+  // By time alone, without any revocation.
+  const b = w.sessions.open(w.p.session());
+  assert.equal(b.port.current(), b.session);
+  w.clock.advance(86_400_000);
+  assert.equal(b.port.current(), null);
+});
+
+test('reading and stopping jobs follows the role as well', async () => {
+  const w = await hostWorld(), ask = async (role: 'observer' | 'operator', tool: string) => { const c = w.connect(w.p.session(role)); return (await w.policy.authorize(c.session, { tool, variant: 'default', risk: 'D', target: 'ref_job-000000000000', refs: [], inputDigest: digestJson(1) })).effect; };
+  assert.deepEqual([await ask('observer', 'job.get'), await ask('observer', 'job.cancel'), await ask('operator', 'job.cancel')], ['allow', 'deny', 'allow']);
+});
+
+test('the ledger gets every decision, and no outcome that nobody knows', async () => {
+  const w = await hostWorld(), decision = (o: Partial<DecisionRecord>): DecisionRecord => ({ requestId: requestId(1), subject: 'agent:synthetic-builder', project: 'alpha-stage', environment: 'production', tool: 'preview.release', variant: 'traffic', risk: 'H', targetDigest: null, inputDigest: digestJson(1), policyEpoch: 'e', effect: 'allow', reason: 'approved', at: '', ...o });
+  const end = { status: 'unknown', code: 'UNKNOWN', resultDigest: digestJson(2), brokerAuditId: null, durationMs: 1, redactions: 0 } as const, last = () => { const r = w.ledger.records.at(-1)!; return [r.event, r.decision, r.reason, r.actor, r.operation]; };
+  const write = await w.record.decide(decision({}));
+  assert.deepEqual(last(), ['decided', 'approved', null, 'agent:synthetic-builder', 'preview.release/traffic']);
+  await w.record.finish(write, end);
+  assert.equal(w.ledger.entry(write)!.status, 'decided', 'neither a success nor a failure');
+  await w.record.decide(decision({ effect: 'needs-approval', reason: 'APPROVAL_REQUIRED' }));
+  assert.deepEqual(last().slice(0, 3), ['decided', 'needsGrant', 'APPROVAL_REQUIRED']);
+  const no = await w.record.decide(decision({ effect: 'deny', reason: 'free text of someone', subject: 'none', tool: 'unregistered', variant: 'none', risk: null }));
+  assert.deepEqual(last(), ['decided', 'deny', 'OTHER', 'broker:unknown-caller', 'unregistered']);
+  await assert.rejects(async () => w.record.finish(no, { ...end, status: 'ok', code: null }), { code: 'ILLEGAL_TRANSITION' });
+  await assert.rejects(async () => w.record.finish(write, end), { code: 'ILLEGAL_TRANSITION' }, 'only once');
+});
+
+test('the broker side of a read says why it failed, and does not need the server to be right', async () => {
+  const w = await hostWorld(), c = w.connect(w.p.session()), base = { v: 1, requestId: requestId(1), view: 'settings' }, call = (input: object, s = c.session): Promise<Result> => w.rest.call({ tool: 'test.read', input: { ...base, ...input } }, s, NEVER);
+  w.back.read = { call: async () => ({ v: 1, requestId: requestId(1), status: 'unavailable', evidenceRefs: [], observedAt: '2026-01-01T00:00:00.000Z', warnings: ['provider-busy'], auditId: 'ref_adapter-record-0000', error: { code: 'THROTTLED', retryable: true, retryAfterMs: 5_000 } }) };
+  const busy = await call({ target: c.target('api') });
+  assert.deepEqual([busy.status, busy.error, busy.warnings, busy.evidenceRefs], ['unavailable', { code: 'THROTTLED', retryable: true, retryAfterMs: 5_000 }, ['provider-busy'], ['ref_adapter-record-0000']]);
+  assert.deepEqual([busy.auditId, w.events()], [w.ledger.records[0]!.auditId, ['decided', 'failed:READ_FAILED']]);
+  w.back.read = { call: async () => { throw new Error('with a secret inside'); } };
+  const broken = await call({ target: c.target('api') });
+  assert.deepEqual([broken.status, broken.warnings], ['failed', []]);
+  // Asked directly, as a server with a mistake would.
+  assert.equal((await call({ target: 'ref_nobody-has-this-0000' })).status, 'denied');
+  const ended = await call({ target: c.target('api') }, { ...c.session });
+  assert.deepEqual([ended.status, ended.auditId], ['denied', UNRECORDED]);
+});
+
+test('a change that policy stops was not sent, and the ledger can say so later', async () => {
+  const w = await hostWorld(), c = w.connect(w.p.session()), a = change(w, c, false);
+  w.setReader(w.p.session('observer', { subject: 'agent:readback' }));
+  assert.deepEqual([await a.send(), await a.look(), w.effects], ['not-sent', 'never', 0]);
+  w.p.t.authority.revokeSubject('agent:synthetic-builder');
+  assert.equal(await a.send(), 'not-sent', 'the session ended');
+});
+
+test('a readback claims no more than the ledger and the target show', async () => {
+  const w = await hostWorld(), c = w.connect(w.p.session()), a = change(w, c), reader = w.p.session('observer', { subject: 'agent:readback' });
+  assert.equal(await a.send(), 'accepted');
+  assert.equal(await a.look(), 'unclear', 'nobody may look');
+  w.setReader(reader);
+  assert.equal(await a.look(), 'applied');
+  w.p.state.set('api', digestJson('something else came after it'));
+  assert.equal(await a.look(), 'absent');
+
+  const x = await hostWorld(), d = x.connect(x.p.session()), b = change(x, d);
+  x.setReader(x.p.session('observer', { subject: 'agent:readback' })); x.setAnswer('crash-after');
+  void b.send();
+  for (let i = 0; i < 50; i++) await flush();
+  assert.deepEqual([x.effects, await b.look()], [1, 'unclear'], 'still under way');
+});
+
+test('a ledger that forgot old records, or stopped, proves nothing', async () => {
+  const w = await hostWorld(), { record } = change(w, w.connect(w.p.session())), over = (o: object) => auditedEffects({ audited: w.audited, engine: w.p.engine, authority: w.p.t.authority, sessions: w.sessions, reader: () => null, effect: async () => ({ value: null }), ledger: { records: [], entry: () => null, retired: 0, halted: false, ...o } as never }).readback(record, NEVER);
+  assert.deepEqual([await over({}), await over({ retired: 3 }), await over({ halted: true })], ['never', 'unclear', 'unclear']);
+});

@@ -88,7 +88,7 @@ Before anyone switches it on, these are needed:
 
 | Port | Owner | Now |
 | --- | --- | --- |
-| `LedgerPort`: `reserve`, `start`, `settle`, `open` | #84 | Fixture. #84 was not published when this was written |
+| `LedgerPort`: `reserve`, `start`, `settle`, `open` | #84 | `JobJournal`, on the store of #84. See [host.md](host.md) |
 | `EffectAdapter`: `send`, `readback` | #82, #96, #97 | Fixture |
 | `PolicyPort`, `AuditPort` | #83, #84 | Fixtures of #94 |
 

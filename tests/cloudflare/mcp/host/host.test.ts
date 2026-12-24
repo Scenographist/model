@@ -1,0 +1,190 @@
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { ManualClock } from '../../../../src/core/clock.ts';
+import { FileJournal, MemoryJournal } from '../../../../src/cloudflare/identity/audit/index.ts';
+import { FixtureTelemetry, HANDLES, NOW, REFS, STORY, WINDOW } from '../../../../src/cloudflare/signals/incident-evidence/fixtures.ts';
+import { LogQuery } from '../../../../src/cloudflare/signals/incident-evidence/logs.ts';
+import { incidentBroker } from '../../../../src/cloudflare/signals/incident-evidence/tools.ts';
+import { FACTS, FixtureUsage, hour, HOURLY, OWNER, PERIOD } from '../../../../src/cloudflare/signals/usage/fixtures.ts';
+import { usageBroker, UsageInspector } from '../../../../src/cloudflare/signals/usage/inspect.ts';
+import { leaks } from '../../../../src/cloudflare/verification/simulator/index.ts';
+import { deploy, newSim } from '../../architecture/broker-release/support.ts';
+import { fragment as transportFragment } from '../../architecture/transport/support.ts';
+import { type Answer, flush, hostWorld, job, state } from './support.ts';
+
+type World = Awaited<ReturnType<typeof hostWorld>>;
+
+test('a session is offered what the engine allows its role, and nothing that is disabled', async () => {
+  const w = await hostWorld(), names = (role: 'operator' | 'observer') => w.connect(w.p.session(role)).gateway.discover().map((t) => t.op.name);
+  assert.deepEqual(names('observer'), ['health.inspect', 'job.get', 'test.read']);
+  assert.deepEqual(names('operator'), ['health.inspect', 'job.cancel', 'job.get', 'preview.release', 'test.read', 'test.write']);
+  const sensitive = w.connect(w.p.session('operator', { entitlements: ['sensitive-read'] })).gateway.discover().map((t) => t.op.name);
+  assert.ok(sensitive.includes('usage.inspect') && !sensitive.includes('logs.query'));
+  w.p.stop = true;
+  assert.deepEqual(names('operator'), [], 'an emergency stop hides everything but local tools, and there are none');
+});
+
+test('a read is decided and recorded by the server and again by the broker', async () => {
+  const w = await hostWorld(), c = w.connect(w.p.session()), r = await c.call('test.read', { view: 'settings', target: c.target('api') });
+  assert.equal(r.status, 'ok', JSON.stringify(r));
+  assert.deepEqual(w.ledger.records.map((x) => [x.event, x.decision, x.operation, x.actor]), [['decided', 'read'], ['decided', 'read'], ['succeeded', 'read'], ['succeeded', 'read']].map((x) => [...x, 'test.read/settings', 'agent:synthetic-builder']));
+  const [server, broker] = w.ledger.records;
+  assert.equal(r.auditId, server!.auditId);
+  assert.deepEqual(r.evidenceRefs, [broker!.auditId, 'ref_adapter-record-0000'], 'the records behind it are evidence');
+  assert.deepEqual(w.reads, ['test.read']);
+});
+
+test('what policy refuses reaches no adapter, and the ledger says why', async () => {
+  const w = await hostWorld(), c = w.connect(w.p.session()), other = w.connect(w.p.session('operator', { subject: 'agent:someone-else' })), api = c.target('api');
+  const plan = w.p.planned(c.real, 'preview.release/traffic', 'api').planRef;
+  const cases: [string, object, string, string[]][] = [
+    ['test.read', { view: 'settings', target: other.target('api') }, 'TARGET_NOT_AVAILABLE', []],
+    ['preview.release', { action: 'traffic', target: api, planRef: plan }, 'APPROVAL_REQUIRED', ['approval-required']],
+    ['test.read', { view: 'settings', target: c.target('scenes') }, 'TARGET_KIND', []],
+    ['usage.inspect', { kind: 'usage', target: c.project(), window: { from: '2026-01-01T00:00:00.000Z', to: '2026-01-02T00:00:00.000Z' } }, 'UNKNOWN_OPERATION', []],
+    ['health.inspect', { target: c.project(), releaseRef: 'ref_nobody-gave-this-00', window: { from: '2026-01-01T00:00:00.000Z', to: '2026-01-01T01:00:00.000Z' } }, 'TARGET_NOT_AVAILABLE', []],
+  ];
+  for (const [tool, input, reason, warnings] of cases) {
+    const r = await c.call(tool, input), last = w.ledger.records.at(-1)!;
+    assert.deepEqual([r.status, r.warnings, last.reason, last.auditId], ['denied', warnings, reason, r.auditId], `${tool} ${JSON.stringify(r)}`);
+  }
+  w.p.stop = 'yes';
+  assert.equal((await c.call('test.read', { view: 'settings', target: api })).status, 'denied');
+  w.p.stop = false;
+  w.p.t.authority.revokeSubject('agent:synthetic-builder');
+  assert.equal((await c.call('test.read', { view: 'settings', target: api })).status, 'denied', 'the session ended');
+  assert.deepEqual([w.reads, w.p.provider], [[], []]);
+});
+
+test('an approved change becomes a job that runs once, through the ledger', async () => {
+  const w = await hostWorld(), c = w.connect(w.p.session()), input = w.approved(c), r = await c.call('preview.release', input);
+  assert.deepEqual([r.status, state(r)], ['pending', 'queued'], JSON.stringify(r));
+  assert.equal(w.effects, 0);
+  w.setReader(w.p.session('observer', { subject: 'agent:readback' }));
+  assert.equal(await w.runOne(), 'done');
+  assert.equal(w.effects, 1);
+  assert.deepEqual(w.ledger.records.filter((x) => x.planRefDigest !== null).map((x) => x.event), ['reserved', 'started', 'succeeded']);
+  // The same agent in a new connection, with handles of its own.
+  const again = w.connect(w.p.session());
+  for (const target of [job(r), again.target('api')]) assert.deepEqual([await again.call('job.get', { target, jobRef: job(r) })].map((x) => [x.status, state(x)]), [['ok', 'done']]);
+  const stranger = w.connect(w.p.session('operator', { subject: 'agent:someone-else' }));
+  assert.equal((await stranger.call('job.get', { target: job(r), jobRef: job(r) })).status, 'denied');
+  assert.deepEqual((await c.call('preview.release', input)).warnings, [], 'the approval is used up');
+  assert.equal(w.effects, 1);
+});
+
+test('two sessions cannot change one resource at the same time', async () => {
+  const w = await hostWorld(), a = w.connect(w.p.session()), b = w.connect(w.p.session('operator', { subject: 'agent:someone-else' }));
+  assert.notEqual(a.target('api'), b.target('api'));
+  assert.equal((await a.call('preview.release', w.approved(a))).status, 'pending');
+  assert.deepEqual((await b.call('preview.release', w.approved(b))).warnings, ['target-busy']);
+});
+
+test('what is no longer allowed when its turn comes is not sent', async () => {
+  for (const change of [(w: World) => { w.p.stop = true; }, (w: World) => w.p.t.authority.revokeSubject('agent:synthetic-builder'), (w: World) => { w.clock.advance(3_600_000); }]) {
+    const w = await hostWorld(), c = w.connect(w.p.session());
+    assert.equal((await c.call('preview.release', w.approved(c))).status, 'pending');
+    change(w);
+    const left = await w.runOne();
+    assert.ok(left === null || left === 'cancelled-before-send', String(left));
+    assert.equal(w.effects, 0);
+  }
+});
+
+test('the ledger settles a lost answer, and nothing is sent twice', async () => {
+  const run = async (answer: Answer) => {
+    const w = await hostWorld(), c = w.connect(w.p.session()), r = await c.call('preview.release', w.approved(c));
+    w.setReader(w.p.session('observer', { subject: 'agent:readback' })); w.setAnswer(answer);
+    const end = await w.runOne(), seen = await c.call('job.get', { target: job(r), jobRef: job(r) });
+    return { w, c, end, warnings: seen.warnings };
+  };
+  const after = await run('lost-after'), refused = await run('refused'), before = await run('lost-before');
+  assert.deepEqual([after.end, after.warnings, after.w.effects], ['done', ['job-done', 'change-observed'], 1]);
+  assert.deepEqual([refused.end, refused.warnings, refused.w.effects], ['failed', ['job-failed', 'provider-refused'], 0]);
+  // The old state proves nothing until the settle time of #84 has passed. Then it does.
+  assert.deepEqual([before.end, before.warnings, before.w.effects], ['failed', ['job-failed', 'change-did-not-happen'], 0]);
+  assert.ok(before.w.events().includes('unknown:NO_ANSWER') && before.w.events().includes('reconciled'));
+});
+
+test('after a crash the journals on disk say what may have been sent, and it is only looked up', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'jobs-'));
+  try {
+    const open = (takeOver = false) => ({ audit: new FileJournal(join(dir, 'audit.jsonl'), { takeOver }), queue: new FileJournal(join(dir, 'jobs.jsonl'), { takeOver }) });
+    const w = await hostWorld(open()), c = w.connect(w.p.session()), sent = await c.call('preview.release', w.approved(c)), waiting = await c.call('preview.release', w.approved(c, 'web'));
+    assert.deepEqual([sent.status, waiting.status], ['pending', 'pending']);
+    w.setAnswer('crash-after');
+    void w.manager.work((await w.manager.lease())!);
+    for (let i = 0; i < 50; i++) await flush();
+    assert.equal(w.effects, 1);
+    w.manager.close();
+
+    const x = await hostWorld({ after: w, ...open(true) }), back = x.connect(x.p.session());
+    x.setReader(x.p.session('observer', { subject: 'agent:readback' }));
+    assert.equal(await x.runOne(), 'done');
+    assert.equal(await x.runOne(), null);
+    const [a, b] = [await back.call('job.get', { target: job(sent), jobRef: job(sent) }), await back.call('job.get', { target: job(waiting), jobRef: job(waiting) })];
+    assert.deepEqual([state(a), state(b), b.warnings], ['done', 'cancelled', ['job-cancelled-before-send', 'restarted']]);
+    assert.equal(x.effects, 1, 'nothing was sent again');
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('a sensitive read needs a person each time the grant ends, and answers with the real usage adapter', async () => {
+  const w = await hostWorld(), c = w.connect(w.p.session('operator', { entitlements: ['sensitive-read'] })), target = c.project(), hours = { from: new Date(hour(10).from).toISOString(), to: new Date(hour(10).to).toISOString() };
+  const source = new FixtureUsage(); source.meterList = HOURLY;
+  const inspector = new UsageInspector({ source, clock: new ManualClock(PERIOD.to), facts: { ...FACTS, owner: new Map([...OWNER].map(([ref, p]) => [ref, p === 'stage' ? 'alpha-stage' : p])) } });
+  w.back.read = usageBroker(inspector, new Map([[target, 'alpha-stage']]), w.clock, () => 'ref_usage-record-00000');
+  const ask = (kind: string) => c.call('usage.inspect', { kind, target, window: hours });
+  assert.deepEqual([(await ask('usage')).warnings, source.reads], [['approval-required'], 0]);
+  w.p.approve(c.real, { operation: 'usage.inspect/usage', target });
+  const r = await ask('usage'), data = r.data as { lines: { metric: string; quantity?: string }[]; amount?: string };
+  assert.ok(r.status === 'ok' || r.status === 'partial', JSON.stringify(r));
+  assert.equal(data.lines.find((l) => l.metric === 'workers.requests')?.quantity, '9000.000000');
+  assert.equal(data.amount, undefined, 'units have no price');
+  assert.equal((await ask('anomaly')).status, 'denied', 'the approval is for one operation');
+  assert.deepEqual((await ask('estimate')).warnings, ['input-value-kind'], 'a cost needs a longer window than the catalogue allows');
+  const n = source.reads;
+  w.clock.advance(3_600_000);
+  assert.notEqual((await ask('usage')).status, 'ok');
+  assert.equal(source.reads, n);
+});
+
+test('the health of a release is shown for a release this session was given, without logs', async () => {
+  const w = await hostWorld({ knows: (ref) => ref === REFS.release }), c = w.connect(w.p.session('observer')), target = c.project(), window = { from: new Date(WINDOW.from).toISOString(), to: new Date(WINDOW.to).toISOString() };
+  const logs = new LogQuery({ port: new FixtureTelemetry(), grant: null, clock: w.clock, handles: HANDLES, newId: () => '0'.repeat(32) });
+  w.back.read = incidentBroker({ facts: { facts: async (s, ref) => (s.project === 'alpha-stage' && ref === REFS.release ? STORY : null) }, logs, targets: new Map([[target, 'alpha-stage']]), clock: new ManualClock(NOW), auditRef: () => 'ref_health-record-0000' });
+  const r = await c.call('health.inspect', { target, releaseRef: REFS.release, window });
+  assert.ok(['ok', 'partial'].includes(r.status), JSON.stringify(r));
+  const { possibleCauses, missingEvidence } = r.data as { possibleCauses: { level: string }[]; missingEvidence: string[] };
+  assert.ok(possibleCauses.length > 0 && possibleCauses.every((x) => x.level !== 'verified'));
+  assert.ok(missingEvidence.includes('logs-not-permitted'));
+  assert.equal((await c.call('logs.query', { target, resourceRef: REFS.worker, templateId: 'worker-errors', window })).status, 'denied', 'it is not offered at all');
+});
+
+test('the whole way: server, policy, ledger, composed broker, transport and simulator', async () => {
+  const w = await hostWorld({ extra: [transportFragment] }), c = w.connect(w.p.session()), sim = newSim(), d = deploy(sim, 'aurora'), target = c.project();
+  // Only this host knows which reference its broker uses for the project.
+  w.back.read = { call: (e, _s, signal) => d.call(e.tool, { ...e.input, target: 'ref_target-of-aurora-0000' }, d.mine, d.deployment, signal) as ReturnType<typeof w.back.read.call> };
+  const r = await c.call('worker.names', { target });
+  assert.equal(r.status, 'ok', JSON.stringify(r));
+  assert.ok((r.data as { items: unknown[] }).items.length > 0);
+  assert.equal(sim.attempts.length, 1);
+  assert.deepEqual(r.evidenceRefs.slice(0, 2), [w.ledger.records[1]!.auditId, d.audits[0]!.intent.auditId], 'each layer has a record, and they name each other');
+  assert.deepEqual(leaks(sim, [r, w.ledger.records, d.audits]), []);
+  sim.fault({ match: { times: 1 }, fault: { kind: 'status', status: 403 } });
+  const failed = await c.call('worker.names', { target });
+  assert.notEqual(failed.status, 'ok');
+  assert.deepEqual(w.events().slice(-2), ['failed:READ_FAILED', 'failed:READ_FAILED']);
+  w.p.stop = true;
+  assert.equal((await c.call('worker.names', { target })).status, 'denied');
+  assert.equal(sim.attempts.length, 2);
+});
+
+test('a journal that cannot be written stops everything', async () => {
+  const audit = new MemoryJournal(), w = await hostWorld({ audit }), c = w.connect(w.p.session()), input = w.approved(c);
+  audit.before = () => { throw new Error('disk full'); };
+  for (const r of [await c.call('test.read', { view: 'settings', target: c.target('api') }), await c.call('preview.release', input)]) assert.deepEqual([r.status, r.warnings], ['unavailable', ['audit-unavailable']]);
+  assert.deepEqual([w.reads, w.effects, w.manager.held], [[], 0, 0]);
+});

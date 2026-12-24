@@ -1,0 +1,52 @@
+# The server and the jobs on the real parts
+
+Issues #94, #100, #92 and #93. The modules of these issues were first written against ports of their own. Here they run on the real catalogue (#73), sessions (#75), policy (#83), ledger (#84), broker (#106) and simulator (#74). Everything is offline. Nothing here holds a credential or can reach a provider.
+
+| File | Connects |
+|---|---|
+| `src/cloudflare/mcp/server/host.ts` | Sessions, policy, audit and reads |
+| `src/cloudflare/mcp/jobs/host.ts` | Sending and looking up changes, and resources behind handles |
+| `src/cloudflare/mcp/jobs/journal.ts` | The queue on disk |
+| `catalog.ts` in `mcp/jobs`, `signals/usage` and `signals/incident-evidence` | Our operations in the catalogue |
+
+## One read
+
+1. The gateway asks the policy engine and writes the decision to the ledger.
+2. The broker side asks the engine again, in `AuditedPolicy`, and writes a record of its own.
+3. The adapter reads. Its own record is named in `evidenceRefs`, next to that of step 2.
+
+**A success:** `worker.names` answers `ok` through the server, policy, ledger, composed broker, transport and simulator, with one request sent.
+
+**A refusal:** the same call with the handle of another session answers `denied`. The ledger says `TARGET_NOT_AVAILABLE`, and no adapter is called.
+
+## One change
+
+1. The gateway asks policy. Without an approval by a person the answer is `denied` with `approval-required`.
+2. The job is written to the queue on disk and waits.
+3. When its turn comes, the job manager asks policy again. `AuditedPolicy` then reads the target, uses up the approval in the same line that reserves the change, and writes the intent.
+4. The change is sent once.
+5. The target is read. The job is `done` when it shows the new state.
+
+What became of a lost answer is decided by the ledger of #84:
+
+| The ledger says | The job ends as |
+|---|---|
+| Applied, and the target shows it | `done` |
+| Refused by the provider, or read back as not applied after the settle time | `failed` |
+| Never reserved | `failed`, because nothing can have been sent |
+| Still unknown | `unknown`. It is never sent again |
+
+After a crash, both journals are read. A job that waited is cancelled. A job that was started is only looked up.
+
+## What to know
+
+- **Handles belong to one session (#75).** The job manager compares resources by kind and alias, so two sessions cannot change one resource at the same time.
+- **A plan and its approval belong to one session as well (#83).** A new connection can read its earlier jobs. It cannot carry out one that still waits.
+- **An emergency stop also hides `job.get` and `job.cancel`,** because the engine then allows only local operations. Nothing waiting is sent during a stop.
+- **An operation of class X cannot be asked for here.** Its recovery evidence has no field yet, so policy refuses it.
+- **Reads of class S need an approval,** and so does `usage.inspect`.
+- `usage.inspect` for `history` and `estimate` is disabled in the catalogue. A cost is for a billing period, and the catalogue allows windows of 24 hours at most.
+- `logs.query` is disabled. It needs a permission that can also write, which nobody has verified or granted.
+- The fragments are called `catalog.ts` and not `fragment.ts`, so the loader does not find them yet. The conformance suite (#102) fails on an operation that it has no answer for. Rename them once it has.
+- The queue journal grows without limit. It has no retention yet.
+- The host must give a session for looking up changes (`reader`). While there is none, a sent job stays `unknown`.

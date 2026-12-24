@@ -1,0 +1,97 @@
+/**
+ * The queue on disk. #84 knows a write from the moment its approval is used.
+ * Before that there is only the job, and this keeps it. It uses the append-only
+ * store of #84, in a file of its own. Each line names the one before it by digest.
+ */
+import { digestJson } from '../../../core/digest.ts';
+import { canonicalJson, type JsonObject, type Schema, validate } from '../../../core/json-schema.ts';
+import { Refusal } from '../../../core/refusal.ts';
+import { firstLink, JOURNAL_SCHEMA, type JournalStore } from '../../identity/audit/index.ts';
+import { CODE, DIGEST, int, list, object, oneOf, REF, RISKS, text } from '../server/contract.ts';
+import type { JobRecord, LedgerPort, OpenRecord, Reserved } from './contract.ts';
+
+const NAME = text('^[a-z][A-Za-z0-9.-]*$', 64), TIME = int(0, 9_007_199_254_740_991), ENDS = ['done', 'failed', 'unknown', 'cancelled-before-send'] as const;
+const RECORD = object({
+  jobRef: REF, owner: DIGEST, project: NAME, environment: oneOf('development', 'preview', 'production'), key: DIGEST, resource: text('^[A-Za-z0-9_-]+(/[a-z0-9-]+)?$', 160), planRef: { oneOf: [REF, { type: 'null' }] }, submitAuditId: REF, createdAt: TIME,
+  action: object({ tool: NAME, variant: NAME, risk: oneOf(...RISKS), target: REF, refs: list(REF, 100), inputDigest: DIGEST }),
+});
+const link = { seq: TIME, previous: DIGEST, digest: DIGEST };
+/** No field can hold an input, a name of a person or a text of the provider. */
+export const LINE: Schema = { oneOf: [
+  object({ ...link, event: { const: 'queued' }, record: RECORD }),
+  object({ ...link, event: { const: 'started' }, jobRef: REF, dispatchAuditId: REF }),
+  object({ ...link, event: { const: 'settled' }, jobRef: REF, state: oneOf(...ENDS), reason: CODE }),
+] };
+type End = (typeof ENDS)[number];
+type Change = { readonly event: 'queued'; readonly record: JobRecord } | { readonly event: 'started'; readonly jobRef: string; readonly dispatchAuditId: string } | { readonly event: 'settled'; readonly jobRef: string; readonly state: End; readonly reason: string };
+interface Row { readonly record: JobRecord; started: string | null; state: End | 'open' }
+const damaged = (): Refusal => new Refusal('JOURNAL_DAMAGED', 'the journal of the jobs does not verify'), stopped = (): Refusal => new Refusal('JOURNAL_UNAVAILABLE', 'the journal of the jobs cannot be written');
+
+export class JobJournal implements LedgerPort {
+  readonly #store: JournalStore;
+  readonly #rows = new Map<string, Row>();
+  #seq = 0;
+  #last: string;
+  #halted = false;
+  #queue: Promise<unknown> = Promise.resolve();
+  private constructor(store: JournalStore, first: string) { this.#store = store; this.#last = first; }
+
+  /** Reads and verifies everything. A journal of another project is refused. */
+  static async open({ store, project, environment }: { readonly store: JournalStore; readonly project: string; readonly environment: string }): Promise<JobJournal> {
+    const first = firstLink(project, environment), found = await store.load();
+    if (!found) await store.create({ schema: JOURNAL_SCHEMA, project, environment, start: { seq: 0, previous: first }, retired: 0 });
+    else if (found.header.project !== project || found.header.environment !== environment) throw new Refusal('JOURNAL_FOREIGN', 'the journal belongs to another project or environment');
+    else if (found.header.start.seq !== 0 || found.header.start.previous !== first) throw damaged();
+    const journal = new JobJournal(store, first);
+    for (const text of found?.lines ?? []) {
+      let line: unknown;
+      try { line = JSON.parse(text); } catch { throw damaged(); }
+      if (!validate(LINE, line).valid) throw damaged();
+      const { digest, ...body } = line as JsonObject & { digest: string }, change = body as unknown as Change & { seq: number; previous: string };
+      if (digestJson(body) !== digest || change.seq !== journal.#seq || change.previous !== journal.#last || !journal.#possible(change)) throw damaged();
+      if (change.event === 'queued' && (change.record.project !== project || change.record.environment !== environment)) throw damaged();
+      journal.#apply(change, digest);
+    }
+    return journal;
+  }
+
+  reserve(record: JobRecord): Promise<Reserved> {
+    return this.#one(async () => {
+      const held = [...this.#rows.values()].find((r) => r.record.key === record.key) ?? this.#holder(record.planRef);
+      if (held) return { isNew: false, key: held.record.key, jobRef: held.record.jobRef, inputDigest: held.record.action.inputDigest };
+      await this.#append({ event: 'queued', record });
+      return { isNew: true };
+    });
+  }
+  async start(jobRef: string, dispatchAuditId: string): Promise<void> { await this.#one(() => this.#append({ event: 'started', jobRef, dispatchAuditId })); }
+  /** The receipt is the line itself. */
+  settle(jobRef: string, state: End, reason: string): Promise<string> { return this.#one(async () => `ref_${await this.#append({ event: 'settled', jobRef, state, reason })}`); }
+  open(): OpenRecord[] { return [...this.#rows.values()].filter((r) => r.state === 'open' || r.state === 'unknown').map((r) => ({ ...r.record, dispatchAuditId: r.started })); }
+
+  /** The job that holds a plan. One that sent nothing gives it back. */
+  #holder(planRef: string | null): Row | undefined { return planRef === null ? undefined : [...this.#rows.values()].find((r) => r.record.planRef === planRef && r.state !== 'cancelled-before-send'); }
+  #possible(c: Change): boolean {
+    if (c.event === 'queued') return !this.#rows.has(c.record.jobRef) && ![...this.#rows.values()].some((r) => r.record.key === c.record.key) && !this.#holder(c.record.planRef);
+    const r = this.#rows.get(c.jobRef);
+    if (c.event === 'started') return r?.state === 'open' && r.started === null;
+    // Only a job that was started can have an outcome.
+    return r !== undefined && (r.state === 'open' || r.state === 'unknown') && (c.state === 'cancelled-before-send' ? r.state === 'open' : r.started !== null);
+  }
+  #apply(c: Change, digest: string): void {
+    if (c.event === 'queued') this.#rows.set(c.record.jobRef, { record: c.record, started: null, state: 'open' });
+    else if (c.event === 'started') this.#rows.get(c.jobRef)!.started = c.dispatchAuditId;
+    else this.#rows.get(c.jobRef)!.state = c.state;
+    this.#seq++; this.#last = digest;
+  }
+  async #append(change: Change): Promise<string> {
+    if (this.#halted) throw stopped();
+    if (!this.#possible(change)) throw new Refusal('ILLEGAL_TRANSITION', 'the job is not in a state that allows this');
+    const body = structuredClone({ seq: this.#seq, previous: this.#last, ...change }), digest = digestJson(body), line = { ...body, digest };
+    if (!validate(LINE, line).valid) throw new Refusal('INVALID', 'the record of the job does not have the closed form');
+    // The line may be there after a failure, so nothing more is written until the journal was read again.
+    try { await this.#store.append(canonicalJson(line)); } catch { this.#halted = true; throw stopped(); }
+    this.#apply(body as unknown as Change, digest);
+    return digest;
+  }
+  #one<T>(work: () => Promise<T>): Promise<T> { const next = this.#queue.then(work); this.#queue = next.catch(() => {}); return next; }
+}
