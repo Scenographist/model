@@ -1,0 +1,375 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import type { Json, JsonObject } from '../../../../src/core/json-schema.ts';
+import { Refusal } from '../../../../src/core/refusal.ts';
+import { compileCatalog, operationId, type Result } from '../../../../src/cloudflare/architecture/catalog/index.ts';
+import { kindsWith } from '../../../../src/cloudflare/changes/planner/index.ts';
+import { inspectIdentity } from '../../../../src/cloudflare/identity/profile/index.ts';
+import { SyntheticTenant } from '../../../../src/cloudflare/identity/profile/synthetic.ts';
+import { createInventory, INVENTORY_FRAGMENT, READERS } from '../../../../src/cloudflare/inventory/graph/index.ts';
+import { type Check, createPosture, FINDINGS_FRAGMENT, Kept, parseBaseline, parseExceptions, type Posture, type Rule, ruleRefOf, RULES, type RuleId } from '../../../../src/cloudflare/posture/findings/index.ts';
+import { Snapshots } from '../../../../src/cloudflare/posture/controls/index.ts';
+import { ACCOUNT, counter, REF_KEY, REQUEST_ID, scopeOf, world, ZONE } from '../../inventory/graph/support/fakes.ts';
+import { CANARY, type Case, CASES, dataOf, linesOf, REVIEW, SCOPE, setup, type World, worldOf } from './support.ts';
+
+const MIN = 60_000;
+interface Compared { readonly verdict: string; readonly why: readonly string[]; readonly passed: number; readonly changes: readonly { readonly targetRef: string; readonly subject?: string; readonly verdict: string; readonly reasons: readonly string[]; readonly before: string; readonly after: string }[] }
+const ruleRef = (id: RuleId): string => ruleRefOf(RULES.find((r) => r.id === id)!);
+const refuses = (fn: () => unknown, code: string, text: RegExp = /./): void => assert.throws(fn, (e) => e instanceof Refusal && e.code === code && text.test(e.message));
+const denied = (r: Result, code = 'DENIED'): void => assert.deepEqual([r.status, r.error?.code, r.data], ['denied', code, undefined]);
+
+/** Assesses, changes the project, waits, reads everything again and compares. */
+async function recheck(before: Case['change'], after: Case['change'], rule: RuleId, more: { readonly wait?: number; readonly views?: readonly string[]; readonly ageAfter?: number } = {}) {
+  const s = setup(worldOf(before));
+  const first = dataOf(await s.assess());
+  s.w.ports.clock.advance(more.wait ?? 5 * MIN);
+  s.become(worldOf(after));
+  const taken = s.posture.capture(await s.readings(more.views));
+  s.w.ports.clock.advance(more.ageAfter ?? 0);
+  const second = dataOf(await s.assess(taken));
+  const result = await s.ask('posture.compare', { beforeRef: first.assessmentRef, afterRef: second.assessmentRef, ruleRef: ruleRef(rule) });
+  const data = dataOf<Compared>(result);
+  return { s, first, second, result, data, said: [data.verdict, data.why, data.changes.map((c) => [s.names.get(c.targetRef), ...(c.subject ? [c.subject] : []), c.verdict, ...c.reasons].join(' ')).sort()] };
+}
+const FLEX = { '/provider/ssl/value': 'flexible' }, FULL = { '/provider/ssl/value': 'full' }, NO_SSL = { '/provider/ssl': 'DENIED' };
+
+test('a finding names the rule and its version, the resource, the evidence, the impact, a way forward and an end', async () => {
+  const s = setup(worldOf(FLEX));
+  const input = await s.readings();
+  const r = await s.assess(s.posture.capture(input));
+  const { findings, summary } = dataOf(r);
+  assert.equal(findings.length, 1);
+  const f = findings[0]!;
+  const rule = RULES[0]!;
+  assert.deepEqual({ ...f, ref: 'x' }, {
+    ref: 'x', ruleId: 'tls-mode', ruleVersion: 1, ruleRef: 'ref_rule-tls-mode-v1', targetRef: s.ref('site'), classification: 'deviation', severity: 'critical', confidence: 'high', evidenceRefs: [input.controls![1]], coverage: 'complete', conditions: ['mode-flexible'], reasons: [],
+    impact: rule.impact, remediation: { step: rule.step, proposal: { tool: 'change.plan', action: 'configure', kind: 'zone.setting', targetRef: s.ref('site'), needs: ['desiredRef', 'snapshotRef', 'ownerRef'] } }, verification: rule.verify, expiry: '2026-01-01T01:00:00.000Z',
+  });
+  assert.deepEqual(summary.map((x) => [x.ruleId, x.passed, x.deviations, x.missing, x.accepted].join(' ')), [
+    'tls-mode 0 1 0 0', 'tls-minimum 1 0 0 0', 'dns-exposure 4 0 0 0', 'waf-phase 3 0 0 0', 'access-coverage 3 0 0 0', 'api-inventory 3 0 0 0', 'grant-excess 4 0 0 0', 'binding-drift 3 0 0 0', 'dependency-advisory 2 0 0 0',
+  ]);
+  // Everything seen, and one advisory that nobody reviewed.
+  assert.deepEqual([r.status, r.warnings], ['partial', ['unreviewed-advisory-ignored']]);
+});
+
+test('every deviation has evidence and a resource of the project, and every proposal is one that change.plan knows', async () => {
+  let deviations = 0;
+  const plans = new Set<string>();
+  for (const c of CASES) {
+    const s = setup(worldOf(c.change));
+    const input = await s.readings();
+    const { findings } = dataOf(await s.assess(s.posture.capture(input)));
+    for (const f of findings) {
+      assert.ok(s.names.has(f.targetRef), c.id);
+      const p = f.remediation.proposal;
+      if (f.classification === 'missing-evidence') { assert.deepEqual([p, f.severity, f.confidence, f.conditions.length, f.reasons.length > 0], [undefined, 'not-rated', 'none', 0, true], c.id); continue; }
+      deviations += 1;
+      assert.ok(f.evidenceRefs.length && f.conditions.length && !f.reasons.length && f.severity !== 'not-rated' && f.confidence !== 'none', c.id);
+      if (!p) continue;
+      assert.ok((kindsWith(p.action) as string[]).includes(p.kind), `${p.action} ${p.kind}`);
+      // Either the finding's own resource is what changes, or a person has to name it.
+      assert.equal(p.targetRef === undefined, p.needs.includes('target'));
+      assert.deepEqual(p.needs.filter((n) => n !== 'target'), ['desiredRef', 'snapshotRef', 'ownerRef']);
+      plans.add(`${f.ruleId} ${f.conditions.join('+')} ${p.action} ${p.kind}`);
+    }
+  }
+  assert.ok(deviations > 80);
+  for (const p of ['dns-exposure record-absent create dns.record', 'dns-exposure not-proxied update dns.record', 'waf-phase everything-skipped update waf.rule', 'waf-phase no-active-rule create waf.rule']) assert.ok(plans.has(p), p);
+  // Nothing to change exists there, so no plan is offered.
+  assert.doesNotMatch([...plans].join('\n'), /phase-absent|application-absent|record-not-approved/);
+});
+
+test('an assessment and a comparison send nothing, and show nothing that a provider wrote', async () => {
+  const s = setup(worldOf({ ...FLEX, '/provider/otherDns/x': { type: 'A', proxied: false } }));
+  const taken = s.posture.capture(await s.readings());
+  const calls = s.calls();
+  s.w.decision = () => { throw new Error('nothing may be asked of the policy for a provider call'); };
+  const r = await s.assess(taken);
+  const again = await s.ask('posture.compare', { beforeRef: dataOf(r).assessmentRef, afterRef: dataOf(r).assessmentRef, ruleRef: ruleRef('tls-mode') });
+  assert.equal(s.calls(), calls);
+  assert.doesNotMatch(JSON.stringify([r, again]), new RegExp(`${CANARY}|${ZONE}|${ACCOUNT}`));
+  assert.deepEqual(FINDINGS_FRAGMENT.operations.map((o) => [operationId(o), o.provider.kind, o.budget.calls, Object.values(o.risk).join('')]), [['posture.assess/default', 'local', 0, 'LLL'], ['posture.compare/default', 'local', 0, 'LLL']]);
+});
+
+test('a fix counts when a new reading shows it under the same rule and the same baseline', async () => {
+  const { data, said, result } = await recheck(FLEX, {}, 'tls-mode');
+  assert.deepEqual([said, data.passed, result.status, result.warnings], [['fixed', [], ['site fixed']], 0, 'ok', []]);
+  assert.deepEqual([data.changes[0]!.before, data.changes[0]!.after], ['deviation', 'pass']);
+});
+
+for (const [name, before, after, rule, want, more] of [
+  ['no reading after', FLEX, NO_SSL, 'tls-mode', ['unknown', ['no-evidence-after'], ['site unknown no-evidence-after']]],
+  ['the view was not read at all', FLEX, {}, 'tls-mode', ['unknown', ['no-evidence-after'], ['site unknown no-evidence-after']], { views: ['dns'] }],
+  ['no reading before', NO_SSL, {}, 'tls-mode', ['unknown', ['no-evidence-before'], ['site unknown no-evidence-before']]],
+  ['a gap that nobody could see before', NO_SSL, FLEX, 'tls-mode', ['unknown', ['deviation-without-evidence-before'], ['site unknown deviation-without-evidence-before']]],
+  ['nothing read since', FLEX, {}, 'tls-mode', ['unknown', ['no-new-observation'], ['site unknown no-new-observation']], { wait: 0 }],
+  ['the reading after is too old', FLEX, {}, 'tls-mode', ['unknown', ['no-evidence-after'], ['site unknown no-evidence-after']], { ageAfter: 61 * MIN }],
+  ['still there', FLEX, FLEX, 'tls-mode', ['unchanged', ['unresolved'], ['site unchanged unresolved']]],
+  ['better, and still not approved', FLEX, FULL, 'tls-mode', ['unchanged', ['unresolved'], ['site unchanged unresolved']]],
+  ['equally bad in a new way', { '/provider/dns/api/type': 'CNAME' }, { '/provider/dns/api': '(removed)' }, 'dns-exposure', ['regressed', ['worsened'], ['api regressed worsened']]],
+  ['worse', FULL, FLEX, 'tls-mode', ['regressed', ['worsened'], ['site regressed worsened']]],
+  ['introduced', {}, FLEX, 'tls-mode', ['regressed', ['introduced'], ['site regressed introduced']]],
+  ['fine before and after', {}, {}, 'tls-mode', ['unchanged', [], []]],
+  ['one fixed and one still open', { '/provider/dns/www/proxied': false, '/provider/dns/api/proxied': false }, { '/provider/dns/api/proxied': false }, 'dns-exposure', ['unchanged', ['unresolved'], ['api unchanged unresolved', 'www fixed']]],
+  ['one fixed and one introduced', { '/provider/dns/www/proxied': false }, { '/provider/dns/api/proxied': false }, 'dns-exposure', ['regressed', ['introduced'], ['api regressed introduced', 'www fixed']]],
+  ['one fixed and one that cannot be seen', { '/provider/dns/www/proxied': false }, { '/provider/dns/api/type': 'FOO' }, 'dns-exposure', ['unknown', ['no-evidence-after'], ['api unknown no-evidence-after', 'old unknown no-evidence-after', 'www fixed']]],
+  ['a change of something else', FLEX, { ...FLEX, '/provider/dns/www/proxied': false, '/provider/otherApi/x': { method: 'GET' } }, 'tls-mode', ['unchanged', ['unresolved'], ['site unchanged unresolved']]],
+  ['an undeclared binding is gone', { '/worker/bindings/-': { name: 'OLD', type: 'kv_namespace', state: 'undeclared', targetState: 'assigned' } }, {}, 'binding-drift', ['fixed', [], ['api-worker OLD fixed']]],
+  ['it is not listed, in a list that is not complete', { '/worker/bindings/-': { name: 'OLD', type: 'kv_namespace', state: 'undeclared', targetState: 'assigned' } }, { '/worker/status': 'partial' }, 'binding-drift', ['unknown', ['no-evidence-after'], ['api-worker unknown no-evidence-after', 'api-worker OLD unknown no-evidence-after']]],
+  ['a new grant', {}, { '/grants/verified/-': ['read', 'Billing Read', 'main'] }, 'grant-excess', ['regressed', ['introduced'], ['main read Billing Read regressed introduced']]],
+  ['a grant is gone', { '/grants/verified/-': ['read', 'Billing Read', 'main'] }, {}, 'grant-excess', ['fixed', [], ['main read Billing Read fixed']]],
+  ['all grants are gone', { '/grants/verified/-': ['read', 'Billing Read', 'main'] }, { '/grants/verified': [] }, 'grant-excess', ['fixed', [], ['main read Billing Read fixed']]],
+  ['the grants were not read', { '/grants/verified/-': ['read', 'Billing Read', 'main'] }, { '/grants': null }, 'grant-excess', ['unknown', ['no-evidence-after'], 6]],
+  ['the package was updated', { '/dependencies/packages/0/version': '1.4.1' }, {}, 'dependency-advisory', ['fixed', [], ['api-worker SYN-2026-0001 fixed']]],
+  ['the package has no known version now', { '/dependencies/packages/0/version': '1.4.1' }, { '/dependencies/packages/0/version': null }, 'dependency-advisory', ['unknown', ['no-evidence-after'], ['api-worker SYN-2026-0001 unknown no-evidence-after']]],
+] as [string, Case['change'], Case['change'], RuleId, [string, string[], string[] | number], Parameters<typeof recheck>[3]?][]) {
+  test(`compare: ${name}`, async () => {
+    const { said, result, data } = await recheck(before, after, rule, more);
+    if (typeof want[2] === 'number') assert.deepEqual([said[0], said[1], data.changes.length], want); else assert.deepEqual(said, [want[0], want[1], [...want[2]].sort()]);
+    assert.equal(result.status, want[0] === 'unknown' ? 'partial' : 'ok');
+  });
+}
+
+test('an accepted gap is still open, so the end of an exception is no regression and its start is no fix', async () => {
+  const accepted = CASES.find((c) => c.area === 'exceptions')!.change;
+  for (const [before, after] of [[FULL, accepted], [accepted, FULL]] as const) assert.deepEqual((await recheck(before, after, 'tls-mode')).said.slice(0, 2), ['unchanged', ['unresolved']]);
+});
+
+test('another rule version, another baseline or one posture twice cannot show a fix', async () => {
+  const s = setup(worldOf(FLEX));
+  const taken = s.posture.capture(await s.readings());
+  const first = dataOf(await s.assess(taken)).assessmentRef;
+  s.w.ports.clock.advance(5 * MIN);
+  const say = async (afterRef: string, rule = ruleRef('tls-mode')) => { const d = dataOf<Compared>(await s.ask('posture.compare', { beforeRef: first, afterRef, ruleRef: rule })); return [d.verdict, ...d.why, d.changes.length]; };
+  assert.deepEqual(await say(dataOf(await s.assess(taken)).assessmentRef), ['unknown', 'no-new-observation', 0]);
+  // "Fixed" by asking for less.
+  s.become(worldOf({ ...FLEX, '/baseline/tls/0/modes': ['flexible'] }));
+  const easier = dataOf(await s.assess(s.posture.capture(await s.readings()))).assessmentRef;
+  assert.deepEqual(await say(easier), ['unknown', 'baseline-changed', 0]);
+  s.become(worldOf());
+  const fine = dataOf(await s.assess()).assessmentRef;
+  assert.deepEqual(await say(fine, 'ref_rule-tls-mode-v2'), ['unknown', 'rule-version-not-in-both', 0]);
+  assert.deepEqual(await say(fine), ['fixed', 1]);
+
+  // The same rule after a change of what it decides.
+  const newer: readonly Rule[] = RULES.map((r) => (r.id === 'tls-mode' ? { ...r, version: 2 } : r));
+  const later = createPosture({ session: s.inventory.session, controls: s.controls.snapshots, baselines: (ref) => s.documents.get(ref) ?? null, rules: newer });
+  const r = await later.call('posture.assess', { v: 1, requestId: REQUEST_ID, target: s.ref('project'), snapshotRef: later.capture(await s.readings()), baselineRef: s.store(s.baseline()) });
+  assert.equal(dataOf(r).summary[0]!.ruleRef, 'ref_rule-tls-mode-v2');
+});
+
+test('nothing expected is nothing to compare', async () => {
+  const none = { '/baseline/bindings': [], '/baseline/dnsZones': [], '/baseline/dns': [], '/baseline/advisories': [], '/baseline/grants': null, '/baseline/apiZones': [], '/baseline/api': [] };
+  assert.deepEqual((await recheck(none, none, 'binding-drift')).said, ['unknown', ['nothing-to-compare'], []]);
+  const { summary } = (await recheck({ ...none, '/dependencies': null }, none, 'tls-mode')).first;
+  assert.deepEqual(summary.filter((x) => x.passed + x.deviations + x.missing).map((x) => x.ruleId), ['tls-mode', 'tls-minimum', 'waf-phase', 'access-coverage']);
+});
+
+test('old evidence is missing evidence, in every rule', async () => {
+  const s = setup(worldOf({ ...FLEX, '/worker/bindings/0/state': 'drifted' }));
+  const taken = s.posture.capture(await s.readings());
+  s.w.ports.clock.advance(60 * MIN);
+  assert.deepEqual(linesOf(dataOf(await s.assess(taken)), s.names), ['deviation|critical|tls-mode|site', 'deviation|high|binding-drift|api-worker|DB']);
+  s.w.ports.clock.advance(1);
+  const r = await s.assess(taken);
+  const { findings, summary } = dataOf(r);
+  assert.ok(findings.length > 20 && findings.every((f) => f.classification === 'missing-evidence' && f.reasons.join() === 'evidence-too-old' && !f.remediation.proposal));
+  assert.ok(summary.every((x) => x.passed + x.deviations + x.accepted === 0));
+  assert.deepEqual([r.observedAt, r.warnings.includes('missing-evidence')], ['2026-01-01T00:00:00.000Z', true]);
+});
+
+test('an exception ends to the millisecond, says so, and shortens the finding it covers', async () => {
+  const accepted = worldOf(CASES.find((c) => c.area === 'exceptions')!.change);
+  const [entry] = accepted.exceptions;
+  const s = setup({ ...accepted, exceptions: [{ ...entry!, expiresAt: '2026-01-01T00:10:00.000Z' }] });
+  const taken = s.posture.capture(await s.readings());
+  s.w.ports.clock.advance(10 * MIN - 1);
+  const state = { id: 'accepted-1', state: 'active', expiresAt: '2026-01-01T00:10:00.000Z' };
+  const pick = async () => { const f = dataOf(await s.assess(taken)).findings[0]!; return [f.classification, f.exception, f.expiry]; };
+  assert.deepEqual(await pick(), ['accepted', state, '2026-01-01T00:10:00.000Z']);
+  s.w.ports.clock.advance(1);
+  assert.deepEqual(await pick(), ['deviation', { ...state, state: 'expired' }, '2026-01-01T01:00:00.000Z']);
+});
+
+test('the best of several exceptions counts, and an exception that does not count says why', async () => {
+  const base = worldOf(CASES.find((c) => c.area === 'exceptions')!.change), [entry] = base.exceptions;
+  const with_ = async (...more: JsonObject[]) => { const s = setup({ ...base, exceptions: more.map((m, i) => ({ ...entry!, id: `e-${i}`, ...m })) }); const f = dataOf(await s.assess()).findings[0]!; return [f.classification, f.exception?.id, f.exception?.state]; };
+  const old = { expiresAt: '2025-12-31T00:00:00.000Z' }, other = { conditions: ['mode-off'] }, later = { approvedAt: '2026-01-05T00:00:00.000Z' };
+  assert.deepEqual(await with_(old, other, {}), ['accepted', 'e-2', 'active']);
+  assert.deepEqual(await with_(old, later, other), ['deviation', 'e-2', 'does-not-cover']);
+  assert.deepEqual(await with_(old, later), ['deviation', 'e-1', 'not-yet-valid']);
+  assert.deepEqual(await with_({}, { expiresAt: '2026-01-20T00:00:00.000Z' }), ['accepted', 'e-1', 'active']);
+  assert.deepEqual(await with_({ subject: 'x' }), ['deviation', undefined, undefined]);
+  // The severity stays visible. Accepting does not make it smaller.
+  const s = setup(base);
+  assert.equal(dataOf(await s.assess()).findings[0]!.severity, 'high');
+});
+
+test('a baseline and exceptions must be reviewed, closed, bounded and free of contradictions', () => {
+  const s = setup();
+  const b = s.baseline() as JsonObject & Record<string, Json[]>, entry = { id: 'e', rule: 'tls-mode', version: 1, targetRef: '@site', subject: null, conditions: ['mode-full'], reason: 'r', requestedBy: 'person:a', approvedBy: 'person:b', approvedAt: '2026-01-01T00:00:00.000Z', expiresAt: '2026-04-01T00:00:00.000Z' };
+  assert.deepEqual(parseBaseline(b), b);
+  for (const [field, extra] of [['tls', {}], ['dns', {}], ['waf', {}], ['access', {}], ['api', {}], ['advisories', {}]] as const) refuses(() => parseBaseline({ ...b, [field]: [...b[field]!, { ...b[field]![0] as object, ...extra }] }), 'INVALID', /two things/);
+  for (const more of [{ reviewedIn: 'https://example.com/pull/1' }, { note: CANARY }, { maxAgeMinutes: 0 }, { maxAgeMinutes: 1441 }]) refuses(() => parseBaseline({ ...b, ...more }), 'INVALID');
+  try { parseBaseline({ ...b, project: `${CANARY} x` }); assert.fail(); } catch (e) { assert.doesNotMatch(String(e), new RegExp(CANARY)); }
+  const e = (more: JsonObject = {}) => s.exceptions([{ ...entry, ...more }]);
+  assert.equal(parseExceptions(e()).entries.length, 1);
+  refuses(() => parseExceptions(e({ expiresAt: '2026-04-01T00:00:00.001Z' })), 'INVALID', /at most 90 days/);
+  refuses(() => parseExceptions(e({ expiresAt: entry.approvedAt })), 'INVALID', /needs an end/);
+  refuses(() => parseExceptions(e({ approvedBy: 'person:a' })), 'INVALID', /approved by the person who asked/);
+  refuses(() => parseExceptions(e({ approvedBy: 'agent:a' })), 'INVALID');
+  refuses(() => parseExceptions(e({ conditions: [] })), 'INVALID');
+  refuses(() => parseExceptions(s.exceptions([entry, entry])), 'INVALID', /one id/);
+});
+
+test('what does not exist, is not valid or belongs to somebody else gives one refusal', async () => {
+  const s = setup();
+  const snapshotRef = s.posture.capture(await s.readings()), baselineRef = s.store(s.baseline());
+  const ask = (more: JsonObject, target?: string) => s.ask('posture.assess', { snapshotRef, baselineRef, ...more }, target);
+  const nowhere = `ref_${'0'.repeat(40)}`;
+  denied(await ask({ baselineRef: nowhere }));
+  denied(await ask({ exceptionsRef: nowhere }));
+  denied(await ask({}, s.ref('site')));
+  denied(await ask({ snapshotRef: nowhere }), 'STALE');
+  let n = 0;
+  for (const more of [{ project: 'other' }, { environment: 'preview' }, { maxAgeMinutes: 0 }]) {
+    const ref = s.inventory.session.refOf(`document ${n++}`);
+    denied(await ask({ baselineRef: s.store(s.baseline({ ref, ...more })) }));
+  }
+  // Stored under one name, and calling itself another.
+  s.documents.set(nowhere, s.baseline());
+  denied(await ask({ baselineRef: nowhere }));
+  const ref = s.inventory.session.refOf('exceptions of another');
+  denied(await ask({ exceptionsRef: s.store(s.exceptions([], { ref, project: 'other' })) }));
+  const good = dataOf(await ask({})).assessmentRef;
+  denied(await s.ask('posture.compare', { beforeRef: good, afterRef: nowhere, ruleRef: ruleRef('tls-mode') }), 'STALE');
+  denied(await s.ask('posture.compare', { beforeRef: good, afterRef: good, ruleRef: ruleRef('tls-mode') }, s.ref('main')));
+  await assert.rejects(ask({ rules: ['tls-mode'] }), (e) => e instanceof Refusal && e.code === 'INVALID');
+  const { baselineRef: _b, ...without } = { baselineRef, snapshotRef };
+  await assert.rejects(s.ask('posture.assess', without), (e) => e instanceof Refusal && e.code === 'INVALID');
+});
+
+test('a posture and an assessment end with the authority that they were made under, and after a day', async () => {
+  const s = setup();
+  const snapshotRef = s.posture.capture(await s.readings()), baselineRef = s.store(s.baseline());
+  const assess = () => s.ask('posture.assess', { snapshotRef, baselineRef });
+  const { assessmentRef } = dataOf(await assess());
+  const compare = () => s.ask('posture.compare', { beforeRef: assessmentRef, afterRef: assessmentRef, ruleRef: ruleRef('tls-mode') });
+  s.w.scope = { ...SCOPE, policyRevision: 'policy-2' };
+  denied(await assess(), 'STALE');
+  denied(await compare(), 'STALE');
+  s.w.scope = null;
+  denied(await assess());
+  refuses(() => s.posture.capture({}), 'DENIED');
+  s.w.scope = SCOPE;
+  s.w.ports.clock.advance(24 * 60 * MIN - 1);
+  assert.equal((await assess()).status, 'partial');
+  s.w.ports.clock.advance(1);
+  denied(await assess(), 'STALE');
+  denied(await compare(), 'STALE');
+});
+
+test('only so many are kept, and the oldest goes first', () => {
+  const s = setup();
+  const kept = new Kept<{ ref: string }>(s.w.ports.clock, { max: 2 });
+  for (const ref of ['a', 'b', 'c']) kept.put(SCOPE, { ref });
+  refuses(() => kept.get(SCOPE, 'a'), 'STALE');
+  assert.deepEqual([kept.get(SCOPE, 'b').ref, kept.get(SCOPE, 'c').ref], ['b', 'c']);
+});
+
+test('capture takes only finished readings of this project, one of each, and none from the future', async () => {
+  const s = setup();
+  const all = await s.readings();
+  const { capture } = s.posture, worker = all.workers![0]!, identity = all.identity!, dependency = all.dependencies![0]!;
+  refuses(() => capture({}), 'INVALID', /at least one/);
+  refuses(() => capture({ controls: [all.controls![0]!, all.controls![0]!] }), 'INVALID', /one reading/);
+  refuses(() => capture({ workers: [worker, worker] }), 'INVALID', /one reading/);
+  refuses(() => capture({ dependencies: [dependency, dependency] }), 'INVALID', /one reading/);
+  refuses(() => capture({ controls: [`ref_${'0'.repeat(40)}`] }), 'STALE');
+  const with_ = (more: object): Result => ({ ...worker, ...more }) as Result;
+  refuses(() => capture({ workers: [with_({ status: 'denied' })] }), 'INVALID');
+  refuses(() => capture({ workers: [with_({ data: {} })] }), 'INVALID');
+  refuses(() => capture({ workers: [with_({ data: { ...worker.data as object, resource: { ref: s.ref('api-worker'), environment: 'preview' } } })] }), 'DENIED');
+  refuses(() => capture({ workers: [with_({ data: { ...worker.data as object, resource: { ref: s.ref('site'), environment: 'production' } } })] }), 'DENIED');
+  for (const observedAt of ['2026-01-01T00:00:00.001Z', 'soon']) {
+    refuses(() => capture({ workers: [with_({ observedAt })] }), 'INVALID', /no valid time/);
+    refuses(() => capture({ identity: { ...identity, observedAt } }), 'INVALID', /no valid time/);
+    refuses(() => capture({ dependencies: [{ ...dependency, observedAt }] }), 'INVALID', /no valid time/);
+  }
+  refuses(() => capture({ dependencies: [{ ...dependency, target: `ref_${'0'.repeat(40)}` }] }), 'DENIED');
+  refuses(() => capture({ identity: { ...identity, report: { ...identity.report, view: 'profile' } } }), 'INVALID');
+  refuses(() => capture({ identity: { ...identity, report: { ...identity.report, aliases: [{ alias: 'other', kind: 'project' }] } } }), 'INVALID');
+  refuses(() => capture({ identity: { ...identity, report: { ...identity.report, verifiedGrants: [{ slot: 'read', permissionGroup: 'DNS Read', scopeAlias: 'elsewhere', expiresAt: '2026-01-11T00:00:00.000Z' }] } } }), 'DENIED');
+  assert.match(capture(all), /^ref_/);
+});
+
+test('the oldest reading dates the posture', async () => {
+  const s = setup();
+  const early = await s.readings();
+  s.w.ports.clock.advance(MIN);
+  const r = await s.assess(s.posture.capture({ ...await s.readings(), dependencies: early.dependencies! }));
+  assert.equal(r.observedAt, '2026-01-01T00:00:00.000Z');
+});
+
+test('a Worker that was read without its configuration shows nothing missing, and no drift', async () => {
+  const s = setup(worldOf({ '/baseline/bindings': ['@api-worker'] }));
+  const input = await s.readings();
+  const worker = input.workers![0]!, data = worker.data as unknown as { bindings: { state: string }[] };
+  const undeclared = { ...worker, data: { ...worker.data as object, cronState: 'undeclared', bindings: data.bindings.map((b) => ({ ...b, state: 'undeclared' })) } } as unknown as Result;
+  assert.deepEqual(linesOf(dataOf(await s.assess(s.posture.capture({ ...input, workers: [undeclared] }))), s.names), ['', '|DB', '|ASSETS', '|STAGE'].map((x) => `missing-evidence|not-rated|binding-drift|api-worker${x}`).sort());
+  // One declared binding shows that there was a configuration.
+  const mixed = { ...undeclared, data: { ...undeclared.data as object, cronState: 'unknown', bindings: data.bindings.map((b, i) => ({ ...b, state: i ? 'undeclared' : 'matched' })) } } as unknown as Result;
+  assert.deepEqual(linesOf(dataOf(await s.assess(s.posture.capture({ ...input, workers: [mixed] }))), s.names), ['ASSETS', 'STAGE'].map((x) => `deviation|medium|binding-drift|api-worker|${x}`));
+});
+
+test('a binding whose place cannot be seen is unknown, and a deviation next to it stays', async () => {
+  for (const [state, want] of [['matched', 'missing-evidence|not-rated'], ['drifted', 'deviation|high']]) {
+    const s = setup(worldOf({ '/worker/bindings/0/state': state!, '/worker/bindings/0/targetState': 'unknown' }));
+    assert.deepEqual(linesOf(dataOf(await s.assess()), s.names), [`${want}|binding-drift|api-worker|DB`]);
+  }
+});
+
+test('a verified grant that has run out since then is not known any more', async () => {
+  const s = setup();
+  const input = await s.readings();
+  const report = input.identity!.report;
+  const short = { ...report, verifiedGrants: report.verifiedGrants.map((g, i) => (i ? g : { ...g, expiresAt: '2026-01-01T00:00:00.000Z' })) };
+  assert.deepEqual(linesOf(dataOf(await s.assess(s.posture.capture({ ...input, identity: { ...input.identity!, report: short } }))), s.names), ['missing-evidence|not-rated|grant-excess|main|read DNS Read']);
+});
+
+test('the real identity.inspect report (#75) can be captured and checked', async () => {
+  const alpha = await new SyntheticTenant('alpha').healthy();
+  const report = inspectIdentity(alpha.authority, alpha.session({ entitlements: ['sensitive-read'] }), { view: 'permissions' }, () => true);
+  const scope = scopeOf({ project: alpha.profile.project, environment: 'development', zones: [{ alias: 'site', zoneId: ZONE, account: 'main', grants: [] }], allowedOps: FINDINGS_FRAGMENT.operations.map(operationId) });
+  const w = world(scope);
+  const { session } = createInventory({ ...w.ports, catalog: compileCatalog([INVENTORY_FRAGMENT, FINDINGS_FRAGMENT], { ungated: true }), readers: READERS, declaration: null, refKey: REF_KEY, random: counter() });
+  const refTo = (kind: string): string => session.refOf([...session.graph(scope).nodes.values()].find((n) => n.kind === kind)!.key);
+  const slots = [...report.verifiedGrants, ...report.unknownGrants];
+  assert.ok(report.verifiedGrants.length > 3);
+  const approve = report.verifiedGrants.slice(1).map((g) => ({ slot: g.slot, group: g.permissionGroup, scopeRef: refTo(g.scopeAlias === 'site' ? 'zone' : 'account') }));
+  const baseline = { schema: 'sceno.cloudflare.posture-baseline/v1', ref: session.refOf('b'), revision: 'b-1', project: scope.project, environment: 'development', reviewedIn: REVIEW, maxAgeMinutes: 60, tls: [], dns: [], dnsZones: [], waf: [], access: [], api: [], apiZones: [], bindings: [], advisories: [], grants: approve };
+  const p = createPosture({ session, controls: new Snapshots(w.ports.clock), baselines: () => baseline });
+  const r = await p.call('posture.assess', { v: 1, requestId: REQUEST_ID, target: session.projectRef(), baselineRef: baseline.ref, snapshotRef: p.capture({ identity: { report, observedAt: new Date(w.ports.clock.now()).toISOString() } }) });
+  const { findings } = dataOf(r);
+  assert.deepEqual(findings.filter((f) => f.classification === 'deviation').map((f) => f.subject), [`${report.verifiedGrants[0]!.slot} ${report.verifiedGrants[0]!.permissionGroup}`]);
+  assert.equal(findings.length - 1, new Set(report.unknownGrants.map((g) => `${g.slot} ${g.permissionGroup}`)).size, String(slots.length));
+});
+
+test('with more findings than fit, the worst are shown, the counts stay whole, and the answer says so', async () => {
+  const many = Array.from({ length: 600 }, (_, i): Check => ({ rule: 'tls-mode', target: '', subject: `s-${i}`, outcome: 'deviation', conditions: ['x'], reasons: [], severity: i === 599 ? 'critical' : 'low', coverage: 'complete', evidence: [], observedAt: '2026-01-01T00:00:00.000Z' }));
+  const s = setup();
+  const rules: readonly Rule[] = [{ ...RULES[0]!, judge: (p: Posture) => ({ checks: many.map((c) => ({ ...c, target: p.projectRef })), extents: [], notes: [] }) }];
+  const p = createPosture({ session: s.inventory.session, controls: s.controls.snapshots, baselines: (ref) => s.documents.get(ref) ?? null, rules });
+  const ask = async () => p.call('posture.assess', { v: 1, requestId: REQUEST_ID, target: s.ref('project'), snapshotRef: p.capture(await s.readings()), baselineRef: s.store(s.baseline()) });
+  const r = await ask();
+  assert.deepEqual([dataOf(r).findings.length, dataOf(r).findings[0]!.severity, dataOf(r).summary[0]!.deviations, r.warnings], [500, 'critical', 600, ['truncated']]);
+});
+
+test('the same gap keeps its ref, and two gaps have two', async () => {
+  const s = setup(worldOf({ ...FLEX, '/provider/dns/www/proxied': false }));
+  const first = dataOf(await s.assess()).findings.map((f) => f.ref);
+  s.w.ports.clock.advance(MIN);
+  s.become(worldOf({ ...FULL, '/provider/dns/www/proxied': false } as Case['change']) as World);
+  assert.deepEqual(dataOf(await s.assess()).findings.map((f) => f.ref).sort(), [...first].sort());
+  assert.equal(new Set(first).size, 2);
+});

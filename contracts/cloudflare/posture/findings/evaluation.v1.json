@@ -1,0 +1,28 @@
+[
+ {
+  "labels": "author",
+  "rules": [
+   "ref_rule-tls-mode-v1",
+   "ref_rule-tls-minimum-v1",
+   "ref_rule-dns-exposure-v1",
+   "ref_rule-waf-phase-v1",
+   "ref_rule-access-coverage-v1",
+   "ref_rule-api-inventory-v1",
+   "ref_rule-grant-excess-v1",
+   "ref_rule-binding-drift-v1",
+   "ref_rule-dependency-advisory-v1"
+  ],
+  "by": "the author of the rules, before the first run. Not independent.",
+  "cases": 145,
+  "cleanCases": 43,
+  "truePositives": 80,
+  "falsePositives": 0,
+  "falseNegatives": 0,
+  "recall": 1,
+  "criticalExpected": 26,
+  "criticalFound": 26,
+  "cleanCasesWithADeviation": 0,
+  "falsePositiveRate": 0,
+  "differing": []
+ }
+]
