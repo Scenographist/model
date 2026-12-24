@@ -26,9 +26,9 @@ queued → reserved → sent → verifying → done | failed | unknown
 
 ## Handles
 
-A handle belongs to a project, an environment and an agent. It survives a new credential of the same agent, but a job that waits under an old credential is not sent under a new one. Every read needs a live session and a fresh policy decision on the target of the job. A handle of someone else, an unknown one, an expired one and a revoked one get the same answer. The `target` of the call is the job itself, as in the catalogue of #73, or the resource that the job changes. After a reconnect the same agent continues with its job handle, and the job uses the new session at dispatch. Where approvals or plans belong to one session, as in #83, policy refuses such a dispatch and nothing is sent. The policy revision stays the one of the submission.
+A handle belongs to a project, an environment and an agent. It survives a new credential of the same agent, but a job that waits under an old credential is not sent under a new one. Cancelling needs the right to make the change itself, because it carries the same risk. It needs no new approval. Every read needs a live session and a fresh policy decision on the target of the job. A handle of someone else, an unknown one, an expired one and a revoked one get the same answer. The `target` of the call is the job itself, as in the catalogue of #73, or the resource that the job changes. After a reconnect the same agent continues with its job handle, and the job uses the new session at dispatch. Where approvals or plans belong to one session, as in #83, policy refuses such a dispatch and nothing is sent. The policy revision stays the one of the submission.
 
-Sending the same `requestId` with the same input returns the same job. When that job ended before a restart or was forgotten, the answer is `STALE` with `already-submitted`, and nothing is sent. This also happens when the ledger stored the job but its answer was lost. Other input under that id is refused.
+Sending the same `requestId` with the same input returns the same job. When that job ended before a restart or was forgotten, the answer is `STALE` with `already-submitted`, and nothing is sent. This also happens when the ledger stored the job too late for its answer. Such a job is cancelled, and its plan can be used under a new `requestId`. Other input under that id is refused.
 
 A plan is carried out once, whatever the request id. Only a job that sent nothing gives its plan back.
 
@@ -41,9 +41,9 @@ The worker needs a valid lease, a live session, an unchanged policy revision, a 
 - A lease has a number that only rises, and is good for one worker. A replaced worker can neither send nor report.
 - A lease that ends before sending puts the job back in the queue, at most three times.
 - A lease that ends after sending is taken over for reading only.
-- After a restart, jobs without a stored intent end. Jobs with one are only looked up, even if the request may never have left.
+- After a restart, jobs without a stored intent end. Jobs with one are only looked up, even if the request may never have left. So is a job that the audit ledger knows as sent although the queue does not, because the queue can be an older copy.
 - A change that is not seen within the time limit is `unknown`, not `failed`, because it can show up late. Only proof from the audit ledger that it did not and cannot happen makes it `failed`. An operator can look again with `reconcileUnknown`.
-- An outcome is shown, and its target is free, only when the receipt is stored. If that fails, the outcome is `unknown`, whatever was seen.
+- An outcome is shown, and its target is free, only when the receipt is stored. If that fails, the outcome is `unknown`, whatever was seen. A receipt that comes late still counts.
 - Policy, audit and ledger get 5 seconds for each call. A store that hangs ends the step, not the worker.
 
 The limits are in `contracts/cloudflare/mcp/jobs/states.json`. A full queue answers `THROTTLED` with `retryAfterMs`. Limits for each agent keep one agent from filling the queue or the memory. An agent keeps its 32 latest settled jobs, for one hour. `retryAfterMs` looks only at the agent's own jobs.
@@ -89,7 +89,7 @@ Before anyone switches it on, these are needed:
 | Port | Owner | Now |
 | --- | --- | --- |
 | `LedgerPort`: `reserve`, `start`, `settle`, `open` | #84 | Fixture. #84 was not published when this was written |
-| `EffectAdapter`: `send`, `readback` | #82, #96, #97 | Fixture |
+| `EffectAdapter`: `send`, `readback`, `started` | #82, #96, #97 | Fixture |
 | `PolicyPort`, `AuditPort` | #83, #84 | Fixtures of #94 |
 
 ## Limits

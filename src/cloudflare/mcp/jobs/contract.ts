@@ -31,6 +31,8 @@ export interface JobRecord {
   readonly environment: string;
   /** Digest of owner, operation and request id. Two equal keys are one job. */
   readonly key: string;
+  /** Digest of the request id alone, by which the audit ledger finds an earlier write for the same request. */
+  readonly requestDigest: string;
   readonly action: Action;
   /** What the target handle stands for. A handle can end with its session, this does not. */
   readonly resource: string;
@@ -54,7 +56,7 @@ export interface LedgerPort {
   reserve(record: JobRecord): Reserved | Promise<Reserved>;
   /** The intent. Nothing is sent before this returns. A second start of one job throws. */
   start(jobRef: string, dispatchAuditId: string): void | Promise<void>;
-  /** Returns the reference of the receipt. An unknown outcome can be settled again later. */
+  /** Returns the reference of the receipt. An unknown outcome can be settled again later. The same end twice gives the same receipt, because the first answer can get lost. */
   settle(jobRef: string, state: 'done' | 'failed' | 'unknown' | 'cancelled-before-send', reason: string): string | Promise<string>;
   /** Everything not settled, and everything settled as unknown. */
   open(): readonly OpenRecord[];
@@ -75,6 +77,11 @@ export interface EffectAdapter {
   send(envelope: Envelope, context: SendContext): Promise<'accepted' | 'rejected' | 'not-sent'>;
   /** Reads the target. `absent` is not proof: a change can show up late. `never` is: the audit ledger says it did not and cannot happen. */
   readback(record: OpenRecord, signal: AbortSignal): Promise<'applied' | 'absent' | 'never' | 'unclear'>;
+  /**
+   * Asked after a restart about a job that the queue has as not started. Returns the record
+   * of its change in the audit ledger, or null. The queue can be older than that ledger.
+   */
+  started?(record: JobRecord): string | null;
 }
 
 export interface JobLimits {

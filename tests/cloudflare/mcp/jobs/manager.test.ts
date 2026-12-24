@@ -526,3 +526,99 @@ test('only proof that nothing happened turns a lost answer into a failure', asyn
   assert.equal(w.provider.sends.length, 1);
   assert.equal((await submit(w, 3)).status, 'pending', 'the target is free again');
 });
+
+/** Makes one step of the ledger wait. The returned function lets it go on. */
+const slow = (w: JobWorld, step: 'reserve' | 'settle'): (() => void) => {
+  let go = (): void => {};
+  w.ledger.during = (s) => (s === step ? new Promise<void>((f) => { go = f; }) : undefined);
+  return () => { w.ledger.during = null; go(); };
+};
+
+test('a job that is stored too late gives its plan back', async () => {
+  const w = jobWorld(), go = slow(w, 'reserve');
+  assert.deepEqual((await after(w, submit(w))).warnings, ['ledger-unavailable']);
+  go();
+  await flush();
+  assert.deepEqual([...w.ledger.rows.values()].map((r) => [r.state, r.reason]), [['cancelled-before-send', 'not-accepted']]);
+  assert.equal((await submit(w)).warnings[0], 'already-submitted');
+  const again = w.toggle(2), input = { ...again.envelope.input, planRef: w.toggle(1).envelope.input['planRef'] };
+  assert.equal((await w.manager.submit({ ...again.envelope, input }, again.action, w.session, again.auditId)).status, 'pending');
+  assert.equal(await runOne(w), 'done');
+  assert.equal(w.provider.effects.length, 1);
+});
+
+test('a receipt that comes late is still taken', async () => {
+  for (const [script, end, ok] of [['accepted', 'unknown', 'done'], ['rejected', 'unknown', 'failed'], ['never', 'unknown', 'unknown']] as const) {
+    const w = jobWorld({ verifyMs: 0 }), r = await submit(w), go = slow(w, 'settle');
+    w.provider.script = script;
+    const work = w.manager.work((await w.manager.lease())!);
+    await flush();
+    assert.equal(await after(w, work), end);
+    go();
+    await flush();
+    const seen = await get(w, ref(r));
+    assert.deepEqual([state(seen), 'receiptRef' in (seen.data as object)], [ok, true], script);
+    if (ok !== 'unknown') assert.equal((await submit(w, 2)).status, 'pending', 'the target is free');
+  }
+});
+
+test('an outcome whose receipt got lost can be stored again', async () => {
+  const w = jobWorld(), r = await submit(w), settle = w.ledger.settle.bind(w.ledger);
+  // It is stored, but nobody hears of it.
+  w.ledger.settle = async (...a) => { await settle(...a); throw new Error('connection reset'); };
+  assert.equal(await runOne(w), 'unknown');
+  w.ledger.settle = settle;
+  assert.equal(await drive(w, w.manager.work(w.manager.reconcileUnknown(ref(r))!)), 'done');
+});
+
+test('a job that the audit ledger knows as sent is looked up, whatever the queue says', async () => {
+  for (const fail of [null, 'start'] as const) {
+    const w = jobWorld(), r = await submit(w);
+    assert.equal(await runOne(w), 'done');
+    // The queue comes back from an older copy.
+    Object.assign(w.ledger.rows.get(ref(r))!, { started: null, state: 'open' });
+    w.provider.started = (x) => (x.jobRef === ref(r) ? 'ref_the-write-0000000000' : null);
+    w.ledger.fail = fail;
+    w.restart();
+    const l = await w.manager.lease();
+    assert.equal(l?.mode, 'reconcile');
+    assert.equal(await drive(w, w.manager.work(l!)), fail ? 'unknown' : 'done');
+    w.ledger.fail = null;
+    assert.deepEqual([w.provider.effects.length, w.ledger.rows.get(ref(r))!.started], [1, fail ? null : 'ref_the-write-0000000000']);
+    if (fail) assert.equal(await drive(w, w.manager.work(w.manager.reconcileUnknown(ref(r))!)), 'done');
+  }
+});
+
+test('who may no longer make a change may not stop it either', async () => {
+  const w = jobWorld(), r = await submit(w);
+  w.policy.hidden.add('preview.toggle/default');
+  assert.equal((await w.manager.cancel(ref(r), TARGETS.stageApi, w.session, requestId(3), TARGETS.plan)).status, 'denied');
+  assert.equal(state(await get(w, ref(r))), 'queued');
+  assert.equal(await runOne(w), 'cancelled-before-send', 'and it is not sent');
+  assert.equal(w.provider.sends.length, 0);
+});
+
+test('a job handle is known to its own agent only', async () => {
+  const w = jobWorld(), r = await submit(w), other = jobSession('fixture-gallery', w.clock);
+  w.live.add(other);
+  assert.deepEqual([w.manager.knows(w.session, ref(r)), w.manager.knows(other, ref(r)), w.manager.knows(w.session, 'ref_0000000000000000')], [true, false, false]);
+});
+
+test('a late answer of the ledger touches no other job and no other worker', async () => {
+  const w = jobWorld(), r = await submit(w), reserve = w.ledger.reserve.bind(w.ledger), again = w.toggle(2, TARGETS.stage), input = { ...again.envelope.input, planRef: w.toggle(1).envelope.input['planRef'] };
+  let go = (): void => {};
+  w.ledger.reserve = (x) => new Promise((f) => { go = () => { f(reserve(x)); }; });
+  assert.deepEqual((await after(w, w.manager.submit({ ...again.envelope, input }, again.action, w.session, again.auditId))).warnings, ['ledger-unavailable']);
+  go();
+  await flush();
+  assert.equal(w.ledger.rows.get(ref(r))!.state, 'open', 'the job that has the plan keeps it');
+  // An operator looks again while the first receipt is still on its way.
+  const settled = slow(w, 'settle'), work = w.manager.work((await w.manager.lease())!);
+  await flush();
+  assert.equal(await after(w, work), 'unknown');
+  const l = w.manager.reconcileUnknown(ref(r))!;
+  settled();
+  await flush();
+  assert.equal(state(await get(w, ref(r))), 'verifying');
+  assert.equal(await drive(w, w.manager.work(l)), 'done');
+});
