@@ -1,0 +1,825 @@
+{
+  "digest": "08f3a8d5ecc03f7e15e9dbf2e641f7b4ecdb2d2dfb739e6f89c9ffcd31b8572f",
+  "fragments": [
+    {
+      "domain": "change-seed",
+      "issue": 73,
+      "operations": [
+        "change.plan/deploy",
+        "change.plan/rollback"
+      ],
+      "seed": true
+    },
+    {
+      "domain": "inventory-seed",
+      "issue": 73,
+      "operations": [
+        "inventory.list/worker",
+        "inventory.list/zone"
+      ],
+      "seed": true
+    },
+    {
+      "domain": "worker-seed",
+      "issue": 73,
+      "operations": [
+        "worker.inspect/settings",
+        "worker.inspect/versions"
+      ],
+      "seed": true
+    }
+  ],
+  "operations": [
+    {
+      "approval": {
+        "development": "none",
+        "preview": "none",
+        "production": "none"
+      },
+      "audit": [
+        "actor",
+        "approvalRef",
+        "costBasis",
+        "decision",
+        "durationMs",
+        "environment",
+        "inputDigest",
+        "operation",
+        "policyRevision",
+        "project",
+        "providerRequestId",
+        "resultDigest",
+        "retryCount",
+        "rollbackRef",
+        "targetAlias",
+        "timestamps"
+      ],
+      "budget": {
+        "calls": 0,
+        "deadlineMs": 5000,
+        "rateClass": "local-plan",
+        "responseBytes": 0
+      },
+      "description": "Plan a deployment of one Worker. It changes nothing.",
+      "discriminator": "action",
+      "effect": "none",
+      "errors": [
+        "DENIED",
+        "INVALID",
+        "STALE"
+      ],
+      "examplesSha256": "50a0abc6f2c59ed5d00d9ad21f03ae3e8c8c153e4e9f763480a8c8f3eda780e8",
+      "exposure": "tool",
+      "feature": {
+        "reason": null,
+        "state": "offline"
+      },
+      "idempotency": "local-digest",
+      "impacts": [],
+      "inputSchemaSha256": "f25baeba5d4334e00adbe5e80172d4e1faed3dbdcec144ba13fb6acad92d0fe1",
+      "outputSchemaSha256": "b0e0dcfff39958f6ab4032554f6d126b8e086515cea92b40d245f145fee8184d",
+      "paging": null,
+      "permissions": {
+        "auth": "none",
+        "candidates": [],
+        "evidence": null
+      },
+      "projection": {
+        "collection": null,
+        "fields": [],
+        "supplied": [
+          "action",
+          "afterDigest",
+          "artifactDigest",
+          "beforeDigest",
+          "estimatedCost",
+          "expiry",
+          "policyRevision",
+          "preconditions",
+          "ref",
+          "risk",
+          "rollbackRef",
+          "scopeRef"
+        ]
+      },
+      "provider": {
+        "kind": "local"
+      },
+      "retries": {
+        "max": 0,
+        "on": []
+      },
+      "risk": {
+        "development": "L",
+        "preview": "L",
+        "production": "L"
+      },
+      "scope": {
+        "boundary": "project",
+        "targets": [
+          "worker"
+        ]
+      },
+      "source": {
+        "kind": "synthetic",
+        "readOn": "2026-12-24",
+        "sha256": "ca5de3775c813c4be19619ed64cf38f90673edf19ecfbe9189871902f40b7910",
+        "source": "Scenographist/model issue 62"
+      },
+      "tool": "change.plan",
+      "uses": [],
+      "v": 1,
+      "variant": "deploy",
+      "windowHours": null
+    },
+    {
+      "approval": {
+        "development": "none",
+        "preview": "none",
+        "production": "none"
+      },
+      "audit": [
+        "actor",
+        "approvalRef",
+        "costBasis",
+        "decision",
+        "durationMs",
+        "environment",
+        "inputDigest",
+        "operation",
+        "policyRevision",
+        "project",
+        "providerRequestId",
+        "resultDigest",
+        "retryCount",
+        "rollbackRef",
+        "targetAlias",
+        "timestamps"
+      ],
+      "budget": {
+        "calls": 0,
+        "deadlineMs": 5000,
+        "rateClass": "local-plan",
+        "responseBytes": 0
+      },
+      "description": "Plan the return of one Worker to an earlier version. It changes nothing.",
+      "discriminator": "action",
+      "effect": "none",
+      "errors": [
+        "DENIED",
+        "INVALID",
+        "STALE"
+      ],
+      "examplesSha256": "a91a536821849e9912140adfe447a17513092448e3c0ec4b20481f180a32548d",
+      "exposure": "tool",
+      "feature": {
+        "reason": null,
+        "state": "offline"
+      },
+      "idempotency": "local-digest",
+      "impacts": [],
+      "inputSchemaSha256": "efa8db69c7afe49d91d795798a7b1d650f4c36ee786015993587e29bf4ea2e2a",
+      "outputSchemaSha256": "b0e0dcfff39958f6ab4032554f6d126b8e086515cea92b40d245f145fee8184d",
+      "paging": null,
+      "permissions": {
+        "auth": "none",
+        "candidates": [],
+        "evidence": null
+      },
+      "projection": {
+        "collection": null,
+        "fields": [],
+        "supplied": [
+          "action",
+          "afterDigest",
+          "artifactDigest",
+          "beforeDigest",
+          "estimatedCost",
+          "expiry",
+          "policyRevision",
+          "preconditions",
+          "ref",
+          "risk",
+          "rollbackRef",
+          "scopeRef"
+        ]
+      },
+      "provider": {
+        "kind": "local"
+      },
+      "retries": {
+        "max": 0,
+        "on": []
+      },
+      "risk": {
+        "development": "L",
+        "preview": "L",
+        "production": "L"
+      },
+      "scope": {
+        "boundary": "project",
+        "targets": [
+          "worker"
+        ]
+      },
+      "source": {
+        "kind": "synthetic",
+        "readOn": "2026-12-24",
+        "sha256": "ca5de3775c813c4be19619ed64cf38f90673edf19ecfbe9189871902f40b7910",
+        "source": "Scenographist/model issue 62"
+      },
+      "tool": "change.plan",
+      "uses": [],
+      "v": 1,
+      "variant": "rollback",
+      "windowHours": null
+    },
+    {
+      "approval": {
+        "development": "none",
+        "preview": "none",
+        "production": "none"
+      },
+      "audit": [
+        "actor",
+        "approvalRef",
+        "costBasis",
+        "decision",
+        "durationMs",
+        "environment",
+        "inputDigest",
+        "operation",
+        "policyRevision",
+        "project",
+        "providerRequestId",
+        "resultDigest",
+        "retryCount",
+        "rollbackRef",
+        "targetAlias",
+        "timestamps"
+      ],
+      "budget": {
+        "calls": 3,
+        "deadlineMs": 15000,
+        "rateClass": "workers-read",
+        "responseBytes": 1048576
+      },
+      "description": "List the Workers that this project may see.",
+      "discriminator": "kind",
+      "effect": "read",
+      "errors": [
+        "DENIED",
+        "INVALID",
+        "PARTIAL",
+        "PROVIDER",
+        "STALE",
+        "THROTTLED",
+        "TIMEOUT",
+        "UNAVAILABLE"
+      ],
+      "examplesSha256": "e91216948b82af5c981d61642c066496b719e5dcd6d9dd76d3240d9ef941e61f",
+      "exposure": "tool",
+      "feature": {
+        "reason": null,
+        "state": "offline"
+      },
+      "idempotency": "safe-read",
+      "impacts": [],
+      "inputSchemaSha256": "242bf2f0600cc6bae076cde27bc06d060c2b82b01c6199aeb29af4cbd126cae1",
+      "outputSchemaSha256": "bf8ffdb3d8c2fb63b99aa99f56165d86427b00ec09fd7d6daab09247bdf88666",
+      "paging": {
+        "codec": "single",
+        "maxPages": 1,
+        "pageSize": 100,
+        "stableId": "/id"
+      },
+      "permissions": {
+        "auth": "account-token",
+        "candidates": [
+          {
+            "group": "Workers Scripts Read",
+            "scope": "account"
+          }
+        ],
+        "evidence": {
+          "kind": "synthetic",
+          "readOn": "2026-12-24",
+          "sha256": "e9623cccfe15381a586a10d953f058125b951a8d6f69a93486e74a1f106031f3",
+          "source": "Scenographist/model issue 86"
+        }
+      },
+      "projection": {
+        "collection": "",
+        "fields": [
+          {
+            "from": "/id",
+            "to": "ref",
+            "transform": "ref"
+          },
+          {
+            "from": "/etag",
+            "to": "revision",
+            "transform": "digest"
+          }
+        ],
+        "supplied": [
+          "environment",
+          "kind",
+          "observedAt",
+          "relations",
+          "source",
+          "nameAlias"
+        ]
+      },
+      "provider": {
+        "kind": "rest",
+        "method": "GET",
+        "params": {
+          "account_id": "account.id"
+        },
+        "path": "/accounts/{account_id}/workers/scripts",
+        "query": {}
+      },
+      "retries": {
+        "max": 2,
+        "on": [
+          "THROTTLED",
+          "TIMEOUT",
+          "UNAVAILABLE"
+        ]
+      },
+      "risk": {
+        "development": "R",
+        "preview": "R",
+        "production": "R"
+      },
+      "scope": {
+        "boundary": "account",
+        "targets": [
+          "account",
+          "project"
+        ]
+      },
+      "source": {
+        "kind": "provider",
+        "readOn": "2026-12-24",
+        "sha256": "16f2ab36827c79aaaba761f6388dc46d81ae12ee9da231f492537824428525f5",
+        "source": "npm cloudflare@5.2.0 src/resources/workers/scripts/scripts.ts"
+      },
+      "tool": "inventory.list",
+      "uses": [],
+      "v": 1,
+      "variant": "worker",
+      "windowHours": null
+    },
+    {
+      "approval": {
+        "development": "none",
+        "preview": "none",
+        "production": "none"
+      },
+      "audit": [
+        "actor",
+        "approvalRef",
+        "costBasis",
+        "decision",
+        "durationMs",
+        "environment",
+        "inputDigest",
+        "operation",
+        "policyRevision",
+        "project",
+        "providerRequestId",
+        "resultDigest",
+        "retryCount",
+        "rollbackRef",
+        "targetAlias",
+        "timestamps"
+      ],
+      "budget": {
+        "calls": 30,
+        "deadlineMs": 15000,
+        "rateClass": "zones-read",
+        "responseBytes": 1048576
+      },
+      "description": "List the zones that this project may see.",
+      "discriminator": "kind",
+      "effect": "read",
+      "errors": [
+        "DENIED",
+        "INVALID",
+        "PARTIAL",
+        "PROVIDER",
+        "STALE",
+        "THROTTLED",
+        "TIMEOUT",
+        "UNAVAILABLE"
+      ],
+      "examplesSha256": "19f52949da209f788f6edd0d270f3e896d4d6a4f4cca45857a3780e08f9a2659",
+      "exposure": "tool",
+      "feature": {
+        "reason": null,
+        "state": "offline"
+      },
+      "idempotency": "safe-read",
+      "impacts": [],
+      "inputSchemaSha256": "6e1fd585d43692b92146d79e9862b142e6f0dc131d98450403325755b838b9f0",
+      "outputSchemaSha256": "bf8ffdb3d8c2fb63b99aa99f56165d86427b00ec09fd7d6daab09247bdf88666",
+      "paging": {
+        "codec": "page",
+        "maxPages": 10,
+        "pageSize": 50,
+        "stableId": "/id"
+      },
+      "permissions": {
+        "auth": "account-token",
+        "candidates": [
+          {
+            "group": "Zone Read",
+            "scope": "zone"
+          }
+        ],
+        "evidence": {
+          "kind": "synthetic",
+          "readOn": "2026-12-24",
+          "sha256": "329a618f17cb462415696483b4aa9a9377893f4aa826f462fdbf835afac4ab5d",
+          "source": "Scenographist/model issue 85"
+        }
+      },
+      "projection": {
+        "collection": "",
+        "fields": [
+          {
+            "from": "/id",
+            "to": "ref",
+            "transform": "ref"
+          },
+          {
+            "from": "/name",
+            "to": "nameAlias",
+            "transform": "alias"
+          },
+          {
+            "from": "/modified_on",
+            "to": "revision",
+            "transform": "digest"
+          }
+        ],
+        "supplied": [
+          "environment",
+          "kind",
+          "observedAt",
+          "relations",
+          "source"
+        ]
+      },
+      "provider": {
+        "kind": "rest",
+        "method": "GET",
+        "params": {},
+        "path": "/zones",
+        "query": {
+          "account.id": {
+            "from": "account.id"
+          }
+        }
+      },
+      "retries": {
+        "max": 2,
+        "on": [
+          "THROTTLED",
+          "TIMEOUT",
+          "UNAVAILABLE"
+        ]
+      },
+      "risk": {
+        "development": "R",
+        "preview": "R",
+        "production": "R"
+      },
+      "scope": {
+        "boundary": "account",
+        "targets": [
+          "account",
+          "project"
+        ]
+      },
+      "source": {
+        "kind": "provider",
+        "readOn": "2026-12-24",
+        "sha256": "16f2ab36827c79aaaba761f6388dc46d81ae12ee9da231f492537824428525f5",
+        "source": "npm cloudflare@5.2.0 src/resources/zones/zones.ts"
+      },
+      "tool": "inventory.list",
+      "uses": [],
+      "v": 1,
+      "variant": "zone",
+      "windowHours": null
+    },
+    {
+      "approval": {
+        "development": "none",
+        "preview": "none",
+        "production": "none"
+      },
+      "audit": [
+        "actor",
+        "approvalRef",
+        "costBasis",
+        "decision",
+        "durationMs",
+        "environment",
+        "inputDigest",
+        "operation",
+        "policyRevision",
+        "project",
+        "providerRequestId",
+        "resultDigest",
+        "retryCount",
+        "rollbackRef",
+        "targetAlias",
+        "timestamps"
+      ],
+      "budget": {
+        "calls": 3,
+        "deadlineMs": 10000,
+        "rateClass": "workers-read",
+        "responseBytes": 262144
+      },
+      "description": "Show the settings of one Worker, with its bindings as references.",
+      "discriminator": "view",
+      "effect": "read",
+      "errors": [
+        "DENIED",
+        "INVALID",
+        "PARTIAL",
+        "PROVIDER",
+        "STALE",
+        "THROTTLED",
+        "TIMEOUT",
+        "UNAVAILABLE"
+      ],
+      "examplesSha256": "0c8810b18c319aeb47fc4d14f68060dd929c03e3f34559cb02378b02f0bf6ed1",
+      "exposure": "tool",
+      "feature": {
+        "reason": null,
+        "state": "offline"
+      },
+      "idempotency": "safe-read",
+      "impacts": [],
+      "inputSchemaSha256": "4f4873220349da70e73deb1ea59ac13abe74e3212ae640f5aff80111596a53c0",
+      "outputSchemaSha256": "7f49a1edf42361d050cae813d6bb2a7c0ff0d3f1feea591eddaab3b2e37676db",
+      "paging": null,
+      "permissions": {
+        "auth": "account-token",
+        "candidates": [
+          {
+            "group": "Workers Scripts Read",
+            "scope": "account"
+          }
+        ],
+        "evidence": {
+          "kind": "synthetic",
+          "readOn": "2026-12-24",
+          "sha256": "e9623cccfe15381a586a10d953f058125b951a8d6f69a93486e74a1f106031f3",
+          "source": "Scenographist/model issue 86"
+        }
+      },
+      "projection": {
+        "collection": null,
+        "fields": [
+          {
+            "from": "/bindings",
+            "to": "relations",
+            "transform": "ref"
+          },
+          {
+            "from": "/compatibility_date",
+            "to": "compatibilityDate",
+            "transform": "copy"
+          }
+        ],
+        "supplied": [
+          "environment",
+          "kind",
+          "nameAlias",
+          "observedAt",
+          "ref",
+          "source"
+        ]
+      },
+      "provider": {
+        "kind": "rest",
+        "method": "GET",
+        "params": {
+          "account_id": "account.id",
+          "script_name": "target.name"
+        },
+        "path": "/accounts/{account_id}/workers/scripts/{script_name}/settings",
+        "query": {}
+      },
+      "retries": {
+        "max": 2,
+        "on": [
+          "THROTTLED",
+          "TIMEOUT",
+          "UNAVAILABLE"
+        ]
+      },
+      "risk": {
+        "development": "R",
+        "preview": "R",
+        "production": "R"
+      },
+      "scope": {
+        "boundary": "account",
+        "targets": [
+          "worker"
+        ]
+      },
+      "source": {
+        "kind": "provider",
+        "readOn": "2026-12-24",
+        "sha256": "16f2ab36827c79aaaba761f6388dc46d81ae12ee9da231f492537824428525f5",
+        "source": "npm cloudflare@5.2.0 src/resources/workers/scripts/script-and-version-settings.ts"
+      },
+      "tool": "worker.inspect",
+      "uses": [],
+      "v": 1,
+      "variant": "settings",
+      "windowHours": null
+    },
+    {
+      "approval": {
+        "development": "none",
+        "preview": "none",
+        "production": "none"
+      },
+      "audit": [
+        "actor",
+        "approvalRef",
+        "costBasis",
+        "decision",
+        "durationMs",
+        "environment",
+        "inputDigest",
+        "operation",
+        "policyRevision",
+        "project",
+        "providerRequestId",
+        "resultDigest",
+        "retryCount",
+        "rollbackRef",
+        "targetAlias",
+        "timestamps"
+      ],
+      "budget": {
+        "calls": 30,
+        "deadlineMs": 15000,
+        "rateClass": "workers-read",
+        "responseBytes": 1048576
+      },
+      "description": "List the uploaded versions of one Worker.",
+      "discriminator": "view",
+      "effect": "read",
+      "errors": [
+        "DENIED",
+        "INVALID",
+        "PARTIAL",
+        "PROVIDER",
+        "STALE",
+        "THROTTLED",
+        "TIMEOUT",
+        "UNAVAILABLE"
+      ],
+      "examplesSha256": "7c878aa2493485daef99e354f44b81a702b748ca3cd59dbcb20c77dad70b254e",
+      "exposure": "tool",
+      "feature": {
+        "reason": null,
+        "state": "offline"
+      },
+      "idempotency": "safe-read",
+      "impacts": [],
+      "inputSchemaSha256": "10a6478e37abae63e209c11b2e662a56936e4e8e3a4dac72aae0e2c3ba06dda7",
+      "outputSchemaSha256": "bf8ffdb3d8c2fb63b99aa99f56165d86427b00ec09fd7d6daab09247bdf88666",
+      "paging": {
+        "codec": "page",
+        "maxPages": 10,
+        "pageSize": 100,
+        "stableId": "/id"
+      },
+      "permissions": {
+        "auth": "account-token",
+        "candidates": [
+          {
+            "group": "Workers Scripts Read",
+            "scope": "account"
+          }
+        ],
+        "evidence": {
+          "kind": "synthetic",
+          "readOn": "2026-12-24",
+          "sha256": "e9623cccfe15381a586a10d953f058125b951a8d6f69a93486e74a1f106031f3",
+          "source": "Scenographist/model issue 86"
+        }
+      },
+      "projection": {
+        "collection": "/items",
+        "fields": [
+          {
+            "from": "/id",
+            "to": "ref",
+            "transform": "ref"
+          },
+          {
+            "from": "/number",
+            "to": "revision",
+            "transform": "digest"
+          }
+        ],
+        "supplied": [
+          "environment",
+          "kind",
+          "nameAlias",
+          "observedAt",
+          "relations",
+          "source"
+        ]
+      },
+      "provider": {
+        "kind": "rest",
+        "method": "GET",
+        "params": {
+          "account_id": "account.id",
+          "script_name": "target.name"
+        },
+        "path": "/accounts/{account_id}/workers/scripts/{script_name}/versions",
+        "query": {}
+      },
+      "retries": {
+        "max": 2,
+        "on": [
+          "THROTTLED",
+          "TIMEOUT",
+          "UNAVAILABLE"
+        ]
+      },
+      "risk": {
+        "development": "R",
+        "preview": "R",
+        "production": "R"
+      },
+      "scope": {
+        "boundary": "account",
+        "targets": [
+          "worker"
+        ]
+      },
+      "source": {
+        "kind": "provider",
+        "readOn": "2026-12-24",
+        "sha256": "16f2ab36827c79aaaba761f6388dc46d81ae12ee9da231f492537824428525f5",
+        "source": "npm cloudflare@5.2.0 src/resources/workers/scripts/versions.ts"
+      },
+      "tool": "worker.inspect",
+      "uses": [],
+      "v": 1,
+      "variant": "versions",
+      "windowHours": null
+    }
+  ],
+  "schema": "sceno.model.cloudflare.catalog/v1",
+  "tools": [
+    {
+      "description": "deploy: Plan a deployment of one Worker. It changes nothing. rollback: Plan the return of one Worker to an earlier version. It changes nothing.",
+      "inputSchemaSha256": "17e41d4c502c0ba6db262ad02fea264803c3697d0fa09cf43ff72a7a0a625e0a",
+      "name": "change.plan",
+      "outputSchemaSha256": "c6137605236141db3eb63e0245a725df2febe9dc34f6af59adb09c8a4d81c07a",
+      "variants": [
+        "deploy",
+        "rollback"
+      ]
+    },
+    {
+      "description": "worker: List the Workers that this project may see. zone: List the zones that this project may see.",
+      "inputSchemaSha256": "590ecb28aac376689a15acfef8d00209d7b8effc277bc70a291415a0555180c9",
+      "name": "inventory.list",
+      "outputSchemaSha256": "0fb39ef6b85082e7edab95aa9e53f6470149eb1d69d5dd0f89d5aea77ea8e540",
+      "variants": [
+        "worker",
+        "zone"
+      ]
+    },
+    {
+      "description": "settings: Show the settings of one Worker, with its bindings as references. versions: List the uploaded versions of one Worker.",
+      "inputSchemaSha256": "9eaeaf9a8df142df7b728b7144e2f73466e3c9f681edd7ace21bdf711df24726",
+      "name": "worker.inspect",
+      "outputSchemaSha256": "1643f3c0be0084c3f597e9298bc39a47d1cd0110f071c6a0929e2fcd92b4c729",
+      "variants": [
+        "settings",
+        "versions"
+      ]
+    }
+  ],
+  "unavailable": []
+}

@@ -1,0 +1,124 @@
+[
+  {
+    "name": "success",
+    "operation": "worker.inspect/settings",
+    "request": {
+      "requestId": "00000000-0000-4000-8000-000000000001",
+      "target": "ref_example-worker000000",
+      "v": 1,
+      "view": "settings"
+    },
+    "result": {
+      "auditId": "ref_example-audit0000000",
+      "data": {
+        "compatibilityDate": "2026-01-01",
+        "environment": "development",
+        "kind": "worker",
+        "nameAlias": "stage-api",
+        "observedAt": "2026-01-01T00:00:00.000Z",
+        "ref": "ref_example-worker000000",
+        "relations": [
+          "ref_example-d10000000000",
+          "ref_example-queue0000000"
+        ],
+        "source": "fixture"
+      },
+      "evidenceRefs": [
+        "ref_example-evidence0000"
+      ],
+      "observedAt": "2026-01-01T00:00:00.000Z",
+      "requestId": "00000000-0000-4000-8000-000000000001",
+      "status": "ok",
+      "v": 1,
+      "warnings": []
+    }
+  },
+  {
+    "name": "refusal",
+    "operation": "worker.inspect/settings",
+    "request": {
+      "requestId": "00000000-0000-4000-8000-000000000001",
+      "target": "ref_example-worker000000",
+      "v": 1,
+      "view": "settings"
+    },
+    "result": {
+      "auditId": "ref_example-audit0000000",
+      "error": {
+        "code": "DENIED",
+        "retryable": false
+      },
+      "evidenceRefs": [],
+      "observedAt": "2026-01-01T00:00:00.000Z",
+      "requestId": "00000000-0000-4000-8000-000000000001",
+      "status": "denied",
+      "v": 1,
+      "warnings": []
+    }
+  },
+  {
+    "name": "success",
+    "operation": "worker.inspect/versions",
+    "request": {
+      "page": {
+        "limit": 10
+      },
+      "requestId": "00000000-0000-4000-8000-000000000001",
+      "target": "ref_example-worker000000",
+      "v": 1,
+      "view": "versions"
+    },
+    "result": {
+      "auditId": "ref_example-audit0000000",
+      "data": {
+        "items": [
+          {
+            "environment": "development",
+            "kind": "worker-version",
+            "nameAlias": "stage-api",
+            "observedAt": "2026-01-01T00:00:00.000Z",
+            "ref": "ref_example-version00000",
+            "relations": [
+              "ref_example-worker000000"
+            ],
+            "source": "fixture"
+          }
+        ]
+      },
+      "evidenceRefs": [
+        "ref_example-evidence0000"
+      ],
+      "observedAt": "2026-01-01T00:00:00.000Z",
+      "requestId": "00000000-0000-4000-8000-000000000001",
+      "status": "ok",
+      "v": 1,
+      "warnings": []
+    }
+  },
+  {
+    "name": "refusal",
+    "operation": "worker.inspect/versions",
+    "request": {
+      "page": {
+        "limit": 10
+      },
+      "requestId": "00000000-0000-4000-8000-000000000001",
+      "target": "ref_example-worker000000",
+      "v": 1,
+      "view": "versions"
+    },
+    "result": {
+      "auditId": "ref_example-audit0000000",
+      "error": {
+        "code": "DENIED",
+        "retryable": false
+      },
+      "evidenceRefs": [],
+      "observedAt": "2026-01-01T00:00:00.000Z",
+      "requestId": "00000000-0000-4000-8000-000000000001",
+      "status": "denied",
+      "v": 1,
+      "warnings": []
+    }
+  }
+]

@@ -1,0 +1,123 @@
+[
+  {
+    "name": "success",
+    "operation": "inventory.list/worker",
+    "request": {
+      "kind": "worker",
+      "requestId": "00000000-0000-4000-8000-000000000001",
+      "target": "ref_example-project00000",
+      "v": 1
+    },
+    "result": {
+      "auditId": "ref_example-audit0000000",
+      "data": {
+        "items": [
+          {
+            "environment": "development",
+            "kind": "worker",
+            "nameAlias": "stage-api",
+            "observedAt": "2026-01-01T00:00:00.000Z",
+            "ref": "ref_example-worker000000",
+            "relations": [],
+            "source": "fixture"
+          }
+        ]
+      },
+      "evidenceRefs": [
+        "ref_example-evidence0000"
+      ],
+      "observedAt": "2026-01-01T00:00:00.000Z",
+      "requestId": "00000000-0000-4000-8000-000000000001",
+      "status": "ok",
+      "v": 1,
+      "warnings": []
+    }
+  },
+  {
+    "name": "refusal",
+    "operation": "inventory.list/worker",
+    "request": {
+      "kind": "worker",
+      "requestId": "00000000-0000-4000-8000-000000000001",
+      "target": "ref_example-project00000",
+      "v": 1
+    },
+    "result": {
+      "auditId": "ref_example-audit0000000",
+      "error": {
+        "code": "DENIED",
+        "retryable": false
+      },
+      "evidenceRefs": [],
+      "observedAt": "2026-01-01T00:00:00.000Z",
+      "requestId": "00000000-0000-4000-8000-000000000001",
+      "status": "denied",
+      "v": 1,
+      "warnings": []
+    }
+  },
+  {
+    "name": "success",
+    "operation": "inventory.list/zone",
+    "request": {
+      "kind": "zone",
+      "page": {
+        "limit": 50
+      },
+      "requestId": "00000000-0000-4000-8000-000000000001",
+      "target": "ref_example-project00000",
+      "v": 1
+    },
+    "result": {
+      "auditId": "ref_example-audit0000000",
+      "data": {
+        "items": [
+          {
+            "environment": "development",
+            "kind": "zone",
+            "nameAlias": "stage.example",
+            "observedAt": "2026-01-01T00:00:00.000Z",
+            "ref": "ref_example-zone00000000",
+            "relations": [],
+            "source": "fixture"
+          }
+        ]
+      },
+      "evidenceRefs": [
+        "ref_example-evidence0000"
+      ],
+      "next": "cur_example-zones0000000",
+      "observedAt": "2026-01-01T00:00:00.000Z",
+      "requestId": "00000000-0000-4000-8000-000000000001",
+      "status": "ok",
+      "v": 1,
+      "warnings": []
+    }
+  },
+  {
+    "name": "refusal",
+    "operation": "inventory.list/zone",
+    "request": {
+      "kind": "zone",
+      "page": {
+        "limit": 50
+      },
+      "requestId": "00000000-0000-4000-8000-000000000001",
+      "target": "ref_example-project00000",
+      "v": 1
+    },
+    "result": {
+      "auditId": "ref_example-audit0000000",
+      "error": {
+        "code": "DENIED",
+        "retryable": false
+      },
+      "evidenceRefs": [],
+      "observedAt": "2026-01-01T00:00:00.000Z",
+      "requestId": "00000000-0000-4000-8000-000000000001",
+      "status": "denied",
+      "v": 1,
+      "warnings": []
+    }
+  }
+]
