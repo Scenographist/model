@@ -97,6 +97,7 @@ Blocked is not passed. In run 7 those are 54 for each profile: the planner's 12 
 | Run 5 | Stand-in: 4696 tested, 84 failed, 204 blocked. Identity: 4684 tested, 96 failed, 204 blocked |
 | Run 6, 25 branches (policy da1a4f2, audit 10c70e6, controls 99eb494, graph 69ecc32 and 21 more) | Stand-in and identity: 4792 tested each, 0 failed, 216 blocked, 3134 not applicable |
 | Run 7, 26 branches (receipt `2026-12-24-7.json`) | Stand-in and identity: 4858 tested each, 0 failed, 324 blocked, 3134 not applicable |
+| Run 8, 27 branches, with the host of #94 and #100 (receipt `2026-12-24-8.json`) | Stand-in and identity: 4900 tested each, 0 failed, 366 blocked, 3182 not applicable |
 | The same with one defect, for 29 defects | The suite fails each time, on the check named in the test |
 | State and edge changes, 350 cases with the code of run 7 | 342 passed, 8 failed (the late write described above), and 20 planted defects were each found. The first run showed that the simulator ignored the storage class of a new bucket (#74, fixed) |
 | Releases, 25 checks with the code of run 7 | 25 passed, and 10 planted defects were each found |

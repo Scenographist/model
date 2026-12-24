@@ -1,0 +1,79 @@
+{
+ "schema": "sceno.model.cf-integration-receipt/v1",
+ "evidence": "simulated",
+ "run": 8,
+ "tree": "85074fec07830de96a0ef4170525785c51647452",
+ "conflicts": [],
+ "heads": {
+  "cf/catalog": "1f878d81ffc01e29e0a5f122eddc749125cccac8",
+  "cf/boundary": "d78074087463f33acace561f22f991678ad535bc",
+  "cf/simulator": "e654b14fb2d45d36c8dc344b4920a4fd0047563c",
+  "cf/profile": "59758e4af55ec1bc8557f9c3ce7b5830567eb78a",
+  "cf/policy": "da1a4f20af5679152d4ab8191111c60e7fe3b835",
+  "cf/controls": "5e87e26c308aafb53325c96ed814bc293deaef7e",
+  "cf/transport": "43a80749a24e2f7e1ecd033dfe4907adc749c8a1",
+  "cf/broker-release": "b1c30ac2029f4309a74d15f663d1a7bf9806d629",
+  "cf/audit": "10c70e6358e2fa6b0c6e58a20dd7e36be3573cba",
+  "cf/graph": "ee207d844e7322ec5d277ef2924ef65a65f0a890",
+  "cf/worker-map": "04c81dc0152d548ea6bbecb2e7e6ecf66a7eaf50",
+  "cf/state-map": "fdcb1ed77b7907df94868950725c69df04994b65",
+  "cf/optional-services": "ef28f4c9aaaa1c9a19dce36964dd8c3034e19a97",
+  "cf/analytics": "c5e50e08addd95c4f71f05e0a8674a12f5639ea7",
+  "cf/planner": "8a2436eece094bfc8be4dcef02a2d4c6a1148e54",
+  "cf/dev-release": "f114fb5bc57a7620e88387290bbae97c12ae2d66",
+  "cf/state-changes": "792b79b86e60b65c83f0fb9c47f1846c6f8d4dfe",
+  "claude/eager-dijkstra-d74moj-cf-server": "f73e44b914456e2b38fcd19ae3a8609514cda665",
+  "claude/eager-dijkstra-d74moj-cf-jobs": "0225778e9d379b4df2c28a28ec40b5fc8609aefc",
+  "claude/eager-dijkstra-d74moj-cf-clients": "b71dfbc9cf5231ecd8bd183d823f6112c05946ca",
+  "claude/eager-dijkstra-d74moj-cf-usage": "b960ac470fb07eb43b2bed166c0877dc9da59a2a",
+  "claude/eager-dijkstra-d74moj-cf-incident-evidence": "a10e98d4bc2dbeabf08e925ea0a4680fd1b74ff4",
+  "cf/findings": "a9073148ff10f42ba7dabcc9df6f5112828c0cfe",
+  "cf/reference": "1a3edd10abb128b1bed29158c69de2d555d231f6",
+  "cf/runbooks": "cfd05c86b8da9ec8f671a34df2504106b43d8aab",
+  "cf/edge-changes": "c8b9d7ed3b8e6dc4302d9168bfdcb2c0c8bd85a8",
+  "claude/eager-dijkstra-d74moj-cf-integration": "940475ee708ab22a566e0381426522864579ef92"
+ },
+ "check": "pass",
+ "tests": {
+  "total": 1456,
+  "passed": 1451,
+  "failed": 1,
+  "skipped": 4
+ },
+ "causes": [
+  "cf/edge-changes: the boundary scan of #72 takes the destructured variable `require` in adapter.ts:171,172 for dynamic code"
+ ],
+ "conformance": {
+  "tested": 4900,
+  "failed": 0,
+  "blocked": 366,
+  "notApplicable": 3182,
+  "digests": {
+   "aurora-production": "0172fa21ddd296e4fc28092c3da9c795e7cab8b983a0a7a66e5026bc457da156",
+   "aurora-preview": "fdc35fc3e9240e251c3108e505971d5e92c110329a12edafd6fa22dbdd639a9f",
+   "aurora-development": "369a5433877bab5eaacff425ba13bd0fbebf02b544de25e858b8ab5637669694",
+   "borealis-production": "4df93f5be3a5cf6ccff4b68f6c2a8daabf1ff444dd32b042ab7b06748fd85c79",
+   "borealis-preview": "98f9e07953fdaea1d1a70a51f9c26422f6f964a7c5572ca41a1e9a789605f291",
+   "borealis-development": "9c49fd8a95304c58cd0f5af210a75c799e5f052f5e23cb0a91178fc02600c6e9"
+  },
+  "note": "Run after the tests, on the same heads of the other issues, with the simulator below and the expectations of the commit that adds this file. Rows that belong to no environment count once.",
+  "simulator": "e654b14fb2d45d36c8dc344b4920a4fd0047563c",
+  "causes": "known-failures.json"
+ },
+ "conformanceUnderIdentity": {
+  "tested": 4900,
+  "failed": 0,
+  "blocked": 366,
+  "notApplicable": 3182,
+  "digests": {
+   "aurora-production": "0172fa21ddd296e4fc28092c3da9c795e7cab8b983a0a7a66e5026bc457da156",
+   "aurora-preview": "fdc35fc3e9240e251c3108e505971d5e92c110329a12edafd6fa22dbdd639a9f",
+   "aurora-development": "369a5433877bab5eaacff425ba13bd0fbebf02b544de25e858b8ab5637669694",
+   "borealis-production": "4df93f5be3a5cf6ccff4b68f6c2a8daabf1ff444dd32b042ab7b06748fd85c79",
+   "borealis-preview": "98f9e07953fdaea1d1a70a51f9c26422f6f964a7c5572ca41a1e9a789605f291",
+   "borealis-development": "9c49fd8a95304c58cd0f5af210a75c799e5f052f5e23cb0a91178fc02600c6e9"
+  },
+  "note": "With the real profile, policy engine and ledger, unchanged.",
+  "causes": "known-failures.json"
+ }
+}
