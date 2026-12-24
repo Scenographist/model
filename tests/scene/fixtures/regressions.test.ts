@@ -43,8 +43,14 @@ test('what is handed out does not hint at the answer', () => {
   assert.throws(() => caseFor('case-99'), refusedWith('unknown-case'));
 });
 
-test('the contested case says so in every report', () => {
+test('contested cases say so in every report', () => {
   const r = checkInput(fixture('exhibition-scene-main-route'));
   assert.match(r.disputed ?? '', /obstructed/);
   assert.equal(checkInput(c).disputed, null);
+  assert.deepEqual(FIXTURES.filter((x) => checkInput(x).disputed).map((x) => x.manifest.caseId).sort(), ['architecture-door-past-wall-end', 'exhibition-plan-no-scale', 'exhibition-scene-main-route']);
+  // A checker that cuts the wall properly differs from the frozen value, and the report says that the value is contested.
+  const door = fixture('architecture-door-past-wall-end'), own = Object.fromEntries(door.manifest.invariants.map((i) => [i.id, i.id === 'wall-net-volume' ? 2.4 - 0.7 * 2.1 * 0.2 : i.value]));
+  const d = checkClaims(door, { sceneRevision: door.manifest.sceneRevision, units: door.manifest.units, invariants: own, verdict: door.manifest.expected });
+  assert.equal(d.differences.length, 1);
+  assert.match(d.disputed ?? '', /2\.106/);
 });
