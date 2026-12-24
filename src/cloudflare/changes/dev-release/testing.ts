@@ -6,7 +6,7 @@ import type { JsonObject } from '../../../core/json-schema.ts';
 import { iso, refFor, type Binding, type ChangePlan, type EffectPorts, type Kind, type Snapshot, type Value } from '../planner/index.ts';
 import { SCOPE, World } from '../planner/testing.ts';
 import {
-  artifactDigest, PINNED_BUILD_COMMAND, settingRef, STAGE_ONLY_COMMAND, triggerDigest, WorkerAdapter, type ApiAnswer, type ApiRequest, type Payload, type SendContext, type Transport, type TriggerDefinition, type WorkerEntry,
+  artifactDigest, PINNED_BUILD_COMMAND, settingRef, STAGE_ONLY_COMMAND, triggerDigest, triggerRest, WorkerAdapter, type ApiAnswer, type ApiRequest, type Payload, type SendContext, type Transport, type TriggerDefinition, type WorkerEntry,
 } from './adapter.ts';
 import { API_CONTRACT, CAPABILITY_VERSION, migrationState, RECEIPT_SCHEMA, sealReceipt, type HealthReceipt, type IdentityReceipt, type PreflightReport, type ReleaseRecord } from './product.ts';
 import type { Probe, ReleaseInput, ReleasePorts, ReleaseStore, Release } from './release.ts';
@@ -42,7 +42,12 @@ export class WorkerLab implements Transport {
   readonly log: { readonly method: string; readonly path: string; readonly operationId: string; readonly body: JsonObject | null }[] = [];
   readonly effects: { readonly what: 'build' | 'upload' | 'traffic'; readonly id: string }[] = [];
   readonly faults: Script[] = [];
-  trigger: TriggerDefinition & { readonly paused?: boolean } = { branch: 'develop', buildCommand: PINNED_BUILD_COMMAND, deployCommand: STAGE_ONLY_COMMAND, rootDirectory: '/' };
+  trigger: Omit<TriggerDefinition, 'rest' | 'others'> = { branch: 'develop', buildCommand: PINNED_BUILD_COMMAND, deployCommand: STAGE_ONLY_COMMAND, rootDirectory: '/' };
+  /** What else Cloudflare says about the trigger, and other triggers of the same Worker. */
+  triggerMore: JsonObject = { trigger_name: 'dev', branch_excludes: [], path_includes: ['*'], path_excludes: [], created_on: '2026-01-01T00:00:00Z' };
+  otherTriggers: readonly JsonObject[] = [];
+  get rawTrigger(): JsonObject { return { ...this.triggerMore, trigger_uuid: TRIGGER_UUID, branch_includes: [this.trigger.branch], build_command: this.trigger.buildCommand, deploy_command: this.trigger.deployCommand, root_directory: this.trigger.rootDirectory }; }
+  get definition(): TriggerDefinition { return { ...this.trigger, rest: triggerRest(this.rawTrigger), others: this.otherTriggers.length }; }
   /** What the next build makes. */
   buildResult: { outcome: string; ms: number; payload: Payload | null; runtime?: JsonObject; bindings?: readonly JsonObject[]; deploys?: boolean } = { outcome: 'success', ms: 120_000, payload: null };
   #versions: Shown<LabVersion>[] = [];
@@ -115,7 +120,7 @@ export class WorkerLab implements Transport {
       return reply(200, { id: v.id, annotations: v.annotations, resources: { script: { etag: artifactDigest(v) }, script_runtime: v.runtime, bindings: v.bindings } });
     }
     if (q.path === `${worker}/deployments`) return reply(200, { deployments: this.#seen(this.#deployments) });
-    if (q.path === `${builds}/workers/${TAG}/triggers`) return reply(200, [{ trigger_uuid: TRIGGER_UUID, branch_includes: [this.trigger.branch], build_command: this.trigger.buildCommand, deploy_command: this.trigger.deployCommand, root_directory: this.trigger.rootDirectory }]);
+    if (q.path === `${builds}/workers/${TAG}/triggers`) return reply(200, [this.rawTrigger, ...this.otherTriggers]);
     if (q.path === `${builds}/workers/${TAG}/builds`) return reply(200, this.#builds.map(show));
     if (q.path === `${builds}/builds`) return reply(200, this.#builds.filter((b) => b.uuid === this.version(String(q.query?.['version_ids']))?.buildUuid).map(show));
     const one = this.#builds.find((b) => q.path === `${builds}/builds/${b.uuid}`);
@@ -166,7 +171,7 @@ export const BINDINGS: readonly Binding[] = [
 ];
 export const PROVIDER_BINDINGS: readonly JsonObject[] = [
   { name: 'DB', type: 'd1', id: '00000000-0000-4000-8000-0000000000d1' }, { name: 'BUCKET', type: 'r2_bucket', bucket_name: 'dev-lab-files' }, { name: 'GENERATION_QUEUE', type: 'queue', queue_name: 'dev-lab-jobs' },
-  { name: 'GENERATION_JOB', type: 'durable_object_namespace', namespace_id: 'dons-job' }, { name: 'SESSION_SECRET', type: 'secret_text' }, { name: 'ASSETS', type: 'assets' },
+  { name: 'GENERATION_JOB', type: 'durable_object_namespace', namespace_id: 'dons-job', class_name: 'GenerationJob' }, { name: 'SESSION_SECRET', type: 'secret_text' }, { name: 'ASSETS', type: 'assets' },
   { name: 'CF_VERSION_METADATA', type: 'version_metadata' }, { name: 'RL_DEFAULT', type: 'ratelimit', namespace_id: '1001', simple: { limit: 60, period: 60 } }, { name: 'ENVIRONMENT', type: 'plain_text', text: 'development' },
 ];
 export const RUNTIME: JsonObject = { compatibility_date: '2026-08-01', compatibility_flags: ['nodejs_compat'], migration_tag: 'v2' };
@@ -265,7 +270,7 @@ export class ReleaseWorld {
       bindings: BINDINGS, migrationTag: 'v2', buildCommand: PINNED_BUILD_COMMAND, lockfileDigest: sha256('lockfile'), identity: identity(), preflight: preflight(), triggerDigest: null, buildRun: 1, ...change,
     };
   }
-  buildInput(change: Partial<ReleaseInput> = {}): ReleaseInput { return this.input({ recipe: 'workers-build', triggerDigest: triggerDigest(this.lab.trigger), ...change }); }
+  buildInput(change: Partial<ReleaseInput> = {}): ReleaseInput { return this.input({ recipe: 'workers-build', triggerDigest: triggerDigest(this.lab.definition), ...change }); }
 
   /** Plans one step through the real planner and lets a person approve it. */
   async approved(kind: Kind, value: Value, removes: readonly string[] = []): Promise<{ plan: ChangePlan; planRef: string; grantRef: string }> {

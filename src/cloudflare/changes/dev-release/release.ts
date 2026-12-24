@@ -7,13 +7,14 @@
  * picks a release up after a crash can ask the ledger what became of it.
  */
 import { digestJson } from '../../../core/digest.ts';
-import { canonicalJson, isPlainObject } from '../../../core/json-schema.ts';
+import { canonicalJson, isPlainObject, validate } from '../../../core/json-schema.ts';
 import { Refusal } from '../../../core/refusal.ts';
 import {
   execute, iso, normalize, observe, parseTime, refFor, stateDigest, valueProblems, type Binding, type ChangePlan, type EffectPorts, type EffectResult, type Entry, type Kind, type PlanStore, type Value,
 } from '../planner/index.ts';
-import { artifactDigest, PINNED_BUILD_COMMAND, triggerDigest, triggerProblems, type Directory, type Payloads, type WorkerAdapter } from './adapter.ts';
-import { isPreflight, isReceipt, preflightExit, qualify, releasePair, simulatedEvidence, type IdentityReceipt, type Migrations, type PreflightReport, type ReleaseRecord, type SimulatedEvidence } from './product.ts';
+import { object, REF, REQUEST_ID } from '../../architecture/catalog/index.ts';
+import { artifactDigest, PINNED_BUILD_COMMAND, PROTECTED_WORKERS, triggerDigest, triggerProblems, type Directory, type Payloads, type WorkerAdapter } from './adapter.ts';
+import { isPreflight, isReceipt, preflightExit, qualify, releasePair, simulatedEvidence, type IdentityReceipt, type Migrations, type ReleaseRecord, type SimulatedEvidence } from './product.ts';
 
 export const RELEASE_SCHEMA = 'sceno.cloudflare.dev-release/v1';
 export const RECEIPT_SCHEMA_ID = 'sceno.cloudflare.release-receipt/v1';
@@ -30,9 +31,7 @@ export type Phase = (typeof PHASES)[number];
  */
 export type Status = 'ready' | 'waiting' | 'held' | 'failed' | 'done';
 
-/** These serve people, or more than one team, whatever an inventory says. */
-export const PROTECTED_WORKERS: readonly string[] = ['scenographist', 'scenographist-preview', 'scenographist-production'];
-export const LIMITS = { buildMs: 20 * 60_000, observeMs: 5 * 60_000, healthMs: 10 * 60_000, tries: 3 } as const;
+export const LIMITS = { buildMs: 20 * 60_000, observeMs: 5 * 60_000, healthMs: 10 * 60_000, quietMs: 15 * 60_000, tries: 3 } as const;
 
 export interface ReleaseInput {
   readonly environment: string;
@@ -63,11 +62,12 @@ export interface Packet {
   /** The exact states that the plans of this release must ask for. */
   readonly wanted: { readonly build: Value | null; readonly version: Value };
   readonly identity: IdentityReceipt;
-  readonly preflight: PreflightReport;
+  /** Codes only. The report's own text can quote anything. */
+  readonly preflight: { readonly target: 'preview'; readonly digest: string; readonly codes: readonly string[] };
   readonly provenance: { readonly buildCommand: string; readonly lockfileDigest: string };
   /** What served traffic when the release was prepared. */
   readonly before: { readonly deploymentDigest: string; readonly versionRef: string | null; readonly value: Value | null };
-  /** What differs from the newest version that is there now. */
+  /** What differs from the version that serves most of the traffic now. */
   readonly patch: readonly { readonly field: string; readonly from: string; readonly to: string }[];
 }
 
@@ -117,6 +117,7 @@ export interface ReleasePorts extends EffectPorts {
   readonly health: { probe(release: Release): Promise<Probe> };
 }
 
+const CODE = /^[A-Z][A-Z0-9_]{0,63}$/;
 const HEX64 = /^[0-9a-f]{64}$/;
 /** Names of the fields that differ. Never their values. */
 export function differences(a: Value, b: Value): string[] {
@@ -135,7 +136,9 @@ async function migrationProblem(identity: IdentityReceipt, target: string, ports
 }
 
 /** Checks everything that can be known before anything is built or sent. It only reads. */
-export async function prepare(input: ReleaseInput, ports: ReleasePorts): Promise<Release> {
+export async function prepare(given: ReleaseInput, ports: ReleasePorts): Promise<Release> {
+  // A copy: the caller may change its own object while this waits.
+  const input = structuredClone(given);
   const deny = (code: string, why: string | readonly string[]): never => { throw new Refusal(code, why); };
   if (input.environment !== 'development') deny('NOT_DEVELOPMENT', 'this path only releases to development');
   if (!RECIPES.includes(input.recipe)) deny('RECIPE_UNKNOWN', 'no such recipe');
@@ -149,7 +152,7 @@ export async function prepare(input: ReleaseInput, ports: ReleasePorts): Promise
   if (!isPreflight(preflight)) throw new Refusal('PREFLIGHT_INVALID', 'this is not a report of the product\'s preflight');
   if (preflight.target !== 'preview') deny('PREFLIGHT_OTHER_TARGET', 'a development release uses the preview target of the preflight');
   const exit = preflightExit(preflight);
-  if (exit === 1) deny('PREFLIGHT_FAILED', preflight.findings.filter((f) => f.level === 'error' && /^[A-Z][A-Z0-9_]{0,63}$/.test(f.code)).map((f) => f.code).slice(0, 20));
+  if (exit === 1) deny('PREFLIGHT_FAILED', preflight.findings.filter((f) => f.level === 'error' && CODE.test(f.code)).map((f) => f.code).slice(0, 20));
   if (exit === 2) deny('PREFLIGHT_INCOMPLETE', 'the preflight did not compare the target');
   if (input.buildCommand !== PINNED_BUILD_COMMAND || !HEX64.test(input.lockfileDigest)) deny('PROVENANCE_MISSING', 'it is not known how the artifact was made');
   const payload = await ports.payloads.get(input.artifactDigest);
@@ -159,14 +162,7 @@ export async function prepare(input: ReleaseInput, ports: ReleasePorts): Promise
   if (pending) deny(pending, 'the database and class migrations of this commit must be there first');
 
   const build = input.recipe === 'workers-build';
-  if (build) {
-    if (!entry.trigger) deny('TRIGGER_MISSING', 'the Worker has no build trigger');
-    const t = await ports.adapter.trigger(input.versionTarget).catch(() => null);
-    if (!t) throw new Refusal('TRIGGER_MISSING', 'the build trigger cannot be read');
-    const problems = triggerProblems(t);
-    if (problems.length) deny(problems[0] ?? '', problems);
-    if (triggerDigest(t) !== input.triggerDigest) deny('TRIGGER_CHANGED', 'the build trigger is not the reviewed one');
-  } else if (input.triggerDigest !== null) deny('RECIPE_MIXED', 'a direct upload has no trigger');
+  if (build && !entry.trigger) deny('TRIGGER_MISSING', 'the Worker has no build trigger');
   const version: Value = {
     worker: entry.scriptName, artifactDigest: input.artifactDigest, sourceCommit: input.sourceCommit, recipe: input.recipe, triggerRef: build ? entry.trigger?.ref ?? null : null,
     compatibilityDate: input.compatibilityDate, compatibilityFlags: input.compatibilityFlags, bindings: input.bindings.map((b) => ({ ...b })), migrationTag: input.migrationTag,
@@ -174,19 +170,30 @@ export async function prepare(input: ReleaseInput, ports: ReleasePorts): Promise
   const wantedBuild: Value | null = build ? { worker: entry.scriptName, triggerRef: entry.trigger?.ref ?? '', triggerDigest: input.triggerDigest, sourceCommit: input.sourceCommit, run: input.buildRun } : null;
   const problems = [...valueProblems('worker.version', version), ...(wantedBuild ? valueProblems('worker.build', wantedBuild) : [])];
   if (problems.length) deny('INPUT_INVALID', problems);
-
+  if (build) {
+    const t = await ports.adapter.trigger(input.versionTarget).catch(() => null);
+    if (!t) throw new Refusal('TRIGGER_MISSING', 'the build trigger cannot be read');
+    const problems = triggerProblems(t);
+    if (problems.length) deny(problems[0] ?? '', problems);
+    if (triggerDigest(t) !== input.triggerDigest) deny('TRIGGER_CHANGED', 'the build trigger is not the reviewed one');
+    // Another number would wait for a build that never comes, with the trigger reserved.
+    if (await ports.adapter.builds(input.versionTarget, input.sourceCommit).catch(() => -1) !== input.buildRun - 1) deny('BUILD_RUN_WRONG', 'buildRun must be one more than the builds of this commit so far');
+  } else if (input.triggerDigest !== null) deny('RECIPE_MIXED', 'a direct upload has no trigger');
   const unreadable = (): never => { throw new Refusal('UNREADABLE', 'the Worker cannot be read now'); };
   const newest = await ports.adapter.newest(entry.versionTarget).catch(unreadable);
   // A first upload is a full deploy, which this path does not do.
   if (!newest?.value) throw new Refusal('WORKER_ABSENT', 'the Worker has no version yet');
   const live = await ports.adapter.read(entry.deploymentTarget, 'worker.deployment').catch(unreadable);
+  const main = [...(live.value?.['versions'] as readonly { versionRef: string; percentage: number }[] | undefined ?? [])].sort((a, b) => b.percentage - a.percentage)[0];
+  const serving = main ? await ports.adapter.version(entry.versionTarget, main.versionRef).catch(unreadable) : null;
+  // What nobody can name cannot be compared, or come back.
+  if (main && (!serving?.value || serving.unknownFields.length || valueProblems('worker.version', serving.value).length)) deny('SERVING_VERSION_UNKNOWN', 'it is not known what serves traffic now, or where it came from');
   if (newest.value['migrationTag'] !== input.migrationTag) deny('DURABLE_OBJECT_MIGRATION', 'a class migration needs a full deploy and its own approval');
   const wanted = normalize('worker.version', version);
-  const now = normalize('worker.version', newest.value);
-  const main = [...(live.value?.['versions'] as readonly { versionRef: string; percentage: number }[] | undefined ?? [])].sort((a, b) => b.percentage - a.percentage)[0];
+  const now: Value = serving?.value ? normalize('worker.version', serving.value) : {};
   const packet: Packet = {
     recipe: input.recipe, environment: 'development', worker: entry.scriptName, targets: { version: entry.versionTarget, deployment: entry.deploymentTarget, trigger: build ? entry.trigger?.ref ?? null : null }, wanted: { build: wantedBuild, version: wanted },
-    identity: structuredClone(identity), preflight: structuredClone(preflight), provenance: { buildCommand: input.buildCommand, lockfileDigest: input.lockfileDigest },
+    identity: structuredClone(identity), preflight: { target: 'preview', digest: digestJson(preflight), codes: [...new Set(preflight.findings.map((f) => f.code).filter((c) => CODE.test(c)))].sort() }, provenance: { buildCommand: input.buildCommand, lockfileDigest: input.lockfileDigest },
     before: { deploymentDigest: live.digest, versionRef: main?.versionRef ?? null, value: live.value }, patch: differences(now, wanted).map((field) => ({ field, from: shown(now[field]), to: shown(wanted[field]) })),
   };
   const at = iso(ports.clock.now());
@@ -213,12 +220,14 @@ export function nextWrite(r: Release): { readonly step: WriteStep; readonly kind
 export interface Approval { readonly requestId: string; readonly projectRef: string; readonly actorRef: string; readonly planRef: string; readonly grantRef: string }
 export interface Advance { readonly status: 'ok' | 'pending' | 'denied' | 'failed' | 'unknown'; readonly code: string; readonly release: Release | null; readonly effect: EffectResult | null }
 
+const APPROVAL = object({ requestId: REQUEST_ID, projectRef: REF, actorRef: REF, planRef: REF, grantRef: REF });
 const DONE_AFTER: Readonly<Record<WriteStep, Phase>> = { build: 'build-initiated', upload: 'version-uploaded', traffic: 'traffic-deployed' };
 const FINAL: readonly Status[] = ['failed', 'done'];
 
 /**
- * Does the next step and no more. Without an approval it only looks. A step that
- * writes runs its plan through the planner's executor, which sends it at most once.
+ * Does the next step and no more. A step that writes runs its plan through the
+ * planner's executor, which sends it at most once. Without an approval no step is
+ * opened. One that was opened goes on under its own approval, whoever calls.
  */
 export async function advance(releaseRef: string, approval: Approval | null, ports: ReleasePorts): Promise<Advance> {
   const { clock, releases } = ports;
@@ -249,25 +258,36 @@ export async function advance(releaseRef: string, approval: Approval | null, por
   };
   const forward = async (phase: Phase, code: string, change: Partial<Release> = {}): Promise<Advance> => { await to({ ...change, phase, status: phase === 'healthy' ? 'done' : 'ready', code, fields: [] }); return answer('ok'); };
 
+  if (approval && !validate(APPROVAL, approval).valid) return answer('denied', 'APPROVAL_INVALID');
   try {
     if (FINAL.includes(r.status)) return answer(r.status === 'done' ? 'ok' : 'failed');
-    const open = r.steps.find((s) => s.outcome === 'open');
     const write = nextWrite(r);
+    let open = r.steps.find((s) => s.outcome === 'open');
+    if (!open && write) {
+      // Two callers at once: one saw its attempt refused while the other's was already reserved.
+      for (const s of r.steps.filter((x) => x.step === write.step && x.entryRef === null)) {
+        if (await ports.ledger.find(s.planRef)) {
+          open = { ...s, outcome: 'open', code: 'REOPENED' };
+          await to({ steps: r.steps.map((x) => (x.planRef === s.planRef ? open as StepRecord : x)), status: 'waiting', code: 'REOPENED' });
+          break;
+        }
+      }
+    }
     if (open || write) {
       if (!write) return await fail('RELEASE_INVALID');
       let step = open;
       let plan: ChangePlan | null;
       if (!step) {
-        if (!approval) {
-          // The very same version may be there from an earlier release that stopped later.
-          const there = write.step === 'upload' ? await ports.adapter.newest(write.target) : null;
-          if (there?.value && !there.unknownFields.length && !differences(write.value, there.value).length) return await forward('version-uploaded', 'ALREADY_UPLOADED', { versionRef: there.versionRef });
-          return answer('denied', 'APPROVAL_NEEDED');
-        }
+        const tried = r.steps.filter((s) => s.step === write.step);
+        // A change that was given up may have landed since, or an earlier release may have made it.
+        if (!approval || tried.length) { const done = await alreadyDone(r, write, ports); if (done) return await forward(DONE_AFTER[write.step], done.code, done.change); }
+        if (!approval) return answer('denied', 'APPROVAL_NEEDED');
         // A plan that was refused before anything was reserved may come again with a better grant.
-        const ran = r.steps.filter((s) => s.entryRef !== null);
-        if (ran.filter((s) => s.step === write.step).length >= LIMITS.tries) return await fail('TOO_MANY_TRIES');
-        if (ran.some((s) => s.planRef === approval.planRef)) return answer('denied', 'PLAN_USED');
+        const ran = tried.filter((s) => s.entryRef !== null);
+        if (ran.length >= LIMITS.tries) return await fail('TOO_MANY_TRIES');
+        if (r.steps.some((s) => s.entryRef !== null && s.planRef === approval.planRef)) return answer('denied', 'PLAN_USED');
+        // "Not applied" means that it was not seen in time. A late one gets longer to show up.
+        if (ran.at(-1)?.code === 'NOT_APPLIED' && clock.now() - parseTime(r.since) < LIMITS.quietMs) return answer('denied', 'QUIET_PERIOD');
         plan = await ports.plans.get(approval.planRef);
         // The approver saw the plan. It must be the plan of this very step.
         if (!plan || plan.ref !== approval.planRef || plan.target.kind !== write.kind || plan.target.ref !== write.target || plan.afterDigest !== stateDigest(write.kind, write.value) || plan.action === 'rollback') return answer('denied', 'PLAN_MISMATCH');
@@ -314,9 +334,17 @@ export async function advance(releaseRef: string, approval: Approval | null, por
   }
 }
 
+/** Whether what a step would do is there already. */
+async function alreadyDone(r: Release, write: NonNullable<ReturnType<typeof nextWrite>>, ports: ReleasePorts): Promise<{ code: string; change: Partial<Release> } | null> {
+  if (write.step === 'build') return await ports.adapter.builds(r.packet.targets.version, r.packet.identity.commit) >= Number(write.value['run']) ? { code: 'ALREADY_STARTED', change: {} } : null;
+  if (write.step === 'traffic') return await servesOurs(r, ports) ? { code: 'ALREADY_SERVING', change: {} } : null;
+  const there = await ports.adapter.newest(write.target);
+  return there?.value && !there.unknownFields.length && !differences(write.value, there.value).length ? { code: 'ALREADY_UPLOADED', change: { versionRef: there.versionRef } } : null;
+}
+
 interface Objection { readonly code: string; readonly fields: readonly string[] }
 /** Objections that no new plan can take away. */
-const ENDING: ReadonlySet<string> = new Set(['OTHER_RELEASE', 'VERSION_GONE', 'VERSION_MISMATCH']);
+const ENDING: ReadonlySet<string> = new Set(['BUILD_RUN_TAKEN', 'OTHER_RELEASE', 'VERSION_GONE', 'VERSION_MISMATCH']);
 /** What must still be true right before a write. It runs with the target reserved. */
 async function beforeWrite(r: Release, step: WriteStep, ports: ReleasePorts): Promise<Objection | null> {
   const stop = (code: string, fields: readonly string[] = []): Objection => ({ code, fields });
@@ -326,6 +354,7 @@ async function beforeWrite(r: Release, step: WriteStep, ports: ReleasePorts): Pr
   const live = await ports.adapter.read(p.targets.deployment, 'worker.deployment');
   // Someone else released meanwhile. Moving traffic now would undo their work.
   if (live.digest !== p.before.deploymentDigest) return stop('OTHER_RELEASE');
+  if (step === 'build' && p.wanted.build && await ports.adapter.builds(p.targets.version, p.identity.commit) !== Number(p.wanted.build['run']) - 1) return stop('BUILD_RUN_TAKEN');
   if (step === 'traffic' && r.versionRef) {
     const v = await ports.adapter.version(p.targets.version, r.versionRef);
     if (!v?.value) return stop('VERSION_GONE');
@@ -361,7 +390,9 @@ async function look(r: Release, ports: ReleasePorts, { fail, wait, forward }: Mo
       const live = await adapter.read(p.targets.deployment, 'worker.deployment');
       if (live.digest !== p.before.deploymentDigest) return fail('UNDECLARED_TRAFFIC_CHANGE');
       const v = await adapter.newest(p.targets.version);
-      if (!v?.value || v.value['recipe'] !== 'workers-build' || v.value['sourceCommit'] !== wanted['sourceCommit']) return wait('VERSION_NOT_LISTED', LIMITS.observeMs);
+      const run = p.targets.trigger && p.wanted.build ? await adapter.build(p.targets.trigger, p.wanted.build) : null;
+      // An earlier build of the same commit has the same source, so only the build itself tells them apart.
+      if (!v?.value || !run?.buildUuid || v.buildUuid !== run.buildUuid) return wait('VERSION_NOT_LISTED', LIMITS.observeMs);
       return forward('version-uploaded', 'VERSION_UPLOADED', { versionRef: v.versionRef });
     }
     case 'version-uploaded': {
@@ -384,7 +415,7 @@ async function look(r: Release, ports: ReleasePorts, { fail, wait, forward }: Mo
       if (pair.state === 'incompatible') return fail('RELEASE_PAIR_INCOMPATIBLE');
       const verdict = qualify(probe.receipt);
       if (verdict === 'failed') return fail('UNHEALTHY', probe.receipt.code ? [probe.receipt.code] : []);
-      if (probe.api.revision !== p.identity.commit || probe.servingVersionRef !== r.versionRef) return wait('OLD_VERSION_ANSWERS', LIMITS.healthMs);
+      if (probe.api.revision !== p.identity.commit || probe.frontend.revision !== p.identity.commit || probe.servingVersionRef !== r.versionRef) return wait('OLD_VERSION_ANSWERS', LIMITS.healthMs);
       if (verdict !== 'verified' || pair.state !== 'compatible') return wait('HEALTH_UNKNOWN', LIMITS.healthMs);
       const live = await servesOurs(r, ports);
       if (!live) return fail('SUPERSEDED');

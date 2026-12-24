@@ -46,7 +46,20 @@ export const artifactDigest = (p: Pick<Payload, 'main' | 'modules'>): string =>
   digestJson({ main: p.main, modules: [...p.modules].map((m) => ({ name: m.name, text: m.text })).sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0)) });
 export const settingRef = (value: JsonObject | string): string => refFor('setting', value);
 
-export interface TriggerDefinition { readonly branch: string; readonly buildCommand: string; readonly deployCommand: string; readonly rootDirectory: string }
+export interface TriggerDefinition {
+  /** Empty unless the trigger has exactly one plain branch. */
+  readonly branch: string;
+  readonly buildCommand: string; readonly deployCommand: string; readonly rootDirectory: string;
+  /** Digest of everything else Cloudflare says about the trigger, so a change of it shows. */
+  readonly rest: string;
+  /** Other triggers of the same Worker. They could deploy on their own. */
+  readonly others: number;
+}
+/** What the trigger's own fields and its timestamps leave over. */
+export const triggerRest = (raw: JsonObject): string =>
+  digestJson(Object.fromEntries(Object.entries(raw).filter(([k]) => !['branch_includes', 'build_command', 'deploy_command', 'root_directory', 'created_on', 'modified_on'].includes(k))));
+/** These serve people, or more than one team, whatever an inventory says. */
+export const PROTECTED_WORKERS: readonly string[] = ['scenographist', 'scenographist-preview', 'scenographist-production'];
 export const triggerDigest = (t: TriggerDefinition): string => digestJson(t);
 /** The only commands a development trigger may run. The usual default, `npx wrangler deploy`, would serve traffic. */
 export const PINNED_BUILD_COMMAND = 'npm ci --ignore-scripts && npm run build';
@@ -54,12 +67,12 @@ export const STAGE_ONLY_COMMAND = 'npx wrangler versions upload';
 export function triggerProblems(t: TriggerDefinition): string[] {
   return [
     ...(t.buildCommand === PINNED_BUILD_COMMAND ? [] : ['BUILD_COMMAND_NOT_PINNED']), ...(t.deployCommand === STAGE_ONLY_COMMAND ? [] : ['TRIGGER_SIDE_EFFECT']),
-    ...(['/', ''].includes(t.rootDirectory) ? [] : ['BUILD_DIRECTORY']),
+    ...(['/', ''].includes(t.rootDirectory) ? [] : ['BUILD_DIRECTORY']), ...(t.branch ? [] : ['TRIGGER_BRANCH']), ...(t.others ? ['TRIGGER_OTHERS'] : []),
   ];
 }
 
-export interface VersionFacts { readonly versionRef: string; readonly value: Value | null; readonly unknownFields: readonly string[] }
-export interface BuildFacts { readonly state: 'waiting' | 'succeeded' | 'failed'; readonly code: string }
+export interface VersionFacts { readonly versionRef: string; readonly value: Value | null; readonly unknownFields: readonly string[]; /** The build that made it. */ readonly buildUuid: string | null }
+export interface BuildFacts { readonly state: 'waiting' | 'succeeded' | 'failed'; readonly code: string; readonly buildUuid: string | null }
 
 export interface AdapterPorts {
   readonly clock: Clock;
@@ -85,6 +98,16 @@ const segment = (v: string): string => { if (!/^[A-Za-z0-9_-]{1,64}$/.test(v)) t
 const PROVIDER_TYPE: Readonly<Record<Binding['type'], readonly [type: string, idField: string | null]>> = {
   d1: ['d1', 'id'], r2: ['r2_bucket', 'bucket_name'], kv: ['kv_namespace', 'namespace_id'], queue: ['queue', 'queue_name'], 'durable-object': ['durable_object_namespace', 'namespace_id'], service: ['service', 'service'],
   secret: ['secret_text', null], ratelimit: ['ratelimit', null], 'var-digest': ['plain_text', null], ai: ['ai', null], assets: ['assets', null], 'version-metadata': ['version_metadata', null],
+};
+/** Everything else a binding says would be lost by comparing names and identifiers only, such as another jurisdiction or entrypoint. */
+const EXPECTED: Readonly<Partial<Record<Binding['type'], readonly string[]>>> = { 'durable-object': ['class_name'], ratelimit: ['namespace_id', 'simple'], 'var-digest': ['text'] };
+const BINDING_NAME = /^[A-Z][A-Z0-9_]{0,63}$/;
+/** A setting is only ever the part of a binding that its type has. */
+const goodSetting = (type: Binding['type'], v: JsonObject | string): boolean => {
+  if (type === 'var-digest') return typeof v === 'string';
+  if (type !== 'ratelimit' || typeof v === 'string' || Object.keys(v).sort().join() !== 'namespace_id,simple' || typeof v['namespace_id'] !== 'string') return false;
+  const s = v['simple'];
+  return isPlainObject(s) && Object.keys(s).sort().join() === 'limit,period' && Object.values(s).every((n) => Number.isSafeInteger(n));
 };
 const ANNOTATION = /^artifact=([0-9a-f]{64})$/;
 
@@ -113,7 +136,7 @@ export class WorkerAdapter implements Provider, Observer {
     const e = await this.#p.directory.find(ref);
     if (!e || ![e.versionTarget, e.deploymentTarget, e.trigger?.ref].includes(ref)) throw new Refused('unknown handle');
     // Checked here again: nothing in this file may ever reach another environment.
-    if (e.environment !== 'development' || !e.isolated) throw new Refused('not an isolated development Worker');
+    if (e.environment !== 'development' || !e.isolated || PROTECTED_WORKERS.includes(e.scriptName)) throw new Refused('not an isolated development Worker');
     return e;
   }
   #worker(e: WorkerEntry): string { return `/accounts/${segment(e.accountId)}/workers/scripts/${segment(e.scriptName)}`; }
@@ -135,10 +158,13 @@ export class WorkerAdapter implements Provider, Observer {
     const unknown: string[] = [];
     const bindings = array(resources['bindings']).map((b): Binding => {
       const o = object(b);
-      const name = text(o['name']);
+      // A name outside the pattern could be any text, so it is not repeated.
+      const name = typeof o['name'] === 'string' && BINDING_NAME.test(o['name']) ? o['name'] : 'UNREADABLE';
       const type = (Object.keys(PROVIDER_TYPE) as Binding['type'][]).find((t) => PROVIDER_TYPE[t][0] === o['type']);
       if (!type) { unknown.push(`/bindings/${name}`); return { name, type: 'ai', ref: null }; }
       const idField = PROVIDER_TYPE[type][1];
+      const expected = ['name', 'type', ...(idField ? [idField] : []), ...(EXPECTED[type] ?? [])];
+      if (name === 'UNREADABLE' || Object.keys(o).some((k) => !expected.includes(k))) unknown.push(`/bindings/${name}`);
       let ref: string | null = null;
       if (idField || type === 'secret') {
         ref = e.resources.find((r) => r.type === type && r.id === (idField ? o[idField] : name))?.ref ?? null;
@@ -151,12 +177,16 @@ export class WorkerAdapter implements Provider, Observer {
     const digest = text(object(resources['script'])['etag']);
     // Who made this version: our own upload says so, and a build is known to the Builds API.
     let origin: Value | null = null;
+    let buildUuid: string | null = null;
+    const commit = (v: unknown): string | null => (typeof v === 'string' && /^[0-9a-f]{40}$/.test(v) ? v : null);
     const claimed = ANNOTATION.exec(typeof annotations['workers/message'] === 'string' ? annotations['workers/message'] : '')?.[1];
-    if (claimed !== undefined) origin = { recipe: 'direct-upload', triggerRef: null, sourceCommit: annotations['workers/tag'] ?? '' };
+    const tag = commit(annotations['workers/tag']);
+    if (claimed !== undefined) origin = tag === null ? null : { recipe: 'direct-upload', triggerRef: null, sourceCommit: tag };
     else if (e.trigger) {
       const found = array(await this.#call(e, READS.buildOfVersion, 'GET', `${this.#builds(e)}/builds`, { query: { version_ids: id } })).map(object)[0];
       const meta = found && isPlainObject(found['build_trigger_metadata']) ? found['build_trigger_metadata'] : null;
-      if (found && meta && found['trigger_uuid'] === e.trigger.uuid) origin = { recipe: 'workers-build', triggerRef: e.trigger.ref, sourceCommit: meta['commit_hash'] ?? '' };
+      const from = commit(meta?.['commit_hash']);
+      if (found && from && found['trigger_uuid'] === e.trigger.uuid) { origin = { recipe: 'workers-build', triggerRef: e.trigger.ref, sourceCommit: from }; buildUuid = segment(text(found['build_uuid'])); }
     }
     if (!origin) unknown.push('/sourceCommit');
     if (claimed !== undefined && claimed !== digest) unknown.push('/artifactDigest');
@@ -164,7 +194,7 @@ export class WorkerAdapter implements Provider, Observer {
       worker: e.scriptName, artifactDigest: digest, ...(origin ?? { recipe: 'direct-upload', triggerRef: null, sourceCommit: '0'.repeat(40) }),
       compatibilityDate: text(runtime['compatibility_date']), compatibilityFlags: array(runtime['compatibility_flags'] ?? []).map(text), migrationTag: runtime['migration_tag'] ?? null, bindings: bindings.map((b) => ({ ...b })),
     };
-    return { versionRef: this.#versionRef(e, id), value, unknownFields: unknown };
+    return { versionRef: this.#versionRef(e, id), value, unknownFields: [...new Set(unknown)], buildUuid };
   }
   /** One version by its handle. Null when it is not among those that can still get traffic. */
   async version(target: string, versionRef: string): Promise<VersionFacts | null> {
@@ -191,30 +221,37 @@ export class WorkerAdapter implements Provider, Observer {
     return e.trigger ? this.#trigger(e, e.trigger.uuid) : null;
   }
   async #trigger(e: WorkerEntry, uuid: string): Promise<TriggerDefinition | null> {
-    const t = array(await this.#call(e, READS.triggers, 'GET', `${this.#builds(e)}/workers/${segment(e.scriptTag)}/triggers`)).map(object).find((x) => x['trigger_uuid'] === uuid);
+    const all = array(await this.#call(e, READS.triggers, 'GET', `${this.#builds(e)}/workers/${segment(e.scriptTag)}/triggers`)).map(object);
+    const t = all.find((x) => x['trigger_uuid'] === uuid);
     if (!t) return null;
     const branches = array(t['branch_includes']);
-    return { branch: branches.length === 1 ? text(branches[0]) : '', buildCommand: String(t['build_command'] ?? ''), deployCommand: String(t['deploy_command'] ?? ''), rootDirectory: String(t['root_directory'] ?? '') };
+    const branch = branches.length === 1 && typeof branches[0] === 'string' && /^[A-Za-z0-9][A-Za-z0-9._/-]{0,99}$/.test(branches[0]) ? branches[0] : '';
+    return { branch, rest: triggerRest(t), others: all.length - 1, buildCommand: String(t['build_command'] ?? ''), deployCommand: String(t['deploy_command'] ?? ''), rootDirectory: String(t['root_directory'] ?? '') };
   }
   async #buildList(e: WorkerEntry, uuid: string): Promise<{ uuid: string; commit: string }[]> {
     return array(await this.#call(e, READS.builds, 'GET', `${this.#builds(e)}/workers/${segment(e.scriptTag)}/builds`, { query: { per_page: 50 } })).map(object).filter((b) => b['trigger_uuid'] === uuid)
       .map((b) => ({ uuid: segment(text(b['build_uuid'])), commit: text(object(b['build_trigger_metadata'])['commit_hash']) }));
   }
+  /** How often this trigger built a commit so far. */
+  async builds(target: string, sourceCommit: string): Promise<number> {
+    const e = await this.#entry(target);
+    return e.trigger ? (await this.#buildList(e, e.trigger.uuid)).filter((b) => b.commit === sourceCommit).length : 0;
+  }
   /** The state of one run of one commit. */
   async build(target: string, wanted: Value): Promise<BuildFacts> {
     const e = await this.#entry(target);
-    if (!e.trigger) return { state: 'failed', code: 'TRIGGER_MISSING' };
+    if (!e.trigger) return { state: 'failed', code: 'TRIGGER_MISSING', buildUuid: null };
     const runs = (await this.#buildList(e, e.trigger.uuid)).filter((b) => b.commit === wanted['sourceCommit']).reverse();
     const run = runs[Number(wanted['run']) - 1];
-    if (!run) return { state: 'waiting', code: 'BUILD_NOT_LISTED' };
+    if (!run) return { state: 'waiting', code: 'BUILD_NOT_LISTED', buildUuid: null };
     const b = object(await this.#call(e, READS.build, 'GET', `${this.#builds(e)}/builds/${run.uuid}`));
     const meta = object(b['build_trigger_metadata']);
-    if (b['build_uuid'] !== run.uuid || meta['commit_hash'] !== wanted['sourceCommit']) return { state: 'failed', code: 'BUILD_OTHER_COMMIT' };
+    if (b['build_uuid'] !== run.uuid || meta['commit_hash'] !== wanted['sourceCommit']) return { state: 'failed', code: 'BUILD_OTHER_COMMIT', buildUuid: run.uuid };
     // The commands this very run used, not the ones the trigger has now.
-    if (meta['build_command'] !== PINNED_BUILD_COMMAND || meta['deploy_command'] !== STAGE_ONLY_COMMAND) return { state: 'failed', code: 'BUILD_OTHER_COMMANDS' };
-    if (b['build_outcome'] === null || b['build_outcome'] === undefined) return { state: 'waiting', code: b['status'] === 'running' ? 'BUILD_RUNNING' : 'BUILD_QUEUED' };
-    if (b['build_outcome'] === 'success') return { state: 'succeeded', code: 'BUILD_SUCCEEDED' };
-    return { state: 'failed', code: /^cancel/.test(String(b['build_outcome'])) ? 'BUILD_CANCELLED' : 'BUILD_FAILED' };
+    if (meta['build_command'] !== PINNED_BUILD_COMMAND || meta['deploy_command'] !== STAGE_ONLY_COMMAND) return { state: 'failed', code: 'BUILD_OTHER_COMMANDS', buildUuid: run.uuid };
+    if (b['build_outcome'] === null || b['build_outcome'] === undefined) return { state: 'waiting', code: b['status'] === 'running' ? 'BUILD_RUNNING' : 'BUILD_QUEUED', buildUuid: run.uuid };
+    if (b['build_outcome'] === 'success') return { state: 'succeeded', code: 'BUILD_SUCCEEDED', buildUuid: run.uuid };
+    return { state: 'failed', code: /^cancel/.test(String(b['build_outcome'])) ? 'BUILD_CANCELLED' : 'BUILD_FAILED', buildUuid: run.uuid };
   }
 
   async read(targetRef: string, kind: Kind): Promise<Snapshot> {
@@ -275,8 +312,8 @@ export class WorkerAdapter implements Provider, Observer {
         }
         if (b.ref === null) return { name: b.name, type };
         const setting = p.settings[b.name];
-        if (setting === undefined || settingRef(setting) !== b.ref) throw new Refused('another setting');
-        return typeof setting === 'string' ? { name: b.name, type, text: setting } : { name: b.name, type, ...setting };
+        if (setting === undefined || settingRef(setting) !== b.ref || !goodSetting(b.type, setting)) throw new Refused('another setting');
+        return typeof setting === 'string' ? { text: setting, name: b.name, type } : { ...setting, name: b.name, type };
       });
       return {
         path: `${this.#worker(e)}/versions`,

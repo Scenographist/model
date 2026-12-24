@@ -89,7 +89,7 @@ test('receipts, evidence and the release pair agree with the product at the pin'
   assert.ok(accepted > 20 && refused > 1000, `${accepted} accepted, ${refused} refused`);
   for (const doc of docs) assert.deepEqual(p.evidence.simulatedReleaseEvidence(doc), simulatedEvidence(doc));
 
-  const values: Partial<ReleaseRecord>[] = [{}, { artifactId: null }, { revision: null }, { builtAt: null }, { apiContract: null }, { apiContract: 'scenographist.api/v2' }, { capabilityContract: null }, { capabilityContract: 'scenographist.capabilities/v2' }];
+  const values: Partial<ReleaseRecord>[] = [{}, { artifactId: null }, { revision: null }, { builtAt: null }, { apiContract: null }, { apiContract: 'scenographist.api/v2' }, { capabilityContract: null }, { capabilityContract: 'scenographist.capabilities/v2' }, { apiContract: '' }, { revision: undefined as never }, { capabilityContract: undefined as never, builtAt: '' }];
   for (const a of values) for (const b of values) {
     const [f, x] = [record('frontend', undefined, a), record('api', undefined, b)];
     const { state, reason } = p.release.releasePair(f, x);

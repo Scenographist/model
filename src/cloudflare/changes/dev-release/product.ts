@@ -111,10 +111,11 @@ export interface ReleaseRecord { readonly component: 'frontend' | 'api'; readonl
 export interface Pair { readonly state: 'compatible' | 'incompatible' | 'unknown'; readonly reason: string }
 /** Whether a frontend and an API that say this about themselves belong together. */
 export function releasePair(frontend: ReleaseRecord, api: ReleaseRecord): Pair {
-  const differ = (k: 'apiContract' | 'capabilityContract'): boolean => frontend[k] !== null && api[k] !== null && frontend[k] !== api[k];
+  // Like the product, an empty or absent field is an unknown one.
+  const differ = (k: 'apiContract' | 'capabilityContract'): boolean => Boolean(frontend[k] && api[k]) && frontend[k] !== api[k];
   const mismatch = differ('apiContract') ? 'api_contract_mismatch' : differ('capabilityContract') ? 'capability_contract_mismatch'
-    : api.apiContract !== null && api.apiContract !== API_CONTRACT ? 'api_contract_unsupported' : api.capabilityContract !== null && api.capabilityContract !== CAPABILITY_VERSION ? 'capability_contract_unsupported' : null;
+    : api.apiContract && api.apiContract !== API_CONTRACT ? 'api_contract_unsupported' : api.capabilityContract && api.capabilityContract !== CAPABILITY_VERSION ? 'capability_contract_unsupported' : null;
   if (mismatch) return { state: 'incompatible', reason: mismatch };
-  const known = [frontend, api].every((r) => [r.artifactId, r.revision, r.builtAt, r.apiContract, r.capabilityContract].every((x) => x !== null && x !== ''));
+  const known = [frontend, api].every((r) => [r.artifactId, r.revision, r.builtAt, r.apiContract, r.capabilityContract].every(Boolean));
   return known ? { state: 'compatible', reason: 'contracts_match' } : { state: 'unknown', reason: 'attribution_unknown' };
 }

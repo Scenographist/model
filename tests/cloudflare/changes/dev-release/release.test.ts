@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { validate } from '../../../../src/core/json-schema.ts';
 import { Refusal } from '../../../../src/core/refusal.ts';
 import {
-  advance, artifactDigest, nextWrite, PHASES, prepare, receiptProblems, STAGE_ONLY_COMMAND, triggerDigest, type Advance, type Release, type ReleaseInput,
+  advance, artifactDigest, nextWrite, PHASES, prepare, receiptProblems, STAGE_ONLY_COMMAND, triggerDigest, type Advance, type Approval, type Release, type ReleaseInput,
 } from '../../../../src/cloudflare/changes/dev-release/index.ts';
 import { contracts, RELEASE_RECEIPT_SCHEMA } from '../../../../src/cloudflare/changes/dev-release/contracts.ts';
 import {
@@ -12,6 +12,7 @@ import {
 } from '../../../../src/cloudflare/changes/dev-release/testing.ts';
 
 const ACTOR = { requestId: '00000000-0000-4000-8000-000000000001', projectRef: 'ref_project-synthetic01', actorRef: 'ref_agent-executor01' };
+const approval = ({ planRef, grantRef }: { planRef: string; grantRef: string }): Approval => ({ ...ACTOR, planRef, grantRef });
 const refuses = (code: string) => (e: unknown): boolean => { assert.ok(e instanceof Refusal, String(e)); assert.equal(e.code, code, e.message); return true; };
 
 /** One look or one approved step. */
@@ -157,8 +158,8 @@ test('preparation refuses what is wrong before any write', async (t) => {
     ['a new class migration', 'DURABLE_OBJECT_MIGRATION', { identity: identity(COMMIT_2, D1, [...DURABLE_OBJECTS, { tag: 'v3' }]) }], ['another migration tag', 'DURABLE_OBJECT_MIGRATION', { migrationTag: 'v3' }],
     ['migrations that nobody knows', 'MIGRATIONS_UNKNOWN', {}, (w) => { w.migrations = null; }],
     ['an unknown binding form', 'INPUT_INVALID', { bindings: [{ name: 'DB', type: 'd1', ref: null }] }], ['a trigger for a direct upload', 'RECIPE_MIXED', { triggerDigest: 'a'.repeat(64) }],
-    ['a trigger that deploys', 'TRIGGER_SIDE_EFFECT', { recipe: 'workers-build' }, trigger('npx wrangler deploy')], ['a trigger that adds a command', 'TRIGGER_SIDE_EFFECT', { recipe: 'workers-build' }, trigger(`${STAGE_ONLY_COMMAND} && npx wrangler triggers deploy`)],
-    ['a trigger with another build command', 'BUILD_COMMAND_NOT_PINNED', { recipe: 'workers-build' }, trigger(STAGE_ONLY_COMMAND, 'make')], ['a trigger that was not reviewed', 'TRIGGER_CHANGED', { recipe: 'workers-build', triggerDigest: 'a'.repeat(64) }],
+    ['a trigger that deploys', 'TRIGGER_SIDE_EFFECT', { recipe: 'workers-build', triggerDigest: 'a'.repeat(64) }, trigger('npx wrangler deploy')], ['a trigger that adds a command', 'TRIGGER_SIDE_EFFECT', { recipe: 'workers-build', triggerDigest: 'a'.repeat(64) }, trigger(`${STAGE_ONLY_COMMAND} && npx wrangler triggers deploy`)],
+    ['a trigger with another build command', 'BUILD_COMMAND_NOT_PINNED', { recipe: 'workers-build', triggerDigest: 'a'.repeat(64) }, trigger(STAGE_ONLY_COMMAND, 'make')], ['a trigger that was not reviewed', 'TRIGGER_CHANGED', { recipe: 'workers-build', triggerDigest: 'a'.repeat(64) }],
     ['a Worker without a trigger', 'TRIGGER_MISSING', { recipe: 'workers-build' }, (w) => { w.entry = { ...w.entry, trigger: null }; }], ['a Worker that was never uploaded', 'WORKER_ABSENT', {}, (w) => { w.lab.dropVersion(w.version1); w.lab.seedTraffic([], 0); }],
   ];
   for (const [name, code, input, change] of cases) await t.test(name, async () => {
@@ -182,13 +183,13 @@ test('a step takes only the plan and the grant for that very step', async (t) =>
     const wanted = nextWrite(await w.releases.get(ref) as Release);
     const p = await w.approved('worker.version', { ...wanted?.value, artifactDigest: artifactDigest(other) });
     const calls = w.lab.log.length;
-    assert.equal((await advance(ref, { ...ACTOR, ...p }, w.ports)).code, 'PLAN_MISMATCH');
+    assert.equal((await advance(ref, approval(p), w.ports)).code, 'PLAN_MISMATCH');
     assert.equal(w.lab.log.length, calls, 'no call');
   });
   await t.test('a traffic plan before the version is verified', async () => {
     const { w, ref } = await ready();
     const p = await w.approved('worker.deployment', { worker: SCRIPT, versions: [{ versionRef: w.versionRef(w.version1), percentage: 100 }], artifactDigest: artifactDigest(other) });
-    assert.equal((await advance(ref, { ...ACTOR, ...p }, w.ports)).code, 'PLAN_MISMATCH');
+    assert.equal((await advance(ref, approval(p), w.ports)).code, 'PLAN_MISMATCH');
     assert.equal(w.lab.writes, 0);
   });
   await t.test('a missing grant makes no call, and a good one for the same plan still works', async () => {
@@ -199,15 +200,15 @@ test('a step takes only the plan and the grant for that very step', async (t) =>
     const denied = await advance(ref, { ...ACTOR, planRef: p.planRef, grantRef: 'ref_grant-of-nobody-1' }, w.ports);
     assert.deepEqual([denied.status, denied.code, w.lab.log.length - calls], ['denied', 'GRANT_MISSING', 0]);
     assert.equal(w.world.ledger.decisions.at(-1)?.outcome, 'denied');
-    assert.equal((await advance(ref, { ...ACTOR, ...p }, w.ports)).code, 'VERSION_UPLOADED');
+    assert.equal((await advance(ref, approval(p), w.ports)).code, 'VERSION_UPLOADED');
   });
   await t.test('a plan that ran is not taken again', async () => {
     const { w, ref } = await ready();
     w.lab.faults.push({ on: 'upload', fault: { status: 403 } });
     const wanted = nextWrite(await w.releases.get(ref) as Release);
     const p = await w.approved('worker.version', wanted?.value ?? {});
-    assert.equal((await advance(ref, { ...ACTOR, ...p }, w.ports)).code, 'PROVIDER_REJECTED');
-    assert.equal((await advance(ref, { ...ACTOR, ...p }, w.ports)).code, 'PLAN_USED');
+    assert.equal((await advance(ref, approval(p), w.ports)).code, 'PROVIDER_REJECTED');
+    assert.equal((await advance(ref, approval(p), w.ports)).code, 'PLAN_USED');
     assert.equal(w.lab.writes, 1);
   });
 });
@@ -260,7 +261,7 @@ test('two processes that go on at once make one effect', async () => {
   for (let i = 0; i < 4; i++) await step(w, ref);
   const wanted = nextWrite(await w.releases.get(ref) as Release);
   const [a, b] = [await w.approved('worker.deployment', wanted?.value ?? {}), await w.approved('worker.deployment', wanted?.value ?? {})];
-  await Promise.all([a, a, b].map((p) => advance(ref, { ...ACTOR, ...p }, w.ports)));
+  await Promise.all([a, a, b].map((p) => advance(ref, approval(p), w.ports)));
   const r = await finish(w, ref);
   assert.deepEqual([r.status, w.lab.count('traffic')], ['done', 1]);
 });
@@ -280,9 +281,9 @@ test('the trigger is read again right before it is used', async () => {
   const wanted = nextWrite(await w.releases.get(ref) as Release);
   const p = await w.approved('worker.build', wanted?.value ?? {});
   w.lab.trigger = { ...w.lab.trigger, deployCommand: 'npx wrangler deploy' };
-  const r = await advance(ref, { ...ACTOR, ...p }, w.ports);
+  const r = await advance(ref, approval(p), w.ports);
   assert.deepEqual([r.code, w.lab.writes], ['NOT_SENT', 0]);
-  assert.notEqual(triggerDigest(w.lab.trigger), wanted?.value['triggerDigest']);
+  assert.notEqual(triggerDigest(w.lab.definition), wanted?.value['triggerDigest']);
 });
 
 test('one advance makes a bounded number of calls', async () => {
@@ -295,7 +296,7 @@ test('one advance makes a bounded number of calls', async () => {
     const write = r.steps.some((s) => s.outcome === 'open') ? null : nextWrite(r);
     const p = write ? await w.approved(write.kind, write.value) : null;
     const before = w.lab.log.length;
-    const out = await advance(ref, p ? { ...ACTOR, ...p } : null, w.ports);
+    const out = await advance(ref, p ? approval(p) : null, w.ports);
     most = Math.max(most, w.lab.log.length - before);
     if (out.status !== 'ok') w.clock.advance(30_000);
   }

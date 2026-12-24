@@ -34,6 +34,7 @@
   "buildMs": 1200000,
   "healthMs": 600000,
   "observeMs": 300000,
+  "quietMs": 900000,
   "tries": 3
  },
  "phases": [

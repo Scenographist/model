@@ -2,10 +2,10 @@
 import { canonicalJson, type Schema } from '../../../core/json-schema.ts';
 import { DIGEST, object, oneOf, list, REF, text, UTC } from '../../architecture/catalog/index.ts';
 import { publish } from '../planner/contracts.ts';
-import { PINNED_BUILD_COMMAND, READS, STAGE_ONLY_COMMAND } from './adapter.ts';
+import { PINNED_BUILD_COMMAND, PROTECTED_WORKERS, READS, STAGE_ONLY_COMMAND } from './adapter.ts';
 import { TEMPLATES } from './fragment.ts';
 import { EVIDENCE_SCHEMA } from './product.ts';
-import { LIMITS, PHASES, PROTECTED_WORKERS, RECEIPT_SCHEMA_ID, RECIPES } from './release.ts';
+import { LIMITS, PHASES, RECEIPT_SCHEMA_ID, RECIPES } from './release.ts';
 
 const evidence = (kind: string): Schema => object({ schema: { const: EVIDENCE_SCHEMA }, evidence: { const: 'simulated' }, qualification: { const: 'fixture-only' }, kind: { const: kind }, sourceReceipt: DIGEST, digest: DIGEST });
 export const RELEASE_RECEIPT_SCHEMA: Schema = object({

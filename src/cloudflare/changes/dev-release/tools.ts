@@ -2,7 +2,7 @@
 import { validate } from '../../../core/json-schema.ts';
 import { Refusal } from '../../../core/refusal.ts';
 import type { BaseInput, Job, Result } from '../../architecture/catalog/index.ts';
-import { handle, iso, refFor, word } from '../planner/index.ts';
+import { AUDIT_LOST, iso, refFor, word } from '../planner/index.ts';
 import fragment from './fragment.ts';
 import { advance, nextWrite, type Advance, type Phase, type Release, type ReleasePorts, type Status } from './release.ts';
 
@@ -15,9 +15,9 @@ const STEPS = { trigger: 'worker.build', 'version-upload': 'worker.version', tra
 async function run(tool: 'worker.build' | 'worker.deploy', given: unknown, ctx: ReleaseContext): Promise<Result<ReleaseData>> {
   const spec = fragment.operations.find((o) => o.tool === tool && o.variant === (given as { step?: unknown } | null)?.step);
   const errors = spec ? validate(spec.inputSchema, given).errors.map((e) => `${e.path || '/'} ${e.keyword}`) : ['/step is not one of the variants'];
-  const record = async (q: ToolInput | null, code: string): Promise<string | null> => ctx.ledger.recordDecision({
+  const record = async (q: ToolInput | null, code: string, outcome: 'allowed' | 'denied' = 'denied'): Promise<string | null> => ctx.ledger.recordDecision({
     requestId: q?.requestId ?? 'invalid', projectRef: ctx.projectRef, actorRef: ctx.actorRef, operation: spec ? `${tool}/${spec.variant}` : tool, environment: 'development', targetRef: q?.target ?? null, planRef: q?.planRef ?? null, risk: null, policyRevision: null,
-    outcome: 'denied', code, at: iso(ctx.clock.now()),
+    outcome, code, at: iso(ctx.clock.now()),
   }).catch(() => null);
   if (!spec || errors.length) { await record(null, 'INVALID'); throw new Refusal('INVALID', [...new Set(errors)].slice(0, 10)); }
   const q = given as ToolInput;
@@ -28,12 +28,15 @@ async function run(tool: 'worker.build' | 'worker.deploy', given: unknown, ctx: 
   // The step, the target and, when the step already runs, the plan must be the ones of this release.
   let out: Advance;
   if (!write || write.kind !== kind || write.target !== q.target || (open && open.planRef !== q.planRef)) out = { status: 'denied', code: now ? 'WRONG_STEP' : 'RELEASE_UNKNOWN', release: null, effect: null };
+  // An opened step goes on under its own approval, and only for whoever opened it.
+  else if (open && (open.grantRef !== q.grantRef || open.projectRef !== ctx.projectRef || open.actorRef !== ctx.actorRef)) out = { status: 'denied', code: 'OTHER_ACTOR', release: null, effect: null };
   else out = await advance(q.releaseRef, { requestId: q.requestId, projectRef: ctx.projectRef, actorRef: ctx.actorRef, planRef: q.planRef, grantRef: q.grantRef }, ctx);
   // The executor stored its own decision. What never reached it is stored here.
-  const auditId = out.effect?.auditId ?? await record(q, out.code) ?? handle('audit-lost', '0'.repeat(20));
+  const auditId = out.effect?.auditId ?? await record(q, out.code, out.status === 'denied' ? 'denied' : 'allowed') ?? AUDIT_LOST;
   const base = { v: 1 as const, requestId: q.requestId, evidenceRefs: out.effect?.entryRef ? [out.effect.entryRef] : [], observedAt: iso(ctx.clock.now()), warnings: out.status === 'ok' ? [] : [word(out.code)], auditId };
   const job = (state: Job['state']): Job => ({ ref: q.releaseRef, state, retryAfterMs: 30_000 });
   const data = (r: Release): ReleaseData => ({ releaseRef: r.ref, phase: r.phase, state: r.status, ...(r.receipt ? { receiptRef: refFor('receipt', r.receipt.digest) } : {}) });
+  if (auditId === AUDIT_LOST && out.status === 'denied') return { ...base, status: 'unavailable', warnings: [...base.warnings, 'audit-unavailable'], error: { code: 'UNAVAILABLE', retryable: true } };
   switch (out.status) {
     case 'ok': return { ...base, status: 'ok', data: data(out.release as Release) };
     case 'pending': return { ...base, status: 'pending', data: job(out.code === 'OUTCOME_UNKNOWN' ? 'unknown' : 'verifying') as unknown as ReleaseData };
