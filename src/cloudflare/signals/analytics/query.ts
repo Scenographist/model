@@ -17,7 +17,7 @@ export interface MetricsOptions {
   /** Provider calls in five minutes. The provider allows 300 GraphQL queries to one user, who may have other work. */
   readonly maxCalls?: number;
 }
-export interface Metrics { call(tool: string, input: unknown): Promise<Result> }
+export interface Metrics { call(tool: string, input: unknown, signal?: AbortSignal): Promise<Result> }
 
 const FIVE_MINUTES = 5 * 60_000;
 const DAY = 24 * 3_600_000;
@@ -155,5 +155,5 @@ export function createMetrics({ session, maxCalls = 100 }: MetricsOptions): Metr
     const { window, resolution } = call.input as unknown as { window: { from: string; to: string }; resolution: Resolution };
     return session.page(call, scope, () => (name === 'queue-backlog' ? backlog(read, scope, node) : history(read, scope, node, name, resolution, window)));
   };
-  return { call: (tool, input) => session.call(tool, input, { 'metrics.query': query }) };
+  return { call: (tool, input, signal) => session.call(tool, input, { 'metrics.query': query }, signal) };
 }

@@ -175,7 +175,7 @@ test('retention that shrinks: old steps are marked, and not asked for', async ()
 test('what the plan does not allow is not asked for', async () => {
   for (const [limits, want] of [
     [{ enabled: false }, ['unavailable', 'dataset-not-enabled']], [{ ...LIMITS, maxDuration: 3600 }, ['denied', 'window-too-long-for-dataset']], [{ ...LIMITS, maxPageSize: 100 }, ['unavailable', 'dataset-limits-too-low']],
-    [{ ...LIMITS, maxNumberOfFields: 1 }, ['unavailable', 'dataset-limits-too-low']], [{ enabled: true }, ['failed', 'dataset-limits-unknown']], [null, ['failed', 'dataset-limits-unknown']],
+    [{ ...LIMITS, maxNumberOfFields: 1 }, ['unavailable', 'dataset-limits-too-low']], [{ enabled: true }, ['failed', 'dataset-limits-unknown']], [null, ['failed', 'malformed-page']],
   ] as const) {
     const s = setup([invocations(0, 1, 0)], { limits });
     const r = await s.ask('requests');
@@ -297,4 +297,13 @@ test('the published examples are what the tool answers', async () => {
     const { auditId: _a, ...rest } = await map.call('metrics.query', request);
     assert.deepEqual(rest, result, name);
   }
+});
+
+test('a caller that gives up causes no further query', async () => {
+  const s = setup([invocations(0, 1, 0)]);
+  const stop = new AbortController();
+  const answer = s.w.answer;
+  s.w.answer = (a, signal) => { stop.abort(); return answer(a, signal); };
+  const r = await s.map.call('metrics.query', { v: 1, requestId: REQUEST_ID, target: s.ref('api'), series: 'requests', window: span(0, 3), resolution: 'hour' }, stop.signal);
+  assert.deepEqual([r.status, r.warnings, s.calls().length], ['unavailable', ['cancelled'], 1]);
 });
