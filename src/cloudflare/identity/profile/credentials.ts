@@ -29,16 +29,23 @@ export class SecretValue {
   [inspect.custom](): string { return '[credential]'; }
 }
 
-/** Looks for the material in every string, key and byte a result can reach. */
+/**
+ * Looks for the material in every string, key and byte a result can reach. What
+ * cannot be searched, such as a function or a response object, counts as holding it.
+ */
 function contains(value: unknown, material: string, seen = new Set<unknown>()): boolean {
   if (typeof value === 'string') return value.includes(material);
+  if (typeof value === 'function' || typeof value === 'symbol') return true;
   if (value === null || typeof value !== 'object' || seen.has(value)) return false;
   seen.add(value);
   if (ArrayBuffer.isView(value)) return Buffer.from(value.buffer, value.byteOffset, value.byteLength).includes(material);
   if (value instanceof ArrayBuffer) return Buffer.from(value).includes(material);
   if (value instanceof Map) return [...value].some((pair) => contains(pair, material, seen));
   if (value instanceof Set || value instanceof Headers) return [...value].some((v) => contains(v, material, seen));
-  return Reflect.ownKeys(value).some((k) => (typeof k === 'string' && k.includes(material)) || contains(Reflect.get(value, k), material, seen));
+  if (value instanceof Date) return false;
+  const proto: unknown = Object.getPrototypeOf(value);
+  if (!Array.isArray(value) && proto !== null && proto !== Object.prototype) return true;
+  return Reflect.ownKeys(value).some((k) => typeof k === 'symbol' || k.includes(material) || contains(Reflect.get(value, k), material, seen));
 }
 
 /** A broker-local store of credentials. `ref` is the broker's own name for one, never shown to a caller. */

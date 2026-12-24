@@ -155,6 +155,9 @@ export function grantProblems(m: GrantManifest, p: ProjectProfile): string[] {
   const problems: string[] = [];
   const scopes = new Set([...p.accountAliases, ...p.zoneAllowlist].map((s) => s.alias));
   if (m.grants.some((g) => !scopes.has(g.scopeAlias))) problems.push('a grant names an account or zone that is not listed');
+  const accountOf = (alias: string): string => p.zoneAllowlist.find((z) => z.alias === alias)?.accountAlias ?? alias;
+  // The token of an account works only in that account. A user's token may reach several.
+  if (m.grants.some((g) => { const c = p.credentialRefs[g.slot]; return c?.tokenType === 'account' && c.accountAlias !== accountOf(g.scopeAlias); })) problems.push('a grant lies outside the account that owns its token');
   const keys = m.grants.map((g) => `${g.slot} ${g.permissionGroup} ${g.scopeAlias}`);
   if (new Set(keys).size !== keys.length) problems.push('a grant is listed twice');
   if (!(instant(m.issuedAt) < instant(m.expiresAt)) || m.grants.some((g) => Number.isNaN(instant(g.expiresAt)))) problems.push('a validity period is empty');
