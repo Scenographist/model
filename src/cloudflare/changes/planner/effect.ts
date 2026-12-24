@@ -180,8 +180,14 @@ const planRisk = (plan: unknown): { ref: string | null; target: string | null; r
   return { ref: p.ref, target: p.target.ref, risk: p.risk, policy: p.policyRevision, operation: p.operation?.id ?? 'review', environment: p.target.environment };
 };
 
-/** Runs one approved plan. Every refusal before the reservation makes no provider call at all. */
-export async function execute(given: EffectRequest, ports: EffectPorts): Promise<EffectResult> {
+/** A caller's own last check. It only reads, and answers with a code to stop with. */
+export type Guard = () => Promise<string | null>;
+
+/**
+ * Runs one approved plan. Every refusal before the reservation makes no provider call at all.
+ * `guard` runs once the target is reserved and read, so nothing that shares the ledger can change it afterwards.
+ */
+export async function execute(given: EffectRequest, ports: EffectPorts, guard: Guard | null = null): Promise<EffectResult> {
   const { clock, ledger } = ports;
   const { plan: planGiven, ...rest } = given;
   const sane = validate(REQUEST_SCHEMA, rest).valid;
@@ -258,6 +264,8 @@ export async function execute(given: EffectRequest, ports: EffectPorts): Promise
       const dep = await read(ref, kind);
       if (dep.state !== 'present' || dep.targetRef !== ref || dep.kind !== kind || dep.environment !== plan.target.environment || dep.scopeRef !== plan.scopeRef) return await stop('DEPENDENCY_MISSING');
     }
+    const objection = guard ? await within(clock, deadlineMs, guard) : null;
+    if (objection !== null) return await stop(/^[A-Z][A-Z0-9_]{0,63}$/.test(objection) ? objection : 'GUARD');
   } catch { return stop('UNREADABLE'); }
   // Reading took time. What allowed this must still hold now.
   let last: number;

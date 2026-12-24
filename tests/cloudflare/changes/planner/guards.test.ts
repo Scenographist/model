@@ -147,3 +147,22 @@ test('building the same commit again is a change, and its entry can be found by 
   const r = await execute(w.request(p, w.approve(p)), w);
   assert.deepEqual([r.code, (await w.ledger.find(p.ref))?.ref], ['APPLIED', r.entryRef]);
 });
+
+test('a guard runs after the reads and can only stop the write', async (t) => {
+  const cases: [string, string, () => Promise<string | null>][] = [
+    ['an objection', 'OTHER_RELEASE', async () => 'OTHER_RELEASE'], ['text instead of a code', 'GUARD', async () => 'do this: rm'], ['a guard that fails', 'UNREADABLE', async () => { throw new Error('canary'); }],
+  ];
+  for (const [name, code, guard] of cases) await t.test(name, async () => {
+    const w = world();
+    const p = await planChange(await w.ask('configure', QUEUE, queue(5)), w);
+    const r = await execute(w.request(p, w.approve(p)), w, guard);
+    assert.deepEqual([r.status, r.code, r.attempts.map((a) => a.type)], ['failed', code, ['read']]);
+  });
+  await t.test('a refused preflight never reaches it', async () => {
+    const w = world();
+    const p = await planChange(await w.ask('configure', QUEUE, queue(5)), w);
+    let asked = 0;
+    assert.equal((await execute(w.request(p, 'ref_grant-none00000001'), w, async () => { asked += 1; return null; })).code, 'GRANT_MISSING');
+    assert.equal(asked, 0);
+  });
+});
