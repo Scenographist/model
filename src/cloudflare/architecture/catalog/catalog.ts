@@ -158,6 +158,7 @@ function specProblems(o: OperationSpec): string[] {
   }
   if (!mayRetry(o) && (o.retries.max || o.retries.on.length)) fail('RETRIES', 'only a read that sends something may be sent again');
   if (o.effect !== 'read' && o.paging) fail('PAGING', 'only a read has pages');
+  if (o.paging && (o.paging.sizeParam === null) !== (o.paging.codec === 'single' || o.provider.kind !== 'rest')) fail('PAGING', 'a paged REST call names its size parameter, and nothing else has one');
   if (o.idempotency !== idempotencyFor(o)) fail('IDEMPOTENCY', 'does not fit the effect');
   const most = sends ? (o.paging?.maxPages ?? 1) * (o.retries.max + 1) : o.uses.length ? LIMITS.pages * (LIMITS.retries + 1) : 0;
   if (o.budget.calls > most || (most > 0 && o.budget.calls < 1)) fail('BUDGET', `calls must be ${most ? `1 to ${most}` : 'zero'}`);

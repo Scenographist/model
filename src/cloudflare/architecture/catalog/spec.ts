@@ -73,7 +73,7 @@ export interface OperationSpec {
   readonly outputSchema: Schema;
   /** The only provider fields that may leave the adapter. `supplied` is added by the broker. */
   readonly projection: {
-    /** JSON pointer to the list in the provider's response, or null for a single object. */
+    /** JSON pointer to the list inside `result` (REST) or `data` (GraphQL), or null for a single object. */
     readonly collection: string | null;
     readonly fields: readonly { readonly from: string; readonly to: string; readonly transform: (typeof TRANSFORMS)[number] }[];
     readonly supplied: readonly string[];
@@ -92,7 +92,16 @@ export interface OperationSpec {
   readonly impacts: readonly (typeof IMPACTS)[number][];
   readonly risk: Readonly<Record<Environment, Risk>>;
   readonly approval: Readonly<Record<Environment, Approval>>;
-  readonly paging: { readonly codec: (typeof CODECS)[number]; readonly maxPages: number; readonly pageSize: number; readonly stableId: string } | null;
+  readonly paging: {
+    /** `cursor` reads result_info.cursor or result_info.cursors.after, `page_token` reads result_info.next_page_token, and `single` has everything in one answer. */
+    readonly codec: (typeof CODECS)[number];
+    readonly maxPages: number;
+    readonly pageSize: number;
+    /** JSON pointer inside an item to what identifies it. */
+    readonly stableId: string;
+    /** What the provider calls the page size. Null for `single`. */
+    readonly sizeParam: 'per_page' | 'limit' | null;
+  } | null;
   readonly windowHours: number | null;
   readonly retries: { readonly max: number; readonly on: readonly ErrorCode[] };
   readonly idempotency: 'local-digest' | 'safe-read' | 'single-use-ledger';
@@ -152,13 +161,14 @@ export const idempotencyFor = (o: Pick<OperationSpec, 'effect'>): OperationSpec[
 /** Only a read that sends something itself is sent again. What an operation uses retries on its own. */
 export const mayRetry = (o: Pick<OperationSpec, 'effect' | 'provider'>): boolean => o.effect === 'read' && (o.provider.kind === 'rest' || o.provider.kind === 'graphql');
 
-type Derived = 'v' | 'inputSchema' | 'outputSchema' | 'approval' | 'risk' | 'retries' | 'idempotency' | 'audit' | 'errors' | 'exposure' | 'uses' | 'impacts' | 'windowHours' | 'projection' | 'provider';
+type Derived = 'v' | 'inputSchema' | 'outputSchema' | 'approval' | 'risk' | 'retries' | 'idempotency' | 'audit' | 'errors' | 'exposure' | 'uses' | 'impacts' | 'windowHours' | 'projection' | 'provider' | 'paging';
 type DraftProvider = Exclude<Provider, { kind: 'rest' }> | (Omit<Extract<Provider, { kind: 'rest' }>, 'body'> & { readonly body?: Body | null });
 export interface OperationDraft extends Omit<OperationSpec, Derived>, Partial<Pick<OperationSpec, 'exposure' | 'uses' | 'impacts' | 'windowHours' | 'errors' | 'retries'>> {
   readonly input?: Omit<InputShape, 'paged' | 'windowed'>;
   readonly data: Schema;
   readonly provider: DraftProvider;
   readonly projection: Omit<OperationSpec['projection'], 'beside'> & { readonly beside?: readonly string[] };
+  readonly paging: (Omit<NonNullable<OperationSpec['paging']>, 'sizeParam'> & { readonly sizeParam?: 'per_page' | 'limit' | null }) | null;
   /** Raises the risk above the floor. It cannot lower it. An operation with `uses` must reach what it uses. */
   readonly atLeast?: Partial<Record<Environment, Risk>>;
 }
@@ -167,7 +177,8 @@ export interface OperationDraft extends Omit<OperationSpec, Derived>, Partial<Pi
 export function operation(draft: OperationDraft): OperationSpec {
   const { input = {}, data, atLeast = {}, ...given } = draft;
   const provider: Provider = given.provider.kind === 'rest' ? { ...given.provider, body: given.provider.body ?? null } : given.provider;
-  const base = { exposure: 'tool' as const, uses: [], impacts: [], windowHours: null, ...given, provider, projection: { ...given.projection, beside: given.projection.beside ?? [] } };
+  const paging = given.paging && { ...given.paging, sizeParam: given.paging.codec === 'single' || provider.kind !== 'rest' ? null : given.paging.sizeParam ?? 'per_page' as const };
+  const base = { exposure: 'tool' as const, uses: [], impacts: [], windowHours: null, ...given, provider, paging, projection: { ...given.projection, beside: given.projection.beside ?? [] } };
   const per = <T>(f: (e: Environment) => T) => Object.fromEntries(ENVIRONMENTS.map((e) => [e, f(e)])) as Record<Environment, T>;
   const risk = per((e) => maxRisk(riskFloor(base, e), atLeast[e] ?? 'L'));
   const discriminator: Record<string, Schema> = base.discriminator === null ? {} : { [base.discriminator]: { const: base.variant } };
@@ -218,7 +229,7 @@ export const SPEC_JSON_SCHEMA: Schema = object({
   }),
   scope: object({ boundary: oneOf('project', 'account', 'zone'), targets: list(oneOf(...RESOURCE_KINDS), RESOURCE_KINDS.length, { ...unique, minItems: 1 }) }),
   effect: oneOf(...EFFECTS), impacts: list(oneOf(...IMPACTS), IMPACTS.length, unique), risk: each(oneOf(...RISKS)), approval: each(oneOf(...APPROVALS)),
-  paging: nullable(object({ codec: oneOf(...CODECS), maxPages: int(1, LIMITS.pages), pageSize: int(1, LIMITS.pageSize), stableId: POINTER })),
+  paging: nullable(object({ codec: oneOf(...CODECS), maxPages: int(1, LIMITS.pages), pageSize: int(1, LIMITS.pageSize), stableId: POINTER, sizeParam: nullable(oneOf('per_page', 'limit')) })),
   windowHours: nullable(int(1, LIMITS.windowHours)),
   retries: object({ max: int(0, LIMITS.retries), on: list(oneOf('THROTTLED', 'TIMEOUT', 'UNAVAILABLE'), 3, unique) }),
   idempotency: oneOf('local-digest', 'safe-read', 'single-use-ledger'),

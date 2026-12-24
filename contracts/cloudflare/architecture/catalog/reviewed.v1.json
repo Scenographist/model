@@ -21,7 +21,7 @@
   },
   {
     "operation": "inventory.list/worker",
-    "digest": "be7a8be18fa34494aa5c314625025e962f501a877c1c103bcddbd2b514479090",
+    "digest": "63105e1b15214dac882dcc7984c08c886a1286fb7a6b1b1cd4fcc751ab6b8915",
     "risk": {
       "development": "R",
       "preview": "R",
@@ -31,7 +31,7 @@
   },
   {
     "operation": "inventory.list/zone",
-    "digest": "444e59e3b99c0ee55411ca409db074125a9d054d3a54d2d79181be9118336704",
+    "digest": "c4ae6389a30928f6757c1d8af9423f306782534bd65bd2aa7a4643f0312eb2ea",
     "risk": {
       "development": "R",
       "preview": "R",
@@ -51,7 +51,7 @@
   },
   {
     "operation": "worker.inspect/versions",
-    "digest": "797978117ea40fd4f0358ffb136b43e93add236f9bda707f9434c20b80647f48",
+    "digest": "3657a5cb183410bd14652900bd5cc9493f28bbf7ee3ead5c7e62fcdaab5c77ca",
     "risk": {
       "development": "R",
       "preview": "R",
