@@ -20,12 +20,12 @@ console.log(summarize(report));
 
 `sample-registry.json` holds six operations from the catalogue (#73) at the commit it names, and three made-up writes, because the catalogue has none yet.
 
-`expectations.catalog.json` answers for the operations that the catalogue has once #85 and #86 are merged: 17 reading tools, 12 planning variants without an answer yet, and 12 internal provider calls. An operation in the catalogue without an entry fails the suite.
+`expectations.catalog.json` answers for the reading tools of #85, #86, #87, #88 and #91 and for their internal provider calls. The 12 planning variants are named without an answer. An operation in the catalogue without an entry fails the suite. Expected traffic is worked out by hand from the published formula, never read back from the simulator.
 
 ## Against the real code
 
-`tests/cloudflare/verification/conformance/siblings.ts` puts the inventory (#85) and the Worker map (#86) behind the `Broker` interface. The test runs on any branch that has them and is skipped elsewhere. Requests go through a bridge in that file, because the transport of #82 does not return the raw page that the readers need, so results about retries and waiting are about the bridge.
-`known-failures.json` lists what the suite found and who was told. A failure that is not listed breaks the test.
+`tests/cloudflare/verification/conformance/siblings.ts` puts the inventory (#85), Worker map (#86), state map (#87), optional services (#88) and metrics (#91) behind the `Broker` interface. The test runs on any branch that has them and is skipped elsewhere. Requests go through a bridge in that file, because the transport of #82 does not return the raw page that the readers need, so results about retries and waiting are about the bridge.
+`known-failures.json` lists what the suite found and who was told. A failure that is not listed breaks the test, and so does an entry that no longer happens.
 
 ## Checks
 
@@ -80,7 +80,8 @@ Pass `profiles: ['aurora-production']` and `checks: ['pagination']`. The detail 
 - The reference broker in the tests exists to test this suite. It is not the connector.
 - `errors.json` allows two codes where #62 leaves room for two readings. Tighten it when #82 has decided.
 - Rows about versions, builds, deployments and routes name no project, so no adapter could notice another project's row in them. `provider-mixup` is skipped there, with that reason.
-- Not covered: GraphQL operations, planners' content, and a real process boundary.
+- Optional services are only checked while disabled. The simulator has none of them.
+- Not covered: planners' content, and a real process boundary.
 - Ownership of the expectations is with one session so far. They need an independent review.
 
 ## Roll back
