@@ -1,24 +1,7 @@
 {
- "schema": "sceno.model.cf-known-failures/v1",
- "note": "What the suite found in the code of other issues, and the owners were told. Each text is matched whole, so a new failure breaks the test, and so does an entry that no longer happens. `only` names the composition: `identity` is the one with the real profile, policy engine and ledger, `stand-in` the one without. `failures` has been empty since integration run 6, and again after run 7.",
- "reportedOn": "2026-12-24",
- "failures": [],
- "writes": [
-  {
-   "check": "a late write over a newer change",
-   "changes": [
-    "state.configure/d1",
-    "state.configure/queue",
-    "state.configure/queue-consumer",
-    "edge.configure/dns-edit",
-    "edge.configure/route-edit",
-    "edge.configure/tls-setting",
-    "edge.configure/access-policy",
-    "edge.configure/worker-settings"
-   ],
-   "problem": "the late write replaced a newer change that was reported as done",
-   "issue": 89,
-   "reason": "The quiet time after a lost answer belongs to one attempt and not to the target. When a read happens to show the wanted state, the attempt is settled at once and the next change may start"
-  }
- ]
+  "schema": "sceno.model.cf-known-failures/v1",
+  "note": "What the suite found in the code of other issues, and the owners were told. Each text is matched whole, so a new failure breaks the test, and so does an entry that no longer happens. `only` names the composition: `identity` is the one with the real profile, policy engine and ledger, `stand-in` the one without. `failures` has been empty since integration run 6, and again after run 7. `writes` held one defect of #89 in eight changes, a late write over a newer change, until a0b5f2a.",
+  "reportedOn": "2026-12-24",
+  "failures": [],
+  "writes": []
 }
