@@ -1,5 +1,5 @@
 {
-  "digest": "08f3a8d5ecc03f7e15e9dbf2e641f7b4ecdb2d2dfb739e6f89c9ffcd31b8572f",
+  "digest": "dcb1ac102bf7dd1cccd027df6dda15f0279c7b8121fb51064289254c91c262f5",
   "fragments": [
     {
       "domain": "change-seed",
@@ -85,6 +85,7 @@
         "evidence": null
       },
       "projection": {
+        "beside": [],
         "collection": null,
         "fields": [],
         "supplied": [
@@ -187,6 +188,7 @@
         "evidence": null
       },
       "projection": {
+        "beside": [],
         "collection": null,
         "fields": [],
         "supplied": [
@@ -309,6 +311,7 @@
         }
       },
       "projection": {
+        "beside": [],
         "collection": "",
         "fields": [
           {
@@ -325,13 +328,14 @@
         "supplied": [
           "environment",
           "kind",
+          "nameAlias",
           "observedAt",
           "relations",
-          "source",
-          "nameAlias"
+          "source"
         ]
       },
       "provider": {
+        "body": null,
         "kind": "rest",
         "method": "GET",
         "params": {
@@ -447,17 +451,18 @@
         }
       },
       "projection": {
+        "beside": [],
         "collection": "",
         "fields": [
-          {
-            "from": "/id",
-            "to": "ref",
-            "transform": "ref"
-          },
           {
             "from": "/name",
             "to": "nameAlias",
             "transform": "alias"
+          },
+          {
+            "from": "/id",
+            "to": "ref",
+            "transform": "ref"
           },
           {
             "from": "/modified_on",
@@ -474,6 +479,7 @@
         ]
       },
       "provider": {
+        "body": null,
         "kind": "rest",
         "method": "GET",
         "params": {},
@@ -552,7 +558,6 @@
       "errors": [
         "DENIED",
         "INVALID",
-        "PARTIAL",
         "PROVIDER",
         "STALE",
         "THROTTLED",
@@ -586,17 +591,18 @@
         }
       },
       "projection": {
+        "beside": [],
         "collection": null,
         "fields": [
-          {
-            "from": "/bindings",
-            "to": "relations",
-            "transform": "ref"
-          },
           {
             "from": "/compatibility_date",
             "to": "compatibilityDate",
             "transform": "copy"
+          },
+          {
+            "from": "/bindings",
+            "to": "relations",
+            "transform": "ref"
           }
         ],
         "supplied": [
@@ -609,6 +615,7 @@
         ]
       },
       "provider": {
+        "body": null,
         "kind": "rest",
         "method": "GET",
         "params": {
@@ -724,6 +731,7 @@
         }
       },
       "projection": {
+        "beside": [],
         "collection": "/items",
         "fields": [
           {
@@ -747,6 +755,7 @@
         ]
       },
       "provider": {
+        "body": null,
         "kind": "rest",
         "method": "GET",
         "params": {
@@ -788,13 +797,14 @@
       "windowHours": null
     }
   ],
+  "reviewedDigest": "323ce1e1e4d77762803af33bc61825bd8a07d5dc01fe74764999acb0f8542a19",
   "schema": "sceno.model.cloudflare.catalog/v1",
   "tools": [
     {
       "description": "deploy: Plan a deployment of one Worker. It changes nothing. rollback: Plan the return of one Worker to an earlier version. It changes nothing.",
-      "inputSchemaSha256": "17e41d4c502c0ba6db262ad02fea264803c3697d0fa09cf43ff72a7a0a625e0a",
+      "inputSchemaSha256": "faa96a7c8eb4c856f78fa67f2e3f6ec427dedf5dad6f10fb11fb383311c76b50",
       "name": "change.plan",
-      "outputSchemaSha256": "c6137605236141db3eb63e0245a725df2febe9dc34f6af59adb09c8a4d81c07a",
+      "outputSchemaSha256": "6ec623f61945c68e3f101818f7faef174a1a15b69a40c162b30ec7d35f5849ff",
       "variants": [
         "deploy",
         "rollback"
@@ -802,9 +812,9 @@
     },
     {
       "description": "worker: List the Workers that this project may see. zone: List the zones that this project may see.",
-      "inputSchemaSha256": "590ecb28aac376689a15acfef8d00209d7b8effc277bc70a291415a0555180c9",
+      "inputSchemaSha256": "b4e7999cad64c8c44f5e94748c257aa6f7d74240ecea4afbd4435c1ced0e76d6",
       "name": "inventory.list",
-      "outputSchemaSha256": "0fb39ef6b85082e7edab95aa9e53f6470149eb1d69d5dd0f89d5aea77ea8e540",
+      "outputSchemaSha256": "e15dca822ccea2d6fcf0b956d0e4b79ac8401036148f04bcef0a5e2098400341",
       "variants": [
         "worker",
         "zone"
@@ -812,9 +822,9 @@
     },
     {
       "description": "settings: Show the settings of one Worker, with its bindings as references. versions: List the uploaded versions of one Worker.",
-      "inputSchemaSha256": "9eaeaf9a8df142df7b728b7144e2f73466e3c9f681edd7ace21bdf711df24726",
+      "inputSchemaSha256": "8f628f77bf77917fd23f1994b989c7692d5ce2c5cde2e8813de88c409b61c646",
       "name": "worker.inspect",
-      "outputSchemaSha256": "1643f3c0be0084c3f597e9298bc39a47d1cd0110f071c6a0929e2fcd92b4c729",
+      "outputSchemaSha256": "3fd297dc2d0bb029416572b6fc060af110b51b7e44760b6fbce47d5b1b3acc02",
       "variants": [
         "settings",
         "versions"

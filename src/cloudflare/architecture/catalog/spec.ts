@@ -11,12 +11,21 @@ export const FRAGMENT_SCHEMA = 'sceno.model.cloudflare.fragment/v1';
 
 export const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] as const;
 /** Where a path or query value comes from. Never from the request itself. */
-export const SCOPE_VALUES = ['account.id', 'zone.id', 'target.id', 'target.name', 'parent.id', 'parent.name', 'request.window.from', 'request.window.to'] as const;
+export const SCOPE_VALUES = [
+  'account.id', 'zone.id', 'target.id', 'target.name', 'parent.id', 'parent.name', 'request.window.from', 'request.window.to',
+  /** From an approved plan that the ledger holds, never from the request. */
+  'plan.desired', 'plan.artifact',
+] as const;
 export type ScopeValue = (typeof SCOPE_VALUES)[number];
 
+/** A fixed request body that was reviewed. Only its blanks are filled in, from the scope. */
+export interface Body { readonly templateId: string; readonly templateSha256: string; readonly values: Readonly<Record<string, ScopeValue>> }
+
 export type Provider =
-  /** Computed in the broker. Nothing is sent. */
+  /** Computed in the broker, or put together from the operations in `uses`. */
   | { readonly kind: 'local' }
+  /** Reads or changes the broker's own job records. Nothing is sent. */
+  | { readonly kind: 'journal' }
   | {
     readonly kind: 'rest';
     readonly method: (typeof METHODS)[number];
@@ -25,13 +34,14 @@ export type Provider =
     readonly params: Readonly<Record<string, ScopeValue>>;
     /** Fixed text, or a value from the resolved scope. Paging parameters come from the codec. */
     readonly query: Readonly<Record<string, { readonly fixed: string } | { readonly from: ScopeValue }>>;
+    readonly body: Body | null;
   }
   /** A reviewed document that the broker stores. The query text is never an input. */
-  | { readonly kind: 'graphql'; readonly documentId: string; readonly documentSha256: string };
+  | { readonly kind: 'graphql'; readonly documentId: string; readonly documentSha256: string; /** At least the account or the zone, so that no document can ask for more. */ readonly variables: Readonly<Record<string, ScopeValue>> };
 
 export const EFFECTS = ['none', 'read', 'write', 'delete'] as const;
 export type Effect = (typeof EFFECTS)[number];
-/** Writes here always need a person, also in development. */
+/** What a write also touches. Any of these needs a person, also in development. */
 export const IMPACTS = ['dns', 'route', 'tls', 'waf', 'access', 'secret', 'migration', 'account-security', 'billing'] as const;
 export const APPROVALS = ['none', 'sensitive-grant', 'development-grant', 'human', 'human-and-independent'] as const;
 export type Approval = (typeof APPROVALS)[number];
@@ -67,6 +77,8 @@ export interface OperationSpec {
     readonly collection: string | null;
     readonly fields: readonly { readonly from: string; readonly to: string; readonly transform: (typeof TRANSFORMS)[number] }[];
     readonly supplied: readonly string[];
+    /** Fields next to `items` in a list, for example a unit or the coverage. The broker adds them. */
+    readonly beside: readonly string[];
   };
   readonly provider: Provider;
   readonly permissions: {
@@ -107,42 +119,68 @@ export interface Fragment {
 
 export const operationId = (o: Pick<OperationSpec, 'tool' | 'variant'>): string => `${o.tool}/${o.variant}`;
 
-/** The lowest risk an operation can have, whatever its author says. */
+/** Routes that a development grant may write to. Every other write needs a person: an unknown route is not a safe one. */
+const DEVELOPMENT_WRITES = [
+  /^\/accounts\/\{account_id\}\/workers\/scripts\/\{[a-z_]+\}(\/(versions|deployments))?$/,
+  /^\/accounts\/\{account_id\}\/(d1\/database|r2\/buckets|storage\/kv\/namespaces|queues)$/,
+  /^\/accounts\/\{account_id\}\/pages\/projects\/\{[a-z_]+\}\/deployments$/,
+];
+/** POST routes that can be a read, if the body is a reviewed template. Never an ordinary read. */
+const POST_READS = [/^\/accounts\/\{account_id\}\/d1\/database\/\{[a-z_]+\}\/query$/];
+export const isPostRead = (p: Provider): boolean => p.kind === 'rest' && p.method === 'POST' && p.body !== null && POST_READS.some((x) => x.test(p.path));
+
+/** The lowest risk an operation can have, whatever its author says. What it uses is added by the compiler. */
 export function riskFloor(o: Pick<OperationSpec, 'effect' | 'impacts' | 'provider' | 'permissions'>, environment: Environment): Risk {
-  if (o.effect === 'delete' || (o.provider.kind === 'rest' && o.provider.method === 'DELETE')) return 'X';
-  if (o.effect === 'write') return environment === 'development' && !o.impacts.length ? 'D' : 'H';
-  if (o.effect === 'none' && o.provider.kind === 'local') return 'L';
-  // Some reads need a grant that could also write. That is not an ordinary read.
-  return o.permissions.candidates.some((c) => !/\bread\b/i.test(c.group) || /\b(write|edit|admin)\b/i.test(c.group)) ? 'S' : 'R';
+  const p = o.provider;
+  if (o.effect === 'delete' || (p.kind === 'rest' && p.method === 'DELETE')) return 'X';
+  if (p.kind === 'journal') return 'R'; // the job that it is about has its own risk
+  if (o.effect === 'write') return environment === 'development' && !o.impacts.length && (p.kind !== 'rest' || DEVELOPMENT_WRITES.some((x) => x.test(p.path))) ? 'D' : 'H';
+  if (p.kind === 'local') return 'L';
+  // Some reads need a grant that could also write, or send a body. That is not an ordinary read.
+  return isPostRead(p) || o.permissions.candidates.some((c) => !/\bread\b/i.test(c.group) || /\b(write|edit|admin)\b/i.test(c.group)) ? 'S' : 'R';
 }
 
-type Derived = 'v' | 'inputSchema' | 'outputSchema' | 'approval' | 'risk' | 'retries' | 'idempotency' | 'audit' | 'errors' | 'exposure' | 'uses' | 'impacts' | 'windowHours';
+/** The error codes that an operation must be able to report. */
+export function neededErrors(o: Pick<OperationSpec, 'effect' | 'provider' | 'uses' | 'paging'>): ErrorCode[] {
+  const reaches = o.provider.kind === 'rest' || o.provider.kind === 'graphql' || o.uses.length > 0;
+  const writes = o.effect === 'write' || o.effect === 'delete';
+  const partial = o.effect === 'read' && (o.paging !== null || o.uses.length > 0);
+  const codes: ErrorCode[] = ['DENIED', 'INVALID', 'STALE', ...(reaches ? ['PROVIDER', 'THROTTLED', 'TIMEOUT'] as const : []), ...(reaches || o.provider.kind === 'journal' ? ['UNAVAILABLE'] as const : []), ...(partial ? ['PARTIAL'] as const : []), ...(writes ? ['UNKNOWN'] as const : [])];
+  return codes.sort();
+}
+export const idempotencyFor = (o: Pick<OperationSpec, 'effect'>): OperationSpec['idempotency'] => (o.effect === 'read' ? 'safe-read' : o.effect === 'none' ? 'local-digest' : 'single-use-ledger');
+/** Only a read that sends something itself is sent again. What an operation uses retries on its own. */
+export const mayRetry = (o: Pick<OperationSpec, 'effect' | 'provider'>): boolean => o.effect === 'read' && (o.provider.kind === 'rest' || o.provider.kind === 'graphql');
+
+type Derived = 'v' | 'inputSchema' | 'outputSchema' | 'approval' | 'risk' | 'retries' | 'idempotency' | 'audit' | 'errors' | 'exposure' | 'uses' | 'impacts' | 'windowHours' | 'projection' | 'provider';
+type DraftProvider = Exclude<Provider, { kind: 'rest' }> | (Omit<Extract<Provider, { kind: 'rest' }>, 'body'> & { readonly body?: Body | null });
 export interface OperationDraft extends Omit<OperationSpec, Derived>, Partial<Pick<OperationSpec, 'exposure' | 'uses' | 'impacts' | 'windowHours' | 'errors' | 'retries'>> {
   readonly input?: Omit<InputShape, 'paged' | 'windowed'>;
   readonly data: Schema;
-  /** Raises the risk above the floor. It cannot lower it. */
+  readonly provider: DraftProvider;
+  readonly projection: Omit<OperationSpec['projection'], 'beside'> & { readonly beside?: readonly string[] };
+  /** Raises the risk above the floor. It cannot lower it. An operation with `uses` must reach what it uses. */
   readonly atLeast?: Partial<Record<Environment, Risk>>;
 }
 
-/** Fills in everything that follows from the rest. The registry checks the result again. */
+/** Fills in everything that follows from the rest. The compiler checks the result again. */
 export function operation(draft: OperationDraft): OperationSpec {
   const { input = {}, data, atLeast = {}, ...given } = draft;
-  const base = { exposure: 'tool' as const, uses: [], impacts: [], windowHours: null, ...given };
+  const provider: Provider = given.provider.kind === 'rest' ? { ...given.provider, body: given.provider.body ?? null } : given.provider;
+  const base = { exposure: 'tool' as const, uses: [], impacts: [], windowHours: null, ...given, provider, projection: { ...given.projection, beside: given.projection.beside ?? [] } };
   const per = <T>(f: (e: Environment) => T) => Object.fromEntries(ENVIRONMENTS.map((e) => [e, f(e)])) as Record<Environment, T>;
   const risk = per((e) => maxRisk(riskFloor(base, e), atLeast[e] ?? 'L'));
-  const read = base.effect === 'read';
-  const local = base.provider.kind === 'local';
   const discriminator: Record<string, Schema> = base.discriminator === null ? {} : { [base.discriminator]: { const: base.variant } };
   return {
-    errors: local ? ['DENIED', 'INVALID', 'STALE'] : [...ERROR_CODES].filter((c) => read ? c !== 'UNKNOWN' : c !== 'PARTIAL').sort(),
-    retries: read ? { max: LIMITS.retries, on: ['THROTTLED', 'TIMEOUT', 'UNAVAILABLE'] } : { max: 0, on: [] },
+    errors: neededErrors(base),
+    retries: mayRetry(base) ? { max: LIMITS.retries, on: ['THROTTLED', 'TIMEOUT', 'UNAVAILABLE'] } : { max: 0, on: [] },
     ...base,
     v: SPEC_VERSION,
     inputSchema: inputSchema({ ...input, properties: { ...input.properties, ...discriminator }, paged: base.paging !== null, windowed: base.windowHours !== null }),
     outputSchema: outputSchema(data, base.paging !== null),
     risk,
     approval: per((e) => APPROVAL_FOR[risk[e]]),
-    idempotency: local && base.effect === 'none' ? 'local-digest' : read ? 'safe-read' : 'single-use-ledger',
+    idempotency: idempotencyFor(base),
     audit: [...AUDIT_FIELDS],
   };
 }
@@ -152,20 +190,28 @@ const TOOL = text(`^${NAME}\\.${NAME}$`, 48);
 export const WORD = text(`^${NAME}$`, 48);
 const POINTER = text('^(/[A-Za-z0-9_-]+)*$', 200);
 const SENTENCE = text('^[A-Z][A-Za-z0-9 ,.:;()\'/%-]*$', 300);
+const FROM = oneOf(...SCOPE_VALUES);
+/** At most eight named values, each from the scope. */
+const VALUES = (value: Schema): Schema => list(object({ name: text('^[A-Za-z][A-Za-z0-9_.]*$', 40), value }), 8);
 const EVIDENCE = object({ kind: oneOf('synthetic', 'provider'), source: text('^[A-Za-z0-9][A-Za-z0-9 @._:/#-]*$', 200), readOn: text('^20[0-9]{2}-[01][0-9]-[0-3][0-9]$', 10), sha256: DIGEST });
 const nullable = (s: Schema): Schema => ({ anyOf: [{ type: 'null' }, s] });
 const each = (s: Schema): Schema => object(Object.fromEntries(ENVIRONMENTS.map((e) => [e, s])));
 const unique = { uniqueItems: true };
 
-/** Everything in a spec except its schemas, provider parameters and examples, which are checked in code. */
+/** Everything in a spec except its schemas and examples. The maps of a provider are given as lists of names and values. */
 export const SPEC_JSON_SCHEMA: Schema = object({
   v: { const: SPEC_VERSION }, tool: TOOL, variant: WORD, discriminator: nullable(WORD), description: SENTENCE, exposure: oneOf('tool', 'internal'),
   uses: list(text(`^${NAME}\\.${NAME}/${NAME}$`, 97), 20, unique),
-  projection: object({ collection: nullable(POINTER), fields: list(object({ from: POINTER, to: WORD, transform: oneOf(...TRANSFORMS) }), 60), supplied: list(WORD, 30, unique) }),
+  projection: object({ collection: nullable(POINTER), fields: list(object({ from: POINTER, to: WORD, transform: oneOf(...TRANSFORMS) }), 60), supplied: list(WORD, 30, unique), beside: list(WORD, 10, unique) }),
   provider: { oneOf: [
     object({ kind: { const: 'local' } }),
-    object({ kind: { const: 'rest' }, method: oneOf(...METHODS), path: text('^(/([a-z0-9][a-z0-9_-]*|\\{[a-z_]+\\}))+$', 200) }),
-    object({ kind: { const: 'graphql' }, documentId: CODE, documentSha256: DIGEST }),
+    object({ kind: { const: 'journal' } }),
+    object({
+      kind: { const: 'rest' }, method: oneOf(...METHODS), path: text('^(/([a-z0-9][a-z0-9_-]*|\\{[a-z_]+\\}))+$', 200), params: VALUES(FROM),
+      query: VALUES({ anyOf: [object({ fixed: text('^[A-Za-z0-9._,:-]+$', 64) }), object({ from: FROM })] }),
+      body: nullable(object({ templateId: CODE, templateSha256: DIGEST, values: VALUES(FROM) })),
+    }),
+    object({ kind: { const: 'graphql' }, documentId: CODE, documentSha256: DIGEST, variables: VALUES(FROM) }),
   ] },
   permissions: object({
     auth: oneOf('none', 'account-token', 'user-token'), candidates: list(object({ group: text('^[A-Za-z0-9][A-Za-z0-9 :&-]*$', 80), scope: oneOf('account', 'zone', 'user') }), 10, unique), evidence: nullable(EVIDENCE),
@@ -183,4 +229,6 @@ export const SPEC_JSON_SCHEMA: Schema = object({
 });
 
 export const FRAGMENT_JSON_SCHEMA: Schema = object({ schema: { const: FRAGMENT_SCHEMA }, domain: WORD, issue: int(1, 99_999), seed: { type: 'boolean' }, extends: list(TOOL, 20, unique) });
+export const TOOL_NAME = new RegExp(TOOL['pattern'] as string, 'u');
+export const VARIANT_NAME = new RegExp(WORD['pattern'] as string, 'u');
 export { riskRank };
