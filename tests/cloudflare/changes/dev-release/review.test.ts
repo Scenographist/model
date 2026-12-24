@@ -113,6 +113,7 @@ test('M3. a change that landed for another caller, or late, is noticed', async (
   await advance(ref, p, w.ports);
   assert.equal(w.lab.count('traffic'), 1);
   assert.deepEqual([(await run(w, ref)).status, w.lab.count('traffic')], ['done', 1]);
+  assert.ok((await get(w, ref)).history.some((h) => h.code === 'REOPENED'), 'the attempt that did land is the one on record');
 
   for (const delayMs of [120_000, 600_000]) for (const on of ['upload', 'traffic'] as const) {
     const late = new ReleaseWorld();
