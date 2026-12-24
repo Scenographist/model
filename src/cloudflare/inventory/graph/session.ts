@@ -68,6 +68,11 @@ export function failureOf({ state, reasons }: Coverage): Answer['failure'] {
   return state === 'unavailable' ? { status: 'failed', code: 'PROVIDER' } : { status: 'denied', code: 'DENIED' };
 }
 
+/** Warnings about something that can pass by itself. After all others, the same question gets the same answer. */
+const PASSING: ReadonlySet<string> = new Set(['throttled', 'timeout', 'provider-unavailable', 'budget-spent', 'query-budget-spent', 'cancelled', 'partial-answer', 'changed-during-read']);
+const mayPass = (code: ErrorCode, warnings: readonly string[]): boolean =>
+  code === 'THROTTLED' || code === 'TIMEOUT' || ((code === 'UNAVAILABLE' || code === 'PARTIAL') && warnings.some((w) => PASSING.has(w)));
+
 /** A list that was read in full, or as far as its limits allow. */
 export interface Listed {
   readonly items: readonly JsonObject[];
@@ -247,7 +252,7 @@ export class GraphSession {
     const base = { v: 1, requestId: call.input.requestId } as const;
     const failed = (status: Status, code: ErrorCode, warnings: readonly string[] = []): Result => checkResult(call, {
       ...base, status, evidenceRefs: [], observedAt: isoTime(clock), warnings, auditId: audit(call.operation, code, inputDigest),
-      error: { code, retryable: ['THROTTLED', 'TIMEOUT', 'UNAVAILABLE'].includes(code) },
+      error: { code, retryable: mayPass(code, warnings) },
     });
     const scope = currentScope(this.options);
     const handler = Object.hasOwn(handlers, call.spec.tool) ? handlers[call.spec.tool] : undefined;
@@ -266,7 +271,7 @@ export class GraphSession {
         ...base, status, data, evidenceRefs: [this.refOf(`evidence ${this.graph(scope).digest}`)],
         // The oldest thing shown, so that the answer never looks newer than it is.
         observedAt: [...observedAt].sort(byText)[0] ?? isoTime(clock), warnings: codes, auditId: this.refOf('not recorded yet'),
-        ...(next === undefined ? {} : { next }), ...(status === 'partial' ? { error: { code: 'PARTIAL', retryable: true } } : {}),
+        ...(next === undefined ? {} : { next }), ...(status === 'partial' ? { error: { code: 'PARTIAL', retryable: mayPass('PARTIAL', codes) } } : {}),
       } as const;
       // First the check, so that the record never says "ok" about an answer that was refused.
       checkResult(call, result);
