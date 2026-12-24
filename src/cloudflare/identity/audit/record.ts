@@ -49,7 +49,7 @@ const FIELDS = {
   actor: text('^(agent|person|broker):[a-z0-9]+(-[a-z0-9]+)*$', 80),
   project: text('^[a-z0-9]+(-[a-z0-9]+)*$', 64),
   environment: oneOf('development', 'preview', 'production'),
-  operation: text('^([a-z][A-Za-z]*(\\.[a-z][A-Za-z]*)+/[a-z][A-Za-z-]*|unregistered)$', 100),
+  operation: text('^([a-z][A-Za-z0-9-]*(\\.[a-z][A-Za-z0-9-]*)+/[a-z][A-Za-z0-9-]*|unregistered)$', 100),
   targetAlias: nullable(text('^[a-z0-9]+(-[a-z0-9]+)*$', 64)),
   targetKind: nullable(CODE),
   policyRevision: text('^[a-z0-9][a-z0-9.-]*$', 64),

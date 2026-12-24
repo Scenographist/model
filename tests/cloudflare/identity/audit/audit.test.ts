@@ -140,6 +140,63 @@ test('a lost answer with the old state stays unknown until it had time to arrive
   assert.equal((await next.run()).status, 'ok');
 });
 
+test('a write that certainly did not happen is never reported as done, whatever is asked again', async () => {
+  const a = await SyntheticAudit.open();
+  const { s, run } = a.write('api', { requestId: 'r' });
+  a.answer = 'lost-before';
+  const first = await run();
+  a.p.t.clock.advance(MINUTE + 1);
+  assert.equal(await a.audited.reconcile(s, first.auditId!), 'not-applied');
+  a.answer = 'ok';
+  const again = await run();
+  assert.deepEqual([again.status, again.code, again.duplicateOf, a.p.effects], ['denied', 'APPROVAL_USED', null, 0]);
+});
+
+test('the time to arrive counts from the lost answer, and not from the intent, also after a restart', async () => {
+  let a = await SyntheticAudit.open();
+  const w = a.write();
+  const intent = new Date(a.p.t.clock.now()).toISOString();
+  // Slow to send, and the answer is lost two seconds later.
+  const slow = await a.audited.run(w.s, w.action, async () => { a.p.t.clock.advance(59_000); a.p.t.clock.advance(2_000); throw new Error('connection reset'); });
+  assert.deepEqual([slow.status, a.events().slice(-2)], ['unknown', ['unknown:NO_ANSWER', 'readback']]);
+  // What somebody said before that cannot be about how it ended.
+  await assert.rejects(a.audited.resolve(a.resolution(slow.auditId!, { decidedAt: intent })), (e) => e instanceof Refusal && e.code === 'RESOLUTION_INVALID');
+  a.p.t.clock.advance(MINUTE - 1);
+  assert.equal(await a.audited.reconcile(w.s, slow.auditId!), null);
+  a.p.t.clock.advance(1);
+  assert.equal(await a.audited.reconcile(w.s, slow.auditId!), 'not-applied');
+
+  a = await SyntheticAudit.open();
+  const lost = await a.write().run().then(() => a.write('www'));
+  a.answer = 'lost-before';
+  const r = await lost.run();
+  a.p.t.clock.advance(MINUTE - 1);
+  a = await SyntheticAudit.open({ after: a });
+  assert.equal(await a.audited.reconcile(a.p.session(), r.auditId!), null);
+  a.p.t.clock.advance(1);
+  assert.equal(await a.audited.reconcile(a.p.session(), r.auditId!), 'not-applied');
+});
+
+test('a repeat whose plan cannot be found answers only for the very plan that ran', async () => {
+  const a = await SyntheticAudit.open();
+  const { s, action, run } = a.write('api', { requestId: 'r' });
+  const done = await run();
+  const madeUp = await a.audited.run(s, { ...action, planRef: 'ref_made-up-plan-000000' }, a.effect);
+  assert.deepEqual([madeUp.status, madeUp.code, madeUp.duplicateOf], ['denied', 'IDEMPOTENCY_CONFLICT', null]);
+  a.p.plans.clear();
+  const later = await run();
+  assert.deepEqual([later.status, later.duplicateOf, a.p.effects], ['ok', done.auditId, 1]);
+});
+
+test('a record can name every operation that the catalogue can', async () => {
+  const a = await SyntheticAudit.open();
+  for (const operation of ['inventory.list/d1', 'inventory.read-r2/default', 'controls.read-min-tls-version/default', 'worker.inspect/sourceDigest']) {
+    await a.ledger.recordDecision({ decision: 'read', facts: { actor: 'agent:synthetic-builder', policyRevision: 'policy-1', operation } });
+    assert.equal(a.ledger.records.at(-1)!.operation, operation);
+  }
+  for (const operation of ['Inventory.list/d1', 'inventory/d1', 'inventory.list/1d', 'inventory.list']) await assert.rejects(a.ledger.recordDecision({ decision: 'read', facts: { actor: 'agent:synthetic-builder', policyRevision: 'policy-1', operation } }));
+});
+
 test('a second attempt after a certain failure is linked and counted', async () => {
   const a = await SyntheticAudit.open();
   const session = a.p.session();

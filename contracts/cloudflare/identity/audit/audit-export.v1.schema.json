@@ -268,7 +268,7 @@
           },
           "operation": {
             "type": "string",
-            "pattern": "^([a-z][A-Za-z]*(\\.[a-z][A-Za-z]*)+/[a-z][A-Za-z-]*|unregistered)$",
+            "pattern": "^([a-z][A-Za-z0-9-]*(\\.[a-z][A-Za-z0-9-]*)+/[a-z][A-Za-z0-9-]*|unregistered)$",
             "maxLength": 100
           },
           "targetAlias": {

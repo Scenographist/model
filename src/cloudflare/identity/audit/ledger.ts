@@ -22,6 +22,8 @@ export interface Entry {
   readonly predecessor: string | null;
   readonly retryCount: number;
   readonly startedAt: string | null;
+  /** When its answer was known to be lost. Null as long as it is not. */
+  readonly unknownAt: string | null;
   readonly resultDigest: string | null;
 }
 
@@ -59,7 +61,8 @@ export const MIN_RETENTION_MS = 30 * 86_400_000;
 const refuse = (code: LedgerReason): Refusal => new Refusal(code, LEDGER_REASONS[code]);
 const open = (e: Entry): boolean => e.status === 'reserved' || e.status === 'started' || e.status === 'unknown';
 /** Did the change of this operation certainly not happen? */
-const undone = (e: Entry): boolean => e.status === 'failed' || (e.status === 'reconciled' && e.outcome === 'not-applied');
+/** It certainly changed nothing. */
+export const undone = (e: Entry): boolean => e.status === 'failed' || (e.status === 'reconciled' && e.outcome === 'not-applied');
 
 export const operationKey = (p: { readonly project: string; readonly environment: string; readonly actor: string; readonly operation: string; readonly idempotency: string }): string => digestJson({ project: p.project, environment: p.environment, actor: p.actor, operation: p.operation, idempotency: p.idempotency });
 /** What the request asks for, without anything that a new session or plan would change. */
@@ -71,7 +74,7 @@ export class Ledger implements ReservationStore {
   readonly #entries = new Map<string, Entry>();
   /** The latest operation for each key. */
   readonly #keys = new Map<string, string>();
-  /** Digests of the nonces and plans that were reserved, once and for all. */
+  /** Digests of the nonces and plans that were reserved, as far back as the records go. What is older has expired. */
   readonly #used = new Set<string>();
   readonly #approvals = new Map<string, string>();
   readonly #open = new Set<string>();
@@ -288,7 +291,7 @@ export class Ledger implements ReservationStore {
     this.#records.push(deepFreeze(r));
     const facts = Object.fromEntries(Object.keys(allowlisted(r).facts).map((k) => [k, Reflect.get(r, k)])) as unknown as Facts;
     const status: EntryStatus = r.event === 'readback' ? 'unknown' : r.event === 'recovered' ? 'decided' : r.event;
-    const entry: Entry = deepFreeze({ auditId: r.auditId, status, key: r.key, outcome: r.outcome, facts, decision: r.decision, predecessor: r.predecessor, retryCount: r.retryCount, startedAt: r.timestamps.startedAt, resultDigest: r.resultDigest });
+    const entry: Entry = deepFreeze({ auditId: r.auditId, status, key: r.key, outcome: r.outcome, facts, decision: r.decision, predecessor: r.predecessor, retryCount: r.retryCount, startedAt: r.timestamps.startedAt, unknownAt: r.event === 'unknown' ? r.timestamps.recordedAt : this.#entries.get(r.auditId)?.unknownAt ?? null, resultDigest: r.resultDigest });
     this.#entries.set(r.auditId, entry);
     if (r.key !== null) this.#keys.set(r.key, r.auditId);
     for (const used of [r.nonceDigest, r.planRefDigest]) if (used !== null) this.#used.add(used);
