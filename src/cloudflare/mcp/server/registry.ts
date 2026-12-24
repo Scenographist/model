@@ -73,7 +73,7 @@ export function registryProblems(ops: readonly Operation[]): string[] {
       if (typeof v.description !== 'string' || !v.description || v.description.length > 300 || /[\n\r]/.test(v.description)) e.push(`${at}: the description must be one line of at most 300 characters`);
       else if (cleanText(v.description).redactions) e.push(`${at}: the description holds hidden characters or something like a secret`);
       if (!Number.isInteger(v.deadlineMs) || v.deadlineMs < 100 || v.deadlineMs > 30_000) e.push(`${at}: the deadline must be 100 to 30000 ms`);
-      if (v.windowHours !== null && !(v.windowHours >= 1 && v.windowHours <= 24)) e.push(`${at}: the window must be 1 to 24 hours`);
+      if (v.windowHours !== null && !(v.windowHours >= 1 && v.windowHours <= 744)) e.push(`${at}: the window must be 1 hour to 31 days`);
       for (const [what, schema] of [['input', v.input], ['output', v.output]] as const) {
         try { checkSchema(schema); } catch (err) { e.push(`${at}: ${what}: ${(err as Error).message}`); continue; }
         e.push(...unbounded(schema, `${at}: ${what}`));
