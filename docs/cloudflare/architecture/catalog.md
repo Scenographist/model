@@ -102,9 +102,9 @@ node --disable-warning=ExperimentalWarning src/cloudflare/architecture/catalog/g
 | `UNSCOPED_ROUTE`, `FIXED_IDENTIFIER`, `PATH_PARAMETERS`, `QUERY_PARAMETERS`, `BODY` | A route that does not start at the account or zone of the scope, an identifier in the spec, or a body that is not a template |
 | `PERMISSIONS`, `PERMISSION_EVIDENCE_MISSING`, `EVIDENCE` | No known permission group, or no source for it |
 | `RISK_DOWNGRADE`, `APPROVAL`, `EFFECT` | A risk below the floor, below an operation it uses or below the reviewed one, or an effect that the route does not have |
-| `RETRIES`, `PAGING`, `IDEMPOTENCY`, `BUDGET`, `ERRORS`, `AUDIT` | Does not fit the effect. Only a read that sends something is retried |
+| `RETRIES`, `PAGING`, `IDEMPOTENCY`, `BUDGET`, `ERRORS`, `AUDIT` | Does not fit the effect. Only a read that sends something is retried, and its budget has room for the retries |
 | `DUPLICATE_TOOL`, `DUPLICATE_OPERATION`, `ORPHAN_FRAGMENT`, `ORPHAN_OPERATION`, `USES` | Two owners, or something that belongs nowhere |
-| `EXAMPLES`, `PROJECTION`, `LOOKS_REAL` | Not exactly one valid success and refusal, output fields without a source, or text that looks like a real identifier |
+| `EXAMPLES`, `PROJECTION`, `LOOKS_REAL` | Not exactly one valid success and refusal, output fields without a source or of another form than their transform makes, or text that looks like a real identifier |
 
 The risk floor:
 
