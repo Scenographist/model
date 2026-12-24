@@ -31,6 +31,7 @@ test('a job is queued, sent once, checked by reading and given a receipt', async
   assert.match((end.data as { receiptRef: string }).receiptRef, /^ref_/);
   assert.equal(w.provider.effects.length, 1);
   assert.deepEqual([w.provider.sends[0]!.context.action.tool, w.provider.sends[0]!.context.action.variant], ['preview.toggle', 'default']);
+  assert.equal(w.provider.lookups[0]!.dispatchAuditId, end.evidenceRefs[1], 'the adapter can check that the ledger still knows this decision');
   assert.equal(end.evidenceRefs.length, 2, 'the submission and the dispatch each have a record');
   assert.equal(w.audit.outcomes.get(end.evidenceRefs[1]!)?.status, 'ok');
   assert.equal(await w.manager.lease(), null);

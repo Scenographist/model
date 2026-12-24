@@ -50,6 +50,7 @@ export type SendScript = 'accepted' | 'rejected' | 'not-sent' | 'lost' | 'never'
 export class FixtureProvider implements EffectAdapter {
   readonly sends: { envelope: Envelope; context: SendContext }[] = [];
   readonly effects: string[] = [];
+  readonly lookups: OpenRecord[] = [];
   reads = 0;
   script: SendScript = 'accepted';
   /** Reads that still show the old state after a change. */
@@ -67,8 +68,8 @@ export class FixtureProvider implements EffectAdapter {
     if (this.script === 'hang') return new Promise(() => {});
     throw new Error('connection reset');
   }
-  async readback(r: JobRecord): Promise<'applied' | 'absent' | 'never' | 'unclear'> {
-    this.reads++;
+  async readback(r: OpenRecord): Promise<'applied' | 'absent' | 'never' | 'unclear'> {
+    this.reads++; this.lookups.push(r);
     if (this.readFault === 'throw') throw new Error('no answer');
     if (this.readFault === 'hang') return new Promise(() => {});
     return this.effects.includes(r.jobRef) && this.reads > this.lag ? 'applied' : this.proof ? 'never' : 'absent';

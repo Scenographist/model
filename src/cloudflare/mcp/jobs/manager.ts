@@ -285,7 +285,7 @@ export class JobManager implements EffectPort {
     for (let n = 0; ; n++) {
       const ctl = new AbortController();
       let seen: 'applied' | 'absent' | 'never' | 'unclear' = 'unclear';
-      try { seen = await this.#within(adapter.readback(j.record, ctl.signal), this.#limits.readMs, ctl); } catch { /* unclear */ }
+      try { seen = await this.#within(adapter.readback({ ...j.record, dispatchAuditId: j.dispatchAuditId }, ctl.signal), this.#limits.readMs, ctl); } catch { /* unclear */ }
       if (!this.#valid(j, l) || j.state !== 'verifying') return;
       if (seen === 'applied') return this.#settle(j, 'done', 'change-observed');
       if (seen === 'never') return this.#settle(j, 'failed', 'change-did-not-happen');
