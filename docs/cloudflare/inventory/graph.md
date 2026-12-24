@@ -99,6 +99,7 @@ and reports `CYCLE`, `DEPTH` or `NODES` when it left something out.
   at. The answer is the same with 0 and with 500 of them.
 - Refs are keyed digests. Provider ids, account names and domains are not in
   any answer. The audit record holds digests of the input.
+  A fault and an answer that fails its own check are recorded too.
 - A cursor is a random handle bound to the subject, authority, graph, query and
   page size. It ends after five minutes, and when anything in its list changes.
 - Any change to the authority drops everything that was read. The graph is then
