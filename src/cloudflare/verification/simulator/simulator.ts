@@ -279,6 +279,9 @@ export class Simulator {
       history.push({ at: now, data: { ...stored!.resource!.data } });
       return { status: 200, result: { bookmark: this.#bookmark(found!.id), previous_bookmark: previous, message: 'Database restored' } };
     }
+    if (route.action === 'update' && route.kind === 'd1' && !['auto', 'disabled'].includes(String(object(body['read_replication'])['mode']))) return fail(400, 7400, 'read_replication.mode is auto or disabled');
+    // A queue keeps the settings that a PATCH does not name.
+    if (route.action === 'update' && route.kind === 'queue') return update({ ...(typeof body['queue_name'] === 'string' ? { queue_name: body['queue_name'] } : {}), settings: { ...object(found!.data['settings']), ...object(body['settings']) } }) ? { status: 200, result: this.#show(stored!.resource!, route) } : fail(404, 10007, 'Not found');
     if (route.action === 'update') return update(body) ? { status: 200, result: this.#show(stored!.resource!, route) } : fail(404, 10007, 'Not found');
     return this.#create(route, matched, body, parent, found, change);
   }
@@ -295,7 +298,10 @@ export class Simulator {
       data = { created_on: at, source: 'api', strategy: 'percentage', versions, annotations: object(body['annotations']) };
     } else if (kind === 'pages-deployment') data = { ...source!.data, created_on: at, short_id: `r${this.#created}`, deployment_trigger: { type: 'rollback', metadata: { rollback_to: source!.id } } };
     else if (kind === 'route') { if (typeof body['pattern'] !== 'string' || siblings.some((r) => r.data['pattern'] === body['pattern'])) return fail(409, 10020, 'That route already exists'); }
-    else if (kind === 'dns') { if (typeof body['type'] !== 'string' || typeof name !== 'string') return fail(400, 1004, 'type and name are required'); if (siblings.some((r) => r.data['type'] === body['type'] && r.data['name'] === name && r.data['content'] === body['content'])) return fail(409, 81058, 'That record already exists'); }
+    else if (kind === 'consumer') {
+      if (typeof body['script_name'] !== 'string' || !all.some((w) => w.kind === 'worker' && w.accountId === accountId && w.data['name'] === body['script_name'])) return fail(400, 11001, 'No such Worker');
+      if (siblings.length) return fail(409, 11004, 'The queue already has a consumer');
+    } else if (kind === 'dns') { if (typeof body['type'] !== 'string' || typeof name !== 'string') return fail(400, 1004, 'type and name are required'); if (siblings.some((r) => r.data['type'] === body['type'] && r.data['name'] === name && r.data['content'] === body['content'])) return fail(409, 81058, 'That record already exists'); }
     else if (typeof name !== 'string' || !name) return fail(400, 1004, `${label} is required`);
     else if (siblings.some((r) => r.data[label] === name)) return fail(409, 10014, 'That name is taken');
     if (kind === 'd1') data = { version: 'production', num_tables: 0, file_size: 0, created_at: at, tables: [], ...data };
