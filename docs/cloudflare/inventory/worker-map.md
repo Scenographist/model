@@ -94,6 +94,17 @@ two switches, but takes an id that no other view needs yet.
 
 An Access policy can protect such an address, and this view does not look for one.
 
+## Whether the source can be seen
+
+| What happened | Answer of `sourceDigest` |
+| --- | --- |
+| The provider has nothing there | `failed`, `not-found` |
+| The provider refuses the token | `unavailable`, `provider-denied` |
+| The project has no approval or grant for it | `denied`, `grant-required` or `grant-missing`, without a call |
+| No answer in time | `unavailable`, `timeout` |
+| An answer that is not source | `failed`, `malformed-item` |
+| It was read | `ok`, with a digest, and `no-reference` if there is nothing to compare it with |
+
 ## Release pair
 
 The rule is that of `shared/release.ts` in the product: both sides need an
