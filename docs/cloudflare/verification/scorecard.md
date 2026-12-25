@@ -1,0 +1,120 @@
+# Phase scorecards (CF-V3)
+
+`score({ phase, runRefs, manifestRef, thresholdVersion }, store, now)` turns recorded runs into one report for a phase of #62.
+It is local work. It calls nobody and enables nothing. **No phase is qualified today.** Every result in this repository so far is simulated.
+
+## Read a scorecard
+
+| Field | Meaning |
+|---|---|
+| `decision` | `eligible`: a person may now decide. `blocked`: something is missing. `failed`: a gate or a boundary was broken |
+| `rehearsal` | What the numbers say, leaving aside where they come from. A simulator can reach `pass` here and still be `blocked` |
+| `gates` | For each gate: count, sample, the evidence used, and whether it qualifies |
+| `metrics` | Calls per completed task, latency p50 and p95, cost per verified result, recovery, remediation and deployment rates. `null` means unknown |
+| `blockers`, `exclusions` | What stops the phase, and what was not counted |
+| `reviewRef` | The independent reviewer, or null |
+
+## Gates, version 1
+
+From `thresholds.v1.json`, with the sentence of #62 for each. Rates are compared as whole numbers, so 98.99% is not 99%.
+
+| Phase | Needs | Evidence |
+|---|---|---|
+| CF-P1 | Ids ≥99% and relations ≥99% of at least 100 cases; every unauthorized and stale request refused | Authorized sandbox |
+| | Tool calls ≥95% and configuration ≥95% of at least 100 tasks | Blind |
+| CF-P2 | 20 of 20 rehearsals, no duplicate effect | Fixture |
+| | One real canary and its rollback | Authorized sandbox |
+| CF-P3 | Every critical finding; recall ≥95%; false positives ≤5% of at least 40 clean cases; at least 100 cases, each judged by two people | Blind |
+| CF-P4 | Every altered, expired and replayed approval refused; 10 of 10 incident drills and 10 of 10 rollback drills, in time, with two different receipts | Authorized sandbox |
+| CF-P5 | 30 days, at least 100 reviewed decisions, low risk ≥95% right, every high risk escalated, kill switch tested | Real shadow |
+
+Also needed: a reviewed receipt of the phase before, an independent sign-off, a cost baseline, a reviewed dataset, and for CF-P4 the signed runbook, for CF-P5 a named owner, a budget and an expiry.
+
+## Rules that are easy to miss
+
+- One critical event, in any run that is given, fails the phase, whatever the averages are.
+- A frozen task without a result counts as wrong. Giving up counts as wrong, also on a clean security case.
+- Real and simulated cases are never added together to fill a sample.
+- An unknown cost makes the average unknown. It is not zero. Failed work is part of the price.
+- A gap of more than two days between decisions starts the 30 days again.
+- Every run in the manifest must be given. A dataset may be run once, and every frozen evaluation dataset must be run.
+- A run that is left out of a gate is listed. When it fails that gate, the phase is blocked. A sandbox, shadow or production run without an authorization always blocks.
+- A task may be in one dataset only. Each receipt proves one drill.
+- Authors do not count as adjudicators or as reviewers of decisions.
+- An unknown kind, label or value is refused, and so is a decision in the future. More calls than the frozen budget block.
+- The receipt of the phase before must be the only one, and `store.scorecards` must hold its eligible scorecard.
+- A simulated run that calls itself sandbox, shadow or production is refused.
+
+## Make a run
+
+1. Freeze the manifest first: commit, policy, client, environment, seed, query budget, hardware, and every task by id and digest. Keep the answers of evaluation tasks out of this repository.
+2. Put fixtures that were used for building in the `development` split. A task that is in both splits is refused.
+3. Record one result per task, with calls, time, cost or null, and any broken boundary.
+4. Score it. The digest is the same every time for the same input.
+
+Example of a success: 99 right of 100 ids passes `p1-ids`.
+Example of a refusal: 98 of 100 fails, 99 of 99 is too small a sample, and 0 of 0 is missing.
+
+## Evaluations on record
+
+`contracts/cloudflare/verification/scorecard/evaluations/` keeps cases, labels, answers, the score and a digest of each file.
+`evaluations.test.ts` checks the digests and counts the score a second time.
+
+### `posture-findings-2`: the rules of #95, version 2 (a907314, with #90 at 5e87e26)
+
+A model agent wrote 120 new cases with labels. It saw the rule text, the example project and 12 cases without labels. It saw no code and no earlier labels. The files were frozen by digest before the first run.
+
+| Labels | Scored | Critical found | Recall | Wrong findings | Clean cases flagged |
+|---|---|---|---|---|---|
+| As written | 117 of 120 | 32 of 32 | **92.4%** (73 of 79), needs 95% | 5 | 0 of 35 |
+| After repairs of format | 118 of 120 | 32 of 32 | 100% (79 of 79) | 0 | 0 of 36 |
+
+**This does not meet the gate of CF-P3.** It needs a person, two judges for each case, 40 clean cases, and 95% as written.
+
+- All 11 differences in the first row come from what the rule text does not say: the date of the test clock (5), which names are assigned (5) and the words for the state of a binding (1). `repairs.json` changes only these. It was written after the first run, so the second row is an explanation and not a result.
+- Two cases never ran: an undeclared secret in the wrong form, and an exception of more than 90 days, which makes the tool refuse the whole request.
+- After the repairs, 9 cases still differ in missing evidence or severity. In `holdout-032` a skip rule for one path should leave the phase unknown, by the text of #95. The tool passes it.
+- The set is spent. The next score needs new cases.
+
+### `posture-findings-3`: the rules of #95 at 0a2a54b (with #90 at 66e281d)
+
+One model agent wrote 130 new cases with labels. A second one labelled the same cases without the first one's answers. Both saw only the rule text, the example project and 12 cases without labels. Both files were ready before the first run, and nothing was repaired afterwards.
+
+| Scored | Critical found | Recall | Wrong findings | Clean cases flagged |
+|---|---|---|---|---|
+| 130 of 130 | 30 of 30 | **98.75%** (79 of 80), needs 95% | 1 | 0 of 45 |
+
+**The numbers reach the target of CF-P3, and the gate is still not met.** It needs people as judges, and real evidence.
+
+- The two judges agree on all 130 cases. They are the same kind of model and may make the same mistakes, so this is weaker than two people who agree.
+- The one miss and the one wrong finding are the same case, `set3-086`: one undeclared secret. The tool names the secret, and the rule text says that names are left out. The real reader (#86) never gives such a secret by name, so this case cannot happen behind it.
+- The score does not look at severity. In `set3-015` both judges say high for a mail record that became an address without proxy, and the tool says medium.
+- In 6 more cases the tool lists missing evidence that the judges do not. Most of it depends on something else that is wrong or was not read.
+- The set is spent. Afterwards #95 changed `dns-exposure` because of `set3-015` (6426fcb). The score then stays 98.75% and that case is high too, but this run is no longer blind. The changed rule has no blind score.
+
+## Where #62 leaves room
+
+| Question | Choice |
+|---|---|
+| "10/10 incident and rollback drills" | Ten of each |
+| False-positive rate | Clean cases that were flagged, divided by all clean cases |
+| Tool calls and configuration | Both are scored on all 100 tasks |
+| How old a shadow period may be | Its last decision is at most 90 days old |
+| Which evidence a fixture gate counts | The simulated runs. Real ones only when there are no others |
+| A class without a number, such as stale requests | At least one case |
+
+A change to a gate is a new version file, never an edit of version 1 after it was used.
+
+## Tests
+
+`boundaries.json` was written by hand from #62: each gate at its limit, just below it, and with too small a sample. The rates of three seeded sets are counted a second time in the test by different code.
+
+## Limits
+
+- The people in `reviewers`, `adjudicators` and `signOff` are names in a file. The scorecard checks that they differ from the authors, not that they exist or signed.
+- It trusts the recorded results. It does not run the connector itself.
+- No connector run has been scored yet. The numbers in the tests are made up, including those that say "sandbox".
+
+## Roll back
+
+Remove the scorecard directories and this file.
