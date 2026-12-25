@@ -52,5 +52,7 @@ export const iso = (ms: number): string => new Date(ms).toISOString();
 export const handle = (prefix: string, digest: string): string => `ref_${prefix}-${digest.slice(0, 40)}`;
 /** A stable handle for a document, from its digest. */
 export const refFor = (prefix: string, value: unknown): string => handle(prefix, digestJson(value));
+/** A plan runs once, so it is its own idempotency key. */
+export const idempotencyOf = (planRef: string): string => digestJson({ plan: planRef });
 
 export type Value = JsonObject;

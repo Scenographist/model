@@ -11,7 +11,7 @@ import { estimate, readDesired, stateDigest, type ChangePlan } from './plan.ts';
 import type {
   ApprovalSource, Catalogue, DesiredStore, DispatchResult, Entry, EvidenceSource, Grant, Ledger, Observer, OwnershipSource, PolicySource, PriceSource, Provider, Snapshot,
 } from './ports.ts';
-import { int, iso, obj, parseTime, riskRank, type Risk, type Value } from './primitives.ts';
+import { idempotencyOf, int, iso, obj, parseTime, riskRank, type Risk, type Value } from './primitives.ts';
 import { planProblems } from './verify.ts';
 
 export const RECEIPT_SCHEMA_ID = 'sceno.cloudflare.effect-receipt/v1';
@@ -258,11 +258,11 @@ export async function execute(given: EffectRequest, ports: EffectPorts, guard: G
   let entry: Entry;
   try {
     const r = await store(() => ledger.reserve({
-      projectRef: request.projectRef, environment: plan.target.environment, actorRef: request.actorRef, operation: operation.id, idempotencyDigest: digestJson({ plan: plan.ref }),
+      projectRef: request.projectRef, environment: plan.target.environment, actorRef: request.actorRef, operation: operation.id, idempotencyDigest: idempotencyOf(plan.ref),
       planRef: plan.ref, planDigest: plan.digest, targetRef: plan.target.ref, grantRef: request.grantRef,
     }));
-    if (r.status === 'grant-used' || r.status === 'busy') {
-      const code = r.status === 'busy' ? 'TARGET_BUSY' : 'GRANT_USED';
+    if (r.status === 'grant-used' || r.status === 'busy' || r.status === 'refused') {
+      const code = r.status === 'busy' ? 'TARGET_BUSY' : r.status === 'refused' ? r.code : 'GRANT_USED';
       await decide('denied', code);
       return result('denied', code, r.status === 'busy' ? r.entry.ref : null);
     }
@@ -314,7 +314,9 @@ export async function execute(given: EffectRequest, ports: EffectPorts, guard: G
   } catch (error) { return stop(error instanceof Refusal ? error.code : 'SOURCE_UNAVAILABLE'); }
   const startedAt = clock.now();
   last = Math.min(last, startedAt + MAX_START_DELAY_MS);
-  try { entry = await store(() => ledger.start(entry.ref, iso(startedAt))); } catch {
+  try { entry = await store(() => ledger.start(entry.ref, iso(startedAt))); } catch (error) {
+    // Another change lost its answer after this one was reserved. The ledger says so before it stores anything.
+    if (error instanceof Refusal && error.code === 'RECONCILE_FIRST') return stop('RECONCILE_FIRST');
     // Perhaps the start was stored. Nothing was sent and nothing will be, so either way this failed.
     const { ref } = entry;
     try { await store(() => ledger.finalize(ref, 'failed', 'AUDIT_UNAVAILABLE', null)); } catch { return stop('AUDIT_UNAVAILABLE'); }

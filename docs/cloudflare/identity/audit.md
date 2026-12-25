@@ -36,7 +36,7 @@ A write is never sent again because its answer was lost. The target is read inst
 - The state is the old one, and a minute has passed since the answer was lost: **not applied**. The time does not count from the start of the write, because an adapter may send late. It ends when the readback begins, because a slow one shows an old state. Before that it proves nothing, because the write may still arrive.
 - Anything else, or no reading: **still unknown**. So is a write whose plan expects the same state before and after, because reading cannot tell the two apart.
 
-A settled write may still arrive: the state that the plan foresaw can come from somebody else. So its target takes no other write until 15 minutes after the answer was lost. A new one gets `TARGET_QUIET` and keeps its approval. This also holds after a restart and after a person's resolution. Other targets stay open.
+A settled write may still arrive: the state that the plan foresaw can come from somebody else. So its target takes no other write until 15 minutes after the answer was lost. A new one gets `TARGET_QUIET` and keeps its approval. This also holds after a restart and after a person's resolution. Other targets stay open. It does not hold for a write that the provider did accept and that was seen later: see `codes` in `LedgerOptions`.
 
 Both waiting times follow `elapsed`, which only goes forward, and not the clock. After a restart only the clock is left. A loss that lies in its future counts from the restart.
 
@@ -107,7 +107,7 @@ Never delete a damaged journal to get going again: the unknown writes and used a
 - If the clock was wrong when a loss was written and the broker restarts, the waiting times can be too short by that error.
 - A readback compares digests. If the plan does not foresee the new state exactly, a person has to settle it.
 - The 15 minutes are a choice, not a promise of the provider. Nothing here can recall a request.
-- The planner (#89) has its own `Ledger` port with another shape, and brings its own store in memory. Nothing connects it to this ledger yet.
+- The planner (#89) has its own `Ledger` port with another shape. [Its adapter](../changes/ledger.md) puts it on this ledger.
 - No durable store for a deployed broker exists yet. It has to implement `JournalStore`, with an `append` that fails when its last record is not `previous`.
 
 ## Roll back

@@ -154,5 +154,5 @@ export function allowlisted(input: { readonly [K in keyof Facts]?: unknown }): {
   return { facts, redacted };
 }
 
-export const knownReason = (code: string | null): { readonly reason: string | null; readonly redacted: number } => (code === null || REASONS.has(code) ? { reason: code, redacted: 0 } : { reason: 'OTHER', redacted: 1 });
+export const knownReason = (code: string | null, more?: ReadonlySet<string>): { readonly reason: string | null; readonly redacted: number } => (code === null || REASONS.has(code) || more?.has(code) ? { reason: code, redacted: 0 } : { reason: 'OTHER', redacted: 1 });
 export const recordDigest = (record: Omit<AuditRecord, 'digest'>): string => digestJson(record);

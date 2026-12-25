@@ -139,7 +139,7 @@ If the ledger fails before the start is stored, nothing is sent. If it fails aft
 
 `catalogue.ts` reads the published catalogue of #73. An operation that it does not list, or lists with another call, is blocked. Today that is every write, until #96 to #99 publish theirs.
 
-`ports.ts` lists the other shapes. They are this queue's request: #83, #84 and the snapshots of #85 had no published contract when this was written, so in-memory stand-ins in `testing.ts` are used, for tests only.
+`ports.ts` lists the other shapes. They are this queue's request: #83, #84 and the snapshots of #85 had no published contract when this was written, so in-memory stand-ins in `testing.ts` are used, for tests only. [The durable ledger](ledger.md) now stands behind the `Ledger` port.
 
 | Port | Owner | What must hold |
 | --- | --- | --- |

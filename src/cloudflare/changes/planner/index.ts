@@ -13,6 +13,6 @@ export * from './tools.ts';
 export * from './verify.ts';
 export * from './wire.ts';
 export {
-  ABSENT, ACTIONS, ENVIRONMENTS, handle, MANAGERS, RISKS, iso, maxRisk, parseTime, refFor, riskRank,
+  ABSENT, ACTIONS, ENVIRONMENTS, handle, idempotencyOf, MANAGERS, RISKS, iso, maxRisk, parseTime, refFor, riskRank,
   type Action, type Environment, type Manager, type Risk, type Value,
 } from './primitives.ts';
