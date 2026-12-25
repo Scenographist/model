@@ -32,7 +32,7 @@ None of the causes is in `src/`.
 
 | Test file | Cause | What a new pin needs |
 | --- | --- | --- |
-| `tests/research/gaps/gaps.test.ts` | `calculators.mjs` of the product now imports files from folders below it, and the test helper takes only the top folder | A wider pattern in `tests/research/product-modules.ts` |
+| `tests/research/gaps/gaps.test.ts` | The product has a new file, `calculators.mjs`. It imports from folders below it, and the test helper takes only the top folder | A wider pattern in `tests/research/product-modules.ts` |
 | `tests/ci/bundle.test.ts`, `tests/review/outbox.test.ts` | The product runs its browser tests in three parts, not two. The test plan has two and is refused, as it should be | Test data |
 | `tests/cloudflare/inventory/worker-map/config.test.ts`, `state-map/schema.test.ts` | A new Durable Object, `WITHDRAWAL_LOG`, and one more migration | Review, then expected values |
 | `tests/scene/contract/contract.test.ts` | New comparison lens and changed schema digests in the scene registrations | Review, then a new report |
