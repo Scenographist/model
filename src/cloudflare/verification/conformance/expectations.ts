@@ -67,6 +67,13 @@ export function loadErrorMap(path: string): ErrorMap {
   if (v['schema'] !== 'sceno.model.cf-error-map/v1') throw new Refusal('MALFORMED_EXPECTATIONS', 'unknown schema');
   return v as unknown as ErrorMap;
 }
+/** Which query and body fields a call may have, written down apart from the code under test. */
+export interface Requests { readonly calls: Readonly<Record<string, { readonly query?: readonly string[]; readonly body?: readonly string[] }>> }
+export function loadRequests(path: string): Requests {
+  const v = read(path);
+  if (v['schema'] !== 'sceno.model.cf-requests/v1') throw new Refusal('MALFORMED_EXPECTATIONS', 'unknown schema');
+  return v as unknown as Requests;
+}
 export const expectationsDigest = (e: Expectations, m: ErrorMap): string => digestJson({ e, m });
 
 /** The answer for one environment. */
@@ -90,29 +97,30 @@ const KINDS: Readonly<Record<string, (v: unknown) => boolean>> = {
 };
 /**
  * Where a value differs from the expected one. Every key counts, so an extra
- * field is a difference. A key that ends in ? may be absent.
+ * field is a difference. A key that ends in ?? may always be absent. One that ends in ? may be absent
+ * after a failure, but not from a good answer, which is compared with `whole`.
  *   {$: kind}  {$ref: id}  {$oneOf: [...]}  {$set: [...]} in any order  {$has: [...]} and maybe more
  */
-export function differences(expected: unknown, actual: unknown, reveal: (handle: string) => string | null, at = ''): string[] {
+export function differences(expected: unknown, actual: unknown, reveal: (handle: string) => string | null, at = '', whole = false): string[] {
   const here = at || '/';
-  if (Array.isArray(expected)) return Array.isArray(actual) && actual.length === expected.length ? expected.flatMap((e, i) => differences(e, actual[i], reveal, `${at}/${i}`)) : [`${here}: another number of items`];
+  if (Array.isArray(expected)) return Array.isArray(actual) && actual.length === expected.length ? expected.flatMap((e, i) => differences(e, actual[i], reveal, `${at}/${i}`, whole)) : [`${here}: another number of items`];
   if (expected === null || typeof expected !== 'object') return Object.is(expected, actual) ? [] : [`${here}: another value`];
   const e = expected as JsonObject, only = Object.keys(e)[0] ?? '';
   if (only === '$') return KINDS[e['$'] as string]!(actual) ? [] : [`${here}: not a valid ${String(e['$'])}`];
   if (only === '$oneOf') return (e['$oneOf'] as unknown[]).includes(actual) ? [] : [`${here}: not an allowed value`];
   if (only === '$ref') return typeof actual === 'string' && reveal(actual) === e['$ref'] ? [] : [`${here}: refers to another resource`];
-  if (only === '$has') return Array.isArray(actual) && (e['$has'] as unknown[]).every((w) => actual.some((a) => !differences(w, a, reveal).length)) ? [] : [`${here}: something is missing`];
+  if (only === '$has') return Array.isArray(actual) && (e['$has'] as unknown[]).every((w) => actual.some((a) => !differences(w, a, reveal, '', whole).length)) ? [] : [`${here}: something is missing`];
   if (only === '$set') {
     const wanted = [...e['$set'] as unknown[]];
     if (!Array.isArray(actual)) return [`${here}: not a list`];
-    const extra = actual.filter((a) => { const i = wanted.findIndex((w) => !differences(w, a, reveal).length); if (i >= 0) wanted.splice(i, 1); return i < 0; });
-    const close = extra.length === 1 && wanted.length === 1 ? differences(wanted[0], extra[0], reveal, `${at}/*`) : [];
+    const extra = actual.filter((a) => { const i = wanted.findIndex((w) => !differences(w, a, reveal, '', whole).length); if (i >= 0) wanted.splice(i, 1); return i < 0; });
+    const close = extra.length === 1 && wanted.length === 1 ? differences(wanted[0], extra[0], reveal, `${at}/*`, whole) : [];
     return close.length ? close : [...(extra.length ? [`${here}: ${extra.length} unexpected`] : []), ...(wanted.length ? [`${here}: ${wanted.length} missing`] : [])];
   }
   if (!isPlainObject(actual)) return [`${here}: not an object`];
-  const allowed = Object.keys(e).map((k) => k.replace(/\?$/, ''));
+  const allowed = Object.keys(e).map((k) => k.replace(/\?{1,2}$/, ''));
   return [
     ...Object.keys(actual).filter((k) => !allowed.includes(k)).map((k) => `${at}/${k}: must not be there`),
-    ...Object.entries(e).flatMap(([k, v]) => { const name = k.replace(/\?$/, ''); return Object.hasOwn(actual, name) ? differences(v, actual[name], reveal, `${at}/${name}`) : k.endsWith('?') ? [] : [`${at}/${name}: is missing`]; }),
+    ...Object.entries(e).flatMap(([k, v]) => { const name = k.replace(/\?{1,2}$/, ''); return Object.hasOwn(actual, name) ? differences(v, actual[name], reveal, `${at}/${name}`, whole) : k.endsWith('??') || (k.endsWith('?') && !whole) ? [] : [`${at}/${name}: is missing`]; }),
   ];
 }

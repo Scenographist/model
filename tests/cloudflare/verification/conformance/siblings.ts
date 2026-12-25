@@ -11,13 +11,13 @@ import { existsSync, readFileSync } from 'node:fs';
 import type { JsonObject } from '../../../../src/core/json-schema.ts';
 import { Refusal } from '../../../../src/core/refusal.ts';
 import type { Resource, Simulator } from '../../../../src/cloudflare/verification/simulator/index.ts';
-import { loadErrorMap, loadExpectations, operationOf, runConformance, type Broker, type BrokerFactory, type Envelope, type Report, type Spec, type Who } from '../../../../src/cloudflare/verification/conformance/index.ts';
+import { loadErrorMap, loadExpectations, loadRequests, operationOf, runConformance, type Broker, type BrokerFactory, type Envelope, type Report, type Spec, type Who } from '../../../../src/cloudflare/verification/conformance/index.ts';
 
 const root = new URL('../../../../src/cloudflare/', import.meta.url), AT = { catalog: 'architecture/catalog/index.ts', graph: 'inventory/graph/index.ts', map: 'inventory/worker-map/index.ts', transport: 'architecture/transport/index.ts' }, MORE = { state: 'inventory/state-map/index.ts', capabilities: 'inventory/optional-services/index.ts', metrics: 'signals/analytics/index.ts', controls: 'posture/controls/index.ts' };
 /** What cannot be asked yet, and why. */
 const BLOCKED: readonly (readonly [RegExp, string])[] = [
-  [/^change\./, 'no broker offers the planner of #89 yet'], [/^worker\.(build|deploy)\//, 'no broker offers the release of #96 yet'], [/^state\.(create|configure)\//, 'no broker offers the changes of #97 yet'], [/^edge\.configure\//, 'no broker offers the changes of #98 yet'],
-  [/^posture\./, 'the suite does not capture a snapshot or set up a baseline for #95 yet'], [/^job\./, 'the suite does not start a job of #100 yet'], [/^(usage|health)\.inspect\//, 'the suite does not set up facts for #92 and #93 yet'],
+  [/^change\./, 'no broker offers the planner of #89 yet'], [/^(release\.promote|worker\.rollback)\//, 'no broker offers the release of #99 yet'], [/^worker\.(build|deploy)\//, 'no broker offers the release of #96 yet'], [/^state\.(create|configure)\//, 'no broker offers the changes of #97 yet'], [/^edge\.configure\//, 'no broker offers the changes of #98 yet'],
+  [/^posture\./, 'the suite does not capture a snapshot or set up a baseline for #95 yet'], [/^job\./, 'this composition has no jobs of #100, see locals.ts'], [/^(usage|health)\.inspect\//, 'this composition has no facts for #92 and #93, see locals.ts'],
 ];
 /** Names of the profile's form. */
 const aliasOf = (name: unknown): string => String(name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
@@ -34,6 +34,8 @@ const TOP = ['worker', 'pages-project', 'd1', 'r2', 'kv', 'queue', 'durable-obje
 
 export interface Siblings { readonly specs: readonly Spec[]; readonly make: BrokerFactory }
 /** Null on a branch that does not have them. */
+/** Whether each optional part is there too. A moved file would otherwise only make fewer tests. */
+export const partsPresent = (): boolean => [...Object.values(AT), ...Object.values(MORE), ...WHO].every((p) => existsSync(new URL(p, root)));
 export async function loadSiblings({ identity = false } = {}): Promise<Siblings | null> {
   if (!Object.values(AT).every((p) => existsSync(new URL(p, root)))) return null;
   const [cat, graph, map, transport] = await Promise.all(Object.values(AT).map((p) => import(new URL(p, root).href) as Promise<any>));
@@ -51,13 +53,13 @@ interface Desk { readonly policy: any; readonly journal: any; ledger: any; ready
 const HERE = 'contracts/cloudflare/verification/conformance/';
 interface Known { readonly only?: 'identity' | 'stand-in'; readonly operations: string[] | '*'; readonly check: string[]; readonly details: string[] | '*' }
 /** What fails and is not on the list of known failures, and what is on the list and no longer fails. */
-export async function againstKnown(siblings: Siblings, run: { readonly subject: string; readonly profiles: readonly string[]; readonly checks?: readonly string[]; readonly identity?: boolean }): Promise<{ readonly fresh: readonly string[]; readonly gone: readonly unknown[]; readonly totals: Report['totals'] }> {
+export async function againstKnown(siblings: Siblings, run: { readonly subject: string; readonly profiles: readonly string[]; readonly checks?: readonly string[]; readonly identity?: boolean }): Promise<{ readonly fresh: readonly string[]; readonly gone: readonly unknown[]; readonly totals: Report['totals']; readonly blocked: Readonly<Record<string, readonly string[]>> }> {
   const known = (JSON.parse(readFileSync(`${HERE}known-failures.json`, 'utf8')) as { failures: Known[] }).failures.filter((k) => (!k.only || k.only === (run.identity ? 'identity' : 'stand-in')) && (!run.checks || k.check.some((c) => run.checks!.includes(c)))), met = new Set<Known>();
-  const { identity: _, ...options } = run, report = await runConformance({ ...options, ...siblings, expectations: loadExpectations(`${HERE}expectations.catalog.json`), errors: loadErrorMap(`${HERE}errors.json`) });
+  const { identity: _, ...options } = run, report = await runConformance({ ...options, ...siblings, expectations: loadExpectations(`${HERE}expectations.catalog.json`), errors: loadErrorMap(`${HERE}errors.json`), requests: loadRequests(`${HERE}requests.json`) });
   const fresh = report.rows.filter((r) => r.outcome === 'failed').flatMap((r) => r.detail!.split('; ').filter((d) => {
     const why = known.filter((k) => (k.operations === '*' || k.operations.includes(r.operation)) && k.check.includes(r.check) && (k.details === '*' || k.details.includes(d))); why.forEach((k) => met.add(k)); return !why.length;
   }).map((d) => `${r.operation} ${r.check}: ${d}`));
-  return { fresh: [...new Set(fresh)], gone: known.filter((k) => !met.has(k)), totals: report.totals };
+  return { fresh: [...new Set(fresh)], gone: known.filter((k) => !met.has(k)), totals: report.totals, blocked: Object.fromEntries([...new Set(report.rows.filter((r) => r.outcome === 'blocked').map((r) => r.operation))].map((o) => [o, report.rows.filter((r) => r.operation === o && r.outcome === 'blocked').map((r) => r.detail!)])) };
 }
 
 interface Session { readonly who: Who; readonly inventory: any; readonly tools: Readonly<Record<string, any>>; readonly top: ReadonlyMap<string, string>; readonly scope: any; readonly approved: { operation: string; until: number }[]; readonly guard: any; readonly identity: any; readonly desk: Desk | null }
@@ -115,7 +117,7 @@ class Composed implements Broker {
     const journal = new MemoryJournal(), desk: Desk = { policy, journal, ledger: null, ready: Promise.resolve(), refresh: async () => { for (const [ref, id, zoneId] of at) policy.t.directory.set(ref, { id, accountId: account.accountId, zoneId, observedAt: clock.now() }); await policy.t.healthy(); } };
     // A test can plant a defect in the real parts.
     this.#more.tamper?.(desk);
-    desk.ready = (async () => { desk.ledger = await Ledger.open({ store: journal, project: who.tenant, environment: who.environment, clock, ids: () => String(++this.#serial).padStart(32, '0') }); })();
+    desk.ready = (async () => { desk.ledger = await Ledger.open({ store: journal, project: who.tenant, environment: who.environment, clock, elapsed: () => clock.now(), ids: () => String(++this.#serial).padStart(32, '0') }); })();
     this.#desks.set(name, desk); return desk;
   }
 

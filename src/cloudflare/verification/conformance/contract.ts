@@ -16,8 +16,8 @@ export interface Spec {
   readonly inputSchema: Schema;
   readonly outputSchema: Schema;
   readonly projection: { readonly collection: string | null; readonly fields: readonly { readonly from: string; readonly to: string; readonly transform: string }[]; readonly supplied: readonly string[] };
-  readonly provider: { readonly kind: 'local' } | { readonly kind: 'rest'; readonly method: string; readonly path: string; readonly params: Readonly<Record<string, string>>; readonly query: Readonly<Record<string, { readonly fixed: string } | { readonly from: string }>> } | { readonly kind: 'graphql'; readonly documentId: string; readonly documentSha256: string };
-  readonly permissions: { readonly candidates: readonly { readonly group: string; readonly scope: string }[]; readonly evidence: { readonly kind: string } | null };
+  readonly provider: { readonly kind: 'local' | 'journal' } | { readonly kind: 'rest'; readonly method: string; readonly path: string; readonly params: Readonly<Record<string, string>>; readonly query: Readonly<Record<string, { readonly fixed: string } | { readonly from: string }>> } | { readonly kind: 'graphql'; readonly documentId: string; readonly documentSha256: string };
+  readonly permissions: { readonly auth?: string; readonly candidates: readonly { readonly group: string; readonly scope: string }[]; readonly evidence: { readonly kind: string } | null };
   readonly scope: { readonly targets: readonly string[] };
   readonly effect: 'none' | 'read' | 'write' | 'delete';
   readonly risk: Readonly<Record<Environment, string>>;
@@ -62,6 +62,8 @@ export interface Report {
   readonly expectationsDigest: string;
   readonly reviewed: boolean;
   readonly totals: Readonly<Record<Outcome, number>>;
+  /** Some checks or profiles were left out, so it cannot pass. */
+  readonly restricted: boolean;
   readonly verdict: 'pass' | 'incomplete' | 'fail';
   readonly rows: readonly Row[];
   /** Covers everything above. The order of the cases does not change it. */

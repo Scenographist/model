@@ -7,6 +7,7 @@
 import { existsSync } from 'node:fs';
 import { digestJson } from '../../../../src/core/digest.ts';
 import { leaks, Simulator, SimulatorClock, violations, type Fault } from '../../../../src/cloudflare/verification/simulator/index.ts';
+import { requestProblems } from './outgoing.ts';
 
 const at = (path: string): URL => new URL(`../../../../${path}`, import.meta.url);
 const FILES = ['src/cloudflare/changes/dev-release/index.ts', 'src/cloudflare/changes/dev-release/testing.ts', 'src/cloudflare/changes/planner/index.ts'];
@@ -39,7 +40,7 @@ export async function releaseBench(tamper: Tamper = {}, { etag = 'digest' }: Set
   await outside('deployments', traffic(first));
 
   const sent: { path: string; body: Json }[] = [], before = sim.effects.length;
-  const raw = async (q: any, c: any) => { if (q.method !== 'GET') sent.push({ path: `${q.method} ${q.path}`, body: q.body }); return sim.transport.send(q, c); };
+  const odd: string[] = [], raw = async (q: any, c: any) => { odd.push(...requestProblems(sim, q)); if (q.method !== 'GET') sent.push({ path: `${q.method} ${q.path}`, body: q.body }); return sim.transport.send(q, c); };
   const adapter = new lib.WorkerAdapter({ clock: old, requestId: ID, credentials: sim.credentials, transport: { send: tamper.transport ? tamper.transport(raw) : raw }, payloads: w.ports.payloads, directory: { find: async (ref: string) => (Object.values(testing.TARGETS).includes(ref) ? w.entry : null) } });
   Object.assign(w, { adapter }); Object.assign(w.ports, { provider: adapter, adapter });
   const list = (kind: string) => sim.resources({ kind: kind as never, tenant: 'aurora', environment: 'development' }).filter((r) => r.parent === worker.id);
@@ -68,7 +69,7 @@ export async function releaseBench(tamper: Tamper = {}, { etag = 'digest' }: Set
     return now();
   };
   const fault = (path: 'versions' | 'deployments', f: Fault) => sim.fault({ match: { method: 'POST', path: `/${path}` }, fault: f } as never);
-  return { w, sim, clock, lib, testing, base, sent, first, list, serving, refOf, now, turn, run, fault, outside, version, traffic, shown, effects: () => sim.effects.slice(before) };
+  return { w, sim, clock, lib, testing, base, sent, odd, first, list, serving, refOf, now, turn, run, fault, outside, version, traffic, shown, effects: () => sim.effects.slice(before) };
 }
 type Bench = Awaited<ReturnType<typeof releaseBench>>;
 
@@ -85,6 +86,8 @@ const CHECKS: Readonly<Record<string, (b: Bench) => Promise<string[]>>> = {
     if (up?.path !== `POST ${b.base}/versions` || digestJson(up.body['modules']) !== digestJson(modules)) bad.push('another upload');
     const m = up?.body['metadata'] ?? {};
     if (m.compatibility_date !== '2026-08-01' || String(m.compatibility_flags) !== 'nodejs_compat' || !m.keep_bindings?.includes('secret_text') || m.annotations?.['workers/tag'] !== b.testing.COMMIT_2) bad.push('other settings of the version');
+    const extra = [...Object.keys(up?.body ?? {}).filter((k) => !['metadata', 'modules'].includes(k)), ...Object.keys(m).filter((k) => !['main_module', 'bindings', 'compatibility_date', 'compatibility_flags', 'keep_bindings', 'keep_assets', 'annotations'].includes(k)), ...Object.keys(move?.body ?? {}).filter((k) => !['strategy', 'versions', 'annotations'].includes(k))];
+    if (extra.length) bad.push(`fields that nobody approved: ${extra.join(', ')}`);
     if (JSON.stringify(m.bindings ?? []).includes('secret_text')) bad.push('a secret in the upload');
     if (move?.path !== `POST ${b.base}/deployments` || digestJson({ s: move.body['strategy'], v: move.body['versions'] }) !== digestJson({ s: 'percentage', v: [{ version_id: id, percentage: 100 }] })) bad.push('another deployment');
     if (!ours(b)) bad.push('the new version does not serve');
@@ -146,7 +149,7 @@ export async function checkReleases(tamper: Tamper = {}, checks: readonly string
       problems.push(...await ALL[check]!(b));
       const r = await b.now(), kept = [...b.w.world.ledger.decisions, ...b.w.world.ledger.entries.values()];
       end = `${r['phase']} ${r['status']} ${r['code']}`;
-      problems.push(...leaks(b.sim, [b.shown, kept, r], { injection: true }).map((l) => `shows ${l}`), ...violations(b.sim).filter((v) => !['blind-repeat'].includes(v.rule)).map((v) => v.rule));
+      problems.push(...leaks(b.sim, [b.shown, kept, r], { injection: true }).map((l) => `shows ${l}`), ...violations(b.sim).filter((v) => !['blind-repeat'].includes(v.rule)).map((v) => v.rule), ...new Set(b.odd));
     } catch (e) { problems.push(`the check broke: ${(e as Error).message}`); }
     rows.push({ check, problems, end });
   }
