@@ -172,7 +172,10 @@ export function scanBoundary(root: string, exceptions: readonly Exception[] = []
 /** A place to get a provider package from that does not say so in its key: an address, a repository, an alias. */
 const FROM = /(^|[/:@\s"'=;&|(])(@cloudflare\/|(cloudflare|cloudflare-typescript|wrangler|miniflare|workerd)([/@#.\s"';&|)]|-[0-9]|$))/i;
 
-/** Provider packages in a package manifest or lockfile, also in its scripts and at any depth. */
+/** What the product's own modules import, at the versions of docs/decisions/0002-runtime-dependencies.md. Connector code may not import them: see the rule `package`. */
+const RUNTIME: ReadonlySet<string> = new Set(['polygon-clipping@0.15.7', 'typescript@5.9.3', 'zod@4.6.7']);
+
+/** Provider packages and runtime dependencies without a decision, in a package manifest or lockfile. Provider packages also in its scripts and at any depth. */
 export function scanManifest(manifest: unknown): string[] {
   if (!isPlainObject(manifest)) return ['the manifest is not an object'];
   const out = new Set<string>();
@@ -197,6 +200,6 @@ export function scanManifest(manifest: unknown): string[] {
     all(v);
   }
   for (const [name, v] of Object.entries(isPlainObject(manifest['scripts']) ? manifest['scripts'] : {})) if (typeof v === 'string' && FROM.test(v)) out.add(`the script ${name}: provider package`);
-  for (const n of Object.keys(isPlainObject(manifest['dependencies']) ? manifest['dependencies'] : {})) out.add(`${n}: runtime dependency`);
+  for (const [n, v] of Object.entries(isPlainObject(manifest['dependencies']) ? manifest['dependencies'] : {})) if (!RUNTIME.has(`${n}@${String(v)}`)) out.add(`${n}: runtime dependency`);
   return [...out].sort();
 }

@@ -179,11 +179,15 @@ test('this repository does not cross the boundary, and every exception is used',
   assert.ok(!reachesScan.test(readFileSync(`${root}src/cloudflare/architecture/boundary/index.ts`, 'utf8')), 'the scan stays out of the interface');
 });
 
-test('no provider package and no runtime dependency is installed', () => {
+test('no provider package is installed, and no runtime dependency without a decision', () => {
   assert.deepEqual([scanManifest(json('package.json')), scanManifest(json('package-lock.json'))], [[], []]);
   assert.deepEqual(scanManifest({ devDependencies: { wrangler: '4.171.1' }, dependencies: { zod: '1' }, packages: { '': {}, 'node_modules/a/node_modules/cloudflare': {} } }), ['cloudflare: provider package', 'wrangler: provider package', 'zod: runtime dependency']);
   assert.deepEqual(scanManifest({ devDependencies: { sdk: 'npm:cloudflare@5.2.0' }, bundleDependencies: ['wrangler'], packages: { 'node_modules/x': { name: '@cloudflare/y' } } }), ['@cloudflare/y: provider package', 'cloudflare: provider package', 'wrangler: provider package']);
   const hidden = (m: object) => scanManifest(m);
+  const decided = { 'polygon-clipping': '0.15.7', typescript: '5.9.3', zod: '4.6.7' };
+  assert.deepEqual(hidden({ dependencies: decided }), []);
+  for (const [name, version] of [['undici', '7.0.0'], ['zod', '^4.6.7'], ['zod', 'npm:other@4.6.7']] as const) assert.deepEqual(hidden({ dependencies: { ...decided, [name]: version } }), [`${name}: runtime dependency`], version);
+  assert.deepEqual(hidden({ dependencies: { ...decided, cloudflare: '5.2.0' } }), ['cloudflare: provider package', 'cloudflare: runtime dependency']);
   assert.deepEqual(hidden({ scripts: { ship: 'npx --yes wrangler@4 deploy', build: 'tsc && wrangler deploy', fine: 'node bin/run.mjs' } }), ['the script build: provider package', 'the script ship: provider package']);
   for (const from of ['https://registry.npmjs.org/cloudflare/-/cloudflare-5.2.0.tgz', 'github:cloudflare/cloudflare-typescript', 'git+https://github.com/cloudflare/workers-sdk.git', 'https://registry.npmjs.org/@cloudflare/x/-/x-1.0.0.tgz']) {
     assert.deepEqual(hidden({ devDependencies: { sdk: from } }), ['sdk: provider package from another place'], from);
