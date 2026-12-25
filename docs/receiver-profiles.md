@@ -58,13 +58,13 @@ Orientation is conjugated with the same axes, C·R·Cᵀ. No conversion is appli
 
 | Format | Specification | Read | Refused | Listed as unread |
 |---|---|---|---|---|
-| GLB | glTF 2.0 | node tree, float positions, metallic-roughness materials, texture links, perspective cameras, punctual lights, translation keys | node matrices, sparse or packed accessors, every other required extension | skins, rotation, scale and weight keys, optional extensions |
-| USD | text `#usda 1.0` | sublayers, unit, up axis, translate / rotateXYZ / scale, cubes, meshes, cameras, sphere lights, time samples | variants, classes, other transform operations, layers whose units differ, binary USD | – |
-| IFC | IFC4, ISO 10303-21 text | straight sweeps of rectangles and polylines, voids, groups, map conversion | text that is not Part 21 | other shapes, per part |
-| STEP | AP203 and AP214, ISO 10303-21 text | planes, right cylinders, lines, arcs, assemblies | text that is not Part 21 | other surfaces, per part |
+| GLB | glTF 2.0 | node tree, float positions, metallic-roughness materials, texture links, perspective cameras, punctual lights, translation keys | node matrices, sparse or packed accessors, every other required extension | skins, morph targets, rotation, scale and weight keys, what happens between STEP and cubic keys, further animations of a node, movement passed on to children, orthographic cameras, emissive and occlusion textures, optional extensions |
+| USD | text `#usda 1.0` | sublayers, unit, up axis, translate / rotateXYZ / scale, cubes, meshes, cameras, sphere lights, time samples | variants, classes, other transform operations, layers whose units differ, binary USD | what references and payloads bring in, every other prim type, every value over time except translation, movement passed on to children |
+| IFC | IFC4, ISO 10303-21 text | straight sweeps of rectangles and polylines, voids, groups, map conversion | text that is not Part 21 | other shapes, per part; other classes, as a problem |
+| STEP | AP203 and AP214, ISO 10303-21 text | planes, right cylinders, lines, arcs, assemblies | text that is not Part 21 | other surfaces, per part; other kinds of solid and solids outside the assembly, as a problem |
 | DXF | ASCII group codes | 3DFACE, layers, `$INSUNITS` for in, ft, mm, cm, m | binary DXF | other entities, as a problem |
-| MVR | 1.6 (DIN SPEC 15801) | nested groups, fixtures, focus points, patch of the first break | other major versions, encrypted entries, compression other than STORE and DEFLATE | scene objects, supports, trusses, screens, projectors, later breaks |
-| GDTF | 1.2 (DIN SPEC 15800) | geometry names, DMX modes and offsets, first beam angle | other major versions | channels repeated by geometry references |
+| MVR | 1.6 (DIN SPEC 15801) | nested groups, fixtures, focus points, patch of the first break | other major versions, encrypted entries, compression other than STORE and DEFLATE, CDATA | scene objects, supports, trusses, screens, projectors, later breaks, network addresses, `AUXData` |
+| GDTF | 1.2 (DIN SPEC 15800) | geometry names, DMX modes and offsets, first beam angle | other major versions, CDATA | channels of geometry that is placed by reference |
 
 The MVR and GDTF rows were checked against the official text,
 [mvrdevelopment/spec](https://github.com/mvrdevelopment/spec) at `098d3791f77f0895bd859adf01864b4826e2006f`.
@@ -79,11 +79,29 @@ The other rows describe this reader's code. They were not checked against the te
 
 ### Files from outside
 
-`src/production/bounded.ts` holds the limits: 64 MiB a file, 2,000,000 values a file may expand to,
-64 USD layers, 256 points an IFC profile, 10,000 STEP occurrences. Beyond them, or when a structure is
-not what the format says, the reader refuses with its own code. No record holds a number that is not
-finite. Before this, a GLB of a few kilobytes could end the process: it named four billion values and a
-step of zero between them.
+| Limit | Value |
+|---|---|
+| one file | 64 MiB |
+| an archive with every archive inside it | 64 MiB unpacked and 2,000,000 XML elements |
+| values that a GLB, faces that a DXF or corners that a STEP file expands to | 2,000,000 |
+| USD layers | 64 |
+| IFC profile | 256 points; beyond that the part has no volume |
+| IFC openings of one file | 20,000 pairs of tetrahedra, about 550 rectangular openings; beyond that no volume |
+| STEP occurrences | 10,000 |
+
+Beyond a file limit, or when a structure is not what the format says, the reader refuses with its own
+code. No record holds a number that is not finite. When the reader itself meets an error that it did not
+expect, it refuses too, and the first error stays in `cause`.
+
+An independent review built files to stop the readers. These are the times before and after:
+
+| File | Before | Now |
+|---|---|---|
+| MVR of 2,210 bytes with archives inside | 40 s | refused in under 2 s |
+| STEP of 2.2 MB, one solid used thousands of times | 216 s | each solid is measured once |
+| GLB with a chain of nodes and many leaves | 57 s | 0.3 s for 3,000 deep and 20,000 wide |
+| IFC outline of 110 points | the whole file refused | 0.2 s |
+| IFC wall with 80 openings | 21 s | under 2 s |
 
 Never run: Bonsai, Revit, Archicad, AutoCAD, LibreCAD, Unreal, Vectorworks, grandMA3.
 
@@ -126,7 +144,10 @@ Observed: 16 and 6 tests, all pass.
 npm test -- tests/production/receivers/hostile.test.ts
 ```
 
-Observed: 16 tests, all pass. They include 3,600 damaged copies, 400 of each of nine good files. Each gives a finite record or a refusal.
+Observed: 24 tests, all pass. They include 3,600 damaged copies, 400 of each of nine good files. Each gives a
+record or a refusal. 701 still give a record, 2,898 are refused by name and one met an error that the reader did
+not expect. Nearly all damaged archives stop at the checksum, so the inner texts of MVR and GDTF are damaged on
+their own as well.
 
 ## Limits
 

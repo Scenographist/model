@@ -1,6 +1,6 @@
 /** Reads MVR and GDTF archives: a small ZIP reader, a small XML reader, nested group transforms, patch, focus and fixture definitions. */
 import { crc32, inflateRawSync } from 'node:zlib';
-import { bounded } from '../bounded.ts';
+import { bounded, Budget } from '../bounded.ts';
 import { sha256 } from '../../core/digest.ts';
 import { Refusal } from '../../core/refusal.ts';
 import type { P3 } from '../../spatial/geometry/exact.ts';
@@ -9,21 +9,24 @@ import { item, type Definition, type Item, type Readback } from './contract.ts';
 import { HERE } from './read-glb.ts';
 
 const LIMIT = 64 * 1024 * 1024;
-export const unzip = (bytes: Uint8Array): Map<string, Uint8Array> => bounded('MALFORMED_ZIP', bytes.length, () => entries(bytes));
-function entries(bytes: Uint8Array): Map<string, Uint8Array> {
+/** What one file may unpack to, with every archive inside it: bytes, and XML elements. */
+interface Room { bytes: number; readonly elements: Budget }
+const room = (code: string): Room => ({ bytes: LIMIT, elements: new Budget(code) });
+export const unzip = (bytes: Uint8Array, left: Room = room('MALFORMED_ZIP')): Map<string, Uint8Array> => bounded('MALFORMED_ZIP', bytes.length, () => entries(bytes, left));
+function entries(bytes: Uint8Array, left: Room): Map<string, Uint8Array> {
   const bad = (why: string): never => { throw new Refusal('MALFORMED_ZIP', why); };
   const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), out = new Map<string, Uint8Array>();
   let end = bytes.length - 22;
   while (end >= 0 && v.getUint32(end, true) !== 0x06054b50) end--;
   if (end < 0) bad('no end record');
-  let at = v.getUint32(end + 16, true), total = 0;
+  let at = v.getUint32(end + 16, true);
   for (let n = v.getUint16(end + 10, true); n > 0; n--) {
     if (at + 46 > bytes.length || v.getUint32(at, true) !== 0x02014b50) bad('the directory is damaged');
     const method = v.getUint16(at + 10, true), crc = v.getUint32(at + 16, true), packed = v.getUint32(at + 20, true), size = v.getUint32(at + 24, true), nameLength = v.getUint16(at + 28, true), local = v.getUint32(at + 42, true);
     const name = new TextDecoder().decode(bytes.subarray(at + 46, at + 46 + nameLength));
     if (/^\/|\\|(^|\/)\.\.(\/|$)/.test(name)) bad(`unsafe name ${name}`);
     if (out.has(name)) bad(`${name} is stored twice`);
-    if ((total += size) > LIMIT) bad('the archive is too large');
+    if ((left.bytes -= size) < 0) bad('the archive is too large');
     if (local + 30 > bytes.length || v.getUint32(local, true) !== 0x04034b50) bad(`${name} is damaged`);
     const start = local + 30 + v.getUint16(local + 26, true) + v.getUint16(local + 28, true), raw = bytes.subarray(start, start + packed);
     if (v.getUint16(at + 8, true) & 1) bad(`${name} is encrypted`);
@@ -38,9 +41,10 @@ function entries(bytes: Uint8Array): Map<string, Uint8Array> {
 }
 
 export interface Xml { readonly tag: string; readonly attrs: Readonly<Record<string, string>>; readonly children: Xml[]; text: string }
-export function parseXml(source: string): Xml {
+export function parseXml(source: string, budget = new Budget('MALFORMED_XML')): Xml {
   const bad = (why: string): never => { throw new Refusal('MALFORMED_XML', why); };
   if (/<!DOCTYPE|<!ENTITY/i.test(source)) bad('document types are refused');
+  if (source.includes('<![CDATA[')) bad('CDATA is not supported');
   const plain = (s: string) => s.replace(/&(#x[0-9a-f]+|#\d+|\w+);/gi, (_, e: string) => (e[0] === '#' ? String.fromCodePoint(e[1] === 'x' ? parseInt(e.slice(2), 16) : Number(e.slice(1))) : ({ amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" } as Record<string, string>)[e] ?? bad(`unknown entity ${e}`)));
   const root: Xml = { tag: '', attrs: {}, children: [], text: '' }, stack = [root], re = /<\?[\s\S]*?\?>|<!--[\s\S]*?-->|<(\/?)([\w:.-]+)((?:\s+[\w:.-]+\s*=\s*(?:"[^"<]*"|'[^'<]*'))*)\s*(\/?)>|([^<]+)/gy;
   let last = 0;
@@ -50,6 +54,7 @@ export function parseXml(source: string): Xml {
     if (m[5] !== undefined) top.text += plain(m[5]);
     else if (m[2] !== undefined && m[1]) { if (top.tag !== m[2]) bad(`</${m[2]}> closes <${top.tag}>`); stack.pop(); }
     else if (m[2] !== undefined) {
+      budget.take(1, 'elements');
       const pairs = [...m[3]!.matchAll(/([\w:.-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)].map((a) => [a[1]!, plain(a[2] ?? a[3]!)] as const);
       if (new Set(pairs.map(([k]) => k)).size !== pairs.length) bad(`<${m[2]}> gives an attribute twice`);
       const el: Xml = { tag: m[2], attrs: Object.fromEntries(pairs), children: [], text: '' };
@@ -63,33 +68,38 @@ export function parseXml(source: string): Xml {
 }
 const child = (x: Xml | undefined, tag: string) => x?.children.find((c) => c.tag === tag);
 const textOf = (x: Xml, tag: string) => child(x, tag)?.text.trim() || null;
-const all = (x: Xml, tag: string): Xml[] => x.children.flatMap((c) => [...(c.tag === tag ? [c] : []), ...all(c, tag)]);
+const all = (x: Xml, tag: string, out: Xml[] = []): Xml[] => { for (const c of x.children) { if (c.tag === tag) out.push(c); all(c, tag, out); } return out; };
+const listed = (x: Xml | undefined, list: string, tag: string): Xml[] => child(x, list)?.children.filter((c) => c.tag === tag) ?? [];
 
 const utf8 = (bytes: Uint8Array, code: string): string => { try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { throw new Refusal(code, 'the text is not UTF-8'); } };
 
 /** The digest covers description.xml, so repacking the same definition does not change it. */
 interface FixtureFile { name: string; id: string | null; definition: Definition; coneDeg: number | null; problems: string[]; unread: string[] }
-export const readDefinition = (bytes: Uint8Array): FixtureFile => bounded('MALFORMED_GDTF', bytes.length, () => definition(bytes));
-function definition(bytes: Uint8Array): FixtureFile {
-  const xml = unzip(bytes).get('description.xml'), problems: string[] = [];
+export const readDefinition = (bytes: Uint8Array, left: Room = room('MALFORMED_GDTF')): FixtureFile => bounded('MALFORMED_GDTF', bytes.length, () => definition(bytes, left));
+function definition(bytes: Uint8Array, left: Room): FixtureFile {
+  const xml = unzip(bytes, left).get('description.xml'), problems: string[] = [];
   if (!xml) throw new Refusal('MALFORMED_GDTF', 'no description.xml');
-  const top = parseXml(utf8(xml, 'MALFORMED_GDTF')), type = child(top, 'FixtureType'), unread: string[] = [];
+  const top = parseXml(utf8(xml, 'MALFORMED_GDTF'), left.elements), type = child(top, 'FixtureType'), unread: string[] = [];
   if (top.tag !== 'GDTF' || !/^1\.\d+$/.test(top.attrs['DataVersion'] ?? '')) throw new Refusal('MALFORMED_GDTF', `data version ${top.attrs['DataVersion']} is not 1.x`);
   if (!type) throw new Refusal('MALFORMED_GDTF', 'no FixtureType');
-  const names = (x: Xml): string[] => x.children.flatMap((c) => [...(c.attrs['Name'] ? [c.attrs['Name']] : []), ...names(c)]), geometries = names(child(type, 'Geometries') ?? { tag: '', attrs: {}, children: [], text: '' });
-  const modes = all(type, 'DMXMode').map((m) => {
-    const slots = new Map<string, string>();
-    for (const c of all(m, 'DMXChannel')) for (const o of (c.attrs['Offset'] ?? '').split(',').map((x) => x.trim()).filter((x) => x && x !== 'None')) {
+  const names = (x: Xml, out: string[] = []): string[] => { for (const c of x.children) { if (c.attrs['Name']) out.push(c.attrs['Name']); names(c, out); } return out; }, shapes = child(type, 'Geometries') ?? { tag: '', attrs: {}, children: [], text: '' }, geometries = names(shapes);
+  // A referenced geometry is a template: its channels have relative addresses, and each reference places them (GDTF table 49 and 58).
+  const references = all(type, 'GeometryReference'), templates = new Set(references.map((g) => g.attrs['Geometry'])), inTemplate = new Set(shapes.children.filter((g) => templates.has(g.attrs['Name'])).flatMap((g) => [g.attrs['Name']!, ...names(g)]));
+  const modes = listed(type, 'DMXModes', 'DMXMode').map((m) => {
+    const slots = new Map<string, string>(), used = new Set([m.attrs['Geometry'] ?? '']);
+    for (const c of listed(m, 'DMXChannels', 'DMXChannel')) for (const o of (c.attrs['Offset'] ?? '').split(',').map((x) => x.trim()).filter((x) => x && x !== 'None')) {
       // "None" is the standard's word for a channel without an address.
       if (!/^[1-9]\d{0,4}$/.test(o)) { problems.push(`mode ${m.attrs['Name']} has the offset "${o}"`); continue; }
+      used.add(c.attrs['Geometry'] ?? '');
+      if (c.attrs['DMXBreak'] === 'Overwrite' || inTemplate.has(c.attrs['Geometry'] ?? '')) continue;
       const slot = `${c.attrs['DMXBreak'] ?? '1'}.${Number(o)}`;
       if (slots.has(slot)) problems.push(`mode ${m.attrs['Name']} uses channel ${slot} twice`);
       slots.set(slot, c.attrs['Geometry'] ?? '');
     }
-    return { name: m.attrs['Name'] ?? '', footprint: slots.size, geometries: [...new Set([m.attrs['Geometry'] ?? '', ...slots.values()])] };
+    return { name: m.attrs['Name'] ?? '', footprint: slots.size, geometries: [...used] };
   });
   if (!modes.length) problems.push('no DMX mode');
-  if (all(type, 'GeometryReference').length) unread.push('geometry references: channels they repeat are not in the footprint');
+  if (references.length) unread.push('geometry references: their channels are not in the footprint');
   // The standard's default when a beam does not state its angle.
   const first = all(type, 'Beam')[0], beam = first ? Number(first.attrs['BeamAngle'] ?? 25) : NaN;
   return { name: type.attrs['Name'] ?? '', id: type.attrs['FixtureTypeID'] ?? null, definition: { digest: sha256(xml), modes, geometries }, coneDeg: Number.isFinite(beam) ? beam : null, problems, unread };
@@ -114,12 +124,13 @@ function addressOf(text: string): { universe: number; address: number } | null {
 }
 const OBJECTS = ['SceneObject', 'Support', 'Truss', 'VideoScreen', 'Projector'];
 function scene(bytes: Uint8Array, options: MvrOptions): Readback {
-  const files = unzip(bytes), main = files.get('GeneralSceneDescription.xml'), problems: string[] = [], items: Item[] = [], uuids = new Set<string>();
+  const left = room('MALFORMED_MVR'), files = unzip(bytes, left), main = files.get('GeneralSceneDescription.xml'), problems: string[] = [], items: Item[] = [], uuids = new Set<string>();
   if (!main) throw new Refusal('MALFORMED_MVR', 'no GeneralSceneDescription.xml at the root');
-  const root = parseXml(utf8(main, 'MALFORMED_MVR')), version = `${root.attrs['verMajor']}.${root.attrs['verMinor']}`, skipped = new Map<string, number>(), unread = new Set<string>();
+  const root = parseXml(utf8(main, 'MALFORMED_MVR'), left.elements), version = `${root.attrs['verMajor']}.${root.attrs['verMinor']}`, skipped = new Map<string, number>(), unread = new Set<string>();
   if (root.tag !== 'GeneralSceneDescription' || !/^1\.\d+$/.test(version)) throw new Refusal('MALFORMED_MVR', `version ${version} is not 1.x`);
   if (new Set([...files.keys()].map((f) => f.toLowerCase())).size !== files.size) problems.push('two file names differ only by case');
-  const definitions = new Map([...files].filter(([n]) => n.endsWith('.gdtf')).map(([n, b]) => [n, readDefinition(b)]));
+  const definitions = new Map([...files].filter(([n]) => n.endsWith('.gdtf')).map(([n, b]) => [n, readDefinition(b, left)]));
+  if (child(child(root, 'Scene'), 'AUXData')) unread.add('AUXData');
   type At = { linear: Mat3; origin: P3 };
   const IDENTITY: At = { linear: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], origin: [0, 0, 0] };
   const local = (x: Xml): At => {
@@ -154,8 +165,10 @@ function scene(bytes: Uint8Array, options: MvrOptions): Readback {
     if (list) walk(list, at, null);
   }
   for (const { x, at, list, parent } of fixtures) {
-    const spec = textOf(x, 'GDTFSpec'), mode = textOf(x, 'GDTFMode') ?? '', def = spec ? definitions.get(spec) : undefined, target = focus.get(textOf(x, 'Focus') ?? ''), addresses = child(x, 'Addresses')?.children.filter((c) => c.tag === 'Address') ?? [], stated = addresses[0]?.text.trim(), address = stated ? addressOf(stated) : null;
+    const spec = textOf(x, 'GDTFSpec'), mode = textOf(x, 'GDTFMode') ?? '', def = spec ? definitions.get(spec) : undefined, target = focus.get(textOf(x, 'Focus') ?? ''), addresses = listed(x, 'Addresses', 'Address').sort((a, b) => Number(a.attrs['break'] ?? 0) - Number(b.attrs['break'] ?? 0)), aim = textOf(x, 'Focus'), stated = addresses[0]?.text.trim(), address = stated ? addressOf(stated) : null;
     if (stated !== undefined && !address) problems.push(`${x.attrs['name']}: "${stated}" is not a DMX address`);
+    if (listed(x, 'Addresses', 'Network').length) unread.add('network addresses');
+    if (aim && !target) problems.push(`${x.attrs['name']}: its focus point ${aim} does not exist`);
     if (addresses.length > 1) unread.add('DMX breaks after the first');
     if (spec && !mode) problems.push(`${x.attrs['name']}: no GDTFMode for ${spec}`);
     if (spec) files_.set(spec, !!def);

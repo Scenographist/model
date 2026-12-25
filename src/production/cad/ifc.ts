@@ -8,7 +8,8 @@ import { createHash } from 'node:crypto';
 import { Refusal } from '../../core/refusal.ts';
 import { orient2, q2, type P2, type P3 } from '../../spatial/geometry/exact.ts';
 import { signedArea, requireSimple } from '../../spatial/geometry/polygon.ts';
-import { booleanVolumes, type Mesh } from '../../spatial/geometry/mesh.ts';
+import { GeometryError } from '../../spatial/geometry/contract.ts';
+import { booleanVolumes, signedVolumeQ, type Mesh } from '../../spatial/geometry/mesh.ts';
 import type { CadPart, CadRecord, Site } from './contract.ts';
 import { bounded } from '../bounded.ts';
 import { Model, flag, items, num, parsePart21, refId, text, type Value } from './part21.ts';
@@ -40,8 +41,12 @@ function prism(ring: readonly P2[], height: number, at: Axes): Mesh {
   };
 }
 
-/** Exact Booleans on a larger profile take minutes. */
+/** Exact work on a larger profile takes minutes. */
 const MAX_PROFILE_POINTS = 256;
+/** Pairs of tetrahedra for all openings of one file: about 0.6 ms each, so 12 s. */
+const MAX_PAIRS = 20_000;
+const pieces = (b: Mesh) => 3 * (b.vertices.length / 2 - 2);
+const apart = (a: Mesh, b: Mesh) => [0, 1, 2].some((k) => { const [p, q] = [a, b].map((x) => x.vertices.map((v) => v[k]!)) as [number[], number[]]; return Math.max(...p) <= Math.min(...q) || Math.max(...q) <= Math.min(...p); });
 
 export const readIfc = (source: string): CadRecord => bounded('MALFORMED_PART21', source.length, () => read(source));
 function read(source: string): CadRecord {
@@ -77,18 +82,28 @@ function read(source: string): CadRecord {
     } else return `unsupported ${profile.type}`;
     // Metres before anything is built, and the solid's own axes inside the product's.
     const at = compose(local(product[5]), s.args[1] ? placed(s.args[1]) : axes([0, 0, 0], null, null));
-    return prism(ring.map(([x, y]): P2 => [x * k, y * k]), depth * k, { o: [at.o[0] * k, at.o[1] * k, at.o[2] * k], r: at.r });
+    try { return prism(ring.map(([x, y]): P2 => [x * k, y * k]), depth * k, { o: [at.o[0] * k, at.o[1] * k, at.o[2] * k], r: at.r }); } catch (error) { if (error instanceof GeometryError) return `an unusable profile: ${error.message}`; throw error; }
   };
   const products = PRODUCTS.flatMap((type) => m.all(type).map((p) => ({ type, id: p.id, guid: text(p.args[0]), name: text(p.args[2]), body: sweep(p.args) }))).sort((a, b) => a.id - b.id);
   const byId = new Map(products.map((p) => [p.id, p])), voids = m.all('IFCRELVOIDSELEMENT').map((r) => ({ host: byId.get(refId(r.args[4])!), opening: byId.get(refId(r.args[5])!) }));
   if (voids.some((v) => !v.host || v.opening?.type !== 'IFCOPENINGELEMENT')) problems.push('a void relation does not join a product to an opening');
+  // Anything else that has a place and a shape is a product too.
+  const others = new Map<string, number>(), known = new Set(products.map((p) => p.id)), typeOf = (v: Value | undefined) => { const id = v ? refId(v) : null; return id === null ? null : m.file.entities.get(id)?.parts[0]?.type; };
+  for (const [id, e] of m.file.entities) { const { type, args } = e.parts[0]!; if (!known.has(id) && args.length > 6 && typeOf(args[5]) === 'IFCLOCALPLACEMENT' && typeOf(args[6]) === 'IFCPRODUCTDEFINITIONSHAPE') others.set(type, (others.get(type) ?? 0) + 1); }
+  for (const [type, n] of others) problems.push(`${n} ${type} not read`);
+  let pairs = MAX_PAIRS;
   const parts = products.map((p): CadPart => {
     const base = { id: p.guid, name: p.name, className: p.type };
     if (typeof p.body === 'string') return { ...base, shape: { form: 'none', volumeM3: null, defect: p.body, corners: [], faces: { planar: 0, curved: 0 } } };
     const holes = voids.filter((v) => v.host === p).map((v) => v.opening?.body).filter((b): b is Mesh => typeof b === 'object');
-    let net = booleanVolumes(p.body, p.body).a, overlap = false;
-    holes.forEach((h, i) => { net = net.sub(booleanVolumes(p.body as Mesh, h).intersection); overlap ||= holes.slice(i + 1).some((g) => booleanVolumes(h, g).intersection.sign() > 0); });
-    return { ...base, shape: { form: 'swept', volumeM3: overlap || !declaredUnit ? null : net.toNumber(), defect: overlap ? 'openings overlap each other' : null, corners: p.body.vertices, faces: { planar: p.body.vertices.length / 2 + 2, curved: 0 } } };
+    // Boxes that do not meet need no exact answer. The rest is counted first, so that many openings cannot take hours.
+    const body = p.body, met = holes.map((h, i) => holes.slice(i + 1).filter((g) => !apart(h, g))), cuts = holes.filter((h) => !apart(body, h));
+    pairs -= cuts.reduce((n, h) => n + pieces(body) * pieces(h), 0) + holes.reduce((n, h, i) => n + met[i]!.reduce((m, g) => m + pieces(h) * pieces(g), 0), 0);
+    let net = signedVolumeQ(body), defect: string | null = null;
+    if (pairs < 0) defect = 'too many openings to cut exactly';
+    else if (holes.some((h, i) => met[i]!.some((g) => booleanVolumes(h, g).intersection.sign() > 0))) defect = 'openings overlap each other';
+    else for (const h of cuts) net = net.sub(booleanVolumes(body, h).intersection);
+    return { ...base, shape: { form: 'swept', volumeM3: defect || !declaredUnit ? null : net.toNumber(), defect, corners: p.body.vertices, faces: { planar: p.body.vertices.length / 2 + 2, curved: 0 } } };
   });
   const guidOf = (v: Value | undefined) => { const e = m.get(v); return text(e.args[0]); };
   const parents = m.all('IFCRELASSIGNSTOGROUP').flatMap((r) => items(r.args[4]).map((c) => ({ child: guidOf(c), parent: guidOf(r.args[6]) })));

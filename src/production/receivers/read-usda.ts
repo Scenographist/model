@@ -1,7 +1,8 @@
 /**
- * Reads text USD: units, up axis, sublayers and references, typed prims,
+ * Reads text USD: units, up axis, sublayers, typed prims,
  * translate/rotateXYZ/scale stacks, cameras, spot lights and time samples.
- * Any other transform operation, a variant or a class is refused.
+ * Any other transform operation, a variant or a class is refused. References
+ * and payloads are listed and not opened.
  */
 import { Refusal } from '../../core/refusal.ts';
 import { bounded } from '../bounded.ts';
@@ -95,6 +96,8 @@ const tidy = (p: string) => p.replace(/^\.\//, '');
 export const readUsda = (root: string, files: Readonly<Record<string, string>>, siblings: readonly string[] = []): Readback =>
   bounded('MALFORMED_USDA', Object.values(files).reduce((n, f) => n + f.length, 0), () => read(root, files, siblings));
 const MAX_LAYERS = 64;
+/** Prims that are read, or that hold nothing to place. */
+const READ = new Set(['', 'Xform', 'Scope', 'Cube', 'Mesh', 'Camera', 'SphereLight', 'Material', 'Shader', 'NodeGraph']);
 function read(root: string, files: Readonly<Record<string, string>>, siblings: readonly string[]): Readback {
   const found: { path: string; found: boolean }[] = [], layers: { prims: Prim[] }[] = [];
   const has = (path: string) => Object.hasOwn(files, path);
@@ -112,9 +115,10 @@ function read(root: string, files: Readonly<Record<string, string>>, siblings: r
   open(root, true);
   // Layers are strongest first, so an opinion already held is kept.
   const merge = (into: Prim[], from: readonly Prim[]) => {
+    const named = new Map(into.map((x) => [x.name, x]));
     for (const p of from) {
-      const have = into.find((x) => x.name === p.name);
-      if (!have) { const copy: Prim = { ...p, attrs: new Map(p.attrs), meta: new Map(p.meta), children: [] }; into.push(copy); merge(copy.children, p.children); continue; }
+      const have = named.get(p.name);
+      if (!have) { const copy: Prim = { ...p, attrs: new Map(p.attrs), meta: new Map(p.meta), children: [] }; into.push(copy); named.set(p.name, copy); merge(copy.children, p.children); continue; }
       if (!have.type) have.type = p.type;
       for (const [k, v] of p.attrs) if (!have.attrs.has(k)) have.attrs.set(k, v);
       for (const [k, v] of p.meta) if (!have.meta.has(k)) have.meta.set(k, v);
@@ -128,10 +132,18 @@ function read(root: string, files: Readonly<Record<string, string>>, siblings: r
 
   type Frame3 = { linear: Mat3; axes: Mat3; origin: P3 };
   const three = (v: Value | undefined, what: string): P3 => (Array.isArray(v) && v.length === 3 && v.every((x) => typeof x === 'number') ? (v as unknown as P3) : bad(`${what} is not three numbers`));
+  /** Between two samples USD goes straight; outside them it holds the nearest one. */
+  const sampled = (held: Map<number, Value>, t: number, what: string): Value | undefined => {
+    if (held.has(t)) return held.get(t);
+    const times = [...held.keys()].sort((a, b) => a - b), after = times.findIndex((x) => x > t);
+    if (after <= 0) return held.get(after === 0 ? times[0]! : times.at(-1)!);
+    const [a, b] = [times[after - 1]!, times[after]!], [p, q] = [three(held.get(a), what), three(held.get(b), what)];
+    return p.map((x, k) => x + ((q[k]! - x) * (t - a)) / (b - a));
+  };
   const local = (p: Prim, at?: number): Frame3 => {
     let linear: Mat3 = [[1, 0, 0], [0, 1, 0], [0, 0, 1]], axes = linear, origin: P3 = [0, 0, 0];
     for (const op of list(p.attrs.get('xformOpOrder')).reverse()) { // the last listed is applied first
-      const held = p.attrs.get(String(op)) ?? p.attrs.get(`${String(op)}.timeSamples`), v = three(held instanceof Map ? held.get(at ?? [...held.keys()][0]!) : held, String(op));
+      const held = p.attrs.get(String(op)) ?? p.attrs.get(`${String(op)}.timeSamples`), v = three(held instanceof Map ? sampled(held, at ?? Math.min(...held.keys()), String(op)) : held, String(op));
       if (op === 'xformOp:translate') origin = origin.map((x, k) => x + v[k]!) as unknown as P3;
       else if (op === 'xformOp:rotateXYZ') { const r = rotationXYZ(v); linear = multiply(r, linear); axes = multiply(r, axes); origin = transform(r, origin); }
       else if (op === 'xformOp:scale') { linear = linear.map((r, i) => r.map((x) => x * v[i]!)) as unknown as Mat3; origin = origin.map((x, k) => x * v[k]!) as unknown as P3; }
@@ -149,7 +161,13 @@ function read(root: string, files: Readonly<Record<string, string>>, siblings: r
     look(mat);
     return [{ name: String(mat.attrs.get('scenographist:materialName') ?? mat.name), textures }];
   };
-  const walk = (p: Prim, above: Frame3, owner: string | null) => {
+  const unread = new Set<string>(), skipped = new Map<string, number>();
+  const walk = (p: Prim, above: Frame3, owner: string | null, carried = false) => {
+    if (p.meta.get('active') === 'false') return; // Switched off, with everything in it.
+    for (const k of p.meta.keys()) for (const arc of ['references', 'payload', 'inherits', 'specializes']) if (k.endsWith(arc)) unread.add(`what ${arc} bring in`);
+    for (const k of p.attrs.keys()) if (k.endsWith('.timeSamples') && k !== 'xformOp:translate.timeSamples') unread.add(`${k.slice(0, -12)} over time`);
+    if (!READ.has(p.type)) skipped.set(p.type, (skipped.get(p.type) ?? 0) + 1);
+    if (carried && p.type !== 'Xform' && p.type !== '') unread.add('movement passed on to children');
     const w = join(above, local(p)), id = (p.attrs.get('scenographist:id') as string | undefined) ?? null, group = p.attrs.get('scenographist:groupFor') as string | undefined, num = (k: string) => { const v = p.attrs.get(k); return typeof v === 'number' ? v : null; };
     for (const v of [...p.attrs.values(), ...p.meta.values()]) for (const a of assets(v)) found.push({ path: tidy(a), found: siblings.includes(tidy(a)) || has(tidy(a)) });
     if (['Cube', 'Camera', 'SphereLight', 'Mesh'].includes(p.type) || id) {
@@ -166,13 +184,13 @@ function read(root: string, files: Readonly<Record<string, string>>, siblings: r
         motion: times.length ? { times: times.map((x) => x / rate), positions: times.map((x) => m(join(above, local(p, x)).origin)) } : null,
       }));
     }
-    for (const c of p.children) walk(c, w, group ?? id ?? owner);
+    for (const c of p.children) walk(c, w, group ?? id ?? owner, carried || [...p.attrs.keys()].some((k) => k.startsWith('xformOp:') && k.endsWith('.timeSamples')));
   };
   for (const p of tree) walk(p, { linear: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], axes: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], origin: [0, 0, 0] }, null);
   // A group's own object sits inside the group: its parent is the group above.
   for (const [i, x] of items.entries()) if (x.parent === x.id && x.id) items[i] = { ...x, parent: null };
   return {
     format: 'usd', by: { name: 'scenographist-model usda reader', ...HERE }, evidence: 'file', frame: up === 'Z' ? Z_UP_M : SCENE, declaredUnit: `${unit} m`, items, fps,
-    openings: [], files: [...new Map(found.map((f) => [f.path, f])).values()], problems: [],
+    openings: [], files: [...new Map(found.map((f) => [f.path, f])).values()], problems: [], unread: [...unread, ...[...skipped].map(([type, n]) => `${n} ${type}`)],
   };
 }
