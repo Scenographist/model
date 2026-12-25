@@ -64,19 +64,21 @@ test("the camera question agrees with the film verdicts", needsProduct, async ()
   for (const [id, value] of [["film-flat-in-frame", "yes"], ["film-flat-too-wide", "partial"]] as const) {
     const r = answered((await open(scenes.find((c) => c.manifest.caseId === id)!.input)).query({ kind: "camera", of: { id: "cam-a" }, subject: { id: "flat" } }));
     assert.ok(r.claims.some((x) => x.value === value), id);
+    // 16:9 crops the 36 × 24 mm sensor to 36 × 20.25, so 2 atan(20.25 / 100) at 50 mm.
+    assert.ok(Math.abs((r.claims[0]!.value as { verticalDeg: number }).verticalDeg - 22.89519253) < 1e-6, id);
   }
 });
 
 test("moving, turning and reordering a scene changes no answer", needsProduct, async () => {
   let compared = 0;
   for (const c of scenes) {
-    const kinds = c.manifest.invariants.filter((i) => ["centre-distance", "clear-width", "horizontal-fov"].includes(i.kind));
+    const still = await open(c.input), kinds = c.manifest.invariants.filter((i) => ask(still, i) !== null);
     for (const [name, moved] of [["moved", translate(c.input, 3, -2)], ["turned", rotateY(c.input, 90)], ["reordered", reorder(c.input, 5)]] as const) {
       const asker = await open(moved);
       for (const i of kinds) { compared++; const got = ask(asker, i)!; assert.ok(Math.abs(got - i.value) <= 1e-5, `${c.manifest.caseId} ${name} ${i.id}: ${got}, ${i.value}`); }
     }
   }
-  assert.ok(compared >= 40, `${compared} comparisons`);
+  assert.equal(compared, 75, "25 answers, three ways");
 });
 
 test("a removed object is not answered from memory", needsProduct, async () => {

@@ -13,7 +13,9 @@ calculations stored with the fixtures.
 | Stage | 1 | 3 | |
 
 - The product refuses a tenth scene, the stair that is too short. The fixture also says `reject`.
-- Moving a scene, turning it by 90° and changing the order of its objects change no answer.
+- Volumes are the product of three size answers, and frame sizes are the lens and depth answers put together. The test
+  does that arithmetic; the query does not state them.
+- Moving a scene, turning it by 90° and changing the order of its objects change none of the 25 answers.
 - A removed object is not answered.
 - The dossier finds the door that runs past the end of its wall. The other failing cases depend on a requirement that
   only the fixture states, so the scene alone cannot show them.
