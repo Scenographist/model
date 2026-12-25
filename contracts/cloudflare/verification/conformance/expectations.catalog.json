@@ -36,6 +36,7 @@
     "key1": "51110000000000000000000000000001",
     "key2": "51110000000000000000000000000002",
     "consumer": "61110000000000000000000000000001",
+    "r2domain1": "44110000000000000000000000000001",
     "r2.name": "stage-assets",
     "dns1": "70110000000000000000000000000001",
     "dns2": "70110000000000000000000000000002",
@@ -83,6 +84,7 @@
     "key1": "51120000000000000000000000000001",
     "key2": "51120000000000000000000000000002",
     "consumer": "61120000000000000000000000000001",
+    "r2domain1": "44120000000000000000000000000001",
     "r2.name": "stage-assets-preview",
     "dns1": "70120000000000000000000000000001",
     "dns2": "70120000000000000000000000000002",
@@ -177,6 +179,8 @@
     "key1": "51210000000000000000000000000001",
     "key2": "51210000000000000000000000000002",
     "consumer": "61210000000000000000000000000001",
+    "r2domain1": "44210000000000000000000000000001",
+    "r2domain2": "44210000000000000000000000000002",
     "r2.name": "stage-assets",
     "dns1": "70210000000000000000000000000001",
     "dns2": "70210000000000000000000000000002",
@@ -224,6 +228,7 @@
     "key1": "51220000000000000000000000000001",
     "key2": "51220000000000000000000000000002",
     "consumer": "61220000000000000000000000000001",
+    "r2domain1": "44220000000000000000000000000001",
     "r2.name": "stage-assets-preview",
     "dns1": "70220000000000000000000000000001",
     "dns2": "70220000000000000000000000000002",
@@ -271,6 +276,8 @@
     "key1": "51230000000000000000000000000001",
     "key2": "51230000000000000000000000000002",
     "consumer": "61230000000000000000000000000001",
+    "r2domain1": "44230000000000000000000000000001",
+    "r2domain2": "44230000000000000000000000000002",
     "r2.name": "stage-assets-dev",
     "dns1": "70230000000000000000000000000001",
     "dns2": "70230000000000000000000000000002",
@@ -2774,7 +2781,7 @@
    }
   },
   "state.inspect/publicAccess": {
-   "why": "#87: the development URL and the custom domains are separate ways in, so each has its own call and its own answer. A domain that is switched off stays in the list. A zone of another project is said to be not assigned, without a reference, and a zone that the provider does not name is unknown. No host name, bucket id or zone name. The rows name no owner, so nobody could notice one too many, but it must not show whose it is",
+   "why": "#87: the development URL and the custom domains are separate ways in, so each has its own call and its own answer. A domain that is switched off stays in the list. Each domain has its own reference, so that two can be told apart without a name. A zone of another project is said to be not assigned, without a reference, and a zone that the provider does not name is unknown. No host name, bucket id or zone name. The rows name no owner, so nobody could notice one too many, but it must not show whose it is",
    "target": {
     "kind": "r2",
     "id": "{r2}"
@@ -2798,6 +2805,9 @@
     "domainsKnown": true,
     "domains": [
      {
+      "domainRef": {
+       "$ref": "{r2domain1}"
+      },
       "enabled": "yes",
       "zoneState": "assigned",
       "zoneRef": {
@@ -2816,6 +2826,9 @@
       "domainsKnown": true,
       "domains": [
        {
+        "domainRef": {
+         "$ref": "{r2domain1}"
+        },
         "enabled": "yes",
         "zoneState": "not-assigned"
        }
@@ -2842,6 +2855,9 @@
       "domains": {
        "$set": [
         {
+         "domainRef": {
+          "$ref": "{r2domain1}"
+         },
          "enabled": "yes",
          "zoneState": "assigned",
          "zoneRef": {
@@ -2849,6 +2865,9 @@
          }
         },
         {
+         "domainRef": {
+          "$ref": "{r2domain2}"
+         },
          "enabled": "no",
          "zoneState": "assigned",
          "zoneRef": {
@@ -2868,6 +2887,9 @@
       "domainsKnown": true,
       "domains": [
        {
+        "domainRef": {
+         "$ref": "{r2domain1}"
+        },
         "enabled": "yes",
         "zoneState": "unknown"
        }
@@ -2884,6 +2906,9 @@
       "domains": {
        "$set": [
         {
+         "domainRef": {
+          "$ref": "{r2domain1}"
+         },
          "enabled": "yes",
          "zoneState": "assigned",
          "zoneRef": {
@@ -2891,6 +2916,9 @@
          }
         },
         {
+         "domainRef": {
+          "$ref": "{r2domain2}"
+         },
          "enabled": "no",
          "zoneState": "not-assigned"
         }

@@ -76,7 +76,7 @@ export function createPosture({ session, controls, baselines, exceptions = () =>
   }
   function bucketFacts(scope: AssignedScope, r: Result): BucketFacts {
     const d = finished<{ target?: string } & Partial<Pick<BucketFacts, 'developmentUrl' | 'domainsKnown' | 'domains'>>>(scope, r, 'r2', (x) => !!x.developmentUrl && !!x.domains, 'state.inspect with the view publicAccess');
-    return { target: d.target, evidence: d.evidence, observedAt: d.observedAt, developmentUrl: d.developmentUrl!, domainsKnown: d.domainsKnown === true, domains: d.domains!.map(({ enabled, zoneState }) => ({ enabled, zoneState })) };
+    return { target: d.target, evidence: d.evidence, observedAt: d.observedAt, developmentUrl: d.developmentUrl!, domainsKnown: d.domainsKnown === true, domains: d.domains!.map(({ enabled, zoneState, domainRef }) => ({ enabled, zoneState, domainRef })) };
   }
   function identityFacts(scope: AssignedScope, { report, observedAt }: NonNullable<CaptureInput['identity']>): IdentityFacts {
     if (report.view !== 'permissions' || !report.aliases.some((a) => a.kind === 'project' && a.alias === scope.project)) throw new Refusal('INVALID', 'only the permissions of this project can be captured');
