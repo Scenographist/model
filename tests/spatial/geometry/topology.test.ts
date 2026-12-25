@@ -6,7 +6,7 @@ import { PRODUCT_SHA } from '../../../src/product/pin.ts';
 import { topology, type Mesh } from '../../../src/spatial/geometry/mesh.ts';
 import { productFromEnvironment, type ProductSource } from '../../../src/spatial/geometry/product-modules.ts';
 import { TOPOLOGY_CASES } from '../../../src/spatial/geometry/topology-cases.ts';
-import { ORACLE_PATH, casesDigest, compareTopology, plain, wrongVerdicts, type MeshOracle } from '../../../src/spatial/geometry/topology-evidence.ts';
+import { ORACLE_PATH, casesDigest, compareTopology, evidenceOf, plain, wrongVerdicts, type MeshOracle } from '../../../src/spatial/geometry/topology-evidence.ts';
 import { rng } from './support.ts';
 
 const TRIANGLE: Mesh['vertices'] = [[0, 0, 0], [1, 0, 0], [0, 1, 0]];
@@ -41,8 +41,8 @@ test('two copies of a face, in any order of their corners, enclose nothing', () 
   }
 });
 
+const saved = JSON.parse(readFileSync(new URL('../../../docs/spatial/evidence/mesh-topology.json', import.meta.url), 'utf8'));
 test('the committed evidence belongs to these cases, and names the pin', () => {
-  const saved = JSON.parse(readFileSync(new URL('../../../docs/spatial/evidence/mesh-topology.json', import.meta.url), 'utf8'));
   assert.equal(saved.casesSha256, casesDigest(), 'cases changed: rerun src/spatial/geometry/topology-evidence.ts');
   assert.equal(saved.runs.filter((r: { pinned: boolean; commit: string }) => r.pinned && r.commit === PRODUCT_SHA).length, 1);
 });
@@ -64,6 +64,10 @@ describe('the pinned product oracle', { skip }, () => {
       'duplicate/cube-beside-sheet genus', 'duplicate/cube-beside-sheet watertight',
       'duplicate/reversed genus', 'duplicate/reversed watertight',
     ]);
+  });
+
+  test('gives the committed evidence again', () => {
+    assert.deepEqual(saved.runs.find((r: { pinned: boolean }) => r.pinned), JSON.parse(JSON.stringify(evidenceOf(oracle, PRODUCT_SHA))));
   });
 
   test('agrees on 3,000 random face soups, apart from that defect', () => {
