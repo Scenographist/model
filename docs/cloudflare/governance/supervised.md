@@ -24,7 +24,7 @@ queue in a development environment.
 - **Widen the repair.** Only a change of an existing resource in the environment of the incident passes, only while the resource is in the state that the evidence showed, and only back to the state that the evidence saw before the fault.
 - **Send late.** Nothing leaves once the proposal has expired, however far the checks have come.
 - **Say that it worked.** The receipt for the workflow comes from the ledger. `resolved` needs three good values in a row over two minutes, all after the change was seen.
-- **Hide an open change.** While a repair is on its way or nobody knows how it ended, no other step and no new proposal is made (`CHANGE_OPEN`), and the ledger lets nothing else start. Whether a change ran comes from the ledger, also when the executor gave no answer.
+- **Hide an open change.** While a repair is on its way or nobody knows how it ended, no other step and no new proposal is made (`CHANGE_OPEN`). A step that hangs without having sent anything counts until its proposal expires. After a loss the ledger lets nothing else start. Whether a change ran comes from the ledger, also when the executor gave no answer.
 
 The ledger keeps the digest of each record under `incident.repair/record`.
 `recordProblems(record, ledger)` compares a record with the ledger. One that a model

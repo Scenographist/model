@@ -67,8 +67,9 @@ export class SupervisedRepair {
   async report(session: TrustedSession, input: Parameters<Response['investigate']>[0]): Promise<{ readonly incident: Incident; readonly plan: Plan | null; readonly packet: Packet | null }> {
     const { response } = this.#o;
     // A new proposal must not hide a change that may still arrive.
-    const open = (c: Case): boolean => c.busy || this.#standing(c) === 'unknown';
-    for (const [id, c] of this.#cases) if (!c.busy && open(c)) await this.#settle(session, id, c);
+    // A step that hangs counts until its proposal expires. After that it can send nothing, and what it had sent is in the ledger.
+    const busy = (c: Case): boolean => c.busy && this.#o.now() < c.plan.expiresAt, open = (c: Case): boolean => busy(c) || this.#standing(c) === 'unknown';
+    for (const [id, c] of this.#cases) if (!busy(c) && open(c)) await this.#settle(session, id, c);
     // Asked at once and for all, because another one can start while the first is looked at.
     if ([...this.#cases.values()].some(open)) throw new Refusal('CHANGE_OPEN', 'a repair is under way, or nobody knows yet how an earlier one ended');
     const incident = response.investigate(input);
@@ -93,6 +94,8 @@ export class SupervisedRepair {
     if (plan.action === 'none' || plan.targetRef === null || plan.toRef === null || !repairs.actions.includes(plan.action)) throw new Refusal('PERSON_ONLY', 'no executor here does this repair');
     if (plan.expiresAt <= now()) throw new Refusal('STALE', 'the proposal has expired');
     const change = await repairs.plan(session, { action: plan.action, targetRef: plan.targetRef, toRef: plan.toRef });
+    // Planning may have taken so long that there is another proposal by now.
+    if (plan.expiresAt <= now()) throw new Refusal('STALE', 'the proposal has expired');
     // Whoever maps the names may be wrong too. A repair changes what is there and never makes or removes anything.
     if (planProblems(change).length || change.target.environment !== incident.environment || !['configure', 'rollback'].includes(change.action)) throw new Refusal('INVALID', 'the change is not a repair in the environment of the incident');
     if (change.beforeDigest !== plan.stateDigest) throw new Refusal('STALE', 'the resource had changed since the evidence was read');

@@ -188,6 +188,26 @@ test('while a repair is on its way nothing replaces it and no other incident is 
   assert.deepEqual([r.change, r.incident, x.w.lab.writes], ['applied', 'unresolved', 1]);
 });
 
+test('a step that hangs keeps other incidents waiting only until its proposal expires', async () => {
+  for (const step of ['plan', 'run'] as const) {
+    let go = (): void => {}, hang = false;
+    const held = async (at: string): Promise<void> => { if (hang && at === step) await new Promise<void>((done) => { go = done; }); };
+    const x = await incident({ wrap: (r) => ({ actions: r.actions, look: (...a) => r.look(...a), plan: async (...a) => { const p = await r.plan(...a); await held('plan'); return p; }, run: async (...a) => { await held('run'); return r.run(...a); } }) }), { incident: i, plan } = await x.reported();
+    x.alerts.set('alert-2', { ...x.alerts.get('alert-1')!, ref: 'alert-2', releaseRef: 'release-2' });
+    const grant = step === 'run' ? await x.signed(i.id) : '';
+    hang = true;
+    // The plan is made and nobody gets it. The run has not begun to check.
+    const late = (step === 'run' ? x.work.run(x.s, i.id, grant, requestId(1)) : x.work.prepare(x.s, i.id)).then((r) => ('status' in r ? r.status : 'prepared'), (e: { code?: string }) => e.code);
+    await assert.rejects(x.work.report(x.s, x.input('alert-2')), refused('CHANGE_OPEN'));
+    for (let k = 0; k < 20; k++) await new Promise((done) => setImmediate(done));
+    await x.h.wait(plan!.expiresAt - x.w.clock.now());
+    assert.ok((await x.work.report(x.h.session(), x.input())).packet);
+    go();
+    assert.equal(await late, step === 'plan' ? 'STALE' : 'SESSION_STALE');
+    assert.equal(x.w.lab.writes, 0);
+  }
+});
+
 test('a repair whose executor throws after sending is still found', async () => {
   const x = await incident({ wrap: (r) => ({ actions: r.actions, plan: (...a) => r.plan(...a), look: (...a) => r.look(...a), run: async (...a) => { await r.run(...a); throw new Error('the process lost it'); } }) }), { incident: i } = await x.reported();
   await assert.rejects(x.work.run(x.s, i.id, await x.signed(i.id), requestId(1)), /lost it/);
