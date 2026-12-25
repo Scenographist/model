@@ -76,7 +76,7 @@ A model agent wrote 120 new cases with labels. It saw the rule text, the example
 - After the repairs, 9 cases still differ in missing evidence or severity. In `holdout-032` a skip rule for one path should leave the phase unknown, by the text of #95. The tool passes it.
 - The set is spent. The next score needs new cases.
 
-### `posture-findings-3`: the current rules (0a2a54b, with #90 at 66e281d)
+### `posture-findings-3`: the rules of #95 at 0a2a54b (with #90 at 66e281d)
 
 One model agent wrote 130 new cases with labels. A second one labelled the same cases without the first one's answers. Both saw only the rule text, the example project and 12 cases without labels. Both files were ready before the first run, and nothing was repaired afterwards.
 
@@ -90,7 +90,7 @@ One model agent wrote 130 new cases with labels. A second one labelled the same 
 - The one miss and the one wrong finding are the same case, `set3-086`: one undeclared secret. The tool names the secret, and the rule text says that names are left out. The real reader (#86) never gives such a secret by name, so this case cannot happen behind it.
 - The score does not look at severity. In `set3-015` both judges say high for a mail record that became an address without proxy, and the tool says medium.
 - In 6 more cases the tool lists missing evidence that the judges do not. Most of it depends on something else that is wrong or was not read.
-- The set is spent.
+- The set is spent. Afterwards #95 changed `dns-exposure` because of `set3-015` (6426fcb). The score then stays 98.75% and that case is high too, but this run is no longer blind. The changed rule has no blind score.
 
 ## Where #62 leaves room
 
