@@ -11,9 +11,10 @@ export type Severity = (typeof SEVERITIES)[number];
 export const DEFICITS = ['no-primary-source', 'no-counterexample', 'no-independent-result', 'conflicting-sources', 'outdated-source'] as const;
 export type Deficit = (typeof DEFICITS)[number];
 
+export const SOURCES = ['unsupported-claim', 'failed-task', 'receiver-loss', 'stale-standard', 'no-source-found', 'missing-benchmark', 'model-limit', 'validator-gap'] as const;
 /** One failure that someone other than its producer confirmed. */
 export interface Signal {
-  readonly source: 'unsupported-claim' | 'failed-task' | 'receiver-loss' | 'stale-standard';
+  readonly source: (typeof SOURCES)[number];
   readonly mechanism: string;
   readonly domain: string;
   readonly deficit: Deficit;
@@ -29,6 +30,8 @@ export interface Signal {
   /** Set when the failure was seen on a pull request. */
   readonly pull: { readonly number: number; readonly head: string } | null;
   readonly standard: { readonly name: string; readonly edition: string } | null;
+  /** Issue that waits for the answer. */
+  readonly issue?: number;
 }
 /** What a person wrote about a mechanism. The words of a request come from here and never from a signal. */
 export interface Mechanism {
@@ -42,8 +45,10 @@ export interface Known { readonly mechanism: string; readonly domain: string; re
 export interface Assignment extends Known { readonly id: string }
 /** A finding that was settled for one product commit at one time. */
 export interface Correction extends Known { readonly receipt: string; readonly productSha: string; readonly at: number }
+/** Reviewed and admitted material that answers a gap, by its ID in the memory or catalogue. */
+export interface Verified extends Known { readonly id: string; /** Asked of the memory now. Material that was withdrawn or aged out answers nothing. */ readonly usable: boolean }
 
-export type Excluded = 'malformed' | 'not-verified' | 'holdout-task' | 'private-context' | 'rights-missing' | 'stale-pull-request' | 'unknown-mechanism' | 'leaked-answer' | 'duplicate' | 'other-product-commit' | 'already-corrected' | 'already-assigned' | 'seen-once';
+export type Excluded = 'malformed' | 'not-verified' | 'holdout-task' | 'private-context' | 'rights-missing' | 'stale-pull-request' | 'unknown-mechanism' | 'leaked-answer' | 'duplicate' | 'other-product-commit' | 'already-corrected' | 'already-assigned' | 'already-verified' | 'seen-once';
 
 export const DRAFT_SCHEMA = 'sceno.model.research-draft/v1';
 export interface Draft {
@@ -60,6 +65,7 @@ export interface Draft {
   /** It failed again after it was settled. */
   readonly recurred: boolean;
   readonly sources: readonly Signal['source'][];
+  readonly issues: readonly number[];
   /** Receipts that a coordinator with access can look up. */
   readonly evidence: readonly string[];
   readonly conflicts: readonly { readonly standard: string; readonly editions: readonly string[] }[];
@@ -85,6 +91,7 @@ export interface QueueInput {
   readonly mechanisms: readonly Mechanism[];
   readonly assignments: readonly Assignment[];
   readonly corrections: readonly Correction[];
+  readonly verified?: readonly Verified[];
   readonly productSha: string;
   /** Current head of each open pull request. One that is not listed is closed. */
   readonly pullHeads: ReadonlyMap<number, string>;
@@ -98,7 +105,7 @@ const ID = /^[a-z0-9][a-z0-9.-]{0,63}$/, SHA = /^[0-9a-f]{40}$/, HEX = /^[0-9a-f
 const REPEATED = 2;
 const isId = (v: unknown): boolean => typeof v === 'string' && ID.test(v);
 const wellFormed = (s: Signal): boolean =>
-  ['unsupported-claim', 'failed-task', 'receiver-loss', 'stale-standard'].includes(s.source) && [s.mechanism, s.domain, s.project, s.producer, s.verifiedBy].every(isId) && (s.task === null || isId(s.task)) &&
+  SOURCES.includes(s.source) && (s.issue === undefined || (Number.isSafeInteger(s.issue) && s.issue > 0)) && [s.mechanism, s.domain, s.project, s.producer, s.verifiedBy].every(isId) && (s.task === null || isId(s.task)) &&
   DEFICITS.includes(s.deficit) && SEVERITIES.includes(s.severity) && SHA.test(s.productSha) && HEX.test(s.receipt) && Number.isSafeInteger(s.observedAt) &&
   (s.pull === null || (Number.isSafeInteger(s.pull.number) && SHA.test(s.pull.head))) && (s.standard === null || (isId(s.standard.name) && isId(s.standard.edition)));
 const keyOf = (k: Known): string => JSON.stringify([k.mechanism, k.domain, k.deficit]);
@@ -137,12 +144,13 @@ export function buildQueue(input: QueueInput): Queue {
     clusters.set(key, cluster);
   }
 
-  const assigned = new Set(input.assignments.map(keyOf)), found: Draft[] = [];
+  const assigned = new Set(input.assignments.map(keyOf)), verified = new Set((input.verified ?? []).filter((v) => v.usable === true).map(keyOf)), found: Draft[] = [];
   for (const [key, { known, signals }] of clusters) {
     const settled = Math.max(-1, ...input.corrections.filter((c) => keyOf(c) === key && c.productSha === input.productSha).map((c) => c.at));
     const open = signals.filter((s) => s.observedAt > settled);
     if (open.length < signals.length) leave('already-corrected', signals.length - open.length);
     if (!open.length) continue;
+    if (verified.has(key)) { leave('already-verified', open.length); continue; }
     if (assigned.has(key)) { leave('already-assigned', open.length); continue; }
     // One failed task that is reported by three tools has failed once.
     const occurrences = new Set(open.map((s) => (s.task === null ? s.receipt : `task ${s.task}`))).size;
@@ -161,7 +169,7 @@ function draftOf(known: Known, m: Mechanism, signals: readonly Signal[], facts: 
   const involved = sorted(signals.flatMap((s) => [s.producer, s.verifiedBy]));
   return {
     schema: DRAFT_SCHEMA, status: 'draft', id: `gap_${digestOf([keyOf(known), facts.productSha]).slice(0, 32)}`, ...known, ...facts,
-    sources: sorted(signals.map((s) => s.source)) as Signal['source'][], evidence: sorted(signals.map((s) => s.receipt)), conflicts,
+    sources: sorted(signals.map((s) => s.source)) as Signal['source'][], issues: [...new Set(signals.flatMap((s) => s.issue ?? []))].sort((a, b) => a - b), evidence: sorted(signals.map((s) => s.receipt)), conflicts,
     expertise: m.expertise, primarySource: m.primarySource,
     decision: conflicts.length ? `First settle which edition applies: ${conflicts.map((c) => `${c.standard} ${c.editions.join(' or ')}`).join('; ')}. Then: ${m.decision}` : m.decision,
     counterexample: { required: m.counterexample, notBy: involved }, reviewer: { notBy: involved }, allowedUse: ['retrieval', 'evaluation'],

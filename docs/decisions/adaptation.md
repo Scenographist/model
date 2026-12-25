@@ -15,6 +15,20 @@
 
 The first row is enough on its own. A permission to infer, retrieve or evaluate is never a permission to train.
 
+## What each option has shown
+
+Reviewed again on 25 December 2026. The decision stays **no-go**.
+
+| Option | Evidence today | Decision |
+| --- | --- | --- |
+| Hosted foundation model | Never called from here. No admission exists | Not comparable |
+| Local runtime | The gateway and llama.cpp adapter are tested with fixtures. No model file has been admitted or run | Not comparable |
+| Retrieval | Measured on real product code with 24 unseen questions: recall@5 rose from 0.29 to 0.58 without a model ([PR 170](https://github.com/Scenographist/model/pull/170)) | **Continue here first** |
+| Deterministic tools | They already decide on geometry, exchange, patches and changes. No trial against a model exists | Stay the authority |
+| Bounded specialists | Routing is measured, their answers aren't: no model has worked as one | Not comparable |
+
+A retrieval miss is a residual error of retrieval, not of a model. It can't support training. About four in ten answers are still outside the first five hits, and nobody has tested whether a reader finds them further down.
+
 ## What to try first
 
 | Cause of the error | Cheaper option |

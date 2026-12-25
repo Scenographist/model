@@ -18,6 +18,30 @@ Only counts of these appear in the output. A failure seen again after it was set
 
 The queue has a fixed limit. Gaps beyond it are listed as deferred, in order. Ranking is by severity, recurrence, number of failures, then ID, so the same input always gives the same list.
 
+## Does it need research at all?
+
+`needs.ts` sorts findings first, each linked to an issue:
+
+| Finding | Goes to |
+| --- | --- |
+| Search missed an answer that was there, or a tool is missing | An engineer |
+| Search missed, and nobody knows whether the answer was there | Neither, until somebody checks |
+| No admitted source, conflicting sources, missing standard or benchmark, a model's limit, a check without a counterexample, an open decision | The queue |
+
+If reviewed material already answers a gap (`verified`), nothing is asked. If that material is withdrawn or ages out, the gap opens again.
+
+### Candidates seen on 25 December 2026
+
+Nobody has confirmed these, so none is a request yet. They come from the limits written down in this repository.
+
+| Gap | Issues | Missing |
+| --- | --- | --- |
+| Any admitted research to answer from | #4, #10, #14 | The Drive exports, reviewed rights |
+| Frame time and memory of real scenes on named graphics cards | #40 | An independent measurement |
+| Which receivers keep which data, by version | #34 | Results from the receiving programs |
+| Error of a measurement taken from a photograph with a known scale | #34 | An independent set with measured objects |
+| What a model gets wrong with the tools it has | #39, #40 | An admitted model and sealed tasks |
+
 ## The request
 
 Each draft states the expertise, primary source, decision to settle, counterexample, who may not review, allowed use, stop rule, evaluation and promotion criteria. The wording comes from a catalogue that a person wrote, never from the failures. If the failures cite different editions of a standard, the first question is which one applies.
@@ -40,7 +64,7 @@ If a suggestion is ended, or a memory it rests on is withdrawn, the last one tha
 ## Checks
 
 ```bash
-npm test -- tests/research/gaps/gaps.test.ts
+npm test -- tests/research/gaps/gaps.test.ts tests/research/gaps/needs.test.ts
 ```
 
 With `SCENO_PRODUCT_PATH` set to a clone of the product, one test runs the pinned gap finder itself.
