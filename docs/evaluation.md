@@ -41,6 +41,10 @@ These roles are names in a document. The code checks that they differ. It cannot
 | Input | 14 public synthetic tasks in `smoke-suite.ts` with mock producers |
 | Product comparison | Reads the pin from Git objects. Without `SCENO_PRODUCT_PATH` it shows as skipped, as it does in CI |
 
+## Regression set
+
+Sixty public cases with written answers and references are in [regression-set.md](regression-set.md). They show a system getting worse, never that it is good.
+
 ## Limits
 
 - Everything here ran on synthetic data. No model has been run or measured.
