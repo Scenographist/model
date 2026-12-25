@@ -32,6 +32,7 @@ test('nothing is asked that reviewed material answers, until that material falls
   assert.deepEqual([queue(list, { verified: [known(true)] }).drafts.length, queue(list, { verified: [known(true)] }).excluded], [0, { 'already-verified': 2 }]);
   assert.equal(queue(list, { verified: [known(false)] }).drafts.length, 1);
   assert.deepEqual(queue(list, { verified: [{ ...known(true), at: 0 }] }).drafts.map((d) => d.recurred), [true], 'it failed again after the material was there');
+  assert.equal(queue(list, { verified: [{ ...known(true), at: list[0]?.observedAt }] }).drafts[0]?.occurrences, 1, 'one failure after the answer is enough');
   assert.equal(queue(list, { verified: [{ ...known(true), domain: 'elsewhere' }] }).drafts.length, 1);
 });
 
@@ -39,7 +40,7 @@ test('no finding of any kind gets past the rules of the queue, and only counts a
   const other = 'f'.repeat(40), denied = { ...finding(1).rights, retrieval: 'denied' } as const;
   for (const kind of FINDINGS) for (const [over, reason] of [
     [{ task: 'held-out' }, 'holdout-task'], [{ verifiedBy: 'runner' }, 'not-verified'], [{ project: 'client-x' }, 'private-context'], [{ rights: denied }, 'rights-missing'],
-    [{ issue: 0 }, 'malformed'], [{ productSha: other }, 'other-product-commit'], [{ pull: { number: 7, head: other } }, 'stale-pull-request'], [{ mechanism: '42.7-kn' }, 'leaked-answer'],
+    [{ issue: 0 }, 'malformed'], [{ pull: undefined as never }, 'malformed'], [{ rights: undefined as never }, 'malformed'], [{ productSha: other }, 'other-product-commit'], [{ pull: { number: 7, head: other } }, 'stale-pull-request'], [{ mechanism: '42.7-kn' }, 'leaked-answer'],
   ] as const) assert.deepEqual(sortFindings([finding(1, { kind, ...over })], rules), { signals: [], engineering: [], unclear: [], excluded: { [reason]: 1 } }, `${kind} ${reason}`);
   assert.deepEqual(queue([finding(1)]).excluded, { 'seen-once': 1 });
 });

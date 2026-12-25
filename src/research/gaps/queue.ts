@@ -105,7 +105,7 @@ const ID = /^[a-z0-9][a-z0-9.-]{0,63}$/, SHA = /^[0-9a-f]{40}$/, HEX = /^[0-9a-f
 const REPEATED = 2;
 const isId = (v: unknown): boolean => typeof v === 'string' && ID.test(v);
 const wellFormed = (s: Signal): boolean =>
-  SOURCES.includes(s.source) && (s.issue === undefined || (Number.isSafeInteger(s.issue) && s.issue > 0)) && [s.mechanism, s.domain, s.project, s.producer, s.verifiedBy].every(isId) && (s.task === null || isId(s.task)) &&
+  s.rights !== undefined && s.pull !== undefined && s.standard !== undefined && SOURCES.includes(s.source) && (s.issue === undefined || (Number.isSafeInteger(s.issue) && s.issue > 0)) && [s.mechanism, s.domain, s.project, s.producer, s.verifiedBy].every(isId) && (s.task === null || isId(s.task)) &&
   DEFICITS.includes(s.deficit) && SEVERITIES.includes(s.severity) && SHA.test(s.productSha) && HEX.test(s.receipt) && Number.isSafeInteger(s.observedAt) &&
   (s.pull === null || (Number.isSafeInteger(s.pull.number) && SHA.test(s.pull.head))) && (s.standard === null || (isId(s.standard.name) && isId(s.standard.edition)));
 const keyOf = (k: Known): string => JSON.stringify([k.mechanism, k.domain, k.deficit]);
@@ -165,7 +165,7 @@ export function buildQueue(input: QueueInput): Queue {
     // One failed task that is reported by three tools has failed once.
     const occurrences = new Set(open.map((s) => (s.task === null ? s.receipt : `task ${s.task}`))).size;
     const severity = SEVERITIES.find((v) => open.some((s) => s.severity === v)) as Severity;
-    if (occurrences < REPEATED && severity !== 'critical') { leave('seen-once', open.length); continue; }
+    if (occurrences < REPEATED && answered < 0 && severity !== 'critical') { leave('seen-once', open.length); continue; }
     found.push(draftOf(known, mechanisms.get(known.mechanism) as Mechanism, open, { severity, occurrences, recurred: settled >= 0 || answered >= 0, productSha: input.productSha }));
   }
   found.sort((a, b) => SEVERITIES.indexOf(a.severity) - SEVERITIES.indexOf(b.severity) || Number(b.recurred) - Number(a.recurred) || b.occurrences - a.occurrences || byText(a.id, b.id));
