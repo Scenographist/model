@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { checkLook, imageHeader, lensAngles, readLook, shadowTexelM, textureBytes, toLinear, upwardGain, VIEWPORT, type LookInput } from "../../../src/scene/look/index.ts";
+import { brightestGain, checkLook, imageHeader, lensAngles, readLook, shadowTexelM, textureBytes, toLinear, upwardGain, VIEWPORT, type LookInput } from "../../../src/scene/look/index.ts";
 import { accepted, box, contract, needsProduct, sceneOf } from "../support.ts";
 
 const near = (a: number, b: number, e = 1e-9) => assert.ok(Math.abs(a - b) <= e, `${a} is not ${b}`);
@@ -29,7 +29,7 @@ const LAMP = { type: "profile", mode: "8 bit", channel: 1, universe: 1, address:
 
 test("the viewport facts are what the product's source says at the pin", needsProduct, () => {
   const read = (f: string) => readFileSync(join(process.env["SCENO_PRODUCT_PATH"]!, f), "utf8"), studio = read("client/src/components/studio/viewport.tsx"), shapes = read("client/src/components/lens/renderers.ts");
-  for (const line of ["new THREE.HemisphereLight(0xffffff, 0x292d30, 2)", "new THREE.DirectionalLight(0xffffff, 2)", "light.position.set(10, 20, 10)", "new THREE.DirectionalLight(0xfff4e0, 3)", "sun.shadow.mapSize.set(2048, 2048)", "left: -extent, right: extent, top: extent, bottom: -extent", "new THREE.PerspectiveCamera(45, 1, 0.01, 200000)", "Math.max(scene.bounds.width, scene.bounds.depth)"]) assert.ok(studio.includes(line), line);
+  for (const line of ["new THREE.HemisphereLight(0xffffff, 0x292d30, 2)", "new THREE.DirectionalLight(0xffffff, 2)", "light.position.set(10, 20, 10)", "new THREE.DirectionalLight(0xfff4e0, 3)", "sun.shadow.mapSize.set(2048, 2048)", "left: -extent, right: extent, top: extent, bottom: -extent", "new THREE.PerspectiveCamera(45, 1, 0.01, 200000)", "light.visible = !b.sun", "Math.max(scene.bounds.width, scene.bounds.depth)"]) assert.ok(studio.includes(line), line);
   assert.ok(shapes.includes("new THREE.SpotLight(new THREE.Color(p.colour), 40, 0, THREE.MathUtils.degToRad(p.beamAngle / 2), 0.3, 1.5)"));
   assert.ok(!/toneMapping|outputColorSpace|\.environment\b/.test(studio + shapes), "the viewport now sets one of the defaults"); assert.ok(!/spot\.castShadow/.test(shapes));
   assert.equal(JSON.parse(read("package.json")).dependencies.three, VIEWPORT.version);
@@ -40,7 +40,13 @@ test("white on top is too bright, and a metal has nothing to reflect", needsProd
   near(upwardGain, 1.156417, 1e-6);
   const m = (id: string, color: string, metalness = 0) => ({ id, color, roughness: 0.8, metalness }), r = await look([], [m("ok", "#efefef"), m("over", "#f0f0f0"), m("red", "#ff0000"), m("gold", "#ffd700", 1)]);
   assert.deepEqual([r("highlights")!.state, r("highlights")!.ids], ["not-met", ["over", "red"]]); assert.deepEqual(r("metals")!.ids, ["gold"]);
-  assert.equal((await look([], [m("ok", "#efefef")]))("highlights")!.state, "met");
+  // The brightest slope gets (1 + g + |(1 − g)·up + 2·key|) / π with g = 0.0319, the ground's blue: about 1.2377, so 0.808 linear, 232 of 255.
+  near(brightestGain(false), (1.0319 + Math.sqrt(0.9681 ** 2 + 4 + 4 * 0.9681 * (20 / Math.sqrt(600)))) / Math.PI, 1e-3); near(brightestGain(true), 5 / Math.PI);
+  const state = async (color: string, o: ReturnType<typeof box>[] = [], input: LookInput = {}) => (await look(o, [m("m", color)], input))("highlights")!.state;
+  assert.deepEqual([await state("#e8e8e8"), await state("#eaeaea"), await state("#f0f0f0")], ["met", "unknown", "not-met"]);
+  assert.deepEqual([await state("#d8d8d8", [], { sun: true }), await state("#c8c8c8", [], { sun: true })], ["unknown", "met"], "the key light is off, and a high sun is stronger");
+  assert.equal(await state("#808080", [box("lamp", 0, 0, [0.3, 0.3, 0.4], { kind: "fixture", position: { x: 1, y: 4, z: 0 }, params: LAMP })]), "unknown");
+  assert.equal((await look([], [m("half", "#808080", 0.4)]))("metals")!.state, "unknown"); assert.equal((await look([], [m("paint", "#808080")]))("metals")!.state, "met");
   near(toLinear(0.04045), 0.0031308, 1e-6); near(toLinear(1), 1);
 });
 
@@ -64,7 +70,8 @@ test("the lens angle uses the part of the sensor that the format keeps", needsPr
 });
 
 test("picture sizes come from the header", () => {
-  assert.deepEqual(imageHeader(png(300, 200)), { type: "png", width: 300, height: 200, ownProfile: false }); assert.equal(imageHeader(png(3, 2, chunk("gAMA", be32(45455)))).ownProfile, true);
+  assert.deepEqual(imageHeader(png(300, 200)), { type: "png", width: 300, height: 200, ownProfile: false }); assert.equal(imageHeader(png(3, 2, chunk("gAMA", be32(45455)))).ownProfile, false, "sRGB's own gamma"); assert.equal(imageHeader(png(3, 2, chunk("gAMA", be32(100000)))).ownProfile, true); assert.equal(imageHeader(png(3, 2, chunk("iCCP", [0]))).ownProfile, true);
+  assert.deepEqual(imageHeader(Uint8Array.from([0xff, 0xd8, 0xff, 0xff, 0xff, ...jpeg(640, 480).subarray(3)])), { type: "jpeg", width: 640, height: 480, ownProfile: false }, "fill bytes");
   assert.deepEqual(imageHeader(jpeg(640, 480)), { type: "jpeg", width: 640, height: 480, ownProfile: false }); assert.equal(imageHeader(Uint8Array.of(1, 2, 3)).type, "unknown");
   // 4 × 2, then 2 × 1, then 1 × 1: 8 + 2 + 1 texels.
   assert.equal(textureBytes(4, 2), 44); assert.equal(textureBytes(1, 1), 4);
@@ -103,4 +110,34 @@ test("limits: a use counts each time, a texture once, and a missing file is neve
   assert.deepEqual(await said(glb(one({ pbrMetallicRoughness: map }), [png(8, 8, chunk("iCCP", [0]))]), "colour-profile"), wrong); assert.equal(await said(glb(one({ normalTexture: { index: 0 } }), [png(8, 8, chunk("iCCP", [0]))]), "colour-profile"), undefined);
   assert.equal((await said(glb(one({ alphaMode: "BLEND" })), "transparency"))![0], "unknown"); assert.equal((await said(glb(one({}, {}, { extensionsUsed: ["KHR_materials_clearcoat"] })), "file-features"))![0], "unknown");
   const lost = await look([at("c", 6, "constructor")], [], { files }); assert.deepEqual([lost("files")!.state, lost("files")!.ids], ["unknown", ["c"]]);
+});
+
+// Faults that an independent review found in the first version. Most of them said "met" where nobody knew.
+test("a file's own materials, copies, passes and extension pictures count", needsProduct, async () => {
+  const asset = "users/u1/a.glb", thing = [box("a", 0, 0, [1, 1, 1], { asset })], rows = async (file: Uint8Array, input: LookInput = {}) => { const r = await look(thing, [], { ...input, files: { [asset]: readLook(file) } }); return (c: string) => r(c)!.state; };
+  const metal = await rows(glb(one({ pbrMetallicRoughness: { metallicFactor: 1 }, emissiveFactor: [1, 1, 1] }))); assert.deepEqual([metal("metals"), metal("highlights")], ["not-met", "unknown"]);
+  const mapped = { pbrMetallicRoughness: { metallicRoughnessTexture: { index: 0 } } }; assert.equal((await rows(glb(one(mapped), [png(8, 8)])))("metals"), "unknown");
+  assert.equal((await rows(glb(one({ extensions: { KHR_materials_unlit: {} } }))))("metals"), "met"); assert.equal((await rows(glb(one({ pbrMetallicRoughness: { metallicFactor: 0 } }))))("metals"), "met");
+  assert.equal((await rows(glb(one({ pbrMetallicRoughness: { metallicFactor: 0 } }, { material: undefined }))))("metals"), "not-met", "no material is glTF's default, a metal");
+  assert.equal((await look(thing))("metals")!.state, "unknown", "a file that was not read");
+
+  // 1,000 copies of 12 triangles are one call.
+  const many = readLook(glb(one({}, {}, { nodes: [{ mesh: 0, extensions: { EXT_mesh_gpu_instancing: { attributes: { TRANSLATION: 2 } } } }], accessors: [{ count: 24 }, { count: 36 }, { count: 1000 }] }))); assert.deepEqual([many.triangles, many.drawCalls], [12_000, 1]);
+  // See-through and double-sided is drawn twice, and once more for a sun's shadow.
+  const glass = glb(one({ alphaMode: "BLEND", doubleSided: true })), at = async (sun: boolean, drawCalls: number, triangles: number) => { const r = await rows(glass, { sun, limits: { drawCalls, triangles } }); return [r("draw-calls"), r("triangles")]; };
+  assert.deepEqual([await at(false, 2, 24), await at(false, 1, 23), await at(true, 3, 36), await at(true, 2, 35)], [["met", "met"], ["not-met", "not-met"], ["met", "met"], ["not-met", "not-met"]]);
+
+  const webp = Uint8Array.from([..."RIFF\0\0\0\0WEBPVP8 "].map((c) => c.charCodeAt(0)));
+  const modern = readLook(glb(one({ pbrMetallicRoughness: { baseColorTexture: { index: 0 } } }, {}, { textures: [{ extensions: { EXT_texture_webp: { source: 0 } } }] }), [webp])); assert.deepEqual([modern.problems, modern.textures.map((t) => [t.type, t.width])], [[], [["webp", null]]]);
+  const coat = readLook(glb(one({ extensions: { KHR_materials_clearcoat: { clearcoatNormalTexture: { index: 0 } }, KHR_materials_sheen: { sheenColorTexture: { index: 1 } } } }), [png(8192, 8192), png(4, 4)])); assert.deepEqual(coat.textures.map((t) => [t.width, t.usedAs]), [[8192, ["linear"]], [4, ["srgb"]]]);
+
+  for (const broken of [one({}, {}, { scene: 5 }), one({}, { mode: 9 }), one({}, { material: 4 })]) assert.throws(() => readLook(glb(broken)), { code: "MALFORMED_GLB" });
+  assert.deepEqual(readLook(glb({})).problems, ["no scene, so there is nothing to draw"]);
+});
+
+test("what the viewport builds itself is never part of a limit that is broken, and depth needs a tolerance", needsProduct, async () => {
+  const r = await look([box("a", 0, 0)], [], { limits: { drawCalls: 0, triangles: 0 } }); assert.deepEqual([r("draw-calls")!.state, r("triangles")!.state], ["unknown", "unknown"]); assert.match(r("draw-calls")!.detail, /1 things that the viewport builds/);
+  // Bounds 20 × 20 × 6: the far corner is √(30² + 7.8² + 30²) = 43.138 m away, and 43.138² / (0.01 · 2²⁴) = 11.09 mm.
+  const depth = async (separationM?: number) => (await look([], [], { limits: separationM === undefined ? {} : { separationM } }))("depth")!; assert.match((await depth()).detail, /11\.09 mm/);
+  assert.deepEqual([(await depth()).state, (await depth(0.012)).state, (await depth(0.011)).state], ["unknown", "met", "not-met"]);
 });
