@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { sha256 } from '../../../../src/core/digest.ts';
 import type { JsonObject } from '../../../../src/core/json-schema.ts';
 import { ToolBridge } from '../../../../src/cloudflare/mcp/clients/bridge.ts';
-import { REAL_RUNS, SDK_FILE, sdkRuns, simulatedRuns, verdict, type Run } from '../../../../src/cloudflare/mcp/clients/compatibility.ts';
+import { CLAUDE_FILE, clientRun, REAL_RUNS, SDK_FILE, sdkRuns, simulatedRuns, verdict, type Run } from '../../../../src/cloudflare/mcp/clients/compatibility.ts';
 import { CLIENTS, sameMeaning } from '../../../../src/cloudflare/mcp/clients/contract.ts';
 import { clientFor, converse } from '../../../../src/cloudflare/mcp/clients/harness.ts';
 import { contractFiles } from '../../../../src/cloudflare/mcp/clients/publish.ts';
@@ -234,7 +234,8 @@ test('the templates hold no credential and start only the reviewed server', () =
 
 test('a simulation is never called tested', async () => {
   const report = await runSuite([scenario('reads')]), sims = simulatedRuns(report), RUNS = [...sims, ...REAL_RUNS];
-  for (const c of CLIENTS) assert.equal(verdict(c, RUNS), 'simulated-only');
+  for (const c of CLIENTS) assert.equal(verdict(c, RUNS), c === 'claude-code' ? 'tested' : 'simulated-only');
+  assert.equal(verdict('claude-code', sims), 'simulated-only', 'without the recorded run of the program');
   const odd = simulatedRuns({ ...report, differences: [{ scenario: 'reads', step: 0, client: 'codex', field: 'code' }] });
   assert.deepEqual([verdict('codex', odd), verdict('mlx', odd)], ['simulated-differs', 'simulated-only'], 'a simulation says nothing about the real program, also when it fails');
   assert.equal(verdict('mcp-typescript-sdk-2', RUNS), 'sdk-tested');
@@ -255,6 +256,16 @@ test('an SDK run counts as far as its record goes', () => {
     assert.deepEqual(sdkRuns(JSON.stringify({ ...e, runs: e.runs.map((r, i) => (i === 3 ? { ...r, [k]: v } : r)) })).map((r) => r.outcome), ['agreed', 'differed'], k);
   }
   for (const bad of [{ ...e, note: 'x' }, { ...e, serverCommit: 'main' }, { ...e, runs: e.runs.slice(1) }]) assert.throws(() => sdkRuns(JSON.stringify(bad)), /COMPATIBILITY_EVIDENCE/);
+});
+
+test('the run of the real Claude Code counts as far as its record goes', () => {
+  const at = (f: string) => readFileSync(new URL(`../../../../${f}`, import.meta.url), 'utf8'), source = at(CLAUDE_FILE), e = JSON.parse(source) as JsonObject;
+  assert.equal(e['scriptSha256'], sha256(at('tests/cloudflare/mcp/clients/claude-code-run.mjs')), 'the script is the one that ran');
+  const run = clientRun(source);
+  assert.deepEqual([run.kind, run.outcome, run.version, run.protocol], ['client', 'agreed', '2.1.358', '2026-07-28']);
+  assert.match(run.how, /took the place of the model/);
+  for (const [k, v] of Object.entries({ connected: 'failed', exit: 1, read: 'partial', secondPage: 0, denied: 'ok', invalid: 'none', unavailable: 'ok', hidden: 'ok', tools: ['inventory_list'], callsReceived: ['inventory_list'], sameAnswers: false })) assert.equal(clientRun(JSON.stringify({ ...e, [k]: v })).outcome, 'differed', k);
+  for (const bad of [{ ...e, note: 'x' }, { ...e, model: 'hosted' }, { ...e, client: 'codex' }, { ...e, serverCommit: 'main' }]) assert.throws(() => clientRun(JSON.stringify(bad)), /COMPATIBILITY_EVIDENCE/);
 });
 
 test('a fixed value may be written as const or as enum, and nothing else may differ', () => {

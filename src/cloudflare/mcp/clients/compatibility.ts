@@ -57,8 +57,26 @@ export function sdkRuns(source: string): Run[] {
     };
   });
 }
+/** The file that `tests/cloudflare/mcp/clients/claude-code-run.mjs` writes. The program was real, and a script took the place of the model. */
+export const CLIENT_EVIDENCE: Schema = object({
+  v: { const: 1 }, day: text('^\\d{4}-\\d{2}-\\d{2}$', 10), node: VERSION, scriptSha256: HEX, serverCommit: COMMIT, client: { const: 'claude-code' }, version: VERSION, model: { const: 'scripted' },
+  connected: STATUS, protocol: text('^(\\d{4}-\\d{2}-\\d{2}|none)$', 10), exit: int(0, 255), tools: list(NAME, 16), read: STATUS, secondPage: int(0, 100), denied: STATUS, invalid: STATUS, unavailable: STATUS, hidden: STATUS, callsReceived: list(NAME, 32), sameAnswers: { type: 'boolean' },
+});
+export const CLAUDE_FILE = 'contracts/cloudflare/mcp/clients/claude-code-run.v1.json';
+/** The program refuses a tool that is not offered by itself, so the server hears of five calls, each once. */
+const CLAUDE_SEEN = { tools: SEEN.tools, connected: 'connected', exit: '0', read: 'ok', secondPage: '2', denied: 'denied', invalid: 'INVALID', unavailable: 'unavailable', hidden: 'client-refused', callsReceived: 'inventory_list,inventory_list,inventory_list,inventory_list,logs_summary', sameAnswers: 'true' };
+export function clientRun(source: string): Run {
+  const e = JSON.parse(source) as { readonly client: string; readonly version: string; readonly protocol: string; readonly day: string; readonly serverCommit: string; readonly scriptSha256: string } & Readonly<Record<string, unknown>>;
+  if (!validate(CLIENT_EVIDENCE, e).valid) throw new Refusal('COMPATIBILITY_EVIDENCE', 'the record of the client run does not have the closed form');
+  return {
+    client: e.client, kind: 'client', version: e.version, protocol: e.protocol, day: e.day, how: 'tests/cloudflare/mcp/clients/claude-code-run.mjs: the installed program against the started fixture server. A script on the same machine took the place of the model, so which tools a model would choose was not tested',
+    outcome: Object.entries(CLAUDE_SEEN).every(([k, v]) => String(e[k]) === v) ? 'agreed' : 'differed',
+    evidence: { file: CLAUDE_FILE, serverCommit: e.serverCommit, scriptSha256: e.scriptSha256, resultsSha256: sha256(source) },
+  };
+}
+const held = (file: string): string => readFileSync(new URL(`../../../../${file}`, import.meta.url), 'utf8');
 /** Real runs that were recorded. Simulated runs are not here: `simulatedRuns` reads them from the suite. */
-export const REAL_RUNS: readonly Run[] = sdkRuns(readFileSync(new URL(`../../../../${SDK_FILE}`, import.meta.url), 'utf8'));
+export const REAL_RUNS: readonly Run[] = [...sdkRuns(held(SDK_FILE)), clientRun(held(CLAUDE_FILE))];
 export function simulatedRuns(r: Report): Run[] {
   return [...new Map(r.transcripts.map((t) => [t.client, t.protocol]))].map(([client, protocol]) => ({
     client, kind: 'simulated', version: null, protocol, day: null, how: 'src/cloudflare/mcp/clients/suite.ts', outcome: [...r.differences, ...r.unexpected].some((d) => d.client === client) ? 'differed' : 'agreed',

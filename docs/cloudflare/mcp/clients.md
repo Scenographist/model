@@ -1,20 +1,37 @@
 # Clients of the Cloudflare connector
 
-Issue #101. One set of conversations that every client must hold in the same way, settings to copy, and an honest table of what was really tested. **No real client has been run. All four clients in the suite are simulated.**
+Issue #101. One set of conversations that every client must hold in the same way, settings to copy, and an honest table of what was really tested. **One real program has been run: Claude Code 2.1.358, with a script in place of the model. Codex has not. All four clients in the suite are simulated.**
 
 ## What is known
 
 | Client | How it connects | State | What that rests on |
 | --- | --- | --- | --- |
-| Claude Code | stdio | Simulated only | Settings and tool names from its public documentation |
-| Codex | stdio | Simulated only | Its source: openai/codex at `69820490` |
+| Claude Code 2.1.358 | stdio | Program tested, no model | The installed program against the running fixture server. The script is `tests/cloudflare/mcp/clients/claude-code-run.mjs`, the record `contracts/cloudflare/mcp/clients/claude-code-run.v1.json` |
+| Codex | stdio | **Blocked.** Simulated only | The program is not installed where this was built. Its source: openai/codex at `69820490` |
 | Local MLX model | `ToolBridge`, no MCP | Simulated only | Answer format in the source of mlx-lm 0.32.2. No model was loaded |
 | Own orchestration | `Gateway.invoke` | Simulated only | Our own code |
 | MCP TypeScript SDK 1.32.3 and 2.6.0 | stdio | SDK tested | Official libraries against the running fixture server. The script is `tests/cloudflare/mcp/clients/sdk-run.mjs`, the record `contracts/cloudflare/mcp/clients/sdk-runs.v1.json` |
 
-The SDK runs show that the server speaks the protocol. They do not show that Claude Code or Codex work. `verdict` in `compatibility.ts` says "tested" only for a run of the program itself, with version, day and method, and refuses a simulated run that names a version. A real run also needs the commit of the server and the digests of its script and record.
+The SDK runs show that the server speaks the protocol. They do not show that a program works. `verdict` in `compatibility.ts` says "tested" only for a run of the program itself, with version, day and method, and refuses a simulated run that names a version. A real run also needs the commit of the server and the digests of its script and record.
 
 The SDK script needs packages that this repository does not have, so CI does not run it. The record holds the package versions and hashes, the commit of the server and what each client saw. The outcome is worked out from that. A test checks that the script is still the one that ran. Nothing proves that the record was not edited, so repeat the run to be sure. The first lines of the script say how.
+
+## The run of Claude Code
+
+```bash
+node tests/cloudflare/mcp/clients/claude-code-run.mjs "$(readlink -f "$(command -v claude)")" 2026-12-25 contracts/cloudflare/mcp/clients/claude-code-run.v1.json
+```
+
+It needs a checkout without changes in `src`. The program starts with an empty home folder, no credential, and a proxy that does not exist for every host but this machine. A small local server answers in place of the model and asks for a fixed list of calls, so no model is called and nothing is spent.
+
+Seen on 2026-12-25 with 2.1.358 on Linux and Node 22.24.0:
+
+- It connects with the published settings as they are, and speaks protocol `2026-07-28` (`server/discover`, then `subscriptions/listen`).
+- It offers the four tools of the profile. A read, its second page, a denial, an invalid input and a missing service arrive with the same facts that the server sent. The server got each call once.
+- For a success it shows the model `structuredContent`, for an error the text block. Both hold the same.
+- A tool that is not offered is refused by the program itself (`No such tool available`). The server never hears of it.
+
+**Not tested:** which tools a model would choose, stopping a call from the program, a changed tool list during a session, jobs (the fixture server has none), other versions and other systems. For Codex, install it on such a machine, start it with the published settings in an empty home folder, and record the same six steps.
 
 ## The suite
 
@@ -69,7 +86,7 @@ Commands, scripts and tool calls written as text are never run or parsed, whatev
 
 ## Examples
 
-The same read, as each client's model sees it: a `tools/call` result (Claude Code reads its text, Codex its `structuredContent`), or a `role: tool` message (MLX). All three hold:
+The same read, as each client's model sees it: a `tools/call` result (Claude Code reads its `structuredContent`, or the text of an error, Codex always its `structuredContent`), or a `role: tool` message (MLX). All three hold:
 
 ```json
 { "v": 1, "requestId": "…", "status": "ok", "data": { "items": [] }, "evidenceRefs": ["ref_…"], "observedAt": "…", "warnings": ["simulated"], "auditId": "ref_…" }

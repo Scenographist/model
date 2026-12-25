@@ -1,0 +1,33 @@
+{
+  "v": 1,
+  "day": "2026-12-25",
+  "node": "22.24.0",
+  "scriptSha256": "db1ed39e9b5b6e427a33cb3bfe668011717a843645615da10786624ab6f4e75f",
+  "serverCommit": "ff63b1013983c9653442ce453bad05e18023ed95",
+  "client": "claude-code",
+  "version": "2.1.358",
+  "model": "scripted",
+  "connected": "connected",
+  "protocol": "2026-07-28",
+  "exit": 0,
+  "tools": [
+    "change_plan",
+    "inventory_list",
+    "logs_summary",
+    "worker_inspect"
+  ],
+  "read": "ok",
+  "secondPage": 2,
+  "denied": "denied",
+  "invalid": "INVALID",
+  "unavailable": "unavailable",
+  "hidden": "client-refused",
+  "callsReceived": [
+    "inventory_list",
+    "inventory_list",
+    "inventory_list",
+    "inventory_list",
+    "logs_summary"
+  ],
+  "sameAnswers": true
+}
