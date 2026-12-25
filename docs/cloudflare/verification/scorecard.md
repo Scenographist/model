@@ -92,7 +92,7 @@ One model agent wrote 130 new cases with labels. A second one labelled the same 
 - In 6 more cases the tool lists missing evidence that the judges do not. Most of it depends on something else that is wrong or was not read.
 - The set is spent. Afterwards #95 changed `dns-exposure` because of `set3-015` (6426fcb). The score then stays 98.75% and that case is high too, but this run is no longer blind. The changed rule has no blind score.
 
-### `posture-findings-4`: the 11 current rules of #95 at c4d189a
+### `posture-findings-4`: the 11 rules of #95 at c4d189a
 
 **A regression set that model agents wrote, not independent holdout evidence.** Two agents wrote 80 cases each, with labels. Two others labelled
 them again without the first labels. All saw only the rule text, the example project and 12 cases without labels. Cases and labels were
@@ -122,7 +122,10 @@ committed (44f8eb3) before the first run. `manifest.json` has the conditions, an
 - The judges disagree on 2 of 160 cases, both about how to name an incomplete package list. They are the same kind of model and may make the same mistakes.
 - In the first run 9 more cases stopped, because the runner did not know the source `lockfile` (7) and the test project could not leave out a tool without any
   answer (2). Only the runner and the test project were repaired. No rule, case or label was changed.
-- The set is spent. `evaluation.test.ts` runs it again as long as the rules have these versions.
+- **The set missed a real false pass.** Afterwards a review by another model session found that `storage-exposure` version 1 passes a
+  domain in a foreign zone when the provider does not say whether it is on. No case here has that. So "no rule passed instead" is true
+  for these cases only. Version 2 repairs it. It gives the same answers on all 160 cases, which is a check and not a new score.
+- The set is spent. `evaluation.test.ts` runs it again and compares every rule that still has the evaluated version.
 
 ## Where #62 leaves room
 

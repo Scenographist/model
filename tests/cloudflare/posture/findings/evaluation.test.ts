@@ -16,12 +16,18 @@ test('the cases and labels are the frozen ones, and the record does not call the
   assert.match(manifest.what, /not independent holdout evidence/);
 });
 
-test('the rules still give the recorded answers and numbers, as long as they are the evaluated versions', async (t) => {
-  if (RULES.map((r) => `${r.id}@${r.version}`).join() !== manifest.rules.join()) { t.diagnostic('A rule has a newer version. This record is history, and the new version has no score yet.'); return; }
+/** Rules with another version than the evaluated one. The record stays as it is, and only the other rules have to repeat it. */
+const CHANGED = RULES.filter((r) => !manifest.rules.includes(`${r.id}@${r.version}`)).map((r) => r.id as string);
+
+test('every rule of an evaluated version gives the recorded answers again', async () => {
   const now = await outcomes(), found = JSON.parse(file('found.json')) as { asWritten: Record<string, string[]> };
-  assert.deepEqual(Object.fromEntries(Object.entries(now).flatMap(([id, o]) => ('lines' in o ? [[id, o.lines]] : []))), found.asWritten);
+  const kept = (lines: readonly string[]): string[] => lines.filter((l) => !CHANGED.includes(l.split('|')[2]!));
+  assert.deepEqual(Object.fromEntries(Object.entries(now).flatMap(([id, o]) => ('lines' in o ? [[id, kept(o.lines)]] : []))), Object.fromEntries(Object.entries(found.asWritten).map(([id, l]) => [id, kept(l)])));
   assert.deepEqual(Object.fromEntries(Object.entries(now).flatMap(([id, o]) => ('notRun' in o ? [[id, o.notRun]] : []))), record.asWritten.notRun);
-  assert.deepEqual(JSON.parse(JSON.stringify(measure(now, labels))), record.measured);
+  const measured = JSON.parse(JSON.stringify(measure(now, labels))) as object;
+  if (!CHANGED.length) assert.deepEqual(measured, record.measured);
+  // The cases are no longer unseen, so what a newer version gives here is a check and no score.
+  assert.ok(CHANGED.length < RULES.length, 'no rule has the evaluated version any more: this record needs a successor');
 });
 
 test('the measures count what they say', () => {

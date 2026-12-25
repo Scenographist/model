@@ -203,11 +203,12 @@ says: all 30 critical cases found, recall **98.75%** (79 of 80), 1 wrong finding
 of 45 clean cases flagged. One rule has changed since: an address without a proxy is now
 high where only a mail record was approved without one (`dns-exposure` version 3).
 
-A fourth set tests the current 11 rules, with 160 new cases by two model agents and second labels by two others.
+A fourth set tested the 11 rules at commit `c4d189a`, with 160 new cases by two model agents and second labels by two others.
 Of the 156 cases with an answer, all 44 critical deviations were found, precision and recall are both **97.2%** (105 of 108),
 and none of 54 clean cases was flagged. The tool refused 4 cases because of an exception that is not valid. If these count as missed,
 recall is **93.75%** and 44 of 47 critical deviations were found, which is **below the target**. See
-[the record](../verification/scorecard.md#posture-findings-4-the-11-current-rules-of-95-at-c4d189a).
+[the record](../verification/scorecard.md#posture-findings-4-the-11-rules-of-95-at-c4d189a). `storage-exposure` has changed since,
+because a review found a false pass that no case covered. Version 2 has no blind score.
 
 **The numbers of #62 were reached once, in the third set, and the target stays open.** It
 needs people as judges. All judges were model agents of one kind, and all evidence is
