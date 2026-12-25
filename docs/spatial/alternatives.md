@@ -1,0 +1,86 @@
+# Layout alternatives (#35)
+
+`findAlternatives(problem)` returns permitted layouts that meet every hard limit, ordered by goals. It is advisory and never edits a scene.
+
+## Hard limits and goals are different things
+
+| Hard | Goal |
+|---|---|
+| locks, zones and reach of each object | path length |
+| no overlap | visible share, counted by eye and point |
+| separation | viewing distance against a preferred one |
+| passage or drawn route for a stated body | placement against a preferred place |
+| points that must be seen | total movement |
+
+A failed limit removes the layout. It is never turned into a penalty. An answer of "unknown", such as an unmeasured door, also removes it and is reported as unknown.
+
+Each goal has a weight and a scale in its own unit. The loss is Σ weight · value / scale; for a share, the value is 1 − share.
+Layouts that another one matches or beats on every goal are dropped. The rest are ordered by loss, and then by id. The id is a digest of the moves.
+
+## Results
+
+| Status | Meaning |
+|---|---|
+| `alternatives` | at least one layout passed the independent check |
+| `infeasible` | **proved**: no permitted move can meet the limits. The conflict names the limit, the objects and the argument |
+| `exhausted` | the budget ran out. A layout may still exist |
+| `cannot-measure` | the drawing has no scale |
+| `stale` | the question is about another revision |
+
+### What counts as proof
+
+- A solid only takes room or sight away. If a passage, route or sightline is a proven "no" with every movable object removed, it is "no" wherever they stand.
+- An object stays inside its zone, and the distance to a convex obstacle is largest at a corner of the zone. If that is too little, no place is far enough.
+- A locked object that is also listed as movable, fixed objects that are too close, and an object larger than its zone are direct contradictions.
+
+Anything else is `exhausted`, not `infeasible`. The proofs do not cover conflicts between two movable objects.
+
+## Method
+
+Three candidates are compared: the unchanged layout, a deterministic 7 × 7 grid per object with the smallest moves first, and a seeded search.
+The last two get the same number of tries. Half of the search looks anywhere in the zone; half looks ever closer to the best layout so far.
+`check.ts` judges every layout from its geometry and is not told where it came from. The limit is a count and not a time, so that results repeat on any machine.
+
+## Measured
+
+`node bin/run.mjs src/spatial/alternatives/measure.ts`, 20 seeds each, synthetic room. Two goals pull objects towards preferred places:
+
+| Moving | Tries | Feasible, grid | Feasible, search | Search better | Median gain in loss |
+|---|---|---|---|---|---|
+| 1 | 25 | 52 % | 68 % | 20 of 20 | 2.21 |
+| 1 | 100 | 71 % | 62 % | 20 of 20 | 0.94 |
+| 1 | 400 | 71 % | 58 % | 20 of 20 | 0.99 |
+| 2 | 25 | 28 % | 60 % | 20 of 20 | 6.49 |
+| 2 | 100 | 35 % | 54 % | 20 of 20 | 9.02 |
+| 2 | 400 | 41 % | 50 % | 20 of 20 | 6.76 |
+
+**The grid wins when the goal is to move as little as possible and the budget is small.** For one object that only has to step back 0.7 m,
+the search was better in 7 of 20 runs at 25 tries (median −0.03 m, worst −0.72 m), 19 of 20 at 100 and 20 of 20 at 400.
+Both methods' layouts are ranked together, so the better one is returned either way.
+
+## Product candidates at `0c376906`
+
+The product's generator was run on its public three-room plan. Every layout it proposed passes this checker. At a clear width of 1.3 m it cites
+`op-ab` and `op-ac`; this module proves the same two openings too narrow. Without a scale, both decline.
+
+```bash
+npm test -- tests/spatial/alternatives/alternatives.test.ts
+```
+
+```bash
+SCENO_PRODUCT_PATH=../scenographist SCENO_PRODUCT_MODULES=.scratch/product-modules npm test -- tests/spatial/alternatives/product.test.ts
+```
+
+Observed: 11 and 3 tests, all pass.
+
+## Limits
+
+- Objects slide. They do not turn, resize or change floor. At most four move at once.
+- Path length is that of a path that was found, not of the shortest one.
+- The body is an upright cylinder. Wheelchairs and carts that turn are not covered.
+- Film framing and stage goals are expressed as visible points and viewing distance; lens framing is not a goal yet.
+- Modelled sight and movement are not audience response. No accessibility, egress, crowd or safety judgement is made.
+
+## Roll back
+
+Revert the commit. Only `src/spatial/alternatives`, its tests and this page change.
