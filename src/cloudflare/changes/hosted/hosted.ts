@@ -34,6 +34,7 @@ export class HostedChanges {
   readonly #o: HostedOptions;
   readonly #executors: ReadonlyMap<Kind, Executor>;
   readonly #work = new AsyncLocalStorage<Work>();
+  readonly #witness = new AsyncLocalStorage<() => Promise<boolean>>();
   #parts: HostParts | null = null;
 
   constructor(options: HostedOptions) {
@@ -63,6 +64,8 @@ export class HostedChanges {
       const { session, plan } = work, e = this.#of(plan.target.kind), own = targetOf(this.#o.authority.profile(session), plan);
       // Policy opened the credential for this resource, so the plan has to mean the same one.
       if (own.kind !== resource.kind || own.alias !== resource.alias) return notSent;
+      // Another journal, such as the queue of the jobs, may want a line about the write before it leaves.
+      if (this.#witness.getStore() && !(await this.#witness.getStore()!())) return notSent;
       let gone = false;
       const write = { permission: plan.operation!.permission, lend: (async (group, go) => (await lease(group)).use((material) => { gone = true; return go(material); })) as Lend };
       try { return await e.transport.under({ read: this.#lend(session, plan, e), write }, () => e.adapter.dispatch(request)); } catch (error) {
@@ -109,6 +112,9 @@ export class HostedChanges {
 
   /** The operator's desk for these changes. `audit` is what the host gave its `AuditedPolicy`. */
   desk({ audit, jobs }: Omit<DeskOptions, 'read'>): ReconciliationDesk { return new ReconciliationDesk({ audit, read: (session, auditId) => this.#readAgain(session, auditId), ...(jobs ? { jobs } : {}) }); }
+
+  /** Asks `witness` right before each write that `work` makes. Unless it says true, nothing is sent. */
+  witnessed<T>(witness: () => Promise<boolean>, work: () => Promise<T>): Promise<T> { return this.#witness.run(witness, work); }
 
   // ---- Inside -------------------------------------------------------------
 
