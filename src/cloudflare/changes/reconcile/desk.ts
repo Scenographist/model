@@ -12,10 +12,11 @@ import { digestJson } from '../../../core/digest.ts';
 import { validate, type Schema } from '../../../core/json-schema.ts';
 import { Refusal } from '../../../core/refusal.ts';
 import { DIGEST, object, oneOf, REF } from '../../architecture/catalog/index.ts';
-import { AuditedPolicy, type AuditedPolicyOptions, type AuditRecord, type Entry, HOUSEKEEPING, type Outcome, QUIET_MS } from '../../identity/audit/index.ts';
+import { type AuditedPolicy, type AuditedPolicyOptions, type AuditRecord, type Entry, HOUSEKEEPING, type Outcome, QUIET_MS } from '../../identity/audit/index.ts';
 import { OBSERVE_MS } from '../../identity/policy/index.ts';
 import type { SignedDocument, TrustedSession } from '../../identity/profile/index.ts';
 import type { OpenRecord } from '../../mcp/jobs/contract.ts';
+import { landingMs, patientPolicy } from '../../mcp/jobs/host.ts';
 import type { JobJournal } from '../../mcp/jobs/journal.ts';
 import type { JobManager } from '../../mcp/jobs/manager.ts';
 
@@ -122,12 +123,13 @@ export class ReconciliationDesk {
   readonly #o: Pick<DeskOptions, 'jobs'> & Pick<AuditedPolicyOptions, 'ledger' | 'authority' | 'operators'> & { readonly clock: Clock; readonly audited: AuditedPolicy; readonly read: NonNullable<DeskOptions['read']> };
   /** How long after the loss the change may still land. */
   readonly #wait: (e: Entry) => number;
+  /** How old the loss was when a look of this desk began, by its record. In the time of the ledger, which no clock setting changes. */
+  readonly #began = new Map<string, number>();
+  /** Looks and statements about one case go one after the other, so that none of them misses what the other saw. */
+  readonly #turns = new Map<string, Promise<unknown>>();
   constructor({ audit, read, jobs }: DeskOptions) {
-    // A number, or a function where the time depends on the kind of resource.
-    const given = (audit.settleMs ?? 0) as number | ((e: Entry) => number);
-    this.#wait = (e) => Math.max(QUIET_MS, typeof given === 'number' ? given : given(e));
-    const settleMs = (typeof given === 'number' ? Math.max(QUIET_MS, given) : this.#wait) as NonNullable<AuditedPolicyOptions['settleMs']>;
-    const audited = new AuditedPolicy({ ...audit, settleMs }), { ledger, authority, operators, clock } = audit;
+    this.#wait = landingMs(audit);
+    const audited = patientPolicy(audit), { ledger, authority, operators, clock } = audit;
     this.#o = { ledger, authority, clock, audited, read: read ?? ((session, auditId) => audited.reconcile(session, auditId)), ...(operators ? { operators } : {}), ...(jobs ? { jobs } : {}) };
   }
 
@@ -141,11 +143,16 @@ export class ReconciliationDesk {
   }
 
   /** Reads the target once more. Returns the receipt if that settles it, otherwise the case as it is now. */
-  async look(session: TrustedSession, auditId: string): Promise<ReconciliationReceipt | OpenCase> {
-    if (this.#o.ledger.entry(auditId)?.status !== 'unknown') return this.#settledOr(auditId);
-    await this.#o.read(session, auditId);
-    await this.#wake(auditId);
-    return this.#settledOr(auditId);
+  look(session: TrustedSession, auditId: string): Promise<ReconciliationReceipt | OpenCase> {
+    return this.#turn(auditId, async () => {
+      const { ledger } = this.#o;
+      if (ledger.entry(auditId)?.status !== 'unknown') return this.#settledOr(auditId);
+      const age = ledger.sinceLoss(auditId), before = this.#looks(auditId).length;
+      await this.#o.read(session, auditId);
+      for (const r of this.#looks(auditId).slice(before)) this.#began.set(refOf(r), age);
+      await this.#wake(auditId);
+      return this.#settledOr(auditId);
+    });
   }
 
   /**
@@ -154,8 +161,11 @@ export class ReconciliationDesk {
    * Without the signature of a person nothing is said about the case, not even whether it exists.
    */
   async resolve(document: SignedDocument): Promise<ReconciliationReceipt> {
-    const own = structuredClone(document), { ledger, audited } = this.#o;
-    const said = (own.body !== null && typeof own.body === 'object' ? own.body : {}) as { auditId?: unknown; evidenceRef?: unknown; outcome?: unknown };
+    const own = structuredClone(document), said = (own.body !== null && typeof own.body === 'object' ? own.body : {}) as { auditId?: unknown; evidenceRef?: unknown; outcome?: unknown };
+    return this.#turn(typeof said.auditId === 'string' ? said.auditId : '', () => this.#settle(own, said));
+  }
+  async #settle(own: SignedDocument, said: { readonly auditId?: unknown; readonly evidenceRef?: unknown; readonly outcome?: unknown }): Promise<ReconciliationReceipt> {
+    const { ledger, audited } = this.#o;
     const e = typeof said.auditId === 'string' ? ledger.entry(said.auditId) : null, person = this.#signer(own);
     if (person !== null) {
       try {
@@ -185,6 +195,12 @@ export class ReconciliationDesk {
     return { ...body, digest: digestJson(body) };
   }
 
+  #turn<T>(auditId: string, work: () => Promise<T>): Promise<T> {
+    const mine = (this.#turns.get(auditId) ?? Promise.resolve()).then(work, work), done = (): void => { if (this.#turns.get(auditId) === mine) this.#turns.delete(auditId); };
+    this.#turns.set(auditId, mine);
+    void mine.then(done, done);
+    return mine;
+  }
   #settledOr(auditId: string): ReconciliationReceipt | OpenCase {
     const e = this.#o.ledger.entry(auditId);
     if (e?.status === 'unknown') return this.#case(e, this.#o.jobs?.queue.open() ?? []);
@@ -197,7 +213,7 @@ export class ReconciliationDesk {
     if (e?.status !== 'unknown') throw refuse('CASE_NOT_OPEN');
     const looks = this.#looks(e.auditId), cited = looks.find((r) => refOf(r) === said.evidenceRef);
     if (!cited) throw refuse('EVIDENCE_MISSING');
-    if (cited !== looks.at(-1) || this.#o.clock.now() - Date.parse(cited.timestamps.recordedAt) > LOOK_VALID_MS) throw refuse('EVIDENCE_OLD');
+    if (cited !== looks.at(-1) || this.#age(e, cited).now > LOOK_VALID_MS) throw refuse('EVIDENCE_OLD');
     const { seen } = lookOf(cited);
     if (seen === 'unreadable') throw refuse('EVIDENCE_UNREADABLE');
     if ((seen === 'after' && said.outcome !== 'applied') || (seen === 'before' && said.outcome !== 'not-applied')) throw refuse('EVIDENCE_CONTRADICTS');
@@ -211,19 +227,25 @@ export class ReconciliationDesk {
   /** Later records of a write name whoever looked at it. */
   #requester(e: Entry): string { return this.#o.ledger.records.find((r) => r.auditId === e.auditId)!.actor; }
   /**
-   * Whether this look is late enough that the change can no longer land after it. The record has the time at
-   * which the read ended. What it saw can be older by as long as a read may take.
+   * How old the loss was at this look, and how old the look is now. The ledger counts the time since the loss
+   * itself. Only for a look of another process or of a job the times in the records are needed too, and then
+   * the reading counts that says less: a clock may have been set in between.
    */
+  #age(e: Entry, look: AuditRecord): { readonly atLook: number; readonly now: number } {
+    const loss = this.#o.ledger.sinceLoss(e.auditId), at = Date.parse(look.timestamps.recordedAt), atLook = this.#began.get(refOf(look)) ?? Math.min(loss, at - Date.parse(e.unknownAt!));
+    return { atLook, now: Math.max(loss - atLook, this.#o.clock.now() - at) };
+  }
+  /** Whether this look is late enough that the change can no longer land after it. What it saw can be older than its record by as long as a read may take. */
   #landed(e: Entry, look: AuditRecord): boolean {
     const wait = this.#wait(e);
-    return Date.parse(look.timestamps.recordedAt) >= Date.parse(e.unknownAt!) + (Number.isFinite(wait) ? wait : QUIET_MS) + OBSERVE_MS;
+    return this.#age(e, look).atLook >= (Number.isFinite(wait) ? wait : QUIET_MS) + OBSERVE_MS;
   }
   #looks(auditId: string): readonly AuditRecord[] { return this.#o.ledger.records.filter((r) => r.auditId === auditId && r.event === 'readback'); }
 
   #case(e: Entry, jobs: readonly OpenRecord[]): OpenCase {
-    const looks = this.#looks(e.auditId), last = looks.at(-1) ?? null, look = last && lookOf(last), now = this.#o.clock.now(), { facts } = e, wait = this.#wait(e);
+    const looks = this.#looks(e.auditId), last = looks.at(-1) ?? null, look = last && lookOf(last), { facts } = e, wait = this.#wait(e);
     const outcomes = last === null ? [] : (['applied', 'not-applied'] as const).filter((outcome) => { try { this.#check(e, { evidenceRef: refOf(last), outcome }); return true; } catch { return false; } });
-    const next: NextStep = look?.seen === 'unreadable' ? 'restore-read-access' : outcomes.length > 0 && look?.seen !== 'before' ? 'person' : last !== null && now < Date.parse(e.unknownAt!) + (Number.isFinite(wait) ? wait : QUIET_MS) ? 'wait' : 'look';
+    const next: NextStep = look?.seen === 'unreadable' ? 'restore-read-access' : outcomes.length > 0 && (look?.seen !== 'before' || !Number.isFinite(wait)) ? 'person' : last !== null && this.#o.ledger.sinceLoss(e.auditId) < (Number.isFinite(wait) ? wait : QUIET_MS) ? 'wait' : 'look';
     return {
       auditId: e.auditId, state: 'unknown', operation: facts.operation, target: { kind: facts.targetKind!, alias: facts.targetAlias! }, actor: this.#requester(e), beforeDigest: facts.beforeDigest!, afterDigest: facts.afterDigest!,
       startedAt: e.startedAt!, unknownSince: e.unknownAt!, unknownDigest: e.unknownDigest!, mayLandUntil: Number.isFinite(wait) ? later(e.unknownAt!, wait) : null, looks: looks.length, lastLook: look, next, outcomes,

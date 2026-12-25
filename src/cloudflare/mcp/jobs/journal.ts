@@ -54,6 +54,8 @@ export class JobJournal implements LedgerPort {
   /** This process has written a line, so no older one can write any more. */
   #fenced = false;
   #halted = false;
+  /** The latest time in the journal. A clock that was put back must not make a job look old. */
+  #latest = 0;
   #queue: Promise<unknown> = Promise.resolve();
   private constructor(store: JournalStore, clock: Clock, header: JournalHeader) { this.#store = store; this.#clock = clock; this.#header = header; this.#last = header.start.previous; }
   get #seq(): number { return this.#header.start.seq + this.#lines.length; }
@@ -104,7 +106,7 @@ export class JobJournal implements LedgerPort {
     return this.#one(async () => {
       const r = this.#rows.get(jobRef);
       if (r?.state === state && r.receipt) return r.receipt;
-      return `ref_${await this.#append({ event: 'settled', jobRef, state, reason, at: this.#clock.now() })}`;
+      return `ref_${await this.#append({ event: 'settled', jobRef, state, reason, at: Math.max(this.#clock.now(), this.#latest) })}`;
     });
   }
   /**
@@ -152,6 +154,7 @@ export class JobJournal implements LedgerPort {
     return r !== undefined && (r.state === 'open' || r.state === 'unknown') && (c.state === 'cancelled-before-send' ? r.state === 'open' : r.started !== null);
   }
   #apply(c: Change, digest: string, text: string): void {
+    if (c.event === 'queued') this.#latest = Math.max(this.#latest, c.record.createdAt); else if (c.event === 'settled') this.#latest = Math.max(this.#latest, c.at);
     if (c.event === 'queued') {
       const row: Row = { record: c.record, started: null, sending: false, state: 'open', receipt: null, endedAt: null };
       this.#rows.set(c.record.jobRef, row); this.#keys.set(c.record.key, row);
