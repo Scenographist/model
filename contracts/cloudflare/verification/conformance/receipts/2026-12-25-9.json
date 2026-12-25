@@ -1,0 +1,78 @@
+{
+ "schema": "sceno.model.cf-integration-receipt/v1",
+ "evidence": "simulated",
+ "run": 9,
+ "tree": "6b247c6cb11b6cb81c0afaeca97e11b034b78d65",
+ "conflicts": [],
+ "heads": {
+  "cf/catalog": "6bdc3cf31d2db27dca4a7c81c90c543b1341729f",
+  "cf/boundary": "910d3cadff32641d9cebfbc191618cb701d43421",
+  "cf/simulator": "a62d1d7ff63e615c7f15d6c1632393841525c56a",
+  "cf/profile": "59758e4af55ec1bc8557f9c3ce7b5830567eb78a",
+  "cf/policy": "da1a4f20af5679152d4ab8191111c60e7fe3b835",
+  "cf/controls": "66e281d03cbfcd4d9123d3b4ebc9f104f574e1da",
+  "cf/transport": "9f9d261af553cffd402563486eda62125f152a1d",
+  "cf/broker-release": "5e62a7df085de952aa8baaed9f0f871cff3e4696",
+  "cf/audit": "fb20b55e8f0970b61faa305e8d7f32e243b4b893",
+  "cf/graph": "156907bae4da0a21844e97202f390e648999a46c",
+  "cf/worker-map": "5f664d666890fdabdbb836c2f146687a9bccf07f",
+  "cf/state-map": "25f6e35333e1a7baf892f31db8b7b64b2a01282a",
+  "cf/optional-services": "15a3c83887c1c52e243fb05d2909d83ebb4cfb03",
+  "cf/analytics": "dd68a55c69ad133248c1e90a811c41f2e5f8d18c",
+  "cf/planner": "8436ff47b36f4770ca85b3bc2261683b0c38fb38",
+  "cf/dev-release": "6349f3e42077d2731f9b03d19ecd3412578b092d",
+  "cf/state-changes": "032cd3290d5afd0128afb31163979a76fe950842",
+  "claude/eager-dijkstra-d74moj-cf-server": "f73e44b914456e2b38fcd19ae3a8609514cda665",
+  "claude/eager-dijkstra-d74moj-cf-jobs": "0225778e9d379b4df2c28a28ec40b5fc8609aefc",
+  "claude/eager-dijkstra-d74moj-cf-clients": "b71dfbc9cf5231ecd8bd183d823f6112c05946ca",
+  "claude/eager-dijkstra-d74moj-cf-usage": "b960ac470fb07eb43b2bed166c0877dc9da59a2a",
+  "claude/eager-dijkstra-d74moj-cf-incident-evidence": "a10e98d4bc2dbeabf08e925ea0a4680fd1b74ff4",
+  "cf/findings": "0a2a54bc389f00607ae99be3744de71f1cc97c33",
+  "cf/reference": "06ef51d5fb338f3188f74864f22d2aa4164cb608",
+  "cf/runbooks": "64129e2356f5e7c474f161429e6acbdf4867bfaf",
+  "cf/edge-changes": "2fe422ef8153194f9dd2bead38fbf652414be693",
+  "cf/recovery": "9aba18b80b76c121c5131efc2a53ffe823066cdc",
+  "claude/eager-dijkstra-d74moj-cf-integration": "940475ee708ab22a566e0381426522864579ef92"
+ },
+ "check": "pass",
+ "tests": {
+  "total": 1666,
+  "passed": 1661,
+  "failed": 0,
+  "skipped": 5
+ },
+ "causes": [],
+ "conformance": {
+  "tested": 4990,
+  "failed": 0,
+  "blocked": 402,
+  "notApplicable": 3428,
+  "digests": {
+   "aurora-production": "d7566c619d4b8e5ccbd6eb9d318e06f5a76824ababc05ee332a276c2f3d23282",
+   "aurora-preview": "ee9eff18688d4acb03c16e768b28953624fb5083f7ef5977a57aa29aa6a1ea27",
+   "aurora-development": "a16a2d565936ce7051ce9e222ccc3055a5dfedaeff763e1f3d99593afa47043d",
+   "borealis-production": "7cefe10fc3ca86dda21ba258e525af200fea9fce56ba934d85882db7bc5fdca2",
+   "borealis-preview": "d24e3ced3e0aa6d9def473e63fb4852a843a6ad3f41ee86aa64bf908626605aa",
+   "borealis-development": "4ccc49e036e53f3d42f080ed13da0bff8a57474432dafc91cc008135b99fc32f"
+  },
+  "note": "Run after the tests, on the same heads of the other issues, with the simulator below and the expectations of the commit that adds this file. Rows that belong to no environment count once.",
+  "simulator": "a62d1d7ff63e615c7f15d6c1632393841525c56a",
+  "causes": "known-failures.json"
+ },
+ "conformanceUnderIdentity": {
+  "tested": 4990,
+  "failed": 0,
+  "blocked": 402,
+  "notApplicable": 3428,
+  "digests": {
+   "aurora-production": "d7566c619d4b8e5ccbd6eb9d318e06f5a76824ababc05ee332a276c2f3d23282",
+   "aurora-preview": "ee9eff18688d4acb03c16e768b28953624fb5083f7ef5977a57aa29aa6a1ea27",
+   "aurora-development": "a16a2d565936ce7051ce9e222ccc3055a5dfedaeff763e1f3d99593afa47043d",
+   "borealis-production": "7cefe10fc3ca86dda21ba258e525af200fea9fce56ba934d85882db7bc5fdca2",
+   "borealis-preview": "d24e3ced3e0aa6d9def473e63fb4852a843a6ad3f41ee86aa64bf908626605aa",
+   "borealis-development": "4ccc49e036e53f3d42f080ed13da0bff8a57474432dafc91cc008135b99fc32f"
+  },
+  "note": "With the real profile, policy engine and ledger, unchanged.",
+  "causes": "known-failures.json"
+ }
+}
