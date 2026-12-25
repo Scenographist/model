@@ -1,7 +1,7 @@
 {
   "note": "A simulated run is never evidence about the real program.",
   "verdicts": {
-    "claude-code": "tested",
+    "claude-code": "tested-without-model",
     "codex": "simulated-only",
     "mlx": "simulated-only",
     "direct": "simulated-only",
@@ -78,16 +78,17 @@
     {
       "client": "claude-code",
       "kind": "client",
+      "model": "scripted",
       "version": "2.1.358",
       "protocol": "2026-07-28",
       "day": "2026-12-25",
-      "how": "tests/cloudflare/mcp/clients/claude-code-run.mjs: the installed program against the started fixture server. A script on the same machine took the place of the model, so which tools a model would choose was not tested",
+      "how": "tests/cloudflare/mcp/clients/claude-code-run.mjs: the installed program against the started fixture server. A script on the same machine, which had no network, took the place of the model, so which tools a model would choose was not tested",
       "outcome": "agreed",
       "evidence": {
         "file": "contracts/cloudflare/mcp/clients/claude-code-run.v1.json",
-        "serverCommit": "ff63b1013983c9653442ce453bad05e18023ed95",
-        "scriptSha256": "db1ed39e9b5b6e427a33cb3bfe668011717a843645615da10786624ab6f4e75f",
-        "resultsSha256": "5e49814a17b2d7dcf8f18a1656cbf2ab0c05727fcca1127f64d38fdbb5caa261"
+        "serverCommit": "694ad8282498b8887529ab689d4fc20d5a678d45",
+        "scriptSha256": "d835228fcf880d361a8c441bdeecfaed75059f87b68f7cc9016e121d2e33985e",
+        "resultsSha256": "78f3370315844009c5a219dce3d7af85af2466cbb18f4b91abfbfe27df010f3d"
       }
     }
   ]

@@ -6,7 +6,7 @@ Issue #101. One set of conversations that every client must hold in the same way
 
 | Client | How it connects | State | What that rests on |
 | --- | --- | --- | --- |
-| Claude Code 2.1.358 | stdio | Program tested, no model | The installed program against the running fixture server. The script is `tests/cloudflare/mcp/clients/claude-code-run.mjs`, the record `contracts/cloudflare/mcp/clients/claude-code-run.v1.json` |
+| Claude Code 2.1.358 | stdio | Program tested, no model (`tested-without-model`) | The installed program against the running fixture server. The script is `tests/cloudflare/mcp/clients/claude-code-run.mjs`, the record `contracts/cloudflare/mcp/clients/claude-code-run.v1.json` |
 | Codex | stdio | **Blocked.** Simulated only | The program is not installed where this was built. Its source: openai/codex at `69820490` |
 | Local MLX model | `ToolBridge`, no MCP | Simulated only | Answer format in the source of mlx-lm 0.32.2. No model was loaded |
 | Own orchestration | `Gateway.invoke` | Simulated only | Our own code |
@@ -19,10 +19,10 @@ The SDK script needs packages that this repository does not have, so CI does not
 ## The run of Claude Code
 
 ```bash
-node tests/cloudflare/mcp/clients/claude-code-run.mjs "$(readlink -f "$(command -v claude)")" 2026-12-25 contracts/cloudflare/mcp/clients/claude-code-run.v1.json
+unshare -rn node tests/cloudflare/mcp/clients/claude-code-run.mjs "$(readlink -f "$(command -v claude)")" 2026-12-25 contracts/cloudflare/mcp/clients/claude-code-run.v1.json
 ```
 
-It needs a checkout without changes in `src`. The program starts with an empty home folder, no credential, and a proxy that does not exist for every host but this machine. A small local server answers in place of the model and asks for a fixed list of calls, so no model is called and nothing is spent.
+It needs a checkout without changes in `src`. `unshare -rn` gives it a network with nothing but a loopback device, and the script stops without that, so nothing could leave the machine. It also stops where settings for the whole machine exist. The program starts with an empty home folder and no credential. A small local server answers in place of the model and asks for a fixed list of calls, so no model is called and nothing is spent.
 
 Seen on 2026-12-25 with 2.1.358 on Linux and Node 22.24.0:
 
