@@ -10,9 +10,11 @@
  *             two angles gives ±(R²HΔθ + c·RH∫e dθ).
  */
 import { createHash } from 'node:crypto';
+import { Refusal } from '../../core/refusal.ts';
 import { transform, multiply, transpose, type Mat3 } from '../../spatial/geometry/frames.ts';
 import type { P3 } from '../../spatial/geometry/exact.ts';
 import type { CadPart, CadRecord, Shape } from './contract.ts';
+import { bounded } from '../bounded.ts';
 import { Model, flag, items, num, parsePart21, refId, text, type Value } from './part21.ts';
 
 const add = (a: P3, b: P3): P3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], sub = (a: P3, b: P3): P3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -93,9 +95,12 @@ function measureShell(m: Model, shell: Value): Measured {
   return { volume, area, corners: [...corners.values()], planar, curved, defect };
 }
 
+const MAX_OCCURRENCES = 10_000;
 export interface StepSolid extends CadPart { readonly areaM2: number }
 /** One part per occurrence. A file without an assembly gives one part per solid, named by the solid. */
-export function readStep(source: string): CadRecord & { readonly parts: readonly StepSolid[] } {
+type StepRecord = CadRecord & { readonly parts: readonly StepSolid[] };
+export const readStep = (source: string): StepRecord => bounded('MALFORMED_PART21', source.length, () => read(source));
+function read(source: string): StepRecord {
   const m = new Model(parsePart21(source)), problems: string[] = [];
   const unit = m.all('SI_UNIT').find((u) => flag(u.args[1]) === 'METRE'), prefix = unit ? flag(unit.args[0]) : undefined;
   const declaredUnit = unit === undefined ? null : prefix === 'MILLI' ? 'mm' : prefix === null ? 'm' : null, k = declaredUnit === 'mm' ? 1e-3 : 1;
@@ -110,6 +115,8 @@ export function readStep(source: string): CadRecord & { readonly parts: readonly
   const shapeOf = new Map<number, number>();
   for (const s of m.all('SHAPE_DEFINITION_REPRESENTATION')) { const pd = refId(m.get(s.args[0], 'PRODUCT_DEFINITION_SHAPE').args[2]), rep = refId(s.args[1]); if (pd !== null && rep !== null) shapeOf.set(pd, rep); }
   const solidsIn = (pd: number) => { const rep = shapeOf.get(pd); return rep === undefined ? [] : items(m.get({ ref: rep }).args[1]).flatMap((v) => { const id = refId(v)!; return m.file.entities.get(id)?.parts[0]?.type === 'MANIFOLD_SOLID_BREP' ? [id] : []; }); };
+  /** An assembly that uses each part twice at every level doubles with each one. */
+  let visited = 0;
   const parts: StepSolid[] = [], parents: { child: string; parent: string }[] = [], uses = m.all('NEXT_ASSEMBLY_USAGE_OCCURRENCE');
   if (!uses.length) for (const b of m.all('MANIFOLD_SOLID_BREP')) parts.push(solid(text(b.args[0]), text(b.args[0]), b.id, IDENTITY));
   else {
@@ -120,6 +127,7 @@ export function readStep(source: string): CadRecord & { readonly parts: readonly
     }
     const children = new Set(uses.map((u) => refId(u.args[4]))), roots = [...new Set(uses.map((u) => refId(u.args[3])!))].filter((r) => !children.has(r));
     const visit = (pd: number, at: Axes, parent: string, depth: number) => {
+      if (++visited > MAX_OCCURRENCES) throw new Refusal('MALFORMED_PART21', `more than ${MAX_OCCURRENCES} occurrences`);
       if (depth > 64) { problems.push('the assembly refers to itself'); return; }
       for (const u of uses.filter((x) => refId(x.args[3]) === pd)) {
         const id = text(u.args[0]), move = moves.get(u.id), child = refId(u.args[4])!;

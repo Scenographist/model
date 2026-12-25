@@ -54,6 +54,37 @@ FreeCAD run passes for a `build-sheet` and fails for a `named-assembly`.
 
 Orientation is conjugated with the same axes, C·R·Cᵀ. No conversion is applied to a format it was not declared for.
 
+### What each reader takes
+
+| Format | Specification | Read | Refused | Listed as unread |
+|---|---|---|---|---|
+| GLB | glTF 2.0 | node tree, float positions, metallic-roughness materials, texture links, perspective cameras, punctual lights, translation keys | node matrices, sparse or packed accessors, every other required extension | skins, rotation, scale and weight keys, optional extensions |
+| USD | text `#usda 1.0` | sublayers, unit, up axis, translate / rotateXYZ / scale, cubes, meshes, cameras, sphere lights, time samples | variants, classes, other transform operations, layers whose units differ, binary USD | – |
+| IFC | IFC4, ISO 10303-21 text | straight sweeps of rectangles and polylines, voids, groups, map conversion | text that is not Part 21 | other shapes, per part |
+| STEP | AP203 and AP214, ISO 10303-21 text | planes, right cylinders, lines, arcs, assemblies | text that is not Part 21 | other surfaces, per part |
+| DXF | ASCII group codes | 3DFACE, layers, `$INSUNITS` for in, ft, mm, cm, m | binary DXF | other entities, as a problem |
+| MVR | 1.6 (DIN SPEC 15801) | nested groups, fixtures, focus points, patch of the first break | other major versions, encrypted entries, compression other than STORE and DEFLATE | scene objects, supports, trusses, screens, projectors, later breaks |
+| GDTF | 1.2 (DIN SPEC 15800) | geometry names, DMX modes and offsets, first beam angle | other major versions | channels repeated by geometry references |
+
+The MVR and GDTF rows were checked against the official text,
+[mvrdevelopment/spec](https://github.com/mvrdevelopment/spec) at `098d3791f77f0895bd859adf01864b4826e2006f`.
+That check found six faults in the reader, now fixed:
+
+- An address written as `Universe.Address`, such as `1.45`, was dropped without notice (MVR table 51).
+- `Offset="None"` was counted as a channel. A beam without an angle lost its default of 25°.
+- Trusses, screens and other objects were left out without notice.
+- A file without a version, a fixture without a mode, and a layer that is turned were accepted.
+
+The other rows describe this reader's code. They were not checked against the text of those standards.
+
+### Files from outside
+
+`src/production/bounded.ts` holds the limits: 64 MiB a file, 2,000,000 values a file may expand to,
+64 USD layers, 256 points an IFC profile, 10,000 STEP occurrences. Beyond them, or when a structure is
+not what the format says, the reader refuses with its own code. No record holds a number that is not
+finite. Before this, a GLB of a few kilobytes could end the process: it named four billion values and a
+step of zero between them.
+
 Never run: Bonsai, Revit, Archicad, AutoCAD, LibreCAD, Unreal, Vectorworks, grandMA3.
 
 ## Matching
@@ -91,9 +122,17 @@ SCENO_PRODUCT_PATH=../scenographist SCENO_PRODUCT_MODULES=.scratch/product-modul
 
 Observed: 16 and 6 tests, all pass.
 
+```bash
+npm test -- tests/production/receivers/hostile.test.ts
+```
+
+Observed: 16 tests, all pass. They include 3,600 damaged copies, 400 of each of nine good files. Each gives a finite record or a refusal.
+
 ## Limits
 
 - No receiving application was run. Stored records are the product's own, made on the dates in their names.
+- The damage is random and repeatable. It does not prove that no other file can stop a reader.
+- `unread` appears in the report and does not change an outcome. Whether a missing truss matters is for the reviewer.
 - The readers are small on purpose. GLB: float positions, no skins, matrices or compression; only translation keys. USD: text only, one transform stack, no variants. DXF: faces, not curves or dimension entities, which are reported as unread. MVR: the first DMX break only.
 - glTF stores no gate, so a focal length is only comparable at a stated gate width.
 - GDTF is graded as a definition. Nothing here says that it matches a real fixture.
@@ -101,4 +140,5 @@ Observed: 16 and 6 tests, all pass.
 
 ## Roll back
 
-Revert the commit. Only `src/production/receivers`, its tests and this page change.
+Revert the commit. Only `src/production/receivers`, `src/production/cad`,
+`src/production/bounded.ts`, their tests and this page change.
