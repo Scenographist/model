@@ -21,7 +21,7 @@ const finite = (v: unknown, at: string, code: string): void => {
   if (typeof v === 'number' && !Number.isFinite(v)) throw new Refusal(code, `${at} is not a finite number`);
   if (v !== null && typeof v === 'object') for (const [k, x] of Object.entries(v)) finite(x, `${at}.${k}`, code);
 };
-/** Runs one reader. A structure it did not expect is damage in the file, so it is refused with the reader's code. */
+/** Runs one reader. A structure it did not expect is damage in the file, so it is refused with the reader's code. The first error stays in `cause`, because it can also be a fault of the reader. */
 export function bounded<T>(code: string, size: number, read: () => T): T {
   if (size > MAX_FILE_BYTES) throw new Refusal(code, `${size} bytes is more than ${MAX_FILE_BYTES}`);
   try {
@@ -29,7 +29,7 @@ export function bounded<T>(code: string, size: number, read: () => T): T {
     finite(out, 'file', code);
     return out;
   } catch (error) {
-    if (error instanceof TypeError || error instanceof RangeError) throw new Refusal(code, `the structure is not what the format says: ${error.message}`);
+    if (error instanceof TypeError || error instanceof RangeError) throw Object.assign(new Refusal(code, `the structure is not what the format says: ${error.message}`), { cause: error });
     throw error;
   }
 }

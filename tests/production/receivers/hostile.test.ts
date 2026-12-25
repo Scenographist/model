@@ -1,6 +1,7 @@
 // Files from outside: what the official text of MVR 1.6 and GDTF 1.2 asks for, files built to exhaust a reader, and damaged copies.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { crc32, deflateRawSync } from 'node:zlib';
 import { readIfc } from '../../../src/production/cad/ifc.ts';
 import { readStep } from '../../../src/production/cad/step.ts';
 import { PROFILES } from '../../../src/production/receivers/profiles.ts';
@@ -105,6 +106,113 @@ test('small files that ask for a lot are refused quickly', () => {
   assert.ok(performance.now() - started < 15_000);
 });
 
+/** Deflated, so that a small file can unpack to a large one. */
+function deflated(files: Record<string, Uint8Array>): Uint8Array {
+  const parts: Buffer[] = [], heads: Buffer[] = [];
+  let at = 0;
+  for (const [name, body] of Object.entries(files)) {
+    const data = deflateRawSync(body), n = Buffer.from(name), local = Buffer.alloc(30), head = Buffer.alloc(46), crc = crc32(body) >>> 0;
+    local.writeUInt32LE(0x04034b50, 0); local.writeUInt16LE(8, 8); local.writeUInt16LE(n.length, 26);
+    head.writeUInt32LE(0x02014b50, 0); head.writeUInt16LE(8, 10); head.writeUInt32LE(crc, 16); head.writeUInt32LE(data.length, 20); head.writeUInt32LE(body.length, 24); head.writeUInt16LE(n.length, 28); head.writeUInt32LE(at, 42);
+    parts.push(local, n, data); heads.push(head, n); at += 30 + n.length + data.length;
+  }
+  const end = Buffer.alloc(22), list = Buffer.concat(heads), n = Object.keys(files).length;
+  end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(n, 8); end.writeUInt16LE(n, 10); end.writeUInt32LE(list.length, 12); end.writeUInt32LE(at, 16);
+  return new Uint8Array(Buffer.concat([...parts, list, end]));
+}
+const quick = (ms: number, run: () => void) => { const t = performance.now(); run(); const took = performance.now() - t; assert.ok(took < ms, `${took} ms`); };
+
+test('an archive inside an archive shares one allowance', () => {
+  const xml = Buffer.from('<GeneralSceneDescription verMajor="1" verMinor="6"/>'), part = deflated({ 'description.xml': Buffer.from(`<GDTF DataVersion="1.2"><FixtureType Name="a"/>${' '.repeat(30 * 1024 * 1024)}</GDTF>`) });
+  const file = deflated({ 'GeneralSceneDescription.xml': xml, ...Object.fromEntries([0, 1, 2].map((i) => [`${i}.gdtf`, part])) });
+  assert.ok(file.length < 2000, `${file.length} bytes`);
+  quick(10_000, () => bad('MALFORMED_ZIP', () => readMvr(file), /too large/));
+  quick(20_000, () => bad('MALFORMED_MVR', () => readMvr(deflated({ 'GeneralSceneDescription.xml': Buffer.from(`<GeneralSceneDescription>${'<a/>'.repeat(2_000_001)}</GeneralSceneDescription>`) })), /expands/));
+  // Modes inside modes: only the ones in their own list count, so nothing multiplies.
+  quick(2000, () => assert.equal(definition((s) => s.replace('</DMXModes>', `${'<DMXMode Name="m">'.repeat(2000)}${'<DMXChannel Offset="1"/>'.repeat(2000)}${'</DMXMode>'.repeat(2000)}</DMXModes>`)).items[0]!.definition!.modes.length, 2));
+});
+
+test('a deep tree, a solid used thousands of times and many openings stay quick', () => {
+  const depth = 2000, wide = 10_000;
+  quick(5000, () => { const r = readGlb(withJson((j) => { j.nodes = [...Array.from({ length: depth }, (_, i) => ({ translation: [0, 1, 0], children: i < depth - 1 ? [i + 1] : Array.from({ length: wide }, (_, n) => depth + n) })), ...Array.from({ length: wide }, (_, i) => ({ extras: { id: `n${i}` } }))]; j.animations = []; })); assert.equal(r.items.length, wide); assert.deepEqual(r.items[7]!.position, [0, depth, 0]); });
+  const s = new Step('MILLI'), ring = Array.from({ length: 240 }, (_, i) => [1000 * Math.cos((2 * Math.PI * i) / 240), 1000 * Math.sin((2 * Math.PI * i) / 240)] as const), body = s.prism('B', ring, 100), root = s.product('r', 'Root', []);
+  let parent = root;
+  for (let i = 0; i < 12; i++) { const child = s.product(`p${i}`, 'P', i === 11 ? [body] : []); for (const side of ['a', 'b']) s.use(`${i}${side}`, 'H', parent, child, [0, 0, 0], [0, 0, 1], [1, 0, 0]); parent = child; }
+  quick(8000, () => { const r = readStep(s.text()); assert.equal(r.parts.length, 4096); assert.equal(new Set(r.parts.map((p) => p.shape.volumeM3)).size, 1); });
+  // 40 openings of 25 mm by 2 m and 0.2 m deep take 0.4 m³ from 2.4 m³.
+  const holes = (n: number, w: number) => readIfc(wallIfc({ holes: Array.from({ length: n }, (_, i) => [-1.9 + (3.8 * i) / n, 0.5, w, 2] as [number, number, number, number]) })).parts[0]!.shape;
+  quick(8000, () => assert.ok(Math.abs(holes(40, 0.025).volumeM3! - 2) < 1e-9));
+  quick(5000, () => { const many = holes(600, 0.001); assert.deepEqual([many.volumeM3, many.defect], [null, 'too many openings to cut exactly']); });
+});
+
+/** The wall with another outline in place of its rectangle. */
+const outlined = (points: readonly (readonly [number, number])[]) => wallIfc({ holes: [] }).replace(/IFCRECTANGLEPROFILEDEF\([^;]*\);/, 'IFCARBITRARYCLOSEDPROFILEDEF(.AREA.,$,#999);')
+  .replace('DATA;\n', `DATA;\n${points.map(([x, y], i) => `#${1000 + i}=IFCCARTESIANPOINT((${x.toFixed(6)},${y.toFixed(6)}));`).join('\n')}\n#999=IFCPOLYLINE((${[...points, points[0]!].map((_, i) => `#${1000 + (i % points.length)}`).join()}));\n`);
+
+test('IFC: a fine outline is measured, a bad one costs only its own part, other classes are named', () => {
+  const n = 200, circle = Array.from({ length: n }, (_, i) => [2 * Math.cos((2 * Math.PI * i) / n), 2 * Math.sin((2 * Math.PI * i) / n)] as const);
+  // A regular polygon has the area ½nR²sin(2π/n); the wall is 3 m high.
+  quick(10_000, () => assert.ok(Math.abs(readIfc(outlined(circle)).parts[0]!.shape.volumeM3! - 3 * 0.5 * n * 4 * Math.sin((2 * Math.PI) / n)) < 1e-4));
+  const crossed = readIfc(outlined([[0, 0], [1, 1], [1, 0], [0, 1]])).parts[0]!.shape;
+  assert.deepEqual([crossed.form, crossed.volumeM3], ['none', null]); assert.match(crossed.defect!, /unusable profile/);
+  assert.ok(readIfc(wallIfc({ wallClass: 'IFCROOF', void: false })).problems.includes('1 IFCROOF not read'));
+});
+
+test('STEP: every solid is a part or a problem', () => {
+  const plate = (s: Step, name: string) => s.prism(name, [[0, 0], [100, 0], [100, 100], [0, 100]], 10), turn = [[0, 0, 0], [0, 0, 1], [1, 0, 0]] as const;
+  const s = new Step('MILLI'), root = s.product('r', 'Root', [plate(s, 'Own')]); s.product('alone', 'Alone', [plate(s, 'Alone')]);
+  s.use('u1', 'Child', root, s.product('c', 'C', [plate(s, 'Child')]), ...turn);
+  const r = readStep(s.text());
+  assert.deepEqual(r.parts.map((p) => p.id), ['r', 'u1']); assert.deepEqual(r.problems, ['1 solids are not linked to the assembly in a way this reader follows']);
+  const loop = new Step('MILLI'), a = loop.product('a', 'A', [plate(loop, 'X')]), b = loop.product('b', 'B', []); loop.use('1', 'A', a, b, ...turn); loop.use('2', 'B', b, a, ...turn);
+  assert.equal(readStep(loop.text()).problems[0], 'the assembly refers to itself');
+  const hollow = new Step('MILLI'); plate(hollow, 'X');
+  assert.deepEqual(readStep(hollow.text().replace(/MANIFOLD_SOLID_BREP\('X',(#\d+)\)/, "BREP_WITH_VOIDS('X',$1,())")).problems, ['1 BREP_WITH_VOIDS not read']);
+});
+
+test('USD: what moves, what is switched off, and what is not read', () => {
+  const stage = (body: string) => readUsda('r.usda', { 'r.usda': `#usda 1.0\n(\nmetersPerUnit = 1\n)\n${body}`, 'x.usda': '#usda 1.0\n' });
+  assert.deepEqual(stage('def Sphere "s" {}\ndef RectLight "r" {}\ndef PointInstancer "p" {}').unread, ['1 Sphere', '1 RectLight', '1 PointInstancer']);
+  assert.deepEqual(stage('def Camera "c" { float focalLength.timeSamples = {0:35, 24:80} }').unread, ['focalLength over time']);
+  assert.deepEqual(stage('def Xform "s" ( references = @./x.usda@ ) {}').unread, ['what references bring in']);
+  assert.deepEqual(stage('over "x" ( active = false ) { def Cube "k" {} }').items, []);
+  const order = 'uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]';
+  assert.deepEqual(stage(`def Xform "s" { double3 xformOp:translate.timeSamples = {0:(0,0,0), 24:(1,0,0)}\nuniform token[] xformOpOrder = ["xformOp:translate"]\ndef Cube "k" {} }`).unread, ['movement passed on to children']);
+  // Keys at other times than the scale's: the scale goes straight from 1 to 3 over two seconds.
+  const both = stage(`def Cube "c" { double3 xformOp:translate.timeSamples = {0:(0,0,0), 24:(1,0,0)}\nfloat3 xformOp:scale.timeSamples = {0:(1,1,1), 48:(3,3,3)}\n${order} }`);
+  assert.deepEqual([both.items[0]!.motion, both.unread], [{ times: [0, 1], positions: [[0, 0, 0], [1, 0, 0]] }, ['xformOp:scale over time']]);
+  const swapped = stage(`def Cube "c" { double3 xformOp:translate.timeSamples = {0:(1,0,0), 24:(1,0,0)}\nfloat3 xformOp:scale.timeSamples = {0:(1,1,1), 48:(3,3,3)}\nuniform token[] xformOpOrder = ["xformOp:scale", "xformOp:translate"] }`);
+  assert.deepEqual(swapped.items[0]!.motion!.positions, [[1, 0, 0], [2, 0, 0]]);
+});
+
+test('GLB: cubic keys give the values and not the tangents, and the rest is named', () => {
+  const cubic = readGlb(withJson((j) => { j.animations[0].samplers[0].interpolation = 'CUBICSPLINE'; j.accessors[1].count = 1; j.accessors[2] = { ...j.accessors[0], count: 3 }; }));
+  // Corners 0, 1 and 2 of the cube stand for tangent, value and tangent.
+  assert.deepEqual([cubic.items[4]!.motion!.positions, cubic.unread], [[[0.5, -0.5, -0.5]], ['CUBICSPLINE between keys']]);
+  bad('MALFORMED_GLB', () => readGlb(withJson((j) => { j.accessors[1].count = 1; })), /another number of keys/);
+  const rest = readGlb(withJson((j) => { j.animations.push(structuredClone(j.animations[0])); j.cameras[0] = { type: 'orthographic', orthographic: {} }; j.meshes[0].primitives[0].targets = [{ POSITION: 0 }]; j.materials[0].emissiveTexture = { index: 0 }; }));
+  assert.deepEqual(rest.unread, ['further animations of one node', 'orthographic cameras', 'morph targets', 'emissive and occlusion textures']);
+});
+
+test('GDTF and MVR: templates share addresses, the first break is the lowest, a lost focus point is named', () => {
+  const pixel = (brk: string) => readGdtf(zip({ 'description.xml': `<GDTF DataVersion="1.2"><FixtureType Name="F" FixtureTypeID="T"><Geometries><Geometry Name="P1"/><Geometry Name="P2"/><Geometry Name="Body"><GeometryReference Name="A" Geometry="P1"><Break DMXOffset="1" DMXBreak="1"/></GeometryReference><GeometryReference Name="B" Geometry="P2"><Break DMXOffset="4" DMXBreak="1"/></GeometryReference></Geometry></Geometries><DMXModes><DMXMode Name="M" Geometry="Body"><DMXChannels>${['P1', 'P2'].flatMap((g) => [1, 2, 3].map((o) => `<DMXChannel DMXBreak="${brk}" Offset="${o}" Geometry="${g}"/>`)).join('')}</DMXChannels></DMXMode></DMXModes></FixtureType></GDTF>` }));
+  for (const brk of ['Overwrite', '1']) { const r = pixel(brk); assert.deepEqual([r.problems, r.unread], [[], ['geometry references: their channels are not in the footprint']]); }
+  assert.match(definition((s) => s.replace(/Offset="2"/, 'Offset="1"')).problems[0]!, /twice/, 'a real clash is still found');
+  const two = readMvr(rig(fixture('<Addresses><Address break="1">600</Address><Address break="0">1</Address></Addresses>')));
+  assert.deepEqual([two.items[0]!.patch!.universe, two.items[0]!.patch!.address], [1, 1]);
+  assert.match(readMvr(rig(fixture('<Focus>NOPE</Focus>'))).problems[0]!, /NOPE does not exist/);
+  assert.deepEqual(readMvr(rig(fixture('<Addresses><Network geometry="e" ipv4="10.0.0.1"/></Addresses>'))).unread, ['network addresses']);
+  bad('MALFORMED_XML', () => parseXml('<a><![CDATA[b]]></a>'), /CDATA is not supported/);
+});
+
+test('DXF: a box with a wall inside or a side twice is reported, because three faces meet at an edge', () => {
+  const p = (i: number) => [i & 1, (i >> 1) & 1, (i >> 2) & 1], quad = (f: number[]) => [0, '3DFACE', 8, 'A', ...f.flatMap((c, k) => p(c).flatMap((x, axis) => [10 * (axis + 1) + k, x]))];
+  // The extra face comes before the last side, while the box is still open. A side given twice leaves no edge that is used once.
+  const sides = [[0, 1, 3, 2], [4, 5, 7, 6], [0, 1, 5, 4], [2, 3, 7, 6], [0, 2, 6, 4], [1, 3, 7, 5]], file = (faces: number[][]) => readDxf([0, 'SECTION', 2, 'TABLES', 0, 'TABLE', 2, 'LAYER', 0, 'LAYER', 2, 'A', 0, 'ENDTAB', 0, 'ENDSEC', 0, 'SECTION', 2, 'HEADER', 9, '$INSUNITS', 70, 6, 0, 'ENDSEC', 0, 'SECTION', 2, 'ENTITIES', ...faces.flatMap(quad), 0, 'ENDSEC', 0, 'EOF'].join('\n'));
+  assert.deepEqual(file(sides).problems, []);
+  for (const extra of [[0, 4, 7, 3], [0, 2, 6, 4]]) assert.deepEqual(file([...sides.slice(0, 5), extra, sides[5]!]).problems, ['A#1 has a gap']);
+});
+
 const text = (b: string) => new TextEncoder().encode(b), str = (b: Uint8Array) => new TextDecoder().decode(b), gdtf = zip({ 'description.xml': description() });
 const solid = () => { const s = new Step('MILLI'), body = s.prism('Deck', [[0, 0], [2000, 0], [2000, 400], [0, 400]], 300), root = s.product('r', 'Root', []); s.use('deck-1', 'Deck', root, s.product('d', 'Deck', [body]), [0, 200, 0], [0, 0, 1], [1, 0, 0]); return s.text(); };
 const inner = { mvr: () => { const o = { xml: '' }; o.xml = `<GeneralSceneDescription verMajor="1" verMinor="6"><Scene><Layers><Layer name="L" uuid="L"><ChildList>${fixture(`<Matrix>{1,0,0}{0,1,0}{0,0,1}{1000,0,0}</Matrix>${address('1.45')}`)}</ChildList></Layer></Layers></Scene></GeneralSceneDescription>`; return text(o.xml); } };
@@ -112,12 +220,10 @@ const SUBJECTS: readonly [string, Uint8Array, (b: Uint8Array) => unknown][] = [
   ['glb', glb(), (b) => readGlb(b)], ['usd', text(usd()['root.usda']!), (b) => readUsda('root.usda', { ...usd(), 'root.usda': str(b) })], ['ifc', text(wallIfc()), (b) => readIfc(str(b))], ['step', text(solid()), (b) => readStep(str(b))],
   ['dxf', text(dxf()), (b) => readDxf(str(b))], ['mvr archive', mvr(), (b) => readMvr(b)], ['mvr text', inner.mvr(), (b) => readMvr(zip({ 'GeneralSceneDescription.xml': b }))], ['gdtf archive', gdtf, (b) => readGdtf(b)], ['gdtf text', text(description()), (b) => readGdtf(zip({ 'description.xml': b }))],
 ];
-/** Every number in a record is finite. */
-const finite = (v: unknown): boolean => (typeof v === 'number' ? Number.isFinite(v) : v === null || typeof v !== 'object' || Object.values(v).every(finite));
 
 for (const [name, good, read] of SUBJECTS) test(`${name}: 400 damaged copies give a finite record or a refusal`, () => {
   read(good);
-  let seed = 20_261_225, refused = 0;
+  let seed = 20_261_225, refused = 0, surprised = 0;
   const next = (n: number) => { seed = (Math.imul(seed, 1_103_515_245) + 12_345) >>> 0; return Math.floor((seed / 2 ** 32) * n); };
   for (let k = 0; k < 400; k++) {
     let b = good.slice();
@@ -128,7 +234,10 @@ for (const [name, good, read] of SUBJECTS) test(`${name}: 400 damaged copies giv
     else if (how === 3) b = new Uint8Array([...b.slice(0, at), ...b.slice(at, at + n), ...b.slice(at)]);
     // Another digit in place of a digit reaches references, counts and sizes that still parse.
     else for (let i = at; i < b.length; i++) if (b[i]! >= 48 && b[i]! <= 57) { b[i] = 48 + next(10); break; }
-    try { assert.ok(finite(read(b)), `copy ${k} holds a number that is not finite`); } catch (e) { if (!(e instanceof Refusal) || typeof (e as { code?: unknown }).code !== 'string') throw new Error(`copy ${k}: ${(e as Error).stack}`); refused++; }
+    // `read` itself refuses a number that is not finite, so a record that comes back is finite.
+    try { read(b); } catch (e) { if (!(e instanceof Refusal)) throw new Error(`copy ${k}: ${(e as Error).stack}`); refused++; if ('cause' in e) surprised++; }
   }
-  assert.ok(refused > 20, `${refused} refused`);
+  assert.ok(refused > 20 && refused < 400, `${refused} refused`);
+  // A refusal with a cause is an error that the reader did not expect. It can hide a fault of the reader.
+  assert.ok(surprised <= 1, `${surprised} unexpected errors`);
 });
