@@ -105,7 +105,9 @@ export function auditedEffects({ audited, ledger, engine, authority, sessions, r
       const run = runs.get(plan), own = reservedFor(plan), e = own ?? earlier(record), session = reader();
       /** What to say when nothing in the ledger changed anything for this job. */
       const nothing = (): 'never' | 'unclear' => {
-        if (own) return 'never';
+        // The ledger ends a reservation that it finds without a start as not sent. If the queue
+        // has a send, the ledger has lost the line in between, and its word proves nothing.
+        if (own) return own.startedAt === null && queue.sent(record.jobRef) ? 'unclear' : 'never';
         // Nothing is sent without a reservation. That proves something only if none can still
         // come, and if none was lost: the ledger must know the decision that came before it.
         // After a restart the queue has to agree, because the ledger could be an older copy.

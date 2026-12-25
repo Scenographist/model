@@ -59,7 +59,7 @@ export async function hostWorld({ after, audit = after?.auditStore ?? new Memory
     if (answer === 'lost-after') throw new Error('timeout');
     return { value: { done: true } };
   };
-  const jobs = await JobJournal.open({ store: queue, project: profile.project, environment: profile.environment });
+  const jobs = await JobJournal.open({ store: queue, clock, project: profile.project, environment: profile.environment });
   const adapter = auditedEffects({ audited, ledger, engine: p.engine, authority, sessions, reader: () => reader, queue: jobs, effect });
   const manager: JobManager = new JobManager({ clock, policy, holds: sessions.holds, audit: record, ledger: jobs, adapter, targets: authorityTargets(authority, sessions), newId });
   const reads: string[] = [];

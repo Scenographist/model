@@ -224,6 +224,20 @@ test('a ledger that is lost or older than the queue leaves the outcome unknown',
   }
 });
 
+test('a ledger that lost any of its last lines never makes a change that landed look as if it had not', async () => {
+  const seen: string[] = [];
+  for (const last of ['decided', 'reserved', 'started']) {
+    const { w } = await crashed('crash-after', requestId(1)), whole = w.auditStore as MemoryJournal, audit = new MemoryJournal();
+    const cut = whole.lines.findLastIndex((l) => (JSON.parse(l) as { event: string }).event === last) + 1;
+    audit.header = whole.header; audit.lines = whole.lines.slice(0, cut);
+    const x = await hostWorld({ after: w, audit });
+    x.setReader(x.p.session('observer', { subject: 'agent:readback' }));
+    seen.push(`${last} ${await x.runOne()} ${x.effects}`);
+  }
+  // Opening the ledger ends a reservation without a start as not sent. The queue has the send, so nobody may believe it.
+  assert.deepEqual(seen, ['decided unknown 1', 'reserved unknown 1', 'started done 1']);
+});
+
 /** The lines that a job leaves, and how it ends when the process dies after each of them. */
 test('a crash at any line ends without a second send, and blocks the target only if something may have been sent', async () => {
   // One whole run, to count the lines of both journals in the order they were written.

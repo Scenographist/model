@@ -7,6 +7,7 @@
  * the intent and before the provider is asked. A change that neither journal knows
  * was therefore never sent, also when one of the two files is an older copy.
  */
+import type { Clock } from '../../../core/clock.ts';
 import { digestJson } from '../../../core/digest.ts';
 import { canonicalJson, type JsonObject, type Schema, validate } from '../../../core/json-schema.ts';
 import { Refusal } from '../../../core/refusal.ts';
@@ -30,11 +31,11 @@ export const LINE: Schema = { oneOf: [
   object({ ...link, event: { const: 'opened' } }),
   /** Vouches for a front that was dropped. */
   object({ ...link, event: { const: 'retired' }, front: DIGEST }),
-  object({ ...link, event: { const: 'settled' }, jobRef: REF, state: oneOf(...ENDS), reason: CODE }),
+  object({ ...link, event: { const: 'settled' }, jobRef: REF, state: oneOf(...ENDS), reason: CODE, at: TIME }),
 ] };
 type End = (typeof ENDS)[number];
-type Change = { readonly event: 'queued'; readonly record: JobRecord } | { readonly event: 'started'; readonly jobRef: string; readonly dispatchAuditId: string; readonly witness: 'sending' } | { readonly event: 'sending'; readonly jobRef: string } | { readonly event: 'opened' } | { readonly event: 'retired'; readonly front: string } | { readonly event: 'settled'; readonly jobRef: string; readonly state: End; readonly reason: string };
-interface Row { readonly record: JobRecord; started: string | null; sending: boolean; state: End | 'open'; receipt: string | null }
+type Change = { readonly event: 'queued'; readonly record: JobRecord } | { readonly event: 'started'; readonly jobRef: string; readonly dispatchAuditId: string; readonly witness: 'sending' } | { readonly event: 'sending'; readonly jobRef: string } | { readonly event: 'opened' } | { readonly event: 'retired'; readonly front: string } | { readonly event: 'settled'; readonly jobRef: string; readonly state: End; readonly reason: string; readonly at: number };
+interface Row { readonly record: JobRecord; started: string | null; sending: boolean; state: End | 'open'; receipt: string | null; /** When it last got an end. */ endedAt: number | null }
 /** What `retire` did. `heldBy` is the job that keeps everything after it: one that is not settled, or one that is too young. */
 export interface Retired { readonly dropped: number; readonly heldBy: string | null }
 const frontOf = ({ start, retired }: JournalHeader): string => digestJson({ start, retired });
@@ -42,6 +43,7 @@ const damaged = (): Refusal => new Refusal('JOURNAL_DAMAGED', 'the journal of th
 
 export class JobJournal implements LedgerPort {
   readonly #store: JournalStore;
+  readonly #clock: Clock;
   readonly #rows = new Map<string, Row>();
   readonly #keys = new Map<string, Row>();
   /** The job that holds each plan. One that sent nothing gives it back. */
@@ -53,17 +55,17 @@ export class JobJournal implements LedgerPort {
   #fenced = false;
   #halted = false;
   #queue: Promise<unknown> = Promise.resolve();
-  private constructor(store: JournalStore, header: JournalHeader) { this.#store = store; this.#header = header; this.#last = header.start.previous; }
+  private constructor(store: JournalStore, clock: Clock, header: JournalHeader) { this.#store = store; this.#clock = clock; this.#header = header; this.#last = header.start.previous; }
   get #seq(): number { return this.#header.start.seq + this.#lines.length; }
 
   /** Reads and verifies everything. A journal of another project is refused. */
-  static async open({ store, project, environment, expect }: { readonly store: JournalStore; readonly project: string; readonly environment: string; /** A head known from elsewhere, as in #84. */ readonly expect?: { readonly seq: number; readonly digest: string } }): Promise<JobJournal> {
+  static async open({ store, clock, project, environment, expect }: { readonly store: JournalStore; readonly clock: Clock; readonly project: string; readonly environment: string; /** A head known from elsewhere, as in #84. */ readonly expect?: { readonly seq: number; readonly digest: string } }): Promise<JobJournal> {
     const first = firstLink(project, environment), found = await store.load();
     const header: JournalHeader = found?.header ?? { schema: JOURNAL_SCHEMA, project, environment, start: { seq: 0, previous: first }, retired: 0 };
     if (!found) await store.create(header);
     else if (found.header.project !== project || found.header.environment !== environment) throw new Refusal('JOURNAL_FOREIGN', 'the journal belongs to another project or environment');
     else if (header.retired !== header.start.seq || (header.start.seq === 0 && header.start.previous !== first)) throw damaged();
-    const journal = new JobJournal(store, header);
+    const journal = new JobJournal(store, clock, header);
     let seen = !expect || (expect.seq === header.start.seq - 1 && expect.digest === header.start.previous), vouched: string | null = null;
     for (const text of found?.lines ?? []) {
       let line: unknown;
@@ -102,11 +104,11 @@ export class JobJournal implements LedgerPort {
     return this.#one(async () => {
       const r = this.#rows.get(jobRef);
       if (r?.state === state && r.receipt) return r.receipt;
-      return `ref_${await this.#append({ event: 'settled', jobRef, state, reason })}`;
+      return `ref_${await this.#append({ event: 'settled', jobRef, state, reason, at: this.#clock.now() })}`;
     });
   }
   /**
-   * Drops the oldest jobs that were made before `before` and have ended. It stops at the first one that has
+   * Drops the oldest jobs that were made and have ended before `before`. It stops at the first one that has
    * not, or whose outcome is unknown, and never drops a part of a job. Nothing younger than 30 days goes.
    */
   retire(before: number, now: number): Promise<Retired> {
@@ -117,7 +119,7 @@ export class JobJournal implements LedgerPort {
       let cut = 0, reach = -1, heldBy: string | null = null;
       for (const [i, { jobRef }] of this.#lines.entries()) {
         const row = jobRef === null ? null : this.#rows.get(jobRef)!;
-        if (row && (row.state === 'open' || row.state === 'unknown' || !(row.record.createdAt < before))) { heldBy = jobRef; break; }
+        if (row && (row.state === 'open' || row.state === 'unknown' || !(row.record.createdAt < before) || !((row.endedAt ?? before) < before))) { heldBy = jobRef; break; }
         reach = Math.max(reach, jobRef === null ? i : last.get(jobRef)!);
         if (reach === i) cut = i + 1;
       }
@@ -151,12 +153,12 @@ export class JobJournal implements LedgerPort {
   }
   #apply(c: Change, digest: string, text: string): void {
     if (c.event === 'queued') {
-      const row: Row = { record: c.record, started: null, sending: false, state: 'open', receipt: null };
+      const row: Row = { record: c.record, started: null, sending: false, state: 'open', receipt: null, endedAt: null };
       this.#rows.set(c.record.jobRef, row); this.#keys.set(c.record.key, row);
       if (c.record.planRef !== null) this.#plans.set(c.record.planRef, row);
     } else if (c.event !== 'opened' && c.event !== 'retired') {
       const row = this.#rows.get(c.jobRef)!;
-      if (c.event === 'started') row.started = c.dispatchAuditId; else if (c.event === 'sending') row.sending = true; else { row.state = c.state; row.receipt = `ref_${digest}`; }
+      if (c.event === 'started') row.started = c.dispatchAuditId; else if (c.event === 'sending') row.sending = true; else { row.state = c.state; row.receipt = `ref_${digest}`; row.endedAt = c.at; }
       if (row.state === 'cancelled-before-send' && row.record.planRef !== null) this.#plans.delete(row.record.planRef);
     }
     this.#lines.push({ text, jobRef: c.event === 'queued' ? c.record.jobRef : c.event === 'opened' || c.event === 'retired' ? null : c.jobRef }); this.#last = digest;
