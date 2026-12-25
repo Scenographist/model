@@ -4,7 +4,7 @@
  */
 import { digestJson } from '../../../core/digest.ts';
 import { Refusal } from '../../../core/refusal.ts';
-import { AuditedPolicy, type AuditedPolicyOptions, type EffectResult, type Entry, HOUSEKEEPING, operationKey, ProviderRefused, QUIET_MS, undone } from '../../identity/audit/index.ts';
+import { AuditedPolicy, type AuditedPolicyOptions, type EffectResult, type Entry, HOUSEKEEPING, operationKey, type Outcome, ProviderRefused, QUIET_MS, undone } from '../../identity/audit/index.ts';
 import type { DispatchContext } from '../../identity/policy/index.ts';
 import type { ProfileAuthority, ResourceKind, TrustedSession as RealSession } from '../../identity/profile/index.ts';
 import type { Envelope } from '../server/contract.ts';
@@ -33,9 +33,8 @@ export function patientPolicy(audit: AuditedPolicyOptions): AuditedPolicy {
   return new AuditedPolicy({ ...audit, settleMs: (typeof given === 'number' ? Math.max(QUIET_MS, given) : landingMs(audit)) as NonNullable<AuditedPolicyOptions['settleMs']> });
 }
 
-export interface AuditedEffects {
-  /** What the host gives its own `AuditedPolicy`. The jobs get one that waits long enough. */
-  readonly audit: AuditedPolicyOptions;
+/** What the ledger and the queue know about a job, whatever carries its change out. */
+interface Common {
   readonly sessions: HostSessions;
   /** The host's own session for readbacks, because the agent's may be gone. Null while there is none. */
   readonly reader: () => RealSession | null;
@@ -44,14 +43,53 @@ export interface AuditedEffects {
    * the ledger and the queue have a line about it, so one that neither knows was not sent.
    */
   readonly queue: Pick<JobJournal, 'sending' | 'sent' | 'fence'>;
+}
+export interface AuditedEffects extends Common {
+  /** What the host gives its own `AuditedPolicy`. The jobs get one that waits long enough. */
+  readonly audit: AuditedPolicyOptions;
   /** Throws `ProviderRefused` only if the provider certainly did not act. */
   readonly effect: (context: DispatchContext, envelope: Envelope, signal: AbortSignal) => Promise<EffectResult<unknown>>;
+}
+export interface LedgerEffects extends Common {
+  readonly ledger: AuditedPolicyOptions['ledger'];
+  readonly engine: AuditedPolicyOptions['engine'];
+  /**
+   * Carries out the plan under the ledger. It asks `witness` right before the write, and sends nothing unless that says true.
+   * `rejected` only if the provider certainly did not act, `not-sent` only if it was never asked. Anything else throws.
+   */
+  readonly carry: (session: RealSession, envelope: Envelope & { readonly input: { readonly planRef: string } }, action: JobRecord['action'], signal: AbortSignal, witness: () => Promise<boolean>) => Promise<'accepted' | 'rejected' | 'not-sent'>;
+  /** Reads the target of an unknown write. Null while nobody can tell. */
+  readonly settle: (session: RealSession, entry: Entry) => Promise<Outcome | null>;
+  /** Whether the target shows a write to which the provider said yes. */
+  readonly shown: (session: RealSession, entry: Entry, record: JobRecord) => Promise<boolean>;
 }
 
 const MAX_RUNS = 1_024;
 
-export function auditedEffects({ audit, sessions, reader, queue, effect }: AuditedEffects): EffectAdapter {
+export function auditedEffects({ audit, effect, ...common }: AuditedEffects): EffectAdapter {
   const audited = patientPolicy(audit), { ledger, engine, authority } = audit;
+  return ledgerEffects({
+    ...common, ledger, engine,
+    async carry(real, envelope, { tool, variant, target }, signal, witness) {
+      const { input } = envelope;
+      let withheld = false;
+      const r = await audited.run(real, { operation: `${tool}/${variant}`, target, planRef: input.planRef, requestId: String(input['requestId']) }, async (context) => {
+        if (!(await witness())) { withheld = true; throw new ProviderRefused(); }
+        return effect(context, envelope, signal);
+      });
+      if (withheld) return 'not-sent';
+      // Denied and unavailable come only from before the effect. After it, `run` answers ok, failed or unknown.
+      if (r.status === 'ok') return 'accepted';
+      if (r.status === 'failed') return 'rejected';
+      if (r.status === 'denied' || r.status === 'unavailable') return 'not-sent';
+      throw new Error('the outcome is not known');
+    },
+    settle: (session, e) => audited.reconcile(session, e.auditId),
+    async shown(session, e, record) { const ref = resolve(authority, session, record.resource); return ref !== null && await engine.stateOf(session, ref) === e.facts.afterDigest; },
+  });
+}
+
+export function ledgerEffects({ ledger, engine, sessions, reader, queue, carry, settle, shown }: LedgerEffects): EffectAdapter {
   /** The end of the ledger when this process began to use it. */
   const opened = ledger.head.seq;
   /** The plans that ran here. */
@@ -83,29 +121,20 @@ export function auditedEffects({ audit, sessions, reader, queue, effect }: Audit
   };
   return {
     async send(envelope, { action, jobRef, session, signal }) {
-      const real = sessions.real(session), { input } = envelope;
-      if (!real || typeof input['planRef'] !== 'string') return 'not-sent';
-      const plan = digestJson(input['planRef']);
+      const real = sessions.real(session), { planRef } = envelope.input;
+      if (!real || typeof planRef !== 'string') return 'not-sent';
+      const plan = digestJson(planRef);
       runs.set(plan, 'running');
       // The oldest that ended is forgotten, which only makes an answer less certain.
       if (runs.size > MAX_RUNS) for (const [k, v] of runs) if (v !== 'running') { runs.delete(k); break; }
-      const operation = nameOf(action);
-      let withheld = false;
-      const r = await audited.run(real, { operation, target: action.target, planRef: input['planRef'], requestId: String(input['requestId']) }, async (context) => {
+      const witness = async (): Promise<boolean> => {
         // Without this line nobody could tell later whether anything was sent, so without it nothing is.
-        try { await queue.sending(jobRef); } catch { withheld = true; throw new ProviderRefused(); }
+        try { await queue.sending(jobRef); } catch { return false; }
         // Writing both took time. The wait may be over, and the engine offers nothing to a session that ended or during a stop.
-        if (signal.aborted || !engine.discover(real).includes(operation)) { withheld = true; throw new ProviderRefused(); }
-        return effect(context, envelope, signal);
-      })
-        // This also happens long after the job manager stopped waiting.
-        .finally(() => { runs.set(plan, 'ended'); });
-      if (withheld) return 'not-sent';
-      // Denied and unavailable come only from before the effect. After it, `run` answers ok, failed or unknown.
-      if (r.status === 'ok') return 'accepted';
-      if (r.status === 'failed') return 'rejected';
-      if (r.status === 'denied' || r.status === 'unavailable') return 'not-sent';
-      throw new Error('the outcome is not known');
+        return !signal.aborted && engine.discover(real).includes(nameOf(action));
+      };
+      // The end can come long after the job manager stopped waiting.
+      try { return await carry(real, { ...envelope, input: { ...envelope.input, planRef } }, action, signal, witness); } finally { runs.set(plan, 'ended'); }
     },
     async readback(record) {
       if (record.planRef === null || ledger.halted) return 'unclear';
@@ -128,11 +157,10 @@ export function auditedEffects({ audit, sessions, reader, queue, effect }: Audit
       if (undone(e)) return nothing();
       if (e.status === 'reconciled') return 'applied';
       if (!session) return 'unclear';
-      if (e.status === 'unknown') { const outcome = await audited.reconcile(session, e.auditId); return outcome === 'applied' ? 'applied' : outcome === 'not-applied' ? nothing() : 'unclear'; }
+      if (e.status === 'unknown') { const outcome = await settle(session, e); return outcome === 'applied' ? 'applied' : outcome === 'not-applied' ? nothing() : 'unclear'; }
       if (e.status !== 'succeeded') return 'unclear';
       // The provider said yes. It counts once the target shows it.
-      const ref = resolve(authority, session, record.resource);
-      return ref !== null && await engine.stateOf(session, ref) === e.facts.afterDigest ? 'applied' : 'absent';
+      return await shown(session, e, record) ? 'applied' : 'absent';
     },
     started: (record) => (record.planRef === null ? null : reservedFor(digestJson(record.planRef))?.auditId ?? null),
   };

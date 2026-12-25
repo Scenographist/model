@@ -7,7 +7,7 @@ import type { Clock } from '../../../core/clock.ts';
 import { digestJson } from '../../../core/digest.ts';
 import { Refusal } from '../../../core/refusal.ts';
 import { assigned, type ChangeSender, type JournalPlanStore, type PlannedChanges, projectRef, type StateReader, subjectRef, targetOf } from '../../architecture/broker-release/host/index.ts';
-import type { Ledger as Journal } from '../../identity/audit/index.ts';
+import type { Ledger as Journal, Outcome } from '../../identity/audit/index.ts';
 import type { ActionRequest, PolicyEngine } from '../../identity/policy/index.ts';
 import type { ProfileAuthority, TrustedSession } from '../../identity/profile/index.ts';
 import {
@@ -34,6 +34,7 @@ export class HostedChanges {
   readonly #o: HostedOptions;
   readonly #executors: ReadonlyMap<Kind, Executor>;
   readonly #work = new AsyncLocalStorage<Work>();
+  readonly #witness = new AsyncLocalStorage<() => Promise<boolean>>();
   #parts: HostParts | null = null;
 
   constructor(options: HostedOptions) {
@@ -63,6 +64,8 @@ export class HostedChanges {
       const { session, plan } = work, e = this.#of(plan.target.kind), own = targetOf(this.#o.authority.profile(session), plan);
       // Policy opened the credential for this resource, so the plan has to mean the same one.
       if (own.kind !== resource.kind || own.alias !== resource.alias) return notSent;
+      // Another journal, such as the queue of the jobs, may want a line about the write before it leaves.
+      if (this.#witness.getStore() && !(await this.#witness.getStore()!())) return notSent;
       let gone = false;
       const write = { permission: plan.operation!.permission, lend: (async (group, go) => (await lease(group)).use((material) => { gone = true; return go(material); })) as Lend };
       try { return await e.transport.under({ read: this.#lend(session, plan, e), write }, () => e.adapter.dispatch(request)); } catch (error) {
@@ -108,16 +111,19 @@ export class HostedChanges {
   }
 
   /** The operator's desk for these changes. `audit` is what the host gave its `AuditedPolicy`. */
-  desk({ audit, jobs }: Omit<DeskOptions, 'read'>): ReconciliationDesk { return new ReconciliationDesk({ audit, read: (session, auditId) => this.#readAgain(session, auditId), ...(jobs ? { jobs } : {}) }); }
+  desk({ audit, jobs }: Omit<DeskOptions, 'read'>): ReconciliationDesk { return new ReconciliationDesk({ audit, read: (session, auditId) => this.settle(session, auditId), ...(jobs ? { jobs } : {}) }); }
 
-  // ---- Inside -------------------------------------------------------------
+  /** Asks `witness` right before each write that `work` makes. Unless it says true, nothing is sent. */
+  witnessed<T>(witness: () => Promise<boolean>, work: () => Promise<T>): Promise<T> { return this.#witness.run(witness, work); }
 
-  /** Only the plan says what the state of its target is, and which executor can read it. */
-  async #readAgain(session: TrustedSession, auditId: string): Promise<void> {
+  /** Reads the target of an unknown write once more. Null while nobody can tell. Only the plan says what the state of its target is, and which executor can read it. */
+  async settle(session: TrustedSession, auditId: string): Promise<Outcome | null> {
     const { changes, ledger } = this.#connected(), digest = ledger.entry(auditId)?.facts.planRefDigest ?? null, plan = digest === null ? null : this.#o.plans.byRefDigest(digest);
     if (!plan) throw new Refusal('PLAN_MISSING', 'the plan of this change is not in the store');
-    await this.#work.run({ session, plan }, () => changes.settle(session, plan.ref));
+    return this.#work.run({ session, plan }, () => changes.settle(session, plan.ref));
   }
+
+  // ---- Inside -------------------------------------------------------------
 
   #connected(): HostParts { if (!this.#parts) throw new Error('connect the host first'); return this.#parts; }
   #of(kind: Kind): Executor { const e = this.#executors.get(kind); if (!e) throw new Refusal('NO_EXECUTOR', 'nothing here changes or reads this kind of resource'); return e; }

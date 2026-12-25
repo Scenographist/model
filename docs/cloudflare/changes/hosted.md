@@ -53,6 +53,20 @@ An unknown outcome closes only when the target shows what happened.
 [reconciliation.md](reconciliation.md). It waits as long as the kind of resource
 needs, for a DNS record more than a day.
 
+## As jobs of the MCP server
+
+`changeJobs(...)` is the adapter that a `JobManager` (#100) needs for these changes.
+An agent calls the tool of the operation, such as `state.configure`, with a plan
+and its approval. The call returns a job at once. A worker of the host carries the
+change out later, through the executor and every check above.
+
+- `carry` names for each kind of target what carries the plan out, such as `applyState`. A kind that is missing is never sent.
+- The job runs only if the operation and the target that policy allowed are those of the plan.
+- The queue gets its line `sending` after the last check and right before the write. Without that line nothing is sent. A second write of the same job finds the line there, so it is not sent either.
+- What became of a change comes from the ledger, as in [reconciliation.md](reconciliation.md). A lost answer leaves the job `unknown`. After a restart the change is only looked up.
+- Give `knowsApproval(engine, sessions)` to `EnginePolicy.knows`, or the server refuses the handle of the approval.
+- A plan that needs evidence of a recovery is refused here, because the policy port of the server passes none on. Carry it out through the host itself.
+
 ## Decisions
 
 - **The last check runs after `started` is on record.** A process that dies during
