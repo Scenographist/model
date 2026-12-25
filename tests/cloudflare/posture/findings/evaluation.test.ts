@@ -1,9 +1,10 @@
 // The fourth evaluation on record: frozen before its first run, and run again here.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { sha256 } from '../../../../src/core/digest.ts';
 import { RULES } from '../../../../src/cloudflare/posture/findings/index.ts';
-import { file, measure, type Outcomes, outcomes } from './evaluation.ts';
+import { CASES_4, file, measure, type Outcomes, outcomes } from './evaluation.ts';
 
 interface Manifest { digests: Record<string, string>; rules: string[]; people: number; independentReviewer: null; what: string }
 const manifest = JSON.parse(file('manifest.json')) as Manifest, record = JSON.parse(file('record.json')) as { manifest: string; measured: object; asWritten: { notRun: Record<string, string> } };
@@ -14,6 +15,20 @@ test('the cases and labels are the frozen ones, and the record does not call the
   for (const [name, digest] of Object.entries(manifest.digests)) assert.equal(sha256(file(name === 'instructions' ? 'instructions.md' : `${name}.json`)), digest, name);
   assert.deepEqual([manifest.people, manifest.independentReviewer], [0, null]);
   assert.match(manifest.what, /not independent holdout evidence/);
+});
+
+test('the cases that repeat an earlier one are counted, and the score without them is known', () => {
+  const canon = (v: unknown): string => JSON.stringify(v, (_, x: unknown) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1))) : x));
+  type Row = { id: string; change: unknown };
+  const at = (p: string): Row[] => { const v = JSON.parse(readFileSync(new URL(p, import.meta.url), 'utf8')) as Row[] | { cases: Row[] }; return Array.isArray(v) ? v : v.cases; };
+  const set = '../../../../contracts/cloudflare/verification/scorecard/evaluations/posture-findings-';
+  const earlier = new Set([...at('corpus/cases.json'), ...at(`${set}2/cases.json`), ...at(`${set}3/cases.json`)].map((c) => canon(c.change))), found = (JSON.parse(file('found.json')) as { asWritten: Record<string, string[]> }).asWritten;
+  const repeated = CASES_4.filter((c) => earlier.has(canon(c.change))), fresh = [...new Map(CASES_4.filter((c) => !earlier.has(canon(c.change))).reverse().map((c) => [canon(c.change), c.id])).values()];
+  assert.deepEqual([CASES_4.length, repeated.length, fresh.length], [160, 27, 130]);
+  const of = (id: string) => labels[id]!.filter((l) => l[0] === 'deviation'), hit = (id: string) => of(id).filter((l) => (found[id] ?? []).some((f) => f.startsWith('deviation|') && f.split('|').slice(2).join('|') === l.slice(2).join('|')));
+  const count = (rows: string[][][], critical = false): number => rows.flat().filter((l) => !critical || l[1] === 'critical').length;
+  const [all, seen] = [fresh.map(of), fresh.map(hit)];
+  assert.deepEqual([count(seen), count(all), count(seen, true), count(all, true)], [95, 102, 40, 43]);
 });
 
 /** Rules with another version than the evaluated one. The record stays as it is, and only the other rules have to repeat it. */

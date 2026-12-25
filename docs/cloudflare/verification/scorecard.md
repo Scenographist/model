@@ -96,14 +96,18 @@ One model agent wrote 130 new cases with labels. A second one labelled the same 
 
 **A regression set that model agents wrote, not independent holdout evidence.** Two agents wrote 80 cases each, with labels. Two others labelled
 them again without the first labels. All saw only the rule text, the example project and 12 cases without labels. Cases and labels were
-committed (44f8eb3) before the first run. `manifest.json` has the conditions, and `instructions.md` has what the agents read.
+committed (44f8eb3) before the first run. Only the session itself says so: that commit and the results reached GitHub in one push. `manifest.json` has the conditions, and `instructions.md` has what the agents read.
 
 | Counted | Precision | Recall | Critical found | Clean cases flagged |
 |---|---|---|---|---|
 | The 156 cases with an answer | 97.2% (105 of 108) | 97.2% (105 of 108) | 44 of 44 | 0 of 54 |
 | All 160, a refusal counts as missed | | **93.75%** (105 of 112), needs 95% | **44 of 47**, needs all | |
+| The 130 that are new and different from each other, a refusal counts as missed | | **93.1%** (95 of 102), needs 95% | **40 of 43**, needs all | 0 of 43 |
 
 **This does not meet the gate of CF-P3.** The strict row misses two targets, and no person judged anything.
+
+**Not all cases are new.** 27 of the 160 make exactly the same change as a case of the author's corpus or of evaluation 2 or 3, and five pairs
+are the same inside the set. The agents had not seen those cases. The last row leaves the repeats out.
 
 | Also measured | Result |
 |---|---|

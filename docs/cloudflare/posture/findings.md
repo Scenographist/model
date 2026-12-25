@@ -203,7 +203,7 @@ says: all 30 critical cases found, recall **98.75%** (79 of 80), 1 wrong finding
 of 45 clean cases flagged. One rule has changed since: an address without a proxy is now
 high where only a mail record was approved without one (`dns-exposure` version 3).
 
-A fourth set tested the 11 rules at commit `c4d189a`, with 160 new cases by two model agents and second labels by two others.
+A fourth set tested the 11 rules at commit `c4d189a`, with 160 cases by two model agents and second labels by two others. 130 of them are new and differ from each other.
 Of the 156 cases with an answer, all 44 critical deviations were found, precision and recall are both **97.2%** (105 of 108),
 and none of 54 clean cases was flagged. The tool refused 4 cases because of an exception that is not valid. If these count as missed,
 recall is **93.75%** and 44 of 47 critical deviations were found, which is **below the target**. See
