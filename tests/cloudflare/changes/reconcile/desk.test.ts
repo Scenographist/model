@@ -4,10 +4,11 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { digestJson, sha256 } from '../../../../src/core/digest.ts';
 import { contracts } from '../../../../src/cloudflare/changes/reconcile/contracts.ts';
-import { DESK_REFUSALS, LOOK_LIMIT_MS, LOOK_VALID_MS, type OpenCase, type ReconciliationReceipt, ReconciliationDesk, soundReceipt } from '../../../../src/cloudflare/changes/reconcile/index.ts';
+import { DESK_REFUSALS, LOOK_VALID_MS, type OpenCase, type ReconciliationReceipt, ReconciliationDesk, soundReceipt } from '../../../../src/cloudflare/changes/reconcile/index.ts';
 import { auditOf, drill, LATE_MS } from '../../../../src/cloudflare/changes/reconcile/drill.ts';
 import { MemoryJournal, QUIET_MS, type Resolution } from '../../../../src/cloudflare/identity/audit/index.ts';
 import { SyntheticAudit } from '../../../../src/cloudflare/identity/audit/synthetic.ts';
+import { LOOK_LIMIT_MS } from '../../../../src/cloudflare/mcp/jobs/host.ts';
 import { flush, hostWorld, job, state } from '../../mcp/host/support.ts';
 
 const code = (c: string) => (e: unknown): boolean => (e as { code?: string }).code === c;
@@ -127,16 +128,18 @@ test('a statement waits for a look that is under way, and the look counts', asyn
   assert.deepEqual([seen.value.outcome, (said.reason as { code: string }).code], ['applied', 'CASE_NOT_OPEN']);
 });
 
-test('a look that this desk made counts from the time of the ledger, also if a clock was put back', async () => {
-  let real = 0;
-  const x = await lost(undefined, undefined, () => real);
-  // Sixteen minutes in truth, one by the clock.
-  x.a.p.t.clock.advance(MINUTE); real += LATE_MS;
-  const c = await x.desk.look(x.a.p.session(), x.id);
-  assert.ok(!isReceipt(c));
-  // Whoever has only the records cannot know that, and has to look again.
-  await assert.rejects(deskOf(x.a).resolve(x.a.resolution(x.id, cite(c, 'not-applied'))), code('EVIDENCE_EARLY'));
-  assert.equal((await x.desk.resolve(x.a.resolution(x.id, cite(c, 'not-applied')))).outcome, 'not-applied');
+test('a look of this process counts from the time of the ledger, also if a clock was put back', async () => {
+  for (const restarted of [false, true]) {
+    let real = 0;
+    const x = await lost(undefined, undefined, () => real);
+    // Sixteen minutes in truth, one by the clock.
+    x.a.p.t.clock.advance(MINUTE); real += LATE_MS;
+    const c = await x.desk.look(x.a.p.session(), x.id);
+    assert.ok(!isReceipt(c));
+    // Whoever has only the records cannot know that, and has to look again.
+    const a = restarted ? await SyntheticAudit.open({ after: x.a }) : x.a, said = deskOf(a).resolve(a.resolution(x.id, cite(c, 'not-applied')));
+    if (restarted) await assert.rejects(said, code('EVIDENCE_EARLY')); else assert.equal((await said).outcome, 'not-applied');
+  }
 });
 
 test('two desks on one ledger wait for each other', async () => {
@@ -157,6 +160,49 @@ test('a look that never ends does not keep a person from settling the case', asy
   const c = await hanging;
   assert.ok(!isReceipt(c));
   assert.deepEqual([c.looks, (await said).outcome], [1, 'applied']);
+});
+
+test('what a look saw before it was given up counts from when it began, also when it is written later', async () => {
+  const { a, id, show, before } = await lost();
+  let go = (): void => {}, held = true;
+  const slow = async (): Promise<void> => {
+    const observedDigest = a.p.state.get('api')!;
+    if (held) await new Promise<void>((done) => { go = done; });
+    await a.ledger.reconcile(id, { outcome: null, observedDigest, actor: 'agent:slow' });
+  };
+  const desk = new ReconciliationDesk({ audit: auditOf(a), read: slow });
+  show(before);
+  a.p.t.clock.advance(QUIET_MS - 2 * MINUTE);
+  const gone = desk.look(a.p.session(), id);
+  for (let i = 0; i < 5; i++) await flush();
+  a.p.t.clock.advance(LOOK_LIMIT_MS);
+  await gone;
+  // The change lands after all, and only then the old read writes what it saw.
+  show(a.ledger.entry(id)!.facts.afterDigest!);
+  a.p.t.clock.advance(5 * MINUTE);
+  held = false; go();
+  for (let i = 0; i < 5; i++) await flush();
+  const c = desk.board().cases[0]!;
+  assert.deepEqual([c.looks, c.lastLook!.seen, c.outcomes], [2, 'before', []]);
+  await assert.rejects(desk.resolve(a.resolution(id, cite(c, 'not-applied'))), code('EVIDENCE_EARLY'));
+  // A new look sees it.
+  const next = await desk.look(a.p.session(), id);
+  assert.ok(!isReceipt(next));
+  assert.deepEqual([next.lastLook!.seen, next.outcomes], ['after', ['applied']]);
+});
+
+test('while a look that was given up may still write, no line counts as newer than it', async () => {
+  const { a, id, show, before } = await lost(), desk = deskOf(a), stuck = new ReconciliationDesk({ audit: auditOf(a), read: () => new Promise(() => {}) });
+  show(before);
+  a.p.t.clock.advance(QUIET_MS - 2 * MINUTE);
+  const gone = stuck.look(a.p.session(), id);
+  for (let i = 0; i < 5; i++) await flush();
+  a.p.t.clock.advance(LOOK_LIMIT_MS);
+  await gone;
+  a.p.t.clock.advance(5 * MINUTE); show(sha256('something of somebody else'));
+  const c = await desk.look(a.p.session(), id);
+  assert.ok(!isReceipt(c));
+  await assert.rejects(desk.resolve(a.resolution(id, cite(c, 'not-applied'))), code('EVIDENCE_EARLY'));
 });
 
 test('where nobody knows how long a change can take, the board asks for a person and not for another look', async () => {
