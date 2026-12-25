@@ -66,9 +66,9 @@ export function createStateMap({ session, worker, history, schema }: StateMapOpt
     const unanswered = failureOf(custom.coverage);
     if (unanswered && !managed.items.length) return { data: {}, observedAt: [], warnings: codesOf(...both), failure: failureOf(managed.coverage) ?? unanswered };
     const zones = new Map([...session.graph(s.scope).nodes.values()].filter((n) => n.kind === 'zone').map((n) => [n.alias, session.refOf(n.key)]));
-    const domains = custom.items.map(({ enabled, zoneId }): JsonObject => {
+    const domains = custom.items.map(({ host, enabled, zoneId }): JsonObject => {
       const zone = s.scope.zones.find((z) => z.zoneId === zoneId && z.account === s.on.account);
-      return { enabled: enabled === null ? 'unknown' : enabled ? 'yes' : 'no', zoneState: zoneId === null ? 'unknown' : zone ? 'assigned' : 'not-assigned', ...(zone ? { zoneRef: zones.get(zone.alias)! } : {}) };
+      return { domainRef: session.refOf(JSON.stringify(['held', s.key, host])), enabled: enabled === null ? 'unknown' : enabled ? 'yes' : 'no', zoneState: zoneId === null ? 'unknown' : zone ? 'assigned' : 'not-assigned', ...(zone ? { zoneRef: zones.get(zone.alias)! } : {}) };
     });
     const [url] = managed.items;
     return {

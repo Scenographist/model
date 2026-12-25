@@ -95,10 +95,10 @@ export const PUBLIC_ACCESS = operation({
   ...shared, ...composed([DEVELOPMENT_URL, BUCKET_DOMAINS]), variant: 'publicAccess', description: 'Say whether anybody can read one bucket on its r2.dev address or on custom domains. Shows no address, and calls none.',
   data: object({
     target: REF, developmentUrl: oneOf('on', 'off', 'unknown'), domainsKnown: bool,
-    domains: list(object({ enabled: oneOf('yes', 'no', 'unknown'), zoneState: oneOf('assigned', 'not-assigned', 'unknown'), zoneRef: REF }, ['zoneRef']), 100),
+    domains: list(object({ domainRef: REF, enabled: oneOf('yes', 'no', 'unknown'), zoneState: oneOf('assigned', 'not-assigned', 'unknown'), zoneRef: REF }, ['zoneRef']), 100),
   }),
   projection: { collection: null, fields: [], supplied: ['target', 'developmentUrl', 'domainsKnown', 'domains'] }, scope: { boundary: 'account', targets: ['r2'] }, paging: null,
-  examples: pair(request('r2', { view: 'publicAccess' }), { target: request('r2')['target'] as string, developmentUrl: 'off', domainsKnown: true, domains: [{ enabled: 'yes', zoneState: 'assigned', zoneRef: request('zone')['target'] as string }] }),
+  examples: pair(request('r2', { view: 'publicAccess' }), { target: request('r2')['target'] as string, developmentUrl: 'off', domainsKnown: true, domains: [{ domainRef: request('bucket-domain')['target'] as string, enabled: 'yes', zoneState: 'assigned', zoneRef: request('zone')['target'] as string }] }),
 });
 
 interface View { readonly view: string; readonly description: string; readonly kind: ResourceKind; readonly item: Schema; readonly stableId: string; readonly beside?: Readonly<Record<string, Schema>>; readonly example: JsonObject }

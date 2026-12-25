@@ -367,7 +367,7 @@ test('an expiry that makes no sense drops one key, and not the view', async () =
   assert.deepEqual([r.status, r.warnings, data<Listing>(r).items.map((i) => i['expiresAt'])], ['partial', ['malformed-item'], ['2026-01-01T00:00:00.000Z']]);
 });
 
-interface PublicData { target: string; developmentUrl: string; domainsKnown: boolean; domains: { enabled: string; zoneState: string; zoneRef?: string }[] }
+interface PublicData { target: string; developmentUrl: string; domainsKnown: boolean; domains: { domainRef?: string; enabled: string; zoneState: string; zoneRef?: string }[] }
 const READ_BUCKETS = { ...SCOPE, zones: [{ alias: 'site', zoneId: ZONE, account: 'main', grants: ['Zone Read'] }], accounts: [{ ...SCOPE.accounts[0]!, grants: [...SCOPE.accounts[0]!.grants, 'Workers R2 Storage Read'] }] };
 test('publicAccess: both ways to a public bucket, without the addresses', async () => {
   const domain = (n: number, more: object) => ({ domain: `${n}-${CANARY}`, zoneName: CANARY, minTLS: '1.0', ...more });
@@ -376,14 +376,17 @@ test('publicAccess: both ways to a public bucket, without the addresses', async 
     'state.read-bucket-domains/default': { domains: [domain(1, { enabled: true, zoneId: ZONE }), domain(2, { enabled: true, zoneId: hex(0xbad) }), domain(3, { enabled: false, zoneId: ZONE }), domain(4, {})] },
   }, {}, READ_BUCKETS);
   const r = await s.ask('publicAccess', 'assets');
-  assert.deepEqual([r.status, r.data], ['ok', {
+  /** Each domain has a reference of its own, which is checked here and then left out. */
+  const plain = (data: unknown): PublicData => { const d = data as PublicData; assert.equal(new Set(d.domains.map((x) => x.domainRef)).size, d.domains.length); return { ...d, domains: d.domains.map(({ domainRef, ...x }) => { assert.match(domainRef!, /^ref_[0-9a-f]{40}$/); return x; }) }; };
+  assert.deepEqual((r.data as unknown as PublicData).domains, ((await s.ask('publicAccess', 'assets')).data as unknown as PublicData).domains, 'the same domain keeps its reference');
+  assert.deepEqual([r.status, plain(r.data)], ['ok', {
     target: s.ref('assets'), developmentUrl: 'on', domainsKnown: true,
     domains: [{ enabled: 'yes', zoneState: 'assigned', zoneRef: s.ref('site') }, { enabled: 'yes', zoneState: 'not-assigned' }, { enabled: 'no', zoneState: 'assigned', zoneRef: s.ref('site') }, { enabled: 'unknown', zoneState: 'unknown' }],
   }]);
   // The docs say that a domain's zone is in the bucket's own account. One that is assigned under another account contradicts that.
   const second = { ...READ_BUCKETS, accounts: [...READ_BUCKETS.accounts, { alias: 'second', accountId: hex(0xacc2), grants: [] }], zones: [{ ...READ_BUCKETS.zones[0]!, account: 'second' }] };
   const apart = await setup({ 'state.read-bucket-domains/default': { domains: [domain(1, { enabled: true, zoneId: ZONE })] } }, {}, second).ask('publicAccess', 'assets');
-  assert.deepEqual((apart.data as unknown as PublicData).domains, [{ enabled: 'yes', zoneState: 'not-assigned' }]);
+  assert.deepEqual(plain(apart.data).domains, [{ enabled: 'yes', zoneState: 'not-assigned' }]);
   const twice = await setup({ 'state.read-bucket-domains/default': { domains: [domain(1, { enabled: true }), domain(1, { enabled: false })] } }, {}, READ_BUCKETS).ask('publicAccess', 'assets');
   assert.deepEqual([(twice.data as unknown as PublicData).domainsKnown, twice.warnings], [false, ['conflicting-item']], 'two answers for one domain are no answer');
 });
