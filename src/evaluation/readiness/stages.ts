@@ -7,6 +7,7 @@
  */
 import { digest } from '../contracts/check.ts';
 import type { Gate, Level, Readiness } from './gates.ts';
+import { currentReadiness } from './state.ts';
 
 export const STAGES_SCHEMA = 'sceno.model.stage-assessment/v1';
 export const PHASES = ['CF-P1', 'CF-P2', 'CF-P3', 'CF-P4', 'CF-P5'] as const;
@@ -96,9 +97,12 @@ export interface StageAssessment {
 /** Missing evidence means not qualified, and a stage waits for the one before it. */
 export function assessStages(readiness: Readiness, phases: PhaseDecisions = {}): StageAssessment {
   let open = true;
+  // A gate that the input leaves out is missing evidence. The full list comes from the assessment itself.
+  const known = currentReadiness().gates;
   const stages = STAGES.map((s): StageResult => {
     const items = [
       ...readiness.gates.filter((g) => s.levels.includes(g.level)).map((g) => ({ id: g.id, state: g.state, needs: g.needs })),
+      ...known.filter((k) => s.levels.includes(k.level) && !readiness.gates.some((g) => g.id === k.id && g.level === k.level)).map((k) => ({ id: k.id, state: 'blocked' as const, needs: 'The assessment says nothing about this gate.' })),
       ...s.phases.map((p) => {
         const d = phases[p];
         return { id: p, state: d === 'eligible' ? 'met' as const : d === 'failed' ? 'failed' as const : 'blocked' as const, needs: d === 'eligible' ? '' : `An eligible scorecard for ${p} from real evidence, with its review.` };

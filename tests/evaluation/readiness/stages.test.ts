@@ -33,6 +33,14 @@ test('one missing gate or phase stops its stage and all later ones', () => {
   assert.equal(assessStages(ideal, eligible).qualified, false);
 });
 
+test('a gate the input leaves out counts as missing', () => {
+  for (const g of ideal.gates) {
+    const a = assessStages({ ...ideal, gates: ideal.gates.filter((x) => x.id !== g.id) }, eligible), s = a.stages.find((x) => STAGES[x.id - 1]!.levels.includes(g.level))!;
+    assert.equal(s.state, 'not-qualified', g.id);
+    assert.deepEqual([s.missing.map((m) => m.id), s.counts.total], [[g.id], assessStages(now).stages[s.id - 1]!.counts.total]);
+  }
+});
+
 test('a level that is not ready cannot be covered by its gates', () => {
   assert.deepEqual(states({ ...ideal, levels: ideal.levels.map((l) => (l.level === 'L0' ? { ...l, state: 'not-ready' } : l)) }, eligible), Array(5).fill(false));
 });
