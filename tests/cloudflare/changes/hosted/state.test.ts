@@ -234,3 +234,21 @@ test('a change that the provider took and that does not show needs a person, and
   const c = await h.desk.look(h.session(), r.entryRef!) as OpenCase;
   assert.deepEqual([c.state, c.accepted, c.lastLook!.seen, c.next, c.outcomes], ['unknown', true, 'before', 'person', ['not-applied']]);
 });
+
+test('a look of the host that hangs is given up, and the next one is not kept waiting', async () => {
+  const { w, h, refs, over, plan, queue } = await open(), s = h.session(), ctx = over(h, s), p = await plan(h, s, 'configure', refs.jobs, queue(30)), grant = await h.approve(s, p);
+  w.lab.faults.push({ fault: 'late', delayMs: 5 * MINUTE });
+  const r = await applyState(p, grant, { requestId: REQUEST }, ctx);
+  assert.equal(r.status, 'unknown');
+  await h.wait(6 * MINUTE);
+  const t = h.session(), { engine } = h.p, real = engine.stateOf;
+  engine.stateOf = () => new Promise(() => {});
+  let ended = false;
+  const looks = [h.hosted.for(t).host.look(r.entryRef!, p), h.hosted.for(t).host.look(r.entryRef!, p)].map((x) => x.finally(() => { ended = true; }));
+  for (let i = 0; i < 20; i++) await new Promise((done) => setImmediate(done));
+  assert.equal(ended, false);
+  engine.stateOf = real;
+  await h.wait(MINUTE);
+  assert.deepEqual((await Promise.all(looks)).map((x) => x.status), ['unknown', 'ok']);
+  assert.equal(w.lab.writes, 1);
+});

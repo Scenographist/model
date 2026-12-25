@@ -10,7 +10,7 @@ import { assigned, type ChangeSender, type JournalPlanStore, type PlannedChanges
 import type { Ledger as Journal } from '../../identity/audit/index.ts';
 import type { ActionRequest, PolicyEngine } from '../../identity/policy/index.ts';
 import type { ProfileAuthority, TrustedSession } from '../../identity/profile/index.ts';
-import { inTurn } from '../../mcp/jobs/host.ts';
+import { lookInTurn } from '../../mcp/jobs/host.ts';
 import {
   type ApprovalSource, type ChangePlan, type EffectHost, type EffectRequest, type EffectResult, type Entry, type Guard, type Kind, OPEN_STATES, type Provider, type Observer, planProblems,
 } from '../planner/index.ts';
@@ -199,7 +199,8 @@ export class HostedChanges {
     // One that is still running belongs to the call that runs it. The ledger closes it when the process starts again.
     if (!OPEN_STATES.includes(entry.state) || this.#connected().ledger.entry(entryRef)?.status !== 'unknown') return answer(statusOf(entry), entry.code);
     try {
-      await inTurn(this.#connected().ledger, entryRef, () => this.#work.run({ session, plan }, () => this.#connected().changes.settle(session, plan.ref)));
+      // One that hangs is given up, and then the case stays as it was.
+      await lookInTurn(this.#connected().ledger, this.#o.clock, entryRef, () => this.#work.run({ session, plan }, () => this.#connected().changes.settle(session, plan.ref)));
       entry = await view.get(entryRef);
     } catch { return answer('unknown', 'UNREADABLE'); }
     return entry ? answer(statusOf(entry), entry.code) : answer('unknown', 'AUDIT_UNAVAILABLE');
