@@ -143,7 +143,8 @@ export class AuditedPolicy {
       }
       return result('ok', null, done.value);
     } catch (e) {
-      const certain = e instanceof ProviderRefused || e instanceof NotSent, why = e instanceof ProviderRefused ? 'PROVIDER_REFUSED' : e instanceof NotSent ? e.code : e instanceof AcceptedUnseen ? 'ACCEPTED_UNSEEN' : 'NO_ANSWER';
+      const { accepted } = ledger.entry(auditId)!;
+      const certain = !accepted && (e instanceof ProviderRefused || e instanceof NotSent), why = accepted ? 'ACCEPTED_UNSEEN' : e instanceof ProviderRefused ? 'PROVIDER_REFUSED' : e instanceof NotSent ? e.code : e instanceof AcceptedUnseen ? 'ACCEPTED_UNSEEN' : 'NO_ANSWER';
       const providerRequestId = e instanceof ProviderRefused || e instanceof AcceptedUnseen ? e.providerRequestId : null;
       try { await ledger.finalize(auditId, { status: certain ? 'failed' : 'unknown', reason: why, providerRequestId }); } catch (x) {
         if (!(x instanceof Refusal)) throw x;

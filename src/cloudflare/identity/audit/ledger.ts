@@ -22,6 +22,8 @@ export interface Entry {
   readonly predecessor: string | null;
   readonly retryCount: number;
   readonly startedAt: string | null;
+  /** The provider said that it took the write. Waiting never disproves that, also not after a restart. */
+  readonly accepted: boolean;
   /** When its answer was known to be lost. Null as long as it is not. */
   readonly unknownAt: string | null;
   /** Digest of the record that says so. */
@@ -75,10 +77,12 @@ const NEXT: Readonly<Record<EntryStatus | 'new', readonly AuditEvent[]>> = {
   decided: ['succeeded', 'failed'],
   // Only a started write can have reached the provider.
   reserved: ['started', 'failed'],
-  started: ['succeeded', 'failed', 'unknown'],
+  // 'accepted' leaves it started. After that it cannot have failed.
+  started: ['accepted', 'succeeded', 'failed', 'unknown'],
   unknown: ['readback', 'reconciled'],
   succeeded: [], failed: [], reconciled: [],
 };
+const may = (e: Entry | undefined, event: AuditEvent): boolean => NEXT[e?.status ?? 'new'].includes(event) && !(e?.accepted && (event === 'accepted' || event === 'failed'));
 /**
  * A write without an answer may still land this long after the answer was lost, whatever a readback or a person
  * says meanwhile: the same state can come from somebody else. A late write would undo a newer one.
@@ -229,6 +233,9 @@ export class Ledger implements ReservationStore {
     });
   }
 
+  /** The provider took a started write. Record it before looking at the target, because the process may end while it looks. */
+  accept(auditId: string): Promise<void> { return this.#exclusive(() => this.#follow(auditId, 'accepted', {})); }
+
   /** Closes a reserved write that never started. A started one may have been sent, so this refuses it. */
   abandon(auditId: string, why: string): Promise<void> {
     return this.#exclusive(async () => {
@@ -309,7 +316,7 @@ export class Ledger implements ReservationStore {
 
   async #follow(auditId: string, event: AuditEvent, change: { readonly reason?: string | null; readonly outcome?: Outcome | null; readonly facts?: DecisionInput['facts'] }): Promise<void> {
     const e = this.#entries.get(auditId);
-    if (!e || !NEXT[e.status].includes(event)) throw refuse('ILLEGAL_TRANSITION');
+    if (!e || !may(e, event)) throw refuse('ILLEGAL_TRANSITION');
     const now = this.#now();
     const added = Object.fromEntries(Object.entries(change.facts ?? {}).filter(([, v]) => v !== undefined));
     const { facts, redacted } = this.#facts({ ...e.facts, observedDigest: null, ...added });
@@ -351,7 +358,7 @@ export class Ledger implements ReservationStore {
     const { digest, ...body } = r;
     if (r.seq !== this.#seq || r.previous !== this.#last || digest !== recordDigest(body)) throw refuse('JOURNAL_DAMAGED');
     if (r.project !== this.#o.project || r.environment !== this.#o.environment) throw refuse('JOURNAL_FOREIGN');
-    if (!NEXT[this.#entries.get(r.auditId)?.status ?? 'new'].includes(r.event)) throw refuse('JOURNAL_DAMAGED');
+    if (!may(this.#entries.get(r.auditId), r.event)) throw refuse('JOURNAL_DAMAGED');
     this.#apply(r);
   }
 
@@ -360,8 +367,8 @@ export class Ledger implements ReservationStore {
     this.#latest = Math.max(this.#latest, Date.parse(r.timestamps.recordedAt));
     const before = this.#entries.get(r.auditId);
     const facts = Object.fromEntries(Object.keys(allowlisted(r).facts).map((k) => [k, Reflect.get(r, k)])) as unknown as Facts;
-    const status: EntryStatus = r.event === 'readback' ? 'unknown' : r.event === 'recovered' ? 'decided' : r.event;
-    const entry: Entry = deepFreeze({ auditId: r.auditId, status, key: r.key, outcome: r.outcome, facts, decision: r.decision, predecessor: r.predecessor, retryCount: r.retryCount, startedAt: r.timestamps.startedAt, unknownAt: r.event === 'unknown' ? r.timestamps.recordedAt : before?.unknownAt ?? null, unknownDigest: r.event === 'unknown' ? r.digest : before?.unknownDigest ?? null, resultDigest: r.resultDigest, lossReason: r.event === 'unknown' ? r.reason : before?.lossReason ?? null });
+    const status: EntryStatus = r.event === 'readback' ? 'unknown' : r.event === 'recovered' ? 'decided' : r.event === 'accepted' ? 'started' : r.event;
+    const entry: Entry = deepFreeze({ auditId: r.auditId, status, key: r.key, outcome: r.outcome, facts, decision: r.decision, predecessor: r.predecessor, retryCount: r.retryCount, startedAt: r.timestamps.startedAt, accepted: r.event === 'accepted' || before?.accepted === true, unknownAt: r.event === 'unknown' ? r.timestamps.recordedAt : before?.unknownAt ?? null, unknownDigest: r.event === 'unknown' ? r.digest : before?.unknownDigest ?? null, resultDigest: r.resultDigest, lossReason: r.event === 'unknown' ? r.reason : before?.lossReason ?? null });
     this.#entries.set(r.auditId, entry);
     if (r.key !== null) this.#keys.set(r.key, r.auditId);
     for (const used of [r.nonceDigest, r.planRefDigest]) if (used !== null) this.#used.add(used);
@@ -377,9 +384,9 @@ export class Ledger implements ReservationStore {
       await this.#append({ auditId: this.#newId(), event: 'recovered', predecessor: null, key: null, decision: null, reason: 'TORN_TAIL', outcome: null, facts, retryCount: 0, startedAt: null, finishedAt: null, redacted });
     }
     for (const id of [...this.#open]) {
-      const { status } = this.#entries.get(id)!;
+      const { status, accepted } = this.#entries.get(id)!;
       if (status === 'reserved') await this.#follow(id, 'failed', { reason: 'NOT_SENT' });
-      if (status === 'started') await this.#follow(id, 'unknown', { reason: 'RESTART' });
+      if (status === 'started') await this.#follow(id, 'unknown', { reason: accepted ? 'ACCEPTED_UNSEEN' : 'RESTART' });
     }
   }
 }

@@ -8,6 +8,7 @@ import { JournalPlanStore, resourceRef } from '../../../../src/cloudflare/archit
 import { type ChangePlan, seal, stateDigest } from '../../../../src/cloudflare/changes/planner/index.ts';
 import { AuditedPolicy, FileJournal, Ledger, MemoryJournal } from '../../../../src/cloudflare/identity/audit/index.ts';
 import type { TrustedSession } from '../../../../src/cloudflare/identity/profile/index.ts';
+import { grantOf } from '../../../../src/cloudflare/architecture/broker-release/host/planned.ts';
 import { deployment, Host, REQUEST } from './planned-support.ts';
 
 const code = (want: string) => (e: unknown): boolean => { assert.equal((e as { code?: string }).code, want); return true; };
@@ -21,7 +22,7 @@ test('an approved plan runs once, on the one record of the real ledger', async (
   assert.deepEqual([done.status, done.code], ['ok', null]);
   assert.equal(h.now(), plan.afterDigest);
   assert.equal(done.receipt!.entryRef, done.auditId);
-  assert.deepEqual(h.events(), ['decided', 'reserved', 'started', 'succeeded']);
+  assert.deepEqual(h.events(), ['decided', 'reserved', 'started', 'accepted', 'succeeded']);
   // Only the write itself had a credential that can write.
   assert.deepEqual([...new Set(h.leases.filter((l) => l.startsWith('read')))], ['read api read']);
   assert.deepEqual(h.leases.filter((l) => l.startsWith('write')), ['write api production']);
@@ -43,6 +44,7 @@ test('of many concurrent attempts one is sent', async () => {
 
 test('an approval holds for one plan: any other field makes another plan, which nobody has approved', async () => {
   const later = (p: ChangePlan): string => new Date(Date.parse(p.expiry) + 60_000).toISOString();
+  const held: string[] = [];
   const changes: Record<string, (p: ChangePlan, h: Host) => Partial<ChangePlan>> = {
     'the account': () => ({ scopeRef: 'ref_another-account0000' }),
     'the environment': (p) => ({ target: { ...p.target, environment: 'preview' } }),
@@ -65,12 +67,22 @@ test('an approval holds for one plan: any other field makes another plan, which 
     await assert.rejects(h.plans.put({ ...plan, ...changed }), code('PLAN_INVALID'), name);
     const next = variant(plan, changed);
     assert.notEqual(next.ref, plan.ref, name);
-    await h.plans.put(next).catch(code('PLAN_INVALID'));
+    const stored = await h.plans.put(next).then(() => true, code('PLAN_INVALID'));
     const out = await h.changes.apply(s, { planRef: next.ref, requestId: REQUEST });
     assert.equal(out.status, 'denied', `${name}: ${out.code}`);
+    // The store takes only a plan that makes sense in itself, so most of these never got that far. Here a broken store hands them out anyway:
+    // under their own reference, and under the one that was approved.
+    if (stored) held.push(name);
+    const { read } = h.plans;
+    for (const [ref, given] of [[next.ref, next], [plan.ref, next], [plan.ref, { ...plan, ...changed }]] as const) {
+      h.plans.read = (r) => (r === ref ? given : read.call(h.plans, r));
+      const bad = await h.changes.apply(s, { planRef: ref, requestId: other(5) });
+      assert.notEqual(bad.status, 'ok', `${name}: ${bad.code}`);
+    }
     assert.equal(h.sends, 0, name);
     assert.equal(h.leases.filter((l) => l.startsWith('write')).length, 0, name);
   }
+  assert.ok(held.length >= 4, held.join());
 });
 
 test('a plan of another project is no plan here, and its approval is not known here', async () => {
@@ -260,4 +272,98 @@ test('after a failed write the plan store takes nothing more', async () => {
   store.append = async () => { throw new Error('disk full'); };
   await assert.rejects(h.plan('three'), code('JOURNAL_UNAVAILABLE'));
   await assert.rejects(h.plan('four'), code('JOURNAL_UNAVAILABLE'));
+});
+
+test('the grant is read from what was signed: another plan, another target or an old epoch gives none', async () => {
+  const h = await Host.open(), { s, plan } = await h.ready(), { authority } = h.p.t;
+  const decision = h.p.engine.authorize(s, { operation: plan.operation!.id, target: authority.resolve(s, { kind: 'worker-deployment', alias: 'api' }).ref, planRef: plan.ref, requestId: REQUEST } as never, plan.beforeDigest);
+  assert.ok(decision.outcome === 'approved');
+  const signed = h.p.engine.approval(decision.approvalRef)!;
+  assert.equal(grantOf(signed, plan, authority)!.planRef, plan.ref);
+  assert.equal(grantOf(null, plan, authority), null);
+  assert.equal(grantOf(signed, null, authority), null);
+  assert.equal(grantOf(signed, variant(plan, { desiredRef: 'ref_want-another00000' }), authority), null);
+  assert.equal(grantOf(signed, { ...plan, target: { ...plan.target, ref: resourceRef(h.p.t.profile, 'worker-deployment', 'other') } }, authority), null);
+  assert.equal(grantOf(signed, plan, { isCurrentEpoch: () => false } as never), null);
+});
+
+test('what an accepted write leaves is never called "not applied", also when the process ends right after the yes', async () => {
+  // The answer came and the target still shows the old state, for as long as anybody waits.
+  const h = await Host.open(), { plan, apply } = await h.ready();
+  h.world.cloud.dispatch = async () => ({ kind: 'accepted', receiptRef: 'ref_receipt-0000000001' });
+  assert.equal((await apply()).code, 'ACCEPTED_UNSEEN');
+  h.world.clock.advance(40 * 60_000); h.p.t.observeAll(); await h.p.t.healthy();
+  assert.equal(await h.changes.settle(h.p.session(), plan.ref), null);
+  assert.deepEqual(h.changes.unsettled(), [plan.ref]);
+
+  // The process ends while it looks at the target.
+  const a = await Host.open(), one = await a.ready();
+  a.world.cloud.dispatch = h.world.cloud.dispatch;
+  const looking = new Promise<void>((there) => { const { accept } = a.ledger; a.ledger.accept = async (id) => { await accept.call(a.ledger, id); there(); return new Promise(() => { /* ends here */ }); }; });
+  void one.apply();
+  await looking;
+  assert.equal(a.events().at(-1), 'accepted');
+  a.world.clock.advance(60 * 60_000);
+  const b = await Host.open({ after: a });
+  assert.equal(b.events().at(-1), 'unknown:ACCEPTED_UNSEEN');
+  b.world.clock.advance(60 * 60_000); b.p.t.observeAll(); await b.p.t.healthy();
+  assert.equal(await b.changes.settle(b.p.session(), one.plan.ref), null);
+  // It shows up after all.
+  b.put(deployment('two'));
+  assert.equal(await b.changes.settle(b.p.session(), one.plan.ref), 'applied');
+});
+
+test('an unknown write can be settled by its record too, and a value that nobody can see by a person only', async () => {
+  for (const hidden of [false, true]) {
+    const h = await Host.open(), { s, plan, apply } = await h.ready();
+    h.world.cloud.faults.push({ fault: 'lost-request' });
+    const { auditId } = await apply();
+    h.world.clock.advance(20 * 60_000); h.p.t.observeAll(); await h.p.t.healthy();
+    if (hidden) h.plans.byRefDigest = () => ({ ...plan, target: { ...plan.target, kind: 'worker.secret' } });
+    const before = h.leases.length;
+    assert.equal(await h.audited.reconcile(s, auditId!), hidden ? null : 'not-applied');
+    assert.equal(h.leases.length > before, !hidden);
+  }
+});
+
+test('a plan that needs the last check of its own flow does not run without it', async () => {
+  const h = await Host.open({ guarded: true }), { s, plan, apply } = await h.ready();
+  const none = await apply();
+  assert.deepEqual([none.status, none.code, h.sends], ['denied', 'GUARD_MISSING', 0]);
+  assert.deepEqual(h.events(), ['decided:GUARD_MISSING']);
+  let asked = 0;
+  const done = await h.changes.apply(s, { planRef: plan.ref, requestId: other(3), guard: async () => { asked++; return null; } });
+  assert.deepEqual([done.status, asked, h.sends], ['ok', 1, 1]);
+
+  const stops: Record<string, () => Promise<string | null>> = { DEPENDENTS_EXIST: async () => 'DEPENDENTS_EXIST', UNREADABLE: async () => { throw new Error('no reading'); } };
+  for (const [want, guard] of Object.entries(stops)) {
+    const n = await Host.open({ guarded: true }), r = await n.ready();
+    const out = await n.changes.apply(r.s, { planRef: r.plan.ref, requestId: REQUEST, guard });
+    assert.deepEqual([out.status, out.code, n.sends], ['failed', want, 0]);
+    assert.equal(n.events().at(-1), `failed:${want}`);
+  }
+});
+
+test('after everything has been checked again and before the write, the end of a session, a rejection or a stop still counts', async () => {
+  const events: Record<string, (h: Host, s: TrustedSession) => void> = {
+    'the session is revoked': (h, s) => { h.p.t.authority.revokeSession(s); },
+    'the approver is revoked': (h) => { h.p.t.authority.revokeSubject('person:owner'); },
+    'the emergency stop': (h) => { h.p.stop = true; },
+  };
+  for (const [name, happen] of Object.entries(events)) {
+    // The grant is the last thing that the planner asks for. It has read it in full, and then this happens.
+    const run = async (at: number): Promise<{ asked: number; sends: number; events: string[]; code: string | null }> => {
+      const h = await Host.open(), { s, apply } = await h.ready(), { engine } = h.p, approval = engine.approval.bind(engine), { dispatch } = h.world.cloud;
+      let n = 0, asked = 0;
+      h.world.cloud.dispatch = async (q) => { asked = n; return dispatch.call(h.world.cloud, q); };
+      engine.approval = (ref) => { const a = approval(ref); if (++n === at) queueMicrotask(() => happen(h, s)); return a; };
+      const out = await apply();
+      return { asked, sends: h.sends, events: h.events(), code: out.code };
+    };
+    // The last question is the one right before the write.
+    const { asked } = await run(-1), last = await run(asked - 1);
+    assert.equal(last.sends, 0, name);
+    // It is known that nothing was sent, so nobody has to settle it. A refused credential alone would leave that open.
+    assert.equal(last.events.at(-1), 'failed:NOT_SENT', `${name}: ${last.events.join()}`);
+  }
 });
