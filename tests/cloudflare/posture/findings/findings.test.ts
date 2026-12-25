@@ -658,4 +658,27 @@ test('public addresses: what was not read beside a finding lowers its confidence
   assert.deepEqual(await of({ '/provider/bucketDomains': [{ enabled: true, zone: '@here' }, { zone: '@here' }] }), [['custom-domains', 'deviation', 'partial', 'medium']]);
   assert.deepEqual(await of({ ...allowed, [domain]: { enabled: true } }), [['custom-domains', 'missing-evidence', 'none', 'none', 'zone-not-known']]);
   assert.deepEqual(await of({ ...allowed, [domain]: { enabled: false } }), []);
+  // Found by a review: approved domains hid that this one, in a zone that is not ours, may be on.
+  assert.deepEqual(await of({ ...allowed, [domain]: { zone: '@elsewhere' } }), [['custom-domains', 'missing-evidence', 'none', 'none', 'setting-not-readable']]);
+  assert.deepEqual(await of({ ...allowed, [domain]: { zone: '@here' } }), [], 'on or off, this one is approved');
+  assert.deepEqual(await of({ ...allowed, [domain]: { enabled: false, zone: '@elsewhere' } }), []);
+});
+
+test('an exception for one public domain does not cover another that takes its place', async () => {
+  const s = setup(worldOf({ '/provider/bucketDomains': [{ enabled: true, zone: '@here' }] }));
+  const [f] = dataOf(await s.assess()).findings;
+  const accepted = { id: 'press-kit', rule: 'storage-exposure', version: 2, targetRef: '@assets', subject: 'custom-domains', conditions: [...f!.conditions], reason: 'press-kit', requestedBy: 'person:asks', approvedBy: 'person:decides', approvedAt: '2025-12-20T00:00:00.000Z', expiresAt: '2026-02-20T00:00:00.000Z' };
+  // The host of a domain in this test is its place in the list. The first one is off now, and a second one is on.
+  const say = async (domains: { enabled: boolean; zone: string }[]) => dataOf(await setup(worldOf({ '/provider/bucketDomains': domains, '/exceptions': [accepted] })).assess()).findings.map((x) => [x.classification, x.exception?.state]);
+  assert.deepEqual(await say([{ enabled: true, zone: '@here' }]), [['accepted', 'active']]);
+  assert.deepEqual(await say([{ enabled: false, zone: '@here' }, { enabled: true, zone: '@here' }]), [['deviation', 'does-not-cover']]);
+});
+
+test('something public that the baseline does not name is said, although no rule judges it', async () => {
+  const of = async (change: Case['change']) => { const r = await setup(worldOf(change)).assess(); return r.warnings.filter((x) => x.startsWith('public-')); };
+  assert.deepEqual(await of({ '/provider/developmentUrl/enabled': true, '/baseline/buckets': [] }), ['public-bucket-not-in-baseline']);
+  assert.deepEqual(await of({ '/provider/bucketDomains': [{ enabled: true, zone: '@here' }], '/baseline/buckets': '(removed)' }), ['public-bucket-not-in-baseline']);
+  for (const key of ['enabled', 'previews_enabled']) assert.deepEqual(await of({ [`/provider/subdomain/${key}`]: true, '/baseline/workers': [] }), ['public-worker-not-in-baseline']);
+  assert.deepEqual(await of({ '/baseline/buckets': [], '/baseline/workers': [] }), []);
+  assert.deepEqual(await of({ '/provider/developmentUrl/enabled': true, '/baseline/buckets/0/developmentUrl': true }), []);
 });

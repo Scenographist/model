@@ -60,7 +60,13 @@ version 2, and the other five version 3.
 
 The last two check only the Workers and buckets that the baseline lists under `workers` and
 `buckets`. Both lists are optional, so a baseline from before these rules is still valid. The
-`summary` then shows that nothing passed for them.
+`summary` then shows that nothing passed for them. If a captured Worker or bucket is public and the
+baseline does not name it, the answer has the warning `public-worker-not-in-baseline` or
+`public-bucket-not-in-baseline`. That is no finding, since nobody has said what is right for it.
+
+Version 2 of `storage-exposure` no longer passes a domain in a zone that is not assigned when the
+provider does not say whether it is on. It also gives each set of public domains a condition of its own,
+`domains-…`, so an exception for one domain does not cover the next.
 
 Every finding also has a `source`, which is the reading that it comes from, and `observedAt`, the
 time of that reading. Without a reading there is no time. `limitations` says what the finding

@@ -183,7 +183,7 @@
   "requestId": "00000000-0000-4000-8000-0000000000aa",
   "status": "partial",
   "data": {
-   "assessmentRef": "ref_07de8f0ff5054f382d9becbbd63108f89ec87f5a",
+   "assessmentRef": "ref_3505e62fd69612bd2b49e495f09dfdeeb2eefaa0",
    "snapshotRef": "ref_4cc0220137b05598ffc0f286d0d55f57c987ca3b",
    "baselineRef": "ref_3071832405e841b5d07d61d5cccbb43a3ccf3337",
    "summary": [
@@ -278,9 +278,9 @@
      "accepted": 0
     },
     {
-     "ruleRef": "ref_rule-storage-exposure-v1",
+     "ruleRef": "ref_rule-storage-exposure-v2",
      "ruleId": "storage-exposure",
-     "ruleVersion": 1,
+     "ruleVersion": 2,
      "passed": 2,
      "deviations": 0,
      "missing": 0,
