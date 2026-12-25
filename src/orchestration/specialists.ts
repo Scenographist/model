@@ -47,7 +47,7 @@ export const SPECIALISTS: readonly Specialist[] = deepFreeze([
   {
     id: 'graphics-rendering', functions: ['viewport', 'offline-rendering'], responsibilities: ['camera, materials and light in the picture', 'offline images'],
     areas: ['client/src/components/lens/', 'client/src/components/studio/', 'shared/native/', 'native/render/', 'shared/materials.ts', 'shared/lens/film/'],
-    terms: list('render renderer rendering antialiasing exposure tonemap roughness reflection caustic path-tracing denoise lens focal bloom'), words: list('material texture shadow camera tone colour color light lamp frustum still noise sample picture image shiny glossy sheen speckle dark bright gamma viewport'),
+    terms: list('render renderer rendering antialiasing exposure tonemap roughness reflection caustic path-tracing denoise lens focal bloom'), words: list('material texture shadow camera tone colour color light lamp frustum still noise sample picture image shiny glossy sheen dark bright gamma viewport'),
     context: ['the scene as sent to the renderer', 'colour space', 'a reference picture if one exists'], needs: NEEDS, outputs: ['cited answer', 'candidate patch and regression test'], validators: ['src/multimodal/'],
     escalate: { when: 'the question is about taste', pattern: /\b((make|made|making)\b.{0,40}\blook (better|nicer|good)|beautiful|prett(y|ier)|more tasteful|which (one )?looks (better|nicer|best))\b/i },
     failureModes: ['judges a picture without a reference', 'mixes display and linear colour', 'takes a preview for the final image'],

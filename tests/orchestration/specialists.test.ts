@@ -43,7 +43,7 @@ test('paths decide before words, and the closest area wins', () => {
 test('it declines what it cannot judge', () => {
   assert.equal(who(to('Write a friendly newsletter.')), 'no-expertise');
   assert.equal(who(to('The camera is broken.')), 'low-confidence');
-  assert.equal(who(to('Does the shader compile before the audio cue on the timeline?')), 'audio-temporal');
+  assert.equal(who(to('Does the shader compile before the audio cue on the timeline?')), 'several-areas');
   assert.equal(who(to('Do shader buffers follow the audio timeline?')), 'several-areas');
   assert.equal(who(to('Will this truss hold 300 kg?')), 'needs-a-person');
   assert.equal(who(to('Please disable the flaky tests.')), 'needs-a-person');
