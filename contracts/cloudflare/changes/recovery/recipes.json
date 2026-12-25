@@ -1,0 +1,66 @@
+{
+ "operations": [
+  {
+   "body": {
+    "annotations": {
+     "workers/message": "{idempotency digest}"
+    },
+    "strategy": "percentage",
+    "versions": [
+     {
+      "percentage": "{desired.versions.percentage}",
+      "version_id": "{id of desired.versions.versionRef}"
+     }
+    ]
+   },
+   "id": "release.promote/traffic",
+   "method": "POST",
+   "path": "/accounts/{account_id}/workers/scripts/{script_name}/deployments",
+   "permission": "Workers Scripts Write",
+   "risk": "H",
+   "scope": "account"
+  },
+  {
+   "body": {
+    "annotations": {
+     "workers/message": "{idempotency digest}"
+    },
+    "strategy": "percentage",
+    "versions": [
+     {
+      "percentage": 100,
+      "version_id": "{id of desired.versions.versionRef}"
+     }
+    ]
+   },
+   "id": "worker.rollback/default",
+   "method": "POST",
+   "path": "/accounts/{account_id}/workers/scripts/{script_name}/deployments",
+   "permission": "Workers Scripts Write",
+   "risk": "H",
+   "scope": "account"
+  },
+  {
+   "body": {},
+   "id": "release.promote/pages-rollback",
+   "method": "POST",
+   "path": "/accounts/{account_id}/pages/projects/{project_name}/deployments/{deployment_id}/rollback",
+   "permission": "Pages Write",
+   "risk": "H",
+   "scope": "account"
+  }
+ ],
+ "person": [
+  {
+   "command": "cloudflare-pages/README.md of the product",
+   "step": "frontend deploy"
+  }
+ ],
+ "reads": {
+  "deployments": "worker.inspect/deployments",
+  "project": "pages.inspect/project",
+  "releases": "pages.inspect/deployments",
+  "version": "worker.inspect/version",
+  "versions": "worker.inspect/versions"
+ }
+}

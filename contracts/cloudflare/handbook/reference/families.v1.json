@@ -1,0 +1,71 @@
+{
+  "schema": "sceno.model.cloudflare.tool-families/v1",
+  "source": "https://github.com/Scenographist/model/issues/62",
+  "families": [
+    { "name": "discovery", "title": "Discovery", "tools": [
+      { "tool": "identity.inspect", "issue": 75, "purpose": "Show the project profile, the health of its credentials and what they may do." },
+      { "tool": "inventory.list", "issue": 85, "purpose": "List what this project may see." },
+      { "tool": "inventory.get", "issue": 85, "purpose": "Show one resource and its relations." },
+      { "tool": "inventory.search", "issue": 85, "purpose": "Find resources by exact fields." },
+      { "tool": "capability.inspect", "issue": 88, "purpose": "Say which optional services are in use." }
+    ] },
+    { "name": "workers", "title": "Workers and Pages", "tools": [
+      { "tool": "worker.inspect", "issue": 86, "purpose": "Show versions, bindings, routes and builds." },
+      { "tool": "worker.build", "issue": 96, "purpose": "Build an approved plan in an isolated project." },
+      { "tool": "worker.deploy", "issue": 96, "purpose": "Deploy an approved version to development." },
+      { "tool": "worker.rollback", "issue": 99, "purpose": "Return to an earlier compatible version." },
+      { "tool": "release.promote", "issue": 99, "purpose": "Promote a paired release with human approval." }
+    ] },
+    { "name": "storage", "title": "Storage and queues", "tools": [
+      { "tool": "state.inspect", "issue": 87, "purpose": "Show schemas, metadata and consumers, never the data." },
+      { "tool": "state.create", "issue": 97, "purpose": "Create a store from an approved plan." },
+      { "tool": "state.configure", "issue": 97, "purpose": "Change the settings of a store from an approved plan." }
+    ] },
+    { "name": "security", "title": "Security", "tools": [
+      { "tool": "controls.inspect", "issue": 90, "purpose": "Collect DNS, TLS, WAF and Access settings." },
+      { "tool": "posture.assess", "issue": 95, "purpose": "Compare a snapshot with a baseline." },
+      { "tool": "posture.compare", "issue": 95, "purpose": "Say what changed between two snapshots." },
+      { "tool": "edge.configure", "issue": 98, "purpose": "Change edge settings with human approval." }
+    ] },
+    { "name": "monitoring", "title": "Monitoring and cost", "tools": [
+      { "tool": "metrics.query", "issue": 91, "purpose": "Read bounded aggregates." },
+      { "tool": "logs.query", "issue": 92, "purpose": "Read redacted log events. Its grant can also write, so it stays disabled." },
+      { "tool": "health.inspect", "issue": 92, "purpose": "Relate signals to a release." },
+      { "tool": "usage.inspect", "issue": 93, "purpose": "Show usage and estimated cost." },
+      { "tool": "incident.investigate", "issue": 107, "purpose": "Build a timeline with evidence for and against." },
+      { "tool": "shadow.decide", "issue": 108, "purpose": "Suggest a response to an incident without acting on it." }
+    ] },
+    { "name": "change", "title": "Changes and jobs", "tools": [
+      { "tool": "change.plan", "issue": 89, "purpose": "Turn an intent into a plan, without any call." },
+      { "tool": "change.validate", "issue": 89, "purpose": "Check that a plan still holds." },
+      { "tool": "job.get", "issue": 100, "purpose": "Show the state of a job." },
+      { "tool": "job.cancel", "issue": 100, "purpose": "Cancel a job that was not sent." },
+      { "tool": "remediation.plan", "issue": 107, "purpose": "Propose a repair for a person to review." }
+    ] }
+  ],
+  "aliases": [
+    { "words": "list zones", "operation": "inventory.list/zone" },
+    { "words": "list Workers", "operation": "inventory.list/worker" },
+    { "words": "Worker details", "operation": "worker.inspect" },
+    { "words": "database schema", "operation": "state.inspect" },
+    { "words": "bucket and namespace metadata", "operation": "state.inspect" },
+    { "words": "DNS records", "operation": "controls.inspect" },
+    { "words": "firewall rules", "operation": "controls.inspect" },
+    { "words": "error rate", "operation": "metrics.query" },
+    { "words": "tail logs", "operation": "logs.query" },
+    { "words": "dry run", "operation": "change.plan" },
+    { "words": "publish", "operation": "release.promote" }
+  ],
+  "unsupported": [
+    { "action": "Call any API path, or run code against the API", "instead": "Add one reviewed operation to a fragment." },
+    { "action": "Send SQL, GraphQL, a shell command or a Wrangler flag", "instead": "Use an operation with a reviewed template." },
+    { "action": "Read rows, KV values, object contents, queue messages or Durable Object state", "instead": "state.inspect shows schemas and metadata." },
+    { "action": "Show, copy or return a secret or a token", "instead": "The credential broker holds them. Nothing returns them." },
+    { "action": "Name an account, a zone or a URL in a request", "instead": "Use a reference that the broker issued." },
+    { "action": "Approve a plan or raise a risk limit", "instead": "A person approves, outside the tools." },
+    { "action": "Repeat a write whose outcome is unknown", "instead": "Look at the job, and let reconciliation decide." },
+    { "action": "List what exists outside this project", "instead": "Each project has its own installation." },
+    { "action": "Buy a plan, a domain or more quota", "instead": "The account owner does that in the dashboard." },
+    { "action": "Reach a real account from this repository", "instead": "Nothing here can. Everything runs on made-up data." }
+  ]
+}
