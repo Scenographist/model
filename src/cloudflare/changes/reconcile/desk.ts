@@ -16,14 +16,12 @@ import { type AuditedPolicy, type AuditedPolicyOptions, type AuditRecord, type E
 import { OBSERVE_MS } from '../../identity/policy/index.ts';
 import type { SignedDocument, TrustedSession } from '../../identity/profile/index.ts';
 import type { OpenRecord } from '../../mcp/jobs/contract.ts';
-import { inTurn, landingMs, patientPolicy } from '../../mcp/jobs/host.ts';
+import { inTurn, landingMs, lookAge, lookInTurn, patientPolicy } from '../../mcp/jobs/host.ts';
 import type { JobJournal } from '../../mcp/jobs/journal.ts';
 import type { JobManager } from '../../mcp/jobs/manager.ts';
 
 /** How old a look may be when a person relies on it. */
 export const LOOK_VALID_MS = 15 * 60_000;
-/** After this a look that has not ended is given up. */
-export const LOOK_LIMIT_MS = 2 * OBSERVE_MS;
 /** What a look saw, compared with the plan. `same` is a plan whose change is not visible. */
 export const SEEN = ['before', 'after', 'other', 'same', 'unreadable'] as const;
 export type Seen = (typeof SEEN)[number];
@@ -125,8 +123,6 @@ export class ReconciliationDesk {
   readonly #o: Pick<DeskOptions, 'jobs'> & Pick<AuditedPolicyOptions, 'ledger' | 'authority' | 'operators'> & { readonly clock: Clock; readonly audited: AuditedPolicy; readonly read: NonNullable<DeskOptions['read']> };
   /** How long after the loss the change may still land. */
   readonly #wait: (e: Entry) => number;
-  /** How old the loss was when a look of this desk began, by its record. In the time of the ledger, which no clock setting changes. */
-  readonly #began = new Map<string, number>();
   constructor({ audit, read, jobs }: DeskOptions) {
     this.#wait = landingMs(audit);
     const audited = patientPolicy(audit), { ledger, authority, operators, clock } = audit;
@@ -143,16 +139,13 @@ export class ReconciliationDesk {
   }
 
   /** Reads the target once more. Returns the receipt if that settles it, otherwise the case as it is now. */
-  look(session: TrustedSession, auditId: string): Promise<ReconciliationReceipt | OpenCase> {
-    return inTurn(this.#o.ledger, auditId, async () => {
-      const { ledger } = this.#o;
-      if (ledger.entry(auditId)?.status !== 'unknown') return this.#settledOr(auditId);
-      const age = ledger.sinceLoss(auditId), before = this.#looks(auditId).length;
-      await this.#inTime(this.#o.read(session, auditId));
-      for (const r of this.#looks(auditId).slice(before)) this.#began.set(refOf(r), age);
+  async look(session: TrustedSession, auditId: string): Promise<ReconciliationReceipt | OpenCase> {
+    const { ledger, clock, read } = this.#o;
+    if (ledger.entry(auditId)?.status === 'unknown') {
+      await lookInTurn(ledger, clock, auditId, async () => { if (ledger.entry(auditId)?.status === 'unknown') await read(session, auditId); });
       await this.#wake(auditId);
-      return this.#settledOr(auditId);
-    });
+    }
+    return this.#settledOr(auditId);
   }
 
   /**
@@ -195,11 +188,6 @@ export class ReconciliationDesk {
     return { ...body, digest: digestJson(body) };
   }
 
-  /** The policy engine ends its reads by itself. One that the host made may hang, and must not keep a person from settling the case. */
-  #inTime(read: Promise<unknown>): Promise<unknown> {
-    let stop = (): void => {};
-    return Promise.race([read, new Promise<void>((late) => { stop = this.#o.clock.after(LOOK_LIMIT_MS, late); })]).finally(() => stop());
-  }
   #settledOr(auditId: string): ReconciliationReceipt | OpenCase {
     const e = this.#o.ledger.entry(auditId);
     if (e?.status === 'unknown') return this.#case(e, this.#o.jobs?.queue.open() ?? []);
@@ -227,11 +215,11 @@ export class ReconciliationDesk {
   #requester(e: Entry): string { return this.#o.ledger.records.find((r) => r.auditId === e.auditId)!.actor; }
   /**
    * How old the loss was at this look, and how old the look is now. The ledger counts the time since the loss
-   * itself. Only for a look of another process or of a job the times in the records are needed too, and then
+   * itself. Only for a look of another process the times in the records are needed too, and then
    * the reading counts that says less: a clock may have been set in between.
    */
   #age(e: Entry, look: AuditRecord): { readonly atLook: number; readonly now: number } {
-    const loss = this.#o.ledger.sinceLoss(e.auditId), at = Date.parse(look.timestamps.recordedAt), atLook = this.#began.get(refOf(look)) ?? Math.min(loss, at - Date.parse(e.unknownAt!));
+    const loss = this.#o.ledger.sinceLoss(e.auditId), at = Date.parse(look.timestamps.recordedAt), atLook = lookAge(this.#o.ledger, e.auditId, look.digest) ?? Math.min(loss, at - Date.parse(e.unknownAt!));
     return { atLook, now: Math.max(loss - atLook, this.#o.clock.now() - at) };
   }
   /** Whether this look is late enough that the change can no longer land after it. What it saw can be older than its record by as long as a read may take. */
