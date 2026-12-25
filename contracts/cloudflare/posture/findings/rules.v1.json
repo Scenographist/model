@@ -18,9 +18,9 @@
   "verify": "Run controls.inspect with the view tls again, capture, assess with the same baseline, and compare."
  },
  {
-  "ruleRef": "ref_rule-dns-exposure-v2",
+  "ruleRef": "ref_rule-dns-exposure-v3",
   "id": "dns-exposure",
-  "version": 2,
+  "version": 3,
   "title": "Every assigned record is approved, and proxied where it should be",
   "impact": "A name leads past the proxy or to a place that nobody approved, so the zone rules do not apply to it.",
   "step": "Find out who made the record. Then plan the approved state, or have the baseline reviewed.",

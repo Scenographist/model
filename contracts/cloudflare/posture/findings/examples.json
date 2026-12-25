@@ -160,7 +160,7 @@
     "approvedBy": "person:decides",
     "approvedAt": "2025-12-30T00:00:00.000Z",
     "expiresAt": "2026-01-10T00:00:00.000Z",
-    "ruleRef": "ref_rule-dns-exposure-v2"
+    "ruleRef": "ref_rule-dns-exposure-v3"
    }
   ]
  },
@@ -169,7 +169,7 @@
   "requestId": "00000000-0000-4000-8000-0000000000aa",
   "status": "partial",
   "data": {
-   "assessmentRef": "ref_23c7c8790e1d7943767b767abc22c2e1ea59b9e3",
+   "assessmentRef": "ref_5666ab7074baa0b7421e9ec1f40e48923f259206",
    "snapshotRef": "ref_bae17a0ddd9db985be672e107686d03fd63b8115",
    "baselineRef": "ref_3071832405e841b5d07d61d5cccbb43a3ccf3337",
    "summary": [
@@ -192,9 +192,9 @@
      "accepted": 0
     },
     {
-     "ruleRef": "ref_rule-dns-exposure-v2",
+     "ruleRef": "ref_rule-dns-exposure-v3",
      "ruleId": "dns-exposure",
-     "ruleVersion": 2,
+     "ruleVersion": 3,
      "passed": 3,
      "deviations": 0,
      "missing": 0,
@@ -316,10 +316,10 @@
      "expiry": "2026-01-01T01:00:00.000Z"
     },
     {
-     "ref": "ref_b68eb8f7f656dd03b1e8d7125f8a371a532603be",
+     "ref": "ref_802d69ef330318245ded612cc765c3eaf4da9344",
      "ruleId": "dns-exposure",
-     "ruleVersion": 2,
-     "ruleRef": "ref_rule-dns-exposure-v2",
+     "ruleVersion": 3,
+     "ruleRef": "ref_rule-dns-exposure-v3",
      "targetRef": "ref_17e4f0b7a0e689ca52b8ec7fad60a56b2c71e9da",
      "classification": "accepted",
      "severity": "high",

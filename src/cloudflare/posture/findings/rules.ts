@@ -100,7 +100,9 @@ const dnsExposure: Rule['judge'] = (p, b) => {
     if (c.state === 'unknown') checks.push(unknown('dns-exposure', c.target, why(c), seen));
     else if (c.state === 'absent') checks.push(want ? deviation('dns-exposure', c.target, 'medium', ['record-absent'], seen) : pass('dns-exposure', c.target, seen));
     else {
-      const exposed = ADDRESSES.has(type!) && proxied === false && want?.proxied !== false;
+      // To go without a proxy was approved for the approved types only. Mail cannot use one, and an address can.
+      const direct = want?.proxied === false && want.recordTypes.includes(type!);
+      const exposed = ADDRESSES.has(type!) && proxied === false && !direct;
       const found = [...(want ? [] : ['record-not-approved']), ...(want?.recordTypes.includes(type!) ? [] : [`record-type-${word(type)}`]), ...(exposed ? ['not-proxied'] : [])];
       checks.push(found.length ? deviation('dns-exposure', c.target, exposed ? 'high' : want || ADDRESSES.has(type!) ? 'medium' : 'low', found, seen) : pass('dns-exposure', c.target, seen));
     }
@@ -332,7 +334,7 @@ export const RULES: readonly Rule[] = Object.freeze([
     step: 'Plan the approved lowest version. First check which clients still use an older one.', plan: () => ZONE_SETTING, verify: inspect('tls'), judge: tlsMinimum,
   },
   {
-    id: 'dns-exposure', version: 2, title: 'Every assigned record is approved, and proxied where it should be', impact: 'A name leads past the proxy or to a place that nobody approved, so the zone rules do not apply to it.',
+    id: 'dns-exposure', version: 3, title: 'Every assigned record is approved, and proxied where it should be', impact: 'A name leads past the proxy or to a place that nobody approved, so the zone rules do not apply to it.',
     step: 'Find out who made the record. Then plan the approved state, or have the baseline reviewed.', plan: (seen) => (seen.includes('record-not-approved') ? null : { action: seen.includes('record-absent') ? 'create' : 'update', kind: 'dns.record', onTarget: true }), verify: inspect('dns'), judge: dnsExposure,
   },
   {

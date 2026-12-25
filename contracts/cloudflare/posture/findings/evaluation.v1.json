@@ -4,7 +4,7 @@
   "rules": [
    "ref_rule-tls-mode-v1",
    "ref_rule-tls-minimum-v1",
-   "ref_rule-dns-exposure-v2",
+   "ref_rule-dns-exposure-v3",
    "ref_rule-waf-phase-v3",
    "ref_rule-access-coverage-v3",
    "ref_rule-api-inventory-v2",

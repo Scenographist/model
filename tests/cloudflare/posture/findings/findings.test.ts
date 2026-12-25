@@ -474,7 +474,9 @@ for (const [name, change, want] of [
   ['Service Auth for everyone, and a deny whose place is not known', admin(everyone('non_identity', 1), everyone('deny', null)), ['access-coverage admin open-without-login high']],
   ['a binding that leads where it should', { '/worker/bindings/0/target': 'ref_one-assigned-resource' }, []],
   // Values that an exception has to name.
-  ['a record of another type', { '/provider/dns/mail/type': 'CNAME' }, ['dns-exposure mail record-type-cname high']],
+  ['a record of another type', { '/provider/dns/mail/type': 'CNAME' }, ['dns-exposure mail not-proxied record-type-cname high']],
+  ['a mail record that became an address with a proxy', { '/provider/dns/mail': { type: 'A', proxied: true } }, ['dns-exposure mail record-type-a high']],
+  ['an address that may go without a proxy', { '/baseline/dns/1/proxied': false, '/provider/dns/api/proxied': false }, []],
   ['a record that nobody approved', { '/provider/dns/old': { type: 'TXT', proxied: false } }, ['dns-exposure old record-not-approved record-type-txt high']],
   ['an operation that nobody approved', { '/provider/api/legacy': { method: 'DELETE' } }, ['api-inventory legacy operation-not-approved verb-delete high']],
   ['an operation with another method', { '/provider/api/create-project/method': 'PUT' }, ['api-inventory create-project verb-put high']],
@@ -557,6 +559,13 @@ test('a phase that passes says that a part of the firewall was not read', () => 
 
 const TOKEN = [{ service_token: { token_id: 'x' } }], GEO = [{ geo: { country_code: 'XX' } }], PLACE = everyone('bypass', 1, { include: IP });
 const drifted = (target: string): Case['change'] => ({ '/worker/bindings/0/state': 'drifted', '/worker/bindings/0/target': target });
+test('an address without a proxy is high, also where another type was approved without one', async () => {
+  for (const [type, severity] of [['A', 'high'], ['TXT', 'medium']] as const) {
+    const s = setup(worldOf({ '/provider/dns/mail/type': type }));
+    assert.deepEqual(linesOf(dataOf(await s.assess()), s.names), [`deviation|${severity}|dns-exposure|mail`]);
+  }
+});
+
 /** Accept what was found first. What becomes of that when the value changes? */
 for (const [name, accepted, later, rule, want, verdict] of [
   ['a grant on one zone, and later on the whole account', { '/grants/verified/-': ['read', 'DNS Write', 'site'] }, { '/grants/verified/-': ['read', 'DNS Write', 'main'] }, 'grant-excess', ['deviation|critical|grant-excess|main|read DNS Write'], 'regressed'],

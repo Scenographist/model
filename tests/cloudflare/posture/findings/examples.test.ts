@@ -14,7 +14,7 @@ const schema = (id: string, title: string, body: object): object => ({ $schema: 
 /** These come from the code, so they cannot drift. Set UPDATE_EXAMPLES=1 to rewrite them. */
 async function files(): Promise<Record<string, unknown>> {
   const s = setup(worldOf({ '/provider/ssl/value': 'flexible', '/provider/dns/www/proxied': false, '/provider/minTls': 'DENIED' }));
-  const [baseline, exceptions] = [s.baseline(), s.exceptions([{ id: 'www-move', rule: 'dns-exposure', version: 2, targetRef: '@www', subject: null, conditions: ['not-proxied'], reason: 'migration', requestedBy: 'person:asks', approvedBy: 'person:decides', approvedAt: '2025-12-30T00:00:00.000Z', expiresAt: '2026-01-10T00:00:00.000Z' }])];
+  const [baseline, exceptions] = [s.baseline(), s.exceptions([{ id: 'www-move', rule: 'dns-exposure', version: 3, targetRef: '@www', subject: null, conditions: ['not-proxied'], reason: 'migration', requestedBy: 'person:asks', approvedBy: 'person:decides', approvedAt: '2025-12-30T00:00:00.000Z', expiresAt: '2026-01-10T00:00:00.000Z' }])];
   const assess = async () => s.ask('posture.assess', { snapshotRef: s.posture.capture(await s.readings()), baselineRef: s.store(baseline), exceptionsRef: s.store(exceptions) });
   const before = await assess();
   s.w.ports.clock.advance(300_000);

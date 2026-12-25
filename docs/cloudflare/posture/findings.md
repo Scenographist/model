@@ -39,14 +39,14 @@ documents, so a caller can name one but cannot send one.
 
 ## Rules
 
-`tls-mode` and `tls-minimum` are version 1, `dns-exposure`, `api-inventory` and
-`grant-excess` version 2, and the other four version 3.
+`tls-mode` and `tls-minimum` are version 1, `api-inventory` and `grant-excess`
+version 2, and the other five version 3.
 
 | Rule | Finds | Severity |
 | --- | --- | --- |
 | `tls-mode` | A mode that is not approved | Critical for `off` and `flexible`, otherwise high |
 | `tls-minimum` | A lowest TLS version below the approved one | High |
-| `dns-exposure` | An assigned record that is missing, not approved, of another type, or not proxied | High if an address is not proxied, otherwise medium. Low for other records nobody approved |
+| `dns-exposure` | An assigned record that is missing, not approved, of another type, or not proxied | High if an address is not proxied and that was not approved for its type, otherwise medium. Low for other records nobody approved |
 | `waf-phase` | An expected phase with no ruleset, no active rule, or a rule that skips it for every request. A managed ruleset that overrides switch off, or set to log only, is not active | High |
 | `access-coverage` | A missing application, one that is only a bookmark, a policy that lets everyone in, a bypass, or Service Auth that asks for no token or certificate | Critical, or high if limited to a place or another kind |
 | `api-inventory` | An operation that is missing, not approved, or has another HTTP method | Medium, or low if not approved |
@@ -175,8 +175,17 @@ are on the branch `cf/scorecard`. 117 ran. All 32 critical cases were found, rec
 agent named resources, times and binding states that do not exist here, because
 this document did not list them. It does now. That set is used up as well.
 
-**The target of #62 is not met.** It asks for all critical cases and 95% recall
-against independent labels. **The current rules have no independent score.**
+A third set tested the rules at commit `0a2a54b`. One model agent wrote and labelled 130
+new cases, and a second labelled them again without seeing the first labels. They
+agree on all of them. The
+[record](https://github.com/Scenographist/model/tree/cf/scorecard/contracts/cloudflare/verification/scorecard/evaluations/posture-findings-3)
+says: all 30 critical cases found, recall **98.75%** (79 of 80), 1 wrong finding, and none
+of 45 clean cases flagged. One rule has changed since: an address without a proxy is now
+high where only a mail record was approved without one (`dns-exposure` version 3).
+
+**The numbers of #62 were reached once, in the third set, and the target stays open.** It
+needs people as judges. Both judges were model agents of one kind, and all evidence is
+synthetic.
 
 - `author` is not independent. One author wrote the rules, the cases and these
   labels, before the first run. That shows only that the code does what its
@@ -213,7 +222,7 @@ the open ones.
 Versions 2 and 3 came from reviews of the code. One change of version 3, about skips
 for some requests, also answers a difference in the new cases. They also changed the
 corpus: a skip rule in a case now says what it skips, as the provider requires, two
-exceptions name version 2, and eight labels of the author follow the new rules.
+exceptions name the current version, and eight labels of the author follow the new rules.
 
 ### Label the cases independently
 
