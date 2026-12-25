@@ -4,6 +4,7 @@
 import { digestJson } from '../../../core/digest.ts';
 import { Refusal } from '../../../core/refusal.ts';
 import type { Entry as Kept, Ledger as Journal } from '../../identity/audit/index.ts';
+import { ANSWERED_CODES, CHANGE_CODES } from './codes.ts';
 import {
   type ChangePlan, type Decision, type Entry, type EntryState, type Environment, idempotencyOf, type Ledger, type PlanStore, type Reservation,
 } from '../planner/index.ts';
@@ -41,12 +42,16 @@ export class DurableLedger implements Ledger {
   readonly #o: DurableLedgerOptions;
   readonly #journals: readonly Journal[];
   readonly #refs: ReadonlyMap<string, string>;
+  /** Grants that a call is using just now, with its plan. Two journals cannot see each other's. */
+  readonly #inUse = new Map<string, string>();
 
   constructor(options: DurableLedgerOptions) {
     const { journals, home, actors } = options;
     const given = Object.entries(journals).filter((x): x is [string, Journal] => x[1] !== undefined);
     if (!journals[home]) throw new TypeError('the home environment needs a journal');
     if (given.some(([environment, j]) => j.environment !== environment) || new Set(given.map(([, j]) => j.project)).size !== 1) throw new TypeError('the journals are not those of one project');
+    // Without the codes an accepted write would look like a lost one, and later like one that never came.
+    if (given.some(([, j]) => ![...CHANGE_CODES].every((c) => j.knows(c)) || ![...ANSWERED_CODES].every((c) => j.answers(c)))) throw new TypeError('every journal has to be opened with LEDGER_CODES');
     // Two actors with one name would be one actor in every check that keeps them apart.
     if ([...actors.values()].some((n) => !NAME.test(n) || n.length > 80) || new Set(actors.values()).size !== actors.size) throw new TypeError('every actor needs a name of its own');
     this.#o = { ...options, actors: new Map(actors) };
@@ -68,6 +73,12 @@ export class DurableLedger implements Ledger {
   }
 
   async reserve(e: Omit<Entry, 'ref' | 'state' | 'code' | 'startedAt' | 'receiptDigest'>): Promise<Reservation> {
+    // A journal knows only its own grants, and a grant counts once in the whole project.
+    if ((this.#inUse.get(e.grantRef) ?? e.planRef) !== e.planRef || this.#open().some((j) => j.environment !== e.environment && j.usedApproval(e.grantRef))) return { status: 'grant-used' };
+    this.#inUse.set(e.grantRef, e.planRef);
+    try { return await this.#reserve(e); } finally { this.#inUse.delete(e.grantRef); }
+  }
+  async #reserve(e: Omit<Entry, 'ref' | 'state' | 'code' | 'startedAt' | 'receiptDigest'>): Promise<Reservation> {
     const actor = this.#o.actors.get(e.actorRef);
     if (e.projectRef !== this.#o.projectRef || actor === undefined) throw new Refusal('NOT_REGISTERED', 'the project or the actor has no place in this ledger');
     const plan = await this.#plan(e.planRef);
@@ -103,11 +114,12 @@ export class DurableLedger implements Ledger {
 
   /** The time of the record counts, not `at`: it is never earlier, so nothing is given up too soon. */
   async start(ref: string, _at: string): Promise<Entry> { await this.#holding(ref).start(ref); return this.#must(ref); }
-  async abandon(ref: string, code: string): Promise<Entry> { await this.#holding(ref).abandon(ref, code); return this.#must(ref); }
+  async abandon(ref: string, code: string): Promise<Entry> { await this.#own(ref).abandon(ref, code); return this.#must(ref); }
 
   async finalize(ref: string, state: Exclude<EntryState, 'reserved' | 'reconciled'>, code: string, receiptDigest: string | null): Promise<Entry> {
     // `pending` is an accepted change that nobody has seen yet. Its result is not known, so for the journal it is open like any other.
-    await this.#holding(ref).finalize(ref, { status: state === 'pending' ? 'unknown' : state, reason: code, resultDigest: receiptDigest });
+    // Only its own journal counts here: another one that has stopped must not cost us the answer of the provider.
+    await this.#own(ref).finalize(ref, { status: state === 'pending' ? 'unknown' : state, reason: code, resultDigest: receiptDigest });
     return this.#must(ref);
   }
 
@@ -149,8 +161,9 @@ export class DurableLedger implements Ledger {
     if (!j) throw new Refusal('AUDIT_UNAVAILABLE', 'this environment has no journal');
     return j;
   }
-  #holding(ref: string): Journal {
-    const j = this.#open().find((x) => x.entry(ref) !== null);
+  #holding(ref: string): Journal { this.#open(); return this.#own(ref); }
+  #own(ref: string): Journal {
+    const j = this.#journals.find((x) => x.entry(ref) !== null);
     if (!j) throw new Refusal('AUDIT_UNAVAILABLE', 'no such entry');
     return j;
   }
@@ -160,8 +173,7 @@ export class DurableLedger implements Ledger {
     return plan;
   }
   async #must(ref: string): Promise<Entry> {
-    const kept = this.#holding(ref).entry(ref)!;
-    return this.#entry(kept);
+    return this.#entry(this.#own(ref).entry(ref)!);
   }
 
   async #entry(e: Kept): Promise<Entry> {

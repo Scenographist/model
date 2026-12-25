@@ -167,6 +167,11 @@ export class Ledger implements ReservationStore {
   /** The write that used up this approval. */
   byApproval(approvalRef: string): Entry | null { const id = this.#approvals.get(approvalRef); return id === undefined ? null : this.entry(id); }
   /** The write that used up this plan. */
+  /** Whether an action here has used this approval up. */
+  usedApproval(ref: string): boolean { return this.#used.has(digestJson(ref)); }
+  /** Whether it keeps this word as a reason, and whether the word says that the provider took the write. */
+  knows(code: string): boolean { return knownReason(code, this.#o.codes?.known).reason === code; }
+  answers(code: string): boolean { return this.#o.codes?.answered.has(code) === true; }
   byPlan(planRefDigest: string): Entry | null { const id = this.#plans.get(planRefDigest); return id === undefined ? null : this.entry(id); }
   /** Every write to this target that is still on record, oldest first. */
   ofTarget(alias: string): readonly Entry[] { return [...this.#entries.values()].filter((e) => e.key !== null && e.facts.targetAlias === alias); }

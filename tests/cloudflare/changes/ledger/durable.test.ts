@@ -133,15 +133,60 @@ test('an accepted change is never called "not applied", also by a process that d
   assert.equal((await d.apply(ONE, 0)).status, 'ok');
 });
 
-test('a journal that does not know the codes of the planner is only stricter', async () => {
+test('a journal that does not know the codes of the planner is refused', async () => {
   const d = await Durable.open();
-  const plan = await d.plan(ONE, 5);
-  d.w.cloud.faults.push({ fault: 'delayed', delayMs: 30_000 });
-  const r = await d.run(plan);
   const { clock } = d.w;
-  const plain = await Ledger.open({ store: d.store(), project: 'stage', environment: 'development', clock, elapsed: () => clock.now(), ids: () => 'f'.repeat(32) });
-  assert.equal(plain.entry(r.entryRef ?? '')?.answered, false);
-  assert.equal(plain.unresolved().length, 1);
+  for (const codes of [undefined, { known: CHANGE_CODES, answered: new Set<string>() }, { known: new Set(['PROPAGATING']), answered: LEDGER_CODES.answered }]) {
+    const journal = await Ledger.open({ store: new MemoryJournal(), project: 'stage', environment: 'development', clock, ids: () => 'f'.repeat(32), ...(codes ? { codes } : {}) });
+    assert.throws(() => new DurableLedger({ projectRef: PROJECT, journals: { development: journal }, home: 'development', plans: d.w.plans, actors: new Map(), budgetMicroUsd: 1 }), /LEDGER_CODES/);
+  }
+});
+
+/** A second journal, for production, beside the one of `d`. */
+async function beside(d: Durable): Promise<{ readonly store: MemoryJournal; readonly journal: Ledger }> {
+  const store = new MemoryJournal(), { clock } = d.w;
+  let n = 0;
+  const journal = await Ledger.open({ store, project: 'stage', environment: 'production', clock, elapsed: () => clock.now(), ids: () => `e${(++n).toString(16).padStart(31, '0')}`, codes: LEDGER_CODES });
+  const ledger = new DurableLedger({ projectRef: PROJECT, journals: { development: d.journal, production: journal }, home: 'development', plans: d.w.plans, actors: new Map([[ACTOR, 'agent:release-bot']]), budgetMicroUsd: 5_000_000 });
+  d.ports = Object.assign(Object.create(d.w) as World, { ledger }) as unknown as EffectPorts;
+  return { store, journal };
+}
+
+test('the answer of the provider is kept while the journal of another environment has stopped', async () => {
+  const d = await Durable.open();
+  const other = await beside(d);
+  const plan = await d.plan(ONE, 5);
+  d.w.cloud.faults.push({ fault: 'delayed', delayMs: 3 * QUIET_MS });
+  // It stops after the start of the write is on record and before the answer is.
+  const finalize = d.journal.finalize.bind(d.journal);
+  d.journal.finalize = async (...x) => {
+    other.store.before = () => { throw new Error('the disk is full'); };
+    await assert.rejects(other.journal.recordDecision({ decision: 'deny', facts: { actor: 'agent:release-bot', operation: 'queues.configure/change', policyRevision: 'none' } }));
+    assert.ok(other.journal.halted);
+    return finalize(...x);
+  };
+  assert.equal((await d.run(plan)).code, 'PROPAGATING');
+  // Nothing new begins.
+  assert.equal((await d.apply(TWO, 6)).code, 'AUDIT_UNAVAILABLE');
+  await d.restart();
+  d.w.clock.advance(2 * QUIET_MS);
+  const e = await d.ledger.find(plan.ref);
+  assert.equal((await observe(e?.ref ?? '', plan, d.ports)).code, 'ACCEPTED_NOT_SEEN');
+  assert.equal((await d.apply(ONE, 7)).code, 'TARGET_BUSY');
+});
+
+test('a grant that was used in one environment is used in every other', async () => {
+  const d = await Durable.open();
+  await beside(d);
+  const ledger = d.ports.ledger, grantRef = 'ref_grant-shared00001';
+  const ask = (plan: ChangePlan) => ledger.reserve({ projectRef: PROJECT, environment: plan.target.environment, actorRef: ACTOR, operation: plan.operation?.id ?? '', idempotencyDigest: idempotencyOf(plan.ref), planRef: plan.ref, planDigest: plan.digest, targetRef: plan.target.ref, grantRef });
+  const a = await d.plan(ONE, 5), b = await d.plan(TWO, 6);
+  const live = { ...b, target: { ...b.target, environment: 'production' as const } };
+  d.w.planDocs.set(b.ref, live);
+  // At the same time, and later.
+  assert.deepEqual((await Promise.all([ask(a), ask(live)])).map((r) => r.status), ['reserved', 'grant-used']);
+  assert.equal((await ask(live)).status, 'grant-used');
+  assert.equal((await ask(a)).status, 'duplicate');
 });
 
 test('the process may die at any line of the journal, and nothing is sent twice or forgotten', async (t) => {
@@ -267,7 +312,7 @@ test('every refusal in the code of the changes is a word that the journal keeps'
   const missing = new Set<string>();
   for (const f of globSync('**/*.ts', { cwd: root })) {
     if (f.endsWith('testing.ts') || f.startsWith('ledger/')) continue;
-    for (const [, code] of readFileSync(join(root, f), 'utf8').matchAll(/(?:Refusal|stop|deny|close|settle|decide)\((?:'[a-z]+', *)?'([A-Z][A-Z_]+)'/g)) if (!CHANGE_CODES.has(code as string)) missing.add(`${f} ${code}`);
+    for (const [, code] of readFileSync(join(root, f), 'utf8').matchAll(/(?:(?:Refusal|stop|deny|close|settle|decide|fail|wait)\((?:'[a-z]+', *)?|\bstate: '(?:fail|unknown)', code: )'([A-Z][A-Z_]+)'/g)) if (!CHANGE_CODES.has(code as string)) missing.add(`${f} ${code}`);
   }
   assert.deepEqual([...missing], []);
   for (const c of CHANGE_CODES) assert.match(c, /^[A-Z][A-Z_]{0,39}$/);

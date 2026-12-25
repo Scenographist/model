@@ -31,14 +31,16 @@ After a restart a reserved change ends as `NOT_STARTED`, and a started one is `u
 
 The first and the last three of these use up neither the plan nor the grant. To open the environment again, look at the open change with the same tool and plan, or let a person settle it.
 
-One rule of the journal was made narrower. If the provider did accept the write and it is seen later, no answer was lost, so there is no wait of 15 minutes. The journal knows this from the reason on its own record, and only if it was opened with `LEDGER_CODES`. Without them it waits.
+One rule of the journal was made narrower. If the provider did accept the write and it is seen later, no answer was lost, so there is no wait of 15 minutes. The journal knows this from the reason on its own record, so `DurableLedger` refuses a journal that was opened without `LEDGER_CODES`.
 
 ## Limits
 
 - `reconcile` takes the word of its caller. In a recovery case that is a statement of a person which the case has checked, but no signature. The signed way is `AuditedPolicy.resolve`, and this ledger understands its result.
 - A plan without a known price counts as zero in the budget. Only USD is accepted.
 - The journal knows a target by a digest of its handle. A writer that uses the inventory's alias for the same resource is not seen as the same target. It is still held up while a result is unknown.
-- One journal that has stopped stops the project in every environment, until it is opened again.
+- One journal that has stopped stops new changes in every environment, until it is opened again. The answer to a write that is already on its way is still recorded, if its own journal works.
+- If its own journal fails on exactly that line, the answer is lost. An accepted write then reads as `NO_ACK` and, if it is not seen, as `NOT_APPLIED` after the usual wait. It could still land after that.
+- A grant counts once in the project. Two processes with journals of different environments do not see each other's use until they open the journals again, so one process has to hold all of them.
 - A code that is not in `codes.ts` is kept as `OTHER`. A test looks for new ones.
 - No durable `JournalStore` or `PlanStore` for a deployed broker exists yet. The locks of the edge and recovery changes and the stored cases need one too.
 
