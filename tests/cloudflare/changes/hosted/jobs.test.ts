@@ -25,7 +25,7 @@ async function serve(q: Queues, h: HostedWorld, store: JournalStore, carried?: C
   const { clock } = q.w, { authority } = h.p.t, { engine } = h.p, sessions = new HostSessions(authority, clock), newId = (): string => `job${String(++ids).padStart(29, '0')}`;
   const queue = await JobJournal.open({ store, clock, project: h.ledger.project, environment: h.ledger.environment }), reader = h.session();
   const carry: Carry = carried ?? ((s, plan, grantRef, { requestId: id }) => applyState(plan, grantRef, { requestId: id }, q.over(h, s)));
-  const adapter = changeJobs({ hosted: h.hosted, plans: h.plans, authority, engine, ledger: h.ledger, sessions, queue, reader: () => reader, carry: new Map([['queue', carry], ['queue.consumer', carry]]) }), approved = knowsApproval(engine, sessions);
+  const adapter = changeJobs({ hosted: h.hosted, plans: h.plans, authority, engine, clock, ledger: h.ledger, sessions, queue, reader: () => reader, carry: new Map([['queue', carry], ['queue.consumer', carry]]) }), approved = knowsApproval(engine, sessions);
   const policy = enginePolicy({ engine, authority, catalog, sessions, plan: h.changes.ports.plan, knows: (s, ref) => approved(s, ref) || manager.knows(s, ref) }), audit = ledgerAudit(h.ledger, () => authority.challenge().policyRevision);
   const manager: JobManager = new JobManager({ clock, policy, holds: sessions.holds, audit, ledger: queue, adapter, targets: authorityTargets(authority, sessions), newId });
   const broker: BrokerPort = { call: (e, s) => manager.get(String(e.input['jobRef']), String(e.input['target']), s, String(e.input['requestId']), 'ref_job-get-has-no-own') }, registry = compileRegistry(fromCatalog(catalog, h.ledger.environment));
@@ -90,7 +90,7 @@ test('a job does not carry out a plan for another operation or target, whatever 
   assert.deepEqual([await x.runOne(), lab.writes], [null, 0]);
   // And the adapter does not rely on that answer.
   const sessions = new HostSessions(h.p.t.authority, q.w.clock), own = sessions.open(s).session, asked: string[] = [];
-  const adapter = changeJobs({ hosted: h.hosted, plans: h.plans, authority: h.p.t.authority, engine: h.p.engine, ledger: h.ledger, sessions, queue: x.queue, reader: () => null, carry: new Map([['queue', async () => { asked.push('carried'); throw new Error('never'); }]]) });
+  const adapter = changeJobs({ hosted: h.hosted, plans: h.plans, authority: h.p.t.authority, engine: h.p.engine, clock: q.w.clock, ledger: h.ledger, sessions, queue: x.queue, reader: () => null, carry: new Map([['queue', async () => { asked.push('carried'); throw new Error('never'); }]]) });
   const send = (tool: string, variant: string, target: string, planRef: string) => adapter.send({ tool, variant, input: { planRef, grantRef, requestId: requestId(9) } } as never, { jobRef: 'ref_x', action: { tool, variant, target } as never, session: own, signal: new AbortController().signal });
   const target = h.p.t.authority.resolve(s, { kind: 'queue', alias: 'generation' }).ref;
   assert.deepEqual([await send('state.configure', 'queue', other, p.ref), await send('state.create', 'queue', target, p.ref), await send('state.configure', 'queue', target, 'plan_unknown'), asked], ['not-sent', 'not-sent', 'not-sent', []]);
@@ -163,11 +163,13 @@ test('a job writes for no other plan, and what an executor answers after a write
   other = await q.plan(h, wrong.s, 'configure', q.refs.dead, { name: 'dead', deliveryDelaySeconds: 9, messageRetentionSeconds: 345_600 }); grant = await h.approve(wrong.s, other);
   await wrong.ask();
   assert.deepEqual([await wrong.x.runOne(), wrong.lab.writes], ['failed', 0]);
-  const liar = await ready({ carry: async (s, plan, grantRef, { requestId: id }) => ({ ...await applyState(plan, grantRef, { requestId: id }, q.over(h, s)), status: 'denied', code: 'RECONCILE_FIRST' }) });
-  ({ q, h } = liar);
-  await liar.ask();
-  liar.lab.faults.push({ fault: 'late', delayMs: 5 * MINUTE });
-  assert.deepEqual([await liar.x.runOne(), liar.lab.writes, h.ledger.unresolved().length], ['unknown', 1, 1]);
+  for (const said of [{ status: 'denied', code: 'RECONCILE_FIRST' }, { status: 'failed', code: 'PROVIDER_REJECTED' }, { status: 'failed', code: 'NOT_SENT' }] as const) {
+    const liar = await ready({ carry: async (s, plan, grantRef, { requestId: id }) => ({ ...await applyState(plan, grantRef, { requestId: id }, q.over(h, s)), ...said }) });
+    ({ q, h } = liar);
+    await liar.ask();
+    liar.lab.faults.push({ fault: 'late', delayMs: 5 * MINUTE });
+    assert.deepEqual([await liar.x.runOne(), liar.lab.writes, h.ledger.unresolved().length], ['unknown', 1, 1]);
+  }
 });
 
 test('the server knows an approval only for the agent that asked for it', async () => {
@@ -182,4 +184,12 @@ test('two parts of the host that both want a word before the write are both aske
     await h.hosted.witnessed(say(outer), () => h.hosted.witnessed(say(inner), () => applyState(p, grantRef, { requestId: requestId(1) }, q.over(h, s))));
     assert.deepEqual([lab.writes, said.length], [writes, asked]);
   }
+});
+
+test('a change that the provider refused ends the job as failed, by the word of the ledger', async () => {
+  const { x, ask, lab, h } = await ready();
+  await ask();
+  lab.faults.push({ fault: { status: 400 } });
+  // Asked once, and nothing is open afterwards.
+  assert.deepEqual([await x.runOne(), lab.writes, h.ledger.unresolved().length], ['failed', 1, 0]);
 });

@@ -15,7 +15,7 @@ import type { HostedChanges } from './hosted.ts';
 /** What an executor does with an approved plan, such as `applyState`. `input` is what the agent sent, for handles of its own such as `knownGoodRef`. */
 export type Carry = (session: TrustedSession, plan: ChangePlan, grantRef: string, q: { readonly requestId: string; readonly input: Readonly<Record<string, unknown>> }) => Promise<EffectResult>;
 
-export interface ChangeJobsOptions extends Pick<LedgerEffects, 'sessions' | 'reader' | 'queue'> {
+export interface ChangeJobsOptions extends Pick<LedgerEffects, 'clock' | 'sessions' | 'reader' | 'queue'> {
   readonly hosted: HostedChanges;
   readonly plans: JournalPlanStore;
   readonly authority: ProfileAuthority;
@@ -39,9 +39,9 @@ export function changeJobs({ hosted, plans, authority, engine, ledger, carry, ..
       let sent = false;
       const r = await hosted.witnessed(async (ref) => ref === plan.ref && (sent = await witness()), () => run(session, plan, grantRef, { requestId, input }));
       if (r.status === 'ok') return 'accepted';
-      if (r.code === 'PROVIDER_REJECTED') return 'rejected';
       if (!sent && (r.status === 'denied' || r.status === 'failed')) return 'not-sent';
       // Once the write was allowed only the ledger says what became of it, and not the answer of the executor.
+      if (sent && ledger.byPlan(plan.ref)?.status === 'failed') return 'rejected';
       throw new Error('the outcome is not known');
     },
     settle: (session, e) => hosted.settle(session, e.auditId),
