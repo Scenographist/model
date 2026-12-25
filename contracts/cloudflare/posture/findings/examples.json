@@ -1,0 +1,462 @@
+{
+ "baseline": {
+  "schema": "sceno.cloudflare.posture-baseline/v1",
+  "ref": "ref_3071832405e841b5d07d61d5cccbb43a3ccf3337",
+  "revision": "baseline-1",
+  "project": "stage",
+  "environment": "production",
+  "reviewedIn": "https://github.com/synthetic/project/pull/7",
+  "maxAgeMinutes": 60,
+  "tls": [
+   {
+    "target": "ref_7e53c5110caada56685397735a2288dd8337b3d5",
+    "modes": [
+     "strict",
+     "origin_pull"
+    ],
+    "minimum": "1.2"
+   }
+  ],
+  "dns": [
+   {
+    "target": "ref_17e4f0b7a0e689ca52b8ec7fad60a56b2c71e9da",
+    "recordTypes": [
+     "CNAME"
+    ],
+    "proxied": true
+   },
+   {
+    "target": "ref_ec3787a6ed37340d1c18da374ed697e66eab3ac3",
+    "recordTypes": [
+     "A",
+     "AAAA"
+    ],
+    "proxied": true
+   },
+   {
+    "target": "ref_994cd63a0efd5b0483c80210976b6ebc58b0b3e7",
+    "recordTypes": [
+     "MX"
+    ],
+    "proxied": false
+   }
+  ],
+  "dnsZones": [
+   "ref_7e53c5110caada56685397735a2288dd8337b3d5"
+  ],
+  "waf": [
+   {
+    "target": "ref_7e53c5110caada56685397735a2288dd8337b3d5",
+    "phase": "http_request_firewall_custom",
+    "reach": "any"
+   },
+   {
+    "target": "ref_7e53c5110caada56685397735a2288dd8337b3d5",
+    "phase": "http_ratelimit",
+    "reach": "any"
+   },
+   {
+    "target": "ref_7e53c5110caada56685397735a2288dd8337b3d5",
+    "phase": "http_request_firewall_managed",
+    "reach": "all"
+   }
+  ],
+  "access": [
+   {
+    "target": "ref_e574e213038f00c294d1117ac041fd8f46903e04",
+    "public": false
+   },
+   {
+    "target": "ref_081e3f8348192ed160aeec1442291fe4d788d184",
+    "public": false
+   },
+   {
+    "target": "ref_a35b9ef5a29e87404b15eeb9e490428031cf1193",
+    "public": true
+   }
+  ],
+  "api": [
+   {
+    "target": "ref_fcba2e43b4f2bf7b545363f3ec907672f8851b5c",
+    "verb": "POST"
+   },
+   {
+    "target": "ref_caa50bb0d9c570adafb5f77094179f40053a84ba",
+    "verb": "GET"
+   }
+  ],
+  "apiZones": [
+   "ref_7e53c5110caada56685397735a2288dd8337b3d5"
+  ],
+  "grants": [
+   {
+    "slot": "read",
+    "group": "DNS Read",
+    "scopeRef": "ref_7e53c5110caada56685397735a2288dd8337b3d5"
+   },
+   {
+    "slot": "read",
+    "group": "Zone Read",
+    "scopeRef": "ref_7e53c5110caada56685397735a2288dd8337b3d5"
+   },
+   {
+    "slot": "read",
+    "group": "Account Settings Read",
+    "scopeRef": "ref_16f31d86dd4a5982b966ed316e1d5c106f2c07c7"
+   },
+   {
+    "slot": "production",
+    "group": "Workers Scripts Write",
+    "scopeRef": "ref_16f31d86dd4a5982b966ed316e1d5c106f2c07c7"
+   }
+  ],
+  "bindings": [
+   "ref_46fb0794334145479cc7925a6901e416bc7617ed"
+  ],
+  "advisories": [
+   {
+    "id": "SYN-2026-0001",
+    "package": "sample-parser",
+    "introduced": "1.0.0",
+    "fixed": "1.4.2",
+    "severity": "high",
+    "reviewedIn": "https://github.com/synthetic/advisories/pull/1"
+   },
+   {
+    "id": "SYN-2026-0002",
+    "package": "sample-http",
+    "introduced": "2.0.0",
+    "fixed": null,
+    "severity": "critical",
+    "reviewedIn": "https://github.com/synthetic/advisories/pull/2"
+   },
+   {
+    "id": "SYN-2026-0003",
+    "package": "sample-log",
+    "introduced": "0.1.0",
+    "fixed": "9.0.0",
+    "severity": "critical",
+    "reviewedIn": null
+   }
+  ]
+ },
+ "exceptions": {
+  "schema": "sceno.cloudflare.posture-exceptions/v1",
+  "ref": "ref_15db6f7b2d0dc80a24c460e6cb1f9e507d403feb",
+  "revision": "exceptions-1",
+  "project": "stage",
+  "environment": "production",
+  "reviewedIn": "https://github.com/synthetic/project/pull/7",
+  "entries": [
+   {
+    "id": "www-move",
+    "targetRef": "ref_17e4f0b7a0e689ca52b8ec7fad60a56b2c71e9da",
+    "subject": null,
+    "conditions": [
+     "not-proxied"
+    ],
+    "reason": "migration",
+    "requestedBy": "person:asks",
+    "approvedBy": "person:decides",
+    "approvedAt": "2025-12-30T00:00:00.000Z",
+    "expiresAt": "2026-01-10T00:00:00.000Z",
+    "ruleRef": "ref_rule-dns-exposure-v3"
+   }
+  ]
+ },
+ "success: findings": {
+  "v": 1,
+  "requestId": "00000000-0000-4000-8000-0000000000aa",
+  "status": "partial",
+  "data": {
+   "assessmentRef": "ref_5666ab7074baa0b7421e9ec1f40e48923f259206",
+   "snapshotRef": "ref_bae17a0ddd9db985be672e107686d03fd63b8115",
+   "baselineRef": "ref_3071832405e841b5d07d61d5cccbb43a3ccf3337",
+   "summary": [
+    {
+     "ruleRef": "ref_rule-tls-mode-v1",
+     "ruleId": "tls-mode",
+     "ruleVersion": 1,
+     "passed": 0,
+     "deviations": 1,
+     "missing": 0,
+     "accepted": 0
+    },
+    {
+     "ruleRef": "ref_rule-tls-minimum-v1",
+     "ruleId": "tls-minimum",
+     "ruleVersion": 1,
+     "passed": 0,
+     "deviations": 0,
+     "missing": 1,
+     "accepted": 0
+    },
+    {
+     "ruleRef": "ref_rule-dns-exposure-v3",
+     "ruleId": "dns-exposure",
+     "ruleVersion": 3,
+     "passed": 3,
+     "deviations": 0,
+     "missing": 0,
+     "accepted": 1
+    },
+    {
+     "ruleRef": "ref_rule-waf-phase-v3",
+     "ruleId": "waf-phase",
+     "ruleVersion": 3,
+     "passed": 3,
+     "deviations": 0,
+     "missing": 0,
+     "accepted": 0
+    },
+    {
+     "ruleRef": "ref_rule-access-coverage-v3",
+     "ruleId": "access-coverage",
+     "ruleVersion": 3,
+     "passed": 3,
+     "deviations": 0,
+     "missing": 0,
+     "accepted": 0
+    },
+    {
+     "ruleRef": "ref_rule-api-inventory-v2",
+     "ruleId": "api-inventory",
+     "ruleVersion": 2,
+     "passed": 3,
+     "deviations": 0,
+     "missing": 0,
+     "accepted": 0
+    },
+    {
+     "ruleRef": "ref_rule-grant-excess-v2",
+     "ruleId": "grant-excess",
+     "ruleVersion": 2,
+     "passed": 4,
+     "deviations": 0,
+     "missing": 0,
+     "accepted": 0
+    },
+    {
+     "ruleRef": "ref_rule-binding-drift-v3",
+     "ruleId": "binding-drift",
+     "ruleVersion": 3,
+     "passed": 3,
+     "deviations": 0,
+     "missing": 0,
+     "accepted": 0
+    },
+    {
+     "ruleRef": "ref_rule-dependency-advisory-v3",
+     "ruleId": "dependency-advisory",
+     "ruleVersion": 3,
+     "passed": 2,
+     "deviations": 0,
+     "missing": 0,
+     "accepted": 0
+    }
+   ],
+   "findings": [
+    {
+     "ref": "ref_893ce4f099c06c4ea086c5095b468be750d11a1c",
+     "ruleId": "tls-mode",
+     "ruleVersion": 1,
+     "ruleRef": "ref_rule-tls-mode-v1",
+     "targetRef": "ref_7e53c5110caada56685397735a2288dd8337b3d5",
+     "classification": "deviation",
+     "severity": "critical",
+     "confidence": "high",
+     "evidenceRefs": [
+      "ref_6395f85311edfe3ef9a13c9ba223be343c32df60"
+     ],
+     "coverage": "complete",
+     "conditions": [
+      "mode-flexible"
+     ],
+     "reasons": [],
+     "impact": "Traffic can be read or changed between visitors, Cloudflare and the origin.",
+     "remediation": {
+      "step": "Plan the approved mode. First check that the origin has a certificate that this mode accepts.",
+      "proposal": {
+       "tool": "change.plan",
+       "action": "configure",
+       "kind": "zone.setting",
+       "targetRef": "ref_7e53c5110caada56685397735a2288dd8337b3d5",
+       "needs": [
+        "desiredRef",
+        "snapshotRef",
+        "ownerRef"
+       ]
+      }
+     },
+     "verification": "Run controls.inspect with the view tls again, capture, assess with the same baseline, and compare.",
+     "expiry": "2026-01-01T01:00:00.000Z"
+    },
+    {
+     "ref": "ref_9ebedd007b40585e48c93f0191d49594c67ad224",
+     "ruleId": "tls-minimum",
+     "ruleVersion": 1,
+     "ruleRef": "ref_rule-tls-minimum-v1",
+     "targetRef": "ref_7e53c5110caada56685397735a2288dd8337b3d5",
+     "classification": "missing-evidence",
+     "severity": "not-rated",
+     "confidence": "none",
+     "evidenceRefs": [
+      "ref_6395f85311edfe3ef9a13c9ba223be343c32df60"
+     ],
+     "coverage": "none",
+     "conditions": [],
+     "reasons": [
+      "provider-denied"
+     ],
+     "impact": "Visitors can connect with an outdated TLS version.",
+     "remediation": {
+      "step": "Get the missing evidence first. Change nothing because of this finding."
+     },
+     "verification": "Run controls.inspect with the view tls again, capture, assess with the same baseline, and compare.",
+     "expiry": "2026-01-01T01:00:00.000Z"
+    },
+    {
+     "ref": "ref_802d69ef330318245ded612cc765c3eaf4da9344",
+     "ruleId": "dns-exposure",
+     "ruleVersion": 3,
+     "ruleRef": "ref_rule-dns-exposure-v3",
+     "targetRef": "ref_17e4f0b7a0e689ca52b8ec7fad60a56b2c71e9da",
+     "classification": "accepted",
+     "severity": "high",
+     "confidence": "high",
+     "evidenceRefs": [
+      "ref_3a29fd6d1549b94d7e0351d01027f498530dedf4"
+     ],
+     "coverage": "complete",
+     "conditions": [
+      "not-proxied"
+     ],
+     "reasons": [],
+     "impact": "A name leads past the proxy or to a place that nobody approved, so the zone rules do not apply to it.",
+     "remediation": {
+      "step": "Find out who made the record. Then plan the approved state, or have the baseline reviewed.",
+      "proposal": {
+       "tool": "change.plan",
+       "action": "update",
+       "kind": "dns.record",
+       "targetRef": "ref_17e4f0b7a0e689ca52b8ec7fad60a56b2c71e9da",
+       "needs": [
+        "desiredRef",
+        "snapshotRef",
+        "ownerRef"
+       ]
+      }
+     },
+     "verification": "Run controls.inspect with the view dns again, capture, assess with the same baseline, and compare.",
+     "expiry": "2026-01-01T01:00:00.000Z",
+     "exception": {
+      "id": "www-move",
+      "expiresAt": "2026-01-10T00:00:00.000Z",
+      "state": "active"
+     }
+    }
+   ]
+  },
+  "evidenceRefs": [
+   "ref_88812731e1dc3af82c76f1ac92960ff52dbfc34d"
+  ],
+  "observedAt": "2026-01-01T00:00:00.000Z",
+  "warnings": [
+   "missing-evidence",
+   "unreviewed-advisory-ignored"
+  ],
+  "auditId": "ref_audit-0000000000000030",
+  "error": {
+   "code": "PARTIAL",
+   "retryable": false
+  }
+ },
+ "success: a fix that a new reading shows": {
+  "v": 1,
+  "requestId": "00000000-0000-4000-8000-0000000000aa",
+  "status": "ok",
+  "data": {
+   "verdict": "fixed",
+   "why": [],
+   "ruleRef": "ref_rule-tls-mode-v1",
+   "passed": 0,
+   "changes": [
+    {
+     "targetRef": "ref_7e53c5110caada56685397735a2288dd8337b3d5",
+     "verdict": "fixed",
+     "reasons": [],
+     "before": "deviation",
+     "after": "pass"
+    }
+   ]
+  },
+  "evidenceRefs": [
+   "ref_88812731e1dc3af82c76f1ac92960ff52dbfc34d"
+  ],
+  "observedAt": "2026-01-01T00:10:00.000Z",
+  "warnings": [],
+  "auditId": "ref_audit-0000000000000091"
+ },
+ "unknown: no reading after the change": {
+  "v": 1,
+  "requestId": "00000000-0000-4000-8000-0000000000aa",
+  "status": "partial",
+  "data": {
+   "verdict": "unknown",
+   "why": [
+    "no-evidence-after"
+   ],
+   "ruleRef": "ref_rule-tls-mode-v1",
+   "passed": 0,
+   "changes": [
+    {
+     "targetRef": "ref_7e53c5110caada56685397735a2288dd8337b3d5",
+     "verdict": "unknown",
+     "reasons": [
+      "no-evidence-after"
+     ],
+     "before": "deviation",
+     "after": "unknown"
+    }
+   ]
+  },
+  "evidenceRefs": [
+   "ref_88812731e1dc3af82c76f1ac92960ff52dbfc34d"
+  ],
+  "observedAt": "2026-01-01T00:05:00.000Z",
+  "warnings": [
+   "missing-evidence"
+  ],
+  "auditId": "ref_audit-0000000000000092",
+  "error": {
+   "code": "PARTIAL",
+   "retryable": false
+  }
+ },
+ "refusal: a posture that is not known": {
+  "v": 1,
+  "requestId": "00000000-0000-4000-8000-0000000000aa",
+  "status": "denied",
+  "evidenceRefs": [],
+  "observedAt": "2026-01-01T00:10:00.000Z",
+  "warnings": [],
+  "auditId": "ref_audit-0000000000000093",
+  "error": {
+   "code": "STALE",
+   "retryable": false
+  }
+ },
+ "refusal: a baseline that the broker does not hold": {
+  "v": 1,
+  "requestId": "00000000-0000-4000-8000-0000000000aa",
+  "status": "denied",
+  "evidenceRefs": [],
+  "observedAt": "2026-01-01T00:10:00.000Z",
+  "warnings": [],
+  "auditId": "ref_audit-0000000000000094",
+  "error": {
+   "code": "DENIED",
+   "retryable": false
+  }
+ }
+}
