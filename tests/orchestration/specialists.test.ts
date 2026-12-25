@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { EVIDENCE, FUNCTIONS, functionOf, route, SPECIALISTS } from '../../src/orchestration/index.ts';
 import type { Routing, TeamRequest } from '../../src/orchestration/index.ts';
@@ -73,11 +73,16 @@ test('a route grants no more than its functions, and nothing that writes without
   assert.equal(FUNCTIONS.length, 18);
 });
 
-test('found files are weighed with the words and never decide alone', () => {
-  const found = ['shared/sound/portal.ts', 'shared/sound/room.ts'];
-  assert.equal(who(to('It starts a moment late.')), 'low-confidence');
-  assert.equal(who(to('It starts a moment late.', { found })), 'audio-temporal');
-  assert.equal(who(to('Please help me with this one.', { found })), 'no-expertise');
-  assert.equal(who(to('Fix it.', { found, wants: 'patch' })), 'no-paths', 'what search found is no permission to change it');
-  assert.equal(who(to('late', { found: ['../x'] })), 'invalid-request');
+test('a person decides about what is live or already public', () => {
+  for (const text of ['Our live Stripe key was in a screenshot on the forum.', 'The token got committed last night.', 'Run the update directly on the production database now.', 'Purge the cache on production.', 'Get the drawings signed off by an engineer.', 'Can the grid carry another 200 kg?']) assert.equal(who(to(text)), 'needs-a-person', text);
+  for (const text of ['Which wrangler binding does the queue worker use?', 'Where is the password hash compared in the login session?']) assert.notEqual(who(to(text)), 'needs-a-person', text);
+});
+
+// Written by a separate agent that had not seen the router. The words were chosen after reading the first set; the second was opened once they were fixed.
+for (const [file, least] of [['dev', 50], ['unseen', 60]] as const) test(`independent routing cases: ${file}`, () => {
+  const cases = JSON.parse(readFileSync(new URL(`./routing-cases.${file}.json`, import.meta.url), 'utf8')) as { text: string; paths: string[]; expect: string }[];
+  const got = cases.map((c) => { const r = to(c.text, { paths: c.paths }); return { want: c.expect, is: r.outcome === 'person' ? 'person' : r.specialist }; });
+  assert.ok(got.filter((g) => g.is === g.want).length >= least);
+  // Better a person too often than the wrong specialist.
+  assert.ok(got.filter((g) => g.want !== 'person' && g.is !== 'person' && g.is !== g.want).length <= 1);
 });

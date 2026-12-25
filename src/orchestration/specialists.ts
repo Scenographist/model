@@ -97,7 +97,7 @@ export const SPECIALISTS: readonly Specialist[] = deepFreeze([
     areas: ['wrangler.toml', 'worker/durable/', 'worker/queue.ts', 'worker/index.ts', 'worker/env.ts', 'worker/db/', 'cloudflare-pages/', 'migrations/', 'intelligence-worker/'],
     terms: list('cloudflare wrangler d1 r2 kv durable-object binding egress'), words: list('worker queue cron deployment rollout route dns zone waf bucket migration migrate row redeliver retry index bill quota upload wake alarm'),
     context: ['configuration at the pinned commit', 'a snapshot of the account, with its age'], needs: { answer: ['code'], patch: ['code', 'official-documentation', 'failing-test'] }, outputs: ['cited answer', 'change plan for approval'], validators: ['src/cloudflare/changes/', 'src/cloudflare/identity/'],
-    escalate: { when: 'something live would change', pattern: /\b(deploy|roll ?out|purge|delete|migrate|rotate|apply)\b.*\b(production|prod|live|now)\b/i },
+    escalate: { when: 'something live would change', pattern: /\b(deploy|roll ?out|purge|delete|migrate|rotate|apply|run|update|change|switch|push)\b.*\b((on|to|in) (production|prod|live)|production (database|bucket|zone|now)|live (site|database|worker|now))\b/i },
     failureModes: ['takes configuration for what is running', 'repeats a write whose answer was lost', 'quotes a limit from memory'],
   },
   {
@@ -105,7 +105,7 @@ export const SPECIALISTS: readonly Specialist[] = deepFreeze([
     areas: ['worker/auth/', 'worker/middleware/', '.github/workflows/', 'scripts/ci/', 'worker/lib/password.ts', 'worker/lib/hostUrls.ts', 'worker/services/oauth.ts'],
     terms: list('auth authentication authorization password csrf xss injection secret vulnerability exploit signature hmac oauth ssrf'), words: list('security login session cookie permission signed sign-in link share token expire expired redirect internal somebody-else access id'),
     context: ['who is trusted with what', 'where the check is made'], needs: { answer: ['code'], patch: ['code', 'failing-test'] }, outputs: ['findings with cited lines'], validators: ['src/policy/', 'src/admission/'],
-    escalate: { when: 'a real secret or a real incident is concerned', pattern: /\b(leaked|breach|compromised|incident|real (secret|key|token|password))\b/i },
+    escalate: { when: 'a real secret or a real incident is concerned', pattern: /\b(leaked|breach(ed)?|compromised|incident|(real|live) .{0,20}\b(secret|key|token|password|credential)s?|(secret|key|token|password|credential)s?\b.{0,60}\b(public(ly)?|posted|exposed|committed|screenshot))\b/i },
     failureModes: ['reports a pattern without a way to reach it', 'repeats a secret in its answer', 'calls something safe because no fault was found'],
   },
   {
@@ -122,8 +122,6 @@ export interface TeamRequest {
   readonly text: string;
   readonly wants: 'answer' | 'patch';
   readonly paths?: readonly string[];
-  /** Files that code search found for the text, best first. They are weighed with the words, and never stand in for `paths`. */
-  readonly found?: readonly string[];
   readonly evidence: readonly EvidenceKind[];
 }
 export type Decline = 'invalid-request' | 'no-expertise' | 'low-confidence' | 'several-areas' | 'needs-a-person' | 'insufficient-evidence' | 'no-paths' | 'may-not-write';
@@ -133,7 +131,7 @@ export type Routing =
   | { readonly outcome: 'person'; readonly reason: Decline; readonly detail: string; readonly candidates: readonly string[] };
 
 /** Support needed, and how far the best has to lead, when no path decides. */
-export const SUPPORT = { least: 2, lead: 0.55, /** Below this share, a second field with a word of its own is part of the request. */ alone: 0.7, term: 2, word: 1, found: 2.5 } as const;
+export const SUPPORT = { least: 2, lead: 0.55, /** Below this share, a second field with a word of its own is part of the request. */ alone: 0.7, term: 2, word: 1 } as const;
 /** A rough stem, so that a plural or a past form still counts. */
 const stem = (w: string): string => (w.length > 40 ? w : w.replace(/(?<=\w{3})(?:ings?|ed|es|s|e)$/, '').replace(/([bdglmnprt])\1$/, '$1'));
 const cues = SPECIALISTS.map((s) => ({ s, terms: new Set(s.terms.map((w) => w.split('-').map(stem).join(' '))), words: new Set(s.words.map((w) => w.split('-').map(stem).join(' '))) }));
@@ -146,8 +144,8 @@ const areaOf = (path: string): { id: string; length: number } | null => {
 /** Finds who can be asked, or says why a person has to look. It reads the request and nothing else, and starts nothing. */
 export function route(request: TeamRequest): Routing {
   const person = (reason: Decline, detail: string, candidates: readonly string[] = []): Routing => ({ outcome: 'person', reason, detail, candidates });
-  const { text, wants, paths = [], found = [], evidence } = request;
-  if (typeof text !== 'string' || !text.trim() || text.length > 4_000 || !['answer', 'patch'].includes(wants) || paths.length > 200 || found.length > 200 || [...paths, ...found].some((p) => typeof p !== 'string' || !p || p.startsWith('/') || p.split('/').includes('..')) || !Array.isArray(evidence) || evidence.some((e) => !EVIDENCE.includes(e))) return person('invalid-request', 'text, wish, paths or evidence');
+  const { text, wants, paths = [], evidence } = request;
+  if (typeof text !== 'string' || !text.trim() || text.length > 4_000 || !['answer', 'patch'].includes(wants) || paths.length > 200 || paths.some((p) => typeof p !== 'string' || !p || p.startsWith('/') || p.split('/').includes('..')) || !Array.isArray(evidence) || evidence.some((e) => !EVIDENCE.includes(e))) return person('invalid-request', 'text, wish, paths or evidence');
   const risky = SPECIALISTS.filter((s) => s.escalate.pattern.test(text));
   if (risky.length) return person('needs-a-person', risky.map((s) => s.escalate.when).join('; '), risky.map((s) => s.id));
   if (wants === 'patch' && !paths.length) return person('no-paths', 'a patch needs the files it may change');
@@ -161,16 +159,13 @@ export function route(request: TeamRequest): Routing {
   } else {
     const list = text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean).map(stem);
     const said = new Set([...list, ...list.slice(1).map((w, i) => `${list[i]} ${w}`)]);
-    const areas = found.slice(0, 10).map((p) => areaOf(p)?.id), share = areas.reduce((n, _, i) => n + 1 / (i + 1), 0);
     const count = (set: ReadonlySet<string>): number => [...set].filter((w) => said.has(w)).length;
-    const scored = cues.map(({ s, terms, words }) => ({ s, spoken: SUPPORT.term * count(terms) + SUPPORT.word * count(words), n: 0, places: areas.reduce((n, a, i) => n + (a === s.id ? 1 / (i + 1) : 0), 0) }))
-      .map((x) => ({ ...x, n: x.spoken + (share ? SUPPORT.found * (x.places / share) : 0) })).filter((x) => x.n).sort((a, b) => b.n - a.n || (a.s.id < b.s.id ? -1 : 1));
-    // Search always finds something. Without one word of a field that is no sign of it.
+    const scored = cues.map(({ s, terms, words }) => ({ s, n: SUPPORT.term * count(terms) + SUPPORT.word * count(words) })).filter((x) => x.n).sort((a, b) => b.n - a.n || (a.s.id < b.s.id ? -1 : 1));
     const [first, second] = scored;
-    if (!first || !scored.some((x) => x.spoken)) return person('no-expertise', 'no word of any field');
+    if (!first) return person('no-expertise', 'no word of any field');
     confidence = first.n / (first.n + (second?.n ?? 0));
-    if (second && first.spoken >= SUPPORT.term && second.spoken >= SUPPORT.term && confidence < SUPPORT.alone) return person('several-areas', 'split it, one field for each part', [first.s.id, second.s.id].sort());
-    if (first.n < SUPPORT.least || !first.spoken || confidence < SUPPORT.lead) return person('low-confidence', `support ${first.n.toFixed(1)}, share ${confidence.toFixed(2)}`, scored.slice(0, 3).map((x) => x.s.id));
+    if (second && first.n >= SUPPORT.term && second.n >= SUPPORT.term && confidence < SUPPORT.alone) return person('several-areas', 'split it, one field for each part', [first.s.id, second.s.id].sort());
+    if (first.n < SUPPORT.least || confidence < SUPPORT.lead) return person('low-confidence', `support ${first.n.toFixed(1)}, share ${confidence.toFixed(2)}`, scored.slice(0, 3).map((x) => x.s.id));
     chosen = first.s;
   }
   const missing = chosen.needs[wants].filter((e) => !evidence.includes(e));
