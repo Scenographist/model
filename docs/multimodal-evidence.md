@@ -43,4 +43,4 @@ One test adds one-pixel noise to 200 synthetic views and compares the stated unc
 - Lens distortion isn't modeled. If it is strong enough to matter, the held-back points should fail.
 - Two dimensions in one drawing can share one mistake, such as a wrong revision. An independent source is stronger.
 - The 5%, 2° and three-sigma limits are choices made for this check, not drawing standards.
-- The draft follows the product's field names at the pinned commit. The product's own schema hasn't been run on it.
+- The product's own schema at the pinned commit accepts the suggestion of a flat drawing as a new decision, once a designer adds its ID and outputs. That shows the shape fits, not that the number is right.
