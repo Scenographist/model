@@ -7,6 +7,8 @@ import { Refusal } from '../core/refusal.ts';
 export const MAX_FILE_BYTES = 64 * 1024 * 1024;
 /** Points, faces or channels one file may expand to. A small file can refer to the same data many times. */
 export const MAX_VALUES = 2_000_000;
+/** Lines or words of one text file. Each costs far more memory than its bytes. */
+export const MAX_WORDS = 8_000_000;
 
 export class Budget {
   #left: number; readonly #code: string;

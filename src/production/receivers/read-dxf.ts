@@ -1,6 +1,6 @@
 /** Reads ASCII DXF faces. DXF has no object ids: six 3DFACEs that close into a box are one object, known only by its layer and order. */
 import { Refusal } from '../../core/refusal.ts';
-import { bounded, Budget } from '../bounded.ts';
+import { bounded, Budget, MAX_WORDS } from '../bounded.ts';
 import type { P3 } from '../../spatial/geometry/exact.ts';
 import { Z_UP_M } from '../../spatial/geometry/frames.ts';
 import { item, type Item, type Readback } from './contract.ts';
@@ -13,6 +13,8 @@ export const readDxf = (text: string): Readback => bounded('MALFORMED_DXF', text
 function read(text: string): Readback {
   if (text.startsWith('AutoCAD Binary DXF')) bad('binary DXF is not supported');
   const budget = new Budget('MALFORMED_DXF');
+  let rows = 1;
+  for (let i = text.indexOf('\n'); i >= 0; i = text.indexOf('\n', i + 1)) if (++rows > MAX_WORDS) bad(`more than ${MAX_WORDS} lines`);
   const lines = text.replace(/\r\n/g, '\n').replace(/\n$/, '').split('\n');
   if (lines.length % 2) bad('group codes and values do not pair up');
   const pairs = lines.flatMap((c, i) => (i % 2 ? [] : [[Number(c), lines[i + 1]!] as const]));

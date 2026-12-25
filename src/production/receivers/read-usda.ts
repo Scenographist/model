@@ -5,7 +5,7 @@
  * and payloads are listed and not opened.
  */
 import { Refusal } from '../../core/refusal.ts';
-import { bounded } from '../bounded.ts';
+import { bounded, MAX_WORDS } from '../bounded.ts';
 import type { P3 } from '../../spatial/geometry/exact.ts';
 import { SCENE, Z_UP_M, multiply, rotationXYZ, transform, type Mat3 } from '../../spatial/geometry/frames.ts';
 import { item, type Item, type Readback } from './contract.ts';
@@ -21,6 +21,7 @@ function tokens(text: string): Token[] {
   let last = 0;
   for (let m = re.exec(text); m; m = re.exec(text)) {
     last = re.lastIndex;
+    if (out.length > MAX_WORDS) bad(`more than ${MAX_WORDS} words`);
     const [all, s, a, p, n, w, x] = m;
     if (s !== undefined) { try { out.push({ k: 'str', v: JSON.parse(`"${s}"`) }); } catch { bad('a string has an unknown escape'); } }
     else if (all.startsWith('"""')) out.push({ k: 'str', v: all.slice(3, -3) });

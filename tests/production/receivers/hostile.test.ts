@@ -9,7 +9,7 @@ import { qualify } from '../../../src/production/receivers/qualify.ts';
 import type { Readback } from '../../../src/production/receivers/contract.ts';
 import { readDxf } from '../../../src/production/receivers/read-dxf.ts';
 import { readGlb } from '../../../src/production/receivers/read-glb.ts';
-import { parseXml, readGdtf, readMvr } from '../../../src/production/receivers/read-mvr.ts';
+import { parseXml, readGdtf, readMvr, unzip } from '../../../src/production/receivers/read-mvr.ts';
 import { readUsda } from '../../../src/production/receivers/read-usda.ts';
 import { Refusal } from '../../../src/core/refusal.ts';
 import { Step, wallIfc } from '../cad/support.ts';
@@ -202,7 +202,37 @@ test('GDTF and MVR: templates share addresses, the first break is the lowest, a 
   assert.deepEqual([two.items[0]!.patch!.universe, two.items[0]!.patch!.address], [1, 1]);
   assert.match(readMvr(rig(fixture('<Focus>NOPE</Focus>'))).problems[0]!, /NOPE does not exist/);
   assert.deepEqual(readMvr(rig(fixture('<Addresses><Network geometry="e" ipv4="10.0.0.1"/></Addresses>'))).unread, ['network addresses']);
-  bad('MALFORMED_XML', () => parseXml('<a><![CDATA[b]]></a>'), /CDATA is not supported/);
+  assert.equal(parseXml('<a>x<![CDATA[<b> & c]]></a>').text, 'x<b> & c'); bad('MALFORMED_XML', () => parseXml('<a>&constructor;</a>'), /unknown entity/);
+});
+
+test('MVR and GDTF: nothing in a fixture or an archive is lost without a word', () => {
+  assert.deepEqual(readMvr(rig(fixture('<Alignments><Alignment/></Alignments><CustomCommands><CustomCommand>x</CustomCommand></CustomCommands>'))).unread, ['Alignments of fixtures', 'CustomCommands of fixtures']);
+  assert.match(definition((s) => s.replace('BeamAngle="18"', 'BeamAngle="abc"')).problems[0]!, /"abc" is not an angle/);
+  for (const m of ['{1,,}{,1,}{,,1}{,,}', '{1,0,0}{0,1,0}{0,0,1}', '{1,0}{0,1}{0,0}{0,0}']) bad('MALFORMED_MVR', () => readMvr(rig(fixture(`<Matrix>${m}</Matrix>`))), /damaged matrix/);
+  assert.deepEqual(readMvr(rig(fixture('<GDTFSpec>a.GDTF</GDTFSpec><GDTFMode>Basic</GDTFMode>'), { files: { 'a.GDTF': zip({ 'description.xml': description() }) } })).files, [{ path: 'a.GDTF', found: true }]);
+  // The directory is changed in place: one entry fewer, the same name twice, another method, a smaller size than the data has.
+  const damaged = (edit: (v: DataView, dir: number, end: number, b: Uint8Array) => void, pack = zip) => { const b = pack({ a: new Uint8Array(5000), b: new Uint8Array(5000) }), v = new DataView(b.buffer, b.byteOffset), end = b.length - 22; edit(v, v.getUint32(end + 16, true), end, b); return () => unzip(b); };
+  bad('MALFORMED_ZIP', damaged((v, _, end) => v.setUint16(end + 10, 1, true)), /does not list/);
+  bad('MALFORMED_ZIP', damaged((_, dir, __, b) => { b[dir + 46 + 1 + 46] = 97; }), /stored twice/);
+  bad('MALFORMED_ZIP', damaged((v, dir) => v.setUint16(dir + 10, 12, true)), /compression 12/);
+  bad('MALFORMED_ZIP', damaged((v, dir) => v.setUint32(dir + 24, 10, true), deflated as typeof zip), /does not unpack/);
+});
+
+test('text that is nothing but lines, words or offsets is refused before it fills the memory', () => {
+  const n = 8_000_001;
+  quick(5000, () => bad('MALFORMED_DXF', () => readDxf('\n'.repeat(n)), /more than 8000000 lines/));
+  quick(20_000, () => bad('MALFORMED_USDA', () => readUsda('a', { a: `#usda 1.0\n(${'a '.repeat(n)}` }), /more than 8000000 words/));
+  quick(20_000, () => bad('MALFORMED_PART21', () => readIfc(`ISO-10303-21;FILE_SCHEMA(('IFC4'));DATA;#1=A(${'$,'.repeat(n / 2)}$);ENDSEC;END-ISO-10303-21;`), /more than 8000000 words/));
+  bad('MALFORMED_GDTF', () => definition((s) => s.replace('Offset="1"', `Offset="${'1,'.repeat(1_000_001)}1"`)), /offsets: the file expands/);
+  bad('MALFORMED_MVR', () => readMvr(rig(`<GroupObject uuid="g" ${Array.from({ length: 50 }, (_, i) => `a${i}=""`).join(' ')}/>`.repeat(40_000))), /expands/);
+});
+
+test('trees that fold back on themselves, and an outline that is too fine', () => {
+  bad('MALFORMED_GLB', () => readGlb(withJson((j) => { j.nodes[0].children = [1]; j.nodes[2].children = [1]; })), /two parents/);
+  bad('MALFORMED_GLB', () => readGlb(withJson((j) => { j.nodes = Array.from({ length: 2_000_001 }, () => 0); })), /nodes: the file expands/);
+  bad('MALFORMED_USDA', () => readUsda('a', { a: '#usda 1.0\n(subLayers = [@a@])\n' }), /refer to each other/);
+  const ring = (n: number) => readIfc(outlined(Array.from({ length: n }, (_, i) => [2 * Math.cos((2 * Math.PI * i) / n), 2 * Math.sin((2 * Math.PI * i) / n)] as const))).parts[0]!.shape;
+  assert.equal(ring(257).defect, 'a profile of 257 points'); assert.equal(ring(256).defect, null);
 });
 
 test('DXF: a box with a wall inside or a side twice is reported, because three faces meet at an edge', () => {

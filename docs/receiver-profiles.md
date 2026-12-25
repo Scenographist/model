@@ -63,8 +63,8 @@ Orientation is conjugated with the same axes, C·R·Cᵀ. No conversion is appli
 | IFC | IFC4, ISO 10303-21 text | straight sweeps of rectangles and polylines, voids, groups, map conversion | text that is not Part 21 | other shapes, per part; other classes, as a problem |
 | STEP | AP203 and AP214, ISO 10303-21 text | planes, right cylinders, lines, arcs, assemblies | text that is not Part 21 | other surfaces, per part; other kinds of solid and solids outside the assembly, as a problem |
 | DXF | ASCII group codes | 3DFACE, layers, `$INSUNITS` for in, ft, mm, cm, m | binary DXF | other entities, as a problem |
-| MVR | 1.6 (DIN SPEC 15801) | nested groups, fixtures, focus points, patch of the first break | other major versions, encrypted entries, compression other than STORE and DEFLATE, CDATA | scene objects, supports, trusses, screens, projectors, later breaks, network addresses, `AUXData` |
-| GDTF | 1.2 (DIN SPEC 15800) | geometry names, DMX modes and offsets, first beam angle | other major versions, CDATA | channels of geometry that is placed by reference |
+| MVR | 1.6 (DIN SPEC 15801) | nested groups, fixtures, focus points, patch of the first break | other major versions, encrypted entries, compression other than STORE and DEFLATE | scene objects, supports, trusses, screens, projectors, later breaks, network addresses, `AUXData`, and every other element of a fixture |
+| GDTF | 1.2 (DIN SPEC 15800) | geometry names, DMX modes and offsets, first beam angle | other major versions | channels of geometry that is placed by reference |
 
 The MVR and GDTF rows were checked against the official text,
 [mvrdevelopment/spec](https://github.com/mvrdevelopment/spec) at `098d3791f77f0895bd859adf01864b4826e2006f`.
@@ -82,7 +82,8 @@ The other rows describe this reader's code. They were not checked against the te
 | Limit | Value |
 |---|---|
 | one file | 64 MiB |
-| an archive with every archive inside it | 64 MiB unpacked and 2,000,000 XML elements |
+| an archive with every archive inside it | 64 MiB unpacked and 2,000,000 XML elements, attributes and characters of DMX offsets |
+| lines of a DXF, words of a USD or Part 21 file | 8,000,000 |
 | values that a GLB, faces that a DXF or corners that a STEP file expands to | 2,000,000 |
 | USD layers | 64 |
 | IFC profile | 256 points; beyond that the part has no volume |
@@ -144,7 +145,7 @@ Observed: 16 and 6 tests, all pass.
 npm test -- tests/production/receivers/hostile.test.ts
 ```
 
-Observed: 24 tests, all pass. They include 3,600 damaged copies, 400 of each of nine good files. Each gives a
+Observed: 27 tests, all pass. They include 3,600 damaged copies, 400 of each of nine good files. Each gives a
 record or a refusal. 701 still give a record, 2,898 are refused by name and one met an error that the reader did
 not expect. Nearly all damaged archives stop at the checksum, so the inner texts of MVR and GDTF are damaged on
 their own as well.
