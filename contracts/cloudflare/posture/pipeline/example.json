@@ -149,6 +149,9 @@
    "alias": "api",
    "status": "ok",
    "reasons": [],
+   "reported": [
+    "public-address"
+   ],
    "observedAt": "2026-01-02T06:00:00.000Z",
    "auditId": "ref_eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeb"
   },
@@ -298,6 +301,10 @@
    "alias": "jobs-dlq",
    "status": "ok",
    "reasons": [],
+   "reported": [
+    "no-consumer",
+    "no-producer"
+   ],
    "items": 0,
    "observedAt": "2026-01-02T06:00:00.000Z",
    "auditId": "ref_eeeeeeeeeeeeeeeeeeeeeeeeeeeeee17"
@@ -324,6 +331,9 @@
    "alias": "assets",
    "status": "ok",
    "reasons": [],
+   "reported": [
+    "public-address"
+   ],
    "observedAt": "2026-01-02T06:00:00.000Z",
    "auditId": "ref_eeeeeeeeeeeeeeeeeeeeeeeeeeeeee1a"
   },
@@ -1468,5 +1478,5 @@
   "Nothing was probed. No address, page, object or row was requested.",
   "A proposal is not a plan and not an approval. It names no value."
  ],
- "ref": "ref_273cdff3e133261a5dc7b5f0097dc9a051ec427d"
+ "ref": "ref_1dd69cd46e1441722d4e0e655754e4d9b868af87"
 }

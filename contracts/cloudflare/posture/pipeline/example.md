@@ -48,6 +48,16 @@ Open: rule-without-evidence-dependency-advisory.
 
 None.
 
+## Reported by the readings
+
+No rule judges these. A public address can be an approved one.
+
+| Tool | Variant | Resource | What |
+| --- | --- | --- | --- |
+| worker.inspect | exposure | api | public-address |
+| state.inspect | consumers | jobs-dlq | no-consumer, no-producer |
+| state.inspect | publicAccess | assets | public-address |
+
 ## Capabilities
 
 | Tool | Variant | About | State | Why |

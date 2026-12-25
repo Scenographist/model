@@ -186,6 +186,16 @@
       },
       "uniqueItems": true
      },
+     "reported": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+       "type": "string",
+       "maxLength": 48,
+       "pattern": "^[a-z][a-z0-9-]*$"
+      },
+      "uniqueItems": true
+     },
      "items": {
       "type": "integer",
       "minimum": 0,

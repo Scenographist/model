@@ -22,6 +22,7 @@ const MAX_STEPS = 500;
 export interface Reading {
   readonly stage: Stage; readonly tool: string; readonly variant: string; /** Kind of the target. */ readonly on: string; readonly targetRef: string; readonly alias: string;
   readonly status: Status | 'not-offered' | 'not-asked'; /** Why it is not whole. */ readonly reasons: readonly string[];
+  /** What the view itself points out. No rule judges these words. `public-address` can be an approved one. */ readonly reported?: readonly string[];
   readonly items?: number; readonly observedAt?: string; readonly auditId?: string;
 }
 /** `measured` can be zero. `no-rows` means that the provider had nothing and did not say zero. `not-read` means that it was not answered. */
@@ -50,6 +51,8 @@ export interface PipelineOptions {
   readonly call: (tool: string, input: object) => Promise<Result>;
   readonly posture: Pick<PostureTools, 'capture'>;
   readonly newRequestId: () => string;
+  /** Lower limits than the built-in ones. */
+  readonly limits?: { readonly pages?: number; readonly steps?: number };
 }
 export interface RunInput {
   readonly baselineRef: string;
@@ -69,8 +72,8 @@ const uniq = (list: readonly string[]): string[] => [...new Set(list)].sort(byTe
 const answered = (r: Result): boolean => r.data !== undefined && (r.status === 'ok' || r.status === 'partial');
 const reasonsOf = (r: Result): string[] => uniq([...r.warnings, ...(r.error && r.error.code !== 'PARTIAL' ? [r.error.code.toLowerCase()] : [])]);
 
-export function createPipeline({ session, catalog, call, posture, newRequestId }: PipelineOptions): { run(input: RunInput): Promise<Report> } {
-  const { clock } = session.options;
+export function createPipeline({ session, catalog, call, posture, newRequestId, limits = {} }: PipelineOptions): { run(input: RunInput): Promise<Report> } {
+  const { clock } = session.options, maxPages = Math.min(limits.pages ?? MAX_PAGES, MAX_PAGES), maxSteps = Math.min(limits.steps ?? MAX_STEPS, MAX_STEPS);
   const offered = new Map(catalog.operations.map((o) => [`${o.tool}/${o.variant}`, o]));
   const unavailable = new Map(catalog.unavailable.map((u) => [u.operation, u.reason]));
 
@@ -101,26 +104,27 @@ export function createPipeline({ session, catalog, call, posture, newRequestId }
       };
       if (!spec || why) return skip('not-offered', why ?? 'not-in-catalogue');
       if (spec.effect !== 'read') throw new Error(`${operation} is not a read`);
-      if (readings.length >= MAX_STEPS) return skip('not-asked', 'step-limit');
+      if (readings.length >= maxSteps) return skip('not-asked', 'step-limit');
       const input = {
         v: 1, target: node.ref, [s.by]: s.variant, ...(spec.windowHours === null ? {} : { window, resolution: 'hour' }),
       };
       const first = await call(s.tool, { ...input, requestId: newRequestId() });
       check();
       let last = first, count = itemsOf(first), pages = 1;
-      const reasons = [...reasonsOf(first)];
+      const reasons = [...reasonsOf(first)], reported = [...reportedBy(first)];
       // A list goes on. A snapshot of the controls is whole from its first page.
       while (count !== null && answered(last) && last.next !== undefined && s.tool !== 'controls.inspect') {
-        if (pages >= MAX_PAGES) { reasons.push('more-not-read'); break; }
+        if (pages >= maxPages) { reasons.push('more-not-read'); break; }
         last = await call(s.tool, { ...input, page: { cursor: last.next }, requestId: newRequestId() });
         check();
         pages += 1;
         if (!answered(last)) reasons.push('more-not-read');
         reasons.push(...reasonsOf(last));
+        reported.push(...reportedBy(last));
         count += itemsOf(last) ?? 0;
       }
       const status = first.status === 'ok' && reasons.length ? 'partial' : first.status;
-      readings.push({ ...about, status, reasons: uniq(reasons), ...(count === null ? {} : { items: count }), ...(answered(first) ? { observedAt: first.observedAt } : {}), auditId: first.auditId });
+      readings.push({ ...about, status, reasons: uniq(reasons), ...(reported.length ? { reported: uniq(reported) } : {}), ...(count === null ? {} : { items: count }), ...(answered(first) ? { observedAt: first.observedAt } : {}), auditId: first.auditId });
       if (s.stage === 'telemetry') measurements.push(measured(s.variant, node, first));
       if (!answered(first)) return;
       if (s.tool === 'controls.inspect') taken.controls.push((first.data as { snapshotRef: string }).snapshotRef);
@@ -159,18 +163,19 @@ export function createPipeline({ session, catalog, call, posture, newRequestId }
       }),
     ];
 
-    const deviations = rules.reduce((n, r) => n + r.deviations, 0);
+    const relations = relationships(graph.nodes, graph.edges), deviations = rules.reduce((n, r) => n + r.deviations, 0);
     const open = uniq([
       ...(said ? [] : ['not-assessed']), ...(said ? judged.warnings : []),
       // A rule that had nothing to compare did not pass.
       ...rules.filter((r) => !r.passed && !r.deviations && !r.missing && !r.accepted).map((r) => `rule-without-evidence-${r.ruleId}`),
-      ...(readings.some((r) => r.stage !== 'telemetry' && r.status !== 'ok') ? ['readings-not-whole'] : []), ...(rules.some((r) => r.accepted) ? ['accepted-deviations'] : []),
+      ...(readings.some((r) => r.stage !== 'telemetry' && r.status !== 'ok') ? ['readings-not-whole'] : []), ...(readings.some((r) => r.reported?.some((c) => !DESCRIBES.has(c))) ? ['reported-by-a-reading'] : []), ...(rules.some((r) => r.accepted) ? ['accepted-deviations'] : []),
+      ...(relations.unresolved.length ? ['relations-unresolved'] : []),
     ]);
     const body = {
       schema: REPORT_SCHEMA, project: scope.project, projectRef, environment: scope.environment, startedAt, finishedAt: isoTime(clock), graphDigest: graph.digest,
       outcome: deviations ? 'deviations-found' : open.length ? 'not-enough-evidence' : 'no-deviation-seen', open, readings, capabilities,
       resources: [...graph.nodes.values()].filter((n) => n.kind !== 'project').map((n) => ({ ref: session.refOf(n.key), alias: n.alias, kind: n.kind, state: n.state, reasons: session.present(n, new Map()).reasons })).sort((a, b) => byText(`${a.kind} ${a.alias} ${a.ref}`, `${b.kind} ${b.alias} ${b.ref}`)),
-      relationships: relationships(graph.nodes, graph.edges), measurements,
+      relationships: relations, measurements,
       assessment: { status: judged.status, reasons: reasonsOf(judged), baselineRef, ...(said ? { assessmentRef: said.assessmentRef } : {}), rules, findings: said?.findings ?? [] }, limits: LIMITS,
     } as const;
     const report = { ...body, ref: session.refOf(`report ${digestJson(body as unknown as Json)}`) };
@@ -191,6 +196,16 @@ export function createPipeline({ session, catalog, call, posture, newRequestId }
     return { counts, unresolved: unresolved.sort((a, b) => byText(JSON.stringify(a), JSON.stringify(b))) };
   }
   return { run };
+}
+
+const PUBLIC = 'public-address';
+/** Words that describe and find no fault. A dead-letter queue has neither reader nor writer of its own. Any other word keeps the report open, also one that is new. */
+const DESCRIBES: ReadonlySet<string> = new Set([PUBLIC, 'no-consumer', 'no-producer']);
+function reportedBy(r: Result): string[] {
+  if (!answered(r)) return [];
+  const d = r.data as { findings?: readonly { readonly code: string }[]; workersDev?: { readonly live?: string }; previewUrls?: { readonly live?: string }; developmentUrl?: string; domains?: readonly { readonly enabled: string }[] };
+  const open = d.workersDev?.live === 'on' || d.previewUrls?.live === 'on' || d.developmentUrl === 'on' || d.domains?.some((x) => x.enabled === 'yes');
+  return [...(Array.isArray(d.findings) ? d.findings.map((f) => f.code) : []), ...(open ? [PUBLIC] : [])];
 }
 
 function itemsOf(r: Result): number | null {

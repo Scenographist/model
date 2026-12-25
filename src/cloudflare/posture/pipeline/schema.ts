@@ -14,7 +14,7 @@ const RELATION = object({ kind: oneOf(...EDGE_KINDS), fromRef: REF, from: NAME, 
 export const REPORT_SCHEMA = 'sceno.cloudflare.posture-report/v1';
 export const REPORT: Schema = object({
   schema: { const: REPORT_SCHEMA }, ref: REF, project: ALIAS, projectRef: REF, environment: oneOf(...ENVIRONMENTS), startedAt: UTC, finishedAt: UTC, graphDigest: DIGEST, outcome: oneOf('deviations-found', 'no-deviation-seen', 'not-enough-evidence'), open: CODES,
-  readings: list(object({ stage: oneOf('discovery', 'configuration', 'telemetry'), tool: TOOL, variant: VARIANT, on: KIND, targetRef: REF, alias: NAME, status: oneOf(...STATUSES, 'not-offered', 'not-asked'), reasons: CODES, items: COUNT, observedAt: UTC, auditId: REF }, ['items', 'observedAt', 'auditId']), 5_000),
+  readings: list(object({ stage: oneOf('discovery', 'configuration', 'telemetry'), tool: TOOL, variant: VARIANT, on: KIND, targetRef: REF, alias: NAME, status: oneOf(...STATUSES, 'not-offered', 'not-asked'), reasons: CODES, reported: CODES, items: COUNT, observedAt: UTC, auditId: REF }, ['reported', 'items', 'observedAt', 'auditId']), 5_000),
   capabilities: list(object({ tool: TOOL, variant: VARIANT, on: KIND, state: oneOf('answered', 'partly', 'not-answered', 'disabled', 'not-offered', 'not-asked', 'none-assigned'), reasons: CODES }), 200),
   resources: list(object({ ref: REF, alias: NAME, kind: KIND, state: oneOf(...NODE_STATES), reasons: CODES }), 5_000),
   relationships: object({ counts: object(Object.fromEntries(EDGE_KINDS.filter((k) => k !== 'owns').map((k) => [k, object(Object.fromEntries(EDGE_STATES.map((s) => [s, COUNT])), EDGE_STATES)]))), unresolved: list(RELATION, 5_000) }),

@@ -36,12 +36,18 @@ Without one, the report has the reading with its reason, and goes on.
 | `outcome` | Meaning |
 | --- | --- |
 | `deviations-found` | At least one rule found a deviation that nobody accepted. `open` lists what else is missing |
-| `no-deviation-seen` | Every rule had evidence, every reading of discovery and configuration was whole, and nothing differed |
+| `no-deviation-seen` | Every rule had evidence, every reading of discovery and configuration was whole, no reading or relation pointed out something else, and nothing differed |
 | `not-enough-evidence` | No deviation was seen, but something is missing. **This is not a pass** |
 
 A rule that had nothing to compare is `rule-without-evidence-…` in `open`. So a baseline without reviewed
 advisories never gives `no-deviation-seen`. Neither does a public Worker or bucket that the baseline does not name
 (`public-worker-not-in-baseline`, `public-bucket-not-in-baseline`). Measurements do not count here: traffic says nothing about a setting.
+So the outcome can be `no-deviation-seen` although every measurement was refused.
+
+`reported` in a reading has what the view itself points out and no rule judges, such as `declared-consumer-absent`.
+It keeps the report open (`reported-by-a-reading`). Three words only describe and do not: `no-consumer`, `no-producer` and
+`public-address`. The last one names every Worker and bucket with a public address, also an approved one.
+A relation that is absent, drifted or unknown gives `relations-unresolved`.
 
 ## What a gap looks like
 

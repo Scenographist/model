@@ -58,9 +58,9 @@ export const json = (value: unknown, status = 200, headers: Record<string, strin
 export const ok = (result: unknown): Answer => json({ success: true, errors: [], messages: [], result });
 export interface Wire { readonly method: string; readonly path: string; readonly operationId: string; readonly body?: { query: string } }
 
-export interface Options { readonly environment?: 'production' | 'preview' | 'development'; /** Answers in place of the provider. Null lets the provider answer. */ readonly provider?: (q: Wire) => Answer | null; readonly fragments?: readonly Fragment[]; readonly startsAfterMs?: number; readonly baseline?: (ref: (alias: string) => string, project: string) => JsonObject; readonly identity?: boolean; /** Whether the product's configuration is given. */ readonly declared?: boolean }
+export interface Options { readonly environment?: 'production' | 'preview' | 'development'; /** Answers in place of the provider. Null lets the provider answer. */ readonly provider?: (q: Wire) => Answer | null; readonly fragments?: readonly Fragment[]; readonly startsAfterMs?: number; readonly baseline?: (ref: (alias: string) => string, project: string) => JsonObject; readonly identity?: boolean; /** Whether the product's configuration is given. */ readonly declared?: boolean; /** More assigned buckets, by name. */ readonly buckets?: readonly string[]; readonly limits?: { pages?: number; steps?: number }; /** Changes an answer on its way to the pipeline. */ readonly answer?: (tool: string, input: Record<string, unknown>, r: Result) => Result }
 
-export async function open({ environment = 'production', provider = () => null, fragments = FRAGMENTS, startsAfterMs = 30 * 3_600_000, baseline, identity = true, declared = true }: Options = {}) {
+export async function open({ environment = 'production', provider = () => null, fragments = FRAGMENTS, startsAfterMs = 30 * 3_600_000, baseline, identity = true, declared = true, buckets = [], limits, answer }: Options = {}) {
   const suffix = { production: '', preview: '-preview', development: '-dev' }[environment];
   const config = workerConfig(CONFIG(environment, suffix, (kind, n = 1) => idFor(kind as Kind, 'aurora', environment, n)), environment);
   const site_ = environment === 'development' ? null : pagesConfig(`name = "stage-site${suffix}"\n[[services]]\nbinding = "API"\nservice = "stage-app${suffix}"\n`, environment);
@@ -81,7 +81,7 @@ export async function open({ environment = 'production', provider = () => null, 
     },
     resources: (id) => [
       { alias: 'apex', kind: 'dns-record', providerId: id('dns'), ...inZone }, { alias: 'rate', kind: 'ruleset', providerId: id('ruleset', 2), ...inZone }, { alias: 'admin', kind: 'access-app', providerId: id('access-app'), account: 'main' },
-      { alias: 'create', kind: 'api-operation', providerId: id('api-operation', 2), ...inZone },
+      { alias: 'create', kind: 'api-operation', providerId: id('api-operation', 2), ...inZone }, ...buckets.map((name) => ({ alias: name, kind: 'r2' as const, providerId: name, account: 'main' })),
     ],
   });
   const { session } = w;
@@ -92,8 +92,11 @@ export async function open({ environment = 'production', provider = () => null, 
   const asked: string[] = [];
   let n = 0;
   const pipeline = createPipeline({
-    session, catalog: session.options.catalog, posture, newRequestId: () => `00000000-0000-4000-9000-${String(++n).padStart(12, '0')}`,
-    call: (tool, input) => { const i = input as Record<string, unknown>; asked.push(`${tool}/${String(i['view'] ?? i['kind'] ?? i['series'] ?? 'default')}`); return w.ask(tools[tool]!, tool, input); },
+    session, catalog: session.options.catalog, posture, ...(limits ? { limits } : {}), newRequestId: () => `00000000-0000-4000-9000-${String(++n).padStart(12, '0')}`,
+    call: (tool, input) => { const i = input as Record<string, unknown>; asked.push(`${tool}/${String(i['view'] ?? i['kind'] ?? i['series'] ?? 'default')}`); 
+      // A test that makes up a cursor gets the first page again, and changes it.
+      const { page: _, ...plain } = i;
+      return answer ? w.ask(tools[tool]!, tool, plain).then((r) => answer(tool, i, r)) : w.ask(tools[tool]!, tool, input); },
   });
   const site = w.ref('site'), main = w.ref('main'), baselineRef = session.refOf('baseline');
   /** What identity.inspect says about the grants (#75). This profile lists the operations of the pipeline only, so its parts are asked for here. */
