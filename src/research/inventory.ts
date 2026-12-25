@@ -41,6 +41,15 @@ export function inventory(report: Report, relevance: ReadonlyMap<string, readonl
     (r.disposition === "duplicate" ? held.duplicates : held.corrections).push(r.locator);
     by.set(key, held);
   }
+  // One row that differs makes every original of an ID conflicting. Those that are the same are still copies.
+  const first = new Map<string, string>();
+  for (const r of report.rows) {
+    const s = sources.get(r.source);
+    if (!s || r.resolvedId === null || r.disposition !== "conflicting") continue;
+    const key = `${s.population}:${r.resolvedId}`, row = `${key}:${r.rowDigest}`, held = by.get(key) ?? { duplicates: [], corrections: [] };
+    if (first.has(row)) held.duplicates.push(r.locator); else first.set(row, r.locator);
+    by.set(key, held);
+  }
   const known = new Set(report.catalogue.map((e) => `${e.population}:${e.id}`));
   requireThat([...relevance].every(([key, issues]) => known.has(key) && issues.every((n) => Number.isSafeInteger(n) && n > 0)), "relevance-of-unknown-entry");
   return report.catalogue.map((e) => {

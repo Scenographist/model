@@ -76,3 +76,16 @@ test("the public summary names no catalogue that was not cleared", () => {
   const { report } = run([{ id: "a", bytes: tsv(COLUMNS, [syntheticRow("A")]), over: { population: "client-smith-private", refersTo: "client-smith-private" } }]);
   assert.deepEqual(inventorySummary(inventory(report)).waves, { "catalogue 1": 1 });
 });
+
+test("copies are listed beside a conflict, and a correction goes only to the catalogue it names", () => {
+  const a = { population: "one", refersTo: "one", path: "a.tsv" }, b = { population: "two", refersTo: "two", path: "b.tsv" };
+  const { report } = run([{ id: "a", bytes: tsv(COLUMNS, [syntheticRow("A"), syntheticRow("A"), syntheticRow("A", { License: "GPL-3.0" })]), over: a }, { id: "b", bytes: tsv(COLUMNS, [syntheticRow("A")]), over: b },
+    { ...fixes([["A", "version", "1.0", "2"]]), over: { ...fixes([]).over, population: "log", refersTo: "two" } }]);
+  assert.deepEqual(inventory(report).map((r) => [r.wave, r.duplicates, r.corrections, r.version]), [["one", ["a:3"], [], "1.0"], ["two", [], ["log:2"], "2"]]);
+});
+
+test("a run that is not complete, or a table in another role, is not ready", () => {
+  const { m, report } = run([{ id: "a", bytes: tsv(COLUMNS, [syntheticRow("A")]), over: { path: "a.tsv", tab: null } }]), owned = { ...m, fixture: false }, own = { ...report, fixture: false, manifestDigest: digestOf(owned) };
+  const want = (role: "original" | "evidence") => [{ name: "a", path: "a.tsv", tab: null, role, why: "" }];
+  assert.deepEqual([readiness(owned, own, want("original"), []).ready, readiness(owned, { ...own, complete: false }, want("original"), []).ready, readiness(owned, own, want("evidence"), []).ready], [true, false, false]);
+});
