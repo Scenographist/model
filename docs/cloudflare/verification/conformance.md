@@ -139,7 +139,7 @@ Pass `profiles: ['aurora-production']` and `checks: ['pagination']`. The detail 
 
 A second agent, which had not written the suite, reviewed it. It found gaps where a wrong broker would have passed. These are closed, and each has a planted defect that is now found: a secret or an extra field in a query, a cached answer after the credential ended, a denial that is worth another try, a wait that is too short, a time in the future, `data: null`, a missing optional field, a continuation that never ends, an audit record without the caller, and one failed read of several that nobody hears about. The changes, releases and recoveries now compare queries as well, and an upload may only have the fields of #96.
 
-The stricter checks found one fault in real code, in `known-failures.json`: 401 and 403 from the provider are marked as worth another try.
+The stricter checks found one fault in real code: 401 and 403 from the provider were marked as worth another try. Its owner fixed it in 156907b.
 This was a review by an agent. No person has reviewed the answers.
 
 ## Limits

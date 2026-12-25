@@ -10,7 +10,7 @@ import * as writes from './writes.ts';
 
 const dir = 'contracts/cloudflare/verification/conformance/', siblings = await loadSiblings(), expectations = loadExpectations(`${dir}expectations.catalog.json`);
 
-const NOT_ASKED = ['change.plan', 'change.validate', 'edge.configure', 'health.inspect', 'job.inspect', 'job.cancel', 'posture.assess', 'posture.compare', 'release.promote', 'state.configure', 'state.create', 'usage.inspect', 'worker.build', 'worker.deploy', 'worker.rollback'];
+const NOT_ASKED = ['change.plan', 'change.validate', 'edge.configure', 'health.inspect', 'job.cancel', 'job.get', 'posture.assess', 'posture.compare', 'release.promote', 'state.configure', 'state.create', 'usage.inspect', 'worker.build', 'worker.deploy', 'worker.rollback'];
 test('in a tree with every branch, no part is left out', { skip: process.env['CLOUDFLARE_ALL_BRANCHES'] === '1' ? false : 'only for the integration run' }, async () => {
   assert.ok(siblings); assert.ok(await loadSiblings({ identity: true })); assert.ok(partsPresent()); assert.deepEqual([writes.present, releases.present, recoveries.present, locals.present], [true, true, true, true]);
 });
