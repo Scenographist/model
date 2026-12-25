@@ -202,6 +202,16 @@ test('the age of a job counts from its end, however long it was open', async () 
   assert.deepEqual(await j.retire(101 * DAY, 131 * DAY), { dropped: 1, heldBy: null });
 });
 
+test('a clock that was put back does not make a job that has just ended look old', async () => {
+  const time = new ManualClock(100 * DAY), store = new MemoryJournal(), j = await JobJournal.open({ store, clock: time, project: 'alpha-stage', environment: 'production' });
+  await j.reserve(record(1, { createdAt: 10 * DAY })); await j.start(ref('job 1'), ref('dispatch'));
+  await j.reserve(record(2, { createdAt: 100 * DAY })); await j.settle(ref('job 2'), 'cancelled-before-send', 'cancelled');
+  // The process starts again with a wrong clock.
+  const k = await JobJournal.open({ store, clock: new ManualClock(40 * DAY), project: 'alpha-stage', environment: 'production' });
+  await k.settle(ref('job 1'), 'done', 'change-observed');
+  assert.deepEqual(await k.retire(70 * DAY, 101 * DAY), { dropped: 0, heldBy: ref('job 1') });
+});
+
 test('a front that is missing without a word about it is noticed', async () => {
   const { store, j } = await aged(), cut = 5, line = JSON.parse(store.lines[cut - 1]!) as { digest: string };
   void j;

@@ -95,25 +95,38 @@ test('what is no longer allowed when its turn comes is not sent', async () => {
   }
 });
 
+/** Looks again at a job whose outcome nobody knew. */
+const look = async (w: World, ref: string) => w.drive(w.manager.work(w.manager.reconcileUnknown(ref)!));
+
 test('the ledger settles a lost answer, and nothing is sent twice', async () => {
   const run = async (answer: Answer) => {
     const w = await hostWorld(), c = w.connect(w.p.session()), r = await c.call('preview.release', w.approved(c));
     w.setReader(w.p.session('observer', { subject: 'agent:readback' })); w.setAnswer(answer);
     const end = await w.runOne(), seen = await c.call('job.get', { target: job(r), jobRef: job(r) });
-    return { w, c, end, warnings: seen.warnings };
+    return { w, c, end, ref: job(r), warnings: seen.warnings };
   };
   const after = await run('lost-after'), refused = await run('refused'), before = await run('lost-before');
   assert.deepEqual([after.end, after.warnings, after.w.effects], ['done', ['job-done', 'change-observed'], 1]);
   assert.deepEqual([refused.end, refused.warnings, refused.w.effects], ['failed', ['job-failed', 'provider-refused'], 0]);
-  // The old state proves nothing until the settle time of #84 has passed. Then it does.
-  assert.deepEqual([before.end, before.warnings, before.w.effects], ['failed', ['job-failed', 'change-did-not-happen'], 0]);
+  // The old state proves nothing while the change may still land. Then it does.
+  assert.deepEqual([before.end, before.w.effects], ['unknown', 0]);
+  before.w.clock.advance(10 * 60_000);
+  assert.equal(await look(before.w, before.ref), 'unknown');
+  before.w.clock.advance(5 * 60_000);
+  assert.equal(await look(before.w, before.ref), 'failed');
+  assert.deepEqual((await before.c.call('job.get', { target: before.ref, jobRef: before.ref })).warnings, ['job-failed', 'change-did-not-happen']);
   assert.ok(before.w.events().includes('unknown:NO_ANSWER') && before.w.events().includes('reconciled'));
-  // The lost change may still land, so its target takes no other one for a while. Then it does.
-  before.w.setAnswer('ok');
-  const again = async () => { const r = await before.c.call('preview.release', before.w.approved(before.c)); return [await before.w.runOne(), (await before.c.call('job.get', { target: job(r), jobRef: job(r) })).warnings, before.w.effects]; };
+  // One that lands late is found, and was never called a failure.
+  const late = await run('lost-before'), e = late.w.ledger.unresolved()[0]!;
+  assert.equal(late.end, 'unknown');
+  late.w.p.state.set('api', e.facts.afterDigest!);
+  assert.equal(await look(late.w, late.ref), 'done');
+  // Its target takes no other change for a while, although this one is settled.
+  late.w.setAnswer('ok');
+  const again = async () => { const r = await late.c.call('preview.release', late.w.approved(late.c)); return [await late.w.runOne(), (await late.c.call('job.get', { target: job(r), jobRef: job(r) })).warnings, late.w.effects]; };
   assert.deepEqual(await again(), ['failed', ['job-failed', 'not-sent'], 0]);
-  assert.ok(before.w.events().some((e) => e.endsWith(':TARGET_QUIET')));
-  before.w.clock.advance(15 * 60_000);
+  assert.ok(late.w.events().some((e) => e.endsWith(':TARGET_QUIET')));
+  late.w.clock.advance(15 * 60_000);
   assert.deepEqual((await again()).slice(0, 1), ['done']);
 });
 
@@ -266,13 +279,15 @@ test('a crash at any line ends without a second send, and blocks the target only
   for (let stop = 1; stop <= all.length; stop++) {
     const { w } = await at(stop), x = await hostWorld({ after: w, audit: copy(w.auditStore), queue: copy(w.queueStore) });
     x.setReader(x.p.session('observer', { subject: 'agent:readback' }));
-    const end = await x.runOne();
+    let end = await x.runOne();
     ends.push(`${all[stop - 1]} ${end}`);
+    // Nobody knows whether it was sent, so nobody can say so before it can no longer land.
+    if (end === 'unknown') { x.clock.advance(15 * 60_000); end = await look(x, x.jobs.open()[0]!.jobRef); assert.equal(end, 'failed'); }
     assert.equal(x.effects, 0, 'a restart only looks');
     assert.equal(x.jobs.open().length, 0, 'nothing is left open');
   }
-  // Before `queue:started` nothing was started, so the job is only cancelled. After it, `failed` was `unknown` before, until a person had looked.
-  assert.deepEqual(ends, ['ledger:decided null', 'queue:queued null', 'ledger:decided null', 'queue:started failed', 'ledger:decided failed', 'ledger:reserved failed', 'ledger:started failed', 'queue:sending failed']);
+  // Before `queue:started` nothing was started, so the job is only cancelled. From `ledger:started` on it may have been sent.
+  assert.deepEqual(ends, ['ledger:decided null', 'queue:queued null', 'ledger:decided null', 'queue:started failed', 'ledger:decided failed', 'ledger:reserved failed', 'ledger:started unknown', 'queue:sending unknown']);
 });
 
 test('a request that the ledger already answered ends as that write did', async () => {
@@ -280,7 +295,9 @@ test('a request that the ledger already answered ends as that write did', async 
   const { w } = await crashed('crash-before', requestId(7)), x = await hostWorld({ after: w, queue: new MemoryJournal() }), d = x.connect(x.p.session());
   const r = await d.call('preview.release', { ...x.approved(d), requestId: requestId(7) });
   x.setReader(x.p.session('observer', { subject: 'agent:readback' }));
-  assert.deepEqual([r.status, await x.runOne(), x.effects], ['pending', 'failed', 0]);
+  assert.deepEqual([r.status, await x.runOne(), x.effects], ['pending', 'unknown', 0]);
+  x.clock.advance(15 * 60_000);
+  assert.equal(await look(x, job(r)), 'failed');
   assert.ok(x.events().includes('decided:DUPLICATE_REQUEST') && x.ledger.unresolved().length === 0, 'it was settled first, not passed over');
 });
 
