@@ -4,7 +4,8 @@ import { digestJson } from '../../../core/digest.ts';
 import { isPlainObject, type JsonObject, type Schema, validate } from '../../../core/json-schema.ts';
 import { Refusal } from '../../../core/refusal.ts';
 import { type HostDecision, requireHost } from '../boundary/versions.ts';
-import { type Catalog, isCatalog, list, object, text } from '../catalog/index.ts';
+import type { Clock } from '../../../core/clock.ts';
+import { type Catalog, isCatalog, list, object, operationId, text } from '../catalog/runtime.ts';
 import { hasGraph, isCatalogOf, isVerified, type VerifiedRelease } from './release.ts';
 
 export const CHECKLIST_SCHEMA = 'sceno.model.cloudflare.activation-checklist/v1';
@@ -29,18 +30,26 @@ const granted = new WeakSet<object>();
 export const isActivation = (a: unknown): a is Activation => typeof a === 'object' && a !== null && granted.has(a);
 
 /** Throws with everything that is missing. Nothing is sent, and nothing is remembered. */
-export function activate(given: { readonly host: HostDecision | null; readonly release: VerifiedRelease; readonly catalog: Catalog; readonly configuration: JsonObject; readonly policy: InstallationPolicy; readonly checklist: Checklist; readonly confirmations: readonly Confirmation[] }): Activation {
+export function activate(given: { readonly clock: Clock; readonly host: HostDecision | null; readonly release: VerifiedRelease; readonly catalog: Catalog; readonly configuration: JsonObject; readonly policy: InstallationPolicy; readonly checklist: Checklist; readonly confirmations: readonly Confirmation[] }): Activation {
   const { release, catalog, policy, checklist, confirmations } = given;
   const host = requireHost(given.host);
   if (!isVerified(release)) throw new Refusal('NO_INTEGRITY_PROOF', 'the package was not checked against its published digest');
   const invalid = [[CHECKLIST, checklist, 'the checklist'], [CONFIRMATIONS, confirmations, 'the confirmations'], [POLICY, policy, 'the installation policy']].filter(([s, v]) => !validate(s as Schema, v).valid).map(([, , what]) => `${String(what)} cannot be read`);
   if (invalid.length || !isPlainObject(given.configuration)) throw new Refusal('NOT_READY', invalid.length ? invalid : 'the configuration cannot be read');
+  const today = new Date(given.clock.now()).toISOString().slice(0, 10);
   const { manifest, digest } = release, configurationDigest = digestJson(given.configuration), out: string[] = [];
+  if (host.decidedOn > today) out.push('the decision about the host is from the future');
   if (manifest.host !== host.host) out.push('the package was built for another host');
   if (!hasGraph(release)) out.push('the imports of the package were not checked');
   if (manifest.pins.some((p) => digestJson(p) !== PIN_DIGEST)) out.push('a pinned package is not the reviewed one');
   if (!isCatalog(catalog) || catalog.reviewedDigest === null) out.push('the catalogue was not compiled with review records');
   else if (!isCatalogOf(manifest, catalog)) out.push('the catalogue is not the one of the package');
+  else {
+    // What was only made up for a test says nothing about the provider.
+    const off = new Set(catalog.unavailable.map((u) => u.operation));
+    const unproven = catalog.operations.filter((o) => !off.has(operationId(o)) && (o.provider.kind === 'rest' || o.provider.kind === 'graphql') && [o.source, o.permissions.evidence].some((e) => e?.kind !== 'provider' || e.readOn > today));
+    if (unproven.length) out.push(`${unproven.length} operations have no evidence from the provider, for example ${operationId(unproven[0]!)}`);
+  }
   if (policy.releaseDigest !== digest) out.push('the installation policy names another package');
   if (policy.configurationDigest !== configurationDigest) out.push('the installation policy names another configuration');
   if (digestJson(checklist) !== CHECKLIST_DIGEST) out.push('the checklist is not the reviewed one');

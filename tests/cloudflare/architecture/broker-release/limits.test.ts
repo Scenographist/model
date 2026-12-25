@@ -6,7 +6,7 @@ import { digestJson } from '../../../../src/core/digest.ts';
 import { activate, activationOf, Deployment, describeRelease, type DeploymentPorts, fixedWire, type HttpRequest, NOWHERE, type SdkOptions, sdkWire, singleOrigin, verifyGraph, verifyRelease } from '../../../../src/cloudflare/architecture/broker-release/index.ts';
 import { scope } from '../transport/support.ts';
 import { fakeSdk } from './fake-sdk.ts';
-import { activation, configuration, deploy, FILES, gate, importsOf, meta, newSim, PIN, release } from './support.ts';
+import { activation, configuration, deploy, FILES, gate, importsOf, meta, newSim, PIN, release, synthetic } from './support.ts';
 
 const said = (r: any) => [r.status, r.error?.code ?? null, r.warnings];
 const DENIED = ['denied', 'DENIED', []];
@@ -185,12 +185,13 @@ test('without an activation a client sends to a name that cannot exist', async (
 test('a client can send nothing else than the operation', async () => {
   const sent: HttpRequest[] = [], http = { send: async (r: HttpRequest) => { sent.push(r); return { status: 200, headers: {}, body: '{}' }; } };
   const base = 'https://api.cloudflare.com/client/v4', put = { operationId: 'x', method: 'POST' as const, path: '/zones', query: { a: 1 }, body: { b: 1, c: 'd' } };
-  const context = { credential: { ref: 'r', secret: 's' }, requestId: 'x', maxBytes: 1000, timeoutMs: 1000 }, headers = { authorization: 'Bearer s' };
+  const context = { credential: { ref: 'r', secret: 's' }, requestId: 'x', maxBytes: 1000, timeoutMs: 1000 }, headers = { authorization: 'Bearer s', 'content-type': 'application/json' };
   const writes = (url: string, init: any) => sdkWire(((o: SdkOptions) => ({ post: () => o.fetch(url, { headers, ...init }) })) as any, http, activation()).send(put, context);
   for (const [url, init] of [
     [`${base}/accounts/other/workers/scripts/prod`, { method: 'DELETE' }], [`${base}/zones?a=1`, { method: 'PUT', body: '{"b":1,"c":"d"}' }], [`${base}/zones?a=2`, { method: 'POST', body: '{"b":1,"c":"d"}' }], [`${base}/zones?a=1`, { method: 'POST', body: '{"b":2,"c":"d"}' }],
     [`${base}/zones?a=1`, { method: 'POST' }], [`${base}/zones?a=1`, { method: 'POST', body: 'not json' }], [`${base}/zones?a=1`, { method: 'POST', body: new TextEncoder().encode('{"b":1,"c":"d"}') }],
   ] as const) await assert.rejects(writes(url, init), /WRONG_REQUEST/, `${JSON.stringify(init)} ${url}`);
+  await assert.rejects(writes(`${base}/zones?a=1`, { method: 'POST', body: '{"b":1,"c":"d"}', headers: { ...headers, 'content-type': 'text/plain' } }), /WRONG_REQUEST: the body is JSON/);
   assert.equal(sent.length, 0);
   await writes(`${base}/zones?a=1`, { method: 'POST', body: '{ "c": "d", "b": 1 }' });
   assert.deepEqual([sent.length, sent[0]!.body], [1, '{"b":1,"c":"d"}'], 'another layout is fine, and the compiled text is sent');
@@ -278,4 +279,51 @@ test('the quiet time of a credential outlives the package', async () => {
   const next = d.start(), sent = sim.attempts.length;
   assert.equal((await d.call('dns.records', d.input(2), d.session(next), next)).error?.code, 'THROTTLED');
   assert.equal(sim.attempts.length, sent);
+});
+
+test('no import leads out of the package, and none can hide', () => {
+  const entry = 'src/cloudflare/index.ts', core = { 'src/core/refusal.ts': '' };
+  const checks = (files: Record<string, string>, parser: any = importsOf) => () => { const r = describeRelease(files, meta()); verifyGraph(verifyRelease(r.manifest, files, r.digest), files, parser); };
+  assert.doesNotThrow(checks({ [entry]: "import '../../src/core/refusal.ts';", ...core }));
+  for (const text of ["import '../../../src/core/refusal.ts';", "import '../../../../../src/core/refusal.ts';"]) assert.throws(checks({ [entry]: text, ...core }), /BUILD_GRAPH: an import leads out/, text);
+  for (const text of ["import '../%2e%2e/src/core/refusal.ts';", "import '../core/refusal.ts?x';", "import '..\\\\core/refusal.ts';"]) assert.throws(checks({ [entry]: text, ...core }), /BUILD_GRAPH/, text);
+  for (const text of ['await import(name);', 'import(`node:${n}`);', "process.getBuiltinModule('net');", "require('net');", "fetch('x');", 'process.env.X;']) assert.throws(checks({ [entry]: text }), /name cannot be read/, text);
+  const blind = (text: string) => importsOf(text).filter((n) => n !== null);
+  for (const parser of [blind, () => [], () => [null]]) assert.throws(checks({ [entry]: '' }, parser), /the parser does not see/);
+  for (const file of ['src/core/addon.node', 'src/core/x.wasm', 'src/core/install.sh', 'src/core/tool']) assert.throws(checks({ [entry]: '', [file]: '' }), /code that nothing in it needs/, file);
+  for (const content of ['{"scripts":{"postinstall":"node x"}}', '{', '[]']) assert.throws(checks({ [entry]: '', 'package.json': content }), /package.json has scripts/, content);
+  assert.doesNotThrow(checks({ [entry]: '', 'package.json': '{"type":"module"}', LICENSE: 'x', 'docs/README.md': 'x' }));
+  for (const text of ['x\uFFFD', 'x\uD800']) assert.throws(() => describeRelease({ [entry]: text }, meta()), /INVALID_RELEASE: a file is not text/);
+});
+
+test('operations with any name of the catalogue can be released', () => {
+  const operations = ['identity.inspect/tokenHealth', 'worker.inspect/version-build', 'state-map.read/default'];
+  assert.deepEqual(describeRelease(FILES, meta({ operations })).manifest.operations, [...operations].sort());
+  for (const bad of ['x', 'a.b', 'A.b/c', 'a.b/c d']) assert.throws(() => describeRelease(FILES, meta({ operations: [bad] })), /INVALID_RELEASE/, bad);
+});
+
+test('made-up evidence and a decision from the future activate nothing', () => {
+  const built = release({ host: 'separate-package', catalogDigest: synthetic.digest }), all = gate(built);
+  assert.throws(() => activate({ ...all, catalog: synthetic }), /NOT_READY: \d+ operations have no evidence from the provider/);
+  const good = gate();
+  assert.doesNotThrow(() => activate(good));
+  assert.throws(() => activate({ ...good, host: { ...good.host, decidedOn: '2099-01-01' } }), /decision about the host is from the future/);
+  assert.throws(() => activate({ ...good, clock: { now: () => Date.parse('2025-01-01T00:00:00Z') } as any }), /have no evidence/, 'read before it could be');
+});
+
+test('a write ends every answer that was kept before it', async () => {
+  const sim = newSim();
+  let slot = 'aurora-production-read';
+  const d = deploy(sim, 'aurora', { config: { cacheMs: 300_000 }, ports: { authorize: () => ({ ...agent, credentialRef: slot }) } });
+  const read = async (n: number) => { slot = 'aurora-production-read'; const r = await d.call('dns.records', d.input(n)); assert.equal(r.status, 'ok'); return r.warnings.includes('cached'); };
+  const write = (n: number) => { slot = 'aurora-production-write'; return d.call('worker.upload', d.input(n)); };
+  assert.deepEqual([await read(1), await read(2)], [false, true]);
+  assert.equal((await write(3)).status, 'ok');
+  assert.deepEqual([await read(4), await read(5)], [false, true], 'read again after the write');
+  sim.fault({ match: { times: 1 }, fault: { kind: 'timeout-after-effect' } });
+  const lost = await write(6);
+  assert.equal(lost.status, 'unknown');
+  assert.deepEqual([await read(7), await read(8)], [false, false], 'nothing is kept while a write may still land');
+  d.installation.reconciled(lost.auditId);
+  assert.deepEqual([await read(9), await read(10)], [false, true]);
 });

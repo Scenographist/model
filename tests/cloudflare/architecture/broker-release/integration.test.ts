@@ -1,4 +1,4 @@
-// The composition with the parts of #94 and #102, and with a stand-in for #84.
+// The composition with the parts of #94 and #102, and with a stand-in for #84. `policed.test.ts` has the real one.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { digestJson } from '../../../../src/core/digest.ts';
@@ -52,7 +52,7 @@ test('the MCP server of #94 calls through the composed broker', async () => {
 test('the ledger of #84 keeps the trail, and takes no write that was not reserved', async () => {
   const sim = newSim(), entries: { facts: any; decision: string; end?: any }[] = [];
   let works = true;
-  // Test only. It keeps what it is given, as the real one does; that one was tried in a separate checkout.
+  // Test only. It keeps what it is given, as the real one does; it makes a broken journal easy to play.
   const ledger = (project = 'aurora'): LedgerPort => ({ project, environment: 'production', recordDecision: async (i) => { if (!works) throw new Error('disk'); entries.push({ facts: i.facts, decision: i.decision }); return `ledger ${entries.length - 1}`; }, finalize: async (id, end) => { entries[Number(id.slice(7))]!.end = end; } });
   const direct = ledgerAudit(ledger(), catalog), intent = { auditId: 'ref_partial-record-0', operation: 'dns.records/default', requestId: 'x', tenant: 'aurora', subject: 'agent', environment: 'production' as const, policyRevision: 'policy-1', inputDigest: '0'.repeat(64), at: 0 };
   await direct.begin(intent);

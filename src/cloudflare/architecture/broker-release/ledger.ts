@@ -1,7 +1,7 @@
 // Lets the ledger of #84 keep the audit trail of a deployment. Only the part
 // that is used is named here, so this file needs nothing from that issue.
 import { Refusal } from '../../../core/refusal.ts';
-import { type Catalog, operationId } from '../catalog/index.ts';
+import { type Catalog, operationId } from '../catalog/runtime.ts';
 import type { DeploymentPorts } from './compose.ts';
 
 export interface LedgerPort {

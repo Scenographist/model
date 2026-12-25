@@ -14,6 +14,7 @@ the host (#72). **Nothing here can be installed, published or started for real.*
 | `installation.ts` | Install, upgrade and roll back |
 | `activation.ts` | The gate to a real provider |
 | `ledger.ts` | Lets the ledger of #84 keep the audit trail |
+| `policed.ts` | Puts the policy engine (#83) and its ledger (#84) in front of a deployment |
 
 ## Where the boundary is
 
@@ -63,8 +64,8 @@ method, address and body. Anything else is refused as `WRONG_REQUEST`.
 
 A client that was made without an activation sends to `https://provider.invalid`, a
 name that cannot exist. One that was made with an activation carries it, and a
-deployment refuses it for any other package, project or label. A host that wraps
-such a client in an object of its own takes that check away.
+deployment refuses it for any other package, project or label. A `provider` source
+takes no other client.
 
 Redirects are not followed: the port is told `manual`, and the transport treats
 a 3xx as a failure.
@@ -80,9 +81,12 @@ commit, the digest of the catalogue, and the digest of every file.
 such as the approving pull request. Without one it answers `NO_INTEGRITY_PROOF`.
 `verifyGraph(release, files, importsOf)` follows every import from the `entry` of the
 manifest. It refuses a file that is missing, code that nothing needs, and any module
-but five of Node, none of them for the network. The parser comes from the host, for
-example `ts.preProcessFile`. It sees imports, not globals such as `fetch`: the
-boundary test of #72 looks for those in this repository.
+but `node:crypto` and `node:util`. It also refuses an import that leads out of the
+package, one whose name cannot be read, `eval`, `require`, `process.getBuiltinModule`,
+the environment and `fetch`, native code, and a `package.json` with scripts. The
+parser comes from the host and is tried on known text first. `importsOf` of
+`boundary/scan.ts` (#72) fits; `ts.preProcessFile` does not, because it skips an
+import with a computed name.
 
 ## Install, upgrade, roll back
 
@@ -117,6 +121,9 @@ installation.rollback(installation.running);
   request starts after the policy engine has answered.
 - A session is checked again after the policy engine, and around the lease of the
   credential and the claim of a write.
+- A write ends every answer that was kept before it, and nothing is kept while one is
+  under way or its outcome is unknown. A change that is made elsewhere is only seen
+  when `cacheMs` is over.
 - A cached answer needs a lease too, so taking a credential back takes effect at once.
 - Every refusal and every cached answer is recorded, with the digest of its input.
   Only an envelope without a valid request id is rejected without a record, because
@@ -136,6 +143,9 @@ is the rehearsal. The test runs it.
 2. The package was verified, its imports were followed, and it was built for that host.
    The official SDK can only be used if the package pins exactly the reviewed version.
 3. The catalogue was compiled with review records and is the package's own, with the same list of operations.
+   Each callable operation has evidence that was read at the provider, for its route and
+   for its permissions. The catalogue calls such an operation `offline`: it has no word
+   for more, and this gate decides.
 4. The installation policy, kept apart from the package, names this package and this configuration.
 5. Each item of [the checklist](../../../contracts/cloudflare/architecture/broker-release/activation-checklist.v1.json)
    is confirmed for this package by a named reviewer who is not its author. The digest
@@ -156,15 +166,34 @@ and one audit record.
 |---|---|---|
 | #102 at `664c820` | Its suite, on the broker composed here, in all six profiles | 348 tested, 0 failed, 116 that do not apply, 6 blocked: two planners (#89), and four permissions that are proposals |
 | #94 at `5bacdd4` | A tool call through its gateway, in two pages, then after an upgrade | Passes. The upgrade ends the session |
-| #84 at `ca0a515` | `ledgerAudit` with its real `Ledger`, in a separate checkout | Reads and refusals are recorded, and a broken journal stops every call |
+| #75, #83 and #84 at `50c20b9` | `policed`, with their real authority, engine and ledger over the simulator | See below. Also `ledgerAudit` alone, for reads and refusals |
 
-The ledger has no word for a partial answer. It is kept as `succeeded` with the reason
-`OTHER`.
+## With policy and ledger
 
-#84 is not merged here: its policy fixtures (#83) do not fit the current
-catalogue rules yet. A stand-in is used in the tests. Until that is done, a
-write through `ledgerAudit` is refused before it is sent, because only the
-policy engine can reserve one.
+`policed({ … })` returns the ports for `new Deployment` and, with `over(deployment)`,
+the way in for an adapter. One call is then one action of the ledger's
+`AuditedPolicy`: decided, recorded and, for a write, reserved before the broker runs.
+
+- Calls that go around it get no scope, credential or claim. They are refused, in the same ledger.
+- The secret stays inside `use` of #75 while the call runs, and is opened again before
+  each request. A stop or a revocation between two requests ends the call. An answer that
+  repeats the secret is withheld.
+- The caller cannot name a plan. The host finds the approved one with `approvalOf`,
+  and with it the digest of the input that the approver saw (`approvedInput`). Any other
+  input counts as not approved, and does not use the approval up.
+- A write whose answer is lost is read back at once. While its outcome is unknown the
+  package stays in place. `settle(session, auditId)` reads again and releases it.
+- If the readback finds that the write took effect, or if a request is repeated, the
+  answer is gone. The result is `unknown` with the warning `applied`, and for a repeat
+  `duplicate` with the first record in `evidenceRefs`. `applied` means that it is done:
+  nobody has to send it again.
+
+The caller gets the audit id of the ledger. A partial answer is kept there as
+`succeeded`: the ledger has no word for it. `ledgerAudit` adds the reason `OTHER`.
+
+The host still has to bring the plan store (#89), the read of a target's state for the
+engine, and a journal on a disk. The tests use invented plans, approvers and keys, and
+a journal in memory.
 
 Cost, seen once on the development container: 0.6 ms to start a deployment, 0.3 ms for a
 cached call. This says nothing about a real provider.
