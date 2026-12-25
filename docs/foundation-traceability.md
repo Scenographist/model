@@ -37,8 +37,8 @@ No issue here has had an independent review, and each one asks for it. So none i
 | #72 | Where the broker runs | `docs/cloudflare/architecture/boundary.md` | none | **Owner** |
 | #75 | Expired, revoked and unverified grants are refused, with no other profile in their place | `identity/profile/authority.ts` | `identity/profile/authority.test.ts` | Done |
 | #75 | The same alias in two projects never crosses, and a rotated token ends old cursors | `authority.ts` | `authority.test.ts` | Done |
-| #75 | `identity.inspect` is an operation | `identity/profile/fragment.ts` | `handbook/reference/` | Done with pull request 154 |
-| #82 | Ten pages, two retries, one deadline, and a short list says so | `architecture/transport/` | `transport.test.ts`, `hostile.test.ts` | Done |
+| #75 | `identity.inspect` is an operation | `identity/profile/operations.ts` | `identity/profile/authority.test.ts` | Part. It works, and is not registered. It needs review records and expectations by somebody else than its author |
+| #82 | Ten pages, two retries, one deadline, and a short list says so | `architecture/transport/` | `transport.test.ts` | Done. Pull request 162 adds hostile provider data |
 | #82 | A lost answer never causes a second write | `transport.ts` | `transport.test.ts` | Done |
 | #83 | Sensitive writes need a person, also under another name | `identity/policy/rules.ts` | `identity/policy/policy.test.ts` | Done |
 | #83 | One of 100 attempts gets a grant | `policy/engine.ts` | `policy.test.ts` | Done, inside one process |
@@ -47,7 +47,7 @@ No issue here has had an independent review, and each one asks for it. So none i
 | #84 | One effect per request, and no project sees another | `audit/ledger.ts` | `audit.test.ts` | Done |
 | #84 | A store for more than one process or machine | `audit/journal.ts` | none | Part. `FileJournal` is for one process. The rest depends on #72 |
 | #104 | Each operation is documented once, and nothing unsupported looks enabled | `handbook/reference/` | `handbook/reference/reference.test.ts` | Done with pull request 154 |
-| #104 | How to add and remove a project | none | none | Part |
+| #104 | How to add and remove a project | `docs/cloudflare/handbook/runbooks.md` | `handbook/runbooks/` | Done, by the runbooks "Install and enroll one project" and "Withdraw access" |
 | #106 | Two projects share a version and nothing else | `architecture/broker-release/` | `integration.test.ts`, `limits.test.ts` | Done |
 | #106 | The planner runs on the real policy, ledger and store | `broker-release/host/` | `planned.test.ts` | Done with pull request 153, on a simulated provider |
 | #106 | A real client package with evidence of its integrity | none | none | **Owner**. No provider package is installed |
