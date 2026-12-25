@@ -27,6 +27,7 @@ It adds no state of its own. In the ledger a write is `unknown` until it is `rec
 | `cases[].mayLandUntil` | Until then the change can still arrive, whatever a look shows. `null` when nobody knows how long |
 | `cases[].lastLook` | `seen` is `before`, `after`, `other`, `same` (the plan changes nothing that is visible) or `unreadable`. `evidenceRef` names the record |
 | `cases[].next` | `look`, `wait`, `restore-read-access` or `person` |
+| `cases[].accepted` | The provider said that it took the change. While the old state shows, only a person can settle it |
 | `cases[].outcomes` | What a person could say now. Empty means that no look supports anything yet |
 | `strays` | Jobs that were sent, while the ledger has no start of it. The ledger is an older copy: put the newer file back. Nothing here can settle them |
 

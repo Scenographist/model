@@ -52,6 +52,8 @@ export interface OpenCase {
   readonly unknownSince: string;
   /** A resolution has to name it. It shows that the person speaks about this loss. */
   readonly unknownDigest: string;
+  /** The provider said that it took the change. Then no look at the old state settles it, however late. */
+  readonly accepted: boolean;
   /** Until then the change may still land, whatever a look shows. Null when nobody knows how long that is. */
   readonly mayLandUntil: string | null;
   readonly looks: number;
@@ -244,10 +246,10 @@ export class ReconciliationDesk {
   #case(e: Entry, jobs: readonly OpenRecord[]): OpenCase {
     const looks = this.#looks(e.auditId), last = looks.at(-1) ?? null, look = last && lookOf(last), { facts } = e, wait = this.#wait(e);
     const outcomes = last === null ? [] : (['applied', 'not-applied'] as const).filter((outcome) => { try { this.#check(e, { evidenceRef: refOf(last), outcome }); return true; } catch { return false; } });
-    const next: NextStep = look?.seen === 'unreadable' ? 'restore-read-access' : outcomes.length > 0 && (look?.seen !== 'before' || !Number.isFinite(wait)) ? 'person' : last !== null && this.#o.ledger.sinceLoss(e.auditId) < (Number.isFinite(wait) ? wait : QUIET_MS) ? 'wait' : 'look';
+    const next: NextStep = look?.seen === 'unreadable' ? 'restore-read-access' : outcomes.length > 0 && (look?.seen !== 'before' || e.accepted || !Number.isFinite(wait)) ? 'person' : last !== null && this.#o.ledger.sinceLoss(e.auditId) < (Number.isFinite(wait) ? wait : QUIET_MS) ? 'wait' : 'look';
     return {
       auditId: e.auditId, state: 'unknown', operation: facts.operation, target: { kind: facts.targetKind!, alias: facts.targetAlias! }, actor: this.#requester(e), beforeDigest: facts.beforeDigest!, afterDigest: facts.afterDigest!,
-      startedAt: e.startedAt!, unknownSince: e.unknownAt!, unknownDigest: e.unknownDigest!, mayLandUntil: Number.isFinite(wait) ? later(e.unknownAt!, wait) : null, looks: looks.length, lastLook: look, next, outcomes,
+      startedAt: e.startedAt!, unknownSince: e.unknownAt!, unknownDigest: e.unknownDigest!, accepted: e.accepted, mayLandUntil: Number.isFinite(wait) ? later(e.unknownAt!, wait) : null, looks: looks.length, lastLook: look, next, outcomes,
       jobRefs: jobs.filter((j) => j.planRef !== null && digestJson(j.planRef) === facts.planRefDigest).map((j) => j.jobRef),
     };
   }
