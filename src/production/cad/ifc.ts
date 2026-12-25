@@ -5,10 +5,12 @@
  * openings that IfcRelVoidsElement relates to it, and nothing else.
  */
 import { createHash } from 'node:crypto';
+import { Refusal } from '../../core/refusal.ts';
 import { orient2, q2, type P2, type P3 } from '../../spatial/geometry/exact.ts';
 import { signedArea, requireSimple } from '../../spatial/geometry/polygon.ts';
 import { booleanVolumes, type Mesh } from '../../spatial/geometry/mesh.ts';
 import type { CadPart, CadRecord, Site } from './contract.ts';
+import { bounded } from '../bounded.ts';
 import { Model, flag, items, num, parsePart21, refId, text, type Value } from './part21.ts';
 import { apply, axes, compose, type Axes } from './step.ts';
 
@@ -22,7 +24,7 @@ function triangulate(p: readonly P2[]): [number, number, number][] {
       const a = left[(i + n - 1) % n]!, c = left[(i + 1) % n]!;
       return orient2(q[a]!, q[b]!, q[c]!) > 0 && left.every((x) => x === a || x === b || x === c || !(orient2(q[a]!, q[b]!, q[x]!) >= 0 && orient2(q[b]!, q[c]!, q[x]!) >= 0 && orient2(q[c]!, q[a]!, q[x]!) >= 0));
     });
-    if (ear < 0) throw new Error('profile could not be triangulated');
+    if (ear < 0) throw new Refusal('MALFORMED_PART21', 'a profile could not be triangulated');
     out.push([left[(ear + n - 1) % n]!, left[ear]!, left[(ear + 1) % n]!]);
     left.splice(ear, 1);
   }
@@ -38,7 +40,11 @@ function prism(ring: readonly P2[], height: number, at: Axes): Mesh {
   };
 }
 
-export function readIfc(source: string): CadRecord {
+/** Exact Booleans on a larger profile take minutes. */
+const MAX_PROFILE_POINTS = 256;
+
+export const readIfc = (source: string): CadRecord => bounded('MALFORMED_PART21', source.length, () => read(source));
+function read(source: string): CadRecord {
   const m = new Model(parsePart21(source)), problems: string[] = [];
   if (!m.file.schema.startsWith('IFC4')) problems.push(`schema ${m.file.schema} is not IFC4`);
   const unit = m.all('IFCSIUNIT').find((u) => flag(u.args[1]) === 'LENGTHUNIT'), prefix = unit && flag(unit.args[2]);
@@ -48,7 +54,7 @@ export function readIfc(source: string): CadRecord {
   const placed = (v: Value | undefined): Axes => { const a = m.get(v, 'IFCAXIS2PLACEMENT3D').args; return axes(triple(a[0], 'IFCCARTESIANPOINT')!, triple(a[1], 'IFCDIRECTION'), triple(a[2], 'IFCDIRECTION')); };
   const local = (v: Value | undefined, depth = 0): Axes => {
     const a = m.get(v, 'IFCLOCALPLACEMENT').args, own = placed(a[1]);
-    if (depth > 64) throw new Error('placements refer to each other');
+    if (depth > 64) throw new Refusal('MALFORMED_PART21', 'placements refer to each other');
     return a[0] ? compose(local(a[0], depth + 1), own) : own;
   };
   const sweep = (product: readonly Value[]): Mesh | string => {
@@ -67,6 +73,7 @@ export function readIfc(source: string): CadRecord {
     } else if (profile.type === 'IFCARBITRARYCLOSEDPROFILEDEF') {
       const pts = items(m.get(profile.args[2], 'IFCPOLYLINE').args[0]).map((p) => triple(p, 'IFCCARTESIANPOINT')!).map((p): P2 => [p[0], p[1]]);
       ring = pts.slice(0, -1);
+      if (ring.length > MAX_PROFILE_POINTS) return `a profile of ${ring.length} points`;
     } else return `unsupported ${profile.type}`;
     // Metres before anything is built, and the solid's own axes inside the product's.
     const at = compose(local(product[5]), s.args[1] ? placed(s.args[1]) : axes([0, 0, 0], null, null));
@@ -86,7 +93,9 @@ export function readIfc(source: string): CadRecord {
   const guidOf = (v: Value | undefined) => { const e = m.get(v); return text(e.args[0]); };
   const parents = m.all('IFCRELASSIGNSTOGROUP').flatMap((r) => items(r.args[4]).map((c) => ({ child: guidOf(c), parent: guidOf(r.args[6]) })));
   const guids = [...m.file.entities.values()].flatMap((e) => (typeof e.parts[0]!.args[0] === 'string' && /^[0-3][0-9A-Za-z_$]{21}$/.test(e.parts[0]!.args[0] as string) && e.parts[0]!.args.length >= 4 ? [e.parts[0]!.args[0] as string] : []));
-  for (const g of new Set(guids.filter((g, i) => guids.indexOf(g) !== i))) problems.push(`GlobalId ${g} is used more than once`);
+  const once = new Set<string>(), again = new Set<string>();
+  for (const g of guids) (once.has(g) ? again : once).add(g);
+  for (const g of again) problems.push(`GlobalId ${g} is used more than once`);
   const map = m.all('IFCMAPCONVERSION')[0];
   let site: Site | null = null;
   if (map) {

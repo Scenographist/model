@@ -1,5 +1,6 @@
 /** Reads a GLB's own bytes: node tree, positions, materials, cameras, spot lights and translation keys. */
 import { Refusal } from '../../core/refusal.ts';
+import { bounded, Budget } from '../bounded.ts';
 import type { P3 } from '../../spatial/geometry/exact.ts';
 import { SCENE, multiply, transform, type Mat3 } from '../../spatial/geometry/frames.ts';
 import { item, type Item, type Readback } from './contract.ts';
@@ -13,7 +14,8 @@ export const turn = ([x, y, z, w]: readonly number[]): Mat3 => [
 interface World { linear: Mat3; axes: Mat3; origin: P3 }
 export const HERE = { version: '1', build: null, options: 'none', plugins: {} } as const;
 
-export function readGlb(bytes: Uint8Array, siblings: readonly string[] = [], gateMm = 36): Readback {
+export const readGlb = (bytes: Uint8Array, siblings: readonly string[] = [], gateMm = 36): Readback => bounded('MALFORMED_GLB', bytes.length, () => read(bytes, siblings, gateMm));
+function read(bytes: Uint8Array, siblings: readonly string[], gateMm: number): Readback {
   const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   if (bytes.length < 20 || v.getUint32(0, true) !== 0x46546c67 || v.getUint32(4, true) !== 2) bad('not a version 2 GLB');
   if (v.getUint32(8, true) !== bytes.length) bad('the stated length is not the file length');
@@ -26,11 +28,20 @@ export function readGlb(bytes: Uint8Array, siblings: readonly string[] = [], gat
     at += 8 + n;
   }
   if (!json) bad('no JSON chunk');
-  const problems: string[] = [], nodes: any[] = json.nodes ?? [];
+  if (json.asset?.version !== '2.0') bad(`asset version ${json.asset?.version} is not 2.0`);
+  // A required extension changes what the file means, so leaving it out would give a wrong record.
+  for (const x of json.extensionsRequired ?? []) if (x !== 'KHR_lights_punctual') bad(`needs the extension ${x}, which this reader does not support`);
+  const problems: string[] = [], unread = new Set<string>(), nodes: any[] = json.nodes ?? [], budget = new Budget('MALFORMED_GLB');
+  budget.take(nodes.length, 'nodes');
+  if (json.skins?.length) unread.add('skins');
+  for (const x of json.extensionsUsed ?? []) if (x !== 'KHR_lights_punctual') unread.add(`extension ${x}`);
+  for (const a of json.animations ?? []) for (const c of a.channels) if (c.target.path !== 'translation') unread.add(`${c.target.path} keys`);
   const data = (index: number): number[][] => {
     const a = json.accessors?.[index], w = ({ SCALAR: 1, VEC3: 3, VEC4: 4 } as Record<string, number>)[a?.type], view = json.bufferViews?.[a?.bufferView];
     if (!w || a.componentType !== 5126 || !view || !bin || a.sparse) return bad(`accessor ${index} is not plain float data`);
+    budget.take(a.count * w, `accessor ${index}`);
     const start = (view.byteOffset ?? 0) + (a.byteOffset ?? 0), step = view.byteStride ?? w * 4;
+    if (a.count < 1 || step < w * 4 || start < 0) bad(`accessor ${index} has no usable layout`);
     if (start + step * (a.count - 1) + w * 4 > bin.byteLength) bad(`accessor ${index} runs past the buffer`);
     return Array.from({ length: a.count }, (_, i) => Array.from({ length: w }, (_, k) => bin!.getFloat32(start + i * step + k * 4, true)));
   };
@@ -51,13 +62,14 @@ export function readGlb(bytes: Uint8Array, siblings: readonly string[] = [], gat
   const items: Item[] = [];
   nodes.forEach((n, i) => {
     if (n.extras?.occurrenceGroupFor !== undefined || (n.mesh === undefined && n.camera === undefined && !n.extensions && !idOf(i))) return;
+    if ((n.mesh !== undefined && !json.meshes?.[n.mesh]) || (n.camera !== undefined && !json.cameras?.[n.camera])) bad(`node ${i} refers to a mesh or camera that does not exist`);
     const w = world(i), mesh = json.meshes?.[n.mesh], corners = new Map<string, P3>();
     for (const p of mesh?.primitives ?? []) for (const q of data(p.attributes.POSITION)) corners.set(q.join(), at(w, q));
     // An identity container groups an owner with its members, so that a mesh scale is not inherited.
     let up = parent.get(i), group = up === undefined ? undefined : nodes[up].extras?.occurrenceGroupFor;
     if (group !== undefined && group === idOf(i)) { up = parent.get(up!); group = up === undefined ? undefined : nodes[up].extras?.occurrenceGroupFor; }
     const cam = json.cameras?.[n.camera]?.perspective, light = json.extensions?.KHR_lights_punctual?.lights?.[n.extensions?.KHR_lights_punctual?.light];
-    const keys = (json.animations ?? []).flatMap((a: any) => a.channels.filter((c: any) => c.target.node === i && c.target.path === 'translation').map((c: any) => a.samplers[c.sampler]))[0];
+    const keys = (json.animations ?? []).flatMap((a: any) => a.channels.filter((c: any) => c.target.node === i && c.target.path === 'translation').map((c: any) => a.samplers[c.sampler] ?? bad(`node ${i} is moved by a sampler that does not exist`)))[0];
     const above = parent.has(i) ? world(parent.get(i)!) : null;
     items.push(item({
       id: idOf(i), name: n.name ?? '', parent: group ?? (up === undefined ? null : idOf(up)), position: w.origin, axes: w.axes, corners: mesh ? [...corners.values()] : null,
@@ -69,5 +81,5 @@ export function readGlb(bytes: Uint8Array, siblings: readonly string[] = [], gat
     }));
   });
   const uris = [...(json.images ?? []), ...(json.buffers ?? [])].map((x: any) => x.uri).filter((u: any) => typeof u === 'string' && !u.startsWith('data:'));
-  return { format: 'glb', by: { name: 'scenographist-model glb reader', ...HERE }, evidence: 'file', frame: SCENE, declaredUnit: 'm', items, fps: null, openings: [], files: uris.map((path: string) => ({ path, found: siblings.includes(path) })), problems };
+  return { format: 'glb', by: { name: 'scenographist-model glb reader', ...HERE }, evidence: 'file', frame: SCENE, declaredUnit: 'm', items, fps: null, openings: [], files: uris.map((path: string) => ({ path, found: siblings.includes(path) })), problems, unread: [...unread] };
 }

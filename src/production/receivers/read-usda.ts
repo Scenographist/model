@@ -4,6 +4,7 @@
  * Any other transform operation, a variant or a class is refused.
  */
 import { Refusal } from '../../core/refusal.ts';
+import { bounded } from '../bounded.ts';
 import type { P3 } from '../../spatial/geometry/exact.ts';
 import { SCENE, Z_UP_M, multiply, rotationXYZ, transform, type Mat3 } from '../../spatial/geometry/frames.ts';
 import { item, type Item, type Readback } from './contract.ts';
@@ -91,16 +92,22 @@ const list = (v: Value | undefined): Value[] => (v === undefined ? [] : Array.is
 const assets = (v: Value | undefined) => list(v).flatMap((x) => (typeof x === 'object' && 'asset' in x ? [x.asset] : []));
 const tidy = (p: string) => p.replace(/^\.\//, '');
 
-export function readUsda(root: string, files: Readonly<Record<string, string>>, siblings: readonly string[] = []): Readback {
+export const readUsda = (root: string, files: Readonly<Record<string, string>>, siblings: readonly string[] = []): Readback =>
+  bounded('MALFORMED_USDA', Object.values(files).reduce((n, f) => n + f.length, 0), () => read(root, files, siblings));
+const MAX_LAYERS = 64;
+function read(root: string, files: Readonly<Record<string, string>>, siblings: readonly string[]): Readback {
   const found: { path: string; found: boolean }[] = [], layers: { prims: Prim[] }[] = [];
+  const has = (path: string) => Object.hasOwn(files, path);
   let unit = NaN, up = 'Y', fps: number | null = null;
   const open = (path: string, first: boolean, depth = 0) => {
     if (depth > 16) bad('sublayers refer to each other');
-    const layer = parseUsda(files[path] ?? bad(`${path} is missing`)), m = (layer.meta.get('metersPerUnit') as number | undefined) ?? 0.01, axis = (layer.meta.get('upAxis') as string | undefined) ?? 'Y';
+    if (layers.length >= MAX_LAYERS) bad(`more than ${MAX_LAYERS} layers`);
+    const layer = parseUsda(has(path) ? files[path]! : bad(`${path} is missing`)), m = (layer.meta.get('metersPerUnit') as number | undefined) ?? 0.01, axis = (layer.meta.get('upAxis') as string | undefined) ?? 'Y';
+    if (typeof m !== 'number' || !(m > 0) || (axis !== 'Y' && axis !== 'Z')) bad(`${path} has no usable unit or up axis`);
     if (first) { unit = m; up = axis; fps = (layer.meta.get('timeCodesPerSecond') as number | undefined) ?? null; }
     else if (m !== unit || axis !== up) bad(`${path} uses ${m} m and ${axis} up; the root uses ${unit} m and ${up}. USD does not convert between them`);
     layers.push(layer);
-    for (const s of assets(layer.meta.get('subLayers'))) { const p = tidy(s); found.push({ path: p, found: p in files }); if (p in files) open(p, false, depth + 1); }
+    for (const s of assets(layer.meta.get('subLayers'))) { const p = tidy(s); found.push({ path: p, found: has(p) }); if (has(p)) open(p, false, depth + 1); }
   };
   open(root, true);
   // Layers are strongest first, so an opinion already held is kept.
@@ -144,7 +151,7 @@ export function readUsda(root: string, files: Readonly<Record<string, string>>, 
   };
   const walk = (p: Prim, above: Frame3, owner: string | null) => {
     const w = join(above, local(p)), id = (p.attrs.get('scenographist:id') as string | undefined) ?? null, group = p.attrs.get('scenographist:groupFor') as string | undefined, num = (k: string) => { const v = p.attrs.get(k); return typeof v === 'number' ? v : null; };
-    for (const v of [...p.attrs.values(), ...p.meta.values()]) for (const a of assets(v)) found.push({ path: tidy(a), found: siblings.includes(tidy(a)) || tidy(a) in files });
+    for (const v of [...p.attrs.values(), ...p.meta.values()]) for (const a of assets(v)) found.push({ path: tidy(a), found: siblings.includes(tidy(a)) || has(tidy(a)) });
     if (['Cube', 'Camera', 'SphereLight', 'Mesh'].includes(p.type) || id) {
       const s = (num('size') ?? 2) / 2, moving = p.attrs.get('xformOp:translate.timeSamples'), times = moving instanceof Map ? [...moving.keys()] : [];
       const focal = num('focalLength'), gate = num('horizontalAperture'), cone = num('inputs:shaping:cone:angle');

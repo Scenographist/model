@@ -21,6 +21,8 @@ export interface Report {
   readonly stages: Readonly<Record<Stage, Outcome>>;
   readonly qualified: boolean;
   readonly losses: { readonly mandatory: readonly string[]; readonly other: readonly string[] };
+  /** Valid content of the file that no comparison above covers. */
+  readonly unread: readonly string[];
   readonly comparisons: { readonly file: Comparison | null; readonly application: Comparison | null; readonly returned: Comparison | null };
 }
 const pass = (why: string): Outcome => ({ state: 'PASS', why }), fail = (why: string): Outcome => ({ state: 'FAIL', why }), notRun = (why: string): Outcome => ({ state: 'NOT_RUN', why });
@@ -88,5 +90,5 @@ export function qualify(profile: Profile, e: Evidence): Report {
     else s.accepted = s.semantics.state === 'PASS' ? pass(`accepted by ${a.role} for ${a.use}`) : notRun('nobody can accept a result that was not measured or that failed');
   }
   mandatory = [...new Set(mandatory)]; other = [...new Set(other)];
-  return { stages: s, qualified: STAGES.every((x) => s[x].state === 'PASS') && !mandatory.length, losses: { mandatory, other }, comparisons: { file, application, returned } };
+  return { stages: s, qualified: STAGES.every((x) => s[x].state === 'PASS') && !mandatory.length, losses: { mandatory, other }, unread: e.file?.unread ?? [], comparisons: { file, application, returned } };
 }
