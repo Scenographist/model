@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { LeasedTransport, type Lend } from '../../../../src/cloudflare/changes/hosted/index.ts';
 import { handle } from '../../../../src/cloudflare/changes/planner/index.ts';
 import { applyState, applyStates, planStates } from '../../../../src/cloudflare/changes/state-changes/index.ts';
 import type { TrustedSession } from '../../../../src/cloudflare/identity/profile/index.ts';
@@ -77,16 +78,46 @@ test('a set stops at a lost answer, keeps what was made, and goes on after a res
   assert.deepEqual([after.status, w.lab.writes], ['complete', 2], 'the new process knows it from the journals alone');
 });
 
-test('a stop, a rejection and a revoked session during the last check end the write', async () => {
-  for (const what of ['stop', 'session', 'time'] as const) {
+test('a stop, a revoked approver and a revoked session during the last check end the write', async () => {
+  for (const what of ['stop', 'approver', 'session', 'time'] as const) {
     const { w, h, refs, over, plan, queue } = await open(), s = h.session(), ctx = over(h, s);
     const p = await plan(h, s, 'configure', refs.jobs, queue(30)), grant = await h.approve(s, p);
     const r = await ctx.host!.run({ requestId: REQUEST, projectRef: ctx.projectRef, actorRef: ctx.actorRef, plan: p, grantRef: grant }, async () => {
-      if (what === 'stop') h.p.stop = true; else if (what === 'session') h.p.t.authority.revokeSession(s); else { setImmediate(() => w.clock.advance(60_000)); return new Promise(() => {}); }
+      if (what === 'stop') h.p.stop = true; else if (what === 'session') h.p.t.authority.revokeSession(s); else if (what === 'approver') h.p.t.authority.revokeSubject('person:owner'); else { setImmediate(() => w.clock.advance(60_000)); return new Promise(() => {}); }
       return null;
     });
-    assert.deepEqual([r.status, r.code, w.lab.writes], ['failed', { stop: 'NOT_SENT', session: 'NOT_SENT', time: 'UNREADABLE' }[what], 0], what);
+    assert.deepEqual([r.status, r.code, w.lab.writes], ['failed', { stop: 'NOT_SENT', approver: 'GRANT_MISSING', session: 'NOT_SENT', time: 'UNREADABLE' }[what], 0], what);
   }
+});
+
+test('a rejection during the last check comes too late, and whoever rejects is told so', async () => {
+  const { w, h, refs, over, plan, queue } = await open(), s = h.session(), ctx = over(h, s), p = await plan(h, s, 'configure', refs.jobs, queue(30));
+  const request = await h.changes.requestApproval(s, p.ref);
+  h.p.engine.submitApproval(h.p.sign(request));
+  let said: unknown;
+  const r = await ctx.host!.run({ requestId: REQUEST, projectRef: ctx.projectRef, actorRef: ctx.actorRef, plan: p, grantRef: h.hosted.grantRef(s, p)! }, async () => {
+    try { h.p.engine.submitApproval(h.p.sign(request, 'person:owner', 'reject')); } catch (e) { said = (e as { code: string }).code; }
+    return null;
+  });
+  assert.deepEqual([said, r.code, w.lab.writes], ['APPROVAL_EXPIRED', 'APPLIED', 1]);
+});
+
+test('an approval that comes after the first look is not used for a caller that named another', async () => {
+  const { w, h, refs, over, plan, queue } = await open(), s = h.session(), ctx = over(h, s), p = await plan(h, s, 'configure', refs.jobs, queue(30));
+  const request = await h.changes.requestApproval(s, p.ref), look = h.hosted.grantRef.bind(h.hosted);
+  // The person signs right after the host has looked and found none.
+  h.hosted.grantRef = (...a) => { const seen = look(...a); h.p.engine.submitApproval(h.p.sign(request)); return seen; };
+  const r = await ctx.host!.run({ requestId: REQUEST, projectRef: ctx.projectRef, actorRef: ctx.actorRef, plan: p, grantRef: handle('grant', 'f'.repeat(20)) }, async () => null);
+  assert.deepEqual([r.status, r.code, w.lab.writes], ['failed', 'GRANT_MISMATCH', 0]);
+});
+
+test('one approval opens one write, also for an adapter that sends a second one', async () => {
+  const sent: string[] = [], t = new LeasedTransport({ send: async (q) => { sent.push(q.method); return { status: 200, body: {} } as never; } });
+  const lend: Lend = (_group, work) => work('x'), q = { method: 'PUT', path: '/accounts/a/queues/q' } as never, context = { credential: { ref: 'c', secret: '' } } as never;
+  await t.under({ read: lend, write: { permission: 'Queues Write', lend } }, async () => { await t.send(q, context); await assert.rejects(t.send(q, context), /no write left/); });
+  await assert.rejects(t.under({ read: lend, write: null }, () => t.send(q, context)), /no write left/);
+  await assert.rejects(t.send(q, context), /no action is running/);
+  assert.deepEqual(sent, ['PUT']);
 });
 
 test('a plan or a caller of somebody else is refused before anything is asked', async () => {

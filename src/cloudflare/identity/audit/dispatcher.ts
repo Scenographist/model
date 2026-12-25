@@ -174,11 +174,11 @@ export class AuditedPolicy {
     // The old state proves nothing while the write may still arrive or reads may be stale.
     // The time runs from the lost answer: the adapter may have sent long after the intent was written.
     const { settleMs = DEFAULT_SETTLE_MS } = this.#o;
-    const settled = e.lossReason !== 'ACCEPTED_UNSEEN' && age >= (typeof settleMs === 'number' ? settleMs : settleMs(e));
+    const settled = ledger.entry(e.auditId)?.lossReason !== 'ACCEPTED_UNSEEN' && age >= (typeof settleMs === 'number' ? settleMs : settleMs(e));
     const { beforeDigest, afterDigest } = e.facts;
     // A plan that expects no visible change gives a readback nothing to tell apart.
     const outcome: Outcome | null = beforeDigest === afterDigest ? null : observedDigest === afterDigest ? 'applied' : observedDigest === beforeDigest && settled ? 'not-applied' : null;
-    try { await ledger.reconcile(e.auditId, { outcome, observedDigest, actor: session.subject }); } catch (x) {
+    try { await ledger.reconcile(e.auditId, { outcome, observedDigest, actor: session.subject, unlessAccepted: outcome === 'not-applied' }); } catch (x) {
       if (!(x instanceof Refusal)) throw x;
       // Another readback may have settled it meanwhile. If the line could not be written, it stays unknown.
       const now = ledger.entry(e.auditId)!;

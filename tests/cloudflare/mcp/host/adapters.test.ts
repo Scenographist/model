@@ -110,7 +110,7 @@ test('a readback claims no more than the ledger and the target show', async () =
 test('after a restart a missing reservation proves something only when both journals agree', async () => {
   const w = await hostWorld(), a = change(w, w.connect(w.p.session()));
   const no = { fence: async () => {}, sent: () => false, sending: async () => {} };
-  const over = (o: object, queue = no) => auditedEffects({ audited: w.audited, engine: w.p.engine, authority: w.p.t.authority, sessions: w.sessions, reader: () => null, queue, effect: async () => ({ value: null }), ledger: { head: { seq: 1 }, recordDecision: async () => 'ref_x', records: [], entry: () => ({ facts: { actor: 'agent:synthetic-builder' } }), find: () => null, halted: false, ...o } as never }).readback(a.record, NEVER);
+  const over = (o: object, queue = no) => auditedEffects({ sessions: w.sessions, reader: () => null, queue, effect: async () => ({ value: null }), audit: { engine: w.p.engine, authority: w.p.t.authority, clock: w.clock, plan: () => null, ledger: { head: { seq: 1 }, recordDecision: async () => 'ref_x', records: [], entry: () => ({ facts: { actor: 'agent:synthetic-builder' } }), find: () => null, halted: false, ...o } as never } }).readback(a.record, NEVER);
   await a.decided();
   assert.deepEqual([await over({}), await over({}, { ...no, sent: () => true }), await over({ entry: () => null }), await over({ halted: true })], ['never', 'unclear', 'unclear', 'unclear']);
   // An earlier write for the same request that changed nothing says nothing about this one.

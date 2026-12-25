@@ -26,7 +26,7 @@ decided ──► succeeded | failed            (reads)
 
 reserved ──► started ──► accepted ──► succeeded | unknown
     │            ├─────► succeeded | failed
-    │            └─────► unknown ──► reconciled (applied | not-applied)
+    │            └─────► unknown (a late `accepted` stays unknown) ──► reconciled (applied | not-applied)
     └──► failed (never sent)            ↺ readback, still unknown
 ```
 

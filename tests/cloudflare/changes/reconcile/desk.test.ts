@@ -15,8 +15,8 @@ const isReceipt = (x: ReconciliationReceipt | OpenCase): x is ReconciliationRece
 const deskOf = (a: SyntheticAudit): ReconciliationDesk => new ReconciliationDesk({ audit: auditOf(a) });
 type Seeing = string | null;
 /** A lost answer, after which the target shows `now`: another state, or null for one that cannot be read. */
-async function lost(now: Seeing = sha256('something of somebody else'), subject?: string) {
-  const a = await SyntheticAudit.open(); a.answer = 'lost-before';
+async function lost(now: Seeing = sha256('something of somebody else'), subject?: string, elapsed?: () => number) {
+  const a = await SyntheticAudit.open(elapsed ? { ledger: { elapsed } } : {}); a.answer = 'lost-before';
   if (subject) a.p.approve = (s, action) => { const r = a.p.engine.requestApproval(s, action, a.p.plans.get(action.planRef!)!.beforeDigest); a.p.engine.submitApproval(a.p.sign(r, 'person:second')); return r; };
   const w = a.write('api', subject ? { session: a.p.session(undefined, { subject }) } : {}), before = a.p.state.get('api')!;
   const show = (s: Seeing): void => { if (s === null) a.p.state.delete('api'); else a.p.state.set('api', s); };
@@ -89,6 +89,50 @@ test('the board names whoever asked for the change, also after somebody else loo
   const c = await desk.look(a.p.session('observer', { subject: 'agent:readback' }), id);
   assert.ok(!isReceipt(c));
   assert.deepEqual([c.actor, c.lastLook!.by], ['agent:synthetic-builder', 'agent:readback']);
+});
+
+test('whoever asked for a change does not settle it, also when somebody else looked last', async () => {
+  const { a, desk, id } = await lost(undefined, 'agent:owner');
+  const c = await desk.look(a.p.session('observer', { subject: 'agent:readback' }), id);
+  assert.ok(!isReceipt(c));
+  assert.equal(c.lastLook!.by, 'agent:readback');
+  await assert.rejects(desk.resolve(a.resolution(id, cite(c, 'applied'))), code('OWN_CHANGE'));
+});
+
+test('a clock that somebody sets makes no look late enough and none fresh again', async () => {
+  let real = 0;
+  // Set forward: the records are fifteen and a half minutes apart, and one second has passed.
+  const x = await lost(undefined, undefined, () => real), s = x.a.p.session();
+  x.a.p.t.clock.advance(LATE_MS); real += 1_000;
+  const c = await x.desk.look(s, x.id);
+  assert.ok(!isReceipt(c));
+  assert.deepEqual([c.next, c.outcomes], ['person', ['applied']]);
+  await assert.rejects(x.desk.resolve(x.a.resolution(x.id, cite(c, 'not-applied'))), code('EVIDENCE_EARLY'));
+  // A desk that did not see the look itself has only the records and the time since the loss. It takes what says less.
+  await assert.rejects(deskOf(x.a).resolve(x.a.resolution(x.id, cite(c, 'not-applied'))), code('EVIDENCE_EARLY'));
+  // Set back: ten minutes by the clock, seventy in truth.
+  x.a.p.t.clock.advance(600_000); real += 4_200_000;
+  for (const desk of [x.desk, deskOf(x.a)]) await assert.rejects(desk.resolve(x.a.resolution(x.id, cite(c, 'applied'))), code('EVIDENCE_OLD'));
+});
+
+test('a statement waits for a look that is under way, and the look counts', async () => {
+  const { a, desk, id, show } = await lost();
+  a.p.t.clock.advance(LATE_MS);
+  const c = await desk.look(a.p.session(), id);
+  assert.ok(!isReceipt(c));
+  show(a.ledger.entry(id)!.facts.afterDigest!);
+  const [seen, said] = await Promise.allSettled([desk.look(a.p.session(), id), desk.resolve(a.resolution(id, cite(c, 'not-applied')))]);
+  assert.ok(seen.status === 'fulfilled' && isReceipt(seen.value) && said.status === 'rejected');
+  assert.deepEqual([seen.value.outcome, (said.reason as { code: string }).code], ['applied', 'CASE_NOT_OPEN']);
+});
+
+test('where nobody knows how long a change can take, the board asks for a person and not for another look', async () => {
+  const { a, id, show, before } = await lost(), desk = new ReconciliationDesk({ audit: { ...auditOf(a), settleMs: Number.POSITIVE_INFINITY } });
+  show(before);
+  a.p.t.clock.advance(LATE_MS);
+  const c = await desk.look(a.p.session(), id);
+  assert.ok(!isReceipt(c));
+  assert.deepEqual([c.next, c.outcomes, c.mayLandUntil], ['person', ['not-applied'], null]);
 });
 
 test('without the signature of a person nobody learns whether a case exists', async () => {

@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { digestJson, sha256 } from '../../../../src/core/digest.ts';
+import { canonicalJson } from '../../../../src/core/json-schema.ts';
 import { JournalPlanStore, resourceRef } from '../../../../src/cloudflare/architecture/broker-release/host/index.ts';
 import { type ChangePlan, seal, stateDigest } from '../../../../src/cloudflare/changes/planner/index.ts';
 import { AuditedPolicy, FileJournal, Ledger, MemoryJournal } from '../../../../src/cloudflare/identity/audit/index.ts';
@@ -331,6 +332,9 @@ test('a plan that needs the last check of its own flow does not run without it',
   const none = await apply();
   assert.deepEqual([none.status, none.code, h.sends], ['denied', 'GUARD_MISSING', 0]);
   assert.deepEqual(h.events(), ['decided:GUARD_MISSING']);
+  // No answer means that it needs one.
+  const silent = await Host.open({ guarded: null }), r0 = await silent.ready();
+  assert.equal((await r0.apply()).code, 'GUARD_MISSING');
   let asked = 0;
   const done = await h.changes.apply(s, { planRef: plan.ref, requestId: other(3), guard: async () => { asked++; return null; } });
   assert.deepEqual([done.status, asked, h.sends], ['ok', 1, 1]);
@@ -344,7 +348,7 @@ test('a plan that needs the last check of its own flow does not run without it',
   }
 });
 
-test('after everything has been checked again and before the write, the end of a session, a rejection or a stop still counts', async () => {
+test('after everything has been checked again and before the write, the end of a session, a revoked approver or a stop still counts', async () => {
   const events: Record<string, (h: Host, s: TrustedSession) => void> = {
     'the session is revoked': (h, s) => { h.p.t.authority.revokeSession(s); },
     'the approver is revoked': (h) => { h.p.t.authority.revokeSubject('person:owner'); },
@@ -366,4 +370,58 @@ test('after everything has been checked again and before the write, the end of a
     // It is known that nothing was sent, so nobody has to settle it. A refused credential alone would leave that open.
     assert.equal(last.events.at(-1), 'failed:NOT_SENT', `${name}: ${last.events.join()}`);
   }
+});
+
+test('a stored plan that no longer follows the rules can still be settled, and never carried out', async () => {
+  const h = await Host.open(), { plan, apply } = await h.ready();
+  h.world.cloud.faults.push({ fault: 'lost-request' });
+  assert.equal((await apply()).status, 'unknown');
+  // As if a rule had changed since: the plan is whole, and the planner refuses it.
+  const old = variant(plan, { risk: 'R' }), lines = new MemoryJournal();
+  const keep = await JournalPlanStore.open({ store: lines, project: 'alpha-stage', environment: 'production' });
+  await assert.rejects(keep.put(old), code('PLAN_INVALID'));
+  const head = (await lines.load())!.header.start.previous, body = { seq: 0, previous: head, plan: old };
+  await lines.append(canonicalJson({ ...body, digest: digestJson(body) }), head);
+  const again = await JournalPlanStore.open({ store: lines, project: 'alpha-stage', environment: 'production' });
+  assert.deepEqual(again.read(old.ref), old);
+  h.plans.read = (ref) => (ref === plan.ref ? { ...old, ref: plan.ref } : again.read(ref));
+  const s = h.p.session();
+  for (const ref of [plan.ref, old.ref]) {
+    await assert.rejects(h.changes.requestApproval(s, ref), code('PLAN_INVALID'));
+    assert.deepEqual([(await h.changes.apply(s, { planRef: ref, requestId: other(4) })).code], ['PLAN_INVALID']);
+  }
+  h.world.clock.advance(20 * 60_000); h.p.t.observeAll(); await h.p.t.healthy();
+  assert.equal(await h.changes.settle(h.p.session(), plan.ref), 'not-applied');
+  assert.equal(h.sends, 1);
+});
+
+test('a yes that comes after the deadline still keeps the write from being called "not applied"', async () => {
+  const h = await Host.open(), { s, plan } = await h.ready();
+  let yes!: () => void;
+  const sent = new Promise<void>((there) => { h.world.cloud.dispatch = () => new Promise((answer) => { yes = () => answer({ kind: 'accepted', receiptRef: 'ref_receipt-0000000001' }); there(); }); });
+  const work = h.changes.apply(s, { planRef: plan.ref, requestId: REQUEST, deadlineMs: 500 });
+  await sent;
+  h.world.clock.advance(501);
+  assert.deepEqual([(await work).status, h.ledger.byPlan(plan.ref)!.lossReason], ['unknown', 'NO_ANSWER']);
+  yes();
+  for (let i = 0; i < 50 && !h.ledger.byPlan(plan.ref)!.accepted; i++) await new Promise((r) => setImmediate(r));
+  assert.deepEqual([h.ledger.byPlan(plan.ref)!.status, h.ledger.byPlan(plan.ref)!.lossReason], ['unknown', 'ACCEPTED_UNSEEN']);
+  h.world.clock.advance(40 * 60_000); h.p.t.observeAll(); await h.p.t.healthy();
+  assert.equal(await h.changes.settle(h.p.session(), plan.ref), null);
+  // The same from the journal.
+  const n = await Host.open({ after: h });
+  assert.equal(n.ledger.byPlan(plan.ref)!.lossReason, 'ACCEPTED_UNSEEN');
+  assert.equal(await n.changes.settle(n.p.session(), plan.ref), null);
+});
+
+test('a yes that comes while the target is read for the last time wins over "not applied"', async () => {
+  const h = await Host.open(), { plan, apply } = await h.ready();
+  h.world.cloud.faults.push({ fault: 'lost-request' });
+  await apply();
+  h.world.clock.advance(40 * 60_000); h.p.t.observeAll(); await h.p.t.healthy();
+  const { auditId } = h.ledger.byPlan(plan.ref)!, { reconcile } = h.ledger;
+  // At the latest possible moment: the outcome has been worked out already.
+  h.ledger.reconcile = async (id, seen) => { await h.ledger.accept(auditId); return reconcile.call(h.ledger, id, seen); };
+  assert.equal(await h.changes.settle(h.p.session(), plan.ref), null);
+  assert.deepEqual([h.ledger.entry(auditId)!.status, h.ledger.entry(auditId)!.accepted], ['unknown', true]);
 });
