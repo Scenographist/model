@@ -116,6 +116,7 @@ Blocked is not passed. With the code of run 9 those are 67 for each profile: the
 | Run 7, 26 branches (receipt `2026-12-24-7.json`) | Stand-in and identity: 4858 tested each, 0 failed, 324 blocked, 3134 not applicable |
 | Run 8, 27 branches, with the host of #94 and #100 (receipt `2026-12-24-8.json`) | Stand-in and identity: 4900 tested each, 0 failed, 366 blocked, 3182 not applicable |
 | Run 9, 28 branches, with the stricter checks (receipt `2026-12-25-9.json`) | Stand-in and identity: 4990 tested each, 0 failed, 402 blocked, 3428 not applicable. The whole tree: 1666 tests, 1661 passed, 5 skipped because they need a clone of the product |
+| Run 10, with the repairs of #99 and #106 (receipt `2026-12-25-10.json`) | The same numbers in both compositions. The whole tree: 1681 tests, 1676 passed, 5 skipped |
 | The same with one defect, for 39 defects | The suite fails each time, on the check named in the test |
 | State and edge changes, 350 cases | First 342 passed and 8 failed (the late write described above). With the planner at a0b5f2a: 350 passed, and 20 planted defects were each found. The first run showed that the simulator ignored the storage class of a new bucket (#74, fixed) |
 | Jobs, usage and health, 85 checks with the code of run 8 | 85 passed, and 15 planted defects were each found |
