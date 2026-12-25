@@ -1,0 +1,188 @@
+{
+ "maxBackupAgeMs": 86400000,
+ "operations": [
+  {
+   "action": "create",
+   "available": "yes",
+   "body": {
+    "[jurisdiction]": "{desired.jurisdiction}",
+    "[primary_location_hint]": "{desired.locationHint}",
+    "name": "{desired.name}"
+   },
+   "id": "state.create/d1",
+   "kind": "d1.database",
+   "method": "POST",
+   "path": "/accounts/{account_id}/d1/database",
+   "permission": "D1 Write"
+  },
+  {
+   "action": "configure",
+   "available": "yes",
+   "body": {
+    "read_replication": {
+     "mode": "{desired.readReplication}"
+    }
+   },
+   "id": "state.configure/d1",
+   "kind": "d1.database",
+   "method": "PATCH",
+   "path": "/accounts/{account_id}/d1/database/{database_id}",
+   "permission": "D1 Write"
+  },
+  {
+   "action": "delete",
+   "available": "simulator",
+   "body": null,
+   "id": "state.delete/d1",
+   "kind": "d1.database",
+   "method": "DELETE",
+   "path": "/accounts/{account_id}/d1/database/{database_id}",
+   "permission": "D1 Write"
+  },
+  {
+   "action": "create",
+   "available": "yes",
+   "body": {
+    "[locationHint]": "{desired.locationHint}",
+    "name": "{desired.name}",
+    "storageClass": "{desired.storageClass}"
+   },
+   "id": "state.create/r2",
+   "kind": "r2.bucket",
+   "method": "POST",
+   "path": "/accounts/{account_id}/r2/buckets",
+   "permission": "Workers R2 Storage Write"
+  },
+  {
+   "action": "configure",
+   "available": "no",
+   "body": null,
+   "id": "state.configure/r2",
+   "kind": "r2.bucket",
+   "method": "PATCH",
+   "path": "/accounts/{account_id}/r2/buckets/{bucket_name}",
+   "permission": "Workers R2 Storage Write"
+  },
+  {
+   "action": "delete",
+   "available": "simulator",
+   "body": null,
+   "id": "state.delete/r2",
+   "kind": "r2.bucket",
+   "method": "DELETE",
+   "path": "/accounts/{account_id}/r2/buckets/{bucket_name}",
+   "permission": "Workers R2 Storage Write"
+  },
+  {
+   "action": "create",
+   "available": "yes",
+   "body": {
+    "title": "{desired.title}"
+   },
+   "id": "state.create/kv",
+   "kind": "kv.namespace",
+   "method": "POST",
+   "path": "/accounts/{account_id}/storage/kv/namespaces",
+   "permission": "Workers KV Storage Write"
+  },
+  {
+   "action": "delete",
+   "available": "simulator",
+   "body": null,
+   "id": "state.delete/kv",
+   "kind": "kv.namespace",
+   "method": "DELETE",
+   "path": "/accounts/{account_id}/storage/kv/namespaces/{namespace_id}",
+   "permission": "Workers KV Storage Write"
+  },
+  {
+   "action": "create",
+   "available": "yes",
+   "body": {
+    "queue_name": "{desired.name}",
+    "settings": {
+     "delivery_delay": "{desired.deliveryDelaySeconds}",
+     "message_retention_period": "{desired.messageRetentionSeconds}"
+    }
+   },
+   "id": "state.create/queue",
+   "kind": "queue",
+   "method": "POST",
+   "path": "/accounts/{account_id}/queues",
+   "permission": "Queues Write"
+  },
+  {
+   "action": "configure",
+   "available": "yes",
+   "body": {
+    "settings": {
+     "delivery_delay": "{desired.deliveryDelaySeconds}",
+     "message_retention_period": "{desired.messageRetentionSeconds}"
+    }
+   },
+   "id": "state.configure/queue",
+   "kind": "queue",
+   "method": "PATCH",
+   "path": "/accounts/{account_id}/queues/{queue_id}",
+   "permission": "Queues Write"
+  },
+  {
+   "action": "delete",
+   "available": "no",
+   "body": null,
+   "id": "state.delete/queue",
+   "kind": "queue",
+   "method": "DELETE",
+   "path": "/accounts/{account_id}/queues/{queue_id}",
+   "permission": "Queues Write"
+  },
+  {
+   "action": "create",
+   "available": "yes",
+   "body": {
+    "dead_letter_queue": "{desired.deadLetterQueueRef.name}",
+    "script_name": "{desired.worker}",
+    "settings": {
+     "batch_size": "{desired.maxBatchSize}",
+     "max_concurrency": "{desired.maxConcurrency}",
+     "max_retries": "{desired.maxRetries}",
+     "max_wait_time_ms": "{desired.maxBatchTimeoutSeconds * 1000}",
+     "retry_delay": "{desired.retryDelaySeconds}"
+    },
+    "type": "worker"
+   },
+   "id": "state.create/queue-consumer",
+   "kind": "queue.consumer",
+   "method": "POST",
+   "path": "/accounts/{account_id}/queues/{queue_id}/consumers",
+   "permission": "Queues Write"
+  },
+  {
+   "action": "configure",
+   "available": "yes",
+   "body": {
+    "dead_letter_queue": "{desired.deadLetterQueueRef.name}",
+    "script_name": "{desired.worker}",
+    "settings": {
+     "batch_size": "{desired.maxBatchSize}",
+     "max_concurrency": "{desired.maxConcurrency}",
+     "max_retries": "{desired.maxRetries}",
+     "max_wait_time_ms": "{desired.maxBatchTimeoutSeconds * 1000}",
+     "retry_delay": "{desired.retryDelaySeconds}"
+    },
+    "type": "worker"
+   },
+   "id": "state.configure/queue-consumer",
+   "kind": "queue.consumer",
+   "method": "PUT",
+   "path": "/accounts/{account_id}/queues/{queue_id}/consumers/{consumer_id}",
+   "permission": "Queues Write"
+  }
+ ],
+ "reads": {
+  "consumers": "state.inspect/consumers",
+  "contents": "state.inspect/contents",
+  "list": "state.inspect/list",
+  "metadata": "state.inspect/metadata"
+ }
+}
