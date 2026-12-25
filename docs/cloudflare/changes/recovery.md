@@ -163,6 +163,7 @@ node src/cloudflare/changes/recovery/emit-contracts.ts
 - The product's health receipt has no time and names only the frontend. The probe has to say when it was made and against which Worker version, and that word is all there is.
 - Traffic in between is found in Cloudflare's list of latest deployments. When the deployment that a case started from is no longer in it, the case ends with `OTHER_RELEASE`. A frontend that was switched and switched back is not noticed.
 - Times are compared with the clock of this machine. If it jumps ahead by more than 15 minutes right after a lost change, that change counts as not applied while it may still land.
+- Clearing a dead reservation is safe only if the ledger's `start` accepts a `reserved` entry and nothing else, checked and stored in one step. The ledger for tests does that. A real one has to do it too, or a slow call could still send after it was cleared.
 - The probe, the reader of the database history, the asset check, the release registry and the stores are ports with stand-ins for tests. #92 and #100 are to supply the real ones.
 - Cloudflare does not document how the project shows itself after a Pages rollback. The code expects the earlier deployment with its commit and note. If it finds something else, the outcome stays unknown and a person has to look. The first authorized test has to settle this.
 - A Worker or frontend that was deployed by hand, without its artifact note, cannot be replaced through a plan. The case halts with `SERVING_UNKNOWN`, and people use the product's own runbook.
