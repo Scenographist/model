@@ -158,7 +158,7 @@ export function usageReceipt(plan: UsagePlan, host: HostRecord, attempts: readon
   const planned = plan.taskIds.length * plan.repetitions, of = (s: Attempt['status']): number => attempts.filter((a) => a.status === s).length;
   const counts = { completed: of('completed'), refused: of('refused'), failed: of('failed'), timeout: of('timeout'), missing: missing.length };
   const answered = attempts.filter((a) => a.status === 'completed' || a.status === 'refused');
-  // Failed attempts used tokens and money too, so totals run over every attempt. Missing ones make a total unknown.
+  // Failed attempts used tokens and money too, so totals run over every attempt. Missing ones make a total or a maximum unknown: the attempt that ran out of memory may be the one that returned nothing.
   const whole = (o: Observed): Observed => (missing.length ? unavailable(`${missing.length} of ${planned} attempts are missing`) : o);
   const input = whole(total(attempts, 'input tokens', (a) => a.inputTokens)), output = whole(total(attempts, 'output tokens', (a) => a.outputTokens));
   const retrieval = all(attempts.map((a): Observed<readonly number[]> => (a.retrievalMs ? available(a.retrievalMs) : unavailable('retrieval time was not recorded'))), 'no attempts');
@@ -171,8 +171,8 @@ export function usageReceipt(plan: UsagePlan, host: HostRecord, attempts: readon
     retrievalMs: summarize(retrieval.state === 'available' ? retrieval.value.flat().map((ms) => available(ms)) : [retrieval]),
     // Attempts run one after the other, so tokens over summed time is the rate of one stream.
     outputTokensPerSecond: map(total(answered, 'output tokens', (a) => a.outputTokens), (n) => map(total(answered, 'wall time', (a) => a.wallMs), (ms) => (ms > 0 && n > 0 ? available((n * 1000) / ms) : unavailable('no tokens were timed')))),
-    largestContextTokens: map(all(attempts.map((a) => observed(a.contextTokens, 'context length')), 'no attempts'), (v) => available(Math.max(...v))),
-    peakMemoryBytes: map(all(attempts.map((a) => observed(a.peakMemoryBytes, 'peak memory')), 'no attempts'), (v) => available(Math.max(...v))),
+    largestContextTokens: whole(map(all(attempts.map((a) => observed(a.contextTokens, 'context length')), 'no attempts'), (v) => available(Math.max(...v)))),
+    peakMemoryBytes: whole(map(all(attempts.map((a) => observed(a.peakMemoryBytes, 'peak memory')), 'no attempts'), (v) => available(Math.max(...v)))),
     totals: { inputTokens: input, outputTokens: output, toolCalls: whole(total(attempts, 'tool calls', (a) => a.toolCalls)), retrievalCalls: whole(map(retrieval, (v) => available(v.flat().length))) },
     cost: missing.length ? unavailable(`${missing.length} of ${planned} attempts are missing`) : costOf(attempts, input, output, rate),
     repeatability: repeatability(answered, plan),

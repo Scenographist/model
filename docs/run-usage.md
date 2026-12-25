@@ -5,7 +5,7 @@
 ## Rules
 
 - The plan names every task and the number of repetitions before the run. An attempt without a result counts as a failure and stays in the denominator.
-- A value that nobody recorded is `unavailable` with its reason. It is never zero. One missing part makes a total unknown.
+- A value that nobody recorded is `unavailable` with its reason. It is never zero. One missing part makes a total or a maximum unknown.
 - Speed covers answered attempts only. Tokens and money cover failed attempts too.
 - Loading a model or index is kept apart from the time of a task.
 - `billed` is what a provider charged. `estimated` is tokens times a price list, with its source and date. The two are never added.
@@ -40,15 +40,15 @@ node bin/run.mjs scripts/measure-retrieval-time.ts <product clone>
 | 95th percentile (72 samples) | 638 ms |
 | First question, with the search table to build | 2,125 ms |
 | Largest process memory, index included | 446 MB |
-| Attempts that failed | 0 of 72 |
 | Tasks with the same result each time | 24 of 24 |
 
-Names, wordy questions and names that do not exist all take the same time. The reason: before and after ranking, the engine digests every chunk to show that it was not altered and to look up its grant. That work alone took 594 ms. The search itself is about 14 ms. Keeping those digests for as long as the chunks cannot change would remove most of the wait, and must not weaken the check against altered chunks. That is a change for #10.
+Names, wordy questions and names that do not exist all take the same time. The reason: before and after ranking, the engine digests every chunk to show that it was not altered and to look up its grant. That work alone took 594 ms when timed by itself, so it is nearly all of the wait. The time of the search alone was not measured. Keeping those digests for as long as the chunks cannot change would remove most of the wait, and must not weaken the check against altered chunks. That is a change for #10.
 
 This is one run on a shared machine. It says nothing about answer quality or about another computer.
 
 ## Limits
 
+- The timing script stops at the first error, so its receipt can only hold answered attempts. It says nothing about a failure rate.
 - A runner has to fill in the attempts. None exists for a model yet.
 - Output per second assumes one attempt after the other.
 - Peak memory is the process maximum up to that attempt, so later attempts never show less.

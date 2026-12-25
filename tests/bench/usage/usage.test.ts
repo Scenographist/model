@@ -32,7 +32,8 @@ test('sums and rates against values worked out by hand', () => {
 test('a missing attempt is a failure and makes every total unknown', () => {
   const r = usageReceipt(plan(), host, full().slice(1), rate);
   assert.deepEqual([r.counts.missing, r.failureRate, r.failures], [1, 1 / 6, [{ taskId: 'a', repetition: 1, reason: 'no result was returned' }]]);
-  for (const o of [...Object.values(r.totals), r.cost]) assert.equal(o.state, 'unavailable');
+  // The attempt that is missing may be the one that ran out of memory.
+  for (const o of [...Object.values(r.totals), r.cost, r.peakMemoryBytes, r.largestContextTokens]) assert.equal(o.state, 'unavailable');
   assert.equal(usageReceipt(plan(), host, []).failureRate, 1);
 });
 
