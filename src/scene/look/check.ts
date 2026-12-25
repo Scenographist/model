@@ -6,12 +6,12 @@
  */
 import type { Scene } from "../contract/index.ts";
 import type { LookFacts } from "./files.ts";
-import { depthStepM, linearOf, shadowTexelM, upwardGain, VIEWPORT } from "./viewport.ts";
+import { brightestGain, depthStepM, linearOf, shadowTexelM, upwardGain, VIEWPORT } from "./viewport.ts";
 
 export type LookState = "met" | "not-met" | "unknown";
 export interface LookResult { readonly check: string; readonly state: LookState; readonly ids: readonly string[]; readonly detail: string }
 /** Read from the device that will draw, or decided by a person. Nothing is assumed when they are absent. */
-export interface LookLimits { readonly maxTextureSize?: number; readonly triangles?: number; readonly drawCalls?: number; readonly textureBytes?: number }
+export interface LookLimits { readonly maxTextureSize?: number; readonly triangles?: number; readonly drawCalls?: number; readonly textureBytes?: number; /** The smallest gap between two surfaces that has to stay visible. */ readonly separationM?: number }
 export interface LookInput { readonly files?: Readonly<Record<string, LookFacts>>; readonly limits?: LookLimits; readonly sun?: boolean }
 
 interface CameraParams { sensorWidth: number; sensorHeight: number; focalLength: number; aspect: string }
@@ -36,12 +36,26 @@ export function checkLook(scene: Scene, materials: readonly Material[], input: L
   const say = (check: string, state: LookState, ids: readonly string[], detail: string) => { out.push({ check, state, ids: [...ids].sort(), detail }); };
   const none = (check: string, ids: readonly string[], wrong: string, right: string) => say(check, ids.length ? "not-met" : "met", ids, ids.length ? wrong : right);
 
-  // ---- colour and exposure
-  none("highlights", materials.filter((m) => linearOf(m.color).some((c) => c * (1 - m.metalness) * upwardGain > 1)).map((m) => m.id), `an upward face is brighter than white and loses detail: the viewport has no tone mapping and gives ${round(upwardGain)} of its colour`, "no upward face passes white from the fixed lights alone");
-  none("metals", materials.filter((m) => m.metalness > 0.5).map((m) => m.id), "a metal shows its surroundings, and the viewport has none, so it is drawn too dark", "no metals");
+  // ---- files that are read, and those that are not
+  const uses = new Map<string, string[]>();
+  for (const o of objects) if (o.asset !== null) uses.set(o.asset, [...(uses.get(o.asset) ?? []), o.id]);
+  const has = (f: string): boolean => Object.hasOwn(files, f), read = [...uses].filter(([f]) => has(f)).map(([f, ids]) => ({ ids, facts: files[f]! })), missing = [...uses].filter(([f]) => !has(f)).flatMap(([, ids]) => ids);
+  if (missing.length) say("files", "unknown", missing, "the file was not read, so its materials, textures and size are not known");
+  const which = (test: (f: LookFacts) => boolean) => read.filter((r) => test(r.facts)).flatMap((r) => r.ids), withFile = [...uses.values()].flat();
+
+  // ---- colour and exposure. A thing with a file is drawn with the materials of the file.
+  const lights = objects.filter((o) => o.kind === "fixture"), lit = lights.map((o) => o.id), gain = brightestGain(input.sun === true);
+  const past = (by: number) => materials.filter((m) => linearOf(m.color).some((c) => c * (1 - m.metalness) * by > 1)).map((m) => m.id), over = input.sun ? [] : past(upwardGain), may = past(gain);
+  if (over.length) say("highlights", "not-met", over, `an upward face is brighter than white and loses detail: the viewport has no tone mapping and gives ${round(upwardGain)} of its colour`);
+  else if (may.length) say("highlights", "unknown", may, `a face turned to the light can leave ${round(gain)} of its colour, which is brighter than white${input.sun ? "; it depends on the height of the sun" : ""}`);
+  else if (lit.length || withFile.length) say("highlights", "unknown", [...lit, ...withFile], "stage lights add light, and the colours, glow and pictures in files are not judged");
+  else say("highlights", "met", [], "no matt face passes white; gloss is not judged");
+  const metal = (test: (m: number) => boolean, map: boolean) => which((f) => f.materials.some((m) => !m.unlit && m.metalMap === map && test(m.metalness)));
+  const metals = [...materials.filter((m) => m.metalness > 0.5).map((m) => m.id), ...metal((m) => m > 0.5, false)], partly = [...materials.filter((m) => m.metalness > 0).map((m) => m.id), ...metal((m) => m > 0, false), ...metal((m) => m > 0, true), ...missing];
+  if (metals.length) say("metals", "not-met", metals, "a metal shows its surroundings, and the viewport has none, so it is drawn too dark");
+  else say("metals", partly.length ? "unknown" : "met", partly, partly.length ? "partly metal, metal where a picture says so, or a file that was not read: that share is drawn too dark" : "no metals");
 
   // ---- light and shadow
-  const lights = objects.filter((o) => o.kind === "fixture"), lit = lights.map((o) => o.id);
   if (lit.length) {
     say("light-levels", "unknown", lit, `every light is drawn at ${VIEWPORT.fixture.candela} cd, and the scene stores no light output`);
     say("light-shadows", "not-met", lit, "stage lights cast no shadow in the viewport, so spill through walls is not real");
@@ -57,14 +71,9 @@ export function checkLook(scene: Scene, materials: readonly Material[], input: L
     say("projection", a ? "met" : "unknown", [o.id], a ? `${round(a.horizontal)}° wide, ${round(a.vertical)}° high; the lens is ideal, with no distortion or blur` : "the picture format is not known");
   }
   const { width: w, depth: d, height: h } = scene.bounds, far = Math.hypot(1.5 * w, 1.3 * h, 1.5 * d), step = depthStepM(far);
-  say("depth", "met", [], `from the opening view, surfaces nearer than ${round(step * 1000, 2)} mm to each other can flicker at the far corner, ${round(far, 1)} m away`);
+  say("depth", limits.separationM === undefined ? "unknown" : step <= limits.separationM ? "met" : "not-met", [], `from the opening view, surfaces nearer than ${round(step * 1000, 2)} mm to each other can flicker at the far corner, ${round(far, 1)} m away; ${limits.separationM === undefined ? "no smallest gap was given" : `smallest gap ${limits.separationM} m`}`);
 
-  // ---- files
-  const uses = new Map<string, string[]>();
-  for (const o of objects) if (o.asset !== null) uses.set(o.asset, [...(uses.get(o.asset) ?? []), o.id]);
-  const has = (f: string): boolean => Object.hasOwn(files, f), read = [...uses].filter(([f]) => has(f)).map(([f, ids]) => ({ ids, facts: files[f]! })), missing = [...uses].filter(([f]) => !has(f)).flatMap(([, ids]) => ids);
-  if (missing.length) say("files", "unknown", missing, "the file was not read, so its materials, textures and size are not known");
-  const which = (test: (f: LookFacts) => boolean) => read.filter((r) => test(r.facts)).flatMap((r) => r.ids);
+  // ---- what the files say
   if (read.length) {
     none("file-values", which((f) => f.problems.length > 0), [...new Set(read.flatMap((r) => r.facts.problems))].join("; "), "values are in range and every picture exists");
     none("colour-space", which((f) => f.textures.some((t) => t.usedAs.length > 1)), "one picture is used both as colour and as plain numbers; one of the two is wrong", "each picture has one meaning");
@@ -74,10 +83,12 @@ export function checkLook(scene: Scene, materials: readonly Material[], input: L
     const more = which((f) => f.extensions.length > 0 || f.outside.length > 0); if (more.length) say("file-features", "unknown", more, `not judged: ${[...new Set(read.flatMap((r) => [...r.facts.extensions, ...r.facts.outside.map((x) => `picture outside the file: ${x}`)]))].sort().join(", ")}`);
   }
   // ---- how much there is to draw. A file used twice is drawn twice and stored once.
-  const complete = !missing.length, sized = read.every((r) => r.facts.textures.every((t) => t.width !== null)), boxes = objects.filter((o) => o.asset === null && o.kind !== "world").length;
+  const complete = !missing.length, sized = read.every((r) => r.facts.textures.every((t) => t.width !== null)), built = objects.filter((o) => o.asset === null && o.kind !== "world").length, sun = input.sun === true;
   const total = (check: string, value: number, limit: number | undefined, known: boolean, unit: string) => say(check, value > (limit ?? Infinity) ? "not-met" : limit === undefined || !known ? "unknown" : "met", [], `${known ? "" : "at least "}${value} ${unit}; ${limit === undefined ? "no limit was given" : `limit ${limit}`}`);
-  total("triangles", read.reduce((n, r) => n + r.facts.triangles * r.ids.length, 0), limits.triangles, complete && !boxes, "triangles in files");
-  total("draw-calls", read.reduce((n, r) => n + r.facts.drawCalls * r.ids.length, 0) + boxes, limits.drawCalls, complete && !boxes, "draw calls");
+  // What the viewport builds itself is not counted, so it can only make a total larger.
+  const own = built ? `, and ${built} things that the viewport builds` : "";
+  total("triangles", read.reduce((n, r) => n + (r.facts.triangles + (sun ? r.facts.shadowTriangles : 0)) * r.ids.length, 0), limits.triangles, complete && !built, `triangles in files${own}`);
+  total("draw-calls", read.reduce((n, r) => n + (r.facts.drawCalls + (sun ? r.facts.shadowCalls : 0)) * r.ids.length, 0), limits.drawCalls, complete && !built, `draw calls for files, without the viewport's own grid and helpers${own}`);
   total("texture-memory", read.reduce((n, r) => n + r.facts.textures.reduce((m, t) => m + (t.width === null ? 0 : textureBytes(t.width, t.height!)), 0), 0), limits.textureBytes, complete && sized, "bytes, uncompressed");
   const largest = Math.max(0, ...read.flatMap((r) => r.facts.textures.map((t) => Math.max(t.width ?? 0, t.height ?? 0))));
   total("texture-size", largest, limits.maxTextureSize, complete && sized, "pixels on the longest side");

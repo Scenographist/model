@@ -16,7 +16,7 @@ these with the source, so a product change fails it.
 | Renderer | three.js 0.187.0, WebGL 2 |
 | Tone mapping, exposure, output | none, 1, sRGB (three.js defaults) |
 | Surroundings to reflect | none |
-| Fixed lights | sky 2, one direction 2 |
+| Lights | sky 2, one direction 2. The second goes off while a sun, 3, is chosen |
 | Shadows | from the sun only, 2,048 × 2,048 cells |
 | Stage lights | all 40 cd, decay 1.5, no shadow |
 
@@ -24,14 +24,14 @@ these with the source, so a product change fails it.
 
 | Check | Rule |
 |---|---|
-| `highlights` | an upward face leaves (2 + 2 · 20/√600) / π = 1.156 of its colour, so colours above 0.865 linear (about `#efefef`) are cut off |
-| `metals` | a metal with nothing to reflect is drawn too dark |
+| `highlights` | `not-met`: an upward face leaves (2 + 2 · 20/√600) / π = 1.156 of its colour, so colours above 0.865 linear (about `#efefef`) are cut off. `unknown`: a slope can leave up to 1.238, and with a high sun 1.592; stage lights and files are not judged |
+| `metals` | a metal with nothing to reflect is drawn too dark. Counts scene materials and the materials that files are drawn with |
 | `light-levels`, `light-shadows`, `light-aim` | levels are `unknown` while light output is not stored |
 | `sun-shadows` | things thinner than one shadow cell |
 | `projection` | angles through the part of the sensor that the picture format keeps |
-| `depth` | the smallest distance that a 24-bit depth buffer keeps apart at the far corner |
+| `depth` | the smallest distance that a 24-bit depth buffer keeps apart at the far corner, against a gap that the caller gives |
 | `file-values`, `colour-space`, `colour-profile`, `texture-coordinates`, `transparency`, `file-features` | glTF 2.0 rules, read from the file |
-| `triangles`, `draw-calls`, `texture-memory`, `texture-size` | compared with limits that the caller gives. There are no built-in limits |
+| `triangles`, `draw-calls`, `texture-memory`, `texture-size` | compared with limits that the caller gives. There are no built-in limits. Copies by instancing, the second pass of see-through double-sided surfaces and a sun's shadow pass are counted |
 
 ## Evidence from a real renderer
 
@@ -46,10 +46,13 @@ number, record it for that card. Do not widen the tolerance.
 
 ## Limits
 
-- `highlights` counts the fixed lights and diffuse light only. Sun, stage lights and gloss make more things too bright.
+- `highlights` is about matt surfaces. Gloss can pass white at any colour.
+- The floor colours were drawn with a matt material. The product's own material differed by up to 4 steps of 255 at
+  roughness 0.8, as measured in a review.
 - `depth` is worked out, not measured, and assumes a 24-bit buffer.
 - Pictures are sized from their headers and not decoded. WebP and KTX2 have no size here, so their totals are `unknown`.
-- Boxes that the viewport builds itself are counted as one draw call each and no triangles, so those totals are `unknown`.
+- Shapes that the viewport builds itself, its grid and its helpers are not counted. With any such shape in the scene the
+  totals are `unknown`, unless the files alone pass the limit.
 - Splat worlds are not covered.
 
 ## Run
