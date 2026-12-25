@@ -1,6 +1,6 @@
 /**
  * Times code retrieval on this computer, without a model:
- *   node bin/run.mjs scripts/measure-retrieval.ts <product clone> [repetitions]
+ *   node bin/run.mjs scripts/measure-retrieval-time.ts <product clone> [repetitions]
  * The corpus is every declaration of the pinned product. Exact and lexical search only. Prints a usage receipt.
  */
 import { digestJson, sha256 } from '../src/core/digest.ts';
@@ -12,7 +12,7 @@ import { RetrievalEngine } from '../src/retrieval/engine.ts';
 import { intact, subjectOf, symbolChunks } from '../src/retrieval/corpus.ts';
 
 const [clone, times = '3'] = process.argv.slice(2);
-if (!clone) throw new Error('usage: measure-retrieval.ts <product clone> [repetitions]');
+if (!clone) throw new Error('usage: measure-retrieval-time.ts <product clone> [repetitions]');
 const repetitions = Number(times), PROJECT = 'scenographist', PER_KIND = 8;
 const reader = openProduct(clone, readLock(new URL('../contracts/product-lock.json', import.meta.url)));
 const { records } = retrievalSymbols(await openIndex(reader, (await buildInventory(reader)).inventory));

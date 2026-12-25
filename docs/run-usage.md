@@ -29,7 +29,7 @@
 ## Measured: code retrieval
 
 ```bash
-node bin/run.mjs scripts/measure-retrieval.ts <product clone>
+node bin/run.mjs scripts/measure-retrieval-time.ts <product clone>
 ```
 
 25 December 2026, all 14,487 declarations of product `0c3769060f44`, exact and lexical search, Node 22, a shared virtual machine with 4 logical cores of an Intel Xeon at 2.10 GHz and 16 GB. 24 questions, 3 times each. The receipt is `contracts/bench/receipts/2026-12-25-code-retrieval.json`.
