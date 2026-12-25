@@ -5,12 +5,18 @@ import test from 'node:test';
 import { sha256 } from '../../../../src/core/digest.ts';
 import { loadFragments, operationId, type OperationSpec } from '../../../../src/cloudflare/architecture/catalog/index.ts';
 import { capabilityMatrix, differences, type Matrix, NOT_COVERED, type Official, OFFICIAL_SCHEMA, officialCalls, SERVICES } from '../../../../src/cloudflare/inventory/capabilities/index.ts';
+import { verifyRequest } from '../../../../src/cloudflare/identity/profile/index.ts';
 import { OPENAPI } from '../../../../src/cloudflare/inventory/graph/sources.ts';
 
 const ROOT = new URL('../../../../contracts/cloudflare/inventory/capabilities/', import.meta.url);
 const ISSUES = [85, 86, 87, 88, 90, 91, 92, 93, 95];
-const owned = (await loadFragments()).filter((f) => !f.seed && ISSUES.includes(f.issue)).flatMap((f) => f.operations.map((spec) => ({ issue: f.issue, spec })));
-const specs = owned.map((o) => o.spec), read = <T>(name: string): T => JSON.parse(readFileSync(new URL(name, ROOT), 'utf8')) as T;
+const catalogued = (await loadFragments()).filter((f) => !f.seed).flatMap((f) => f.operations.map((spec) => ({ issue: f.issue, spec })));
+/** The matrix shows discovery and telemetry. The comparison takes every operation, whoever owns it, so a new fragment cannot be missed. */
+const owned = catalogued.filter((o) => ISSUES.includes(o.issue)), specs = owned.map((o) => o.spec), every = catalogued.map((o) => o.spec);
+/** The two token checks are made by the identity module, outside the catalogue. */
+const ID = 'a'.repeat(32), checks = (['user', 'account'] as const).map((t) => { const { method, path } = verifyRequest(t, ID); return { method, path: path.replace(ID, '{account_id}') }; });
+const callsOf = (list: readonly OperationSpec[]): string[] => list.flatMap((o) => (o.provider.kind === 'rest' ? [`${o.provider.method} ${o.provider.path}`] : []));
+const read = <T>(name: string): T => JSON.parse(readFileSync(new URL(name, ROOT), 'utf8')) as T;
 const lines = (o: object, key: string): string => { const { [key]: rows, ...rest } = o as Record<string, unknown[]>; return `${JSON.stringify(rest).slice(0, -1)},"${key}":[\n${rows!.map((r) => JSON.stringify(r)).join(',\n')}\n]}\n`; };
 
 // CLOUDFLARE_OPENAPI=<openapi.json> reads the description again. Its digest must be the pinned one.
@@ -18,7 +24,7 @@ const description = process.env['CLOUDFLARE_OPENAPI'];
 if (description !== undefined) {
   const text = readFileSync(description, 'utf8');
   assert.equal(sha256(text), OPENAPI.sha256, 'another edition of the description');
-  writeFileSync(new URL('official.v1.json', ROOT), lines({ schema: OFFICIAL_SCHEMA, source: OPENAPI.source, sha256: OPENAPI.sha256, calls: officialCalls(JSON.parse(text) as Record<string, unknown>, specs) }, 'calls'));
+  writeFileSync(new URL('official.v1.json', ROOT), lines({ schema: OFFICIAL_SCHEMA, source: OPENAPI.source, sha256: OPENAPI.sha256, calls: officialCalls(JSON.parse(text) as Record<string, unknown>, [...every, ...checks.map((c) => ({ provider: { kind: 'rest', ...c } }) as unknown as OperationSpec)]) }, 'calls'));
 }
 const official = read<Official>('official.v1.json');
 
@@ -31,9 +37,12 @@ const EXPLAINED: Readonly<Record<string, string>> = {
 
 test('every call is in the provider\'s own description, with its parameters and permissions', () => {
   assert.deepEqual([official.source, official.sha256], [OPENAPI.source, OPENAPI.sha256]);
-  assert.deepEqual(differences(specs, official.calls).sort(), Object.keys(EXPLAINED).sort());
+  assert.deepEqual(differences(every, official.calls).sort(), Object.keys(EXPLAINED).sort());
   // No stale rows.
-  assert.deepEqual(official.calls.map((c) => c.call), [...new Set(specs.flatMap((o) => (o.provider.kind === 'rest' ? [`${o.provider.method} ${o.provider.path}`] : [])))].sort());
+  assert.deepEqual(official.calls.map((c) => c.call), [...new Set([...callsOf(every), ...checks.map((c) => `${c.method} ${c.path}`)])].sort());
+  for (const { method, path } of checks) { const c = official.calls.find((x) => x.call === `${method} ${path}`)!; assert.deepEqual([c.path, c.deprecated], [path, false]); }
+  // The executors are among them. So the list of issues above narrows the matrix only.
+  assert.ok(catalogued.some((o) => !ISSUES.includes(o.issue) && o.spec.provider.kind === 'rest'));
 });
 
 test('the committed matrix is what the catalogue says', () => {

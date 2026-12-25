@@ -5,7 +5,7 @@
 | File | Question |
 | --- | --- |
 | `matrix.v1.json` | Which operations cover a service, which provider calls they cause, and what each call needs |
-| `official.v1.json` | What Cloudflare's published API description says about exactly those calls |
+| `official.v1.json` | What Cloudflare's published API description says about every REST call of the catalogue, and about the two token checks |
 | `inventories.json` | What the graph says about a whole, an incomplete, a doubled and a contradictory inventory |
 
 Nothing here calls Cloudflare. "Documented" means that the pinned description has the call. It does not mean that
@@ -23,6 +23,11 @@ feature state, and the names of the fields that may leave the adapter. All of it
 | `documented-without-permission` | It has the call and names no group. Another official page does: see `R2_TOKENS` |
 | `graphql-not-checked` | An analytics query. The description does not contain the GraphQL schema |
 | `not-found` | None today. The test fails if one appears |
+
+The matrix shows discovery and telemetry (#85 to #95). The comparison covers more: every REST operation of the
+catalogue, also the ones that change something (#96 to #99). A new operation fails the test until the
+description was read for it. For the two token checks of the identity module only the path is compared, since
+the description names no permission for them.
 
 The test also compares parameters, paging and permission names. The three differences that remain are listed there,
 each with its reason.
@@ -66,14 +71,14 @@ An edge needs an equal provider identity, or a link that the assignment states. 
 
 ## Update
 
-After a change of an operation:
+After a change of an operation that keeps its method and path:
 
 ```bash
 UPDATE_EXAMPLES=1 node --test tests/cloudflare/inventory/capabilities/matrix.test.ts
 ```
 
-For a new edition of the description, download `openapi.json` from `github.com/cloudflare/api-schemas`, review the change, set
-its digest in `src/cloudflare/inventory/graph/sources.ts`, and pass the file:
+For a new REST call, pass the pinned edition of `openapi.json` from `github.com/cloudflare/api-schemas`. For a new
+edition, first review the change and set its digest in `src/cloudflare/inventory/graph/sources.ts`:
 
 ```bash
 CLOUDFLARE_OPENAPI=/path/to/openapi.json UPDATE_EXAMPLES=1 node --test tests/cloudflare/inventory/capabilities/matrix.test.ts
