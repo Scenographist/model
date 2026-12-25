@@ -18,7 +18,7 @@ These roles are names in a document. The code checks that they differ. It cannot
 ## Life of a task
 
 1. `register` turns drafts into manifests, prompts and a vault. It refuses a task whose negative control would pass.
-2. `assignSplits` groups tasks by source family, issue, patch, parent, and exact or near duplicate prompts. A whole group goes to one split: `public-smoke`, `development`, `sealed` or `holdout`. Anything public, or related to something public, is `public-smoke`.
+2. `assignSplits` groups tasks by source family, issue, patch, parent, and exact or near duplicate prompts. It needs the prompts for the last part. A split made without them says so and cannot support qualification. A whole group goes to one split: `public-smoke`, `development`, `sealed` or `holdout`. Anything public, or related to something public, is `public-smoke`.
 3. A `TrialPlan` freezes the tasks, start commit, model, runtime, prompt profile, seed, order, attempts, corpus and arms.
 4. Each arm (`baseline`, `retrieval`, `tools`) runs the same plan. Only the arm may differ.
 5. `scoreArm` scores one arm. `compareArms` compares them per class and per family, never pooled.
@@ -26,7 +26,7 @@ These roles are names in a document. The code checks that they differ. It cannot
 
 ## Outcomes
 
-`pass`, `fail`, `refusal`, `timeout`, `blocked`, `skipped` and `contaminated` are kept apart. The denominator is always every assigned task. A missing attempt, an extra attempt, an edited split lock, a changed budget or pin, an unauthorized tool, a stale oracle or a leaked answer makes the run not comparable. The per-task outcomes are still kept.
+`pass`, `fail`, `refusal`, `timeout`, `blocked`, `skipped` and `contaminated` are kept apart. The denominator is always every assigned task. A human decision or image metric that the producer recorded about its own output does not count. A missing attempt, an extra attempt, an edited split lock, a changed budget or pin, an unauthorized tool, a stale oracle or a leaked answer makes the run not comparable. The per-task outcomes are still kept.
 
 ## Relation to the product scorer
 

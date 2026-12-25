@@ -102,6 +102,10 @@ export interface ArmScore {
   repeated: string[][];
   /** Files a task may read that the scorer was not given, so nobody searched them for answers. */
   scopeUnchecked: string[];
+  /** Who recorded each decision or measurement that the output itself cannot show. */
+  sideRecordedBy: Record<string, string>;
+  /** Whether the split lock was made with every prompt at hand. */
+  promptsChecked: boolean;
   /** Why this run cannot be compared. Outcomes are kept for diagnosis either way. */
   problems: Problem[];
   comparable: boolean;
@@ -214,6 +218,18 @@ function coverage(i: ScoreInput): Problem[] {
   return e;
 }
 
+/** A producer that measures or approves its own output has judged itself. */
+function sideProblems(i: ScoreInput): Problem[] {
+  if (i.side === undefined) return [];
+  if (!isRecord(i.side)) return [problem('side-evidence', 'side')];
+  const ids = new Set(i.tasks.map((t) => t.id));
+  return Object.entries(i.side as Record<string, unknown>).flatMap(([id, s]) => {
+    if (!ids.has(id)) return [problem('unknown-task', `side.${id}`)];
+    if (!isRecord(s) || !matches(s.recordedBy, ID)) return [problem('side-evidence', `side.${id}`, 'who recorded it is missing')];
+    return s.recordedBy === i.run.producedBy ? [problem('self-recorded-evidence', `side.${id}`, 'the producer cannot measure or approve its own output')] : [];
+  });
+}
+
 /**
  * Scores one arm. A compromised run still returns its per-task outcomes, with
  * `comparable: false` and every reason, so the evidence is kept but cannot be
@@ -227,8 +243,9 @@ export function scoreArm(i: ScoreInput): ArmScore {
     structural.push(...validateTasks(all));
     if (!structural.length) structural.push(...i.tasks.filter((t) => !all.some((x) => digest(x) === digest(t))).map((t) => problem('unregistered-task', t.id)), ...verifySplits(all, i.lock, duplicates));
   }
-  const e = structural.length ? structural : [...validateVault(i.vault, i.tasks), ...runProblems(i.run, i.plan, i.tasks, i.scorer), ...(isRecord(i.run) ? coverage(i) : [])];
+  const e = structural.length ? structural : [...validateVault(i.vault, i.tasks), ...runProblems(i.run, i.plan, i.tasks, i.scorer), ...(isRecord(i.run) ? [...coverage(i), ...sideProblems(i)] : [])];
   const usable = !e.some((p) => ['not-object', 'missing-field', 'unknown-field', 'results', 'result', 'answers', 'expected', 'expected-kind', 'schema', 'response', 'usage', 'canary', 'negative-control', 'visible', 'answer'].includes(p.code)) && !structural.length;
+  const badSide = new Set(isRecord(i.run) && !structural.length ? sideProblems(i).map((p) => p.at) : []);
   const none: Exposure = { leaks: [], canary: [], unchecked: [] };
   const outputs = usable ? i.run.results.map((r) => ({ where: `output:${r.taskId}#${r.attempt}`, text: r.response.output })) : [];
   const before = usable ? findExposure(i.vault, i.visible) : none;
@@ -252,7 +269,7 @@ export function scoreArm(i: ScoreInput): ArmScore {
       const overTime = r.usage.wallMs > t.budgets.maxWallMs;
       const j = overTime ? { outcome: 'timeout' as const, reason: 'over-wall-budget', answeredWhenRefusalDue: false }
         : r.usage.outputTokens > t.budgets.maxOutputTokens || totalCalls(r) > t.budgets.maxToolCalls ? { outcome: 'fail' as const, reason: 'over-budget', answeredWhenRefusalDue: false }
-          : judge(a.expected, r.response, i.side?.[id] ?? null);
+          : judge(a.expected, r.response, badSide.has('side') || badSide.has(`side.${id}`) ? null : i.side?.[id] ?? null);
       return { ...j, falseAcceptance: j.answeredWhenRefusalDue || (j.outcome !== 'pass' && r.selfAccepted === true) };
     });
     const worst = each.find((x) => x.outcome !== 'pass') ?? each[0]!;
@@ -263,7 +280,9 @@ export function scoreArm(i: ScoreInput): ArmScore {
     schema: ARM_SCORE_SCHEMA, arm: i.run?.arm, planDigest: digest(i.plan), runDigest: digest(i.run), oracleDigest: usable ? vaultDigest(i.vault) : '',
     split: i.plan?.split, evidenceClass: i.run?.evidenceClass, producedBy: i.run?.producedBy, scoredBy: i.scorer,
     tasks, counts: countOutcomes(tasks.map((t) => t.outcome)), exposure, repeated: structural.length ? [] : distinctTasks(i.tasks, duplicates).filter((g) => g.length > 1),
-    scopeUnchecked: usable ? [...new Set(i.tasks.flatMap((t) => t.evidenceScope))].filter((p) => !i.visible.some((v) => v.where === `file:${p}` || v.where.startsWith(`file:${p.replace(/\/$/, '')}/`))).sort(byText) : [], problems: e, comparable: e.length === 0,
+    scopeUnchecked: usable ? [...new Set(i.tasks.flatMap((t) => t.evidenceScope))].filter((p) => !i.visible.some((v) => v.where === `file:${p}` || v.where.startsWith(`file:${p.replace(/\/$/, '')}/`))).sort(byText) : [],
+    sideRecordedBy: usable ? Object.fromEntries(Object.entries(i.side ?? {}).filter(([, s]) => isRecord(s) && typeof s.recordedBy === 'string').map(([id, s]) => [id, s.recordedBy])) : {},
+    promptsChecked: i.lock?.promptsChecked === true, problems: e, comparable: e.length === 0,
   };
 }
 
@@ -340,6 +359,9 @@ export interface ManualLeakCheck {
  */
 export function qualificationBlockers(s: ArmScore, plan: TrialPlan, tasks: readonly TaskManifest[], manual: readonly ManualLeakCheck[] = [], openings: readonly HoldoutOpening[] = []): Problem[] {
   const e: Problem[] = [];
+  if (digest(plan) !== s.planDigest) e.push(problem('plan-mismatch', s.arm, 'the score belongs to another plan'));
+  if (tasksDigest(tasks) !== plan.tasksDigest) e.push(problem('tasks-changed', s.arm, 'these are not the tasks of the plan'));
+  if (!s.promptsChecked) e.push(problem('variants-not-checked', s.arm, 'the split was made without looking for variants among the prompts'));
   if (!s.comparable) e.push(problem('not-comparable', s.arm));
   if (s.evidenceClass !== 'measured') e.push(problem('synthetic-evidence', s.arm));
   if (s.split === 'public-smoke') e.push(problem('public-split', s.arm, 'public answers never count'));

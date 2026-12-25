@@ -29,7 +29,7 @@ export interface Bench {
 }
 export function bench(over: Partial<TrialPlan> = {}, reg = smokeSuite(), split: Split = 'public-smoke'): Bench {
   for (const t of reg.tasks) assert.deepEqual(validateTask(t), []);
-  const lock = split === 'public-smoke' ? assignSplits(reg.tasks, 'seed') : { ...assignSplits(reg.tasks, 'seed'), assignment: Object.fromEntries(reg.tasks.map((t) => [t.id, split])) };
+  const lock = split === 'public-smoke' ? assignSplits(reg.tasks, 'seed', { prompts: reg.prompts }) : { ...assignSplits(reg.tasks, 'seed', { prompts: reg.prompts }), assignment: Object.fromEntries(reg.tasks.map((t) => [t.id, split])) };
   const visible: VisibleText[] = [...[...reg.prompts].map(([id, text]) => ({ where: `prompt:${id}`, text })), { where: 'corpus:doc-1', text: 'A neutral synthetic document.' }, ...[...new Set(reg.tasks.flatMap((t) => t.evidenceScope))].map((p) => ({ where: `file:${p}`, text: 'neutral file' }))];
   const plan: TrialPlan = {
     schema: PLAN_SCHEMA, id: 'plan-1', split, tasksDigest: tasksDigest(reg.tasks), splitsDigest: digest(lock), startSha: PRODUCT_PIN,

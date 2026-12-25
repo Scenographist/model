@@ -3,8 +3,8 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { candidateDigest, distinctTasks, insideGit, judge, lineageGroups, qualificationBlockers, scoreArm, sha256, validateExpected, type ScoreInput, type TaskManifest } from '../../../src/evaluation/contracts/index.ts';
-import { bench, codes, input, run } from './helpers.ts';
+import { assignSplits, candidateDigest, digest, distinctTasks, insideGit, judge, lineageGroups, qualificationBlockers, register, scoreArm, sha256, SMOKE_CANARY, smokeDrafts, validateExpected, verifySplits, type Expected, type ScoreInput, type SideEvidence, type TaskManifest } from '../../../src/evaluation/contracts/index.ts';
+import { bench, codes, input, refusedWith, run } from './helpers.ts';
 
 // Each case here was once accepted, or crashed. All were found by a separate review.
 const b = bench(), good = run(b, 'baseline');
@@ -64,4 +64,37 @@ test('two spellings of one commit or issue are one origin', () => {
   assert.deepEqual(n({ issue: 'owner/repo#612' }, { issue: 'https://github.com/owner/repo/issues/612' }), [1, 1]);
   assert.deepEqual(n({ issue: 'owner/repo#612' }, { issue: 'owner/other#612' }), [2, 2]);
   assert.deepEqual(n({ sourceFamily: 'same' }, { sourceFamily: 'same' }), [1, 2]);
+});
+
+test('a producer cannot supply the human decision or the image metric on its own output', () => {
+  const [one, two] = smokeDrafts(), draft = (d: typeof one, expected: Expected, side: SideEvidence) => ({ ...d!, outcomeType: expected.kind as 'perceptual', answer: { ...d!.answer, expected, negativeControl: { response: { status: 'completed' as const, output: '' }, side } } });
+  const c = bench({}, register([
+    draft(one, { kind: 'human-decision', decision: 'accept' }, { kind: 'human-decision', decision: 'reject', recordedBy: 'curator' }),
+    draft(two, { kind: 'perceptual', metric: 'ssim', comparator: '>=', threshold: 0.98 }, { kind: 'perceptual', metric: 'ssim', value: 0.1, recordedBy: 'curator' }),
+  ], 'evaluation-custodian', SMOKE_CANARY));
+  const by = (who: unknown) => scoreArm(input(c, run(c, 'baseline'), { side: { [one!.id]: { kind: 'human-decision', decision: 'accept', recordedBy: who }, [two!.id]: { kind: 'perceptual', metric: 'ssim', value: 0.99, recordedBy: 'curator' } } as Record<string, SideEvidence> }));
+  const fair = by('curator'), own = by('mock-producer'), nobody = by(undefined);
+  assert.deepEqual([fair.comparable, fair.counts.pass, fair.sideRecordedBy], [true, 2, { [one!.id]: 'curator', [two!.id]: 'curator' }]);
+  assert.deepEqual([own.comparable, codes(own.problems), own.tasks.map((t) => t.outcome)], [false, ['self-recorded-evidence'], ['blocked', 'pass']]);
+  assert.deepEqual([codes(nobody.problems), nobody.tasks[0]!.outcome], [['side-evidence'], 'blocked']);
+});
+
+test('two variants of a prompt cannot sit in different splits unseen', () => {
+  // Same question, other number, and nothing in the lineage that links them.
+  const drafts = ['0.9 m', '1.2 m'].map((w, i) => ({ ...smokeDrafts()[5]!, id: `door-${i}`, visibility: 'private' as const, prompt: `Give the clear width of the only door in the north wall when its leaf is ${w} wide.`, lineage: { sourceFamily: `scene-${i}`, issue: null, patches: [], variantOf: null }, answer: { ...smokeDrafts()[5]!.answer, salt: sha256(`s${i}`) } }));
+  const { tasks, prompts } = register(drafts, 'evaluation-custodian', SMOKE_CANARY), split = (lock: ReturnType<typeof assignSplits>) => new Set(Object.values(lock.assignment)).size;
+  const blind = assignSplits(tasks, 's'), seen = assignSplits(tasks, 's', { prompts });
+  assert.deepEqual([split(blind), blind.promptsChecked, split(seen), seen.promptsChecked, seen.duplicates.length], [2, false, 1, true, 1]);
+  // The lock itself remembers the pair, so moving one member is noticed without the prompts.
+  assert.deepEqual(codes(verifySplits(tasks, { ...seen, assignment: blind.assignment })), ['lineage-crosses-split']);
+  assert.throws(() => assignSplits(tasks, 's', { prompts: new Map([...prompts].slice(1)) }), refusedWith('prompt-not-supplied'));
+  assert.throws(() => assignSplits(tasks, 's', { prompts, previous: blind }), refusedWith('lineage-crosses-split'));
+  // A split made blind can be scored, but it qualifies nothing.
+  const lock = { ...b.lock, promptsChecked: false }, plan = { ...b.plan, splitsDigest: digest(lock) }, c = { ...b, lock, plan }, s = scoreArm(input(c, run(c, 'baseline')));
+  assert.equal(s.comparable, true); assert.ok(codes(qualificationBlockers(s, plan, b.reg.tasks)).includes('variants-not-checked'));
+});
+
+test('a score is judged with its own plan and tasks only', () => {
+  const s = scoreArm(input(b, good)), found = codes(qualificationBlockers(s, { ...b.plan, seed: 8 }, []));
+  assert.ok(found.includes('plan-mismatch') && found.includes('tasks-changed'));
 });

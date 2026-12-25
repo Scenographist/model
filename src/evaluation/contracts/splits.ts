@@ -1,6 +1,6 @@
 /** Deterministic, stratified splits over lineage groups, and the checks that keep them separate afterwards. */
 import { byText, digest, EvaluationRefused, HEX64, isRecord, matches, oneOf, problem, sha256, type Problem } from './check.ts';
-import { lineageGroups, type Duplicate, type LineageGroup } from './lineage.ts';
+import { findDuplicates, lineageGroups, type Duplicate, type LineageGroup } from './lineage.ts';
 import type { TaskManifest } from './task.ts';
 
 export const SPLIT_SCHEMA = 'sceno.model.eval-splits/v1';
@@ -19,6 +19,10 @@ export interface SplitLock {
   /** Digest of the manifests the lock was made for. */
   tasksDigest: string;
   assignment: Record<string, Split>;
+  /** Pairs of near-equal prompts that the groups were made with. */
+  duplicates: Duplicate[];
+  /** Whether every prompt was searched for near-equals. Without that, two variants can sit in different splits unseen, and no score qualifies. */
+  promptsChecked: boolean;
 }
 
 export const tasksDigest = (tasks: readonly TaskManifest[]): string => digest([...tasks].sort((a, b) => byText(a.id, b.id)));
@@ -36,15 +40,23 @@ function stratum(g: LineageGroup, byId: ReadonlyMap<string, TaskManifest>): stri
  * Assigns every task. A group with any public member is public as a whole.
  * The others are ordered by a seeded hash inside their family and each goes to
  * the split furthest below its share. Input order has no effect. Groups fixed
- * by an earlier lock keep their split.
+ * by an earlier lock keep their split. Give `prompts` whenever the split is to
+ * mean anything: manifests hold only their digests, so variants cannot be seen.
  */
-export function assignSplits(tasks: readonly TaskManifest[], seed: string, o: { duplicates?: readonly Duplicate[]; shares?: Readonly<Shares>; previous?: SplitLock } = {}): SplitLock {
+export function assignSplits(tasks: readonly TaskManifest[], seed: string, o: { prompts?: ReadonlyMap<string, string>; duplicates?: readonly Duplicate[]; shares?: Readonly<Shares>; previous?: SplitLock } = {}): SplitLock {
   const shares = { ...(o.shares ?? DEFAULT_SHARES) };
   const total = PRIVATE_SPLITS.reduce((s, k) => s + shares[k], 0);
   if (!seed) throw new EvaluationRefused([problem('seed', 'splits.seed')]);
   if (!PRIVATE_SPLITS.every((k) => shares[k] >= 0) || Math.abs(total - 1) > 1e-9) throw new EvaluationRefused([problem('shares', 'splits.shares', 'must be non-negative and sum to 1')]);
   const byId = new Map(tasks.map((t) => [t.id, t]));
-  const groups = lineageGroups(tasks, o.duplicates);
+  if (o.prompts) {
+    const wrong = tasks.filter((t) => { const p = o.prompts!.get(t.id); return p === undefined || sha256(p) !== t.promptDigest; });
+    if (wrong.length) throw new EvaluationRefused([problem('prompt-not-supplied', wrong.map((t) => t.id).join(','), 'every registered prompt is needed to find variants')]);
+  }
+  // An earlier lock may know pairs that this call was not told about.
+  const pairs = new Map([...(o.previous?.duplicates ?? []), ...(o.duplicates ?? []), ...(o.prompts ? findDuplicates(new Map(tasks.map((t) => [t.id, o.prompts!.get(t.id)!]))) : [])].filter((d) => byId.has(d.a) && byId.has(d.b)).map((d) => [`${d.a}\n${d.b}`, d]));
+  const duplicates = [...pairs.keys()].sort(byText).map((k) => pairs.get(k)!);
+  const groups = lineageGroups(tasks, duplicates);
   const assignment: Record<string, Split> = {};
   const conflicts: Problem[] = [];
   const open = new Map<string, LineageGroup[]>();
@@ -82,13 +94,13 @@ export function assignSplits(tasks: readonly TaskManifest[], seed: string, o: { 
       add(g, candidates[0]!.k);
     }
   }
-  return { schema: SPLIT_SCHEMA, seed, shares, tasksDigest: tasksDigest(tasks), assignment: Object.fromEntries(Object.entries(assignment).sort((a, b) => byText(a[0], b[0]))) };
+  return { schema: SPLIT_SCHEMA, seed, shares, tasksDigest: tasksDigest(tasks), assignment: Object.fromEntries(Object.entries(assignment).sort((a, b) => byText(a[0], b[0]))), duplicates, promptsChecked: o.prompts !== undefined };
 }
 
 /** Re-derives the groups and checks a lock against them. It never repairs a lock. */
 export function verifySplits(tasks: readonly TaskManifest[], lock: SplitLock, duplicates: readonly Duplicate[] = []): Problem[] {
   const e: Problem[] = [];
-  if (!isRecord(lock) || lock.schema !== SPLIT_SCHEMA || !isRecord(lock.assignment) || !matches(lock.tasksDigest, HEX64)) return [problem('schema', 'splits')];
+  if (!isRecord(lock) || lock.schema !== SPLIT_SCHEMA || !isRecord(lock.assignment) || !matches(lock.tasksDigest, HEX64) || !Array.isArray(lock.duplicates) || typeof lock.promptsChecked !== 'boolean') return [problem('schema', 'splits')];
   if (lock.tasksDigest !== tasksDigest(tasks)) e.push(problem('tasks-changed', 'splits.tasksDigest', 'the lock was made for different manifests'));
   const ids = new Set(tasks.map((t) => t.id));
   for (const id of ids) if (!Object.hasOwn(lock.assignment, id)) e.push(problem('unassigned-task', id));
@@ -97,7 +109,7 @@ export function verifySplits(tasks: readonly TaskManifest[], lock: SplitLock, du
     if (!oneOf(s, SPLITS)) e.push(problem('unknown-split', id, String(s)));
   }
   const byId = new Map(tasks.map((t) => [t.id, t]));
-  for (const g of lineageGroups(tasks, duplicates)) {
+  for (const g of lineageGroups(tasks, [...lock.duplicates, ...duplicates].filter((d) => byId.has(d.a) && byId.has(d.b)))) {
     const splits = new Set(g.taskIds.map((id) => lock.assignment[id]).filter((s) => s !== undefined));
     if (splits.size > 1) e.push(problem('lineage-crosses-split', g.taskIds.join(','), g.links.join(', ')));
     if (isPublic(g, byId) && [...splits].some((s) => s !== 'public-smoke')) e.push(problem('public-task-sealed', g.taskIds.join(',')));
