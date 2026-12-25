@@ -26,6 +26,12 @@ export const skippedIn = (output: string): { test: string; reason: string }[] =>
 export const unexpected = (skipped: readonly { test: string }[], env: NodeJS.ProcessEnv): string[] =>
   skipped.map((s) => s.test).filter((t) => !EXPECTED.some((e) => e.test === t && !(e.unless && env[e.unless])));
 
+/** The skips the reporter counted but this script could not read by name. Null when its totals are missing. */
+export function unread(output: string): number | null {
+  const m = [...output.matchAll(/^ℹ skipped (\d+)$/gm)].at(-1);
+  return m ? Number(m[1]) - skippedIn(output).length : null;
+}
+
 const root = fileURLToPath(new URL('../', import.meta.url));
 function must(cwd: string, command: string, ...args: string[]): string {
   const r = spawnSync(command, args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] });
@@ -52,13 +58,16 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const box = spawnSync('bwrap', ['--unshare-all', '--ro-bind', '/', '/', 'true'], { encoding: 'utf8' });
   if (box.status !== 0) throw new Error(`Bubblewrap does not work here (${box.error ? 'not installed' : box.stderr.trim()}). See docs/product-tests.md`);
   const dir = checkout(existsSync(from) ? fileURLToPath(new URL(from.endsWith('/') ? from : `${from}/`, `file://${process.cwd()}/`)) : from);
-  const env = { ...process.env, SCENO_PRODUCT_PATH: dir, SCENO_PRODUCT_MODULES: dir, CLOUDFLARE_ALL_BRANCHES: '1' };
+  const env = { ...process.env, SCENO_PRODUCT_PATH: dir, SCENO_PRODUCT_MODULES: dir, CLOUDFLARE_ALL_BRANCHES: '1' } as NodeJS.ProcessEnv;
+  // Colours would hide the marks this script reads.
+  delete env['FORCE_COLOR'];
   const run = spawn(process.execPath, [join(root, 'bin/run-tests.mjs'), ...files], { cwd: root, env, stdio: ['ignore', 'pipe', 'inherit'] });
-  let output = '';
-  run.stdout.on('data', (d: Buffer) => { process.stdout.write(d); output += d.toString('utf8'); });
+  const chunks: Buffer[] = [];
+  run.stdout.on('data', (d: Buffer) => { process.stdout.write(d); chunks.push(d); });
   run.on('close', (code) => {
-    const extra = unexpected(skippedIn(output), env);
+    const output = Buffer.concat(chunks).toString('utf8'), extra = unexpected(skippedIn(output), env), lost = unread(output);
     for (const t of extra) console.error(`Skipped without a listed reason: ${t}`);
-    process.exitCode = code !== 0 ? 1 : extra.length ? 1 : 0;
+    if (lost !== 0) console.error(lost === null ? 'The test totals are missing' : `${lost} skipped tests could not be read by name`);
+    process.exitCode = code !== 0 || extra.length || lost !== 0 ? 1 : 0;
   });
 }

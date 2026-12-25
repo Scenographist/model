@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { EXPECTED, skippedIn, unexpected } from '../../scripts/product-tests.ts';
+import { EXPECTED, skippedIn, unexpected, unread } from '../../scripts/product-tests.ts';
 
 const OUTPUT = `✔ a normal one (1.2ms)
   ﹣ ${EXPECTED[0]!.test} (0.14ms) # this host has the sandbox
@@ -16,4 +16,11 @@ test('reads each skipped test with its reason', () => {
 test('a skip that is not listed, or that has what it needs, is a problem', () => {
   assert.deepEqual(unexpected(skippedIn(OUTPUT), {}), ['something new (dated)']);
   assert.deepEqual(unexpected(skippedIn(OUTPUT), { SCENO_PLAYWRIGHT: '/x' }), [EXPECTED[1]!.test, 'something new (dated)']);
+});
+
+test('a skip that cannot be read by name still counts', () => {
+  assert.equal(unread(OUTPUT), 0);
+  assert.equal(unread(OUTPUT.replace('﹣ something', '\u001b[90m﹣ something')), 1);
+  assert.equal(unread(OUTPUT.replace('﹣ something', '\ufffd something')), 1);
+  assert.equal(unread(''), null);
 });
