@@ -113,8 +113,11 @@ export class HostedChanges {
   /** The operator's desk for these changes. `audit` is what the host gave its `AuditedPolicy`. */
   desk({ audit, jobs }: Omit<DeskOptions, 'read'>): ReconciliationDesk { return new ReconciliationDesk({ audit, read: (session, auditId) => this.settle(session, auditId), ...(jobs ? { jobs } : {}) }); }
 
-  /** Asks `witness` right before each write that `work` makes. Unless it says true, nothing is sent. */
-  witnessed<T>(witness: () => Promise<boolean>, work: () => Promise<T>): Promise<T> { return this.#witness.run(witness, work); }
+  /** Asks `witness` right before each write that `work` makes. Unless it says true, nothing is sent. One that is set around another one is asked as well. */
+  witnessed<T>(witness: () => Promise<boolean>, work: () => Promise<T>): Promise<T> {
+    const outer = this.#witness.getStore();
+    return this.#witness.run(outer ? async () => (await outer()) && (await witness()) : witness, work);
+  }
 
   /** Reads the target of an unknown write once more. Null while nobody can tell. Only the plan says what the state of its target is, and which executor can read it. */
   async settle(session: TrustedSession, auditId: string): Promise<Outcome | null> {

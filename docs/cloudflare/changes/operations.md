@@ -65,12 +65,13 @@ Shown by: "a permission that nobody verified opens no credential, and then nothi
 1. Do not start it again. Start the process again with the same journals. A write that was on its way becomes `unknown`.
 2. Open the board, `HostedChanges.desk(...)`, and follow the next runbook for each case.
 3. Then call the release tool again with the same plan. It goes on where the old process stopped. A step that is done answers `DUPLICATE` with its first outcome.
+4. The remaining steps need a new approval, also when somebody had signed before. The policy engine keeps approvals in memory only, so they end with the process and the call answers `APPROVAL_REQUIRED`.
 
 ```bash
 node bin/run-tests.mjs tests/cloudflare/changes/hosted/release.test.ts
 ```
 
-Shown by: "a new process finds the release where the old one left it, and does not send again", "a set stops at a lost answer, keeps what was made, and goes on after a restart".
+Shown by: "a new process finds the release where the old one left it, and does not send again", "a set stops at a lost answer, keeps what was made, and goes on after a restart", "an approval ends with the process, and has to be given again".
 
 ## Nobody knows how a change ended
 
@@ -129,7 +130,7 @@ Shown by: "a rollback of a known release runs under policy, and is healthy only 
 ## Get the audit record of a change
 
 1. The answer of each call names its `auditId`. `ledger.entry(auditId)` gives the state, and `ledger.records` all lines of it.
-2. `LedgerView.find(planRef)` finds it from the plan. A repair of an incident has a record that `recordProblems` compares with the ledger.
+2. `LedgerView.find(planRef)` finds it from the plan. A repair of an incident has a record that `recordProblems` compares with the ledger. `UNRECORDED` means that the ledger never saw it.
 3. Records hold digests and references, no credentials and no provider text. The plan itself is in the plan store.
 4. `Ledger.retire` removes old records, never those of an open case and never before 30 days. Export the ledger first.
 

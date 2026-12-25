@@ -155,3 +155,11 @@ test('a job that would write twice writes once', async () => {
   await w.ask();
   assert.deepEqual([await w.x.runOne(), seen, w.lab.writes], ['done', 'failed', 1]);
 });
+
+test('two parts of the host that both want a word before the write are both asked', async () => {
+  for (const [outer, inner, writes, asked] of [[true, true, 1, 2], [false, true, 0, 1], [true, false, 0, 2]] as const) {
+    const { q, h, s, p, grantRef, lab } = await ready(), said: boolean[] = [], say = (x: boolean) => async () => { said.push(x); return x; };
+    await h.hosted.witnessed(say(outer), () => h.hosted.witnessed(say(inner), () => applyState(p, grantRef, { requestId: requestId(1) }, q.over(h, s))));
+    assert.deepEqual([lab.writes, said.length], [writes, asked]);
+  }
+});

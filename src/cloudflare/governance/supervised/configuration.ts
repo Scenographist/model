@@ -10,6 +10,7 @@ import type { Repairs } from './repair.ts';
 
 export interface ConfigurationOptions {
   readonly hosted: HostedChanges;
+  readonly now: () => number;
   /** The ports of the executor for this session. */
   readonly context: (session: TrustedSession) => StateContext;
   /** The name in the evidence, and the resource of the project that it stands for. */
@@ -32,6 +33,8 @@ export class ConfigurationRepairs implements Repairs {
       return planState(request, this.#o.context(session));
     });
   }
-  run(session: TrustedSession, plan: ChangePlan, grantRef: string, requestId: string): Promise<EffectResult> { return applyState(plan, grantRef, { requestId }, this.#o.context(session)); }
+  run(session: TrustedSession, plan: ChangePlan, grantRef: string, requestId: string, notAfter: number): Promise<EffectResult> {
+    return this.#o.hosted.witnessed(async () => this.#o.now() < notAfter, () => applyState(plan, grantRef, { requestId }, this.#o.context(session)));
+  }
   look(session: TrustedSession, plan: ChangePlan, entryRef: string): Promise<EffectResult> { return this.#o.hosted.for(session).host.look(entryRef, plan); }
 }
