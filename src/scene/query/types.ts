@@ -31,8 +31,8 @@ export const querySchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("affected-cues"), by: referentSchema }).strict(),
   z.object({ kind: z.literal("hierarchy"), of: referentSchema }).strict(),
   z.object({ kind: z.literal("surface"), of: referentSchema }).strict(),
-  /** `aim` asks which way light points. `level` asks how bright, which cannot be answered from a scene. */
-  z.object({ kind: z.literal("lighting"), of: referentSchema, ask: z.enum(["aim", "level"]) }).strict(),
+  /** `aim`: where this fixture points. `lit-by`: which fixtures point at this thing. `level` asks how bright, which cannot be answered from a scene. */
+  z.object({ kind: z.literal("lighting"), of: referentSchema, ask: z.enum(["aim", "lit-by", "level"]) }).strict(),
   z.object({ kind: z.literal("camera"), of: referentSchema, subject: referentSchema.nullable() }).strict(),
   z.object({ kind: z.literal("asset"), of: referentSchema }).strict(),
   z.object({ kind: z.literal("in-frame"), of: referentSchema, frame: z.union([z.enum(["z-up-m", "z-up-mm"]), z.object({ relativeTo: referentSchema, axes: z.enum(["world", "own"]).nullable() }).strict()]) }).strict(),

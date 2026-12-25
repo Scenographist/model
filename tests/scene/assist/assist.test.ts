@@ -6,13 +6,14 @@ import { digestJson } from "../../../src/core/digest.ts";
 import { symbolChunks } from "../../../src/retrieval/corpus.ts";
 import { RetrievalEngine } from "../../../src/retrieval/engine.ts";
 import { Gateway } from "../../../src/runtime/gateway.ts";
-import { askScene, grounded } from "../../../src/scene/assist/index.ts";
+import { askScene, grounded as groundedIn } from "../../../src/scene/assist/index.ts";
 import type { SceneQuery } from "../../../src/scene/query/index.ts";
 import { fixtureBackend, fixtureGrant, fixtureProfile } from "../../../src/testing/fixture-backend.ts";
 import { records } from "../graph/support.ts";
 import { needsProduct } from "../support.ts";
 import { assistant, gist, without } from "../query/support.ts";
 
+const grounded = (q: SceneQuery, text: string, locale: "en" | "fr" = "en") => groundedIn(q, text, locale);
 const COMMIT = "a".repeat(40);
 const HOW_LONG = "Tell me the long side of #plinth-b along the floor from left to right";
 const width: SceneQuery = { kind: "dimension", of: { id: "plinth-b" }, axis: "width" };
@@ -37,6 +38,26 @@ test("a proposed query keeps only what the sentence says", () => {
   const left = { kind: "relation", subject: { id: "a" }, anchor: { id: "b" }, direction: "left", viewpoint: "audience" } as const;
   assert.deepEqual(grounded(left, "might #a sit left of #b"), { ...left, viewpoint: null });
   assert.equal(grounded({ kind: "passage", from: { x: 1, z: 2, unit: "m", frame: "scene-world" }, to: { room: "B" }, through: null, body: null }, "path to B"), null, "an invented place");
+});
+
+// Faults that an independent review found in the first version: the words were there, and the meaning was not.
+test("a unit, a sign, a margin or an opposite cannot be changed on the way", () => {
+  const later = (seconds: number): SceneQuery => ({ kind: "cue-state", of: { id: "plinth-b" }, seconds });
+  for (const said of ["after 3 minutes", "after 3 frames", "at -3 seconds", "at −3 seconds", "at 1.3 seconds", "at 1 3 seconds", "between 2 and 3 seconds"]) assert.equal(grounded(later(3), `How is #plinth-b ${said}`), null, said);
+  assert.deepEqual(grounded(later(3), "How is #plinth-b 3 seconds in"), later(3));
+  type Length = { text: string; locale: "en" | "fr" };
+  const way = (diameter: Length | null, margin: Length | null = null): SceneQuery => ({ kind: "passage", from: { room: "A" }, to: { room: "B" }, through: null, body: diameter && { diameter, margin } });
+  const en = (text: string): Length => ({ text, locale: "en" }), path = "a path out of A into B for something";
+  assert.deepEqual(grounded(way({ text: "1,200 mm", locale: "fr" }), `${path} 1,200 mm wide`), way(en("1,200 mm")), "the language is the person's");
+  assert.equal(grounded(way(en("200 mm")), `${path} 1,200 mm wide`), null); assert.equal(grounded(way(en("0.9 m")), `${path} 0.9 mm wide`), null);
+  assert.equal(grounded(way(en("0.9 m")), `${path} 0.9 m wide keeping 0.2 m each side`), null, "a margin that was said and dropped");
+  assert.deepEqual(grounded(way(en("0.9 m"), en("0.2 m")), `${path} 0.9 m wide keeping 0.2 m each side`), way(en("0.9 m"), en("0.2 m")));
+  assert.equal(grounded(way(en("0.9 m"), en("0.9 m")), `${path} 0.9 m wide`), null, "one length is not two");
+  assert.equal(grounded({ kind: "passage", from: { x: 500, z: 3, unit: "m", frame: "scene-world" }, to: { room: "B" }, through: null, body: null }, "path from x 500 mm z 3 to B"), null);
+  const beside = (direction: "above" | "below" | "right"): SceneQuery => ({ kind: "relation", subject: { id: "a" }, anchor: { id: "b" }, direction, viewpoint: null });
+  assert.equal(grounded(beside("above"), "might #a be under #b"), null); assert.deepEqual(grounded(beside("below"), "might #a be under #b"), beside("below"));
+  assert.equal(grounded(beside("right"), "is #a right above #b"), null); assert.equal(grounded(beside("above"), "how do #a and #b sit"), null);
+  assert.equal(grounded({ kind: "dimension", of: { id: "a" }, axis: "height" }, "tell me how wide #a might be"), null);
 });
 
 test("scene questions through the gateway and the retrieval engine", needsProduct, async (t) => {

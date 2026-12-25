@@ -32,7 +32,7 @@ test("sentences for these questions become typed queries", () => {
   const reads: [string, SceneQuery][] = [
     ["What is the parent of #door-1?", { kind: "hierarchy", of: of("door-1") }], ["What does the handle belong to?", { kind: "hierarchy", of: { name: "handle" } }],
     ["What colour is the crate?", { kind: "surface", of: { name: "crate" } }], ["What is #crate made of?", { kind: "surface", of: of("crate") }],
-    ["Which lights point at #plinth-b?", { kind: "lighting", of: of("plinth-b"), ask: "aim" }], ["Where does #lamp-1 point?", { kind: "lighting", of: of("lamp-1"), ask: "aim" }],
+    ["Which lights point at #plinth-b?", { kind: "lighting", of: of("plinth-b"), ask: "lit-by" }], ["Where does #lamp-1 point?", { kind: "lighting", of: of("lamp-1"), ask: "aim" }],
     ["How bright is #plinth-b?", { kind: "lighting", of: of("plinth-b"), ask: "level" }],
     ["What does #cam-1 see?", { kind: "camera", of: of("cam-1"), subject: null }], ["Is #plinth-b in frame of #cam-1?", { kind: "camera", of: of("cam-1"), subject: of("plinth-b") }],
     ["Which file does #crate use?", { kind: "asset", of: of("crate") }],
@@ -67,18 +67,18 @@ test("facts about one thing", needsProduct, async (t) => {
     near(lamp.claims[1]!.value, 5.381450); near(lamp.claims[2]!.value, 2 * Math.sqrt(28.96) * Math.tan((13 * Math.PI) / 180));
     assert.equal((lamp.claims[0]!.value as { mountedOn: string }).mountedOn, "bar-1");
     // plinth-b centre (5, 0.5, 0): atan(4.1/4) − atan(3.6/4) = 45.707° − 41.987° = 3.720°, inside 13°.
-    const lit = first(a.query({ kind: "lighting", of: of("plinth-b"), ask: "aim" }));
+    const lit = first(a.query({ kind: "lighting", of: of("plinth-b"), ask: "lit-by" }));
     assert.deepEqual([lit.value, lit.ids], ["yes", ["lamp-1", "plinth-b"]]); assert.match(lit.statement, /3\.72° off/);
-    assert.deepEqual(values(a.query({ kind: "lighting", of: of("plinth-a"), ask: "aim" })), [[]]);
+    assert.deepEqual(values(a.query({ kind: "lighting", of: of("plinth-a"), ask: "lit-by" })), [[]]);
     assert.equal(gist(a.say("How bright is #plinth-b?")), "! no-photometry");
   });
 
   await t.test("a target exactly on the beam's edge, or a fixture aimed at itself, is unknown", async () => {
     // Straight down from (1, 4.6, 0) with 90°: at 45° stands anything as far out as below. 0.5 high is 4.1 below.
     const edge = await assistant(only(studio((s) => { const l = s.objects.find((o) => o.id === "lamp-1")!; (l.params as { focus: unknown; beamAngle: number }).focus = { x: 1, y: 0, z: 0 }; (l.params as { beamAngle: number }).beamAngle = 90; (s.objects.find((o) => o.id === "plinth-b")!.position as { x: number }).x = 5.1; })));
-    assert.equal(first(edge.query({ kind: "lighting", of: of("plinth-b"), ask: "aim" })).value, "unknown");
+    assert.equal(first(edge.query({ kind: "lighting", of: of("plinth-b"), ask: "lit-by" })).value, "unknown");
     const nowhere = await assistant(only(studio((s) => { (s.objects.find((o) => o.id === "lamp-1")!.params as { focus: unknown }).focus = { x: 1, y: 4.6, z: 0 }; })));
-    assert.equal(first(nowhere.query({ kind: "lighting", of: of("plinth-b"), ask: "aim" })).value, "unknown");
+    assert.equal(first(nowhere.query({ kind: "lighting", of: of("plinth-b"), ask: "lit-by" })).value, "unknown");
   });
 
   await t.test("camera: field of view, gate and framing by hand", () => {
@@ -160,13 +160,13 @@ test("facts about one thing", needsProduct, async (t) => {
 
   await t.test("every cited record resolves, and nothing changes the graph", async () => {
     const c0 = await contract();
-    const graph = a.workspace.revisions[0]!.graph, before = graph.digest;
+    const graph = a.workspace.revisions[0]!.graph, before = JSON.stringify(graph);
     const all: SceneQuery[] = [{ kind: "hierarchy", of: of("handle") }, { kind: "surface", of: of("plinth-a") }, { kind: "lighting", of: of("lamp-1"), ask: "aim" }, { kind: "camera", of: of("cam-1"), subject: of("plinth-b") }, { kind: "asset", of: of("crate") }, { kind: "cue", of: of("cue-1") }, { kind: "cue-state", of: of("plinth-b"), seconds: 3 }];
     for (const q of all) for (const c of answered(a.query(q)).claims) {
       assert.ok(c.evidence.length, c.statement);
       for (const e of c.evidence) if (e.kind === "record") assert.notEqual(resolveFact(c0, only(live), e.locator), undefined);
     }
-    assert.equal(graph.digest, before);
+    assert.equal(JSON.stringify(graph), before);
   });
 
   await t.test("the product computes the same field of view and the same framing", async () => {
@@ -188,6 +188,63 @@ test("hidden things stop an answer that would be wrong without them", needsProdu
   assert.equal(gist(await say("object:plinth-b", { kind: "camera", of: of("cam-1"), subject: of("plinth-b") })), "? unknown-object");
   const child = answered(await say("object:handle", { kind: "hierarchy", of: of("crate") }));
   assert.deepEqual(child.claims[1]!.value, []); assert.match(child.claims[1]!.statement, /No object you can read/); assert.ok(!JSON.stringify(child).includes("handle"));
-  const lamp = answered(await say("object:lamp-1", { kind: "lighting", of: of("plinth-b"), ask: "aim" }));
+  const lamp = answered(await say("object:lamp-1", { kind: "lighting", of: of("plinth-b"), ask: "lit-by" }));
   assert.ok(!JSON.stringify(lamp).includes("lamp-1")); assert.match(lamp.claims[0]!.statement, /none of the 0 fixtures you can read/);
+});
+
+// Faults that an independent review found in the first version.
+test("each sentence gets the answer to its own question", needsProduct, async () => {
+  const a = await assistant(only(studio())), said = (text: string) => a.say(text), first = (r: Result) => answered(r).claims[0]!;
+  assert.equal(gist(said("Where does #cam-1 point?")), "! not-a-fixture"); assert.match(first(said("Where does #lamp-1 point?")).statement, /focused on x 5/);
+  assert.match(first(said("Which lights point at #lamp-1?")).statement, /none of the 0 fixtures/, "a lamp does not light itself");
+  assert.equal(gist(said("Which lights are on #bar-1?")), "! not-understood", "mounted or shining"); assert.deepEqual((gist(said("What hangs on #bar-1?")) as unknown[])[2], ["lamp-1"]);
+  assert.deepEqual(first(said("What colour is #lamp-1?")).value, { lightColour: "#ffffff" });
+});
+
+test("a slanted beam past the corner of the frame is out, and one that touches it is undecided", needsProduct, async () => {
+  const seen = async (x: number, y: number) => {
+    const live = studio((s) => {
+      delete s.settings["authoring-requirements/v1"]; const c = s.objects.find((o) => o.id === "cam-1")!; c.position = { x: 0, y: 10, z: 6 }; (c.params as { aspect: string }).aspect = "4:3";
+      s.bounds = { ...(s.bounds as object), height: 30 } as never;
+      s.objects.push(box("beam", 0, 0, [10, 0.1, 0.1], { kind: "fixture", group: "lights", params: structuredClone(s.objects.find((o) => o.id === "lamp-1")!.params), position: { x, y, z: 0 }, rotation: { x: 0, y: 0, z: -45 } }));
+    });
+    return answered((await assistant(only(live))).query({ kind: "camera", of: of("cam-1"), subject: of("beam") })).claims[1]!.value;
+  };
+  // 32 × 24 on 18 mm: at the far face, 6.05 m away, the frame's corner is at (5.378, 4.033) from its centre, 6.654 along the diagonal x + y.
+  // The beam runs square to that diagonal. Its near side is 0.05 m closer than its centre: (x + y − 10)/√2 − 0.05.
+  const off = (d: number) => { const k = (6.05 * (16 + 12)) / 18 + (0.05 + d) * Math.SQRT2; return seen(k / 2 + 0.672222, 10 + k / 2 - 0.672222); };
+  assert.equal(await seen(7.6, 15.8), "no"); assert.equal(await off(0.01), "no"); assert.equal(await off(-0.01), "partial"); assert.equal(await off(0), "unknown");
+});
+
+test("hidden records do not come out by another way", needsProduct, async () => {
+  const gone = studio((s) => { (s.settings["playback-score"] as { tracks: { target: { id: string } }[] }).tracks[0]!.target.id = "secret-gone"; });
+  const cue = answered((await assistant(only(gone), without("object:secret-gone"))).query({ kind: "cue", of: of("cue-1") })); assert.ok(!JSON.stringify(cue).includes("secret")); assert.match(cue.claims[1]!.statement, /not in this revision/);
+  assert.match(answered((await assistant(only(gone))).query({ kind: "cue", of: of("cue-1") })).claims[1]!.statement, /object secret-gone, which is not in this revision/);
+  const say = async (hidden: string, q: SceneQuery, live = studio()) => gist((await assistant(only(live), without(hidden))).query(q));
+  assert.equal(await say("asset:users/u1/crate.glb", { kind: "asset", of: of("crate") }), "! evidence-withheld");
+  assert.equal(await say("camera:cam-1", { kind: "camera", of: of("cam-1"), subject: null }), "! evidence-withheld", "not 'it is no camera'");
+  assert.equal(await say("light:lamp-1", { kind: "lighting", of: of("lamp-1"), ask: "aim" }), "! evidence-withheld");
+  // A part without a material of its own takes its parent's.
+  const parts = studio((s) => { (s.objects.find((o) => o.id === "crate")!)["material"] = "mat-1"; s.objects.push(box("lid", -5, 4, [0.2, 0.2, 0.2], { kind: "part", parentId: "crate", params: { name: "lid", meshRef: null, source: "manual", confidence: null, hidden: false, materialId: null } })); });
+  assert.equal(((await say("object:none", { kind: "surface", of: of("lid") }, parts)) as { material: string }[])[0]!.material, "mat-1"); assert.equal(await say("object:crate", { kind: "surface", of: of("lid") }, parts), "! evidence-withheld");
+});
+
+test("a cue that cannot have fired yet leaves the value known", needsProduct, async () => {
+  const at = async (trigger: object, seconds: number) => answered((await assistant(only(studio((s) => { (s.settings["playback-score"] as { cues: { trigger: unknown }[] }).cues[1]!.trigger = trigger; })))).query({ kind: "cue-state", of: of("plinth-a"), seconds })).claims[0]!.value;
+  const held = { type: "manual", at: 10 * S }; assert.deepEqual([await at(held, 3), await at(held, 10), await at(held, 12)], [0.25, "unknown", "unknown"]);
+});
+
+// The next three come from a second review, by the session that owns the evaluation work.
+test("a printed cue time finds its cue, a cue at the end never fires, and holds are mentioned", needsProduct, async () => {
+  const run = async (at: number) => assistant(only(studio((s) => { const score = s.settings["playback-score"] as { cues: { trigger: unknown; changes: unknown }[] }; score.cues[0]!.trigger = { type: "time", at }; score.cues[0]!.changes = [{ trackId: "track-1", curve: "step", points: [{ at: 0, value: 0.4 }] }]; })));
+  const state = (a: Awaited<ReturnType<typeof run>>, seconds: number) => answered(a.query({ kind: "cue-state", of: of("plinth-b"), seconds })).claims[0]!.value, S1 = S;
+  // One frame at 23.976 fps is 2,002 ticks: 0.041708333… s, printed as 0.041708.
+  const a = await run(2002), when = answered(a.query({ kind: "cue", of: of("cue-1") })), printed = (when.claims[0]!.value as { seconds: number }).seconds;
+  assert.equal(S1, 48000); assert.equal(printed, 0.041708); assert.deepEqual([state(a, printed), state(a, 0.0417)], [0.4, 0]); assert.ok(when.uncertainty.some((u) => /stands still while a cue waits/.test(u)));
+  const end = await run(20 * S); assert.equal(state(end, 20), 0); assert.ok(answered(end.query({ kind: "cue", of: of("cue-1") })).uncertainty.some((u) => /never fires/.test(u)));
+});
+
+test("an invisible thing is said to be invisible", needsProduct, async () => {
+  const a = await assistant(only(studio((s) => { (s.objects.find((o) => o.id === "plinth-b")!)["visible"] = false; })));
+  assert.ok(answered(a.query({ kind: "camera", of: of("cam-1"), subject: of("plinth-b") })).uncertainty.includes("plinth-b is marked invisible")); assert.ok(answered(a.query({ kind: "lighting", of: of("plinth-b"), ask: "lit-by" })).uncertainty.includes("plinth-b is marked invisible"));
 });

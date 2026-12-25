@@ -37,8 +37,8 @@ written in English, French, Turkish or Arabic. No model is involved.
 | `compare` | field by field between a take and this revision |
 | `deliverables` | which exports, publications and rehearsals came from other content |
 | `hierarchy` | parents, children, and what it is mounted on; a mount is not a parent |
-| `surface` | stored colour, roughness and metalness, or that none is stored |
-| `lighting` | for a fixture: focus, throw and circle; for a thing: which fixtures point at it. `level` is refused |
+| `surface` | stored colour, roughness and metalness, or that none is stored; for a fixture also the colour of its light |
+| `lighting` | `aim`: focus, throw and circle of a fixture; `lit-by`: which fixtures point at a thing; `level` is refused |
 | `camera` | field of view, and whether a box is in frame, partly in frame, out, or undecided at the edge |
 | `asset` | the file named; it is not opened |
 | `in-frame` | position with Z up in m or mm, or from another object along the world's or its own axes |
@@ -57,7 +57,7 @@ source revision and digests, contradictions, uncertainty and what makes it inval
 - The lens is a pinhole. The frame is the largest part of the sensor with the chosen aspect. The
   product's own `optics.ts` gives the same angles in the tests.
 - `cue-state` runs the product's `sampleTracks` on the timed cues, once from the start. If a cue
-  that waits for a visitor or an operator can change the value, the value is `unknown`.
+  that waits for a visitor or an operator can have changed the value by then, the value is `unknown`.
 - When a parent, mount, material or cue exists that the reader may not see, the answer is refused.
   "There is none" would be false.
 
@@ -67,8 +67,11 @@ source revision and digests, contradictions, uncertainty and what makes it inval
 
 1. The grammar reads first. If it can, no model is called.
 2. Otherwise a model may choose one typed query. It sees the sentence only, never the scene.
-3. Every name, id and number in its query must stand in the sentence. A viewpoint, measure, axis,
-   margin or eye point that it chose is removed, so the scene query asks the person.
+3. Every name, id and length in its query must stand in the sentence, with its unit and sign, and every number
+   of the sentence must be used. So a margin that was said cannot be dropped. Seconds must be called seconds.
+   Left, right, above, below and the like must be the person's own word. A place given by coordinates is
+   refused; it needs a typed query. The language is the request's. A viewpoint, measure, axis or eye point that
+   it chose is removed, so the scene query asks the person.
 4. The scene query computes the answer. The reply says who read the sentence and shows the query.
 5. Approved text from retrieval is attached as context. No claim uses it.
 
@@ -114,7 +117,7 @@ current and the reader can see the whole scene. The draft is returned, never run
 | 12 hand-worked questions on a synthetic scene | 12/12 | 12/12 |
 
 The facts added later are tested against values worked out by hand in
-`tests/scene/query/facts.test.ts`: 12 cases, 16 deliberate faults in the code, all found.
+`tests/scene/query/facts.test.ts`. An independent review then found faults in the first version; each has a test.
 
 Scored apart, and all 13 record locators resolve. The questions, the expected answers and the
 grammar have the same author, so this shows that the code does what was intended. It is not
@@ -129,6 +132,8 @@ accuracy on people's questions.
 - The three-room case and its answers are public. It is a smoke test, not a blind one.
 - The doorway figures need #24 and the fixtures of #5. Without them the integration test is
   skipped as blocked.
+- A margin said in words, without a digit, is not noticed when a model drops it. The answer names the body it
+  used, and the reply shows the query.
 - `src/scene/assist` was tested with a scripted model. How well a real one picks the query is not
   measured. It can still pick the wrong kind of query, so show the person the query. A safety
   question in words the grammar does not know can get a plain fact as its answer, never a judgement.

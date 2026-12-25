@@ -63,7 +63,9 @@ export function readQuestion(raw: string, locale: Locale): SceneQuery | null {
   if (is(/^(?:what is|what's) (?:the )?(?:parent|children) of (.+)$/i) || is(/^what (?:does (.+) belong to|is (.+) (?:part|a child) of)$/i)) return { kind: "hierarchy", of: name(m![1] ?? m![2]!) };
   if (is(/^(?:what|which) (?:material|colou?r|surface|finish) (?:is|does) (.+?)(?: (?:have|use))?$/i) || is(/^what is (.+) made of$/i)) return { kind: "surface", of: name(g(1)) };
   if (is(/^(?:how bright is|what is the (?:light level|illuminance) (?:on|at)) (.+)$/i)) return { kind: "lighting", of: name(g(1)), ask: "level" };
-  if (is(/^(?:which|what) (?:lights?|fixtures?|lamps?) (?:point(?:s)? at|light(?:s)?|reach(?:es)?|(?:is|are) (?:on|aimed at)) (.+)$/i) || is(/^where (?:does|is) (.+?) (?:point|aimed|focus(?:ed)?)$/i)) return { kind: "lighting", of: name(g(1)), ask: "aim" };
+  if (is(/^(?:which|what) (?:lights?|fixtures?|lamps?) (?:point(?:s)? at|light(?:s)?|reach(?:es)?|(?:is|are) aimed at) (.+)$/i)) return { kind: "lighting", of: name(g(1)), ask: "lit-by" };
+  if (is(/^where (?:does|is) (.+?) (?:point|aimed|focus(?:ed)?)$/i)) return { kind: "lighting", of: name(g(1)), ask: "aim" };
+  if (is(/^what (?:hangs (?:on|from)|is (?:mounted|hung) on) (.+)$/i)) return { kind: "hierarchy", of: name(g(1)) };
   if (is(/^is (.+) in (?:the )?frame (?:of|for|in) (.+)$/i)) return { kind: "camera", of: name(g(2)), subject: name(g(1)) };
   if (is(/^what (?:does (.+) see|is the (?:field of view|lens|framing) of (.+))$/i)) return { kind: "camera", of: name(m![1] ?? m![2]!), subject: null };
   if (is(/^(?:which|what) (?:file|asset|model) (?:is|does) (.+?)(?: (?:use|refer to|have))?$/i)) return { kind: "asset", of: name(g(1)) };

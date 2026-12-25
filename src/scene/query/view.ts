@@ -29,7 +29,7 @@ export function openView(graph: ExperienceGraph, principal: string, authority: R
     for (const e of graph.entities) if (e.derivation?.inputs.some((i) => hidden.has(i))) hidden.add(e.ref);
   }
   const entities = new Map(graph.entities.filter((e) => !hidden.has(e.ref)).map((e) => [e.ref, e]));
-  const edges = graph.edges.filter((e) => entities.has(e.from) && entities.has(e.to) && e.status !== "withheld");
+  const edges = graph.edges.filter((e) => entities.has(e.from) && entities.has(e.to) && e.status !== "withheld" && !e.derivation?.inputs.some((i) => hidden.has(i)));
   const scope = `${encodeURIComponent(graph.projectId)}/${encodeURIComponent(graph.sceneId)}`;
   return {
     graph, entities, edges, partial: hidden.size > 0,

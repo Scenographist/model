@@ -154,7 +154,7 @@ export async function projectExperience(contract: SceneContract, readers: Produc
       if (!inPalette.has(key) && !entities.has(to)) add({ area: "materials-light", kind: "material", key, label: key, source: at(`/objects/${i}/${o.kind === "part" ? "params/materialId" : "material"}`), issues: ["the name is not in the scene's palette, so its surface is unknown"] });
       link({
         area: "materials-light", kind: "assigned", from: ref("object", o.id), to, cardinality: "many-to-one", source: at(`/objects/${i}`),
-        ...(own ? {} : { provenance: { evidence: "derived", derivation: { method: "shared/scene.ts#effectiveMaterialKey", inputs: [ref("object", o.id)] } } }),
+        ...(own ? {} : { provenance: { evidence: "derived", derivation: { method: "shared/scene.ts#effectiveMaterialKey", inputs: [ref("object", o.id), ...(o.kind === "part" && o.parentId !== null ? [ref("object", o.parentId)] : [])] } } }),
       });
     }
     if (o.kind === "fixture") {
