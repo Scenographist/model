@@ -37,6 +37,10 @@ kinds `account`, `zone` and `worker`.
 Every `call` takes an `AbortSignal` as its last argument. Once it aborts, no
 further call is made, and the answer is `unavailable` with `cancelled`.
 
+`retryable` is true only if a cause can pass by itself, such as a timeout, a limit
+or a provider that is down. A refusal by the provider, a missing grant or an item
+that cannot be read is not such a cause. This holds for partial answers as well.
+
 ## Resources
 
 A resource is keyed by project, environment, account, zone, kind and provider
@@ -99,6 +103,7 @@ and reports `CYCLE`, `DEPTH` or `NODES` when it left something out.
   at. The answer is the same with 0 and with 500 of them.
 - Refs are keyed digests. Provider ids, account names and domains are not in
   any answer. The audit record holds digests of the input.
+  A fault and an answer that fails its own check are recorded too.
 - A cursor is a random handle bound to the subject, authority, graph, query and
   page size. It ends after five minutes, and when anything in its list changes.
 - Any change to the authority drops everything that was read. The graph is then
