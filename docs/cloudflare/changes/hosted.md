@@ -65,6 +65,7 @@ change out later, through the executor and every check above.
 - The queue gets its line `sending` after the last check and right before the write. Without that line nothing is sent. A second write of the same job finds the line there, so it is not sent either.
 - What became of a change comes from the ledger, as in [reconciliation.md](reconciliation.md). A lost answer leaves the job `unknown`. After a restart the change is only looked up.
 - Give `knowsApproval(engine, sessions)` to `EnginePolicy.knows`, or the server refuses the handle of the approval.
+- `job.cancel` ends a job until a worker takes it over to send. From then on it answers `cancel-too-late`, also while the last checks still run and nothing has left. The emergency stop does end it then.
 - A plan that needs evidence of a recovery is refused here, because the policy port of the server passes none on. Carry it out through the host itself.
 
 ## Decisions

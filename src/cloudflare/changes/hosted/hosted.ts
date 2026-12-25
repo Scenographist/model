@@ -29,13 +29,15 @@ export interface Executor {
 export interface HostedOptions { readonly clock: Clock; readonly authority: ProfileAuthority; readonly plans: JournalPlanStore; readonly executors: readonly Executor[] }
 export interface HostParts { readonly changes: PlannedChanges; readonly engine: PolicyEngine; readonly ledger: Journal }
 
+/** Whether the write of this plan may leave now. */
+export type Witness = (planRef: string) => Promise<boolean>;
 interface Work { readonly session: TrustedSession; readonly plan: ChangePlan }
 
 export class HostedChanges {
   readonly #o: HostedOptions;
   readonly #executors: ReadonlyMap<Kind, Executor>;
   readonly #work = new AsyncLocalStorage<Work>();
-  readonly #witness = new AsyncLocalStorage<() => Promise<boolean>>();
+  readonly #witness = new AsyncLocalStorage<Witness>();
   #parts: HostParts | null = null;
 
   constructor(options: HostedOptions) {
@@ -66,7 +68,7 @@ export class HostedChanges {
       // Policy opened the credential for this resource, so the plan has to mean the same one.
       if (own.kind !== resource.kind || own.alias !== resource.alias) return notSent;
       // Another journal, such as the queue of the jobs, may want a line about the write before it leaves.
-      if (this.#witness.getStore() && !(await this.#witness.getStore()!())) return notSent;
+      if (this.#witness.getStore() && !(await this.#witness.getStore()!(plan.ref))) return notSent;
       let gone = false;
       const write = { permission: plan.operation!.permission, lend: (async (group, go) => (await lease(group)).use((material) => { gone = true; return go(material); })) as Lend };
       try { return await e.transport.under({ read: this.#lend(session, plan, e), write }, () => e.adapter.dispatch(request)); } catch (error) {
@@ -115,9 +117,9 @@ export class HostedChanges {
   desk({ audit, jobs }: Omit<DeskOptions, 'read'>): ReconciliationDesk { return new ReconciliationDesk({ audit, read: (session, auditId) => this.settle(session, auditId), ...(jobs ? { jobs } : {}) }); }
 
   /** Asks `witness` right before each write that `work` makes. Unless it says true, nothing is sent. One that is set around another one is asked as well. */
-  witnessed<T>(witness: () => Promise<boolean>, work: () => Promise<T>): Promise<T> {
+  witnessed<T>(witness: Witness, work: () => Promise<T>): Promise<T> {
     const outer = this.#witness.getStore();
-    return this.#witness.run(outer ? async () => (await outer()) && (await witness()) : witness, work);
+    return this.#witness.run(outer ? async (planRef) => (await outer(planRef)) && (await witness(planRef)) : witness, work);
   }
 
   /** Reads the target of an unknown write once more. Null while nobody can tell. Only the plan says what the state of its target is, and which executor can read it. */

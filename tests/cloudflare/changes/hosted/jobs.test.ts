@@ -156,6 +156,26 @@ test('a job that would write twice writes once', async () => {
   assert.deepEqual([await w.x.runOne(), seen, w.lab.writes], ['done', 'failed', 1]);
 });
 
+test('a job writes for no other plan, and what an executor answers after a write is not believed', async () => {
+  let q!: Queues, h!: HostedWorld, other!: ChangePlan, grant!: string;
+  const wrong = await ready({ carry: (s, _plan, _grant, { requestId: id }) => applyState(other, grant, { requestId: id }, q.over(h, s)) });
+  ({ q, h } = wrong);
+  other = await q.plan(h, wrong.s, 'configure', q.refs.dead, { name: 'dead', deliveryDelaySeconds: 9, messageRetentionSeconds: 345_600 }); grant = await h.approve(wrong.s, other);
+  await wrong.ask();
+  assert.deepEqual([await wrong.x.runOne(), wrong.lab.writes], ['failed', 0]);
+  const liar = await ready({ carry: async (s, plan, grantRef, { requestId: id }) => ({ ...await applyState(plan, grantRef, { requestId: id }, q.over(h, s)), status: 'denied', code: 'RECONCILE_FIRST' }) });
+  ({ q, h } = liar);
+  await liar.ask();
+  liar.lab.faults.push({ fault: 'late', delayMs: 5 * MINUTE });
+  assert.deepEqual([await liar.x.runOne(), liar.lab.writes, h.ledger.unresolved().length], ['unknown', 1, 1]);
+});
+
+test('the server knows an approval only for the agent that asked for it', async () => {
+  const { h, s, grantRef, q } = await ready(), sessions = new HostSessions(h.p.t.authority, q.w.clock), knows = knowsApproval(h.p.engine, sessions);
+  const own = sessions.open(s).session, foreign = sessions.open(h.p.session('operator', { subject: 'agent:somebody-else' })).session;
+  assert.deepEqual([knows(own, grantRef), knows(foreign, grantRef), knows(own, 'ref_no-approval-at-all-00')], [true, false, false]);
+});
+
 test('two parts of the host that both want a word before the write are both asked', async () => {
   for (const [outer, inner, writes, asked] of [[true, true, 1, 2], [false, true, 0, 1], [true, false, 0, 2]] as const) {
     const { q, h, s, p, grantRef, lab } = await ready(), said: boolean[] = [], say = (x: boolean) => async () => { said.push(x); return x; };

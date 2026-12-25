@@ -35,11 +35,13 @@ export function changeJobs({ hosted, plans, authority, engine, ledger, carry, ..
       // Policy allowed an operation on a target. The plan has to be about both.
       const own = targetOf(authority.profile(session), plan), asked = authority.open(session, action.target);
       if (plan.operation?.id !== `${action.tool}/${action.variant}` || own.kind !== asked.kind || own.alias !== asked.alias) return 'not-sent';
+      // Another plan would be a change that this job does not stand for.
       let sent = false;
-      const r = await hosted.witnessed(async () => (sent = await witness()), () => run(session, plan, grantRef, { requestId, input }));
+      const r = await hosted.witnessed(async (ref) => ref === plan.ref && (sent = await witness()), () => run(session, plan, grantRef, { requestId, input }));
       if (r.status === 'ok') return 'accepted';
       if (r.code === 'PROVIDER_REJECTED') return 'rejected';
-      if (r.status === 'denied' || (r.status === 'failed' && (!sent || r.code === 'NOT_SENT'))) return 'not-sent';
+      if (!sent && (r.status === 'denied' || r.status === 'failed')) return 'not-sent';
+      // Once the write was allowed only the ledger says what became of it, and not the answer of the executor.
       throw new Error('the outcome is not known');
     },
     settle: (session, e) => hosted.settle(session, e.auditId),
