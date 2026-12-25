@@ -2,6 +2,7 @@
  * Runs jobs through policy (#83) and the ledger (#84). Those two decide whether
  * a write may start and what became of it. The job manager only keeps the queue.
  */
+import type { Clock } from '../../../core/clock.ts';
 import { digestJson } from '../../../core/digest.ts';
 import { Refusal } from '../../../core/refusal.ts';
 import { AuditedPolicy, type AuditedPolicyOptions, type EffectResult, type Entry, HOUSEKEEPING, operationKey, ProviderRefused, QUIET_MS, undone } from '../../identity/audit/index.ts';
@@ -43,6 +44,33 @@ export function inTurn<T>(ledger: AuditedPolicyOptions['ledger'], auditId: strin
   turns.set(ledger, own); own.set(auditId, mine);
   void mine.then(done, done);
   return mine;
+}
+
+/** After this a look that has not ended is given up. The policy engine ends its own reads earlier. */
+export const LOOK_LIMIT_MS = 60_000;
+/** How old the loss was when each look began, by its record, and when looks began that were given up and may still write. */
+const began = new WeakMap<object, { readonly of: Map<string, number>; readonly loose: Map<string, number[]> }>();
+const ages = (ledger: AuditedPolicyOptions['ledger']) => { const a = began.get(ledger) ?? { of: new Map<string, number>(), loose: new Map<string, number[]>() }; began.set(ledger, a); return a; };
+/** How old the loss was when this look began, in the time of the ledger. Null for one of which only the record is known. */
+export function lookAge(ledger: AuditedPolicyOptions['ledger'], auditId: string, recordDigest: string): number | null {
+  const { of, loose } = ages(ledger), late = loose.get(auditId) ?? [];
+  return of.get(recordDigest) ?? (late.length ? Math.min(...late) : null);
+}
+/**
+ * One look at the target of an unknown write, in turn and with an end. Null when it was given up. It may still
+ * write its line later. That line counts from when the look began, because what it saw can be that old.
+ */
+export function lookInTurn<T>(ledger: AuditedPolicyOptions['ledger'], clock: Clock, auditId: string, read: () => Promise<T>): Promise<T | null> {
+  return inTurn(ledger, auditId, async () => {
+    const { of, loose } = ages(ledger), age = ledger.sinceLoss(auditId), from = ledger.head.seq, late = loose.get(auditId) ?? [];
+    // Nobody can tell the lines of two looks apart, so each counts from the one that began first.
+    const date = (): void => { const first = Math.min(age, ...late); for (const r of ledger.records) if (r.auditId === auditId && r.event === 'readback' && r.seq > from && !of.has(r.digest)) of.set(r.digest, first); };
+    let stop = (): void => {}, over = false;
+    const work = read().finally(() => { date(); if (over) late.splice(late.indexOf(age), 1); });
+    work.catch(() => {});
+    const given = new Promise<null>((r) => { stop = clock.after(LOOK_LIMIT_MS, () => { over = true; late.push(age); loose.set(auditId, late); r(null); }); });
+    try { return await Promise.race([work, given]); } finally { stop(); }
+  });
 }
 
 export interface AuditedEffects {
@@ -140,7 +168,7 @@ export function auditedEffects({ audit, sessions, reader, queue, effect }: Audit
       if (undone(e)) return nothing();
       if (e.status === 'reconciled') return 'applied';
       if (!session) return 'unclear';
-      if (e.status === 'unknown') { const outcome = await inTurn(ledger, e.auditId, () => audited.reconcile(session, e.auditId)); return outcome === 'applied' ? 'applied' : outcome === 'not-applied' ? nothing() : 'unclear'; }
+      if (e.status === 'unknown') { const outcome = await lookInTurn(ledger, audit.clock, e.auditId, () => audited.reconcile(session, e.auditId)); return outcome === 'applied' ? 'applied' : outcome === 'not-applied' ? nothing() : 'unclear'; }
       if (e.status !== 'succeeded') return 'unclear';
       // The provider said yes. It counts once the target shows it.
       const ref = resolve(authority, session, record.resource);
