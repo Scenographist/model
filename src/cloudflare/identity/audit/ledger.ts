@@ -34,8 +34,8 @@ export interface LedgerOptions {
   readonly project: string;
   readonly environment: string;
   readonly clock: Clock;
-  /** Milliseconds from some fixed point that only go forward, such as `performance.now`. A clock can be set, and waiting times must not follow it. */
-  readonly elapsed: () => number;
+  /** Milliseconds from some fixed point that only go forward, for the waiting times. A clock can be set, so the default is `performance.now` and not `clock`. Tests give a fake one. */
+  readonly elapsed?: () => number;
   /** 32 fresh hex digits on each call. */
   readonly ids: () => string;
   /** A record known from elsewhere, such as the head at the last export. Without one, a cut-off end cannot be seen. */
@@ -97,6 +97,7 @@ export const writeDigest = (p: { readonly operation: string; readonly target: { 
 
 export class Ledger implements ReservationStore {
   readonly #o: LedgerOptions;
+  readonly #elapsed: () => number;
   readonly #entries = new Map<string, Entry>();
   /** The latest operation for each key. */
   readonly #keys = new Map<string, string>();
@@ -113,7 +114,7 @@ export class Ledger implements ReservationStore {
   #halted = false;
   #queue: Promise<unknown> = Promise.resolve();
 
-  private constructor(options: LedgerOptions, header: JournalHeader) { this.#o = options; this.#header = header; }
+  private constructor(options: LedgerOptions, header: JournalHeader) { this.#o = options; this.#elapsed = options.elapsed ?? (() => performance.now()); this.#header = header; }
 
   /** Reads and verifies the journal, and settles what the last process left behind. */
   static async open(options: LedgerOptions): Promise<Ledger> {
@@ -136,7 +137,7 @@ export class Ledger implements ReservationStore {
     // The front can be missing only where the ledger itself has said so.
     if (header.start.seq > 0 && ledger.#records.findLast((r) => r.reason === 'RETIRED')?.inputDigest !== startDigest(header)) throw refuse('JOURNAL_DAMAGED');
     // Across a restart only the clock is left. A loss in its future counts from now.
-    for (const e of ledger.#entries.values()) if (e.unknownAt !== null) ledger.#lost.set(e.auditId, options.elapsed() - Math.max(0, options.clock.now() - Date.parse(e.unknownAt)));
+    for (const e of ledger.#entries.values()) if (e.unknownAt !== null) ledger.#lost.set(e.auditId, ledger.#elapsed() - Math.max(0, options.clock.now() - Date.parse(e.unknownAt)));
     const { expect } = options;
     if (expect) {
       const known = expect.seq === header.start.seq - 1 ? header.start.previous : ledger.#records[expect.seq - header.start.seq]?.digest;
@@ -157,7 +158,7 @@ export class Ledger implements ReservationStore {
   /** The write that used up this approval. */
   byApproval(approvalRef: string): Entry | null { const id = this.#approvals.get(approvalRef); return id === undefined ? null : this.entry(id); }
   /** How long ago the answer of this write was lost. Zero if that is not known. */
-  sinceLoss(auditId: string): number { return this.#o.elapsed() - (this.#lost.get(auditId) ?? this.#o.elapsed()); }
+  sinceLoss(auditId: string): number { return this.#elapsed() - (this.#lost.get(auditId) ?? this.#elapsed()); }
   /** Writes whose result is not known. While there is one, no other write may start. */
   unresolved(): readonly Entry[] { return [...this.#open].map((id) => this.#entries.get(id)!).filter((e) => e.status === 'unknown'); }
 
@@ -327,7 +328,7 @@ export class Ledger implements ReservationStore {
 
   async #append(d: Draft): Promise<void> {
     // Taken before the write, which can last.
-    const at = this.#o.elapsed();
+    const at = this.#elapsed();
     const record = this.#record(d);
     try { await this.#o.store.append(canonicalJson(record), this.#last); } catch { this.#halted = true; throw refuse('AUDIT_UNAVAILABLE'); }
     if (d.event === 'unknown') this.#lost.set(d.auditId, at);
