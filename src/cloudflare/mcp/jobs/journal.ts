@@ -108,7 +108,7 @@ export class JobJournal implements LedgerPort {
     const body = structuredClone({ seq: this.#seq, previous: this.#last, ...change }), digest = digestJson(body), line = { ...body, digest };
     if (!validate(LINE, line).valid) throw new Refusal('INVALID', 'the record of the job does not have the closed form');
     // The line may be there after a failure, so nothing more is written until the journal was read again.
-    try { await this.#store.append(canonicalJson(line)); } catch { this.#halted = true; throw stopped(); }
+    try { await this.#store.append(canonicalJson(line), body.previous); } catch { this.#halted = true; throw stopped(); }
     this.#apply(body as unknown as Change, digest);
     return digest;
   }

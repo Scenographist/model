@@ -108,6 +108,13 @@ test('the ledger settles a lost answer, and nothing is sent twice', async () => 
   // The old state proves nothing until the settle time of #84 has passed. Then it does.
   assert.deepEqual([before.end, before.warnings, before.w.effects], ['failed', ['job-failed', 'change-did-not-happen'], 0]);
   assert.ok(before.w.events().includes('unknown:NO_ANSWER') && before.w.events().includes('reconciled'));
+  // The lost change may still land, so its target takes no other one for a while. Then it does.
+  before.w.setAnswer('ok');
+  const again = async () => { const r = await before.c.call('preview.release', before.w.approved(before.c)); return [await before.w.runOne(), (await before.c.call('job.get', { target: job(r), jobRef: job(r) })).warnings, before.w.effects]; };
+  assert.deepEqual(await again(), ['failed', ['job-failed', 'not-sent'], 0]);
+  assert.ok(before.w.events().some((e) => e.endsWith(':TARGET_QUIET')));
+  before.w.clock.advance(15 * 60_000);
+  assert.deepEqual((await again()).slice(0, 1), ['done']);
 });
 
 test('after a crash the journals on disk say what may have been sent, and it is only looked up', async () => {
@@ -275,7 +282,7 @@ test('what ends while the intent is written stops the change', async () => {
     const w = await hostWorld(), c = w.connect(w.p.session()), store = w.auditStore as MemoryJournal, append = store.append.bind(store);
     await c.call('preview.release', w.approved(c));
     let go: (() => void) | null = null;
-    store.append = (line) => (line.includes('"event":"started"') && !go ? new Promise((r) => { go = () => r(append(line)); }) : append(line));
+    store.append = (line, previous) => (line.includes('"event":"started"') && !go ? new Promise((r) => { go = () => r(append(line, previous)); }) : append(line, previous));
     const work = w.manager.work((await w.manager.lease())!);
     for (let i = 0; i < 50; i++) await flush();
     assert.ok(go !== null && w.effects === 0);

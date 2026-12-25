@@ -46,7 +46,7 @@ export async function hostWorld({ after, audit = after?.auditStore ?? new Memory
   const p = new SyntheticPolicy('alpha', { environment: 'production', seed: name, catalog, ...(after ? { clock: after.clock } : {}), policy: { reservations: { consume: (r) => ledger.consume(r) } } }), { authority, profile } = p.t, clock = p.t.clock as ManualClock;
   // The provider outlives the broker, and so do stored plans.
   if (after) { for (const [k, v] of after.p.state) p.state.set(k, v); for (const [k, v] of after.p.plans) p.plans.set(k, v); p.provider.push(...after.p.provider); }
-  ledger = await Ledger.open({ store: audit, project: profile.project, environment: profile.environment, clock, ids: seededIds(name) });
+  ledger = await Ledger.open({ store: audit, project: profile.project, environment: profile.environment, clock, elapsed: () => clock.now(), ids: seededIds(name) });
   const plan = (_: RealSession, ref: string) => p.plans.get(ref) ?? null, newId = (): string => digestJson([name, ids++]).slice(0, 32);
   const audited = new AuditedPolicy({ engine: p.engine, ledger, authority, clock, plan }), sessions = new HostSessions(authority, clock);
   const policy = enginePolicy({ engine: p.engine, authority, catalog, sessions, plan, knows: (s, ref) => knows(ref) || manager.knows(s, ref) }), budget = profileBudget({ authority, sessions, clock }), record = ledgerAudit(ledger, () => authority.challenge().policyRevision);

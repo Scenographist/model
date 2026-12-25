@@ -38,6 +38,10 @@ What became of a lost answer is decided by the ledger of #84:
 | Another write already answered this request | As that write ended, also after a restart |
 | Still unknown | `unknown`. It is never sent again |
 
+After a lost answer the ledger keeps the target closed for 15 minutes, also when a readback has settled it, because the change may still land. A new change to that target ends as `failed` with `not-sent`, and the ledger names the reason `TARGET_QUIET`. It needs a new plan and a new approval later.
+
+Both journals refuse a line from a writer that did not see the last one. So two queues cannot go on from the same place.
+
 A missing reservation alone proves nothing. The sending may still be under way
 after the job manager stopped waiting, another process may be alive, or the
 ledger may be an older copy. `wholeLedger` is the word of the host that neither

@@ -38,6 +38,14 @@ test('one job for a key and for a plan, also after a restart, and only a job tha
   assert.equal((await k.reserve(record(5, { planRef: one.planRef }))).isNew, false);
 });
 
+test('two queues cannot both go on from the same line', async () => {
+  const store = new MemoryJournal(), j = await open(store), other = await open(store);
+  await j.reserve(record(1));
+  await assert.rejects(other.reserve(record(2)), code('JOURNAL_UNAVAILABLE'));
+  await j.reserve(record(3));
+  assert.deepEqual((await open(store)).open().map((r) => r.jobRef), [ref('job 1'), ref('job 3')]);
+});
+
 test('a step that does not follow is refused and leaves no line', async () => {
   const store = new MemoryJournal(), j = await open(store);
   await j.reserve(record(1));
