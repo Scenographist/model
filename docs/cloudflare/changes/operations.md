@@ -147,7 +147,7 @@ Shown by: "a record that somebody edited or made up does not pass", "the board n
 4. Keep both journals and the plan store together, and the `head` of each journal elsewhere. Two journals that are both put back to an older copy cannot be noticed without it.
 5. After the start, look at the board before anything else.
 
-Shown by: "a stop, a rejection and a revoked session during the last check end the write", "the emergency stop ends an approved repair", "after a restart the case is there, without a look, and nothing can be claimed yet".
+Shown by: "a stop, a revoked approver and a revoked session during the last check end the write", "a rejection during the last check comes too late, and whoever rejects is told so", "the emergency stop ends an approved repair", "after a restart the case is there, without a look, and nothing can be claimed yet".
 
 ## What was checked of the MCP server
 

@@ -161,7 +161,8 @@ port. A 404 becomes "not there" here, since every path part is from an assigned
 resource.
 
 `support/integrated.ts` runs a tool on the real transport and the simulator of
-#74. Both are on `main`, so these tests run.
+#74. Both are on other branches, so these tests are skipped until those are
+merged. `skipped 2` in the output of this branch is that and the test below.
 
 ## Under the profile, the policy and the ledger
 
