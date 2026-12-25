@@ -623,6 +623,17 @@ test('waiting times do not follow a clock that is set, and records never go back
   assert.equal(again.sinceLoss(left.auditId), MINUTE);
 });
 
+test('without another source, waiting times follow the timer of the machine and not the clock', async () => {
+  const clock = new ManualClock();
+  const ledger = await Ledger.open({ store: new MemoryJournal(), project: 'alpha-stage', environment: 'production', clock, ids: seededIds('d') });
+  const id = (await ledger.reserve(syntheticReservation(1)))!;
+  await ledger.start(id);
+  await ledger.finalize(id, { status: 'unknown' });
+  clock.advance(20 * MINUTE);
+  const age = ledger.sinceLoss(id);
+  assert.ok(age >= 0 && age < MINUTE, `${age}`);
+});
+
 test('a jump of the clock during the loss leaves a person a way out', async () => {
   let a = await SyntheticAudit.open();
   let jump = 0;
