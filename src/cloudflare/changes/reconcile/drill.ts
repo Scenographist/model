@@ -9,12 +9,23 @@
 import { pathToFileURL } from 'node:url';
 import { sha256 } from '../../../core/digest.ts';
 import { Refusal } from '../../../core/refusal.ts';
-import { QUIET_MS } from '../../identity/audit/index.ts';
+import { type AuditedPolicyOptions, QUIET_MS } from '../../identity/audit/index.ts';
 import { SyntheticAudit } from '../../identity/audit/synthetic.ts';
+import { OBSERVE_MS } from '../../identity/policy/index.ts';
+import { TrustStore } from '../../identity/profile/index.ts';
+import { syntheticKey } from '../../identity/profile/synthetic.ts';
 import { ReconciliationDesk } from './desk.ts';
 
+/** From then on a look can show that a change did not happen. */
+export const LATE_MS = QUIET_MS + OBSERVE_MS;
+/** What a host gives its `AuditedPolicy`, here with an invented operator key of a person and one of a machine. */
+export const auditOf = (a: Pick<SyntheticAudit, 'p' | 'ledger'>): AuditedPolicyOptions => ({
+  engine: a.p.engine, ledger: a.ledger, authority: a.p.t.authority, clock: a.p.t.clock, plan: (_s, ref) => a.p.plans.get(ref) ?? null,
+  operators: new TrustStore([{ keyId: 'operator-key', role: 'operator', issuer: 'person:owner', publicKey: syntheticKey('audit operator').publicKey }, { keyId: 'machine-key', role: 'operator', issuer: 'alpha-automation', publicKey: syntheticKey('audit machine').publicKey }]),
+});
+
 export async function drill(say: (step: string, shown: unknown) => void): Promise<void> {
-  const deskOf = (a: SyntheticAudit): ReconciliationDesk => new ReconciliationDesk({ ledger: a.ledger, audited: a.audited, clock: a.p.t.clock });
+  const deskOf = (a: SyntheticAudit): ReconciliationDesk => new ReconciliationDesk({ audit: auditOf(a) });
   const refused = async (work: Promise<unknown>): Promise<string> => { try { await work; return 'accepted'; } catch (e) { if (e instanceof Refusal) return e.code; throw e; } };
   const a = await SyntheticAudit.open(), w = a.write('api');
   const lost = await a.audited.run(w.s, w.action, async () => { a.p.state.set('api', sha256('a change by somebody else')); throw new Error('timeout'); });
@@ -30,12 +41,12 @@ export async function drill(say: (step: string, shown: unknown) => void): Promis
 
   const early = desk.board().cases[0]!.lastLook!.evidenceRef;
   say('A person says too early that it did not happen', await refused(desk.resolve(b.resolution(id, { outcome: 'not-applied', evidenceRef: early }))));
-  b.p.t.clock.advance(QUIET_MS);
+  b.p.t.clock.advance(LATE_MS);
   say('A person names evidence that nobody recorded', await refused(desk.resolve(b.resolution(id, { outcome: 'not-applied' }))));
 
   const seen = await desk.look(b.p.session(), id);
   if (!('lastLook' in seen)) throw new Error('the look settled a case that needs a person');
-  say('After 15 minutes the operator looks once more', { seen: seen.lastLook!.seen, evidenceRef: seen.lastLook!.evidenceRef, next: seen.next, outcomes: seen.outcomes });
+  say('After 15 and a half minutes the operator looks once more', { seen: seen.lastLook!.seen, evidenceRef: seen.lastLook!.evidenceRef, next: seen.next, outcomes: seen.outcomes });
   say('A machine key signs the same statement', await refused(desk.resolve(b.resolution(id, { outcome: 'not-applied', evidenceRef: seen.lastLook!.evidenceRef }, 'machine'))));
 
   const receipt = await desk.resolve(b.resolution(id, { outcome: 'not-applied', evidenceRef: seen.lastLook!.evidenceRef }));

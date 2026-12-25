@@ -5,19 +5,20 @@ import { test } from 'node:test';
 import { digestJson, sha256 } from '../../../../src/core/digest.ts';
 import { contracts } from '../../../../src/cloudflare/changes/reconcile/contracts.ts';
 import { DESK_REFUSALS, LOOK_VALID_MS, type OpenCase, type ReconciliationReceipt, ReconciliationDesk, soundReceipt } from '../../../../src/cloudflare/changes/reconcile/index.ts';
-import { drill } from '../../../../src/cloudflare/changes/reconcile/drill.ts';
+import { auditOf, drill, LATE_MS } from '../../../../src/cloudflare/changes/reconcile/drill.ts';
 import { MemoryJournal, QUIET_MS, type Resolution } from '../../../../src/cloudflare/identity/audit/index.ts';
 import { SyntheticAudit } from '../../../../src/cloudflare/identity/audit/synthetic.ts';
 import { flush, hostWorld, job, state } from '../../mcp/host/support.ts';
 
 const code = (c: string) => (e: unknown): boolean => (e as { code?: string }).code === c;
 const isReceipt = (x: ReconciliationReceipt | OpenCase): x is ReconciliationReceipt => 'recordDigest' in x;
-const deskOf = (a: SyntheticAudit): ReconciliationDesk => new ReconciliationDesk({ ledger: a.ledger, audited: a.audited, clock: a.p.t.clock });
+const deskOf = (a: SyntheticAudit): ReconciliationDesk => new ReconciliationDesk({ audit: auditOf(a) });
 type Seeing = string | null;
 /** A lost answer, after which the target shows `now`: another state, or null for one that cannot be read. */
-async function lost(now: Seeing = sha256('something of somebody else'), change: Parameters<SyntheticAudit['write']>[1] = {}) {
+async function lost(now: Seeing = sha256('something of somebody else'), subject?: string) {
   const a = await SyntheticAudit.open(); a.answer = 'lost-before';
-  const w = a.write('api', change), before = a.p.state.get('api')!;
+  if (subject) a.p.approve = (s, action) => { const r = a.p.engine.requestApproval(s, action, a.p.plans.get(action.planRef!)!.beforeDigest); a.p.engine.submitApproval(a.p.sign(r, 'person:second')); return r; };
+  const w = a.write('api', subject ? { session: a.p.session(undefined, { subject }) } : {}), before = a.p.state.get('api')!;
   const show = (s: Seeing): void => { if (s === null) a.p.state.delete('api'); else a.p.state.set('api', s); };
   const effect = async (): Promise<never> => { show(now); a.p.provider.push('effect'); throw new Error('timeout'); };
   const { auditId } = await a.audited.run(w.s, w.action, effect);
@@ -30,10 +31,10 @@ test('the board says what is known, what is missing and what comes next', async 
   const c = desk.board().cases[0]!;
   assert.deepEqual([c.auditId, c.state, c.operation, c.target, c.actor], [id, 'unknown', 'test.write/plain', { kind: 'worker', alias: 'api' }, 'agent:synthetic-builder']);
   assert.deepEqual([c.looks, c.lastLook!.seen, c.next, c.outcomes], [1, 'other', 'person', ['applied']], 'too early to say that it did not happen');
-  assert.equal(Date.parse(c.mayLandUntil) - Date.parse(c.unknownSince), QUIET_MS);
+  assert.equal(Date.parse(c.mayLandUntil!) - Date.parse(c.unknownSince), QUIET_MS);
   assert.ok(desk.board().blocksAllChanges);
-  a.p.t.clock.advance(QUIET_MS);
-  assert.deepEqual([desk.board().cases[0]!.next, desk.board().cases[0]!.outcomes], ['person', ['applied']], 'an early look stays an early look');
+  a.p.t.clock.advance(LATE_MS);
+  assert.deepEqual([desk.board().cases[0]!.next, desk.board().cases[0]!.outcomes], ['look', []], 'nobody can rely on that look any more');
   const again = await desk.look(w.s, id);
   assert.ok(!isReceipt(again));
   assert.deepEqual([again.looks, again.next, again.outcomes], [2, 'person', ['applied', 'not-applied']]);
@@ -62,9 +63,42 @@ test('a look that shows the change, or its absence late enough, needs no person'
   }
 });
 
+test('no look says that a change did not happen while it may still land, whatever the host waits', async () => {
+  const { a, desk, id, show, before } = await lost(), after = a.ledger.entry(id)!.facts.afterDigest!;
+  show(before);
+  // The host's own policy would call it settled after a minute.
+  for (const at of [61_000, QUIET_MS - 61_001]) {
+    a.p.t.clock.advance(at);
+    const c = await desk.look(a.p.session(), id);
+    assert.ok(!isReceipt(c));
+    assert.deepEqual([c.lastLook!.seen, c.next, c.outcomes], ['before', 'wait', []]);
+  }
+  show(after);
+  const r = await desk.look(a.p.session(), id);
+  assert.ok(isReceipt(r));
+  assert.equal(r.outcome, 'applied');
+  // Where a kind of resource takes longer, the desk waits as long. Where nobody knows, only a person can say so.
+  for (const [given, until] of [[3 * QUIET_MS, 3 * QUIET_MS], [Number.POSITIVE_INFINITY, null], [() => 2 * QUIET_MS, 2 * QUIET_MS]] as const) {
+    const x = await lost(), slow = new ReconciliationDesk({ audit: { ...auditOf(x.a), settleMs: given as number } }), c = slow.board().cases[0]!;
+    assert.equal(c.mayLandUntil === null ? null : Date.parse(c.mayLandUntil) - Date.parse(c.unknownSince), until);
+  }
+});
+
+test('the board names whoever asked for the change, also after somebody else looked', async () => {
+  const { a, desk, id } = await lost();
+  const c = await desk.look(a.p.session('observer', { subject: 'agent:readback' }), id);
+  assert.ok(!isReceipt(c));
+  assert.deepEqual([c.actor, c.lastLook!.by], ['agent:synthetic-builder', 'agent:readback']);
+});
+
+test('without the signature of a person nobody learns whether a case exists', async () => {
+  const { a, desk, id } = await lost(), say = (auditId: string, change: object) => desk.resolve({ ...a.resolution(id), body: { ...a.resolution(id).body as object, auditId, ...change } }).then(() => 'accepted', (e: { code?: string }) => e.code);
+  assert.deepEqual([await say(id, { decidedAt: '2026-01-01T00:00:00.001Z' }), await say('ref_nothing-like-this-0000', {}), await say(id, { outcome: 'applied' })], ['SIGNATURE_UNTRUSTED', 'SIGNATURE_UNTRUSTED', 'SIGNATURE_UNTRUSTED']);
+});
+
 test('a person settles it with the look that they cite, and the receipt is the same for ever', async () => {
   const { a, desk, id } = await lost();
-  a.p.t.clock.advance(QUIET_MS);
+  a.p.t.clock.advance(LATE_MS);
   const c = await desk.look(a.p.session(), id);
   assert.ok(!isReceipt(c));
   const r = await desk.resolve(a.resolution(id, cite(c, 'not-applied')));
@@ -92,12 +126,15 @@ test('a statement without fitting evidence settles nothing, and the refusal is o
     ['the opposite of what was seen', 'EVIDENCE_CONTRADICTS', async (x) => { x.show(x.before); const c = await look(x); assert.deepEqual([c.next, c.outcomes], ['wait', []]); return say(x, cite(c, 'applied')); }],
     ['not applied, while it may still land', 'EVIDENCE_EARLY', async (x) => say(x, cite(x.desk.board().cases[0], 'not-applied'))],
     ['another case', 'CASE_NOT_OPEN', async (x) => x.desk.resolve(x.a.resolution('ref_nothing-like-this-0000'))],
+    ['not applied, in the last seconds in which a read could have begun too early', 'EVIDENCE_EARLY', async (x) => { x.a.p.t.clock.advance(QUIET_MS); const c = await look(x); return say(x, cite(c, 'not-applied')); }],
+    ['somebody who asked for the change', 'OWN_CHANGE', async (x) => say(x, cite(x.desk.board().cases[0], 'applied'))],
     ['a machine as the signer', 'RESOLUTION_INVALID', async (x) => say(x, cite(x.desk.board().cases[0], 'applied'), 'machine')],
     ['another signature', 'SIGNATURE_UNTRUSTED', async (x) => x.desk.resolve({ ...x.a.resolution(x.id, cite(x.desk.board().cases[0], 'applied')), signature: x.a.resolution(x.id).signature })],
-    ['no document at all', 'CASE_NOT_OPEN', async (x) => x.desk.resolve({ keyId: 'operator-key', body: 'it surely worked', signature: '' })],
+    ['no document at all', 'ENVELOPE_INVALID', async (x) => x.desk.resolve({ keyId: 'operator-key', body: 'it surely worked', signature: '' })],
   ];
   for (const [name, expected, attempt] of cases) {
-    const x = await lost(), before = x.a.ledger.records.length;
+    // For policy an agent and a person of one name are the same as well.
+    const x = await lost(undefined, expected === 'OWN_CHANGE' ? 'agent:owner' : undefined), before = x.a.ledger.records.length;
     await assert.rejects(attempt(x), code(expected), name);
     assert.equal(x.desk.board().cases.length, 1, name);
     const last = x.a.ledger.records.at(-1)!;
@@ -112,7 +149,7 @@ test('a change that no look can show needs a person', async () => {
   a.p.approve(s, action); a.answer = 'lost-before';
   const { auditId } = await a.audited.run(s, action, a.effect);
   assert.deepEqual([desk.board().cases[0]!.lastLook!.seen, desk.board().cases[0]!.outcomes], ['same', ['applied']]);
-  a.p.t.clock.advance(QUIET_MS);
+  a.p.t.clock.advance(LATE_MS);
   const c = await desk.look(s, auditId!);
   assert.ok(!isReceipt(c));
   assert.deepEqual([c.next, c.outcomes], ['person', ['applied', 'not-applied']]);
@@ -128,7 +165,7 @@ test('after a restart the case is there, without a look, and nothing can be clai
 });
 
 test('the job of a settled case ends with it, and its target is free for a new plan after the quiet time', async () => {
-  const w = await hostWorld(), c = w.connect(w.p.session()), r = await c.call('preview.release', w.approved(c)), desk = new ReconciliationDesk({ ledger: w.ledger, audited: w.audited, clock: w.clock, jobs: { queue: w.jobs, manager: w.manager } });
+  const w = await hostWorld(), c = w.connect(w.p.session()), r = await c.call('preview.release', w.approved(c)), desk = new ReconciliationDesk({ audit: auditOf(w), jobs: { queue: w.jobs, manager: w.manager } });
   w.setAnswer('lost-before'); w.setReader(w.p.session('observer', { subject: 'agent:readback' }));
   const lease = (await w.manager.lease())!, work = w.manager.work(lease);
   // Somebody else changes the target meanwhile, so no look can tell.
@@ -137,7 +174,7 @@ test('the job of a settled case ends with it, and its target is free for a new p
   assert.equal(await w.drive(work), 'unknown');
   const id = desk.board().cases[0]!.auditId;
   assert.deepEqual([desk.board().cases[0]!.jobRefs, desk.board().strays], [[job(r)], []]);
-  w.clock.advance(QUIET_MS);
+  w.clock.advance(LATE_MS);
   const seen = await desk.look(w.p.session('observer', { subject: 'agent:readback' }), id);
   assert.ok(!isReceipt(seen));
   const a = await SyntheticAudit.open();
@@ -151,16 +188,35 @@ test('the job of a settled case ends with it, and its target is free for a new p
   assert.deepEqual([next.status, await w.runOne(), w.effects], ['pending', 'done', 1]);
 });
 
-test('a job whose change the ledger does not have is shown as a stray, and nothing here can settle it', async () => {
-  const w = await hostWorld(), c = w.connect(w.p.session()), r = await c.call('preview.release', w.approved(c));
-  w.setAnswer('crash-after');
-  void w.manager.work((await w.manager.lease())!);
-  for (let i = 0; i < 50; i++) await flush();
-  w.manager.close();
-  const x = await hostWorld({ after: w, audit: new MemoryJournal() }), desk = new ReconciliationDesk({ ledger: x.ledger, audited: x.audited, clock: x.clock, jobs: { queue: x.jobs, manager: x.manager } });
-  assert.equal(await x.runOne(), 'unknown');
-  assert.deepEqual(desk.board().strays, [{ jobRef: job(r), resource: x.jobs.open()[0]!.resource, environment: 'production', next: 'restore-ledger' }]);
-  await assert.rejects(desk.look(x.p.session(), job(r)), code('CASE_NOT_OPEN'));
+test('a job that was sent and whose start the ledger does not have is a stray, and nothing here can settle it', async () => {
+  // The ledger is new, or an older copy: from before the reservation, or from before the start.
+  for (const last of [null, 'decided', 'reserved'] as const) {
+    const w = await hostWorld(), c = w.connect(w.p.session()), r = await c.call('preview.release', w.approved(c)), audit = new MemoryJournal();
+    w.setAnswer('crash-after');
+    void w.manager.work((await w.manager.lease())!);
+    for (let i = 0; i < 50; i++) await flush();
+    w.manager.close();
+    const whole = w.auditStore as MemoryJournal;
+    if (last) { audit.header = whole.header; audit.lines = whole.lines.slice(0, whole.lines.findLastIndex((l) => (JSON.parse(l) as { event: string }).event === last) + 1); }
+    const x = await hostWorld({ after: w, audit }), desk = new ReconciliationDesk({ audit: auditOf(x), jobs: { queue: x.jobs, manager: x.manager } });
+    assert.equal(await x.runOne(), 'unknown');
+    assert.deepEqual(desk.board().strays, [{ jobRef: job(r), resource: x.jobs.open()[0]!.resource, environment: 'production', next: 'restore-ledger' }], String(last));
+    await assert.rejects(desk.look(x.p.session(), job(r)), code('CASE_NOT_OPEN'));
+  }
+});
+
+test('a look that settles the case ends its job at once', async () => {
+  const w = await hostWorld(), c = w.connect(w.p.session()), r = await c.call('preview.release', w.approved(c)), desk = new ReconciliationDesk({ audit: auditOf(w), jobs: { queue: w.jobs, manager: w.manager } });
+  w.setAnswer('lost-before'); w.setReader(w.p.session('observer', { subject: 'agent:readback' }));
+  const work = w.manager.work((await w.manager.lease())!);
+  for (let i = 0; i < 30; i++) await flush();
+  const id = desk.board().cases[0]!.auditId;
+  w.p.state.set('api', digestJson('a change by somebody else'));
+  assert.equal(await w.drive(work), 'unknown');
+  assert.equal(w.jobs.open().length, 1);
+  w.p.state.set('api', w.ledger.entry(id)!.facts.afterDigest!);
+  assert.ok(isReceipt(await desk.look(w.p.session('observer', { subject: 'agent:readback' }), id)));
+  assert.deepEqual([w.jobs.open(), state(await w.connect(w.p.session()).call('job.get', { target: job(r), jobRef: job(r) }))], [[], 'done']);
 });
 
 test('the published contract is the one in the code', () => {

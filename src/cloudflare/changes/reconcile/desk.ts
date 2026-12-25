@@ -12,7 +12,8 @@ import { digestJson } from '../../../core/digest.ts';
 import { validate, type Schema } from '../../../core/json-schema.ts';
 import { Refusal } from '../../../core/refusal.ts';
 import { DIGEST, object, oneOf, REF } from '../../architecture/catalog/index.ts';
-import { type AuditedPolicy, type AuditRecord, type Entry, HOUSEKEEPING, type Ledger, type Outcome, QUIET_MS } from '../../identity/audit/index.ts';
+import { AuditedPolicy, type AuditedPolicyOptions, type AuditRecord, type Entry, HOUSEKEEPING, type Outcome, QUIET_MS } from '../../identity/audit/index.ts';
+import { OBSERVE_MS } from '../../identity/policy/index.ts';
 import type { SignedDocument, TrustedSession } from '../../identity/profile/index.ts';
 import type { OpenRecord } from '../../mcp/jobs/contract.ts';
 import type { JobJournal } from '../../mcp/jobs/journal.ts';
@@ -40,6 +41,7 @@ export interface OpenCase {
   readonly state: 'unknown';
   readonly operation: string;
   readonly target: { readonly kind: string; readonly alias: string };
+  /** Who asked for the change. */
   readonly actor: string;
   readonly beforeDigest: string;
   readonly afterDigest: string;
@@ -47,8 +49,8 @@ export interface OpenCase {
   readonly unknownSince: string;
   /** A resolution has to name it. It shows that the person speaks about this loss. */
   readonly unknownDigest: string;
-  /** Until then the change may still land, whatever a look shows. */
-  readonly mayLandUntil: string;
+  /** Until then the change may still land, whatever a look shows. Null when nobody knows how long that is. */
+  readonly mayLandUntil: string | null;
   readonly looks: number;
   readonly lastLook: Look | null;
   readonly next: NextStep;
@@ -57,7 +59,7 @@ export interface OpenCase {
   /** Jobs that wait for this case. */
   readonly jobRefs: readonly string[];
 }
-/** A job that says it was sent and whose change the ledger does not have. One of the two files is an old copy. */
+/** A job that says it was sent and whose start the ledger does not have. One of the two files is an old copy. */
 export interface StrayJob { readonly jobRef: string; readonly resource: string; readonly environment: string; readonly next: 'restore-ledger' }
 export interface Board { readonly project: string; readonly environment: string; readonly blocksAllChanges: boolean; readonly cases: readonly OpenCase[]; readonly strays: readonly StrayJob[] }
 
@@ -99,27 +101,41 @@ export const DESK_REFUSALS = {
   EVIDENCE_UNREADABLE: 'that look could not read the target, so it shows nothing',
   EVIDENCE_CONTRADICTS: 'that look shows the opposite',
   EVIDENCE_EARLY: 'the change may still land, so nobody can say yet that it did not happen',
+  OWN_CHANGE: 'whoever asked for a change does not say how it ended',
 } as const;
 const refuse = (code: keyof typeof DESK_REFUSALS): Refusal => new Refusal(code, DESK_REFUSALS[code]);
 const later = (at: string, ms: number): string => new Date(Date.parse(at) + ms).toISOString();
 
 export interface DeskOptions {
-  readonly ledger: Ledger;
-  readonly audited: AuditedPolicy;
-  readonly clock: Clock;
+  /**
+   * What the host gave its own `AuditedPolicy`. The desk makes one of its own, because a look may say
+   * that a change did not happen only after the time in which it could still land, and the host may wait less.
+   */
+  readonly audit: AuditedPolicyOptions;
+  /** Reads the target and records it, where only the host knows how. It has to wait as long as `audit.settleMs` says, and never less than `QUIET_MS`. */
+  readonly read?: (session: TrustedSession, auditId: string) => Promise<unknown>;
   /** The queue and its manager, where changes run as jobs. */
   readonly jobs?: { readonly queue: Pick<JobJournal, 'open' | 'sent'>; readonly manager: Pick<JobManager, 'reconcileUnknown' | 'work'> };
 }
 
 export class ReconciliationDesk {
-  readonly #o: DeskOptions;
-  constructor(options: DeskOptions) { this.#o = options; }
+  readonly #o: Pick<DeskOptions, 'jobs'> & Pick<AuditedPolicyOptions, 'ledger' | 'authority' | 'operators'> & { readonly clock: Clock; readonly audited: AuditedPolicy; readonly read: NonNullable<DeskOptions['read']> };
+  /** How long after the loss the change may still land. */
+  readonly #wait: (e: Entry) => number;
+  constructor({ audit, read, jobs }: DeskOptions) {
+    // A number, or a function where the time depends on the kind of resource.
+    const given = (audit.settleMs ?? 0) as number | ((e: Entry) => number);
+    this.#wait = (e) => Math.max(QUIET_MS, typeof given === 'number' ? given : given(e));
+    const settleMs = (typeof given === 'number' ? Math.max(QUIET_MS, given) : this.#wait) as NonNullable<AuditedPolicyOptions['settleMs']>;
+    const audited = new AuditedPolicy({ ...audit, settleMs }), { ledger, authority, operators, clock } = audit;
+    this.#o = { ledger, authority, clock, audited, read: read ?? ((session, auditId) => audited.reconcile(session, auditId)), ...(operators ? { operators } : {}), ...(jobs ? { jobs } : {}) };
+  }
 
   /** Everything whose outcome nobody knows. Reads only what is recorded. */
   board(): Board {
     const { ledger, jobs } = this.#o, open = jobs?.queue.open() ?? [];
     const cases = ledger.unresolved().map((e) => this.#case(e, open));
-    const plans = new Set(ledger.records.flatMap((r) => (r.event === 'reserved' ? [r.planRefDigest] : [])));
+    const plans = new Set(ledger.records.flatMap((r) => (r.event === 'started' ? [r.planRefDigest] : [])));
     const strays = open.filter((j) => j.dispatchAuditId !== null && (ledger.entry(j.dispatchAuditId) === null || (jobs!.queue.sent(j.jobRef) && j.planRef !== null && !plans.has(digestJson(j.planRef)))));
     return { project: ledger.project, environment: ledger.environment, blocksAllChanges: cases.length > 0, cases, strays: strays.map((j) => ({ jobRef: j.jobRef, resource: j.resource, environment: j.environment, next: 'restore-ledger' })) };
   }
@@ -127,7 +143,7 @@ export class ReconciliationDesk {
   /** Reads the target once more. Returns the receipt if that settles it, otherwise the case as it is now. */
   async look(session: TrustedSession, auditId: string): Promise<ReconciliationReceipt | OpenCase> {
     if (this.#o.ledger.entry(auditId)?.status !== 'unknown') return this.#settledOr(auditId);
-    await this.#o.audited.reconcile(session, auditId);
+    await this.#o.read(session, auditId);
     await this.#wake(auditId);
     return this.#settledOr(auditId);
   }
@@ -135,17 +151,22 @@ export class ReconciliationDesk {
   /**
    * Settles a case on the signed word of a person. The word alone is not enough: it has to name
    * the newest look, which has read the target, and may not say the opposite of what it saw.
-   * Whether a person signed it, and with which key, is checked by `AuditedPolicy.resolve`.
+   * Without the signature of a person nothing is said about the case, not even whether it exists.
    */
   async resolve(document: SignedDocument): Promise<ReconciliationReceipt> {
     const own = structuredClone(document), { ledger, audited } = this.#o;
     const said = (own.body !== null && typeof own.body === 'object' ? own.body : {}) as { auditId?: unknown; evidenceRef?: unknown; outcome?: unknown };
-    const e = typeof said.auditId === 'string' ? ledger.entry(said.auditId) : null;
-    try { this.#check(e, said); } catch (x) {
-      // The signature is not checked yet, so the record names nobody.
-      if (x instanceof Refusal && !ledger.halted) await ledger.recordDecision({ decision: 'deny', reason: 'RESOLUTION_INVALID', predecessor: e?.auditId ?? null, facts: { ...HOUSEKEEPING, operation: 'audit.ledger/resolve' } });
-      throw x;
+    const e = typeof said.auditId === 'string' ? ledger.entry(said.auditId) : null, person = this.#signer(own);
+    if (person !== null) {
+      try {
+        this.#check(e, said);
+        if (nameOf(this.#requester(e!)) === nameOf(person)) throw refuse('OWN_CHANGE');
+      } catch (x) {
+        if (x instanceof Refusal && !ledger.halted) await ledger.recordDecision({ decision: 'deny', reason: 'RESOLUTION_INVALID', predecessor: e?.auditId ?? null, facts: { ...HOUSEKEEPING, actor: person, operation: 'audit.ledger/resolve' } });
+        throw x;
+      }
     }
+    // It checks the signature and the rest, and refuses and records whatever has no person behind it.
     await audited.resolve(own);
     await this.#wake(e!.auditId);
     return this.receipt(e!.auditId)!;
@@ -182,17 +203,30 @@ export class ReconciliationDesk {
     if ((seen === 'after' && said.outcome !== 'applied') || (seen === 'before' && said.outcome !== 'not-applied')) throw refuse('EVIDENCE_CONTRADICTS');
     if (said.outcome === 'not-applied' && !this.#landed(e, cited)) throw refuse('EVIDENCE_EARLY');
   }
-  /** Whether this look is late enough that the change can no longer land after it. */
-  #landed(e: Entry, look: AuditRecord): boolean { return Date.parse(look.timestamps.recordedAt) >= Date.parse(e.unknownAt!) + QUIET_MS; }
+  /** The person whose key signed this, or null. */
+  #signer(document: SignedDocument): string | null {
+    const { operators, authority } = this.#o;
+    try { const { issuer } = operators!.open('operator', document); return issuer.startsWith('person:') && !authority.isRevoked(issuer) ? issuer : null; } catch { return null; }
+  }
+  /** Later records of a write name whoever looked at it. */
+  #requester(e: Entry): string { return this.#o.ledger.records.find((r) => r.auditId === e.auditId)!.actor; }
+  /**
+   * Whether this look is late enough that the change can no longer land after it. The record has the time at
+   * which the read ended. What it saw can be older by as long as a read may take.
+   */
+  #landed(e: Entry, look: AuditRecord): boolean {
+    const wait = this.#wait(e);
+    return Date.parse(look.timestamps.recordedAt) >= Date.parse(e.unknownAt!) + (Number.isFinite(wait) ? wait : QUIET_MS) + OBSERVE_MS;
+  }
   #looks(auditId: string): readonly AuditRecord[] { return this.#o.ledger.records.filter((r) => r.auditId === auditId && r.event === 'readback'); }
 
   #case(e: Entry, jobs: readonly OpenRecord[]): OpenCase {
-    const looks = this.#looks(e.auditId), last = looks.at(-1) ?? null, look = last && lookOf(last), now = this.#o.clock.now(), { facts } = e;
+    const looks = this.#looks(e.auditId), last = looks.at(-1) ?? null, look = last && lookOf(last), now = this.#o.clock.now(), { facts } = e, wait = this.#wait(e);
     const outcomes = last === null ? [] : (['applied', 'not-applied'] as const).filter((outcome) => { try { this.#check(e, { evidenceRef: refOf(last), outcome }); return true; } catch { return false; } });
-    const next: NextStep = look?.seen === 'unreadable' ? 'restore-read-access' : outcomes.length > 0 && look?.seen !== 'before' ? 'person' : last !== null && now < Date.parse(e.unknownAt!) + QUIET_MS ? 'wait' : 'look';
+    const next: NextStep = look?.seen === 'unreadable' ? 'restore-read-access' : outcomes.length > 0 && look?.seen !== 'before' ? 'person' : last !== null && now < Date.parse(e.unknownAt!) + (Number.isFinite(wait) ? wait : QUIET_MS) ? 'wait' : 'look';
     return {
-      auditId: e.auditId, state: 'unknown', operation: facts.operation, target: { kind: facts.targetKind!, alias: facts.targetAlias! }, actor: facts.actor, beforeDigest: facts.beforeDigest!, afterDigest: facts.afterDigest!,
-      startedAt: e.startedAt!, unknownSince: e.unknownAt!, unknownDigest: e.unknownDigest!, mayLandUntil: later(e.unknownAt!, QUIET_MS), looks: looks.length, lastLook: look, next, outcomes,
+      auditId: e.auditId, state: 'unknown', operation: facts.operation, target: { kind: facts.targetKind!, alias: facts.targetAlias! }, actor: this.#requester(e), beforeDigest: facts.beforeDigest!, afterDigest: facts.afterDigest!,
+      startedAt: e.startedAt!, unknownSince: e.unknownAt!, unknownDigest: e.unknownDigest!, mayLandUntil: Number.isFinite(wait) ? later(e.unknownAt!, wait) : null, looks: looks.length, lastLook: look, next, outcomes,
       jobRefs: jobs.filter((j) => j.planRef !== null && digestJson(j.planRef) === facts.planRefDigest).map((j) => j.jobRef),
     };
   }
@@ -205,6 +239,8 @@ export class ReconciliationDesk {
   }
 }
 
+/** As in policy, an agent and a person of one name are the same subject. */
+const nameOf = (subject: string): string => subject.replace(/^(agent|person):/, '');
 const refOf = (r: AuditRecord): string => `ref_${r.digest}`;
 function lookOf(r: AuditRecord): Look {
   const { observedDigest: o, beforeDigest: b, afterDigest: a } = r;

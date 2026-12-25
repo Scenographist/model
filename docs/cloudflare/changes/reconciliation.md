@@ -8,6 +8,9 @@ It adds no state of its own. In the ledger a write is `unknown` until it is `rec
 
 - **Nothing is unlocked silently.** Time alone ends no case. Each look and each refusal is a record in the ledger.
 - **A case ends on evidence.** Either a look shows the planned state, or shows the old state late enough. Or a person says how it ended, and then the statement has to name the newest look that has read the target. A person's word without a look, or against what the look shows, is refused.
+- **A look says that nothing happened only when nothing can arrive any more.** The desk waits 15 minutes after the loss, or longer where the host says so, also if the host's own `AuditedPolicy` waits less.
+- **Whoever asked for a change does not say how it ended.** Another person has to.
+- **Without the signature of a person the answer says nothing about the case,** not even whether it exists.
 - **Nothing is sent.** The desk can read a target and write to the ledger. It has no way to send or repeat a change.
 - **It is no tool for an agent.** No operation of the catalogue leads here. A statement needs an operator key that belongs to a person.
 
@@ -19,17 +22,17 @@ It adds no state of its own. In the ledger a write is `unknown` until it is `rec
 |---|---|
 | `blocksAllChanges` | There is an open case, so no change may start |
 | `cases[].unknownDigest` | Names the loss. A statement has to repeat it |
-| `cases[].mayLandUntil` | Until then the change can still arrive, whatever a look shows |
+| `cases[].mayLandUntil` | Until then the change can still arrive, whatever a look shows. `null` when nobody knows how long |
 | `cases[].lastLook` | `seen` is `before`, `after`, `other`, `same` (the plan changes nothing that is visible) or `unreadable`. `evidenceRef` names the record |
 | `cases[].next` | `look`, `wait`, `restore-read-access` or `person` |
 | `cases[].outcomes` | What a person could say now. Empty means that no look supports anything yet |
-| `strays` | Jobs that were sent, while the ledger has no trace of it. The ledger is an older copy: put the newer file back. Nothing here can settle them |
+| `strays` | Jobs that were sent, while the ledger has no start of it. The ledger is an older copy: put the newer file back. Nothing here can settle them |
 
 ## Ending a case
 
 1. `desk.look(session, auditId)` reads the target once more. If that settles the case, it returns the receipt.
 2. Otherwise a person looks at the provider, and signs a statement (`sceno.cloudflare.audit-resolution/v2`) that names `auditId`, `unknownDigest`, the outcome, and the `evidenceRef` of the last look.
-3. `desk.resolve(document)` checks the evidence, then the ledger checks the signature. Waiting jobs end the same way.
+3. `desk.resolve(document)` checks the signature and the evidence, and then the ledger checks all of the statement. Waiting jobs end the same way.
 
 | Refusal | Why |
 |---|---|
@@ -38,8 +41,9 @@ It adds no state of its own. In the ledger a write is `unknown` until it is `rec
 | `EVIDENCE_OLD` | There is a newer look, or it is older than 15 minutes |
 | `EVIDENCE_UNREADABLE` | The look could not read the target. Restore the read access first |
 | `EVIDENCE_CONTRADICTS` | The look shows the opposite |
-| `EVIDENCE_EARLY` | "Not applied" needs a look at least 15 minutes after the loss |
-| `RESOLUTION_INVALID`, `SIGNATURE_UNTRUSTED` | From the ledger: wrong loss, wrong project, no person, or no trusted key |
+| `EVIDENCE_EARLY` | "Not applied" needs a look that was recorded at least 15 and a half minutes after the loss: the waiting time, and the longest time that a read may take |
+| `OWN_CHANGE` | The same person asked for this change |
+| `RESOLUTION_INVALID`, `SIGNATURE_UNTRUSTED`, `ENVELOPE_INVALID` | From the ledger: wrong loss, wrong project, no person, or no trusted key |
 
 The receipt (`contracts/cloudflare/changes/reconcile/reconciliation-receipt.schema.json`) is made from the ledger alone. It is the same whoever asks, however often, and after a restart. It holds digests and references, no provider content.
 
@@ -51,7 +55,7 @@ This runs offline and shows a success and three refusals:
 node bin/run.mjs src/cloudflare/changes/reconcile/drill.ts
 ```
 
-**Success:** the answer is lost, somebody else changes the target, the operator looks after 15 minutes, a person signs `not-applied` with that look. The receipt says `settledBy: "person"`, and the change was sent once.
+**Success:** the answer is lost, somebody else changes the target, the operator looks after 15 and a half minutes, a person signs `not-applied` with that look. The receipt says `settledBy: "person"`, and the change was sent once.
 
 **Refusal:** the same statement with evidence that nobody recorded ends with `EVIDENCE_MISSING`, and the case stays open.
 
