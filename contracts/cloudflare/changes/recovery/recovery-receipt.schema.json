@@ -1,0 +1,653 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "additionalProperties": false,
+ "properties": {
+  "caseRef": {
+   "maxLength": 68,
+   "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+   "type": "string"
+  },
+  "digest": {
+   "maxLength": 64,
+   "pattern": "^[0-9a-f]{64}$",
+   "type": "string"
+  },
+  "entries": {
+   "items": {
+    "maxLength": 68,
+    "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+    "type": "string"
+   },
+   "maxItems": 50,
+   "type": "array"
+  },
+  "environment": {
+   "enum": [
+    "development",
+    "preview",
+    "production"
+   ]
+  },
+  "evidence": {
+   "const": "simulated"
+  },
+  "health": {
+   "additionalProperties": false,
+   "properties": {
+    "checks": {
+     "additionalProperties": false,
+     "properties": {
+      "asset": {
+       "type": "boolean"
+      },
+      "buildId": {
+       "type": "boolean"
+      },
+      "deepLink": {
+       "type": "boolean"
+      },
+      "health": {
+       "type": "boolean"
+      },
+      "hydration": {
+       "const": "passed"
+      },
+      "spa": {
+       "type": "boolean"
+      },
+      "unauthorized": {
+       "type": "boolean"
+      }
+     },
+     "required": [
+      "asset",
+      "buildId",
+      "deepLink",
+      "health",
+      "hydration",
+      "spa",
+      "unauthorized"
+     ],
+     "type": "object"
+    },
+    "code": {
+     "type": "null"
+    },
+    "digest": {
+     "maxLength": 64,
+     "pattern": "^[0-9a-f]{64}$",
+     "type": "string"
+    },
+    "environment": {
+     "enum": [
+      "development",
+      "preview",
+      "production"
+     ]
+    },
+    "kind": {
+     "const": "health"
+    },
+    "mode": {
+     "const": "fixture"
+    },
+    "origin": {
+     "const": "loopback"
+    },
+    "outcome": {
+     "const": "passed"
+    },
+    "release": {
+     "maxLength": 64,
+     "pattern": "^[0-9a-f]{64}$",
+     "type": "string"
+    },
+    "releasePair": {
+     "const": "compatible"
+    },
+    "schema": {
+     "const": "sceno.intelligence.deployment-receipt/v1"
+    }
+   },
+   "required": [
+    "checks",
+    "code",
+    "digest",
+    "environment",
+    "kind",
+    "mode",
+    "origin",
+    "outcome",
+    "release",
+    "releasePair",
+    "schema"
+   ],
+   "type": "object"
+  },
+  "identity": {
+   "additionalProperties": false,
+   "properties": {
+    "api": {
+     "additionalProperties": false,
+     "properties": {
+      "build": {
+       "additionalProperties": false,
+       "properties": {
+        "buildId": {
+         "maxLength": 64,
+         "pattern": "^[A-Za-z0-9._-]+$",
+         "type": "string"
+        },
+        "entry": {
+         "maxLength": 300,
+         "pattern": "^/[^/?#][^?#]*$",
+         "type": "string"
+        },
+        "entrySha256": {
+         "maxLength": 64,
+         "pattern": "^[0-9a-f]{64}$",
+         "type": "string"
+        }
+       },
+       "required": [
+        "buildId",
+        "entry",
+        "entrySha256"
+       ],
+       "type": "object"
+      },
+      "commit": {
+       "maxLength": 40,
+       "pattern": "^[0-9a-f]{40}$",
+       "type": "string"
+      },
+      "digest": {
+       "maxLength": 64,
+       "pattern": "^[0-9a-f]{64}$",
+       "type": "string"
+      },
+      "kind": {
+       "const": "identity"
+      },
+      "migrations": {
+       "additionalProperties": false,
+       "properties": {
+        "d1Count": {
+         "maximum": 10000,
+         "minimum": 0,
+         "type": "integer"
+        },
+        "d1Digest": {
+         "maxLength": 64,
+         "pattern": "^[0-9a-f]{64}$",
+         "type": "string"
+        },
+        "durableObjectCount": {
+         "maximum": 10000,
+         "minimum": 0,
+         "type": "integer"
+        },
+        "durableObjectDigest": {
+         "maxLength": 64,
+         "pattern": "^[0-9a-f]{64}$",
+         "type": "string"
+        }
+       },
+       "required": [
+        "d1Count",
+        "d1Digest",
+        "durableObjectCount",
+        "durableObjectDigest"
+       ],
+       "type": "object"
+      },
+      "mode": {
+       "const": "fixture"
+      },
+      "schema": {
+       "const": "sceno.intelligence.deployment-receipt/v1"
+      }
+     },
+     "required": [
+      "build",
+      "commit",
+      "digest",
+      "kind",
+      "migrations",
+      "mode",
+      "schema"
+     ],
+     "type": "object"
+    },
+    "web": {
+     "additionalProperties": false,
+     "properties": {
+      "build": {
+       "additionalProperties": false,
+       "properties": {
+        "buildId": {
+         "maxLength": 64,
+         "pattern": "^[A-Za-z0-9._-]+$",
+         "type": "string"
+        },
+        "entry": {
+         "maxLength": 300,
+         "pattern": "^/[^/?#][^?#]*$",
+         "type": "string"
+        },
+        "entrySha256": {
+         "maxLength": 64,
+         "pattern": "^[0-9a-f]{64}$",
+         "type": "string"
+        }
+       },
+       "required": [
+        "buildId",
+        "entry",
+        "entrySha256"
+       ],
+       "type": "object"
+      },
+      "commit": {
+       "maxLength": 40,
+       "pattern": "^[0-9a-f]{40}$",
+       "type": "string"
+      },
+      "digest": {
+       "maxLength": 64,
+       "pattern": "^[0-9a-f]{64}$",
+       "type": "string"
+      },
+      "kind": {
+       "const": "identity"
+      },
+      "migrations": {
+       "additionalProperties": false,
+       "properties": {
+        "d1Count": {
+         "maximum": 10000,
+         "minimum": 0,
+         "type": "integer"
+        },
+        "d1Digest": {
+         "maxLength": 64,
+         "pattern": "^[0-9a-f]{64}$",
+         "type": "string"
+        },
+        "durableObjectCount": {
+         "maximum": 10000,
+         "minimum": 0,
+         "type": "integer"
+        },
+        "durableObjectDigest": {
+         "maxLength": 64,
+         "pattern": "^[0-9a-f]{64}$",
+         "type": "string"
+        }
+       },
+       "required": [
+        "d1Count",
+        "d1Digest",
+        "durableObjectCount",
+        "durableObjectDigest"
+       ],
+       "type": "object"
+      },
+      "mode": {
+       "const": "fixture"
+      },
+      "schema": {
+       "const": "sceno.intelligence.deployment-receipt/v1"
+      }
+     },
+     "required": [
+      "build",
+      "commit",
+      "digest",
+      "kind",
+      "migrations",
+      "mode",
+      "schema"
+     ],
+     "type": "object"
+    }
+   },
+   "required": [
+    "api",
+    "web"
+   ],
+   "type": "object"
+  },
+  "knownGood": {
+   "additionalProperties": false,
+   "properties": {
+    "apiArtifact": {
+     "maxLength": 64,
+     "pattern": "^[0-9a-f]{64}$",
+     "type": "string"
+    },
+    "caseRef": {
+     "maxLength": 68,
+     "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+     "type": "string"
+    },
+    "commits": {
+     "additionalProperties": false,
+     "properties": {
+      "api": {
+       "maxLength": 40,
+       "pattern": "^[0-9a-f]{40}$",
+       "type": "string"
+      },
+      "web": {
+       "maxLength": 40,
+       "pattern": "^[0-9a-f]{40}$",
+       "type": "string"
+      }
+     },
+     "required": [
+      "api",
+      "web"
+     ],
+     "type": "object"
+    },
+    "digest": {
+     "maxLength": 64,
+     "pattern": "^[0-9a-f]{64}$",
+     "type": "string"
+    },
+    "environment": {
+     "enum": [
+      "development",
+      "preview",
+      "production"
+     ]
+    },
+    "evidence": {
+     "const": "simulated"
+    },
+    "expiresAt": {
+     "maxLength": 24,
+     "pattern": "^20[0-9]{2}-[01][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-5][0-9]\\.[0-9]{3}Z$",
+     "type": "string"
+    },
+    "healthDigest": {
+     "maxLength": 64,
+     "pattern": "^[0-9a-f]{64}$",
+     "type": "string"
+    },
+    "ref": {
+     "maxLength": 68,
+     "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+     "type": "string"
+    },
+    "releaseRef": {
+     "maxLength": 68,
+     "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+     "type": "string"
+    },
+    "schema": {
+     "const": "sceno.cloudflare.known-good/v1"
+    },
+    "verifiedAt": {
+     "maxLength": 24,
+     "pattern": "^20[0-9]{2}-[01][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-5][0-9]\\.[0-9]{3}Z$",
+     "type": "string"
+    },
+    "versionDigest": {
+     "maxLength": 64,
+     "pattern": "^[0-9a-f]{64}$",
+     "type": "string"
+    },
+    "versionRef": {
+     "maxLength": 68,
+     "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+     "type": "string"
+    },
+    "webArtifact": {
+     "maxLength": 64,
+     "pattern": "^[0-9a-f]{64}$",
+     "type": "string"
+    },
+    "webTarget": {
+     "maxLength": 68,
+     "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+     "type": "string"
+    },
+    "workerTarget": {
+     "maxLength": 68,
+     "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+     "type": "string"
+    }
+   },
+   "required": [
+    "apiArtifact",
+    "caseRef",
+    "commits",
+    "digest",
+    "environment",
+    "evidence",
+    "expiresAt",
+    "healthDigest",
+    "ref",
+    "releaseRef",
+    "schema",
+    "verifiedAt",
+    "versionDigest",
+    "versionRef",
+    "webArtifact",
+    "webTarget",
+    "workerTarget"
+   ],
+   "type": "object"
+  },
+  "packetDigest": {
+   "maxLength": 64,
+   "pattern": "^[0-9a-f]{64}$",
+   "type": "string"
+  },
+  "productEvidence": {
+   "items": {
+    "additionalProperties": false,
+    "properties": {
+     "digest": {
+      "maxLength": 64,
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string"
+     },
+     "evidence": {
+      "const": "simulated"
+     },
+     "kind": {
+      "enum": [
+       "identity",
+       "health",
+       "rollback"
+      ]
+     },
+     "qualification": {
+      "const": "fixture-only"
+     },
+     "schema": {
+      "const": "sceno.intelligence.release-evidence/v1"
+     },
+     "sourceReceipt": {
+      "maxLength": 64,
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string"
+     }
+    },
+    "required": [
+     "digest",
+     "evidence",
+     "kind",
+     "qualification",
+     "schema",
+     "sourceReceipt"
+    ],
+    "type": "object"
+   },
+   "maxItems": 4,
+   "type": "array"
+  },
+  "purpose": {
+   "enum": [
+    "verify",
+    "promote",
+    "rollback"
+   ]
+  },
+  "recovery": {
+   "anyOf": [
+    {
+     "additionalProperties": false,
+     "properties": {
+      "inTime": {
+       "type": "boolean"
+      },
+      "limitMs": {
+       "maximum": 1000000000000,
+       "minimum": 0,
+       "type": "integer"
+      },
+      "startedAt": {
+       "maxLength": 24,
+       "pattern": "^20[0-9]{2}-[01][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-5][0-9]\\.[0-9]{3}Z$",
+       "type": "string"
+      },
+      "tookMs": {
+       "maximum": 1000000000000,
+       "minimum": 0,
+       "type": "integer"
+      }
+     },
+     "required": [
+      "inTime",
+      "limitMs",
+      "startedAt",
+      "tookMs"
+     ],
+     "type": "object"
+    },
+    {
+     "type": "null"
+    }
+   ]
+  },
+  "rollback": {
+   "anyOf": [
+    {
+     "additionalProperties": false,
+     "properties": {
+      "current": {
+       "maxLength": 64,
+       "pattern": "^[0-9a-f]{64}$",
+       "type": "string"
+      },
+      "d1Added": {
+       "items": {
+        "maxLength": 200,
+        "pattern": "^\\S+$",
+        "type": "string"
+       },
+       "maxItems": 1000,
+       "type": "array"
+      },
+      "digest": {
+       "maxLength": 64,
+       "pattern": "^[0-9a-f]{64}$",
+       "type": "string"
+      },
+      "durableObjectsAdded": {
+       "maximum": 10000,
+       "minimum": 0,
+       "type": "integer"
+      },
+      "kind": {
+       "const": "rollback"
+      },
+      "mode": {
+       "const": "fixture"
+      },
+      "reasons": {
+       "items": {
+        "enum": [
+         "d1-migrations-added",
+         "durable-object-migrations-added",
+         "history-diverged",
+         "same-release"
+        ]
+       },
+       "maxItems": 4,
+       "type": "array",
+       "uniqueItems": true
+      },
+      "schema": {
+       "const": "sceno.intelligence.deployment-receipt/v1"
+      },
+      "target": {
+       "maxLength": 64,
+       "pattern": "^[0-9a-f]{64}$",
+       "type": "string"
+      },
+      "verdict": {
+       "enum": [
+        "code-only",
+        "blocked"
+       ]
+      }
+     },
+     "required": [
+      "current",
+      "d1Added",
+      "digest",
+      "durableObjectsAdded",
+      "kind",
+      "mode",
+      "reasons",
+      "schema",
+      "target",
+      "verdict"
+     ],
+     "type": "object"
+    },
+    {
+     "type": "null"
+    }
+   ]
+  },
+  "schema": {
+   "const": "sceno.cloudflare.recovery-receipt/v1"
+  },
+  "scope": {
+   "enum": [
+    "paired",
+    "worker-only"
+   ]
+  },
+  "verifiedAt": {
+   "maxLength": 24,
+   "pattern": "^20[0-9]{2}-[01][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-5][0-9]\\.[0-9]{3}Z$",
+   "type": "string"
+  }
+ },
+ "required": [
+  "caseRef",
+  "digest",
+  "entries",
+  "environment",
+  "evidence",
+  "health",
+  "identity",
+  "knownGood",
+  "packetDigest",
+  "productEvidence",
+  "purpose",
+  "recovery",
+  "rollback",
+  "schema",
+  "scope",
+  "verifiedAt"
+ ],
+ "type": "object"
+}

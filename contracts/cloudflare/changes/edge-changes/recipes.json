@@ -1,0 +1,175 @@
+{
+ "operations": [
+  {
+   "action": "create",
+   "body": {
+    "[priority]": "{desired.priority}",
+    "comment": "{mark of the target}",
+    "content": "{desired.content or text of desired.textRef}",
+    "name": "{desired.name}",
+    "proxied": "{desired.proxied}",
+    "ttl": "{desired.ttlSeconds, 1 for auto}",
+    "type": "{desired.type}"
+   },
+   "id": "edge.configure/dns-create",
+   "kind": "dns.record",
+   "method": "POST",
+   "path": "/zones/{zone_id}/dns_records",
+   "permission": "DNS Write",
+   "risk": "H",
+   "scope": "zone"
+  },
+  {
+   "action": "update",
+   "body": {
+    "[priority]": "{desired.priority}",
+    "content": "{desired.content or text of desired.textRef}",
+    "name": "{desired.name}",
+    "proxied": "{desired.proxied}",
+    "ttl": "{desired.ttlSeconds, 1 for auto}",
+    "type": "{desired.type}"
+   },
+   "id": "edge.configure/dns-edit",
+   "kind": "dns.record",
+   "method": "PATCH",
+   "path": "/zones/{zone_id}/dns_records/{dns_record_id}",
+   "permission": "DNS Write",
+   "risk": "H",
+   "scope": "zone"
+  },
+  {
+   "action": "update",
+   "body": {
+    "[script]": "{desired.worker}",
+    "pattern": "{desired.pattern}"
+   },
+   "id": "edge.configure/route-edit",
+   "kind": "worker.route",
+   "method": "PUT",
+   "path": "/zones/{zone_id}/workers/routes/{route_id}",
+   "permission": "Workers Routes Write",
+   "risk": "H",
+   "scope": "zone"
+  },
+  {
+   "action": "configure",
+   "body": {
+    "value": "{desired.value}"
+   },
+   "id": "edge.configure/tls-setting",
+   "kind": "zone.setting",
+   "method": "PATCH",
+   "path": "/zones/{zone_id}/settings/{setting_id}",
+   "permission": "Zone Settings Write",
+   "risk": "H",
+   "scope": "zone"
+  },
+  {
+   "action": "create",
+   "body": {
+    "action": "{desired.action}",
+    "enabled": "{desired.enabled}",
+    "expression": "{expression of desired.conditions}",
+    "position": {
+     "index": "{desired.position}"
+    },
+    "ref": "{mark of the target}"
+   },
+   "id": "edge.configure/waf-create",
+   "kind": "waf.rule",
+   "method": "POST",
+   "path": "/zones/{zone_id}/rulesets/{ruleset_id}/rules",
+   "permission": "Zone WAF Write",
+   "risk": "H",
+   "scope": "zone"
+  },
+  {
+   "action": "update",
+   "body": {
+    "[description]": "{as read}",
+    "action": "{desired.action}",
+    "enabled": "{desired.enabled}",
+    "expression": "{expression of desired.conditions}",
+    "position": {
+     "index": "{desired.position}"
+    },
+    "ref": "{as read}"
+   },
+   "id": "edge.configure/waf-edit",
+   "kind": "waf.rule",
+   "method": "PATCH",
+   "path": "/zones/{zone_id}/rulesets/{ruleset_id}/rules/{rule_id}",
+   "permission": "Zone WAF Write",
+   "risk": "H",
+   "scope": "zone"
+  },
+  {
+   "action": "update",
+   "body": {
+    "decision": "{desired.decision}",
+    "exclude": "{desired.exclude}",
+    "include": "{desired.include}",
+    "name": "{desired.name}",
+    "require": "{desired.require}",
+    "session_duration": "{desired.sessionMinutes}m"
+   },
+   "id": "edge.configure/access-policy",
+   "kind": "access.policy",
+   "method": "PUT",
+   "path": "/accounts/{account_id}/access/policies/{policy_id}",
+   "permission": "Access: Apps and Policies Write",
+   "risk": "H",
+   "scope": "account"
+  },
+  {
+   "action": "configure",
+   "body": {
+    "settings": {
+     "bindings": "{desired.bindings, inherit where unchanged}",
+     "compatibility_date": "{desired.compatibilityDate}",
+     "compatibility_flags": "{desired.compatibilityFlags}",
+     "observability": {
+      "enabled": "{desired.observability}"
+     }
+    }
+   },
+   "id": "edge.configure/worker-settings",
+   "kind": "worker.settings",
+   "method": "PATCH",
+   "path": "/accounts/{account_id}/workers/scripts/{script_name}/settings",
+   "permission": "Workers Scripts Write",
+   "risk": "H",
+   "scope": "account"
+  },
+  {
+   "action": "configure",
+   "body": {
+    "name": "{target.alias}",
+    "text_from": {
+     "ref": "{desired.secretRef}",
+     "version": "{desired.secretVersion}"
+    },
+    "type": "secret_text"
+   },
+   "id": "edge.configure/worker-secret",
+   "kind": "worker.secret",
+   "method": "PUT",
+   "path": "/accounts/{account_id}/workers/scripts/{script_name}/secrets",
+   "permission": "Workers Scripts Write",
+   "risk": "H",
+   "scope": "account"
+  }
+ ],
+ "reads": {
+  "apps": "edge.inspect/access-apps",
+  "deployments": "worker.inspect/deployments",
+  "dns": "edge.inspect/dns",
+  "policy": "edge.inspect/access-policy",
+  "routes": "edge.inspect/routes",
+  "ruleset": "edge.inspect/ruleset",
+  "secrets": "worker.inspect/secret-names",
+  "setting": "edge.inspect/setting",
+  "settings": "worker.inspect/settings",
+  "versions": "worker.inspect/versions"
+ }
+}
