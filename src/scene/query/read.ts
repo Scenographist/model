@@ -29,6 +29,9 @@ const BODY = /[,\s]+(?:for|with|pour) (?:a|an|un|une) (.+?)[- ]?(?:wide |across 
 
 export function readQuestion(raw: string, locale: Locale): SceneQuery | null {
   let t = raw.normalize("NFC").replace(/[\u200e\u200f\u061c]/g, "").replace(/\s+/g, " ").trim().replace(/\s*[?.!]+$/, "");
+  // A cue fires; that is not a question about fire.
+  const cueTime = /^when does (?:cue )?(.+?) (?:fire|start|go)$/i.exec(t);
+  if (cueTime) return { kind: "cue", of: name(cueTime[1]!) };
   const judged = JUDGEMENT.exec(t);
   if (judged) return { kind: "judgement", topic: judged[0].toLowerCase() };
   let m: RegExpExecArray | null;
@@ -54,6 +57,18 @@ export function readQuestion(raw: string, locale: Locale): SceneQuery | null {
   if (is(/^(?:what is the )?(clear gap|gap|free space|clear space) (?:is there )?between (.+?) and (.+)$/i)) return { kind: "distance", between: [name(g(2)), name(g(3))], measure: "clear-gap" };
   if (is(/^(?:how far (?:apart )?are|what is the (?:centre )?distance between) (.+?) and (.+?)(,? centre to centre)?$/i)) return { kind: "distance", between: [name(g(1)), name(g(2))], measure: m![3] || /centre distance/i.test(t) ? "centres" : null };
   if (is(/^how far is (.+?) from (.+?)(,? centre to centre)?$/i)) return { kind: "distance", between: [name(g(1)), name(g(2))], measure: m![3] ? "centres" : null };
+  const spot = /^(?:what is|what's) the (?:state|level|value) of (.+?) at (\d+(?:\.\d+)?) ?(?:s|sec|seconds?)$/i;
+  if (is(spot)) return { kind: "cue-state", of: name(g(1)), seconds: Number(g(2)) };
+  if (is(/^what does (?:cue )(.+?) (?:do|change)$/i)) return { kind: "cue", of: name(g(1)) };
+  if (is(/^(?:what is|what's) (?:the )?(?:parent|children) of (.+)$/i) || is(/^what (?:does (.+) belong to|is (.+) (?:part|a child) of)$/i)) return { kind: "hierarchy", of: name(m![1] ?? m![2]!) };
+  if (is(/^(?:what|which) (?:material|colou?r|surface|finish) (?:is|does) (.+?)(?: (?:have|use))?$/i) || is(/^what is (.+) made of$/i)) return { kind: "surface", of: name(g(1)) };
+  if (is(/^(?:how bright is|what is the (?:light level|illuminance) (?:on|at)) (.+)$/i)) return { kind: "lighting", of: name(g(1)), ask: "level" };
+  if (is(/^(?:which|what) (?:lights?|fixtures?|lamps?) (?:point(?:s)? at|light(?:s)?|reach(?:es)?|(?:is|are) (?:on|aimed at)) (.+)$/i) || is(/^where (?:does|is) (.+?) (?:point|aimed|focus(?:ed)?)$/i)) return { kind: "lighting", of: name(g(1)), ask: "aim" };
+  if (is(/^is (.+) in (?:the )?frame (?:of|for|in) (.+)$/i)) return { kind: "camera", of: name(g(2)), subject: name(g(1)) };
+  if (is(/^what (?:does (.+) see|is the (?:field of view|lens|framing) of (.+))$/i)) return { kind: "camera", of: name(m![1] ?? m![2]!), subject: null };
+  if (is(/^(?:which|what) (?:file|asset|model) (?:is|does) (.+?)(?: (?:use|refer to|have))?$/i)) return { kind: "asset", of: name(g(1)) };
+  if (is(/^where is (.+?) (?:relative to|measured from|from) (.+?)(?:,? (?:along|in) (its own|the world|the scene(?:'s)?) axes)?$/i)) return { kind: "in-frame", of: name(g(1)), frame: { relativeTo: name(g(2)), axes: m![3] ? (/own/i.test(m![3]) ? "own" : "world") : null } };
+  if (is(/^where is (.+?) in (?:z-up|z up) (metres|meters|m|millimetres|millimeters|mm)$/i)) return { kind: "in-frame", of: name(g(1)), frame: /^mm|^milli/i.test(g(2)) ? "z-up-mm" : "z-up-m" };
   if (is(/^(?:where is|where's|what is the position of|où est|où se trouve) (.+)$/i)) return { kind: "position", of: name(g(1)) };
   if (is(/^is (.+?) (?:on|to) the ([+-][xyz]) side of (.+)$/i)) return { kind: "relation", subject: name(g(1)), anchor: name(g(3)), direction: { world: g(2).toLowerCase() as "+x" }, viewpoint: null };
 

@@ -29,6 +29,15 @@ export const querySchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("visibility"), target: referentSchema, eye: z.object({ x: finite, y: finite, z: finite, unit: z.literal("m"), frame: z.literal("scene-world") }).strict().nullable() }).strict(),
   z.object({ kind: z.literal("constraints"), about: referentSchema.nullable() }).strict(),
   z.object({ kind: z.literal("affected-cues"), by: referentSchema }).strict(),
+  z.object({ kind: z.literal("hierarchy"), of: referentSchema }).strict(),
+  z.object({ kind: z.literal("surface"), of: referentSchema }).strict(),
+  /** `aim` asks which way light points. `level` asks how bright, which cannot be answered from a scene. */
+  z.object({ kind: z.literal("lighting"), of: referentSchema, ask: z.enum(["aim", "level"]) }).strict(),
+  z.object({ kind: z.literal("camera"), of: referentSchema, subject: referentSchema.nullable() }).strict(),
+  z.object({ kind: z.literal("asset"), of: referentSchema }).strict(),
+  z.object({ kind: z.literal("in-frame"), of: referentSchema, frame: z.union([z.enum(["z-up-m", "z-up-mm"]), z.object({ relativeTo: referentSchema, axes: z.enum(["world", "own"]).nullable() }).strict()]) }).strict(),
+  z.object({ kind: z.literal("cue"), of: referentSchema }).strict(),
+  z.object({ kind: z.literal("cue-state"), of: referentSchema, seconds: z.number().min(0).max(1_000_000) }).strict(),
   z.object({ kind: z.literal("compare"), from: text }).strict(),
   z.object({ kind: z.literal("deliverables") }).strict(),
   z.object({ kind: z.literal("approval"), take: referentSchema }).strict(),
@@ -91,7 +100,7 @@ export interface Workspace {
 
 // ----------------------------------------------------------------- answers
 
-export type Frame = "scene-world" | "scene-floor" | "none";
+export type Frame = "scene-world" | "scene-floor" /** Metres or millimetres, right-handed, Z up. */ | "z-up-m" | "z-up-mm" /** The other object's own axes, from its centre. */ | "object-local" | "none";
 export type Evidence =
   | { readonly kind: "record"; readonly ref: string; readonly revision: number | null; readonly locator: Locator }
   | { readonly kind: "witness"; readonly revision: number; readonly planSha256: string; readonly questionSha256: string; readonly witness: Witness; /** `at` in world metres. */ readonly worldAt: { readonly x: number; readonly y: number | null; readonly z: number } | null };
@@ -99,7 +108,7 @@ export interface Claim {
   readonly statement: string;
   /** "unknown" when it could not be established. */
   readonly value: unknown;
-  readonly unit: "m" | null;
+  readonly unit: "m" | "mm" | null;
   readonly frame: Frame;
   /** Native ids of everything the claim is about. */
   readonly ids: readonly string[];
