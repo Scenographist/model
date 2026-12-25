@@ -1,0 +1,140 @@
+// Facts, bugs, refuted explanations, wrong documents and reviewed pull requests.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { type AuthoritySnapshot, type MemoryQuery, MemoryReader, type ReaderOptions, type Recall } from "../../src/memory/reader.ts";
+import { ESTABLISHES, evidenceProblems, KINDS, type MemoryRecord, recordId } from "../../src/memory/records.ts";
+import { quotesFrom } from "../../src/memory/source.ts";
+import { AFTER, ask, FakeAuthority, FILE, hex, repair, sha } from "./fixtures.ts";
+
+const LINES = ["export function applyBatch() {", "  if (batch.base !== scene.revision) throw new Stale();", "}"], DOC = { path: "docs/scene.md", blob: sha("doc") };
+const TEXTS: Record<string, readonly string[]> = { [FILE.path]: LINES, [DOC.path]: ["# Scene", "A stale batch is merged."] };
+const source: NonNullable<ReaderOptions["source"]> = ({ path, blob, startLine, endLine }) => ([FILE.blob, DOC.blob].includes(blob) ? TEXTS[path]?.slice(startLine - 1, endLine).join("\n") ?? null : null);
+const seen = { by: "verifier-one", startSha: AFTER, resultSha: AFTER, isolated: true, outcome: "pass" as const, receipt: hex("read") };
+const failing = { sha: AFTER, attempts: ["fail"] as const, assertions: ["a1"], receipt: hex("run") };
+const plain = { patch: null, baseline: null, fixed: null, fingerprint: null, rollbackSha: null, observedAt: 100, reproduction: seen };
+const TOPIC = "scene/batch.ts#applyBatch/stale-batch";
+const quote = { path: FILE.path, startLine: 2, endLine: 2, text: LINES[1] as string };
+
+const fact = (over: Partial<MemoryRecord> = {}) => repair({ ...plain, kind: "fact", summary: "A stale batch is refused.", statement: { topic: TOPIC, value: "refused", quotes: [quote] }, admissionId: "adm-fact", ...over });
+const bug = (over: Partial<MemoryRecord> = {}) => repair({ ...plain, kind: "bug", summary: "Undo loses the name.", fingerprint: hex("failure"), baseline: failing, reproduction: { ...seen, outcome: "fail" }, admissionId: "adm-bug", ...over });
+const hypothesis = (over: Partial<MemoryRecord> = {}) => repair({ ...plain, kind: "hypothesis", summary: "It is not the cache.", fingerprint: hex("failure"), fixed: failing, reproduction: { ...seen, outcome: "fail" }, statement: { topic: "undo/cause", value: "stale cache", quotes: [] }, admissionId: "adm-hyp", ...over });
+const wrong = (over: Partial<MemoryRecord> = {}) => repair({ ...plain, kind: "document", summary: "The page is out of date.", applies: [DOC], statement: { topic: TOPIC, value: "merged", quotes: [{ path: DOC.path, startLine: 2, endLine: 2, text: "A stale batch is merged." }] }, derivedFrom: [recordId(fact())], admissionId: "adm-doc", ...over });
+const pull = (over: Partial<MemoryRecord> = {}) => repair({ ...plain, kind: "pull-request", summary: "Adds undo.", fixed: { ...failing, attempts: ["pass"] }, pullRequest: { number: 7, headSha: AFTER }, admissionId: "adm-pr", ...over });
+
+const blobs = { [FILE.path]: FILE.blob, [DOC.path]: DOC.blob };
+function memory(records: readonly MemoryRecord[], over: Partial<ReaderOptions> = {}) {
+  const authority = new FakeAuthority(records);
+  const reader = new MemoryReader({ authority, policy: { decide: () => ({ allow: true, reason: "test" }) }, now: () => 500, holdout: new Set(), source, ...over }, records);
+  return { authority, reader, recall: (q: Partial<MemoryQuery> = {}) => { const { fingerprint: _, ...all } = ask({ blobs, component: "scene/batch", ...q }); return reader.recall(all); } };
+}
+const found = (r: Recall) => (r.status === "found" ? r : { candidates: [], failedApproaches: [], wrongDocuments: [], disputed: [] });
+const reasons = (m: ReturnType<typeof memory>, r: MemoryRecord) => m.reader.standing(ask({ blobs }))?.find((x) => x.id === recordId(r))?.reasons;
+
+test("each new kind is recalled in its place, with what its evidence shows", () => {
+  const all = [fact(), bug(), hypothesis(), wrong(), pull()];
+  const r = memory(all).recall();
+  assert.ok(r.status === "found");
+  assert.deepEqual(r.candidates.map((c) => c.kind).sort(), ["bug", "fact", "pull-request"]);
+  assert.deepEqual(r.failedApproaches.map((c) => c.kind), ["hypothesis"]);
+  assert.deepEqual(r.wrongDocuments.map((c) => c.statement?.value), ["merged"]);
+  assert.deepEqual(r.disputed, []);
+  for (const c of [...r.candidates, ...r.failedApproaches]) assert.equal(c.establishes, ESTABLISHES[c.kind]);
+  for (const k of KINDS) assert.match(ESTABLISHES[k], /\.$/);
+});
+
+test("each kind needs its own evidence", () => {
+  const cases: [string, MemoryRecord][] = [
+    ["nothing-quoted", fact({ statement: { topic: TOPIC, value: "refused", quotes: [] } })],
+    ["quote-outside-its-files", fact({ statement: { topic: TOPIC, value: "refused", quotes: [{ ...quote, path: "other.ts" }] } })],
+    ["no-independent-reproduction", fact({ reproduction: null })],
+    ["model-output-only", fact({ origin: "model", reproduction: null })],
+    ["no-review", fact({ review: null })],
+    ["no-date", fact({ observedAt: undefined as never })],
+    ["malformed-statement", fact({ statement: { topic: "no spaces allowed", value: "x", quotes: [quote] } })],
+    ["no-statement", hypothesis({ statement: undefined as never })],
+    ["no-failing-baseline", bug({ baseline: null })],
+    ["flaky-baseline", bug({ baseline: { ...failing, attempts: ["pass", "fail"] } })],
+    ["not-reproduced", bug({ reproduction: seen })],
+    ["not-refuted", hypothesis({ fixed: { ...failing, attempts: ["pass"] } })],
+    ["no-fact-against-it", wrong({ derivedFrom: [] })],
+    ["no-pull-request", pull({ pullRequest: { number: 7, headSha: sha("other head") } })],
+    ["no-stable-pass", pull({ fixed: { ...failing, attempts: ["pass", "fail"] } })],
+  ];
+  for (const [code, r] of cases) assert.ok(evidenceProblems(r).includes(code), `${code}: ${evidenceProblems(r)}`);
+  for (const r of [fact(), bug(), hypothesis(), wrong(), pull()]) assert.deepEqual(evidenceProblems(r), [], r.kind);
+});
+
+test("a passing test does not make a sentence about the code a fact", () => {
+  // Written by a model, with green runs and a reviewer, and no line of code that says so.
+  const claimed = fact({ origin: "model", fixed: { ...failing, attempts: ["pass", "pass"] }, statement: { topic: TOPIC, value: "retried", quotes: [{ ...quote, text: "  retry(batch);" }] } });
+  const m = memory([claimed]);
+  assert.deepEqual(m.recall(), { status: "insufficient-evidence" });
+  assert.deepEqual(m.reader.notes().map((n) => n.problems), [["quote-not-in-source"]]);
+});
+
+test("a quote that nobody can check leaves a note, and so does a reader that fails", () => {
+  for (const [code, other] of [["quotes-not-checked", undefined], ["quote-not-in-source", () => null], ["quote-not-in-source", () => { throw new Error("no such commit"); }]] as const) {
+    const m = memory([fact()], { source: other as never });
+    assert.deepEqual(m.recall(), { status: "insufficient-evidence" });
+    assert.deepEqual(m.reader.notes()[0]?.problems, [code]);
+  }
+});
+
+test("statements that cannot both hold are shown as disputed and never as answers", () => {
+  const other = fact({ statement: { topic: TOPIC, value: "merged", quotes: [quote] }, admissionId: "adm-other" });
+  const r = memory([fact(), other]).recall({ topic: TOPIC });
+  assert.ok(r.status === "found");
+  assert.deepEqual([r.candidates.length, r.disputed.length], [0, 2]);
+  // Also with a decision, and with an explanation that was tried and refuted.
+  const decided = repair({ ...plain, kind: "decision", origin: "person", reproduction: null, statement: { topic: TOPIC, value: "merged", quotes: [] }, admissionId: "adm-dec" });
+  assert.equal(found(memory([fact(), decided]).recall()).disputed.length, 2);
+  const cause = fact({ statement: { topic: "undo/cause", value: "stale cache", quotes: [quote] }, admissionId: "adm-cause" });
+  assert.equal(found(memory([cause, hypothesis()]).recall()).disputed.length, 2);
+  // The same statement twice is agreement, and a replaced one no longer speaks.
+  const again = fact({ producer: "agent-two", admissionId: "adm-again" }), newer = fact({ statement: other.statement as never, supersedes: recordId(fact()), admissionId: "adm-new" });
+  assert.equal(found(memory([fact(), again]).recall()).candidates.length, 2);
+  assert.deepEqual(found(memory([fact(), newer]).recall()).candidates.map((c) => c.statement?.value), ["merged"]);
+});
+
+test("evidence ages out, one kind sooner than another, and a date in the future counts for nothing", () => {
+  let now = 500;
+  const m = memory([bug(), pull()], { now: () => now, maxAgeMs: { bug: 200, "pull-request": 700 } });
+  assert.deepEqual(reasons(m, bug()), ["evidence-too-old"]);
+  const kinds = () => { const r = m.recall(); return r.status === "found" ? r.candidates.map((c) => c.kind) : []; };
+  assert.deepEqual(kinds(), ["pull-request"]);
+  now = 299;
+  assert.deepEqual(kinds().sort(), ["bug", "pull-request"]);
+  now = 99;
+  assert.deepEqual(kinds(), []);
+});
+
+test("a wrong document stays wrong only while the fact against it holds", () => {
+  const m = memory([fact(), wrong()]);
+  assert.equal(found(m.recall({ topic: TOPIC })).wrongDocuments.length, 1);
+  // The code changed: neither the fact nor what rests on it is known any more.
+  assert.deepEqual(m.recall({ blobs: { ...blobs, [FILE.path]: sha("changed") } }), { status: "insufficient-evidence" });
+  m.authority.revoke("adm-fact");
+  assert.deepEqual(reasons(m, wrong()), ["rests-on-an-unusable-record"]);
+  // A fact about something else, or one that agrees with the document, is no reason.
+  for (const statement of [{ topic: "another/topic", value: "refused", quotes: [quote] }, { topic: TOPIC, value: "merged", quotes: [quote] }]) {
+    const f = fact({ statement }), d = wrong({ derivedFrom: [recordId(f)] });
+    assert.deepEqual(reasons(memory([f, d]), d), ["no-fact-against-it"]);
+  }
+});
+
+test("whoever keeps the memory sees why a record is out, and nobody sees a record they may not read", () => {
+  const m = memory([fact(), bug()], { policy: { decide: (r: { subject: string }) => ({ allow: r.subject !== recordId(bug()).slice(2), reason: "test" }) } as never });
+  assert.deepEqual(m.reader.standing(ask({ blobs }))?.map((s) => [s.kind, s.usable, s.reasons]), [["fact", true, []]]);
+  assert.deepEqual(m.reader.standing(ask({ blobs: {} }))?.map((s) => s.reasons), [["file-changed"]]);
+  const s = m.authority.state as AuthoritySnapshot;
+  m.authority.state = { ...s, killSwitchEngaged: true };
+  assert.equal(m.reader.standing(ask({ blobs })), null);
+  assert.equal(m.reader.standing({ ...ask(), purpose: "training" as never }), null);
+});
+
+test("quotes are read from Git, at that commit and blob only", () => {
+  const read = quotesFrom({ commit: AFTER, entry: (p) => (p === FILE.path ? FILE : undefined), text: () => LINES.join("\r\n") });
+  const at = { sha: AFTER, ...FILE, startLine: 2, endLine: 2 };
+  assert.equal(read(at), LINES[1]);
+  for (const other of [{ sha: sha("x") }, { blob: sha("x") }, { path: "x.ts" }, { endLine: 9 }]) assert.equal(read({ ...at, ...other }), null);
+});
