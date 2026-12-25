@@ -148,17 +148,24 @@ const DEVELOPMENT_WRITES = [
 ];
 /** POST routes that can be a read, if the body is a reviewed template. Never an ordinary read. */
 const POST_READS = [/^\/accounts\/\{account_id\}\/d1\/database\/\{[a-z_]+\}\/query$/, /^\/accounts\/\{account_id\}\/workers\/observability\/telemetry\/query$/];
+/** A search in the logs. The provider asks for a write group although it only reads. */
+export const isTelemetry = (p: Provider): boolean => p.kind === 'rest' && POST_READS[1]!.test(p.path);
 export const isPostRead = (p: Provider): boolean => p.kind === 'rest' && p.method === 'POST' && p.body !== null && POST_READS.some((x) => x.test(p.path));
+
+/** Groups that can also change something. */
+export const canWrite = (group: string): boolean => !/\bread\b/i.test(group) || /\b(write|edit|admin)\b/i.test(group);
+/** A route whose own name says that something is gone afterwards, whatever the method is. */
+const DESTROYS = /\/[a-z0-9_-]*(delete|purge|destroy|truncate|wipe|revoke)[a-z0-9_-]*(\/|$)/;
 
 /** The lowest risk an operation can have, whatever its author says. What it uses is added by the compiler. */
 export function riskFloor(o: Pick<OperationSpec, 'effect' | 'impacts' | 'provider' | 'permissions'>, environment: Environment): Risk {
   const p = o.provider;
-  if (o.effect === 'delete' || (p.kind === 'rest' && p.method === 'DELETE')) return 'X';
+  if (o.effect === 'delete' || (p.kind === 'rest' && (p.method === 'DELETE' || (o.effect === 'write' && DESTROYS.test(p.path))))) return 'X';
   if (p.kind === 'journal') return 'R'; // the job that it is about has its own risk
   if (o.effect === 'write') return environment === 'development' && !o.impacts.length && (p.kind !== 'rest' || DEVELOPMENT_WRITES.some((x) => x.test(`${p.method} ${p.path}`))) ? 'D' : 'H';
   if (p.kind === 'local') return 'L';
   // Some reads need a grant that could also write, or send a body. That is not an ordinary read.
-  return isPostRead(p) || o.permissions.candidates.some((c) => !/\bread\b/i.test(c.group) || /\b(write|edit|admin)\b/i.test(c.group)) ? 'S' : 'R';
+  return isPostRead(p) || o.permissions.candidates.some((c) => canWrite(c.group)) ? 'S' : 'R';
 }
 
 /** The error codes that an operation must be able to report. */
@@ -211,6 +218,8 @@ export function operation(draft: OperationDraft): OperationSpec {
 const NAME = '[a-z][a-zA-Z0-9]*(-[a-z0-9]+)*';
 const TOOL = text(`^${NAME}\\.${NAME}$`, 48);
 export const WORD = text(`^${NAME}$`, 48);
+/** What `operationId` makes. */
+export const OPERATION_ID = text(`^${NAME}\\.${NAME}/${NAME}$`, 97);
 const POINTER = text('^(/[A-Za-z0-9_-]+)*$', 200);
 const SENTENCE = text('^[A-Z][A-Za-z0-9 ,.:;()\'/%-]*$', 300);
 const FROM: Schema = { anyOf: [oneOf(...SCOPE_VALUES), text('^request\\.enum\\.[a-z][A-Za-z0-9]*$', 60)] };
@@ -224,7 +233,7 @@ const unique = { uniqueItems: true };
 /** Everything in a spec except its schemas and examples. The maps of a provider are given as lists of names and values. */
 export const SPEC_JSON_SCHEMA: Schema = object({
   v: { const: SPEC_VERSION }, tool: TOOL, variant: WORD, discriminator: nullable(WORD), description: SENTENCE, exposure: oneOf('tool', 'internal'),
-  uses: list(text(`^${NAME}\\.${NAME}/${NAME}$`, 97), 20, unique),
+  uses: list(OPERATION_ID, 20, unique),
   projection: object({ collection: nullable(POINTER), fields: list(object({ from: POINTER, to: WORD, transform: oneOf(...TRANSFORMS) }), 60), supplied: list(WORD, 30, unique), beside: list(WORD, 10, unique) }),
   provider: { oneOf: [
     object({ kind: { const: 'local' } }),
