@@ -39,5 +39,7 @@ for (const name of readdirSync(ROOT)) {
     // A repair may change a name, never whether something is wrong or how bad it is.
     for (const [id, r] of Object.entries(repairs)) assert.deepEqual(r.labels.map((l) => l.slice(0, 3)), labels[id]!.map((l) => l.slice(0, 3)), id);
     assert.ok(record.spent && record.independentReviewer === null);
+    // A second judge has answered every case too.
+    if (record.digests['labels-second']) assert.deepEqual((JSON.parse(text('labels-second')) as { labels: unknown }).labels, labels, 'the judges agree');
   });
 }
