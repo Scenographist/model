@@ -322,6 +322,14 @@ describe('taking rights away', () => {
     assert.notEqual(one.id, two.id);
     assert.deepEqual([one.principal, one.tool, one.paths, one.target], ['agent-one', 'unit-tests', null, null]);
     assert.deepEqual([one.destination, one.classification, one.origins], [request('tool-exec').destination, facts().classification, [facts().origin]]);
+    // Of every asset, and not only of the first.
+    const both = ready();
+    both.engine.registerAsset('registrar', facts({ digest: B, classification: ['confidential'], origin: 'product-git', synthetic: false }));
+    for (const assets of [[A, B], [B, A]]) {
+      const two = both.engine.decide(request('source-read', { assets }));
+      assert.ok(two.allow, JSON.stringify(two));
+      assert.deepEqual([two.classification.includes('confidential'), two.classification.includes(facts().classification[0]!), two.origins.length], [true, true, 2]);
+    }
     const w = ready();
     w.engine.approve('human-ana', request('external-action'), T0 + HOUR / 4);
     const d = w.engine.decide(request('external-action'));

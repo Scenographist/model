@@ -37,9 +37,11 @@ None of the causes is in `src/`.
 | `tests/cloudflare/inventory/worker-map/config.test.ts`, `state-map/schema.test.ts` | A new Durable Object, `WITHDRAWAL_LOG`, and one more migration | Review, then expected values |
 | `tests/scene/contract/contract.test.ts` | New comparison lens and changed schema digests in the scene registrations | Review, then a new report |
 | `tests/spatial/geometry/product.test.ts` | The stored evidence names the old pin | Produce it again |
-| `tests/production/simulation/product.test.ts` | A sentence that the test looks for in a product document changed | Read the new text, then the test |
+| `tests/production/simulation/product.test.ts` | The product changed a rule, not only a sentence: `docs/intelligence/domain-envelopes.md` now accepts `scenographist.render-sim-oracle/1` after a replay, and refused it before | Decide whether `src/production/simulation` should offer it. Then the test |
 | `tests/assistant/assistant.test.ts` | Four line numbers in `SceneGraph.ts` moved | Expected values |
 | `tests/product/inventory.test.ts` | 2,882 files, not 2,681 | Expected value |
+
+The exporters in `shared/export` and four lines of `shared/scene.ts` changed too, and no test fails for it. The profiles in [receiver-profiles.md](receiver-profiles.md) have to be read against them.
 
 Also new in the product and read by no test here: `domain-receipt/v2` beside v1, and a schema for collections. The product's validator now accepts a v2 receipt. Before the pin moves, somebody has to decide whether readers here accept v2.
 

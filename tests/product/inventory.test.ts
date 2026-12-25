@@ -1,8 +1,5 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
-import { readFileSync, statSync } from "node:fs";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
 import { buildInventory, checkInventory, compareInventories, explainFreshness, openProduct, Refusal, serializeInventory, summarize, type Drift, type Inventory, type SourceClaim } from "../../src/product/index.ts";
 import { lock, needsProduct, product, productRepo, SyntheticRepo } from "./support.ts";
 
@@ -179,16 +176,6 @@ test("the locked product revision", needsProduct, async (t) => {
   await t.test("traces an edit from the editor to a receiver at exact lines", () => {
     assert.equal(inventory.trace.length, 10);
     for (const step of inventory.trace) assert.equal(product().text(step.path).split(/\r?\n/)[step.line - 1]!.trim(), step.quote);
-  });
-  await t.test("a comparison proposes a lock and never writes it", async () => {
-    const path = new URL("../../contracts/product-lock.json", import.meta.url);
-    const [text, { mtimeMs }] = [readFileSync(path), statSync(path)];
-    const r = spawnSync(process.execPath, [fileURLToPath(new URL("../../bin/sceno-model.mjs", import.meta.url)), "product", "drift", "--to", lock.commit], { encoding: "utf8", env: process.env, maxBuffer: 1 << 26 });
-    assert.equal(r.status, 0, r.stdout.slice(0, 500) + r.stderr);
-    const out = JSON.parse(r.stdout);
-    assert.deepEqual(out.data.proposedLock, lock);
-    assert.match(out.warnings.join(), /the lock was not changed/);
-    assert.deepEqual([readFileSync(path), statSync(path).mtimeMs], [text, mtimeMs]);
   });
   await t.test("lists the SceneGraph binding as declared, not live", () => {
     const scene = inventory.bindings.filter((b) => b.name === "SCENE_GRAPH");

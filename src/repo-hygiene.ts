@@ -5,7 +5,7 @@ export interface TrackedFile { readonly path: string; readonly bytes: Uint8Array
 export const MAX_TRACKED_BYTES = 512 * 1024;
 
 const FORBIDDEN_PATHS: readonly [RegExp, string][] = [
-  [/\.(gguf|ggml|safetensors|ckpt|pth?|onnx|npz|npy|h5|keras|tflite|mlmodel|mlpackage|pkl|pickle|joblib|parquet|arrow|bin)(\.|$)/i, 'model or tensor material'],
+  [/\.(gguf|ggml|safetensors|ckpt|pth?|onnx|npz|npy|h5|hdf5?|keras|tflite|mlmodel|mlpackage|pkl|pickle|joblib|parquet|arrow|bin)(\.|$)/i, 'model or tensor material'],
   [/(^|\/)(tokenizer(_config)?\.(json|model)|vocab\.(json|txt)|merges\.txt|chat_template\.\w+)$|\.(tiktoken|spm)$/i, 'tokenizer material'],
   [/\.(zip|tar|tgz|gz|bz2|xz|zst|7z|rar|docx?|xlsx?|pptx?|epub|pdf)$/i, 'an archive or office document'],
   [/\.(so(\.\d+)*|dll|dylib|exe|wasm|whl|node|engine)$/i, 'a compiled program'],
