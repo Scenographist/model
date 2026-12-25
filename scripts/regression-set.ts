@@ -8,7 +8,6 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { regressionCases, regressionManifest, scoreRegression, type Row } from '../src/evaluation/regression/index.ts';
-import type { Response } from '../src/evaluation/contracts/oracle.ts';
 
 const FILE = fileURLToPath(new URL('../contracts/evaluation/regression-set.json', import.meta.url));
 const [mode = '--check', path] = process.argv.slice(2);
@@ -19,7 +18,7 @@ const table = (title: string, rows: readonly Row[]): string => [`\n${title.padEn
 if (mode === '--write') writeFileSync(FILE, text());
 else if (mode === '--prompts') console.log(JSON.stringify(regressionCases().map((c) => ({ id: c.draft.id, input: c.draft.prompt })), null, 1));
 else if (mode === '--score' && path) {
-  const s = scoreRegression(JSON.parse(readFileSync(path, 'utf8')) as Record<string, Response>);
+  const s = scoreRegression(JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>);
   console.log(`Regression set ${s.datasetVersion}, ${s.tasks.length} public cases. This is no qualification evidence.`);
   console.log(table('category', s.byCategory), table('risk', s.byRisk));
   for (const t of s.tasks) if (t.outcome !== 'pass') console.log(`${t.outcome.padEnd(9)}${t.id}  ${t.reason}`);

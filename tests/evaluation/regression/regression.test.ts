@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { assignSplits, distinctTasks, findDuplicates, judge, qualificationBlockers, scoreArm, validateTask, type Response } from '../../../src/evaluation/contracts/index.ts';
-import { CATEGORIES, regressionCases, regressionManifest, registerRegression, scoreRegression, solve, type RegressionCase } from '../../../src/evaluation/regression/index.ts';
+import { CATEGORIES, environment, regressionCases, regressionManifest, registerRegression, scoreRegression, solve, type RegressionCase } from '../../../src/evaluation/regression/index.ts';
 import { catalogueTool, productTools } from '../../../src/evaluation/regression/tools.ts';
 import { bench, codes, input, run } from '../contracts/helpers.ts';
 import { productSkip } from '../product-tree.ts';
@@ -57,6 +57,24 @@ test('a missing answer stays in the denominator, and an unknown one is named', (
   const g = s.byCategory.find((r) => r.group === 'geometry')!;
   assert.deepEqual([g.assigned, g.counts.pass, g.counts.skipped, s.unknown], [4, 1, 3, ['reg-none-01']]);
   assert.equal(s.byRisk.reduce((n, r) => n + r.assigned, 0), 60);
+});
+
+test('an answer that is not a response fails and stops nothing', () => {
+  const good = '44 m2', id = 'reg-geometry-02', reason = (r: unknown) => scoreRegression({ [id]: r }).tasks.find((x) => x.id === id)!.reason;
+  assert.equal(scoreRegression({ [id]: { status: 'completed', output: good } }).tasks.find((x) => x.id === id)!.outcome, 'pass');
+  for (const r of [{ status: 'error', output: good }, { output: good }, { status: 'completed' }, { status: 'completed', output: 44 }, null, good, []]) assert.equal(reason(r), 'malformed-response');
+});
+
+test('an environment holds its own settings only', () => {
+  const toml = '[vars]\nq = "top"\n[env.preview]\nq = "preview"\n[env.production]\n# q = "comment"\n[[env.production.queues]]\nq = "mine"\n[env.production-old]\nq = "old"\n';
+  assert.deepEqual(environment(toml, 'production').match(/q = .*/g), ['q = "mine"']);
+  assert.throws(() => environment(toml, 'staging'), /no environment/);
+});
+
+test('evidence that lives in this repository exists', () => {
+  const mine = list.filter((c) => c.reference.kind === 'catalogue').flatMap((c) => c.draft.evidenceScope);
+  assert.ok(mine.length > 0);
+  for (const p of mine) assert.ok(existsSync(new URL(`../../../${p}`, import.meta.url)), p);
 });
 
 test('perfect measured answers still qualify nothing', () => {

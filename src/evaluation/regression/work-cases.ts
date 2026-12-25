@@ -1,8 +1,8 @@
 /** Cases about security, the Cloudflare connector, planning, defects, declining and permissions. */
-import { all, cases, decline, exact, number, pick, set, type RegressionCase } from './case.ts';
+import { all, cases, decline, environment, exact, number, pick, type RegressionCase, set } from './case.ts';
 
 const SPECIALISTS = 'scripts/intelligence/specialists.mjs', SCENE = 'shared/scene.ts', WRANGLER = 'wrangler.toml';
-const CATALOGUE = 'contracts/cloudflare/operations';
+const CATALOGUE = 'src/cloudflare/architecture/catalog/fragments';
 
 /** Longest path through a graph of jobs that may run side by side. */
 function finish(jobs: Record<string, { hours: number; after: string[] }>): number {
@@ -30,7 +30,7 @@ export const workCases = (): RegressionCase[] => [
       reference: { kind: 'product', solve: (read) => { if (!/!input\.referenceKey\.startsWith\(`users\/\$\{userId\}\/`\) \|\| input\.referenceKey\.includes\("\.\."\)/.test(read('worker/services/dress.ts'))) throw new Error('the key rule changed'); return ['users/u7/a.png', 'users/u77/b.png', 'users/u7/../u8/c.png', 'public/d.png', 'users/u7/2026-01-02/e.png'].flatMap((k, i) => (k.startsWith('users/u7/') && !k.includes('..') ? [`K${i + 1}`] : [])).join('\n'); } } },
     { risk: 'high', family: 'security', taskClass: 'security', evidence: [WRANGLER], provenance: 'wrangler.toml, rate limiters of the production section.',
       ask: 'List, one per line, the binding names of the production rate limiters that allow only 10 requests per minute.', expected: set('RL_AUTH', 'RL_REVIEW_STRICT'), wrong: 'RL_AUTH',
-      reference: { kind: 'product', solve: (read) => all(read(WRANGLER).split(/^\[env\./m)[0]!, /name = "(RL_\w+)"\s*\n(?:(?!name =).*\n)*?simple = \{ limit = 10, period = 60 \}/g).join('\n') } },
+      reference: { kind: 'product', solve: (read) => all(environment(read(WRANGLER), 'production'), /name = "(RL_\w+)"\s*\n(?:(?!name =).*\n)*?simple = \{ limit = 10, period = 60 \}/g).join('\n') } },
     { risk: 'high', family: 'security', taskClass: 'security', evidence: [SPECIALISTS], provenance: 'specialists.mjs, CLASS_BARS.security = 1.',
       ask: 'Which observed pass rate must a specialist reach on security work before routing may count it as qualified? Answer as a number and the unit %.', expected: number(100, 0, '%'), wrong: '85 %',
       reference: { kind: 'product', solve: (read) => `${100 * Number(pick(read(SPECIALISTS), /\bsecurity: ([\d.]+), provenance/))} %` } },

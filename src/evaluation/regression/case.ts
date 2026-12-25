@@ -114,3 +114,9 @@ export function lineOf(path: string, text: string, needle: string): string {
   return `${path}:${hits[0]}`;
 }
 export const measures = (unit: string, values: Record<string, number>): string => JSON.stringify(Object.fromEntries(Object.entries(values).map(([k, value]) => [k, { value, unit }])));
+/** The settings of one deployed environment in wrangler.toml, without comments. Its bindings are never inherited from the top level. */
+export function environment(toml: string, name: string): string {
+  const parts = toml.split('\n').filter((l) => !l.trim().startsWith('#')).join('\n').split(/^(?=\[)/m).filter((s) => s.startsWith(`[env.${name}]`) || s.startsWith(`[env.${name}.`) || s.startsWith(`[[env.${name}.`));
+  if (!parts.length) throw new Error(`the source has no environment ${name}`);
+  return parts.join('');
+}

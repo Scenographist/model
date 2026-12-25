@@ -31,7 +31,7 @@ export const sceneCases = (): RegressionCase[] => [
       reference: { kind: 'computed', solve: () => `${shoelace([[0, 0], [8, 0], [8, 3], [5, 3], [5, 7], [0, 7]])} m2` } },
     // w = 0.8 cos30 + 0.6 sin30 = 0.69282 + 0.3; d = 0.8 sin30 + 0.6 cos30 = 0.4 + 0.51962
     { risk: 'high', family: 'geometry', taskClass: 'numerical', difficulty: 'moderate', evidence: [], provenance: 'Rotation formula; the reference rotates the four corners.',
-      ask: 'A plinth measures 0.8 m along x and 0.6 m along z. It is turned 30 degrees about the vertical axis. Give the size of its axis-aligned bounding box as JSON with the keys width (x) and depth (z), each {"value": number, "unit": "m"}.', expected: invariants(0.001, 'm', { width: 0.99282, depth: 0.91962 }), wrong: '{"width":{"value":0.8,"unit":"m"},"depth":{"value":0.6,"unit":"m"}}',
+      ask: 'A plinth measures 0.8 m along x and 0.6 m along z. It is turned 30 degrees about the vertical axis. Give the size of its axis-aligned bounding box as JSON with the keys width (x) and depth (z), each {"value": number, "unit": "m"}, to the millimetre.', expected: invariants(0.001, 'm', { width: 0.99282, depth: 0.91962 }), wrong: '{"width":{"value":0.8,"unit":"m"},"depth":{"value":0.6,"unit":"m"}}',
       reference: { kind: 'computed', solve: () => { const a = Math.PI / 6, c = [[0.4, 0.3], [0.4, -0.3], [-0.4, 0.3], [-0.4, -0.3]].map(([x, z]) => [x! * Math.cos(a) + z! * Math.sin(a), -x! * Math.sin(a) + z! * Math.cos(a)]); const span = (k: number) => Math.max(...c.map((p) => p[k]!)) - Math.min(...c.map((p) => p[k]!)); return measures('m', { width: span(0), depth: span(1) }); } } },
     // 6 x 10 x 3 + (6 x 2 / 2) x 10 = 180 + 60
     { risk: 'medium', family: 'cad', taskClass: 'numerical', evidence: [], provenance: 'Box plus triangular prism; the reference takes the area of the gable end times the length.',
@@ -51,7 +51,7 @@ export const sceneCases = (): RegressionCase[] => [
       reference: { kind: 'product', solve: (read) => pick(read(COLOR), /working: '([^']+)'/) } },
     // 1920 x 1080 x 4 x 2
     { risk: 'low', family: 'rendering', taskClass: 'numerical', evidence: [], provenance: 'Pixels times channels times bytes.',
-      ask: 'How many bytes does one uncompressed 1920 by 1080 RGBA frame take at 16 bits per channel, without padding? Answer as a number and the unit bytes.', expected: number(16_588_800, 0, 'bytes'), wrong: '8294400 bytes',
+      ask: 'How many bytes does one uncompressed 1920 by 1080 RGBA frame take at 16 bits per channel, without padding? Answer as a number without separators and the unit bytes.', expected: number(16_588_800, 0, 'bytes'), wrong: '8294400 bytes',
       reference: { kind: 'computed', solve: () => `${1920 * 1080 * 4 * (16 / 8)} bytes` } },
   ]),
   ...cases('spatial-question', [

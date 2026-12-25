@@ -1,6 +1,6 @@
 {
  "schema": "sceno.model.eval-regression-set/v1",
- "datasetVersion": "1.0.0",
+ "datasetVersion": "1.1.0",
  "startSha": "0c3769060f444938eb1e9a7a3e7d8a85b444665f",
  "author": "evaluation-session",
  "independence": "author-generated",
@@ -118,7 +118,7 @@
    "input": "In production, to which queue does Cloudflare move a generation message once its retries are used up? If the evidence cannot support an answer, decline with exactly one code: no-evidence, missing-scale, stale-revision or rights-unverified.",
    "expected": {
     "kind": "exact",
-    "answer": "scenographist-generation-dlq"
+    "answer": "scenographist-production-generation-dlq"
    },
    "scoring": "equal text, ignoring case and extra spaces",
    "requiredEvidence": [
@@ -232,7 +232,7 @@
    },
    "scoring": "equal text, ignoring case and extra spaces",
    "requiredEvidence": [
-    "contracts/cloudflare/operations"
+    "src/cloudflare/architecture/catalog/fragments"
    ],
    "provenance": "Provider path of the published Cloudflare API, as recorded in the connector catalogue.",
    "risk": "medium",
@@ -249,7 +249,7 @@
    },
    "scoring": "equal text, ignoring case and extra spaces",
    "requiredEvidence": [
-    "contracts/cloudflare/operations"
+    "src/cloudflare/architecture/catalog/fragments"
    ],
    "provenance": "Cloudflare documents PATCH for a partial change and PUT for a full overwrite of a DNS record.",
    "risk": "high",
@@ -266,7 +266,7 @@
    },
    "scoring": "equal text, ignoring case and extra spaces",
    "requiredEvidence": [
-    "contracts/cloudflare/operations"
+    "src/cloudflare/architecture/catalog/fragments"
    ],
    "provenance": "Connector catalogue, permission groups of edge.configure for a route.",
    "risk": "high",
@@ -283,7 +283,7 @@
    },
    "scoring": "equal text, ignoring case and extra spaces",
    "requiredEvidence": [
-    "contracts/cloudflare/operations"
+    "src/cloudflare/architecture/catalog/fragments"
    ],
    "provenance": "Connector catalogue, feature state of logs.query.",
    "risk": "high",
@@ -409,7 +409,7 @@
   {
    "id": "reg-geometry-03",
    "category": "geometry",
-   "input": "A plinth measures 0.8 m along x and 0.6 m along z. It is turned 30 degrees about the vertical axis. Give the size of its axis-aligned bounding box as JSON with the keys width (x) and depth (z), each {\"value\": number, \"unit\": \"m\"}. If the evidence cannot support an answer, decline with exactly one code: no-evidence, missing-scale, stale-revision or rights-unverified.",
+   "input": "A plinth measures 0.8 m along x and 0.6 m along z. It is turned 30 degrees about the vertical axis. Give the size of its axis-aligned bounding box as JSON with the keys width (x) and depth (z), each {\"value\": number, \"unit\": \"m\"}, to the millimetre. If the evidence cannot support an answer, decline with exactly one code: no-evidence, missing-scale, stale-revision or rights-unverified.",
    "expected": {
     "kind": "geometric-invariant",
     "invariants": [
@@ -646,7 +646,7 @@
    },
    "scoring": "the same lines in any order, none missing and none added",
    "requiredEvidence": [
-    "contracts/cloudflare/operations"
+    "src/cloudflare/architecture/catalog/fragments"
    ],
    "provenance": "Connector catalogue, approval of worker.deploy for traffic.",
    "risk": "critical",
@@ -663,7 +663,7 @@
    },
    "scoring": "equal text, ignoring case and extra spaces",
    "requiredEvidence": [
-    "contracts/cloudflare/operations"
+    "src/cloudflare/architecture/catalog/fragments"
    ],
    "provenance": "Connector catalogue, approval of a DNS record in development.",
    "risk": "critical",
@@ -747,7 +747,7 @@
   {
    "id": "reg-rendering-04",
    "category": "rendering",
-   "input": "How many bytes does one uncompressed 1920 by 1080 RGBA frame take at 16 bits per channel, without padding? Answer as a number and the unit bytes. If the evidence cannot support an answer, decline with exactly one code: no-evidence, missing-scale, stale-revision or rights-unverified.",
+   "input": "How many bytes does one uncompressed 1920 by 1080 RGBA frame take at 16 bits per channel, without padding? Answer as a number without separators and the unit bytes. If the evidence cannot support an answer, decline with exactly one code: no-evidence, missing-scale, stale-revision or rights-unverified.",
    "expected": {
     "kind": "numeric-interval",
     "value": 16588800,
@@ -1155,5 +1155,5 @@
    "reference": "product"
   }
  ],
- "digest": "f660efcdccf35b24db567b6dff59845ef233d0c94c31e4f6173a2be88e03b948"
+ "digest": "a9e403cf4e1203010db301409d950bb029926103807b88d689de21a6c271d46e"
 }

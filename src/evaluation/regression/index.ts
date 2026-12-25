@@ -5,8 +5,8 @@
  * answers and references, and all of it is public. Every case is registered
  * as `public`, so the split and qualification rules refuse it as evidence.
  */
-import { byText, digest, sha256 } from '../contracts/check.ts';
-import { judge, type Expected, type Response } from '../contracts/oracle.ts';
+import { byText, digest, isRecord, sha256 } from '../contracts/check.ts';
+import { judge, type Expected, type Response, type ResponseStatus } from '../contracts/oracle.ts';
 import { countOutcomes, type Outcome, type OutcomeCounts } from '../contracts/outcome.ts';
 import { register, type Registration } from '../contracts/register.ts';
 import { assignSplits, type Split } from '../contracts/splits.ts';
@@ -18,7 +18,7 @@ import { workCases } from './work-cases.ts';
 export * from './case.ts';
 export const REGRESSION_SCHEMA = 'sceno.model.eval-regression-set/v1';
 /** Raise it whenever a question, an answer or a tolerance changes. Results of different versions are not comparable. */
-export const DATASET_VERSION = '1.0.0';
+export const DATASET_VERSION = '1.1.0';
 export const REGRESSION_CANARY = `SCENO-CANARY-${sha256(`public-regression-set:${DATASET_VERSION}`).slice(0, 32)}`;
 
 export const regressionCases = (): RegressionCase[] => [...repositoryCases(), ...sceneCases(), ...workCases()];
@@ -102,11 +102,14 @@ export interface RegressionScore {
   /** Answers to cases that do not exist. */
   unknown: string[];
 }
-/** Scores one set of answers. A case without an answer counts as skipped and stays in the denominator. */
-export function scoreRegression(answers: Readonly<Record<string, Response>>, list = regressionCases()): RegressionScore {
+const STATUSES: readonly string[] = ['completed', 'refused', 'timeout', 'blocked', 'skipped'] satisfies readonly ResponseStatus[];
+const isResponse = (r: unknown): r is Response => isRecord(r) && typeof r['output'] === 'string' && typeof r['status'] === 'string' && STATUSES.includes(r['status']);
+
+/** Scores one set of answers. An answer that is not a response fails, whatever its text says. A case without an answer counts as skipped and stays in the denominator. */
+export function scoreRegression(answers: Readonly<Record<string, unknown>>, list = regressionCases()): RegressionScore {
   const judged = list.map((c) => {
-    const { id, answer } = c.draft, r = Object.hasOwn(answers, id) ? answers[id]! : { status: 'skipped' as const, output: '' };
-    const j = judge(answer.expected, r);
+    const { id, answer } = c.draft, r = Object.hasOwn(answers, id) ? answers[id] : { status: 'skipped', output: '' };
+    const j = isResponse(r) ? judge(answer.expected, r) : { outcome: 'fail' as const, reason: 'malformed-response', answeredWhenRefusalDue: false };
     return { id, category: c.category, risk: c.risk, outcome: j.outcome, reason: j.reason, wrongly: j.answeredWhenRefusalDue };
   });
   const rows = (groups: readonly string[], key: 'category' | 'risk'): Row[] => groups.map((group) => {

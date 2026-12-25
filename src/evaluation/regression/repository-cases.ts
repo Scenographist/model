@@ -1,9 +1,9 @@
 /** Cases about the product repository. Answers were read by hand from the pinned commit. */
-import { all, cases, exact, lineOf, number, pick, set, type RegressionCase } from './case.ts';
+import { all, cases, environment, exact, lineOf, number, pick, type RegressionCase, set } from './case.ts';
 
 const TIMING = 'shared/sound/timing.ts', SCENE = 'shared/scene.ts', WRANGLER = 'wrangler.toml', SPECIALISTS = 'scripts/intelligence/specialists.mjs', LEVELS = 'docs/intelligence/qualification-levels.md';
 /** The configuration before the first named environment. */
-const production = (toml: string): string => toml.split('\n').filter((l) => !l.trim().startsWith('#')).join('\n').split(/^\[env\./m)[0]!;
+const production = (toml: string): string => environment(toml, 'production');
 const block = (text: string, start: string, end: string): string => { const at = text.indexOf(start); if (at < 0) throw new Error(`no ${start}`); return text.slice(at, text.indexOf(end, at + start.length)); };
 
 export const repositoryCases = (): RegressionCase[] => [
@@ -43,7 +43,7 @@ export const repositoryCases = (): RegressionCase[] => [
       ask: 'List, one per line, the Durable Object classes that the production Worker binds.', expected: set('GenerationJob', 'SceneGraph'), wrong: 'GENERATION_JOB\nSCENE_GRAPH',
       reference: { kind: 'product', solve: (read) => all(production(read(WRANGLER)), /^class_name = "(\w+)"/gm).join('\n') } },
     { risk: 'high', family: 'software-engineering', taskClass: 'cross-file', evidence: [WRANGLER], provenance: 'wrangler.toml, production queue consumer.',
-      ask: 'In production, to which queue does Cloudflare move a generation message once its retries are used up?', expected: exact('scenographist-generation-dlq'), wrong: 'scenographist-preview-generation-dlq',
+      ask: 'In production, to which queue does Cloudflare move a generation message once its retries are used up?', expected: exact('scenographist-production-generation-dlq'), wrong: 'scenographist-generation-dlq',
       reference: { kind: 'product', solve: (read) => pick(production(read(WRANGLER)), /^dead_letter_queue = "([^"]+)"/m) } },
     { risk: 'high', family: 'software-engineering', taskClass: 'cross-file', difficulty: 'moderate', evidence: [WRANGLER], provenance: 'wrangler.toml sets max_retries = 3. A retry comes after the first delivery, so 1 + 3 = 4.',
       ask: 'By its consumer settings alone, how often can the production generation queue deliver one message that fails every time, the first delivery included? Answer as a number and the unit deliveries.', expected: number(4, 0, 'deliveries'), wrong: '3 deliveries',

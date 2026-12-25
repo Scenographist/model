@@ -16,7 +16,7 @@ prints the questions without answers. Save the answers as `{"<id>": {"status": "
 node bin/run.mjs scripts/regression-set.ts --score answers.json
 ```
 
-The result has one row per area and per risk. A question without an answer counts as skipped and stays in the denominator. There is no overall score, because the areas do not measure the same thing.
+The result has one row per area and per risk. A question without an answer counts as skipped and stays in the denominator. An answer with an unknown status or without text fails as `malformed-response`. There is no overall score, because the areas do not measure the same thing.
 
 ## What each case holds
 
@@ -42,7 +42,7 @@ Each answer was written by hand. A reference then finds it another way and a tes
 | `product`: from the pinned product source | 29 | only with `SCENO_PRODUCT_PATH`, otherwise shown as skipped |
 | `none`: the right response is to decline | 5 | nothing to run; no program shows that evidence is absent |
 
-A reference guards against slips. It comes from the same author, so it is no independent review.
+A reference guards against slips. It comes from the same author, so it is no independent review. Version 1.0.0 showed it: one answer named the development queue instead of the production queue, and its reference read the same wrong section. Another agent found that by hand. Version 1.1.0 corrects it.
 
 ## Results so far
 
