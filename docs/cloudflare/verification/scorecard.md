@@ -87,7 +87,7 @@ One model agent wrote 130 new cases with labels. A second one labelled the same 
 **The numbers reach the target of CF-P3, and the gate is still not met.** It needs people as judges, and real evidence.
 
 - The two judges agree on all 130 cases. They are the same kind of model and may make the same mistakes, so this is weaker than two people who agree.
-- The one miss and the one wrong finding are the same case, `set3-086`: one undeclared secret. The tool names the secret, and the rule text says that names are left out.
+- The one miss and the one wrong finding are the same case, `set3-086`: one undeclared secret. The tool names the secret, and the rule text says that names are left out. The real reader (#86) never gives such a secret by name, so this case cannot happen behind it.
 - The score does not look at severity. In `set3-015` both judges say high for a mail record that became an address without proxy, and the tool says medium.
 - In 6 more cases the tool lists missing evidence that the judges do not. Most of it depends on something else that is wrong or was not read.
 - The set is spent.
