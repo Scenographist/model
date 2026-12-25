@@ -9,22 +9,32 @@
  * in a sandbox or not at all. SCENO_PLAYWRIGHT is optional.
  */
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync } from 'node:fs';
+import { existsSync, globSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PRODUCT_SHA } from '../src/product/pin.ts';
 
+/**
+ * The runner stops a file after 60 s. That fits the normal run, in which the
+ * product tests are skipped. With the product some files need nearly that long
+ * on an idle machine and more on a GitHub runner, so a hang ends here later.
+ */
+const LIMIT = '--test-timeout=240000';
+const root = fileURLToPath(new URL('../', import.meta.url));
+
 /** Skipped although everything is there, and why that is right. */
-export const EXPECTED: readonly { readonly test: string; readonly unless: string | null; readonly why: string }[] = [
+export const EXPECTED: readonly { readonly test: string; /** A variable, or a file of this repository, that ends the excuse. */ readonly unless: string | null; readonly why: string }[] = [
   { test: 'refuses on this host when its sandbox is missing', unless: null, why: 'It checks a host without Bubblewrap. It runs in the normal CI.' },
   { test: 'a software-rasterized viewport repeats, reports itself as software, and survives a real context loss', unless: 'SCENO_PLAYWRIGHT', why: 'It needs a browser.' },
+  { test: 'the blocked doorway of the three-room exhibition', unless: 'src/scene/fixtures/index.ts', why: 'It needs the scene fixtures of #21, which come with pull request 151.' },
 ];
 
 /** The skipped tests in the output of the spec reporter, by name and reason. */
 export const skippedIn = (output: string): { test: string; reason: string }[] =>
   [...output.matchAll(/^\s*﹣ (.*?) \([\d.]+ms\)(?: # (.*))?$/gm)].map((m) => ({ test: m[1]!, reason: m[2] ?? '' }));
-export const unexpected = (skipped: readonly { test: string }[], env: NodeJS.ProcessEnv): string[] =>
-  skipped.map((s) => s.test).filter((t) => !EXPECTED.some((e) => e.test === t && !(e.unless && env[e.unless])));
+const here = (path: string): boolean => existsSync(join(root, path));
+export const unexpected = (skipped: readonly { test: string }[], env: NodeJS.ProcessEnv, exists = here): string[] =>
+  skipped.map((s) => s.test).filter((t) => !EXPECTED.some((e) => e.test === t && !(e.unless && (e.unless.includes('/') ? exists(e.unless) : env[e.unless]))));
 
 /** The skips the reporter counted but this script could not read by name. Null when its totals are missing. */
 export function unread(output: string): number | null {
@@ -32,7 +42,6 @@ export function unread(output: string): number | null {
   return m ? Number(m[1]) - skippedIn(output).length : null;
 }
 
-const root = fileURLToPath(new URL('../', import.meta.url));
 function must(cwd: string, command: string, ...args: string[]): string {
   const r = spawnSync(command, args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] });
   if (r.status !== 0) throw new Error(`${command} ${args[0]} failed`);
@@ -61,7 +70,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const env = { ...process.env, SCENO_PRODUCT_PATH: dir, SCENO_PRODUCT_MODULES: dir, CLOUDFLARE_ALL_BRANCHES: '1' } as NodeJS.ProcessEnv;
   // Colours would hide the marks this script reads.
   delete env['FORCE_COLOR'];
-  const run = spawn(process.execPath, [join(root, 'bin/run-tests.mjs'), ...files], { cwd: root, env, stdio: ['ignore', 'pipe', 'inherit'] });
+  const run = spawn(process.execPath, [join(root, 'bin/run-tests.mjs'), LIMIT, ...(files.length ? files : globSync('tests/**/*.test.ts', { cwd: root }).sort())], { cwd: root, env, stdio: ['ignore', 'pipe', 'inherit'] });
   const chunks: Buffer[] = [];
   run.stdout.on('data', (d: Buffer) => { process.stdout.write(d); chunks.push(d); });
   run.on('close', (code) => {

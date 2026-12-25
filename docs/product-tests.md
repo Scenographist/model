@@ -34,6 +34,8 @@ Product pin `0c3769060f444938eb1e9a7a3e7d8a85b444665f`, Node 22, Bubblewrap 0.9.
 | PR 151 at `ee74c6b`, as CI runs it | 2,416 | 2,367 | 0 | 49 |
 | PR 151 at `ee74c6b`, with everything above | 2,692 | 2,690 | 1 | 1 |
 
+The first run on GitHub (25 December, `146b25f`) cloned the product and ran the sandbox. It failed because three slow files passed the runner's 60 seconds per file, and because one skip waits for pull request 151. This command now allows 4 minutes per file. `npm test` and the normal check keep 60 seconds.
+
 The one failure was a wrong path to Playwright. With the right one that test passes. The one skip is the test for a host **without** Bubblewrap, which runs in CI.
 
 ## Each skip on `main`
