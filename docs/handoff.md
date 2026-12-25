@@ -21,7 +21,8 @@ is `open`. This module cannot answer them.
 | Questions for qualified people | structure, electricity, escape and access, light levels, site survey, fabrication, operation, rights, receiving application |
 
 Findings are: `overlap`, `outside-bounds`, `below-floor`, `opening-without-host`, `opening-outside-host`,
-`material-undefined`, `rule-broken`, `rule-unknown`, `dangling`, `patch-collision`, `cue-takes-over`, `cue-past-end`, `asset-not-allowed`.
+`material-undefined`, `rule-broken`, `rule-unknown`, `dangling`, `patch-collision`, `cue-takes-over`,
+`cues-at-once`, `cue-past-end` (it still moves at the end, or starts too late to fire), `asset-not-allowed`.
 
 The product already refuses overlaps between siblings of one group, and most objects outside the scene. This looks at
 what it lets through: overlaps between groups, and lights and lighting positions outside the scene.
@@ -34,11 +35,13 @@ what it lets through: overlaps between groups, and lights and lighting positions
 - A wall is one solid box: something standing in its doorway is reported as an overlap with the wall.
 - An overlap may be intended. It is a finding, not a verdict.
 - Where a light stores its DMX channels, all of them are compared. Otherwise only its start address is.
-- Volumes, and parts of one thing among themselves, may share space. Invisible things are still compared.
+- Volumes, and parts of one thing among themselves, may share space. Invisible things are still compared,
+  and the inventory says that they are not shown.
 - Light output, weights, loads and most rated powers are not stored, so nothing is said about them.
 - Things that the reader may not see are left out. The dossier says that this can happen. Only a
   receiver report shows that it did: its details are withheld from a reader who may not see the whole scene, because
   its text can name anything.
+- A check that found nothing to look at says `nothing-to-check`. That is not a pass.
 - A report counts as `FAIL` if any stage failed, and as `PASS` only if every report was imported and compared well.
 - A receiver report counts only when the caller gives the scene digest that the file was written from. This module does
   not check that the caller is right.
