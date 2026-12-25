@@ -1,0 +1,41 @@
+{
+  "schema": "sceno.cloudflare.approval-request/v1",
+  "sessionRef": "cfs_d07b98c6352f77dafd9b76e3c2833b45",
+  "subject": "agent:destroyer",
+  "role": "operator",
+  "project": "alpha-stage",
+  "environment": "development",
+  "operation": "test.delete/database",
+  "operationDigest": "94daa674ad2c8efbd6d030b62a3d143e914fb5623e830a7f7f371e8ddb78f50b",
+  "target": {
+    "ref": "ref_d5a32167f198e2cac490c0c3e0215920",
+    "kind": "d1",
+    "alias": "scenes"
+  },
+  "risk": "X",
+  "plan": {
+    "ref": "ref_aaad091a8c25c33c464af6dcf707ea2a",
+    "digest": "c4c83180acb7428869dbaf96fce9e82d54bd7dca3d46a75b941f768c017722fc",
+    "action": "delete",
+    "beforeDigest": "2b0be86e096d7891cefa77592d58ca12a1df080c1d1e217e0b35c2f7d17b847a",
+    "afterDigest": "aadf19783a32747f8024c5b6548107752c9e455458a3261cddb730fa467f5767",
+    "artifactDigest": "1650b7281e624d47996c27b9f6d979ec96dd9af40f1433cd8ec9f8103bdc98c8",
+    "preconditions": [
+      "state-unchanged"
+    ],
+    "rollbackRef": "ref_synthetic-rollback00",
+    "expiry": "2026-01-01T00:30:00.000Z",
+    "costCap": {
+      "currency": "USD",
+      "amount": "0"
+    }
+  },
+  "recoveryEvidenceRef": "ref_synthetic-recovery00",
+  "policyRevision": "policy-1",
+  "profileVersion": 1,
+  "epoch": "cfe_6fd23965931f198b6160b9c9f37968e4",
+  "nonce": "34c154388c7282374e84ce5d0aaa6f71",
+  "approvalsNeeded": 2,
+  "issuedAt": "2026-01-01T00:00:00.000Z",
+  "expiresAt": "2026-01-01T00:15:00.000Z"
+}

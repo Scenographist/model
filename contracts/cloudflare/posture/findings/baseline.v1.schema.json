@@ -1,0 +1,383 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "sceno.cloudflare.posture-baseline/v1",
+ "title": "What a project expects of its configuration",
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "access",
+  "advisories",
+  "api",
+  "apiZones",
+  "bindings",
+  "dns",
+  "dnsZones",
+  "environment",
+  "grants",
+  "maxAgeMinutes",
+  "project",
+  "ref",
+  "reviewedIn",
+  "revision",
+  "schema",
+  "tls",
+  "waf"
+ ],
+ "properties": {
+  "schema": {
+   "const": "sceno.cloudflare.posture-baseline/v1"
+  },
+  "ref": {
+   "type": "string",
+   "maxLength": 68,
+   "pattern": "^ref_[A-Za-z0-9_-]{16,64}$"
+  },
+  "revision": {
+   "type": "string",
+   "maxLength": 64,
+   "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+  },
+  "project": {
+   "type": "string",
+   "maxLength": 63,
+   "pattern": "^[a-z0-9][a-z0-9-]*$"
+  },
+  "environment": {
+   "enum": [
+    "development",
+    "preview",
+    "production"
+   ]
+  },
+  "reviewedIn": {
+   "type": "string",
+   "maxLength": 200,
+   "pattern": "^https://github\\.com/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+/pull/[0-9]+$"
+  },
+  "maxAgeMinutes": {
+   "type": "integer",
+   "minimum": 1,
+   "maximum": 1440
+  },
+  "tls": {
+   "type": "array",
+   "maxItems": 50,
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "minimum",
+     "modes",
+     "target"
+    ],
+    "properties": {
+     "target": {
+      "type": "string",
+      "maxLength": 68,
+      "pattern": "^ref_[A-Za-z0-9_-]{16,64}$"
+     },
+     "modes": {
+      "type": "array",
+      "maxItems": 5,
+      "items": {
+       "enum": [
+        "off",
+        "flexible",
+        "full",
+        "strict",
+        "origin_pull"
+       ]
+      },
+      "minItems": 1,
+      "uniqueItems": true
+     },
+     "minimum": {
+      "enum": [
+       "1.0",
+       "1.1",
+       "1.2",
+       "1.3"
+      ]
+     }
+    }
+   }
+  },
+  "dns": {
+   "type": "array",
+   "maxItems": 500,
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "proxied",
+     "recordTypes",
+     "target"
+    ],
+    "properties": {
+     "target": {
+      "type": "string",
+      "maxLength": 68,
+      "pattern": "^ref_[A-Za-z0-9_-]{16,64}$"
+     },
+     "recordTypes": {
+      "type": "array",
+      "maxItems": 21,
+      "items": {
+       "enum": [
+        "A",
+        "AAAA",
+        "CAA",
+        "CERT",
+        "CNAME",
+        "DNSKEY",
+        "DS",
+        "HTTPS",
+        "LOC",
+        "MX",
+        "NAPTR",
+        "NS",
+        "OPENPGPKEY",
+        "PTR",
+        "SMIMEA",
+        "SRV",
+        "SSHFP",
+        "SVCB",
+        "TLSA",
+        "TXT",
+        "URI"
+       ]
+      },
+      "minItems": 1,
+      "uniqueItems": true
+     },
+     "proxied": {
+      "type": "boolean"
+     }
+    }
+   }
+  },
+  "dnsZones": {
+   "type": "array",
+   "maxItems": 50,
+   "items": {
+    "type": "string",
+    "maxLength": 68,
+    "pattern": "^ref_[A-Za-z0-9_-]{16,64}$"
+   },
+   "uniqueItems": true
+  },
+  "waf": {
+   "type": "array",
+   "maxItems": 200,
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "phase",
+     "reach",
+     "target"
+    ],
+    "properties": {
+     "target": {
+      "type": "string",
+      "maxLength": 68,
+      "pattern": "^ref_[A-Za-z0-9_-]{16,64}$"
+     },
+     "phase": {
+      "enum": [
+       "http_request_firewall_custom",
+       "http_request_firewall_managed",
+       "http_ratelimit"
+      ]
+     },
+     "reach": {
+      "enum": [
+       "all",
+       "any"
+      ]
+     }
+    }
+   }
+  },
+  "access": {
+   "type": "array",
+   "maxItems": 200,
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "public",
+     "target"
+    ],
+    "properties": {
+     "target": {
+      "type": "string",
+      "maxLength": 68,
+      "pattern": "^ref_[A-Za-z0-9_-]{16,64}$"
+     },
+     "public": {
+      "type": "boolean"
+     }
+    }
+   }
+  },
+  "api": {
+   "type": "array",
+   "maxItems": 500,
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "target",
+     "verb"
+    ],
+    "properties": {
+     "target": {
+      "type": "string",
+      "maxLength": 68,
+      "pattern": "^ref_[A-Za-z0-9_-]{16,64}$"
+     },
+     "verb": {
+      "enum": [
+       "GET",
+       "POST",
+       "HEAD",
+       "OPTIONS",
+       "PUT",
+       "DELETE",
+       "CONNECT",
+       "PATCH",
+       "TRACE"
+      ]
+     }
+    }
+   }
+  },
+  "apiZones": {
+   "type": "array",
+   "maxItems": 50,
+   "items": {
+    "type": "string",
+    "maxLength": 68,
+    "pattern": "^ref_[A-Za-z0-9_-]{16,64}$"
+   },
+   "uniqueItems": true
+  },
+  "grants": {
+   "oneOf": [
+    {
+     "type": "null"
+    },
+    {
+     "type": "array",
+     "maxItems": 200,
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "group",
+       "scopeRef",
+       "slot"
+      ],
+      "properties": {
+       "slot": {
+        "enum": [
+         "read",
+         "sensitive-read",
+         "development",
+         "production",
+         "destructive"
+        ]
+       },
+       "group": {
+        "type": "string",
+        "maxLength": 80,
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9 :&()_-]*$"
+       },
+       "scopeRef": {
+        "type": "string",
+        "maxLength": 68,
+        "pattern": "^ref_[A-Za-z0-9_-]{16,64}$"
+       }
+      }
+     }
+    }
+   ]
+  },
+  "bindings": {
+   "type": "array",
+   "maxItems": 50,
+   "items": {
+    "type": "string",
+    "maxLength": 68,
+    "pattern": "^ref_[A-Za-z0-9_-]{16,64}$"
+   },
+   "uniqueItems": true
+  },
+  "advisories": {
+   "type": "array",
+   "maxItems": 500,
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "fixed",
+     "id",
+     "introduced",
+     "package",
+     "reviewedIn",
+     "severity"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "maxLength": 214,
+      "pattern": "^[A-Za-z0-9_$@][A-Za-z0-9_$@ :&()./-]*$"
+     },
+     "package": {
+      "type": "string",
+      "maxLength": 214,
+      "pattern": "^[@a-z0-9][@a-z0-9._/-]*$"
+     },
+     "introduced": {
+      "type": "string",
+      "maxLength": 32,
+      "pattern": "^[0-9]{1,9}\\.[0-9]{1,9}\\.[0-9]{1,9}$"
+     },
+     "fixed": {
+      "oneOf": [
+       {
+        "type": "null"
+       },
+       {
+        "type": "string",
+        "maxLength": 32,
+        "pattern": "^[0-9]{1,9}\\.[0-9]{1,9}\\.[0-9]{1,9}$"
+       }
+      ]
+     },
+     "severity": {
+      "enum": [
+       "critical",
+       "high",
+       "medium",
+       "low"
+      ]
+     },
+     "reviewedIn": {
+      "oneOf": [
+       {
+        "type": "null"
+       },
+       {
+        "type": "string",
+        "maxLength": 200,
+        "pattern": "^https://github\\.com/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+/pull/[0-9]+$"
+       }
+      ]
+     }
+    }
+   }
+  }
+ }
+}

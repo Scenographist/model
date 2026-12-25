@@ -1,0 +1,162 @@
+[
+ {
+  "name": "Bindings compared with the production section of the configuration.",
+  "request": {
+   "v": 1,
+   "requestId": "00000000-0000-4000-8000-0000000000aa",
+   "target": "ref_daf049b602eedbc413b891a8e6d3510286482483",
+   "view": "settings"
+  },
+  "result": {
+   "v": 1,
+   "requestId": "00000000-0000-4000-8000-0000000000aa",
+   "status": "ok",
+   "data": {
+    "resource": {
+     "ref": "ref_daf049b602eedbc413b891a8e6d3510286482483",
+     "kind": "worker",
+     "nameAlias": "api",
+     "environment": "production",
+     "observedAt": "2026-01-01T00:00:00.000Z",
+     "source": "fixture",
+     "relations": [
+      "ref_086ae01bc24a8f3009ffc1f1d57773dd37f1b3b1",
+      "ref_5920279244922f6bc4681237b8291bbe1751c233",
+      "ref_7d6bcb4d605faa7eab2e9184f38859bef252b473",
+      "ref_d3d7ee146a27c6ddfa36fb4534a237cc4fe7b218"
+     ],
+     "state": "matched",
+     "freshness": "current",
+     "drift": [],
+     "reasons": []
+    },
+    "crons": [
+     "17 * * * *"
+    ],
+    "cronState": "matched",
+    "bindings": [
+     {
+      "name": "BUCKET",
+      "type": "r2_bucket",
+      "state": "matched",
+      "target": "ref_5920279244922f6bc4681237b8291bbe1751c233",
+      "targetState": "assigned"
+     },
+     {
+      "name": "DB",
+      "type": "d1",
+      "state": "matched",
+      "target": "ref_7d6bcb4d605faa7eab2e9184f38859bef252b473",
+      "targetState": "assigned"
+     },
+     {
+      "name": "JOBS",
+      "type": "queue",
+      "state": "matched",
+      "target": "ref_d3d7ee146a27c6ddfa36fb4534a237cc4fe7b218",
+      "targetState": "assigned"
+     },
+     {
+      "name": "META",
+      "type": "version_metadata",
+      "state": "matched",
+      "targetState": "none"
+     },
+     {
+      "name": "ROOM",
+      "type": "durable_object_namespace",
+      "state": "matched",
+      "target": "ref_086ae01bc24a8f3009ffc1f1d57773dd37f1b3b1",
+      "targetState": "assigned"
+     }
+    ],
+    "others": [
+     {
+      "type": "plain_text",
+      "count": 1
+     },
+     {
+      "type": "secret_text",
+      "count": 2
+     }
+    ],
+    "findings": [
+     {
+      "code": "not-inherited",
+      "binding": "AI"
+     }
+    ]
+   },
+   "evidenceRefs": [
+    "ref_7ea2d08f24c8bce245d9c5e9e32ec6a5dc8ee2b9"
+   ],
+   "observedAt": "2026-01-01T00:00:00.000Z",
+   "warnings": []
+  }
+ },
+ {
+  "name": "Traffic is split over two versions. There is evidence about one of them.",
+  "request": {
+   "v": 1,
+   "requestId": "00000000-0000-4000-8000-0000000000aa",
+   "target": "ref_daf049b602eedbc413b891a8e6d3510286482483",
+   "view": "release"
+  },
+  "result": {
+   "v": 1,
+   "requestId": "00000000-0000-4000-8000-0000000000aa",
+   "status": "ok",
+   "data": {
+    "state": "unknown",
+    "reasons": [
+     "attribution-unknown",
+     "build-does-not-prove-deployment",
+     "mixed-traffic"
+    ],
+    "frontend": "ref_a36b0362341d556c87f1134b385be437c6d6c274",
+    "frontendCommit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "pairs": [
+     {
+      "version": "ref_58729368845b3e14665d889274e955e684f01a92",
+      "percentage": 10,
+      "state": "unknown",
+      "reason": "attribution-unknown"
+     },
+     {
+      "version": "ref_6ca54f985f9a50ce0f15baf070fbf2999c04e4b3",
+      "percentage": 90,
+      "state": "compatible",
+      "reason": "contracts-match",
+      "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+     }
+    ]
+   },
+   "evidenceRefs": [
+    "ref_02bd71450337e13b77c185b8b9bf20c3ab354bca"
+   ],
+   "observedAt": "2026-01-01T00:00:00.000Z",
+   "warnings": []
+  }
+ },
+ {
+  "name": "An unknown ref and a ref of another project get this same refusal.",
+  "request": {
+   "v": 1,
+   "requestId": "00000000-0000-4000-8000-0000000000aa",
+   "target": "ref_0000000000000000000000000000000000000000",
+   "view": "settings"
+  },
+  "result": {
+   "v": 1,
+   "requestId": "00000000-0000-4000-8000-0000000000aa",
+   "status": "denied",
+   "evidenceRefs": [],
+   "observedAt": "2026-01-01T00:00:00.000Z",
+   "warnings": [],
+   "error": {
+    "code": "DENIED",
+    "retryable": false
+   }
+  }
+ }
+]
