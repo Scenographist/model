@@ -11,7 +11,7 @@ import type { Decline, EvidenceKind } from './specialists.ts';
 
 export const RUN_SCHEMA = 'sceno.model.workflow-run/v1';
 
-export interface Issue { readonly id: string; readonly text: string; readonly baseSha: string; /** The source files a patch may change. */ readonly paths: readonly string[]; readonly component: string }
+export interface Issue { readonly id: string; readonly text: string; readonly baseSha: string; /** The source files a patch may change. */ readonly paths: readonly string[]; /** The test files it may add or change. Any other file ends the run. */ readonly tests: readonly string[]; readonly component: string }
 export interface Evidence { readonly id: string; readonly kind: 'code' | 'memory' | 'research'; readonly text: string; readonly source: string }
 export interface Plan { readonly approach: string; /** Evidence the approach rests on. */ readonly cites: readonly string[]; readonly testPatch: Buffer; readonly expectedFailures: readonly string[] }
 /** What a model spent. Null when it cannot say, which is never counted as nothing. */
@@ -86,8 +86,8 @@ const ANSWER = z.union([
   z.object({ status: z.literal('refused'), reason: text(100) }),
   z.object({ status: z.literal('answered'), productSha: z.string(), claims: z.array(z.object({ text: z.string(), citations: z.array(z.object({ quote: z.string(), span: z.object({ path: z.string(), startLine: z.number(), endLine: z.number(), commit: z.string() }) })) })) }),
 ]);
-const NOTES = z.array(z.object({ id: z.string(), kind: z.string(), summary: z.string() }));
-const KNOWN = z.union([z.object({ status: z.literal('insufficient-evidence') }), z.object({ status: z.literal('found'), candidates: NOTES, failedApproaches: NOTES })]);
+const NOTES = z.array(z.object({ id: z.string(), kind: z.string(), summary: z.string(), establishes: z.string().optional(), statement: z.object({ topic: z.string(), value: z.string() }).nullish() }));
+const KNOWN = z.union([z.object({ status: z.literal('insufficient-evidence') }), z.object({ status: z.literal('found'), candidates: NOTES, failedApproaches: NOTES, disputed: NOTES, wrongDocuments: NOTES.optional() })]);
 
 /** Reasons that speak of the fix alone. Any other is about the test or the base, or comes from a sealed check, and another fix would only be a guess. */
 const AGAIN = /^(regression-not-repaired|unaffected-changed|unreadable-result:.*)$/;
@@ -102,9 +102,9 @@ const DONE = new WeakMap<Run, { readonly issue: Issue; readonly receipt: Enginee
 export async function work(ports: Ports, asked: Issue, change: Partial<Limits> = {}): Promise<{ readonly run: Run; readonly receipt: EngineeringReceipt | null; readonly patch: Buffer | null }> {
   const limits: Limits = { ...LIMITS, ...change };
   if (Object.values(limits).some((n) => !Number.isSafeInteger(n) || n < 1)) throw new Refusal('invalid-limits', 'every limit is a positive whole number');
-  if (!HEX40.test(asked.baseSha) || !asked.id || !asked.component || !asked.paths.length) throw new Refusal('invalid-issue', 'id, component, base and paths');
+  if (!Array.isArray(asked.tests) || !HEX40.test(asked.baseSha) || !asked.id || !asked.component || !asked.paths.length) throw new Refusal('invalid-issue', 'id, component, base, paths and tests');
   // Ports get this copy, and none of them can change it.
-  const issue: Issue = deepFreeze({ id: asked.id, text: asked.text, baseSha: asked.baseSha, paths: [...asked.paths], component: asked.component });
+  const issue: Issue = deepFreeze({ id: asked.id, text: asked.text, baseSha: asked.baseSha, paths: [...asked.paths], tests: [...asked.tests], component: asked.component });
   const { clock } = ports, began = clock.now(), controller = new AbortController();
   const cost = { toolCalls: 0, contextBytes: 0, inputTokens: 0, outputTokens: 0, unknown: 0 };
   const steps: { step: Step; ms: number }[] = [], attempts: { outcome: EngineeringReceipt['outcome']; reason: string | null; receipt: string }[] = [], kept: Evidence[] = [];
@@ -173,8 +173,12 @@ export async function work(ports: Ports, asked: Issue, change: Partial<Limits> =
 
     const found: Omit<Evidence, 'id'>[] = answer.claims.flatMap((c) => c.citations.map((x) => ({ kind: 'code' as const, text: `${c.text}\n${x.quote}`, source: `${x.span.path}:${x.span.startLine}-${x.span.endLine}@${x.span.commit}` })));
     if (known.status === 'found') {
-      for (const c of known.failedApproaches) found.push({ kind: 'memory', text: `tried before, failed: ${c.summary}`, source: c.id });
-      for (const c of known.candidates) found.push({ kind: 'memory', text: `${c.kind === 'repair' ? 'worked before' : `known ${c.kind}`}: ${c.summary}`, source: c.id });
+      // What was checked comes first. The summary is only the words of its author, and says so.
+      const tell = (list: z.infer<typeof NOTES>, label: (kind: string) => string) => { for (const c of list) found.push({ kind: 'memory', text: [`${label(c.kind)}${c.statement ? `: ${c.statement.topic} = ${c.statement.value}` : ''}`, ...(c.establishes ? [`Shown: ${c.establishes}`] : []), `In the author's words: ${c.summary}`].join('\n'), source: c.id }); };
+      tell(known.failedApproaches, (kind) => (kind === 'hypothesis' ? 'refuted explanation' : 'tried before, failed'));
+      tell(known.candidates, (kind) => (kind === 'repair' ? 'worked before' : `known ${kind}`));
+      tell(known.disputed, (kind) => `disputed ${kind}, do not rely on it`);
+      tell(known.wrongDocuments ?? [], () => 'a document says this and is wrong');
     }
     // One bad entry is left out. It does not cost the run.
     for (const p of papers.slice(0, 200).map((x) => PAPER.safeParse(x))) if (p.success) found.push({ kind: 'research', ...p.data }); else leftOut++;
@@ -214,6 +218,8 @@ export async function work(ports: Ports, asked: Issue, change: Partial<Limits> =
       });
       const { receipt } = judged;
       attempts.push({ outcome: receipt.outcome, reason: receipt.reason, receipt: receipt.digest });
+      // The writer was authorised for these files and no others.
+      if (judged.patch && !receipt.patchFiles.every((p) => issue.paths.includes(p) || issue.tests.includes(p))) throw new End('declined', 'patch-outside-the-issue');
       if (judged.patch) accepted = { receipt, patch: judged.patch };
       else if (receipt.outcome !== 'rejected') throw new End('failed', `evaluate:${receipt.reason}`);
       else if (!AGAIN.test(receipt.reason ?? '')) throw new End('not-repaired', receipt.reason ?? 'rejected');

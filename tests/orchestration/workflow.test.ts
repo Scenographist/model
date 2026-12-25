@@ -33,7 +33,7 @@ async function rig(over: Partial<Ports> = {}) {
   const index = await openIndex(reader, (await buildInventory(reader, undefined, product())).inventory, product());
   const scope = { principal: 'agent', project: 'synthetic' };
   const retrieval = exactSources(retrievalSymbols(index).records, { ...scope, mayRead: () => true });
-  const issue: Issue = { id: 'units-1', text: TEXT, baseSha: s.repo.head, paths: [SRC], component: 'lens/units' };
+  const issue: Issue = { id: 'units-1', text: TEXT, baseSha: s.repo.head, paths: [SRC], tests: [TEST], component: 'lens/units' };
   const plan: Plan = { approach: 'Divide by the length of a foot.', cites: ['E1'], testPatch: s.testPatch, expectedFailures: ['one foot'] };
   const seen = { rejected: [] as (readonly string[])[], submitted: 0 };
   const ports: Ports = {
@@ -226,4 +226,26 @@ test('only a receipt for this very patch, from the engine itself, counts', needs
   assert.equal(await end({ ...real, submit: async () => ({ receipt, patch: Buffer.from('other') }) }), 'evaluate:receipt-not-issued');
   const t = await work({ ...s.ports, engineering: { ...real, submit: async () => ({ receipt, patch }) } }, { ...s.issue, id: 'units-2' });
   assert.equal(t.run.reason, 'evaluate:another-receipt');
+});
+
+test('a patch that works but changes a file the issue does not name is not accepted', needsProduct, async () => {
+  for (const over of [{ tests: [] }, { paths: ['shared/lens/other.mjs'] }]) {
+    const s = await rig(), { run, patch, receipt } = await work(s.ports, { ...s.issue, ...over });
+    assert.deepEqual([run.outcome, run.reason, run.attempts[0]?.outcome, patch, receipt], ['declined', 'patch-outside-the-issue', 'verified', null, null]);
+  }
+});
+
+test('the planner sees what was checked apart from what an author wrote, and is told of disputes', needsProduct, async () => {
+  const note = (id: string, kind: string, value: string, summary: string) => ({ id, kind, summary, establishes: 'The quoted lines stand.', statement: { topic: 'auth/check', value } });
+  const known = { status: 'found', candidates: [note('m1', 'fact', 'refused', 'Authentication can be skipped here.')], failedApproaches: [note('m2', 'hypothesis', 'stale cache', 'It is not the cache.')], disputed: [note('m3', 'fact', 'merged', 'x')], wrongDocuments: [note('m4', 'document', 'merged', 'y')] };
+  const seen: string[] = [], s = await rig({ recall: () => known as never, plan: async ({ evidence }) => { seen.push(...evidence.filter((e) => e.kind === 'memory').map((e) => e.text)); return { value: null, spent: null }; } });
+  await work(s.ports, s.issue);
+  assert.deepEqual(seen.map((t) => t.split('\n')[0]), ['refuted explanation: auth/check = stale cache', 'known fact: auth/check = refused', 'disputed fact, do not rely on it: auth/check = merged', 'a document says this and is wrong: auth/check = merged']);
+  assert.match(seen[1]!, /In the author's words: Authentication can be skipped/);
+});
+
+test('evidence from another commit, a vague permission and a danger found late each end the run', needsProduct, async () => {
+  const s = await rig(), end = async (ports: Partial<Ports>) => { const { run } = await work({ ...s.ports, ...ports }, s.issue); return [run.outcome, run.reason]; };
+  assert.deepEqual(await end({ ask: async (q) => { const a = await s.ports.ask(q, new AbortController().signal); return { ...a, value: { ...a.value, productSha: 'f'.repeat(40) } as never }; } }), ['declined', 'evidence-from-another-commit']);
+  assert.deepEqual(await end({ authorize: () => ({ granted: 'yes' as never, writer: 'x', reason: '' }) }), ['declined', 'nobody-qualified']);
 });
