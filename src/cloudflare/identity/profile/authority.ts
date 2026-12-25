@@ -609,7 +609,8 @@ export class ProfileAuthority {
     const unknown: UnknownGrant[] = [];
     for (const g of this.#manifest.grants) {
       const { slot, permissionGroup, scopeAlias, expiresAt } = g;
-      const reason = this.#grantProblem(g, now);
+      // What was attested says nothing about a credential that nobody has checked, or not for too long. A lease refuses that too, with a word of its own.
+      const reason = this.#grantProblem(g, now) ?? (this.slotState(session, slot).state === 'active' ? null : 'CREDENTIAL_NOT_ACTIVE');
       if (reason === null) verified.push({ slot, permissionGroup, scopeAlias, expiresAt });
       else unknown.push({ slot, permissionGroup, scopeAlias, reason });
     }

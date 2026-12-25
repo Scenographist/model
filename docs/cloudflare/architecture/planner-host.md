@@ -74,7 +74,7 @@ Give `PLANNER_REASONS` to the ledger, or it drops the planner's words from the r
 - An emergency stop that arrives while the credential for the write is already being handed out comes too late for that one write. Every earlier one stops it.
 - There is no real `StateReader` or `ChangeSender`. The tests use the planner's simulated provider.
 - The provider never shows a Worker secret. A write that it accepted is `ok`, with `ACCEPTED_NOT_VERIFIABLE` in the receipt: nobody has seen the value. Without an answer a person settles it.
-- Plans are kept in the form of their version. When the plan format changes, an old journal is `JOURNAL_DAMAGED`. Merge a new format before any host has stored plans.
+- A stored plan that no longer follows the rules of the planner can be settled, and not approved or carried out. That needs its target and digests to keep their names, so a new format of plans should be merged before any host has stored some.
 - A change set of the planner is not carried out as one. Each plan needs its own approval.
 - All bound fields come from the planner. If it reads a wrong price or owner, the approver sees the wrong one.
 

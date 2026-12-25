@@ -3,7 +3,7 @@
 import { digestJson } from '../../../../core/digest.ts';
 import { canonicalJson, isPlainObject } from '../../../../core/json-schema.ts';
 import { Refusal } from '../../../../core/refusal.ts';
-import { type ChangePlan, planProblems, type PlanStore } from '../../../changes/planner/index.ts';
+import { type ChangePlan, KINDS, planProblems, type PlanStore, seal } from '../../../changes/planner/index.ts';
 import { firstLink, JOURNAL_SCHEMA, type JournalStore } from '../../../identity/audit/index.ts';
 import { deepFreeze } from '../../../identity/profile/index.ts';
 
@@ -33,7 +33,7 @@ export class JournalPlanStore implements PlanStore {
       try { line = JSON.parse(text); } catch { throw damaged(); }
       if (!isPlainObject(line) || canonicalJson(line) !== text) throw damaged();
       const { digest, ...body } = line, { seq, previous, plan, ...more } = body;
-      if (Object.keys(more).length || seq !== plans.#seq || previous !== plans.#last || digestJson(body) !== digest || plans.#problem(plan) !== null) throw damaged();
+      if (Object.keys(more).length || seq !== plans.#seq || previous !== plans.#last || digestJson(body) !== digest || !plans.#whole(plan)) throw damaged();
       plans.#add(plan as unknown as ChangePlan, digest as string);
       if (expect && expect.seq === seq && expect.digest === digest) seen = true;
     }
@@ -66,6 +66,15 @@ export class JournalPlanStore implements PlanStore {
   /** The last line. Keep it elsewhere and pass it as `expect`. */
   get head(): { readonly seq: number; readonly digest: string } { return { seq: this.#seq - 1, digest: this.#last }; }
 
+  /**
+   * Whether a stored plan is one of this environment, unchanged. Not whether it still follows the rules: these can change
+   * after it was carried out, and it still has to say what its write meant. Whoever wants to carry it out asks `planProblems` again.
+   */
+  #whole(plan: unknown): plan is ChangePlan {
+    if (!isPlainObject(plan) || !isPlainObject(plan['target'])) return false;
+    const { ref, digest, ...body } = plan as unknown as ChangePlan, { target } = body, same = seal(body);
+    return same.ref === ref && same.digest === digest && target.environment === this.#environment && typeof target.ref === 'string' && Object.hasOwn(KINDS, target.kind);
+  }
   #problem(plan: unknown): string | null {
     const problems = planProblems(plan);
     return problems[0] ?? ((plan as ChangePlan).target.environment === this.#environment ? null : 'the plan is for another environment');

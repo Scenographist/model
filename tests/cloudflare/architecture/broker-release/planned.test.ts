@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { digestJson, sha256 } from '../../../../src/core/digest.ts';
+import { canonicalJson } from '../../../../src/core/json-schema.ts';
 import { JournalPlanStore, resourceRef } from '../../../../src/cloudflare/architecture/broker-release/host/index.ts';
 import { type ChangePlan, seal, stateDigest } from '../../../../src/cloudflare/changes/planner/index.ts';
 import { AuditedPolicy, FileJournal, Ledger, MemoryJournal } from '../../../../src/cloudflare/identity/audit/index.ts';
@@ -366,4 +367,27 @@ test('after everything has been checked again and before the write, the end of a
     // It is known that nothing was sent, so nobody has to settle it. A refused credential alone would leave that open.
     assert.equal(last.events.at(-1), 'failed:NOT_SENT', `${name}: ${last.events.join()}`);
   }
+});
+
+test('a stored plan that no longer follows the rules can still be settled, and never carried out', async () => {
+  const h = await Host.open(), { plan, apply } = await h.ready();
+  h.world.cloud.faults.push({ fault: 'lost-request' });
+  assert.equal((await apply()).status, 'unknown');
+  // As if a rule had changed since: the plan is whole, and the planner refuses it.
+  const old = variant(plan, { risk: 'R' }), lines = new MemoryJournal();
+  const keep = await JournalPlanStore.open({ store: lines, project: 'alpha-stage', environment: 'production' });
+  await assert.rejects(keep.put(old), code('PLAN_INVALID'));
+  const head = (await lines.load())!.header.start.previous, body = { seq: 0, previous: head, plan: old };
+  await lines.append(canonicalJson({ ...body, digest: digestJson(body) }), head);
+  const again = await JournalPlanStore.open({ store: lines, project: 'alpha-stage', environment: 'production' });
+  assert.deepEqual(again.read(old.ref), old);
+  h.plans.read = (ref) => (ref === plan.ref ? { ...old, ref: plan.ref } : again.read(ref));
+  const s = h.p.session();
+  for (const ref of [plan.ref, old.ref]) {
+    await assert.rejects(h.changes.requestApproval(s, ref), code('PLAN_INVALID'));
+    assert.deepEqual([(await h.changes.apply(s, { planRef: ref, requestId: other(4) })).code], ['PLAN_INVALID']);
+  }
+  h.world.clock.advance(20 * 60_000); h.p.t.observeAll(); await h.p.t.healthy();
+  assert.equal(await h.changes.settle(h.p.session(), plan.ref), 'not-applied');
+  assert.equal(h.sends, 1);
 });
