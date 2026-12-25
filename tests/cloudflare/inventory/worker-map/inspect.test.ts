@@ -320,7 +320,7 @@ test('the operations are recorded, so the shared catalogue offers every view', a
   const shared = compileCatalog(await loadFragments(), { reviewed: loadReviewed() });
   const own = WORKER_FRAGMENT.operations.map(operationId);
   assert.deepEqual(shared.unavailable.filter((u) => own.includes(u.operation)), []);
-  assert.deepEqual(shared.operations.filter((o) => o.tool === 'worker.inspect').map((o) => o.variant).sort(), ['builds', 'deployments', 'pages', 'release', 'routes', 'settings', 'sourceDigest', 'versions']);
+  assert.deepEqual(shared.operations.filter((o) => o.tool === 'worker.inspect').map((o) => o.variant).sort(), ['builds', 'deployments', 'exposure', 'pages', 'release', 'routes', 'settings', 'sourceDigest', 'versions']);
 });
 
 test('the published examples are what the tool answers', async () => {

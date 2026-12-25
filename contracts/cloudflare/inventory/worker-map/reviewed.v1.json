@@ -50,6 +50,16 @@
     "reviewedIn": "https://github.com/Scenographist/model/pull/121"
   },
   {
+    "operation": "worker.inspect/exposure",
+    "digest": "cc44be6ca47abbf2f29477fcfc96fc2223eefc945dba9a885db11e0afc2527b1",
+    "risk": {
+      "development": "R",
+      "preview": "R",
+      "production": "R"
+    },
+    "reviewedIn": "https://github.com/Scenographist/model/pull/150"
+  },
+  {
     "operation": "worker.inspect/pages",
     "digest": "60be5baff4f0b4d6f348d5a02a31b47adcfe22ad7ac32eb9c40ae65dda0c8765",
     "risk": {
@@ -208,6 +218,16 @@
       "production": "S"
     },
     "reviewedIn": "https://github.com/Scenographist/model/pull/121"
+  },
+  {
+    "operation": "worker.read-subdomain/default",
+    "digest": "f7401ce4ee7021f2d74652569e39d817badd2f187ec5147203e8718e93e4ac3c",
+    "risk": {
+      "development": "R",
+      "preview": "R",
+      "production": "R"
+    },
+    "reviewedIn": "https://github.com/Scenographist/model/pull/150"
   },
   {
     "operation": "worker.read-version-builds/default",

@@ -8,7 +8,8 @@ import { findingsOfAll, score } from './evaluate.ts';
 import { catalog, dataOf, FOUND_V1, LABELS, setup, worldOf } from './support.ts';
 
 const ROOT = new URL('../../../../contracts/cloudflare/posture/findings/', import.meta.url);
-const PULL = 'https://github.com/Scenographist/model/pull/137';
+/** The pull request that last changed each operation. */
+const PULL: Readonly<Record<string, string>> = { 'posture.assess': 'https://github.com/Scenographist/model/pull/150', 'posture.compare': 'https://github.com/Scenographist/model/pull/137' };
 const schema = (id: string, title: string, body: object): object => ({ $schema: 'https://json-schema.org/draft/2020-12/schema', $id: id, title, ...body });
 
 /** These come from the code, so they cannot drift. Set UPDATE_EXAMPLES=1 to rewrite them. */
@@ -34,7 +35,7 @@ async function files(): Promise<Record<string, unknown>> {
     },
     // One entry for each set of labels. The author's follow the current rules. Every other set belongs to version 1.
     'evaluation.v1.json': [...LABELS].map(([name, labels]) => (name === 'author' ? { labels: name, rules: RULES.map(ruleRefOf), ...score(labels, found) } : { labels: name, rules: FOUND_V1.rules, ...score(labels, new Map(Object.entries(FOUND_V1.findings))) })),
-    'reviewed.v1.json': catalog.operations.filter((o) => o.tool.startsWith('posture.')).map((o) => reviewedAs(o, PULL)),
+    'reviewed.v1.json': catalog.operations.filter((o) => o.tool.startsWith('posture.')).map((o) => reviewedAs(o, PULL[o.tool]!)),
   };
 }
 

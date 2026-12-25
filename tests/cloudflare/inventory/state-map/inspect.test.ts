@@ -266,7 +266,7 @@ test('the operations are recorded, and each statement carries its reviewed diges
   const own = STATE_FRAGMENT.operations.map(operationId);
   assert.deepEqual(shared.unavailable.filter((u) => own.includes(u.operation)), []);
   const views = shared.operations.filter((o) => o.tool === 'state.inspect').map((o) => `${o.variant} ${o.risk.preview}`).sort();
-  assert.deepEqual(views, ['consumers R', 'keyMetadata S', 'metadata R', 'migrations S', 'namespace R', 'objectHeaders S', 'schema S']);
+  assert.deepEqual(views, ['consumers R', 'keyMetadata S', 'metadata R', 'migrations S', 'namespace R', 'objectHeaders S', 'publicAccess R', 'schema S']);
   for (const o of STATE_FRAGMENT.operations) if (o.provider.kind === 'rest' && o.provider.body) assert.equal(o.provider.body.templateSha256, TEMPLATES[o.provider.body.templateId as keyof typeof TEMPLATES].sha256);
 });
 
