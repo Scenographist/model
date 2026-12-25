@@ -24,6 +24,8 @@ export interface Entry {
   readonly startedAt: string | null;
   /** When its answer was known to be lost. Null as long as it is not. */
   readonly unknownAt: string | null;
+  /** Digest of the record that says so. */
+  readonly unknownDigest: string | null;
   readonly resultDigest: string | null;
 }
 
@@ -32,6 +34,8 @@ export interface LedgerOptions {
   readonly project: string;
   readonly environment: string;
   readonly clock: Clock;
+  /** Milliseconds from some fixed point that only go forward, for the waiting times. A clock can be set, so the default is `performance.now` and not `clock`. Tests give a fake one. */
+  readonly elapsed?: () => number;
   /** 32 fresh hex digits on each call. */
   readonly ids: () => string;
   /** A record known from elsewhere, such as the head at the last export. Without one, a cut-off end cannot be seen. */
@@ -46,6 +50,21 @@ export interface DecisionInput {
 }
 export interface Completion { readonly status: 'succeeded' | 'failed' | 'unknown'; readonly reason?: string | null; readonly resultDigest?: unknown; readonly providerRequestId?: unknown }
 
+interface Draft {
+  readonly auditId: string;
+  readonly event: AuditEvent;
+  readonly predecessor: string | null;
+  readonly key: string | null;
+  readonly decision: AuditDecision | null;
+  readonly reason: string | null;
+  readonly outcome: Outcome | null;
+  readonly facts: Facts;
+  readonly retryCount: number;
+  readonly startedAt: string | null;
+  readonly finishedAt: string | null;
+  readonly redacted: number;
+}
+
 /** Which event may follow which status. Null is an operation the ledger has not seen. */
 const NEXT: Readonly<Record<EntryStatus | 'new', readonly AuditEvent[]>> = {
   new: ['decided', 'reserved', 'recovered'],
@@ -56,11 +75,18 @@ const NEXT: Readonly<Record<EntryStatus | 'new', readonly AuditEvent[]>> = {
   unknown: ['readback', 'reconciled'],
   succeeded: [], failed: [], reconciled: [],
 };
+/**
+ * A write without an answer may still land this long after the answer was lost, whatever a readback or a person
+ * says meanwhile: the same state can come from somebody else. A late write would undo a newer one.
+ */
+export const QUIET_MS = 15 * 60_000;
 export const MIN_RETENTION_MS = 30 * 86_400_000;
 
+/** What the ledger does by itself. */
+export const HOUSEKEEPING = { actor: 'broker:ledger', policyRevision: 'none' } as const;
+const startDigest = ({ start, retired }: JournalHeader): string => digestJson({ start, retired });
 const refuse = (code: LedgerReason): Refusal => new Refusal(code, LEDGER_REASONS[code]);
 const open = (e: Entry): boolean => e.status === 'reserved' || e.status === 'started' || e.status === 'unknown';
-/** Did the change of this operation certainly not happen? */
 /** It certainly changed nothing. */
 export const undone = (e: Entry): boolean => e.status === 'failed' || (e.status === 'reconciled' && e.outcome === 'not-applied');
 
@@ -71,6 +97,7 @@ export const writeDigest = (p: { readonly operation: string; readonly target: { 
 
 export class Ledger implements ReservationStore {
   readonly #o: LedgerOptions;
+  readonly #elapsed: () => number;
   readonly #entries = new Map<string, Entry>();
   /** The latest operation for each key. */
   readonly #keys = new Map<string, string>();
@@ -78,12 +105,16 @@ export class Ledger implements ReservationStore {
   readonly #used = new Set<string>();
   readonly #approvals = new Map<string, string>();
   readonly #open = new Set<string>();
+  /** When each lost answer was lost, in the time of `elapsed`. */
+  readonly #lost = new Map<string, number>();
   #records: AuditRecord[] = [];
+  /** Of the latest record. No later one gets an earlier time. */
+  #latest = Number.NEGATIVE_INFINITY;
   #header: JournalHeader;
   #halted = false;
   #queue: Promise<unknown> = Promise.resolve();
 
-  private constructor(options: LedgerOptions, header: JournalHeader) { this.#o = options; this.#header = header; }
+  private constructor(options: LedgerOptions, header: JournalHeader) { this.#o = options; this.#elapsed = options.elapsed ?? (() => performance.now()); this.#header = header; }
 
   /** Reads and verifies the journal, and settles what the last process left behind. */
   static async open(options: LedgerOptions): Promise<Ledger> {
@@ -103,6 +134,10 @@ export class Ledger implements ReservationStore {
     if (header.retired !== header.start.seq || (header.start.seq === 0 && header.start.previous !== firstLink(options.project, options.environment))) throw refuse('JOURNAL_DAMAGED');
     const ledger = new Ledger(options, header);
     for (const line of lines) ledger.#replay(line);
+    // The front can be missing only where the ledger itself has said so.
+    if (header.start.seq > 0 && ledger.#records.findLast((r) => r.reason === 'RETIRED')?.inputDigest !== startDigest(header)) throw refuse('JOURNAL_DAMAGED');
+    // Across a restart only the clock is left. A loss in its future counts from now.
+    for (const e of ledger.#entries.values()) if (e.unknownAt !== null) ledger.#lost.set(e.auditId, ledger.#elapsed() - Math.max(0, options.clock.now() - Date.parse(e.unknownAt)));
     const { expect } = options;
     if (expect) {
       const known = expect.seq === header.start.seq - 1 ? header.start.previous : ledger.#records[expect.seq - header.start.seq]?.digest;
@@ -122,6 +157,8 @@ export class Ledger implements ReservationStore {
   find(key: string): Entry | null { const id = this.#keys.get(key); return id === undefined ? null : this.entry(id); }
   /** The write that used up this approval. */
   byApproval(approvalRef: string): Entry | null { const id = this.#approvals.get(approvalRef); return id === undefined ? null : this.entry(id); }
+  /** How long ago the answer of this write was lost. Zero if that is not known. */
+  sinceLoss(auditId: string): number { return this.#elapsed() - (this.#lost.get(auditId) ?? this.#elapsed()); }
   /** Writes whose result is not known. While there is one, no other write may start. */
   unresolved(): readonly Entry[] { return [...this.#open].map((id) => this.#entries.get(id)!).filter((e) => e.status === 'unknown'); }
 
@@ -153,16 +190,19 @@ export class Ledger implements ReservationStore {
       const key = operationKey({ ...r, actor: r.subject, idempotency: r.requestDigest ?? r.planDigest });
       const inputDigest = writeDigest(r);
       const earlier = this.find(key);
-      if (earlier && earlier.facts.inputDigest !== inputDigest) throw refuse('IDEMPOTENCY_CONFLICT');
+      // One that changed nothing may be planned anew, from another state, and stays with its target.
+      if (earlier && (undone(earlier) ? earlier.facts.targetAlias !== r.target.alias || earlier.facts.targetKind !== r.target.kind : earlier.facts.inputDigest !== inputDigest)) throw refuse('IDEMPOTENCY_CONFLICT');
       if (this.unresolved().length > 0) throw refuse('RECONCILE_FIRST');
       if (earlier && !undone(earlier)) throw refuse('DUPLICATE_REQUEST');
       for (const id of this.#open) { const { facts } = this.#entries.get(id)!; if (facts.targetAlias === r.target.alias && facts.targetKind === r.target.kind) throw refuse('TARGET_BUSY'); }
+      const lost = [...this.#entries.values()].some((e) => e.unknownAt !== null && e.facts.targetAlias === r.target.alias && e.facts.targetKind === r.target.kind && !(this.sinceLoss(e.auditId) >= QUIET_MS));
+      if (lost) throw refuse('TARGET_QUIET');
       const cost = costMicroUsd(r.cost);
       if (cost === null || this.#spent() + cost > BigInt(r.budgetMicroUsd)) throw overBudget();
       const auditId = this.#newId();
       const { facts, redacted } = this.#facts({
         actor: r.subject, operation: r.operation, targetAlias: r.target.alias, targetKind: r.target.kind, policyRevision: r.policyRevision, inputDigest, approvalRef: r.approvalRef, nonceDigest, planRefDigest,
-        beforeDigest: r.beforeDigest, afterDigest: r.afterDigest, costBasis: r.cost, rollbackRef: r.rollbackRef,
+        beforeDigest: r.beforeDigest, afterDigest: r.afterDigest, costBasis: { currency: r.cost.currency, amount: r.cost.amount.replace(/^0+(?=[0-9])/, '') }, rollbackRef: r.rollbackRef,
       });
       // These decide what a readback means, so a write without them is not reserved.
       if (redacted > 0) throw refuse('AUDIT_UNAVAILABLE');
@@ -172,7 +212,13 @@ export class Ledger implements ReservationStore {
   }
 
   /** The durable intent. Nothing may be sent before this has resolved. */
-  start(auditId: string): Promise<void> { return this.#exclusive(() => this.#follow(auditId, 'started', {})); }
+  start(auditId: string): Promise<void> {
+    return this.#exclusive(() => {
+      // The other one may have lost its answer after this one was reserved.
+      if (this.#entries.get(auditId)?.status === 'reserved' && this.unresolved().length > 0) throw refuse('RECONCILE_FIRST');
+      return this.#follow(auditId, 'started', {});
+    });
+  }
 
   /** Closes a reserved write that never started. A started one may have been sent, so this refuses it. */
   abandon(auditId: string, why: string): Promise<void> {
@@ -217,7 +263,10 @@ export class Ledger implements ReservationStore {
       if (cut === 0) return 0;
       const kept = this.#records.slice(cut);
       const header: JournalHeader = { ...this.#header, start: { seq: this.#header.start.seq + cut, previous: this.#records[cut - 1]!.digest }, retired: this.#header.retired + cut };
-      try { await this.#o.store.replace(header, kept.map((r) => canonicalJson(r))); } catch { this.#halted = true; throw refuse('AUDIT_UNAVAILABLE'); }
+      // In the same swap, so that the header and the record that vouches for it cannot part.
+      const { facts, redacted } = this.#facts({ ...HOUSEKEEPING, operation: 'audit.ledger/retire', inputDigest: startDigest(header) });
+      kept.push(this.#record({ auditId: this.#newId(), event: 'recovered', predecessor: null, key: null, decision: null, reason: 'RETIRED', outcome: null, facts, retryCount: 0, startedAt: null, finishedAt: null, redacted }));
+      try { await this.#o.store.replace(header, kept.map((r) => canonicalJson(r)), this.#last); } catch { this.#halted = true; throw refuse('AUDIT_UNAVAILABLE'); }
       this.#header = header;
       this.#records = [];
       for (const m of [this.#entries, this.#keys, this.#used, this.#approvals, this.#open]) m.clear();
@@ -227,7 +276,7 @@ export class Ledger implements ReservationStore {
   }
 
   /** Waits for writes in progress, then lets go of the store. */
-  close(): Promise<void> { return this.#exclusive(async () => { this.#halted = true; await this.#o.store.close(); }); }
+  close(): Promise<void> { return (this.#queue = this.#queue.then(async () => { this.#halted = true; await this.#o.store.close(); })) as Promise<void>; }
 
   // ---- Inside -------------------------------------------------------------
 
@@ -252,7 +301,7 @@ export class Ledger implements ReservationStore {
   async #follow(auditId: string, event: AuditEvent, change: { readonly reason?: string | null; readonly outcome?: Outcome | null; readonly facts?: DecisionInput['facts'] }): Promise<void> {
     const e = this.#entries.get(auditId);
     if (!e || !NEXT[e.status].includes(event)) throw refuse('ILLEGAL_TRANSITION');
-    const now = new Date(this.#o.clock.now()).toISOString();
+    const now = this.#now();
     const added = Object.fromEntries(Object.entries(change.facts ?? {}).filter(([, v]) => v !== undefined));
     const { facts, redacted } = this.#facts({ ...e.facts, observedDigest: null, ...added });
     const r = knownReason(change.reason ?? null);
@@ -263,16 +312,26 @@ export class Ledger implements ReservationStore {
     });
   }
 
-  async #append(d: { auditId: string; event: AuditEvent; predecessor: string | null; key: string | null; decision: AuditDecision | null; reason: string | null; outcome: Outcome | null; facts: Facts; retryCount: number; startedAt: string | null; finishedAt: string | null; redacted: number }): Promise<void> {
+  #now(): string { return new Date(Math.max(this.#latest, this.#o.clock.now())).toISOString(); }
+
+  #record(d: Draft): AuditRecord {
     const { facts, startedAt, finishedAt, ...rest } = d;
-    const recordedAt = new Date(this.#o.clock.now()).toISOString();
+    const recordedAt = this.#now();
     const body: Omit<AuditRecord, 'digest'> = {
       schema: RECORD_SCHEMA, seq: this.#seq, previous: this.#last, ...rest, ...facts, timestamps: { recordedAt, startedAt, finishedAt },
       durationMs: startedAt !== null && finishedAt !== null ? Math.max(0, Date.parse(finishedAt) - Date.parse(startedAt)) : null,
     };
     const record: AuditRecord = { ...body, digest: recordDigest(body) };
     if (!validate(RECORD_JSON_SCHEMA, record).valid) throw new TypeError('the ledger made a record that breaks its own schema');
-    try { await this.#o.store.append(canonicalJson(record)); } catch { this.#halted = true; throw refuse('AUDIT_UNAVAILABLE'); }
+    return record;
+  }
+
+  async #append(d: Draft): Promise<void> {
+    // Taken before the write, which can last.
+    const at = this.#elapsed();
+    const record = this.#record(d);
+    try { await this.#o.store.append(canonicalJson(record), this.#last); } catch { this.#halted = true; throw refuse('AUDIT_UNAVAILABLE'); }
+    if (d.event === 'unknown') this.#lost.set(d.auditId, at);
     this.#apply(record);
   }
 
@@ -289,9 +348,11 @@ export class Ledger implements ReservationStore {
 
   #apply(r: AuditRecord): void {
     this.#records.push(deepFreeze(r));
+    this.#latest = Math.max(this.#latest, Date.parse(r.timestamps.recordedAt));
+    const before = this.#entries.get(r.auditId);
     const facts = Object.fromEntries(Object.keys(allowlisted(r).facts).map((k) => [k, Reflect.get(r, k)])) as unknown as Facts;
     const status: EntryStatus = r.event === 'readback' ? 'unknown' : r.event === 'recovered' ? 'decided' : r.event;
-    const entry: Entry = deepFreeze({ auditId: r.auditId, status, key: r.key, outcome: r.outcome, facts, decision: r.decision, predecessor: r.predecessor, retryCount: r.retryCount, startedAt: r.timestamps.startedAt, unknownAt: r.event === 'unknown' ? r.timestamps.recordedAt : this.#entries.get(r.auditId)?.unknownAt ?? null, resultDigest: r.resultDigest });
+    const entry: Entry = deepFreeze({ auditId: r.auditId, status, key: r.key, outcome: r.outcome, facts, decision: r.decision, predecessor: r.predecessor, retryCount: r.retryCount, startedAt: r.timestamps.startedAt, unknownAt: r.event === 'unknown' ? r.timestamps.recordedAt : before?.unknownAt ?? null, unknownDigest: r.event === 'unknown' ? r.digest : before?.unknownDigest ?? null, resultDigest: r.resultDigest });
     this.#entries.set(r.auditId, entry);
     if (r.key !== null) this.#keys.set(r.key, r.auditId);
     for (const used of [r.nonceDigest, r.planRefDigest]) if (used !== null) this.#used.add(used);
@@ -302,7 +363,7 @@ export class Ledger implements ReservationStore {
   /** After a restart, a reserved write was never sent, and a started one may have been. */
   async #recover(tornBytes: number): Promise<void> {
     if (tornBytes > 0) {
-      const { facts, redacted } = this.#facts({ actor: 'broker:ledger', operation: 'audit.ledger/recover', policyRevision: 'none' });
+      const { facts, redacted } = this.#facts({ ...HOUSEKEEPING, operation: 'audit.ledger/recover' });
       await this.#append({ auditId: this.#newId(), event: 'recovered', predecessor: null, key: null, decision: null, reason: 'TORN_TAIL', outcome: null, facts, retryCount: 0, startedAt: null, finishedAt: null, redacted });
     }
     for (const id of [...this.#open]) {

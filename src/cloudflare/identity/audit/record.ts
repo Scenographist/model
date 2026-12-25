@@ -23,6 +23,7 @@ export const LEDGER_REASONS = {
   JOURNAL_LOCKED: 'another process holds the journal',
   RECONCILE_FIRST: 'an earlier write has an unknown result, so its target must be read first',
   TARGET_BUSY: 'another write to this target is still running',
+  TARGET_QUIET: 'an earlier write to this target got no answer and may still land, so nothing else is sent to it yet',
   DUPLICATE_REQUEST: 'this request was already made',
   IDEMPOTENCY_CONFLICT: 'this request id was used for a different action',
   ILLEGAL_TRANSITION: 'the record is not in a state that allows this',
@@ -35,6 +36,7 @@ export const LEDGER_REASONS = {
   PROVIDER_REFUSED: 'the provider refused the write',
   READ_FAILED: 'the read failed',
   TORN_TAIL: 'an unfinished line at the end of the journal was dropped',
+  RETIRED: 'records past their retention were dropped, up to the place that the digest names',
   OTHER: 'a reason outside the known set was dropped',
 } as const;
 export type LedgerReason = keyof typeof LEDGER_REASONS;

@@ -8,7 +8,7 @@ import { Refusal } from '../../../core/refusal.ts';
 import { type Plan, PLAN } from '../../architecture/catalog/index.ts';
 import { type ActionRequest, type DispatchContext, type PolicyEngine, PolicyRefusal } from '../policy/index.ts';
 import { exactFields, instant, type ProfileAuthority, type SignedDocument, type TrustedSession, type TrustStore } from '../profile/index.ts';
-import { type Entry, type Ledger, operationKey, undone, writeDigest } from './ledger.ts';
+import { type Entry, HOUSEKEEPING, type Ledger, operationKey, undone, writeDigest } from './ledger.ts';
 import { type AuditRecord, LEDGER_REASONS, type LedgerReason, type Outcome } from './record.ts';
 
 export interface EffectResult<T> {
@@ -46,9 +46,9 @@ export interface AuditedPolicyOptions {
   readonly operators?: TrustStore;
 }
 
-export const RESOLUTION_SCHEMA = 'sceno.cloudflare.audit-resolution/v1';
+export const RESOLUTION_SCHEMA = 'sceno.cloudflare.audit-resolution/v2';
 /** A person's statement about one unknown write, signed with an operator key. */
-export interface Resolution { readonly schema: typeof RESOLUTION_SCHEMA; readonly auditId: string; readonly project: string; readonly environment: string; readonly outcome: Outcome; readonly evidenceRef: string; readonly decidedAt: string }
+export interface Resolution { readonly schema: typeof RESOLUTION_SCHEMA; readonly auditId: string; /** Digest of the record that says that the answer was lost. Whoever names it has seen it. */ readonly unknownDigest: string; readonly project: string; readonly environment: string; readonly outcome: Outcome; readonly evidenceRef: string; readonly decidedAt: string }
 
 export const EXPORT_SCHEMA = 'sceno.cloudflare.audit-export/v1';
 export interface AuditExport {
@@ -118,7 +118,11 @@ export class AuditedPolicy {
     const { decision } = context;
     // The engine consumed the approval just before, in the line that made this entry.
     const { auditId } = ledger.byApproval(decision.outcome === 'approved' ? decision.approvalRef : '')!;
-    await ledger.start(auditId);
+    try { await ledger.start(auditId); } catch (e) {
+      if (!(e instanceof Refusal) || ledger.halted) throw e;
+      await ledger.abandon(auditId, e.code);
+      return { status: 'denied', auditId, duplicateOf: null, code: e.code, value: null };
+    }
     const result = (status: RunResult<T>['status'], code: string | null, value: T | null = null): RunResult<T> => ({ status, auditId, duplicateOf: null, code, value });
     try {
       const done = await effect(context);
@@ -149,13 +153,17 @@ export class AuditedPolicy {
   }
 
   async #readback(session: TrustedSession, e: Entry, ref: string | null): Promise<Outcome | null> {
-    const { authority, engine, ledger, clock } = this.#o;
+    const { authority, engine, ledger } = this.#o;
+    // Before the read, which can last: what it saw may be as old as its start.
+    const age = ledger.sinceLoss(e.auditId);
     let observedDigest: string | null = null;
     try { observedDigest = await engine.stateOf(session, ref ?? authority.resolve(session, { kind: e.facts.targetKind as never, alias: e.facts.targetAlias! }).ref); } catch (x) { if (!(x instanceof Refusal)) throw x; }
     // The old state proves nothing while the write may still arrive or reads may be stale.
     // The time runs from the lost answer: the adapter may have sent long after the intent was written.
-    const settled = clock.now() - Date.parse(e.unknownAt!) >= (this.#o.settleMs ?? DEFAULT_SETTLE_MS);
-    const outcome: Outcome | null = observedDigest === e.facts.afterDigest ? 'applied' : observedDigest === e.facts.beforeDigest && settled ? 'not-applied' : null;
+    const settled = age >= (this.#o.settleMs ?? DEFAULT_SETTLE_MS);
+    const { beforeDigest, afterDigest } = e.facts;
+    // A plan that expects no visible change gives a readback nothing to tell apart.
+    const outcome: Outcome | null = beforeDigest === afterDigest ? null : observedDigest === afterDigest ? 'applied' : observedDigest === beforeDigest && settled ? 'not-applied' : null;
     try { await ledger.reconcile(e.auditId, { outcome, observedDigest, actor: session.subject }); } catch (x) {
       if (!(x instanceof Refusal)) throw x;
       // Another readback may have settled it meanwhile. If the line could not be written, it stays unknown.
@@ -167,16 +175,29 @@ export class AuditedPolicy {
 
   /** Settles an unknown write that no readback can settle, on the signed word of a person. */
   async resolve(document: SignedDocument): Promise<void> {
-    const { operators, ledger, clock } = this.#o;
+    const about: { actor: string; auditId: string | null } = { actor: HOUSEKEEPING.actor, auditId: null };
+    try { await this.#settle(document, about); } catch (e) {
+      if (!(e instanceof Refusal) || this.#o.ledger.halted) throw e;
+      await this.#o.ledger.recordDecision({ decision: 'deny', reason: e.code, predecessor: about.auditId, facts: { ...HOUSEKEEPING, actor: about.actor, operation: 'audit.ledger/resolve' } });
+      throw e;
+    }
+  }
+
+  async #settle(document: SignedDocument, about: { actor: string; auditId: string | null }): Promise<void> {
+    const { operators, ledger, authority } = this.#o;
     const bad = (): Refusal => reason('RESOLUTION_INVALID');
     if (!operators) throw bad();
     const { body, issuer } = operators.open('operator', document);
-    const b = exactFields(body, ['schema', 'auditId', 'project', 'environment', 'outcome', 'evidenceRef', 'decidedAt']) as Resolution | null;
+    if (!/^person:[a-z0-9]+(-[a-z0-9]+)*$/.test(issuer)) throw bad();
+    about.actor = issuer;
+    if (authority.isRevoked(issuer)) throw bad();
+    const b = exactFields(body, ['schema', 'auditId', 'unknownDigest', 'project', 'environment', 'outcome', 'evidenceRef', 'decidedAt']) as Resolution | null;
     const e = typeof b?.auditId === 'string' ? ledger.entry(b.auditId) : null;
+    about.auditId = e?.auditId ?? null;
     if (!b || !e || b.schema !== RESOLUTION_SCHEMA || b.project !== ledger.project || b.environment !== ledger.environment || (b.outcome !== 'applied' && b.outcome !== 'not-applied')) throw bad();
-    if (typeof b.evidenceRef !== 'string' || !/^ref_[A-Za-z0-9_-]{16,64}$/.test(b.evidenceRef) || !/^person:[a-z0-9]+(-[a-z0-9]+)*$/.test(issuer)) throw bad();
-    const decidedAt = typeof b.decidedAt === 'string' ? instant(b.decidedAt) : Number.NaN;
-    if (e.unknownAt === null || !(decidedAt >= Date.parse(e.unknownAt) && decidedAt <= clock.now())) throw bad();
+    if (typeof b.evidenceRef !== 'string' || !/^ref_[A-Za-z0-9_-]{16,64}$/.test(b.evidenceRef)) throw bad();
+    // The digest shows that the statement came after the loss. Times would depend on two clocks.
+    if (e.unknownDigest === null || b.unknownDigest !== e.unknownDigest || typeof b.decidedAt !== 'string' || !Number.isFinite(instant(b.decidedAt))) throw bad();
     await ledger.reconcile(b.auditId, { outcome: b.outcome, observedDigest: null, actor: issuer, receiptRef: b.evidenceRef });
   }
 
@@ -210,6 +231,9 @@ export class AuditedPolicy {
       // The same request got ahead of this one while both were being decided.
       const first = known && (e.code === 'DUPLICATE_REQUEST' || e.code === 'APPROVAL_USED') ? ledger.find(known.key) : null;
       if (first && !undone(first)) return await this.#repeat(facts, first);
+      // Or it has already finished, and its own effect is the change that this one ran into.
+      const done = known && e.code === 'STATE_CHANGED' ? ledger.find(known.key) : null;
+      if (done && !undone(done) && done.facts.inputDigest === known!.inputDigest) return await this.#repeat(facts, done);
       return denied(await ledger.recordDecision({ decision: e.code === 'APPROVAL_REQUIRED' ? 'needsGrant' : 'deny', reason: e.code, facts }));
     } catch (x) {
       if (!(x instanceof Refusal)) throw x;
