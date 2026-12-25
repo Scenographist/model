@@ -42,7 +42,7 @@ export function buildHandoff(contract: SceneContract, graph: ExperienceGraph, sc
   const rows = objects.map((o): InventoryRow => {
     const g = shape(o), m = up(o, 'assigned');
     if (m !== null && view.one('material', m)!.properties['color'] === undefined) find('material-undefined', [o.nativeKey, m], `the scene does not define the material ${m}`);
-    return { id: o.nativeKey, name: o.label, kind: g.kind, parent: up(o, 'child-of'), mountedOn: up(o, 'mounted-on'), positionM: g.position, sizeM: g.size, rotationDeg: g.rotation, material: m, fidelity: `${g.representation}, ${String(o.properties['provenance'])}` };
+    return { id: o.nativeKey, name: o.label, kind: g.kind, parent: up(o, 'child-of'), mountedOn: up(o, 'mounted-on'), positionM: g.position, sizeM: g.size, rotationDeg: g.rotation, material: m, visible: o.properties['visible'] !== false, fidelity: `${g.representation}, ${String(o.properties['provenance'])}` };
   });
   const byId = new Map(rows.map((r) => [r.id, r])), bounds = of('scene')[0]!.properties['bounds'] as Size;
   const placed = new Map<string, Obb>(), boxes = rows.map((r) => {
@@ -68,7 +68,7 @@ export function buildHandoff(contract: SceneContract, graph: ExperienceGraph, sc
     }
   });
   // From the graph: a wall that the reader may not see is still a wall.
-  const hosted = new Set(graph.edges.filter((e) => e.kind === 'child-of').map((e) => key(e.from)));
+  const linked = (kind: string) => new Set(graph.edges.filter((e) => e.kind === kind).map((e) => key(e.from))), hosted = linked('child-of'), hanging = linked('mounted-on');
   for (const r of rows) if (r.kind === 'opening') {
     const host = r.parent === null ? undefined : placed.get(r.parent), own = placed.get(r.id)!;
     if (!hosted.has(r.id)) find('opening-without-host', [r.id], 'no wall is named for this opening');
@@ -116,11 +116,14 @@ export function buildHandoff(contract: SceneContract, graph: ExperienceGraph, sc
     return { row, order: c.properties['order'] as number };
   }).sort((a, b) => (a.row.seconds ?? Infinity) - (b.row.seconds ?? Infinity) || a.order - b.order || byText(a.row.id, b.row.id)).map((x) => x.row);
   timed.sort((a, b) => a.at - b.at || a.order - b.order || byText(a.id, b.id));
-  const busy = new Map<string, { id: string; until: number }>();
-  for (const c of timed) for (const track of c.tracks) {
+  const busy = new Map<string, { id: string; at: number; until: number }>();
+  // The product fires nothing at the end or after it.
+  for (const c of timed) if (c.at >= end) find('cue-past-end', [c.id], `starts at ${seconds(c.at)} s; the score ends at ${seconds(end)} s, so it never fires`);
+  for (const c of timed) if (c.at < end) for (const track of c.tracks) {
     const until = c.at + lasts(c.id, track), before = busy.get(track);
-    if (before && before.until > c.at) find('cue-takes-over', [before.id, c.id], `${c.id} takes ${track} over at ${seconds(c.at)} s, before ${before.id} is done at ${seconds(before.until)} s`);
-    busy.set(track, { id: c.id, until });
+    if (before && before.at === c.at) find('cues-at-once', [before.id, c.id], `both move ${track} from ${seconds(c.at)} s`);
+    else if (before && before.until > c.at) find('cue-takes-over', [before.id, c.id], `${c.id} takes ${track} over at ${seconds(c.at)} s, before ${before.id} is done at ${seconds(before.until)} s`);
+    busy.set(track, { id: c.id, at: c.at, until });
   }
   // Only the last cue on a track can still be moving it at the end: every earlier one has been taken over.
   for (const [track, c] of busy) if (c.until > end) find('cue-past-end', [c.id], `${track} still changes at ${seconds(c.until)} s; the score ends at ${seconds(end)} s`);
@@ -153,7 +156,7 @@ export function buildHandoff(contract: SceneContract, graph: ExperienceGraph, sc
   // ---- what stays open
   const ids = (test: (r: InventoryRow) => boolean) => rows.filter(test).map((r) => r.id), equipment = of('equipment'), inFile = ids((r) => r.fidelity.startsWith('asset'));
   const humanChecks: HumanCheck[] = [
-    { role: 'structural or rigging engineer', question: 'Can the structure and every hanging point carry the load? Weights are not stored.', ids: ids((r) => r.mountedOn !== null || r.kind === 'lighting_position') },
+    { role: 'structural or rigging engineer', question: 'Can the structure and every hanging point carry the load? Weights are not stored.', ids: ids((r) => hanging.has(r.id) || r.kind === 'lighting_position') },
     { role: 'electrician', question: `Are supplies, circuits and protection right? ${equipment.filter((e) => e.properties['ratedWatts'] === null).length} of ${equipment.length} listed devices have no rated power.`, ids: equipment.map((e) => e.nativeKey) },
     { role: 'fire and access officer', question: 'Are escape routes, widths, access and occupancy acceptable under the rules of this place? No code was applied.', ids: ids((r) => r.kind === 'opening') },
     { role: 'lighting designer', question: 'Are levels, spill and glare acceptable? Light output is not stored.', ids: lighting.map((l) => l.id) },
@@ -164,13 +167,13 @@ export function buildHandoff(contract: SceneContract, graph: ExperienceGraph, sc
     { role: 'receiving application user', question: 'Does each file open correctly in the exact version that will be used?', ids: interoperability.filter((i) => i.application !== 'PASS').map((i) => i.format) },
   ].map((h) => ({ ...h, state: 'open' as const }));
   const count = (...codes: Finding['code'][]) => findings.filter((f) => codes.includes(f.code)).length;
-  const checks: Check[] = [
+  const checks: Check[] = ([
     { name: 'boxes that share space', method: 'separating axes on oriented boxes', covered: pairs, findings: count('overlap'), limits: 'boxes, not meshes; a parent with its child, a mount with what hangs on it, parts of one thing, volumes and openings are left out' },
     { name: 'inside the stated bounds and above the floor', method: 'corners of each box', covered: rows.length, findings: count('outside-bounds', 'below-floor'), limits: 'bounds as centred on the origin' },
     { name: 'authored requirements', method: "the product's assessAuthoringRules", covered: rules.length, findings: count('rule-broken', 'rule-unknown'), limits: 'two kinds of rule; no building code' },
     { name: 'lights that use one address', method: 'stored channels compared, or the start address where none are stored', covered: lighting.length, findings: count('patch-collision'), limits: 'for a light without stored channels, only its start address is compared' },
-    { name: 'cues that cut into each other or pass the end', method: 'start and last point of each timed change', covered: timed.length, findings: count('cue-takes-over', 'cue-past-end'), limits: 'cues that wait for a person have no time' },
-  ];
+    { name: 'cues that cut into each other or pass the end', method: 'start and last point of each timed change', covered: timed.length, findings: count('cue-takes-over', 'cues-at-once', 'cue-past-end'), limits: 'cues that wait for a person have no time' },
+  ] as const).map((c) => ({ ...c, state: c.covered ? 'run' : 'nothing-to-check' }));
   findings.sort((a, b) => byText(a.code, b.code) || byText(a.ids.join(), b.ids.join()) || byText(a.detail, b.detail));
   const kinds = [...new Set(rows.map((r) => r.kind))].sort(byText);
   const body = {

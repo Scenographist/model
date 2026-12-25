@@ -7,9 +7,11 @@ const at = (v: Vec) => `${v.x}, ${v.y}, ${v.z}`, many = (v: readonly string[]) =
 
 export function handoffText(d: Dossier): string {
   const s = d.source;
-  return `# Handoff for review: ${safe(d.purpose)}
+  return `# Handoff for review
 
 **This is not an approval.** ${d.findings.length} findings and ${d.humanChecks.length} questions for qualified people are open.
+
+Purpose, as stated by the person who asked for this: ${safe(d.purpose)}
 
 Scene ${safe(s.sceneId)}, revision ${s.revision}, ${s.takeId === null ? 'live' : `take ${safe(s.takeId)}`}. Scene digest \`${s.sceneDigest}\`. Dossier digest \`${d.digest}\`. Product \`${s.productCommit}\`.
 
@@ -29,7 +31,7 @@ ${d.assumptions.map((a) => `- ${safe(a)}`).join('\n')}
 
 ## Inventory
 
-${table(['Id', 'Name', 'Kind', 'Parent', 'Mounted on', 'Position', 'Width × depth × height', 'Turn', 'Material', 'Basis'], d.inventory.rows.map((r) => [r.id, r.name, r.kind, r.parent, r.mountedOn, at(r.positionM), `${r.sizeM.width} × ${r.sizeM.depth} × ${r.sizeM.height}`, at(r.rotationDeg), r.material, r.fidelity]))}
+${table(['Id', 'Name', 'Kind', 'Parent', 'Mounted on', 'Position', 'Width × depth × height', 'Turn', 'Material', 'Shown', 'Basis'], d.inventory.rows.map((r) => [r.id, r.name, r.kind, r.parent, r.mountedOn, at(r.positionM), `${r.sizeM.width} × ${r.sizeM.depth} × ${r.sizeM.height}`, at(r.rotationDeg), r.material, r.visible ? 'yes' : 'no', r.fidelity]))}
 
 ## Files
 
@@ -47,8 +49,8 @@ ${table(['Id', 'Name', 'Trigger', 'Second', 'Changes'], d.cues.map((c) => [c.id,
 
 ${table(['Format', 'Does not carry', 'May change', 'Pinned applications', 'Application run', 'Why', 'Losses', 'Not read'], d.interoperability.map((i) => [i.format, many(i.notCarried), many(i.mayChange), many(i.receivers), i.application, i.why, many(i.losses), many(i.unread)]))}
 
-## Checks run
+## Checks
 
-${table(['Check', 'Method', 'Covered', 'Findings', 'Limits'], d.checks.map((c) => [c.name, c.method, c.covered, c.findings, c.limits]))}
+${table(['Check', 'State', 'Method', 'Covered', 'Findings', 'Limits'], d.checks.map((c) => [c.name, c.state, c.method, c.covered, c.findings, c.limits]))}
 `;
 }

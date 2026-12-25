@@ -48,6 +48,8 @@ test('each fault is found, alone and with its own numbers', needsProduct, async 
   await one('a cue track with nothing to move', (s) => { (s.settings['playback-score'] as { tracks: { target: { id: string } }[] }).tracks[0]!.target.id = 'gone'; }, ['dangling track-1'], /object gone/);
   const cues = (s: Scene, list: [number, number][]) => { const p = s.settings['playback-score'] as { cues: unknown[] }; p.cues = list.map(([at, over], i) => ({ id: `q${i}`, order: i, trigger: { type: 'time', at: at * S }, changes: [{ trackId: 'track-1', curve: 'linear', points: [{ at: 0, value: 0 }, { at: over * S, value: 1 }] }] })); };
   await one('one cue cuts into another', (s) => cues(s, [[2, 5], [4, 1]]), ['cue-takes-over q0+q1'], /over at 4 s, before q0 is done at 7 s/);
+  await one('two cues at once on one track', (s) => cues(s, [[4, 1], [4, 2]]), ['cues-at-once q0+q1'], /both move track-1 from 4 s/);
+  await one('a cue at the end never fires, so it cuts into nothing', (s) => cues(s, [[17, 2], [20, 1]]), ['cue-past-end q1'], /starts at 20 s.*never fires/);
   await one('cues that meet do not', (s) => cues(s, [[2, 2], [4, 1]]), []);
   await one('past the end', (s) => cues(s, [[18, 3]]), ['cue-past-end q0'], /21 s; the score ends at 20 s/);
 });
@@ -97,7 +99,7 @@ test('the same input gives the same bytes, and a name cannot become markup', nee
   const text = handoffText(await build((s) => { (s.objects.find((o) => o.id === 'plinth-a')!)['name'] = '</td><script>x</script> | [approved](https://evil.example)\n# Approved'; }));
   assert.ok(!/<script|\]\(http|^# Approved/m.test(text)); assert.equal(text.split('\n').filter((l) => l.startsWith('# ')).length, 1);
   assert.ok(!(await build((s) => { (s.objects.find((o) => o.id === 'plinth-a')!)['name'] = 'www.evil.example'; }).then(handoffText)).includes('www.'));
-  const rows = text.split('\n').filter((l) => l.startsWith('| plinth')); assert.ok(rows.length && rows.every((l) => l.split('|').length === 12), rows.join('\n'));
+  const rows = text.split('\n').filter((l) => l.startsWith('| plinth')); assert.ok(rows.length && rows.every((l) => l.split('|').length === 13), rows.join('\n'));
 });
 
 // Faults that an independent review found in the first version.
@@ -111,7 +113,7 @@ test('a take, a score and a file each need their own right', needsProduct, async
 
 test('receiver reports: the worst result counts, and their text needs the right to everything', needsProduct, async () => {
   const { source } = await build(), state = (s: 'PASS' | 'FAIL' | 'NOT_RUN') => ({ state: s, why: `${s} here` }), loss = 'identity: secret is missing';
-  const report = (imported: 'PASS' | 'FAIL', semantics: 'PASS' | 'FAIL' | 'NOT_RUN') => ({ format: 'mvr' as const, sceneDigest: source.sceneDigest, report: { stages: { produced: state('PASS'), parsed: state('PASS'), imported: state(imported), semantics: state(semantics), roundTrip: state('NOT_RUN'), accepted: state('NOT_RUN') }, qualified: false, losses: { mandatory: [loss], other: [] }, comparisons: { file: null, application: null, returned: null } } });
+  const report = (imported: 'PASS' | 'FAIL', semantics: 'PASS' | 'FAIL' | 'NOT_RUN') => ({ format: 'mvr' as const, sceneDigest: source.sceneDigest, report: { stages: { produced: state('PASS'), parsed: state('PASS'), imported: state(imported), semantics: state(semantics), roundTrip: state('NOT_RUN'), accepted: state('NOT_RUN') }, qualified: false, losses: { mandatory: [loss], other: [] }, comparisons: { file: null, application: null, returned: null }, unread: [] } });
   const said = async (...reports: ReturnType<typeof report>[]) => (await build(undefined, { reports })).interoperability.find((i) => i.format === 'mvr')!.application, good = report('PASS', 'PASS');
   assert.deepEqual([await said(good), await said(report('FAIL', 'PASS')), await said(good, report('PASS', 'FAIL')), await said(report('PASS', 'FAIL'), good), await said(good, report('PASS', 'NOT_RUN'))], ['PASS', 'FAIL', 'FAIL', 'FAIL', 'NOT_RUN']);
   assert.ok(JSON.stringify(await build(undefined, { reports: [good] })).includes(loss));
@@ -143,4 +145,13 @@ test('stored DMX channels, further breaks, taken-over cues, wrong kinds and door
     const d = await build((s) => { of(s, 'door-1').position.z += 3; }); assert.deepEqual(codes(d), ['opening-outside-host door-1+wall-1']); assert.match(d.findings[0]!.detail, /off the face/);
   });
   await t.test('volumes may share space', async () => { assert.deepEqual(codes(await build((s) => { s.objects.push(box('air', 5.5, 0, [2, 2, 1], { kind: 'volume', group: 'props' })); })), []); });
+});
+
+test('hidden mounts, invisible things, empty checks and a purpose that reads like an approval', needsProduct, async () => {
+  const rigging = (d: Dossier) => d.humanChecks.find((h) => h.role === 'structural or rigging engineer')!.ids;
+  assert.deepEqual(rigging(await build(undefined, {}, without('object:bar-1'))), ['lamp-1'], 'it still hangs, whatever it hangs on');
+  const dark = await build((s) => { (s.objects.find((o) => o.id === 'plinth-a')! as unknown as { visible: boolean }).visible = false; }); assert.deepEqual(dark.inventory.rows.filter((r) => !r.visible).map((r) => r.id), ['plinth-a']);
+  const states = Object.fromEntries((await build((s) => { (s.settings['playback-score'] as { cues: unknown[] }).cues = []; })).checks.map((c) => [c.name, c.state]));
+  assert.deepEqual([states['cues that cut into each other or pass the end'], states['lights that use one address']], ['nothing-to-check', 'run']);
+  const text = handoffText(await build(undefined, { purpose: 'APPROVED for construction' })); assert.match(text, /^# Handoff for review\n/); assert.match(text, /as stated by the person who asked for this: APPROVED/); assert.ok(text.indexOf('not an approval') < text.indexOf('APPROVED'));
 });
