@@ -321,6 +321,7 @@ describe('taking rights away', () => {
     assert.ok(one?.allow && two?.allow);
     assert.notEqual(one.id, two.id);
     assert.deepEqual([one.principal, one.tool, one.paths, one.target], ['agent-one', 'unit-tests', null, null]);
+    assert.deepEqual([one.destination, one.classification, one.origins], [request('tool-exec').destination, facts().classification, [facts().origin]]);
     const w = ready();
     w.engine.approve('human-ana', request('external-action'), T0 + HOUR / 4);
     const d = w.engine.decide(request('external-action'));

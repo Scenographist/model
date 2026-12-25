@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { readFileSync, statSync } from "node:fs";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 import { buildInventory, checkInventory, compareInventories, explainFreshness, openProduct, Refusal, serializeInventory, summarize, type Drift, type Inventory, type SourceClaim } from "../../src/product/index.ts";
 import { lock, needsProduct, product, productRepo, SyntheticRepo } from "./support.ts";
 
@@ -23,6 +26,12 @@ const FILES = {
   "script/tool.ts": 'import { scale } from "../shared/core";\nexport const tool = scale;\n',
   "wrangler.toml": '[[r2_buckets]]\nbinding = "BUCKET"\nbucket_name = "one"\n',
   "attached_assets/logo.png": "not opened",
+  ".env": "TOKEN=CANARY-SECRET-1\n",
+  "worker/.dev.vars": "TOKEN=CANARY-SECRET-2\n",
+  "deployment/signing.pem": "CANARY-SECRET-3\n",
+  "wrangler.production.example.toml": "[vars]\nMODE = \"x\"\n",
+  "client/src/app.tsx": "export const App = 1;\n",
+  "docs/guide.md": "CANARY-SECRET-4\n",
 };
 
 let repo: SyntheticRepo;
@@ -61,6 +70,25 @@ test("synthetic repository", needsProduct, async (t) => {
     assert.deepEqual(file("script/tool.ts").dependencies, ["shared/core.ts"]);
     assert.equal(file("attached_assets/logo.png").content, "metadata-only");
     assert.deepEqual(first.evidence, { source: "static-git-objects", runtime: "not-observed", deployed: "not-observed" });
+  });
+  await t.test("files that can hold secrets are listed and never read into the inventory", () => {
+    for (const path of [".env", "worker/.dev.vars", "deployment/signing.pem", "docs/guide.md"]) {
+      const f = first.files.find((x) => x.path === path)!;
+      assert.deepEqual([f.content, f.interfaces, f.routes, f.dependencies], ["metadata-only", [], [], []], path);
+    }
+    assert.ok(!Buffer.from(serializeInventory(first)).toString().includes("CANARY-SECRET"));
+  });
+  await t.test("says what each path is for, and never that it runs", () => {
+    const of = (p: string) => { const f = first.files.find((x) => x.path === p)!; return [f.subsystem, f.role, f.runtimeClass]; };
+    assert.deepEqual(of("worker/api.ts"), ["worker", "source", "cloudflare-worker"]);
+    assert.deepEqual(of("worker/test/core.test.ts"), ["worker", "test", "test-only"]);
+    assert.deepEqual(of("shared/core.ts"), ["shared", "source", "worker-and-browser-library"]);
+    assert.deepEqual(of("client/src/app.tsx"), ["client", "source", "browser"]);
+    assert.deepEqual(of("migrations/0001_init.sql"), ["migrations", "migration", "d1-migration"]);
+    assert.deepEqual(of("gpu/sam3d/run.py"), ["gpu", "source", "gpu-host"]);
+    assert.deepEqual(of("wrangler.toml"), ["root", "deployment-config", "declared-config"]);
+    assert.deepEqual(of("wrangler.production.example.toml"), ["root", "deployment-config", "example-config"]);
+    assert.deepEqual(of("attached_assets/logo.png"), ["attached_assets", "asset", "asset"]);
   });
   await t.test("two builds are byte-identical, with and without a tampered working tree", async () => {
     repo.write({ "shared/core.ts": "tampered" });
@@ -151,6 +179,16 @@ test("the locked product revision", needsProduct, async (t) => {
   await t.test("traces an edit from the editor to a receiver at exact lines", () => {
     assert.equal(inventory.trace.length, 10);
     for (const step of inventory.trace) assert.equal(product().text(step.path).split(/\r?\n/)[step.line - 1]!.trim(), step.quote);
+  });
+  await t.test("a comparison proposes a lock and never writes it", async () => {
+    const path = new URL("../../contracts/product-lock.json", import.meta.url);
+    const [text, { mtimeMs }] = [readFileSync(path), statSync(path)];
+    const r = spawnSync(process.execPath, [fileURLToPath(new URL("../../bin/sceno-model.mjs", import.meta.url)), "product", "drift", "--to", lock.commit], { encoding: "utf8", env: process.env, maxBuffer: 1 << 26 });
+    assert.equal(r.status, 0, r.stdout.slice(0, 500) + r.stderr);
+    const out = JSON.parse(r.stdout);
+    assert.deepEqual(out.data.proposedLock, lock);
+    assert.match(out.warnings.join(), /the lock was not changed/);
+    assert.deepEqual([readFileSync(path), statSync(path).mtimeMs], [text, mtimeMs]);
   });
   await t.test("lists the SceneGraph binding as declared, not live", () => {
     const scene = inventory.bindings.filter((b) => b.name === "SCENE_GRAPH");
