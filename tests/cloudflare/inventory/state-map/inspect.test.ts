@@ -380,6 +380,10 @@ test('publicAccess: both ways to a public bucket, without the addresses', async 
     target: s.ref('assets'), developmentUrl: 'on', domainsKnown: true,
     domains: [{ enabled: 'yes', zoneState: 'assigned', zoneRef: s.ref('site') }, { enabled: 'yes', zoneState: 'not-assigned' }, { enabled: 'no', zoneState: 'assigned', zoneRef: s.ref('site') }, { enabled: 'unknown', zoneState: 'unknown' }],
   }]);
+  // The docs say that a domain's zone is in the bucket's own account. One that is assigned under another account contradicts that.
+  const second = { ...READ_BUCKETS, accounts: [...READ_BUCKETS.accounts, { alias: 'second', accountId: hex(0xacc2), grants: [] }], zones: [{ ...READ_BUCKETS.zones[0]!, account: 'second' }] };
+  const apart = await setup({ 'state.read-bucket-domains/default': { domains: [domain(1, { enabled: true, zoneId: ZONE })] } }, {}, second).ask('publicAccess', 'assets');
+  assert.deepEqual((apart.data as unknown as PublicData).domains, [{ enabled: 'yes', zoneState: 'not-assigned' }]);
   const twice = await setup({ 'state.read-bucket-domains/default': { domains: [domain(1, { enabled: true }), domain(1, { enabled: false })] } }, {}, READ_BUCKETS).ask('publicAccess', 'assets');
   assert.deepEqual([(twice.data as unknown as PublicData).domainsKnown, twice.warnings], [false, ['conflicting-item']], 'two answers for one domain are no answer');
 });

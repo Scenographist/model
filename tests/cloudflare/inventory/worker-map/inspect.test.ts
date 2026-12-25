@@ -445,6 +445,9 @@ test('exposure: an address that the configuration switches off, and one that it 
   assert.deepEqual(r.data, { target: s.ref('api'), workersDev: { live: 'on', declared: 'off', state: 'drifted' }, previewUrls: { live: 'on', declared: 'not-stated', state: 'undeclared' } });
   assert.deepEqual([r.status, r.warnings, s.calls()], ['ok', [], ['worker.read-subdomain/default']]);
   assert.ok(!JSON.stringify([r, s.w.audit]).includes(CANARY));
+  // The configuration of another Worker says nothing about this one.
+  const other = (await setup({}, { worker: { ...WORKER, name: 'somebody-else' } }).ask('exposure')).data as unknown as ExposureData;
+  assert.deepEqual(other.workersDev, { live: 'off', declared: 'not-stated', state: 'undeclared' });
   const fine = (await setup().ask('exposure')).data as unknown as ExposureData;
   assert.deepEqual([fine.workersDev['state'], fine.previewUrls['live']], ['matched', 'off']);
   const alone = (await setup({}, { worker: null }).ask('exposure')).data as unknown as ExposureData;

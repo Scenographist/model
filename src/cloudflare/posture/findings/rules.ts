@@ -399,6 +399,6 @@ export const RULES: readonly Rule[] = Object.freeze([
   {
     id: 'storage-exposure', version: 1, title: 'A bucket is public only where that was approved', impact: 'Anybody who knows or guesses the name of an object can read it.',
     step: 'Ask the owner whether the bucket is meant to be public. If not, a person switches off the address in the dashboard. If so, have the baseline reviewed.', plan: () => null, verify: 'Run state.inspect with the view publicAccess again, capture, assess with the same baseline, and compare.',
-    source: 'state.inspect/publicAccess', limits: ['No object was requested, and what the bucket holds was not looked at.', 'A Worker can give out objects of a closed bucket. That is not checked.', 'Access or firewall rules on a custom domain are not read here.'], judge: storageExposure,
+    source: 'state.inspect/publicAccess', limits: ['No object was requested, and what the bucket holds was not looked at.', 'A Worker can give out objects of a closed bucket. That is not checked.', 'Access or firewall rules on a custom domain are not read here.', 'A custom domain can be enabled while its certificate is still pending, and then it does not answer yet.'], judge: storageExposure,
   },
 ] satisfies readonly Rule[]);

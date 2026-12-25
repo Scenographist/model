@@ -62,6 +62,9 @@ A bucket can be public in two independent ways, and `publicAccess` shows both:
 - `domains`: for each custom domain whether it is enabled, and whether its zone is assigned
   here. `domainsKnown` is false if the list may be incomplete. An empty list then proves nothing.
 
+A domain can be enabled while its certificate is pending. The view does not show that, so
+`yes` means switched on, and not reachable.
+
 If one of the two cannot be read, the answer is `partial` and shows the other. The domains
 themselves are not shown. The API description names no permission for these two calls. The
 [page about R2 tokens](https://developers.cloudflare.com/r2/api/tokens/) says that Workers R2

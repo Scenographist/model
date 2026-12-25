@@ -272,7 +272,8 @@
      "The address was not called.",
      "No object was requested, and what the bucket holds was not looked at.",
      "A Worker can give out objects of a closed bucket. That is not checked.",
-     "Access or firewall rules on a custom domain are not read here."
+     "Access or firewall rules on a custom domain are not read here.",
+     "A custom domain can be enabled while its certificate is still pending, and then it does not answer yet."
     ]
    },
    "minItems": 1,

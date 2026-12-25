@@ -85,7 +85,14 @@ The view `exposure` compares two switches of the provider with the file:
 
 If the file has a route, Wrangler switches `workers.dev` off by default, so that counts as
 declared. Without a route Wrangler's default is on. Nobody decided that, so the view says
-`not-stated`. An Access policy can protect such an address, and this view does not look for one.
+`not-stated`. The next deployment then switches the address on again, also after somebody
+switched it off in the dashboard.
+
+Cloudflare's API description lists this call among its legacy ones, in a note for its SDKs. It
+does not mark the call as deprecated. The newer `GET A/workers/workers/{worker_id}` has the same
+two switches, but takes an id that no other view needs yet.
+
+An Access policy can protect such an address, and this view does not look for one.
 
 ## Release pair
 
