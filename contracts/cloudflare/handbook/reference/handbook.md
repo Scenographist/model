@@ -4,7 +4,7 @@ Generated from every fragment in this checkout. Do not edit it: change the fragm
 
 Everything here runs on made-up data. No operation can reach a real account, and permission names are candidates that nobody has confirmed with the provider.
 
-There are 160 operations. Each has a section on one of the pages in `operations/`. The files ending in `.json` next to them hold the full fields and schemas, and `manifest.v1.json` lists all files. Catalogue `18baf07485f45d88792daca5f9c07b4ed7b2e7c880d2f5ffc1e3f68050d3ff03`.
+There are 157 operations. Each has a section on one of the pages in `operations/`. The files ending in `.json` next to them hold the full fields and schemas, and `manifest.v1.json` lists all files. Catalogue `1c42da97729f9bcf6c9144f3394643e3f7c8c5de4855b7cb0835b2fe3a7f382a`.
 
 How to read it:
 
@@ -32,7 +32,7 @@ How to read it:
 
 | Tool | Status | Purpose | Issue |
 | --- | --- | --- | --- |
-| `identity.inspect` | offline | Show the project profile, the health of its credentials and what they may do. | [75](https://github.com/Scenographist/model/issues/75) |
+| `identity.inspect` | planned, not available | Show the project profile, the health of its credentials and what they may do. | [75](https://github.com/Scenographist/model/issues/75) |
 | `inventory.list` | offline | List what this project may see. | [85](https://github.com/Scenographist/model/issues/85) |
 | `inventory.get` | offline | Show one resource and its relations. | [85](https://github.com/Scenographist/model/issues/85) |
 | `inventory.search` | offline | Find resources by exact fields. | [85](https://github.com/Scenographist/model/issues/85) |
@@ -142,9 +142,6 @@ Other operations use these. A caller cannot: `capability.read-container`, `capab
 | [`edge.configure/worker-secret`](operations/edge.md#edgeconfigureworker-secret) | offline | `write` | `H` `H` `H` | `human` |
 | [`edge.configure/worker-settings`](operations/edge.md#edgeconfigureworker-settings) | offline | `write` | `H` `H` `H` | `human` |
 | [`health.inspect/default`](operations/health.md#healthinspectdefault) | offline | `none` | `R` `R` `R` | `none` |
-| [`identity.inspect/permissions`](operations/identity.md#identityinspectpermissions) | offline | `none` | `S` `S` `S` | `sensitive-grant` |
-| [`identity.inspect/profile`](operations/identity.md#identityinspectprofile) | offline | `none` | `R` `R` `R` | `none` |
-| [`identity.inspect/tokenHealth`](operations/identity.md#identityinspecttokenhealth) | offline | `none` | `S` `S` `S` | `sensitive-grant` |
 | [`inventory.get/default`](operations/inventory.md#inventorygetdefault) | offline | `read` | `R` `R` `R` | `none` |
 | [`inventory.list/account`](operations/inventory.md#inventorylistaccount) | offline | `read` | `R` `R` `R` | `none` |
 | [`inventory.list/d1`](operations/inventory.md#inventorylistd1) | offline | `read` | `R` `R` `R` | `none` |
