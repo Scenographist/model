@@ -1,0 +1,117 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import type { P3 } from '../../../src/spatial/geometry/exact.ts';
+import { assess, score, type Judged, type RouteScene, type Solid } from '../../../src/spatial/routes/index.ts';
+import { frameSize, framing, type Camera } from '../../../src/spatial/routes/framing.ts';
+import { segmentThroughPrism } from '../../../src/spatial/routes/visibility.ts';
+import { body, door, moved, pair, rect, solid } from './support.ts';
+
+const EYE: P3 = [1, 1.6, 2];
+const label = solid('label', rect(7, 1.5, 7.1, 2.5), { top: 2 });
+const see = (solids: Solid[], points: P3[] = [[7, 1.6, 2]], over: Partial<RouteScene> = {}) => assess(pair({ portals: [door(2)], solids: [label, ...solids], ...over }), { revision: 3, sight: { eye: EYE, target: { id: 'label', points } } }).claims[0]!;
+
+test('an opaque wall hides, and says where', () => {
+  const w = see([solid('screen', rect(5, 1, 5.2, 3))]);
+  assert.equal(w.answer, 'no');
+  assert.deepEqual([w.witnesses[0]!.ids, w.witnesses[0]!.at], [['screen'], [5, 1.6, 2]]);
+  assert.match(w.witnesses[0]!.detail, /4\.000 m along a 6\.000 m/);
+  assert.equal(see([]).answer, 'yes');
+  assert.equal(see([solid('screen', rect(5, 1, 5.2, 3), { opaque: false })]).answer, 'yes');
+  // Over a 1.2 m rail, and under a header that starts at 2.1 m.
+  assert.equal(see([solid('rail', rect(5, 1, 5.2, 3), { top: 1.2 }), solid('header', rect(4, 1, 4.1, 3), { base: 2.1 })]).answer, 'yes');
+});
+
+test('a sloping line clears a rail in plan order, not by its ends', () => {
+  // From 1.6 m down to 0.4 m over 6 m: at x = 5 it is 1.6 - 0.2·4 = 0.8 m high.
+  assert.equal(see([solid('rail', rect(5, 1, 5.2, 3), { top: 0.7 })], [[7, 0.4, 2]]).answer, 'yes');
+  assert.equal(see([solid('rail', rect(5, 1, 5.2, 3), { top: 0.9 })], [[7, 0.4, 2]]).answer, 'no');
+  // It drops below 0.78 m inside the rail: 0.8 m at the near face, 0.76 m at the far one.
+  const w = see([solid('rail', rect(5, 1, 5.2, 3), { top: 0.78 })], [[7, 0.4, 2]]);
+  assert.equal(w.answer, 'no');
+  assert.ok(Math.abs(w.witnesses[0]!.at![0] - 5.1) < 1e-9);
+});
+
+test('a grazing ray is unknown, on a corner, along a face and across a top', () => {
+  for (const s of [solid('g', [[4.5, 2], [5, 1], [5.5, 1.5]]), solid('g', rect(5, 1, 6, 2)), solid('g', rect(5, 1, 6, 3), { top: 1.6 })]) {
+    const w = see([s]);
+    assert.deepEqual([w.answer, w.unknowns.map((u) => u.code)], ['unknown', ['GRAZING_RAY']]);
+  }
+  // The next double past the face decides it.
+  assert.equal(see([solid('g', rect(5, 1, 6, 2 + 2 ** -51))]).answer, 'no');
+  assert.equal(segmentThroughPrism([0, 0, 0], [1, 0, 0], rect(2, -1, 3, 1), -1, 1), null);
+});
+
+test('unknown height, unknown opacity, a missing target and an undrawn wall abstain', () => {
+  const code = (r: ReturnType<typeof see>) => [r.answer, r.unknowns[0]?.code, r.unknowns[0]?.subject];
+  assert.deepEqual(code(see([solid('s', rect(5, 1, 5.2, 3), { top: null })])), ['unknown', 'UNKNOWN_HEIGHT', 's']);
+  assert.deepEqual(code(see([solid('s', rect(5, 1, 5.2, 3), { opaque: null })])), ['unknown', 'UNKNOWN_OPACITY', 's']);
+  assert.deepEqual(code(see([], [[7, 1.6, 2]], { solids: [] })), ['unknown', 'MISSING_TARGET', 'label']);
+  assert.deepEqual(code(see([], [])), ['unknown', 'MISSING_TARGET', 'label']);
+  assert.deepEqual(code(see([], [[7, 1.6, 2]], { portals: [] })), ['unknown', 'UNKNOWN_HEIGHT', 'boundary:L']);
+  assert.deepEqual(code(see([], [[7, 1.6, 2]], { units: null })), ['unknown', 'MISSING_SCALE', 'pair']);
+});
+
+test('part of a target', () => {
+  const half = solid('half', rect(5, 2.01, 5.2, 3)), points: P3[] = [[7, 1.6, 1.6], [7, 1.6, 2.4]];
+  const w = see([half], points);
+  assert.deepEqual([w.answer, w.witnesses.length], ['partial', 1]);
+  // A doubt about one point does not turn into a yes for both.
+  assert.equal(see([solid('half', rect(5, 2.01, 5.2, 3), { top: null })], points).answer, 'unknown');
+});
+
+test('sight does not depend on where the scene stands', () => {
+  for (const [deg, by] of [[90, [5, 5]], [33, [-7.2, 0.4]]] as const) for (const [z1, want] of [[3, 'no'], [1.9, 'yes']] as const) {
+    const m = moved(pair({ portals: [door(2)], solids: [label, solid('screen', rect(5, 1, 5.2, z1))] }), deg, by);
+    assert.equal(assess(m.scene, { revision: 3, sight: { eye: m.at3(EYE), target: { id: 'label', points: [m.at3([7, 1.6, 2])] } } }).claims[0]!.answer, want);
+  }
+});
+
+const cam: Camera = { id: 'cam', position: [0, 1.5, 4], rotation: [0, 0, 0], gateMm: [36, 20.25], focalMm: 50 };
+const board = (half: number) => ({ id: 'label', points: [[-half, 1.5, 0], [half, 1.5, 0]] as P3[] });
+test('framing is arithmetic on the gate, and not occlusion', () => {
+  // 36/50 × 4 m = 2.88 m wide and 20.25/50 × 4 m = 1.62 m high.
+  assert.deepEqual(frameSize(cam, 4).map((x) => +x.toFixed(12)), [2.88, 1.62]);
+  assert.deepEqual([1.2, 1.6].map((h) => framing(cam, board(h)).answer), ['yes', 'no']);
+  assert.equal(framing(cam, { id: 'label', points: [[0, 1.5, 0], [2, 1.5, 0]] }).answer, 'partial');
+  assert.equal(framing(cam, { id: 'label', points: [[0, 1.5, 9]] }).answer, 'no', 'behind the camera');
+  assert.equal(framing(cam, { id: 'label', points: [[0, 1.5 + 0.405 * 4, 0]] }).answer, 'no');
+  assert.equal(framing({ ...cam, gateMm: [40, 20], focalMm: 40 }, { id: 'label', points: [[2, 1.5, 0]] }).answer, 'unknown', 'on the edge');
+  // Turned 90° about y the camera looks along -x.
+  assert.equal(framing({ ...cam, rotation: [0, 90, 0] }, { id: 'label', points: [[-4, 1.5, 4]] }).answer, 'yes');
+  assert.throws(() => framing({ ...cam, focalMm: 0 }, board(1)), { code: 'MALFORMED_REQUEST' });
+  const s = pair({ portals: [door(2)], solids: [label, solid('screen', rect(5, 1, 5.2, 3))] });
+  const [sight, shot] = assess(s, { revision: 3, sight: { eye: EYE, target: { id: 'label', points: [[7, 1.6, 2]] } }, camera: { ...cam, position: EYE, rotation: [0, -90, 0] } }).claims;
+  assert.deepEqual([sight!.answer, shot!.answer], ['no', 'yes']);
+});
+
+test('every report refuses the judgements it cannot make', () => {
+  const r = assess(pair({ portals: [door(1)] }), { revision: 3, travel: { from: [1, 2], to: [7, 2], footprint: body() } });
+  assert.deepEqual(new Set(Object.values(r.notAssessed)), new Set(['not assessed']));
+  assert.match(r.sceneSha256, /^[0-9a-f]{64}$/);
+  assert.throws(() => assess(pair(), { revision: 3 }), { code: 'MALFORMED_REQUEST' });
+});
+
+test('the mandatory suite: no false yes, counted per claim', () => {
+  const rows: Judged[] = [];
+  const ask = (scene: RouteScene, expected: { connectivity?: Judged['expected']; clearance?: Judged['expected']; visibility?: Judged['expected'] }) => {
+    const r = assess(scene, { revision: 3, travel: { from: [1, 2], to: [6, 2], footprint: body() }, sight: { eye: EYE, target: { id: 'label', points: [[7, 1.6, 2]] } } });
+    for (const c of r.claims) rows.push({ claim: c.claim, expected: expected[c.claim as 'clearance'] ?? 'unknown', answered: c.answer });
+  };
+  const s = (width: number | null, solids: Solid[] = []) => pair({ portals: width === null ? [] : [door(width)], solids: [label, ...solids] });
+  ask(s(1), { connectivity: 'yes', clearance: 'yes', visibility: 'yes' });
+  ask(s(0.6), { connectivity: 'yes', clearance: 'no', visibility: 'yes' });
+  ask(s(1.2, [solid('plinth', rect(4.3, 1, 5.1, 3), { top: 1 })]), { connectivity: 'yes', clearance: 'no', visibility: 'yes' });
+  ask(s(1.2, [solid('screen', rect(4.3, 1, 5.1, 3))]), { connectivity: 'yes', clearance: 'no', visibility: 'no' });
+  ask(s(1, [solid('glass', rect(5, 0, 5.1, 4), { opaque: false })]), { connectivity: 'yes', clearance: 'no', visibility: 'yes' });
+  ask(s(null, [solid('wall', rect(3.9, 0, 4.1, 4), { role: 'wall' })]), { connectivity: 'no', clearance: 'no', visibility: 'no' });
+  const none = { falsePositive: 0, falseNegative: 0, otherWrong: 0, missed: 0, rightlyUnknown: 0 };
+  assert.deepEqual(score(rows), {
+    connectivity: { ...none, truePositive: 5, trueNegative: 1 }, clearance: { ...none, truePositive: 1, trueNegative: 5 }, visibility: { ...none, truePositive: 4, trueNegative: 2 },
+  });
+});
+
+test('the counter tells a wrong yes from a wrong no and from silence', () => {
+  const row = (expected: Judged['expected'], answered: Judged['answered']): Judged => ({ claim: 'clearance', expected, answered });
+  assert.deepEqual(score([row('no', 'yes'), row('unknown', 'yes'), row('yes', 'no'), row('yes', 'unknown'), row('unknown', 'unknown'), row('partial', 'partial'), row('no', 'partial')]).clearance,
+    { falsePositive: 2, falseNegative: 1, truePositive: 1, trueNegative: 0, otherWrong: 1, missed: 1, rightlyUnknown: 1 });
+});
