@@ -1,41 +1,15 @@
 /**
- * The part of the product's canonical Scene (shared/scene.ts at the pinned
- * SHA) that the fixtures use. Right-handed, Y up, metres, degrees. A position
- * is the centre of the object's box; the origin is the footprint centre on the
- * floor. Issue #8 owns the full adapter; this is only a structural type.
+ * Drafts of the scene contract's types (src/scene/contract/types.ts, #8), which
+ * the fixtures build and mutate before anything reads them. There is no second
+ * definition: a field added there is missing here until a fixture sets it.
  */
-export interface Vec3 { x: number; y: number; z: number }
-export interface Size { width: number; depth: number; height: number }
-export type Discipline = 'stage' | 'film' | 'game' | 'architecture' | 'interior';
-export interface SceneObject {
-  id: string;
-  parentId: string | null;
-  name: string;
-  group: 'set' | 'props' | 'people' | 'lights' | 'cameras' | 'world';
-  role: string;
-  kind: string;
-  params: Record<string, unknown>;
-  position: Vec3;
-  size: Size;
-  rotation: Vec3;
-  status: 'blockout' | 'draft' | 'final';
-  asset: string | null;
-  material: string | null;
-  notes: string | null;
-  visible: boolean;
-  locked: boolean;
-  provenance: 'exact' | 'visual only';
-}
-export interface Scene {
-  id: string;
-  projectId: string;
-  title: string;
-  discipline: Discipline;
-  bounds: Size;
-  revision: number;
-  settings: Record<string, unknown>;
-  objects: SceneObject[];
-}
+import type * as contract from '../contract/types.ts';
+
+type Draft<T> = T extends (infer U)[] | readonly (infer U)[] ? Draft<U>[] : T extends object ? { -readonly [K in keyof T]: Draft<T[K]> } : T;
+export type Vec3 = Draft<contract.Vec3>;
+export type Size = Draft<contract.Size>;
+export type SceneObject = Draft<contract.SceneObject>;
+export type Scene = Draft<contract.Scene>;
 
 export const v3 = (x: number, y: number, z: number): Vec3 => ({ x, y, z });
 export const size = (width: number, height: number, depth: number): Size => ({ width, depth, height });

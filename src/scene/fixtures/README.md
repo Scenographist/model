@@ -36,4 +36,4 @@ These answers stay frozen. A successor needs an independent reviewer. Until then
 - The expected values and the reference checker in `measure.ts` have the same author. `independentReview` is `null` in every manifest until someone else repeats the derivations.
 - The product has a rule for the stair case only. A door past its wall end, a blocked capsule and a subject out of frame are checked here, not by the product.
 - The exhibition scene is derived from the spatial plan. Its `losses` field lists what changed.
-- `scene-type.ts` is a structural copy of the fields used. Issue #8 owns the real adapter.
+- `scene-type.ts` holds writable drafts of the types in `src/scene/contract/`. The plan types there follow the product's `shared/spatial-eval/contract.ts`.

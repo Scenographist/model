@@ -1,5 +1,6 @@
 /** Shared closed-document checks for the evaluation modules. Every validator returns problems; an empty list means valid. */
 import { GIT_SHA, HEX64, sha256 } from '../../core/digest.ts';
+import { canonicalJson } from '../../core/json-schema.ts';
 import { Refusal } from '../../core/refusal.ts';
 
 export interface Problem {
@@ -20,24 +21,11 @@ export class EvaluationRefused extends Refusal {
 }
 
 /**
- * Canonical JSON: keys sorted, no whitespace. Byte-identical to the product's
- * sealed-eval.mjs form for plain JSON data. Values JSON cannot carry are
- * refused rather than dropped, so two different documents never share a digest.
- * core/json-schema.ts canonicalJson is not used here: it leaves integer-like
- * keys such as "9" and "10" in numeric order, so its digests differ from the product's.
+ * Canonical JSON, from the one implementation in core. Keys sort as text, also
+ * "9" and "10", so digests equal the product's sealed-eval.mjs for plain JSON.
  */
-export function canonical(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;
-  if (value !== null && typeof value === 'object') {
-    const o = value as Record<string, unknown>;
-    return `{${Object.keys(o).sort().map((k) => `${JSON.stringify(k)}:${canonical(o[k])}`).join(',')}}`;
-  }
-  if (typeof value === 'number' && !Number.isFinite(value)) throw new TypeError('canonical: non-finite number');
-  const s = JSON.stringify(value);
-  if (s === undefined) throw new TypeError(`canonical: ${typeof value} has no JSON form`);
-  return s;
-}
-export const digest = (value: unknown): string => sha256(canonical(value));
+export { canonicalJson as canonical };
+export const digest = (value: unknown): string => sha256(canonicalJson(value));
 
 export const SHA40 = GIT_SHA;
 export { HEX64, sha256 };
