@@ -26,11 +26,13 @@ The caller cannot give a path, a URL, an account ID, SQL, a command or a secret:
 | `ref`, `digest` | The handle comes from the digest, so a changed plan is another plan. |
 | `changeDigest` | Equal for equivalent intents at any time. |
 | `beforeDigest`, `afterDigest`, `diff` | State is normalized first: defaults filled in, sets sorted, named lists compared by name. |
+| `projectRef`, `scopeRef`, `target` | Project, account, and the resource with its environment. A plan of another project is refused (`PLAN_FOREIGN`). |
 | `owner` | The one manager, its state version and a digest of its claim |
 | `preconditions` | Checked again before dispatch: state, owner, policy, prices, dependencies, evidence |
 | `risk`, `riskReasons`, `approval` | The class, why, and how many people must agree |
 | `estimatedCost` | A recorded price, or `unknown` with a reason. Never a guess |
 | `dispatch` | `executor`, `review-only` or `none` |
+| `verification` | How the outcome is judged: `readback` of `expectedDigest`, or `acceptance-only` for a state that the provider never shows |
 | `rollbackRef`, `recovery` | What recovery would aim at. It is always a new change with its own approval. |
 
 Outside development, sending traffic to a Worker version is `release.promote/traffic`, not `worker.deploy/traffic`. The call is the same, but no development grant fits it. A rollback is class H in every environment.
@@ -44,6 +46,7 @@ A new upload that also drops a binding. The caller had to name the removal, and 
 ```text
 update worker.version: app-dev (development)
   plan      ref_plan-6a1bb76ce87ed5707c5946f8887604c45ed1e07b
+  project   ref_project-synthetic01, account ref_acct-synthetic01
   class     H (KIND_D, REMOVAL)
   approval  1 person other than the actor, once, for this exact plan
   owner     wrangler, state version 7

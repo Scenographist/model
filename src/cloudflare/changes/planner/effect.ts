@@ -93,6 +93,9 @@ class TimedOut extends Error {}
 /** Starts the code of an unclear outcome when the provider did say that it took the write. */
 const ACCEPTED = 'ACCEPTED_';
 
+/** A code from outside, or the word that stands for one that is no code. */
+const codeOf = (given: string, other: string): string => (/^[A-Z][A-Z0-9_]{0,63}$/.test(given) ? given : other);
+
 /** Settles with the promise or, when the clock passes the limit first, throws TimedOut. */
 export function within<T>(clock: Clock, ms: number, start: () => Promise<T>): Promise<T> {
   return new Promise<T>((resolve, reject) => {
@@ -142,6 +145,7 @@ async function preflight(request: EffectRequest, ports: EffectPorts): Promise<{ 
   const problems = planProblems(request.plan);
   if (problems.length) throw new Refusal('PLAN_INVALID', problems);
   const plan = request.plan as ChangePlan;
+  if (plan.projectRef !== request.projectRef) throw new Refusal('PLAN_FOREIGN', 'the plan was made for another project');
   if (plan.status === 'no-op') throw new Refusal('NO_CHANGE', 'there is nothing to do');
   if (plan.dispatch !== 'executor' || !plan.operation) throw new Refusal('REVIEW_ONLY', 'a person applies this change through the owner of the resource');
   const now = ports.clock.now();
@@ -261,8 +265,8 @@ export async function execute(given: EffectRequest, ports: EffectPorts, guard: G
       projectRef: request.projectRef, environment: plan.target.environment, actorRef: request.actorRef, operation: operation.id, idempotencyDigest: digestJson({ plan: plan.ref }),
       planRef: plan.ref, planDigest: plan.digest, targetRef: plan.target.ref, grantRef: request.grantRef,
     }));
-    if (r.status === 'grant-used' || r.status === 'busy') {
-      const code = r.status === 'busy' ? 'TARGET_BUSY' : 'GRANT_USED';
+    if (r.status === 'grant-used' || r.status === 'busy' || r.status === 'refused') {
+      const code = r.status === 'busy' ? 'TARGET_BUSY' : r.status === 'grant-used' ? 'GRANT_USED' : codeOf(r.code, 'POLICY');
       await decide('denied', code);
       return result('denied', code, r.status === 'busy' ? r.entry.ref : null);
     }
@@ -302,7 +306,7 @@ export async function execute(given: EffectRequest, ports: EffectPorts, guard: G
       if (dep.state !== 'present' || dep.targetRef !== ref || dep.kind !== kind || dep.environment !== plan.target.environment || dep.scopeRef !== plan.scopeRef) return await stop('DEPENDENCY_MISSING');
     }
     const objection = guard ? await soon(guard) : null;
-    if (objection !== null) return await stop(/^[A-Z][A-Z0-9_]{0,63}$/.test(objection) ? objection : 'GUARD');
+    if (objection !== null) return await stop(codeOf(objection, 'GUARD'));
   } catch { return stop('UNREADABLE'); }
   // Reading took time. Everything that allowed this must still hold now.
   let last: number;
