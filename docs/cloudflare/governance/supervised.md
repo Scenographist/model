@@ -10,7 +10,7 @@ queue in a development environment.
 | Step | Who | What it needs |
 |---|---|---|
 | `report` | the agent | An alert and its window. Gives an incident, a proposal and a packet |
-| publish | a person allows it at the desk | The exact packet |
+| publish | a person allows it at the desk | The exact packet. `published` asks the desk, and not the caller. An issue that still shows an earlier proposal does not count |
 | `prepare` | the agent | A published proposal. Plans the one change and says what has to be signed |
 | sign | a person | Reads the plan. The policy engine checks the signature |
 | `run` | the agent | Names the approval. The engine decides whether it counts, and the ledger records the change before it is sent |
@@ -21,12 +21,15 @@ queue in a development environment.
 
 - **Approve.** There is no such method here, and a signature under the agent's name is refused by the engine.
 - **Choose the target or the earlier state by text.** Evidence gives names. The host maps each name to a resource of the project and to a configuration that somebody keeps. A name that the host does not know is `NOT_FOUND`.
-- **Widen the repair.** Only a change of an existing resource in the environment of the incident passes, and only while the resource is in the state that the evidence showed.
+- **Widen the repair.** Only a change of an existing resource in the environment of the incident passes, only while the resource is in the state that the evidence showed, and only back to the state that the evidence saw before the fault.
+- **Send late.** Nothing leaves once the proposal has expired, however far the checks have come.
 - **Say that it worked.** The receipt for the workflow comes from the ledger. `resolved` needs three good values in a row over two minutes, all after the change was seen.
-- **Hide an open change.** While nobody knows how a repair ended, no new proposal is made (`CHANGE_OPEN`), and the ledger lets nothing else start.
+- **Hide an open change.** While a repair is on its way or nobody knows how it ended, no other step and no new proposal is made (`CHANGE_OPEN`), and the ledger lets nothing else start. Whether a change ran comes from the ledger, also when the executor gave no answer.
 
-`recordProblems(record, ledger)` compares a record with the ledger. A record that a
-model wrote, or that somebody edited, does not pass.
+The ledger keeps the digest of each record under `incident.repair/record`.
+`recordProblems(record, ledger)` compares a record with the ledger. One that a model
+wrote or somebody edited is `UNRECORDED`, also with a new digest. An older record of
+the same repair can still pass, so ask for the newest.
 
 ## Try it
 
