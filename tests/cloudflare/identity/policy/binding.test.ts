@@ -26,7 +26,7 @@ test('an approval used for another target, plan or role is no approval', async (
     'the same contents in another plan': ['needsGrant', ({ p, action }) => { const ref = 'ref_another-plan00000'; p.plans.set(ref, { ...p.plans.get(action.planRef)!, ref }); return { action: { ...action, planRef: ref } }; }],
     'a plan that does not exist': ['PLAN_INVALID', ({ action }) => ({ action: { ...action, planRef: 'ref_no-such-plan00000' } })],
     'an observer with the handles of the operator': ['TARGET_NOT_AVAILABLE', ({ p }) => ({ s: p.session('observer') })],
-    'an unregistered operation': ['OPERATION_NOT_AVAILABLE', ({ action }) => ({ action: { ...action, operation: 'test.write/no-such' } })],
+    'an unregistered operation': ['UNKNOWN_OPERATION', ({ action }) => ({ action: { ...action, operation: 'test.write/no-such' } })],
   };
   for (const [name, [want, change]] of Object.entries(cases)) {
     const r = ready(), { s = r.s, action = r.action } = change(r);
