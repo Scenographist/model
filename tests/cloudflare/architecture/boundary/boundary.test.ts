@@ -179,8 +179,11 @@ test('this repository does not cross the boundary, and every exception is used',
   assert.ok(!reachesScan.test(readFileSync(`${root}src/cloudflare/architecture/boundary/index.ts`, 'utf8')), 'the scan stays out of the interface');
 });
 
-test('no provider package and no runtime dependency is installed', () => {
-  assert.deepEqual([scanManifest(json('package.json')), scanManifest(json('package-lock.json'))], [[], []]);
+// What the product's own modules import. Another one needs a look here first.
+const RUNTIME = ['polygon-clipping', 'typescript', 'zod'].map((n) => `${n}: runtime dependency`);
+
+test('no provider package and no unknown runtime dependency is installed', () => {
+  assert.deepEqual([scanManifest(json('package.json')), scanManifest(json('package-lock.json'))], [RUNTIME, []]);
   assert.deepEqual(scanManifest({ devDependencies: { wrangler: '4.171.1' }, dependencies: { zod: '1' }, packages: { '': {}, 'node_modules/a/node_modules/cloudflare': {} } }), ['cloudflare: provider package', 'wrangler: provider package', 'zod: runtime dependency']);
   assert.deepEqual(scanManifest({ devDependencies: { sdk: 'npm:cloudflare@5.2.0' }, bundleDependencies: ['wrangler'], packages: { 'node_modules/x': { name: '@cloudflare/y' } } }), ['@cloudflare/y: provider package', 'cloudflare: provider package', 'wrangler: provider package']);
   const hidden = (m: object) => scanManifest(m);
