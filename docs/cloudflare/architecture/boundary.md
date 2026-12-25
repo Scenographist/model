@@ -109,6 +109,9 @@ In the rest of the repository, tests included, and in the manifest, its scripts 
 the lockfile, it refuses provider packages, also under another name or from another place. So the offline model cannot import a provider client:
 none is installed, and nothing it can reach has network code.
 
+It also refuses runtime dependencies, except the three that
+[decision 0002](../../decisions/0002-runtime-dependencies.md) names, each at one version.
+
 An exception needs an entry with a reason in `exceptions.v1.json`. If its file
 exists and no longer needs it, the tests fail. The two for the catalogue wait for
 #73.
