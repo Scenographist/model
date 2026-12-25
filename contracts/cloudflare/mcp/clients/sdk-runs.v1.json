@@ -1,0 +1,100 @@
+{
+  "v": 1,
+  "day": "2026-12-24",
+  "node": "22.24.0",
+  "scriptSha256": "2e1f821eef9e090cd24623166de0eb3aa7cf18e9131c322aac48887205cbe5f2",
+  "serverCommit": "0bea126869f70aadc48ddbf0a6aad0b3b02df11e",
+  "schemaCommit": "fb2bcf7ed6be7c262d60b4323690b08d08b8c1ad",
+  "packages": [
+    {
+      "client": "mcp-typescript-sdk-1",
+      "name": "@modelcontextprotocol/sdk",
+      "version": "1.32.3",
+      "integrity": "sha512-S6tReHTa9RR8WYYnofFPnLG4nqKWAQV6Oso4565HRMaPf0UwwMnfjM1SM+7wwVWhnleXTxuf0C1C6CAqUjE90w=="
+    },
+    {
+      "client": "mcp-typescript-sdk-2",
+      "name": "@modelcontextprotocol/client",
+      "version": "2.6.0",
+      "integrity": "sha512-I7lOxh0EitQQ8NkzuA7uQ5iF2adnJerxi0TVoLm5ARl7SnlrzpxeO6oH5QjedITWgndGT/j1gJJeUDLbqPOY3A=="
+    }
+  ],
+  "runs": [
+    {
+      "client": "mcp-typescript-sdk-1",
+      "mode": "default",
+      "protocol": "2025-11-25",
+      "tools": [
+        "change_plan",
+        "inventory_list",
+        "logs_summary",
+        "worker_inspect"
+      ],
+      "read": "ok",
+      "secondPage": 2,
+      "denied": "denied",
+      "invalid": "INVALID",
+      "unavailable": "unavailable",
+      "hidden": "rpc -32602",
+      "answersChecked": 7,
+      "schemaErrors": 0
+    },
+    {
+      "client": "mcp-typescript-sdk-2",
+      "mode": "default",
+      "protocol": "2025-11-25",
+      "tools": [
+        "change_plan",
+        "inventory_list",
+        "logs_summary",
+        "worker_inspect"
+      ],
+      "read": "ok",
+      "secondPage": 2,
+      "denied": "denied",
+      "invalid": "INVALID",
+      "unavailable": "unavailable",
+      "hidden": "rpc -32602",
+      "answersChecked": 7,
+      "schemaErrors": 0
+    },
+    {
+      "client": "mcp-typescript-sdk-2",
+      "mode": "auto",
+      "protocol": "2026-07-28",
+      "tools": [
+        "change_plan",
+        "inventory_list",
+        "logs_summary",
+        "worker_inspect"
+      ],
+      "read": "ok",
+      "secondPage": 2,
+      "denied": "denied",
+      "invalid": "INVALID",
+      "unavailable": "unavailable",
+      "hidden": "rpc -32602",
+      "answersChecked": 6,
+      "schemaErrors": 0
+    },
+    {
+      "client": "mcp-typescript-sdk-2",
+      "mode": "pinned",
+      "protocol": "2026-07-28",
+      "tools": [
+        "change_plan",
+        "inventory_list",
+        "logs_summary",
+        "worker_inspect"
+      ],
+      "read": "ok",
+      "secondPage": 2,
+      "denied": "denied",
+      "invalid": "INVALID",
+      "unavailable": "unavailable",
+      "hidden": "rpc -32602",
+      "answersChecked": 6,
+      "schemaErrors": 0
+    }
+  ]
+}

@@ -1,0 +1,55 @@
+{
+ "schema": "sceno.model.cf-integration-receipt/v1",
+ "evidence": "simulated",
+ "run": 2,
+ "tree": "a31d093b6c83b0395b6b495a81c572f6d8f3381e",
+ "conflicts": [],
+ "heads": {
+  "cf/catalog": "c614891860728e6220e164c45d702498b6b46678",
+  "cf/boundary": "d78074087463f33acace561f22f991678ad535bc",
+  "cf/simulator": "47738379bf501869e4275477a8098fd6c493a413",
+  "cf/profile": "59758e4af55ec1bc8557f9c3ce7b5830567eb78a",
+  "cf/policy": "3fa2d87fa6287677fcd44a7ebaf72466b57eb7fd",
+  "cf/transport": "23cf4c2946d501b68c234c1a35b2856aa6e38176",
+  "cf/audit": "4c46f28b628f928ddb9d38550a73c62aeef204df",
+  "cf/graph": "d9eff5e6854f195c5f384074be21d5d7d2ea3c16",
+  "cf/worker-map": "f6b6cdcf0e4d5bd53f238497ac131ed55d261ec1",
+  "cf/state-map": "7b4c399258120fe07671a63f6bcc9a78a3f32857",
+  "cf/optional-services": "968239a14d9b6c3804cafd2984be7538283d4e99",
+  "cf/analytics": "39496a3d7174666c1fa7d9cbfc776945692b9e92",
+  "cf/planner": "51a0aa15f33794bc6b1c026e4d645da63772d952",
+  "claude/eager-dijkstra-d74moj-cf-server": "ee74b774baaed10f573cdf5d6014ccdede25fc62",
+  "claude/eager-dijkstra-d74moj-cf-jobs": "601db714cc05a8fd71f41546293b20e7ebb1dafb",
+  "claude/eager-dijkstra-d74moj-cf-clients": "3e2ff7f6bd652864d2ebc67a2257e0254d6c2fd9",
+  "claude/eager-dijkstra-d74moj-cf-usage": "6e8d247a83676450921578c9f27a2c7d5f474969",
+  "claude/eager-dijkstra-d74moj-cf-incident-evidence": "94de2ec9d842b9fafc031e156dca0eb5c6aa2a7f",
+  "cf/reference": "30010c0486cfcfc0a48fd9c4e1859372899c7aed",
+  "cf/runbooks": "52314bf0448634ad192e9b87b1942e441a31955d"
+ },
+ "check": "pass",
+ "tests": {
+  "total": 803,
+  "passed": 798,
+  "failed": 3,
+  "skipped": 2
+ },
+ "causes": [
+  {
+   "owner": "#89",
+   "what": "planner/apply.test.ts:60 expected risk floor H where the catalogue says D",
+   "state": "fixed at 0d02cd1"
+  },
+  {
+   "owner": "#102",
+   "what": "two tests: new tools had no expectations yet",
+   "state": "fixed"
+  }
+ ],
+ "conformance": {
+  "tested": 1120,
+  "failed": 183,
+  "blocked": 12,
+  "notApplicable": 945,
+  "digest": "04cb38f2f44c2b83c0cebc383c85e116bb8dcc0a2b01b12ed2b225071df28326"
+ }
+}

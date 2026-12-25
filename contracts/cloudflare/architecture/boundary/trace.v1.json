@@ -1,0 +1,16 @@
+{
+  "schema": "sceno.model.cloudflare.boundary-trace/v1",
+  "note": "Synthetic. A read that is granted, and a write that is refused because there is no provider.",
+  "calls": [
+    {
+      "envelope": { "tool": "worker.inspect", "input": { "v": 1, "requestId": "00000000-0000-4000-8000-000000000001", "target": "ref_example-worker000000", "view": "settings" } },
+      "result": { "v": 1, "requestId": "00000000-0000-4000-8000-000000000001", "evidenceRefs": [], "observedAt": "2026-01-01T00:00:00.000Z", "warnings": ["simulated"], "auditId": "ref_fake-audit-00000001", "status": "ok", "data": { "nameAlias": "stage-api" } },
+      "trace": { "auditId": "ref_fake-audit-00000001", "at": "2026-01-01T00:00:00.000Z", "subject": "agent-1", "project": "scenographist", "operation": "worker.inspect", "decision": "allowed", "reason": "granted" }
+    },
+    {
+      "envelope": { "tool": "worker.deploy", "input": { "v": 1, "requestId": "00000000-0000-4000-8000-000000000002", "target": "ref_example-worker000000", "planRef": "ref_example-plan00000000" } },
+      "result": { "v": 1, "requestId": "00000000-0000-4000-8000-000000000002", "evidenceRefs": [], "observedAt": "2026-01-01T00:00:00.000Z", "warnings": [], "auditId": "ref_fake-audit-00000002", "status": "denied", "error": { "code": "DENIED", "retryable": false } },
+      "trace": { "auditId": "ref_fake-audit-00000002", "at": "2026-01-01T00:00:00.000Z", "subject": "agent-1", "project": "scenographist", "operation": "worker.deploy", "decision": "denied", "reason": "write-without-provider" }
+    }
+  ]
+}

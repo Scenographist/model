@@ -1,0 +1,42 @@
+[
+  {
+    "operation": "usage.inspect/anomaly",
+    "digest": "f4e0aae9360214c21207afc720a8b6e339bcf3d3108745a631c352ad2bcfd537",
+    "risk": {
+      "development": "S",
+      "preview": "S",
+      "production": "S"
+    },
+    "reviewedIn": "https://github.com/Scenographist/model/pull/139"
+  },
+  {
+    "operation": "usage.inspect/estimate",
+    "digest": "81d3f58c6f81a5e614140006cd11a85080dbba9e7508207675e27e71fb50658b",
+    "risk": {
+      "development": "S",
+      "preview": "S",
+      "production": "S"
+    },
+    "reviewedIn": "https://github.com/Scenographist/model/pull/139"
+  },
+  {
+    "operation": "usage.inspect/history",
+    "digest": "292d9b1d75409fa10c6f2d1760858a521b7037fd3237c908dd5940103409b615",
+    "risk": {
+      "development": "S",
+      "preview": "S",
+      "production": "S"
+    },
+    "reviewedIn": "https://github.com/Scenographist/model/pull/139"
+  },
+  {
+    "operation": "usage.inspect/usage",
+    "digest": "d1a8c8a8e7cf8e827f7daf7406597d814cd8f91efa35076fa01abb38f0531fe6",
+    "risk": {
+      "development": "S",
+      "preview": "S",
+      "production": "S"
+    },
+    "reviewedIn": "https://github.com/Scenographist/model/pull/139"
+  }
+]

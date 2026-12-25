@@ -1,0 +1,47 @@
+{
+  "schema": "sceno.cloudflare.approval/v1",
+  "request": {
+    "schema": "sceno.cloudflare.approval-request/v1",
+    "sessionRef": "cfs_b2f8732ddc3f40fcb13e5c62692cba85",
+    "subject": "agent:synthetic-builder",
+    "role": "operator",
+    "project": "alpha-stage",
+    "environment": "production",
+    "operation": "test.write/dns",
+    "operationDigest": "e677b69140fc26e58b03f0b3f2bedf9ef9c0f5f5d0f52f3b4f89cf3313f2de1b",
+    "target": {
+      "ref": "ref_fa909ad144bb99b2a8b77319ccc4d4f7",
+      "kind": "dns-record",
+      "alias": "www"
+    },
+    "risk": "H",
+    "plan": {
+      "ref": "ref_aaad091a8c25c33c464af6dcf707ea2a",
+      "digest": "adfe6e6e388877a5b96f8d1f6dfd105c8c07dcc6ed36aae4c913ab04b6abda7a",
+      "action": "deploy",
+      "beforeDigest": "b5f40f2b3eb57a85618871d3b5808a6f4c135fbd84c595e041048e830df72aad",
+      "afterDigest": "242528ba6a476e17b38fbe7e01745b2cc6d6bf07b0cd1aeef079c0135f1dae1f",
+      "artifactDigest": "bb0c8aeeec45dd33b40d5e4971719ef45abfa42b17c3ee85e0b308cc024258fd",
+      "preconditions": [
+        "state-unchanged"
+      ],
+      "rollbackRef": "ref_synthetic-rollback00",
+      "expiry": "2026-01-01T00:30:00.000Z",
+      "costCap": {
+        "currency": "USD",
+        "amount": "0"
+      }
+    },
+    "recoveryEvidenceRef": null,
+    "policyRevision": "policy-1",
+    "profileVersion": 1,
+    "epoch": "cfe_558f9e5fabbb7b3124113bca0617b94a",
+    "nonce": "34c154388c7282374e84ce5d0aaa6f71",
+    "approvalsNeeded": 1,
+    "issuedAt": "2026-01-01T00:00:00.000Z",
+    "expiresAt": "2026-01-01T00:15:00.000Z"
+  },
+  "approver": "person:owner",
+  "decision": "approve",
+  "decidedAt": "2026-01-01T00:00:00.000Z"
+}

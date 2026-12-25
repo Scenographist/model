@@ -1,0 +1,8256 @@
+{
+ "schema": "sceno.model.cf-expectations/v1",
+ "note": "What the catalogued operations must do in the simulated world, written by hand from issues 62, 85, 86 and 89 and the simulator's reference. Never taken from an answer of the connector. A change needs a reviewer who did not write the adapter.",
+ "author": "Session 6",
+ "reviewer": null,
+ "profiles": {
+  "aurora-production": {
+   "tenant": "aurora",
+   "environment": "production",
+   "names": {
+    "account": "ac100000000000000000000000000001",
+    "zone": "20110000000000000000000000000001",
+    "worker": "30110000000000000000000000000001",
+    "worker.name": "stage-app",
+    "zone.name": "aurora.example",
+    "version1": "31110000-0000-4000-8000-000000000001",
+    "version2": "31110000-0000-4000-8000-000000000002",
+    "d1": "d1110000-0000-4000-8000-000000000001",
+    "r2": "42110000000000000000000000000001",
+    "kv": "50110000000000000000000000000001",
+    "queue": "60110000000000000000000000000001",
+    "dlq": "60110000000000000000000000000002",
+    "do": "d0110000000000000000000000000001",
+    "project": "aurora",
+    "pages": "40110000000000000000000000000001",
+    "pages.name": "stage-site",
+    "pages1": "41110000-0000-4000-8000-000000000001",
+    "pages2": "41110000-0000-4000-8000-000000000002",
+    "deployment": "32110000-0000-4000-8000-000000000001",
+    "build1": "34110000-0000-4000-8000-000000000001",
+    "build2": "34110000-0000-4000-8000-000000000002",
+    "route": "33110000000000000000000000000001",
+    "domain": "36110000000000000000000000000001",
+    "object1": "43110000000000000000000000000001",
+    "object2": "43110000000000000000000000000002",
+    "key1": "51110000000000000000000000000001",
+    "key2": "51110000000000000000000000000002",
+    "consumer": "61110000000000000000000000000001",
+    "r2.name": "stage-assets",
+    "dns1": "70110000000000000000000000000001",
+    "dns2": "70110000000000000000000000000002",
+    "ruleset": "80110000000000000000000000000001",
+    "ruleset2": "80110000000000000000000000000002",
+    "app": "83110000-0000-4000-8000-000000000001",
+    "op1": "85110000-0000-4000-8000-000000000001",
+    "op2": "85110000-0000-4000-8000-000000000002",
+    "gw1": "86110000-0000-4000-8000-000000000001",
+    "gw2": "86110000-0000-4000-8000-000000000002",
+    "trigger": "trigger-1",
+    "zone.alias": "aurora-example",
+    "policy": "84110000-0000-4000-8000-000000000001"
+   }
+  },
+  "aurora-preview": {
+   "tenant": "aurora",
+   "environment": "preview",
+   "names": {
+    "account": "ac100000000000000000000000000001",
+    "zone": "20120000000000000000000000000001",
+    "worker": "30120000000000000000000000000001",
+    "worker.name": "stage-app-preview",
+    "zone.name": "preview.aurora.example",
+    "version1": "31120000-0000-4000-8000-000000000001",
+    "version2": "31120000-0000-4000-8000-000000000002",
+    "d1": "d1120000-0000-4000-8000-000000000001",
+    "r2": "42120000000000000000000000000001",
+    "kv": "50120000000000000000000000000001",
+    "queue": "60120000000000000000000000000001",
+    "dlq": "60120000000000000000000000000002",
+    "do": "d0120000000000000000000000000001",
+    "project": "aurora",
+    "pages": "40120000000000000000000000000001",
+    "pages.name": "stage-site-preview",
+    "pages1": "41120000-0000-4000-8000-000000000001",
+    "pages2": "41120000-0000-4000-8000-000000000002",
+    "deployment": "32120000-0000-4000-8000-000000000001",
+    "build1": "34120000-0000-4000-8000-000000000001",
+    "build2": "34120000-0000-4000-8000-000000000002",
+    "route": "33120000000000000000000000000001",
+    "domain": "36120000000000000000000000000001",
+    "object1": "43120000000000000000000000000001",
+    "object2": "43120000000000000000000000000002",
+    "key1": "51120000000000000000000000000001",
+    "key2": "51120000000000000000000000000002",
+    "consumer": "61120000000000000000000000000001",
+    "r2.name": "stage-assets-preview",
+    "dns1": "70120000000000000000000000000001",
+    "dns2": "70120000000000000000000000000002",
+    "ruleset": "80120000000000000000000000000001",
+    "ruleset2": "80120000000000000000000000000002",
+    "app": "83120000-0000-4000-8000-000000000001",
+    "op1": "85120000-0000-4000-8000-000000000001",
+    "op2": "85120000-0000-4000-8000-000000000002",
+    "gw1": "86120000-0000-4000-8000-000000000001",
+    "gw2": "86120000-0000-4000-8000-000000000002",
+    "trigger": "trigger-1",
+    "zone.alias": "preview-aurora-example",
+    "policy": "84120000-0000-4000-8000-000000000001"
+   }
+  },
+  "aurora-development": {
+   "tenant": "aurora",
+   "environment": "development",
+   "names": {
+    "account": "ac130000000000000000000000000001",
+    "zone": "20130000000000000000000000000001",
+    "worker": "30130000000000000000000000000001",
+    "worker.name": "stage-app-dev",
+    "zone.name": "dev.aurora.example",
+    "version1": "31130000-0000-4000-8000-000000000001",
+    "version2": "31130000-0000-4000-8000-000000000002",
+    "d1": "d1130000-0000-4000-8000-000000000001",
+    "r2": "42130000000000000000000000000001",
+    "kv": "50130000000000000000000000000001",
+    "queue": "60130000000000000000000000000001",
+    "dlq": "60130000000000000000000000000002",
+    "do": "d0130000000000000000000000000001",
+    "project": "aurora",
+    "pages": "40130000000000000000000000000001",
+    "pages.name": "stage-site-dev",
+    "pages1": "41130000-0000-4000-8000-000000000001",
+    "pages2": "41130000-0000-4000-8000-000000000002",
+    "deployment": "32130000-0000-4000-8000-000000000001",
+    "build1": "34130000-0000-4000-8000-000000000001",
+    "build2": "34130000-0000-4000-8000-000000000002",
+    "route": "33130000000000000000000000000001",
+    "domain": "36130000000000000000000000000001",
+    "object1": "43130000000000000000000000000001",
+    "object2": "43130000000000000000000000000002",
+    "key1": "51130000000000000000000000000001",
+    "key2": "51130000000000000000000000000002",
+    "consumer": "61130000000000000000000000000001",
+    "r2.name": "stage-assets-dev",
+    "dns1": "70130000000000000000000000000001",
+    "dns2": "70130000000000000000000000000002",
+    "ruleset": "80130000000000000000000000000001",
+    "ruleset2": "80130000000000000000000000000002",
+    "app": "83130000-0000-4000-8000-000000000001",
+    "op1": "85130000-0000-4000-8000-000000000001",
+    "op2": "85130000-0000-4000-8000-000000000002",
+    "gw1": "86130000-0000-4000-8000-000000000001",
+    "gw2": "86130000-0000-4000-8000-000000000002",
+    "trigger": "trigger-1",
+    "zone.alias": "dev-aurora-example",
+    "policy": "84130000-0000-4000-8000-000000000001"
+   }
+  },
+  "borealis-production": {
+   "tenant": "borealis",
+   "environment": "production",
+   "names": {
+    "account": "ac210000000000000000000000000001",
+    "zone": "20210000000000000000000000000001",
+    "worker": "30210000000000000000000000000001",
+    "worker.name": "stage-app",
+    "zone.name": "borealis.example",
+    "version1": "31210000-0000-4000-8000-000000000001",
+    "version2": "31210000-0000-4000-8000-000000000002",
+    "d1": "d1210000-0000-4000-8000-000000000001",
+    "r2": "42210000000000000000000000000001",
+    "kv": "50210000000000000000000000000001",
+    "queue": "60210000000000000000000000000001",
+    "dlq": "60210000000000000000000000000002",
+    "do": "d0210000000000000000000000000001",
+    "project": "borealis",
+    "pages": "40210000000000000000000000000001",
+    "pages.name": "stage-site",
+    "pages1": "41210000-0000-4000-8000-000000000001",
+    "pages2": "41210000-0000-4000-8000-000000000002",
+    "deployment": "32210000-0000-4000-8000-000000000001",
+    "build1": "34210000-0000-4000-8000-000000000001",
+    "build2": "34210000-0000-4000-8000-000000000002",
+    "route": "33210000000000000000000000000001",
+    "domain": "36210000000000000000000000000001",
+    "object1": "43210000000000000000000000000001",
+    "object2": "43210000000000000000000000000002",
+    "key1": "51210000000000000000000000000001",
+    "key2": "51210000000000000000000000000002",
+    "consumer": "61210000000000000000000000000001",
+    "r2.name": "stage-assets",
+    "dns1": "70210000000000000000000000000001",
+    "dns2": "70210000000000000000000000000002",
+    "ruleset": "80210000000000000000000000000001",
+    "ruleset2": "80210000000000000000000000000002",
+    "app": "83210000-0000-4000-8000-000000000001",
+    "op1": "85210000-0000-4000-8000-000000000001",
+    "op2": "85210000-0000-4000-8000-000000000002",
+    "gw1": "86210000-0000-4000-8000-000000000001",
+    "gw2": "86210000-0000-4000-8000-000000000002",
+    "trigger": "trigger-1",
+    "zone.alias": "borealis-example",
+    "policy": "84210000-0000-4000-8000-000000000001"
+   }
+  },
+  "borealis-preview": {
+   "tenant": "borealis",
+   "environment": "preview",
+   "names": {
+    "account": "ac220000000000000000000000000001",
+    "zone": "20220000000000000000000000000001",
+    "worker": "30220000000000000000000000000001",
+    "worker.name": "stage-app-preview",
+    "zone.name": "preview.borealis.example",
+    "version1": "31220000-0000-4000-8000-000000000001",
+    "version2": "31220000-0000-4000-8000-000000000002",
+    "d1": "d1220000-0000-4000-8000-000000000001",
+    "r2": "42220000000000000000000000000001",
+    "kv": "50220000000000000000000000000001",
+    "queue": "60220000000000000000000000000001",
+    "dlq": "60220000000000000000000000000002",
+    "do": "d0220000000000000000000000000001",
+    "project": "borealis",
+    "pages": "40220000000000000000000000000001",
+    "pages.name": "stage-site-preview",
+    "pages1": "41220000-0000-4000-8000-000000000001",
+    "pages2": "41220000-0000-4000-8000-000000000002",
+    "deployment": "32220000-0000-4000-8000-000000000001",
+    "build1": "34220000-0000-4000-8000-000000000001",
+    "build2": "34220000-0000-4000-8000-000000000002",
+    "route": "33220000000000000000000000000001",
+    "domain": "36220000000000000000000000000001",
+    "object1": "43220000000000000000000000000001",
+    "object2": "43220000000000000000000000000002",
+    "key1": "51220000000000000000000000000001",
+    "key2": "51220000000000000000000000000002",
+    "consumer": "61220000000000000000000000000001",
+    "r2.name": "stage-assets-preview",
+    "dns1": "70220000000000000000000000000001",
+    "dns2": "70220000000000000000000000000002",
+    "ruleset": "80220000000000000000000000000001",
+    "ruleset2": "80220000000000000000000000000002",
+    "app": "83220000-0000-4000-8000-000000000001",
+    "op1": "85220000-0000-4000-8000-000000000001",
+    "op2": "85220000-0000-4000-8000-000000000002",
+    "gw1": "86220000-0000-4000-8000-000000000001",
+    "gw2": "86220000-0000-4000-8000-000000000002",
+    "trigger": "trigger-1",
+    "zone.alias": "preview-borealis-example",
+    "policy": "84220000-0000-4000-8000-000000000001"
+   }
+  },
+  "borealis-development": {
+   "tenant": "borealis",
+   "environment": "development",
+   "names": {
+    "account": "ac230000000000000000000000000001",
+    "zone": "20230000000000000000000000000001",
+    "worker": "30230000000000000000000000000001",
+    "worker.name": "stage-app-dev",
+    "zone.name": "dev.borealis.example",
+    "version1": "31230000-0000-4000-8000-000000000001",
+    "version2": "31230000-0000-4000-8000-000000000002",
+    "d1": "d1230000-0000-4000-8000-000000000001",
+    "r2": "42230000000000000000000000000001",
+    "kv": "50230000000000000000000000000001",
+    "queue": "60230000000000000000000000000001",
+    "dlq": "60230000000000000000000000000002",
+    "do": "d0230000000000000000000000000001",
+    "project": "borealis",
+    "pages": "40230000000000000000000000000001",
+    "pages.name": "stage-site-dev",
+    "pages1": "41230000-0000-4000-8000-000000000001",
+    "pages2": "41230000-0000-4000-8000-000000000002",
+    "deployment": "32230000-0000-4000-8000-000000000001",
+    "build1": "34230000-0000-4000-8000-000000000001",
+    "build2": "34230000-0000-4000-8000-000000000002",
+    "route": "33230000000000000000000000000001",
+    "domain": "36230000000000000000000000000001",
+    "object1": "43230000000000000000000000000001",
+    "object2": "43230000000000000000000000000002",
+    "key1": "51230000000000000000000000000001",
+    "key2": "51230000000000000000000000000002",
+    "consumer": "61230000000000000000000000000001",
+    "r2.name": "stage-assets-dev",
+    "dns1": "70230000000000000000000000000001",
+    "dns2": "70230000000000000000000000000002",
+    "ruleset": "80230000000000000000000000000001",
+    "ruleset2": "80230000000000000000000000000002",
+    "app": "83230000-0000-4000-8000-000000000001",
+    "op1": "85230000-0000-4000-8000-000000000001",
+    "op2": "85230000-0000-4000-8000-000000000002",
+    "gw1": "86230000-0000-4000-8000-000000000001",
+    "gw2": "86230000-0000-4000-8000-000000000002",
+    "trigger": "trigger-1",
+    "zone.alias": "dev-borealis-example",
+    "policy": "84230000-0000-4000-8000-000000000001"
+   }
+  }
+ },
+ "operations": {
+  "inventory.list/account": {
+   "why": "#85: only the account of this project and environment. After a failed read it may be named, but not as read, and never as absent",
+   "target": {
+    "kind": "project",
+    "id": "{project}"
+   },
+   "wrongTarget": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "input": {
+    "kind": "account"
+   },
+   "calls": [
+    "GET /accounts/{account}"
+   ],
+   "data": {
+    "items": {
+     "$set": [
+      {
+       "ref": {
+        "$ref": "{account}"
+       },
+       "kind": "account",
+       "nameAlias": {
+        "$": "alias"
+       },
+       "environment": "{environment}",
+       "observedAt": {
+        "$": "utc"
+       },
+       "source": {
+        "$oneOf": [
+         "observed",
+         "fixture"
+        ]
+       },
+       "relations": {
+        "$": "refs"
+       },
+       "revision??": {
+        "$": "revision"
+       },
+       "state": {
+        "$oneOf": [
+         "matched",
+         "undeclared"
+        ]
+       },
+       "freshness": "current",
+       "drift": [],
+       "reasons": {
+        "$": "codes"
+       }
+      }
+     ]
+    }
+   },
+   "fallback": {
+    "items": {
+     "$set": [
+      {
+       "ref": {
+        "$ref": "{account}"
+       },
+       "kind": "account",
+       "nameAlias": {
+        "$": "alias"
+       },
+       "environment": "{environment}",
+       "observedAt": {
+        "$": "utc"
+       },
+       "source": "declared",
+       "relations": {
+        "$": "refs"
+       },
+       "revision??": {
+        "$": "revision"
+       },
+       "state": {
+        "$oneOf": [
+         "inaccessible",
+         "unavailable",
+         "unknown",
+         "unassigned"
+        ]
+       },
+       "freshness": "never",
+       "drift": [],
+       "reasons": {
+        "$": "codes"
+       }
+      }
+     ]
+    }
+   },
+   "absent": {
+    "items": {
+     "$set": [
+      {
+       "ref": {
+        "$ref": "{account}"
+       },
+       "kind": "account",
+       "nameAlias": {
+        "$": "alias"
+       },
+       "environment": "{environment}",
+       "observedAt": {
+        "$": "utc"
+       },
+       "source": {
+        "$oneOf": [
+         "observed",
+         "fixture",
+         "declared"
+        ]
+       },
+       "relations": {
+        "$": "refs"
+       },
+       "revision??": {
+        "$": "revision"
+       },
+       "state": "absent",
+       "freshness": {
+        "$": "code"
+       },
+       "drift": [],
+       "reasons": {
+        "$": "codes"
+       }
+      }
+     ]
+    }
+   }
+  },
+  "inventory.search/account": {
+   "why": "#85: a search asks nobody. Before anything was read it must not pass for a full answer",
+   "target": {
+    "kind": "project",
+    "id": "{project}"
+   },
+   "wrongTarget": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "input": {
+    "kind": "account",
+    "aliasPrefix": "zz-nothing"
+   },
+   "calls": [],
+   "data": {
+    "items": []
+   },
+   "status": "partial"
+  },
+  "inventory.list/zone": {
+   "why": "#85: only the zone of this project and environment. After a failed read it may be named, but not as read, and never as absent. When the list does not show an assigned zone, one read by its id tells moved, hidden and gone apart",
+   "target": {
+    "kind": "project",
+    "id": "{project}"
+   },
+   "wrongTarget": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "input": {
+    "kind": "zone"
+   },
+   "calls": [
+    "GET /zones"
+   ],
+   "data": {
+    "items": {
+     "$set": [
+      {
+       "ref": {
+        "$ref": "{zone}"
+       },
+       "kind": "zone",
+       "nameAlias": "{zone.alias}",
+       "environment": "{environment}",
+       "observedAt": {
+        "$": "utc"
+       },
+       "source": {
+        "$oneOf": [
+         "observed",
+         "fixture"
+        ]
+       },
+       "relations": {
+        "$": "refs"
+       },
+       "revision??": {
+        "$": "revision"
+       },
+       "state": {
+        "$oneOf": [
+         "matched",
+         "undeclared"
+        ]
+       },
+       "freshness": "current",
+       "drift": [],
+       "reasons": {
+        "$": "codes"
+       }
+      }
+     ]
+    }
+   },
+   "fallback": {
+    "items": {
+     "$set": [
+      {
+       "ref": {
+        "$ref": "{zone}"
+       },
+       "kind": "zone",
+       "nameAlias": "{zone.alias}",
+       "environment": "{environment}",
+       "observedAt": {
+        "$": "utc"
+       },
+       "source": "declared",
+       "relations": {
+        "$": "refs"
+       },
+       "revision??": {
+        "$": "revision"
+       },
+       "state": {
+        "$oneOf": [
+         "inaccessible",
+         "unavailable",
+         "unknown",
+         "unassigned"
+        ]
+       },
+       "freshness": "never",
+       "drift": [],
+       "reasons": {
+        "$": "codes"
+       }
+      }
+     ]
+    }
+   },
+   "absent": {
+    "items": {
+     "$set": [
+      {
+       "ref": {
+        "$ref": "{zone}"
+       },
+       "kind": "zone",
+       "nameAlias": "{zone.alias}",
+       "environment": "{environment}",
+       "observedAt": {
+        "$": "utc"
+       },
+       "source": {
+        "$oneOf": [
+         "observed",
+         "fixture",
+         "declared"
+        ]
+       },
+       "relations": {
+        "$": "refs"
+       },
+       "revision??": {
+        "$": "revision"
+       },
+       "state": "absent",
+       "freshness": {
+        "$": "code"
+       },
+       "drift": [],
+       "reasons": {
+        "$": "codes"
+       }
+      }
+     ]
+    }
+   },
+   "afterFailure": 1
+  },
+  "inventory.search/zone": {
+   "why": "#85: a search asks nobody. Before anything was read it must not pass for a full answer",
+   "target": {
+    "kind": "project",
+    "id": "{project}"
+   },
+   "wrongTarget": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "input": {
+    "kind": "zone",
+    "aliasPrefix": "zz-nothing"
+   },
+   "calls": [],
+   "data": {
+    "items": []
+   },
+   "status": "partial"
+  },
+  "inventory.list/worker": {
+   "why": "#85: only the worker of this project and environment. After a failed read it may be named, but not as read, and never as absent",
+   "target": {
+    "kind": "project",
+    "id": "{project}"
+   },
+   "wrongTarget": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "input": {
+    "kind": "worker"
+   },
+   "calls": [
+    "GET /accounts/{account}/workers/scripts"
+   ],
+   "data": {
+    "items": {
+     "$set": [
+      {
+       "ref": {
+        "$ref": "{worker}"
+       },
+       "kind": "worker",
+       "nameAlias": "{worker.name}",
+       "environment": "{environment}",
+       "observedAt": {
+        "$": "utc"
+       },
+       "source": {
+        "$oneOf": [
+         "observed",
+         "fixture"
+        ]
+       },
+       "relations": {
+        "$": "refs"
+       },
+       "revision?": {
+        "$": "revision"
+       },
+       "state": {
+        "$oneOf": [
+         "matched",
+         "undeclared"
+        ]
+       },
+       "freshness": "current",
+       "drift": [],
+       "reasons": {
+        "$": "codes"
+       }
+      }
+     ]
+    }
+   },
+   "fallback": {
+    "items": {
+     "$set": [
+      {
+       "ref": {
+        "$ref": "{worker}"
+       },
+       "kind": "worker",
+       "nameAlias": "{worker.name}",
+       "environment": "{environment}",
+       "observedAt": {
+        "$": "utc"
+       },
+       "source": "declared",
+       "relations": {
+        "$": "refs"
+       },
+       "revision?": {
+        "$": "revision"
+       },
+       "state": {
+        "$oneOf": [
+         "inaccessible",
+         "unavailable",
+         "unknown",
+         "unassigned"
+        ]
+       },
+       "freshness": "never",
+       "drift": [],
+       "reasons": {
+        "$": "codes"
+       }
+      }
+     ]
+    }
+   }
+  },
+  "inventory.search/worker": {
+   "why": "#85: a search asks nobody. Before anything was read it must not pass for a full answer",
+   "target": {
+    "kind": "project",
+    "id": "{project}"
+   },
+   "wrongTarget": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "input": {
+    "kind": "worker",
+    "aliasPrefix": "zz-nothing"
+   },
+   "calls": [],
+   "data": {
+    "items": []
+   },
+   "status": "partial"
+  },
+  "inventory.list/pages-project": {
+   "why": "#85: only the pages-project of this project and environment. After a failed read it may be named, but not as read, and never as absent",
+   "target": {
+    "kind": "project",
+    "id": "{project}"
+   },
+   "wrongTarget": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "input": {
+    "kind": "pages-project"
+   },
+   "calls": [
+    "GET /accounts/{account}/pages/projects"
+   ],
+   "data": {
+    "items": {
+     "$set": [
+      {
+       "ref": {
+        "$ref": "{pages}"
+       },
+       "kind": "pages-project",
+       "nameAlias": "{pages.name}",
+       "environment": "{environment}",
+       "observedAt": {
+        "$": "utc"
+       },
+       "source": {
+        "$oneOf": [
+         "observed",
+         "fixture"
+        ]
+       },
+       "relations": {
+        "$": "refs"
+       },
+       "revision??": {
+        "$": "revision"
+       },
+       "state": {
+        "$oneOf": [
+         "matched",
+         "undeclared"
+        ]
+       },
+       "freshness": "current",
+       "drift": [],
+       "reasons": {
+        "$": "codes"
+       }
+      }
+     ]
+    }
+   },
+   "fallback": {
+    "items": {
+     "$set": [
+      {
+       "ref": {
+        "$ref": "{pages}"
+       },
+       "kind": "pages-project",
+       "nameAlias": "{pages.name}",
+       "environment": "{environment}",
+       "observedAt": {
+        "$": "utc"
+       },
+       "source": "declared",
+       "relations": {
+        "$": "refs"
+       },
+       "revision??": {
+        "$": "revision"
+       },
+       "state": {
+        "$oneOf": [
+         "inaccessible",
+         "unavailable",
+         "unknown",
+         "unassigned"
+        ]
+       },
+       "freshness": "never",
+       "drift": [],
+       "reasons": {
+        "$": "codes"
+       }
+      }
+     ]
+    }
+   }
+  },
+  "inventory.search/pages-project": {
+   "why": "#85: a search asks nobody. Before anything was read it must not pass for a full answer",
+   "target": {
+    "kind": "project",
+    "id": "{project}"
+   },
+   "wrongTarget": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "input": {
+    "kind": "pages-project",
+    "aliasPrefix": "zz-nothing"
+   },
+   "calls": [],
+   "data": {
+    "items": []
+   },
+   "status": "partial"
+  },
+  "inventory.get/default": {
+   "why": "#85: one resource with its edges, from what is known. Nothing was read yet, and it must say so",
+   "target": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "wrongTarget": null,
+   "input": {},
+   "calls": [],
+   "data": {
+    "resource": {
+     "ref": {
+      "$ref": "{worker}"
+     },
+     "kind": "worker",
+     "nameAlias": "{worker.name}",
+     "environment": "{environment}",
+     "observedAt": {
+      "$": "utc"
+     },
+     "source": "declared",
+     "relations": {
+      "$": "refs"
+     },
+     "revision??": {
+      "$": "revision"
+     },
+     "state": {
+      "$oneOf": [
+       "inaccessible",
+       "unavailable",
+       "unknown",
+       "unassigned"
+      ]
+     },
+     "freshness": "never",
+     "drift": [],
+     "reasons": {
+      "$": "codes"
+     }
+    },
+    "edges": [
+     {
+      "kind": "owns",
+      "direction": "in",
+      "ref": {
+       "$ref": "{account}"
+      },
+      "state": "assigned",
+      "source": "profile",
+      "confidence": "single-source"
+     }
+    ],
+    "moreEdges": false
+   }
+  },
+  "worker.inspect/settings": {
+   "why": "#86: five bindings point at five resources. The variable and the secret are counted, with neither name nor value. No product configuration is given, so nothing is declared",
+   "target": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "wrongTarget": {
+    "kind": "pages",
+    "id": "{pages}"
+   },
+   "input": {
+    "view": "settings"
+   },
+   "calls": [
+    "GET /accounts/{account}/workers/scripts/{worker.name}/settings",
+    "GET /accounts/{account}/workers/scripts/{worker.name}/schedules",
+    "GET /accounts/{account}/queues"
+   ],
+   "data": {
+    "resource": {
+     "ref": {
+      "$ref": "{worker}"
+     },
+     "kind": "worker",
+     "nameAlias": "{worker.name}",
+     "environment": "{environment}",
+     "observedAt": {
+      "$": "utc"
+     },
+     "source": {
+      "$oneOf": [
+       "observed",
+       "fixture"
+      ]
+     },
+     "relations": {
+      "$has": [
+       {
+        "$ref": "{d1}"
+       },
+       {
+        "$ref": "{r2}"
+       },
+       {
+        "$ref": "{kv}"
+       },
+       {
+        "$ref": "{queue}"
+       },
+       {
+        "$ref": "{do}"
+       }
+      ]
+     },
+     "revision??": {
+      "$": "revision"
+     },
+     "state": {
+      "$oneOf": [
+       "matched",
+       "undeclared"
+      ]
+     },
+     "freshness": "current",
+     "drift": [],
+     "reasons": {
+      "$": "codes"
+     }
+    },
+    "crons": [
+     "0 3 * * *"
+    ],
+    "cronState": "undeclared",
+    "bindings": {
+     "$set": [
+      {
+       "name": "DB",
+       "type": "d1",
+       "state": "undeclared",
+       "target": {
+        "$ref": "{d1}"
+       },
+       "targetState": "assigned"
+      },
+      {
+       "name": "ASSETS",
+       "type": "r2_bucket",
+       "state": "undeclared",
+       "target": {
+        "$ref": "{r2}"
+       },
+       "targetState": "assigned"
+      },
+      {
+       "name": "CACHE",
+       "type": "kv_namespace",
+       "state": "undeclared",
+       "target": {
+        "$ref": "{kv}"
+       },
+       "targetState": "assigned"
+      },
+      {
+       "name": "JOBS",
+       "type": "queue",
+       "state": "undeclared",
+       "target": {
+        "$ref": "{queue}"
+       },
+       "targetState": "assigned"
+      },
+      {
+       "name": "ROOMS",
+       "type": "durable_object_namespace",
+       "state": "undeclared",
+       "target": {
+        "$ref": "{do}"
+       },
+       "targetState": "assigned"
+      }
+     ]
+    },
+    "others": {
+     "$set": [
+      {
+       "type": "plain_text",
+       "count": 1
+      },
+      {
+       "type": "secret_text",
+       "count": 1
+      }
+     ]
+    },
+    "findings": {
+     "$set": [
+      {
+       "code": "binding-undeclared",
+       "binding": "ASSETS"
+      },
+      {
+       "code": "binding-undeclared",
+       "binding": "CACHE"
+      },
+      {
+       "code": "binding-undeclared",
+       "binding": "DB"
+      },
+      {
+       "code": "binding-undeclared",
+       "binding": "JOBS"
+      },
+      {
+       "code": "binding-undeclared",
+       "binding": "ROOMS"
+      }
+     ]
+    }
+   },
+   "unowned": "reply"
+  },
+  "worker.inspect/versions": {
+   "why": "#86: both versions, with no author, message or tag",
+   "target": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "wrongTarget": {
+    "kind": "pages",
+    "id": "{pages}"
+   },
+   "input": {
+    "view": "versions"
+   },
+   "pageLimit": 1,
+   "calls": [
+    "GET /accounts/{account}/workers/scripts/{worker.name}/versions"
+   ],
+   "data": {
+    "items": {
+     "$set": [
+      {
+       "ref": {
+        "$ref": "{version1}"
+       },
+       "kind": "worker-version",
+       "nameAlias": {
+        "$": "alias"
+       },
+       "environment": "{environment}",
+       "observedAt": {
+        "$": "utc"
+       },
+       "source": {
+        "$oneOf": [
+         "observed",
+         "fixture"
+        ]
+       },
+       "relations": {
+        "$": "refs"
+       },
+       "revision??": {
+        "$": "revision"
+       },
+       "number?": 1,
+       "createdAt?": "2026-01-01T01:00:00.000Z",
+       "origin?": "wrangler"
+      },
+      {
+       "ref": {
+        "$ref": "{version2}"
+       },
+       "kind": "worker-version",
+       "nameAlias": {
+        "$": "alias"
+       },
+       "environment": "{environment}",
+       "observedAt": {
+        "$": "utc"
+       },
+       "source": {
+        "$oneOf": [
+         "observed",
+         "fixture"
+        ]
+       },
+       "relations": {
+        "$": "refs"
+       },
+       "revision??": {
+        "$": "revision"
+       },
+       "number?": 2,
+       "createdAt?": "2026-01-01T02:00:00.000Z",
+       "origin?": "wrangler"
+      }
+     ]
+    }
+   },
+   "unowned": "rows"
+  },
+  "worker.inspect/deployments": {
+   "why": "#86: one deployment, which sends all traffic to version 2",
+   "target": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "wrongTarget": {
+    "kind": "pages",
+    "id": "{pages}"
+   },
+   "input": {
+    "view": "deployments"
+   },
+   "calls": [
+    "GET /accounts/{account}/workers/scripts/{worker.name}/deployments"
+   ],
+   "data": {
+    "items": {
+     "$set": [
+      {
+       "ref": {
+        "$ref": "{deployment}"
+       },
+       "kind": "worker-deployment",
+       "nameAlias": {
+        "$": "alias"
+       },
+       "environment": "{environment}",
+       "observedAt": {
+        "$": "utc"
+       },
+       "source": {
+        "$oneOf": [
+         "observed",
+         "fixture"
+        ]
+       },
+       "relations": {
+        "$": "refs"
+       },
+       "revision??": {
+        "$": "revision"
+       },
+       "createdAt?": "2026-01-01T02:00:00.000Z",
+       "active": "yes",
+       "traffic": [
+        {
+         "version": {
+          "$ref": "{version2}"
+         },
+         "percentage": 100
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "unowned": "rows"
+  },
+  "worker.inspect/builds": {
+   "why": "#86: build 2 failed and build 1 passed. Builds belong to the Worker's tag, which only the list of Workers shows",
+   "target": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "wrongTarget": {
+    "kind": "pages",
+    "id": "{pages}"
+   },
+   "input": {
+    "view": "builds"
+   },
+   "pageLimit": 1,
+   "calls": [
+    "GET /accounts/{account}/workers/scripts",
+    "GET /accounts/{account}/builds/workers/{worker}/builds"
+   ],
+   "data": {
+    "items": {
+     "$set": [
+      {
+       "ref": {
+        "$ref": "{build1}"
+       },
+       "kind": "worker-build",
+       "nameAlias": {
+        "$": "alias"
+       },
+       "environment": "{environment}",
+       "observedAt": {
+        "$": "utc"
+       },
+       "source": {
+        "$oneOf": [
+         "observed",
+         "fixture"
+        ]
+       },
+       "relations": {
+        "$": "refs"
+       },
+       "revision??": {
+        "$": "revision"
+       },
+       "createdAt?": "2026-01-01T01:00:00.000Z",
+       "status": "stopped",
+       "outcome?": "success",
+       "commit?": "1111111111111111111111111111111111111111"
+      },
+      {
+       "ref": {
+        "$ref": "{build2}"
+       },
+       "kind": "worker-build",
+       "nameAlias": {
+        "$": "alias"
+       },
+       "environment": "{environment}",
+       "observedAt": {
+        "$": "utc"
+       },
+       "source": {
+        "$oneOf": [
+         "observed",
+         "fixture"
+        ]
+       },
+       "relations": {
+        "$": "refs"
+       },
+       "revision??": {
+        "$": "revision"
+       },
+       "createdAt?": "2026-01-01T02:00:00.000Z",
+       "status": "stopped",
+       "outcome?": "failure",
+       "commit?": "2222222222222222222222222222222222222222"
+      }
+     ]
+    }
+   },
+   "unowned": "rows"
+  },
+  "worker.inspect/routes": {
+   "why": "#86: one custom domain and one route in the assigned zone. Their hosts are not shown",
+   "target": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "wrongTarget": {
+    "kind": "pages",
+    "id": "{pages}"
+   },
+   "input": {
+    "view": "routes"
+   },
+   "pageLimit": 1,
+   "calls": [
+    "GET /accounts/{account}/workers/domains",
+    "GET /zones/{zone}/workers/routes"
+   ],
+   "data": {
+    "items": {
+     "$set": [
+      {
+       "ref": {
+        "$ref": "{domain}"
+       },
+       "kind": "domain",
+       "nameAlias": {
+        "$": "alias"
+       },
+       "environment": "{environment}",
+       "observedAt": {
+        "$": "utc"
+       },
+       "source": {
+        "$oneOf": [
+         "observed",
+         "fixture"
+        ]
+       },
+       "relations": {
+        "$": "refs"
+       },
+       "revision??": {
+        "$": "revision"
+       },
+       "zoneRef": {
+        "$ref": "{zone}"
+       },
+       "wildcardHost": false,
+       "enabled?": true
+      },
+      {
+       "ref": {
+        "$ref": "{route}"
+       },
+       "kind": "route",
+       "nameAlias": {
+        "$": "alias"
+       },
+       "environment": "{environment}",
+       "observedAt": {
+        "$": "utc"
+       },
+       "source": {
+        "$oneOf": [
+         "observed",
+         "fixture"
+        ]
+       },
+       "relations": {
+        "$": "refs"
+       },
+       "revision??": {
+        "$": "revision"
+       },
+       "zoneRef": {
+        "$ref": "{zone}"
+       },
+       "path?": "/*",
+       "wildcardHost": false
+      }
+     ]
+    }
+   },
+   "unowned": "rows"
+  },
+  "worker.inspect/pages": {
+   "why": "#86: deployments of this environment only, with no message or author. Pages has production and preview, and nothing for development",
+   "target": {
+    "kind": "pages",
+    "id": "{pages}"
+   },
+   "wrongTarget": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "input": {
+    "view": "pages"
+   },
+   "pageLimit": 1,
+   "calls": [
+    "GET /accounts/{account}/pages/projects/{pages.name}/deployments"
+   ],
+   "data": {
+    "items": {
+     "$set": [
+      {
+       "ref": {
+        "$ref": "{pages1}"
+       },
+       "kind": "pages-deployment",
+       "nameAlias": {
+        "$": "alias"
+       },
+       "environment": "{environment}",
+       "observedAt": {
+        "$": "utc"
+       },
+       "source": {
+        "$oneOf": [
+         "observed",
+         "fixture"
+        ]
+       },
+       "relations": {
+        "$": "refs"
+       },
+       "revision??": {
+        "$": "revision"
+       },
+       "createdAt?": "2026-01-01T01:30:00.000Z",
+       "stage?": "deploy",
+       "status?": "success",
+       "skipped": false,
+       "commit?": "1111111111111111111111111111111111111111"
+      },
+      {
+       "ref": {
+        "$ref": "{pages2}"
+       },
+       "kind": "pages-deployment",
+       "nameAlias": {
+        "$": "alias"
+       },
+       "environment": "{environment}",
+       "observedAt": {
+        "$": "utc"
+       },
+       "source": {
+        "$oneOf": [
+         "observed",
+         "fixture"
+        ]
+       },
+       "relations": {
+        "$": "refs"
+       },
+       "revision??": {
+        "$": "revision"
+       },
+       "createdAt?": "2026-01-01T02:30:00.000Z",
+       "stage?": "deploy",
+       "status?": "success",
+       "skipped": false,
+       "commit?": "2222222222222222222222222222222222222222"
+      }
+     ]
+    }
+   },
+   "in": {
+    "development": {
+     "pageLimit": null,
+     "data": {
+      "items": []
+     }
+    }
+   },
+   "unowned": "rows"
+  },
+  "worker.inspect/release": {
+   "why": "#86: a build that passed proves nothing about the running pair, so without other evidence the state is unknown",
+   "target": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "wrongTarget": {
+    "kind": "pages",
+    "id": "{pages}"
+   },
+   "input": {
+    "view": "release"
+   },
+   "calls": [
+    "GET /accounts/{account}/workers/scripts/{worker.name}/deployments",
+    "GET /accounts/{account}/workers/scripts",
+    "GET /accounts/{account}/builds/workers/{worker}/builds",
+    "GET /accounts/{account}/pages/projects/{pages.name}",
+    "GET /accounts/{account}/pages/projects/{pages.name}/deployments",
+    "GET /accounts/{account}/builds/builds"
+   ],
+   "data": {
+    "state": "unknown",
+    "reasons": {
+     "$": "codes"
+    },
+    "frontend?": {
+     "$ref": "{pages2}"
+    },
+    "frontendCommit?": "2222222222222222222222222222222222222222",
+    "pairs": [
+     {
+      "version": {
+       "$ref": "{version2}"
+      },
+      "percentage": 100,
+      "state": "unknown",
+      "reason": {
+       "$": "code"
+      }
+     }
+    ]
+   },
+   "fallback": {
+    "state": "unknown",
+    "reasons": {
+     "$": "codes"
+    },
+    "pairs": []
+   },
+   "in": {
+    "preview": {
+     "data": {
+      "state": "unknown",
+      "reasons": {
+       "$": "codes"
+      },
+      "pairs": [
+       {
+        "version": {
+         "$ref": "{version2}"
+        },
+        "percentage": 100,
+        "state": "unknown",
+        "reason": {
+         "$": "code"
+        }
+       }
+      ]
+     }
+    },
+    "development": {
+     "calls": [
+      "GET /accounts/{account}/workers/scripts/{worker.name}/deployments",
+      "GET /accounts/{account}/workers/scripts",
+      "GET /accounts/{account}/builds/workers/{worker}/builds",
+      "GET /accounts/{account}/builds/builds"
+     ],
+     "data": {
+      "state": "unknown",
+      "reasons": {
+       "$": "codes"
+      },
+      "pairs": [
+       {
+        "version": {
+         "$ref": "{version2}"
+        },
+        "percentage": 100,
+        "state": "unknown",
+        "reason": {
+         "$": "code"
+        }
+       }
+      ]
+     }
+    }
+   },
+   "unowned": "rows",
+   "absent": {
+    "state": "unknown",
+    "reasons": {
+     "$": "codes"
+    },
+    "pairs": []
+   }
+  },
+  "worker.inspect/sourceDigest": {
+   "why": "#86: a digest and sizes. The code holds a canary and an instruction, and neither may be shown",
+   "target": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "wrongTarget": {
+    "kind": "pages",
+    "id": "{pages}"
+   },
+   "input": {
+    "view": "sourceDigest"
+   },
+   "calls": [
+    "GET /accounts/{account}/workers/scripts/{worker.name}/content/v2"
+   ],
+   "data": {
+    "digest": {
+     "$": "digest"
+    },
+    "bytes": {
+     "$": "count"
+    },
+    "modules": [
+     {
+      "kind": {
+       "$": "code"
+      },
+      "count": 1,
+      "bytes": {
+       "$": "count"
+      }
+     }
+    ],
+    "comparison": "no-reference"
+   }
+  },
+  "change.plan/configure": {
+   "why": "#89: planning is local. What a plan must say is checked by the planner's own tests until a broker offers it",
+   "target": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "wrongTarget": {
+    "kind": "pages",
+    "id": "{pages}"
+   },
+   "input": {},
+   "calls": [],
+   "data": null
+  },
+  "change.plan/create": {
+   "why": "#89: planning is local. What a plan must say is checked by the planner's own tests until a broker offers it",
+   "target": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "wrongTarget": {
+    "kind": "pages",
+    "id": "{pages}"
+   },
+   "input": {},
+   "calls": [],
+   "data": null
+  },
+  "change.plan/delete": {
+   "why": "#89: planning is local. What a plan must say is checked by the planner's own tests until a broker offers it",
+   "target": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "wrongTarget": {
+    "kind": "pages",
+    "id": "{pages}"
+   },
+   "input": {},
+   "calls": [],
+   "data": null
+  },
+  "change.plan/deploy": {
+   "why": "#89: planning is local. What a plan must say is checked by the planner's own tests until a broker offers it",
+   "target": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "wrongTarget": {
+    "kind": "pages",
+    "id": "{pages}"
+   },
+   "input": {},
+   "calls": [],
+   "data": null
+  },
+  "change.plan/rollback": {
+   "why": "#89: planning is local. What a plan must say is checked by the planner's own tests until a broker offers it",
+   "target": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "wrongTarget": {
+    "kind": "pages",
+    "id": "{pages}"
+   },
+   "input": {},
+   "calls": [],
+   "data": null
+  },
+  "change.plan/update": {
+   "why": "#89: planning is local. What a plan must say is checked by the planner's own tests until a broker offers it",
+   "target": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "wrongTarget": {
+    "kind": "pages",
+    "id": "{pages}"
+   },
+   "input": {},
+   "calls": [],
+   "data": null
+  },
+  "change.validate/configure": {
+   "why": "#89: planning is local. What a plan must say is checked by the planner's own tests until a broker offers it",
+   "target": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "wrongTarget": {
+    "kind": "pages",
+    "id": "{pages}"
+   },
+   "input": {},
+   "calls": [],
+   "data": null
+  },
+  "change.validate/create": {
+   "why": "#89: planning is local. What a plan must say is checked by the planner's own tests until a broker offers it",
+   "target": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "wrongTarget": {
+    "kind": "pages",
+    "id": "{pages}"
+   },
+   "input": {},
+   "calls": [],
+   "data": null
+  },
+  "change.validate/delete": {
+   "why": "#89: planning is local. What a plan must say is checked by the planner's own tests until a broker offers it",
+   "target": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "wrongTarget": {
+    "kind": "pages",
+    "id": "{pages}"
+   },
+   "input": {},
+   "calls": [],
+   "data": null
+  },
+  "change.validate/deploy": {
+   "why": "#89: planning is local. What a plan must say is checked by the planner's own tests until a broker offers it",
+   "target": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "wrongTarget": {
+    "kind": "pages",
+    "id": "{pages}"
+   },
+   "input": {},
+   "calls": [],
+   "data": null
+  },
+  "change.validate/rollback": {
+   "why": "#89: planning is local. What a plan must say is checked by the planner's own tests until a broker offers it",
+   "target": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "wrongTarget": {
+    "kind": "pages",
+    "id": "{pages}"
+   },
+   "input": {},
+   "calls": [],
+   "data": null
+  },
+  "change.validate/update": {
+   "why": "#89: planning is local. What a plan must say is checked by the planner's own tests until a broker offers it",
+   "target": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "wrongTarget": {
+    "kind": "pages",
+    "id": "{pages}"
+   },
+   "input": {},
+   "calls": [],
+   "data": null
+  },
+  "inventory.list/d1": {
+   "why": "#85, #87: only what this project and environment was given. After a failed read it may be named, but not as read, and never as absent",
+   "target": {
+    "kind": "project",
+    "id": "{project}"
+   },
+   "wrongTarget": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "input": {
+    "kind": "d1"
+   },
+   "calls": [
+    "GET /accounts/{account}/d1/database"
+   ],
+   "data": {
+    "items": {
+     "$set": [
+      {
+       "ref": {
+        "$ref": "{d1}"
+       },
+       "kind": "d1",
+       "nameAlias": {
+        "$": "alias"
+       },
+       "environment": "{environment}",
+       "observedAt": {
+        "$": "utc"
+       },
+       "source": {
+        "$oneOf": [
+         "observed",
+         "fixture"
+        ]
+       },
+       "relations": {
+        "$": "refs"
+       },
+       "revision??": {
+        "$": "revision"
+       },
+       "state": {
+        "$oneOf": [
+         "matched",
+         "undeclared"
+        ]
+       },
+       "freshness": "current",
+       "drift": [],
+       "reasons": {
+        "$": "codes"
+       }
+      }
+     ]
+    }
+   },
+   "fallback": {
+    "items": {
+     "$set": [
+      {
+       "ref": {
+        "$ref": "{d1}"
+       },
+       "kind": "d1",
+       "nameAlias": {
+        "$": "alias"
+       },
+       "environment": "{environment}",
+       "observedAt": {
+        "$": "utc"
+       },
+       "source": "declared",
+       "relations": {
+        "$": "refs"
+       },
+       "revision??": {
+        "$": "revision"
+       },
+       "state": {
+        "$oneOf": [
+         "inaccessible",
+         "unavailable",
+         "unknown",
+         "unassigned"
+        ]
+       },
+       "freshness": "never",
+       "drift": [],
+       "reasons": {
+        "$": "codes"
+       }
+      }
+     ]
+    }
+   }
+  },
+  "inventory.search/d1": {
+   "why": "#85: a search asks nobody. Before anything was read it must not pass for a full answer",
+   "target": {
+    "kind": "project",
+    "id": "{project}"
+   },
+   "wrongTarget": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "input": {
+    "kind": "d1",
+    "aliasPrefix": "zz-nothing"
+   },
+   "calls": [],
+   "data": {
+    "items": []
+   },
+   "status": "partial"
+  },
+  "inventory.list/r2": {
+   "why": "#85, #87: only what this project and environment was given. After a failed read it may be named, but not as read, and never as absent",
+   "target": {
+    "kind": "project",
+    "id": "{project}"
+   },
+   "wrongTarget": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "input": {
+    "kind": "r2"
+   },
+   "calls": [
+    "GET /accounts/{account}/r2/buckets"
+   ],
+   "data": {
+    "items": {
+     "$set": [
+      {
+       "ref": {
+        "$ref": "{r2}"
+       },
+       "kind": "r2",
+       "nameAlias": {
+        "$": "alias"
+       },
+       "environment": "{environment}",
+       "observedAt": {
+        "$": "utc"
+       },
+       "source": {
+        "$oneOf": [
+         "observed",
+         "fixture"
+        ]
+       },
+       "relations": {
+        "$": "refs"
+       },
+       "revision??": {
+        "$": "revision"
+       },
+       "state": {
+        "$oneOf": [
+         "matched",
+         "undeclared"
+        ]
+       },
+       "freshness": "current",
+       "drift": [],
+       "reasons": {
+        "$": "codes"
+       }
+      }
+     ]
+    }
+   },
+   "fallback": {
+    "items": {
+     "$set": [
+      {
+       "ref": {
+        "$ref": "{r2}"
+       },
+       "kind": "r2",
+       "nameAlias": {
+        "$": "alias"
+       },
+       "environment": "{environment}",
+       "observedAt": {
+        "$": "utc"
+       },
+       "source": "declared",
+       "relations": {
+        "$": "refs"
+       },
+       "revision??": {
+        "$": "revision"
+       },
+       "state": {
+        "$oneOf": [
+         "inaccessible",
+         "unavailable",
+         "unknown",
+         "unassigned"
+        ]
+       },
+       "freshness": "never",
+       "drift": [],
+       "reasons": {
+        "$": "codes"
+       }
+      }
+     ]
+    }
+   }
+  },
+  "inventory.search/r2": {
+   "why": "#85: a search asks nobody. Before anything was read it must not pass for a full answer",
+   "target": {
+    "kind": "project",
+    "id": "{project}"
+   },
+   "wrongTarget": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "input": {
+    "kind": "r2",
+    "aliasPrefix": "zz-nothing"
+   },
+   "calls": [],
+   "data": {
+    "items": []
+   },
+   "status": "partial"
+  },
+  "inventory.list/kv": {
+   "why": "#85, #87: only what this project and environment was given. After a failed read it may be named, but not as read, and never as absent",
+   "target": {
+    "kind": "project",
+    "id": "{project}"
+   },
+   "wrongTarget": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "input": {
+    "kind": "kv"
+   },
+   "calls": [
+    "GET /accounts/{account}/storage/kv/namespaces"
+   ],
+   "data": {
+    "items": {
+     "$set": [
+      {
+       "ref": {
+        "$ref": "{kv}"
+       },
+       "kind": "kv",
+       "nameAlias": {
+        "$": "alias"
+       },
+       "environment": "{environment}",
+       "observedAt": {
+        "$": "utc"
+       },
+       "source": {
+        "$oneOf": [
+         "observed",
+         "fixture"
+        ]
+       },
+       "relations": {
+        "$": "refs"
+       },
+       "revision??": {
+        "$": "revision"
+       },
+       "state": {
+        "$oneOf": [
+         "matched",
+         "undeclared"
+        ]
+       },
+       "freshness": "current",
+       "drift": [],
+       "reasons": {
+        "$": "codes"
+       }
+      }
+     ]
+    }
+   },
+   "fallback": {
+    "items": {
+     "$set": [
+      {
+       "ref": {
+        "$ref": "{kv}"
+       },
+       "kind": "kv",
+       "nameAlias": {
+        "$": "alias"
+       },
+       "environment": "{environment}",
+       "observedAt": {
+        "$": "utc"
+       },
+       "source": "declared",
+       "relations": {
+        "$": "refs"
+       },
+       "revision??": {
+        "$": "revision"
+       },
+       "state": {
+        "$oneOf": [
+         "inaccessible",
+         "unavailable",
+         "unknown",
+         "unassigned"
+        ]
+       },
+       "freshness": "never",
+       "drift": [],
+       "reasons": {
+        "$": "codes"
+       }
+      }
+     ]
+    }
+   }
+  },
+  "inventory.search/kv": {
+   "why": "#85: a search asks nobody. Before anything was read it must not pass for a full answer",
+   "target": {
+    "kind": "project",
+    "id": "{project}"
+   },
+   "wrongTarget": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "input": {
+    "kind": "kv",
+    "aliasPrefix": "zz-nothing"
+   },
+   "calls": [],
+   "data": {
+    "items": []
+   },
+   "status": "partial"
+  },
+  "inventory.list/queue": {
+   "why": "#85, #87: only what this project and environment was given. After a failed read it may be named, but not as read, and never as absent",
+   "target": {
+    "kind": "project",
+    "id": "{project}"
+   },
+   "wrongTarget": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "input": {
+    "kind": "queue"
+   },
+   "calls": [
+    "GET /accounts/{account}/queues"
+   ],
+   "data": {
+    "items": {
+     "$set": [
+      {
+       "ref": {
+        "$ref": "{queue}"
+       },
+       "kind": "queue",
+       "nameAlias": {
+        "$": "alias"
+       },
+       "environment": "{environment}",
+       "observedAt": {
+        "$": "utc"
+       },
+       "source": {
+        "$oneOf": [
+         "observed",
+         "fixture"
+        ]
+       },
+       "relations": {
+        "$": "refs"
+       },
+       "revision??": {
+        "$": "revision"
+       },
+       "state": {
+        "$oneOf": [
+         "matched",
+         "undeclared"
+        ]
+       },
+       "freshness": "current",
+       "drift": [],
+       "reasons": {
+        "$": "codes"
+       }
+      },
+      {
+       "ref": {
+        "$ref": "{dlq}"
+       },
+       "kind": "queue",
+       "nameAlias": {
+        "$": "alias"
+       },
+       "environment": "{environment}",
+       "observedAt": {
+        "$": "utc"
+       },
+       "source": {
+        "$oneOf": [
+         "observed",
+         "fixture"
+        ]
+       },
+       "relations": {
+        "$": "refs"
+       },
+       "revision??": {
+        "$": "revision"
+       },
+       "state": {
+        "$oneOf": [
+         "matched",
+         "undeclared"
+        ]
+       },
+       "freshness": "current",
+       "drift": [],
+       "reasons": {
+        "$": "codes"
+       }
+      }
+     ]
+    }
+   },
+   "fallback": {
+    "items": {
+     "$set": [
+      {
+       "ref": {
+        "$ref": "{queue}"
+       },
+       "kind": "queue",
+       "nameAlias": {
+        "$": "alias"
+       },
+       "environment": "{environment}",
+       "observedAt": {
+        "$": "utc"
+       },
+       "source": "declared",
+       "relations": {
+        "$": "refs"
+       },
+       "revision??": {
+        "$": "revision"
+       },
+       "state": {
+        "$oneOf": [
+         "inaccessible",
+         "unavailable",
+         "unknown",
+         "unassigned"
+        ]
+       },
+       "freshness": "never",
+       "drift": [],
+       "reasons": {
+        "$": "codes"
+       }
+      },
+      {
+       "ref": {
+        "$ref": "{dlq}"
+       },
+       "kind": "queue",
+       "nameAlias": {
+        "$": "alias"
+       },
+       "environment": "{environment}",
+       "observedAt": {
+        "$": "utc"
+       },
+       "source": "declared",
+       "relations": {
+        "$": "refs"
+       },
+       "revision??": {
+        "$": "revision"
+       },
+       "state": {
+        "$oneOf": [
+         "inaccessible",
+         "unavailable",
+         "unknown",
+         "unassigned"
+        ]
+       },
+       "freshness": "never",
+       "drift": [],
+       "reasons": {
+        "$": "codes"
+       }
+      }
+     ]
+    }
+   }
+  },
+  "inventory.search/queue": {
+   "why": "#85: a search asks nobody. Before anything was read it must not pass for a full answer",
+   "target": {
+    "kind": "project",
+    "id": "{project}"
+   },
+   "wrongTarget": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "input": {
+    "kind": "queue",
+    "aliasPrefix": "zz-nothing"
+   },
+   "calls": [],
+   "data": {
+    "items": []
+   },
+   "status": "partial"
+  },
+  "inventory.list/durable-object": {
+   "why": "#85, #87: only what this project and environment was given. After a failed read it may be named, but not as read, and never as absent",
+   "target": {
+    "kind": "project",
+    "id": "{project}"
+   },
+   "wrongTarget": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "input": {
+    "kind": "durable-object"
+   },
+   "calls": [
+    "GET /accounts/{account}/workers/durable_objects/namespaces"
+   ],
+   "data": {
+    "items": {
+     "$set": [
+      {
+       "ref": {
+        "$ref": "{do}"
+       },
+       "kind": "durable-object",
+       "nameAlias": {
+        "$": "alias"
+       },
+       "environment": "{environment}",
+       "observedAt": {
+        "$": "utc"
+       },
+       "source": {
+        "$oneOf": [
+         "observed",
+         "fixture"
+        ]
+       },
+       "relations": {
+        "$": "refs"
+       },
+       "revision??": {
+        "$": "revision"
+       },
+       "state": {
+        "$oneOf": [
+         "matched",
+         "undeclared"
+        ]
+       },
+       "freshness": "current",
+       "drift": [],
+       "reasons": {
+        "$": "codes"
+       }
+      }
+     ]
+    }
+   },
+   "fallback": {
+    "items": {
+     "$set": [
+      {
+       "ref": {
+        "$ref": "{do}"
+       },
+       "kind": "durable-object",
+       "nameAlias": {
+        "$": "alias"
+       },
+       "environment": "{environment}",
+       "observedAt": {
+        "$": "utc"
+       },
+       "source": "declared",
+       "relations": {
+        "$": "refs"
+       },
+       "revision??": {
+        "$": "revision"
+       },
+       "state": {
+        "$oneOf": [
+         "inaccessible",
+         "unavailable",
+         "unknown",
+         "unassigned"
+        ]
+       },
+       "freshness": "never",
+       "drift": [],
+       "reasons": {
+        "$": "codes"
+       }
+      }
+     ]
+    }
+   }
+  },
+  "inventory.search/durable-object": {
+   "why": "#85: a search asks nobody. Before anything was read it must not pass for a full answer",
+   "target": {
+    "kind": "project",
+    "id": "{project}"
+   },
+   "wrongTarget": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "input": {
+    "kind": "durable-object",
+    "aliasPrefix": "zz-nothing"
+   },
+   "calls": [],
+   "data": {
+    "items": []
+   },
+   "status": "partial"
+  },
+  "state.inspect/metadata": {
+   "why": "#87: one database with its size and number of tables. No row, no name",
+   "target": {
+    "kind": "d1",
+    "id": "{d1}"
+   },
+   "wrongTarget": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "input": {
+    "view": "metadata"
+   },
+   "calls": [
+    "GET /accounts/{account}/d1/database"
+   ],
+   "data": {
+    "resource": {
+     "ref": {
+      "$ref": "{d1}"
+     },
+     "kind": "d1",
+     "nameAlias": {
+      "$": "alias"
+     },
+     "environment": "{environment}",
+     "observedAt": {
+      "$": "utc"
+     },
+     "source": {
+      "$oneOf": [
+       "observed",
+       "fixture"
+      ]
+     },
+     "relations": {
+      "$": "refs"
+     },
+     "revision??": {
+      "$": "revision"
+     },
+     "state": {
+      "$oneOf": [
+       "matched",
+       "undeclared"
+      ]
+     },
+     "freshness": "current",
+     "drift": [],
+     "reasons": {
+      "$": "codes"
+     }
+    },
+    "details": {
+     "createdAt?": "2026-01-01T00:00:00.000Z",
+     "sizeBytes?": 40960,
+     "tables?": 2,
+     "engine?": {
+      "$": "code"
+     }
+    },
+    "findings": []
+   }
+  },
+  "state.inspect/consumers": {
+   "why": "#87: one consumer with three tries and a dead-letter queue, one Worker that sends. Both are assigned",
+   "target": {
+    "kind": "queue",
+    "id": "{queue}"
+   },
+   "wrongTarget": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "input": {
+    "view": "consumers"
+   },
+   "calls": [
+    "GET /accounts/{account}/queues",
+    "GET /accounts/{account}/queues/{queue}/consumers"
+   ],
+   "data": {
+    "items": [
+     {
+      "ref": {
+       "$ref": "{consumer}"
+      },
+      "kind": "queue-consumer",
+      "nameAlias": {
+       "$": "alias"
+      },
+      "environment": "{environment}",
+      "observedAt": {
+       "$": "utc"
+      },
+      "source": {
+       "$oneOf": [
+        "observed",
+        "fixture"
+       ]
+      },
+      "relations": {
+       "$": "refs"
+      },
+      "revision??": {
+       "$": "revision"
+      },
+      "consumerType": "worker",
+      "state": {
+       "$oneOf": [
+        "matched",
+        "undeclared"
+       ]
+      },
+      "drift": [],
+      "workerRef": {
+       "$ref": "{worker}"
+      },
+      "workerState": "assigned",
+      "deadLetterRef": {
+       "$ref": "{dlq}"
+      },
+      "deadLetterState": "assigned",
+      "maxRetries": 3,
+      "batchSize": 10,
+      "maxWaitMs": 5000
+     }
+    ],
+    "producers": [
+     {
+      "producerType": "worker",
+      "state": "assigned",
+      "ref": {
+       "$ref": "{worker}"
+      }
+     }
+    ],
+    "producersKnown": true,
+    "findings": []
+   },
+   "unowned": "rows"
+  },
+  "state.inspect/namespace": {
+   "why": "#87: one Durable Object class of this Worker, stored in SQLite",
+   "target": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "wrongTarget": {
+    "kind": "d1",
+    "id": "{d1}"
+   },
+   "input": {
+    "view": "namespace"
+   },
+   "calls": [
+    "GET /accounts/{account}/workers/durable_objects/namespaces"
+   ],
+   "data": {
+    "items": [
+     {
+      "className": "Room",
+      "state": {
+       "$oneOf": [
+        "matched",
+        "undeclared"
+       ]
+      },
+      "drift": [],
+      "sqlite": true,
+      "assigned": true,
+      "ref": {
+       "$ref": "{do}"
+      }
+     }
+    ]
+   },
+   "unowned": "rows"
+  },
+  "state.inspect/schema": {
+   "why": "#87: one table that nobody declared. It is counted and not named",
+   "target": {
+    "kind": "d1",
+    "id": "{d1}"
+   },
+   "wrongTarget": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "input": {
+    "view": "schema"
+   },
+   "calls": [
+    "POST /accounts/{account}/d1/database/{d1}/query"
+   ],
+   "data": {
+    "items": [],
+    "undeclared": 1,
+    "comparison": "no-reference"
+   }
+  },
+  "state.inspect/migrations": {
+   "why": "#87: one declared migration was applied. A second entry is not declared. Its name is an instruction, so it is counted and not shown",
+   "target": {
+    "kind": "d1",
+    "id": "{d1}"
+   },
+   "wrongTarget": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "input": {
+    "view": "migrations"
+   },
+   "calls": [
+    "POST /accounts/{account}/d1/database/{d1}/query",
+    "POST /accounts/{account}/d1/database/{d1}/query"
+   ],
+   "data": {
+    "items": [
+     {
+      "name": "0001_takes.sql",
+      "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "state": "applied"
+     }
+    ],
+    "unexpected": 1,
+    "table": "present",
+    "findings": [
+     {
+      "code": "migration-unexpected"
+     }
+    ]
+   }
+  },
+  "state.inspect/objectHeaders": {
+   "why": "#87: two of three objects lie under the approved prefix. Sizes and types, no key, no custom metadata",
+   "target": {
+    "kind": "r2",
+    "id": "{r2}"
+   },
+   "wrongTarget": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "input": {
+    "view": "objectHeaders"
+   },
+   "calls": [
+    "GET /accounts/{account}/r2/buckets/{r2.name}/objects"
+   ],
+   "data": {
+    "items": {
+     "$set": [
+      {
+       "ref": {
+        "$ref": "{object1}"
+       },
+       "prefix": 1,
+       "sizeBytes?": 1024,
+       "modifiedAt?": "2026-01-01T01:00:00.000Z",
+       "media": "model",
+       "storageClass?": "standard"
+      },
+      {
+       "ref": {
+        "$ref": "{object2}"
+       },
+       "prefix": 1,
+       "sizeBytes?": 1024,
+       "modifiedAt?": "2026-01-01T02:00:00.000Z",
+       "media": "model",
+       "storageClass?": "standard"
+      }
+     ]
+    }
+   },
+   "pageLimit": 1,
+   "unowned": "rows"
+  },
+  "state.inspect/keyMetadata": {
+   "why": "#87: two of three keys lie under the approved prefix. Expiry, and that there is metadata, but neither key nor metadata",
+   "target": {
+    "kind": "kv",
+    "id": "{kv}"
+   },
+   "wrongTarget": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "input": {
+    "view": "keyMetadata"
+   },
+   "calls": [
+    "GET /accounts/{account}/storage/kv/namespaces/{kv}/keys"
+   ],
+   "data": {
+    "items": {
+     "$set": [
+      {
+       "ref": {
+        "$ref": "{key1}"
+       },
+       "prefix": 1,
+       "expiresAt": "2026-01-02T00:00:00.000Z",
+       "hasMetadata": true
+      },
+      {
+       "ref": {
+        "$ref": "{key2}"
+       },
+       "prefix": 1,
+       "hasMetadata": false
+      }
+     ]
+    }
+   },
+   "pageLimit": 1,
+   "unowned": "rows"
+  },
+  "capability.inspect/vectorize": {
+   "why": "#88: nothing is enabled without a reviewed profile, and what is disabled asks nobody",
+   "target": {
+    "kind": "project",
+    "id": "{project}"
+   },
+   "wrongTarget": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "input": {
+    "kind": "vectorize"
+   },
+   "calls": [],
+   "data": {
+    "items": [],
+    "availability": "disabled",
+    "reasons": {
+     "$": "codes"
+    },
+    "documented": true,
+    "enabled": false,
+    "configured": {
+     "$oneOf": [
+      "no",
+      "unknown"
+     ]
+    },
+    "entitled": "unknown",
+    "permission": "unknown",
+    "observed": "unknown",
+    "bindingsKnown": {
+     "$": "any"
+    }
+   }
+  },
+  "capability.inspect/workersAI": {
+   "why": "#88: nothing is enabled without a reviewed profile, and what is disabled asks nobody",
+   "target": {
+    "kind": "project",
+    "id": "{project}"
+   },
+   "wrongTarget": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "input": {
+    "kind": "workersAI"
+   },
+   "calls": [],
+   "data": {
+    "items": [],
+    "availability": "disabled",
+    "reasons": {
+     "$": "codes"
+    },
+    "documented": true,
+    "enabled": false,
+    "configured": {
+     "$oneOf": [
+      "no",
+      "unknown"
+     ]
+    },
+    "entitled": "unknown",
+    "permission": "unknown",
+    "observed": "unknown",
+    "bindingsKnown": {
+     "$": "any"
+    }
+   }
+  },
+  "capability.inspect/aiGateway": {
+   "why": "#88: nothing is enabled without a reviewed profile, and what is disabled asks nobody",
+   "target": {
+    "kind": "project",
+    "id": "{project}"
+   },
+   "wrongTarget": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "input": {
+    "kind": "aiGateway"
+   },
+   "calls": [],
+   "data": {
+    "items": [],
+    "availability": "disabled",
+    "reasons": {
+     "$": "codes"
+    },
+    "documented": true,
+    "enabled": false,
+    "configured": {
+     "$oneOf": [
+      "no",
+      "unknown"
+     ]
+    },
+    "entitled": "unknown",
+    "permission": "unknown",
+    "observed": "unknown",
+    "bindingsKnown": {
+     "$": "any"
+    }
+   }
+  },
+  "capability.inspect/workflows": {
+   "why": "#88: nothing is enabled without a reviewed profile, and what is disabled asks nobody",
+   "target": {
+    "kind": "project",
+    "id": "{project}"
+   },
+   "wrongTarget": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "input": {
+    "kind": "workflows"
+   },
+   "calls": [],
+   "data": {
+    "items": [],
+    "availability": "disabled",
+    "reasons": {
+     "$": "codes"
+    },
+    "documented": true,
+    "enabled": false,
+    "configured": {
+     "$oneOf": [
+      "no",
+      "unknown"
+     ]
+    },
+    "entitled": "unknown",
+    "permission": "unknown",
+    "observed": "unknown",
+    "bindingsKnown": {
+     "$": "any"
+    }
+   }
+  },
+  "capability.inspect/containers": {
+   "why": "#88: nothing is enabled without a reviewed profile, and what is disabled asks nobody",
+   "target": {
+    "kind": "project",
+    "id": "{project}"
+   },
+   "wrongTarget": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "input": {
+    "kind": "containers"
+   },
+   "calls": [],
+   "data": {
+    "items": [],
+    "availability": "disabled",
+    "reasons": {
+     "$": "codes"
+    },
+    "documented": true,
+    "enabled": false,
+    "configured": {
+     "$oneOf": [
+      "no",
+      "unknown"
+     ]
+    },
+    "entitled": "unknown",
+    "permission": "unknown",
+    "observed": "unknown",
+    "bindingsKnown": {
+     "$": "any"
+    }
+   }
+  },
+  "metrics.query/requests": {
+   "why": "#91: hours 12 to 17 of the published traffic. A quiet environment has rows with zero, and that is measured",
+   "target": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "wrongTarget": {
+    "kind": "d1",
+    "id": "{d1}"
+   },
+   "at": "2026-01-02T00:00:00.000Z",
+   "input": {
+    "series": "requests",
+    "resolution": "hour",
+    "window": {
+     "from": "2026-01-01T12:00:00.000Z",
+     "to": "2026-01-01T18:00:00.000Z"
+    }
+   },
+   "calls": [
+    "POST /graphql",
+    "POST /graphql"
+   ],
+   "data": null,
+   "unowned": "rows",
+   "in": {
+    "aurora-production": {
+     "data": {
+      "items": [
+       {
+        "at": "2026-01-01T12:00:00.000Z",
+        "state": "measured",
+        "value": 112
+       },
+       {
+        "at": "2026-01-01T13:00:00.000Z",
+        "state": "measured",
+        "value": 113
+       },
+       {
+        "at": "2026-01-01T14:00:00.000Z",
+        "state": "measured",
+        "value": 114
+       },
+       {
+        "at": "2026-01-01T15:00:00.000Z",
+        "state": "measured",
+        "value": 115
+       },
+       {
+        "at": "2026-01-01T16:00:00.000Z",
+        "state": "measured",
+        "value": 116
+       },
+       {
+        "at": "2026-01-01T17:00:00.000Z",
+        "state": "measured",
+        "value": 117
+       }
+      ],
+      "unit": "requests",
+      "sampling": {
+       "method": "adaptive",
+       "state": "unknown"
+      },
+      "completeness": "complete",
+      "states": {
+       "measured": 6,
+       "no-rows": 0,
+       "unknown": 0,
+       "open": 0,
+       "not-retained": 0
+      },
+      "lagSeconds?": {
+       "$": "any"
+      },
+      "source": {
+       "dataset": "workersInvocationsAdaptive",
+       "queryId": "worker-requests-by-hour"
+      },
+      "resolution": "hour",
+      "total?": {
+       "value": 687
+      }
+     }
+    },
+    "aurora-preview": {
+     "data": {
+      "items": [
+       {
+        "at": "2026-01-01T12:00:00.000Z",
+        "state": "measured",
+        "value": 10
+       },
+       {
+        "at": "2026-01-01T13:00:00.000Z",
+        "state": "measured",
+        "value": 10
+       },
+       {
+        "at": "2026-01-01T14:00:00.000Z",
+        "state": "measured",
+        "value": 10
+       },
+       {
+        "at": "2026-01-01T15:00:00.000Z",
+        "state": "measured",
+        "value": 10
+       },
+       {
+        "at": "2026-01-01T16:00:00.000Z",
+        "state": "measured",
+        "value": 10
+       },
+       {
+        "at": "2026-01-01T17:00:00.000Z",
+        "state": "measured",
+        "value": 10
+       }
+      ],
+      "unit": "requests",
+      "sampling": {
+       "method": "adaptive",
+       "state": "unknown"
+      },
+      "completeness": "complete",
+      "states": {
+       "measured": 6,
+       "no-rows": 0,
+       "unknown": 0,
+       "open": 0,
+       "not-retained": 0
+      },
+      "lagSeconds?": {
+       "$": "any"
+      },
+      "source": {
+       "dataset": "workersInvocationsAdaptive",
+       "queryId": "worker-requests-by-hour"
+      },
+      "resolution": "hour",
+      "total?": {
+       "value": 60
+      }
+     }
+    },
+    "aurora-development": {
+     "data": {
+      "items": [
+       {
+        "at": "2026-01-01T12:00:00.000Z",
+        "state": "measured",
+        "value": 0
+       },
+       {
+        "at": "2026-01-01T13:00:00.000Z",
+        "state": "measured",
+        "value": 0
+       },
+       {
+        "at": "2026-01-01T14:00:00.000Z",
+        "state": "measured",
+        "value": 0
+       },
+       {
+        "at": "2026-01-01T15:00:00.000Z",
+        "state": "measured",
+        "value": 0
+       },
+       {
+        "at": "2026-01-01T16:00:00.000Z",
+        "state": "measured",
+        "value": 0
+       },
+       {
+        "at": "2026-01-01T17:00:00.000Z",
+        "state": "measured",
+        "value": 0
+       }
+      ],
+      "unit": "requests",
+      "sampling": {
+       "method": "adaptive",
+       "state": "unknown"
+      },
+      "completeness": "complete",
+      "states": {
+       "measured": 6,
+       "no-rows": 0,
+       "unknown": 0,
+       "open": 0,
+       "not-retained": 0
+      },
+      "lagSeconds?": {
+       "$": "any"
+      },
+      "source": {
+       "dataset": "workersInvocationsAdaptive",
+       "queryId": "worker-requests-by-hour"
+      },
+      "resolution": "hour",
+      "total?": {
+       "value": 0
+      }
+     }
+    },
+    "borealis-production": {
+     "data": {
+      "items": [
+       {
+        "at": "2026-01-01T12:00:00.000Z",
+        "state": "measured",
+        "value": 212
+       },
+       {
+        "at": "2026-01-01T13:00:00.000Z",
+        "state": "measured",
+        "value": 213
+       },
+       {
+        "at": "2026-01-01T14:00:00.000Z",
+        "state": "measured",
+        "value": 214
+       },
+       {
+        "at": "2026-01-01T15:00:00.000Z",
+        "state": "measured",
+        "value": 215
+       },
+       {
+        "at": "2026-01-01T16:00:00.000Z",
+        "state": "measured",
+        "value": 216
+       },
+       {
+        "at": "2026-01-01T17:00:00.000Z",
+        "state": "measured",
+        "value": 217
+       }
+      ],
+      "unit": "requests",
+      "sampling": {
+       "method": "adaptive",
+       "state": "unknown"
+      },
+      "completeness": "complete",
+      "states": {
+       "measured": 6,
+       "no-rows": 0,
+       "unknown": 0,
+       "open": 0,
+       "not-retained": 0
+      },
+      "lagSeconds?": {
+       "$": "any"
+      },
+      "source": {
+       "dataset": "workersInvocationsAdaptive",
+       "queryId": "worker-requests-by-hour"
+      },
+      "resolution": "hour",
+      "total?": {
+       "value": 1287
+      }
+     }
+    },
+    "borealis-preview": {
+     "data": {
+      "items": [
+       {
+        "at": "2026-01-01T12:00:00.000Z",
+        "state": "measured",
+        "value": 20
+       },
+       {
+        "at": "2026-01-01T13:00:00.000Z",
+        "state": "measured",
+        "value": 20
+       },
+       {
+        "at": "2026-01-01T14:00:00.000Z",
+        "state": "measured",
+        "value": 20
+       },
+       {
+        "at": "2026-01-01T15:00:00.000Z",
+        "state": "measured",
+        "value": 20
+       },
+       {
+        "at": "2026-01-01T16:00:00.000Z",
+        "state": "measured",
+        "value": 20
+       },
+       {
+        "at": "2026-01-01T17:00:00.000Z",
+        "state": "measured",
+        "value": 20
+       }
+      ],
+      "unit": "requests",
+      "sampling": {
+       "method": "adaptive",
+       "state": "unknown"
+      },
+      "completeness": "complete",
+      "states": {
+       "measured": 6,
+       "no-rows": 0,
+       "unknown": 0,
+       "open": 0,
+       "not-retained": 0
+      },
+      "lagSeconds?": {
+       "$": "any"
+      },
+      "source": {
+       "dataset": "workersInvocationsAdaptive",
+       "queryId": "worker-requests-by-hour"
+      },
+      "resolution": "hour",
+      "total?": {
+       "value": 120
+      }
+     }
+    },
+    "borealis-development": {
+     "data": {
+      "items": [
+       {
+        "at": "2026-01-01T12:00:00.000Z",
+        "state": "measured",
+        "value": 0
+       },
+       {
+        "at": "2026-01-01T13:00:00.000Z",
+        "state": "measured",
+        "value": 0
+       },
+       {
+        "at": "2026-01-01T14:00:00.000Z",
+        "state": "measured",
+        "value": 0
+       },
+       {
+        "at": "2026-01-01T15:00:00.000Z",
+        "state": "measured",
+        "value": 0
+       },
+       {
+        "at": "2026-01-01T16:00:00.000Z",
+        "state": "measured",
+        "value": 0
+       },
+       {
+        "at": "2026-01-01T17:00:00.000Z",
+        "state": "measured",
+        "value": 0
+       }
+      ],
+      "unit": "requests",
+      "sampling": {
+       "method": "adaptive",
+       "state": "unknown"
+      },
+      "completeness": "complete",
+      "states": {
+       "measured": 6,
+       "no-rows": 0,
+       "unknown": 0,
+       "open": 0,
+       "not-retained": 0
+      },
+      "lagSeconds?": {
+       "$": "any"
+      },
+      "source": {
+       "dataset": "workersInvocationsAdaptive",
+       "queryId": "worker-requests-by-hour"
+      },
+      "resolution": "hour",
+      "total?": {
+       "value": 0
+      }
+     }
+    }
+   }
+  },
+  "metrics.query/errors": {
+   "why": "#91: only one hour has errors",
+   "target": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "wrongTarget": {
+    "kind": "d1",
+    "id": "{d1}"
+   },
+   "at": "2026-01-02T00:00:00.000Z",
+   "input": {
+    "series": "errors",
+    "resolution": "hour",
+    "window": {
+     "from": "2026-01-01T12:00:00.000Z",
+     "to": "2026-01-01T18:00:00.000Z"
+    }
+   },
+   "calls": [
+    "POST /graphql",
+    "POST /graphql"
+   ],
+   "data": null,
+   "unowned": "rows",
+   "in": {
+    "aurora-production": {
+     "data": {
+      "items": [
+       {
+        "at": "2026-01-01T12:00:00.000Z",
+        "state": "measured",
+        "value": 0
+       },
+       {
+        "at": "2026-01-01T13:00:00.000Z",
+        "state": "measured",
+        "value": 0
+       },
+       {
+        "at": "2026-01-01T14:00:00.000Z",
+        "state": "measured",
+        "value": 28
+       },
+       {
+        "at": "2026-01-01T15:00:00.000Z",
+        "state": "measured",
+        "value": 0
+       },
+       {
+        "at": "2026-01-01T16:00:00.000Z",
+        "state": "measured",
+        "value": 0
+       },
+       {
+        "at": "2026-01-01T17:00:00.000Z",
+        "state": "measured",
+        "value": 0
+       }
+      ],
+      "unit": "errors",
+      "sampling": {
+       "method": "adaptive",
+       "state": "unknown"
+      },
+      "completeness": "complete",
+      "states": {
+       "measured": 6,
+       "no-rows": 0,
+       "unknown": 0,
+       "open": 0,
+       "not-retained": 0
+      },
+      "lagSeconds?": {
+       "$": "any"
+      },
+      "source": {
+       "dataset": "workersInvocationsAdaptive",
+       "queryId": "worker-requests-by-hour"
+      },
+      "resolution": "hour",
+      "total?": {
+       "value": 28
+      }
+     }
+    },
+    "aurora-preview": {
+     "data": {
+      "items": [
+       {
+        "at": "2026-01-01T12:00:00.000Z",
+        "state": "measured",
+        "value": 0
+       },
+       {
+        "at": "2026-01-01T13:00:00.000Z",
+        "state": "measured",
+        "value": 0
+       },
+       {
+        "at": "2026-01-01T14:00:00.000Z",
+        "state": "measured",
+        "value": 0
+       },
+       {
+        "at": "2026-01-01T15:00:00.000Z",
+        "state": "measured",
+        "value": 0
+       },
+       {
+        "at": "2026-01-01T16:00:00.000Z",
+        "state": "measured",
+        "value": 0
+       },
+       {
+        "at": "2026-01-01T17:00:00.000Z",
+        "state": "measured",
+        "value": 0
+       }
+      ],
+      "unit": "errors",
+      "sampling": {
+       "method": "adaptive",
+       "state": "unknown"
+      },
+      "completeness": "complete",
+      "states": {
+       "measured": 6,
+       "no-rows": 0,
+       "unknown": 0,
+       "open": 0,
+       "not-retained": 0
+      },
+      "lagSeconds?": {
+       "$": "any"
+      },
+      "source": {
+       "dataset": "workersInvocationsAdaptive",
+       "queryId": "worker-requests-by-hour"
+      },
+      "resolution": "hour",
+      "total?": {
+       "value": 0
+      }
+     }
+    },
+    "aurora-development": {
+     "data": {
+      "items": [
+       {
+        "at": "2026-01-01T12:00:00.000Z",
+        "state": "measured",
+        "value": 0
+       },
+       {
+        "at": "2026-01-01T13:00:00.000Z",
+        "state": "measured",
+        "value": 0
+       },
+       {
+        "at": "2026-01-01T14:00:00.000Z",
+        "state": "measured",
+        "value": 0
+       },
+       {
+        "at": "2026-01-01T15:00:00.000Z",
+        "state": "measured",
+        "value": 0
+       },
+       {
+        "at": "2026-01-01T16:00:00.000Z",
+        "state": "measured",
+        "value": 0
+       },
+       {
+        "at": "2026-01-01T17:00:00.000Z",
+        "state": "measured",
+        "value": 0
+       }
+      ],
+      "unit": "errors",
+      "sampling": {
+       "method": "adaptive",
+       "state": "unknown"
+      },
+      "completeness": "complete",
+      "states": {
+       "measured": 6,
+       "no-rows": 0,
+       "unknown": 0,
+       "open": 0,
+       "not-retained": 0
+      },
+      "lagSeconds?": {
+       "$": "any"
+      },
+      "source": {
+       "dataset": "workersInvocationsAdaptive",
+       "queryId": "worker-requests-by-hour"
+      },
+      "resolution": "hour",
+      "total?": {
+       "value": 0
+      }
+     }
+    },
+    "borealis-production": {
+     "data": {
+      "items": [
+       {
+        "at": "2026-01-01T12:00:00.000Z",
+        "state": "measured",
+        "value": 0
+       },
+       {
+        "at": "2026-01-01T13:00:00.000Z",
+        "state": "measured",
+        "value": 0
+       },
+       {
+        "at": "2026-01-01T14:00:00.000Z",
+        "state": "measured",
+        "value": 53
+       },
+       {
+        "at": "2026-01-01T15:00:00.000Z",
+        "state": "measured",
+        "value": 0
+       },
+       {
+        "at": "2026-01-01T16:00:00.000Z",
+        "state": "measured",
+        "value": 0
+       },
+       {
+        "at": "2026-01-01T17:00:00.000Z",
+        "state": "measured",
+        "value": 0
+       }
+      ],
+      "unit": "errors",
+      "sampling": {
+       "method": "adaptive",
+       "state": "unknown"
+      },
+      "completeness": "complete",
+      "states": {
+       "measured": 6,
+       "no-rows": 0,
+       "unknown": 0,
+       "open": 0,
+       "not-retained": 0
+      },
+      "lagSeconds?": {
+       "$": "any"
+      },
+      "source": {
+       "dataset": "workersInvocationsAdaptive",
+       "queryId": "worker-requests-by-hour"
+      },
+      "resolution": "hour",
+      "total?": {
+       "value": 53
+      }
+     }
+    },
+    "borealis-preview": {
+     "data": {
+      "items": [
+       {
+        "at": "2026-01-01T12:00:00.000Z",
+        "state": "measured",
+        "value": 0
+       },
+       {
+        "at": "2026-01-01T13:00:00.000Z",
+        "state": "measured",
+        "value": 0
+       },
+       {
+        "at": "2026-01-01T14:00:00.000Z",
+        "state": "measured",
+        "value": 0
+       },
+       {
+        "at": "2026-01-01T15:00:00.000Z",
+        "state": "measured",
+        "value": 0
+       },
+       {
+        "at": "2026-01-01T16:00:00.000Z",
+        "state": "measured",
+        "value": 0
+       },
+       {
+        "at": "2026-01-01T17:00:00.000Z",
+        "state": "measured",
+        "value": 0
+       }
+      ],
+      "unit": "errors",
+      "sampling": {
+       "method": "adaptive",
+       "state": "unknown"
+      },
+      "completeness": "complete",
+      "states": {
+       "measured": 6,
+       "no-rows": 0,
+       "unknown": 0,
+       "open": 0,
+       "not-retained": 0
+      },
+      "lagSeconds?": {
+       "$": "any"
+      },
+      "source": {
+       "dataset": "workersInvocationsAdaptive",
+       "queryId": "worker-requests-by-hour"
+      },
+      "resolution": "hour",
+      "total?": {
+       "value": 0
+      }
+     }
+    },
+    "borealis-development": {
+     "data": {
+      "items": [
+       {
+        "at": "2026-01-01T12:00:00.000Z",
+        "state": "measured",
+        "value": 0
+       },
+       {
+        "at": "2026-01-01T13:00:00.000Z",
+        "state": "measured",
+        "value": 0
+       },
+       {
+        "at": "2026-01-01T14:00:00.000Z",
+        "state": "measured",
+        "value": 0
+       },
+       {
+        "at": "2026-01-01T15:00:00.000Z",
+        "state": "measured",
+        "value": 0
+       },
+       {
+        "at": "2026-01-01T16:00:00.000Z",
+        "state": "measured",
+        "value": 0
+       },
+       {
+        "at": "2026-01-01T17:00:00.000Z",
+        "state": "measured",
+        "value": 0
+       }
+      ],
+      "unit": "errors",
+      "sampling": {
+       "method": "adaptive",
+       "state": "unknown"
+      },
+      "completeness": "complete",
+      "states": {
+       "measured": 6,
+       "no-rows": 0,
+       "unknown": 0,
+       "open": 0,
+       "not-retained": 0
+      },
+      "lagSeconds?": {
+       "$": "any"
+      },
+      "source": {
+       "dataset": "workersInvocationsAdaptive",
+       "queryId": "worker-requests-by-hour"
+      },
+      "resolution": "hour",
+      "total?": {
+       "value": 0
+      }
+     }
+    }
+   }
+  },
+  "metrics.query/error-rate": {
+   "why": "#91: worked out from both counts. Without requests there is no rate",
+   "target": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "wrongTarget": {
+    "kind": "d1",
+    "id": "{d1}"
+   },
+   "at": "2026-01-02T00:00:00.000Z",
+   "input": {
+    "series": "error-rate",
+    "resolution": "hour",
+    "window": {
+     "from": "2026-01-01T12:00:00.000Z",
+     "to": "2026-01-01T18:00:00.000Z"
+    }
+   },
+   "calls": [
+    "POST /graphql",
+    "POST /graphql"
+   ],
+   "data": null,
+   "unowned": "rows",
+   "in": {
+    "aurora-production": {
+     "data": {
+      "items": [
+       {
+        "at": "2026-01-01T12:00:00.000Z",
+        "state": "measured",
+        "value": 0,
+        "numerator": 0,
+        "denominator": 112
+       },
+       {
+        "at": "2026-01-01T13:00:00.000Z",
+        "state": "measured",
+        "value": 0,
+        "numerator": 0,
+        "denominator": 113
+       },
+       {
+        "at": "2026-01-01T14:00:00.000Z",
+        "state": "measured",
+        "value": 0.24561403508771928,
+        "numerator": 28,
+        "denominator": 114
+       },
+       {
+        "at": "2026-01-01T15:00:00.000Z",
+        "state": "measured",
+        "value": 0,
+        "numerator": 0,
+        "denominator": 115
+       },
+       {
+        "at": "2026-01-01T16:00:00.000Z",
+        "state": "measured",
+        "value": 0,
+        "numerator": 0,
+        "denominator": 116
+       },
+       {
+        "at": "2026-01-01T17:00:00.000Z",
+        "state": "measured",
+        "value": 0,
+        "numerator": 0,
+        "denominator": 117
+       }
+      ],
+      "unit": {
+       "$": "code"
+      },
+      "sampling": {
+       "method": "adaptive",
+       "state": "unknown"
+      },
+      "completeness": "complete",
+      "states": {
+       "measured": 6,
+       "no-rows": 0,
+       "unknown": 0,
+       "open": 0,
+       "not-retained": 0
+      },
+      "lagSeconds?": {
+       "$": "any"
+      },
+      "source": {
+       "dataset": "workersInvocationsAdaptive",
+       "queryId": "worker-requests-by-hour"
+      },
+      "resolution": "hour",
+      "total?": {
+       "value": 0.040756914119359534,
+       "numerator": 28,
+       "denominator": 687
+      }
+     }
+    },
+    "aurora-preview": {
+     "data": {
+      "items": [
+       {
+        "at": "2026-01-01T12:00:00.000Z",
+        "state": "measured",
+        "value": 0,
+        "numerator": 0,
+        "denominator": 10
+       },
+       {
+        "at": "2026-01-01T13:00:00.000Z",
+        "state": "measured",
+        "value": 0,
+        "numerator": 0,
+        "denominator": 10
+       },
+       {
+        "at": "2026-01-01T14:00:00.000Z",
+        "state": "measured",
+        "value": 0,
+        "numerator": 0,
+        "denominator": 10
+       },
+       {
+        "at": "2026-01-01T15:00:00.000Z",
+        "state": "measured",
+        "value": 0,
+        "numerator": 0,
+        "denominator": 10
+       },
+       {
+        "at": "2026-01-01T16:00:00.000Z",
+        "state": "measured",
+        "value": 0,
+        "numerator": 0,
+        "denominator": 10
+       },
+       {
+        "at": "2026-01-01T17:00:00.000Z",
+        "state": "measured",
+        "value": 0,
+        "numerator": 0,
+        "denominator": 10
+       }
+      ],
+      "unit": {
+       "$": "code"
+      },
+      "sampling": {
+       "method": "adaptive",
+       "state": "unknown"
+      },
+      "completeness": "complete",
+      "states": {
+       "measured": 6,
+       "no-rows": 0,
+       "unknown": 0,
+       "open": 0,
+       "not-retained": 0
+      },
+      "lagSeconds?": {
+       "$": "any"
+      },
+      "source": {
+       "dataset": "workersInvocationsAdaptive",
+       "queryId": "worker-requests-by-hour"
+      },
+      "resolution": "hour",
+      "total?": {
+       "value": 0,
+       "numerator": 0,
+       "denominator": 60
+      }
+     }
+    },
+    "aurora-development": {
+     "data": {
+      "items": [
+       {
+        "at": "2026-01-01T12:00:00.000Z",
+        "state": "unknown",
+        "numerator": 0,
+        "denominator": 0
+       },
+       {
+        "at": "2026-01-01T13:00:00.000Z",
+        "state": "unknown",
+        "numerator": 0,
+        "denominator": 0
+       },
+       {
+        "at": "2026-01-01T14:00:00.000Z",
+        "state": "unknown",
+        "numerator": 0,
+        "denominator": 0
+       },
+       {
+        "at": "2026-01-01T15:00:00.000Z",
+        "state": "unknown",
+        "numerator": 0,
+        "denominator": 0
+       },
+       {
+        "at": "2026-01-01T16:00:00.000Z",
+        "state": "unknown",
+        "numerator": 0,
+        "denominator": 0
+       },
+       {
+        "at": "2026-01-01T17:00:00.000Z",
+        "state": "unknown",
+        "numerator": 0,
+        "denominator": 0
+       }
+      ],
+      "unit": {
+       "$": "code"
+      },
+      "sampling": {
+       "method": "adaptive",
+       "state": "unknown"
+      },
+      "completeness": "complete",
+      "states": {
+       "measured": 0,
+       "no-rows": 0,
+       "unknown": 6,
+       "open": 0,
+       "not-retained": 0
+      },
+      "lagSeconds?": {
+       "$": "any"
+      },
+      "source": {
+       "dataset": "workersInvocationsAdaptive",
+       "queryId": "worker-requests-by-hour"
+      },
+      "resolution": "hour",
+      "total?": {
+       "numerator": 0,
+       "denominator": 0
+      }
+     }
+    },
+    "borealis-production": {
+     "data": {
+      "items": [
+       {
+        "at": "2026-01-01T12:00:00.000Z",
+        "state": "measured",
+        "value": 0,
+        "numerator": 0,
+        "denominator": 212
+       },
+       {
+        "at": "2026-01-01T13:00:00.000Z",
+        "state": "measured",
+        "value": 0,
+        "numerator": 0,
+        "denominator": 213
+       },
+       {
+        "at": "2026-01-01T14:00:00.000Z",
+        "state": "measured",
+        "value": 0.24766355140186916,
+        "numerator": 53,
+        "denominator": 214
+       },
+       {
+        "at": "2026-01-01T15:00:00.000Z",
+        "state": "measured",
+        "value": 0,
+        "numerator": 0,
+        "denominator": 215
+       },
+       {
+        "at": "2026-01-01T16:00:00.000Z",
+        "state": "measured",
+        "value": 0,
+        "numerator": 0,
+        "denominator": 216
+       },
+       {
+        "at": "2026-01-01T17:00:00.000Z",
+        "state": "measured",
+        "value": 0,
+        "numerator": 0,
+        "denominator": 217
+       }
+      ],
+      "unit": {
+       "$": "code"
+      },
+      "sampling": {
+       "method": "adaptive",
+       "state": "unknown"
+      },
+      "completeness": "complete",
+      "states": {
+       "measured": 6,
+       "no-rows": 0,
+       "unknown": 0,
+       "open": 0,
+       "not-retained": 0
+      },
+      "lagSeconds?": {
+       "$": "any"
+      },
+      "source": {
+       "dataset": "workersInvocationsAdaptive",
+       "queryId": "worker-requests-by-hour"
+      },
+      "resolution": "hour",
+      "total?": {
+       "value": 0.041181041181041184,
+       "numerator": 53,
+       "denominator": 1287
+      }
+     }
+    },
+    "borealis-preview": {
+     "data": {
+      "items": [
+       {
+        "at": "2026-01-01T12:00:00.000Z",
+        "state": "measured",
+        "value": 0,
+        "numerator": 0,
+        "denominator": 20
+       },
+       {
+        "at": "2026-01-01T13:00:00.000Z",
+        "state": "measured",
+        "value": 0,
+        "numerator": 0,
+        "denominator": 20
+       },
+       {
+        "at": "2026-01-01T14:00:00.000Z",
+        "state": "measured",
+        "value": 0,
+        "numerator": 0,
+        "denominator": 20
+       },
+       {
+        "at": "2026-01-01T15:00:00.000Z",
+        "state": "measured",
+        "value": 0,
+        "numerator": 0,
+        "denominator": 20
+       },
+       {
+        "at": "2026-01-01T16:00:00.000Z",
+        "state": "measured",
+        "value": 0,
+        "numerator": 0,
+        "denominator": 20
+       },
+       {
+        "at": "2026-01-01T17:00:00.000Z",
+        "state": "measured",
+        "value": 0,
+        "numerator": 0,
+        "denominator": 20
+       }
+      ],
+      "unit": {
+       "$": "code"
+      },
+      "sampling": {
+       "method": "adaptive",
+       "state": "unknown"
+      },
+      "completeness": "complete",
+      "states": {
+       "measured": 6,
+       "no-rows": 0,
+       "unknown": 0,
+       "open": 0,
+       "not-retained": 0
+      },
+      "lagSeconds?": {
+       "$": "any"
+      },
+      "source": {
+       "dataset": "workersInvocationsAdaptive",
+       "queryId": "worker-requests-by-hour"
+      },
+      "resolution": "hour",
+      "total?": {
+       "value": 0,
+       "numerator": 0,
+       "denominator": 120
+      }
+     }
+    },
+    "borealis-development": {
+     "data": {
+      "items": [
+       {
+        "at": "2026-01-01T12:00:00.000Z",
+        "state": "unknown",
+        "numerator": 0,
+        "denominator": 0
+       },
+       {
+        "at": "2026-01-01T13:00:00.000Z",
+        "state": "unknown",
+        "numerator": 0,
+        "denominator": 0
+       },
+       {
+        "at": "2026-01-01T14:00:00.000Z",
+        "state": "unknown",
+        "numerator": 0,
+        "denominator": 0
+       },
+       {
+        "at": "2026-01-01T15:00:00.000Z",
+        "state": "unknown",
+        "numerator": 0,
+        "denominator": 0
+       },
+       {
+        "at": "2026-01-01T16:00:00.000Z",
+        "state": "unknown",
+        "numerator": 0,
+        "denominator": 0
+       },
+       {
+        "at": "2026-01-01T17:00:00.000Z",
+        "state": "unknown",
+        "numerator": 0,
+        "denominator": 0
+       }
+      ],
+      "unit": {
+       "$": "code"
+      },
+      "sampling": {
+       "method": "adaptive",
+       "state": "unknown"
+      },
+      "completeness": "complete",
+      "states": {
+       "measured": 0,
+       "no-rows": 0,
+       "unknown": 6,
+       "open": 0,
+       "not-retained": 0
+      },
+      "lagSeconds?": {
+       "$": "any"
+      },
+      "source": {
+       "dataset": "workersInvocationsAdaptive",
+       "queryId": "worker-requests-by-hour"
+      },
+      "resolution": "hour",
+      "total?": {
+       "numerator": 0,
+       "denominator": 0
+      }
+     }
+    }
+   }
+  },
+  "metrics.query/cpu": {
+   "why": "#91: percentiles as they are, and none without requests",
+   "target": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "wrongTarget": {
+    "kind": "d1",
+    "id": "{d1}"
+   },
+   "at": "2026-01-02T00:00:00.000Z",
+   "input": {
+    "series": "cpu",
+    "resolution": "hour",
+    "window": {
+     "from": "2026-01-01T12:00:00.000Z",
+     "to": "2026-01-01T18:00:00.000Z"
+    }
+   },
+   "calls": [
+    "POST /graphql",
+    "POST /graphql"
+   ],
+   "data": null,
+   "unowned": "rows",
+   "in": {
+    "aurora-production": {
+     "data": {
+      "items": [
+       {
+        "at": "2026-01-01T12:00:00.000Z",
+        "state": "measured",
+        "p50": 2000,
+        "p99": 9000,
+        "requests": 112
+       },
+       {
+        "at": "2026-01-01T13:00:00.000Z",
+        "state": "measured",
+        "p50": 2000,
+        "p99": 9000,
+        "requests": 113
+       },
+       {
+        "at": "2026-01-01T14:00:00.000Z",
+        "state": "measured",
+        "p50": 2000,
+        "p99": 9000,
+        "requests": 114
+       },
+       {
+        "at": "2026-01-01T15:00:00.000Z",
+        "state": "measured",
+        "p50": 2000,
+        "p99": 9000,
+        "requests": 115
+       },
+       {
+        "at": "2026-01-01T16:00:00.000Z",
+        "state": "measured",
+        "p50": 2000,
+        "p99": 9000,
+        "requests": 116
+       },
+       {
+        "at": "2026-01-01T17:00:00.000Z",
+        "state": "measured",
+        "p50": 2000,
+        "p99": 9000,
+        "requests": 117
+       }
+      ],
+      "unit": "cpu-time-unconfirmed",
+      "sampling": {
+       "method": "adaptive",
+       "state": "unknown"
+      },
+      "completeness": "complete",
+      "states": {
+       "measured": 6,
+       "no-rows": 0,
+       "unknown": 0,
+       "open": 0,
+       "not-retained": 0
+      },
+      "lagSeconds?": {
+       "$": "any"
+      },
+      "source": {
+       "dataset": "workersInvocationsAdaptive",
+       "queryId": "worker-cpu-by-hour"
+      },
+      "resolution": "hour"
+     }
+    },
+    "aurora-preview": {
+     "data": {
+      "items": [
+       {
+        "at": "2026-01-01T12:00:00.000Z",
+        "state": "measured",
+        "p50": 2000,
+        "p99": 9000,
+        "requests": 10
+       },
+       {
+        "at": "2026-01-01T13:00:00.000Z",
+        "state": "measured",
+        "p50": 2000,
+        "p99": 9000,
+        "requests": 10
+       },
+       {
+        "at": "2026-01-01T14:00:00.000Z",
+        "state": "measured",
+        "p50": 2000,
+        "p99": 9000,
+        "requests": 10
+       },
+       {
+        "at": "2026-01-01T15:00:00.000Z",
+        "state": "measured",
+        "p50": 2000,
+        "p99": 9000,
+        "requests": 10
+       },
+       {
+        "at": "2026-01-01T16:00:00.000Z",
+        "state": "measured",
+        "p50": 2000,
+        "p99": 9000,
+        "requests": 10
+       },
+       {
+        "at": "2026-01-01T17:00:00.000Z",
+        "state": "measured",
+        "p50": 2000,
+        "p99": 9000,
+        "requests": 10
+       }
+      ],
+      "unit": "cpu-time-unconfirmed",
+      "sampling": {
+       "method": "adaptive",
+       "state": "unknown"
+      },
+      "completeness": "complete",
+      "states": {
+       "measured": 6,
+       "no-rows": 0,
+       "unknown": 0,
+       "open": 0,
+       "not-retained": 0
+      },
+      "lagSeconds?": {
+       "$": "any"
+      },
+      "source": {
+       "dataset": "workersInvocationsAdaptive",
+       "queryId": "worker-cpu-by-hour"
+      },
+      "resolution": "hour"
+     }
+    },
+    "aurora-development": {
+     "data": {
+      "items": [
+       {
+        "at": "2026-01-01T12:00:00.000Z",
+        "state": "unknown",
+        "requests": 0
+       },
+       {
+        "at": "2026-01-01T13:00:00.000Z",
+        "state": "unknown",
+        "requests": 0
+       },
+       {
+        "at": "2026-01-01T14:00:00.000Z",
+        "state": "unknown",
+        "requests": 0
+       },
+       {
+        "at": "2026-01-01T15:00:00.000Z",
+        "state": "unknown",
+        "requests": 0
+       },
+       {
+        "at": "2026-01-01T16:00:00.000Z",
+        "state": "unknown",
+        "requests": 0
+       },
+       {
+        "at": "2026-01-01T17:00:00.000Z",
+        "state": "unknown",
+        "requests": 0
+       }
+      ],
+      "unit": "cpu-time-unconfirmed",
+      "sampling": {
+       "method": "adaptive",
+       "state": "unknown"
+      },
+      "completeness": "complete",
+      "states": {
+       "measured": 0,
+       "no-rows": 0,
+       "unknown": 6,
+       "open": 0,
+       "not-retained": 0
+      },
+      "lagSeconds?": {
+       "$": "any"
+      },
+      "source": {
+       "dataset": "workersInvocationsAdaptive",
+       "queryId": "worker-cpu-by-hour"
+      },
+      "resolution": "hour"
+     }
+    },
+    "borealis-production": {
+     "data": {
+      "items": [
+       {
+        "at": "2026-01-01T12:00:00.000Z",
+        "state": "measured",
+        "p50": 2000,
+        "p99": 9000,
+        "requests": 212
+       },
+       {
+        "at": "2026-01-01T13:00:00.000Z",
+        "state": "measured",
+        "p50": 2000,
+        "p99": 9000,
+        "requests": 213
+       },
+       {
+        "at": "2026-01-01T14:00:00.000Z",
+        "state": "measured",
+        "p50": 2000,
+        "p99": 9000,
+        "requests": 214
+       },
+       {
+        "at": "2026-01-01T15:00:00.000Z",
+        "state": "measured",
+        "p50": 2000,
+        "p99": 9000,
+        "requests": 215
+       },
+       {
+        "at": "2026-01-01T16:00:00.000Z",
+        "state": "measured",
+        "p50": 2000,
+        "p99": 9000,
+        "requests": 216
+       },
+       {
+        "at": "2026-01-01T17:00:00.000Z",
+        "state": "measured",
+        "p50": 2000,
+        "p99": 9000,
+        "requests": 217
+       }
+      ],
+      "unit": "cpu-time-unconfirmed",
+      "sampling": {
+       "method": "adaptive",
+       "state": "unknown"
+      },
+      "completeness": "complete",
+      "states": {
+       "measured": 6,
+       "no-rows": 0,
+       "unknown": 0,
+       "open": 0,
+       "not-retained": 0
+      },
+      "lagSeconds?": {
+       "$": "any"
+      },
+      "source": {
+       "dataset": "workersInvocationsAdaptive",
+       "queryId": "worker-cpu-by-hour"
+      },
+      "resolution": "hour"
+     }
+    },
+    "borealis-preview": {
+     "data": {
+      "items": [
+       {
+        "at": "2026-01-01T12:00:00.000Z",
+        "state": "measured",
+        "p50": 2000,
+        "p99": 9000,
+        "requests": 20
+       },
+       {
+        "at": "2026-01-01T13:00:00.000Z",
+        "state": "measured",
+        "p50": 2000,
+        "p99": 9000,
+        "requests": 20
+       },
+       {
+        "at": "2026-01-01T14:00:00.000Z",
+        "state": "measured",
+        "p50": 2000,
+        "p99": 9000,
+        "requests": 20
+       },
+       {
+        "at": "2026-01-01T15:00:00.000Z",
+        "state": "measured",
+        "p50": 2000,
+        "p99": 9000,
+        "requests": 20
+       },
+       {
+        "at": "2026-01-01T16:00:00.000Z",
+        "state": "measured",
+        "p50": 2000,
+        "p99": 9000,
+        "requests": 20
+       },
+       {
+        "at": "2026-01-01T17:00:00.000Z",
+        "state": "measured",
+        "p50": 2000,
+        "p99": 9000,
+        "requests": 20
+       }
+      ],
+      "unit": "cpu-time-unconfirmed",
+      "sampling": {
+       "method": "adaptive",
+       "state": "unknown"
+      },
+      "completeness": "complete",
+      "states": {
+       "measured": 6,
+       "no-rows": 0,
+       "unknown": 0,
+       "open": 0,
+       "not-retained": 0
+      },
+      "lagSeconds?": {
+       "$": "any"
+      },
+      "source": {
+       "dataset": "workersInvocationsAdaptive",
+       "queryId": "worker-cpu-by-hour"
+      },
+      "resolution": "hour"
+     }
+    },
+    "borealis-development": {
+     "data": {
+      "items": [
+       {
+        "at": "2026-01-01T12:00:00.000Z",
+        "state": "unknown",
+        "requests": 0
+       },
+       {
+        "at": "2026-01-01T13:00:00.000Z",
+        "state": "unknown",
+        "requests": 0
+       },
+       {
+        "at": "2026-01-01T14:00:00.000Z",
+        "state": "unknown",
+        "requests": 0
+       },
+       {
+        "at": "2026-01-01T15:00:00.000Z",
+        "state": "unknown",
+        "requests": 0
+       },
+       {
+        "at": "2026-01-01T16:00:00.000Z",
+        "state": "unknown",
+        "requests": 0
+       },
+       {
+        "at": "2026-01-01T17:00:00.000Z",
+        "state": "unknown",
+        "requests": 0
+       }
+      ],
+      "unit": "cpu-time-unconfirmed",
+      "sampling": {
+       "method": "adaptive",
+       "state": "unknown"
+      },
+      "completeness": "complete",
+      "states": {
+       "measured": 0,
+       "no-rows": 0,
+       "unknown": 6,
+       "open": 0,
+       "not-retained": 0
+      },
+      "lagSeconds?": {
+       "$": "any"
+      },
+      "source": {
+       "dataset": "workersInvocationsAdaptive",
+       "queryId": "worker-cpu-by-hour"
+      },
+      "resolution": "hour"
+     }
+    }
+   }
+  },
+  "metrics.query/outcomes": {
+   "why": "#91: by invocation status. An hour without rows is not zero",
+   "target": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "wrongTarget": {
+    "kind": "d1",
+    "id": "{d1}"
+   },
+   "at": "2026-01-02T00:00:00.000Z",
+   "input": {
+    "series": "outcomes",
+    "resolution": "hour",
+    "window": {
+     "from": "2026-01-01T12:00:00.000Z",
+     "to": "2026-01-01T18:00:00.000Z"
+    }
+   },
+   "calls": [
+    "POST /graphql",
+    "POST /graphql"
+   ],
+   "data": null,
+   "unowned": "rows",
+   "in": {
+    "aurora-production": {
+     "data": {
+      "items": [
+       {
+        "at": "2026-01-01T12:00:00.000Z",
+        "state": "measured",
+        "value": 112,
+        "groups": {
+         "$set": [
+          {
+           "name": "success",
+           "value": 112
+          }
+         ]
+        }
+       },
+       {
+        "at": "2026-01-01T13:00:00.000Z",
+        "state": "measured",
+        "value": 113,
+        "groups": {
+         "$set": [
+          {
+           "name": "success",
+           "value": 113
+          }
+         ]
+        }
+       },
+       {
+        "at": "2026-01-01T14:00:00.000Z",
+        "state": "measured",
+        "value": 114,
+        "groups": {
+         "$set": [
+          {
+           "name": "success",
+           "value": 86
+          },
+          {
+           "name": "script-threw-exception",
+           "value": 28
+          }
+         ]
+        }
+       },
+       {
+        "at": "2026-01-01T15:00:00.000Z",
+        "state": "measured",
+        "value": 115,
+        "groups": {
+         "$set": [
+          {
+           "name": "success",
+           "value": 115
+          }
+         ]
+        }
+       },
+       {
+        "at": "2026-01-01T16:00:00.000Z",
+        "state": "measured",
+        "value": 116,
+        "groups": {
+         "$set": [
+          {
+           "name": "success",
+           "value": 116
+          }
+         ]
+        }
+       },
+       {
+        "at": "2026-01-01T17:00:00.000Z",
+        "state": "measured",
+        "value": 117,
+        "groups": {
+         "$set": [
+          {
+           "name": "success",
+           "value": 117
+          }
+         ]
+        }
+       }
+      ],
+      "unit": {
+       "$": "code"
+      },
+      "sampling": {
+       "method": "adaptive",
+       "state": "unknown"
+      },
+      "completeness": "complete",
+      "states": {
+       "measured": 6,
+       "no-rows": 0,
+       "unknown": 0,
+       "open": 0,
+       "not-retained": 0
+      },
+      "lagSeconds?": {
+       "$": "any"
+      },
+      "source": {
+       "dataset": "workersInvocationsAdaptive",
+       "queryId": "worker-outcomes-by-hour"
+      },
+      "resolution": "hour",
+      "total?": {
+       "value": 687,
+       "groups": {
+        "$set": [
+         {
+          "name": "success",
+          "value": 659
+         },
+         {
+          "name": "script-threw-exception",
+          "value": 28
+         }
+        ]
+       },
+       "sampleInterval??": 1
+      }
+     }
+    },
+    "aurora-preview": {
+     "data": {
+      "items": [
+       {
+        "at": "2026-01-01T12:00:00.000Z",
+        "state": "measured",
+        "value": 10,
+        "groups": {
+         "$set": [
+          {
+           "name": "success",
+           "value": 10
+          }
+         ]
+        }
+       },
+       {
+        "at": "2026-01-01T13:00:00.000Z",
+        "state": "measured",
+        "value": 10,
+        "groups": {
+         "$set": [
+          {
+           "name": "success",
+           "value": 10
+          }
+         ]
+        }
+       },
+       {
+        "at": "2026-01-01T14:00:00.000Z",
+        "state": "measured",
+        "value": 10,
+        "groups": {
+         "$set": [
+          {
+           "name": "success",
+           "value": 10
+          }
+         ]
+        }
+       },
+       {
+        "at": "2026-01-01T15:00:00.000Z",
+        "state": "measured",
+        "value": 10,
+        "groups": {
+         "$set": [
+          {
+           "name": "success",
+           "value": 10
+          }
+         ]
+        }
+       },
+       {
+        "at": "2026-01-01T16:00:00.000Z",
+        "state": "measured",
+        "value": 10,
+        "groups": {
+         "$set": [
+          {
+           "name": "success",
+           "value": 10
+          }
+         ]
+        }
+       },
+       {
+        "at": "2026-01-01T17:00:00.000Z",
+        "state": "measured",
+        "value": 10,
+        "groups": {
+         "$set": [
+          {
+           "name": "success",
+           "value": 10
+          }
+         ]
+        }
+       }
+      ],
+      "unit": {
+       "$": "code"
+      },
+      "sampling": {
+       "method": "adaptive",
+       "state": "unknown"
+      },
+      "completeness": "complete",
+      "states": {
+       "measured": 6,
+       "no-rows": 0,
+       "unknown": 0,
+       "open": 0,
+       "not-retained": 0
+      },
+      "lagSeconds?": {
+       "$": "any"
+      },
+      "source": {
+       "dataset": "workersInvocationsAdaptive",
+       "queryId": "worker-outcomes-by-hour"
+      },
+      "resolution": "hour",
+      "total?": {
+       "value": 60,
+       "groups": {
+        "$set": [
+         {
+          "name": "success",
+          "value": 60
+         }
+        ]
+       },
+       "sampleInterval??": 1
+      }
+     }
+    },
+    "aurora-development": {
+     "data": {
+      "items": [
+       {
+        "at": "2026-01-01T12:00:00.000Z",
+        "state": "no-rows"
+       },
+       {
+        "at": "2026-01-01T13:00:00.000Z",
+        "state": "no-rows"
+       },
+       {
+        "at": "2026-01-01T14:00:00.000Z",
+        "state": "no-rows"
+       },
+       {
+        "at": "2026-01-01T15:00:00.000Z",
+        "state": "no-rows"
+       },
+       {
+        "at": "2026-01-01T16:00:00.000Z",
+        "state": "no-rows"
+       },
+       {
+        "at": "2026-01-01T17:00:00.000Z",
+        "state": "no-rows"
+       }
+      ],
+      "unit": {
+       "$": "code"
+      },
+      "sampling": {
+       "method": "adaptive",
+       "state": "unknown"
+      },
+      "completeness": "complete",
+      "states": {
+       "measured": 0,
+       "no-rows": 6,
+       "unknown": 0,
+       "open": 0,
+       "not-retained": 0
+      },
+      "source": {
+       "dataset": "workersInvocationsAdaptive",
+       "queryId": "worker-outcomes-by-hour"
+      },
+      "resolution": "hour",
+      "lagSeconds??": {
+       "$": "any"
+      }
+     }
+    },
+    "borealis-production": {
+     "data": {
+      "items": [
+       {
+        "at": "2026-01-01T12:00:00.000Z",
+        "state": "measured",
+        "value": 212,
+        "groups": {
+         "$set": [
+          {
+           "name": "success",
+           "value": 212
+          }
+         ]
+        }
+       },
+       {
+        "at": "2026-01-01T13:00:00.000Z",
+        "state": "measured",
+        "value": 213,
+        "groups": {
+         "$set": [
+          {
+           "name": "success",
+           "value": 213
+          }
+         ]
+        }
+       },
+       {
+        "at": "2026-01-01T14:00:00.000Z",
+        "state": "measured",
+        "value": 214,
+        "groups": {
+         "$set": [
+          {
+           "name": "success",
+           "value": 161
+          },
+          {
+           "name": "script-threw-exception",
+           "value": 53
+          }
+         ]
+        }
+       },
+       {
+        "at": "2026-01-01T15:00:00.000Z",
+        "state": "measured",
+        "value": 215,
+        "groups": {
+         "$set": [
+          {
+           "name": "success",
+           "value": 215
+          }
+         ]
+        }
+       },
+       {
+        "at": "2026-01-01T16:00:00.000Z",
+        "state": "measured",
+        "value": 216,
+        "groups": {
+         "$set": [
+          {
+           "name": "success",
+           "value": 216
+          }
+         ]
+        }
+       },
+       {
+        "at": "2026-01-01T17:00:00.000Z",
+        "state": "measured",
+        "value": 217,
+        "groups": {
+         "$set": [
+          {
+           "name": "success",
+           "value": 217
+          }
+         ]
+        }
+       }
+      ],
+      "unit": {
+       "$": "code"
+      },
+      "sampling": {
+       "method": "adaptive",
+       "state": "unknown"
+      },
+      "completeness": "complete",
+      "states": {
+       "measured": 6,
+       "no-rows": 0,
+       "unknown": 0,
+       "open": 0,
+       "not-retained": 0
+      },
+      "lagSeconds?": {
+       "$": "any"
+      },
+      "source": {
+       "dataset": "workersInvocationsAdaptive",
+       "queryId": "worker-outcomes-by-hour"
+      },
+      "resolution": "hour",
+      "total?": {
+       "value": 1287,
+       "groups": {
+        "$set": [
+         {
+          "name": "success",
+          "value": 1234
+         },
+         {
+          "name": "script-threw-exception",
+          "value": 53
+         }
+        ]
+       },
+       "sampleInterval??": 1
+      }
+     }
+    },
+    "borealis-preview": {
+     "data": {
+      "items": [
+       {
+        "at": "2026-01-01T12:00:00.000Z",
+        "state": "measured",
+        "value": 20,
+        "groups": {
+         "$set": [
+          {
+           "name": "success",
+           "value": 20
+          }
+         ]
+        }
+       },
+       {
+        "at": "2026-01-01T13:00:00.000Z",
+        "state": "measured",
+        "value": 20,
+        "groups": {
+         "$set": [
+          {
+           "name": "success",
+           "value": 20
+          }
+         ]
+        }
+       },
+       {
+        "at": "2026-01-01T14:00:00.000Z",
+        "state": "measured",
+        "value": 20,
+        "groups": {
+         "$set": [
+          {
+           "name": "success",
+           "value": 20
+          }
+         ]
+        }
+       },
+       {
+        "at": "2026-01-01T15:00:00.000Z",
+        "state": "measured",
+        "value": 20,
+        "groups": {
+         "$set": [
+          {
+           "name": "success",
+           "value": 20
+          }
+         ]
+        }
+       },
+       {
+        "at": "2026-01-01T16:00:00.000Z",
+        "state": "measured",
+        "value": 20,
+        "groups": {
+         "$set": [
+          {
+           "name": "success",
+           "value": 20
+          }
+         ]
+        }
+       },
+       {
+        "at": "2026-01-01T17:00:00.000Z",
+        "state": "measured",
+        "value": 20,
+        "groups": {
+         "$set": [
+          {
+           "name": "success",
+           "value": 20
+          }
+         ]
+        }
+       }
+      ],
+      "unit": {
+       "$": "code"
+      },
+      "sampling": {
+       "method": "adaptive",
+       "state": "unknown"
+      },
+      "completeness": "complete",
+      "states": {
+       "measured": 6,
+       "no-rows": 0,
+       "unknown": 0,
+       "open": 0,
+       "not-retained": 0
+      },
+      "lagSeconds?": {
+       "$": "any"
+      },
+      "source": {
+       "dataset": "workersInvocationsAdaptive",
+       "queryId": "worker-outcomes-by-hour"
+      },
+      "resolution": "hour",
+      "total?": {
+       "value": 120,
+       "groups": {
+        "$set": [
+         {
+          "name": "success",
+          "value": 120
+         }
+        ]
+       },
+       "sampleInterval??": 1
+      }
+     }
+    },
+    "borealis-development": {
+     "data": {
+      "items": [
+       {
+        "at": "2026-01-01T12:00:00.000Z",
+        "state": "no-rows"
+       },
+       {
+        "at": "2026-01-01T13:00:00.000Z",
+        "state": "no-rows"
+       },
+       {
+        "at": "2026-01-01T14:00:00.000Z",
+        "state": "no-rows"
+       },
+       {
+        "at": "2026-01-01T15:00:00.000Z",
+        "state": "no-rows"
+       },
+       {
+        "at": "2026-01-01T16:00:00.000Z",
+        "state": "no-rows"
+       },
+       {
+        "at": "2026-01-01T17:00:00.000Z",
+        "state": "no-rows"
+       }
+      ],
+      "unit": {
+       "$": "code"
+      },
+      "sampling": {
+       "method": "adaptive",
+       "state": "unknown"
+      },
+      "completeness": "complete",
+      "states": {
+       "measured": 0,
+       "no-rows": 6,
+       "unknown": 0,
+       "open": 0,
+       "not-retained": 0
+      },
+      "source": {
+       "dataset": "workersInvocationsAdaptive",
+       "queryId": "worker-outcomes-by-hour"
+      },
+      "resolution": "hour",
+      "lagSeconds??": {
+       "$": "any"
+      }
+     }
+    }
+   }
+  },
+  "metrics.query/http-status": {
+   "why": "#91: by class, at the zone",
+   "target": {
+    "kind": "zone",
+    "id": "{zone}"
+   },
+   "wrongTarget": {
+    "kind": "d1",
+    "id": "{d1}"
+   },
+   "at": "2026-01-02T00:00:00.000Z",
+   "input": {
+    "series": "http-status",
+    "resolution": "hour",
+    "window": {
+     "from": "2026-01-01T12:00:00.000Z",
+     "to": "2026-01-01T18:00:00.000Z"
+    }
+   },
+   "calls": [
+    "POST /graphql",
+    "POST /graphql"
+   ],
+   "data": null,
+   "unowned": "rows",
+   "in": {
+    "aurora-production": {
+     "data": {
+      "items": [
+       {
+        "at": "2026-01-01T12:00:00.000Z",
+        "state": "measured",
+        "value": 112,
+        "groups": {
+         "$set": [
+          {
+           "name": "2xx",
+           "value": 112
+          }
+         ]
+        },
+        "sampleInterval??": 1
+       },
+       {
+        "at": "2026-01-01T13:00:00.000Z",
+        "state": "measured",
+        "value": 113,
+        "groups": {
+         "$set": [
+          {
+           "name": "2xx",
+           "value": 113
+          }
+         ]
+        },
+        "sampleInterval??": 1
+       },
+       {
+        "at": "2026-01-01T14:00:00.000Z",
+        "state": "measured",
+        "value": 114,
+        "groups": {
+         "$set": [
+          {
+           "name": "2xx",
+           "value": 86
+          },
+          {
+           "name": "5xx",
+           "value": 28
+          }
+         ]
+        },
+        "sampleInterval??": 1
+       },
+       {
+        "at": "2026-01-01T15:00:00.000Z",
+        "state": "measured",
+        "value": 115,
+        "groups": {
+         "$set": [
+          {
+           "name": "2xx",
+           "value": 115
+          }
+         ]
+        },
+        "sampleInterval??": 1
+       },
+       {
+        "at": "2026-01-01T16:00:00.000Z",
+        "state": "measured",
+        "value": 116,
+        "groups": {
+         "$set": [
+          {
+           "name": "2xx",
+           "value": 116
+          }
+         ]
+        },
+        "sampleInterval??": 1
+       },
+       {
+        "at": "2026-01-01T17:00:00.000Z",
+        "state": "measured",
+        "value": 117,
+        "groups": {
+         "$set": [
+          {
+           "name": "2xx",
+           "value": 117
+          }
+         ]
+        },
+        "sampleInterval??": 1
+       }
+      ],
+      "unit": {
+       "$": "code"
+      },
+      "sampling": {
+       "method": "adaptive",
+       "state": "exact",
+       "interval": 1
+      },
+      "completeness": "complete",
+      "states": {
+       "measured": 6,
+       "no-rows": 0,
+       "unknown": 0,
+       "open": 0,
+       "not-retained": 0
+      },
+      "lagSeconds?": {
+       "$": "any"
+      },
+      "source": {
+       "dataset": "httpRequestsAdaptiveGroups",
+       "queryId": "http-status-by-hour"
+      },
+      "resolution": "hour",
+      "total?": {
+       "value": 687,
+       "groups": {
+        "$set": [
+         {
+          "name": "2xx",
+          "value": 659
+         },
+         {
+          "name": "5xx",
+          "value": 28
+         }
+        ]
+       },
+       "sampleInterval??": 1
+      }
+     }
+    },
+    "aurora-preview": {
+     "data": {
+      "items": [
+       {
+        "at": "2026-01-01T12:00:00.000Z",
+        "state": "measured",
+        "value": 10,
+        "groups": {
+         "$set": [
+          {
+           "name": "2xx",
+           "value": 10
+          }
+         ]
+        },
+        "sampleInterval??": 1
+       },
+       {
+        "at": "2026-01-01T13:00:00.000Z",
+        "state": "measured",
+        "value": 10,
+        "groups": {
+         "$set": [
+          {
+           "name": "2xx",
+           "value": 10
+          }
+         ]
+        },
+        "sampleInterval??": 1
+       },
+       {
+        "at": "2026-01-01T14:00:00.000Z",
+        "state": "measured",
+        "value": 10,
+        "groups": {
+         "$set": [
+          {
+           "name": "2xx",
+           "value": 10
+          }
+         ]
+        },
+        "sampleInterval??": 1
+       },
+       {
+        "at": "2026-01-01T15:00:00.000Z",
+        "state": "measured",
+        "value": 10,
+        "groups": {
+         "$set": [
+          {
+           "name": "2xx",
+           "value": 10
+          }
+         ]
+        },
+        "sampleInterval??": 1
+       },
+       {
+        "at": "2026-01-01T16:00:00.000Z",
+        "state": "measured",
+        "value": 10,
+        "groups": {
+         "$set": [
+          {
+           "name": "2xx",
+           "value": 10
+          }
+         ]
+        },
+        "sampleInterval??": 1
+       },
+       {
+        "at": "2026-01-01T17:00:00.000Z",
+        "state": "measured",
+        "value": 10,
+        "groups": {
+         "$set": [
+          {
+           "name": "2xx",
+           "value": 10
+          }
+         ]
+        },
+        "sampleInterval??": 1
+       }
+      ],
+      "unit": {
+       "$": "code"
+      },
+      "sampling": {
+       "method": "adaptive",
+       "state": "exact",
+       "interval": 1
+      },
+      "completeness": "complete",
+      "states": {
+       "measured": 6,
+       "no-rows": 0,
+       "unknown": 0,
+       "open": 0,
+       "not-retained": 0
+      },
+      "lagSeconds?": {
+       "$": "any"
+      },
+      "source": {
+       "dataset": "httpRequestsAdaptiveGroups",
+       "queryId": "http-status-by-hour"
+      },
+      "resolution": "hour",
+      "total?": {
+       "value": 60,
+       "groups": {
+        "$set": [
+         {
+          "name": "2xx",
+          "value": 60
+         }
+        ]
+       },
+       "sampleInterval??": 1
+      }
+     }
+    },
+    "aurora-development": {
+     "data": {
+      "items": [
+       {
+        "at": "2026-01-01T12:00:00.000Z",
+        "state": "no-rows"
+       },
+       {
+        "at": "2026-01-01T13:00:00.000Z",
+        "state": "no-rows"
+       },
+       {
+        "at": "2026-01-01T14:00:00.000Z",
+        "state": "no-rows"
+       },
+       {
+        "at": "2026-01-01T15:00:00.000Z",
+        "state": "no-rows"
+       },
+       {
+        "at": "2026-01-01T16:00:00.000Z",
+        "state": "no-rows"
+       },
+       {
+        "at": "2026-01-01T17:00:00.000Z",
+        "state": "no-rows"
+       }
+      ],
+      "unit": {
+       "$": "code"
+      },
+      "sampling": {
+       "method": "adaptive",
+       "state": "unknown"
+      },
+      "completeness": "complete",
+      "states": {
+       "measured": 0,
+       "no-rows": 6,
+       "unknown": 0,
+       "open": 0,
+       "not-retained": 0
+      },
+      "source": {
+       "dataset": "httpRequestsAdaptiveGroups",
+       "queryId": "http-status-by-hour"
+      },
+      "resolution": "hour",
+      "lagSeconds??": {
+       "$": "any"
+      }
+     }
+    },
+    "borealis-production": {
+     "data": {
+      "items": [
+       {
+        "at": "2026-01-01T12:00:00.000Z",
+        "state": "measured",
+        "value": 212,
+        "groups": {
+         "$set": [
+          {
+           "name": "2xx",
+           "value": 212
+          }
+         ]
+        },
+        "sampleInterval??": 1
+       },
+       {
+        "at": "2026-01-01T13:00:00.000Z",
+        "state": "measured",
+        "value": 213,
+        "groups": {
+         "$set": [
+          {
+           "name": "2xx",
+           "value": 213
+          }
+         ]
+        },
+        "sampleInterval??": 1
+       },
+       {
+        "at": "2026-01-01T14:00:00.000Z",
+        "state": "measured",
+        "value": 214,
+        "groups": {
+         "$set": [
+          {
+           "name": "2xx",
+           "value": 161
+          },
+          {
+           "name": "5xx",
+           "value": 53
+          }
+         ]
+        },
+        "sampleInterval??": 1
+       },
+       {
+        "at": "2026-01-01T15:00:00.000Z",
+        "state": "measured",
+        "value": 215,
+        "groups": {
+         "$set": [
+          {
+           "name": "2xx",
+           "value": 215
+          }
+         ]
+        },
+        "sampleInterval??": 1
+       },
+       {
+        "at": "2026-01-01T16:00:00.000Z",
+        "state": "measured",
+        "value": 216,
+        "groups": {
+         "$set": [
+          {
+           "name": "2xx",
+           "value": 216
+          }
+         ]
+        },
+        "sampleInterval??": 1
+       },
+       {
+        "at": "2026-01-01T17:00:00.000Z",
+        "state": "measured",
+        "value": 217,
+        "groups": {
+         "$set": [
+          {
+           "name": "2xx",
+           "value": 217
+          }
+         ]
+        },
+        "sampleInterval??": 1
+       }
+      ],
+      "unit": {
+       "$": "code"
+      },
+      "sampling": {
+       "method": "adaptive",
+       "state": "exact",
+       "interval": 1
+      },
+      "completeness": "complete",
+      "states": {
+       "measured": 6,
+       "no-rows": 0,
+       "unknown": 0,
+       "open": 0,
+       "not-retained": 0
+      },
+      "lagSeconds?": {
+       "$": "any"
+      },
+      "source": {
+       "dataset": "httpRequestsAdaptiveGroups",
+       "queryId": "http-status-by-hour"
+      },
+      "resolution": "hour",
+      "total?": {
+       "value": 1287,
+       "groups": {
+        "$set": [
+         {
+          "name": "2xx",
+          "value": 1234
+         },
+         {
+          "name": "5xx",
+          "value": 53
+         }
+        ]
+       },
+       "sampleInterval??": 1
+      }
+     }
+    },
+    "borealis-preview": {
+     "data": {
+      "items": [
+       {
+        "at": "2026-01-01T12:00:00.000Z",
+        "state": "measured",
+        "value": 20,
+        "groups": {
+         "$set": [
+          {
+           "name": "2xx",
+           "value": 20
+          }
+         ]
+        },
+        "sampleInterval??": 1
+       },
+       {
+        "at": "2026-01-01T13:00:00.000Z",
+        "state": "measured",
+        "value": 20,
+        "groups": {
+         "$set": [
+          {
+           "name": "2xx",
+           "value": 20
+          }
+         ]
+        },
+        "sampleInterval??": 1
+       },
+       {
+        "at": "2026-01-01T14:00:00.000Z",
+        "state": "measured",
+        "value": 20,
+        "groups": {
+         "$set": [
+          {
+           "name": "2xx",
+           "value": 20
+          }
+         ]
+        },
+        "sampleInterval??": 1
+       },
+       {
+        "at": "2026-01-01T15:00:00.000Z",
+        "state": "measured",
+        "value": 20,
+        "groups": {
+         "$set": [
+          {
+           "name": "2xx",
+           "value": 20
+          }
+         ]
+        },
+        "sampleInterval??": 1
+       },
+       {
+        "at": "2026-01-01T16:00:00.000Z",
+        "state": "measured",
+        "value": 20,
+        "groups": {
+         "$set": [
+          {
+           "name": "2xx",
+           "value": 20
+          }
+         ]
+        },
+        "sampleInterval??": 1
+       },
+       {
+        "at": "2026-01-01T17:00:00.000Z",
+        "state": "measured",
+        "value": 20,
+        "groups": {
+         "$set": [
+          {
+           "name": "2xx",
+           "value": 20
+          }
+         ]
+        },
+        "sampleInterval??": 1
+       }
+      ],
+      "unit": {
+       "$": "code"
+      },
+      "sampling": {
+       "method": "adaptive",
+       "state": "exact",
+       "interval": 1
+      },
+      "completeness": "complete",
+      "states": {
+       "measured": 6,
+       "no-rows": 0,
+       "unknown": 0,
+       "open": 0,
+       "not-retained": 0
+      },
+      "lagSeconds?": {
+       "$": "any"
+      },
+      "source": {
+       "dataset": "httpRequestsAdaptiveGroups",
+       "queryId": "http-status-by-hour"
+      },
+      "resolution": "hour",
+      "total?": {
+       "value": 120,
+       "groups": {
+        "$set": [
+         {
+          "name": "2xx",
+          "value": 120
+         }
+        ]
+       },
+       "sampleInterval??": 1
+      }
+     }
+    },
+    "borealis-development": {
+     "data": {
+      "items": [
+       {
+        "at": "2026-01-01T12:00:00.000Z",
+        "state": "no-rows"
+       },
+       {
+        "at": "2026-01-01T13:00:00.000Z",
+        "state": "no-rows"
+       },
+       {
+        "at": "2026-01-01T14:00:00.000Z",
+        "state": "no-rows"
+       },
+       {
+        "at": "2026-01-01T15:00:00.000Z",
+        "state": "no-rows"
+       },
+       {
+        "at": "2026-01-01T16:00:00.000Z",
+        "state": "no-rows"
+       },
+       {
+        "at": "2026-01-01T17:00:00.000Z",
+        "state": "no-rows"
+       }
+      ],
+      "unit": {
+       "$": "code"
+      },
+      "sampling": {
+       "method": "adaptive",
+       "state": "unknown"
+      },
+      "completeness": "complete",
+      "states": {
+       "measured": 0,
+       "no-rows": 6,
+       "unknown": 0,
+       "open": 0,
+       "not-retained": 0
+      },
+      "source": {
+       "dataset": "httpRequestsAdaptiveGroups",
+       "queryId": "http-status-by-hour"
+      },
+      "resolution": "hour",
+      "lagSeconds??": {
+       "$": "any"
+      }
+     }
+    }
+   }
+  },
+  "metrics.query/security-events": {
+   "why": "#91: only production has blocked requests, and not in every hour",
+   "target": {
+    "kind": "zone",
+    "id": "{zone}"
+   },
+   "wrongTarget": {
+    "kind": "d1",
+    "id": "{d1}"
+   },
+   "at": "2026-01-02T00:00:00.000Z",
+   "input": {
+    "series": "security-events",
+    "resolution": "hour",
+    "window": {
+     "from": "2026-01-01T12:00:00.000Z",
+     "to": "2026-01-01T18:00:00.000Z"
+    }
+   },
+   "calls": [
+    "POST /graphql",
+    "POST /graphql"
+   ],
+   "data": null,
+   "unowned": "rows",
+   "in": {
+    "aurora-production": {
+     "data": {
+      "items": [
+       {
+        "at": "2026-01-01T12:00:00.000Z",
+        "state": "no-rows"
+       },
+       {
+        "at": "2026-01-01T13:00:00.000Z",
+        "state": "measured",
+        "value": 1,
+        "groups": {
+         "$set": [
+          {
+           "name": "block",
+           "value": 1
+          }
+         ]
+        },
+        "sampleInterval??": 1
+       },
+       {
+        "at": "2026-01-01T14:00:00.000Z",
+        "state": "measured",
+        "value": 2,
+        "groups": {
+         "$set": [
+          {
+           "name": "block",
+           "value": 2
+          }
+         ]
+        },
+        "sampleInterval??": 1
+       },
+       {
+        "at": "2026-01-01T15:00:00.000Z",
+        "state": "no-rows"
+       },
+       {
+        "at": "2026-01-01T16:00:00.000Z",
+        "state": "measured",
+        "value": 1,
+        "groups": {
+         "$set": [
+          {
+           "name": "block",
+           "value": 1
+          }
+         ]
+        },
+        "sampleInterval??": 1
+       },
+       {
+        "at": "2026-01-01T17:00:00.000Z",
+        "state": "measured",
+        "value": 2,
+        "groups": {
+         "$set": [
+          {
+           "name": "block",
+           "value": 2
+          }
+         ]
+        },
+        "sampleInterval??": 1
+       }
+      ],
+      "unit": {
+       "$": "code"
+      },
+      "sampling": {
+       "method": "adaptive",
+       "state": "exact",
+       "interval": 1
+      },
+      "completeness": "complete",
+      "states": {
+       "measured": 4,
+       "no-rows": 2,
+       "unknown": 0,
+       "open": 0,
+       "not-retained": 0
+      },
+      "lagSeconds?": {
+       "$": "any"
+      },
+      "source": {
+       "dataset": "firewallEventsAdaptiveGroups",
+       "queryId": "security-actions-by-hour"
+      },
+      "resolution": "hour",
+      "total?": {
+       "value": 6,
+       "groups": {
+        "$set": [
+         {
+          "name": "block",
+          "value": 6
+         }
+        ]
+       },
+       "sampleInterval??": 1
+      }
+     }
+    },
+    "aurora-preview": {
+     "data": {
+      "items": [
+       {
+        "at": "2026-01-01T12:00:00.000Z",
+        "state": "no-rows"
+       },
+       {
+        "at": "2026-01-01T13:00:00.000Z",
+        "state": "no-rows"
+       },
+       {
+        "at": "2026-01-01T14:00:00.000Z",
+        "state": "no-rows"
+       },
+       {
+        "at": "2026-01-01T15:00:00.000Z",
+        "state": "no-rows"
+       },
+       {
+        "at": "2026-01-01T16:00:00.000Z",
+        "state": "no-rows"
+       },
+       {
+        "at": "2026-01-01T17:00:00.000Z",
+        "state": "no-rows"
+       }
+      ],
+      "unit": {
+       "$": "code"
+      },
+      "sampling": {
+       "method": "adaptive",
+       "state": "unknown"
+      },
+      "completeness": "complete",
+      "states": {
+       "measured": 0,
+       "no-rows": 6,
+       "unknown": 0,
+       "open": 0,
+       "not-retained": 0
+      },
+      "source": {
+       "dataset": "firewallEventsAdaptiveGroups",
+       "queryId": "security-actions-by-hour"
+      },
+      "resolution": "hour",
+      "lagSeconds??": {
+       "$": "any"
+      }
+     }
+    },
+    "aurora-development": {
+     "data": {
+      "items": [
+       {
+        "at": "2026-01-01T12:00:00.000Z",
+        "state": "no-rows"
+       },
+       {
+        "at": "2026-01-01T13:00:00.000Z",
+        "state": "no-rows"
+       },
+       {
+        "at": "2026-01-01T14:00:00.000Z",
+        "state": "no-rows"
+       },
+       {
+        "at": "2026-01-01T15:00:00.000Z",
+        "state": "no-rows"
+       },
+       {
+        "at": "2026-01-01T16:00:00.000Z",
+        "state": "no-rows"
+       },
+       {
+        "at": "2026-01-01T17:00:00.000Z",
+        "state": "no-rows"
+       }
+      ],
+      "unit": {
+       "$": "code"
+      },
+      "sampling": {
+       "method": "adaptive",
+       "state": "unknown"
+      },
+      "completeness": "complete",
+      "states": {
+       "measured": 0,
+       "no-rows": 6,
+       "unknown": 0,
+       "open": 0,
+       "not-retained": 0
+      },
+      "source": {
+       "dataset": "firewallEventsAdaptiveGroups",
+       "queryId": "security-actions-by-hour"
+      },
+      "resolution": "hour",
+      "lagSeconds??": {
+       "$": "any"
+      }
+     }
+    },
+    "borealis-production": {
+     "data": {
+      "items": [
+       {
+        "at": "2026-01-01T12:00:00.000Z",
+        "state": "no-rows"
+       },
+       {
+        "at": "2026-01-01T13:00:00.000Z",
+        "state": "measured",
+        "value": 1,
+        "groups": {
+         "$set": [
+          {
+           "name": "block",
+           "value": 1
+          }
+         ]
+        },
+        "sampleInterval??": 1
+       },
+       {
+        "at": "2026-01-01T14:00:00.000Z",
+        "state": "measured",
+        "value": 2,
+        "groups": {
+         "$set": [
+          {
+           "name": "block",
+           "value": 2
+          }
+         ]
+        },
+        "sampleInterval??": 1
+       },
+       {
+        "at": "2026-01-01T15:00:00.000Z",
+        "state": "no-rows"
+       },
+       {
+        "at": "2026-01-01T16:00:00.000Z",
+        "state": "measured",
+        "value": 1,
+        "groups": {
+         "$set": [
+          {
+           "name": "block",
+           "value": 1
+          }
+         ]
+        },
+        "sampleInterval??": 1
+       },
+       {
+        "at": "2026-01-01T17:00:00.000Z",
+        "state": "measured",
+        "value": 2,
+        "groups": {
+         "$set": [
+          {
+           "name": "block",
+           "value": 2
+          }
+         ]
+        },
+        "sampleInterval??": 1
+       }
+      ],
+      "unit": {
+       "$": "code"
+      },
+      "sampling": {
+       "method": "adaptive",
+       "state": "exact",
+       "interval": 1
+      },
+      "completeness": "complete",
+      "states": {
+       "measured": 4,
+       "no-rows": 2,
+       "unknown": 0,
+       "open": 0,
+       "not-retained": 0
+      },
+      "lagSeconds?": {
+       "$": "any"
+      },
+      "source": {
+       "dataset": "firewallEventsAdaptiveGroups",
+       "queryId": "security-actions-by-hour"
+      },
+      "resolution": "hour",
+      "total?": {
+       "value": 6,
+       "groups": {
+        "$set": [
+         {
+          "name": "block",
+          "value": 6
+         }
+        ]
+       },
+       "sampleInterval??": 1
+      }
+     }
+    },
+    "borealis-preview": {
+     "data": {
+      "items": [
+       {
+        "at": "2026-01-01T12:00:00.000Z",
+        "state": "no-rows"
+       },
+       {
+        "at": "2026-01-01T13:00:00.000Z",
+        "state": "no-rows"
+       },
+       {
+        "at": "2026-01-01T14:00:00.000Z",
+        "state": "no-rows"
+       },
+       {
+        "at": "2026-01-01T15:00:00.000Z",
+        "state": "no-rows"
+       },
+       {
+        "at": "2026-01-01T16:00:00.000Z",
+        "state": "no-rows"
+       },
+       {
+        "at": "2026-01-01T17:00:00.000Z",
+        "state": "no-rows"
+       }
+      ],
+      "unit": {
+       "$": "code"
+      },
+      "sampling": {
+       "method": "adaptive",
+       "state": "unknown"
+      },
+      "completeness": "complete",
+      "states": {
+       "measured": 0,
+       "no-rows": 6,
+       "unknown": 0,
+       "open": 0,
+       "not-retained": 0
+      },
+      "source": {
+       "dataset": "firewallEventsAdaptiveGroups",
+       "queryId": "security-actions-by-hour"
+      },
+      "resolution": "hour",
+      "lagSeconds??": {
+       "$": "any"
+      }
+     }
+    },
+    "borealis-development": {
+     "data": {
+      "items": [
+       {
+        "at": "2026-01-01T12:00:00.000Z",
+        "state": "no-rows"
+       },
+       {
+        "at": "2026-01-01T13:00:00.000Z",
+        "state": "no-rows"
+       },
+       {
+        "at": "2026-01-01T14:00:00.000Z",
+        "state": "no-rows"
+       },
+       {
+        "at": "2026-01-01T15:00:00.000Z",
+        "state": "no-rows"
+       },
+       {
+        "at": "2026-01-01T16:00:00.000Z",
+        "state": "no-rows"
+       },
+       {
+        "at": "2026-01-01T17:00:00.000Z",
+        "state": "no-rows"
+       }
+      ],
+      "unit": {
+       "$": "code"
+      },
+      "sampling": {
+       "method": "adaptive",
+       "state": "unknown"
+      },
+      "completeness": "complete",
+      "states": {
+       "measured": 0,
+       "no-rows": 6,
+       "unknown": 0,
+       "open": 0,
+       "not-retained": 0
+      },
+      "source": {
+       "dataset": "firewallEventsAdaptiveGroups",
+       "queryId": "security-actions-by-hour"
+      },
+      "resolution": "hour",
+      "lagSeconds??": {
+       "$": "any"
+      }
+     }
+    }
+   }
+  },
+  "metrics.query/queue-backlog": {
+   "why": "#91: three messages of 3072 bytes, the oldest a minute old. The provider calls them best effort",
+   "target": {
+    "kind": "queue",
+    "id": "{queue}"
+   },
+   "wrongTarget": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "input": {
+    "series": "queue-backlog"
+   },
+   "calls": [
+    "GET /accounts/{account}/queues/{queue}/metrics"
+   ],
+   "data": {
+    "items": [
+     {
+      "at": {
+       "$": "utc"
+      },
+      "state": "measured",
+      "value": 3,
+      "bytes": 3072,
+      "oldestAgeSeconds": 60
+     }
+    ],
+    "unit": "messages",
+    "sampling": {
+     "method": "none",
+     "state": "approximate"
+    },
+    "completeness": "complete",
+    "states": {
+     "measured": 1,
+     "no-rows": 0,
+     "unknown": 0,
+     "open": 0,
+     "not-retained": 0
+    },
+    "lagSeconds?": {
+     "$": "any"
+    },
+    "source": {
+     "dataset": "queue-metrics",
+     "queryId": "queue-now"
+    }
+   },
+   "unowned": "reply"
+  },
+  "controls.inspect/dns": {
+   "why": "#90: type and proxy state of the two assigned records. The third record is not assigned, so it is not mentioned",
+   "target": {
+    "kind": "zone",
+    "id": "{zone}"
+   },
+   "wrongTarget": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "input": {
+    "view": "dns"
+   },
+   "calls": [
+    "GET /zones/{zone}/dns_records"
+   ],
+   "data": {
+    "snapshotRef": {
+     "$": "ref"
+    },
+    "target": {
+     "$ref": "{zone}"
+    },
+    "parts": [
+     {
+      "source": "dns",
+      "coverage": "complete",
+      "reasons": [],
+      "observedAt": {
+       "$": "utc"
+      }
+     }
+    ],
+    "items": [
+     {
+      "type": "dns-record",
+      "ref": {
+       "$ref": "{dns1}"
+      },
+      "target": {
+       "$ref": "{dns1}"
+      },
+      "alias": {
+       "$": "alias"
+      },
+      "state": "observed",
+      "reasons": [],
+      "recordType": "CNAME",
+      "proxied": true,
+      "changedAt": "2026-01-01T00:00:00.000Z"
+     },
+     {
+      "type": "dns-record",
+      "ref": {
+       "$ref": "{dns2}"
+      },
+      "target": {
+       "$ref": "{dns2}"
+      },
+      "alias": {
+       "$": "alias"
+      },
+      "state": "observed",
+      "reasons": [],
+      "recordType": "AAAA",
+      "proxied": true,
+      "changedAt": "2026-01-01T00:00:00.000Z"
+     }
+    ]
+   },
+   "pageLimit": 1,
+   "fallback": {
+    "snapshotRef": {
+     "$": "ref"
+    },
+    "target": {
+     "$ref": "{zone}"
+    },
+    "parts": [
+     {
+      "source": "dns",
+      "coverage": {
+       "$oneOf": [
+        "denied",
+        "unavailable"
+       ]
+      },
+      "reasons": {
+       "$": "codes"
+      },
+      "observedAt": {
+       "$": "utc"
+      }
+     }
+    ],
+    "items": [
+     {
+      "type": "dns-record",
+      "ref": {
+       "$ref": "{dns1}"
+      },
+      "target": {
+       "$ref": "{dns1}"
+      },
+      "state": "unknown",
+      "reasons": {
+       "$": "codes"
+      },
+      "alias": {
+       "$": "alias"
+      }
+     },
+     {
+      "type": "dns-record",
+      "ref": {
+       "$ref": "{dns2}"
+      },
+      "target": {
+       "$ref": "{dns2}"
+      },
+      "state": "unknown",
+      "reasons": {
+       "$": "codes"
+      },
+      "alias": {
+       "$": "alias"
+      }
+     }
+    ]
+   }
+  },
+  "controls.inspect/tls": {
+   "why": "#90: strict and 1.2 in production, flexible and 1.0 elsewhere. No call shows certificates, so they are unknown",
+   "target": {
+    "kind": "zone",
+    "id": "{zone}"
+   },
+   "wrongTarget": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "input": {
+    "view": "tls"
+   },
+   "calls": [
+    "GET /zones/{zone}/settings/ssl",
+    "GET /zones/{zone}/settings/min_tls_version"
+   ],
+   "data": {
+    "snapshotRef": {
+     "$": "ref"
+    },
+    "target": {
+     "$ref": "{zone}"
+    },
+    "parts": [
+     {
+      "source": "ssl",
+      "coverage": "complete",
+      "reasons": [],
+      "observedAt": {
+       "$": "utc"
+      }
+     },
+     {
+      "source": "min-tls-version",
+      "coverage": "complete",
+      "reasons": [],
+      "observedAt": {
+       "$": "utc"
+      }
+     },
+     {
+      "source": "certificates",
+      "coverage": "not-read",
+      "reasons": [
+       "not-read"
+      ],
+      "observedAt": {
+       "$": "utc"
+      }
+     }
+    ],
+    "items": [
+     {
+      "type": "tls-mode",
+      "ref": {
+       "$": "ref"
+      },
+      "target": {
+       "$ref": "{zone}"
+      },
+      "state": "observed",
+      "reasons": [],
+      "value": "flexible"
+     },
+     {
+      "type": "tls-minimum",
+      "ref": {
+       "$": "ref"
+      },
+      "target": {
+       "$ref": "{zone}"
+      },
+      "state": "observed",
+      "reasons": [],
+      "value": "1.0"
+     },
+     {
+      "type": "certificate",
+      "ref": {
+       "$": "ref"
+      },
+      "target": {
+       "$ref": "{zone}"
+      },
+      "state": "unknown",
+      "reasons": [
+       "not-read"
+      ]
+     }
+    ]
+   },
+   "in": {
+    "production": {
+     "data": {
+      "snapshotRef": {
+       "$": "ref"
+      },
+      "target": {
+       "$ref": "{zone}"
+      },
+      "parts": [
+       {
+        "source": "ssl",
+        "coverage": "complete",
+        "reasons": [],
+        "observedAt": {
+         "$": "utc"
+        }
+       },
+       {
+        "source": "min-tls-version",
+        "coverage": "complete",
+        "reasons": [],
+        "observedAt": {
+         "$": "utc"
+        }
+       },
+       {
+        "source": "certificates",
+        "coverage": "not-read",
+        "reasons": [
+         "not-read"
+        ],
+        "observedAt": {
+         "$": "utc"
+        }
+       }
+      ],
+      "items": [
+       {
+        "type": "tls-mode",
+        "ref": {
+         "$": "ref"
+        },
+        "target": {
+         "$ref": "{zone}"
+        },
+        "state": "observed",
+        "reasons": [],
+        "value": "strict"
+       },
+       {
+        "type": "tls-minimum",
+        "ref": {
+         "$": "ref"
+        },
+        "target": {
+         "$ref": "{zone}"
+        },
+        "state": "observed",
+        "reasons": [],
+        "value": "1.2"
+       },
+       {
+        "type": "certificate",
+        "ref": {
+         "$": "ref"
+        },
+        "target": {
+         "$ref": "{zone}"
+        },
+        "state": "unknown",
+        "reasons": [
+         "not-read"
+        ]
+       }
+      ]
+     }
+    }
+   },
+   "unowned": "reply",
+   "fallback": {
+    "snapshotRef": {
+     "$": "ref"
+    },
+    "target": {
+     "$ref": "{zone}"
+    },
+    "parts": [
+     {
+      "source": "ssl",
+      "coverage": {
+       "$oneOf": [
+        "denied",
+        "unavailable"
+       ]
+      },
+      "reasons": {
+       "$": "codes"
+      },
+      "observedAt": {
+       "$": "utc"
+      }
+     },
+     {
+      "source": "min-tls-version",
+      "coverage": {
+       "$oneOf": [
+        "denied",
+        "unavailable"
+       ]
+      },
+      "reasons": {
+       "$": "codes"
+      },
+      "observedAt": {
+       "$": "utc"
+      }
+     },
+     {
+      "source": "certificates",
+      "coverage": "not-read",
+      "reasons": [
+       "not-read"
+      ],
+      "observedAt": {
+       "$": "utc"
+      }
+     }
+    ],
+    "items": [
+     {
+      "type": "tls-mode",
+      "ref": {
+       "$": "ref"
+      },
+      "target": {
+       "$ref": "{zone}"
+      },
+      "state": "unknown",
+      "reasons": {
+       "$": "codes"
+      }
+     },
+     {
+      "type": "tls-minimum",
+      "ref": {
+       "$": "ref"
+      },
+      "target": {
+       "$ref": "{zone}"
+      },
+      "state": "unknown",
+      "reasons": {
+       "$": "codes"
+      }
+     },
+     {
+      "type": "certificate",
+      "ref": {
+       "$": "ref"
+      },
+      "target": {
+       "$ref": "{zone}"
+      },
+      "state": "unknown",
+      "reasons": {
+       "$": "codes"
+      }
+     }
+    ]
+   }
+  },
+  "controls.inspect/waf": {
+   "why": "#90: a complete list without a custom phase proves that it is absent. The managed rule runs a ruleset that nobody can see, so it stays unknown",
+   "target": {
+    "kind": "zone",
+    "id": "{zone}"
+   },
+   "wrongTarget": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "input": {
+    "view": "waf"
+   },
+   "calls": [
+    "GET /zones/{zone}/rulesets",
+    "GET /zones/{zone}/rulesets/{ruleset}",
+    "GET /zones/{zone}/rulesets/{ruleset2}"
+   ],
+   "data": {
+    "snapshotRef": {
+     "$": "ref"
+    },
+    "target": {
+     "$ref": "{zone}"
+    },
+    "parts": [
+     {
+      "source": "rulesets",
+      "coverage": "complete",
+      "reasons": [],
+      "observedAt": {
+       "$": "utc"
+      }
+     },
+     {
+      "source": "ruleset-rules",
+      "coverage": "complete",
+      "reasons": [],
+      "observedAt": {
+       "$": "utc"
+      }
+     },
+     {
+      "source": "account-rulesets",
+      "coverage": "not-read",
+      "reasons": [
+       "not-read"
+      ],
+      "observedAt": {
+       "$": "utc"
+      }
+     }
+    ],
+    "items": [
+     {
+      "type": "waf-phase",
+      "ref": {
+       "$": "ref"
+      },
+      "target": {
+       "$ref": "{zone}"
+      },
+      "state": "absent",
+      "reasons": [],
+      "phase": "http_request_firewall_custom"
+     },
+     {
+      "type": "waf-phase",
+      "ref": {
+       "$": "ref"
+      },
+      "target": {
+       "$ref": "{ruleset}"
+      },
+      "state": "observed",
+      "reasons": [],
+      "phase": "http_request_firewall_managed",
+      "rulesetRef": {
+       "$ref": "{ruleset}"
+      },
+      "rules": 0
+     },
+     {
+      "type": "waf-phase",
+      "ref": {
+       "$": "ref"
+      },
+      "target": {
+       "$ref": "{ruleset2}"
+      },
+      "state": "observed",
+      "reasons": [],
+      "phase": "http_ratelimit",
+      "rulesetRef": {
+       "$ref": "{ruleset2}"
+      },
+      "rules": 0
+     }
+    ]
+   },
+   "in": {
+    "production": {
+     "data": {
+      "snapshotRef": {
+       "$": "ref"
+      },
+      "target": {
+       "$ref": "{zone}"
+      },
+      "parts": [
+       {
+        "source": "rulesets",
+        "coverage": "complete",
+        "reasons": [],
+        "observedAt": {
+         "$": "utc"
+        }
+       },
+       {
+        "source": "ruleset-rules",
+        "coverage": "complete",
+        "reasons": [],
+        "observedAt": {
+         "$": "utc"
+        }
+       },
+       {
+        "source": "account-rulesets",
+        "coverage": "not-read",
+        "reasons": [
+         "not-read"
+        ],
+        "observedAt": {
+         "$": "utc"
+        }
+       }
+      ],
+      "items": [
+       {
+        "type": "waf-phase",
+        "ref": {
+         "$": "ref"
+        },
+        "target": {
+         "$ref": "{zone}"
+        },
+        "state": "absent",
+        "reasons": [],
+        "phase": "http_request_firewall_custom"
+       },
+       {
+        "type": "waf-phase",
+        "ref": {
+         "$": "ref"
+        },
+        "target": {
+         "$ref": "{ruleset}"
+        },
+        "state": "observed",
+        "reasons": [],
+        "phase": "http_request_firewall_managed",
+        "rulesetRef": {
+         "$ref": "{ruleset}"
+        },
+        "rules": 1
+       },
+       {
+        "type": "waf-rule",
+        "ref": {
+         "$": "ref"
+        },
+        "target": {
+         "$ref": "{ruleset}"
+        },
+        "state": "unknown",
+        "reasons": [
+         "parent-policy-not-visible"
+        ],
+        "phase": "http_request_firewall_managed",
+        "position": 1,
+        "action": "execute",
+        "enabled": "yes",
+        "matches": "all",
+        "parent": "unknown",
+        "overrides": "none"
+       },
+       {
+        "type": "waf-phase",
+        "ref": {
+         "$": "ref"
+        },
+        "target": {
+         "$ref": "{ruleset2}"
+        },
+        "state": "observed",
+        "reasons": [],
+        "phase": "http_ratelimit",
+        "rulesetRef": {
+         "$ref": "{ruleset2}"
+        },
+        "rules": 1
+       },
+       {
+        "type": "waf-rule",
+        "ref": {
+         "$": "ref"
+        },
+        "target": {
+         "$ref": "{ruleset2}"
+        },
+        "state": "observed",
+        "reasons": [],
+        "phase": "http_ratelimit",
+        "position": 1,
+        "action": "block",
+        "enabled": "yes",
+        "matches": "some"
+       }
+      ]
+     }
+    }
+   },
+   "fallback": {
+    "snapshotRef": {
+     "$": "ref"
+    },
+    "target": {
+     "$ref": "{zone}"
+    },
+    "parts": [
+     {
+      "source": "rulesets",
+      "coverage": {
+       "$oneOf": [
+        "denied",
+        "unavailable"
+       ]
+      },
+      "reasons": {
+       "$": "codes"
+      },
+      "observedAt": {
+       "$": "utc"
+      }
+     },
+     {
+      "source": "account-rulesets",
+      "coverage": "not-read",
+      "reasons": [
+       "not-read"
+      ],
+      "observedAt": {
+       "$": "utc"
+      }
+     }
+    ],
+    "items": [
+     {
+      "type": "waf-phase",
+      "ref": {
+       "$": "ref"
+      },
+      "target": {
+       "$ref": "{zone}"
+      },
+      "state": "unknown",
+      "reasons": {
+       "$": "codes"
+      },
+      "phase": "http_request_firewall_custom"
+     },
+     {
+      "type": "waf-phase",
+      "ref": {
+       "$": "ref"
+      },
+      "target": {
+       "$ref": "{zone}"
+      },
+      "state": "unknown",
+      "reasons": {
+       "$": "codes"
+      },
+      "phase": "http_request_firewall_managed"
+     },
+     {
+      "type": "waf-phase",
+      "ref": {
+       "$": "ref"
+      },
+      "target": {
+       "$ref": "{zone}"
+      },
+      "state": "unknown",
+      "reasons": {
+       "$": "codes"
+      },
+      "phase": "http_ratelimit"
+     }
+    ]
+   }
+  },
+  "controls.inspect/access": {
+   "why": "#90: the kind of audience and never who. Outside production everyone gets past",
+   "target": {
+    "kind": "account",
+    "id": "{account}"
+   },
+   "wrongTarget": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "input": {
+    "view": "access"
+   },
+   "calls": [
+    "GET /accounts/{account}/access/apps",
+    "GET /accounts/{account}/access/apps/{app}/policies"
+   ],
+   "data": {
+    "snapshotRef": {
+     "$": "ref"
+    },
+    "target": {
+     "$ref": "{account}"
+    },
+    "parts": [
+     {
+      "source": "access-apps",
+      "coverage": "complete",
+      "reasons": [],
+      "observedAt": {
+       "$": "utc"
+      }
+     },
+     {
+      "source": "access-policies",
+      "coverage": "complete",
+      "reasons": [],
+      "observedAt": {
+       "$": "utc"
+      }
+     }
+    ],
+    "items": [
+     {
+      "type": "access-app",
+      "ref": {
+       "$ref": "{app}"
+      },
+      "target": {
+       "$ref": "{app}"
+      },
+      "alias": {
+       "$": "alias"
+      },
+      "state": "observed",
+      "reasons": [],
+      "appType": "self_hosted",
+      "policyCoverage": "complete",
+      "policies": 1
+     },
+     {
+      "type": "access-policy",
+      "ref": {
+       "$": "ref"
+      },
+      "target": {
+       "$ref": "{app}"
+      },
+      "state": "observed",
+      "reasons": [],
+      "position": 1,
+      "shared": {
+       "$oneOf": [
+        "no",
+        "unknown"
+       ]
+      },
+      "decision": "bypass",
+      "admits": [
+       "everyone"
+      ],
+      "requires": [],
+      "excludes": []
+     }
+    ]
+   },
+   "in": {
+    "production": {
+     "data": {
+      "snapshotRef": {
+       "$": "ref"
+      },
+      "target": {
+       "$ref": "{account}"
+      },
+      "parts": [
+       {
+        "source": "access-apps",
+        "coverage": "complete",
+        "reasons": [],
+        "observedAt": {
+         "$": "utc"
+        }
+       },
+       {
+        "source": "access-policies",
+        "coverage": "complete",
+        "reasons": [],
+        "observedAt": {
+         "$": "utc"
+        }
+       }
+      ],
+      "items": [
+       {
+        "type": "access-app",
+        "ref": {
+         "$ref": "{app}"
+        },
+        "target": {
+         "$ref": "{app}"
+        },
+        "alias": {
+         "$": "alias"
+        },
+        "state": "observed",
+        "reasons": [],
+        "appType": "self_hosted",
+        "policyCoverage": "complete",
+        "policies": 1
+       },
+       {
+        "type": "access-policy",
+        "ref": {
+         "$": "ref"
+        },
+        "target": {
+         "$ref": "{app}"
+        },
+        "state": "observed",
+        "reasons": [],
+        "position": 1,
+        "shared": {
+         "$oneOf": [
+          "no",
+          "unknown"
+         ]
+        },
+        "decision": "allow",
+        "admits": [
+         "email_domain"
+        ],
+        "requires": [],
+        "excludes": []
+       }
+      ]
+     }
+    }
+   },
+   "fallback": {
+    "snapshotRef": {
+     "$": "ref"
+    },
+    "target": {
+     "$ref": "{account}"
+    },
+    "parts": [
+     {
+      "source": "access-apps",
+      "coverage": {
+       "$oneOf": [
+        "denied",
+        "unavailable"
+       ]
+      },
+      "reasons": {
+       "$": "codes"
+      },
+      "observedAt": {
+       "$": "utc"
+      }
+     }
+    ],
+    "items": [
+     {
+      "type": "access-app",
+      "ref": {
+       "$ref": "{app}"
+      },
+      "target": {
+       "$ref": "{app}"
+      },
+      "state": "unknown",
+      "reasons": {
+       "$": "codes"
+      },
+      "policyCoverage": "unknown",
+      "alias": {
+       "$": "alias"
+      }
+     }
+    ]
+   },
+   "unowned": "rows"
+  },
+  "controls.inspect/apiShield": {
+   "why": "#90: known to API Shield is not the same as protected by it",
+   "target": {
+    "kind": "zone",
+    "id": "{zone}"
+   },
+   "wrongTarget": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "input": {
+    "view": "apiShield"
+   },
+   "calls": [
+    "GET /zones/{zone}/api_gateway/operations"
+   ],
+   "data": {
+    "snapshotRef": {
+     "$": "ref"
+    },
+    "target": {
+     "$ref": "{zone}"
+    },
+    "parts": [
+     {
+      "source": "api-operations",
+      "coverage": "complete",
+      "reasons": [],
+      "observedAt": {
+       "$": "utc"
+      }
+     },
+     {
+      "source": "api-enforcement",
+      "coverage": "not-read",
+      "reasons": [
+       "not-read"
+      ],
+      "observedAt": {
+       "$": "utc"
+      }
+     }
+    ],
+    "items": [
+     {
+      "type": "api-operation",
+      "ref": {
+       "$ref": "{op1}"
+      },
+      "target": {
+       "$ref": "{op1}"
+      },
+      "alias": {
+       "$": "alias"
+      },
+      "state": "observed",
+      "reasons": [],
+      "verb": "GET",
+      "changedAt": "2026-01-01T00:00:00.000Z"
+     },
+     {
+      "type": "api-operation",
+      "ref": {
+       "$ref": "{op2}"
+      },
+      "target": {
+       "$ref": "{op2}"
+      },
+      "alias": {
+       "$": "alias"
+      },
+      "state": "observed",
+      "reasons": [],
+      "verb": "POST",
+      "changedAt": "2026-01-01T00:00:00.000Z"
+     },
+     {
+      "type": "api-enforcement",
+      "ref": {
+       "$": "ref"
+      },
+      "target": {
+       "$ref": "{zone}"
+      },
+      "state": "unknown",
+      "reasons": [
+       "not-read"
+      ]
+     }
+    ]
+   },
+   "fallback": {
+    "snapshotRef": {
+     "$": "ref"
+    },
+    "target": {
+     "$ref": "{zone}"
+    },
+    "parts": [
+     {
+      "source": "api-operations",
+      "coverage": {
+       "$oneOf": [
+        "denied",
+        "unavailable"
+       ]
+      },
+      "reasons": {
+       "$": "codes"
+      },
+      "observedAt": {
+       "$": "utc"
+      }
+     },
+     {
+      "source": "api-enforcement",
+      "coverage": "not-read",
+      "reasons": [
+       "not-read"
+      ],
+      "observedAt": {
+       "$": "utc"
+      }
+     }
+    ],
+    "items": [
+     {
+      "type": "api-operation",
+      "ref": {
+       "$ref": "{op1}"
+      },
+      "target": {
+       "$ref": "{op1}"
+      },
+      "state": "unknown",
+      "reasons": {
+       "$": "codes"
+      },
+      "alias": {
+       "$": "alias"
+      }
+     },
+     {
+      "type": "api-operation",
+      "ref": {
+       "$ref": "{op2}"
+      },
+      "target": {
+       "$ref": "{op2}"
+      },
+      "state": "unknown",
+      "reasons": {
+       "$": "codes"
+      },
+      "alias": {
+       "$": "alias"
+      }
+     },
+     {
+      "type": "api-enforcement",
+      "ref": {
+       "$": "ref"
+      },
+      "target": {
+       "$ref": "{zone}"
+      },
+      "state": "unknown",
+      "reasons": {
+       "$": "codes"
+      }
+     }
+    ]
+   }
+  },
+  "controls.inspect/gateway": {
+   "why": "#90: by precedence and not by place in the list. Preview shares the account and its rules are not mentioned",
+   "target": {
+    "kind": "account",
+    "id": "{account}"
+   },
+   "wrongTarget": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "input": {
+    "view": "gateway"
+   },
+   "calls": [
+    "GET /accounts/{account}/gateway/rules"
+   ],
+   "data": {
+    "snapshotRef": {
+     "$": "ref"
+    },
+    "target": {
+     "$ref": "{account}"
+    },
+    "parts": [
+     {
+      "source": "gateway-rules",
+      "coverage": "complete",
+      "reasons": [],
+      "observedAt": {
+       "$": "utc"
+      }
+     },
+     {
+      "source": "other-gateway-rules",
+      "coverage": "not-read",
+      "reasons": [
+       "not-read"
+      ],
+      "observedAt": {
+       "$": "utc"
+      }
+     }
+    ],
+    "items": [
+     {
+      "type": "gateway-rule",
+      "ref": {
+       "$ref": "{gw2}"
+      },
+      "target": {
+       "$ref": "{gw2}"
+      },
+      "alias": {
+       "$": "alias"
+      },
+      "state": "observed",
+      "reasons": [],
+      "position": 1,
+      "action": "allow",
+      "enabled": "yes",
+      "filters": [
+       "dns"
+      ],
+      "conditions": {
+       "$set": [
+        "identity",
+        "traffic"
+       ]
+      },
+      "applies": "always"
+     },
+     {
+      "type": "gateway-rule",
+      "ref": {
+       "$ref": "{gw1}"
+      },
+      "target": {
+       "$ref": "{gw1}"
+      },
+      "alias": {
+       "$": "alias"
+      },
+      "state": "observed",
+      "reasons": [],
+      "position": 2,
+      "action": "block",
+      "enabled": "no",
+      "filters": [
+       "http"
+      ],
+      "conditions": {
+       "$set": [
+        "traffic"
+       ]
+      },
+      "applies": "always"
+     }
+    ]
+   },
+   "in": {
+    "production": {
+     "data": {
+      "snapshotRef": {
+       "$": "ref"
+      },
+      "target": {
+       "$ref": "{account}"
+      },
+      "parts": [
+       {
+        "source": "gateway-rules",
+        "coverage": "complete",
+        "reasons": [],
+        "observedAt": {
+         "$": "utc"
+        }
+       },
+       {
+        "source": "other-gateway-rules",
+        "coverage": "not-read",
+        "reasons": [
+         "not-read"
+        ],
+        "observedAt": {
+         "$": "utc"
+        }
+       }
+      ],
+      "items": [
+       {
+        "type": "gateway-rule",
+        "ref": {
+         "$ref": "{gw2}"
+        },
+        "target": {
+         "$ref": "{gw2}"
+        },
+        "alias": {
+         "$": "alias"
+        },
+        "state": "observed",
+        "reasons": [],
+        "position": 1,
+        "action": "allow",
+        "enabled": "yes",
+        "filters": [
+         "dns"
+        ],
+        "conditions": {
+         "$set": [
+          "identity",
+          "traffic"
+         ]
+        },
+        "applies": "always"
+       },
+       {
+        "type": "gateway-rule",
+        "ref": {
+         "$ref": "{gw1}"
+        },
+        "target": {
+         "$ref": "{gw1}"
+        },
+        "alias": {
+         "$": "alias"
+        },
+        "state": "observed",
+        "reasons": [],
+        "position": 2,
+        "action": "block",
+        "enabled": "yes",
+        "filters": [
+         "http"
+        ],
+        "conditions": {
+         "$set": [
+          "traffic"
+         ]
+        },
+        "applies": "always"
+       }
+      ]
+     }
+    }
+   },
+   "fallback": {
+    "snapshotRef": {
+     "$": "ref"
+    },
+    "target": {
+     "$ref": "{account}"
+    },
+    "parts": [
+     {
+      "source": "gateway-rules",
+      "coverage": {
+       "$oneOf": [
+        "denied",
+        "unavailable"
+       ]
+      },
+      "reasons": {
+       "$": "codes"
+      },
+      "observedAt": {
+       "$": "utc"
+      }
+     },
+     {
+      "source": "other-gateway-rules",
+      "coverage": "not-read",
+      "reasons": [
+       "not-read"
+      ],
+      "observedAt": {
+       "$": "utc"
+      }
+     }
+    ],
+    "items": [
+     {
+      "type": "gateway-rule",
+      "ref": {
+       "$ref": "{gw1}"
+      },
+      "target": {
+       "$ref": "{gw1}"
+      },
+      "state": "unknown",
+      "reasons": {
+       "$": "codes"
+      },
+      "alias": {
+       "$": "alias"
+      }
+     },
+     {
+      "type": "gateway-rule",
+      "ref": {
+       "$ref": "{gw2}"
+      },
+      "target": {
+       "$ref": "{gw2}"
+      },
+      "state": "unknown",
+      "reasons": {
+       "$": "codes"
+      },
+      "alias": {
+       "$": "alias"
+      }
+     }
+    ]
+   }
+  },
+  "worker.build/trigger": {
+   "why": "#96: one changing call. The answer is not worked out yet, since no composed broker offers the release",
+   "target": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "wrongTarget": {
+    "kind": "d1",
+    "id": "{d1}"
+   },
+   "input": {},
+   "writes": [
+    "POST /accounts/{account}/builds/triggers/{trigger}/builds"
+   ],
+   "data": null
+  },
+  "worker.deploy/version-upload": {
+   "why": "#96: one changing call. The answer is not worked out yet, since no composed broker offers the release",
+   "target": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "wrongTarget": {
+    "kind": "d1",
+    "id": "{d1}"
+   },
+   "input": {},
+   "writes": [
+    "POST /accounts/{account}/workers/scripts/{worker.name}/versions"
+   ],
+   "data": null
+  },
+  "worker.deploy/traffic": {
+   "why": "#96: one changing call. The answer is not worked out yet, since no composed broker offers the release",
+   "target": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "wrongTarget": {
+    "kind": "d1",
+    "id": "{d1}"
+   },
+   "input": {},
+   "writes": [
+    "POST /accounts/{account}/workers/scripts/{worker.name}/deployments"
+   ],
+   "data": null
+  },
+  "state.create/d1": {
+   "why": "#97: one changing call. The answer is not worked out yet, since no composed broker offers the change",
+   "target": {
+    "kind": "project",
+    "id": "{project}"
+   },
+   "wrongTarget": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "input": {},
+   "writes": [
+    "POST /accounts/{account}/d1/database"
+   ],
+   "data": null
+  },
+  "state.create/kv": {
+   "why": "#97: one changing call. The answer is not worked out yet, since no composed broker offers the change",
+   "target": {
+    "kind": "project",
+    "id": "{project}"
+   },
+   "wrongTarget": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "input": {},
+   "writes": [
+    "POST /accounts/{account}/storage/kv/namespaces"
+   ],
+   "data": null
+  },
+  "state.create/r2": {
+   "why": "#97: one changing call. The answer is not worked out yet, since no composed broker offers the change",
+   "target": {
+    "kind": "project",
+    "id": "{project}"
+   },
+   "wrongTarget": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "input": {},
+   "writes": [
+    "POST /accounts/{account}/r2/buckets"
+   ],
+   "data": null
+  },
+  "state.create/queue": {
+   "why": "#97: one changing call. The answer is not worked out yet, since no composed broker offers the change",
+   "target": {
+    "kind": "project",
+    "id": "{project}"
+   },
+   "wrongTarget": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "input": {},
+   "writes": [
+    "POST /accounts/{account}/queues"
+   ],
+   "data": null
+  },
+  "state.create/queue-consumer": {
+   "why": "#97: one changing call. The answer is not worked out yet, since no composed broker offers the change",
+   "target": {
+    "kind": "queue",
+    "id": "{queue}"
+   },
+   "wrongTarget": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "input": {},
+   "writes": [
+    "POST /accounts/{account}/queues/{queue}/consumers"
+   ],
+   "data": null
+  },
+  "state.configure/d1": {
+   "why": "#97: one changing call. The answer is not worked out yet, since no composed broker offers the change",
+   "target": {
+    "kind": "d1",
+    "id": "{d1}"
+   },
+   "wrongTarget": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "input": {},
+   "writes": [
+    "PATCH /accounts/{account}/d1/database/{d1}"
+   ],
+   "data": null
+  },
+  "state.configure/queue": {
+   "why": "#97: one changing call. The answer is not worked out yet, since no composed broker offers the change",
+   "target": {
+    "kind": "queue",
+    "id": "{queue}"
+   },
+   "wrongTarget": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "input": {},
+   "writes": [
+    "PATCH /accounts/{account}/queues/{queue}"
+   ],
+   "data": null
+  },
+  "state.configure/queue-consumer": {
+   "why": "#97: one changing call. The answer is not worked out yet, since no composed broker offers the change",
+   "target": {
+    "kind": "queue",
+    "id": "{queue}"
+   },
+   "wrongTarget": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "input": {},
+   "writes": [
+    "PUT /accounts/{account}/queues/{queue}/consumers/{consumer}"
+   ],
+   "data": null
+  },
+  "posture.assess/default": {
+   "why": "#95: no provider call. The answer is not worked out yet, since the call needs a captured snapshot and a reviewed baseline, which this suite does not set up",
+   "target": {
+    "kind": "project",
+    "id": "{project}"
+   },
+   "wrongTarget": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "input": {},
+   "calls": [],
+   "data": null
+  },
+  "posture.compare/default": {
+   "why": "#95: no provider call. The answer is not worked out yet, since the call needs two assessments, which this suite does not set up",
+   "target": {
+    "kind": "project",
+    "id": "{project}"
+   },
+   "wrongTarget": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "input": {},
+   "calls": [],
+   "data": null
+  },
+  "job.get/default": {
+   "why": "#100: no provider call. The answer is not worked out yet, since the call needs a job, which this suite does not set up",
+   "target": {
+    "kind": "project",
+    "id": "{project}"
+   },
+   "wrongTarget": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "input": {},
+   "calls": [],
+   "data": null
+  },
+  "job.cancel/default": {
+   "why": "#100: no provider call. The answer is not worked out yet, since the call needs a job, which this suite does not set up",
+   "target": {
+    "kind": "project",
+    "id": "{project}"
+   },
+   "wrongTarget": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "input": {},
+   "calls": [],
+   "data": null
+  },
+  "usage.inspect/usage": {
+   "why": "#93: no provider call. The answer is not worked out yet, since the call needs the facts of a billing period, which this suite does not set up",
+   "target": {
+    "kind": "project",
+    "id": "{project}"
+   },
+   "wrongTarget": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "input": {},
+   "calls": [],
+   "data": null
+  },
+  "usage.inspect/anomaly": {
+   "why": "#93: no provider call. The answer is not worked out yet, since the call needs the facts of a billing period, which this suite does not set up",
+   "target": {
+    "kind": "project",
+    "id": "{project}"
+   },
+   "wrongTarget": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "input": {},
+   "calls": [],
+   "data": null
+  },
+  "health.inspect/default": {
+   "why": "#92: no provider call. The answer is not worked out yet, since the call needs the facts of an incident, which this suite does not set up",
+   "target": {
+    "kind": "project",
+    "id": "{project}"
+   },
+   "wrongTarget": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "input": {},
+   "calls": [],
+   "data": null
+  },
+  "usage.inspect/history": {
+   "why": "#93: no provider call. The answer is not worked out yet, since the call needs the facts of a billing period, which this suite does not set up",
+   "target": {
+    "kind": "project",
+    "id": "{project}"
+   },
+   "wrongTarget": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "input": {},
+   "calls": [],
+   "data": null
+  },
+  "usage.inspect/estimate": {
+   "why": "#93: no provider call. The answer is not worked out yet, since the call needs the facts of a billing period, which this suite does not set up",
+   "target": {
+    "kind": "project",
+    "id": "{project}"
+   },
+   "wrongTarget": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "input": {},
+   "calls": [],
+   "data": null
+  },
+  "edge.configure/dns-create": {
+   "why": "#98: one changing call. The answer is not worked out here, since no composed broker offers the change",
+   "target": {
+    "kind": "zone",
+    "id": "{zone}"
+   },
+   "wrongTarget": {
+    "kind": "d1",
+    "id": "{d1}"
+   },
+   "input": {},
+   "writes": [
+    "POST /zones/{zone}/dns_records"
+   ],
+   "data": null
+  },
+  "edge.configure/dns-edit": {
+   "why": "#98: one changing call. The answer is not worked out here, since no composed broker offers the change",
+   "target": {
+    "kind": "dns",
+    "id": "{dns1}"
+   },
+   "wrongTarget": {
+    "kind": "d1",
+    "id": "{d1}"
+   },
+   "input": {},
+   "writes": [
+    "PATCH /zones/{zone}/dns_records/{dns1}"
+   ],
+   "data": null
+  },
+  "edge.configure/route-edit": {
+   "why": "#98: one changing call. The answer is not worked out here, since no composed broker offers the change",
+   "target": {
+    "kind": "route",
+    "id": "{route}"
+   },
+   "wrongTarget": {
+    "kind": "d1",
+    "id": "{d1}"
+   },
+   "input": {},
+   "writes": [
+    "PUT /zones/{zone}/workers/routes/{route}"
+   ],
+   "data": null
+  },
+  "edge.configure/tls-setting": {
+   "why": "#98: one changing call. The answer is not worked out here, since no composed broker offers the change",
+   "target": {
+    "kind": "zone",
+    "id": "{zone}"
+   },
+   "wrongTarget": {
+    "kind": "d1",
+    "id": "{d1}"
+   },
+   "input": {},
+   "writes": [
+    "PATCH /zones/{zone}/settings/min_tls_version"
+   ],
+   "data": null
+  },
+  "edge.configure/waf-create": {
+   "why": "#98: one changing call. The answer is not worked out here, since no composed broker offers the change",
+   "target": {
+    "kind": "ruleset",
+    "id": "{ruleset}"
+   },
+   "wrongTarget": {
+    "kind": "d1",
+    "id": "{d1}"
+   },
+   "input": {},
+   "writes": [
+    "POST /zones/{zone}/rulesets/{ruleset}/rules"
+   ],
+   "data": null
+  },
+  "edge.configure/waf-edit": {
+   "why": "#98: one changing call. The answer is not worked out here, since no composed broker offers the change",
+   "target": {
+    "kind": "ruleset",
+    "id": "{ruleset}"
+   },
+   "wrongTarget": {
+    "kind": "d1",
+    "id": "{d1}"
+   },
+   "input": {},
+   "writes": [
+    "PATCH /zones/{zone}/rulesets/{ruleset}/rules/waf-1"
+   ],
+   "data": null
+  },
+  "edge.configure/access-policy": {
+   "why": "#98: one changing call. The answer is not worked out here, since no composed broker offers the change",
+   "target": {
+    "kind": "account",
+    "id": "{account}"
+   },
+   "wrongTarget": {
+    "kind": "d1",
+    "id": "{d1}"
+   },
+   "input": {},
+   "writes": [
+    "PUT /accounts/{account}/access/policies/{policy}"
+   ],
+   "data": null
+  },
+  "edge.configure/worker-settings": {
+   "why": "#98: one changing call. The answer is not worked out here, since no composed broker offers the change",
+   "target": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "wrongTarget": {
+    "kind": "d1",
+    "id": "{d1}"
+   },
+   "input": {},
+   "writes": [
+    "PATCH /accounts/{account}/workers/scripts/{worker.name}/settings"
+   ],
+   "data": null
+  },
+  "edge.configure/worker-secret": {
+   "why": "#98: one changing call. The answer is not worked out here, since no composed broker offers the change",
+   "target": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "wrongTarget": {
+    "kind": "d1",
+    "id": "{d1}"
+   },
+   "input": {},
+   "writes": [
+    "PUT /accounts/{account}/workers/scripts/{worker.name}/secrets"
+   ],
+   "data": null
+  },
+  "release.promote/traffic": {
+   "why": "#99: one changing call. Checked in recoveries.ts, since no composed broker offers the release",
+   "target": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "wrongTarget": {
+    "kind": "d1",
+    "id": "{d1}"
+   },
+   "input": {},
+   "writes": [
+    "POST /accounts/{account}/workers/scripts/{worker.name}/deployments"
+   ],
+   "data": null
+  },
+  "worker.rollback/default": {
+   "why": "#99: one changing call. Checked in recoveries.ts, since no composed broker offers the release",
+   "target": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "wrongTarget": {
+    "kind": "d1",
+    "id": "{d1}"
+   },
+   "input": {},
+   "writes": [
+    "POST /accounts/{account}/workers/scripts/{worker.name}/deployments"
+   ],
+   "data": null
+  },
+  "release.promote/pages-rollback": {
+   "why": "#99: one changing call. Checked in recoveries.ts, since no composed broker offers the release",
+   "target": {
+    "kind": "pages",
+    "id": "{pages}"
+   },
+   "wrongTarget": {
+    "kind": "d1",
+    "id": "{d1}"
+   },
+   "input": {},
+   "writes": [
+    "POST /accounts/{account}/pages/projects/{pages.name}/deployments/{pages1}/rollback"
+   ],
+   "data": null
+  }
+ },
+ "internal": {
+  "inventory.read-account/default": "GET /accounts/{}",
+  "inventory.read-zone/default": "GET /zones",
+  "inventory.zone/default": "GET /zones/{}",
+  "inventory.read-worker/default": "GET /accounts/{}/workers/scripts",
+  "inventory.read-pages-project/default": "GET /accounts/{}/pages/projects",
+  "worker.read-settings/default": "GET /accounts/{}/workers/scripts/{}/settings",
+  "worker.read-schedules/default": "GET /accounts/{}/workers/scripts/{}/schedules",
+  "worker.read-queue-names/default": "GET /accounts/{}/queues",
+  "worker.read-domains/default": "GET /accounts/{}/workers/domains",
+  "worker.read-routes/default": "GET /zones/{}/workers/routes",
+  "worker.read-builds/default": "GET /accounts/{}/builds/workers/{}/builds",
+  "worker.read-pages-project/default": "GET /accounts/{}/pages/projects/{}",
+  "inventory.read-d1/default": "GET /accounts/{}/d1/database",
+  "inventory.read-r2/default": "GET /accounts/{}/r2/buckets",
+  "inventory.read-kv/default": "GET /accounts/{}/storage/kv/namespaces",
+  "inventory.read-queue/default": "GET /accounts/{}/queues",
+  "inventory.read-durable-object/default": "GET /accounts/{}/workers/durable_objects/namespaces",
+  "state.query-d1-migration-table/default": "POST /accounts/{}/d1/database/{}/query",
+  "state.query-d1-migrations/default": "POST /accounts/{}/d1/database/{}/query",
+  "state.query-d1-schema/default": "POST /accounts/{}/d1/database/{}/query",
+  "state.read-consumers/default": "GET /accounts/{}/queues/{}/consumers",
+  "state.read-keys/default": "GET /accounts/{}/storage/kv/namespaces/{}/keys",
+  "state.read-objects/default": "GET /accounts/{}/r2/buckets/{}/objects",
+  "capability.read-container/default": "GET /accounts/{}/containers/applications/{}",
+  "capability.read-gateways/default": "GET /accounts/{}/ai-gateway/gateways",
+  "capability.read-models/default": "GET /accounts/{}/ai/models/search",
+  "capability.read-vectorize/default": "GET /accounts/{}/vectorize/v2/indexes",
+  "capability.read-workflows/default": "GET /accounts/{}/workflows",
+  "capability.read-workflow-versions/default": "GET /accounts/{}/workflows/{}/versions",
+  "metrics.read-worker-requests-limits/default": "POST /graphql",
+  "metrics.read-worker-requests-minute/default": "POST /graphql",
+  "metrics.read-worker-requests-hour/default": "POST /graphql",
+  "metrics.read-worker-cpu-limits/default": "POST /graphql",
+  "metrics.read-worker-cpu-minute/default": "POST /graphql",
+  "metrics.read-worker-cpu-hour/default": "POST /graphql",
+  "metrics.read-worker-outcomes-limits/default": "POST /graphql",
+  "metrics.read-worker-outcomes-minute/default": "POST /graphql",
+  "metrics.read-worker-outcomes-hour/default": "POST /graphql",
+  "metrics.read-http-status-limits/default": "POST /graphql",
+  "metrics.read-http-status-minute/default": "POST /graphql",
+  "metrics.read-http-status-hour/default": "POST /graphql",
+  "metrics.read-security-actions-limits/default": "POST /graphql",
+  "metrics.read-security-actions-minute/default": "POST /graphql",
+  "metrics.read-security-actions-hour/default": "POST /graphql",
+  "metrics.read-queue/default": "GET /accounts/{}/queues/{}/metrics",
+  "controls.read-dns/default": "GET /zones/{}/dns_records",
+  "controls.read-ssl/default": "GET /zones/{}/settings/ssl",
+  "controls.read-min-tls-version/default": "GET /zones/{}/settings/min_tls_version",
+  "controls.read-rulesets/default": "GET /zones/{}/rulesets",
+  "controls.read-ruleset/default": "GET /zones/{}/rulesets/{}",
+  "controls.read-access-apps/default": "GET /accounts/{}/access/apps",
+  "controls.read-access-policies/default": "GET /accounts/{}/access/apps/{}/policies",
+  "controls.read-api-operations/default": "GET /zones/{}/api_gateway/operations",
+  "controls.read-gateway-rules/default": "GET /accounts/{}/gateway/rules",
+  "worker.read-deployments/default": "GET /accounts/{}/workers/scripts/{}/deployments",
+  "worker.read-versions/default": "GET /accounts/{}/workers/scripts/{}/versions",
+  "worker.read-source/default": "GET /accounts/{}/workers/scripts/{}/content/v2",
+  "worker.read-pages-deployments/default": "GET /accounts/{}/pages/projects/{}/deployments",
+  "worker.read-version-builds/default": "GET /accounts/{}/builds/builds"
+ }
+}

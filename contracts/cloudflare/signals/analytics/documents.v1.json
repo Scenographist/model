@@ -1,0 +1,92 @@
+[
+ {
+  "id": "worker-requests-limits",
+  "dataset": "workersInvocationsAdaptive",
+  "text": "query Limits($accountTag: string!) {\n  viewer {\n    accounts(filter: { accountTag: $accountTag }) {\n      settings { workersInvocationsAdaptive { enabled maxDuration maxNumberOfFields maxPageSize notOlderThan } }\n    }\n  }\n}\n",
+  "sha256": "0c59420a3f6b85003e8fcbfd272305579f081a0506d7f68ef7df0ff097161502"
+ },
+ {
+  "id": "worker-requests-by-minute",
+  "dataset": "workersInvocationsAdaptive",
+  "text": "query Rows($accountTag: string!, $scriptName: string!, $from: Time!, $to: Time!) {\n  viewer {\n    accounts(filter: { accountTag: $accountTag }) {\n      workersInvocationsAdaptive(limit: 5000, orderBy: [datetimeMinute_ASC], filter: { scriptName: $scriptName, datetime_geq: $from, datetime_lt: $to }) {\n        sum { requests errors }\n        dimensions { datetimeMinute scriptName }\n      }\n    }\n  }\n}\n",
+  "sha256": "5b62aac1be8bd16f25d24b7acf78f64a82d6c5d7b317a2a007f682aee127e613"
+ },
+ {
+  "id": "worker-requests-by-hour",
+  "dataset": "workersInvocationsAdaptive",
+  "text": "query Rows($accountTag: string!, $scriptName: string!, $from: Time!, $to: Time!) {\n  viewer {\n    accounts(filter: { accountTag: $accountTag }) {\n      workersInvocationsAdaptive(limit: 5000, orderBy: [datetimeHour_ASC], filter: { scriptName: $scriptName, datetime_geq: $from, datetime_lt: $to }) {\n        sum { requests errors }\n        dimensions { datetimeHour scriptName }\n      }\n    }\n  }\n}\n",
+  "sha256": "cd3f4ae26f436f692e024db7432e5dd1e563859cbd54c7e1076d2fc2ba5af03d"
+ },
+ {
+  "id": "worker-cpu-limits",
+  "dataset": "workersInvocationsAdaptive",
+  "text": "query Limits($accountTag: string!) {\n  viewer {\n    accounts(filter: { accountTag: $accountTag }) {\n      settings { workersInvocationsAdaptive { enabled maxDuration maxNumberOfFields maxPageSize notOlderThan } }\n    }\n  }\n}\n",
+  "sha256": "0c59420a3f6b85003e8fcbfd272305579f081a0506d7f68ef7df0ff097161502"
+ },
+ {
+  "id": "worker-cpu-by-minute",
+  "dataset": "workersInvocationsAdaptive",
+  "text": "query Rows($accountTag: string!, $scriptName: string!, $from: Time!, $to: Time!) {\n  viewer {\n    accounts(filter: { accountTag: $accountTag }) {\n      workersInvocationsAdaptive(limit: 5000, orderBy: [datetimeMinute_ASC], filter: { scriptName: $scriptName, datetime_geq: $from, datetime_lt: $to }) {\n        sum { requests } quantiles { cpuTimeP50 cpuTimeP99 }\n        dimensions { datetimeMinute scriptName }\n      }\n    }\n  }\n}\n",
+  "sha256": "7c85a163f39c8172a539e0f562d076286a3d037c1a9ef3ef471d983f3f9eb081"
+ },
+ {
+  "id": "worker-cpu-by-hour",
+  "dataset": "workersInvocationsAdaptive",
+  "text": "query Rows($accountTag: string!, $scriptName: string!, $from: Time!, $to: Time!) {\n  viewer {\n    accounts(filter: { accountTag: $accountTag }) {\n      workersInvocationsAdaptive(limit: 5000, orderBy: [datetimeHour_ASC], filter: { scriptName: $scriptName, datetime_geq: $from, datetime_lt: $to }) {\n        sum { requests } quantiles { cpuTimeP50 cpuTimeP99 }\n        dimensions { datetimeHour scriptName }\n      }\n    }\n  }\n}\n",
+  "sha256": "ea2afef3f612bdbc415e27fab7fe4a7631e687cd174c677298484eff44c8f07a"
+ },
+ {
+  "id": "worker-outcomes-limits",
+  "dataset": "workersInvocationsAdaptive",
+  "text": "query Limits($accountTag: string!) {\n  viewer {\n    accounts(filter: { accountTag: $accountTag }) {\n      settings { workersInvocationsAdaptive { enabled maxDuration maxNumberOfFields maxPageSize notOlderThan } }\n    }\n  }\n}\n",
+  "sha256": "0c59420a3f6b85003e8fcbfd272305579f081a0506d7f68ef7df0ff097161502"
+ },
+ {
+  "id": "worker-outcomes-by-minute",
+  "dataset": "workersInvocationsAdaptive",
+  "text": "query Rows($accountTag: string!, $scriptName: string!, $from: Time!, $to: Time!) {\n  viewer {\n    accounts(filter: { accountTag: $accountTag }) {\n      workersInvocationsAdaptive(limit: 5000, orderBy: [datetimeMinute_ASC], filter: { scriptName: $scriptName, datetime_geq: $from, datetime_lt: $to }) {\n        sum { requests }\n        dimensions { datetimeMinute scriptName status }\n      }\n    }\n  }\n}\n",
+  "sha256": "25e9cfcf5811b4bc6efbefff0ff5f0807cbcacdfef0c6713893bcbf856ed04be"
+ },
+ {
+  "id": "worker-outcomes-by-hour",
+  "dataset": "workersInvocationsAdaptive",
+  "text": "query Rows($accountTag: string!, $scriptName: string!, $from: Time!, $to: Time!) {\n  viewer {\n    accounts(filter: { accountTag: $accountTag }) {\n      workersInvocationsAdaptive(limit: 5000, orderBy: [datetimeHour_ASC], filter: { scriptName: $scriptName, datetime_geq: $from, datetime_lt: $to }) {\n        sum { requests }\n        dimensions { datetimeHour scriptName status }\n      }\n    }\n  }\n}\n",
+  "sha256": "2f7462b58df18419d837b6528649c4a465630cac09c69e27afe775c7cfe93b8b"
+ },
+ {
+  "id": "http-status-limits",
+  "dataset": "httpRequestsAdaptiveGroups",
+  "text": "query Limits($zoneTag: string!) {\n  viewer {\n    zones(filter: { zoneTag: $zoneTag }) {\n      settings { httpRequestsAdaptiveGroups { enabled maxDuration maxNumberOfFields maxPageSize notOlderThan } }\n    }\n  }\n}\n",
+  "sha256": "9cf2a745bb4c4139bac391ed7f727be96847e8b7e25e0e4c3b963f89dc44f634"
+ },
+ {
+  "id": "http-status-by-minute",
+  "dataset": "httpRequestsAdaptiveGroups",
+  "text": "query Rows($zoneTag: string!, $from: Time!, $to: Time!) {\n  viewer {\n    zones(filter: { zoneTag: $zoneTag }) {\n      httpRequestsAdaptiveGroups(limit: 5000, orderBy: [datetimeMinute_ASC], filter: { requestSource: \"eyeball\", datetime_geq: $from, datetime_lt: $to }) {\n        count avg { sampleInterval }\n        dimensions { datetimeMinute edgeResponseStatus }\n      }\n    }\n  }\n}\n",
+  "sha256": "54f502a6034bb900ccb9828440f67cb0d732f00fe2b421c7d7af1f358a5e65e7"
+ },
+ {
+  "id": "http-status-by-hour",
+  "dataset": "httpRequestsAdaptiveGroups",
+  "text": "query Rows($zoneTag: string!, $from: Time!, $to: Time!) {\n  viewer {\n    zones(filter: { zoneTag: $zoneTag }) {\n      httpRequestsAdaptiveGroups(limit: 5000, orderBy: [datetimeHour_ASC], filter: { requestSource: \"eyeball\", datetime_geq: $from, datetime_lt: $to }) {\n        count avg { sampleInterval }\n        dimensions { datetimeHour edgeResponseStatus }\n      }\n    }\n  }\n}\n",
+  "sha256": "28bcf13fb76bb1bd4ff077454197aa79556767ccbf381245f2a9546a8dee971a"
+ },
+ {
+  "id": "security-actions-limits",
+  "dataset": "firewallEventsAdaptiveGroups",
+  "text": "query Limits($zoneTag: string!) {\n  viewer {\n    zones(filter: { zoneTag: $zoneTag }) {\n      settings { firewallEventsAdaptiveGroups { enabled maxDuration maxNumberOfFields maxPageSize notOlderThan } }\n    }\n  }\n}\n",
+  "sha256": "a4300c7cfcad4e007ef0306187228b93f5dfb4c918a2991590605ee10a853947"
+ },
+ {
+  "id": "security-actions-by-minute",
+  "dataset": "firewallEventsAdaptiveGroups",
+  "text": "query Rows($zoneTag: string!, $from: Time!, $to: Time!) {\n  viewer {\n    zones(filter: { zoneTag: $zoneTag }) {\n      firewallEventsAdaptiveGroups(limit: 5000, orderBy: [datetimeMinute_ASC], filter: { datetime_geq: $from, datetime_lt: $to }) {\n        count avg { sampleInterval }\n        dimensions { datetimeMinute action }\n      }\n    }\n  }\n}\n",
+  "sha256": "2b3f7ca53632b820c7670e92919ffdb562df079bfa4bff3fc5ae9f08f9310ea2"
+ },
+ {
+  "id": "security-actions-by-hour",
+  "dataset": "firewallEventsAdaptiveGroups",
+  "text": "query Rows($zoneTag: string!, $from: Time!, $to: Time!) {\n  viewer {\n    zones(filter: { zoneTag: $zoneTag }) {\n      firewallEventsAdaptiveGroups(limit: 5000, orderBy: [datetimeHour_ASC], filter: { datetime_geq: $from, datetime_lt: $to }) {\n        count avg { sampleInterval }\n        dimensions { datetimeHour action }\n      }\n    }\n  }\n}\n",
+  "sha256": "ea5b8ea160fccb3d5cbac774b3c0b56a571fbc46cb22719ea0a0bc5cbf7d6e3a"
+ }
+]

@@ -1,0 +1,621 @@
+{
+ "schema": "sceno.cloudflare.conformance-writes/v1",
+ "reviewer": null,
+ "note": "What each state change of #97 and edge change of #98 must send, and what must be there afterwards. Written from #62, #97, #98 and Cloudflare's published OpenAPI 4.0.0, not from the code. `newer` is a second, later change of the same thing. Names in braces are filled from the simulator.",
+ "changes": {
+  "state.create/d1": {
+   "kind": "d1.database",
+   "alias": "stage-extra-dev",
+   "desired": {
+    "name": "stage-extra-dev"
+   },
+   "request": "POST /accounts/{account}/d1/database",
+   "body": {
+    "name": "stage-extra-dev"
+   },
+   "after": {
+    "kind": "d1",
+    "data": {
+     "name": "stage-extra-dev"
+    }
+   }
+  },
+  "state.create/r2": {
+   "kind": "r2.bucket",
+   "alias": "stage-extra-dev",
+   "desired": {
+    "name": "stage-extra-dev",
+    "storageClass": "InfrequentAccess",
+    "locationHint": "weur"
+   },
+   "request": "POST /accounts/{account}/r2/buckets",
+   "body": {
+    "name": "stage-extra-dev",
+    "storageClass": "InfrequentAccess",
+    "locationHint": "weur"
+   },
+   "after": {
+    "kind": "r2",
+    "data": {
+     "name": "stage-extra-dev",
+     "storage_class": "InfrequentAccess"
+    }
+   }
+  },
+  "state.create/kv": {
+   "kind": "kv.namespace",
+   "alias": "stage-extra-dev",
+   "desired": {
+    "title": "stage-extra-dev"
+   },
+   "request": "POST /accounts/{account}/storage/kv/namespaces",
+   "body": {
+    "title": "stage-extra-dev"
+   },
+   "after": {
+    "kind": "kv",
+    "data": {
+     "title": "stage-extra-dev"
+    }
+   }
+  },
+  "state.create/queue": {
+   "kind": "queue",
+   "alias": "stage-extra-dev",
+   "desired": {
+    "name": "stage-extra-dev",
+    "deliveryDelaySeconds": 45,
+    "messageRetentionSeconds": 86400
+   },
+   "request": "POST /accounts/{account}/queues",
+   "body": {
+    "queue_name": "stage-extra-dev",
+    "settings": {
+     "delivery_delay": 45,
+     "message_retention_period": 86400
+    }
+   },
+   "after": {
+    "kind": "queue",
+    "data": {
+     "queue_name": "stage-extra-dev",
+     "settings": {
+      "delivery_delay": 45,
+      "message_retention_period": 86400
+     }
+    }
+   }
+  },
+  "state.create/queue-consumer": {
+   "kind": "queue.consumer",
+   "alias": "stage-jobs-dlq-dev",
+   "desired": {
+    "queueRef": "{dlqRef}",
+    "worker": "{worker}",
+    "deadLetterQueueRef": "{queueRef}",
+    "maxRetries": 4,
+    "maxBatchSize": 7,
+    "maxBatchTimeoutSeconds": 9,
+    "maxConcurrency": 2,
+    "retryDelaySeconds": 11
+   },
+   "request": "POST /accounts/{account}/queues/{dlq}/consumers",
+   "body": {
+    "type": "worker",
+    "script_name": "{worker}",
+    "dead_letter_queue": "{queueName}",
+    "settings": {
+     "batch_size": 7,
+     "max_retries": 4,
+     "max_wait_time_ms": 9000,
+     "max_concurrency": 2,
+     "retry_delay": 11
+    }
+   },
+   "after": {
+    "kind": "consumer",
+    "data": {
+     "script_name": "{worker}",
+     "dead_letter_queue": "{queueName}",
+     "settings": {
+      "batch_size": 7,
+      "max_retries": 4,
+      "max_wait_time_ms": 9000,
+      "max_concurrency": 2,
+      "retry_delay": 11
+     }
+    }
+   }
+  },
+  "state.configure/d1": {
+   "kind": "d1.database",
+   "alias": "{d1Name}",
+   "existing": "{d1}",
+   "desired": {
+    "name": "{d1Name}",
+    "readReplication": "auto"
+   },
+   "newer": {
+    "readReplication": "disabled"
+   },
+   "request": "PATCH /accounts/{account}/d1/database/{d1}",
+   "body": {
+    "read_replication": {
+     "mode": "auto"
+    }
+   },
+   "after": {
+    "kind": "d1",
+    "data": {
+     "name": "{d1Name}",
+     "read_replication": {
+      "mode": "auto"
+     }
+    }
+   },
+   "drift": {
+    "read_replication": {
+     "mode": "auto"
+    }
+   }
+  },
+  "state.configure/queue": {
+   "kind": "queue",
+   "alias": "{queueName}",
+   "existing": "{queue}",
+   "desired": {
+    "name": "{queueName}",
+    "deliveryDelaySeconds": 45,
+    "messageRetentionSeconds": 345600
+   },
+   "newer": {
+    "deliveryDelaySeconds": 90
+   },
+   "request": "PATCH /accounts/{account}/queues/{queue}",
+   "body": {
+    "settings": {
+     "delivery_delay": 45,
+     "message_retention_period": 345600
+    }
+   },
+   "after": {
+    "kind": "queue",
+    "data": {
+     "queue_name": "{queueName}",
+     "settings": {
+      "delivery_delay": 45,
+      "message_retention_period": 345600
+     }
+    }
+   },
+   "drift": {
+    "settings": {
+     "delivery_delay": 5,
+     "message_retention_period": 345600
+    }
+   }
+  },
+  "state.configure/queue-consumer": {
+   "kind": "queue.consumer",
+   "alias": "{queueName}",
+   "existing": "{consumer}",
+   "desired": {
+    "queueRef": "{queueRef}",
+    "worker": "{worker}",
+    "deadLetterQueueRef": "{dlqRef}",
+    "maxRetries": 6,
+    "maxBatchSize": 10,
+    "maxBatchTimeoutSeconds": 5,
+    "maxConcurrency": null,
+    "retryDelaySeconds": 0
+   },
+   "newer": {
+    "maxRetries": 8
+   },
+   "request": "PUT /accounts/{account}/queues/{queue}/consumers/{consumer}",
+   "body": {
+    "type": "worker",
+    "script_name": "{worker}",
+    "dead_letter_queue": "{dlqName}",
+    "settings": {
+     "batch_size": 10,
+     "max_retries": 6,
+     "max_wait_time_ms": 5000,
+     "max_concurrency": null,
+     "retry_delay": 0
+    }
+   },
+   "after": {
+    "kind": "consumer",
+    "data": {
+     "script_name": "{worker}",
+     "dead_letter_queue": "{dlqName}",
+     "settings": {
+      "batch_size": 10,
+      "max_retries": 6,
+      "max_wait_time_ms": 5000,
+      "max_concurrency": null,
+      "retry_delay": 0
+     }
+    }
+   },
+   "drift": {
+    "settings": {
+     "batch_size": 99,
+     "max_retries": 3,
+     "max_wait_time_ms": 5000
+    }
+   }
+  },
+  "edge.configure/dns-create": {
+   "kind": "dns.record",
+   "alias": "new.{host}",
+   "desired": {
+    "zoneRef": "{zoneRef}",
+    "name": "new.{host}",
+    "type": "A",
+    "content": "192.0.2.20",
+    "textRef": null,
+    "priority": null,
+    "proxied": true,
+    "ttlSeconds": "auto"
+   },
+   "request": "POST /zones/{zone}/dns_records",
+   "body": {
+    "type": "A",
+    "name": "new.{host}",
+    "content": "192.0.2.20",
+    "ttl": 1,
+    "proxied": true
+   },
+   "mark": "comment",
+   "after": {
+    "kind": "dns",
+    "data": {
+     "type": "A",
+     "name": "new.{host}",
+     "content": "192.0.2.20",
+     "proxied": true,
+     "ttl": 1
+    }
+   }
+  },
+  "edge.configure/dns-edit": {
+   "kind": "dns.record",
+   "alias": "api.{host}",
+   "existing": "{dns}",
+   "desired": {
+    "zoneRef": "{zoneRef}",
+    "name": "api.{host}",
+    "type": "AAAA",
+    "content": "2001:db8::7",
+    "textRef": null,
+    "priority": null,
+    "proxied": true,
+    "ttlSeconds": "auto"
+   },
+   "request": "PATCH /zones/{zone}/dns_records/{dns}",
+   "body": {
+    "type": "AAAA",
+    "name": "api.{host}",
+    "content": "2001:db8::7",
+    "ttl": 1,
+    "proxied": true
+   },
+   "after": {
+    "kind": "dns",
+    "data": {
+     "name": "api.{host}",
+     "type": "AAAA",
+     "content": "2001:db8::7",
+     "proxied": true
+    }
+   },
+   "drift": {
+    "content": "2001:db8::99"
+   },
+   "newer": {
+    "content": "2001:db8::8"
+   }
+  },
+  "edge.configure/route-edit": {
+   "kind": "worker.route",
+   "alias": "api.{host}/*",
+   "existing": "{route}",
+   "desired": {
+    "zoneRef": "{zoneRef}",
+    "pattern": "api.{host}/v2/*",
+    "worker": "{worker}"
+   },
+   "request": "PUT /zones/{zone}/workers/routes/{route}",
+   "body": {
+    "pattern": "api.{host}/v2/*",
+    "script": "{worker}"
+   },
+   "after": {
+    "kind": "route",
+    "data": {
+     "pattern": "api.{host}/v2/*",
+     "script": "{worker}"
+    }
+   },
+   "drift": {
+    "pattern": "api.{host}/other/*"
+   },
+   "newer": {
+    "pattern": "api.{host}/v3/*"
+   }
+  },
+  "edge.configure/tls-setting": {
+   "kind": "zone.setting",
+   "alias": "min_tls_version",
+   "existing": "{tls}",
+   "desired": {
+    "zoneRef": "{zoneRef}",
+    "setting": "min_tls_version",
+    "value": "1.2"
+   },
+   "request": "PATCH /zones/{zone}/settings/min_tls_version",
+   "body": {
+    "value": "1.2"
+   },
+   "after": {
+    "kind": "setting",
+    "data": {
+     "name": "min_tls_version",
+     "value": "1.2"
+    }
+   },
+   "drift": {
+    "value": "1.1"
+   },
+   "newer": {
+    "value": "1.3"
+   }
+  },
+  "edge.configure/waf-create": {
+   "kind": "waf.rule",
+   "alias": "countries",
+   "desired": {
+    "zoneRef": "{zoneRef}",
+    "rulesetRef": "{rulesetRef}",
+    "action": "managed_challenge",
+    "enabled": true,
+    "position": 2,
+    "match": "all",
+    "conditions": [
+     {
+      "field": "ip.src.country",
+      "operator": "in",
+      "values": [
+       "XX"
+      ]
+     }
+    ]
+   },
+   "request": "POST /zones/{zone}/rulesets/{ruleset}/rules",
+   "body": {
+    "action": "managed_challenge",
+    "expression": "(ip.src.country in {\"XX\"})",
+    "enabled": true,
+    "position": {
+     "index": 2
+    }
+   },
+   "mark": "ref",
+   "after": {
+    "kind": "rule",
+    "data": {
+     "action": "managed_challenge",
+     "expression": "(ip.src.country in {\"XX\"})",
+     "enabled": true,
+     "index": 2
+    }
+   }
+  },
+  "edge.configure/waf-edit": {
+   "kind": "waf.rule",
+   "alias": "admin",
+   "existing": "{ruleset}",
+   "desired": {
+    "zoneRef": "{zoneRef}",
+    "rulesetRef": "{rulesetRef}",
+    "action": "managed_challenge",
+    "enabled": true,
+    "position": 1,
+    "match": "all",
+    "conditions": [
+     {
+      "field": "http.request.uri.path",
+      "operator": "prefix",
+      "values": [
+       "/admin"
+      ]
+     }
+    ]
+   },
+   "request": "PATCH /zones/{zone}/rulesets/{ruleset}/rules/admin-1",
+   "body": {
+    "action": "managed_challenge",
+    "expression": "(starts_with(http.request.uri.path, \"/admin\"))",
+    "enabled": true,
+    "position": {
+     "index": 1
+    },
+    "description": "written by hand",
+    "ref": "admin-ref"
+   },
+   "after": {
+    "kind": "rule",
+    "data": {
+     "id": "admin-1",
+     "action": "managed_challenge",
+     "expression": "(starts_with(http.request.uri.path, \"/admin\"))",
+     "enabled": true,
+     "index": 1,
+     "description": "written by hand"
+    }
+   },
+   "drift": {
+    "rules": [
+     {
+      "id": "admin-1",
+      "ref": "admin-ref",
+      "description": "written by hand",
+      "action": "log",
+      "expression": "(starts_with(http.request.uri.path, \"/admin\"))",
+      "enabled": true
+     }
+    ]
+   },
+   "newer": {
+    "action": "js_challenge"
+   }
+  },
+  "edge.configure/access-policy": {
+   "kind": "access.policy",
+   "alias": "crew",
+   "existing": "{policy}",
+   "desired": {
+    "name": "crew",
+    "decision": "allow",
+    "include": [
+     {
+      "type": "group",
+      "ref": "{crewRef}"
+     }
+    ],
+    "exclude": [],
+    "require": [],
+    "appRefs": [
+     "{appRef}"
+    ],
+    "administrative": true,
+    "sessionMinutes": 60
+   },
+   "request": "PUT /accounts/{account}/access/policies/{policy}",
+   "body": {
+    "name": "crew",
+    "decision": "allow",
+    "include": [
+     {
+      "group": {
+       "id": "group-crew"
+      }
+     }
+    ],
+    "exclude": [],
+    "require": [],
+    "session_duration": "60m"
+   },
+   "after": {
+    "kind": "access-policy",
+    "data": {
+     "name": "crew",
+     "decision": "allow",
+     "include": [
+      {
+       "group": {
+        "id": "group-crew"
+       }
+      }
+     ],
+     "session_duration": "60m"
+    }
+   },
+   "drift": {
+    "session_duration": "2h"
+   },
+   "newer": {
+    "sessionMinutes": 30
+   }
+  },
+  "edge.configure/worker-settings": {
+   "kind": "worker.settings",
+   "alias": "{worker}",
+   "existing": "{workerId}",
+   "desired": {
+    "compatibilityDate": "2026-09-01"
+   },
+   "request": "PATCH /accounts/{account}/workers/scripts/{worker}/settings",
+   "body": {
+    "settings": {
+     "compatibility_date": "2026-09-01",
+     "compatibility_flags": [],
+     "bindings": [
+      {
+       "name": "ASSETS",
+       "type": "inherit"
+      },
+      {
+       "name": "CACHE",
+       "type": "inherit"
+      },
+      {
+       "name": "DB",
+       "type": "inherit"
+      },
+      {
+       "name": "JOBS",
+       "type": "inherit"
+      },
+      {
+       "name": "NOTE",
+       "type": "inherit"
+      },
+      {
+       "name": "ROOMS",
+       "type": "inherit"
+      },
+      {
+       "name": "SESSION_KEY",
+       "type": "inherit"
+      }
+     ],
+     "observability": {
+      "enabled": false
+     }
+    }
+   },
+   "after": {
+    "kind": "worker",
+    "data": {
+     "compatibility_date": "2026-09-01"
+    }
+   },
+   "drift": {
+    "compatibility_date": "2026-02-02"
+   },
+   "newer": {
+    "compatibilityDate": "2026-10-01"
+   }
+  },
+  "edge.configure/worker-secret": {
+   "kind": "worker.secret",
+   "alias": "SESSION_KEY",
+   "existing": "{workerId}",
+   "desired": {
+    "worker": "{worker}",
+    "binding": "SESSION_KEY",
+    "secretRef": "ref_conformance-stored-1",
+    "secretVersion": 2
+   },
+   "request": "PUT /accounts/{account}/workers/scripts/{worker}/secrets",
+   "body": {
+    "name": "SESSION_KEY",
+    "type": "secret_text",
+    "text_from": {
+     "ref": "ref_conformance-stored-1",
+     "version": 2
+    }
+   },
+   "after": {
+    "kind": "worker",
+    "data": {}
+   },
+   "drift": {
+    "bindings": []
+   }
+  }
+ }
+}

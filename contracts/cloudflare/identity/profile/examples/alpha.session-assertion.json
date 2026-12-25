@@ -1,0 +1,15 @@
+{
+  "schema": "sceno.cloudflare.session-assertion/v1",
+  "sessionId": "00000000-0000-4000-8000-000000000002",
+  "issuer": "alpha-session-issuer",
+  "audience": "broker:synthetic",
+  "project": "alpha-stage",
+  "environment": "development",
+  "policyRevision": "policy-1",
+  "epoch": "cfe_6fd23965931f198b6160b9c9f37968e4",
+  "subject": "agent:synthetic-builder",
+  "role": "observer",
+  "entitlements": [],
+  "issuedAt": "2026-01-01T00:00:00.000Z",
+  "expiresAt": "2026-01-01T01:00:00.000Z"
+}

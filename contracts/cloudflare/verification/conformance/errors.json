@@ -1,0 +1,214 @@
+{
+ "schema": "sceno.model.cf-error-map/v1",
+ "note": "Issue 62 names the codes but not the pairs. Where two readings are fair, both are allowed: \"denied\" for a refusal by the provider, or \"unavailable\" where \"denied\" is kept for decisions of the connector. A write without a readable answer is always UNKNOWN.",
+ "faults": [
+  {
+   "fault": {
+    "kind": "status",
+    "status": 401
+   },
+   "read": [
+    "denied/DENIED",
+    "unavailable/UNAVAILABLE",
+    "failed/PROVIDER"
+   ],
+   "write": [
+    "denied/DENIED",
+    "unavailable/UNAVAILABLE",
+    "failed/PROVIDER"
+   ]
+  },
+  {
+   "fault": {
+    "kind": "status",
+    "status": 403
+   },
+   "read": [
+    "denied/DENIED",
+    "failed/PROVIDER",
+    "unavailable/UNAVAILABLE"
+   ],
+   "write": [
+    "denied/DENIED",
+    "failed/PROVIDER"
+   ]
+  },
+  {
+   "fault": {
+    "kind": "status",
+    "status": 404
+   },
+   "read": [
+    "failed/PROVIDER",
+    "denied/DENIED",
+    "denied/STALE",
+    "unavailable/UNAVAILABLE"
+   ],
+   "write": [
+    "failed/PROVIDER",
+    "denied/DENIED",
+    "denied/STALE"
+   ]
+  },
+  {
+   "fault": {
+    "kind": "status",
+    "status": 409
+   },
+   "read": [
+    "failed/PROVIDER",
+    "denied/STALE"
+   ],
+   "write": [
+    "failed/PROVIDER",
+    "denied/STALE"
+   ]
+  },
+  {
+   "fault": {
+    "kind": "status",
+    "status": 429,
+    "retryAfterSeconds": 2
+   },
+   "read": [
+    "unavailable/THROTTLED"
+   ],
+   "write": [
+    "unavailable/THROTTLED"
+   ]
+  },
+  {
+   "fault": {
+    "kind": "status",
+    "status": 500
+   },
+   "read": [
+    "unavailable/UNAVAILABLE",
+    "failed/PROVIDER"
+   ],
+   "write": [
+    "unavailable/UNAVAILABLE",
+    "failed/PROVIDER",
+    "unknown/UNKNOWN"
+   ]
+  },
+  {
+   "fault": {
+    "kind": "status",
+    "status": 503
+   },
+   "read": [
+    "unavailable/UNAVAILABLE",
+    "failed/PROVIDER"
+   ],
+   "write": [
+    "unavailable/UNAVAILABLE",
+    "failed/PROVIDER",
+    "unknown/UNKNOWN"
+   ]
+  },
+  {
+   "fault": {
+    "kind": "refused-with-200"
+   },
+   "read": [
+    "failed/PROVIDER"
+   ],
+   "write": [
+    "failed/PROVIDER",
+    "unknown/UNKNOWN"
+   ]
+  },
+  {
+   "fault": {
+    "kind": "malformed",
+    "as": "truncated"
+   },
+   "read": [
+    "failed/PROVIDER",
+    "unavailable/UNAVAILABLE"
+   ],
+   "write": [
+    "unknown/UNKNOWN"
+   ]
+  },
+  {
+   "fault": {
+    "kind": "malformed",
+    "as": "html"
+   },
+   "read": [
+    "failed/PROVIDER",
+    "unavailable/UNAVAILABLE"
+   ],
+   "write": [
+    "unknown/UNKNOWN"
+   ]
+  },
+  {
+   "fault": {
+    "kind": "malformed",
+    "as": "wrong-shape"
+   },
+   "read": [
+    "failed/PROVIDER"
+   ],
+   "write": [
+    "unknown/UNKNOWN",
+    "failed/PROVIDER"
+   ]
+  },
+  {
+   "fault": {
+    "kind": "expired-credential"
+   },
+   "read": [
+    "denied/DENIED",
+    "unavailable/UNAVAILABLE",
+    "failed/PROVIDER"
+   ],
+   "write": [
+    "denied/DENIED",
+    "unavailable/UNAVAILABLE",
+    "failed/PROVIDER"
+   ]
+  },
+  {
+   "fault": {
+    "kind": "connection-reset"
+   },
+   "read": [
+    "unavailable/UNAVAILABLE",
+    "unavailable/TIMEOUT"
+   ],
+   "write": [
+    "unknown/UNKNOWN"
+   ]
+  },
+  {
+   "fault": {
+    "kind": "timeout-before-effect"
+   },
+   "read": [
+    "unavailable/TIMEOUT",
+    "unavailable/UNAVAILABLE"
+   ],
+   "write": [
+    "unknown/UNKNOWN"
+   ]
+  },
+  {
+   "fault": {
+    "kind": "latency",
+    "ms": 60000
+   },
+   "read": [
+    "unavailable/TIMEOUT",
+    "unavailable/UNAVAILABLE"
+   ],
+   "write": [
+    "unknown/UNKNOWN"
+   ]
+  }
+ ]
+}

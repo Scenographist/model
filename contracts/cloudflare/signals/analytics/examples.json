@@ -1,0 +1,189 @@
+[
+ {
+  "name": "An error rate, with an hour without requests and an hour without rows.",
+  "request": {
+   "v": 1,
+   "requestId": "00000000-0000-4000-8000-0000000000aa",
+   "target": "ref_e853ab6e7fd5bd713e9a199f7d40220b2937d740",
+   "series": "error-rate",
+   "window": {
+    "from": "2026-01-01T00:00:00.000Z",
+    "to": "2026-01-01T03:00:00.000Z"
+   },
+   "resolution": "hour"
+  },
+  "result": {
+   "v": 1,
+   "requestId": "00000000-0000-4000-8000-0000000000aa",
+   "status": "ok",
+   "data": {
+    "unit": "errors-per-request",
+    "sampling": {
+     "method": "adaptive",
+     "state": "unknown"
+    },
+    "states": {
+     "measured": 1,
+     "no-rows": 1,
+     "unknown": 1,
+     "open": 0,
+     "not-retained": 0
+    },
+    "completeness": "complete",
+    "lagSeconds": 100800,
+    "resolution": "hour",
+    "source": {
+     "dataset": "workersInvocationsAdaptive",
+     "queryId": "worker-requests-by-hour"
+    },
+    "total": {
+     "numerator": 3,
+     "denominator": 100,
+     "value": 0.03
+    },
+    "items": [
+     {
+      "at": "2026-01-01T00:00:00.000Z",
+      "state": "measured",
+      "numerator": 3,
+      "denominator": 100,
+      "value": 0.03
+     },
+     {
+      "at": "2026-01-01T01:00:00.000Z",
+      "state": "unknown",
+      "numerator": 0,
+      "denominator": 0
+     },
+     {
+      "at": "2026-01-01T02:00:00.000Z",
+      "state": "no-rows"
+     }
+    ]
+   },
+   "evidenceRefs": [
+    "ref_ec7b6c0f083aeeab16964e975065de16329de197"
+   ],
+   "observedAt": "2026-01-02T06:00:00.000Z",
+   "warnings": []
+  }
+ },
+ {
+  "name": "Requests in the same hours.",
+  "request": {
+   "v": 1,
+   "requestId": "00000000-0000-4000-8000-0000000000aa",
+   "target": "ref_e853ab6e7fd5bd713e9a199f7d40220b2937d740",
+   "series": "requests",
+   "window": {
+    "from": "2026-01-01T00:00:00.000Z",
+    "to": "2026-01-01T03:00:00.000Z"
+   },
+   "resolution": "hour"
+  },
+  "result": {
+   "v": 1,
+   "requestId": "00000000-0000-4000-8000-0000000000aa",
+   "status": "ok",
+   "data": {
+    "unit": "requests",
+    "sampling": {
+     "method": "adaptive",
+     "state": "unknown"
+    },
+    "states": {
+     "measured": 2,
+     "no-rows": 1,
+     "unknown": 0,
+     "open": 0,
+     "not-retained": 0
+    },
+    "completeness": "complete",
+    "lagSeconds": 100800,
+    "resolution": "hour",
+    "source": {
+     "dataset": "workersInvocationsAdaptive",
+     "queryId": "worker-requests-by-hour"
+    },
+    "total": {
+     "value": 100
+    },
+    "items": [
+     {
+      "at": "2026-01-01T00:00:00.000Z",
+      "state": "measured",
+      "value": 100
+     },
+     {
+      "at": "2026-01-01T01:00:00.000Z",
+      "state": "measured",
+      "value": 0
+     },
+     {
+      "at": "2026-01-01T02:00:00.000Z",
+      "state": "no-rows"
+     }
+    ]
+   },
+   "evidenceRefs": [
+    "ref_ec7b6c0f083aeeab16964e975065de16329de197"
+   ],
+   "observedAt": "2026-01-02T06:00:00.000Z",
+   "warnings": []
+  }
+ },
+ {
+  "name": "A window that does not start on a whole hour. Nothing was sent.",
+  "request": {
+   "v": 1,
+   "requestId": "00000000-0000-4000-8000-0000000000aa",
+   "target": "ref_e853ab6e7fd5bd713e9a199f7d40220b2937d740",
+   "series": "requests",
+   "window": {
+    "from": "2026-01-01T00:30:00.000Z",
+    "to": "2026-01-01T02:00:00.000Z"
+   },
+   "resolution": "hour"
+  },
+  "result": {
+   "v": 1,
+   "requestId": "00000000-0000-4000-8000-0000000000aa",
+   "status": "denied",
+   "evidenceRefs": [],
+   "observedAt": "2026-01-02T06:00:00.000Z",
+   "warnings": [
+    "window-not-aligned"
+   ],
+   "error": {
+    "code": "INVALID",
+    "retryable": false
+   }
+  }
+ },
+ {
+  "name": "An unknown ref and a ref of another project get this same refusal.",
+  "request": {
+   "v": 1,
+   "requestId": "00000000-0000-4000-8000-0000000000aa",
+   "target": "ref_0000000000000000000000000000000000000000",
+   "series": "requests",
+   "window": {
+    "from": "2026-01-01T00:00:00.000Z",
+    "to": "2026-01-01T03:00:00.000Z"
+   },
+   "resolution": "hour"
+  },
+  "result": {
+   "v": 1,
+   "requestId": "00000000-0000-4000-8000-0000000000aa",
+   "status": "denied",
+   "evidenceRefs": [],
+   "observedAt": "2026-01-02T06:00:00.000Z",
+   "warnings": [],
+   "error": {
+    "code": "DENIED",
+    "retryable": false
+   }
+  }
+ }
+]
