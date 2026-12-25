@@ -5,6 +5,7 @@
 // The types are written out, so that this file needs nothing from those issues.
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { type Clock, isoTime } from '../../../core/clock.ts';
+import { digestJson } from '../../../core/digest.ts';
 import type { JsonObject } from '../../../core/json-schema.ts';
 import { Refusal } from '../../../core/refusal.ts';
 import type { Envelope, TrustedSession } from '../boundary/port.ts';
@@ -28,6 +29,9 @@ export interface AuditedPort<S> {
   /** Reads the target of a write whose outcome is unknown. Null while it still is. */
   reconcile(identity: S, auditId: string): Promise<'applied' | 'not-applied' | null>;
 }
+export interface Approval { readonly planRef: string; readonly inputDigest: string; readonly recoveryEvidenceRef?: string }
+/** The digest of all that a call asks for. Its request id and deadline change nothing about that. */
+export function approvedInput(input: ResolvedCall['input']): string { const { requestId: _r, deadlineMs: _d, ...rest } = input as JsonObject; return digestJson(rest); }
 export interface PolicedOptions<S> {
   readonly clock: Clock;
   readonly catalog: Catalog;
@@ -35,8 +39,8 @@ export interface PolicedOptions<S> {
   readonly audited: AuditedPort<S>;
   /** The session of the profile authority (#75) that this one stands for, or null. */
   readonly identityOf: (session: TrustedSession) => S | null;
-  /** What was approved for this call. The caller cannot name it, so the host looks it up. */
-  readonly approvalOf: (session: TrustedSession, call: ResolvedCall) => { readonly planRef: string; readonly recoveryEvidenceRef?: string } | null;
+  /** What was approved for this call. The caller cannot name it, so the host looks it up. `inputDigest` is `approvedInput` of what the approver saw: any other input has no approval. */
+  readonly approvalOf: (session: TrustedSession, call: ResolvedCall) => Approval | null;
   /** The real identifiers behind the target. Asked only inside an allowed action. */
   readonly scopeOf: (identity: S, spec: OperationSpec, context: PolicedContext) => ResolvedScope | null | Promise<ResolvedScope | null>;
   /** The handle that the credential is opened for: the target, or for a project the account or zone of the operation. */
@@ -111,10 +115,14 @@ export function policed<S>(o: PolicedOptions<S>): Policed {
     try { made = resolveCall(catalog, envelope.tool, envelope.input as JsonObject); identity = deployment.sessions.holds(session) ? o.identityOf(session) : null; } catch { /* the deployment refuses it and keeps a record */ }
     if (!made || identity === null) return deployment.call(envelope, session, signal);
     const known = made, { spec, operation } = known, write = spec.effect !== 'read', { requestId, target } = known.input as { readonly requestId: string; readonly target: string };
-    const approval = write ? o.approvalOf(session, known) : null;
+    let approval: Pick<PolicedAction, 'planRef' | 'recoveryEvidenceRef'> = {};
+    // A lookup that fails has found nothing. The engine then refuses the write, and the ledger has that.
+    if (write) try { const a = o.approvalOf(session, known); if (a && a.inputDigest === approvedInput(known.input)) approval = { planRef: a.planRef, ...(a.recoveryEvidenceRef === undefined ? {} : { recoveryEvidenceRef: a.recoveryEvidenceRef }) }; } catch { /* no approval */ }
+    // What was decided on is what runs, whatever becomes of the caller's object meanwhile.
+    const decided: Envelope = { tool: spec.tool, input: known.input };
     let now: Running<S> | null = null, answer: Result | null = null;
-    const done = await audited.run(identity, { operation, target, requestId, ...(approval ?? {}) }, (context) => running.run(now = { identity: identity!, operation, context, secret: null, claimed: false, auditId: null, providerRequestId: null }, async () => {
-      const mine = now!, lease = await opened(mine), run = (): Promise<Result> => deployment.call(envelope, session, signal);
+    const done = await audited.run(identity, { operation, target, requestId, ...approval }, (context) => running.run(now = { identity: identity!, operation, context, secret: null, claimed: false, auditId: null, providerRequestId: null }, async () => {
+      const mine = now!, lease = await opened(mine), run = (): Promise<Result> => deployment.call(decided, session, signal);
       // The secret stays inside `use` for as long as the call runs. Without one the deployment refuses the call.
       // An answer that repeats it does not come out, and then nobody gets one.
       answer = lease === null ? await run() : await lease.use(async (secret) => { mine.secret = secret; try { return await run(); } finally { mine.secret = null; } });

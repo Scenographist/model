@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { digestJson } from '../../../../src/core/digest.ts';
-import { ledgerAudit, policed, type Policed } from '../../../../src/cloudflare/architecture/broker-release/index.ts';
+import { type Approval, approvedInput, ledgerAudit, policed, type Policed } from '../../../../src/cloudflare/architecture/broker-release/index.ts';
 import { AuditedPolicy, Ledger, MemoryJournal, ProviderRefused } from '../../../../src/cloudflare/identity/audit/index.ts';
 import type { LeaseFor } from '../../../../src/cloudflare/identity/policy/index.ts';
 import { SyntheticPolicy } from '../../../../src/cloudflare/identity/policy/synthetic.ts';
@@ -42,7 +42,7 @@ async function world({ after = () => {}, mint = null as ((secret: string) => str
   const store = new MemoryJournal();
   ledger = await Ledger.open({ store, project: 'aurora', environment: 'production', clock, ids: seededIds('policed') });
   const audited = new AuditedPolicy({ engine: p.engine, ledger, authority, clock, plan: (_s, ref) => p.plans.get(ref) ?? null });
-  const identity = p.session(), target = authority.resolve(identity, { kind: 'project', alias: 'aurora' }).ref, plans = new Map<string, { planRef: string; recoveryEvidenceRef: string }>();
+  const identity = p.session(), target = authority.resolve(identity, { kind: 'project', alias: 'aurora' }).ref, plans = new Map<string, Approval>();
   account = () => authority.resolve(identity, { kind: 'account', alias: 'main' }).ref;
   let door!: Policed, live: TrustedSession | null = identity;
   const late = { authorize: (...a: any) => door.ports.authorize(...(a as [any, any, any])), credentials: { lease: (...a: any) => door.ports.credentials.lease(...(a as [any, any])) }, writes: { claim: (...a: any) => door.ports.writes!.claim(...(a as [any, any, any, any])) }, audit: { begin: (i: any) => door.ports.audit.begin(i), end: (a: any, x: any) => door.ports.audit.end(a, x) } };
@@ -50,7 +50,7 @@ async function world({ after = () => {}, mint = null as ((secret: string) => str
   const d = deploy(sim, 'aurora', { ports: { ...late, source: { kind: 'simulated', wire }, ...(mint ? { refs: { mint: () => mint(sim.credentials.resolve('aurora-production-write')!.secret) } } : {}) } });
   const mine = d.deployment.sessions.issue({ subject: identity.subject, project: 'aurora', environment: 'production', policyRevision: identity.policyRevision, credentialGeneration: 1, expiresAt: clock.now() + 86_400_000 });
   door = policed<TrustedSession>({
-    clock, catalog, installation: d.installation, audited, identityOf: (s) => (s === mine ? live : null), approvalOf: (_s, c) => plans.get(c.input.requestId as string) ?? null,
+    clock, catalog, installation: d.installation, audited, identityOf: (s) => (s === mine ? live : null), approvalOf: (_s, c) => plans.has('broken') ? (() => { throw new Error('the store is down'); })() : plans.get(c.input.requestId as string) ?? null,
     scopeOf: (who, spec) => ({ ...scopeOf('aurora', 'production', spec.effect === 'read' ? 'read' : 'write'), subject: who.subject, policyRevision: who.policyRevision }),
     ownerOf: (who, spec) => authority.resolve(who, spec.scope.boundary === 'zone' ? { kind: 'zone', alias: 'site' } : { kind: 'account', alias: 'main' }).ref,
     refused: (id) => new ProviderRefused(id), audit: ledgerAudit(ledger, catalog),
@@ -64,7 +64,7 @@ async function world({ after = () => {}, mint = null as ((secret: string) => str
     const { operation: _o, target: _t, ...action } = plan(count);
     const requestId = input(n).requestId;
     p.approve(identity, { operation: 'worker.upload/default', target, requestId, ...action });
-    plans.set(requestId, action);
+    plans.set(requestId, { ...action, inputDigest: approvedInput(input(n) as any) });
   };
   const plan = (count: number) => {
     const ref = `ref_${digestJson([count, plans.size]).slice(0, 32)}`;
@@ -72,7 +72,7 @@ async function world({ after = () => {}, mint = null as ((secret: string) => str
     return { operation: '', target: '', planRef: ref, recoveryEvidenceRef: 'ref_synthetic-recovery00' };
   };
   const posts = () => sim.attempts.filter((a) => a.method === 'POST').length;
-  return { sim, p, d, ledger, store, call, approve, posts, mine, target, settle: (id: string) => sim.settle(door.settle(mine, id)), end: () => { live = null; } };
+  return { over, input, plans, sim, p, d, ledger, store, call, approve, posts, mine, target, settle: (id: string) => sim.settle(door.settle(mine, id)), end: () => { live = null; } };
 }
 
 test('a read behind the real policy and ledger is one action and one record', async () => {
@@ -152,4 +152,25 @@ test('a stop between two requests ends the read, and an answer with the secret i
   const x = await e.call('worker.upload', 1);
   assert.deepEqual([x.status, x.warnings, x.data, e.posts()], ['unknown', ['applied'], undefined, 1], 'it ran, and only its answer is withheld');
   assert.deepEqual(leaks(e.sim, [x, e.store.lines]), []);
+});
+
+test('an approval is for one input, and a lookup that fails is a refusal', async () => {
+  const w = await world(), { requestId } = w.input(1), sent = () => w.posts();
+  assert.equal(approvedInput(w.input(1) as any), approvedInput({ ...w.input(2), deadlineMs: 5000 } as any));
+  assert.notEqual(approvedInput(w.input(1) as any), approvedInput({ ...w.input(1), content: 'other' } as any));
+  await w.approve(1);
+  const good = w.plans.get(requestId)!;
+  w.plans.set(requestId, { ...good, inputDigest: approvedInput({ ...w.input(1), content: 'other' } as any) });
+  const other = await w.call('worker.upload', 1);
+  assert.deepEqual([other.status, sent(), w.ledger.entry(other.auditId)!.status], ['denied', 0, 'decided']);
+  w.plans.set(requestId, good).set('broken', good);
+  const broken = await w.call('worker.upload', 1);
+  assert.deepEqual([broken.status, sent(), w.ledger.entry(broken.auditId)!.status], ['denied', 0, 'decided']);
+  w.plans.delete('broken');
+  // The approval was not used up, and a change after the call was made comes too late.
+  const mine: any = { tool: 'worker.upload', input: { ...w.input(1) } }, running = w.over.call(mine, w.mine, new AbortController().signal);
+  mine.tool = 'worker.names';
+  mine.input.target = 'ref_somebody-elses-0';
+  const r = await w.sim.settle(running);
+  assert.deepEqual([r.status, sent()], ['ok', 1], JSON.stringify(r));
 });

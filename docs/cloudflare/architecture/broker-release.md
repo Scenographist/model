@@ -178,7 +178,9 @@ the way in for an adapter. One call is then one action of the ledger's
 - The secret stays inside `use` of #75 while the call runs, and is opened again before
   each request. A stop or a revocation between two requests ends the call. An answer that
   repeats the secret is withheld.
-- The caller cannot name a plan. The host finds the approved one with `approvalOf`.
+- The caller cannot name a plan. The host finds the approved one with `approvalOf`,
+  and with it the digest of the input that the approver saw (`approvedInput`). Any other
+  input counts as not approved, and does not use the approval up.
 - A write whose answer is lost is read back at once. While its outcome is unknown the
   package stays in place. `settle(session, auditId)` reads again and releases it.
 - If the readback finds that the write took effect, or if a request is repeated, the
