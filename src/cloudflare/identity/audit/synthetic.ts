@@ -35,7 +35,7 @@ export class SyntheticAudit {
     // The provider outlives the broker.
     if (after) { for (const [k, v] of after.p.state) a.p.state.set(k, v); a.p.provider.push(...after.p.provider); }
     const { project, environment } = a.p.t.profile;
-    a.ledger = await Ledger.open({ store: a.store, project, environment, clock: a.p.t.clock, ids: seededIds(`audit ${project} ${restarts.n}`), ...options.ledger });
+    a.ledger = await Ledger.open({ store: a.store, project, environment, clock: a.p.t.clock, elapsed: () => a.p.t.clock.now(), ids: seededIds(`audit ${project} ${restarts.n}`), ...options.ledger });
     a.audited = new AuditedPolicy({
       engine: a.p.engine, ledger: a.ledger, authority: a.p.t.authority, clock: a.p.t.clock, plan: (_s, ref) => a.p.plans.get(ref) ?? null,
       operators: new TrustStore([{ keyId: 'operator-key', role: 'operator', issuer: 'person:owner', publicKey: syntheticKey('audit operator').publicKey }, { keyId: 'machine-key', role: 'operator', issuer: 'alpha-automation', publicKey: syntheticKey('audit machine').publicKey }]),
@@ -62,7 +62,7 @@ export class SyntheticAudit {
     return { s, action, run: () => this.audited.run(s, action, this.effect) };
   }
   resolution(auditId: string, change: Partial<Resolution> = {}, key = 'operator'): SignedDocument {
-    const body = { schema: RESOLUTION_SCHEMA, auditId, project: this.ledger.project, environment: this.ledger.environment, outcome: 'not-applied', evidenceRef: 'ref_synthetic-evidence00', decidedAt: new Date(this.p.t.clock.now()).toISOString(), ...change };
+    const body = { schema: RESOLUTION_SCHEMA, auditId, unknownDigest: this.ledger.entry(auditId)?.unknownDigest ?? digestJson(null), project: this.ledger.project, environment: this.ledger.environment, outcome: 'not-applied', evidenceRef: 'ref_synthetic-evidence00', decidedAt: new Date(this.p.t.clock.now()).toISOString(), ...change };
     return signDocument('operator', `${key}-key`, syntheticKey(`audit ${key}`).privateKey, body);
   }
   events(): string[] { return this.ledger.records.map((r) => `${r.event}${r.reason ? `:${r.reason}` : ''}`); }

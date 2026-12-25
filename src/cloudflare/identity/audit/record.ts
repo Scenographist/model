@@ -36,6 +36,7 @@ export const LEDGER_REASONS = {
   PROVIDER_REFUSED: 'the provider refused the write',
   READ_FAILED: 'the read failed',
   TORN_TAIL: 'an unfinished line at the end of the journal was dropped',
+  RETIRED: 'records past their retention were dropped, up to the place that the digest names',
   OTHER: 'a reason outside the known set was dropped',
 } as const;
 export type LedgerReason = keyof typeof LEDGER_REASONS;

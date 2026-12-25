@@ -13,7 +13,7 @@ async function open(): Promise<{ w: Wired; store: MemoryJournal; ledger: Ledger;
   let ledger!: Ledger;
   const w = new Wired({ reservations: { consume: (r: Reservation) => ledger.consume(r) } });
   const { clock, authority, profile } = w.p.t;
-  ledger = await Ledger.open({ store, project: profile.project, environment: profile.environment, clock, ids: seededIds('sim') });
+  ledger = await Ledger.open({ store, project: profile.project, environment: profile.environment, clock, elapsed: () => clock.now(), ids: seededIds('sim') });
   const audited = new AuditedPolicy({ engine: w.p.engine, ledger, authority, clock, plan: (_s, ref) => w.p.plans.get(ref) ?? null });
   const ready = await w.ready();
   // The plan foresees exactly what the change does, as #89 will.
