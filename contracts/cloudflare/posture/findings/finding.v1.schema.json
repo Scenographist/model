@@ -1,0 +1,256 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "sceno.cloudflare.finding/v1",
+ "title": "One finding of posture.assess",
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "classification",
+  "conditions",
+  "confidence",
+  "coverage",
+  "evidenceRefs",
+  "expiry",
+  "impact",
+  "reasons",
+  "ref",
+  "remediation",
+  "ruleId",
+  "ruleRef",
+  "ruleVersion",
+  "severity",
+  "targetRef",
+  "verification"
+ ],
+ "properties": {
+  "ref": {
+   "type": "string",
+   "maxLength": 68,
+   "pattern": "^ref_[A-Za-z0-9_-]{16,64}$"
+  },
+  "ruleId": {
+   "enum": [
+    "tls-mode",
+    "tls-minimum",
+    "dns-exposure",
+    "waf-phase",
+    "access-coverage",
+    "api-inventory",
+    "grant-excess",
+    "binding-drift",
+    "dependency-advisory"
+   ]
+  },
+  "ruleVersion": {
+   "type": "integer",
+   "minimum": 1,
+   "maximum": 1000
+  },
+  "ruleRef": {
+   "type": "string",
+   "maxLength": 68,
+   "pattern": "^ref_[A-Za-z0-9_-]{16,64}$"
+  },
+  "targetRef": {
+   "type": "string",
+   "maxLength": 68,
+   "pattern": "^ref_[A-Za-z0-9_-]{16,64}$"
+  },
+  "subject": {
+   "type": "string",
+   "maxLength": 214,
+   "pattern": "^[A-Za-z0-9_$@][A-Za-z0-9_$@ :&()./-]*$"
+  },
+  "classification": {
+   "enum": [
+    "deviation",
+    "missing-evidence",
+    "accepted"
+   ]
+  },
+  "severity": {
+   "enum": [
+    "critical",
+    "high",
+    "medium",
+    "low",
+    "not-rated"
+   ]
+  },
+  "confidence": {
+   "enum": [
+    "high",
+    "medium",
+    "none"
+   ]
+  },
+  "evidenceRefs": {
+   "type": "array",
+   "maxItems": 50,
+   "items": {
+    "type": "string",
+    "maxLength": 68,
+    "pattern": "^ref_[A-Za-z0-9_-]{16,64}$"
+   },
+   "uniqueItems": true
+  },
+  "coverage": {
+   "enum": [
+    "complete",
+    "partial",
+    "none"
+   ]
+  },
+  "conditions": {
+   "type": "array",
+   "maxItems": 60,
+   "items": {
+    "type": "string",
+    "maxLength": 48,
+    "pattern": "^[a-z][a-z0-9-]*$"
+   },
+   "uniqueItems": true
+  },
+  "reasons": {
+   "type": "array",
+   "maxItems": 60,
+   "items": {
+    "type": "string",
+    "maxLength": 48,
+    "pattern": "^[a-z][a-z0-9-]*$"
+   },
+   "uniqueItems": true
+  },
+  "impact": {
+   "enum": [
+    "Traffic can be read or changed between visitors, Cloudflare and the origin.",
+    "Visitors can connect with an outdated TLS version.",
+    "A name leads past the proxy or to a place that nobody approved, so the zone rules do not apply to it.",
+    "Requests that the firewall should stop can reach the application.",
+    "People without a login can reach a protected application.",
+    "Checks that API Shield makes for each operation miss the ones it does not list.",
+    "Whoever holds the credential can do more than the project needs.",
+    "The Worker reads or changes other data than the reviewed release says.",
+    "The release holds a version with a known weakness. Whether it can be reached was not checked."
+   ]
+  },
+  "remediation": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "step"
+   ],
+   "properties": {
+    "step": {
+     "enum": [
+      "Get the missing evidence first. Change nothing because of this finding.",
+      "Plan the approved mode. First check that the origin has a certificate that this mode accepts.",
+      "Plan the approved lowest version. First check which clients still use an older one.",
+      "Find out who made the record. Then plan the approved state, or have the baseline reviewed.",
+      "Plan the missing rule, or a change of the rule that skips it. If the phase has no ruleset, a person has to create it in the dashboard.",
+      "Plan the approved policy. If the application is missing, a person has to create it in the dashboard.",
+      "Compare the list with the API contract of the release, and correct the one that is wrong. A person does this in the dashboard.",
+      "Issue a credential with the approved groups and scopes, switch to it, and revoke the old one. A person does this.",
+      "Deploy the reviewed configuration again, or review the change. Plan it as settings of the Worker.",
+      "Update the package in the product repository, review and release it. A person does this."
+     ]
+    },
+    "proposal": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "action",
+      "kind",
+      "needs",
+      "tool"
+     ],
+     "properties": {
+      "tool": {
+       "const": "change.plan"
+      },
+      "action": {
+       "enum": [
+        "configure",
+        "create",
+        "update"
+       ]
+      },
+      "kind": {
+       "enum": [
+        "access.policy",
+        "dns.record",
+        "waf.rule",
+        "worker.settings",
+        "zone.setting"
+       ]
+      },
+      "targetRef": {
+       "type": "string",
+       "maxLength": 68,
+       "pattern": "^ref_[A-Za-z0-9_-]{16,64}$"
+      },
+      "needs": {
+       "type": "array",
+       "maxItems": 4,
+       "items": {
+        "enum": [
+         "target",
+         "desiredRef",
+         "snapshotRef",
+         "ownerRef"
+        ]
+       },
+       "uniqueItems": true
+      }
+     }
+    }
+   }
+  },
+  "verification": {
+   "enum": [
+    "Run controls.inspect with the view tls again, capture, assess with the same baseline, and compare.",
+    "Run controls.inspect with the view dns again, capture, assess with the same baseline, and compare.",
+    "Run controls.inspect with the view waf again, capture, assess with the same baseline, and compare.",
+    "Run controls.inspect with the view access again, capture, assess with the same baseline, and compare.",
+    "Run controls.inspect with the view apiShield again, capture, assess with the same baseline, and compare.",
+    "Verify the grants again, run identity.inspect with the view permissions, capture, assess with the same baseline, and compare.",
+    "Run worker.inspect with the view settings again, capture, assess with the same baseline, and compare.",
+    "Read the lockfile of the new release, capture, assess with the same baseline, and compare."
+   ]
+  },
+  "expiry": {
+   "type": "string",
+   "maxLength": 24,
+   "pattern": "^20[0-9]{2}-[01][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-5][0-9]\\.[0-9]{3}Z$"
+  },
+  "exception": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "expiresAt",
+    "id",
+    "state"
+   ],
+   "properties": {
+    "id": {
+     "type": "string",
+     "maxLength": 48,
+     "pattern": "^[a-z][a-z0-9-]*$"
+    },
+    "state": {
+     "enum": [
+      "active",
+      "expired",
+      "not-yet-valid",
+      "does-not-cover"
+     ]
+    },
+    "expiresAt": {
+     "type": "string",
+     "maxLength": 24,
+     "pattern": "^20[0-9]{2}-[01][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-5][0-9]\\.[0-9]{3}Z$"
+    }
+   }
+  }
+ }
+}
