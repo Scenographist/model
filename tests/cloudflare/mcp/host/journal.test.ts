@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { ManualClock } from '../../../../src/core/clock.ts';
 import { digestJson } from '../../../../src/core/digest.ts';
 import { canonicalJson } from '../../../../src/core/json-schema.ts';
 import { compileCatalog, loadFragments, loadReviewed, operationId } from '../../../../src/cloudflare/architecture/catalog/index.ts';
@@ -20,7 +21,8 @@ const record = (n: number, o: Partial<JobRecord> = {}): JobRecord => ({
   jobRef: ref(`job ${n}`), owner: digestJson('owner'), project: 'alpha-stage', environment: 'production', key: digestJson(`key ${n}`), requestDigest: digestJson(n), resource: 'worker/api', planRef: ref(`plan ${n}`), submitAuditId: ref('audit'), createdAt: 1,
   action: { tool: 'preview.release', variant: 'traffic', risk: 'H', target: ref('target'), refs: [ref(`plan ${n}`)], inputDigest: digestJson('input') }, ...o,
 });
-const open = (store: MemoryJournal, project = 'alpha-stage'): Promise<JobJournal> => JobJournal.open({ store, project, environment: 'production' });
+const clock = new ManualClock(0);
+const open = (store: MemoryJournal, project = 'alpha-stage'): Promise<JobJournal> => JobJournal.open({ store, clock, project, environment: 'production' });
 const code = (c: string) => (e: unknown): boolean => (e as { code?: string }).code === c;
 
 test('one job for a key and for a plan, also after a restart, and only a job that sent nothing gives its plan back', async () => {
@@ -120,7 +122,7 @@ test('the catalogue says the same as the modules, next to the operations of the 
 });
 
 test('a head that is kept elsewhere shows that the end was cut', async () => {
-  const store = new MemoryJournal(), expecting = (expect: { seq: number; digest: string }) => JobJournal.open({ store, project: 'alpha-stage', environment: 'production', expect }), empty = (await open(store)).head;
+  const store = new MemoryJournal(), expecting = (expect: { seq: number; digest: string }) => JobJournal.open({ store, clock, project: 'alpha-stage', environment: 'production', expect }), empty = (await open(store)).head;
   assert.equal(empty.seq, -1);
   const j = await expecting(empty);
   await j.reserve(record(1)); await j.start(ref('job 1'), ref('dispatch'));
@@ -130,7 +132,7 @@ test('a head that is kept elsewhere shows that the end was cut', async () => {
   await assert.rejects(expecting({ ...head, digest: j.head.digest }), code('JOURNAL_TRUNCATED'), 'the line is there and says something else');
   store.lines.length = 1;
   await assert.rejects(expecting(head), code('JOURNAL_TRUNCATED'));
-  await assert.rejects(JobJournal.open({ store: new MemoryJournal(), project: 'alpha-stage', environment: 'production', expect: head }), code('JOURNAL_TRUNCATED'));
+  await assert.rejects(JobJournal.open({ store: new MemoryJournal(), clock, project: 'alpha-stage', environment: 'production', expect: head }), code('JOURNAL_TRUNCATED'));
 });
 
 test('the same end twice is one line with one receipt', async () => {
@@ -191,6 +193,15 @@ test('old jobs can go, but never one that is open, unknown or young, nor a part 
   assert.equal((await open(store)).head.digest, again.head.digest);
 });
 
+test('the age of a job counts from its end, however long it was open', async () => {
+  const time = new ManualClock(0), store = new MemoryJournal(), j = await JobJournal.open({ store, clock: time, project: 'alpha-stage', environment: 'production' });
+  await j.reserve(record(1, { createdAt: 0 })); await j.start(ref('job 1'), ref('dispatch')); await j.settle(ref('job 1'), 'unknown', 'no-clear-answer');
+  time.advance(100 * DAY);
+  await j.settle(ref('job 1'), 'done', 'change-observed');
+  assert.deepEqual(await j.retire(70 * DAY, 100 * DAY), { dropped: 0, heldBy: ref('job 1') });
+  assert.deepEqual(await j.retire(101 * DAY, 131 * DAY), { dropped: 1, heldBy: null });
+});
+
 test('a front that is missing without a word about it is noticed', async () => {
   const { store, j } = await aged(), cut = 5, line = JSON.parse(store.lines[cut - 1]!) as { digest: string };
   void j;
@@ -212,7 +223,7 @@ test('a swap that fails leaves the old journal, and nothing more is written unti
 });
 
 test('on disk: a process that takes over shuts out the old one, and old jobs go', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'jobs-')), path = join(dir, 'queue.jsonl'), at = (takeOver = false) => JobJournal.open({ store: new FileJournal(path, { takeOver }), project: 'alpha-stage', environment: 'production' });
+  const dir = mkdtempSync(join(tmpdir(), 'jobs-')), path = join(dir, 'queue.jsonl'), at = (takeOver = false) => JobJournal.open({ store: new FileJournal(path, { takeOver }), clock, project: 'alpha-stage', environment: 'production' });
   try {
     const old = await at();
     await old.reserve(record(1, { createdAt: 1 })); await old.start(ref('job 1'), ref('dispatch'));

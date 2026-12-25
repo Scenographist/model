@@ -35,7 +35,7 @@ What became of a lost answer is decided by the ledger of #84:
 | Refused by the provider, or read back as not applied after the settle time | `failed` |
 | Never reserved, and the sending ended in this process | `failed`, because nothing can have been sent |
 | Never reserved, after a restart, and the queue has no line about a send | `failed`, because nothing can have been sent |
-| Never reserved, after a restart, but the queue says that a send began | `unknown`. The ledger is an older copy |
+| Never reserved, or reserved and never started, after a restart, but the queue says that a send began | `unknown`. The ledger is an older copy |
 | Another write already answered this request | As that write ended, also after a restart |
 | Still unknown | `unknown`. It is never sent again |
 
@@ -81,6 +81,6 @@ After a crash, both journals are read. A job that waited is cancelled. A job tha
 - `usage.inspect` works here for all four kinds, because the catalogue allows a local operation a window of 31 days. The data is invented, and no source of real usage or bills is connected.
 - `logs.query` is disabled. It needs a permission that can also write, which nobody has verified or granted.
 - The loader of #73 finds our fragments by itself. Their review records name the pull request in which a person has to review them.
-- **Old jobs go only when the host asks.** `JobJournal.retire(before, now)` drops jobs that have ended, from the oldest on, in one swap of the file. It stops at the first job that is open, `unknown` or not old enough, and names it in `heldBy`. Nothing younger than 30 days goes. A line `retired` vouches for the missing front. The record of the change itself stays in the ledger of #84, which has its own retention. The queue then no longer knows the request, but its plan has long expired.
+- **Old jobs go only when the host asks.** `JobJournal.retire(before, now)` drops jobs that were made and have ended before that time, from the oldest on, in one swap of the file. It stops at the first job that is open, `unknown` or not old enough, and names it in `heldBy`. Nothing younger than 30 days goes. A line `retired` vouches for the missing front. The record of the change itself stays in the ledger of #84, which has its own retention. The queue then no longer knows the request, but its plan has long expired.
 - A queue file written before the line `sending` existed is refused as damaged. No such file is in use.
 - The host must give a session for looking up changes (`reader`). While there is none, a sent job stays `unknown`.
