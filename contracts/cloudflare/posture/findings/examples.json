@@ -368,7 +368,7 @@
   "auditId": "ref_audit-0000000000000030",
   "error": {
    "code": "PARTIAL",
-   "retryable": true
+   "retryable": false
   }
  },
  "success: a fix that a new reading shows": {
@@ -430,7 +430,7 @@
   "auditId": "ref_audit-0000000000000092",
   "error": {
    "code": "PARTIAL",
-   "retryable": true
+   "retryable": false
   }
  },
  "refusal: a posture that is not known": {
