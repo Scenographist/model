@@ -105,7 +105,7 @@ In the table of reading tools these seven operations still count as blocked, bec
 
 ## On `main`
 
-All parts are on `main` since 25 December 2026. One command runs both compositions, all six profiles and the four other suites, and fails when a check fails. It takes three to four minutes on four cores:
+All parts are on `main` since 25 December 2026. One command runs both compositions, all six profiles and the four other suites, and fails when a check fails or an area judges nothing. It does not fail when more is blocked, so read that column. It takes three to four minutes on four cores:
 
 ```bash
 node bin/run.mjs scripts/measure-conformance.ts

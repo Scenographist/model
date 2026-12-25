@@ -49,6 +49,14 @@ export function byArea(rows: readonly Row[]): Record<string, Count> {
   return out;
 }
 
+/** Areas in which the reading suite judges nothing by design. */
+const UNJUDGED = ['Write policy in the reading suite', 'Operations the suite cannot drive'];
+/** Every area and suite that judged nothing although it should. Nothing tested is no pass. */
+export const empty = (areas: Readonly<Record<string, Count>>, suites: Readonly<Record<string, { tested: number }>>): string[] => [
+  ...Object.entries(areas).filter(([a, c]) => !UNJUDGED.includes(a) && c.tested + c.failed === 0).map(([a]) => a),
+  ...Object.entries(suites).filter(([, s]) => s.tested === 0).map(([a]) => a),
+];
+
 async function part(kind: string, profile: string): Promise<unknown> {
   if (kind === 'writes') return (await import('../tests/cloudflare/verification/conformance/writes.ts')).checkWrites();
   if (kind === 'releases') return (await import('../tests/cloudflare/verification/conformance/releases.ts')).checkReleases();
@@ -90,7 +98,9 @@ async function whole(file: string | undefined): Promise<void> {
   console.log('\n| Suite | Judged | Failed |\n| --- | ---: | ---: |');
   for (const [a, n] of Object.entries(extra)) console.log(`| ${a} | ${n.tested} | ${n.failed} |`);
   if (file) writeFileSync(file, `${JSON.stringify({ evidence: 'simulated', compositions, suites: extra }, null, 1)}\n`);
-  if (Object.values(compositions).some((c) => c.total.failed) || Object.values(extra).some((e) => e.failed)) process.exitCode = 1;
+  const nothing = Object.entries(compositions).flatMap(([c, r]) => empty(r.areas, {}).map((a) => `${c}: ${a}`)).concat(empty({}, extra));
+  for (const n of nothing) console.error(`Nothing was judged in ${n}`);
+  if (nothing.length || Object.values(compositions).some((c) => c.total.failed) || Object.values(extra).some((e) => e.failed)) process.exitCode = 1;
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
