@@ -1006,7 +1006,7 @@
   "status": "ok",
   "reasons": [],
   "baselineRef": "ref_3071832405e841b5d07d61d5cccbb43a3ccf3337",
-  "assessmentRef": "ref_79d5b1f9730ed96db949cc4fc78197cecd8454c9",
+  "assessmentRef": "ref_f6c12f59ee19518edca0a3f84793e544460fce40",
   "rules": [
    {
     "ruleRef": "ref_rule-tls-mode-v1",
@@ -1099,9 +1099,9 @@
     "accepted": 0
    },
    {
-    "ruleRef": "ref_rule-storage-exposure-v1",
+    "ruleRef": "ref_rule-storage-exposure-v2",
     "ruleId": "storage-exposure",
-    "ruleVersion": 1,
+    "ruleVersion": 2,
     "passed": 0,
     "deviations": 2,
     "missing": 0,
@@ -1152,17 +1152,17 @@
     "expiry": "2026-01-02T07:00:00.000Z"
    },
    {
-    "ref": "ref_9ae38ea205125dce310baf024571a0aad42cafd4",
+    "ref": "ref_4dfcb9ad58a4aa46c03091fa607de11f76ac3517",
     "ruleId": "storage-exposure",
-    "ruleVersion": 1,
-    "ruleRef": "ref_rule-storage-exposure-v1",
+    "ruleVersion": 2,
+    "ruleRef": "ref_rule-storage-exposure-v2",
     "targetRef": "ref_3f86a542418d38ec963c09ac4bc4a2409490118e",
     "subject": "r2.dev",
     "classification": "deviation",
     "severity": "critical",
     "confidence": "high",
     "evidenceRefs": [
-     "ref_e2b0274b2c7da950f930341042a5212866285edf"
+     "ref_f8740f6c0f79fb3933e693b77b93aefff776ea19"
     ],
     "source": "state.inspect/publicAccess",
     "observedAt": "2026-01-02T06:00:00.000Z",
@@ -1226,23 +1226,24 @@
     "expiry": "2026-01-02T07:00:00.000Z"
    },
    {
-    "ref": "ref_3f6f45270a314a320c1297cc4be8584a5b953d5a",
+    "ref": "ref_da19016ec1d2dbd8ab270f993d89d4311459d888",
     "ruleId": "storage-exposure",
-    "ruleVersion": 1,
-    "ruleRef": "ref_rule-storage-exposure-v1",
+    "ruleVersion": 2,
+    "ruleRef": "ref_rule-storage-exposure-v2",
     "targetRef": "ref_3f86a542418d38ec963c09ac4bc4a2409490118e",
     "subject": "custom-domains",
     "classification": "deviation",
     "severity": "high",
     "confidence": "high",
     "evidenceRefs": [
-     "ref_e2b0274b2c7da950f930341042a5212866285edf"
+     "ref_f8740f6c0f79fb3933e693b77b93aefff776ea19"
     ],
     "source": "state.inspect/publicAccess",
     "observedAt": "2026-01-02T06:00:00.000Z",
     "coverage": "complete",
     "conditions": [
      "domain-outside-scope",
+     "domains-ad3f53658431",
      "outside-1"
     ],
     "reasons": [],
@@ -1467,5 +1468,5 @@
   "Nothing was probed. No address, page, object or row was requested.",
   "A proposal is not a plan and not an approval. It names no value."
  ],
- "ref": "ref_855052950cfa380930a62e3932ca0199c404a10e"
+ "ref": "ref_273cdff3e133261a5dc7b5f0097dc9a051ec427d"
 }

@@ -9,9 +9,9 @@ Open: rule-without-evidence-dependency-advisory.
 | Rule | Resource | Class | Severity | Confidence | What | Seen | Source |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | access-coverage v3 | admin | deviation | critical | high | bypass-for-everyone, policies-89eb1a0cda25 | 2026-01-02T06:00:00.000Z | controls.inspect/access |
-| storage-exposure v1 | assets (r2.dev) | deviation | critical | high | public-address-not-approved | 2026-01-02T06:00:00.000Z | state.inspect/publicAccess |
+| storage-exposure v2 | assets (r2.dev) | deviation | critical | high | public-address-not-approved | 2026-01-02T06:00:00.000Z | state.inspect/publicAccess |
 | tls-mode v1 | site | deviation | critical | high | mode-flexible | 2026-01-02T06:00:00.000Z | controls.inspect/tls |
-| storage-exposure v1 | assets (custom-domains) | deviation | high | high | domain-outside-scope, outside-1 | 2026-01-02T06:00:00.000Z | state.inspect/publicAccess |
+| storage-exposure v2 | assets (custom-domains) | deviation | high | high | domain-outside-scope, domains-ad3f53658431, outside-1 | 2026-01-02T06:00:00.000Z | state.inspect/publicAccess |
 | tls-minimum v1 | site | deviation | high | high | minimum-1-0 | 2026-01-02T06:00:00.000Z | controls.inspect/tls |
 | waf-phase v3 | site (http_ratelimit) | deviation | high | medium | no-active-rule | 2026-01-02T06:00:00.000Z | controls.inspect/waf |
 | worker-exposure v1 | api (workers.dev) | deviation | high | medium | public-address-not-approved | 2026-01-02T06:00:00.000Z | worker.inspect/exposure |

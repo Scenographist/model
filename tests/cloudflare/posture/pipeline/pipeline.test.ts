@@ -4,7 +4,7 @@ import { Refusal } from '../../../../src/core/refusal.ts';
 import { validate } from '../../../../src/core/json-schema.ts';
 import { createPipeline, markdown, REPORT } from '../../../../src/cloudflare/posture/pipeline/index.ts';
 import { assertNoViolations } from '../../../../src/cloudflare/verification/simulator/index.ts';
-import { lines, open, sound, type World } from './support.ts';
+import { lines, ok, open, sound, type World } from './support.ts';
 
 for (const environment of ['production', 'preview'] as const) {
   test(`from an authorized project to a report, on the real transport, policy and ledger: ${environment}`, async () => {
@@ -15,7 +15,7 @@ for (const environment of ['production', 'preview'] as const) {
     const found = lines(r).filter((l) => !l.startsWith('grant-excess'));
     const both = ['binding-drift deviation type plain_text binding-undeclared count-1', 'binding-drift deviation type secret_text binding-undeclared count-1'];
     assert.deepEqual(found, environment === 'production' ? [...both, 'worker-exposure deviation version-urls public-address-not-approved'] : [
-      'access-coverage deviation - bypass-for-everyone policies-89eb1a0cda25', ...both, 'storage-exposure deviation custom-domains domain-outside-scope outside-1', 'storage-exposure deviation r2.dev public-address-not-approved',
+      'access-coverage deviation - bypass-for-everyone policies-89eb1a0cda25', ...both, 'storage-exposure deviation custom-domains domain-outside-scope domains-ad3f53658431 outside-1', 'storage-exposure deviation r2.dev public-address-not-approved',
       'tls-minimum deviation - minimum-1-0', 'tls-mode deviation - mode-flexible', 'waf-phase deviation http_ratelimit no-active-rule', 'worker-exposure deviation workers.dev public-address-not-approved',
     ]);
     // Everything that the assignment asks of a finding.
@@ -43,6 +43,14 @@ test('a project without a deviation says so only when nothing at all is missing'
   // The same project gives the same words.
   const again = await (await sound()).run();
   assert.deepEqual(again, r);
+});
+
+test('something public that nobody judged keeps the report open', async () => {
+  const s = await sound((q) => (q.path.endsWith('/domains/managed') ? ok({ enabled: true }) : null));
+  const { baselineRef, documents } = s.w;
+  documents.set(baselineRef, { ...documents.get(baselineRef) as object, buckets: [] });
+  const r = await s.run();
+  assert.deepEqual([r.outcome, r.assessment.findings, r.open.includes('public-bucket-not-in-baseline')], ['not-enough-evidence', [], true]);
 });
 
 test('what is switched off is named and never called', async () => {

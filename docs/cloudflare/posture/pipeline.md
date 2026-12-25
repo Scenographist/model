@@ -40,7 +40,8 @@ Without one, the report has the reading with its reason, and goes on.
 | `not-enough-evidence` | No deviation was seen, but something is missing. **This is not a pass** |
 
 A rule that had nothing to compare is `rule-without-evidence-…` in `open`. So a baseline without reviewed
-advisories never gives `no-deviation-seen`. Measurements do not count here: traffic says nothing about a setting.
+advisories never gives `no-deviation-seen`. Neither does a public Worker or bucket that the baseline does not name
+(`public-worker-not-in-baseline`, `public-bucket-not-in-baseline`). Measurements do not count here: traffic says nothing about a setting.
 
 ## What a gap looks like
 

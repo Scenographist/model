@@ -161,7 +161,7 @@ export function createPipeline({ session, catalog, call, posture, newRequestId }
 
     const deviations = rules.reduce((n, r) => n + r.deviations, 0);
     const open = uniq([
-      ...(said ? [] : ['not-assessed']), ...(judged.status === 'partial' ? judged.warnings : []),
+      ...(said ? [] : ['not-assessed']), ...(said ? judged.warnings : []),
       // A rule that had nothing to compare did not pass.
       ...rules.filter((r) => !r.passed && !r.deviations && !r.missing && !r.accepted).map((r) => `rule-without-evidence-${r.ruleId}`),
       ...(readings.some((r) => r.stage !== 'telemetry' && r.status !== 'ok') ? ['readings-not-whole'] : []), ...(rules.some((r) => r.accepted) ? ['accepted-deviations'] : []),
