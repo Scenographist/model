@@ -10,7 +10,7 @@ It adds no state of its own. In the ledger a write is `unknown` until it is `rec
 - **A case ends on evidence.** Either a look shows the planned state, or shows the old state late enough. Or a person says how it ended, and then the statement has to name the newest look that has read the target. A person's word without a look, or against what the look shows, is refused.
 - **A look says that nothing happened only when nothing can arrive any more.** The desk waits 15 minutes after the loss, or longer where the host says so. The jobs of #100 wait as long. Another part of a host that calls `AuditedPolicy.reconcile` itself has to wait as long too: the default of #84 is one minute.
 - **A clock that somebody sets changes nothing.** Ages come from the time that the ledger has counted since the loss. For a look of another process the records count too, and then the reading that says less.
-- **One after the other.** A statement waits for a look at the same case that is under way.
+- **One after the other.** A statement waits for a look at the same case that is under way, also for that of a job or of another desk on the same ledger. A look that has not ended after a minute is given up.
 - **Whoever asked for a change does not say how it ended.** Another person has to.
 - **Without the signature of a person the answer says nothing about the case,** not even whether it exists.
 - **Nothing is sent.** The desk can read a target and write to the ledger. It has no way to send or repeat a change.
@@ -27,6 +27,7 @@ It adds no state of its own. In the ledger a write is `unknown` until it is `rec
 | `cases[].mayLandUntil` | Until then the change can still arrive, whatever a look shows. `null` when nobody knows how long |
 | `cases[].lastLook` | `seen` is `before`, `after`, `other`, `same` (the plan changes nothing that is visible) or `unreadable`. `evidenceRef` names the record |
 | `cases[].next` | `look`, `wait`, `restore-read-access` or `person` |
+| `cases[].accepted` | The provider said that it took the change. While the old state shows, only a person can settle it |
 | `cases[].outcomes` | What a person could say now. Empty means that no look supports anything yet |
 | `strays` | Jobs that were sent, while the ledger has no start of it. The ledger is an older copy: put the newer file back. Nothing here can settle them |
 

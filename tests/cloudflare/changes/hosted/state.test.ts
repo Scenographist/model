@@ -5,6 +5,7 @@ import { handle } from '../../../../src/cloudflare/changes/planner/index.ts';
 import { applyState, applyStates, planStates } from '../../../../src/cloudflare/changes/state-changes/index.ts';
 import type { TrustedSession } from '../../../../src/cloudflare/identity/profile/index.ts';
 import { CANARY } from '../../../../src/cloudflare/identity/profile/synthetic.ts';
+import type { OpenCase } from '../../../../src/cloudflare/changes/reconcile/index.ts';
 import { openQueues as open } from './queues.ts';
 import { type HostedWorld, REQUEST, requestId } from './support.ts';
 
@@ -185,4 +186,23 @@ test('at the desk a person settles a change that somebody else overwrote, and th
   const u = next.session(), q = await plan(next, u, 'configure', refs.consumer, consumer({ maxRetries: 5 }));
   assert.equal((await applyState(q, await next.approve(u, q), { requestId: requestId(2) }, over(next, u))).code, 'APPLIED');
   assert.equal(w.lab.writes, 2);
+});
+
+test('the resource that policy approved has to be that of the plan', async () => {
+  const { w, h, refs, over, plan, queue } = await open(), s = h.session(), ctx = over(h, s), p = await plan(h, s, 'configure', refs.jobs, queue(30)), grant = await h.approve(s, p);
+  // As if the host of #106 had passed on another one.
+  const sender = h.hosted.sender as { dispatch: typeof h.hosted.sender.dispatch }, real = sender.dispatch;
+  sender.dispatch = (q, resource, lease) => real(q, { ...resource, alias: 'dead' }, lease);
+  assert.deepEqual([(await applyState(p, grant, { requestId: REQUEST }, ctx)).code, w.lab.writes], ['NOT_SENT', 0]);
+});
+
+test('a change that the provider took and that does not show needs a person, and the board says so', async () => {
+  const { w, h, refs, over, plan, queue } = await open(), s = h.session(), ctx = over(h, s), p = await plan(h, s, 'configure', refs.jobs, queue(30)), grant = await h.approve(s, p);
+  // The provider says yes, and the target keeps its old state.
+  w.lab.faults.push({ fault: 'delayed', delayMs: 100 * 24 * 60 * MINUTE });
+  const r = await applyState(p, grant, { requestId: REQUEST }, ctx);
+  assert.deepEqual([r.status, r.code, w.lab.writes], ['pending', 'PROPAGATING', 1]);
+  await h.wait(20 * MINUTE);
+  const c = await h.desk.look(h.session(), r.entryRef!) as OpenCase;
+  assert.deepEqual([c.state, c.accepted, c.lastLook!.seen, c.next, c.outcomes], ['unknown', true, 'before', 'person', ['not-applied']]);
 });
