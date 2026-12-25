@@ -7,10 +7,12 @@
 // but not allowed" is the same object, so a denial cannot be told from an absence.
 import { byText, digestOf } from "../research/canonical.ts";
 import { admitted, allowed, requireThat, type AdmissionPort, type PolicyPort, type Purpose } from "../research/ports.ts";
+import { CodeIndex } from "./code-index.ts";
 import { LexicalIndex, VectorIndex, contentWords, exactRanking, fuse, words, type Embedder, type Reranker } from "./adapters.ts";
 import { intact, subjectOf, type Chunk, type Locator } from "./corpus.ts";
 
-export type Arm = "exact" | "lexical" | "vector";
+/** `code` ranks declarations in place of `lexical`, which then only sees the claims. */
+export type Arm = "exact" | "lexical" | "code" | "vector";
 export interface Query {
   principal: string;
   project: string;
@@ -19,6 +21,8 @@ export interface Query {
   /** Code is answered for this exact commit only. */
   commit: string;
   limit?: number;
+  /** Only these. Everything else is left out before ranking, so it moves no score. */
+  filter?: { readonly kind?: Chunk["kind"]; /** Starts of paths, such as `worker/`. */ readonly paths?: readonly string[]; readonly domains?: readonly string[] };
 }
 export interface Hit {
   rank: number;
@@ -48,11 +52,13 @@ export interface EngineOptions {
   reranker?: Reranker;
   /** Least share of the query's content words the best hit must hold, without an exact key. */
   minimumCoverage?: number;
+  /** Least share of what the question's words could score that the best declaration must reach. It stops only the plainest misses. */
+  minimumSupport?: number;
   /** Least cosine similarity for a vector hit. Such a hit may use other words than the query. */
   minimumSimilarity?: number;
   cacheSize?: number;
 }
-interface Scope { chunks: readonly Chunk[]; lexical: LexicalIndex | null; vector: VectorIndex | null }
+interface Scope { chunks: readonly Chunk[]; lexical: LexicalIndex | null; code: CodeIndex | null; vector: VectorIndex | null }
 
 const stem = (word: string): string => (word.length > 4 ? word.replace(/(ings?|ed|es|s)$/, "") : word);
 /** Text that names one thing: a catalogue ID, a path, or a camelCase or snake_case symbol. */
@@ -71,6 +77,9 @@ export function coverage(query: string, chunk: Chunk): number {
   return found / (names.length + wanted.length);
 }
 
+const wanted = (c: Chunk, f: Query["filter"]): boolean =>
+  !f || ((!f.kind || c.kind === f.kind) && (!f.paths || f.paths.some((p) => c.locator.source.startsWith(p))) && (!f.domains || f.domains.includes(c.domain)));
+
 export class RetrievalEngine {
   #o: Required<Omit<EngineOptions, "embedder" | "reranker">> & Pick<EngineOptions, "embedder" | "reranker">;
   #corpus: string;
@@ -80,7 +89,7 @@ export class RetrievalEngine {
   #byId: Map<string, Chunk>;
 
   constructor(options: EngineOptions) {
-    this.#o = { arms: ["exact", "lexical"], minimumCoverage: 0.5, minimumSimilarity: 0.5, cacheSize: 256, ...options };
+    this.#o = { arms: ["exact", "lexical"], minimumCoverage: 0.5, minimumSupport: 0.13, minimumSimilarity: 0.5, cacheSize: 256, ...options };
     // An unadmitted model may not even be started; the built-in fakes have no artifact.
     requireThat(!this.#o.arms.includes("vector") || this.#o.embedder, "no-embedder");
     this.#byId = new Map(options.chunks.map((c) => [c.id, c]));
@@ -124,17 +133,19 @@ export class RetrievalEngine {
     const held = this.#scopes.get(key);
     if (held) return held;
     const { arms, embedder } = this.#o;
-    const scope = { chunks, lexical: arms.includes("lexical") ? new LexicalIndex(chunks) : null, vector: arms.includes("vector") ? new VectorIndex(chunks, embedder as Embedder) : null };
+    const code = arms.includes("code");
+    const scope = { chunks, lexical: arms.includes("lexical") ? new LexicalIndex(code ? chunks.filter((c) => c.kind !== "symbol") : chunks) : null, code: code ? new CodeIndex(chunks.filter((c) => c.kind === "symbol")) : null, vector: arms.includes("vector") ? new VectorIndex(chunks, embedder as Embedder) : null };
     if (this.#scopes.size >= 16) this.purge();
     this.#scopes.set(key, scope);
     return scope;
   }
 
   #rank(scope: Scope, query: Query): string[] {
-    const { arms, reranker, minimumCoverage, minimumSimilarity } = this.#o, depth = 50;
+    const { arms, reranker, minimumCoverage, minimumSupport, minimumSimilarity } = this.#o, depth = 50;
     const exact = arms.includes("exact") ? exactRanking(scope.chunks, query.text) : [];
     const near = scope.vector?.search(query.text, depth, minimumSimilarity) ?? [];
-    const others = [scope.lexical?.search(query.text, depth) ?? [], near];
+    const code = scope.code?.search(query.text, depth, minimumSupport) ?? [];
+    const others = [scope.lexical?.search(query.text, depth) ?? [], code, near];
     // An identifier the caller spelled out is what they asked for: it leads, and fusion orders the rest.
     const fused = fuse([...(exact.length ? [exact] : []), ...others]);
     let rest = fused.filter((id) => !exact.includes(id));
@@ -144,7 +155,7 @@ export class RetrievalEngine {
       rest = [...order, ...rest.slice(20)];
     }
     // Weak overlap is not evidence. Chunks below the bar are dropped one by one, not only when all of them are weak.
-    return [...exact, ...rest.filter((id) => near.includes(id) || coverage(query.text, this.#byId.get(id) as Chunk) >= minimumCoverage)];
+    return [...exact, ...rest.filter((id) => near.includes(id) || code.includes(id) || coverage(query.text, this.#byId.get(id) as Chunk) >= minimumCoverage)];
   }
 
   query(query: Query): Answer {
@@ -155,7 +166,7 @@ export class RetrievalEngine {
     const { embedder, reranker, arms } = this.#o;
     if ((arms.includes("vector") && !this.#artifactAllowed((embedder as Embedder).artifactDigest, query, epoch)) ||
         (reranker && !this.#artifactAllowed(reranker.artifactDigest, query, epoch))) return NOTHING;
-    const usable = this.#o.chunks.filter((c) => this.#mayUse(c, query, epoch));
+    const usable = this.#o.chunks.filter((c) => wanted(c, query.filter) && this.#mayUse(c, query, epoch));
     if (!usable.length) return NOTHING;
     const scopeKey = this.cacheKey(query, epoch, usable.map((c) => c.id)), key = digestOf([scopeKey, query.text]);
     let ids = this.#answers.get(key)?.ids;
