@@ -1,0 +1,17 @@
+{
+  "schema": "sceno.model.cloudflare.activation-checklist/v1",
+  "items": [
+    { "id": "host-decided", "question": "Has the owner chosen the host in a public record?", "proof": "The record that issue 72 names, by the owner." },
+    { "id": "own-identity", "question": "Does the broker run as an identity that no model, application or product process can use?", "proof": "The account and permissions of the process, seen by the reviewer." },
+    { "id": "package-rebuilt", "question": "Did somebody else build the same digest from the same commit?", "proof": "Two digests with the names of who built them." },
+    { "id": "dependencies-checked", "question": "Are all transitive packages locked, checked and installed without their scripts?", "proof": "The lockfile, its audit and the install log of the host." },
+    { "id": "grants-verified", "question": "Was each permission of each credential checked with the provider, and is it the smallest that works?", "proof": "The grant manifest of issue 75 with evidence for each group." },
+    { "id": "no-ambient-credentials", "question": "Is the environment of the process free of CLOUDFLARE variables, wrangler settings and DEBUG?", "proof": "The names of its variables, without values. DEBUG makes the official client log the token." },
+    { "id": "address-locked", "question": "Can the process reach only the reviewed provider address, and are redirects off?", "proof": "The network rule of the host and a refused request to another address." },
+    { "id": "audit-durable", "question": "Does a full or missing audit store stop every call, and do the ledger and the audit survive a restart?", "proof": "The rehearsal of issue 84 on this host." },
+    { "id": "conformance-passed", "question": "Did the conformance suite pass for this exact package, with expectations that were reviewed independently?", "proof": "The report of issue 102 with its digest and reviewer." },
+    { "id": "sandbox-canary", "question": "Did one read on an isolated sandbox account behave as in the simulator?", "proof": "The receipt of issue 103. It needs a separate approval." },
+    { "id": "rollback-rehearsed", "question": "Was the way back to the previous package and configuration tried on this host?", "proof": "The three receipts: install, upgrade, rollback." },
+    { "id": "stop-tested", "question": "Can the named owner stop it and revoke its credentials within minutes?", "proof": "The time it took, and who did it." }
+  ]
+}

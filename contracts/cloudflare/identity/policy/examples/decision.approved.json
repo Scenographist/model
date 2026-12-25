@@ -1,0 +1,28 @@
+{
+  "operation": "test.write/dns",
+  "risk": "H",
+  "riskParts": [
+    {
+      "from": "operation",
+      "risk": "H"
+    },
+    {
+      "from": "floor",
+      "risk": "H"
+    },
+    {
+      "from": "target",
+      "risk": "H"
+    },
+    {
+      "from": "plan",
+      "risk": "D"
+    }
+  ],
+  "policyRevision": "policy-1",
+  "at": "2026-01-01T00:00:00.000Z",
+  "outcome": "approved",
+  "slot": "production",
+  "approvalRef": "ref_ca8979bf2113a91d9214e9de850c1f93",
+  "bindingDigest": "a1c2429b17dac082b52a1e5518850814935049fb0d32d03bc087f5458c562730"
+}

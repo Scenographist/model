@@ -1,0 +1,22 @@
+{
+  "operation": "test.read/settings",
+  "risk": "R",
+  "riskParts": [
+    {
+      "from": "operation",
+      "risk": "R"
+    },
+    {
+      "from": "floor",
+      "risk": "R"
+    },
+    {
+      "from": "target",
+      "risk": "L"
+    }
+  ],
+  "policyRevision": "policy-1",
+  "at": "2026-01-01T00:00:00.000Z",
+  "outcome": "read",
+  "slot": "read"
+}
