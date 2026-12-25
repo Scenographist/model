@@ -2,16 +2,17 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { FINDINGS, sortFindings, type Finding } from '../../../src/research/gaps/needs.ts';
 import { buildQueue, type Verified } from '../../../src/research/gaps/queue.ts';
-import { hex, input, PIN, signal } from './helpers.ts';
+import { hex, input, signal } from './helpers.ts';
 
 const finding = (n: number, over: Partial<Finding> = {}): Finding => {
-  const { source: _a, deficit: _b, productSha: _c, pull: _d, issue: _e, ...facts } = signal(n);
+  const { source: _a, deficit: _b, issue: _c, ...facts } = signal(n);
   return { ...facts, kind: 'no-admitted-source', issue: 10, answerWasThere: null, ...over };
 };
-const queue = (list: readonly Finding[], over = {}) => buildQueue(input(sortFindings(list, PIN).signals, over));
+const rules = input([]);
+const queue = (list: readonly Finding[], over = {}) => buildQueue(input(sortFindings(list, rules).signals, over));
 
 test('a bad search is work for an engineer, and an answer that is not there is a gap', () => {
-  const s = sortFindings([finding(1, { kind: 'retrieval-miss', answerWasThere: true }), finding(2, { kind: 'retrieval-miss', answerWasThere: false }), finding(3, { kind: 'retrieval-miss' }), finding(4, { kind: 'missing-tool' })], PIN);
+  const s = sortFindings([finding(1, { kind: 'retrieval-miss', answerWasThere: true }), finding(2, { kind: 'retrieval-miss', answerWasThere: false }), finding(3, { kind: 'retrieval-miss' }), finding(4, { kind: 'missing-tool' })], rules);
   assert.deepEqual(s.engineering.map((e) => [e.kind, e.receipt]), [['retrieval-miss', hex('receipt 1')], ['missing-tool', hex('receipt 4')]]);
   assert.deepEqual(s.signals.map((x) => [x.source, x.deficit, x.receipt]), [['no-source-found', 'no-primary-source', hex('receipt 2')]]);
   assert.deepEqual(s.unclear, [{ issue: 10, receipt: hex('receipt 3') }]);
@@ -27,16 +28,23 @@ test('every other finding reaches the queue with its issue, and two of them make
 
 test('nothing is asked that reviewed material answers, until that material falls', () => {
   const list = [finding(1), finding(2)], { mechanism, domain, deficit } = queue(list).drafts[0] as { mechanism: string; domain: string; deficit: Verified['deficit'] };
-  const known = (usable: boolean): Verified => ({ mechanism, domain, deficit, id: 'm_1', usable });
+  const known = (usable: boolean): Verified => ({ mechanism, domain, deficit, id: 'm_1', usable, at: 1_000 });
   assert.deepEqual([queue(list, { verified: [known(true)] }).drafts.length, queue(list, { verified: [known(true)] }).excluded], [0, { 'already-verified': 2 }]);
   assert.equal(queue(list, { verified: [known(false)] }).drafts.length, 1);
+  assert.deepEqual(queue(list, { verified: [{ ...known(true), at: 0 }] }).drafts.map((d) => d.recurred), [true], 'it failed again after the material was there');
   assert.equal(queue(list, { verified: [{ ...known(true), domain: 'elsewhere' }] }).drafts.length, 1);
 });
 
-test('the rules of the queue still hold for a finding', () => {
-  const pair = (over: Partial<Finding>) => queue([finding(1, over), finding(2, over)]).excluded;
-  assert.deepEqual(pair({ verifiedBy: 'runner' }), { 'not-verified': 2 });
-  assert.deepEqual(pair({ project: 'client-x' }), { 'private-context': 2 });
-  assert.deepEqual(pair({ issue: 0 }), { malformed: 2 });
+test('no finding of any kind gets past the rules of the queue, and only counts are left', () => {
+  const other = 'f'.repeat(40), denied = { ...finding(1).rights, retrieval: 'denied' } as const;
+  for (const kind of FINDINGS) for (const [over, reason] of [
+    [{ task: 'held-out' }, 'holdout-task'], [{ verifiedBy: 'runner' }, 'not-verified'], [{ project: 'client-x' }, 'private-context'], [{ rights: denied }, 'rights-missing'],
+    [{ issue: 0 }, 'malformed'], [{ productSha: other }, 'other-product-commit'], [{ pull: { number: 7, head: other } }, 'stale-pull-request'], [{ mechanism: '42.7-kn' }, 'leaked-answer'],
+  ] as const) assert.deepEqual(sortFindings([finding(1, { kind, ...over })], rules), { signals: [], engineering: [], unclear: [], excluded: { [reason]: 1 } }, `${kind} ${reason}`);
   assert.deepEqual(queue([finding(1)]).excluded, { 'seen-once': 1 });
+});
+
+test('different questions are not merged, and one answer does not close the other', () => {
+  assert.deepEqual(queue([finding(1, { kind: 'missing-benchmark' }), finding(2, { kind: 'model-limit' })]).excluded, { 'seen-once': 2 });
+  assert.deepEqual(queue([finding(1), finding(2, { kind: 'unresolved-decision' })]).excluded, { 'seen-once': 2 });
 });

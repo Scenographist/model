@@ -20,7 +20,7 @@ The queue has a fixed limit. Gaps beyond it are listed as deferred, in order. Ra
 
 ## Does it need research at all?
 
-`needs.ts` sorts findings first, each linked to an issue:
+`needs.ts` sorts findings, each linked to an issue. The rules in the table above apply first, so an engineer hears nothing of a sealed or private failure either.
 
 | Finding | Goes to |
 | --- | --- |
@@ -28,7 +28,7 @@ The queue has a fixed limit. Gaps beyond it are listed as deferred, in order. Ra
 | Search missed, and nobody knows whether the answer was there | Neither, until somebody checks |
 | No admitted source, conflicting sources, missing standard or benchmark, a model's limit, a check without a counterexample, an open decision | The queue |
 
-If reviewed material already answers a gap (`verified`), nothing is asked. If that material is withdrawn or ages out, the gap opens again.
+If reviewed material already answers a gap (`verified`), nothing is asked. If that material is withdrawn or ages out, or the failure is seen again after it was admitted, the gap opens again.
 
 ### Candidates seen on 25 December 2026
 

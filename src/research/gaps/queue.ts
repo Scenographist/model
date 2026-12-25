@@ -8,7 +8,7 @@ import { leaks, type Sealed } from './sealed.ts';
 
 export const SEVERITIES = ['critical', 'high', 'medium', 'low'] as const;
 export type Severity = (typeof SEVERITIES)[number];
-export const DEFICITS = ['no-primary-source', 'no-counterexample', 'no-independent-result', 'conflicting-sources', 'outdated-source'] as const;
+export const DEFICITS = ['no-primary-source', 'no-counterexample', 'no-independent-result', 'conflicting-sources', 'outdated-source', 'limit-not-measured', 'decision-open'] as const;
 export type Deficit = (typeof DEFICITS)[number];
 
 export const SOURCES = ['unsupported-claim', 'failed-task', 'receiver-loss', 'stale-standard', 'no-source-found', 'missing-benchmark', 'model-limit', 'validator-gap'] as const;
@@ -46,7 +46,7 @@ export interface Assignment extends Known { readonly id: string }
 /** A finding that was settled for one product commit at one time. */
 export interface Correction extends Known { readonly receipt: string; readonly productSha: string; readonly at: number }
 /** Reviewed and admitted material that answers a gap, by its ID in the memory or catalogue. */
-export interface Verified extends Known { readonly id: string; /** Asked of the memory now. Material that was withdrawn or aged out answers nothing. */ readonly usable: boolean }
+export interface Verified extends Known { readonly id: string; /** Asked of the memory now. Material that was withdrawn or aged out answers nothing. */ readonly usable: boolean; /** When it was admitted. A failure seen later is not answered by it. */ readonly at: number }
 
 export type Excluded = 'malformed' | 'not-verified' | 'holdout-task' | 'private-context' | 'rights-missing' | 'stale-pull-request' | 'unknown-mechanism' | 'leaked-answer' | 'duplicate' | 'other-product-commit' | 'already-corrected' | 'already-assigned' | 'already-verified' | 'seen-once';
 
@@ -111,6 +111,21 @@ const wellFormed = (s: Signal): boolean =>
 const keyOf = (k: Known): string => JSON.stringify([k.mechanism, k.domain, k.deficit]);
 const sorted = (values: Iterable<string>): string[] => [...new Set(values)].sort(byText);
 
+export type Rules = Pick<QueueInput, 'sealed' | 'projects' | 'pullHeads' | 'productSha'>;
+/** Why nobody may be told of a failure, or null. */
+export function barred(s: Signal, rules: Rules): Excluded | null {
+  if (!wellFormed(s)) return 'malformed';
+  // Privacy and holdout come first, so that no later step sees such a signal.
+  if (s.task !== null && rules.sealed.tasks.has(s.task)) return 'holdout-task';
+  if (!rules.projects.has(s.project)) return 'private-context';
+  if (s.rights.retrieval !== 'granted' || s.rights.evaluation !== 'granted') return 'rights-missing';
+  if (s.verifiedBy === s.producer) return 'not-verified';
+  if (s.pull !== null && rules.pullHeads.get(s.pull.number) !== s.pull.head) return 'stale-pull-request';
+  if (s.productSha !== rules.productSha) return 'other-product-commit';
+  // A name can spell out a sealed answer too, and so can an issue number.
+  return [s.mechanism, s.domain, s.standard?.name ?? '', s.standard?.edition ?? '', String(s.issue ?? '')].some((t) => leaks(t, rules.sealed)) ? 'leaked-answer' : null;
+}
+
 export function buildQueue(input: QueueInput): Queue {
   requireThat(Number.isSafeInteger(input.limit) && input.limit >= 1 && input.limit <= 100, 'queue-limit-invalid');
   requireThat(SHA.test(input.productSha), 'product-pin-invalid');
@@ -119,18 +134,12 @@ export function buildQueue(input: QueueInput): Queue {
   const mechanisms = new Map(input.mechanisms.map((m) => [m.id, m])), clusters = new Map<string, { known: Known; signals: Signal[] }>(), receipts = new Set<string>();
 
   const why = (s: Signal): Excluded | null => {
-    if (!wellFormed(s)) return 'malformed';
-    // Privacy and holdout come first, so that no later step sees such a signal.
-    if (s.task !== null && input.sealed.tasks.has(s.task)) return 'holdout-task';
-    if (!input.projects.has(s.project)) return 'private-context';
-    if (s.rights.retrieval !== 'granted' || s.rights.evaluation !== 'granted') return 'rights-missing';
-    if (s.verifiedBy === s.producer) return 'not-verified';
-    if (s.pull !== null && input.pullHeads.get(s.pull.number) !== s.pull.head) return 'stale-pull-request';
-    if (s.productSha !== input.productSha) return 'other-product-commit';
+    const reason = barred(s, input);
+    if (reason) return reason;
     const m = mechanisms.get(s.mechanism);
     if (!m) return 'unknown-mechanism';
-    // A leaf of the sealed set could be spelled out in the request itself, or in a name.
-    if ([m.expertise, m.primarySource, m.decision, m.counterexample, s.mechanism, s.domain, s.standard?.name ?? '', s.standard?.edition ?? ''].some((t) => leaks(t, input.sealed))) return 'leaked-answer';
+    // A leaf of the sealed set could be spelled out in the request itself.
+    if ([m.expertise, m.primarySource, m.decision, m.counterexample].some((t) => leaks(t, input.sealed))) return 'leaked-answer';
     return receipts.has(s.receipt) ? 'duplicate' : null;
   };
   // Receipts are counted once whatever the order of arrival, so the order is fixed first.
@@ -144,19 +153,20 @@ export function buildQueue(input: QueueInput): Queue {
     clusters.set(key, cluster);
   }
 
-  const assigned = new Set(input.assignments.map(keyOf)), verified = new Set((input.verified ?? []).filter((v) => v.usable === true).map(keyOf)), found: Draft[] = [];
+  const assigned = new Set(input.assignments.map(keyOf)), found: Draft[] = [];
   for (const [key, { known, signals }] of clusters) {
     const settled = Math.max(-1, ...input.corrections.filter((c) => keyOf(c) === key && c.productSha === input.productSha).map((c) => c.at));
-    const open = signals.filter((s) => s.observedAt > settled);
-    if (open.length < signals.length) leave('already-corrected', signals.length - open.length);
+    const answered = Math.max(-1, ...(input.verified ?? []).filter((v) => v.usable === true && Number.isSafeInteger(v.at) && keyOf(v) === key).map((v) => v.at));
+    const uncorrected = signals.filter((s) => s.observedAt > settled), open = uncorrected.filter((s) => s.observedAt > answered);
+    if (uncorrected.length < signals.length) leave('already-corrected', signals.length - uncorrected.length);
+    if (open.length < uncorrected.length) leave('already-verified', uncorrected.length - open.length);
     if (!open.length) continue;
-    if (verified.has(key)) { leave('already-verified', open.length); continue; }
     if (assigned.has(key)) { leave('already-assigned', open.length); continue; }
     // One failed task that is reported by three tools has failed once.
     const occurrences = new Set(open.map((s) => (s.task === null ? s.receipt : `task ${s.task}`))).size;
     const severity = SEVERITIES.find((v) => open.some((s) => s.severity === v)) as Severity;
     if (occurrences < REPEATED && severity !== 'critical') { leave('seen-once', open.length); continue; }
-    found.push(draftOf(known, mechanisms.get(known.mechanism) as Mechanism, open, { severity, occurrences, recurred: settled >= 0, productSha: input.productSha }));
+    found.push(draftOf(known, mechanisms.get(known.mechanism) as Mechanism, open, { severity, occurrences, recurred: settled >= 0 || answered >= 0, productSha: input.productSha }));
   }
   found.sort((a, b) => SEVERITIES.indexOf(a.severity) - SEVERITIES.indexOf(b.severity) || Number(b.recurred) - Number(a.recurred) || b.occurrences - a.occurrences || byText(a.id, b.id));
   return { drafts: found.slice(0, input.limit), deferred: found.slice(input.limit).map((d) => d.id), excluded };
