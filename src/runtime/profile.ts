@@ -31,6 +31,8 @@ export interface RuntimeProfile {
     readonly unloadMs: number;
   };
   readonly sampling: { readonly seed: number; readonly temperature: 0; readonly stop: readonly string[] };
+  /** Digest of a backend's own settings, so that a grant for this profile covers those too. */
+  readonly backendDigest?: string;
 }
 
 const count = (maximum: number) => ({ type: 'integer', minimum: 1, maximum });
@@ -42,7 +44,7 @@ export const IDENTITY_JSON_SCHEMA = closed({
   modelId: name, modelDigest: sha, tokenizerDigest: sha, chatTemplateDigest: sha, quantization: name, contextTokens: count(1_048_576),
 });
 
-export const PROFILE_JSON_SCHEMA = closed({
+const required = {
   schema: { const: PROFILE_SCHEMA },
   runtime: closed({ name, version: name, buildDigest: sha }),
   endpoint: { type: 'string', maxLength: 256 },
@@ -56,7 +58,8 @@ export const PROFILE_JSON_SCHEMA = closed({
     seed: { type: 'integer', minimum: 0, maximum: 0xffffffff }, temperature: { const: 0 },
     stop: { type: 'array', maxItems: 8, uniqueItems: true, items: { type: 'string', minLength: 1, maxLength: 64 } },
   }),
-});
+};
+export const PROFILE_JSON_SCHEMA = { ...closed(required), properties: { ...required, backendDigest: sha } };
 
 /** Freezes a JSON value at every depth. */
 export function freeze<T>(value: T): T {

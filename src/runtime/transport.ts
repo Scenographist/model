@@ -63,9 +63,9 @@ export type FakeHandler = (request: HttpRequest & { readonly bytes: number }, si
 /** Answers from a function in this process. The endpoint is checked, then never contacted. */
 export function fakeTransport(endpoint: string, handler: FakeHandler, limits: TransportLimits = DEFAULT_LIMITS): Transport {
   parseEndpoint(endpoint);
-  const transport: Transport = {
+  const transport: Transport = Object.freeze({
     endpoint,
-    async json(request, signal) {
+    async json(request: HttpRequest, signal: AbortSignal) {
       signal.throwIfAborted();
       const payload = encode(request, limits);
       // The handler gets what would arrive over a socket, not the caller's object.
@@ -73,7 +73,7 @@ export function fakeTransport(endpoint: string, handler: FakeHandler, limits: Tr
       const sent = { method: request.method, path: request.path, bytes: payload?.length ?? 0, ...(body === undefined ? {} : { body }) };
       return decode(await handler(sent, signal), limits, signal);
     },
-  };
+  });
   fakes.add(transport);
   return transport;
 }
