@@ -46,7 +46,7 @@ Raw provider replies contain canaries on purpose, so they fail that check.
 | Zones | One for each environment | One for each environment |
 | Names | The same in both projects | The same in both projects |
 
-Each environment has a Pages project, a Worker with two versions, a deployment, D1, R2, KV, a queue with a dead-letter queue, a Durable Object namespace, routes, DNS, security settings, Access, builds, audit events, telemetry and usage.
+Each environment has a Pages project, a Worker with two versions, a deployment, D1, R2, KV, a queue with a dead-letter queue, a Durable Object namespace, routes, a custom domain, DNS, security settings, Access, API Shield operations, Gateway rules, builds, audit events, telemetry and usage.
 Pages calls the Worker. The Worker binds the stores. Environments are production, preview and development. Preview and development are set up weaker than production, so security checks have something to find.
 
 - Credentials are `<project>-<environment>-<read|develop|write|destroy>`.
@@ -89,11 +89,13 @@ To add a resource: add its kind in `world.ts`, its endpoint in `routes.ts`, its 
 
 ## Limits
 
-- Paths, page formats and list containers follow the type files of the official npm package `cloudflare` 5.2.0, read on 2026-12-24. The developer documentation could not be reached from this environment.
-- Marked `unverified` in `routes.ts`, because that package does not have them: builds, usage-based billing, D1 Time Travel.
-- Also not verified: error codes, rate-limit header text, permission names per endpoint, GraphQL error codes and GraphQL dataset fields.
-- GraphQL is not parsed. Dataset names come from the query, and scope, window and resource from the variables.
-- SQL is not run. Table names, counts and a `CREATE TABLE` are recognized.
+- Paths, page formats, page sizes, list containers and permission names follow Cloudflare's public OpenAPI description 4.0.0 (`cloudflare/api-schemas` on GitHub, `openapi.json`, SHA-256 `d19ec3eff668fee73a1168042426d10bb878131d977c14200f3b51ea51b4cdf0`), read on 2026-12-24. It says nothing about how a real account behaves. The developer documentation could not be reached from this environment.
+- Marked `unverified` in `routes.ts`: usage-based billing. The path exists, but its rows have other fields than the simulated ones.
+- The description has no `result_info` for Worker versions, although the path takes `page` and `per_page`. The simulator sends one. It also calls the zone permission `Zone Zone Read` on the list and `Zone Read` on one zone; the simulator uses `Zone Read` for both.
+- The largest page is enforced. The smallest page (5 for zones, 10 for D1 databases, KV keys and Durable Objects) and the default size are not.
+- Also not verified: error codes, rate-limit header text, GraphQL error codes and GraphQL dataset fields.
+- GraphQL is not parsed. Dataset names and the split by status or action come from the query, and scope, window and resource from the variables. What a dataset allows is made up.
+- SQL is not run. The catalogue (with a condition on one name), the migration table, counts and a `CREATE TABLE` are recognized. Any other query has no rows.
 - Real consistency, limits and latency are not modelled.
 
 ## Roll back

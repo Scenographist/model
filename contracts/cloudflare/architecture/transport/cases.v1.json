@@ -1,0 +1,36 @@
+{
+  "schema": "gefi.cloudflare-transport-cases/v1",
+  "evidence": "synthetic",
+  "cases": [
+    {
+      "name": "one page of two records",
+      "operation": "dns.records/default",
+      "answers": [{ "status": 200, "body": { "success": true, "result": [{ "id": "a", "name": "one" }, { "id": "b", "name": "two" }], "result_info": { "page": 1, "total_pages": 1 } } }],
+      "expected": { "status": "ok", "code": null, "items": 2, "warnings": [], "sent": 1 }
+    },
+    {
+      "name": "status 200 that says it failed",
+      "operation": "dns.records/default",
+      "answers": [{ "status": 200, "body": { "success": false, "errors": [{ "code": 7003, "message": "text that is dropped" }], "result": null } }],
+      "expected": { "status": "failed", "code": "PROVIDER", "items": null, "warnings": [], "sent": 1 }
+    },
+    {
+      "name": "a read that is throttled once",
+      "operation": "dns.records/default",
+      "answers": [{ "status": 429, "headers": { "retry-after": "1" } }, { "status": 200, "body": { "success": true, "result": [], "result_info": {} } }],
+      "expected": { "status": "ok", "code": null, "items": 0, "warnings": [], "sent": 2 }
+    },
+    {
+      "name": "a write whose answer is lost is not sent again",
+      "operation": "worker.upload/default",
+      "answers": [{ "status": 502 }, { "status": 200, "body": { "success": true, "result": { "id": "never-asked" } } }],
+      "expected": { "status": "unknown", "code": "UNKNOWN", "items": null, "warnings": [], "sent": 1 }
+    },
+    {
+      "name": "a write without the permission",
+      "operation": "worker.upload/default",
+      "answers": [{ "status": 403 }],
+      "expected": { "status": "denied", "code": "DENIED", "items": null, "warnings": [], "sent": 1 }
+    }
+  ]
+}

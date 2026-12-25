@@ -1,0 +1,232 @@
+[
+  {
+    "operation": "inventory.list/pages-project",
+    "digest": "ef53fa95143ab4d466951a5e54f261e62941f1e8464c841bd77552e88ab95046",
+    "risk": {
+      "development": "R",
+      "preview": "R",
+      "production": "R"
+    },
+    "reviewedIn": "https://github.com/Scenographist/model/pull/121"
+  },
+  {
+    "operation": "inventory.read-pages-project/default",
+    "digest": "5838c964fd6c951f923a31059642bee430294dbde6ef03bd61bd36383f88fd95",
+    "risk": {
+      "development": "R",
+      "preview": "R",
+      "production": "R"
+    },
+    "reviewedIn": "https://github.com/Scenographist/model/pull/121"
+  },
+  {
+    "operation": "inventory.search/pages-project",
+    "digest": "c9c5ce59db03894c4f1524e0f1759af3b451be52f1105f75945fbd5935d88f92",
+    "risk": {
+      "development": "R",
+      "preview": "R",
+      "production": "R"
+    },
+    "reviewedIn": "https://github.com/Scenographist/model/pull/121"
+  },
+  {
+    "operation": "worker.inspect/builds",
+    "digest": "c5bb53d35979a51de0d5e21d3c96fbe5f5b5762991949e8dee00100e0b2b96a7",
+    "risk": {
+      "development": "R",
+      "preview": "R",
+      "production": "R"
+    },
+    "reviewedIn": "https://github.com/Scenographist/model/pull/121"
+  },
+  {
+    "operation": "worker.inspect/deployments",
+    "digest": "7b95386a921b29d1929473c1e97ef022ebd343d44002bc3b85a43fede1f116a8",
+    "risk": {
+      "development": "R",
+      "preview": "R",
+      "production": "R"
+    },
+    "reviewedIn": "https://github.com/Scenographist/model/pull/121"
+  },
+  {
+    "operation": "worker.inspect/pages",
+    "digest": "60be5baff4f0b4d6f348d5a02a31b47adcfe22ad7ac32eb9c40ae65dda0c8765",
+    "risk": {
+      "development": "R",
+      "preview": "R",
+      "production": "R"
+    },
+    "reviewedIn": "https://github.com/Scenographist/model/pull/121"
+  },
+  {
+    "operation": "worker.inspect/release",
+    "digest": "86922b4997e30700d081a9be2a29bb9f1cc6de9cfa56bff81a4f3d4432f47ef3",
+    "risk": {
+      "development": "R",
+      "preview": "R",
+      "production": "R"
+    },
+    "reviewedIn": "https://github.com/Scenographist/model/pull/121"
+  },
+  {
+    "operation": "worker.inspect/routes",
+    "digest": "f2a5fbdeb42b2a5b719aa5f62b71dd5d6cda42948d00410114ab228b1bb9aa44",
+    "risk": {
+      "development": "R",
+      "preview": "R",
+      "production": "R"
+    },
+    "reviewedIn": "https://github.com/Scenographist/model/pull/121"
+  },
+  {
+    "operation": "worker.inspect/settings",
+    "digest": "9cf87f7801663c185e1d3b6e070708c5821882356b5929e8a32551306453f374",
+    "risk": {
+      "development": "R",
+      "preview": "R",
+      "production": "R"
+    },
+    "reviewedIn": "https://github.com/Scenographist/model/pull/121"
+  },
+  {
+    "operation": "worker.inspect/sourceDigest",
+    "digest": "eb3f49eb71151875a5010fdfbbc13f3e6f0add4d590b97bf7522eb2cca1b2c4e",
+    "risk": {
+      "development": "S",
+      "preview": "S",
+      "production": "S"
+    },
+    "reviewedIn": "https://github.com/Scenographist/model/pull/121"
+  },
+  {
+    "operation": "worker.inspect/versions",
+    "digest": "57a5098072b46bded36b79028d694d9de5ff431ecb7658e43a7dd2542ba0e674",
+    "risk": {
+      "development": "R",
+      "preview": "R",
+      "production": "R"
+    },
+    "reviewedIn": "https://github.com/Scenographist/model/pull/121"
+  },
+  {
+    "operation": "worker.read-builds/default",
+    "digest": "1724c394ce3c9f7be962f1c3f07c4750996adec4e5795eb825b4ad70294cce8c",
+    "risk": {
+      "development": "R",
+      "preview": "R",
+      "production": "R"
+    },
+    "reviewedIn": "https://github.com/Scenographist/model/pull/121"
+  },
+  {
+    "operation": "worker.read-deployments/default",
+    "digest": "55c316f4c913573669e1b1f2b66f484c583b5d93008f8f8181f0cc551e799eb1",
+    "risk": {
+      "development": "R",
+      "preview": "R",
+      "production": "R"
+    },
+    "reviewedIn": "https://github.com/Scenographist/model/pull/121"
+  },
+  {
+    "operation": "worker.read-domains/default",
+    "digest": "af4ea3f81b4f8267dc2261020104644629fe678f49a074bfed85590cb2d4dbc9",
+    "risk": {
+      "development": "R",
+      "preview": "R",
+      "production": "R"
+    },
+    "reviewedIn": "https://github.com/Scenographist/model/pull/121"
+  },
+  {
+    "operation": "worker.read-pages-deployments/default",
+    "digest": "4b1399ad72048a913513ef0cf0500ed4633b7eb48286bc1f09b9d548f67c6f08",
+    "risk": {
+      "development": "R",
+      "preview": "R",
+      "production": "R"
+    },
+    "reviewedIn": "https://github.com/Scenographist/model/pull/121"
+  },
+  {
+    "operation": "worker.read-pages-project/default",
+    "digest": "135fdd7a0a310b12dafdba3be0a0f06e50aa00f785aa4ff3db3d04d0a65d7580",
+    "risk": {
+      "development": "R",
+      "preview": "R",
+      "production": "R"
+    },
+    "reviewedIn": "https://github.com/Scenographist/model/pull/121"
+  },
+  {
+    "operation": "worker.read-queue-names/default",
+    "digest": "aafaa1f6a77c5286590ea75a12f0fbbeaa76fd7d75d3af7a9ad66e20d9f1cc44",
+    "risk": {
+      "development": "R",
+      "preview": "R",
+      "production": "R"
+    },
+    "reviewedIn": "https://github.com/Scenographist/model/pull/121"
+  },
+  {
+    "operation": "worker.read-routes/default",
+    "digest": "202e2c1bdf6013c13364114126b57cd07f3bed9d3f5d916744f75ec43b29e8fb",
+    "risk": {
+      "development": "R",
+      "preview": "R",
+      "production": "R"
+    },
+    "reviewedIn": "https://github.com/Scenographist/model/pull/121"
+  },
+  {
+    "operation": "worker.read-schedules/default",
+    "digest": "bc42363ff149799e65ec17bdbbcb90911470266fa572f541fe4d632e4f436721",
+    "risk": {
+      "development": "R",
+      "preview": "R",
+      "production": "R"
+    },
+    "reviewedIn": "https://github.com/Scenographist/model/pull/121"
+  },
+  {
+    "operation": "worker.read-settings/default",
+    "digest": "f43aa17d5187bd790f022c650d1e06ae4ecd900e196e897cb21a1ae3a647cfb4",
+    "risk": {
+      "development": "R",
+      "preview": "R",
+      "production": "R"
+    },
+    "reviewedIn": "https://github.com/Scenographist/model/pull/121"
+  },
+  {
+    "operation": "worker.read-source/default",
+    "digest": "c8f218f8b65cca0e8f8a81aca6cb65d9666520a9aa60c0d586e2f5f607f48800",
+    "risk": {
+      "development": "S",
+      "preview": "S",
+      "production": "S"
+    },
+    "reviewedIn": "https://github.com/Scenographist/model/pull/121"
+  },
+  {
+    "operation": "worker.read-version-builds/default",
+    "digest": "756ffb6db215f0049b618c5a6fd9bc34f2dac735d33d8673753b58bd8be45244",
+    "risk": {
+      "development": "R",
+      "preview": "R",
+      "production": "R"
+    },
+    "reviewedIn": "https://github.com/Scenographist/model/pull/121"
+  },
+  {
+    "operation": "worker.read-versions/default",
+    "digest": "57d1de121004a2bf0728a78489c58087c2bbc0fbd6f6887e87e8d855e8418037",
+    "risk": {
+      "development": "R",
+      "preview": "R",
+      "production": "R"
+    },
+    "reviewedIn": "https://github.com/Scenographist/model/pull/121"
+  }
+]
