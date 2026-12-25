@@ -1,6 +1,8 @@
 # 0002: Runtime dependencies
 
-Status: proposed, for the owner of the shared manifest (issue #2) to review. Needed by issues #3, #8 and #9.
+Status: merged with pull request 46. Needed by issues #3, #8 and #9.
+
+The Cloudflare boundary scan (`src/cloudflare/architecture/boundary/scan.ts`) forbids runtime dependencies. It allows these three, each at this version only. Change both places together.
 
 ## Decision
 

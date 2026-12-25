@@ -172,6 +172,9 @@ export function scanBoundary(root: string, exceptions: readonly Exception[] = []
 /** A place to get a provider package from that does not say so in its key: an address, a repository, an alias. */
 const FROM = /(^|[/:@\s"'=;&|(])(@cloudflare\/|(cloudflare|cloudflare-typescript|wrangler|miniflare|workerd)([/@#.\s"';&|)]|-[0-9]|$))/i;
 
+/** The runtime dependencies that docs/decisions/0002 decided on, which the product reader needs. Another package or version needs a new decision. */
+const DECIDED: ReadonlySet<string> = new Set(['polygon-clipping@0.15.7', 'typescript@5.9.3', 'zod@4.6.7']);
+
 /** Provider packages in a package manifest or lockfile, also in its scripts and at any depth. */
 export function scanManifest(manifest: unknown): string[] {
   if (!isPlainObject(manifest)) return ['the manifest is not an object'];
@@ -197,6 +200,6 @@ export function scanManifest(manifest: unknown): string[] {
     all(v);
   }
   for (const [name, v] of Object.entries(isPlainObject(manifest['scripts']) ? manifest['scripts'] : {})) if (typeof v === 'string' && FROM.test(v)) out.add(`the script ${name}: provider package`);
-  for (const n of Object.keys(isPlainObject(manifest['dependencies']) ? manifest['dependencies'] : {})) out.add(`${n}: runtime dependency`);
+  for (const [n, version] of Object.entries(isPlainObject(manifest['dependencies']) ? manifest['dependencies'] : {})) if (!DECIDED.has(`${n}@${String(version)}`)) out.add(`${n}: runtime dependency`);
   return [...out].sort();
 }

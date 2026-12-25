@@ -186,6 +186,11 @@ test('no provider package and no unknown runtime dependency is installed', () =>
   assert.deepEqual([scanManifest(json('package.json')), scanManifest(json('package-lock.json'))], [RUNTIME, []]);
   assert.deepEqual(scanManifest({ devDependencies: { wrangler: '4.171.1' }, dependencies: { zod: '1' }, packages: { '': {}, 'node_modules/a/node_modules/cloudflare': {} } }), ['cloudflare: provider package', 'wrangler: provider package', 'zod: runtime dependency']);
   assert.deepEqual(scanManifest({ devDependencies: { sdk: 'npm:cloudflare@5.2.0' }, bundleDependencies: ['wrangler'], packages: { 'node_modules/x': { name: '@cloudflare/y' } } }), ['@cloudflare/y: provider package', 'cloudflare: provider package', 'wrangler: provider package']);
+  // Only the packages of docs/decisions/0002, each at its one version.
+  const decided = { 'polygon-clipping': '0.15.7', typescript: '5.9.3', zod: '4.6.7' };
+  assert.deepEqual(scanManifest({ dependencies: decided }), []);
+  for (const name of Object.keys(decided)) for (const other of ['^' + decided[name as keyof typeof decided], '*', 'npm:cloudflare@5.2.0', `npm:x@${decided[name as keyof typeof decided]}`]) assert.ok(scanManifest({ dependencies: { ...decided, [name]: other } }).includes(`${name}: runtime dependency`), `${name} ${other}`);
+  assert.deepEqual(scanManifest({ dependencies: { ...decided, 'left-pad': '1.3.0' } }), ['left-pad: runtime dependency']);
   const hidden = (m: object) => scanManifest(m);
   assert.deepEqual(hidden({ scripts: { ship: 'npx --yes wrangler@4 deploy', build: 'tsc && wrangler deploy', fine: 'node bin/run.mjs' } }), ['the script build: provider package', 'the script ship: provider package']);
   for (const from of ['https://registry.npmjs.org/cloudflare/-/cloudflare-5.2.0.tgz', 'github:cloudflare/cloudflare-typescript', 'git+https://github.com/cloudflare/workers-sdk.git', 'https://registry.npmjs.org/@cloudflare/x/-/x-1.0.0.tgz']) {
