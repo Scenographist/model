@@ -120,7 +120,7 @@ export class MemoryReader {
   /** Why each record cannot be used now; an empty list if it can. A record falls with any record it rests on, and a cycle supports nothing. Null: the caller may not know about it. */
   #current(s: AuthoritySnapshot, query: MemoryQuery): Map<string, readonly string[] | null> {
     const now = this.#o.now(), state = new Map<string, readonly string[] | null | "open">();
-    const maxAge = { ...MAX_AGE_MS, ...this.#o.maxAgeMs };
+    const maxAge = { ...MAX_AGE_MS, ...Object.fromEntries(Object.entries(this.#o.maxAgeMs ?? {}).filter(([, ms]) => ms !== undefined)) };
     const own = (id: string, r: MemoryRecord): string[] | null => {
       // Asked for each record, by its own digest: a permission for one is not a permission for the next.
       if (!allowed(this.#o.policy, { principal: query.principal, project: r.project, classification: ["internal"], purpose: query.purpose, operation: "retrieve", origin: "memory", subject: id.slice(2), now }) || r.project !== query.project || r.sourceTasks.some((task) => this.#o.holdout.has(task))) return null;
@@ -164,8 +164,9 @@ export class MemoryReader {
   #view(state: ReadonlyMap<string, readonly string[] | null>): { replaced: ReadonlySet<string>; disputed: ReadonlySet<string> } {
     const usable = [...state].filter(([, reasons]) => reasons?.length === 0).map(([id]) => [id, this.#records.get(id) as MemoryRecord] as const);
     // A replacement counts only while it is itself usable. If it falls, the older record must still stand on its own.
-    // A statement is replaced only by another one on its topic: a remark about the same component does not answer it.
-    const replaced = new Set(usable.flatMap(([, r]) => { const old = r.supersedes === null ? undefined : this.#records.get(r.supersedes); return old?.component === r.component && (!old.statement || old.statement.topic === r.statement?.topic) ? [r.supersedes as string] : []; }));
+    // A statement is replaced only by a fact or decision on its topic, or by the explanation that was tried and refutes it. A remark or a wrong document does not answer it.
+    const answers = (r: MemoryRecord, old: Statement) => r.statement?.topic === old.topic && (r.kind === "fact" || r.kind === "decision" || (r.kind === "hypothesis" && sameValue(r.statement.value) === sameValue(old.value)));
+    const replaced = new Set(usable.flatMap(([, r]) => { const old = r.supersedes === null ? undefined : this.#records.get(r.supersedes); return old?.component === r.component && (!old.statement || answers(r, old.statement)) ? [r.supersedes as string] : []; }));
     // The same patch for the same failure, recorded as working and as not working: neither is offered as an answer.
     const verdicts = new Map<string, Set<Kind>>();
     const claim = (r: MemoryRecord) => (r.patch ? `${r.fingerprint}:${r.patch.digest}` : null);
@@ -179,9 +180,11 @@ export class MemoryReader {
     }
     const contradicted = ({ kind, statement: x }: MemoryRecord) => x !== undefined && kind !== "document" &&
       (kind === "hypothesis" ? said.get(x.topic)?.has(sameValue(x.value)) === true : (said.get(x.topic)?.size ?? 0) > 1 || refuted.has(point(x)));
-    const disputed = new Set(usable.filter(([id, r]) => !replaced.has(id) && ((verdicts.get(claim(r) ?? "")?.size ?? 0) > 1 || contradicted(r))).map(([id]) => id));
+    // What rests on a fact falls with it, also when a newer fact says otherwise.
+    const overturned = usable.flatMap(([, r]) => { const old = r.supersedes !== null && replaced.has(r.supersedes) ? this.#records.get(r.supersedes) : undefined; return old?.statement && r.statement && (r.kind === "hypothesis" || sameValue(old.statement.value) !== sameValue(r.statement.value)) ? [r.supersedes as string] : []; });
+    const disputed = new Set([...overturned, ...usable.filter(([id, r]) => !replaced.has(id) && ((verdicts.get(claim(r) ?? "")?.size ?? 0) > 1 || contradicted(r))).map(([id]) => id)]);
     // A set visits what is added while it is walked.
-    for (const id of disputed) for (const [other, r] of usable) if (r.kind !== "document" && r.derivedFrom.includes(id)) disputed.add(other);
+    for (const id of disputed) for (const [other, r] of usable) if (r.derivedFrom.includes(id)) disputed.add(other);
     return { replaced, disputed };
   }
 

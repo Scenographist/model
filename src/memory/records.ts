@@ -88,8 +88,8 @@ const wellFormed = (run: Run | null): boolean => run === null || (SHA.test(run.s
 
 const NEW: ReadonlySet<Kind> = new Set(["fact", "bug", "hypothesis", "document", "pull-request"]);
 
-/** Values that differ only in case or spacing say the same. */
-export const sameValue = (value: string): string => value.normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
+/** Only spacing is ignored. Case can carry the meaning: 10 mW is not 10 MW. */
+export const sameValue = (value: string): string => value.normalize("NFC").trim().replace(/\s+/g, " ");
 
 /** Reasons a record is only a note. Empty when its evidence is complete. */
 export function evidenceProblems(r: MemoryRecord): string[] {
@@ -147,6 +147,7 @@ export function evidenceProblems(r: MemoryRecord): string[] {
   }
   if (r.reproduction) {
     need(HEX.test(r.reproduction.receipt) && r.reproduction.isolated, "reproduction-not-isolated");
+    need(r.kind !== "hypothesis" || r.reproduction.startSha === r.baseline?.sha, "reproduction-of-another-change");
     if (r.kind !== "repair" && r.kind !== "negative") need(r.reproduction.outcome === (r.kind === "bug" || r.kind === "hypothesis" ? "fail" : "pass") && r.reproduction.resultSha === r.testedSha, "not-reproduced");
   }
   // A decision is a judgement: it needs a reviewer, not a rerun. Everything else needs both.
