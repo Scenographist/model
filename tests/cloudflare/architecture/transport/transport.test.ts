@@ -428,3 +428,15 @@ test('two transports with the same limits share the quiet time and the requests 
   await waiting;
   assert.equal((await next.run(DNS, params(3))).status, 'ok');
 });
+
+test('a database query goes out as a read only if it reads', () => {
+  const read = (sql: unknown, more: object = {}) => {
+    const text = JSON.stringify({ sql, ...more }), spec: any = structuredClone(catalog.operations.find((o) => operationId(o) === ONE));
+    Object.assign(spec.provider, { method: 'POST', path: `${spec.provider.path}/query`, body: { templateId: 'sql', templateSha256: sha256(text), values: {} } });
+    return () => compileRequest(spec, scope('aurora', 'production', 'read', { 'target.id': 'some-database' }), {}, null, { sql: text });
+  };
+  for (const good of ["SELECT name FROM sqlite_master WHERE name NOT GLOB '_cf_*' ORDER BY name LIMIT 5", "WITH a AS (SELECT 'drop; -- it''s text' AS b) SELECT b, replace(b, 'x', 'y') FROM a", 'select "delete", [update] from t']) assert.doesNotThrow(read(good), good);
+  assert.doesNotThrow(read('SELECT a FROM t WHERE b = ?', { params: ['x'] }));
+  for (const bad of ['DELETE FROM users', 'SELECT 1; DELETE FROM users', 'WITH a AS (SELECT 1) DELETE FROM users', 'SELECT 1 -- x', 'SELECT /* x */ 1', 'PRAGMA writable_schema = 1', "SELECT load_extension('x')", 'WITH a AS (SELECT 1) REPLACE INTO t SELECT * FROM a', "SELECT 'open", '{{statement}}', '', 5, undefined]) assert.throws(read(bad), /TEMPLATE/, String(bad));
+  assert.throws(read('SELECT 1', { batch: [{ sql: 'DELETE FROM users' }] }), /TEMPLATE/);
+});
