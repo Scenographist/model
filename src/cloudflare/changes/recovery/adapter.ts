@@ -43,12 +43,14 @@ const PAGES_PER_PAGE = 25;
 const MAX_PAGES = 4;
 
 interface StoredRelease { readonly id: string; readonly ref: string; readonly commit: string | null; readonly value: Value; readonly unknownFields: readonly string[] }
-export interface Traffic { readonly value: Value; readonly versions: readonly { readonly percentage: number; readonly facts: VersionFacts }[] }
+export interface Traffic { readonly value: Value; readonly versions: readonly { readonly percentage: number; readonly facts: VersionFacts; readonly reachable: boolean }[]; readonly trail: readonly Deployed[] }
 /** The artifact of a split is that of the larger part. */
 export const mainFirst = <T extends { readonly percentage: number; readonly versionRef: string }>(list: readonly T[]): T[] => [...list].sort((a, b) => b.percentage - a.percentage || (a.versionRef < b.versionRef ? -1 : 1));
 
-const markOf = (d: JsonObject | undefined): unknown => asObject(d?.['annotations'] ?? {})['workers/message'];
-const shape = (split: readonly { readonly versionRef: string; readonly percentage: number }[]): string => split.map((v) => `${v.versionRef} ${v.percentage}`).sort().join();
+/** One entry in the provider's list of deployments. `mark` is the key of the write that made it, when it was ours. */
+export interface Deployed { readonly ref: string; readonly split: string; readonly mark: string | null }
+/** A split as text, whatever the order of its parts. */
+export const splitText = (split: readonly { readonly versionRef: string; readonly percentage: number }[]): string => split.map((v) => `${v.versionRef} ${v.percentage}`).sort().join();
 
 export class RecoveryAdapter implements Provider, Observer {
   readonly #p: RecoveryAdapterPorts;
@@ -87,7 +89,7 @@ export class RecoveryAdapter implements Provider, Observer {
     if (typeof note !== 'string' || WORKER_NOTE.exec(note)?.[1] !== artifact) unknown.push('/artifactDigest');
     const at = reachable.findIndex((v) => v.id === id);
     return {
-      versionRef: this.#versionRef(e, id), unknownFields: [...new Set(unknown)], secretSince: reachable.slice(0, Math.max(0, at)).some((v) => v.secret),
+      versionRef: this.#versionRef(e, id), unknownFields: [...new Set(unknown)], secretSince: (at < 0 ? reachable : reachable.slice(0, at)).some((v) => v.secret),
       value: normalize('worker.version', {
         worker: e.scriptName, artifactDigest: artifact, sourceCommit: commit ?? '0'.repeat(40), recipe: 'direct-upload', triggerRef: null, compatibilityDate: asText(runtime['compatibility_date']),
         compatibilityFlags: asArray(runtime['compatibility_flags'] ?? []).map(asText), migrationTag: runtime['migration_tag'] ?? null, bindings: bindings.map((b) => ({ ...b })),
@@ -106,38 +108,26 @@ export class RecoveryAdapter implements Provider, Observer {
   /** Everything that has traffic now. */
   async traffic(workerTarget: string): Promise<Traffic> {
     const e = await this.#entry(workerTarget);
-    const [split, reachable] = [await this.#split(e), await this.#reachable(e)];
+    const list = await this.#deployments(e);
+    const [split, reachable] = [this.#splitOf(e, list[0]), await this.#reachable(e)];
     const versions = [];
-    for (const v of split) versions.push({ percentage: v.percentage, facts: await this.#facts(e, v.id, reachable) });
-    return { versions, value: this.#trafficValue(e, split, String(versions[0]?.facts.value['artifactDigest'])) };
+    for (const v of split) versions.push({ percentage: v.percentage, facts: await this.#facts(e, v.id, reachable), reachable: reachable.some((x) => x.id === v.id) });
+    return { versions, trail: this.#trail(e, list), value: this.#trafficValue(e, split, String(versions[0]?.facts.value['artifactDigest'])) };
   }
   /** A deployment of the Worker carries the key of the write that made it. A Pages rollback leaves no mark. */
   async landed(targetRef: string, kind: Kind, idempotencyDigest: string): Promise<boolean> {
     if (kind !== 'worker.deployment') return false;
     const e = await this.#entry(targetRef);
-    return targetRef === e.workerTarget && markOf((await this.#deployments(e))[0]) === idempotencyDigest;
+    return targetRef === e.workerTarget && this.#trail(e, await this.#deployments(e))[0]?.mark === idempotencyDigest;
   }
-  /** Whether other traffic was served after `since`, although the present one is back. The provider lists its latest deployments. */
-  async interrupted(workerTarget: string, since: number): Promise<boolean> {
-    const e = await this.#entry(workerTarget);
-    const list = await this.#deployments(e);
-    const now = shape(this.#splitOf(e, list[0]));
-    return list.some((d) => {
-      const at = Date.parse(asText(d['created_on']));
-      if (Number.isNaN(at)) throw new Error('unexpected answer');
-      return at > since && shape(this.#splitOf(e, d)) !== now;
+  #trail(e: ServiceEntry, list: readonly JsonObject[]): Deployed[] {
+    return list.map((d) => {
+      const mark = asObject(d['annotations'] ?? {})['workers/message'];
+      return { ref: refFor('deployment', { account: e.accountId, script: e.scriptName, id: asText(d['id']) }), split: splitText(this.#splitOf(e, d)), mark: typeof mark === 'string' ? mark : null };
     });
   }
-  /** The state that the write with this key replaced. Null when the list does not say. */
-  async replaced(workerTarget: string, idempotencyDigest: string): Promise<string | null> {
-    const e = await this.#entry(workerTarget);
-    const list = await this.#deployments(e);
-    const mine = list.findIndex((d) => markOf(d) === idempotencyDigest);
-    if (mine < 0 || !list[mine + 1]) return null;
-    const split = this.#splitOf(e, list[mine + 1]);
-    const top = await this.#detail(e, String(split[0]?.id));
-    return stateDigest('worker.deployment', this.#trafficValue(e, split, asText(asObject(asObject(top['resources'])['script'])['etag'])));
-  }
+  /** The latest deployments of the Worker, newest first. The first one serves. */
+  async trail(workerTarget: string): Promise<Deployed[]> { const e = await this.#entry(workerTarget); return this.#trail(e, await this.#deployments(e)); }
   #trafficValue(e: ServiceEntry, split: readonly { versionRef: string; percentage: number }[], artifactDigest: string): Value {
     return { worker: e.scriptName, versions: split.map(({ versionRef, percentage }) => ({ versionRef, percentage })), artifactDigest };
   }

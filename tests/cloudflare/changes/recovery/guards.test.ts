@@ -133,7 +133,7 @@ test('the calls of one stage are known, few, and hold no secret', async () => {
     `GET ${W}/deployments`, `GET ${W}/versions/{id}`, // the state that was approved
     `GET ${W}/deployments`, `GET ${W}/versions`, `GET ${W}/versions/{id}`, `GET ${P}`, `GET ${W}/versions`, `GET ${W}/versions/{id}`, // the case, asked again
     `GET ${W}/versions`, `GET ${W}/versions/{id}`, `POST ${W}/deployments`, `GET ${W}/deployments`, `GET ${W}/versions/{id}`, // the change and the look after it
-    `GET ${W}/deployments`, `GET ${W}/versions/{id}`, `GET ${P}`, `GET ${W}/deployments`, `GET ${W}/versions/{id}`, // the case, and what the change replaced
+    `GET ${W}/deployments`, `GET ${W}/versions/{id}`, `GET ${P}`, `GET ${W}/deployments`, // the case, and what the change replaced
   ]);
   assert.ok(mine.length <= 20);
   assert.deepEqual(mine.find((l) => l.method === 'POST')?.body?.['versions'], [{ version_id: w.version1, percentage: 90 }, { version_id: w.lab.versions[0]?.id, percentage: 10 }]);

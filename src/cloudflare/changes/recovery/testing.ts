@@ -57,7 +57,7 @@ export class RecoveryLab implements Transport {
   versions: Version[] = [];
   sites: Site[] = [];
   apiWorker: string | null = SCRIPT;
-  #traffic: (At<readonly { version_id: string; percentage: number }[]> & { readonly mark: string | null })[] = [];
+  #traffic: (At<readonly { version_id: string; percentage: number }[]> & { readonly mark: string | null; readonly n: number })[] = [];
   #live: At<string>[] = [];
   #late: { at: number; run: () => void }[] = [];
   #n = 0;
@@ -70,7 +70,7 @@ export class RecoveryLab implements Transport {
     return id;
   }
   addSite(pkg: Package, change: Partial<Site> = {}): string { const id = this.#id('site'); this.sites.unshift({ id, pkg, status: 'success', environment: 'production', ...change }); return id; }
-  setTraffic(versions: readonly { version_id: string; percentage: number }[], delay = 0, mark: string | null = null): void { this.#traffic.unshift({ at: this.clock.now() + delay, item: versions, mark }); }
+  setTraffic(versions: readonly { version_id: string; percentage: number }[], delay = 0, mark: string | null = null): void { this.#traffic.unshift({ at: this.clock.now() + delay, item: versions, mark, n: this.#traffic.length + 1 }); }
   setSite(id: string, delay = 0): void { this.#live.unshift({ at: this.clock.now() + delay, item: id }); }
   #settle(): void { const now = this.clock.now(); for (const l of this.#late.filter((x) => x.at <= now)) l.run(); this.#late = this.#late.filter((x) => x.at > now); }
   get traffic(): readonly { version_id: string; percentage: number }[] { this.#settle(); return this.#traffic.find((t) => t.at <= this.clock.now())?.item ?? []; }
@@ -102,7 +102,7 @@ export class RecoveryLab implements Transport {
   #get(q: ApiRequest, reply: (s: number, r: unknown) => ApiAnswer): ApiAnswer {
     const [worker, project] = [`/accounts/${ACCOUNT}/workers/scripts/${SCRIPT}`, `/accounts/${ACCOUNT}/pages/projects/${PROJECT_NAME}`];
     if (q.path === `${worker}/versions`) return reply(200, { items: this.versions.slice(0, 100).map((v) => ({ id: v.id, annotations: { 'workers/triggered_by': v.by } })) });
-    if (q.path === `${worker}/deployments`) return reply(200, { deployments: this.traffic.length ? this.#traffic.filter((x) => x.at <= this.clock.now()).slice(0, 10).map((x, i) => ({ id: `dep-${i}`, created_on: iso(x.at), versions: x.item, annotations: { 'workers/message': x.mark ?? '' } })) : [] });
+    if (q.path === `${worker}/deployments`) return reply(200, { deployments: this.traffic.length ? this.#traffic.filter((x) => x.at <= this.clock.now()).slice(0, 10).map((x) => ({ id: `dep-${x.n}`, created_on: iso(x.at), versions: x.item, annotations: { 'workers/message': x.mark ?? '' } })) : [] });
     const v = this.versions.find((x) => q.path === `${worker}/versions/${x.id}`);
     if (v) return reply(200, { id: v.id, annotations: { 'workers/tag': v.pkg.commit, 'workers/message': v.note ?? `artifact=${v.pkg.api.artifactDigest}`, 'workers/triggered_by': v.by }, resources: { script: { etag: v.pkg.api.artifactDigest }, ...(Object.keys(v.runtime).length ? { script_runtime: v.runtime } : {}), bindings: v.bindings } });
     if (q.path === project) return reply(200, { name: PROJECT_NAME, canonical_deployment: this.#show(this.site), deployment_configs: { production: { services: this.apiWorker === null ? {} : { API: { service: this.apiWorker, environment: 'production' } } } } });

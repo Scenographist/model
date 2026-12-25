@@ -174,7 +174,6 @@ test('8. a plan that was approved for one case does not run in another', async (
   assert.deepEqual([first.status, codes(first)], ['open', []], 'nothing to confirm');
   const a = await w.approved(first);
   w.limitsNow = { ...LIMITS, revision: 'b'.repeat(64), maxErrorPpm: 200_000 };
-  w.clock.advance(MINUTE);
   const second = await openCase({ purpose: 'promote', workerTarget: TARGETS.worker, candidate: { api: commitOf(2), web: commitOf(1) }, knownGoodRef: good }, w.ctx);
   assert.notEqual(second.ref, first.ref);
   const { releasePromote } = await import('../../../../src/cloudflare/changes/recovery/index.ts');

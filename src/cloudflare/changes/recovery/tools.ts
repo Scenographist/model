@@ -3,7 +3,7 @@
 // answer stays `pending` until the case is verified.
 import type { Job, Result } from '../../architecture/catalog/index.ts';
 import { applyTool, refFor, word, type Applied } from '../planner/index.ts';
-import { caseEarly, caseGuard, look, type RecoveryCase, type RecoveryPorts } from './cases.ts';
+import { caseEarly, caseGuard, clear, look, type RecoveryCase, type RecoveryPorts } from './cases.ts';
 import fragment from './fragment.ts';
 
 /** Handles of the receipts that a verified case carries. */
@@ -12,7 +12,14 @@ export const receiptRefs = (c: RecoveryCase): string[] => (c.receipt
 
 async function run(tool: 'release.promote' | 'worker.rollback', input: unknown, ctx: RecoveryPorts): Promise<Result<Applied>> {
   const { planRef, grantRef, target, knownGoodRef } = (input ?? {}) as Record<string, unknown>;
-  const result = await applyTool(tool, fragment.operations, input, ctx, (plan) => caseGuard(plan, ctx), (plan) => caseEarly(plan, String(grantRef), String(knownGoodRef), ctx));
+  const attempt = (): Promise<Result<Applied>> => applyTool(tool, fragment.operations, input, ctx, (plan) => caseGuard(plan, ctx), (plan) => caseEarly(plan, String(grantRef), String(knownGoodRef), ctx));
+  let result = await attempt();
+  // A call that died after it reserved the service would block everything else, also a rollback.
+  if (result.status === 'denied' && result.warnings.includes(word('TARGET_BUSY'))) {
+    const e = await ctx.directory.find(String(target)).catch(() => null);
+    const old = await ctx.ledger.get(String(result.evidenceRefs[0])).catch(() => null);
+    if (e && await clear(old, e.workerTarget, ctx).catch(() => false)) result = await attempt();
+  }
   if (!['ok', 'pending', 'unknown', 'failed'].includes(result.status)) return result;
   const { data: _data, error: _error, ...base } = result;
   const job = (c: RecoveryCase | null, state: Job['state']): Applied => ({ ref: c?.ref ?? String(planRef), state, retryAfterMs: 30_000 }) as unknown as Applied;

@@ -13,12 +13,12 @@ import { Refusal } from '../../../core/refusal.ts';
 import { object, REF } from '../../architecture/catalog/index.ts';
 import { simulatedEvidence, type HealthReceipt, type IdentityReceipt, type RollbackReceipt, type SimulatedEvidence } from '../dev-release/index.ts';
 import {
-  holds, iso, OPEN_STATES, operationOf, parseTime, refFor, resume, stateDigest, valueProblems, type ApplyContext, type ChangePlan, type EffectPorts, type Environment, type Evidence, type Guard, type Kind, type Locks, type Value, QUIET_MS,
+  holds, iso, OPEN_STATES, operationOf, parseTime, refFor, resume, stateDigest, valueProblems, type ApplyContext, type ChangePlan, type EffectPorts, type Entry, type Environment, type Evidence, type Guard, type Kind, type Locks, type Value, QUIET_MS,
 } from '../planner/index.ts';
-import { mainFirst, webRef, type RecoveryAdapter, type ServiceDirectory } from './adapter.ts';
+import { mainFirst, splitText, webRef, type Deployed, type RecoveryAdapter, type ServiceDirectory } from './adapter.ts';
 import {
   assessPromotion, assessRollback, assessServing, comesBack, findingsOf, firstBack, judge, needsOf, packageProblems, rollbackCoverage, rollbackReceipt,
-  type Coverage, type Finding, type FindingCode, type Limits, type Live, type Need, type Package, type Probe, type Scope, type StoredState, type Target, type Verdict,
+  type Coverage, type Finding, type FindingCode, type Limits, type Live, type Need, type Package, type Probe, type Scope, type StoredState, type Target, type Verdict, type VersionFacts,
 } from './rules.ts';
 
 export const CASE_SCHEMA_ID = 'sceno.cloudflare.recovery-case/v1';
@@ -72,6 +72,10 @@ export interface RecoveryCase {
   readonly done: number; readonly passed: number;
   /** When the last step was seen. Health is measured from there. */
   readonly since: string;
+  /** The deployment of the Worker that served then, or right before our last change. Everything newer is ours or a stranger's. */
+  readonly deployment: string;
+  /** Since when the next step could be approved. A plan from before that does not know how the last one went. */
+  readonly readyAt: string;
   /** Since when the service shows neither the last step nor the next one. */
   readonly oddSince: string | null;
   readonly running: string | null; readonly tries: readonly Try[]; readonly entries: readonly string[]; readonly needs: readonly Need[]; readonly history: readonly { readonly code: string; readonly status: CaseStatus; readonly at: string }[]; readonly receipt: RecoveryReceipt | null;
@@ -128,7 +132,7 @@ async function packageOf(commit: string | null, ports: Pick<RecoveryPorts, 'pack
   const p = await ports.packages.get(commit);
   return p && !packageProblems(p, commit).length ? p : null;
 }
-interface Seen { readonly live: Live; readonly start: { readonly worker: string; readonly web: string }; readonly from: Pair | null }
+interface Seen { readonly live: Live; readonly start: { readonly worker: string; readonly web: string }; readonly from: Pair | null; readonly trail: readonly Deployed[] }
 /** Everything that serves now, with the package of each part where one is known. */
 async function capture(workerTarget: string, webTarget: string, ports: RecoveryPorts): Promise<Seen> {
   const traffic = await ports.adapter.traffic(workerTarget);
@@ -143,7 +147,7 @@ async function capture(workerTarget: string, webTarget: string, ports: RecoveryP
   const missing = pkg ? await ports.assets.missing(webTarget, site.releaseRef, pkg.web.assets).catch(() => null) : null;
   const live: Live = { versions, web: { facts: { ...site, missing }, pkg }, state: await ports.state.read(workerTarget).catch(() => null) };
   const top = versions[0]?.pkg;
-  return { live, start: { worker: stateDigest('worker.deployment', traffic.value), web: stateDigest('pages.deployment', site.value) }, from: top && pkg ? { api: top.commit, web: pkg.commit } : null };
+  return { live, start: { worker: stateDigest('worker.deployment', traffic.value), web: stateDigest('pages.deployment', site.value) }, trail: traffic.trail, from: top && pkg ? { api: top.commit, web: pkg.commit } : null };
 }
 
 /** The state in which a step leaves both sides. Step 0 is what was there when the case was opened. */
@@ -153,6 +157,24 @@ function expected(p: Packet, done: number): { worker: string; web: string } {
 }
 const kindOf = (side: Side): Kind => (side === 'worker' ? 'worker.deployment' : 'pages.deployment');
 const step = (side: Side, by: Step['by'], action: Step['action'], value: Value): Omit<Step, 'gate'> => ({ side, by, action, value, digest: stateDigest(kindOf(side), value) });
+
+/** What a version is now, if traffic can be sent to it. One may still serve when that is no longer so. */
+async function wayBack(workerTarget: string, versionRef: string, live: Live, ports: RecoveryPorts): Promise<VersionFacts | null> {
+  const serves = live.versions.find((v) => v.facts.versionRef === versionRef);
+  return serves ? (serves.reachable ? serves.facts : null) : ports.adapter.version(workerTarget, { versionRef });
+}
+const versionsOf = (s: Step | Omit<Step, 'gate'>): readonly { readonly versionRef: string; readonly percentage: number }[] => (s.side === 'worker' ? s.value['versions'] as never : []);
+/** Whether a step keeps a version that no traffic can be sent to any more. */
+const cannotKeep = (s: Step | undefined, live: Live): boolean => s !== undefined && live.versions.some((v) => !v.reachable && versionsOf(s).some((x) => x.versionRef === v.facts.versionRef));
+/**
+ * What happened to the Worker since a known deployment. `gone`: that one is no longer in the list, so many others followed it.
+ * `foreign`: something served that is neither what was there nor `wanted`.
+ */
+function since(trail: readonly Deployed[], from: string, wanted: string | null = null): { newer: readonly Deployed[]; gone: boolean; foreign: boolean; moved: boolean } {
+  const at = trail.findIndex((d) => d.ref === from);
+  const newer = at < 0 ? trail : trail.slice(0, at);
+  return { newer, gone: at < 0, foreign: at < 0 || newer.some((d) => d.split !== trail[at]?.split && d.split !== wanted), moved: at >= 0 && trail[0]?.split !== trail[at]?.split };
+}
 
 interface Question { readonly purpose: Purpose; readonly scope: Scope; readonly workerTarget: string; readonly webTarget: string; readonly to: Pair | null; /** The version that was approved. Null while the case is being opened. */ readonly versionRef: string | null; readonly known: KnownGood | null; /** A release that ends an incident. */ readonly fix: boolean }
 interface Answer { readonly codes: readonly FindingCode[]; readonly target: Target | null; readonly to: Pair | null; readonly coverage: Coverage | null }
@@ -170,7 +192,7 @@ async function weigh(q: Question, seen: Seen, ports: RecoveryPorts): Promise<Ans
     const target: Target = { api, web, version, release: null };
     const [backApi, backWeb] = [await packageOf(known?.commits.api ?? null, ports), await packageOf(known?.commits.web ?? null, ports)];
     // The packages may fit and the version still be gone, or lack a secret that changed since.
-    const back = known && backApi ? live.versions.find((v) => v.facts.versionRef === known.versionRef)?.facts ?? await ports.adapter.version(q.workerTarget, { versionRef: known.versionRef }) : null;
+    const back = known && backApi ? await wayBack(q.workerTarget, known.versionRef, live, ports) : null;
     const coverage = backApi && backWeb && !expired && comesBack(back, backApi, version) && digestJson(back?.value) === known?.versionDigest ? rollbackCoverage({ api, web }, { api: backApi, web: backWeb }, live.web?.facts.missing?.length === 0) : 'none';
     const serving = known !== null && live.versions.some((v) => v.facts.versionRef === known.versionRef) && live.web?.facts.releaseRef === known.releaseRef;
     return { codes: [...assessPromotion(live, target, coverage, q.fix), ...(expired && !q.fix ? ['NOT_KNOWN_GOOD' as const] : []), ...(serving || q.fix ? [] : ['BASELINE_NOT_SERVING' as const])], target, to, coverage };
@@ -199,7 +221,9 @@ function plannedSteps(purpose: Purpose, live: Live, target: Target | null, limit
   const list: Omit<Step, 'gate'>[] = [];
   if (purpose === 'promote') {
     if (!same) {
-      for (const s of limits.stages) {
+      // A fix may find its version with a share already. That share is the first stage, and has to prove itself like any other.
+      const share = live.versions.find((v) => v.facts.versionRef === versionRef)?.percentage ?? 0;
+      for (const s of share ? [share, ...limits.stages.filter((x) => x > share)] : limits.stages) {
         const old = { versionRef: top.facts.versionRef, percentage: 100 - s };
         const versions = mainFirst([{ versionRef, percentage: s }, ...(old.percentage ? [old] : [])]);
         list.push(step('worker', 'tool', 'deploy', { worker, versions, artifactDigest: versions[0]?.versionRef === versionRef ? value['artifactDigest'] : top.facts.value['artifactDigest'] }));
@@ -267,8 +291,10 @@ export async function openCase(given: OpenInput, ports: RecoveryPorts): Promise<
     .catch((error: unknown): never => { throw error instanceof Refusal ? error : new Refusal('UNREADABLE', 'the service cannot be read now'); });
   const steps = plannedSteps(q.purpose, seen.live, a.target, limits, e.projectName);
   // The planner replaces only what it can name.
+  const begun = q.purpose === 'promote' && steps[0]?.side === 'worker' && steps[0].digest === seen.start.worker ? 1 : 0;
+  const kept = steps.slice(begun).some((s) => cannotKeep(s, seen.live));
   const nameless = steps.some((s) => s.by === 'tool' && (s.side === 'web' ? seen.live.web?.facts : seen.live.versions[0]?.facts)?.unknownFields.some((f) => s.side === 'web' || f === '/artifactDigest'));
-  const findings = findingsOf([...a.codes, ...(nameless ? ['SERVING_UNKNOWN' as const] : []), ...(q.purpose !== 'verify' && a.target?.version && !steps.length ? ['SAME_RELEASE' as const] : [])]);
+  const findings = findingsOf([...a.codes, ...(nameless ? ['SERVING_UNKNOWN' as const] : []), ...(kept ? ['VERSION_GONE' as const] : []), ...(q.purpose !== 'verify' && a.target?.version && !steps.length ? ['SAME_RELEASE' as const] : [])]);
   const stopped = findings.some((f) => f.level === 'stop');
   const [api, web] = [await packageOf(a.to?.api ?? null, ports), await packageOf(a.to?.web ?? null, ports)];
   // The part that goes away. In a split that is not always the larger one.
@@ -280,9 +306,9 @@ export async function openCase(given: OpenInput, ports: RecoveryPorts): Promise<
   };
   if (packet.steps.some((s) => valueProblems(kindOf(s.side), s.value).length)) deny('INPUT_INVALID', 'a step does not fit its schema');
   const [at, packetDigest] = [iso(now), digestJson(packet)];
-  const code = stopped ? findings.find((f) => f.level === 'stop')?.code ?? '' : packet.steps.length ? 'READY' : 'CHECKING';
+  const code = stopped ? findings.find((f) => f.level === 'stop')?.code ?? '' : packet.steps.length && !begun ? 'READY' : 'CHECKING';
   const status: CaseStatus = stopped ? 'halted' : 'open';
-  const c: RecoveryCase = { schema: CASE_SCHEMA_ID, ref: refFor('case', { packetDigest, at }), revision: 1, packet, packetDigest, status, code, done: 0, passed: 0, since: at, oddSince: null, running: null, tries: [], entries: [], needs: packet.needs, history: [{ code, status, at }], receipt: null };
+  const c: RecoveryCase = { schema: CASE_SCHEMA_ID, ref: refFor('case', { packetDigest, at }), revision: 1, packet, packetDigest, status, code, done: stopped ? 0 : begun, passed: 0, since: at, deployment: seen.trail[0]?.ref ?? '', readyAt: at, oddSince: null, running: null, tries: [], entries: [], needs: packet.needs, history: [{ code, status, at }], receipt: null };
   // The same question in the same moment has the same answer.
   const twin = await ports.cases.get(c.ref);
   if (twin) return twin;
@@ -322,9 +348,9 @@ export async function look(caseRef: string, ports: RecoveryPorts): Promise<Recov
     return c;
   };
   /** A release that failed is not taken back here. The case says what a person can decide. */
-  const fail = (code: string, needs?: readonly Need[], more: Partial<RecoveryCase> = {}): Promise<RecoveryCase> => {
-    if (p.purpose === 'rollback' && (c.done > 0 || (more.tries ?? c.tries).length > 0)) return to({ ...more, status: 'failed', code: 'RESTORATION_FAILED', needs: needs ?? ['FORWARD_FIX', 'LOOK_AT_PROVIDER'] }, [code]);
-    return to({ ...more, status: 'failed', code, needs: needs ?? (p.purpose === 'verify' || code === 'OTHER_HAND' ? ['LOOK_AT_PROVIDER'] : p.coverage === 'none' ? ['FORWARD_FIX'] : ['ROLL_BACK']) });
+  const fail = (code: string, needs?: readonly Need[], more: Partial<RecoveryCase> = {}, also: readonly string[] = []): Promise<RecoveryCase> => {
+    if (p.purpose === 'rollback' && (c.done > 0 || (more.tries ?? c.tries).length > 0)) return to({ ...more, status: 'failed', code: 'RESTORATION_FAILED', needs: needs ?? ['FORWARD_FIX', 'LOOK_AT_PROVIDER'] }, [...also, code]);
+    return to({ ...more, status: 'failed', code, needs: needs ?? (p.purpose === 'verify' || code === 'OTHER_HAND' ? ['LOOK_AT_PROVIDER'] : p.coverage === 'none' ? ['FORWARD_FIX'] : ['ROLL_BACK']) }, also);
   };
   /** Something else is there. That counts only when it stays. */
   const odd = (): Promise<RecoveryCase> => {
@@ -360,34 +386,42 @@ export async function look(caseRef: string, ports: RecoveryPorts): Promise<Recov
   if (c.running !== null && !worked && await ports.ledger.find(c.running)) return look(caseRef, ports);
   const is = (done: number): boolean => canonicalJson(live) === canonicalJson(expected(p, done));
   const next = c.done === c.passed ? p.steps[c.done] : undefined;
+  if (!is(c.done) && !(next && is(c.done + 1))) return odd();
+  const trail = await ports.adapter.trail(p.workerTarget).catch(() => null);
+  if (!trail?.length) return to({ code: 'UNREADABLE' });
   if (next && is(c.done + 1)) {
-    // A try that was given up may land late. Everything else that was not started here is not ours.
-    if (next.by === 'tool' && !worked) {
-      const mine = await late(c, next, ports).catch(() => null);
-      if (mine === null) return to({ code: 'UNREADABLE' });
-      if (!mine) return fail('OTHER_HAND');
-    }
+    const wanted = next.side === 'worker' ? splitText(versionsOf(next)) : null;
+    const seen = since(trail, c.deployment, wanted);
+    // Between the two reads something moved.
+    if (wanted === null ? seen.moved : trail[0]?.split !== wanted) return to({ code: 'UNREADABLE' });
     const entry = c.running === null ? null : await ports.ledger.find(c.running);
+    if (next.by === 'tool') {
+      // A try that was given up may land late. Everything else that was not started here is not ours, even if it looks the same.
+      const tried = await Promise.all(c.tries.filter((t) => t.step === c.done && t.code === 'NOT_APPLIED').map((t) => ports.ledger.find(t.planRef)));
+      const marks = [...(worked ? [entry] : []), ...tried].map((x) => x?.idempotencyDigest);
+      // Only the Worker keeps our mark.
+      if (wanted === null ? !marks.length : !seen.newer.some((d) => d.mark !== null && marks.includes(d.mark))) return fail('OTHER_HAND');
+    }
     const done = c.done + 1;
-    // Somebody may have released between our last look and our write. It is gone now, but not without a word.
-    const before = next.side === 'worker' && entry ? await ports.adapter.replaced(p.workerTarget, entry.idempotencyDigest).catch(() => 'unreadable') : null;
-    if (before === 'unreadable') return to({ code: 'UNREADABLE' });
-    const over = before !== null && before !== expected(p, c.done).worker;
-    const moved = await to({ done, oddSince: null, passed: next.gate === 'none' ? done : c.passed, since: now(), running: null, entries: entry ? [...c.entries, entry.ref] : c.entries, code: next.gate === 'none' ? 'READY' : 'CHECKING' }, over ? ['OVERWROTE_RELEASE'] : []);
-    return over && p.purpose === 'promote' ? fail('OTHER_RELEASE', ['LOOK_AT_PROVIDER']) : moved;
+    // Somebody may have released since the state that was approved. It is gone now, but not without a word.
+    const over = seen.foreign && (wanted !== null || c.done > 0);
+    const taken = { done, oddSince: null, passed: next.gate === 'none' ? done : c.passed, since: now(), deployment: trail[0]?.ref ?? '', readyAt: now(), running: null, entries: entry ? [...c.entries, entry.ref] : c.entries };
+    const word = over ? [wanted === null ? 'OTHER_RELEASE_SEEN' : 'OVERWROTE_RELEASE'] : [];
+    // In one save: a crash in between would lose what was seen.
+    return over && p.purpose === 'promote' ? fail('OTHER_RELEASE', ['LOOK_AT_PROVIDER'], taken, word) : to({ ...taken, code: next.gate === 'none' ? 'READY' : 'CHECKING' }, word);
   }
   if (worked && is(c.done)) {
     // The change was seen once and now the old state shows again: an old answer, or somebody took it back.
     const started = (await ports.ledger.find(c.running ?? ''))?.startedAt;
     return started && ports.clock.now() - parseTime(started) < p.limits.healthMs ? to({ code: 'CHANGE_NOT_SEEN' }) : fail('OTHER_RELEASE', ['LOOK_AT_PROVIDER']);
   }
-  if (!is(c.done)) return odd();
   const calm = { oddSince: null };
   // Something else may have served in the meantime and be gone again. Then the numbers are not those of this release.
   if (!next || c.done > 0) {
-    const cut = await ports.adapter.interrupted(p.workerTarget, parseTime(c.since)).catch(() => null);
-    if (cut === null) return to({ code: 'UNREADABLE' });
-    if (cut) return fail('OTHER_RELEASE', ['LOOK_AT_PROVIDER']);
+    const seen = since(trail, c.deployment);
+    if (seen.gone) return odd();
+    if (seen.moved) return to({ code: 'UNREADABLE' });
+    if (seen.foreign) return fail('OTHER_RELEASE', ['LOOK_AT_PROVIDER']);
   }
   if (next) {
     // Without these no plan would pass any more, so the case makes room for another one.
@@ -412,7 +446,7 @@ export async function look(caseRef: string, ports: RecoveryPorts): Promise<Recov
   if (verdict.state === 'wait') return to({ ...calm, code: verdict.code });
   // Nobody with an older frontend came by, so nothing is known about them.
   const notes = probe?.window.oldClientRequests === 0 ? ['OLD_CLIENTS_NOT_SEEN'] : [];
-  if (gate === 'traffic') return to({ ...calm, passed: c.done, code: p.steps[c.done]?.by === 'person' ? 'PERSON_NEXT' : 'READY' }, notes);
+  if (gate === 'traffic') return to({ ...calm, passed: c.done, readyAt: now(), code: p.steps[c.done]?.by === 'person' ? 'PERSON_NEXT' : 'READY' }, notes);
 
   // Good numbers are not enough: everything else has to be as it was approved, now.
   let seen: Seen;
@@ -424,7 +458,7 @@ export async function look(caseRef: string, ports: RecoveryPorts): Promise<Recov
   if (wrong.length && wrong.every((f) => f.code === 'STATE_UNKNOWN' || f.code === 'ASSETS_UNKNOWN') && ports.clock.now() - parseTime(c.since) < p.limits.healthMs) return to({ ...calm, code: wrong[0]?.code ?? '' });
   if (wrong.length) return fail(wrong[0]?.code ?? '', needsOf(wrong));
   const top = seen.live.versions[0]?.facts;
-  if (canonicalJson(seen.start) !== canonicalJson(expected(p, c.done)) || canonicalJson(seen.from) !== canonicalJson(p.to) || !top || top.versionRef !== p.versionRef || !seen.live.web) return odd();
+  if (since(seen.trail, c.deployment).foreign || canonicalJson(seen.start) !== canonicalJson(expected(p, c.done)) || canonicalJson(seen.from) !== canonicalJson(p.to) || !top || top.versionRef !== p.versionRef || !seen.live.web) return odd();
   const health = probe?.receipt as HealthReceipt;
   const at = ports.clock.now();
   const good = {
@@ -443,15 +477,6 @@ export async function look(caseRef: string, ports: RecoveryPorts): Promise<Recov
   return c;
 }
 
-/** Whether a change that was given up made what is there now. Only the Worker keeps our mark. */
-async function late(c: RecoveryCase, next: Step, ports: RecoveryPorts): Promise<boolean> {
-  for (const t of c.tries.filter((x) => x.step === c.done && x.code === 'NOT_APPLIED')) {
-    if (next.side === 'web') return true;
-    const entry = await ports.ledger.find(t.planRef);
-    if (entry && await ports.adapter.landed(c.packet.workerTarget, 'worker.deployment', entry.idempotencyDigest)) return true;
-  }
-  return false;
-}
 /** A share that passed can turn bad while it waits for the next approval, so the latest numbers count before each further step. */
 async function stillHealthy(c: RecoveryCase, ports: RecoveryPorts): Promise<Verdict> {
   const p = c.packet;
@@ -479,6 +504,7 @@ export async function caseEarly(plan: ChangePlan, grantRef: string, knownGoodRef
   const side: Side = plan.target.ref === p.webTarget ? 'web' : 'worker';
   if (side !== next.side || plan.target.kind !== kindOf(side) || plan.action !== next.action || plan.operation?.id !== operationOf(kindOf(side), next.action, p.environment)?.id || plan.target.environment !== p.environment
     || plan.beforeDigest !== expected(p, c.done)[side] || plan.afterDigest !== next.digest || (next.action === 'rollback' && plan.recovery.evidenceRef !== evidenceRef(knownGoodRef, side))) return 'PLAN_MISMATCH';
+  if (!(parseTime(plan.createdAt) >= parseTime(c.readyAt))) return 'PLAN_TOO_OLD';
   const known = await ports.knownGood.get(knownGoodRef);
   if (!usable(known, p, ports)) return 'NOT_KNOWN_GOOD';
   if ((await ports.limits.current(p.environment))?.revision !== p.limits.revision) return 'LIMITS_CHANGED';
@@ -499,11 +525,26 @@ export async function caseEarly(plan: ChangePlan, grantRef: string, knownGoodRef
   return null;
 }
 
+/**
+ * Ends a reservation that can never become a change: its plan has expired, or the case that wanted it is over or
+ * wants another plan, so its own last check would refuse. The ledger does this only if nothing was started.
+ */
+export async function clear(entry: Entry | null, workerTarget: string, ports: RecoveryPorts): Promise<boolean> {
+  if (entry?.state !== 'reserved') return false;
+  const [plan, mine, open] = [await ports.plans.get(entry.planRef), await ports.cases.byPlan(workerTarget, entry.planRef), await ports.cases.open(workerTarget)];
+  const dead = (plan !== null && parseTime(plan.expiry) <= ports.clock.now()) || (mine !== null && !(open?.ref === mine.ref && open.running === entry.planRef));
+  if (dead) await ports.ledger.abandon(entry.ref, 'NOT_STARTED');
+  return dead;
+}
+
 /** The last look before a change, once its target is reserved. */
 export function caseGuard(plan: ChangePlan, ports: RecoveryPorts): Guard {
   return async () => {
     const e = await ports.directory.find(plan.target.ref);
-    if (!e || !await holds(`release:${e.workerTarget}`, plan.ref, ports)) return 'OTHER_CHANGE_OPEN';
+    if (!e) return 'OTHER_CHANGE_OPEN';
+    const holder = await ports.locks.holder(`release:${e.workerTarget}`);
+    if (holder !== null && holder !== plan.ref) await clear(await ports.ledger.find(holder), e.workerTarget, ports);
+    if (!await holds(`release:${e.workerTarget}`, plan.ref, ports)) return 'OTHER_CHANGE_OPEN';
     const c = await ports.cases.open(e.workerTarget);
     if (!c || !intact(c, c.ref) || c.running !== plan.ref) return 'CASE_CHANGED';
     const p = c.packet;
@@ -515,12 +556,14 @@ export function caseGuard(plan: ChangePlan, ports: RecoveryPorts): Guard {
     const now = findingsOf(a.codes.filter((x) => !(c.done > 0 && x === 'SPLIT_TRAFFIC')));
     const stop = now.find((f) => f.level === 'stop');
     if (stop) return stop.code;
+    if (cannotKeep(p.steps[c.done], seen.live)) return 'VERSION_GONE';
     if (now.some((f) => !p.findings.some((x) => x.code === f.code))) return 'RISK_CHANGED';
     const still = await stillHealthy(c, ports);
     if (still.state !== 'pass') return still.code;
-    if (c.done > 0 && await ports.adapter.interrupted(p.workerTarget, parseTime(c.since))) return 'OTHER_RELEASE';
+    if (c.done > 0 && since(seen.trail, c.deployment).foreign) return 'OTHER_RELEASE';
     // Whoever wants to replace this case at the same moment holds an older revision, and loses.
-    await ports.cases.save({ ...c, revision: c.revision + 1 });
+    // From here on every other deployment is one that came in between.
+    await ports.cases.save({ ...c, revision: c.revision + 1, deployment: seen.trail[0]?.ref ?? '' });
     return null;
   };
 }

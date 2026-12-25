@@ -72,7 +72,7 @@ export const needsOf = (findings: readonly Finding[]): Need[] => [...new Set(fin
 export interface VersionFacts { readonly versionRef: string; readonly value: Value; readonly unknownFields: readonly string[]; /** A secret changed after this version was made. */ readonly secretSince: boolean }
 export interface WebFacts { readonly releaseRef: string; readonly commit: string | null; readonly value: Value; readonly unknownFields: readonly string[]; /** Assets that do not answer. Null when nobody could ask. */ readonly missing: readonly string[] | null }
 export interface Live {
-  readonly versions: readonly { readonly percentage: number; readonly facts: VersionFacts; readonly pkg: Package | null }[];
+  readonly versions: readonly { readonly percentage: number; readonly facts: VersionFacts; readonly pkg: Package | null; /** Among the newest versions, the only ones that traffic can be sent to. */ readonly reachable: boolean }[];
   readonly web: { readonly facts: WebFacts; readonly pkg: Package | null } | null;
   readonly state: StoredState | null;
 }

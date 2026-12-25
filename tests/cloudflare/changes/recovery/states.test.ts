@@ -123,9 +123,9 @@ test('what serves is judged field by field', async () => {
   const traffic = await w.ctx.adapter.traffic(TARGETS.worker);
   const site = await w.ctx.adapter.site(TARGETS.web);
   const facts = traffic.versions[0]?.facts as VersionFacts;
-  const live: Live = { versions: [{ percentage: 100, facts, pkg: w.one }], web: { facts: { ...site, missing: [] }, pkg: w.one }, state: { d1: w.one.d1, classes: w.one.classes } };
+  const live: Live = { versions: [{ percentage: 100, facts, pkg: w.one, reachable: true }], web: { facts: { ...site, missing: [] }, pkg: w.one }, state: { d1: w.one.d1, classes: w.one.classes } };
   assert.deepEqual(assessServing(live), []);
-  const version = (change: Partial<VersionFacts>): Live => ({ ...live, versions: [{ percentage: 100, facts: { ...facts, ...change }, pkg: w.one }] });
+  const version = (change: Partial<VersionFacts>): Live => ({ ...live, versions: [{ percentage: 100, facts: { ...facts, ...change }, pkg: w.one, reachable: true }] });
   const web = (value: object, unknownFields: readonly string[] = []): Live => ({ ...live, web: { facts: { ...site, value: { ...site.value, ...value }, unknownFields, missing: [] }, pkg: w.one } });
   for (const [now, code] of [
     [version({ value: { ...facts.value, sourceCommit: commitOf(3) } }), 'VERSION_CHANGED'], [version({ value: { ...facts.value, artifactDigest: 'a'.repeat(64) } }), 'VERSION_CHANGED'], [version({ unknownFields: ['/compatibilityFlags'] }), 'VERSION_CHANGED'], [version({ unknownFields: ['/bindings/X'] }), 'BINDING_GONE'],
