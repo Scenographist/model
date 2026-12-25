@@ -11,6 +11,16 @@ import type { ControlSnapshot } from '../controls/index.ts';
 export interface BindingFact { readonly name: string; readonly state: 'matched' | 'drifted' | 'undeclared' | 'absent' | 'unknown'; /** Whether what it leads to is assigned to this project. */ readonly place: 'inside' | 'outside' | 'unknown'; /** The ref of what it leads to, if that is known. */ readonly to: string | null }
 /** From `worker.inspect` with the view `settings` (#86). */
 export interface WorkerFacts { readonly target: string; readonly evidence: string; readonly observedAt: string; readonly complete: boolean; readonly bindings: readonly BindingFact[]; /** Undeclared bindings whose names are not shown, such as secrets, by type. */ readonly others: readonly { readonly type: string; readonly count: number }[] }
+type Live = 'on' | 'off' | 'unknown';
+/** From `worker.inspect` with the view `exposure` (#86). */
+export interface ExposureFacts { readonly target: string; readonly evidence: string; readonly observedAt: string; readonly workersDev: Live; readonly previewUrls: Live }
+/** From `state.inspect` with the view `publicAccess` (#87). */
+export interface BucketFacts {
+  readonly target: string; readonly evidence: string; readonly observedAt: string; readonly developmentUrl: Live;
+  /** Whether all domains were seen. */
+  readonly domainsKnown: boolean;
+  readonly domains: readonly { readonly enabled: 'yes' | 'no' | 'unknown'; readonly zoneState: 'assigned' | 'not-assigned' | 'unknown' }[];
+}
 export interface GrantFact { readonly slot: string; readonly group: string; /** The account or zone. */ readonly scope: string; /** The account that holds the zone. */ readonly within: string | null }
 /** From `identity.inspect` with the view `permissions` (#75). */
 export interface IdentityFacts { readonly evidence: string; readonly observedAt: string; /** All assigned accounts and zones, also those without a grant. */ readonly scopes: readonly string[]; readonly verified: readonly GrantFact[]; readonly unverified: readonly GrantFact[] }
@@ -29,6 +39,8 @@ export interface Posture {
   readonly workers: readonly WorkerFacts[];
   readonly identity: IdentityFacts | null;
   readonly dependencies: readonly DependencyFacts[];
+  readonly exposure: readonly ExposureFacts[];
+  readonly buckets: readonly BucketFacts[];
 }
 
 /** What the host hands over. Controls are named by ref, so that only what #90 stored can be used. */
@@ -38,6 +50,10 @@ export interface CaptureInput {
   readonly workers?: readonly Result[];
   readonly identity?: { readonly report: IdentityReport; readonly observedAt: string };
   readonly dependencies?: readonly Omit<DependencyFacts, 'evidence'>[];
+  /** Results of `worker.inspect` with the view `exposure`. */
+  readonly exposure?: readonly Result[];
+  /** Results of `state.inspect` with the view `publicAccess`. */
+  readonly buckets?: readonly Result[];
 }
 
 /** Keeps things under a ref, for exactly the authority they were made under. */

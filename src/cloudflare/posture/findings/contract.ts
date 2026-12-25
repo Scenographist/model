@@ -7,7 +7,7 @@ import { HTTP_VERBS, PHASES, RECORD_TYPES, TLS_MODES, TLS_VERSIONS } from './wor
 
 export const SEVERITIES = ['critical', 'high', 'medium', 'low'] as const;
 export type Severity = (typeof SEVERITIES)[number];
-export const RULE_IDS = ['tls-mode', 'tls-minimum', 'dns-exposure', 'waf-phase', 'access-coverage', 'api-inventory', 'grant-excess', 'binding-drift', 'dependency-advisory'] as const;
+export const RULE_IDS = ['tls-mode', 'tls-minimum', 'dns-exposure', 'waf-phase', 'access-coverage', 'api-inventory', 'grant-excess', 'binding-drift', 'dependency-advisory', 'worker-exposure', 'storage-exposure'] as const;
 export type RuleId = (typeof RULE_IDS)[number];
 
 const bool = { type: 'boolean' } as const;
@@ -38,7 +38,11 @@ export const BASELINE_SCHEMA: Schema = object({
   bindings: list(REF, 50, { uniqueItems: true }),
   /** A record without a review is ignored, and the assessment says so. */
   advisories: list(object({ id: SUBJECT, package: PACKAGE, introduced: VERSION, fixed: nullable(VERSION), severity: oneOf(...SEVERITIES), reviewedIn: nullable(PULL) }), 500),
-});
+  /** Which public addresses beside the assigned zones each Worker may have. A document from before these two existed still counts, and checks neither. */
+  workers: list(object({ target: REF, workersDev: bool, previewUrls: bool }), 50),
+  /** Which public ways to the whole bucket are meant to exist. */
+  buckets: list(object({ target: REF, developmentUrl: bool, customDomains: bool }), 50),
+}, ['workers', 'buckets']);
 export interface Baseline {
   readonly schema: string; readonly ref: string; readonly revision: string; readonly project: string; readonly environment: Environment; readonly reviewedIn: string; readonly maxAgeMinutes: number;
   readonly tls: readonly { readonly target: string; readonly modes: readonly string[]; readonly minimum: string }[];
@@ -51,6 +55,8 @@ export interface Baseline {
   readonly grants: readonly { readonly slot: string; readonly group: string; readonly scopeRef: string }[] | null;
   readonly bindings: readonly string[];
   readonly advisories: readonly Advisory[];
+  readonly workers?: readonly { readonly target: string; readonly workersDev: boolean; readonly previewUrls: boolean }[];
+  readonly buckets?: readonly { readonly target: string; readonly developmentUrl: boolean; readonly customDomains: boolean }[];
 }
 export interface Advisory { readonly id: string; readonly package: string; readonly introduced: string; readonly fixed: string | null; readonly severity: Severity; readonly reviewedIn: string | null }
 
@@ -81,7 +87,7 @@ function parsed<T extends { readonly project: string; readonly environment: Envi
 }
 export function parseBaseline(value: unknown): Baseline {
   const b = parsed<Baseline>(BASELINE_SCHEMA, value, 'baseline');
-  const unique = [b.tls.map((x) => x.target), b.dns.map((x) => x.target), b.waf.map((x) => `${x.target} ${x.phase}`), b.access.map((x) => x.target), b.api.map((x) => x.target), b.advisories.map((x) => x.id)].every(once);
+  const unique = [b.tls.map((x) => x.target), b.dns.map((x) => x.target), b.waf.map((x) => `${x.target} ${x.phase}`), b.access.map((x) => x.target), b.api.map((x) => x.target), b.advisories.map((x) => x.id), (b.workers ?? []).map((x) => x.target), (b.buckets ?? []).map((x) => x.target)].every(once);
   if (!unique) throw new Refusal('INVALID', 'the baseline expects two things of one target');
   // Such an advisory would never match, and nobody would notice.
   for (const a of b.advisories) if (a.fixed !== null && !isBefore(versionNumbers(a.introduced)!, versionNumbers(a.fixed)!)) throw new Refusal('INVALID', `advisory ${a.id} is fixed before it was introduced`);

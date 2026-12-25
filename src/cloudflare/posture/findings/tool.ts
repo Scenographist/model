@@ -7,7 +7,7 @@ import { type AssignedScope, currentScope, type GraphSession, type Handler, unav
 import type { Snapshots } from '../controls/index.ts';
 import { assess, type Assessment, compare } from './assess.ts';
 import { parseBaseline, parseExceptions } from './contract.ts';
-import { type BindingFact, type CaptureInput, type DependencyFacts, type GrantFact, type IdentityFacts, Kept, type Posture, type WorkerFacts } from './posture.ts';
+import { type BindingFact, type BucketFacts, type CaptureInput, type DependencyFacts, type ExposureFacts, type GrantFact, type IdentityFacts, Kept, type Posture, type WorkerFacts } from './posture.ts';
 import { MAX_SHOWN } from './operations.ts';
 import { type Rule, RULES } from './rules.ts';
 
@@ -62,6 +62,22 @@ export function createPosture({ session, controls, baselines, exceptions = () =>
       complete: r.status === 'ok' && compared, bindings: data.bindings.map((b) => ({ name: b.name, to: b.target ?? null, state: compared ? b.state : 'unknown' as const, place: b.targetState === 'not-assigned' ? 'outside' as const : b.targetState === 'unknown' ? 'unknown' as const : 'inside' as const })),
     };
   }
+  /** What both new readings share: a finished answer about one assigned resource of the right kind. */
+  function finished<T extends { readonly target?: string }>(scope: AssignedScope, r: Result, kind: ResourceKind, has: (data: T) => boolean, what: string): T & { readonly target: string; readonly evidence: string; readonly observedAt: string } {
+    const data = r.data as T | undefined;
+    if ((r.status !== 'ok' && r.status !== 'partial') || !data?.target || !has(data)) throw new Refusal('INVALID', `only an answer of ${what} can be captured`);
+    if (session.node(session.graph(scope), data.target).kind !== kind) throw unavailable();
+    return { ...data, target: data.target, evidence: session.refOf(`reading ${digestJson([r.requestId, r.auditId, data as unknown as Json])}`), observedAt: past(r.observedAt) };
+  }
+  type Switch = { readonly live: ExposureFacts['workersDev'] };
+  function exposureFacts(scope: AssignedScope, r: Result): ExposureFacts {
+    const { target, evidence, observedAt, workersDev, previewUrls } = finished<{ target?: string; workersDev?: Switch; previewUrls?: Switch }>(scope, r, 'worker', (d) => !!d.workersDev && !!d.previewUrls, 'worker.inspect with the view exposure');
+    return { target, evidence, observedAt, workersDev: workersDev!.live, previewUrls: previewUrls!.live };
+  }
+  function bucketFacts(scope: AssignedScope, r: Result): BucketFacts {
+    const d = finished<{ target?: string } & Partial<Pick<BucketFacts, 'developmentUrl' | 'domainsKnown' | 'domains'>>>(scope, r, 'r2', (x) => !!x.developmentUrl && !!x.domains, 'state.inspect with the view publicAccess');
+    return { target: d.target, evidence: d.evidence, observedAt: d.observedAt, developmentUrl: d.developmentUrl!, domainsKnown: d.domainsKnown === true, domains: d.domains!.map(({ enabled, zoneState }) => ({ enabled, zoneState })) };
+  }
   function identityFacts(scope: AssignedScope, { report, observedAt }: NonNullable<CaptureInput['identity']>): IdentityFacts {
     if (report.view !== 'permissions' || !report.aliases.some((a) => a.kind === 'project' && a.alias === scope.project)) throw new Refusal('INVALID', 'only the permissions of this project can be captured');
     const fact = (g: { readonly slot: string; readonly permissionGroup: string; readonly scopeAlias: string }): GrantFact => {
@@ -85,12 +101,13 @@ export function createPosture({ session, controls, baselines, exceptions = () =>
       session.node(session.graph(scope), d.target);
       return { ...structuredClone(d), observedAt: past(d.observedAt), evidence: session.refOf(`reading ${digestJson(d as unknown as Json)}`) };
     });
+    const exposure = (input.exposure ?? []).map((r) => exposureFacts(scope, r)), buckets = (input.buckets ?? []).map((r) => bucketFacts(scope, r));
     const once = (keys: readonly string[]): boolean => new Set(keys).size === keys.length;
     // Two readings of one thing could disagree, and then nobody could say which one counts.
-    if (![snapshots.map((s) => `${s.view} ${s.target}`), workers.map((w) => w.target), dependencies.map((d) => d.target)].every(once)) throw new Refusal('INVALID', 'one posture holds one reading of each thing');
-    const times = [...snapshots, ...workers, ...(identity ? [identity] : []), ...dependencies].map((x) => x.observedAt).sort();
+    if (![snapshots.map((s) => `${s.view} ${s.target}`), workers.map((w) => w.target), dependencies.map((d) => d.target), exposure.map((e) => e.target), buckets.map((x) => x.target)].every(once)) throw new Refusal('INVALID', 'one posture holds one reading of each thing');
+    const times = [...snapshots, ...workers, ...(identity ? [identity] : []), ...dependencies, ...exposure, ...buckets].map((x) => x.observedAt).sort();
     if (!times.length) throw new Refusal('INVALID', 'a posture needs at least one reading');
-    const body = { project: scope.project, projectRef: session.projectRef(), environment: scope.environment, observedAt: times[0]!, controls: snapshots, workers, identity, dependencies };
+    const body = { project: scope.project, projectRef: session.projectRef(), environment: scope.environment, observedAt: times[0]!, controls: snapshots, workers, identity, dependencies, exposure, buckets };
     return postures.put(scope, { ref: session.refOf(`posture ${digestJson(body as unknown as Json)}`), ...body }).ref;
   }
 

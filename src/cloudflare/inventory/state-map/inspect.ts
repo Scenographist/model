@@ -8,7 +8,7 @@ import type { WorkerConfig } from '../worker-map/index.ts';
 import type { MigrationHistory } from './history.ts';
 import { DETAILS } from './operations.ts';
 import {
-  type Header, isFull, type ObjectClass, readClasses, readConsumers, readKeys, readMigrations, readMigrationTable, readObjects, readQueues, readSchema, STATE_READERS,
+  type Header, isFull, type ObjectClass, readBucketDomains, readClasses, readConsumers, readDevelopmentUrl, readKeys, readMigrations, readMigrationTable, readObjects, readQueues, readSchema, STATE_READERS,
 } from './readers.ts';
 import { objectId, type SchemaObject, SQL_NAME } from './shape.ts';
 
@@ -55,6 +55,25 @@ export function createStateMap({ session, worker, history, schema }: StateMapOpt
         findings: findings(facts['nameMatches'] === false && 'name-differs', facts['deliveryPaused'] === true && 'delivery-paused'),
       },
       observedAt: [resource.observedAt], warnings: [...seen.flatMap((c) => codesOf(c)), ...(resource.freshness === 'stale' ? ['stale'] : [])], failure,
+    };
+  }
+
+  /** Two independent ways to the whole bucket. What one of them says does not depend on whether the other could be read. */
+  async function publicAccess(s: Subject): Promise<Answer> {
+    if (s.on.providerId.includes('/')) return { data: {}, observedAt: [], warnings: ['jurisdiction-not-supported'], failure: { status: 'unavailable', code: 'UNAVAILABLE' } };
+    const [managed, custom] = [await readDevelopmentUrl(s), await readBucketDomains(s)];
+    const both = [managed.coverage, custom.coverage];
+    const unanswered = failureOf(custom.coverage);
+    if (unanswered && !managed.items.length) return { data: {}, observedAt: [], warnings: codesOf(...both), failure: failureOf(managed.coverage) ?? unanswered };
+    const zones = new Map([...session.graph(s.scope).nodes.values()].filter((n) => n.kind === 'zone').map((n) => [n.alias, session.refOf(n.key)]));
+    const domains = custom.items.map(({ enabled, zoneId }): JsonObject => {
+      const zone = s.scope.zones.find((z) => z.zoneId === zoneId && z.account === s.on.account);
+      return { enabled: enabled === null ? 'unknown' : enabled ? 'yes' : 'no', zoneState: zoneId === null ? 'unknown' : zone ? 'assigned' : 'not-assigned', ...(zone ? { zoneRef: zones.get(zone.alias)! } : {}) };
+    });
+    const [url] = managed.items;
+    return {
+      data: { target: session.refOf(s.key), developmentUrl: url === undefined ? 'unknown' : url.on ? 'on' : 'off', domainsKnown: custom.coverage.state === 'complete' && domains.length <= 100, domains: domains.slice(0, 100) },
+      observedAt: timesOf(...both.filter((c) => !failureOf(c))), warnings: [...codesOf(...both), ...(domains.length > 100 ? ['truncated'] : [])],
     };
   }
 
@@ -200,6 +219,7 @@ export function createStateMap({ session, worker, history, schema }: StateMapOpt
     const page = (s: Subject, load: (s: Subject) => Promise<Listed>): Promise<Answer> => session.page(call, scope, () => load(s));
     switch (call.spec.variant) {
       case 'metadata': return metadata(on(...STORES));
+      case 'publicAccess': return publicAccess(on('r2'));
       case 'consumers': return page(on('queue'), consumers);
       case 'namespace': return page(on('worker'), namespace);
       case 'schema': return page(on('d1'), compareSchema);

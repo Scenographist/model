@@ -7,7 +7,7 @@ import { type AssignedResource, type AssignedScope, createInventory, INVENTORY_F
 import { createStateMap, migrationHistory, STATE_FRAGMENT, STATE_READERS, type StateMapOptions, TEMPLATES } from '../../../../src/cloudflare/inventory/state-map/index.ts';
 import { rehearse } from '../../../../src/cloudflare/inventory/state-map/rehearse.ts';
 import { declarationOf, WORKER_FRAGMENT, workerConfig } from '../../../../src/cloudflare/inventory/worker-map/index.ts';
-import { counter, failure, hex, page, REF_KEY, REQUEST_ID, scopeOf, type Script, uuid, world } from '../graph/support/fakes.ts';
+import { counter, failure, hex, page, REF_KEY, REQUEST_ID, scopeOf, type Script, uuid, world, ZONE } from '../graph/support/fakes.ts';
 
 const CANARY = 'canary-7f3a-do-not-show';
 const AT = '2026-01-01T00:00:00Z';
@@ -67,6 +67,8 @@ const ANSWERS: Readonly<Record<string, unknown>> = {
     { id: ROOM, class: 'Room', script: 'app-preview', name: `app-preview_${CANARY}`, use_sqlite: true }, { id: hex(0x42), class: 'Extra', script: 'app-preview', use_sqlite: false }, { id: hex(0x43), class: 'Stranger', script: 'other' },
   ],
   'state.read-consumers/default': [CONSUMER],
+  'state.read-bucket-development-url/default': { bucketId: CANARY, domain: `${CANARY}.r2.dev`, enabled: false },
+  'state.read-bucket-domains/default': { domains: [] },
   'state.query-d1-schema/default': answer(TABLE),
   'state.query-d1-migration-table/default': answer([{ name: 'd1_migrations' }]),
   'state.query-d1-migrations/default': applied(...Object.keys(FILES)),
@@ -363,4 +365,37 @@ test('what cannot be asked is refused without a call: another jurisdiction, anot
 test('an expiry that makes no sense drops one key, and not the view', async () => {
   const r = await setup({ 'state.read-keys/default': [{ name: 'flag:a', expiration: 1_767_225_600_000 }, { name: 'flag:b', expiration: 1_767_225_600 }] }).ask('keyMetadata', 'cache');
   assert.deepEqual([r.status, r.warnings, data<Listing>(r).items.map((i) => i['expiresAt'])], ['partial', ['malformed-item'], ['2026-01-01T00:00:00.000Z']]);
+});
+
+interface PublicData { target: string; developmentUrl: string; domainsKnown: boolean; domains: { enabled: string; zoneState: string; zoneRef?: string }[] }
+const READ_BUCKETS = { ...SCOPE, zones: [{ alias: 'site', zoneId: ZONE, account: 'main', grants: ['Zone Read'] }], accounts: [{ ...SCOPE.accounts[0]!, grants: [...SCOPE.accounts[0]!.grants, 'Workers R2 Storage Read'] }] };
+test('publicAccess: both ways to a public bucket, without the addresses', async () => {
+  const domain = (n: number, more: object) => ({ domain: `${n}-${CANARY}`, zoneName: CANARY, minTLS: '1.0', ...more });
+  const s = setup({
+    'state.read-bucket-development-url/default': { domain: CANARY, enabled: true },
+    'state.read-bucket-domains/default': { domains: [domain(1, { enabled: true, zoneId: ZONE }), domain(2, { enabled: true, zoneId: hex(0xbad) }), domain(3, { enabled: false, zoneId: ZONE }), domain(4, {})] },
+  }, {}, READ_BUCKETS);
+  const r = await s.ask('publicAccess', 'assets');
+  assert.deepEqual([r.status, r.data], ['ok', {
+    target: s.ref('assets'), developmentUrl: 'on', domainsKnown: true,
+    domains: [{ enabled: 'yes', zoneState: 'assigned', zoneRef: s.ref('site') }, { enabled: 'yes', zoneState: 'not-assigned' }, { enabled: 'no', zoneState: 'assigned', zoneRef: s.ref('site') }, { enabled: 'unknown', zoneState: 'unknown' }],
+  }]);
+  const twice = await setup({ 'state.read-bucket-domains/default': { domains: [domain(1, { enabled: true }), domain(1, { enabled: false })] } }, {}, READ_BUCKETS).ask('publicAccess', 'assets');
+  assert.deepEqual([(twice.data as unknown as PublicData).domainsKnown, twice.warnings], [false, ['conflicting-item']], 'two answers for one domain are no answer');
+});
+
+test('publicAccess: one way that cannot be read leaves the other, and is not called closed', async () => {
+  const ask = async (more: Record<string, unknown>, scope: AssignedScope = READ_BUCKETS) => { const s = setup(more, {}, scope); return { r: await s.ask('publicAccess', 'assets'), calls: s.w.attempts.length }; };
+  const url = (await ask({ 'state.read-bucket-development-url/default': 'DENIED' })).r;
+  assert.deepEqual([url.status, url.warnings, (url.data as unknown as PublicData).developmentUrl, (url.data as unknown as PublicData).domainsKnown], ['partial', ['provider-denied'], 'unknown', true]);
+  const domains = (await ask({ 'state.read-bucket-domains/default': 'TIMEOUT' })).r;
+  assert.deepEqual([domains.status, (domains.data as unknown as PublicData).developmentUrl, (domains.data as unknown as PublicData).domainsKnown], ['partial', 'off', false]);
+  for (const bad of [{}, { enabled: 'false' }, { enabled: null }]) assert.equal(((await ask({ 'state.read-bucket-development-url/default': bad })).r.data as unknown as PublicData).developmentUrl, 'unknown');
+  const none = (await ask({ 'state.read-bucket-development-url/default': 'NOT_FOUND', 'state.read-bucket-domains/default': 'NOT_FOUND' })).r;
+  assert.deepEqual([none.data, none.status], [undefined, 'failed']);
+  // The metadata group is not named as enough anywhere, so with it alone nothing is asked.
+  const metadata = await ask({}, { ...READ_BUCKETS, accounts: [{ ...SCOPE.accounts[0]!, grants: METADATA_GRANTS }] });
+  assert.deepEqual([metadata.r.status, metadata.r.warnings, metadata.calls], ['denied', ['grant-missing'], 0]);
+  const elsewhere = await ask({}, { ...READ_BUCKETS, resources: READ_BUCKETS.resources.map((x) => (x.kind === 'r2' ? { ...x, providerId: 'eu/app-assets' } : x)) });
+  assert.deepEqual([elsewhere.r.status, elsewhere.r.warnings, elsewhere.calls], ['unavailable', ['jurisdiction-not-supported'], 0]);
 });

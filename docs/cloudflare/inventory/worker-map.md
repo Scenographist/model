@@ -21,6 +21,7 @@ await map.call('worker.inspect', { v: 1, requestId, target, view: 'settings' });
 | View | Target | Shows |
 | --- | --- | --- |
 | `settings` | Worker | Bindings with their state, cron triggers, compatibility date, findings |
+| `exposure` | Worker | Whether it is public on `workers.dev` and on addresses of single versions, next to `workers_dev` and `preview_urls` of the configuration. Shows and calls no address |
 | `versions` | Worker | Uploaded versions |
 | `deployments` | Worker | Deployments, the traffic share of every version, and which one is active |
 | `builds` | Worker | Workers Builds runs with status, outcome and commit |
@@ -72,6 +73,20 @@ occurs twice in the provider's answer counts as unreadable.
 A binding names a queue by name, while the assignment holds its id. The queue
 list of the provider joins the two.
 
+## Public addresses
+
+The view `exposure` compares two switches of the provider with the file:
+
+| `state` | Meaning |
+| --- | --- |
+| `matched`, `drifted` | The file says it, and the provider has the same or the opposite |
+| `undeclared` | The file does not decide it. `live` still says what is there |
+| `unknown` | The answer did not say it. This is never shown as off |
+
+If the file has a route, Wrangler switches `workers.dev` off by default, so that counts as
+declared. Without a route Wrangler's default is on. Nobody decided that, so the view says
+`not-stated`. An Access policy can protect such an address, and this view does not look for one.
+
 ## Release pair
 
 The rule is that of `shared/release.ts` in the product: both sides need an
@@ -113,6 +128,7 @@ From Cloudflare's OpenAPI description 4.0.0, read on 2026-12-24. A = `/accounts/
 | Call | Permission groups, any one | Pages of |
 | --- | --- | --- |
 | `GET A/workers/scripts/{script_name}/settings`, `/schedules` | Workers Metadata Read-Only, Workers Scripts Read | not paged |
+| `GET …/subdomain` | the same | not paged |
 | `GET …/versions`, `…/deployments` | the same | 100 |
 | `GET …/content/v2` | Workers Content Read-Only, Workers Scripts Read | not paged |
 | `GET A/builds/workers/{external_script_id}/builds` | Workers CI Read, Workers Metadata Read-Only | 100 |

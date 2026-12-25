@@ -6,7 +6,12 @@
   "title": "The zone uses an approved TLS mode",
   "impact": "Traffic can be read or changed between visitors, Cloudflare and the origin.",
   "step": "Plan the approved mode. First check that the origin has a certificate that this mode accepts.",
-  "verify": "Run controls.inspect with the view tls again, capture, assess with the same baseline, and compare."
+  "verify": "Run controls.inspect with the view tls again, capture, assess with the same baseline, and compare.",
+  "source": "controls.inspect/tls",
+  "limits": [
+   "The setting was read. No connection was tried, and the certificate of the origin was not looked at.",
+   "Rules that change the mode for some requests are not read."
+  ]
  },
  {
   "ruleRef": "ref_rule-tls-minimum-v1",
@@ -15,7 +20,12 @@
   "title": "The zone refuses TLS versions below the approved one",
   "impact": "Visitors can connect with an outdated TLS version.",
   "step": "Plan the approved lowest version. First check which clients still use an older one.",
-  "verify": "Run controls.inspect with the view tls again, capture, assess with the same baseline, and compare."
+  "verify": "Run controls.inspect with the view tls again, capture, assess with the same baseline, and compare.",
+  "source": "controls.inspect/tls",
+  "limits": [
+   "The setting was read. No connection was tried.",
+   "A setting for a single hostname can differ and is not read."
+  ]
  },
  {
   "ruleRef": "ref_rule-dns-exposure-v3",
@@ -24,7 +34,12 @@
   "title": "Every assigned record is approved, and proxied where it should be",
   "impact": "A name leads past the proxy or to a place that nobody approved, so the zone rules do not apply to it.",
   "step": "Find out who made the record. Then plan the approved state, or have the baseline reviewed.",
-  "verify": "Run controls.inspect with the view dns again, capture, assess with the same baseline, and compare."
+  "verify": "Run controls.inspect with the view dns again, capture, assess with the same baseline, and compare.",
+  "source": "controls.inspect/dns",
+  "limits": [
+   "Only assigned records are looked at.",
+   "Where a record points is hidden, so a changed address is not noticed."
+  ]
  },
  {
   "ruleRef": "ref_rule-waf-phase-v3",
@@ -33,7 +48,12 @@
   "title": "Each expected firewall phase has an active rule that is not skipped",
   "impact": "Requests that the firewall should stop can reach the application.",
   "step": "Plan the missing rule, or a change of the rule that skips it. If the phase has no ruleset, a person has to create it in the dashboard.",
-  "verify": "Run controls.inspect with the view waf again, capture, assess with the same baseline, and compare."
+  "verify": "Run controls.inspect with the view waf again, capture, assess with the same baseline, and compare.",
+  "source": "controls.inspect/waf",
+  "limits": [
+   "Firewall rules of the account are not read.",
+   "Whether a rule stops a given request was not tried."
+  ]
  },
  {
   "ruleRef": "ref_rule-access-coverage-v3",
@@ -42,7 +62,12 @@
   "title": "Each protected application exists, and no policy lets everyone in",
   "impact": "People without a login can reach a protected application.",
   "step": "Plan the approved policy. If the application is missing, a person has to create it in the dashboard.",
-  "verify": "Run controls.inspect with the view access again, capture, assess with the same baseline, and compare."
+  "verify": "Run controls.inspect with the view access again, capture, assess with the same baseline, and compare.",
+  "source": "controls.inspect/access",
+  "limits": [
+   "Policies show kinds of condition, not values. A group or login method that admits anyone passes.",
+   "Whether the origin can be reached without Access is not checked."
+  ]
  },
  {
   "ruleRef": "ref_rule-api-inventory-v2",
@@ -51,7 +76,11 @@
   "title": "API Shield lists exactly the approved operations",
   "impact": "Checks that API Shield makes for each operation miss the ones it does not list.",
   "step": "Compare the list with the API contract of the release, and correct the one that is wrong. A person does this in the dashboard.",
-  "verify": "Run controls.inspect with the view apiShield again, capture, assess with the same baseline, and compare."
+  "verify": "Run controls.inspect with the view apiShield again, capture, assess with the same baseline, and compare.",
+  "source": "controls.inspect/apiShield",
+  "limits": [
+   "It shows what API Shield lists, and not what it enforces."
+  ]
  },
  {
   "ruleRef": "ref_rule-grant-excess-v2",
@@ -60,7 +89,11 @@
   "title": "No credential has more permissions than approved",
   "impact": "Whoever holds the credential can do more than the project needs.",
   "step": "Issue a credential with the approved groups and scopes, switch to it, and revoke the old one. A person does this.",
-  "verify": "Verify the grants again, run identity.inspect with the view permissions, capture, assess with the same baseline, and compare."
+  "verify": "Verify the grants again, run identity.inspect with the view permissions, capture, assess with the same baseline, and compare.",
+  "source": "identity.inspect/permissions",
+  "limits": [
+   "It covers the grants that an operator verified. A grant that nobody recorded is not seen."
+  ]
  },
  {
   "ruleRef": "ref_rule-binding-drift-v3",
@@ -69,7 +102,12 @@
   "title": "The bindings of a Worker are the ones in its configuration",
   "impact": "The Worker reads or changes other data than the reviewed release says.",
   "step": "Deploy the reviewed configuration again, or review the change. Plan it as settings of the Worker.",
-  "verify": "Run worker.inspect with the view settings again, capture, assess with the same baseline, and compare."
+  "verify": "Run worker.inspect with the view settings again, capture, assess with the same baseline, and compare.",
+  "source": "worker.inspect/settings",
+  "limits": [
+   "Names of undeclared secrets and variables are hidden, and they are counted only.",
+   "The settings are those of the latest version. Older versions with traffic are not compared."
+  ]
  },
  {
   "ruleRef": "ref_rule-dependency-advisory-v3",
@@ -78,6 +116,40 @@
   "title": "No release holds a package version with a reviewed advisory",
   "impact": "The release holds a version with a known weakness. Whether it can be reached was not checked.",
   "step": "Update the package in the product repository, review and release it. A person does this.",
-  "verify": "Read the lockfile of the new release, capture, assess with the same baseline, and compare."
+  "verify": "Read the lockfile of the new release, capture, assess with the same baseline, and compare.",
+  "source": "lockfile",
+  "limits": [
+   "It covers reviewed advisories only.",
+   "Whether the application uses the affected code was not checked."
+  ]
+ },
+ {
+  "ruleRef": "ref_rule-worker-exposure-v1",
+  "id": "worker-exposure",
+  "version": 1,
+  "title": "A Worker is public only where that was approved",
+  "impact": "The Worker answers on an address outside the assigned zones, so their firewall and TLS rules do not apply there.",
+  "step": "Set workers_dev and preview_urls to false in the Wrangler file, review it and deploy. A change in the dashboard alone is undone by the next deployment.",
+  "verify": "Run worker.inspect with the view exposure again, capture, assess with the same baseline, and compare.",
+  "source": "worker.inspect/exposure",
+  "limits": [
+   "An Access policy can protect such an address, and it is not read here.",
+   "The address was not called."
+  ]
+ },
+ {
+  "ruleRef": "ref_rule-storage-exposure-v1",
+  "id": "storage-exposure",
+  "version": 1,
+  "title": "A bucket is public only where that was approved",
+  "impact": "Anybody who knows or guesses the name of an object can read it.",
+  "step": "Ask the owner whether the bucket is meant to be public. If not, a person switches off the address in the dashboard. If so, have the baseline reviewed.",
+  "verify": "Run state.inspect with the view publicAccess again, capture, assess with the same baseline, and compare.",
+  "source": "state.inspect/publicAccess",
+  "limits": [
+   "No object was requested, and what the bucket holds was not looked at.",
+   "A Worker can give out objects of a closed bucket. That is not checked.",
+   "Access or firewall rules on a custom domain are not read here."
+  ]
  }
 ]

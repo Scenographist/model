@@ -27,7 +27,7 @@ async function files(): Promise<Record<string, unknown>> {
     'baseline.v1.schema.json': schema('sceno.cloudflare.posture-baseline/v1', 'What a project expects of its configuration', BASELINE_SCHEMA),
     'exceptions.v1.schema.json': schema('sceno.cloudflare.posture-exceptions/v1', 'Deviations that people accepted for a limited time', EXCEPTIONS_SCHEMA),
     'finding.v1.schema.json': schema('sceno.cloudflare.finding/v1', 'One finding of posture.assess', FINDING),
-    'rules.v1.json': RULES.map(({ id, version, title, impact, step, verify }) => ({ ruleRef: ruleRefOf({ id, version }), id, version, title, impact, step, verify })),
+    'rules.v1.json': RULES.map(({ id, version, title, impact, step, verify, source, limits }) => ({ ruleRef: ruleRefOf({ id, version }), id, version, title, impact, step, verify, source, limits })),
     'examples.json': {
       baseline, exceptions, 'success: findings': before, 'success: a fix that a new reading shows': await compare(after), 'unknown: no reading after the change': await compare(hidden),
       'refusal: a posture that is not known': await s.ask('posture.assess', { snapshotRef: `ref_${'0'.repeat(40)}`, baselineRef: baseline['ref'] }), 'refusal: a baseline that the broker does not hold': await s.ask('posture.assess', { snapshotRef: dataOf(before).snapshotRef, baselineRef: `ref_${'0'.repeat(40)}` }),

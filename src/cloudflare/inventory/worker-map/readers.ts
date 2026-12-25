@@ -9,7 +9,7 @@ import {
   asArray, asOne, boolAt, type Child, type Children, childrenOf, countAt, type Coverage, heldIn, HEX32, nameAt, nodeId, type Observation, type ObservedEdge, type ObservedNode, type Reader, SKIP, stringAt,
   type Subject, targetOf, timeAt, WORKERS,
 } from '../graph/index.ts';
-import { BUILDS_READ, DEPLOYMENTS_READ, DOMAINS, PAGES_PROJECT, PAGES_PROJECTS, PAGES_READ, QUEUE_NAMES, ROUTES, SCHEDULES, SETTINGS_READ, SOURCE_READ, VERSION_BUILDS, VERSIONS_READ } from './operations.ts';
+import { BUILDS_READ, DEPLOYMENTS_READ, DOMAINS, PAGES_PROJECT, PAGES_PROJECTS, PAGES_READ, QUEUE_NAMES, ROUTES, SCHEDULES, SETTINGS_READ, SOURCE_READ, SUBDOMAIN, VERSION_BUILDS, VERSIONS_READ } from './operations.ts';
 import { BINDING } from './config.ts';
 import { type SourceSummary, summarizeSource } from './source.ts';
 
@@ -222,6 +222,16 @@ const shape = (pattern: string): { readonly extra: JsonObject; readonly hidden: 
 };
 
 export interface Route extends Child { readonly zone: string; /** It has a path that is not shown. */ readonly hidden: boolean }
+export interface Exposure { readonly workersDev: boolean | null; readonly previewUrls: boolean | null }
+/** Two switches. One that is missing from the answer is not known, and in particular not off. */
+export async function readExposure(s: Subject): Promise<{ readonly found: Exposure | null; readonly coverage: Coverage }> {
+  const { items: [found], coverage } = await s.read({
+    operation: SUBDOMAIN, place: script(s), items: asOne, single: true, identity: () => 'exposure',
+    project: (item): Exposure | null => (isPlainObject(item) ? { workersDev: boolAt(item, 'enabled') ?? null, previewUrls: boolAt(item, 'previews_enabled') ?? null } : null),
+  });
+  return { found: found ?? null, coverage };
+}
+
 export async function readRoutes(s: Subject): Promise<readonly Children<Route>[]> {
   const { scope, read, on } = s;
   const worker = { kind: 'worker', providerId: on.providerId } as const;

@@ -32,6 +32,10 @@ export const SETTINGS_READ = internalRead({
 export const SCHEDULES = internalRead({
   ...once, ...onWorker, tool: 'worker.read-schedules', description: 'Read the cron triggers of one Worker.', path: '/accounts/{account_id}/workers/scripts/{script_name}/schedules', params: script, collection: '/schedules', stableId: '/cron',
 });
+/** Whether the Worker answers under the account's workers.dev name. Such an address is outside every assigned zone. */
+export const SUBDOMAIN = internalRead({
+  ...once, ...onWorker, tool: 'worker.read-subdomain', description: 'Read whether one Worker has public workers.dev and version addresses.', path: '/accounts/{account_id}/workers/scripts/{script_name}/subdomain', params: script, one: true, stableId: '/enabled',
+});
 /** A binding names a queue, and the assignment holds its id. Only the provider can say which is which. */
 export const QUEUE_NAMES = internalRead({
   ...onWorker, tool: 'worker.read-queue-names', description: 'Match queue names with the ids of assigned queues.', path: '/accounts/{account_id}/queues', params: { account_id: 'account.id' },
@@ -97,6 +101,15 @@ export const SETTINGS = operation({
   }),
 });
 
+const SWITCH = object({ live: oneOf('on', 'off', 'unknown'), declared: oneOf('on', 'off', 'not-stated'), state: oneOf('matched', 'drifted', 'undeclared', 'unknown') });
+export const EXPOSURE = operation({
+  ...shared, ...composed([SUBDOMAIN]), ...onWorker, variant: 'exposure', description: 'Say whether one Worker is public on workers.dev and on addresses of single versions, and whether the configuration says so. Does not call them.',
+  data: object({ target: REF, workersDev: SWITCH, previewUrls: SWITCH }), projection: { collection: null, fields: [], supplied: ['target', 'workersDev', 'previewUrls'] }, paging: null, budget: localBudget,
+  examples: pair(request('worker', { view: 'exposure' }), {
+    target: request('worker')['target'] as string, workersDev: { live: 'on', declared: 'off', state: 'drifted' }, previewUrls: { live: 'off', declared: 'off', state: 'matched' },
+  }),
+});
+
 interface View { readonly view: string; readonly description: string; readonly item: Schema; readonly example: JsonObject }
 /** A list put together from internal reads. */
 const listing = ({ view, description, item, example }: View, from: readonly OperationSpec[], scope: OperationDraft['scope'] = onWorker.scope): OperationSpec => operation({
@@ -159,5 +172,5 @@ export const PAGES_PROJECTS = listOperations({
 
 export const WORKER_FRAGMENT: Fragment = {
   schema: FRAGMENT_SCHEMA, domain: 'worker', issue: 86, seed: false, extends: ['inventory.list', 'inventory.search'],
-  operations: [SETTINGS_READ, SCHEDULES, QUEUE_NAMES, BUILDS_READ, VERSION_BUILDS, DOMAINS, ROUTES, PAGES_PROJECT, VERSIONS_READ, DEPLOYMENTS_READ, PAGES_READ, SOURCE_READ, SETTINGS, VERSIONS, DEPLOYMENTS, BUILDS, ROUTING, PAGES, RELEASE, SOURCE, ...PAGES_PROJECTS.all],
+  operations: [SETTINGS_READ, SCHEDULES, SUBDOMAIN, QUEUE_NAMES, BUILDS_READ, VERSION_BUILDS, DOMAINS, ROUTES, PAGES_PROJECT, VERSIONS_READ, DEPLOYMENTS_READ, PAGES_READ, SOURCE_READ, SETTINGS, EXPOSURE, VERSIONS, DEPLOYMENTS, BUILDS, ROUTING, PAGES, RELEASE, SOURCE, ...PAGES_PROJECTS.all],
 };

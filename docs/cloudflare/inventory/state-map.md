@@ -30,6 +30,7 @@ Risk S needs a sensitive grant for the call as well.
 | --- | --- | --- | --- | --- |
 | `metadata` | D1 | R | D1 Metadata Read, D1 Read | refused |
 | `metadata` | R2 | R | Workers R2 Storage Metadata Read, Workers R2 Storage Read | refused |
+| `publicAccess` | R2 | R | Workers R2 Storage Read | refused. `metadata` still works |
 | `metadata` | KV | R | Workers KV Storage Metadata Read, Workers KV Storage Read | refused |
 | `metadata`, `consumers` | queue | R | Queues Metadata Read, Queues Read | refused |
 | `metadata` | Durable Object | R | Workers Metadata Read-Only, Workers Scripts Read | refused |
@@ -52,6 +53,21 @@ and `inventory.search`.
 | SQL of a table, index, trigger or view | Whether its digest is the expected one |
 | Tables and migrations that the product does not declare | How many there are |
 | Queues, Workers and buckets outside the scope | `not-assigned` |
+
+## Public buckets
+
+A bucket can be public in two independent ways, and `publicAccess` shows both:
+
+- `developmentUrl`: the `r2.dev` address is `on`, `off` or `unknown`.
+- `domains`: for each custom domain whether it is enabled, and whether its zone is assigned
+  here. `domainsKnown` is false if the list may be incomplete. An empty list then proves nothing.
+
+If one of the two cannot be read, the answer is `partial` and shows the other. The domains
+themselves are not shown. The API description names no permission for these two calls. The
+[page about R2 tokens](https://developers.cloudflare.com/r2/api/tokens/) says that Workers R2
+Storage Read may see the configuration of a bucket. It does not say this of the smaller
+metadata group, so that group is not accepted. Buckets of another jurisdiction are not
+supported, as for `objectHeaders`.
 
 ## D1 statements
 
@@ -106,6 +122,7 @@ From Cloudflare's OpenAPI description 4.0.0, read on 2026-12-24. A = `/accounts/
 | --- | --- |
 | `GET A/d1/database`, `A/storage/kv/namespaces`, `A/queues`, `A/workers/durable_objects/namespaces` | by number |
 | `GET A/r2/buckets`, `A/r2/buckets/{bucket_name}/objects`, `A/storage/kv/namespaces/{namespace_id}/keys` | by cursor |
+| `GET A/r2/buckets/{bucket_name}/domains/managed`, `…/domains/custom` | not paged |
 | `GET A/queues/{queue_id}/consumers` | not paged |
 | `POST A/d1/database/{database_id}/query` | not paged |
 
