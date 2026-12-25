@@ -1,0 +1,32 @@
+[
+  {
+    "operation": "release.promote/pages-rollback",
+    "digest": "a9700828576bc56c067b6ab3f7f25afc6722ddac6e9512d7123ee2719938bfc8",
+    "risk": {
+      "development": "H",
+      "preview": "H",
+      "production": "H"
+    },
+    "reviewedIn": "https://github.com/Scenographist/model/pull/140"
+  },
+  {
+    "operation": "release.promote/traffic",
+    "digest": "f38bfbaa44f745abb4e153ca32587258553d6e2b1127d74abd1c897242b9fdf2",
+    "risk": {
+      "development": "H",
+      "preview": "H",
+      "production": "H"
+    },
+    "reviewedIn": "https://github.com/Scenographist/model/pull/140"
+  },
+  {
+    "operation": "worker.rollback/default",
+    "digest": "a850e26d1c08124e24cf671d171d591653a124d3e5523febd8a6b5434f7ede71",
+    "risk": {
+      "development": "H",
+      "preview": "H",
+      "production": "H"
+    },
+    "reviewedIn": "https://github.com/Scenographist/model/pull/140"
+  }
+]
