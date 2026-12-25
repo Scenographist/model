@@ -1,7 +1,5 @@
-// identity.inspect in the operation catalogue (#73). Its output is the contract
+// identity.inspect in the operation catalogue (#75). Its output is the contract
 // in contracts/cloudflare/identity/profile/identity-inspect.v1.schema.json.
-// The catalogue finds files called fragment.ts by itself, and its generated files
-// belong to #73. This one takes that name once #73 has settled who regenerates them.
 import type { JsonObject, Schema } from '../../../core/json-schema.ts';
 import { type Fragment, FRAGMENT_SCHEMA, operation, pair, request } from '../../architecture/catalog/index.ts';
 import { SCHEMAS } from './contract.ts';
