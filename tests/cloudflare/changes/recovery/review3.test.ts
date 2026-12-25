@@ -1,7 +1,7 @@
 // One case for each finding of the third independent review.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { look, openCase, releasePromote, workerRollback, type RecoveryCase } from '../../../../src/cloudflare/changes/recovery/index.ts';
+import { clear, look, openCase, releasePromote, workerRollback, type RecoveryCase } from '../../../../src/cloudflare/changes/recovery/index.ts';
 import { commitOf, LIMITS, RecoveryWorld, TARGETS } from '../../../../src/cloudflare/changes/recovery/testing.ts';
 import { again, baseline, codes, MINUTE, percentages, promote, release, rollback, run } from './helpers.ts';
 
@@ -53,13 +53,15 @@ test('2. a call that died after it reserved the service does not block the rollb
     next = await again(w, next);
     assert.equal(next.done, 1);
   }
-  // One that is still at work is left alone.
+  // One that is still at work is left alone, until its plan has expired.
   const { w, c } = await open();
-  const [a, b] = [await w.approved(c), await w.approved(c)];
+  const a = await w.approved(c);
   await w.cases.save({ ...c, revision: c.revision + 1, running: a.planRef });
-  await w.ctx.ledger.reserve({ projectRef: w.ctx.projectRef, environment: 'production', actorRef: w.ctx.actorRef, operation: a.plan.operation?.id ?? '', idempotencyDigest: 'a'.repeat(64), planRef: a.planRef, planDigest: a.plan.digest, targetRef: a.plan.target.ref, grantRef: a.grantRef });
-  if (b.planRef !== a.planRef) assert.equal((await releasePromote(w.input(c, b), w.ctx)).status, 'denied');
-  assert.equal((await w.ctx.ledger.find(a.planRef))?.state, 'reserved');
+  const r = await w.ctx.ledger.reserve({ projectRef: w.ctx.projectRef, environment: 'production', actorRef: w.ctx.actorRef, operation: a.plan.operation?.id ?? '', idempotencyDigest: 'a'.repeat(64), planRef: a.planRef, planDigest: a.plan.digest, targetRef: a.plan.target.ref, grantRef: a.grantRef });
+  assert.ok(r.status === 'reserved');
+  assert.equal(await clear(r.entry, TARGETS.worker, w.ctx), false);
+  w.clock.advance(Date.parse(a.plan.expiry) - w.clock.now());
+  assert.equal(await clear(r.entry, TARGETS.worker, w.ctx), true);
 });
 
 test('2b. a reservation on the other side does not block it either', async () => {
@@ -100,6 +102,14 @@ test('3. a version that serves but can get no more traffic is no way back', asyn
   if (keep) w.lab.versions = [keep, ...w.lab.versions.filter((v) => v !== keep)];
   assert.equal((await releasePromote(w.input(c, a), w.ctx)).status, 'failed');
   assert.deepEqual([w.lab.writes.length, (await look(c.ref, w.ctx)).tries.at(-1)?.code], [0, 'VERSION_GONE']);
+});
+
+test('3b. a secret that changed counts for a version that has left the list', async () => {
+  const w = new RecoveryWorld();
+  for (let i = 0; i < 99; i++) w.upload({ n: 7 });
+  assert.deepEqual((await w.ctx.adapter.traffic(TARGETS.worker)).versions.map((v) => [v.reachable, v.facts.secretSince]), [[true, false]]);
+  w.upload({ n: 7 }, { by: 'secret' });
+  assert.deepEqual((await w.ctx.adapter.traffic(TARGETS.worker)).versions.map((v) => [v.reachable, v.facts.secretSince]), [[false, true]]);
 });
 
 test('4. a fix goes on from the share that its version already has', async () => {
@@ -160,6 +170,20 @@ test('8. other traffic is found by the list, whatever the clocks say', async () 
   for (let i = 0; i < 10; i++) y.w.lab.setTraffic(y.w.lab.traffic);
   assert.equal((await look(y.c.ref, y.w.ctx)).code, 'UNEXPECTED_STATE');
   assert.equal((await again(y.w, y.c, 6)).code, 'OTHER_RELEASE');
+});
+
+test('8b. what came and went before the first change does not end a release, and what comes during the last look does', async () => {
+  const { w, c, other } = await open();
+  visit(w, other);
+  assert.equal((await run(w, c)).status, 'pending');
+  assert.deepEqual([(await again(w, c)).code, (await look(c.ref, w.ctx)).done], ['SOAKING', 1]);
+  const v = new RecoveryWorld();
+  const o = v.upload({ n: 7 }).version;
+  const d = await openCase({ purpose: 'verify', workerTarget: TARGETS.worker }, v.ctx);
+  v.onProbe = (p) => { visit(v, o, 0); return p; };
+  assert.equal((await again(v, d, 6)).code, 'UNEXPECTED_STATE');
+  v.onProbe = (p) => p;
+  assert.equal((await again(v, d, 1)).code, 'OTHER_RELEASE');
 });
 
 test('9. a plan from before a share was judged is not used after it', async () => {
