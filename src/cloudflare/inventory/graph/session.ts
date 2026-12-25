@@ -68,6 +68,11 @@ export function failureOf({ state, reasons }: Coverage): Answer['failure'] {
   return state === 'unavailable' ? { status: 'failed', code: 'PROVIDER' } : { status: 'denied', code: 'DENIED' };
 }
 
+/** Warnings about something that can pass by itself. After all others, the same question gets the same answer. */
+const PASSING: ReadonlySet<string> = new Set(['throttled', 'timeout', 'provider-unavailable', 'budget-spent', 'query-budget-spent', 'cancelled', 'partial-answer', 'changed-during-read']);
+const mayPass = (code: ErrorCode, warnings: readonly string[]): boolean =>
+  code === 'THROTTLED' || code === 'TIMEOUT' || ((code === 'UNAVAILABLE' || code === 'PARTIAL') && warnings.some((w) => PASSING.has(w)));
+
 /** A list that was read in full, or as far as its limits allow. */
 export interface Listed {
   readonly items: readonly JsonObject[];
@@ -247,7 +252,7 @@ export class GraphSession {
     const base = { v: 1, requestId: call.input.requestId } as const;
     const failed = (status: Status, code: ErrorCode, warnings: readonly string[] = []): Result => checkResult(call, {
       ...base, status, evidenceRefs: [], observedAt: isoTime(clock), warnings, auditId: audit(call.operation, code, inputDigest),
-      error: { code, retryable: ['THROTTLED', 'TIMEOUT', 'UNAVAILABLE'].includes(code) },
+      error: { code, retryable: mayPass(code, warnings) },
     });
     const scope = currentScope(this.options);
     const handler = Object.hasOwn(handlers, call.spec.tool) ? handlers[call.spec.tool] : undefined;
@@ -262,14 +267,19 @@ export class GraphSession {
       const codes = [...new Set(warnings)].sort(byText).slice(0, LIMITS.warnings);
       if (failure) return failed(failure.status, failure.code, codes);
       const status = codes.length ? 'partial' : 'ok';
-      return checkResult(call, {
+      const result = {
         ...base, status, data, evidenceRefs: [this.refOf(`evidence ${this.graph(scope).digest}`)],
         // The oldest thing shown, so that the answer never looks newer than it is.
-        observedAt: [...observedAt].sort(byText)[0] ?? isoTime(clock), warnings: codes, auditId: audit(call.operation, status, inputDigest),
-        ...(next === undefined ? {} : { next }), ...(status === 'partial' ? { error: { code: 'PARTIAL', retryable: true } } : {}),
-      });
+        observedAt: [...observedAt].sort(byText)[0] ?? isoTime(clock), warnings: codes, auditId: this.refOf('not recorded yet'),
+        ...(next === undefined ? {} : { next }), ...(status === 'partial' ? { error: { code: 'PARTIAL', retryable: mayPass('PARTIAL', codes) } } : {}),
+      } as const;
+      // First the check, so that the record never says "ok" about an answer that was refused.
+      checkResult(call, result);
+      return checkResult(call, { ...result, auditId: audit(call.operation, status, inputDigest) });
     } catch (error) {
       if (error instanceof Refusal && (error.code === 'DENIED' || error.code === 'STALE')) return failed('denied', error.code);
+      // A fault is recorded as well, but for the one that means that nothing can be.
+      if (!(error instanceof Refusal && error.code === 'AUDIT_UNAVAILABLE')) audit(call.operation, error instanceof Refusal ? error.code : 'FAULT', inputDigest);
       throw error;
     }
   }
