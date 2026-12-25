@@ -5,6 +5,10 @@ import { test } from 'node:test';
 const doc = readFileSync('docs/cloudflare/changes/operations.md', 'utf8');
 
 test('each command and file in the runbooks exists, and none of them can change anything outside', () => {
+  // A command in a block of another kind would not be checked below.
+  for (const [, kind] of doc.matchAll(/^[ \t]*(?:```|~~~)[ \t]*(\S+)/gm)) assert.equal(kind, 'bash');
+  assert.equal([...doc.matchAll(/^[ \t]*(?:```|~~~)/gm)].length, 2 * [...doc.matchAll(/```bash\n[\s\S]*?```/g)].length, 'every block says that it is a command');
+  assert.ok(!/\b(npx|wrangler [a-z]|curl|gh api)\b/.test(doc), 'and no line of text gives one');
   const commands = [...doc.matchAll(/```bash\n([\s\S]*?)```/g)].map((m) => m[1]!.trim());
   assert.ok(commands.length >= 9);
   for (const c of commands) assert.match(c, /^(npm ci|npm run --silent cli -- doctor --offline --fixture|node bin\/run\.mjs src\/\S+\.ts|node bin\/run-tests\.mjs( tests\/\S+\.test\.ts)+)$/);

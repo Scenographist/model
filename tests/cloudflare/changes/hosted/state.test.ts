@@ -111,6 +111,14 @@ test('an approval that comes after the first look is not used for a caller that 
   assert.deepEqual([r.status, r.code, w.lab.writes], ['failed', 'GRANT_MISMATCH', 0]);
 });
 
+test('an approval ends with the process, and has to be given again', async () => {
+  const { w, h, refs, over, plan, queue } = await open(), s = h.session(), p = await plan(h, s, 'configure', refs.jobs, queue(30)), old = await h.approve(s, p);
+  const next = await h.restart(), t = next.session(), ctx = over(next, t);
+  const r = await applyState(p, old, { requestId: REQUEST }, ctx);
+  assert.deepEqual([r.status, r.code, w.lab.writes], ['denied', 'APPROVAL_REQUIRED', 0]);
+  assert.equal((await applyState(p, await next.approve(t, p), { requestId: requestId(2) }, ctx)).code, 'APPLIED');
+});
+
 test('one approval opens one write, also for an adapter that sends a second one', async () => {
   const sent: string[] = [], t = new LeasedTransport({ send: async (q) => { sent.push(q.method); return { status: 200, body: {} } as never; } });
   const lend: Lend = (_group, work) => work('x'), q = { method: 'PUT', path: '/accounts/a/queues/q' } as never, context = { credential: { ref: 'c', secret: '' } } as never;
