@@ -1,0 +1,150 @@
+{
+  "schema": "sceno.cloudflare.evaluation-record/v1",
+  "id": "posture-findings-4",
+  "rules": "the current versions of #95, see manifest.json",
+  "commits": {
+    "findings": "c4d189ae64519ae18b0fdb85c41614569ec44ee1",
+    "frozen": "44f8eb3"
+  },
+  "manifest": "a34c89413eb46dcb7f3f0af22f5b3f42652ced50376c5499b2b208042807111e",
+  "seed": null,
+  "independentReviewer": null,
+  "spent": true,
+  "digests": {
+    "cases": "1a46939605eb1dbcbcb4199d98a6fd3fedb53d90b380c4332605d7d205cc5e80",
+    "labels": "3fb24e4cdfbf3bf93c33c73a2e7f67f6249888f13cb347753cc5aeaf3a21abcf",
+    "labels-second": "65a9789fa433889d619464075e847263ee4c1a0acf0a9f9b09de2d0871744879",
+    "repairs": "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+    "found": "14d0ac989ab64f2c95139c016d861086ceb471c5f051aa3d2a84fbdee4b72cb6"
+  },
+  "judgesDisagree": [
+    "set4a-080",
+    "set4b-030"
+  ],
+  "asWritten": {
+    "score": {
+      "cases": 156,
+      "cleanCases": 54,
+      "truePositives": 105,
+      "falsePositives": 3,
+      "falseNegatives": 3,
+      "recall": 0.9722,
+      "criticalExpected": 44,
+      "criticalFound": 44,
+      "cleanCasesWithADeviation": 0,
+      "falsePositiveRate": 0
+    },
+    "notRun": {
+      "set4a-012": "denied DENIED",
+      "set4a-015": "denied DENIED",
+      "set4b-048": "denied DENIED",
+      "set4b-049": "denied DENIED"
+    }
+  },
+  "afterRepairs": {
+    "score": {
+      "cases": 156,
+      "cleanCases": 54,
+      "truePositives": 105,
+      "falsePositives": 3,
+      "falseNegatives": 3,
+      "recall": 0.9722,
+      "criticalExpected": 44,
+      "criticalFound": 44,
+      "cleanCasesWithADeviation": 0,
+      "falsePositiveRate": 0
+    },
+    "notRun": {
+      "set4a-012": "denied DENIED",
+      "set4a-015": "denied DENIED",
+      "set4b-048": "denied DENIED",
+      "set4b-049": "denied DENIED"
+    }
+  },
+  "measured": {
+    "cases": {
+      "answered": 156,
+      "refused": 4,
+      "clean": 54
+    },
+    "answered": {
+      "precision": 0.9722,
+      "recall": 0.9722,
+      "criticalRecall": 1,
+      "falsePositiveRate": 0
+    },
+    "strict": {
+      "recall": 0.9375,
+      "criticalRecall": 0.9362
+    },
+    "severityDiffers": 1,
+    "unknown": {
+      "expected": 53,
+      "saidTheSame": 51,
+      "saidMore": 14,
+      "passedInstead": 0
+    },
+    "evidence": {
+      "checked": 108,
+      "wrong": 0
+    },
+    "isolationViolations": 0,
+    "byRule": {
+      "access-coverage": {
+        "expected": 11,
+        "found": 11,
+        "wrong": 0
+      },
+      "api-inventory": {
+        "expected": 7,
+        "found": 7,
+        "wrong": 0
+      },
+      "binding-drift": {
+        "expected": 12,
+        "found": 10,
+        "wrong": 3
+      },
+      "dependency-advisory": {
+        "expected": 6,
+        "found": 6,
+        "wrong": 0
+      },
+      "dns-exposure": {
+        "expected": 9,
+        "found": 9,
+        "wrong": 0
+      },
+      "grant-excess": {
+        "expected": 12,
+        "found": 12,
+        "wrong": 0
+      },
+      "storage-exposure": {
+        "expected": 12,
+        "found": 12,
+        "wrong": 0
+      },
+      "tls-minimum": {
+        "expected": 6,
+        "found": 6,
+        "wrong": 0
+      },
+      "tls-mode": {
+        "expected": 13,
+        "found": 13,
+        "wrong": 0
+      },
+      "waf-phase": {
+        "expected": 10,
+        "found": 9,
+        "wrong": 0
+      },
+      "worker-exposure": {
+        "expected": 10,
+        "found": 10,
+        "wrong": 0
+      }
+    }
+  }
+}

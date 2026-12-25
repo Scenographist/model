@@ -92,6 +92,38 @@ One model agent wrote 130 new cases with labels. A second one labelled the same 
 - In 6 more cases the tool lists missing evidence that the judges do not. Most of it depends on something else that is wrong or was not read.
 - The set is spent. Afterwards #95 changed `dns-exposure` because of `set3-015` (6426fcb). The score then stays 98.75% and that case is high too, but this run is no longer blind. The changed rule has no blind score.
 
+### `posture-findings-4`: the 11 current rules of #95 at c4d189a
+
+**A regression set that model agents wrote, not independent holdout evidence.** Two agents wrote 80 cases each, with labels. Two others labelled
+them again without the first labels. All saw only the rule text, the example project and 12 cases without labels. Cases and labels were
+committed (44f8eb3) before the first run. `manifest.json` has the conditions, and `instructions.md` has what the agents read.
+
+| Counted | Precision | Recall | Critical found | Clean cases flagged |
+|---|---|---|---|---|
+| The 156 cases with an answer | 97.2% (105 of 108) | 97.2% (105 of 108) | 44 of 44 | 0 of 54 |
+| All 160, a refusal counts as missed | | **93.75%** (105 of 112), needs 95% | **44 of 47**, needs all | |
+
+**This does not meet the gate of CF-P3.** The strict row misses two targets, and no person judged anything.
+
+| Also measured | Result |
+|---|---|
+| Missing evidence expected in 53 places | Said the same in 51, and in other words in 2. A rule never passed or stayed silent instead |
+| Missing evidence that the labels do not have | 14 places |
+| Evidence: without the reading that a deviation names as its source, that deviation has to go and all others have to stay | 108 of 108 |
+| Names or identities of somebody else in an answer | 0 |
+| Severity differs from the label | 1 |
+
+- **Four cases have no answer** (`set4a-012`, `set4a-015`, `set4b-048`, `set4b-049`). An exception is longer than 90 days, or one person asked for it and
+  approved it. The tool then refuses the whole request, and does not report the finding without the exception. Nothing passes, but nobody
+  sees the deviation either. All four judgements expect it. Whether to change this is open.
+- **`set4a-039` is a miss.** A rule skips the managed ruleset that the next rule runs. The labels say that nothing protects. The tool says that it does not know.
+- **`set4a-077` and `set4b-014` are two misses and three wrong findings.** They have undeclared secrets by name, and the labels count them by type. The reader of
+  #86 never gives such a name, so this cannot happen behind it. The rule text does not say so.
+- The judges disagree on 2 of 160 cases, both about how to name an incomplete package list. They are the same kind of model and may make the same mistakes.
+- In the first run 9 more cases stopped, because the runner did not know the source `lockfile` (7) and the test project could not leave out a tool without any
+  answer (2). Only the runner and the test project were repaired. No rule, case or label was changed.
+- The set is spent. `evaluation.test.ts` runs it again as long as the rules have these versions.
+
 ## Where #62 leaves room
 
 | Question | Choice |
