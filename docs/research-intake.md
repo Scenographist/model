@@ -64,12 +64,12 @@ They overlap, so adding them is meaningless. The product's `docs/intelligence/re
 
 ## One line for each record
 
-`src/research/inventory.ts` turns a report into an inventory: source, wave, content hash, version, canonical ID, duplicates, corrections, conflicts, evidence, rights, verification and relevance to issues. It's private, like the report. `inventorySummary` gives counts only.
+`src/research/inventory.ts` turns a report into an inventory: source, wave, content hash, version, canonical ID, duplicates, corrections, conflicts, evidence, rights, verification and relevance to issues. It's private, like the report. `inventorySummary` gives counts only, and names a catalogue only if it was cleared for that.
 
 - Verification always says `unverified`: reading a record proves nothing about it.
 - Relevance is a person's judgement, passed in. Until somebody has looked it is `null`, not empty.
 
-`readiness` compares a run with what #4 asks for. It lists each missing input and each reported figure, without a total. Generated data never counts. **Today every input is missing, and none of the four figures has been checked.** To be recognised, register and log tabs are named `resources`, `evidence`, `evaluations` and `corrections` in the manifest, and the catalogues `wave-07`, `register-resources`, `register-evidence` and `register-specifications`.
+`readiness` compares a run with what #4 asks for. It lists each missing input and each reported figure, without a total. Generated data, unreadable rows and empty tabs never count. One table of the bundle is enough to find the bundle; only the figure of 162 shows that all of it is there. **Today every input is missing, and none of the four figures has been checked.** To be recognised, register and log tabs are named `resources`, `evidence`, `evaluations` and `corrections` in the manifest, and the catalogues `wave-07`, `register-resources`, `register-evidence` and `register-specifications`.
 
 ## What is still needed for the real run
 
