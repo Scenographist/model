@@ -32,7 +32,21 @@ export function noteAbove(lines: readonly string[], startLine: number, path: str
   } else for (; i >= stop && marker.test(lines[i] as string); i--) out.push(lines[i] as string);
   return out.reverse().join("\n").slice(0, MAX_COMMENT);
 }
-const headerOf = (lines: readonly string[]): string => lines.slice(0, HEADER_LINES).filter((l) => /^\s*(?:\/\/|\/?\*|--)/.test(l)).join("\n").slice(0, MAX_COMMENT);
+/** The comments that open a file, up to its first line with code, also when a comment stands on that line. */
+export function headerOf(lines: readonly string[], path: string): string {
+  const out: string[] = [], marker = markerOf(path);
+  let open = false;
+  for (const line of lines.slice(0, HEADER_LINES)) {
+    if (!open && (!line.trim() || line.startsWith("#!"))) continue;
+    if (!open && marker.test(line)) { out.push(line); continue; }
+    if (!open && (marker === HASH || !/^\s*\/\*/.test(line))) break;
+    const end = line.indexOf("*/", open ? 0 : line.indexOf("/*") + 2);
+    if (end >= 0 && line.slice(end + 2).trim()) break;
+    out.push(line);
+    open = end < 0;
+  }
+  return out.join("\n").slice(0, MAX_COMMENT);
+}
 
 /** One record per declaration, in index order. `omitted` names what was left out and why. */
 export function retrievalSymbols(index: SymbolIndex, include: (path: string) => boolean = () => true): { records: RetrievalSymbol[]; omitted: { key: string; reason: string }[] } {
@@ -41,7 +55,7 @@ export function retrievalSymbols(index: SymbolIndex, include: (path: string) => 
   for (const s of index.symbols()) {
     if (!include(s.path)) continue;
     let file = files.get(s.path);
-    if (!file) { const lines = index.linesOf(s.path); files.set(s.path, file = { lines, header: headerOf(lines) }); }
+    if (!file) { const lines = index.linesOf(s.path); files.set(s.path, file = { lines, header: headerOf(lines, s.path) }); }
     for (const d of s.declarations) {
       const text = index.resolveSpan(d.span);
       if (!text.trim() || text.length > MAX_RECORD_TEXT) { omitted.push({ key: s.key, reason: text.trim() ? `longer than ${MAX_RECORD_TEXT} characters` : "empty" }); continue; }

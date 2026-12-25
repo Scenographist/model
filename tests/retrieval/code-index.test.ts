@@ -101,3 +101,25 @@ test("without the context a chunk is what it always was", () => {
   assert.deepEqual(plain, bare);
   assert.ok(plain.every((c, i) => c.context === undefined && c.id !== CHUNKS[i]?.id));
 });
+
+test("what a good answer calls comes along, and one file does not fill the page", () => {
+  // Two helpers fit the question equally well. The one that the best answer calls comes first, whichever it is.
+  for (const called of ["grumble", "mumble"]) {
+    const helpers = ["grumble", "mumble"].map((n) => record(`worker/${n}.ts`, n, `export function ${n}() { return "poster"; }`));
+    const caller = record("worker/a.ts", "publishPoster", `export function publishPoster() {\n  return ${called}();\n}`);
+    assert.deepEqual(names(build([caller, ...helpers]), "Where is the poster published?").slice(0, 2), ["publishPoster", called]);
+  }
+  const same = ["One", "Two", "Three"].map((n) => record("worker/poster.ts", `poster${n}`, `export function poster${n}() { return ${n}; }`));
+  const elsewhere = record("worker/poster-wall.ts", "posterWall", "export function posterWall(size: number, colour: string) { return size + colour + 1; }");
+  const places = engine(build([...same, elsewhere])).query({ ...scope, text: "poster" }).hits.map((h) => h.locator.source);
+  assert.equal(places[1], "worker/poster-wall.ts", "the second of a file counts for less");
+});
+
+test("whoever holds the chunks cannot change what the engine searches or returns", () => {
+  const mine = structuredClone(CHUNKS) as unknown as { text: string; project: string }[], e = engine(mine as unknown as Chunk[]), ask = () => e.query({ ...scope, text: "Is an expired session deleted?" }).hits.map((h) => h.text), before = ask();
+  for (const c of mine) c.text = "forged";
+  assert.ok(before.length > 0);
+  assert.deepEqual(ask(), before);
+  const [hit] = e.query({ ...scope, text: "Is an expired session deleted?" }).hits;
+  assert.throws(() => { (hit?.locator as { source: string }).source = "forged"; });
+});

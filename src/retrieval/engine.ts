@@ -5,6 +5,7 @@
 // Nothing reaches an index, a statistic or a cache before it is authorised for
 // this principal, project and purpose. The answer to "nothing found" and "found
 // but not allowed" is the same object, so a denial cannot be told from an absence.
+import { deepFreeze } from "../policy/digest.ts";
 import { byText, digestOf } from "../research/canonical.ts";
 import { admitted, allowed, requireThat, type AdmissionPort, type PolicyPort, type Purpose } from "../research/ports.ts";
 import { CodeIndex } from "./code-index.ts";
@@ -86,14 +87,19 @@ export class RetrievalEngine {
   #epoch = -1;
   #scopes = new Map<string, Scope>();
   #answers = new Map<string, { ids: readonly string[] }>();
+  /** Copies that nobody can change, so a digest taken once stays true. */
+  #chunks: readonly Chunk[];
   #byId: Map<string, Chunk>;
+  #subjects: ReadonlyMap<string, string>;
 
   constructor(options: EngineOptions) {
     this.#o = { arms: ["exact", "lexical"], minimumCoverage: 0.5, minimumSupport: 0.13, minimumSimilarity: 0.5, cacheSize: 256, ...options };
     // An unadmitted model may not even be started; the built-in fakes have no artifact.
     requireThat(!this.#o.arms.includes("vector") || this.#o.embedder, "no-embedder");
-    this.#byId = new Map(options.chunks.map((c) => [c.id, c]));
-    requireThat(this.#byId.size === options.chunks.length && options.chunks.every(intact), "corpus-altered");
+    this.#chunks = options.chunks.map((c) => deepFreeze(structuredClone(c)));
+    this.#byId = new Map(this.#chunks.map((c) => [c.id, c]));
+    requireThat(this.#byId.size === this.#chunks.length && this.#chunks.every(intact), "corpus-altered");
+    this.#subjects = new Map(this.#chunks.map((c) => [c.id, subjectOf(c)]));
     this.#corpus = digestOf([...this.#byId.keys()].sort(byText));
   }
 
@@ -101,10 +107,10 @@ export class RetrievalEngine {
     return digest === null || admitted(this.#o.admission, { subjectDigest: digest, project: query.project, purpose: query.purpose, now: this.#o.now() }, epoch);
   }
   #mayUse(chunk: Chunk, query: Query, epoch: number): boolean {
-    const now = this.#o.now();
-    return chunk.project === query.project && (chunk.commit === null || chunk.commit === query.commit) && intact(chunk) &&
-      allowed(this.#o.policy, { principal: query.principal, project: query.project, classification: chunk.classification, purpose: query.purpose, operation: "retrieve", origin: chunk.kind, subject: subjectOf(chunk), now }) &&
-      admitted(this.#o.admission, { subjectDigest: subjectOf(chunk), project: query.project, purpose: query.purpose, now }, epoch);
+    const now = this.#o.now(), subject = this.#subjects.get(chunk.id) as string;
+    return chunk.project === query.project && (chunk.commit === null || chunk.commit === query.commit) &&
+      allowed(this.#o.policy, { principal: query.principal, project: query.project, classification: chunk.classification, purpose: query.purpose, operation: "retrieve", origin: chunk.kind, subject, now }) &&
+      admitted(this.#o.admission, { subjectDigest: subject, project: query.project, purpose: query.purpose, now }, epoch);
   }
 
   /** Everything a cached value depends on. The principal and the set of allowed chunks are part of it. */
@@ -167,10 +173,10 @@ export class RetrievalEngine {
     const { embedder, reranker, arms } = this.#o;
     if ((arms.includes("vector") && !this.#artifactAllowed((embedder as Embedder).artifactDigest, query, epoch)) ||
         (reranker && !this.#artifactAllowed(reranker.artifactDigest, query, epoch))) return NOTHING;
-    const usable = this.#o.chunks.filter((c) => wanted(c, query.filter) && this.#mayUse(c, query, epoch));
+    const usable = this.#chunks.filter((c) => wanted(c, query.filter) && this.#mayUse(c, query, epoch));
     if (!usable.length) return NOTHING;
     // A filter narrows the search. It never hides that somebody disagrees with a result.
-    const versions = this.#o.chunks.filter((c) => c.conflictGroup !== null && this.#mayUse(c, query, epoch));
+    const versions = this.#chunks.filter((c) => c.conflictGroup !== null && this.#mayUse(c, query, epoch));
     const scopeKey = this.cacheKey(query, epoch, usable.map((c) => c.id)), key = digestOf([scopeKey, query.text, versions.map((c) => c.id).sort(byText)]);
     let ids = this.#answers.get(key)?.ids;
     if (!ids) {
