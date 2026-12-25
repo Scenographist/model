@@ -16,12 +16,14 @@ import { type AuditedPolicy, type AuditedPolicyOptions, type AuditRecord, type E
 import { OBSERVE_MS } from '../../identity/policy/index.ts';
 import type { SignedDocument, TrustedSession } from '../../identity/profile/index.ts';
 import type { OpenRecord } from '../../mcp/jobs/contract.ts';
-import { landingMs, patientPolicy } from '../../mcp/jobs/host.ts';
+import { inTurn, landingMs, patientPolicy } from '../../mcp/jobs/host.ts';
 import type { JobJournal } from '../../mcp/jobs/journal.ts';
 import type { JobManager } from '../../mcp/jobs/manager.ts';
 
 /** How old a look may be when a person relies on it. */
 export const LOOK_VALID_MS = 15 * 60_000;
+/** After this a look that has not ended is given up. */
+export const LOOK_LIMIT_MS = 2 * OBSERVE_MS;
 /** What a look saw, compared with the plan. `same` is a plan whose change is not visible. */
 export const SEEN = ['before', 'after', 'other', 'same', 'unreadable'] as const;
 export type Seen = (typeof SEEN)[number];
@@ -50,6 +52,8 @@ export interface OpenCase {
   readonly unknownSince: string;
   /** A resolution has to name it. It shows that the person speaks about this loss. */
   readonly unknownDigest: string;
+  /** The provider said that it took the change. Then no look at the old state settles it, however late. */
+  readonly accepted: boolean;
   /** Until then the change may still land, whatever a look shows. Null when nobody knows how long that is. */
   readonly mayLandUntil: string | null;
   readonly looks: number;
@@ -125,8 +129,6 @@ export class ReconciliationDesk {
   readonly #wait: (e: Entry) => number;
   /** How old the loss was when a look of this desk began, by its record. In the time of the ledger, which no clock setting changes. */
   readonly #began = new Map<string, number>();
-  /** Looks and statements about one case go one after the other, so that none of them misses what the other saw. */
-  readonly #turns = new Map<string, Promise<unknown>>();
   constructor({ audit, read, jobs }: DeskOptions) {
     this.#wait = landingMs(audit);
     const audited = patientPolicy(audit), { ledger, authority, operators, clock } = audit;
@@ -144,11 +146,11 @@ export class ReconciliationDesk {
 
   /** Reads the target once more. Returns the receipt if that settles it, otherwise the case as it is now. */
   look(session: TrustedSession, auditId: string): Promise<ReconciliationReceipt | OpenCase> {
-    return this.#turn(auditId, async () => {
+    return inTurn(this.#o.ledger, auditId, async () => {
       const { ledger } = this.#o;
       if (ledger.entry(auditId)?.status !== 'unknown') return this.#settledOr(auditId);
       const age = ledger.sinceLoss(auditId), before = this.#looks(auditId).length;
-      await this.#o.read(session, auditId);
+      await this.#inTime(this.#o.read(session, auditId));
       for (const r of this.#looks(auditId).slice(before)) this.#began.set(refOf(r), age);
       await this.#wake(auditId);
       return this.#settledOr(auditId);
@@ -162,7 +164,7 @@ export class ReconciliationDesk {
    */
   async resolve(document: SignedDocument): Promise<ReconciliationReceipt> {
     const own = structuredClone(document), said = (own.body !== null && typeof own.body === 'object' ? own.body : {}) as { auditId?: unknown; evidenceRef?: unknown; outcome?: unknown };
-    return this.#turn(typeof said.auditId === 'string' ? said.auditId : '', () => this.#settle(own, said));
+    return inTurn(this.#o.ledger, typeof said.auditId === 'string' ? said.auditId : '', () => this.#settle(own, said));
   }
   async #settle(own: SignedDocument, said: { readonly auditId?: unknown; readonly evidenceRef?: unknown; readonly outcome?: unknown }): Promise<ReconciliationReceipt> {
     const { ledger, audited } = this.#o;
@@ -195,11 +197,10 @@ export class ReconciliationDesk {
     return { ...body, digest: digestJson(body) };
   }
 
-  #turn<T>(auditId: string, work: () => Promise<T>): Promise<T> {
-    const mine = (this.#turns.get(auditId) ?? Promise.resolve()).then(work, work), done = (): void => { if (this.#turns.get(auditId) === mine) this.#turns.delete(auditId); };
-    this.#turns.set(auditId, mine);
-    void mine.then(done, done);
-    return mine;
+  /** The policy engine ends its reads by itself. One that the host made may hang, and must not keep a person from settling the case. */
+  #inTime(read: Promise<unknown>): Promise<unknown> {
+    let stop = (): void => {};
+    return Promise.race([read, new Promise<void>((late) => { stop = this.#o.clock.after(LOOK_LIMIT_MS, late); })]).finally(() => stop());
   }
   #settledOr(auditId: string): ReconciliationReceipt | OpenCase {
     const e = this.#o.ledger.entry(auditId);
@@ -245,10 +246,10 @@ export class ReconciliationDesk {
   #case(e: Entry, jobs: readonly OpenRecord[]): OpenCase {
     const looks = this.#looks(e.auditId), last = looks.at(-1) ?? null, look = last && lookOf(last), { facts } = e, wait = this.#wait(e);
     const outcomes = last === null ? [] : (['applied', 'not-applied'] as const).filter((outcome) => { try { this.#check(e, { evidenceRef: refOf(last), outcome }); return true; } catch { return false; } });
-    const next: NextStep = look?.seen === 'unreadable' ? 'restore-read-access' : outcomes.length > 0 && (look?.seen !== 'before' || !Number.isFinite(wait)) ? 'person' : last !== null && this.#o.ledger.sinceLoss(e.auditId) < (Number.isFinite(wait) ? wait : QUIET_MS) ? 'wait' : 'look';
+    const next: NextStep = look?.seen === 'unreadable' ? 'restore-read-access' : outcomes.length > 0 && (look?.seen !== 'before' || e.accepted || !Number.isFinite(wait)) ? 'person' : last !== null && this.#o.ledger.sinceLoss(e.auditId) < (Number.isFinite(wait) ? wait : QUIET_MS) ? 'wait' : 'look';
     return {
       auditId: e.auditId, state: 'unknown', operation: facts.operation, target: { kind: facts.targetKind!, alias: facts.targetAlias! }, actor: this.#requester(e), beforeDigest: facts.beforeDigest!, afterDigest: facts.afterDigest!,
-      startedAt: e.startedAt!, unknownSince: e.unknownAt!, unknownDigest: e.unknownDigest!, mayLandUntil: Number.isFinite(wait) ? later(e.unknownAt!, wait) : null, looks: looks.length, lastLook: look, next, outcomes,
+      startedAt: e.startedAt!, unknownSince: e.unknownAt!, unknownDigest: e.unknownDigest!, accepted: e.accepted, mayLandUntil: Number.isFinite(wait) ? later(e.unknownAt!, wait) : null, looks: looks.length, lastLook: look, next, outcomes,
       jobRefs: jobs.filter((j) => j.planRef !== null && digestJson(j.planRef) === facts.planRefDigest).map((j) => j.jobRef),
     };
   }
