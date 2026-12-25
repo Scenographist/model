@@ -28,7 +28,7 @@ export interface Topology {
   readonly boundaryEdges: number;
   /** Edges used by more than two faces. */
   readonly nonManifoldEdges: number;
-  /** Vertices whose faces do not form one fan. */
+  /** Vertices whose faces do not form one fan, so also both ends of a non-manifold edge. */
   readonly nonManifoldVertices: number;
   /** Two-face edges that both faces walk in the same direction. */
   readonly inconsistentEdges: number;
@@ -77,21 +77,23 @@ export function topology(m: Mesh): Topology {
     faceKeys.add(key);
     for (let k = 0; k < 3; k++) {
       const i = t[k]!, j = t[(k + 1) % 3]!;
+      around.set(i, [...(around.get(i) ?? []), f]);
+      if (i === j) continue; // a repeated index makes no edge
       const id = i < j ? `${i},${j}` : `${j},${i}`;
       const e = edges.get(id) ?? { faces: [], forward: 0 };
       e.faces.push(f);
       if (i < j) e.forward++;
       edges.set(id, e);
-      around.set(i, [...(around.get(i) ?? []), f]);
     }
   });
   let boundaryEdges = 0, nonManifoldEdges = 0, inconsistentEdges = 0;
-  const links = new Map<number, [number, number][]>();
+  const links = new Map<number, [number, number][]>(), crowded = new Set<number>();
   for (const [id, e] of edges) {
     if (e.faces.length === 1) boundaryEdges++;
     else if (e.faces.length > 2) nonManifoldEdges++;
     else if (e.forward !== 1) inconsistentEdges++;
     const [i, j] = id.split(',').map(Number) as [number, number];
+    if (e.faces.length > 2) crowded.add(i).add(j);
     for (let k = 1; k < e.faces.length; k++) {
       sets.join(e.faces[0]!, e.faces[k]!);
       for (const w of [i, j]) links.set(w, [...(links.get(w) ?? []), [e.faces[0]!, e.faces[k]!]]);
@@ -101,7 +103,7 @@ export function topology(m: Mesh): Topology {
   for (const [w, faces] of around) {
     const index = new Map([...new Set(faces)].map((f, i) => [f, i])), s = new Sets(index.size);
     for (const [a, b] of links.get(w) ?? []) s.join(index.get(a)!, index.get(b)!);
-    if (new Set([...index.values()].map((i) => s.find(i))).size > 1) nonManifoldVertices++;
+    if (new Set([...index.values()].map((i) => s.find(i))).size > 1 || crowded.has(w)) nonManifoldVertices++;
   }
   const roots = m.triangles.map((_, f) => sets.find(f));
   const components = new Set(roots).size;
