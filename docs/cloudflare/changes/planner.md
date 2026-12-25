@@ -137,9 +137,9 @@ If the ledger fails before the start is stored, nothing is sent. If it fails aft
 
 ## What it needs from other issues
 
-`catalogue.ts` reads the published catalogue of #73. An operation that it does not list, or lists with another call, is blocked. Today that is every write, until #96 to #99 publish theirs.
+`catalogue.ts` reads the published catalogue of #73. An operation that it does not list, or lists with another call, is blocked. The writes of #96 to #99 are listed there, except deleting, configuring an R2 bucket and deploying Pages, which stay blocked.
 
-`ports.ts` lists the other shapes. They are this queue's request: #83, #84 and the snapshots of #85 had no published contract when this was written, so in-memory stand-ins in `testing.ts` are used, for tests only.
+`ports.ts` lists the other shapes. `testing.ts` has stand-ins for them in memory, for tests only. With the real policy (#83) and ledger (#84) the planner runs in [the host composition](../architecture/planner-host.md).
 
 | Port | Owner | What must hold |
 | --- | --- | --- |

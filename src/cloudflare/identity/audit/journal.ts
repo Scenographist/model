@@ -28,6 +28,8 @@ export interface JournalContent { readonly header: JournalHeader; readonly lines
  * two ledgers cannot both go on from the same place.
  */
 export interface JournalStore {
+  /** Set only by a store whose lines outlive the process. A host that is not a simulation refuses any other. */
+  readonly durable?: true;
   load(): Promise<JournalContent | null>;
   create(header: JournalHeader): Promise<void>;
   append(line: string, previous: string): Promise<void>;
@@ -59,6 +61,7 @@ const damaged = (): Refusal => new Refusal('JOURNAL_DAMAGED', LEDGER_REASONS.JOU
 
 /** One journal in one private file, for offline use by one process at a time. */
 export class FileJournal implements JournalStore {
+  readonly durable = true;
   readonly #path: string;
   readonly #ops: FileOps;
   #fd: number | null = null;

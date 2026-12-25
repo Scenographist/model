@@ -33,6 +33,7 @@ export const LEDGER_REASONS = {
   NOT_SENT: 'the write was reserved and never sent',
   RESTART: 'the broker stopped while the write was running',
   NO_ANSWER: 'no usable answer came back',
+  ACCEPTED_UNSEEN: 'the provider took the write, and the target does not show it yet',
   PROVIDER_REFUSED: 'the provider refused the write',
   READ_FAILED: 'the read failed',
   TORN_TAIL: 'an unfinished line at the end of the journal was dropped',
@@ -42,6 +43,8 @@ export const LEDGER_REASONS = {
 export type LedgerReason = keyof typeof LEDGER_REASONS;
 const REASONS: ReadonlySet<string> = new Set([...Object.keys(LEDGER_REASONS), ...Object.keys(DENIALS), ...Object.keys(REFUSALS)]);
 
+const NONE: ReadonlySet<string> = new Set();
+const REASON_FORM = /^[A-Z][A-Z_]{0,39}$/;
 const nullable = (s: Schema): Schema => ({ oneOf: [s, { type: 'null' }] });
 const text = (pattern: string, maxLength: number): Schema => ({ type: 'string', pattern, maxLength });
 const count = (maximum: number): Schema => ({ type: 'integer', minimum: 0, maximum });
@@ -154,5 +157,6 @@ export function allowlisted(input: { readonly [K in keyof Facts]?: unknown }): {
   return { facts, redacted };
 }
 
-export const knownReason = (code: string | null): { readonly reason: string | null; readonly redacted: number } => (code === null || REASONS.has(code) ? { reason: code, redacted: 0 } : { reason: 'OTHER', redacted: 1 });
+/** `more` holds the fixed words of a host, for example those of its planner. A word that breaks the form of the field is dropped like any other text. */
+export const knownReason = (code: string | null, more: ReadonlySet<string> = NONE): { readonly reason: string | null; readonly redacted: number } => (code === null || REASONS.has(code) || (more.has(code) && REASON_FORM.test(code)) ? { reason: code, redacted: 0 } : { reason: 'OTHER', redacted: 1 });
 export const recordDigest = (record: Omit<AuditRecord, 'digest'>): string => digestJson(record);

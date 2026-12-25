@@ -11,6 +11,7 @@ import {
   deepFreeze, exactFields, grantProblems, instant, parse, profileProblems, RISKS, SCHEMAS, SLOTS,
   type AllowedOp, type Environment, type Grant, type GrantManifest, type ProjectProfile, type Relation, type ResourceHandle, type ResourceKind, type Risk, type Role,
   type SessionAssertion, type Slot, type SlotState, type UnknownGrant, type UnknownGrantReason, type VerifiedGrant,
+  type HandleKind, ownerKind,
 } from './contract.ts';
 import { readTokenHealth, verifyRequest, type CredentialProvider, type CredentialStatus, type SecretValue, type TokenHealth, type TokenVerifier } from './credentials.ts';
 import { IdentityRefusal } from './refusals.ts';
@@ -139,7 +140,7 @@ export const DEFAULT_LIMITS: Limits = {
 /** Values that live and die with a session. Cursors, cached permissions and plans use the same table as handles. */
 export type ReferenceKind = 'handle' | 'cursor' | 'permission' | 'plan';
 interface Reference { readonly kind: ReferenceKind; readonly sessionRef: string; readonly boundTo: string; readonly expiresAt: number; readonly value: unknown }
-interface Target { readonly alias: string; readonly kind: ResourceKind; readonly ref: string; readonly parentAlias: string | null }
+interface Target { readonly alias: string; readonly kind: ResourceKind; readonly ref: string; readonly parentAlias: string | null; /** Set when a handle is for a part of this resource. */ readonly part?: HandleKind }
 /** A project is the installation itself. It has no provider id, so nothing at the provider can be called on it. */
 const isProject = (t: Target): boolean => t.kind === 'project';
 const installationOf = (p: ProjectProfile, m: GrantManifest): NonNullable<RevocationState['installation']> => ({ project: p.project, environment: p.environment, profileDigest: digestJson(p), grantsDigest: digestJson(m) });
@@ -400,12 +401,13 @@ export class ProfileAuthority {
   // ---- Resources ----------------------------------------------------------
 
   /** Finds an assigned resource by name. An unassigned one gets the same answer whether or not it exists anywhere. */
-  resolve(session: TrustedSession, query: { readonly kind: ResourceKind; readonly alias: string }): ResourceHandle {
+  resolve(session: TrustedSession, query: { readonly kind: HandleKind; readonly alias: string }): ResourceHandle {
     const { expiresAt } = this.#live(session);
-    const target = this.#targets.get(query.alias);
-    if (target?.kind !== query.kind) throw new IdentityRefusal('NOT_ASSIGNED');
+    const owner = this.#targets.get(query.alias), kind = ownerKind(query.kind);
+    if (owner?.kind !== kind) throw new IdentityRefusal('NOT_ASSIGNED');
+    const target: Target = kind === query.kind ? owner : { ...owner, part: query.kind };
     if (!isProject(target)) this.#observe(target);
-    const key = `${session.ref} ${target.alias}`;
+    const key = `${session.ref} ${query.kind} ${target.alias}`;
     let ref = this.#handles.get(key);
     if (ref === undefined || !this.#references.has(ref)) {
       ref = this.#issue(session, 'handle', target, '', expiresAt);
@@ -449,7 +451,7 @@ export class ProfileAuthority {
 
   #handle(ref: string, target: Target, expiresAt: number): ResourceHandle {
     const { project, environment, policyRevision } = this.#profile;
-    return deepFreeze({ ref, kind: target.kind, alias: target.alias, project, environment, policyRevision, expiresAt: new Date(expiresAt).toISOString() });
+    return deepFreeze({ ref, kind: target.part ?? target.kind, alias: target.alias, project, environment, policyRevision, expiresAt: new Date(expiresAt).toISOString() });
   }
 
   /** Follows the parents up to the account and checks that every observed id agrees. */

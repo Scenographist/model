@@ -22,6 +22,17 @@ export class ProviderRefused extends Error {
   constructor(providerRequestId: string | null = null) { super('the provider refused the call'); this.name = 'ProviderRefused'; this.providerRequestId = providerRequestId; }
 }
 
+/** The adapter stopped before anything was sent, for a reason of its own. */
+export class NotSent extends Error {
+  readonly code: string;
+  constructor(code = 'NOT_SENT') { super('nothing was sent'); this.name = 'NotSent'; this.code = code; }
+}
+/** The provider said that it took the write, and the target does not show it. No waiting time disproves that, so only the target or a person can settle it. */
+export class AcceptedUnseen extends Error {
+  readonly providerRequestId: string | null;
+  constructor(providerRequestId: string | null = null) { super('the provider took the write'); this.name = 'AcceptedUnseen'; this.providerRequestId = providerRequestId; }
+}
+
 /** The statuses of #62. `auditId` is null only when nothing could be recorded. */
 export interface RunResult<T> {
   readonly status: 'ok' | 'denied' | 'unavailable' | 'failed' | 'pending' | 'unknown';
@@ -40,8 +51,8 @@ export interface AuditedPolicyOptions {
   readonly clock: Clock;
   /** The same plan store that the engine uses. */
   readonly plan: (session: TrustedSession, planRef: string) => unknown;
-  /** How long after a lost answer the old state may still be stale. Until then it does not prove that nothing happened. */
-  readonly settleMs?: number;
+  /** How long after a lost answer the old state may still be stale. Until then it does not prove that nothing happened. A function can give each kind of target its own time. */
+  readonly settleMs?: number | ((entry: Entry) => number);
   /** Keys with the role `operator`, whose issuer is a person. They can settle what a readback cannot. */
   readonly operators?: TrustStore;
 }
@@ -132,15 +143,16 @@ export class AuditedPolicy {
       }
       return result('ok', null, done.value);
     } catch (e) {
-      const certain = e instanceof ProviderRefused;
-      try { await ledger.finalize(auditId, certain ? { status: 'failed', reason: 'PROVIDER_REFUSED', providerRequestId: e.providerRequestId } : { status: 'unknown', reason: 'NO_ANSWER' }); } catch (x) {
+      const certain = e instanceof ProviderRefused || e instanceof NotSent, why = e instanceof ProviderRefused ? 'PROVIDER_REFUSED' : e instanceof NotSent ? e.code : e instanceof AcceptedUnseen ? 'ACCEPTED_UNSEEN' : 'NO_ANSWER';
+      const providerRequestId = e instanceof ProviderRefused || e instanceof AcceptedUnseen ? e.providerRequestId : null;
+      try { await ledger.finalize(auditId, { status: certain ? 'failed' : 'unknown', reason: why, providerRequestId }); } catch (x) {
         if (!(x instanceof Refusal)) throw x;
         return result('unknown', 'AUDIT_UNAVAILABLE');
       }
-      if (certain) return result('failed', 'PROVIDER_REFUSED');
+      if (certain) return result('failed', why);
     }
     const outcome = await this.#readback(session, ledger.entry(auditId)!, context.target.ref);
-    return outcome === 'applied' ? result('ok', null) : outcome === 'not-applied' ? result('failed', 'NO_ANSWER') : result('unknown', 'NO_ANSWER');
+    return outcome === 'applied' ? result('ok', null) : outcome === 'not-applied' ? result('failed', 'NO_ANSWER') : result('unknown', lossOf(ledger.entry(auditId)!));
   }
 
   /** Reads the target of an unknown write. Returns the outcome, or null while it is still unknown. */
@@ -160,7 +172,8 @@ export class AuditedPolicy {
     try { observedDigest = await engine.stateOf(session, ref ?? authority.resolve(session, { kind: e.facts.targetKind as never, alias: e.facts.targetAlias! }).ref); } catch (x) { if (!(x instanceof Refusal)) throw x; }
     // The old state proves nothing while the write may still arrive or reads may be stale.
     // The time runs from the lost answer: the adapter may have sent long after the intent was written.
-    const settled = age >= (this.#o.settleMs ?? DEFAULT_SETTLE_MS);
+    const { settleMs = DEFAULT_SETTLE_MS } = this.#o;
+    const settled = e.lossReason !== 'ACCEPTED_UNSEEN' && age >= (typeof settleMs === 'number' ? settleMs : settleMs(e));
     const { beforeDigest, afterDigest } = e.facts;
     // A plan that expects no visible change gives a readback nothing to tell apart.
     const outcome: Outcome | null = beforeDigest === afterDigest ? null : observedDigest === afterDigest ? 'applied' : observedDigest === beforeDigest && settled ? 'not-applied' : null;
@@ -215,7 +228,7 @@ export class AuditedPolicy {
   async #repeat<T>(facts: Facts, e: Entry): Promise<RunResult<T>> {
     const auditId = await this.#o.ledger.recordDecision({ decision: 'duplicate', reason: 'DUPLICATE_REQUEST', predecessor: e.auditId, facts });
     const status = e.status === 'unknown' ? 'unknown' : e.status === 'reserved' || e.status === 'started' ? 'pending' : 'ok';
-    return { status, auditId, duplicateOf: e.auditId, code: status === 'unknown' ? 'NO_ANSWER' : null, value: null };
+    return { status, auditId, duplicateOf: e.auditId, code: status === 'unknown' ? lossOf(e) : null, value: null };
   }
 
   async #refused<T>(facts: Facts, known: Known | null, e: Refusal): Promise<RunResult<T>> {
@@ -286,6 +299,7 @@ export class AuditedPolicy {
 }
 
 type Facts = Parameters<Ledger['recordDecision']>[0]['facts'];
+const lossOf = (e: Entry): string => (e.lossReason === 'ACCEPTED_UNSEEN' ? 'ACCEPTED_UNSEEN' : 'NO_ANSWER');
 const UNAVAILABLE: ReadonlySet<string> = new Set(['AUDIT_UNAVAILABLE']);
 /** A digest of anything JSON can hold. What it cannot hold has no digest, and its place in the record stays empty. */
 function digestOf(value: unknown): string | null { try { return value === undefined ? null : digestJson(value); } catch { return null; } }
