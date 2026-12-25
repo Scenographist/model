@@ -1,0 +1,49 @@
+{
+  "schema": "sceno.cloudflare.evaluation-record/v1",
+  "id": "posture-findings-3",
+  "rules": "version 3 of #95",
+  "commits": {
+    "findings": "0a2a54bc389f00607ae99be3744de71f1cc97c33",
+    "controls": "66e281d03cbfcd4d9123d3b4ebc9f104f574e1da"
+  },
+  "seed": null,
+  "independentReviewer": null,
+  "spent": true,
+  "digests": {
+    "cases": "ea76103a271ee274167b39548e821b868250eab07cef83bd8a72525d144002a1",
+    "labels": "d3614e4dfff1232b4afcf2adb82ecd3d06880535ccd1e3e3e87f54df4ba0fd38",
+    "labels-second": "24558aab53ff7be31d3b06ab60f5e85c24112dcb512935c253b481f6461ba7e5",
+    "repairs": "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+    "found": "834945c4a74bf0a1ddbc56c9614cc46805c391057cdb313d0b45e1d51604fba3"
+  },
+  "asWritten": {
+    "score": {
+      "cases": 130,
+      "cleanCases": 45,
+      "truePositives": 79,
+      "falsePositives": 1,
+      "falseNegatives": 1,
+      "recall": 0.9875,
+      "criticalExpected": 30,
+      "criticalFound": 30,
+      "cleanCasesWithADeviation": 0,
+      "falsePositiveRate": 0
+    },
+    "notRun": {}
+  },
+  "afterRepairs": {
+    "score": {
+      "cases": 130,
+      "cleanCases": 45,
+      "truePositives": 79,
+      "falsePositives": 1,
+      "falseNegatives": 1,
+      "recall": 0.9875,
+      "criticalExpected": 30,
+      "criticalFound": 30,
+      "cleanCasesWithADeviation": 0,
+      "falsePositiveRate": 0
+    },
+    "notRun": {}
+  }
+}
