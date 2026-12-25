@@ -42,6 +42,7 @@ const rotationOf = (g: Entity) => { const r = g.properties.rotation as Vec; retu
 const point = (p: P3) => `x ${tidy(p[0])}, y ${tidy(p[1])}, z ${tidy(p[2])}`;
 /** Lights and cameras are objects, and media are files. */
 const TARGETS: Readonly<Record<string, string>> = { light: "object", camera: "object", media: "asset" };
+const HOLDS = "seconds are places in the score, and the score stands still while a cue waits for the operator";
 /** Directions closer than this to the edge of a beam or frame are not decided. */
 const EDGE = 1e-9;
 
@@ -54,6 +55,7 @@ export function factsAbout(q: FactQuery, kit: Kit): Body {
   };
   /** The same thing seen as a light or a camera. If that record exists and is hidden, "it is none" would be untrue. */
   const facet = (kind: string, o: Entity): Entity | undefined => view.one(kind, o.nativeKey) ?? (view.graph.entities.some((e) => e.kind === kind && e.nativeKey === o.nativeKey) ? kit.stop("evidence-withheld", "the answer depends on something you may not read") : undefined);
+  const unseen = (...os: Entity[]) => os.filter((o) => o.properties.visible === false).map((o) => `${o.nativeKey} is marked invisible`);
   const issues = (...es: Entity[]) => es.flatMap((e) => e.issues.map((i) => `${e.nativeKey}: ${i}`));
 
   switch (q.kind) {
@@ -104,7 +106,7 @@ export function factsAbout(q: FactQuery, kit: Kit): Body {
             claim(`It is ${tidy(b.throwM)} m from its focus point.`, tidy(b.throwM), [o.nativeKey], [record(own), record(g)], { unit: "m", frame: "scene-world" }),
             ...(b.throwM > 0 ? [claim(`Square to the beam, the lit circle there is ${tidy(width)} m across.`, tidy(width), [o.nativeKey], [record(own), record(g)], { unit: "m" })] : []),
           ],
-          uncertainty: [...issues(own, g), ...notes],
+          uncertainty: [...issues(own, g), ...unseen(o), ...notes],
         };
       }
       const g = kit.shape(o), target = at(g), found: Claim[] = [];
@@ -115,7 +117,7 @@ export function factsAbout(q: FactQuery, kit: Kit): Body {
         const value = Math.abs(off - half) <= 1e-6 ? "unknown" : off < half ? "yes" : "no";
         if (value !== "no") found.push(claim(`The centre of ${label(o)} is ${tidy(off, 3)}° off the axis of ${label(l)}, whose beam reaches ${half}° to each side${value === "yes" ? ", so it is inside the beam" : ": exactly at its edge"}.`, value, [l.nativeKey, o.nativeKey], [record(l), record(g)], { frame: "scene-world" }));
       }
-      return { claims: found.length ? found : [claim(`The centre of ${label(o)} is in the beam of none of the ${lights.filter((l) => l !== own).length} fixtures you can read.`, [], [o.nativeKey], [record(g), ...lights.map(record)], { frame: "scene-world" })], uncertainty: [...notes, "what stands between a fixture and the object is not checked"] };
+      return { claims: found.length ? found : [claim(`The centre of ${label(o)} is in the beam of none of the ${lights.filter((l) => l !== own).length} fixtures you can read.`, [], [o.nativeKey], [record(g), ...lights.map(record)], { frame: "scene-world" })], uncertainty: [...notes, ...unseen(o, ...lights.map((l) => entity(view.from(l.ref, "is")[0]!.to))), "what stands between a fixture and the object is not checked"] };
     }
     case "camera": {
       const o = kit.referent(q.of, "of"), c = facet("camera", o) ?? kit.stop("not-a-camera", `${o.nativeKey} is not a camera`), g = kit.shape(o);
@@ -144,7 +146,7 @@ export function factsAbout(q: FactQuery, kit: Kit): Body {
         claims.push(claim(`The box of ${label(s)} ${words}.`, value, [o.nativeKey, s.nativeKey], [record(c), record(g), record(box)], { frame: "scene-world", algorithm: `scene-query/v1; ${model}` }));
         if (depth > EDGE) claims.push(claim(`Its centre is ${tidy(depth)} m in front of the lens along the view; focus is set to ${p.focusDistance} m.`, { depthM: tidy(depth), focusDistanceM: p.focusDistance }, [o.nativeKey, s.nativeKey], [record(c), record(g), record(box)], { unit: "m", frame: "scene-world" }));
       }
-      return { claims, uncertainty: [...issues(g), "lens distortion, breathing and depth of field are not modelled", ...(q.subject ? ["whether something stands in the way is not checked"] : [])] };
+      return { claims, uncertainty: [...issues(g), ...(q.subject ? unseen(kit.referent(q.subject, "subject")) : []), "lens distortion, breathing and depth of field are not modelled", ...(q.subject ? ["whether something stands in the way is not checked"] : [])] };
     }
     case "asset": {
       const o = kit.referent(q.of, "of"), g = kit.shape(o), key = g.properties.asset as string | null;
@@ -177,7 +179,7 @@ export function factsAbout(q: FactQuery, kit: Kit): Body {
           claim(`${label(c)} fires ${when}.`, t.type === "time" ? { trigger: t.type, seconds: seconds(t.at ?? 0) } : { trigger: t.type, seconds: "unknown" }, [c.nativeKey, ...(zone ? [entity(zone.to).nativeKey] : [])], [record(c), record(clock)]),
           claim(tracks.length ? `It changes ${tracks.map((x) => { const target = x.properties.target as { kind: string; id: string }; const kind = TARGETS[target.kind] ?? target.kind, gone = !view.graph.entities.some((e) => e.kind === kind && e.nativeKey === target.id); return `the ${x.properties.param} of ${view.mayName(kind, target.id) ? `${target.kind} ${target.id}` : `a ${target.kind}`}${gone ? ", which is not in this revision" : ""}`; }).join("; ")}.` : "It changes nothing that is stored.", tracks.map((x) => x.nativeKey), [c.nativeKey, ...tracks.map((x) => x.nativeKey)], [record(c), ...tracks.map(record)]),
         ],
-        uncertainty: [...issues(c), ...(t.type === "time" ? [] : ["the moment is not known before it happens"]), "this is what is stored, not what a console or a device did"],
+        uncertainty: [...issues(c), ...(t.type === "time" ? [] : ["the moment is not known before it happens"]), HOLDS, ...((t.at ?? 0) >= (clock.properties.durationTicks as number) ? ["it stands at or after the end of the score, so the product never fires it"] : []), "this is what is stored, not what a console or a device did"],
       };
     }
     case "cue-state": {
@@ -185,9 +187,11 @@ export function factsAbout(q: FactQuery, kit: Kit): Body {
       const targets = [o, ...view.to(o.ref, "is").map((e) => entity(e.from))], tracks = [...new Set(targets.flatMap((t) => view.to(t.ref, "targets").map((e) => entity(e.from))))].sort((a, b) => compare(a.nativeKey, b.nativeKey));
       const clock = view.one("score", "playback-score");
       if (!score || !clock) return kit.stop("no-score", "this revision has no playback score you can read");
-      const tps = clock.properties.ticksPerSecond as number, tick = Math.floor(q.seconds * tps + 1e-6), end = clock.properties.durationTicks as number;
+      // Half a microsecond of grace: answers print six digits, and a printed cue time has to find its cue.
+      const tps = clock.properties.ticksPerSecond as number, tick = Math.floor(q.seconds * tps + 0.5e-6 * tps + 1e-6), end = clock.properties.durationTicks as number;
       if (tick > end) return kit.stop("out-of-range", `the score ends at ${tidy(end / tps)} s`);
-      const timed = score.cues.filter((c) => c.trigger.type === "time" && c.trigger.at! <= tick).sort((a, b) => a.trigger.at! - b.trigger.at! || a.order - b.order || compare(a.id, b.id));
+      // The product never fires a cue that stands exactly at the end.
+      const timed = score.cues.filter((c) => c.trigger.type === "time" && c.trigger.at! <= tick && c.trigger.at! < end).sort((a, b) => a.trigger.at! - b.trigger.at! || a.order - b.order || compare(a.id, b.id));
       const values = new Map(kit.playback.sampleTracks(score, timed.map((c, seq) => ({ cueId: c.id, tick: c.trigger.at!, seq, pass: 0 })), tick).map((v) => [v.trackId, v.value]));
       const claims = tracks.map((track) => {
         const touching = score.cues.filter((c) => c.changes.some((x) => x.trackId === track.nativeKey)), hidden = touching.some((c) => !view.one("cue", c.id));
@@ -199,7 +203,7 @@ export function factsAbout(q: FactQuery, kit: Kit): Body {
           ? claim(`The ${track.properties.param} of ${label(o)} at ${q.seconds} s depends on whether ${loose.map((c) => c.id).join(", ")} fired. With timed cues only it is ${tidy(v)}, ${by}.`, "unknown", [o.nativeKey, track.nativeKey, ...touching.map((c) => c.id)], proof, { algorithm: "shared/playback/engine.ts#sampleTracks" })
           : claim(`The ${track.properties.param} of ${label(o)} at ${q.seconds} s is ${tidy(v)}, ${by}.`, tidy(v), [o.nativeKey, track.nativeKey, ...touching.map((c) => c.id)], proof, { algorithm: "shared/playback/engine.ts#sampleTracks" });
       });
-      return { claims: claims.length ? claims : [claim(`No cue track you can read drives ${label(o)}.`, null, [o.nativeKey], [record(o)])], uncertainty: ["played once from the start, with no seek, loop or pause", "this is a calculation from the score, not what a console or a device did"] };
+      return { claims: claims.length ? claims : [claim(`No cue track you can read drives ${label(o)}.`, null, [o.nativeKey], [record(o)])], uncertainty: ["played once from the start, with no seek, loop or pause", HOLDS, "this is a calculation from the score, not what a console or a device did"] };
     }
   }
 }

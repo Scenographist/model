@@ -233,3 +233,18 @@ test("a cue that cannot have fired yet leaves the value known", needsProduct, as
   const at = async (trigger: object, seconds: number) => answered((await assistant(only(studio((s) => { (s.settings["playback-score"] as { cues: { trigger: unknown }[] }).cues[1]!.trigger = trigger; })))).query({ kind: "cue-state", of: of("plinth-a"), seconds })).claims[0]!.value;
   const held = { type: "manual", at: 10 * S }; assert.deepEqual([await at(held, 3), await at(held, 10), await at(held, 12)], [0.25, "unknown", "unknown"]);
 });
+
+// The next three come from a second review, by the session that owns the evaluation work.
+test("a printed cue time finds its cue, a cue at the end never fires, and holds are mentioned", needsProduct, async () => {
+  const run = async (at: number) => assistant(only(studio((s) => { const score = s.settings["playback-score"] as { cues: { trigger: unknown; changes: unknown }[] }; score.cues[0]!.trigger = { type: "time", at }; score.cues[0]!.changes = [{ trackId: "track-1", curve: "step", points: [{ at: 0, value: 0.4 }] }]; })));
+  const state = (a: Awaited<ReturnType<typeof run>>, seconds: number) => answered(a.query({ kind: "cue-state", of: of("plinth-b"), seconds })).claims[0]!.value, S1 = S;
+  // One frame at 23.976 fps is 2,002 ticks: 0.041708333… s, printed as 0.041708.
+  const a = await run(2002), when = answered(a.query({ kind: "cue", of: of("cue-1") })), printed = (when.claims[0]!.value as { seconds: number }).seconds;
+  assert.equal(S1, 48000); assert.equal(printed, 0.041708); assert.deepEqual([state(a, printed), state(a, 0.0417)], [0.4, 0]); assert.ok(when.uncertainty.some((u) => /stands still while a cue waits/.test(u)));
+  const end = await run(20 * S); assert.equal(state(end, 20), 0); assert.ok(answered(end.query({ kind: "cue", of: of("cue-1") })).uncertainty.some((u) => /never fires/.test(u)));
+});
+
+test("an invisible thing is said to be invisible", needsProduct, async () => {
+  const a = await assistant(only(studio((s) => { (s.objects.find((o) => o.id === "plinth-b")!)["visible"] = false; })));
+  assert.ok(answered(a.query({ kind: "camera", of: of("cam-1"), subject: of("plinth-b") })).uncertainty.includes("plinth-b is marked invisible")); assert.ok(answered(a.query({ kind: "lighting", of: of("plinth-b"), ask: "lit-by" })).uncertainty.includes("plinth-b is marked invisible"));
+});
