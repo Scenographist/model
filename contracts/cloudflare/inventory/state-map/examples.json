@@ -1,0 +1,123 @@
+[
+ {
+  "name": "A queue with its consumer, dead letters and producers. One producer is not assigned.",
+  "request": {
+   "v": 1,
+   "requestId": "00000000-0000-4000-8000-0000000000aa",
+   "target": "ref_a24f594eacae10c743f81bf5cf9928fd72fbe393",
+   "view": "consumers"
+  },
+  "result": {
+   "v": 1,
+   "requestId": "00000000-0000-4000-8000-0000000000aa",
+   "status": "ok",
+   "data": {
+    "producers": [
+     {
+      "producerType": "worker",
+      "state": "assigned",
+      "ref": "ref_47701a86a61cf50ef0ac7e2ee036572bf84547e1"
+     },
+     {
+      "producerType": "worker",
+      "state": "not-assigned"
+     },
+     {
+      "producerType": "r2-bucket",
+      "state": "assigned",
+      "ref": "ref_0732d8e1a60ad3cc46841c98b856e31e63914220"
+     }
+    ],
+    "producersKnown": true,
+    "findings": [],
+    "items": [
+     {
+      "ref": "ref_a1bf9ebad36fe2645cc2e926c653d44a785707d2",
+      "kind": "queue-consumer",
+      "nameAlias": "jobs.7ebd45b6",
+      "environment": "preview",
+      "observedAt": "2026-01-01T00:00:00.000Z",
+      "source": "fixture",
+      "relations": [],
+      "consumerType": "worker",
+      "state": "matched",
+      "drift": [],
+      "maxRetries": 3,
+      "batchSize": 5,
+      "maxWaitMs": 5000,
+      "workerState": "assigned",
+      "deadLetterState": "assigned",
+      "workerRef": "ref_47701a86a61cf50ef0ac7e2ee036572bf84547e1",
+      "deadLetterRef": "ref_805f2e85fe91eb6387346c8d94ccd633afc8d8fd"
+     }
+    ]
+   },
+   "evidenceRefs": [
+    "ref_c316fd59532c378336c01773c510216522a7d475"
+   ],
+   "observedAt": "2026-01-01T00:00:00.000Z",
+   "warnings": []
+  }
+ },
+ {
+  "name": "The schema of a database compared with the reviewed migrations.",
+  "request": {
+   "v": 1,
+   "requestId": "00000000-0000-4000-8000-0000000000aa",
+   "target": "ref_1b7af1b3467fbf4584cdb52d140d7678dd1d773e",
+   "view": "schema"
+  },
+  "result": {
+   "v": 1,
+   "requestId": "00000000-0000-4000-8000-0000000000aa",
+   "status": "ok",
+   "data": {
+    "undeclared": 0,
+    "comparison": "match",
+    "items": [
+     {
+      "name": "users_email",
+      "objectType": "index",
+      "state": "matched"
+     },
+     {
+      "name": "projects",
+      "objectType": "table",
+      "state": "matched"
+     },
+     {
+      "name": "users",
+      "objectType": "table",
+      "state": "matched"
+     }
+    ]
+   },
+   "evidenceRefs": [
+    "ref_c316fd59532c378336c01773c510216522a7d475"
+   ],
+   "observedAt": "2026-01-01T00:00:00.000Z",
+   "warnings": []
+  }
+ },
+ {
+  "name": "An unknown ref and a ref of another project get this same refusal.",
+  "request": {
+   "v": 1,
+   "requestId": "00000000-0000-4000-8000-0000000000aa",
+   "target": "ref_0000000000000000000000000000000000000000",
+   "view": "metadata"
+  },
+  "result": {
+   "v": 1,
+   "requestId": "00000000-0000-4000-8000-0000000000aa",
+   "status": "denied",
+   "evidenceRefs": [],
+   "observedAt": "2026-01-01T00:00:00.000Z",
+   "warnings": [],
+   "error": {
+    "code": "DENIED",
+    "retryable": false
+   }
+  }
+ }
+]
