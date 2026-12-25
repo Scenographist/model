@@ -1,0 +1,332 @@
+{
+  "contract": "scenographist-model.scene-compatibility/v1",
+  "productCommit": "0c3769060f444938eb1e9a7a3e7d8a85b444665f",
+  "registrationDigest": "1901c5ed13ced8b5273f82e4f7b9c5b561e120ca8887aa34eeaa76e734ee6f05",
+  "limits": {
+    "objects": 500,
+    "sceneBytes": 1000000,
+    "minOps": 1,
+    "maxOps": 1000,
+    "requestBytes": 2000000
+  },
+  "units": {
+    "length": "m",
+    "angle": "deg",
+    "frame": "world-y-up-right-handed"
+  },
+  "hierarchy": "organisational; transforms are world coordinates and are never composed",
+  "operations": [
+    {
+      "type": "add",
+      "status": "mapped",
+      "writes": "objects[]",
+      "refusedWhenLocked": false,
+      "authoredCad": "cad-apply-only",
+      "schema": "ac824d7cf7522427c2d223f32711a47e39b0bc2c274e420c8285d444e9f03916"
+    },
+    {
+      "type": "remove",
+      "status": "mapped",
+      "writes": "objects[]",
+      "refusedWhenLocked": true,
+      "authoredCad": "allowed",
+      "schema": "95d2ac07eb45551eee0fddf95c4582e8cf361211a28402719fe3ed0a215a92ec"
+    },
+    {
+      "type": "move",
+      "status": "mapped",
+      "writes": "position",
+      "refusedWhenLocked": true,
+      "authoredCad": "allowed",
+      "schema": "3b3ea3a11008d3d63930a83987f8688135f45a14fd1e3faac0e1f0381e806fd5"
+    },
+    {
+      "type": "resize",
+      "status": "mapped",
+      "writes": "size",
+      "refusedWhenLocked": true,
+      "authoredCad": "cad-apply-only",
+      "schema": "0f4542cf7d31dc2b09b3e9fc4b152b34f8ba714325990d9a2db2af1200c03c21"
+    },
+    {
+      "type": "rotate",
+      "status": "mapped",
+      "writes": "rotation",
+      "refusedWhenLocked": true,
+      "authoredCad": "allowed",
+      "schema": "735c923064593f9ad91bdef4c15e958ab88ddfb814f573b0e97b33e2c9130487"
+    },
+    {
+      "type": "rename",
+      "status": "mapped",
+      "writes": "name",
+      "refusedWhenLocked": false,
+      "authoredCad": "allowed",
+      "schema": "e3a9f1172f439027d99e97d82050df5bfad99728ea28bce3f04a5bf344281233"
+    },
+    {
+      "type": "reparent",
+      "status": "mapped",
+      "writes": "parentId",
+      "refusedWhenLocked": true,
+      "authoredCad": "allowed",
+      "schema": "b94e1e83a42816533f18c0088e6bfb72b26fbbf34efc85ec4c5cf5d23e3ab1fe"
+    },
+    {
+      "type": "set params",
+      "status": "mapped",
+      "writes": "params",
+      "refusedWhenLocked": true,
+      "authoredCad": "cad-apply-only",
+      "schema": "cadce4951ab0ee3213aa38c75b7bb861e87fc326a7931d6dfbff47c53ab6af86"
+    },
+    {
+      "type": "set status",
+      "status": "mapped",
+      "writes": "status",
+      "refusedWhenLocked": false,
+      "authoredCad": "allowed",
+      "schema": "05146c8e239e6081cf68ac71cf5d9db7508f28495a5cf6f450892af2c4430b07"
+    },
+    {
+      "type": "set role",
+      "status": "mapped",
+      "writes": "role",
+      "refusedWhenLocked": false,
+      "authoredCad": "allowed",
+      "schema": "9757a1d6b456751c070685516baa500bd796c1421664de192151b7dbb46bd9db"
+    },
+    {
+      "type": "set asset",
+      "status": "mapped",
+      "writes": "asset",
+      "refusedWhenLocked": false,
+      "authoredCad": "cad-apply-only",
+      "schema": "858b079b754621f58a313df0f2cd3c64509f8e82750b3a9f634b9a8cbacfdb39"
+    },
+    {
+      "type": "set material",
+      "status": "mapped",
+      "writes": "material",
+      "refusedWhenLocked": false,
+      "authoredCad": "allowed",
+      "schema": "2d604a06ac3be9861dce9d393f19625822114b4d94d4c492b06a5f95daa88ed4"
+    },
+    {
+      "type": "set notes",
+      "status": "mapped",
+      "writes": "notes",
+      "refusedWhenLocked": false,
+      "authoredCad": "allowed",
+      "schema": "709d0a70fc6ce6b3f20ce1632d2826bc25f660ceb2a3fed91527f0df46dfdb21"
+    },
+    {
+      "type": "set visible",
+      "status": "mapped",
+      "writes": "visible",
+      "refusedWhenLocked": false,
+      "authoredCad": "allowed",
+      "schema": "238e9c7bd7a1247e331c5db7b927be3cdb1391e6bbdc97ad716caef065f46597"
+    },
+    {
+      "type": "set locked",
+      "status": "mapped",
+      "writes": "locked",
+      "refusedWhenLocked": false,
+      "authoredCad": "allowed",
+      "schema": "31ad2f977f2eb5e83db1fbb5d4b5c52ed7a6c2968869ebd46d7a9253415221ee"
+    },
+    {
+      "type": "set scene setting",
+      "status": "mapped",
+      "writes": "settings",
+      "refusedWhenLocked": false,
+      "authoredCad": "allowed",
+      "schema": "155db224c4aa17c6c571eb93389268c90ec6b8325696acbfb4397909e1bae3b5"
+    }
+  ],
+  "kinds": [
+    {
+      "kind": "box",
+      "overlap": true,
+      "bounds": true,
+      "schema": "71fc596a20f27da3dec80050e5d1f553eba34aea24c2853b853488a811e6b892"
+    },
+    {
+      "kind": "wall",
+      "overlap": true,
+      "bounds": true,
+      "schema": "71fc596a20f27da3dec80050e5d1f553eba34aea24c2853b853488a811e6b892"
+    },
+    {
+      "kind": "platform",
+      "overlap": true,
+      "bounds": true,
+      "schema": "db0d549c28b959a7e883d10b7c29a2679ec2e817aa4f2027d43a83614e4aeb89"
+    },
+    {
+      "kind": "stair",
+      "overlap": true,
+      "bounds": true,
+      "schema": "c1fde9ff036d5ce9827ef3174d29a8788b9025af0097b04fc8d2a681939d0ec7"
+    },
+    {
+      "kind": "ramp",
+      "overlap": true,
+      "bounds": true,
+      "schema": "71fc596a20f27da3dec80050e5d1f553eba34aea24c2853b853488a811e6b892"
+    },
+    {
+      "kind": "opening",
+      "overlap": false,
+      "bounds": true,
+      "schema": "2e9d7389f180c71d7933bcd9fca61677a02b42e81439d50302844a7d7f852d5d"
+    },
+    {
+      "kind": "column",
+      "overlap": true,
+      "bounds": true,
+      "schema": "71fc596a20f27da3dec80050e5d1f553eba34aea24c2853b853488a811e6b892"
+    },
+    {
+      "kind": "volume",
+      "overlap": false,
+      "bounds": true,
+      "schema": "71fc596a20f27da3dec80050e5d1f553eba34aea24c2853b853488a811e6b892"
+    },
+    {
+      "kind": "figure",
+      "overlap": false,
+      "bounds": true,
+      "schema": "71fc596a20f27da3dec80050e5d1f553eba34aea24c2853b853488a811e6b892"
+    },
+    {
+      "kind": "world",
+      "overlap": false,
+      "bounds": false,
+      "schema": "c034ff28b395419bae1d3ea4a2074bd6e95cf7397aa71e0c67e3f16bec28b533"
+    },
+    {
+      "kind": "stepped_platform",
+      "overlap": true,
+      "bounds": true,
+      "schema": "661a73ba9b65a17854b0be560419e5381ae679e7a68963172e5f4dd53de51836"
+    },
+    {
+      "kind": "part",
+      "overlap": false,
+      "bounds": false,
+      "schema": "164f33d7d83a85f6fa988e7d401eb460682e8d082ba69e098b156a2d9538b6bb"
+    },
+    {
+      "kind": "camera",
+      "overlap": false,
+      "bounds": false,
+      "schema": "2ba822f465066084789acb06b397da9372b126e5dbf85252c3ed8d9c51c03f94"
+    },
+    {
+      "kind": "led_wall",
+      "overlap": false,
+      "bounds": true,
+      "schema": "a3b360d7da3c29a5d717880ccc416fcc5e1b4c682134169f4935d45637174fa8"
+    },
+    {
+      "kind": "seating_block",
+      "overlap": false,
+      "bounds": false,
+      "schema": "ed0ff3b14199c278e99b9109ea9dd9376855d46629e2948620493e63b607e319"
+    },
+    {
+      "kind": "lighting_position",
+      "overlap": false,
+      "bounds": false,
+      "schema": "bae460eff110562b124f86ea580cf7074078bfd5f19da454b4e57a060aeaf603"
+    },
+    {
+      "kind": "fixture",
+      "overlap": false,
+      "bounds": false,
+      "schema": "35297419bf6885e52aa90006250902461d764397d91a96171762255cfed75ad3"
+    },
+    {
+      "kind": "masking",
+      "overlap": false,
+      "bounds": true,
+      "schema": "2e58e6e5a6daa3eed388683996f67f10784868f5c25022c7cbf1030b550ac1d1"
+    },
+    {
+      "kind": "native-cad",
+      "overlap": true,
+      "bounds": true,
+      "schema": "f9ee019e5445866a1e97e473095962d6f5b5a958718241fbe1fcf50ba13bee0f"
+    }
+  ],
+  "settings": [
+    {
+      "key": "blockout",
+      "schema": "d6606b510ed0704c9fb4060e1b93ae60def6441736be1733c54dc42d30f63391"
+    },
+    {
+      "key": "dress",
+      "schema": "99a7684055c617d4e170061c341050243011ebdba92f6212470de08f4d687cd9"
+    },
+    {
+      "key": "takes",
+      "schema": "59e7f12c4fe620e23ddaa9d79560513ed69014cfa527d8ec458d28fe05b9eded"
+    },
+    {
+      "key": "parts-materials",
+      "schema": "8e01eb988044479b5a05f408d6a436ad00fc86944a4e77285ca297c4c223528b"
+    },
+    {
+      "key": "authoring-requirements/v1",
+      "schema": "376e51227c36c9acfe359aa866364197aaa03c169bd44a1363291e5d07345144"
+    },
+    {
+      "key": "lens-film",
+      "schema": "e9d1609170b7258d1692501cf560412f1a6f757d3cc6456b0955fb8540e356cf"
+    },
+    {
+      "key": "lens-stage",
+      "schema": "3b0891bfd1004a3c994940e5dcaccf64a7d7478b0b4242e4a44cfddca3da9a51"
+    },
+    {
+      "key": "lens-games",
+      "schema": "4ad6260d09c9621d93050ea82a86d6534e096d008f9b4fcdf9ed93dc843a2bac"
+    },
+    {
+      "key": "lens-arch",
+      "schema": "bf7a49dc648fccb82ccccab87e3aeba17c99931e17387655bc24f53b7ba35296"
+    },
+    {
+      "key": "lens-av",
+      "schema": "abafbeb4dcf633ac36edac764f0aaf2303b6957bf2fdf803e57c547027b85f1d"
+    },
+    {
+      "key": "lens-experience",
+      "schema": "d1d2cee9b43e8596dab8fa8c065b4f2ff7a1e026f0d5b69053bc901c98f680f0"
+    },
+    {
+      "key": "lens-venue-calibration",
+      "schema": "410466e564a9e8e4af53b2c5374a864f75c6faffc71aa1c86fc54ab34964f1de"
+    },
+    {
+      "key": "playback-score",
+      "schema": "47d3bc747bf930a38b998bd33309671c784dea4097c190e21cb14977e395d9fc"
+    },
+    {
+      "key": "native-composition",
+      "schema": "274ba89f83b3e5e9a0cc04d65c6a9086ce60e33e7d1ff384274feb08f6641813"
+    },
+    {
+      "key": "sound",
+      "schema": "13c5fba1ecf966faa673da0db591d1999e4e7a5f7fc27d8c783e9abfc8fd5776"
+    }
+  ],
+  "rules": [
+    "lens-film-shot-camera",
+    "lens-stage-fixture-position",
+    "lens-experience",
+    "native-composition"
+  ]
+}

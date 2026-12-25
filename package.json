@@ -19,7 +19,11 @@
     "cli": "node bin/sceno-model.mjs"
   },
   "devDependencies": {
-    "@types/node": "22.20.8",
-    "typescript": "5.9.3"
+    "@types/node": "22.20.8"
+  },
+  "dependencies": {
+    "polygon-clipping": "0.15.7",
+    "typescript": "5.9.3",
+    "zod": "4.6.7"
   }
 }

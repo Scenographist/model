@@ -1,0 +1,68 @@
+# Symbol index (#9)
+
+`src/index/` answers questions about declarations at the pin: lookup, references, callers, uses, tests and impact. It adapts the product's `repo-graph/v1` and `engineering-graph/v1` and produces no graph of its own.
+
+```bash
+npm run --silent cli -- symbols callers handleExportMessage --product ../scenographist
+```
+
+- **Locator:** `{ commit, path, blob, startLine, endLine }`. `resolveSpan` reads it back and refuses another commit, a changed blob or lines that don't exist. `verifyQuote` also checks the text.
+- **Ambiguity:** a name in several files returns the candidates. The index never picks one.
+- **References:** bound by the TypeScript checker, so a shadowing name isn't a caller, and aliases, re-exports, namespaces and `await import()` are followed. Whatever can't be bound is in `unresolved`, and `complete` is then false.
+- **Tests:** a static file link, a test that names the symbol and an executed line are three separate things. Execution counts only after the product's verifier accepts a report for the same commit.
+- **Another revision:** `recheck` returns `current`, `moved`, `renamed`, `changed`, `ambiguous` or `removed`.
+
+## Coverage
+
+`tests/index/enumerate-reference.py` lists module-level names with tree-sitter, and SQL objects by running the migrations in SQLite. It shares no code with the index. Both sides must agree on name and line.
+
+| Language | Reference | Found at the pin | Found with product PR 873's builder |
+| --- | ---: | ---: | ---: |
+| TypeScript | 8,399 | 99.4% | 100% |
+| TSX | 1,633 | 100% | 100% |
+| JavaScript | 2,522 | 99.4% | 100% |
+| Python | 956 | **77.1%** | 100% |
+| SQL | 171 | **86.5%** | 100% |
+| All | 13,681 | 97.8% | 100% |
+
+**L1 is blocked.** Python and SQL are below 90%, and nobody else has reviewed the reference. `gateCoverage` checks every language, so the overall figure can't hide a weak one.
+
+The gaps are upstream: names bound inside `if`, `for`, `with` and `try` in Python, destructured names in TypeScript, and triggers and renamed tables in SQL. [Product PR 873](https://github.com/Scenographist/scenographist/pull/873) fixes them. It isn't in the pin, and this repository doesn't work around it.
+
+How independent is this? The tools are third-party, but the same author wrote the enumerator and the index, after reading PR 873. The definition of "module level" is therefore not blind. Left out: 12 files that the tree-sitter grammar can't parse, 13 SQL files outside `migrations/`, 63 files outside the graph's roots, and class members.
+
+### Callers
+
+For 273 exported functions with a unique name (every eighth of 2,181), a text search found 1,297 candidate call lines. The index bound 1,288 of them. I read the other nine: strings, or other functions and methods with the same name. This sample can't show calls that text search misses too.
+
+### Reproduce
+
+Needs Python with `tree-sitter` 0.25.2, `tree-sitter-typescript` 0.23.2 and `tree-sitter-python` 0.25.0.
+
+```bash
+python3 tests/index/enumerate-reference.py --repo ../scenographist --commit 0c3769060f444938eb1e9a7a3e7d8a85b444665f > reference.json
+```
+
+```bash
+node bin/run.mjs scripts/measure-index.ts ../scenographist reference.json
+```
+
+Reference digest: `d4d15b729bf93de93bc50f97eb1813dca88b95de366eaceedd8558ebeaefa1a1`. The file isn't committed.
+
+## Product pull requests at this pin
+
+- **873** (head `9a4fab2f8406d14603d5ef882549d05b4211728c`): same graph contract, more declarations. The index works with either builder; symbol ids of existing declarations don't change.
+- **968** (head `4e8ee4471e2e58c37272a0eacb09d3e81d6fc78c`): leaves both graph modules as they are.
+
+Neither is in the pin.
+
+## Limits
+
+- References are resolved for TypeScript and JavaScript only. Python and SQL say `unsupported-language`.
+- No library types are loaded, so a member call on an untyped receiver is listed as unresolved.
+- Six computed imports in the product could reach any module, so an exported symbol's callers are never reported as complete.
+- Building the index takes about 9 seconds and 800 MB. Nothing is cached between runs.
+
+## Rollback
+
+Revert the commit.

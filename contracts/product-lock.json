@@ -1,0 +1,21 @@
+{
+  "contract": "scenographist-model.product-lock/v1",
+  "repository": {
+    "id": 1137554692,
+    "fullName": "Scenographist/scenographist"
+  },
+  "commit": "0c3769060f444938eb1e9a7a3e7d8a85b444665f",
+  "tree": "c8154ccce78866b6906a9ec16cd3b7375866b28e",
+  "trackedBlobs": 2681,
+  "interfaces": {
+    "client/src/lib/scene-history.ts": "c0e9d1ee27efcbe716e5f7f0cb99906b47a51dbf",
+    "package-lock.json": "c0c4b7cd489324deec5080bcefcc8564705d2c63",
+    "scripts/intelligence/engineering-graph.ts": "ab68a7a689ede093b9061503acc4116301dfdd57",
+    "scripts/intelligence/repo-graph.ts": "ddca6e1d448cebee07080237e51ef52e41586700",
+    "shared/registrations.ts": "d860bad6368c4c880884fb41b6e9d763d32ef491",
+    "shared/scene.ts": "17ed1e619a2ddca80f8ff27b843989bfeb3101e0",
+    "shared/units.ts": "2cb3b0b31a265e1749199cba1b8e7405b3524393",
+    "worker/durable/SceneGraph.ts": "121791107557fda14fa2e293c7be465a13f16d1f",
+    "wrangler.toml": "de47862fa57337e34c6c07f321d647a02a46183c"
+  }
+}
