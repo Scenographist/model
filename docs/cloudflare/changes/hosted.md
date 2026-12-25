@@ -43,6 +43,8 @@ ports have one runs there. Its other rules do not change.
 | the last check cannot read, or takes too long | `GUARD_UNREADABLE`, `UNREADABLE` | reads only |
 | nobody gave a last check | `GUARD_MISSING`, and the approval stays unused | none |
 | stopped or signed out during the last check | `NOT_SENT` | reads only |
+| an approver is revoked during the last check | `GRANT_MISSING` | reads only |
+| the approval came after the host looked, and is not the one that the caller named | `GRANT_MISMATCH`, and that approval is used up | reads only |
 | no verified permission, or a token that nobody checked lately | `NOT_SENT`, `STATE_UNAVAILABLE` | none |
 | the answer is lost | `unknown`, and `RECONCILE_FIRST` for all others | one write, never two |
 
@@ -66,6 +68,10 @@ needs, for a DNS record more than a day.
   #98 looks at the routes of a zone before a DNS change, so
   `worker.read-routes` now also has the zone as its target.
 
+- **A rejection counts until the last check begins.** From then on the policy engine
+  refuses it with `APPROVAL_EXPIRED`, so whoever rejects knows that it came too
+  late. The emergency stop and a revoked approver or session still end the write.
+
 ## Try it
 
 ```bash
@@ -78,6 +84,9 @@ node bin/run-tests.mjs tests/cloudflare/changes/hosted/*.test.ts
   documentation, and no real token was used.
 - `release.promote/pages`, `state.delete/*` and `state.configure/r2` have no
   registered operation, so policy cannot approve them. They stay review packets.
+- The directory of an adapter says which resource at Cloudflare a handle means. The
+  host checks the handle and not that entry. A wrong entry would show only when the
+  target is read back, or because the token does not reach it.
 - A recovery whose outcome stays open is settled at the reconciliation desk. Its own
   `clear` and `settleCase` cannot change the real ledger.
 - Nobody outside of this work has reviewed it.
