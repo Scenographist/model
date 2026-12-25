@@ -58,12 +58,13 @@ export interface SymbolRecord {
   symbol: string; kind: string; signature: string; path: string; startLine: number; endLine: number;
   blob: string; commit: string; text: string; stale: boolean; note?: string; header?: string;
 }
-/** The text is the source span itself, so a citation can be compared with the file. Stale symbols are left out: their lines no longer hold what the text says. */
-export function symbolChunks(records: readonly SymbolRecord[], scope: { project: string; license: string | null; classification: readonly Classification[] }): Chunk[] {
+/** The text is the source span itself, so a citation can be compared with the file. Stale symbols are left out: their lines no longer hold what the text says.
+ * `context` adds what the `code` arm ranks by. It gives a chunk another ID, and so it needs an admission of its own. */
+export function symbolChunks(records: readonly SymbolRecord[], { context = false, ...scope }: { project: string; license: string | null; classification: readonly Classification[]; context?: boolean }): Chunk[] {
   return records.filter((r) => !r.stale).map((r) => chunk({
     ...scope, kind: "symbol", domain: r.path.split("/")[0] as string, keys: [r.symbol, r.path, `${r.path}#${r.symbol}`], text: r.text,
     locator: { source: r.path, startLine: r.startLine, endLine: r.endLine, revision: r.blob }, version: r.commit, commit: r.commit, conflictGroup: null,
-    ...(r.note === undefined && r.header === undefined ? {} : { context: { kind: r.kind, note: r.note ?? "", header: r.header ?? "" } }),
+    ...(!context ? {} : { context: { kind: r.kind, note: r.note ?? "", header: r.header ?? "" } }),
   }));
 }
 

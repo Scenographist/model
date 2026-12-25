@@ -49,9 +49,31 @@ node bin/run.mjs scripts/measure-index.ts ../scenographist reference.json
 
 Reference digest: `d4d15b729bf93de93bc50f97eb1813dca88b95de366eaceedd8558ebeaefa1a1`. The file isn't committed.
 
+## The pin and the latest product
+
+Product PR 873 was merged on 2026-12-25 (`de9c8fb443edabf386632455b8d18275ade38685`). The pin has not moved: that is a decision of its own. Measured on a throwaway checkout, with the reference made again for the newer commit:
+
+| | Pin `0c376906`, its own builder | Pin, builder of `c6376331` | `c6376331571a555799a2dfd069d705c2d3f6816a`, its own builder |
+| --- | ---: | ---: | ---: |
+| TypeScript | 99.4% of 8,399 | 100% | 100% of 9,248 |
+| TSX | 100% of 1,633 | 100% | 100% of 1,755 |
+| JavaScript | 99.4% of 2,522 | 100% | 100% of 2,737 |
+| Python | 77.1% of 956 | 100% | 100% of 1,181 |
+| SQL | 86.5% of 171 | 100% | 100% of 174 |
+| Declarations missed | 306 of 13,681 | 0 | 0 of 15,095 |
+| Listed by the index only | 0 | 1 | 1 |
+
+So the index needs no change for the newer product, and moving the pin would close the Python and SQL gap. The reference still has no independent reviewer, so L1 stays blocked with either.
+
+Not measured or not read at `c6376331`:
+
+- 13 files where the tree-sitter grammar reports an error (12 at the pin). The index reads them; the reference leaves them out.
+- 13 SQL files outside `migrations/`, and 64 files outside the roots of the product graph (63 at the pin).
+- 1,027 of 2,882 files have no declarations: configuration, workflows, documents, images, and also 3 Rust, 3 GDScript and 17 shell files. They are listed with path and digest, without symbols, so code search cannot find them.
+
 ## Product pull requests at this pin
 
-- **873** (head `9a4fab2f8406d14603d5ef882549d05b4211728c`): same graph contract, more declarations. The index works with either builder; symbol ids of existing declarations don't change.
+- **873** (head `9a4fab2f8406d14603d5ef882549d05b4211728c`, merged since): same graph contract, more declarations. The index works with either builder; symbol ids of existing declarations don't change.
 - **968** (head `4e8ee4471e2e58c37272a0eacb09d3e81d6fc78c`): leaves both graph modules as they are.
 
 Neither is in the pin.

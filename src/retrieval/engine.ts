@@ -135,7 +135,8 @@ export class RetrievalEngine {
     const { arms, embedder } = this.#o;
     const code = arms.includes("code");
     const scope = { chunks, lexical: arms.includes("lexical") ? new LexicalIndex(code ? chunks.filter((c) => c.kind !== "symbol") : chunks) : null, code: code ? new CodeIndex(chunks.filter((c) => c.kind === "symbol")) : null, vector: arms.includes("vector") ? new VectorIndex(chunks, embedder as Embedder) : null };
-    if (this.#scopes.size >= 16) this.purge();
+    // One goes, not all: a caller who keeps changing the filter may not empty everybody's cache.
+    if (this.#scopes.size >= 16) { const [oldest, old] = this.#scopes.entries().next().value as [string, Scope]; old.lexical?.close(); this.#scopes.delete(oldest); }
     this.#scopes.set(key, scope);
     return scope;
   }
@@ -160,7 +161,7 @@ export class RetrievalEngine {
 
   query(query: Query): Answer {
     const limit = query.limit ?? 5;
-    requireThat(Number.isSafeInteger(limit) && limit >= 1 && limit <= 50 && query.text.length <= 4_000 && /^[0-9a-f]{40}$/.test(query.commit), "invalid-query");
+    requireThat(Number.isSafeInteger(limit) && limit >= 1 && limit <= 50 && query.text.length <= 4_000 && Object.values(query.filter ?? {}).every((v) => v === undefined || typeof v === "string" || v.length <= 200) && /^[0-9a-f]{40}$/.test(query.commit), "invalid-query");
     const epoch = this.#epochNow();
     if (epoch === null || query.purpose === "training") return NOTHING;
     const { embedder, reranker, arms } = this.#o;
@@ -168,10 +169,12 @@ export class RetrievalEngine {
         (reranker && !this.#artifactAllowed(reranker.artifactDigest, query, epoch))) return NOTHING;
     const usable = this.#o.chunks.filter((c) => wanted(c, query.filter) && this.#mayUse(c, query, epoch));
     if (!usable.length) return NOTHING;
-    const scopeKey = this.cacheKey(query, epoch, usable.map((c) => c.id)), key = digestOf([scopeKey, query.text]);
+    // A filter narrows the search. It never hides that somebody disagrees with a result.
+    const versions = this.#o.chunks.filter((c) => c.conflictGroup !== null && this.#mayUse(c, query, epoch));
+    const scopeKey = this.cacheKey(query, epoch, usable.map((c) => c.id)), key = digestOf([scopeKey, query.text, versions.map((c) => c.id).sort(byText)]);
     let ids = this.#answers.get(key)?.ids;
     if (!ids) {
-      ids = this.#withDisputes(this.#rank(this.#scope(scopeKey, usable), query), usable);
+      ids = this.#withDisputes(this.#rank(this.#scope(scopeKey, usable), query), versions);
       if (this.#answers.size >= this.#o.cacheSize) this.#answers.delete(this.#answers.keys().next().value as string);
       this.#answers.set(key, { ids });
     }
@@ -183,12 +186,12 @@ export class RetrievalEngine {
   }
 
   /** A disputed claim brings every version the caller may see, directly behind the first one that ranked. */
-  #withDisputes(ids: readonly string[], usable: readonly Chunk[]): string[] {
+  #withDisputes(ids: readonly string[], versions: readonly Chunk[]): string[] {
     const out = new Set<string>();
     for (const id of ids) {
       out.add(id);
       const group = (this.#byId.get(id) as Chunk).conflictGroup;
-      if (group !== null) for (const c of usable) if (c.conflictGroup === group) out.add(c.id);
+      if (group !== null) for (const c of versions) if (c.conflictGroup === group) out.add(c.id);
     }
     return [...out];
   }

@@ -10,14 +10,27 @@ export interface RetrievalSymbol {
 /** The corpus refuses longer text, and cutting it would break the match between a chunk and its lines. */
 export const MAX_RECORD_TEXT = 32 * 1024;
 
-const MAX_COMMENT = 4 * 1024, HEADER_LINES = 12;
-const LINE = /^\s*(?:\/\/|--|#(?!!))/, BLOCK_END = /\*\/\s*$/;
-function noteAbove(lines: readonly string[], startLine: number): string {
-  const out: string[] = [];
-  let i = startLine - 2;
-  if (BLOCK_END.test(lines[i] ?? "")) for (; i >= 0; i--) { out.unshift(lines[i] as string); if ((lines[i] as string).includes("/*")) break; }
-  else for (; i >= 0 && LINE.test(lines[i] as string); i--) out.unshift(lines[i] as string);
-  return out.join("\n").slice(0, MAX_COMMENT);
+const MAX_COMMENT = 4 * 1024, MAX_LINES = 200, HEADER_LINES = 12;
+const HASH = /^\s*#(?!!)/, DASHES = /^\s*--/, SLASHES = /^\s*\/\//;
+const markerOf = (path: string): RegExp => (/\.(?:py|sh|ya?ml|toml)$/.test(path) ? HASH : path.endsWith(".sql") ? DASHES : SLASHES);
+/** The comment that ends right above a line, and nothing else: a neighbour's code may belong to somebody who may not read it here. */
+export function noteAbove(lines: readonly string[], startLine: number, path: string): string {
+  const out: string[] = [], last = startLine - 2, stop = Math.max(0, last - MAX_LINES), marker = markerOf(path);
+  let i = last;
+  const above = (lines[last] ?? "").trimEnd();
+  if (marker !== HASH && above.endsWith("*/")) {
+    // `/* a */ code(); /* b */` is code between two comments.
+    if (above.slice(0, -2).includes("*/")) return "";
+    for (; ; i--) {
+      const line = lines[i];
+      if (i < stop || line === undefined || (i < last && line.includes("*/"))) return "";
+      out.push(line);
+      if (/^\s*\/\*/.test(line)) break;
+      // The comment opened behind code on this line.
+      if (i === last && line.includes("/*") && !/^\s*\*/.test(line)) return "";
+    }
+  } else for (; i >= stop && marker.test(lines[i] as string); i--) out.push(lines[i] as string);
+  return out.reverse().join("\n").slice(0, MAX_COMMENT);
 }
 const headerOf = (lines: readonly string[]): string => lines.slice(0, HEADER_LINES).filter((l) => /^\s*(?:\/\/|\/?\*|--)/.test(l)).join("\n").slice(0, MAX_COMMENT);
 
@@ -34,7 +47,7 @@ export function retrievalSymbols(index: SymbolIndex, include: (path: string) => 
       if (!text.trim() || text.length > MAX_RECORD_TEXT) { omitted.push({ key: s.key, reason: text.trim() ? `longer than ${MAX_RECORD_TEXT} characters` : "empty" }); continue; }
       const { path, blob, commit, startLine, endLine } = d.span;
       // Read from the commit's own objects, so it cannot be stale against that commit.
-      records.push({ symbol: s.name, kind: d.kind, signature: d.signature, path, startLine, endLine, blob, commit, text, stale: false, note: noteAbove(file.lines, startLine), header: file.header });
+      records.push({ symbol: s.name, kind: d.kind, signature: d.signature, path, startLine, endLine, blob, commit, text, stale: false, note: noteAbove(file.lines, startLine, path), header: file.header });
     }
   }
   return { records, omitted };

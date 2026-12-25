@@ -59,8 +59,10 @@ expected sources and the script, so this tests the checks and not a model.**
 | Recall@5, question without any symbol name | 0 of 5: this port cannot search | 3 of 5 |
 | Latency per question, median and maximum | 32 ms, 4.4 s | 1.8 s, 10.4 s |
 
-The two missed by search are long functions: `SceneGraph.commit` (204 lines) and
-`handleQueueBatch` (47 lines). Latency is one run on a shared container, with 5,823
+The two missed by search were long functions: `SceneGraph.commit` (204 lines) and
+`handleQueueBatch` (47 lines). Without test files in the searched code it is 4 of 5, both
+with the word search and with the `code` arm of [retrieval](retrieval.md). The integration
+test now runs that way. `SceneGraph.commit` is still missed, at place 13. Latency is one run on a shared container, with 5,823
 chunks and 24 steps. The first question also builds the reference index.
 
 The right-hand column was run in a throwaway merge with

@@ -34,7 +34,7 @@ The key covers corpus, project, principal, commit, purpose, revocation epoch, th
 | hybrid, fake vectors | 0.76 | 0.76 | 0 of 15 | 4 of 4 | 4 of 17 |
 | hybrid + fake reranker | 0.76 | 0.76 | 0 of 15 | 4 of 4 | 4 of 17 |
 
-- **Paraphrases mostly fail.** Recall@5 is 0.2 for the five paraphrased queries and 1.0 for identifiers, plain wording and conflicts. A real embedding model might help. That needs an admitted model and a separately labelled set.
+- **Paraphrases mostly fail with these arms.** Recall@5 is 0.2 for the five paraphrased queries and 1.0 for identifiers, plain wording and conflicts. A real embedding model might help. That needs an admitted model and a separately labelled set.
 - **Vectors and reranking show no benefit here**, so both stay off.
 - Median latency is under 1 ms at this size. That says nothing about a full corpus.
 
@@ -44,9 +44,56 @@ The test prints the figures by domain and by kind.
 node bin/run-tests.mjs tests/retrieval/retrieval.test.ts
 ```
 
+## Code search with the `code` arm
+
+The word search drops a hit that holds less than half of the question's words. For a question in ordinary words that is nearly every hit. The arm `code` replaces it for declarations; claims keep the word search. It holds no model and is off unless `arms` names it.
+
+- The parts of a declaration are weighed apart: name, path, the comment above it, comments inside, its text, and the comment at the top of the file. Comments help to find it and are **never returned**, because they are not on the cited lines.
+- A word also matches near synonyms, for 0.6 of its worth (`src/retrieval/glossary.ts`): "lamp" finds "fixture".
+- The first 15 pass some of their score to what they use and to what uses them, inside the allowed chunks only.
+- Types, constants and columns count a little less, even a constant that holds a function. So does each further hit from one file.
+- `filter` narrows a query by kind, path or domain before anything is ranked. If a result is disputed, the other versions come with it, whatever the filter says.
+- `symbolChunks(…, { context: true })` adds the comments that this arm ranks by. Such a chunk has another ID and needs its own admission.
+
+### Measured
+
+60 questions about the product at the pin, over 4,481 declarations of `shared/`, `worker/` and `migrations/` without tests. A separate agent wrote questions and answers from the product's source alone, without seeing this code, and split them at random. I tuned on one half, committed, and then ran the sealed half once. After an independent review I repaired how comments are read, and ran both halves again: every figure stayed the same.
+
+| | Sealed, before | Sealed, `code` | Development, before | Development, `code` |
+| --- | ---: | ---: | ---: | ---: |
+| Recall@5, 24 answerable | 0.29 | **0.58** | 0.25 | 0.69 |
+| Recall@20 | 0.29 | 0.85 | 0.25 | 0.88 |
+| MRR@10 | 0.27 | 0.53 | 0.25 | 0.61 |
+| Answerable, nothing returned | 15 | 0 | 17 | 0 |
+| No answer exists, declined | 6 of 6 | **2 of 6** | 6 of 6 | 2 of 6 |
+| Citations with other text than the cited lines | 0 of 16 | 0 of 560 | 0 of 13 | 0 of 560 |
+
+| Recall@5 by kind, sealed | Questions | Before | `code` |
+| --- | ---: | ---: | ---: |
+| Names a symbol | 5 | 1.00 | 1.00 |
+| Behaviour, no name | 7 | 0.00 | 0.43 |
+| Architecture | 4 | 0.25 | 0.50 |
+| Needs several files | 4 | 0.00 | 0.50 |
+| Bug report | 4 | 0.25 | 0.50 |
+
+What this does and doesn't say:
+
+- **It no longer tells you that there is no answer.** The old engine declined because it declined nearly everything. A hit is a place to read, never proof that the question has an answer. Whoever answers has to check that, as the assistant (#14) does with quotes.
+- Four to seven questions of a kind are few: one more hit moves a figure by 14 to 25 points. Read the totals.
+- The question set has one author and no second judge. 3 answers appear in both halves. The sealed half has now been used, so the next change needs a new one.
+- I had read the development questions before I wrote the glossary. The difference between 0.69 and 0.58 shows about how much that flatters.
+- Research-backed questions are not measured: no admitted research is in this repository.
+- Splitting a question into parts and ranking each was tried, gave nothing on the development half, and was left out.
+
+The questions are in `tests/retrieval/code-questions.*.json`. No engine reads them.
+
+```bash
+node bin/run.mjs scripts/measure-retrieval.ts ../scenographist tests/retrieval/code-questions.sealed.json
+```
+
 ## Policy and admission
 
-`src/research/authority.ts` connects the ports to the policy engine (#5) and admission reader (#6). It passes the digest of what is asked about, never the class the caller gave it. Neither is on `main` yet, so the test against the real engine is skipped until then.
+`src/research/authority.ts` connects the ports to the policy engine (#5) and admission reader (#6). It passes the digest of what is asked about, never the class the caller gave it. Both are on `main`.
 
 `admission/v1` has no kind for a research claim. With the real reader, every claim is refused. That stays so until the product adds one.
 
@@ -54,4 +101,4 @@ node bin/run-tests.mjs tests/retrieval/retrieval.test.ts
 
 - Response time isn't equalised. Every chunk is checked on every query, so time grows with the whole corpus, denied chunks included. Don't expose timing to callers who may not know the corpus size.
 - `node:sqlite` is still marked experimental in Node 22.
-- The adapters to #9 (symbols), #5 (policy) and #6 (admission) are not written, because those modules aren't available yet. The ports are in `src/research/ports.ts` and `SymbolRecord` in `src/retrieval/corpus.ts`.
+- The ports are in `src/research/ports.ts`, and `SymbolRecord` in `src/retrieval/corpus.ts` is what the index (#9) supplies.

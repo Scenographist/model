@@ -15,9 +15,11 @@ const questions = JSON.parse(readFileSync(file, "utf8")) as Question[];
 const reader = openProduct(repo, readLock(new URL("../contracts/product-lock.json", import.meta.url)));
 const index = await openIndex(reader, (await buildInventory(reader)).inventory);
 const inScope = (p: string) => /^(shared|worker|migrations)\//.test(p) && !/^worker\/test\/|\.test\.tsx?$/.test(p);
-const chunks = symbolChunks(retrievalSymbols(index, inScope).records, { project: "scenographist-public", license: null, classification: ["public"] });
-const name = new Map(chunks.map((c) => [`${c.locator.source}:${c.locator.startLine}:${c.locator.endLine}:${c.textDigest}`, c.keys[2] as string]));
-const keyOf = (l: Hit["locator"], h: Hit) => name.get(`${l.source}:${l.startLine}:${l.endLine}:${h.textDigest}`) as string;
+const chunks = symbolChunks(retrievalSymbols(index, inScope).records, { project: "scenographist-public", license: null, classification: ["public"], context: true });
+// Several declarations may share one line, and a hit on it is a hit on each.
+const name = new Map<string, string[]>();
+for (const c of chunks) { const at = `${c.locator.source}:${c.locator.startLine}:${c.locator.endLine}:${c.textDigest}`; name.set(at, [...(name.get(at) ?? []), c.keys[2] as string]); }
+const keyOf = (l: Hit["locator"], h: Hit) => name.get(`${l.source}:${l.startLine}:${l.endLine}:${h.textDigest}`) ?? [];
 // The cited lines are read by Git itself, not through the index.
 const files = new Map<string, string[]>();
 const cited = (h: Hit): string => {
@@ -34,7 +36,7 @@ for (const [label, arms] of Object.entries({ before: ["exact", "lexical"], after
   const rows = questions.map((q) => {
     const started = performance.now();
     const { hits } = engine.query({ principal: "measure", project: "scenographist-public", purpose: "retrieval", commit: reader.commit, text: q.text, limit: 20 });
-    const ms = performance.now() - started, found = hits.map((h) => [h.locator, ...h.alsoAt].map((l) => keyOf(l, h)));
+    const ms = performance.now() - started, found = hits.map((h) => [h.locator, ...h.alsoAt].flatMap((l) => keyOf(l, h)));
     const place = (key: string) => { const i = found.findIndex((k) => k.includes(key)); return i < 0 ? Infinity : i; };
     const places = [...q.allOf.map(place), ...(q.anyOf.length ? [Math.min(...q.anyOf.map(place))] : [])];
     const at = (k: number) => places.filter((p) => p < k).length / places.length, best = Math.min(...places);

@@ -14,7 +14,7 @@ const PARTS = [
   { part: "comments", weight: 3, length: 0.6 }, { part: "text", weight: 1, length: 0.75 }, { part: "header", weight: 1, length: 0.5 },
 ] as const;
 const K1 = 1.2, SYNONYM = 0.6, MINOR = 0.8, SAME_FILE = 0.9, LINK = 0.2, LINK_FROM = 15, MANY_USERS = 12, DEPTH = 200;
-/** Declarations that mostly carry data. The question is more often about what something does. */
+/** Kinds that often carry data, though a constant can hold a function too. The question is more often about what something does. */
 const MINOR_KINDS = new Set(["variable", "interface", "type", "column", "index", "schema"]);
 const STOP = new Set(("a an and are as at be by do does for from how in is it of on or that the this to was what when where which who why with " +
   "we our i my you there if can not no but so any has have had get gets than then they them their its into after before still while about one some would should").split(" "));
@@ -27,8 +27,10 @@ const ENDINGS: readonly (readonly [RegExp, string])[] = [
   [/ies$/, "y"], [/(ss|x|ch|sh)es$/, "$1"], [/([^su])s$/, "$1"], [/(\w{3,})ing$/, "$1"], [/(\w{3,})ed$/, "$1"], [/(\w{4,})(ation|ition)$/, "$1"],
   [/(\w{4,})(ment|ness)$/, "$1"], [/(\w{4,})(er|or)$/, "$1"], [/(\w{3,})e$/, "$1"], [/(\w{3,})ly$/, "$1"], [/([bdgklmnprt])\1$/, "$1"],
 ];
+/** Longer runs of letters are data, and the endings take quadratic time on them. */
+const LONGEST = 40;
 /** A rough stem. It only has to be the same for forms of one word. */
-export const stem = (word: string): string => ENDINGS.reduce((w, [ending, to]) => w.replace(ending, to), word);
+export const stem = (word: string): string => word.length > LONGEST ? word : ENDINGS.reduce((w, [ending, to]) => w.replace(ending, to), word);
 
 const SYNONYMS = new Map<string, Set<string>>();
 for (const idea of IDEAS) {
