@@ -28,6 +28,11 @@ export function compareTopology(measure: (m: Mesh) => Partial<Record<keyof Count
 export const casesDigest = () => digestJson(JSON.parse(JSON.stringify(TOPOLOGY_CASES)));
 /** The verdicts a caller acts on. The other fields are diagnostics. */
 export const wrongVerdicts = (d: readonly Difference[]) => d.filter((x) => x.field === 'watertight' || x.field === 'genus');
+/** One line of the evidence file. The tests make the pinned one again and compare. */
+export function evidenceOf(oracle: MeshOracle, commit: string) {
+  const differences = compareTopology((m) => oracle.meshTopology(plain(m))), wrong = wrongVerdicts(differences);
+  return { commit, pinned: commit === PRODUCT_SHA, oracle: { ...oracle.ORACLE }, wrongVerdicts: wrong, otherDifferences: differences.length - wrong.length };
+}
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const repository = process.env['SCENO_PRODUCT_PATH'];
@@ -35,9 +40,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const commits = process.argv.slice(2);
   const runs = [];
   for (const commit of commits.length ? commits : [PRODUCT_SHA]) {
-    const oracle = await productSource(repository, undefined, commit).load(ORACLE_PATH) as unknown as MeshOracle;
-    const differences = compareTopology((m) => oracle.meshTopology(plain(m)));
-    runs.push({ commit, pinned: commit === PRODUCT_SHA, oracle: { ...oracle.ORACLE }, wrongVerdicts: wrongVerdicts(differences), otherDifferences: differences.length - wrongVerdicts(differences).length });
+    runs.push(evidenceOf(await productSource(repository, undefined, commit).load(ORACLE_PATH) as unknown as MeshOracle, commit));
   }
   console.log(JSON.stringify({ schema: 'sceno.spatial.mesh-topology-evidence/v1', cases: TOPOLOGY_CASES.length, casesSha256: casesDigest(), synthetic: true, runs }, null, 2));
 }

@@ -111,7 +111,8 @@ and `genus` also need zero repeated and zero degenerate faces.
 | `c7d86439`, [product change](https://github.com/Scenographist/scenographist/pull/1053), not merged | 2.0.0 | 0, and all counts agree |
 
 At the pin the test expects exactly those seven. It expects none once the oracle is
-2.0.0, so moving the pin needs no change here. Moving it is a separate review.
+2.0.0. Moving the pin is a separate review, and the committed evidence has to be written again then, because
+it names the pin.
 
 ```bash
 SCENO_PRODUCT_PATH=../scenographist node bin/run.mjs src/spatial/geometry/topology-evidence.ts 0c3769060f444938eb1e9a7a3e7d8a85b444665f c7d86439a1b21732c92a018b67a2e11ca6acb841

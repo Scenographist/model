@@ -125,7 +125,8 @@ export function faceAdjacency(m: Mesh): number[][] {
   const byEdge = new Map<string, number[]>();
   m.triangles.forEach((t, f) => t.forEach((i, k) => {
     const j = t[(k + 1) % 3]!, id = i < j ? `${i},${j}` : `${j},${i}`;
-    byEdge.set(id, [...(byEdge.get(id) ?? []), f]);
+    // A repeated index is no edge, as in `topology`.
+    if (i !== j) byEdge.set(id, [...(byEdge.get(id) ?? []), f]);
   }));
   const out = m.triangles.map(() => new Set<number>());
   for (const fs of byEdge.values()) for (const a of fs) for (const b of fs) if (a !== b) out[a]!.add(b);
