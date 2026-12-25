@@ -6,8 +6,8 @@ import { AuditedPolicy, type EffectResult, type JournalStore, Ledger, MemoryJour
 import type { Catalog } from '../../../../src/cloudflare/architecture/catalog/index.ts';
 import type { DispatchContext } from '../../../../src/cloudflare/identity/policy/index.ts';
 import { reviewedCatalog, syntheticFragment, SyntheticPolicy } from '../../../../src/cloudflare/identity/policy/synthetic.ts';
-import type { TrustedSession as RealSession } from '../../../../src/cloudflare/identity/profile/index.ts';
-import { seededIds } from '../../../../src/cloudflare/identity/profile/synthetic.ts';
+import { type TrustedSession as RealSession, TrustStore } from '../../../../src/cloudflare/identity/profile/index.ts';
+import { seededIds, syntheticKey } from '../../../../src/cloudflare/identity/profile/synthetic.ts';
 import jobs from '../../../../src/cloudflare/mcp/jobs/fragment.ts';
 import { auditedEffects, authorityTargets } from '../../../../src/cloudflare/mcp/jobs/host.ts';
 import { JobJournal } from '../../../../src/cloudflare/mcp/jobs/journal.ts';
@@ -48,7 +48,7 @@ export async function hostWorld({ after, audit = after?.auditStore ?? new Memory
   if (after) { for (const [k, v] of after.p.state) p.state.set(k, v); for (const [k, v] of after.p.plans) p.plans.set(k, v); p.provider.push(...after.p.provider); }
   ledger = await Ledger.open({ store: audit, project: profile.project, environment: profile.environment, clock, elapsed: () => clock.now(), ids: seededIds(name) });
   const plan = (_: RealSession, ref: string) => p.plans.get(ref) ?? null, newId = (): string => digestJson([name, ids++]).slice(0, 32);
-  const audited = new AuditedPolicy({ engine: p.engine, ledger, authority, clock, plan }), sessions = new HostSessions(authority, clock);
+  const audited = new AuditedPolicy({ engine: p.engine, ledger, authority, clock, plan, operators: new TrustStore([{ keyId: 'operator-key', role: 'operator', issuer: 'person:owner', publicKey: syntheticKey('audit operator').publicKey }]) }), sessions = new HostSessions(authority, clock);
   const policy = enginePolicy({ engine: p.engine, authority, catalog, sessions, plan, knows: (s, ref) => knows(ref) || manager.knows(s, ref) }), budget = profileBudget({ authority, sessions, clock }), record = ledgerAudit(ledger, () => authority.challenge().policyRevision);
   const effect = async (c: DispatchContext): Promise<EffectResult<unknown>> => {
     if (answer === 'refused') throw new ProviderRefused();
