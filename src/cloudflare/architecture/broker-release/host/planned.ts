@@ -10,7 +10,7 @@ import { Refusal } from '../../../../core/refusal.ts';
 import type { Plan } from '../../catalog/index.ts';
 import {
   type ChangePlan, type DispatchRequest, type DispatchResult, type EffectPorts, type EffectReceipt, type EffectResult, type Entry as PlannerEntry, type Evidence, execute, type Grant, type Guard, type Kind, KINDS, type Ledger as PlannerLedger,
-  MAX_START_DELAY_MS, planData, QUIET_MS, type Snapshot, stateDigest,
+  MAX_START_DELAY_MS, planData, planProblems, QUIET_MS, type Snapshot, stateDigest,
 } from '../../../changes/planner/index.ts';
 import { AcceptedUnseen, AuditedPolicy, type Entry, Ledger, NotSent, type Outcome, ProviderRefused } from '../../../identity/audit/index.ts';
 import { type ActionRequest, type ApprovalRequest, type DispatchContext, type LeaseFor, PolicyEngine, type PolicyOptions, type SignedApproval } from '../../../identity/policy/index.ts';
@@ -107,7 +107,7 @@ export class PlannedChanges {
   /** What an approver has to sign for this plan. They read the plan itself, by the reference in it, which comes from its digest. */
   async requestApproval(session: TrustedSession, planRef: string): Promise<ApprovalRequest> {
     const { engine } = this.#parts(), about = await this.#know(planRef);
-    if (!about) throw new Refusal('PLAN_INVALID', 'there is no such plan');
+    if (!about || planProblems(about.plan).length) throw new Refusal('PLAN_INVALID', 'there is no such plan that follows the rules of today');
     return this.#about.run(about, () => engine.requestApproval(session, this.#action(session, about.plan), about.plan.beforeDigest));
   }
 
@@ -119,7 +119,7 @@ export class PlannedChanges {
     let about: About | null, action: ActionRequest;
     try {
       about = await this.#know(planRef);
-      if (!about) throw new Refusal('PLAN_INVALID', 'there is no such plan');
+      if (!about || planProblems(about.plan).length) throw new Refusal('PLAN_INVALID', 'there is no such plan that follows the rules of today');
       action = { ...this.#action(session, about.plan), requestId };
       if (typeof guard !== 'function' && this.#o.needsGuard(about.plan) !== false) throw new Refusal('GUARD_MISSING', 'a plan of this kind runs only with the last check of its own flow');
     } catch (e) { return this.#deny(session, about! ?? null, e instanceof Refusal ? e.code : 'SOURCE_UNAVAILABLE', requestId); }
@@ -253,11 +253,12 @@ export class PlannedChanges {
       },
       provider: {
         dispatch: async (q) => {
-          // Reading took time. A stop, a revocation or a rejection since then still counts.
+          // Reading took time. A stop or a revocation since then still counts. A rejection is refused by the engine from the start of the effect on, and whoever rejects is told so.
           try { authority.assertSession(session); } catch { return { kind: 'not-sent', code: 'SESSION_NOT_LIVE' }; }
           if (engine.approval(approvalRef) === null || !engine.discover(session).includes(decision.operation)) return { kind: 'not-sent', code: 'APPROVAL_REQUIRED' };
           sent = true;
           const answer = await sender.dispatch(q, target, lease);
+          // Also if nobody waits for it any more.
           if (answer.kind === 'accepted') await ledger.accept(own.auditId);
           return answer;
         },

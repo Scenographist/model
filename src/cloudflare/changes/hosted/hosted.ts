@@ -57,10 +57,12 @@ export class HostedChanges {
   readonly needsGuard = (): boolean => true;
   /** For `PlannedOptions`. It is called after every check of the planner and the policy engine, for the one write. */
   readonly sender: ChangeSender = {
-    dispatch: async (request, _resource, lease) => {
+    dispatch: async (request, resource, lease) => {
       const work = this.#work.getStore(), notSent = { kind: 'not-sent', code: 'NOT_SENT' } as const;
       if (!work || work.plan.target.ref !== request.targetRef || digestJson({ plan: work.plan.ref }) !== request.idempotencyDigest) return notSent;
-      const { session, plan } = work, e = this.#of(plan.target.kind);
+      const { session, plan } = work, e = this.#of(plan.target.kind), own = targetOf(this.#o.authority.profile(session), plan);
+      // Policy opened the credential for this resource, so the plan has to mean the same one.
+      if (own.kind !== resource.kind || own.alias !== resource.alias) return notSent;
       let gone = false;
       const write = { permission: plan.operation!.permission, lend: (async (group, go) => (await lease(group)).use((material) => { gone = true; return go(material); })) as Lend };
       try { return await e.transport.under({ read: this.#lend(session, plan, e), write }, () => e.adapter.dispatch(request)); } catch (error) {
@@ -143,9 +145,13 @@ export class HostedChanges {
   }
 
   /** The last check of an executor, with read permits only. The host runs it once the target is reserved. */
-  #checked(session: TrustedSession, plan: ChangePlan, guard: Guard): Guard {
+  #checked(session: TrustedSession, plan: ChangePlan, grantRef: string, guard: Guard): Guard {
     const e = this.#of(plan.target.kind);
-    return async () => { try { return await e.transport.under({ read: this.#lend(session, plan, e), write: null }, guard); } catch { return 'GUARD_UNREADABLE'; } };
+    return async () => {
+      // An approval that came after the first look is not the one that the caller named.
+      if (this.#connected().ledger.byPlan(plan.ref)?.facts.approvalRef !== grantRef) return 'GRANT_MISMATCH';
+      try { return await e.transport.under({ read: this.#lend(session, plan, e), write: null }, guard); } catch { return 'GUARD_UNREADABLE'; }
+    };
   }
 
   async #run(session: TrustedSession, view: LedgerView, request: EffectRequest, guard: Guard | null): Promise<EffectResult> {
@@ -174,7 +180,7 @@ export class HostedChanges {
       if (given !== null && given !== request.grantRef) return deny('GRANT_MISMATCH');
     }
     if (!this.#executors.has(plan.target.kind)) return deny('NO_EXECUTOR');
-    const done = await this.#work.run({ session, plan }, () => changes.apply(session, { planRef: plan.ref, requestId: request.requestId, ...(guard === null ? {} : { guard: this.#checked(session, plan, guard) }), ...(request.deadlineMs === undefined ? {} : { deadlineMs: request.deadlineMs }) }));
+    const done = await this.#work.run({ session, plan }, () => changes.apply(session, { planRef: plan.ref, requestId: request.requestId, ...(guard === null ? {} : { guard: this.#checked(session, plan, request.grantRef, guard) }), ...(request.deadlineMs === undefined ? {} : { deadlineMs: request.deadlineMs }) }));
     const { auditId } = done;
     let entry: Entry | null;
     try { entry = await view.find(plan.ref); } catch { return answer('unknown', 'AUDIT_UNAVAILABLE', { auditId }); }

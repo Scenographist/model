@@ -32,14 +32,14 @@ What became of a lost answer is decided by the ledger of #84:
 | The ledger says | The job ends as |
 |---|---|
 | Applied, and the target shows it | `done` |
-| Refused by the provider, or read back as not applied after the settle time | `failed` |
+| Refused by the provider, or read back as not applied after 15 minutes, or longer where the host says so | `failed` |
 | Never reserved, and the sending ended in this process | `failed`, because nothing can have been sent |
 | Never reserved, after a restart, and the queue has no line about a send | `failed`, because nothing can have been sent |
 | Never reserved, or reserved and never started, after a restart, but the queue says that a send began | `unknown`. The ledger is an older copy |
 | Another write already answered this request | As that write ended, also after a restart |
-| Still unknown | `unknown`. It is never sent again |
+| Still unknown | `unknown`. It is never sent again. A look can settle it later: `JobManager.reconcileUnknown` |
 
-After a lost answer the ledger keeps the target closed for 15 minutes, also when a readback has settled it, because the change may still land. A new change to that target ends as `failed` with `not-sent`, and the ledger names the reason `TARGET_QUIET`. It needs a new plan and a new approval later.
+After a lost answer the ledger keeps the target closed for 15 minutes, also when a readback has settled it, because the change may still land. The jobs make their own `AuditedPolicy` for that reason: the default of #84 says after one minute that a change did not happen. A new change to that target ends as `failed` with `not-sent`, and the ledger names the reason `TARGET_QUIET`. It needs a new plan and a new approval later.
 
 Both journals refuse a line from a writer that did not see the last one. So two queues cannot go on from the same place.
 
