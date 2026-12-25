@@ -298,5 +298,5 @@ refusals. The tests create it, so it cannot drift.
 
 ## Roll back
 
-Revert the pull request. Nothing is stored outside the process, and no other
-module imports this one.
+Remove the [pipeline](pipeline.md) first, which is the only module that imports this one. Then
+revert the pull request. Nothing is stored outside the process.

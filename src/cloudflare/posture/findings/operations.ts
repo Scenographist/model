@@ -21,7 +21,7 @@ export const FINDING: Schema = object({
   exception: object({ id: CODE, state: oneOf('active', 'expired', 'not-yet-valid', 'does-not-cover'), expiresAt: UTC }),
 }, ['subject', 'observedAt', 'exception']);
 const COUNT = int(0, 100_000);
-const SUMMARY = object({ ruleRef: REF, ruleId: oneOf(...RULE_IDS), ruleVersion: int(1, 1000), passed: COUNT, deviations: COUNT, missing: COUNT, accepted: COUNT });
+export const SUMMARY: Schema = object({ ruleRef: REF, ruleId: oneOf(...RULE_IDS), ruleVersion: int(1, 1000), passed: COUNT, deviations: COUNT, missing: COUNT, accepted: COUNT });
 const OUTCOME = oneOf('pass', 'deviation', 'unknown', 'not-there');
 export const CHANGE: Schema = object({ targetRef: REF, subject: SUBJECT, verdict: oneOf(...VERDICTS), reasons: CODES, before: OUTCOME, after: OUTCOME }, ['subject']);
 
