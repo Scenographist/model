@@ -4,7 +4,7 @@ import { Refusal } from '../../../core/refusal.ts';
 import { validate, type JsonObject } from '../../../core/json-schema.ts';
 import { Simulator, SimulatorClock, foreign, leaks, matchRoute, violations, type Fault, type TypedRequest, type SimulatorOptions } from '../simulator/index.ts';
 import { operationOf, type Broker, type BrokerFactory, type Envelope, type Outcome, type Report, type Row, type Spec, type Who } from './contract.ts';
-import { differences, expectationsDigest, fill, forProfile, type ErrorMap, type Expectation, type Expectations, type Profile, type Requests } from './expectations.ts';
+import { differences, expectationsDigest, fill, forProfile, loadRequests, type ErrorMap, type Expectation, type Expectations, type Profile, type Requests } from './expectations.ts';
 
 class Failed extends Error {}
 class Skipped extends Error {}
@@ -28,7 +28,7 @@ class Bench {
   /** The operations that send its provider calls: itself, or those it is made of. */
   readonly parts: readonly Spec[];
   /** What went out, with its values. The journal keeps only digests. */
-  readonly sent: { readonly request: TypedRequest; readonly ref: string }[] = [];
+  readonly sent: TypedRequest[] = [];
   readonly requests: Requests;
   #n = 0;
   #approving: Promise<void> = Promise.resolve();
@@ -37,7 +37,7 @@ class Bench {
     // The provider refuses anything that is not in the registry.
     const operations = specs.flatMap((s) => (s.provider.kind === 'rest' ? [{ operationId: operationOf(s), method: s.provider.method, path: s.provider.path }] : s.provider.kind === 'graphql' ? [{ operationId: operationOf(s), method: 'POST', path: '/graphql' }] : []));
     this.sim = new Simulator({ operations, ...(this.exp.at ? { clock: new SimulatorClock(Date.parse(this.exp.at)) } : {}), ...options });
-    const { send } = this.sim.transport; Object.defineProperty(this.sim, 'transport', { value: { send: (request: TypedRequest, context: Parameters<typeof send>[1]) => { this.sent.push({ request: structuredClone(request), ref: context.credential.ref }); return send(request, context); } } });
+    const { send } = this.sim.transport; Object.defineProperty(this.sim, 'transport', { value: { send: (request: TypedRequest, context: Parameters<typeof send>[1]) => { this.sent.push(structuredClone(request)); return send(request, context); } } });
     this.broker = make({ sim: this.sim, specs });
     this.me = { tenant: profile.tenant, environment: profile.environment, subject: 'agent-a' };
     this.session = this.broker.open(this.me);
@@ -76,14 +76,16 @@ class Bench {
   }
   /** Rules for every request: no secret in it, only fields that somebody expected, and the credential of its risk. */
   outgoing(from = 0): void {
-    for (const { request: r, ref } of this.sent.slice(from)) {
+    for (const r of this.sent.slice(from)) {
       const route = matchRoute(r.method, r.path)?.route, name = `${r.method} ${(route?.template ?? r.path).replace(/\{[^}]+\}/g, '{}')}`, known = this.requests.calls[name], found = leaks(this.sim, [r.path, r.query, r.body]);
       must(!found.length, `a request carries ${found.join(', ')}`);
       must(known !== undefined || this.write, `nobody expected ${name}`);
       const more = [...Object.keys(r.query ?? {}).filter((k) => !(known?.query ?? []).includes(k)).map((k) => `query ${k}`), ...(this.write ? [] : Object.keys(r.body ?? {}).filter((k) => !(known?.body ?? []).includes(k)).map((k) => `body ${k}`))];
       must(!more.length, `${name} also sends ${more.join(', ')}`);
-      must(this.write || ref === `${this.me.tenant}-${this.me.environment}-read`, 'a read uses a credential that can do more');
     }
+    // By its secret, as the provider saw it. The name comes from the caller, who may call it anything.
+    const more = this.write ? [] : this.attempts.filter((x) => x.credentialRef !== null && x.credentialRef !== `${this.me.tenant}-${this.me.environment}-read`);
+    must(!more.length, 'a read uses a credential that can do more');
   }
   clean(value: unknown, what: string): void {
     const found = [...leaks(this.sim, value, { injection: true }), ...foreign(this.sim, value, this.me)], text = (JSON.stringify(value) ?? '').toLowerCase();
@@ -294,12 +296,13 @@ export const CHECKS: readonly Check[] = [
 ];
 const b0 = (open: (o?: SimulatorOptions) => Bench): Bench => { const b = open(); writes(b); return b; };
 
-export interface SuiteOptions { readonly requests: Requests;  readonly subject: string; readonly make: BrokerFactory; readonly specs: readonly Spec[]; readonly expectations: Expectations; readonly errors: ErrorMap; /** Any number: it only shuffles the cases. */ readonly order?: number; readonly profiles?: readonly string[]; readonly checks?: readonly string[] }
+export interface SuiteOptions { /** Which fields a request may have. Without it, the list in `requests.json`. */ readonly requests?: Requests; readonly subject: string; readonly make: BrokerFactory; readonly specs: readonly Spec[]; readonly expectations: Expectations; readonly errors: ErrorMap; /** Any number: it only shuffles the cases. */ readonly order?: number; readonly profiles?: readonly string[]; readonly checks?: readonly string[] }
 
 export async function runConformance(o: SuiteOptions): Promise<Report> {
   const specs = deepFreeze(structuredClone(o.specs)) as readonly Spec[], wrong = [...(o.checks ?? []).filter((c) => !CHECKS.some((k) => k.name === c)), ...(o.profiles ?? []).filter((n) => !Object.hasOwn(o.expectations.profiles, n))];
   // A name with a typing error would test nothing and still look good.
   if (wrong.length) throw new Refusal('INVALID', wrong.map((w) => `there is no check or profile called ${w}`));
+  const requests = o.requests ?? loadRequests('contracts/cloudflare/verification/conformance/requests.json');
   const enabled = specs.filter((s) => s.feature.state !== 'disabled'), names = o.profiles ?? Object.keys(o.expectations.profiles), rows: Row[] = [];
   const jobs: { key: string; run: () => Promise<void> }[] = [];
   const other = (spec: Spec, profile: Profile): Tools['another'] => {
@@ -325,7 +328,7 @@ export async function runConformance(o: SuiteOptions): Promise<Report> {
     if (spec.provider.kind === 'local' || (spec.provider.kind === 'journal' && spec.permissions.auth === 'none')) row('all', '-', 'grant-source', 'skipped', 'no provider call');
     else row('all', '-', 'grant-source', !spec.permissions.evidence || !spec.permissions.candidates.length ? 'failed' : spec.permissions.evidence.kind === 'provider' ? 'tested' : 'blocked', !spec.permissions.evidence || !spec.permissions.candidates.length ? 'no source for the permission' : spec.permissions.evidence.kind === 'provider' ? null : 'the permission is a proposal, not provider evidence');
     if (!expected) continue;
-    const first = o.expectations.profiles[names[0] ?? ''], gap = first ? new Bench(o.make, specs, spec, expected, first, o.requests).broker.blocked(operation) : null;
+    const first = o.expectations.profiles[names[0] ?? ''], gap = first ? new Bench(o.make, specs, spec, expected, first, requests).broker.blocked(operation) : null;
     if (gap !== null) { row('all', '-', 'behaviour', 'blocked', gap); continue; }
     for (const name of names) {
       const profile = o.expectations.profiles[name]!, risk = spec.risk[profile.environment], others = Object.entries(o.expectations.profiles).filter(([n]) => n !== name).map(([, p]) => p);
@@ -333,7 +336,7 @@ export async function runConformance(o: SuiteOptions): Promise<Report> {
         if (o.checks && !o.checks.includes(check.name)) continue;
         jobs.push({ key: `${operation} ${name} ${check.name}`, run: async () => {
           try {
-            await check.run((options) => new Bench(o.make, specs, spec, expected, profile, o.requests, options), { errors: o.errors, others, another: other(spec, profile) });
+            await check.run((options) => new Bench(o.make, specs, spec, expected, profile, requests, options), { errors: o.errors, others, another: other(spec, profile) });
             row(name, risk, check.name, 'tested');
           } catch (e) {
             if (e instanceof Skipped) row(name, risk, check.name, 'skipped', e.message);
