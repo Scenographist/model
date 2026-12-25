@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { compileCatalog, type Fragment, loadFragments, loadReviewed, operation, operationId, pair, request, reviewedAs } from '../../../../src/cloudflare/architecture/catalog/index.ts';
 import { currentFiles, HANDBOOK_DIR, outOfDate } from '../../../../src/cloudflare/handbook/reference/generate.ts';
-import { checkExamples, drift, handbookFiles, handbookIndex, handbookMarkdown, loadFamilies, readFamilies, walkthrough } from '../../../../src/cloudflare/handbook/reference/index.ts';
+import { checkExamples, drift, handbookFiles, handbookIndex, handbookMarkdown, INDEX_SCHEMA, loadFamilies, MAX_SHARD_BYTES, operationPages, readFamilies, readManifest, readShards, SHARD_FILE, split, walkthrough } from '../../../../src/cloudflare/handbook/reference/index.ts';
 import { block, code, text } from '../../../../src/cloudflare/handbook/reference/markdown.ts';
 
 const seeds = await loadFragments({ seedsOnly: true }), reviewed = loadReviewed({ seedsOnly: true }), families = loadFamilies();
@@ -20,18 +20,73 @@ function changed(change: (o: any) => void, { approve = true, id = LIST } = {}) {
 }
 const now = compileCatalog(seeds, { reviewed });
 const headings = (page: string): string[] => [...page.matchAll(/^### `(.+)`$/gm)].map((m) => m[1]!);
+/** All pages as one text. */
+const whole = (files: Readonly<Record<string, string>>): string => Object.keys(files).filter((f) => f.endsWith('.md')).sort().map((f) => files[f]).join('\n');
+type Index = Parameters<typeof handbookMarkdown>[0];
+const pagesOf = (index: Index): string => `${handbookMarkdown(index, families)}\n${Object.values(operationPages(index).pages).join('\n')}`;
+const write = (dir: string, files: Readonly<Record<string, string>>): void => { for (const [f, content] of Object.entries(files)) { mkdirSync(dirname(join(dir, f)), { recursive: true }); writeFileSync(join(dir, f), content); } };
 
-// A fragment that another session adds does not break the tests here. `--check` says that the page has to be made again.
-const { covers } = JSON.parse(readFileSync(join(HANDBOOK_DIR, 'index.v1.json'), 'utf8')) as { covers: string }, scope = covers === 'seeds' ? ['--seeds'] : [];
-test('the committed handbook is what its fragments generate, in any order', async () => {
-  assert.deepEqual(outOfDate(await currentFiles(covers === 'seeds')), []);
+test('the committed handbook is what the fragments of this checkout generate, in any order', async () => {
+  // If this fails, a fragment was changed: run generate.ts and review the difference.
+  assert.deepEqual(outOfDate(await currentFiles()), []);
   assert.deepEqual(handbookFiles(compileCatalog([...seeds].reverse(), { reviewed: [...reviewed].reverse() }), families, 'seeds'), await currentFiles(true));
+});
+
+test('the committed files hold every registered operation once, each within the size limit', async () => {
+  const read = (f: string): string => readFileSync(join(HANDBOOK_DIR, f), 'utf8');
+  const manifest = readManifest(read('manifest.v1.json')), index = readShards(read, INDEX_SCHEMA), catalog = compileCatalog(await loadFragments(), { reviewed: loadReviewed() });
+  const ids = catalog.operations.map(operationId).sort();
+  assert.ok(ids.length > 150, 'the whole catalogue, not the stand-ins');
+  assert.equal(manifest.covers, 'all');
+  assert.deepEqual(index.operations.map((o) => o.operation), ids);
+  // Nothing was lost in splitting: the schemas are those of the catalogue.
+  for (const o of catalog.operations) { const i = index.operations.find((x) => x.operation === operationId(o))!; for (const k of ['inputSchema', 'outputSchema', 'permissions', 'risk', 'approval', 'errors', 'paging', 'retries'] as const) assert.deepEqual(i[k], o[k], `${operationId(o)} ${k}`); }
+  for (const end of ['.md', '.json']) assert.deepEqual(manifest.shards.filter((x) => x.file.endsWith(end)).flatMap((x) => x.operations).sort(), ids);
+  for (const { file, operations } of manifest.shards) if (file.endsWith('.md')) assert.deepEqual(headings(read(file)), operations, file);
+  const front = read('handbook.md');
+  for (const id of ids) assert.equal(front.split(`[\`${id}\`](operations/`).length, 2, id);
+  assert.deepEqual(readdirSync(join(HANDBOOK_DIR, 'operations')).map((f) => `operations/${f}`).sort(), manifest.shards.map((x) => x.file));
+  for (const f of ['handbook.md', 'manifest.v1.json', ...manifest.shards.map((x) => x.file)]) assert.ok(statSync(join(HANDBOOK_DIR, f)).size <= MAX_SHARD_BYTES, f);
+  assert.ok(MAX_SHARD_BYTES * 2 <= 524_288);
+});
+
+test('a link of the first page leads to the section', async () => {
+  const files = await currentFiles();
+  const links = [...files['handbook.md']!.matchAll(/\]\((operations\/[^)#]+)#([^)]+)\)/g)];
+  assert.ok(links.length > 150);
+  for (const [, file, anchor] of links) assert.ok(headings(files[file!]!).some((h) => h.toLowerCase().replace(/[^a-z0-9_-]/g, '') === anchor), `${file}#${anchor}`);
+});
+
+test('a large part is split, and one that cannot be is refused', async () => {
+  const all = compileCatalog(await loadFragments(), { reviewed: loadReviewed() }), limit = 60_000;
+  const files = handbookFiles(all, families, 'all', { limit }), read = (f: string): string | null => files[f] ?? null;
+  for (const f of ['operations/inventory-2.v1.json', 'operations/inventory-3.v1.json', 'operations/inventory-2.md']) assert.ok(f in files, f);
+  for (const f of Object.keys(files)) assert.ok(Buffer.byteLength(files[f]!) <= limit && (['handbook.md', 'manifest.v1.json'].includes(f) || SHARD_FILE.test(f)), f);
+  assert.deepEqual(readShards(read, INDEX_SCHEMA), handbookIndex(all, families, 'all'));
+  assert.throws(() => handbookFiles(all, families, 'all', { limit: 2_000 }), /SHARD_TOO_LARGE/);
+  assert.deepEqual(split([3, 4, 5, 1, 9], (p) => p.reduce((a, b) => a + b, 0), 9), [[3, 4], [5, 1], [9]]);
+  assert.throws(() => split([10], (p) => p[0]!, 9), /SHARD_TOO_LARGE/);
+});
+
+test('an index with a missing, changed or renamed part is refused', () => {
+  const files = handbookFiles(now, families, 'seeds'), shard = Object.keys(files).find((f) => f.startsWith('operations/') && f.endsWith('.json'))!, manifest = files['manifest.v1.json']!;
+  const read = (change: Record<string, string | null>) => () => readShards((f) => (f in change ? change[f]! : files[f] ?? null), INDEX_SCHEMA);
+  assert.doesNotThrow(read({}));
+  for (const bad of [{ [shard]: null }, { [shard]: files[shard]!.replace('"offline"', '"disabled"') }, { 'manifest.v1.json': null }, { 'manifest.v1.json': '{' }, { 'manifest.v1.json': manifest.replace('operations/', '../operations/') }, { 'manifest.v1.json': manifest.replace(/"operationCount": \d+/, '"operationCount": 1') }]) assert.throws(read(bad), /INVALID_HANDBOOK/);
+});
+
+test('calls that only the planner describes are marked as proposals, and planning writes nothing', async () => {
+  const page = (await currentFiles())['handbook.md']!, part = page.slice(page.indexOf('## Proposed only')).split('\n## ')[0]!;
+  for (const id of ['state.delete/d1', 'state.delete/r2', 'state.configure/r2', 'release.promote/pages']) { assert.match(part, new RegExp(`\\| \`${id}\` \\|`)); assert.ok(!page.includes(`[\`${id}\`]`), id); }
+  assert.match(page, /\| \[`change\.plan\/create`\]\([^)]+\) \| proposal only \| `none` \|/);
+  for (const word of ['sensitive-grant', 'development-grant', 'human', 'human-and-independent', 'THROTTLED', 'UNKNOWN', 'STALE']) assert.match(page, new RegExp(`\\| \`${word}\` \\|`));
+  assert.match(page, /## Pages and retries[\s\S]*A write is sent once/);
 });
 
 test('every operation of this checkout is documented exactly once, and only an available one has a request', async () => {
   for (const [fragments, records, covers] of [[seeds, reviewed, 'seeds'], [await loadFragments(), loadReviewed(), 'all']] as const) {
     const catalog = compileCatalog(fragments, { reviewed: records });
-    const index = handbookIndex(catalog, families, covers), page = handbookFiles(catalog, families, covers)['handbook.md']!;
+    const index = handbookIndex(catalog, families, covers), page = whole(handbookFiles(catalog, families, covers));
     const ids = catalog.operations.map(operationId).sort();
     assert.deepEqual(headings(page).sort(), ids);
     assert.deepEqual(index.operations.map((o) => o.operation), ids);
@@ -49,7 +104,7 @@ test('one changed permission is detected and named, and is not available before 
   assert.deepEqual(drift(before, handbookIndex(changed(wider), families, 'seeds')), [`${LIST}: permissions`]);
   const catalog = changed(wider, { approve: false });
   assert.deepEqual(drift(before, handbookIndex(catalog, families, 'seeds')), [`${LIST}: availability`, `${LIST}: permissions`]);
-  const page = handbookFiles(catalog, families, 'seeds')['handbook.md']!;
+  const page = whole(handbookFiles(catalog, families, 'seeds'));
   assert.match(page, /### `inventory\.list\/zone`[\s\S]*?\*\*Not available\*\*: changed since its last review/);
   assert.match(page, /\| `inventory\.list` \| offline, 1 of 2 variants \|/);
   assert.match(page, /\| list zones \| `inventory\.list\/zone` \| no \|/);
@@ -57,18 +112,22 @@ test('one changed permission is detected and named, and is not available before 
   const dir = mkdtempSync(join(tmpdir(), 'handbook-'));
   try {
     const files = handbookFiles(now, families, 'seeds'), next = handbookFiles(changed(wider), families, 'seeds');
-    assert.deepEqual(outOfDate(files, dir), ['handbook.md', 'index.v1.json']);
-    for (const [f, content] of Object.entries(files)) writeFileSync(join(dir, f), content);
+    assert.deepEqual(outOfDate(files, dir), Object.keys(files));
+    write(dir, files);
     assert.deepEqual(outOfDate(files, dir), []);
-    assert.deepEqual(outOfDate(next, dir), ['handbook.md', 'index.v1.json', `${LIST}: permissions`]);
-    writeFileSync(join(dir, 'index.v1.json'), '{');
-    assert.deepEqual(outOfDate(files, dir), ['index.v1.json', 'the old index cannot be read']);
+    assert.deepEqual(outOfDate(next, dir), ['handbook.md', 'operations/inventory.v1.json', 'operations/inventory.md', 'manifest.v1.json', `${LIST}: permissions`]);
+    writeFileSync(join(dir, 'operations/old.md'), 'x');
+    writeFileSync(join(dir, 'operations/My notes.txt'), 'x');
+    assert.deepEqual(outOfDate(files, dir), ['operations/old.md: not made any more']);
+    rmSync(join(dir, 'operations/old.md'));
+    writeFileSync(join(dir, 'manifest.v1.json'), '{');
+    assert.deepEqual(outOfDate(files, dir), ['manifest.v1.json', 'the old index cannot be read']);
   } finally { rmSync(dir, { recursive: true }); }
 });
 
 test('a disabled or removed operation is shown as such', () => {
   const off = changed((o) => { o.feature = { state: 'disabled', reason: 'Its grant can also write.' }; });
-  const page = handbookFiles(off, families, 'seeds')['handbook.md']!;
+  const page = whole(handbookFiles(off, families, 'seeds'));
   const own = page.slice(page.indexOf('### `inventory.list/zone`')).split('\n### ')[0]!.slice(4);
   assert.match(own, /\*\*Not available\*\*: switched off by its owner/);
   assert.match(own, /Its grant can also write/);
@@ -107,9 +166,9 @@ test('text from a fragment stays text', () => {
   assert.throws(() => changed((o) => { o.description = evil; }), /INVALID_CATALOG/, 'the catalogue refuses it first');
   const index: any = structuredClone(handbookIndex(now, families, 'seeds'));
   for (const o of index.operations) { o.description = evil; o.feature.reason = evil; o.source.source = evil; for (const c of o.permissions.candidates) c.group = evil; }
-  const page = handbookMarkdown(index, families);
+  const page = pagesOf(index);
   assert.doesNotMatch(page, /<img|\]\(https:\/\/evil/);
-  assert.deepEqual(headings(page), headings(handbookMarkdown(handbookIndex(now, families, 'seeds'), families)));
+  assert.deepEqual(headings(page), headings(pagesOf(handbookIndex(now, families, 'seeds'))));
 });
 
 test('nothing that looks real gets into the handbook', () => {
@@ -158,7 +217,7 @@ function more(change: (all: any[]) => void = () => {}) {
 const sectionOf = (page: string, id: string): string => page.slice(page.indexOf(`### \`${id}\``)).split(/\n##/)[0]!;
 
 test('the page says where each part of a request comes from and what an answer holds, for every kind', () => {
-  const page = handbookFiles(approved(more()), families, 'all')['handbook.md']!;
+  const page = whole(handbookFiles(approved(more()), families, 'all'));
   assert.match(sectionOf(page, LIST), /query `account\.id`: `account\.id`/);
   assert.match(sectionOf(page, LIST), /\| Answers with \| a list, from `\/`\. from the provider: [^|]*`ref`/);
   assert.match(sectionOf(page, LIST), /\| `target` \| yes \| reference \|/);
@@ -170,7 +229,7 @@ test('the page says where each part of a request comes from and what an answer h
   assert.match(page, /\| `state\.create` \| internal, cannot be called \|/);
   assert.match(page, /\| reference \| `ref_` and 16 to 64/);
   const blocked = approved(more((all) => { all.at(-1).operations[1].feature = { state: 'disabled', reason: 'Not yet.' }; }));
-  assert.match(sectionOf(handbookFiles(blocked, families, 'all')['handbook.md']!, 'state.configure/default'), /\*\*Not available\*\*: uses an operation that is not available/);
+  assert.match(sectionOf(whole(handbookFiles(blocked, families, 'all')), 'state.configure/default'), /\*\*Not available\*\*: uses an operation that is not available/);
 });
 
 test('the order of keys in a fragment changes nothing', () => {
@@ -187,9 +246,9 @@ test('a changed purpose is named, and an example is run before it is printed', (
   assert.throws(() => handbookMarkdown(index, families), /UNSAFE_TEXT/);
   const odd: any = structuredClone(handbookIndex(now, families, 'seeds'));
   odd.operations.find((o: any) => o.operation === LIST).inputSchema.properties.kind = { enum: ['a|b`c'] };
-  assert.match(handbookMarkdown(odd, families), /\| `kind` \| yes \| &#34;a&#124;b&#96;c&#34; \|/);
+  assert.match(pagesOf(odd), /\| `kind` \| yes \| &#34;a&#124;b&#96;c&#34; \|/);
   odd.operations.find((o: any) => o.operation === LIST).effect = 'a|b';
-  assert.throws(() => handbookMarkdown(odd, families), /UNSAFE_TEXT: inventory\.list\/zone: /);
+  assert.throws(() => pagesOf(odd), /UNSAFE_TEXT: inventory\.list\/zone: /);
 });
 
 test('the walkthrough never answers a write, also next to a read of the same tool', async () => {
@@ -222,8 +281,8 @@ test('the commands: a strict check that never writes, also through a link', () =
   const run = (script: string, ...args: string[]) => spawnSync(process.execPath, ['--disable-warning=ExperimentalWarning', '--import', './src/testing/deny-network.ts', script, ...args], { cwd: root, encoding: 'utf8' });
   const generate = 'src/cloudflare/handbook/reference/generate.ts', file = join(dir, 'handbook.md');
   try {
-    assert.equal(run(generate, '--check', ...scope).status, 0);
-    assert.equal(run(generate, '--out', dir, ...scope).status, 0);
+    assert.equal(run(generate, '--check').status, 0);
+    assert.equal(run(generate, '--out', dir).status, 0);
     assert.equal(readFileSync(file, 'utf8'), readFileSync(join(HANDBOOK_DIR, 'handbook.md'), 'utf8'));
     writeFileSync(file, 'stale');
     symlinkSync(root, join(dir, 'link'));

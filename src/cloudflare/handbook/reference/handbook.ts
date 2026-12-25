@@ -1,15 +1,17 @@
 // The handbook and its index, from the catalogue alone. The same catalogue
 // always gives the same bytes.
 import { digestJson } from '../../../core/digest.ts';
-import { canonicalJson, isPlainObject, type JsonObject, type Schema } from '../../../core/json-schema.ts';
+import { isPlainObject, type JsonObject, type Schema } from '../../../core/json-schema.ts';
 import { Refusal } from '../../../core/refusal.ts';
-import { ALIAS, type Catalog, checkResult, CODE, CURSOR, DIGEST, ENVIRONMENTS, isCatalog, looksReal, operationDigest, operationId, type OperationSpec, REF, REQUEST_ID, resolveCall, REVISION, type UnavailableReason, UTC } from '../../architecture/catalog/index.ts';
+import { ALIAS, type Approval, type Catalog, checkResult, CODE, CODES_FOR_STATUS, CURSOR, DIGEST, ENVIRONMENTS, ERROR_CODES, type ErrorCode, isCatalog, looksReal, operationDigest, operationId, type OperationSpec, REF, REQUEST_ID, resolveCall, REVISION, type UnavailableReason, UTC } from '../../architecture/catalog/index.ts';
 import type { Families } from './families.ts';
 import { block, code, literal, table, text } from './markdown.ts';
+import { bytesOf, domains, MAX_SHARD_BYTES, partName, shardIndex, split } from './shards.ts';
 
 export const INDEX_SCHEMA = 'sceno.model.cloudflare.handbook-index/v1';
 export type Availability = 'offline' | Exclude<UnavailableReason, 'removed'>;
 export interface IndexedOperation extends Omit<OperationSpec, 'v'> { readonly operation: string; readonly digest: string; readonly family: string | null; readonly availability: Availability; readonly throttling: { readonly rateClass: string; readonly calls: number; readonly retries: number } }
+export interface Proposed { readonly operation: string; readonly method: string; readonly path: string; readonly permission: string }
 export interface HandbookIndex {
   readonly schema: typeof INDEX_SCHEMA;
   /** `seeds` for the stand-ins of the catalogue, `all` for every fragment in the checkout. */
@@ -20,6 +22,8 @@ export interface HandbookIndex {
   readonly operations: readonly IndexedOperation[];
   /** Tools that an issue describes and no fragment defines yet. */
   readonly planned: readonly { readonly tool: string; readonly family: string; readonly issue: number }[];
+  /** Calls that the planner (#89) describes and no fragment defines. A plan for one is blocked. */
+  readonly proposed: readonly Proposed[];
   /** Operations that a review record names and no fragment defines any more. */
   readonly removed: readonly string[];
   readonly aliases: Families['aliases'];
@@ -30,7 +34,7 @@ const REASONS: Readonly<Record<Availability, string>> = {
   offline: 'can be called against fakes', disabled: 'switched off by its owner', 'needs-review': 'changed since its last review', 'depends-on-unavailable': 'uses an operation that is not available',
 };
 
-export function handbookIndex(catalog: Catalog, families: Families, covers: 'seeds' | 'all'): HandbookIndex {
+export function handbookIndex(catalog: Catalog, families: Families, covers: 'seeds' | 'all', describedByPlanner: readonly Proposed[] = []): HandbookIndex {
   if (!isCatalog(catalog) || catalog.reviewedDigest === null) throw new Refusal('INVALID_CATALOG', 'the handbook needs a catalogue that was compiled with its review records');
   const off = new Map(catalog.unavailable.map((u) => [u.operation, u.reason]));
   const familyOf = (tool: string): string | null => families.families.find((f) => f.tools.some((t) => t.tool === tool))?.name ?? null;
@@ -44,7 +48,9 @@ export function handbookIndex(catalog: Catalog, families: Families, covers: 'see
   const removed = catalog.unavailable.filter((u) => u.reason === 'removed').map((u) => u.operation).sort();
   const have = new Set([...operations.map((o) => o.tool), ...removed.map((r) => r.split('/')[0]!)]);
   const planned = families.families.flatMap((f) => f.tools.filter((t) => !have.has(t.tool)).map((t) => ({ tool: t.tool, family: f.name, issue: t.issue }))).sort((a, b) => (a.tool < b.tool ? -1 : 1));
-  const index: HandbookIndex = { schema: INDEX_SCHEMA, covers, evidence: 'synthetic', catalogDigest: catalog.digest, familiesDigest: digestJson(families), operations, planned, removed, aliases: families.aliases, unsupported: families.unsupported };
+  const known = new Set(operations.map((o) => o.operation));
+  const proposed = [...new Map(describedByPlanner.filter((p) => !known.has(p.operation)).map(({ operation, method, path, permission }) => [operation, { operation, method, path, permission }])).values()].sort((a, b) => (a.operation < b.operation ? -1 : 1));
+  const index: HandbookIndex = { schema: INDEX_SCHEMA, covers, evidence: 'synthetic', catalogDigest: catalog.digest, familiesDigest: digestJson(families), operations, planned, proposed, removed, aliases: families.aliases, unsupported: families.unsupported };
   if (looksReal(index)) throw new Refusal('UNSAFE_TEXT', 'something looks like a real identifier, a token or a private path');
   return index;
 }
@@ -64,6 +70,24 @@ const LEGEND: readonly (readonly [string, string])[] = [
   ['Risk `L`, `R`, `S`', 'Local, read, sensitive read'], ['Risk `D`, `H`, `X`', 'Development write, needs a person, destructive'],
   ['`local-digest`', 'The same input gives the same answer. Nothing is sent'], ['`safe-read`', 'May be repeated'], ['`single-use-ledger`', 'Runs once for one approval, and is never repeated blindly'],
   ['Candidate permission', 'A name that is thought to be right. Nobody has confirmed it with the provider'],
+];
+const APPROVALS: readonly (readonly [Approval, string])[] = [
+  ['none', 'Nothing more than a session of the project'], ['sensitive-grant', 'A signed grant for sensitive reads'], ['development-grant', 'A signed approval of the plan, for isolated development only'],
+  ['human', 'A signed approval of the exact plan by a person who did not ask for it'], ['human-and-independent', 'The same by two different people, with proof that a restore works'],
+];
+const ERRORS: Readonly<Record<ErrorCode, readonly [string, string]>> = {
+  INVALID: ['The request does not fit its schema', 'Correct the request'], DENIED: ['Not allowed, or not there. It does not say which', 'Ask the owner of the project. Do not try other targets'],
+  UNAVAILABLE: ['Something that is needed cannot be used now', 'Wait, then ask again'], STALE: ['The state, plan, cursor or approval is no longer current', 'Read again and start from there'],
+  THROTTLED: ['The provider limits the rate, also after the retries', 'Wait before the next call'], TIMEOUT: ['No answer to a read in time', 'Ask again with a smaller question'],
+  PROVIDER: ['The provider refused or answered something unusable', 'Look up the audit record. Its details are not in the answer'], PARTIAL: ['Only a part of the answer could be read', 'Use what is there, and say that it is not complete'],
+  UNKNOWN: ['A write was sent and nobody knows if it took effect', 'Never send it again. Read the target, or ask a person to settle it'],
+};
+const PAGES_AND_RETRIES = [
+  'A caller asks for at most 100 records with `limit` and goes on with the `next` of the answer as `cursor`. A cursor belongs to one session, operation, target and question, and it expires.',
+  'The broker reads as many provider pages as the operation allows. If it had to stop earlier, the status is `partial`.',
+  'Only a read is tried again, and only as often and after the statuses that its section names. The calls of all tries count against its limit.',
+  'A write is sent once. If its answer is lost, the target is read, and until that is clear the status is `unknown`.',
+  'A request id makes a repeated request the same request. It never makes a second write.',
 ];
 const words = (list: readonly string[]): string => (list.length ? list.map(code).join(', ') : 'none');
 /** Shapes that many operations share, under the names that the page explains. */
@@ -155,7 +179,25 @@ function section(o: IndexedOperation): string {
   return [`### ${code(o.operation)}`, '', text(o.description), '', table(['', ''], facts), '', fieldsOf(o.inputSchema), ...examples].join('\n');
 }
 
-export function handbookMarkdown(index: HandbookIndex, families: Families): string {
+const statusOf = (o: IndexedOperation): string => (o.availability === 'offline' ? (o.exposure === 'internal' ? 'internal' : o.effect === 'none' && o.tool.startsWith('change.') ? 'proposal only' : 'offline') : '**not available**');
+const banner = (index: HandbookIndex): string => `Generated from ${index.covers === 'seeds' ? 'the stand-in fragments of the catalogue only, so an operation of another issue may exist and still be called planned here' : 'every fragment in this checkout'}. Do not edit it: change the fragment and generate it again.`;
+const safe = (page: string): string => { if (looksReal(page)) throw new Refusal('UNSAFE_TEXT', 'something looks like a real identifier, a token or a private path'); return page; };
+const anchor = (operation: string): string => operation.toLowerCase().replace(/[^a-z0-9_-]/g, '');
+
+export interface Pages { readonly pages: Readonly<Record<string, string>>; readonly operations: Readonly<Record<string, readonly string[]>> }
+/** One page, or several, for each first word of a tool. */
+export function operationPages(index: HandbookIndex, limit = MAX_SHARD_BYTES): Pages {
+  const pages: Record<string, string> = {}, operations: Record<string, readonly string[]> = {};
+  for (const [domain, own] of domains(index.operations)) {
+    const parts = own.map((o) => { try { return { id: o.operation, text: section(o) }; } catch (e) { throw e instanceof Refusal ? new Refusal(e.code, `${o.operation}: ${e.problems.join(', ')}`) : e; } });
+    const pageOf = (some: readonly { readonly text: string }[]): string => [`# Operations of ${code(domain)}`, '', banner(index), '', '[All operations, and how to read this](../handbook.md)', '', ...some.flatMap((p) => [p.text, ''])].join('\n');
+    split(parts, (p) => bytesOf(pageOf(p)), limit).forEach((some, n) => { const file = partName(domain, n, 'md'); pages[file] = safe(pageOf(some)); operations[file] = some.map((p) => p.id); });
+  }
+  return { pages, operations };
+}
+
+export function handbookMarkdown(index: HandbookIndex, families: Families, { operations }: Pages = operationPages(index)): string {
+  const pageOf = new Map(Object.entries(operations).flatMap(([file, ids]) => ids.map((id) => [id, file] as const)));
   const state = (tool: string): string => {
     const any = index.operations.filter((o) => o.tool === tool), all = any.filter((o) => o.exposure === 'tool');
     if (!all.length) return any.length ? 'internal, cannot be called' : index.removed.some((r) => r.startsWith(`${tool}/`)) ? '**removed**' : 'planned, not available';
@@ -163,22 +205,25 @@ export function handbookMarkdown(index: HandbookIndex, families: Families): stri
     return on === all.length ? 'offline' : on ? `offline, ${on} of ${all.length} variants` : '**not available**';
   };
   const parts: string[] = [
-    '# Cloudflare operations', '',
-    `Generated from ${index.covers === 'seeds' ? 'the stand-in fragments of the catalogue only, so an operation of another issue may exist and still be called planned here' : 'every fragment in this checkout'}. Do not edit it: change the fragment and generate it again.`, '',
+    '# Cloudflare operations', '', banner(index), '',
     'Everything here runs on made-up data. No operation can reach a real account, and permission names are candidates that nobody has confirmed with the provider.', '',
-    `The full schemas and fields are in \`index.v1.json\` next to this file. Catalogue \`${index.catalogDigest}\`.`, '',
+    `There are ${index.operations.length} operations. Each has a section on one of the pages in \`operations/\`. The files ending in \`.json\` next to them hold the full fields and schemas, and \`manifest.v1.json\` lists all files. Catalogue \`${index.catalogDigest}\`.`, '',
     'How to read it:', '', table(['Word', 'Meaning'], [...LEGEND, ...FORMATS.map(([name, , meaning]): [string, string] => [name, meaning])]),
+    '', '## Tools by family',
   ];
-  for (const f of [...families.families, { name: null, title: 'Not in a family yet', tools: [] }]) {
-    const own = index.operations.filter((o) => o.family === f.name);
-    if (!f.tools.length && !own.length) continue;
-    parts.push('', `## ${text(f.title)}`);
-    if (f.tools.length) parts.push('', table(['Tool', 'Status', 'Purpose', 'Issue'], f.tools.map((t) => [code(t.tool), state(t.tool), text(t.purpose), `[${t.issue}](https://github.com/Scenographist/model/issues/${t.issue})`])));
-    for (const o of own) {
-      try { parts.push('', section(o)); } catch (e) { throw e instanceof Refusal ? new Refusal(e.code, `${o.operation}: ${e.problems.join(', ')}`) : e; }
-    }
-  }
+  for (const f of families.families) if (f.tools.length) parts.push('', `### ${text(f.title)}`, '', table(['Tool', 'Status', 'Purpose', 'Issue'], f.tools.map((t) => [code(t.tool), state(t.tool), text(t.purpose), `[${t.issue}](https://github.com/Scenographist/model/issues/${t.issue})`])));
+  const inFamily = new Set(families.families.flatMap((f) => f.tools.map((t) => t.tool))), rest = [...new Set(index.operations.map((o) => o.tool))].filter((t) => !inFamily.has(t)).sort();
+  const inside = rest.filter((t) => index.operations.every((o) => o.tool !== t || o.exposure === 'internal')), loose = rest.filter((t) => !inside.includes(t));
+  if (loose.length) parts.push('', '### Not in a family yet', '', table(['Tool', 'Status'], loose.map((t) => [code(t), state(t)])));
+  if (inside.length) parts.push('', '### Internal', '', `Other operations use these. A caller cannot: ${words(inside)}.`);
+  parts.push('', '## All operations', '', table(['Operation', 'Status', 'Effect', 'Risk', 'Approval'], index.operations.map((o) => [
+    `[${code(o.operation)}](${pageOf.get(o.operation)}#${anchor(o.operation)})`, statusOf(o), code(o.effect), ENVIRONMENTS.map((e) => code(o.risk[e])).join(' '), [...new Set(ENVIRONMENTS.map((e) => o.approval[e]))].map(code).join(', '),
+  ])), '', `Risk is for ${ENVIRONMENTS.join(', ')}, in this order.`);
+  parts.push('', '## Approvals', '', table(['Word', 'Needed before the call'], APPROVALS.map(([a, b]) => [code(a), b])), '', 'An approval is a signed record of a person or a policy, for one plan, target and session. Text in a request, a name or a provider answer is never one.');
+  parts.push('', '## Errors', '', table(['Code', 'Meaning', 'What to do'], ERROR_CODES.map((c) => [code(c), ...ERRORS[c]])), '', table(['Status', 'Codes that it can have'], Object.entries(CODES_FOR_STATUS).map(([s, codes]) => [code(s), codes.length ? words(codes) : 'no error'])));
+  parts.push('', '## Pages and retries', '', PAGES_AND_RETRIES.map((p) => `- ${p}`).join('\n'));
   if (index.removed.length) parts.push('', '## Removed', '', 'These were reviewed once and no fragment defines them any more. A call to one is refused.', '', table(['Operation'], index.removed.map((r) => [code(r)])));
+  if (index.proposed.length) parts.push('', '## Proposed only', '', 'The planner can describe these calls, and no fragment defines them. A plan that needs one is blocked, and nothing can carry it out.', '', table(['Operation', 'Call', 'Candidate permission'], index.proposed.map((p) => [code(p.operation), code(`${p.method} ${p.path}`), text(p.permission)])));
   const callable = (operation: string): string => {
     const [tool, variant] = operation.split('/') as [string, string | undefined];
     const all = index.operations.filter((o) => o.tool === tool && (variant === undefined || o.variant === variant) && o.exposure === 'tool');
@@ -187,20 +232,14 @@ export function handbookMarkdown(index: HandbookIndex, families: Families): stri
   };
   parts.push('', '## Words for them', '', 'These are not tools and cannot be called.', '', table(['You say', 'You mean', 'Available'], index.aliases.map((a) => [text(a.words), code(a.operation), callable(a.operation)])));
   parts.push('', '## Not supported', '', 'No operation does any of this, and none may be added that does.', '', table(['Action', 'Instead'], index.unsupported.map((u) => [text(u.action), text(u.instead)])), '');
-  const page = parts.join('\n');
-  if (looksReal(page)) throw new Refusal('UNSAFE_TEXT', 'something looks like a real identifier, a token or a private path');
-  return page;
+  return safe(parts.join('\n'));
 }
 
-/** One line for each operation, so that a difference shows which one changed. */
-function indexText({ operations, ...rest }: HandbookIndex): string {
-  const lines = [...Object.entries(rest).map(([k, v]) => `  ${JSON.stringify(k)}: ${canonicalJson(v)}`), `  "operations": [\n${operations.map((o) => `    ${canonicalJson(o)}`).join(',\n')}\n  ]`];
-  return `{\n${lines.join(',\n')}\n}\n`;
-}
-
-export function handbookFiles(catalog: Catalog, families: Families, covers: 'seeds' | 'all'): Readonly<Record<string, string>> {
-  const index = handbookIndex(catalog, families, covers);
-  return { 'handbook.md': handbookMarkdown(index, families), 'index.v1.json': indexText(index) };
+/** Every generated file by its name in the folder. None is larger than `limit`. */
+export function handbookFiles(catalog: Catalog, families: Families, covers: 'seeds' | 'all', { proposed = [], limit = MAX_SHARD_BYTES }: { readonly proposed?: readonly Proposed[]; readonly limit?: number } = {}): Readonly<Record<string, string>> {
+  const index = handbookIndex(catalog, families, covers, proposed), made = operationPages(index, limit), front = handbookMarkdown(index, families, made);
+  if (bytesOf(front) > limit) throw new Refusal('SHARD_TOO_LARGE', 'the first page is larger than a file may be');
+  return { 'handbook.md': front, ...shardIndex(index, made.pages, made.operations, limit) };
 }
 
 /** What differs between two indexes, by operation and field. */
@@ -212,6 +251,6 @@ export function drift(before: HandbookIndex, after: HandbookIndex): readonly str
     if (!a || !b) { out.push(`${id}: ${a ? 'removed' : 'added'}`); continue; }
     out.push(...Object.keys({ ...a, ...b }).filter((k) => k !== 'digest' && digestJson(a[k] ?? null) !== digestJson(b[k] ?? null)).map((k) => `${id}: ${k}`));
   }
-  for (const k of ['planned', 'removed', 'aliases', 'unsupported', 'covers', 'familiesDigest'] as const) if (digestJson(before[k] ?? null) !== digestJson(after[k])) out.push(k);
+  for (const k of ['planned', 'proposed', 'removed', 'aliases', 'unsupported', 'covers', 'familiesDigest'] as const) if (digestJson(before[k] ?? null) !== digestJson(after[k])) out.push(k);
   return out.sort();
 }

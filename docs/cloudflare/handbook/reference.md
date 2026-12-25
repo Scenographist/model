@@ -3,14 +3,26 @@
 The [handbook](../../../contracts/cloudflare/handbook/reference/handbook.md) lists
 Cloudflare operations: what each asks the provider, what it needs, what it answers
 and how it refuses. Operations come from the
-[catalogue](../architecture/catalog.md). `index.v1.json` next to it holds them for
-programs, with their full schemas. There, `availability` says whether an operation
-can be called. `feature` is only what its owner wrote, also before a review.
+[catalogue](../architecture/catalog.md). The committed files cover every operation
+that a fragment in this repository defines.
 
-**The committed files cover the stand-in operations of the catalogue only.** To see
-those of the other issues too, merge their fragments and generate it again. The purposes of the tools,
-the words people use and the list of what is not supported are written by hand, in
-`families.v1.json`.
+| File | Holds |
+| --- | --- |
+| `handbook.md` | How to read it, all tools and operations with status, risk and approval, and the rules for approvals, errors, pages and retries |
+| `operations/<word>.md` | One section for each operation whose tool starts with this word |
+| `operations/<word>.v1.json` | The same for programs, with all fields and full schemas |
+| `manifest.v1.json` | Each generated file with its size, SHA-256 and operations. Also what is planned, proposed only, removed or not supported |
+| `families.v1.json` | Written by hand: the purposes of the tools, the words people use and what is not supported |
+
+In the files for programs, `availability` says whether an operation can be called.
+`feature` is only what its owner wrote, also before a review. Every answer has the same
+frame, so the manifest holds it once under `envelopes`. An operation names its frame and
+gives the schema of its `data`. `readShards` checks all digests and puts the whole index
+together again.
+
+No file is larger than 256 KiB, half of what the repository allows. A larger part is
+split into `<word>-2`, `<word>-3` and so on. If one operation alone is too large, the
+generator refuses.
 
 Everything runs on made-up data. There is no live operation, and no permission
 name was confirmed with the provider yet.
@@ -59,11 +71,10 @@ node --disable-warning=ExperimentalWarning src/cloudflare/handbook/reference/gen
 | `--seeds` | Covers the stand-ins only. Without it, every fragment in the checkout |
 | `--out <folder>` | Writes somewhere else, for example to look at the result first |
 
-Once a real fragment is merged, `--check` fails until the files are generated again.
-`npm test` does not fail for that, so that the pull requests of others are not held
-up: it compares the committed files with the stand-ins as long as they cover only
-those, and builds the handbook of all fragments in memory. So run `--check` after
-each merge of a fragment.
+`npm test` fails if the committed files are not what the fragments generate. So a
+pull request that changes a fragment also has to generate these files. After a merge
+conflict in them, take either side and generate them again. Files that are not made any
+more are removed from the committed folder. In another folder, `--check` only names them.
 
 ## Words
 
@@ -73,6 +84,8 @@ each merge of a fragment.
 | Variant | One operation of a tool, chosen by a field of the request: `inventory.list/zone` |
 | Alias | What people say for an operation. It cannot be called |
 | Planned | An issue describes it, and no fragment defines it |
+| Proposal only | Makes or checks a plan. It writes nothing |
+| Proposed only | The planner can describe the call, and no fragment defines it. Nothing can carry it out |
 | Offline | Works against fakes. There is nothing beyond that in version 1 |
 | Not available | It has a fragment, and is disabled, changed since its review, or uses something that is |
 | Removed | A review record names it, and no fragment defines it any more |
@@ -88,7 +101,7 @@ each merge of a fragment.
 2. If its tool is new, add it to a family in
    `contracts/cloudflare/handbook/reference/families.v1.json`, in a pull request to
    the owner of #104. Until then it is listed under "Not in a family yet".
-3. Do not write to `handbook.md`. A better description belongs in the fragment.
+3. Do not write to a generated file. A better description belongs in the fragment.
 
 ## When something is wrong
 
@@ -98,13 +111,13 @@ each merge of a fragment.
 | An operation is `changed since its last review` | Its pull request has to add a review record. See the catalogue |
 | `INVALID_CATALOG` with `EXAMPLES`, or `INVALID_EXAMPLE` | The example does not fit its own schema. Fix the fragment |
 | `INVALID_CATALOG` with `LOOKS_REAL`, or `UNSAFE_TEXT` | Something looks like a token, an identifier, a mail address or a home folder. Use a made-up value. Only some patterns are known, so a review still has to look |
+| `SHARD_TOO_LARGE` | One operation does not fit in a file. Make its schemas or examples smaller. Do not raise the limit |
+| `INVALID_HANDBOOK` | A generated file was changed by hand or is missing. Generate again |
 | `UNSAFE_TEXT` with the name of an operation | One of its short names has a backtick or a `\|` in it |
 | `FAIL` in the walkthrough | The fake broker and the example disagree. That is a defect, so report it |
 
 ## Not here yet
 
-- **Storage, security and monitoring have no example.** Their operations are in
-  other pull requests. #104 asks for two in each family.
 - **Every refusal reads the same**, `DENIED`. The caller must not learn why, so the
   reason is only in the audit trail.
 
