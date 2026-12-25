@@ -55,7 +55,7 @@ export class BackendError extends Error {
 
 const synthetic = new WeakSet<Backend>();
 
-/** Marks a backend that cannot reach a model. Only the fakes in this repository call it. */
+/** Marks a backend that cannot reach a model. Only the fakes here, and adapters over a fake transport, call it. */
 export function registerSyntheticBackend<T extends Backend>(backend: T): T {
   synthetic.add(backend);
   return backend;
