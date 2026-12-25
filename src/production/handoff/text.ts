@@ -1,7 +1,7 @@
 /** The dossier as Markdown for people. Names come from the scene, so nothing in them may act as markup. */
 import type { Dossier, Vec } from './contract.ts';
 
-const safe = (v: unknown): string => String(v ?? '–').replace(/[\u0000-\u001f\u007f\u2028\u2029\u202a-\u202e\u2066-\u2069]+/g, ' ').replace(/[\\`*_{}[\]<>()#|~!&@]/g, (c) => `&#${c.charCodeAt(0)};`).replace(/:\/\//g, '&#58;//');
+const safe = (v: unknown): string => String(v ?? '–').replace(/[\u0000-\u001f\u007f\u2028\u2029\u202a-\u202e\u2066-\u2069]+/g, ' ').replace(/[\\`*_{}[\]<>()#|~!&@]/g, (c) => `&#${c.charCodeAt(0)};`).replace(/:\/\//g, '&#58;//').replace(/www\./gi, (w) => `${w.slice(0, 3)}&#46;`);
 const table = (head: readonly string[], rows: readonly (readonly unknown[])[]): string => (rows.length ? [`| ${head.join(' | ')} |`, `|${head.map(() => '---').join('|')}|`, ...rows.map((r) => `| ${r.map(safe).join(' | ')} |`)].join('\n') : 'None.');
 const at = (v: Vec) => `${v.x}, ${v.y}, ${v.z}`, many = (v: readonly string[]) => (v.length ? v.join('; ') : null);
 
@@ -37,11 +37,11 @@ ${table(['File', 'Used by', 'SHA-256', 'Rights', 'Why'], d.assets.map((a) => [a.
 
 ## Lighting
 
-${table(['Id', 'Name', 'Type', 'Colour', 'Beam', 'Mounted on', 'Focus', 'Throw', 'Mode', 'Address'], d.lighting.map((l) => [l.id, l.name, l.type, l.colour, `${l.beamDeg}°`, l.mountedOn, at(l.focusM), `${l.throwM} m`, l.mode, `${l.universe}.${l.address}`]))}
+${table(['Id', 'Name', 'Type', 'Colour', 'Beam', 'Mounted on', 'Focus', 'Throw', 'Mode', 'Address'], d.lighting.map((l) => [l.id, l.name, l.type, l.colour, `${l.beamDeg}°`, l.mountedOn, at(l.focusM), `${l.throwM} m`, l.mode, [`${l.universe}.${l.address}`, ...l.moreAddresses].join('; ')]))}
 
 ## Cues
 
-${table(['Id', 'Name', 'Trigger', 'Second', 'Changes'], d.cues.map((c) => [c.id, c.name, c.trigger, c.seconds, many(c.changes.map((x) => `${x.param} of ${x.target} over ${x.overSeconds} s`))]))}
+${table(['Id', 'Name', 'Trigger', 'Second', 'Changes'], d.cues.map((c) => [c.id, c.name, c.trigger, c.seconds, many(c.changes.map((x) => `${x.param} of ${x.target}${x.overSeconds === null ? '' : ` over ${x.overSeconds} s`}`))]))}
 
 ## Exchange formats
 
