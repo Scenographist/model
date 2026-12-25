@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { digestJson } from '../../../../src/core/digest.ts';
 import { canonicalJson } from '../../../../src/core/json-schema.ts';
 import { compileCatalog, loadFragments, loadReviewed, operationId } from '../../../../src/cloudflare/architecture/catalog/index.ts';
-import { MemoryJournal } from '../../../../src/cloudflare/identity/audit/index.ts';
+import { FileJournal, MemoryJournal } from '../../../../src/cloudflare/identity/audit/index.ts';
 import type { JobRecord } from '../../../../src/cloudflare/mcp/jobs/contract.ts';
 import { JOB_OPERATIONS } from '../../../../src/cloudflare/mcp/jobs/fixtures.ts';
 import { JobJournal } from '../../../../src/cloudflare/mcp/jobs/journal.ts';
@@ -71,10 +74,10 @@ test('a changed, missing, moved or foreign line is noticed', async () => {
   }
   // Whoever can write the file can also chain it, so what the lines say is checked too.
   const chained = (bodies: readonly object[]): string[] => { let previous = JSON.parse(kept[0]!).previous as string; return bodies.map((b, seq) => { const body = { seq, previous, ...b }; previous = digestJson(body); return canonicalJson({ ...body, digest: previous }); }); };
-  const queued = { event: 'queued', record: record(1) }, started = { event: 'started', jobRef: ref('job 1'), dispatchAuditId: ref('dispatch') };
+  const queued = { event: 'queued', record: record(1) }, started = { event: 'started', jobRef: ref('job 1'), dispatchAuditId: ref('dispatch'), witness: 'sending' }, sending = { event: 'sending', jobRef: ref('job 1') }, { witness: _w, ...unpromised } = started;
   store.lines = chained([queued, started]);
   assert.equal((await open(store)).open().length, 1);
-  for (const bodies of [[queued, started, started], [queued, queued], [queued, { event: 'queued', record: record(2, { key: record(1).key }) }], [queued, { event: 'queued', record: record(2, { planRef: record(1).planRef }) }], [started], [{ event: 'queued', record: record(1, { project: 'beta-stage' }) }], [{ event: 'queued', record: record(1, { environment: 'preview' }) }]]) {
+  for (const bodies of [[queued, started, started], [queued, unpromised], [queued, sending], [queued, started, sending, sending], [queued, { event: 'retired', front: 'x' }], [queued, queued], [queued, { event: 'queued', record: record(2, { key: record(1).key }) }], [queued, { event: 'queued', record: record(2, { planRef: record(1).planRef }) }], [started], [{ event: 'queued', record: record(1, { project: 'beta-stage' }) }], [{ event: 'queued', record: record(1, { environment: 'preview' }) }]]) {
     store.lines = chained(bodies);
     await assert.rejects(open(store), code('JOURNAL_DAMAGED'));
   }
@@ -136,4 +139,89 @@ test('the same end twice is one line with one receipt', async () => {
   const receipt = await j.settle(at, 'done', 'change-observed');
   assert.deepEqual([await j.settle(at, 'done', 'change-observed'), await (await open(store)).settle(at, 'done', 'again'), store.lines.length], [receipt, receipt, 3]);
   await assert.rejects(j.settle(at, 'failed', 'not-sent'), code('ILLEGAL_TRANSITION'));
+});
+
+test('a send leaves a line first, and only one', async () => {
+  const store = new MemoryJournal(), j = await open(store), at = ref('job 1');
+  await j.reserve(record(1));
+  await assert.rejects(j.sending(at), code('ILLEGAL_TRANSITION'), 'it was not started');
+  await j.start(at, ref('dispatch'));
+  assert.equal(j.sent(at), false);
+  await j.sending(at);
+  assert.deepEqual([j.sent(at), (await open(store)).sent(at), j.sent(ref('job 9'))], [true, true, true], 'about a job that it does not know it promises nothing');
+  await assert.rejects(j.sending(at), code('ILLEGAL_TRANSITION'));
+  await j.settle(at, 'failed', 'not-sent');
+  await assert.rejects(j.sending(at), code('ILLEGAL_TRANSITION'));
+});
+
+test('a new process shuts out the old one with one line, and only one', async () => {
+  const store = new MemoryJournal(), old = await open(store), at = ref('job 1');
+  await old.reserve(record(1)); await old.start(at, ref('dispatch'));
+  const j = await open(store);
+  await j.fence(); await j.fence();
+  assert.equal(store.lines.length, 3);
+  await assert.rejects(old.sending(at), code('JOURNAL_UNAVAILABLE'), 'so it sends nothing');
+  assert.equal(j.sent(at), false);
+});
+
+const DAY = 86_400_000;
+async function aged(): Promise<{ store: MemoryJournal; j: JobJournal }> {
+  const store = new MemoryJournal(), j = await open(store);
+  for (const n of [1, 2, 3, 4]) await j.reserve(record(n, { createdAt: n * DAY }));
+  for (const n of [2, 1, 4]) { await j.start(ref(`job ${n}`), ref('dispatch')); await j.settle(ref(`job ${n}`), n === 4 ? 'unknown' : 'done', 'change-observed'); }
+  return { store, j };
+}
+
+test('old jobs can go, but never one that is open, unknown or young, nor a part of one', async () => {
+  const { store, j } = await aged(), all = [...store.lines];
+  await assert.rejects(j.retire(40 * DAY, 69 * DAY), code('RETENTION'));
+  // 3 is open. The lines of 1 and 2 go on after its line, so nothing can go yet.
+  assert.deepEqual([await j.retire(40 * DAY, 100 * DAY), store.lines], [{ dropped: 0, heldBy: ref('job 3') }, all]);
+  await j.settle(ref('job 3'), 'cancelled-before-send', 'cancelled');
+  assert.deepEqual([await j.retire(40 * DAY, 100 * DAY), store.lines.length], [{ dropped: 0, heldBy: ref('job 4') }, all.length + 1], 'nobody knows how 4 ended');
+  await j.settle(ref('job 4'), 'failed', 'change-did-not-happen');
+  await j.reserve(record(5, { createdAt: 60 * DAY })); await j.start(ref('job 5'), ref('dispatch'));
+  assert.deepEqual(await j.retire(40 * DAY, 100 * DAY), { dropped: 4, heldBy: ref('job 5') });
+  assert.deepEqual(store.lines.map((l) => (JSON.parse(l) as { event: string }).event), ['queued', 'started', 'retired']);
+  const again = await open(store);
+  assert.deepEqual([again.open().map((r) => r.jobRef), again.head], [[ref('job 5')], j.head]);
+  await again.sending(ref('job 5')); await again.settle(ref('job 5'), 'done', 'change-observed');
+  assert.equal((await open(store)).open().length, 0);
+  assert.deepEqual(await again.retire(70 * DAY, 100 * DAY), { dropped: 1, heldBy: null });
+  assert.equal((await open(store)).head.digest, again.head.digest);
+});
+
+test('a front that is missing without a word about it is noticed', async () => {
+  const { store, j } = await aged(), cut = 5, line = JSON.parse(store.lines[cut - 1]!) as { digest: string };
+  void j;
+  // A new header that fits, but no line that says who dropped the front.
+  store.header = { ...store.header!, start: { seq: cut, previous: line.digest }, retired: cut };
+  store.lines = store.lines.slice(cut);
+  await assert.rejects(open(store), code('JOURNAL_DAMAGED'));
+});
+
+test('a swap that fails leaves the old journal, and nothing more is written until it is read again', async () => {
+  const store = new MemoryJournal(), j = await open(store);
+  await j.reserve(record(1, { createdAt: 1 })); await j.settle(ref('job 1'), 'cancelled-before-send', 'cancelled');
+  const lines = [...store.lines], replace = store.replace.bind(store);
+  store.replace = async () => { throw new Error('disk full'); };
+  await assert.rejects(j.retire(40 * DAY, 100 * DAY), code('JOURNAL_UNAVAILABLE'));
+  await assert.rejects(j.reserve(record(2)), code('JOURNAL_UNAVAILABLE'));
+  store.replace = replace;
+  assert.deepEqual([store.lines, (await open(store)).open()], [lines, []]);
+});
+
+test('on disk: a process that takes over shuts out the old one, and old jobs go', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'jobs-')), path = join(dir, 'queue.jsonl'), at = (takeOver = false) => JobJournal.open({ store: new FileJournal(path, { takeOver }), project: 'alpha-stage', environment: 'production' });
+  try {
+    const old = await at();
+    await old.reserve(record(1, { createdAt: 1 })); await old.start(ref('job 1'), ref('dispatch'));
+    const j = await at(true);
+    await j.fence();
+    await assert.rejects(old.sending(ref('job 1')), code('JOURNAL_UNAVAILABLE'));
+    await j.settle(ref('job 1'), 'failed', 'change-did-not-happen');
+    assert.deepEqual(await j.retire(40 * DAY, 100 * DAY), { dropped: 1, heldBy: null });
+    const { head } = await at(true);
+    assert.deepEqual([head, readFileSync(path, 'utf8').includes(ref('job 1'))], [j.head, false]);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });
