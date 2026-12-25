@@ -645,4 +645,17 @@ test('a baseline from before the two exposure rules still counts, and nothing pa
   const { baseline } = setup();
   const twice = { target: `ref_${'1'.repeat(40)}`, workersDev: false, previewUrls: false };
   refuses(() => parseBaseline(baseline({ workers: [twice, twice] })), 'INVALID');
+  const bucket = { target: `ref_${'1'.repeat(40)}`, developmentUrl: false, customDomains: false };
+  refuses(() => parseBaseline(baseline({ buckets: [bucket, bucket] })), 'INVALID');
+});
+
+test('public addresses: what was not read beside a finding lowers its confidence, and an unknown zone is no pass', async () => {
+  const of = async (change: Case['change']) => { const s = setup(worldOf(change)); return dataOf(await s.assess()).findings.map((f) => [f.targetRef === s.ref('assets') ? f.subject : 'worker', f.classification, f.coverage, f.confidence, ...f.reasons]); };
+  const domain = '/provider/bucketDomains/-', allowed = { '/baseline/buckets/0/customDomains': true };
+  // Access in front of a workers.dev address is not read, so nobody can be sure that it is open.
+  assert.deepEqual(await of({ '/provider/subdomain/enabled': true }), [['worker', 'deviation', 'partial', 'medium']]);
+  assert.deepEqual(await of({ [domain]: { enabled: true, zone: '@here' } }), [['custom-domains', 'deviation', 'complete', 'high']]);
+  assert.deepEqual(await of({ '/provider/bucketDomains': [{ enabled: true, zone: '@here' }, { zone: '@here' }] }), [['custom-domains', 'deviation', 'partial', 'medium']]);
+  assert.deepEqual(await of({ ...allowed, [domain]: { enabled: true } }), [['custom-domains', 'missing-evidence', 'none', 'none', 'zone-not-known']]);
+  assert.deepEqual(await of({ ...allowed, [domain]: { enabled: false } }), []);
 });
