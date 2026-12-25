@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { type AuthoritySnapshot, type MemoryQuery, MemoryReader, type ReaderOptions, type Recall } from "../../src/memory/reader.ts";
 import { ESTABLISHES, evidenceProblems, KINDS, type MemoryRecord, recordId } from "../../src/memory/records.ts";
 import { quotesFrom } from "../../src/memory/source.ts";
-import { AFTER, ask, FakeAuthority, FILE, hex, repair, sha } from "./fixtures.ts";
+import { AFTER, BEFORE, ask, FakeAuthority, FILE, hex, repair, sha } from "./fixtures.ts";
 
 const LINES = ["export function applyBatch() {", "  if (batch.base !== scene.revision) throw new Stale();", "}"], DOC = { path: "docs/scene.md", blob: sha("doc") };
 const TEXTS: Record<string, readonly string[]> = { [FILE.path]: LINES, [DOC.path]: ["# Scene", "A stale batch is merged."] };
@@ -17,7 +17,7 @@ const quote = { path: FILE.path, startLine: 2, endLine: 2, text: LINES[1] as str
 
 const fact = (over: Partial<MemoryRecord> = {}) => repair({ ...plain, kind: "fact", summary: "A stale batch is refused.", statement: { topic: TOPIC, value: "refused", quotes: [quote] }, admissionId: "adm-fact", ...over });
 const bug = (over: Partial<MemoryRecord> = {}) => repair({ ...plain, kind: "bug", summary: "Undo loses the name.", fingerprint: hex("failure"), baseline: failing, reproduction: { ...seen, outcome: "fail" }, admissionId: "adm-bug", ...over });
-const hypothesis = (over: Partial<MemoryRecord> = {}) => repair({ ...plain, kind: "hypothesis", summary: "It is not the cache.", fingerprint: hex("failure"), fixed: failing, reproduction: { ...seen, outcome: "fail" }, statement: { topic: "undo/cause", value: "stale cache", quotes: [] }, admissionId: "adm-hyp", ...over });
+const hypothesis = (over: Partial<MemoryRecord> = {}) => repair({ ...plain, kind: "hypothesis", summary: "It is not the cache.", fingerprint: hex("failure"), baseline: { ...failing, sha: BEFORE }, fixed: failing, reproduction: { ...seen, outcome: "fail" }, statement: { topic: "undo/cause", value: "stale cache", quotes: [] }, admissionId: "adm-hyp", ...over });
 const wrong = (over: Partial<MemoryRecord> = {}) => repair({ ...plain, kind: "document", summary: "The page is out of date.", applies: [DOC], statement: { topic: TOPIC, value: "merged", quotes: [{ path: DOC.path, startLine: 2, endLine: 2, text: "A stale batch is merged." }] }, derivedFrom: [recordId(fact())], admissionId: "adm-doc", ...over });
 const pull = (over: Partial<MemoryRecord> = {}) => repair({ ...plain, kind: "pull-request", summary: "Adds undo.", fixed: { ...failing, attempts: ["pass"] }, pullRequest: { number: 7, headSha: AFTER }, admissionId: "adm-pr", ...over });
 
@@ -56,6 +56,8 @@ test("each kind needs its own evidence", () => {
     ["flaky-baseline", bug({ baseline: { ...failing, attempts: ["pass", "fail"] } })],
     ["not-reproduced", bug({ reproduction: seen })],
     ["not-refuted", hypothesis({ fixed: { ...failing, attempts: ["pass"] } })],
+    ["nothing-was-tried", hypothesis({ baseline: null })],
+    ["nothing-was-tried", hypothesis({ baseline: { ...failing, sha: BEFORE, assertions: ["another"] } })],
     ["no-fact-against-it", wrong({ derivedFrom: [] })],
     ["no-pull-request", pull({ pullRequest: { number: 7, headSha: sha("other head") } })],
     ["no-stable-pass", pull({ fixed: { ...failing, attempts: ["pass", "fail"] } })],
@@ -137,4 +139,44 @@ test("quotes are read from Git, at that commit and blob only", () => {
   const at = { sha: AFTER, ...FILE, startLine: 2, endLine: 2 };
   assert.equal(read(at), LINES[1]);
   for (const other of [{ sha: sha("x") }, { blob: sha("x") }, { path: "x.ts" }, { endLine: 9 }]) assert.equal(read({ ...at, ...other }), null);
+});
+
+test("only a fact, a document, a refuted explanation or a person's decision may state anything", () => {
+  const statement = { topic: TOPIC, value: "retried forever", quotes: [] }, over = { patch: null, baseline: null, fingerprint: null, rollbackSha: null, reproduction: seen, statement, origin: "model" as const };
+  for (const kind of ["test", "limitation", "dependency", "decision", "pull-request", "bug", "repair", "negative"] as const)
+    assert.ok(evidenceProblems(repair({ ...over, kind })).includes("statement-not-allowed"), kind);
+  assert.deepEqual(evidenceProblems(repair({ ...plain, kind: "decision", origin: "person", statement })), []);
+});
+
+test("what a caller does to an answer changes nothing in the memory", () => {
+  const m = memory([fact()]), one = found(m.recall()).candidates[0]?.statement as unknown as { value: string; quotes: { text: string }[] };
+  one.value = "merged";
+  (one.quotes[0] as { text: string }).text = "forged";
+  assert.deepEqual(found(m.recall()).candidates[0]?.statement, fact().statement);
+});
+
+test("a document is no longer wrong when the fact against it was replaced or is disputed", () => {
+  const agrees = { topic: TOPIC, value: "Merged ", quotes: [quote] };
+  const newer = memory([fact(), wrong(), fact({ statement: agrees, supersedes: recordId(fact()), admissionId: "adm-new" })]);
+  assert.deepEqual([found(newer.recall()).wrongDocuments, reasons(newer, wrong())], [[], ["no-fact-against-it"]]);
+  const split = memory([fact(), wrong(), fact({ statement: agrees, admissionId: "adm-new" })]);
+  assert.deepEqual([found(split.recall()).wrongDocuments, found(split.recall()).disputed.length], [[], 2]);
+});
+
+test("a remark replaces no statement, and what rests on a disputed fact is disputed", () => {
+  const other = fact({ statement: { topic: TOPIC, value: "merged", quotes: [quote] }, admissionId: "adm-other" });
+  const remark = repair({ ...plain, kind: "limitation", supersedes: recordId(fact()), admissionId: "adm-remark" }), built = repair({ derivedFrom: [recordId(fact())], admissionId: "adm-built" });
+  const r = found(memory([fact(), other, remark, built]).recall());
+  assert.deepEqual([r.disputed.map((c) => c.kind).sort(), r.candidates.map((c) => c.kind)], [["fact", "fact", "repair"], ["limitation"]]);
+});
+
+test("one limit of age leaves the others in place", () => {
+  const m = memory([fact()], { now: () => 1e12, maxAgeMs: { bug: 1 } }), state = m.authority.state;
+  m.authority.state = { ...state, generation: state.generation && { ...state.generation, expiresAt: 1e13 } };
+  assert.ok(reasons(m, fact())?.includes("evidence-too-old"));
+});
+
+test("a record that rests on a hidden one is not mentioned either", () => {
+  const m = memory([fact(), wrong()], { policy: { decide: (r: { subject: string }) => ({ allow: r.subject !== recordId(fact()).slice(2), reason: "test" }) } as never });
+  assert.deepEqual(m.reader.standing(ask({ blobs })), []);
 });

@@ -20,7 +20,7 @@ The last three are read from the authority on **every** query. This module store
 
 ## What each kind needs, and what it shows
 
-Every kind needs an independent reproduction and a third principal's review, except a decision that a person made: that needs the review only. `summary` holds the words of the author. `establishes` says what the evidence shows, and for a repair that is not that the explanation is right.
+Every kind needs an independent reproduction and a third principal's review, except a decision that no model made: that needs the review only. `summary` holds the words of the author. `establishes` says what the evidence shows, and for a repair that is not that the explanation is right.
 
 | Kind | Also needs | Returned as |
 | --- | --- | --- |
@@ -28,14 +28,14 @@ Every kind needs an independent reproduction and a third principal's review, exc
 | `test` | A stable pass at the tested commit | candidate |
 | `fact` | A statement on a topic, with quoted lines. The lines are read from Git when the record is added | candidate |
 | `bug` | A stable failure at the tested commit, no change | candidate |
-| `hypothesis` | The explanation, and a stable failure after acting on it | failed approach |
+| `hypothesis` | The explanation, and the same stable failure before and after acting on it | failed approach |
 | `document` | The wrong text, quoted, and a usable fact on the same topic that says otherwise | wrong document |
 | `pull-request` | Number, head commit, and a stable pass at that head | candidate |
 
-- **A passing test proves no sentence.** A model may write a fact with green runs and a reviewer. If the quoted lines aren't in the file, it stays a note.
-- **Contradictions.** Two usable statements on one topic with different values are both disputed. So is a statement that repeats a refuted explanation. A replaced record no longer speaks. Topics are compared as text, so two names for one topic aren't noticed.
+- **A passing test proves no sentence.** A model may write a fact with green runs and a reviewer. If the quoted lines aren't in the file, it stays a note. Only a fact, a document, a refuted explanation or a person's decision may carry a statement.
+- **Contradictions.** Two usable statements on one topic with different values are both disputed, and so is what rests on one of them. So is a statement that repeats a refuted explanation. A replaced record no longer speaks, and only a statement on the same topic replaces a statement. Topics are compared as text, so two names for one topic aren't noticed.
 - **Age.** The five new kinds carry a date. Bugs and refuted explanations count for 90 days, facts, documents and pull requests for 180, dated decisions for 365. `maxAgeMs` changes that.
-- **Why is it gone?** `standing` tells whoever keeps the memory which records are out and why: `not-admitted`, `admission-expired`, `file-changed`, `evidence-too-old`, `no-fact-against-it` or `rests-on-an-unusable-record`. It never mentions a record that the caller may not read.
+- **Why is it gone?** `standing` tells whoever keeps the memory which records are out and why: `not-admitted`, `admission-expired`, `file-changed`, `evidence-too-old`, `no-fact-against-it` or `rests-on-an-unusable-record`. It never mentions a record that the caller may not read, nor one that rests on it.
 
 ## When things change
 

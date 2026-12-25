@@ -14,7 +14,7 @@ export const ESTABLISHES: Readonly<Record<Kind, string>> = Object.freeze({
   repair: "The named assertions failed before the change and pass after it. That does not prove the explanation in the summary.",
   negative: "The named assertions still fail after this change. Another change may still help.",
   test: "The named assertions pass at this commit.",
-  decision: "A person decided this. It says what is wanted, not what the code does.",
+  decision: "This was decided and a reviewer approved it. It says what is wanted, not what the code does.",
   dependency: "An independent principal reproduced this finding about a dependency.",
   limitation: "An independent principal reproduced this limitation.",
   fact: "The quoted lines stand in these files. Whether they mean what the statement says was judged by a reader and a reviewer.",
@@ -88,6 +88,9 @@ const wellFormed = (run: Run | null): boolean => run === null || (SHA.test(run.s
 
 const NEW: ReadonlySet<Kind> = new Set(["fact", "bug", "hypothesis", "document", "pull-request"]);
 
+/** Values that differ only in case or spacing say the same. */
+export const sameValue = (value: string): string => value.normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
+
 /** Reasons a record is only a note. Empty when its evidence is complete. */
 export function evidenceProblems(r: MemoryRecord): string[] {
   const out: string[] = [];
@@ -122,6 +125,8 @@ export function evidenceProblems(r: MemoryRecord): string[] {
     } else if (r.kind === "hypothesis") {
       need(HEX.test(r.fingerprint ?? ""), "no-fingerprint");
       need(all(r.fixed, "fail") && r.fixed?.sha === r.testedSha, "not-refuted");
+      // Something was changed because of the explanation, and what failed before still fails.
+      need(all(r.baseline, "fail") && r.baseline?.sha !== r.testedSha && (r.baseline as Run).assertions.every((a) => r.fixed?.assertions.includes(a)), "nothing-was-tried");
     } else if (r.kind === "pull-request") {
       need(Number.isSafeInteger(r.pullRequest?.number) && (r.pullRequest?.number as number) > 0 && r.pullRequest?.headSha === r.testedSha, "no-pull-request");
       need(all(r.fixed, "pass") && r.fixed?.sha === r.testedSha, "no-stable-pass");
@@ -134,6 +139,8 @@ export function evidenceProblems(r: MemoryRecord): string[] {
   }
   need(r.observedAt === undefined || (Number.isSafeInteger(r.observedAt) && r.observedAt >= 0), "malformed");
   if (r.statement) {
+    // Green runs, a limitation or a merged pull request prove no sentence, so they may not carry one.
+    need(r.kind === "fact" || r.kind === "document" || r.kind === "hypothesis" || (r.kind === "decision" && r.origin === "person"), "statement-not-allowed");
     need(TOPIC.test(r.statement.topic) && r.statement.value.trim() !== "" && r.statement.quotes.every((q) => q.text.trim() !== "" && Number.isSafeInteger(q.startLine) && Number.isSafeInteger(q.endLine) && q.startLine >= 1 && q.endLine >= q.startLine), "malformed-statement");
     // Otherwise a change to the quoted file would go unnoticed.
     need(r.statement.quotes.every((q) => r.applies.some((a) => a.path === q.path)), "quote-outside-its-files");

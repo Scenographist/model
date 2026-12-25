@@ -6,7 +6,7 @@
 // apply one from here.
 import { byText } from "../research/canonical.ts";
 import { allowed, type PolicyPort, type Purpose, type Rights } from "../research/ports.ts";
-import { ESTABLISHES, evidenceProblems, recordId, type Kind, type MemoryRecord, type Statement } from "./records.ts";
+import { ESTABLISHES, evidenceProblems, sameValue, recordId, type Kind, type MemoryRecord, type Statement } from "./records.ts";
 
 export interface AdmissionRecord {
   state: "pending-review" | "approved" | "rejected" | "revoked";
@@ -120,7 +120,7 @@ export class MemoryReader {
   /** Why each record cannot be used now; an empty list if it can. A record falls with any record it rests on, and a cycle supports nothing. Null: the caller may not know about it. */
   #current(s: AuthoritySnapshot, query: MemoryQuery): Map<string, readonly string[] | null> {
     const now = this.#o.now(), state = new Map<string, readonly string[] | null | "open">();
-    const maxAge = this.#o.maxAgeMs ?? MAX_AGE_MS;
+    const maxAge = { ...MAX_AGE_MS, ...this.#o.maxAgeMs };
     const own = (id: string, r: MemoryRecord): string[] | null => {
       // Asked for each record, by its own digest: a permission for one is not a permission for the next.
       if (!allowed(this.#o.policy, { principal: query.principal, project: r.project, classification: ["internal"], purpose: query.purpose, operation: "retrieve", origin: "memory", subject: id.slice(2), now }) || r.project !== query.project || r.sourceTasks.some((task) => this.#o.holdout.has(task))) return null;
@@ -135,8 +135,6 @@ export class MemoryReader {
       const limit = maxAge[r.kind];
       // Evidence from the future has a wrong date, and then its age says nothing.
       need(r.observedAt === undefined || (now >= r.observedAt && (limit === undefined || now - r.observedAt < limit)), "evidence-too-old");
-      // The fact has to speak about the same thing and say something else, or the document is not wrong.
-      need(r.kind !== "document" || r.derivedFrom.some((x) => { const f = this.#records.get(x); return f?.kind === "fact" && f.statement?.topic === r.statement?.topic && f.statement?.value !== r.statement?.value; }), "no-fact-against-it");
       return out;
     };
     const holds = (id: string): boolean => {
@@ -145,13 +143,46 @@ export class MemoryReader {
       const r = this.#records.get(id);
       if (!r) return false;
       state.set(id, "open");
-      const problems = own(id, r);
-      if (problems && !r.derivedFrom.every(holds)) problems.push("rests-on-an-unusable-record");
+      let problems = own(id, r);
+      if (problems && !r.derivedFrom.map(holds).every(Boolean)) problems.push("rests-on-an-unusable-record");
+      // What rests on a hidden record would tell of it.
+      if (r.derivedFrom.some((x) => this.#records.has(x) && state.get(x) === null)) problems = null;
       state.set(id, problems);
       return problems !== null && !problems.length;
     };
     for (const id of this.#records.keys()) holds(id);
+    // A document is wrong only while a fact on the same topic says otherwise, and nobody replaced or disputes that fact.
+    const view = this.#view(state as Map<string, readonly string[] | null>);
+    const opposed = (r: MemoryRecord) => r.derivedFrom.some((x) => { const f = this.#records.get(x); return f?.kind === "fact" && !view.replaced.has(x) && !view.disputed.has(x) && f.statement?.topic === r.statement?.topic && sameValue(f.statement?.value ?? "") !== sameValue(r.statement?.value ?? ""); });
+    const fallen = new Set<string>();
+    for (const [id, reasons] of state) if (Array.isArray(reasons) && !reasons.length && (this.#records.get(id) as MemoryRecord).kind === "document" && !opposed(this.#records.get(id) as MemoryRecord)) { reasons.push("no-fact-against-it"); fallen.add(id); }
+    for (const id of fallen) for (const [other, reasons] of state) if (Array.isArray(reasons) && !reasons.length && (this.#records.get(other) as MemoryRecord).derivedFrom.includes(id)) { reasons.push("rests-on-an-unusable-record"); fallen.add(other); }
     return state as Map<string, readonly string[] | null>;
+  }
+
+  /** Which usable records were replaced, and which cannot all hold. A record that rests on a disputed one is disputed too. */
+  #view(state: ReadonlyMap<string, readonly string[] | null>): { replaced: ReadonlySet<string>; disputed: ReadonlySet<string> } {
+    const usable = [...state].filter(([, reasons]) => reasons?.length === 0).map(([id]) => [id, this.#records.get(id) as MemoryRecord] as const);
+    // A replacement counts only while it is itself usable. If it falls, the older record must still stand on its own.
+    // A statement is replaced only by another one on its topic: a remark about the same component does not answer it.
+    const replaced = new Set(usable.flatMap(([, r]) => { const old = r.supersedes === null ? undefined : this.#records.get(r.supersedes); return old?.component === r.component && (!old.statement || old.statement.topic === r.statement?.topic) ? [r.supersedes as string] : []; }));
+    // The same patch for the same failure, recorded as working and as not working: neither is offered as an answer.
+    const verdicts = new Map<string, Set<Kind>>();
+    const claim = (r: MemoryRecord) => (r.patch ? `${r.fingerprint}:${r.patch.digest}` : null);
+    for (const [, r] of usable) { const c = claim(r); if (c) verdicts.set(c, (verdicts.get(c) ?? new Set()).add(r.kind)); }
+    // Two statements about one topic that cannot both hold: other values, or a value that was tried and refuted.
+    const said = new Map<string, Set<string>>(), refuted = new Set<string>();
+    const point = (x: Statement) => JSON.stringify([x.topic, sameValue(x.value)]);
+    for (const [id, r] of usable) if (r.statement && !replaced.has(id)) {
+      if (r.kind === "hypothesis") refuted.add(point(r.statement));
+      else if (r.kind !== "document") said.set(r.statement.topic, (said.get(r.statement.topic) ?? new Set()).add(sameValue(r.statement.value)));
+    }
+    const contradicted = ({ kind, statement: x }: MemoryRecord) => x !== undefined && kind !== "document" &&
+      (kind === "hypothesis" ? said.get(x.topic)?.has(sameValue(x.value)) === true : (said.get(x.topic)?.size ?? 0) > 1 || refuted.has(point(x)));
+    const disputed = new Set(usable.filter(([id, r]) => !replaced.has(id) && ((verdicts.get(claim(r) ?? "")?.size ?? 0) > 1 || contradicted(r))).map(([id]) => id));
+    // A set visits what is added while it is walked.
+    for (const id of disputed) for (const [other, r] of usable) if (r.kind !== "document" && r.derivedFrom.includes(id)) disputed.add(other);
+    return { replaced, disputed };
   }
 
   /** For whoever looks after the memory: what can be used now, and why the rest cannot. A record the caller may not read is not mentioned. */
@@ -167,34 +198,18 @@ export class MemoryReader {
     if ((query.purpose as Purpose) === "training" || (query.fingerprint === undefined && query.component === undefined && query.topic === undefined)) return NOTHING;
     const s = this.#authority();
     if (!s) return NOTHING;
-    const usable = [...this.#current(s, query)].filter(([, reasons]) => reasons?.length === 0).map(([id]) => [id, this.#records.get(id) as MemoryRecord] as const);
-    // A replacement counts only while it is itself usable. If it falls, the older record must still stand on its own.
-    const replaced = new Set(usable.filter(([, r]) => r.supersedes !== null && this.#records.get(r.supersedes)?.component === r.component).map(([, r]) => r.supersedes));
+    const state = this.#current(s, query), { replaced, disputed } = this.#view(state);
+    const usable = [...state].filter(([, reasons]) => reasons?.length === 0).map(([id]) => [id, this.#records.get(id) as MemoryRecord] as const);
     const matches = usable.filter(([id, r]) => !replaced.has(id) &&
       (query.fingerprint === undefined || r.fingerprint === query.fingerprint) && (query.component === undefined || r.component === query.component) && (query.topic === undefined || r.statement?.topic === query.topic) &&
       (query.kinds === undefined || query.kinds.includes(r.kind))).sort(([a], [b]) => byText(a, b));
-    // The same patch for the same failure, recorded as working and as not working: neither is offered as an answer.
-    const verdicts = new Map<string, Set<Kind>>();
-    const claim = (r: MemoryRecord) => (r.patch ? `${r.fingerprint}:${r.patch.digest}` : null);
-    for (const [, r] of usable) { const c = claim(r); if (c) verdicts.set(c, (verdicts.get(c) ?? new Set()).add(r.kind)); }
-    // Two statements about one topic that cannot both hold: other values, or a value that was tried and refuted.
-    const said = new Map<string, Set<string>>(), refuted = new Set<string>();
-    const point = (x: Statement) => JSON.stringify([x.topic, x.value]);
-    for (const [id, r] of usable) if (r.statement && !replaced.has(id)) {
-      if (r.kind === "hypothesis") refuted.add(point(r.statement));
-      else if (r.kind !== "document") said.set(r.statement.topic, (said.get(r.statement.topic) ?? new Set()).add(r.statement.value));
-    }
-    const contradicted = ({ kind, statement: x }: MemoryRecord) => x !== undefined && kind !== "document" &&
-      (kind === "hypothesis" ? said.get(x.topic)?.has(x.value) === true : (said.get(x.topic)?.size ?? 0) > 1 || refuted.has(point(x)));
-    const inDispute = (r: MemoryRecord) => (verdicts.get(claim(r) ?? "")?.size ?? 0) > 1 || contradicted(r);
-
     const show = ([id, r]: readonly [string, MemoryRecord]): Candidate => ({
-      id, kind: r.kind, summary: r.summary, establishes: ESTABLISHES[r.kind], statement: r.statement ?? null, component: r.component, testedSha: r.testedSha, rollbackSha: r.rollbackSha, epoch: s.epoch, use: "review-only",
+      id, kind: r.kind, summary: r.summary, establishes: ESTABLISHES[r.kind], statement: structuredClone(r.statement ?? null), component: r.component, testedSha: r.testedSha, rollbackSha: r.rollbackSha, epoch: s.epoch, use: "review-only",
       evidence: { baseline: r.baseline?.receipt ?? null, fixed: r.fixed?.receipt ?? null, reproduction: r.reproduction?.receipt ?? null,
         review: (r.review as { receipt: string }).receipt, admission: r.admissionId as string, generation: (s.generation as { digest: string }).digest },
     });
-    const clear = (kinds: readonly Kind[], want: boolean) => matches.filter(([, r]) => !inDispute(r) && kinds.includes(r.kind) === want).map(show);
-    const out = { candidates: clear(["negative", "hypothesis", "document"], false), failedApproaches: clear(["negative", "hypothesis"], true), wrongDocuments: clear(["document"], true), disputed: matches.filter(([, r]) => inDispute(r)).map(show) };
+    const clear = (kinds: readonly Kind[], want: boolean) => matches.filter(([id, r]) => !disputed.has(id) && kinds.includes(r.kind) === want).map(show);
+    const out = { candidates: clear(["negative", "hypothesis", "document"], false), failedApproaches: clear(["negative", "hypothesis"], true), wrongDocuments: clear(["document"], true), disputed: matches.filter(([id]) => disputed.has(id)).map(show) };
     if (this.#authority()?.epoch !== s.epoch) return NOTHING;
     return matches.length ? { status: "found", ...out } : NOTHING;
   }
