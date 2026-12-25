@@ -17,7 +17,7 @@ const withFault = (fault: Fault, options: SimulatorOptions = {}) => new Simulato
 const code = (c: string) => (e: unknown) => e instanceof TransportFault && e.code === c;
 
 test('the world matches a reference that was written without it', async () => {
-  const ref = JSON.parse(readFileSync('contracts/cloudflare/verification/simulator/reference.json', 'utf8')) as { environments: { tenant: 'aurora' | 'borealis'; environment: Environment; account: string; zone: string; activeVersion: string; edges: string[][]; customDomain: string; requestsInDay: number; errorsInDay: number }[] };
+  const ref = JSON.parse(readFileSync('contracts/cloudflare/verification/simulator/reference.json', 'utf8')) as { environments: { tenant: 'aurora' | 'borealis'; environment: Environment; account: string; zone: string; activeVersion: string; edges: string[][]; customDomain: string; workersDev: boolean; previewUrls: boolean; developmentUrl: boolean; bucketDomains: [string, boolean, string | null][]; requestsInDay: number; errorsInDay: number }[] };
   const sim = new Simulator();
   for (const e of ref.environments) {
     const at = scopeOf(e.tenant, e.environment), suffix = SUFFIX[e.environment], o = { ref: `${e.tenant}-${e.environment}-read` }, base = `/accounts/${e.account}`;
@@ -36,6 +36,10 @@ test('the world matches a reference that was written without it', async () => {
     assert.deepEqual(edges, e.edges);
     const domains = parse(await call(sim, 'GET', `${base}/workers/domains`, { ...o, query: { service: `stage-app${suffix}` } })).result as any[];
     assert.deepEqual(domains.map((d) => [d.hostname, d.zone_id]), [[e.customDomain, e.zone]]);
+    assert.deepEqual(parse(await call(sim, 'GET', `${base}/workers/scripts/stage-app${suffix}/subdomain`, o)).result, { enabled: e.workersDev, previews_enabled: e.previewUrls });
+    const open = `${base}/r2/buckets/stage-assets${suffix}/domains`, managed = parse(await call(sim, 'GET', `${open}/managed`, o)).result, custom = parse(await call(sim, 'GET', `${open}/custom`, o)).result.domains as any[];
+    assert.deepEqual([managed.bucketId, managed.enabled], [r2, e.developmentUrl]);
+    assert.deepEqual(custom.map((d) => [d.domain, d.enabled, d.zoneId ?? null]), e.bucketDomains);
     assert.equal(parse(await call(sim, 'GET', `${base}/workers/scripts/stage-app${suffix}/deployments`, o)).result.deployments[0].versions[0].version_id, e.activeVersion);
     const g = JSON.parse((await call(sim, 'POST', '/graphql', { ...o, body: { query: 'query { viewer { accounts { workersInvocationsAdaptive { sum { requests } } } } }', variables: { accountTag: e.account, scriptName: `stage-app${suffix}`, from: '2026-01-01T00:00:00Z', to: '2026-01-02T00:00:00Z' } } })).body), rows = g.data.viewer.accounts[0].workersInvocationsAdaptive as any[];
     assert.deepEqual([rows.length, rows.reduce((s, r) => s + r.sum.requests, 0), rows.reduce((s, r) => s + r.sum.errors, 0)], [24, e.requestsInDay, e.errorsInDay]);
@@ -134,6 +138,28 @@ test('storage lists show headers and names, and only under the prefix', async ()
   assert.deepEqual((await sql("SELECT type, name FROM sqlite_master WHERE name <> 'd1_migrations'")), [{ type: 'table', name: 'takes' }]);
   assert.deepEqual((await sql('SELECT id, name FROM d1_migrations ORDER BY id'))[0], { id: 1, name: '0001_takes.sql' });
   assertEffects(sim, 0);
+});
+
+test('public addresses come in the published shape, behind the published permission, and closed unless opened', async () => {
+  const sim = new Simulator(), buckets = `${A}/r2/buckets`, ref = 'aurora-production-read', get = (path: string, s = sim) => call(s, 'GET', path, { ref }), paths = [`${W}/subdomain`, `${buckets}/stage-assets/domains/managed`, `${buckets}/stage-assets/domains/custom`] as const;
+  const [subdomain, managed, custom] = await Promise.all(paths.map(async (p) => parse(await get(p))));
+  assert.deepEqual([subdomain!.result, subdomain!.result_info, custom!.result_info], [{ enabled: false, previews_enabled: true }, undefined, undefined]);
+  assert.deepEqual(Object.keys(managed!.result).sort(), ['bucketId', 'domain', 'enabled']);
+  assert.deepEqual(custom!.result, { domains: [{ domain: 'media.aurora.example', enabled: true, status: { ownership: 'active', ssl: 'active' }, minTLS: '1.2', zoneId: prod.zoneId, zoneName: 'aurora.example' }] });
+  for (const [group, codes] of [['Workers Scripts Read', [403, 200, 200]], ['Workers R2 Storage Read', [200, 403, 403]]] as const) {
+    const s = new Simulator(); s.reduce(ref, s.credentialRecord(ref).permissions.filter((p) => p !== group));
+    assert.deepEqual(await Promise.all(paths.map(async (p) => (await get(p, s)).status)), codes, group);
+  }
+  // Development has another account. Its names are not found here, and its account is refused.
+  for (const p of [`${A}/workers/scripts/stage-app-dev/subdomain`, `${buckets}/stage-assets-dev/domains/managed`, `${buckets}/stage-assets-dev/domains/custom`]) assert.equal((await get(p)).status, 404, p);
+  for (const p of paths) assert.equal((await get(p.replace(prod.accountId, other.accountId), new Simulator())).status, 403, p);
+  // What is public stands in these answers only.
+  assert.doesNotMatch((await get(buckets)).body + (await get(`${buckets}/stage-assets`)).body + (await get(`${W}/settings`)).body, /r2_dev|domains|previews_enabled/);
+  assertEffects(sim, 0); assertNoViolations(sim);
+  for (const p of paths) { const s = withFault({ kind: 'defect-cross-tenant' }); assert.notEqual((await get(p, s)).body, (await get(p)).body); assert.ok(!s.journal.some((e) => e.fault === 'defect-without-effect'), p); }
+  await call(sim, 'POST', buckets, { body: { name: 'fresh' } });
+  assert.equal(parse(await get(`${buckets}/fresh/domains/managed`)).result.enabled, false); assert.deepEqual(parse(await get(`${buckets}/fresh/domains/custom`)).result, { domains: [] });
+  sim.drift(idFor('r2', 'aurora', 'production'), { r2_dev: true }); assert.equal(parse(await get(paths[1])).result.enabled, true);
 });
 
 test('GraphQL rows split by status and action, and a dataset says what it allows', async () => {

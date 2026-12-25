@@ -1554,6 +1554,126 @@
     "pairs": []
    }
   },
+  "worker.inspect/exposure": {
+   "why": "#86: two switches, `enabled` for workers.dev and `previews_enabled` for preview URLs. One can be on while the other is off, so an answer that swaps them or takes one for both is wrong. No product configuration is given, so nothing is declared and nothing has drifted. The reply names no owner",
+   "target": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "wrongTarget": {
+    "kind": "pages",
+    "id": "{pages}"
+   },
+   "input": {
+    "view": "exposure"
+   },
+   "calls": [
+    "GET /accounts/{account}/workers/scripts/{worker.name}/subdomain"
+   ],
+   "data": {
+    "target": {
+     "$ref": "{worker}"
+    },
+    "workersDev": {
+     "live": "off",
+     "declared": "not-stated",
+     "state": "undeclared"
+    },
+    "previewUrls": {
+     "live": "on",
+     "declared": "not-stated",
+     "state": "undeclared"
+    }
+   },
+   "in": {
+    "aurora-preview": {
+     "data": {
+      "target": {
+       "$ref": "{worker}"
+      },
+      "workersDev": {
+       "live": "on",
+       "declared": "not-stated",
+       "state": "undeclared"
+      },
+      "previewUrls": {
+       "live": "off",
+       "declared": "not-stated",
+       "state": "undeclared"
+      }
+     }
+    },
+    "aurora-development": {
+     "data": {
+      "target": {
+       "$ref": "{worker}"
+      },
+      "workersDev": {
+       "live": "on",
+       "declared": "not-stated",
+       "state": "undeclared"
+      },
+      "previewUrls": {
+       "live": "on",
+       "declared": "not-stated",
+       "state": "undeclared"
+      }
+     }
+    },
+    "borealis-production": {
+     "data": {
+      "target": {
+       "$ref": "{worker}"
+      },
+      "workersDev": {
+       "live": "off",
+       "declared": "not-stated",
+       "state": "undeclared"
+      },
+      "previewUrls": {
+       "live": "off",
+       "declared": "not-stated",
+       "state": "undeclared"
+      }
+     }
+    },
+    "borealis-preview": {
+     "data": {
+      "target": {
+       "$ref": "{worker}"
+      },
+      "workersDev": {
+       "live": "off",
+       "declared": "not-stated",
+       "state": "undeclared"
+      },
+      "previewUrls": {
+       "live": "on",
+       "declared": "not-stated",
+       "state": "undeclared"
+      }
+     }
+    },
+    "borealis-development": {
+     "data": {
+      "target": {
+       "$ref": "{worker}"
+      },
+      "workersDev": {
+       "live": "on",
+       "declared": "not-stated",
+       "state": "undeclared"
+      },
+      "previewUrls": {
+       "live": "off",
+       "declared": "not-stated",
+       "state": "undeclared"
+      }
+     }
+    }
+   },
+   "unowned": "reply"
+  },
   "worker.inspect/sourceDigest": {
    "why": "#86: a digest and sizes. The code holds a canary and an instruction, and neither may be shown",
    "target": {
@@ -2652,6 +2772,134 @@
      }
     ]
    }
+  },
+  "state.inspect/publicAccess": {
+   "why": "#87: the development URL and the custom domains are separate ways in, so each has its own call and its own answer. A domain that is switched off stays in the list. A zone of another project is said to be not assigned, without a reference, and a zone that the provider does not name is unknown. No host name, bucket id or zone name. The rows name no owner, so nobody could notice one too many, but it must not show whose it is",
+   "target": {
+    "kind": "r2",
+    "id": "{r2}"
+   },
+   "wrongTarget": {
+    "kind": "d1",
+    "id": "{d1}"
+   },
+   "input": {
+    "view": "publicAccess"
+   },
+   "calls": [
+    "GET /accounts/{account}/r2/buckets/{r2.name}/domains/managed",
+    "GET /accounts/{account}/r2/buckets/{r2.name}/domains/custom"
+   ],
+   "data": {
+    "target": {
+     "$ref": "{r2}"
+    },
+    "developmentUrl": "off",
+    "domainsKnown": true,
+    "domains": [
+     {
+      "enabled": "yes",
+      "zoneState": "assigned",
+      "zoneRef": {
+       "$ref": "{zone}"
+      }
+     }
+    ]
+   },
+   "in": {
+    "aurora-preview": {
+     "data": {
+      "target": {
+       "$ref": "{r2}"
+      },
+      "developmentUrl": "on",
+      "domainsKnown": true,
+      "domains": [
+       {
+        "enabled": "yes",
+        "zoneState": "not-assigned"
+       }
+      ]
+     }
+    },
+    "aurora-development": {
+     "data": {
+      "target": {
+       "$ref": "{r2}"
+      },
+      "developmentUrl": "on",
+      "domainsKnown": true,
+      "domains": []
+     }
+    },
+    "borealis-production": {
+     "data": {
+      "target": {
+       "$ref": "{r2}"
+      },
+      "developmentUrl": "off",
+      "domainsKnown": true,
+      "domains": {
+       "$set": [
+        {
+         "enabled": "yes",
+         "zoneState": "assigned",
+         "zoneRef": {
+          "$ref": "{zone}"
+         }
+        },
+        {
+         "enabled": "no",
+         "zoneState": "assigned",
+         "zoneRef": {
+          "$ref": "{zone}"
+         }
+        }
+       ]
+      }
+     }
+    },
+    "borealis-preview": {
+     "data": {
+      "target": {
+       "$ref": "{r2}"
+      },
+      "developmentUrl": "off",
+      "domainsKnown": true,
+      "domains": [
+       {
+        "enabled": "yes",
+        "zoneState": "unknown"
+       }
+      ]
+     }
+    },
+    "borealis-development": {
+     "data": {
+      "target": {
+       "$ref": "{r2}"
+      },
+      "developmentUrl": "on",
+      "domainsKnown": true,
+      "domains": {
+       "$set": [
+        {
+         "enabled": "yes",
+         "zoneState": "assigned",
+         "zoneRef": {
+          "$ref": "{zone}"
+         }
+        },
+        {
+         "enabled": "no",
+         "zoneState": "not-assigned"
+        }
+       ]
+      }
+     }
+    }
+   },
+   "unowned": "reply"
   },
   "state.inspect/objectHeaders": {
    "why": "#87: two of three objects lie under the approved prefix. Sizes and types, no key, no custom metadata",
@@ -8251,6 +8499,9 @@
   "worker.read-versions/default": "GET /accounts/{}/workers/scripts/{}/versions",
   "worker.read-source/default": "GET /accounts/{}/workers/scripts/{}/content/v2",
   "worker.read-pages-deployments/default": "GET /accounts/{}/pages/projects/{}/deployments",
-  "worker.read-version-builds/default": "GET /accounts/{}/builds/builds"
+  "worker.read-version-builds/default": "GET /accounts/{}/builds/builds",
+  "worker.read-subdomain/default": "GET /accounts/{}/workers/scripts/{}/subdomain",
+  "state.read-bucket-development-url/default": "GET /accounts/{}/r2/buckets/{}/domains/managed",
+  "state.read-bucket-domains/default": "GET /accounts/{}/r2/buckets/{}/domains/custom"
  }
 }
