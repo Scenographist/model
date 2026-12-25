@@ -117,7 +117,7 @@ class Composed implements Broker {
     const journal = new MemoryJournal(), desk: Desk = { policy, journal, ledger: null, ready: Promise.resolve(), refresh: async () => { for (const [ref, id, zoneId] of at) policy.t.directory.set(ref, { id, accountId: account.accountId, zoneId, observedAt: clock.now() }); await policy.t.healthy(); } };
     // A test can plant a defect in the real parts.
     this.#more.tamper?.(desk);
-    desk.ready = (async () => { desk.ledger = await Ledger.open({ store: journal, project: who.tenant, environment: who.environment, clock, ids: () => String(++this.#serial).padStart(32, '0') }); })();
+    desk.ready = (async () => { desk.ledger = await Ledger.open({ store: journal, project: who.tenant, environment: who.environment, clock, elapsed: () => clock.now(), ids: () => String(++this.#serial).padStart(32, '0') }); })();
     this.#desks.set(name, desk); return desk;
   }
 
