@@ -1,14 +1,16 @@
 // Runs the installed Claude Code program against the fixture server and records what it saw.
 // Not part of `npm test`: CI does not have the program. By hand, from a clean checkout:
-//   node tests/cloudflare/mcp/clients/claude-code-run.mjs <path of claude> <YYYY-MM-DD> <file for the record>
+//   unshare -rn node tests/cloudflare/mcp/clients/claude-code-run.mjs <path of claude> <YYYY-MM-DD> <file for the record>
 // The program is real and the model is not. A small server on this machine takes the place of the
-// model and asks for a fixed list of tool calls, so no model is called, nothing leaves the machine
-// and nothing is spent. The program gets an empty home folder and no credential. This shows that
+// model and asks for a fixed list of tool calls, so no model is called and nothing is spent.
+// `unshare -rn` gives the run a network of its own that has only a loopback device, and without
+// that it stops, so nothing can leave the machine. The program gets an empty home folder and no
+// credential, and the run stops where settings for the whole machine exist. This shows that
 // Claude Code starts the server, offers its tools and carries calls and answers. It says nothing
 // about which tools a model would choose.
 import { execFile, execFileSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -17,6 +19,11 @@ import { isDeepStrictEqual } from 'node:util';
 import { TARGETS } from '../../../../src/cloudflare/mcp/server/fixtures.ts';
 
 const [program, day, out] = [resolve(process.argv[2]), process.argv[3], resolve(process.argv[4])];
+const devices = readFileSync('/proc/net/dev', 'utf8').split('\n').slice(2).map((l) => l.split(':')[0].trim()).filter(Boolean);
+if (devices.join() !== 'lo') throw new Error('start this with unshare -rn, so that it has no network');
+if (existsSync('/etc/claude-code')) throw new Error('this machine has settings of its own for Claude Code');
+// A new network starts with its loopback device switched off: SIOCSIFFLAGS with IFF_UP and IFF_RUNNING.
+execFileSync('python3', ['-I', '-c', "import fcntl,socket,struct;fcntl.ioctl(socket.socket(),0x8914,struct.pack('16sh14x',b'lo',0x41))"]);
 const root = fileURLToPath(new URL('../../../../', import.meta.url)), git = (...args) => execFileSync('git', ['-C', root, ...args], { encoding: 'utf8' }).trim();
 if (git('status', '--porcelain', '--', 'src', 'contracts/cloudflare/mcp/clients/claude-code.mcp.json')) throw new Error('src or the settings have changes that no commit holds');
 const template = join(root, 'contracts/cloudflare/mcp/clients/claude-code.mcp.json'), NAME = 'cloudflare_fixture', PREFIX = `mcp__${NAME}__`;
@@ -95,7 +102,7 @@ try {
   const r = await run(args(settings));
   const lines = readFileSync(log, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)), whole = (way) => lines.filter(([w]) => w === way).map(([, t]) => t).join('').split('\n').filter(Boolean).map((l) => JSON.parse(l)), sent = whole('out'), got = whole('in');
   const record = {
-    v: 1, day, node: process.versions.node, scriptSha256: createHash('sha256').update(readFileSync(fileURLToPath(import.meta.url))).digest('hex'), serverCommit: git('rev-parse', 'HEAD'), client: 'claude-code', version, model: 'scripted',
+    v: 1, day, node: process.versions.node, scriptSha256: createHash('sha256').update(readFileSync(fileURLToPath(import.meta.url))).digest('hex'), serverCommit: git('rev-parse', 'HEAD'), client: 'claude-code', version, model: 'scripted', network: 'loopback-only',
     connected: init?.mcp_servers?.find((m) => m.name === NAME)?.status ?? 'none', protocol: got.find((m) => m.result?.protocolVersion)?.result.protocolVersion ?? sent.find((m) => m.method === 'tools/call')?.params._meta?.['io.modelcontextprotocol/protocolVersion'] ?? 'none', exit: r.code,
     tools: offered ?? [], read: seen.read?.status ?? 'none', secondPage: seen.secondPage?.data?.items?.length ?? 0, denied: seen.denied?.status ?? 'none', invalid: seen.invalid?.error?.code ?? 'none', unavailable: seen.unavailable?.status ?? 'none', hidden: texts.hidden?.includes('No such tool available') ? 'client-refused' : seen.hidden?.status ?? 'none',
     // What the server got, so that a call that the program answered by itself, or made twice, is noticed.
