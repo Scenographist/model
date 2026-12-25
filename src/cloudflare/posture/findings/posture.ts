@@ -19,7 +19,7 @@ export interface BucketFacts {
   readonly target: string; readonly evidence: string; readonly observedAt: string; readonly developmentUrl: Live;
   /** Whether all domains were seen. */
   readonly domainsKnown: boolean;
-  readonly domains: readonly { readonly enabled: 'yes' | 'no' | 'unknown'; readonly zoneState: 'assigned' | 'not-assigned' | 'unknown' }[];
+  readonly domains: readonly { readonly enabled: 'yes' | 'no' | 'unknown'; readonly zoneState: 'assigned' | 'not-assigned' | 'unknown'; /** Tells one domain from another, and does not name it. */ readonly domainRef: string }[];
 }
 export interface GrantFact { readonly slot: string; readonly group: string; /** The account or zone. */ readonly scope: string; /** The account that holds the zone. */ readonly within: string | null }
 /** From `identity.inspect` with the view `permissions` (#75). */

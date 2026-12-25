@@ -153,7 +153,7 @@ class Composed implements Broker {
     const out = new Map(this.#assigned(s)), refOf = s.inventory.session.refOf as (key: string) => string, { accounts: [account], resources } = s.scope, g = this.#graph, sim = this.#sim;
     for (const r of resources) {
       for (const kind of INSIDE) for (const c of sim.resources({ kind: KIND[kind] as Resource['kind'] })) out.set(refOf(g.childKeyOf({ scope: s.scope, on: r }, kind, c.id)), c.id);
-      if (HELD[r.kind]) for (const h of sim.resources({ parent: this.#idOf(s, r) })) out.set(refOf(JSON.stringify(['held', g.nodeKey(s.scope, account.accountId, null, r), h.data[r.kind === 'r2' ? 'key' : 'name']])), h.id);
+      if (HELD[r.kind]) for (const h of sim.resources({ parent: this.#idOf(s, r) })) out.set(refOf(JSON.stringify(['held', g.nodeKey(s.scope, account.accountId, null, r), h.data[h.kind === 'r2-domain' ? 'domain' : r.kind === 'r2' ? 'key' : 'name']])), h.id);
     }
     this.#maps.set(s, out); return out;
   }

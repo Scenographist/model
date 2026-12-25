@@ -211,7 +211,7 @@
   },
   {
     "operation": "state.inspect/publicAccess",
-    "digest": "1ce2553a661633b0e5f16555ee0ae58b840a4025935f8c462ef9c419ddc04b6d",
+    "digest": "16d8b4a650a5983eb5d8f9dc07732bb8d3a935422a8c18b3b50ae7236fb75555",
     "risk": {
       "development": "R",
       "preview": "R",

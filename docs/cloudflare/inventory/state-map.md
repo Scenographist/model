@@ -61,6 +61,7 @@ A bucket can be public in two independent ways, and `publicAccess` shows both:
 - `developmentUrl`: the `r2.dev` address is `on`, `off` or `unknown`.
 - `domains`: for each custom domain whether it is enabled, and whether its zone is assigned
   here. `domainsKnown` is false if the list may be incomplete. An empty list then proves nothing.
+  `domainRef` tells one domain from another, and does not name it.
 
 A domain can be enabled while its certificate is pending. The view does not show that, so
 `yes` means switched on, and not reachable.
