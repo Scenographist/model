@@ -1,5 +1,5 @@
 {
-  "schema": "gefi.cloudflare-transport-cases/v1",
+  "schema": "sceno.cloudflare.transport-cases/v1",
   "evidence": "synthetic",
   "cases": [
     {
