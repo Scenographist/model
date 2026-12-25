@@ -166,7 +166,7 @@ and one audit record.
 |---|---|---|
 | #102 at `664c820` | Its suite, on the broker composed here, in all six profiles | 348 tested, 0 failed, 116 that do not apply, 6 blocked: two planners (#89), and four permissions that are proposals |
 | #94 at `5bacdd4` | A tool call through its gateway, in two pages, then after an upgrade | Passes. The upgrade ends the session |
-| #75, #83 and #84 at `fb20b55` | `policed`, with their real authority, engine and ledger over the simulator | See below. Also `ledgerAudit` alone, for reads and refusals |
+| #75, #83 and #84 at `50c20b9` | `policed`, with their real authority, engine and ledger over the simulator | See below. Also `ledgerAudit` alone, for reads and refusals |
 
 ## With policy and ledger
 

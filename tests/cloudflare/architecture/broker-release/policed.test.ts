@@ -40,7 +40,7 @@ async function world({ after = () => {}, mint = null as ((secret: string) => str
   directory.set('zone-ref:site', { id: zoneId, accountId, zoneId, observedAt: clock.now() });
   await p.t.healthy();
   const store = new MemoryJournal();
-  ledger = await Ledger.open({ store, project: 'aurora', environment: 'production', clock, ids: seededIds('policed') });
+  ledger = await Ledger.open({ store, project: 'aurora', environment: 'production', clock, elapsed: () => clock.now(), ids: seededIds('policed') });
   const audited = new AuditedPolicy({ engine: p.engine, ledger, authority, clock, plan: (_s, ref) => p.plans.get(ref) ?? null });
   const identity = p.session(), target = authority.resolve(identity, { kind: 'project', alias: 'aurora' }).ref, plans = new Map<string, Approval>();
   account = () => authority.resolve(identity, { kind: 'account', alias: 'main' }).ref;
