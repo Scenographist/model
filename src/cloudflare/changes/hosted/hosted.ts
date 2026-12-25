@@ -11,11 +11,11 @@ import type { Ledger as Journal } from '../../identity/audit/index.ts';
 import type { ActionRequest, PolicyEngine } from '../../identity/policy/index.ts';
 import type { ProfileAuthority, TrustedSession } from '../../identity/profile/index.ts';
 import {
-  type ApprovalSource, type ChangePlan, type EffectHost, type EffectRequest, type EffectResult, type Entry, type Guard, type Kind, OPEN_STATES, parseTime, type Provider, type Observer, planProblems, within,
+  type ApprovalSource, type ChangePlan, type EffectHost, type EffectRequest, type EffectResult, type Entry, type Guard, type Kind, OPEN_STATES, type Provider, type Observer, planProblems,
 } from '../planner/index.ts';
 import { type DeskOptions, ReconciliationDesk } from '../reconcile/index.ts';
 import type { LeasedTransport, Lend } from './leased.ts';
-import { guardMark, LedgerView } from './view.ts';
+import { LedgerView } from './view.ts';
 
 /** The adapter of one change issue, on a transport that this host leases credentials to. */
 export interface Executor {
@@ -28,8 +28,7 @@ export interface Executor {
 export interface HostedOptions { readonly clock: Clock; readonly authority: ProfileAuthority; readonly plans: JournalPlanStore; readonly executors: readonly Executor[] }
 export interface HostParts { readonly changes: PlannedChanges; readonly engine: PolicyEngine; readonly ledger: Journal }
 
-interface Work { readonly session: TrustedSession; readonly plan: ChangePlan; readonly guard: Guard | null; stopped: string | null }
-const WORD = /^[A-Z][A-Z_]{0,39}$/;
+interface Work { readonly session: TrustedSession; readonly plan: ChangePlan }
 
 export class HostedChanges {
   readonly #o: HostedOptions;
@@ -54,25 +53,19 @@ export class HostedChanges {
       return plan !== undefined && e.adapter.landed !== undefined && e.transport.under({ read: async (group, work) => (await lease(group)).use(work), write: null }, () => e.adapter.landed!(plan.target.ref, kind, mark));
     },
   };
+  /** For `PlannedOptions`. A plan that comes without the last check of its executor is refused, and its approval stays unused. */
+  readonly needsGuard = (): boolean => true;
   /** For `PlannedOptions`. It is called after every check of the planner and the policy engine, for the one write. */
   readonly sender: ChangeSender = {
     dispatch: async (request, _resource, lease) => {
-      const work = this.#work.getStore();
-      if (!work || work.plan.target.ref !== request.targetRef || digestJson({ plan: work.plan.ref }) !== request.idempotencyDigest) return this.#stop(work ?? null, 'GUARD_MISSING');
-      const { session, plan, guard } = work, e = this.#executors.get(plan.target.kind);
-      if (!e) return this.#stop(work, 'NO_EXECUTOR');
-      if (!guard) return this.#stop(work, 'GUARD_MISSING');
-      const read = this.#lend(session, plan, e), left = (): number => parseTime(request.notAfter) - this.#o.clock.now();
-      let objection: string | null;
-      try { objection = await within(this.#o.clock, Math.max(0, left()), () => e.transport.under({ read, write: null }, guard)); } catch { objection = 'GUARD_UNREADABLE'; }
-      if (objection !== null) return this.#stop(work, WORD.test(objection) ? objection : 'GUARD');
-      // The check took time. What stopped or rejected this meanwhile still counts, and the engine is asked again when the credential opens.
-      if (!(left() > 0)) return this.#stop(work, 'TOO_LATE');
+      const work = this.#work.getStore(), notSent = { kind: 'not-sent', code: 'NOT_SENT' } as const;
+      if (!work || work.plan.target.ref !== request.targetRef || digestJson({ plan: work.plan.ref }) !== request.idempotencyDigest) return notSent;
+      const { session, plan } = work, e = this.#of(plan.target.kind);
       let gone = false;
       const write = { permission: plan.operation!.permission, lend: (async (group, go) => (await lease(group)).use((material) => { gone = true; return go(material); })) as Lend };
-      try { return await e.transport.under({ read, write }, () => e.adapter.dispatch(request)); } catch (error) {
+      try { return await e.transport.under({ read: this.#lend(session, plan, e), write }, () => e.adapter.dispatch(request)); } catch (error) {
         // Without a credential no byte left. After that nobody knows.
-        if (!gone) return this.#stop(work, 'NOT_SENT');
+        if (!gone) return notSent;
         throw error;
       }
     },
@@ -121,7 +114,7 @@ export class HostedChanges {
   async #readAgain(session: TrustedSession, auditId: string): Promise<void> {
     const { changes, ledger } = this.#connected(), digest = ledger.entry(auditId)?.facts.planRefDigest ?? null, plan = digest === null ? null : this.#o.plans.byRefDigest(digest);
     if (!plan) throw new Refusal('PLAN_MISSING', 'the plan of this change is not in the store');
-    await this.#work.run({ session, plan, guard: null, stopped: null }, () => changes.settle(session, plan.ref));
+    await this.#work.run({ session, plan }, () => changes.settle(session, plan.ref));
   }
 
   #connected(): HostParts { if (!this.#parts) throw new Error('connect the host first'); return this.#parts; }
@@ -149,14 +142,10 @@ export class HostedChanges {
     };
   }
 
-  /** Ends a write before its request. The record of the write says only that nothing was sent, so why is a record of its own. */
-  async #stop(work: Work | null, code: string): Promise<{ readonly kind: 'not-sent'; readonly code: string }> {
-    if (work) {
-      work.stopped = code;
-      const { ledger } = this.#connected(), { plan, session } = work;
-      await ledger.recordDecision({ decision: 'deny', reason: code, facts: { actor: session.subject, operation: plan.operation?.id ?? 'unregistered', policyRevision: session.policyRevision, inputDigest: guardMark(plan.ref) } }).catch(() => null);
-    }
-    return { kind: 'not-sent', code };
+  /** The last check of an executor, with read permits only. The host runs it once the target is reserved. */
+  #checked(session: TrustedSession, plan: ChangePlan, guard: Guard): Guard {
+    const e = this.#of(plan.target.kind);
+    return async () => { try { return await e.transport.under({ read: this.#lend(session, plan, e), write: null }, guard); } catch { return 'GUARD_UNREADABLE'; } };
   }
 
   async #run(session: TrustedSession, view: LedgerView, request: EffectRequest, guard: Guard | null): Promise<EffectResult> {
@@ -184,15 +173,15 @@ export class HostedChanges {
       // An approval of this plan that the caller did not name is not theirs to use without knowing it. Without any, the engine says why below.
       if (given !== null && given !== request.grantRef) return deny('GRANT_MISMATCH');
     }
-    const work: Work = { session, plan, guard, stopped: null };
-    const done = await this.#work.run(work, () => changes.apply(session, { planRef: plan.ref, requestId: request.requestId, ...(request.deadlineMs === undefined ? {} : { deadlineMs: request.deadlineMs }) }));
+    if (!this.#executors.has(plan.target.kind)) return deny('NO_EXECUTOR');
+    const done = await this.#work.run({ session, plan }, () => changes.apply(session, { planRef: plan.ref, requestId: request.requestId, ...(guard === null ? {} : { guard: this.#checked(session, plan, guard) }), ...(request.deadlineMs === undefined ? {} : { deadlineMs: request.deadlineMs }) }));
     const { auditId } = done;
     let entry: Entry | null;
     try { entry = await view.find(plan.ref); } catch { return answer('unknown', 'AUDIT_UNAVAILABLE', { auditId }); }
     if (done.status === 'unavailable') return answer('denied', done.code ?? 'AUDIT_UNAVAILABLE', { auditId });
     if (done.duplicateOf !== null) return answer(entry ? statusOf(entry) : 'denied', 'DUPLICATE', { auditId, entryRef: entry?.ref ?? null });
     if (!entry || done.status === 'denied') return answer('denied', done.code ?? 'POLICY', { auditId, entryRef: entry?.ref ?? null });
-    return answer(statusOf(entry), work.stopped ?? entry.code, { auditId, entryRef: entry.ref, receipt: done.receipt });
+    return answer(statusOf(entry), entry.code, { auditId, entryRef: entry.ref, receipt: done.receipt });
   }
 
   async #look(session: TrustedSession, view: LedgerView, entryRef: string, plan: ChangePlan): Promise<EffectResult> {
@@ -203,7 +192,7 @@ export class HostedChanges {
     // One that is still running belongs to the call that runs it. The ledger closes it when the process starts again.
     if (!OPEN_STATES.includes(entry.state) || this.#connected().ledger.entry(entryRef)?.status !== 'unknown') return answer(statusOf(entry), entry.code);
     try {
-      await this.#work.run({ session, plan, guard: null, stopped: null }, () => this.#connected().changes.settle(session, plan.ref));
+      await this.#work.run({ session, plan }, () => this.#connected().changes.settle(session, plan.ref));
       entry = await view.get(entryRef);
     } catch { return answer('unknown', 'UNREADABLE'); }
     return entry ? answer(statusOf(entry), entry.code) : answer('unknown', 'AUDIT_UNAVAILABLE');

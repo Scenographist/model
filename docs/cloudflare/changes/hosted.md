@@ -15,9 +15,9 @@ executor (#96-#99)          has the plan, the approval and its own last check
   -> HostedChanges          is the plan the stored one? does the caller name the right approval?
     -> PlannedChanges (#106)   what the approval binds, target state, prices, ownership
       -> policy engine and ledger (#83, #84)   decided -> reserved -> started
-        -> HostedChanges.sender
-             1. the last check of the executor, with read permits only
-             2. one write, under one lease that policy opened for this plan
+        -> the last check of the executor, with read permits only
+        -> what allowed the change, once more
+        -> HostedChanges.sender   one write, under one lease that policy opened for this plan
       -> ledger              succeeded, failed or unknown
 ```
 
@@ -40,8 +40,8 @@ ports have one runs there. Its other rules do not change.
 | another person's session or project | `REQUEST_INVALID` | none |
 | the same plan again | `DUPLICATE`, with the first outcome | none |
 | the last check objects | `failed` with its word, such as `WORKER_NOT_ISOLATED` | reads only |
-| the last check cannot read, or takes too long | `GUARD_UNREADABLE`, `TOO_LATE` | reads only |
-| nobody gave a last check | `GUARD_MISSING` | none |
+| the last check cannot read, or takes too long | `GUARD_UNREADABLE`, `UNREADABLE` | reads only |
+| nobody gave a last check | `GUARD_MISSING`, and the approval stays unused | none |
 | stopped or signed out during the last check | `NOT_SENT` | reads only |
 | no verified permission, or a token that nobody checked lately | `NOT_SENT`, `STATE_UNAVAILABLE` | none |
 | the answer is lost | `unknown`, and `RECONCILE_FIRST` for all others | one write, never two |
@@ -56,9 +56,9 @@ needs, for a DNS record more than a day.
 - **The last check runs after `started` is on record.** A process that dies during
   the check leaves an outcome `unknown`, although nothing was sent. That costs a
   look at the target. The other order could lose a write.
-- **Why a check stopped is a record of its own.** The entry of the write says only
-  `NOT_SENT`. The second record is linked by a digest, not by `planRefDigest`,
-  which would count as another use of the plan.
+- **The host runs the last check.** `PlannedChanges.apply` takes it as `guard`, and
+  `needsGuard` says that every plan here has one. Why it stopped a change stands in
+  the record of that change.
 - **No executor sees a credential.** An adapter gets a handle that stands for
   itself. The transport puts the secret in when the request leaves.
 - **Reads need a permission too.** Each target must be assigned to the project, and

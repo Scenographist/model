@@ -87,7 +87,7 @@ export class HostedWorld {
       const transport = new LeasedTransport(h.wire);
       const hosted = new HostedChanges({ clock: world.clock, authority: p.t.authority, plans, executors: setup.executors(transport).map((e) => ({ ...e, transport })) });
       changes = new PlannedChanges({
-        clock: world.clock, catalogue, policy: world.policy, prices: world.prices, desired: world.desired, ownership: setup.ownership ?? world.ownership, evidence: setup.evidence ?? world.evidence, simulated: true, authority: p.t.authority, plans, reader: hosted.reader, sender: hosted.sender,
+        clock: world.clock, catalogue, policy: world.policy, prices: world.prices, desired: world.desired, ownership: setup.ownership ?? world.ownership, evidence: setup.evidence ?? world.evidence, simulated: true, authority: p.t.authority, plans, reader: hosted.reader, sender: hosted.sender, needsGuard: hosted.needsGuard,
       });
       h.audit = {
         engine: p.engine, ledger, authority: p.t.authority, clock: world.clock, plan: changes.ports.plan, settleMs: changes.ports.settleMs,

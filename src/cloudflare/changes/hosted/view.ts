@@ -16,8 +16,6 @@ export interface ViewOptions {
   readonly subject: string;
 }
 
-/** Marks the record that says why a last check stopped a plan. `planRefDigest` would claim that the plan was used. */
-export const guardMark = (planRef: string): string => digestJson({ guard: planRef });
 const OPERATION = /^[a-z][A-Za-z0-9-]*(\.[a-z][A-Za-z0-9-]*)+\/[a-z][A-Za-z0-9-]*$/;
 
 export class LedgerView implements Ledger {
@@ -61,8 +59,7 @@ export class LedgerView implements Ledger {
     if (!plan?.operation) throw new Refusal('PLAN_MISSING', 'the plan of a change is not in the store');
     if (facts.beforeDigest !== plan.beforeDigest || facts.afterDigest !== plan.afterDigest || facts.operation !== plan.operation.id) throw new Refusal('PLAN_MISMATCH', 'the stored plan is not the one on record');
     const own = this.#o.journal.records.filter((r) => r.auditId === e.auditId), last = own.findLast((r) => r.event === e.status);
-    const stopped = this.#o.journal.records.findLast((r) => r.inputDigest === guardMark(plan.ref));
-    const { state, code } = standing(e, last ?? null, stopped?.reason ?? null);
+    const { state, code } = standing(e, last ?? null);
     return {
       ref: e.auditId, projectRef: this.#o.projectRef, environment: plan.target.environment, actorRef: this.#o.actorRef(facts.actor), operation: plan.operation.id, idempotencyDigest: digestJson({ plan: plan.ref }),
       planRef: plan.ref, planDigest: plan.digest, targetRef: plan.target.ref, grantRef: facts.approvalRef ?? '', state, code, startedAt: e.startedAt, receiptDigest: e.resultDigest,
@@ -71,7 +68,7 @@ export class LedgerView implements Ledger {
 }
 const refuse = (): never => { throw new Refusal('ILLEGAL_TRANSITION', 'only the policy engine and its ledger change an entry'); };
 
-function standing(e: Kept, last: AuditRecord | null, stopped: string | null): { readonly state: EntryState; readonly code: string } {
+function standing(e: Kept, last: AuditRecord | null): { readonly state: EntryState; readonly code: string } {
   switch (e.status) {
     case 'reserved': return { state: 'reserved', code: 'RESERVED' };
     case 'started': return { state: 'pending', code: 'STARTED' };
@@ -81,7 +78,7 @@ function standing(e: Kept, last: AuditRecord | null, stopped: string | null): { 
     case 'succeeded': return { state: 'succeeded', code: 'APPLIED' };
     default: {
       const code = last?.reason ?? 'OTHER';
-      return { state: 'failed', code: code === 'NOT_SENT' && stopped !== null ? stopped : code === 'PROVIDER_REFUSED' ? 'PROVIDER_REJECTED' : code };
+      return { state: 'failed', code: code === 'PROVIDER_REFUSED' ? 'PROVIDER_REJECTED' : code };
     }
   }
 }

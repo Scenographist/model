@@ -64,16 +64,16 @@ test('the last check of the executor runs right before the write, and its reason
   assert.deepEqual([r.status, r.code, w.lab.writes], ['failed', 'WORKER_NOT_ISOLATED', 0]);
   const entry = await ctx.ledger.find(p.ref);
   assert.deepEqual([entry!.state, entry!.code], ['failed', 'WORKER_NOT_ISOLATED']);
-  assert.ok(h.events().includes('decided/deny:WORKER_NOT_ISOLATED'));
+  assert.ok(h.events().at(-1)!.match(/^failed.*:WORKER_NOT_ISOLATED$/));
 });
 
 test('without its own check a change of an executor is not sent', async () => {
-  const { w, h, refs, plan, queue } = await open(), s = h.session();
-  const p = await plan(h, s, 'configure', refs.jobs, queue(30));
-  await h.approve(s, p);
+  const { w, h, refs, over, plan, queue } = await open(), s = h.session(), ctx = over(h, s);
+  const p = await plan(h, s, 'configure', refs.jobs, queue(30)), grant = await h.approve(s, p);
   // Straight to the host of #106, past the executor.
   const r = await h.changes.apply(s, { planRef: p.ref, requestId: REQUEST });
-  assert.deepEqual([r.status, r.code, w.lab.writes], ['failed', 'NOT_SENT', 0]);
+  assert.deepEqual([r.status, r.code, w.lab.writes], ['denied', 'GUARD_MISSING', 0]);
+  assert.equal((await applyState(p, grant, { requestId: requestId(2) }, ctx)).code, 'APPLIED', 'its approval was not used up');
 });
 
 test('a lost answer blocks the project until it was looked at, and nothing is sent twice', async () => {
@@ -111,10 +111,10 @@ test('a stop, a rejection and a revoked session during the last check end the wr
     const { w, h, refs, over, plan, queue } = await open(), s = h.session(), ctx = over(h, s);
     const p = await plan(h, s, 'configure', refs.jobs, queue(30)), grant = await h.approve(s, p);
     const r = await ctx.host!.run({ requestId: REQUEST, projectRef: ctx.projectRef, actorRef: ctx.actorRef, plan: p, grantRef: grant }, async () => {
-      if (what === 'stop') h.p.stop = true; else if (what === 'session') h.p.t.authority.revokeSession(s); else w.clock.advance(6_000);
+      if (what === 'stop') h.p.stop = true; else if (what === 'session') h.p.t.authority.revokeSession(s); else { setImmediate(() => w.clock.advance(60_000)); return new Promise(() => {}); }
       return null;
     });
-    assert.deepEqual([r.status, r.code, w.lab.writes], ['failed', what === 'time' ? 'GUARD_UNREADABLE' : 'NOT_SENT', 0], what);
+    assert.deepEqual([r.status, r.code, w.lab.writes], ['failed', { stop: 'NOT_SENT', session: 'NOT_SENT', time: 'UNREADABLE' }[what], 0], what);
   }
 });
 
