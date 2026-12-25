@@ -1,0 +1,213 @@
+{
+ "corpus": {
+  "commit": "0c3769060f444938eb1e9a7a3e7d8a85b444665f",
+  "chunks": 14487
+ },
+ "oneCheckOfAllChunksMs": 593.826602000001,
+ "kinds": {
+  "name": {
+   "attempts": 24,
+   "answered": 24,
+   "p50Ms": 599.8945249999997,
+   "maxMs": 647.6382860000012
+  },
+  "words": {
+   "attempts": 24,
+   "answered": 24,
+   "p50Ms": 609.6902520000003,
+   "maxMs": 636.0964720000047
+  },
+  "absent": {
+   "attempts": 24,
+   "answered": 0,
+   "p50Ms": 612.3787890000021,
+   "maxMs": 640.3421239999952
+  }
+ },
+ "receipt": {
+  "schema": "sceno.model.run-usage/v1",
+  "planDigest": "e27f8bacb90d0b792734a2c6e7ad5c9b60ac95dbe70d8fafe546a499e73c4c4f",
+  "plan": {
+   "id": "code-retrieval",
+   "evidence": "measured",
+   "taskIds": [
+    "name-1",
+    "name-2",
+    "name-3",
+    "name-4",
+    "name-5",
+    "name-6",
+    "name-7",
+    "name-8",
+    "words-1",
+    "words-2",
+    "words-3",
+    "words-4",
+    "words-5",
+    "words-6",
+    "words-7",
+    "words-8",
+    "absent-1",
+    "absent-2",
+    "absent-3",
+    "absent-4",
+    "absent-5",
+    "absent-6",
+    "absent-7",
+    "absent-8"
+   ],
+   "repetitions": 3,
+   "workloadDigest": "349b02df139b1dafa1129214fc4ab10be558654fd4a9e6549231d799435945ba",
+   "subject": {
+    "name": "RetrievalEngine exact+lexical",
+    "version": "node 22.24.0",
+    "modelDigest": null,
+    "quantization": null,
+    "settingsDigest": "c9847a918c470adfa9ffda2be8090d80bcbd681cefbbe9b34f0e5c389c2d2f0d"
+   }
+  },
+  "host": {
+   "cpu": {
+    "state": "available",
+    "value": {
+     "model": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+     "logicalCores": 4
+    }
+   },
+   "os": {
+    "platform": "linux",
+    "release": "6.18.44-fc-v5705",
+    "arch": "x64"
+   },
+   "memoryBytes": {
+    "state": "available",
+    "value": 16868503552
+   },
+   "storage": {
+    "state": "unavailable",
+    "reason": "not recorded by an operator"
+   },
+   "accelerator": {
+    "state": "unavailable",
+    "reason": "no accelerator was probed"
+   },
+   "fingerprint": "36c96312a9c37e3af85a21599e5213c673a832d4ce639ea5d3e2264280e7083a"
+  },
+  "planned": 72,
+  "counts": {
+   "completed": 48,
+   "refused": 24,
+   "failed": 0,
+   "timeout": 0,
+   "missing": 0
+  },
+  "failureRate": 0,
+  "failures": [],
+  "loadMs": {
+   "samples": 1,
+   "p50": {
+    "state": "available",
+    "value": 2125.0425240000004
+   },
+   "min": {
+    "state": "available",
+    "value": 2125.0425240000004
+   },
+   "max": {
+    "state": "available",
+    "value": 2125.0425240000004
+   },
+   "p95": {
+    "state": "unavailable",
+    "reason": "1 samples; a 95th percentile needs 20"
+   }
+  },
+  "wallMs": {
+   "samples": 72,
+   "p50": {
+    "state": "available",
+    "value": 608.0189800000007
+   },
+   "min": {
+    "state": "available",
+    "value": 574.7397850000052
+   },
+   "max": {
+    "state": "available",
+    "value": 647.6382860000012
+   },
+   "p95": {
+    "state": "available",
+    "value": 637.8525330000048
+   }
+  },
+  "retrievalMs": {
+   "samples": 72,
+   "p50": {
+    "state": "available",
+    "value": 608.0189800000007
+   },
+   "min": {
+    "state": "available",
+    "value": 574.7397850000052
+   },
+   "max": {
+    "state": "available",
+    "value": 647.6382860000012
+   },
+   "p95": {
+    "state": "available",
+    "value": 637.8525330000048
+   }
+  },
+  "outputTokensPerSecond": {
+   "state": "unavailable",
+   "reason": "output tokens was not recorded"
+  },
+  "largestContextTokens": {
+   "state": "unavailable",
+   "reason": "context length was not recorded"
+  },
+  "peakMemoryBytes": {
+   "state": "available",
+   "value": 446222336
+  },
+  "totals": {
+   "inputTokens": {
+    "state": "unavailable",
+    "reason": "input tokens was not recorded"
+   },
+   "outputTokens": {
+    "state": "unavailable",
+    "reason": "output tokens was not recorded"
+   },
+   "toolCalls": {
+    "state": "available",
+    "value": 0
+   },
+   "retrievalCalls": {
+    "state": "available",
+    "value": 72
+   }
+  },
+  "cost": {
+   "state": "unavailable",
+   "reason": "no billed amounts and no price list"
+  },
+  "repeatability": {
+   "state": "available",
+   "value": {
+    "tasks": 24,
+    "sameOutput": {
+     "state": "available",
+     "value": 24
+    },
+    "medianTimeSpread": {
+     "state": "available",
+     "value": 0.03532051374186976
+    }
+   }
+  },
+  "digest": "1c49a38d7400a7773b19bc31b8163bf9311442d474a11ac368c8b9b762f5b3f2"
+ }
+}
