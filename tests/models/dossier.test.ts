@@ -71,10 +71,12 @@ test('each gap has a name', () => {
     ['CONVERSION_OF_ITSELF', { conversion: { ...c, input: { candidate: 'small', build: 'small-q4', buildDigest: d.buildDigest } } }], ['CONVERSION_OUTPUT_MISMATCH', { conversion: { ...c, outputFilesDigest: sha256('x') } }], ['CONVERSION_METHOD_MISMATCH', { conversion: { ...c, method: 'q8' } }],
     ['CONVERSION_NOT_REPRODUCED', { conversion: { ...c, reproducedBy: null } }], ['CONVERSION_SELF_REPRODUCED', { conversion: { ...c, reproducedBy: 'converter' } }],
     ['NOT_EVALUATED', { receipts: [] }], ['RECEIPT_FOR_ANOTHER_BUILD', { receipts: [{ ...r, buildDigest: sha256('x') }] }], ['RECEIPT_SELF_SCORED', { receipts: [{ ...r, scorer: 'runner' }] }], ['RECEIPT_EXPIRED', { receipts: [{ ...r, expiresAt: '2026-01-31T00:00:00.000Z' }] }],
-    ['RECEIPT_DATE_INVALID', { receipts: [{ ...r, at: '2026-03-01T00:00:00.000Z' }] }], ['NEEDS_UNMEASURED', { needs: [] }], ['NEEDS_IMPLAUSIBLE', { needs: [{ ...n, memoryBytes: 1 }] }], ['NEEDS_FOR_ANOTHER_RUNTIME', { needs: [{ ...n, runtime: 'other' }] }],
+    ['RECEIPT_DATE_INVALID', { receipts: [{ ...r, at: '2026-03-01T00:00:00.000Z' }] }], ['RECEIPT_FOR_ANOTHER_RUNTIME', { receipts: [{ ...r, platform: 'cuda' }] }], ['TERMS_ALLOW_NOTHING', { terms: { ...t, compatibleWith: [] } }], ['NEEDS_UNMEASURED', { needs: [] }], ['NEEDS_IMPLAUSIBLE', { needs: [{ ...n, memoryBytes: 1 }] }], ['NEEDS_FOR_ANOTHER_RUNTIME', { needs: [{ ...n, runtime: 'other' }] }],
   ];
   for (const [want, change] of cases) assert.deepEqual(problems(dossier(converted, change)), [want], want);
   assert.deepEqual(problems(dossier(original, { conversion })), ['CONVERSION_OF_AN_ORIGINAL']);
+  const unread = { ...converted, license: checkedFact({ ...valueOf(converted.license)!, reviewedBy: null }) } as Build, second = fixtureCandidate({ builds: [original, unread] });
+  assert.deepEqual(problems({ ...dossier(), buildDigest: buildDigest(second, unread), receipts: [{ ...r, buildDigest: buildDigest(second, unread) }], conversion: { ...c, input: { ...c.input, buildDigest: buildDigest(second, original) } } }, none, fixtureRegistry([second])), ['LICENSE_UNREVIEWED']);
   const loose = { ...converted, files: checkedFact(file('small.bin')), tokenizerSha256: unknownFact(), license: { status: 'published', value: valueOf(converted.license)!, source: 'made-up' } } as Build, other = fixtureCandidate({ builds: [original, loose] });
   assert.deepEqual(problems(dossier(converted, { buildDigest: buildDigest(other, loose) }), none, fixtureRegistry([other])).filter((p) => !p.startsWith('CONVERSION') && !p.startsWith('RECEIPT')), ['FILE_TYPE_UNEXPECTED', 'LICENSE_UNVERIFIED', 'TOKENIZER_UNKNOWN']);
 });
@@ -91,6 +93,8 @@ test('a dossier is for one state of one registry entry', () => {
 test('a withdrawal reaches everything made from it', () => {
   const direct: [Withdrawal['thing'], string, string][] = [
     ['candidate', 'small', 'CANDIDATE_WITHDRAWN'], ['build', 'small-q4', 'BUILD_WITHDRAWN'], ['file', sha256('small.gguf'), 'FILE_WITHDRAWN'], ['license-text', sha256('text'), 'LICENSE_WITHDRAWN'], ['converter', sha256('converter'), 'CONVERTER_WITHDRAWN'], ['reviewer', 'counsel', 'REVIEWER_WITHDRAWN'],
+    ['reviewer', 'converter', 'MAKER_WITHDRAWN'], ['reviewer', 'converter', 'CONVERSION_PERSON_WITHDRAWN'], ['reviewer', 'second-person', 'CONVERSION_PERSON_WITHDRAWN'], ['reviewer', 'maker', 'PARENT_MAKER_WITHDRAWN'],
+    ['reviewer', 'runner', 'EVALUATOR_WITHDRAWN'], ['reviewer', 'scorer', 'EVALUATOR_WITHDRAWN'], ['reviewer', 'runner', 'MEASURER_WITHDRAWN'],
     ['build', 'small-f16', 'PARENT_BUILD_WITHDRAWN'], ['file', sha256('small.safetensors'), 'PARENT_FILE_WITHDRAWN'],
   ];
   for (const [thing, ref, want] of direct) {
@@ -108,6 +112,15 @@ test('a withdrawal reaches everything made from it', () => {
   const mine: Dossier = { ...dossier(last), conversion: { ...conversion, method: 'q2', outputFilesDigest: digestJson(valueOf(last.files)), input: { candidate: 'small', build: 'small-q4', buildDigest: buildDigest(three, converted) } } };
   assert.deepEqual(problems(mine, withdraw('build', 'small-f16'), all, [dossier()]), ['PARENT_BUILD_WITHDRAWN']);
   assert.deepEqual(problems(mine, none, all, [dossier(converted, { buildDigest: sha256('x') })]), ['PARENT_DOSSIER_STALE']);
+  // Without the dossier of the one between, or with one that says nothing, nobody can know what it came from.
+  assert.deepEqual(problems(mine, withdraw('build', 'small-f16'), all), ['PARENT_CONVERSION_UNDOCUMENTED']);
+  assert.deepEqual(problems(mine, none, all), ['PARENT_CONVERSION_UNDOCUMENTED']);
+  assert.deepEqual(problems(mine, none, all, [dossier(converted, { conversion: null })]), ['PARENT_CONVERSION_UNDOCUMENTED']);
+  assert.deepEqual(problems(mine, none, all, [dossier(converted, { conversion: { ...conversion, reproducedBy: null } })]), ['PARENT_CONVERSION_NOT_REPRODUCED']);
+  assert.deepEqual(problems(mine, none, all, [dossier()]), []);
+  assert.deepEqual(problems(mine, none, all, [dossier(converted, { conversion: { ...conversion, input: { candidate: 'small', build: 'small-q2', buildDigest: mine.buildDigest } } })]), ['PARENT_CONVERSION_CYCLE']);
+  // A second one could hide the first.
+  assert.equal(code(() => assess(all, mine, none, NOW, [dossier(converted, { conversion: null }), dossier()])), 'INVALID_DOSSIER');
   // Two that name each other end.
   assert.deepEqual(withdrawnParts(all, 'small', 'small-q2', none, [mine, { ...dossier(), conversion: { ...conversion, input: mine.conversion!.input, } }]), []);
 });

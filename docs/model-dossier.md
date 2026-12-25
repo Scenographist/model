@@ -28,7 +28,7 @@ A conversion names its input build by digest, the converter by source revision a
 
 ## Withdrawals
 
-A list can withdraw a candidate, a build, one file, a license text, a converter, a receipt or a reviewer. It reaches everything converted from it, however many steps away, as long as the dossiers of the steps are given. Each new list keeps all entries of the one before it and raises the epoch by one, or it is refused.
+A list can withdraw a candidate, a build, one file, a license text, a converter, a receipt or a reviewer. `reviewer` stands for anybody who made, converted, repeated, read, ran, scored or measured something. It reaches everything converted from it, however many steps away. That needs the dossier of each step between. If one is missing or does not say how the step was made, the answer is `incomplete` with `PARENT_CONVERSION_UNDOCUMENTED`, and never `described`. Each new list keeps all entries of the one before it and raises the epoch by one, or it is refused.
 
 `route` takes the list as its last argument and leaves out what it names. The router has no dossiers, so it sees withdrawals of a build and its own files, license and license reviewer, and not those of its parents. Whoever keeps a list has to pass it.
 

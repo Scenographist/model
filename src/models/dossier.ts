@@ -112,7 +112,7 @@ export const WITHDRAWALS_SCHEMA = 'sceno.model.withdrawals/v1';
 export const WITHDRAWN_THINGS = ['candidate', 'build', 'file', 'license-text', 'converter', 'receipt', 'reviewer'] as const;
 export interface Withdrawal {
   readonly thing: (typeof WITHDRAWN_THINGS)[number];
-  /** An id for a candidate, a build or a reviewer, and a SHA-256 for the others. */
+  /** An id for a candidate, a build or a reviewer (anybody who made, converted, repeated, read, ran, scored or measured something), and a SHA-256 for the others. */
   readonly ref: string;
   readonly reason: 'license-changed' | 'revoked-by-publisher' | 'integrity' | 'security' | 'evaluation-invalid' | 'superseded' | 'owner-decision';
   readonly by: string;
@@ -160,7 +160,11 @@ export function withdrawnParts(sealed: SealedRegistry, candidateId: string, buil
     for (const f of (build && valueOf(build.files)) ?? []) gone('file', f.sha256, `${of}FILE_WITHDRAWN`);
     const license = build && valueOf(build.license);
     gone('license-text', license?.textSha256, `${of}LICENSE_WITHDRAWN`); gone('reviewer', license?.reviewedBy, `${of}REVIEWER_WITHDRAWN`); gone('reviewer', d?.terms?.reviewedBy, `${of}REVIEWER_WITHDRAWN`);
+    gone('reviewer', build?.madeBy, `${of}MAKER_WITHDRAWN`);
     gone('converter', d?.conversion?.converter.binarySha256, `${of}CONVERTER_WITHDRAWN`);
+    for (const who of [d?.conversion?.convertedBy, d?.conversion?.reproducedBy]) gone('reviewer', who, `${of}CONVERSION_PERSON_WITHDRAWN`);
+    // Nobody relies on the receipts and measurements of a parent.
+    if (!of) { for (const r of d?.receipts ?? []) for (const who of [r.runner, r.scorer]) gone('reviewer', who, 'EVALUATOR_WITHDRAWN'); for (const n of d?.needs ?? []) gone('reviewer', n.measuredBy, 'MEASURER_WITHDRAWN'); }
     next = d?.conversion?.input ?? null;
   }
   return [...out].sort();
@@ -183,12 +187,13 @@ export function assess(sealed: SealedRegistry, given: unknown, withdrawals: With
   if (!isSealed(sealed)) throw new Refusal('INVALID_REGISTRY', 'the registry was not sealed here');
   if (!Number.isFinite(now)) throw new Refusal('INVALID_REQUEST', 'the time is not known');
   const d = read<Dossier>(DOSSIER_JSON_SCHEMA, given, 'INVALID_DOSSIER'), all = [d, ...others.map((o) => read<Dossier>(DOSSIER_JSON_SCHEMA, o, 'INVALID_DOSSIER'))];
+  if (new Set(all.map((x) => `${x.candidate}/${x.build}`)).size !== all.length) throw new Refusal('INVALID_DOSSIER', 'two dossiers are about the same build');
   const candidate = sealed.registry.candidates.find((c) => c.id === d.candidate), build = candidate?.builds.find((b) => b.id === d.build);
   if (!candidate || !build) throw new Refusal('UNKNOWN_BUILD', 'the registry has no such build');
   const digest = buildDigest(candidate, build);
   // A changed revision, hash, license or runtime is another build, and this was not written about it.
   if (d.buildDigest !== digest) throw new Refusal('DOSSIER_STALE', 'the registry entry has changed since');
-  const out = new Set<string>([...registryGaps(candidate, build), ...termGaps(build, d.terms, now), ...conversionGaps(sealed, build, d.conversion), ...receiptGaps(d, digest, withdrawals, now), ...needGaps(build, d.needs)]);
+  const out = new Set<string>([...registryGaps(candidate, build), ...termGaps(build, d.terms, now), ...conversionGaps(sealed, build, d.conversion), ...parentGaps(sealed, d, all), ...receiptGaps(d, build, digest, withdrawals, now), ...needGaps(build, d.needs)]);
   const parts = withdrawnParts(sealed, d.candidate, d.build, withdrawals, all);
   // The dossier of a parent counts only if it is about the parent as it is now.
   for (const o of all.slice(1)) { const c = sealed.registry.candidates.find((x) => x.id === o.candidate), b = c?.builds.find((x) => x.id === o.build); if (!c || !b || buildDigest(c, b) !== o.buildDigest) out.add('PARENT_DOSSIER_STALE'); }
@@ -203,6 +208,8 @@ function registryGaps(c: Candidate, b: Build): string[] {
   for (const [name, f] of Object.entries({ REVISION: b.revision, FILES: b.files, TOKENIZER: b.tokenizerSha256, ...(c.kind === 'chat' ? { CHAT_TEMPLATE: b.chatTemplateSha256 } : {}), ...(b.processorSha256 ? { PROCESSOR: b.processorSha256 } : {}), LICENSE: b.license, RUNTIMES: b.runtimes, MEMORY: b.memoryBytes })) {
     if (f.status !== 'verified') out.push(`${name}_${f.status === 'unknown' ? 'UNKNOWN' : 'UNVERIFIED'}`);
   }
+  const license = valueOf(b.license);
+  if (license && license.reviewedBy === null) out.push('LICENSE_UNREVIEWED');
   const files = valueOf(b.files) ?? [];
   if (files.length && !files.every((f) => WEIGHT_FILE[b.format].test(f.name))) out.push('FILE_TYPE_UNEXPECTED');
   return out;
@@ -210,7 +217,7 @@ function registryGaps(c: Candidate, b: Build): string[] {
 function termGaps(b: Build, t: Terms | null, now: number): string[] {
   if (!t) return ['TERMS_UNREVIEWED'];
   const at = instant(t.reviewedAt);
-  return [...(valueOf(b.license)?.textSha256 !== t.licenseTextSha256 ? ['TERMS_FOR_ANOTHER_TEXT'] : []), ...(at <= now ? [] : ['TERMS_DATE_INVALID']), ...(t.reviewedBy === b.madeBy ? ['TERMS_SELF_REVIEWED'] : [])];
+  return [...(valueOf(b.license)?.textSha256 !== t.licenseTextSha256 ? ['TERMS_FOR_ANOTHER_TEXT'] : []), ...(at <= now ? [] : ['TERMS_DATE_INVALID']), ...(t.reviewedBy === b.madeBy ? ['TERMS_SELF_REVIEWED'] : []), ...(t.compatibleWith.length ? [] : ['TERMS_ALLOW_NOTHING'])];
 }
 function conversionGaps(sealed: SealedRegistry, b: Build, c: Conversion | null): string[] {
   if (b.origin === 'original') return c ? ['CONVERSION_OF_AN_ORIGINAL'] : [];
@@ -222,9 +229,25 @@ function conversionGaps(sealed: SealedRegistry, b: Build, c: Conversion | null):
     ...(c.reproducedBy === null ? ['CONVERSION_NOT_REPRODUCED'] : c.reproducedBy === c.convertedBy ? ['CONVERSION_SELF_REPRODUCED'] : []),
   ];
 }
-function receiptGaps(d: Dossier, digest: string, w: Withdrawals, now: number): string[] {
+/** Every step back to an original has to be documented. Behind a step that is not, a withdrawal would go unseen. */
+function parentGaps(sealed: SealedRegistry, d: Dossier, all: readonly Dossier[]): string[] {
+  const out: string[] = [], seen = new Set([d.build]);
+  for (let at = d.conversion?.input; at;) {
+    const { candidate: c, build: b } = at, build = sealed.registry.candidates.find((x) => x.id === c)?.builds.find((x) => x.id === b), conversion = all.find((x) => x.candidate === c && x.build === b)?.conversion ?? null;
+    // The step before has already said that this one is not in the registry, or is itself.
+    if (!build || b === d.build && seen.size === 1) break;
+    if (seen.has(b)) { out.push('PARENT_CONVERSION_CYCLE'); break; }
+    seen.add(b);
+    out.push(...conversionGaps(sealed, build, conversion).map((g) => `PARENT_${g}`));
+    at = conversion?.input;
+  }
+  return out;
+}
+function receiptGaps(d: Dossier, b: Build, digest: string, w: Withdrawals, now: number): string[] {
   if (!d.receipts.length) return ['NOT_EVALUATED'];
+  const runtimes = valueOf(b.runtimes) ?? [];
   return d.receipts.flatMap((r) => [
+    ...(runtimes.some((x) => x.name === r.runtime && x.platform === r.platform) ? [] : ['RECEIPT_FOR_ANOTHER_RUNTIME']),
     ...(r.buildDigest !== digest ? ['RECEIPT_FOR_ANOTHER_BUILD'] : []), ...(r.runner === r.scorer ? ['RECEIPT_SELF_SCORED'] : []), ...(w.entries.some((e) => e.thing === 'receipt' && e.ref === r.receiptDigest) ? ['RECEIPT_WITHDRAWN'] : []),
     ...(instant(r.at) <= now && instant(r.at) < instant(r.expiresAt) ? (now < instant(r.expiresAt) ? [] : ['RECEIPT_EXPIRED']) : ['RECEIPT_DATE_INVALID']),
   ]);
