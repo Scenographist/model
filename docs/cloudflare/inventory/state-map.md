@@ -135,7 +135,7 @@ An empty page with a cursor is not the end of a list.
 ## On the bounded transport
 
 `integrated.test.ts` runs every view on the transport of #82 and the simulator
-of #74, in production and in preview. It is skipped here until both are merged.
+of #74, in production and in preview.
 The simulator runs no SQL, so SQLite stands in for it.
 
 - Give that transport `TEMPLATE_TEXTS` for its request bodies.
