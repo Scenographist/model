@@ -4,8 +4,8 @@
  */
 import { digestJson } from '../../../core/digest.ts';
 import { Refusal } from '../../../core/refusal.ts';
-import { type AuditedPolicy, type EffectResult, HOUSEKEEPING, type Ledger, operationKey, ProviderRefused, undone } from '../../identity/audit/index.ts';
-import type { DispatchContext, PolicyEngine } from '../../identity/policy/index.ts';
+import { AuditedPolicy, type AuditedPolicyOptions, type EffectResult, type Entry, HOUSEKEEPING, operationKey, ProviderRefused, QUIET_MS, undone } from '../../identity/audit/index.ts';
+import type { DispatchContext } from '../../identity/policy/index.ts';
 import type { ProfileAuthority, ResourceKind, TrustedSession as RealSession } from '../../identity/profile/index.ts';
 import type { Envelope } from '../server/contract.ts';
 import type { HostSessions } from '../server/host.ts';
@@ -22,11 +22,20 @@ export const authorityTargets = (authority: ProfileAuthority, sessions: HostSess
   handle(session, name) { const real = sessions.real(session); return real && resolve(authority, real, name); },
 });
 
+/** How long a lost change may still land. Before that, seeing the old state proves nothing. A host can name a longer time, for all or for each change. */
+export const landingMs = (audit: AuditedPolicyOptions): ((e: Entry) => number) => {
+  const given = (audit.settleMs ?? 0) as number | ((e: Entry) => number);
+  return (e) => Math.max(QUIET_MS, typeof given === 'number' ? given : given(e));
+};
+/** The policy of the host, but it never says earlier that a change did not happen. Without this it would say so after a minute. */
+export function patientPolicy(audit: AuditedPolicyOptions): AuditedPolicy {
+  const given = (audit.settleMs ?? 0) as unknown;
+  return new AuditedPolicy({ ...audit, settleMs: (typeof given === 'number' ? Math.max(QUIET_MS, given) : landingMs(audit)) as NonNullable<AuditedPolicyOptions['settleMs']> });
+}
+
 export interface AuditedEffects {
-  readonly audited: AuditedPolicy;
-  readonly ledger: Ledger;
-  readonly engine: PolicyEngine;
-  readonly authority: ProfileAuthority;
+  /** What the host gives its own `AuditedPolicy`. The jobs get one that waits long enough. */
+  readonly audit: AuditedPolicyOptions;
   readonly sessions: HostSessions;
   /** The host's own session for readbacks, because the agent's may be gone. Null while there is none. */
   readonly reader: () => RealSession | null;
@@ -41,7 +50,8 @@ export interface AuditedEffects {
 
 const MAX_RUNS = 1_024;
 
-export function auditedEffects({ audited, ledger, engine, authority, sessions, reader, queue, effect }: AuditedEffects): EffectAdapter {
+export function auditedEffects({ audit, sessions, reader, queue, effect }: AuditedEffects): EffectAdapter {
+  const audited = patientPolicy(audit), { ledger, engine, authority } = audit;
   /** The end of the ledger when this process began to use it. */
   const opened = ledger.head.seq;
   /** The plans that ran here. */
