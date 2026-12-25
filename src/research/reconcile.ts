@@ -221,8 +221,10 @@ export function reconcile(value: unknown, inputs: Inputs): Report {
         settle(row, applies ? "correction-applied" : "correction-unmatched", applies ? null : "value-not-current", applies ? id : null);
         if (applies) reached.add(value = row.values.to as string);
       }
-      if (stated.some((row) => !reached.has(row.values[field] as string)))
-        conflicts.push({ field, values: [...group(stated, (row) => row.values[field] as string)].map(([v, r]) => ({ value: v, locators: r.map((x) => x.locator) })) });
+      // An original that leaves a field empty differs from one that fills it in, unless a correction settled the field.
+      const empty = history.filter((row) => row.role === "original" && row.values[field] === ""), split = reached.size === 1 && empty.length > 0 && stated.some((row) => row.role === "original");
+      if (split || stated.some((row) => !reached.has(row.values[field] as string)))
+        conflicts.push({ field, values: [...group(split ? [...stated, ...empty] : stated, (row) => row.values[field] as string)].map(([v, r]) => ({ value: v, locators: r.map((x) => x.locator) })) });
       else if (value !== undefined) current[field] = value;
     }
     for (const row of fixes) if (row.disposition === "quarantined") settle(row, "correction-unmatched", "unknown-field");

@@ -50,7 +50,12 @@ test("a real run is compared figure by figure, and never as a sum", () => {
 
 test("originals that differ only where one says nothing are still in conflict", () => {
   const { report } = run([{ id: "a", bytes: tsv(COLUMNS, [syntheticRow("A", { License: "" }), syntheticRow("A")]) }]), [row] = inventory(report);
-  assert.deepEqual([row?.conflicts, row?.rights, inventorySummary(inventory(report)).inConflict], [["original"], "disputed", 1]);
+  assert.deepEqual([row?.conflicts, row?.rights, inventorySummary(inventory(report)).inConflict], [["license"], "disputed", 1]);
+  // Another field in dispute hides neither, and a correction that settled one field disputes nothing.
+  const two = run([{ id: "a", bytes: tsv(COLUMNS, [syntheticRow("A", { License: "" }), syntheticRow("A", { Version: "v2" })]) }]).report;
+  assert.deepEqual(inventory(two).map((r) => [r.conflicts, r.rights]), [[["version", "license"], "disputed"]]);
+  const settled = run([{ id: "a", bytes: tsv(COLUMNS, [syntheticRow("A"), syntheticRow("A", { Version: "v2" })]) }, { id: "log", bytes: tsv(["R", "F", "From", "To"], [["A", "version", "1.0", "v2"]]), over: { role: "correction", columns: { id: "R", field: "F", from: "From", to: "To" } } }]).report;
+  assert.deepEqual(inventory(settled).map((r) => [r.version, r.conflicts, r.rights]), [["v2", [], "claimed"]]);
 });
 
 test("a run is not ready through rows that nobody could read, evidence, an empty tab or another manifest", () => {
@@ -62,6 +67,7 @@ test("a run is not ready through rows that nobody could read, evidence, an empty
   const evidence: SourceSpec = { id: "e", bytes: tsv(["E", "R"], [["E-1", "A"], ["E-2", "A"]]), over: { population: "one", refersTo: "one", role: "evidence", columns: { id: "E", resourceId: "R" } } };
   assert.deepEqual(ready([spec([syntheticRow("A")]), evidence], 3).figures.map((f) => [f.found, f.agrees]), [[1, false]]);
   assert.deepEqual(ready([spec([])], 1).missing.map((x) => x.name), ["a"]);
+  assert.deepEqual(ready([spec([syntheticRow(" bad ")])], 1).missing.map((x) => x.name), ["a"], 'nobody could read a row of it');
   const { m, report } = run([spec([syntheticRow("A")])]);
   assert.throws(() => readiness({ ...m, project: "another" }, report), /report-of-another-manifest/);
 });

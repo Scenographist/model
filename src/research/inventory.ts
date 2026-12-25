@@ -17,7 +17,7 @@ export interface InventoryRow {
   readonly aliases: readonly string[];
   readonly duplicates: readonly string[];
   readonly corrections: readonly string[];
-  /** Fields in dispute. `original`: two first statements differ, in a field that one of them leaves empty. */
+  /** Fields in dispute, also when one original leaves a field empty that another fills in. */
   readonly conflicts: readonly string[];
   /** What the source says, and how many undisputed rows of evidence name it. */
   readonly evidence: { readonly stated: string | null; readonly rows: number };
@@ -41,21 +41,15 @@ export function inventory(report: Report, relevance: ReadonlyMap<string, readonl
     (r.disposition === "duplicate" ? held.duplicates : held.corrections).push(r.locator);
     by.set(key, held);
   }
-  // Two originals can differ in a field that one of them leaves empty. The report says so on the rows.
-  const unsettled = new Map<string, string[]>();
-  for (const r of report.rows) {
-    const s = sources.get(r.source);
-    if (s && r.disposition === "conflicting" && r.resolvedId !== null) unsettled.set(`${s.population}:${r.resolvedId}`, [...(unsettled.get(`${s.population}:${r.resolvedId}`) ?? []), r.locator]);
-  }
   const known = new Set(report.catalogue.map((e) => `${e.population}:${e.id}`));
   requireThat([...relevance].every(([key, issues]) => known.has(key) && issues.every((n) => Number.isSafeInteger(n) && n > 0)), "relevance-of-unknown-entry");
   return report.catalogue.map((e) => {
-    const stated = unsettled.get(`${e.population}:${e.id}`), key = `${e.population}:${e.id}`, source = sources.get((rows.get(e.original) as { source: string }).source) as Report["sources"][number], own = by.get(key);
+    const key = `${e.population}:${e.id}`, source = sources.get((rows.get(e.original) as { source: string }).source) as Report["sources"][number], own = by.get(key);
     return {
       canonicalId: key, source: source.id, wave: e.population, contentHash: source.contentSha256, version: e.current.version ?? null, aliases: e.aliases,
-      duplicates: own?.duplicates ?? [], corrections: own?.corrections ?? [], conflicts: e.conflicts.length ? e.conflicts.map((c) => c.field) : stated ? ["original"] : [],
+      duplicates: own?.duplicates ?? [], corrections: own?.corrections ?? [], conflicts: e.conflicts.map((c) => c.field),
       evidence: { stated: e.current.evidenceStatus ?? null, rows: e.evidence.length },
-      rights: e.conflicts.some((c) => c.field === "license") || (stated && !e.conflicts.length) ? "disputed" : e.current.license ? "claimed" : "unstated",
+      rights: e.conflicts.some((c) => c.field === "license") ? "disputed" : e.current.license ? "claimed" : "unstated",
       verification: "unverified", relevance: relevance.get(key) ?? null,
     };
   });
@@ -94,7 +88,7 @@ const base = (path: string): string => path.slice(path.lastIndexOf("/") + 1);
 export function readiness(manifest: Manifest | null, report: Report | null, wanted: readonly Wanted[] = WANTED, reported: readonly Reported[] = REPORTED): Readiness {
   // Two files that do not belong together say nothing about each other.
   requireThat(!manifest || !report || report.manifestDigest === digestOf(manifest), "report-of-another-manifest");
-  const read = new Set(report?.sources.filter((s) => s.state === "ingested" && s.rows > 0).map((s) => s.id));
+  const legible = new Set(report?.rows.filter((r) => r.disposition !== "quarantined").map((r) => r.source)), read = new Set(report?.sources.filter((s) => s.state === "ingested" && legible.has(s.id)).map((s) => s.id));
   // Generated data has the right shape and is not the thing itself.
   const sources = manifest && report && !manifest.fixture && !report.fixture ? manifest.sources.filter((s) => read.has(s.id)) : [];
   // What nobody could read is not found. Evidence that shares a catalogue with resources names them, and is none.
