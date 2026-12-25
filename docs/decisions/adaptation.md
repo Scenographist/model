@@ -23,11 +23,11 @@ Reviewed again on 25 December 2026. The decision stays **no-go**.
 | --- | --- | --- |
 | Hosted foundation model | Never called from here. No admission exists | Not comparable |
 | Local runtime | The gateway and llama.cpp adapter are tested with fixtures. No model file has been admitted or run | Not comparable |
-| Retrieval | Measured on real product code with 24 unseen questions: recall@5 rose from 0.29 to 0.58 without a model ([PR 170](https://github.com/Scenographist/model/pull/170)) | **Continue here first** |
+| Retrieval | Measured on real product code with 45 fresh questions: recall@5 rose from 0.17 to 0.50 without a model. It declines fewer questions that have no answer: 3 of 15, 12 before ([PR 170](https://github.com/Scenographist/model/pull/170)) | **Continue here first** |
 | Deterministic tools | They already decide on geometry, exchange, patches and changes. No trial against a model exists | Stay the authority |
 | Bounded specialists | Routing is measured, their answers aren't: no model has worked as one | Not comparable |
 
-A retrieval miss is a residual error of retrieval, not of a model. It can't support training. About four in ten answers are still outside the first five hits, and nobody has tested whether a reader finds them further down.
+A retrieval miss is a residual error of retrieval, not of a model. It can't support training. About half of the answers are still outside the first five hits, and none of 8 architecture questions was answered there.
 
 ## What to try first
 

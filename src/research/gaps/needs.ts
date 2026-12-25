@@ -44,12 +44,13 @@ export interface Sorted {
 }
 
 export function sortFindings(findings: readonly Finding[], rules: Rules): Sorted {
-  const signals: Signal[] = [], engineering: Sorted['engineering'][number][] = [], unclear: Sorted['unclear'][number][] = [], excluded: Partial<Record<Excluded, number>> = {};
+  const signals: Signal[] = [], engineering: Sorted['engineering'][number][] = [], unclear: Sorted['unclear'][number][] = [], excluded: Partial<Record<Excluded, number>> = {}, told = new Set<string>();
   for (const { kind, answerWasThere, ...facts } of findings) {
     const { issue, mechanism, receipt } = facts, miss = kind === 'retrieval-miss';
     const to = miss && answerWasThere === false ? RESEARCH['no-admitted-source'] : RESEARCH[kind];
     const signal: Signal = { ...facts, ...(to ?? { source: 'failed-task', deficit: 'no-primary-source' }) };
-    const reason = FINDINGS.includes(kind) && issue !== undefined ? barred(signal, rules) : 'malformed';
+    const again = `${kind} ${issue} ${receipt}`, reason = FINDINGS.includes(kind) && issue !== undefined ? barred(signal, rules) ?? (told.has(again) ? 'duplicate' : null) : 'malformed';
+    told.add(again);
     if (reason) excluded[reason] = (excluded[reason] ?? 0) + 1;
     else if (miss && typeof answerWasThere !== 'boolean') unclear.push({ issue, receipt });
     else if (to) signals.push(signal);

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { FINDINGS, sortFindings, type Finding } from '../../../src/research/gaps/needs.ts';
 import { buildQueue, type Verified } from '../../../src/research/gaps/queue.ts';
+import { seal } from '../../../src/research/gaps/sealed.ts';
 import { hex, input, signal } from './helpers.ts';
 
 const finding = (n: number, over: Partial<Finding> = {}): Finding => {
@@ -33,6 +34,7 @@ test('nothing is asked that reviewed material answers, until that material falls
   assert.equal(queue(list, { verified: [known(false)] }).drafts.length, 1);
   assert.deepEqual(queue(list, { verified: [{ ...known(true), at: 0 }] }).drafts.map((d) => d.recurred), [true], 'it failed again after the material was there');
   assert.equal(queue(list, { verified: [{ ...known(true), at: list[0]?.observedAt }] }).drafts[0]?.occurrences, 1, 'one failure after the answer is enough');
+  assert.equal(queue(list, { verified: [{ ...known(true), at: 10_001 }] }).drafts.length, 1, 'an answer from the future');
   assert.equal(queue(list, { verified: [{ ...known(true), domain: 'elsewhere' }] }).drafts.length, 1);
 });
 
@@ -48,4 +50,9 @@ test('no finding of any kind gets past the rules of the queue, and only counts a
 test('different questions are not merged, and one answer does not close the other', () => {
   assert.deepEqual(queue([finding(1, { kind: 'missing-benchmark' }), finding(2, { kind: 'model-limit' })]).excluded, { 'seen-once': 2 });
   assert.deepEqual(queue([finding(1), finding(2, { kind: 'unresolved-decision' })]).excluded, { 'seen-once': 2 });
+});
+
+test('a finding is told once, and an issue number can leak too', () => {
+  assert.deepEqual(sortFindings([finding(1, { kind: 'missing-tool' }), finding(1, { kind: 'missing-tool' })], rules), { signals: [], engineering: [{ issue: 10, kind: 'missing-tool', mechanism: 'unit-loss', receipt: hex('receipt 1') }], unclear: [], excluded: { duplicate: 1 } });
+  assert.deepEqual(sortFindings([finding(1, { issue: 3048 })], { ...rules, sealed: seal([], ['3048']) }).excluded, { 'leaked-answer': 1 });
 });

@@ -93,6 +93,8 @@ export interface QueueInput {
   readonly corrections: readonly Correction[];
   readonly verified?: readonly Verified[];
   readonly productSha: string;
+  /** The time of the run. An answer dated later than this answers nothing. */
+  readonly now: number;
   /** Current head of each open pull request. One that is not listed is closed. */
   readonly pullHeads: ReadonlyMap<number, string>;
   /** Projects whose failures may be described to the coordinator. */
@@ -129,6 +131,7 @@ export function barred(s: Signal, rules: Rules): Excluded | null {
 export function buildQueue(input: QueueInput): Queue {
   requireThat(Number.isSafeInteger(input.limit) && input.limit >= 1 && input.limit <= 100, 'queue-limit-invalid');
   requireThat(SHA.test(input.productSha), 'product-pin-invalid');
+  requireThat(Number.isSafeInteger(input.now), 'invalid-clock');
   requireThat(new Set(input.mechanisms.map((m) => m.id)).size === input.mechanisms.length, 'mechanism-repeated');
   const excluded: Partial<Record<Excluded, number>> = {}, leave = (reason: Excluded, n = 1): void => { excluded[reason] = (excluded[reason] ?? 0) + n; };
   const mechanisms = new Map(input.mechanisms.map((m) => [m.id, m])), clusters = new Map<string, { known: Known; signals: Signal[] }>(), receipts = new Set<string>();
@@ -155,8 +158,8 @@ export function buildQueue(input: QueueInput): Queue {
 
   const assigned = new Set(input.assignments.map(keyOf)), found: Draft[] = [];
   for (const [key, { known, signals }] of clusters) {
-    const settled = Math.max(-1, ...input.corrections.filter((c) => keyOf(c) === key && c.productSha === input.productSha).map((c) => c.at));
-    const answered = Math.max(-1, ...(input.verified ?? []).filter((v) => v.usable === true && Number.isSafeInteger(v.at) && keyOf(v) === key).map((v) => v.at));
+    const settled = Math.max(-1, ...input.corrections.filter((c) => keyOf(c) === key && c.productSha === input.productSha && c.at <= input.now).map((c) => c.at));
+    const answered = Math.max(-1, ...(input.verified ?? []).filter((v) => v.usable === true && Number.isSafeInteger(v.at) && v.at <= input.now && keyOf(v) === key).map((v) => v.at));
     const uncorrected = signals.filter((s) => s.observedAt > settled), open = uncorrected.filter((s) => s.observedAt > answered);
     if (uncorrected.length < signals.length) leave('already-corrected', signals.length - uncorrected.length);
     if (open.length < uncorrected.length) leave('already-verified', uncorrected.length - open.length);

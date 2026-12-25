@@ -14,7 +14,7 @@ export const signal = (n: number, over: Partial<Signal> = {}): Signal => ({
 });
 export const mechanism = (id: string, over: Partial<Mechanism> = {}): Mechanism => ({ id, expertise: 'exchange formats', primarySource: 'the published format specification', decision: 'Which unit does a receiver assume when the file names none?', counterexample: 'a file without a unit that a receiver reads in another one', ...over });
 export const input = (signals: readonly Signal[], over: Partial<QueueInput> = {}): QueueInput => ({
-  signals, mechanisms: ['unit-loss', 'axis-swap', 'load-claim'].map((id) => mechanism(id)), assignments: [], corrections: [], productSha: PIN, pullHeads: new Map(), projects: new Set(['synthetic']),
+  signals, mechanisms: ['unit-loss', 'axis-swap', 'load-claim'].map((id) => mechanism(id)), assignments: [], corrections: [], productSha: PIN, now: 10_000, pullHeads: new Map(), projects: new Set(['synthetic']),
   sealed: seal(['held-out'], ['The receiver assumes centimetres and scales by one hundred', '42.7 kN']), limit: 10, ...over,
 });
 /** A complete answer, by people who had no part in raising the gap. */
