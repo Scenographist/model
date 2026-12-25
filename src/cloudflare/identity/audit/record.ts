@@ -8,7 +8,7 @@ import { REFUSALS } from '../profile/index.ts';
 
 export const RECORD_SCHEMA = 'sceno.cloudflare.audit-record/v1';
 
-export const EVENTS = ['decided', 'reserved', 'started', 'succeeded', 'failed', 'unknown', 'readback', 'reconciled', 'recovered'] as const;
+export const EVENTS = ['decided', 'reserved', 'started', 'accepted', 'succeeded', 'failed', 'unknown', 'readback', 'reconciled', 'recovered'] as const;
 export type AuditEvent = (typeof EVENTS)[number];
 export const DECISIONS = ['deny', 'needsGrant', 'read', 'approved', 'duplicate'] as const;
 export type AuditDecision = (typeof DECISIONS)[number];

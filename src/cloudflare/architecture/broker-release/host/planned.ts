@@ -9,7 +9,7 @@ import { digestJson } from '../../../../core/digest.ts';
 import { Refusal } from '../../../../core/refusal.ts';
 import type { Plan } from '../../catalog/index.ts';
 import {
-  type ChangePlan, type DispatchRequest, type DispatchResult, type EffectPorts, type EffectReceipt, type EffectResult, type Entry as PlannerEntry, type Evidence, execute, type Grant, type Kind, KINDS, type Ledger as PlannerLedger,
+  type ChangePlan, type DispatchRequest, type DispatchResult, type EffectPorts, type EffectReceipt, type EffectResult, type Entry as PlannerEntry, type Evidence, execute, type Grant, type Guard, type Kind, KINDS, type Ledger as PlannerLedger,
   MAX_START_DELAY_MS, planData, QUIET_MS, type Snapshot, stateDigest,
 } from '../../../changes/planner/index.ts';
 import { AcceptedUnseen, AuditedPolicy, type Entry, Ledger, NotSent, type Outcome, ProviderRefused } from '../../../identity/audit/index.ts';
@@ -31,10 +31,21 @@ export interface PlannedOptions extends Pick<EffectPorts, 'clock' | 'catalogue' 
   readonly plans: JournalPlanStore;
   readonly reader: StateReader;
   readonly sender: ChangeSender;
+  /**
+   * Whether a plan of this kind may only run with a guard, the last check of the flow that made it (a release, a migration, an edge change, a recovery).
+   * It has to be answered, so that no host drops those checks without saying so.
+   */
+  readonly needsGuard: (plan: ChangePlan) => boolean;
   /** For tests and exercises: allows records and plans that end with the process. It has to be said, so that no real host gets them by accident. */
   readonly simulated?: true;
 }
-export interface ApplyRequest { readonly planRef: string; readonly requestId: string; readonly deadlineMs?: number }
+export interface ApplyRequest {
+  readonly planRef: string;
+  readonly requestId: string;
+  readonly deadlineMs?: number;
+  /** Runs right before the write, once the target is reserved. It can only stop it. */
+  readonly guard?: Guard;
+}
 export interface ApplyResult {
   readonly status: 'ok' | 'denied' | 'unavailable' | 'failed' | 'pending' | 'unknown';
   readonly code: string | null;
@@ -50,8 +61,8 @@ export interface ApplyResult {
  */
 export const PLANNER_REASONS: ReadonlySet<string> = new Set([
   'APPROVALS_MISSING', 'APPROVER_NOT_HUMAN', 'COST_CHANGED', 'COST_OVER_CAP', 'COST_UNKNOWN', 'DEPENDENCY_MISSING', 'DEPENDENTS_EXIST', 'DESIRED_CHANGED', 'DESIRED_INVALID', 'DESIRED_MISMATCH', 'DESTRUCTIVE_DISABLED', 'FORBIDDEN_COMMAND', 'FORBIDDEN_SECRET', 'FORBIDDEN_SQL', 'FORBIDDEN_URL',
-  'GRANT_EXPIRED', 'GRANT_MISMATCH', 'GRANT_MISSING', 'GRANT_TOO_WEAK', 'NAME_TAKEN', 'NO_CHANGE', 'OMITTED_FIELD', 'OPERATION_CHANGED', 'OWNER_CONFLICT', 'OWNER_MISMATCH', 'OWNER_PARTIAL', 'OWNER_PENDING', 'OWNER_UNVERIFIED',
-  'PLAN_EXPIRED', 'PLAN_INVALID', 'PLAN_MISMATCH', 'POLICY_CHANGED', 'RECOVERY_UNVERIFIED', 'REQUEST_INVALID', 'REVIEW_ONLY', 'SOURCE_UNAVAILABLE', 'STALE_STATE', 'UNREADABLE',
+  'GRANT_EXPIRED', 'GUARD', 'GUARD_MISSING', 'GRANT_MISMATCH', 'GRANT_MISSING', 'GRANT_TOO_WEAK', 'NAME_TAKEN', 'NO_CHANGE', 'OMITTED_FIELD', 'OPERATION_CHANGED', 'OWNER_CONFLICT', 'OWNER_MISMATCH', 'OWNER_PARTIAL', 'OWNER_PENDING', 'OWNER_UNVERIFIED',
+  'PLAN_EXPIRED', 'PLAN_FOREIGN', 'PLAN_INVALID', 'PLAN_MISMATCH', 'POLICY_CHANGED', 'RECOVERY_UNVERIFIED', 'REQUEST_INVALID', 'REVIEW_ONLY', 'SOURCE_UNAVAILABLE', 'STALE_STATE', 'UNREADABLE',
 ]);
 
 interface About { readonly plan: ChangePlan; readonly evidence: Evidence | null }
@@ -71,9 +82,11 @@ export class PlannedChanges {
   readonly ports: Pick<PolicyOptions, 'plan' | 'observe'> & Required<Pick<PolicyOptions, 'recovery'>> & { readonly settleMs: (entry: Entry) => number } = {
     plan: (session, planRef) => this.#shared(session, planRef),
     observe: async (session, target, lease) => {
-      const about = this.#about.getStore();
-      if (!about) throw new Refusal('STATE_UNAVAILABLE', 'only the state that a plan is about can be read');
-      const { plan } = about, digest = digestOf(await this.#o.reader.read(this.#o.authority.open(session, target), plan.target.kind, plan.target.ref, lease), plan);
+      const resource = this.#o.authority.open(session, target), plan = this.#about.getStore()?.plan ?? this.#unknownAt(resource);
+      if (!plan) throw new Refusal('STATE_UNAVAILABLE', 'only the state that a plan is about can be read');
+      // Nobody can see such a value, so a read says neither that the write arrived nor that it did not.
+      if (KINDS[plan.target.kind].hidden && this.#unknownAt(resource)) throw new Refusal('STATE_UNAVAILABLE', 'the provider never shows this value');
+      const digest = digestOf(await this.#o.reader.read(resource, plan.target.kind, plan.target.ref, lease), plan);
       if (digest === null) throw new Refusal('STATE_UNAVAILABLE', 'the state of the target is not fully known');
       return digest;
     },
@@ -98,8 +111,8 @@ export class PlannedChanges {
     return this.#about.run(about, () => engine.requestApproval(session, this.#action(session, about.plan), about.plan.beforeDigest));
   }
 
-  /** Carries out an approved plan at most once. The caller names a plan and nothing else: no approval, class, target or state. */
-  async apply(session: TrustedSession, { planRef, requestId, deadlineMs }: ApplyRequest): Promise<ApplyResult> {
+  /** Carries out an approved plan at most once. The caller names a plan, and may add a check that can stop it: no approval, class, target or state. */
+  async apply(session: TrustedSession, { planRef, requestId, deadlineMs, guard }: ApplyRequest): Promise<ApplyResult> {
     const { audited, engine } = this.#parts();
     // Without a live session there is nobody to record.
     this.#o.authority.assertSession(session);
@@ -108,6 +121,7 @@ export class PlannedChanges {
       about = await this.#know(planRef);
       if (!about) throw new Refusal('PLAN_INVALID', 'there is no such plan');
       action = { ...this.#action(session, about.plan), requestId };
+      if (typeof guard !== 'function' && this.#o.needsGuard(about.plan) !== false) throw new Refusal('GUARD_MISSING', 'a plan of this kind runs only with the last check of its own flow');
     } catch (e) { return this.#deny(session, about! ?? null, e instanceof Refusal ? e.code : 'SOURCE_UNAVAILABLE', requestId); }
     const { plan } = about, request = { requestId, projectRef: projectRef(session), actorRef: subjectRef(session.subject), plan, ...(deadlineMs === undefined ? {} : { deadlineMs }) };
     return this.#about.run(about, async () => {
@@ -119,7 +133,7 @@ export class PlannedChanges {
       }
       let receipt: EffectReceipt | null = null;
       const done = await audited.run(session, action, async (context) => {
-        const { out, sent } = await this.#effect(session, context, request);
+        const { out, sent } = await this.#effect(session, context, request, guard ?? null);
         receipt = out.receipt;
         if (out.status === 'ok' && out.code !== 'APPLIED_WITHOUT_ACK' && out.receipt) return { value: out.receipt };
         if (!sent || out.code === 'NOT_SENT') throw new NotSent(out.code);
@@ -149,6 +163,12 @@ export class PlannedChanges {
   #parts(): { readonly engine: PolicyEngine; readonly ledger: Ledger; readonly audited: AuditedPolicy } {
     if (!this.#engine || !this.#ledger || !this.#audited) throw new Error('connect the policy engine and its ledger first');
     return { engine: this.#engine, ledger: this.#ledger, audited: this.#audited };
+  }
+
+  /** The plan of the unknown write on this resource, for whoever settles by record and not by plan. The ledger lets no second write start there. */
+  #unknownAt({ alias, kind }: ResourceHandle): ChangePlan | null {
+    const facts = this.#ledger?.unresolved().find((e) => e.facts.targetAlias === alias && e.facts.targetKind === kind)?.facts;
+    return facts?.planRefDigest ? this.#o.plans.byRefDigest(facts.planRefDigest) : null;
   }
 
   async #know(planRef: string): Promise<About | null> {
@@ -193,7 +213,7 @@ export class PlannedChanges {
     return willing ? null : code;
   }
 
-  async #effect(session: TrustedSession, context: DispatchContext, request: Omit<Parameters<typeof execute>[0], 'grantRef'>): Promise<{ readonly out: EffectResult; readonly sent: boolean }> {
+  async #effect(session: TrustedSession, context: DispatchContext, request: Omit<Parameters<typeof execute>[0], 'grantRef'>, guard: Guard | null): Promise<{ readonly out: EffectResult; readonly sent: boolean }> {
     const { engine, ledger } = this.#parts(), { decision, target, lease } = context, plan = request.plan as ChangePlan;
     const own = ledger.byPlan(plan.ref);
     // The engine has just reserved it, and the ledger has stored the start.
@@ -237,10 +257,12 @@ export class PlannedChanges {
           try { authority.assertSession(session); } catch { return { kind: 'not-sent', code: 'SESSION_NOT_LIVE' }; }
           if (engine.approval(approvalRef) === null || !engine.discover(session).includes(decision.operation)) return { kind: 'not-sent', code: 'APPROVAL_REQUIRED' };
           sent = true;
-          return sender.dispatch(q, target, lease);
+          const answer = await sender.dispatch(q, target, lease);
+          if (answer.kind === 'accepted') await ledger.accept(own.auditId);
+          return answer;
         },
       },
-    });
+    }, guard);
     return { out, sent };
   }
 
@@ -264,7 +286,7 @@ function digestOf(s: Snapshot, { target }: ChangePlan): string | null {
 }
 
 /** The signed approval in the words of the planner. Every field comes from what was signed, and none from the plan that is about to run. */
-function grantOf(a: SignedApproval | null, plan: ChangePlan | null, authority: ProfileAuthority): Grant | null {
+export function grantOf(a: SignedApproval | null, plan: ChangePlan | null, authority: ProfileAuthority): Grant | null {
   const r = a?.request;
   if (!a || !r?.plan || !plan || r.plan.ref !== plan.ref || !authority.isCurrentEpoch(r.epoch)) return null;
   // The approver signed for this target. If the plan means another one, its reference differs.

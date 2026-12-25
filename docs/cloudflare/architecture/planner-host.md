@@ -13,7 +13,7 @@ So a write has one approval, one reservation and one record.
 |---|---|
 | `JournalPlanStore` | Keeps plans on a `JournalStore`, chained and verified. A plan edited under its reference is refused |
 | `PlannedChanges.ports` | What the policy engine asks: the plan, the state of its target, the recovery evidence, how long a readback has to wait |
-| `requestApproval`, `apply`, `settle`, `unsettled` | What a host offers. A caller names a plan and a request id, nothing else |
+| `requestApproval`, `apply`, `settle`, `unsettled` | What a host offers. A caller names a plan and a request id, and may add a guard, which can only stop the write |
 | `StateReader`, `ChangeSender` | The adapter that the host brings. Each gets a lease for one resource, for reading or for the one write |
 | `refs.ts` | Names of a project's resources that outlive a session. A plan for anything else is `PLAN_INVALID` |
 
@@ -29,6 +29,13 @@ expiry, owner. The approval binds that reference, and the session, subject, role
 project, environment and target of the policy engine. Any other value is another plan,
 and nobody has approved that.
 
+## Guards
+
+Releases, state changes, edge changes and recoveries read dependants, locks and samples once
+more right before the write. They hand that check to `apply` as `guard`. The host says with
+`needsGuard` which plans need one, and such a plan without a guard is `GUARD_MISSING`, with
+its approval unused. There is no default, so a host cannot drop the checks by accident.
+
 ## What an outcome means
 
 | Status | Code | Meaning |
@@ -41,6 +48,15 @@ and nobody has approved that.
 
 While a write is unknown, the ledger takes no other write for its target. After a restart,
 `unsettled()` lists the plans to settle, and the waiting time starts again.
+
+The provider's yes is recorded as `accepted` before the target is read. So a process that ends
+during that read leaves `ACCEPTED_UNSEEN` and not a write that may count as "not applied".
+Between the yes and its line, a few milliseconds remain. A process that ends there looks like
+one that lost the answer: "not applied" needs the full waiting time, and the target stays
+quiet meanwhile.
+
+`AuditedPolicy.reconcile` settles by record what `settle` settles by plan, so an operator's
+desk or a job needs no plan reference.
 
 ## Starting it
 
@@ -55,8 +71,10 @@ Give `PLANNER_REASONS` to the ledger, or it drops the planner's words from the r
 
 - `FileJournal` is for one process on one machine. A deployed broker needs its own store, and the owner has to choose the host first (#72).
 - The approvals of #83 live in memory. After a restart a plan needs a new one. A plan that was reserved stays used.
+- An emergency stop that arrives while the credential for the write is already being handed out comes too late for that one write. Every earlier one stops it.
 - There is no real `StateReader` or `ChangeSender`. The tests use the planner's simulated provider.
-- The provider never shows a Worker secret, so such a write always ends as `ACCEPTED_UNSEEN` and a person settles it.
+- The provider never shows a Worker secret. A write that it accepted is `ok`, with `ACCEPTED_NOT_VERIFIABLE` in the receipt: nobody has seen the value. Without an answer a person settles it.
+- Plans are kept in the form of their version. When the plan format changes, an old journal is `JOURNAL_DAMAGED`. Merge a new format before any host has stored plans.
 - A change set of the planner is not carried out as one. Each plan needs its own approval.
 - All bound fields come from the planner. If it reads a wrong price or owner, the approver sees the wrong one.
 
