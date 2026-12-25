@@ -33,6 +33,18 @@ export function patientPolicy(audit: AuditedPolicyOptions): AuditedPolicy {
   return new AuditedPolicy({ ...audit, settleMs: (typeof given === 'number' ? Math.max(QUIET_MS, given) : landingMs(audit)) as NonNullable<AuditedPolicyOptions['settleMs']> });
 }
 
+const turns = new WeakMap<object, Map<string, Promise<unknown>>>();
+/**
+ * Looks and statements about one case of a ledger go one after the other, whoever makes them, so that
+ * none misses what another saw. Do not ask for a second turn inside of one.
+ */
+export function inTurn<T>(ledger: AuditedPolicyOptions['ledger'], auditId: string, work: () => Promise<T>): Promise<T> {
+  const own = turns.get(ledger) ?? new Map<string, Promise<unknown>>(), mine = (own.get(auditId) ?? Promise.resolve()).then(work, work), done = (): void => { if (own.get(auditId) === mine) own.delete(auditId); };
+  turns.set(ledger, own); own.set(auditId, mine);
+  void mine.then(done, done);
+  return mine;
+}
+
 export interface AuditedEffects {
   /** What the host gives its own `AuditedPolicy`. The jobs get one that waits long enough. */
   readonly audit: AuditedPolicyOptions;
@@ -128,7 +140,7 @@ export function auditedEffects({ audit, sessions, reader, queue, effect }: Audit
       if (undone(e)) return nothing();
       if (e.status === 'reconciled') return 'applied';
       if (!session) return 'unclear';
-      if (e.status === 'unknown') { const outcome = await audited.reconcile(session, e.auditId); return outcome === 'applied' ? 'applied' : outcome === 'not-applied' ? nothing() : 'unclear'; }
+      if (e.status === 'unknown') { const outcome = await inTurn(ledger, e.auditId, () => audited.reconcile(session, e.auditId)); return outcome === 'applied' ? 'applied' : outcome === 'not-applied' ? nothing() : 'unclear'; }
       if (e.status !== 'succeeded') return 'unclear';
       // The provider said yes. It counts once the target shows it.
       const ref = resolve(authority, session, record.resource);
