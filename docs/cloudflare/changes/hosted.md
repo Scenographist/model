@@ -1,0 +1,81 @@
+# Executors on the real policy engine and ledger
+
+Issues #96, #97, #98 and #99 each have an executor: releases of a development
+Worker, stateful resources, the network edge, and promotion or rollback. Each was
+written against a stand-in for the ledger, the approvals and the credentials.
+`src/cloudflare/changes/hosted/` connects all four to the real ones: the policy
+engine of #83, the ledger of #84 and the host of #106.
+
+Everything still runs against simulated providers. No Cloudflare request is made.
+
+## How a change runs
+
+```text
+executor (#96-#99)          has the plan, the approval and its own last check
+  -> HostedChanges          is the plan the stored one? does the caller name the right approval?
+    -> PlannedChanges (#106)   what the approval binds, target state, prices, ownership
+      -> policy engine and ledger (#83, #84)   decided -> reserved -> started
+        -> HostedChanges.sender
+             1. the last check of the executor, with read permits only
+             2. one write, under one lease that policy opened for this plan
+      -> ledger              succeeded, failed or unknown
+```
+
+`execute` and `observe` of the planner have an optional `host`. An executor whose
+ports have one runs there. Its other rules do not change.
+
+| Part | What it does |
+|---|---|
+| `HostedChanges` | The host. `for(session)` gives an executor its ports. `reading(...)` lets it look, and never write. |
+| `LeasedTransport` | Opens a lease for each request by its path. One approval gives one write. A second one is refused here. |
+| `LedgerView` | Lets an executor read the real ledger in the words of the planner. Every method that writes refuses. |
+| `EXECUTOR_REASONS` | The words that a last check may put on record. A test compares them with the sources. |
+
+## What is refused
+
+| Case | Answer | Requests |
+|---|---|---|
+| no approval, or one for another plan | `APPROVAL_REQUIRED`, `GRANT_MISMATCH` | none |
+| a copy of the plan that differs from the stored one | `PLAN_INVALID`, `PLAN_MISMATCH` | none |
+| another person's session or project | `REQUEST_INVALID` | none |
+| the same plan again | `DUPLICATE`, with the first outcome | none |
+| the last check objects | `failed` with its word, such as `WORKER_NOT_ISOLATED` | reads only |
+| the last check cannot read, or takes too long | `GUARD_UNREADABLE`, `TOO_LATE` | reads only |
+| nobody gave a last check | `GUARD_MISSING` | none |
+| stopped or signed out during the last check | `NOT_SENT` | reads only |
+| no verified permission, or a token that nobody checked lately | `NOT_SENT`, `STATE_UNAVAILABLE` | none |
+| the answer is lost | `unknown`, and `RECONCILE_FIRST` for all others | one write, never two |
+
+An unknown outcome closes only when the target shows what happened. See
+[reconciliation.md](reconciliation.md) for those that stay open.
+
+## Decisions
+
+- **The last check runs after `started` is on record.** A process that dies during
+  the check leaves an outcome `unknown`, although nothing was sent. That costs a
+  look at the target. The other order could lose a write.
+- **Why a check stopped is a record of its own.** The entry of the write says only
+  `NOT_SENT`. The second record is linked by a digest, not by `planRefDigest`,
+  which would count as another use of the plan.
+- **No executor sees a credential.** An adapter gets a handle that stands for
+  itself. The transport puts the secret in when the request leaves.
+- **Reads need a permission too.** Each target must be assigned to the project, and
+  the catalogue must have a class R read for it with that permission group.
+  #98 looks at the routes of a zone before a DNS change, so
+  `worker.read-routes` now also has the zone as its target.
+
+## Try it
+
+```bash
+node bin/run-tests.mjs tests/cloudflare/changes/hosted/*.test.ts
+```
+
+## What is not proven
+
+- No request went to Cloudflare. Each permission group comes from its
+  documentation, and no real token was used.
+- `release.promote/pages`, `state.delete/*` and `state.configure/r2` have no
+  registered operation, so policy cannot approve them. They stay review packets.
+- A recovery whose outcome stays open is settled at the reconciliation desk. Its own
+  `clear` and `settleCase` cannot change the real ledger.
+- Nobody outside of this work has reviewed it.

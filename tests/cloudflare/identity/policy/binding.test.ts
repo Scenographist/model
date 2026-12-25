@@ -114,7 +114,7 @@ test('only the named tools and exercises use a stand-in', () => {
   }).sort();
   // Offline publishers of examples, exercises, the simulator and its suite, and the launcher that says that it serves fixtures. No host composition is here.
   assert.deepEqual(users, [
-    'architecture/boundary/index.ts', 'governance/shadow/month.ts', 'handbook/reference/quickstart.ts', 'handbook/runbooks/desk.ts', 'mcp/clients/scenarios.ts', 'mcp/clients/templates.ts',
+    'architecture/boundary/index.ts', 'changes/reconcile/drill.ts', 'governance/shadow/month.ts', 'handbook/reference/quickstart.ts', 'handbook/runbooks/desk.ts', 'mcp/clients/scenarios.ts', 'mcp/clients/templates.ts',
     'mcp/jobs/publish.ts', 'mcp/server/launch.ts', 'mcp/server/publish.ts', 'signals/incident-evidence/publish.ts', 'signals/usage/publish.ts', 'verification/conformance/suite.ts', 'verification/simulator/simulator.ts',
   ]);
 });

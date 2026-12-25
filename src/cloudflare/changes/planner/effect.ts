@@ -28,6 +28,14 @@ export interface EffectPorts {
   readonly evidence: EvidenceSource;
   readonly observer: Observer;
   readonly provider: Provider;
+  /** Where the policy engine and the durable ledger decide. With it, neither this ledger nor this provider takes a write. */
+  readonly host?: EffectHost;
+}
+/** Runs approved plans somewhere that owns the approval, the reservation and the record. `hosted/` is the one implementation. */
+export interface EffectHost {
+  run(request: EffectRequest, guard: Guard | null): Promise<EffectResult>;
+  /** Looks at an open entry again. It sends nothing. */
+  look(entryRef: string, plan: ChangePlan): Promise<EffectResult>;
 }
 
 export interface EffectRequest {
@@ -214,6 +222,7 @@ export type Guard = () => Promise<string | null>;
  * `guard` runs once the target is reserved and read, so nothing that shares the ledger can change it afterwards.
  */
 export async function execute(given: EffectRequest, ports: EffectPorts, guard: Guard | null = null): Promise<EffectResult> {
+  if (ports.host) return ports.host.run(given, guard);
   const { clock, ledger } = ports;
   const { plan: planGiven, ...rest } = given;
   const sane = validate(REQUEST_SCHEMA, rest).valid;
@@ -351,12 +360,13 @@ export async function execute(given: EffectRequest, ports: EffectPorts, guard: G
  * "Not applied" is concluded only after the time in which the write could still land,
  * and never for a write that the provider accepted: no waiting time disproves that.
  */
-export async function observe(entryRef: string, planInput: unknown, ports: Pick<EffectPorts, 'clock' | 'ledger' | 'observer'>, deadlineMs = DEFAULT_DEADLINE_MS): Promise<EffectResult> {
+export async function observe(entryRef: string, planInput: unknown, ports: Pick<EffectPorts, 'clock' | 'ledger' | 'observer' | 'host'>, deadlineMs = DEFAULT_DEADLINE_MS): Promise<EffectResult> {
   const { clock, ledger } = ports;
   const attempts: Attempt[] = [];
   const result = (status: EffectStatus, code: string, receipt: EffectReceipt | null = null): EffectResult => ({ status, code, auditId: null, entryRef, receipt, attempts });
   if (planProblems(planInput).length) return result('denied', 'PLAN_INVALID');
   const plan = planInput as ChangePlan;
+  if (ports.host) return ports.host.look(entryRef, plan);
   let entry: Entry | null;
   try { entry = await ledger.get(entryRef); } catch { return result('unknown', 'AUDIT_UNAVAILABLE'); }
   if (!entry || entry.planRef !== plan.ref || entry.planDigest !== plan.digest) return result('denied', 'ENTRY_MISMATCH');
@@ -395,7 +405,7 @@ export async function observe(entryRef: string, planInput: unknown, ports: Pick<
  * What a repeated call does with an open entry. One that was never started may belong to
  * a call that is still reading, so it is left alone until its plan can no longer start.
  */
-export async function resume(entryRef: string, plan: ChangePlan, ports: Pick<EffectPorts, 'clock' | 'ledger' | 'observer'>): Promise<EffectResult> {
+export async function resume(entryRef: string, plan: ChangePlan, ports: Pick<EffectPorts, 'clock' | 'ledger' | 'observer' | 'host'>): Promise<EffectResult> {
   const entry = await ports.ledger.get(entryRef);
   if (entry?.state === 'reserved' && parseTime(plan.expiry) > ports.clock.now()) return { status: 'pending', code: 'NOT_STARTED', auditId: null, entryRef, receipt: null, attempts: [] };
   return observe(entryRef, plan, ports);

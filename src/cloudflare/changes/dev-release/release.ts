@@ -277,10 +277,11 @@ export async function advance(releaseRef: string, approval: Approval | null, por
     let open = r.steps.find((s) => s.outcome === 'open');
     if (!open && write) {
       // Two callers at once: one saw its attempt refused while the other's was already reserved.
-      for (const s of r.steps.filter((x) => x.step === write.step && x.entryRef === null)) {
+      const ranLater = new Set(r.steps.flatMap((x) => (x.entryRef === null ? [] : [x.planRef])));
+      for (const s of r.steps.filter((x) => x.step === write.step && x.entryRef === null && !ranLater.has(x.planRef))) {
         if (await ports.ledger.find(s.planRef)) {
           open = { ...s, outcome: 'open', code: 'REOPENED' };
-          await to({ steps: r.steps.map((x) => (x.planRef === s.planRef ? open as StepRecord : x)), status: 'waiting', code: 'REOPENED' });
+          await to({ steps: r.steps.map((x) => (x === s ? open as StepRecord : x)), status: 'waiting', code: 'REOPENED' });
           break;
         }
       }
