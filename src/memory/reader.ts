@@ -185,14 +185,25 @@ export class MemoryReader {
     // What rests on a fact falls with it, also when a newer fact says otherwise.
     const overturned = usable.flatMap(([, r]) => { const old = r.supersedes !== null && replaced.has(r.supersedes) ? this.#records.get(r.supersedes) : undefined; return old?.statement && r.statement && (r.kind === "hypothesis" || sameValue(old.statement.value) !== sameValue(r.statement.value)) ? [r.supersedes as string] : []; });
     const disputed = new Set([...overturned, ...usable.filter(([id, r]) => !replaced.has(id) && ((verdicts.get(claim(r) ?? "")?.size ?? 0) > 1 || contradicted(r))).map(([id]) => id)]);
-    // What is only too old, or rests on a file nobody passed in, answers nothing. It was not refuted either, so it still speaks against others.
+    // What only aged out, or rests on a file nobody passed in, answers nothing. It was not refuted either, so it still speaks against others.
+    const SILENT = ["evidence-too-old", "file-not-checked", "admission-expired"], known = new Map<string, boolean>();
+    const silent = (id: string): boolean => {
+      const seen = known.get(id), why = state.get(id);
+      if (seen !== undefined || !why) return seen ?? false;
+      // A record that rests on itself supports nothing.
+      known.set(id, false);
+      const yes = why.every((x) => SILENT.includes(x) || (x === "rests-on-an-unusable-record" && (this.#records.get(id) as MemoryRecord).derivedFrom.every(silent)));
+      known.set(id, yes);
+      return yes;
+    };
     for (const [gid, why] of state) {
-      const g = this.#records.get(gid) as MemoryRecord, old = why?.includes("evidence-too-old");
-      if (!why?.length || !g.statement || g.kind === "document" || replaced.has(gid) || !why.every((x) => x === "evidence-too-old" || x === "file-not-checked")) continue;
-      for (const [id, r] of usable) if (r.statement?.topic === g.statement.topic && r.kind !== "document" && !replaced.has(id)) {
-        const same = sameValue(r.statement.value) === sameValue(g.statement.value), refutes = (r.kind === "hypothesis") !== (g.kind === "hypothesis");
-        // Newer evidence outlives what has aged out.
-        if ((refutes ? same : !same && r.kind !== "hypothesis") && !(old && (r.observedAt ?? -1) > (g.observedAt ?? -1))) disputed.add(id);
+      const g = this.#records.get(gid) as MemoryRecord, x = g.statement;
+      if (!why?.length || g.kind === "document" || replaced.has(gid) || !silent(gid)) continue;
+      for (const [id, r] of usable) if (!replaced.has(id)) {
+        const same = x !== undefined && r.statement?.topic === x.topic && r.kind !== "document" ? sameValue(r.statement.value) === sameValue(x.value) : null;
+        const against = same !== null && ((r.kind === "hypothesis") !== (g.kind === "hypothesis") ? same : !same && r.kind !== "hypothesis");
+        // Newer evidence outlives a statement that has aged out. A run of the same patch that ended otherwise has no such date.
+        if ((against && !(why.includes("evidence-too-old") && (r.observedAt ?? -1) > (g.observedAt ?? -1))) || (claim(g) !== null && claim(g) === claim(r) && g.kind !== r.kind)) disputed.add(id);
       }
     }
     // A set visits what is added while it is walked.

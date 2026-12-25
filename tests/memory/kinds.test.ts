@@ -221,3 +221,23 @@ test("a fact is disputed too when the other one rests on a file that was not pas
 });
 
 test("nothing is listed for training", () => { assert.equal(memory([fact()]).reader.standing(ask({ blobs, purpose: "training" as never })), null); });
+
+test("a refutation keeps speaking when what it rests on, or its admission, falls silent", () => {
+  const cause = bug({ applies: [DOC] }), against = hypothesis({ statement: { topic: TOPIC, value: "refused", quotes: [] }, derivedFrom: [recordId(cause)] });
+  const m = memory([fact(), cause, against]), only = { [FILE.path]: FILE.blob }, state = m.authority.state;
+  const facts = (r: Recall) => [found(r).candidates.filter((c) => c.kind === "fact").length, found(r).disputed.filter((c) => c.kind === "fact").length];
+  assert.deepEqual([facts(m.recall()), facts(m.recall({ blobs: only }))], [[0, 1], [0, 1]]);
+  const of = (id: string, over: object) => ({ ...state, admissions: { ...state.admissions, [id]: { ...state.admissions[id], ...over } } }) as AuthoritySnapshot;
+  m.authority.state = of("adm-hyp", { expiresAt: 400 });
+  assert.deepEqual(facts(m.recall()), [0, 1]);
+  // Somebody took it back: then it says nothing any more.
+  m.authority.state = of("adm-hyp", { state: "revoked" });
+  assert.deepEqual(facts(m.recall()), [1, 0]);
+});
+
+test("a patch that also failed stays disputed when a file of the failure was not passed in", () => {
+  const failed = repair({ kind: "negative", rollbackSha: null, fixed: { ...(repair().fixed as NonNullable<MemoryRecord["fixed"]>), attempts: ["fail", "fail"] }, reproduction: { ...(repair().reproduction as NonNullable<MemoryRecord["reproduction"]>), outcome: "fail" }, applies: [FILE, DOC], admissionId: "adm-neg" });
+  assert.deepEqual(evidenceProblems(failed), []);
+  const m = memory([repair(), failed]), count = (r: Recall) => [found(r).candidates.length, found(r).disputed.length];
+  assert.deepEqual([count(m.recall()), count(m.recall({ blobs: { [FILE.path]: FILE.blob } }))], [[0, 2], [0, 1]]);
+});
