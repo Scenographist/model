@@ -77,9 +77,10 @@ const NEXT: Readonly<Record<EntryStatus | 'new', readonly AuditEvent[]>> = {
   decided: ['succeeded', 'failed'],
   // Only a started write can have reached the provider.
   reserved: ['started', 'failed'],
-  // 'accepted' leaves it started. After that it cannot have failed.
+  // 'accepted' leaves the status as it is. After that it cannot have failed.
   started: ['accepted', 'succeeded', 'failed', 'unknown'],
-  unknown: ['readback', 'reconciled'],
+  // The provider's yes can come after the caller stopped waiting for it.
+  unknown: ['accepted', 'readback', 'reconciled'],
   succeeded: [], failed: [], reconciled: [],
 };
 const may = (e: Entry | undefined, event: AuditEvent): boolean => NEXT[e?.status ?? 'new'].includes(event) && !(e?.accepted && (event === 'accepted' || event === 'failed'));
@@ -233,7 +234,7 @@ export class Ledger implements ReservationStore {
     });
   }
 
-  /** The provider took a started write. Record it before looking at the target, because the process may end while it looks. */
+  /** The provider took a started write, or one whose answer had already been given up. Record it before looking at the target, because the process may end while it looks. */
   accept(auditId: string): Promise<void> { return this.#exclusive(() => this.#follow(auditId, 'accepted', {})); }
 
   /** Closes a reserved write that never started. A started one may have been sent, so this refuses it. */
@@ -259,8 +260,11 @@ export class Ledger implements ReservationStore {
   }
 
   /** Records a readback of an unknown write. Without an outcome it stays unknown. */
-  reconcile(auditId: string, seen: { readonly outcome: Outcome | null; readonly observedDigest: string | null; readonly actor: string; readonly receiptRef?: string | null }): Promise<void> {
-    return this.#exclusive(() => this.#follow(auditId, seen.outcome === null ? 'readback' : 'reconciled', { outcome: seen.outcome, facts: { observedDigest: seen.observedDigest, actor: seen.actor, receiptRef: seen.receiptRef } }));
+  reconcile(auditId: string, seen: { /** What the outcome was worked out from. If a yes has come since, it does not count. */ readonly unlessAccepted?: boolean; readonly outcome: Outcome | null; readonly observedDigest: string | null; readonly actor: string; readonly receiptRef?: string | null }): Promise<void> {
+    return this.#exclusive(async () => {
+      if (seen.unlessAccepted && this.#entries.get(auditId)?.accepted) throw refuse('ILLEGAL_TRANSITION');
+      return this.#follow(auditId, seen.outcome === null ? 'readback' : 'reconciled', { outcome: seen.outcome, facts: { observedDigest: seen.observedDigest, actor: seen.actor, receiptRef: seen.receiptRef } });
+    });
   }
 
   /** Drops the oldest records that are past retention, as long as nothing kept needs them. Returns how many. */
@@ -367,8 +371,9 @@ export class Ledger implements ReservationStore {
     this.#latest = Math.max(this.#latest, Date.parse(r.timestamps.recordedAt));
     const before = this.#entries.get(r.auditId);
     const facts = Object.fromEntries(Object.keys(allowlisted(r).facts).map((k) => [k, Reflect.get(r, k)])) as unknown as Facts;
-    const status: EntryStatus = r.event === 'readback' ? 'unknown' : r.event === 'recovered' ? 'decided' : r.event === 'accepted' ? 'started' : r.event;
-    const entry: Entry = deepFreeze({ auditId: r.auditId, status, key: r.key, outcome: r.outcome, facts, decision: r.decision, predecessor: r.predecessor, retryCount: r.retryCount, startedAt: r.timestamps.startedAt, accepted: r.event === 'accepted' || before?.accepted === true, unknownAt: r.event === 'unknown' ? r.timestamps.recordedAt : before?.unknownAt ?? null, unknownDigest: r.event === 'unknown' ? r.digest : before?.unknownDigest ?? null, resultDigest: r.resultDigest, lossReason: r.event === 'unknown' ? r.reason : before?.lossReason ?? null });
+    const status: EntryStatus = r.event === 'readback' ? 'unknown' : r.event === 'recovered' ? 'decided' : r.event === 'accepted' ? (before?.status === 'unknown' ? 'unknown' : 'started') : r.event;
+    const accepted = r.event === 'accepted' || before?.accepted === true, loss = r.event === 'unknown' ? r.reason : before?.lossReason ?? null;
+    const entry: Entry = deepFreeze({ auditId: r.auditId, status, key: r.key, outcome: r.outcome, facts, decision: r.decision, predecessor: r.predecessor, retryCount: r.retryCount, startedAt: r.timestamps.startedAt, accepted, unknownAt: r.event === 'unknown' ? r.timestamps.recordedAt : before?.unknownAt ?? null, unknownDigest: r.event === 'unknown' ? r.digest : before?.unknownDigest ?? null, resultDigest: r.resultDigest, lossReason: loss !== null && accepted ? 'ACCEPTED_UNSEEN' : loss });
     this.#entries.set(r.auditId, entry);
     if (r.key !== null) this.#keys.set(r.key, r.auditId);
     for (const used of [r.nonceDigest, r.planRefDigest]) if (used !== null) this.#used.add(used);
