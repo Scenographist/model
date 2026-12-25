@@ -127,7 +127,7 @@ test("a wrong document stays wrong only while the fact against it holds", () => 
 test("whoever keeps the memory sees why a record is out, and nobody sees a record they may not read", () => {
   const m = memory([fact(), bug()], { policy: { decide: (r: { subject: string }) => ({ allow: r.subject !== recordId(bug()).slice(2), reason: "test" }) } as never });
   assert.deepEqual(m.reader.standing(ask({ blobs }))?.map((s) => [s.kind, s.usable, s.reasons]), [["fact", true, []]]);
-  assert.deepEqual(m.reader.standing(ask({ blobs: {} }))?.map((s) => s.reasons), [["file-changed"]]);
+  assert.deepEqual(m.reader.standing(ask({ blobs: {} }))?.map((s) => s.reasons), [["file-not-checked"]]);
   const s = m.authority.state as AuthoritySnapshot;
   m.authority.state = { ...s, killSwitchEngaged: true };
   assert.equal(m.reader.standing(ask({ blobs })), null);
@@ -201,3 +201,23 @@ test("what rests on a fact that a newer one overturned is no plain answer", () =
   const r = found(memory([fact(), newer, built]).recall());
   assert.deepEqual([r.candidates.map((c) => c.kind), r.disputed.map((c) => c.kind)], [["fact"], ["repair"]]);
 });
+
+test("a refutation that aged out still speaks against a fact that is no newer", () => {
+  const day = 86_400_000, stale = { topic: TOPIC, value: "refused", quotes: [] };
+  const at = (now: number, observedAt: number) => {
+    const m = memory([fact({ observedAt }), hypothesis({ observedAt: day, statement: stale })], { now: () => now * day }), { state } = m.authority;
+    m.authority.state = { ...state, admissions: Object.fromEntries(Object.entries(state.admissions).map(([k, a]) => [k, { ...a, expiresAt: 1e13 }])), generation: state.generation && { ...state.generation, expiresAt: 1e13 } };
+    const r = found(m.recall()); return [r.candidates.length, r.disputed.length];
+  };
+  assert.deepEqual([at(50, day), at(120, day), at(120, 100 * day)], [[0, 2], [0, 1], [1, 0]]);
+});
+
+test("a fact is disputed too when the other one rests on a file that was not passed in", () => {
+  const elsewhere = fact({ applies: [DOC], statement: { topic: TOPIC, value: "merged", quotes: [{ path: DOC.path, startLine: 2, endLine: 2, text: "A stale batch is merged." }] }, admissionId: "adm-other" });
+  const m = memory([fact(), elsewhere]), only = { [FILE.path]: FILE.blob };
+  assert.deepEqual([found(m.recall()).disputed.length, found(m.recall({ blobs: only })).disputed.length, found(m.recall({ blobs: only })).candidates], [2, 1, []]);
+  // A file that did change takes its fact out for good.
+  assert.equal(found(m.recall({ blobs: { ...only, [DOC.path]: sha("changed") } })).candidates.length, 1);
+});
+
+test("nothing is listed for training", () => { assert.equal(memory([fact()]).reader.standing(ask({ blobs, purpose: "training" as never })), null); });

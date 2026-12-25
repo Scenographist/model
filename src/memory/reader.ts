@@ -131,7 +131,9 @@ export class MemoryReader {
         a.reviewer === r.review?.by && s.reviewers.includes(a.reviewer) && a.rights[query.purpose] === "granted" &&
         (s.generation as { admissions: readonly string[] }).admissions.includes(r.admissionId as string), "not-admitted");
       need(a === undefined || now < a.expiresAt, "admission-expired");
-      need(r.applies.every(({ path, blob }) => Object.hasOwn(query.blobs, path) && query.blobs[path] === blob), "file-changed");
+      const given = r.applies.filter(({ path }) => Object.hasOwn(query.blobs, path));
+      need(given.length === r.applies.length, "file-not-checked");
+      need(given.every(({ path, blob }) => query.blobs[path] === blob), "file-changed");
       const limit = maxAge[r.kind];
       // Evidence from the future has a wrong date, and then its age says nothing.
       need(r.observedAt === undefined || (now >= r.observedAt && (limit === undefined || now - r.observedAt < limit)), "evidence-too-old");
@@ -183,6 +185,16 @@ export class MemoryReader {
     // What rests on a fact falls with it, also when a newer fact says otherwise.
     const overturned = usable.flatMap(([, r]) => { const old = r.supersedes !== null && replaced.has(r.supersedes) ? this.#records.get(r.supersedes) : undefined; return old?.statement && r.statement && (r.kind === "hypothesis" || sameValue(old.statement.value) !== sameValue(r.statement.value)) ? [r.supersedes as string] : []; });
     const disputed = new Set([...overturned, ...usable.filter(([id, r]) => !replaced.has(id) && ((verdicts.get(claim(r) ?? "")?.size ?? 0) > 1 || contradicted(r))).map(([id]) => id)]);
+    // What is only too old, or rests on a file nobody passed in, answers nothing. It was not refuted either, so it still speaks against others.
+    for (const [gid, why] of state) {
+      const g = this.#records.get(gid) as MemoryRecord, old = why?.includes("evidence-too-old");
+      if (!why?.length || !g.statement || g.kind === "document" || replaced.has(gid) || !why.every((x) => x === "evidence-too-old" || x === "file-not-checked")) continue;
+      for (const [id, r] of usable) if (r.statement?.topic === g.statement.topic && r.kind !== "document" && !replaced.has(id)) {
+        const same = sameValue(r.statement.value) === sameValue(g.statement.value), refutes = (r.kind === "hypothesis") !== (g.kind === "hypothesis");
+        // Newer evidence outlives what has aged out.
+        if ((refutes ? same : !same && r.kind !== "hypothesis") && !(old && (r.observedAt ?? -1) > (g.observedAt ?? -1))) disputed.add(id);
+      }
+    }
     // A set visits what is added while it is walked.
     for (const id of disputed) for (const [other, r] of usable) if (r.derivedFrom.includes(id)) disputed.add(other);
     return { replaced, disputed };
