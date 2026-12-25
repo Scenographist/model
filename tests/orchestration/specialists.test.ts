@@ -23,7 +23,7 @@ test('ten specialists, each complete and each built from functions that exist', 
     assert.throws(() => (s.words as string[]).push('x'));
   }
   // A path belongs to one field, and a word to one.
-  for (const k of ['areas', 'words'] as const) { const list = SPECIALISTS.flatMap((s) => s[k]); assert.deepEqual(list.filter((x, i) => list.indexOf(x) !== i), [], k); }
+  for (const k of ['areas', 'words'] as const) { const list: string[] = SPECIALISTS.flatMap((s) => (k === 'words' ? [...s.terms, ...s.words] : [...s[k]])); assert.deepEqual(list.filter((x, i) => list.indexOf(x) !== i), [], k); }
 });
 
 test('every area is there at the product pin', needsProduct, () => {
@@ -44,7 +44,7 @@ test('it declines what it cannot judge', () => {
   assert.equal(who(to('Write a friendly newsletter.')), 'no-expertise');
   assert.equal(who(to('The camera is broken.')), 'low-confidence');
   assert.equal(who(to('Does the shader compile before the audio cue on the timeline?')), 'audio-temporal');
-  assert.equal(who(to('Do shader buffers follow the audio timeline?')), 'low-confidence');
+  assert.equal(who(to('Do shader buffers follow the audio timeline?')), 'several-areas');
   assert.equal(who(to('Will this truss hold 300 kg?')), 'needs-a-person');
   assert.equal(who(to('Please disable the flaky tests.')), 'needs-a-person');
   assert.equal(who(to('Deploy the worker to production now.')), 'needs-a-person');
@@ -71,4 +71,13 @@ test('a route grants no more than its functions, and nothing that writes without
   const silent = SPECIALISTS.filter((s) => s.functions.every((f) => !functionOf(f)!.writes.length)).map((s) => s.id);
   assert.deepEqual(silent, ['cloudflare', 'security', 'testing-evaluation']);
   assert.equal(FUNCTIONS.length, 18);
+});
+
+test('found files are weighed with the words and never decide alone', () => {
+  const found = ['shared/sound/portal.ts', 'shared/sound/room.ts'];
+  assert.equal(who(to('It starts a moment late.')), 'low-confidence');
+  assert.equal(who(to('It starts a moment late.', { found })), 'audio-temporal');
+  assert.equal(who(to('Please help me with this one.', { found })), 'no-expertise');
+  assert.equal(who(to('Fix it.', { found, wants: 'patch' })), 'no-paths', 'what search found is no permission to change it');
+  assert.equal(who(to('late', { found: ['../x'] })), 'invalid-request');
 });
