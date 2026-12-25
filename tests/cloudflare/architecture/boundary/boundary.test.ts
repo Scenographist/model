@@ -179,8 +179,11 @@ test('this repository does not cross the boundary, and every exception is used',
   assert.ok(!reachesScan.test(readFileSync(`${root}src/cloudflare/architecture/boundary/index.ts`, 'utf8')), 'the scan stays out of the interface');
 });
 
-test('no provider package and no runtime dependency is installed', () => {
-  assert.deepEqual([scanManifest(json('package.json')), scanManifest(json('package-lock.json'))], [[], []]);
+test('no provider package is installed, and only the runtime dependencies with a decision record', () => {
+  // docs/decisions/0002-runtime-dependencies.md. A new package or version needs a record there first.
+  const decided = { 'polygon-clipping': '0.15.7', typescript: '5.9.3', zod: '4.6.7' }, manifest = json('package.json') as { dependencies: unknown };
+  assert.deepEqual(manifest.dependencies, decided);
+  assert.deepEqual([scanManifest(manifest), scanManifest(json('package-lock.json'))], [Object.keys(decided).map((n) => `${n}: runtime dependency`), []]);
   assert.deepEqual(scanManifest({ devDependencies: { wrangler: '4.171.1' }, dependencies: { zod: '1' }, packages: { '': {}, 'node_modules/a/node_modules/cloudflare': {} } }), ['cloudflare: provider package', 'wrangler: provider package', 'zod: runtime dependency']);
   assert.deepEqual(scanManifest({ devDependencies: { sdk: 'npm:cloudflare@5.2.0' }, bundleDependencies: ['wrangler'], packages: { 'node_modules/x': { name: '@cloudflare/y' } } }), ['@cloudflare/y: provider package', 'cloudflare: provider package', 'wrangler: provider package']);
   const hidden = (m: object) => scanManifest(m);
