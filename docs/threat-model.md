@@ -35,7 +35,7 @@ An allow needs all of these. Anything missing is a denial.
 
 An asset with several classes, or a batch, gets the strictest result. Training is always denied.
 
-A decision lasts at most five minutes and is checked again at each use. A changed or withdrawn asset, a revoked grant or project, and a stop end it at once. A human approval covers one exact request on the facts as they were, and is spent by it. Any of those events also ends it. Use `consume` for an action that cannot be undone, so that one decision gives one action. An allowed decision names its principal, tool, paths and target. The code that acts on it must compare them, and must start its own sandbox: `recheck` does not probe isolation again.
+A decision lasts at most five minutes and is checked again at each use. A changed or withdrawn asset, a revoked grant or project, and a stop end it at once. A human approval covers one exact request on the facts as they were, and is spent by it. Any of those events also ends it. Use `consume` for an action that cannot be undone, so that one decision gives one action. An allowed decision names its principal, tool, paths, target and destination, and the classes and origins of its assets. The code that acts on it must compare them, and must start its own sandbox: `recheck` does not probe isolation again.
 
 To the caller, an unknown asset and another project's asset are both `not-visible`. The audit record keeps the difference.
 
