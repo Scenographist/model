@@ -1,0 +1,2951 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "oneOf": [
+  {
+   "additionalProperties": false,
+   "properties": {
+    "kind": {
+     "const": "access.policy"
+    },
+    "recoveryRef": {
+     "anyOf": [
+      {
+       "maxLength": 68,
+       "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "ref": {
+     "maxLength": 68,
+     "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+     "type": "string"
+    },
+    "removes": {
+     "items": {
+      "maxLength": 1400,
+      "pattern": "^(?:/[A-Za-z0-9_.-]{1,220}){0,6}$",
+      "type": "string"
+     },
+     "maxItems": 200,
+     "minItems": 0,
+     "type": "array",
+     "uniqueItems": true
+    },
+    "state": {
+     "const": "present"
+    },
+    "value": {
+     "additionalProperties": false,
+     "properties": {
+      "administrative": {
+       "type": "boolean"
+      },
+      "appRefs": {
+       "items": {
+        "maxLength": 68,
+        "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+        "type": "string"
+       },
+       "maxItems": 100,
+       "minItems": 1,
+       "type": "array",
+       "uniqueItems": true
+      },
+      "decision": {
+       "enum": [
+        "allow",
+        "deny",
+        "non_identity",
+        "bypass"
+       ]
+      },
+      "exclude": {
+       "items": {
+        "additionalProperties": false,
+        "properties": {
+         "ref": {
+          "anyOf": [
+           {
+            "maxLength": 68,
+            "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+            "type": "string"
+           },
+           {
+            "type": "null"
+           }
+          ]
+         },
+         "type": {
+          "enum": [
+           "everyone",
+           "group",
+           "service_token",
+           "login_method",
+           "any_valid_service_token"
+          ]
+         }
+        },
+        "required": [
+         "type",
+         "ref"
+        ],
+        "type": "object"
+       },
+       "maxItems": 50,
+       "minItems": 0,
+       "type": "array",
+       "uniqueItems": true
+      },
+      "include": {
+       "items": {
+        "additionalProperties": false,
+        "properties": {
+         "ref": {
+          "anyOf": [
+           {
+            "maxLength": 68,
+            "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+            "type": "string"
+           },
+           {
+            "type": "null"
+           }
+          ]
+         },
+         "type": {
+          "enum": [
+           "everyone",
+           "group",
+           "service_token",
+           "login_method",
+           "any_valid_service_token"
+          ]
+         }
+        },
+        "required": [
+         "type",
+         "ref"
+        ],
+        "type": "object"
+       },
+       "maxItems": 50,
+       "minItems": 1,
+       "type": "array",
+       "uniqueItems": true
+      },
+      "name": {
+       "maxLength": 63,
+       "pattern": "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$",
+       "type": "string"
+      },
+      "require": {
+       "items": {
+        "additionalProperties": false,
+        "properties": {
+         "ref": {
+          "anyOf": [
+           {
+            "maxLength": 68,
+            "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+            "type": "string"
+           },
+           {
+            "type": "null"
+           }
+          ]
+         },
+         "type": {
+          "enum": [
+           "everyone",
+           "group",
+           "service_token",
+           "login_method",
+           "any_valid_service_token"
+          ]
+         }
+        },
+        "required": [
+         "type",
+         "ref"
+        ],
+        "type": "object"
+       },
+       "maxItems": 50,
+       "minItems": 0,
+       "type": "array",
+       "uniqueItems": true
+      },
+      "sessionMinutes": {
+       "maximum": 43200,
+       "minimum": 1,
+       "type": "integer"
+      }
+     },
+     "required": [
+      "name",
+      "decision",
+      "include",
+      "appRefs",
+      "administrative",
+      "sessionMinutes"
+     ],
+     "type": "object"
+    }
+   },
+   "required": [
+    "ref",
+    "kind",
+    "state",
+    "value",
+    "removes",
+    "recoveryRef"
+   ],
+   "type": "object"
+  },
+  {
+   "additionalProperties": false,
+   "properties": {
+    "kind": {
+     "const": "access.policy"
+    },
+    "recoveryRef": {
+     "anyOf": [
+      {
+       "maxLength": 68,
+       "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "ref": {
+     "maxLength": 68,
+     "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+     "type": "string"
+    },
+    "removes": {
+     "items": {
+      "maxLength": 1400,
+      "pattern": "^(?:/[A-Za-z0-9_.-]{1,220}){0,6}$",
+      "type": "string"
+     },
+     "maxItems": 200,
+     "minItems": 0,
+     "type": "array",
+     "uniqueItems": true
+    },
+    "state": {
+     "const": "absent"
+    },
+    "value": {
+     "const": null
+    }
+   },
+   "required": [
+    "ref",
+    "kind",
+    "state",
+    "value",
+    "removes",
+    "recoveryRef"
+   ],
+   "type": "object"
+  },
+  {
+   "additionalProperties": false,
+   "properties": {
+    "kind": {
+     "const": "d1.database"
+    },
+    "recoveryRef": {
+     "anyOf": [
+      {
+       "maxLength": 68,
+       "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "ref": {
+     "maxLength": 68,
+     "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+     "type": "string"
+    },
+    "removes": {
+     "items": {
+      "maxLength": 1400,
+      "pattern": "^(?:/[A-Za-z0-9_.-]{1,220}){0,6}$",
+      "type": "string"
+     },
+     "maxItems": 200,
+     "minItems": 0,
+     "type": "array",
+     "uniqueItems": true
+    },
+    "state": {
+     "const": "present"
+    },
+    "value": {
+     "additionalProperties": false,
+     "properties": {
+      "jurisdiction": {
+       "anyOf": [
+        {
+         "enum": [
+          "eu",
+          "fedramp"
+         ]
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "locationHint": {
+       "anyOf": [
+        {
+         "enum": [
+          "wnam",
+          "enam",
+          "weur",
+          "eeur",
+          "apac",
+          "oc"
+         ]
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "name": {
+       "maxLength": 63,
+       "pattern": "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$",
+       "type": "string"
+      },
+      "readReplication": {
+       "enum": [
+        "auto",
+        "disabled"
+       ]
+      }
+     },
+     "required": [
+      "name"
+     ],
+     "type": "object"
+    }
+   },
+   "required": [
+    "ref",
+    "kind",
+    "state",
+    "value",
+    "removes",
+    "recoveryRef"
+   ],
+   "type": "object"
+  },
+  {
+   "additionalProperties": false,
+   "properties": {
+    "kind": {
+     "const": "d1.database"
+    },
+    "recoveryRef": {
+     "anyOf": [
+      {
+       "maxLength": 68,
+       "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "ref": {
+     "maxLength": 68,
+     "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+     "type": "string"
+    },
+    "removes": {
+     "items": {
+      "maxLength": 1400,
+      "pattern": "^(?:/[A-Za-z0-9_.-]{1,220}){0,6}$",
+      "type": "string"
+     },
+     "maxItems": 200,
+     "minItems": 0,
+     "type": "array",
+     "uniqueItems": true
+    },
+    "state": {
+     "const": "absent"
+    },
+    "value": {
+     "const": null
+    }
+   },
+   "required": [
+    "ref",
+    "kind",
+    "state",
+    "value",
+    "removes",
+    "recoveryRef"
+   ],
+   "type": "object"
+  },
+  {
+   "additionalProperties": false,
+   "properties": {
+    "kind": {
+     "const": "d1.migrations"
+    },
+    "recoveryRef": {
+     "anyOf": [
+      {
+       "maxLength": 68,
+       "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "ref": {
+     "maxLength": 68,
+     "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+     "type": "string"
+    },
+    "removes": {
+     "items": {
+      "maxLength": 1400,
+      "pattern": "^(?:/[A-Za-z0-9_.-]{1,220}){0,6}$",
+      "type": "string"
+     },
+     "maxItems": 200,
+     "minItems": 0,
+     "type": "array",
+     "uniqueItems": true
+    },
+    "state": {
+     "const": "present"
+    },
+    "value": {
+     "additionalProperties": false,
+     "properties": {
+      "applied": {
+       "items": {
+        "additionalProperties": false,
+        "properties": {
+         "digest": {
+          "maxLength": 64,
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+         },
+         "name": {
+          "maxLength": 215,
+          "pattern": "^\\d{1,9}_[A-Za-z0-9_.-]{1,200}\\.sql$",
+          "type": "string"
+         }
+        },
+        "required": [
+         "name",
+         "digest"
+        ],
+        "type": "object"
+       },
+       "maxItems": 2000,
+       "minItems": 0,
+       "type": "array"
+      },
+      "databaseRef": {
+       "maxLength": 68,
+       "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+       "type": "string"
+      },
+      "sourceCommit": {
+       "maxLength": 40,
+       "pattern": "^[0-9a-f]{40}$",
+       "type": "string"
+      }
+     },
+     "required": [
+      "databaseRef",
+      "sourceCommit",
+      "applied"
+     ],
+     "type": "object"
+    }
+   },
+   "required": [
+    "ref",
+    "kind",
+    "state",
+    "value",
+    "removes",
+    "recoveryRef"
+   ],
+   "type": "object"
+  },
+  {
+   "additionalProperties": false,
+   "properties": {
+    "kind": {
+     "const": "d1.migrations"
+    },
+    "recoveryRef": {
+     "anyOf": [
+      {
+       "maxLength": 68,
+       "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "ref": {
+     "maxLength": 68,
+     "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+     "type": "string"
+    },
+    "removes": {
+     "items": {
+      "maxLength": 1400,
+      "pattern": "^(?:/[A-Za-z0-9_.-]{1,220}){0,6}$",
+      "type": "string"
+     },
+     "maxItems": 200,
+     "minItems": 0,
+     "type": "array",
+     "uniqueItems": true
+    },
+    "state": {
+     "const": "absent"
+    },
+    "value": {
+     "const": null
+    }
+   },
+   "required": [
+    "ref",
+    "kind",
+    "state",
+    "value",
+    "removes",
+    "recoveryRef"
+   ],
+   "type": "object"
+  },
+  {
+   "additionalProperties": false,
+   "properties": {
+    "kind": {
+     "const": "dns.record"
+    },
+    "recoveryRef": {
+     "anyOf": [
+      {
+       "maxLength": 68,
+       "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "ref": {
+     "maxLength": 68,
+     "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+     "type": "string"
+    },
+    "removes": {
+     "items": {
+      "maxLength": 1400,
+      "pattern": "^(?:/[A-Za-z0-9_.-]{1,220}){0,6}$",
+      "type": "string"
+     },
+     "maxItems": 200,
+     "minItems": 0,
+     "type": "array",
+     "uniqueItems": true
+    },
+    "state": {
+     "const": "present"
+    },
+    "value": {
+     "additionalProperties": false,
+     "properties": {
+      "content": {
+       "anyOf": [
+        {
+         "maxLength": 253,
+         "pattern": "^[A-Za-z0-9.:_-]{1,253}$",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "name": {
+       "maxLength": 253,
+       "pattern": "^(?=.{1,253}$)(?:\\*\\.)?(?:[a-z0-9_](?:[a-z0-9_-]{0,61}[a-z0-9])?\\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$",
+       "type": "string"
+      },
+      "priority": {
+       "anyOf": [
+        {
+         "maximum": 65535,
+         "minimum": 0,
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "proxied": {
+       "type": "boolean"
+      },
+      "textRef": {
+       "anyOf": [
+        {
+         "maxLength": 68,
+         "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "ttlSeconds": {
+       "anyOf": [
+        {
+         "const": "auto"
+        },
+        {
+         "maximum": 86400,
+         "minimum": 30,
+         "type": "integer"
+        }
+       ]
+      },
+      "type": {
+       "enum": [
+        "A",
+        "AAAA",
+        "CNAME",
+        "MX",
+        "TXT"
+       ]
+      },
+      "zoneRef": {
+       "maxLength": 68,
+       "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+       "type": "string"
+      }
+     },
+     "required": [
+      "zoneRef",
+      "name",
+      "type"
+     ],
+     "type": "object"
+    }
+   },
+   "required": [
+    "ref",
+    "kind",
+    "state",
+    "value",
+    "removes",
+    "recoveryRef"
+   ],
+   "type": "object"
+  },
+  {
+   "additionalProperties": false,
+   "properties": {
+    "kind": {
+     "const": "dns.record"
+    },
+    "recoveryRef": {
+     "anyOf": [
+      {
+       "maxLength": 68,
+       "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "ref": {
+     "maxLength": 68,
+     "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+     "type": "string"
+    },
+    "removes": {
+     "items": {
+      "maxLength": 1400,
+      "pattern": "^(?:/[A-Za-z0-9_.-]{1,220}){0,6}$",
+      "type": "string"
+     },
+     "maxItems": 200,
+     "minItems": 0,
+     "type": "array",
+     "uniqueItems": true
+    },
+    "state": {
+     "const": "absent"
+    },
+    "value": {
+     "const": null
+    }
+   },
+   "required": [
+    "ref",
+    "kind",
+    "state",
+    "value",
+    "removes",
+    "recoveryRef"
+   ],
+   "type": "object"
+  },
+  {
+   "additionalProperties": false,
+   "properties": {
+    "kind": {
+     "const": "do.namespace"
+    },
+    "recoveryRef": {
+     "anyOf": [
+      {
+       "maxLength": 68,
+       "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "ref": {
+     "maxLength": 68,
+     "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+     "type": "string"
+    },
+    "removes": {
+     "items": {
+      "maxLength": 1400,
+      "pattern": "^(?:/[A-Za-z0-9_.-]{1,220}){0,6}$",
+      "type": "string"
+     },
+     "maxItems": 200,
+     "minItems": 0,
+     "type": "array",
+     "uniqueItems": true
+    },
+    "state": {
+     "const": "present"
+    },
+    "value": {
+     "additionalProperties": false,
+     "properties": {
+      "binding": {
+       "maxLength": 64,
+       "pattern": "^[A-Z][A-Z0-9_]{0,63}$",
+       "type": "string"
+      },
+      "className": {
+       "maxLength": 128,
+       "pattern": "^[A-Za-z_$][A-Za-z0-9_$]{0,127}$",
+       "type": "string"
+      },
+      "history": {
+       "items": {
+        "additionalProperties": false,
+        "properties": {
+         "digest": {
+          "maxLength": 64,
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+         },
+         "tag": {
+          "maxLength": 64,
+          "pattern": "^[A-Za-z0-9_-]{1,64}$",
+          "type": "string"
+         }
+        },
+        "required": [
+         "tag",
+         "digest"
+        ],
+        "type": "object"
+       },
+       "maxItems": 200,
+       "minItems": 1,
+       "type": "array"
+      },
+      "storage": {
+       "enum": [
+        "sqlite",
+        "kv"
+       ]
+      },
+      "worker": {
+       "maxLength": 63,
+       "pattern": "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$",
+       "type": "string"
+      }
+     },
+     "required": [
+      "worker",
+      "binding",
+      "className",
+      "storage",
+      "history"
+     ],
+     "type": "object"
+    }
+   },
+   "required": [
+    "ref",
+    "kind",
+    "state",
+    "value",
+    "removes",
+    "recoveryRef"
+   ],
+   "type": "object"
+  },
+  {
+   "additionalProperties": false,
+   "properties": {
+    "kind": {
+     "const": "do.namespace"
+    },
+    "recoveryRef": {
+     "anyOf": [
+      {
+       "maxLength": 68,
+       "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "ref": {
+     "maxLength": 68,
+     "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+     "type": "string"
+    },
+    "removes": {
+     "items": {
+      "maxLength": 1400,
+      "pattern": "^(?:/[A-Za-z0-9_.-]{1,220}){0,6}$",
+      "type": "string"
+     },
+     "maxItems": 200,
+     "minItems": 0,
+     "type": "array",
+     "uniqueItems": true
+    },
+    "state": {
+     "const": "absent"
+    },
+    "value": {
+     "const": null
+    }
+   },
+   "required": [
+    "ref",
+    "kind",
+    "state",
+    "value",
+    "removes",
+    "recoveryRef"
+   ],
+   "type": "object"
+  },
+  {
+   "additionalProperties": false,
+   "properties": {
+    "kind": {
+     "const": "kv.namespace"
+    },
+    "recoveryRef": {
+     "anyOf": [
+      {
+       "maxLength": 68,
+       "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "ref": {
+     "maxLength": 68,
+     "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+     "type": "string"
+    },
+    "removes": {
+     "items": {
+      "maxLength": 1400,
+      "pattern": "^(?:/[A-Za-z0-9_.-]{1,220}){0,6}$",
+      "type": "string"
+     },
+     "maxItems": 200,
+     "minItems": 0,
+     "type": "array",
+     "uniqueItems": true
+    },
+    "state": {
+     "const": "present"
+    },
+    "value": {
+     "additionalProperties": false,
+     "properties": {
+      "title": {
+       "maxLength": 63,
+       "pattern": "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$",
+       "type": "string"
+      }
+     },
+     "required": [
+      "title"
+     ],
+     "type": "object"
+    }
+   },
+   "required": [
+    "ref",
+    "kind",
+    "state",
+    "value",
+    "removes",
+    "recoveryRef"
+   ],
+   "type": "object"
+  },
+  {
+   "additionalProperties": false,
+   "properties": {
+    "kind": {
+     "const": "kv.namespace"
+    },
+    "recoveryRef": {
+     "anyOf": [
+      {
+       "maxLength": 68,
+       "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "ref": {
+     "maxLength": 68,
+     "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+     "type": "string"
+    },
+    "removes": {
+     "items": {
+      "maxLength": 1400,
+      "pattern": "^(?:/[A-Za-z0-9_.-]{1,220}){0,6}$",
+      "type": "string"
+     },
+     "maxItems": 200,
+     "minItems": 0,
+     "type": "array",
+     "uniqueItems": true
+    },
+    "state": {
+     "const": "absent"
+    },
+    "value": {
+     "const": null
+    }
+   },
+   "required": [
+    "ref",
+    "kind",
+    "state",
+    "value",
+    "removes",
+    "recoveryRef"
+   ],
+   "type": "object"
+  },
+  {
+   "additionalProperties": false,
+   "properties": {
+    "kind": {
+     "const": "pages.deployment"
+    },
+    "recoveryRef": {
+     "anyOf": [
+      {
+       "maxLength": 68,
+       "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "ref": {
+     "maxLength": 68,
+     "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+     "type": "string"
+    },
+    "removes": {
+     "items": {
+      "maxLength": 1400,
+      "pattern": "^(?:/[A-Za-z0-9_.-]{1,220}){0,6}$",
+      "type": "string"
+     },
+     "maxItems": 200,
+     "minItems": 0,
+     "type": "array",
+     "uniqueItems": true
+    },
+    "state": {
+     "const": "present"
+    },
+    "value": {
+     "additionalProperties": false,
+     "properties": {
+      "apiWorker": {
+       "maxLength": 63,
+       "pattern": "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$",
+       "type": "string"
+      },
+      "artifactDigest": {
+       "maxLength": 64,
+       "pattern": "^[0-9a-f]{64}$",
+       "type": "string"
+      },
+      "buildId": {
+       "maxLength": 64,
+       "pattern": "^[a-z0-9]{8,64}$",
+       "type": "string"
+      },
+      "project": {
+       "maxLength": 63,
+       "pattern": "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$",
+       "type": "string"
+      },
+      "releaseRef": {
+       "maxLength": 68,
+       "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+       "type": "string"
+      }
+     },
+     "required": [
+      "project",
+      "releaseRef",
+      "artifactDigest",
+      "buildId",
+      "apiWorker"
+     ],
+     "type": "object"
+    }
+   },
+   "required": [
+    "ref",
+    "kind",
+    "state",
+    "value",
+    "removes",
+    "recoveryRef"
+   ],
+   "type": "object"
+  },
+  {
+   "additionalProperties": false,
+   "properties": {
+    "kind": {
+     "const": "pages.deployment"
+    },
+    "recoveryRef": {
+     "anyOf": [
+      {
+       "maxLength": 68,
+       "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "ref": {
+     "maxLength": 68,
+     "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+     "type": "string"
+    },
+    "removes": {
+     "items": {
+      "maxLength": 1400,
+      "pattern": "^(?:/[A-Za-z0-9_.-]{1,220}){0,6}$",
+      "type": "string"
+     },
+     "maxItems": 200,
+     "minItems": 0,
+     "type": "array",
+     "uniqueItems": true
+    },
+    "state": {
+     "const": "absent"
+    },
+    "value": {
+     "const": null
+    }
+   },
+   "required": [
+    "ref",
+    "kind",
+    "state",
+    "value",
+    "removes",
+    "recoveryRef"
+   ],
+   "type": "object"
+  },
+  {
+   "additionalProperties": false,
+   "properties": {
+    "kind": {
+     "const": "queue"
+    },
+    "recoveryRef": {
+     "anyOf": [
+      {
+       "maxLength": 68,
+       "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "ref": {
+     "maxLength": 68,
+     "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+     "type": "string"
+    },
+    "removes": {
+     "items": {
+      "maxLength": 1400,
+      "pattern": "^(?:/[A-Za-z0-9_.-]{1,220}){0,6}$",
+      "type": "string"
+     },
+     "maxItems": 200,
+     "minItems": 0,
+     "type": "array",
+     "uniqueItems": true
+    },
+    "state": {
+     "const": "present"
+    },
+    "value": {
+     "additionalProperties": false,
+     "properties": {
+      "deliveryDelaySeconds": {
+       "maximum": 43200,
+       "minimum": 0,
+       "type": "integer"
+      },
+      "messageRetentionSeconds": {
+       "maximum": 1209600,
+       "minimum": 60,
+       "type": "integer"
+      },
+      "name": {
+       "maxLength": 63,
+       "pattern": "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$",
+       "type": "string"
+      }
+     },
+     "required": [
+      "name"
+     ],
+     "type": "object"
+    }
+   },
+   "required": [
+    "ref",
+    "kind",
+    "state",
+    "value",
+    "removes",
+    "recoveryRef"
+   ],
+   "type": "object"
+  },
+  {
+   "additionalProperties": false,
+   "properties": {
+    "kind": {
+     "const": "queue"
+    },
+    "recoveryRef": {
+     "anyOf": [
+      {
+       "maxLength": 68,
+       "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "ref": {
+     "maxLength": 68,
+     "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+     "type": "string"
+    },
+    "removes": {
+     "items": {
+      "maxLength": 1400,
+      "pattern": "^(?:/[A-Za-z0-9_.-]{1,220}){0,6}$",
+      "type": "string"
+     },
+     "maxItems": 200,
+     "minItems": 0,
+     "type": "array",
+     "uniqueItems": true
+    },
+    "state": {
+     "const": "absent"
+    },
+    "value": {
+     "const": null
+    }
+   },
+   "required": [
+    "ref",
+    "kind",
+    "state",
+    "value",
+    "removes",
+    "recoveryRef"
+   ],
+   "type": "object"
+  },
+  {
+   "additionalProperties": false,
+   "properties": {
+    "kind": {
+     "const": "queue.consumer"
+    },
+    "recoveryRef": {
+     "anyOf": [
+      {
+       "maxLength": 68,
+       "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "ref": {
+     "maxLength": 68,
+     "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+     "type": "string"
+    },
+    "removes": {
+     "items": {
+      "maxLength": 1400,
+      "pattern": "^(?:/[A-Za-z0-9_.-]{1,220}){0,6}$",
+      "type": "string"
+     },
+     "maxItems": 200,
+     "minItems": 0,
+     "type": "array",
+     "uniqueItems": true
+    },
+    "state": {
+     "const": "present"
+    },
+    "value": {
+     "additionalProperties": false,
+     "properties": {
+      "deadLetterQueueRef": {
+       "maxLength": 68,
+       "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+       "type": "string"
+      },
+      "maxBatchSize": {
+       "maximum": 100,
+       "minimum": 1,
+       "type": "integer"
+      },
+      "maxBatchTimeoutSeconds": {
+       "maximum": 60,
+       "minimum": 0,
+       "type": "integer"
+      },
+      "maxConcurrency": {
+       "anyOf": [
+        {
+         "maximum": 250,
+         "minimum": 1,
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "maxRetries": {
+       "maximum": 100,
+       "minimum": 0,
+       "type": "integer"
+      },
+      "queueRef": {
+       "maxLength": 68,
+       "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+       "type": "string"
+      },
+      "retryDelaySeconds": {
+       "maximum": 43200,
+       "minimum": 0,
+       "type": "integer"
+      },
+      "worker": {
+       "maxLength": 63,
+       "pattern": "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$",
+       "type": "string"
+      }
+     },
+     "required": [
+      "queueRef",
+      "worker",
+      "deadLetterQueueRef",
+      "maxRetries",
+      "maxBatchSize",
+      "maxBatchTimeoutSeconds"
+     ],
+     "type": "object"
+    }
+   },
+   "required": [
+    "ref",
+    "kind",
+    "state",
+    "value",
+    "removes",
+    "recoveryRef"
+   ],
+   "type": "object"
+  },
+  {
+   "additionalProperties": false,
+   "properties": {
+    "kind": {
+     "const": "queue.consumer"
+    },
+    "recoveryRef": {
+     "anyOf": [
+      {
+       "maxLength": 68,
+       "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "ref": {
+     "maxLength": 68,
+     "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+     "type": "string"
+    },
+    "removes": {
+     "items": {
+      "maxLength": 1400,
+      "pattern": "^(?:/[A-Za-z0-9_.-]{1,220}){0,6}$",
+      "type": "string"
+     },
+     "maxItems": 200,
+     "minItems": 0,
+     "type": "array",
+     "uniqueItems": true
+    },
+    "state": {
+     "const": "absent"
+    },
+    "value": {
+     "const": null
+    }
+   },
+   "required": [
+    "ref",
+    "kind",
+    "state",
+    "value",
+    "removes",
+    "recoveryRef"
+   ],
+   "type": "object"
+  },
+  {
+   "additionalProperties": false,
+   "properties": {
+    "kind": {
+     "const": "r2.bucket"
+    },
+    "recoveryRef": {
+     "anyOf": [
+      {
+       "maxLength": 68,
+       "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "ref": {
+     "maxLength": 68,
+     "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+     "type": "string"
+    },
+    "removes": {
+     "items": {
+      "maxLength": 1400,
+      "pattern": "^(?:/[A-Za-z0-9_.-]{1,220}){0,6}$",
+      "type": "string"
+     },
+     "maxItems": 200,
+     "minItems": 0,
+     "type": "array",
+     "uniqueItems": true
+    },
+    "state": {
+     "const": "present"
+    },
+    "value": {
+     "additionalProperties": false,
+     "properties": {
+      "jurisdiction": {
+       "anyOf": [
+        {
+         "enum": [
+          "eu",
+          "fedramp"
+         ]
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "locationHint": {
+       "anyOf": [
+        {
+         "enum": [
+          "wnam",
+          "enam",
+          "weur",
+          "eeur",
+          "apac",
+          "oc"
+         ]
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "name": {
+       "maxLength": 63,
+       "pattern": "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$",
+       "type": "string"
+      },
+      "storageClass": {
+       "enum": [
+        "Standard",
+        "InfrequentAccess"
+       ]
+      }
+     },
+     "required": [
+      "name"
+     ],
+     "type": "object"
+    }
+   },
+   "required": [
+    "ref",
+    "kind",
+    "state",
+    "value",
+    "removes",
+    "recoveryRef"
+   ],
+   "type": "object"
+  },
+  {
+   "additionalProperties": false,
+   "properties": {
+    "kind": {
+     "const": "r2.bucket"
+    },
+    "recoveryRef": {
+     "anyOf": [
+      {
+       "maxLength": 68,
+       "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "ref": {
+     "maxLength": 68,
+     "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+     "type": "string"
+    },
+    "removes": {
+     "items": {
+      "maxLength": 1400,
+      "pattern": "^(?:/[A-Za-z0-9_.-]{1,220}){0,6}$",
+      "type": "string"
+     },
+     "maxItems": 200,
+     "minItems": 0,
+     "type": "array",
+     "uniqueItems": true
+    },
+    "state": {
+     "const": "absent"
+    },
+    "value": {
+     "const": null
+    }
+   },
+   "required": [
+    "ref",
+    "kind",
+    "state",
+    "value",
+    "removes",
+    "recoveryRef"
+   ],
+   "type": "object"
+  },
+  {
+   "additionalProperties": false,
+   "properties": {
+    "kind": {
+     "const": "waf.rule"
+    },
+    "recoveryRef": {
+     "anyOf": [
+      {
+       "maxLength": 68,
+       "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "ref": {
+     "maxLength": 68,
+     "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+     "type": "string"
+    },
+    "removes": {
+     "items": {
+      "maxLength": 1400,
+      "pattern": "^(?:/[A-Za-z0-9_.-]{1,220}){0,6}$",
+      "type": "string"
+     },
+     "maxItems": 200,
+     "minItems": 0,
+     "type": "array",
+     "uniqueItems": true
+    },
+    "state": {
+     "const": "present"
+    },
+    "value": {
+     "additionalProperties": false,
+     "properties": {
+      "action": {
+       "enum": [
+        "block",
+        "managed_challenge",
+        "js_challenge",
+        "log",
+        "skip"
+       ]
+      },
+      "conditions": {
+       "items": {
+        "additionalProperties": false,
+        "properties": {
+         "field": {
+          "enum": [
+           "ip.src.country",
+           "ip.src",
+           "http.host",
+           "http.request.uri.path",
+           "http.request.method",
+           "cf.threat_score"
+          ]
+         },
+         "operator": {
+          "enum": [
+           "in",
+           "not_in",
+           "prefix",
+           "ge"
+          ]
+         },
+         "values": {
+          "items": {
+           "maxLength": 128,
+           "pattern": "^[A-Za-z0-9./:_-]{1,128}$",
+           "type": "string"
+          },
+          "maxItems": 100,
+          "minItems": 1,
+          "type": "array",
+          "uniqueItems": true
+         }
+        },
+        "required": [
+         "field",
+         "operator",
+         "values"
+        ],
+        "type": "object"
+       },
+       "maxItems": 10,
+       "minItems": 1,
+       "type": "array"
+      },
+      "enabled": {
+       "type": "boolean"
+      },
+      "match": {
+       "enum": [
+        "all",
+        "any"
+       ]
+      },
+      "position": {
+       "maximum": 1000,
+       "minimum": 1,
+       "type": "integer"
+      },
+      "rulesetRef": {
+       "maxLength": 68,
+       "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+       "type": "string"
+      },
+      "zoneRef": {
+       "maxLength": 68,
+       "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+       "type": "string"
+      }
+     },
+     "required": [
+      "zoneRef",
+      "rulesetRef",
+      "action",
+      "enabled",
+      "position",
+      "match",
+      "conditions"
+     ],
+     "type": "object"
+    }
+   },
+   "required": [
+    "ref",
+    "kind",
+    "state",
+    "value",
+    "removes",
+    "recoveryRef"
+   ],
+   "type": "object"
+  },
+  {
+   "additionalProperties": false,
+   "properties": {
+    "kind": {
+     "const": "waf.rule"
+    },
+    "recoveryRef": {
+     "anyOf": [
+      {
+       "maxLength": 68,
+       "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "ref": {
+     "maxLength": 68,
+     "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+     "type": "string"
+    },
+    "removes": {
+     "items": {
+      "maxLength": 1400,
+      "pattern": "^(?:/[A-Za-z0-9_.-]{1,220}){0,6}$",
+      "type": "string"
+     },
+     "maxItems": 200,
+     "minItems": 0,
+     "type": "array",
+     "uniqueItems": true
+    },
+    "state": {
+     "const": "absent"
+    },
+    "value": {
+     "const": null
+    }
+   },
+   "required": [
+    "ref",
+    "kind",
+    "state",
+    "value",
+    "removes",
+    "recoveryRef"
+   ],
+   "type": "object"
+  },
+  {
+   "additionalProperties": false,
+   "properties": {
+    "kind": {
+     "const": "worker.build"
+    },
+    "recoveryRef": {
+     "anyOf": [
+      {
+       "maxLength": 68,
+       "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "ref": {
+     "maxLength": 68,
+     "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+     "type": "string"
+    },
+    "removes": {
+     "items": {
+      "maxLength": 1400,
+      "pattern": "^(?:/[A-Za-z0-9_.-]{1,220}){0,6}$",
+      "type": "string"
+     },
+     "maxItems": 200,
+     "minItems": 0,
+     "type": "array",
+     "uniqueItems": true
+    },
+    "state": {
+     "const": "present"
+    },
+    "value": {
+     "additionalProperties": false,
+     "properties": {
+      "run": {
+       "maximum": 1000,
+       "minimum": 1,
+       "type": "integer"
+      },
+      "sourceCommit": {
+       "maxLength": 40,
+       "pattern": "^[0-9a-f]{40}$",
+       "type": "string"
+      },
+      "triggerDigest": {
+       "maxLength": 64,
+       "pattern": "^[0-9a-f]{64}$",
+       "type": "string"
+      },
+      "triggerRef": {
+       "maxLength": 68,
+       "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+       "type": "string"
+      },
+      "worker": {
+       "maxLength": 63,
+       "pattern": "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$",
+       "type": "string"
+      }
+     },
+     "required": [
+      "worker",
+      "triggerRef",
+      "triggerDigest",
+      "sourceCommit",
+      "run"
+     ],
+     "type": "object"
+    }
+   },
+   "required": [
+    "ref",
+    "kind",
+    "state",
+    "value",
+    "removes",
+    "recoveryRef"
+   ],
+   "type": "object"
+  },
+  {
+   "additionalProperties": false,
+   "properties": {
+    "kind": {
+     "const": "worker.build"
+    },
+    "recoveryRef": {
+     "anyOf": [
+      {
+       "maxLength": 68,
+       "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "ref": {
+     "maxLength": 68,
+     "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+     "type": "string"
+    },
+    "removes": {
+     "items": {
+      "maxLength": 1400,
+      "pattern": "^(?:/[A-Za-z0-9_.-]{1,220}){0,6}$",
+      "type": "string"
+     },
+     "maxItems": 200,
+     "minItems": 0,
+     "type": "array",
+     "uniqueItems": true
+    },
+    "state": {
+     "const": "absent"
+    },
+    "value": {
+     "const": null
+    }
+   },
+   "required": [
+    "ref",
+    "kind",
+    "state",
+    "value",
+    "removes",
+    "recoveryRef"
+   ],
+   "type": "object"
+  },
+  {
+   "additionalProperties": false,
+   "properties": {
+    "kind": {
+     "const": "worker.deployment"
+    },
+    "recoveryRef": {
+     "anyOf": [
+      {
+       "maxLength": 68,
+       "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "ref": {
+     "maxLength": 68,
+     "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+     "type": "string"
+    },
+    "removes": {
+     "items": {
+      "maxLength": 1400,
+      "pattern": "^(?:/[A-Za-z0-9_.-]{1,220}){0,6}$",
+      "type": "string"
+     },
+     "maxItems": 200,
+     "minItems": 0,
+     "type": "array",
+     "uniqueItems": true
+    },
+    "state": {
+     "const": "present"
+    },
+    "value": {
+     "additionalProperties": false,
+     "properties": {
+      "artifactDigest": {
+       "maxLength": 64,
+       "pattern": "^[0-9a-f]{64}$",
+       "type": "string"
+      },
+      "versions": {
+       "items": {
+        "additionalProperties": false,
+        "properties": {
+         "percentage": {
+          "maximum": 100,
+          "minimum": 1,
+          "type": "integer"
+         },
+         "versionRef": {
+          "maxLength": 68,
+          "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+          "type": "string"
+         }
+        },
+        "required": [
+         "versionRef",
+         "percentage"
+        ],
+        "type": "object"
+       },
+       "maxItems": 2,
+       "minItems": 1,
+       "type": "array"
+      },
+      "worker": {
+       "maxLength": 63,
+       "pattern": "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$",
+       "type": "string"
+      }
+     },
+     "required": [
+      "worker",
+      "versions",
+      "artifactDigest"
+     ],
+     "type": "object"
+    }
+   },
+   "required": [
+    "ref",
+    "kind",
+    "state",
+    "value",
+    "removes",
+    "recoveryRef"
+   ],
+   "type": "object"
+  },
+  {
+   "additionalProperties": false,
+   "properties": {
+    "kind": {
+     "const": "worker.deployment"
+    },
+    "recoveryRef": {
+     "anyOf": [
+      {
+       "maxLength": 68,
+       "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "ref": {
+     "maxLength": 68,
+     "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+     "type": "string"
+    },
+    "removes": {
+     "items": {
+      "maxLength": 1400,
+      "pattern": "^(?:/[A-Za-z0-9_.-]{1,220}){0,6}$",
+      "type": "string"
+     },
+     "maxItems": 200,
+     "minItems": 0,
+     "type": "array",
+     "uniqueItems": true
+    },
+    "state": {
+     "const": "absent"
+    },
+    "value": {
+     "const": null
+    }
+   },
+   "required": [
+    "ref",
+    "kind",
+    "state",
+    "value",
+    "removes",
+    "recoveryRef"
+   ],
+   "type": "object"
+  },
+  {
+   "additionalProperties": false,
+   "properties": {
+    "kind": {
+     "const": "worker.route"
+    },
+    "recoveryRef": {
+     "anyOf": [
+      {
+       "maxLength": 68,
+       "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "ref": {
+     "maxLength": 68,
+     "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+     "type": "string"
+    },
+    "removes": {
+     "items": {
+      "maxLength": 1400,
+      "pattern": "^(?:/[A-Za-z0-9_.-]{1,220}){0,6}$",
+      "type": "string"
+     },
+     "maxItems": 200,
+     "minItems": 0,
+     "type": "array",
+     "uniqueItems": true
+    },
+    "state": {
+     "const": "present"
+    },
+    "value": {
+     "additionalProperties": false,
+     "properties": {
+      "pattern": {
+       "maxLength": 460,
+       "pattern": "^(?:\\*\\.?)?[a-z0-9.-]{1,253}/[A-Za-z0-9._~/-]{0,200}\\*?$",
+       "type": "string"
+      },
+      "worker": {
+       "anyOf": [
+        {
+         "maxLength": 63,
+         "pattern": "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "zoneRef": {
+       "maxLength": 68,
+       "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+       "type": "string"
+      }
+     },
+     "required": [
+      "zoneRef",
+      "pattern",
+      "worker"
+     ],
+     "type": "object"
+    }
+   },
+   "required": [
+    "ref",
+    "kind",
+    "state",
+    "value",
+    "removes",
+    "recoveryRef"
+   ],
+   "type": "object"
+  },
+  {
+   "additionalProperties": false,
+   "properties": {
+    "kind": {
+     "const": "worker.route"
+    },
+    "recoveryRef": {
+     "anyOf": [
+      {
+       "maxLength": 68,
+       "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "ref": {
+     "maxLength": 68,
+     "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+     "type": "string"
+    },
+    "removes": {
+     "items": {
+      "maxLength": 1400,
+      "pattern": "^(?:/[A-Za-z0-9_.-]{1,220}){0,6}$",
+      "type": "string"
+     },
+     "maxItems": 200,
+     "minItems": 0,
+     "type": "array",
+     "uniqueItems": true
+    },
+    "state": {
+     "const": "absent"
+    },
+    "value": {
+     "const": null
+    }
+   },
+   "required": [
+    "ref",
+    "kind",
+    "state",
+    "value",
+    "removes",
+    "recoveryRef"
+   ],
+   "type": "object"
+  },
+  {
+   "additionalProperties": false,
+   "properties": {
+    "kind": {
+     "const": "worker.secret"
+    },
+    "recoveryRef": {
+     "anyOf": [
+      {
+       "maxLength": 68,
+       "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "ref": {
+     "maxLength": 68,
+     "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+     "type": "string"
+    },
+    "removes": {
+     "items": {
+      "maxLength": 1400,
+      "pattern": "^(?:/[A-Za-z0-9_.-]{1,220}){0,6}$",
+      "type": "string"
+     },
+     "maxItems": 200,
+     "minItems": 0,
+     "type": "array",
+     "uniqueItems": true
+    },
+    "state": {
+     "const": "present"
+    },
+    "value": {
+     "additionalProperties": false,
+     "properties": {
+      "binding": {
+       "maxLength": 64,
+       "pattern": "^[A-Z][A-Z0-9_]{0,63}$",
+       "type": "string"
+      },
+      "secretRef": {
+       "maxLength": 68,
+       "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+       "type": "string"
+      },
+      "secretVersion": {
+       "maximum": 1000000,
+       "minimum": 1,
+       "type": "integer"
+      },
+      "worker": {
+       "maxLength": 63,
+       "pattern": "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$",
+       "type": "string"
+      }
+     },
+     "required": [
+      "worker",
+      "binding",
+      "secretRef",
+      "secretVersion"
+     ],
+     "type": "object"
+    }
+   },
+   "required": [
+    "ref",
+    "kind",
+    "state",
+    "value",
+    "removes",
+    "recoveryRef"
+   ],
+   "type": "object"
+  },
+  {
+   "additionalProperties": false,
+   "properties": {
+    "kind": {
+     "const": "worker.secret"
+    },
+    "recoveryRef": {
+     "anyOf": [
+      {
+       "maxLength": 68,
+       "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "ref": {
+     "maxLength": 68,
+     "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+     "type": "string"
+    },
+    "removes": {
+     "items": {
+      "maxLength": 1400,
+      "pattern": "^(?:/[A-Za-z0-9_.-]{1,220}){0,6}$",
+      "type": "string"
+     },
+     "maxItems": 200,
+     "minItems": 0,
+     "type": "array",
+     "uniqueItems": true
+    },
+    "state": {
+     "const": "absent"
+    },
+    "value": {
+     "const": null
+    }
+   },
+   "required": [
+    "ref",
+    "kind",
+    "state",
+    "value",
+    "removes",
+    "recoveryRef"
+   ],
+   "type": "object"
+  },
+  {
+   "additionalProperties": false,
+   "properties": {
+    "kind": {
+     "const": "worker.settings"
+    },
+    "recoveryRef": {
+     "anyOf": [
+      {
+       "maxLength": 68,
+       "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "ref": {
+     "maxLength": 68,
+     "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+     "type": "string"
+    },
+    "removes": {
+     "items": {
+      "maxLength": 1400,
+      "pattern": "^(?:/[A-Za-z0-9_.-]{1,220}){0,6}$",
+      "type": "string"
+     },
+     "maxItems": 200,
+     "minItems": 0,
+     "type": "array",
+     "uniqueItems": true
+    },
+    "state": {
+     "const": "present"
+    },
+    "value": {
+     "additionalProperties": false,
+     "properties": {
+      "bindings": {
+       "items": {
+        "additionalProperties": false,
+        "properties": {
+         "name": {
+          "maxLength": 64,
+          "pattern": "^[A-Z][A-Z0-9_]{0,63}$",
+          "type": "string"
+         },
+         "ref": {
+          "anyOf": [
+           {
+            "maxLength": 68,
+            "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+            "type": "string"
+           },
+           {
+            "type": "null"
+           }
+          ]
+         },
+         "type": {
+          "enum": [
+           "d1",
+           "r2",
+           "kv",
+           "queue",
+           "durable-object",
+           "service",
+           "ai",
+           "assets",
+           "version-metadata",
+           "ratelimit",
+           "secret",
+           "var-digest"
+          ]
+         }
+        },
+        "required": [
+         "name",
+         "type",
+         "ref"
+        ],
+        "type": "object"
+       },
+       "maxItems": 100,
+       "minItems": 0,
+       "type": "array"
+      },
+      "compatibilityDate": {
+       "maxLength": 10,
+       "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+       "type": "string"
+      },
+      "compatibilityFlags": {
+       "items": {
+        "maxLength": 64,
+        "pattern": "^[a-z0-9_]{1,64}$",
+        "type": "string"
+       },
+       "maxItems": 40,
+       "minItems": 0,
+       "type": "array",
+       "uniqueItems": true
+      },
+      "observability": {
+       "type": "boolean"
+      },
+      "worker": {
+       "maxLength": 63,
+       "pattern": "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$",
+       "type": "string"
+      }
+     },
+     "required": [
+      "worker",
+      "compatibilityDate",
+      "bindings"
+     ],
+     "type": "object"
+    }
+   },
+   "required": [
+    "ref",
+    "kind",
+    "state",
+    "value",
+    "removes",
+    "recoveryRef"
+   ],
+   "type": "object"
+  },
+  {
+   "additionalProperties": false,
+   "properties": {
+    "kind": {
+     "const": "worker.settings"
+    },
+    "recoveryRef": {
+     "anyOf": [
+      {
+       "maxLength": 68,
+       "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "ref": {
+     "maxLength": 68,
+     "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+     "type": "string"
+    },
+    "removes": {
+     "items": {
+      "maxLength": 1400,
+      "pattern": "^(?:/[A-Za-z0-9_.-]{1,220}){0,6}$",
+      "type": "string"
+     },
+     "maxItems": 200,
+     "minItems": 0,
+     "type": "array",
+     "uniqueItems": true
+    },
+    "state": {
+     "const": "absent"
+    },
+    "value": {
+     "const": null
+    }
+   },
+   "required": [
+    "ref",
+    "kind",
+    "state",
+    "value",
+    "removes",
+    "recoveryRef"
+   ],
+   "type": "object"
+  },
+  {
+   "additionalProperties": false,
+   "properties": {
+    "kind": {
+     "const": "worker.version"
+    },
+    "recoveryRef": {
+     "anyOf": [
+      {
+       "maxLength": 68,
+       "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "ref": {
+     "maxLength": 68,
+     "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+     "type": "string"
+    },
+    "removes": {
+     "items": {
+      "maxLength": 1400,
+      "pattern": "^(?:/[A-Za-z0-9_.-]{1,220}){0,6}$",
+      "type": "string"
+     },
+     "maxItems": 200,
+     "minItems": 0,
+     "type": "array",
+     "uniqueItems": true
+    },
+    "state": {
+     "const": "present"
+    },
+    "value": {
+     "additionalProperties": false,
+     "properties": {
+      "artifactDigest": {
+       "maxLength": 64,
+       "pattern": "^[0-9a-f]{64}$",
+       "type": "string"
+      },
+      "bindings": {
+       "items": {
+        "additionalProperties": false,
+        "properties": {
+         "name": {
+          "maxLength": 64,
+          "pattern": "^[A-Z][A-Z0-9_]{0,63}$",
+          "type": "string"
+         },
+         "ref": {
+          "anyOf": [
+           {
+            "maxLength": 68,
+            "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+            "type": "string"
+           },
+           {
+            "type": "null"
+           }
+          ]
+         },
+         "type": {
+          "enum": [
+           "d1",
+           "r2",
+           "kv",
+           "queue",
+           "durable-object",
+           "service",
+           "ai",
+           "assets",
+           "version-metadata",
+           "ratelimit",
+           "secret",
+           "var-digest"
+          ]
+         }
+        },
+        "required": [
+         "name",
+         "type",
+         "ref"
+        ],
+        "type": "object"
+       },
+       "maxItems": 100,
+       "minItems": 0,
+       "type": "array"
+      },
+      "compatibilityDate": {
+       "maxLength": 10,
+       "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+       "type": "string"
+      },
+      "compatibilityFlags": {
+       "items": {
+        "maxLength": 64,
+        "pattern": "^[a-z0-9_]{1,64}$",
+        "type": "string"
+       },
+       "maxItems": 40,
+       "minItems": 0,
+       "type": "array",
+       "uniqueItems": true
+      },
+      "migrationTag": {
+       "anyOf": [
+        {
+         "maxLength": 64,
+         "pattern": "^[A-Za-z0-9_-]{1,64}$",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "recipe": {
+       "enum": [
+        "workers-build",
+        "direct-upload"
+       ]
+      },
+      "sourceCommit": {
+       "maxLength": 40,
+       "pattern": "^[0-9a-f]{40}$",
+       "type": "string"
+      },
+      "triggerRef": {
+       "anyOf": [
+        {
+         "maxLength": 68,
+         "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "worker": {
+       "maxLength": 63,
+       "pattern": "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$",
+       "type": "string"
+      }
+     },
+     "required": [
+      "worker",
+      "artifactDigest",
+      "sourceCommit",
+      "recipe",
+      "compatibilityDate",
+      "bindings"
+     ],
+     "type": "object"
+    }
+   },
+   "required": [
+    "ref",
+    "kind",
+    "state",
+    "value",
+    "removes",
+    "recoveryRef"
+   ],
+   "type": "object"
+  },
+  {
+   "additionalProperties": false,
+   "properties": {
+    "kind": {
+     "const": "worker.version"
+    },
+    "recoveryRef": {
+     "anyOf": [
+      {
+       "maxLength": 68,
+       "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "ref": {
+     "maxLength": 68,
+     "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+     "type": "string"
+    },
+    "removes": {
+     "items": {
+      "maxLength": 1400,
+      "pattern": "^(?:/[A-Za-z0-9_.-]{1,220}){0,6}$",
+      "type": "string"
+     },
+     "maxItems": 200,
+     "minItems": 0,
+     "type": "array",
+     "uniqueItems": true
+    },
+    "state": {
+     "const": "absent"
+    },
+    "value": {
+     "const": null
+    }
+   },
+   "required": [
+    "ref",
+    "kind",
+    "state",
+    "value",
+    "removes",
+    "recoveryRef"
+   ],
+   "type": "object"
+  },
+  {
+   "additionalProperties": false,
+   "properties": {
+    "kind": {
+     "const": "zone.setting"
+    },
+    "recoveryRef": {
+     "anyOf": [
+      {
+       "maxLength": 68,
+       "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "ref": {
+     "maxLength": 68,
+     "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+     "type": "string"
+    },
+    "removes": {
+     "items": {
+      "maxLength": 1400,
+      "pattern": "^(?:/[A-Za-z0-9_.-]{1,220}){0,6}$",
+      "type": "string"
+     },
+     "maxItems": 200,
+     "minItems": 0,
+     "type": "array",
+     "uniqueItems": true
+    },
+    "state": {
+     "const": "present"
+    },
+    "value": {
+     "oneOf": [
+      {
+       "additionalProperties": false,
+       "properties": {
+        "setting": {
+         "const": "min_tls_version"
+        },
+        "value": {
+         "enum": [
+          "1.0",
+          "1.1",
+          "1.2",
+          "1.3"
+         ]
+        },
+        "zoneRef": {
+         "maxLength": 68,
+         "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+         "type": "string"
+        }
+       },
+       "required": [
+        "zoneRef",
+        "setting",
+        "value"
+       ],
+       "type": "object"
+      },
+      {
+       "additionalProperties": false,
+       "properties": {
+        "setting": {
+         "const": "ssl"
+        },
+        "value": {
+         "enum": [
+          "off",
+          "flexible",
+          "full",
+          "strict"
+         ]
+        },
+        "zoneRef": {
+         "maxLength": 68,
+         "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+         "type": "string"
+        }
+       },
+       "required": [
+        "zoneRef",
+        "setting",
+        "value"
+       ],
+       "type": "object"
+      },
+      {
+       "additionalProperties": false,
+       "properties": {
+        "setting": {
+         "const": "tls_1_3"
+        },
+        "value": {
+         "enum": [
+          "off",
+          "on",
+          "zrt"
+         ]
+        },
+        "zoneRef": {
+         "maxLength": 68,
+         "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+         "type": "string"
+        }
+       },
+       "required": [
+        "zoneRef",
+        "setting",
+        "value"
+       ],
+       "type": "object"
+      },
+      {
+       "additionalProperties": false,
+       "properties": {
+        "setting": {
+         "const": "always_use_https"
+        },
+        "value": {
+         "enum": [
+          "off",
+          "on"
+         ]
+        },
+        "zoneRef": {
+         "maxLength": 68,
+         "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+         "type": "string"
+        }
+       },
+       "required": [
+        "zoneRef",
+        "setting",
+        "value"
+       ],
+       "type": "object"
+      },
+      {
+       "additionalProperties": false,
+       "properties": {
+        "setting": {
+         "const": "automatic_https_rewrites"
+        },
+        "value": {
+         "enum": [
+          "off",
+          "on"
+         ]
+        },
+        "zoneRef": {
+         "maxLength": 68,
+         "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+         "type": "string"
+        }
+       },
+       "required": [
+        "zoneRef",
+        "setting",
+        "value"
+       ],
+       "type": "object"
+      }
+     ]
+    }
+   },
+   "required": [
+    "ref",
+    "kind",
+    "state",
+    "value",
+    "removes",
+    "recoveryRef"
+   ],
+   "type": "object"
+  },
+  {
+   "additionalProperties": false,
+   "properties": {
+    "kind": {
+     "const": "zone.setting"
+    },
+    "recoveryRef": {
+     "anyOf": [
+      {
+       "maxLength": 68,
+       "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "ref": {
+     "maxLength": 68,
+     "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+     "type": "string"
+    },
+    "removes": {
+     "items": {
+      "maxLength": 1400,
+      "pattern": "^(?:/[A-Za-z0-9_.-]{1,220}){0,6}$",
+      "type": "string"
+     },
+     "maxItems": 200,
+     "minItems": 0,
+     "type": "array",
+     "uniqueItems": true
+    },
+    "state": {
+     "const": "absent"
+    },
+    "value": {
+     "const": null
+    }
+   },
+   "required": [
+    "ref",
+    "kind",
+    "state",
+    "value",
+    "removes",
+    "recoveryRef"
+   ],
+   "type": "object"
+  }
+ ]
+}

@@ -1,0 +1,124 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "additionalProperties": false,
+ "properties": {
+  "apiArtifact": {
+   "maxLength": 64,
+   "pattern": "^[0-9a-f]{64}$",
+   "type": "string"
+  },
+  "caseRef": {
+   "maxLength": 68,
+   "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+   "type": "string"
+  },
+  "commits": {
+   "additionalProperties": false,
+   "properties": {
+    "api": {
+     "maxLength": 40,
+     "pattern": "^[0-9a-f]{40}$",
+     "type": "string"
+    },
+    "web": {
+     "maxLength": 40,
+     "pattern": "^[0-9a-f]{40}$",
+     "type": "string"
+    }
+   },
+   "required": [
+    "api",
+    "web"
+   ],
+   "type": "object"
+  },
+  "digest": {
+   "maxLength": 64,
+   "pattern": "^[0-9a-f]{64}$",
+   "type": "string"
+  },
+  "environment": {
+   "enum": [
+    "development",
+    "preview",
+    "production"
+   ]
+  },
+  "evidence": {
+   "const": "simulated"
+  },
+  "expiresAt": {
+   "maxLength": 24,
+   "pattern": "^20[0-9]{2}-[01][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-5][0-9]\\.[0-9]{3}Z$",
+   "type": "string"
+  },
+  "healthDigest": {
+   "maxLength": 64,
+   "pattern": "^[0-9a-f]{64}$",
+   "type": "string"
+  },
+  "ref": {
+   "maxLength": 68,
+   "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+   "type": "string"
+  },
+  "releaseRef": {
+   "maxLength": 68,
+   "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+   "type": "string"
+  },
+  "schema": {
+   "const": "sceno.cloudflare.known-good/v1"
+  },
+  "verifiedAt": {
+   "maxLength": 24,
+   "pattern": "^20[0-9]{2}-[01][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-5][0-9]\\.[0-9]{3}Z$",
+   "type": "string"
+  },
+  "versionDigest": {
+   "maxLength": 64,
+   "pattern": "^[0-9a-f]{64}$",
+   "type": "string"
+  },
+  "versionRef": {
+   "maxLength": 68,
+   "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+   "type": "string"
+  },
+  "webArtifact": {
+   "maxLength": 64,
+   "pattern": "^[0-9a-f]{64}$",
+   "type": "string"
+  },
+  "webTarget": {
+   "maxLength": 68,
+   "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+   "type": "string"
+  },
+  "workerTarget": {
+   "maxLength": 68,
+   "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+   "type": "string"
+  }
+ },
+ "required": [
+  "apiArtifact",
+  "caseRef",
+  "commits",
+  "digest",
+  "environment",
+  "evidence",
+  "expiresAt",
+  "healthDigest",
+  "ref",
+  "releaseRef",
+  "schema",
+  "verifiedAt",
+  "versionDigest",
+  "versionRef",
+  "webArtifact",
+  "webTarget",
+  "workerTarget"
+ ],
+ "type": "object"
+}

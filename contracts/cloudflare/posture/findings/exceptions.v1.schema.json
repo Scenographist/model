@@ -1,0 +1,133 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "sceno.cloudflare.posture-exceptions/v1",
+ "title": "Deviations that people accepted for a limited time",
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "entries",
+  "environment",
+  "project",
+  "ref",
+  "reviewedIn",
+  "revision",
+  "schema"
+ ],
+ "properties": {
+  "schema": {
+   "const": "sceno.cloudflare.posture-exceptions/v1"
+  },
+  "ref": {
+   "type": "string",
+   "maxLength": 68,
+   "pattern": "^ref_[A-Za-z0-9_-]{16,64}$"
+  },
+  "revision": {
+   "type": "string",
+   "maxLength": 64,
+   "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+  },
+  "project": {
+   "type": "string",
+   "maxLength": 63,
+   "pattern": "^[a-z0-9][a-z0-9-]*$"
+  },
+  "environment": {
+   "enum": [
+    "development",
+    "preview",
+    "production"
+   ]
+  },
+  "reviewedIn": {
+   "type": "string",
+   "maxLength": 200,
+   "pattern": "^https://github\\.com/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+/pull/[0-9]+$"
+  },
+  "entries": {
+   "type": "array",
+   "maxItems": 200,
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "approvedAt",
+     "approvedBy",
+     "conditions",
+     "expiresAt",
+     "id",
+     "reason",
+     "requestedBy",
+     "ruleRef",
+     "subject",
+     "targetRef"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "maxLength": 48,
+      "pattern": "^[a-z][a-z0-9-]*$"
+     },
+     "ruleRef": {
+      "type": "string",
+      "maxLength": 68,
+      "pattern": "^ref_[A-Za-z0-9_-]{16,64}$"
+     },
+     "targetRef": {
+      "type": "string",
+      "maxLength": 68,
+      "pattern": "^ref_[A-Za-z0-9_-]{16,64}$"
+     },
+     "subject": {
+      "oneOf": [
+       {
+        "type": "null"
+       },
+       {
+        "type": "string",
+        "maxLength": 214,
+        "pattern": "^[A-Za-z0-9_$@][A-Za-z0-9_$@ :&()./-]*$"
+       }
+      ]
+     },
+     "conditions": {
+      "type": "array",
+      "maxItems": 60,
+      "items": {
+       "type": "string",
+       "maxLength": 48,
+       "pattern": "^[a-z][a-z0-9-]*$"
+      },
+      "minItems": 1,
+      "uniqueItems": true
+     },
+     "reason": {
+      "type": "string",
+      "maxLength": 48,
+      "pattern": "^[a-z][a-z0-9-]*$"
+     },
+     "requestedBy": {
+      "type": "string",
+      "maxLength": 64,
+      "pattern": "^person:[a-z0-9][a-z0-9-]*$"
+     },
+     "approvedBy": {
+      "type": "string",
+      "maxLength": 64,
+      "pattern": "^person:[a-z0-9][a-z0-9-]*$"
+     },
+     "approvedAt": {
+      "type": "string",
+      "maxLength": 24,
+      "pattern": "^20[0-9]{2}-[01][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-5][0-9]\\.[0-9]{3}Z$"
+     },
+     "expiresAt": {
+      "type": "string",
+      "maxLength": 24,
+      "pattern": "^20[0-9]{2}-[01][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-5][0-9]\\.[0-9]{3}Z$"
+     }
+    }
+   }
+  }
+ }
+}

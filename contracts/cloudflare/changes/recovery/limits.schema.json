@@ -1,0 +1,74 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "additionalProperties": false,
+ "properties": {
+  "healthMs": {
+   "maximum": 172800000,
+   "minimum": 60000,
+   "type": "integer"
+  },
+  "knownGoodMs": {
+   "maximum": 2592000000,
+   "minimum": 86400000,
+   "type": "integer"
+  },
+  "maxErrorPpm": {
+   "maximum": 200000,
+   "minimum": 0,
+   "type": "integer"
+  },
+  "maxOldClientErrorPpm": {
+   "maximum": 200000,
+   "minimum": 0,
+   "type": "integer"
+  },
+  "maxP95Ms": {
+   "maximum": 60000,
+   "minimum": 1,
+   "type": "integer"
+  },
+  "minRequests": {
+   "maximum": 1000000000,
+   "minimum": 1,
+   "type": "integer"
+  },
+  "recoveryMs": {
+   "maximum": 86400000,
+   "minimum": 60000,
+   "type": "integer"
+  },
+  "revision": {
+   "pattern": "^[0-9a-f]{64}$",
+   "type": "string"
+  },
+  "soakMs": {
+   "maximum": 86400000,
+   "minimum": 60000,
+   "type": "integer"
+  },
+  "stages": {
+   "items": {
+    "maximum": 100,
+    "minimum": 1,
+    "type": "integer"
+   },
+   "maxItems": 6,
+   "minItems": 1,
+   "type": "array",
+   "uniqueItems": true
+  }
+ },
+ "required": [
+  "healthMs",
+  "knownGoodMs",
+  "maxErrorPpm",
+  "maxOldClientErrorPpm",
+  "maxP95Ms",
+  "minRequests",
+  "recoveryMs",
+  "revision",
+  "soakMs",
+  "stages"
+ ],
+ "type": "object"
+}

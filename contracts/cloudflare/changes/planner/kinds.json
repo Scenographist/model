@@ -1,0 +1,546 @@
+{
+ "access.policy": {
+  "effects": [
+   "WHO_MAY_ENTER"
+  ],
+  "executors": [
+   "api"
+  ],
+  "floor": "H",
+  "immutable": [],
+  "needsRecovery": false,
+  "operations": {
+   "update": {
+    "id": "edge.configure/access-policy",
+    "method": "PUT",
+    "path": "/accounts/{account_id}/access/policies/{policy_id}",
+    "permission": "Access: Apps and Policies Write",
+    "scope": "account"
+   }
+  },
+  "resource": "access-policy",
+  "review": [],
+  "settleMs": 60000
+ },
+ "d1.database": {
+  "effects": [],
+  "executors": [
+   "api"
+  ],
+  "floor": "D",
+  "immutable": [
+   "/name",
+   "/jurisdiction",
+   "/locationHint"
+  ],
+  "needsRecovery": false,
+  "operations": {
+   "configure": {
+    "id": "state.configure/d1",
+    "method": "PATCH",
+    "path": "/accounts/{account_id}/d1/database/{database_id}",
+    "permission": "D1 Write",
+    "scope": "account"
+   },
+   "create": {
+    "id": "state.create/d1",
+    "method": "POST",
+    "path": "/accounts/{account_id}/d1/database",
+    "permission": "D1 Write",
+    "scope": "account"
+   },
+   "delete": {
+    "id": "state.delete/d1",
+    "method": "DELETE",
+    "path": "/accounts/{account_id}/d1/database/{database_id}",
+    "permission": "D1 Write",
+    "scope": "account"
+   }
+  },
+  "resource": "d1",
+  "review": [],
+  "settleMs": 60000
+ },
+ "d1.migrations": {
+  "effects": [
+   "DATABASE_SCHEMA"
+  ],
+  "executors": [
+   "api"
+  ],
+  "floor": "H",
+  "immutable": [
+   "/databaseRef"
+  ],
+  "needsRecovery": true,
+  "operations": {},
+  "resource": "d1",
+  "review": [
+   "update"
+  ],
+  "settleMs": 60000
+ },
+ "dns.record": {
+  "effects": [
+   "PUBLIC_DNS"
+  ],
+  "executors": [
+   "api"
+  ],
+  "floor": "H",
+  "immutable": [
+   "/zoneRef"
+  ],
+  "needsRecovery": false,
+  "operations": {
+   "create": {
+    "id": "edge.configure/dns-create",
+    "method": "POST",
+    "path": "/zones/{zone_id}/dns_records",
+    "permission": "DNS Write",
+    "scope": "zone"
+   },
+   "update": {
+    "id": "edge.configure/dns-edit",
+    "method": "PATCH",
+    "path": "/zones/{zone_id}/dns_records/{dns_record_id}",
+    "permission": "DNS Write",
+    "scope": "zone"
+   }
+  },
+  "resource": "dns-record",
+  "review": [],
+  "settleMs": 86400000
+ },
+ "do.namespace": {
+  "effects": [
+   "BLOCKS_ROLLBACK",
+   "SERVES_TRAFFIC"
+  ],
+  "executors": [
+   "wrangler"
+  ],
+  "floor": "H",
+  "immutable": [
+   "/worker",
+   "/storage",
+   "/className"
+  ],
+  "needsRecovery": true,
+  "operations": {},
+  "resource": "durable-object",
+  "review": [
+   "create",
+   "update"
+  ],
+  "settleMs": 60000
+ },
+ "kv.namespace": {
+  "effects": [],
+  "executors": [
+   "api"
+  ],
+  "floor": "D",
+  "immutable": [
+   "/title"
+  ],
+  "needsRecovery": false,
+  "operations": {
+   "create": {
+    "id": "state.create/kv",
+    "method": "POST",
+    "path": "/accounts/{account_id}/storage/kv/namespaces",
+    "permission": "Workers KV Storage Write",
+    "scope": "account"
+   },
+   "delete": {
+    "id": "state.delete/kv",
+    "method": "DELETE",
+    "path": "/accounts/{account_id}/storage/kv/namespaces/{namespace_id}",
+    "permission": "Workers KV Storage Write",
+    "scope": "account"
+   }
+  },
+  "resource": "kv",
+  "review": [],
+  "settleMs": 60000
+ },
+ "pages.deployment": {
+  "effects": [
+   "SERVES_TRAFFIC"
+  ],
+  "executors": [
+   "wrangler"
+  ],
+  "floor": "D",
+  "immutable": [
+   "/project"
+  ],
+  "needsRecovery": false,
+  "operations": {
+   "deploy": {
+    "id": "release.promote/pages",
+    "method": "POST",
+    "path": "/accounts/{account_id}/pages/projects/{project_name}/deployments",
+    "permission": "Pages Write",
+    "scope": "account"
+   },
+   "rollback": {
+    "id": "release.promote/pages-rollback",
+    "method": "POST",
+    "path": "/accounts/{account_id}/pages/projects/{project_name}/deployments/{deployment_id}/rollback",
+    "permission": "Pages Write",
+    "scope": "account"
+   }
+  },
+  "resource": "pages-deployment",
+  "review": [],
+  "settleMs": 60000
+ },
+ "queue": {
+  "effects": [],
+  "executors": [
+   "api"
+  ],
+  "floor": "D",
+  "immutable": [
+   "/name"
+  ],
+  "needsRecovery": false,
+  "operations": {
+   "configure": {
+    "id": "state.configure/queue",
+    "method": "PATCH",
+    "path": "/accounts/{account_id}/queues/{queue_id}",
+    "permission": "Queues Write",
+    "scope": "account"
+   },
+   "create": {
+    "id": "state.create/queue",
+    "method": "POST",
+    "path": "/accounts/{account_id}/queues",
+    "permission": "Queues Write",
+    "scope": "account"
+   },
+   "delete": {
+    "id": "state.delete/queue",
+    "method": "DELETE",
+    "path": "/accounts/{account_id}/queues/{queue_id}",
+    "permission": "Queues Write",
+    "scope": "account"
+   }
+  },
+  "resource": "queue",
+  "review": [],
+  "settleMs": 60000
+ },
+ "queue.consumer": {
+  "effects": [],
+  "executors": [
+   "api"
+  ],
+  "floor": "D",
+  "immutable": [
+   "/queueRef"
+  ],
+  "needsRecovery": false,
+  "operations": {
+   "configure": {
+    "id": "state.configure/queue-consumer",
+    "method": "PUT",
+    "path": "/accounts/{account_id}/queues/{queue_id}/consumers/{consumer_id}",
+    "permission": "Queues Write",
+    "scope": "account"
+   },
+   "create": {
+    "id": "state.create/queue-consumer",
+    "method": "POST",
+    "path": "/accounts/{account_id}/queues/{queue_id}/consumers",
+    "permission": "Queues Write",
+    "scope": "account"
+   }
+  },
+  "resource": "queue-consumer",
+  "review": [],
+  "settleMs": 60000
+ },
+ "r2.bucket": {
+  "effects": [],
+  "executors": [
+   "api"
+  ],
+  "floor": "D",
+  "immutable": [
+   "/name",
+   "/jurisdiction",
+   "/locationHint"
+  ],
+  "needsRecovery": false,
+  "operations": {
+   "configure": {
+    "id": "state.configure/r2",
+    "method": "PATCH",
+    "path": "/accounts/{account_id}/r2/buckets/{bucket_name}",
+    "permission": "Workers R2 Storage Write",
+    "scope": "account"
+   },
+   "create": {
+    "id": "state.create/r2",
+    "method": "POST",
+    "path": "/accounts/{account_id}/r2/buckets",
+    "permission": "Workers R2 Storage Write",
+    "scope": "account"
+   },
+   "delete": {
+    "id": "state.delete/r2",
+    "method": "DELETE",
+    "path": "/accounts/{account_id}/r2/buckets/{bucket_name}",
+    "permission": "Workers R2 Storage Write",
+    "scope": "account"
+   }
+  },
+  "resource": "r2",
+  "review": [],
+  "settleMs": 60000
+ },
+ "waf.rule": {
+  "effects": [
+   "REQUEST_FILTER"
+  ],
+  "executors": [
+   "api"
+  ],
+  "floor": "H",
+  "immutable": [
+   "/zoneRef",
+   "/rulesetRef"
+  ],
+  "needsRecovery": false,
+  "operations": {
+   "create": {
+    "id": "edge.configure/waf-create",
+    "method": "POST",
+    "path": "/zones/{zone_id}/rulesets/{ruleset_id}/rules",
+    "permission": "Zone WAF Write",
+    "scope": "zone"
+   },
+   "update": {
+    "id": "edge.configure/waf-edit",
+    "method": "PATCH",
+    "path": "/zones/{zone_id}/rulesets/{ruleset_id}/rules/{rule_id}",
+    "permission": "Zone WAF Write",
+    "scope": "zone"
+   }
+  },
+  "resource": "ruleset",
+  "review": [],
+  "settleMs": 60000
+ },
+ "worker.build": {
+  "effects": [
+   "RUNS_BUILD",
+   "STAGED_VERSION"
+  ],
+  "executors": [
+   "api"
+  ],
+  "floor": "D",
+  "immutable": [
+   "/worker",
+   "/triggerRef"
+  ],
+  "needsRecovery": false,
+  "operations": {
+   "create": {
+    "id": "worker.build/trigger",
+    "method": "POST",
+    "path": "/accounts/{account_id}/builds/triggers/{trigger_uuid}/builds",
+    "permission": "Workers CI Write",
+    "scope": "account"
+   },
+   "update": {
+    "id": "worker.build/trigger",
+    "method": "POST",
+    "path": "/accounts/{account_id}/builds/triggers/{trigger_uuid}/builds",
+    "permission": "Workers CI Write",
+    "scope": "account"
+   }
+  },
+  "resource": "worker-build",
+  "review": [],
+  "settleMs": 60000
+ },
+ "worker.deployment": {
+  "effects": [
+   "SERVES_TRAFFIC"
+  ],
+  "executors": [
+   "wrangler"
+  ],
+  "floor": "D",
+  "immutable": [
+   "/worker"
+  ],
+  "needsRecovery": false,
+  "operations": {
+   "deploy": {
+    "id": "worker.deploy/traffic",
+    "method": "POST",
+    "path": "/accounts/{account_id}/workers/scripts/{script_name}/deployments",
+    "permission": "Workers Scripts Write",
+    "scope": "account"
+   },
+   "rollback": {
+    "id": "worker.rollback/default",
+    "method": "POST",
+    "path": "/accounts/{account_id}/workers/scripts/{script_name}/deployments",
+    "permission": "Workers Scripts Write",
+    "scope": "account"
+   }
+  },
+  "released": {
+   "deploy": {
+    "id": "release.promote/traffic",
+    "method": "POST",
+    "path": "/accounts/{account_id}/workers/scripts/{script_name}/deployments",
+    "permission": "Workers Scripts Write",
+    "scope": "account"
+   }
+  },
+  "resource": "worker-deployment",
+  "review": [],
+  "settleMs": 60000
+ },
+ "worker.route": {
+  "effects": [
+   "SERVES_TRAFFIC"
+  ],
+  "executors": [
+   "api"
+  ],
+  "floor": "H",
+  "immutable": [
+   "/zoneRef"
+  ],
+  "needsRecovery": false,
+  "operations": {
+   "update": {
+    "id": "edge.configure/route-edit",
+    "method": "PUT",
+    "path": "/zones/{zone_id}/workers/routes/{route_id}",
+    "permission": "Workers Routes Write",
+    "scope": "zone"
+   }
+  },
+  "resource": "route",
+  "review": [
+   "create"
+  ],
+  "settleMs": 60000
+ },
+ "worker.secret": {
+  "effects": [
+   "NEW_VERSION",
+   "SERVES_TRAFFIC"
+  ],
+  "executors": [
+   "api",
+   "wrangler"
+  ],
+  "floor": "H",
+  "immutable": [
+   "/worker",
+   "/binding"
+  ],
+  "needsRecovery": false,
+  "operations": {
+   "configure": {
+    "id": "edge.configure/worker-secret",
+    "method": "PUT",
+    "path": "/accounts/{account_id}/workers/scripts/{script_name}/secrets",
+    "permission": "Workers Scripts Write",
+    "scope": "account"
+   }
+  },
+  "resource": "worker",
+  "review": [],
+  "settleMs": 60000
+ },
+ "worker.settings": {
+  "effects": [
+   "NEW_VERSION",
+   "SERVES_TRAFFIC"
+  ],
+  "executors": [
+   "api"
+  ],
+  "floor": "H",
+  "immutable": [
+   "/worker"
+  ],
+  "needsRecovery": false,
+  "operations": {
+   "configure": {
+    "id": "edge.configure/worker-settings",
+    "method": "PATCH",
+    "path": "/accounts/{account_id}/workers/scripts/{script_name}/settings",
+    "permission": "Workers Scripts Write",
+    "scope": "account"
+   }
+  },
+  "resource": "worker",
+  "review": [],
+  "settleMs": 60000
+ },
+ "worker.version": {
+  "effects": [
+   "STAGED_VERSION"
+  ],
+  "executors": [
+   "wrangler"
+  ],
+  "floor": "D",
+  "immutable": [
+   "/worker"
+  ],
+  "needsRecovery": false,
+  "operations": {
+   "update": {
+    "id": "worker.deploy/version-upload",
+    "method": "POST",
+    "path": "/accounts/{account_id}/workers/scripts/{script_name}/versions",
+    "permission": "Workers Scripts Write",
+    "scope": "account"
+   }
+  },
+  "resource": "worker-version",
+  "review": [],
+  "settleMs": 60000
+ },
+ "zone.setting": {
+  "effects": [
+   "WHOLE_ZONE"
+  ],
+  "executors": [
+   "api"
+  ],
+  "floor": "H",
+  "immutable": [
+   "/zoneRef",
+   "/setting"
+  ],
+  "needsRecovery": false,
+  "operations": {
+   "configure": {
+    "id": "edge.configure/tls-setting",
+    "method": "PATCH",
+    "path": "/zones/{zone_id}/settings/{setting_id}",
+    "permission": "Zone Settings Write",
+    "scope": "zone"
+   }
+  },
+  "resource": "zone",
+  "review": [],
+  "settleMs": 60000
+ }
+}

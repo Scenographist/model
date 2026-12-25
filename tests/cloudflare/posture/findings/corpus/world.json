@@ -1,0 +1,337 @@
+{
+ "about": "One synthetic project. A string with @ names an assigned resource. Provider answers are in the form of the Cloudflare API. A word such as DENIED in place of an answer means that the provider refused. In a case, (removed) means that the thing is not there, null for worker, grants or dependencies means that nobody read it, and a path that ends in - adds to a list.",
+ "provider": {
+  "dns": {
+   "www": {
+    "type": "CNAME",
+    "proxied": true
+   },
+   "api": {
+    "type": "A",
+    "proxied": true
+   },
+   "mail": {
+    "type": "MX",
+    "proxied": false
+   }
+  },
+  "otherDns": {},
+  "ssl": {
+   "id": "ssl",
+   "value": "strict"
+  },
+  "minTls": {
+   "id": "min_tls_version",
+   "value": "1.2"
+  },
+  "rulesets": {
+   "custom-rules": {
+    "phase": "http_request_firewall_custom",
+    "rules": [
+     {
+      "id": "c0",
+      "action": "log",
+      "expression": "http.request.uri.path eq \"/x\"",
+      "enabled": true
+     },
+     {
+      "id": "c1",
+      "action": "block",
+      "expression": "http.request.uri.path eq \"/x\"",
+      "enabled": true
+     }
+    ]
+   },
+   "rate-limit": {
+    "phase": "http_ratelimit",
+    "rules": [
+     {
+      "id": "r1",
+      "action": "block",
+      "expression": "http.request.uri.path eq \"/x\"",
+      "enabled": true
+     }
+    ]
+   },
+   "managed-rules": {
+    "phase": "http_request_firewall_managed",
+    "rules": [
+     {
+      "id": "m1",
+      "action": "execute",
+      "expression": "true",
+      "enabled": true,
+      "action_parameters": {
+       "id": "@provider-managed"
+      }
+     }
+    ]
+   }
+  },
+  "otherRulesets": {},
+  "apps": {
+   "admin": {
+    "type": "self_hosted"
+   },
+   "ops": {
+    "type": "self_hosted"
+   },
+   "docs": {
+    "type": "self_hosted"
+   }
+  },
+  "policies": {
+   "admin": [
+    {
+     "id": "p1",
+     "decision": "allow",
+     "include": [
+      {
+       "email_domain": {
+        "domain": "team.example"
+       }
+      }
+     ],
+     "precedence": 1
+    }
+   ],
+   "ops": [
+    {
+     "id": "p2",
+     "decision": "allow",
+     "include": [
+      {
+       "service_token": {
+        "token_id": "synthetic"
+       }
+      }
+     ],
+     "precedence": 1
+    }
+   ],
+   "docs": [
+    {
+     "id": "p3",
+     "decision": "bypass",
+     "include": [
+      {
+       "everyone": {}
+      }
+     ],
+     "precedence": 1
+    }
+   ]
+  },
+  "api": {
+   "create-project": {
+    "method": "POST"
+   },
+   "list-projects": {
+    "method": "GET"
+   }
+  },
+  "otherApi": {}
+ },
+ "worker": {
+  "target": "@api-worker",
+  "status": "ok",
+  "bindings": [
+   {
+    "name": "DB",
+    "type": "d1",
+    "state": "matched",
+    "targetState": "assigned"
+   },
+   {
+    "name": "ASSETS",
+    "type": "r2_bucket",
+    "state": "matched",
+    "targetState": "assigned"
+   },
+   {
+    "name": "STAGE",
+    "type": "plain_text",
+    "state": "matched",
+    "targetState": "none"
+   }
+  ]
+ },
+ "grants": {
+  "verified": [
+   [
+    "read",
+    "DNS Read",
+    "site"
+   ],
+   [
+    "read",
+    "Zone Read",
+    "site"
+   ],
+   [
+    "read",
+    "Account Settings Read",
+    "main"
+   ],
+   [
+    "production",
+    "Workers Scripts Write",
+    "main"
+   ]
+  ],
+  "unknown": []
+ },
+ "dependencies": {
+  "complete": true,
+  "packages": [
+   {
+    "name": "sample-parser",
+    "version": "1.4.2"
+   },
+   {
+    "name": "sample-http",
+    "version": "1.9.0"
+   },
+   {
+    "name": "sample-ui",
+    "version": "3.0.0"
+   }
+  ]
+ },
+ "baseline": {
+  "maxAgeMinutes": 60,
+  "tls": [
+   {
+    "target": "@site",
+    "modes": [
+     "strict",
+     "origin_pull"
+    ],
+    "minimum": "1.2"
+   }
+  ],
+  "dns": [
+   {
+    "target": "@www",
+    "recordTypes": [
+     "CNAME"
+    ],
+    "proxied": true
+   },
+   {
+    "target": "@api",
+    "recordTypes": [
+     "A",
+     "AAAA"
+    ],
+    "proxied": true
+   },
+   {
+    "target": "@mail",
+    "recordTypes": [
+     "MX"
+    ],
+    "proxied": false
+   }
+  ],
+  "dnsZones": [
+   "@site"
+  ],
+  "waf": [
+   {
+    "target": "@site",
+    "phase": "http_request_firewall_custom",
+    "reach": "any"
+   },
+   {
+    "target": "@site",
+    "phase": "http_ratelimit",
+    "reach": "any"
+   },
+   {
+    "target": "@site",
+    "phase": "http_request_firewall_managed",
+    "reach": "all"
+   }
+  ],
+  "access": [
+   {
+    "target": "@admin",
+    "public": false
+   },
+   {
+    "target": "@ops",
+    "public": false
+   },
+   {
+    "target": "@docs",
+    "public": true
+   }
+  ],
+  "api": [
+   {
+    "target": "@create-project",
+    "verb": "POST"
+   },
+   {
+    "target": "@list-projects",
+    "verb": "GET"
+   }
+  ],
+  "apiZones": [
+   "@site"
+  ],
+  "grants": [
+   {
+    "slot": "read",
+    "group": "DNS Read",
+    "scopeRef": "@site"
+   },
+   {
+    "slot": "read",
+    "group": "Zone Read",
+    "scopeRef": "@site"
+   },
+   {
+    "slot": "read",
+    "group": "Account Settings Read",
+    "scopeRef": "@main"
+   },
+   {
+    "slot": "production",
+    "group": "Workers Scripts Write",
+    "scopeRef": "@main"
+   }
+  ],
+  "bindings": [
+   "@api-worker"
+  ],
+  "advisories": [
+   {
+    "id": "SYN-2026-0001",
+    "package": "sample-parser",
+    "introduced": "1.0.0",
+    "fixed": "1.4.2",
+    "severity": "high",
+    "reviewedIn": "https://github.com/synthetic/advisories/pull/1"
+   },
+   {
+    "id": "SYN-2026-0002",
+    "package": "sample-http",
+    "introduced": "2.0.0",
+    "fixed": null,
+    "severity": "critical",
+    "reviewedIn": "https://github.com/synthetic/advisories/pull/2"
+   },
+   {
+    "id": "SYN-2026-0003",
+    "package": "sample-log",
+    "introduced": "0.1.0",
+    "fixed": "9.0.0",
+    "severity": "critical",
+    "reviewedIn": null
+   }
+  ]
+ },
+ "exceptions": []
+}

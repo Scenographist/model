@@ -1,0 +1,92 @@
+[
+  {
+    "operation": "edge.configure/access-policy",
+    "digest": "5228cec52e93c870dfa19854008bc1869c42a41c6b7cf7703d80b01e04ebfb5b",
+    "risk": {
+      "development": "H",
+      "preview": "H",
+      "production": "H"
+    },
+    "reviewedIn": "https://github.com/Scenographist/model/pull/138"
+  },
+  {
+    "operation": "edge.configure/dns-create",
+    "digest": "0c8d95215e3d781ca1e35ab7ddca4caa6c2607365eae05c19f8d4ab7b63cf2ba",
+    "risk": {
+      "development": "H",
+      "preview": "H",
+      "production": "H"
+    },
+    "reviewedIn": "https://github.com/Scenographist/model/pull/138"
+  },
+  {
+    "operation": "edge.configure/dns-edit",
+    "digest": "072fc59c22b1250af9318c56c511c26d98cbd4e1098f28fb61d53b746d7b5fb8",
+    "risk": {
+      "development": "H",
+      "preview": "H",
+      "production": "H"
+    },
+    "reviewedIn": "https://github.com/Scenographist/model/pull/138"
+  },
+  {
+    "operation": "edge.configure/route-edit",
+    "digest": "b74adbd3ffa5f0db8f05206faf8a5746227034e8f3f274cfd42c2662c5a867e4",
+    "risk": {
+      "development": "H",
+      "preview": "H",
+      "production": "H"
+    },
+    "reviewedIn": "https://github.com/Scenographist/model/pull/138"
+  },
+  {
+    "operation": "edge.configure/tls-setting",
+    "digest": "30838f273e81b37c9d9b4d0e6825394f2d44e838c6f6b826ff55cb0317138406",
+    "risk": {
+      "development": "H",
+      "preview": "H",
+      "production": "H"
+    },
+    "reviewedIn": "https://github.com/Scenographist/model/pull/138"
+  },
+  {
+    "operation": "edge.configure/waf-create",
+    "digest": "1470bc758b2bb78b9f44eda730f6ad966f5b530313a4721b693411e64d214f03",
+    "risk": {
+      "development": "H",
+      "preview": "H",
+      "production": "H"
+    },
+    "reviewedIn": "https://github.com/Scenographist/model/pull/138"
+  },
+  {
+    "operation": "edge.configure/waf-edit",
+    "digest": "2557680341377a206b3d037b5c7d859c3d580930e3375e2042ad78484d8a6169",
+    "risk": {
+      "development": "H",
+      "preview": "H",
+      "production": "H"
+    },
+    "reviewedIn": "https://github.com/Scenographist/model/pull/138"
+  },
+  {
+    "operation": "edge.configure/worker-secret",
+    "digest": "f6c82236e63cd0c02f57fe4e149da7d5d0caa1827573de57c9d72f170c4525d0",
+    "risk": {
+      "development": "H",
+      "preview": "H",
+      "production": "H"
+    },
+    "reviewedIn": "https://github.com/Scenographist/model/pull/138"
+  },
+  {
+    "operation": "edge.configure/worker-settings",
+    "digest": "a3f5dcaf1036bb77b46d84db3479276b476ada4ee7a85240f587930e4d9b86d5",
+    "risk": {
+      "development": "H",
+      "preview": "H",
+      "production": "H"
+    },
+    "reviewedIn": "https://github.com/Scenographist/model/pull/138"
+  }
+]

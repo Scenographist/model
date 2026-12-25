@@ -1,0 +1,131 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "additionalProperties": false,
+ "properties": {
+  "applied": {
+   "items": {
+    "maxLength": 215,
+    "pattern": "^[0-9]{1,9}_[A-Za-z0-9_.-]{1,200}\\.sql$",
+    "type": "string"
+   },
+   "maxItems": 1000,
+   "type": "array"
+  },
+  "appliedDigest": {
+   "maxLength": 64,
+   "pattern": "^[0-9a-f]{64}$",
+   "type": "string"
+  },
+  "backupRef": {
+   "maxLength": 68,
+   "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+   "type": "string"
+  },
+  "databaseRef": {
+   "maxLength": 68,
+   "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+   "type": "string"
+  },
+  "environment": {
+   "enum": [
+    "development",
+    "preview",
+    "production"
+   ]
+  },
+  "expiresAt": {
+   "maxLength": 24,
+   "pattern": "^20[0-9]{2}-[01][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-5][0-9]\\.[0-9]{3}Z$",
+   "type": "string"
+  },
+  "humans": {
+   "const": 1
+  },
+  "planDigest": {
+   "maxLength": 64,
+   "pattern": "^[0-9a-f]{64}$",
+   "type": "string"
+  },
+  "planRef": {
+   "maxLength": 68,
+   "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+   "type": "string"
+  },
+  "ref": {
+   "maxLength": 68,
+   "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+   "type": "string"
+  },
+  "restoreRef": {
+   "maxLength": 68,
+   "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+   "type": "string"
+  },
+  "schema": {
+   "const": "sceno.cloudflare.migration-packet/v1"
+  },
+  "script": {
+   "const": "db:migrate:remote"
+  },
+  "setDigest": {
+   "maxLength": 64,
+   "pattern": "^[0-9a-f]{64}$",
+   "type": "string"
+  },
+  "sourceCommit": {
+   "maxLength": 40,
+   "pattern": "^[0-9a-f]{40}$",
+   "type": "string"
+  },
+  "steps": {
+   "items": {
+    "additionalProperties": false,
+    "properties": {
+     "name": {
+      "maxLength": 215,
+      "pattern": "^[0-9]{1,9}_[A-Za-z0-9_.-]{1,200}\\.sql$",
+      "type": "string"
+     },
+     "sha256": {
+      "maxLength": 64,
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string"
+     },
+     "step": {
+      "maximum": 1000,
+      "minimum": 1,
+      "type": "integer"
+     }
+    },
+    "required": [
+     "name",
+     "sha256",
+     "step"
+    ],
+    "type": "object"
+   },
+   "maxItems": 1000,
+   "minItems": 1,
+   "type": "array"
+  }
+ },
+ "required": [
+  "applied",
+  "appliedDigest",
+  "backupRef",
+  "databaseRef",
+  "environment",
+  "expiresAt",
+  "humans",
+  "planDigest",
+  "planRef",
+  "ref",
+  "restoreRef",
+  "schema",
+  "script",
+  "setDigest",
+  "sourceCommit",
+  "steps"
+ ],
+ "type": "object"
+}

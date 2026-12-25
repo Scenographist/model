@@ -1,0 +1,82 @@
+[
+  {
+    "operation": "state.configure/d1",
+    "digest": "ff28ce4f66abf454270da255d0d703b052eda08420bbb1a854adfe04bd3b1588",
+    "risk": {
+      "development": "H",
+      "preview": "H",
+      "production": "H"
+    },
+    "reviewedIn": "https://github.com/Scenographist/model/pull/136"
+  },
+  {
+    "operation": "state.configure/queue",
+    "digest": "9101ee5f1605fcb304440d7d7709890a164e8352080cf3678bfc71ae2dc7bda9",
+    "risk": {
+      "development": "D",
+      "preview": "H",
+      "production": "H"
+    },
+    "reviewedIn": "https://github.com/Scenographist/model/pull/136"
+  },
+  {
+    "operation": "state.configure/queue-consumer",
+    "digest": "2851d615dc606a832672ff14619931b6bb6a2905f0d77d0ba53ca6a4eef0a73e",
+    "risk": {
+      "development": "H",
+      "preview": "H",
+      "production": "H"
+    },
+    "reviewedIn": "https://github.com/Scenographist/model/pull/136"
+  },
+  {
+    "operation": "state.create/d1",
+    "digest": "2f530dd6a5acb799f665c929d81199026f0b837b9485788566c4605a95f83550",
+    "risk": {
+      "development": "D",
+      "preview": "H",
+      "production": "H"
+    },
+    "reviewedIn": "https://github.com/Scenographist/model/pull/136"
+  },
+  {
+    "operation": "state.create/kv",
+    "digest": "516d8cee2e906e190d681742173e0e7d489537d027750944fcb7a1bf41fe33ae",
+    "risk": {
+      "development": "D",
+      "preview": "H",
+      "production": "H"
+    },
+    "reviewedIn": "https://github.com/Scenographist/model/pull/136"
+  },
+  {
+    "operation": "state.create/queue",
+    "digest": "7a3f87ce262259f3f3589f2e03aff4bee6015b774b6fb6a39f4a982fdbe3a3ba",
+    "risk": {
+      "development": "D",
+      "preview": "H",
+      "production": "H"
+    },
+    "reviewedIn": "https://github.com/Scenographist/model/pull/136"
+  },
+  {
+    "operation": "state.create/queue-consumer",
+    "digest": "09e0ee0a9fe986093236a8d553cd7f926f0d16ddf3ee422691ec5c9eb0e953e4",
+    "risk": {
+      "development": "D",
+      "preview": "H",
+      "production": "H"
+    },
+    "reviewedIn": "https://github.com/Scenographist/model/pull/136"
+  },
+  {
+    "operation": "state.create/r2",
+    "digest": "a5ebc751273787df4ecb1044b0c54f61a163f0a1d8100fb30eefbf22168f7afa",
+    "risk": {
+      "development": "D",
+      "preview": "H",
+      "production": "H"
+    },
+    "reviewedIn": "https://github.com/Scenographist/model/pull/136"
+  }
+]
