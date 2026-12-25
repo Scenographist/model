@@ -44,7 +44,7 @@ export interface Limits {
   /** Patches tried, the first one included. */
   readonly attempts: number;
   readonly tokens: number;
-  /** Tokens that a call without a report counts for. */
+  /** Tokens that a call without a report counts for afterwards. An estimate, not a ceiling. */
   readonly unreported: number;
   readonly wallMs: number;
 }
@@ -77,10 +77,11 @@ class End extends Error {
 }
 
 const text = (max: number) => z.string().trim().min(1).max(max);
-const patch = z.instanceof(Buffer).refine((b) => b.length <= 4 * 1024 ** 2).transform((b) => Buffer.from(b));
+const patch = z.instanceof(Buffer).refine((b) => b.length <= 256 * 1024).transform((b) => Buffer.from(b));
 const PLAN = z.object({ approach: text(4_000), cites: z.array(text(20)).max(100), testPatch: patch, expectedFailures: z.array(text(200)).max(100) });
 const FIX = patch.refine((b) => b.length > 0);
-const PAPERS = z.array(z.object({ text: text(100_000), source: text(1_000) })).max(200);
+const PAPER = z.object({ text: text(100_000), source: text(1_000) }), PAPERS = z.array(z.unknown());
+const count = z.number().int().nonnegative().max(1e12), SPENT = z.object({ inputTokens: count, outputTokens: count });
 const ANSWER = z.union([
   z.object({ status: z.literal('refused'), reason: text(100) }),
   z.object({ status: z.literal('answered'), productSha: z.string(), claims: z.array(z.object({ text: z.string(), citations: z.array(z.object({ quote: z.string(), span: z.object({ path: z.string(), startLine: z.number(), endLine: z.number(), commit: z.string() }) })) })) }),
@@ -142,9 +143,11 @@ export async function work(ports: Ports, asked: Issue, change: Partial<Limits> =
   /** A call to a model. It counts as unknown until it has said what it spent. */
   const model = async <T, U>(step: Step, f: () => Promise<Told<T>>, read: (value: T) => U): Promise<U> => {
     const afford = (): void => { if (cost.inputTokens + cost.outputTokens + cost.unknown * limits.unreported > limits.tokens) throw new End('over-budget', 'tokens'); };
-    let counted = false;
-    return call(step, () => { cost.unknown++; counted = true; afford(); return f(); }, ({ value, spent }) => {
-      if (counted && spent && [spent.inputTokens, spent.outputTokens].every((n) => Number.isSafeInteger(n) && n >= 0)) { cost.unknown--; cost.inputTokens += spent.inputTokens; cost.outputTokens += spent.outputTokens; }
+    afford();
+    return call(step, () => { cost.unknown++; return f(); }, ({ value, spent }) => {
+      // Read once: a report that answers differently each time is no report.
+      const report = SPENT.safeParse(spent);
+      if (report.success) { cost.unknown--; cost.inputTokens += report.data.inputTokens; cost.outputTokens += report.data.outputTokens; }
       afford();
       return read(value);
     });
@@ -173,7 +176,9 @@ export async function work(ports: Ports, asked: Issue, change: Partial<Limits> =
       for (const c of known.failedApproaches) found.push({ kind: 'memory', text: `tried before, failed: ${c.summary}`, source: c.id });
       for (const c of known.candidates) found.push({ kind: 'memory', text: `${c.kind === 'repair' ? 'worked before' : `known ${c.kind}`}: ${c.summary}`, source: c.id });
     }
-    for (const p of papers) found.push({ kind: 'research', text: p.text, source: p.source });
+    // One bad entry is left out. It does not cost the run.
+    for (const p of papers.slice(0, 200).map((x) => PAPER.safeParse(x))) if (p.success) found.push({ kind: 'research', ...p.data }); else leftOut++;
+    leftOut += Math.max(0, papers.length - 200);
     for (const e of found) {
       const size = Buffer.byteLength(e.text) + Buffer.byteLength(e.source);
       if (cost.contextBytes + size > limits.contextBytes) { leftOut++; continue; }

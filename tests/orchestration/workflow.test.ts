@@ -195,7 +195,16 @@ test('odd answers end the run with a record of it, and no model call is free', n
   assert.deepEqual(await end({ plan: async () => undefined as never }), ['failed', 'plan:error', 1]);
   assert.deepEqual(await end({ plan: async () => { throw new Error('lost'); } }), ['failed', 'plan:error', 1], 'what a lost call spent is not known');
   for (const bad of ['patch', Buffer.alloc(0)]) assert.deepEqual(await end({ repair: say(bad) }), ['failed', 'repair:error', 1]);
-  for (const research of [() => null, () => Array(201).fill({ text: 'x', source: 'y' }), () => [{ text: '', source: 'y' }]]) assert.deepEqual(await end({ research: research as never }), ['failed', 'retrieve:error', 0]);
+  assert.deepEqual(await end({ research: () => null as never }), ['failed', 'retrieve:error', 0]);
+  const good = { text: 'A cue names its unit.', source: 'r1' };
+  for (const [list, out] of [[[good, { text: ' ', source: 'y' }], 1], [Array(203).fill(good), 3]] as const) {
+    const { run } = await work({ ...s.ports, research: () => list, plan: say(null) }, s.issue);
+    assert.deepEqual([run.outcome, run.reason, run.leftOut], ['declined', 'planner-abstained', out]);
+  }
+  // A report is read once, so it cannot say one thing to the check and another to the sum.
+  let n = 0;
+  const { run: twice } = await work({ ...s.ports, plan: say(s.plan, { get inputTokens() { return n++ ? NaN : 5; }, outputTokens: 1 }) }, s.issue);
+  assert.deepEqual([twice.outcome, Number.isFinite(twice.cost.inputTokens)], ['verified', true]);
   assert.deepEqual(await end({ ask: say({ status: 'answered', productSha: s.issue.baseSha }) }), ['failed', 'retrieve:error', 1]);
   assert.deepEqual(await end({ vouched: () => null as never }), ['failed', 'route:error', 0]);
   // Silence, and a report that is no number, count for a fixed amount.

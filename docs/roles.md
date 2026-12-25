@@ -80,7 +80,7 @@ Measured on requests that a separate agent wrote without seeing the router. The 
 
 `src/orchestration/workflow.ts` takes one issue through fixed steps: route, retrieve, plan, repair, evaluate. Models only return data. The code decides what comes next, and `Engineering` decides whether a patch works.
 
-- **Bounds:** calls, context bytes, attempts, tokens and time. A model call that doesn't say what it spent is recorded as unknown and counts for a fixed number of tokens (`unreported`). The stop and the clock are read before and after every call.
+- **Bounds:** calls, context bytes, attempts, tokens and time. A model call that doesn't say what it spent is recorded as unknown and counts afterwards for a fixed number of tokens (`unreported`, an estimate). The stop and the clock are read before and after every call.
 - **Evidence:** a plan has to cite code that was found at the base commit, and bring a test that fails there.
 - **Retries:** only for reasons that speak of the fix alone. A sealed check, the test or the base ends the run.
 - **Ports:** each gets copies, and its answer is checked for shape. A receipt has to come from the engine and name exactly this patch.
