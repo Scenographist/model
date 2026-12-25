@@ -29,5 +29,8 @@ export function loadReviewed({ root = ROOT, seedsOnly = false }: { root?: string
   // By the records themselves, so that a fragment that disappeared is still missed.
   const top = join(root, 'contracts/cloudflare');
   const files = (existsSync(top) ? (readdirSync(top, { recursive: true }) as string[]) : []).map((f) => f.replaceAll('\\', '/')).filter((f) => /^[a-z0-9-]+\/[a-z0-9-]+\/reviewed\.v1\.json$/.test(f) && (!seedsOnly || SEEDS.startsWith(f.slice(0, f.lastIndexOf('/') + 1)))).sort();
-  return files.flatMap((f) => JSON.parse(readFileSync(join(top, f), 'utf8')) as Reviewed[]);
+  const records = files.flatMap((f) => JSON.parse(readFileSync(join(top, f), 'utf8')) as Reviewed[]);
+  // A pull request somewhere else is no review of what lies here.
+  if (!Array.isArray(records) || records.some((r) => !/^https:\/\/github\.com\/scenographist\/model\/pull\/[0-9]+$/i.test(r?.reviewedIn))) throw new Refusal('INVALID_CATALOG', 'a review record names no pull request of this repository');
+  return records;
 }

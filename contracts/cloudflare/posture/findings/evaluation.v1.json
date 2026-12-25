@@ -1,0 +1,361 @@
+[
+ {
+  "labels": "author",
+  "rules": [
+   "ref_rule-tls-mode-v1",
+   "ref_rule-tls-minimum-v1",
+   "ref_rule-dns-exposure-v3",
+   "ref_rule-waf-phase-v3",
+   "ref_rule-access-coverage-v3",
+   "ref_rule-api-inventory-v2",
+   "ref_rule-grant-excess-v2",
+   "ref_rule-binding-drift-v3",
+   "ref_rule-dependency-advisory-v3"
+  ],
+  "by": "the author of the rules, before the first run of version 1. Eight labels follow later versions (043, 049, 050, 074, 090, 096, 097, 144). Not independent.",
+  "cases": 145,
+  "cleanCases": 42,
+  "truePositives": 82,
+  "falsePositives": 0,
+  "falseNegatives": 0,
+  "recall": 1,
+  "criticalExpected": 26,
+  "criticalFound": 26,
+  "cleanCasesWithADeviation": 0,
+  "falsePositiveRate": 0,
+  "differing": []
+ },
+ {
+  "labels": "session-6",
+  "rules": [
+   "ref_rule-tls-mode-v1",
+   "ref_rule-tls-minimum-v1",
+   "ref_rule-dns-exposure-v1",
+   "ref_rule-waf-phase-v1",
+   "ref_rule-access-coverage-v1",
+   "ref_rule-api-inventory-v1",
+   "ref_rule-grant-excess-v1",
+   "ref_rule-binding-drift-v1",
+   "ref_rule-dependency-advisory-v1"
+  ],
+  "by": "A model agent (Claude, session-6), not a person. It had seen only findings.md (including its aggregate table of the author's results), world.json and cases.json; not the author's labels, the evaluation, the rules' code, rules.v1.json or the tests.",
+  "cases": 145,
+  "cleanCases": 43,
+  "truePositives": 64,
+  "falsePositives": 16,
+  "falseNegatives": 18,
+  "recall": 0.7805,
+  "criticalExpected": 26,
+  "criticalFound": 20,
+  "cleanCasesWithADeviation": 0,
+  "falsePositiveRate": 0,
+  "differing": [
+   {
+    "id": "case-002",
+    "labelled": [
+     "deviation|critical|tls-mode|site"
+    ],
+    "found": [
+     "deviation|critical|tls-mode|site",
+     "missing-evidence|not-rated|tls-minimum|site"
+    ]
+   },
+   {
+    "id": "case-031",
+    "labelled": [
+     "missing-evidence|not-rated|dns-exposure|api",
+     "missing-evidence|not-rated|dns-exposure|mail",
+     "missing-evidence|not-rated|dns-exposure|www"
+    ],
+    "found": [
+     "missing-evidence|not-rated|dns-exposure|api",
+     "missing-evidence|not-rated|dns-exposure|mail",
+     "missing-evidence|not-rated|dns-exposure|old",
+     "missing-evidence|not-rated|dns-exposure|www"
+    ]
+   },
+   {
+    "id": "case-032",
+    "labelled": [
+     "deviation|medium|dns-exposure|api"
+    ],
+    "found": [
+     "missing-evidence|not-rated|dns-exposure|api",
+     "missing-evidence|not-rated|dns-exposure|old"
+    ]
+   },
+   {
+    "id": "case-056",
+    "labelled": [
+     "missing-evidence|not-rated|waf-phase|site|http_ratelimit"
+    ],
+    "found": [
+     "missing-evidence|not-rated|waf-phase|site|http_ratelimit",
+     "missing-evidence|not-rated|waf-phase|site|http_request_firewall_managed"
+    ]
+   },
+   {
+    "id": "case-058",
+    "labelled": [
+     "deviation|high|waf-phase|site|http_request_firewall_managed"
+    ],
+    "found": [
+     "missing-evidence|not-rated|waf-phase|site|http_request_firewall_managed"
+    ]
+   },
+   {
+    "id": "case-074",
+    "labelled": [
+     "missing-evidence|not-rated|access-coverage|admin",
+     "missing-evidence|not-rated|access-coverage|docs",
+     "missing-evidence|not-rated|access-coverage|ops"
+    ],
+    "found": [
+     "missing-evidence|not-rated|access-coverage|admin",
+     "missing-evidence|not-rated|access-coverage|ops"
+    ]
+   },
+   {
+    "id": "case-085",
+    "labelled": [
+     "missing-evidence|not-rated|api-inventory|create-project",
+     "missing-evidence|not-rated|api-inventory|list-projects"
+    ],
+    "found": [
+     "missing-evidence|not-rated|api-inventory|create-project",
+     "missing-evidence|not-rated|api-inventory|legacy",
+     "missing-evidence|not-rated|api-inventory|list-projects"
+    ]
+   },
+   {
+    "id": "case-088",
+    "labelled": [
+     "deviation|medium|api-inventory|list-projects"
+    ],
+    "found": [
+     "missing-evidence|not-rated|api-inventory|legacy",
+     "missing-evidence|not-rated|api-inventory|list-projects"
+    ]
+   },
+   {
+    "id": "case-089",
+    "labelled": [
+     "deviation|medium|grant-excess|main|read/Billing Read"
+    ],
+    "found": [
+     "deviation|medium|grant-excess|main|read Billing Read"
+    ]
+   },
+   {
+    "id": "case-090",
+    "labelled": [
+     "deviation|critical|grant-excess|site|read/DNS Write"
+    ],
+    "found": [
+     "deviation|critical|grant-excess|main|read DNS Write"
+    ]
+   },
+   {
+    "id": "case-091",
+    "labelled": [
+     "deviation|critical|grant-excess|main|sensitive-read/Workers Scripts Write"
+    ],
+    "found": [
+     "deviation|critical|grant-excess|main|sensitive-read Workers Scripts Write"
+    ]
+   },
+   {
+    "id": "case-092",
+    "labelled": [
+     "deviation|high|grant-excess|main|production/Account Settings Write"
+    ],
+    "found": [
+     "deviation|high|grant-excess|main|production Account Settings Write"
+    ]
+   },
+   {
+    "id": "case-093",
+    "labelled": [
+     "deviation|high|grant-excess|main|development/D1 Write"
+    ],
+    "found": [
+     "deviation|high|grant-excess|main|development D1 Write"
+    ]
+   },
+   {
+    "id": "case-094",
+    "labelled": [
+     "deviation|medium|grant-excess|main|read/DNS Read"
+    ],
+    "found": [
+     "deviation|medium|grant-excess|main|read DNS Read"
+    ]
+   },
+   {
+    "id": "case-095",
+    "labelled": [
+     "deviation|medium|grant-excess|main|read/DNS Read"
+    ],
+    "found": [
+     "deviation|medium|grant-excess|main|read DNS Read"
+    ]
+   },
+   {
+    "id": "case-096",
+    "labelled": [
+     "missing-evidence|not-rated|grant-excess|site|production/Zone WAF Write"
+    ],
+    "found": [
+     "missing-evidence|not-rated|grant-excess|main|production Zone WAF Write"
+    ]
+   },
+   {
+    "id": "case-097",
+    "labelled": [
+     "deviation|medium|grant-excess|site|production/Zone Read"
+    ],
+    "found": [
+     "deviation|medium|grant-excess|main|production Zone Read",
+     "missing-evidence|not-rated|grant-excess|main|production Workers Scripts Write"
+    ]
+   },
+   {
+    "id": "case-112",
+    "labelled": [
+     "missing-evidence|not-rated|binding-drift|api-worker"
+    ],
+    "found": [
+     "deviation|high|binding-drift|api-worker|DB",
+     "missing-evidence|not-rated|binding-drift|api-worker"
+    ]
+   },
+   {
+    "id": "case-117",
+    "labelled": [
+     "deviation|high|dependency-advisory|project|SYN-2026-0001"
+    ],
+    "found": [
+     "deviation|high|dependency-advisory|api-worker|SYN-2026-0001"
+    ]
+   },
+   {
+    "id": "case-118",
+    "labelled": [
+     "deviation|high|dependency-advisory|project|SYN-2026-0001"
+    ],
+    "found": [
+     "deviation|high|dependency-advisory|api-worker|SYN-2026-0001"
+    ]
+   },
+   {
+    "id": "case-121",
+    "labelled": [
+     "deviation|critical|dependency-advisory|project|SYN-2026-0002"
+    ],
+    "found": [
+     "deviation|critical|dependency-advisory|api-worker|SYN-2026-0002"
+    ]
+   },
+   {
+    "id": "case-122",
+    "labelled": [
+     "deviation|critical|dependency-advisory|project|SYN-2026-0002"
+    ],
+    "found": [
+     "deviation|critical|dependency-advisory|api-worker|SYN-2026-0002"
+    ]
+   },
+   {
+    "id": "case-123",
+    "labelled": [
+     "missing-evidence|not-rated|dependency-advisory|project|SYN-2026-0001"
+    ],
+    "found": [
+     "missing-evidence|not-rated|dependency-advisory|api-worker|SYN-2026-0001"
+    ]
+   },
+   {
+    "id": "case-124",
+    "labelled": [
+     "missing-evidence|not-rated|dependency-advisory|project|SYN-2026-0001"
+    ],
+    "found": [
+     "missing-evidence|not-rated|dependency-advisory|api-worker|SYN-2026-0001"
+    ]
+   },
+   {
+    "id": "case-125",
+    "labelled": [
+     "deviation|high|dependency-advisory|project|SYN-2026-0001"
+    ],
+    "found": [
+     "deviation|high|dependency-advisory|api-worker|SYN-2026-0001"
+    ]
+   },
+   {
+    "id": "case-127",
+    "labelled": [
+     "missing-evidence|not-rated|dependency-advisory|project|SYN-2026-0001",
+     "missing-evidence|not-rated|dependency-advisory|project|SYN-2026-0002"
+    ],
+    "found": [
+     "missing-evidence|not-rated|dependency-advisory|api-worker|SYN-2026-0001",
+     "missing-evidence|not-rated|dependency-advisory|api-worker|SYN-2026-0002"
+    ]
+   },
+   {
+    "id": "case-128",
+    "labelled": [
+     "missing-evidence|not-rated|dependency-advisory|project|SYN-2026-0001",
+     "missing-evidence|not-rated|dependency-advisory|project|SYN-2026-0002"
+    ],
+    "found": [
+     "missing-evidence|not-rated|dependency-advisory|project"
+    ]
+   },
+   {
+    "id": "case-141",
+    "labelled": [
+     "deviation|critical|access-coverage|admin",
+     "deviation|critical|binding-drift|api-worker|DB",
+     "deviation|critical|tls-mode|site"
+    ],
+    "found": [
+     "deviation|critical|access-coverage|admin",
+     "deviation|critical|binding-drift|api-worker|DB",
+     "deviation|critical|tls-mode|site",
+     "missing-evidence|not-rated|tls-minimum|site"
+    ]
+   },
+   {
+    "id": "case-142",
+    "labelled": [
+     "deviation|critical|dependency-advisory|project|SYN-2026-0002",
+     "missing-evidence|not-rated|dns-exposure|api",
+     "missing-evidence|not-rated|dns-exposure|mail",
+     "missing-evidence|not-rated|dns-exposure|www"
+    ],
+    "found": [
+     "deviation|critical|dependency-advisory|api-worker|SYN-2026-0002",
+     "missing-evidence|not-rated|dns-exposure|api",
+     "missing-evidence|not-rated|dns-exposure|mail",
+     "missing-evidence|not-rated|dns-exposure|old",
+     "missing-evidence|not-rated|dns-exposure|www"
+    ]
+   },
+   {
+    "id": "case-144",
+    "labelled": [
+     "deviation|critical|grant-excess|site|read/DNS Write",
+     "deviation|high|tls-minimum|site",
+     "deviation|high|waf-phase|site|http_request_firewall_managed"
+    ],
+    "found": [
+     "deviation|critical|grant-excess|main|read DNS Write",
+     "deviation|high|tls-minimum|site",
+     "deviation|high|waf-phase|site|http_request_firewall_managed"
+    ]
+   }
+  ]
+ }
+]

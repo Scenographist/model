@@ -1,0 +1,22 @@
+[
+ {
+  "operation": "posture.assess/default",
+  "digest": "40fcec242e0070945e63372815009e07c33c5381feeb20fd159f4c8231f92fc3",
+  "risk": {
+   "development": "L",
+   "preview": "L",
+   "production": "L"
+  },
+  "reviewedIn": "https://github.com/Scenographist/model/pull/137"
+ },
+ {
+  "operation": "posture.compare/default",
+  "digest": "94fe05e26d5cfdcd6f2e67ddd779736cff2e4c5c9fd3b2cb058773256ee5cc04",
+  "risk": {
+   "development": "L",
+   "preview": "L",
+   "production": "L"
+  },
+  "reviewedIn": "https://github.com/Scenographist/model/pull/137"
+ }
+]
