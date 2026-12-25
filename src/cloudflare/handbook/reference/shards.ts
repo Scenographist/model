@@ -16,6 +16,8 @@ export const SHARD_FILE = /^operations\/[a-z][a-zA-Z0-9-]*\.(v1\.json|md)$/;
 export interface Shard { readonly file: string; readonly bytes: number; readonly sha256: string; readonly operations: readonly string[] }
 export interface Manifest extends Omit<HandbookIndex, 'operations' | 'schema'> {
   readonly schema: typeof MANIFEST_SCHEMA;
+  /** Of everything else in the manifest. It finds a damaged one. Whoever writes a new one can write a new digest, and only `--check` finds that. */
+  readonly digest: string;
   readonly maxShardBytes: number;
   readonly operationCount: number;
   /** The output schemas without what the operation answers. `{"$data":true}` stands where that belongs. */
@@ -73,8 +75,8 @@ export function shardIndex(index: HandbookIndex, pages: Readonly<Record<string, 
   for (const [file, content] of Object.entries(pages)) add(file, content, pageOperations[file]!);
   shards.sort((a, b) => (a.file < b.file ? -1 : 1));
   const { operations, schema: _schema, ...rest } = index;
-  const manifest: Omit<Manifest, 'shards'> = { schema: MANIFEST_SCHEMA, ...rest, maxShardBytes: limit, operationCount: operations.length, envelopes: Object.fromEntries([...envelopes].sort(([a], [b]) => (a < b ? -1 : 1))) };
-  files['manifest.v1.json'] = lines({ ...manifest }, 'shards', shards);
+  const manifest: Omit<Manifest, 'shards' | 'digest'> = { schema: MANIFEST_SCHEMA, ...rest, maxShardBytes: limit, operationCount: operations.length, envelopes: Object.fromEntries([...envelopes].sort(([a], [b]) => (a < b ? -1 : 1))) };
+  files['manifest.v1.json'] = lines({ digest: digestJson({ ...manifest, shards }), ...manifest }, 'shards', shards);
   if (bytesOf(files['manifest.v1.json']) > limit) throw new Refusal('SHARD_TOO_LARGE', 'the manifest is larger than a file may be');
   return files;
 }
@@ -83,16 +85,19 @@ export function readManifest(text: string): Manifest {
   let m: unknown;
   try { m = JSON.parse(text); } catch { throw new Refusal('INVALID_HANDBOOK', 'the manifest cannot be read'); }
   const shards = isPlainObject(m) ? m['shards'] : null;
-  if (!isPlainObject(m) || m['schema'] !== MANIFEST_SCHEMA || !Array.isArray(shards) || !shards.every((s) => isPlainObject(s) && typeof s['file'] === 'string' && SHARD_FILE.test(s['file']) && Array.isArray(s['operations']))) throw new Refusal('INVALID_HANDBOOK', 'this is not a manifest of the handbook');
+  if (!isPlainObject(m) || m['schema'] !== MANIFEST_SCHEMA || !Array.isArray(shards) || !isPlainObject(m['envelopes']) || !shards.every((s) => isPlainObject(s) && typeof s['file'] === 'string' && SHARD_FILE.test(s['file']) && Array.isArray(s['operations']))) throw new Refusal('INVALID_HANDBOOK', 'this is not a manifest of the handbook');
+  const { digest, ...body } = m;
+  if (digest !== digestJson(body)) throw new Refusal('INVALID_HANDBOOK', 'the manifest is damaged');
   return m as unknown as Manifest;
 }
 /** The whole index, with full schemas. Refuses a file that is missing, changed or does not hold what the manifest says. */
 export function readShards(read: (file: string) => string | null, schema: HandbookIndex['schema']): HandbookIndex {
   const bad = (file: string): Refusal => new Refusal('INVALID_HANDBOOK', `${file} is not what the manifest says`);
-  const { shards, envelopes, operationCount, maxShardBytes: _, schema: _s, ...rest } = readManifest(read('manifest.v1.json') ?? '');
-  const operations = shards.flatMap(({ file, sha256: digest, operations: ids }): IndexedOperation[] => {
+  const { shards, envelopes, operationCount, maxShardBytes, schema: _s, digest: _d, ...rest } = readManifest(read('manifest.v1.json') ?? '');
+  for (const [name, template] of Object.entries(envelopes)) if (digestJson(template) !== name) throw bad('a frame of the answers');
+  const operations = shards.flatMap(({ file, bytes, sha256: digest, operations: ids }): IndexedOperation[] => {
     const text = read(file);
-    if (text === null || sha256(text) !== digest) throw bad(file);
+    if (text === null || sha256(text) !== digest || bytesOf(text) !== bytes || bytes > maxShardBytes) throw bad(file);
     if (!file.endsWith('.json')) return [];
     const { operations: own } = JSON.parse(text) as { operations: (Omit<IndexedOperation, 'outputSchema'> & { output: { envelope: string; data: Schema } })[] };
     if (canonicalJson(own.map((o) => o.operation)) !== canonicalJson(ids)) throw bad(file);
@@ -102,6 +107,9 @@ export function readShards(read: (file: string) => string | null, schema: Handbo
       return { ...o, outputSchema: unpack(template, output.data) } as IndexedOperation;
     });
   }).sort((a, b) => (a.operation < b.operation ? -1 : 1));
+  // The page for people has to describe the same operations, each once.
+  const described = shards.filter((s) => s.file.endsWith('.md')).flatMap((s) => s.operations).sort();
+  if (canonicalJson(described) !== canonicalJson(operations.map((o) => o.operation).sort())) throw bad('the set of pages');
   if (operations.length !== operationCount || new Set(operations.map((o) => o.operation)).size !== operationCount) throw bad('the index');
   return { schema, ...rest, operations };
 }

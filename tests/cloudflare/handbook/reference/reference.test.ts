@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, sy
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
+import { digestJson } from '../../../../src/core/digest.ts';
 import { compileCatalog, type Fragment, loadFragments, loadReviewed, operation, operationId, pair, request, reviewedAs } from '../../../../src/cloudflare/architecture/catalog/index.ts';
 import { currentFiles, HANDBOOK_DIR, outOfDate } from '../../../../src/cloudflare/handbook/reference/generate.ts';
 import { checkExamples, drift, handbookFiles, handbookIndex, handbookMarkdown, INDEX_SCHEMA, loadFamilies, MAX_SHARD_BYTES, operationPages, readFamilies, readManifest, readShards, SHARD_FILE, split, walkthrough } from '../../../../src/cloudflare/handbook/reference/index.ts';
@@ -73,6 +74,27 @@ test('an index with a missing, changed or renamed part is refused', () => {
   const read = (change: Record<string, string | null>) => () => readShards((f) => (f in change ? change[f]! : files[f] ?? null), INDEX_SCHEMA);
   assert.doesNotThrow(read({}));
   for (const bad of [{ [shard]: null }, { [shard]: files[shard]!.replace('"offline"', '"disabled"') }, { 'manifest.v1.json': null }, { 'manifest.v1.json': '{' }, { 'manifest.v1.json': manifest.replace('operations/', '../operations/') }, { 'manifest.v1.json': manifest.replace(/"operationCount": \d+/, '"operationCount": 1') }]) assert.throws(read(bad), /INVALID_HANDBOOK/);
+});
+
+test('a manifest that was changed is refused, also when its own digest was made anew', () => {
+  const files = handbookFiles(now, families, 'seeds'), manifest = JSON.parse(files['manifest.v1.json']!), frame = Object.keys(manifest.envelopes)[0]!;
+  const read = (change: (m: any) => void, anew: boolean) => () => {
+    const { digest, ...m } = structuredClone(manifest);
+    change(m);
+    const text = JSON.stringify({ digest: anew ? digestJson(m) : digest, ...m });
+    return readShards((f) => (f === 'manifest.v1.json' ? text : files[f] ?? null), INDEX_SCHEMA);
+  };
+  assert.doesNotThrow(read(() => {}, true));
+  const inside: Record<string, (m: any) => void> = {
+    'a looser frame': (m) => { m.envelopes[frame].oneOf[0].additionalProperties = true; },
+    'no frames': (m) => { delete m.envelopes; },
+    'another size': (m) => { m.shards[0].bytes += 1; },
+    'a file above the limit': (m) => { m.maxShardBytes = 1; },
+    'no pages for people': (m) => { m.shards = m.shards.filter((x: { file: string }) => !x.file.endsWith('.md')); },
+  };
+  for (const [name, change] of Object.entries(inside)) for (const anew of [true, false]) assert.throws(read(change, anew), /INVALID_HANDBOOK/, name);
+  // Only the digest protects these when a manifest is read. `--check` compares them with the catalogue.
+  for (const change of [(m: any) => { m.unsupported = []; }, (m: any) => { m.planned = []; }, (m: any) => { m.catalogDigest = '0'.repeat(64); }]) assert.throws(read(change, false), /INVALID_HANDBOOK/);
 });
 
 test('calls that only the planner describes are marked as proposals, and planning writes nothing', async () => {

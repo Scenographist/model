@@ -1,4 +1,5 @@
 {
+  "digest": "62e42ab68e4c731be7583d10be8c94d8a26045559e75ef1479424a916d847723",
   "schema": "sceno.model.cloudflare.handbook-manifest/v1",
   "covers": "all",
   "evidence": "synthetic",

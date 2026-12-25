@@ -207,7 +207,7 @@ export function handbookMarkdown(index: HandbookIndex, families: Families, { ope
   const parts: string[] = [
     '# Cloudflare operations', '', banner(index), '',
     'Everything here runs on made-up data. No operation can reach a real account, and permission names are candidates that nobody has confirmed with the provider.', '',
-    `There are ${index.operations.length} operations. Each has a section on one of the pages in \`operations/\`. The files ending in \`.json\` next to them hold the full fields and schemas, and \`manifest.v1.json\` lists all files. Catalogue \`${index.catalogDigest}\`.`, '',
+    `There are ${index.operations.length} operations. Each has a section on one of the pages in \`operations/\`. The files ending in \`.json\` next to them hold the full fields and schemas, and \`manifest.v1.json\` lists the files in that folder. Catalogue \`${index.catalogDigest}\`.`, '',
     'How to read it:', '', table(['Word', 'Meaning'], [...LEGEND, ...FORMATS.map(([name, , meaning]): [string, string] => [name, meaning])]),
     '', '## Tools by family',
   ];

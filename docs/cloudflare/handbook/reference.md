@@ -11,7 +11,7 @@ that a fragment in this repository defines.
 | `handbook.md` | How to read it, all tools and operations with status, risk and approval, and the rules for approvals, errors, pages and retries |
 | `operations/<word>.md` | One section for each operation whose tool starts with this word |
 | `operations/<word>.v1.json` | The same for programs, with all fields and full schemas |
-| `manifest.v1.json` | Each generated file with its size, SHA-256 and operations. Also what is planned, proposed only, removed or not supported |
+| `manifest.v1.json` | Each file in `operations/` with its size, SHA-256 and operations. Also what is planned, proposed only, removed or not supported |
 | `families.v1.json` | Written by hand: the purposes of the tools, the words people use and what is not supported |
 
 In the files for programs, `availability` says whether an operation can be called.
