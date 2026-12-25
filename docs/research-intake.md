@@ -62,6 +62,15 @@ Real sources need the policy module from #5. Until that is connected, they're al
 
 They overlap, so adding them is meaningless. The product's `docs/intelligence/research-reconciliation.md` also arrives at 162 IDs, split as 140 + 22. That is a different cut of the same catalogue.
 
+## One line for each record
+
+`src/research/inventory.ts` turns a report into an inventory: source, wave, content hash, version, canonical ID, duplicates, corrections, conflicts, evidence, rights, verification and relevance to issues. It's private, like the report. `inventorySummary` gives counts only.
+
+- Verification always says `unverified`: reading a record proves nothing about it.
+- Relevance is a person's judgement, passed in. Until somebody has looked it is `null`, not empty.
+
+`readiness` compares a run with what #4 asks for. It lists each missing input and each reported figure, without a total. Generated data never counts. **Today every input is missing, and none of the four figures has been checked.** To be recognised, register and log tabs are named `resources`, `evidence`, `evaluations` and `corrections` in the manifest, and the catalogues `wave-07`, `register-resources`, `register-evidence` and `register-specifications`.
+
 ## What is still needed for the real run
 
 1. Read access to the Local AI Engineering Intelligence folder, or an export of:
