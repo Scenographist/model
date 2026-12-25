@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { before, describe, test } from 'node:test';
 import { PRODUCT_SHA } from '../../../src/product/pin.ts';
-import { topology, type Mesh } from '../../../src/spatial/geometry/mesh.ts';
+import { solidDefect, topology, volumeQ, type Mesh } from '../../../src/spatial/geometry/mesh.ts';
 import { productFromEnvironment, type ProductSource } from '../../../src/spatial/geometry/product-modules.ts';
 import { TOPOLOGY_CASES } from '../../../src/spatial/geometry/topology-cases.ts';
 import { ORACLE_PATH, casesDigest, compareTopology, evidenceOf, plain, wrongVerdicts, type MeshOracle } from '../../../src/spatial/geometry/topology-evidence.ts';
@@ -42,6 +42,13 @@ test('two copies of a face, in any order of their corners, enclose nothing', () 
 });
 
 const saved = JSON.parse(readFileSync(new URL('../../../docs/spatial/evidence/mesh-topology.json', import.meta.url), 'utf8'));
+test('a square folded flat with two different diagonals counts as closed, and is still no solid', () => {
+  // Two faces lie on the other two without repeating them. Every edge has two faces: V 4, E 6, F 4, χ 2.
+  const m: Mesh = { vertices: [[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0]], triangles: [[0, 1, 2], [0, 2, 3], [0, 3, 1], [1, 3, 2]] }, t = topology(m);
+  assert.deepEqual([t.watertight, t.genus, t.duplicateFaces], [true, 0, 0]);
+  assert.match(solidDefect(m)!, /./); assert.throws(() => volumeQ(m), { code: 'MALFORMED_INPUT' });
+});
+
 test('the committed evidence belongs to these cases, and names the pin', () => {
   assert.equal(saved.casesSha256, casesDigest(), 'cases changed: rerun src/spatial/geometry/topology-evidence.ts');
   assert.equal(saved.runs.filter((r: { pinned: boolean; commit: string }) => r.pinned && r.commit === PRODUCT_SHA).length, 1);

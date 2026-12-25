@@ -122,7 +122,9 @@ Limits:
 
 - Faces are compared by index. Two faces in one place on separate indices are not
   repeated; `coincidentVertices` in the reference hints at them.
-- Crossing faces do not affect these verdicts. `solidDefect` looks for them.
+- Crossing faces do not affect these verdicts, and neither do faces that lie on each other without
+  being the same. A square folded flat with two different diagonals is watertight with genus 0 and
+  volume 0. `solidDefect` finds both, so no volume is given.
 - The author of the cases also changed the oracle. Someone else should repeat the counts.
 
 Two diagnostics of the reference were wrong and are fixed: a repeated index counted as an
