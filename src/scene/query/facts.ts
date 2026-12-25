@@ -34,10 +34,14 @@ export interface Kit {
 const at = (g: Entity): P3 => { const p = g.properties.position as Vec; return [p.x, p.y, p.z]; };
 const minus = (a: P3, b: P3): P3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const norm = (a: P3) => Math.hypot(...a);
+const dot = (a: P3, b: P3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a: P3, b: P3): P3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const tidy = (n: number, digits = 6) => Number(n.toFixed(digits)) + 0;
 const rad = (d: number) => (d * Math.PI) / 180, deg = (r: number) => (r * 180) / Math.PI;
 const rotationOf = (g: Entity) => { const r = g.properties.rotation as Vec; return rotationXYZ([r.x, r.y, r.z]); };
 const point = (p: P3) => `x ${tidy(p[0])}, y ${tidy(p[1])}, z ${tidy(p[2])}`;
+/** Lights and cameras are objects, and media are files. */
+const TARGETS: Readonly<Record<string, string>> = { light: "object", camera: "object", media: "asset" };
 /** Directions closer than this to the edge of a beam or frame are not decided. */
 const EDGE = 1e-9;
 
@@ -48,6 +52,8 @@ export function factsAbout(q: FactQuery, kit: Kit): Body {
   const complete = (o: Entity, ...kinds: string[]) => {
     if (view.graph.edges.some((e) => e.from === o.ref && kinds.includes(e.kind) && !view.edges.includes(e))) kit.stop("evidence-withheld", "the answer depends on something you may not read");
   };
+  /** The same thing seen as a light or a camera. If that record exists and is hidden, "it is none" would be untrue. */
+  const facet = (kind: string, o: Entity): Entity | undefined => view.one(kind, o.nativeKey) ?? (view.graph.entities.some((e) => e.kind === kind && e.nativeKey === o.nativeKey) ? kit.stop("evidence-withheld", "the answer depends on something you may not read") : undefined);
   const issues = (...es: Entity[]) => es.flatMap((e) => e.issues.map((i) => `${e.nativeKey}: ${i}`));
 
   switch (q.kind) {
@@ -70,11 +76,12 @@ export function factsAbout(q: FactQuery, kit: Kit): Body {
     case "surface": {
       const o = kit.referent(q.of, "of");
       complete(o, "assigned");
-      const m = view.from(o.ref, "assigned")[0];
-      if (!m) return { claims: [claim(`No material is stored for ${label(o)}.`, null, [o.nativeKey], [record(o)])], uncertainty: ["how it is drawn without a material is up to the program that draws it"] };
+      const m = view.from(o.ref, "assigned")[0], light = facet("light", o);
+      const shines = light ? [claim(`${label(o)} is a fixture; its light has the colour ${light.properties.colour}.`, { lightColour: light.properties.colour }, [o.nativeKey], [record(light)])] : [];
+      if (!m) return { claims: [...shines, claim(`No material is stored for ${label(o)}.`, null, [o.nativeKey], [record(o)])], uncertainty: ["how it is drawn without a material is up to the program that draws it"] };
       const material = entity(m.to), p = material.properties as { color?: string; roughness?: number; metalness?: number }, known = p.color !== undefined, ids = [o.nativeKey, material.nativeKey];
       return {
-        claims: [claim(known ? `${label(o)} has the material ${label(material)}: colour ${p.color}, roughness ${p.roughness}, metalness ${p.metalness}.` : `${label(o)} names the material ${material.nativeKey}, which the scene does not define.`, known ? { material: material.nativeKey, color: p.color, roughness: p.roughness, metalness: p.metalness } : "unknown", ids, [record(o), record(material)], m.derivation ? { algorithm: m.derivation.method } : {})],
+        claims: [...shines, claim(known ? `${label(o)} has the material ${label(material)}: colour ${p.color}, roughness ${p.roughness}, metalness ${p.metalness}.` : `${label(o)} names the material ${material.nativeKey}, which the scene does not define.`, known ? { material: material.nativeKey, color: p.color, roughness: p.roughness, metalness: p.metalness } : "unknown", ids, [record(o), record(material)], m.derivation ? { algorithm: m.derivation.method } : {})],
         uncertainty: [...issues(material), "these are drawing parameters somebody entered, not a measurement of a real surface"],
       };
     }
@@ -86,8 +93,9 @@ export function factsAbout(q: FactQuery, kit: Kit): Body {
         const aim = minus([p.focus.x, p.focus.y, p.focus.z], from);
         return { ...p, from, aim, throwM: norm(aim) };
       };
-      const own = lights.find((l) => l.nativeKey === o.nativeKey), notes = ["the beam angle is taken as the full angle of a cone from the centre of the fixture's box", "brightness, spill, shadows and gobos are not considered"];
-      if (own) {
+      const own = facet("light", o), notes = ["the beam angle is taken as the full angle of a cone from the centre of the fixture's box", "brightness, spill, shadows and gobos are not considered"];
+      if (q.ask === "aim") {
+        if (!own) return kit.stop("not-a-fixture", `${o.nativeKey} is not a light, so no direction of light is stored for it`);
         complete(o, "mounted-on");
         const b = beam(own), g = kit.shape(o), bar = view.from(o.ref, "mounted-on")[0], width = 2 * b.throwM * Math.tan(rad(b.beamAngle / 2));
         return {
@@ -100,17 +108,17 @@ export function factsAbout(q: FactQuery, kit: Kit): Body {
         };
       }
       const g = kit.shape(o), target = at(g), found: Claim[] = [];
-      for (const l of lights) {
+      for (const l of lights) if (l !== own) {
         const b = beam(l), to = minus(target, b.from), d = norm(to);
         if (!(b.throwM > 0) || !(d > 0)) { found.push(claim(`Whether ${label(l)} points at ${label(o)} cannot be said: it has no direction.`, "unknown", [l.nativeKey, o.nativeKey], [record(l), record(g)])); continue; }
         const off = deg(Math.acos(Math.min(1, Math.max(-1, (b.aim[0] * to[0] + b.aim[1] * to[1] + b.aim[2] * to[2]) / (b.throwM * d))))), half = b.beamAngle / 2;
         const value = Math.abs(off - half) <= 1e-6 ? "unknown" : off < half ? "yes" : "no";
         if (value !== "no") found.push(claim(`The centre of ${label(o)} is ${tidy(off, 3)}° off the axis of ${label(l)}, whose beam reaches ${half}° to each side${value === "yes" ? ", so it is inside the beam" : ": exactly at its edge"}.`, value, [l.nativeKey, o.nativeKey], [record(l), record(g)], { frame: "scene-world" }));
       }
-      return { claims: found.length ? found : [claim(`The centre of ${label(o)} is in the beam of none of the ${lights.length} fixtures you can read.`, [], [o.nativeKey], [record(g), ...lights.map(record)], { frame: "scene-world" })], uncertainty: [...notes, "what stands between a fixture and the object is not checked"] };
+      return { claims: found.length ? found : [claim(`The centre of ${label(o)} is in the beam of none of the ${lights.filter((l) => l !== own).length} fixtures you can read.`, [], [o.nativeKey], [record(g), ...lights.map(record)], { frame: "scene-world" })], uncertainty: [...notes, "what stands between a fixture and the object is not checked"] };
     }
     case "camera": {
-      const o = kit.referent(q.of, "of"), c = view.one("camera", o.nativeKey) ?? kit.stop("not-a-camera", `${o.nativeKey} is not a camera`), g = kit.shape(o);
+      const o = kit.referent(q.of, "of"), c = facet("camera", o) ?? kit.stop("not-a-camera", `${o.nativeKey} is not a camera`), g = kit.shape(o);
       const p = c.properties as { sensorWidth: number; sensorHeight: number; focalLength: number; focusDistance: number; aperture: number; aspect: string };
       const [w, h] = p.aspect.split(":").map(Number) as [number, number], ratio = w / h;
       if (!(ratio > 0)) return kit.stop("unsupported-aspect", `the aspect ${p.aspect} is not a ratio`);
@@ -125,9 +133,13 @@ export function factsAbout(q: FactQuery, kit: Kit): Body {
         /** How far past the frame edge a corner is, as a slope. Zero is on the edge. */
         const past = corners.map(([x, y, z]) => (z >= -EDGE ? Infinity : Math.max(Math.abs(x) / -z - gate[0] / (2 * p.focalLength), Math.abs(y) / -z - gate[1] / (2 * p.focalLength))));
         const outside = past.filter((x) => x > EDGE).length, onEdge = past.some((x) => Math.abs(x) <= EDGE);
-        // With every corner outside, a large box can still cross the frame, so "no" needs all corners past the same edge.
-        const beyond = corners.every(([, , z]) => z >= 0) || ([[0, 1], [0, -1], [1, 1], [1, -1]] as const).some(([axis, sign]) => corners.every((k) => sign * k[axis] > (gate[axis] / (2 * p.focalLength)) * -k[2] + EDGE));
-        const value = beyond ? "no" : outside === 0 ? (onEdge ? "unknown" : "yes") : "partial";
+        // With every corner outside, a large box can still cross the frame. The frame is a cone of four rays from the lens. The two are
+        // apart if a plane between them exists, and then one stands square to a side of either, or to an edge of each.
+        const hx = gate[0] / (2 * p.focalLength), hy = gate[1] / (2 * p.focalLength), rays: P3[] = [[hx, hy, -1], [-hx, hy, -1], [-hx, -hy, -1], [hx, -hy, -1]];
+        const sides = ([[1, 0, 0], [0, 1, 0], [0, 0, 1]] as P3[]).map((a) => transform(back, transform(turn, a)));
+        const planes = [...rays.map((a, i) => cross(a, rays[(i + 1) % 4]!)), ...sides, ...sides.flatMap((a) => rays.map((b) => cross(a, b)))].flatMap((n): P3[] => { const l = norm(n); return l < 1e-12 ? [] : [[n[0] / l, n[1] / l, n[2] / l], [-n[0] / l, -n[1] / l, -n[2] / l]]; });
+        const apart = Math.max(-Infinity, ...planes.filter((n) => rays.every((k) => dot(n, k) <= 1e-12)).map((n) => Math.min(...corners.map((k) => dot(n, k)))));
+        const value = apart > EDGE || corners.every(([, , z]) => z >= 0) ? "no" : outside === 0 ? (onEdge ? "unknown" : "yes") : apart >= -EDGE ? "unknown" : "partial";
         const words = { yes: "is wholly in frame", no: "is out of frame", partial: "is partly in frame, or its box crosses the frame edge", unknown: "touches the frame edge, which is not decided" }[value];
         claims.push(claim(`The box of ${label(s)} ${words}.`, value, [o.nativeKey, s.nativeKey], [record(c), record(g), record(box)], { frame: "scene-world", algorithm: `scene-query/v1; ${model}` }));
         if (depth > EDGE) claims.push(claim(`Its centre is ${tidy(depth)} m in front of the lens along the view; focus is set to ${p.focusDistance} m.`, { depthM: tidy(depth), focusDistanceM: p.focusDistance }, [o.nativeKey, s.nativeKey], [record(c), record(g), record(box)], { unit: "m", frame: "scene-world" }));
@@ -136,6 +148,7 @@ export function factsAbout(q: FactQuery, kit: Kit): Body {
     }
     case "asset": {
       const o = kit.referent(q.of, "of"), g = kit.shape(o), key = g.properties.asset as string | null;
+      if (key !== null && !view.mayName("asset", key)) return kit.stop("evidence-withheld", "the answer depends on something you may not read");
       return {
         claims: [claim(key === null ? `${label(o)} refers to no file; it is drawn from its own numbers.` : `${label(o)} refers to the file ${key}.`, key, [o.nativeKey], [record(g)])],
         uncertainty: [...issues(g), ...(key === null ? [] : ["the file was not opened: whether it exists, what it holds and who may use it are not established here"])],
@@ -162,13 +175,13 @@ export function factsAbout(q: FactQuery, kit: Kit): Body {
       return {
         claims: [
           claim(`${label(c)} fires ${when}.`, t.type === "time" ? { trigger: t.type, seconds: seconds(t.at ?? 0) } : { trigger: t.type, seconds: "unknown" }, [c.nativeKey, ...(zone ? [entity(zone.to).nativeKey] : [])], [record(c), record(clock)]),
-          claim(tracks.length ? `It changes ${tracks.map((x) => { const target = x.properties.target as { kind: string; id: string }; return `the ${x.properties.param} of ${target.kind} ${target.id}`; }).join(", ")}.` : "It changes nothing that is stored.", tracks.map((x) => x.nativeKey), [c.nativeKey, ...tracks.map((x) => x.nativeKey)], [record(c), ...tracks.map(record)]),
+          claim(tracks.length ? `It changes ${tracks.map((x) => { const target = x.properties.target as { kind: string; id: string }; const kind = TARGETS[target.kind] ?? target.kind, gone = !view.graph.entities.some((e) => e.kind === kind && e.nativeKey === target.id); return `the ${x.properties.param} of ${view.mayName(kind, target.id) ? `${target.kind} ${target.id}` : `a ${target.kind}`}${gone ? ", which is not in this revision" : ""}`; }).join("; ")}.` : "It changes nothing that is stored.", tracks.map((x) => x.nativeKey), [c.nativeKey, ...tracks.map((x) => x.nativeKey)], [record(c), ...tracks.map(record)]),
         ],
         uncertainty: [...issues(c), ...(t.type === "time" ? [] : ["the moment is not known before it happens"]), "this is what is stored, not what a console or a device did"],
       };
     }
     case "cue-state": {
-      const o = kit.referent(q.of, "of", ["object", "zone"]), score = (kit.snapshot as { settings?: Record<string, unknown> }).settings?.["playback-score"] as { cues: { id: string; order: number; trigger: { type: string; at?: number }; changes: { trackId: string }[] }[] } | undefined;
+      const o = kit.referent(q.of, "of", ["object", "zone"]), score = (kit.snapshot as { settings?: Record<string, unknown> }).settings?.["playback-score"] as { cues: { id: string; order: number; trigger: { type: string; at?: number; after?: number }; changes: { trackId: string }[] }[] } | undefined;
       const targets = [o, ...view.to(o.ref, "is").map((e) => entity(e.from))], tracks = [...new Set(targets.flatMap((t) => view.to(t.ref, "targets").map((e) => entity(e.from))))].sort((a, b) => compare(a.nativeKey, b.nativeKey));
       const clock = view.one("score", "playback-score");
       if (!score || !clock) return kit.stop("no-score", "this revision has no playback score you can read");
@@ -179,7 +192,8 @@ export function factsAbout(q: FactQuery, kit: Kit): Body {
       const claims = tracks.map((track) => {
         const touching = score.cues.filter((c) => c.changes.some((x) => x.trackId === track.nativeKey)), hidden = touching.some((c) => !view.one("cue", c.id));
         if (hidden) return kit.stop("evidence-withheld", "the answer depends on something you may not read");
-        const loose = touching.filter((c) => c.trigger.type !== "time"), fired = timed.filter((c) => touching.includes(c)), v = values.get(track.nativeKey)!, proof = [track, clock, ...touching.map((c) => view.one("cue", c.id)!)].map(record);
+        // A held cue cannot go before its moment, nor a zone cue before its delay.
+        const loose = touching.filter((c) => c.trigger.type !== "time" && (c.trigger.at ?? c.trigger.after ?? 0) <= tick), fired = timed.filter((c) => touching.includes(c)), v = values.get(track.nativeKey)!, proof = [track, clock, ...touching.map((c) => view.one("cue", c.id)!)].map(record);
         const by = fired.length ? `set by ${fired.map((c) => c.id).join(", ")}` : "its starting value";
         return loose.length
           ? claim(`The ${track.properties.param} of ${label(o)} at ${q.seconds} s depends on whether ${loose.map((c) => c.id).join(", ")} fired. With timed cues only it is ${tidy(v)}, ${by}.`, "unknown", [o.nativeKey, track.nativeKey, ...touching.map((c) => c.id)], proof, { algorithm: "shared/playback/engine.ts#sampleTracks" })
