@@ -1,0 +1,27 @@
+[
+  {
+    "file": "src/cloudflare/architecture/boundary/scan.ts",
+    "rule": "package",
+    "reason": "The scan parses source with the TypeScript compiler. It is a development check and no run-time module imports it."
+  },
+  {
+    "file": "src/cloudflare/architecture/catalog/generate.ts",
+    "rule": "dynamic-import",
+    "reason": "A development command. It loads one fragment by a fixed file name inside src/cloudflare."
+  },
+  {
+    "file": "src/cloudflare/architecture/catalog/load.ts",
+    "rule": "dynamic-import",
+    "reason": "Loads fragments that the scan itself covers, by a fixed file name inside src/cloudflare."
+  },
+  {
+    "file": "src/cloudflare/mcp/server/main.ts",
+    "rule": "outside-import",
+    "reason": "The start of the MCP server (#94). It puts the network guard of this repository in place, with everything denied, before it does anything else."
+  },
+  {
+    "file": "src/cloudflare/mcp/server/main.ts",
+    "rule": "environment",
+    "reason": "The start of the MCP server (#94). It hands the arguments, the environment and the standard streams to the launcher, which only looks for credentials in the environment and refuses to start if it finds one."
+  }
+]
