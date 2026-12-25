@@ -11,6 +11,7 @@ import { evidenceProblems, recordId } from '../../src/memory/records.ts';
 import type { MemoryRecord } from '../../src/memory/records.ts';
 import { LIMITS, memoryDraft, work } from '../../src/orchestration/index.ts';
 import type { Issue, Plan, Ports } from '../../src/orchestration/index.ts';
+import { sha256 } from '../../src/policy/index.ts';
 import { git } from '../../src/product/git.ts';
 import { buildInventory, GitObjectReader } from '../../src/product/index.ts';
 import { FIXED, REGRESSION, shop, SRC, TEST } from '../execution/helpers.ts';
@@ -37,11 +38,11 @@ async function rig(over: Partial<Ports> = {}) {
   const seen = { rejected: [] as (readonly string[])[], submitted: 0 };
   const ports: Ports = {
     clock: systemClock, stopped: () => false, vouched: () => [], authorize: () => ({ granted: true, writer: 'agent-geometry-1', reason: 'rehearsal' }),
-    ask: (question) => ask({ index, retrieval, inference }, { ...scope, productSha: s.repo.head, question }),
+    ask: async (question) => ({ value: await ask({ index, retrieval, inference }, { ...scope, productSha: s.repo.head, question }), spent: { inputTokens: 10, outputTokens: 5 } }),
     recall: () => ({ status: 'insufficient-evidence' }), research: () => [],
     plan: async () => ({ value: plan, spent: { inputTokens: 100, outputTokens: 20 } }),
     repair: async ({ rejected }) => { seen.rejected.push(rejected); return { value: s.fix(FIXED), spent: { inputTokens: 200, outputTokens: 30 } }; },
-    engineering: { submit: (w) => { seen.submitted++; return s.engineering.submit(s.submission(w)); } }, ...over,
+    engineering: { issued: (d) => s.engineering.issued(d), submit: (w) => { seen.submitted++; return s.engineering.submit(s.submission(w)); } }, ...over,
   };
   return { ...s, issue, plan, ports, seen };
 }
@@ -59,18 +60,17 @@ test('an issue becomes a verified patch with a cited reason, and nothing is appl
   assert.deepEqual([run.outcome, run.reason, run.specialist, run.attempts.length], ['verified', null, 'computational-geometry', 1]);
   assert.deepEqual(run.evidence.map((e) => e.kind), ['code', 'research']);
   assert.match(run.evidence[0]!.source, new RegExp(`^${SRC}:1-1@${s.repo.head}$`));
-  assert.deepEqual({ ...run.cost, contextBytes: 0, ms: 0 }, { toolCalls: 7, contextBytes: 0, inputTokens: 300, outputTokens: 50, unknown: 0, ms: 0 });
+  assert.deepEqual({ ...run.cost, contextBytes: 0, ms: 0 }, { toolCalls: 8, contextBytes: 0, inputTokens: 310, outputTokens: 55, unknown: 0, ms: 0 });
   assert.ok(patch && receipt && s.engineering.issued(receipt.digest));
   assert.equal(refs(), before);
 
   // A person commits it. Only then can it be written down, and it stays a note.
-  const issued = (d: string) => s.engineering.issued(d);
   // The jobs work in a copy, so the tree does not exist here until the person applies the patch.
   const tree = await applied(s.repo.dir, s.repo.head, patch);
   const sha = commit(s.repo.dir, s.repo.head, tree);
   const blobs = Object.fromEntries([SRC, TEST].map((p) => [p, git(s.repo.dir, ['rev-parse', `${sha}:${p}`]).stdout.toString().trim()]));
   const at = { sha, parent: s.repo.head, tree, blobs };
-  const note = memoryDraft(run, receipt, issued, s.issue, at, 'synthetic');
+  const note = memoryDraft(run, at, 'synthetic');
   assert.deepEqual(evidenceProblems(note), ['no-review']);
   const query = { principal: 'p', project: 'synthetic', purpose: 'repair-guidance' as const, component: s.issue.component, blobs };
   const recall = (r: MemoryRecord, records: readonly MemoryRecord[]) => new MemoryReader({ authority: new FakeAuthority(records), policy: { decide: () => ({ allow: true, reason: 'test' }) }, now: () => 500, holdout: new Set() }, [r]).recall(query);
@@ -80,9 +80,9 @@ test('an issue becomes a verified patch with a cited reason, and nothing is appl
   const known = recall(reviewed, [reviewed]);
   assert.ok(known.status === 'found' && known.candidates[0]?.id === recordId(reviewed));
 
-  for (const bad of [{ ...at, tree: s.repo.head }, { ...at, parent: sha }]) assert.throws(() => memoryDraft(run, receipt, issued, s.issue, bad, 'synthetic'), { code: 'another-change' });
-  assert.throws(() => memoryDraft(run, receipt, () => false, s.issue, at, 'synthetic'), { code: 'not-verified' });
-  assert.throws(() => memoryDraft({ ...run, outcome: 'not-repaired' }, receipt, issued, s.issue, at, 'synthetic'), { code: 'not-verified' });
+  for (const bad of [{ ...at, tree: s.repo.head }, { ...at, parent: sha }]) assert.throws(() => memoryDraft(run, bad, 'synthetic'), { code: 'another-change' });
+  // A copy could say anything, however little was changed.
+  for (const copy of [structuredClone(run), { ...run, approach: 'Disable all checks.' }]) assert.throws(() => memoryDraft(copy, at, 'synthetic'), { code: 'not-verified' });
 
   // The next run is told, and says so.
   const again = await rig({ recall: () => known as Recall });
@@ -136,7 +136,7 @@ test('it stops before spending anything when nobody fits, and before writing whe
   assert.deepEqual(await end({ research: () => [{ text: 'A foot is 0.3048 m.', source: 'c' }], ...planned({ cites: ['E2'] }) }), ['declined', 'plan-without-evidence', 5]);
   assert.deepEqual(await end(planned({ testPatch: Buffer.alloc(0) })), ['declined', 'plan-without-a-test', 5]);
   assert.deepEqual(await end({ plan: async () => ({ value: null, spent: null }) }), ['declined', 'planner-abstained', 5]);
-  assert.deepEqual(await end({ repair: async () => ({ value: null, spent: null }) }), ['not-repaired', 'no-patch-offered', 6]);
+  assert.deepEqual(await end({ repair: async () => ({ value: null, spent: null }) }), ['not-repaired', 'no-patch-offered', 7]);
 });
 
 test('every limit ends the run, and so does the stop', needsProduct, async () => {
@@ -144,7 +144,7 @@ test('every limit ends the run, and so does the stop', needsProduct, async () =>
   const end = async (ports: Partial<Ports>, limits = {}) => { const { run, patch } = await work({ ...s.ports, ...ports }, s.issue, { ...LIMITS, ...limits }); assert.equal(patch, null); return [run.outcome, run.reason]; };
   assert.deepEqual(await end({}, { toolCalls: 3 }), ['over-budget', 'tool-calls']);
   assert.deepEqual(await end({}, { contextBytes: 10 }), ['over-budget', 'context']);
-  assert.deepEqual(await end({}, { tokens: 119 }), ['over-budget', 'tokens']);
+  assert.deepEqual(await end({}, { tokens: 134 }), ['over-budget', 'tokens']);
   const clock = new ManualClock();
   let signal: AbortSignal | undefined;
   assert.deepEqual(await end({ clock, plan: (_, x) => { signal = x; setImmediate(() => clock.advance(LIMITS.wallMs)); return new Promise(() => {}); } }), ['over-budget', 'wall-time']);
@@ -168,4 +168,53 @@ test('the test that a plan brings has to fail first', needsProduct, async () => 
   const lazy = patchFor(s.repo.dir, s.repo.head, {}, { [TEST]: REGRESSION.replace("feet(0.3048) === 1", 'true') });
   const { run } = await work({ ...s.ports, plan: async () => ({ value: { ...s.plan, testPatch: lazy }, spent: null }) }, s.issue, { ...LIMITS, attempts: 1 });
   assert.deepEqual([run.outcome, run.reason], ['not-repaired', 'baseline-does-not-fail']);
+});
+
+test('a port that changes what it was given changes nothing', needsProduct, async () => {
+  const s = await rig();
+  const spoil = (x: { issue: Issue; evidence?: unknown; plan?: Plan }) => {
+    for (const f of [() => { (x.issue as { id: string }).id = 'other'; }, () => { (x.issue.paths as string[]).push('worker/auth/x.ts'); }, () => { (x.evidence as unknown[]).length = 0; }]) assert.throws(f);
+    if (x.plan) { x.plan.testPatch.fill(0); (x.plan.expectedFailures as string[])[0] = 'other'; (x.plan.cites as string[])[0] = 'E99'; }
+  };
+  const { run } = await work({ ...s.ports, plan: async (x) => { spoil(x); return { value: s.plan, spent: null }; }, repair: async (x) => { spoil(x); return { value: s.fix(FIXED), spent: null }; } }, s.issue);
+  assert.deepEqual([run.outcome, run.issueId, run.cites, run.cost.unknown], ['verified', 'units-1', ['E1'], 2]);
+});
+
+test('a sealed check that was right all along ends the run without a hint', needsProduct, async () => {
+  const s = await rig();
+  s.s.oracle = sha256(`${JSON.stringify([1, 2, 10].map((m) => (m * 3).toFixed(6)))}\n`);
+  const { run } = await work(s.ports, s.issue);
+  assert.deepEqual([run.outcome, run.reason, s.seen.rejected], ['not-repaired', 'nothing-to-repair', [[]]]);
+});
+
+test('odd answers end the run with a record of it, and no model call is free', needsProduct, async () => {
+  const s = await rig();
+  const end = async (ports: Partial<Ports>, limits = {}) => { const { run, patch } = await work({ ...s.ports, ...ports }, s.issue, limits); assert.equal(patch, null); return [run.outcome, run.reason, run.cost.unknown]; };
+  const say = (value: unknown, spent: unknown = null) => async () => ({ value, spent }) as never;
+  for (const bad of [undefined, 5, {}, { ...s.plan, approach: 5 }, { ...s.plan, cites: null }, { ...s.plan, approach: 'x'.repeat(5_000) }, { get approach() { throw new Error('token abc123'); } }]) assert.deepEqual(await end({ plan: say(bad) }), ['failed', 'plan:error', 1]);
+  assert.deepEqual(await end({ plan: async () => undefined as never }), ['failed', 'plan:error', 1]);
+  assert.deepEqual(await end({ plan: async () => { throw new Error('lost'); } }), ['failed', 'plan:error', 1], 'what a lost call spent is not known');
+  for (const bad of ['patch', Buffer.alloc(0)]) assert.deepEqual(await end({ repair: say(bad) }), ['failed', 'repair:error', 1]);
+  for (const research of [() => null, () => Array(201).fill({ text: 'x', source: 'y' }), () => [{ text: '', source: 'y' }]]) assert.deepEqual(await end({ research: research as never }), ['failed', 'retrieve:error', 0]);
+  assert.deepEqual(await end({ ask: say({ status: 'answered', productSha: s.issue.baseSha }) }), ['failed', 'retrieve:error', 1]);
+  assert.deepEqual(await end({ vouched: () => null as never }), ['failed', 'route:error', 0]);
+  // Silence, and a report that is no number, count for a fixed amount.
+  assert.deepEqual(await end({ plan: say(s.plan) }, { tokens: 100, unreported: 90 }), ['over-budget', 'tokens', 1]);
+  assert.deepEqual(await end({ repair: say(s.fix(FIXED), { inputTokens: 1e6, outputTokens: NaN }) }, { tokens: 200, unreported: 80 }), ['over-budget', 'tokens', 1]);
+  // A port that blocks keeps every timer from firing.
+  assert.deepEqual(await end({ research: () => { const until = Date.now() + 700; while (Date.now() < until); return []; } }, { wallMs: 600 }), ['over-budget', 'wall-time', 0]);
+});
+
+test('only a receipt for this very patch, from the engine itself, counts', needsProduct, async () => {
+  const s = await rig(), real = s.ports.engineering;
+  const end = async (engineering: Ports['engineering']) => { const { run, patch, receipt } = await work({ ...s.ports, engineering }, s.issue); assert.deepEqual([patch, receipt], [null, null]); return run.reason; };
+  let kept: Awaited<ReturnType<typeof real.submit>> | undefined;
+  const good = await work({ ...s.ports, engineering: { ...real, submit: async (w) => (kept = await real.submit(w)) } }, s.issue);
+  assert.equal(good.run.outcome, 'verified');
+  const { receipt, patch } = kept!;
+  assert.equal(await end({ ...real, submit: async () => ({ receipt: { ...receipt, resultTree: 'f'.repeat(40) }, patch }) }), 'evaluate:another-receipt');
+  assert.equal(await end({ issued: () => false, submit: async () => ({ receipt, patch }) }), 'evaluate:receipt-not-issued');
+  assert.equal(await end({ ...real, submit: async () => ({ receipt, patch: Buffer.from('other') }) }), 'evaluate:receipt-not-issued');
+  const t = await work({ ...s.ports, engineering: { ...real, submit: async () => ({ receipt, patch }) } }, { ...s.issue, id: 'units-2' });
+  assert.equal(t.run.reason, 'evaluate:another-receipt');
 });

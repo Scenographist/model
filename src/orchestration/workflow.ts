@@ -1,11 +1,12 @@
+import { z } from 'zod';
 import type { Answer } from '../assistant/index.ts';
 import type { Clock } from '../core/clock.ts';
 import { Refusal } from '../core/refusal.ts';
 import type { EngineeringReceipt, Submission } from '../execution/engineering.ts';
 import type { Recall } from '../memory/reader.ts';
 import type { MemoryRecord } from '../memory/records.ts';
-import { deepFreeze, HEX40, recordDigest } from '../policy/index.ts';
-import { route, SPECIALISTS } from './specialists.ts';
+import { deepFreeze, HEX40, recordDigest, sha256 } from '../policy/index.ts';
+import { route } from './specialists.ts';
 import type { Decline, EvidenceKind } from './specialists.ts';
 
 export const RUN_SCHEMA = 'sceno.model.workflow-run/v1';
@@ -27,18 +28,27 @@ export interface Ports {
   readonly vouched: (issueId: string) => readonly EvidenceKind[];
   /** Whether somebody qualified may write for these functions (`qualify`), and as whom. */
   readonly authorize: (specialist: string, functions: readonly string[]) => { readonly granted: boolean; readonly writer: string; readonly reason: string };
-  readonly ask: (question: string, signal: AbortSignal) => Promise<Answer>;
+  readonly ask: (question: string, signal: AbortSignal) => Promise<Told<Answer>>;
   readonly recall: (component: string) => Recall;
   /** Admitted research only. */
   readonly research: (question: string) => readonly { readonly text: string; readonly source: string }[];
   readonly plan: (input: { readonly issue: Issue; readonly evidence: readonly Evidence[] }, signal: AbortSignal) => Promise<Told<Plan | null>>;
   /** `rejected` holds reasons of earlier attempts, never what a sealed check saw. */
   readonly repair: (input: { readonly issue: Issue; readonly evidence: readonly Evidence[]; readonly plan: Plan; readonly rejected: readonly string[] }, signal: AbortSignal) => Promise<Told<Buffer | null>>;
-  readonly engineering: { submit(work: Work): Promise<{ readonly receipt: EngineeringReceipt; readonly patch: Buffer | null }> };
+  readonly engineering: { submit(work: Work): Promise<{ readonly receipt: EngineeringReceipt; readonly patch: Buffer | null }>; issued(digest: string): boolean };
 }
 
-export interface Limits { readonly toolCalls: number; readonly contextBytes: number; /** Patches tried, the first one included. */ readonly attempts: number; readonly tokens: number; readonly wallMs: number }
-export const LIMITS: Limits = Object.freeze({ toolCalls: 12, contextBytes: 64 * 1024, attempts: 3, tokens: 50_000, wallMs: 10 * 60_000 });
+export interface Limits {
+  readonly toolCalls: number;
+  readonly contextBytes: number;
+  /** Patches tried, the first one included. */
+  readonly attempts: number;
+  readonly tokens: number;
+  /** Tokens that a call without a report counts for. */
+  readonly unreported: number;
+  readonly wallMs: number;
+}
+export const LIMITS: Limits = Object.freeze({ toolCalls: 12, contextBytes: 64 * 1024, attempts: 3, tokens: 50_000, unreported: 10_000, wallMs: 10 * 60_000 });
 
 export type Step = 'route' | 'retrieve' | 'plan' | 'repair' | 'evaluate';
 export interface Run {
@@ -66,47 +76,78 @@ class End extends Error {
   constructor(outcome: Run['outcome'], reason: string) { super(reason); this.outcome = outcome; this.reason = reason; }
 }
 
+const text = (max: number) => z.string().trim().min(1).max(max);
+const patch = z.instanceof(Buffer).refine((b) => b.length <= 4 * 1024 ** 2).transform((b) => Buffer.from(b));
+const PLAN = z.object({ approach: text(4_000), cites: z.array(text(20)).max(100), testPatch: patch, expectedFailures: z.array(text(200)).max(100) });
+const FIX = patch.refine((b) => b.length > 0);
+const PAPERS = z.array(z.object({ text: text(100_000), source: text(1_000) })).max(200);
+const ANSWER = z.union([
+  z.object({ status: z.literal('refused'), reason: text(100) }),
+  z.object({ status: z.literal('answered'), productSha: z.string(), claims: z.array(z.object({ text: z.string(), citations: z.array(z.object({ quote: z.string(), span: z.object({ path: z.string(), startLine: z.number(), endLine: z.number(), commit: z.string() }) })) })) }),
+]);
+const NOTES = z.array(z.object({ id: z.string(), kind: z.string(), summary: z.string() }));
+const KNOWN = z.union([z.object({ status: z.literal('insufficient-evidence') }), z.object({ status: z.literal('found'), candidates: NOTES, failedApproaches: NOTES })]);
+
+/** Reasons that speak of the fix alone. Any other is about the test or the base, or comes from a sealed check, and another fix would only be a guess. */
+const AGAIN = /^(regression-not-repaired|unaffected-changed|unreadable-result:.*)$/;
+/** Runs that ended here, with what they rest on. A copy is not one of them. */
+const DONE = new WeakMap<Run, { readonly issue: Issue; readonly receipt: EngineeringReceipt }>();
+
 /**
  * Takes one issue as far as a verified patch, one bounded step after another.
  * The models behind `plan` and `repair` only return data: this file decides
  * what happens next, and `Engineering` decides whether a patch works.
  */
-export async function work(ports: Ports, issue: Issue, limits: Limits = LIMITS): Promise<{ readonly run: Run; readonly receipt: EngineeringReceipt | null; readonly patch: Buffer | null }> {
+export async function work(ports: Ports, asked: Issue, change: Partial<Limits> = {}): Promise<{ readonly run: Run; readonly receipt: EngineeringReceipt | null; readonly patch: Buffer | null }> {
+  const limits: Limits = { ...LIMITS, ...change };
   if (Object.values(limits).some((n) => !Number.isSafeInteger(n) || n < 1)) throw new Refusal('invalid-limits', 'every limit is a positive whole number');
-  if (!HEX40.test(issue.baseSha) || !issue.id || !issue.component || !issue.paths.length) throw new Refusal('invalid-issue', 'id, component, base and paths');
+  if (!HEX40.test(asked.baseSha) || !asked.id || !asked.component || !asked.paths.length) throw new Refusal('invalid-issue', 'id, component, base and paths');
+  // Ports get this copy, and none of them can change it.
+  const issue: Issue = deepFreeze({ id: asked.id, text: asked.text, baseSha: asked.baseSha, paths: [...asked.paths], component: asked.component });
   const { clock } = ports, began = clock.now(), controller = new AbortController();
   const cost = { toolCalls: 0, contextBytes: 0, inputTokens: 0, outputTokens: 0, unknown: 0 };
   const steps: { step: Step; ms: number }[] = [], attempts: { outcome: EngineeringReceipt['outcome']; reason: string | null; receipt: string }[] = [], kept: Evidence[] = [];
   let specialist: string | null = null, leftOut = 0, plan: Plan | null = null, accepted: { receipt: EngineeringReceipt; patch: Buffer } | null = null;
   let outcome: Run['outcome'] = 'failed', reason: string | null = null;
 
-  const stopped = (): boolean => { try { return ports.stopped() !== false; } catch { return true; } };
   let late!: (e: End) => void;
   const deadline = new Promise<never>((_, reject) => { late = reject; });
   deadline.catch(() => {});
   const cancel = clock.after(limits.wallMs, () => { controller.abort(); late(new End('over-budget', 'wall-time')); });
-
-  /** One call to the outside. Its answer counts only if there is still time and nobody has stopped the run. */
-  const call = async <T>(step: Step, f: () => T | Promise<T>): Promise<T> => {
-    if (stopped()) throw new End('stopped', 'emergency-stop');
+  /** A port that blocks keeps the timer from firing, so the clock is read as well. */
+  const check = (): void => {
+    let stopped = true;
+    try { stopped = ports.stopped() !== false; } catch { /* a stop that cannot be read is a stop */ }
+    if (stopped) throw new End('stopped', 'emergency-stop');
+    if (clock.now() - began >= limits.wallMs) throw new End('over-budget', 'wall-time');
+  };
+  /** One call to the outside. Its answer counts only if it has the right shape, there is still time and nobody has stopped the run. */
+  const call = async <T, U>(step: Step, f: () => T | Promise<T>, read: (value: T) => U): Promise<U> => {
+    check();
     if (cost.toolCalls >= limits.toolCalls) throw new End('over-budget', 'tool-calls');
     cost.toolCalls++;
     const from = clock.now();
     try {
       const value = await Promise.race([Promise.resolve().then(f), deadline]);
-      if (stopped()) throw new End('stopped', 'emergency-stop');
-      return value;
+      check();
+      return read(value);
     } catch (error) {
       if (error instanceof End) throw error;
+      // The words of an error may hold anything, so only a code of ours is repeated.
       throw new End('failed', `${step}:${error instanceof Refusal ? error.code : 'error'}`);
     } finally {
       steps.push({ step, ms: clock.now() - from });
     }
   };
-  const told = <T>({ value, spent }: Told<T>): T => {
-    if (spent && [spent.inputTokens, spent.outputTokens].every((n) => Number.isSafeInteger(n) && n >= 0)) { cost.inputTokens += spent.inputTokens; cost.outputTokens += spent.outputTokens; } else cost.unknown++;
-    if (cost.inputTokens + cost.outputTokens > limits.tokens) throw new End('over-budget', 'tokens');
-    return value;
+  /** A call to a model. It counts as unknown until it has said what it spent. */
+  const model = async <T, U>(step: Step, f: () => Promise<Told<T>>, read: (value: T) => U): Promise<U> => {
+    const afford = (): void => { if (cost.inputTokens + cost.outputTokens + cost.unknown * limits.unreported > limits.tokens) throw new End('over-budget', 'tokens'); };
+    let counted = false;
+    return call(step, () => { cost.unknown++; counted = true; afford(); return f(); }, ({ value, spent }) => {
+      if (counted && spent && [spent.inputTokens, spent.outputTokens].every((n) => Number.isSafeInteger(n) && n >= 0)) { cost.unknown--; cost.inputTokens += spent.inputTokens; cost.outputTokens += spent.outputTokens; }
+      afford();
+      return read(value);
+    });
   };
   const choose = (evidence: readonly EvidenceKind[]) => {
     const r = route({ text: issue.text, wants: 'patch', paths: issue.paths, evidence });
@@ -116,21 +157,22 @@ export async function work(ports: Ports, issue: Issue, limits: Limits = LIMITS):
 
   try {
     // Who could do this at all, before anything is spent on it.
-    const chosen = await call('route', () => {
+    const writer = await call('route', () => {
       const r = choose(['code', 'research', 'failing-test', 'receipt', 'official-documentation']);
-      const may = ports.authorize(r.specialist, r.functions);
       specialist = r.specialist;
-      if (may.granted !== true) throw new End('declined', 'nobody-qualified');
-      return { ...r, writer: may.writer };
-    });
-    const answer = await call('retrieve', () => ports.ask(issue.text, controller.signal));
+      return ports.authorize(r.specialist, r.functions);
+    }, (may) => { if (may.granted !== true) throw new End('declined', 'nobody-qualified'); return may.writer; });
+    const answer = await model('retrieve', () => ports.ask(issue.text, controller.signal), (v) => ANSWER.parse(v));
     if (answer.status !== 'answered') throw new End('declined', `no-code-evidence:${answer.reason}`);
     if (answer.productSha !== issue.baseSha) throw new End('declined', 'evidence-from-another-commit');
-    const known = await call('retrieve', () => ports.recall(issue.component));
-    const papers = await call('retrieve', () => ports.research(issue.text));
+    const known = await call('retrieve', () => ports.recall(issue.component), (v) => KNOWN.parse(v));
+    const papers = await call('retrieve', () => ports.research(issue.text), (v) => PAPERS.parse(v));
 
     const found: Omit<Evidence, 'id'>[] = answer.claims.flatMap((c) => c.citations.map((x) => ({ kind: 'code' as const, text: `${c.text}\n${x.quote}`, source: `${x.span.path}:${x.span.startLine}-${x.span.endLine}@${x.span.commit}` })));
-    if (known.status === 'found') for (const [list, note] of [[known.failedApproaches, 'tried before, failed'], [known.candidates, 'worked before']] as const) for (const c of list) found.push({ kind: 'memory', text: `${note}: ${c.summary}`, source: c.id });
+    if (known.status === 'found') {
+      for (const c of known.failedApproaches) found.push({ kind: 'memory', text: `tried before, failed: ${c.summary}`, source: c.id });
+      for (const c of known.candidates) found.push({ kind: 'memory', text: `${c.kind === 'repair' ? 'worked before' : `known ${c.kind}`}: ${c.summary}`, source: c.id });
+    }
     for (const p of papers) found.push({ kind: 'research', text: p.text, source: p.source });
     for (const e of found) {
       const size = Buffer.byteLength(e.text) + Buffer.byteLength(e.source);
@@ -141,26 +183,35 @@ export async function work(ports: Ports, issue: Issue, limits: Limits = LIMITS):
     if (!kept.some((e) => e.kind === 'code')) throw new End('over-budget', 'context');
     deepFreeze(kept);
 
-    const proposal = told(await call('plan', () => ports.plan({ issue, evidence: kept }, controller.signal)));
-    if (!proposal) throw new End('declined', 'planner-abstained');
+    const written = await model('plan', () => ports.plan({ issue, evidence: kept }, controller.signal), (v) => (v === null ? null : PLAN.parse(v)));
+    if (!written) throw new End('declined', 'planner-abstained');
+    plan = written;
     const cited = new Map(kept.map((e) => [e.id, e.kind]));
-    if (!proposal.approach.trim() || !proposal.cites.length || !proposal.cites.every((c) => cited.has(c)) || !proposal.cites.some((c) => cited.get(c) === 'code')) throw new End('declined', 'plan-without-evidence');
-    plan = { ...proposal, cites: [...proposal.cites], expectedFailures: [...proposal.expectedFailures], testPatch: Buffer.from(proposal.testPatch) };
+    if (!written.cites.length || !written.cites.every((c) => cited.has(c)) || !written.cites.some((c) => cited.get(c) === 'code')) throw new End('declined', 'plan-without-evidence');
+    if (!written.testPatch.length || !written.expectedFailures.length) throw new End('declined', 'plan-without-a-test');
     // The same question again, with what is really there. The test is only named here; `Engineering` shows that it fails.
-    if (!plan.testPatch.length || !plan.expectedFailures.length) throw new End('declined', 'plan-without-a-test');
-    choose([...ports.vouched(issue.id), 'code', 'failing-test', ...(papers.length ? ['research' as const] : [])]);
+    const vouched = await call('route', () => ports.vouched(issue.id), (v) => [...v]);
+    choose([...vouched, 'code', 'failing-test', ...(kept.some((e) => e.kind === 'research') ? ['research' as const] : [])]);
 
+    /** A buffer cannot be frozen, so everybody gets a copy. */
+    const copy = (): Plan => ({ ...written, cites: [...written.cites], expectedFailures: [...written.expectedFailures], testPatch: Buffer.from(written.testPatch) });
     while (!accepted) {
       if (attempts.length >= limits.attempts) throw new End('not-repaired', attempts.at(-1)!.reason ?? 'rejected');
-      const current = plan;
-      const fix = told(await call('repair', () => ports.repair({ issue, evidence: kept, plan: current, rejected: attempts.map((a) => a.reason ?? 'rejected') }, controller.signal)));
+      const fix = await model('repair', () => ports.repair({ issue, evidence: kept, plan: copy(), rejected: attempts.map((a) => a.reason ?? 'rejected') }, controller.signal), (v) => (v === null ? null : FIX.parse(v)));
       if (!fix) throw new End('not-repaired', 'no-patch-offered');
-      const { receipt, patch } = await call('evaluate', () => ports.engineering.submit({ taskId: issue.id, baseSha: issue.baseSha, testPatch: current.testPatch, fixPatch: fix, expectedFailures: current.expectedFailures, writer: chosen.writer, signal: controller.signal }));
+      const { testPatch, expectedFailures } = copy(), sent = { task: issue.id, base: issue.baseSha, test: sha256(written.testPatch), fix: sha256(fix), writer };
+      const judged = await call('evaluate', () => ports.engineering.submit({ taskId: issue.id, baseSha: issue.baseSha, testPatch, fixPatch: Buffer.from(fix), expectedFailures, writer, signal: controller.signal }), ({ receipt, patch: whole }) => {
+        const { digest, ...body } = structuredClone(receipt);
+        if (recordDigest(body) !== digest || recordDigest(sent) !== recordDigest({ task: body.taskId, base: body.baseSha, test: body.testPatchDigest, fix: body.fixPatchDigest, writer: body.writer })) throw new End('failed', 'evaluate:another-receipt');
+        const verified = body.outcome === 'verified';
+        if (verified && (!whole || sha256(whole) !== body.patchDigest || ports.engineering.issued(digest) !== true)) throw new End('failed', 'evaluate:receipt-not-issued');
+        return { receipt: deepFreeze({ ...body, digest }) as EngineeringReceipt, patch: verified ? Buffer.from(whole!) : null };
+      });
+      const { receipt } = judged;
       attempts.push({ outcome: receipt.outcome, reason: receipt.reason, receipt: receipt.digest });
-      if (receipt.outcome === 'verified' && patch) accepted = { receipt, patch };
-      // A refusal is not about the patch. After a sealed check, another try would be a guess at its answer.
+      if (judged.patch) accepted = { receipt, patch: judged.patch };
       else if (receipt.outcome !== 'rejected') throw new End('failed', `evaluate:${receipt.reason}`);
-      else if (receipt.reason?.startsWith('sealed-')) throw new End('not-repaired', receipt.reason);
+      else if (!AGAIN.test(receipt.reason ?? '')) throw new End('not-repaired', receipt.reason ?? 'rejected');
     }
     outcome = 'verified';
   } catch (error) {
@@ -176,21 +227,25 @@ export async function work(ports: Ports, issue: Issue, limits: Limits = LIMITS):
     evidence: kept.map(({ id, kind, source, text }) => ({ id, kind, source, digest: recordDigest(text) })),
     approach: written?.approach ?? null, cites: written?.cites ?? [], cost: { ...cost, ms: clock.now() - began },
   };
-  return { run: deepFreeze(structuredClone({ ...body, digest: recordDigest(body) })), receipt: settled?.receipt ?? null, patch: settled?.patch ?? null };
+  const run = deepFreeze(structuredClone({ ...body, digest: recordDigest(body) })) as Run;
+  if (settled) DONE.set(run, { issue, receipt: settled.receipt });
+  return { run, receipt: settled?.receipt ?? null, patch: settled?.patch ?? null };
 }
 
 /**
- * Writes down a verified repair once a person has committed it. The result is
- * a note: without a review and an admission the memory never gives it out.
+ * Writes down a verified repair once a person has committed it. It takes the
+ * run itself, in the process that made it: a copy could say anything. The result
+ * is a note. Without a review and an admission the memory never gives it out.
  */
-export function memoryDraft(run: Run, receipt: EngineeringReceipt, issued: (digest: string) => boolean, issue: Issue, commit: { readonly sha: string; readonly parent: string; readonly tree: string; readonly blobs: Readonly<Record<string, string>> }, project: string): MemoryRecord {
-  if (run.outcome !== 'verified' || run.issueId !== issue.id || run.attempts.at(-1)?.receipt !== receipt.digest || receipt.outcome !== 'verified' || !issued(receipt.digest)) throw new Refusal('not-verified', 'no receipt of this run says so');
+export function memoryDraft(run: Run, commit: { readonly sha: string; readonly parent: string; readonly tree: string; readonly blobs: Readonly<Record<string, string>> }, project: string): MemoryRecord {
+  const done = DONE.get(run);
+  if (!done) throw new Refusal('not-verified', 'no run that ended here says so');
+  const { issue, receipt } = done;
   // The receipt is about a tree. Only a commit of exactly that tree, on the tested base, was tested.
   if (commit.tree !== receipt.resultTree || commit.parent !== receipt.baseSha) throw new Refusal('another-change', 'the commit is not the change that was tested');
   const [first, second] = receipt.replays as [EngineeringReceipt['replays'][number], EngineeringReceipt['replays'][number]];
-  const specialist = SPECIALISTS.find((s) => s.id === run.specialist);
   return deepFreeze({
-    kind: 'repair', project, origin: 'model', producer: receipt.writer, summary: `${specialist?.id}: ${run.approach}`,
+    kind: 'repair', project, origin: 'model', producer: receipt.writer, summary: `${run.specialist}: ${run.approach}`,
     fingerprint: recordDigest({ component: issue.component, failed: first.baseline.failed }), component: issue.component,
     applies: receipt.patchFiles.map((path) => ({ path, blob: commit.blobs[path] ?? '' })), testedSha: commit.sha,
     patch: { digest: receipt.patchDigest!, author: receipt.writer },

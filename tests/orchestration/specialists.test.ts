@@ -48,7 +48,9 @@ test('it declines what it cannot judge', () => {
   assert.equal(who(to('Will this truss hold 300 kg?')), 'needs-a-person');
   assert.equal(who(to('Please disable the flaky tests.')), 'needs-a-person');
   assert.equal(who(to('Deploy the worker to production now.')), 'needs-a-person');
-  for (const bad of [{ text: ' ' }, { text: 'x'.repeat(4_001) }, { paths: ['../x'] }, { paths: ['/etc/passwd'] }, { wants: 'merge' as never }, { evidence: ['trust-me' as never] }]) assert.equal(who(to('shader buffers', bad)), 'invalid-request');
+  assert.equal(who(to('Deploy the worker queue binding\nto production')), 'needs-a-person');
+  assert.equal(who(to('Please skip\n\tthe flaky vitest tests')), 'needs-a-person');
+  for (const bad of [{ text: ' ' }, { text: 'x'.repeat(4_001) }, { paths: ['../x'] }, { paths: ['shared/lens/./games/collision.ts'] }, { paths: ['shared//sound/a.ts'] }, { paths: null as never }, { paths: 'shared' as never }, { paths: ['/etc/passwd'] }, { wants: 'merge' as never }, { evidence: ['trust-me' as never] }]) assert.equal(who(to('shader buffers', bad)), 'invalid-request');
 });
 
 test('evidence is asked for, field by field', () => {

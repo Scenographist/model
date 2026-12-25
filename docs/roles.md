@@ -80,11 +80,12 @@ Measured on requests that a separate agent wrote without seeing the router. The 
 
 `src/orchestration/workflow.ts` takes one issue through fixed steps: route, retrieve, plan, repair, evaluate. Models only return data. The code decides what comes next, and `Engineering` decides whether a patch works.
 
-- **Bounds:** calls, context bytes, attempts, tokens and time. A call that doesn't say what it spent is counted as unknown, not as free. The stop is read before and after every call.
+- **Bounds:** calls, context bytes, attempts, tokens and time. A model call that doesn't say what it spent is recorded as unknown and counts for a fixed number of tokens (`unreported`). The stop and the clock are read before and after every call.
 - **Evidence:** a plan has to cite code that was found at the base commit, and bring a test that fails there.
-- **Retries:** the next attempt hears the reason, never what a sealed check saw. After a wrong sealed answer there is no next attempt.
+- **Retries:** only for reasons that speak of the fix alone. A sealed check, the test or the base ends the run.
+- **Ports:** each gets copies, and its answer is checked for shape. A receipt has to come from the engine and name exactly this patch.
 - **Result:** a patch for a person. Nothing is applied, committed or remembered.
-- **Memory:** once a person has committed exactly that change, `memoryDraft` writes the note. It names a model as its author and stays unusable until it is reviewed and admitted.
+- **Memory:** once a person has committed exactly that change, `memoryDraft` writes the note, in the process that made the run. It names a model as its author and stays unusable until it is reviewed and admitted.
 
 The tests run it on a synthetic repository with scripted models. Retrieval, sandbox and memory are the real modules.
 

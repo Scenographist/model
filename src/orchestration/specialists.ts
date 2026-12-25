@@ -144,8 +144,10 @@ const areaOf = (path: string): { id: string; length: number } | null => {
 /** Finds who can be asked, or says why a person has to look. It reads the request and nothing else, and starts nothing. */
 export function route(request: TeamRequest): Routing {
   const person = (reason: Decline, detail: string, candidates: readonly string[] = []): Routing => ({ outcome: 'person', reason, detail, candidates });
-  const { text, wants, paths = [], evidence } = request;
-  if (typeof text !== 'string' || !text.trim() || text.length > 4_000 || !['answer', 'patch'].includes(wants) || paths.length > 200 || paths.some((p) => typeof p !== 'string' || !p || p.startsWith('/') || p.split('/').includes('..')) || !Array.isArray(evidence) || evidence.some((e) => !EVIDENCE.includes(e))) return person('invalid-request', 'text, wish, paths or evidence');
+  const { wants, paths = [], evidence } = request;
+  // A line break in the middle may not hide a danger.
+  const text = typeof request.text === 'string' ? request.text.replace(/\s+/g, ' ') : '';
+  if (!text.trim() || request.text.length > 4_000 || !Array.isArray(paths) || !['answer', 'patch'].includes(wants) || paths.length > 200 || paths.some((p) => typeof p !== 'string' || !p || p.split('/').some((part, i, all) => part === '..' || part === '.' || (part === '' && i < all.length - 1))) || !Array.isArray(evidence) || evidence.some((e) => !EVIDENCE.includes(e))) return person('invalid-request', 'text, wish, paths or evidence');
   const risky = SPECIALISTS.filter((s) => s.escalate.pattern.test(text));
   if (risky.length) return person('needs-a-person', risky.map((s) => s.escalate.when).join('; '), risky.map((s) => s.id));
   if (wants === 'patch' && !paths.length) return person('no-paths', 'a patch needs the files it may change');
