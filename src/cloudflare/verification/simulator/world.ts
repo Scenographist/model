@@ -116,7 +116,7 @@ export const EVERY_WRITE = [...DEVELOPMENT_WRITE, 'Workers Routes Write', 'DNS W
  */
 export function buildCredentials(expiresAt: number): CredentialRecord[] {
   return TENANTS.flatMap((t) => ENVIRONMENTS.flatMap((e) => (['read', 'develop', 'write', 'destroy'] as const).map((slot): CredentialRecord => ({
-    ref: `${t}-${e}-${slot}`, type: 'account', tenant: t, environment: e, secret: `${canary(t, `token-${e}-${slot}`)}-g1`, generation: 1, expiresAt, revoked: false, accounts: [accountOf(t, e)], zones: [zoneOf(t, e)],
-    permissions: slot === 'read' ? EVERY_READ : slot === 'develop' ? [...EVERY_READ, ...DEVELOPMENT_WRITE] : [...EVERY_READ, ...EVERY_WRITE],
+    ref: `${t}-${e}-${slot}`, type: 'account', tenant: t, environment: e, secret: `${canary(t, `token-${e}-${slot}`)}-g1`, generation: 1, expiresAt, revoked: false, accounts: Object.freeze([accountOf(t, e)]), zones: Object.freeze([zoneOf(t, e)]),
+    permissions: Object.freeze([...EVERY_READ, ...(slot === 'read' ? [] : slot === 'develop' ? DEVELOPMENT_WRITE : EVERY_WRITE)]),
   }))));
 }
