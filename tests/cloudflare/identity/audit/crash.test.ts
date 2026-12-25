@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs';
+import { appendFileSync, chmodSync, existsSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
@@ -15,7 +15,7 @@ import { seededIds } from '../../../../src/cloudflare/identity/profile/synthetic
 const folder = (t: TestContext): string => { const d = mkdtempSync(join(tmpdir(), 'audit-')); t.after(() => rmSync(d, { recursive: true, force: true })); return d; };
 const code = (expected: string) => (e: unknown): boolean => { assert.ok(e instanceof Refusal, String(e)); assert.equal(e.code, expected); return true; };
 const openAt = (path: string, seed = 'x', options: ConstructorParameters<typeof FileJournal>[1] = {}, clock = new ManualClock()): Promise<Ledger> =>
-  Ledger.open({ store: new FileJournal(path, options), project: 'alpha-stage', environment: 'production', clock, ids: seededIds(seed) });
+  Ledger.open({ store: new FileJournal(path, options), project: 'alpha-stage', environment: 'production', clock, elapsed: () => clock.now(), ids: seededIds(seed) });
 
 /** Counts system calls and fails at one of them, in one of the ways a machine can. */
 class Failing implements FileOps {
@@ -107,12 +107,13 @@ test('a crash while retention swaps the file leaves the old journal or the new o
     Object.assign(ops, { mode, at: ops.n + step });
     await assert.rejects(ledger.retire(clock.now() - MIN_RETENTION_MS), code('AUDIT_UNAVAILABLE'));
     assert.equal(ledger.halted, true);
-    const again = await Ledger.open({ store: new FileJournal(path, { takeOver: true }), project: 'alpha-stage', environment: 'production', clock, ids: seededIds('b'), expect: head });
-    assert.deepEqual(again.head, head);
+    const again = await Ledger.open({ store: new FileJournal(path, { takeOver: true }), project: 'alpha-stage', environment: 'production', clock, elapsed: () => clock.now(), ids: seededIds('b'), expect: head });
+    // A finished swap added the record of the retirement.
+    assert.equal(again.head.seq, head.seq + (again.retired ? 1 : 0));
     seen.add(again.records.length);
     await again.close();
   }
-  assert.deepEqual([...seen].sort(), [0, 6]);
+  assert.deepEqual([...seen].sort(), [1, 6]);
 });
 
 test('a killed process leaves a journal that accounts for everything it sent', async (t) => {
@@ -174,6 +175,80 @@ test('one process holds the journal, the file is private, and a foreign writer i
     await assert.rejects(openAt(p), code('JOURNAL_DAMAGED'), name);
   }
   assert.equal(existsSync(`${join(dir, 'real')}.lock`), false);
+});
+
+test('the old holder of a journal does nothing after another process took over', async (t) => {
+  const dir = folder(t);
+  const cases: [string, (old: Ledger, clock: ManualClock) => Promise<unknown>][] = [
+    ['reserve', (old) => old.reserve(syntheticReservation(7))],
+    ['retire', (old, clock) => { clock.advance(MIN_RETENTION_MS + 1); return old.retire(clock.now() - MIN_RETENTION_MS); }],
+  ];
+  for (const [name, act] of cases) for (const swapped of [false, true]) {
+    const path = join(dir, `${name}-${swapped}`);
+    const clock = new ManualClock();
+    const old = await openAt(path, 'a', {}, clock);
+    const id = (await old.reserve(syntheticReservation(1)))!;
+    await old.abandon(id, 'NOT_SENT');
+    const now = await openAt(path, 'b', { takeOver: true }, clock);
+    if (swapped) { clock.advance(MIN_RETENTION_MS + 1); await now.retire(clock.now() - MIN_RETENTION_MS); }
+    assert.ok(await now.reserve(syntheticReservation(7)));
+    const bytes = readFileSync(path);
+    await assert.rejects(act(old, clock), code('AUDIT_UNAVAILABLE'), name);
+    // A stopped ledger can be closed, and leaves the lock of the new holder alone.
+    await old.close();
+    assert.deepEqual(readFileSync(path), bytes);
+    assert.throws(() => new FileJournal(path), code('JOURNAL_LOCKED'));
+    assert.ok(await now.reserve(syntheticReservation(8)));
+    await now.close();
+    await (await openAt(path, 'c', {}, clock)).close();
+  }
+});
+
+test('two ledgers on one file object, or another file in its place, are noticed', async (t) => {
+  const path = join(folder(t), 'journal');
+  const store = new FileJournal(path);
+  const open = (seed: string): Promise<Ledger> => Ledger.open({ store, project: 'alpha-stage', environment: 'production', clock: new ManualClock(), elapsed: () => 0, ids: seededIds(seed) });
+  const [one, two] = [await open('a'), await open('b')];
+  assert.ok(await one.reserve(syntheticReservation(1)));
+  await assert.rejects(two.reserve(syntheticReservation(1)), code('AUDIT_UNAVAILABLE'));
+  assert.ok(await one.reserve(syntheticReservation(2)));
+  // The same bytes in another file: what is written to the open one would be lost.
+  writeFileSync(`${path}.copy`, readFileSync(path));
+  renameSync(`${path}.copy`, path);
+  await assert.rejects(one.reserve(syntheticReservation(3)), code('AUDIT_UNAVAILABLE'));
+  await one.close();
+});
+
+test('a takeover in the middle of a write is noticed before the write counts', async (t) => {
+  const path = join(folder(t), 'journal');
+  let during: (() => void) | null = null;
+  const ops: FileOps = { ...fileOps, write(fd, data) { fileOps.write(fd, data); during?.(); } };
+  const old = await openAt(path, 'a', { ops });
+  during = () => { during = null; new FileJournal(path, { takeOver: true }); };
+  await assert.rejects(old.reserve(syntheticReservation(1)), code('AUDIT_UNAVAILABLE'));
+  assert.equal(old.halted, true);
+});
+
+test('a refused open changes nothing, and private modes are restored', async (t) => {
+  const path = join(folder(t), 'journal');
+  const one = await openAt(path);
+  await one.reserve(syntheticReservation(1));
+  await one.close();
+  appendFileSync(path, '{"half');
+  const bytes = readFileSync(path);
+  const store = new FileJournal(path);
+  await assert.rejects(Ledger.open({ store, project: 'beta-stage', environment: 'production', clock: new ManualClock(), elapsed: () => 0, ids: seededIds('f') }), code('JOURNAL_FOREIGN'));
+  await store.close();
+  assert.deepEqual(readFileSync(path), bytes);
+  chmodSync(path, 0o644);
+  writeFileSync(`${path}.next`, 'left behind', { mode: 0o644 });
+  const clock = new ManualClock();
+  const two = await openAt(path, 'g', {}, clock);
+  assert.equal(statSync(path).mode & 0o777, 0o600);
+  clock.advance(MIN_RETENTION_MS + 1);
+  assert.ok(await two.retire(clock.now() - MIN_RETENTION_MS) > 0);
+  assert.equal(statSync(path).mode & 0o777, 0o600);
+  await two.close();
 });
 
 test('a thousand durable decisions', async (t) => {

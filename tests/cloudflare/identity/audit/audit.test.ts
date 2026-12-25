@@ -16,7 +16,7 @@ const refused = async (code: string, run: () => unknown): Promise<void> => {
   await assert.rejects(async () => run(), (e) => { assert.ok(e instanceof Refusal, String(e)); assert.equal(e.code, code); return true; });
 };
 const openLedger = (store = new MemoryJournal(), clock = new ManualClock(), change: Partial<Parameters<typeof Ledger.open>[0]> = {}): Promise<Ledger> =>
-  Ledger.open({ store, project: 'alpha-stage', environment: 'production', clock, ids: seededIds(`ledger ${store.lines.length}`), ...change });
+  Ledger.open({ store, project: 'alpha-stage', environment: 'production', clock, elapsed: () => clock.now(), ids: seededIds(`ledger ${store.lines.length}`), ...change });
 
 test('a write leaves its decision, reservation and intent before it is sent, and its result after', async () => {
   const a = await SyntheticAudit.open();
@@ -188,12 +188,12 @@ test('a write that certainly did not happen is never reported as done, whatever 
 test('the time to arrive counts from the lost answer, and not from the intent, also after a restart', async () => {
   let a = await SyntheticAudit.open();
   const w = a.write();
-  const intent = new Date(a.p.t.clock.now()).toISOString();
   // Slow to send, and the answer is lost two seconds later.
   const slow = await a.audited.run(w.s, w.action, async () => { a.p.t.clock.advance(59_000); a.p.t.clock.advance(2_000); throw new Error('connection reset'); });
   assert.deepEqual([slow.status, a.events().slice(-2)], ['unknown', ['unknown:NO_ANSWER', 'readback']]);
+  const started = a.ledger.records.find((x) => x.event === 'started')!.digest;
   // What somebody said before that cannot be about how it ended.
-  await assert.rejects(a.audited.resolve(a.resolution(slow.auditId!, { decidedAt: intent })), (e) => e instanceof Refusal && e.code === 'RESOLUTION_INVALID');
+  await assert.rejects(a.audited.resolve(a.resolution(slow.auditId!, { unknownDigest: started })), (e) => e instanceof Refusal && e.code === 'RESOLUTION_INVALID');
   a.p.t.clock.advance(MINUTE - 1);
   assert.equal(await a.audited.reconcile(w.s, slow.auditId!), null);
   a.p.t.clock.advance(1);
@@ -253,8 +253,7 @@ test('a state that is neither old nor new needs a person', async () => {
   a.p.state.set('api', sha256('someone else was here'));
   a.p.t.clock.advance(10 * MINUTE);
   assert.equal(await a.audited.reconcile(s, auditId!), null);
-  const at = (ms: number): string => new Date(a.p.t.clock.now() + ms).toISOString();
-  for (const bad of [{ project: 'beta-stage' }, { environment: 'preview' }, { auditId: 'ref_00000000000000000000000000000000' }, { outcome: 'maybe' as 'applied' }, { evidenceRef: 'see chat' }, { decidedAt: at(1) }, { decidedAt: at(-11 * MINUTE) }, { schema: 'x' as never }, { extra: 1 } as never]) {
+  for (const bad of [{ project: 'beta-stage' }, { environment: 'preview' }, { auditId: 'ref_00000000000000000000000000000000' }, { outcome: 'maybe' as 'applied' }, { evidenceRef: 'see chat' }, { schema: 'x' as never }, { extra: 1 } as never, { unknownDigest: a.ledger.head.digest }]) {
     await refused('RESOLUTION_INVALID', () => a.audited.resolve(a.resolution(auditId!, bad)));
   }
   await refused('RESOLUTION_INVALID', () => a.audited.resolve(a.resolution(auditId!, {}, 'machine')));
@@ -469,7 +468,7 @@ test('any damage to the journal is found, and nothing opens on it', async () => 
   await open(good.slice(0, -1));
   await refused('JOURNAL_TRUNCATED', () => open(good.slice(0, -1), header, head));
   const gone = new MemoryJournal();
-  await refused('JOURNAL_TRUNCATED', () => Ledger.open({ store: gone, project: 'alpha-stage', environment: 'production', clock: new ManualClock(), ids: seededIds('x'), expect: head }));
+  await refused('JOURNAL_TRUNCATED', () => Ledger.open({ store: gone, project: 'alpha-stage', environment: 'production', clock: new ManualClock(), elapsed: () => 0, ids: seededIds('x'), expect: head }));
   assert.equal(gone.header, null, 'no new journal takes the place of the lost one');
   await open(good, header, head);
   assert.equal(header.start.previous, firstLink('alpha-stage', 'production'));
@@ -492,14 +491,15 @@ test('retention drops only what is old and finished, and the rest still verifies
   // Write 2 reaches into the present, so it is kept, and with it all that follows.
   assert.equal(await ledger.retire(cutoff), 0);
   const again = await openLedger(store, clock, { expect: head });
-  assert.deepEqual([again.head, again.retired, again.records.length], [head, 3, 5]);
+  assert.deepEqual([again.head, again.retired, again.records.length], [head, 3, 6]);
   assert.equal(await again.reserve(syntheticReservation(3)), null);
   clock.advance(MIN_RETENTION_MS + 1);
-  assert.equal(await again.retire(clock.now() - MIN_RETENTION_MS), 5);
+  assert.equal(await again.retire(clock.now() - MIN_RETENTION_MS), 6);
+  // Only the record of the retirement is left, which vouches for the new start.
   const empty = await openLedger(store, clock, { expect: head });
-  assert.deepEqual([empty.records.length, empty.retired], [0, 8]);
+  assert.deepEqual([empty.records.map((x) => x.reason), empty.retired], [['RETIRED'], 9]);
   await empty.recordDecision({ decision: 'deny', facts: { actor: 'agent:x', operation: 'unregistered', policyRevision: 'policy-1' } });
-  assert.equal(empty.head.seq, 8);
+  assert.equal(empty.head.seq, 10);
 });
 
 test('an export holds one project, one window and no payload, and needs the entitlement', async () => {
@@ -570,4 +570,197 @@ test('a thousand decisions are recorded and read back inside a small budget', as
   assert.deepEqual([again.head, again.records.length], [ledger.head, 1_000]);
   console.log(`1000 records in memory: written in ${Math.round(written - from)} ms, verified in ${Math.round(read - written)} ms, ${Math.round(store.lines.join('').length / 1_000)} bytes each`);
   assert.ok(read - from < 20_000);
+});
+
+// ---- Found by the review of fb20b55 ----------------------------------------
+
+test('a readback counts as old as its start, so a write that lands during it is not called undone', async () => {
+  const a = await SyntheticAudit.open();
+  const { s, action, run } = a.write();
+  a.answer = 'lost-before';
+  const { auditId } = await run();
+  a.p.t.clock.advance(35_000);
+  // The state is sampled at 35 s, the write lands at 36 s, and the answer of the read comes at 63 s.
+  let slow = true;
+  const { engine } = a.p;
+  const stateOf = engine.stateOf.bind(engine);
+  engine.stateOf = async (...x) => { const seen = await stateOf(...x); if (slow) { a.p.t.clock.advance(1_000); a.p.state.set('api', a.p.plans.get(action.planRef)!.afterDigest); a.p.t.clock.advance(27_000); } return seen; };
+  assert.equal(await a.audited.reconcile(s, auditId!), null);
+  slow = false;
+  assert.equal(await a.audited.reconcile(s, auditId!), 'applied');
+});
+
+test('waiting times do not follow a clock that is set, and records never go back in time', async () => {
+  // Behind when the loss is written, and corrected a second later.
+  const clock = { at: FIXTURE_EPOCH, now(): number { return this.at; }, after: () => () => undefined };
+  let elapsed = 0;
+  const target = { kind: 'worker', alias: 'worker-1' } as const;
+  const store = new MemoryJournal();
+  const ledger = await openLedger(store, clock as unknown as ManualClock, { elapsed: () => elapsed });
+  const lose = async (n: number, change = {}): Promise<string> => { const id = (await ledger.reserve(syntheticReservation(n, change)))!; await ledger.start(id); await ledger.finalize(id, { status: 'unknown' }); return id; };
+  const one = await lose(1);
+  clock.at += 20 * MINUTE;
+  elapsed += 1_000;
+  assert.equal(ledger.sinceLoss(one), 1_000);
+  await ledger.reconcile(one, { outcome: 'not-applied', observedDigest: null, actor: 'agent:x' });
+  await refused('TARGET_QUIET', () => ledger.reserve(syntheticReservation(2, { target })));
+  elapsed += 15 * MINUTE - 1_001;
+  await refused('TARGET_QUIET', () => ledger.reserve(syntheticReservation(2, { target })));
+  elapsed += 1;
+  assert.ok(await ledger.reserve(syntheticReservation(2, { target })));
+  // A clock that is set back leaves the order of the records alone.
+  clock.at -= 60 * MINUTE;
+  await lose(3);
+  const times = ledger.records.map((r) => Date.parse(r.timestamps.recordedAt));
+  assert.deepEqual(times, times.toSorted((x, y) => x - y));
+
+  // A loss in the future of the clock counts from the restart.
+  elapsed = 500;
+  const again = await openLedger(store, clock as unknown as ManualClock, { elapsed: () => elapsed });
+  const left = again.unresolved()[0]!;
+  assert.equal(again.sinceLoss(left.auditId), 0);
+  elapsed += MINUTE;
+  assert.equal(again.sinceLoss(left.auditId), MINUTE);
+});
+
+test('a jump of the clock during the loss leaves a person a way out', async () => {
+  let a = await SyntheticAudit.open();
+  let jump = 0;
+  const real = a.p.t.clock.now.bind(a.p.t.clock);
+  a.p.t.clock.now = () => real() + jump;
+  const w = a.write();
+  const lost = await a.audited.run(w.s, w.action, async () => { jump = 400 * 86_400_000; throw new Error('timeout'); });
+  assert.equal(lost.status, 'unknown');
+  jump = 0;
+  a.p.t.clock.advance(60 * MINUTE);
+  // The identity part trusts a clock that went back only after a restart.
+  a = await SyntheticAudit.open({ after: a });
+  await a.audited.resolve(a.resolution(lost.auditId!));
+  assert.equal(a.ledger.unresolved().length, 0);
+});
+
+test('a person who was revoked settles nothing, and a refused resolution leaves a record', async () => {
+  const a = await SyntheticAudit.open();
+  a.answer = 'lost-before';
+  const { auditId } = await a.write().run();
+  const document = a.resolution(auditId!);
+  const last = (): unknown[] => { const r = a.ledger.records.at(-1)!; return [r.event, r.decision, r.reason, r.actor, r.operation, r.predecessor]; };
+  await refused('SIGNATURE_UNTRUSTED', () => a.audited.resolve({ ...document, keyId: 'machine-key' }));
+  assert.deepEqual(last(), ['decided', 'deny', 'SIGNATURE_UNTRUSTED', 'broker:ledger', 'audit.ledger/resolve', null]);
+  await refused('RESOLUTION_INVALID', () => a.audited.resolve(a.resolution(auditId!, { evidenceRef: 'see chat' })));
+  assert.deepEqual(last(), ['decided', 'deny', 'RESOLUTION_INVALID', 'person:owner', 'audit.ledger/resolve', auditId]);
+  a.p.t.authority.revokeSubject('person:owner');
+  await refused('RESOLUTION_INVALID', () => a.audited.resolve(document));
+  assert.equal(a.ledger.unresolved().length, 1);
+});
+
+test('two ledgers on one store cannot both go on', async () => {
+  const store = new MemoryJournal();
+  const [one, two] = [await openLedger(store), await openLedger(store)];
+  assert.ok(await one.reserve(syntheticReservation(1)));
+  await refused('AUDIT_UNAVAILABLE', () => two.reserve(syntheticReservation(1)));
+  assert.equal(two.halted, true);
+  assert.ok(await one.reserve(syntheticReservation(2)));
+  assert.equal((await openLedger(store)).records.length, 4);
+});
+
+test('a front that is missing without a retirement is found, also with the right head', async () => {
+  const store = new MemoryJournal();
+  const clock = new ManualClock();
+  const ledger = await openLedger(store, clock);
+  for (const n of [1, 2]) { const id = (await ledger.reserve(syntheticReservation(n)))!; await ledger.abandon(id, 'NOT_SENT'); }
+  const cut = (n: number): MemoryJournal => {
+    const s = new MemoryJournal();
+    const start = store.header!.start.seq + n;
+    s.header = { ...store.header!, start: { seq: start, previous: (JSON.parse(store.lines[n - 1]!) as AuditRecord).digest }, retired: start };
+    s.lines = store.lines.slice(n);
+    return s;
+  };
+  await refused('JOURNAL_DAMAGED', () => openLedger(cut(2), clock, { expect: ledger.head }));
+  clock.advance(MIN_RETENTION_MS + 1);
+  await ledger.recordDecision({ decision: 'deny', facts: { actor: 'agent:x', operation: 'unregistered', policyRevision: 'policy-1' } });
+  assert.equal(await ledger.retire(clock.now() - MIN_RETENTION_MS), 4);
+  await openLedger(store, clock, { expect: ledger.head });
+  await refused('JOURNAL_DAMAGED', () => openLedger(cut(1), clock, { expect: ledger.head }));
+});
+
+test('of two retirements that are both still kept, the later one vouches for the start', async () => {
+  const store = new MemoryJournal();
+  const clock = new ManualClock();
+  const ledger = await openLedger(store, clock);
+  const note = (): Promise<string> => ledger.recordDecision({ decision: 'deny', facts: { actor: 'agent:x', operation: 'unregistered', policyRevision: 'policy-1' } });
+  await note();
+  clock.advance(1_000);
+  await note();
+  clock.advance(MIN_RETENTION_MS - 999);
+  assert.equal(await ledger.retire(clock.now() - MIN_RETENTION_MS), 1);
+  clock.advance(1_000);
+  assert.equal(await ledger.retire(clock.now() - MIN_RETENTION_MS), 1);
+  const again = await openLedger(store, clock, { expect: ledger.head });
+  assert.deepEqual([again.records.map((r) => r.reason), again.retired], [['RETIRED', 'RETIRED'], 2]);
+});
+
+test('a plan that expects no visible change is never settled by a readback', async () => {
+  const a = await SyntheticAudit.open();
+  const { s, action } = a.write();
+  const plan = a.p.plans.get(action.planRef)!;
+  a.p.plans.set(plan.ref, { ...plan, afterDigest: plan.beforeDigest });
+  a.p.approve(s, action);
+  a.answer = 'lost-before';
+  const r = await a.audited.run(s, action, a.effect);
+  assert.deepEqual([r.status, a.p.effects], ['unknown', 0]);
+  a.p.t.clock.advance(MINUTE);
+  assert.equal(await a.audited.reconcile(s, r.auditId!), null);
+});
+
+test('a write that was reserved before another one lost its answer does not start after it', async () => {
+  const a = await SyntheticAudit.open();
+  const s = a.p.session();
+  const [first, second] = [a.write('api', { session: s }), a.write('www', { session: s })];
+  // The second one holds its reservation while the first one runs and loses its answer.
+  let release!: () => void;
+  const gate = new Promise<void>((r) => { release = r; });
+  const { ledger } = a;
+  const start = ledger.start.bind(ledger);
+  ledger.start = async (id) => { if (ledger.entry(id)!.facts.targetAlias === 'www') await gate; return start(id); };
+  const later = second.run();
+  while (!a.ledger.records.some((r) => r.event === 'reserved')) await new Promise((r) => setImmediate(r));
+  a.answer = 'lost-before';
+  assert.equal((await first.run()).status, 'unknown');
+  a.answer = 'ok';
+  release();
+  const r = await later;
+  assert.deepEqual([r.status, r.code, a.p.effects], ['denied', 'RECONCILE_FIRST', 0]);
+  assert.deepEqual([a.ledger.entry(r.auditId!)!.status, a.ledger.unresolved().length], ['failed', 1]);
+});
+
+test('a copy that finds the change of the first one already there points to it', async () => {
+  const a = await SyntheticAudit.open();
+  const s = a.p.session();
+  const [first, second] = [a.write('api', { requestId: 'r', session: s }), a.write('api', { requestId: 'r', session: s })];
+  const { engine } = a.p;
+  const dispatch = engine.dispatch.bind(engine);
+  // The second one was let in, and waits at its state read until the first one is done.
+  let one: Awaited<ReturnType<typeof first.run>> | null = null;
+  engine.dispatch = async (...x) => { engine.dispatch = dispatch; one = await first.run(); return dispatch(...x); };
+  const two = await second.run();
+  assert.deepEqual([two.status, two.duplicateOf, a.p.effects], ['ok', one!.auditId, 1]);
+});
+
+test('after a refusal of the provider the same request may be planned from a new state, on the same target', async () => {
+  const a = await SyntheticAudit.open();
+  const session = a.p.session();
+  a.answer = 'refused';
+  await a.write('api', { requestId: 'r', session }).run();
+  a.answer = 'ok';
+  a.p.state.set('api', sha256('changed by somebody else'));
+  a.p.state.set('www', sha256('changed by somebody else'));
+  assert.equal((await a.write('www', { requestId: 'r', session }).run()).code, 'IDEMPOTENCY_CONFLICT');
+  assert.equal((await a.write('api', { requestId: 'r', session }).run()).status, 'ok');
+});
+
+test('a cost with leading zeros, which a plan may have, is recorded without them', async () => {
+  const ledger = await openLedger();
+  const id = (await ledger.reserve(syntheticReservation(1, { cost: { currency: 'USD', amount: '01.50' } })))!;
+  assert.deepEqual(ledger.entry(id)!.facts.costBasis, { currency: 'USD', amount: '1.50' });
 });
