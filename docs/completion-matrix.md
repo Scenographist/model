@@ -10,7 +10,7 @@ State of 25 December 2026, `main` at `ff63b10`. 68 implementation issues and 11 
 
 Two agents compared each criterion with the code and tests on `main` and ran the tests that belong to it. Of 170 criteria 132 are met, 6 only in simulation, 8 in part, 23 not on `main` yet and 1 waits for a person. There is no column for the review, because the answer is the same for all: none on record.
 
-- **Session** is the one that owns the issue in this wave. Sessions 01, 02, 03 and 05 confirmed their lists. The list of 04 is what remains.
+- **Session** is the one that owns the issue in this wave. All sessions confirmed their lists.
 - **On main** is the latest merge that brought it.
 - **Open** lists pull requests that continue it. They do not count as met.
 - The tests of an issue are in the folder named like its code.
@@ -23,7 +23,7 @@ An entry changes when its issue, code or a review changes. Whoever closes an iss
 | --- | --- | --- | --- | --- | --- |
 | #2 Workspace and offline test runner | 01 | 2 of 2 | `fbe1ae8` | [163](https://github.com/Scenographist/model/pull/163) | Only the review |
 | #3 Product lock and source map | 01 | 2 of 2 | `b36797f` | [159](https://github.com/Scenographist/model/pull/159), [163](https://github.com/Scenographist/model/pull/163) | CI has no product checkout, so the 2,681-blob test is skipped there. |
-| #4 Research reconciliation | 04 | 1 of 3 (2 simulated only) | `3f3c47e` | - | The real Drive exports have never been read, and somebody else has to compare the counts and review rights. |
+| #4 Research reconciliation | 04 | 1 of 3 (2 simulated only) | `3f3c47e` | [182](https://github.com/Scenographist/model/pull/182) | The real Drive exports have never been read, and somebody else has to compare the counts and review rights. |
 | #5 Quarantine and zero-egress policy | 01 | 2 of 2 | `93e84a0` | [163](https://github.com/Scenographist/model/pull/163) | Research intake does not use the quarantine yet. |
 | #6 Signed admissions | 01 | 3 of 3 | `93e84a0` | [158](https://github.com/Scenographist/model/pull/158), [163](https://github.com/Scenographist/model/pull/163) | CI skips most of these tests because it has no product checkout. |
 | #7 Blind evaluation contracts | 06 | 0 of 3 (3 not on main) | none | [151](https://github.com/Scenographist/model/pull/151), [164](https://github.com/Scenographist/model/pull/164) | PR 151 must be merged; PR 43 is still open. |
@@ -32,9 +32,9 @@ An entry changes when its issue, code or a review changes. Whoever closes an iss
 | #10 Permission-aware retrieval | 04 | 2 of 3 (1 in part) | `3f3c47e` | [166](https://github.com/Scenographist/model/pull/166), [170](https://github.com/Scenographist/model/pull/170) | Metrics rest on 21 invented queries over 15 chunks, and latency is reported overall only. |
 | #13 Local inference benchmarks | 06 | 2 of 3 (1 simulated only) | `3b3f5ca` | [166](https://github.com/Scenographist/model/pull/166) | A real plan needs an approved model, a machine and thresholds set by the owner. |
 | #14 Read-only repository assistant | 04 | 3 of 3 | `b36797f` | [170](https://github.com/Scenographist/model/pull/170) | Answers come from a script and not from a model. |
-| #15 Verified repair memory | 04 | 3 of 3 | `3f3c47e` | - | All repairs are synthetic. |
-| #16 Routing and fenced worktrees | 04 | 4 of 4 | `93e84a0` | - | The owner has not set the intervention limit, so L3 stays blocked. |
-| #17 Isolated code changes | 04 | 2 of 2 | `93e84a0` | - | CI skips the sandbox tests, which need Bubblewrap and a product checkout. |
+| #15 Verified repair memory | 04 | 3 of 3 | `3f3c47e` | [180](https://github.com/Scenographist/model/pull/180) | All repairs are synthetic. |
+| #16 Routing and fenced worktrees | 04 | 4 of 4 | `93e84a0` | [181](https://github.com/Scenographist/model/pull/181) | The owner has not set the intervention limit, so L3 stays blocked. |
+| #17 Isolated code changes | 04 | 2 of 2 | `93e84a0` | [181](https://github.com/Scenographist/model/pull/181) | CI skips the sandbox tests, which need Bubblewrap and a product checkout. |
 | #18 Advisory CI evidence | 04 | 3 of 3 | `93e84a0` | - | CI skips these tests because it has no product checkout. |
 | #19 Patch review and draft PR packet | 04 | 2 of 2 | `93e84a0` | - | Only the review |
 | #20 Experience graph | 05 | 2 of 2 | `b36797f` | [160](https://github.com/Scenographist/model/pull/160) | Only synthetic scenes were used. |
@@ -50,13 +50,13 @@ An entry changes when its issue, code or a review changes. Whoever closes an iss
 | #31 Simulation claims | 05 | 3 of 3 | `f4e4cbe` | - | Only the review |
 | #32 Asset rights | 04 | 3 of 3 | `3f3c47e` | - | No real asset or license was reviewed. |
 | #33 Second revision, four handoffs | 05 | 3 of 3 | `fc35010` | [165](https://github.com/Scenographist/model/pull/165) | No professional and no receiving application took part. |
-| #34 Drawing and image evidence | 04 | 2 of 2 | `3f3c47e` | - | All readers are mocks. |
+| #34 Drawing and image evidence | 04 | 2 of 2 | `3f3c47e` | [177](https://github.com/Scenographist/model/pull/177) | All readers are mocks. |
 | #35 Layout alternatives | 05 | 3 of 3 | `f4e4cbe` | - | Only the review |
 | #36 Fifty-task pilot readiness | 06 | 0 of 4 (4 not on main) | none | [151](https://github.com/Scenographist/model/pull/151) | PR 151 must be merged; PR 51 was merged into the branch of PR 43 and never reached main. |
 | #37 Matched blind trials | 06 | 0 of 3 (3 not on main) | none | [151](https://github.com/Scenographist/model/pull/151), [169](https://github.com/Scenographist/model/pull/169) | PR 151 must be merged; PR 52 was merged into the branch of PR 43 and never reached main. |
 | #38 Local evaluation dashboard | 06 | 0 of 3 (3 not on main) | none | [151](https://github.com/Scenographist/model/pull/151) | PR 151 must be merged; PR 55 was merged into the branch of PR 43 and never reached main. |
-| #39 Research gap queue | 04 | 3 of 3 | `3f3c47e` | - | All gaps are synthetic. |
-| #40 Adaptation decision | 04 | 3 of 3 | `3f3c47e` | - | Only the review |
+| #39 Research gap queue | 04 | 3 of 3 | `3f3c47e` | [183](https://github.com/Scenographist/model/pull/183) | All gaps are synthetic. |
+| #40 Adaptation decision | 04 | 3 of 3 | `3f3c47e` | [183](https://github.com/Scenographist/model/pull/183) | Only the review |
 | #42 First local run rehearsal | 06 | 3 of 3 | `8eec3f2` | - | A real run also needs seven owner decisions and product changes. |
 | #61 Reject repeated indexed triangles before trusting mesh volume or genus | 05 | 0 of 2 (2 in part) | `f4e4cbe` | [152](https://github.com/Scenographist/model/pull/152) | The product oracle still calls the doubled triangle watertight with genus 0, at the pin 0c376906 and in the local copy of c6376331; the product fix named in #152 is not merged. |
 | #72 Freeze the broker boundary and integration decision | 01 | 2 of 2 | `82f8bf3` | [162](https://github.com/Scenographist/model/pull/162), [163](https://github.com/Scenographist/model/pull/163) | The owner has not decided where the broker runs, and no person has reviewed the boundary. |
