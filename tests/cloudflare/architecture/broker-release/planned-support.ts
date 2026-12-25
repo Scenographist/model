@@ -17,7 +17,7 @@ export const deployment = (version: string): Value => ({ worker: 'api', versions
 
 export const REQUEST = '00000000-0000-4000-8000-000000000001';
 
-export interface HostOptions { readonly tenant?: Tenant; readonly records?: JournalStore; readonly planLines?: JournalStore; readonly after?: Host; readonly simulated?: false; readonly guarded?: true }
+export interface HostOptions { readonly tenant?: Tenant; readonly records?: JournalStore; readonly planLines?: JournalStore; readonly after?: Host; readonly simulated?: false; readonly guarded?: true | null }
 
 export class Host {
   readonly world: World;
@@ -52,7 +52,7 @@ export class Host {
       let p!: SyntheticPolicy;
       const note = (lease: LeaseFor, what: string): LeaseFor => async (group, ref) => { const c = await lease(group, ref); h.leases.push(`${what} ${c.slot}`); return c; };
       const changes: PlannedChanges = new PlannedChanges({
-        clock: world.clock, catalogue: catalogueOf(catalog), policy: world.policy, prices: world.prices, desired: world.desired, ownership: world.ownership, evidence: world.evidence, needsGuard: () => o.guarded === true, ...(o.simulated === false ? {} : { simulated: true as const }),
+        clock: world.clock, catalogue: catalogueOf(catalog), policy: world.policy, prices: world.prices, desired: world.desired, ownership: world.ownership, evidence: world.evidence, needsGuard: () => (o.guarded === null ? undefined as never : o.guarded === true), ...(o.simulated === false ? {} : { simulated: true as const }),
         authority: new Proxy({} as SyntheticPolicy['t']['authority'], { get: (_t, k) => { const a = p.t.authority as never as Record<string | symbol, unknown>, v = a[k]; return typeof v === 'function' ? v.bind(a) : v; } }), plans,
         reader: { read: async (resource: ResourceHandle, _kind: Kind, targetRef: string, lease: LeaseFor) => { await note(lease, `read ${resource.alias}`)('Workers Scripts Read', resource.ref); return world.cloud.read(targetRef); } },
         sender: { dispatch: async (q, resource, lease) => { await note(lease, `write ${resource.alias}`)('Workers Scripts Write', resource.ref); h.sends++; return world.cloud.dispatch(q); } },

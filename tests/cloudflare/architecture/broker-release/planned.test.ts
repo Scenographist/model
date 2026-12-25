@@ -332,6 +332,9 @@ test('a plan that needs the last check of its own flow does not run without it',
   const none = await apply();
   assert.deepEqual([none.status, none.code, h.sends], ['denied', 'GUARD_MISSING', 0]);
   assert.deepEqual(h.events(), ['decided:GUARD_MISSING']);
+  // No answer means that it needs one.
+  const silent = await Host.open({ guarded: null }), r0 = await silent.ready();
+  assert.equal((await r0.apply()).code, 'GUARD_MISSING');
   let asked = 0;
   const done = await h.changes.apply(s, { planRef: plan.ref, requestId: other(3), guard: async () => { asked++; return null; } });
   assert.deepEqual([done.status, asked, h.sends], ['ok', 1, 1]);
@@ -345,7 +348,7 @@ test('a plan that needs the last check of its own flow does not run without it',
   }
 });
 
-test('after everything has been checked again and before the write, the end of a session, a rejection or a stop still counts', async () => {
+test('after everything has been checked again and before the write, the end of a session, a revoked approver or a stop still counts', async () => {
   const events: Record<string, (h: Host, s: TrustedSession) => void> = {
     'the session is revoked': (h, s) => { h.p.t.authority.revokeSession(s); },
     'the approver is revoked': (h) => { h.p.t.authority.revokeSubject('person:owner'); },
@@ -390,4 +393,35 @@ test('a stored plan that no longer follows the rules can still be settled, and n
   h.world.clock.advance(20 * 60_000); h.p.t.observeAll(); await h.p.t.healthy();
   assert.equal(await h.changes.settle(h.p.session(), plan.ref), 'not-applied');
   assert.equal(h.sends, 1);
+});
+
+test('a yes that comes after the deadline still keeps the write from being called "not applied"', async () => {
+  const h = await Host.open(), { s, plan } = await h.ready();
+  let yes!: () => void;
+  const sent = new Promise<void>((there) => { h.world.cloud.dispatch = () => new Promise((answer) => { yes = () => answer({ kind: 'accepted', receiptRef: 'ref_receipt-0000000001' }); there(); }); });
+  const work = h.changes.apply(s, { planRef: plan.ref, requestId: REQUEST, deadlineMs: 500 });
+  await sent;
+  h.world.clock.advance(501);
+  assert.deepEqual([(await work).status, h.ledger.byPlan(plan.ref)!.lossReason], ['unknown', 'NO_ANSWER']);
+  yes();
+  for (let i = 0; i < 50 && !h.ledger.byPlan(plan.ref)!.accepted; i++) await new Promise((r) => setImmediate(r));
+  assert.deepEqual([h.ledger.byPlan(plan.ref)!.status, h.ledger.byPlan(plan.ref)!.lossReason], ['unknown', 'ACCEPTED_UNSEEN']);
+  h.world.clock.advance(40 * 60_000); h.p.t.observeAll(); await h.p.t.healthy();
+  assert.equal(await h.changes.settle(h.p.session(), plan.ref), null);
+  // The same from the journal.
+  const n = await Host.open({ after: h });
+  assert.equal(n.ledger.byPlan(plan.ref)!.lossReason, 'ACCEPTED_UNSEEN');
+  assert.equal(await n.changes.settle(n.p.session(), plan.ref), null);
+});
+
+test('a yes that comes while the target is read for the last time wins over "not applied"', async () => {
+  const h = await Host.open(), { plan, apply } = await h.ready();
+  h.world.cloud.faults.push({ fault: 'lost-request' });
+  await apply();
+  h.world.clock.advance(40 * 60_000); h.p.t.observeAll(); await h.p.t.healthy();
+  const { auditId } = h.ledger.byPlan(plan.ref)!, { reconcile } = h.ledger;
+  // At the latest possible moment: the outcome has been worked out already.
+  h.ledger.reconcile = async (id, seen) => { await h.ledger.accept(auditId); return reconcile.call(h.ledger, id, seen); };
+  assert.equal(await h.changes.settle(h.p.session(), plan.ref), null);
+  assert.deepEqual([h.ledger.entry(auditId)!.status, h.ledger.entry(auditId)!.accepted], ['unknown', true]);
 });

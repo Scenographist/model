@@ -51,6 +51,9 @@ While a write is unknown, the ledger takes no other write for its target. After 
 
 The provider's yes is recorded as `accepted` before the target is read. So a process that ends
 during that read leaves `ACCEPTED_UNSEEN` and not a write that may count as "not applied".
+A yes that comes after the deadline is recorded too, and the write stays `unknown` until the
+target shows it or a person settles it. Only a yes that comes after the full waiting time, when
+the write was already settled, is too late.
 Between the yes and its line, a few milliseconds remain. A process that ends there looks like
 one that lost the answer: "not applied" needs the full waiting time, and the target stays
 quiet meanwhile.
@@ -71,6 +74,7 @@ Give `PLANNER_REASONS` to the ledger, or it drops the planner's words from the r
 
 - `FileJournal` is for one process on one machine. A deployed broker needs its own store, and the owner has to choose the host first (#72).
 - The approvals of #83 live in memory. After a restart a plan needs a new one. A plan that was reserved stays used.
+- A rejection counts until the policy engine starts the write, which is before the planner's last reads. After that the engine refuses it and says so. Revoking the approver still works.
 - An emergency stop that arrives while the credential for the write is already being handed out comes too late for that one write. Every earlier one stops it.
 - There is no real `StateReader` or `ChangeSender`. The tests use the planner's simulated provider.
 - The provider never shows a Worker secret. A write that it accepted is `ok`, with `ACCEPTED_NOT_VERIFIABLE` in the receipt: nobody has seen the value. Without an answer a person settles it.

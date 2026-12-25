@@ -253,11 +253,12 @@ export class PlannedChanges {
       },
       provider: {
         dispatch: async (q) => {
-          // Reading took time. A stop, a revocation or a rejection since then still counts.
+          // Reading took time. A stop or a revocation since then still counts. A rejection is refused by the engine from the start of the effect on, and whoever rejects is told so.
           try { authority.assertSession(session); } catch { return { kind: 'not-sent', code: 'SESSION_NOT_LIVE' }; }
           if (engine.approval(approvalRef) === null || !engine.discover(session).includes(decision.operation)) return { kind: 'not-sent', code: 'APPROVAL_REQUIRED' };
           sent = true;
           const answer = await sender.dispatch(q, target, lease);
+          // Also if nobody waits for it any more.
           if (answer.kind === 'accepted') await ledger.accept(own.auditId);
           return answer;
         },
