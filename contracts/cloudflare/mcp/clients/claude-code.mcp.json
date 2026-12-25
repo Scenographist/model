@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "cloudflare_fixture": {
+      "type": "stdio",
+      "command": "node",
+      "args": [
+        "src/cloudflare/mcp/server/main.ts",
+        "--profile",
+        "fixture-stage"
+      ],
+      "env": {}
+    }
+  }
+}
