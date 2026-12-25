@@ -7,7 +7,7 @@ import { syntheticReservation } from '../../../../src/cloudflare/identity/audit/
 import { seededIds } from '../../../../src/cloudflare/identity/profile/synthetic.ts';
 
 const [, , journal, provider] = process.argv as [string, string, string, string];
-const ledger = await Ledger.open({ store: new FileJournal(journal), project: 'alpha-stage', environment: 'production', clock: new ManualClock(), elapsed: () => performance.now(), ids: seededIds('child') });
+const ledger = await Ledger.open({ store: new FileJournal(journal), project: 'alpha-stage', environment: 'production', clock: new ManualClock(), ids: seededIds('child') });
 process.stdout.write('ready\n');
 for (let n = 0; ; n++) {
   const id = (await ledger.reserve(syntheticReservation(n)))!;
