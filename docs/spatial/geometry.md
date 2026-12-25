@@ -93,6 +93,41 @@ The evidence command exits 2 when the product was not run.
 agree with the exact reference. One difference is by design: the product treats
 a point within 1 nm of an edge as on it.
 
+## Mesh topology, counted by hand (#61)
+
+`topology-cases.ts` has 30 meshes with every count derived by hand: closed, open,
+duplicated, degenerate, non-manifold and wrongly oriented. Neither the exact
+reference nor the product supplied an expected value.
+
+A triangle and its reversed copy use each edge once each way. Closure,
+manifoldness and orientation all pass, but nothing is enclosed. So `watertight`
+and `genus` also need zero repeated and zero degenerate faces.
+
+[`evidence/mesh-topology.json`](evidence/mesh-topology.json):
+
+| Product commit | Oracle | Wrong verdicts |
+|---|---|---|
+| `0c376906`, the pin | 1.1.0 | 7, in 5 cases |
+| `c7d86439`, [product change](https://github.com/Scenographist/scenographist/pull/1053), not merged | 2.0.0 | 0, and all counts agree |
+
+At the pin the test expects exactly those seven. It expects none once the oracle is
+2.0.0, so moving the pin needs no change here. Moving it is a separate review.
+
+```bash
+SCENO_PRODUCT_PATH=../scenographist node bin/run.mjs src/spatial/geometry/topology-evidence.ts 0c3769060f444938eb1e9a7a3e7d8a85b444665f c7d86439a1b21732c92a018b67a2e11ca6acb841
+```
+
+Limits:
+
+- Faces are compared by index. Two faces in one place on separate indices are not
+  repeated; `coincidentVertices` in the reference hints at them.
+- Crossing faces do not affect these verdicts. `solidDefect` looks for them.
+- The author of the cases also changed the oracle. Someone else should repeat the counts.
+
+Two diagnostics of the reference were wrong and are fixed: a repeated index counted as an
+edge, and the ends of an edge with three faces were not reported as non-manifold
+vertices. No verdict depended on them.
+
 ## Candidate libraries
 
 Registry and repository metadata read on 24 December 2026. **None of these was
