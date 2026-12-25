@@ -4,11 +4,14 @@ import { loadFragments } from '../../../../src/cloudflare/architecture/catalog/i
 import { accountRef, JournalPlanStore, PlannedChanges, PLANNER_REASONS, projectRef, resourceRef, subjectRef } from '../../../../src/cloudflare/architecture/broker-release/host/index.ts';
 import { EXECUTOR_REASONS, type Executor, HostedChanges, LeasedTransport } from '../../../../src/cloudflare/changes/hosted/index.ts';
 import { type ApiAnswer, type ApiRequest, catalogueOf, type ChangePlan, type Environment, type SendContext, type Transport } from '../../../../src/cloudflare/changes/planner/index.ts';
+import type { ReconciliationDesk } from '../../../../src/cloudflare/changes/reconcile/index.ts';
+import { RESOLUTION_SCHEMA, type Resolution } from '../../../../src/cloudflare/identity/audit/index.ts';
+import { signDocument, type SignedDocument } from '../../../../src/cloudflare/identity/profile/index.ts';
 import type { World } from '../../../../src/cloudflare/changes/planner/testing.ts';
-import { AuditedPolicy, type JournalStore, Ledger, MemoryJournal } from '../../../../src/cloudflare/identity/audit/index.ts';
+import { AuditedPolicy, type AuditedPolicyOptions, type JournalStore, Ledger, MemoryJournal } from '../../../../src/cloudflare/identity/audit/index.ts';
 import { reviewedCatalog, SyntheticPolicy } from '../../../../src/cloudflare/identity/policy/synthetic.ts';
-import type { HandleKind, ProjectProfile, Slot, TrustedSession } from '../../../../src/cloudflare/identity/profile/index.ts';
-import { CANARY, seededIds, SYNTHETIC_SUPPORT, syntheticDocuments } from '../../../../src/cloudflare/identity/profile/synthetic.ts';
+import { type HandleKind, type ProjectProfile, type Slot, type TrustedSession, TrustStore } from '../../../../src/cloudflare/identity/profile/index.ts';
+import { CANARY, seededIds, syntheticKey, SYNTHETIC_SUPPORT, syntheticDocuments } from '../../../../src/cloudflare/identity/profile/synthetic.ts';
 
 export const catalog = reviewedCatalog(await loadFragments());
 export const catalogue = catalogueOf(catalog);
@@ -86,7 +89,11 @@ export class HostedWorld {
       changes = new PlannedChanges({
         clock: world.clock, catalogue, policy: world.policy, prices: world.prices, desired: world.desired, ownership: setup.ownership ?? world.ownership, evidence: setup.evidence ?? world.evidence, simulated: true, authority: p.t.authority, plans, reader: hosted.reader, sender: hosted.sender,
       });
-      const audited = new AuditedPolicy({ engine: p.engine, ledger, authority: p.t.authority, clock: world.clock, plan: changes.ports.plan, settleMs: changes.ports.settleMs });
+      h.audit = {
+        engine: p.engine, ledger, authority: p.t.authority, clock: world.clock, plan: changes.ports.plan, settleMs: changes.ports.settleMs,
+        operators: new TrustStore([{ keyId: 'operator-key', role: 'operator', issuer: 'person:owner', publicKey: syntheticKey('audit operator').publicKey }]),
+      };
+      const audited = new AuditedPolicy(h.audit);
       changes.connect({ engine: p.engine, ledger, audited });
       h.changes = changes;
       return { hosted, changes };
@@ -95,6 +102,12 @@ export class HostedWorld {
     return host;
   }
   changes!: PlannedChanges;
+  audit!: AuditedPolicyOptions;
+  get desk(): ReconciliationDesk { return this.hosted.desk({ audit: this.audit }); }
+  /** What a person signs about a change whose outcome nobody knows. */
+  statement(auditId: string, change: Partial<Resolution>): SignedDocument {
+    return signDocument('operator', 'operator-key', syntheticKey('audit operator').privateKey, { schema: RESOLUTION_SCHEMA, auditId, unknownDigest: this.ledger.entry(auditId)!.unknownDigest, project: this.ledger.project, environment: this.ledger.environment, outcome: 'not-applied', evidenceRef: '', decidedAt: new Date(this.setup.world.clock.now()).toISOString(), ...change } as never);
+  }
 
   /** The same project after its process ended: the journals and the provider stay, and everything else is new. */
   restart(change: Partial<Setup> = {}): Promise<HostedWorld> { return HostedWorld.open({ ...this.setup, ...change }); }

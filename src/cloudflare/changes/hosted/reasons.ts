@@ -2,8 +2,8 @@
 // word that it does not know, and then nobody can see why a change was stopped.
 // A test reads the last checks and fails when a word of theirs is missing here.
 export const EXECUTOR_REASONS: ReadonlySet<string> = new Set([
-  // The host itself.
-  'GUARD', 'GUARD_MISSING', 'GUARD_UNREADABLE', 'NO_EXECUTOR', 'TOO_LATE',
+  // The host itself, and a word of the planner that the list of its host does not have.
+  'GUARD', 'GUARD_MISSING', 'GUARD_UNREADABLE', 'NO_EXECUTOR', 'PLAN_FOREIGN', 'TOO_LATE',
   // Releases (#96).
   'BUILD_RUN_TAKEN', 'DURABLE_OBJECT_MIGRATION', 'MIGRATIONS_PENDING', 'MIGRATIONS_UNKNOWN', 'NEWEST_CHANGED', 'OTHER_RELEASE', 'VERSION_GONE', 'VERSION_MISMATCH',
   // Stateful resources (#97).

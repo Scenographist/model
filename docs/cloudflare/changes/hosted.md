@@ -46,8 +46,10 @@ ports have one runs there. Its other rules do not change.
 | no verified permission, or a token that nobody checked lately | `NOT_SENT`, `STATE_UNAVAILABLE` | none |
 | the answer is lost | `unknown`, and `RECONCILE_FIRST` for all others | one write, never two |
 
-An unknown outcome closes only when the target shows what happened. See
-[reconciliation.md](reconciliation.md) for those that stay open.
+An unknown outcome closes only when the target shows what happened.
+`HostedChanges.desk(...)` gives the operator's desk for those that stay open, see
+[reconciliation.md](reconciliation.md). It waits as long as the kind of resource
+needs, for a DNS record more than a day.
 
 ## Decisions
 

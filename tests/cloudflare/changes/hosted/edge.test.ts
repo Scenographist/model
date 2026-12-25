@@ -79,3 +79,21 @@ test('a DNS write without an answer stays open past the usual wait, and offers n
   await assert.rejects(compensation(made.plan, after), { code: 'OUTCOME_OPEN' });
   assert.equal(w.lab.writes, 1);
 });
+
+test('the desk waits a day for a DNS change, and a person cannot say earlier that it did not happen', async () => {
+  const { w, h, over, plan, confirm } = await open(), s = h.session(), made = await plan(h, s, { content: '192.0.2.11' });
+  confirm(made);
+  w.lab.faults.push({ fault: 'timeout-before' });
+  const r = await applyEdge(made.plan, await h.approve(s, made.plan), { requestId: REQUEST }, over(h, s)), id = r.entryRef!;
+  const c = h.desk.board().cases[0]!;
+  assert.ok(Date.parse(c.mayLandUntil!) - Date.parse(c.unknownSince) >= 86_400_000);
+  await h.wait(30 * 60_000);
+  const early = await h.desk.look(h.session(), id);
+  assert.ok('next' in early);
+  assert.deepEqual([early.lastLook!.seen, early.next, early.outcomes], ['before', 'wait', []]);
+  await assert.rejects(h.desk.resolve(h.statement(id, { evidenceRef: early.lastLook!.evidenceRef })), { code: 'EVIDENCE_EARLY' });
+  await h.wait(25 * 3_600_000);
+  const end = await h.desk.look(h.session(), id);
+  assert.ok('outcome' in end);
+  assert.deepEqual([end.outcome, end.settledBy, h.desk.board().cases, w.lab.writes], ['not-applied', 'look', [], 1]);
+});

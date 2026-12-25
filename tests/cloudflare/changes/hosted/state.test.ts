@@ -163,3 +163,24 @@ test('text from the provider or a caller stays data: it neither approves nor wid
   assert.equal((await applyState(p, grant, { requestId: requestId(2) }, ctx)).status, 'denied');
   assert.equal(w.lab.writes, 0);
 });
+
+test('at the desk a person settles a change that somebody else overwrote, and then the project goes on', async () => {
+  const { w, h, refs, over, plan, queue, consumer } = await open(), s = h.session(), ctx = over(h, s);
+  const p = await plan(h, s, 'configure', refs.jobs, queue(30)), grant = await h.approve(s, p);
+  w.lab.faults.push({ fault: 'timeout-before' });
+  const lost = await applyState(p, grant, { requestId: REQUEST }, ctx), id = lost.entryRef!;
+  assert.equal(lost.status, 'unknown');
+  Object.assign(w.lab.items('queue').find((q) => q['queue_name'] === 'generation')!, { settings: { delivery_delay: 77, message_retention_period: 345_600 } });
+  // Another process, and only the journals.
+  const next = await h.restart(), t = next.session();
+  await next.wait(16 * MINUTE);
+  const seen = await next.desk.look(t, id);
+  assert.ok('next' in seen);
+  assert.deepEqual([seen.lastLook!.seen, seen.next, seen.outcomes], ['other', 'person', ['applied', 'not-applied']], 'the target can be read, and shows something else');
+  const receipt = await next.desk.resolve(next.statement(id, { evidenceRef: seen.lastLook!.evidenceRef }));
+  assert.deepEqual([receipt.outcome, receipt.settledBy, receipt.by, w.lab.writes], ['not-applied', 'person', 'person:owner', 1]);
+  assert.equal((await over(next, t).host!.look(id, p)).code, 'NOT_APPLIED', 'the executor learns it from the ledger');
+  const u = next.session(), q = await plan(next, u, 'configure', refs.consumer, consumer({ maxRetries: 5 }));
+  assert.equal((await applyState(q, await next.approve(u, q), { requestId: requestId(2) }, over(next, u))).code, 'APPLIED');
+  assert.equal(w.lab.writes, 2);
+});

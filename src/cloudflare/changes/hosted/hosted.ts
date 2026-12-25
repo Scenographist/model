@@ -13,6 +13,7 @@ import type { ProfileAuthority, TrustedSession } from '../../identity/profile/in
 import {
   type ApprovalSource, type ChangePlan, type EffectHost, type EffectRequest, type EffectResult, type Entry, type Guard, type Kind, OPEN_STATES, parseTime, type Provider, type Observer, planProblems, within,
 } from '../planner/index.ts';
+import { type DeskOptions, ReconciliationDesk } from '../reconcile/index.ts';
 import type { LeasedTransport, Lend } from './leased.ts';
 import { guardMark, LedgerView } from './view.ts';
 
@@ -26,7 +27,6 @@ export interface Executor {
 }
 export interface HostedOptions { readonly clock: Clock; readonly authority: ProfileAuthority; readonly plans: JournalPlanStore; readonly executors: readonly Executor[] }
 export interface HostParts { readonly changes: PlannedChanges; readonly engine: PolicyEngine; readonly ledger: Journal }
-
 
 interface Work { readonly session: TrustedSession; readonly plan: ChangePlan; readonly guard: Guard | null; stopped: string | null }
 const WORD = /^[A-Z][A-Z_]{0,39}$/;
@@ -112,7 +112,17 @@ export class HostedChanges {
     return this.#of(target.kind).transport.under({ read: this.#lendFor(session, [target, ...around]), write: null }, work);
   }
 
+  /** The operator's desk for these changes. `audit` is what the host gave its `AuditedPolicy`. */
+  desk({ audit, jobs }: Omit<DeskOptions, 'read'>): ReconciliationDesk { return new ReconciliationDesk({ audit, read: (session, auditId) => this.#readAgain(session, auditId), ...(jobs ? { jobs } : {}) }); }
+
   // ---- Inside -------------------------------------------------------------
+
+  /** Only the plan says what the state of its target is, and which executor can read it. */
+  async #readAgain(session: TrustedSession, auditId: string): Promise<void> {
+    const { changes, ledger } = this.#connected(), digest = ledger.entry(auditId)?.facts.planRefDigest ?? null, plan = digest === null ? null : this.#o.plans.byRefDigest(digest);
+    if (!plan) throw new Refusal('PLAN_MISSING', 'the plan of this change is not in the store');
+    await this.#work.run({ session, plan, guard: null, stopped: null }, () => changes.settle(session, plan.ref));
+  }
 
   #connected(): HostParts { if (!this.#parts) throw new Error('connect the host first'); return this.#parts; }
   #of(kind: Kind): Executor { const e = this.#executors.get(kind); if (!e) throw new Refusal('NO_EXECUTOR', 'nothing here changes or reads this kind of resource'); return e; }
