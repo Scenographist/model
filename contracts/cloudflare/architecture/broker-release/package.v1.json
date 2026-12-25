@@ -1,0 +1,20 @@
+{
+  "schema": "sceno.model.cloudflare.package-proposal/v1",
+  "status": "proposal",
+  "host": null,
+  "name": "To be chosen with the host",
+  "node": ">=22.18.0 <23",
+  "compatibility": { "contract": "1.0", "profileSchemas": [1], "state": { "reads": [1], "writes": 1 } },
+  "pins": [
+    {
+      "name": "cloudflare",
+      "version": "5.2.0",
+      "integrity": "sha512-dVzqDpPFYR9ApEC9e+JJshFJZXcw4HzM8W+3DHzO5oy9+8rLC53G7x6fEf9A7/gSuSCxuvndzui5qJKftfIM9A==",
+      "license": "Apache-2.0",
+      "source": "https://registry.npmjs.org/cloudflare/-/cloudflare-5.2.0.tgz"
+    }
+  ],
+  "provenance": "Built from one commit by a reviewed workflow. Its digest is published in the pull request that approves it, not only next to the package.",
+  "installScripts": "never run",
+  "publishes": "nothing yet"
+}

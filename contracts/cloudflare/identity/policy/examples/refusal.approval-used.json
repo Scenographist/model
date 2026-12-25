@@ -1,0 +1,31 @@
+{
+  "code": "APPROVAL_USED",
+  "errorClass": "DENIED",
+  "decision": {
+    "operation": "test.write/dns",
+    "risk": "H",
+    "riskParts": [
+      {
+        "from": "operation",
+        "risk": "H"
+      },
+      {
+        "from": "floor",
+        "risk": "H"
+      },
+      {
+        "from": "target",
+        "risk": "H"
+      },
+      {
+        "from": "plan",
+        "risk": "D"
+      }
+    ],
+    "policyRevision": "policy-1",
+    "at": "2026-01-01T00:00:00.000Z",
+    "outcome": "deny",
+    "code": "APPROVAL_USED",
+    "reason": "this approval was already used"
+  }
+}

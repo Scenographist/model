@@ -1,0 +1,169 @@
+{
+  "schema": "sceno.cloudflare.project-profile/v1",
+  "version": 1,
+  "project": "alpha-stage",
+  "environment": "development",
+  "policyRevision": "policy-1",
+  "issuedAt": "2025-12-31T23:00:00.000Z",
+  "expiresAt": "2026-01-31T00:00:00.000Z",
+  "accountAliases": [
+    {
+      "alias": "main",
+      "ref": "acct-ref:alpha-development-main"
+    }
+  ],
+  "zoneAllowlist": [
+    {
+      "alias": "site",
+      "ref": "zone-ref:alpha-development-site",
+      "accountAlias": "main"
+    }
+  ],
+  "resources": [
+    {
+      "alias": "web",
+      "kind": "pages-project",
+      "ref": "res-ref:alpha-development-web",
+      "parentAlias": "main"
+    },
+    {
+      "alias": "api",
+      "kind": "worker",
+      "ref": "res-ref:alpha-development-api",
+      "parentAlias": "main"
+    },
+    {
+      "alias": "scenes",
+      "kind": "d1",
+      "ref": "res-ref:alpha-development-scenes",
+      "parentAlias": "main"
+    },
+    {
+      "alias": "assets",
+      "kind": "r2",
+      "ref": "res-ref:alpha-development-assets",
+      "parentAlias": "main"
+    },
+    {
+      "alias": "generation",
+      "kind": "queue",
+      "ref": "res-ref:alpha-development-generation",
+      "parentAlias": "main"
+    },
+    {
+      "alias": "scene-graph",
+      "kind": "durable-object",
+      "ref": "res-ref:alpha-development-scene-graph",
+      "parentAlias": "main"
+    },
+    {
+      "alias": "api-route",
+      "kind": "route",
+      "ref": "res-ref:alpha-development-api-route",
+      "parentAlias": "site"
+    },
+    {
+      "alias": "www",
+      "kind": "dns-record",
+      "ref": "res-ref:alpha-development-www",
+      "parentAlias": "site"
+    }
+  ],
+  "bindingEdges": [
+    {
+      "from": "web",
+      "to": "api",
+      "relation": "binds"
+    },
+    {
+      "from": "api",
+      "to": "scenes",
+      "relation": "binds"
+    },
+    {
+      "from": "api",
+      "to": "assets",
+      "relation": "binds"
+    },
+    {
+      "from": "api",
+      "to": "generation",
+      "relation": "produces"
+    },
+    {
+      "from": "api",
+      "to": "generation",
+      "relation": "consumes"
+    },
+    {
+      "from": "api",
+      "to": "scene-graph",
+      "relation": "binds"
+    },
+    {
+      "from": "api-route",
+      "to": "api",
+      "relation": "routesTo"
+    }
+  ],
+  "credentialRefs": {
+    "read": {
+      "ref": "cred-ref:alpha-development-read",
+      "tokenType": "account",
+      "accountAlias": "main"
+    },
+    "sensitive-read": {
+      "ref": "cred-ref:alpha-development-sensitive-read",
+      "tokenType": "account",
+      "accountAlias": "main"
+    },
+    "development": {
+      "ref": "cred-ref:alpha-development-development",
+      "tokenType": "account",
+      "accountAlias": "main"
+    },
+    "production": {
+      "ref": "cred-ref:alpha-development-production",
+      "tokenType": "account",
+      "accountAlias": "main"
+    },
+    "destructive": {
+      "ref": "cred-ref:alpha-development-destructive",
+      "tokenType": "account",
+      "accountAlias": "main"
+    }
+  },
+  "allowedOps": [
+    {
+      "operation": "identity.inspect",
+      "variant": "profile",
+      "maxRisk": "R"
+    },
+    {
+      "operation": "identity.inspect",
+      "variant": "tokenHealth",
+      "maxRisk": "S"
+    },
+    {
+      "operation": "identity.inspect",
+      "variant": "permissions",
+      "maxRisk": "S"
+    },
+    {
+      "operation": "inventory.list",
+      "variant": "all",
+      "maxRisk": "R"
+    },
+    {
+      "operation": "worker.inspect",
+      "variant": "settings",
+      "maxRisk": "R"
+    }
+  ],
+  "budgets": {
+    "callsPerMinute": 60,
+    "concurrentCalls": 4,
+    "pagesPerJob": 10,
+    "spendMicroUsd": 0
+  }
+}

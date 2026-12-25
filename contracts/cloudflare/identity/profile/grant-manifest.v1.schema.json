@@ -1,0 +1,138 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://scenographist.invalid/model/cloudflare/grant-manifest-v1",
+  "title": "GrantManifest",
+  "description": "What an operator attests that each credential slot can do. Signed by the operator key. A healthy token is not evidence for any entry here.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "project",
+    "environment",
+    "profileVersion",
+    "policyRevision",
+    "attestedBy",
+    "issuedAt",
+    "expiresAt",
+    "grants"
+  ],
+  "properties": {
+    "schema": {
+      "const": "sceno.cloudflare.grant-manifest/v1"
+    },
+    "project": {
+      "$ref": "#/$defs/alias"
+    },
+    "environment": {
+      "$ref": "#/$defs/environment"
+    },
+    "profileVersion": {
+      "$ref": "#/$defs/version"
+    },
+    "policyRevision": {
+      "$ref": "#/$defs/revision"
+    },
+    "attestedBy": {
+      "type": "string",
+      "pattern": "^person:[a-z0-9]+(-[a-z0-9]+)*$",
+      "maxLength": 80
+    },
+    "issuedAt": {
+      "$ref": "#/$defs/time"
+    },
+    "expiresAt": {
+      "$ref": "#/$defs/time"
+    },
+    "grants": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "slot",
+          "permissionGroup",
+          "scopeAlias",
+          "status",
+          "evidenceRef",
+          "expiresAt"
+        ],
+        "properties": {
+          "slot": {
+            "$ref": "#/$defs/slot"
+          },
+          "permissionGroup": {
+            "$ref": "#/$defs/permissionGroup"
+          },
+          "scopeAlias": {
+            "$ref": "#/$defs/alias"
+          },
+          "status": {
+            "enum": [
+              "verified",
+              "unknown"
+            ]
+          },
+          "evidenceRef": {
+            "$ref": "#/$defs/evidenceRef"
+          },
+          "expiresAt": {
+            "$ref": "#/$defs/time"
+          }
+        }
+      },
+      "minItems": 0,
+      "maxItems": 256,
+      "uniqueItems": true
+    }
+  },
+  "$defs": {
+    "alias": {
+      "type": "string",
+      "description": "A local name. Never a provider id, and never a wildcard.",
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+      "maxLength": 64
+    },
+    "environment": {
+      "enum": [
+        "development",
+        "preview",
+        "production"
+      ]
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1000000
+    },
+    "revision": {
+      "type": "string",
+      "pattern": "^policy-[a-z0-9]+(-[a-z0-9]+)*$",
+      "maxLength": 64
+    },
+    "time": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+      "maxLength": 24
+    },
+    "slot": {
+      "enum": [
+        "read",
+        "sensitive-read",
+        "development",
+        "production",
+        "destructive"
+      ]
+    },
+    "permissionGroup": {
+      "type": "string",
+      "description": "A provider permission group by its exact name.",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9 :&-]*$",
+      "maxLength": 80
+    },
+    "evidenceRef": {
+      "type": "string",
+      "pattern": "^evidence:[a-z0-9]+(-[a-z0-9]+)*$",
+      "maxLength": 80
+    }
+  }
+}

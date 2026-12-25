@@ -1,0 +1,27 @@
+{
+  "operation": "test.write/dns",
+  "risk": "H",
+  "riskParts": [
+    {
+      "from": "operation",
+      "risk": "H"
+    },
+    {
+      "from": "floor",
+      "risk": "H"
+    },
+    {
+      "from": "target",
+      "risk": "H"
+    },
+    {
+      "from": "plan",
+      "risk": "D"
+    }
+  ],
+  "policyRevision": "policy-1",
+  "at": "2026-01-01T00:00:00.000Z",
+  "outcome": "deny",
+  "code": "STATE_CHANGED",
+  "reason": "the target is not in the state the plan was made for"
+}
