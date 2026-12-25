@@ -144,10 +144,22 @@ export interface Ledger {
   get(entryRef: string): Promise<Entry | null>;
   /** The one entry of a plan, or null when the plan was never reserved. It tells a restarted process what happened. */
   find(planRef: string): Promise<Entry | null>;
+  /**
+   * The newest closed entry on this target that was started and closed as
+   * `APPLIED_WITHOUT_ACK` or `NOT_APPLIED`: nobody knows whether its write is still on its way.
+   */
+  unanswered(targetRef: string): Promise<Entry | null>;
 }
 
 /** Reads one resource from the provider. This is the only read an executor makes. */
-export interface Observer { read(targetRef: string, kind: Kind): Promise<Snapshot> }
+export interface Observer {
+  read(targetRef: string, kind: Kind): Promise<Snapshot>;
+  /**
+   * Whether what is there now carries the mark of this very write. Only for kinds where the
+   * provider keeps one. One request lands once, so such a write is no longer on its way.
+   */
+  landed?(targetRef: string, kind: Kind, idempotencyDigest: string): Promise<boolean>;
+}
 
 export interface DispatchRequest {
   readonly operationId: string;

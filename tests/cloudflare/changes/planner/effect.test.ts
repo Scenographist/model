@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { execute, iso, observe, planChange, type ChangePlan, type EffectResult, type Grant, type Value } from '../../../../src/cloudflare/changes/planner/index.ts';
+import { execute, iso, observe, planChange, QUIET_MS, type ChangePlan, type EffectResult, type Grant, type Value } from '../../../../src/cloudflare/changes/planner/index.ts';
 import { World, type Boundary, type Fault } from '../../../../src/cloudflare/changes/planner/testing.ts';
 
 const QUEUE = 'ref_queue-main010000';
@@ -142,7 +142,7 @@ test('uncertain outcomes are observed, never sent again', async (t) => {
     // fault, first status, first code, final status, final code
     ['lost-answer', 'ok', 'APPLIED_WITHOUT_ACK', 'ok', 'APPLIED_WITHOUT_ACK'],
     ['lost-request', 'unknown', 'NO_ACK', 'failed', 'NOT_APPLIED'],
-    ['late', 'unknown', 'NO_ACK', 'ok', 'APPLIED'],
+    ['late', 'unknown', 'NO_ACK', 'ok', 'APPLIED_WITHOUT_ACK'],
     ['delayed', 'pending', 'PROPAGATING', 'ok', 'APPLIED'],
     ['reject', 'failed', 'PROVIDER_REJECTED', 'failed', 'PROVIDER_REJECTED'],
     ['not-sent', 'failed', 'NOT_SENT', 'failed', 'NOT_SENT'],
@@ -158,11 +158,11 @@ test('uncertain outcomes are observed, never sent again', async (t) => {
       const early = await observe(r.entryRef ?? '', plan, w);
       assert.deepEqual([early.status, kinds(early)], [status, ['read']], 'too early to conclude');
     }
-    w.clock.advance(200_000);
+    const repeat = await execute(w.request(plan, w.approve(plan)), w);
+    assert.equal(repeat.code, 'DUPLICATE');
+    w.clock.advance(QUIET_MS);
     const end = await observe(r.entryRef ?? '', plan, w);
     assert.deepEqual([end.status, end.code], [endStatus, endCode]);
-    const repeat = await execute(w.request(plan, w.approve(plan, { expiresAt: iso(w.clock.now() + 1000) })), w);
-    assert.equal(repeat.code, 'DUPLICATE');
     assert.equal(w.cloud.writes.length, fault === 'not-sent' ? 0 : 1);
     assert.equal(w.clock.pending, 0);
   });
@@ -192,7 +192,7 @@ test('a ledger failure at any point never leads to a second or an unrecorded wri
     if (entry && ['reserved', 'pending'].includes(entry.state)) {
       const seen = await observe(entry.ref, plan, w);
       assert.equal(seen.status, writes ? 'ok' : 'failed');
-      assert.equal(seen.code, writes ? 'APPLIED' : 'NOT_STARTED');
+      assert.equal(seen.code, writes ? 'APPLIED_WITHOUT_ACK' : 'NOT_STARTED');
     }
     const again = await execute(w.request(plan, grant), w);
     assert.equal(w.cloud.writes.length, at === 'recordDecision' || (at === 'reserve' && when === 'before') ? 1 : writes, `then: ${again.code}`);
@@ -206,7 +206,7 @@ test('a ledger failure at any point never leads to a second or an unrecorded wri
       w.ledger.failAt = { at, when: 'before', times: 1 };
       assert.deepEqual([(await observe(r.entryRef ?? '', plan, w)).code], ['AUDIT_UNAVAILABLE']);
     }
-    assert.equal((await observe(r.entryRef ?? '', plan, w)).code, 'APPLIED');
+    assert.equal((await observe(r.entryRef ?? '', plan, w)).code, 'APPLIED_WITHOUT_ACK');
   });
 });
 
@@ -227,4 +227,65 @@ test('observing needs the matching plan and records no payload', async () => {
   assert.equal((await observe(r.entryRef ?? '', { ...plan, risk: 'L' }, w)).code, 'PLAN_INVALID');
   const stored = JSON.stringify([w.ledger.decisions, [...w.ledger.entries.values()]]);
   assert.doesNotMatch(stored, /deliveryDelaySeconds|app-dev-jobs/);
+});
+
+test('a write without an answer keeps its target closed until it can no longer land', async (t) => {
+  const change = async (w: World, delay: number): Promise<EffectResult> => { const p = await planChange(await w.ask('configure', QUEUE, want(delay)), w); return execute(w.request(p, w.approve(p)), w); };
+  await t.test('also when somebody made the same change by hand', async () => {
+    const { w, plan, grant } = await ready();
+    w.cloud.faults.push({ fault: 'late', delayMs: 300_000 });
+    const a = await execute(w.request(plan, grant), w);
+    w.cloud.put({ ref: QUEUE, kind: 'queue', alias: 'app-dev-jobs', value: want(5) });
+    assert.deepEqual([(await observe(a.entryRef ?? '', plan, w)).code], ['APPLIED_WITHOUT_ACK']);
+    const b = await change(w, 9);
+    assert.deepEqual([b.status, b.code, b.attempts], ['denied', 'TARGET_QUIET', []]);
+    assert.equal(w.ledger.decisions.at(-1)?.code, 'TARGET_QUIET');
+    w.clock.advance(300_000);
+    await w.cloud.read(QUEUE);
+    assert.equal((await change(w, 9)).code, 'TARGET_QUIET');
+    w.clock.advance(QUIET_MS - 300_000);
+    assert.equal((await change(w, 9)).code, 'APPLIED');
+    assert.deepEqual(w.cloud.snapshot(QUEUE).value?.['deliveryDelaySeconds'], 9);
+  });
+  await t.test('unless the provider shows our own mark on it', async () => {
+    for (const [answer, code] of [[true, 'APPLIED'], [false, 'TARGET_QUIET'], [new Error('synthetic'), 'TARGET_QUIET']] as const) for (const fault of ['lost-answer', 'late'] as const) {
+      const { w, plan, grant } = await ready();
+      w.cloud.faults.push({ fault });
+      const asked: string[] = [];
+      const ports = { ...w, clock: w.clock, ledger: w.ledger, observer: { read: (ref: string) => w.cloud.read(ref), landed: async (...q: unknown[]) => { asked.push(q.join(' ')); if (answer instanceof Error) throw answer; return answer; } } };
+      const r = await execute(w.request(plan, grant), Object.assign(Object.create(w) as World, ports));
+      w.clock.advance(60_000);
+      const end = fault === 'late' ? await observe(r.entryRef ?? '', plan, ports) : r;
+      assert.equal(end.code, answer === true ? 'APPLIED' : 'APPLIED_WITHOUT_ACK');
+      assert.deepEqual(asked, [`${QUEUE} queue ${w.ledger.entries.get(r.entryRef ?? '')?.idempotencyDigest}`]);
+      assert.equal((await change(w, 9)).code, code);
+    }
+  });
+  await t.test('and nothing says "not applied" before that', async () => {
+    const { w, plan, grant } = await ready();
+    w.cloud.faults.push({ fault: 'late', delayMs: 800_000 });
+    const a = await execute(w.request(plan, grant), w);
+    w.clock.advance(200_000);
+    assert.equal((await observe(a.entryRef ?? '', plan, w)).code, 'NO_ACK');
+    assert.equal((await change(w, 9)).code, 'TARGET_BUSY');
+    w.clock.advance(600_000);
+    assert.equal((await observe(a.entryRef ?? '', plan, w)).code, 'APPLIED_WITHOUT_ACK');
+    assert.equal(w.cloud.writes.length, 1);
+  });
+  await t.test('a refusal while it is quiet costs no approval, and a lost answer in between is noticed', async () => {
+    const { w, plan, grant } = await ready();
+    w.cloud.faults.push({ fault: 'lost-answer' });
+    await execute(w.request(plan, grant), w);
+    const p = await planChange(await w.ask('configure', QUEUE, want(9)), w);
+    const g = w.approve(p, { expiresAt: p.expiry });
+    assert.equal((await execute(w.request(p, g), w)).code, 'TARGET_QUIET');
+    assert.equal(await w.ledger.find(p.ref), null);
+    // The first look finds nothing, and the lost answer is stored right before the reservation.
+    const { unanswered } = w.ledger;
+    w.ledger.unanswered = async function () { w.ledger.unanswered = unanswered; return null; };
+    const r = await execute(w.request(p, g), w);
+    assert.deepEqual([r.status, r.code, w.cloud.writes.length], ['failed', 'TARGET_QUIET', 1]);
+    w.ledger.unanswered = async () => { throw new Error('synthetic'); };
+    assert.equal((await change(w, 7)).code, 'AUDIT_UNAVAILABLE');
+  });
 });
