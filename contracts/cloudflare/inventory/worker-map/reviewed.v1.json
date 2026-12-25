@@ -61,7 +61,7 @@
   },
   {
     "operation": "worker.inspect/release",
-    "digest": "6408661b97cbc232b1155c0f47daee81a3045e1ed276975f8a8c444dd2d91309",
+    "digest": "86922b4997e30700d081a9be2a29bb9f1cc6de9cfa56bff81a4f3d4432f47ef3",
     "risk": {
       "development": "R",
       "preview": "R",
@@ -206,6 +206,16 @@
       "development": "S",
       "preview": "S",
       "production": "S"
+    },
+    "reviewedIn": "https://github.com/Scenographist/model/pull/121"
+  },
+  {
+    "operation": "worker.read-version-builds/default",
+    "digest": "756ffb6db215f0049b618c5a6fd9bc34f2dac735d33d8673753b58bd8be45244",
+    "risk": {
+      "development": "R",
+      "preview": "R",
+      "production": "R"
     },
     "reviewedIn": "https://github.com/Scenographist/model/pull/121"
   },

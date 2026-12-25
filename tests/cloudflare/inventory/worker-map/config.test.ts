@@ -143,3 +143,43 @@ test('the pinned product', { skip: PRODUCT ? false : 'SCENO_PRODUCT_PATH is not 
     assert.equal(d.edges.length, 8);
   }
 });
+
+test('every kind of binding that has no target is still expected', () => {
+  const w = workerConfig(`name = "app"
+[[hyperdrive]]
+binding = "PG"
+id = "00000000000000000000000000000001"
+[[analytics_engine_datasets]]
+binding = "EVENTS"
+dataset = "events"
+[browser]
+binding = "BROWSER"
+[images]
+binding = "IMAGES"
+[[durable_objects.bindings]]
+name = "ROOM"
+class_name = "Room"
+script_name = "app"
+[[durable_objects.bindings]]
+name = "LOBBY"
+class_name = "Lobby"
+script_name = "other"
+[[d1_databases]]
+binding = "DB"
+database_name = "db"
+migrations_table = "own_table"
+`, 'development');
+  assert.deepEqual(w.bindings.map((b) => `${b.name} ${b.type} ${b.target?.name ?? '-'}`), [
+    'DB d1 db', 'ROOM durable_object_namespace Room', 'LOBBY durable_object_namespace other/Lobby', 'PG hyperdrive -', 'EVENTS analytics_engine -', 'BROWSER browser -', 'IMAGES images -',
+  ]);
+  assert.deepEqual(w.customMigrations, ['db']);
+  assert.throws(() => workerConfig('name = "x"\n[ai]\nbinding = "my-ai"', 'development'), /INVALID_CONFIG/);
+});
+
+test('only the same Worker of another environment is the wrong environment', () => {
+  const worker = workerConfig(SOURCE, 'preview');
+  assert.deepEqual(worker.otherNames, ['app', 'app-live']);
+  const pages = (...services: string[]) => pagesConfig(`name = "app"\n${services.map((s, i) => `[[services]]\nbinding = "S${i}"\nservice = "${s}"`).join('\n')}`, 'preview');
+  const wrong = (p: ReturnType<typeof pages>) => configFindings(worker, p).filter((f) => f.code === 'other-environment').map((f) => f.binding);
+  assert.deepEqual([wrong(pages('app-preview', 'auth')), wrong(pages('app-live', 'auth'))], [[], ['S0']]);
+});

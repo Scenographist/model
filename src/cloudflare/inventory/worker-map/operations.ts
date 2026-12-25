@@ -41,6 +41,11 @@ export const BUILDS_READ = internalRead({
   ...onWorker, tool: 'worker.read-builds', description: 'Read the Workers Builds runs of one Worker.', path: '/accounts/{account_id}/builds/workers/{external_script_id}/builds', params: { account_id: 'account.id', external_script_id: 'target.id' },
   permissions: readGroups('account', ['Workers CI Read', 'Workers Metadata Read-Only']), codec: 'page', stableId: '/build_uuid', rateClass: 'builds-read',
 });
+/** Which build made one version. The answer is a map by version, and only its reader looks inside. */
+export const VERSION_BUILDS = internalRead({
+  ...onWorker, tool: 'worker.read-version-builds', description: 'Read which Workers Builds run made one version.', path: '/accounts/{account_id}/builds/builds', params: { account_id: 'account.id' },
+  query: { version_ids: { from: 'target.id' } }, permissions: readGroups('account', ['Workers CI Read', 'Workers Metadata Read-Only']), codec: 'single', one: true, stableId: '/builds', rateClass: 'builds-read',
+});
 export const DOMAINS = internalRead({
   ...onWorker, tool: 'worker.read-domains', description: 'Read the custom domains of one Worker.', path: '/accounts/{account_id}/workers/domains', params: { account_id: 'account.id' }, query: { service: { from: 'target.name' } },
   // It pages in the answer only: no page can be asked for.
@@ -124,16 +129,16 @@ export const PAGES = listing({
 
 const PAIR_STATE = oneOf('compatible', 'incompatible', 'unknown');
 export const RELEASE = operation({
-  ...shared, ...composed([PAGES_PROJECT, PAGES_READ, DEPLOYMENTS_READ, WORKERS.read, BUILDS_READ]), variant: 'release', description: 'Say whether the live frontend and every live API version of one Worker belong together.', scope: { boundary: 'account', targets: ['worker'] },
+  ...shared, ...composed([PAGES_PROJECT, PAGES_READ, DEPLOYMENTS_READ, WORKERS.read, BUILDS_READ, VERSION_BUILDS]), variant: 'release', description: 'Say whether the live frontend and every live API version of one Worker belong together.', scope: { boundary: 'account', targets: ['worker'] },
   data: object({
     state: PAIR_STATE, reasons: list(CODE, 20), frontend: REF, frontendCommit: COMMIT,
-    pairs: list(object({ version: REF, percentage: PERCENT, state: PAIR_STATE, reason: CODE, commit: COMMIT }, ['commit']), 20),
+    pairs: list(object({ version: REF, percentage: PERCENT, state: PAIR_STATE, reason: CODE, commit: COMMIT, build: REF, buildCommit: COMMIT }, ['commit', 'build', 'buildCommit']), 20),
   }, ['frontend', 'frontendCommit']),
   projection: { collection: null, fields: [], supplied: ['state', 'reasons', 'frontend', 'frontendCommit', 'pairs'] }, paging: null, budget: localBudget,
   examples: pair(request('worker', { view: 'release' }), {
     state: 'unknown', reasons: ['attribution-unknown', 'mixed-traffic'], frontend: request('frontend')['target'] as string,
     pairs: [
-      { version: request('version-a')['target'] as string, percentage: 90, state: 'compatible', reason: 'contracts-match' },
+      { version: request('version-a')['target'] as string, percentage: 90, state: 'compatible', reason: 'contracts-match', build: request('build')['target'] as string, buildCommit: 'a'.repeat(40) },
       { version: request('version-b')['target'] as string, percentage: 10, state: 'unknown', reason: 'attribution-unknown' },
     ],
   }),
@@ -154,5 +159,5 @@ export const PAGES_PROJECTS = listOperations({
 
 export const WORKER_FRAGMENT: Fragment = {
   schema: FRAGMENT_SCHEMA, domain: 'worker', issue: 86, seed: false, extends: ['inventory.list', 'inventory.search'],
-  operations: [SETTINGS_READ, SCHEDULES, QUEUE_NAMES, BUILDS_READ, DOMAINS, ROUTES, PAGES_PROJECT, VERSIONS_READ, DEPLOYMENTS_READ, PAGES_READ, SOURCE_READ, SETTINGS, VERSIONS, DEPLOYMENTS, BUILDS, ROUTING, PAGES, RELEASE, SOURCE, ...PAGES_PROJECTS.all],
+  operations: [SETTINGS_READ, SCHEDULES, QUEUE_NAMES, BUILDS_READ, VERSION_BUILDS, DOMAINS, ROUTES, PAGES_PROJECT, VERSIONS_READ, DEPLOYMENTS_READ, PAGES_READ, SOURCE_READ, SETTINGS, VERSIONS, DEPLOYMENTS, BUILDS, ROUTING, PAGES, RELEASE, SOURCE, ...PAGES_PROJECTS.all],
 };

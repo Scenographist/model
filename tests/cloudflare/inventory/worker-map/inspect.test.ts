@@ -78,6 +78,7 @@ const ANSWERS: Readonly<Record<string, unknown>> = {
   ] },
   'inventory.read-worker/default': [{ id: 'app-production', tag: 'tag-1', etag: 'e', compatibility_date: '2026-08-01' }, { id: 'stranger', tag: 'tag-2' }],
   'worker.read-builds/default': [{ build_uuid: uuid(0x4001), status: 'stopped', build_outcome: 'success', created_on: AT, build_trigger_metadata: { commit_hash: COMMIT, commit_message: CANARY, build_token_name: CANARY, environment_variables: { A: CANARY } } }],
+  'worker.read-version-builds/default': { builds: {} },
   'worker.read-domains/default': [
     { id: 'dom-1', hostname: `${CANARY}.example`, service: 'app-production', zone_id: ZONE, enabled: true }, { id: 'dom-2', hostname: 'x', service: 'app-production', zone_id: hex(0xbad) },
     { id: 'dom-3', hostname: 'y', service: 'stranger', zone_id: ZONE },
@@ -199,7 +200,7 @@ test('builds are found through the immutable tag, and a missing history is unkno
   const none = await setup({ 'worker.read-builds/default': [] }).ask('builds');
   assert.deepEqual([none.status, none.warnings, items(none)], ['partial', ['no-build-history'], []]);
   const hidden = await setup({ 'worker.read-builds/default': 'DENIED' }).ask('builds');
-  assert.deepEqual([hidden.status, hidden.error, hidden.warnings], ['unavailable', { code: 'UNAVAILABLE', retryable: true }, ['provider-denied']]);
+  assert.deepEqual([hidden.status, hidden.error, hidden.warnings], ['unavailable', { code: 'UNAVAILABLE', retryable: false }, ['provider-denied']]);
 });
 
 test('routes and domains: assigned zones only, and no host name', async () => {
@@ -348,4 +349,89 @@ test('a caller that gives up causes no further call', async () => {
   w.answer = (a, s) => { stop.abort(); return answer(a, s); };
   const r = await map.call('worker.inspect', { v: 1, requestId: REQUEST_ID, target: ref('api'), view: 'settings' }, stop.signal);
   assert.deepEqual([r.status, r.warnings, r.data, w.attempts.length], ['unavailable', ['cancelled'], undefined, 1]);
+});
+
+const pagesProject = (services: object, live: object = pagesDeployment(1)) => ({ 'worker.read-pages-project/default': { name: 'app', deployment_configs: { production: { services } }, canonical_deployment: live } });
+interface ReleaseData { state: string; reasons: string[]; frontendCommit?: string; pairs: { build?: string; buildCommit?: string; state: string }[] }
+
+test('a route with a scheme shows its path, and never the host', async () => {
+  const route = (n: number, pattern: string) => ({ id: hex(0x500 + n), pattern, script: 'app-production' });
+  const patterns = [`https://shop.${CANARY}.example/api/*`, `*://*.${CANARY}.example/x`, `http://${CANARY}.example`, `${CANARY}.example//${CANARY}/y`, `${CANARY}.example/~me`];
+  const r = await setup({ 'worker.read-domains/default': [], 'worker.read-routes/default': patterns.map((p, i) => route(i, p)) }).ask('routes');
+  assert.deepEqual(items(r).map((x) => [x['path'], x['wildcardHost']]), [['/api/*', false], ['/x', true], [undefined, false], [undefined, false], [undefined, false]]);
+  assert.deepEqual(r.warnings, ['path-not-shown']);
+  assert.ok(!JSON.stringify(r).includes(CANARY));
+});
+
+test('a frontend may have other services, and only the binding to this Worker decides', async () => {
+  const two = pagesConfig('name = "app"\n[[services]]\nbinding = "API"\nservice = "app-production"\n[[services]]\nbinding = "AUTH"\nservice = "auth"\n', 'production');
+  const release = async (services: object) => (await setup(pagesProject(services), { pages: two, evidence: () => BOTH }).ask('release')).data as ReleaseData;
+  assert.deepEqual([(await release({ API: { service: 'app-production' }, AUTH: { service: 'auth' } })).state], ['compatible']);
+  assert.deepEqual((await release({ API: { service: 'auth' }, AUTH: { service: 'app-production' } })).reasons, ['mixed-traffic', 'service-binding-other-worker']);
+  assert.deepEqual((await release({ AUTH: { service: 'auth' } })).reasons, ['mixed-traffic', 'service-binding-absent']);
+});
+
+test('evidence about another commit than the live one proves nothing', async () => {
+  const d = (await setup({}, { evidence: () => [{ ...FRONT, revision: OLD }, ...BOTH.slice(1)] }).ask('release')).data as ReleaseData;
+  assert.deepEqual([d.state, d.reasons.includes('frontend-evidence-contradicted'), d.frontendCommit], ['unknown', true, COMMIT]);
+});
+
+test('a version is joined with the build that made it, which still proves nothing about the pair', async () => {
+  const builds: Script = ({ params }) => page({ builds: params['version_ids'] === version(1) ? { [version(1)]: { build_uuid: uuid(0x4001), build_trigger_metadata: { commit_hash: COMMIT, commit_message: CANARY } } } : {} });
+  const s = setup();
+  const others = s.w.answer;
+  s.w.answer = (a, signal) => (a.operation === 'worker.read-version-builds/default' ? builds(a, signal) : others(a, signal));
+  const r = await s.ask('release');
+  const d = r.data as ReleaseData;
+  const ref = items(await s.ask('builds'))[0]!['ref'];
+  assert.deepEqual([r.status, d.state, d.pairs.map((p) => [p.build, p.buildCommit, p.state])], ['ok', 'unknown', [[undefined, undefined, 'unknown'], [ref, COMMIT, 'unknown']]]);
+  assert.ok(!JSON.stringify([r, s.w.audit]).includes(CANARY));
+  const foreign = await setup({ 'worker.read-version-builds/default': { builds: { [version(9)]: { build_uuid: uuid(1) } } } }).ask('release');
+  assert.deepEqual([foreign.warnings, (foreign.data as ReleaseData).pairs.some((p) => p.build)], [['malformed-item'], false], 'an answer about another version is no answer');
+});
+
+test('a Worker that is gone is said to be gone, by release and by every list', async () => {
+  const s = setup({ 'worker.read-deployments/default': 'NOT_FOUND', 'worker.read-version-builds/default': 'NOT_FOUND', 'inventory.read-worker/default': [{ id: 'stranger' }] });
+  assert.deepEqual((await s.ask('release')).warnings, ['not-found']);
+  await s.inventory.call('inventory.list', { v: 1, requestId: REQUEST_ID, target: s.inventory.projectRef(), kind: 'worker' });
+  const r = await s.ask('versions');
+  assert.deepEqual([r.status, r.warnings, s.w.audit.at(-1)!.phase], ['failed', ['not-found'], 'denied']);
+});
+
+test('settings: a link that nobody stated is unknown, and an id in the file settles it', async () => {
+  const [kv, other] = [hex(0x71), hex(0x72)];
+  const toml = (id: string | null) => workerConfig(`${TOML}
+[[env.production.kv_namespaces]]
+binding = "CACHE"${id === null ? '' : `\nid = "${id}"`}
+[[env.production.kv_namespaces]]
+binding = "FLAGS"${id === null ? '' : `\nid = "${id}"`}
+[[env.production.services]]
+binding = "AUTH"
+service = "auth"
+`, 'production');
+  const bindings = [...BINDINGS, { type: 'kv_namespace', name: 'CACHE', namespace_id: kv }, { type: 'kv_namespace', name: 'FLAGS', namespace_id: kv }, { type: 'service', name: 'AUTH', service: 'auth' }];
+  const states = async (id: string | null, resources = SCOPE.resources) => {
+    const r = await setup({ 'worker.read-settings/default': { bindings, compatibility_date: '2026-08-01' } }, { worker: toml(id) }, { ...SCOPE, resources: [...resources, { alias: 'cache', kind: 'kv', account: 'main', providerId: kv }] }).ask('settings');
+    return Object.fromEntries((r.data as SettingsData).bindings.map((b) => [b.name, `${b.state} ${b.targetState}`]));
+  };
+  const stated = await states(kv);
+  assert.deepEqual([stated['CACHE'], stated['FLAGS'], stated['AUTH']], ['matched assigned', 'matched assigned', 'matched not-assigned']);
+  const wrong = await states(other);
+  assert.deepEqual([wrong['CACHE'], wrong['FLAGS']], ['drifted assigned', 'drifted assigned']);
+  const silent = await states(null, SCOPE.resources.map((r) => (r.kind === 'd1' ? { alias: r.alias, kind: r.kind, account: r.account, providerId: r.providerId } : r)));
+  assert.deepEqual([silent['CACHE'], silent['DB']], ['unknown assigned', 'unknown assigned']);
+});
+
+test('settings: names that repeat, a secret with a hyphen, and many cron triggers', async () => {
+  const ask = async (bindings: object[], crons: string[] = ['17 * * * *']) => {
+    const r = await setup({ 'worker.read-settings/default': { bindings, compatibility_date: '2026-08-01' }, 'worker.read-schedules/default': { schedules: crons.map((cron) => ({ cron })) } }).ask('settings');
+    return { r, d: r.data as SettingsData };
+  };
+  const twice = await ask([...BINDINGS, { type: 'd1', name: 'DB', database_id: uuid(0xbad) }]);
+  assert.deepEqual([twice.d.bindings.filter((b) => b.name === 'DB').map((b) => b.state), twice.r.warnings], [['unknown'], ['binding-not-readable']]);
+  const secret = await ask([...BINDINGS, { type: 'secret_text', name: `my-${CANARY}` }]);
+  assert.deepEqual([secret.r.status, JSON.stringify(secret.r).includes(CANARY)], ['ok', false]);
+  assert.deepEqual((await ask([...BINDINGS, { type: 'd1', name: 'not-a-name', database_id: DB }])).r.warnings, ['binding-not-readable']);
+  const many = await ask([...BINDINGS], Array.from({ length: 25 }, (_, i) => `${i} * * * *`));
+  assert.deepEqual([many.d.crons.length, many.r.warnings], [20, ['truncated']]);
 });
