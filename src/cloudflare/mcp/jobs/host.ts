@@ -4,11 +4,12 @@
  */
 import { digestJson } from '../../../core/digest.ts';
 import { Refusal } from '../../../core/refusal.ts';
-import { type AuditedPolicy, type EffectResult, type Ledger, operationKey, ProviderRefused, undone } from '../../identity/audit/index.ts';
+import { type AuditedPolicy, type EffectResult, HOUSEKEEPING, type Ledger, operationKey, ProviderRefused, undone } from '../../identity/audit/index.ts';
 import type { DispatchContext, PolicyEngine } from '../../identity/policy/index.ts';
 import type { ProfileAuthority, ResourceKind, TrustedSession as RealSession } from '../../identity/profile/index.ts';
 import type { Envelope } from '../server/contract.ts';
 import type { HostSessions } from '../server/host.ts';
+import type { JobJournal } from './journal.ts';
 import type { EffectAdapter, JobRecord, OpenRecord, TargetPort } from './contract.ts';
 
 /** The null of a refusal, and nothing of any other error. */
@@ -30,24 +31,36 @@ export interface AuditedEffects {
   /** The host's own session for readbacks, because the agent's may be gone. Null while there is none. */
   readonly reader: () => RealSession | null;
   /**
-   * Set only if both are sure: this ledger is whole (opened with the `expect` of #84),
-   * and no other process still works with it. Then a change that the ledger does not
-   * have did not happen, also after a restart. Otherwise it stays unknown.
+   * The queue on disk, as the second witness of a send. A change is sent only when both
+   * the ledger and the queue have a line about it, so one that neither knows was not sent.
    */
-  readonly wholeLedger?: boolean;
+  readonly queue: Pick<JobJournal, 'sending' | 'sent' | 'fence'>;
   /** Throws `ProviderRefused` only if the provider certainly did not act. */
   readonly effect: (context: DispatchContext, envelope: Envelope, signal: AbortSignal) => Promise<EffectResult<unknown>>;
 }
 
 const MAX_RUNS = 1_024;
 
-export function auditedEffects({ audited, ledger, engine, authority, sessions, reader, wholeLedger = false, effect }: AuditedEffects): EffectAdapter {
+export function auditedEffects({ audited, ledger, engine, authority, sessions, reader, queue, effect }: AuditedEffects): EffectAdapter {
+  /** The end of the ledger when this process began to use it. */
+  const opened = ledger.head.seq;
   /** The plans that ran here. */
   const runs = new Map<string, 'running' | 'ended'>();
   /** The write that a plan was reserved for. A plan is reserved at most once. */
   const reservedFor = (planRefDigest: string) => {
     const found = ledger.records.find((r) => r.event === 'reserved' && r.planRefDigest === planRefDigest);
     return found ? ledger.entry(found.auditId) : null;
+  };
+  /**
+   * After a restart: this process has written to both journals, so an older one can no longer
+   * write to either, and nothing is sent before both are written. And the queue has no send.
+   */
+  const unsent = async ({ jobRef }: OpenRecord): Promise<boolean> => {
+    try {
+      await queue.fence();
+      if (ledger.head.seq === opened) await ledger.recordDecision({ decision: 'read', facts: { ...HOUSEKEEPING, operation: 'job.get/default' } });
+      return !queue.sent(jobRef);
+    } catch (e) { if (e instanceof Refusal) return false; throw e; }
   };
   const nameOf = ({ tool, variant }: JobRecord['action']): string => `${tool}/${variant}`;
   /**
@@ -59,7 +72,7 @@ export function auditedEffects({ audited, ledger, engine, authority, sessions, r
     return asked && ledger.find(operationKey({ project: record.project, environment: record.environment, actor: asked.facts.actor, operation: nameOf(record.action), idempotency: record.requestDigest }));
   };
   return {
-    async send(envelope, { action, session, signal }) {
+    async send(envelope, { action, jobRef, session, signal }) {
       const real = sessions.real(session), { input } = envelope;
       if (!real || typeof input['planRef'] !== 'string') return 'not-sent';
       const plan = digestJson(input['planRef']);
@@ -69,7 +82,9 @@ export function auditedEffects({ audited, ledger, engine, authority, sessions, r
       const operation = nameOf(action);
       let withheld = false;
       const r = await audited.run(real, { operation, target: action.target, planRef: input['planRef'], requestId: String(input['requestId']) }, async (context) => {
-        // Writing the intent took time. The wait may be over, and the engine offers nothing to a session that ended or during a stop.
+        // Without this line nobody could tell later whether anything was sent, so without it nothing is.
+        try { await queue.sending(jobRef); } catch { withheld = true; throw new ProviderRefused(); }
+        // Writing both took time. The wait may be over, and the engine offers nothing to a session that ended or during a stop.
         if (signal.aborted || !engine.discover(real).includes(operation)) { withheld = true; throw new ProviderRefused(); }
         return effect(context, envelope, signal);
       })
@@ -84,14 +99,18 @@ export function auditedEffects({ audited, ledger, engine, authority, sessions, r
     },
     async readback(record) {
       if (record.planRef === null || ledger.halted) return 'unclear';
-      const plan = digestJson(record.planRef), run = runs.get(plan), own = reservedFor(plan), e = own ?? earlier(record), session = reader();
+      const plan = digestJson(record.planRef);
+      // The queue is asked first: nothing can be sent for this job after it has said no.
+      const never = !runs.has(plan) && await unsent(record);
+      const run = runs.get(plan), own = reservedFor(plan), e = own ?? earlier(record), session = reader();
       /** What to say when nothing in the ledger changed anything for this job. */
       const nothing = (): 'never' | 'unclear' => {
         if (own) return 'never';
         // Nothing is sent without a reservation. That proves something only if none can still
         // come, and if none was lost: the ledger must know the decision that came before it.
+        // After a restart the queue has to agree, because the ledger could be an older copy.
         const knows = record.dispatchAuditId !== null && ledger.entry(record.dispatchAuditId) !== null;
-        return knows && (run === 'ended' || (run === undefined && wholeLedger)) ? 'never' : 'unclear';
+        return knows && (run === 'ended' || (run === undefined && never)) ? 'never' : 'unclear';
       };
       if (!e) return nothing();
       if (undone(e)) return nothing();
