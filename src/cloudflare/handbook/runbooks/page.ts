@@ -9,7 +9,7 @@ export type Tools = Readonly<Record<string, { readonly operation: string | null;
 export const readTools = (): Tools => (JSON.parse(readFileSync('contracts/cloudflare/handbook/runbooks/tools.v1.json', 'utf8')) as { probes: Tools }).probes;
 const toolTable = (tools: Tools): string => `## Tools behind the steps
 
-The walkthroughs ask the simulator. This is the tool of the connector that does the same, once its branch is merged. A dash means that there is none.
+The walkthroughs ask the simulator. This is the tool of the connector that does the same. A dash means that there is none.
 
 | Step | Does | Tool | Note |
 |---|---|---|---|
@@ -31,7 +31,7 @@ Example of a refusal: with other versions in use than in the table below, \`vers
 
 ## Set up a client
 
-No client is connected to a real provider. The server of #94 offers made-up data, and its branch is not merged yet. From a checkout that has it, a client that starts local MCP servers gets:
+No client is connected to a real provider. The server of #94 offers made-up data. A client that starts local MCP servers gets:
 
 \`\`\`json
 { "mcpServers": { "cloudflare-fixture": { "command": "node", "args": ["src/cloudflare/mcp/server/main.ts", "--profile", "fixture-stage"] } } }
@@ -54,6 +54,14 @@ Only stage 1 exists today. To go back a stage, withdraw the token of the higher 
 
 In \`contracts/cloudflare/handbook/runbooks/templates/\`: onboarding, triage, migration, rollback and release note.
 
+## Replay a runbook
+
+Each step with its outcome, on the simulator:
+
+\`\`\`
+node bin/run.mjs scripts/walk-runbooks.ts token-rotation
+\`\`\`
+
 ## Change a runbook
 
 1. Edit \`runbooks.v1.json\`, and write the expected steps in \`walkthroughs.json\` by hand.
@@ -69,9 +77,9 @@ It also says when the handbook has expired. The tests use a fixed date, so they 
 
 ## Limits
 
-- The probes talk to the simulator directly, not through the tools in the table above. The tools for production (#99) are on a branch and were only tried on the simulator.
+- The probes talk to the simulator directly, not through the tools in the table above. The tools for production (#99) were only tried on the simulator.
 - The operator's answers in a walkthrough come from a file. Nobody has practised these runbooks.
-- **Nobody independent has walked through them.** #105 asks for that before it can close.
+- **Nobody independent has walked through them.** #105 asks for that before it can close. [walkthrough-form.md](walkthrough-form.md) is the form for that person.
 
 ## Roll back
 

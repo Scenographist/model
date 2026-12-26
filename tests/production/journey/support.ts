@@ -5,6 +5,7 @@ import type { Delivery, Submission } from '../../../src/production/journey/packe
 import { item, type Item, type Readback } from '../../../src/production/receivers/contract.ts';
 import { Z_UP_M, SCENE } from '../../../src/spatial/geometry/frames.ts';
 import type { P3 } from '../../../src/spatial/geometry/exact.ts';
+import type { Mat3 } from '../../../src/spatial/geometry/frames.ts';
 
 const thing = (t: Partial<Thing> & Pick<Thing, 'id' | 'kind' | 'position' | 'size'>): Thing => ({ name: t.id, parent: null, rotation: [0, 0, 0], material: null, asset: null, ...t });
 const spot = (id: string, x: number, address: number) => thing({ id, kind: 'fixture', position: [x, 4.5, 3], size: [0.3, 0.3, 0.3], asset: 'spot-type', light: { focus: [5, 1, 3], patch: { universe: 1, address, mode: 'Basic', footprint: 3 } } });
@@ -33,12 +34,14 @@ export const rehearsal = (t: Take) => ({ take: t.digest, evidence: 'simulated' a
 
 const up = ([x, y, z]: P3): P3 => [x, -z, y];
 const box = (a: P3, b: P3): P3[] => [0, 1, 2, 3, 4, 5, 6, 7].map((i) => [i & 1 ? b[0] : a[0], i & 2 ? b[1] : a[1], i & 4 ? b[2] : a[2]]);
+/** Nothing in this theatre is turned, and no turn stays no turn in every set of axes. */
+const UNTURNED: Mat3 = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
 const WALL = box([0, 0, 5.9], [10, 4, 6.1]), DOOR = box([4.4, 0, 5.9], [5.6, 2.1, 6.1]), CRATE = box([2, 0, 1], [3, 1, 2]);
 /** What take B looks like in each file: the crate has moved 0.5 m along x. */
 export const ARRIVES: Readonly<Record<'glb' | 'usd' | 'mvr' | 'ifc', readonly Item[]>> = {
   glb: [item({ id: 'wall', name: 'wall', corners: WALL }), item({ id: 'crate', name: 'crate', corners: CRATE, materials: [{ name: 'Pine', textures: [] }] })],
-  usd: [item({ id: 'wall', name: 'wall', corners: WALL }), item({ id: 'crate', name: 'crate', corners: CRATE }), item({ id: 'cam', name: 'cam', position: [2, 1.2, 5], camera: { focalMm: 25, gateWidthMm: 36 } })],
-  mvr: [[3, 1], [7, 4]].map(([x, address], i) => item({ id: `spot-${i + 1}`, name: `spot-${i + 1}`, position: [x!, 4.5, 3], focus: [5, 1, 3], patch: { universe: 1, address: address!, mode: 'Basic', footprint: 3 } })),
+  usd: [item({ id: 'wall', name: 'wall', corners: WALL }), item({ id: 'crate', name: 'crate', corners: CRATE }), item({ id: 'cam', name: 'cam', position: [2, 1.2, 5], axes: UNTURNED, camera: { focalMm: 25, gateWidthMm: 36 } })],
+  mvr: [[3, 1], [7, 4]].map(([x, address], i) => item({ id: `spot-${i + 1}`, name: `spot-${i + 1}`, position: [x!, 4.5, 3], axes: UNTURNED, focus: [5, 1, 3], patch: { universe: 1, address: address!, mode: 'Basic', footprint: 3 } })),
   // 10 × 4 × 0.2 less 1.2 × 2.1 × 0.2.
   ifc: [item({ id: 'wall', name: 'wall', className: 'IFCWALL', corners: WALL, volumeM3: 7.496 }), item({ id: 'door', name: 'door', className: 'IFCOPENINGELEMENT', corners: DOOR, volumeM3: 0.504 })],
 };

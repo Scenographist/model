@@ -183,3 +183,14 @@ test('only the same Worker of another environment is the wrong environment', () 
   const wrong = (p: ReturnType<typeof pages>) => configFindings(worker, p).filter((f) => f.code === 'other-environment').map((f) => f.binding);
   assert.deepEqual([wrong(pages('app-preview', 'auth')), wrong(pages('app-live', 'auth'))], [[], ['S0']]);
 });
+
+test('public addresses: the environment decides, then the root, then a route. Otherwise nobody did', () => {
+  const read = (root: string, env = '') => { const c = workerConfig(`name = "a"\n${root}\n[env.preview]\n${env}`, 'preview'); return [c.workersDev, c.previewUrls]; };
+  assert.deepEqual(read(''), [null, null]);
+  assert.deepEqual(read('workers_dev = false\npreview_urls = false'), [false, false]);
+  assert.deepEqual(read('workers_dev = false', 'workers_dev = true\npreview_urls = true'), [true, true]);
+  assert.deepEqual(read('route = "a.example/*"'), [false, null]);
+  assert.deepEqual(read('route = "a.example/*"\nworkers_dev = true'), [true, null]);
+  assert.deepEqual(read('', 'routes = []'), [null, null], 'an empty list is no route');
+  assert.throws(() => read('workers_dev = "false"'), /workers_dev must be true or false/);
+});

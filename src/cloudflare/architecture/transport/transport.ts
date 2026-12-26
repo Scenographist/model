@@ -5,7 +5,7 @@ import { digestJson } from '../../../core/digest.ts';
 import { canonicalJson, isDenseArray, isPlainObject, type JsonObject, validate } from '../../../core/json-schema.ts';
 import { Refusal } from '../../../core/refusal.ts';
 import { checkWindow, type ErrorCode, isCatalog, LIMITS, looksReal, operationId, type OperationSpec, type Result, type Status } from '../catalog/runtime.ts';
-import { type Answer, at, itemsOf, nextPage, readAnswer, stableId, withholds } from './answer.ts';
+import { type Answer, at, itemsOf, disagrees, nextPage, readAnswer, stableId, withholds } from './answer.ts';
 import { compileRequest, type PageAt } from './compile.ts';
 import { Continuations, type Position } from './continuations.ts';
 import { type Attempt, type Credential, CredentialLimits, type ResolvedScope, type TransportOptions, type TransportPort, type WireRequest } from './ports.ts';
@@ -176,6 +176,8 @@ export class BoundedTransport implements TransportPort {
       }
       if (repeated) warnings.push('duplicates-removed');
       if (!next && paging.codec !== 'page' && page.info['is_truncated'] === true) return this.#stopped(job, read, [...warnings, 'more-not-shown']);
+      // Every item counts once. If the total is another number, something is missing or changed while it was read.
+      if (!next && paging.codec === 'page' && !cut && disagrees(page.info, seen.size)) return this.#stopped(job, read, [...warnings, 'more-not-shown']);
       if (!next) return { data: this.#project(job, read), partial, warnings };
       const mark = next.cursor === null ? null : digestJson(next.cursor);
       const loop = (mark !== null && position.cursors.has(mark)) || next.cursor !== null && next.cursor === position.cursor || (items.length > 0 && all.length === 0);

@@ -7,7 +7,8 @@ export interface Ref { readonly ref: number }
 export interface Enum { readonly enum: string }
 export interface Typed { readonly type: string; readonly args: readonly Value[] }
 export interface Entity { readonly id: number; /** One type, or several for a complex instance. */ readonly parts: readonly Typed[] }
-export interface Part21 { readonly schema: string; readonly entities: ReadonlyMap<number, Entity> }
+/** `lacks`: records that ISO 10303-21 wants in the header and that are not there. IfcOpenShell refuses such a file, FreeCAD does not. */
+export interface Part21 { readonly schema: string; readonly lacks: readonly string[]; readonly entities: ReadonlyMap<number, Entity> }
 
 const MAX_BYTES = 32 * 1024 * 1024;
 const refuse = (why: string): never => { throw new Refusal('MALFORMED_PART21', why); };
@@ -72,7 +73,9 @@ export function parsePart21(text: string): Part21 {
     eat(';');
     entities.set(id, { id, parts });
   }
-  return { schema, entities };
+  // Names inside a string or a comment are no records.
+  const header = text.slice(0, start).replace(/'(?:[^']|'')*'|\/\*[\s\S]*?\*\//g, ' ');
+  return { schema, lacks: ['FILE_DESCRIPTION', 'FILE_NAME'].filter((x) => !new RegExp(`\\b${x}\\s*\\(`).test(header)), entities };
 }
 
 /** Typed access that names the entity when something is not what the schema says. */

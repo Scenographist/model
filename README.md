@@ -62,8 +62,17 @@ To add a command, create `src/cli/commands/<name>.ts` with a `Command` as its de
 | `src/core/` | Results, refusals, clocks, digests and the closed JSON Schema validator |
 | `src/net/` | The in-process network guard |
 | `src/product/` | The product pin and read-only access to its Git objects |
+| `src/cli/` | The commands |
+| `src/policy/`, `src/admission/` | Who may do what with which file, and the product's signed decisions |
+| `src/models/`, `src/runtime/` | Model metadata, routing and the gateway. No real model runs |
+| `src/index/`, `src/retrieval/`, `src/memory/`, `src/research/` | Finding and citing source, evidence and research |
+| `src/orchestration/`, `src/execution/`, `src/review/`, `src/ci/`, `src/assistant/` | Agent work, its sandbox and its review |
+| `src/scene/`, `src/spatial/`, `src/production/`, `src/multimodal/` | Scenes, geometry and production files |
+| `src/evaluation/`, `src/bench/` | Evaluation and measurements |
+| `src/cloudflare/` | The Cloudflare connector. It has its own rules in `docs/cloudflare/` |
 | `src/testing/` | Synthetic repositories and test setup |
 | `tests/` | Mirrors `src/`; `tests/smoke/` covers the whole workspace |
 | `docs/decisions/` | Why things are the way they are |
+| [`docs/foundation-traceability.md`](docs/foundation-traceability.md) | Which requirement is met where, and what is open |
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) before starting work.

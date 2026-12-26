@@ -52,7 +52,17 @@
    ],
    "requestsInDay": 2676,
    "errorsInDay": 28,
-   "customDomain": "live.aurora.example"
+   "customDomain": "live.aurora.example",
+   "workersDev": false,
+   "previewUrls": true,
+   "developmentUrl": false,
+   "bucketDomains": [
+    [
+     "media.aurora.example",
+     true,
+     "20110000000000000000000000000001"
+    ]
+   ]
   },
   {
    "tenant": "aurora",
@@ -104,7 +114,17 @@
    ],
    "requestsInDay": 240,
    "errorsInDay": 0,
-   "customDomain": "live.preview.aurora.example"
+   "customDomain": "live.preview.aurora.example",
+   "workersDev": true,
+   "previewUrls": false,
+   "developmentUrl": true,
+   "bucketDomains": [
+    [
+     "media.preview.borealis.example",
+     true,
+     "20220000000000000000000000000001"
+    ]
+   ]
   },
   {
    "tenant": "aurora",
@@ -156,7 +176,11 @@
    ],
    "requestsInDay": 0,
    "errorsInDay": 0,
-   "customDomain": "live.dev.aurora.example"
+   "customDomain": "live.dev.aurora.example",
+   "workersDev": true,
+   "previewUrls": true,
+   "developmentUrl": true,
+   "bucketDomains": []
   },
   {
    "tenant": "borealis",
@@ -208,7 +232,22 @@
    ],
    "requestsInDay": 5076,
    "errorsInDay": 53,
-   "customDomain": "live.borealis.example"
+   "customDomain": "live.borealis.example",
+   "workersDev": false,
+   "previewUrls": false,
+   "developmentUrl": false,
+   "bucketDomains": [
+    [
+     "media.borealis.example",
+     true,
+     "20210000000000000000000000000001"
+    ],
+    [
+     "old.borealis.example",
+     false,
+     "20210000000000000000000000000001"
+    ]
+   ]
   },
   {
    "tenant": "borealis",
@@ -260,7 +299,17 @@
    ],
    "requestsInDay": 480,
    "errorsInDay": 0,
-   "customDomain": "live.preview.borealis.example"
+   "customDomain": "live.preview.borealis.example",
+   "workersDev": false,
+   "previewUrls": true,
+   "developmentUrl": false,
+   "bucketDomains": [
+    [
+     "media.preview.borealis.example",
+     true,
+     null
+    ]
+   ]
   },
   {
    "tenant": "borealis",
@@ -312,7 +361,22 @@
    ],
    "requestsInDay": 0,
    "errorsInDay": 0,
-   "customDomain": "live.dev.borealis.example"
+   "customDomain": "live.dev.borealis.example",
+   "workersDev": true,
+   "previewUrls": false,
+   "developmentUrl": true,
+   "bucketDomains": [
+    [
+     "media.dev.borealis.example",
+     true,
+     "20230000000000000000000000000001"
+    ],
+    [
+     "shared.dev.aurora.example",
+     false,
+     "20130000000000000000000000000001"
+    ]
+   ]
   }
  ]
 }

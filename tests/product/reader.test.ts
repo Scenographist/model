@@ -91,4 +91,6 @@ test("bindings are declared or example, never observed, and unread lines are lis
 test("the lock and the workspace pin name one revision", () => {
   assert.equal(lock.commit, PRODUCT_SHA);
   assert.equal(lock.repository.fullName, PRODUCT_REPOSITORY);
+  // The number stays when a repository is renamed. Git objects do not hold it, so a clone cannot prove it.
+  assert.equal(lock.repository.id, 1137554692);
 });

@@ -51,6 +51,7 @@ const apart = (a: Mesh, b: Mesh) => [0, 1, 2].some((k) => { const [p, q] = [a, b
 export const readIfc = (source: string): CadRecord => bounded('MALFORMED_PART21', source.length, () => read(source));
 function read(source: string): CadRecord {
   const m = new Model(parsePart21(source)), problems: string[] = [];
+  if (m.file.lacks.length) problems.push(`the header has no ${m.file.lacks.join(' and no ')}`);
   if (!m.file.schema.startsWith('IFC4')) problems.push(`schema ${m.file.schema} is not IFC4`);
   const unit = m.all('IFCSIUNIT').find((u) => flag(u.args[1]) === 'LENGTHUNIT'), prefix = unit && flag(unit.args[2]);
   const declaredUnit = !unit || flag(unit.args[3]) !== 'METRE' ? null : prefix === 'MILLI' ? 'mm' : prefix === null ? 'm' : null, k = declaredUnit === 'mm' ? 1e-3 : 1;

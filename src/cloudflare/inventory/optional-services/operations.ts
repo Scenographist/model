@@ -89,7 +89,7 @@ const DETAILS = {
     createdAt: UTC, authentication: bool, collectLogs: bool, cacheSeconds: amount, rateLimit: amount, rateWindowSeconds: amount, rateTechnique: CODE, dlp: bool, spendLimits: bool, zeroRetention: bool, logpush: bool,
   },
   workflows: { createdAt: UTC, className: CLASS, workerRef: REF, workerState: oneOf('assigned', 'not-assigned', 'unknown'), versions: amount, latestVersionAt: UTC },
-  containers: { createdAt: UTC, health: CODE, instances: amount, maxInstances: amount, activeInstances: amount, scheduling: CODE, revisionNumber: amount, logs: bool, objectRef: REF, objectState: oneOf('assigned', 'not-assigned', 'none') },
+  containers: { createdAt: UTC, health: CODE, instances: amount, maxInstances: amount, activeInstances: amount, scheduling: CODE, revisionNumber: amount, logs: bool, objectRef: REF, objectState: oneOf('assigned', 'not-assigned', 'none', 'unknown') },
 } as const satisfies Readonly<Record<Exclude<Capability, 'workersAI'>, Readonly<Record<string, Schema>>>>;
 
 const example = (data: JsonObject): JsonObject => ({

@@ -1,6 +1,13 @@
-/** The pinned product as a geometry candidate. It only ever supplies observed values. */
+/**
+ * The pinned product as a geometry candidate. It only ever supplies observed values.
+ *
+ * Its volume and genus are numbers for any index list, so they are passed on only
+ * for a mesh that this repository's own checks accept. The product's verdict is not
+ * enough: at the pin it calls a doubled triangle watertight (#61).
+ */
+import { GeometryError } from './contract.ts';
 import type { P2, P3 } from './exact.ts';
-import type { Mesh } from './mesh.ts';
+import { solidDefect, topology, type Mesh } from './mesh.ts';
 import type { Polygon } from './polygon.ts';
 import type { ProductSource } from './product-modules.ts';
 import type { Candidate, PlacedBox } from './suite.ts';
@@ -34,15 +41,15 @@ export async function productCandidate(product: ProductSource): Promise<Candidat
       'box.aabb': (b) => { const r = scene.objectBox(object(b)); return { min: p3(r.min), max: p3(r.max) }; },
       'aabb.overlapVolume': (a, b) => oracle.aabbIntersection({ min: [...a.min], max: [...a.max] }, { min: [...b.min], max: [...b.max] }).volume,
       'segment.boxEntry': (a, b, o) => lens.segmentHitsObject(xyz(a), xyz(b), object(o)) ?? -1,
-      // The product states its volume means nothing for an open mesh, so the adapter asks first.
       'mesh.volume': (m) => {
-        if (!oracle.meshTopology(arrays(m)).watertight) throw new Error('mesh is not watertight');
-        return oracle.meshVolume(arrays(m)).volume;
+        const defect = solidDefect(m), raw = oracle.meshVolume(arrays(m)).volume;
+        if (defect) throw new GeometryError('MALFORMED_INPUT', `no volume: ${defect}. The raw sum ${raw} is a diagnostic only`);
+        return raw;
       },
       'mesh.watertight': (m) => oracle.meshTopology(arrays(m)).watertight,
       'mesh.genus': (m) => {
         const g = oracle.meshTopology(arrays(m)).genus;
-        if (g === null) throw new Error('genus is undefined for this mesh');
+        if (g === null || !topology(m).watertight) throw new GeometryError('MALFORMED_INPUT', 'genus is undefined for this mesh');
         return g;
       },
       'cylinder.volume': (radius, height) => analytic.evaluateAnalyticCad({

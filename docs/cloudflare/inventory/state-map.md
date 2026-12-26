@@ -30,6 +30,7 @@ Risk S needs a sensitive grant for the call as well.
 | --- | --- | --- | --- | --- |
 | `metadata` | D1 | R | D1 Metadata Read, D1 Read | refused |
 | `metadata` | R2 | R | Workers R2 Storage Metadata Read, Workers R2 Storage Read | refused |
+| `publicAccess` | R2 | R | Workers R2 Storage Read | refused. `metadata` still works |
 | `metadata` | KV | R | Workers KV Storage Metadata Read, Workers KV Storage Read | refused |
 | `metadata`, `consumers` | queue | R | Queues Metadata Read, Queues Read | refused |
 | `metadata` | Durable Object | R | Workers Metadata Read-Only, Workers Scripts Read | refused |
@@ -52,6 +53,29 @@ and `inventory.search`.
 | SQL of a table, index, trigger or view | Whether its digest is the expected one |
 | Tables and migrations that the product does not declare | How many there are |
 | Queues, Workers and buckets outside the scope | `not-assigned` |
+
+## Public buckets
+
+A bucket can be public in two independent ways, and `publicAccess` shows both:
+
+- `developmentUrl`: the `r2.dev` address is `on`, `off` or `unknown`.
+- `domains`: for each custom domain whether it is enabled, and whether its zone is assigned
+  here. `domainsKnown` is false if the list may be incomplete. An empty list then proves nothing.
+  `domainRef` tells one domain from another, and does not name it.
+
+`zoneState` starts from the assignment and follows what the session has read since. If `inventory.list`
+showed that another account holds the zone now, it is `not-assigned`. If the zone is gone or its owner can
+no longer be confirmed, it is `unknown`. If nobody read the zones, only the assignment speaks.
+
+A domain can be enabled while its certificate is pending. The view does not show that, so
+`yes` means switched on, and not reachable.
+
+If one of the two cannot be read, the answer is `partial` and shows the other. The domains
+themselves are not shown. The API description names no permission for these two calls. The
+[page about R2 tokens](https://developers.cloudflare.com/r2/api/tokens/) says that Workers R2
+Storage Read may see the configuration of a bucket. It does not say this of the smaller
+metadata group, so that group is not accepted. Buckets of another jurisdiction are not
+supported, as for `objectHeaders`.
 
 ## D1 statements
 
@@ -93,7 +117,8 @@ if whole prefixes were not reached.
 | `consumer-outside-scope` | A Worker that is not assigned reads the queue |
 | `migration-table-absent`, `migration-skipped`, `migration-order-differs`, `migration-repeated`, `migration-unexpected` | What the names of applied migrations say about the history |
 
-An unreadable entry, a setting that is missing or a count that is higher than
+A queue consumer has no dead-letter queue only if the provider says so with an
+empty text. An unreadable entry, a setting that is missing or a count that is higher than
 the list gives `unknown`, not a finding. A queue consumer that does not say which
 Worker it is, or a Durable Object namespace that does not, could be the declared
 one, so nothing is called absent then.
@@ -106,6 +131,7 @@ From Cloudflare's OpenAPI description 4.0.0, read on 2026-12-24. A = `/accounts/
 | --- | --- |
 | `GET A/d1/database`, `A/storage/kv/namespaces`, `A/queues`, `A/workers/durable_objects/namespaces` | by number |
 | `GET A/r2/buckets`, `A/r2/buckets/{bucket_name}/objects`, `A/storage/kv/namespaces/{namespace_id}/keys` | by cursor |
+| `GET A/r2/buckets/{bucket_name}/domains/managed`, `…/domains/custom` | not paged |
 | `GET A/queues/{queue_id}/consumers` | not paged |
 | `POST A/d1/database/{database_id}/query` | not paged |
 
@@ -114,7 +140,7 @@ An empty page with a cursor is not the end of a list.
 ## On the bounded transport
 
 `integrated.test.ts` runs every view on the transport of #82 and the simulator
-of #74, in production and in preview. It is skipped here until both are merged.
+of #74, in production and in preview.
 The simulator runs no SQL, so SQLite stands in for it.
 
 - Give that transport `TEMPLATE_TEXTS` for its request bodies.

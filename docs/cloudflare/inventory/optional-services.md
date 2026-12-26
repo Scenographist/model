@@ -104,7 +104,7 @@ answers, `permission` is `verified`; after a refusal it is `refused`.
 ## On the bounded transport
 
 One test runs all five services on the transport of #82, and expects the same
-facts as from the test double. It is skipped here until #82 and #74 are merged.
+facts as from the test double.
 The simulator has none of these services, so fixed answers stand in for them.
 
 ## Limits
@@ -113,6 +113,8 @@ The simulator has none of these services, so fixed answers stand in for them.
 - The description leaves the shape of a model open. The fields `name` and
   `task.name` are an assumption. An entry without them is dropped, and the result
   says `malformed-item`.
+- A version that names another workflow is dropped too, also when the id of this one
+  is not readable. Then no number of versions is shown. Versions that name none are believed.
 - `reviewed.v1.json` holds the records that the catalogue asks for. They take
   effect when the pull request is reviewed and merged, and prove nothing before.
 

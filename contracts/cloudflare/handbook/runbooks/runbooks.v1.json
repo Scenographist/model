@@ -25,13 +25,13 @@
   },
   "catalogue": {
    "value": "v1",
-   "state": "unverified",
-   "note": "catalog.v1.json on the branch cf/catalog, not merged yet"
+   "state": "observed",
+   "note": "Schema of catalog.v1.json from #73"
   },
   "policy": {
    "value": "v1",
-   "state": "unverified",
-   "note": "The schemas of #83 on the branch cf/policy, not merged yet"
+   "state": "observed",
+   "note": "Schema of the policy decisions from #83"
   },
   "wrangler": {
    "value": "none",

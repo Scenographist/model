@@ -103,6 +103,9 @@ function definition(bytes: Uint8Array, left: Room): FixtureFile {
     return { name: m.attrs['Name'] ?? '', footprint: slots.size, geometries: [...used] };
   });
   if (!modes.length) problems.push('no DMX mode');
+  // GDTF tables 3 and 4: these have no default and are not marked optional. BlenderDMX 2.3.2 stops at a file without a short name.
+  const lacks = [...['Name', 'ShortName', 'LongName', 'Manufacturer', 'Description', 'FixtureTypeID'].filter((a) => type.attrs[a] === undefined), ...['AttributeDefinitions', 'Geometries', 'DMXModes'].filter((c) => !child(type, c))];
+  if (lacks.length) problems.push(`the fixture type has no ${lacks.join(', ')}`);
   if (references.length) unread.push('geometry references: their channels are not in the footprint');
   // The standard's default when a beam does not state its angle.
   const first = all(type, 'Beam')[0], beam = first ? Number(first.attrs['BeamAngle'] ?? 25) : NaN;

@@ -16,10 +16,10 @@ const PROPOSAL = object({ tool: { const: 'change.plan' }, action: oneOf('configu
 /** All text in a finding is one of the rules' own sentences, so nothing from a provider can appear in it. */
 export const FINDING: Schema = object({
   ref: REF, ruleId: oneOf(...RULE_IDS), ruleVersion: int(1, 1000), ruleRef: REF, targetRef: REF, subject: SUBJECT, classification: oneOf(...CLASSES), severity: oneOf(...SEVERITIES, 'not-rated'), confidence: oneOf('high', 'medium', 'none'),
-  evidenceRefs: list(REF, 50, { uniqueItems: true }), coverage: oneOf('complete', 'partial', 'none'), conditions: CODES, reasons: CODES, impact: words((r) => r.impact),
-  remediation: object({ step: oneOf(MISSING_STEP, ...RULES.map((r) => r.step)), proposal: PROPOSAL }, ['proposal']), verification: words((r) => r.verify), expiry: UTC,
+  evidenceRefs: list(REF, 50, { uniqueItems: true }), source: words((r) => r.source), observedAt: UTC, coverage: oneOf('complete', 'partial', 'none'), conditions: CODES, reasons: CODES, impact: words((r) => r.impact),
+  remediation: object({ step: oneOf(MISSING_STEP, ...RULES.map((r) => r.step)), proposal: PROPOSAL }, ['proposal']), verification: words((r) => r.verify), limitations: list(oneOf(...new Set(RULES.flatMap((r) => r.limits))), 5, { minItems: 1, uniqueItems: true }), expiry: UTC,
   exception: object({ id: CODE, state: oneOf('active', 'expired', 'not-yet-valid', 'does-not-cover'), expiresAt: UTC }),
-}, ['subject', 'exception']);
+}, ['subject', 'observedAt', 'exception']);
 const COUNT = int(0, 100_000);
 const SUMMARY = object({ ruleRef: REF, ruleId: oneOf(...RULE_IDS), ruleVersion: int(1, 1000), passed: COUNT, deviations: COUNT, missing: COUNT, accepted: COUNT });
 const OUTCOME = oneOf('pass', 'deviation', 'unknown', 'not-there');
@@ -28,9 +28,9 @@ export const CHANGE: Schema = object({ targetRef: REF, subject: SUBJECT, verdict
 const refTo = (name: string): string => request(name)['target'] as string;
 const tls = RULES[0]!;
 const finding: JsonObject = {
-  ref: refTo('finding'), ruleId: tls.id, ruleVersion: tls.version, ruleRef: ruleRefOf(tls), targetRef: refTo('zone'), classification: 'deviation', severity: 'critical', confidence: 'high', evidenceRefs: [refTo('snapshot')], coverage: 'complete',
+  ref: refTo('finding'), ruleId: tls.id, ruleVersion: tls.version, ruleRef: ruleRefOf(tls), targetRef: refTo('zone'), classification: 'deviation', severity: 'critical', confidence: 'high', evidenceRefs: [refTo('snapshot')], source: tls.source, observedAt: '2026-01-01T00:00:00.000Z', coverage: 'complete',
   conditions: ['mode-flexible'], reasons: [], impact: tls.impact, remediation: { step: tls.step, proposal: { tool: 'change.plan', action: 'configure', kind: 'zone.setting', targetRef: refTo('zone'), needs: ['desiredRef', 'snapshotRef', 'ownerRef'] } },
-  verification: tls.verify, expiry: '2026-01-01T01:00:00.000Z',
+  verification: tls.verify, limitations: [...tls.limits], expiry: '2026-01-01T01:00:00.000Z',
 };
 const shared = {
   variant: 'default', discriminator: null, provider: { kind: 'local' }, permissions: { auth: 'none', candidates: [], evidence: null }, scope: { boundary: 'project', targets: ['project'] }, effect: 'none',

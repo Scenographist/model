@@ -3,14 +3,14 @@
  * can judge it before it is trusted to judge anything else.
  */
 import { aabbOverlap } from './bounds.ts';
-import { GeometryError } from './contract.ts';
+import { GeometryError, checkCoordinates } from './contract.ts';
 import { q2, type P3 } from './exact.ts';
 import { SCENE, Z_UP_MM, convertPoint, frameChange, rotationXYZ, transform, transpose } from './frames.ts';
 import { booleanVolumes, topology, volumeQ } from './mesh.ts';
 import {
   containment, intersectionAreaQ, locate, pointSegmentDistance, polygonDefect, requireSimple, roundOffsetArea, segmentRelation, signedArea, type Polygon,
 } from './polygon.ts';
-import type { Candidate } from './suite.ts';
+import type { Candidate, PlacedBox } from './suite.ts';
 
 const edges = (p: Polygon) => p.map((a, i) => [a, p[(i + 1) % p.length]!] as const);
 /** Exact contact test, then the smallest endpoint-to-segment distance. */
@@ -22,12 +22,17 @@ function polygonGap(a: Polygon, b: Polygon): number {
   );
 }
 
+function requireBox(b: PlacedBox): void {
+  checkCoordinates([b.centre, b.size]);
+  if (b.size.some((x) => x < 0)) throw new GeometryError('MALFORMED_INPUT', `box size ${b.size.join(' × ')}`);
+}
+
 export const exactReference: Candidate = {
   source: { implementation: 'model:exact-rational', version: '1', method: 'exact rational predicates; floats only for square roots and trigonometry' },
   operations: {
     'polygon.area': (p) => { requireSimple(p); return signedArea(p).abs().toNumber(); },
     'polygon.valid': (p) => polygonDefect(p) === null,
-    'polygon.contains': (q, p) => locate(q, p) !== 'outside',
+    'polygon.contains': (q, p) => { requireSimple(p); return locate(q, p) !== 'outside'; },
     'polygon.intersects': (a, b) => containment(a, b) !== 'disjoint',
     'polygon.intersectionArea': (a, b) => intersectionAreaQ(a, b).toNumber(),
     'polygon.distance': polygonGap,
@@ -49,12 +54,15 @@ export const exactReference: Candidate = {
     },
     'rotation.apply': (deg, v) => transform(rotationXYZ(deg), v),
     'box.aabb': (b) => {
+      requireBox(b);
       const r = rotationXYZ(b.rotation);
       const e = r.map((row) => row.reduce((n, x, i) => n + (Math.abs(x) * b.size[i as 0]!) / 2, 0));
       return { min: b.centre.map((c, i) => c - e[i]!) as unknown as P3, max: b.centre.map((c, i) => c + e[i]!) as unknown as P3 };
     },
     'aabb.overlapVolume': (a, b) => aabbOverlap(a, b).volume.toNumber(),
     'segment.boxEntry': (from, to, b) => {
+      requireBox(b);
+      checkCoordinates([from, to]); // a comparison with NaN is false, which would read as a miss
       const inv = transpose(rotationXYZ(b.rotation));
       const local = (p: P3) => transform(inv, [p[0] - b.centre[0], p[1] - b.centre[1], p[2] - b.centre[2]]);
       const a = local(from), c = local(to);
@@ -77,7 +85,11 @@ export const exactReference: Candidate = {
     },
     'mesh.unionVolume': (a, b) => booleanVolumes(a, b).union.toNumber(),
     'mesh.intersectionVolume': (a, b) => booleanVolumes(a, b).intersection.toNumber(),
-    'cylinder.volume': (r, h) => Math.PI * r * r * h,
+    'cylinder.volume': (r, h) => {
+      checkCoordinates([[r, h]]);
+      if (r <= 0 || h <= 0) throw new GeometryError('MALFORMED_INPUT', `cylinder of radius ${r} and height ${h}`);
+      return Math.PI * r * r * h;
+    },
     'polygon.offsetArea': roundOffsetArea,
     'frame.sceneToZUpMillimetres': (p) => convertPoint(p, frameChange(SCENE, Z_UP_MM)),
   },

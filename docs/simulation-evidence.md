@@ -36,6 +36,7 @@ A solver runs at h, h/2 and h/4. If the error is C·hᵖ then log₂(e₁/e₂) 
 | `unstable`, `wrong-order`, `above-tolerance`, `below-rounding` | refused, with the reason |
 
 Fewer than three levels, uneven halving, a reference that is not a number, and a solver used as its own reference are all refused.
+A refinement of one solver does not support a claim about another.
 
 | Solver | Order | Stable while |
 |---|---|---|
@@ -60,8 +61,16 @@ The product's render-and-simulation and audio oracle libraries and its listener 
 
 ## Receipts
 
-The v1 domain receipt has no domain for rendering or simulation, so `scenographist.render-sim-oracle/1` is refused and these reports stay
-outside the envelopes. Product pull request 969 is outside this session's access and was **not** checked. No v2 support is claimed.
+At the pin `0c376906` the v1 domain receipt has no domain for rendering or simulation, so `scenographist.render-sim-oracle/1` is refused and
+these reports stay outside the envelopes.
+
+Product pull request 969 was merged after the pin, as `7068ed70`. It adds `sceno.intelligence.domain-receipt/v2` with the domains `render` and
+`simulation`. It was run here on product `76a14e65` with pull request 1053 added: 163 of 163 cases passed and were verified by replay, among
+them 116 measurements of the render oracle and 47 of the simulation oracle. That receipt says of itself: environment `software`, backend
+`cpu-reference`, no receiver. This repository holds no record of that run, so the numbers cannot be
+checked from here. It is a check of arithmetic, not of a room, a lamp or a GPU.
+
+This repository still takes v1 only. When the pin moves past `7068ed70`, the test that expects the refusal fails, and v2 has to be read on purpose.
 
 ```bash
 npm test -- tests/production/simulation/simulation.test.ts

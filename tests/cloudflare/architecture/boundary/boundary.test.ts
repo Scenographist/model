@@ -173,8 +173,8 @@ test('this repository does not cross the boundary, and every exception is used',
   const exceptions = contract('exceptions.v1.json') as Exception[];
   assert.deepEqual(scanBoundary(root, exceptions), []);
   const all = scanBoundary(root);
-  const present = (file: string) => { try { readFileSync(`${root}${file}`); return true; } catch { return false; } };
-  for (const e of exceptions) if (present(e.file)) assert.ok(all.some((f) => f.file === e.file && f.rule === e.rule), `${e.file} no longer needs its exception`);
+  // An exception for a file that is gone would wait for the next file of that name.
+  for (const e of exceptions) assert.ok(all.some((f) => f.file === e.file && f.rule === e.rule), `${e.file} no longer needs its exception`);
   const reachesScan = /['"][^'"]*\/scan\.ts['"]/;
   assert.ok(!reachesScan.test(readFileSync(`${root}src/cloudflare/architecture/boundary/index.ts`, 'utf8')), 'the scan stays out of the interface');
 });

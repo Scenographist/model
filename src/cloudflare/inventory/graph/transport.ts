@@ -90,8 +90,8 @@ export function overTransport<Q, C extends { readonly requestId: string }>({ cat
         const single = !spec.paging || spec.paging.codec === 'single';
         return {
           ok: true, result: spec.provider.kind === 'graphql' ? body['data'] : body['result'], requestId,
-          // One answer that holds everything is not read again for its next part.
-          next: single ? null : result.next ?? null, ...(result.warnings.includes('provider-partial') ? { partialErrors: 1 } : {}), ...(result.warnings.some((w) => EARLY.includes(w)) ? { incomplete: true as const } : {}),
+          // One answer that holds everything is not read again for its next part. The page limit is about what an agent sees of it.
+          next: single ? null : result.next ?? null, ...(result.warnings.includes('provider-partial') ? { partialErrors: 1 } : {}), ...(result.warnings.some((w) => EARLY.includes(w) && !(single && w === 'page-limit')) ? { incomplete: true as const } : {}),
         };
       } finally {
         kept.delete(requestId);

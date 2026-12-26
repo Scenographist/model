@@ -4,10 +4,10 @@
  * question, answered in framing.ts.
  */
 import { ONE, Q, ZERO, cross2, lerp2, q2, sub2, toP3, type P2, type P3, type Q2, type Q3 } from '../geometry/exact.ts';
-import { locateQ } from '../geometry/polygon.ts';
+import { locateQ, pointSegmentDistance } from '../geometry/polygon.ts';
 import { checkCoordinates } from '../geometry/contract.ts';
+import { besideDoor, sharedWall, withoutDoors } from './graph.ts';
 import { RouteError, type ClaimResult, type RouteScene, type Solid, type Unknown, type Witness } from './contract.ts';
-import { portalCentre, portalWidth } from './graph.ts';
 
 export interface Sight {
   /** [x, y, z], y up. */
@@ -51,6 +51,8 @@ export function segmentThroughPrism(a: P3, b: P3, outline: readonly P2[], base: 
   }
   return graze ? { kind: 'graze', at: point(graze) } : null;
 }
+/** An eye or a target this near to a line or a face is on it. Turned and rounded coordinates never are exactly. */
+const NEAR_M = 1e-5;
 const extent = (s: Solid) => [s.base ?? -Infinity, s.top ?? Infinity] as const;
 
 export function visibility(scene: RouteScene, { eye, target }: Sight): ClaimResult {
@@ -63,23 +65,34 @@ export function visibility(scene: RouteScene, { eye, target }: Sight): ClaimResu
     ],
   };
   checkCoordinates([eye, ...target.points]);
-  if (!scene.solids.some((s) => s.id === target.id) || !target.points.length)
+  const solid = scene.solids.find((s) => s.id === target.id);
+  if (!solid || !target.points.length)
     return { ...base, answer: 'unknown', witnesses: [], unknowns: [{ code: 'MISSING_TARGET', subject: target.id, detail: target.points.length ? 'not in this revision of the scene' : 'no target points were given' }] };
+  // Seeing a point beside the target is not seeing the target.
+  const off = target.points.findIndex((p) => {
+    const q: P2 = [p[0], p[2]], near = locateQ(q2(q), solid.outline.map(q2)) !== 'outside' || solid.outline.some((a, i) => pointSegmentDistance(q, a, solid.outline[(i + 1) % solid.outline.length]!) <= NEAR_M);
+    return !near || (solid.base !== null && p[1] < solid.base - NEAR_M) || (solid.top !== null && p[1] > solid.top + NEAR_M);
+  });
+  if (off >= 0) return { ...base, answer: 'unknown', witnesses: [], unknowns: [{ code: 'MISSING_TARGET', subject: target.id, detail: `point ${off + 1} is not on it` }] };
   if (target.points.some((p) => p.every((v, i) => v === eye[i]))) throw new RouteError('MALFORMED_REQUEST', 'the eye is on the target point');
   const witnesses: Witness[] = [], unknowns = new Map<string, Unknown>();
   let seen = 0, hidden = 0;
+  const stretches = scene.portals.filter((p) => p.provenance === 'unknown').map((p) => ({ id: p.id, at: sharedWall(scene, p) }));
   target.points.forEach((point, n) => {
     const doubt: Unknown[] = [], walls: Witness[] = [], length = Math.hypot(...point.map((v, i) => v - eye[i]!));
     for (const s of scene.solids) {
       if (s.id === target.id || s.opaque === false) continue;
       const hit = segmentThroughPrism(eye, point, s.outline, ...extent(s));
       if (!hit) continue;
-      if (s.base === null || s.top === null) doubt.push({ code: 'UNKNOWN_HEIGHT', subject: s.id, detail: 'in the line of sight in plan' });
+      // A part of the wall where the door cannot be hides whatever the door is like.
+      const door = stretches.find(({ at }) => besideDoor(s, at)), sure = door && withoutDoors(s, stretches.map((x) => x.at)).some((x) => segmentThroughPrism(eye, point, x.outline, ...extent(s))?.kind === 'through');
+      if (door && !sure) doubt.push({ code: 'UNMEASURED_PORTAL', subject: door.id, detail: `it can be anywhere along ${s.id}, and its width was never measured or authored` });
+      else if (s.base === null || s.top === null) doubt.push({ code: 'UNKNOWN_HEIGHT', subject: s.id, detail: 'in the line of sight in plan' });
       else if (s.opaque === null) doubt.push({ code: 'UNKNOWN_OPACITY', subject: s.id, detail: 'in the line of sight' });
       else if (hit.kind === 'graze') doubt.push({ code: 'GRAZING_RAY', subject: s.id, detail: 'the line of sight touches it without passing through' });
       else walls.push({ kind: 'occluder', ids: [s.id], at: hit.at, clearanceM: null, detail: `hides point ${n + 1}, ${Math.hypot(...hit.at.map((v, i) => v - eye[i]!)).toFixed(3)} m along a ${length.toFixed(3)} m line` });
     }
-    if (!walls.length) for (const id of undrawnWalls(scene, eye, point)) doubt.push({ code: 'UNKNOWN_HEIGHT', subject: id, detail: 'the line crosses a room boundary where no wall is drawn' });
+    if (!walls.length) doubt.push(...undrawnWalls(scene, eye, point));
     if (walls.length) { hidden++; witnesses.push(...walls); } else if (doubt.length) for (const u of doubt) unknowns.set(`${u.code}:${u.subject}`, u); else seen++;
   });
   const total = target.points.length;
@@ -87,18 +100,22 @@ export function visibility(scene: RouteScene, { eye, target }: Sight): ClaimResu
   return { ...base, answer, witnesses, unknowns: [...unknowns.values()] };
 }
 
-/** Room boundaries the line crosses outside every portal and every drawn solid. */
-function undrawnWalls(scene: RouteScene, eye: P3, to: P3): string[] {
-  const a: P2 = [eye[0], eye[2]], b: P2 = [to[0], to[2]], out = new Set<string>();
+/** Room boundaries the line crosses where no wall is drawn, outside every door or through one that nobody measured. */
+function undrawnWalls(scene: RouteScene, eye: P3, to: P3): Unknown[] {
+  const a: P2 = [eye[0], eye[2]], b: P2 = [to[0], to[2]], out = new Map<string, Unknown>();
   for (const r of scene.rooms) r.outline.forEach((c, i) => {
     const d = r.outline[(i + 1) % r.outline.length]!, e: P2 = [d[0] - c[0], d[1] - c[1]], u: P2 = [b[0] - a[0], b[1] - a[1]], den = u[0] * e[1] - u[1] * e[0];
     if (den === 0) return;
-    const t = ((c[0] - a[0]) * e[1] - (c[1] - a[1]) * e[0]) / den, k = ((c[0] - a[0]) * u[1] - (c[1] - a[1]) * u[0]) / den;
-    if (t <= 0 || t >= 1 || k < 0 || k > 1) return;
+    const end = NEAR_M / Math.hypot(...u), t = ((c[0] - a[0]) * e[1] - (c[1] - a[1]) * e[0]) / den, k = ((c[0] - a[0]) * u[1] - (c[1] - a[1]) * u[0]) / den;
+    if (t <= end || t >= 1 - end || k < 0 || k > 1) return;
     const x: P2 = [a[0] + t * u[0], a[1] + t * u[1]];
-    const door = scene.portals.some((p) => { const m = portalCentre(p); return Math.hypot(x[0] - m[0], x[1] - m[1]) <= portalWidth(p) / 2; });
-    // A drawn wall there already gave its answer: over it, through it or against it.
-    if (!door && !scene.solids.some((s) => locateQ(q2(x), s.outline.map(q2)) !== 'outside')) out.add(`boundary:${r.id}`);
+    // On the opening itself, not only near its middle: another wall can pass close to a door.
+    const doors = scene.portals.filter((p) => p.rooms.includes(r.id) && pointSegmentDistance(x, ...p.jambs) <= 1e-6), vague = doors.find((p) => p.provenance === 'unknown');
+    if (doors.length && !vague) return;
+    // A drawn wall there already gave its answer: over it, through it or against it. A bench or the target says nothing about the wall.
+    if (scene.solids.some((s) => s.role === 'wall' && locateQ(q2(x), s.outline.map(q2)) !== 'outside')) return;
+    const subject = vague ? vague.id : `boundary:${r.id}`;
+    out.set(subject, vague ? { code: 'UNMEASURED_PORTAL', subject, detail: 'the line goes through it, and its width was never measured or authored' } : { code: 'UNKNOWN_HEIGHT', subject, detail: 'the line crosses a room boundary where no wall is drawn' });
   });
-  return [...out].sort();
+  return [...out.values()].sort((p, q) => (p.subject < q.subject ? -1 : 1));
 }

@@ -130,7 +130,15 @@
     "method": "GET"
    }
   },
-  "otherApi": {}
+  "otherApi": {},
+  "subdomain": {
+   "enabled": false,
+   "previews_enabled": false
+  },
+  "developmentUrl": {
+   "enabled": false
+  },
+  "bucketDomains": []
  },
  "worker": {
   "target": "@api-worker",
@@ -330,6 +338,20 @@
     "fixed": "9.0.0",
     "severity": "critical",
     "reviewedIn": null
+   }
+  ],
+  "workers": [
+   {
+    "target": "@api-worker",
+    "workersDev": false,
+    "previewUrls": false
+   }
+  ],
+  "buckets": [
+   {
+    "target": "@assets",
+    "developmentUrl": false,
+    "customDomains": false
    }
   ]
  },

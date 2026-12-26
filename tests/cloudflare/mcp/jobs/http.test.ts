@@ -171,3 +171,27 @@ test('the version in the body must equal the header, and a message must be JSON-
   assert.equal(body(await send({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: { _meta: { [`${M}protocolVersion`]: '2025-11-25', [`${M}clientCapabilities`]: {} } } }))['error'].code, -32020);
   assert.equal((await send({ method: 'tools/list' })).status, 400);
 });
+
+test('a renewed token carries the session on, and an older or withdrawn one does not end it', async () => {
+  const clock = new ManualClock(), session = new FixtureSession(PROFILES['fixture-stage']!, clock), start = clock.now(), registry = compileRegistry(FIXTURE_OPERATIONS), withdrawn = new Set<number>();
+  // As a real one does, this port knows nothing for claims that have ended.
+  const live = (c: TokenClaims): TrustedSession | null => (c.expiresAt > clock.now() && !withdrawn.has(c.expiresAt) ? session.value : null);
+  let gateways = 0;
+  const channel = new HttpChannel(config, {
+    clock, session: live,
+    verify: async (t) => { const expiresAt = start + Number(t.split('.').at(-1)) * 1000; return withdrawn.has(expiresAt) ? null : { issuer: config.issuer, audience: [config.resource], subject: 'agent-stage', notBefore: start, expiresAt, scopes: ['connector:read'] }; },
+    gateway: (_s, current) => { gateways++; let n = 0; return new Gateway({ registry, session: { current }, policy: new FixturePolicy(PROFILES['fixture-stage']!.offered), broker: new FixtureBroker(), audit: new FixtureAudit(), clock, newId: () => String(n++).padStart(32, '0') }); },
+  });
+  const s = setup(), ask = async (seconds: number): Promise<string> => { const r = await channel.handle(s.request('tools/call', s.call, { headers: { Authorization: `Bearer ${TOKEN}.${seconds}` } })); return r.status === 200 ? body(r)['result']?.structuredContent.status ?? body(r)['error'].message : String(r.status); };
+  assert.equal(await ask(60), 'ok');
+  clock.advance(50_000);
+  assert.deepEqual([await ask(120), await ask(60)], ['ok', 'ok'], 'both are valid, and the older one is used last');
+  clock.advance(11_000);
+  assert.deepEqual([await ask(60), await ask(120)], ['401', 'ok']);
+  // The longest one is withdrawn while a shorter one is still good.
+  assert.equal(await ask(300), 'ok');
+  withdrawn.add(start + 300_000);
+  assert.deepEqual([await ask(300), await ask(120)], ['401', 'ok']);
+  clock.advance(60_000);
+  assert.deepEqual([await ask(120), gateways], ['401', 1], 'and all of them share one budget');
+});
