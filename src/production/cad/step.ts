@@ -10,9 +10,11 @@
  *             two angles gives ±(R²HΔθ + c·RH∫e dθ).
  */
 import { createHash } from 'node:crypto';
+import { Refusal } from '../../core/refusal.ts';
 import { transform, multiply, transpose, type Mat3 } from '../../spatial/geometry/frames.ts';
 import type { P3 } from '../../spatial/geometry/exact.ts';
 import type { CadPart, CadRecord, Shape } from './contract.ts';
+import { bounded, Budget } from '../bounded.ts';
 import { Model, flag, items, num, parsePart21, refId, text, type Value } from './part21.ts';
 
 const add = (a: P3, b: P3): P3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], sub = (a: P3, b: P3): P3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -93,15 +95,22 @@ function measureShell(m: Model, shell: Value): Measured {
   return { volume, area, corners: [...corners.values()], planar, curved, defect };
 }
 
+const MAX_OCCURRENCES = 10_000;
+const OTHER_SHAPES = ['BREP_WITH_VOIDS', 'FACETED_BREP', 'SHELL_BASED_SURFACE_MODEL', 'EXTRUDED_AREA_SOLID', 'REVOLVED_AREA_SOLID', 'CSG_SOLID', 'TESSELLATED_SOLID', 'TRIANGULATED_FACE_SET'];
 export interface StepSolid extends CadPart { readonly areaM2: number }
 /** One part per occurrence. A file without an assembly gives one part per solid, named by the solid. */
-export function readStep(source: string): CadRecord & { readonly parts: readonly StepSolid[] } {
+type StepRecord = CadRecord & { readonly parts: readonly StepSolid[] };
+export const readStep = (source: string): StepRecord => bounded('MALFORMED_PART21', source.length, () => read(source));
+function read(source: string): StepRecord {
   const m = new Model(parsePart21(source)), problems: string[] = [];
   const unit = m.all('SI_UNIT').find((u) => flag(u.args[1]) === 'METRE'), prefix = unit ? flag(unit.args[0]) : undefined;
   const declaredUnit = unit === undefined ? null : prefix === 'MILLI' ? 'mm' : prefix === null ? 'm' : null, k = declaredUnit === 'mm' ? 1e-3 : 1;
   if (!declaredUnit) problems.push('the length unit is missing or is neither metre nor millimetre');
+  // A solid is measured once, however often it is used, and every copy of its corners counts.
+  const measured = new Map<number, Measured>(), budget = new Budget('MALFORMED_PART21');
   const solid = (id: string, name: string, brep: number, at: Axes): StepSolid => {
-    const s = measureShell(m, m.get({ ref: brep }, 'MANIFOLD_SOLID_BREP').args[1]!), ok = s.defect === null && declaredUnit !== null;
+    const s = measured.get(brep) ?? measureShell(m, m.get({ ref: brep }, 'MANIFOLD_SOLID_BREP').args[1]!), ok = s.defect === null && declaredUnit !== null;
+    measured.set(brep, s); budget.take(s.corners.length, 'corners');
     const shape: Shape = { form: 'exact-solid', volumeM3: ok ? s.volume * k ** 3 : null, defect: s.defect, corners: s.corners.map((p) => mul(apply(at, p), k)), faces: { planar: s.planar, curved: s.curved } };
     return { id, name, className: null, shape, areaM2: s.area * k * k };
   };
@@ -110,6 +119,8 @@ export function readStep(source: string): CadRecord & { readonly parts: readonly
   const shapeOf = new Map<number, number>();
   for (const s of m.all('SHAPE_DEFINITION_REPRESENTATION')) { const pd = refId(m.get(s.args[0], 'PRODUCT_DEFINITION_SHAPE').args[2]), rep = refId(s.args[1]); if (pd !== null && rep !== null) shapeOf.set(pd, rep); }
   const solidsIn = (pd: number) => { const rep = shapeOf.get(pd); return rep === undefined ? [] : items(m.get({ ref: rep }).args[1]).flatMap((v) => { const id = refId(v)!; return m.file.entities.get(id)?.parts[0]?.type === 'MANIFOLD_SOLID_BREP' ? [id] : []; }); };
+  /** An assembly that uses each part twice at every level doubles with each one. */
+  let visited = 0;
   const parts: StepSolid[] = [], parents: { child: string; parent: string }[] = [], uses = m.all('NEXT_ASSEMBLY_USAGE_OCCURRENCE');
   if (!uses.length) for (const b of m.all('MANIFOLD_SOLID_BREP')) parts.push(solid(text(b.args[0]), text(b.args[0]), b.id, IDENTITY));
   else {
@@ -119,9 +130,13 @@ export function readStep(source: string): CadRecord & { readonly parts: readonly
       if (nauo !== null) moves.set(nauo, compose(place(t[3]), inverse(place(t[2]))));
     }
     const children = new Set(uses.map((u) => refId(u.args[4]))), roots = [...new Set(uses.map((u) => refId(u.args[3])!))].filter((r) => !children.has(r));
+    const below = new Map<number, (typeof uses)[number][]>(), reached = new Set<number>();
+    for (const u of uses) { const pd = refId(u.args[3])!; below.set(pd, [...(below.get(pd) ?? []), u]); }
     const visit = (pd: number, at: Axes, parent: string, depth: number) => {
+      if (++visited > MAX_OCCURRENCES) throw new Refusal('MALFORMED_PART21', `more than ${MAX_OCCURRENCES} occurrences`);
       if (depth > 64) { problems.push('the assembly refers to itself'); return; }
-      for (const u of uses.filter((x) => refId(x.args[3]) === pd)) {
+      for (const u of below.get(pd) ?? []) {
+        reached.add(u.id);
         const id = text(u.args[0]), move = moves.get(u.id), child = refId(u.args[4])!;
         if (!move) problems.push(`${id} has no placement`);
         const here = compose(at, move ?? IDENTITY);
@@ -130,7 +145,15 @@ export function readStep(source: string): CadRecord & { readonly parts: readonly
         visit(child, here, id, depth + 1);
       }
     };
-    for (const r of roots) visit(r, IDENTITY, text(m.get(m.get(m.get({ ref: r }, 'PRODUCT_DEFINITION').args[2], 'PRODUCT_DEFINITION_FORMATION').args[2], 'PRODUCT').args[0]), 0);
+    for (const r of roots) {
+      const product = m.get(m.get(m.get({ ref: r }, 'PRODUCT_DEFINITION').args[2], 'PRODUCT_DEFINITION_FORMATION').args[2], 'PRODUCT').args, id = text(product[0]);
+      for (const b of solidsIn(r)) parts.push(solid(id, text(product[1]), b, IDENTITY));
+      visit(r, IDENTITY, id, 0);
+    }
+    if (uses.some((u) => !reached.has(u.id))) problems.push('the assembly refers to itself');
   }
+  const lost = m.all('MANIFOLD_SOLID_BREP').filter((b) => !measured.has(b.id)).length;
+  if (lost) problems.push(`${lost} solids are not linked to the assembly in a way this reader follows`);
+  for (const other of OTHER_SHAPES) { const n = m.all(other).length; if (n) problems.push(`${n} ${other} not read`); }
   return { reader: { name: 'model:step-brep', version: '1', mode: 'ran-here' }, inputSha256: createHash('sha256').update(source).digest('hex'), declaredUnit, parts, voids: [], parents, site: null, healing: null, problems };
 }

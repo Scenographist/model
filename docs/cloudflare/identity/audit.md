@@ -14,6 +14,7 @@ The ledger answers three questions that a log cannot: may this start, did it hap
 | Policy says yes | `decided` | No request at all, not even a state read |
 | The approval is used up | `reserved` | Nothing is sent |
 | Just before the write | `started` | Nothing is sent |
+| The provider took it, and nobody has looked yet | `accepted`, if the adapter says so with `Ledger.accept` | The caller gets `unknown`, and so does the next start |
 | An answer came | `succeeded` or `failed` | The caller gets `unknown`, and so does the next start |
 | No usable answer | `unknown` | The same |
 
@@ -23,8 +24,9 @@ After any failed write to the journal the ledger stops. Everything answers `AUDI
 ```
 decided ──► succeeded | failed            (reads)
 
-reserved ──► started ──► succeeded | failed
-    │            └─────► unknown ──► reconciled (applied | not-applied)
+reserved ──► started ──► accepted ──► succeeded | unknown
+    │            ├─────► succeeded | failed
+    │            └─────► unknown (a late `accepted` stays unknown) ──► reconciled (applied | not-applied)
     └──► failed (never sent)            ↺ readback, still unknown
 ```
 
@@ -34,6 +36,7 @@ A write is never sent again because its answer was lost. The target is read inst
 
 - The state is the one the plan foresaw: **applied**.
 - The state is the old one, and a minute has passed since the answer was lost: **not applied**. The time does not count from the start of the write, because an adapter may send late. It ends when the readback begins, because a slow one shows an old state. Before that it proves nothing, because the write may still arrive.
+- The provider said that it took the write, and the state is still the old one: **still unknown**, however long that lasts and also after a restart. Only the new state or a person settles it.
 - Anything else, or no reading: **still unknown**. So is a write whose plan expects the same state before and after, because reading cannot tell the two apart.
 
 A settled write may still arrive: the state that the plan foresaw can come from somebody else. So its target takes no other write until 15 minutes after the answer was lost. A new one gets `TARGET_QUIET` and keeps its approval. This also holds after a restart and after a person's resolution. Other targets stay open.
@@ -70,7 +73,7 @@ Each field takes one narrow form: an alias, a digest, a reference, a fixed word.
 
 A digest of a guessable value can be guessed. Treat the journal as private.
 
-**Versions.** Record, journal header, resolution and export each carry a `/v1` name. A new field or meaning needs a new version. A reader refuses versions it does not know.
+**Versions.** Record, journal header, resolution and export each carry a version in their name. A new field or meaning needs a new version. A reader refuses versions it does not know.
 
 ## Retention and access
 
@@ -106,9 +109,10 @@ Never delete a damaged journal to get going again: the unknown writes and used a
 - One line at a time: writes to the journal wait for each other. An `append` that never returns blocks new work, and sends nothing.
 - If the clock was wrong when a loss was written and the broker restarts, the waiting times can be too short by that error.
 - A readback compares digests. If the plan does not foresee the new state exactly, a person has to settle it.
-- The 15 minutes are a choice, not a promise of the provider. Nothing here can recall a request.
-- The planner (#89) has its own `Ledger` port with another shape, and brings its own store in memory. Nothing connects it to this ledger yet.
-- No durable store for a deployed broker exists yet. It has to implement `JournalStore`, with an `append` that fails when its last record is not `previous`.
+- The 15 minutes are a choice, not a promise of the provider. `settleMs` can be a function, for a kind of resource that takes longer. Nothing here can recall a request.
+- The planner (#89) has its own `Ledger` port with another shape. [The host composition](../architecture/planner-host.md) makes one entry of this ledger look like it.
+- A write that the provider took and that is not visible is `ACCEPTED_UNSEEN`. No waiting time settles it as not applied. Only the target or a person can.
+- `FileJournal` is the only durable store, for one process on one machine. A store for a deployed broker has to implement `JournalStore`, set `durable`, with an `append` that fails when its last record is not `previous`.
 
 ## Roll back
 
