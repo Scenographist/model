@@ -14,7 +14,7 @@ import { loadErrorMap, loadExpectations, loadRequests, runConformance, type Row 
 import { loadSiblings } from '../tests/cloudflare/verification/conformance/siblings.ts';
 
 const HERE = 'contracts/cloudflare/verification/conformance/', JOBS = 4;
-const COMPOSITIONS = ['stand-in', 'identity'] as const, EXTRA = ['writes', 'releases', 'recoveries', 'locals'] as const;
+const COMPOSITIONS = ['stand-in', 'identity'] as const, EXTRA = ['writes', 'releases', 'recoveries', 'locals', 'planners', 'optional', 'optional-identity'] as const;
 /** Each check belongs to one area, so the areas add up to the whole. */
 export const AREAS: Readonly<Record<string, readonly string[]>> = {
   'Read-only operations': ['success', 'one-of-many'],
@@ -30,7 +30,7 @@ export const AREAS: Readonly<Record<string, readonly string[]>> = {
   'Operations the suite cannot drive': ['behaviour'],
 };
 const AREA_OF = new Map(Object.entries(AREAS).flatMap(([a, checks]) => checks.map((c) => [c, a] as const)));
-const EXTRA_AREA = { writes: 'Write operations', releases: 'Deployment to development', recoveries: 'Production release and rollback', locals: 'Jobs, usage and health' } as const;
+const EXTRA_AREA = { writes: 'Write operations', releases: 'Deployment to development', recoveries: 'Production release and rollback', locals: 'Jobs, usage and health', planners: 'Planning and validating a change', optional: 'Optional services, switched on (stand-in)', 'optional-identity': 'Optional services, switched on (identity)' } as const;
 
 export interface Count { tested: number; failed: number; blocked: number; notApplicable: number }
 const none = (): Count => ({ tested: 0, failed: 0, blocked: 0, notApplicable: 0 });
@@ -62,6 +62,12 @@ async function part(kind: string, profile: string): Promise<unknown> {
   if (kind === 'releases') return (await import('../tests/cloudflare/verification/conformance/releases.ts')).checkReleases();
   if (kind === 'recoveries') return (await import('../tests/cloudflare/verification/conformance/recoveries.ts')).checkRecoveries();
   if (kind === 'locals') return (await import('../tests/cloudflare/verification/conformance/locals.ts')).checkLocals();
+  if (kind === 'planners') return (await import('../tests/cloudflare/verification/conformance/planners.ts')).checkPlanners();
+  if (kind.startsWith('optional')) {
+    const { againstOptional } = await import('../tests/cloudflare/verification/conformance/siblings.ts'), { fresh, gone, report } = await againstOptional(undefined, kind === 'optional-identity');
+    if (gone.length) throw new Error(`no longer fails, so take it off the list: ${gone.join('; ')}`);
+    return report.rows.filter((r) => ['tested', 'failed'].includes(r.outcome)).map((r) => ({ operation: r.operation, check: r.check, known: r.outcome === 'failed' && !fresh.includes(`${r.operation} ${r.check}: ${r.detail}`), problems: r.outcome === 'failed' ? [r.detail] : [] }));
+  }
   const siblings = await loadSiblings({ identity: kind === 'identity' });
   if (!siblings) throw new Error('a part of the connector is missing');
   const r = await runConformance({ subject: 'reading tools', ...siblings, profiles: [profile], requests: loadRequests(`${HERE}requests.json`), expectations: loadExpectations(`${HERE}expectations.catalog.json`), errors: loadErrorMap(`${HERE}errors.json`) });
@@ -87,7 +93,7 @@ async function whole(file: string | undefined): Promise<void> {
     for (const r of rows) if (r.outcome === 'blocked' || r.outcome === 'failed') why[`${r.outcome}: ${r.detail}`] = [...new Set([...(why[`${r.outcome}: ${r.detail}`] ?? []), r.operation])].sort();
     return [c, { total, areas, why, digests: Object.fromEntries(profiles.map((p, i) => [p, runs[i].digest])) }];
   }));
-  const extra = Object.fromEntries(EXTRA.map((e) => { const rows = results.get(`${e} -`) as { problems: string[] }[]; return [EXTRA_AREA[e], { tested: rows.length, failed: rows.filter((r) => r.problems.length).length }]; }));
+  const extra = Object.fromEntries(EXTRA.map((e) => { const rows = results.get(`${e} -`) as { operation?: string; problems: string[]; known?: boolean }[]; return [EXTRA_AREA[e], { tested: rows.length, failed: rows.filter((r) => r.problems.length).length, known: rows.filter((r) => r.known).length }]; }));
   const line = (name: string, c: Count) => `| ${name} | ${c.tested + c.failed} | ${c.failed} | ${c.blocked} | ${c.notApplicable} |`;
   for (const [c, r] of Object.entries(compositions)) {
     console.log(`\n${c}\n\n| Area | Judged | Failed | Blocked | Not applicable |\n| --- | ---: | ---: | ---: | ---: |`);
@@ -95,8 +101,8 @@ async function whole(file: string | undefined): Promise<void> {
     console.log(line('All', r.total));
     for (const [w, ops] of Object.entries(r.why)) console.log(`- ${w}: ${ops.length} (${ops.join(', ')})`);
   }
-  console.log('\n| Suite | Judged | Failed |\n| --- | ---: | ---: |');
-  for (const [a, n] of Object.entries(extra)) console.log(`| ${a} | ${n.tested} | ${n.failed} |`);
+  console.log('\n| Suite | Judged | Failed | Of those, known and reported |\n| --- | ---: | ---: | ---: |');
+  for (const [a, n] of Object.entries(extra)) console.log(`| ${a} | ${n.tested} | ${n.failed} | ${n.known} |`);
   if (file) writeFileSync(file, `${JSON.stringify({ evidence: 'simulated', compositions, suites: extra }, null, 1)}\n`);
   const nothing = Object.entries(compositions).flatMap(([c, r]) => empty(r.areas, {}).map((a) => `${c}: ${a}`)).concat(empty({}, extra));
   for (const n of nothing) console.error(`Nothing was judged in ${n}`);

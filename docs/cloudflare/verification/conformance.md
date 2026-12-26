@@ -105,13 +105,13 @@ In the table of reading tools these seven operations still count as blocked, bec
 
 ## On `main`
 
-All parts are on `main` since 25 December 2026. One command runs both compositions, all six profiles and the four other suites, and fails when a check fails or an area judges nothing. It does not fail when more is blocked, so read that column. It takes three to four minutes on four cores:
+All parts are on `main` since 25 December 2026. One command runs both compositions, all six profiles and the seven other suites, and fails when a check fails or an area judges nothing. A failure on the list of known ones is counted apart, and still fails the command. It does not fail when more is blocked, so read that column. It takes three to four minutes on four cores:
 
 ```bash
 node bin/run.mjs scripts/measure-conformance.ts
 ```
 
-At `ff63b10`, all simulated, receipt `2026-12-25-13.json`. The stand-in and the identity composition gave the same numbers:
+On `84933b5` with the code of this change, all simulated. The stand-in and the identity composition gave the same numbers, and they are those of `ff63b10` (receipt `2026-12-25-13.json`):
 
 | Area | Judged | Failed | Blocked | Not applicable |
 |---|---:|---:|---:|---:|
@@ -128,16 +128,25 @@ At `ff63b10`, all simulated, receipt `2026-12-25-13.json`. The stand-in and the 
 | Operations the suite cannot drive | 0 | 0 | 44 | 0 |
 | **All** | 3915 | 0 | 67 | 3053 |
 
-| Suite | Judged | Failed |
-|---|---:|---:|
-| Write operations | 350 | 0 |
-| Deployment to development | 25 | 0 |
-| Production release and rollback | 26 | 0 |
-| Jobs, usage and health | 85 | 0 |
+| Suite | Judged | Failed | Of those, known and reported |
+|---|---:|---:|---:|
+| Write operations | 350 | 0 | 0 |
+| Deployment to development | 25 | 0 | 0 |
+| Production release and rollback | 26 | 0 | 0 |
+| Jobs, usage and health | 85 | 0 | 0 |
+| Planning and validating a change | 132 | 0 | 0 |
+| Optional services, switched on (stand-in) | 449 | 6 | 6 |
+| Optional services, switched on (identity) | 449 | 6 | 6 |
+
+The six failures are one defect in six profiles: `capability.inspect/workflows` counts a version that belongs to another workflow. It was reported on 26 December 2026, and until it is fixed the command ends with 1.
+
+**Planning.** `planners.ts` runs `change.plan` and `change.validate` for create, configure, update, deploy, rollback and delete, with 11 checks each: the right plan, closed input, handles of nobody, the state or the owner of another resource, an old look, a resource that could not be read, a source that breaks, no ledger, forbidden text, and the same question twice. The answers are in `expectations.planners.json`, worked out by hand. A planner sends nothing, so a broken source takes the place of a provider error. Twelve planted defects are each found. These run in the planner's own in-memory world, so the twelve rows of the main table stay blocked.
+
+**Optional services.** The simulator holds one of each of the five services of #88 when `optionalServices` is set. `expectations.optional.json` says what each may answer. Three planted defects are each found.
 
 "Judged" is the denominator of "Failed". Read them with these limits:
 
-- **Blocked is not passed.** 44 of the 67 are operations that this table cannot drive: 12 planning, 8 state, 9 edge, 6 release and 2 posture operations, and 7 for jobs, usage and health. The four suites below the table drive most of them on other hosts, with stand-ins for approvals and ledger. Planning and posture have only their own tests. The other 23 are permissions whose source is a proposal and not the provider.
+- **Blocked is not passed.** 44 of the 67 are operations that this table cannot drive: 12 planning, 8 state, 9 edge, 6 release and 2 posture operations, and 7 for jobs, usage and health. The suites below the table drive most of them on other hosts, with stand-ins for approvals and ledger. Posture has only its own tests. The other 23 are permissions whose source is a proposal and not the provider.
 - **No write is judged in the main table.** Its 1,272 rows about approval, single use, drift and lost answers are all "not applicable", because every operation it can drive only reads. The evidence for writes is the 350 checks.
 - **Pagination** rests on 40 rows: few operations return pages.
 
@@ -193,9 +202,9 @@ This was a review by an agent. No person has reviewed the answers.
 - The reference broker in the tests exists to test this suite. It is not the connector.
 - `errors.json` allows two codes where #62 leaves room for two readings. Tighten it when #82 has decided.
 - Rows about versions, builds, deployments and routes name no project, so no adapter could notice another project's row in them. `provider-mixup` is skipped there, with that reason.
-- The identity composition covers reads. The state changes run with stand-ins for approvals and ledger. The planner's own tools (#89) are not covered here.
-- Optional services are only checked while disabled. The simulator has none of them.
-- Not covered: planners' content, and a real process boundary.
+- The identity composition covers reads. The state changes run with stand-ins for approvals and ledger. The planner's own tools (#89) run in their own world and not behind this broker.
+- In the main table the optional services are checked while disabled. The shapes the simulator gives them come from documentation and not from an account.
+- Not covered: a real process boundary.
 - Ownership of the expectations is with one session so far. They need an independent review.
 
 ## Roll back
