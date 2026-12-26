@@ -13,9 +13,10 @@ export const VIEWPORT = Object.freeze({
   /** Off while a sun is chosen. */
   key: { intensity: 2, from: [10, 20, 10] as const },
   /** On only when somebody chooses a sun. The only light that casts shadows. */
-  sun: { intensity: 3, shadowMap: 2048 },
+  sun: { intensity: 3, color: "#fff4e0", shadowMap: 2048 },
   /** Every stage light gets the same strength, whatever it is. */
   fixture: { candela: 40, decay: 1.5, penumbra: 0.3 },
+  background: "#111615",
   camera: { near: 0.01, far: 200_000, verticalFovDeg: 45 },
 });
 

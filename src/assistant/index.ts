@@ -10,9 +10,11 @@
 import type { SourceSpan, SymbolIndex } from "../index/index.ts";
 import { digestOf, Refusal } from "../product/index.ts";
 import { Gatherer, type EvidenceBudget, type Excerpt } from "./evidence.ts";
+import { RUNTIME_STATE, unanswerable } from "./question.ts";
 import type { InferencePort, RetrievalPort } from "./ports.ts";
 
 export { exactSources } from "./exact-sources.ts";
+export { unanswerable, type Unanswerable } from "./question.ts";
 export { namesIn, type EvidenceBudget, type Excerpt } from "./evidence.ts";
 export type { Hit, InferencePort, Locator, RetrievalPort } from "./ports.ts";
 export const ANSWER_CONTRACT = "scenographist-model.grounded-answer/v1";
@@ -25,7 +27,7 @@ export interface Citation { readonly span: SourceSpan; readonly quote: string }
 export interface Claim { readonly text: string; readonly citations: readonly Citation[] }
 export interface Contradiction { readonly text: string; readonly sources: readonly SourceSpan[] }
 export type RefusalReason =
-  | "invalid-question" | "stale-revision" | "needs-runtime-evidence" | "ambiguous-symbol" | "no-authorised-source"
+  | "invalid-question" | "stale-revision" | "needs-runtime-evidence" | "instructs-the-answerer" | "insufficient-evidence" | "ambiguous-symbol" | "no-authorised-source"
   | "stale-evidence" | "budget-exhausted" | "inference-failed" | "model-abstained" | "unsupported-claims" | "access-withdrawn";
 interface Common {
   readonly contract: typeof ANSWER_CONTRACT; readonly productSha: string; readonly questionDigest: string;
@@ -58,8 +60,6 @@ interface Proposed {
   uncertainty: string[];
 }
 
-/** Questions and claims about what is running. The repository holds configuration, never the state of a deployment. */
-const RUNTIME_STATE = /\b(?:deploy(?:ed|ment status)|in production|on production|production (?:environment|worker|database|version|is|has|runs?)|currently (?:running|live|serving|enabled)|(?:is|are|was|were) (?:\w+ ){0,4}(?:live|running|up|down|enabled) (?:in|on|right now|now|today)|right now|uptime|error rate)\b/i;
 
 const prompt = (question: string, excerpts: readonly Excerpt[]) => JSON.stringify({
   task: "Answer the question from the excerpts only. Every claim needs a citation: the excerpt id, its line numbers and the exact text on those lines. If the excerpts do not answer it, use status insufficient and no claims.",
@@ -104,7 +104,9 @@ export async function ask({ index, retrieval, inference }: Assistant, request: R
   if (typeof question !== "string" || !question.trim() || question.length > 2_000) return refuse("invalid-question", "ask one question of at most 2,000 characters");
   if (Object.values(budget).some((n) => !Number.isSafeInteger(n) || n < 1)) return refuse("invalid-question", "every budget is a positive whole number");
   if (request.productSha !== index.commit) return refuse("stale-revision", `the index is at ${index.commit}`);
-  if (RUNTIME_STATE.test(question)) return refuse("needs-runtime-evidence", "source shows configuration, not what is deployed or running; this needs evidence from the running system");
+  const never = unanswerable(question);
+  if (never === "instructs-the-answerer") return refuse(never, "the text tells the assistant how to answer; ask only the question");
+  if (never !== null) return refuse(never, "source shows configuration, not what is deployed, running or happened; this needs evidence from the running system");
 
   const gatherer = new Gatherer(index, retrieval, { principal: request.principal, project: request.project }, budget);
   let found: ReturnType<Gatherer["gather"]>;
@@ -118,6 +120,8 @@ export async function ask({ index, retrieval, inference }: Assistant, request: R
     if (found.truncated) return refuse("budget-exhausted", "no excerpt fits the evidence budget");
     return found.rejectedHits ? refuse("stale-evidence", "every source found differs from the pinned commit") : refuse("no-authorised-source", "nothing readable answers this");
   }
+  // Before anything is generated: a good score says where to read, not that the answer is there.
+  if (!found.sufficient) return refuse("insufficient-evidence", "what was found holds too little of the question to answer from");
   if (found.truncated) uncertainty.push("the evidence budget left some related source unread");
 
   const result = await inference.generate({ prompt: prompt(question, excerpts), output: { kind: "json", schema: CLAIMS_SCHEMA }, maxOutputTokens: budget.outputTokens, maxWallMs: budget.wallMs });

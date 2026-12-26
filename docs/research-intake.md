@@ -40,6 +40,17 @@ Real sources need the policy engine and the quarantine of #5. The command connec
 
 `inspectionFrom` in `src/research/inspection.ts` connects the two. It registers and grants nothing. If the sandbox is missing, the file stays closed.
 
+`ResearchIntake` in `src/research/intake.ts` is a stricter pair of ports for `reconcile`. It uses the same engine and quarantine, and adds:
+
+- Only bytes that an operator recorded get in. The manifest and the record must name the same classes.
+- The record is read again before each decision. A record that was removed, has expired or lost its rights counts at once, for `forIndex` too.
+- A member is read only from a file that was inspected as a zip.
+- After a clean verdict the same engine decides once more, now about reading. This is a second check, not a second person. Permission to look is not permission to read, and a stop or a withdrawal during the look counts.
+- Each decision leaves a receipt: `released`, `denied` or `blocked`, a code and a digest. `blocked` means that this host has no sandbox.
+- `forIndex` refuses a report when one of its sources was withdrawn, has expired or was stopped since. Pass a report through it before it is indexed. Nothing in this repository builds such an index yet.
+
+A `ResearchIntake` remembers a withdrawal for as long as it exists. The engine forgets the file, and an operator may register it again. So the operator's records must drop the file too, or a new `ResearchIntake` would register it again, even on the same engine.
+
 The quarantine refused every `.tsv` as an unsupported format, so both the 29-row file and the Wave 07 bundle would have been turned away. It now reads them as text, like `.csv`.
 
 ## Manifest
