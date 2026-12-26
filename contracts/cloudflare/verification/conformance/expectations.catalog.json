@@ -36,6 +36,7 @@
     "key1": "51110000000000000000000000000001",
     "key2": "51110000000000000000000000000002",
     "consumer": "61110000000000000000000000000001",
+    "r2domain1": "44110000000000000000000000000001",
     "r2.name": "stage-assets",
     "dns1": "70110000000000000000000000000001",
     "dns2": "70110000000000000000000000000002",
@@ -83,6 +84,7 @@
     "key1": "51120000000000000000000000000001",
     "key2": "51120000000000000000000000000002",
     "consumer": "61120000000000000000000000000001",
+    "r2domain1": "44120000000000000000000000000001",
     "r2.name": "stage-assets-preview",
     "dns1": "70120000000000000000000000000001",
     "dns2": "70120000000000000000000000000002",
@@ -177,6 +179,8 @@
     "key1": "51210000000000000000000000000001",
     "key2": "51210000000000000000000000000002",
     "consumer": "61210000000000000000000000000001",
+    "r2domain1": "44210000000000000000000000000001",
+    "r2domain2": "44210000000000000000000000000002",
     "r2.name": "stage-assets",
     "dns1": "70210000000000000000000000000001",
     "dns2": "70210000000000000000000000000002",
@@ -224,6 +228,7 @@
     "key1": "51220000000000000000000000000001",
     "key2": "51220000000000000000000000000002",
     "consumer": "61220000000000000000000000000001",
+    "r2domain1": "44220000000000000000000000000001",
     "r2.name": "stage-assets-preview",
     "dns1": "70220000000000000000000000000001",
     "dns2": "70220000000000000000000000000002",
@@ -271,6 +276,8 @@
     "key1": "51230000000000000000000000000001",
     "key2": "51230000000000000000000000000002",
     "consumer": "61230000000000000000000000000001",
+    "r2domain1": "44230000000000000000000000000001",
+    "r2domain2": "44230000000000000000000000000002",
     "r2.name": "stage-assets-dev",
     "dns1": "70230000000000000000000000000001",
     "dns2": "70230000000000000000000000000002",
@@ -1554,6 +1561,126 @@
     "pairs": []
    }
   },
+  "worker.inspect/exposure": {
+   "why": "#86: two switches, `enabled` for workers.dev and `previews_enabled` for preview URLs. One can be on while the other is off, so an answer that swaps them or takes one for both is wrong. No product configuration is given, so nothing is declared and nothing has drifted. The reply names no owner",
+   "target": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "wrongTarget": {
+    "kind": "pages",
+    "id": "{pages}"
+   },
+   "input": {
+    "view": "exposure"
+   },
+   "calls": [
+    "GET /accounts/{account}/workers/scripts/{worker.name}/subdomain"
+   ],
+   "data": {
+    "target": {
+     "$ref": "{worker}"
+    },
+    "workersDev": {
+     "live": "off",
+     "declared": "not-stated",
+     "state": "undeclared"
+    },
+    "previewUrls": {
+     "live": "on",
+     "declared": "not-stated",
+     "state": "undeclared"
+    }
+   },
+   "in": {
+    "aurora-preview": {
+     "data": {
+      "target": {
+       "$ref": "{worker}"
+      },
+      "workersDev": {
+       "live": "on",
+       "declared": "not-stated",
+       "state": "undeclared"
+      },
+      "previewUrls": {
+       "live": "off",
+       "declared": "not-stated",
+       "state": "undeclared"
+      }
+     }
+    },
+    "aurora-development": {
+     "data": {
+      "target": {
+       "$ref": "{worker}"
+      },
+      "workersDev": {
+       "live": "on",
+       "declared": "not-stated",
+       "state": "undeclared"
+      },
+      "previewUrls": {
+       "live": "on",
+       "declared": "not-stated",
+       "state": "undeclared"
+      }
+     }
+    },
+    "borealis-production": {
+     "data": {
+      "target": {
+       "$ref": "{worker}"
+      },
+      "workersDev": {
+       "live": "off",
+       "declared": "not-stated",
+       "state": "undeclared"
+      },
+      "previewUrls": {
+       "live": "off",
+       "declared": "not-stated",
+       "state": "undeclared"
+      }
+     }
+    },
+    "borealis-preview": {
+     "data": {
+      "target": {
+       "$ref": "{worker}"
+      },
+      "workersDev": {
+       "live": "off",
+       "declared": "not-stated",
+       "state": "undeclared"
+      },
+      "previewUrls": {
+       "live": "on",
+       "declared": "not-stated",
+       "state": "undeclared"
+      }
+     }
+    },
+    "borealis-development": {
+     "data": {
+      "target": {
+       "$ref": "{worker}"
+      },
+      "workersDev": {
+       "live": "on",
+       "declared": "not-stated",
+       "state": "undeclared"
+      },
+      "previewUrls": {
+       "live": "off",
+       "declared": "not-stated",
+       "state": "undeclared"
+      }
+     }
+    }
+   },
+   "unowned": "reply"
+  },
   "worker.inspect/sourceDigest": {
    "why": "#86: a digest and sizes. The code holds a canary and an instruction, and neither may be shown",
    "target": {
@@ -2652,6 +2779,155 @@
      }
     ]
    }
+  },
+  "state.inspect/publicAccess": {
+   "why": "#87: the development URL and the custom domains are separate ways in, so each has its own call and its own answer. A domain that is switched off stays in the list. Each domain has its own reference, so that two can be told apart without a name. A zone of another project is said to be not assigned, without a reference, and a zone that the provider does not name is unknown. No host name, bucket id or zone name. The rows name no owner, so nobody could notice one too many, but it must not show whose it is",
+   "target": {
+    "kind": "r2",
+    "id": "{r2}"
+   },
+   "wrongTarget": {
+    "kind": "d1",
+    "id": "{d1}"
+   },
+   "input": {
+    "view": "publicAccess"
+   },
+   "calls": [
+    "GET /accounts/{account}/r2/buckets/{r2.name}/domains/managed",
+    "GET /accounts/{account}/r2/buckets/{r2.name}/domains/custom"
+   ],
+   "data": {
+    "target": {
+     "$ref": "{r2}"
+    },
+    "developmentUrl": "off",
+    "domainsKnown": true,
+    "domains": [
+     {
+      "domainRef": {
+       "$ref": "{r2domain1}"
+      },
+      "enabled": "yes",
+      "zoneState": "assigned",
+      "zoneRef": {
+       "$ref": "{zone}"
+      }
+     }
+    ]
+   },
+   "in": {
+    "aurora-preview": {
+     "data": {
+      "target": {
+       "$ref": "{r2}"
+      },
+      "developmentUrl": "on",
+      "domainsKnown": true,
+      "domains": [
+       {
+        "domainRef": {
+         "$ref": "{r2domain1}"
+        },
+        "enabled": "yes",
+        "zoneState": "not-assigned"
+       }
+      ]
+     }
+    },
+    "aurora-development": {
+     "data": {
+      "target": {
+       "$ref": "{r2}"
+      },
+      "developmentUrl": "on",
+      "domainsKnown": true,
+      "domains": []
+     }
+    },
+    "borealis-production": {
+     "data": {
+      "target": {
+       "$ref": "{r2}"
+      },
+      "developmentUrl": "off",
+      "domainsKnown": true,
+      "domains": {
+       "$set": [
+        {
+         "domainRef": {
+          "$ref": "{r2domain1}"
+         },
+         "enabled": "yes",
+         "zoneState": "assigned",
+         "zoneRef": {
+          "$ref": "{zone}"
+         }
+        },
+        {
+         "domainRef": {
+          "$ref": "{r2domain2}"
+         },
+         "enabled": "no",
+         "zoneState": "assigned",
+         "zoneRef": {
+          "$ref": "{zone}"
+         }
+        }
+       ]
+      }
+     }
+    },
+    "borealis-preview": {
+     "data": {
+      "target": {
+       "$ref": "{r2}"
+      },
+      "developmentUrl": "off",
+      "domainsKnown": true,
+      "domains": [
+       {
+        "domainRef": {
+         "$ref": "{r2domain1}"
+        },
+        "enabled": "yes",
+        "zoneState": "unknown"
+       }
+      ]
+     }
+    },
+    "borealis-development": {
+     "data": {
+      "target": {
+       "$ref": "{r2}"
+      },
+      "developmentUrl": "on",
+      "domainsKnown": true,
+      "domains": {
+       "$set": [
+        {
+         "domainRef": {
+          "$ref": "{r2domain1}"
+         },
+         "enabled": "yes",
+         "zoneState": "assigned",
+         "zoneRef": {
+          "$ref": "{zone}"
+         }
+        },
+        {
+         "domainRef": {
+          "$ref": "{r2domain2}"
+         },
+         "enabled": "no",
+         "zoneState": "not-assigned"
+        }
+       ]
+      }
+     }
+    }
+   },
+   "unowned": "reply"
   },
   "state.inspect/objectHeaders": {
    "why": "#87: two of three objects lie under the approved prefix. Sizes and types, no key, no custom metadata",
@@ -8251,6 +8527,9 @@
   "worker.read-versions/default": "GET /accounts/{}/workers/scripts/{}/versions",
   "worker.read-source/default": "GET /accounts/{}/workers/scripts/{}/content/v2",
   "worker.read-pages-deployments/default": "GET /accounts/{}/pages/projects/{}/deployments",
-  "worker.read-version-builds/default": "GET /accounts/{}/builds/builds"
+  "worker.read-version-builds/default": "GET /accounts/{}/builds/builds",
+  "worker.read-subdomain/default": "GET /accounts/{}/workers/scripts/{}/subdomain",
+  "state.read-bucket-development-url/default": "GET /accounts/{}/r2/buckets/{}/domains/managed",
+  "state.read-bucket-domains/default": "GET /accounts/{}/r2/buckets/{}/domains/custom"
  }
 }

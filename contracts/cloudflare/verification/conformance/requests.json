@@ -74,6 +74,8 @@
     "per_page"
    ]
   },
+  "GET /accounts/{}/r2/buckets/{}/domains/custom": {},
+  "GET /accounts/{}/r2/buckets/{}/domains/managed": {},
   "GET /accounts/{}/r2/buckets/{}/objects": {
    "query": [
     "cursor",
@@ -116,6 +118,7 @@
   },
   "GET /accounts/{}/workers/scripts/{}/schedules": {},
   "GET /accounts/{}/workers/scripts/{}/settings": {},
+  "GET /accounts/{}/workers/scripts/{}/subdomain": {},
   "GET /accounts/{}/workers/scripts/{}/versions": {
    "query": [
     "page",

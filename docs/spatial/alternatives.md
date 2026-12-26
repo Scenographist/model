@@ -31,7 +31,8 @@ Layouts that another one matches or beats on every goal are dropped. The rest ar
 
 - A solid only takes room or sight away. If a passage, route or sightline is a proven "no" with every movable object removed, it is "no" wherever they stand.
 - An object stays inside its zone, and the distance to a convex obstacle is largest at a corner of the zone. If that is too little, no place is far enough.
-- A locked object that is also listed as movable, fixed objects that are too close, and an object larger than its zone are direct contradictions.
+- A locked object that is also listed as movable, fixed objects that are too close, and an object larger than the zone a limit asks for are direct contradictions.
+- An object larger than the zone it may move in stays where it is. That alone is no contradiction, and the proofs count it as fixed.
 
 Anything else is `exhausted`, not `infeasible`. The proofs do not cover conflicts between two movable objects.
 
@@ -71,7 +72,7 @@ npm test -- tests/spatial/alternatives/alternatives.test.ts
 SCENO_PRODUCT_PATH=../scenographist SCENO_PRODUCT_MODULES=.scratch/product-modules npm test -- tests/spatial/alternatives/product.test.ts
 ```
 
-Observed: 11 and 3 tests, all pass.
+Observed: 12 and 3 tests, all pass.
 
 ## Limits
 

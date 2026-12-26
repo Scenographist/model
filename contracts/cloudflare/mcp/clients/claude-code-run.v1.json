@@ -1,0 +1,71 @@
+{
+  "v": 1,
+  "day": "2026-12-26",
+  "node": "22.24.0",
+  "scriptSha256": "51787ff108fc1602f461e6bcdc5e051c94df8d4c51342e3632e8cdbff5aec037",
+  "serverCommit": "b3544d85a0cfc8c139d176291d1edcc29665d978",
+  "client": "claude-code",
+  "version": "2.1.358",
+  "model": "scripted",
+  "network": "loopback-only",
+  "connected": "connected",
+  "protocol": "2026-07-28",
+  "exit": 0,
+  "tools": [
+    "change_plan",
+    "inventory_list",
+    "logs_summary",
+    "worker_inspect"
+  ],
+  "read": "ok",
+  "secondPage": 2,
+  "denied": "denied",
+  "invalid": "INVALID",
+  "unavailable": "unavailable",
+  "hidden": "client-refused",
+  "callsReceived": [
+    "inventory_list",
+    "inventory_list",
+    "inventory_list",
+    "inventory_list",
+    "logs_summary"
+  ],
+  "sameAnswers": true,
+  "jobs": {
+    "exit": 0,
+    "tools": [
+      "change_plan",
+      "inventory_list",
+      "job_cancel",
+      "job_get",
+      "logs_summary",
+      "preview_toggle",
+      "worker_inspect"
+    ],
+    "submitted": "pending",
+    "waiting": "pending",
+    "finished": "done",
+    "cancelled": "cancelled",
+    "tooLong": "client-timeout",
+    "cancelSent": true,
+    "beforeRevocation": "ok",
+    "listsRead": 2,
+    "afterRevocation": "unknown-tool",
+    "callsReceived": [
+      "preview_toggle",
+      "job_get",
+      "job_get",
+      "preview_toggle",
+      "job_cancel",
+      "worker_inspect",
+      "change_plan",
+      "inventory_list"
+    ],
+    "server": {
+      "sends": 1,
+      "effects": 1,
+      "stopped": 1,
+      "revoked": true
+    }
+  }
+}

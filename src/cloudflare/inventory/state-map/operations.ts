@@ -3,7 +3,7 @@ import type { JsonObject, Schema } from '../../../core/json-schema.ts';
 import {
   CODE, DIGEST, type Fragment, FRAGMENT_SCHEMA, int, list, object, oneOf, operation, type OperationSpec, pair, REF, request, RESOURCE, type ResourceKind, text, UTC,
 } from '../../architecture/catalog/index.ts';
-import { composed, exampleItem, internalRead, ITEM, listOperations, localBudget, OPENAPI, readGroups } from '../graph/index.ts';
+import { composed, exampleItem, internalRead, ITEM, listOperations, localBudget, OPENAPI, R2_TOKENS, readGroups } from '../graph/index.ts';
 import { type QueryId, ROW_LIMIT, TEMPLATES } from './queries.ts';
 import { OBJECT_TYPES } from './shape.ts';
 
@@ -31,6 +31,16 @@ export const OBJECTS = listOperations({
 export const CONSUMERS_READ = internalRead({
   tool: 'state.read-consumers', description: 'Read the consumers of one queue.', path: '/accounts/{account_id}/queues/{queue_id}/consumers', params: { ...account, queue_id: 'target.id' },
   scope: { boundary: 'account', targets: ['queue'] }, permissions: readGroups('account', ['Queues Metadata Read', 'Queues Read']), codec: 'single', stableId: '/consumer_id', rateClass: 'queues-read',
+});
+/** Neither has a permission group in the description. The page about R2 tokens says which one may see the configuration of a bucket. */
+const bucket = {
+  params: { ...account, bucket_name: 'target.name' }, scope: { boundary: 'account', targets: ['r2'] }, permissions: readGroups('account', ['Workers R2 Storage Read'], R2_TOKENS), codec: 'single', rateClass: 'r2-read',
+} as const;
+export const DEVELOPMENT_URL = internalRead({
+  ...bucket, tool: 'state.read-bucket-development-url', description: 'Read whether one bucket is public on its r2.dev address.', path: '/accounts/{account_id}/r2/buckets/{bucket_name}/domains/managed', one: true, stableId: '/enabled',
+});
+export const BUCKET_DOMAINS = internalRead({
+  ...bucket, tool: 'state.read-bucket-domains', description: 'Read which custom domains make one bucket public.', path: '/accounts/{account_id}/r2/buckets/{bucket_name}/domains/custom', collection: '/domains', stableId: '/domain',
 });
 /** For the two listings the target is one approved prefix, and its parent is the bucket or namespace. */
 export const OBJECTS_READ = internalRead({
@@ -79,6 +89,16 @@ export const METADATA = operation({
   data: object({ resource: ITEM, details: object(DETAILS, Object.keys(DETAILS)), findings: FINDINGS }), projection: { collection: null, fields: [], supplied: ['resource', 'details', 'findings'] },
   scope: { boundary: 'account', targets: [...KINDS] }, paging: null,
   examples: pair(request('d1', { view: 'metadata' }), { resource: exampleItem('d1'), details: { tables: 3, sizeBytes: 4096, createdAt: '2026-01-01T00:00:00.000Z' }, findings: [] }),
+});
+
+export const PUBLIC_ACCESS = operation({
+  ...shared, ...composed([DEVELOPMENT_URL, BUCKET_DOMAINS]), variant: 'publicAccess', description: 'Say whether anybody can read one bucket on its r2.dev address or on custom domains. Shows no address, and calls none.',
+  data: object({
+    target: REF, developmentUrl: oneOf('on', 'off', 'unknown'), domainsKnown: bool,
+    domains: list(object({ domainRef: REF, enabled: oneOf('yes', 'no', 'unknown'), zoneState: oneOf('assigned', 'not-assigned', 'unknown'), zoneRef: REF }, ['zoneRef']), 100),
+  }),
+  projection: { collection: null, fields: [], supplied: ['target', 'developmentUrl', 'domainsKnown', 'domains'] }, scope: { boundary: 'account', targets: ['r2'] }, paging: null,
+  examples: pair(request('r2', { view: 'publicAccess' }), { target: request('r2')['target'] as string, developmentUrl: 'off', domainsKnown: true, domains: [{ domainRef: request('bucket-domain')['target'] as string, enabled: 'yes', zoneState: 'assigned', zoneRef: request('zone')['target'] as string }] }),
 });
 
 interface View { readonly view: string; readonly description: string; readonly kind: ResourceKind; readonly item: Schema; readonly stableId: string; readonly beside?: Readonly<Record<string, Schema>>; readonly example: JsonObject }
@@ -132,7 +152,7 @@ export const KEY_METADATA = listing([KEYS_READ], {
 export const STATE_FRAGMENT: Fragment = {
   schema: FRAGMENT_SCHEMA, domain: 'state', issue: 87, seed: false, extends: ['inventory.list', 'inventory.search'],
   operations: [
-    ...[DATABASES, BUCKETS, NAMESPACES, QUEUES, OBJECTS].flatMap((l) => l.all), CONSUMERS_READ, OBJECTS_READ, KEYS_READ, SCHEMA_QUERY, MIGRATION_TABLE_QUERY, MIGRATIONS_QUERY,
-    METADATA, CONSUMERS, NAMESPACE, SCHEMA, MIGRATIONS, OBJECT_HEADERS, KEY_METADATA,
+    ...[DATABASES, BUCKETS, NAMESPACES, QUEUES, OBJECTS].flatMap((l) => l.all), CONSUMERS_READ, DEVELOPMENT_URL, BUCKET_DOMAINS, OBJECTS_READ, KEYS_READ, SCHEMA_QUERY, MIGRATION_TABLE_QUERY, MIGRATIONS_QUERY,
+    METADATA, PUBLIC_ACCESS, CONSUMERS, NAMESPACE, SCHEMA, MIGRATIONS, OBJECT_HEADERS, KEY_METADATA,
   ],
 };

@@ -48,6 +48,7 @@ export function report(p: Plan, planDigest: string, observed: Readonly<Record<st
     if (c.solver.seed !== null && o.seed !== c.solver.seed) return row('fail', `run with seed ${o.seed ?? 'unknown'}, ${c.solver.seed} was stated`);
     const error = Math.abs(o.value - c.expected);
     if (c.solver.step !== null && !o.convergence) return row('fail', 'a stepped result needs a refinement', error);
+    if (o.convergence && o.convergence.solver !== c.solver.name) return row('fail', `the refinement is of ${o.convergence.solver}, not of ${c.solver.name}`, error);
     if (o.convergence && !['converged', 'exact'].includes(o.convergence.verdict)) return row('fail', `${o.convergence.verdict}: ${o.convergence.why}`, error);
     return row(error <= c.tolerance ? 'pass' : 'fail', `${error} from the reference, ${c.tolerance} allowed`, error);
   });

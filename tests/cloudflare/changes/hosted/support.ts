@@ -43,6 +43,8 @@ export interface Setup {
   readonly resources?: readonly (readonly [kind: Resource['kind'], alias: string, parent?: 'main' | 'site'])[];
   /** Permission groups next to the synthetic ones, as `[slot, group, scope]`. */
   readonly grants?: readonly (readonly [Slot, string, 'main' | 'site'])[];
+  /** A permission group that the credentials turn out not to have. */
+  readonly without?: string;
   /** One that changes something here, and any that only read what a plan depends on. */
   readonly executors: (transport: LeasedTransport) => readonly Omit<Executor, 'transport'>[];
   readonly ownership?: World['ownership'];
@@ -73,7 +75,7 @@ export class HostedWorld {
     const plans = await JournalPlanStore.open({ store: setup.planLines, project, environment });
     const ledger = await Ledger.open({ store: setup.records, project, environment, clock: world.clock, elapsed: () => world.clock.now(), ids: seededIds(`hosted ledger ${n}`), reasons: new Set([...PLANNER_REASONS, ...EXECUTOR_REASONS]) });
     const now = world.clock.now(), base = syntheticDocuments('alpha', now, { environment }), extra = setup.grants ?? [];
-    const grants = [...base.manifest.grants, ...extra.map(([slot, permissionGroup, scopeAlias]) => ({ slot, permissionGroup, scopeAlias, status: 'verified' as const, evidenceRef: 'evidence:synthetic-scope-review', expiresAt: new Date(now + 240 * HOUR).toISOString() }))];
+    const grants = [...base.manifest.grants, ...extra.map(([slot, permissionGroup, scopeAlias]) => ({ slot, permissionGroup, scopeAlias, status: 'verified' as const, evidenceRef: 'evidence:synthetic-scope-review', expiresAt: new Date(now + 240 * HOUR).toISOString() }))].filter((g) => g.permissionGroup !== setup.without);
     const groups = [...new Set(extra.map(([, g]) => g))].filter((g) => !SYNTHETIC_SUPPORT.some((s) => s.permissionGroup === g)).map((permissionGroup) => ({ permissionGroup, slots: [...new Set(extra.filter(([, g]) => g === permissionGroup).map(([s]) => s))] }));
     const support = [...SYNTHETIC_SUPPORT.map((s) => ({ ...s, slots: [...new Set([...s.slots, ...extra.filter(([, g]) => g === s.permissionGroup).map(([x]) => x)])] })), ...groups];
     const resources = [...base.profile.resources, ...(setup.resources ?? []).map(([kind, alias, parentAlias = 'main']): Resource => ({ alias, kind, ref: `res-ref:alpha-${environment}-${alias}`, parentAlias }))];

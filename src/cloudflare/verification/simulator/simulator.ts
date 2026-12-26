@@ -425,7 +425,10 @@ export class Simulator {
 
   /** What the provider shows of a resource. */
   #show(r: Resource, route: Route): Json {
-    const { tables: _t, migrations: _m, schema_revision: _s, bindings, ...data } = r.data as Data;
+    const { tables: _t, migrations: _m, schema_revision: _s, r2_dev, bindings, ...data } = r.data as Data;
+    if (route.template.endsWith('/subdomain')) return data['subdomain']!;
+    // A bucket is private until someone opens it.
+    if (route.template.endsWith('/domains/managed')) return { bucketId: r.id, domain: `pub-${r.id}.r2-dev.example`, enabled: r2_dev === true };
     switch (r.kind) {
       case 'worker': return route.action === 'list' ? { id: String(data['name']), tag: r.id, etag: data['etag']!, created_on: data['created_on']!, modified_on: data['modified_on']!, compatibility_date: data['compatibility_date']! } : { bindings: bindings ?? [], compatibility_date: data['compatibility_date']!, ...(data['compatibility_flags'] === undefined ? {} : { compatibility_flags: data['compatibility_flags'] }), observability: data['observability']! };
       case 'version': if (data['resources'] !== undefined) { const { resources, ...head } = data; return { id: r.id, ...head, ...(route.action === 'list' ? {} : { resources }) }; }
@@ -452,7 +455,7 @@ export class Simulator {
       case 'domain': return { id: r.id, ...data, cert_id: idFor('certificate', r.tenant, r.environment), previews_enabled: false };
       case 'certificate': return { id: r.id, ...data, certificates: [] };
       case 'zone': return { id: r.id, ...data, development_mode: 0, owner: { id: r.accountId, name: 'Studio', type: 'organization' }, meta: {}, plan: { id: 'free', name: 'Free Website' }, name_servers: ['ns1.example', 'ns2.example'], original_name_servers: null, original_registrar: null, original_dnshost: null, created_on: SINCE, activated_on: SINCE };
-      case 'r2': case 'schedule': case 'usage': case 'kv-key': case 'r2-object': return data;
+      case 'r2': case 'schedule': case 'usage': case 'kv-key': case 'r2-object': case 'r2-domain': return data;
       default: return { id: r.id, ...data };
     }
   }

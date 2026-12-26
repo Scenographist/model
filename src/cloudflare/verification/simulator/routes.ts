@@ -53,6 +53,8 @@ export const ROUTES: readonly Route[] = [
   list(`${W}/schedules`, 'schedule', 'Workers Scripts Read', 'none', { container: 'schedules' }),
   r('PUT', `${W}/secrets`, 'put-secret', 'worker', 'Workers Scripts Write', { key: 'name' }), r('GET', `${W}/secrets`, 'secret-names', 'worker', 'Workers Scripts Read', { key: 'name' }),
   r('PATCH', `${W}/settings`, 'edit-settings', 'worker', 'Workers Scripts Write', { key: 'name' }),
+  // The description calls this path deprecated.
+  r('GET', `${W}/subdomain`, 'get', 'worker', 'Workers Scripts Read', { key: 'name' }),
   r('GET', `${W}/content/v2`, 'content', 'worker', 'Workers Scripts Read', { key: 'name' }),
   list(`${A}/workers/domains`, 'domain', 'Workers Scripts Read'),
   // Builds hang on the Worker's tag, not on its name.
@@ -71,6 +73,7 @@ export const ROUTES: readonly Route[] = [
   r('GET', `${A}/d1/database/{id}/time_travel/bookmark`, 'bookmark', 'd1', 'D1 Read'), r('POST', `${A}/d1/database/{id}/time_travel/restore`, 'restore', 'd1', 'D1 Write'),
   list(`${A}/r2/buckets`, 'r2', 'Workers R2 Storage Read', 'cursor', { container: 'buckets' }), get(`${A}/r2/buckets/{name}`, 'r2', 'Workers R2 Storage Read', 'name'),
   r('POST', `${A}/r2/buckets`, 'create', 'r2', 'Workers R2 Storage Write'), r('DELETE', `${A}/r2/buckets/{name}`, 'delete', 'r2', 'Workers R2 Storage Write', { key: 'name' }),
+  get(`${A}/r2/buckets/{name}/domains/managed`, 'r2', 'Workers R2 Storage Read', 'name'), list(`${A}/r2/buckets/{bucket}/domains/custom`, 'r2-domain', 'Workers R2 Storage Read', 'none', { container: 'domains' }),
   list(`${A}/r2/buckets/{bucket}/objects`, 'r2-object', 'Workers R2 Storage Read', 'cursor'),
   list(`${A}/storage/kv/namespaces`, 'kv', 'Workers KV Storage Read', 'page'), get(`${A}/storage/kv/namespaces/{id}`, 'kv', 'Workers KV Storage Read'),
   list(`${A}/storage/kv/namespaces/{namespace}/keys`, 'kv-key', 'Workers KV Storage Read', 'cursor', { size: 'limit' }),

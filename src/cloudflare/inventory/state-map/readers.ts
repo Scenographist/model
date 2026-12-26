@@ -6,7 +6,7 @@ import {
   asArray, type AssignedResource, boolAt, countAt, type Coverage, type Facts, HEX32, nameAt, type Observation, type ObservedEdge, type ObservedNode, type Read, type ReadContext, type Reader, SKIP, stringAt,
   type Subject, timeAt,
 } from '../graph/index.ts';
-import { BUCKETS, CONSUMERS_READ, DATABASES, KEYS_READ, MIGRATION_TABLE_QUERY, MIGRATIONS_QUERY, NAMESPACES, OBJECTS, OBJECTS_READ, QUEUES, SCHEMA_QUERY } from './operations.ts';
+import { BUCKET_DOMAINS, BUCKETS, CONSUMERS_READ, DATABASES, DEVELOPMENT_URL, KEYS_READ, MIGRATION_TABLE_QUERY, MIGRATIONS_QUERY, NAMESPACES, OBJECTS, OBJECTS_READ, QUEUES, SCHEMA_QUERY } from './operations.ts';
 import { ROW_LIMIT } from './queries.ts';
 import { objectId, schemaObject, type SchemaObject } from './shape.ts';
 
@@ -167,6 +167,16 @@ export const STATE_READERS: Readonly<Partial<Record<ResourceKind, Reader>>> = Ob
 
 export const readConsumers = ({ read, on }: Subject) =>
   read({ operation: CONSUMERS_READ, place: { account: on.account, path: { queue_id: on.providerId } }, items: asArray, identity: (c: Consumer) => c.id, project: consumer });
+
+const bucketAt = ({ on }: Subject) => ({ account: on.account, path: { bucket_name: on.providerId } });
+/** Null when the answer does not say it. */
+export const readDevelopmentUrl = (s: Subject) =>
+  s.read({ operation: DEVELOPMENT_URL, place: bucketAt(s), items: (v) => [v], single: true, identity: () => 'development-url', project: (i): { readonly on: boolean } | null => { const on = boolAt(i, 'enabled'); return on === undefined ? null : { on }; } });
+export interface BucketDomain { /** Stays inside the broker. */ readonly host: string; readonly enabled: boolean | null; readonly zoneId: string | null }
+export const readBucketDomains = (s: Subject) => s.read({
+  operation: BUCKET_DOMAINS, place: bucketAt(s), items: listAt('domains'), identity: (d: BucketDomain) => d.host,
+  project: (i): BucketDomain | null => { const host = stringAt(i, 'domain', NAME)?.toLowerCase(); return host === undefined ? null : { host, enabled: boolAt(i, 'enabled') ?? null, zoneId: stringAt(i, 'zoneId', HEX32) ?? null }; },
+});
 
 export interface ObjectClass { readonly id: string; readonly className: string; readonly sqlite: boolean | null }
 /** The Durable Object namespaces of one Worker. Those of other Workers are skipped, whoever they belong to. */

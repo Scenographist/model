@@ -5,7 +5,7 @@ Status: accepted for the initial base. Issue #2.
 ## Decision
 
 - **Node 22.18 or later, below 23.** 22.18 is the first 22.x release that runs TypeScript without a flag, so there is no build step. The launchers in `bin/` are plain JavaScript, so an older Node gets a clear refusal instead of a syntax error.
-- **Two development dependencies**, `typescript` and `@types/node`, at exact versions with a lockfile. No runtime dependencies. npm install scripts are off.
+- **Two development dependencies**, `typescript` and `@types/node`, at exact versions with a lockfile. npm install scripts are off. There were no runtime dependencies at first. [0002](0002-runtime-dependencies.md) replaced that: `typescript` and two more are now runtime dependencies.
 - **Node's own test runner**, started by `bin/run-tests.mjs`, which preloads the network guard.
 - **A port of the product's schema validator** (`scripts/intelligence/json-schema.mjs`) in `src/core/json-schema.ts`. Importing it from a checkout would make our behaviour depend on a mutable tree. The refusal codes match, so contracts can move between the repositories.
 - **The product is read through Git objects** at one pinned commit. The Git process gets a clean environment with every transport disabled.

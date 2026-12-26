@@ -1,0 +1,38 @@
+# The tests that need the pinned product and a sandbox. The normal check skips them.
+name: Product tests
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - src/product/pin.ts
+      - contracts/product-lock.json
+      - scripts/product-tests.ts
+      - scripts/skips.ts
+      - scripts/skip-reporter.mjs
+      - contracts/testing/skips.v1.json
+      - .github/workflows/product-tests.yml
+permissions:
+  contents: read
+concurrency:
+  group: product-tests-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  product-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22.18.0
+      - run: npm ci
+      # Before the product is there: what the normal check skips, against the list.
+      - run: node bin/run.mjs scripts/skips.ts
+      # Ubuntu 24.04 keeps ordinary users from making the namespaces that Bubblewrap needs.
+      - run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq bubblewrap
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - run: node bin/run.mjs scripts/product-tests.ts https://github.com/Scenographist/scenographist.git

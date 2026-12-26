@@ -8,7 +8,8 @@ import { findingsOfAll, score } from './evaluate.ts';
 import { catalog, dataOf, FOUND_V1, LABELS, setup, worldOf } from './support.ts';
 
 const ROOT = new URL('../../../../contracts/cloudflare/posture/findings/', import.meta.url);
-const PULL = 'https://github.com/Scenographist/model/pull/137';
+/** The pull request that last changed each operation. */
+const PULL: Readonly<Record<string, string>> = { 'posture.assess': 'https://github.com/Scenographist/model/pull/150', 'posture.compare': 'https://github.com/Scenographist/model/pull/137' };
 const schema = (id: string, title: string, body: object): object => ({ $schema: 'https://json-schema.org/draft/2020-12/schema', $id: id, title, ...body });
 
 /** These come from the code, so they cannot drift. Set UPDATE_EXAMPLES=1 to rewrite them. */
@@ -27,14 +28,14 @@ async function files(): Promise<Record<string, unknown>> {
     'baseline.v1.schema.json': schema('sceno.cloudflare.posture-baseline/v1', 'What a project expects of its configuration', BASELINE_SCHEMA),
     'exceptions.v1.schema.json': schema('sceno.cloudflare.posture-exceptions/v1', 'Deviations that people accepted for a limited time', EXCEPTIONS_SCHEMA),
     'finding.v1.schema.json': schema('sceno.cloudflare.finding/v1', 'One finding of posture.assess', FINDING),
-    'rules.v1.json': RULES.map(({ id, version, title, impact, step, verify }) => ({ ruleRef: ruleRefOf({ id, version }), id, version, title, impact, step, verify })),
+    'rules.v1.json': RULES.map(({ id, version, title, impact, step, verify, source, limits }) => ({ ruleRef: ruleRefOf({ id, version }), id, version, title, impact, step, verify, source, limits })),
     'examples.json': {
       baseline, exceptions, 'success: findings': before, 'success: a fix that a new reading shows': await compare(after), 'unknown: no reading after the change': await compare(hidden),
       'refusal: a posture that is not known': await s.ask('posture.assess', { snapshotRef: `ref_${'0'.repeat(40)}`, baselineRef: baseline['ref'] }), 'refusal: a baseline that the broker does not hold': await s.ask('posture.assess', { snapshotRef: dataOf(before).snapshotRef, baselineRef: `ref_${'0'.repeat(40)}` }),
     },
     // One entry for each set of labels. The author's follow the current rules. Every other set belongs to version 1.
     'evaluation.v1.json': [...LABELS].map(([name, labels]) => (name === 'author' ? { labels: name, rules: RULES.map(ruleRefOf), ...score(labels, found) } : { labels: name, rules: FOUND_V1.rules, ...score(labels, new Map(Object.entries(FOUND_V1.findings))) })),
-    'reviewed.v1.json': catalog.operations.filter((o) => o.tool.startsWith('posture.')).map((o) => reviewedAs(o, PULL)),
+    'reviewed.v1.json': catalog.operations.filter((o) => o.tool.startsWith('posture.')).map((o) => reviewedAs(o, PULL[o.tool]!)),
   };
 }
 

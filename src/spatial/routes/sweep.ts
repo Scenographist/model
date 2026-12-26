@@ -6,7 +6,8 @@
  * The whole of every leg is covered, with a full disc at both ends.
  */
 import { Q, ZERO, dotQ, lerp2, q2, sub2, toP2, type P2, type Q2 } from '../geometry/exact.ts';
-import { locateQ, segmentRelation } from '../geometry/polygon.ts';
+import { locateQ, pointSegmentDistance, segmentRelation } from '../geometry/polygon.ts';
+import { STRAIGHT_M } from './graph.ts';
 import { CONTACT_M, type Footprint, type RouteScene, type Solid } from './contract.ts';
 
 /** Something a body cannot pass: a solid, or a room boundary with no opening in it. */
@@ -21,8 +22,9 @@ export interface Obstacle {
 const split = (a: P2, b: P2, spans: readonly (readonly [P2, P2])[]): (readonly [P2, P2])[] => {
   const dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy, l = Math.sqrt(l2);
   const t = (p: P2) => ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2;
-  const off = (p: P2) => Math.abs((p[0] - a[0]) * dy - (p[1] - a[1]) * dx) / l;
-  const cuts = spans.filter((s) => s.every((p) => off(p) <= 1e-6)).map(([p, q]) => (t(p) < t(q) ? [t(p), p, t(q), q] as const : [t(q), q, t(p), p] as const))
+  // The part of the edge that the opening covers has to lie on the opening. A short edge says little about the line further on.
+  const on = ([p, q]: readonly [P2, P2]) => { const [x, y] = [t(p), t(q)].sort((m, n) => m - n) as [number, number]; return (y - x) * l >= 0.9 * Math.hypot(q[0] - p[0], q[1] - p[1]) && [x, y].every((k) => { const c = Math.min(1, Math.max(0, k)); return pointSegmentDistance([a[0] + c * dx, a[1] + c * dy], p, q) <= STRAIGHT_M; }); };
+  const cuts = spans.filter(on).map(([p, q]) => (t(p) < t(q) ? [t(p), p, t(q), q] as const : [t(q), q, t(p), p] as const))
     .filter(([t0, , t1]) => t1 > 0 && t0 < 1).sort((x, y) => x[0] - y[0]);
   const out: (readonly [P2, P2])[] = [];
   let from: P2 | null = a;

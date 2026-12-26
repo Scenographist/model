@@ -135,6 +135,8 @@ function contradictions(registry: Registry): string[] {
   const candidates = new Set(registry.candidates.map((c) => c.id));
   if (candidates.size !== registry.candidates.length) out.push('a candidate id is used twice');
   for (const role of ROLES) for (const c of registry.roles[role]) if (!candidates.has(c)) out.push(`${role} names ${c}, which is not in the registry`);
+  // Otherwise the facts of a real model could be marked as made up, and be routed.
+  if (registry.kind === 'synthetic') for (const s of registry.sources) if (!new URL(s.url).hostname.endsWith('.invalid')) out.push(`source ${s.id} is a real address, and the registry says that it is made up`);
   const buildIds = new Set<string>();
   const cited = (where: string, holder: object): void => {
     for (const [key, f] of Object.entries(holder)) if (f !== null && typeof f === 'object' && 'source' in f && !sources.has(String(f.source))) out.push(`${where}.${key} cites an unlisted source`);
