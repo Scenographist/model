@@ -48,6 +48,12 @@ const FAULTS: readonly { name: string; about: string; fault: Fault; want: 'same'
   { name: 'stale-texture', about: 'the picture before its last change: red 66 and not 60', fault: { texel: 'old' }, want: 'rejected' },
 ];
 
+/** How small a fault can be. The ones that are let through change pixels too, and an accepted picture says nothing about them. */
+const SMALL: readonly [about: string, fault: Fault, caught: boolean][] = [
+  ['plinth moved 5 mm', { move: ['plinth', 0.005] }, true], ['camera moved 5 mm', { eye: 0.005 }, true], ['lens 0.1° wider', { fov: 45.1 }, true], ['plinth red 178, not 176', { tint: ['plinth', '#b23020'] }, true], ['sun 10 cm further left', { turn: -0.1 }, true],
+  ['sun 3% stronger', { sun: 1.03 }, true], ['sun 2% stronger', { sun: 1.02 }, false], ['sky 2% stronger', { sky: 1.02 }, true], ['sky 1% stronger', { sky: 1.01 }, false],
+];
+
 const PAGE = `<!doctype html><canvas id=c></canvas><script type=module>
 import * as THREE from '/three.module.js';
 const r = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: false, preserveDrawingBuffer: true }), gl = r.getContext();
@@ -90,12 +96,16 @@ test('the committed receipt names its pins, uses the approved thresholds and cla
   const c = committed(), { input, manifest } = fixture(CASE);
   assert.deepEqual([c.schema, c.evidence, c.pinned.deviceClass], ['sceno.model.render-receipt/v1', 'measured', 'software-gpu']);
   assert.deepEqual([c.pinned.sceneDigest, c.pinned.productSha, c.pinned.profileDigest], [manifest.inputDigest, PRODUCT_SHA, profileDigest(comparisonProfile(PROFILE))]);
+  // Every pin that does not depend on the machine is the one of this test, and the others are stated.
+  assert.deepEqual([c.pinned.case, c.pinned.renderer, c.pinned.width, c.pinned.height, c.pinned.seed, c.pinned.camera, c.pinned.profile], [CASE, `${VIEWPORT.name} ${VIEWPORT.version}`, W, H, 0, CAMERA, PROFILE]);
+  assert.match(c.pinned.runtime, /^chromium \d+(\.\d+){3}$/); assert.match(c.pinned.os, /^\w+\/\w+$/);
   assert.equal(input.kind, 'scene'); assert.match(c.claim, /nothing about GPU hardware/);
   assert.deepEqual(c.rows.map((r) => [r.name, r.status]), [...FAULTS, { name: 'other-process', want: 'same' }].map((f) => [f.name, f.want === 'same' ? 'accepted' : 'rejected']));
   assert.equal(classifyDevice({ executed: 'gpu', vendor: null, adapter: c.pinned.adapter, driver: null }).deviceClass, 'software-gpu', 'the adapter that is named is a software one');
   // 12 boxes and 11 shadow casters, 12 triangles each.
   assert.deepEqual(c.load, { calls: 23, triangles: 276 });
   for (const r of c.rows) {
+    assert.equal(Object.values(r.stages).includes('fail'), r.status === 'rejected', r.name);
     if (r.status === 'accepted') { assert.deepEqual([r.linear, r.findings], [c.reference, []], r.name); assert.ok(r.meanSsim! > 1 - 1e-9, r.name); continue; }
     const code = FAULTS.find((f) => f.name === r.name)!.code;
     assert.ok(r.linear !== c.reference && r.findings.length && (!code || r.findings.some((f) => f.startsWith(`${code} at `))), r.name);
@@ -163,6 +173,22 @@ test('a golden scene drawn wrong in one way at a time', { skip, timeout: 110_000
     assert.ok(right / all >= share, `${id}: ${right} of ${all}`);
   }
 
+  // Which part of the floor is in shadow is worked out too: from the point on the floor, is there a box towards the sun?
+  const boxes = scene.objects.map((o) => { assert.deepEqual(Object.values(o.rotation), [0, 0, 0], o.id); const p = [o.position.x, o.position.y, o.position.z], s = [o.size.width, o.size.height, o.size.depth]; return p.map((x, k) => [x - s[k]! / 2, x + s[k]! / 2] as const); });
+  const shaded = (x: number, z: number) => boxes.some((b) => { let near = 0, far = Infinity; [x, 0, z].forEach((v, k) => { near = Math.max(near, (b[k]![0] - v) / SUN[k]!); far = Math.min(far, (b[k]![1] - v) / SUN[k]!); }); return near < far; });
+  const unit = (v: number[]) => v.map((x) => x / Math.hypot(...v)), cross = (a: number[], b: number[]) => [a[1]! * b[2]! - a[2]! * b[1]!, a[2]! * b[0]! - a[0]! * b[2]!, a[0]! * b[1]! - a[1]! * b[0]!];
+  const ahead = unit(CAMERA.target.map((x, k) => x - CAMERA.position[k]!)), side = unit(cross(ahead, [0, 1, 0])), over = cross(side, ahead), slope = Math.tan((CAMERA.fov * Math.PI) / 360);
+  const floorColours = [face('#808080', true, 12 / 14), face('#808080', true, 0)], seen = [0, 0], agree = [0, 0];
+  reference.image.ids.forEach((o, i) => {
+    if (o !== 0) return;
+    const u = ((((i % W) + 0.5) / W) * 2 - 1) * slope * (W / H), v = (1 - ((Math.floor(i / W) + 0.5) / H) * 2) * slope, ray = ahead.map((a, k) => a + u * side[k]! + v * over[k]!), t0 = -CAMERA.position[1] / ray[1]!;
+    const dark = shaded(CAMERA.position[0] + t0 * ray[0]!, CAMERA.position[2] + t0 * ray[2]!) ? 1 : 0;
+    seen[dark]!++; if (floorColours[dark]!.every((w, k) => Math.abs(w - toDisplay(reference.image.linear[i * 3 + k]!) * 255) <= 1)) agree[dark]!++;
+  });
+  t.diagnostic(`floor in the sun: ${agree[0]} of ${seen[0]} pixels as worked out; in shadow: ${agree[1]} of ${seen[1]}`);
+  // The rest lies on an edge of a shadow or of an object.
+  assert.ok(seen[1]! > 1000 && [0, 1].every((k) => agree[k]! / seen[k]! >= 0.95), `${agree} of ${seen}`);
+
   const row = (name: string, about: string, r: RenderReport): Receipt['rows'][number] => ({ name, about, status: r.status, linear: r.candidate.linear, stages: r.stages, findings: [...new Set(r.findings.map((f) => `${f.code} at ${f.at}`))].sort(), meanSsim: r.overall.meanSsim, minTileSsim: r.overall.minTileSsim, maxTileDeltaE: r.overall.maxTileDeltaE });
   const rows: Receipt['rows'] = [], wrong: string[] = [];
   const judge = (name: string, about: string, want: string, code: string | undefined, r: RenderReport) => {
@@ -174,6 +200,11 @@ test('a golden scene drawn wrong in one way at a time', { skip, timeout: 110_000
   for (const f of FAULTS) judge(f.name, f.about, f.want, f.code, compareRenders(request(reference, await shoot(f.fault), PROFILE)));
   judge('other-process', 'drawn by a second browser process', 'same', undefined, compareRenders(request(reference, await shoot({}, await start()), PROFILE)));
   assert.deepEqual(wrong, []);
+  for (const [about, fault, caught] of SMALL) {
+    const r = compareRenders(request(reference, await shoot(fault), PROFILE));
+    assert.notEqual(r.reference.linear, r.candidate.linear, about);
+    assert.equal(r.status, caught ? 'rejected' : 'accepted', about);
+  }
 
   const receipt: Receipt = {
     schema: 'sceno.model.render-receipt/v1', evidence: 'measured', claim: supportedClaim(reference.manifest),
