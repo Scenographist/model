@@ -82,6 +82,7 @@ function notNamed(p: Posture, b: Baseline): string[] {
   return [
     ...(zones('tls', of(b.tls)) ? ['tls-zone-not-in-baseline'] : []), ...(zones('waf', of(b.waf)) ? ['waf-zone-not-in-baseline'] : []), ...(there('dns', 'dns-record', of(b.dns), b.dnsZones) ? ['dns-record-not-in-baseline'] : []),
     ...(there('access', 'access-app', of(b.access)) ? ['access-app-not-in-baseline'] : []), ...(there('apiShield', 'api-operation', of(b.api), b.apiZones) ? ['api-operation-not-in-baseline'] : []),
+    ...(p.addresses.some((a) => !b.workers?.some((w) => w.target === a.target && w.addresses?.includes(a.address))) ? ['worker-address-not-in-baseline'] : []),
     ...(p.workers.some((w) => !b.bindings.includes(w.target)) ? ['worker-bindings-not-in-baseline'] : []),
   ];
 }

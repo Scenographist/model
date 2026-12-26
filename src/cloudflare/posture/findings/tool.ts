@@ -108,7 +108,8 @@ export function createPosture({ session, controls, baselines, exceptions = () =>
     const times = [...snapshots, ...workers, ...(identity ? [identity] : []), ...dependencies, ...exposure, ...buckets].map((x) => x.observedAt).sort();
     if (!times.length) throw new Refusal('INVALID', 'a posture needs at least one reading');
     const without = (kind: ResourceKind, read: readonly { readonly target: string }[]): string[] => scope.resources.filter((r) => r.kind === kind).map((r) => refFor(scope, kind, r.alias)).filter((ref) => !read.some((x) => x.target === ref)).sort();
-    const body = { project: scope.project, projectRef: session.projectRef(), environment: scope.environment, observedAt: times[0]!, controls: snapshots, workers, identity, dependencies, exposure, buckets, unread: { workers: without('worker', exposure), buckets: without('r2', buckets) } };
+    const graph = session.graph(scope), addresses = graph.edges.filter((e) => e.kind === 'routesTo' && e.state !== 'absent').map((e) => ({ target: session.refOf(e.to), address: session.refOf(e.from) })).sort((a, b) => (a.address < b.address ? -1 : 1));
+    const body = { project: scope.project, projectRef: session.projectRef(), environment: scope.environment, observedAt: times[0]!, controls: snapshots, workers, identity, dependencies, exposure, buckets, addresses, unread: { workers: without('worker', exposure), buckets: without('r2', buckets) } };
     return postures.put(scope, { ref: session.refOf(`posture ${digestJson(body as unknown as Json)}`), ...body }).ref;
   }
 

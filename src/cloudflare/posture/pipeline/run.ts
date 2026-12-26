@@ -216,13 +216,13 @@ function itemsOf(r: Result): number | null {
   return Array.isArray(items) ? items.length : null;
 }
 
-interface Metric { readonly unit: string; readonly completeness: string; readonly states: Readonly<Record<string, number>>; readonly total?: { readonly value?: number; readonly groups?: unknown }; readonly items: readonly { readonly state: string; readonly value?: number }[] }
+interface Metric { readonly unit: string; readonly completeness: string; readonly states: Readonly<Record<string, number>>; readonly total?: { readonly value?: number; readonly groups?: unknown }; readonly items: readonly { readonly at: string; readonly state: string; readonly value?: number }[] }
 function measured(series: string, { ref: targetRef, alias }: { readonly ref: string; readonly alias: string }, r: Result): Measurement {
   const base = { series, targetRef, alias };
   if (!answered(r)) return { ...base, state: 'not-read', complete: false };
   const d = r.data as Metric, points = Object.values(d.states).reduce((a, b) => a + b, 0), complete = r.status === 'ok' && d.completeness === 'complete';
-  // A backlog is a look at one moment, so its last point counts and is not added up.
-  const at = d.total ? null : d.items.at(-1);
+  // A backlog is a look at one moment, so the newest one counts and is not added up. The answer lists it first.
+  const at = d.total ? null : [...d.items].sort((a, b) => byText(b.at, a.at))[0];
   const value = d.total ? d.total.value : at?.state === 'measured' ? at.value : undefined;
   const seen = (d.states['measured'] ?? 0) > 0;
   const state = seen && value !== undefined ? 'measured' : points > 0 && d.states['no-rows'] === points ? 'no-rows' : 'unknown';

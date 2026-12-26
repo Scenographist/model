@@ -1,7 +1,7 @@
-// What the baseline does not name was judged by nobody.
+// What the baseline does not name was judged by nobody, and what a second report says.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { ok, sound } from './support.ts';
+import { ok, sound, value } from './support.ts';
 
 test('what was read and is not in the baseline keeps the report open, and only what is missing is said', async () => {
   // Two halves, so that a word that belongs to the other half would show.
@@ -28,4 +28,25 @@ test('an Access app that is open to everyone and that nobody named is not a clea
   // One named app does not speak for another.
   documents.set(baselineRef, { ...documents.get(baselineRef) as object, access: [{ target: s.w.ref('apex'), public: true }] });
   assert.ok((await s.run()).open.includes('access-app-not-in-baseline'));
+});
+
+test('a route or a custom domain that nobody approved is not a clean report', async () => {
+  // Another route leads to the approved Worker.
+  const extra = await sound((q, w) => (q.path.endsWith('/workers/routes') ? ok([{ id: w.id('route'), pattern: 'api.aurora.example/*', script: 'stage-app' }, { id: 'e'.repeat(32), pattern: 'secret-admin.aurora.example/*', script: 'stage-app' }]) : null));
+  const r = await extra.run();
+  assert.deepEqual([r.outcome, r.open, r.assessment.findings], ['not-enough-evidence', ['worker-address-not-in-baseline'], []]);
+  extra.w.clean(r);
+  // A baseline that names none approves none.
+  const s = await sound(), { baselineRef, documents } = s.w, whole = documents.get(baselineRef) as { workers: { addresses?: unknown }[] };
+  documents.set(baselineRef, { ...whole, workers: whole.workers.map(({ addresses: _, ...x }) => x) });
+  assert.deepEqual((await s.run()).open, ['worker-address-not-in-baseline']);
+});
+
+test('the second report of a session has the queue as it is now, and not as it was', async () => {
+  let backlog = 9_000;
+  const s = await sound((q, w) => (q.operationId.startsWith('metrics.read-queue/') ? ok({ backlog_count: backlog, backlog_bytes: backlog, oldest_message_timestamp_ms: w.clock.now() - 60_000 }) : null));
+  assert.equal(value(await s.run(), 'queue-backlog')[1], 9_000);
+  backlog = 3;
+  s.w.clock.advance(60_000);
+  assert.equal(value(await s.run(), 'queue-backlog')[1], 3);
 });

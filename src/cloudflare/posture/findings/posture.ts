@@ -41,6 +41,8 @@ export interface Posture {
   readonly dependencies: readonly DependencyFacts[];
   readonly exposure: readonly ExposureFacts[];
   readonly buckets: readonly BucketFacts[];
+  /** Routes and custom domains that lead to a Worker of ours, as far as this session has read them. */
+  readonly addresses: readonly { readonly target: string; readonly address: string }[];
   /** Assigned Workers and buckets without a reading of their public addresses, whatever the reason. */
   readonly unread: { readonly workers: readonly string[]; readonly buckets: readonly string[] };
 }

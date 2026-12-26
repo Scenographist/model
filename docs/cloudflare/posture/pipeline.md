@@ -42,7 +42,8 @@ Without one, the report has the reading with its reason, and goes on.
 A rule that had nothing to compare is `rule-without-evidence-…` in `open`. So a baseline without reviewed
 advisories never gives `no-deviation-seen`. Neither does a public Worker or bucket that the baseline does not name
 (`public-worker-not-in-baseline`, `public-bucket-not-in-baseline`). The same holds for whatever else was read and is not named:
-`access-app-`, `tls-zone-`, `waf-zone-`, `dns-record-`, `api-operation-` and `worker-bindings-not-in-baseline`. An app that is open to everyone and that nobody
+`access-app-`, `tls-zone-`, `waf-zone-`, `dns-record-`, `api-operation-` and `worker-bindings-not-in-baseline`. `worker-address-not-in-baseline` is
+for a route or a custom domain that `workers[].addresses` does not have. The refs come from `worker.inspect` with the view `routes`. An app that is open to everyone and that nobody
 named is not a finding, because no rule knows what was approved. It is not a clean report either. Measurements do not count here: traffic says nothing about a setting.
 So the outcome can be `no-deviation-seen` although every measurement was refused.
 

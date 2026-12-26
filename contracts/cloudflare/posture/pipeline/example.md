@@ -2,7 +2,7 @@
 
 Settings differ from the baseline. Read from 2026-01-02T06:00:00.000Z to 2026-01-02T06:00:00.000Z.
 
-Open: rule-without-evidence-dependency-advisory.
+Open: rule-without-evidence-dependency-advisory, worker-address-not-in-baseline.
 
 ## Findings
 
