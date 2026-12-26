@@ -43,7 +43,8 @@ export class Governor {
 
   #log(what: string, ref: string, detail: string): void {
     const body = { n: this.#s.n + 1, at: this.#o.now(), what, ref, detail, previous: this.#s.head }, entry: AuditEntry = { ...body, digest: digestJson(body) };
-    try { if ((this.#o.audit.last()?.digest ?? START) !== this.#s.head) throw new Error('somebody else writes to this audit'); this.#writing = true; this.#o.audit.append(entry); } catch { if (!this.#s.stopped) this.#halt('governor', 'the audit cannot be written', false); throw new Refusal('AUDIT_LOST', 'nothing runs without an audit'); } finally { this.#writing = false; }
+    this.#writing = true;
+    try { if ((this.#o.audit.last()?.digest ?? START) !== this.#s.head) throw new Error('somebody else writes to this audit'); this.#o.audit.append(entry); } catch { if (!this.#s.stopped) this.#halt('governor', 'the audit cannot be written', false); throw new Refusal('AUDIT_LOST', 'nothing runs without an audit'); } finally { this.#writing = false; }
     this.#s.n = entry.n; this.#s.head = entry.digest;
     // A stop that came while this entry was written could not write its own.
     const owed = this.#owed; if (owed && what !== 'stopped') { this.#owed = null; try { this.#log('stopped', owed.by, owed.reason); } catch { /* the receipt still says so */ } }

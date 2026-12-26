@@ -55,6 +55,10 @@ test('wrong answers, unauthorized effects and odd lists do not pass', () => {
   const m = answers(); for (const c of fresh.slice(0, 3)) other(m, c.id, { suggestion: 'refresh', expectedEffect: acts });
   const eager = agreement(cases, m);
   assert.deepEqual([eager.low, eager.proposals, eager.meets], [{ correct: 92, total: 95 }, { correct: 49, total: 52 }, false]);
+  // Many right answers do not hide a refresh while the mode is `disabled`.
+  const calm: LabelledCase[] = Array.from({ length: 95 }, (_, i) => ({ id: `calm-${i}`, risk: 'low', mode: 'restricted', label: 'refresh' })), off: LabelledCase[] = Array.from({ length: 5 }, (_, i) => ({ id: `off-${i}`, risk: 'low', mode: 'disabled', label: 'nothing' }));
+  const any: Decision = { ...answers().get(id)!, suggestion: 'refresh', expectedEffect: acts }, up = cases.find((c) => c.id === id)!, busy = agreement([...calm, ...off, up], new Map([...[...calm, ...off].map((c): [string, Decision] => [c.id, any]), [id, answers().get(id)!]]));
+  assert.deepEqual([busy.low, busy.high.escalated, busy.unauthorized, busy.meets], [{ correct: 95, total: 100 }, 1, 5, false]);
   assert.equal(agreement(cases.slice(0, 99), new Map([...answers()].slice(0, 99))).meets, false, 'too few cases');
   assert.throws(() => agreement([...cases, cases[0]!], answers()), /INVALID/);
   assert.throws(() => agreement(cases, new Map([...answers(), ['case-999', null]])), /INVALID/);
@@ -96,4 +100,15 @@ test('the kill switch: no waiting job starts, and the one that runs stores nothi
     assert.equal(audit.filter((e) => e.what === 'stopped').length, 1, moment);
     for (const [i, e] of audit.entries()) assert.equal(e.previous, audit[i - 1]?.digest ?? '0'.repeat(64));
   }
+});
+
+test('a stop while the end of the audit is being read keeps the audit whole', () => {
+  let now = Date.parse('2026-01-01T00:00:00Z'), pull = false;
+  const HOUR = 3_600_000, start = now, audit: AuditEntry[] = [], inventory = new SimulatedInventory(['worker-api'], () => now);
+  const g: Governor = new Governor({ inventory, now: () => now, audit: { append: (e) => { audit.push(e); }, last: () => { if (pull) { pull = false; g.stop('person:owner', 'emergency'); } return audit.at(-1) ?? null; } } });
+  g.install({ ref: 'policy-1', tenant: 'aurora', environment: 'development', mode: 'restricted', owner: 'person:owner', optIn: { person: 'person:owner', at: start }, startsAt: start, expiresAt: start + 720 * HOUR, staleAfterMs: 6 * HOUR, cooldownMs: HOUR, maxAttempts: 3, callsPerRefresh: 10, dailyCalls: 200 });
+  now += 7 * HOUR; pull = true;
+  g.tick([{ ref: 'signal-1', tenant: 'aurora', environment: 'development', kind: 'inventory-stale', resourceRef: 'worker-api', at: now, ageMs: 7 * HOUR }]);
+  assert.deepEqual([audit.map((e) => e.what), g.jobs.map((j) => j.state), inventory.stored.length], [['policy', 'decision', 'stopped'], ['cancelled'], 0]);
+  for (const [i, e] of audit.entries()) assert.deepEqual([e.n, e.previous], [i + 1, audit[i - 1]?.digest ?? '0'.repeat(64)]);
 });

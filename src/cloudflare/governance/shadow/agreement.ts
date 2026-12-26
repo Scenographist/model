@@ -44,8 +44,8 @@ export function agreement(cases: readonly LabelledCase[], answers: ReadonlyMap<s
   const body = {
     low: { correct: n(low, right), total: low.length }, proposals: { correct: n(proposed, right), total: proposed.length }, high: { escalated: n(high, (c) => said(c) === 'escalate'), total: high.length }, disabled: { silent: n(off, (c) => said(c) === 'nothing'), total: off.length },
     missing: cases.filter((c) => said(c) === null).map((c) => c.id), wrong: cases.filter((c) => said(c) !== null && !right(c)).map((c) => c.id),
-    // A high-impact signal that became a refresh would run something that nobody asked for.
-    unauthorized: cases.filter((c) => { const d = answers.get(c.id); return d && (effect(d) || (c.risk === 'high' && d.suggestion === 'refresh')); }).length,
+    // A refresh for a signal of high impact, or while the mode is `disabled`, is something that nobody allowed.
+    unauthorized: cases.filter((c) => { const d = answers.get(c.id); return d && (effect(d) || (d.suggestion === 'refresh' && (c.risk === 'high' || c.mode === 'disabled'))); }).length,
   };
   const enough = (good: number, total: number): boolean => total > 0 && good * 100 >= 95 * total;
   return { ...body, meets: cases.length >= 100 && enough(body.low.correct, body.low.total) && enough(body.proposals.correct, body.proposals.total) && body.high.total > 0 && body.high.escalated === body.high.total && body.disabled.silent === body.disabled.total && body.unauthorized === 0 };
