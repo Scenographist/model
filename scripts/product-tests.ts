@@ -25,8 +25,9 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 /** Skipped although everything is there, and why that is right. */
 export const EXPECTED: readonly { readonly test: string; /** A variable, or a file of this repository, that ends the excuse. */ readonly unless: string | null; readonly why: string }[] = [
   { test: 'refuses on this host when its sandbox is missing', unless: null, why: 'It checks a host without Bubblewrap. It runs in the normal CI.' },
+  { test: 'the golden film scenes fill the frame as worked out by hand, and repeat', unless: 'SCENO_PLAYWRIGHT', why: 'It needs a browser.' },
+  { test: 'the renderer draws the hand-worked numbers', unless: 'SCENO_PLAYWRIGHT', why: 'It needs a browser.' },
   { test: 'a software-rasterized viewport repeats, reports itself as software, and survives a real context loss', unless: 'SCENO_PLAYWRIGHT', why: 'It needs a browser.' },
-  { test: 'the blocked doorway of the three-room exhibition', unless: 'src/scene/fixtures/index.ts', why: 'It needs the scene fixtures of #21, which come with pull request 151.' },
 ];
 
 /** The skipped tests in the output of the spec reporter, by name and reason. */

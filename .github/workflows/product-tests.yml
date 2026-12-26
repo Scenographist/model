@@ -7,6 +7,9 @@ on:
       - src/product/pin.ts
       - contracts/product-lock.json
       - scripts/product-tests.ts
+      - scripts/skips.ts
+      - scripts/skip-reporter.mjs
+      - contracts/testing/skips.v1.json
       - .github/workflows/product-tests.yml
 permissions:
   contents: read
@@ -25,6 +28,8 @@ jobs:
         with:
           node-version: 22.18.0
       - run: npm ci
+      # Before the product is there: what the normal check skips, against the list.
+      - run: node bin/run.mjs scripts/skips.ts
       # Ubuntu 24.04 keeps ordinary users from making the namespaces that Bubblewrap needs.
       - run: |
           sudo apt-get update -q

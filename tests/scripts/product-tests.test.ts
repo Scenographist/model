@@ -25,8 +25,7 @@ test('a skip that cannot be read by name still counts', () => {
   assert.equal(unread(''), null);
 });
 
-test('a skip that waits for a file is a problem once the file is there', () => {
-  const waits = EXPECTED.find((e) => e.unless?.includes('/'))!, skipped = [{ test: waits.test }];
-  assert.deepEqual(unexpected(skipped, {}, () => false), []);
-  assert.deepEqual(unexpected(skipped, {}, () => true), [waits.test]);
+test('no listed skip still waits for a file of this repository that is there', () => {
+  for (const e of EXPECTED) if (e.unless?.includes('/')) assert.deepEqual(unexpected([{ test: e.test }], {}), [], e.test);
+  assert.equal(new Set(EXPECTED.map((e) => e.test)).size, EXPECTED.length);
 });

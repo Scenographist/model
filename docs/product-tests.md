@@ -1,6 +1,6 @@
 # Tests against the product
 
-CI has no product clone and no sandbox, so `npm test` skips everything that needs one. At `ff63b10` that is 40 tests and 24 groups of tests. One command runs them all:
+CI has no product clone and no sandbox, so `npm test` skips everything that needs one. At `84933b5` that is 98 tests and 30 whole groups of tests. One command runs them all:
 
 ```bash
 node bin/run.mjs scripts/product-tests.ts ../scenographist
@@ -18,7 +18,7 @@ The workflow **Product tests** does the same on GitHub. It starts by hand, and b
 | `SCENO_PRODUCT_MODULES` | A folder whose `node_modules` was installed from the pinned lockfile | The tests marked "packages" **fail** as soon as the clone is set |
 | Bubblewrap | `bwrap --unshare-all --ro-bind / / true` must succeed | The sandbox tests fail. The script stops before it starts |
 | `CLOUDFLARE_ALL_BRANCHES` | `1` | One test about completeness is skipped |
-| `SCENO_PLAYWRIGHT` | Optional: the folder of an installed Playwright | One viewport test is skipped |
+| `SCENO_PLAYWRIGHT` | Optional: the folder of an installed Playwright | Three browser tests are skipped |
 
 Ubuntu 24.04 stops ordinary users from making the namespaces that Bubblewrap needs. The workflow allows it on its own throwaway machine with `sysctl kernel.apparmor_restrict_unprivileged_userns=0`. On a computer that you keep, an AppArmor profile for `bwrap` is the better way.
 
@@ -26,60 +26,28 @@ No test runs outside a sandbox because Bubblewrap is missing, and no skip condit
 
 ## Observed
 
-Product pin `0c3769060f444938eb1e9a7a3e7d8a85b444665f`, Node 22, Bubblewrap 0.9.0, 25 December 2026.
+Product pin `0c3769060f444938eb1e9a7a3e7d8a85b444665f`, Node 22, Bubblewrap 0.9.0, 26 December 2026. The tree is `main` at `84933b5` with this branch.
 
 | Run | Tests | Pass | Fail | Skipped |
 | --- | ---: | ---: | ---: | ---: |
-| `main` at `ff63b10`, as CI runs it | 2,263 | 2,223 | 0 | 40 |
-| PR 151 at `ee74c6b`, as CI runs it | 2,416 | 2,367 | 0 | 49 |
-| PR 151 at `ee74c6b`, with everything above | 2,692 | 2,690 | 1 | 1 |
+| As CI runs it | 2,690 | 2,592 | 0 | 98, and 30 groups |
+| `product-tests.ts`, with everything above | 3,019 | 3,018 | 0 | 1 |
 
-The first run on GitHub (25 December, `146b25f`) cloned the product and ran the sandbox. It failed because three slow files passed the runner's 60 seconds per file, and because one skip waits for pull request 151. This command now allows 4 minutes per file. `npm test` and the normal check keep 60 seconds.
+The one skip is the test for a host **without** Bubblewrap, which runs in CI.
 
-The one failure was a wrong path to Playwright. With the right one that test passes. The one skip is the test for a host **without** Bubblewrap, which runs in CI.
+`tests/orchestration/workflow.test.ts` takes 57 seconds by itself. With the product and a busy computer it passes the 60 seconds that `npm test` allows for a file, and then fails as a file although no test in it fails. This command allows 4 minutes. The file should be split (#16).
 
-## Each skip on `main`
+## Each skip
 
-All are legitimate: they compare with the real product or need a real sandbox, and say so. The action is the same for all: run them with the command above when their part or the pin changes. Groups count as one name here and hold more tests.
+`contracts/testing/skips.v1.json` lists every file with skipped tests: which tests and groups, the reason each gives, what it needs, its issue, whether it was run with everything present, and what to do. One command checks the list against a real run:
 
-| File in `tests/` | Skipped | Needs | Issue |
-| --- | --- | --- | --- |
-| `admission/admission` | decisions; generations; cached results; enables no loading and no indexing, even when it is signed | clone | #6 |
-| `assistant/assistant` | answers over a synthetic repository; the public suite at the pin | clone | #14 |
-| `assistant/integration` | the public suite through the authorised engine and the bounded gateway | clone | #14 |
-| `ci/bundle` | offline CI bundle; nothing incomplete looks green; the run itself; deliveries; side records | clone | #18 |
-| `ci/ci24` | CI24 | clone | #18 |
-| `cloudflare/changes/dev-release/product-conformance` | receipts, evidence and the release pair agree with the product at the pin | clone | #96 |
-| `cloudflare/changes/recovery/outside` | a rollback receipt is the one the product writes | clone | #99 |
-| `cloudflare/changes/state-changes/history` | the rules are the product's own | clone | #97 |
-| `cloudflare/inventory/state-map/schema` | the migrations of the pinned product | clone | #87 |
-| `cloudflare/inventory/worker-map/config` | the pinned product | clone | #86 |
-| `cloudflare/verification/conformance/siblings` | in a tree with every branch, no part is left out | `CLOUDFLARE_ALL_BRANCHES=1` | #102 |
-| `evaluation/adaptation/decision` | the pinned product still denies training as a constant | clone | #40 |
-| `execution/engineering` | without isolation; refused before anything runs | clone | #17 |
-| `execution/engineering` | in the sandbox; the writer | clone, Bubblewrap | #17 |
-| `index/index` | synthetic index | clone | #9 |
-| `index/product` | index of the locked revision | clone | #9 |
-| `memory/product` | against the real product modules at the pin: sign, install, read, recall, revoke | clone | #15 |
-| `orchestration/qualify` | uses only the tools and domains the product knows; qualification; projections | clone | #16 |
-| `orchestration/supervisor` | leases; worktrees and tools; hand-in; state and authority | clone | #16 |
-| `policy/quarantine` | product modules | clone | #5 |
-| `policy/quarantine` | quarantine in the strict sandbox | clone, Bubblewrap | #5 |
-| `product/inventory` | synthetic repository; the locked product revision | clone | #3 |
-| `production/cad/product` | pinned product CAD and BIM output | clone, packages | #3 |
-| `production/journey/product` | pinned product second revision | clone, packages | #3 |
-| `production/receivers/product` | pinned product files and stored receiver runs | clone, packages | #3 |
-| `production/simulation/product` | pinned product oracles and listener | clone, packages | #3 |
-| `research/gaps/gaps` | the pinned product gap finder feeds the queue | clone | #39 |
-| `review/outbox` | outbox | clone | #19 |
-| `review/outbox` | the whole path | clone, Bubblewrap | #19 |
-| `scene/contract/contract` | scene contract at the locked revision | clone | #8 |
-| `scene/graph/graph` | all fourteen areas carry facts when the records exist; a scene without those records reports what is missing in every area it lacks; every fact resolves to the record and revision it was read from; rebuilding, in any input order, gives the same bytes and changes no input; two edits are compared by id: rename, move, removal, dangling cue and stale verdict; validity intervals close on change, removal and return; identical labels stay two objects, and equal ids in two tenants never meet; a parent cycle is refused by the product's validator, a take cycle here; a sensor without calibration and a reading without a time stay unresolved; a wrong unit is refused; a revoked export keeps its place and loses its content; an approval stops counting when its link is revoked or expires, or a later decision replaces it; ambiguous, forged and unknown inputs are refused; a stored setting nobody interprets is kept as unsupported, by digest | clone | #20 |
-| `scene/proposals/proposals` | draft edits on a frozen scene; effects on a full exhibition: fixtures, rules, overlaps and the records that point here | clone | #22 |
-| `scene/query/integration` | the blocked doorway of the three-room exhibition | clone, `src/scene/fixtures` (not on `main`; PR 151) | #25 |
-| `scene/query/query` | questions about one revision; what a reader may not see never shows; a blocked doorway names the opening, the cause and the place; a draft goes with an answer only while both are current; answers and citations are scored apart | clone | #25 |
-| `spatial/alternatives/product` | pinned product alternatives | clone, packages | #35 |
-| `spatial/geometry/product` | pinned product geometry | clone, packages | #23 |
+```bash
+node bin/run.mjs scripts/skips.ts
+```
+
+It runs the suite as CI does. It fails when a test is skipped that the list does not have, when the list names one that is no longer skipped, when a reason changed, and when the number that the reporter counts differs from the number that was collected. `--write` renews the names after you add a test; a new file still needs its reason, issue and remedy written by hand.
+
+All skips are legitimate: they compare with the real product or need a real sandbox, and say so. No skip condition was changed.
 
 ## The newest product
 
