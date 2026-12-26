@@ -2,7 +2,7 @@
 
 `src/scene/look` checks a scene and its GLB files before anything is drawn (#26). It works from what the product's
 Studio viewport does at the pin. It does not judge a picture: comparing rendered images is the work of
-`src/production/render`, which is not on `main` yet.
+`src/production/render`.
 
 Each result is `met`, `not-met` or `unknown`. A missing fact gives `unknown`, never `met`.
 
