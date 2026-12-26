@@ -25,8 +25,8 @@ async function hall(used: readonly string[] = [A]) {
   /** What each reader may not see. It can change later. */
   const hidden: Record<string, string[]> = { 'reader-1': [], 'reader-2': [] }, authority: ReadAuthority = { mayRead: ({ principal, kind, key }) => !hidden[principal]?.includes(`${kind}:${key}`) };
   const found = { stage: one }, about = aboutHandoffs(c, authority, (source) => (source.takeId === 'take-1' ? found.stage : null)), kept = new Downstream<Kept>(rights, about);
-  const cleared = (file: string, from: keyof typeof packs = file as 'a', over = {}): Cleared => ({ sha256: hex(file), rests: { asset: packs[from].id, digest: packs[from].digest, use: use(over), take: 'take-1' } });
-  const go = (over: Partial<RecordInput> = {}, on = one) => recordHandoff(c, authority, on, rights, kept, { id: 'h', purpose: 'workshop', principal: 'reader-1', formats: ['glb'], files: { [A]: cleared('a'), [B]: cleared('b') }, ...over });
+  const cleared = (file: string, from: keyof typeof packs = file as 'a'): Cleared => ({ sha256: hex(file), package: { id: packs[from].id, digest: packs[from].digest } });
+  const go = (over: Partial<RecordInput> = {}, on = one) => recordHandoff(c, authority, on, rights, kept, { id: 'h', use: use(), principal: 'reader-1', formats: ['glb'], files: { [A]: cleared('a'), [B]: cleared('b') }, ...over });
   return { found, frozen, rights, clock, policy, kept, about, hidden, packs, cleared, go, stage, read: (who = 'reader-1', id = 'h') => kept.read(PROJECT, id, who)?.dossier ?? null };
 }
 
@@ -57,8 +57,10 @@ test('a dossier belongs to the reader it was made for, for as long as that reade
 test('no handoff is recorded with a file that is not cleared', needsProduct, async () => {
   const w = await hall([A, B]), { cleared } = w, refused = (files: RecordInput['files'], code = 'files-not-cleared') => { assert.throws(() => w.go({ files }), { code }); assert.deepEqual(w.kept.save().papers, []); };
   refused({ [A]: cleared('a') });
-  refused({ [A]: cleared('a'), [B]: cleared('b', 'b', { action: 'preview' }) });
-  refused({ [A]: cleared('a'), [B]: cleared('b', 'b', { venue: 'v2' }) });
+  // Nothing but the approved use, and the dossier says which one that is.
+  for (const over of [{ action: 'preview' as const }, { venue: 'v2' }, { commercial: true }, { intendedUse: 'resale' }, { recipient: 'client-two' }]) assert.throws(() => w.go({ use: use(over) }), { code: 'files-not-cleared' });
+  assert.throws(() => w.go({ use: { action: 'export' } as never }), { code: 'MALFORMED_HANDOFF' });
+  assert.throws(() => w.go({ purpose: 'resale to everybody', use: use({ recipient: '' }) } as never));
   // Bytes that are in the other package, in none, only the source of what is in it, or the package itself.
   refused({ [A]: cleared('b', 'a'), [B]: cleared('a', 'b') });
   refused({ [A]: cleared('b', 'a'), [B]: cleared('b') });
@@ -98,7 +100,15 @@ test('many files may share one package, and a report about a hidden file is with
   // Nobody goes around the check with a dossier that says that a file is refused.
   const refused = { ...d, assets: d.assets.map((a) => (a.file === B ? { ...a, sha256: null, rights: 'refused' as const } : a)) };
   w.hidden['reader-1'] = []; const about = { ...w.about, visible: () => true };
-  assert.throws(() => new Downstream<Kept>(w.rights, about).add({ id: 'x', kind: 'handoff', project: PROJECT, rests: [files[A]!.rests], from: [], value: { principal: 'reader-1', dossier: refused, quotes: false } }, 'reader-1'), { code: 'file-not-listed' });
+  assert.throws(() => new Downstream<Kept>(w.rights, about).add({ id: 'x', kind: 'handoff', project: PROJECT, rests: [{ asset: 'pack-both', digest: w.packs.both.digest, use: use(), take: 'take-1' }], from: [], value: { principal: 'reader-1', dossier: refused, quotes: false } }, 'reader-1'), { code: 'file-not-listed' });
+});
+
+test('the purpose is the use that was approved, whatever else is handed in', needsProduct, async () => {
+  const w = await hall(), d = w.go({ purpose: 'resale to everybody' } as never);
+  assert.equal(d.purpose, 'stage-show, not commercial; recipient client-one, venue venue-one, territory se');
+  // An object without its geometry refuses, like everything else that this reader may no longer see.
+  w.hidden['reader-1'] = ['geometry:plinth-b'];
+  assert.deepEqual([w.read(), w.kept.standing(PROJECT, 'h', 'reader-1').reasons], [null, ['unknown-paper']]);
 });
 
 test('news about something else in the project closes nothing, and another scene in its place does', needsProduct, async () => {

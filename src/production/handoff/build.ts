@@ -35,6 +35,8 @@ export function buildHandoff(contract: SceneContract, graph: ExperienceGraph, sc
   const snapshot = read.value as unknown as Snapshot, key = (ref: string) => view.entities.get(ref)?.nativeKey ?? null, objects = of('object'), findings: Finding[] = [];
   if (objects.length > MAX_OBJECTS) throw new Refusal('TOO_LARGE', `${objects.length} objects; at most ${MAX_OBJECTS}`);
   const find = (code: Finding['code'], ids: readonly string[], detail: string) => { findings.push({ code, ids: [...ids], detail }); };
+  // Half an object cannot be listed, checked or left out without a trace in the rest.
+  if (objects.some((o) => !view.one('geometry', o.nativeKey))) throw new Refusal('partial-object', 'you can read an object but not its geometry');
   const shape = (o: Entity) => view.one('geometry', o.nativeKey)!.properties as { position: Vec; size: Size; rotation: Vec; asset: string | null; kind: string; representation: string };
   const up = (o: Entity, kind: string) => { const e = view.from(o.ref, kind)[0]; return e ? key(e.to) : null; };
 

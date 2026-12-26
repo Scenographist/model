@@ -7,6 +7,7 @@ import type { ReadAuthority } from '../../scene/query/types.ts';
 import { openView } from '../../scene/query/view.ts';
 import { ruling, type About, type Downstream, type Rests } from '../rights/downstream.ts';
 import type { RightsGraph } from '../rights/graph.ts';
+import { validUse, type Use } from '../rights/types.ts';
 import { buildHandoff } from './build.ts';
 import type { AssetFacts, Dossier, HandoffInput } from './contract.ts';
 
@@ -40,28 +41,31 @@ export const aboutHandoffs = (contract: SceneContract, authority: ReadAuthority,
   },
 });
 
-export interface Cleared { readonly sha256: string; /** The accepted package that holds the file, and what it is exported for. */ readonly rests: Rests }
-export interface RecordInput extends Omit<HandoffInput, 'assets'> { readonly id: string; readonly files: Readonly<Record<string, Cleared>> }
+export interface Cleared { readonly sha256: string; /** The accepted package that holds the file, with its own digest. */ readonly package: { readonly id: string; readonly digest: string } }
+/** One use for the whole handoff. The dossier states exactly that use as its purpose, so it cannot promise more than was approved. */
+export interface RecordInput extends Omit<HandoffInput, 'assets' | 'purpose'> { readonly id: string; readonly use: Use; readonly files: Readonly<Record<string, Cleared>> }
+const purposeOf = (u: Use): string => `${u.intendedUse}, ${u.commercial ? 'commercial' : 'not commercial'}; recipient ${u.recipient}, venue ${u.venue}, territory ${u.territory}`;
 
 /**
- * Nobody hands in a ruling here: each one is asked for now, for the reader of the dossier. If any file of the scene is
- * not cleared, or the reader may not name it, no handoff is recorded. `buildHandoff` still shows what that reader may
- * see of it. That a path stands for these bytes is the caller's word: the rights graph knows bytes, not paths.
+ * Nobody hands in a ruling here: each one is asked for now, for this take and the reader of the dossier. If any file of
+ * the scene is not cleared, or the reader may not name it, no handoff is recorded. `buildHandoff` still shows what that
+ * reader may see of it. That a path stands for these bytes is the caller's word: the rights graph knows bytes, not paths.
  */
 export function recordHandoff(contract: SceneContract, authority: ReadAuthority, stage: Stage, rights: RightsGraph, kept: Downstream<Kept>, input: RecordInput): Dossier {
-  const { id, files, ...rest } = input, { graph, scene } = stage, project = graph.projectId;
-  const assets = Object.fromEntries(Object.entries(files).map(([file, { sha256, rests: r }]): [string, AssetFacts] => {
-    const d = rights.decide({ principal: input.principal, project, asset: r.asset, use: r.use, ...(r.take === null ? {} : { take: r.take }) }), rule = ruling(r.use, d);
+  const { id, files, use, ...rest } = input, { graph, scene } = stage, project = graph.projectId, take = graph.takeId;
+  if (!validUse(use)) throw new Refusal('MALFORMED_HANDOFF', 'the use is not complete');
+  const purpose = purposeOf(use), assets = Object.fromEntries(Object.entries(files).map(([file, { sha256, package: pack }]): [string, AssetFacts] => {
+    const rule = ruling(use, rights.decide({ principal: input.principal, project, asset: pack.id, use, ...(take === null ? {} : { take }) }));
     // Each file must be in its own package, not in just any package of this handoff.
-    return [file, { sha256, rights: rule.allowed && !rights.holds(r.asset, sha256) ? { allowed: false, reasons: ['file-not-listed'] } : rule }];
+    return [file, { sha256, rights: rule.allowed && !rights.holds(pack.id, sha256) ? { allowed: false, reasons: ['file-not-listed'] } : rule }];
   }));
-  const dossier = buildHandoff(contract, graph, scene, authority, { ...rest, assets });
-  if (graph.takeId === null) throw new Refusal('needs-a-take', 'an approval is for one take, and a live scene can still change');
+  const dossier = buildHandoff(contract, graph, scene, authority, { ...rest, purpose, assets });
+  if (take === null) throw new Refusal('needs-a-take', 'an approval is for one take, and a live scene can still change');
   // Never handed out: only to learn whether this reader's dossier leaves a file out.
-  const whole = buildHandoff(contract, graph, scene, { mayRead: () => true }, { purpose: rest.purpose, principal: rest.principal, formats: rest.formats });
+  const whole = buildHandoff(contract, graph, scene, { mayRead: () => true }, { purpose, principal: rest.principal, formats: rest.formats });
   // One answer for all of it. A take without files has nothing that a right could reach.
-  if (!whole.assets.length || dossier.assets.length !== whole.assets.length || dossier.assets.some((a) => a.rights !== 'allowed' || files[a.file]!.rests.take !== graph.takeId)) throw new Refusal('files-not-cleared', 'a handoff needs files, and every file of the take has to be cleared for this handoff and this reader');
-  const rests = [...new Map(dossier.assets.map((a) => files[a.file]!.rests).map((r) => [digestJson(r), r])).values()];
+  if (!whole.assets.length || dossier.assets.length !== whole.assets.length || dossier.assets.some((a) => a.rights !== 'allowed')) throw new Refusal('files-not-cleared', 'a handoff needs files, and every file of the take has to be cleared for this handoff and this reader');
+  const rests = [...new Map(dossier.assets.map((a) => files[a.file]!.package).map((k): [string, Rests] => [digestJson(k), { asset: k.id, digest: k.digest, use, take }])).values()];
   kept.add({ id, kind: 'handoff', project, rests, from: [], value: { principal: input.principal, dossier, quotes: Boolean(input.reports?.length) && !openView(graph, input.principal, authority).partial } }, input.principal);
   return dossier;
 }
