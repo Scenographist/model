@@ -235,6 +235,12 @@ test('routes: the revision follows the address, and tells nothing about it', asy
   assert.deepEqual(await seen(`www.${CANARY}.example`, true, `api.${CANARY}.example/*`), [domain, route]);
   const [moved, hidden] = await seen(`admin.${CANARY}.example`, true, `secret.${CANARY}.example/*`);
   assert.deepEqual([moved![0] === domain![0], moved![1] === domain![1], hidden![0] === route![0], hidden![1] === route![1]], [true, false, true, false], 'the same id, and another address');
+  // Another project or environment gets another word for the same address, so that nobody learns that they share it.
+  const words = await Promise.all([SCOPE, { ...SCOPE, project: 'other' }, { ...SCOPE, environment: 'preview' as const }].map(async (scope) => {
+    const r = await setup({ 'worker.read-domains/default': [], 'worker.read-routes/default': [{ id: hex(0x51), pattern: 'shared.example/*', script: 'app-production' }] }, {}, scope).ask('routes');
+    return items(r)[0]!['revision'];
+  }));
+  assert.equal(new Set(words).size, 3);
   for (const enabled of [false, null]) assert.notEqual((await seen(`www.${CANARY}.example`, enabled, `api.${CANARY}.example/*`))[0]![1], domain![1]);
 });
 

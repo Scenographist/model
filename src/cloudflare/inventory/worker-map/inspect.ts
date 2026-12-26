@@ -171,7 +171,7 @@ export function createWorkerMap({ session, worker, pages, evidence = () => [], a
       });
       case 'routes': return page(async () => {
         const owners = new Map([...session.graph(scope).nodes.values()].filter((n) => n.kind === 'zone').map((n) => [n.alias, ownerOf(n)]));
-        const parts = await readRoutes(s, (address) => session.refOf(`address ${address}`), (zone) => owners.get(zone) === 'assigned');
+        const parts = await readRoutes(s, (address) => session.refOf(JSON.stringify(['address', scope.project, scope.environment, address])), (zone) => owners.get(zone) === 'assigned');
         const zoneOf = new Map<Child, string>(parts.flatMap((p) => p.items.map((r) => [r, r.zone] as const)));
         const zones = new Map([...session.graph(scope).nodes.values()].filter((n) => n.kind === 'zone').map((n) => [n.alias, session.refOf(n.key)]));
         return list(s, parts, (c) => ({ zoneRef: zones.get(zoneOf.get(c)!)! }), [...(parts.some((p) => p.items.some((r) => r.hidden)) ? ['path-not-shown'] : []), ...(scope.zones.some((z) => z.account === s.on.account && owners.get(z.alias) !== 'assigned') ? ['zone-not-confirmed'] : [])]);
