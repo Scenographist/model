@@ -132,7 +132,7 @@ Shown by: "a rollback of a known release runs under policy, and is healthy only 
 1. The answer of each call names its `auditId`. `ledger.entry(auditId)` gives the state, and `ledger.records` all lines of it.
 2. `LedgerView.find(planRef)` finds it from the plan. A repair of an incident has a record that `recordProblems` compares with the ledger. `UNRECORDED` means that the ledger never saw it.
 3. Records hold digests and references, no credentials and no provider text. The plan itself is in the plan store.
-4. `Ledger.retire` removes old records, never those of an open case and never before 30 days. Export the ledger first.
+4. `retireBoth` ([host.md](../mcp/host.md)) removes old records from the queue and the ledger, never those of an open case or job and never before 30 days. Export the ledger first.
 
 ```bash
 node bin/run-tests.mjs tests/cloudflare/identity/audit/audit.test.ts tests/cloudflare/governance/supervised/repair.test.ts
