@@ -24,10 +24,10 @@ async function hall(used: readonly string[] = [A]) {
   const stage = async (id: string): Promise<Stage> => ({ graph: await project(all, id), scene: frozen }), one = await stage('take-1');
   /** What each reader may not see. It can change later. */
   const hidden: Record<string, string[]> = { 'reader-1': [], 'reader-2': [] }, authority: ReadAuthority = { mayRead: ({ principal, kind, key }) => !hidden[principal]?.includes(`${kind}:${key}`) };
-  const about = aboutHandoffs(c, authority, (source) => (source.takeId === 'take-1' ? one : null)), kept = new Downstream<Kept>(rights, about);
+  const found = { stage: one }, about = aboutHandoffs(c, authority, (source) => (source.takeId === 'take-1' ? found.stage : null)), kept = new Downstream<Kept>(rights, about);
   const cleared = (file: string, from: keyof typeof packs = file as 'a', over = {}): Cleared => ({ sha256: hex(file), rests: { asset: packs[from].id, digest: packs[from].digest, use: use(over), take: 'take-1' } });
   const go = (over: Partial<RecordInput> = {}, on = one) => recordHandoff(c, authority, on, rights, kept, { id: 'h', purpose: 'workshop', principal: 'reader-1', formats: ['glb'], files: { [A]: cleared('a'), [B]: cleared('b') }, ...over });
-  return { rights, clock, policy, kept, about, hidden, packs, cleared, go, stage, read: (who = 'reader-1', id = 'h') => kept.read(PROJECT, id, who)?.dossier ?? null };
+  return { found, frozen, rights, clock, policy, kept, about, hidden, packs, cleared, go, stage, read: (who = 'reader-1', id = 'h') => kept.read(PROJECT, id, who)?.dossier ?? null };
 }
 
 test('a withdrawn source takes the handoff with it, and leaves another alone', needsProduct, async () => {
@@ -43,10 +43,10 @@ test('a withdrawn source takes the handoff with it, and leaves another alone', n
 
 test('a dossier belongs to the reader it was made for, for as long as that reader sees all of it', needsProduct, async () => {
   const w = await hall([A, B]), d = w.go();
-  w.kept.add({ id: 'on-it', kind: 'report', project: PROJECT, rests: [], from: ['h'], value: { principal: 'reader-1', dossier: d } }, 'reader-1');
+  w.kept.add({ id: 'on-it', kind: 'report', project: PROJECT, rests: [], from: ['h'], value: { principal: 'reader-1', dossier: d, quotes: false } }, 'reader-1');
   // This reader has every right to the files, and may see the take or not. The dossier of somebody else stays closed.
   for (const none of [[], ['object:plinth-b', `asset:${B}`]]) { w.hidden['reader-2'] = none; assert.equal(w.read('reader-2'), null); }
-  for (const gone of ['take:take-1', 'object:plinth-b', `asset:${B}`, 'score:playback-score']) {
+  for (const gone of ['take:take-1', 'object:plinth-b', `asset:${B}`, 'score:playback-score', 'equipment:eq-1']) {
     w.hidden['reader-1'] = [gone];
     assert.deepEqual([w.read(), w.read('reader-1', 'on-it')], [null, null], gone);
     assert.deepEqual(w.kept.standing(PROJECT, 'h', 'reader-1').reasons, ['unknown-paper']);
@@ -77,7 +77,7 @@ test('an approval of one take clears no other, and none clears a live scene', ne
   const second = await w.stage('take-2');
   assert.throws(() => w.go({}, second), { code: 'files-not-cleared' });
   const live = exhibition(3), graph = await project(records({ live })); assert.throws(() => w.go({}, { graph, scene: live }), { code: 'needs-a-take' });
-  const bare = await hall([]); assert.throws(() => bare.go(), { code: 'nothing-to-record' });
+  const bare = await hall([]); assert.throws(() => bare.go(), { code: 'files-not-cleared' });
 });
 
 test('many files may share one package, and a report about a hidden file is withheld', needsProduct, async () => {
@@ -91,4 +91,19 @@ test('many files may share one package, and a report about a hidden file is with
   assert.ok(!(await said([`asset:${B}`])).includes('b.glb'));
   // A dossier with a report in it is read back whole.
   const d = w.go({ id: 'with-report', files, reports }); assert.deepEqual(w.read('reader-1', 'with-report'), d);
+  for (const gone of ['zone:zone-a', 'route:route-1', 'stop:stop-1']) { w.hidden['reader-1'] = [gone]; assert.equal(w.read('reader-1', 'with-report'), null, gone); }
+  // Somebody who never saw the report keeps the dossier without it.
+  w.hidden['reader-1'] = ['stop:stop-1']; const less = w.go({ id: 'withheld', files, reports });
+  assert.ok(!JSON.stringify(less).includes('is gone')); assert.deepEqual(w.read('reader-1', 'withheld'), less);
+  // Nobody goes around the check with a dossier that says that a file is refused.
+  const refused = { ...d, assets: d.assets.map((a) => (a.file === B ? { ...a, sha256: null, rights: 'refused' as const } : a)) };
+  w.hidden['reader-1'] = []; const about = { ...w.about, visible: () => true };
+  assert.throws(() => new Downstream<Kept>(w.rights, about).add({ id: 'x', kind: 'handoff', project: PROJECT, rests: [files[A]!.rests], from: [], value: { principal: 'reader-1', dossier: refused, quotes: false } }, 'reader-1'), { code: 'file-not-listed' });
+});
+
+test('news about something else in the project closes nothing, and another scene in its place does', needsProduct, async () => {
+  const w = await hall(), d = w.go(), again = async (more: Parameters<typeof records>[0], scene = w.frozen) => { w.found.stage = { graph: await project(records({ live: w.frozen, takes: [take('take-1', scene)], ...more }), 'take-1'), scene }; return w.read(); };
+  assert.deepEqual(await again({ live: exhibition(9) }), d);
+  assert.deepEqual(await again({ takes: [take('take-1', w.frozen), take('take-3', w.frozen)] }), d);
+  assert.equal(await again({}, exhibition(3)), null);
 });

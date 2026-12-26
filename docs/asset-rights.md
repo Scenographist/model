@@ -49,7 +49,7 @@ Reasons are codes such as `source:grant-revoked`. They never name the asset or i
 - It asks the graph for each ruling itself, and each file must be in its own package.
 - It needs a frozen take, approved as that take. A live scene is refused.
 - If one file isn't cleared, or the reader may not name it, nothing is recorded.
-- The dossier belongs to the person it was made for. Each read builds it again from the same take and compares, so it closes when that person loses sight of any part.
+- The dossier belongs to the person it was made for. Each read builds it again from the same take and compares, so it closes when that person loses sight of any part. One that quotes a receiver's report closes when they lose sight of anything in the scene, because the report could speak of it.
 
 `buildHandoff` still takes rulings that its caller hands in, for a dossier that shows what is missing. **No product route or command calls `recordHandoff` yet.** A handoff without files isn't recorded, and at most 256 packages fit in one. That a path stands for certain bytes is the caller's word: two files swapped within one package aren't noticed.
 
