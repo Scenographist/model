@@ -1,0 +1,17 @@
+[package]
+name = "sceno-geometry"
+description = "Exact predicates, mesh topology, solid validation, volume, transforms and boxes"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+libm.workspace = true
+sceno-types.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true

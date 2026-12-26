@@ -5,6 +5,7 @@
 | Crate | Holds | Issue |
 |---|---|---|
 | `sceno-types` | errors, limits, units, axis frames, typed buffers, digests, identity of a scene | #217 |
+| [`sceno-geometry`](geometry.md) | exact predicates, topology, solid check, volume, transforms, boxes | #221 |
 | `sceno-ffi` | the program `sceno-native`: the only process boundary | #217, protocol #222 |
 
 Further crates come with their issues. A crate in `native/crates/` joins the workspace by being there.

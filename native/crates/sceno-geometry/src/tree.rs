@@ -1,0 +1,166 @@
+//! A tree of boxes. It finds the few that can matter among many, and never leaves one out.
+
+use crate::Aabb;
+use sceno_types::{Error, P3, Result, Work, reserve};
+
+const LEAF: usize = 4;
+
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Node {
+    pub(crate) bounds: Aabb,
+    /// For a leaf the first item, else the right child. The left child follows its parent.
+    pub(crate) at: u32,
+    /// Items of a leaf, or 0.
+    pub(crate) count: u32,
+}
+
+/// Half of the boxes on each side at every step, so the depth is known: at most 32 for any number of boxes that fits.
+/// The same boxes give the same tree.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Tree {
+    pub(crate) nodes: Vec<Node>,
+    /// Box numbers, leaf by leaf.
+    pub(crate) items: Vec<u32>,
+    pub(crate) boxes: Vec<Aabb>,
+}
+impl Tree {
+    /// Every box has to be finite, as [`Aabb::new`] and the points of a mesh are.
+    pub fn build(boxes: Vec<Aabb>, work: &mut Work) -> Result<Tree> {
+        if boxes.iter().any(|b| (0..3).any(|k| !(b.min[k] <= b.max[k] && b.min[k].is_finite() && b.max[k].is_finite())))
+        {
+            return Err(Error::malformed("a box is empty or not finite"));
+        }
+        let n = u32::try_from(boxes.len()).map_err(|_| Error::malformed("too many boxes"))?;
+        let mut items = reserve(boxes.len(), "a tree")?;
+        items.extend(0..n);
+        let mut t = Tree { nodes: reserve(boxes.len(), "a tree")?, items: vec![], boxes };
+        if n > 0 {
+            t.split(&mut items, 0, work)?;
+        }
+        t.items = items;
+        Ok(t)
+    }
+    fn split(&mut self, items: &mut [u32], first: u32, work: &mut Work) -> Result<()> {
+        work.take(items.len() as u64)?;
+        let bounds = items.iter().fold(Aabb::EMPTY, |b, i| b.union(&self.boxes[*i as usize]));
+        let here = self.nodes.len();
+        if items.len() <= LEAF {
+            items.sort_unstable();
+            self.nodes.push(Node { bounds, at: first, count: items.len() as u32 });
+            return Ok(());
+        }
+        self.nodes.push(Node { bounds, at: 0, count: 0 });
+        let (lo, hi) = items.iter().fold(([f64::INFINITY; 3], [f64::NEG_INFINITY; 3]), |(lo, hi), i| {
+            let c = [0, 1, 2].map(|k| self.boxes[*i as usize].twice_middle(k));
+            ([0, 1, 2].map(|k| lo[k].min(c[k])), [0, 1, 2].map(|k| hi[k].max(c[k])))
+        });
+        let wide = |k: usize| hi[k] - lo[k];
+        let axis = (1..3).fold(0, |best, k| if wide(k) > wide(best) { k } else { best });
+        let half = items.len() / 2;
+        // Equal middles are ordered by number, so the halves do not depend on how the selection works.
+        items.select_nth_unstable_by(half, |a, b| {
+            let c = |i: u32| self.boxes[i as usize].twice_middle(axis);
+            c(*a).total_cmp(&c(*b)).then(a.cmp(b))
+        });
+        let (left, right) = items.split_at_mut(half);
+        self.split(left, first, work)?;
+        self.nodes[here].at = self.nodes.len() as u32;
+        self.split(right, first + half as u32, work)
+    }
+    pub fn len(&self) -> usize {
+        self.boxes.len()
+    }
+    pub fn is_empty(&self) -> bool {
+        self.boxes.is_empty()
+    }
+    pub fn boxes(&self) -> &[Aabb] {
+        &self.boxes
+    }
+    pub fn bounds(&self) -> Option<Aabb> {
+        self.nodes.first().map(|n| n.bounds)
+    }
+
+    /// Calls `found` for each box that `keep` accepts. `keep` has to accept a box whenever it accepts one inside it.
+    pub(crate) fn visit(
+        &self,
+        mut keep: impl FnMut(&Aabb) -> bool,
+        work: &mut Work,
+        mut found: impl FnMut(u32, &mut Work) -> Result<()>,
+    ) -> Result<()> {
+        let (mut stack, mut top) = ([0u32; 64], 0);
+        let mut next = (!self.nodes.is_empty()).then_some(0usize);
+        while let Some(i) = next {
+            work.tick()?;
+            let n = &self.nodes[i];
+            if keep(&n.bounds) {
+                if n.count == 0 {
+                    stack[top] = n.at;
+                    top += 1;
+                    next = Some(i + 1);
+                    continue;
+                }
+                for item in &self.items[n.at as usize..(n.at + n.count) as usize] {
+                    if keep(&self.boxes[*item as usize]) {
+                        found(*item, work)?;
+                    }
+                }
+            }
+            next = top.checked_sub(1).map(|t| {
+                top = t;
+                stack[t] as usize
+            });
+        }
+        Ok(())
+    }
+    /// Numbers of all boxes that have a point in common with `b`, added to `out` in ascending order.
+    pub fn meeting(&self, b: &Aabb, work: &mut Work, out: &mut Vec<u32>) -> Result<()> {
+        let from = out.len();
+        self.visit(
+            |x| x.meets(b),
+            work,
+            |i, _| {
+                out.push(i);
+                Ok(())
+            },
+        )?;
+        out[from..].sort_unstable();
+        Ok(())
+    }
+}
+
+/// A half line for boxes. `t` counts in lengths of the direction.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Slabs {
+    origin: P3,
+    inverse: P3,
+    far: f64,
+}
+impl Slabs {
+    pub(crate) fn new(origin: P3, direction: P3, far: f64) -> Slabs {
+        Slabs { origin, inverse: direction.map(|x| 1.0 / x), far }
+    }
+    /// Where the ray may enter the box, or `None` if it surely misses it. Rounding makes the box larger and never smaller.
+    ///
+    /// Each bound has three roundings: the difference, the inverse and the product, so a relative error of less than
+    /// 4u (Ize, "Robust BVH Ray Traversal", 2013). Widening each by 8u covers it.
+    #[inline]
+    pub(crate) fn enter(&self, b: &Aabb) -> Option<f64> {
+        const WIDE: f64 = 4.0 * f64::EPSILON;
+        let (mut near, mut far) = (0.0f64, self.far);
+        for k in 0..3 {
+            let (o, i) = (self.origin[k], self.inverse[k]);
+            if i.is_infinite() {
+                // Parallel to these two faces: between them or not. No rounding.
+                if o < b.min[k] || o > b.max[k] {
+                    return None;
+                }
+                continue;
+            }
+            let (s, t) = ((b.min[k] - o) * i, (b.max[k] - o) * i);
+            let (s, t) = if s <= t { (s, t) } else { (t, s) };
+            near = near.max(s - s.abs() * WIDE);
+            far = far.min(t + t.abs() * WIDE);
+        }
+        (near <= far).then_some(near)
+    }
+}

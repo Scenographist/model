@@ -13,6 +13,9 @@ publish = false
 [workspace.dependencies]
 sceno-types = { path = "crates/sceno-types" }
 sceno-ffi = { path = "crates/sceno-ffi" }
+sceno-geometry = { path = "crates/sceno-geometry" }
+libm = { version = "=0.2.16", default-features = false }
+serde_json = { version = "=1.0.157", features = ["float_roundtrip"] }
 sha2 = { version = "=0.11.3", default-features = false }
 
 [workspace.lints.rust]
@@ -29,7 +32,6 @@ unreachable = "deny"
 todo = "deny"
 unimplemented = "deny"
 float_cmp_const = "warn"
-cast_possible_wrap = "warn"
 
 # An overflow stops the call instead of giving a wrong number.
 [profile.release]

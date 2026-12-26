@@ -1,0 +1,458 @@
+//! Expected values come from elsewhere: hand counts, Python's rational numbers and the exact TypeScript reference.
+//! `scripts/native-fixtures.ts` and `scripts/native-exact.py` write the files.
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+use sceno_geometry::bounds::Overlap;
+use sceno_geometry::solid::self_intersection;
+use sceno_geometry::*;
+use sceno_types::*;
+use serde_json::Value;
+
+fn file(name: &str) -> Value {
+    let path = format!("{}/../../../contracts/native-compute/fixtures/{name}", env!("CARGO_MANIFEST_DIR"));
+    serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
+}
+fn list(v: &Value) -> &Vec<Value> {
+    v.as_array().unwrap()
+}
+fn p3(v: &Value) -> P3 {
+    [0, 1, 2].map(|k| v[k].as_f64().unwrap())
+}
+type Parts = (Vec<P3>, Vec<Tri>);
+fn parts(m: &Value) -> Parts {
+    let tri = |t: &Value| [0, 1, 2].map(|k| t[k].as_u64().unwrap() as u32);
+    (list(&m["vertices"]).iter().map(p3).collect(), list(&m["triangles"]).iter().map(tri).collect())
+}
+fn hex(s: &Value) -> Vec<f64> {
+    let b = s.as_str().unwrap().as_bytes();
+    b.chunks(16).map(|c| f64::from_bits(u64::from_str_radix(std::str::from_utf8(c).unwrap(), 16).unwrap())).collect()
+}
+fn mesh(p: &Parts) -> Mesh<'_> {
+    Mesh::new(&p.0, &p.1, &Limits::MAX).unwrap()
+}
+fn free() -> Work {
+    Work::unbounded()
+}
+fn code<T: std::fmt::Debug>(r: Result<T>) -> Code {
+    r.unwrap_err().code
+}
+/// Compares every field that the file states.
+fn same_counts(id: &str, t: &Topology, want: &Value) {
+    let all = serde_json::json!({
+        "vertices": t.vertices, "edges": t.edges, "faces": t.faces, "components": t.components, "boundaryEdges": t.boundary_edges,
+        "nonManifoldEdges": t.non_manifold_edges, "nonManifoldVertices": t.non_manifold_vertices, "inconsistentEdges": t.inconsistent_edges,
+        "degenerateFaces": t.degenerate_faces, "duplicateFaces": t.duplicate_faces, "unusedVertices": t.unused_vertices,
+        "coincidentVertices": t.coincident_vertices, "eulerCharacteristic": t.euler_characteristic, "watertight": t.watertight, "genus": t.genus,
+    });
+    let want = want.as_object().unwrap();
+    assert!(want.len() >= 13);
+    for (k, v) in want {
+        assert_eq!(&all[k], v, "{id}: {k}");
+    }
+}
+
+#[test]
+fn the_thirty_cases_counted_by_hand() {
+    let f = file("topology-cases.v1.json");
+    let cases = list(&f["cases"]);
+    assert_eq!(cases.len(), 30);
+    for c in cases {
+        let p = parts(&c["mesh"]);
+        same_counts(c["id"].as_str().unwrap(), &topology(&mesh(&p), &mut free()).unwrap(), &c["expected"]);
+    }
+}
+
+/// The case of issue #61 and product pull request 1053.
+#[test]
+fn a_triangle_and_its_reverse_are_no_solid() {
+    let p: Parts = (vec![[0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]], vec![[0, 1, 2], [2, 1, 0]]);
+    let t = topology(&mesh(&p), &mut free()).unwrap();
+    // Every edge has two faces in opposite directions. Only the repeated face shows that nothing is enclosed.
+    assert_eq!((t.boundary_edges, t.non_manifold_edges, t.inconsistent_edges, t.duplicate_faces), (0, 0, 0, 1));
+    assert_eq!((t.watertight, t.genus, t.first.duplicate_face), (false, None, Some(1)));
+    assert_eq!(Solid::check(mesh(&p), &mut free()).unwrap().unwrap_err().1, Defect::DuplicateFace);
+}
+
+#[test]
+fn random_meshes_get_the_verdicts_of_the_exact_reference() {
+    let f = file("mesh-reference.v1.json");
+    let (mut solids, mut crossings) = (0, 0);
+    for c in list(&f["meshes"]) {
+        let (id, p) = (c["id"].as_str().unwrap(), parts(&c["mesh"]));
+        let m = mesh(&p);
+        same_counts(id, &topology(&m, &mut free()).unwrap(), &c["topology"]);
+        let got = Solid::check(m, &mut free()).unwrap();
+        assert_eq!(got.as_ref().err().map(|(_, d)| d.as_str()), c["defect"].as_str(), "{id}");
+        solids += u32::from(got.is_ok());
+        if let Some(want) = c.get("crossing") {
+            let want = want.as_array().map(|a| [0, 1].map(|k| a[k].as_u64().unwrap() as u32));
+            assert_eq!(self_intersection(&m, &mut free()).unwrap(), want, "{id}");
+            crossings += u32::from(want.is_some());
+        }
+    }
+    assert!(solids > 20 && crossings > 50, "{solids} solids, {crossings} crossings");
+}
+
+#[test]
+fn points_are_located_as_by_the_exact_reference() {
+    for c in list(&file("mesh-reference.v1.json")["places"]) {
+        let p = parts(&c["mesh"]);
+        let s = Solid::check(mesh(&p), &mut free()).unwrap().unwrap();
+        for q in list(&c["points"]) {
+            let got = match s.locate(p3(&q["p"]), &mut free()).unwrap() {
+                Place::Inside => "inside",
+                Place::Boundary => "boundary",
+                Place::Outside => "outside",
+            };
+            assert_eq!(got, q["place"].as_str().unwrap(), "{} {}", c["id"], q["p"]);
+        }
+    }
+}
+
+/// Swapping two points turns the sign around. Turning all of them round does not, for an odd number.
+#[test]
+fn signs_are_those_of_rational_numbers() {
+    let f = file("exact.v1.json");
+    let (mut zero, mut naive_wrong) = (0, 0);
+    for c in list(&f["orient2d"]) {
+        let (x, want) = (hex(&c[0]), c[1].as_i64().unwrap() as i8);
+        let [a, b, c] = [0, 1, 2].map(|i| [x[2 * i], x[2 * i + 1]]);
+        let s = |a, b, c| orient2d(a, b, c).unwrap() as i8;
+        assert_eq!([s(a, b, c), s(b, c, a), s(c, a, b)], [want; 3], "{x:?}");
+        assert_eq!([s(b, a, c), s(a, c, b), s(c, b, a)], [-want; 3], "{x:?}");
+        zero += u32::from(want == 0);
+    }
+    for c in list(&f["orient3d"]) {
+        let (x, want) = (hex(&c[0]), c[1].as_i64().unwrap() as i8);
+        let [a, b, c, d] = [0, 1, 2, 3].map(|i| [x[3 * i], x[3 * i + 1], x[3 * i + 2]]);
+        let s = |a, b, c, d| orient3d(a, b, c, d).unwrap() as i8;
+        assert_eq!([s(a, b, c, d), s(b, c, a, d), s(b, a, d, c)], [want; 3], "{x:?}");
+        assert_eq!([s(b, a, c, d), s(a, b, d, c), s(d, b, c, a)], [-want; 3], "{x:?}");
+        let (u, v, w) = (sub(b, a), sub(c, a), sub(d, a));
+        let plain = w[0] * (u[1] * v[2] - u[2] * v[1])
+            + w[1] * (u[2] * v[0] - u[0] * v[2])
+            + w[2] * (u[0] * v[1] - u[1] * v[0]);
+        naive_wrong += u32::from(plain.partial_cmp(&0.0).unwrap() as i8 != want);
+        zero += u32::from(want == 0);
+    }
+    assert!(zero > 200, "{zero}");
+    // Otherwise the cases are too easy to show anything.
+    assert!(naive_wrong > 100, "plain arithmetic is wrong in {naive_wrong} cases only");
+    assert_eq!(code(orient2d([f64::NAN, 0.0], [0.0; 2], [1.0; 2])), Code::NonFinite);
+    assert_eq!(code(orient3d([0.0; 3], [0.0; 3], [1.0; 3], [0.0, 0.0, f64::INFINITY])), Code::NonFinite);
+    // Far outside the range of a scene the answer is still exact.
+    let h = f64::MAX;
+    assert_eq!(orient2d([-h, -h], [h, h], [h, h.next_down()]).unwrap(), Sign::Negative);
+    assert_eq!(orient2d([0.0, 0.0], [5e-324, 0.0], [0.0, 5e-324]).unwrap(), Sign::Positive);
+}
+/// 10⁴ · 1.5e-162² is 2.25e-320, and taking away 1e-320 leaves more than zero. In `f64` the square is already zero.
+#[test]
+fn products_below_the_smallest_number_still_count() {
+    let (a, b, c, d) = ([0.0; 3], [1.0, 1.5e-162, 0.0], [0.0, 1e-320, 1.5e-162], [1e4, 0.0, -1.0]);
+    assert_eq!(1.5e-162 * 1.5e-162, 0.0);
+    assert_eq!(orient3d(a, b, c, d).unwrap(), Sign::Positive);
+    assert_eq!(orient3d(a, c, b, d).unwrap(), Sign::Negative);
+}
+#[test]
+fn negative_zero_is_the_same_place_as_zero() {
+    let p: Parts = (vec![[0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [-0.0, 0.0, -0.0]], vec![[0, 1, 2], [3, 2, 1]]);
+    assert_eq!(topology(&mesh(&p), &mut free()).unwrap().coincident_vertices, 1);
+}
+fn sub(a: P3, b: P3) -> P3 {
+    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+}
+
+#[test]
+fn volumes_are_within_their_own_bound() {
+    for (i, c) in list(&file("exact.v1.json")["volumes"]).iter().enumerate() {
+        let points = hex(&c["vertices"]).chunks(3).map(|c| [c[0], c[1], c[2]]).collect();
+        let p = (points, parts(&serde_json::json!({ "vertices": [], "triangles": c["triangles"] })).1);
+        let (v, want) = (signed_volume(&mesh(&p), &mut free()).unwrap(), hex(&c["volume"])[0]);
+        assert!((v.value - want).abs() <= v.error, "{i}: {v:?} is not {want}");
+        // The numbers are as large as 1e12 m³ when they cancel, so 1e-16 is still 28 digits.
+        assert!(
+            v.error <= 4.0 * f64::EPSILON * want.abs() + 1e-16,
+            "{i}: {v:?} has a needlessly wide bound for {want}"
+        );
+    }
+}
+
+#[test]
+fn volumes_known_from_formulas() {
+    // Tetrahedron 1/6. Box 0.1 × 0.2 × 0.3 far from the origin. A cavity takes away its own volume.
+    let tet: Parts = (
+        vec![[0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
+        vec![[0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]],
+    );
+    assert_eq!(Solid::check(mesh(&tet), &mut free()).unwrap().unwrap().volume().value, 1.0 / 6.0);
+    let hollow = join(&cuboid([0.0; 3], [4.0; 3]), &flipped(&cuboid([1.0; 3], [3.0; 3])));
+    let s = Solid::check(mesh(&hollow), &mut free()).unwrap();
+    assert_eq!(s.unwrap().volume().value, 56.0);
+    // Two boxes that touch in a corner without sharing a vertex number are two solids.
+    let two = join(&cuboid([0.0; 3], [1.0; 3]), &cuboid([1.0; 3], [2.0; 3]));
+    assert_eq!(Solid::check(mesh(&two), &mut free()).unwrap().unwrap().volume().value, 2.0);
+}
+fn cuboid(a: P3, b: P3) -> Parts {
+    let v = (0..8).map(|i| [0, 1, 2].map(|k| if i >> k & 1 == 1 { b[k] } else { a[k] })).collect();
+    let t = vec![
+        [0, 2, 1],
+        [1, 2, 3],
+        [4, 5, 6],
+        [5, 7, 6],
+        [0, 1, 4],
+        [1, 5, 4],
+        [2, 6, 3],
+        [3, 6, 7],
+        [0, 4, 2],
+        [2, 4, 6],
+        [1, 3, 5],
+        [3, 7, 5],
+    ];
+    (v, t)
+}
+fn join(a: &Parts, b: &Parts) -> Parts {
+    let n = a.0.len() as u32;
+    ([&a.0[..], &b.0].concat(), a.1.iter().copied().chain(b.1.iter().map(|t| t.map(|i| i + n))).collect())
+}
+fn flipped(m: &Parts) -> Parts {
+    (m.0.clone(), m.1.iter().map(|[a, b, c]| [*a, *c, *b]).collect())
+}
+struct Rng(u64);
+impl Rng {
+    fn next(&mut self) -> u64 {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 7;
+        self.0 ^= self.0 << 17;
+        self.0
+    }
+    fn below(&mut self, n: usize) -> usize {
+        (self.next() % n as u64) as usize
+    }
+    fn unit(&mut self) -> f64 {
+        (self.next() >> 11) as f64 / (1u64 << 53) as f64
+    }
+}
+/// A closed surface with `holes` holes: a flat grid of blocks with some blocks taken out.
+fn blocks(n: usize, holes: &[(usize, usize)]) -> Parts {
+    let at = |i: usize, j: usize, k: usize| ((i * (n + 1) + j) * 2 + k) as u32;
+    let v = (0..=n).flat_map(|i| (0..=n).flat_map(move |j| [0.0, 1.0].map(|z| [i as f64, j as f64, z]))).collect();
+    let there = |i: isize, j: isize| {
+        (0..n as isize).contains(&i) && (0..n as isize).contains(&j) && !holes.contains(&(i as usize, j as usize))
+    };
+    let mut t = vec![];
+    for i in 0..n {
+        for j in 0..n {
+            if !there(i as isize, j as isize) {
+                continue;
+            }
+            let mut quad = |a: u32, b: u32, c: u32, d: u32| t.extend([[a, b, c], [a, c, d]]);
+            quad(at(i, j, 1), at(i + 1, j, 1), at(i + 1, j + 1, 1), at(i, j + 1, 1));
+            quad(at(i, j, 0), at(i, j + 1, 0), at(i + 1, j + 1, 0), at(i + 1, j, 0));
+            for (di, dj, p, q) in
+                [(-1, 0, (0, 1), (0, 0)), (1, 0, (1, 0), (1, 1)), (0, -1, (0, 0), (1, 0)), (0, 1, (1, 1), (0, 1))]
+            {
+                if !there(i as isize + di, j as isize + dj) {
+                    let (p, q) = ((i + p.0, j + p.1), (i + q.0, j + q.1));
+                    quad(at(p.0, p.1, 0), at(q.0, q.1, 0), at(q.0, q.1, 1), at(p.0, p.1, 1));
+                }
+            }
+        }
+    }
+    (v, t)
+}
+
+#[test]
+fn genus_counts_the_holes_and_volume_the_blocks() {
+    for holes in [&[][..], &[(1, 1)], &[(1, 1), (3, 3)], &[(1, 1), (1, 3), (3, 1), (3, 3)]] {
+        let p = blocks(5, holes);
+        let s = Solid::check(mesh(&p), &mut free()).unwrap().unwrap();
+        assert_eq!(s.topology().genus, Some(holes.len() as i64));
+        assert_eq!(s.volume().value, 25.0 - holes.len() as f64);
+        assert_eq!(s.topology().unused_vertices, 0);
+    }
+    // Two holes that touch in a corner leave a vertex with two fans.
+    let p = blocks(5, &[(1, 1), (2, 2)]);
+    let (t, d) = Solid::check(mesh(&p), &mut free()).unwrap().unwrap_err();
+    assert_eq!((d, t.non_manifold_edges, t.non_manifold_vertices), (Defect::NonManifold, 1, 2));
+}
+
+/// Changes that must not change an answer, and changes that must.
+#[test]
+fn order_and_place_do_not_matter_and_damage_does() {
+    let mut r = Rng(61);
+    for round in 0..60 {
+        let mut p = blocks(4, [&[][..], &[(1, 1)], &[(1, 1), (2, 2)], &[(1, 2)]][round % 4]);
+        if round % 3 == 0 {
+            p.1.remove(r.below(p.1.len()));
+        }
+        let plain = topology(&mesh(&p), &mut free()).unwrap();
+        // New numbers for the vertices, another order of faces, and another first corner of each.
+        let mut order: Vec<u32> = (0..p.0.len() as u32).collect();
+        (1..order.len()).rev().for_each(|i| order.swap(i, r.below(i + 1)));
+        let mut v = vec![[0.0; 3]; p.0.len()];
+        p.0.iter().zip(&order).for_each(|(x, i)| v[*i as usize] = [x[1] + 7.0, x[2] - 3.0, x[0]]);
+        let mut t: Vec<Tri> = p.1.iter().map(|t| t.map(|i| order[i as usize])).collect();
+        (1..t.len()).rev().for_each(|i| t.swap(i, r.below(i + 1)));
+        t.iter_mut().for_each(|t| t.rotate_left(r.below(3)));
+        let q = (v, t);
+        let moved = topology(&mesh(&q), &mut free()).unwrap();
+        assert_eq!(Topology { first: plain.first, ..moved }, plain);
+        // All faces reversed: the same surface, seen from inside.
+        let back = topology(&mesh(&flipped(&p)), &mut free()).unwrap();
+        assert_eq!(back, plain);
+        // One face reversed.
+        if plain.watertight {
+            assert_eq!(
+                Solid::check(mesh(&flipped(&p)), &mut free()).unwrap().unwrap_err().1,
+                Defect::InwardOrientation(0)
+            );
+            let mut bad = p.clone();
+            let f = r.below(bad.1.len());
+            bad.1[f].swap(0, 1);
+            let t = topology(&mesh(&bad), &mut free()).unwrap();
+            assert_eq!((t.inconsistent_edges, t.watertight), (3, false));
+        }
+    }
+}
+
+#[test]
+fn a_mesh_with_impossible_numbers_is_refused() {
+    let v = [[0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]];
+    let new = |v: &[P3], t: &[Tri], l: Limits| Mesh::new(v, t, &l).map(|_| ());
+    assert_eq!(code(new(&v, &[[0, 1, 3]], Limits::MAX)), Code::MalformedInput);
+    assert_eq!(code(new(&[[f64::NAN; 3]], &[], Limits::MAX)), Code::NonFinite);
+    assert_eq!(code(new(&[[1e5; 3]], &[], Limits::MAX)), Code::OutOfBounds);
+    assert_eq!(code(new(&v, &[], Limits { vertices: 2, ..Limits::MAX })), Code::LimitExceeded);
+    assert_eq!(code(new(&v, &[[0, 1, 2]; 2], Limits { triangles: 1, ..Limits::MAX })), Code::LimitExceeded);
+    let empty: Parts = (vec![], vec![]);
+    let t = topology(&mesh(&empty), &mut free()).unwrap();
+    assert_eq!((t.watertight, t.genus, t.euler_characteristic), (false, None, 0));
+    assert_eq!(Solid::check(mesh(&empty), &mut free()).unwrap().unwrap_err().1, Defect::Empty);
+}
+
+#[test]
+fn work_is_bounded_and_can_be_cancelled() {
+    let p = blocks(20, &[]);
+    let mut w = Work::steps(1 << 40);
+    assert!(Solid::check(mesh(&p), &mut w).unwrap().is_ok());
+    let taken = (1 << 40) - w.left();
+    for steps in [0, 100, taken / 2, taken - 1] {
+        assert_eq!(code(Solid::check(mesh(&p), &mut Work::steps(steps))), Code::WorkBudget, "{steps}");
+    }
+    assert!(Solid::check(mesh(&p), &mut Work::steps(taken)).unwrap().is_ok());
+    let cancel = Cancel::default();
+    cancel.cancel();
+    assert_eq!(code(topology(&mesh(&p), &mut Work::new(1 << 40, cancel))), Code::Cancelled);
+}
+
+/// Node and this crate use different code for sine and cosine, which can differ in the last digit.
+#[test]
+fn rotations_agree_with_the_reference_to_the_last_digits() {
+    let (mut other, mut most) = (0, 0.0f64);
+    for c in list(&file("rotations.v1.json")["turns"]) {
+        let deg = p3(&c["deg"]);
+        let m = transform::rotation_xyz(deg).unwrap();
+        for (i, x) in m.iter().flatten().enumerate() {
+            let d = (x - c["matrix"][i].as_f64().unwrap()).abs();
+            assert!(d == 0.0 || deg.iter().any(|a| a % 90.0 != 0.0), "a quarter turn has to be exact: {deg:?}");
+            other += u32::from(d != 0.0);
+            most = most.max(d);
+        }
+    }
+    println!("{other} of 3600 entries differ, by {most:e} at most");
+    // An entry is a sum of two products of sines and cosines, each off by at most one unit in the last place.
+    assert!(most <= 2.0 * f64::EPSILON, "{most:e}");
+}
+
+#[test]
+fn transforms_compose_invert_and_mirror() {
+    let quarter =
+        Placement { position: [1.0, 2.0, 3.0], rotation: [0.0, 90.0, 0.0], scale: [2.0, 1.0, 1.0] }.affine().unwrap();
+    // Scale, then turn about Y (z goes to x, x to −z), then move.
+    assert_eq!(quarter.point(&[1.0, 5.0, 4.0]), [5.0, 7.0, 1.0]);
+    let child =
+        Placement { position: [0.0, 0.0, 10.0], rotation: [90.0, 0.0, 0.0], scale: [1.0, -1.0, 1.0] }.affine().unwrap();
+    let world = quarter.after(&child).unwrap();
+    for p in [[0.0; 3], [1.0, 2.0, 3.0], [-4.0, 0.5, 8.0]] {
+        assert_eq!(world.point(&p), quarter.point(&child.point(&p)));
+        assert_eq!(world.inverse().unwrap().point(&world.point(&p)), p);
+    }
+    assert!(world.mirrors() && child.mirrors() && !quarter.mirrors());
+    let flat = Placement { position: [0.0; 3], rotation: [0.0; 3], scale: [1.0, 0.0, 1.0] };
+    assert_eq!(code(flat.affine()), Code::MalformedInput);
+    assert_eq!(code(transform::rotation_xyz([0.0, f64::INFINITY, 0.0])), Code::NonFinite);
+    assert_eq!(code(Affine::new(transform::IDENTITY, [f64::NAN, 0.0, 0.0])), Code::NonFinite);
+}
+
+#[test]
+fn a_placed_box_contains_every_placed_corner() {
+    let mut r = Rng(224);
+    for _ in 0..5000 {
+        let mut p = |s: f64| [0; 3].map(|_| (r.unit() - 0.5) * s);
+        let (a, size, position, rotation, scale) = (p(20.0), p(20.0).map(f64::abs), p(9e3), p(720.0), p(4.0));
+        let t = Placement { position, rotation, scale }.affine().unwrap();
+        let b = Aabb::new(a, [0, 1, 2].map(|k| a[k] + size[k])).unwrap();
+        let around = t.bounds(&b);
+        let corners: Vec<P3> = cuboid(b.min, b.max).0.iter().map(|c| t.point(c)).collect();
+        assert!(corners.iter().all(|c| around.contains(c)));
+        let tight = Aabb::of(&corners);
+        assert!((0..3).all(|k| around.max[k] - tight.max[k] < 1e-10 && tight.min[k] - around.min[k] < 1e-10));
+    }
+}
+
+#[test]
+fn boxes_touch_or_overlap() {
+    let b = |a: P3, c: P3| Aabb::new(a, c).unwrap();
+    let one = b([0.0; 3], [1.0; 3]);
+    assert_eq!(one.relation(&b([1.0, 0.0, 0.0], [2.0, 1.0, 1.0])), Overlap::Touch);
+    assert_eq!(one.relation(&b([1.0f64.next_up(), 0.0, 0.0], [2.0, 1.0, 1.0])), Overlap::Disjoint);
+    assert_eq!(one.relation(&b([1.0f64.next_down(), 0.0, 0.0], [2.0, 1.0, 1.0])), Overlap::Overlap);
+    assert_eq!(one.relation(&b([0.5; 3], [0.5; 3])), Overlap::Touch);
+    assert_eq!(code(Aabb::new([1.0; 3], [0.0; 3])), Code::MalformedInput);
+}
+
+#[test]
+fn the_tree_finds_what_a_loop_finds() {
+    let mut r = Rng(223);
+    for n in [0, 1, 4, 5, 9, 300] {
+        for flat in [false, true] {
+            let mut one = |s: f64| {
+                let a = [0; 3].map(|_| (r.below(40) as f64 - 20.0) / 2.0);
+                Aabb { min: a, max: [0, 1, 2].map(|k| a[k] + if flat && k == 1 { 0.0 } else { r.below(4) as f64 * s }) }
+            };
+            let boxes: Vec<Aabb> = (0..n).map(|_| one(0.5)).collect();
+            let t = Tree::build(boxes.clone(), &mut free()).unwrap();
+            assert_eq!(t, Tree::build(boxes.clone(), &mut free()).unwrap());
+            for _ in 0..200 {
+                let (q, mut got) = (one(1.0), vec![]);
+                t.meeting(&q, &mut free(), &mut got).unwrap();
+                let want: Vec<u32> = (0..n as u32).filter(|i| boxes[*i as usize].meets(&q)).collect();
+                assert_eq!(got, want);
+            }
+        }
+    }
+    assert_eq!(code(Tree::build(vec![Aabb::EMPTY], &mut free())), Code::MalformedInput);
+}
+
+/// Triangles with random corners, also with impossible numbers: an answer or a refusal, never a stop.
+#[test]
+fn random_meshes_never_stop_the_program() {
+    let mut r = Rng(9);
+    let odd = [0.0, -0.0, 1.0, 1e-308, 5e-324, 1e4, -1e4, 1e300, f64::NAN, f64::INFINITY, 0.1, 1.0 + f64::EPSILON];
+    let (mut refused, mut judged) = (0, 0);
+    for _ in 0..30_000 {
+        let n = 1 + r.below(6);
+        let few = if r.below(3) == 0 { odd.len() } else { 7 };
+        let v: Vec<P3> = (0..n).map(|_| [0; 3].map(|_| odd[r.below(few)])).collect();
+        let t: Vec<Tri> = (0..r.below(9)).map(|_| [0; 3].map(|_| r.below(n + usize::from(few > 7)) as u32)).collect();
+        match Mesh::new(&v, &t, &Limits::MAX) {
+            Err(_) => refused += 1,
+            Ok(m) => {
+                judged += 1;
+                Solid::check(m, &mut free()).unwrap().ok();
+                self_intersection(&m, &mut free()).unwrap();
+                assert!(signed_volume(&m, &mut free()).unwrap().value.is_finite());
+            }
+        }
+    }
+    assert!(refused > 3000 && judged > 3000, "{refused} refused, {judged} judged");
+}
