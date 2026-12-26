@@ -25,7 +25,34 @@ The interactive viewport and the offline still are separate workloads and are ne
 SCENO_PRODUCT_PATH=<product clone with npm ci done> SCENO_PLAYWRIGHT=<playwright module directory> npm test
 ```
 
-The first variable runs the product's CPU reference renderer. Adding the second draws a small three.js scene in Chromium on SwiftShader. Without them those tests show as skipped.
+The first variable runs the product's CPU reference renderer. Adding the second draws two three.js scenes in Chromium on SwiftShader. Without them those tests show as skipped.
+
+## A receipt from a real renderer
+
+`tests/production/render/receipts.test.ts` draws the golden exhibition scene with the pinned three.js and the light
+values of the product's viewport, then draws it wrong in one way at a time. The expected outcomes were written before
+the first run. [`docs/evidence/render-receipt.json`](../../../docs/evidence/render-receipt.json) pins the scene, camera,
+renderer, browser, system, adapter, size, seed and thresholds. Nothing in the scene is random, so the seed is 0.
+
+| Drawn | Result | Whole-picture likeness |
+| --- | --- | --- |
+| Again, and by a second browser process | accepted, every pixel the same | 1.0000 |
+| Exposure 1.1 with no tone curve, as the viewport has none | the same pixels: three.js ignores it | 1.0000 |
+| Without the plinth, or with it 5 cm further right | rejected | 0.9960, 0.9996 |
+| Camera 5 cm further right, lens 46° for 45° | rejected | 0.9723, 0.9113 |
+| Plinth `#b83020` for `#b03020` | rejected | 1.0000 |
+| Sun or sky 5% stronger, sun 1 m further left | rejected | 0.9999, 0.9999, 0.9899 |
+| No shadows | rejected | 0.9724 |
+| ACES curve, exposure 1.1 with a linear curve | rejected | 0.9962, 0.9994 |
+| Wrong output colour space, wrong texture colour space, old texture | rejected | 0.3630, 0.9984, 1.0000 |
+
+Nine of the 14 wrong pictures are at least 0.99 alike on the whole. The checks per object, tile and pixel reject them.
+
+The drawing load was worked out first and then read from the renderer: 12 boxes and 11 shadow casters are 23 draw calls
+and 276 triangles. That count is a fact about the scene. The pictures are the evidence about the renderer.
+
+Another browser, system or adapter gives another receipt. The test then says that it did not compare. To write one, set
+`SCENO_RENDER_RECEIPT` to a new file. A person decides whether it replaces the committed one.
 
 ## Limits
 
