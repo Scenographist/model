@@ -27,38 +27,41 @@ SCENO_PRODUCT_PATH=<product clone with npm ci done> SCENO_PLAYWRIGHT=<playwright
 
 The first variable runs the product's CPU reference renderer. Adding the second draws two three.js scenes in Chromium on SwiftShader. Without them those tests show as skipped.
 
-## A receipt from a real renderer
+## A receipt from a real software renderer
 
-`tests/production/render/receipts.test.ts` draws the golden exhibition scene with the pinned three.js and the light
-values of the product's viewport, then draws it wrong in one way at a time. The expected outcomes were written before
-the first run. [`docs/evidence/render-receipt.json`](../../../docs/evidence/render-receipt.json) pins the scene, camera,
+`tests/production/render/receipts.test.ts` draws the golden exhibition scene with the pinned three.js and the lights,
+lens planes and background of the product's viewport, then draws it wrong in one way at a time. [`docs/evidence/render-receipt.json`](../../../docs/evidence/render-receipt.json) pins the scene, camera,
 renderer, browser, system, adapter, size, seed and thresholds. Nothing in the scene is random, so the seed is 0.
 
 | Drawn | Result | Whole-picture likeness |
 | --- | --- | --- |
 | Again, and by a second browser process | accepted, every pixel the same | 1.0000 |
 | Exposure 1.1 with no tone curve, as the viewport has none | the same pixels: three.js ignores it | 1.0000 |
-| Without the plinth, or with it 5 cm further right | rejected | 0.9960, 0.9996 |
-| Camera 5 cm further right, lens 46° for 45° | rejected | 0.9723, 0.9113 |
+| Without the plinth, or with it 5 cm further right | rejected | 0.9961, 0.9996 |
+| Camera 5 cm further right, lens 46° for 45° | rejected | 0.9728, 0.9124 |
 | Plinth `#b83020` for `#b03020` | rejected | 1.0000 |
-| Sun or sky 5% stronger, sun 1 m further left | rejected | 0.9999, 0.9999, 0.9899 |
-| No shadows | rejected | 0.9724 |
-| ACES curve, exposure 1.1 with a linear curve | rejected | 0.9962, 0.9994 |
-| Wrong output colour space, wrong texture colour space, old texture | rejected | 0.3630, 0.9984, 1.0000 |
+| Sun or sky 5% stronger, sun 1 m further left | rejected | 0.9999, 0.9999, 0.9903 |
+| No shadows | rejected | 0.9739 |
+| ACES curve, exposure 1.1 with a linear curve | rejected | 0.9961, 0.9994 |
+| Wrong output colour space, wrong texture colour space, old texture | rejected | 0.3832, 0.9984, 1.0000 |
 
-Nine of the 14 wrong pictures are at least 0.99 alike on the whole. The checks per object, tile and pixel reject them.
+Ten of the 14 wrong pictures are at least 0.99 alike on the whole. The checks per object, tile and pixel reject them.
+
+The right picture is checked too. The colour of a face is worked out by hand from its colour, the sky and the sun, in light
+and in shadow. At least 90% of the pixels of the floor, the bench and the plinth have such a colour, within one step of 255.
+Observed: 99%, 100% and 92%. The rest lies on edges of shadows. This holds on any adapter.
 
 The drawing load was worked out first and then read from the renderer: 12 boxes and 11 shadow casters are 23 draw calls
 and 276 triangles. That count is a fact about the scene. The pictures are the evidence about the renderer.
 
-Another browser, system or adapter gives another receipt. The test then says that it did not compare. To write one, set
-`SCENO_RENDER_RECEIPT` to a new file. A person decides whether it replaces the committed one.
+Another browser, system or adapter gives another receipt. The test then counts as skipped. To write one, set
+`SCENO_RENDER_RECEIPT` to a new file. A file that exists is never replaced. A person decides whether it replaces the committed one.
 
 ## Limits
 
 - No physical GPU has been used. `GPU_RENDERERS` is empty at the product pin.
 - The thresholds were chosen by judgement and are not calibrated against device variation. `viewport-hardware` has never been run.
-- The browser test uses the viewport's three.js version and default colour settings, not the product's viewport component.
+- The browser test uses the viewport's three.js version, lights and colour settings, not the product's viewport component. Its materials are Lambert and the product's are Standard, its edges are not smoothed, and the sun stands where the test puts it.
 - Devices are classed by name patterns. A name that no pattern covers reads as unknown, but a misleading name can still pass.
 - Device names, manifests and session logs are self-reported. Nothing is signed.
 - The likely causes named in findings (`camera-drift`, `colour-transform`) are hints.

@@ -26,13 +26,13 @@
         0
       ],
       "fov": 45,
-      "near": 0.1,
-      "far": 100
+      "near": 0.01,
+      "far": 200000
     },
     "profile": "viewport-software",
     "profileDigest": "c370ecac5dbfb2f0c5c1a6698e201ed4597a5733f6748c288bc0f1dba9a0802f"
   },
-  "reference": "3bee5afeac29e5899079dd635c5865e85a97c2800ac856ac9a7daea1656993de",
+  "reference": "41d0766613adafc4e4dcc42a57e4d2fb0c33f622958c154250bda8b825fdbae0",
   "load": {
     "calls": 23,
     "triangles": 276
@@ -42,22 +42,22 @@
       "name": "repeat",
       "about": "drawn again",
       "status": "accepted",
-      "linear": "3bee5afeac29e5899079dd635c5865e85a97c2800ac856ac9a7daea1656993de",
+      "linear": "41d0766613adafc4e4dcc42a57e4d2fb0c33f622958c154250bda8b825fdbae0",
       "stages": {
         "structural": "pass",
         "numeric": "pass",
         "perceptual": "pass"
       },
       "findings": [],
-      "meanSsim": 0.9999999999999747,
-      "minTileSsim": 0.999999999998828,
+      "meanSsim": 0.9999999999999655,
+      "minTileSsim": 0.9999999999997533,
       "maxTileDeltaE": 0
     },
     {
       "name": "missing-object",
       "about": "the plinth is not drawn",
       "status": "rejected",
-      "linear": "849b1afca1e68bb4e2e6a61249593484789cf7cfd1addd3209711a8efbf347a6",
+      "linear": "1d432298a520dff160a7b42445b08e60c5c060863e7d017a6662d638a6184c4d",
       "stages": {
         "structural": "fail",
         "numeric": "not-run",
@@ -67,15 +67,15 @@
         "mask-outside-edge at floor",
         "missing-object at plinth"
       ],
-      "meanSsim": 0.996012391754884,
-      "minTileSsim": 0.3085980965946483,
-      "maxTileDeltaE": 45.159564900016406
+      "meanSsim": 0.996085011443831,
+      "minTileSsim": 0.30976858907806015,
+      "maxTileDeltaE": 44.528379536977425
     },
     {
       "name": "moved-object",
       "about": "the plinth is 5 cm further right",
       "status": "rejected",
-      "linear": "76c8aaf19f83c2bb3a72d30ad0c514f4b18af4fe8a71a5dda7fe79a8941d02ac",
+      "linear": "3cc38a6b80cf15c33a7b4b20a8d7cc9e4a9f12fbd4540028c82bd2b8a457bdf1",
       "stages": {
         "structural": "fail",
         "numeric": "not-run",
@@ -85,15 +85,15 @@
         "object-moved at plinth",
         "shape-changed at plinth"
       ],
-      "meanSsim": 0.9995778969295768,
-      "minTileSsim": 0.8438963656772499,
-      "maxTileDeltaE": 5.360219770593589
+      "meanSsim": 0.9995760668025183,
+      "minTileSsim": 0.8504316341526001,
+      "maxTileDeltaE": 5.430811981847766
     },
     {
       "name": "camera-drift",
       "about": "the camera is 5 cm further right",
       "status": "rejected",
-      "linear": "47613ae8e922368d738a186e807f5f062aab943e30ad619778bb015eb74c742c",
+      "linear": "e7f3d1dde576571fe9afa61d197f40ee6f7c8e8ced8e8f8b034938a1cb0ad6ee",
       "stages": {
         "structural": "fail",
         "numeric": "not-run",
@@ -107,17 +107,32 @@
         "object-moved at plinth",
         "object-moved at w-ab-n",
         "object-moved at w-ab-s",
-        "object-moved at w-ac-e"
+        "object-moved at w-ac-e",
+        "object-moved at w-ac-w",
+        "object-moved at w-bc-1",
+        "object-moved at w-bc-2",
+        "object-moved at w-bc-3",
+        "object-moved at w-cd",
+        "shape-changed at bench",
+        "shape-changed at ex-locked",
+        "shape-changed at plinth",
+        "shape-changed at w-ab-n",
+        "shape-changed at w-ab-s",
+        "shape-changed at w-ac-w",
+        "shape-changed at w-bc-1",
+        "shape-changed at w-bc-2",
+        "shape-changed at w-bc-3",
+        "shape-changed at w-cd"
       ],
-      "meanSsim": 0.972295296354876,
-      "minTileSsim": 0.06720675982954387,
-      "maxTileDeltaE": 7.178660211840065
+      "meanSsim": 0.9727915512473679,
+      "minTileSsim": 0.07450968460097498,
+      "maxTileDeltaE": 6.856728024583955
     },
     {
       "name": "lens",
       "about": "the lens angle is 46° and not 45°",
       "status": "rejected",
-      "linear": "bc55336f1fced58055d07e0cc32a4fd2bd9206ab4e9c7916b623a08d1060a216",
+      "linear": "0899c99911f381a9763cdfddf0026af5ef4295fa48d24695efef66a3fd7a5754",
       "stages": {
         "structural": "fail",
         "numeric": "not-run",
@@ -131,17 +146,38 @@
         "mask-outside-edge at w-ac-w",
         "mask-outside-edge at w-bc-3",
         "mask-outside-edge at w-cd",
-        "object-moved at bench"
+        "object-moved at bench",
+        "object-moved at ex-locked",
+        "object-moved at plinth",
+        "object-moved at w-ab-n",
+        "object-moved at w-ab-s",
+        "object-moved at w-ac-e",
+        "object-moved at w-ac-w",
+        "object-moved at w-bc-1",
+        "object-moved at w-bc-3",
+        "object-moved at w-cd",
+        "shape-changed at bench",
+        "shape-changed at ex-locked",
+        "shape-changed at floor",
+        "shape-changed at plinth",
+        "shape-changed at w-ab-n",
+        "shape-changed at w-ab-s",
+        "shape-changed at w-ac-e",
+        "shape-changed at w-ac-w",
+        "shape-changed at w-bc-1",
+        "shape-changed at w-bc-2",
+        "shape-changed at w-bc-3",
+        "shape-changed at w-cd"
       ],
-      "meanSsim": 0.9113151911973562,
-      "minTileSsim": -0.0373243631054369,
-      "maxTileDeltaE": 18.037026493069323
+      "meanSsim": 0.9124403868928287,
+      "minTileSsim": -0.02856732217446243,
+      "maxTileDeltaE": 17.166933347237613
     },
     {
       "name": "object-colour",
       "about": "the plinth is #b83020 and not #b03020",
       "status": "rejected",
-      "linear": "3ca7c29e0e8f4e30936167f05efa750b66f93cb024efd54ddb9630a3e77f5eab",
+      "linear": "e57b4ac06d2f7846bc433aae737801bf7c5f00b641a4e85739cf4de88350bbc3",
       "stages": {
         "structural": "pass",
         "numeric": "fail",
@@ -152,70 +188,74 @@
         "pixel-colour at pixel 185,88",
         "tile-colour at tile 22,11"
       ],
-      "meanSsim": 0.999985267886778,
-      "minTileSsim": 0.9950828937683418,
-      "maxTileDeltaE": 2.4230055402172677
+      "meanSsim": 0.9999835919563612,
+      "minTileSsim": 0.9943185520872599,
+      "maxTileDeltaE": 2.4162063800941738
     },
     {
       "name": "sun-strength",
       "about": "the sun is 5% stronger",
       "status": "rejected",
-      "linear": "5f55f0e5aefab0c75f750570d41c87812f0e6e22a8932a32d8a1005f63985a2e",
+      "linear": "3e0a3f01f162319c5a4ca8f493c4734e3204f3adcb84211cb01a76e872ad83a6",
       "stages": {
         "structural": "pass",
         "numeric": "fail",
         "perceptual": "not-run"
       },
       "findings": [
-        "object-colour at bench",
         "object-colour at ex-locked",
         "object-colour at floor",
         "object-colour at w-ab-n",
         "object-colour at w-ab-s",
         "object-colour at w-ac-e",
         "object-colour at w-ac-w",
-        "object-colour at w-bc-1"
+        "object-colour at w-bc-1",
+        "object-colour at w-bc-2",
+        "object-colour at w-bc-3",
+        "object-colour at w-cd"
       ],
-      "meanSsim": 0.9999235788904378,
-      "minTileSsim": 0.9988611463368497,
-      "maxTileDeltaE": 0.8367545519959667
+      "meanSsim": 0.9999308336491876,
+      "minTileSsim": 0.9990040281203685,
+      "maxTileDeltaE": 0.9212365760180098
     },
     {
       "name": "sky-strength",
       "about": "the sky is 5% stronger",
       "status": "rejected",
-      "linear": "79ea57b3d658115d18e7fe8709192fb47e5cbd4f63792f54376986a806d19b96",
+      "linear": "55570f9a970fb4554b4d1b4a942b113d751e414bee782f331bc80f73007c9251",
       "stages": {
         "structural": "pass",
         "numeric": "fail",
         "perceptual": "not-run"
       },
       "findings": [
-        "object-colour at bench",
         "object-colour at ex-locked",
         "object-colour at floor",
         "object-colour at plinth",
         "object-colour at w-ab-n",
         "object-colour at w-ab-s",
         "object-colour at w-ac-e",
-        "object-colour at w-ac-w"
+        "object-colour at w-ac-w",
+        "object-colour at w-bc-1",
+        "object-colour at w-bc-2",
+        "object-colour at w-bc-3",
+        "object-colour at w-cd"
       ],
-      "meanSsim": 0.9999457838565992,
-      "minTileSsim": 0.999490692948832,
-      "maxTileDeltaE": 1.044050292684578
+      "meanSsim": 0.9999476235442769,
+      "minTileSsim": 0.9984488125895904,
+      "maxTileDeltaE": 1.0787389503694904
     },
     {
       "name": "sun-direction",
       "about": "the sun stands 1 m further left",
       "status": "rejected",
-      "linear": "92a1707c11fa314b495e8153dce22abe5d4bb218fa4200476a2636f90e02995f",
+      "linear": "13dae0fb20b96a3cd00e8a702b0387a795506c720e70ca158329c38db4c1596a",
       "stages": {
         "structural": "pass",
         "numeric": "fail",
         "perceptual": "not-run"
       },
       "findings": [
-        "object-colour at ex-locked",
         "object-colour at floor",
         "object-colour at plinth",
         "object-colour at w-ab-n",
@@ -224,15 +264,15 @@
         "pixel-colour at pixel 180,88",
         "tile-colour at tile 23,13"
       ],
-      "meanSsim": 0.9899005329669779,
-      "minTileSsim": 0.11024152858535684,
-      "maxTileDeltaE": 7.864235754962663
+      "meanSsim": 0.9902500776576458,
+      "minTileSsim": 0.12592855398585454,
+      "maxTileDeltaE": 7.465177355980179
     },
     {
       "name": "no-shadows",
       "about": "the sun casts no shadow",
       "status": "rejected",
-      "linear": "1bcb7b30f4e36f0eae8596adf6cacae1dc65a67ca6e152ca9089327634cc2a68",
+      "linear": "3dd39b8f5df7d760caa2b5be0c7e24118cf858486503d06559b61e3fc34e76d0",
       "stages": {
         "structural": "pass",
         "numeric": "fail",
@@ -245,15 +285,15 @@
         "pixel-colour at pixel 180,88",
         "tile-colour at tile 24,14"
       ],
-      "meanSsim": 0.97242432324138,
-      "minTileSsim": -0.24873488995259238,
-      "maxTileDeltaE": 18.83575371288377
+      "meanSsim": 0.9738539158998956,
+      "minTileSsim": -0.17127103411926994,
+      "maxTileDeltaE": 17.869358718122154
     },
     {
       "name": "tone-curve",
       "about": "an ACES curve is applied, the viewport has none",
       "status": "rejected",
-      "linear": "d828cee76f5c99b7221e2fb55ef7e57d9d9198ea6b1d7a049167c3b134062aa2",
+      "linear": "38e6c02bbe20eead532da6442892d199e425b1fa7cacc0ed196eeda537d8f1fd",
       "stages": {
         "structural": "pass",
         "numeric": "fail",
@@ -267,17 +307,23 @@
         "object-colour at w-ab-n",
         "object-colour at w-ab-s",
         "object-colour at w-ac-e",
-        "object-colour at w-ac-w"
+        "object-colour at w-ac-w",
+        "object-colour at w-bc-1",
+        "object-colour at w-bc-2",
+        "object-colour at w-bc-3",
+        "object-colour at w-cd",
+        "pixel-colour at pixel 182,92",
+        "tile-colour at tile 11,6"
       ],
-      "meanSsim": 0.9962247929611864,
-      "minTileSsim": 0.9525920597034202,
-      "maxTileDeltaE": 8.087971803447607
+      "meanSsim": 0.9960934697548058,
+      "minTileSsim": 0.9487846886429379,
+      "maxTileDeltaE": 8.018697162581688
     },
     {
       "name": "exposure",
       "about": "exposure 1.1 with a linear curve",
       "status": "rejected",
-      "linear": "311dada6f9fa267b2abcb7627a8e62370325e208677c71c6c362c5c6b89085e3",
+      "linear": "d56dc3b70670330023ae18ef95e91ee5c3e3d43c088f296bd91b14675ad8637b",
       "stages": {
         "structural": "pass",
         "numeric": "fail",
@@ -291,32 +337,38 @@
         "object-colour at w-ab-n",
         "object-colour at w-ab-s",
         "object-colour at w-ac-e",
-        "object-colour at w-ac-w"
+        "object-colour at w-ac-w",
+        "object-colour at w-bc-1",
+        "object-colour at w-bc-2",
+        "object-colour at w-bc-3",
+        "object-colour at w-cd",
+        "pixel-colour at pixel 166,48",
+        "tile-colour at tile 26,11"
       ],
-      "meanSsim": 0.999425107295992,
-      "minTileSsim": 0.9971085335092088,
-      "maxTileDeltaE": 2.781580744323782
+      "meanSsim": 0.9994292403581417,
+      "minTileSsim": 0.9965936919871159,
+      "maxTileDeltaE": 2.7559912459621576
     },
     {
       "name": "exposure-without-curve",
       "about": "exposure 1.1 with no curve, as in the viewport: three.js then ignores it",
       "status": "accepted",
-      "linear": "3bee5afeac29e5899079dd635c5865e85a97c2800ac856ac9a7daea1656993de",
+      "linear": "41d0766613adafc4e4dcc42a57e4d2fb0c33f622958c154250bda8b825fdbae0",
       "stages": {
         "structural": "pass",
         "numeric": "pass",
         "perceptual": "pass"
       },
       "findings": [],
-      "meanSsim": 0.9999999999999747,
-      "minTileSsim": 0.999999999998828,
+      "meanSsim": 0.9999999999999655,
+      "minTileSsim": 0.9999999999997533,
       "maxTileDeltaE": 0
     },
     {
       "name": "output-colour-space",
       "about": "linear light written as if it were sRGB",
       "status": "rejected",
-      "linear": "753244d243d7a8a47391c968c3d36a7ef6ecb25cee11739f344f003c17b1b721",
+      "linear": "e2d4b95980817568c76285c6af234356a8bc697621a5935152a9389e1a003986",
       "stages": {
         "structural": "pass",
         "numeric": "fail",
@@ -330,17 +382,25 @@
         "object-colour at floor",
         "object-colour at plinth",
         "object-colour at w-ab-n",
-        "object-colour at w-ab-s"
+        "object-colour at w-ab-s",
+        "object-colour at w-ac-e",
+        "object-colour at w-ac-w",
+        "object-colour at w-bc-1",
+        "object-colour at w-bc-2",
+        "object-colour at w-bc-3",
+        "object-colour at w-cd",
+        "pixel-colour at pixel 184,88",
+        "tile-colour at tile 14,8"
       ],
-      "meanSsim": 0.3629739555105189,
-      "minTileSsim": 0.14194054339094944,
-      "maxTileDeltaE": 31.387151088304357
+      "meanSsim": 0.3831573841928831,
+      "minTileSsim": 0.1670177509531013,
+      "maxTileDeltaE": 31.418513864521508
     },
     {
       "name": "texture-colour-space",
       "about": "the picture on ex-locked is read as linear",
       "status": "rejected",
-      "linear": "1a6d4a2c4a6fc30053b08ed0f5156266fbc4166149c9236de29108b7304510f4",
+      "linear": "1659596ad04c7c36e5a2e8471b7e3e6eedf6b529d84cca784661e216b9e048a3",
       "stages": {
         "structural": "pass",
         "numeric": "fail",
@@ -351,15 +411,15 @@
         "pixel-colour at pixel 166,48",
         "tile-colour at tile 20,6"
       ],
-      "meanSsim": 0.9984446901661834,
-      "minTileSsim": 0.37794026401619446,
-      "maxTileDeltaE": 16.34013603337346
+      "meanSsim": 0.9983706754618399,
+      "minTileSsim": 0.37730192336792495,
+      "maxTileDeltaE": 14.994560249379093
     },
     {
       "name": "stale-texture",
       "about": "the picture before its last change: red 66 and not 60",
       "status": "rejected",
-      "linear": "9ddee4a67d1ff89b1258d830921985c09fb677723b50f2cbb7c9d250a0ff38ab",
+      "linear": "a1a32d9c6f508eb33fd403a142133339448f1ff5f19e46f326505f539c049434",
       "stages": {
         "structural": "pass",
         "numeric": "fail",
@@ -368,23 +428,23 @@
       "findings": [
         "object-colour at ex-locked"
       ],
-      "meanSsim": 0.99999985819896,
-      "minTileSsim": 0.9999639393088082,
-      "maxTileDeltaE": 0.5079115416131047
+      "meanSsim": 0.9999998344851663,
+      "minTileSsim": 0.9999602331248624,
+      "maxTileDeltaE": 0.5462004684947841
     },
     {
       "name": "other-process",
       "about": "drawn by a second browser process",
       "status": "accepted",
-      "linear": "3bee5afeac29e5899079dd635c5865e85a97c2800ac856ac9a7daea1656993de",
+      "linear": "41d0766613adafc4e4dcc42a57e4d2fb0c33f622958c154250bda8b825fdbae0",
       "stages": {
         "structural": "pass",
         "numeric": "pass",
         "perceptual": "pass"
       },
       "findings": [],
-      "meanSsim": 0.9999999999999747,
-      "minTileSsim": 0.999999999998828,
+      "meanSsim": 0.9999999999999655,
+      "minTileSsim": 0.9999999999997533,
       "maxTileDeltaE": 0
     }
   ]
