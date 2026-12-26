@@ -95,25 +95,38 @@ test('what is no longer allowed when its turn comes is not sent', async () => {
   }
 });
 
+/** Looks again at a job whose outcome nobody knew. */
+const look = async (w: World, ref: string) => w.drive(w.manager.work(w.manager.reconcileUnknown(ref)!));
+
 test('the ledger settles a lost answer, and nothing is sent twice', async () => {
   const run = async (answer: Answer) => {
     const w = await hostWorld(), c = w.connect(w.p.session()), r = await c.call('preview.release', w.approved(c));
     w.setReader(w.p.session('observer', { subject: 'agent:readback' })); w.setAnswer(answer);
     const end = await w.runOne(), seen = await c.call('job.get', { target: job(r), jobRef: job(r) });
-    return { w, c, end, warnings: seen.warnings };
+    return { w, c, end, ref: job(r), warnings: seen.warnings };
   };
   const after = await run('lost-after'), refused = await run('refused'), before = await run('lost-before');
   assert.deepEqual([after.end, after.warnings, after.w.effects], ['done', ['job-done', 'change-observed'], 1]);
   assert.deepEqual([refused.end, refused.warnings, refused.w.effects], ['failed', ['job-failed', 'provider-refused'], 0]);
-  // The old state proves nothing until the settle time of #84 has passed. Then it does.
-  assert.deepEqual([before.end, before.warnings, before.w.effects], ['failed', ['job-failed', 'change-did-not-happen'], 0]);
+  // The old state proves nothing while the change may still land. Then it does.
+  assert.deepEqual([before.end, before.w.effects], ['unknown', 0]);
+  before.w.clock.advance(10 * 60_000);
+  assert.equal(await look(before.w, before.ref), 'unknown');
+  before.w.clock.advance(5 * 60_000);
+  assert.equal(await look(before.w, before.ref), 'failed');
+  assert.deepEqual((await before.c.call('job.get', { target: before.ref, jobRef: before.ref })).warnings, ['job-failed', 'change-did-not-happen']);
   assert.ok(before.w.events().includes('unknown:NO_ANSWER') && before.w.events().includes('reconciled'));
-  // The lost change may still land, so its target takes no other one for a while. Then it does.
-  before.w.setAnswer('ok');
-  const again = async () => { const r = await before.c.call('preview.release', before.w.approved(before.c)); return [await before.w.runOne(), (await before.c.call('job.get', { target: job(r), jobRef: job(r) })).warnings, before.w.effects]; };
+  // One that lands late is found, and was never called a failure.
+  const late = await run('lost-before'), e = late.w.ledger.unresolved()[0]!;
+  assert.equal(late.end, 'unknown');
+  late.w.p.state.set('api', e.facts.afterDigest!);
+  assert.equal(await look(late.w, late.ref), 'done');
+  // Its target takes no other change for a while, although this one is settled.
+  late.w.setAnswer('ok');
+  const again = async () => { const r = await late.c.call('preview.release', late.w.approved(late.c)); return [await late.w.runOne(), (await late.c.call('job.get', { target: job(r), jobRef: job(r) })).warnings, late.w.effects]; };
   assert.deepEqual(await again(), ['failed', ['job-failed', 'not-sent'], 0]);
-  assert.ok(before.w.events().some((e) => e.endsWith(':TARGET_QUIET')));
-  before.w.clock.advance(15 * 60_000);
+  assert.ok(late.w.events().some((e) => e.endsWith(':TARGET_QUIET')));
+  late.w.clock.advance(15 * 60_000);
   assert.deepEqual((await again()).slice(0, 1), ['done']);
 });
 
@@ -217,11 +230,64 @@ async function crashed(answer: 'crash-after' | 'crash-before', id: string) {
 }
 
 test('a ledger that is lost or older than the queue leaves the outcome unknown', async () => {
-  for (const kind of ['new', 'older'] as const) for (const wholeLedger of [false, true]) {
-    const { w, older } = await crashed('crash-after', requestId(1)), x = await hostWorld({ after: w, audit: kind === 'new' ? new MemoryJournal() : older, wholeLedger });
+  for (const kind of ['new', 'older'] as const) {
+    const { w, older } = await crashed('crash-after', requestId(1)), x = await hostWorld({ after: w, audit: kind === 'new' ? new MemoryJournal() : older });
     x.setReader(x.p.session('observer', { subject: 'agent:readback' }));
     assert.deepEqual([await x.runOne(), x.effects], ['unknown', 1], kind);
   }
+});
+
+test('a ledger that lost any of its last lines never makes a change that landed look as if it had not', async () => {
+  const seen: string[] = [];
+  for (const last of ['decided', 'reserved', 'started']) {
+    const { w } = await crashed('crash-after', requestId(1)), whole = w.auditStore as MemoryJournal, audit = new MemoryJournal();
+    const cut = whole.lines.findLastIndex((l) => (JSON.parse(l) as { event: string }).event === last) + 1;
+    audit.header = whole.header; audit.lines = whole.lines.slice(0, cut);
+    const x = await hostWorld({ after: w, audit });
+    x.setReader(x.p.session('observer', { subject: 'agent:readback' }));
+    seen.push(`${last} ${await x.runOne()} ${x.effects}`);
+  }
+  // Opening the ledger ends a reservation without a start as not sent. The queue has the send, so nobody may believe it.
+  assert.deepEqual(seen, ['decided unknown 1', 'reserved unknown 1', 'started done 1']);
+});
+
+/** The lines that a job leaves, and how it ends when the process dies after each of them. */
+test('a crash at any line ends without a second send, and blocks the target only if something may have been sent', async () => {
+  // One whole run, to count the lines of both journals in the order they were written.
+  const at = async (stop: number) => {
+    const w = await hostWorld(), c = w.connect(w.p.session()), lines: string[] = [];
+    let n = 0, dead = false;
+    for (const [name, store] of [['ledger', w.auditStore], ['queue', w.queueStore]] as const) {
+      const append = store.append.bind(store);
+      store.append = async (line, previous) => {
+        if (dead) return new Promise(() => {});
+        await append(line, previous);
+        lines.push(`${name}:${(JSON.parse(line) as { event: string }).event}`);
+        // The line is there, and the process is gone before it hears so.
+        if (++n === stop) { dead = true; return new Promise(() => {}); }
+      };
+    }
+    w.setReader(w.p.session('observer', { subject: 'agent:readback' })); w.setAnswer('crash-before');
+    void c.call('preview.release', w.approved(c)).then(async () => { const l = await w.manager.lease(); if (l) await w.manager.work(l); }, () => {});
+    for (let i = 0; i < 80; i++) await flush();
+    w.manager.close();
+    return { w, lines };
+  };
+  const all = (await at(Infinity)).lines;
+  assert.deepEqual(all.slice(-4), ['ledger:decided', 'ledger:reserved', 'ledger:started', 'queue:sending']);
+  const ends: string[] = [];
+  for (let stop = 1; stop <= all.length; stop++) {
+    const { w } = await at(stop), x = await hostWorld({ after: w, audit: copy(w.auditStore), queue: copy(w.queueStore) });
+    x.setReader(x.p.session('observer', { subject: 'agent:readback' }));
+    let end = await x.runOne();
+    ends.push(`${all[stop - 1]} ${end}`);
+    // Nobody knows whether it was sent, so nobody can say so before it can no longer land.
+    if (end === 'unknown') { x.clock.advance(15 * 60_000); end = await look(x, x.jobs.open()[0]!.jobRef); assert.equal(end, 'failed'); }
+    assert.equal(x.effects, 0, 'a restart only looks');
+    assert.equal(x.jobs.open().length, 0, 'nothing is left open');
+  }
+  // Before `queue:started` nothing was started, so the job is only cancelled. From `ledger:started` on it may have been sent.
+  assert.deepEqual(ends, ['ledger:decided null', 'queue:queued null', 'ledger:decided null', 'queue:started failed', 'ledger:decided failed', 'ledger:reserved failed', 'ledger:started unknown', 'queue:sending unknown']);
 });
 
 test('a request that the ledger already answered ends as that write did', async () => {
@@ -229,7 +295,9 @@ test('a request that the ledger already answered ends as that write did', async 
   const { w } = await crashed('crash-before', requestId(7)), x = await hostWorld({ after: w, queue: new MemoryJournal() }), d = x.connect(x.p.session());
   const r = await d.call('preview.release', { ...x.approved(d), requestId: requestId(7) });
   x.setReader(x.p.session('observer', { subject: 'agent:readback' }));
-  assert.deepEqual([r.status, await x.runOne(), x.effects], ['pending', 'failed', 0]);
+  assert.deepEqual([r.status, await x.runOne(), x.effects], ['pending', 'unknown', 0]);
+  x.clock.advance(15 * 60_000);
+  assert.equal(await look(x, job(r)), 'failed');
   assert.ok(x.events().includes('decided:DUPLICATE_REQUEST') && x.ledger.unresolved().length === 0, 'it was settled first, not passed over');
 });
 
@@ -244,13 +312,13 @@ test('the ledger never calls a change a success because somebody asked for it', 
 });
 
 test('a queue that is older than the ledger hides no change', async () => {
-  for (const wholeLedger of [false, true]) for (const [answer, cut, end] of [['ok', 2, 'done'], ['crash-after', 1, 'done'], ['refused', 2, 'failed']] as const) {
+  for (const [answer, cut, end] of [['ok', 3, 'done'], ['crash-after', 2, 'done'], ['refused', 3, 'failed']] as const) {
     const w = await hostWorld(), c = w.connect(w.p.session()), r = await c.call('preview.release', w.approved(c)), queue = w.queueStore as MemoryJournal;
     w.setReader(w.p.session('observer', { subject: 'agent:readback' })); w.setAnswer(answer);
     if (answer === 'crash-after') { void w.manager.work((await w.manager.lease())!); for (let i = 0; i < 50; i++) await flush(); w.manager.close(); } else assert.equal(await w.runOne(), end);
     queue.lines = queue.lines.slice(0, -cut);
     assert.equal(queue.lines.length, 1, 'only that the job was queued');
-    const x = await hostWorld({ after: w, wholeLedger }), d = x.connect(x.p.session());
+    const x = await hostWorld({ after: w }), d = x.connect(x.p.session());
     x.setReader(x.p.session('observer', { subject: 'agent:readback' }));
     assert.equal(await x.runOne(), end);
     assert.deepEqual([state(await d.call('job.get', { target: job(r), jobRef: job(r) })), x.effects], [end, w.effects]);
@@ -268,11 +336,9 @@ test('an earlier write for the same request is still found after a restart', asy
   for (let i = 0; i < 50; i++) await flush();
   assert.ok(x.events().includes('decided:DUPLICATE_REQUEST'));
   x.manager.close();
-  for (const wholeLedger of [true, false]) {
-    const y = await hostWorld({ after: x, wholeLedger, audit: copy(x.auditStore), queue: copy(x.queueStore) });
-    y.setReader(y.p.session('observer', { subject: 'agent:readback' }));
-    assert.deepEqual([await y.runOne(), y.effects], ['done', 1]);
-  }
+  const y = await hostWorld({ after: x, audit: copy(x.auditStore), queue: copy(x.queueStore) });
+  y.setReader(y.p.session('observer', { subject: 'agent:readback' }));
+  assert.deepEqual([await y.runOne(), y.effects], ['done', 1]);
 });
 const copy = (store: unknown): MemoryJournal => { const { header, lines } = store as MemoryJournal, m = new MemoryJournal(); m.header = header; m.lines = [...lines]; return m; };
 
