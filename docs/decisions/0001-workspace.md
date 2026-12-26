@@ -1,6 +1,6 @@
 # 0001: Workspace foundation
 
-Status: accepted for the initial base. Issue #2.
+Status: accepted for the initial base. Issue #2. [0003](0003-native-compute.md) limits it to the control plane.
 
 ## Decision
 

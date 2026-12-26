@@ -1,0 +1,906 @@
+{
+ "schema": "scenographist-model.module-map/v1",
+ "about": "Which part of src does what, who owns its next step, and in which language it should run. docs/decisions/0003-native-compute.md explains it. tests/native/module-map.test.ts compares it with the Git tree. The longest matching path decides for a file.",
+ "audited": {
+  "model": "42bf2e533b61aeea62765c919a43f06a724b6461",
+  "productPin": "0c3769060f444938eb1e9a7a3e7d8a85b444665f",
+  "productMain": "fc301ba131ee00d04d3dac59795a188d61896a15"
+ },
+ "classes": {
+  "KEEP": "Stays in TypeScript.",
+  "BRIDGE": "Stays as the front of a native process.",
+  "PROFILE": "Moves only if a measurement shows the need. The present code or its exact part stays as the oracle.",
+  "MIGRATE": "The need is measured and the move is decided. No part is in this class yet.",
+  "REPLACE WITH EXISTING NATIVE LIBRARY": "A mature native library does the work, in its own process.",
+  "RETIRE ONLY AFTER VERIFIED CUTOVER": "Goes away after the replacement has been reviewed and in use. No part is in this class today."
+ },
+ "systems": {
+  "scene-planner": "The planner and ranker for scenes and cues that customers use",
+  "engineering-agents": "Agents that work on Scenographist's own source and research",
+  "spatial-engine": "Deterministic geometry, constraints and time",
+  "gpu-execution": "Rendering, simulation and GPU jobs",
+  "control-plane": "Requests, authority, contracts and evidence",
+  "infrastructure-control-plane": "Cloudflare: inventory, plans and supervised changes",
+  "independent-evaluation": "Oracles, hidden answers, benchmarks and gates"
+ },
+ "responsibilities": [
+  {
+   "id": "core",
+   "title": "Digests, canonical JSON, schemas, refusals, time and the network guard",
+   "system": "control-plane",
+   "kind": "control",
+   "class": "KEEP",
+   "paths": [
+    "src/core",
+    "src/net"
+   ],
+   "now": "TypeScript",
+   "target": "TypeScript",
+   "ownerIssue": 211,
+   "tests": [
+    "tests/core"
+   ],
+   "dataSize": "documents up to 2 MiB",
+   "why": "Small documents. Every other language repeats its rules through the shared vectors of #222."
+  },
+  {
+   "id": "policy",
+   "title": "Who may read, load or do what; quarantine",
+   "system": "control-plane",
+   "kind": "control",
+   "class": "KEEP",
+   "paths": [
+    "src/policy",
+    "src/admission"
+   ],
+   "now": "TypeScript",
+   "target": "TypeScript",
+   "ownerIssue": 219,
+   "tests": [
+    "tests/policy",
+    "tests/admission"
+   ],
+   "dataSize": "one decision",
+   "why": "Authority stays in one place. #219 adds the signed admission of native artifacts to it."
+  },
+  {
+   "id": "product-source",
+   "title": "The pinned product, read from Git objects",
+   "system": "control-plane",
+   "kind": "control",
+   "class": "KEEP",
+   "paths": [
+    "src/product"
+   ],
+   "now": "TypeScript",
+   "target": "TypeScript",
+   "ownerIssue": 214,
+   "tests": [
+    "tests/product"
+   ],
+   "dataSize": "about 3,200 files",
+   "why": "It runs the product's own TypeScript. Another language would need a copy of the contracts."
+  },
+  {
+   "id": "commands",
+   "title": "Command line, reports, review papers and delivery",
+   "system": "control-plane",
+   "kind": "control",
+   "class": "KEEP",
+   "paths": [
+    "src/repo-hygiene.ts",
+    "src/cli",
+    "src/reporting",
+    "src/review",
+    "src/ci"
+   ],
+   "now": "TypeScript",
+   "target": "TypeScript",
+   "ownerIssue": 211,
+   "tests": [
+    "tests/smoke",
+    "tests/scripts",
+    "tests/reporting",
+    "tests/review",
+    "tests/ci"
+   ],
+   "dataSize": "one document",
+   "why": "No numeric work."
+  },
+  {
+   "id": "testing",
+   "title": "Fixtures and fake runtimes",
+   "system": "independent-evaluation",
+   "kind": "control",
+   "class": "KEEP",
+   "paths": [
+    "src/testing"
+   ],
+   "now": "TypeScript",
+   "target": "TypeScript",
+   "ownerIssue": 211,
+   "tests": [
+    "tests/runtime",
+    "tests/bench"
+   ],
+   "dataSize": "small",
+   "why": "They hold no model. They stay for as long as the tests need them."
+  },
+  {
+   "id": "cloudflare",
+   "title": "The Cloudflare connector and its simulator",
+   "system": "infrastructure-control-plane",
+   "kind": "control",
+   "class": "KEEP",
+   "paths": [
+    "src/cloudflare"
+   ],
+   "now": "TypeScript",
+   "target": "TypeScript",
+   "ownerIssue": 211,
+   "tests": [
+    "tests/cloudflare"
+   ],
+   "dataSize": "one API answer",
+   "why": "Network and permission work. There is nothing to compute."
+  },
+  {
+   "id": "engineering-agents",
+   "title": "Supervisor, specialists, memory and research queue",
+   "system": "engineering-agents",
+   "kind": "control",
+   "class": "KEEP",
+   "paths": [
+    "src/orchestration",
+    "src/memory",
+    "src/research"
+   ],
+   "now": "TypeScript",
+   "target": "TypeScript",
+   "ownerIssue": 245,
+   "tests": [
+    "tests/orchestration",
+    "tests/memory",
+    "tests/research"
+   ],
+   "dataSize": "one task",
+   "why": "These agents work on source code. They are not the scene planner, and share no model identity with it."
+  },
+  {
+   "id": "source-assistant",
+   "title": "Answers about the product's source, with quotations",
+   "system": "engineering-agents",
+   "kind": "control",
+   "class": "KEEP",
+   "paths": [
+    "src/assistant"
+   ],
+   "now": "TypeScript",
+   "target": "TypeScript",
+   "ownerIssue": 245,
+   "tests": [
+    "tests/assistant"
+   ],
+   "dataSize": "one question",
+   "why": "It checks citations. The model behind it is reached through the gateway."
+  },
+  {
+   "id": "job-isolation",
+   "title": "Sandboxed jobs with limits, leases and receipts",
+   "system": "control-plane",
+   "kind": "control",
+   "class": "BRIDGE",
+   "paths": [
+    "src/execution"
+   ],
+   "now": "TypeScript",
+   "target": "TypeScript starts, native processes compute",
+   "ownerIssue": 225,
+   "tests": [
+    "tests/execution"
+   ],
+   "dataSize": "one job",
+   "why": "The sandbox and its limits stay. #225 uses them to run the native processes."
+  },
+  {
+   "id": "compute-provider",
+   "title": "The job contract for compute, and a provider that exists only in memory",
+   "system": "gpu-execution",
+   "kind": "control",
+   "class": "BRIDGE",
+   "paths": [
+    "src/production/compute"
+   ],
+   "now": "TypeScript",
+   "target": "TypeScript with native/crates/sceno-job",
+   "ownerIssue": 244,
+   "tests": [
+    "tests/production/compute"
+   ],
+   "dataSize": "one job, files up to the lease limit",
+   "why": "The contract stays. #244 puts real workers behind it. The fake remains the reference for its rules."
+  },
+  {
+   "id": "model-service",
+   "title": "The signed contract with the product, the gateway to model runtimes and the native processes",
+   "system": "control-plane",
+   "kind": "control",
+   "class": "BRIDGE",
+   "paths": [
+    "src/service",
+    "src/runtime",
+    "src/native"
+   ],
+   "now": "TypeScript",
+   "target": "TypeScript in front, Python, Rust and existing runtimes behind",
+   "ownerIssue": 248,
+   "tests": [
+    "tests/service",
+    "tests/runtime",
+    "tests/native"
+   ],
+   "dataSize": "requests up to 2 MiB, buffers up to 1 GiB",
+   "why": "contracts/model-service stays as it is, byte for byte. Everything native goes behind it, not beside it."
+  },
+  {
+   "id": "model-register",
+   "title": "Candidates, dossiers and routing of models",
+   "system": "control-plane",
+   "kind": "control",
+   "class": "KEEP",
+   "paths": [
+    "src/models"
+   ],
+   "now": "TypeScript",
+   "target": "TypeScript",
+   "ownerIssue": 247,
+   "tests": [
+    "tests/models"
+   ],
+   "dataSize": "some hundred records",
+   "why": "Metadata. It cannot fetch or load anything."
+  },
+  {
+   "id": "evaluation",
+   "title": "Tasks, hidden answers, trials, gates and scorecards",
+   "system": "independent-evaluation",
+   "kind": "control",
+   "class": "KEEP",
+   "paths": [
+    "src/evaluation",
+    "src/bench"
+   ],
+   "now": "TypeScript",
+   "target": "TypeScript",
+   "ownerIssue": 227,
+   "tests": [
+    "tests/evaluation",
+    "tests/bench"
+   ],
+   "dataSize": "some thousand rows",
+   "why": "The judge must not share code with what it judges. It reads receipts from every language."
+  },
+  {
+   "id": "exact-geometry",
+   "title": "Exact rational geometry and cases worked out by hand",
+   "system": "independent-evaluation",
+   "kind": "control",
+   "class": "KEEP",
+   "paths": [
+    "src/spatial/geometry"
+   ],
+   "now": "TypeScript",
+   "target": "TypeScript",
+   "ownerIssue": 227,
+   "tests": [
+    "tests/spatial/geometry"
+   ],
+   "dataSize": "up to about 1,000 triangles",
+   "why": "Slow and exact on purpose. It is the oracle for the Rust kernels, so it stays independent of them."
+  },
+  {
+   "id": "scene-fixtures",
+   "title": "Frozen scenes with answers worked out by hand",
+   "system": "independent-evaluation",
+   "kind": "control",
+   "class": "KEEP",
+   "paths": [
+    "src/scene/fixtures"
+   ],
+   "now": "TypeScript",
+   "target": "TypeScript",
+   "ownerIssue": 227,
+   "tests": [
+    "tests/scene/fixtures"
+   ],
+   "dataSize": "five scenes",
+   "why": "The expected answers of every later kernel and planner."
+  },
+  {
+   "id": "scene-contract",
+   "title": "The product's scene schemas, drafts of edits and viewport checks",
+   "system": "control-plane",
+   "kind": "control",
+   "class": "KEEP",
+   "paths": [
+    "src/scene/contract",
+    "src/scene/proposals",
+    "src/scene/assist",
+    "src/scene/look"
+   ],
+   "now": "TypeScript",
+   "target": "TypeScript",
+   "ownerIssue": 211,
+   "tests": [
+    "tests/scene/contract",
+    "tests/scene/proposals",
+    "tests/scene/assist",
+    "tests/scene/look"
+   ],
+   "dataSize": "one scene",
+   "why": "The product owns the schema and applies the edits. A second definition in another language is not allowed."
+  },
+  {
+   "id": "scene-graph",
+   "title": "The disposable graph of one scene revision, and questions to it",
+   "system": "spatial-engine",
+   "kind": "compute",
+   "class": "PROFILE",
+   "paths": [
+    "src/scene/graph",
+    "src/scene/query"
+   ],
+   "now": "TypeScript",
+   "target": "Rust, native/crates/sceno-scene, for batches; TypeScript for single questions",
+   "ownerIssue": 224,
+   "tests": [
+    "tests/scene/graph",
+    "tests/scene/query"
+   ],
+   "dataSize": "some hundred objects today; the limit for batches is set in #224",
+   "why": "Single questions are fast enough. Only batches over many objects can gain.",
+   "oracle": "src/scene/fixtures",
+   "gate": "Same answers and same refusals on all recorded scenes, and a measured gain that includes the transfer."
+  },
+  {
+   "id": "routes-and-sight",
+   "title": "Routes, clearance and lines of sight",
+   "system": "spatial-engine",
+   "kind": "compute",
+   "class": "PROFILE",
+   "paths": [
+    "src/spatial/routes"
+   ],
+   "now": "TypeScript",
+   "target": "Rust, native/crates/sceno-spatial, proposes; the exact sweep certifies",
+   "ownerIssue": 223,
+   "tests": [
+    "tests/spatial/routes"
+   ],
+   "dataSize": "some hundred solids",
+   "why": "Most time goes into exact certificates. Whether a faster proposal helps has to be measured.",
+   "oracle": "src/spatial/routes/sweep.ts",
+   "gate": "No wrong \"it fits\" on any case. The three claims stay separate."
+  },
+  {
+   "id": "layout-alternatives",
+   "title": "Search for layouts within hard limits",
+   "system": "spatial-engine",
+   "kind": "compute",
+   "class": "PROFILE",
+   "paths": [
+    "src/spatial/alternatives"
+   ],
+   "now": "TypeScript",
+   "target": "Rust, native/crates/sceno-constraints",
+   "ownerIssue": 230,
+   "tests": [
+    "tests/spatial/alternatives"
+   ],
+   "dataSize": "some ten movable objects",
+   "why": "Search grows fast with the number of objects. Today's search is a baseline.",
+   "oracle": "src/spatial/alternatives/check.ts",
+   "gate": "Every result passes the check here, which is not told how it was made."
+  },
+  {
+   "id": "cad-kernels",
+   "title": "Solids and products in STEP and IFC files",
+   "system": "spatial-engine",
+   "kind": "compute",
+   "class": "REPLACE WITH EXISTING NATIVE LIBRARY",
+   "paths": [
+    "src/production/cad"
+   ],
+   "now": "small readers in TypeScript",
+   "target": "OCCT and IfcOpenShell in a separate process, called through native/crates/sceno-interop",
+   "ownerIssue": 231,
+   "tests": [
+    "tests/production/cad"
+   ],
+   "dataSize": "files up to some hundred MB",
+   "why": "Mature kernels exist. The readers here stay as a second opinion on small files.",
+   "oracle": "src/production/cad/cases.ts",
+   "gate": "Same measures as the authored cases, licences reviewed, bounded input."
+  },
+  {
+   "id": "receiver-files",
+   "title": "What seven exchange formats carried across",
+   "system": "independent-evaluation",
+   "kind": "control",
+   "class": "KEEP",
+   "paths": [
+    "src/production/receivers",
+    "src/production/bounded.ts"
+   ],
+   "now": "TypeScript",
+   "target": "TypeScript",
+   "ownerIssue": 231,
+   "tests": [
+    "tests/production/receivers"
+   ],
+   "dataSize": "files up to some MB",
+   "why": "These readers check other programs, so they must not be those programs."
+  },
+  {
+   "id": "design-papers",
+   "title": "Rights, handoff papers and the journey of a change",
+   "system": "control-plane",
+   "kind": "control",
+   "class": "KEEP",
+   "paths": [
+    "src/production/rights",
+    "src/production/handoff",
+    "src/production/journey"
+   ],
+   "now": "TypeScript",
+   "target": "TypeScript",
+   "ownerIssue": 211,
+   "tests": [
+    "tests/production/rights",
+    "tests/production/handoff",
+    "tests/production/journey"
+   ],
+   "dataSize": "one project",
+   "why": "Records and decisions, no numeric load."
+  },
+  {
+   "id": "render-comparison",
+   "title": "Comparison of two renders",
+   "system": "gpu-execution",
+   "kind": "compute",
+   "class": "PROFILE",
+   "paths": [
+    "src/production/render"
+   ],
+   "now": "TypeScript",
+   "target": "Python or Rust for large images; Blender and other existing renderers draw",
+   "ownerIssue": 239,
+   "tests": [
+    "tests/production/render"
+   ],
+   "dataSize": "one image, 3840 by 2160 with a mask",
+   "why": "The rules and thresholds stay here. Only the loops over pixels can move.",
+   "oracle": "src/production/render/profiles.ts",
+   "gate": "Same verdict and same numbers within the declared tolerance on all recorded pairs."
+  },
+  {
+   "id": "simulation",
+   "title": "Light, sound and motion by calculation",
+   "system": "gpu-execution",
+   "kind": "compute",
+   "class": "PROFILE",
+   "paths": [
+    "src/production/simulation"
+   ],
+   "now": "TypeScript",
+   "target": "native/crates/sceno-simulation and existing solvers",
+   "ownerIssue": 238,
+   "tests": [
+    "tests/production/simulation"
+   ],
+   "dataSize": "one-dimensional grids today",
+   "why": "The closed forms stay as the oracle. A larger solver needs a measured order of convergence first.",
+   "oracle": "src/production/simulation/analytic.ts",
+   "gate": "Observed order of convergence, unit checks and stability limits hold as they do here."
+  },
+  {
+   "id": "cue-replay",
+   "title": "Exact clocks and the replay of cues",
+   "system": "spatial-engine",
+   "kind": "compute",
+   "class": "PROFILE",
+   "paths": [
+    "src/production/rehearsal"
+   ],
+   "now": "TypeScript",
+   "target": "native/crates/sceno-temporal",
+   "ownerIssue": 241,
+   "tests": [
+    "tests/production/rehearsal"
+   ],
+   "dataSize": "some thousand events",
+   "why": "Replay is exact already. Only analysis of audio and long traces needs more speed.",
+   "oracle": "src/production/rehearsal/clock.ts",
+   "gate": "The same ordered log for every recorded trace, bit for bit."
+  },
+  {
+   "id": "references",
+   "title": "Pixels, dimensions and cameras of drawings and images",
+   "system": "scene-planner",
+   "kind": "compute",
+   "class": "BRIDGE",
+   "paths": [
+    "src/multimodal"
+   ],
+   "now": "TypeScript",
+   "target": "TypeScript for checks, Python for reading images",
+   "ownerIssue": 236,
+   "tests": [
+    "tests/multimodal"
+   ],
+   "dataSize": "one image",
+   "why": "The checks stay. Reading text and marks from pixels needs models, which #236 bridges.",
+   "oracle": "src/multimodal/synthetic.ts",
+   "gate": "No observation without a place in the source. Rights are checked before a byte is read."
+  },
+  {
+   "id": "symbol-index",
+   "title": "Declarations of the product and who refers to them",
+   "system": "engineering-agents",
+   "kind": "compute",
+   "class": "PROFILE",
+   "paths": [
+    "src/index"
+   ],
+   "now": "TypeScript, the TypeScript compiler",
+   "target": "Rust pilot, native/crates/sceno-index, for structure; the compiler still binds names",
+   "ownerIssue": 228,
+   "tests": [
+    "tests/index"
+   ],
+   "dataSize": "about 1,900 source files",
+   "why": "A parser in Rust can be faster, but it cannot bind TypeScript names.",
+   "oracle": "src/index/coverage.ts",
+   "gate": "No reference lost or invented against the reference set. A gain that includes reading the files."
+  },
+  {
+   "id": "retrieval",
+   "title": "Search over approved excerpts",
+   "system": "engineering-agents",
+   "kind": "compute",
+   "class": "PROFILE",
+   "paths": [
+    "src/retrieval"
+   ],
+   "now": "TypeScript with SQLite",
+   "target": "native/crates/sceno-retrieval, and ml/src/scenographist_ml/retrieval for embeddings",
+   "ownerIssue": 240,
+   "tests": [
+    "tests/retrieval"
+   ],
+   "dataSize": "some ten thousand excerpts",
+   "why": "Authority is checked twice, before and after ranking. That stays here.",
+   "oracle": "src/retrieval/evaluate.ts",
+   "gate": "Recall and abstention are not worse on the frozen questions. No excerpt without permission."
+  }
+ ],
+ "planned": [
+  {
+   "id": "python-package",
+   "title": "Python package, locked environment and tensor checks",
+   "system": "scene-planner",
+   "language": "Python",
+   "path": "ml",
+   "ownerIssue": 215,
+   "oracle": "closed forms in its own tests",
+   "why": "Models are trained and run where their libraries are."
+  },
+  {
+   "id": "planner-data",
+   "title": "Synthetic scenes and cues with rights, and the feature schema",
+   "system": "scene-planner",
+   "language": "Python",
+   "path": "ml/src/scenographist_ml/data",
+   "ownerIssue": 226,
+   "oracle": "src/scene/fixtures",
+   "why": "No planner without data that may be used."
+  },
+  {
+   "id": "planner-baselines",
+   "title": "Rules and simple rankers for scenes and cues",
+   "system": "scene-planner",
+   "language": "Python",
+   "path": "ml/src/scenographist_ml/planner",
+   "ownerIssue": 233,
+   "oracle": "the constraint checks in src/spatial/alternatives",
+   "why": "A model has to beat these to be worth anything."
+  },
+  {
+   "id": "planner-ranker",
+   "title": "The first own ranker",
+   "system": "scene-planner",
+   "language": "Python with PyTorch",
+   "path": "ml/src/scenographist_ml/ranker",
+   "ownerIssue": 243,
+   "oracle": "held-out tasks of #227",
+   "why": "Training needs the approvals of #42 and the product decision #1183."
+  },
+  {
+   "id": "tool-planner",
+   "title": "Scene plans that use tools",
+   "system": "scene-planner",
+   "language": "Python",
+   "path": "ml/src/scenographist_ml/planning",
+   "ownerIssue": 246,
+   "oracle": "product validators",
+   "why": "It proposes. The product validates and applies."
+  },
+  {
+   "id": "embeddings",
+   "title": "Embeddings and reranking",
+   "system": "engineering-agents",
+   "language": "Python",
+   "path": "ml/src/scenographist_ml/retrieval",
+   "ownerIssue": 229,
+   "oracle": "src/retrieval/evaluate.ts",
+   "why": "Batches of tensors."
+  },
+  {
+   "id": "scene-retrieval",
+   "title": "Search over scenes and research, with witnesses",
+   "system": "scene-planner",
+   "language": "Python and Rust",
+   "path": "ml/src/scenographist_ml/retrieval/scene",
+   "ownerIssue": 242,
+   "oracle": "src/scene/query",
+   "why": "The planner sees only what the caller may see."
+  },
+  {
+   "id": "research-intake",
+   "title": "Research and datasets with their rights",
+   "system": "engineering-agents",
+   "language": "Rust and Python",
+   "path": "native/crates/sceno-ingest",
+   "ownerIssue": 218,
+   "oracle": "src/research",
+   "why": "Nothing is indexed without a recorded right."
+  },
+  {
+   "id": "native-workspace",
+   "title": "Rust workspace, typed buffers, limits and errors",
+   "system": "spatial-engine",
+   "language": "Rust",
+   "path": "native/crates/sceno-types",
+   "ownerIssue": 217,
+   "oracle": "src/spatial/geometry/acceleration.ts",
+   "why": "The base of every kernel."
+  },
+  {
+   "id": "mesh-kernel",
+   "title": "Mesh topology, volumes and robust predicates for real meshes",
+   "system": "spatial-engine",
+   "language": "Rust",
+   "path": "native/crates/sceno-geometry",
+   "ownerIssue": 221,
+   "oracle": "src/spatial/geometry/mesh.ts",
+   "why": "Up to 10 million triangles. The exact reference here is too slow for them, and the kernel in the product gave wrong answers for repeated faces (#61)."
+  },
+  {
+   "id": "spatial-kernel",
+   "title": "Bounding volumes, ray and sweep queries",
+   "system": "spatial-engine",
+   "language": "Rust",
+   "path": "native/crates/sceno-spatial",
+   "ownerIssue": 223,
+   "oracle": "src/spatial/geometry/bounds.ts",
+   "why": "A tight loop over contiguous numbers. No missed hit against a search without an index."
+  },
+  {
+   "id": "protocol",
+   "title": "Frames between the control plane and the processes",
+   "system": "control-plane",
+   "language": "TypeScript, Python, Rust",
+   "path": "contracts/native-compute",
+   "ownerIssue": 222,
+   "oracle": "shared vectors",
+   "why": "One protocol for all of them."
+  },
+  {
+   "id": "runtime-llama",
+   "title": "llama.cpp",
+   "system": "engineering-agents",
+   "language": "C++, existing",
+   "path": "src/runtime/backends/llama-cpp",
+   "ownerIssue": 232,
+   "oracle": "src/testing/fake-llama-server.ts",
+   "why": "Existing runtime behind the present interface."
+  },
+  {
+   "id": "runtime-mlx",
+   "title": "MLX on Apple hardware",
+   "system": "engineering-agents",
+   "language": "Python with Metal, existing",
+   "path": "ml/src/scenographist_ml/runtimes/mlx",
+   "ownerIssue": 234,
+   "oracle": "the gateway conformance tests",
+   "why": "Existing runtime. No Apple hardware here."
+  },
+  {
+   "id": "runtime-vllm",
+   "title": "vLLM on NVIDIA hardware",
+   "system": "engineering-agents",
+   "language": "Python with CUDA, existing",
+   "path": "ml/src/scenographist_ml/runtimes/vllm",
+   "ownerIssue": 235,
+   "oracle": "the gateway conformance tests",
+   "why": "Existing runtime. No NVIDIA hardware here."
+  },
+  {
+   "id": "gpu-capability",
+   "title": "What a GPU is and can do",
+   "system": "gpu-execution",
+   "language": "Rust with wgpu",
+   "path": "native/crates/sceno-gpu",
+   "ownerIssue": 216,
+   "oracle": "product scripts/backend-spike",
+   "why": "Portable first. CUDA or Metal kernels only after a profile shows the need."
+  },
+  {
+   "id": "gpu-spatial",
+   "title": "One batch of spatial work in WGSL",
+   "system": "gpu-execution",
+   "language": "WGSL",
+   "path": "native/crates/sceno-gpu/shaders",
+   "ownerIssue": 237,
+   "oracle": "the Rust CPU kernel",
+   "why": "It has to win with the transfer counted."
+  },
+  {
+   "id": "native-ci",
+   "title": "Checks for all languages",
+   "system": "control-plane",
+   "language": "workflow files",
+   "path": ".github/workflows",
+   "ownerIssue": 220,
+   "oracle": "the existing check",
+   "why": "Existing checks stay as they are."
+  }
+ ],
+ "pendingPaths": [
+  "src/native"
+ ],
+ "sessions": {
+  "1": [
+   215,
+   226,
+   233,
+   243,
+   246,
+   236
+  ],
+  "2": [
+   217,
+   221,
+   223,
+   224,
+   230,
+   231
+  ],
+  "3": [
+   219,
+   225,
+   232,
+   234,
+   235,
+   247
+  ],
+  "4": [
+   216,
+   237,
+   239,
+   238,
+   241,
+   244
+  ],
+  "5": [
+   218,
+   228,
+   229,
+   240,
+   242,
+   245
+  ],
+  "6": [
+   213,
+   214,
+   222,
+   220,
+   227,
+   248
+  ]
+ },
+ "dependencyRules": [
+  {
+   "from": "src/core",
+   "never": [
+    "src"
+   ],
+   "except": [
+    "src/core"
+   ],
+   "why": "The base depends on nothing else here."
+  },
+  {
+   "from": "src/spatial/geometry",
+   "never": [
+    "src/native",
+    "src/service",
+    "src/runtime"
+   ],
+   "why": "The oracle must not call what it judges."
+  },
+  {
+   "from": "src/evaluation/contracts",
+   "never": [
+    "src/native",
+    "src/service",
+    "src/runtime",
+    "src/testing"
+   ],
+   "why": "The judge must not call what it judges."
+  },
+  {
+   "from": "src/scene/fixtures",
+   "never": [
+    "src/native",
+    "src/service",
+    "src/runtime",
+    "src/scene/query"
+   ],
+   "why": "Expected answers do not come from the code under test."
+  },
+  {
+   "from": "src/native",
+   "never": [
+    "src"
+   ],
+   "except": [
+    "src/native",
+    "src/core",
+    "src/runtime/strict-json.ts"
+   ],
+   "why": "The channel knows no capability, no product and no credential."
+  },
+  {
+   "from": "src/service",
+   "never": [
+    "src/cloudflare",
+    "src/product",
+    "src/execution",
+    "src/scene",
+    "src/testing"
+   ],
+   "why": "The service has no way to write a scene or to deploy."
+  },
+  {
+   "from": "src/cloudflare",
+   "never": [
+    "src/native",
+    "src/service",
+    "src/runtime",
+    "src/models"
+   ],
+   "why": "Infrastructure and models stay apart."
+  },
+  {
+   "from": "src/scene",
+   "never": [
+    "src/native",
+    "src/service",
+    "src/runtime",
+    "src/cloudflare"
+   ],
+   "why": "The scene contract does not depend on who proposes."
+  }
+ ]
+}
