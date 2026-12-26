@@ -241,7 +241,7 @@ The state of each criterion was judged by agents that did not write the code. A 
 
 ### #17 Isolated code changes
 
-**BLOCKED ON TECHNICAL IMPLEMENTATION.** A sandboxed job can outlive an owner that is killed in the first milliseconds (reproduced on `main`). The repair is on the branch `claude/17-orphan-jobs` and has no pull request yet.
+**READY FOR AUTHORIZED MERGE.** Merge #206: a sandboxed job can outlive an owner that is killed in the first milliseconds (reproduced on `main`). Then the review.
 
 - met: The verifier reproduces the intended failure and repair on identical bytes.
 - met: Changed commands, model-generated shell text, disallowed paths and unavailable containment are refused.
@@ -252,8 +252,8 @@ The state of each criterion was judged by agents that did not write the code. A 
 | Source | src/execution/ |
 | On main in | `93e84a0` |
 | Tests | `node bin/run-tests.mjs tests/execution/engineering.test.ts` |
-| Agent review | A job can outlive its killed owner. Open. |
-| Continues in | - |
+| Agent review | A job can outlive its killed owner. The repair in #206 was tried and read, no finding open that blocks. |
+| Continues in | [206](https://github.com/Scenographist/model/pull/206) |
 | Can close | No |
 
 ### #18 Advisory CI evidence

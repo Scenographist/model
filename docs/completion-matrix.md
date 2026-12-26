@@ -7,9 +7,9 @@ State of 26 December 2026, `main` at `48bf4a5`. 68 implementation issues and 11 
 | State | Issues |
 | --- | ---: |
 | COMPLETE AND VERIFIED | 0 |
-| READY FOR AUTHORIZED MERGE | 4 |
+| READY FOR AUTHORIZED MERGE | 5 |
 | READY FOR INDEPENDENT REVIEW | 54 |
-| BLOCKED ON TECHNICAL IMPLEMENTATION | 2 |
+| BLOCKED ON TECHNICAL IMPLEMENTATION | 1 |
 | BLOCKED ON OWNER DECISION | 3 |
 | BLOCKED ON EXTERNAL VALIDATION | 5 |
 
@@ -38,7 +38,7 @@ State of 26 December 2026, `main` at `48bf4a5`. 68 implementation issues and 11 
 | #14 Read-only repository assistant | 04 | READY FOR INDEPENDENT REVIEW | 3 of 3 | `b36797f` | - | Only the review by a person. Answers come from a script and not from a model. |
 | #15 Verified repair memory | 04 | READY FOR INDEPENDENT REVIEW | 3 of 3 | `84933b5` | - | Only the review by a person. |
 | #16 Routing and fenced worktrees | 04 | READY FOR INDEPENDENT REVIEW | 4 of 4 | `67fbffb` | [202](https://github.com/Scenographist/model/pull/202) | Only the review by a person. The owner has not set the intervention limit, so L3 stays blocked, as the issue asks. |
-| #17 Isolated code changes | 04 | BLOCKED ON TECHNICAL IMPLEMENTATION | 2 of 2 | `93e84a0` | - | A sandboxed job can outlive an owner that is killed in the first milliseconds (reproduced on `main`). The repair is on the branch `claude/17-orphan-jobs` and has no pull request yet. |
+| #17 Isolated code changes | 04 | READY FOR AUTHORIZED MERGE | 2 of 2 | `93e84a0` | [206](https://github.com/Scenographist/model/pull/206) | Merge #206: a sandboxed job can outlive an owner that is killed in the first milliseconds (reproduced on `main`). Then the review. |
 | #18 Advisory CI evidence | 04 | READY FOR INDEPENDENT REVIEW | 3 of 3 | `93e84a0` | - | Only the review by a person. |
 | #19 Patch review and draft PR packet | 04 | READY FOR INDEPENDENT REVIEW | 2 of 2 | `93e84a0` | - | Only the review by a person. |
 | #20 Experience graph | 05 | READY FOR INDEPENDENT REVIEW | 2 of 2 | `b36797f` | - | Only the review by a person. |
@@ -124,17 +124,18 @@ Reviews here are by agents. They are not approvals.
 | [193](https://github.com/Scenographist/model/pull/193) | `fe33804` | No write after its time | No finding open |
 | [201](https://github.com/Scenographist/model/pull/201) | `cf9f32d` | Incomplete evidence in signals | No finding open that blocks |
 | [202](https://github.com/Scenographist/model/pull/202) | `8227c17` | Routing at the edges | No finding open that blocks. Some ordinary questions about logins go to a person |
+| [205](https://github.com/Scenographist/model/pull/205) | `79b47f9` | This matrix, the list of skips and the stages | Own work, not reviewed |
+| [206](https://github.com/Scenographist/model/pull/206) | `90a109c` | A job ends with its owner | No finding open that blocks |
 
 ### Order
 
-Nothing is merged without the owner. Main at `48bf4a5` holds everything up to #200 except the six below. They merge in this order without a conflict. With them and this matrix, and the product at its pin: 3,530 tests, 3,525 pass, 0 fail, 5 are skipped and explained. The run without the product has no unexplained skip.
+Nothing is merged without the owner. Main at `48bf4a5` holds everything up to #200 except the ones below. They merge in this order without a conflict. All together, `scripts/product-tests.ts` ends with 0: 3,534 tests, 3,525 pass, 0 fail, 9 are skipped, each for a listed reason.
 
-1. #193.
+1. #193 and #206.
 2. #172, #171, #201.
 3. #189.
-4. This matrix with the list of skips, then #202, whose product check needs that list.
+4. #205 with this matrix and the list of skips, then #202, whose product check needs that list.
 5. Then `node bin/run.mjs scripts/assess-stages.ts --write`, because #172 brings a newer security set. No stage changes.
-6. The repair of #17, when it is reviewed.
 
 ## For the owner
 
