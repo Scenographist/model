@@ -1,0 +1,633 @@
+//! What one principal may read at one commit, and the answers from exactly that.
+//!
+//! Relations are resolved inside the scope. A target in a file that is not in it
+//! looks the same as one that does not exist, so nothing tells a denied file from
+//! a missing one.
+use std::collections::{BTreeMap, HashMap, HashSet};
+use std::sync::Arc;
+
+use serde::Serialize;
+use sha2::{Digest, Sha256};
+
+use crate::extract::{Extract, State, hex};
+use crate::{Language, Refused, Result};
+
+#[derive(Debug)]
+pub struct File {
+    pub path: String,
+    pub blob: String,
+    pub extract: Arc<Extract>,
+}
+
+/// File and symbol, by position.
+type At = (usize, usize);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Target {
+    Symbol(At),
+    File(usize),
+    Several,
+    Unknown,
+}
+
+#[derive(Debug)]
+pub struct Scope {
+    pub project: String,
+    pub principal: String,
+    pub commit: String,
+    pub epoch: u64,
+    files: Vec<File>,
+    by_path: HashMap<String, usize>,
+    /// By full name and by last part.
+    by_name: HashMap<String, Vec<At>>,
+    by_id: HashMap<String, At>,
+    incoming: HashMap<At, Vec<At>>,
+    targets: Vec<Vec<Target>>,
+    dropped: HashSet<At>,
+    ordered: HashSet<usize>,
+    /// What a declaration is called after later migrations renamed it.
+    renamed: HashMap<At, String>,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct Row {
+    /// The same at every commit, as long as path, language, name, kind and order stay the same.
+    pub id: String,
+    pub name: String,
+    pub kind: &'static str,
+    pub language: Language,
+    pub path: String,
+    pub blob: String,
+    pub start_line: usize,
+    pub end_line: usize,
+    pub name_line: usize,
+    pub start_byte: usize,
+    pub end_byte: usize,
+    pub digest: String,
+    pub partial: bool,
+    /// Whether a later migration removed it. `None` where files are not run in order.
+    pub dropped: Option<bool>,
+    /// Its name after the last migration, when that is another one than is written here.
+    pub renamed_to: Option<String>,
+}
+
+#[derive(Serialize, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct Reference {
+    pub path: String,
+    pub blob: String,
+    pub line: usize,
+    pub kind: &'static str,
+    pub within: Option<String>,
+}
+
+#[derive(Serialize, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct Outgoing {
+    pub kind: &'static str,
+    pub line: usize,
+    pub module: Option<String>,
+    pub name: Option<String>,
+    pub within: Option<String>,
+    /// `resolved`, `ambiguous`, or `unknown`: outside, missing or not allowed.
+    pub status: &'static str,
+    pub path: Option<String>,
+    pub symbol: Option<String>,
+}
+
+/// A file whose declarations may be missing, and the lines of its first syntax errors.
+#[derive(Serialize, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct NotComplete {
+    pub path: String,
+    pub state: State,
+    pub error_lines: Vec<usize>,
+}
+
+#[derive(Serialize, Debug, Default, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct Tally {
+    pub files: usize,
+    pub symbols: usize,
+    pub relations: usize,
+    pub unbound_calls: usize,
+    pub states: BTreeMap<String, usize>,
+    pub not_complete: Vec<NotComplete>,
+}
+
+fn parent(path: &str) -> &str {
+    path.rsplit_once('/').map_or("", |(d, _)| d)
+}
+fn join(dir: &str, rest: &str) -> String {
+    if dir.is_empty() { rest.to_owned() } else { format!("{dir}/{rest}") }
+}
+fn last(name: &str) -> &str {
+    name.rsplit(['.', ':']).next().unwrap_or(name)
+}
+
+impl Scope {
+    pub fn new(project: String, principal: String, commit: String, epoch: u64, mut files: Vec<File>) -> Result<Self> {
+        files.sort_by(|a, b| a.path.cmp(&b.path));
+        let by_path: HashMap<_, _> = files.iter().enumerate().map(|(i, f)| (f.path.clone(), i)).collect();
+        if by_path.len() != files.len() {
+            return Err(Refused("duplicate-path"));
+        }
+        let mut scope = Self {
+            project,
+            principal,
+            commit,
+            epoch,
+            files,
+            by_path,
+            by_name: HashMap::new(),
+            by_id: HashMap::new(),
+            incoming: HashMap::new(),
+            targets: vec![],
+            dropped: HashSet::new(),
+            ordered: HashSet::new(),
+            renamed: HashMap::new(),
+        };
+        for f in 0..scope.files.len() {
+            for s in 0..scope.files[f].extract.symbols.len() {
+                let name = scope.files[f].extract.symbols[s].name.clone();
+                let short = last(&name).to_owned();
+                if short != name {
+                    scope.by_name.entry(short).or_default().push((f, s));
+                }
+                scope.by_name.entry(name).or_default().push((f, s));
+                scope.by_id.insert(scope.id((f, s)), (f, s));
+            }
+        }
+        scope.targets = scope.files.iter().map(|f| vec![Target::Unknown; f.extract.relations.len()]).collect();
+        scope.migrations();
+        for (at, name) in scope.renamed.clone() {
+            if let Some(short) = name.split_once('.').map(|(_, c)| c.to_owned()) {
+                scope.also(short, at);
+            }
+            scope.also(name, at);
+        }
+        for f in 0..scope.files.len() {
+            for r in 0..scope.files[f].extract.relations.len() {
+                let language = scope.files[f].extract.language;
+                if language != Language::Sql {
+                    scope.targets[f][r] = scope.resolve(f, r);
+                }
+                if let Target::Symbol(at) = scope.targets[f][r] {
+                    scope.incoming.entry(at).or_default().push((f, r));
+                }
+            }
+        }
+        Ok(scope)
+    }
+
+    fn also(&mut self, name: String, at: At) {
+        let list = self.by_name.entry(name).or_default();
+        if !list.contains(&at) {
+            list.push(at);
+        }
+    }
+    fn id(&self, (f, s): At) -> String {
+        let file = &self.files[f];
+        let symbol = &file.extract.symbols[s];
+        let text =
+            serde_json::json!([file.path, file.extract.language, symbol.kind, symbol.name, symbol.ordinal]).to_string();
+        format!("n_{}", &hex(&Sha256::digest(text))[..32])
+    }
+    fn row(&self, at: At) -> Row {
+        let file = &self.files[at.0];
+        let s = &file.extract.symbols[at.1];
+        Row {
+            id: self.id(at),
+            name: s.name.clone(),
+            kind: s.kind,
+            language: file.extract.language,
+            path: file.path.clone(),
+            blob: file.blob.clone(),
+            start_line: s.start_line,
+            end_line: s.end_line,
+            name_line: s.name_line,
+            start_byte: s.start_byte,
+            end_byte: s.end_byte,
+            digest: s.digest.clone(),
+            partial: s.partial,
+            dropped: self.ordered.contains(&at.0).then(|| self.dropped.contains(&at)),
+            renamed_to: self.renamed.get(&at).cloned(),
+        }
+    }
+
+    // ---- questions
+
+    /// An exact name, whole or its last part. Never picks one of several.
+    pub fn lookup(&self, name: &str, path: Option<&str>, kind: Option<&str>, limit: usize) -> (Vec<Row>, bool) {
+        let mut found: Vec<At> = self
+            .by_name
+            .get(name)
+            .into_iter()
+            .flatten()
+            .copied()
+            .filter(|(f, s)| {
+                path.is_none_or(|p| self.files[*f].path == p)
+                    && kind.is_none_or(|k| self.files[*f].extract.symbols[*s].kind == k)
+            })
+            .collect();
+        found.sort_unstable();
+        (found.iter().take(limit).map(|at| self.row(*at)).collect(), found.len() > limit)
+    }
+    pub fn list(&self, from: usize, limit: usize) -> (Vec<Row>, Option<usize>) {
+        let mut left = from;
+        let mut rows = vec![];
+        for (f, file) in self.files.iter().enumerate() {
+            let n = file.extract.symbols.len();
+            if left >= n {
+                left -= n;
+                continue;
+            }
+            for s in left..n {
+                if rows.len() == limit {
+                    return (rows, Some(from + limit));
+                }
+                rows.push(self.row((f, s)));
+            }
+            left = 0;
+        }
+        (rows, None)
+    }
+    /// The innermost declaration around a line.
+    pub fn at(&self, path: &str, line: usize) -> Option<Row> {
+        let f = *self.by_path.get(path)?;
+        let all = &self.files[f].extract.symbols;
+        (0..all.len())
+            .filter(|s| all[*s].start_line <= line && line <= all[*s].end_line)
+            .min_by_key(|s| (all[*s].end_byte - all[*s].start_byte, *s))
+            .map(|s| self.row((f, s)))
+    }
+    pub fn references(&self, id: &str, limit: usize) -> Result<(Vec<Reference>, bool)> {
+        // One that this scope does not hold and one that does not exist get the same answer.
+        let at = self.by_id.get(id).ok_or(Refused("unknown-symbol"))?;
+        let found = self.incoming.get(at).map_or(&[][..], |v| v);
+        let rows = found
+            .iter()
+            .take(limit)
+            .map(|(f, r)| {
+                let file = &self.files[*f];
+                let relation = &file.extract.relations[*r];
+                Reference {
+                    path: file.path.clone(),
+                    blob: file.blob.clone(),
+                    line: relation.line,
+                    kind: relation.kind,
+                    within: relation.within.map(|s| self.id((*f, s))),
+                }
+            })
+            .collect();
+        Ok((rows, found.len() > limit))
+    }
+    pub fn outgoing(&self, path: &str, limit: usize) -> Result<(Vec<Outgoing>, bool)> {
+        let f = *self.by_path.get(path).ok_or(Refused("unknown-path"))?;
+        let all = &self.files[f].extract.relations;
+        let rows = all
+            .iter()
+            .zip(&self.targets[f])
+            .take(limit)
+            .map(|(r, t)| {
+                let (status, path, symbol) = match *t {
+                    Target::Symbol(at) => ("resolved", Some(self.files[at.0].path.clone()), Some(self.id(at))),
+                    Target::File(f) => ("resolved", Some(self.files[f].path.clone()), None),
+                    Target::Several => ("ambiguous", None, None),
+                    Target::Unknown => ("unknown", None, None),
+                };
+                Outgoing {
+                    kind: r.kind,
+                    line: r.line,
+                    module: r.module.clone(),
+                    name: r.name.clone(),
+                    within: r.within.map(|s| self.id((f, s))),
+                    status,
+                    path,
+                    symbol,
+                }
+            })
+            .collect();
+        Ok((rows, all.len() > limit))
+    }
+    pub fn tally(&self) -> BTreeMap<Language, Tally> {
+        let mut out: BTreeMap<Language, Tally> = BTreeMap::new();
+        for f in &self.files {
+            let t = out.entry(f.extract.language).or_default();
+            t.files += 1;
+            t.symbols += f.extract.symbols.len();
+            t.relations += f.extract.relations.len();
+            t.unbound_calls += f.extract.unbound_calls;
+            let state = serde_json::to_value(f.extract.state)
+                .ok()
+                .and_then(|v| v.as_str().map(str::to_owned))
+                .unwrap_or_default();
+            *t.states.entry(state).or_default() += 1;
+            if f.extract.state != State::Complete {
+                t.not_complete.push(NotComplete {
+                    path: f.path.clone(),
+                    state: f.extract.state,
+                    error_lines: f.extract.error_lines.clone(),
+                });
+            }
+        }
+        out
+    }
+
+    // ---- resolution
+
+    /// A declaration of exactly this full name in one file.
+    fn named(&self, file: usize, name: &str) -> Target {
+        let mut found = self
+            .by_name
+            .get(name)
+            .into_iter()
+            .flatten()
+            .filter(|(f, s)| *f == file && self.files[*f].extract.symbols[*s].name == name);
+        match (found.next(), found.next()) {
+            (Some(at), None) => Target::Symbol(*at),
+            (Some(_), Some(_)) => Target::Several,
+            _ => Target::Unknown,
+        }
+    }
+    fn resolve(&self, f: usize, r: usize) -> Target {
+        let relation = &self.files[f].extract.relations[r];
+        let (module, name) = (relation.module.as_deref(), relation.name.as_deref());
+        match (self.files[f].extract.language, module, name) {
+            (_, None, Some(name)) => self.named(f, name),
+            (Language::Python, Some(module), name) => self.python(f, module, name),
+            (Language::Rust, Some(path), _) => self.rust(f, relation.kind, path),
+            (_, Some(path), _) if relation.kind == "include" => self.include(f, path),
+            _ => Target::Unknown,
+        }
+    }
+    fn include(&self, f: usize, path: &str) -> Target {
+        let mut parts: Vec<&str> = parent(&self.files[f].path).split('/').filter(|p| !p.is_empty()).collect();
+        for p in path.split('/') {
+            match p {
+                "." | "" => {}
+                ".." => {
+                    if parts.pop().is_none() {
+                        return Target::Unknown;
+                    }
+                }
+                p => parts.push(p),
+            }
+        }
+        self.by_path.get(&parts.join("/")).map_or(Target::Unknown, |f| Target::File(*f))
+    }
+
+    /// The file of a module, for every folder that could be on the path.
+    fn python_file(&self, f: usize, module: &str) -> Vec<usize> {
+        let own = parent(&self.files[f].path);
+        let dots = module.bytes().take_while(|b| *b == b'.').count();
+        let rest = module[dots..].replace('.', "/");
+        let mut dirs = vec![];
+        let mut dir = Some(own);
+        while let Some(d) = dir {
+            dirs.push(d);
+            dir = if d.is_empty() { None } else { Some(parent(d)) };
+        }
+        if dots > 0 {
+            dirs = dirs.into_iter().skip(dots - 1).take(1).collect();
+        }
+        let mut found: Vec<usize> = dirs
+            .into_iter()
+            .filter_map(|d| {
+                // A regular module and a package of one name: Python takes the package.
+                let base = if rest.is_empty() { d.to_owned() } else { join(d, &rest) };
+                self.by_path
+                    .get(&join(&base, "__init__.py"))
+                    .or_else(|| if rest.is_empty() { None } else { self.by_path.get(&format!("{base}.py")) })
+                    .copied()
+            })
+            .collect();
+        found.dedup();
+        found
+    }
+    fn python(&self, f: usize, module: &str, name: Option<&str>) -> Target {
+        let files = self.python_file(f, module);
+        let Some(name) = name else {
+            return match files[..] {
+                [one] => Target::File(one),
+                [] => Target::Unknown,
+                _ => Target::Several,
+            };
+        };
+        if files.len() > 1 {
+            return Target::Several;
+        }
+        if let [one] = files[..] {
+            let found = self.named(one, name);
+            if found != Target::Unknown {
+                return found;
+            }
+        }
+        // The name can be a module inside a package.
+        let (head, tail) = name.split_once('.').map_or((name, None), |(h, t)| (h, Some(t)));
+        let inner = if module.ends_with('.') { format!("{module}{head}") } else { format!("{module}.{head}") };
+        match self.python_file(f, &inner)[..] {
+            [one] => tail.map_or(Target::File(one), |t| self.named(one, t)),
+            [] => Target::Unknown,
+            _ => Target::Several,
+        }
+    }
+
+    fn rust(&self, f: usize, kind: &str, path: &str) -> Target {
+        let own = &self.files[f].path;
+        let (dir, file) = own.rsplit_once('/').unwrap_or(("", own));
+        // Where the children of this module live.
+        let inside = if matches!(file, "main.rs" | "lib.rs" | "mod.rs") {
+            dir.to_owned()
+        } else {
+            join(dir, file.trim_end_matches(".rs"))
+        };
+        let module = |base: &str, parts: &[&str]| -> Option<usize> {
+            let path = join(base, &parts.join("/"));
+            [format!("{path}.rs"), format!("{path}/mod.rs")].iter().find_map(|p| self.by_path.get(p)).copied()
+        };
+        let mut parts: Vec<&str> = path.split("::").collect();
+        if kind == "module" {
+            return module(&inside, &parts).map_or(Target::Unknown, Target::File);
+        }
+        let (base, mut at) = match parts[0] {
+            "crate" => {
+                let mut root = dir;
+                loop {
+                    if let Some(f) = ["lib.rs", "main.rs"].iter().find_map(|n| self.by_path.get(&join(root, n))) {
+                        break (root.to_owned(), Some(*f));
+                    }
+                    if root.is_empty() {
+                        return Target::Unknown;
+                    }
+                    root = parent(root);
+                }
+            }
+            "self" => (inside, Some(f)),
+            "super" => {
+                let up = parent(&inside).to_owned();
+                let f = ["mod.rs", "lib.rs", "main.rs"]
+                    .iter()
+                    .find_map(|n| self.by_path.get(&join(&up, n)))
+                    .or_else(|| self.by_path.get(&format!("{up}.rs")))
+                    .copied();
+                (up, f)
+            }
+            _ => {
+                parts.insert(0, "self");
+                (inside, None)
+            }
+        };
+        parts.remove(0);
+        let mut rest = 0;
+        for n in (1..=parts.len()).rev() {
+            if let Some(f) = module(&base, &parts[..n]) {
+                at = Some(f);
+                rest = n;
+                break;
+            }
+        }
+        match (at, &parts[rest..]) {
+            (None, _) => Target::Unknown,
+            (Some(f), [] | ["*"]) => Target::File(f),
+            (Some(f), names) => self.named(f, &names.join("::")),
+        }
+    }
+
+    /// SQL names mean what they mean when the statement runs. The files of a `migrations`
+    /// folder run in order of their names, one after the other. Any other file runs alone.
+    fn migrations(&mut self) {
+        let mut runs: BTreeMap<String, Vec<usize>> = BTreeMap::new();
+        for (f, file) in self.files.iter().enumerate().filter(|(_, f)| f.extract.language == Language::Sql) {
+            let dir = parent(&file.path);
+            let together = dir.rsplit('/').next() == Some("migrations");
+            runs.entry(if together { dir.to_owned() } else { file.path.clone() }).or_default().push(f);
+            if together {
+                self.ordered.insert(f);
+            }
+        }
+        for files in runs.into_values() {
+            self.run(&files);
+        }
+    }
+    fn run(&mut self, files: &[usize]) {
+        // Names of SQLite are not case sensitive. Tables, views, indexes and triggers share one space.
+        let mut live: HashMap<String, At> = HashMap::new();
+        let mut names: HashMap<At, String> = HashMap::new();
+        let mut owner: HashMap<At, At> = HashMap::new();
+        // The columns of each table, by the name they have at that moment.
+        let mut columns: HashMap<At, HashMap<String, (At, String)>> = HashMap::new();
+        let mut later: Vec<(At, String)> = vec![];
+        for &f in files {
+            let extract = self.files[f].extract.clone();
+            // By position, a declaration before what it relates to.
+            let mut steps: Vec<(usize, bool, usize)> = extract
+                .symbols
+                .iter()
+                .enumerate()
+                .filter(|(_, s)| s.kind != "column")
+                .map(|(i, s)| (s.start_byte, false, i))
+                .collect();
+            steps.extend(extract.relations.iter().enumerate().map(|(i, r)| (r.start_byte, true, i)));
+            steps.sort_unstable();
+            for (_, relates, i) in steps {
+                if !relates {
+                    // Only `IF NOT EXISTS` can meet a name that exists, and then it does nothing.
+                    let name = extract.symbols[i].name.to_lowercase();
+                    if let std::collections::hash_map::Entry::Vacant(e) = live.entry(name) {
+                        e.insert((f, i));
+                        let own = extract
+                            .symbols
+                            .iter()
+                            .enumerate()
+                            .filter(|(_, c)| c.kind == "column" && c.parent == Some(i));
+                        columns.insert(
+                            (f, i),
+                            own.filter_map(|(s, c)| {
+                                c.name.split_once('.').map(|(_, c)| (c.to_lowercase(), ((f, s), c.to_owned())))
+                            })
+                            .collect(),
+                        );
+                    } else {
+                        self.dropped.insert((f, i));
+                    }
+                    continue;
+                }
+                let r = &extract.relations[i];
+                let from = r.module.as_ref().or(r.name.as_ref()).map(|n| n.to_lowercase()).unwrap_or_default();
+                let table = from.split_once('.').map_or(from.as_str(), |(t, _)| t);
+                let Some(&at) = live.get(table) else {
+                    later.push(((f, i), table.to_owned()));
+                    continue;
+                };
+                let column = from.split_once('.').map(|(_, c)| c);
+                self.targets[f][i] = Target::Symbol(at);
+                match (r.kind, column) {
+                    ("index-on" | "trigger-on", _) => {
+                        if let Some(s) = r.within {
+                            owner.insert((f, s), at);
+                        }
+                    }
+                    ("alters", _) => {
+                        if let Some(s) = r.within
+                            && let Some((_, c)) = extract.symbols[s].name.split_once('.')
+                        {
+                            columns.entry(at).or_default().insert(c.to_lowercase(), ((f, s), c.to_owned()));
+                        }
+                    }
+                    ("renames", None) => {
+                        if let Some(to) = &r.name {
+                            live.remove(table);
+                            live.insert(to.to_lowercase(), at);
+                            names.insert(at, to.clone());
+                        }
+                    }
+                    ("renames", Some(c)) => {
+                        if let (Some(of), Some((_, to))) =
+                            (columns.get_mut(&at), r.name.as_deref().and_then(|n| n.split_once('.')))
+                            && let Some((s, _)) = of.remove(c)
+                        {
+                            of.insert(to.to_lowercase(), (s, to.to_owned()));
+                            self.targets[f][i] = Target::Symbol(s);
+                        }
+                    }
+                    ("drops", Some(c)) => {
+                        if let Some((s, _)) = columns.get_mut(&at).and_then(|of| of.remove(c)) {
+                            self.dropped.insert(s);
+                            self.targets[f][i] = Target::Symbol(s);
+                        }
+                    }
+                    ("drops", None) => {
+                        live.remove(table);
+                        self.dropped.insert(at);
+                        // What hangs on a table goes with it.
+                        self.dropped.extend(owner.iter().filter(|(_, t)| **t == at).map(|(s, _)| *s));
+                        self.dropped.extend(columns.remove(&at).into_iter().flatten().map(|(_, (s, _))| s));
+                        live.retain(|_, s| owner.get(s) != Some(&at));
+                    }
+                    _ => {}
+                }
+            }
+        }
+        for (table, of) in columns {
+            let written = |at: At| &self.files[at.0].extract.symbols[at.1].name;
+            let now = names.get(&table).unwrap_or(written(table)).clone();
+            let fresh: Vec<(At, String)> = of
+                .into_values()
+                .map(|(s, c)| (s, format!("{now}.{c}")))
+                .chain([(table, now.clone())])
+                .filter(|(at, n)| written(*at) != n)
+                .collect();
+            self.renamed.extend(fresh);
+        }
+        // A foreign key may name a table that comes later.
+        for ((f, i), name) in later {
+            if let Some(at) = live.get(&name)
+                && self.files[f].extract.relations[i].kind == "references"
+            {
+                self.targets[f][i] = Target::Symbol(*at);
+            }
+        }
+    }
+}
