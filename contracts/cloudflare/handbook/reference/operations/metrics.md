@@ -126,7 +126,7 @@ Share of requests to one Worker that failed, with both counts.
 | --- | --- |
 | Status | Offline: works with made-up data only |
 | Asks | these operations: `metrics.read-worker-requests-hour/default`, `metrics.read-worker-requests-limits/default`, `metrics.read-worker-requests-minute/default` |
-| Answers with | one object. added by the broker: `at`, `denominator`, `numerator`, `state`, `value`. next to the list: `completeness`, `lagSeconds`, `resolution`, `retainedFrom`, `sampling`, `source`, `states`, `total`, `unit` |
+| Answers with | one object. added by the broker: `at`, `denominator`, `numerator`, `state`, `value`. next to the list: `completeness`, `lagSeconds`, `resolution`, `retainedFrom`, `sampling`, `source`, `states`, `total`, `totalOf`, `unit` |
 | Credential | none |
 | Candidate permissions | none |
 | Risk | development `R`, preview `R`, production `R` |
@@ -240,7 +240,7 @@ Failed requests to one Worker.
 | --- | --- |
 | Status | Offline: works with made-up data only |
 | Asks | these operations: `metrics.read-worker-requests-hour/default`, `metrics.read-worker-requests-limits/default`, `metrics.read-worker-requests-minute/default` |
-| Answers with | one object. added by the broker: `at`, `state`, `value`. next to the list: `completeness`, `lagSeconds`, `resolution`, `retainedFrom`, `sampling`, `source`, `states`, `total`, `unit` |
+| Answers with | one object. added by the broker: `at`, `state`, `value`. next to the list: `completeness`, `lagSeconds`, `resolution`, `retainedFrom`, `sampling`, `source`, `states`, `total`, `totalOf`, `unit` |
 | Credential | none |
 | Candidate permissions | none |
 | Risk | development `R`, preview `R`, production `R` |
@@ -352,7 +352,7 @@ Requests by visitors to one zone, by class of HTTP status.
 | --- | --- |
 | Status | Offline: works with made-up data only |
 | Asks | these operations: `metrics.read-http-status-hour/default`, `metrics.read-http-status-limits/default`, `metrics.read-http-status-minute/default` |
-| Answers with | one object. added by the broker: `at`, `groups`, `sampleInterval`, `state`, `value`. next to the list: `completeness`, `lagSeconds`, `resolution`, `retainedFrom`, `sampling`, `source`, `states`, `total`, `unit` |
+| Answers with | one object. added by the broker: `at`, `groups`, `sampleInterval`, `state`, `value`. next to the list: `completeness`, `lagSeconds`, `resolution`, `retainedFrom`, `sampling`, `source`, `states`, `total`, `totalOf`, `unit` |
 | Credential | none |
 | Candidate permissions | none |
 | Risk | development `R`, preview `R`, production `R` |
@@ -471,7 +471,7 @@ How the requests to one Worker ended.
 | --- | --- |
 | Status | Offline: works with made-up data only |
 | Asks | these operations: `metrics.read-worker-outcomes-hour/default`, `metrics.read-worker-outcomes-limits/default`, `metrics.read-worker-outcomes-minute/default` |
-| Answers with | one object. added by the broker: `at`, `groups`, `state`, `value`. next to the list: `completeness`, `lagSeconds`, `resolution`, `retainedFrom`, `sampling`, `source`, `states`, `total`, `unit` |
+| Answers with | one object. added by the broker: `at`, `groups`, `state`, `value`. next to the list: `completeness`, `lagSeconds`, `resolution`, `retainedFrom`, `sampling`, `source`, `states`, `total`, `totalOf`, `unit` |
 | Credential | none |
 | Candidate permissions | none |
 | Risk | development `R`, preview `R`, production `R` |
@@ -694,7 +694,7 @@ Requests to one Worker.
 | --- | --- |
 | Status | Offline: works with made-up data only |
 | Asks | these operations: `metrics.read-worker-requests-hour/default`, `metrics.read-worker-requests-limits/default`, `metrics.read-worker-requests-minute/default` |
-| Answers with | one object. added by the broker: `at`, `state`, `value`. next to the list: `completeness`, `lagSeconds`, `resolution`, `retainedFrom`, `sampling`, `source`, `states`, `total`, `unit` |
+| Answers with | one object. added by the broker: `at`, `state`, `value`. next to the list: `completeness`, `lagSeconds`, `resolution`, `retainedFrom`, `sampling`, `source`, `states`, `total`, `totalOf`, `unit` |
 | Credential | none |
 | Candidate permissions | none |
 | Risk | development `R`, preview `R`, production `R` |
@@ -806,7 +806,7 @@ Security events of one zone by action. Counts only, never single events.
 | --- | --- |
 | Status | Offline: works with made-up data only |
 | Asks | these operations: `metrics.read-security-actions-hour/default`, `metrics.read-security-actions-limits/default`, `metrics.read-security-actions-minute/default` |
-| Answers with | one object. added by the broker: `at`, `groups`, `sampleInterval`, `state`, `value`. next to the list: `completeness`, `lagSeconds`, `resolution`, `retainedFrom`, `sampling`, `source`, `states`, `total`, `unit` |
+| Answers with | one object. added by the broker: `at`, `groups`, `sampleInterval`, `state`, `value`. next to the list: `completeness`, `lagSeconds`, `resolution`, `retainedFrom`, `sampling`, `source`, `states`, `total`, `totalOf`, `unit` |
 | Credential | none |
 | Candidate permissions | none |
 | Risk | development `S`, preview `S`, production `S` |

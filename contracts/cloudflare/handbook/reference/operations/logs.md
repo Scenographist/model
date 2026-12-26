@@ -11,7 +11,7 @@ List typed error events of one Worker from a reviewed query. Never shows message
 |  |  |
 | --- | --- |
 | Status | **Not available**: switched off by its owner |
-| Reason | The query needs a permission that can also write. Nobody has verified or granted it. |
+| Reason | The provider lists groups that only read beside ones that also write. Nobody has verified which one is enough, or granted it. |
 | Asks | `POST /accounts/{account_id}/workers/observability/telemetry/query`, with the reviewed body `telemetry-events` |
 | Filled in from | path `account_id`: `account.id`, body `from`: `request.window.from`, body `template`: `request.enum.templateId`, body `to`: `request.window.to` |
 | Answers with | a list, from `/events/events`. from the provider: `ref` (`/id`, ref). added by the broker: `at`, `basis`, `code`, `correlationRef`, `kind`, `resourceRef`, `versionRef` |
