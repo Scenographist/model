@@ -38,7 +38,7 @@ export class ResearchIntake {
   readonly #o: IntakeOptions;
   readonly #receipts: IntakeReceipt[] = [];
   /** What was registered here, with the ending under which it was inspected and the format that was found. */
-  readonly #known = new Map<string, { recorded: string; ending: string | null; format: string | null }>();
+  readonly #known = new Map<string, { recorded: string; ending: string | null; format: Inspection['format'] }>();
   /** A withdrawn file is not registered again, whatever its record says later. */
   readonly #withdrawn = new Set<string>();
 
@@ -94,7 +94,7 @@ export class ResearchIntake {
 
   /** With the bytes in hand and nothing of them read yet. */
   readonly inspection: InspectionPort = { inspect: ({ sha256: digest, path, member, classification }, bytes, project): Inspection => {
-    const refuse = (code: string): Inspection => ({ outcome: 'refused', code: this.#note(project, digest, 'denied', code) });
+    const refuse = (code: string): Inspection => ({ outcome: 'refused', code: this.#note(project, digest, 'denied', code), format: null });
     const known = this.#known.get(`${project}\0${digest}`), ending = extension(path);
     if (!known) return refuse('not-recorded');
     // One set of bytes under two endings would be inspected as one and read as the other.
@@ -109,7 +109,7 @@ export class ResearchIntake {
         if (!look.allow) return refuse(look.reason);
         if (this.#o.quarantine.put(project, `source.${ending}`, bytes) !== digest) return refuse('digest-mismatch');
         const { outcome, code, format } = this.#o.quarantine.inspect(look, digest);
-        if (outcome === 'unavailable') return { outcome, code: this.#note(project, digest, 'blocked', code) };
+        if (outcome === 'unavailable') return { outcome, code: this.#note(project, digest, 'blocked', code), format: null };
         if (outcome !== 'clean') return refuse(code);
         Object.assign(known, { recorded: '', ending, format });
         // The record may have changed during the look. This also registers the clean verdict.
@@ -121,7 +121,7 @@ export class ResearchIntake {
       if (!open.allow) return refuse(open.reason);
       // A file is read only as what was inspected. One format can hide in another.
       if ((known.format === 'zip') !== (member !== null)) return refuse('read-as-another-format');
-      return { outcome: 'clean', code: this.#note(project, digest, 'released', 'ok') };
+      return { outcome: 'clean', code: this.#note(project, digest, 'released', 'ok'), format: known.format };
     } catch (error) {
       if (!(error instanceof Refusal)) throw error;
       return refuse(error.code);

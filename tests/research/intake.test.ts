@@ -136,15 +136,15 @@ test('other bytes, another ending, another reader and a class that only the mani
   const ask = (over: object) => b.intake.policy.decide({ principal: 'local-operator', project: 'stage-one', classification: ['public'], purpose: 'reconciliation', operation: 'parse', origin: 'x', subject: b.digest, now: T0, ...over });
   const good = tsv(COLUMNS, [syntheticRow('SYN-RES-001', { Claim: `${MARK} claim` })]);
   const look = (over: object, bytes = good) => b.intake.inspection.inspect({ ...source, ...over }, bytes, 'stage-one');
-  assert.deepEqual(look({}), { outcome: 'refused', code: 'not-recorded' }, 'nobody asked policy first');
+  assert.deepEqual(look({}), { outcome: 'refused', code: 'not-recorded', format: null }, 'nobody asked policy first');
   assert.deepEqual([ask({ classification: ['public', 'confidential'] }), ask({ principal: 'agent-one' }), ask({ operation: 'export' })].map((d) => [d.allow, d.reason]), [[false, 'classification-mismatch'], [false, 'not-an-intake'], [false, 'not-an-intake']]);
   assert.equal(ask({}).allow, true);
-  const other = () => assert.deepEqual(look({}, Buffer.from('other')), { outcome: 'refused', code: 'digest-mismatch' });
+  const other = () => assert.deepEqual(look({}, Buffer.from('other')), { outcome: 'refused', code: 'digest-mismatch', format: null });
   other();
   assert.deepEqual([b.runs(), calls], [0, NOTHING]);
   assert.equal(b.reconcile().sources[0]!.state, 'ingested');
   other();
-  assert.deepEqual(look({ path: 'rows.json' }), { outcome: 'refused', code: 'ambiguous-name' });
+  assert.deepEqual(look({ path: 'rows.json' }), { outcome: 'refused', code: 'ambiguous-name', format: null });
 });
 
 test('a withdrawn source keeps its report out of an index', () => {
