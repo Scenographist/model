@@ -27,6 +27,8 @@ export interface SupervisedOptions {
   readonly epoch: () => number;
   readonly deviceBytes: () => number | null;
   readonly clock: Clock;
+  /** Whether this machine can run it at all. Asked after the permission and before a process or a file. It throws a Refusal. */
+  readonly supported?: () => void;
   /** Last look at the opened files, before the process gets them. It throws a Refusal. */
   readonly inspect?: (artifacts: Artifacts, profile: RuntimeProfile) => void;
   readonly ready: (transport: Transport, signal: AbortSignal) => Promise<boolean>;
@@ -47,7 +49,7 @@ const NAMED: Readonly<Record<string, BackendFailure>> = {
 };
 
 export function supervisedBackend(options: SupervisedOptions): SupervisedBackend {
-  const { supervisor, runtime, name, formats, launch, folder, admission, epoch, deviceBytes, clock, inspect, ready, connect } = options;
+  const { supervisor, runtime, name, formats, launch, folder, admission, epoch, deviceBytes, clock, supported, inspect, ready, connect } = options;
   let owned: RuntimeProcess | null = null, inner: Backend | null = null, session: { profile: RuntimeProfile; digest: string } | null = null;
   // Asked here as well as in the gateway, so that nobody can load past it.
   const denials = (): readonly Denial[] => (session
@@ -75,6 +77,7 @@ export function supervisedBackend(options: SupervisedOptions): SupervisedBackend
       // The process may hold what the grant allows and no more.
       if (launch.limits.memoryBytes > profile.memory.limitBytes) throw new BackendError('NOT_AUTHORIZED');
       try {
+        supported?.();
         owned = await supervisor.start({
           name, launch, signal, ready, authorize: denials,
           expected: { buildDigest: profile.runtime.buildDigest, launchDigest: grant?.runtime.launchDigest ?? '' },

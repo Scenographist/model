@@ -1,0 +1,10 @@
+{
+ "schema": "sceno.model.native-runtime/v1",
+ "runtime": "mlx-lm",
+ "source": { "repository": "https://github.com/ml-explore/mlx-lm", "tag": "v0.32.2", "commit": "93e6d4a6447b3080861985947f0820e76fcb957d" },
+ "license": { "spdx": "MIT" },
+ "packages": { "mlx": "0.33.0", "mlx-lm": "0.32.2" },
+ "python": ">=3.11",
+ "system": "macOS on Apple silicon",
+ "note": "The other packages come with MLX-LM. The digest of the whole folder, taken by the supervisor, is what a grant names."
+}
