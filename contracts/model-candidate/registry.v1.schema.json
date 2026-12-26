@@ -181,7 +181,13 @@
             "enum": [
               "chat",
               "embedding",
-              "reranker"
+              "reranker",
+              "image",
+              "video",
+              "3d",
+              "upscaler",
+              "audio",
+              "speech"
             ]
           },
           "architecture": {

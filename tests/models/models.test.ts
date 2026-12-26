@@ -6,7 +6,7 @@ import { checkSchema } from '../../src/core/json-schema.ts';
 import { digestJson, sha256 } from '../../src/core/digest.ts';
 import { Refusal } from '../../src/core/refusal.ts';
 import { deniedTargets } from '../../src/net/guard.ts';
-import { type Candidate, type Fact, loadRegistry, REGISTRY_JSON_SCHEMA, ROLES, sealRegistry, valueOf, weightBytes } from '../../src/models/registry.ts';
+import { type Candidate, type Fact, GENERATOR_KINDS, loadRegistry, REGISTRY_JSON_SCHEMA, ROLES, sealRegistry, valueOf, weightBytes } from '../../src/models/registry.ts';
 import { probeTask, type RoleResult, route, wilsonLower } from '../../src/models/router.ts';
 import { checkedFact, fixtureBuild, fixtureCandidate, fixtureHost, fixtureRegistry, fixtureResult, fixtureTask, unknownFact } from '../../src/testing/synthetic-models.ts';
 
@@ -109,6 +109,22 @@ test('one sound candidate is routed, and each missing thing alone stops it', () 
     const chat = fixtureCandidate({ permittedUses: [{ role, data: 'public', decidedBy: 'owner' }] });
     assert.deepEqual(codes(chat, { task: { role }, results: [fixtureResult(chat, { role })] }), ['WRONG_KIND']);
   }
+});
+
+test('a model that makes images, video, 3D, sound or speech can be recorded, and never routed', () => {
+  assert.deepEqual([...GENERATOR_KINDS], ['image', 'video', '3d', 'upscaler', 'audio', 'speech']);
+  for (const kind of GENERATOR_KINDS) {
+    const c = fixtureCandidate({ kind, admission: { status: 'pending', generation: null }, builds: [fixtureBuild({ license: unknownFact('the licence source is to be read by a person') })] });
+    // Even with a perfect result under a role that somebody allowed it for.
+    for (const role of ROLES) {
+      const allowed = { ...c, permittedUses: [{ role, data: 'public' as const, decidedBy: 'owner' }] };
+      const decision = route(fixtureRegistry([allowed]), fixtureTask({ role }), fixtureHost(), [fixtureResult(allowed, { role })]);
+      assert.equal(decision.outcome, 'abstain');
+      assert.ok(decision.rejected.every((r) => r.codes.includes('GENERATOR_NOT_ADMITTED') && r.codes.includes('ADMISSION_PENDING')), `${kind} ${role}`);
+    }
+    assert.equal(code(() => fixtureRegistry([{ ...c, admission: { status: 'approved', generation: 'gen-1' } }])), 'INVALID_REGISTRY', 'nothing can approve one, not even a fixture');
+  }
+  assert.equal(code(() => fixtureRegistry([fixtureCandidate({ kind: 'music' as never })])), 'INVALID_REGISTRY');
 });
 
 test('a sparse model is sized by all its parameters, not the active ones', () => {

@@ -16,6 +16,11 @@ export type Fact<T> =
 
 export const ROLES = ['code', 'structured-tools', 'visual-reasoning', 'long-context', 'spatial-math', 'embedding', 'reranking', 'hosted-comparison'] as const;
 export type Role = (typeof ROLES)[number];
+/** Models that make media or geometry. Recorded as metadata only: no role asks for one, and routing refuses them all. */
+export const GENERATOR_KINDS = ['image', 'video', '3d', 'upscaler', 'audio', 'speech'] as const;
+export const CANDIDATE_KINDS = ['chat', 'embedding', 'reranker', ...GENERATOR_KINDS] as const;
+export type CandidateKind = (typeof CANDIDATE_KINDS)[number];
+export const isGenerator = (kind: CandidateKind): boolean => (GENERATOR_KINDS as readonly string[]).includes(kind);
 export const DATA_CLASSES = ['synthetic', 'public', 'private'] as const;
 export type DataClass = (typeof DATA_CLASSES)[number];
 export type Modality = 'text' | 'image' | 'video' | 'audio';
@@ -56,7 +61,7 @@ export interface Candidate {
   readonly id: string;
   readonly publisher: string;
   readonly status: 'current' | 'historical';
-  readonly kind: 'chat' | 'embedding' | 'reranker';
+  readonly kind: CandidateKind;
   readonly architecture: Fact<'dense' | 'moe'>;
   /** Everything that must be stored. This decides memory. */
   readonly totalParameters: Fact<number>;
@@ -106,7 +111,7 @@ export const REGISTRY_JSON_SCHEMA = {
     sources: list(closed({ id, url: { type: 'string', pattern: '^https://[^\\s]{1,300}$' }, readOn: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' }, sha256: sha }), 200),
     roles: closed(Object.fromEntries(ROLES.map((r) => [r, { ...list(id, 32), uniqueItems: true }]))),
     candidates: list(closed({
-      id, publisher: id, status: { enum: ['current', 'historical'] }, kind: { enum: ['chat', 'embedding', 'reranker'] },
+      id, publisher: id, status: { enum: ['current', 'historical'] }, kind: { enum: [...CANDIDATE_KINDS] },
       architecture: fact({ enum: ['dense', 'moe'] }), totalParameters: fact(count), activeParameters: fact(count), contextTokens: fact(count), modalities: fact(modalities),
       toolCallParser: fact(text), processorSha256: nullable(fact(sha)),
       permittedUses: list(closed({ role: { enum: [...ROLES] }, data: { enum: [...DATA_CLASSES] }, decidedBy: id }), 64),
@@ -151,7 +156,8 @@ function contradictions(registry: Registry): string[] {
     }
     if ((c.admission.status === 'approved') !== (c.admission.generation !== null)) out.push(`${c.id} needs a generation exactly when it is approved`);
     if (c.processorSha256 === null && valueOf(c.modalities)?.some((m) => m !== 'text')) out.push(`${c.id} takes more than text, so it has a processor`);
-    if (registry.kind === 'real' && c.admission.status !== 'pending') out.push(`${c.id} cannot be approved: the product has no way to admit a checkpoint`);
+    if (isGenerator(c.kind) && c.admission.status !== 'pending') out.push(`${c.id} cannot be approved: no evaluation for a ${c.kind} model exists yet`);
+    else if (registry.kind === 'real' && c.admission.status !== 'pending') out.push(`${c.id} cannot be approved: the product has no way to admit a checkpoint`);
     for (const b of c.builds) {
       cited(`${c.id}/${b.id}`, b);
       if (buildIds.has(b.id)) out.push(`build ${b.id} is listed twice`);
