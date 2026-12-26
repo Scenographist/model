@@ -26,7 +26,7 @@ export interface Check {
   readonly observedAt: string | null;
 }
 /** A target whose subjects were all looked at. Without a check for it there, a subject does not exist. */
-export interface Extent { readonly rule: RuleId; readonly target: string; readonly complete: boolean; readonly observedAt: string }
+export interface Extent { readonly rule: RuleId; readonly target: string; readonly complete: boolean; readonly evidence: string; readonly observedAt: string }
 export interface Judged { readonly checks: readonly Check[]; readonly extents: readonly Extent[]; readonly notes: readonly string[] }
 
 export interface Proposal { readonly action: 'configure' | 'create' | 'update'; readonly kind: string; /** False when the change is about something inside or below the target, which a person has to name. */ readonly onTarget: boolean }
@@ -282,7 +282,7 @@ const grantExcess: Rule['judge'] = (p, b) => {
     const subject = `${g.slot} ${g.group}`, key = JSON.stringify([g.scope, subject]);
     if (!checks.has(key) || checks.get(key)!.outcome === 'pass') checks.set(key, unknown('grant-excess', g.scope, ['grant-not-verified'], seen, subject));
   }
-  return { checks: [...checks.values()], extents: facts.scopes.map((target) => ({ rule: 'grant-excess', target, complete: true, observedAt: facts.observedAt })), notes: [] };
+  return { checks: [...checks.values()], extents: facts.scopes.map((target) => ({ rule: 'grant-excess', target, complete: true, evidence: facts.evidence, observedAt: facts.observedAt })), notes: [] };
 };
 
 const bindingDrift: Rule['judge'] = (p, b) => {
@@ -291,7 +291,7 @@ const bindingDrift: Rule['judge'] = (p, b) => {
     const w = p.workers.find((x) => x.target === target);
     if (!w) { checks.push(notCaptured('binding-drift', target)); continue; }
     const seen: Seen = { evidence: [w.evidence], observedAt: w.observedAt };
-    extents.push({ rule: 'binding-drift', target, complete: w.complete, observedAt: w.observedAt });
+    extents.push({ rule: 'binding-drift', target, complete: w.complete, evidence: w.evidence, observedAt: w.observedAt });
     if (!w.complete) checks.push(unknown('binding-drift', target, ['bindings-incomplete'], seen));
     for (const { name, state, place, to } of w.bindings) {
       const outside = place === 'outside';

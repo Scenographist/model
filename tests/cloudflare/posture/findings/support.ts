@@ -133,8 +133,8 @@ export function setup(first: World = worldOf()) {
   /** Reads everything once and gives the capture's input. */
   async function readings(views: readonly string[] = ['dns', 'tls', 'waf', 'access', 'apiShield']): Promise<CaptureInput> {
     const taken: string[] = [];
-    for (const view of views) taken.push((dataOf<{ snapshotRef: string }>(await inspect(view))).snapshotRef);
     // A read that gave nothing cannot be captured, so its rule has to say that nothing was seen.
+    for (const view of views) { const r = await inspect(view); if (r.data) taken.push(dataOf<{ snapshotRef: string }>(r).snapshotRef); }
     const given = async (r: Promise<Result>): Promise<Result[]> => { const x = await r; return x.data ? [x] : []; };
     return {
       controls: taken, exposure: await given(exposure()), buckets: await given(publicAccess()), ...(now.worker ? { workers: [worker()] } : {}), ...(now.grants ? { identity: identity() } : {}),

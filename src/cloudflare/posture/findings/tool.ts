@@ -6,7 +6,7 @@ import type { ResourceKind, Result } from '../../architecture/catalog/index.ts';
 import { type AssignedScope, currentScope, type GraphSession, type Handler, unavailable } from '../../inventory/graph/index.ts';
 import type { Snapshots } from '../controls/index.ts';
 import { assess, type Assessment, compare } from './assess.ts';
-import { parseBaseline, parseExceptions } from './contract.ts';
+import { type Exceptions, parseBaseline, parseExceptions } from './contract.ts';
 import { type BindingFact, type BucketFacts, type CaptureInput, type DependencyFacts, type ExposureFacts, type GrantFact, type IdentityFacts, Kept, type Posture, type WorkerFacts } from './posture.ts';
 import { MAX_SHOWN } from './operations.ts';
 import { type Rule, RULES } from './rules.ts';
@@ -121,18 +121,25 @@ export function createPosture({ session, controls, baselines, exceptions = () =>
     return d;
   }
 
+  /** Exceptions that are ours and do not fit must not take the findings away with them. They count for nothing instead. Whose they are has to be plain, or it is the one refusal. */
+  function waivers(scope: AssignedScope, ref: string): Exceptions | 'not-usable' {
+    const found = exceptions(ref) as { readonly ref?: unknown; readonly project?: unknown; readonly environment?: unknown } | null | undefined;
+    if (typeof found !== 'object' || found === null || found.ref !== ref || found.project !== scope.project || found.environment !== scope.environment) throw unavailable();
+    try { return parseExceptions(found); } catch { return 'not-usable'; }
+  }
+
   const handlers: Readonly<Record<string, Handler>> = {
     async 'posture.assess'(call, scope) {
       const { target, snapshotRef, baselineRef, exceptionsRef } = call.input as unknown as { target: string; snapshotRef: string; baselineRef: string; exceptionsRef?: string };
       if (target !== session.projectRef()) throw unavailable();
       const posture = postures.get(scope, snapshotRef);
       const result = assess({
-        posture, baseline: document(baselineRef, baselines, parseBaseline), exceptions: exceptionsRef === undefined ? null : document(exceptionsRef, exceptions, parseExceptions), clock, refOf: session.refOf, rules,
+        posture, baseline: document(baselineRef, baselines, parseBaseline), exceptions: exceptionsRef === undefined ? null : waivers(scope, exceptionsRef), clock, refOf: session.refOf, rules,
       });
       assessments.put(scope, result);
       return {
-        data: { assessmentRef: result.ref, snapshotRef, baselineRef, summary: result.summary as unknown as Json, findings: result.findings.slice(0, MAX_SHOWN) as unknown as Json }, observedAt: [posture.observedAt],
-        warnings: [...result.notes, ...(result.findings.some((f) => f.classification === 'missing-evidence') ? ['missing-evidence'] : []), ...truncated(result.findings)],
+        data: { assessmentRef: result.ref, snapshotRef, baselineRef, summary: result.summary as unknown as Json, findings: result.findings.slice(0, MAX_SHOWN) as unknown as Json, exceptions: { state: result.exceptions.state, rejected: result.exceptions.rejected.map(({ position, id, problems }) => ({ position, ...(id === undefined ? {} : { id }), problems })) } as unknown as Json }, observedAt: [posture.observedAt],
+        warnings: [...result.notes, ...(result.exceptions.state === 'not-usable' ? ['exceptions-not-usable'] : []), ...(result.exceptions.rejected.length ? ['exception-rejected'] : []), ...(result.findings.some((f) => f.classification === 'missing-evidence') ? ['missing-evidence'] : []), ...truncated(result.findings)],
       };
     },
     async 'posture.compare'(call, scope) {
