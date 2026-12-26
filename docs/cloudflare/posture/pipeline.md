@@ -71,8 +71,9 @@ nothing and did not say zero), `unknown` (such as an error rate without requests
 ## When there is no report
 
 If the session ends, or its scope, grants or policy change on the way, the run throws `DENIED` and gives
-nothing. One report has one authority. A list ends after 20 pages (`more-not-read`), and a run after 500
-readings (`step-limit`). Both are then in the report. A report that does not fit
+nothing. One report has one authority. A list ends after 20 pages (`more-not-read`), a run after 500
+readings (`step-limit`), and nothing new is asked after 5 minutes (`time-limit`). Each call also has the calls and
+the deadline of its own operation. All of this is then in the report. A report that does not fit
 `contracts/cloudflare/posture/pipeline/report.v1.schema.json` is not given out.
 
 ## How it is tested

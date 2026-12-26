@@ -58,7 +58,7 @@ export const json = (value: unknown, status = 200, headers: Record<string, strin
 export const ok = (result: unknown): Answer => json({ success: true, errors: [], messages: [], result });
 export interface Wire { readonly method: string; readonly path: string; readonly operationId: string; readonly body?: { query: string } }
 
-export interface Options { readonly environment?: 'production' | 'preview' | 'development'; /** Answers in place of the provider. Null lets the provider answer. */ readonly provider?: (q: Wire) => Answer | null; readonly fragments?: readonly Fragment[]; readonly startsAfterMs?: number; readonly baseline?: (ref: (alias: string) => string, project: string) => JsonObject; readonly identity?: boolean; /** Whether the product's configuration is given. */ readonly declared?: boolean; /** More assigned buckets, by name. */ readonly buckets?: readonly string[]; readonly limits?: { pages?: number; steps?: number }; /** Changes an answer on its way to the pipeline. */ readonly answer?: (tool: string, input: Record<string, unknown>, r: Result) => Result }
+export interface Options { readonly environment?: 'production' | 'preview' | 'development'; /** Answers in place of the provider. Null lets the provider answer. */ readonly provider?: (q: Wire) => Answer | null; readonly fragments?: readonly Fragment[]; readonly startsAfterMs?: number; readonly baseline?: (ref: (alias: string) => string, project: string) => JsonObject; readonly identity?: boolean; /** Whether the product's configuration is given. */ readonly declared?: boolean; /** More assigned buckets, by name. */ readonly buckets?: readonly string[]; readonly limits?: { pages?: number; steps?: number; ms?: number }; /** Changes an answer on its way to the pipeline. */ readonly answer?: (tool: string, input: Record<string, unknown>, r: Result) => Result }
 
 export async function open({ environment = 'production', provider = () => null, fragments = FRAGMENTS, startsAfterMs = 30 * 3_600_000, baseline, identity = true, declared = true, buckets = [], limits, answer }: Options = {}) {
   const suffix = { production: '', preview: '-preview', development: '-dev' }[environment];
@@ -89,14 +89,15 @@ export async function open({ environment = 'production', provider = () => null, 
   const documents = new Map<string, unknown>();
   const posture = createPosture({ session, controls: controls.snapshots, baselines: (ref) => documents.get(ref) ?? null });
   const tools: Record<string, { call(tool: string, input: unknown): Promise<Result> }> = { 'inventory.list': w.inventory, 'worker.inspect': workers, 'state.inspect': state, 'controls.inspect': controls, 'metrics.query': metrics, 'posture.assess': posture };
-  const asked: string[] = [];
+  const asked: string[] = [], spent: { tool: string; variant: string; calls: number; ms: number }[] = [];
   let n = 0;
   const pipeline = createPipeline({
     session, catalog: session.options.catalog, posture, ...(limits ? { limits } : {}), newRequestId: () => `00000000-0000-4000-9000-${String(++n).padStart(12, '0')}`,
-    call: (tool, input) => { const i = input as Record<string, unknown>; asked.push(`${tool}/${String(i['view'] ?? i['kind'] ?? i['series'] ?? 'default')}`); 
+    call: (tool, input) => { const i = input as Record<string, unknown>; const variant = String(i['view'] ?? i['kind'] ?? i['series'] ?? 'default'), at = [seen.length, w.clock.now()] as const; asked.push(`${tool}/${variant}`); 
       // A test that makes up a cursor gets the first page again, and changes it.
       const { page: _, ...plain } = i;
-      return answer ? w.ask(tools[tool]!, tool, plain).then((r) => answer(tool, i, r)) : w.ask(tools[tool]!, tool, input); },
+      const done = w.ask(tools[tool]!, tool, answer ? plain : input).then((r) => { spent.push({ tool, variant, calls: seen.length - at[0], ms: w.clock.now() - at[1] }); return r; });
+      return answer ? done.then((r) => answer(tool, i, r)) : done; },
   });
   const site = w.ref('site'), main = w.ref('main'), baselineRef = session.refOf('baseline');
   /** What identity.inspect says about the grants (#75). This profile lists the operations of the pipeline only, so its parts are asked for here. */
@@ -119,7 +120,7 @@ export async function open({ environment = 'production', provider = () => null, 
     return done;
   };
   const clean = (r: unknown): void => assert.doesNotMatch(JSON.stringify(r), /canary|borealis|aurora\.example|r2\.dev"?:|stage-app|stage-assets/i);
-  return { ...w, seen, asked, run, clean, posture, documents, baselineRef };
+  return { ...w, seen, asked, spent, run, clean, posture, documents, baselineRef };
 }
 
 export type World = Awaited<ReturnType<typeof open>>;

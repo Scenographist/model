@@ -18,6 +18,8 @@ import { REPORT, REPORT_SCHEMA } from './schema.ts';
 const MAX_PAGES = 20;
 /** Steps in one run, so that a large project cannot use up the provider's allowance. */
 const MAX_STEPS = 500;
+/** Time for all steps together. Each call has its own deadline as well, and the one that is under way may use it. */
+const MAX_MS = 5 * 60_000;
 
 export interface Reading {
   readonly stage: Stage; readonly tool: string; readonly variant: string; /** Kind of the target. */ readonly on: string; readonly targetRef: string; readonly alias: string;
@@ -52,7 +54,7 @@ export interface PipelineOptions {
   readonly posture: Pick<PostureTools, 'capture'>;
   readonly newRequestId: () => string;
   /** Lower limits than the built-in ones. */
-  readonly limits?: { readonly pages?: number; readonly steps?: number };
+  readonly limits?: { readonly pages?: number; readonly steps?: number; readonly ms?: number };
 }
 export interface RunInput {
   readonly baselineRef: string;
@@ -73,7 +75,7 @@ const answered = (r: Result): boolean => r.data !== undefined && (r.status === '
 const reasonsOf = (r: Result): string[] => uniq([...r.warnings, ...(r.error && r.error.code !== 'PARTIAL' ? [r.error.code.toLowerCase()] : [])]);
 
 export function createPipeline({ session, catalog, call, posture, newRequestId, limits = {} }: PipelineOptions): { run(input: RunInput): Promise<Report> } {
-  const { clock } = session.options, maxPages = Math.min(limits.pages ?? MAX_PAGES, MAX_PAGES), maxSteps = Math.min(limits.steps ?? MAX_STEPS, MAX_STEPS);
+  const { clock } = session.options, maxPages = Math.min(limits.pages ?? MAX_PAGES, MAX_PAGES), maxSteps = Math.min(limits.steps ?? MAX_STEPS, MAX_STEPS), maxMs = Math.min(limits.ms ?? MAX_MS, MAX_MS);
   const offered = new Map(catalog.operations.map((o) => [`${o.tool}/${o.variant}`, o]));
   const unavailable = new Map(catalog.unavailable.map((u) => [u.operation, u.reason]));
 
@@ -84,7 +86,7 @@ export function createPipeline({ session, catalog, call, posture, newRequestId, 
   };
 
   async function run({ baselineRef, exceptionsRef, window = null, identity, dependencies }: RunInput): Promise<Report> {
-    const startedAt = isoTime(clock), projectRef = session.projectRef(), scope = scopeNow();
+    const startedAt = isoTime(clock), end = clock.now() + maxMs, projectRef = session.projectRef(), scope = scopeNow();
     const authority = digestJson(scope as unknown as Json);
     /** One report has one authority. If that ends on the way, there is no report. */
     const check = (): AssignedScope => {
@@ -105,6 +107,7 @@ export function createPipeline({ session, catalog, call, posture, newRequestId, 
       if (!spec || why) return skip('not-offered', why ?? 'not-in-catalogue');
       if (spec.effect !== 'read') throw new Error(`${operation} is not a read`);
       if (readings.length >= maxSteps) return skip('not-asked', 'step-limit');
+      if (clock.now() >= end) return skip('not-asked', 'time-limit');
       const input = {
         v: 1, target: node.ref, [s.by]: s.variant, ...(spec.windowHours === null ? {} : { window, resolution: 'hour' }),
       };
@@ -114,7 +117,7 @@ export function createPipeline({ session, catalog, call, posture, newRequestId, 
       const reasons = [...reasonsOf(first)], reported = [...reportedBy(first)];
       // A list goes on. A snapshot of the controls is whole from its first page.
       while (count !== null && answered(last) && last.next !== undefined && s.tool !== 'controls.inspect') {
-        if (pages >= maxPages) { reasons.push('more-not-read'); break; }
+        if (pages >= maxPages || clock.now() >= end) { reasons.push('more-not-read'); break; }
         last = await call(s.tool, { ...input, page: { cursor: last.next }, requestId: newRequestId() });
         check();
         pages += 1;
