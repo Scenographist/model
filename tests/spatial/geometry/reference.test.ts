@@ -122,6 +122,9 @@ test('topology counts and adjacency of a box', () => {
   const adj = faceAdjacency(unitCube());
   assert.ok(adj.every((n) => n.length === 3));
   adj.forEach((n, f) => n.forEach((g) => assert.ok(adj[g]!.includes(f))));
+  // They share corner 1 only. A repeated index is no edge, here as in the count of components.
+  const joint: Mesh = { vertices: [[0, 0, 0], [1, 0, 0], [0, 1, 0]], triangles: [[0, 1, 1], [1, 1, 2]] };
+  assert.deepEqual([faceAdjacency(joint), topology(joint).components], [[[], []], 2]);
 });
 
 test('volume is refused for anything that does not bound a solid', () => {

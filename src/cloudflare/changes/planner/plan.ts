@@ -13,7 +13,7 @@ import {
 } from './primitives.ts';
 import { scan } from './scan.ts';
 
-export const PLAN_SCHEMA_ID = 'sceno.cloudflare.change-plan/v1';
+export const PLAN_SCHEMA_ID = 'sceno.cloudflare.change-plan/v2';
 /** No plan lives longer than this, whatever the policy says. */
 export const MAX_PLAN_TTL_MS = 24 * 3_600_000;
 
@@ -41,6 +41,8 @@ export interface ChangePlan {
   readonly changeDigest: string;
   readonly status: 'change' | 'no-op';
   readonly action: Action;
+  /** The project this plan was made for. Nobody can carry it out for another one. */
+  readonly projectRef: string;
   readonly scopeRef: string;
   readonly target: { readonly ref: string; readonly kind: Kind; readonly environment: Environment; readonly alias: string; readonly isolated: boolean };
   readonly desiredRef: string;
@@ -64,11 +66,17 @@ export interface ChangePlan {
   readonly expiry: string;
   /** What recovery would aim at. Recovery is a new change with its own approval. */
   readonly rollbackRef: string;
+  /** How the outcome is judged once the change was sent. The state that has to be seen is `expectedDigest`. */
+  readonly verification: Verification;
   readonly recovery: { readonly strategy: RecoveryStrategy; readonly evidenceRef: string | null; readonly freshApproval: true };
   readonly policyRevision: string;
   /** Set for a member of a larger change. Its risk covers the whole set. */
   readonly setRef: string | null;
 }
+
+const METHODS = ['readback', 'acceptance-only'] as const;
+/** `acceptance-only` is for a state that the provider never shows, such as a secret. `settleMs` is how long a missing change can still be propagation. */
+export interface Verification { readonly method: (typeof METHODS)[number]; readonly expectedDigest: string; readonly settleMs: number }
 
 const STRATEGIES = ['none', 'restore-previous-state', 'delete-created', 'known-good-release', 'restore-from-evidence'] as const;
 export type RecoveryStrategy = (typeof STRATEGIES)[number];
@@ -77,7 +85,7 @@ const text = { type: 'string', maxLength: 100_000 };
 const risk = oneOf(...RISKS);
 const kind = oneOf(...KIND_NAMES);
 export const PLAN_SCHEMA = obj({
-  schema: constant(PLAN_SCHEMA_ID), ref, digest: hex64, changeDigest: hex64, status: oneOf('change', 'no-op'), action: oneOf(...ACTIONS), scopeRef: ref,
+  schema: constant(PLAN_SCHEMA_ID), ref, digest: hex64, changeDigest: hex64, status: oneOf('change', 'no-op'), action: oneOf(...ACTIONS), projectRef: ref, scopeRef: ref,
   target: obj({ ref, kind, environment: oneOf(...ENVIRONMENTS), alias: str('^[A-Za-z0-9*_][A-Za-z0-9._/*-]{0,459}$', 460), isolated: bool }),
   desiredRef: ref, beforeDigest: hex64, afterDigest: hex64, artifactDigest: nullable(hex64),
   diff: list(obj({ path: str(POINTER, POINTER_MAX), change: oneOf('add', 'remove', 'replace'), before: nullable(text), after: nullable(text) }), 5000), diffDigest: hex64,
@@ -92,6 +100,7 @@ export const PLAN_SCHEMA = obj({
   approval: obj({ risk, humans: int(0, 2), independentConfirmation: bool, recoveryEvidence: bool, singleUse: constant(true) }),
   operation: nullable(obj({ id: str('^[a-z][a-zA-Z0-9]*\\.[a-z][a-zA-Z0-9]*/[a-z][a-z0-9-]*$', 97), permission: str('^[A-Za-z0-9 :-]{3,80}$', 80), digest: hex64 })),
   dispatch: oneOf('none', 'executor', 'review-only'), createdAt: time, expiry: time, rollbackRef: ref,
+  verification: obj({ method: oneOf(...METHODS), expectedDigest: hex64, settleMs: int(0, Number.MAX_SAFE_INTEGER) }),
   recovery: obj({ strategy: oneOf(...STRATEGIES), evidenceRef: nullable(ref), freshApproval: constant(true) }), policyRevision: hex64, setRef: nullable(ref),
 });
 
@@ -103,6 +112,7 @@ export const DESIRED_SCHEMA = {
 const DESIRED_FRAME = obj({ ref, kind, state: oneOf('present', 'absent'), removes: set(str(POINTER, POINTER_MAX), 200), recoveryRef: nullable(ref) });
 
 export interface PlannerContext {
+  readonly projectRef: string;
   readonly clock: Clock;
   readonly catalogue: Catalogue;
   readonly policy: PolicySource;
@@ -160,6 +170,7 @@ export interface Facts {
   readonly request: ChangeRequest;
   readonly desired: ReadDesired;
   readonly snapshot: Snapshot;
+  readonly projectRef: string;
   readonly owner: OwnerClaim;
   readonly changes: readonly Change[];
   readonly dependencies: ChangePlan['dependencies'];
@@ -241,7 +252,7 @@ export async function gather(request: ChangeRequest, ctx: PlannerContext, planne
   const cost = estimate(prices, policy, request.kind, request.action);
   if (changes.length && cost.status === 'unknown' && policy.budgeted.includes(request.kind)) throw new Refusal('COST_UNKNOWN', `no price is known for ${request.kind} ${request.action}, and it needs a budget decision`);
   return {
-    request, desired, snapshot, owner, changes, dependencies, policy, cost, priceRevision: prices.revision, operation: known,
+    projectRef: ctx.projectRef, request, desired, snapshot, owner, changes, dependencies, policy, cost, priceRevision: prices.revision, operation: known,
     risk: maxRisk(found.risk, floor), reasons: found.reasons, now,
   };
 }
@@ -256,14 +267,16 @@ function budgetRisk(policy: ChangePolicy, committed: number, spend: number): { r
 const spendOf = (f: Facts): number => (f.changes.length && f.cost.status === 'known' ? f.cost.monthlyMinor : 0);
 
 /** The fields that say what changes, and nothing about when or how it was asked. */
-export const changeIdentity = (p: Pick<ChangePlan, 'action' | 'scopeRef' | 'target' | 'beforeDigest' | 'afterDigest' | 'diffDigest' | 'policyRevision'>): string =>
-  digestJson({ action: p.action, scopeRef: p.scopeRef, target: p.target, before: p.beforeDigest, after: p.afterDigest, diff: p.diffDigest, policy: p.policyRevision });
+export const changeIdentity = (p: Pick<ChangePlan, 'action' | 'projectRef' | 'scopeRef' | 'target' | 'beforeDigest' | 'afterDigest' | 'diffDigest' | 'policyRevision'>): string =>
+  digestJson({ action: p.action, projectRef: p.projectRef, scopeRef: p.scopeRef, target: p.target, before: p.beforeDigest, after: p.afterDigest, diff: p.diffDigest, policy: p.policyRevision });
 
 export const approvalFor = (r: Risk, noop: boolean): ChangePlan['approval'] =>
   ({ risk: r, humans: noop ? 0 : r === 'X' ? 2 : 1, independentConfirmation: !noop && r === 'X', recoveryEvidence: !noop && r === 'X', singleUse: true });
 
 export const strategyFor = (action: Action, noop: boolean, evidenceRef: string | null): RecoveryStrategy =>
   (noop ? 'none' : action === 'create' ? 'delete-created' : action === 'rollback' ? 'known-good-release' : evidenceRef !== null ? 'restore-from-evidence' : 'restore-previous-state');
+
+export const verificationFor = (k: Kind, afterDigest: string): Verification => ({ method: KINDS[k].hidden ? 'acceptance-only' : 'readback', expectedDigest: afterDigest, settleMs: KINDS[k].settleMs });
 
 /** What must still hold when the change is sent. */
 export const preconditionsOf = (p: {
@@ -293,7 +306,7 @@ export function build(f: Facts, extra: { risk: Risk; reasons: readonly string[] 
   }
   const strategy = strategyFor(request.action, noop, desired.recoveryRef);
   const frame = {
-    schema: PLAN_SCHEMA_ID, status: noop ? 'no-op' : 'change', action: request.action, scopeRef: snapshot.scopeRef,
+    schema: PLAN_SCHEMA_ID, status: noop ? 'no-op' : 'change', action: request.action, projectRef: f.projectRef, scopeRef: snapshot.scopeRef,
     target: { ref: request.targetRef, kind: request.kind, environment: snapshot.environment, alias: snapshot.alias, isolated: snapshot.isolated },
     desiredRef: request.desiredRef, beforeDigest: snapshot.digest, afterDigest, artifactDigest: typeof artifact === 'string' ? artifact : null,
     diff: f.changes, diffDigest: diffDigest(f.changes),
@@ -304,7 +317,7 @@ export function build(f: Facts, extra: { risk: Risk; reasons: readonly string[] 
     estimatedCost: f.cost, approval: approvalFor(total, noop), operation: noop ? null : f.operation,
     dispatch: noop ? 'none' : f.operation && spec.executors.includes(owner.manager) ? 'executor' : 'review-only',
     createdAt: iso(f.now), expiry: iso(f.now + Math.min(policy.planTtlMs, MAX_PLAN_TTL_MS)), rollbackRef: desired.recoveryRef ?? snapshot.ref,
-    recovery: { strategy, evidenceRef: desired.recoveryRef, freshApproval: true }, policyRevision: policy.revision, setRef,
+    verification: verificationFor(request.kind, afterDigest), recovery: { strategy, evidenceRef: desired.recoveryRef, freshApproval: true }, policyRevision: policy.revision, setRef,
   } as const;
   return seal({ ...frame, changeDigest: changeIdentity(frame) });
 }

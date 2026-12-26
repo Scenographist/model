@@ -24,7 +24,7 @@ Issues #94, #100, #92 and #93. The modules of these issues were first written ag
 1. The gateway asks policy. Without an approval by a person the answer is `denied` with `approval-required`.
 2. The job is written to the queue on disk and waits.
 3. When its turn comes, the job manager asks policy again. `AuditedPolicy` then reads the target, uses up the approval in the same line that reserves the change, and writes the intent.
-4. The change is sent once.
+4. The queue writes that the sending begins. Only then the change is sent, once.
 5. The target is read. The job is `done` when it shows the new state.
 
 What became of a lost answer is decided by the ledger of #84:
@@ -32,23 +32,31 @@ What became of a lost answer is decided by the ledger of #84:
 | The ledger says | The job ends as |
 |---|---|
 | Applied, and the target shows it | `done` |
-| Refused by the provider, or read back as not applied after the settle time | `failed` |
+| Refused by the provider, or read back as not applied after 15 minutes, or longer where the host says so | `failed` |
 | Never reserved, and the sending ended in this process | `failed`, because nothing can have been sent |
-| Never reserved, after a restart | `unknown`, unless the host sets `wholeLedger` |
+| Never reserved, after a restart, and the queue has no line about a send | `failed`, because nothing can have been sent |
+| Never reserved, or reserved and never started, after a restart, but the queue says that a send began | `unknown`. The ledger is an older copy |
 | Another write already answered this request | As that write ended, also after a restart |
-| Still unknown | `unknown`. It is never sent again |
+| Still unknown | `unknown`. It is never sent again. A look can settle it later: `JobManager.reconcileUnknown` |
 
-After a lost answer the ledger keeps the target closed for 15 minutes, also when a readback has settled it, because the change may still land. A new change to that target ends as `failed` with `not-sent`, and the ledger names the reason `TARGET_QUIET`. It needs a new plan and a new approval later.
+After a lost answer the ledger keeps the target closed for 15 minutes, also when a readback has settled it, because the change may still land. The jobs make their own `AuditedPolicy` for that reason: the default of #84 says after one minute that a change did not happen. A new change to that target ends as `failed` with `not-sent`, and the ledger names the reason `TARGET_QUIET`. It needs a new plan and a new approval later.
 
 Both journals refuse a line from a writer that did not see the last one. So two queues cannot go on from the same place.
 
 A missing reservation alone proves nothing. The sending may still be under way
 after the job manager stopped waiting, another process may be alive, or the
-ledger may be an older copy. `wholeLedger` is the word of the host that neither
-of the last two is possible: it opened the ledger with `expect`, and it holds a
-lock that ends with a process. Without it, a crash in the short time between the
-start of a job and its reservation leaves the target blocked until a person has
-looked.
+ledger may be an older copy. So there are two witnesses. A change is sent only
+after the ledger has the line `started` and the queue has the line `sending`.
+After a restart a job ends as `failed` with `change-did-not-happen` only when
+all of this holds:
+
+- The ledger has the decision that came before the job was started, so it is not older than that.
+- The ledger has no reservation for the plan, and the queue has no line `sending` for the job.
+- This process has written a line to both journals. Neither takes a line from a writer that did not see the last one, so an older process that is still alive cannot write any more, and without both lines it sends nothing.
+
+In every other case the job stays `unknown` and the target blocked. A crash
+between any two lines is tested. What is not covered: both files put back to an
+older copy at once. Keep the `head` of both elsewhere and give it as `expect`.
 
 The ledger never says `succeeded` for asking. The record of the request stays
 `decided`, and only the record of the change itself says how it ended.
@@ -73,5 +81,6 @@ After a crash, both journals are read. A job that waited is cancelled. A job tha
 - `usage.inspect` works here for all four kinds, because the catalogue allows a local operation a window of 31 days. The data is invented, and no source of real usage or bills is connected.
 - `logs.query` is disabled. It needs a permission that can also write, which nobody has verified or granted.
 - The loader of #73 finds our fragments by itself. Their review records name the pull request in which a person has to review them.
-- The queue journal grows without limit. It has no retention yet.
+- **Old jobs go only when the host asks.** `JobJournal.retire(before, now)` drops jobs that were made and have ended before that time, from the oldest on, in one swap of the file. It stops at the first job that is open, `unknown` or not old enough, and names it in `heldBy`. Nothing younger than 30 days goes. A line `retired` vouches for the missing front. The record of the change itself stays in the ledger of #84, which has its own retention. The queue then no longer knows the request, but its plan has long expired.
+- A queue file written before the line `sending` existed is refused as damaged. No such file is in use.
 - The host must give a session for looking up changes (`reader`). While there is none, a sent job stays `unknown`.

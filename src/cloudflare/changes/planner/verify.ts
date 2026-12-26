@@ -4,7 +4,7 @@ import { digestJson } from '../../../core/digest.ts';
 import { canonicalJson, validate } from '../../../core/json-schema.ts';
 import { covers, diffDigest } from './diff.ts';
 import { KINDS, effectsOf, operationOf, riskOf } from './kinds.ts';
-import { approvalFor, changeIdentity, preconditionsOf, strategyFor, MAX_PLAN_TTL_MS, PLAN_SCHEMA, setRefOf, type ChangePlan, type PlanSet } from './plan.ts';
+import { approvalFor, changeIdentity, preconditionsOf, strategyFor, verificationFor, MAX_PLAN_TTL_MS, PLAN_SCHEMA, setRefOf, type ChangePlan, type PlanSet } from './plan.ts';
 import { ABSENT, handle, parseTime, riskRank } from './primitives.ts';
 
 const canonicalText = (t: string | null): boolean => { if (t === null) return true; try { return canonicalJson(JSON.parse(t)) === t; } catch { return false; } };
@@ -41,6 +41,7 @@ export function planProblems(input: unknown): string[] {
 
   need(['create', 'delete'].includes(p.action) || !p.diff.some((c) => spec.immutable.some((f) => covers(f, c.path))), 'REPLACEMENT');
 
+  need(digestJson(p.verification) === digestJson(verificationFor(p.target.kind, p.afterDigest)), 'VERIFICATION');
   const created = parseTime(p.createdAt);
   const expiry = parseTime(p.expiry);
   need(expiry > created && expiry - created <= MAX_PLAN_TTL_MS, 'EXPIRY');
