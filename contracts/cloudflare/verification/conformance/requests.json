@@ -16,6 +16,18 @@
     "per_page"
    ]
   },
+  "GET /accounts/{}/ai-gateway/gateways": {
+   "query": [
+    "page",
+    "per_page"
+   ]
+  },
+  "GET /accounts/{}/ai/models/search": {
+   "query": [
+    "page",
+    "per_page"
+   ]
+  },
   "GET /accounts/{}/builds/builds": {
    "query": [
     "version_ids"
@@ -27,6 +39,7 @@
     "per_page"
    ]
   },
+  "GET /accounts/{}/containers/applications/{}": {},
   "GET /accounts/{}/d1/database": {
    "query": [
     "page",
@@ -83,6 +96,7 @@
     "prefix"
    ]
   },
+  "GET /accounts/{}/vectorize/v2/indexes": {},
   "GET /accounts/{}/workers/domains": {
    "query": [
     "service"
@@ -106,6 +120,18 @@
   "GET /accounts/{}/workers/scripts/{}/settings": {},
   "GET /accounts/{}/workers/scripts/{}/subdomain": {},
   "GET /accounts/{}/workers/scripts/{}/versions": {
+   "query": [
+    "page",
+    "per_page"
+   ]
+  },
+  "GET /accounts/{}/workflows": {
+   "query": [
+    "page",
+    "per_page"
+   ]
+  },
+  "GET /accounts/{}/workflows/{}/versions": {
    "query": [
     "page",
     "per_page"

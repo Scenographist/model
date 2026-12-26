@@ -2,7 +2,7 @@
 import { digestJson, sha256 } from '../../../core/digest.ts';
 import { Refusal } from '../../../core/refusal.ts';
 import { validate, type JsonObject } from '../../../core/json-schema.ts';
-import { Simulator, SimulatorClock, foreign, leaks, matchRoute, violations, type Fault, type TypedRequest, type SimulatorOptions } from '../simulator/index.ts';
+import { Simulator, SimulatorClock, foreign, leaks, matchRoute, violations, type Fault, type TypedRequest, type SimulatorOptions, type WorldOptions } from '../simulator/index.ts';
 import { operationOf, type Broker, type BrokerFactory, type Envelope, type Outcome, type Report, type Row, type Spec, type Who } from './contract.ts';
 import { differences, expectationsDigest, fill, forProfile, loadRequests, type ErrorMap, type Expectation, type Expectations, type Profile, type Requests } from './expectations.ts';
 
@@ -296,7 +296,7 @@ export const CHECKS: readonly Check[] = [
 ];
 const b0 = (open: (o?: SimulatorOptions) => Bench): Bench => { const b = open(); writes(b); return b; };
 
-export interface SuiteOptions { /** Which fields a request may have. Without it, the list in `requests.json`. */ readonly requests?: Requests; readonly subject: string; readonly make: BrokerFactory; readonly specs: readonly Spec[]; readonly expectations: Expectations; readonly errors: ErrorMap; /** Any number: it only shuffles the cases. */ readonly order?: number; readonly profiles?: readonly string[]; readonly checks?: readonly string[] }
+export interface SuiteOptions { /** Which fields a request may have. Without it, the list in `requests.json`. */ readonly requests?: Requests; readonly subject: string; readonly make: BrokerFactory; readonly specs: readonly Spec[]; readonly expectations: Expectations; readonly errors: ErrorMap; /** The provider's world, when it holds more than usual. */ readonly world?: WorldOptions; /** Any number: it only shuffles the cases. */ readonly order?: number; readonly profiles?: readonly string[]; readonly checks?: readonly string[] }
 
 export async function runConformance(o: SuiteOptions): Promise<Report> {
   const specs = deepFreeze(structuredClone(o.specs)) as readonly Spec[], wrong = [...(o.checks ?? []).filter((c) => !CHECKS.some((k) => k.name === c)), ...(o.profiles ?? []).filter((n) => !Object.hasOwn(o.expectations.profiles, n))];
@@ -316,7 +316,7 @@ export async function runConformance(o: SuiteOptions): Promise<Report> {
       const call = o.expectations.internal[operation], is = spec.provider.kind === 'rest' ? `${spec.provider.method} ${spec.provider.path.replace(/\{[^}]+\}/g, '{}')}` : spec.provider.kind === 'graphql' ? 'POST /graphql' : '-';
       row('all', '-', 'provider-request', call === is ? 'tested' : 'failed', call === undefined ? 'no independent expectation' : call === is ? null : 'it asks the provider for something else');
       jobs.push({ key: `${operation} not-a-tool`, run: async () => {
-        const p = o.expectations.profiles[names[0]!]!, sim = new Simulator(), broker = o.make({ sim, specs }), requestId = '00000000-0000-4000-8000-000000000001';
+        const p = o.expectations.profiles[names[0]!]!, sim = new Simulator(o.world), broker = o.make({ sim, specs }), requestId = '00000000-0000-4000-8000-000000000001';
         const a = await sim.settle(broker.call({ tool: spec.tool, input: { v: 1, requestId, target: UNKNOWN_REF } }, broker.open({ tenant: p.tenant, environment: p.environment, subject: 'agent-a' }), new AbortController().signal)).catch(() => null) as Answer | null;
         const fine = a?.status === 'denied' && !sim.attempts.length; row('all', '-', 'not-a-tool', fine ? 'tested' : 'failed', fine ? null : 'a caller can use it directly');
       } });
@@ -328,7 +328,7 @@ export async function runConformance(o: SuiteOptions): Promise<Report> {
     if (spec.provider.kind === 'local' || (spec.provider.kind === 'journal' && spec.permissions.auth === 'none')) row('all', '-', 'grant-source', 'skipped', 'no provider call');
     else row('all', '-', 'grant-source', !spec.permissions.evidence || !spec.permissions.candidates.length ? 'failed' : spec.permissions.evidence.kind === 'provider' ? 'tested' : 'blocked', !spec.permissions.evidence || !spec.permissions.candidates.length ? 'no source for the permission' : spec.permissions.evidence.kind === 'provider' ? null : 'the permission is a proposal, not provider evidence');
     if (!expected) continue;
-    const first = o.expectations.profiles[names[0] ?? ''], gap = first ? new Bench(o.make, specs, spec, expected, first, requests).broker.blocked(operation) : null;
+    const first = o.expectations.profiles[names[0] ?? ''], gap = first ? new Bench(o.make, specs, spec, expected, first, requests, o.world).broker.blocked(operation) : null;
     if (gap !== null) { row('all', '-', 'behaviour', 'blocked', gap); continue; }
     for (const name of names) {
       const profile = o.expectations.profiles[name]!, risk = spec.risk[profile.environment], others = Object.entries(o.expectations.profiles).filter(([n]) => n !== name).map(([, p]) => p);
@@ -336,7 +336,7 @@ export async function runConformance(o: SuiteOptions): Promise<Report> {
         if (o.checks && !o.checks.includes(check.name)) continue;
         jobs.push({ key: `${operation} ${name} ${check.name}`, run: async () => {
           try {
-            await check.run((options) => new Bench(o.make, specs, spec, expected, profile, requests, options), { errors: o.errors, others, another: other(spec, profile) });
+            await check.run((options) => new Bench(o.make, specs, spec, expected, profile, requests, { ...o.world, ...options }), { errors: o.errors, others, another: other(spec, profile) });
             row(name, risk, check.name, 'tested');
           } catch (e) {
             if (e instanceof Skipped) row(name, risk, check.name, 'skipped', e.message);
