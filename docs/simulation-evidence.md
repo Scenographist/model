@@ -36,6 +36,7 @@ A solver runs at h, h/2 and h/4. If the error is C·hᵖ then log₂(e₁/e₂) 
 | `unstable`, `wrong-order`, `above-tolerance`, `below-rounding` | refused, with the reason |
 
 Fewer than three levels, uneven halving, a reference that is not a number, and a solver used as its own reference are all refused.
+A refinement of one solver does not support a claim about another.
 
 | Solver | Order | Stable while |
 |---|---|---|
