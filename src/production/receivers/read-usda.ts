@@ -12,17 +12,18 @@ import { item, type Item, type Readback } from './contract.ts';
 import { HERE } from './read-glb.ts';
 
 const bad = (why: string): never => { throw new Refusal('MALFORMED_USDA', why); };
-type Token = { k: 'str' | 'asset' | 'path' | 'num' | 'word' | 'mark'; v: string };
+/** `line`: the token starts a new line. */
+type Token = { k: 'str' | 'asset' | 'path' | 'num' | 'word' | 'mark'; v: string; line?: boolean };
 type Value = string | number | Value[] | { asset: string } | { path: string } | Map<number, Value>;
 interface Prim { type: string; name: string; meta: Map<string, Value>; attrs: Map<string, Value>; children: Prim[] }
 
 function tokens(text: string): Token[] {
   const out: Token[] = [], re = /\s+|#[^\n]*|"""[\s\S]*?"""|"((?:[^"\\\n]|\\.)*)"|@([^@\n]*)@|<([^>\n]*)>|([-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)(?!\w)|([A-Za-z_][\w:.]*)|([(){}[\]=,:;])/gy;
-  let last = 0;
+  let last = 0, line = false;
   for (let m = re.exec(text); m; m = re.exec(text)) {
     last = re.lastIndex;
     if (out.length > MAX_WORDS) bad(`more than ${MAX_WORDS} words`);
-    const [all, s, a, p, n, w, x] = m;
+    const [all, s, a, p, n, w, x] = m, before = out.length;
     if (s !== undefined) { try { out.push({ k: 'str', v: JSON.parse(`"${s}"`) }); } catch { bad('a string has an unknown escape'); } }
     else if (all.startsWith('"""')) out.push({ k: 'str', v: all.slice(3, -3) });
     else if (a !== undefined) out.push({ k: 'asset', v: a });
@@ -30,6 +31,8 @@ function tokens(text: string): Token[] {
     else if (n !== undefined) out.push({ k: 'num', v: n });
     else if (w !== undefined) out.push({ k: 'word', v: w });
     else if (x !== undefined) out.push({ k: 'mark', v: x });
+    if (out.length === before) line ||= all.includes('\n');
+    else { if (line) out[before]!.line = true; line = false; }
   }
   if (last !== text.length) bad(`unreadable text at character ${last}`);
   return out;
@@ -66,6 +69,8 @@ export function parseUsda(text: string): { meta: Map<string, Value>; prims: Prim
     i++;
     return out;
   };
+  /** OpenUSD refuses a property or prim that is followed by anything else on its line. */
+  const ended = (what: string) => { if (i < t.length && !t[i]!.line) bad(`${what} has to end with its line`); };
   const prim = (): Prim => {
     const how = t[i++]!.v;
     if (how !== 'def' && how !== 'over') bad(`${how} is not supported`);
@@ -73,7 +78,7 @@ export function parseUsda(text: string): { meta: Map<string, Value>; prims: Prim
     eat('{');
     while (!is('}')) {
       if (i >= t.length) bad(`prim ${name} is not closed`);
-      if (['def', 'over', 'class', 'variantSet'].includes(t[i]!.v) && t[i]!.k === 'word') { children.push(prim()); continue; }
+      if (['def', 'over', 'class', 'variantSet'].includes(t[i]!.v) && t[i]!.k === 'word') { children.push(prim()); if (!is(';')) ended(children.at(-1)!.name); else i++; continue; }
       // type words, then the attribute name; a value is optional
       let key = '';
       while (t[i]?.k === 'word' || is('[') || is(']')) { if (t[i]!.k === 'word') { if (key && key.includes(':') && !['custom', 'uniform', 'prepend'].includes(key)) break; key = t[i]!.v; } i++; }
@@ -81,6 +86,7 @@ export function parseUsda(text: string): { meta: Map<string, Value>; prims: Prim
       if (is('=')) { i++; attrs.set(key, value()); }
       metadata();
       if (is(';')) i++;
+      else ended(key);
     }
     i++;
     return { type, name, meta, attrs, children };
@@ -163,16 +169,16 @@ function read(root: string, files: Readonly<Record<string, string>>, siblings: r
     return [{ name: String(mat.attrs.get('scenographist:materialName') ?? mat.name), textures }];
   };
   const unread = new Set<string>(), skipped = new Map<string, number>();
-  const walk = (p: Prim, above: Frame3, owner: string | null, carried = false) => {
+  /** `carried` are the times at which something above moves, `aboveAt` is where it is then. */
+  const walk = (p: Prim, above: Frame3, owner: string | null, carried: readonly number[] = [], aboveAt: (t: number) => Frame3 = () => above) => {
     if (p.meta.get('active') === 'false') return; // Switched off, with everything in it.
     for (const k of p.meta.keys()) for (const arc of ['references', 'payload', 'inherits', 'specializes']) if (k.endsWith(arc)) unread.add(`what ${arc} bring in`);
     for (const k of p.attrs.keys()) if (k.endsWith('.timeSamples') && k !== 'xformOp:translate.timeSamples') unread.add(`${k.slice(0, -12)} over time`);
     if (!READ.has(p.type)) skipped.set(p.type, (skipped.get(p.type) ?? 0) + 1);
-    if (carried && p.type !== 'Xform' && p.type !== '') unread.add('movement passed on to children');
     const w = join(above, local(p)), id = (p.attrs.get('scenographist:id') as string | undefined) ?? null, group = p.attrs.get('scenographist:groupFor') as string | undefined, num = (k: string) => { const v = p.attrs.get(k); return typeof v === 'number' ? v : null; };
     for (const v of [...p.attrs.values(), ...p.meta.values()]) for (const a of assets(v)) found.push({ path: tidy(a), found: siblings.includes(tidy(a)) || has(tidy(a)) });
     if (['Cube', 'Camera', 'SphereLight', 'Mesh'].includes(p.type) || id) {
-      const s = (num('size') ?? 2) / 2, moving = p.attrs.get('xformOp:translate.timeSamples'), times = moving instanceof Map ? [...moving.keys()] : [];
+      const s = (num('size') ?? 2) / 2, moving = p.attrs.get('xformOp:translate.timeSamples'), times = [...new Set([...carried, ...(moving instanceof Map ? moving.keys() : [])])].sort((a, b) => a - b);
       const focal = num('focalLength'), gate = num('horizontalAperture'), cone = num('inputs:shaping:cone:angle');
       const vertices = p.type === 'Cube' ? [0, 1, 2, 3, 4, 5, 6, 7].map((i) => [i & 1 ? s : -s, i & 2 ? s : -s, i & 4 ? s : -s] as const) : p.type === 'Mesh' ? list(p.attrs.get('points')).map((x) => three(x, 'a point')) : null;
       items.push(item({
@@ -182,10 +188,11 @@ function read(root: string, files: Readonly<Record<string, string>>, siblings: r
         // Focal length and aperture are in tenths of a scene unit.
         camera: p.type === 'Camera' && focal !== null && gate !== null ? { focalMm: Math.round(focal * unit * 1e8) / 1e6, gateWidthMm: Math.round(gate * unit * 1e8) / 1e6 } : null,
         light: p.type === 'SphereLight' ? { type: cone === null ? 'point' : 'spot', coneDeg: cone === null ? null : cone * 2 } : null,
-        motion: times.length ? { times: times.map((x) => x / rate), positions: times.map((x) => m(join(above, local(p, x)).origin)) } : null,
+        motion: times.length ? { times: times.map((x) => x / rate), positions: times.map((x) => m(join(aboveAt(x), local(p, x)).origin)) } : null,
       }));
     }
-    for (const c of p.children) walk(c, w, group ?? id ?? owner, carried || [...p.attrs.keys()].some((k) => k.startsWith('xformOp:') && k.endsWith('.timeSamples')));
+    const keys = [...p.attrs].flatMap(([k, v]) => (k.startsWith('xformOp:') && k.endsWith('.timeSamples') && v instanceof Map ? [...v.keys()] : []));
+    for (const c of p.children) walk(c, w, group ?? id ?? owner, [...carried, ...keys], carried.length || keys.length ? (t) => join(aboveAt(t), local(p, t)) : () => w);
   };
   for (const p of tree) walk(p, { linear: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], axes: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], origin: [0, 0, 0] }, null);
   // A group's own object sits inside the group: its parent is the group above.

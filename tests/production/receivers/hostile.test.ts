@@ -173,15 +173,17 @@ test('STEP: every solid is a part or a problem', () => {
 test('USD: what moves, what is switched off, and what is not read', () => {
   const stage = (body: string) => readUsda('r.usda', { 'r.usda': `#usda 1.0\n(\nmetersPerUnit = 1\n)\n${body}`, 'x.usda': '#usda 1.0\n' });
   assert.deepEqual(stage('def Sphere "s" {}\ndef RectLight "r" {}\ndef PointInstancer "p" {}').unread, ['1 Sphere', '1 RectLight', '1 PointInstancer']);
-  assert.deepEqual(stage('def Camera "c" { float focalLength.timeSamples = {0:35, 24:80} }').unread, ['focalLength over time']);
+  assert.deepEqual(stage('def Camera "c" { float focalLength.timeSamples = {0:35, 24:80}\n}').unread, ['focalLength over time']);
   assert.deepEqual(stage('def Xform "s" ( references = @./x.usda@ ) {}').unread, ['what references bring in']);
-  assert.deepEqual(stage('over "x" ( active = false ) { def Cube "k" {} }').items, []);
+  assert.deepEqual(stage('over "x" ( active = false ) { def Cube "k" {}\n}').items, []);
   const order = 'uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]';
-  assert.deepEqual(stage(`def Xform "s" { double3 xformOp:translate.timeSamples = {0:(0,0,0), 24:(1,0,0)}\nuniform token[] xformOpOrder = ["xformOp:translate"]\ndef Cube "k" {} }`).unread, ['movement passed on to children']);
+  // The cube stands still in a group that moves and that is twice as large: it starts at 2 and ends at 3.
+  const carried = stage(`def Xform "s" { double3 xformOp:translate.timeSamples = {0:(0,0,0), 24:(1,0,0)}\nfloat3 xformOp:scale = (2,2,2)\n${order}\ndef Cube "k" { double3 xformOp:translate = (1,0,0)\nuniform token[] xformOpOrder = ["xformOp:translate"]\n}\n}`);
+  assert.deepEqual([carried.unread, carried.items[0]!.motion], [[], { times: [0, 1], positions: [[2, 0, 0], [3, 0, 0]] }]);
   // Keys at other times than the scale's: the scale goes straight from 1 to 3 over two seconds.
-  const both = stage(`def Cube "c" { double3 xformOp:translate.timeSamples = {0:(0,0,0), 24:(1,0,0)}\nfloat3 xformOp:scale.timeSamples = {0:(1,1,1), 48:(3,3,3)}\n${order} }`);
+  const both = stage(`def Cube "c" { double3 xformOp:translate.timeSamples = {0:(0,0,0), 24:(1,0,0)}\nfloat3 xformOp:scale.timeSamples = {0:(1,1,1), 48:(3,3,3)}\n${order}\n}`);
   assert.deepEqual([both.items[0]!.motion, both.unread], [{ times: [0, 1], positions: [[0, 0, 0], [1, 0, 0]] }, ['xformOp:scale over time']]);
-  const swapped = stage(`def Cube "c" { double3 xformOp:translate.timeSamples = {0:(1,0,0), 24:(1,0,0)}\nfloat3 xformOp:scale.timeSamples = {0:(1,1,1), 48:(3,3,3)}\nuniform token[] xformOpOrder = ["xformOp:scale", "xformOp:translate"] }`);
+  const swapped = stage(`def Cube "c" { double3 xformOp:translate.timeSamples = {0:(1,0,0), 24:(1,0,0)}\nfloat3 xformOp:scale.timeSamples = {0:(1,1,1), 48:(3,3,3)}\nuniform token[] xformOpOrder = ["xformOp:scale", "xformOp:translate"]\n}`);
   assert.deepEqual(swapped.items[0]!.motion!.positions, [[1, 0, 0], [2, 0, 0]]);
 });
 
@@ -195,7 +197,7 @@ test('GLB: cubic keys give the values and not the tangents, and the rest is name
 });
 
 test('GDTF and MVR: templates share addresses, the first break is the lowest, a lost focus point is named', () => {
-  const pixel = (brk: string) => readGdtf(zip({ 'description.xml': `<GDTF DataVersion="1.2"><FixtureType Name="F" FixtureTypeID="T"><Geometries><Geometry Name="P1"/><Geometry Name="P2"/><Geometry Name="Body"><GeometryReference Name="A" Geometry="P1"><Break DMXOffset="1" DMXBreak="1"/></GeometryReference><GeometryReference Name="B" Geometry="P2"><Break DMXOffset="4" DMXBreak="1"/></GeometryReference></Geometry></Geometries><DMXModes><DMXMode Name="M" Geometry="Body"><DMXChannels>${['P1', 'P2'].flatMap((g) => [1, 2, 3].map((o) => `<DMXChannel DMXBreak="${brk}" Offset="${o}" Geometry="${g}"/>`)).join('')}</DMXChannels></DMXMode></DMXModes></FixtureType></GDTF>` }));
+  const pixel = (brk: string) => readGdtf(zip({ 'description.xml': `<GDTF DataVersion="1.2"><FixtureType Name="F" ShortName="F" LongName="F" Manufacturer="M" Description="" FixtureTypeID="T"><AttributeDefinitions/><Geometries><Geometry Name="P1"/><Geometry Name="P2"/><Geometry Name="Body"><GeometryReference Name="A" Geometry="P1"><Break DMXOffset="1" DMXBreak="1"/></GeometryReference><GeometryReference Name="B" Geometry="P2"><Break DMXOffset="4" DMXBreak="1"/></GeometryReference></Geometry></Geometries><DMXModes><DMXMode Name="M" Geometry="Body"><DMXChannels>${['P1', 'P2'].flatMap((g) => [1, 2, 3].map((o) => `<DMXChannel DMXBreak="${brk}" Offset="${o}" Geometry="${g}"/>`)).join('')}</DMXChannels></DMXMode></DMXModes></FixtureType></GDTF>` }));
   for (const brk of ['Overwrite', '1']) { const r = pixel(brk); assert.deepEqual([r.problems, r.unread], [[], ['geometry references: their channels are not in the footprint']]); }
   assert.match(definition((s) => s.replace(/Offset="2"/, 'Offset="1"')).problems[0]!, /twice/, 'a real clash is still found');
   const two = readMvr(rig(fixture('<Addresses><Address break="1">600</Address><Address break="0">1</Address></Addresses>')));

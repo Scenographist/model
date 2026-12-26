@@ -1,0 +1,4995 @@
+{
+ "schema": "scenographist-receiver-runs/1",
+ "system": "linux x64",
+ "runs": [
+  {
+   "id": "glb-blender-5",
+   "app": "blender-5.3.1",
+   "format": "glb",
+   "use": "engine-scene",
+   "input": {
+    "file": "good/scene.glb",
+    "sha256": "6704cf6c82a780b4125043df4c4eba1e8ddbc13889350e0b3e66a18dd27b430d"
+   },
+   "account": {
+    "tool": "Blender",
+    "version": "5.3.1",
+    "build": "6dba84d904e6",
+    "options": "importer defaults",
+    "plugins": {},
+    "unitScale": 1,
+    "fps": 24,
+    "frames": [
+     1,
+     250
+    ],
+    "images": [
+     "oak.png"
+    ],
+    "missingImages": [],
+    "objects": [
+     {
+      "name": "Camera A",
+      "type": "CAMERA",
+      "parent": null,
+      "custom": {
+       "id": "cam"
+      },
+      "position": [
+       0,
+       -5,
+       1.600000023841858
+      ],
+      "turn": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        -1.3435884227419592e-7,
+        -1
+       ],
+       [
+        0,
+        1,
+        -1.3435884227419592e-7
+       ]
+      ],
+      "camera": {
+       "focalMm": 59.25925827026367,
+       "gateWidthMm": 36,
+       "gateHeightMm": 24,
+       "fit": "VERTICAL"
+      }
+     },
+     {
+      "name": "Cart",
+      "type": "MESH",
+      "parent": null,
+      "custom": {
+       "id": "cart"
+      },
+      "position": [
+       0,
+       -2,
+       0.5
+      ],
+      "turn": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ],
+      "motion": {
+       "frames": [
+        0,
+        24
+       ],
+       "seconds": [
+        0,
+        1
+       ],
+       "positions": [
+        [
+         0,
+         -2,
+         0.5
+        ],
+        [
+         2,
+         -2,
+         0.5
+        ]
+       ]
+      },
+      "points": [
+       [
+        -0.5,
+        -2.5,
+        0
+       ],
+       [
+        -0.5,
+        -2.5,
+        1
+       ],
+       [
+        -0.5,
+        -1.5,
+        0
+       ],
+       [
+        -0.5,
+        -1.5,
+        1
+       ],
+       [
+        0.5,
+        -2.5,
+        0
+       ],
+       [
+        0.5,
+        -2.5,
+        1
+       ],
+       [
+        0.5,
+        -1.5,
+        0
+       ],
+       [
+        0.5,
+        -1.5,
+        1
+       ]
+      ],
+      "layers": [
+       "Scene Collection"
+      ],
+      "materials": []
+     },
+     {
+      "name": "Chair",
+      "type": "MESH",
+      "parent": null,
+      "custom": {
+       "id": "chair-1"
+      },
+      "position": [
+       0,
+       0,
+       0.5
+      ],
+      "turn": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ],
+      "points": [
+       [
+        -0.5,
+        -0.5,
+        0
+       ],
+       [
+        -0.5,
+        -0.5,
+        1
+       ],
+       [
+        -0.5,
+        0.5,
+        0
+       ],
+       [
+        -0.5,
+        0.5,
+        1
+       ],
+       [
+        0.5,
+        -0.5,
+        0
+       ],
+       [
+        0.5,
+        -0.5,
+        1
+       ],
+       [
+        0.5,
+        0.5,
+        0
+       ],
+       [
+        0.5,
+        0.5,
+        1
+       ]
+      ],
+      "layers": [
+       "Scene Collection"
+      ],
+      "materials": []
+     },
+     {
+      "name": "Chair.001",
+      "type": "MESH",
+      "parent": null,
+      "custom": {
+       "id": "chair-2"
+      },
+      "position": [
+       3,
+       0,
+       0.5
+      ],
+      "turn": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ],
+      "points": [
+       [
+        2.5,
+        -0.5,
+        0
+       ],
+       [
+        2.5,
+        -0.5,
+        1
+       ],
+       [
+        2.5,
+        0.5,
+        0
+       ],
+       [
+        2.5,
+        0.5,
+        1
+       ],
+       [
+        3.5,
+        -0.5,
+        0
+       ],
+       [
+        3.5,
+        -0.5,
+        1
+       ],
+       [
+        3.5,
+        0.5,
+        0
+       ],
+       [
+        3.5,
+        0.5,
+        1
+       ]
+      ],
+      "layers": [
+       "Scene Collection"
+      ],
+      "materials": []
+     },
+     {
+      "name": "Deck",
+      "type": "MESH",
+      "parent": null,
+      "custom": {
+       "id": "deck"
+      },
+      "position": [
+       1,
+       2,
+       0.20000000298023224
+      ],
+      "turn": [
+       [
+        -1.3435884227419592e-7,
+        -1,
+        0
+       ],
+       [
+        1,
+        -1.3435884227419592e-7,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ],
+      "points": [
+       [
+        -3.88e-7,
+        4,
+        0
+       ],
+       [
+        -3.88e-7,
+        4,
+        0.400000006
+       ],
+       [
+        1.5e-7,
+        -3.73e-7,
+        0
+       ],
+       [
+        1.5e-7,
+        -3.73e-7,
+        0.400000006
+       ],
+       [
+        1.999999881,
+        4.000000477,
+        0
+       ],
+       [
+        1.999999881,
+        4.000000477,
+        0.400000006
+       ],
+       [
+        2.000000477,
+        -1.04e-7,
+        0
+       ],
+       [
+        2.000000477,
+        -1.04e-7,
+        0.400000006
+       ]
+      ],
+      "layers": [
+       "Scene Collection"
+      ],
+      "materials": [
+       {
+        "name": "Oak",
+        "textures": [
+         "oak.png"
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "returned": {
+    "file": "scene.glb",
+    "sha256": "e5d51dee3e6e8be4abb6c35b432a481205c41cad5241333b0321dec7a574bce4",
+    "base64": "Z2xURgIAAACYEAAA1AkAAEpTT057ImFzc2V0Ijp7ImdlbmVyYXRvciI6Iktocm9ub3MgZ2xURiBCbGVuZGVyIEkvTyB2NS4zLjQzIiwidmVyc2lvbiI6IjIuMCJ9LCJzY2VuZSI6MCwic2NlbmVzIjpbeyJuYW1lIjoiU2NlbmUiLCJub2RlcyI6WzAsMSwyLDMsNF19XSwibm9kZXMiOlt7ImNhbWVyYSI6MCwiZXh0cmFzIjp7ImlkIjoiY2FtIn0sIm5hbWUiOiJDYW1lcmEgQSIsInRyYW5zbGF0aW9uIjpbMCwxLjYwMDAwMDAyMzg0MTg1OCw1XX0seyJleHRyYXMiOnsiaWQiOiJjYXJ0In0sIm1lc2giOjAsIm5hbWUiOiJDYXJ0IiwidHJhbnNsYXRpb24iOlswLDAuNSwyXX0seyJleHRyYXMiOnsiaWQiOiJjaGFpci0xIn0sIm1lc2giOjAsIm5hbWUiOiJDaGFpciIsInRyYW5zbGF0aW9uIjpbMCwwLjUsMF19LHsiZXh0cmFzIjp7ImlkIjoiY2hhaXItMiJ9LCJtZXNoIjowLCJuYW1lIjoiQ2hhaXIuMDAxIiwidHJhbnNsYXRpb24iOlszLDAuNSwwXX0seyJleHRyYXMiOnsiaWQiOiJkZWNrIn0sIm1lc2giOjEsIm5hbWUiOiJEZWNrIiwicm90YXRpb24iOlswLDAuNzA3MTA2ODI4Njg5NTc1MiwwLDAuNzA3MTA2NzA5NDgwMjg1Nl0sInNjYWxlIjpbNC4wMDAwMDA0NzY4MzcxNTgsMC40MDAwMDAwMDU5NjA0NjQ1LDIuMDAwMDAwMjM4NDE4NTc5XSwidHJhbnNsYXRpb24iOlsxLDAuMjAwMDAwMDAyOTgwMjMyMjQsLTJdfV0sImNhbWVyYXMiOlt7Im5hbWUiOiJDYW1lcmEiLCJwZXJzcGVjdGl2ZSI6eyJhc3BlY3RSYXRpbyI6MS43Nzc3Nzc3Nzc3Nzc3Nzc3LCJ5Zm92IjowLjM5OTU5NjQ4MjUxNTMzNTEsInpmYXIiOjk5OTk5OTk5NTkwNCwiem5lYXIiOjAuMTAwMDAwMDAxNDkwMTE2MTJ9LCJ0eXBlIjoicGVyc3BlY3RpdmUifV0sImFuaW1hdGlvbnMiOlt7ImNoYW5uZWxzIjpbeyJzYW1wbGVyIjowLCJ0YXJnZXQiOnsibm9kZSI6MSwicGF0aCI6InRyYW5zbGF0aW9uIn19XSwibmFtZSI6IkFuaW1fMCIsInNhbXBsZXJzIjpbeyJpbnB1dCI6NSwiaW50ZXJwb2xhdGlvbiI6IkxJTkVBUiIsIm91dHB1dCI6Nn1dfV0sIm1hdGVyaWFscyI6W3sibmFtZSI6Ik9hayIsInBick1ldGFsbGljUm91Z2huZXNzIjp7ImJhc2VDb2xvclRleHR1cmUiOnsiaW5kZXgiOjAsInRleENvb3JkIjotMX19fV0sIm1lc2hlcyI6W3sibmFtZSI6Ik1lc2hfMSIsInByaW1pdGl2ZXMiOlt7ImF0dHJpYnV0ZXMiOnsiUE9TSVRJT04iOjAsIk5PUk1BTCI6MX0sImluZGljZXMiOjJ9XX0seyJuYW1lIjoiTWVzaF8wIiwicHJpbWl0aXZlcyI6W3siYXR0cmlidXRlcyI6eyJQT1NJVElPTiI6MywiTk9STUFMIjo0fSwiaW5kaWNlcyI6MiwibWF0ZXJpYWwiOjB9XX1dLCJ0ZXh0dXJlcyI6W3sic2FtcGxlciI6MCwic291cmNlIjowfV0sImltYWdlcyI6W3siYnVmZmVyVmlldyI6NSwibWltZVR5cGUiOiJpbWFnZS9wbmciLCJuYW1lIjoib2FrIn1dLCJhY2Nlc3NvcnMiOlt7ImJ1ZmZlclZpZXciOjAsImNvbXBvbmVudFR5cGUiOjUxMjYsImNvdW50IjoyNCwibWF4IjpbMC41LDAuNSwwLjVdLCJtaW4iOlstMC41LC0wLjUsLTAuNV0sInR5cGUiOiJWRUMzIn0seyJidWZmZXJWaWV3IjoxLCJjb21wb25lbnRUeXBlIjo1MTI2LCJjb3VudCI6MjQsInR5cGUiOiJWRUMzIn0seyJidWZmZXJWaWV3IjoyLCJjb21wb25lbnRUeXBlIjo1MTIzLCJjb3VudCI6MzYsInR5cGUiOiJTQ0FMQVIifSx7ImJ1ZmZlclZpZXciOjMsImNvbXBvbmVudFR5cGUiOjUxMjYsImNvdW50IjoyNCwibWF4IjpbMC41LDAuNSwwLjVdLCJtaW4iOlstMC41LC0wLjUsLTAuNV0sInR5cGUiOiJWRUMzIn0seyJidWZmZXJWaWV3Ijo0LCJjb21wb25lbnRUeXBlIjo1MTI2LCJjb3VudCI6MjQsInR5cGUiOiJWRUMzIn0seyJidWZmZXJWaWV3Ijo2LCJjb21wb25lbnRUeXBlIjo1MTI2LCJjb3VudCI6MjUsIm1heCI6WzFdLCJtaW4iOlswXSwidHlwZSI6IlNDQUxBUiJ9LHsiYnVmZmVyVmlldyI6NywiY29tcG9uZW50VHlwZSI6NTEyNiwiY291bnQiOjI1LCJ0eXBlIjoiVkVDMyJ9XSwiYnVmZmVyVmlld3MiOlt7ImJ1ZmZlciI6MCwiYnl0ZUxlbmd0aCI6Mjg4LCJieXRlT2Zmc2V0IjowLCJ0YXJnZXQiOjM0OTYyfSx7ImJ1ZmZlciI6MCwiYnl0ZUxlbmd0aCI6Mjg4LCJieXRlT2Zmc2V0IjoyODgsInRhcmdldCI6MzQ5NjJ9LHsiYnVmZmVyIjowLCJieXRlTGVuZ3RoIjo3MiwiYnl0ZU9mZnNldCI6NTc2LCJ0YXJnZXQiOjM0OTYzfSx7ImJ1ZmZlciI6MCwiYnl0ZUxlbmd0aCI6Mjg4LCJieXRlT2Zmc2V0Ijo2NDgsInRhcmdldCI6MzQ5NjJ9LHsiYnVmZmVyIjowLCJieXRlTGVuZ3RoIjoyODgsImJ5dGVPZmZzZXQiOjkzNiwidGFyZ2V0IjozNDk2Mn0seyJidWZmZXIiOjAsImJ5dGVMZW5ndGgiOjc5LCJieXRlT2Zmc2V0IjoxMjI0fSx7ImJ1ZmZlciI6MCwiYnl0ZUxlbmd0aCI6MTAwLCJieXRlT2Zmc2V0IjoxMzA0fSx7ImJ1ZmZlciI6MCwiYnl0ZUxlbmd0aCI6MzAwLCJieXRlT2Zmc2V0IjoxNDA0fV0sInNhbXBsZXJzIjpbeyJtYWdGaWx0ZXIiOjk3MjksIm1pbkZpbHRlciI6OTk4N31dLCJidWZmZXJzIjpbeyJieXRlTGVuZ3RoIjoxNzA0fV19IKgGAABCSU4AAAAAvwAAAL8AAAC/AAAAvwAAAL8AAAC/AAAAvwAAAL8AAAC/AAAAPwAAAL8AAAC/AAAAPwAAAL8AAAC/AAAAPwAAAL8AAAC/AAAAvwAAAD8AAAC/AAAAvwAAAD8AAAC/AAAAvwAAAD8AAAC/AAAAPwAAAD8AAAC/AAAAPwAAAD8AAAC/AAAAPwAAAD8AAAC/AAAAvwAAAL8AAAA/AAAAvwAAAL8AAAA/AAAAvwAAAL8AAAA/AAAAPwAAAL8AAAA/AAAAPwAAAL8AAAA/AAAAPwAAAL8AAAA/AAAAvwAAAD8AAAA/AAAAvwAAAD8AAAA/AAAAvwAAAD8AAAA/AAAAPwAAAD8AAAA/AAAAPwAAAD8AAAA/AAAAPwAAAD8AAAA/AAAAAAAAAAAAAIC/AAAAAAAAgL8AAAAAAACAvwAAAAAAAAAAAAAAAAAAAAAAAIC/AAAAAAAAgL8AAAAAAACAPwAAAAAAAAAAAAAAAAAAAAAAAIC/AAAAAAAAgD8AAAAAAACAvwAAAAAAAAAAAAAAAAAAAAAAAIC/AAAAAAAAgD8AAAAAAACAPwAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAgL8AAAAAAACAvwAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAgL8AAAAAAACAPwAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAgD8AAAAAAACAvwAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAgD8AAAAAAACAPwAAAAAAAAAAAgAOABQAAgAUAAgABQALABcABQAXABEAAQAEABAAAQAQAA0ABwATABYABwAWAAoAAAAGAAkAAAAJAAMADAAPABUADAAVABIAAAAAvwAAAL8AAAC/AAAAvwAAAL8AAAC/AAAAvwAAAL8AAAC/AAAAPwAAAL8AAAC/AAAAPwAAAL8AAAC/AAAAPwAAAL8AAAC/AAAAvwAAAD8AAAC/AAAAvwAAAD8AAAC/AAAAvwAAAD8AAAC/AAAAPwAAAD8AAAC/AAAAPwAAAD8AAAC/AAAAPwAAAD8AAAC/AAAAvwAAAL8AAAA/AAAAvwAAAL8AAAA/AAAAvwAAAL8AAAA/AAAAPwAAAL8AAAA/AAAAPwAAAL8AAAA/AAAAPwAAAL8AAAA/AAAAvwAAAD8AAAA/AAAAvwAAAD8AAAA/AAAAvwAAAD8AAAA/AAAAPwAAAD8AAAA/AAAAPwAAAD8AAAA/AAAAPwAAAD8AAAA/AAAAAAAAAAAAAIC/AAAAAAAAgL8AAAAAAACAvwAAAAAAAAAAAAAAAAAAAAAAAIC/AAAAAAAAgL8AAAAAAACAPwAAAAAAAAAAAAAAAAAAAAAAAIC/AAAAAAAAgD8AAAAAAACAvwAAAAAAAAAAAAAAAAAAAAAAAIC/AAAAAAAAgD8AAAAAAACAPwAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAgL8AAAAAAACAvwAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAgL8AAAAAAACAPwAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAgD8AAAAAAACAvwAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAgD8AAAAAAACAPwAAAAAAAAAAiVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGPYUmGzKs+IYUGKxrQoOQAmYATtb4GQZAAAAABJRU5ErkJgggAAAAAAq6oqPauqqj0AAAA+q6oqPlVVVT4AAIA+VVWVPquqqj4AAMA+VVXVPquq6j4AAAA/q6oKP1VVFT8AACA/q6oqP1VVNT8AAEA/q6pKP1VVVT8AAGA/q6pqP1VVdT8AAIA/AAAAAAAAAD8AAABAq6qqPQAAAD8AAABAq6oqPgAAAD8AAABAAACAPgAAAD8AAABAq6qqPgAAAD8AAABAVVXVPgAAAD8AAABAAAAAPwAAAD8AAABAVVUVPwAAAD8AAABAq6oqPwAAAD8AAABAAABAPwAAAD8AAABAVVVVPwAAAD8AAABAq6pqPwAAAD8AAABAAACAPwAAAD8AAABAq6qKPwAAAD8AAABAVVWVPwAAAD8AAABAAACgPwAAAD8AAABAq6qqPwAAAD8AAABAVVW1PwAAAD8AAABAAADAPwAAAD8AAABAq6rKPwAAAD8AAABAVVXVPwAAAD8AAABAAADgPwAAAD8AAABAq6rqPwAAAD8AAABAVVX1PwAAAD8AAABAAAAAQAAAAD8AAABA"
+   },
+   "result": {
+    "stages": {
+     "produced": "PASS",
+     "parsed": "PASS",
+     "imported": "PASS",
+     "semantics": "PASS",
+     "roundTrip": "PASS",
+     "accepted": "NOT_RUN"
+    },
+    "qualified": false,
+    "mandatory": [],
+    "other": [
+     "after import: names: chair-2: \"Chair\" arrived as \"Chair.001\"",
+     "after return: names: chair-2: \"Chair\" arrived as \"Chair.001\""
+    ]
+   }
+  },
+  {
+   "id": "glb-blender-5-no-texture",
+   "app": "blender-5.3.1",
+   "format": "glb",
+   "use": "engine-scene",
+   "input": {
+    "file": "bad/scene.glb",
+    "sha256": "0d6ff52eee43fe8905dc71f12fbe8b84132de90ff39f0ff9bbdae083721f75dc"
+   },
+   "account": {
+    "tool": "Blender",
+    "version": "5.3.1",
+    "build": "6dba84d904e6",
+    "options": "importer defaults",
+    "plugins": {},
+    "unitScale": 1,
+    "fps": 24,
+    "frames": [
+     1,
+     250
+    ],
+    "images": [],
+    "missingImages": [],
+    "objects": [
+     {
+      "name": "Camera A",
+      "type": "CAMERA",
+      "parent": null,
+      "custom": {
+       "id": "cam"
+      },
+      "position": [
+       0,
+       -5,
+       1.600000023841858
+      ],
+      "turn": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        -1.3435884227419592e-7,
+        -1
+       ],
+       [
+        0,
+        1,
+        -1.3435884227419592e-7
+       ]
+      ],
+      "camera": {
+       "focalMm": 59.25925827026367,
+       "gateWidthMm": 36,
+       "gateHeightMm": 24,
+       "fit": "VERTICAL"
+      }
+     },
+     {
+      "name": "Cart",
+      "type": "MESH",
+      "parent": null,
+      "custom": {
+       "id": "cart"
+      },
+      "position": [
+       0,
+       -2,
+       0.5
+      ],
+      "turn": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ],
+      "motion": {
+       "frames": [
+        0,
+        24
+       ],
+       "seconds": [
+        0,
+        1
+       ],
+       "positions": [
+        [
+         0,
+         -2,
+         0.5
+        ],
+        [
+         2,
+         -2,
+         0.5
+        ]
+       ]
+      },
+      "points": [
+       [
+        -0.5,
+        -2.5,
+        0
+       ],
+       [
+        -0.5,
+        -2.5,
+        1
+       ],
+       [
+        -0.5,
+        -1.5,
+        0
+       ],
+       [
+        -0.5,
+        -1.5,
+        1
+       ],
+       [
+        0.5,
+        -2.5,
+        0
+       ],
+       [
+        0.5,
+        -2.5,
+        1
+       ],
+       [
+        0.5,
+        -1.5,
+        0
+       ],
+       [
+        0.5,
+        -1.5,
+        1
+       ]
+      ],
+      "layers": [
+       "Scene Collection"
+      ],
+      "materials": []
+     },
+     {
+      "name": "Chair",
+      "type": "MESH",
+      "parent": null,
+      "custom": {
+       "id": "chair-1"
+      },
+      "position": [
+       0,
+       0,
+       0.5
+      ],
+      "turn": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ],
+      "points": [
+       [
+        -0.5,
+        -0.5,
+        0
+       ],
+       [
+        -0.5,
+        -0.5,
+        1
+       ],
+       [
+        -0.5,
+        0.5,
+        0
+       ],
+       [
+        -0.5,
+        0.5,
+        1
+       ],
+       [
+        0.5,
+        -0.5,
+        0
+       ],
+       [
+        0.5,
+        -0.5,
+        1
+       ],
+       [
+        0.5,
+        0.5,
+        0
+       ],
+       [
+        0.5,
+        0.5,
+        1
+       ]
+      ],
+      "layers": [
+       "Scene Collection"
+      ],
+      "materials": []
+     },
+     {
+      "name": "Chair.001",
+      "type": "MESH",
+      "parent": null,
+      "custom": {
+       "id": "chair-2"
+      },
+      "position": [
+       3,
+       0,
+       0.5
+      ],
+      "turn": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ],
+      "points": [
+       [
+        2.5,
+        -0.5,
+        0
+       ],
+       [
+        2.5,
+        -0.5,
+        1
+       ],
+       [
+        2.5,
+        0.5,
+        0
+       ],
+       [
+        2.5,
+        0.5,
+        1
+       ],
+       [
+        3.5,
+        -0.5,
+        0
+       ],
+       [
+        3.5,
+        -0.5,
+        1
+       ],
+       [
+        3.5,
+        0.5,
+        0
+       ],
+       [
+        3.5,
+        0.5,
+        1
+       ]
+      ],
+      "layers": [
+       "Scene Collection"
+      ],
+      "materials": []
+     },
+     {
+      "name": "Deck",
+      "type": "MESH",
+      "parent": null,
+      "custom": {
+       "id": "deck"
+      },
+      "position": [
+       1,
+       2,
+       0.20000000298023224
+      ],
+      "turn": [
+       [
+        -1.3435884227419592e-7,
+        -1,
+        0
+       ],
+       [
+        1,
+        -1.3435884227419592e-7,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ],
+      "points": [
+       [
+        -3.88e-7,
+        4,
+        0
+       ],
+       [
+        -3.88e-7,
+        4,
+        0.400000006
+       ],
+       [
+        1.5e-7,
+        -3.73e-7,
+        0
+       ],
+       [
+        1.5e-7,
+        -3.73e-7,
+        0.400000006
+       ],
+       [
+        1.999999881,
+        4.000000477,
+        0
+       ],
+       [
+        1.999999881,
+        4.000000477,
+        0.400000006
+       ],
+       [
+        2.000000477,
+        -1.04e-7,
+        0
+       ],
+       [
+        2.000000477,
+        -1.04e-7,
+        0.400000006
+       ]
+      ],
+      "layers": [
+       "Scene Collection"
+      ],
+      "materials": [
+       {
+        "name": "Oak",
+        "textures": []
+       }
+      ]
+     }
+    ]
+   },
+   "result": {
+    "stages": {
+     "produced": "PASS",
+     "parsed": "PASS",
+     "imported": "PASS",
+     "semantics": "FAIL",
+     "roundTrip": "NOT_RUN",
+     "accepted": "NOT_RUN"
+    },
+    "qualified": false,
+    "mandatory": [
+     "in the file: textures: deck: texture oak.png is missing",
+     "in the file: files: oak.png did not travel with the file",
+     "after import: textures: deck: texture oak.png is missing",
+     "after import: files: oak.png did not travel with the file"
+    ],
+    "other": [
+     "after import: names: chair-2: \"Chair\" arrived as \"Chair.001\""
+    ]
+   }
+  },
+  {
+   "id": "glb-blender-4",
+   "app": "blender-4.0.2",
+   "format": "glb",
+   "use": "engine-scene",
+   "input": {
+    "file": "good/scene.glb",
+    "sha256": "6704cf6c82a780b4125043df4c4eba1e8ddbc13889350e0b3e66a18dd27b430d"
+   },
+   "account": {
+    "tool": "Blender",
+    "version": "4.0.2",
+    "build": "Unknown",
+    "options": "importer defaults",
+    "plugins": {},
+    "unitScale": 1,
+    "fps": 24,
+    "frames": [
+     1,
+     250
+    ],
+    "images": [
+     "oak.png"
+    ],
+    "missingImages": [],
+    "objects": [
+     {
+      "name": "Camera A",
+      "type": "CAMERA",
+      "parent": null,
+      "custom": {
+       "id": "cam"
+      },
+      "position": [
+       0,
+       -5,
+       1.600000023841858
+      ],
+      "turn": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        -1.3435884227419592e-7,
+        -1
+       ],
+       [
+        0,
+        1,
+        -1.3435884227419592e-7
+       ]
+      ],
+      "camera": {
+       "focalMm": 59.25925827026367,
+       "gateWidthMm": 36,
+       "gateHeightMm": 24,
+       "fit": "VERTICAL"
+      }
+     },
+     {
+      "name": "Cart",
+      "type": "MESH",
+      "parent": null,
+      "custom": {
+       "id": "cart"
+      },
+      "position": [
+       0,
+       -2,
+       0.5
+      ],
+      "turn": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ],
+      "motion": {
+       "frames": [
+        0,
+        24
+       ],
+       "seconds": [
+        0,
+        1
+       ],
+       "positions": [
+        [
+         0,
+         -2,
+         0.5
+        ],
+        [
+         2,
+         -2,
+         0.5
+        ]
+       ]
+      },
+      "points": [
+       [
+        -0.5,
+        -2.5,
+        0
+       ],
+       [
+        -0.5,
+        -2.5,
+        1
+       ],
+       [
+        -0.5,
+        -1.5,
+        0
+       ],
+       [
+        -0.5,
+        -1.5,
+        1
+       ],
+       [
+        0.5,
+        -2.5,
+        0
+       ],
+       [
+        0.5,
+        -2.5,
+        1
+       ],
+       [
+        0.5,
+        -1.5,
+        0
+       ],
+       [
+        0.5,
+        -1.5,
+        1
+       ]
+      ],
+      "layers": [
+       "Scene Collection"
+      ],
+      "materials": []
+     },
+     {
+      "name": "Chair",
+      "type": "MESH",
+      "parent": null,
+      "custom": {
+       "id": "chair-1"
+      },
+      "position": [
+       0,
+       0,
+       0.5
+      ],
+      "turn": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ],
+      "points": [
+       [
+        -0.5,
+        -0.5,
+        0
+       ],
+       [
+        -0.5,
+        -0.5,
+        1
+       ],
+       [
+        -0.5,
+        0.5,
+        0
+       ],
+       [
+        -0.5,
+        0.5,
+        1
+       ],
+       [
+        0.5,
+        -0.5,
+        0
+       ],
+       [
+        0.5,
+        -0.5,
+        1
+       ],
+       [
+        0.5,
+        0.5,
+        0
+       ],
+       [
+        0.5,
+        0.5,
+        1
+       ]
+      ],
+      "layers": [
+       "Scene Collection"
+      ],
+      "materials": []
+     },
+     {
+      "name": "Chair.001",
+      "type": "MESH",
+      "parent": null,
+      "custom": {
+       "id": "chair-2"
+      },
+      "position": [
+       3,
+       0,
+       0.5
+      ],
+      "turn": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ],
+      "points": [
+       [
+        2.5,
+        -0.5,
+        0
+       ],
+       [
+        2.5,
+        -0.5,
+        1
+       ],
+       [
+        2.5,
+        0.5,
+        0
+       ],
+       [
+        2.5,
+        0.5,
+        1
+       ],
+       [
+        3.5,
+        -0.5,
+        0
+       ],
+       [
+        3.5,
+        -0.5,
+        1
+       ],
+       [
+        3.5,
+        0.5,
+        0
+       ],
+       [
+        3.5,
+        0.5,
+        1
+       ]
+      ],
+      "layers": [
+       "Scene Collection"
+      ],
+      "materials": []
+     },
+     {
+      "name": "Deck",
+      "type": "MESH",
+      "parent": null,
+      "custom": {
+       "id": "deck"
+      },
+      "position": [
+       1,
+       2,
+       0.20000000298023224
+      ],
+      "turn": [
+       [
+        -1.3435884227419592e-7,
+        -1,
+        0
+       ],
+       [
+        1,
+        -1.3435884227419592e-7,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ],
+      "points": [
+       [
+        -3.88e-7,
+        4,
+        0
+       ],
+       [
+        -3.88e-7,
+        4,
+        0.400000006
+       ],
+       [
+        1.5e-7,
+        -3.73e-7,
+        0
+       ],
+       [
+        1.5e-7,
+        -3.73e-7,
+        0.400000006
+       ],
+       [
+        1.999999881,
+        4.000000477,
+        0
+       ],
+       [
+        1.999999881,
+        4.000000477,
+        0.400000006
+       ],
+       [
+        2.000000477,
+        -1.04e-7,
+        0
+       ],
+       [
+        2.000000477,
+        -1.04e-7,
+        0.400000006
+       ]
+      ],
+      "layers": [
+       "Scene Collection"
+      ],
+      "materials": [
+       {
+        "name": "Oak",
+        "textures": [
+         "oak.png"
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "result": {
+    "stages": {
+     "produced": "PASS",
+     "parsed": "PASS",
+     "imported": "PASS",
+     "semantics": "PASS",
+     "roundTrip": "NOT_RUN",
+     "accepted": "NOT_RUN"
+    },
+    "qualified": false,
+    "mandatory": [],
+    "other": [
+     "after import: names: chair-2: \"Chair\" arrived as \"Chair.001\""
+    ]
+   }
+  },
+  {
+   "id": "glb-blender-4-no-texture",
+   "app": "blender-4.0.2",
+   "format": "glb",
+   "use": "engine-scene",
+   "input": {
+    "file": "bad/scene.glb",
+    "sha256": "0d6ff52eee43fe8905dc71f12fbe8b84132de90ff39f0ff9bbdae083721f75dc"
+   },
+   "account": {
+    "tool": "Blender",
+    "version": "4.0.2",
+    "build": "Unknown",
+    "options": "importer defaults",
+    "plugins": {},
+    "unitScale": 1,
+    "fps": 24,
+    "frames": [
+     1,
+     250
+    ],
+    "images": [],
+    "missingImages": [],
+    "objects": [
+     {
+      "name": "Camera A",
+      "type": "CAMERA",
+      "parent": null,
+      "custom": {
+       "id": "cam"
+      },
+      "position": [
+       0,
+       -5,
+       1.600000023841858
+      ],
+      "turn": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        -1.3435884227419592e-7,
+        -1
+       ],
+       [
+        0,
+        1,
+        -1.3435884227419592e-7
+       ]
+      ],
+      "camera": {
+       "focalMm": 59.25925827026367,
+       "gateWidthMm": 36,
+       "gateHeightMm": 24,
+       "fit": "VERTICAL"
+      }
+     },
+     {
+      "name": "Cart",
+      "type": "MESH",
+      "parent": null,
+      "custom": {
+       "id": "cart"
+      },
+      "position": [
+       0,
+       -2,
+       0.5
+      ],
+      "turn": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ],
+      "motion": {
+       "frames": [
+        0,
+        24
+       ],
+       "seconds": [
+        0,
+        1
+       ],
+       "positions": [
+        [
+         0,
+         -2,
+         0.5
+        ],
+        [
+         2,
+         -2,
+         0.5
+        ]
+       ]
+      },
+      "points": [
+       [
+        -0.5,
+        -2.5,
+        0
+       ],
+       [
+        -0.5,
+        -2.5,
+        1
+       ],
+       [
+        -0.5,
+        -1.5,
+        0
+       ],
+       [
+        -0.5,
+        -1.5,
+        1
+       ],
+       [
+        0.5,
+        -2.5,
+        0
+       ],
+       [
+        0.5,
+        -2.5,
+        1
+       ],
+       [
+        0.5,
+        -1.5,
+        0
+       ],
+       [
+        0.5,
+        -1.5,
+        1
+       ]
+      ],
+      "layers": [
+       "Scene Collection"
+      ],
+      "materials": []
+     },
+     {
+      "name": "Chair",
+      "type": "MESH",
+      "parent": null,
+      "custom": {
+       "id": "chair-1"
+      },
+      "position": [
+       0,
+       0,
+       0.5
+      ],
+      "turn": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ],
+      "points": [
+       [
+        -0.5,
+        -0.5,
+        0
+       ],
+       [
+        -0.5,
+        -0.5,
+        1
+       ],
+       [
+        -0.5,
+        0.5,
+        0
+       ],
+       [
+        -0.5,
+        0.5,
+        1
+       ],
+       [
+        0.5,
+        -0.5,
+        0
+       ],
+       [
+        0.5,
+        -0.5,
+        1
+       ],
+       [
+        0.5,
+        0.5,
+        0
+       ],
+       [
+        0.5,
+        0.5,
+        1
+       ]
+      ],
+      "layers": [
+       "Scene Collection"
+      ],
+      "materials": []
+     },
+     {
+      "name": "Chair.001",
+      "type": "MESH",
+      "parent": null,
+      "custom": {
+       "id": "chair-2"
+      },
+      "position": [
+       3,
+       0,
+       0.5
+      ],
+      "turn": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ],
+      "points": [
+       [
+        2.5,
+        -0.5,
+        0
+       ],
+       [
+        2.5,
+        -0.5,
+        1
+       ],
+       [
+        2.5,
+        0.5,
+        0
+       ],
+       [
+        2.5,
+        0.5,
+        1
+       ],
+       [
+        3.5,
+        -0.5,
+        0
+       ],
+       [
+        3.5,
+        -0.5,
+        1
+       ],
+       [
+        3.5,
+        0.5,
+        0
+       ],
+       [
+        3.5,
+        0.5,
+        1
+       ]
+      ],
+      "layers": [
+       "Scene Collection"
+      ],
+      "materials": []
+     },
+     {
+      "name": "Deck",
+      "type": "MESH",
+      "parent": null,
+      "custom": {
+       "id": "deck"
+      },
+      "position": [
+       1,
+       2,
+       0.20000000298023224
+      ],
+      "turn": [
+       [
+        -1.3435884227419592e-7,
+        -1,
+        0
+       ],
+       [
+        1,
+        -1.3435884227419592e-7,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ],
+      "points": [
+       [
+        -3.88e-7,
+        4,
+        0
+       ],
+       [
+        -3.88e-7,
+        4,
+        0.400000006
+       ],
+       [
+        1.5e-7,
+        -3.73e-7,
+        0
+       ],
+       [
+        1.5e-7,
+        -3.73e-7,
+        0.400000006
+       ],
+       [
+        1.999999881,
+        4.000000477,
+        0
+       ],
+       [
+        1.999999881,
+        4.000000477,
+        0.400000006
+       ],
+       [
+        2.000000477,
+        -1.04e-7,
+        0
+       ],
+       [
+        2.000000477,
+        -1.04e-7,
+        0.400000006
+       ]
+      ],
+      "layers": [
+       "Scene Collection"
+      ],
+      "materials": [
+       {
+        "name": "Oak",
+        "textures": []
+       }
+      ]
+     }
+    ]
+   },
+   "result": {
+    "stages": {
+     "produced": "PASS",
+     "parsed": "PASS",
+     "imported": "PASS",
+     "semantics": "FAIL",
+     "roundTrip": "NOT_RUN",
+     "accepted": "NOT_RUN"
+    },
+    "qualified": false,
+    "mandatory": [
+     "in the file: textures: deck: texture oak.png is missing",
+     "in the file: files: oak.png did not travel with the file",
+     "after import: textures: deck: texture oak.png is missing",
+     "after import: files: oak.png did not travel with the file"
+    ],
+    "other": [
+     "after import: names: chair-2: \"Chair\" arrived as \"Chair.001\""
+    ]
+   }
+  },
+  {
+   "id": "glb-godot",
+   "app": "godot",
+   "format": "glb",
+   "use": "engine-scene",
+   "input": {
+    "file": "good/scene.glb",
+    "sha256": "6704cf6c82a780b4125043df4c4eba1e8ddbc13889350e0b3e66a18dd27b430d"
+   },
+   "account": {
+    "build": "ed1daf0bf001b61586d9930840f2f1394092c079",
+    "loaded": true,
+    "objects": [
+     {
+      "custom": {
+       "id": "deck"
+      },
+      "materials": [
+       {
+        "name": "Oak",
+        "textures": [
+         "oak.png"
+        ]
+       }
+      ],
+      "name": "Deck",
+      "parent": "scene",
+      "points": [
+       [
+        0,
+        0,
+        0
+       ],
+       [
+        2,
+        0.4000000059604645,
+        0
+       ],
+       [
+        2,
+        0,
+        0
+       ],
+       [
+        0,
+        0,
+        -4
+       ],
+       [
+        0,
+        0.4000000059604645,
+        0
+       ],
+       [
+        2,
+        0.4000000059604645,
+        -4
+       ],
+       [
+        2,
+        0,
+        -4
+       ],
+       [
+        0,
+        0.4000000059604645,
+        -4
+       ]
+      ],
+      "position": [
+       1,
+       0.20000000298023224,
+       -2
+      ],
+      "turn": [
+       [
+        0,
+        0,
+        1
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        -1,
+        0,
+        0
+       ]
+      ],
+      "type": "MeshInstance3D"
+     },
+     {
+      "custom": {
+       "id": "chair-1"
+      },
+      "materials": [
+       {
+        "name": "",
+        "textures": []
+       }
+      ],
+      "name": "Chair",
+      "parent": "scene",
+      "points": [
+       [
+        -0.5,
+        0,
+        -0.5
+       ],
+       [
+        -0.5,
+        1,
+        0.5
+       ],
+       [
+        -0.5,
+        0,
+        0.5
+       ],
+       [
+        0.5,
+        0,
+        -0.5
+       ],
+       [
+        -0.5,
+        1,
+        -0.5
+       ],
+       [
+        0.5,
+        1,
+        0.5
+       ],
+       [
+        0.5,
+        0,
+        0.5
+       ],
+       [
+        0.5,
+        1,
+        -0.5
+       ]
+      ],
+      "position": [
+       0,
+       0.5,
+       0
+      ],
+      "turn": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ],
+      "type": "MeshInstance3D"
+     },
+     {
+      "custom": {
+       "id": "chair-2"
+      },
+      "materials": [
+       {
+        "name": "",
+        "textures": []
+       }
+      ],
+      "name": "Chair2",
+      "parent": "scene",
+      "points": [
+       [
+        2.5,
+        0,
+        -0.5
+       ],
+       [
+        2.5,
+        1,
+        0.5
+       ],
+       [
+        2.5,
+        0,
+        0.5
+       ],
+       [
+        3.5,
+        0,
+        -0.5
+       ],
+       [
+        2.5,
+        1,
+        -0.5
+       ],
+       [
+        3.5,
+        1,
+        0.5
+       ],
+       [
+        3.5,
+        0,
+        0.5
+       ],
+       [
+        3.5,
+        1,
+        -0.5
+       ]
+      ],
+      "position": [
+       3,
+       0.5,
+       0
+      ],
+      "turn": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ],
+      "type": "MeshInstance3D"
+     },
+     {
+      "camera": {
+       "fovDeg": 22.895191192626953,
+       "keep": 1
+      },
+      "custom": {
+       "id": "cam"
+      },
+      "name": "Camera A",
+      "parent": "scene",
+      "position": [
+       0,
+       1.600000023841858,
+       5
+      ],
+      "turn": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ],
+      "type": "Camera3D"
+     },
+     {
+      "custom": {
+       "id": "cart"
+      },
+      "materials": [
+       {
+        "name": "",
+        "textures": []
+       }
+      ],
+      "name": "Cart",
+      "parent": "scene",
+      "points": [
+       [
+        -0.5,
+        0,
+        1.5
+       ],
+       [
+        -0.5,
+        1,
+        2.5
+       ],
+       [
+        -0.5,
+        0,
+        2.5
+       ],
+       [
+        0.5,
+        0,
+        1.5
+       ],
+       [
+        -0.5,
+        1,
+        1.5
+       ],
+       [
+        0.5,
+        1,
+        2.5
+       ],
+       [
+        0.5,
+        0,
+        2.5
+       ],
+       [
+        0.5,
+        1,
+        1.5
+       ]
+      ],
+      "position": [
+       0,
+       0.5,
+       2
+      ],
+      "turn": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ],
+      "type": "MeshInstance3D"
+     },
+     {
+      "custom": {},
+      "name": "AnimationPlayer",
+      "parent": "scene",
+      "tracks": [
+       {
+        "keys": [
+         {
+          "position": [
+           0,
+           0.5,
+           2
+          ],
+          "seconds": 0
+         },
+         {
+          "position": [
+           2,
+           0.5,
+           2
+          ],
+          "seconds": 1
+         }
+        ],
+        "node": "Cart"
+       }
+      ],
+      "type": "AnimationPlayer"
+     }
+    ],
+    "options": "importer defaults",
+    "plugins": {},
+    "tool": "Godot",
+    "version": "4.7.2"
+   },
+   "result": {
+    "stages": {
+     "produced": "PASS",
+     "parsed": "PASS",
+     "imported": "PASS",
+     "semantics": "PASS",
+     "roundTrip": "NOT_RUN",
+     "accepted": "NOT_RUN"
+    },
+    "qualified": false,
+    "mandatory": [],
+    "other": [
+     "after import: names: chair-2: \"Chair\" arrived as \"Chair2\""
+    ]
+   }
+  },
+  {
+   "id": "glb-godot-no-texture",
+   "app": "godot",
+   "format": "glb",
+   "use": "engine-scene",
+   "input": {
+    "file": "bad/scene.glb",
+    "sha256": "0d6ff52eee43fe8905dc71f12fbe8b84132de90ff39f0ff9bbdae083721f75dc"
+   },
+   "account": {
+    "build": "ed1daf0bf001b61586d9930840f2f1394092c079",
+    "loaded": true,
+    "objects": [
+     {
+      "custom": {
+       "id": "deck"
+      },
+      "materials": [
+       {
+        "name": "Oak",
+        "textures": []
+       }
+      ],
+      "name": "Deck",
+      "parent": "scene",
+      "points": [
+       [
+        0,
+        0,
+        0
+       ],
+       [
+        2,
+        0.4000000059604645,
+        0
+       ],
+       [
+        2,
+        0,
+        0
+       ],
+       [
+        0,
+        0,
+        -4
+       ],
+       [
+        0,
+        0.4000000059604645,
+        0
+       ],
+       [
+        2,
+        0.4000000059604645,
+        -4
+       ],
+       [
+        2,
+        0,
+        -4
+       ],
+       [
+        0,
+        0.4000000059604645,
+        -4
+       ]
+      ],
+      "position": [
+       1,
+       0.20000000298023224,
+       -2
+      ],
+      "turn": [
+       [
+        0,
+        0,
+        1
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        -1,
+        0,
+        0
+       ]
+      ],
+      "type": "MeshInstance3D"
+     },
+     {
+      "custom": {
+       "id": "chair-1"
+      },
+      "materials": [
+       {
+        "name": "",
+        "textures": []
+       }
+      ],
+      "name": "Chair",
+      "parent": "scene",
+      "points": [
+       [
+        -0.5,
+        0,
+        -0.5
+       ],
+       [
+        -0.5,
+        1,
+        0.5
+       ],
+       [
+        -0.5,
+        0,
+        0.5
+       ],
+       [
+        0.5,
+        0,
+        -0.5
+       ],
+       [
+        -0.5,
+        1,
+        -0.5
+       ],
+       [
+        0.5,
+        1,
+        0.5
+       ],
+       [
+        0.5,
+        0,
+        0.5
+       ],
+       [
+        0.5,
+        1,
+        -0.5
+       ]
+      ],
+      "position": [
+       0,
+       0.5,
+       0
+      ],
+      "turn": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ],
+      "type": "MeshInstance3D"
+     },
+     {
+      "custom": {
+       "id": "chair-2"
+      },
+      "materials": [
+       {
+        "name": "",
+        "textures": []
+       }
+      ],
+      "name": "Chair2",
+      "parent": "scene",
+      "points": [
+       [
+        2.5,
+        0,
+        -0.5
+       ],
+       [
+        2.5,
+        1,
+        0.5
+       ],
+       [
+        2.5,
+        0,
+        0.5
+       ],
+       [
+        3.5,
+        0,
+        -0.5
+       ],
+       [
+        2.5,
+        1,
+        -0.5
+       ],
+       [
+        3.5,
+        1,
+        0.5
+       ],
+       [
+        3.5,
+        0,
+        0.5
+       ],
+       [
+        3.5,
+        1,
+        -0.5
+       ]
+      ],
+      "position": [
+       3,
+       0.5,
+       0
+      ],
+      "turn": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ],
+      "type": "MeshInstance3D"
+     },
+     {
+      "camera": {
+       "fovDeg": 22.895191192626953,
+       "keep": 1
+      },
+      "custom": {
+       "id": "cam"
+      },
+      "name": "Camera A",
+      "parent": "scene",
+      "position": [
+       0,
+       1.600000023841858,
+       5
+      ],
+      "turn": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ],
+      "type": "Camera3D"
+     },
+     {
+      "custom": {
+       "id": "cart"
+      },
+      "materials": [
+       {
+        "name": "",
+        "textures": []
+       }
+      ],
+      "name": "Cart",
+      "parent": "scene",
+      "points": [
+       [
+        -0.5,
+        0,
+        1.5
+       ],
+       [
+        -0.5,
+        1,
+        2.5
+       ],
+       [
+        -0.5,
+        0,
+        2.5
+       ],
+       [
+        0.5,
+        0,
+        1.5
+       ],
+       [
+        -0.5,
+        1,
+        1.5
+       ],
+       [
+        0.5,
+        1,
+        2.5
+       ],
+       [
+        0.5,
+        0,
+        2.5
+       ],
+       [
+        0.5,
+        1,
+        1.5
+       ]
+      ],
+      "position": [
+       0,
+       0.5,
+       2
+      ],
+      "turn": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ],
+      "type": "MeshInstance3D"
+     },
+     {
+      "custom": {},
+      "name": "AnimationPlayer",
+      "parent": "scene",
+      "tracks": [
+       {
+        "keys": [
+         {
+          "position": [
+           0,
+           0.5,
+           2
+          ],
+          "seconds": 0
+         },
+         {
+          "position": [
+           2,
+           0.5,
+           2
+          ],
+          "seconds": 1
+         }
+        ],
+        "node": "Cart"
+       }
+      ],
+      "type": "AnimationPlayer"
+     }
+    ],
+    "options": "importer defaults",
+    "plugins": {},
+    "tool": "Godot",
+    "version": "4.7.2"
+   },
+   "result": {
+    "stages": {
+     "produced": "PASS",
+     "parsed": "PASS",
+     "imported": "PASS",
+     "semantics": "FAIL",
+     "roundTrip": "NOT_RUN",
+     "accepted": "NOT_RUN"
+    },
+    "qualified": false,
+    "mandatory": [
+     "in the file: textures: deck: texture oak.png is missing",
+     "in the file: files: oak.png did not travel with the file",
+     "after import: textures: deck: texture oak.png is missing",
+     "after import: files: oak.png did not travel with the file"
+    ],
+    "other": [
+     "after import: names: chair-2: \"Chair\" arrived as \"Chair2\""
+    ]
+   }
+  },
+  {
+   "id": "usd-blender",
+   "app": "blender-5.3.1",
+   "format": "usd",
+   "use": "timed-previs",
+   "input": {
+    "file": "good/root.usda",
+    "sha256": "d5a684df5033e080c8df4578d7c1f805cca3e0b96730d310b60116edfc202ef6"
+   },
+   "account": {
+    "tool": "Blender",
+    "version": "5.3.1",
+    "build": "6dba84d904e6",
+    "options": "importer defaults",
+    "plugins": {},
+    "unitScale": 1,
+    "fps": 24,
+    "frames": [
+     0,
+     24
+    ],
+    "images": [
+     "paint.png"
+    ],
+    "missingImages": [],
+    "objects": [
+     {
+      "name": "Group",
+      "type": "EMPTY",
+      "parent": "Scene",
+      "custom": {},
+      "position": [
+       2,
+       1,
+       -7.549789415861596e-8
+      ],
+      "turn": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        7.549789415861596e-8,
+        -1
+       ],
+       [
+        0,
+        1,
+        7.549789415861596e-8
+       ]
+      ]
+     },
+     {
+      "name": "Scene",
+      "type": "EMPTY",
+      "parent": null,
+      "custom": {},
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "turn": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        7.549789415861596e-8,
+        -1
+       ],
+       [
+        0,
+        1,
+        7.549789415861596e-8
+       ]
+      ]
+     },
+     {
+      "name": "cam",
+      "type": "CAMERA",
+      "parent": "Scene",
+      "custom": {},
+      "position": [
+       0,
+       -5,
+       1.600000262260437
+      ],
+      "turn": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        7.549789415861596e-8,
+        -1
+       ],
+       [
+        0,
+        1,
+        7.549789415861596e-8
+       ]
+      ],
+      "motion": {
+       "frames": [
+        0,
+        24
+       ],
+       "seconds": [
+        0,
+        1
+       ],
+       "positions": [
+        [
+         0,
+         -5,
+         1.600000262260437
+        ],
+        [
+         3,
+         -5,
+         1.600000262260437
+        ]
+       ]
+      },
+      "camera": {
+       "focalMm": 35,
+       "gateWidthMm": 36,
+       "gateHeightMm": 15.290800094604492,
+       "fit": "HORIZONTAL"
+      }
+     },
+     {
+      "name": "key",
+      "type": "LIGHT",
+      "parent": "Scene",
+      "custom": {},
+      "position": [
+       0,
+       3.0199157663446385e-7,
+       4
+      ],
+      "turn": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        7.549789415861596e-8,
+        -1
+       ],
+       [
+        0,
+        1,
+        7.549789415861596e-8
+       ]
+      ],
+      "light": {
+       "type": "spot",
+       "coneDeg": 36.00000100179127
+      }
+     },
+     {
+      "name": "wall",
+      "type": "MESH",
+      "parent": "Group",
+      "custom": {},
+      "position": [
+       2,
+       1.0000001192092896,
+       1.4999998807907104
+      ],
+      "turn": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        7.549790126404332e-8,
+        -1
+       ],
+       [
+        0,
+        1,
+        7.549790836947068e-8
+       ]
+      ],
+      "points": [
+       [
+        0,
+        0.900000036,
+        -1.12e-7
+       ],
+       [
+        0,
+        0.900000215,
+        3
+       ],
+       [
+        0,
+        1.100000024,
+        -1.27e-7
+       ],
+       [
+        0,
+        1.100000262,
+        2.999999762
+       ],
+       [
+        4,
+        0.900000036,
+        -1.12e-7
+       ],
+       [
+        4,
+        0.900000215,
+        3
+       ],
+       [
+        4,
+        1.100000024,
+        -1.27e-7
+       ],
+       [
+        4,
+        1.100000262,
+        2.999999762
+       ]
+      ],
+      "layers": [
+       "Scene Collection"
+      ],
+      "materials": [
+       {
+        "name": "Paint",
+        "textures": [
+         "paint.png"
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "returned": {
+    "file": "scene.usda",
+    "sha256": "5ea8318086d097ef945db1c59478e64cba6b031bdcbe2d6846bd99eb814c1cb6",
+    "base64": "I3VzZGEgMS4wCigKICAgIGRlZmF1bHRQcmltID0gInJvb3QiCiAgICBkb2MgPSAiQmxlbmRlciB2NS4zLjEiCiAgICBlbmRUaW1lQ29kZSA9IDI0CiAgICBmcmFtZXNQZXJTZWNvbmQgPSAyNAogICAgbWV0ZXJzUGVyVW5pdCA9IDEKICAgIHN0YXJ0VGltZUNvZGUgPSAwCiAgICB0aW1lQ29kZXNQZXJTZWNvbmQgPSAyNAogICAgdXBBeGlzID0gIloiCikKCmRlZiBYZm9ybSAicm9vdCIgKAogICAgcHJlcGVuZCBhcGlTY2hlbWFzID0gWyJDb2xvclNwYWNlQVBJIl0KICAgIGN1c3RvbURhdGEgPSB7CiAgICAgICAgZGljdGlvbmFyeSBCbGVuZGVyID0gewogICAgICAgICAgICBib29sIGdlbmVyYXRlZCA9IDEKICAgICAgICB9CiAgICB9CikKewogICAgdW5pZm9ybSB0b2tlbiBjb2xvclNwYWNlOm5hbWUgPSAibGluX3JlYzcwOV9zY2VuZSIKCiAgICBkZWYgWGZvcm0gIlNjZW5lIgogICAgewogICAgICAgIGN1c3RvbSBzdHJpbmcgdXNlclByb3BlcnRpZXM6YmxlbmRlcjpvYmplY3RfbmFtZSA9ICJTY2VuZSIKICAgICAgICBmbG9hdDMgeGZvcm1PcDpyb3RhdGVYWVogPSAoOTAsIC0wLCAwKQogICAgICAgIGZsb2F0MyB4Zm9ybU9wOnNjYWxlID0gKDAuMDEsIDAuMDEsIDAuMDEpCiAgICAgICAgZG91YmxlMyB4Zm9ybU9wOnRyYW5zbGF0ZSA9ICgwLCAwLCAwKQogICAgICAgIHVuaWZvcm0gdG9rZW5bXSB4Zm9ybU9wT3JkZXIgPSBbInhmb3JtT3A6dHJhbnNsYXRlIiwgInhmb3JtT3A6cm90YXRlWFlaIiwgInhmb3JtT3A6c2NhbGUiXQoKICAgICAgICBkZWYgWGZvcm0gImNhbSIKICAgICAgICB7CiAgICAgICAgICAgIGN1c3RvbSBzdHJpbmcgdXNlclByb3BlcnRpZXM6YmxlbmRlcjpvYmplY3RfbmFtZSA9ICJjYW0iCiAgICAgICAgICAgIGZsb2F0MyB4Zm9ybU9wOnJvdGF0ZVhZWi50aW1lU2FtcGxlcyA9IHsKICAgICAgICAgICAgICAgIDA6ICgwLCAtMCwgMCksCiAgICAgICAgICAgIH0KICAgICAgICAgICAgZmxvYXQzIHhmb3JtT3A6c2NhbGUudGltZVNhbXBsZXMgPSB7CiAgICAgICAgICAgICAgICAwOiAoMSwgMSwgMSksCiAgICAgICAgICAgIH0KICAgICAgICAgICAgZG91YmxlMyB4Zm9ybU9wOnRyYW5zbGF0ZS50aW1lU2FtcGxlcyA9IHsKICAgICAgICAgICAgICAgIDA6ICgwLCAxNjAsIDUwMCksCiAgICAgICAgICAgICAgICAxOiAoMTIuNSwgMTYwLCA1MDApLAogICAgICAgICAgICAgICAgMjogKDI1LCAxNjAsIDUwMCksCiAgICAgICAgICAgICAgICAzOiAoMzcuNSwgMTYwLCA1MDApLAogICAgICAgICAgICAgICAgNDogKDUwLCAxNjAsIDUwMCksCiAgICAgICAgICAgICAgICA1OiAoNjIuNSwgMTYwLCA1MDApLAogICAgICAgICAgICAgICAgNjogKDc1LCAxNjAsIDUwMCksCiAgICAgICAgICAgICAgICA3OiAoODcuNSwgMTYwLCA1MDApLAogICAgICAgICAgICAgICAgODogKDEwMCwgMTYwLCA1MDApLAogICAgICAgICAgICAgICAgOTogKDExMi41LCAxNjAsIDUwMCksCiAgICAgICAgICAgICAgICAxMDogKDEyNSwgMTYwLCA1MDApLAogICAgICAgICAgICAgICAgMTE6ICgxMzcuNSwgMTYwLCA1MDApLAogICAgICAgICAgICAgICAgMTI6ICgxNTAsIDE2MCwgNTAwKSwKICAgICAgICAgICAgICAgIDEzOiAoMTYyLjUsIDE2MCwgNTAwKSwKICAgICAgICAgICAgICAgIDE0OiAoMTc1LCAxNjAsIDUwMCksCiAgICAgICAgICAgICAgICAxNTogKDE4Ny41LCAxNjAsIDUwMCksCiAgICAgICAgICAgICAgICAxNjogKDIwMCwgMTYwLCA1MDApLAogICAgICAgICAgICAgICAgMTc6ICgyMTIuNSwgMTYwLCA1MDApLAogICAgICAgICAgICAgICAgMTg6ICgyMjUsIDE2MCwgNTAwKSwKICAgICAgICAgICAgICAgIDE5OiAoMjM3LjUsIDE2MCwgNTAwKSwKICAgICAgICAgICAgICAgIDIwOiAoMjUwLCAxNjAsIDUwMCksCiAgICAgICAgICAgICAgICAyMTogKDI2Mi41LCAxNjAsIDUwMCksCiAgICAgICAgICAgICAgICAyMjogKDI3NSwgMTYwLCA1MDApLAogICAgICAgICAgICAgICAgMjM6ICgyODcuNSwgMTYwLCA1MDApLAogICAgICAgICAgICAgICAgMjQ6ICgzMDAsIDE2MCwgNTAwKSwKICAgICAgICAgICAgfQogICAgICAgICAgICB1bmlmb3JtIHRva2VuW10geGZvcm1PcE9yZGVyID0gWyJ4Zm9ybU9wOnRyYW5zbGF0ZSIsICJ4Zm9ybU9wOnJvdGF0ZVhZWiIsICJ4Zm9ybU9wOnNjYWxlIl0KCiAgICAgICAgICAgIGRlZiBDYW1lcmEgImNhbSIKICAgICAgICAgICAgewogICAgICAgICAgICAgICAgZmxvYXQyIGNsaXBwaW5nUmFuZ2UgPSAoMC4wMSwgMTAwMDApCiAgICAgICAgICAgICAgICBmbG9hdCBmb2NhbExlbmd0aCA9IDAuMzUKICAgICAgICAgICAgICAgIGZsb2F0IGhvcml6b250YWxBcGVydHVyZSA9IDAuMzYKICAgICAgICAgICAgICAgIHRva2VuIHByb2plY3Rpb24gPSAicGVyc3BlY3RpdmUiCiAgICAgICAgICAgICAgICBjdXN0b20gc3RyaW5nIHVzZXJQcm9wZXJ0aWVzOmJsZW5kZXI6ZGF0YV9uYW1lID0gImNhbSIKICAgICAgICAgICAgICAgIGZsb2F0IHZlcnRpY2FsQXBlcnR1cmUgPSAwLjIwMjUKICAgICAgICAgICAgfQogICAgICAgIH0KCiAgICAgICAgZGVmIFhmb3JtICJHcm91cCIKICAgICAgICB7CiAgICAgICAgICAgIGN1c3RvbSBzdHJpbmcgdXNlclByb3BlcnRpZXM6YmxlbmRlcjpvYmplY3RfbmFtZSA9ICJHcm91cCIKICAgICAgICAgICAgZmxvYXQzIHhmb3JtT3A6cm90YXRlWFlaID0gKDAsIC0wLCAwKQogICAgICAgICAgICBmbG9hdDMgeGZvcm1PcDpzY2FsZSA9ICgxLCAxLCAxKQogICAgICAgICAgICBkb3VibGUzIHhmb3JtT3A6dHJhbnNsYXRlID0gKDIwMCwgNC41NDc0NzM1MDg4NjQ2NDFlLTEzLCAtMTAwKQogICAgICAgICAgICB1bmlmb3JtIHRva2VuW10geGZvcm1PcE9yZGVyID0gWyJ4Zm9ybU9wOnRyYW5zbGF0ZSIsICJ4Zm9ybU9wOnJvdGF0ZVhZWiIsICJ4Zm9ybU9wOnNjYWxlIl0KCiAgICAgICAgICAgIGRlZiBYZm9ybSAid2FsbCIKICAgICAgICAgICAgewogICAgICAgICAgICAgICAgY3VzdG9tIHN0cmluZyB1c2VyUHJvcGVydGllczpibGVuZGVyOm9iamVjdF9uYW1lID0gIndhbGwiCiAgICAgICAgICAgICAgICBmbG9hdDMgeGZvcm1PcDpyb3RhdGVYWVogPSAoLTMuMzY1NDUxZS0xMywgMCwgMCkKICAgICAgICAgICAgICAgIGZsb2F0MyB4Zm9ybU9wOnNjYWxlID0gKDQwMCwgMzAwLCAxOS45OTk5OTgpCiAgICAgICAgICAgICAgICBkb3VibGUzIHhmb3JtT3A6dHJhbnNsYXRlID0gKDAsIDE0OS45OTk5ODQ3NDEyMTA5NCwgLTAuMDAwMDA3NjI5Mzk0NTMxMjUpCiAgICAgICAgICAgICAgICB1bmlmb3JtIHRva2VuW10geGZvcm1PcE9yZGVyID0gWyJ4Zm9ybU9wOnRyYW5zbGF0ZSIsICJ4Zm9ybU9wOnJvdGF0ZVhZWiIsICJ4Zm9ybU9wOnNjYWxlIl0KCiAgICAgICAgICAgICAgICBkZWYgTWVzaCAid2FsbCIgKAogICAgICAgICAgICAgICAgICAgIGFjdGl2ZSA9IHRydWUKICAgICAgICAgICAgICAgICAgICBwcmVwZW5kIGFwaVNjaGVtYXMgPSBbIk1hdGVyaWFsQmluZGluZ0FQSSJdCiAgICAgICAgICAgICAgICApCiAgICAgICAgICAgICAgICB7CiAgICAgICAgICAgICAgICAgICAgdW5pZm9ybSBib29sIGRvdWJsZVNpZGVkID0gMQogICAgICAgICAgICAgICAgICAgIGZsb2F0M1tdIGV4dGVudCA9IFsoLTAuNSwgLTAuNSwgLTAuNSksICgwLjUsIDAuNSwgMC41KV0KICAgICAgICAgICAgICAgICAgICBpbnRbXSBmYWNlVmVydGV4Q291bnRzID0gWzQsIDQsIDQsIDQsIDQsIDRdCiAgICAgICAgICAgICAgICAgICAgaW50W10gZmFjZVZlcnRleEluZGljZXMgPSBbMCwgMywgMiwgMSwgNCwgNSwgNiwgNywgMCwgMSwgNSwgNCwgMiwgMywgNywgNiwgMSwgMiwgNiwgNSwgMCwgNCwgNywgM10KICAgICAgICAgICAgICAgICAgICByZWwgbWF0ZXJpYWw6YmluZGluZyA9IDwvcm9vdC9fbWF0ZXJpYWxzL1BhaW50PgogICAgICAgICAgICAgICAgICAgIG5vcm1hbDNmW10gbm9ybWFscyA9IFsoLTAuNTc3MzUwMjYsIC0wLjU3NzM1MDI2LCAtMC41NzczNTAyNiksICgwLjU3NzM1MDI2LCAtMC41NzczNTAyNiwgLTAuNTc3MzUwMjYpLCAoMC41NzczNTAyNiwgMC41NzczNTAyNiwgLTAuNTc3MzUwMjYpLCAoLTAuNTc3MzUwMjYsIDAuNTc3MzUwMjYsIC0wLjU3NzM1MDI2KSwgKC0wLjU3NzM1MDI2LCAtMC41NzczNTAyNiwgMC41NzczNTAyNiksICgwLjU3NzM1MDI2LCAtMC41NzczNTAyNiwgMC41NzczNTAyNiksICgwLjU3NzM1MDI2LCAwLjU3NzM1MDI2LCAwLjU3NzM1MDI2KSwgKC0wLjU3NzM1MDI2LCAwLjU3NzM1MDI2LCAwLjU3NzM1MDI2KV0gKAogICAgICAgICAgICAgICAgICAgICAgICBpbnRlcnBvbGF0aW9uID0gInZlcnRleCIKICAgICAgICAgICAgICAgICAgICApCiAgICAgICAgICAgICAgICAgICAgcG9pbnQzZltdIHBvaW50cyA9IFsoLTAuNSwgLTAuNSwgLTAuNSksICgwLjUsIC0wLjUsIC0wLjUpLCAoMC41LCAwLjUsIC0wLjUpLCAoLTAuNSwgMC41LCAtMC41KSwgKC0wLjUsIC0wLjUsIDAuNSksICgwLjUsIC0wLjUsIDAuNSksICgwLjUsIDAuNSwgMC41KSwgKC0wLjUsIDAuNSwgMC41KV0KICAgICAgICAgICAgICAgICAgICB1bmlmb3JtIHRva2VuIHN1YmRpdmlzaW9uU2NoZW1lID0gIm5vbmUiCiAgICAgICAgICAgICAgICAgICAgY3VzdG9tIHN0cmluZyB1c2VyUHJvcGVydGllczpibGVuZGVyOmRhdGFfbmFtZSA9ICJ3YWxsIgogICAgICAgICAgICAgICAgfQogICAgICAgICAgICB9CiAgICAgICAgfQoKICAgICAgICBkZWYgWGZvcm0gImtleSIKICAgICAgICB7CiAgICAgICAgICAgIGN1c3RvbSBzdHJpbmcgdXNlclByb3BlcnRpZXM6YmxlbmRlcjpvYmplY3RfbmFtZSA9ICJrZXkiCiAgICAgICAgICAgIGZsb2F0MyB4Zm9ybU9wOnJvdGF0ZVhZWiA9ICgwLCAtMCwgMCkKICAgICAgICAgICAgZmxvYXQzIHhmb3JtT3A6c2NhbGUgPSAoMSwgMSwgMSkKICAgICAgICAgICAgZG91YmxlMyB4Zm9ybU9wOnRyYW5zbGF0ZSA9ICgwLCA0MDAsIDEuODE4OTg5NDAzNTQ1ODU2NWUtMTIpCiAgICAgICAgICAgIHVuaWZvcm0gdG9rZW5bXSB4Zm9ybU9wT3JkZXIgPSBbInhmb3JtT3A6dHJhbnNsYXRlIiwgInhmb3JtT3A6cm90YXRlWFlaIiwgInhmb3JtT3A6c2NhbGUiXQoKICAgICAgICAgICAgZGVmIFNwaGVyZUxpZ2h0ICJrZXkiICgKICAgICAgICAgICAgICAgIHByZXBlbmQgYXBpU2NoZW1hcyA9IFsiU2hhcGluZ0FQSSIsICJDb2xvclNwYWNlQVBJIl0KICAgICAgICAgICAgKQogICAgICAgICAgICB7CiAgICAgICAgICAgICAgICB1bmlmb3JtIHRva2VuIGNvbG9yU3BhY2U6bmFtZSA9ICJsaW5fcmVjNzA5X3NjZW5lIgogICAgICAgICAgICAgICAgZmxvYXQzW10gZXh0ZW50ID0gWygtMC41LCAtMC41LCAtMC41KSwgKDAuNSwgMC41LCAwLjUpXQogICAgICAgICAgICAgICAgZmxvYXQgaW5wdXRzOnNoYXBpbmc6Y29uZTphbmdsZSA9IDE4CiAgICAgICAgICAgICAgICBjdXN0b20gc3RyaW5nIHVzZXJQcm9wZXJ0aWVzOmJsZW5kZXI6ZGF0YV9uYW1lID0gImtleSIKICAgICAgICAgICAgfQogICAgICAgIH0KICAgIH0KCiAgICBkZWYgU2NvcGUgIl9tYXRlcmlhbHMiCiAgICB7CiAgICAgICAgZGVmIE1hdGVyaWFsICJQYWludCIgKAogICAgICAgICAgICBwcmVwZW5kIGFwaVNjaGVtYXMgPSBbIkNvbG9yU3BhY2VBUEkiXQogICAgICAgICkKICAgICAgICB7CiAgICAgICAgICAgIHVuaWZvcm0gdG9rZW4gY29sb3JTcGFjZTpuYW1lID0gImxpbl9yZWM3MDlfc2NlbmUiCiAgICAgICAgICAgIHRva2VuIG91dHB1dHM6c3VyZmFjZS5jb25uZWN0ID0gPC9yb290L19tYXRlcmlhbHMvUGFpbnQvUHJpbmNpcGxlZF9CU0RGLm91dHB1dHM6c3VyZmFjZT4KICAgICAgICAgICAgY3VzdG9tIHN0cmluZyB1c2VyUHJvcGVydGllczpibGVuZGVyOmRhdGFfbmFtZSA9ICJQYWludCIKCiAgICAgICAgICAgIGRlZiBTaGFkZXIgIlByaW5jaXBsZWRfQlNERiIKICAgICAgICAgICAgewogICAgICAgICAgICAgICAgdW5pZm9ybSB0b2tlbiBpbmZvOmlkID0gIlVzZFByZXZpZXdTdXJmYWNlIgogICAgICAgICAgICAgICAgZmxvYXQgaW5wdXRzOmNsZWFyY29hdCA9IDAKICAgICAgICAgICAgICAgIGZsb2F0IGlucHV0czpjbGVhcmNvYXRSb3VnaG5lc3MgPSAwLjAzCiAgICAgICAgICAgICAgICBjb2xvcjNmIGlucHV0czpkaWZmdXNlQ29sb3IuY29ubmVjdCA9IDwvcm9vdC9fbWF0ZXJpYWxzL1BhaW50L0ltYWdlX1RleHR1cmUub3V0cHV0czpyZ2I+CiAgICAgICAgICAgICAgICBmbG9hdCBpbnB1dHM6aW9yID0gMS41CiAgICAgICAgICAgICAgICBmbG9hdCBpbnB1dHM6bWV0YWxsaWMgPSAwCiAgICAgICAgICAgICAgICBmbG9hdCBpbnB1dHM6b3BhY2l0eSA9IDEKICAgICAgICAgICAgICAgIGZsb2F0IGlucHV0czpyb3VnaG5lc3MgPSAwLjUKICAgICAgICAgICAgICAgIGZsb2F0IGlucHV0czpzcGVjdWxhciA9IDAuNQogICAgICAgICAgICAgICAgdG9rZW4gb3V0cHV0czpzdXJmYWNlCiAgICAgICAgICAgIH0KCiAgICAgICAgICAgIGRlZiBTaGFkZXIgIkltYWdlX1RleHR1cmUiICgKICAgICAgICAgICAgICAgIHByZXBlbmQgYXBpU2NoZW1hcyA9IFsiQ29sb3JTcGFjZUFQSSJdCiAgICAgICAgICAgICkKICAgICAgICAgICAgewogICAgICAgICAgICAgICAgdW5pZm9ybSB0b2tlbiBjb2xvclNwYWNlOm5hbWUgPSAic3JnYl9yZWM3MDlfZGlzcGxheSIKICAgICAgICAgICAgICAgIHVuaWZvcm0gdG9rZW4gaW5mbzppZCA9ICJVc2RVVlRleHR1cmUiCiAgICAgICAgICAgICAgICBhc3NldCBpbnB1dHM6ZmlsZSA9IEAuL3RleHR1cmVzL3BhaW50LnBuZ0AKICAgICAgICAgICAgICAgIHRva2VuIGlucHV0czpzb3VyY2VDb2xvclNwYWNlID0gInNSR0IiCiAgICAgICAgICAgICAgICBmbG9hdDIgaW5wdXRzOnN0LmNvbm5lY3QgPSA8L3Jvb3QvX21hdGVyaWFscy9QYWludC91dm1hcC5vdXRwdXRzOnJlc3VsdD4KICAgICAgICAgICAgICAgIHRva2VuIGlucHV0czp3cmFwUyA9ICJyZXBlYXQiCiAgICAgICAgICAgICAgICB0b2tlbiBpbnB1dHM6d3JhcFQgPSAicmVwZWF0IgogICAgICAgICAgICAgICAgZmxvYXQzIG91dHB1dHM6cmdiCiAgICAgICAgICAgIH0KCiAgICAgICAgICAgIGRlZiBTaGFkZXIgInV2bWFwIgogICAgICAgICAgICB7CiAgICAgICAgICAgICAgICB1bmlmb3JtIHRva2VuIGluZm86aWQgPSAiVXNkUHJpbXZhclJlYWRlcl9mbG9hdDIiCiAgICAgICAgICAgICAgICBzdHJpbmcgaW5wdXRzOnZhcm5hbWUgPSAic3QiCiAgICAgICAgICAgICAgICBmbG9hdDIgb3V0cHV0czpyZXN1bHQKICAgICAgICAgICAgfQogICAgICAgIH0KICAgIH0KfQoK"
+   },
+   "result": {
+    "stages": {
+     "produced": "PASS",
+     "parsed": "PASS",
+     "imported": "PASS",
+     "semantics": "FAIL",
+     "roundTrip": "FAIL",
+     "accepted": "NOT_RUN"
+    },
+    "qualified": false,
+    "mandatory": [
+     "after import: identity: wall was found by a stated mapping, not by its id",
+     "after import: identity: key was found by a stated mapping, not by its id",
+     "after import: identity: cam was found by a stated mapping, not by its id",
+     "after return: identity: wall was found by a stated mapping, not by its id",
+     "after return: identity: key was found by a stated mapping, not by its id",
+     "after return: identity: cam was found by a stated mapping, not by its id"
+    ],
+    "other": []
+   }
+  },
+  {
+   "id": "usd-blender-no-movement",
+   "app": "blender-5.3.1",
+   "format": "usd",
+   "use": "timed-previs",
+   "input": {
+    "file": "bad/root.usda",
+    "sha256": "4fbd3f9c8cf5dc20d0050ffdc60ed21d99141c9912a735af061ff605dbe51192"
+   },
+   "account": {
+    "tool": "Blender",
+    "version": "5.3.1",
+    "build": "6dba84d904e6",
+    "options": "importer defaults",
+    "plugins": {},
+    "unitScale": 1,
+    "fps": 24,
+    "frames": [
+     0,
+     24
+    ],
+    "images": [
+     "paint.png"
+    ],
+    "missingImages": [],
+    "objects": [
+     {
+      "name": "Group",
+      "type": "EMPTY",
+      "parent": "Scene",
+      "custom": {},
+      "position": [
+       2,
+       1,
+       -7.549789415861596e-8
+      ],
+      "turn": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        7.549789415861596e-8,
+        -1
+       ],
+       [
+        0,
+        1,
+        7.549789415861596e-8
+       ]
+      ]
+     },
+     {
+      "name": "Scene",
+      "type": "EMPTY",
+      "parent": null,
+      "custom": {},
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "turn": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        7.549789415861596e-8,
+        -1
+       ],
+       [
+        0,
+        1,
+        7.549789415861596e-8
+       ]
+      ]
+     },
+     {
+      "name": "cam",
+      "type": "CAMERA",
+      "parent": "Scene",
+      "custom": {},
+      "position": [
+       0,
+       -5,
+       1.600000262260437
+      ],
+      "turn": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        7.549789415861596e-8,
+        -1
+       ],
+       [
+        0,
+        1,
+        7.549789415861596e-8
+       ]
+      ],
+      "camera": {
+       "focalMm": 35,
+       "gateWidthMm": 36,
+       "gateHeightMm": 15.290800094604492,
+       "fit": "HORIZONTAL"
+      }
+     },
+     {
+      "name": "key",
+      "type": "LIGHT",
+      "parent": "Scene",
+      "custom": {},
+      "position": [
+       0,
+       3.0199157663446385e-7,
+       4
+      ],
+      "turn": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        7.549789415861596e-8,
+        -1
+       ],
+       [
+        0,
+        1,
+        7.549789415861596e-8
+       ]
+      ],
+      "light": {
+       "type": "spot",
+       "coneDeg": 36.00000100179127
+      }
+     },
+     {
+      "name": "wall",
+      "type": "MESH",
+      "parent": "Group",
+      "custom": {},
+      "position": [
+       2,
+       1.0000001192092896,
+       1.4999998807907104
+      ],
+      "turn": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        7.549790126404332e-8,
+        -1
+       ],
+       [
+        0,
+        1,
+        7.549790836947068e-8
+       ]
+      ],
+      "points": [
+       [
+        0,
+        0.900000036,
+        -1.12e-7
+       ],
+       [
+        0,
+        0.900000215,
+        3
+       ],
+       [
+        0,
+        1.100000024,
+        -1.27e-7
+       ],
+       [
+        0,
+        1.100000262,
+        2.999999762
+       ],
+       [
+        4,
+        0.900000036,
+        -1.12e-7
+       ],
+       [
+        4,
+        0.900000215,
+        3
+       ],
+       [
+        4,
+        1.100000024,
+        -1.27e-7
+       ],
+       [
+        4,
+        1.100000262,
+        2.999999762
+       ]
+      ],
+      "layers": [
+       "Scene Collection"
+      ],
+      "materials": [
+       {
+        "name": "Paint",
+        "textures": [
+         "paint.png"
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "result": {
+    "stages": {
+     "produced": "PASS",
+     "parsed": "PASS",
+     "imported": "PASS",
+     "semantics": "FAIL",
+     "roundTrip": "NOT_RUN",
+     "accepted": "NOT_RUN"
+    },
+    "qualified": false,
+    "mandatory": [
+     "in the file: animation: cam: the movement is missing",
+     "after import: identity: wall was found by a stated mapping, not by its id",
+     "after import: identity: key was found by a stated mapping, not by its id",
+     "after import: identity: cam was found by a stated mapping, not by its id",
+     "after import: animation: cam: the movement is missing"
+    ],
+    "other": []
+   }
+  },
+  {
+   "id": "usd-blender-25-fps",
+   "app": "blender-5.3.1",
+   "format": "usd",
+   "use": "timed-previs",
+   "input": {
+    "file": "rate/root.usda",
+    "sha256": "32c621bf69cabd3f95e0eb8e06c2a94d3b9bb481a95e526d831b484d443de78b"
+   },
+   "account": {
+    "tool": "Blender",
+    "version": "5.3.1",
+    "build": "6dba84d904e6",
+    "options": "importer defaults",
+    "plugins": {},
+    "unitScale": 1,
+    "fps": 24,
+    "frames": [
+     0,
+     24
+    ],
+    "images": [
+     "paint.png"
+    ],
+    "missingImages": [],
+    "objects": [
+     {
+      "name": "Group",
+      "type": "EMPTY",
+      "parent": "Scene",
+      "custom": {},
+      "position": [
+       2,
+       1,
+       -7.549789415861596e-8
+      ],
+      "turn": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        7.549789415861596e-8,
+        -1
+       ],
+       [
+        0,
+        1,
+        7.549789415861596e-8
+       ]
+      ]
+     },
+     {
+      "name": "Scene",
+      "type": "EMPTY",
+      "parent": null,
+      "custom": {},
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "turn": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        7.549789415861596e-8,
+        -1
+       ],
+       [
+        0,
+        1,
+        7.549789415861596e-8
+       ]
+      ]
+     },
+     {
+      "name": "cam",
+      "type": "CAMERA",
+      "parent": "Scene",
+      "custom": {},
+      "position": [
+       0,
+       -5,
+       1.600000262260437
+      ],
+      "turn": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        7.549789415861596e-8,
+        -1
+       ],
+       [
+        0,
+        1,
+        7.549789415861596e-8
+       ]
+      ],
+      "motion": {
+       "frames": [
+        0,
+        24
+       ],
+       "seconds": [
+        0,
+        1
+       ],
+       "positions": [
+        [
+         0,
+         -5,
+         1.600000262260437
+        ],
+        [
+         3,
+         -5,
+         1.600000262260437
+        ]
+       ]
+      },
+      "camera": {
+       "focalMm": 35,
+       "gateWidthMm": 36,
+       "gateHeightMm": 15.290800094604492,
+       "fit": "HORIZONTAL"
+      }
+     },
+     {
+      "name": "key",
+      "type": "LIGHT",
+      "parent": "Scene",
+      "custom": {},
+      "position": [
+       0,
+       3.0199157663446385e-7,
+       4
+      ],
+      "turn": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        7.549789415861596e-8,
+        -1
+       ],
+       [
+        0,
+        1,
+        7.549789415861596e-8
+       ]
+      ],
+      "light": {
+       "type": "spot",
+       "coneDeg": 36.00000100179127
+      }
+     },
+     {
+      "name": "wall",
+      "type": "MESH",
+      "parent": "Group",
+      "custom": {},
+      "position": [
+       2,
+       1.0000001192092896,
+       1.4999998807907104
+      ],
+      "turn": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        7.549790126404332e-8,
+        -1
+       ],
+       [
+        0,
+        1,
+        7.549790836947068e-8
+       ]
+      ],
+      "points": [
+       [
+        0,
+        0.900000036,
+        -1.12e-7
+       ],
+       [
+        0,
+        0.900000215,
+        3
+       ],
+       [
+        0,
+        1.100000024,
+        -1.27e-7
+       ],
+       [
+        0,
+        1.100000262,
+        2.999999762
+       ],
+       [
+        4,
+        0.900000036,
+        -1.12e-7
+       ],
+       [
+        4,
+        0.900000215,
+        3
+       ],
+       [
+        4,
+        1.100000024,
+        -1.27e-7
+       ],
+       [
+        4,
+        1.100000262,
+        2.999999762
+       ]
+      ],
+      "layers": [
+       "Scene Collection"
+      ],
+      "materials": [
+       {
+        "name": "Paint",
+        "textures": [
+         "paint.png"
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "result": {
+    "stages": {
+     "produced": "PASS",
+     "parsed": "PASS",
+     "imported": "PASS",
+     "semantics": "FAIL",
+     "roundTrip": "NOT_RUN",
+     "accepted": "NOT_RUN"
+    },
+    "qualified": false,
+    "mandatory": [
+     "after import: identity: wall was found by a stated mapping, not by its id",
+     "after import: identity: key was found by a stated mapping, not by its id",
+     "after import: identity: cam was found by a stated mapping, not by its id",
+     "after import: timing: cam: keys at 0, 1 s, 0, 0.96 s in the source",
+     "after import: timing: 24 frames a second, 25 in the source"
+    ],
+    "other": []
+   }
+  },
+  {
+   "id": "step-freecad",
+   "app": "freecad",
+   "format": "step",
+   "use": "build-sheet",
+   "input": {
+    "file": "good/deck.step",
+    "sha256": "4985bce2ebff18ce00314db191d2f59f6629464f200dc55d5687fdbda96c02b2"
+   },
+   "account": {
+    "tool": "FreeCAD",
+    "version": "1.1.3",
+    "build": "OCCT 7.9.3",
+    "revision": "20260725 (Git shallow)",
+    "options": "default preferences",
+    "plugins": {},
+    "objects": [
+     {
+      "name": "Deck",
+      "type": "Part::Feature",
+      "parent": "Root",
+      "solids": 1,
+      "valid": true,
+      "faces": 6,
+      "volumeM3": 0.24,
+      "points": [
+       [
+        0,
+        0.2,
+        0
+       ],
+       [
+        0,
+        0.2,
+        0.3
+       ],
+       [
+        0,
+        0.6,
+        0
+       ],
+       [
+        0,
+        0.6,
+        0.3
+       ],
+       [
+        2,
+        0.2,
+        0
+       ],
+       [
+        2,
+        0.2,
+        0.3
+       ],
+       [
+        2,
+        0.6,
+        0
+       ],
+       [
+        2,
+        0.6,
+        0.3
+       ]
+      ],
+      "turn": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    ],
+    "complete": true
+   },
+   "returned": {
+    "file": "deck.step",
+    "sha256": "ddd9609f8af16feec7b9d2cd7333a574698fa8d8aea1070755a8c344be5e0d35",
+    "base64": "SVNPLTEwMzAzLTIxOwpIRUFERVI7CkZJTEVfREVTQ1JJUFRJT04oKCdGcmVlQ0FEIE1vZGVsJyksJzI7MScpOwpGSUxFX05BTUUoJ09wZW4gQ0FTQ0FERSBTaGFwZSBNb2RlbCcsJzIwMjYtMTItMjZUMTI6MTU6MjYnLCgnQXV0aG9yJyksKAogICAgJycpLCdPcGVuIENBU0NBREUgU1RFUCBwcm9jZXNzb3IgNy45JywnRnJlZUNBRCcsJ1Vua25vd24nKTsKRklMRV9TQ0hFTUEoKCdBVVRPTU9USVZFX0RFU0lHTiB7IDEgMCAxMDMwMyAyMTQgMSAxIDEgMSB9JykpOwpFTkRTRUM7CkRBVEE7CiMxID0gQVBQTElDQVRJT05fUFJPVE9DT0xfREVGSU5JVElPTignaW50ZXJuYXRpb25hbCBzdGFuZGFyZCcsCiAgJ2F1dG9tb3RpdmVfZGVzaWduJywyMDAwLCMyKTsKIzIgPSBBUFBMSUNBVElPTl9DT05URVhUKAogICdjb3JlIGRhdGEgZm9yIGF1dG9tb3RpdmUgbWVjaGFuaWNhbCBkZXNpZ24gcHJvY2Vzc2VzJyk7CiMzID0gU0hBUEVfREVGSU5JVElPTl9SRVBSRVNFTlRBVElPTigjNCwjMTApOwojNCA9IFBST0RVQ1RfREVGSU5JVElPTl9TSEFQRSgnJywnJywjNSk7CiM1ID0gUFJPRFVDVF9ERUZJTklUSU9OKCdkZXNpZ24nLCcnLCM2LCM5KTsKIzYgPSBQUk9EVUNUX0RFRklOSVRJT05fRk9STUFUSU9OKCcnLCcnLCM3KTsKIzcgPSBQUk9EVUNUKCdSb290JywnUm9vdCcsJycsKCM4KSk7CiM4ID0gUFJPRFVDVF9DT05URVhUKCcnLCMyLCdtZWNoYW5pY2FsJyk7CiM5ID0gUFJPRFVDVF9ERUZJTklUSU9OX0NPTlRFWFQoJ3BhcnQgZGVmaW5pdGlvbicsIzIsJ2Rlc2lnbicpOwojMTAgPSBTSEFQRV9SRVBSRVNFTlRBVElPTignJywoIzExLCMxNSksIzE5KTsKIzExID0gQVhJUzJfUExBQ0VNRU5UXzNEKCcnLCMxMiwjMTMsIzE0KTsKIzEyID0gQ0FSVEVTSUFOX1BPSU5UKCcnLCgwLiwwLiwwLikpOwojMTMgPSBESVJFQ1RJT04oJycsKDAuLDAuLDEuKSk7CiMxNCA9IERJUkVDVElPTignJywoMS4sMC4sLTAuKSk7CiMxNSA9IEFYSVMyX1BMQUNFTUVOVF8zRCgnJywjMTYsIzE3LCMxOCk7CiMxNiA9IENBUlRFU0lBTl9QT0lOVCgnJywoMC4sMjAwLiwwLikpOwojMTcgPSBESVJFQ1RJT04oJycsKDAuLDAuLDEuKSk7CiMxOCA9IERJUkVDVElPTignJywoMS4sMC4sMC4pKTsKIzE5ID0gKCBHRU9NRVRSSUNfUkVQUkVTRU5UQVRJT05fQ09OVEVYVCgzKSAKR0xPQkFMX1VOQ0VSVEFJTlRZX0FTU0lHTkVEX0NPTlRFWFQoKCMyMykpIEdMT0JBTF9VTklUX0FTU0lHTkVEX0NPTlRFWFQoCigjMjAsIzIxLCMyMikpIFJFUFJFU0VOVEFUSU9OX0NPTlRFWFQoJ0NvbnRleHQgIzEnLAogICczRCBDb250ZXh0IHdpdGggVU5JVCBhbmQgVU5DRVJUQUlOVFknKSApOwojMjAgPSAoIExFTkdUSF9VTklUKCkgTkFNRURfVU5JVCgqKSBTSV9VTklUKC5NSUxMSS4sLk1FVFJFLikgKTsKIzIxID0gKCBOQU1FRF9VTklUKCopIFBMQU5FX0FOR0xFX1VOSVQoKSBTSV9VTklUKCQsLlJBRElBTi4pICk7CiMyMiA9ICggTkFNRURfVU5JVCgqKSBTSV9VTklUKCQsLlNURVJBRElBTi4pIFNPTElEX0FOR0xFX1VOSVQoKSApOwojMjMgPSBVTkNFUlRBSU5UWV9NRUFTVVJFX1dJVEhfVU5JVChMRU5HVEhfTUVBU1VSRSgxLkUtMDcpLCMyMCwKICAnZGlzdGFuY2VfYWNjdXJhY3lfdmFsdWUnLCdjb25mdXNpb24gYWNjdXJhY3knKTsKIzI0ID0gUFJPRFVDVF9SRUxBVEVEX1BST0RVQ1RfQ0FURUdPUlkoJ3BhcnQnLCQsKCM3KSk7CiMyNSA9IFNIQVBFX0RFRklOSVRJT05fUkVQUkVTRU5UQVRJT04oIzI2LCMzMik7CiMyNiA9IFBST0RVQ1RfREVGSU5JVElPTl9TSEFQRSgnJywnJywjMjcpOwojMjcgPSBQUk9EVUNUX0RFRklOSVRJT04oJ2Rlc2lnbicsJycsIzI4LCMzMSk7CiMyOCA9IFBST0RVQ1RfREVGSU5JVElPTl9GT1JNQVRJT04oJycsJycsIzI5KTsKIzI5ID0gUFJPRFVDVCgnRGVjaycsJ0RlY2snLCcnLCgjMzApKTsKIzMwID0gUFJPRFVDVF9DT05URVhUKCcnLCMyLCdtZWNoYW5pY2FsJyk7CiMzMSA9IFBST0RVQ1RfREVGSU5JVElPTl9DT05URVhUKCdwYXJ0IGRlZmluaXRpb24nLCMyLCdkZXNpZ24nKTsKIzMyID0gQURWQU5DRURfQlJFUF9TSEFQRV9SRVBSRVNFTlRBVElPTignJywoIzExLCMzMyksIzE4Myk7CiMzMyA9IE1BTklGT0xEX1NPTElEX0JSRVAoJycsIzM0KTsKIzM0ID0gQ0xPU0VEX1NIRUxMKCcnLCgjMzUsIzc1LCMxMTUsIzEzNywjMTU0LCMxNzEpKTsKIzM1ID0gQURWQU5DRURfRkFDRSgnJywoIzM2KSwjNzAsLlQuKTsKIzM2ID0gRkFDRV9CT1VORCgnJywjMzcsLlQuKTsKIzM3ID0gRURHRV9MT09QKCcnLCgjMzgsIzQ4LCM1NiwjNjQpKTsKIzM4ID0gT1JJRU5URURfRURHRSgnJywqLCosIzM5LC5ULik7CiMzOSA9IEVER0VfQ1VSVkUoJycsIzQwLCM0MiwjNDQsLlQuKTsKIzQwID0gVkVSVEVYX1BPSU5UKCcnLCM0MSk7CiM0MSA9IENBUlRFU0lBTl9QT0lOVCgnJywoMC4sMC4sMzAwLikpOwojNDIgPSBWRVJURVhfUE9JTlQoJycsIzQzKTsKIzQzID0gQ0FSVEVTSUFOX1BPSU5UKCcnLCgyLkUrMDMsMC4sMzAwLikpOwojNDQgPSBMSU5FKCcnLCM0NSwjNDYpOwojNDUgPSBDQVJURVNJQU5fUE9JTlQoJycsKDAuLDAuLDMwMC4pKTsKIzQ2ID0gVkVDVE9SKCcnLCM0NywxLik7CiM0NyA9IERJUkVDVElPTignJywoMS4sMC4sMC4pKTsKIzQ4ID0gT1JJRU5URURfRURHRSgnJywqLCosIzQ5LC5ULik7CiM0OSA9IEVER0VfQ1VSVkUoJycsIzQyLCM1MCwjNTIsLlQuKTsKIzUwID0gVkVSVEVYX1BPSU5UKCcnLCM1MSk7CiM1MSA9IENBUlRFU0lBTl9QT0lOVCgnJywoMi5FKzAzLDQwMC4sMzAwLikpOwojNTIgPSBMSU5FKCcnLCM1MywjNTQpOwojNTMgPSBDQVJURVNJQU5fUE9JTlQoJycsKDIuRSswMywwLiwzMDAuKSk7CiM1NCA9IFZFQ1RPUignJywjNTUsMS4pOwojNTUgPSBESVJFQ1RJT04oJycsKDAuLDEuLDAuKSk7CiM1NiA9IE9SSUVOVEVEX0VER0UoJycsKiwqLCM1NywuVC4pOwojNTcgPSBFREdFX0NVUlZFKCcnLCM1MCwjNTgsIzYwLC5ULik7CiM1OCA9IFZFUlRFWF9QT0lOVCgnJywjNTkpOwojNTkgPSBDQVJURVNJQU5fUE9JTlQoJycsKDAuLDQwMC4sMzAwLikpOwojNjAgPSBMSU5FKCcnLCM2MSwjNjIpOwojNjEgPSBDQVJURVNJQU5fUE9JTlQoJycsKDIuRSswMyw0MDAuLDMwMC4pKTsKIzYyID0gVkVDVE9SKCcnLCM2MywxLik7CiM2MyA9IERJUkVDVElPTignJywoLTEuLDAuLDAuKSk7CiM2NCA9IE9SSUVOVEVEX0VER0UoJycsKiwqLCM2NSwuVC4pOwojNjUgPSBFREdFX0NVUlZFKCcnLCM1OCwjNDAsIzY2LC5ULik7CiM2NiA9IExJTkUoJycsIzY3LCM2OCk7CiM2NyA9IENBUlRFU0lBTl9QT0lOVCgnJywoMC4sNDAwLiwzMDAuKSk7CiM2OCA9IFZFQ1RPUignJywjNjksMS4pOwojNjkgPSBESVJFQ1RJT04oJycsKDAuLC0xLiwwLikpOwojNzAgPSBQTEFORSgnJywjNzEpOwojNzEgPSBBWElTMl9QTEFDRU1FTlRfM0QoJycsIzcyLCM3MywjNzQpOwojNzIgPSBDQVJURVNJQU5fUE9JTlQoJycsKDAuLDAuLDMwMC4pKTsKIzczID0gRElSRUNUSU9OKCcnLCgwLiwwLiwxLikpOwojNzQgPSBESVJFQ1RJT04oJycsKDEuLDAuLC0wLikpOwojNzUgPSBBRFZBTkNFRF9GQUNFKCcnLCgjNzYpLCMxMTAsLlQuKTsKIzc2ID0gRkFDRV9CT1VORCgnJywjNzcsLlQuKTsKIzc3ID0gRURHRV9MT09QKCcnLCgjNzgsIzg4LCM5NiwjMTA0KSk7CiM3OCA9IE9SSUVOVEVEX0VER0UoJycsKiwqLCM3OSwuVC4pOwojNzkgPSBFREdFX0NVUlZFKCcnLCM4MCwjODIsIzg0LC5ULik7CiM4MCA9IFZFUlRFWF9QT0lOVCgnJywjODEpOwojODEgPSBDQVJURVNJQU5fUE9JTlQoJycsKDAuLDQwMC4sMC4pKTsKIzgyID0gVkVSVEVYX1BPSU5UKCcnLCM4Myk7CiM4MyA9IENBUlRFU0lBTl9QT0lOVCgnJywoMi5FKzAzLDQwMC4sMC4pKTsKIzg0ID0gTElORSgnJywjODUsIzg2KTsKIzg1ID0gQ0FSVEVTSUFOX1BPSU5UKCcnLCgwLiw0MDAuLDAuKSk7CiM4NiA9IFZFQ1RPUignJywjODcsMS4pOwojODcgPSBESVJFQ1RJT04oJycsKDEuLDAuLDAuKSk7CiM4OCA9IE9SSUVOVEVEX0VER0UoJycsKiwqLCM4OSwuVC4pOwojODkgPSBFREdFX0NVUlZFKCcnLCM4MiwjOTAsIzkyLC5ULik7CiM5MCA9IFZFUlRFWF9QT0lOVCgnJywjOTEpOwojOTEgPSBDQVJURVNJQU5fUE9JTlQoJycsKDIuRSswMywwLiwwLikpOwojOTIgPSBMSU5FKCcnLCM5MywjOTQpOwojOTMgPSBDQVJURVNJQU5fUE9JTlQoJycsKDIuRSswMyw0MDAuLDAuKSk7CiM5NCA9IFZFQ1RPUignJywjOTUsMS4pOwojOTUgPSBESVJFQ1RJT04oJycsKDAuLC0xLiwwLikpOwojOTYgPSBPUklFTlRFRF9FREdFKCcnLCosKiwjOTcsLlQuKTsKIzk3ID0gRURHRV9DVVJWRSgnJywjOTAsIzk4LCMxMDAsLlQuKTsKIzk4ID0gVkVSVEVYX1BPSU5UKCcnLCM5OSk7CiM5OSA9IENBUlRFU0lBTl9QT0lOVCgnJywoMC4sMC4sMC4pKTsKIzEwMCA9IExJTkUoJycsIzEwMSwjMTAyKTsKIzEwMSA9IENBUlRFU0lBTl9QT0lOVCgnJywoMi5FKzAzLDAuLDAuKSk7CiMxMDIgPSBWRUNUT1IoJycsIzEwMywxLik7CiMxMDMgPSBESVJFQ1RJT04oJycsKC0xLiwwLiwwLikpOwojMTA0ID0gT1JJRU5URURfRURHRSgnJywqLCosIzEwNSwuVC4pOwojMTA1ID0gRURHRV9DVVJWRSgnJywjOTgsIzgwLCMxMDYsLlQuKTsKIzEwNiA9IExJTkUoJycsIzEwNywjMTA4KTsKIzEwNyA9IENBUlRFU0lBTl9QT0lOVCgnJywoMC4sMC4sMC4pKTsKIzEwOCA9IFZFQ1RPUignJywjMTA5LDEuKTsKIzEwOSA9IERJUkVDVElPTignJywoMC4sMS4sMC4pKTsKIzExMCA9IFBMQU5FKCcnLCMxMTEpOwojMTExID0gQVhJUzJfUExBQ0VNRU5UXzNEKCcnLCMxMTIsIzExMywjMTE0KTsKIzExMiA9IENBUlRFU0lBTl9QT0lOVCgnJywoMC4sMC4sMC4pKTsKIzExMyA9IERJUkVDVElPTignJywoMC4sMC4sLTEuKSk7CiMxMTQgPSBESVJFQ1RJT04oJycsKDEuLDAuLDAuKSk7CiMxMTUgPSBBRFZBTkNFRF9GQUNFKCcnLCgjMTE2KSwjMTMyLC5ULik7CiMxMTYgPSBGQUNFX0JPVU5EKCcnLCMxMTcsLlQuKTsKIzExNyA9IEVER0VfTE9PUCgnJywoIzExOCwjMTE5LCMxMjUsIzEyNikpOwojMTE4ID0gT1JJRU5URURfRURHRSgnJywqLCosIzk3LC5GLik7CiMxMTkgPSBPUklFTlRFRF9FREdFKCcnLCosKiwjMTIwLC5ULik7CiMxMjAgPSBFREdFX0NVUlZFKCcnLCM5MCwjNDIsIzEyMSwuVC4pOwojMTIxID0gTElORSgnJywjMTIyLCMxMjMpOwojMTIyID0gQ0FSVEVTSUFOX1BPSU5UKCcnLCgyLkUrMDMsMC4sMC4pKTsKIzEyMyA9IFZFQ1RPUignJywjMTI0LDEuKTsKIzEyNCA9IERJUkVDVElPTignJywoMC4sMC4sMS4pKTsKIzEyNSA9IE9SSUVOVEVEX0VER0UoJycsKiwqLCMzOSwuRi4pOwojMTI2ID0gT1JJRU5URURfRURHRSgnJywqLCosIzEyNywuVC4pOwojMTI3ID0gRURHRV9DVVJWRSgnJywjNDAsIzk4LCMxMjgsLlQuKTsKIzEyOCA9IExJTkUoJycsIzEyOSwjMTMwKTsKIzEyOSA9IENBUlRFU0lBTl9QT0lOVCgnJywoMC4sMC4sMzAwLikpOwojMTMwID0gVkVDVE9SKCcnLCMxMzEsMS4pOwojMTMxID0gRElSRUNUSU9OKCcnLCgwLiwwLiwtMS4pKTsKIzEzMiA9IFBMQU5FKCcnLCMxMzMpOwojMTMzID0gQVhJUzJfUExBQ0VNRU5UXzNEKCcnLCMxMzQsIzEzNSwjMTM2KTsKIzEzNCA9IENBUlRFU0lBTl9QT0lOVCgnJywoMC4sMC4sMC4pKTsKIzEzNSA9IERJUkVDVElPTignJywoMC4sLTEuLDAuKSk7CiMxMzYgPSBESVJFQ1RJT04oJycsKDEuLDAuLDAuKSk7CiMxMzcgPSBBRFZBTkNFRF9GQUNFKCcnLCgjMTM4KSwjMTQ5LC5ULik7CiMxMzggPSBGQUNFX0JPVU5EKCcnLCMxMzksLlQuKTsKIzEzOSA9IEVER0VfTE9PUCgnJywoIzE0MCwjMTQxLCMxNDcsIzE0OCkpOwojMTQwID0gT1JJRU5URURfRURHRSgnJywqLCosIzg5LC5GLik7CiMxNDEgPSBPUklFTlRFRF9FREdFKCcnLCosKiwjMTQyLC5ULik7CiMxNDIgPSBFREdFX0NVUlZFKCcnLCM4MiwjNTAsIzE0MywuVC4pOwojMTQzID0gTElORSgnJywjMTQ0LCMxNDUpOwojMTQ0ID0gQ0FSVEVTSUFOX1BPSU5UKCcnLCgyLkUrMDMsNDAwLiwwLikpOwojMTQ1ID0gVkVDVE9SKCcnLCMxNDYsMS4pOwojMTQ2ID0gRElSRUNUSU9OKCcnLCgwLiwwLiwxLikpOwojMTQ3ID0gT1JJRU5URURfRURHRSgnJywqLCosIzQ5LC5GLik7CiMxNDggPSBPUklFTlRFRF9FREdFKCcnLCosKiwjMTIwLC5GLik7CiMxNDkgPSBQTEFORSgnJywjMTUwKTsKIzE1MCA9IEFYSVMyX1BMQUNFTUVOVF8zRCgnJywjMTUxLCMxNTIsIzE1Myk7CiMxNTEgPSBDQVJURVNJQU5fUE9JTlQoJycsKDIuRSswMywwLiwwLikpOwojMTUyID0gRElSRUNUSU9OKCcnLCgxLiwwLiwwLikpOwojMTUzID0gRElSRUNUSU9OKCcnLCgtMC4sMS4sMC4pKTsKIzE1NCA9IEFEVkFOQ0VEX0ZBQ0UoJycsKCMxNTUpLCMxNjYsLlQuKTsKIzE1NSA9IEZBQ0VfQk9VTkQoJycsIzE1NiwuVC4pOwojMTU2ID0gRURHRV9MT09QKCcnLCgjMTU3LCMxNTgsIzE2NCwjMTY1KSk7CiMxNTcgPSBPUklFTlRFRF9FREdFKCcnLCosKiwjNzksLkYuKTsKIzE1OCA9IE9SSUVOVEVEX0VER0UoJycsKiwqLCMxNTksLlQuKTsKIzE1OSA9IEVER0VfQ1VSVkUoJycsIzgwLCM1OCwjMTYwLC5ULik7CiMxNjAgPSBMSU5FKCcnLCMxNjEsIzE2Mik7CiMxNjEgPSBDQVJURVNJQU5fUE9JTlQoJycsKDAuLDQwMC4sMC4pKTsKIzE2MiA9IFZFQ1RPUignJywjMTYzLDEuKTsKIzE2MyA9IERJUkVDVElPTignJywoMC4sMC4sMS4pKTsKIzE2NCA9IE9SSUVOVEVEX0VER0UoJycsKiwqLCM1NywuRi4pOwojMTY1ID0gT1JJRU5URURfRURHRSgnJywqLCosIzE0MiwuRi4pOwojMTY2ID0gUExBTkUoJycsIzE2Nyk7CiMxNjcgPSBBWElTMl9QTEFDRU1FTlRfM0QoJycsIzE2OCwjMTY5LCMxNzApOwojMTY4ID0gQ0FSVEVTSUFOX1BPSU5UKCcnLCgyLkUrMDMsNDAwLiwwLikpOwojMTY5ID0gRElSRUNUSU9OKCcnLCgwLiwxLiwwLikpOwojMTcwID0gRElSRUNUSU9OKCcnLCgxLiwwLiwwLikpOwojMTcxID0gQURWQU5DRURfRkFDRSgnJywoIzE3MiksIzE3OCwuVC4pOwojMTcyID0gRkFDRV9CT1VORCgnJywjMTczLC5ULik7CiMxNzMgPSBFREdFX0xPT1AoJycsKCMxNzQsIzE3NSwjMTc2LCMxNzcpKTsKIzE3NCA9IE9SSUVOVEVEX0VER0UoJycsKiwqLCMxMDUsLkYuKTsKIzE3NSA9IE9SSUVOVEVEX0VER0UoJycsKiwqLCMxMjcsLkYuKTsKIzE3NiA9IE9SSUVOVEVEX0VER0UoJycsKiwqLCM2NSwuRi4pOwojMTc3ID0gT1JJRU5URURfRURHRSgnJywqLCosIzE1OSwuRi4pOwojMTc4ID0gUExBTkUoJycsIzE3OSk7CiMxNzkgPSBBWElTMl9QTEFDRU1FTlRfM0QoJycsIzE4MCwjMTgxLCMxODIpOwojMTgwID0gQ0FSVEVTSUFOX1BPSU5UKCcnLCgwLiw0MDAuLDAuKSk7CiMxODEgPSBESVJFQ1RJT04oJycsKC0xLiwwLiwwLikpOwojMTgyID0gRElSRUNUSU9OKCcnLCgwLiwxLiwwLikpOwojMTgzID0gKCBHRU9NRVRSSUNfUkVQUkVTRU5UQVRJT05fQ09OVEVYVCgzKSAKR0xPQkFMX1VOQ0VSVEFJTlRZX0FTU0lHTkVEX0NPTlRFWFQoKCMxODcpKSBHTE9CQUxfVU5JVF9BU1NJR05FRF9DT05URVhUCigoIzE4NCwjMTg1LCMxODYpKSBSRVBSRVNFTlRBVElPTl9DT05URVhUKCdDb250ZXh0ICMxJywKICAnM0QgQ29udGV4dCB3aXRoIFVOSVQgYW5kIFVOQ0VSVEFJTlRZJykgKTsKIzE4NCA9ICggTEVOR1RIX1VOSVQoKSBOQU1FRF9VTklUKCopIFNJX1VOSVQoLk1JTExJLiwuTUVUUkUuKSApOwojMTg1ID0gKCBOQU1FRF9VTklUKCopIFBMQU5FX0FOR0xFX1VOSVQoKSBTSV9VTklUKCQsLlJBRElBTi4pICk7CiMxODYgPSAoIE5BTUVEX1VOSVQoKikgU0lfVU5JVCgkLC5TVEVSQURJQU4uKSBTT0xJRF9BTkdMRV9VTklUKCkgKTsKIzE4NyA9IFVOQ0VSVEFJTlRZX01FQVNVUkVfV0lUSF9VTklUKExFTkdUSF9NRUFTVVJFKDEuRS0wNyksIzE4NCwKICAnZGlzdGFuY2VfYWNjdXJhY3lfdmFsdWUnLCdjb25mdXNpb24gYWNjdXJhY3knKTsKIzE4OCA9IENPTlRFWFRfREVQRU5ERU5UX1NIQVBFX1JFUFJFU0VOVEFUSU9OKCMxODksIzE5MSk7CiMxODkgPSAoIFJFUFJFU0VOVEFUSU9OX1JFTEFUSU9OU0hJUCgnJywnJywjMzIsIzEwKSAKUkVQUkVTRU5UQVRJT05fUkVMQVRJT05TSElQX1dJVEhfVFJBTlNGT1JNQVRJT04oIzE5MCkgClNIQVBFX1JFUFJFU0VOVEFUSU9OX1JFTEFUSU9OU0hJUCgpICk7CiMxOTAgPSBJVEVNX0RFRklORURfVFJBTlNGT1JNQVRJT04oJycsJycsIzExLCMxNSk7CiMxOTEgPSBQUk9EVUNUX0RFRklOSVRJT05fU0hBUEUoJ1BsYWNlbWVudCcsJ1BsYWNlbWVudCBvZiBhbiBpdGVtJywjMTkyCiAgKTsKIzE5MiA9IE5FWFRfQVNTRU1CTFlfVVNBR0VfT0NDVVJSRU5DRSgnMScsJ0RlY2snLCcnLCM1LCMyNywkKTsKIzE5MyA9IFBST0RVQ1RfUkVMQVRFRF9QUk9EVUNUX0NBVEVHT1JZKCdwYXJ0JywkLCgjMjkpKTsKRU5EU0VDOwpFTkQtSVNPLTEwMzAzLTIxOwo="
+   },
+   "result": {
+    "stages": {
+     "produced": "PASS",
+     "parsed": "PASS",
+     "imported": "PASS",
+     "semantics": "PASS",
+     "roundTrip": "PASS",
+     "accepted": "NOT_RUN"
+    },
+    "qualified": false,
+    "mandatory": [],
+    "other": [
+     "after import: identity: deck-1 was found by a stated mapping, not by its id",
+     "after return: identity: deck-1 was found by a stated mapping, not by its id"
+    ]
+   }
+  },
+  {
+   "id": "step-freecad-wrong-unit",
+   "app": "freecad",
+   "format": "step",
+   "use": "build-sheet",
+   "input": {
+    "file": "bad/deck.step",
+    "sha256": "f804d6627e888f4d45bfe78d26fb4bbc4397d654fc0083d8fa8c299acff3e4f9"
+   },
+   "account": {
+    "tool": "FreeCAD",
+    "version": "1.1.3",
+    "build": "OCCT 7.9.3",
+    "revision": "20260725 (Git shallow)",
+    "options": "default preferences",
+    "plugins": {},
+    "objects": [
+     {
+      "name": "Deck",
+      "type": "Part::Feature",
+      "parent": "Root",
+      "solids": 1,
+      "valid": true,
+      "faces": 6,
+      "volumeM3": 240000000,
+      "points": [
+       [
+        0,
+        200,
+        0
+       ],
+       [
+        0,
+        200,
+        300
+       ],
+       [
+        0,
+        600,
+        0
+       ],
+       [
+        0,
+        600,
+        300
+       ],
+       [
+        2000,
+        200,
+        0
+       ],
+       [
+        2000,
+        200,
+        300
+       ],
+       [
+        2000,
+        600,
+        0
+       ],
+       [
+        2000,
+        600,
+        300
+       ]
+      ],
+      "turn": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    ],
+    "complete": true
+   },
+   "result": {
+    "stages": {
+     "produced": "PASS",
+     "parsed": "PASS",
+     "imported": "PASS",
+     "semantics": "FAIL",
+     "roundTrip": "NOT_RUN",
+     "accepted": "NOT_RUN"
+    },
+    "qualified": false,
+    "mandatory": [
+     "in the file: units: deck-1: millimetres were read as metres",
+     "in the file: placement: deck-1: 2107 m out of place",
+     "in the file: dimensions: deck-1: the shape differs by 1030 m",
+     "in the file: dimensions: deck-1: 240000000 m³, 0.24 m³ in the source",
+     "after import: units: deck-1: millimetres were read as metres",
+     "after import: placement: deck-1: 2107 m out of place",
+     "after import: dimensions: deck-1: the shape differs by 1030 m",
+     "after import: dimensions: deck-1: 240000000 m³, 0.24 m³ in the source"
+    ],
+    "other": [
+     "after import: identity: deck-1 was found by a stated mapping, not by its id"
+    ]
+   }
+  },
+  {
+   "id": "dxf-blender-4",
+   "app": "blender-4.0.2",
+   "format": "dxf",
+   "use": "layout-reference",
+   "input": {
+    "file": "good/layout.dxf",
+    "sha256": "acf2daec99b9ff59b1777f6ef67df42b6adf3316693db05323ebcb14da973f74"
+   },
+   "account": {
+    "tool": "Blender",
+    "version": "4.0.2",
+    "build": "Unknown",
+    "options": "importer defaults",
+    "plugins": {},
+    "unitScale": 1,
+    "fps": 24,
+    "frames": [
+     1,
+     250
+    ],
+    "images": [],
+    "missingImages": [],
+    "objects": [
+     {
+      "name": "EXACT_mesh_",
+      "type": "MESH",
+      "parent": null,
+      "custom": {},
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "turn": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ],
+      "points": [
+       [
+        -4,
+        -2,
+        0
+       ],
+       [
+        -4,
+        -2,
+        0.400000006
+       ],
+       [
+        -4,
+        2,
+        0
+       ],
+       [
+        -4,
+        2,
+        0.400000006
+       ],
+       [
+        4,
+        -2,
+        0
+       ],
+       [
+        4,
+        -2,
+        0.400000006
+       ],
+       [
+        4,
+        2,
+        0
+       ],
+       [
+        4,
+        2,
+        0.400000006
+       ]
+      ],
+      "layers": [
+       "EXACT",
+       "Scene Collection"
+      ],
+      "materials": []
+     },
+     {
+      "name": "VISUAL_ONLY_mesh_",
+      "type": "MESH",
+      "parent": null,
+      "custom": {},
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "turn": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ],
+      "points": [
+       [
+        1.75,
+        -1.25,
+        0.400000006
+       ],
+       [
+        1.75,
+        -1.25,
+        1.299999952
+       ],
+       [
+        1.75,
+        -0.75,
+        0.400000006
+       ],
+       [
+        1.75,
+        -0.75,
+        1.299999952
+       ],
+       [
+        2.25,
+        -1.25,
+        0.400000006
+       ],
+       [
+        2.25,
+        -1.25,
+        1.299999952
+       ],
+       [
+        2.25,
+        -0.75,
+        0.400000006
+       ],
+       [
+        2.25,
+        -0.75,
+        1.299999952
+       ]
+      ],
+      "layers": [
+       "Scene Collection",
+       "VISUAL_ONLY"
+      ],
+      "materials": []
+     }
+    ]
+   },
+   "result": {
+    "stages": {
+     "produced": "PASS",
+     "parsed": "PASS",
+     "imported": "PASS",
+     "semantics": "PASS",
+     "roundTrip": "NOT_RUN",
+     "accepted": "NOT_RUN"
+    },
+    "qualified": false,
+    "mandatory": [],
+    "other": [
+     "in the file: identity: deck was found by a stated mapping, not by its id",
+     "in the file: identity: chair was found by a stated mapping, not by its id",
+     "in the file: names: deck: \"Deck\" arrived as \"EXACT#1\"",
+     "in the file: names: chair: \"Chair\" arrived as \"VISUAL_ONLY#1\"",
+     "after import: identity: deck was found by a stated mapping, not by its id",
+     "after import: identity: chair was found by a stated mapping, not by its id",
+     "after import: names: deck: \"Deck\" arrived as \"EXACT_mesh_\"",
+     "after import: names: chair: \"Chair\" arrived as \"VISUAL_ONLY_mesh_\""
+    ]
+   }
+  },
+  {
+   "id": "dxf-blender-4-wrong-unit",
+   "app": "blender-4.0.2",
+   "format": "dxf",
+   "use": "layout-reference",
+   "input": {
+    "file": "bad/layout.dxf",
+    "sha256": "6355847014bb9ee9f1064925a2c3b8d6674fad4f5543461e6c6878a80c6914e4"
+   },
+   "account": {
+    "tool": "Blender",
+    "version": "4.0.2",
+    "build": "Unknown",
+    "options": "importer defaults",
+    "plugins": {},
+    "unitScale": 1,
+    "fps": 24,
+    "frames": [
+     1,
+     250
+    ],
+    "images": [],
+    "missingImages": [],
+    "objects": [
+     {
+      "name": "EXACT_mesh_",
+      "type": "MESH",
+      "parent": null,
+      "custom": {},
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "turn": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ],
+      "points": [
+       [
+        -4,
+        -2,
+        0
+       ],
+       [
+        -4,
+        -2,
+        0.400000006
+       ],
+       [
+        -4,
+        2,
+        0
+       ],
+       [
+        -4,
+        2,
+        0.400000006
+       ],
+       [
+        4,
+        -2,
+        0
+       ],
+       [
+        4,
+        -2,
+        0.400000006
+       ],
+       [
+        4,
+        2,
+        0
+       ],
+       [
+        4,
+        2,
+        0.400000006
+       ]
+      ],
+      "layers": [
+       "EXACT",
+       "Scene Collection"
+      ],
+      "materials": []
+     },
+     {
+      "name": "VISUAL_ONLY_mesh_",
+      "type": "MESH",
+      "parent": null,
+      "custom": {},
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "turn": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ],
+      "points": [
+       [
+        1.75,
+        -1.25,
+        0.400000006
+       ],
+       [
+        1.75,
+        -1.25,
+        1.299999952
+       ],
+       [
+        1.75,
+        -0.75,
+        0.400000006
+       ],
+       [
+        1.75,
+        -0.75,
+        1.299999952
+       ],
+       [
+        2.25,
+        -1.25,
+        0.400000006
+       ],
+       [
+        2.25,
+        -1.25,
+        1.299999952
+       ],
+       [
+        2.25,
+        -0.75,
+        0.400000006
+       ],
+       [
+        2.25,
+        -0.75,
+        1.299999952
+       ]
+      ],
+      "layers": [
+       "Scene Collection",
+       "VISUAL_ONLY"
+      ],
+      "materials": []
+     }
+    ]
+   },
+   "result": {
+    "stages": {
+     "produced": "PASS",
+     "parsed": "PASS",
+     "imported": "PASS",
+     "semantics": "PASS",
+     "roundTrip": "NOT_RUN",
+     "accepted": "NOT_RUN"
+    },
+    "qualified": false,
+    "mandatory": [
+     "in the file: units: deck: metres were read as millimetres",
+     "in the file: units: chair: metres were read as millimetres",
+     "in the file: placement: deck: 4.485 m out of place",
+     "in the file: placement: chair: 2.881 m out of place",
+     "in the file: dimensions: deck: the shape differs by 4.472 m",
+     "in the file: dimensions: chair: the shape differs by 0.5717 m"
+    ],
+    "other": [
+     "in the file: identity: deck was found by a stated mapping, not by its id",
+     "in the file: identity: chair was found by a stated mapping, not by its id",
+     "in the file: names: deck: \"Deck\" arrived as \"EXACT#1\"",
+     "in the file: names: chair: \"Chair\" arrived as \"VISUAL_ONLY#1\"",
+     "after import: identity: deck was found by a stated mapping, not by its id",
+     "after import: identity: chair was found by a stated mapping, not by its id",
+     "after import: names: deck: \"Deck\" arrived as \"EXACT_mesh_\"",
+     "after import: names: chair: \"Chair\" arrived as \"VISUAL_ONLY_mesh_\""
+    ]
+   }
+  },
+  {
+   "id": "dxf-blender-4-millimetres",
+   "app": "blender-4.0.2",
+   "format": "dxf",
+   "use": "layout-reference",
+   "input": {
+    "file": "good/millimetres.dxf",
+    "sha256": "6a82494ae176777b103e5e2257b55205d3704600f6ef92679cae8e47f8e7260d"
+   },
+   "account": {
+    "tool": "Blender",
+    "version": "4.0.2",
+    "build": "Unknown",
+    "options": "importer defaults",
+    "plugins": {},
+    "unitScale": 1,
+    "fps": 24,
+    "frames": [
+     1,
+     250
+    ],
+    "images": [],
+    "missingImages": [],
+    "objects": [
+     {
+      "name": "EXACT_mesh_",
+      "type": "MESH",
+      "parent": null,
+      "custom": {},
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "turn": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ],
+      "points": [
+       [
+        -4000,
+        -2000,
+        0
+       ],
+       [
+        -4000,
+        -2000,
+        400
+       ],
+       [
+        -4000,
+        2000,
+        0
+       ],
+       [
+        -4000,
+        2000,
+        400
+       ],
+       [
+        4000,
+        -2000,
+        0
+       ],
+       [
+        4000,
+        -2000,
+        400
+       ],
+       [
+        4000,
+        2000,
+        0
+       ],
+       [
+        4000,
+        2000,
+        400
+       ]
+      ],
+      "layers": [
+       "EXACT",
+       "Scene Collection"
+      ],
+      "materials": []
+     },
+     {
+      "name": "VISUAL_ONLY_mesh_",
+      "type": "MESH",
+      "parent": null,
+      "custom": {},
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "turn": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ],
+      "points": [
+       [
+        1750,
+        -1250,
+        400
+       ],
+       [
+        1750,
+        -1250,
+        1300
+       ],
+       [
+        1750,
+        -750,
+        400
+       ],
+       [
+        1750,
+        -750,
+        1300
+       ],
+       [
+        2250,
+        -1250,
+        400
+       ],
+       [
+        2250,
+        -1250,
+        1300
+       ],
+       [
+        2250,
+        -750,
+        400
+       ],
+       [
+        2250,
+        -750,
+        1300
+       ]
+      ],
+      "layers": [
+       "Scene Collection",
+       "VISUAL_ONLY"
+      ],
+      "materials": []
+     }
+    ]
+   },
+   "result": {
+    "stages": {
+     "produced": "PASS",
+     "parsed": "PASS",
+     "imported": "PASS",
+     "semantics": "FAIL",
+     "roundTrip": "NOT_RUN",
+     "accepted": "NOT_RUN"
+    },
+    "qualified": false,
+    "mandatory": [
+     "after import: units: deck: millimetres were read as metres",
+     "after import: units: chair: millimetres were read as metres",
+     "after import: placement: deck: 4485 m out of place",
+     "after import: placement: chair: 2881 m out of place",
+     "after import: dimensions: deck: the shape differs by 4472 m",
+     "after import: dimensions: chair: the shape differs by 571.7 m"
+    ],
+    "other": [
+     "in the file: identity: deck was found by a stated mapping, not by its id",
+     "in the file: identity: chair was found by a stated mapping, not by its id",
+     "in the file: names: deck: \"Deck\" arrived as \"EXACT#1\"",
+     "in the file: names: chair: \"Chair\" arrived as \"VISUAL_ONLY#1\"",
+     "after import: identity: deck was found by a stated mapping, not by its id",
+     "after import: identity: chair was found by a stated mapping, not by its id",
+     "after import: names: deck: \"Deck\" arrived as \"EXACT_mesh_\"",
+     "after import: names: chair: \"Chair\" arrived as \"VISUAL_ONLY_mesh_\""
+    ]
+   }
+  },
+  {
+   "id": "mvr-dmx-flat",
+   "app": "dmx",
+   "format": "mvr",
+   "use": "lighting-rig",
+   "input": {
+    "file": "good/flat.mvr",
+    "sha256": "e56489a3b7cf458dbb81b4d689efb176590d79007ddce09eac7ed4f5f6c6d647"
+   },
+   "account": {
+    "tool": "BlenderDMX",
+    "version": "2.3.2",
+    "build": null,
+    "options": "import dialog defaults",
+    "plugins": {
+     "Blender": "5.3.1+6dba84d904e6"
+    },
+    "fixtures": [
+     {
+      "id": "F1",
+      "name": "Spot 1",
+      "profile": "spot.gdtf",
+      "mode": "Basic",
+      "channels": 3,
+      "parent": null,
+      "position": [
+       1,
+       3,
+       6
+      ],
+      "turn": [
+       [
+        7.549790126404332e-8,
+        -1,
+        0
+       ],
+       [
+        1,
+        7.549790126404332e-8,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ],
+      "aimed": false,
+      "target": {
+       "id": "P1",
+       "position": [
+        0,
+        0,
+        0
+       ]
+      },
+      "breaks": [
+       {
+        "break": 1,
+        "universe": 1,
+        "address": 1,
+        "channels": 3
+       }
+      ]
+     },
+     {
+      "id": "F2",
+      "name": "Spot 2",
+      "profile": "spot.gdtf",
+      "mode": "Basic",
+      "channels": 3,
+      "parent": null,
+      "position": [
+       1,
+       4,
+       6
+      ],
+      "turn": [
+       [
+        7.549790126404332e-8,
+        -1,
+        0
+       ],
+       [
+        1,
+        7.549790126404332e-8,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ],
+      "aimed": false,
+      "target": {
+       "id": "P2",
+       "position": [
+        0,
+        -2,
+        0
+       ]
+      },
+      "breaks": [
+       {
+        "break": 1,
+        "universe": 1,
+        "address": 4,
+        "channels": 3
+       }
+      ]
+     }
+    ],
+    "definitions": {
+     "spot.gdtf": {
+      "digest": "51d14681d7378934313353e231916599aa35a48fbf6e735023c9d532ac391141",
+      "name": "Spot",
+      "id": "T-1",
+      "geometries": [
+       "Body",
+       "Arm",
+       "Head",
+       "Beam"
+      ],
+      "modes": [
+       {
+        "name": "Basic",
+        "footprint": 3,
+        "geometries": [
+         "Arm",
+         "Beam",
+         "Body",
+         "Head"
+        ]
+       }
+      ]
+     }
+    },
+    "groups": [
+     "Rig"
+    ]
+   },
+   "result": {
+    "stages": {
+     "produced": "PASS",
+     "parsed": "PASS",
+     "imported": "PASS",
+     "semantics": "PASS",
+     "roundTrip": "NOT_RUN",
+     "accepted": "NOT_RUN"
+    },
+    "qualified": false,
+    "mandatory": [],
+    "other": []
+   }
+  },
+  {
+   "id": "mvr-dmx-nested",
+   "app": "dmx",
+   "format": "mvr",
+   "use": "lighting-rig",
+   "input": {
+    "file": "good/nested.mvr",
+    "sha256": "074b2156fff680e174c06164f7693079f94ef91643a543b76fb0262b5d205fcb"
+   },
+   "account": {
+    "tool": "BlenderDMX",
+    "version": "2.3.2",
+    "build": null,
+    "options": "import dialog defaults",
+    "plugins": {
+     "Blender": "5.3.1+6dba84d904e6"
+    },
+    "fixtures": [
+     {
+      "id": "F1",
+      "name": "Spot 1",
+      "profile": "spot.gdtf",
+      "mode": "Basic",
+      "channels": 3,
+      "parent": "Bar & clamps",
+      "position": [
+       1,
+       1.1920928955078125e-7,
+       0
+      ],
+      "turn": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ],
+      "aimed": false,
+      "target": {
+       "id": "05bc494f-d002-449b-b87b-618ce4379806",
+       "position": [
+        0,
+        0,
+        0
+       ]
+      },
+      "breaks": [
+       {
+        "break": 1,
+        "universe": 1,
+        "address": 1,
+        "channels": 3
+       }
+      ]
+     },
+     {
+      "id": "F2",
+      "name": "Spot 2",
+      "profile": "spot.gdtf",
+      "mode": "Basic",
+      "channels": 3,
+      "parent": "Bar & clamps",
+      "position": [
+       2,
+       1.1920928955078125e-7,
+       0
+      ],
+      "turn": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ],
+      "aimed": false,
+      "target": {
+       "id": "4f348d36-f18f-4a85-b7ae-6e46482cb142",
+       "position": [
+        0,
+        0,
+        0
+       ]
+      },
+      "breaks": [
+       {
+        "break": 1,
+        "universe": 1,
+        "address": 4,
+        "channels": 3
+       }
+      ]
+     }
+    ],
+    "definitions": {
+     "spot.gdtf": {
+      "digest": "51d14681d7378934313353e231916599aa35a48fbf6e735023c9d532ac391141",
+      "name": "Spot",
+      "id": "T-1",
+      "geometries": [
+       "Body",
+       "Arm",
+       "Head",
+       "Beam"
+      ],
+      "modes": [
+       {
+        "name": "Basic",
+        "footprint": 3,
+        "geometries": [
+         "Arm",
+         "Beam",
+         "Body",
+         "Head"
+        ]
+       }
+      ]
+     }
+    },
+    "groups": [
+     "Bar & clamps"
+    ]
+   },
+   "result": {
+    "stages": {
+     "produced": "PASS",
+     "parsed": "PASS",
+     "imported": "PASS",
+     "semantics": "FAIL",
+     "roundTrip": "NOT_RUN",
+     "accepted": "NOT_RUN"
+    },
+    "qualified": false,
+    "mandatory": [
+     "after import: placement: F1: 6.708 m out of place",
+     "after import: placement: F1: turned by 90°",
+     "after import: placement: F2: 7.28 m out of place",
+     "after import: placement: F2: turned by 90°",
+     "after import: focus: F1: focus is missing",
+     "after import: focus: F2: focus is missing"
+    ],
+    "other": []
+   }
+  },
+  {
+   "id": "mvr-dmx-no-gdtf",
+   "app": "dmx",
+   "format": "mvr",
+   "use": "lighting-rig",
+   "input": {
+    "file": "bad/flat.mvr",
+    "sha256": "5a0fa1a9560a326690ae8e2612292905016a1c4253cbbab31747abd5658009f4"
+   },
+   "account": {
+    "tool": "BlenderDMX",
+    "version": "2.3.2",
+    "build": null,
+    "options": "import dialog defaults",
+    "plugins": {
+     "Blender": "5.3.1+6dba84d904e6"
+    },
+    "fixtures": [
+     {
+      "id": "F1",
+      "name": "Spot 1",
+      "profile": "BlenderDMX@RysyParLED@version7.gdtf",
+      "mode": "RGBW",
+      "channels": 6,
+      "parent": null,
+      "position": [
+       1,
+       3,
+       6
+      ],
+      "turn": [
+       [
+        -0.9486832618713379,
+        -0.2797514498233795,
+        0.14744195342063904
+       ],
+       [
+        0.3162277638912201,
+        -0.8392543196678162,
+        0.4423258602619171
+       ],
+       [
+        0,
+        0.4662524163722992,
+        0.8846517205238342
+       ]
+      ],
+      "aimed": true,
+      "target": {
+       "id": "P1",
+       "position": [
+        0,
+        0,
+        0
+       ]
+      },
+      "breaks": [
+       {
+        "break": 1,
+        "universe": 1,
+        "address": 1,
+        "channels": 6
+       }
+      ]
+     },
+     {
+      "id": "F2",
+      "name": "Spot 2",
+      "profile": "BlenderDMX@RysyParLED@version7.gdtf",
+      "mode": "RGBW",
+      "channels": 6,
+      "parent": null,
+      "position": [
+       1,
+       4,
+       6
+      ],
+      "turn": [
+       [
+        -0.986393928527832,
+        -0.11544868350028992,
+        0.11704114824533463
+       ],
+       [
+        0.16439898312091827,
+        -0.6926921010017395,
+        0.702246904373169
+       ],
+       [
+        0,
+        0.711933434009552,
+        0.702246904373169
+       ]
+      ],
+      "aimed": true,
+      "target": {
+       "id": "P2",
+       "position": [
+        0,
+        -2,
+        0
+       ]
+      },
+      "breaks": [
+       {
+        "break": 1,
+        "universe": 1,
+        "address": 4,
+        "channels": 6
+       }
+      ]
+     }
+    ],
+    "definitions": {
+     "BlenderDMX@RysyParLED@version7.gdtf": {
+      "digest": "b9dfa78c061a3e628c8589e6e36e40970a700430306f518473ec5ac9206b2d6b",
+      "name": "RysyParLED",
+      "id": "77D0E573-ADBB-40D7-BBDF-264D833D7ABE",
+      "geometries": [
+       "Body",
+       "Beam",
+       "Yoke"
+      ],
+      "modes": [
+       {
+        "name": "RGBW",
+        "footprint": 6,
+        "geometries": [
+         "Beam",
+         "Body"
+        ]
+       },
+       {
+        "name": "RGBA",
+        "footprint": 6,
+        "geometries": [
+         "Beam",
+         "Body"
+        ]
+       }
+      ]
+     }
+    },
+    "groups": [
+     "Rig"
+    ]
+   },
+   "result": {
+    "stages": {
+     "produced": "PASS",
+     "parsed": "PASS",
+     "imported": "PASS",
+     "semantics": "FAIL",
+     "roundTrip": "NOT_RUN",
+     "accepted": "NOT_RUN"
+    },
+    "qualified": false,
+    "mandatory": [
+     "in the file: patch: not measured",
+     "in the file: files: spot.gdtf did not travel with the file",
+     "in the file: files: spot.gdtf is referred to and missing",
+     "after import: placement: F1: turned by 76.09°",
+     "after import: placement: F2: turned by 90.51°",
+     "after import: patch: F1: 1.1 \"Basic\" arrived as 1.1 \"RGBW\"",
+     "after import: patch: F1: 6 channels, 3 in the source",
+     "after import: patch: F2: 1.4 \"Basic\" arrived as 1.4 \"RGBW\"",
+     "after import: patch: F2: 6 channels, 3 in the source",
+     "after import: patch: F2 and F1 share address 1.4",
+     "after import: files: spot.gdtf did not travel with the file"
+    ],
+    "other": []
+   }
+  },
+  {
+   "id": "gdtf-dmx",
+   "app": "dmx",
+   "format": "gdtf",
+   "use": "fixture-definition",
+   "input": {
+    "file": "good/flat.mvr",
+    "sha256": "e56489a3b7cf458dbb81b4d689efb176590d79007ddce09eac7ed4f5f6c6d647"
+   },
+   "account": {
+    "tool": "BlenderDMX",
+    "version": "2.3.2",
+    "build": null,
+    "options": "import dialog defaults",
+    "plugins": {
+     "Blender": "5.3.1+6dba84d904e6"
+    },
+    "fixtures": [
+     {
+      "id": "F1",
+      "name": "Spot 1",
+      "profile": "spot.gdtf",
+      "mode": "Basic",
+      "channels": 3,
+      "parent": null,
+      "position": [
+       1,
+       3,
+       6
+      ],
+      "turn": [
+       [
+        7.549790126404332e-8,
+        -1,
+        0
+       ],
+       [
+        1,
+        7.549790126404332e-8,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ],
+      "aimed": false,
+      "target": {
+       "id": "P1",
+       "position": [
+        0,
+        0,
+        0
+       ]
+      },
+      "breaks": [
+       {
+        "break": 1,
+        "universe": 1,
+        "address": 1,
+        "channels": 3
+       }
+      ]
+     },
+     {
+      "id": "F2",
+      "name": "Spot 2",
+      "profile": "spot.gdtf",
+      "mode": "Basic",
+      "channels": 3,
+      "parent": null,
+      "position": [
+       1,
+       4,
+       6
+      ],
+      "turn": [
+       [
+        7.549790126404332e-8,
+        -1,
+        0
+       ],
+       [
+        1,
+        7.549790126404332e-8,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ],
+      "aimed": false,
+      "target": {
+       "id": "P2",
+       "position": [
+        0,
+        -2,
+        0
+       ]
+      },
+      "breaks": [
+       {
+        "break": 1,
+        "universe": 1,
+        "address": 4,
+        "channels": 3
+       }
+      ]
+     }
+    ],
+    "definitions": {
+     "spot.gdtf": {
+      "digest": "51d14681d7378934313353e231916599aa35a48fbf6e735023c9d532ac391141",
+      "name": "Spot",
+      "id": "T-1",
+      "geometries": [
+       "Body",
+       "Arm",
+       "Head",
+       "Beam"
+      ],
+      "modes": [
+       {
+        "name": "Basic",
+        "footprint": 3,
+        "geometries": [
+         "Arm",
+         "Beam",
+         "Body",
+         "Head"
+        ]
+       }
+      ]
+     }
+    },
+    "groups": [
+     "Rig"
+    ]
+   },
+   "result": {
+    "stages": {
+     "produced": "PASS",
+     "parsed": "PASS",
+     "imported": "PASS",
+     "semantics": "PASS",
+     "roundTrip": "NOT_RUN",
+     "accepted": "NOT_RUN"
+    },
+    "qualified": false,
+    "mandatory": [],
+    "other": []
+   }
+  },
+  {
+   "id": "gdtf-dmx-lost-geometry",
+   "app": "dmx",
+   "format": "gdtf",
+   "use": "fixture-definition",
+   "input": {
+    "file": "bad/yoke.mvr",
+    "sha256": "3fd597e58016db92dd2ec5a88f0d319fc748400da639e1213e8dc4f7d221d7bf"
+   },
+   "account": {
+    "tool": "BlenderDMX",
+    "version": "2.3.2",
+    "build": null,
+    "options": "import dialog defaults",
+    "plugins": {
+     "Blender": "5.3.1+6dba84d904e6"
+    },
+    "fixtures": [
+     {
+      "id": "F1",
+      "name": "Spot 1",
+      "profile": "spot.gdtf",
+      "mode": "Basic",
+      "channels": 3,
+      "parent": null,
+      "position": [
+       1,
+       3,
+       6
+      ],
+      "turn": [
+       [
+        -0.9486832618713379,
+        -0.2797514498233795,
+        0.14744195342063904
+       ],
+       [
+        0.3162277638912201,
+        -0.8392543196678162,
+        0.4423258602619171
+       ],
+       [
+        0,
+        0.4662524163722992,
+        0.8846517205238342
+       ]
+      ],
+      "aimed": true,
+      "target": {
+       "id": "P1",
+       "position": [
+        0,
+        0,
+        0
+       ]
+      },
+      "breaks": [
+       {
+        "break": 1,
+        "universe": 1,
+        "address": 1,
+        "channels": 3
+       }
+      ]
+     },
+     {
+      "id": "F2",
+      "name": "Spot 2",
+      "profile": "spot.gdtf",
+      "mode": "Basic",
+      "channels": 3,
+      "parent": null,
+      "position": [
+       1,
+       4,
+       6
+      ],
+      "turn": [
+       [
+        -0.986393928527832,
+        -0.11544868350028992,
+        0.11704114824533463
+       ],
+       [
+        0.16439898312091827,
+        -0.6926921010017395,
+        0.702246904373169
+       ],
+       [
+        0,
+        0.711933434009552,
+        0.702246904373169
+       ]
+      ],
+      "aimed": true,
+      "target": {
+       "id": "P2",
+       "position": [
+        0,
+        -2,
+        0
+       ]
+      },
+      "breaks": [
+       {
+        "break": 1,
+        "universe": 1,
+        "address": 4,
+        "channels": 3
+       }
+      ]
+     }
+    ],
+    "definitions": {
+     "spot.gdtf": {
+      "digest": "435dfd9e842cf5d0801515fcd5eb1bb4e41d174b2795e08e01c62f2ae8dc5259",
+      "name": "Spot",
+      "id": "T-1",
+      "geometries": [
+       "Body",
+       "Arm",
+       "Head",
+       "Beam"
+      ],
+      "modes": [
+       {
+        "name": "Basic",
+        "footprint": 3,
+        "geometries": [
+         "Beam",
+         "Body",
+         "Head"
+        ]
+       }
+      ]
+     }
+    },
+    "groups": [
+     "Rig"
+    ]
+   },
+   "result": {
+    "stages": {
+     "produced": "PASS",
+     "parsed": "PASS",
+     "imported": "PASS",
+     "semantics": "FAIL",
+     "roundTrip": "NOT_RUN",
+     "accepted": "NOT_RUN"
+    },
+    "qualified": false,
+    "mandatory": [
+     "in the file: definition: T-1: the definition is not the same file",
+     "in the file: definition: T-1: mode \"Basic\" refers to geometry \"Yoke\", which does not exist",
+     "after import: definition: T-1: the definition is not the same file"
+    ],
+    "other": []
+   }
+  }
+ ],
+ "parsers": [
+  {
+   "tool": "IfcOpenShell",
+   "version": "0.9.0.post1",
+   "input": "good/wall.ifc",
+   "schema": "IFC4",
+   "voids": [
+    [
+     "0WallWallWallWallWall1",
+     "0OpenOpenOpenOpenOpen1"
+    ]
+   ],
+   "volumesM3": {
+    "IfcWall": 2,
+    "IfcOpeningElement": 0.4
+   }
+  },
+  {
+   "tool": "OpenUSD",
+   "version": "0.26.11",
+   "input": "good/root.usda",
+   "metersPerUnit": 0.01,
+   "ids": {
+    "/Scene/Group/wall": "wall",
+    "/Scene/cam": "cam",
+    "/Scene/key": "key"
+   },
+   "wallMaterial": "/Scene/Paint",
+   "cameraKeys": [
+    0,
+    24
+   ]
+  },
+  {
+   "tool": "IfcOpenShell",
+   "version": "0.9.0.post1",
+   "input": "bad/wall.ifc",
+   "schema": "IFC4",
+   "voids": [],
+   "volumesM3": {
+    "IfcWall": 2.4,
+    "IfcOpeningElement": 0.4
+   }
+  },
+  {
+   "tool": "OpenUSD",
+   "version": "0.26.11",
+   "input": "bad/root.usda",
+   "metersPerUnit": 0.01,
+   "ids": {
+    "/Scene/Group/wall": "wall",
+    "/Scene/cam": "cam",
+    "/Scene/key": "key"
+   },
+   "wallMaterial": "/Scene/Paint",
+   "cameraKeys": []
+  }
+ ]
+}

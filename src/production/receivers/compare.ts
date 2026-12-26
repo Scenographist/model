@@ -2,17 +2,34 @@
 import { Refusal } from '../../core/refusal.ts';
 import type { P3 } from '../../spatial/geometry/exact.ts';
 import { SCENE, convertOrientation, frameChange, transform, type Mat3 } from '../../spatial/geometry/frames.ts';
-import { FIELDS, type Comparison, type Field, type FieldStatus, type Item, type Profile, type Readback, type Source } from './contract.ts';
+import { FIELDS, type Comparison, type Field, type FieldStatus, type Item, type Motion, type Profile, type Readback, type Source } from './contract.ts';
 
 const gap = (a: P3, b: P3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 const far = (a: readonly P3[], b: readonly P3[]) => (b.length ? Math.max(...a.map((p) => Math.min(...b.map((q) => gap(p, q))))) : Infinity);
 const spread = (a: readonly P3[], b: readonly P3[]) => Math.max(far(a, b), far(b, a));
 const middle = (c: readonly P3[]): P3 => [0, 1, 2].map((k) => { const v = c.map((p) => p[k]!); return (Math.min(...v) + Math.max(...v)) / 2; }) as unknown as P3;
 const diagonal = (c: readonly P3[]) => Math.max(...c.map((p) => gap(p, middle(c)))) * 2;
+/** Where a movement is at a time: straight between two keys, still outside them. */
+const during = (m: Motion, t: number): P3 => {
+  const k = m.times.findIndex((x) => x >= t);
+  if (k <= 0) return m.positions[k === 0 ? 0 : m.positions.length - 1]!;
+  const [a, b] = [m.times[k - 1]!, m.times[k]!], [p, q] = [m.positions[k - 1]!, m.positions[k]!];
+  return p.map((x, i) => x + ((q[i]! - x) * (t - a)) / (b - a)) as unknown as P3;
+};
 /** Angle between two rotations: 2·asin(|A − B| / √8). Unlike acos of the trace, this keeps its digits near zero. */
 export const angleBetween = (a: Mat3, b: Mat3) => (2 * Math.asin(Math.min(1, Math.hypot(...a.flatMap((r, i) => r.map((x, j) => x - b[i]![j]!))) / Math.SQRT2 / 2)) * 180) / Math.PI;
 const metres = (x: number) => `${Number(x.toPrecision(4))} m`;
 const FACTORS: readonly [number, string][] = [[1000, 'millimetres were read as metres'], [0.001, 'metres were read as millimetres'], [100, 'centimetres were read as metres'], [0.01, 'metres were read as centimetres'], [10, 'the unit is ten times too large'], [0.1, 'the unit is ten times too small']];
+
+/** Every field that this object gives something to compare in. */
+const carries = (s: Item): Field[] => {
+  const has: [unknown, Field[]][] = [
+    [s.name, ['names']], [s.parent, ['hierarchy']], [s.corners, ['units', 'placement', 'dimensions']], [s.position, ['units', 'placement']], [s.axes, ['placement']], [s.volumeM3, ['dimensions']],
+    [s.className, ['classes']], [s.layer, ['layers']], [s.materials?.length, ['materials']], [s.materials?.some((m) => m.textures.length), ['textures']], [s.light, ['lights']], [s.camera, ['camera']],
+    [s.motion, ['animation', 'timing']], [s.focus, ['focus']], [s.patch, ['patch']], [s.definition, ['definition']],
+  ];
+  return [...new Set(has.flatMap(([v, f]) => (v === null || v === undefined || v === '' || v === 0 || v === false ? [] : f)))];
+};
 
 export function compare(profile: Profile, source: Source, got: Readback, mapping: Readonly<Record<string, string>> = {}): Comparison {
   if (got.format !== profile.format) throw new Refusal('WRONG_PROFILE', `a ${got.format} readback was given to the ${profile.format} profile`);
@@ -29,7 +46,12 @@ export function compare(profile: Profile, source: Source, got: Readback, mapping
   for (const s of source.items) {
     const id = s.id!, hits = got.items.filter((i) => idOf(i) === id);
     hits.forEach((h) => matched.add(h));
-    if (hits.length !== 1) { say('identity', hits.length ? `${id} arrived ${hits.length} times` : `${id} is missing`); continue; }
+    if (hits.length !== 1) {
+      // What did not arrive kept nothing. A use that does not need ids must not pass on it.
+      const why = hits.length ? `${id} arrived ${hits.length} times` : `${id} is missing`;
+      for (const f of ['identity', ...carries(s)] as const) say(f, why);
+      continue;
+    }
     const g = hits[0]!;
     check('identity', g.id === id, () => `${id} was found by a stated mapping, not by its id`);
     check('names', g.name === s.name, () => `${id}: "${s.name}" arrived as "${g.name}"`);
@@ -51,10 +73,16 @@ export function compare(profile: Profile, source: Source, got: Readback, mapping
       }
     } else if (s.position) {
       if (!g.position) say('placement', `${id}: no position arrived`);
-      else { const d = gap(g.position, to(s.position)); check('placement', d <= tol.lengthM, () => `${id}: ${metres(d)} out of place`); }
+      else {
+        const want = to(s.position), d = gap(g.position, want), factor = FACTORS.find(([k]) => Math.hypot(...want) > tol.lengthM && gap(g.position!, want.map((x) => x * k) as unknown as P3) <= tol.lengthM * Math.max(1, k));
+        check('units', !factor, () => `${id}: ${factor![1]}`);
+        check('placement', d <= tol.lengthM, () => `${id}: ${metres(d)} out of place`);
+      }
     }
+    // A box shows its turn by its corners. A point does not.
+    if (s.axes && !g.axes && !s.corners) silent.add('placement');
     if (s.axes && g.axes) { const d = angleBetween(g.axes, convertOrientation(s.axes, frameChange(SCENE, got.frame))); check('placement', d <= tol.angleDeg, () => `${id}: turned by ${Number(d.toPrecision(4))}°`); }
-    if (s.volumeM3 !== null) { if (g.volumeM3 === null) { if (!s.corners) silent.add('dimensions'); } else check('dimensions', Math.abs(g.volumeM3 / s.volumeM3 - 1) <= 1e-6, () => `${id}: ${g.volumeM3} m³, ${s.volumeM3} m³ in the source`); }
+    if (s.volumeM3 !== null) { if (g.volumeM3 === null) silent.add('dimensions'); else check('dimensions', Math.abs(g.volumeM3 / s.volumeM3 - 1) <= 1e-6, () => `${id}: ${g.volumeM3} m³, ${s.volumeM3} m³ in the source`); }
 
     if (s.className) check('classes', g.className === s.className, () => `${id}: ${s.className} arrived as ${g.className ?? 'no class'}`);
     if (s.layer) check('layers', g.layer === s.layer, () => `${id}: layer ${s.layer} arrived as ${g.layer ?? 'none'}`);
@@ -69,8 +97,10 @@ export function compare(profile: Profile, source: Source, got: Readback, mapping
       const m = s.motion, h = g.motion;
       if (!h) say('animation', `${id}: the movement is missing`);
       else {
-        check('timing', h.times.length === m.times.length && h.times.every((t, k) => Math.abs(t - m.times[k]!) < 1e-6), () => `${id}: keys at ${h.times.join(', ')} s, ${m.times.join(', ')} s in the source`);
-        check('animation', h.positions.length === m.positions.length && h.positions.every((p, k) => gap(p, to(m.positions[k]!)) <= tol.lengthM), () => `${id}: the path differs`);
+        // Some applications write a key for every frame. That is the same movement when it starts, ends and lies the same.
+        const baked = h.times.length > m.times.length && m.times.length > 1, near = (a: number | undefined, b: number | undefined) => Math.abs((a ?? NaN) - (b ?? NaN)) < 1e-6;
+        check('timing', baked ? near(h.times[0], m.times[0]) && near(h.times.at(-1), m.times.at(-1)) : h.times.length === m.times.length && h.times.every((t, k) => near(t, m.times[k])), () => `${id}: keys at ${h.times.join(', ')} s, ${m.times.join(', ')} s in the source`);
+        check('animation', baked ? h.positions.length === h.times.length && [...h.times, ...m.times].every((t) => gap(during(h, t), to(during(m, t))) <= tol.lengthM) : h.positions.length === m.positions.length && h.positions.every((p, k) => gap(p, to(m.positions[k]!)) <= tol.lengthM), () => `${id}: the path differs`);
       }
     }
     if (s.focus) check('focus', !!g.focus && gap(g.focus, to(s.focus)) <= tol.lengthM, () => `${id}: focus ${g.focus ? `${metres(gap(g.focus, to(s.focus!)))} away` : 'is missing'}`);

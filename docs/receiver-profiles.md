@@ -58,10 +58,10 @@ Orientation is conjugated with the same axes, C·R·Cᵀ. No conversion is appli
 
 | Format | Specification | Read | Refused | Listed as unread |
 |---|---|---|---|---|
-| GLB | glTF 2.0 | node tree, float positions, metallic-roughness materials, texture links, perspective cameras, punctual lights, translation keys | node matrices, sparse or packed accessors, every other required extension | skins, morph targets, rotation, scale and weight keys, what happens between STEP and cubic keys, further animations of a node, movement passed on to children, orthographic cameras, emissive and occlusion textures, optional extensions |
-| USD | text `#usda 1.0` | sublayers, unit, up axis, translate / rotateXYZ / scale, cubes, meshes, cameras, sphere lights, time samples | variants, classes, other transform operations, layers whose units differ, binary USD | what references and payloads bring in, every other prim type, every value over time except translation, movement passed on to children |
-| IFC | IFC4, ISO 10303-21 text | straight sweeps of rectangles and polylines, voids, groups, map conversion | text that is not Part 21 | other shapes, per part; other classes, as a problem |
-| STEP | AP203 and AP214, ISO 10303-21 text | planes, right cylinders, lines, arcs, assemblies | text that is not Part 21 | other surfaces, per part; other kinds of solid and solids outside the assembly, as a problem |
+| GLB | glTF 2.0 | node tree, float positions, metallic-roughness materials, texture links, perspective cameras, punctual lights, translation keys | triangles whose corners do not come in threes, node matrices, sparse or packed accessors, every other required extension | skins, morph targets, rotation, scale and weight keys, what happens between STEP and cubic keys, further animations of a node, movement passed on to children, orthographic cameras, emissive and occlusion textures, optional extensions |
+| USD | text `#usda 1.0` | sublayers, unit, up axis, translate / rotateXYZ / scale, cubes, meshes, cameras, sphere lights, time samples | a property or prim that does not end with its line, variants, classes, other transform operations, layers whose units differ, binary USD | what references and payloads bring in, every other prim type, every value over time except translation |
+| IFC | IFC4, ISO 10303-21 text | straight sweeps of rectangles and polylines, voids, groups, map conversion | text that is not Part 21 | other shapes, per part; other classes and a header without its description and name, as a problem |
+| STEP | AP203 and AP214, ISO 10303-21 text | planes, right cylinders, lines, arcs, assemblies | text that is not Part 21 | other surfaces, per part; other kinds of solid and solids outside the assembly, and a header without its description and name, as a problem |
 | DXF | ASCII group codes | 3DFACE, layers, `$INSUNITS` for in, ft, mm, cm, m | binary DXF | other entities, as a problem |
 | MVR | 1.6 (DIN SPEC 15801) | nested groups, fixtures, focus points, patch of the first break | other major versions, encrypted entries, compression other than STORE and DEFLATE | scene objects, supports, trusses, screens, projectors, later breaks, network addresses, `AUXData`, and every other element of a fixture |
 | GDTF | 1.2 (DIN SPEC 15800) | geometry names, DMX modes and offsets, first beam angle | other major versions | channels of geometry that is placed by reference |
@@ -111,6 +111,11 @@ Never run: Bonsai, Revit, Archicad, AutoCAD, LibreCAD, Unreal, Vectorworks, gran
 Objects match by id, or by a mapping the caller states. Labels are never used. A
 match through a mapping is still reported as a lost identity.
 
+What did not arrive kept nothing. An object that is missing, or that arrives twice, counts as a loss in every field that
+it carries. Before, only its identity was lost, so an empty import passed for a build sheet, a layout, a massing model and a
+fixture definition. A turn that nobody reported is `not-measured`, and so is a volume that nobody gave. A movement
+that comes back with a key for every frame is the same movement when it starts, ends and runs the same.
+
 ## Historical cases, reproduced at product `0c376906`
 
 **MVR fixture position.** The product's five nested rigs were written again at the pin
@@ -118,7 +123,8 @@ and read independently. All 15 fixtures are right in the file. A receiver that t
 fixture's local matrix as a world matrix lands them 3.0 to 11.2 m away. Those 15 distances
 match the stored BlenderDMX 2.3.2 measurements within 2 µm, and the turn of the four fixtures it does
 not re-aim matches within 0.001°. The fault is therefore in how that receiver version handles groups. The
-flat export has no groups and is not affected. BlenderDMX itself was not run here.
+flat export has no groups and is not affected. BlenderDMX itself shows the same with the fixtures of this repository, see
+[receiver-qualification.md](receiver-qualification.md). The product's rigs were not opened again here.
 
 **IFC opening.** Reproduced in [cad-options.md](cad-options.md): with no site datum, the
 wall and opening arrive as two proxies and the void relation is absent.
@@ -139,7 +145,7 @@ npm test -- tests/production/receivers/receivers.test.ts
 SCENO_PRODUCT_PATH=../scenographist SCENO_PRODUCT_MODULES=.scratch/product-modules npm test -- tests/production/receivers/product.test.ts
 ```
 
-Observed: 16 and 6 tests, all pass.
+Observed: 20 and 6 tests, all pass.
 
 ```bash
 npm test -- tests/production/receivers/hostile.test.ts
@@ -152,7 +158,7 @@ their own as well.
 
 ## Limits
 
-- No receiving application was run. Stored records are the product's own, made on the dates in their names.
+- The applications opened small fixtures, not product exports: [receiver-qualification.md](receiver-qualification.md). Stored records of real exports are the product's own, made on the dates in their names.
 - The damage is random and repeatable. It does not prove that no other file can stop a reader.
 - `unread` appears in the report and does not change an outcome. Whether a missing truss matters is for the reviewer.
 - The readers are small on purpose. GLB: float positions, no skins, matrices or compression; only translation keys. USD: text only, one transform stack, no variants. DXF: faces, not curves or dimension entities, which are reported as unread. MVR: the first DMX break only.
