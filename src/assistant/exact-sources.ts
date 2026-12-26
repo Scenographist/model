@@ -15,7 +15,7 @@ export function exactSources(records: readonly RetrievalSymbol[], scope: { reado
   return {
     query({ principal, project, text, commit, limit = 5 }) {
       const hits = principal === scope.principal && project === scope.project ? (byKey.get(text) ?? []).filter((h) => h.version === commit && scope.mayRead(h.locator.source)).slice(0, limit) : [];
-      return hits.length ? { status: "found", hits } : { status: "insufficient-evidence", hits: [] };
+      return hits.length ? { status: "found", support: "sufficient", hits } : { status: "insufficient-evidence", hits: [] };
     },
   };
 }

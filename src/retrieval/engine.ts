@@ -5,12 +5,15 @@
 // Nothing reaches an index, a statistic or a cache before it is authorised for
 // this principal, project and purpose. The answer to "nothing found" and "found
 // but not allowed" is the same object, so a denial cannot be told from an absence.
+import { deepFreeze } from "../policy/digest.ts";
 import { byText, digestOf } from "../research/canonical.ts";
 import { admitted, allowed, requireThat, type AdmissionPort, type PolicyPort, type Purpose } from "../research/ports.ts";
+import { CodeIndex } from "./code-index.ts";
 import { LexicalIndex, VectorIndex, contentWords, exactRanking, fuse, words, type Embedder, type Reranker } from "./adapters.ts";
 import { intact, subjectOf, type Chunk, type Locator } from "./corpus.ts";
 
-export type Arm = "exact" | "lexical" | "vector";
+/** `code` ranks declarations in place of `lexical`, which then only sees the claims. */
+export type Arm = "exact" | "lexical" | "code" | "vector";
 export interface Query {
   principal: string;
   project: string;
@@ -19,6 +22,8 @@ export interface Query {
   /** Code is answered for this exact commit only. */
   commit: string;
   limit?: number;
+  /** Only these. Everything else is left out before ranking, so it moves no score. */
+  filter?: { readonly kind?: Chunk["kind"]; /** Starts of paths, such as `worker/`. */ readonly paths?: readonly string[]; readonly domains?: readonly string[] };
 }
 export interface Hit {
   rank: number;
@@ -34,7 +39,12 @@ export interface Hit {
   /** True when another returned hit states the opposite. */
   disputed: boolean;
 }
-export type Answer = { status: "found"; hits: readonly Hit[] } | { status: "insufficient-evidence"; hits: readonly [] };
+/**
+ * `support` says whether the hits hold enough of the question to answer from.
+ * "weak" hits are places to read and nothing to answer with. It is judged from
+ * chunks this caller may read, so it tells nothing about others.
+ */
+export type Answer = { status: "found"; support: "sufficient" | "weak"; hits: readonly Hit[] } | { status: "insufficient-evidence"; hits: readonly [] };
 const NOTHING: Answer = Object.freeze({ status: "insufficient-evidence", hits: Object.freeze([]) as readonly [] });
 
 export interface EngineOptions {
@@ -48,11 +58,14 @@ export interface EngineOptions {
   reranker?: Reranker;
   /** Least share of the query's content words the best hit must hold, without an exact key. */
   minimumCoverage?: number;
+  /** Least share of what the question's words could score that the best declaration must reach. It stops only the plainest misses. */
+  minimumSupport?: number;
   /** Least cosine similarity for a vector hit. Such a hit may use other words than the query. */
   minimumSimilarity?: number;
   cacheSize?: number;
 }
-interface Scope { chunks: readonly Chunk[]; lexical: LexicalIndex | null; vector: VectorIndex | null }
+interface Ranked { readonly ids: readonly string[]; readonly support: "sufficient" | "weak" }
+interface Scope { chunks: readonly Chunk[]; lexical: LexicalIndex | null; code: CodeIndex | null; vector: VectorIndex | null }
 
 const stem = (word: string): string => (word.length > 4 ? word.replace(/(ings?|ed|es|s)$/, "") : word);
 /** Text that names one thing: a catalogue ID, a path, or a camelCase or snake_case symbol. */
@@ -71,20 +84,28 @@ export function coverage(query: string, chunk: Chunk): number {
   return found / (names.length + wanted.length);
 }
 
+const wanted = (c: Chunk, f: Query["filter"]): boolean =>
+  !f || ((!f.kind || c.kind === f.kind) && (!f.paths || f.paths.some((p) => c.locator.source.startsWith(p))) && (!f.domains || f.domains.includes(c.domain)));
+
 export class RetrievalEngine {
   #o: Required<Omit<EngineOptions, "embedder" | "reranker">> & Pick<EngineOptions, "embedder" | "reranker">;
   #corpus: string;
   #epoch = -1;
   #scopes = new Map<string, Scope>();
-  #answers = new Map<string, { ids: readonly string[] }>();
+  #answers = new Map<string, Ranked>();
+  /** Copies that nobody can change, so a digest taken once stays true. */
+  #chunks: readonly Chunk[];
   #byId: Map<string, Chunk>;
+  #subjects: ReadonlyMap<string, string>;
 
   constructor(options: EngineOptions) {
-    this.#o = { arms: ["exact", "lexical"], minimumCoverage: 0.5, minimumSimilarity: 0.5, cacheSize: 256, ...options };
+    this.#o = { arms: ["exact", "lexical"], minimumCoverage: 0.5, minimumSupport: 0.13, minimumSimilarity: 0.5, cacheSize: 256, ...options };
     // An unadmitted model may not even be started; the built-in fakes have no artifact.
     requireThat(!this.#o.arms.includes("vector") || this.#o.embedder, "no-embedder");
-    this.#byId = new Map(options.chunks.map((c) => [c.id, c]));
-    requireThat(this.#byId.size === options.chunks.length && options.chunks.every(intact), "corpus-altered");
+    this.#chunks = options.chunks.map((c) => deepFreeze(structuredClone(c)));
+    this.#byId = new Map(this.#chunks.map((c) => [c.id, c]));
+    requireThat(this.#byId.size === this.#chunks.length && this.#chunks.every(intact), "corpus-altered");
+    this.#subjects = new Map(this.#chunks.map((c) => [c.id, subjectOf(c)]));
     this.#corpus = digestOf([...this.#byId.keys()].sort(byText));
   }
 
@@ -92,10 +113,10 @@ export class RetrievalEngine {
     return digest === null || admitted(this.#o.admission, { subjectDigest: digest, project: query.project, purpose: query.purpose, now: this.#o.now() }, epoch);
   }
   #mayUse(chunk: Chunk, query: Query, epoch: number): boolean {
-    const now = this.#o.now();
-    return chunk.project === query.project && (chunk.commit === null || chunk.commit === query.commit) && intact(chunk) &&
-      allowed(this.#o.policy, { principal: query.principal, project: query.project, classification: chunk.classification, purpose: query.purpose, operation: "retrieve", origin: chunk.kind, subject: subjectOf(chunk), now }) &&
-      admitted(this.#o.admission, { subjectDigest: subjectOf(chunk), project: query.project, purpose: query.purpose, now }, epoch);
+    const now = this.#o.now(), subject = this.#subjects.get(chunk.id) as string;
+    return chunk.project === query.project && (chunk.commit === null || chunk.commit === query.commit) &&
+      allowed(this.#o.policy, { principal: query.principal, project: query.project, classification: chunk.classification, purpose: query.purpose, operation: "retrieve", origin: chunk.kind, subject, now }) &&
+      admitted(this.#o.admission, { subjectDigest: subject, project: query.project, purpose: query.purpose, now }, epoch);
   }
 
   /** Everything a cached value depends on. The principal and the set of allowed chunks are part of it. */
@@ -124,17 +145,20 @@ export class RetrievalEngine {
     const held = this.#scopes.get(key);
     if (held) return held;
     const { arms, embedder } = this.#o;
-    const scope = { chunks, lexical: arms.includes("lexical") ? new LexicalIndex(chunks) : null, vector: arms.includes("vector") ? new VectorIndex(chunks, embedder as Embedder) : null };
-    if (this.#scopes.size >= 16) this.purge();
+    const code = arms.includes("code");
+    const scope = { chunks, lexical: arms.includes("lexical") ? new LexicalIndex(code ? chunks.filter((c) => c.kind !== "symbol") : chunks) : null, code: code ? new CodeIndex(chunks.filter((c) => c.kind === "symbol")) : null, vector: arms.includes("vector") ? new VectorIndex(chunks, embedder as Embedder) : null };
+    // One goes, not all: a caller who keeps changing the filter may not empty everybody's cache.
+    if (this.#scopes.size >= 16) { const [oldest, old] = this.#scopes.entries().next().value as [string, Scope]; old.lexical?.close(); this.#scopes.delete(oldest); }
     this.#scopes.set(key, scope);
     return scope;
   }
 
-  #rank(scope: Scope, query: Query): string[] {
-    const { arms, reranker, minimumCoverage, minimumSimilarity } = this.#o, depth = 50;
+  #rank(scope: Scope, query: Query): Ranked {
+    const { arms, reranker, minimumCoverage, minimumSupport, minimumSimilarity } = this.#o, depth = 50;
     const exact = arms.includes("exact") ? exactRanking(scope.chunks, query.text) : [];
     const near = scope.vector?.search(query.text, depth, minimumSimilarity) ?? [];
-    const others = [scope.lexical?.search(query.text, depth) ?? [], near];
+    const code = scope.code?.search(query.text, depth, minimumSupport) ?? [];
+    const others = [scope.lexical?.search(query.text, depth) ?? [], code, near];
     // An identifier the caller spelled out is what they asked for: it leads, and fusion orders the rest.
     const fused = fuse([...(exact.length ? [exact] : []), ...others]);
     let rest = fused.filter((id) => !exact.includes(id));
@@ -144,40 +168,48 @@ export class RetrievalEngine {
       rest = [...order, ...rest.slice(20)];
     }
     // Weak overlap is not evidence. Chunks below the bar are dropped one by one, not only when all of them are weak.
-    return [...exact, ...rest.filter((id) => near.includes(id) || coverage(query.text, this.#byId.get(id) as Chunk) >= minimumCoverage)];
+    const ids = [...exact, ...rest.filter((id) => near.includes(id) || code.includes(id) || coverage(query.text, this.#byId.get(id) as Chunk) >= minimumCoverage)];
+    // The other arms have a bar of their own. The code arm returns its best whatever it is worth, so it is asked again,
+    // and a claim or a near vector that passed its bar stands without it.
+    const alone = scope.code !== null && ids.every((id) => (this.#byId.get(id) as Chunk).kind === "symbol" && !near.includes(id));
+    return { ids, support: !alone || (scope.code as CodeIndex).sufficient(query.text, ids.slice(0, 5)) ? "sufficient" : "weak" };
   }
 
   query(query: Query): Answer {
     const limit = query.limit ?? 5;
-    requireThat(Number.isSafeInteger(limit) && limit >= 1 && limit <= 50 && query.text.length <= 4_000 && /^[0-9a-f]{40}$/.test(query.commit), "invalid-query");
+    requireThat(Number.isSafeInteger(limit) && limit >= 1 && limit <= 50 && query.text.length <= 4_000 && Object.values(query.filter ?? {}).every((v) => v === undefined || typeof v === "string" || v.length <= 200) && /^[0-9a-f]{40}$/.test(query.commit), "invalid-query");
     const epoch = this.#epochNow();
     if (epoch === null || query.purpose === "training") return NOTHING;
     const { embedder, reranker, arms } = this.#o;
     if ((arms.includes("vector") && !this.#artifactAllowed((embedder as Embedder).artifactDigest, query, epoch)) ||
         (reranker && !this.#artifactAllowed(reranker.artifactDigest, query, epoch))) return NOTHING;
-    const usable = this.#o.chunks.filter((c) => this.#mayUse(c, query, epoch));
+    const usable = this.#chunks.filter((c) => wanted(c, query.filter) && this.#mayUse(c, query, epoch));
     if (!usable.length) return NOTHING;
-    const scopeKey = this.cacheKey(query, epoch, usable.map((c) => c.id)), key = digestOf([scopeKey, query.text]);
-    let ids = this.#answers.get(key)?.ids;
-    if (!ids) {
-      ids = this.#withDisputes(this.#rank(this.#scope(scopeKey, usable), query), usable);
+    // A filter narrows the search. It never hides that somebody disagrees with a result.
+    const versions = this.#chunks.filter((c) => c.conflictGroup !== null && this.#mayUse(c, query, epoch));
+    const scopeKey = this.cacheKey(query, epoch, usable.map((c) => c.id)), key = digestOf([scopeKey, query.text, versions.map((c) => c.id).sort(byText)]);
+    let ranked = this.#answers.get(key);
+    if (!ranked) {
+      const { ids, support } = this.#rank(this.#scope(scopeKey, usable), query);
+      ranked = { ids: this.#withDisputes(ids, versions), support };
       if (this.#answers.size >= this.#o.cacheSize) this.#answers.delete(this.#answers.keys().next().value as string);
-      this.#answers.set(key, { ids });
+      this.#answers.set(key, ranked);
     }
+    const { ids, support } = ranked;
     // Second check, against the epoch as it is now. If anything moved while ranking, nothing is returned:
     // ranks computed under withdrawn permissions are themselves derived from them.
     if (this.#epochNow() !== epoch || !ids.every((id) => this.#mayUse(this.#byId.get(id) as Chunk, query, epoch))) return NOTHING;
     const hits = this.#present(ids, limit, epoch);
-    return this.#epochNow() === epoch && hits.length ? { status: "found", hits } : NOTHING;
+    return this.#epochNow() === epoch && hits.length ? { status: "found", support, hits } : NOTHING;
   }
 
   /** A disputed claim brings every version the caller may see, directly behind the first one that ranked. */
-  #withDisputes(ids: readonly string[], usable: readonly Chunk[]): string[] {
+  #withDisputes(ids: readonly string[], versions: readonly Chunk[]): string[] {
     const out = new Set<string>();
     for (const id of ids) {
       out.add(id);
       const group = (this.#byId.get(id) as Chunk).conflictGroup;
-      if (group !== null) for (const c of usable) if (c.conflictGroup === group) out.add(c.id);
+      if (group !== null) for (const c of versions) if (c.conflictGroup === group) out.add(c.id);
     }
     return [...out];
   }

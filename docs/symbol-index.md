@@ -49,9 +49,59 @@ node bin/run.mjs scripts/measure-index.ts ../scenographist reference.json
 
 Reference digest: `d4d15b729bf93de93bc50f97eb1813dca88b95de366eaceedd8558ebeaefa1a1`. The file isn't committed.
 
+## The pin and the latest product
+
+Product PR 873 was merged on 2026-12-25 (`de9c8fb443edabf386632455b8d18275ade38685`). The pin has not moved: that is a decision of its own. Measured on a throwaway checkout, with the reference made again for the newer commit:
+
+| | Pin `0c376906`, its own builder | Pin, builder of `c6376331` | `c6376331571a555799a2dfd069d705c2d3f6816a`, its own builder |
+| --- | ---: | ---: | ---: |
+| TypeScript | 99.4% of 8,399 | 100% | 100% of 9,248 |
+| TSX | 100% of 1,633 | 100% | 100% of 1,755 |
+| JavaScript | 99.4% of 2,522 | 100% | 100% of 2,737 |
+| Python | 77.1% of 956 | 100% | 100% of 1,181 |
+| SQL | 86.5% of 171 | 100% | 100% of 174 |
+| Declarations missed | 306 of 13,681 | 0 | 0 of 15,095 |
+| Listed by the index only | 0 | 1 | 1 |
+
+So the index needs no change for the newer product, and moving the pin would close the Python and SQL gap. The reference still has no independent reviewer, so L1 stays blocked with either.
+
+Not measured or not read at `c6376331`:
+
+- 13 files where the tree-sitter grammar reports an error (12 at the pin). The index reads them; the reference leaves them out.
+- 13 SQL files outside `migrations/`, and 64 files outside the roots of the product graph (63 at the pin).
+- 1,027 of 2,882 files have no declarations: configuration, workflows, documents, images, and also 3 Rust, 3 GDScript and 17 shell files. They are listed with path and digest, without symbols, so code search cannot find them.
+
+## A second list, by a separate author
+
+`tests/index/second-reference/enumerate.py` lists declarations with `@babel/parser`, Python's `ast` and SQLite. A separate agent wrote it, and didn't read the index, the first list or the product's graph builder. It covers every tracked script (1,692 at the pin, 1,845 at the candidate), and no file failed to parse. It has a wider idea of a declaration: columns inside `CREATE TABLE`, and `.d.ts` files.
+
+| Listed by the index | Pin `0c376906` | Candidate `c6376331` |
+| --- | ---: | ---: |
+| TypeScript | 98.8% of 8,773 | 99.8% of 9,635 |
+| TSX | 100% of 1,673 | 100% of 1,817 |
+| JavaScript | 99.3% of 2,537 | 100% of 2,752 |
+| Python | **79.8%** of 942 | 100% of 1,162 |
+| SQL without columns | **68.3%** of 199 | 100% of 203 |
+| SQL with columns | **20.0%** of 809 | **28.0%** of 819 |
+| All without columns | 97.3% of 14,124 | 99.9% of 15,569 |
+| All | 93.5% of 14,734 | 96.2% of 16,185 |
+
+- **"15,095 of 15,095" holds only for the first list's definition.** This list also finds 20 names in `.d.ts` files and 590 columns that the index leaves out at the candidate. The index lists a column only where a migration adds one.
+- Every one of the 14,494 locators at the pin (16,382 at the candidate) reads back from Git and shows its name. No key is given twice. 1,270 names (1,505) are declared in more than one file, and a lookup returns them all.
+- The index lists 18 rows more at the pin and 59 at the candidate: SQL objects that a later migration drops, Python names that are bound again, and `declare global`.
+- Its author also checked it, on 80 random entries. That is a second opinion by an agent. It isn't the human review that the gate asks for.
+
+**L1 stays blocked at the pin** whichever list counts: Python and SQL are below 90%. At the candidate it depends on whether table columns are supported symbols. That is for the owner to decide before the pin moves.
+
+```bash
+node bin/run.mjs scripts/compare-index.ts ../scenographist list.json
+```
+
+`manifest.json` beside the script holds the counts and digests per commit.
+
 ## Product pull requests at this pin
 
-- **873** (head `9a4fab2f8406d14603d5ef882549d05b4211728c`): same graph contract, more declarations. The index works with either builder; symbol ids of existing declarations don't change.
+- **873** (head `9a4fab2f8406d14603d5ef882549d05b4211728c`, merged since): same graph contract, more declarations. The index works with either builder; symbol ids of existing declarations don't change.
 - **968** (head `4e8ee4471e2e58c37272a0eacb09d3e81d6fc78c`): leaves both graph modules as they are.
 
 Neither is in the pin.

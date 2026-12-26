@@ -30,7 +30,10 @@ export interface Chunk {
   classification: readonly Classification[];
   /** Chunks that make opposing statements share a group. All of them are returned. */
   conflictGroup: string | null;
+  /** Helps to find a declaration and is never returned: it is not on the cited lines. */
+  context?: SymbolContext;
 }
+export interface SymbolContext { readonly kind: string; /** The comment above it. */ readonly note: string; /** The comment at the top of its file. */ readonly header: string }
 /** What an admission decision is about: every field, so a change of text, place, license or version needs a new decision. */
 export const subjectOf = (value: Chunk): string => digestOf(value);
 
@@ -40,6 +43,7 @@ export function chunk(fields: Omit<Chunk, "id" | "textDigest">): Chunk {
   requireThat(fields.kind === "claim" || /^[0-9a-f]{40}$/.test(fields.commit ?? ""), "chunk-commit");
   const { startLine, endLine } = fields.locator;
   requireThat(startLine === null ? endLine === null : endLine !== null && startLine >= 1 && endLine >= startLine, "chunk-span");
+  requireThat(!fields.context || fields.context.note.length + fields.context.header.length <= 32 * 1024, "chunk-context");
   const body = { ...fields, textDigest: sha256(fields.text) };
   return { ...body, id: `c_${digestOf(body).slice(0, 32)}` };
 }
@@ -52,13 +56,15 @@ export const intact = (value: Chunk): boolean => {
 /** What the index adapter (#9) supplies for one symbol. */
 export interface SymbolRecord {
   symbol: string; kind: string; signature: string; path: string; startLine: number; endLine: number;
-  blob: string; commit: string; text: string; stale: boolean;
+  blob: string; commit: string; text: string; stale: boolean; note?: string; header?: string;
 }
-/** The text is the source span itself, so a citation can be compared with the file. Stale symbols are left out: their lines no longer hold what the text says. */
-export function symbolChunks(records: readonly SymbolRecord[], scope: { project: string; license: string | null; classification: readonly Classification[] }): Chunk[] {
+/** The text is the source span itself, so a citation can be compared with the file. Stale symbols are left out: their lines no longer hold what the text says.
+ * `context` adds what the `code` arm ranks by. It gives a chunk another ID, and so it needs an admission of its own. */
+export function symbolChunks(records: readonly SymbolRecord[], { context = false, ...scope }: { project: string; license: string | null; classification: readonly Classification[]; context?: boolean }): Chunk[] {
   return records.filter((r) => !r.stale).map((r) => chunk({
     ...scope, kind: "symbol", domain: r.path.split("/")[0] as string, keys: [r.symbol, r.path, `${r.path}#${r.symbol}`], text: r.text,
     locator: { source: r.path, startLine: r.startLine, endLine: r.endLine, revision: r.blob }, version: r.commit, commit: r.commit, conflictGroup: null,
+    ...(!context ? {} : { context: { kind: r.kind, note: r.note ?? "", header: r.header ?? "" } }),
   }));
 }
 

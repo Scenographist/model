@@ -1,0 +1,525 @@
+[
+ {
+  "id": "f-01",
+  "kind": "named",
+  "text": "What does feetInches do with a value too small to show at the chosen precision?",
+  "anyOf": [
+   "shared/units.ts#feetInches"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "f-02",
+  "kind": "named",
+  "text": "How does ifcGuid build its identifier from a seed?",
+  "anyOf": [
+   "worker/services/export/ifc.ts#ifcGuid"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "f-03",
+  "kind": "named",
+  "text": "What does requireTier throw when the user is on a lower plan?",
+  "anyOf": [
+   "worker/middleware/auth.ts#requireTier"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "f-04",
+  "kind": "named",
+  "text": "Show me the CueTransport class",
+  "anyOf": [
+   "shared/sound/timing.ts#CueTransport"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "f-05",
+  "kind": "named",
+  "text": "What time window does recentTripoSource apply?",
+  "anyOf": [
+   "worker/services/tripo.ts#recentTripoSource"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "f-06",
+  "kind": "named",
+  "text": "What proportions does splitOf use?",
+  "anyOf": [
+   "shared/corpus/corpus.ts#splitOf"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "f-07",
+  "kind": "behaviour",
+  "text": "Turn what someone types in a size box, such as 5' 6 1/2\" or 1 m 25 cm, into metres",
+  "anyOf": [
+   "shared/units.ts#parseLength"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "f-08",
+  "kind": "behaviour",
+  "text": "How do we judge whether a crate is tall enough to hide a standing player, or only a crouching one?",
+  "anyOf": [
+   "shared/lens/games/metrics.ts#coverClass"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "f-09",
+  "kind": "behaviour",
+  "text": "What comes after Z when the lines of chairs in an auditorium are given their alphabet names?",
+  "anyOf": [
+   "shared/lens/stage/sightlines.ts#rowLetter"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "f-10",
+  "kind": "behaviour",
+  "text": "Choose the smallest standard paper that a plan fits on at a given ratio, and grow the page when even A0 is too small",
+  "anyOf": [
+   "shared/export/drawing.ts#layout"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "f-11",
+  "kind": "behaviour",
+  "text": "Work out how high daylight comes from and its compass bearing for a given date, hour and place on earth",
+  "anyOf": [
+   "shared/lens/arch/sun.ts#sunPosition"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "f-12",
+  "kind": "behaviour",
+  "text": "When I listen to one speaker on its own, which of the others go quiet, and does one I had already silenced stay silent?",
+  "anyOf": [
+   "shared/sound/mix.ts#audibility"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "f-13",
+  "kind": "behaviour",
+  "text": "Convert the on-screen colour of a lamp into chromaticity coordinates plus brightness for the lighting file",
+  "anyOf": [
+   "shared/export/mvr.ts#hexToCie"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "f-14",
+  "kind": "behaviour",
+  "text": "In the headset, how does aiming the thing in your hand at the ground choose one of the named places on the tour?",
+  "anyOf": [
+   "shared/xr/navigation.ts#pickStop",
+   "shared/xr/vr-session.ts#VrController.selectStop"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "f-15",
+  "kind": "behaviour",
+  "text": "Two browser tabs both edited the show timeline: how are their edits combined, and which edits count as a clash?",
+  "anyOf": [
+   "shared/playback/persist.ts#mergeScores"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "f-16",
+  "kind": "behaviour",
+  "text": "How do we notice that a window pokes out past the end or over the top of the partition that holds it?",
+  "anyOf": [
+   "shared/lens/arch/openings.ts#openingFit"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "f-17",
+  "kind": "behaviour",
+  "text": "When is an outside generation vendor treated as down after several unsuccessful attempts in a row?",
+  "anyOf": [
+   "worker/services/capabilities.ts#failingProviders"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "f-18",
+  "kind": "behaviour",
+  "text": "If I leave a wall out of the handover files, do its doors go too, and what explanation is listed for each?",
+  "anyOf": [
+   "shared/export/omitted.ts#omittedObjects"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "f-19",
+  "kind": "behaviour",
+  "text": "What happens to the live design when I go back to an earlier saved version of it?",
+  "anyOf": [
+   "worker/services/takes.ts#restoreTake"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "f-20",
+  "kind": "behaviour",
+  "text": "Shrink or grow a generated mesh evenly to sit inside its placeholder, and say how much of the space it takes up",
+  "anyOf": [
+   "shared/dress.ts#fitRatio"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "f-21",
+  "kind": "architecture",
+  "text": "Where is it enforced that only platform operators can reach the staff-only endpoints?",
+  "anyOf": [
+   "worker/middleware/admin.ts#requireSuperAdmin"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "f-22",
+  "kind": "architecture",
+  "text": "Which component holds the one authoritative copy of a design and pushes changes to everyone who has it open?",
+  "anyOf": [
+   "worker/durable/SceneGraph.ts#SceneGraph"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "f-23",
+  "kind": "architecture",
+  "text": "What keeps checking on a model being made by a remote service until it finishes or runs out of time?",
+  "anyOf": [
+   "worker/durable/GenerationJob.ts#GenerationJob",
+   "worker/durable/GenerationJob.ts#GenerationJob.alarm",
+   "worker/durable/GenerationJob.ts#GenerationJob.reschedule"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "f-24",
+  "kind": "architecture",
+  "text": "I want to plug in another outside vendor that makes 3D models. Where do those integrations sign up?",
+  "anyOf": [
+   "worker/services/adapters.ts#registerAdapter"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "f-25",
+  "kind": "architecture",
+  "text": "Where does a new kind of document hook itself into the handoff download bundle?",
+  "anyOf": [
+   "worker/services/export/registry.ts#registerFileContributor"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "f-26",
+  "kind": "architecture",
+  "text": "Where do we keep track of which payment notifications were already handled, so a repeat changes nothing?",
+  "anyOf": [
+   "migrations/0018_stripe_event_ledger.sql#stripe_events"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "f-27",
+  "kind": "architecture",
+  "text": "What checks that everything the database says was stored really exists in the bucket, and finds stored items nobody owns?",
+  "anyOf": [
+   "worker/services/recovery/consistency.ts#recoveryReport"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "f-28",
+  "kind": "architecture",
+  "text": "Where are the actions that an AI assistant may take on a set defined?",
+  "anyOf": [
+   "shared/scene-tools.ts#sceneTools",
+   "worker/services/mcp/server.ts#toolList"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "f-29",
+  "kind": "cross-file",
+  "text": "A client types the passphrase for a shared presentation: what issues the temporary pass, and what demands it on each later request?",
+  "anyOf": [],
+  "allOf": [
+   "worker/review/grant.ts#signGrant",
+   "worker/review/auth.ts#reviewLinkAuth"
+  ]
+ },
+ {
+  "id": "f-30",
+  "kind": "cross-file",
+  "text": "How does every API response get its reference number, and how does an operator look up a failed call by that number?",
+  "anyOf": [],
+  "allOf": [
+   "worker/middleware/telemetry.ts#telemetry",
+   "worker/services/admin/overview.ts#findIncident"
+  ]
+ },
+ {
+  "id": "f-31",
+  "kind": "cross-file",
+  "text": "When a finished model is fetched from the vendor, what limits redirects and size, and what makes sure the bytes really are that kind of model?",
+  "anyOf": [],
+  "allOf": [
+   "worker/lib/providerAsset.ts#copyProviderAsset",
+   "worker/lib/hostAsset.ts#hostAssetBody"
+  ]
+ },
+ {
+  "id": "f-32",
+  "kind": "cross-file",
+  "text": "On the workshop PDF, how is the 1:N ratio picked, and how is the piece shown pulled apart with numbered balloons?",
+  "anyOf": [],
+  "allOf": [
+   "worker/services/buildsheet/drawing-scale.ts#drawingScale",
+   "worker/services/buildsheet/views.ts#explodedShapes"
+  ]
+ },
+ {
+  "id": "f-33",
+  "kind": "cross-file",
+  "text": "A locked version is delivered to another system: what assembles and hashes the delivery, and what checks it on arrival?",
+  "anyOf": [],
+  "allOf": [
+   "worker/services/export/take-publication.ts#publishFrozenTake",
+   "shared/export/take-publication.ts#receivePublication"
+  ]
+ },
+ {
+  "id": "f-34",
+  "kind": "cross-file",
+  "text": "Incoming client material is held aside until scanned: what puts it there, and what later rules whether a given person may see it?",
+  "anyOf": [],
+  "allOf": [
+   "worker/services/project-quarantine.ts#stageProjectMedia",
+   "worker/services/project-media-policy.ts#decideProjectMedia"
+  ]
+ },
+ {
+  "id": "f-35",
+  "kind": "cross-file",
+  "text": "If the assistant raises a lighting bar, what makes the lamps hanging on it follow, and what writes the whole change to the set?",
+  "anyOf": [],
+  "allOf": [
+   "shared/lens/stage/mounting.ts#carryMounted",
+   "worker/services/sceneCommands.ts#applyCommand"
+  ]
+ },
+ {
+  "id": "f-36",
+  "kind": "cross-file",
+  "text": "A generated chair is broken into separate pieces: what reads the individual meshes out of the model file, and what turns them into edits that keep earlier overrides?",
+  "anyOf": [],
+  "allOf": [
+   "shared/glb-parts.ts#glbParts",
+   "shared/parts-split.ts#splitOps"
+  ]
+ },
+ {
+  "id": "f-37",
+  "kind": "bug",
+  "text": "Our connected assistant suddenly lost access and has to be approved again. It seems to have sent the same renewal credential twice.",
+  "anyOf": [
+   "worker/services/oauth.ts#refreshGrant"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "f-38",
+  "kind": "bug",
+  "text": "Analysis of my brief has said 'working' for ages since the server restarted. Does it ever come unstuck?",
+  "anyOf": [
+   "worker/services/breakdown.ts#recoverBreakdown"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "f-39",
+  "kind": "bug",
+  "text": "I stopped a render and now pressing Try again only gives me an error saying it cannot be done",
+  "anyOf": [
+   "worker/services/jobs.ts#retryJob"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "f-40",
+  "kind": "bug",
+  "text": "Seeking near the end of a clip in Safari fails with a 416 response",
+  "anyOf": [
+   "worker/routes/assets.ts#readMedia"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "f-41",
+  "kind": "bug",
+  "text": "I tried to reverse something the assistant did last week and was told it has left the history and I should go back to a saved version",
+  "anyOf": [
+   "worker/services/sceneCommands.ts#undoCommand"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "f-42",
+  "kind": "bug",
+  "text": "After importing the physics shapes into Godot, two of them have nearly the same name and I can't tell which is which; one has _2 in it",
+  "anyOf": [
+   "worker/services/export/collision.ts#colliderNames"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "f-43",
+  "kind": "bug",
+  "text": "The lighting file is refused because two lamps share DMX slots, and another runs past 512. What decides that?",
+  "anyOf": [
+   "shared/export/mvr.ts#patchProblems",
+   "shared/export/mvr.ts#inspectRig"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "f-44",
+  "kind": "bug",
+  "text": "Customer clicked upgrade, closed the tab, then picked the other plan and was told a payment is already pending",
+  "anyOf": [
+   "worker/services/billing-checkout.ts#startBillingCheckout"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "f-45",
+  "kind": "bug",
+  "text": "The captured environment behind my set shows on my laptop but never appears on my phone",
+  "anyOf": [
+   "shared/world.ts#worldLoad"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "f-46",
+  "kind": "none",
+  "text": "How do we stream cue levels live to a lighting desk over Art-Net or sACN?",
+  "anyOf": [],
+  "allOf": []
+ },
+ {
+  "id": "f-47",
+  "kind": "none",
+  "text": "Where are MIDI or OSC messages from the sound desk turned into cues?",
+  "anyOf": [],
+  "allOf": []
+ },
+ {
+  "id": "f-48",
+  "kind": "none",
+  "text": "What sends the message that lets someone set a new password after forgetting the old one?",
+  "anyOf": [],
+  "allOf": []
+ },
+ {
+  "id": "f-49",
+  "kind": "none",
+  "text": "How is the six-digit authenticator code checked at sign-in?",
+  "anyOf": [],
+  "allOf": []
+ },
+ {
+  "id": "f-50",
+  "kind": "none",
+  "text": "How do I invite a colleague to co-edit my project?",
+  "anyOf": [],
+  "allOf": []
+ },
+ {
+  "id": "f-51",
+  "kind": "none",
+  "text": "How is haze or smoke density simulated in the beams?",
+  "anyOf": [],
+  "allOf": []
+ },
+ {
+  "id": "f-52",
+  "kind": "none",
+  "text": "Where are costume changes tracked for each performer?",
+  "anyOf": [],
+  "allOf": []
+ },
+ {
+  "id": "f-53",
+  "kind": "none",
+  "text": "How is a revolving stage turned during a scene change?",
+  "anyOf": [],
+  "allOf": []
+ },
+ {
+  "id": "f-54",
+  "kind": "none",
+  "text": "What checks that a flown bar isn't carrying more kilograms than it is rated for?",
+  "anyOf": [],
+  "allOf": []
+ },
+ {
+  "id": "f-55",
+  "kind": "none",
+  "text": "Which code imports SketchUp files?",
+  "anyOf": [],
+  "allOf": []
+ },
+ {
+  "id": "f-56",
+  "kind": "none",
+  "text": "Where do we sell tickets and assign seats to buyers?",
+  "anyOf": [],
+  "allOf": []
+ },
+ {
+  "id": "f-57",
+  "kind": "none",
+  "text": "How are PayPal payments handled?",
+  "anyOf": [],
+  "allOf": []
+ },
+ {
+  "id": "f-58",
+  "kind": "none",
+  "text": "What posts to our Slack channel when a client leaves a comment?",
+  "anyOf": [],
+  "allOf": []
+ },
+ {
+  "id": "f-59",
+  "kind": "none",
+  "text": "How is overtime worked out for the stage crew's payroll?",
+  "anyOf": [],
+  "allOf": []
+ },
+ {
+  "id": "f-60",
+  "kind": "none",
+  "text": "Where can a user remap the keyboard shortcuts?",
+  "anyOf": [],
+  "allOf": []
+ }
+]

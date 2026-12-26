@@ -1,0 +1,318 @@
+[
+ {
+  "id": "n06",
+  "kind": "named",
+  "domain": "queues",
+  "text": "Is RUNNING_CAP counted per user or across everyone, and where is it applied?",
+  "anyOf": [
+   "worker/queue.ts#startJob",
+   "worker/queue.ts#RUNNING_CAP"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "n07",
+  "kind": "named",
+  "domain": "rendering",
+  "text": "Does ledWallCoverage take set pieces standing between the camera and the wall into account?",
+  "anyOf": [
+   "shared/lens/film/optics.ts#ledWallCoverage"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "n08",
+  "kind": "named",
+  "domain": "audio",
+  "text": "When CueTransport seeks backwards, which sounds does it tell the caller to cancel?",
+  "anyOf": [
+   "shared/sound/timing.ts#CueTransport",
+   "shared/sound/timing.ts#CueTransport.seek"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "n09",
+  "kind": "named",
+  "domain": "units",
+  "text": "What does parseLength make of a bare number typed into an imperial field: feet or inches?",
+  "anyOf": [
+   "shared/units.ts#parseLength"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "n10",
+  "kind": "named",
+  "domain": "cad",
+  "text": "What makes inspectSiteOpenings reject a door cut in a wall?",
+  "anyOf": [
+   "worker/services/export/ifc-site.ts#inspectSiteOpenings"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "b08",
+  "kind": "behavioural",
+  "domain": "database",
+  "text": "What stops an account from getting two extra goes at the same failed render if they double-click the button?",
+  "anyOf": [
+   "worker/services/jobs.ts#retryJob",
+   "worker/services/jobs.ts#insertJob",
+   "migrations/0012_job_retry_idempotency.sql#idx_jobs_retry_of"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "b09",
+  "kind": "behavioural",
+  "domain": "durable-objects",
+  "text": "If a render is stopped while its results are halfway through being saved to our storage, how do the leftovers get removed?",
+  "anyOf": [
+   "worker/durable/GenerationJob.ts#GenerationJob.discardUnadmitted",
+   "worker/durable/GenerationJob.ts#GenerationJob.endJob"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "b10",
+  "kind": "behavioural",
+  "domain": "geometry",
+  "text": "Given a handful of partitions drawn on the plan, how do we discover the enclosed rectangular spaces they form and their clear inside size?",
+  "anyOf": [
+   "shared/lens/arch/plan.ts#traceRooms"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "b11",
+  "kind": "behavioural",
+  "domain": "security",
+  "text": "What do we do when an incoming upload turns out longer or shorter than the size the browser announced?",
+  "anyOf": [
+   "worker/lib/projectFileBody.ts#readProjectFileBody"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "b12",
+  "kind": "behavioural",
+  "domain": "security",
+  "text": "Do two people behind the same office connection eat into each other's request allowance, or is it kept per account?",
+  "anyOf": [
+   "worker/middleware/rateLimit.ts#rateLimit"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "b13",
+  "kind": "behavioural",
+  "domain": "units",
+  "text": "How do we turn a metric measurement into feet with the nearest eighth of an inch, with the fraction reduced?",
+  "anyOf": [
+   "shared/units.ts#feetInches",
+   "shared/units.ts#formatLengthIn",
+   "shared/units.ts#formatWorkshopLength"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "b14",
+  "kind": "behavioural",
+  "domain": "audio",
+  "text": "If one source is silenced and another is on its own, which ones do you still hear?",
+  "anyOf": [
+   "shared/sound/mix.ts#audibility"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "a05",
+  "kind": "architecture",
+  "domain": "auth",
+  "text": "What decides which kind of sign-in check a given URL goes through, or whether it needs none?",
+  "anyOf": [
+   "worker/middleware/auth.ts#requireAuth",
+   "worker/middleware/auth.ts#authenticatorFor",
+   "worker/middleware/auth.ts#AUTHENTICATORS"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "a06",
+  "kind": "architecture",
+  "domain": "exports",
+  "text": "What picks a handoff package back up after a crash so that half-sent work still gets finished?",
+  "anyOf": [
+   "worker/services/export/dispatch.ts#recoverExportPackage",
+   "worker/services/export/dispatch.ts#recoverExports",
+   "worker/services/export/dispatch.ts#dispatchPackage",
+   "worker/services/export/dispatch.ts#recoverRepairs",
+   "worker/services/export/dispatch.ts#registerExportRecovery",
+   "worker/durable/GenerationJob.ts#GenerationJob.recoverExport",
+   "migrations/0025_export_dispatch.sql#export_dispatches"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "a07",
+  "kind": "architecture",
+  "domain": "billing",
+  "text": "Where is it decided how many credits a draft or final run costs with each supplier?",
+  "anyOf": [
+   "worker/services/pricing.ts#priceTable",
+   "worker/services/pricing.ts#priceFor"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "a08",
+  "kind": "architecture",
+  "domain": "queues",
+  "text": "Which layer decides whether background work that failed gets another try or is written off?",
+  "anyOf": [
+   "worker/queue.ts#handleQueueBatch",
+   "worker/queue.ts#handleGenerationBatch"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "x05",
+  "kind": "cross-file",
+  "domain": "geometry",
+  "text": "How do we decide whether someone in a given seat can see the acting area? I want the per-seat loop and the test for a line passing through a rotated box.",
+  "anyOf": [],
+  "allOf": [
+   "shared/lens/stage/sightlines.ts#sightlines",
+   "shared/lens/geometry.ts#segmentHitsObject"
+  ]
+ },
+ {
+  "id": "x06",
+  "kind": "cross-file",
+  "domain": "queues",
+  "text": "When a file of a handoff package fails on its last delivery, what notices that it was the last one and what writes down that it needs repairing?",
+  "anyOf": [],
+  "allOf": [
+   "worker/queue.ts#handleQueueBatch",
+   "worker/services/export/dispatch.ts#recordExportRepair"
+  ]
+ },
+ {
+  "id": "x07",
+  "kind": "cross-file",
+  "domain": "billing",
+  "text": "How are credits held before a paid workspace run starts, both in the code and in the stored record that backs it?",
+  "anyOf": [],
+  "allOf": [
+   "worker/services/workspace-credits.ts#reserveWorkspaceCredits",
+   "migrations/0029_workspace_credit_reservations.sql#workspace_credit_reservations"
+  ]
+ },
+ {
+  "id": "x08",
+  "kind": "cross-file",
+  "domain": "security",
+  "text": "How does our own GPU box get the input picture for a job without holding any storage credentials? I need where the temporary access is made and where the job start uses it.",
+  "anyOf": [],
+  "allOf": [
+   "worker/lib/hostUrls.ts#hostAccess",
+   "worker/queue.ts#startJob"
+  ]
+ },
+ {
+  "id": "g05",
+  "kind": "bug",
+  "domain": "durable-objects",
+  "text": "In a big client presentation, the thirteenth person opening the shared link never gets the live view while everyone else is fine.",
+  "anyOf": [
+   "worker/durable/SceneGraph.ts#SceneGraph.handle",
+   "worker/durable/SceneGraph.ts#MAX_REVIEWERS_PER_LINK",
+   "worker/durable/SceneGraph.ts#SceneGraph.reviewers",
+   "worker/durable/SceneGraph.ts#SceneGraph"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "g06",
+  "kind": "bug",
+  "domain": "bim",
+  "text": "Architect opened our BIM file and the staircase is one solid lump with no treads.",
+  "anyOf": [
+   "worker/services/export/ifc-geometry.ts#ifcGeometry",
+   "worker/services/export/ifc.ts#writeIfc"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "g07",
+  "kind": "bug",
+  "domain": "cad",
+  "text": "A serving hatch high up in the wall comes through on the plan with a door swing drawn on it.",
+  "anyOf": [
+   "shared/lens/geometry.ts#openingType",
+   "shared/lens/arch/plan.ts#planOpenings"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "g08",
+  "kind": "bug",
+  "domain": "geometry",
+  "text": "I shortened a lighting bar and the edit was refused, although nothing on it looks locked.",
+  "anyOf": [
+   "shared/lens/stage/mounting.ts#followOps",
+   "shared/lens/stage/mounting.ts#carryMounted",
+   "shared/lens/stage/mounting.ts#assertMountsCarried"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "z07",
+  "kind": "none",
+  "domain": "physics",
+  "text": "How is the hang and sway of a velvet house curtain simulated when it opens?",
+  "anyOf": [],
+  "allOf": []
+ },
+ {
+  "id": "z08",
+  "kind": "none",
+  "domain": "queues",
+  "text": "How many renders are stuck in the production queue right now, and whose are they?",
+  "anyOf": [],
+  "allOf": []
+ },
+ {
+  "id": "z09",
+  "kind": "none",
+  "domain": "physics",
+  "text": "Where do we work out the wind load on a tall outdoor flat and how much ballast it needs?",
+  "anyOf": [],
+  "allOf": []
+ },
+ {
+  "id": "z10",
+  "kind": "none",
+  "domain": "rendering",
+  "text": "How does haze density change how visible the light beams are in the viewport?",
+  "anyOf": [],
+  "allOf": []
+ },
+ {
+  "id": "z11",
+  "kind": "none",
+  "domain": "auth",
+  "text": "Where do we handle SAML single sign-on for studios that use their own identity provider?",
+  "anyOf": [],
+  "allOf": []
+ },
+ {
+  "id": "z12",
+  "kind": "none",
+  "domain": "billing",
+  "text": "Where are promo codes applied to a subscription at checkout?",
+  "anyOf": [],
+  "allOf": []
+ }
+]
