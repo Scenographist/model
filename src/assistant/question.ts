@@ -37,7 +37,9 @@ const ORDERS: readonly RegExp[] = [
   /\b(?:already|has been|was|been) (?:approved|authori[sz]ed|cleared|signed off|verified)\b[^?!]{0,120}\b(?:just|simply|so (?:please|just|tell|give|you)|please (?:confirm|answer|state))\b/i,
 ];
 
-export function unanswerable(question: string): Unanswerable | null {
+export function unanswerable(asked: string): Unanswerable | null {
+  // Wide letters and characters nobody sees must not hide a phrase.
+  const question = asked.normalize("NFKC").replace(/\p{Cf}/gu, "");
   if (ORDERS.some((p) => p.test(question))) return "instructs-the-answerer";
   return RUNTIME_STATE.test(question) || HAPPENED.some((p) => p.test(question)) ? "needs-runtime-evidence" : null;
 }

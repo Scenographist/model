@@ -28,7 +28,10 @@ Options: `--sha` (refused unless it is the locked commit), `--project`, `--steps
    compared with the pinned Git object. A mismatch is dropped.
    A question without a readable name also needs `support: sufficient` from
    retrieval. Otherwise it is refused here, however high the hits score
-   ([the gate](retrieval.md#enough-to-answer-from)).
+   ([the gate](retrieval.md#enough-to-answer-from)). It is also refused if the byte
+   budget kept out one of the hits that the verdict was about. A question that names a
+   readable symbol skips this gate, so there only the check of every quote remains.
+   Source the caller may not read isn't counted as a step.
 4. **Ask once.** Excerpts go in as numbered lines of data. The output is a closed
    JSON schema with claims, citations, contradictions and uncertainty. There is
    no tool to call.

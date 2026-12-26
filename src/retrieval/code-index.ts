@@ -94,7 +94,7 @@ export class CodeIndex {
    * only means that reading on makes sense; the answer still has to quote.
    */
   sufficient(query: string, ids: readonly string[]): boolean {
-    const asked = [...new Set(tokens(query).slice(0, 256).map(stem))].filter((t) => !EVERYDAY.has(t)).slice(0, 64);
+    const asked = [...new Set(tokens(query).map(stem))].filter((t) => !EVERYDAY.has(t)).slice(0, 64);
     const sources = (term: string) => [[term, 1] as const, ...[...SYNONYMS.get(term) ?? []].map((w) => [w, SYNONYM] as const)].filter(([w]) => this.#postings.has(w));
     const unknown = asked.filter((t) => !sources(t).length).length + properNames(query).filter((n) => !this.#written.has(n)).length;
     if (!asked.length || unknown > 1) return false;
@@ -109,7 +109,7 @@ export class CodeIndex {
 
   /** Chunk IDs, best first. Nothing when even the best holds less than `minimumSupport` of what the words of the question could give. */
   search(query: string, limit: number, minimumSupport: number): string[] {
-    const terms = [...new Set(tokens(query).slice(0, 256).map(stem))].slice(0, 64);
+    const terms = [...new Set(tokens(query).map(stem))].slice(0, 64);
     const score = new Map<number, number>();
     for (const term of terms) {
       // The best of a word and its synonyms counts, not their sum: they are one thing that was asked for.

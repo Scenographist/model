@@ -113,6 +113,8 @@ A hit says where to read. It doesn't say that the answer is there. So an answer 
 - `sufficient`: one of the first five declarations holds at least a quarter of the question by weight. If one thing the question names is written nowhere the caller may read, it must hold 55%.
 - `weak`: less than that, or two such things. Names such as PayPal count whole. Words of any story ("yesterday", "somebody") don't count.
 
+**This applies only while `code` is on.** The other arms have the older bar, half of the content words in each hit, and their answers always say `sufficient`. On the final questions that bar declined 40 of 40 without an answer, and 38 of 60 with one. It still lets through a question such as "Where are lamp holograms?", where one matching word of two is enough.
+
 The verdict looks only at chunks this caller may read. The assistant (#14) refuses `weak` before it generates anything, and refuses two kinds of question before it searches: about what is running, happened, cost or who did it, and text that tells it how to answer.
 
 **The rule for turning `code` on, written before the final questions were read.** All must hold on `tests/retrieval/code-questions.final.json`, 60 questions with an answer and 40 without. A refused question counts as not found.

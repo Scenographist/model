@@ -30,6 +30,9 @@ export function namesIn(question: string): { name: string; explicit: boolean }[]
 
 /** Hits read for a question. An answer spread over several files is often behind the fifth; the byte budget still holds. */
 const SEARCHED = 10;
+/** Hits that the verdict of retrieval is about. */
+const JUDGED = 5;
+interface Found { readonly span: SourceSpan; readonly text: string; readonly disputed: boolean }
 const spanOf = (commit: string, hit: Hit, at = hit.locator): SourceSpan => ({ commit, path: at.source, blob: at.revision, startLine: at.startLine ?? 0, endLine: at.endLine ?? 0 });
 const spanKey = (s: SourceSpan) => `${s.path}:${s.startLine}-${s.endLine}`;
 
@@ -41,10 +44,8 @@ export class Gatherer {
   constructor(index: SymbolIndex, retrieval: RetrievalPort, scope: Scope, budget: EvidenceBudget) { this.#index = index; this.#retrieval = retrieval; this.#scope = scope; this.#budget = budget; }
 
   /** Verified hits for one query. */
-  #ask(text: string, limit: number): { span: SourceSpan; text: string; disputed: boolean }[] {
-    if (this.#steps >= this.#budget.steps) { this.#truncated = true; return []; }
-    this.#steps++;
-    const answer = this.#retrieval.query({ ...this.#scope, purpose: "retrieval", text: text.slice(0, 4_000), commit: this.#index.commit, limit });
+  #ask(text: string, limit: number): Found[] {
+    const answer = this.#retrieval.query({ ...this.#scope, purpose: "retrieval", text: text.slice(0, 4_000), commit: this.#index.commit, filter: { kind: "symbol" }, limit });
     this.#weak = answer.status === "found" && answer.support !== "sufficient";
     return answer.hits.flatMap((hit) => {
       if (hit.kind !== "symbol") return [];
@@ -63,13 +64,23 @@ export class Gatherer {
     });
   }
 
-  /** The declarations of one symbol that this caller may read. */
-  #visible(symbol: SymbolRecord): { span: SourceSpan; text: string; disputed: boolean }[] {
-    const own = new Set(symbol.declarations.map((d) => spanKey(d.span)));
-    return this.#ask(symbol.key, 5).filter((h) => own.has(spanKey(h.span)));
+  /**
+   * The declarations of one symbol that this caller may read. One that they may not
+   * read costs nothing and changes nothing: a step count would tell that it exists.
+   */
+  #visible(symbol: SymbolRecord): Found[] {
+    const own = new Set(symbol.declarations.map((d) => spanKey(d.span))), rejected = this.#rejected;
+    const found = this.#ask(symbol.key, 5).filter((h) => own.has(spanKey(h.span)));
+    if (!found.length) { this.#rejected = rejected; return []; }
+    return this.#step() ? found : [];
+  }
+  #step(): boolean {
+    if (this.#steps >= this.#budget.steps) { this.#truncated = true; return false; }
+    this.#steps++;
+    return true;
   }
 
-  #add(found: { span: SourceSpan; text: string; disputed: boolean }[], via: Excerpt["via"]): void {
+  #add(found: readonly Found[], via: Excerpt["via"]): void {
     for (const f of found) {
       const key = spanKey(f.span);
       if (this.#seen.has(key)) continue;
@@ -97,13 +108,16 @@ export class Gatherer {
       this.#add(only.found, "named");
       named.push(only.s);
     }
-    this.#add(this.#ask(question, SEARCHED), "search");
-    const sufficient = named.length > 0 || !this.#weak;
+    const found = this.#step() ? this.#ask(question, SEARCHED) : [], weak = this.#weak;
+    this.#add(found, "search");
+    // The verdict was about the first hits. If the budget kept one of those out, it no longer holds.
+    const kept = found.slice(0, JUDGED).every((f) => this.#excerpts.some((e) => e.span.path === f.span.path && e.span.startLine <= f.span.startLine && e.span.endLine >= f.span.endLine));
+    const sufficient = named.length > 0 || (!weak && kept);
     for (const symbol of named) {
       const near = new Set([...this.#index.callers(symbol.key).references.map((r) => r.within).filter((k) => k !== null), ...this.#index.uses(symbol.key).uses.map((u) => u.key)]);
       near.delete(symbol.key);
       for (const key of near) {
-        if (this.#steps >= this.#budget.steps) { this.#truncated = true; break; }
+        if (this.#truncated && this.#steps >= this.#budget.steps) break;
         this.#add(this.#visible(this.#index.get(key)), "neighbour");
       }
     }
@@ -114,7 +128,7 @@ export class Gatherer {
   stillReadable(excerpt: Excerpt): boolean {
     const symbol = [...this.#index.symbols()].find((s) => s.path === excerpt.span.path && s.declarations.some((d) => spanKey(d.span) === spanKey(excerpt.span)));
     if (!symbol) return false;
-    const answer = this.#retrieval.query({ ...this.#scope, purpose: "retrieval", text: symbol.key, commit: this.#index.commit, limit: 5 });
+    const answer = this.#retrieval.query({ ...this.#scope, purpose: "retrieval", text: symbol.key, commit: this.#index.commit, filter: { kind: "symbol" }, limit: 5 });
     return answer.hits.some((h) => h.text === excerpt.text && [h.locator, ...h.alsoAt].some((at) => spanKey(spanOf(this.#index.commit, h, at)) === spanKey(excerpt.span)));
   }
 }

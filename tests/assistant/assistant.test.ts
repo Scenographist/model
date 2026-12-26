@@ -107,6 +107,12 @@ test("answers over a synthetic repository", needsProduct, async (t) => {
     assert.ok(denied.status === "refused" && absent.status === "refused");
     assert.equal(denied.detail.replace("secretRule", "x"), absent.detail.replace("absentRule", "x"));
     assert.deepEqual([denied.reason, denied.candidates, denied.work.steps > absent.work.steps], [absent.reason, absent.candidates, false]);
+    // Without backticks the question goes on. Neither the work nor the reason may differ, whatever the budget.
+    const blind = model((s) => says(claim("`withinLimit` compares.", s.excerpts[0]!.id, 5, "return n <= MAX;")));
+    for (const steps of [1, 2, 24]) {
+      const [a, b] = await Promise.all(["secretRule", "absentRule"].map((n) => run(blind, `How does ${n} treat what is checked?`, { budget: { steps } })));
+      assert.deepEqual([a!.work, a!.uncertainty, reason(a!)], [b!.work, b!.uncertainty, reason(b!)], `${steps}`);
+    }
     const next = await at(repo.commit({ "shared/limits.ts": `\n${FILES["shared/limits.ts"]}` }));
     const moved = await ask({ index: next, retrieval, inference: silent }, { ...scope, productSha: next.commit, question: "What does `withinLimit` check?" });
     assert.equal(reason(moved), "no-authorised-source", "records of the older commit are not served for the newer one");
