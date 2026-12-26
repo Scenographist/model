@@ -40,7 +40,7 @@ function world(): World {
 /** Changes a plan and gives it matching digests, as someone with this code could. */
 function forge(p: ChangePlan, change: Partial<ChangePlan>): ChangePlan {
   const { ref: _r, digest: _d, ...body } = { ...p, ...change };
-  const next = { ...body, diffDigest: diffDigest(body.diff) };
+  const next = { ...body, diffDigest: diffDigest(body.diff), verification: { ...body.verification, expectedDigest: body.afterDigest, ...change.verification } };
   return seal({ ...next, changeDigest: changeIdentity(next) });
 }
 /** Runs a plan with a valid grant and checks that nothing was written. */
@@ -133,8 +133,8 @@ test('4. a plan runs once, whoever asks and for whichever project', async () => 
   w.cloud.put({ ref: QUEUE, kind: 'queue', alias: 'jobs', value: queue(0) });
   const projectRef = 'ref_project-other001';
   const actorRef = 'ref_agent-other00001';
-  assert.equal((await execute(w.request(plan, w.approve(plan), { projectRef }), w)).code, 'GRANT_MISMATCH');
-  assert.equal((await execute(w.request(plan, w.approve(plan, { projectRef }), { projectRef }), w)).code, 'DUPLICATE');
+  assert.equal((await execute(w.request(plan, w.approve(plan), { projectRef }), w)).code, 'PLAN_FOREIGN');
+  assert.equal((await execute(w.request(plan, w.approve(plan, { projectRef }), { projectRef }), w)).code, 'PLAN_FOREIGN');
   assert.equal((await execute(w.request(plan, w.approve(plan, { actorRef }), { actorRef }), w)).code, 'DUPLICATE');
   assert.equal(w.cloud.writes.length, 1);
 });

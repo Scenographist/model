@@ -307,3 +307,21 @@ test('one advance makes a bounded number of calls', async () => {
 test('the published contracts match the code', () => {
   for (const [name, body] of Object.entries(contracts())) assert.ok(readFileSync(new URL(`../../../../contracts/cloudflare/changes/dev-release/${name}`, import.meta.url), 'utf8') === body, `${name}: run emit-contracts.ts`);
 });
+
+test('a plan that was refused a few times and then runs counts as one try', async () => {
+  const w = new ReleaseWorld();
+  const { ref } = await prepare(w.input(), w.ports);
+  while (!nextWrite(await w.releases.get(ref) as Release)) assert.equal((await advance(ref, null, w.ports)).status, 'ok');
+  const write = nextWrite(await w.releases.get(ref) as Release)!;
+  const { ledger } = w.world, reserve = ledger.reserve.bind(ledger);
+  const pair = approval(await w.approved(write.kind, write.value, []));
+  ledger.reserve = async () => ({ status: 'refused', code: 'RECONCILE_FIRST', entry: null });
+  for (let i = 0; i < 4; i++) assert.equal((await advance(ref, pair, w.ports)).code, 'RECONCILE_FIRST');
+  ledger.reserve = reserve;
+  // The first real try is refused by the provider, and the next approved call sends again at once.
+  w.lab.faults.push({ on: 'upload', fault: { status: 429 } });
+  assert.equal((await advance(ref, pair, w.ports)).code, 'PROVIDER_REJECTED');
+  assert.equal((await step(w, ref)).status, 'ok');
+  assert.equal(w.lab.writes, 2);
+  assert.equal((await finish(w, ref)).status, 'done');
+});
