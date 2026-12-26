@@ -13,16 +13,21 @@ export type Read<T> = { readonly state: 'read'; readonly through: number; readon
 
 /** `uses`: databases of a Worker. Log rows name only the Worker, so this is how a database error finds its database. */
 export interface Resource { readonly ref: string; readonly component: Component; readonly uses?: readonly string[] }
-/** Counts for one resource in one short period. null is "not measured", which is not zero. */
-export interface Bucket { readonly resourceRef: string; readonly from: number; readonly to: number; readonly requests: number | null; readonly errors: number | null; readonly backlog: number | null; /** Set when the counts are for one version only. */ readonly versionRef: string | null }
+/**
+ * Counts for one resource in one short period. null is "not measured", which is
+ * not zero. `errors` are requests that the platform counts as failed: an
+ * exception, a limit, an internal fault. A Worker that ends normally and answers
+ * 500 is not among them, so few errors do not show that visitors saw none.
+ */
+export interface Bucket { readonly resourceRef: string; readonly from: number; readonly to: number; readonly requests: number | null; readonly errors: number | null; readonly backlog: number | null; /** Of a queue. Without it nobody can say whether a message is stuck. */ readonly oldestAgeSeconds?: number | null; /** Set when the counts are for one version only. */ readonly versionRef: string | null }
 export interface Change {
   readonly ref: string; readonly kind: 'deployment' | 'configuration'; readonly resourceRef: string; readonly at: number;
   /** How far the clock of this source may be off, or null when nobody knows. */
   readonly offByMs: number | null;
   readonly versionRef: string | null; readonly buildRef: string | null;
 }
-/** The reasons of #86 (`inventory/worker-map/release.ts`), and `pair-not-observed` from here. Any other word becomes `other`. */
-export const PAIR_REASONS = ['contracts-match', 'attribution-unknown', 'api-contract-mismatch', 'capability-contract-mismatch', 'revisions-differ', 'mixed-traffic', 'stale-frontend', 'frontend-not-observed', 'api-not-observed', 'service-binding-absent', 'service-binding-other-worker', 'service-binding-unknown', 'build-history-unknown', 'build-does-not-prove-deployment', 'pair-not-observed', 'other'] as const;
+/** Every reason that #86 can give (`inventory/worker-map/release.ts`), and `pair-not-observed` from here. Any other word becomes `other`. */
+export const PAIR_REASONS = ['contracts-match', 'attribution-unknown', 'api-contract-mismatch', 'capability-contract-mismatch', 'revisions-differ', 'mixed-traffic', 'stale-frontend', 'frontend-not-observed', 'api-not-observed', 'service-binding-absent', 'service-binding-other-worker', 'service-binding-unknown', 'build-history-unknown', 'build-does-not-prove-deployment', 'frontend-evidence-contradicted', 'api-evidence-contradicted', 'pair-not-observed', 'other'] as const;
 /** The answer of #86: whether the frontend and the API that are live belong together. */
 export interface ReleasePair { readonly state: 'compatible' | 'incompatible' | 'unknown'; readonly reasons: readonly string[]; readonly frontendRef: string | null; readonly apiRef: string | null }
 /** A person's conclusion about one cause of one effect. It is stored elsewhere and only repeated here. */
@@ -37,8 +42,12 @@ export interface Facts {
   /** Typed events from `logs.query`, or why there are none. */
   readonly events: Read<EvidenceEvent>;
   readonly reviews: readonly Review[];
+  /** What a reader must know about how the numbers came to be, for example that they are sampled. */
+  readonly notes?: readonly string[];
 }
 
+const NOTE = /^[a-z][a-z0-9-]{0,62}$/;
+export const isNote = (v: unknown): v is string => typeof v === 'string' && NOTE.test(v);
 const REF = /^ref_[A-Za-z0-9_-]{16,64}$/, MOST = 100_000_000_000;
 export const isRef = (v: unknown): v is string => typeof v === 'string' && REF.test(v);
 const time = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v > 0;
@@ -49,9 +58,9 @@ type Parse<T> = (v: unknown) => T | null;
 
 export const parseBucket: Parse<Bucket> = (v) => {
   if (!isPlainObject(v)) return null;
-  const { resourceRef, from, to, requests, errors, backlog, versionRef } = v;
-  if (!isRef(resourceRef) || !time(from) || !time(to) || from >= to || !count(requests) || !count(errors) || !count(backlog) || !refOrNull(versionRef)) return null;
-  return requests !== null && errors !== null && errors > requests ? null : { resourceRef, from, to, requests, errors, backlog, versionRef };
+  const { resourceRef, from, to, requests, errors, backlog, versionRef, oldestAgeSeconds = null } = v;
+  if (!isRef(resourceRef) || !time(from) || !time(to) || from >= to || !count(requests) || !count(errors) || !count(backlog) || !count(oldestAgeSeconds) || !refOrNull(versionRef)) return null;
+  return requests !== null && errors !== null && errors > requests ? null : { resourceRef, from, to, requests, errors, backlog, oldestAgeSeconds, versionRef };
 };
 export const parseChange: Parse<Change> = (v) => {
   if (!isPlainObject(v)) return null;

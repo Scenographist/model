@@ -79,7 +79,7 @@ After a crash, both journals are read. A job that waited is cancelled. A job tha
 - **An operation of class X cannot be asked for here.** Its recovery evidence has no field yet, so policy refuses it.
 - **Reads of class S need an approval,** and so does `usage.inspect`.
 - `usage.inspect` works here for all four kinds, because the catalogue allows a local operation a window of 31 days. The data is invented, and no source of real usage or bills is connected.
-- `logs.query` is disabled. It needs a permission that can also write, which nobody has verified or granted.
+- `logs.query` is disabled. The provider lists read and write groups for it. Nobody has checked which is enough, or granted one.
 - The loader of #73 finds our fragments by itself. Their review records name the pull request in which a person has to review them.
 - **Old jobs go only when the host asks.** `JobJournal.retire(before, now)` drops jobs that were made and have ended before that time, from the oldest on, in one swap of the file. It stops at the first job that is open, `unknown` or not old enough, and names it in `heldBy`. Nothing younger than 30 days goes. A line `retired` vouches for the missing front. The record of the change itself stays in the ledger of #84, which has its own retention. The queue then no longer knows the request, but its plan has long expired.
 - A queue file written before the line `sending` existed is refused as damaged. No such file is in use.

@@ -268,6 +268,8 @@
                                 "service-binding-unknown",
                                 "build-history-unknown",
                                 "build-does-not-prove-deployment",
+                                "frontend-evidence-contradicted",
+                                "api-evidence-contradicted",
                                 "pair-not-observed",
                                 "other"
                               ]
@@ -595,6 +597,8 @@
                                 "service-binding-unknown",
                                 "build-history-unknown",
                                 "build-does-not-prove-deployment",
+                                "frontend-evidence-contradicted",
+                                "api-evidence-contradicted",
                                 "pair-not-observed",
                                 "other"
                               ]

@@ -1,7 +1,8 @@
 /**
  * `logs.query`: a page of typed events from one reviewed query. The provider
- * lists a write permission for this read, so it stays off until a person gives
- * a separate grant for it. Without the grant nothing is sent.
+ * lists groups that only read beside ones that also write. Which of them is
+ * enough nobody has checked, so it stays off until a person gives a separate
+ * grant for it. Without the grant nothing is sent.
  */
 import type { Clock } from '../../../core/clock.ts';
 import { digestJson } from '../../../core/digest.ts';
@@ -56,7 +57,7 @@ export class LogQuery {
   }
   async query(r: LogRequest, signal: AbortSignal): Promise<LogAnswer> {
     const no = (code: ErrorCode, note: string): LogAnswer => ({ ok: false, code, note }), g = this.#grant, now = this.#clock.now(), t = TEMPLATES[r.templateId];
-    if (!g || g.project !== r.project || g.environment !== r.environment || g.expiresAt <= now || g.isolated !== true || !/^ref_/.test(g.approvalRef)) return no('UNAVAILABLE', 'telemetry-not-granted');
+    if (!g || g.project !== r.project || g.environment !== r.environment || !Number.isSafeInteger(g.expiresAt) || g.expiresAt <= now || g.isolated !== true || !/^ref_/.test(g.approvalRef)) return no('UNAVAILABLE', 'telemetry-not-granted');
     if (t.needsCorrelation !== (r.correlationRef !== undefined)) return no('INVALID', t.needsCorrelation ? 'correlation-needed' : 'correlation-not-used');
     const service = this.#port.service(r.project, r.environment, r.resourceRef);
     if (typeof service !== 'string' || !service) return no('DENIED', 'not-available');

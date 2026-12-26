@@ -20,11 +20,11 @@ export const RESOURCES: Facts['resources'] = [{ ref: REFS.pages, component: 'fro
 export const PAIR: ReleasePair = { state: 'compatible', reasons: ['contracts-match'], frontendRef: REFS.build, apiRef: REFS.v2 };
 
 /** Errors in 1,000 requests of the Worker and the backlog of the queue, by minute. */
-export function buckets(o: { errors?: (minute: number) => number; backlog?: (minute: number) => number; versions?: (minute: number) => Readonly<Record<string, { requests: number; errors: number }>> } = {}): Bucket[] {
-  const out: Bucket[] = [], base = { errors: null, requests: null, backlog: null, versionRef: null };
+export function buckets(o: { errors?: (minute: number) => number; backlog?: (minute: number) => number; /** Of the oldest message, in seconds. */ oldest?: (minute: number) => number | null; versions?: (minute: number) => Readonly<Record<string, { requests: number; errors: number }>> } = {}): Bucket[] {
+  const out: Bucket[] = [], base = { errors: null, requests: null, backlog: null, oldestAgeSeconds: null, versionRef: null };
   for (let m = 0; m < 120; m += 5) {
-    const span = { from: at(m), to: at(m + 5) }, e = o.errors?.(m) ?? 0;
-    out.push({ ...base, ...span, resourceRef: REFS.pages, requests: 200, errors: 0 }, { ...base, ...span, resourceRef: REFS.worker, requests: 200, errors: e / 5 }, { ...base, ...span, resourceRef: REFS.queue, backlog: o.backlog?.(m) ?? 3 });
+    const span = { from: at(m), to: at(m + 5) }, e = o.errors?.(m) ?? 0, backlog = o.backlog?.(m) ?? 3;
+    out.push({ ...base, ...span, resourceRef: REFS.pages, requests: 200, errors: 0 }, { ...base, ...span, resourceRef: REFS.worker, requests: 200, errors: e / 5 }, { ...base, ...span, resourceRef: REFS.queue, backlog, oldestAgeSeconds: o.oldest ? o.oldest(m) : backlog ? 30 : null });
     for (const [versionRef, n] of Object.entries(o.versions?.(m) ?? {})) out.push({ ...base, ...span, resourceRef: REFS.worker, ...n, versionRef });
   }
   return out;

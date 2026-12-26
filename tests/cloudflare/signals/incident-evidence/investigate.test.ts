@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { digestJson } from '../../../../src/core/digest.ts';
 import { timeline, type EvidenceEvent } from '../../../../src/cloudflare/signals/incident-evidence/events.ts';
 import { at, buckets, deployment, drift, event, facts, NOW, PAIR, read, REFS, refOf, STORY, WINDOW } from '../../../../src/cloudflare/signals/incident-evidence/fixtures.ts';
-import type { Facts } from '../../../../src/cloudflare/signals/incident-evidence/facts.ts';
+import { PAIR_REASONS, type Facts } from '../../../../src/cloudflare/signals/incident-evidence/facts.ts';
 import { compare, compareWithin, investigate, order, type Cause, type Investigation } from '../../../../src/cloudflare/signals/incident-evidence/investigate.ts';
 
 const run = (o: Partial<Facts> = {}, now = NOW): Investigation => investigate(facts(o), WINDOW, now);
@@ -32,6 +33,41 @@ test('missing metrics are unknown and never healthy', () => {
   assert.equal(state(run({ buckets: read([...all, { ...all[1]! }]) }), REFS.worker), 'healthy errors-low', 'an exact repeat is harmless');
   const odd = run({ buckets: read([...all, { ...all[1]!, errors: -1 }, { ...all[1]!, errors: 500 }, { ...all[1]!, resourceRef: REFS.gallery }]) });
   assert.deepEqual([odd.missingEvidence.includes('metrics-unreadable'), odd.notes], [true, ['metrics-outside']]);
+});
+
+test('a queue is healthy only when its messages are known to move', () => {
+  const queue = (o: Parameters<typeof buckets>[0]) => run({ buckets: read(buckets(o)) });
+  const stuck = queue({ backlog: () => 999, oldest: (m) => 3_600 + m * 60 });
+  assert.deepEqual([state(stuck, REFS.queue), stuck.signals.map((s) => [s.code, s.count])], ['degraded messages-stuck', [['queue-backlog', 999]]]);
+  assert.deepEqual([state(queue({ oldest: () => 3_599 }), REFS.queue), state(queue({ oldest: () => 3_600 }), REFS.queue), state(queue({ backlog: () => 1_000 }), REFS.queue)], ['healthy backlog-low', 'degraded messages-stuck', 'degraded backlog']);
+  assert.equal(state(queue({ backlog: () => 0 }), REFS.queue), 'healthy backlog-low', 'an empty queue has no oldest message');
+  // Without an age, 999 messages may be the same ones for two hours. An old message in an empty queue is a contradiction.
+  for (const o of [{ backlog: () => 999, oldest: () => null }, { backlog: () => 0, oldest: () => 7_200 }, { oldest: (m: number) => (m === 60 ? null : 30) }]) {
+    const r = queue(o);
+    assert.deepEqual([state(r, REFS.queue), r.missingEvidence.includes('message-age-unknown'), r.signals], ['unknown message-age-unknown', true, []]);
+  }
+  const old = buckets().map(({ oldestAgeSeconds: _none, ...b }) => b);
+  assert.equal(state(run({ buckets: read(old) }), REFS.queue), 'unknown message-age-unknown', 'a source that does not know the field');
+  assert.ok(run({ buckets: read(buckets({ oldest: () => -1 })) }).missingEvidence.includes('metrics-unreadable'));
+});
+
+test('every reason that the release view can give has a word here', () => {
+  const source = readFileSync(new URL('../../../../src/cloudflare/inventory/worker-map/release.ts', import.meta.url), 'utf8');
+  // Every word with a dash in its code is a reason, apart from the two for the service.
+  const given = [...new Set([...source.matchAll(/'([a-z]+(?:-[a-z]+)+)'/g)].map((m) => m[1]!))].filter((w) => w !== 'this-worker' && w !== 'other-worker');
+  assert.ok(given.length >= 14 && given.includes('frontend-evidence-contradicted') && given.includes('attribution-unknown'), String(given));
+  assert.deepEqual(given.filter((r) => !(PAIR_REASONS as readonly string[]).includes(r)), []);
+  const reasons = ['api-evidence-contradicted', 'frontend-evidence-contradicted'];
+  assert.deepEqual(run({ pair: read([{ ...PAIR, state: 'unknown', reasons: [...reasons, 'invented'] }]) }).releasePair.reasons, [...reasons, 'other']);
+});
+
+test('five seconds between two clocks are normal, and more is the future', () => {
+  const near = (ms: number) => timeline([event('worker-error', 'exception', 0, 0, { at: NOW + ms })], { from: WINDOW.from, to: NOW + 60_000 }, NOW);
+  assert.deepEqual([near(5_000).events.length, near(5_000).notes, near(5_001).events.length, near(5_001).notes], [1, [], 0, ['events-from-the-future']]);
+});
+
+test('what a source says about its numbers is passed on, as words only', () => {
+  assert.deepEqual(run({ notes: ['metrics-may-be-sampled', 'Not a word', 7 as never] }).notes, ['metrics-may-be-sampled']);
 });
 
 test('a release and a queue delay at the same time do not establish a cause', () => {

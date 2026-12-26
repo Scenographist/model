@@ -1,22 +1,22 @@
 [
   {
     "operation": "health.inspect/default",
-    "digest": "f9f351461c9b1fe4ab2775ea64f2cb5f6b62a49b57c955253c219e99f40d88b1",
+    "digest": "f469c836c6557f1110bac277306d7afddc13bf2774d3f6bbcbf2b7aec5aade37",
     "risk": {
       "development": "R",
       "preview": "R",
       "production": "R"
     },
-    "reviewedIn": "https://github.com/Scenographist/model/pull/139"
+    "reviewedIn": "https://github.com/Scenographist/model/pull/TODO"
   },
   {
     "operation": "logs.query/default",
-    "digest": "b934af6a73ea6630800d3b8a75aaa961faefce891970d921ea103d5e3adac45f",
+    "digest": "523d3f945be27ca32c714bab65104b6177b7643d5043e92db843b60e7a54abe8",
     "risk": {
       "development": "S",
       "preview": "S",
       "production": "S"
     },
-    "reviewedIn": "https://github.com/Scenographist/model/pull/139"
+    "reviewedIn": "https://github.com/Scenographist/model/pull/TODO"
   }
 ]

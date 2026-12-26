@@ -71,12 +71,41 @@ which one failed. The absence of such errors does not prove a healthy database.
 
 Of two contradictory records, neither is used.
 
+**A queue** is `degraded` from 1,000 messages on (`backlog`), or when one has
+waited an hour (`messages-stuck`). It is healthy only if every period has an
+age for its messages. Otherwise it is `message-age-unknown`.
+
+**`errors`** are the requests that the platform counts as failed: an exception,
+a limit, an internal fault. A Worker that ends normally and answers 500 is not
+among them. So `errors-low` does not show that visitors saw no errors.
+
+## Facts from the other tools
+
+`factsFromTools()` fills `FactsPort` from `metrics.query` (#91) and
+`worker.inspect` (#86). The host says which resources belong to a release, since
+no tool does. It never calls `logs.query`.
+
+| Fact | From | What it cannot say |
+| --- | --- | --- |
+| Requests and errors of a Worker | `error-rate`, by minute up to five hours, else by hour | Steps with `no-rows`, `open`, `unknown` or `not-retained` are not measured, so the Worker is not healthy. There are no counts for each version |
+| Backlog of a queue | `queue-backlog` | A look is one moment. It can show trouble, and never that the queue was fine in between |
+| Deployments | the views `deployments` and `pages` | Nobody states how exact their times are, so the order is `uncertain` unless the host knows it |
+| Release pair | the view `release` | It is the present pair |
+| Frontend, database | nothing | They stay `unknown` |
+
+`metrics-may-be-sampled` or `metrics-are-sampled` says that the counts are not
+known to be exact, and `queue-values-are-approximate` that the provider calls
+those best effort.
+
 ## Logs
 
-The provider lists Observability **Write** for this read. So `logs.query` is
-registered only when a person has granted a separate credential for it. The
+The provider's API description lists read groups for this call, among them
+`Workers Observability Read`, beside groups that can also write. Whether a read
+group is enough has to be checked by a person with a real token, and nobody has.
+So `logs.query` stays disabled, and is registered only when a person has granted
+a separate credential for it. The
 grant names the project, the environment and an end, and is checked on every
-call. No other credential is tried.
+call. An end that is not a time is no grant. No other credential is tried.
 
 A caller chooses one of four templates and cannot write a filter. A page has at
 most 100 rows and a query 10 pages. The rows are checked again here, because it
@@ -108,7 +137,7 @@ sensitive (`S`).
 | Correlation, redaction, paging and grants | Tested with invented data |
 | Field names of the log rows | From the types of `cloudflare` 5.2.0, not from a real answer |
 | Queries against the provider, real logs, real metrics (#91) | Not tested |
-| Release pairs of #86 | Same reasons and states, not yet connected |
+| Facts from `metrics.query` and `worker.inspect` | Tested with invented answers, and with the real tools on the simulator (#74) |
 
 ## Check and roll back
 
