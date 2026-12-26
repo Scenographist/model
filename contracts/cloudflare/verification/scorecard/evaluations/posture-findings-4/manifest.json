@@ -1,0 +1,40 @@
+{
+  "schema": "sceno.cloudflare.evaluation-manifest/v1",
+  "id": "posture-findings-4",
+  "frozenAt": "2026-12-25",
+  "what": "A regression set that model agents wrote for the developer. It is not independent holdout evidence: no person wrote, labelled or reviewed a case.",
+  "commits": {
+    "findings": "c4d189ae64519ae18b0fdb85c41614569ec44ee1"
+  },
+  "rules": [
+    "tls-mode@1",
+    "tls-minimum@1",
+    "dns-exposure@3",
+    "waf-phase@3",
+    "access-coverage@3",
+    "api-inventory@2",
+    "grant-excess@2",
+    "binding-drift@3",
+    "dependency-advisory@3",
+    "worker-exposure@1",
+    "storage-exposure@1"
+  ],
+  "authors": 2,
+  "secondJudges": 2,
+  "people": 0,
+  "independentReviewer": null,
+  "seen": "Each agent had the text of the rules, the example project and 12 cases without labels. None had the code, its tests, earlier labels or an earlier score. The two authors did not see each other's cases. The second judges had the cases without the first labels.",
+  "digests": {
+    "cases": "1a46939605eb1dbcbcb4199d98a6fd3fedb53d90b380c4332605d7d205cc5e80",
+    "labels": "3fb24e4cdfbf3bf93c33c73a2e7f67f6249888f13cb347753cc5aeaf3a21abcf",
+    "labels-second": "65a9789fa433889d619464075e847263ee4c1a0acf0a9f9b09de2d0871744879",
+    "instructions": "032c04464cc3e1803b6f1a9f2846886cdb945eb7abeecf11c13640e89fceba92"
+  },
+  "targets": {
+    "criticalRecall": 1,
+    "recall": 0.95,
+    "falsePositiveRate": 0.05,
+    "cases": 100,
+    "cleanCases": 40
+  }
+}

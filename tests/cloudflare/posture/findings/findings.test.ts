@@ -10,7 +10,7 @@ import { SyntheticTenant } from '../../../../src/cloudflare/identity/profile/syn
 import { createInventory, INVENTORY_FRAGMENT, READERS } from '../../../../src/cloudflare/inventory/graph/index.ts';
 import { assess, type Check, compare, createPosture, FINDINGS_FRAGMENT, Kept, parseBaseline, parseExceptions, type Posture, type Rule, ruleRefOf, RULES, type RuleId } from '../../../../src/cloudflare/posture/findings/index.ts';
 import { Snapshots } from '../../../../src/cloudflare/posture/controls/index.ts';
-import { ACCOUNT, counter, REF_KEY, REQUEST_ID, scopeOf, world, ZONE } from '../../inventory/graph/support/fakes.ts';
+import { ACCOUNT, counter, failure, hex, page, REF_KEY, REQUEST_ID, scopeOf, world, ZONE } from '../../inventory/graph/support/fakes.ts';
 import { CANARY, type Case, CASES, dataOf, linesOf, REVIEW, SCOPE, setup, type World, worldOf } from './support.ts';
 
 const MIN = 60_000;
@@ -43,11 +43,11 @@ test('a finding names the rule and its version, the resource, the evidence, the 
   const f = findings[0]!;
   const rule = RULES[0]!;
   assert.deepEqual({ ...f, ref: 'x' }, {
-    ref: 'x', ruleId: 'tls-mode', ruleVersion: 1, ruleRef: 'ref_rule-tls-mode-v1', targetRef: s.ref('site'), classification: 'deviation', severity: 'critical', confidence: 'high', evidenceRefs: [input.controls![1]], coverage: 'complete', conditions: ['mode-flexible'], reasons: [],
-    impact: rule.impact, remediation: { step: rule.step, proposal: { tool: 'change.plan', action: 'configure', kind: 'zone.setting', targetRef: s.ref('site'), needs: ['desiredRef', 'snapshotRef', 'ownerRef'] } }, verification: rule.verify, expiry: '2026-01-01T01:00:00.000Z',
+    ref: 'x', ruleId: 'tls-mode', ruleVersion: 1, ruleRef: 'ref_rule-tls-mode-v1', targetRef: s.ref('site'), classification: 'deviation', severity: 'critical', confidence: 'high', evidenceRefs: [input.controls![1]], source: 'controls.inspect/tls', observedAt: '2026-01-01T00:00:00.000Z', coverage: 'complete', conditions: ['mode-flexible'], reasons: [],
+    impact: rule.impact, remediation: { step: rule.step, proposal: { tool: 'change.plan', action: 'configure', kind: 'zone.setting', targetRef: s.ref('site'), needs: ['desiredRef', 'snapshotRef', 'ownerRef'] } }, verification: rule.verify, limitations: rule.limits, expiry: '2026-01-01T01:00:00.000Z',
   });
   assert.deepEqual(summary.map((x) => [x.ruleId, x.passed, x.deviations, x.missing, x.accepted].join(' ')), [
-    'tls-mode 0 1 0 0', 'tls-minimum 1 0 0 0', 'dns-exposure 4 0 0 0', 'waf-phase 3 0 0 0', 'access-coverage 3 0 0 0', 'api-inventory 3 0 0 0', 'grant-excess 4 0 0 0', 'binding-drift 3 0 0 0', 'dependency-advisory 2 0 0 0',
+    'tls-mode 0 1 0 0', 'tls-minimum 1 0 0 0', 'dns-exposure 4 0 0 0', 'waf-phase 3 0 0 0', 'access-coverage 3 0 0 0', 'api-inventory 3 0 0 0', 'grant-excess 4 0 0 0', 'binding-drift 3 0 0 0', 'dependency-advisory 2 0 0 0', 'worker-exposure 2 0 0 0', 'storage-exposure 2 0 0 0',
   ]);
   // Everything seen, and one advisory that nobody reviewed.
   assert.deepEqual([r.status, r.warnings], ['partial', ['unreviewed-advisory-ignored']]);
@@ -62,6 +62,8 @@ test('every deviation has evidence and a resource of the project, and every prop
     const { findings } = dataOf(await s.assess(s.posture.capture(input)));
     for (const f of findings) {
       assert.ok(s.names.has(f.targetRef), c.id);
+      // A deviation says when it was seen. Missing evidence may have no time, and then nothing was read.
+      assert.ok(f.source && f.limitations.length && (f.observedAt !== undefined || (f.classification === 'missing-evidence' && !f.evidenceRefs.length)), c.id);
       const p = f.remediation.proposal;
       if (f.classification === 'missing-evidence') { assert.deepEqual([p, f.severity, f.confidence, f.conditions.length, f.reasons.length > 0], [undefined, 'not-rated', 'none', 0, true], c.id); continue; }
       deviations += 1;
@@ -163,7 +165,7 @@ test('another rule version, another baseline or one posture twice cannot show a 
 });
 
 test('nothing expected is nothing to compare', async () => {
-  const none = { '/baseline/bindings': [], '/baseline/dnsZones': [], '/baseline/dns': [], '/baseline/advisories': [], '/baseline/grants': null, '/baseline/apiZones': [], '/baseline/api': [] };
+  const none = { '/baseline/bindings': [], '/baseline/dnsZones': [], '/baseline/dns': [], '/baseline/advisories': [], '/baseline/grants': null, '/baseline/apiZones': [], '/baseline/api': [], '/baseline/workers': [], '/baseline/buckets': [] };
   assert.deepEqual((await recheck(none, none, 'binding-drift')).said, ['unknown', ['nothing-to-compare'], []]);
   const { summary } = (await recheck({ ...none, '/dependencies': null }, none, 'tls-mode')).first;
   assert.deepEqual(summary.filter((x) => x.passed + x.deviations + x.missing).map((x) => x.ruleId), ['tls-mode', 'tls-minimum', 'waf-phase', 'access-coverage']);
@@ -221,12 +223,19 @@ test('a baseline and exceptions must be reviewed, closed, bounded and free of co
   for (const fixed of [null, '1.10.0']) assert.ok(parseBaseline({ ...b, advisories: [{ ...advisory, introduced: '1.9.0', fixed }] }));
   const e = (more: JsonObject = {}) => s.exceptions([{ ...entry, ...more }]);
   assert.equal(parseExceptions(e()).entries.length, 1);
-  refuses(() => parseExceptions(e({ expiresAt: '2026-04-01T00:00:00.001Z' })), 'INVALID', /at most 90 days/);
-  refuses(() => parseExceptions(e({ expiresAt: entry.approvedAt })), 'INVALID', /needs an end/);
-  refuses(() => parseExceptions(e({ approvedBy: 'person:a' })), 'INVALID', /approved by the person who asked/);
-  refuses(() => parseExceptions(e({ approvedBy: 'agent:a' })), 'INVALID');
-  refuses(() => parseExceptions(e({ conditions: [] })), 'INVALID');
-  refuses(() => parseExceptions(s.exceptions([entry, entry])), 'INVALID', /one id/);
+  const why = (more: JsonObject = {}) => { const { entries, rejected } = parseExceptions(e(more)); return [entries.length, ...rejected.flatMap((x) => x.problems)]; };
+  assert.deepEqual(why({ expiresAt: '2026-04-01T00:00:00.001Z' }), [0, 'too-long']);
+  assert.deepEqual([why({ expiresAt: entry.approvedAt }), why({ expiresAt: 'never' }), why({ expiresAt: null })], [[0, 'no-end'], [0, 'no-end'], [0, 'no-end']]);
+  assert.deepEqual(why({ approvedBy: 'person:a' }), [0, 'self-approved']);
+  assert.deepEqual([why({ approvedBy: 'agent:a' }), why({ approvedBy: null })], [[0, 'no-approver'], [0, 'no-approver']]);
+  for (const more of [{ conditions: [] }, { reason: 'Any text' }, { note: CANARY }, { requestedBy: 'agent:a' }, { approvedAt: 'x' }] as JsonObject[]) assert.deepEqual(why(more), [0, 'malformed']);
+  assert.deepEqual(why({ approvedBy: 'person:a', expiresAt: '2027-01-01T00:00:00.000Z', conditions: [] }), [0, 'malformed', 'self-approved', 'too-long']);
+  // Nobody can say which of two with one id was approved, so neither counts. The others still do.
+  const three = parseExceptions(s.exceptions([entry, entry, { ...entry, id: 'f' }]));
+  assert.deepEqual([three.entries.map((x) => x.id), three.rejected.map((x) => [x.position, ...x.problems])], [['f'], [[1, 'id-used-twice'], [2, 'id-used-twice']]]);
+  for (const bad of [null, 'x', 7, []]) assert.deepEqual(parseExceptions({ ...s.exceptions([]), entries: [bad as unknown as Json] }).rejected, [{ position: 1, problems: ['malformed', 'no-approver', 'no-end'] }]);
+  // Around the entries nothing may be wrong.
+  for (const more of [{ entries: null }, { entries: Array.from({ length: 201 }, () => entry) }, { reviewedIn: 'https://example.com/pull/1' }, { note: CANARY }] as JsonObject[]) refuses(() => parseExceptions({ ...s.exceptions([entry]), ...more }), 'INVALID');
 });
 
 test('what does not exist, is not valid or belongs to somebody else gives one refusal', async () => {
@@ -365,7 +374,7 @@ test('the real identity.inspect report (#75) can be captured and checked', async
 test('with more findings than fit, the worst are shown, the counts stay whole, and the answer says so', async () => {
   const many = Array.from({ length: 600 }, (_, i): Check => ({ rule: 'tls-mode', target: '', subject: `s-${i}`, outcome: 'deviation', conditions: ['x'], reasons: [], severity: i === 599 ? 'critical' : 'low', coverage: 'complete', evidence: [], observedAt: '2026-01-01T00:00:00.000Z' }));
   const s = setup();
-  const rules: readonly Rule[] = [{ ...RULES[0]!, judge: (p: Posture) => ({ checks: many.map((c) => ({ ...c, target: p.projectRef })), extents: [], notes: [] }) }];
+  const rules: readonly Rule[] = [{ ...RULES[0]!, judge: (p: Posture) => ({ checks: many.map((c) => ({ ...c, target: p.projectRef, evidence: [p.controls[0]!.ref] })), extents: [], notes: [] }) }];
   const p = createPosture({ session: s.inventory.session, controls: s.controls.snapshots, baselines: (ref) => s.documents.get(ref) ?? null, rules });
   const ask = async () => p.call('posture.assess', { v: 1, requestId: REQUEST_ID, target: s.ref('project'), snapshotRef: p.capture(await s.readings()), baselineRef: s.store(s.baseline()) });
   const r = await ask();
@@ -527,7 +536,7 @@ test('answers carry the time of the oldest reading, and not of the assessment', 
 
 test('the functions behind the tools refuse to mix projects and rule versions on their own', () => {
   const s = setup();
-  const posture: Posture = { ref: 'p', project: 'stage', projectRef: 'r', environment: 'production', observedAt: '2026-01-01T00:00:00.000Z', controls: [], workers: [], identity: null, dependencies: [] };
+  const posture: Posture = { ref: 'p', project: 'stage', projectRef: 'r', environment: 'production', observedAt: '2026-01-01T00:00:00.000Z', controls: [], workers: [], identity: null, dependencies: [], exposure: [], buckets: [] };
   const run = (more: Partial<Posture> = {}, rules: readonly Rule[] = RULES, change: JsonObject = {}) =>
     assess({ posture: { ...posture, ...more }, baseline: parseBaseline(s.baseline(change)), clock: s.w.ports.clock, refOf: (x) => x, rules });
   refuses(() => run({ project: 'other' }), 'DENIED');
@@ -543,7 +552,7 @@ test('a setting that was not seen is unknown, also when nobody says why', () => 
   const s = setup(), site = s.ref('site');
   const control = (type: string) => ({ type, ref: 'c', target: site, state: 'unknown' as const, reasons: [] });
   const tls = { ref: 'x', view: 'tls' as const, target: site, project: 'stage', environment: 'production' as const, policyRevision: 'p', observedAt: '2026-01-01T00:00:00.000Z', contentDigest: 'd', parts: [], controls: [control('tls-mode'), control('tls-minimum')] };
-  const { checks } = assess({ posture: { ref: 'p', project: 'stage', projectRef: 'r', environment: 'production', observedAt: tls.observedAt, controls: [tls], workers: [], identity: null, dependencies: [] }, baseline: parseBaseline(s.baseline()), clock: s.w.ports.clock, refOf: (x) => x });
+  const { checks } = assess({ posture: { ref: 'p', project: 'stage', projectRef: 'r', environment: 'production', observedAt: tls.observedAt, controls: [tls], workers: [], identity: null, dependencies: [], exposure: [], buckets: [] }, baseline: parseBaseline(s.baseline()), clock: s.w.ports.clock, refOf: (x) => x });
   assert.deepEqual(checks.filter((c) => c.rule.startsWith('tls')).map((c) => [c.rule, c.outcome, ...c.reasons]), [['tls-mode', 'unknown', 'not-seen'], ['tls-minimum', 'unknown', 'not-seen']]);
 });
 
@@ -552,7 +561,7 @@ test('a phase that passes says that a part of the firewall was not read', () => 
   const part = (coverage: 'complete' | 'not-read') => ({ source: 'x', coverage, reasons: [], observedAt: '2026-01-01T00:00:00.000Z' });
   const waf = (coverage: 'complete' | 'not-read') => ({ ref: 'x', view: 'waf' as const, target: site, project: 'stage', environment: 'production' as const, policyRevision: 'p', observedAt: '2026-01-01T00:00:00.000Z', contentDigest: 'd', parts: [part(coverage)], controls: [{ ...of, type: 'waf-phase' }, { ...of, type: 'waf-rule', action: 'block', enabled: 'yes', matches: 'all' }] });
   for (const [coverage, want] of [['complete', 'complete'], ['not-read', 'partial']] as const) {
-    const { checks } = assess({ posture: { ref: 'p', project: 'stage', projectRef: 'r', environment: 'production', observedAt: '2026-01-01T00:00:00.000Z', controls: [waf(coverage)], workers: [], identity: null, dependencies: [] }, baseline: parseBaseline(s.baseline()), clock: s.w.ports.clock, refOf: (x) => x });
+    const { checks } = assess({ posture: { ref: 'p', project: 'stage', projectRef: 'r', environment: 'production', observedAt: '2026-01-01T00:00:00.000Z', controls: [waf(coverage)], workers: [], identity: null, dependencies: [], exposure: [], buckets: [] }, baseline: parseBaseline(s.baseline()), clock: s.w.ports.clock, refOf: (x) => x });
     assert.deepEqual(checks.filter((c) => c.subject === 'http_ratelimit').map((c) => [c.outcome, c.coverage]), [['pass', want]]);
   }
 });
@@ -608,4 +617,92 @@ test('packages of one Worker say nothing about another', async () => {
   const s = setup(), input = await s.readings();
   const elsewhere = { ...input, dependencies: input.dependencies!.map((d) => ({ ...d, target: s.ref('www') })) };
   assert.deepEqual(linesOf(dataOf(await s.assess(s.posture.capture(elsewhere))), s.names), ['missing-evidence|not-rated|dependency-advisory|api-worker']);
+});
+
+test('public addresses: closing one is a fix only when a new reading shows it', async () => {
+  const open = { '/provider/developmentUrl/enabled': true, '/provider/subdomain/enabled': true };
+  for (const [rule, denied_] of [['storage-exposure', '/provider/developmentUrl'], ['worker-exposure', '/provider/subdomain']] as const) {
+    assert.equal((await recheck(open, {}, rule)).said[0], 'fixed', rule);
+    assert.equal((await recheck(open, { [denied_]: 'DENIED' }, rule)).said[0], 'unknown', rule);
+    assert.equal((await recheck(open, open, rule)).said[0], 'unchanged', rule);
+    assert.equal((await recheck({}, open, rule)).said[0], 'regressed', rule);
+  }
+  const more = { '/provider/bucketDomains': [{ enabled: true, zone: '@here' }] };
+  assert.equal((await recheck(more, { '/provider/bucketDomains': [{ enabled: true, zone: '@here' }, { enabled: true, zone: '@here' }] }, 'storage-exposure')).said[0], 'unknown', 'another number of domains is another gap, and never "unchanged"');
+});
+
+test('public addresses: only a finished answer about the right resource is captured, and only once', async () => {
+  const s = setup();
+  const input = await s.readings();
+  const [e, b] = [input.exposure![0]!, input.buckets![0]!];
+  const take = (more: object) => () => s.posture.capture({ ...input, ...more });
+  const changed = (r: Result, more: object): Result => ({ ...r, data: { ...(r.data as JsonObject), ...more } }) as Result;
+  assert.doesNotThrow(take({}));
+  for (const more of [{ exposure: [b] }, { buckets: [e] }, { exposure: [s.worker()] }, { exposure: [{ ...e, status: 'denied' }] }, { buckets: [{ ...b, data: undefined }] }, { exposure: [e, e] }, { buckets: [b, b] }]) refuses(take(more), 'INVALID');
+  refuses(take({ exposure: [changed(e, { target: s.ref('assets') })] }), 'DENIED');
+  refuses(take({ buckets: [changed(b, { target: s.ref('api-worker') })] }), 'DENIED');
+  refuses(take({ buckets: [changed(b, { target: `ref_${'0'.repeat(40)}` })] }), 'DENIED');
+  refuses(take({ exposure: [{ ...e, observedAt: '2026-01-02T00:00:00.000Z' }] }), 'INVALID');
+});
+
+test('a baseline from before the two exposure rules still counts, and nothing passes for them', async () => {
+  const s = setup(worldOf({ '/provider/developmentUrl/enabled': true, '/baseline/workers': '(removed)', '/baseline/buckets': '(removed)' }));
+  const { findings, summary } = dataOf(await s.assess());
+  assert.deepEqual([findings, summary.filter((x) => x.ruleId.endsWith('-exposure') && x.ruleId !== 'dns-exposure').map((x) => x.passed + x.missing)], [[], [0, 0]]);
+  const { baseline } = setup();
+  const twice = { target: `ref_${'1'.repeat(40)}`, workersDev: false, previewUrls: false };
+  refuses(() => parseBaseline(baseline({ workers: [twice, twice] })), 'INVALID');
+  const bucket = { target: `ref_${'1'.repeat(40)}`, developmentUrl: false, customDomains: false };
+  refuses(() => parseBaseline(baseline({ buckets: [bucket, bucket] })), 'INVALID');
+});
+
+test('public addresses: what was not read beside a finding lowers its confidence, and an unknown zone is no pass', async () => {
+  const of = async (change: Case['change']) => { const s = setup(worldOf(change)); return dataOf(await s.assess()).findings.map((f) => [f.targetRef === s.ref('assets') ? f.subject : 'worker', f.classification, f.coverage, f.confidence, ...f.reasons]); };
+  const domain = '/provider/bucketDomains/-', allowed = { '/baseline/buckets/0/customDomains': true };
+  // Access in front of a workers.dev address is not read, so nobody can be sure that it is open.
+  assert.deepEqual(await of({ '/provider/subdomain/enabled': true }), [['worker', 'deviation', 'partial', 'medium']]);
+  assert.deepEqual(await of({ [domain]: { enabled: true, zone: '@here' } }), [['custom-domains', 'deviation', 'complete', 'high']]);
+  assert.deepEqual(await of({ '/provider/bucketDomains': [{ enabled: true, zone: '@here' }, { zone: '@here' }] }), [['custom-domains', 'deviation', 'partial', 'medium']]);
+  assert.deepEqual(await of({ ...allowed, [domain]: { enabled: true } }), [['custom-domains', 'missing-evidence', 'none', 'none', 'zone-not-known']]);
+  assert.deepEqual(await of({ ...allowed, [domain]: { enabled: false } }), []);
+  // Found by a review: approved domains hid that this one, in a zone that is not ours, may be on.
+  assert.deepEqual(await of({ ...allowed, [domain]: { zone: '@elsewhere' } }), [['custom-domains', 'missing-evidence', 'none', 'none', 'setting-not-readable']]);
+  assert.deepEqual(await of({ ...allowed, [domain]: { zone: '@here' } }), [], 'on or off, this one is approved');
+  assert.deepEqual(await of({ ...allowed, [domain]: { enabled: false, zone: '@elsewhere' } }), []);
+});
+
+test('an exception for one public domain does not cover another that takes its place', async () => {
+  const s = setup(worldOf({ '/provider/bucketDomains': [{ enabled: true, zone: '@here' }] }));
+  const [f] = dataOf(await s.assess()).findings;
+  const accepted = { id: 'press-kit', rule: 'storage-exposure', version: 2, targetRef: '@assets', subject: 'custom-domains', conditions: [...f!.conditions], reason: 'press-kit', requestedBy: 'person:asks', approvedBy: 'person:decides', approvedAt: '2025-12-20T00:00:00.000Z', expiresAt: '2026-02-20T00:00:00.000Z' };
+  // The host of a domain in this test is its place in the list. The first one is off now, and a second one is on.
+  const say = async (domains: { enabled?: boolean; zone: string }[]) => dataOf(await setup(worldOf({ '/provider/bucketDomains': domains, '/exceptions': [accepted] })).assess()).findings.map((x) => [x.classification, x.exception?.state]);
+  assert.deepEqual(await say([{ enabled: true, zone: '@here' }]), [['accepted', 'active']]);
+  assert.deepEqual(await say([{ enabled: false, zone: '@here' }, { enabled: true, zone: '@here' }]), [['deviation', 'does-not-cover']]);
+  // The same domain, and now next to it something that nobody could read. The exception was given without that.
+  assert.deepEqual(await say([{ enabled: true, zone: '@here' }, { zone: '@here' }]), [['deviation', 'does-not-cover']]);
+});
+
+test('something public that the baseline does not name is said, although no rule judges it', async () => {
+  const of = async (change: Case['change']) => { const r = await setup(worldOf(change)).assess(); return r.warnings.filter((x) => x.startsWith('public-') || x.endsWith('-exposure-not-known')); };
+  assert.deepEqual(await of({ '/provider/developmentUrl/enabled': true, '/baseline/buckets': [] }), ['public-bucket-not-in-baseline']);
+  assert.deepEqual(await of({ '/provider/bucketDomains': [{ enabled: true, zone: '@here' }], '/baseline/buckets': '(removed)' }), ['public-bucket-not-in-baseline']);
+  for (const key of ['enabled', 'previews_enabled']) assert.deepEqual(await of({ [`/provider/subdomain/${key}`]: true, '/baseline/workers': [] }), ['public-worker-not-in-baseline']);
+  assert.deepEqual(await of({ '/baseline/buckets': [], '/baseline/workers': [] }), []);
+  // Not known is not closed either.
+  for (const change of [{ '/provider/developmentUrl': 'DENIED' }, { '/provider/bucketDomains': [{ zone: '@here' }] }, { '/provider/bucketDomains': 'DENIED' }] as Case['change'][]) assert.deepEqual(await of({ ...change, '/baseline/buckets': [] }), ['bucket-exposure-not-known']);
+  assert.deepEqual(await of({ '/provider/subdomain': { enabled: false }, '/baseline/workers': [] }), ['worker-exposure-not-known']);
+  assert.deepEqual(await of({ '/provider/developmentUrl/enabled': true, '/baseline/buckets/0/developmentUrl': true }), []);
+});
+
+test('a bucket domain in a zone that left the account is outside the scope, or not known', async () => {
+  for (const [account, state] of [[ACCOUNT, []], [hex(0xbad), [['deviation', 'domain-outside-scope']]], [null, [['missing-evidence', 'zone-not-known']]]] as const) {
+    const s = setup(worldOf({ '/baseline/buckets/0/customDomains': true, '/provider/bucketDomains': [{ enabled: true, zone: '@here' }] })), before = s.w.answer;
+    // The provider says who holds the zone now, or no longer shows it.
+    s.w.answer = (a, signal) => (a.operation === 'inventory.read-zone/default' ? page(account === null ? [] : [{ id: ZONE, account: { id: account } }]) : a.operation === 'inventory.zone/default' ? (account === null ? failure('DENIED') : page({ id: ZONE, account: { id: account } })) : before(a, signal));
+    await s.inventory.call('inventory.list', { v: 1, requestId: REQUEST_ID, target: s.ref('project'), kind: 'zone' });
+    // The controls of a zone that is not ours cannot be read any more. The bucket can.
+    const mine = dataOf(await s.assess(s.posture.capture(await s.readings([])))).findings.filter((f) => f.ruleId === 'storage-exposure');
+    assert.deepEqual(mine.map((f) => [f.classification, [...f.conditions, ...f.reasons].find((x) => ['domain-outside-scope', 'zone-not-known'].includes(x))]), state);
+  }
 });

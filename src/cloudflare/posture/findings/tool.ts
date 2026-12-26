@@ -6,8 +6,8 @@ import type { ResourceKind, Result } from '../../architecture/catalog/index.ts';
 import { type AssignedScope, currentScope, type GraphSession, type Handler, unavailable } from '../../inventory/graph/index.ts';
 import type { Snapshots } from '../controls/index.ts';
 import { assess, type Assessment, compare } from './assess.ts';
-import { parseBaseline, parseExceptions } from './contract.ts';
-import { type BindingFact, type CaptureInput, type DependencyFacts, type GrantFact, type IdentityFacts, Kept, type Posture, type WorkerFacts } from './posture.ts';
+import { type Exceptions, parseBaseline, parseExceptions } from './contract.ts';
+import { type BindingFact, type BucketFacts, type CaptureInput, type DependencyFacts, type ExposureFacts, type GrantFact, type IdentityFacts, Kept, type Posture, type WorkerFacts } from './posture.ts';
 import { MAX_SHOWN } from './operations.ts';
 import { type Rule, RULES } from './rules.ts';
 
@@ -62,6 +62,22 @@ export function createPosture({ session, controls, baselines, exceptions = () =>
       complete: r.status === 'ok' && compared, bindings: data.bindings.map((b) => ({ name: b.name, to: b.target ?? null, state: compared ? b.state : 'unknown' as const, place: b.targetState === 'not-assigned' ? 'outside' as const : b.targetState === 'unknown' ? 'unknown' as const : 'inside' as const })),
     };
   }
+  /** What both new readings share: a finished answer about one assigned resource of the right kind. */
+  function finished<T extends { readonly target?: string }>(scope: AssignedScope, r: Result, kind: ResourceKind, has: (data: T) => boolean, what: string): T & { readonly target: string; readonly evidence: string; readonly observedAt: string } {
+    const data = r.data as T | undefined;
+    if ((r.status !== 'ok' && r.status !== 'partial') || !data?.target || !has(data)) throw new Refusal('INVALID', `only an answer of ${what} can be captured`);
+    if (session.node(session.graph(scope), data.target).kind !== kind) throw unavailable();
+    return { ...data, target: data.target, evidence: session.refOf(`reading ${digestJson([r.requestId, r.auditId, data as unknown as Json])}`), observedAt: past(r.observedAt) };
+  }
+  type Switch = { readonly live: ExposureFacts['workersDev'] };
+  function exposureFacts(scope: AssignedScope, r: Result): ExposureFacts {
+    const { target, evidence, observedAt, workersDev, previewUrls } = finished<{ target?: string; workersDev?: Switch; previewUrls?: Switch }>(scope, r, 'worker', (d) => !!d.workersDev && !!d.previewUrls, 'worker.inspect with the view exposure');
+    return { target, evidence, observedAt, workersDev: workersDev!.live, previewUrls: previewUrls!.live };
+  }
+  function bucketFacts(scope: AssignedScope, r: Result): BucketFacts {
+    const d = finished<{ target?: string } & Partial<Pick<BucketFacts, 'developmentUrl' | 'domainsKnown' | 'domains'>>>(scope, r, 'r2', (x) => !!x.developmentUrl && !!x.domains, 'state.inspect with the view publicAccess');
+    return { target: d.target, evidence: d.evidence, observedAt: d.observedAt, developmentUrl: d.developmentUrl!, domainsKnown: d.domainsKnown === true, domains: d.domains!.map(({ enabled, zoneState, domainRef }) => ({ enabled, zoneState, domainRef })) };
+  }
   function identityFacts(scope: AssignedScope, { report, observedAt }: NonNullable<CaptureInput['identity']>): IdentityFacts {
     if (report.view !== 'permissions' || !report.aliases.some((a) => a.kind === 'project' && a.alias === scope.project)) throw new Refusal('INVALID', 'only the permissions of this project can be captured');
     const fact = (g: { readonly slot: string; readonly permissionGroup: string; readonly scopeAlias: string }): GrantFact => {
@@ -85,12 +101,13 @@ export function createPosture({ session, controls, baselines, exceptions = () =>
       session.node(session.graph(scope), d.target);
       return { ...structuredClone(d), observedAt: past(d.observedAt), evidence: session.refOf(`reading ${digestJson(d as unknown as Json)}`) };
     });
+    const exposure = (input.exposure ?? []).map((r) => exposureFacts(scope, r)), buckets = (input.buckets ?? []).map((r) => bucketFacts(scope, r));
     const once = (keys: readonly string[]): boolean => new Set(keys).size === keys.length;
     // Two readings of one thing could disagree, and then nobody could say which one counts.
-    if (![snapshots.map((s) => `${s.view} ${s.target}`), workers.map((w) => w.target), dependencies.map((d) => d.target)].every(once)) throw new Refusal('INVALID', 'one posture holds one reading of each thing');
-    const times = [...snapshots, ...workers, ...(identity ? [identity] : []), ...dependencies].map((x) => x.observedAt).sort();
+    if (![snapshots.map((s) => `${s.view} ${s.target}`), workers.map((w) => w.target), dependencies.map((d) => d.target), exposure.map((e) => e.target), buckets.map((x) => x.target)].every(once)) throw new Refusal('INVALID', 'one posture holds one reading of each thing');
+    const times = [...snapshots, ...workers, ...(identity ? [identity] : []), ...dependencies, ...exposure, ...buckets].map((x) => x.observedAt).sort();
     if (!times.length) throw new Refusal('INVALID', 'a posture needs at least one reading');
-    const body = { project: scope.project, projectRef: session.projectRef(), environment: scope.environment, observedAt: times[0]!, controls: snapshots, workers, identity, dependencies };
+    const body = { project: scope.project, projectRef: session.projectRef(), environment: scope.environment, observedAt: times[0]!, controls: snapshots, workers, identity, dependencies, exposure, buckets };
     return postures.put(scope, { ref: session.refOf(`posture ${digestJson(body as unknown as Json)}`), ...body }).ref;
   }
 
@@ -104,18 +121,25 @@ export function createPosture({ session, controls, baselines, exceptions = () =>
     return d;
   }
 
+  /** Exceptions that are ours and do not fit must not take the findings away with them. They count for nothing instead. Whose they are has to be plain, or it is the one refusal. */
+  function waivers(scope: AssignedScope, ref: string): Exceptions | 'not-usable' {
+    const found = exceptions(ref) as { readonly ref?: unknown; readonly project?: unknown; readonly environment?: unknown } | null | undefined;
+    if (typeof found !== 'object' || found === null || found.ref !== ref || found.project !== scope.project || found.environment !== scope.environment) throw unavailable();
+    try { return parseExceptions(found); } catch { return 'not-usable'; }
+  }
+
   const handlers: Readonly<Record<string, Handler>> = {
     async 'posture.assess'(call, scope) {
       const { target, snapshotRef, baselineRef, exceptionsRef } = call.input as unknown as { target: string; snapshotRef: string; baselineRef: string; exceptionsRef?: string };
       if (target !== session.projectRef()) throw unavailable();
       const posture = postures.get(scope, snapshotRef);
       const result = assess({
-        posture, baseline: document(baselineRef, baselines, parseBaseline), exceptions: exceptionsRef === undefined ? null : document(exceptionsRef, exceptions, parseExceptions), clock, refOf: session.refOf, rules,
+        posture, baseline: document(baselineRef, baselines, parseBaseline), exceptions: exceptionsRef === undefined ? null : waivers(scope, exceptionsRef), clock, refOf: session.refOf, rules,
       });
       assessments.put(scope, result);
       return {
-        data: { assessmentRef: result.ref, snapshotRef, baselineRef, summary: result.summary as unknown as Json, findings: result.findings.slice(0, MAX_SHOWN) as unknown as Json }, observedAt: [posture.observedAt],
-        warnings: [...result.notes, ...(result.findings.some((f) => f.classification === 'missing-evidence') ? ['missing-evidence'] : []), ...truncated(result.findings)],
+        data: { assessmentRef: result.ref, snapshotRef, baselineRef, summary: result.summary as unknown as Json, findings: result.findings.slice(0, MAX_SHOWN) as unknown as Json, exceptions: { state: result.exceptions.state, rejected: result.exceptions.rejected.map(({ position, id, problems }) => ({ position, ...(id === undefined ? {} : { id }), problems })) } as unknown as Json }, observedAt: [posture.observedAt],
+        warnings: [...result.notes, ...(result.exceptions.state === 'not-usable' ? ['exceptions-not-usable'] : []), ...(result.exceptions.rejected.length ? ['exception-rejected'] : []), ...(result.findings.some((f) => f.classification === 'missing-evidence') ? ['missing-evidence'] : []), ...truncated(result.findings)],
       };
     },
     async 'posture.compare'(call, scope) {

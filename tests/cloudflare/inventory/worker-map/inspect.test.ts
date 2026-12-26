@@ -24,6 +24,7 @@ crons = ["17 * * * *"]
 binding = "AI"
 [env.production]
 name = "app-production"
+workers_dev = false
 [env.production.version_metadata]
 binding = "META"
 [[env.production.d1_databases]]
@@ -70,6 +71,7 @@ const pagesDeployment = (n: number, more: object = {}) => ({
 const ANSWERS: Readonly<Record<string, unknown>> = {
   'worker.read-settings/default': { bindings: BINDINGS, compatibility_date: '2026-08-01', annotations: { 'workers/message': CANARY } },
   'worker.read-schedules/default': { schedules: [{ cron: '17 * * * *' }] },
+  'worker.read-subdomain/default': { enabled: false, previews_enabled: false, hostname: CANARY },
   'worker.read-queue-names/default': [{ queue_id: QUEUE, queue_name: 'app-production-jobs' }, { queue_id: hex(0x99), queue_name: CANARY }],
   'worker.read-versions/default': { items: [2, 1].map((n) => ({ id: version(n), number: n, metadata: { created_on: AT, source: 'wrangler', author_email: `${CANARY}@example.com` } })) },
   'worker.read-deployments/default': { deployments: [
@@ -318,7 +320,7 @@ test('the operations are recorded, so the shared catalogue offers every view', a
   const shared = compileCatalog(await loadFragments(), { reviewed: loadReviewed() });
   const own = WORKER_FRAGMENT.operations.map(operationId);
   assert.deepEqual(shared.unavailable.filter((u) => own.includes(u.operation)), []);
-  assert.deepEqual(shared.operations.filter((o) => o.tool === 'worker.inspect').map((o) => o.variant).sort(), ['builds', 'deployments', 'pages', 'release', 'routes', 'settings', 'sourceDigest', 'versions']);
+  assert.deepEqual(shared.operations.filter((o) => o.tool === 'worker.inspect').map((o) => o.variant).sort(), ['builds', 'deployments', 'exposure', 'pages', 'release', 'routes', 'settings', 'sourceDigest', 'versions']);
 });
 
 test('the published examples are what the tool answers', async () => {
@@ -434,4 +436,32 @@ test('settings: names that repeat, a secret with a hyphen, and many cron trigger
   assert.deepEqual((await ask([...BINDINGS, { type: 'd1', name: 'not-a-name', database_id: DB }])).r.warnings, ['binding-not-readable']);
   const many = await ask([...BINDINGS], Array.from({ length: 25 }, (_, i) => `${i} * * * *`));
   assert.deepEqual([many.d.crons.length, many.r.warnings], [20, ['truncated']]);
+});
+
+interface ExposureData { target: string; workersDev: Record<string, string>; previewUrls: Record<string, string> }
+test('exposure: an address that the configuration switches off, and one that it says nothing about', async () => {
+  const s = setup({ 'worker.read-subdomain/default': { enabled: true, previews_enabled: true, hostname: CANARY } });
+  const r = await s.ask('exposure');
+  assert.deepEqual(r.data, { target: s.ref('api'), workersDev: { live: 'on', declared: 'off', state: 'drifted' }, previewUrls: { live: 'on', declared: 'not-stated', state: 'undeclared' } });
+  assert.deepEqual([r.status, r.warnings, s.calls()], ['ok', [], ['worker.read-subdomain/default']]);
+  assert.ok(!JSON.stringify([r, s.w.audit]).includes(CANARY));
+  // The configuration of another Worker says nothing about this one.
+  const other = (await setup({}, { worker: { ...WORKER, name: 'somebody-else' } }).ask('exposure')).data as unknown as ExposureData;
+  assert.deepEqual(other.workersDev, { live: 'off', declared: 'not-stated', state: 'undeclared' });
+  const fine = (await setup().ask('exposure')).data as unknown as ExposureData;
+  assert.deepEqual([fine.workersDev['state'], fine.previewUrls['live']], ['matched', 'off']);
+  const alone = (await setup({}, { worker: null }).ask('exposure')).data as unknown as ExposureData;
+  assert.deepEqual(alone.workersDev, { live: 'off', declared: 'not-stated', state: 'undeclared' });
+});
+
+test('exposure: whatever was not said is unknown, and never off', async () => {
+  const half = await setup({ 'worker.read-subdomain/default': { enabled: false } }).ask('exposure');
+  assert.deepEqual([half.status, half.warnings, (half.data as unknown as ExposureData).previewUrls], ['partial', ['setting-not-readable'], { live: 'unknown', declared: 'not-stated', state: 'unknown' }]);
+  for (const value of ['yes', 1, null]) assert.equal(((await setup({ 'worker.read-subdomain/default': { enabled: value, previews_enabled: false } }).ask('exposure')).data as unknown as ExposureData).workersDev['live'], 'unknown');
+  for (const [answer, status] of [['DENIED', 'unavailable'], ['NOT_FOUND', 'failed'], ['TIMEOUT', 'unavailable'], [[], 'failed']] as const) {
+    const r = await setup({ 'worker.read-subdomain/default': answer }).ask('exposure');
+    assert.deepEqual([r.data, r.status], [undefined, status], JSON.stringify(answer));
+  }
+  const s = setup({}, {}, { ...SCOPE, accounts: [{ ...SCOPE.accounts[0]!, grants: ['Account Settings Read'] }] });
+  assert.deepEqual([(await s.ask('exposure')).status, s.calls()], ['denied', []], 'without a grant nothing is asked');
 });

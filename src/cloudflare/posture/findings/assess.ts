@@ -2,7 +2,7 @@
 import type { Clock } from '../../../core/clock.ts';
 import { digestJson } from '../../../core/digest.ts';
 import { Refusal } from '../../../core/refusal.ts';
-import { type Baseline, contentOf, type Exception, type Exceptions, type RuleId, SEVERITIES, type Severity } from './contract.ts';
+import { type Baseline, contentOf, type Exceptions, type Problem, type Rejected, type RuleId, SEVERITIES, type Severity } from './contract.ts';
 import type { Posture } from './posture.ts';
 import { type Check, type Extent, type Outcome, type Rule, ruleRefOf, RULES } from './rules.ts';
 
@@ -28,15 +28,21 @@ export interface Finding {
   readonly severity: Severity | 'not-rated';
   readonly confidence: 'high' | 'medium' | 'none';
   readonly evidenceRefs: readonly string[];
+  /** The reading that it comes from, and when that was made. No time means that there was none. */
+  readonly source: string;
+  readonly observedAt?: string;
   readonly coverage: Check['coverage'];
   readonly conditions: readonly string[];
   readonly reasons: readonly string[];
   readonly impact: string;
   readonly remediation: Remediation;
   readonly verification: string;
+  /** What this finding does not show. */
+  readonly limitations: readonly string[];
   /** After this the finding has to be checked again. */
   readonly expiry: string;
-  readonly exception?: { readonly id: string; readonly state: 'active' | 'expired' | 'not-yet-valid' | 'does-not-cover'; readonly expiresAt: string };
+  /** Only `active` changes the class. `invalid` never counts, whatever else it says. */
+  readonly exception?: { readonly id?: string; readonly state: 'active' | 'expired' | 'not-yet-valid' | 'does-not-cover' | 'invalid'; readonly expiresAt?: string; readonly problems?: readonly Problem[] };
 }
 export interface RuleSummary { readonly ruleRef: string; readonly ruleId: RuleId; readonly ruleVersion: number; readonly passed: number; readonly deviations: number; readonly missing: number; readonly accepted: number }
 export interface Assessment {
@@ -55,7 +61,10 @@ export interface Assessment {
   readonly extents: readonly Extent[];
   readonly findings: readonly Finding[];
   readonly notes: readonly string[];
+  readonly exceptions: ExceptionsUse;
 }
+/** `not-usable`: the document as a whole does not fit, so none of it counts. */
+export interface ExceptionsUse { readonly state: 'none' | 'used' | 'not-usable'; readonly rejected: readonly Rejected[] }
 
 const byText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 const keyOf = (c: Pick<Check, 'rule' | 'target' | 'subject'>): string => JSON.stringify([c.rule, c.target, c.subject]);
@@ -64,7 +73,7 @@ const iso = (ms: number): string => new Date(ms).toISOString();
 export interface AssessInput {
   readonly posture: Posture;
   readonly baseline: Baseline;
-  readonly exceptions?: Exceptions | null;
+  readonly exceptions?: Exceptions | 'not-usable' | null;
   readonly clock: Clock;
   /** Makes opaque refs. */
   readonly refOf: (what: string) => string;
@@ -72,44 +81,52 @@ export interface AssessInput {
 }
 
 /** The best exception for a deviation, with the reason why it does or does not count. */
-function exceptionFor(c: Check, ruleRef: string, all: readonly Exception[], now: number): NonNullable<Finding['exception']> | null {
-  const states = all.filter((x) => x.ruleRef === ruleRef && x.targetRef === c.target && x.subject === c.subject).map((x) => ({
+function exceptionFor(c: Check, ruleRef: string, all: Exceptions | null, now: number): NonNullable<Finding['exception']> | null {
+  const about = (x: { readonly ruleRef?: string; readonly targetRef?: string; readonly subject?: string | null }): boolean => x.ruleRef === ruleRef && x.targetRef === c.target && x.subject === c.subject;
+  const states = (all?.entries ?? []).filter(about).map((x) => ({
     id: x.id, expiresAt: x.expiresAt,
     state: now >= Date.parse(x.expiresAt) ? 'expired' as const : now < Date.parse(x.approvedAt) ? 'not-yet-valid' as const : c.conditions.every((k) => x.conditions.includes(k)) ? 'active' as const : 'does-not-cover' as const,
   }));
   const order = ['active', 'does-not-cover', 'not-yet-valid', 'expired'];
-  return states.sort((a, b) => order.indexOf(a.state) - order.indexOf(b.state) || byText(b.expiresAt, a.expiresAt) || byText(a.id, b.id))[0] ?? null;
+  const best = states.sort((a, b) => order.indexOf(a.state) - order.indexOf(b.state) || byText(b.expiresAt, a.expiresAt) || byText(a.id, b.id))[0];
+  if (best) return best;
+  const bad = (all?.rejected ?? []).find(about);
+  return bad ? { ...(bad.id === undefined ? {} : { id: bad.id }), state: 'invalid', problems: bad.problems } : null;
 }
 
-export function assess({ posture, baseline, exceptions = null, clock, refOf, rules = RULES }: AssessInput): Assessment {
+export function assess({ posture, baseline, exceptions: given = null, clock, refOf, rules = RULES }: AssessInput): Assessment {
+  const exceptions = given === 'not-usable' ? null : given;
   const now = clock.now(), maxAge = baseline.maxAgeMinutes * 60_000;
   for (const d of [baseline, ...(exceptions ? [exceptions] : [])]) if (d.project !== posture.project || d.environment !== posture.environment) throw new Refusal('DENIED', 'the document belongs to another project or environment');
   const checks: Check[] = [], extents: Extent[] = [], notes = new Set<string>(), findings: Finding[] = [], summary: RuleSummary[] = [];
+  const held = new Set([...posture.controls.map((s) => s.ref), ...[posture.workers, posture.dependencies, posture.exposure, posture.buckets, posture.identity ? [posture.identity] : []].flat().map((x) => x.evidence)]);
   for (const rule of rules) {
     const ruleRef = ruleRefOf(rule);
     const judged = rule.judge(posture, baseline);
     judged.notes.forEach((n) => notes.add(n));
     // An old reading says how it was. It does not say how it is.
     const old = (at: string | null): boolean => at !== null && now - Date.parse(at) > maxAge;
-    const own = judged.checks.map((c): Check => (old(c.observedAt) ? { ...c, outcome: 'unknown', severity: null, conditions: [], reasons: ['evidence-too-old'], coverage: 'none' } : c));
+    const nothing = (c: Check, reason: string): Check => ({ ...c, outcome: 'unknown', severity: null, conditions: [], reasons: [reason], coverage: 'none' });
+    // A verdict needs a reading of this posture behind it. Anything else is no evidence, whatever the rule says.
+    const own = judged.checks.map((c): Check => (c.outcome !== 'unknown' && (c.observedAt === null || !c.evidence.length || !c.evidence.every((e) => held.has(e))) ? { ...nothing(c, 'evidence-not-in-posture'), evidence: [], observedAt: null } : old(c.observedAt) ? nothing(c, 'evidence-too-old') : c));
     checks.push(...own);
-    extents.push(...judged.extents.map((e) => (old(e.observedAt) ? { ...e, complete: false } : e)));
+    extents.push(...judged.extents.map((e) => (old(e.observedAt) || !held.has(e.evidence) ? { ...e, complete: false } : e)));
     const count = { passed: 0, deviations: 0, missing: 0, accepted: 0 };
     for (const c of own) {
       if (c.outcome === 'pass') { count.passed += 1; continue; }
-      const exception = c.outcome === 'deviation' ? exceptionFor(c, ruleRef, exceptions?.entries ?? [], now) : null;
+      const exception = c.outcome === 'deviation' ? exceptionFor(c, ruleRef, exceptions, now) : null;
       const classification = c.outcome === 'unknown' ? 'missing-evidence' : exception?.state === 'active' ? 'accepted' : 'deviation';
       count[classification === 'deviation' ? 'deviations' : classification === 'accepted' ? 'accepted' : 'missing'] += 1;
-      const ends = [(c.observedAt === null ? now : Date.parse(c.observedAt)) + maxAge, ...(classification === 'accepted' ? [Date.parse(exception!.expiresAt)] : [])];
+      const ends = [(c.observedAt === null ? now : Date.parse(c.observedAt)) + maxAge, ...(classification === 'accepted' ? [Date.parse(exception!.expiresAt!)] : [])];
       const plan = rule.plan(c.conditions);
       findings.push({
         ref: refOf(`finding ${digestJson([posture.project, posture.environment, ruleRef, c.target, c.subject])}`), ruleId: rule.id, ruleVersion: rule.version, ruleRef, targetRef: c.target, ...(c.subject === null ? {} : { subject: c.subject }),
-        classification, severity: c.severity ?? 'not-rated', confidence: c.outcome === 'unknown' ? 'none' : c.coverage === 'complete' ? 'high' : 'medium', evidenceRefs: c.evidence, coverage: c.coverage, conditions: c.conditions, reasons: c.reasons,
+        classification, severity: c.severity ?? 'not-rated', confidence: c.outcome === 'unknown' ? 'none' : c.coverage === 'complete' ? 'high' : 'medium', evidenceRefs: c.evidence, source: rule.source, ...(c.observedAt === null ? {} : { observedAt: c.observedAt }), coverage: c.coverage, conditions: c.conditions, reasons: c.reasons,
         impact: rule.impact,
         remediation: c.outcome === 'unknown' ? { step: MISSING_STEP } : {
           step: rule.step, ...(plan ? { proposal: { tool: 'change.plan', action: plan.action, kind: plan.kind, ...(plan.onTarget ? { targetRef: c.target } : {}), needs: [...(plan.onTarget ? [] : ['target' as const]), 'desiredRef', 'snapshotRef', 'ownerRef'] } } : {}),
         },
-        verification: rule.verify, expiry: iso(Math.min(...ends)), ...(exception ? { exception } : {}),
+        verification: rule.verify, limitations: rule.limits, expiry: iso(Math.min(...ends)), ...(exception ? { exception } : {}),
       });
     }
     summary.push({ ruleRef, ruleId: rule.id, ruleVersion: rule.version, ...count });
@@ -118,8 +135,9 @@ export function assess({ posture, baseline, exceptions = null, clock, refOf, rul
   findings.sort((a, b) => rank(a) - rank(b) || byText(a.ruleRef, b.ruleRef) || byText(a.targetRef, b.targetRef) || byText(a.subject ?? '', b.subject ?? ''));
   const baselineDigest = contentOf(baseline), assessedAt = iso(now);
   return {
-    ref: refOf(`assessment ${digestJson([posture.ref, baselineDigest, exceptions ? contentOf(exceptions) : null, rules.map(ruleRefOf), assessedAt])}`), postureRef: posture.ref, baselineRef: baseline.ref, baselineDigest,
+    ref: refOf(`assessment ${digestJson([posture.ref, baselineDigest, exceptions ? contentOf(exceptions) : given, rules.map(ruleRefOf), assessedAt])}`), postureRef: posture.ref, baselineRef: baseline.ref, baselineDigest,
     project: posture.project, environment: posture.environment, assessedAt, observedAt: posture.observedAt, rules: rules.map(ruleRefOf), summary, checks, extents, findings, notes: [...notes].sort(byText),
+    exceptions: { state: given === 'not-usable' ? given : given ? 'used' : 'none', rejected: exceptions?.rejected ?? [] },
   };
 }
 

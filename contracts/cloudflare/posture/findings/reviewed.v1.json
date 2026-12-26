@@ -1,13 +1,13 @@
 [
  {
   "operation": "posture.assess/default",
-  "digest": "40fcec242e0070945e63372815009e07c33c5381feeb20fd159f4c8231f92fc3",
+  "digest": "ef65a7fd4d1b5d60a2bd764e9d7cbd369dd9d739081a24475f34d0968ef9fca2",
   "risk": {
    "development": "L",
    "preview": "L",
    "production": "L"
   },
-  "reviewedIn": "https://github.com/Scenographist/model/pull/137"
+  "reviewedIn": "https://github.com/Scenographist/model/pull/172"
  },
  {
   "operation": "posture.compare/default",

@@ -1,0 +1,54 @@
+{
+  "schema": "sceno.cloudflare.evaluation-manifest/v1",
+  "id": "posture-findings-5",
+  "frozenAt": "2026-12-26",
+  "what": "A regression set that model agents wrote for the developer. It is not independent holdout evidence: no person wrote, labelled or reviewed a case.",
+  "rules": [
+    "tls-mode@1",
+    "tls-minimum@1",
+    "dns-exposure@3",
+    "waf-phase@3",
+    "access-coverage@3",
+    "api-inventory@2",
+    "grant-excess@2",
+    "binding-drift@3",
+    "dependency-advisory@3",
+    "worker-exposure@1",
+    "storage-exposure@2"
+  ],
+  "authors": 2,
+  "secondJudges": 2,
+  "people": 0,
+  "independentReviewer": null,
+  "seen": "Each agent had the text of the rules, the example project and 12 cases without labels. None had the code, its tests, earlier labels or an earlier score. Author B says that the brief of the session also reached it, which names earlier weak spots (exceptions that are not valid, a public bucket that passed) without code or cases. The two authors did not see each other's cases. The second judges had the cases without the first labels.",
+  "order": "The set was committed and pushed before its first run. Repairs that a code review asked for were still open then. They came from that review and not from these cases. The record names the commit that ran.",
+  "scoring": "The authors' labels count. The second judges' labels only show where the text leaves room. A refused case counts as missed. No label or case is changed or taken out after the freeze.",
+  "leftOutBeforeTheFreeze": {
+    "rule": "A case with the same change as an earlier recorded case or an earlier case of this set.",
+    "cases": {
+      "set5a-003": "holdout-020",
+      "set5a-023": "set4a-017",
+      "set5a-045": "set4b-067",
+      "set5a-046": "set4b-060",
+      "set5a-051": "set4b-071",
+      "set5a-066": "set4b-056",
+      "set5b-002": "set3-022",
+      "set5b-005": "case-045",
+      "set5b-047": "set3-126",
+      "set5b-067": "holdout-113"
+    }
+  },
+  "digests": {
+    "cases": "9d03d70d406b525d4dfb479b7ded01884bb9765905eb93ed21ff56d5949784a3",
+    "labels": "6fef2a4ea64acaadc124c7dda320c6ec940f4d300ec6bdf862fa05735cf99462",
+    "labels-second": "8d558ff698a22fd246848a0c9e3d142c062aaa6ac1d66b67da313c1e0ba755fd",
+    "instructions": "6f65025c29d34cfb90d69c083c38af9d45dd492f6a023571b22a9a54498b725e"
+  },
+  "targets": {
+    "criticalRecall": 1,
+    "recall": 0.95,
+    "falsePositiveRate": 0.05,
+    "cases": 100,
+    "cleanCases": 40
+  }
+}
