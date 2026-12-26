@@ -51,21 +51,24 @@ All skips are legitimate: they compare with the real product or need a real sand
 
 ## The newest product
 
-The pin stays where it is. As a trial, the suite of PR 151 ran with the pin and the lock moved to `c6376331571a555799a2dfd069d705c2d3f6816a` in a throwaway tree: 2,692 tests, 2,642 pass, **49 fail**, 1 skipped. `product drift` reports 205 files added, 348 changed, 4 removed, and 5 declarations gone or moved, none of which this repository uses.
+The pin stays where it is, and this changes no lock. As a trial, the suite of `main` (`84933b5`) ran in a throwaway tree with the pin and the lock moved to `76a14e65c0aca12ba7b2442164470bca20e9521a`, the newest commit on 26 December 2026: 3,010 tests, 2,956 pass, **52 fail**, 1 skipped, 1 cut off. The one cut off is `assistant/integration.test.ts`: it reached the 60 seconds per file on a busy computer, and passes when it has more time. `product drift` reports 362 files added, 483 changed, 8 removed, and 11 declarations gone or moved. This repository uses none of those 11.
 
 | Cause | Failing tests | What a move of the pin needs |
 | --- | ---: | --- |
-| The browser tests of the product run in three shards. `tests/ci/helpers.ts` makes evidence for two, and `src/ci/bundle.ts` rightly refuses that | 36 | Make the evidence for the number that the product names (#18) |
-| Things that must be read again after a move, by design: the commissioning contracts, the count of tracked files, the lock on the scene fixtures (3 tests), the recorded geometry evidence | 6 | Read, regenerate and review each (#42, #3, #21, #23) |
+| The browser tests of the product run in three shards. `tests/ci/helpers.ts` makes evidence for two, and `src/ci/bundle.ts` rightly refuses that | 36 | Make the evidence for the number that the product names (#18, #19) |
+| Records made at the old pin, which must be read again by design: the commissioning contracts, the number of tracked files, the lock on the scene fixtures (3 tests), the geometry evidence (3 tests) | 8 | Read, regenerate and review each (#42, #3, #21, #23) |
+| The product's page on qualification levels says something else about symbol coverage | 1 | Read the new text, then update the recorded state (#36) |
 | The product's gap finder now needs `calculators.mjs` and the files behind it, and the test copies only the files it lists | 1 | List the new files (#39) |
 | The product's specialists have a new tool, `calculate` | 1 | Decide whether tasks may use it, then add it to `TOOLS` (#7) |
-| `scenographist.render-sim-oracle/1` is now accepted, as two `v2` records. The test expects a refusal | 1 | Read the new record type (#31) |
-| A new scene setting `lens-av-comparison` | 1 | Regenerate `contracts/scene-compatibility.json` (#8) |
-| The stale-batch check sits on other lines. The answer quotes one more line | 1 | Check the answer against the new code (#14) |
+| `scenographist.render-sim-oracle/1` is now accepted. The test expects a refusal | 1 | Read the new record type (#31) |
+| New scene registrations | 1 | Regenerate `contracts/scene-compatibility.json` (#8) |
+| The code that an answer quotes sits on other lines | 1 | Check the answer against the new code (#14) |
 
-That is 47. The other two are the groups around the file count and the scene contract, which fail with them.
+That is 50. The other two are the groups around the file count and the scene contract, which fail with them.
 
 Also, `npm run check` fails: `src/evaluation/commissioning/preflight.ts` compares the pin with the commit whose contracts were read, and TypeScript sees that the two can never be equal. It is a guard that worked.
+
+An earlier trial, at `c6376331`, found 49 failures. The causes are the same, except the page on levels and two more geometry records.
 
 ## Rollback
 
