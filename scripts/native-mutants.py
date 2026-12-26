@@ -1,7 +1,7 @@
 """Damages the native crates on purpose, one change at a time, and checks that their tests notice.
 
 Works on copies in a temporary folder; the checkout is never changed.
-Run: python3 scripts/native-mutants.py [crate]
+Run: python3 scripts/native-mutants.py [crate or file]
 """
 import concurrent.futures, os, pathlib, shutil, subprocess, sys, tempfile
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -32,19 +32,40 @@ MUTANTS = [
     ('sceno-geometry', 'transform.rs', 'min[i] -= size * 4.0 * f64::EPSILON;', ''),
     ('sceno-geometry', 'transform.rs', 'multiply(&rz, &multiply(&ry, &rx))', 'multiply(&rx, &multiply(&ry, &rz))'),
     ('sceno-geometry', 'bounds.rs', 'self.min[k] <= o.max[k] && o.min[k] <= self.max[k]', 'self.min[k] < o.max[k] && o.min[k] < self.max[k]'),
+    ('sceno-geometry', 'obb.rs', 'if s < -BAND * size {', 'if s < BAND * size {'),
+    ('sceno-geometry', 'obb.rs', 'if l < 1e-9 {', 'if l < 0.9 {'),
+    ('sceno-geometry', 'obb.rs', '(a * f - b * c) / d', '(a * f + b * c) / d'),
+    ('sceno-geometry', 'obb.rs', 'a.iter().for_each(|p| offer(*p, o.closest(p)));', ''),
+    ('sceno-geometry', 'obb.rs', '(inside(s) && inside(t))', '(inside(s) || inside(t))'),
+    ('sceno-geometry', 'obb.rs', '.clamp(-self.half[k], self.half[k])', '.min(self.half[k])'),
+    ('sceno-scene', 'scene.rs', 'w if w.origin[0].is_nan() => None,', ''),
+    ('sceno-scene', 'scene.rs', '.filter(|_| !w.origin[0].is_nan())', ''),
+    ('sceno-scene', 'scene.rs', 'if done < n {', 'if false {'),
+    ('sceno-scene', 'scene.rs', 'input.objects.sort_by(|a, b| a.id.cmp(&b.id));', ''),
+    ('sceno-scene', 'scene.rs', 'input.cues.sort_by(|a, b| (a.order, &a.id).cmp(&(b.order, &b.id)));', ''),
+    ('sceno-scene', 'query.rs', 'if self.view() != view {', 'if false {'),
+    ('sceno-scene', 'query.rs', 'self.key().require(key)?;', ''),
+    ('sceno-scene', 'query.rs', 'complete: !self.partial()', 'complete: true'),
+    ('sceno-scene', 'query.rs', 'l.beam_degrees / 2.0', 'l.beam_degrees'),
+    ('sceno-scene', 'query.rs', 'if past < -EDGE_DEGREES', 'if past < EDGE_DEGREES'),
+    ('sceno-scene', 'cache.rs', 's.key() == key && s.view() == view', 's.key() == key'),
+    ('sceno-scene', 'cache.rs', 's.key().revision < k.revision || ', ''),
+    ('sceno-scene', 'cache.rs', "let s = self.kept.remove(i);\n        self.kept.push(s.clone());\n        Some(s)", 'Some(self.kept[i].clone())'),
     ('sceno-types', 'buffer.rs', 'if step < item {', 'if false {'),
     ('sceno-types', 'buffer.rs', 'if x as usize >= vertices {', 'if x as usize > vertices {'),
     ('sceno-types', 'buffer.rs', 'Some(end) if end <= bytes', 'Some(end) if end < bytes'),
     ('sceno-types', 'key.rs', 'self.revision != asked.revision || ', ''),
     ('sceno-types', 'limits.rs', 'if self.cancel.is_cancelled() {\n                return', 'if false {\n                return'),
 ]
+# Files whose tests are in another crate.
+TESTED_BY = {'obb.rs': 'sceno-scene'}
 def run(job):
     (crate, file, old, new), home = job
     path = home / 'native/crates' / crate / 'src' / file
     text = path.read_text()
     if text.count(old) != 1: return f'{crate}/{file}: the text is there {text.count(old)} times: {old!r}', False
     path.write_text(text.replace(old, new))
-    try: r = subprocess.run(['cargo', 'test', '--locked', '-q', '-p', crate], cwd=home / 'native', capture_output=True, text=True, timeout=240); code = r.returncode
+    try: r = subprocess.run(['cargo', 'test', '--locked', '-q', '-p', TESTED_BY.get(file, crate)], cwd=home / 'native', capture_output=True, text=True, timeout=240); code = r.returncode
     except subprocess.TimeoutExpired: code, r = 'time', None
     path.write_text(text)
     built = r is None or 'could not compile' not in r.stderr
@@ -57,7 +78,7 @@ def worker(jobs):
         shutil.copytree(ROOT / 'contracts/native-compute', home / 'contracts/native-compute')
         return [run((j, home)) for j in jobs]
 if __name__ == '__main__':
-    jobs = [m for m in MUTANTS if len(sys.argv) < 2 or m[0] == sys.argv[1]]
+    jobs = [m for m in MUTANTS if len(sys.argv) < 2 or sys.argv[1] in m[:2]]
     n = min(3, os.cpu_count() or 1)
     with concurrent.futures.ThreadPoolExecutor(n) as pool: results = [r for part in pool.map(worker, [jobs[i::n] for i in range(n)]) for r in part]
     print('\n'.join(sorted(r[0] for r in results)))

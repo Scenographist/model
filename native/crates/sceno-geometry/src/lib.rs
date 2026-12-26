@@ -7,6 +7,7 @@
 mod big;
 pub mod bounds;
 pub mod mesh;
+pub mod obb;
 pub mod predicates;
 pub mod solid;
 pub mod topology;
@@ -16,6 +17,7 @@ pub mod volume;
 
 pub use bounds::Aabb;
 pub use mesh::Mesh;
+pub use obb::Obb;
 pub use predicates::{Sign, orient2d, orient3d};
 pub use solid::{Defect, Place, Solid};
 pub use topology::{Topology, topology};

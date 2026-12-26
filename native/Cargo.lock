@@ -101,6 +101,7 @@ name = "sceno-ffi"
 version = "0.1.0"
 dependencies = [
  "sceno-geometry",
+ "sceno-scene",
  "sceno-types",
 ]
 
@@ -109,6 +110,15 @@ name = "sceno-geometry"
 version = "0.1.0"
 dependencies = [
  "libm",
+ "sceno-types",
+ "serde_json",
+]
+
+[[package]]
+name = "sceno-scene"
+version = "0.1.0"
+dependencies = [
+ "sceno-geometry",
  "sceno-types",
  "serde_json",
 ]

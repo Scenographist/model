@@ -43,8 +43,29 @@ The checks find damage. They do not prove who sent something.
 | 2 | `mesh.digest` | 1 positions, f64 or f32 in threes; 2 corners, u32 in threes | 1 the digest that `meshDigest` gives |
 | 3 | `mesh.topology` | as `mesh.digest` | 1 the counts below |
 | 4 | `mesh.solid` | as `mesh.digest` | 1 the counts below; for a solid 2 volume in m³ and a bound for its error, f64; for none 3 the reason and 4 the faces that show it, u64 |
+| 5 | `scene.ask` | 10 to 23, below | 1 text, 2 ends of its parts, 3 numbers, 4 rows of answers |
 
 The counts are 16 numbers of type u64: used vertices, edges, faces, components, boundary edges, non-manifold edges, non-manifold vertices, inconsistent edges, degenerate faces, duplicate faces, unused vertices, coincident vertices, Euler characteristic (as i64), 1 if watertight, 1 if there is a genus, genus. They mean what they mean in `src/spatial/geometry/mesh.ts`. The reasons are those of `solidDefect` there.
+
+### `scene.ask`
+
+`src/scene/query/native.ts` writes and reads this. A text is named by its number in one list. `0xffffffff` stands for none and `0xfffffffe` for withheld.
+
+| Section | Type | Holds |
+|---|---|---|
+| 10, 11 | text, u32 | all texts in one, and the byte where each ends |
+| 12 | u32 | texts: project, scene, document digest, view digest; then the same four as asked for |
+| 13 | u64 | revision, revision asked for, 1 if something was left out, 1 if a parent moves its children |
+| 14 | u32 × 5 | per object: id, kind, parent, material, flags (1 visible, 2 locked, 4 measured, 8 has a place, 16 has a size) |
+| 15 | f64 × 12 | per object: position, rotation in degrees, scale, size |
+| 16, 17 | u32 × 2, f64 × 4 | per light: object, mount; full beam angle, focus |
+| 18, 19 | u32, f64 × 3 | per camera: object; sensor width and height, focal length in mm |
+| 20, 21, 22 | u32 × 4, u64, u32 | per cue: id, order, 1 if it waits, end of its targets; its tick; all targets |
+| 23 | u32 × 3 | per question: kind, object, second object |
+
+Kinds of question, from 1: world, local, relative, bounds, ancestors, children, centre distance, clear gap, relation, lit by, cues.
+
+An answer is a row of five u32: kind, 1 if nothing was left out, and where its numbers, names and witnesses end. Kinds: 0 refused (code and sentence), 1 transform (three rows, origin), 2 box, 3 objects, 4 metres, 5 contact (1 if overlapping), 6 relation (0 apart, 1 touching, 2 overlapping; offset), 7 lights (per name 1 if inside, and degrees or -1), 8 cues (per name the tick or -1).
 
 ## Refusal
 
@@ -64,3 +85,4 @@ Section 1 is the code, section 2 a sentence for people.
 | `OUT_OF_MEMORY` | the system gave no memory |
 | `STALE` | asked about another revision |
 | `NOT_FOUND` | not there, or not visible to the one who asks; the two are never told apart |
+| `WITHHELD` | the answer depends on something that the one who asks may not see |

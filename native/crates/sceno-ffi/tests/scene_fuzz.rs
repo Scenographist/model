@@ -1,0 +1,97 @@
+//! Damaged columns of a scene get an answer or a refusal, and never stop the program.
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+use sceno_ffi::frame::{DONE, Frame, Kind, REFUSED, Section};
+use sceno_ffi::ops::{SCENE_ASK, answer};
+use sceno_types::Limits;
+
+fn u32s(tag: u32, xs: &[u32]) -> Section {
+    Section { tag, kind: Kind::U32, bytes: xs.iter().flat_map(|x| x.to_le_bytes()).collect() }
+}
+fn scene() -> Vec<Section> {
+    let digest = "ab".repeat(32);
+    let texts = ["p", "s", &digest, "a", "b", "box", "cue"];
+    let mut end = 0;
+    let ends: Vec<u32> = texts
+        .iter()
+        .map(|t| {
+            end += t.len() as u32;
+            end
+        })
+        .collect();
+    let none = u32::MAX;
+    let place = |x: f64| [x, 0.0, 0.0, 10.0, 20.0, 30.0, 1.0, 1.0, 1.0, 1.0, 2.0, 3.0];
+    let questions: Vec<u32> = (1..=11).flat_map(|k| [k, 4, 3]).collect();
+    vec![
+        Section::text(10, &texts.concat()),
+        u32s(11, &ends),
+        u32s(12, &[0, 1, 2, 2, 0, 1, 2, 2]),
+        Section::u64s(13, &[3, 3, 0, 0]),
+        u32s(14, &[3, 5, none, none, 31, 4, 5, 3, none, 31]),
+        Section::f64s(15, &[place(0.0), place(5.0)].concat()),
+        u32s(16, &[3, none]),
+        Section::f64s(17, &[30.0, 5.0, 0.0, 0.0]),
+        u32s(18, &[4]),
+        Section::f64s(19, &[36.0, 24.0, 50.0]),
+        u32s(20, &[6, 1, 0, 1]),
+        Section::u64s(21, &[48_000]),
+        u32s(22, &[4]),
+        u32s(23, &questions),
+    ]
+}
+fn go(sections: Vec<Section>) -> Frame {
+    answer(&Frame { what: SCENE_ASK, id: 1, steps: 100_000, sections }, &Limits::MAX)
+}
+#[test]
+fn the_whole_scene_is_answered() {
+    let a = go(scene());
+    assert_eq!(a.what, DONE);
+    let rows = &a.section(4).unwrap().bytes;
+    assert_eq!(rows.len(), 11 * 20);
+    assert!(rows.chunks(20).all(|r| r[0] != 0), "every question has a fact");
+}
+#[test]
+fn damaged_columns_never_stop_the_program() {
+    let mut x = 224u64;
+    let mut next = |n: usize| {
+        x ^= x << 13;
+        x ^= x >> 7;
+        x ^= x << 17;
+        (x % n as u64) as usize
+    };
+    let (mut done, mut refused) = (0, 0);
+    for _ in 0..60_000 {
+        let mut s = scene();
+        for _ in 0..=next(3) {
+            let k = next(s.len());
+            let n = s[k].bytes.len();
+            if n < 8 {
+                continue;
+            }
+            match next(5) {
+                0 => s[k].bytes[next(n)] ^= 1 << next(8),
+                1 => {
+                    let size = s[k].kind.size();
+                    let at = next(n / size) * size;
+                    s[k].bytes[at..at + size].fill([0, 1, 255][next(3)]);
+                }
+                2 => s[k].bytes.truncate(next(n / 8) * 8),
+                3 => {
+                    let more = s[k].bytes.clone();
+                    s[k].bytes.extend(more);
+                }
+                _ => {
+                    // A whole number to another small one: another text, object or kind.
+                    let size = s[k].kind.size();
+                    let at = next(n / size) * size;
+                    s[k].bytes[at] = next(12) as u8;
+                }
+            }
+        }
+        match go(s).what {
+            DONE => done += 1,
+            REFUSED => refused += 1,
+            n => panic!("{n}"),
+        }
+    }
+    assert!(done > 5_000 && refused > 5_000, "{done} answered, {refused} refused");
+}

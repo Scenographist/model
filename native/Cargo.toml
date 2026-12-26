@@ -11,6 +11,7 @@ publish = false
 
 # Every third-party crate is listed here with one exact version, and in DEPENDENCIES.md with its reason and licence.
 [workspace.dependencies]
+sceno-scene = { path = "crates/sceno-scene" }
 sceno-types = { path = "crates/sceno-types" }
 sceno-ffi = { path = "crates/sceno-ffi" }
 sceno-geometry = { path = "crates/sceno-geometry" }

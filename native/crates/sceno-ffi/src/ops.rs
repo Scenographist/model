@@ -11,12 +11,14 @@ pub const DESCRIBE: u32 = 1;
 pub const MESH_DIGEST: u32 = 2;
 pub const MESH_TOPOLOGY: u32 = 3;
 pub const MESH_SOLID: u32 = 4;
+pub const SCENE_ASK: u32 = 5;
 /// Number and name of every operation.
 pub const OPERATIONS: &[(u32, &str)] = &[
     (DESCRIBE, "describe"),
     (MESH_DIGEST, "mesh.digest"),
     (MESH_TOPOLOGY, "mesh.topology"),
     (MESH_SOLID, "mesh.solid"),
+    (SCENE_ASK, "scene.ask"),
 ];
 
 /// Sections of a mesh in a request: positions as three `f64` or `f32`, corners as `u32`.
@@ -114,6 +116,7 @@ fn run(f: &Frame, limits: &Limits, work: &mut Work) -> Result<Vec<Section>> {
                 }
             })
         }
+        SCENE_ASK => crate::scene::ask(f, limits, work),
         n => Err(Error::new(Code::Unsupported, format!("there is no operation {n}"))),
     }
 }
