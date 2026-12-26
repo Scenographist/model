@@ -66,7 +66,7 @@ type P2 = readonly [number, number];
 export interface PlanScene {
   readonly id: string; readonly revision: number; readonly units: "m" | "mm" | null;
   readonly rooms: readonly { readonly id: string; readonly outline: readonly P2[] }[];
-  readonly solids: readonly { readonly id: string; readonly role: "wall" | "object"; readonly outline: readonly P2[] }[];
+  readonly solids: readonly { readonly id: string; readonly role: "wall" | "object"; readonly outline: readonly P2[]; /** null or absent: the plan does not say. */ readonly base?: number | null; readonly top?: number | null }[];
   readonly portals: readonly { readonly id: string; readonly rooms: readonly [string, string]; readonly jambs: readonly [P2, P2] }[];
   readonly routes: readonly { readonly id: string; readonly points: readonly P2[] }[];
 }

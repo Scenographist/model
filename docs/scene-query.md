@@ -49,6 +49,9 @@ written in English, French, Turkish or Arabic. No model is involved.
 Every claim has a value, unit, frame, ids, evidence and algorithm. Every answer has its
 source revision and digests, contradictions, uncertainty and what makes it invalid.
 
+A drawn plan is compared with the scene before its answers are used: which things are there, their outlines, and
+their base and top where the plan states them. A plan that states no height is not contradicted by one.
+
 ## What the new facts rest on
 
 - Positions are world positions. A parent does not move its children.

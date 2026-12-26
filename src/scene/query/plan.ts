@@ -19,6 +19,10 @@ export function outlineOf(geometry: Entity): P2[] | null {
 const span = (o: readonly P2[]) => [Math.min(...o.map((p) => p[0])), Math.max(...o.map((p) => p[0])), Math.min(...o.map((p) => p[1])), Math.max(...o.map((p) => p[1]))];
 const inside = ([x, z]: P2, ring: readonly P2[]) => ring.reduce((odd, a, i) => { const b = ring[(i + 1) % ring.length]!; return a[1] > z !== b[1] > z && x < ((b[0] - a[0]) * (z - a[1])) / (b[1] - a[1]) + a[0] ? !odd : odd; }, false);
 
+const toEdge = (p: P2, ring: readonly P2[]) => Math.min(...ring.map((a, i) => { const b = ring[(i + 1) % ring.length]!, d = [b[0] - a[0], b[1] - a[1]] as const, l2 = d[0] ** 2 + d[1] ** 2, t = l2 ? Math.min(1, Math.max(0, ((p[0] - a[0]) * d[0] + (p[1] - a[1]) * d[1]) / l2)) : 0; return Math.hypot(a[0] + t * d[0] - p[0], a[1] + t * d[1] - p[1]); }));
+/** One of them is a box: when all corners of each lie on the edges of the other, they are the same outline. */
+const sameOutline = (a: readonly P2[], b: readonly P2[]) => a.every((p) => toEdge(p, b) <= AGREE_M) && b.every((p) => toEdge(p, a) <= AGREE_M);
+
 export class PlanChecks {
   readonly evidence: PlanEvidence;
   readonly view: View;
@@ -45,8 +49,12 @@ export class PlanChecks {
         continue;
       }
       const drawn = span(solid.outline.map(this.toWorld)), scene = shape && shape.status !== "withheld" ? outlineOf(shape) : null;
+      const { position: at, size } = (scene ? shape!.properties : { position: { y: 0 }, size: { height: 0 } }) as { position: Vec; size: { height: number } }, heights = [["base", solid.base, at.y - size.height / 2], ["top", solid.top, at.y + size.height / 2]] as const;
       if (!scene) out.push({ id, detail: `${id} has no upright outline in the scene to compare with the plan` });
       else if (span(scene).some((v, i) => Math.abs(v - drawn[i]!) > AGREE_M)) out.push({ id, detail: `${id} spans x ${range(drawn, 0)}, z ${range(drawn, 2)} m in the plan and x ${range(span(scene), 0)}, z ${range(span(scene), 2)} m in the scene` });
+      // A box turned the other way has the same span.
+      else if (!sameOutline(scene, solid.outline.map(this.toWorld))) out.push({ id, detail: `${id} has another outline in the plan than in the scene, with the same span` });
+      else for (const [what, h, now] of heights) if (h !== null && h !== undefined && Math.abs(h / this.k - now) > AGREE_M) { out.push({ id, detail: `the ${what} of ${id} is at ${round(h / this.k)} m in the plan and ${round(now)} m in the scene` }); break; }
     }
     const inScene = new Set(objects.map((e) => e.nativeKey));
     for (const { id } of plan.solids) if (!known.has(id) && !inScene.has(id)) out.push({ id, detail: `the plan has ${id} and the scene does not` });
