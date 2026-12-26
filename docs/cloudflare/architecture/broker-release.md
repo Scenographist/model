@@ -191,9 +191,9 @@ the way in for an adapter. One call is then one action of the ledger's
 The caller gets the audit id of the ledger. A partial answer is kept there as
 `succeeded`: the ledger has no word for it. `ledgerAudit` adds the reason `OTHER`.
 
-The host still has to bring the plan store (#89), the read of a target's state for the
-engine, and a journal on a disk. The tests use invented plans, approvers and keys, and
-a journal in memory.
+For writes from a plan of #89, `host/` adds the plan store, the read of a target's state
+and the executor: see [the planner on the real policy and ledger](planner-host.md). The tests
+use invented plans, approvers and keys.
 
 Cost, seen once on the development container: 0.6 ms to start a deployment, 0.3 ms for a
 cached call. This says nothing about a real provider.
