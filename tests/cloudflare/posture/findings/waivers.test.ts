@@ -83,7 +83,7 @@ test('a document that does not fit as a whole counts for nothing, and one of ano
   }
   // Whose it is has to be plain. The refusal is the one that an unknown document gets.
   const nowhere = await s.ask('posture.assess', { snapshotRef, baselineRef, exceptionsRef: `ref_${'0'.repeat(40)}` });
-  for (const more of [{ project: 'other' }, { environment: 'preview' }, { project: null }]) {
+  for (const more of [{ project: 'other' }, { environment: 'preview' }, { project: null }, { project: 'other', schema: 'x' }, { environment: 'preview', schema: 'x' }]) {
     const r = await ask(more);
     assert.deepEqual([r.status, r.error, r.data], [nowhere.status, nowhere.error, undefined]);
     assert.equal(r.status, 'denied');
