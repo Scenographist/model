@@ -22,7 +22,7 @@ describe('functions', () => {
   });
 
   it('matches docs/roles.md', () => {
-    const doc = readFileSync(new URL('../../docs/roles.md', import.meta.url), 'utf8').split('\n').filter((l) => l.startsWith('| `'));
+    const doc = readFileSync(new URL('../../docs/roles.md', import.meta.url), 'utf8').split('\n## Functions\n')[1]!.split('\n').filter((l) => l.startsWith('| `'));
     assert.equal(doc.length, 18);
     const list = (x: readonly string[]): string => x.join(', ') || '–';
     FUNCTIONS.forEach((f, i) => {

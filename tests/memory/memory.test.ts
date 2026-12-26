@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { MemoryCacheFile } from "../../src/memory/cache-file.ts";
 import { MemoryReader, type Candidate } from "../../src/memory/reader.ts";
-import { evidenceProblems, recordId, type MemoryRecord } from "../../src/memory/records.ts";
+import { ESTABLISHES, evidenceProblems, recordId, type MemoryRecord } from "../../src/memory/records.ts";
 import { AFTER, BEFORE, FILE, FakeAuthority, ask, hex, negative, repair, sha } from "./fixtures.ts";
 
 const allow = { decide: () => ({ allow: true, reason: "test" }) };
@@ -21,13 +21,13 @@ test("a complete chain is recalled with every link, for review only", () => {
   const { reader } = setup([repair()]);
   const found = reader.recall(ask());
   assert.equal(found.status, "found");
-  assert.deepEqual(found.status === "found" && found.candidates, [{ id: recordId(repair()), kind: "repair", summary: repair().summary, component: "scene/batch", testedSha: AFTER, rollbackSha: BEFORE, epoch: 1, use: "review-only",
+  assert.deepEqual(found.status === "found" && found.candidates, [{ id: recordId(repair()), kind: "repair", summary: repair().summary, establishes: ESTABLISHES.repair, statement: null, component: "scene/batch", testedSha: AFTER, rollbackSha: BEFORE, epoch: 1, use: "review-only",
     evidence: { baseline: hex("r1"), fixed: hex("r2"), reproduction: hex("r3"), review: hex("r4"), admission: "adm-1", generation: hex("g1") } }]);
 });
 
 test("nothing on the reader can apply a change", () => {
   const names = Object.getOwnPropertyNames(MemoryReader.prototype);
-  assert.deepEqual(names.sort(), ["add", "constructor", "epoch", "notes", "recall", "records"]);
+  assert.deepEqual(names.sort(), ["add", "constructor", "epoch", "notes", "recall", "records", "standing"]);
   assert.doesNotMatch(JSON.stringify(setup([repair()]).reader.recall(ask())), /patch|diff/);
 });
 

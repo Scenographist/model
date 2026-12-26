@@ -36,11 +36,46 @@ written in English, French, Turkish or Arabic. No model is involved.
 | `affected-cues` | cues reached through tracks, mounted lights and zone entry |
 | `compare` | field by field between a take and this revision |
 | `deliverables` | which exports, publications and rehearsals came from other content |
+| `hierarchy` | parents, children, and what it is mounted on; a mount is not a parent |
+| `surface` | stored colour, roughness and metalness, or that none is stored; for a fixture also the colour of its light |
+| `lighting` | `aim`: focus, throw and circle of a fixture; `lit-by`: which fixtures point at a thing; `level` is refused |
+| `camera` | field of view, and whether a box is in frame, partly in frame, out, or undecided at the edge |
+| `asset` | the file named; it is not opened |
+| `in-frame` | position with Z up in m or mm, or from another object along the world's or its own axes |
+| `cue`, `cue-state` | when a cue fires and what it changes; a track's value at a second |
 | `approval`, `conflicts` | standing decisions, and evidence that disagrees |
 | `judgement` | always refused: safety, accessibility, egress, compliance |
 
 Every claim has a value, unit, frame, ids, evidence and algorithm. Every answer has its
 source revision and digests, contradictions, uncertainty and what makes it invalid.
+
+## What the new facts rest on
+
+- Positions are world positions. A parent does not move its children.
+- A beam angle is read as the full angle of a cone from the fixture's centre. The scene stores no
+  light output, so "how bright" is refused, and nothing in the way is looked for.
+- The lens is a pinhole. The frame is the largest part of the sensor with the chosen aspect. The
+  product's own `optics.ts` gives the same angles in the tests.
+- `cue-state` runs the product's `sampleTracks` on the timed cues, once from the start. If a cue
+  that waits for a visitor or an operator can have changed the value by then, the value is `unknown`.
+- When a parent, mount, material or cue exists that the reader may not see, the answer is refused.
+  "There is none" would be false.
+
+## Through the assistant
+
+`src/scene/assist` takes a sentence, the gateway (#11) and the retrieval engine (#10).
+
+1. The grammar reads first. If it can, no model is called.
+2. Otherwise a model may choose one typed query. It sees the sentence only, never the scene.
+3. Every name, id and length in its query must stand in the sentence, with its unit and sign, and every number
+   of the sentence must be used. So a margin that was said cannot be dropped. Seconds must be called seconds.
+   Left, right, above, below and the like must be the person's own word. A place given by coordinates is
+   refused; it needs a typed query. The language is the request's. A viewpoint, measure, axis or eye point that
+   it chose is removed, so the scene query asks the person.
+4. The scene query computes the answer. The reply says who read the sentence and shows the query.
+5. Approved text from retrieval is attached as context. No claim uses it.
+
+Safety questions that the grammar recognises are refused before a model is called.
 
 ## Doorways
 
@@ -81,6 +116,9 @@ current and the reader can see the whole scene. The draft is returned, never run
 |---|---|---|
 | 12 hand-worked questions on a synthetic scene | 12/12 | 12/12 |
 
+The facts added later are tested against values worked out by hand in
+`tests/scene/query/facts.test.ts`. An independent review then found faults in the first version; each has a test.
+
 Scored apart, and all 13 record locators resolve. The questions, the expected answers and the
 grammar have the same author, so this shows that the code does what was intended. It is not
 accuracy on people's questions.
@@ -93,13 +131,21 @@ accuracy on people's questions.
 - `affected-cues` follows stored references only.
 - The three-room case and its answers are public. It is a smoke test, not a blind one.
 - The doorway figures need #24 and the fixtures of #5. Without them the integration test is
-  skipped as blocked. #10 and #14 are not used here.
+  skipped as blocked.
+- A margin said in words, without a digit, is not noticed when a model drops it. The answer names the body it
+  used, and the reply shows the query.
+- `src/scene/assist` was tested with a scripted model. How well a real one picks the query is not
+  measured. It can still pick the wrong kind of query, so show the person the query. A safety
+  question in words the grammar does not know can get a plain fact as its answer, never a judgement.
+- The code assistant (#14) and this one are separate: nothing decides yet which of them a
+  question belongs to.
 
 ## Check and roll back
 
 ```bash
-SCENO_PRODUCT_PATH=../scenographist npm test -- tests/scene/query/query.test.ts tests/scene/query/integration.test.ts
+SCENO_PRODUCT_PATH=../scenographist npm test -- tests/scene/query/query.test.ts tests/scene/query/integration.test.ts \
+  tests/scene/query/facts.test.ts tests/scene/assist/assist.test.ts
 ```
 
-Revert the commit to roll back. Nothing outside `src/scene/query`, its tests and this page
-changes.
+Revert the commit to roll back. The graph loses its `camera` entity again; nothing
+outside `src/scene` depends on it.
