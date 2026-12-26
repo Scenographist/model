@@ -6,7 +6,7 @@ import type { Issue, Plan, Ports } from '../../src/orchestration/index.ts';
 import { sha256 } from '../../src/policy/index.ts';
 import { FIXED, REGRESSION, TEST } from '../execution/helpers.ts';
 import { needsProduct } from '../product/support.ts';
-import { rig, commit } from './workflow-rig.ts';
+import { rig } from './workflow-rig.ts';
 
 test('the test that a plan brings has to fail first', needsProduct, async () => {
   const s = await rig();
