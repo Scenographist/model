@@ -134,7 +134,8 @@
   "source": "worker.inspect/exposure",
   "limits": [
    "An Access policy can protect such an address, and it is not read here.",
-   "The address was not called."
+   "The address was not called.",
+   "A custom domain of the Worker in a zone that is not assigned is not reported."
   ]
  },
  {
@@ -150,7 +151,8 @@
    "No object was requested, and what the bucket holds was not looked at.",
    "A Worker can give out objects of a closed bucket. That is not checked.",
    "Access or firewall rules on a custom domain are not read here.",
-   "A custom domain can be enabled while its certificate is still pending, and then it does not answer yet."
+   "A custom domain can be enabled while its certificate is still pending, and then it does not answer yet.",
+   "Whether an assigned zone still belongs to the account is known only after inventory.list has read the zones."
   ]
  }
 ]
