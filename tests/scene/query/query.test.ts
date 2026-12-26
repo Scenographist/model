@@ -216,6 +216,14 @@ test("a blocked doorway names the opening, the cause and the place", needsProduc
     const r = answered((await moved.with()).say(WHY));
     assert.ok(r.claims.every((c) => c.value === "unknown" && /^Not established/.test(c.statement)));
     assert.ok(r.contradictions.some((c) => /crate spans x 0.5 to 1.5, z -0.7 to 0.3 m in the plan and .* z -0.5 to 0.5 m in the scene/.test(c.detail)));
+    // The same span is not the same thing: a height, and a slab turned the other way.
+    const tall = (over: object) => async () => answered((await (await twoRooms((p) => ({ ...p, plan: { ...p.plan, solids: p.plan.solids.map((s) => (s.id === "crate" ? { ...s, ...over } : s)) } }))).with()).say(WHY));
+    const low = await tall({ base: 0, top: 0.3 })();
+    assert.ok(low.claims.every((c) => c.value === "unknown") && /the top of crate is at 0.3 m in the plan and 1 m in the scene/.test(low.contradictions[0]!.detail), JSON.stringify(low.contradictions));
+    assert.equal((await tall({ base: 0, top: 1 })()).contradictions.length, 0);
+    assert.equal((await tall({ base: 0, top: null })()).contradictions.length, 0, "an unknown height says nothing");
+    const diamond = await tall({ outline: [[10.5, 10], [11, 9.5], [11.5, 10], [11, 10.5]] })();
+    assert.match(diamond.contradictions[0]!.detail, /crate has another outline/);
     const extra = answered((await (await twoRooms(undefined, [box("cabinet", 3, 3)])).with()).say(WHY));
     assert.ok(extra.claims.every((c) => c.value === "unknown") && extra.contradictions[0]!.ids[0] === "cabinet");
   });
