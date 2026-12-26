@@ -7,7 +7,7 @@
       "preview": "R",
       "production": "R"
     },
-    "reviewedIn": "https://github.com/Scenographist/model/pull/TODO"
+    "reviewedIn": "https://github.com/Scenographist/model/pull/201"
   },
   {
     "operation": "logs.query/default",
@@ -17,6 +17,6 @@
       "preview": "S",
       "production": "S"
     },
-    "reviewedIn": "https://github.com/Scenographist/model/pull/TODO"
+    "reviewedIn": "https://github.com/Scenographist/model/pull/201"
   }
 ]
