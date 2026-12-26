@@ -4,7 +4,7 @@ import { countOutcomes, type EvidenceClass, type Outcome, type OutcomeCounts } f
 import { TASK_CLASSES, type TaskClass } from '../evaluation/contracts/task.ts';
 import type { Readiness } from '../evaluation/readiness/gates.ts';
 import { MANDATORY, PRODUCT_POLICY } from '../evaluation/trials/campaign.ts';
-import type { TrialReport } from '../evaluation/trials/report.ts';
+import { reportProblems, type TrialReport } from '../evaluation/trials/report.ts';
 import { wilson, type Interval } from '../evaluation/trials/stats.ts';
 import { DEVICE_KINDS, label, validateBundle, type Approval, type Assignment, type Bundle, type Milestone, type Receipt } from './receipts.ts';
 
@@ -181,7 +181,7 @@ function mandatory(b: Bundle, receipts: ReadonlyMap<string, Receipt[]>, trials: 
 export interface SummaryInput { bundle: Bundle; readiness: Readiness; trials?: TrialReport | null; /** Milliseconds, from a Clock. */ now: number; only?: Only }
 
 export function summarise(i: SummaryInput): Summary {
-  const e: Problem[] = validateBundle(i.bundle), only = i.only ?? {};
+  const e: Problem[] = [...validateBundle(i.bundle), ...(i.trials ? reportProblems(i.trials) : [])], only = i.only ?? {};
   for (const k of Object.keys(only)) if (!(DIMENSIONS as readonly string[]).includes(k)) e.push(problem('dimension', 'only'));
   const good: Record<Dimension, (v: string) => boolean> = { commit: (v) => /^[0-9a-f]{40}$/.test(v), model: label, device: (v) => (DEVICE_KINDS as readonly string[]).includes(v), class: (v) => (TASK_CLASSES as readonly string[]).includes(v), purpose: label, profile: label };
   for (const d of DIMENSIONS) if (only[d] !== undefined && !good[d](only[d])) e.push(problem('dimension-value', `only.${d}`));

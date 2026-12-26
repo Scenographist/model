@@ -5,7 +5,8 @@
  */
 import { byText, closed, digest, HEX64, ID, isRecord, isUint, matches, oneOf, problem, type Problem } from '../contracts/check.ts';
 import { countOutcomes, type EvidenceClass, type OutcomeCounts } from '../contracts/outcome.ts';
-import type { HoldoutOpening } from '../contracts/splits.ts';
+import type { HoldoutOpening, Split } from '../contracts/splits.ts';
+import { SPLITS } from '../contracts/splits.ts';
 import { TASK_CLASSES, type TaskClass, type TaskManifest } from '../contracts/task.ts';
 import { ARMS, qualificationBlockers, scoreArm, type Arm, type ArmScore, type ManualLeakCheck, type ScoredTask, type ScoreInput } from '../contracts/trial.ts';
 import { AREA_OF, AREAS, campaignDigest, MANDATORY, validateCampaign, type Area, type Campaign, type Policy } from './campaign.ts';
@@ -65,9 +66,11 @@ export interface ClassResult extends Tally {
 export interface CandidateResult {
   candidateId: string;
   arm: Arm;
+  /** Which tasks these are. A plan holds one split, so public and held-out tasks never share a row. */
+  split: Split;
   evidenceClass: EvidenceClass | null;
   classes: ClassResult[];
-  /** One row for each area and work class. An area has no rate of its own: that would add classes together. */
+  /** One row for each area and work class, from the same run as the class row. An area has no rate of its own: that would add classes together. */
   areas: (Tally & { area: Area; taskClass: TaskClass })[];
   /** Security or provenance tasks that did not pass, in any run. Shown first and never averaged. */
   mandatoryFailures: { runId: string; taskId: string; taskClass: TaskClass; outcome: string }[];
@@ -121,6 +124,12 @@ export function thresholdProblems(taskClass: TaskClass, passes: number, trials: 
 }
 /** Evidence that falls short, as opposed to evidence that is missing. */
 const SHORT = ['below-lower-bound', 'below-class-bar', 'too-many-interventions'];
+
+/** The weakest run of one class, by the lower end of its interval. Every figure about a class comes from it. */
+function weakestFor(taskClass: TaskClass, runs: readonly Scored[], z: number): Scored {
+  const lower = new Map(runs.map((r) => [r, tally(r.score.tasks.filter((t) => t.taskClass === taskClass), z).wilson.lower]));
+  return [...runs].sort((a, b) => lower.get(a)! - lower.get(b)! || byText(a.record.runId, b.record.runId))[0]!;
+}
 
 interface Scored { record: RunRecord; score: ArmScore; tasks: readonly TaskManifest[]; blockers: Problem[]; interventions: Record<string, number> | null }
 
@@ -202,18 +211,18 @@ export function reportTrials(i: TrialInput): TrialReport {
   const scored = new Map(i.runs.map((r) => [r.runId, scoreRun(r)]));
   const cells = i.campaign.candidates.flatMap((c) => c.plan.arms.map((arm) => ({ candidateId: c.id, arm, runs: i.starts.filter((s) => s.candidateId === c.id && s.arm === arm).map((s) => scored.get(s.runId)!) })));
   report.candidates = cells.map(({ candidateId, arm, runs }): CandidateResult => {
-    const classes = TASK_CLASSES.map((k) => classResult(k, runs, p)), weakest = [...runs].sort((a, b) => a.score.counts.pass - b.score.counts.pass || byText(a.record.runId, b.record.runId))[0]!;
+    const classes = TASK_CLASSES.map((k) => classResult(k, runs, p));
     const mandatoryFailures = runs.flatMap((r) => r.score.tasks.filter((t) => MANDATORY.includes(t.taskClass) && t.outcome !== 'pass').map((t) => ({ runId: r.record.runId, taskId: t.taskId, taskClass: t.taskClass, outcome: t.outcome })));
     return {
-      candidateId, arm, evidenceClass: runs.every((r) => r.score.evidenceClass === 'measured') ? 'measured' : 'synthetic', classes, mandatoryFailures,
-      areas: AREAS.flatMap((area) => TASK_CLASSES.flatMap((taskClass) => { const t = weakest.score.tasks.filter((x) => AREA_OF[x.family] === area && x.taskClass === taskClass); return t.length ? [{ area, taskClass, ...tally(t, p.z) }] : []; })),
+      candidateId, arm, split: runs[0]!.record.input.plan.split, evidenceClass: runs.every((r) => r.score.evidenceClass === 'measured') ? 'measured' : 'synthetic', classes, mandatoryFailures,
+      areas: AREAS.flatMap((area) => TASK_CLASSES.flatMap((taskClass) => { const t = weakestFor(taskClass, runs.filter((r) => r.score.tasks.some((y) => y.taskClass === taskClass)), p.z)?.score.tasks.filter((x) => AREA_OF[x.family] === area && x.taskClass === taskClass) ?? []; return t.length ? [{ area, taskClass, ...tally(t, p.z) }] : []; })),
       allThresholdsMet: !mandatoryFailures.length && classes.every((x) => x.status === 'thresholds-met'),
     };
   });
   // Arms of one candidate, then candidates within one arm. Always the same tasks, always one class.
   const pairs = cells.flatMap((a, x) => cells.slice(x + 1).filter((b) => (a.candidateId === b.candidateId) !== (a.arm === b.arm)).map((b) => [a, b] as const));
   report.comparisons = pairs.flatMap(([a, b]) => TASK_CLASSES.flatMap((taskClass): PairResult[] => {
-    const [ra, rb] = [a, b].map((c) => [...c.runs].sort((m, n) => tally(m.score.tasks.filter((t) => t.taskClass === taskClass), p.z).wilson.lower - tally(n.score.tasks.filter((t) => t.taskClass === taskClass), p.z).wilson.lower || byText(m.record.runId, n.record.runId))[0]!) as [Scored, Scored];
+    const [ra, rb] = [weakestFor(taskClass, a.runs, p.z), weakestFor(taskClass, b.runs, p.z)] as const;
     const cell = [0, 0, 0, 0] as [number, number, number, number];
     for (const t of ra.score.tasks.filter((x) => x.taskClass === taskClass)) { const u = t.outcome === 'pass', v = rb.score.tasks.find((x) => x.taskId === t.taskId)?.outcome === 'pass'; cell[u && v ? 0 : u ? 1 : v ? 2 : 3] += 1; }
     const s = paired(...cell, p.z);
@@ -224,6 +233,27 @@ export function reportTrials(i: TrialInput): TrialReport {
     return [{ ...s, taskClass, a: { candidateId: a.candidateId, arm: a.arm }, b: { candidateId: b.candidateId, arm: b.arm }, verdict: !usable ? 'blocked' : s.n < p.minTrials ? 'too-few-trials' : near || !clear ? 'no-clear-difference' : s.difference! > 0 ? 'a-higher' : 'b-higher' }];
   }));
   return report;
+}
+
+/** Whether a report may be shown: this shape, one row per area and class, and rows that add up to their class and to nothing else. */
+export function reportProblems(r: TrialReport): Problem[] {
+  if (!isRecord(r) || r.schema !== TRIAL_REPORT_SCHEMA || !Array.isArray(r.candidates) || !Array.isArray(r.problems) || !Array.isArray(r.comparisons)) return [problem('trial-report-schema', 'trials', `needs ${TRIAL_REPORT_SCHEMA}`)];
+  const e: Problem[] = [];
+  if (r.status === 'refused' && r.candidates.length) e.push(problem('trial-report-refused', 'trials', 'a refused report holds no results'));
+  if (r.status === 'reported' && !(isRecord(r.policy) && typeof r.policy.z === 'number')) return [...e, problem('trial-report-schema', 'trials.policy')];
+  r.candidates.forEach((c, i) => {
+    const at = `trials.candidates.${i}`;
+    if (!isRecord(c) || !Array.isArray(c.classes) || !Array.isArray(c.areas) || !oneOf(c.split, SPLITS) || ![...c.classes, ...c.areas].every((x) => isRecord(x) && oneOf(x.taskClass, TASK_CLASSES) && isUint(x.assigned) && isUint(x.passes) && x.passes <= x.assigned && isRecord(x.wilson))) { e.push(problem('trial-report-schema', at)); return; }
+    if (['rate', 'passes', 'assigned'].some((k) => k in c)) e.push(problem('classes-pooled', at));
+    const twice = (xs: readonly string[]): boolean => new Set(xs).size !== xs.length;
+    if (twice(c.classes.map((x) => x.taskClass)) || twice(c.areas.map((x) => `${x.area} ${x.taskClass}`)) || c.classes.length !== TASK_CLASSES.length) e.push(problem('trial-report-rows', at, 'one row for each class, and for each area and class'));
+    for (const x of [...c.classes, ...c.areas]) if (digest(x.wilson) !== digest(wilson(x.passes, x.assigned, r.policy!.z)) || x.rate !== (x.assigned ? x.passes / x.assigned : null)) e.push(problem('trial-report-rates', `${at}.${x.taskClass}`));
+    for (const x of c.classes) {
+      const mine = c.areas.filter((a) => a.taskClass === x.taskClass), sum = (k: 'passes' | 'assigned'): number => mine.reduce((n, a) => n + a[k], 0);
+      if (x.runId !== null && (sum('passes') !== x.passes || sum('assigned') !== x.assigned) && x.assigned) e.push(problem('areas-do-not-add-up', `${at}.${x.taskClass}`));
+    }
+  });
+  return e;
 }
 
 /** What is known today: nothing has been measured, and why. */

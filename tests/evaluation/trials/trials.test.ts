@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { compareArms, EvaluationRefused, scoreArm, sha256, TASK_CLASSES } from '../../../src/evaluation/contracts/index.ts';
-import { currentTrials, paired, PRODUCT_POLICY, reportTrials, validateCampaign, wilson, type CandidateResult, type ClassResult, type TrialInput } from '../../../src/evaluation/trials/index.ts';
+import { compareArms, EvaluationRefused, scoreArm, sha256, TASK_CLASSES, type TaskClass } from '../../../src/evaluation/contracts/index.ts';
+import { currentTrials, paired, PRODUCT_POLICY, reportProblems, reportTrials, validateCampaign, wilson, type CandidateResult, type ClassResult, type TrialInput } from '../../../src/evaluation/trials/index.ts';
 import { codes } from '../contracts/helpers.ts';
 import { digest, failFirst, LIMITED, privateTasks, record, reregister, setup, wrong } from './helpers.ts';
 
@@ -159,6 +159,41 @@ test('an area never adds work classes together', () => {
   // Some area holds more than one class, and each keeps its own result there.
   assert.ok(c.areas.some((a) => c.areas.some((b) => b !== a && b.area === a.area && b.rate !== a.rate)));
   for (const x of scored) assert.deepEqual(c.areas.filter((a) => a.taskClass === x.taskClass).reduce((n, a) => [n[0]! + a.passes, n[1]! + a.assigned], [0, 0]), [x.passes, x.assigned], x.taskClass);
+});
+
+test('classes of other sizes and rates each keep their own denominator, interval and run', () => {
+  // 40 routine, 20 ci and 3 security tasks.
+  const all = privateTasks(40, ['routine', 'ci', 'security']), size: Record<string, number> = { routine: 40, ci: 20, security: 3 }, keep = all.tasks.filter((t) => Number(t.id.split('-').at(-1)) <= size[t.taskClass]!), ids = new Set(keep.map((t) => t.id));
+  const reg = { tasks: keep, prompts: new Map([...all.prompts].filter(([id]) => ids.has(id))), vault: { ...all.vault, answers: all.vault.answers.filter((a) => ids.has(a.taskId)) } };
+  const c = only(setup({ reg, edit: () => (r, t) => failFirst('ci', 10)(failFirst('routine', 4)(r, t), t) }).input);
+  assert.deepEqual(c.areas.map((a) => [a.taskClass, a.passes, a.assigned]).sort(), [['ci', 10, 20], ['routine', 36, 40], ['security', 3, 3]]);
+  for (const a of c.areas) assert.deepEqual(a.wilson, wilson(a.passes, a.assigned, PRODUCT_POLICY.z));
+  assert.deepEqual([c.split, c.classes.filter((x) => x.assigned).length], ['sealed', 3]);
+  assert.deepEqual(reportProblems(reportTrials(setup({ reg }).input)), []);
+});
+
+test('missing attempts, abstentions and timeouts stay in the denominator of their own class and area', () => {
+  const s = setup({ edit: () => (r, t) => (t.id === 'routine-1' ? { ...r, response: { status: 'timeout', output: '' } } : t.id === 'routine-2' ? { ...r, response: { status: 'refused', output: 'no-evidence' } } : r) }), one = s.input.runs[0]!;
+  // Nobody reported an attempt for ci-1.
+  const runs = [{ ...one, input: { ...one.input, run: { ...one.input.run, results: one.input.run.results.filter((r) => r.taskId !== 'ci-1') } } }];
+  const c = only({ ...s.input, runs }), area = (k: TaskClass) => c.areas.filter((a) => a.taskClass === k);
+  assert.deepEqual(area('routine').map((a) => [a.passes, a.assigned, a.counts.timeout, a.unnecessaryRefusals]), [[18, 20, 1, 1]]);
+  assert.deepEqual(area('ci').map((a) => [a.passes, a.assigned]), [[19, 20]]);
+  assert.notEqual(row(c, 'ci').status, 'thresholds-met');
+  assert.deepEqual(area('numerical').map((a) => [a.passes, a.assigned]), [[20, 20]]);
+});
+
+test('an area shows the same run as its class, also when each class was weakest in another run', () => {
+  const s = setup({ edit: () => failFirst('routine', 6) }), b = s.benches[0]!, starts = [...s.input.starts, { runId: 'again', candidateId: 'one', arm: 'baseline' as const }];
+  const c = only({ ...s.input, starts, runs: [...s.input.runs, record(b, 'again', 'baseline', failFirst('ci', 3))] });
+  assert.deepEqual([row(c, 'routine').runId, row(c, 'routine').passes, row(c, 'ci').runId, row(c, 'ci').passes], ['one-baseline', 14, 'again', 17]);
+  for (const x of c.classes) assert.equal(c.areas.filter((a) => a.taskClass === x.taskClass).reduce((n, a) => n + a.passes, 0), x.passes, x.taskClass);
+});
+
+test('arms keep their own rows, and public tasks are never shown as held-out ones', () => {
+  const r = reportTrials(setup({ arms: ['baseline', 'retrieval'], edit: (id) => (id.endsWith('retrieval') ? (x) => x : failFirst('ci', 10)) }).input);
+  assert.deepEqual(r.candidates.map((c) => [c.arm, row(c, 'ci').passes, c.areas.find((a) => a.taskClass === 'ci')!.passes]), [['baseline', 10, 10], ['retrieval', 20, 20]]);
+  assert.deepEqual(reportProblems(r), []);
 });
 
 test('human decisions are compared with the scorer without changing the score', () => {
