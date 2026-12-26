@@ -9,6 +9,7 @@
 3. **Observation.** Each mark keeps its source digest, page, view, frame, crops, reader, uncertainty, calibration of its confidence, and rights epoch. Points are moved to the upright source image.
 4. **Measurement or abstention.** A length needs a scale and an independent witness.
 5. **Draft.** The result is a suggestion for review, shaped like the product's brief reference. It is never confirmed or applied here.
+6. **Proposal.** `propose` in `decision.ts` turns a reviewed draft into the body the product's route expects. It sends nothing.
 
 Text in an image is kept as untrusted data. The only text with any effect is an exact dimension such as `width 2400 mm`, or a name that matches one already asked for.
 
@@ -25,6 +26,19 @@ Four points fit any four positions exactly, so a fit alone proves nothing. A mir
 
 Missing scale, no witness, contradictory dimensions, a dimension on the wrong axis, a hidden or duplicate object, a mirrored view, points outside the calibrated area, poor reprojection, a camera that doesn't fit, two cameras that both fit, or more than 5% uncertainty. Common cases come with a question for the designer.
 
+## From a draft to a proposal
+
+| Check | Refused as |
+| --- | --- |
+| The designer gives ID, outputs, base version and mutation ID | `designer-field-missing` |
+| Nobody sends what the product sets: digest, revision, status, rationale, history, confidence | `server-owned-field` |
+| The brief draft is still at that version | `draft-revision-changed` |
+| Rights still allow reading, unchanged since the drawing was read | `reference-not-authorized` |
+| The same pixels give the same length, scale and witness again | `measurement-not-recoverable` |
+| Same file, right kind, and the page exists in it | `source-replaced`, `file-kind-mismatch`, `page-not-in-file` |
+
+The product stores a length from a PNG, JPEG or WebP as a suggestion, but never lets anyone confirm it. `confirmable` says so before the designer spends time on it. Only a drawing in a PDF can set a length.
+
 ## Reader comparison
 
 `compare` runs text-only, OCR-like and vision-like readers over the same cases with the same number of reads. The readers are mocks, so their scores show only that the comparison works. They say nothing about real readers.
@@ -33,7 +47,10 @@ Missing scale, no witness, contradictory dimensions, a dimension on the wrong ax
 
 ```bash
 npm test -- tests/multimodal/multimodal.test.ts
+SCENO_PRODUCT_PATH=<product> SCENO_PRODUCT_MODULES=<install> npm test -- tests/multimodal/route.test.ts
 ```
+
+The second command also sends proposals through the pinned product's own route, with a bucket and a database in memory. Without the install that test is reported as blocked.
 
 One test adds one-pixel noise to 200 synthetic views and compares the stated uncertainty with the actual spread. They agree within 25%.
 
