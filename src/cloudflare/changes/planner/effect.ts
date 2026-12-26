@@ -28,6 +28,14 @@ export interface EffectPorts {
   readonly evidence: EvidenceSource;
   readonly observer: Observer;
   readonly provider: Provider;
+  /** Where the policy engine and the durable ledger decide. With it, neither this ledger nor this provider takes a write. */
+  readonly host?: EffectHost;
+}
+/** Runs approved plans somewhere that owns the approval, the reservation and the record. `hosted/` is the one implementation. */
+export interface EffectHost {
+  run(request: EffectRequest, guard: Guard | null): Promise<EffectResult>;
+  /** Looks at an open entry again. It sends nothing. */
+  look(entryRef: string, plan: ChangePlan): Promise<EffectResult>;
 }
 
 export interface EffectRequest {
@@ -93,6 +101,9 @@ class TimedOut extends Error {}
 /** Starts the code of an unclear outcome when the provider did say that it took the write. */
 const ACCEPTED = 'ACCEPTED_';
 
+/** A code from outside, or the word that stands for one that is no code. */
+const codeOf = (given: string, other: string): string => (/^[A-Z][A-Z0-9_]{0,63}$/.test(given) ? given : other);
+
 /** Settles with the promise or, when the clock passes the limit first, throws TimedOut. */
 export function within<T>(clock: Clock, ms: number, start: () => Promise<T>): Promise<T> {
   return new Promise<T>((resolve, reject) => {
@@ -142,6 +153,7 @@ async function preflight(request: EffectRequest, ports: EffectPorts): Promise<{ 
   const problems = planProblems(request.plan);
   if (problems.length) throw new Refusal('PLAN_INVALID', problems);
   const plan = request.plan as ChangePlan;
+  if (plan.projectRef !== request.projectRef) throw new Refusal('PLAN_FOREIGN', 'the plan was made for another project');
   if (plan.status === 'no-op') throw new Refusal('NO_CHANGE', 'there is nothing to do');
   if (plan.dispatch !== 'executor' || !plan.operation) throw new Refusal('REVIEW_ONLY', 'a person applies this change through the owner of the resource');
   const now = ports.clock.now();
@@ -210,6 +222,7 @@ export type Guard = () => Promise<string | null>;
  * `guard` runs once the target is reserved and read, so nothing that shares the ledger can change it afterwards.
  */
 export async function execute(given: EffectRequest, ports: EffectPorts, guard: Guard | null = null): Promise<EffectResult> {
+  if (ports.host) return ports.host.run(given, guard);
   const { clock, ledger } = ports;
   const { plan: planGiven, ...rest } = given;
   const sane = validate(REQUEST_SCHEMA, rest).valid;
@@ -261,8 +274,8 @@ export async function execute(given: EffectRequest, ports: EffectPorts, guard: G
       projectRef: request.projectRef, environment: plan.target.environment, actorRef: request.actorRef, operation: operation.id, idempotencyDigest: digestJson({ plan: plan.ref }),
       planRef: plan.ref, planDigest: plan.digest, targetRef: plan.target.ref, grantRef: request.grantRef,
     }));
-    if (r.status === 'grant-used' || r.status === 'busy') {
-      const code = r.status === 'busy' ? 'TARGET_BUSY' : 'GRANT_USED';
+    if (r.status === 'grant-used' || r.status === 'busy' || r.status === 'refused') {
+      const code = r.status === 'busy' ? 'TARGET_BUSY' : r.status === 'grant-used' ? 'GRANT_USED' : codeOf(r.code, 'POLICY');
       await decide('denied', code);
       return result('denied', code, r.status === 'busy' ? r.entry.ref : null);
     }
@@ -302,7 +315,7 @@ export async function execute(given: EffectRequest, ports: EffectPorts, guard: G
       if (dep.state !== 'present' || dep.targetRef !== ref || dep.kind !== kind || dep.environment !== plan.target.environment || dep.scopeRef !== plan.scopeRef) return await stop('DEPENDENCY_MISSING');
     }
     const objection = guard ? await soon(guard) : null;
-    if (objection !== null) return await stop(/^[A-Z][A-Z0-9_]{0,63}$/.test(objection) ? objection : 'GUARD');
+    if (objection !== null) return await stop(codeOf(objection, 'GUARD'));
   } catch { return stop('UNREADABLE'); }
   // Reading took time. Everything that allowed this must still hold now.
   let last: number;
@@ -347,12 +360,13 @@ export async function execute(given: EffectRequest, ports: EffectPorts, guard: G
  * "Not applied" is concluded only after the time in which the write could still land,
  * and never for a write that the provider accepted: no waiting time disproves that.
  */
-export async function observe(entryRef: string, planInput: unknown, ports: Pick<EffectPorts, 'clock' | 'ledger' | 'observer'>, deadlineMs = DEFAULT_DEADLINE_MS): Promise<EffectResult> {
+export async function observe(entryRef: string, planInput: unknown, ports: Pick<EffectPorts, 'clock' | 'ledger' | 'observer' | 'host'>, deadlineMs = DEFAULT_DEADLINE_MS): Promise<EffectResult> {
   const { clock, ledger } = ports;
   const attempts: Attempt[] = [];
   const result = (status: EffectStatus, code: string, receipt: EffectReceipt | null = null): EffectResult => ({ status, code, auditId: null, entryRef, receipt, attempts });
   if (planProblems(planInput).length) return result('denied', 'PLAN_INVALID');
   const plan = planInput as ChangePlan;
+  if (ports.host) return ports.host.look(entryRef, plan);
   let entry: Entry | null;
   try { entry = await ledger.get(entryRef); } catch { return result('unknown', 'AUDIT_UNAVAILABLE'); }
   if (!entry || entry.planRef !== plan.ref || entry.planDigest !== plan.digest) return result('denied', 'ENTRY_MISMATCH');
@@ -391,7 +405,7 @@ export async function observe(entryRef: string, planInput: unknown, ports: Pick<
  * What a repeated call does with an open entry. One that was never started may belong to
  * a call that is still reading, so it is left alone until its plan can no longer start.
  */
-export async function resume(entryRef: string, plan: ChangePlan, ports: Pick<EffectPorts, 'clock' | 'ledger' | 'observer'>): Promise<EffectResult> {
+export async function resume(entryRef: string, plan: ChangePlan, ports: Pick<EffectPorts, 'clock' | 'ledger' | 'observer' | 'host'>): Promise<EffectResult> {
   const entry = await ports.ledger.get(entryRef);
   if (entry?.state === 'reserved' && parseTime(plan.expiry) > ports.clock.now()) return { status: 'pending', code: 'NOT_STARTED', auditId: null, entryRef, receipt: null, attempts: [] };
   return observe(entryRef, plan, ports);

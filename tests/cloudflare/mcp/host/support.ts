@@ -6,8 +6,8 @@ import { AuditedPolicy, type EffectResult, type JournalStore, Ledger, MemoryJour
 import type { Catalog } from '../../../../src/cloudflare/architecture/catalog/index.ts';
 import type { DispatchContext } from '../../../../src/cloudflare/identity/policy/index.ts';
 import { reviewedCatalog, syntheticFragment, SyntheticPolicy } from '../../../../src/cloudflare/identity/policy/synthetic.ts';
-import type { TrustedSession as RealSession } from '../../../../src/cloudflare/identity/profile/index.ts';
-import { seededIds } from '../../../../src/cloudflare/identity/profile/synthetic.ts';
+import { type TrustedSession as RealSession, TrustStore } from '../../../../src/cloudflare/identity/profile/index.ts';
+import { seededIds, syntheticKey } from '../../../../src/cloudflare/identity/profile/synthetic.ts';
 import jobs from '../../../../src/cloudflare/mcp/jobs/fragment.ts';
 import { auditedEffects, authorityTargets } from '../../../../src/cloudflare/mcp/jobs/host.ts';
 import { JobJournal } from '../../../../src/cloudflare/mcp/jobs/journal.ts';
@@ -37,10 +37,10 @@ export type Answer = 'ok' | 'refused' | 'lost-after' | 'lost-before' | 'crash-af
 
 /** What a restart finds. */
 interface Past { readonly p: SyntheticPolicy; readonly clock: ManualClock; readonly auditStore: JournalStore; readonly queueStore: JournalStore }
-export interface Options { readonly after?: Past; readonly audit?: JournalStore; readonly queue?: JournalStore; readonly extra?: readonly Fragment[]; readonly knows?: (ref: string) => boolean; readonly wholeLedger?: boolean }
+export interface Options { readonly after?: Past; readonly audit?: JournalStore; readonly queue?: JournalStore; readonly extra?: readonly Fragment[]; readonly knows?: (ref: string) => boolean }
 export type World = Awaited<ReturnType<typeof hostWorld>>;
 let worlds = 0, usual: Catalog | null = null;
-export async function hostWorld({ after, audit = after?.auditStore ?? new MemoryJournal(), queue = after?.queueStore ?? new MemoryJournal(), extra = [], knows = () => false, wholeLedger = false }: Options = {}) {
+export async function hostWorld({ after, audit = after?.auditStore ?? new MemoryJournal(), queue = after?.queueStore ?? new MemoryJournal(), extra = [], knows = () => false }: Options = {}) {
   const name = `host ${++worlds}`, catalog = extra.length ? reviewedCatalog([syntheticFragment, change, ...OWN, ...extra]) : (usual ??= reviewedCatalog([syntheticFragment, change, ...OWN]));
   let ledger!: Ledger, reader: RealSession | null = null, answer: Answer = 'ok', ids = 0;
   const p = new SyntheticPolicy('alpha', { environment: 'production', seed: name, catalog, ...(after ? { clock: after.clock } : {}), policy: { reservations: { consume: (r) => ledger.consume(r) } } }), { authority, profile } = p.t, clock = p.t.clock as ManualClock;
@@ -48,7 +48,8 @@ export async function hostWorld({ after, audit = after?.auditStore ?? new Memory
   if (after) { for (const [k, v] of after.p.state) p.state.set(k, v); for (const [k, v] of after.p.plans) p.plans.set(k, v); p.provider.push(...after.p.provider); }
   ledger = await Ledger.open({ store: audit, project: profile.project, environment: profile.environment, clock, elapsed: () => clock.now(), ids: seededIds(name) });
   const plan = (_: RealSession, ref: string) => p.plans.get(ref) ?? null, newId = (): string => digestJson([name, ids++]).slice(0, 32);
-  const audited = new AuditedPolicy({ engine: p.engine, ledger, authority, clock, plan }), sessions = new HostSessions(authority, clock);
+  const operators = new TrustStore([{ keyId: 'operator-key', role: 'operator', issuer: 'person:owner', publicKey: syntheticKey('audit operator').publicKey }]);
+  const ours = { engine: p.engine, ledger, authority, clock, plan, operators }, audited = new AuditedPolicy(ours), sessions = new HostSessions(authority, clock);
   const policy = enginePolicy({ engine: p.engine, authority, catalog, sessions, plan, knows: (s, ref) => knows(ref) || manager.knows(s, ref) }), budget = profileBudget({ authority, sessions, clock }), record = ledgerAudit(ledger, () => authority.challenge().policyRevision);
   const effect = async (c: DispatchContext): Promise<EffectResult<unknown>> => {
     if (answer === 'refused') throw new ProviderRefused();
@@ -59,8 +60,9 @@ export async function hostWorld({ after, audit = after?.auditStore ?? new Memory
     if (answer === 'lost-after') throw new Error('timeout');
     return { value: { done: true } };
   };
-  const adapter = auditedEffects({ audited, ledger, engine: p.engine, authority, sessions, reader: () => reader, wholeLedger, effect });
-  const manager: JobManager = new JobManager({ clock, policy, holds: sessions.holds, audit: record, ledger: await JobJournal.open({ store: queue, project: profile.project, environment: profile.environment }), adapter, targets: authorityTargets(authority, sessions), newId });
+  const jobs = await JobJournal.open({ store: queue, clock, project: profile.project, environment: profile.environment });
+  const adapter = auditedEffects({ audit: ours, sessions, reader: () => reader, queue: jobs, effect });
+  const manager: JobManager = new JobManager({ clock, policy, holds: sessions.holds, audit: record, ledger: jobs, adapter, targets: authorityTargets(authority, sessions), newId });
   const reads: string[] = [];
   /** Replace it to put another adapter behind the server. */
   const back: { read: BrokerPort } = { read: { async call(e): Promise<Result> { reads.push(e.tool); return { v: 1, requestId: String(e.input['requestId']), status: 'ok', data: { ref: 'ref_example-target00000' }, evidenceRefs: [], observedAt: new Date(clock.now()).toISOString(), warnings: [], auditId: 'ref_adapter-record-0000' }; } } };
@@ -76,7 +78,7 @@ export async function hostWorld({ after, audit = after?.auditStore ?? new Memory
   /** Moves the clock on until the work ends. */
   const drive = async <T>(work: Promise<T>): Promise<T> => { let done = false; work.then(() => { done = true; }, () => { done = true; }); for (let i = 0; i < 500; i++) { for (let k = 0; k < 5; k++) await flush(); if (done) return work; clock.advance(1_000); } throw new Error('the work did not end'); };
   const world = {
-    p, clock, catalog, registry, ledger, audited, sessions, record, rest, adapter, manager, policy, connect, reads, back, drive, auditStore: audit, queueStore: queue, setReader: (s: RealSession | null) => { reader = s; }, setAnswer: (a: Answer) => { answer = a; },
+    p, clock, catalog, registry, ledger, audited, sessions, record, rest, adapter, jobs, manager, policy, connect, reads, back, drive, auditStore: audit, queueStore: queue, setReader: (s: RealSession | null) => { reader = s; }, setAnswer: (a: Answer) => { answer = a; },
     /** One job from the queue, to its end. */
     runOne: async () => { const lease = await manager.lease(); return lease && drive(manager.work(lease)); },
     /** A connection with an approved deployment of `alias`. */

@@ -14,6 +14,11 @@ export type Relation = 'owns' | 'routesTo' | 'binds' | 'produces' | 'consumes' |
 export type ResourceKind =
   | 'project' | 'account' | 'zone' | 'worker' | 'route' | 'domain' | 'pages-project' | 'd1' | 'r2' | 'kv' | 'queue' | 'durable-object'
   | 'vectorize' | 'ai-model' | 'ai-gateway' | 'workflow' | 'container' | 'dns-record' | 'ruleset' | 'access-app' | 'access-policy' | 'api-operation' | 'gateway-rule';
+/** What belongs to an assigned resource and is changed on its own. A profile names only the owner, and a handle names the part. */
+export const PART_OF = Object.freeze({ 'worker-build': 'worker', 'worker-version': 'worker', 'worker-deployment': 'worker', 'pages-deployment': 'pages-project', 'queue-consumer': 'queue' } as const satisfies Record<string, ResourceKind>);
+export type HandleKind = ResourceKind | keyof typeof PART_OF;
+/** The kind that the profile lists for it: the owner of a part, and anything else itself. */
+export const ownerKind = (kind: HandleKind): ResourceKind => (Object.hasOwn(PART_OF, kind) ? PART_OF[kind as keyof typeof PART_OF] : kind as ResourceKind);
 export type Role = 'observer' | 'developer' | 'operator' | 'approver';
 
 export interface CredentialRef { readonly ref: string; readonly tokenType: 'user' | 'account'; readonly accountAlias: string }
@@ -76,7 +81,7 @@ export interface SessionAssertion {
 
 export interface ResourceHandle {
   readonly ref: string;
-  readonly kind: ResourceKind;
+  readonly kind: HandleKind;
   readonly alias: string;
   readonly project: string;
   readonly environment: Environment;
