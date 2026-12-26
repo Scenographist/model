@@ -25,7 +25,7 @@ export type CoverageState =
 
 export const COVERAGE_REASONS = [
   'NOT_ENABLED', 'PERMISSION_UNDECLARED', 'GRANT_MISSING', 'POLICY_DENIED', 'GRANT_REQUIRED', 'PROVIDER_DENIED', 'SCOPE_CHANGED',
-  'LISTING_INCOMPLETE', 'CONFLICTING_ITEM', 'MALFORMED_ITEM', 'MALFORMED_PAGE', 'THROTTLED', 'TIMEOUT', 'PROVIDER_UNAVAILABLE', 'PROVIDER_FAILED', 'NOT_FOUND', 'PARTIAL_ANSWER', 'BUDGET_SPENT', 'CANCELLED',
+  'LISTING_INCOMPLETE', 'CONFLICTING_ITEM', 'MALFORMED_ITEM', 'MALFORMED_PAGE', 'THROTTLED', 'TIMEOUT', 'PROVIDER_UNAVAILABLE', 'PROVIDER_FAILED', 'NOT_FOUND', 'PARTIAL_ANSWER', 'BUDGET_SPENT', 'CANCELLED', 'DOMAIN_OUTSIDE_SCOPE',
 ] as const;
 export type CoverageReason = (typeof COVERAGE_REASONS)[number];
 
@@ -111,6 +111,8 @@ function preflight(ports: CollectorPorts, scope: AssignedScope, op: OperationSpe
   readonly [CoverageState, CoverageReason] | null {
   const id = operationId(op);
   if (op.feature.state !== 'offline' || !scope.allowedOps.includes(id)) return ['disabled', 'NOT_ENABLED'];
+  // A token of the account is the only way in that this broker has. Nothing else is tried.
+  if (op.permissions.auth !== 'account-token') return ['inaccessible', 'PERMISSION_UNDECLARED'];
   if (op.permissions.evidence === null || !op.permissions.candidates.length) return ['inaccessible', 'PERMISSION_UNDECLARED'];
   const granted = op.permissions.candidates.some((c) => (c.scope === 'zone' ? zone?.grants : c.scope === 'account' ? account.grants : undefined)?.includes(c.group));
   if (!granted) return ['inaccessible', 'GRANT_MISSING'];

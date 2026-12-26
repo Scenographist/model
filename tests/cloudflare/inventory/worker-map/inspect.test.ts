@@ -24,6 +24,7 @@ crons = ["17 * * * *"]
 binding = "AI"
 [env.production]
 name = "app-production"
+workers_dev = false
 [env.production.version_metadata]
 binding = "META"
 [[env.production.d1_databases]]
@@ -70,6 +71,7 @@ const pagesDeployment = (n: number, more: object = {}) => ({
 const ANSWERS: Readonly<Record<string, unknown>> = {
   'worker.read-settings/default': { bindings: BINDINGS, compatibility_date: '2026-08-01', annotations: { 'workers/message': CANARY } },
   'worker.read-schedules/default': { schedules: [{ cron: '17 * * * *' }] },
+  'worker.read-subdomain/default': { enabled: false, previews_enabled: false, hostname: CANARY },
   'worker.read-queue-names/default': [{ queue_id: QUEUE, queue_name: 'app-production-jobs' }, { queue_id: hex(0x99), queue_name: CANARY }],
   'worker.read-versions/default': { items: [2, 1].map((n) => ({ id: version(n), number: n, metadata: { created_on: AT, source: 'wrangler', author_email: `${CANARY}@example.com` } })) },
   'worker.read-deployments/default': { deployments: [
@@ -210,7 +212,36 @@ test('routes and domains: assigned zones only, and no host name', async () => {
   assert.ok(!JSON.stringify([r, w.audit]).includes(CANARY));
   assert.deepEqual(w.attempts.map((a) => [a.operation, a.params, a.scope.zoneId]), [['worker.read-domains/default', { service: 'app-production' }, undefined], ['worker.read-routes/default', {}, ZONE]]);
   const half = await setup({ 'worker.read-routes/default': 'DENIED' }).ask('routes');
-  assert.deepEqual([half.status, half.warnings, items(half).length], ['partial', ['provider-denied'], 1]);
+  assert.deepEqual([half.status, half.warnings, items(half).length], ['partial', ['domain-outside-scope', 'provider-denied'], 1]);
+});
+
+test('routes: a domain of ours in a zone that is not assigned is said, and never named', async () => {
+  const domain = (id: string, zone: string, service = 'app-production') => ({ id, hostname: `${id}.${CANARY}.example`, service, zone_id: zone, enabled: true });
+  const ask = (...domains: object[]) => setup({ 'worker.read-domains/default': domains }).ask('routes');
+  const out = await ask(domain('a', ZONE), domain('b', hex(0xbad)));
+  assert.deepEqual([out.status, out.warnings, items(out).length], ['partial', ['domain-outside-scope'], 2]);
+  assert.ok(!JSON.stringify(out).includes(CANARY));
+  const other = await ask(domain('a', ZONE), domain('b', hex(0xbad), 'stranger'));
+  assert.deepEqual([other.status, other.warnings], ['ok', []], 'that of another Worker is not our business');
+});
+
+test('routes: the revision follows the address, and tells nothing about it', async () => {
+  const seen = async (host: string, enabled: boolean | null, pattern: string) => {
+    const r = await setup({ 'worker.read-domains/default': [{ id: 'dom-1', hostname: host, service: 'app-production', zone_id: ZONE, ...(enabled === null ? {} : { enabled }) }], 'worker.read-routes/default': [{ id: hex(0x51), pattern, script: 'app-production' }] }).ask('routes');
+    assert.ok(!JSON.stringify(r).includes(CANARY));
+    return items(r).map((x) => [x['ref'], x['revision']]);
+  };
+  const [domain, route] = await seen(`www.${CANARY}.example`, true, `api.${CANARY}.example/*`);
+  assert.deepEqual(await seen(`www.${CANARY}.example`, true, `api.${CANARY}.example/*`), [domain, route]);
+  const [moved, hidden] = await seen(`admin.${CANARY}.example`, true, `secret.${CANARY}.example/*`);
+  assert.deepEqual([moved![0] === domain![0], moved![1] === domain![1], hidden![0] === route![0], hidden![1] === route![1]], [true, false, true, false], 'the same id, and another address');
+  // Another project or environment gets another word for the same address, so that nobody learns that they share it.
+  const words = await Promise.all([SCOPE, { ...SCOPE, project: 'other' }, { ...SCOPE, environment: 'preview' as const }].map(async (scope) => {
+    const r = await setup({ 'worker.read-domains/default': [], 'worker.read-routes/default': [{ id: hex(0x51), pattern: 'shared.example/*', script: 'app-production' }] }, {}, scope).ask('routes');
+    return items(r)[0]!['revision'];
+  }));
+  assert.equal(new Set(words).size, 3);
+  for (const enabled of [false, null]) assert.notEqual((await seen(`www.${CANARY}.example`, enabled, `api.${CANARY}.example/*`))[0]![1], domain![1]);
 });
 
 test('Pages deployments of the other environment are not shown', async () => {
@@ -287,6 +318,14 @@ test('source: a digest and sizes, whatever the order, the boundary or the commen
   }
 });
 
+test('source: not there, hidden, not answered and unreadable are four different answers, and none has a digest', async () => {
+  const say = async (answer: unknown) => { const r = await setup({ 'worker.read-source/default': answer }).ask('sourceDigest'); assert.equal(r.data, undefined); return [r.status, r.error?.code, r.warnings]; };
+  assert.deepEqual(await say('NOT_FOUND'), ['failed', 'PROVIDER', ['not-found']]);
+  assert.deepEqual(await say('DENIED'), ['unavailable', 'UNAVAILABLE', ['provider-denied']]);
+  assert.deepEqual(await say('TIMEOUT'), ['unavailable', 'TIMEOUT', ['timeout']]);
+  assert.deepEqual(await say({ contentType: 'text/html', body: Buffer.from('<p>') }), ['failed', 'PROVIDER', ['malformed-item']]);
+});
+
 test('source needs its own approval and its own grant, and metadata needs neither', async () => {
   const s = setup();
   s.w.decision = (_o, risk) => (risk === 'R' ? 'read' : 'needsGrant');
@@ -318,7 +357,7 @@ test('the operations are recorded, so the shared catalogue offers every view', a
   const shared = compileCatalog(await loadFragments(), { reviewed: loadReviewed() });
   const own = WORKER_FRAGMENT.operations.map(operationId);
   assert.deepEqual(shared.unavailable.filter((u) => own.includes(u.operation)), []);
-  assert.deepEqual(shared.operations.filter((o) => o.tool === 'worker.inspect').map((o) => o.variant).sort(), ['builds', 'deployments', 'pages', 'release', 'routes', 'settings', 'sourceDigest', 'versions']);
+  assert.deepEqual(shared.operations.filter((o) => o.tool === 'worker.inspect').map((o) => o.variant).sort(), ['builds', 'deployments', 'exposure', 'pages', 'release', 'routes', 'settings', 'sourceDigest', 'versions']);
 });
 
 test('the published examples are what the tool answers', async () => {
@@ -339,7 +378,7 @@ test('an answer that cannot be read is not an empty list', async () => {
   const routes = await setup({ 'worker.read-domains/default': 7 }).ask('routes');
   assert.deepEqual([routes.status, routes.warnings, items(routes).length], ['partial', ['malformed-page'], 1]);
   // Something without an identity could be what was asked for.
-  assert.deepEqual((await setup({ 'worker.read-routes/default': [null] }).ask('routes')).warnings, ['malformed-item']);
+  assert.deepEqual((await setup({ 'worker.read-routes/default': [null] }).ask('routes')).warnings, ['domain-outside-scope', 'malformed-item']);
 });
 
 test('a caller that gives up causes no further call', async () => {
@@ -434,4 +473,73 @@ test('settings: names that repeat, a secret with a hyphen, and many cron trigger
   assert.deepEqual((await ask([...BINDINGS, { type: 'd1', name: 'not-a-name', database_id: DB }])).r.warnings, ['binding-not-readable']);
   const many = await ask([...BINDINGS], Array.from({ length: 25 }, (_, i) => `${i} * * * *`));
   assert.deepEqual([many.d.crons.length, many.r.warnings], [20, ['truncated']]);
+});
+
+interface ExposureData { target: string; workersDev: Record<string, string>; previewUrls: Record<string, string> }
+test('exposure: an address that the configuration switches off, and one that it says nothing about', async () => {
+  const s = setup({ 'worker.read-subdomain/default': { enabled: true, previews_enabled: true, hostname: CANARY } });
+  const r = await s.ask('exposure');
+  assert.deepEqual(r.data, { target: s.ref('api'), workersDev: { live: 'on', declared: 'off', state: 'drifted' }, previewUrls: { live: 'on', declared: 'not-stated', state: 'undeclared' } });
+  assert.deepEqual([r.status, r.warnings, s.calls()], ['ok', [], ['worker.read-subdomain/default']]);
+  assert.ok(!JSON.stringify([r, s.w.audit]).includes(CANARY));
+  // The configuration of another Worker says nothing about this one.
+  const other = (await setup({}, { worker: { ...WORKER, name: 'somebody-else' } }).ask('exposure')).data as unknown as ExposureData;
+  assert.deepEqual(other.workersDev, { live: 'off', declared: 'not-stated', state: 'undeclared' });
+  const fine = (await setup().ask('exposure')).data as unknown as ExposureData;
+  assert.deepEqual([fine.workersDev['state'], fine.previewUrls['live']], ['matched', 'off']);
+  const alone = (await setup({}, { worker: null }).ask('exposure')).data as unknown as ExposureData;
+  assert.deepEqual(alone.workersDev, { live: 'off', declared: 'not-stated', state: 'undeclared' });
+});
+
+test('exposure: whatever was not said is unknown, and never off', async () => {
+  const half = await setup({ 'worker.read-subdomain/default': { enabled: false } }).ask('exposure');
+  assert.deepEqual([half.status, half.warnings, (half.data as unknown as ExposureData).previewUrls], ['partial', ['setting-not-readable'], { live: 'unknown', declared: 'not-stated', state: 'unknown' }]);
+  for (const value of ['yes', 1, null]) assert.equal(((await setup({ 'worker.read-subdomain/default': { enabled: value, previews_enabled: false } }).ask('exposure')).data as unknown as ExposureData).workersDev['live'], 'unknown');
+  for (const [answer, status] of [['DENIED', 'unavailable'], ['NOT_FOUND', 'failed'], ['TIMEOUT', 'unavailable'], [[], 'failed']] as const) {
+    const r = await setup({ 'worker.read-subdomain/default': answer }).ask('exposure');
+    assert.deepEqual([r.data, r.status], [undefined, status], JSON.stringify(answer));
+  }
+  const s = setup({}, {}, { ...SCOPE, accounts: [{ ...SCOPE.accounts[0]!, grants: ['Account Settings Read'] }] });
+  assert.deepEqual([(await s.ask('exposure')).status, s.calls()], ['denied', []], 'without a grant nothing is asked');
+});
+
+test('routes: a zone that left the account takes them along, and one in doubt is named', async () => {
+  const s = setup();
+  assert.equal(items(await s.ask('routes')).length, 2);
+  const look = async (zones: unknown, one?: unknown) => {
+    s.w.answer = provider({ 'inventory.read-zone/default': zones, ...(one === undefined ? {} : { 'inventory.zone/default': one }) });
+    s.w.ports.clock.advance(300_001);
+    await s.inventory.call('inventory.list', { v: 1, requestId: REQUEST_ID, target: s.inventory.projectRef(), kind: 'zone' });
+    const from = s.w.attempts.length;
+    const r = await s.ask('routes');
+    return [r.warnings, items(r).length, s.w.attempts.slice(from).map((a) => a.operation)];
+  };
+  assert.deepEqual(await look([{ id: ZONE, account: { id: hex(0xa1) } }]), [['domain-outside-scope'], 2, ['worker.read-domains/default', 'worker.read-routes/default']]);
+  assert.deepEqual(await look([{ id: ZONE, account: { id: hex(0xbad) } }]), [['domain-outside-scope', 'zone-not-confirmed'], 0, ['worker.read-domains/default']]);
+  // The list lacks the zone, and the look at it by its id gives nothing.
+  assert.deepEqual(await look([], 'TIMEOUT'), [['domain-outside-scope', 'zone-not-confirmed'], 0, ['worker.read-domains/default']]);
+  assert.ok(![...s.inventory.graph().nodes.values()].some((n) => n.kind === 'route' || n.kind === 'domain'), 'the graph does not remember them either');
+});
+
+test('routes: a domain in a zone of ours that is in doubt is not one outside the project', async () => {
+  const s = setup({ 'worker.read-domains/default': [{ id: 'dom-1', hostname: 'x', service: 'app-production', zone_id: ZONE, enabled: true }], 'inventory.read-zone/default': [], 'inventory.zone/default': 'TIMEOUT' });
+  await s.inventory.call('inventory.list', { v: 1, requestId: REQUEST_ID, target: s.inventory.projectRef(), kind: 'zone' });
+  assert.deepEqual((await s.ask('routes')).warnings, ['zone-not-confirmed']);
+});
+
+test('a frontend whose services cannot be read is not one without services', async () => {
+  const project = (config: object) => ({ name: 'app', deployment_configs: { production: config }, canonical_deployment: pagesDeployment(1) });
+  for (const services of [undefined, null, 7, []]) {
+    const d = (await setup({ 'worker.read-pages-project/default': project({ services }) }, { evidence: () => BOTH }).ask('release')).data as ReleaseData;
+    assert.deepEqual([d.state, d.reasons], ['unknown', ['mixed-traffic', 'service-binding-unknown']], String(services));
+    const s = setup({ 'inventory.read-pages-project/default': [project({ services })] });
+    await s.inventory.call('inventory.list', { v: 1, requestId: REQUEST_ID, target: s.inventory.projectRef(), kind: 'pages-project' });
+    assert.deepEqual([...s.inventory.graph().edges].filter((e) => e.kind === 'dependsOn').map((e) => e.state), ['unknown'], String(services));
+  }
+});
+
+test('evidence about another commit than the build of a version proves nothing about it', async () => {
+  const made = (commit: string) => ({ 'worker.read-version-builds/default': { builds: Object.fromEntries([1, 2].map((n) => [version(n), { build_uuid: uuid(0x4000 + n), build_trigger_metadata: { commit_hash: commit } }])) } });
+  const release = async (commit: string) => { const d = (await setup(made(commit), { evidence: () => BOTH }).ask('release')).data as ReleaseData; return [d.state, d.reasons.includes('api-evidence-contradicted')]; };
+  assert.deepEqual([await release(COMMIT), await release(OLD)], [['compatible', false], ['unknown', true]]);
 });

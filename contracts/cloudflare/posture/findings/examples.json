@@ -138,6 +138,20 @@
     "severity": "critical",
     "reviewedIn": null
    }
+  ],
+  "workers": [
+   {
+    "target": "ref_46fb0794334145479cc7925a6901e416bc7617ed",
+    "workersDev": false,
+    "previewUrls": false
+   }
+  ],
+  "buckets": [
+   {
+    "target": "ref_c70765f3db8d269815b90cfcfcf98a34ad9c031f",
+    "developmentUrl": false,
+    "customDomains": false
+   }
   ]
  },
  "exceptions": {
@@ -169,8 +183,8 @@
   "requestId": "00000000-0000-4000-8000-0000000000aa",
   "status": "partial",
   "data": {
-   "assessmentRef": "ref_5666ab7074baa0b7421e9ec1f40e48923f259206",
-   "snapshotRef": "ref_bae17a0ddd9db985be672e107686d03fd63b8115",
+   "assessmentRef": "ref_3d18f4a4e000c113b8ccc153e2621b867eb5cc50",
+   "snapshotRef": "ref_8481c8ef112ffc9c90b1a0f3fb746ca3f1faaddc",
    "baselineRef": "ref_3071832405e841b5d07d61d5cccbb43a3ccf3337",
    "summary": [
     {
@@ -253,6 +267,24 @@
      "deviations": 0,
      "missing": 0,
      "accepted": 0
+    },
+    {
+     "ruleRef": "ref_rule-worker-exposure-v1",
+     "ruleId": "worker-exposure",
+     "ruleVersion": 1,
+     "passed": 2,
+     "deviations": 0,
+     "missing": 0,
+     "accepted": 0
+    },
+    {
+     "ruleRef": "ref_rule-storage-exposure-v2",
+     "ruleId": "storage-exposure",
+     "ruleVersion": 2,
+     "passed": 2,
+     "deviations": 0,
+     "missing": 0,
+     "accepted": 0
     }
    ],
    "findings": [
@@ -266,8 +298,10 @@
      "severity": "critical",
      "confidence": "high",
      "evidenceRefs": [
-      "ref_6395f85311edfe3ef9a13c9ba223be343c32df60"
+      "ref_3fd1129f1e96da2b642fe41768269d6c6092e6c3"
      ],
+     "source": "controls.inspect/tls",
+     "observedAt": "2026-01-01T00:00:00.000Z",
      "coverage": "complete",
      "conditions": [
       "mode-flexible"
@@ -289,6 +323,10 @@
       }
      },
      "verification": "Run controls.inspect with the view tls again, capture, assess with the same baseline, and compare.",
+     "limitations": [
+      "The setting was read. No connection was tried, and the certificate of the origin was not looked at.",
+      "Rules that change the mode for some requests are not read."
+     ],
      "expiry": "2026-01-01T01:00:00.000Z"
     },
     {
@@ -301,8 +339,10 @@
      "severity": "not-rated",
      "confidence": "none",
      "evidenceRefs": [
-      "ref_6395f85311edfe3ef9a13c9ba223be343c32df60"
+      "ref_3fd1129f1e96da2b642fe41768269d6c6092e6c3"
      ],
+     "source": "controls.inspect/tls",
+     "observedAt": "2026-01-01T00:00:00.000Z",
      "coverage": "none",
      "conditions": [],
      "reasons": [
@@ -313,6 +353,10 @@
       "step": "Get the missing evidence first. Change nothing because of this finding."
      },
      "verification": "Run controls.inspect with the view tls again, capture, assess with the same baseline, and compare.",
+     "limitations": [
+      "The setting was read. No connection was tried.",
+      "A setting for a single hostname can differ and is not read."
+     ],
      "expiry": "2026-01-01T01:00:00.000Z"
     },
     {
@@ -325,8 +369,10 @@
      "severity": "high",
      "confidence": "high",
      "evidenceRefs": [
-      "ref_3a29fd6d1549b94d7e0351d01027f498530dedf4"
+      "ref_31de790d2eee8f64d552a025c51cff77206ac693"
      ],
+     "source": "controls.inspect/dns",
+     "observedAt": "2026-01-01T00:00:00.000Z",
      "coverage": "complete",
      "conditions": [
       "not-proxied"
@@ -348,6 +394,10 @@
       }
      },
      "verification": "Run controls.inspect with the view dns again, capture, assess with the same baseline, and compare.",
+     "limitations": [
+      "Only assigned records are looked at.",
+      "Where a record points is hidden, so a changed address is not noticed."
+     ],
      "expiry": "2026-01-01T01:00:00.000Z",
      "exception": {
       "id": "www-move",
@@ -358,14 +408,14 @@
    ]
   },
   "evidenceRefs": [
-   "ref_88812731e1dc3af82c76f1ac92960ff52dbfc34d"
+   "ref_e81df1330fa98499ddc4287242412211c25ccd95"
   ],
   "observedAt": "2026-01-01T00:00:00.000Z",
   "warnings": [
    "missing-evidence",
    "unreviewed-advisory-ignored"
   ],
-  "auditId": "ref_audit-0000000000000030",
+  "auditId": "ref_audit-0000000000000038",
   "error": {
    "code": "PARTIAL",
    "retryable": false
@@ -391,11 +441,11 @@
    ]
   },
   "evidenceRefs": [
-   "ref_88812731e1dc3af82c76f1ac92960ff52dbfc34d"
+   "ref_e81df1330fa98499ddc4287242412211c25ccd95"
   ],
   "observedAt": "2026-01-01T00:10:00.000Z",
   "warnings": [],
-  "auditId": "ref_audit-0000000000000091"
+  "auditId": "ref_audit-0000000000000115"
  },
  "unknown: no reading after the change": {
   "v": 1,
@@ -421,13 +471,13 @@
    ]
   },
   "evidenceRefs": [
-   "ref_88812731e1dc3af82c76f1ac92960ff52dbfc34d"
+   "ref_e81df1330fa98499ddc4287242412211c25ccd95"
   ],
   "observedAt": "2026-01-01T00:05:00.000Z",
   "warnings": [
    "missing-evidence"
   ],
-  "auditId": "ref_audit-0000000000000092",
+  "auditId": "ref_audit-0000000000000116",
   "error": {
    "code": "PARTIAL",
    "retryable": false
@@ -440,7 +490,7 @@
   "evidenceRefs": [],
   "observedAt": "2026-01-01T00:10:00.000Z",
   "warnings": [],
-  "auditId": "ref_audit-0000000000000093",
+  "auditId": "ref_audit-0000000000000117",
   "error": {
    "code": "STALE",
    "retryable": false
@@ -453,7 +503,7 @@
   "evidenceRefs": [],
   "observedAt": "2026-01-01T00:10:00.000Z",
   "warnings": [],
-  "auditId": "ref_audit-0000000000000094",
+  "auditId": "ref_audit-0000000000000118",
   "error": {
    "code": "DENIED",
    "retryable": false

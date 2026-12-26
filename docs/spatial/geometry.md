@@ -15,8 +15,47 @@ that shares no code with the product.
    implementation. A wrong unit fails. NaN fails.
 
 `error ≤ abs + rel · |expected|`. Lengths, areas and volumes use abs 10⁻⁹ and
-rel 10⁻¹² in the unit of the quantity. Booleans, counts and classifications must be
-equal. Coordinates beyond ±10,000 are refused.
+rel 10⁻¹² in the unit of the quantity, and so does the fraction along a ray. Booleans, counts and classifications must be
+equal. Meshes and boxes with coordinates beyond ±10,000 are refused. Plan polygons
+are exact at any size.
+
+## What the cases cover
+
+`suite.ts` lists 20 operations. Each one has at least one normal case, one boundary
+case, one counterexample (a plausible wrong method gives another value) and one
+input without an answer. A test derives the table from the registry, so an
+operation added without cases fails.
+
+| Operation | Unit | Normal | Boundary | Counterexample | No answer |
+|---|---|---|---|---|---|
+| `polygon.area` | m² | 3 | 2 | 1 | 2 |
+| `polygon.valid` | – | 1 | 1 | 4 | 1 |
+| `polygon.contains` | – | 1 | 4 | 1 | 2 |
+| `polygon.intersects` | – | 1 | 3 | 1 | 1 |
+| `polygon.intersectionArea` | m² | 4 | 2 | 2 | 1 |
+| `polygon.distance` | m | 2 | 1 | 2 | 1 |
+| `segment.relation` | – | 1 | 3 | 1 | 1 |
+| `path.clearance` | m | 2 | 1 | 2 | 2 |
+| `rotation.apply` | m | 3 | 3 | 1 | 1 |
+| `box.aabb` | m | 2 | 2 | 1 | 1 |
+| `aabb.overlapVolume` | m³ | 1 | 1 | 1 | 1 |
+| `segment.boxEntry` | fraction | 2 | 1 | 2 | 2 |
+| `mesh.volume` | m³, mm³ | 3 | 1 | 1 | 8 |
+| `mesh.watertight` | – | 1 | 2 | 3 | 1 |
+| `mesh.genus` | count | 2 | 1 | 1 | 2 |
+| `mesh.unionVolume` | m³ | 1 | 1 | 2 | 1 |
+| `mesh.intersectionVolume` | m³ | 1 | 1 | 1 | 2 |
+| `cylinder.volume` | m³ | 1 | 1 | 1 | 2 |
+| `polygon.offsetArea` | m² | 1 | 1 | 1 | 2 |
+| `frame.sceneToZUpMillimetres` | mm | 3 | 2 | 1 | 1 |
+
+Three more checks need no worked example:
+
+- **Wrong on purpose.** For every operation at least one wrong implementation is
+  run, and the case meant for it must fail.
+- **Relations.** Moving, turning, mirroring, scaling, swapping and relisting the
+  input changes the answer by a known factor. This runs on the reference and on the product.
+- **No answer.** The reference must refuse every such input.
 
 ## The exact reference
 
@@ -36,7 +75,9 @@ identity with triangles.
 **When a volume may be claimed.** Only for a mesh that is closed, manifold,
 consistently oriented, outward, and free of self-intersection. Two overlapping
 cubes in one mesh sum to 2 m³ by the divergence theorem, and the solid they
-cover is 1.5 m³. `volumeQ` refuses that mesh.
+cover is 1.5 m³. `volumeQ` refuses that mesh. With several shells each one has to face the
+right way for its place: outward outside the solid, inward for a cavity in it. A cube of
+27 m³ with another outward cube inside sums to 28 m³, and is refused as well.
 
 **Frames.** A frame change is a signed axis permutation and an exact unit ratio.
 A negative determinant mirrors, and then winding must be reversed.
@@ -85,13 +126,24 @@ The evidence command exits 2 when the product was not run.
 
 | Result | Cases | Detail |
 |---|---|---|
-| pass | 70 | plan polygons, segments, route clearance, rotation, boxes, mesh topology and volume, frames |
+| pass | 90 | plan polygons, segments, route clearance, rotation, boxes, mesh topology and volume, frames |
 | fail | 0 | |
-| unsupported | 7 | solid union and intersection, polygon offset: the product has none at the pin |
+| unsupported | 10 | solid union and intersection, polygon offset: the product has none at the pin |
 
 150 random concave polygon pairs and 300 random routes and rotated boxes also
 agree with the exact reference. One difference is by design: the product treats
 a point within 1 nm of an edge as on it.
+
+### Input without an answer
+
+Of 35 such inputs the product refuses 17 and answers 13. It has no operation for the other 5.
+The plain functions check nothing: a bow-tie has area 0, a segment with NaN `touch`es, and a
+ray from NaN gives NaN. Callers must check their input first. The evidence file lists every row.
+
+A volume and a genus are different: the adapter returns them only when this repository's own
+checks accept the mesh. Otherwise it refuses and names the raw sum as a diagnostic. This holds
+at the current pin too, where the product calls a cube beside a doubled sheet watertight
+and would give 1 m³.
 
 ## Mesh topology, counted by hand (#61)
 
@@ -108,14 +160,14 @@ and `genus` also need zero repeated and zero degenerate faces.
 | Product commit | Oracle | Wrong verdicts |
 |---|---|---|
 | `0c376906`, the pin | 1.1.0 | 7, in 5 cases |
-| `c7d86439`, [product change](https://github.com/Scenographist/scenographist/pull/1053), not merged | 2.0.0 | 0, and all counts agree |
+| `d6977f68`, [product change](https://github.com/Scenographist/scenographist/pull/1053), not merged | 2.0.0 | 0, and all counts agree |
 
 At the pin the test expects exactly those seven. It expects none once the oracle is
 2.0.0. Moving the pin is a separate review, and the committed evidence has to be written again then, because
 it names the pin.
 
 ```bash
-SCENO_PRODUCT_PATH=../scenographist node bin/run.mjs src/spatial/geometry/topology-evidence.ts 0c3769060f444938eb1e9a7a3e7d8a85b444665f c7d86439a1b21732c92a018b67a2e11ca6acb841
+SCENO_PRODUCT_PATH=../scenographist node bin/run.mjs src/spatial/geometry/topology-evidence.ts 0c3769060f444938eb1e9a7a3e7d8a85b444665f d6977f68e95876e2fe05a869aeb227af1ee2f12a
 ```
 
 Limits:

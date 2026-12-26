@@ -97,6 +97,13 @@ export function checkManifest(value: unknown): Manifest {
   const sources = m.sources.map((source, i) => checkSource(source, `source ${i + 1}`));
   // "Fixture" skips the policy module, so it must hold for every source and may not be claimed for some of them.
   requireThat(sources.every((source) => (source.ownerClass === "synthetic") === m.fixture), "fixture-mismatch");
+  // Evidence rows and specifications are no catalogue entries. Under one name they would be counted together.
+  const kinds = new Map<string, string>();
+  for (const { population, role } of sources) {
+    const kind = role === "revision" ? "original" : role;
+    requireThat((kinds.get(population) ?? kind) === kind, "population-mixes-roles", population);
+    kinds.set(population, kind);
+  }
   const ids = new Set(sources.map((source) => source.id));
   requireThat(ids.size === sources.length, "manifest-duplicate-source");
   for (const [i, value] of m.unions.entries()) {

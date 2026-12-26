@@ -4,7 +4,7 @@ import { OPENING_ID, WALL_ID } from '../../../src/production/cad/cases.ts';
 import { readIfc } from '../../../src/production/cad/ifc.ts';
 import { readStep } from '../../../src/production/cad/step.ts';
 import { angleBetween, compare } from '../../../src/production/receivers/compare.ts';
-import { FORMATS, item, type Format, type Readback, type Source } from '../../../src/production/receivers/contract.ts';
+import { FORMATS, item, type Field, type Format, type Item, type Readback, type Source } from '../../../src/production/receivers/contract.ts';
 import { PROFILES, UNAVAILABLE } from '../../../src/production/receivers/profiles.ts';
 import { qualify, type Evidence } from '../../../src/production/receivers/qualify.ts';
 import { fromCad } from '../../../src/production/receivers/read-cad.ts';
@@ -12,19 +12,19 @@ import { readDxf } from '../../../src/production/receivers/read-dxf.ts';
 import { readGlb } from '../../../src/production/receivers/read-glb.ts';
 import { parseXml, readGdtf, readMvr, unzip } from '../../../src/production/receivers/read-mvr.ts';
 import { readUsda } from '../../../src/production/receivers/read-usda.ts';
+import type { P3 } from '../../../src/spatial/geometry/exact.ts';
 import { SCENE, Z_UP_M, convertPoint, frameChange, rotationXYZ } from '../../../src/spatial/geometry/frames.ts';
-import { Step, wallIfc, type WallOptions } from '../cad/support.ts';
-import { DXF_MAPPING, DXF_SOURCE, GDTF_SOURCE, GLB_SOURCE, MVR_SOURCE, USD_SOURCE, corners, description, dxf, glb, mvr, source, usd, zip, type GlbDamage, type UsdDamage } from './support.ts';
+import { STEP_SOURCE } from './apps/runs.ts';
+import { wallIfc, type WallOptions } from '../cad/support.ts';
+import { DXF_MAPPING, DXF_SOURCE, GDTF_SOURCE, GLB_SOURCE, MVR_SOURCE, USD_SOURCE, corners, deckStep, description, dxf, glb, mvr, source, usd, zip, type GlbDamage, type UsdDamage } from './support.ts';
 
 const IFC_SOURCE = source([
   item({ id: WALL_ID, name: 'Wall', className: 'IFCWALL', volumeM3: 2, corners: corners([0, 1.5, 0], [4, 3, 0.2]) }),
   item({ id: OPENING_ID, name: 'Window', className: 'IFCOPENINGELEMENT', volumeM3: 0.4, corners: corners([0, 1.5, 0], [1, 2, 0.2]) }),
 ], { openings: [{ host: WALL_ID, opening: OPENING_ID }] });
-const STEP_SOURCE = source([item({ id: 'deck-1', name: 'Deck', volumeM3: 0.24, corners: corners([1, 0.15, -0.4], [2, 0.3, 0.4]) })]);
-const stepText = (size = 2000, prefix: 'MILLI' | null = 'MILLI', id = 'deck-1') => { const s = new Step(prefix), solid = s.prism('Deck', [[0, 0], [size, 0], [size, 400], [0, 400]], 300), root = s.product('r', 'Root', []); s.use(id, 'Deck', root, s.product('d', 'Deck', [solid]), [0, 200, 0], [0, 0, 1], [1, 0, 0]); return s.text(); };
 const readers = {
   glb: (d?: GlbDamage) => readGlb(glb(d), ['oak.png']), usd: (d?: UsdDamage) => readUsda('root.usda', usd(d), ['paint.png']), ifc: (d?: WallOptions) => fromCad(readIfc(wallIfc(d)), 'ifc'),
-  step: (...a: Parameters<typeof stepText>) => fromCad(readStep(stepText(...a)), 'step'), dxf: (d?: Parameters<typeof dxf>[0]) => readDxf(dxf(d)), mvr: (d?: Parameters<typeof mvr>[0]) => readMvr(mvr(d)), gdtf: (d?: Parameters<typeof description>[0]) => readGdtf(zip({ 'description.xml': description(d) })),
+  step: (...a: Parameters<typeof deckStep>) => fromCad(readStep(deckStep(...a)), 'step'), dxf: (d?: Parameters<typeof dxf>[0]) => readDxf(dxf(d)), mvr: (d?: Parameters<typeof mvr>[0]) => readMvr(mvr(d)), gdtf: (d?: Parameters<typeof description>[0]) => readGdtf(zip({ 'description.xml': description(d) })),
 };
 const CASES: Record<Format, { source: Source; use: string; good: Readback; mapping?: Record<string, string>; bad: Readback; loss: RegExp }> = {
   glb: { source: GLB_SOURCE, use: 'engine-scene', good: readers.glb(), bad: readers.glb({ texture: false }), loss: /textures: deck: texture oak\.png is missing/ },
@@ -45,6 +45,71 @@ for (const f of FORMATS) test(`${f}: the good file keeps every needed field, the
   assert.deepEqual([good.stages.imported.state, good.stages.semantics.state, good.stages.roundTrip.state, good.stages.accepted.state, good.qualified], ['NOT_RUN', 'NOT_RUN', 'NOT_RUN', 'NOT_RUN', false]);
   const bad = qualify(PROFILES[f], evidence(f, { file: CASES[f].bad }));
   assert.match(bad.losses.mandatory.join('\n'), CASES[f].loss);
+});
+
+/** One loss per field, made in the readback, so that it does not depend on what a writer can get wrong. */
+const DROP: Partial<Record<Field, (r: Readback) => Readback>> = (() => {
+  const each = (f: (i: Item) => Partial<Item>) => (r: Readback): Readback => ({ ...r, items: r.items.map((i) => ({ ...i, ...f(i) })) });
+  const move = (p: P3, k: number, by = 0): P3 => [p[0] * k + by, p[1] * k, p[2] * k];
+  return {
+    identity: each(() => ({ id: null })), names: each(() => ({ name: 'Object' })), hierarchy: (r) => each(() => ({ parent: r.items[0]!.id }))(r), units: each((i) => ({ corners: i.corners?.map((c) => move(c, 1000)) ?? null, position: i.position && move(i.position, 1000) })),
+    placement: each((i) => ({ corners: i.corners?.map((c) => move(c, 1, 0.3)) ?? null, position: i.position && move(i.position, 1, 0.3) })), dimensions: each((i) => ({ corners: i.corners?.map((c) => [c[0] * 1.02, c[1], c[2]] as P3) ?? null })),
+    classes: each(() => ({ className: null })), layers: each(() => ({ layer: null })), materials: each(() => ({ materials: null })), textures: each((i) => ({ materials: i.materials?.map((m) => ({ ...m, textures: [] })) ?? null })),
+    camera: each(() => ({ camera: null })), animation: each(() => ({ motion: null })), timing: each((i) => ({ motion: i.motion && { ...i.motion, times: i.motion.times.map((t) => t * 1.25) } })), focus: each(() => ({ focus: null })), patch: each(() => ({ patch: null })), definition: each(() => ({ definition: null })),
+    openings: (r) => ({ ...r, openings: [] }), files: (r) => ({ ...r, files: r.files.map((f) => ({ ...f, found: false })) }),
+  };
+})();
+test('every field that a use needs: losing it fails that use, in all seven profiles', () => {
+  const absent: string[] = [], already: string[] = [];
+  let tried = 0;
+  for (const f of FORMATS) for (const [use, needed] of Object.entries(PROFILES[f].uses)) for (const field of needed) {
+    const now = (r: Readback) => qualify(PROFILES[f], evidence(f, { use, file: r })).losses.mandatory.filter((x) => x.startsWith(`in the file: ${field}:`));
+    const status = compare(PROFILES[f], CASES[f].source, CASES[f].good, CASES[f].mapping).fields[field].status;
+    if (status === 'not-in-source') { absent.push(`${f} ${use} ${field}`); continue; }
+    if (now(CASES[f].good).length) { already.push(`${f} ${use}: ${field}`); continue; }
+    tried++;
+    assert.ok(now(DROP[field]!(CASES[f].good)).length, `${f} ${use}: ${field} was lost and nobody noticed`);
+  }
+  // A DXF has no ids, so even its good file fails an exchange of objects.
+  assert.deepEqual([tried, already, absent], [66, ['dxf object-exchange: identity'], []]);
+});
+
+test('an import with nothing in it, or without one object, passes no use at all', () => {
+  for (const f of FORMATS) {
+    const { source: src, good, mapping = {} } = CASES[f];
+    for (const use of Object.keys(PROFILES[f].uses)) assert.ok(qualify(PROFILES[f], evidence(f, { use, file: { ...good, items: [] } })).losses.mandatory.some((x) => /is missing/.test(x)), `${f} ${use}`);
+    for (const s of src.items.filter((x) => x.corners)) {
+      const without = { ...good, items: good.items.filter((x) => (x.id ?? mapping[x.name]) !== s.id) };
+      assert.match(compare(PROFILES[f], src, without, mapping).fields.placement.findings.join(), new RegExp(`${s.id} is missing`), `${f} without ${s.id}`);
+    }
+  }
+  // FreeCAD drops ids and names, so a build sheet is matched by a mapping and needs no id. Before this check an empty import passed as one.
+  const pin = PROFILES.step.receivers[0]!, empty: Readback = { ...CASES.step.good, items: [], evidence: 'application', frame: Z_UP_M, by: { name: pin.name, version: pin.version, build: pin.build, options: 'defaults', plugins: {} } };
+  assert.equal(qualify(PROFILES.step, evidence('step', { application: empty })).stages.semantics.state, 'FAIL');
+});
+
+test('what a readback does not say is not measured, and never kept', () => {
+  const say = (f: Format, over: (i: Item) => Partial<Item>) => compare(PROFILES[f], CASES[f].source, { ...CASES[f].good, items: CASES[f].good.items.map((i) => ({ ...i, ...over(i) })) }).fields;
+  assert.equal(say('mvr', () => ({ axes: null })).placement.status, 'not-measured');
+  assert.equal(say('ifc', () => ({ volumeM3: null })).dimensions.status, 'not-measured');
+  // The corners of a box are the same after half a turn, so they do not stand in for the turn.
+  assert.equal(say('glb', (i) => (i.id === 'deck' ? { axes: null } : {})).placement.status, 'not-measured');
+  assert.match(say('glb', (i) => (i.id === 'cam' ? { axes: [[-1, 0, 0], [0, 1, 0], [0, 0, -1]] } : {})).placement.findings.join(), /cam: turned by 180°/);
+  assert.match(say('usd', (i) => (i.id === 'key' ? { axes: [[1, 0, 0], [0, 0, -1], [0, 1, 0]] } : {})).placement.findings.join(), /key: turned by 90°/);
+  assert.equal(say('mvr', () => ({ position: null })).units.status, 'not-measured');
+  assert.deepEqual([say('step', () => ({ corners: [] })).units.status, say('step', () => ({ corners: [] })).placement.status], ['not-measured', 'lost']);
+  // At the origin every unit gives the same place, so nothing can be said about the unit.
+  const near = source([item({ id: 'a', name: 'a', position: [0.5, 0, 0] })]), r = { ...CASES.mvr.good, items: [item({ id: 'a', name: 'a', position: [0, 0, 0] })] };
+  assert.deepEqual(Object.entries(compare(PROFILES.mvr, near, r).fields).filter(([, v]) => v.findings.length).map(([k]) => k), ['placement']);
+  // A fixture has no size. Its distance from the origin still shows a wrong unit.
+  assert.match(say('mvr', (i) => ({ position: i.position && [i.position[0] * 1000, i.position[1] * 1000, i.position[2] * 1000] })).units.findings[0]!, /millimetres were read as metres/);
+});
+
+test('an object that did not arrive loses every field that it carried', () => {
+  const full = item({ id: 'x', name: 'x', parent: 'p', position: [0, 0, 0], className: 'C', layer: 'L', materials: [{ name: 'm', textures: ['t'] }], light: { type: 'spot', coneDeg: 1 }, camera: { focalMm: 1, gateWidthMm: 1 }, motion: { times: [0], positions: [[0, 0, 0]] }, focus: [0, 0, 0], patch: { universe: 1, address: 1, mode: 'M', footprint: 1 }, definition: { digest: 'd', modes: [], geometries: [] } });
+  const c = compare(PROFILES.usd, source([full]), { ...CASES.usd.good, items: [], files: [], fps: null });
+  assert.deepEqual(Object.entries(c.fields).filter(([, v]) => v.findings.join() === 'x is missing').map(([k]) => k).sort(), ['animation', 'camera', 'classes', 'definition', 'focus', 'hierarchy', 'identity', 'layers', 'lights', 'materials', 'names', 'patch', 'placement', 'textures', 'timing', 'units']);
+  assert.ok(compare(PROFILES.usd, source([item({ id: 'x', name: 'x', volumeM3: 1 })]), { ...CASES.usd.good, items: [] }).fields.dimensions.findings.length);
 });
 
 test('objects match by id: two chairs with one name are fine, a repeated or missing id is not', () => {
@@ -71,8 +136,8 @@ test('each named loss lands on its own field', () => {
   assert.ok(fields('usd', readers.usd({ upAxis: 'Z' })).includes('placement'));
   assert.deepEqual(fields('ifc', readers.ifc({ wallClass: 'IFCBUILDINGELEMENTPROXY' })), ['classes']);
   assert.deepEqual(fields('step', readers.step(2010)), ['placement', 'dimensions']);
-  // Names never travel in a DXF. On the wrong layer the chair is also not where the mapping says.
-  assert.deepEqual(fields('dxf', readers.dxf({ layer: 'EXACT' })), ['identity', 'names']);
+  // Names never travel in a DXF. On the wrong layer the chair is not where the mapping says, so nothing about it arrived.
+  assert.deepEqual(fields('dxf', readers.dxf({ layer: 'EXACT' })), ['identity', 'names', 'units', 'placement', 'dimensions', 'layers']);
   assert.match(compare(PROFILES.dxf, DXF_SOURCE, readers.dxf({ layer: 'EXACT' }), DXF_MAPPING).fields.identity.findings.join(), /chair is missing/);
   const gap = readDxf(dxf({ skipFace: true }));
   assert.ok(gap.problems.some((p) => /has a gap/.test(p)));
@@ -122,10 +187,16 @@ test('only an exact, real run of the application counts, and never on its own', 
     assert.deepEqual([x.stages.imported.state, x.stages.semantics.state, x.stages.accepted.state, x.qualified], ['NOT_RUN', 'NOT_RUN', 'NOT_RUN', false]);
     assert.match(x.stages.imported.why, why);
   }
+  // A cube that was turned a quarter has the same corners.
+  const good = CASES.glb.good, half = [[0, 0, 1], [0, 1, 0], [-1, 0, 0]] as const, turned = compare(PROFILES.glb, evidence('glb').source, { ...good, items: good.items.map((i) => (i.id === 'chair-1' ? { ...i, axes: half } : i)) });
+  assert.deepEqual(turned.fields.placement, { status: 'lost', findings: ['chair-1: turned by 90°'] });
   // Every stage has to pass, and the returned file has to be read by a third party.
   const returned = CASES.mvr.good;
   assert.equal(q({ application: run(), returned, acceptance: accept }).qualified, true);
   assert.equal(q({ application: run(), returned }).qualified, false);
+  // What could be read of a damaged file may look complete.
+  const torn = q({ application: run(), returned: { ...returned, problems: ['the archive ends early'] }, acceptance: accept });
+  assert.deepEqual([torn.stages.roundTrip, torn.qualified], [{ state: 'FAIL', why: 'the archive ends early' }, false]);
   assert.equal(q({ application: run(), returned: { ...returned, by: { ...returned.by, name: 'fixture' } }, acceptance: accept }).stages.roundTrip.state, 'NOT_RUN');
   assert.equal(q({ application: run(), returned, acceptance: { ...accept, reviewer: ' ' } }).stages.accepted.state, 'NOT_RUN');
   assert.equal(q({ application: run(), returned, acceptance: { ...accept, use: 'patch-sheet' } }).stages.accepted.state, 'NOT_RUN');
@@ -143,6 +214,27 @@ test('a use that needs what the format cannot carry fails', () => {
   assert.equal(PROFILES.ifc.receivers.length, 0);
   const pinned = Object.values(PROFILES).flatMap((p) => p.receivers.map((r) => r.name));
   assert.ok(UNAVAILABLE.every((n) => !pinned.includes(n)));
+});
+
+test('a movement with a key for every frame is the same movement, unless it leaves the path or takes another time', () => {
+  const baked = (at: (t: number) => P3, end = 1) => { const g = readers.glb(), times = Array.from({ length: 25 }, (_, k) => (k / 24) * end); return compare(PROFILES.glb, GLB_SOURCE, { ...g, items: g.items.map((i) => (i.id === 'cart' ? { ...i, motion: { times, positions: times.map(at) } } : i)) }).fields; };
+  const states = (f: ReturnType<typeof baked>) => [f.animation.status, f.timing.status];
+  assert.deepEqual(states(baked((t) => [2 * t, 0.5, 2])), ['kept', 'kept']);
+  assert.deepEqual(states(baked((t) => [2 * t, 0.5 + 0.01 * Math.sin(Math.PI * t), 2])), ['lost', 'kept'], 'a bump of 1 cm between the keys');
+  assert.deepEqual(states(baked((t) => [2 * t * t, 0.5, 2])), ['lost', 'kept'], 'the same path at another speed');
+  assert.equal(baked((t) => [2 * t, 0.5, 2], 1.25).timing.status, 'lost');
+  const keyed = (times: number[], xs: number[], from?: Item['motion']) => {
+    const g = readers.glb(), src = from ? { ...GLB_SOURCE, items: GLB_SOURCE.items.map((i) => (i.id === 'cart' ? { ...i, motion: from } : i)) } : GLB_SOURCE;
+    return states(compare(PROFILES.glb, src, { ...g, items: g.items.map((i) => (i.id === 'cart' ? { ...i, motion: { times, positions: xs.map((x) => [x, 0.5, 2] as P3) } } : i)) }).fields);
+  };
+  assert.deepEqual(keyed([0, 0.5, 1], [0, 1, 2]), ['kept', 'kept']);
+  // A time that comes twice, goes back or is no number hides a place that nobody looks at.
+  for (const [times, xs] of [[[0, 0.5, 0.5, 1], [0, 1, 1000, 2]], [[0, 0.5, 0.2, 1], [0, 1, 1000, 2]], [[0, 0, 1], [0, 1000, 2]], [[0, 1, 1], [0, 2, 1000]], [[0, NaN, 1], [0, 1, 2]], [[0, 0.5, 1], [0, 1]], [[0, 0.5, 1], [0, 1, 2, 3]]] as const) assert.deepEqual(keyed([...times], [...xs]), ['lost', 'lost'], times.join());
+  assert.deepEqual(keyed([0.25, 0.5, 1], [0.5, 1, 2])[1], 'lost', 'it starts late');
+  // The source turns between two keys of the copy. Only the times of the source show it.
+  const bend = { times: [0, 0.5, 1], positions: [[0, 0.5, 2], [2, 0.5, 2], [0, 0.5, 2]] as P3[] };
+  assert.equal(keyed([0, 0.4, 0.6, 1], [0, 1.6, 1.6, 0], bend)[0], 'lost');
+  assert.deepEqual(keyed([0, 1], [0, 0], { times: [0], positions: [[0, 0.5, 2]] })[1], 'lost', 'one key is no movement to fill in');
 });
 
 test('angles keep their digits near zero', () => {

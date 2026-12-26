@@ -130,6 +130,9 @@ async function make(request: ChangeRequest, ctx: EdgeWork): Promise<{ plan: Chan
   const problem = variantProblems(request.kind, request.action, before, wanted.value)[0];
   if (problem !== undefined || !wanted.value) throw new Refusal(problem ?? 'VARIANT_UNAVAILABLE', 'there is no recipe for this change');
   const plan = await planChange(request, ctx);
+  // The adapter would refuse it too, but only after a person had signed for it.
+  const about = await ctx.directory.find(request.targetRef), { zoneRef, rulesetRef } = wanted.value;
+  if (!about || (zoneRef !== undefined && zoneRef !== about.zone?.ref) || (rulesetRef !== undefined && rulesetRef !== about.rulesetRef)) throw new Refusal('WRONG_PARENT', 'the change names another zone or ruleset than its target is in');
   if (plan.status === 'no-op') return { plan, review: null };
   if (plan.risk !== 'H') throw new Refusal('PLAN_MISMATCH', 'every change here needs a person');
   const scope = plan.operation ? await scopeOf(plan, ctx) : null;

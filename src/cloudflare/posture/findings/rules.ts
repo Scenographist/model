@@ -39,6 +39,10 @@ export interface Rule {
   readonly step: string;
   /** What `change.plan` (#89) can prepare for these conditions. Null when only a person can act, such as where the parent of the resource is missing. */
   readonly plan: (conditions: readonly string[]) => Proposal | null;
+  /** The reading that it judges. */
+  readonly source: string;
+  /** What a finding of this rule does not show. */
+  readonly limits: readonly string[];
   /** How to look again. */
   readonly verify: string;
   readonly judge: (p: Posture, b: Baseline) => Judged;
@@ -322,43 +326,87 @@ const dependencyAdvisory: Rule['judge'] = (p, b) => {
   return { checks, extents, notes };
 };
 
+/** Something public that the baseline does not name was judged by nobody. That is said, and it is not a finding. */
+const unnamed = (what: 'worker' | 'bucket', facts: readonly { readonly target: string; readonly open: boolean; readonly unclear: boolean }[], named: readonly { readonly target: string }[] = [], unread: readonly string[] = []): string[] => {
+  const rest = facts.filter((f) => !named.some((n) => n.target === f.target));
+  return [...(rest.some((f) => f.open) ? [`public-${what}-not-in-baseline`] : []), ...(rest.some((f) => f.unclear) || unread.some((u) => !named.some((n) => n.target === u)) ? [`${what}-exposure-not-known`] : [])];
+};
+
+const workerExposure: Rule['judge'] = (p, b) => ({ ...only((b.workers ?? []).flatMap((want) => {
+  const f = p.exposure.find((x) => x.target === want.target);
+  return ([['workers.dev', 'workersDev'], ['version-urls', 'previewUrls']] as const).map(([subject, key]) => {
+    if (!f) return notCaptured('worker-exposure', want.target, subject);
+    const seen: Seen = { evidence: [f.evidence], observedAt: f.observedAt };
+    if (f[key] === 'off' || (f[key] === 'on' && want[key])) return pass('worker-exposure', want.target, seen, subject);
+    // Access can stand in front of such an address, and is not read here. So this is partial.
+    return f[key] === 'on' ? deviation('worker-exposure', want.target, 'high', ['public-address-not-approved'], seen, { subject, whole: false }) : unknown('worker-exposure', want.target, ['setting-not-readable'], seen, subject);
+  });
+})), notes: unnamed('worker', p.exposure.map(({ target, workersDev, previewUrls }) => ({ target, open: [workersDev, previewUrls].includes('on'), unclear: [workersDev, previewUrls].includes('unknown') })), b.workers, p.unread.workers) });
+
+const storageExposure: Rule['judge'] = (p, b) => ({ ...only((b.buckets ?? []).flatMap((want) => {
+  const f = p.buckets.find((x) => x.target === want.target);
+  if (!f) return ['r2.dev', 'custom-domains'].map((subject) => notCaptured('storage-exposure', want.target, subject));
+  const seen: Seen = { evidence: [f.evidence], observedAt: f.observedAt };
+  const url = f.developmentUrl === 'off' || (f.developmentUrl === 'on' && want.developmentUrl) ? pass('storage-exposure', want.target, seen, 'r2.dev')
+    // Neither Access nor the firewall can stand in front of this address.
+    : f.developmentUrl === 'on' ? deviation('storage-exposure', want.target, 'critical', ['public-address-not-approved'], seen, { subject: 'r2.dev' }) : unknown('storage-exposure', want.target, ['setting-not-readable'], seen, 'r2.dev');
+  const open = f.domains.filter((d) => d.enabled === 'yes'), outside = open.filter((d) => d.zoneState === 'not-assigned').length;
+  const found = [...(open.length && !want.customDomains ? ['public-address-not-approved', `count-${open.length}`] : []), ...(outside ? ['domain-outside-scope', `outside-${outside}`] : [])];
+  const doubts = [...(f.domainsKnown ? [] : ['domains-incomplete']), ...(f.domains.some((d) => d.enabled === 'unknown' && (!want.customDomains || d.zoneState === 'not-assigned')) ? ['setting-not-readable'] : []), ...(f.domains.some((d) => d.enabled !== 'no' && d.zoneState === 'unknown') ? ['zone-not-known'] : [])];
+  // Another domain is another condition, and so is a doubt. An exception for what was seen does not cover what was not.
+  if (found.length) found.push(mark('domains', open.map((d) => d.domainRef).sort()), ...doubts);
+  const domains = found.length ? deviation('storage-exposure', want.target, 'high', found, seen, { subject: 'custom-domains', whole: !doubts.length })
+    : doubts.length ? unknown('storage-exposure', want.target, doubts, seen, 'custom-domains') : pass('storage-exposure', want.target, seen, 'custom-domains');
+  return [url, domains];
+})), notes: unnamed('bucket', p.buckets.map((f) => ({ target: f.target, open: f.developmentUrl === 'on' || f.domains.some((d) => d.enabled === 'yes'), unclear: f.developmentUrl === 'unknown' || !f.domainsKnown || f.domains.some((d) => d.enabled === 'unknown') })), b.buckets, p.unread.buckets) });
+
 const ZONE_SETTING: Proposal = { action: 'configure', kind: 'zone.setting', onTarget: true };
 const inspect = (view: View): string => `Run controls.inspect with the view ${view} again, capture, assess with the same baseline, and compare.`;
 export const RULES: readonly Rule[] = Object.freeze([
   {
     id: 'tls-mode', version: 1, title: 'The zone uses an approved TLS mode', impact: 'Traffic can be read or changed between visitors, Cloudflare and the origin.',
-    step: 'Plan the approved mode. First check that the origin has a certificate that this mode accepts.', plan: () => ZONE_SETTING, verify: inspect('tls'), judge: tlsMode,
+    step: 'Plan the approved mode. First check that the origin has a certificate that this mode accepts.', plan: () => ZONE_SETTING, verify: inspect('tls'), source: 'controls.inspect/tls', limits: ['The setting was read. No connection was tried, and the certificate of the origin was not looked at.', 'Rules that change the mode for some requests are not read.'], judge: tlsMode,
   },
   {
     id: 'tls-minimum', version: 1, title: 'The zone refuses TLS versions below the approved one', impact: 'Visitors can connect with an outdated TLS version.',
-    step: 'Plan the approved lowest version. First check which clients still use an older one.', plan: () => ZONE_SETTING, verify: inspect('tls'), judge: tlsMinimum,
+    step: 'Plan the approved lowest version. First check which clients still use an older one.', plan: () => ZONE_SETTING, verify: inspect('tls'), source: 'controls.inspect/tls', limits: ['The setting was read. No connection was tried.', 'A setting for a single hostname can differ and is not read.'], judge: tlsMinimum,
   },
   {
     id: 'dns-exposure', version: 3, title: 'Every assigned record is approved, and proxied where it should be', impact: 'A name leads past the proxy or to a place that nobody approved, so the zone rules do not apply to it.',
-    step: 'Find out who made the record. Then plan the approved state, or have the baseline reviewed.', plan: (seen) => (seen.includes('record-not-approved') ? null : { action: seen.includes('record-absent') ? 'create' : 'update', kind: 'dns.record', onTarget: true }), verify: inspect('dns'), judge: dnsExposure,
+    step: 'Find out who made the record. Then plan the approved state, or have the baseline reviewed.', plan: (seen) => (seen.includes('record-not-approved') ? null : { action: seen.includes('record-absent') ? 'create' : 'update', kind: 'dns.record', onTarget: true }), verify: inspect('dns'), source: 'controls.inspect/dns', limits: ['Only assigned records are looked at.', 'Where a record points is hidden, so a changed address is not noticed.'], judge: dnsExposure,
   },
   {
     id: 'waf-phase', version: 3, title: 'Each expected firewall phase has an active rule that is not skipped', impact: 'Requests that the firewall should stop can reach the application.',
-    step: 'Plan the missing rule, or a change of the rule that skips it. If the phase has no ruleset, a person has to create it in the dashboard.', plan: (seen) => (seen.includes('phase-absent') ? null : { action: ['everything-skipped', 'skipped-by-earlier-phase', 'parent-switched-off'].some((x) => seen.includes(x)) ? 'update' : 'create', kind: 'waf.rule', onTarget: false }), verify: inspect('waf'), judge: wafPhase,
+    step: 'Plan the missing rule, or a change of the rule that skips it. If the phase has no ruleset, a person has to create it in the dashboard.', plan: (seen) => (seen.includes('phase-absent') ? null : { action: ['everything-skipped', 'skipped-by-earlier-phase', 'parent-switched-off'].some((x) => seen.includes(x)) ? 'update' : 'create', kind: 'waf.rule', onTarget: false }), verify: inspect('waf'), source: 'controls.inspect/waf', limits: ['Firewall rules of the account are not read.', 'Whether a rule stops a given request was not tried.'], judge: wafPhase,
   },
   {
     id: 'access-coverage', version: 3, title: 'Each protected application exists, and no policy lets everyone in', impact: 'People without a login can reach a protected application.',
-    step: 'Plan the approved policy. If the application is missing, a person has to create it in the dashboard.', plan: (seen) => (seen.includes('application-absent') ? null : { action: 'update', kind: 'access.policy', onTarget: false }), verify: inspect('access'), judge: accessCoverage,
+    step: 'Plan the approved policy. If the application is missing, a person has to create it in the dashboard.', plan: (seen) => (seen.includes('application-absent') ? null : { action: 'update', kind: 'access.policy', onTarget: false }), verify: inspect('access'), source: 'controls.inspect/access', limits: ['Policies show kinds of condition, not values. A group or login method that admits anyone passes.', 'Whether the origin can be reached without Access is not checked.'], judge: accessCoverage,
   },
   {
     id: 'api-inventory', version: 2, title: 'API Shield lists exactly the approved operations', impact: 'Checks that API Shield makes for each operation miss the ones it does not list.',
-    step: 'Compare the list with the API contract of the release, and correct the one that is wrong. A person does this in the dashboard.', plan: () => null, verify: inspect('apiShield'), judge: apiInventory,
+    step: 'Compare the list with the API contract of the release, and correct the one that is wrong. A person does this in the dashboard.', plan: () => null, verify: inspect('apiShield'), source: 'controls.inspect/apiShield', limits: ['It shows what API Shield lists, and not what it enforces.'], judge: apiInventory,
   },
   {
     id: 'grant-excess', version: 2, title: 'No credential has more permissions than approved', impact: 'Whoever holds the credential can do more than the project needs.',
-    step: 'Issue a credential with the approved groups and scopes, switch to it, and revoke the old one. A person does this.', plan: () => null, verify: 'Verify the grants again, run identity.inspect with the view permissions, capture, assess with the same baseline, and compare.', judge: grantExcess,
+    step: 'Issue a credential with the approved groups and scopes, switch to it, and revoke the old one. A person does this.', plan: () => null, verify: 'Verify the grants again, run identity.inspect with the view permissions, capture, assess with the same baseline, and compare.', source: 'identity.inspect/permissions', limits: ['It covers the grants that an operator verified. A grant that nobody recorded is not seen.'], judge: grantExcess,
   },
   {
     id: 'binding-drift', version: 3, title: 'The bindings of a Worker are the ones in its configuration', impact: 'The Worker reads or changes other data than the reviewed release says.',
-    step: 'Deploy the reviewed configuration again, or review the change. Plan it as settings of the Worker.', plan: () => ({ action: 'configure', kind: 'worker.settings', onTarget: true }), verify: 'Run worker.inspect with the view settings again, capture, assess with the same baseline, and compare.', judge: bindingDrift,
+    step: 'Deploy the reviewed configuration again, or review the change. Plan it as settings of the Worker.', plan: () => ({ action: 'configure', kind: 'worker.settings', onTarget: true }), verify: 'Run worker.inspect with the view settings again, capture, assess with the same baseline, and compare.', source: 'worker.inspect/settings', limits: ['Names of undeclared secrets and variables are hidden, and they are counted only.', 'The settings are those of the latest version. Older versions with traffic are not compared.'], judge: bindingDrift,
   },
   {
     id: 'dependency-advisory', version: 3, title: 'No release holds a package version with a reviewed advisory', impact: 'The release holds a version with a known weakness. Whether it can be reached was not checked.',
-    step: 'Update the package in the product repository, review and release it. A person does this.', plan: () => null, verify: 'Read the lockfile of the new release, capture, assess with the same baseline, and compare.', judge: dependencyAdvisory,
+    step: 'Update the package in the product repository, review and release it. A person does this.', plan: () => null, verify: 'Read the lockfile of the new release, capture, assess with the same baseline, and compare.', source: 'lockfile', limits: ['It covers reviewed advisories only.', 'Whether the application uses the affected code was not checked.'], judge: dependencyAdvisory,
+  },
+  {
+    id: 'worker-exposure', version: 1, title: 'A Worker is public only where that was approved', impact: 'The Worker answers on an address outside the assigned zones, so their firewall and TLS rules do not apply there.',
+    step: 'Set workers_dev and preview_urls to false in the Wrangler file, review it and deploy. A change in the dashboard alone is undone by the next deployment.', plan: () => null, verify: 'Run worker.inspect with the view exposure again, capture, assess with the same baseline, and compare.',
+    source: 'worker.inspect/exposure', limits: ['An Access policy can protect such an address, and it is not read here.', 'The address was not called.', 'A custom domain of the Worker in a zone that is not assigned is not reported.'], judge: workerExposure,
+  },
+  {
+    id: 'storage-exposure', version: 2, title: 'A bucket is public only where that was approved', impact: 'Anybody who knows or guesses the name of an object can read it.',
+    step: 'Ask the owner whether the bucket is meant to be public. If not, a person switches off the address in the dashboard. If so, have the baseline reviewed.', plan: () => null, verify: 'Run state.inspect with the view publicAccess again, capture, assess with the same baseline, and compare.',
+    source: 'state.inspect/publicAccess', limits: ['No object was requested, and what the bucket holds was not looked at.', 'A Worker can give out objects of a closed bucket. That is not checked.', 'Access or firewall rules on a custom domain are not read here.', 'A custom domain can be enabled while its certificate is still pending, and then it does not answer yet.', 'Whether an assigned zone still belongs to the account is known only after inventory.list has read the zones.'], judge: storageExposure,
   },
 ] satisfies readonly Rule[]);

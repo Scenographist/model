@@ -87,7 +87,18 @@ test('proven conflicts name the parts that cannot move', () => {
   // 0.89 m door, 0.9 m body.
   proven({ scene: scene({ portals: [door(0.89)] }) }, 'visitors', ['door'], /with every movable object taken away: 0\.890 m between jambs, 0\.900 m needed/);
   proven({ scene: scene({ portals: [] }) }, 'visitors', ['L', 'R'], /no chain of portals/);
-  proven({ limits: [{ id: 'sight', kind: 'visible', eye: [1, 1.6, 0.5], target: { id: 'wall-n', points: [[3.9, 1.5, 0.7]] } }, { id: 'hidden', kind: 'visible', eye: [1, 1.6, 0.5], target: { id: 'wall-s', points: [[7, 1.5, 0.5]] } }] }, 'hidden', ['wall-n'], /not met with every movable object taken away/);
+  proven({ limits: [{ id: 'sight', kind: 'visible', eye: [1, 1.6, 0.5], target: { id: 'wall-n', points: [[3.9, 1.5, 0.7]] } }, { id: 'hidden', kind: 'visible', eye: [3.8, 1.6, 0.1], target: { id: 'wall-s', points: [[4, 1.5, 2.6]] } }] }, 'hidden', ['wall-n'], /not met with every movable object taken away/);
+});
+
+test('an object that does not fit its zone stays where it is, and that is no conflict', () => {
+  // A 1 m plinth and a zone 0.9 m wide. Where it stands, 1.4 m from the wall is too much to ask and 0.4 m is not.
+  const nook = [{ object: 'plinth', zone: rect(0, 0, 0.9, 4), maxMoveM: 5 }], ask = (minM: number) => findAlternatives(problem({ freedoms: nook, limits: [{ id: 'gap', kind: 'separation', objects: ['plinth', 'wall-n'], minM }], goals: [MOVE] }));
+  // From (3.5, 1.5) to (3.9, 1.4): √(0.4² + 0.1²) = 0.412 m.
+  const fits = ask(0.4);
+  assert.deepEqual([fits.status, fits.unchanged!.failures, fits.alternatives.map((a) => a.moves)], ['alternatives', [], [[]]]);
+  const no = ask(0.42);
+  assert.deepEqual([no.status, no.conflicts.map((c) => [c.limit, c.ids])], ['infeasible', [['gap', ['plinth', 'wall-n']]]]);
+  assert.match(no.conflicts[0]!.proof, /neither can move/);
 });
 
 test('a budget that runs out is not a proof', () => {

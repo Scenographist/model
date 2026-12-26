@@ -2,11 +2,13 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { ACTS, check, ENDS, page, PROBES, readTools, textProblems, walkThrough, type Handbook, type Runbook, type Walk } from '../../../../src/cloudflare/handbook/runbooks/index.ts';
+import { CATALOG_SCHEMA } from '../../../../src/cloudflare/architecture/catalog/index.ts';
 import { leaks } from '../../../../src/cloudflare/verification/simulator/index.ts';
 import { loadThresholds } from '../../../../src/cloudflare/verification/scorecard/index.ts';
 
 const K = 'contracts/cloudflare/handbook/runbooks/', json = (f: string) => JSON.parse(readFileSync(f, 'utf8')), book = (): Handbook => json(`${K}runbooks.v1.json`), walks = json(`${K}walkthroughs.json`).walks as Walk[], NOW = Date.parse('2026-12-26T00:00:00Z');
-const versions = { node: readFileSync('.nvmrc', 'utf8').trim().replace(/^v/, '').split('.')[0]!, thresholds: loadThresholds('1').version, simulator: 'v1', 'provider-types': /cloudflare@([\d.]+) /.exec(readFileSync('contracts/cloudflare/verification/conformance/sample-registry.json', 'utf8'))![1]! };
+const versions = { node: readFileSync('.nvmrc', 'utf8').trim().replace(/^v/, '').split('.')[0]!, thresholds: loadThresholds('1').version, simulator: 'v1', 'provider-types': /cloudflare@([\d.]+) /.exec(readFileSync('contracts/cloudflare/verification/conformance/sample-registry.json', 'utf8'))![1]!,
+  catalogue: /\/(v\d+)$/.exec(CATALOG_SCHEMA)![1]!, policy: /\/(v\d+)$/.exec(json('contracts/cloudflare/identity/policy/decision.v1.schema.json').$id)![1]! };
 
 test('the handbook is sound, fits the versions in use, and the page is printed from it', () => {
   assert.deepEqual(check(book(), NOW, versions), []); assert.equal(readFileSync('docs/cloudflare/handbook/runbooks.md', 'utf8'), page(book()));

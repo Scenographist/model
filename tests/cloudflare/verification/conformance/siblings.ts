@@ -18,6 +18,7 @@ const root = new URL('../../../../src/cloudflare/', import.meta.url), AT = { cat
 const BLOCKED: readonly (readonly [RegExp, string])[] = [
   [/^change\./, 'no broker offers the planner of #89 yet'], [/^(release\.promote|worker\.rollback)\//, 'no broker offers the release of #99 yet'], [/^worker\.(build|deploy)\//, 'no broker offers the release of #96 yet'], [/^state\.(create|configure)\//, 'no broker offers the changes of #97 yet'], [/^edge\.configure\//, 'no broker offers the changes of #98 yet'],
   [/^posture\./, 'the suite does not capture a snapshot or set up a baseline for #95 yet'], [/^job\./, 'this composition has no jobs of #100, see locals.ts'], [/^(usage|health)\.inspect\//, 'this composition has no facts for #92 and #93, see locals.ts'],
+  [/^identity\.inspect\//, 'this composition has no installed profile of #75, see inspections.ts'],
 ];
 /** Names of the profile's form. */
 const aliasOf = (name: unknown): string => String(name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
@@ -153,7 +154,7 @@ class Composed implements Broker {
     const out = new Map(this.#assigned(s)), refOf = s.inventory.session.refOf as (key: string) => string, { accounts: [account], resources } = s.scope, g = this.#graph, sim = this.#sim;
     for (const r of resources) {
       for (const kind of INSIDE) for (const c of sim.resources({ kind: KIND[kind] as Resource['kind'] })) out.set(refOf(g.childKeyOf({ scope: s.scope, on: r }, kind, c.id)), c.id);
-      if (HELD[r.kind]) for (const h of sim.resources({ parent: this.#idOf(s, r) })) out.set(refOf(JSON.stringify(['held', g.nodeKey(s.scope, account.accountId, null, r), h.data[r.kind === 'r2' ? 'key' : 'name']])), h.id);
+      if (HELD[r.kind]) for (const h of sim.resources({ parent: this.#idOf(s, r) })) out.set(refOf(JSON.stringify([h.kind === 'r2-domain' ? 'bucket-domain' : 'held', g.nodeKey(s.scope, account.accountId, null, r), h.data[h.kind === 'r2-domain' ? 'domain' : r.kind === 'r2' ? 'key' : 'name']])), h.id);
     }
     this.#maps.set(s, out); return out;
   }

@@ -165,6 +165,7 @@ test('a report needs every assumption, keeps its tolerances fixed, and never pas
   const why = (o: object, c = p) => { const r = report(c, c.digest, { spring: o as never }); assert.notEqual(r.status, 'pass'); return r.rows[0]!.why; };
   assert.match(why({ value: x }), /needs a refinement/);
   assert.match(why({ value: NaN, convergence }), /NaN/);
+  assert.match(why({ value: x, convergence: run('velocity-verlet', 0.02) }), /the refinement is of velocity-verlet, not of rk4/);
   assert.match(why({ value: x, convergence: run('rk4', 0.1, {}, (v) => -4.08 * v) }), /wrong-limit/);
   assert.deepEqual([report(p, p.digest, {}).status, report(plan([]), plan([]).digest, {}).status], ['not-run', 'not-run']);
   // Tolerances cannot be widened after the result is known.
