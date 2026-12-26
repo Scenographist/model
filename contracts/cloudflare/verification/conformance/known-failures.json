@@ -4,7 +4,5 @@
   "reportedOn": "2026-12-24",
   "failures": [],
   "writes": [],
-  "optional": [
-    { "operation": "capability.inspect/workflows", "check": "provider-mixup", "detail": "with another project's data in the reply it says ok, but /items/*/details/versions: another value", "why": "#88 counts every version in the reply, also one whose `workflow_id` is of another workflow. Reported to its owner on 2026-12-26." }
-  ]
+  "optional": []
 }
