@@ -53,7 +53,7 @@ export function headerValue(raw: string): string | null {
 export class HttpChannel {
   readonly #c: HttpConfig;
   readonly #d: HttpDeps;
-  readonly #gateways = new Map<string, { gateway: Gateway; session: TrustedSession }>();
+  readonly #gateways = new Map<string, { gateway: Gateway; session: TrustedSession; claims: TokenClaims }>();
   #active = 0;
   constructor(config: HttpConfig, deps: HttpDeps) {
     const e: string[] = [];
@@ -136,10 +136,15 @@ export class HttpChannel {
     const now = this.#d.clock.now(), key = digestJson(session);
     for (const [k, g] of this.#gateways) if (g.session.expiresAt <= now) this.#gateways.delete(k);
     const held = this.#gateways.get(key);
-    if (held && held.session === session) return held.gateway;
+    if (held && held.session === session) {
+      // A renewed token carries the session on. An older one that is still valid must not shorten it again.
+      if (claims.expiresAt > held.claims.expiresAt || this.#d.session(held.claims) !== session) held.claims = claims;
+      return held.gateway;
+    }
     if (!held && this.#gateways.size >= MAX_GATEWAYS) return null;
-    const gateway = this.#d.gateway(session, () => this.#d.session(claims));
-    this.#gateways.set(key, { gateway, session });
-    return gateway;
+    const open = { session, claims } as { gateway: Gateway; session: TrustedSession; claims: TokenClaims };
+    open.gateway = this.#d.gateway(session, () => this.#d.session(open.claims));
+    this.#gateways.set(key, open);
+    return open.gateway;
   }
 }

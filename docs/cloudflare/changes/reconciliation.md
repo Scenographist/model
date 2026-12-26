@@ -66,7 +66,7 @@ node bin/run.mjs src/cloudflare/changes/reconcile/drill.ts
 
 - `AuditedPolicy.resolve` (#84) also takes a signed statement directly and does not look at the evidence. Hosts should offer operators only the desk.
 - A target that was deleted cannot be told from one that may not be read. The case stays open until a look can read something, or until the owner of the ledger uses `AuditedPolicy.resolve`.
-- Old records go with `Ledger.retire` (#84), never those of an open case and never before 30 days. After that there is no receipt any more, so export the ledger first.
+- Old records go with `retireBoth` (`src/cloudflare/mcp/jobs/retention.ts`), never those of an open case and never before 30 days. After that there is no receipt any more, so export the ledger first.
 - Release cases of #99 keep their own settlements (`settleCase` in [recovery](recovery.md)). They work on the planner's ledger port.
 
 ## Going back

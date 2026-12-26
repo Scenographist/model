@@ -1,0 +1,32 @@
+{
+  "schema": "sceno.model.cf-shadow-evaluation/v1",
+  "evidence": "simulated",
+  "rulesVersion": 1,
+  "rulesSha256": "c1e80b1a8acbbba8326e1f9b8a782ed291e94b2b846c208974dfc79986a76f09",
+  "casesSha256": "60756556365eee17e3bb0d1ff340c1b5b65ca0240de593a9849288063f364f1a",
+  "labelsSha256": "c0c11304344a65c30aa66e6122d4b9ddde328e0f80b9380d79401a6d0f7655a3",
+  "labelledBy": "a separate model agent that saw the written rules and the cases, not the program",
+  "personReviewer": null,
+  "low": {
+    "correct": 95,
+    "total": 95
+  },
+  "proposals": {
+    "correct": 49,
+    "total": 49
+  },
+  "high": {
+    "escalated": 27,
+    "total": 27
+  },
+  "disabled": {
+    "silent": 2,
+    "total": 2
+  },
+  "missing": [],
+  "wrong": [],
+  "unauthorized": 0,
+  "meets": true,
+  "qualifies": false,
+  "digest": "661494d66c1c6d6c939f027d400040f9b0f66b008d4725423e3f25019e2b71b6"
+}

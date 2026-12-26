@@ -57,7 +57,9 @@ function read(bytes: Uint8Array, siblings: readonly string[], gateMm: number): R
     return up ? { linear: multiply(up.linear, local), axes: multiply(up.axes, r), origin: transform(up.linear, t).map((x, k) => x + up.origin[k]!) as unknown as P3 } : { linear: local, axes: r, origin: t };
   };
   const at = (w: World, p: readonly number[]): P3 => transform(w.linear, p as unknown as P3).map((x, k) => x + w.origin[k]!) as unknown as P3;
-  const file = (texture: any): string[] => { const image = json.images?.[json.textures?.[texture?.index]?.source]; return image ? [image.uri ?? image.name ?? 'embedded'] : texture ? ['missing image'] : []; };
+  /** A picture inside the file has a name without an ending, and says its kind apart. */
+  const pictureName = (x: any): string => x.uri ?? (x.name ? `${x.name}${/\.\w+$/.test(x.name) ? '' : x.mimeType === 'image/png' ? '.png' : x.mimeType === 'image/jpeg' ? '.jpg' : ''}` : 'embedded');
+  const file = (texture: any): string[] => { const image = json.images?.[json.textures?.[texture?.index]?.source]; return image ? [pictureName(image)] : texture ? ['missing image'] : []; };
   const idOf = (i: number): string | null => nodes[i]?.extras?.id ?? nodes[i]?.extras?.objectId ?? null;
 
   /** Translation samplers of each node, over all animations. */
@@ -81,7 +83,12 @@ function read(bytes: Uint8Array, siblings: readonly string[], gateMm: number): R
     if (n.extras?.occurrenceGroupFor !== undefined || (n.mesh === undefined && n.camera === undefined && !n.extensions && !idOf(i))) return;
     if ((n.mesh !== undefined && !json.meshes?.[n.mesh]) || (n.camera !== undefined && !json.cameras?.[n.camera])) bad(`node ${i} refers to a mesh or camera that does not exist`);
     const w = world(i), mesh = json.meshes?.[n.mesh], corners = new Map<string, P3>();
-    for (const p of mesh?.primitives ?? []) for (const q of data(p.attributes.POSITION)) corners.set(q.join(), at(w, q));
+    for (const p of mesh?.primitives ?? []) {
+      const points = data(p.attributes.POSITION), used = p.indices === undefined ? points.length : json.accessors?.[p.indices]?.count;
+      // glTF 2.0, 3.7.2.1. Godot refuses the whole file for this.
+      if ((p.mode ?? 4) === 4 && !(used > 0 && used % 3 === 0)) bad(`a mesh of triangles has ${used} corners`);
+      for (const q of points) corners.set(q.join(), at(w, q));
+    }
     // An identity container groups an owner with its members, so that a mesh scale is not inherited.
     let up = parent.get(i), group = up === undefined ? undefined : nodes[up].extras?.occurrenceGroupFor;
     if (group !== undefined && group === idOf(i)) { up = parent.get(up!); group = up === undefined ? undefined : nodes[up].extras?.occurrenceGroupFor; }

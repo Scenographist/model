@@ -88,19 +88,21 @@ export class JobManager implements EffectPort {
     if (to !== 'queued' && to !== 'reserved') j.envelope = null;
     if (isSettled(to) || to === 'unknown') { j.settledAt = this.#d.clock.now(); j.leaseEnds = null; }
   }
-  /** Ends a job that was not sent. Moves first, so that nothing can start meanwhile. */
-  async #drop(j: Job, reason: string): Promise<void> {
+  /** Ends a job that was not sent. Moves first, so that nothing can start meanwhile. `auditId` is the request or decision that ended it. When it was time or a restart, that is the record under which the job was accepted. */
+  async #drop(j: Job, reason: string, auditId = j.record.submitAuditId): Promise<void> {
     j.fence++;
     this.#move(j, 'cancelled-before-send', reason);
     // Nothing was sent, so a missing receipt hides nothing. After a restart the ledger still says "not started".
-    try { j.receiptRef = await this.#port(() => this.#d.ledger.settle(j.record.jobRef, 'cancelled-before-send', reason)); } catch { /* no receipt */ }
+    try { j.receiptRef = await this.#port(() => this.#d.ledger.settle(j.record.jobRef, 'cancelled-before-send', reason, auditId)); } catch { /* no receipt */ }
   }
   /** Ends a job that was sent. The outcome is shown, and the target free, only when its receipt is stored. */
   async #settle(j: Job, to: 'done' | 'failed' | 'unknown', reason: string): Promise<void> {
     const from = j.state;
     // Nobody else may take the job over during this wait, which has a limit of its own.
     j.leaseEnds = Infinity;
-    const work = Promise.resolve().then(() => this.#d.ledger.settle(j.record.jobRef, to, reason));
+    // The write itself, if the audit ledger has one, and else the decision to send.
+    const auditId = this.#d.adapter.started?.(j.record) ?? j.dispatchAuditId ?? j.record.submitAuditId;
+    const work = Promise.resolve().then(() => this.#d.ledger.settle(j.record.jobRef, to, reason, auditId));
     let receipt: string | null = null;
     try { receipt = await this.#port(() => work); } catch { void work.then((late) => this.#arrived(j, to, reason, late), () => {}); }
     if (j.state !== from) return;
@@ -164,7 +166,7 @@ export class JobManager implements EffectPort {
     } catch {
       this.#jobs.delete(record.jobRef); stored(false);
       // Stored too late, it would hold its plan for ever, and nobody would work on it.
-      void reserving.then((r) => (r.isNew ? this.#d.ledger.settle(record.jobRef, 'cancelled-before-send', 'not-accepted') : '')).catch(() => {});
+      void reserving.then((r) => (r.isNew ? this.#d.ledger.settle(record.jobRef, 'cancelled-before-send', 'not-accepted', auditId) : '')).catch(() => {});
       return answer('UNAVAILABLE', 'ledger-unavailable');
     }
     stored(true);
@@ -202,7 +204,7 @@ export class JobManager implements EffectPort {
   async cancel(jobRef: string, target: string, session: TrustedSession, requestId: string, auditId: string): Promise<Result> {
     const j = await this.#find(jobRef, target, session, 'job.cancel');
     if (!j) return this.#error(requestId, auditId, 'DENIED');
-    if (j.state === 'queued' || j.state === 'reserved') await this.#drop(j, 'cancelled'); else if (!isSettled(j.state)) j.stopAsked = true;
+    if (j.state === 'queued' || j.state === 'reserved') await this.#drop(j, 'cancelled', auditId); else if (!isSettled(j.state)) j.stopAsked = true;
     return this.#show(j, requestId, auditId);
   }
 
@@ -259,7 +261,7 @@ export class JobManager implements EffectPort {
     const { clock, policy, audit, ledger, adapter } = this.#d, session = j.session, envelope = j.envelope, epoch = j.epoch;
     // Other calls move the state during a wait, which the type checker cannot see.
     const is = (s: State): boolean => j.state === s;
-    const end = async (reason: string): Promise<State> => { if (this.#valid(j, l) && j.state === 'reserved') await this.#drop(j, reason); return j.state; };
+    const end = async (reason: string, by?: string): Promise<State> => { if (this.#valid(j, l) && j.state === 'reserved') await this.#drop(j, reason, by); return j.state; };
     /** Why this job may not be sent now, or null. */
     const barred = (): string | null => {
       if (clock.now() - j.record.createdAt >= this.#limits.queueMs) return 'deadline';
@@ -276,9 +278,9 @@ export class JobManager implements EffectPort {
     };
     let auditId: string;
     try { auditId = await this.#port(() => audit.decide(record)); if (!validate(REF, auditId).valid) throw new Error('no reference'); } catch { return end('audit-unavailable'); }
-    if (effect !== 'allow') return end('not-authorized');
+    if (effect !== 'allow') return end('not-authorized', auditId);
     /** The stored permission was not used, and its record says so. */
-    const unused = async (why: string): Promise<State> => { const state = await end(why); await this.#close(j, auditId, 'denied', 'DENIED'); return state; };
+    const unused = async (why: string): Promise<State> => { const state = await end(why, auditId); await this.#close(j, auditId, 'denied', 'DENIED'); return state; };
     if ((why = barred())) return unused(why);
     if (!this.#valid(j, l) || !is('reserved')) return unused('lease-ended');
     try { await this.#port(() => ledger.start(j.record.jobRef, auditId)); } catch { return unused('ledger-unavailable'); }

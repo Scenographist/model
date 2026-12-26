@@ -31,10 +31,25 @@ The ledger keeps the digest of each record under `incident.repair/record`.
 wrote or somebody edited is `UNRECORDED`, also with a new digest. An older record of
 the same repair can still pass, so ask for the newest.
 
+## The rehearsal
+
+`rehearsal.test.ts` goes the whole way once for each thing that can go wrong. GitHub is `FakeGitHub`, so nothing is published.
+
+| What happens | The run says | Incident | Change | Requests that write |
+|---|---|---|---|---|
+| Nothing goes wrong | `APPLIED` | `resolved` | `applied` | 1 |
+| No logs as evidence | `APPLIED` | `resolved`, with less confidence, and the issue names the gap | `applied` | 1 |
+| No metrics, or no list of changes | nothing can be prepared (`PERSON_ONLY`) | `published`, for a person, without a draft | `none` | 0 |
+| Two values after the repair, or no metrics any more | `APPLIED` | `unresolved` | `applied` | 1 |
+| Nobody approved | `APPROVAL_REQUIRED` | `published` | `none` | 0 |
+| The state changed after the approval | `STATE_CHANGED` | `published` | `none` | 0 |
+| The session or the approver was revoked, or the session is of another project | `SESSION_STALE` | `published` | `none` | 0 |
+| Only one of two settings arrived and the answer was lost | `NO_ACK` | `published`, also with good values | `unknown` | 1 |
+
 ## Try it
 
 ```bash
-node bin/run-tests.mjs tests/cloudflare/governance/supervised/repair.test.ts
+node bin/run-tests.mjs tests/cloudflare/governance/supervised/rehearsal.test.ts tests/cloudflare/governance/supervised/repair.test.ts
 ```
 
 Example of a success: a change gave a queue a delay of 40,000 seconds. The old

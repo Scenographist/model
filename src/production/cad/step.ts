@@ -105,6 +105,7 @@ function read(source: string): StepRecord {
   const m = new Model(parsePart21(source)), problems: string[] = [];
   const unit = m.all('SI_UNIT').find((u) => flag(u.args[1]) === 'METRE'), prefix = unit ? flag(unit.args[0]) : undefined;
   const declaredUnit = unit === undefined ? null : prefix === 'MILLI' ? 'mm' : prefix === null ? 'm' : null, k = declaredUnit === 'mm' ? 1e-3 : 1;
+  if (m.file.lacks.length) problems.push(`the header has no ${m.file.lacks.join(' and no ')}`);
   if (!declaredUnit) problems.push('the length unit is missing or is neither metre nor millimetre');
   // A solid is measured once, however often it is used, and every copy of its corners counts.
   const measured = new Map<number, Measured>(), budget = new Budget('MALFORMED_PART21');

@@ -56,8 +56,8 @@ export interface LedgerPort {
   reserve(record: JobRecord): Reserved | Promise<Reserved>;
   /** The intent. Nothing is sent before this returns. A second start of one job throws. */
   start(jobRef: string, dispatchAuditId: string): void | Promise<void>;
-  /** Returns the reference of the receipt. An unknown outcome can be settled again later. The same end twice gives the same receipt, because the first answer can get lost. */
-  settle(jobRef: string, state: 'done' | 'failed' | 'unknown' | 'cancelled-before-send', reason: string): string | Promise<string>;
+  /** Returns the reference of the receipt. An unknown outcome can be settled again later. The same end twice gives the same receipt, because the first answer can get lost. `auditId` is the record in the audit ledger that the end rests on. */
+  settle(jobRef: string, state: 'done' | 'failed' | 'unknown' | 'cancelled-before-send', reason: string, auditId: string): string | Promise<string>;
   /** Everything not settled, and everything settled as unknown. */
   open(): readonly OpenRecord[];
 }

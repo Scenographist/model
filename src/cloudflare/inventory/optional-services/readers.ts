@@ -56,34 +56,40 @@ const aiGateway: Reader = async ({ scope, read }, account) => {
   return [{ account, coverage, nodes, edges: [] }];
 };
 
+const UUID = /^[0-9a-f-]{36}$/;
 const workflows: Reader = async (c, account) => {
   const { scope, read, left } = c;
   const [held, workers] = [heldIn(scope, account, 'workflow'), heldIn(scope, account, 'worker')];
-  interface Flow { readonly id: string; readonly script: string | undefined; readonly facts: Facts }
+  interface Flow { readonly id: string; /** Its id at the provider, which its versions repeat. */ readonly own: string | null; readonly script: string | null; readonly facts: Facts }
   const { items, coverage } = await read({
     operation: WORKFLOWS, place: { account }, items: asArray, identity: (f: Flow) => f.id,
     project: (i): Flow | null | typeof SKIP => {
       const id = stringAt(i, 'name', NAME);
-      return id !== undefined && held.has(id) ? { id, script: stringAt(i, 'script_name', NAME), facts: given({ createdAt: timeAt(i, 'created_on'), className: stringAt(i, 'class_name', /^[A-Za-z_$][A-Za-z0-9_$]{0,62}$/) }) } : nameAt(i, 'name') === undefined ? null : SKIP;
+      return id !== undefined && held.has(id) ? { id, own: stringAt(i, 'id', UUID) ?? null, script: stringAt(i, 'script_name', NAME) ?? null, facts: given({ createdAt: timeAt(i, 'created_on'), className: stringAt(i, 'class_name', /^[A-Za-z_$][A-Za-z0-9_$]{0,62}$/) }) } : nameAt(i, 'name') === undefined ? null : SKIP;
     },
   });
   const also: Coverage[] = [];
   const nodes: ObservedNode[] = [];
   const edges: ObservedEdge[] = [];
-  for (const { id, script, facts } of items) {
+  for (const { id, own, script, facts } of items) {
     let more: Facts = {};
     if (left.pages <= 0) c.cut = true;
     else {
       const versions = await read({
         operation: WORKFLOW_VERSIONS, maxPages: left.pages, place: { account, path: { workflow_name: id } }, items: asArray, identity: (v: { id: string }) => v.id,
-        project: (i): { id: string; at: string | null } | null => { const v = stringAt(i, 'id', /^[0-9a-f-]{36}$/); return v === undefined ? null : { id: v, at: timeAt(i, 'created_on') ?? null }; },
+        project: (i): { id: string; at: string | null } | null => {
+          const v = stringAt(i, 'id', UUID);
+          // A version of another workflow, or of one that cannot be compared, does not show that the answer is about this one.
+          if (at(i, 'workflow_id') !== undefined && at(i, 'workflow_id') !== own) return null;
+          return v === undefined ? null : { id: v, at: timeAt(i, 'created_on') ?? null };
+        },
       });
       left.pages -= versions.coverage.calls;
       also.push(versions.coverage);
       // A count of a part would look like the whole.
       if (versions.coverage.state === 'complete') more = given({ versions: versions.items.length, latestVersionAt: versions.items.flatMap((v) => (v.at === null ? [] : [v.at])).sort().at(-1) });
     }
-    const workerState = script === undefined ? 'unknown' : workers.has(script) ? 'assigned' : 'not-assigned';
+    const workerState = script === null ? 'unknown' : workers.has(script) ? 'assigned' : 'not-assigned';
     nodes.push(node('workflow', id, { ...facts, ...more, workerState }));
     if (workerState === 'assigned') edges.push({ kind: 'dependsOn', from: { kind: 'workflow', providerId: id }, to: { kind: 'worker', providerId: script! } });
   }
@@ -99,11 +105,12 @@ const containers: Reader = async (c, account) => {
     if (left.resources-- <= 0) { c.cut = true; break; }
     const { items: [found], coverage } = await read({
       operation: CONTAINER, place: { account, path: { application_id: subject } }, items: asOne, single: true, identity: () => 'application',
-      project: (i): { object: string | null; facts: Facts } | null => {
+      project: (i): { object: string | null; readable: boolean; facts: Facts } | null => {
         if (stringAt(i, 'id', NAME) !== subject) return null;
-        const health = at(i, 'health');
+        const health = at(i, 'health'), object = stringAt(at(i, 'durable_objects'), 'namespace_id', HEX32) ?? null;
         return {
-          object: stringAt(at(i, 'durable_objects'), 'namespace_id', HEX32) ?? null,
+          // Without the field, the application is not one of a Durable Object. With another form, nobody knows.
+          object, readable: object !== null || at(i, 'durable_objects') === undefined,
           facts: given({
             createdAt: timeAt(i, 'created_at'), health: code(health, 'summary'), instances: countAt(i, 'instances'), maxInstances: countAt(i, 'max_instances'), activeInstances: countAt(at(health, 'instances'), 'active'),
             scheduling: code(i, 'scheduling_policy'), revisionNumber: countAt(i, 'version'), logs: boolAt(at(at(i, 'observability'), 'logs'), 'enabled'),
@@ -111,7 +118,7 @@ const containers: Reader = async (c, account) => {
         };
       },
     });
-    const objectState = !found?.object ? 'none' : objects.has(found.object) ? 'assigned' : 'not-assigned';
+    const objectState = !found?.readable ? 'unknown' : found.object === null ? 'none' : objects.has(found.object) ? 'assigned' : 'not-assigned';
     const from = { kind: 'container', providerId: subject } as const;
     out.push({
       account, subject, coverage, nodes: found ? [{ ...from, facts: { ...found.facts, objectState } }] : [],
