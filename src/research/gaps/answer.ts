@@ -73,16 +73,20 @@ export function judge(t: Trial): { readonly verdict: Verdict; readonly gain: num
   return gain >= l.minGain ? { verdict: 'offer-for-admission', gain, regressions, reason: null } : { verdict: 'no-improvement', gain, regressions, reason: 'below-threshold' };
 }
 
-export interface Suggestion { readonly id: string; readonly memories: readonly string[] }
+/** The product commit and the model that something was tested with. `null`: no model was involved. */
+export interface Versions { readonly productSha: string; readonly model: string | null }
+export interface Suggestion { readonly id: string; readonly memories: readonly string[]; readonly testedWith: Versions }
 /**
  * The suggestion in use. It is worked out on every read from what is usable now, so
  * going back never brings along something that was withdrawn in the meantime.
+ * One that was tested with another commit or model ends for good, also if that version comes back.
  */
 export class Suggestions {
   readonly #history: Suggestion[] = [];
   readonly #ended = new Set<string>();
   readonly #usable: (memory: string) => boolean;
-  constructor(usable: (memory: string) => boolean) { this.#usable = usable; }
+  readonly #current: () => Versions;
+  constructor(usable: (memory: string) => boolean, current: () => Versions) { this.#usable = usable; this.#current = current; }
 
   /** `admitted` is the product's decision, passed in by the caller after its admission process. */
   activate(s: Suggestion, verdict: Verdict, admitted: boolean): boolean {
@@ -93,6 +97,8 @@ export class Suggestions {
   /** Ends one suggestion for good. */
   end(id: string): void { this.#ended.add(id); }
   active(): Suggestion | null {
+    const now = this.#current();
+    for (const s of this.#history) if (s.testedWith.productSha !== now.productSha || s.testedWith.model !== now.model) this.#ended.add(s.id);
     const works = (m: string): boolean => { try { return this.#usable(m) === true; } catch { return false; } };
     return structuredClone(this.#history.findLast((s) => !this.#ended.has(s.id) && s.memories.every(works)) ?? null);
   }

@@ -41,10 +41,14 @@ These roles are names in a document. The code checks that they differ. It cannot
 | Input | 14 public synthetic tasks in `smoke-suite.ts` with mock producers |
 | Product comparison | Reads the pin from Git objects. Without `SCENO_PRODUCT_PATH` it shows as skipped, as it does in CI |
 
+## Regression set
+
+Sixty public cases with written answers and references are in [regression-set.md](regression-set.md). They show a system getting worse, never that it is good.
+
 ## Limits
 
 - Everything here ran on synthetic data. No model has been run or measured.
-- No sealed or holdout task exists yet. A custodian outside this repository has to write them.
+- No sealed or holdout task exists yet. People outside this work have to write them: see [holdout-handoff.md](holdout-handoff.md).
 - Duplicate detection compares text. It misses the same task reworded or translated.
 - Leak detection finds literal answers and encoded canaries. Answers under 12 characters are listed as unchecked and need a recorded manual check.
 - The leak check covers only the text the scorer was given. A prompt or corpus that does not match its digest is refused. A scoped file that was not supplied blocks qualification, but the code cannot tell whether a supplied file is the right one.

@@ -1,0 +1,203 @@
+{
+ "schema": "sceno.model.cf-integration-receipt/v1",
+ "evidence": "simulated",
+ "run": 13,
+ "tree": "5b7e40b942489c415ab534b325472cf4f3c3eb21",
+ "conflicts": [],
+ "heads": {
+  "main": "ff63b1013983c9653442ce453bad05e18023ed95"
+ },
+ "check": "pass",
+ "tests": {
+  "total": 2263,
+  "passed": 2223,
+  "failed": 0,
+  "skipped": 40
+ },
+ "causes": [],
+ "conformance": {
+  "tested": 3915,
+  "failed": 0,
+  "blocked": 67,
+  "notApplicable": 3053,
+  "areas": {
+   "Read-only operations": {
+    "tested": 414,
+    "failed": 0,
+    "blocked": 0,
+    "notApplicable": 222
+   },
+   "Contract compliance": {
+    "tested": 840,
+    "failed": 0,
+    "blocked": 0,
+    "notApplicable": 271
+   },
+   "Refusal": {
+    "tested": 695,
+    "failed": 0,
+    "blocked": 0,
+    "notApplicable": 0
+   },
+   "Authentication": {
+    "tested": 228,
+    "failed": 0,
+    "blocked": 0,
+    "notApplicable": 90
+   },
+   "Permission requirements": {
+    "tested": 282,
+    "failed": 0,
+    "blocked": 23,
+    "notApplicable": 428
+   },
+   "Redaction and audit": {
+    "tested": 546,
+    "failed": 0,
+    "blocked": 0,
+    "notApplicable": 90
+   },
+   "Cross-project isolation": {
+    "tested": 414,
+    "failed": 0,
+    "blocked": 0,
+    "notApplicable": 222
+   },
+   "Rate limiting and retries": {
+    "tested": 456,
+    "failed": 0,
+    "blocked": 0,
+    "notApplicable": 180
+   },
+   "Pagination": {
+    "tested": 40,
+    "failed": 0,
+    "blocked": 0,
+    "notApplicable": 278
+   },
+   "Write policy in the reading suite": {
+    "tested": 0,
+    "failed": 0,
+    "blocked": 0,
+    "notApplicable": 1272
+   },
+   "Operations the suite cannot drive": {
+    "tested": 0,
+    "failed": 0,
+    "blocked": 44,
+    "notApplicable": 0
+   }
+  },
+  "digests": {
+   "aurora-production": "d7566c619d4b8e5ccbd6eb9d318e06f5a76824ababc05ee332a276c2f3d23282",
+   "aurora-preview": "ee9eff18688d4acb03c16e768b28953624fb5083f7ef5977a57aa29aa6a1ea27",
+   "aurora-development": "a16a2d565936ce7051ce9e222ccc3055a5dfedaeff763e1f3d99593afa47043d",
+   "borealis-production": "7cefe10fc3ca86dda21ba258e525af200fea9fce56ba934d85882db7bc5fdca2",
+   "borealis-preview": "d24e3ced3e0aa6d9def473e63fb4852a843a6ad3f41ee86aa64bf908626605aa",
+   "borealis-development": "4ccc49e036e53f3d42f080ed13da0bff8a57474432dafc91cc008135b99fc32f"
+  },
+  "note": "From here on a row that belongs to no profile counts once. Receipts up to run 12 counted it six times: 1,075 of their 4,990 tested, 335 of their 402 blocked and 375 of their 3,428 not applicable are such repeats."
+ },
+ "conformanceUnderIdentity": {
+  "tested": 3915,
+  "failed": 0,
+  "blocked": 67,
+  "notApplicable": 3053,
+  "areas": {
+   "Read-only operations": {
+    "tested": 414,
+    "failed": 0,
+    "blocked": 0,
+    "notApplicable": 222
+   },
+   "Contract compliance": {
+    "tested": 840,
+    "failed": 0,
+    "blocked": 0,
+    "notApplicable": 271
+   },
+   "Refusal": {
+    "tested": 695,
+    "failed": 0,
+    "blocked": 0,
+    "notApplicable": 0
+   },
+   "Authentication": {
+    "tested": 228,
+    "failed": 0,
+    "blocked": 0,
+    "notApplicable": 90
+   },
+   "Permission requirements": {
+    "tested": 282,
+    "failed": 0,
+    "blocked": 23,
+    "notApplicable": 428
+   },
+   "Redaction and audit": {
+    "tested": 546,
+    "failed": 0,
+    "blocked": 0,
+    "notApplicable": 90
+   },
+   "Cross-project isolation": {
+    "tested": 414,
+    "failed": 0,
+    "blocked": 0,
+    "notApplicable": 222
+   },
+   "Rate limiting and retries": {
+    "tested": 456,
+    "failed": 0,
+    "blocked": 0,
+    "notApplicable": 180
+   },
+   "Pagination": {
+    "tested": 40,
+    "failed": 0,
+    "blocked": 0,
+    "notApplicable": 278
+   },
+   "Write policy in the reading suite": {
+    "tested": 0,
+    "failed": 0,
+    "blocked": 0,
+    "notApplicable": 1272
+   },
+   "Operations the suite cannot drive": {
+    "tested": 0,
+    "failed": 0,
+    "blocked": 44,
+    "notApplicable": 0
+   }
+  },
+  "digests": {
+   "aurora-production": "d7566c619d4b8e5ccbd6eb9d318e06f5a76824ababc05ee332a276c2f3d23282",
+   "aurora-preview": "ee9eff18688d4acb03c16e768b28953624fb5083f7ef5977a57aa29aa6a1ea27",
+   "aurora-development": "a16a2d565936ce7051ce9e222ccc3055a5dfedaeff763e1f3d99593afa47043d",
+   "borealis-production": "7cefe10fc3ca86dda21ba258e525af200fea9fce56ba934d85882db7bc5fdca2",
+   "borealis-preview": "d24e3ced3e0aa6d9def473e63fb4852a843a6ad3f41ee86aa64bf908626605aa",
+   "borealis-development": "4ccc49e036e53f3d42f080ed13da0bff8a57474432dafc91cc008135b99fc32f"
+  },
+  "note": "With the real profile, policy engine and ledger, unchanged."
+ },
+ "suites": {
+  "Write operations": {
+   "tested": 350,
+   "failed": 0
+  },
+  "Deployment to development": {
+   "tested": 25,
+   "failed": 0
+  },
+  "Production release and rollback": {
+   "tested": 26,
+   "failed": 0
+  },
+  "Jobs, usage and health": {
+   "tested": 85,
+   "failed": 0
+  }
+ },
+ "command": "node bin/run.mjs scripts/measure-conformance.ts"
+}

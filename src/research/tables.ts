@@ -104,7 +104,7 @@ function json(text: string): Table {
   return { header, rows: value.map((item: unknown, i): Row => {
     if (item === null || typeof item !== "object" || Array.isArray(item)) return { line: i + 1, cells: [JSON.stringify(item)], malformed: "not-an-object" };
     const object = item as Record<string, unknown>;
-    const flat = header.map((key) => object[key]);
+    const flat = header.map((key) => (Object.hasOwn(object, key) ? object[key] : undefined));
     const cells = flat.map((v) => (typeof v === "string" ? v : v === undefined ? "" : JSON.stringify(v)));
     if (flat.some((v) => v === undefined)) return { line: i + 1, cells, malformed: "missing-field" };
     if (flat.some((v) => v !== null && typeof v === "object")) return { line: i + 1, cells, malformed: "nested-value" };
