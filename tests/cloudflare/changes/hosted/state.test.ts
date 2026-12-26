@@ -232,3 +232,19 @@ test('a look of the host that hangs is given up, and the next one is not kept wa
   assert.deepEqual((await Promise.all(looks)).map((x) => x.status), ['unknown', 'ok']);
   assert.equal(w.lab.writes, 1);
 });
+
+test('a credential that opens slowly does not let a write out after its time', async () => {
+  // The approval ends in two seconds, and the store of the credentials takes four.
+  const run = async (ends: 'approval' | 'witness' | 'nothing') => {
+    const { w, h, refs, over, plan, queue } = await open(), s = h.session(), p = await plan(h, s, 'configure', refs.jobs, queue(30)), grant = await h.approve(s, p), { clock } = w.world;
+    const { vault } = h.p.t, opened = vault.open.bind(vault);
+    if (ends === 'approval') await h.wait(Date.parse(h.p.engine.approval(grant)!.request.expiresAt) - 2_000 - clock.now());
+    const limit = ends === 'witness' ? clock.now() + 2_000 : Infinity;
+    vault.open = async (ref, generation) => { if (/-development$/.test(ref)) clock.advance(4_000); return opened(ref, generation); };
+    const r = await h.hosted.witnessed(async () => clock.now() < limit, () => applyState(p, grant, { requestId: REQUEST }, over(h, s)), () => clock.now() < limit);
+    return [r.status, r.code, w.lab.writes, h.ledger.unresolved().length];
+  };
+  assert.deepEqual(await run('nothing'), ['ok', 'APPLIED', 1, 0]);
+  assert.deepEqual(await run('approval'), ['failed', 'NOT_SENT', 0, 0]);
+  assert.deepEqual(await run('witness'), ['failed', 'NOT_SENT', 0, 0]);
+});

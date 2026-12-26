@@ -43,6 +43,7 @@ ports have one runs there. Its other rules do not change.
 | the last check cannot read, or takes too long | `GUARD_UNREADABLE`, `UNREADABLE` | reads only |
 | nobody gave a last check | `GUARD_MISSING`, and the approval stays unused | none |
 | stopped or signed out during the last check | `NOT_SENT` | reads only |
+| the approval, the plan or the limit of a witness ends while the credential is being opened | `NOT_SENT` | reads only |
 | an approver is revoked during the last check | `GRANT_MISSING` | reads only |
 | the approval came after the host looked, and is not the one that the caller named | `GRANT_MISMATCH`, and that approval is used up | reads only |
 | no verified permission, or a token that nobody checked lately | `NOT_SENT`, `STATE_UNAVAILABLE` | none |

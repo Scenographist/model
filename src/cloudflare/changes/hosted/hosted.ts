@@ -12,7 +12,7 @@ import type { ActionRequest, PolicyEngine } from '../../identity/policy/index.ts
 import type { ProfileAuthority, TrustedSession } from '../../identity/profile/index.ts';
 import { lookInTurn } from '../../mcp/jobs/host.ts';
 import {
-  type ApprovalSource, type ChangePlan, type EffectHost, type EffectRequest, type EffectResult, type Entry, type Guard, type Kind, OPEN_STATES, type Provider, type Observer, planProblems,
+  type ApprovalSource, type ChangePlan, type EffectHost, type EffectRequest, type EffectResult, type Entry, type Guard, type Kind, OPEN_STATES, type Provider, type Observer, parseTime, planProblems,
 } from '../planner/index.ts';
 import { type DeskOptions, ReconciliationDesk } from '../reconcile/index.ts';
 import type { LeasedTransport, Lend } from './leased.ts';
@@ -37,7 +37,7 @@ export class HostedChanges {
   readonly #o: HostedOptions;
   readonly #executors: ReadonlyMap<Kind, Executor>;
   readonly #work = new AsyncLocalStorage<Work>();
-  readonly #witness = new AsyncLocalStorage<Witness>();
+  readonly #witness = new AsyncLocalStorage<{ readonly ask: Witness; readonly still: () => boolean }>();
   #parts: HostParts | null = null;
 
   constructor(options: HostedOptions) {
@@ -68,14 +68,17 @@ export class HostedChanges {
       // Policy opened the credential for this resource, so the plan has to mean the same one.
       if (own.kind !== resource.kind || own.alias !== resource.alias) return notSent;
       // Another journal, such as the queue of the jobs, may want a line about the write before it leaves.
-      if (this.#witness.getStore() && !(await this.#witness.getStore()!(plan.ref))) return notSent;
-      let gone = false;
-      const write = { permission: plan.operation!.permission, lend: (async (group, go) => (await lease(group)).use((material) => { gone = true; return go(material); })) as Lend };
+      const witness = this.#witness.getStore();
+      if (witness && !(await witness.ask(plan.ref))) return notSent;
+      let gone = false, over = false;
+      // Opening the credential takes time, so this is asked right before the bytes leave, with nothing to wait for in between.
+      const mayLeave = (): boolean => !over && parseTime(request.notAfter) > this.#o.clock.now() && (witness?.still() ?? true);
+      const write = { permission: plan.operation!.permission, lend: (async (group, go) => (await lease(group)).use((material) => { if (!mayLeave()) throw new Refusal('TOO_LATE', 'the time of this write has ended'); gone = true; return go(material); })) as Lend };
       try { return await e.transport.under({ read: this.#lend(session, plan, e), write }, () => e.adapter.dispatch(request)); } catch (error) {
         // Without a credential no byte left. After that nobody knows.
         if (!gone) return notSent;
         throw error;
-      }
+      } finally { over = true; }
     },
   };
 
@@ -116,10 +119,13 @@ export class HostedChanges {
   /** The operator's desk for these changes. `audit` is what the host gave its `AuditedPolicy`. */
   desk({ audit, jobs }: Omit<DeskOptions, 'read'>): ReconciliationDesk { return new ReconciliationDesk({ audit, read: (session, auditId) => this.settle(session, auditId), ...(jobs ? { jobs } : {}) }); }
 
-  /** Asks `witness` right before each write that `work` makes. Unless it says true, nothing is sent. One that is set around another one is asked as well. */
-  witnessed<T>(witness: Witness, work: () => Promise<T>): Promise<T> {
+  /**
+   * Asks `witness` once before each write that `work` makes. Unless it says true, nothing is sent. One that is set around another one is asked as well.
+   * `still` is asked again when the credential is open and the write is about to leave. A witness with a time limit needs it.
+   */
+  witnessed<T>(witness: Witness, work: () => Promise<T>, still: () => boolean = () => true): Promise<T> {
     const outer = this.#witness.getStore();
-    return this.#witness.run(outer ? async (planRef) => (await outer(planRef)) && (await witness(planRef)) : witness, work);
+    return this.#witness.run(outer ? { ask: async (planRef) => (await outer.ask(planRef)) && (await witness(planRef)), still: () => outer.still() && still() } : { ask: witness, still }, work);
   }
 
   /** Reads the target of an unknown write once more. Null while nobody can tell. Only the plan says what the state of its target is, and which executor can read it. */
