@@ -161,6 +161,20 @@ test('two overlapping solids in one mesh would double count, so they are not a v
   assert.equal(booleanVolumes(unitCube(), unitCube(0.5)).union.toNumber(), 1.5);
 });
 
+test('shells: each one has to face the right way for the place it is in, however the total comes out', () => {
+  const box = (a: number, b: number) => boxMesh([a, a, a], [b, b, b]), all = (...m: Mesh[]) => m.reduce(join);
+  const cases: [string | null, number, Mesh][] = [
+    [null, 1000 - 512 + 64, all(box(0, 10), reversed(box(1, 9)), box(3, 7))], // solid, cavity, solid in the cavity
+    [null, 1000 - 1 - 1, all(box(0, 10), reversed(box(1, 2)), reversed(box(4, 5)))],
+    ['nested-shell', 28, all(box(0, 3), box(1, 2))],
+    ['nested-shell', 28, all(box(1, 2), box(0, 3))],
+    ['inward-orientation', 26, all(box(0, 3), reversed(box(5, 6)))],
+    ['inward-orientation', 1000 - 512 - 64, all(box(0, 10), reversed(box(1, 9)), reversed(box(3, 7)))], // a cavity in a cavity
+    ['nested-shell', 1000 - 512 + 0.125, all(box(0, 10), box(9.25, 9.75), reversed(box(1, 9)))], // in the wall
+  ];
+  for (const [why, sum, m] of cases) { assert.equal(solidDefect(m), why, `raw sum ${sum}`); assert.equal(signedVolumeQ(m).toNumber(), sum); }
+});
+
 test('a cavity is a second, inward shell; disjoint shells are fine', () => {
   const hollow = join(boxMesh([0, 0, 0], [3, 3, 3]), reversed(boxMesh([1, 1, 1], [2, 2, 2])));
   assert.equal(solidDefect(hollow), null);

@@ -15,7 +15,7 @@ that shares no code with the product.
    implementation. A wrong unit fails. NaN fails.
 
 `error ≤ abs + rel · |expected|`. Lengths, areas and volumes use abs 10⁻⁹ and
-rel 10⁻¹² in the unit of the quantity. Booleans, counts and classifications must be
+rel 10⁻¹² in the unit of the quantity, and so does the fraction along a ray. Booleans, counts and classifications must be
 equal. Meshes and boxes with coordinates beyond ±10,000 are refused. Plan polygons
 are exact at any size.
 
@@ -40,12 +40,12 @@ operation added without cases fails.
 | `box.aabb` | m | 2 | 2 | 1 | 1 |
 | `aabb.overlapVolume` | m³ | 1 | 1 | 1 | 1 |
 | `segment.boxEntry` | fraction | 2 | 1 | 2 | 2 |
-| `mesh.volume` | m³, mm³ | 3 | 1 | 1 | 5 |
+| `mesh.volume` | m³, mm³ | 3 | 1 | 1 | 8 |
 | `mesh.watertight` | – | 1 | 2 | 3 | 1 |
 | `mesh.genus` | count | 2 | 1 | 1 | 2 |
 | `mesh.unionVolume` | m³ | 1 | 1 | 2 | 1 |
-| `mesh.intersectionVolume` | m³ | 1 | 1 | 1 | 1 |
-| `cylinder.volume` | m³ | 1 | 1 | 1 | 1 |
+| `mesh.intersectionVolume` | m³ | 1 | 1 | 1 | 2 |
+| `cylinder.volume` | m³ | 1 | 1 | 1 | 2 |
 | `polygon.offsetArea` | m² | 1 | 1 | 1 | 2 |
 | `frame.sceneToZUpMillimetres` | mm | 3 | 2 | 1 | 1 |
 
@@ -75,7 +75,9 @@ identity with triangles.
 **When a volume may be claimed.** Only for a mesh that is closed, manifold,
 consistently oriented, outward, and free of self-intersection. Two overlapping
 cubes in one mesh sum to 2 m³ by the divergence theorem, and the solid they
-cover is 1.5 m³. `volumeQ` refuses that mesh.
+cover is 1.5 m³. `volumeQ` refuses that mesh. With several shells each one has to face the
+right way for its place: outward outside the solid, inward for a cavity in it. A cube of
+27 m³ with another outward cube inside sums to 28 m³, and is refused as well.
 
 **Frames.** A frame change is a signed axis permutation and an exact unit ratio.
 A negative determinant mirrors, and then winding must be reversed.
@@ -134,7 +136,7 @@ a point within 1 nm of an edge as on it.
 
 ### Input without an answer
 
-Of 30 such inputs the product refuses 13 and answers 13. It has no operation for the other 4.
+Of 35 such inputs the product refuses 17 and answers 13. It has no operation for the other 5.
 The plain functions check nothing: a bow-tie has area 0, a segment with NaN `touch`es, and a
 ray from NaN gives NaN. Callers must check their input first. The evidence file lists every row.
 

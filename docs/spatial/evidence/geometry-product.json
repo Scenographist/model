@@ -7,7 +7,7 @@
     "method": "direct call into modules loaded from Git objects"
   },
   "casesSha256": "9a82950ef54f2d1670151fe00f13a98f6e3b95bfdc3a1280d7c08c6c6e7930f2",
-  "unanswerableSha256": "9133cf86d1b9223de78094a1f193c6a8df7bcfd19d689fd3e7901ee5b10e184c",
+  "unanswerableSha256": "54e7c2d0d967781c649ca998a6ea5e9e4884987bbaff614d24d3c5399e0bda34",
   "summary": {
     "pass": 90,
     "fail": 0,
@@ -91,7 +91,7 @@
       "normal": 3,
       "boundary": 1,
       "counterexample": 1,
-      "unanswerable": 5
+      "unanswerable": 8
     },
     "mesh.watertight": {
       "normal": 1,
@@ -115,13 +115,13 @@
       "normal": 1,
       "boundary": 1,
       "counterexample": 1,
-      "unanswerable": 1
+      "unanswerable": 2
     },
     "cylinder.volume": {
       "normal": 1,
       "boundary": 1,
       "counterexample": 1,
-      "unanswerable": 1
+      "unanswerable": 2
     },
     "polygon.offsetArea": {
       "normal": 1,
@@ -1266,6 +1266,24 @@
       "detail": "MALFORMED_INPUT: no volume: inward-orientation. The raw sum -1 is a diagnostic only"
     },
     {
+      "id": "mesh-volume/cube-inside-a-cube",
+      "operation": "mesh.volume",
+      "status": "refused",
+      "detail": "MALFORMED_INPUT: no volume: nested-shell. The raw sum 28 is a diagnostic only"
+    },
+    {
+      "id": "mesh-volume/inverted-cube-beside-a-cube",
+      "operation": "mesh.volume",
+      "status": "refused",
+      "detail": "MALFORMED_INPUT: no volume: inward-orientation. The raw sum 26 is a diagnostic only"
+    },
+    {
+      "id": "mesh-volume/cubes-welded-at-an-edge",
+      "operation": "mesh.volume",
+      "status": "refused",
+      "detail": "MALFORMED_INPUT: no volume: non-manifold. The raw sum 2 is a diagnostic only"
+    },
+    {
       "id": "mesh-watertight/missing-vertex",
       "operation": "mesh.watertight",
       "status": "refused",
@@ -1296,7 +1314,19 @@
       "detail": "no such operation"
     },
     {
+      "id": "boolean-intersection/cube-inside-a-cube",
+      "operation": "mesh.intersectionVolume",
+      "status": "absent",
+      "detail": "no such operation"
+    },
+    {
       "id": "cylinder/negative-radius",
+      "operation": "cylinder.volume",
+      "status": "refused",
+      "detail": "["
+    },
+    {
+      "id": "cylinder/no-height",
       "operation": "cylinder.volume",
       "status": "refused",
       "detail": "["

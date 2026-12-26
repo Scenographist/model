@@ -35,7 +35,7 @@ describe('pinned product geometry', { skip }, () => {
 
   test('no volume and no genus for a mesh that is no solid, whatever the product says about it (#61)', () => {
     const seen = runUnanswerable(candidate, UNANSWERABLE).filter((r) => r.operation === 'mesh.volume' || r.operation === 'mesh.genus');
-    assert.equal(seen.length, 7);
+    assert.equal(seen.length, 10);
     assert.deepEqual(seen.filter((r) => r.status !== 'refused'), []);
     // The raw sum may be read, but only next to the reason why it is no volume.
     assert.match(seen.find((r) => r.id === 'mesh-volume/cube-beside-doubled-sheet')!.detail, /duplicate-face.*raw sum 1 is a diagnostic only/);

@@ -9,7 +9,7 @@ import { boxMesh, plateWithOpening, type Mesh } from './mesh.ts';
 import type { Polygon } from './polygon.ts';
 import { defineCase, type GeometryCase, type OperationName, type Operations, type Unanswerable } from './suite.ts';
 
-/** One nanometre plus one part in 10¹²: rounding at building scale stays well inside it. */
+/** In the unit of the case. For metres one nanometre plus one part in 10¹²: rounding at building scale stays well inside it. */
 export const LENGTH: Tolerance = { abs: 1e-9, rel: 1e-12 };
 /** For quantities that must be exact: booleans, counts, classifications. */
 const NONE: Tolerance = { abs: 0, rel: 0 };
@@ -168,6 +168,12 @@ const bowTie: Polygon = [[0, 0], [1, 1], [1, 0], [0, 1]];
 const box = (size: P3, centre: P3 = [0, 0, 0]) => ({ centre, size, rotation: [0, 0, 0] as P3 });
 const outOfIndex: Mesh = { vertices: [[0, 0, 0], [1, 0, 0], [0, 1, 0]], triangles: [[0, 1, 3]] };
 /** A cube, and beside it a triangle with its reversed copy on the same corners. */
+const nested = joined(boxMesh([0, 0, 0], [3, 3, 3]), boxMesh([1, 1, 1], [2, 2, 2]));
+/** Two unit cubes that share the edge from (1, 1, 0) to (1, 1, 1), on the same two indices. */
+const weldedAtEdge: Mesh = (() => {
+  const a = cube(0), b = boxMesh([1, 1, 0], [2, 2, 1]), all = joined(a, b), at = (i: number) => all.vertices.findIndex((v) => v.join() === all.vertices[i]!.join());
+  return { vertices: all.vertices, triangles: all.triangles.map(([i, j, k]) => [at(i), at(j), at(k)] as const) };
+})();
 const cubeBesideSheet: Mesh = joined(cube(0), { vertices: [[5, 0, 0], [6, 0, 0], [5, 1, 0]], triangles: [[0, 1, 2], [2, 1, 0]] });
 
 /** At least one input per operation that has no answer. A number here would be believed. */
@@ -193,12 +199,17 @@ export const UNANSWERABLE: readonly Unanswerable[] = [
   u('mesh-volume/cube-twice', 'mesh.volume', [joined(cube(0), cube(0))], 'the same place on other indices: the raw sum counts it twice'),
   u('mesh-volume/overlapping-shells', 'mesh.volume', [joined(cube(0), cube(0.5))], 'the raw sum is 2, the solid 1.5'),
   u('mesh-volume/inside-out', 'mesh.volume', [inward(cube(0))], 'the raw sum is −1'),
+  u('mesh-volume/cube-inside-a-cube', 'mesh.volume', [nested], 'both face outwards: the raw sum is 28, the solid 27'),
+  u('mesh-volume/inverted-cube-beside-a-cube', 'mesh.volume', [joined(boxMesh([0, 0, 0], [3, 3, 3]), inward(cube(5)))], 'the raw sum is 26 and no solid has it'),
+  u('mesh-volume/cubes-welded-at-an-edge', 'mesh.volume', [weldedAtEdge], 'four faces meet at one edge, so inside and outside are not told apart there'),
   u('mesh-watertight/missing-vertex', 'mesh.watertight', [outOfIndex], 'names a vertex that is not there'),
   u('mesh-genus/open', 'mesh.genus', [without(cube(0), 0)], 'not closed'),
   u('mesh-genus/cube-beside-doubled-sheet', 'mesh.genus', [cubeBesideSheet], 'a repeated face (#61)'),
   u('boolean-union/open', 'mesh.unionVolume', [without(cube(0), 0), cube(0)], 'not a solid'),
   u('boolean-intersection/doubled-sheet', 'mesh.intersectionVolume', [cubeBesideSheet, cube(0)], 'not a solid'),
+  u('boolean-intersection/cube-inside-a-cube', 'mesh.intersectionVolume', [nested, boxMesh([0, 0, 0], [3, 3, 3])], 'the sum would be 28, more than the second solid holds'),
   u('cylinder/negative-radius', 'cylinder.volume', [-1, 1], 'the square hides the sign'),
+  u('cylinder/no-height', 'cylinder.volume', [1, 0], 'a disc, not a cylinder'),
   u('offset/concave', 'polygon.offsetArea', [ell, 0.1], 'the closed formula holds for convex outlines only'),
   u('offset/inwards', 'polygon.offsetArea', [unit, -0.1], 'an inset is another operation'),
   u('frame/infinite', 'frame.sceneToZUpMillimetres', [[Infinity, 0, 0]], 'no such point'),
