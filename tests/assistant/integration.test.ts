@@ -25,11 +25,12 @@ test("the public suite through the authorised engine and the bounded gateway", r
   const { fixtureBackend, fixtureGrant, fixtureProfile } = await load<{ fixtureBackend(p: Profile, o: unknown): unknown; fixtureGrant(digest: string, now: number): unknown; fixtureProfile(o?: unknown): Profile }>("testing/fixture-backend.ts");
 
   const index = await openIndex(product(), (await buildInventory(product())).inventory);
-  const approved = (p: string) => /^(shared|worker)\//.test(p), scope = { principal: "reader", project: "scenographist-public" };
-  const chunks = symbolChunks(retrievalSymbols(index, approved).records, { project: scope.project, license: null, classification: ["public"] });
+  // Test files repeat the words of what they test and push it down.
+  const approved = (p: string) => /^(shared|worker)\//.test(p) && !/^worker\/test\/|\.test\.tsx?$/.test(p), scope = { principal: "reader", project: "scenographist-public" };
+  const chunks = symbolChunks(retrievalSymbols(index, approved).records, { project: scope.project, license: null, classification: ["public"], context: true });
   const state = { epoch: 1, granted: true };
   const retrieval = new RetrievalEngine({
-    chunks, now: () => 0, policy: { decide: (r: { principal: string }) => ({ allow: r.principal === scope.principal, reason: "test" }) },
+    chunks, arms: ["exact", "code"], now: () => 0, policy: { decide: (r: { principal: string }) => ({ allow: r.principal === scope.principal, reason: "test" }) },
     admission: { epoch: () => state.epoch, check: () => ({ granted: state.granted, epoch: state.epoch, reason: "test" }) },
   });
   const base = fixtureProfile(), clock = new ManualClock();

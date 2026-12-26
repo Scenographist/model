@@ -29,6 +29,28 @@ const report = checkClaims(c, claims);  // match, mismatch or blocked
 | `architecture-door-past-wall-end` | `wall-net-volume` 1.98 m³ | It subtracts the whole door. Only 0.7 m of the door is in the wall, so a true cut leaves 2.106 m³ |
 | `exhibition-plan-no-scale` | `objects` 3 | A plan counts `plan.objects`, a scene counts walls too, which would give 11 |
 
+`witnesses.ts` works each of them out again. Every reading has at least two ways to the same answer, and none uses `measure.ts`:
+
+| Case | Reading | Answer | Same as frozen |
+| --- | --- | --- | --- |
+| `exhibition-scene-main-route` | Every opening on the main route is at least 0.9 m wide | accept: 1.0, 1.0 and 1.2 m. The fourth opening, `op-ac`, is 0.6 m and not on it | yes |
+| | A round body 0.9 m wide walks through `op-bc` | reject: the plinth leaves 0.3 m where 0.45 m is needed | no |
+| | The same body reaches every stop, by any opening | accept: through `op-bc2`, 0.5 m from the nearest wall | yes |
+| `architecture-door-past-wall-end` | Wall left after the cut | 2.106 m³ | no |
+| | Wall volume less door volume | 1.98 m³ | yes |
+| `exhibition-plan-no-scale` | Entries under `objects` | 3 | yes |
+| | Solids in the scene of that plan | 11 | no |
+
+So two frozen answers are right for some readings of a question that does not say which it means. The
+1.98 m³ is a difference of two boxes, not the volume of a wall. The witnesses and the frozen answers
+come from the same session, so they prepare the review and do not replace it.
+
+```bash
+node bin/run.mjs src/scene/fixtures/witnesses.ts
+```
+
+prints every case with its version, digests, scene revision, rights and author, and the witnesses with a proposal for version 2.
+
 These answers stay frozen. A successor needs an independent reviewer. Until then every report on these cases carries `disputed`, and a mismatch there says nothing against a checker.
 
 ## Limits
