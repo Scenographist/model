@@ -122,7 +122,7 @@ Reviews here are by agents. They are not approvals.
 | [154](https://github.com/Scenographist/model/pull/154) | `8811135` | Handbook of all 157 operations | No finding open |
 | [157](https://github.com/Scenographist/model/pull/157) | `0cf7351` | Claude Code against the fixture server | No finding open (brief look) |
 | [158](https://github.com/Scenographist/model/pull/158) | `df340c2` | Terms, receipts and withdrawal of a model | No finding open (brief look) |
-| [159](https://github.com/Scenographist/model/pull/159) | `0127777` | Product tests with one command | Own work, not reviewed |
+| [159](https://github.com/Scenographist/model/pull/159) | `4c4cc6b` | Product tests with one command | Own work, not reviewed |
 | [161](https://github.com/Scenographist/model/pull/161) | `89c3adb` | Conformance of the connector | Own work, not reviewed |
 | [162](https://github.com/Scenographist/model/pull/162) | `33418b6` | Hostile provider data | No finding open (brief look) |
 | [163](https://github.com/Scenographist/model/pull/163) | `4d341e0` | Foundation gaps, and the product at main | No finding open (brief look) |
@@ -135,7 +135,7 @@ Reviews here are by agents. They are not approvals.
 | [173](https://github.com/Scenographist/model/pull/173) | `02a2600` | Calls compared with the API description | No finding open |
 | [175](https://github.com/Scenographist/model/pull/175) | `c610e49` | Expected answers of `identity.inspect` | Own work, not reviewed |
 | [177](https://github.com/Scenographist/model/pull/177) | `862f6e1` | The schema of the product on suggestions | No finding open that blocks |
-| [179](https://github.com/Scenographist/model/pull/179) | `0137401` | This matrix | Own work, not reviewed |
+| [179](https://github.com/Scenographist/model/pull/179) | `4b40b91` | This matrix | Own work, not reviewed |
 | [182](https://github.com/Scenographist/model/pull/182) | `4256052` | List of research records | No finding open |
 | [183](https://github.com/Scenographist/model/pull/183) | `342d296` | Requests for research | No finding open |
 | [186](https://github.com/Scenographist/model/pull/186) | `aa44f9e` | Each area per work class | Own work, not reviewed |
@@ -155,11 +155,10 @@ Reviews here are by agents. They are not approvals.
 | [200](https://github.com/Scenographist/model/pull/200) | `b997947` | Runbooks replayed, form for the walkthrough | Own work, not reviewed |
 | [201](https://github.com/Scenographist/model/pull/201) | `46cfead` | Incomplete evidence in signals | No finding open that blocks |
 | [202](https://github.com/Scenographist/model/pull/202) | `d775d40` | Routing at the edges | No finding open that blocks. Some ordinary questions about logins go to a person |
-| [203](https://github.com/Scenographist/model/pull/203) | `9e550a4` | Routes, sight, doors and alternatives | No finding open that blocks |
 
 ### Order
 
-Nothing is merged without the owner. All pull requests together were tried in a throwaway tree in this order, with the product at its pin: 3,526 tests, 3,520 pass, 5 are skipped and explained, and 1 fails. That one is the list of skips from #159, which names a test file that #202 splits. Step 10 repairs it. #199 had one later commit, tested alone. The connector conformance there: 4,097 checks per composition, none fails, 67 blocked.
+Nothing is merged without the owner. All pull requests together were tried in a throwaway tree in this order, with the product at its pin: 3,526 tests, 3,520 pass, 5 are skipped and explained, and 1 fails. That one is the list of skips from #159, which names a test file that #202 splits. With step 10 done there, the run without the product has no failure and no unexplained skip. #199 had one later commit, tested alone. The connector conformance there: 4,097 checks per composition, none fails, 67 blocked.
 
 1. #193, then #188. They conflict in `hosted.ts`. Whoever comes second keeps both checks before the bytes leave. A test fails if either is lost.
 2. #192, #194, #198, #157, #162.
@@ -170,7 +169,7 @@ Nothing is merged without the owner. All pull requests together were tried in a 
 7. #163, #158, #164, #166, #186, #200.
 8. #154, then print the handbook again.
 9. #169, then `node bin/run.mjs scripts/assess-stages.ts --write`, because #172 brings a newer security set.
-10. #159 with a new list of skips: its test and its workflow fail otherwise. Run `node bin/run.mjs scripts/skips.ts --write` twice, because the first run still meets the old list. Then explain the entries of 12 test files that the others add. Last this matrix.
+10. #159 with a new list of skips: its test and its workflow fail otherwise. Run `node bin/run.mjs scripts/skips.ts --write`, explain the entries of the 12 test files that the others add, and run it again without `--write`. Last this matrix.
 
 ## For the owner
 
