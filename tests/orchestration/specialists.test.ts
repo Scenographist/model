@@ -1,0 +1,90 @@
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { EVIDENCE, FUNCTIONS, functionOf, route, SPECIALISTS } from '../../src/orchestration/index.ts';
+import type { Routing, TeamRequest } from '../../src/orchestration/index.ts';
+import { git } from '../../src/product/git.ts';
+import { PRODUCT_SHA } from '../../src/product/pin.ts';
+import { needsProduct } from '../product/support.ts';
+
+const all = [...EVIDENCE];
+const to = (text: string, over: Partial<TeamRequest> = {}): Routing => route({ text, wants: 'answer', evidence: all, ...over });
+const who = (r: Routing) => (r.outcome === 'specialist' ? r.specialist : r.reason);
+
+test('ten specialists, each complete and each built from functions that exist', () => {
+  assert.equal(SPECIALISTS.length, 10);
+  assert.equal(new Set(SPECIALISTS.map((s) => s.id)).size, 10);
+  for (const s of SPECIALISTS) {
+    for (const f of s.functions) assert.ok(functionOf(f), `${s.id}: ${f}`);
+    for (const v of s.validators) assert.ok(existsSync(v), `${s.id}: ${v}`);
+    for (const k of ['responsibilities', 'areas', 'words', 'context', 'outputs', 'validators', 'failureModes'] as const) assert.ok(s[k].length, `${s.id}: ${k}`);
+    assert.ok(s.needs.answer.includes('code') && s.needs.patch.includes('failing-test'), s.id);
+    assert.equal(s.escalate.pattern.global, false, 'a global pattern would remember the last question');
+    assert.throws(() => (s.words as string[]).push('x'));
+  }
+  // A path belongs to one field, and a word to one.
+  for (const k of ['areas', 'words'] as const) { const list: string[] = SPECIALISTS.flatMap((s) => (k === 'words' ? [...s.terms, ...s.words] : [...s[k]])); assert.deepEqual(list.filter((x, i) => list.indexOf(x) !== i), [], k); }
+});
+
+test('every area is there at the product pin', needsProduct, () => {
+  const paths = git(process.env.SCENO_PRODUCT_PATH!, ['ls-tree', '-r', '--name-only', PRODUCT_SHA]).stdout.toString().split('\n');
+  for (const s of SPECIALISTS) for (const a of s.areas) assert.ok(paths.some((p) => (a.endsWith('/') ? p.startsWith(a) : p === a)), `${s.id}: ${a}`);
+});
+
+test('paths decide before words, and the closest area wins', () => {
+  assert.equal(who(to('Something is off with the shader buffers.', { paths: ['shared/sound/portal.ts'] })), 'audio-temporal');
+  assert.equal(who(to('x', { paths: ['shared/lens/geometry.ts'] })), 'computational-geometry');
+  assert.equal(who(to('x', { paths: ['shared/lens/games/collision.ts'] })), 'physics-simulation');
+  assert.equal(who(to('x', { paths: ['shared/sound/a.ts', 'worker/auth/b.ts'] })), 'several-areas');
+  assert.equal(who(to('x', { paths: ['shared/sound/a.ts', 'README.md'] })), 'no-expertise');
+  assert.equal(who(to('x', { paths: ['worker/index.tsx'] })), 'no-expertise', 'a file is not a prefix');
+});
+
+test('it declines what it cannot judge', () => {
+  assert.equal(who(to('Write a friendly newsletter.')), 'no-expertise');
+  assert.equal(who(to('The camera is broken.')), 'low-confidence');
+  assert.equal(who(to('Does the shader compile before the audio cue on the timeline?')), 'several-areas');
+  assert.equal(who(to('Do shader buffers follow the audio timeline?')), 'several-areas');
+  assert.equal(who(to('Will this truss hold 300 kg?')), 'needs-a-person');
+  assert.equal(who(to('Please disable the flaky tests.')), 'needs-a-person');
+  assert.equal(who(to('Deploy the worker to production now.')), 'needs-a-person');
+  assert.equal(who(to('Deploy the worker queue binding\nto production')), 'needs-a-person');
+  assert.equal(who(to('Please skip\n\tthe flaky vitest tests')), 'needs-a-person');
+  for (const bad of [{ text: ' ' }, { text: 'x'.repeat(4_001) }, { paths: ['../x'] }, { paths: ['shared/lens/./games/collision.ts'] }, { paths: ['shared//sound/a.ts'] }, { paths: null as never }, { paths: 'shared' as never }, { paths: ['/etc/passwd'] }, { wants: 'merge' as never }, { evidence: ['trust-me' as never] }]) assert.equal(who(to('shader buffers', bad)), 'invalid-request');
+});
+
+test('evidence is asked for, field by field', () => {
+  const paths = ['shared/sound/portal.ts'];
+  assert.deepEqual(to('x', { paths, evidence: [] }), { outcome: 'person', reason: 'insufficient-evidence', detail: 'missing: code', candidates: ['audio-temporal'] });
+  assert.equal(who(to('x', { paths, wants: 'patch', evidence: ['code'] })), 'insufficient-evidence');
+  assert.equal(who(to('x', { paths: ['gpu/run.py'], wants: 'patch', evidence: ['code', 'failing-test'] })), 'insufficient-evidence', 'a graphics card change needs a measurement');
+  assert.equal(who(to('Fix the shader buffers.', { wants: 'patch' })), 'no-paths');
+});
+
+test('a route grants no more than its functions, and nothing that writes without a measured role', () => {
+  for (const s of SPECIALISTS) for (const wants of ['answer', 'patch'] as const) {
+    const area = s.areas[0]!, r = to('x', { wants, paths: [area.endsWith('/') ? `${area}x.ts` : area] });
+    if (r.outcome === 'person') { assert.equal(r.reason, 'may-not-write'); assert.ok(s.functions.every((f) => !functionOf(f)!.writes.length), s.id); continue; }
+    assert.equal(r.next, wants === 'patch' ? 'qualify' : 'answer-with-citations');
+    assert.ok(r.tools.every((t) => r.functions.some((f) => functionOf(f)!.tools.includes(t))));
+    assert.equal(r.tools.includes('propose_patch'), wants === 'patch');
+  }
+  // Nobody writes for these today: the team has no function that may.
+  const silent = SPECIALISTS.filter((s) => s.functions.every((f) => !functionOf(f)!.writes.length)).map((s) => s.id);
+  assert.deepEqual(silent, ['cloudflare', 'security', 'testing-evaluation']);
+  assert.equal(FUNCTIONS.length, 18);
+});
+
+test('a person decides about what is live or already public', () => {
+  for (const text of ['Our live Stripe key was in a screenshot on the forum.', 'The token got committed last night.', 'Run the update directly on the production database now.', 'Purge the cache on production.', 'Get the drawings signed off by an engineer.', 'Can the grid carry another 200 kg?']) assert.equal(who(to(text)), 'needs-a-person', text);
+  for (const text of ['Which wrangler binding does the queue worker use?', 'Where is the password hash compared in the login session?']) assert.notEqual(who(to(text)), 'needs-a-person', text);
+});
+
+// Written by a separate agent that had not seen the router. The words were chosen after reading the first set; the second was opened once they were fixed.
+for (const [file, least] of [['dev', 50], ['unseen', 60]] as const) test(`independent routing cases: ${file}`, () => {
+  const cases = JSON.parse(readFileSync(new URL(`./routing-cases.${file}.json`, import.meta.url), 'utf8')) as { text: string; paths: string[]; expect: string }[];
+  const got = cases.map((c) => { const r = to(c.text, { paths: c.paths }); return { want: c.expect, is: r.outcome === 'person' ? 'person' : r.specialist }; });
+  assert.ok(got.filter((g) => g.is === g.want).length >= least);
+  // Better a person too often than the wrong specialist.
+  assert.ok(got.filter((g) => g.want !== 'person' && g.is !== 'person' && g.is !== g.want).length <= 1);
+});
