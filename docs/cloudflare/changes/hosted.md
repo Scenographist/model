@@ -47,6 +47,7 @@ ports have one runs there. Its other rules do not change.
 | the approval came after the host looked, and is not the one that the caller named | `GRANT_MISMATCH`, and that approval is used up | reads only |
 | no verified permission, or a token that nobody checked lately | `NOT_SENT`, `STATE_UNAVAILABLE` | none |
 | the answer is lost | `unknown`, and `RECONCILE_FIRST` for all others | one write, never two |
+| another write loses its answer during the last check of this one | `failed`, `NOT_SENT` | nothing of this one |
 
 An unknown outcome closes only when the target shows what happened.
 `HostedChanges.desk(...)` gives the operator's desk for those that stay open, see

@@ -104,7 +104,7 @@ answers, `permission` is `verified`; after a refusal it is `refused`.
 ## On the bounded transport
 
 One test runs all five services on the transport of #82, and expects the same
-facts as from the test double. It is skipped here until #82 and #74 are merged.
+facts as from the test double.
 The simulator has none of these services, so fixed answers stand in for them.
 
 ## Limits

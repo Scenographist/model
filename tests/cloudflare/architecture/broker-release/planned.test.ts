@@ -36,10 +36,13 @@ test('an approved plan runs once, on the one record of the real ledger', async (
   assert.equal(h.sends, 1);
 });
 
-test('of many concurrent attempts one is sent', async () => {
+test('of 100 concurrent attempts one is sent', async () => {
   const h = await Host.open(), { apply } = await h.ready();
-  const all = await Promise.all(Array.from({ length: 25 }, (_, i) => apply(i % 2 ? REQUEST : other(i))));
+  const all = await Promise.all(Array.from({ length: 100 }, (_, i) => apply(i % 2 ? REQUEST : other(i))));
   assert.equal(h.sends, 1);
+  // One reservation, and one look at a credential that can write.
+  assert.equal(h.events().filter((e) => e === 'reserved').length, 1);
+  assert.equal(h.leases.filter((l) => l.startsWith('write')).length, 1);
   assert.equal(all.filter((r) => r.status === 'ok' && r.duplicateOf === null).length, 1);
 });
 
@@ -240,6 +243,20 @@ test('records and plans that end with the process have to be asked for', async (
   assert.throws(() => fresh.connect({ engine: h.p.engine, ledger: h.ledger, audited: look }), code('HOST_UNSAFE'));
   assert.throws(() => fresh.connect({ engine: h.p.engine, ledger: h.world.ledger as unknown as Ledger, audited: h.audited }), code('HOST_UNSAFE'));
   await assert.rejects(fresh.apply(h.p.session(), { planRef: 'x', requestId: REQUEST }), /connect the policy engine/);
+});
+
+test('an approval ends with the process and has to be given again, and a used plan stays used', async () => {
+  const h = await Host.open(), { plan } = await h.ready();
+  const n = await Host.open({ after: h }), s = n.p.session(), again = () => n.changes.apply(s, { planRef: plan.ref, requestId: REQUEST });
+  assert.equal(n.now(), plan.beforeDigest);
+  assert.notEqual((await again()).status, 'ok');
+  assert.deepEqual([h.sends + n.sends, n.leases.filter((l) => l.startsWith('write')).length], [0, 0]);
+  await n.approve(s, plan);
+  assert.equal((await again()).status, 'ok');
+  // A third process knows from the ledger that it was done.
+  const last = await Host.open({ after: n }), t = last.p.session();
+  assert.notEqual((await last.changes.apply(t, { planRef: plan.ref, requestId: other(3) })).status, 'ok');
+  assert.deepEqual([n.sends, last.sends], [1, 0]);
 });
 
 test('the plan store keeps whole, unedited plans of one project', async () => {

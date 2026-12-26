@@ -58,7 +58,7 @@
       "otherDifferences": 30
     },
     {
-      "commit": "c7d86439a1b21732c92a018b67a2e11ca6acb841",
+      "commit": "d6977f68e95876e2fe05a869aeb227af1ee2f12a",
       "pinned": false,
       "oracle": {
         "name": "geometry-oracles",

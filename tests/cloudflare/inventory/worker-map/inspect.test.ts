@@ -318,6 +318,14 @@ test('source: a digest and sizes, whatever the order, the boundary or the commen
   }
 });
 
+test('source: not there, hidden, not answered and unreadable are four different answers, and none has a digest', async () => {
+  const say = async (answer: unknown) => { const r = await setup({ 'worker.read-source/default': answer }).ask('sourceDigest'); assert.equal(r.data, undefined); return [r.status, r.error?.code, r.warnings]; };
+  assert.deepEqual(await say('NOT_FOUND'), ['failed', 'PROVIDER', ['not-found']]);
+  assert.deepEqual(await say('DENIED'), ['unavailable', 'UNAVAILABLE', ['provider-denied']]);
+  assert.deepEqual(await say('TIMEOUT'), ['unavailable', 'TIMEOUT', ['timeout']]);
+  assert.deepEqual(await say({ contentType: 'text/html', body: Buffer.from('<p>') }), ['failed', 'PROVIDER', ['malformed-item']]);
+});
+
 test('source needs its own approval and its own grant, and metadata needs neither', async () => {
   const s = setup();
   s.w.decision = (_o, risk) => (risk === 'R' ? 'read' : 'needsGrant');

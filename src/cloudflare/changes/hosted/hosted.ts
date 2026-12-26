@@ -69,8 +69,15 @@ export class HostedChanges {
       if (own.kind !== resource.kind || own.alias !== resource.alias) return notSent;
       // Another journal, such as the queue of the jobs, may want a line about the write before it leaves.
       if (this.#witness.getStore() && !(await this.#witness.getStore()!(plan.ref))) return notSent;
+      // The ledger had the intent of this write before its last check ran. Another write may have lost its answer meanwhile, and then nobody knows what this one would meet.
+      const clear = (): boolean => this.#connected().ledger.unresolved().length === 0;
+      if (!clear()) return { kind: 'not-sent', code: 'RECONCILE_FIRST' };
       let gone = false;
-      const write = { permission: plan.operation!.permission, lend: (async (group, go) => (await lease(group)).use((material) => { gone = true; return go(material); })) as Lend };
+      const write = { permission: plan.operation!.permission, lend: (async (group, go) => (await lease(group)).use((material) => {
+        // Opening the credential takes time, so this is asked again, with nothing to wait for before the bytes leave.
+        if (!clear()) throw new Refusal('RECONCILE_FIRST', 'another write lost its answer meanwhile');
+        gone = true; return go(material);
+      })) as Lend };
       try { return await e.transport.under({ read: this.#lend(session, plan, e), write }, () => e.adapter.dispatch(request)); } catch (error) {
         // Without a credential no byte left. After that nobody knows.
         if (!gone) return notSent;

@@ -12,6 +12,7 @@ import { ask, FakeAuthority, repair } from '../../memory/fixtures.ts';
 import { productModules } from '../product-modules.ts';
 import { hex, input, mechanism, OLD, PIN, response, signal } from './helpers.ts';
 
+const V = { productSha: PIN, model: 'local@1' } as const;
 const refuses = (code: string, run: () => unknown): void => { assert.throws(run, (e: { code?: string }) => { assert.equal(e.code, code); return true; }); };
 const only = (signals: readonly Signal[], over = {}): Draft => { const q = buildQueue(input(signals, over)); assert.equal(q.drafts.length, 1, JSON.stringify(q.excluded)); return q.drafts[0] as Draft; };
 const none = (signals: readonly Signal[], over = {}): object => { const q = buildQueue(input(signals, over)); assert.deepEqual([q.drafts, q.deferred], [[], []]); return q.excluded; };
@@ -171,21 +172,41 @@ test('a trial that can not be judged promotes nothing', () => {
 });
 
 test('going back never brings back what was withdrawn', () => {
-  const gone = new Set<string>(), s = new Suggestions((m) => !gone.has(m));
-  for (const [id, memories] of [['v1', ['m1']], ['v2', ['m2']], ['v3', ['m2', 'm3']]] as const) assert.equal(s.activate({ id, memories }, 'offer-for-admission', true), true);
+  const gone = new Set<string>(), s = new Suggestions((m) => !gone.has(m), () => V);
+  for (const [id, memories] of [['v1', ['m1']], ['v2', ['m2']], ['v3', ['m2', 'm3']]] as const) assert.equal(s.activate({ id, memories, testedWith: V }, 'offer-for-admission', true), true);
   assert.equal(s.active()?.id, 'v3');
   s.end('v3'); assert.equal(s.active()?.id, 'v2');
   // v2 rests on a memory that is withdrawn, so the return goes one further.
   gone.add('m2'); assert.equal(s.active()?.id, 'v1');
   gone.add('m1'); assert.equal(s.active(), null);
-  assert.equal(new Suggestions(() => { throw new Error('authority down'); }).activate({ id: 'x', memories: ['m'] }, 'offer-for-admission', true), false);
+  assert.equal(new Suggestions(() => { throw new Error('authority down'); }, () => V).activate({ id: 'x', memories: ['m'], testedWith: V }, 'offer-for-admission', true), false);
+});
+
+test('a new product commit or model ends a suggestion for good', () => {
+  for (const next of [{ ...V, productSha: OLD }, { ...V, model: 'local@2' }, { ...V, model: null }]) {
+    let now: { productSha: string; model: string | null } = V;
+    const s = new Suggestions(() => true, () => now);
+    s.activate({ id: 'v1', memories: ['m1'], testedWith: V }, 'offer-for-admission', true);
+    now = next; assert.equal(s.active(), null);
+    now = V; assert.equal(s.active(), null, 'it does not come back with the old version');
+    assert.equal(s.activate({ id: 'v2', memories: ['m1'], testedWith: next }, 'offer-for-admission', true), false);
+  }
+});
+
+test('a request says what is measured, what it may be used for, and keeps its fingerprint across commits', () => {
+  const at = (sha: string, over = {}) => only([1, 2].map((n) => signal(n, { productSha: sha })), { productSha: sha, ...over }), d = at(PIN);
+  assert.deepEqual([d.acceptance, d.rights], [mechanism('unit-loss').acceptance, { retrieval: 'granted', evaluation: 'granted', 'repair-guidance': 'denied', training: 'denied' }]);
+  assert.ok(d.fingerprint === at(OLD).fingerprint && d.id !== at(OLD).id && d.fingerprint !== only([1, 2].map((n) => signal(n, { domain: 'other' }))).fingerprint);
+  for (const acceptance of [undefined, { ...d.acceptance, metric: ' ' }, { ...d.acceptance, value: NaN }, { ...d.acceptance, cases: 0 }, { ...d.acceptance, direction: 'better' }])
+    assert.deepEqual(none([signal(1), signal(2)], { mechanisms: [mechanism('unit-loss', { acceptance: acceptance as never })] }), { 'not-measurable': 2 });
+  assert.deepEqual(none([signal(1), signal(2)], { mechanisms: [mechanism('unit-loss', { acceptance: { ...d.acceptance, metric: 'at 42.7 kN' } })] }), { 'leaked-answer': 2 });
 });
 
 test('only an admitted offer becomes active', () => {
-  const s = new Suggestions(() => true);
-  for (const verdict of ['no-improvement', 'regression', 'catastrophic-regression', 'not-evaluable'] as const) assert.equal(s.activate({ id: 'a', memories: ['m'] }, verdict, true), false);
-  assert.equal(s.activate({ id: 'a', memories: ['m'] }, 'offer-for-admission', false), false);
-  assert.equal(s.activate({ id: 'a', memories: [] }, 'offer-for-admission', true), false);
+  const s = new Suggestions(() => true, () => V);
+  for (const verdict of ['no-improvement', 'regression', 'catastrophic-regression', 'not-evaluable'] as const) assert.equal(s.activate({ id: 'a', memories: ['m'], testedWith: V }, verdict, true), false);
+  assert.equal(s.activate({ id: 'a', memories: ['m'], testedWith: V }, 'offer-for-admission', false), false);
+  assert.equal(s.activate({ id: 'a', memories: [], testedWith: V }, 'offer-for-admission', true), false);
   assert.equal(s.active(), null);
 });
 
@@ -232,8 +253,8 @@ test('a sealed answer hidden in the name of a standard is stopped too', () => {
 test('unplanned results void a trial, and a suggestion cannot be replaced under its own name', () => {
   const t = trial([[F, T], [F, T], [F, T], [F, T]]);
   assert.equal(judge({ ...t, results: [...t.results, { task: 'extra', safety: false, baseline: false, candidate: true }] }).reason, 'results-incomplete');
-  const s = new Suggestions(() => true);
-  s.activate({ id: 'v1', memories: ['m1'] }, 'offer-for-admission', true);
-  assert.equal(s.activate({ id: 'v1', memories: ['m9'] }, 'offer-for-admission', true), false);
+  const s = new Suggestions(() => true, () => V);
+  s.activate({ id: 'v1', memories: ['m1'], testedWith: V }, 'offer-for-admission', true);
+  assert.equal(s.activate({ id: 'v1', memories: ['m9'], testedWith: V }, 'offer-for-admission', true), false);
   assert.deepEqual(s.active()?.memories, ['m1']);
 });
