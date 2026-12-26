@@ -1,0 +1,32 @@
+[
+  {
+    "operation": "identity.inspect/permissions",
+    "digest": "eb958940d7136cb731e5aa300bcab07fadbbe5396b6181f3248605734d92c9ce",
+    "risk": {
+      "development": "S",
+      "preview": "S",
+      "production": "S"
+    },
+    "reviewedIn": "https://github.com/Scenographist/model/pull/210"
+  },
+  {
+    "operation": "identity.inspect/profile",
+    "digest": "8bf1e1da71dd1635df0e22b95de0ccaae89063517ec37518659d24469183f270",
+    "risk": {
+      "development": "R",
+      "preview": "R",
+      "production": "R"
+    },
+    "reviewedIn": "https://github.com/Scenographist/model/pull/210"
+  },
+  {
+    "operation": "identity.inspect/tokenHealth",
+    "digest": "b57ae03219eaea8366b85b316df6bbf19d83b63ff42d507a8b10033db30c92d7",
+    "risk": {
+      "development": "S",
+      "preview": "S",
+      "production": "S"
+    },
+    "reviewedIn": "https://github.com/Scenographist/model/pull/210"
+  }
+]
