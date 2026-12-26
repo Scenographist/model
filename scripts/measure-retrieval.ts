@@ -52,7 +52,9 @@ function measure(arms: readonly Arm[]) {
     return { q, ms, hits: hits.length, refused, barred: barred !== null, answerable: places.length > 0, r5: at(5), r10: at(10), r20: at(20), rr: best < 10 ? 1 / (best + 1) : 0, wrongCitations: hits.filter((h) => cited(h) !== h.text).length };
   });
   type Row = (typeof rows)[number];
+  const time = (list: Row[], share: number) => { const t = list.map((r) => r.ms).sort((a, b) => a - b); return t.length ? Math.round(t[Math.min(t.length - 1, Math.floor(t.length * share))] as number) : null; };
   const table = (list: Row[]) => ({
+    ms: { p50: time(list, 0.5), p95: time(list, 0.95) },
     questions: list.length, recallAt5: mean(list.map((r) => r.r5)), recallAt10: mean(list.map((r) => r.r10)), recallAt20: mean(list.map((r) => r.r20)), mrrAt10: mean(list.map((r) => r.rr)),
     nothingReturned: list.filter((r) => !r.hits).length, refused: list.filter((r) => r.refused).length, recallAt5AfterRefusals: mean(list.map((r) => (r.refused ? 0 : r.r5))),
   });
