@@ -6,7 +6,7 @@ import { RightsGraph } from '../../../src/production/rights/graph.ts';
 import type { Asset, Use } from '../../../src/production/rights/types.ts';
 import { approval, asset, grant, hex, made, policy, use, world } from './helpers.ts';
 
-const none = (): string[] => [];
+const none = { files: (): string[] => [], visible: () => true };
 type W = ReturnType<typeof world>;
 const rests = (a: Pick<Asset, 'id' | 'digest'>, over: Partial<Use> = {}): Rests => ({ asset: a.id, digest: a.digest, use: use(over), take: 'take-1' });
 const paper = (id: string, over: Partial<Paper<string>> = {}): Paper<string> => ({ id, kind: 'handoff', project: 'synthetic', rests: [], from: [], value: `text of ${id}`, ...over });
@@ -112,23 +112,25 @@ test('a saved list that was edited is refused, and even with a new seal it gives
 });
 
 test('a paper may speak only of files it rests on, itself or through its sources', () => {
-  const { graph, show } = world(), d = new Downstream<string>(graph, (value) => value.split(' ').map(hex));
-  d.add(paper('h', { rests: [rests(show)], value: 'photo font crop' }), 'member');
-  d.add(paper('r', { kind: 'report', from: ['h'], value: 'photo' }), 'member');
+  const { graph, show } = world(), d = new Downstream<string>(graph, { files: (value) => value.split(' ').map(hex), visible: () => true });
+  // The crop is in the package. The photo it was cut from is not, and neither is the package itself.
+  for (const value of ['photo', 'crop photo']) assert.throws(() => d.add(paper('x', { rests: [rests(show)], value }), 'member'), { code: 'file-not-listed' });
+  d.add(paper('h', { rests: [rests(show)], value: 'crop font crop' }), 'member');
+  d.add(paper('r', { kind: 'report', from: ['h'], value: 'crop' }), 'member');
   // A list written by somebody who also had the seal loads, but the paper is not read.
-  const papers = d.save().papers.map((p) => (p.id === 'h' ? { ...p, value: 'texture' } : p)), back = new Downstream<string>(graph, (value) => value.split(' ').map(hex), { papers, seal: digestOf(papers) });
+  const papers = d.save().papers.map((p) => (p.id === 'h' ? { ...p, value: 'texture' } : p)), back = new Downstream<string>(graph, { files: (value) => value.split(' ').map(hex), visible: () => true }, { papers, seal: digestOf(papers) });
   assert.deepEqual([back.standing('synthetic', 'h', 'member').reasons, back.standing('synthetic', 'r', 'member').reasons], [['file-not-listed'], ['source-paper-fell']]);
-  for (const over of [{ rests: [rests(show)] }, { kind: 'report', from: ['h'] }] as const) assert.throws(() => d.add(paper('x', { ...over, value: 'photo texture' }), 'member'), { code: 'file-not-listed' });
+  for (const over of [{ rests: [rests(show)] }, { kind: 'report', from: ['h'] }] as const) assert.throws(() => d.add(paper('x', { ...over, value: 'crop texture' }), 'member'), { code: 'file-not-listed' });
 });
 
 test('after a restore from an older backup only the newer paper falls', () => {
-  const names = (value: string): string[] => value.split(' ').map(hex), { graph, show, clock } = world(), d = new Downstream<string>(graph, names);
-  d.add(paper('old', { rests: [rests(show)], value: 'photo' }), 'member');
+  const names = { files: (value: string) => value.split(' ').map(hex), visible: () => true }, { graph, show, clock } = world(), d = new Downstream<string>(graph, names);
+  d.add(paper('old', { rests: [rests(show)], value: 'crop' }), 'member');
   const backup = structuredClone(graph.state()), photo = asset('late'), pack = made('late-pack', 'package', [photo]);
   graph.addAsset(photo); graph.addAsset(pack); graph.addGrant(grant('late')); graph.addApproval(approval(pack));
   d.add(paper('new', { rests: [rests(pack)], value: 'late' }), 'member');
   const back = new Downstream(RightsGraph.load({ policy, now: () => clock.now }, backup, graph.denials()), names, d.save());
-  assert.deepEqual(['old', 'new'].map((id) => back.read('synthetic', id, 'member')), ['photo', null]);
+  assert.deepEqual(['old', 'new'].map((id) => back.read('synthetic', id, 'member')), ['crop', null]);
 });
 
 test('a handoff records the ruling with its codes', () => {
@@ -141,4 +143,13 @@ test('a handoff records the ruling with its codes', () => {
   const after = ruling(use(), ask('show'));
   assert.deepEqual([after.allowed, after.reasons], [false, ['acceptance-invalidated', 'grant-revoked']]);
   assert.ok(after.epoch > before, 'an older ruling can be told from a current one');
+});
+
+test('who may not see what a paper shows does not see it or anything made from it', () => {
+  const { graph, show } = world(); let hidden = '';
+  const d = new Downstream<string>(graph, { files: () => [], visible: (value) => value !== hidden });
+  d.add(paper('a', { rests: [rests(show)] }), 'member'); d.add(paper('b', { kind: 'report', from: ['a'] }), 'member');
+  hidden = 'text of a';
+  assert.deepEqual(['a', 'b'].map((id) => d.standing('synthetic', id, 'member').reasons), [['unknown-paper'], ['unknown-paper']]);
+  assert.throws(() => d.add(paper('c', { rests: [rests(show)], value: hidden }), 'member'), { code: 'paper-not-visible' });
 });

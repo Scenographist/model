@@ -82,7 +82,8 @@ export function buildHandoff(contract: SceneContract, graph: ExperienceGraph, sc
   for (const e of rules) { const p = e.properties as { outcome: string; required: number; actual: number | null }; if (p.outcome !== 'satisfied') find(p.outcome === 'violated' ? 'rule-broken' : 'rule-unknown', [e.nativeKey], p.outcome === 'violated' ? `${tidy(p.actual!)} m where ${p.required} m is asked for` : 'the rule could not be checked'); }
 
   // ---- assets
-  const used = new Map<string, string[]>(), add = (file: string, id: string) => view.mayName('asset', file) && used.set(file, [...(used.get(file) ?? []), id]);
+  let unnamed = false;
+  const used = new Map<string, string[]>(), add = (file: string, id: string) => (view.mayName('asset', file) ? used.set(file, [...(used.get(file) ?? []), id]) : (unnamed = true));
   for (const o of objects) { const a = shape(o).asset; if (a !== null) add(a, o.nativeKey); }
   for (const t of of('track')) { const target = t.properties['target'] as { kind: string; id: string }; if (target.kind === 'media') add(target.id, t.nativeKey); }
   const assets = [...used].sort(([a], [b]) => byText(a, b)).map(([file, usedBy]): AssetRow => {
@@ -146,7 +147,7 @@ export function buildHandoff(contract: SceneContract, graph: ExperienceGraph, sc
     const failed = given.flatMap((r) => Object.values(r.stages).filter((x) => x.state === 'FAIL')), done = given.length > 0 && given.every((r) => r.stages.imported.state === 'PASS' && r.stages.semantics.state === 'PASS');
     const why = given.length ? [...new Set((failed.length ? failed : given.map((r) => r.stages.semantics)).map((x) => x.why))].join('; ') : here.length ? 'the report is about another revision' : 'nobody opened such a file of this revision in an application';
     // A report names things in free text, so it goes only to a reader who may see the whole scene.
-    const open = !given.length || !view.partial, all = (list: (r: (typeof given)[number]) => readonly string[]) => (open ? [...new Set(given.flatMap(list))] : []);
+    const open = !given.length || (!view.partial && !unnamed), all = (list: (r: (typeof given)[number]) => readonly string[]) => (open ? [...new Set(given.flatMap(list))] : []);
     return {
       format, notCarried: has('unsupported'), mayChange: has('lossy'), receivers: p.receivers.map((r) => `${r.name} ${r.version}`), application: failed.length ? 'FAIL' : done ? 'PASS' : 'NOT_RUN',
       why: open ? why : 'details withheld: the report may name something you may not read', losses: all((r) => [...r.losses.mandatory, ...r.losses.other]), unread: all((r) => r.unread ?? []),

@@ -30,6 +30,12 @@ const isPaper = closedShape({ id: text, kind: (v) => PAPERS.includes(v as PaperK
 /** For whom and for what, whatever the action. */
 const audience = ({ intendedUse, commercial, recipient, venue, territory }: Use): string => JSON.stringify([intendedUse, commercial, recipient, venue, territory]);
 /** What was kept, with the seal it had. Keep the seal apart from the list, with the newest denials: whoever can write both can change both. */
+export interface About<T> {
+  /** The digest of every file that a value speaks of, so that no paper can carry one it does not rest on. */
+  readonly files: (value: T) => readonly string[];
+  /** Whether this person may still see all that the value shows. The rights graph knows about files, not about what else is in a value. */
+  readonly visible: (value: T, principal: string) => boolean;
+}
 export interface Saved<T> { readonly papers: readonly Paper<T>[]; readonly seal: string }
 interface Held<T> { readonly paper: Paper<T>; readonly audience: string }
 
@@ -39,15 +45,14 @@ export class Downstream<T> {
   readonly #graph: RightsGraph;
   readonly #papers = new Map<string, Held<T>>();
 
-  readonly #names: (value: T) => readonly string[];
+  readonly #about: About<T>;
 
   /**
-   * `names` gives the digest of every file that a value speaks of, so that no paper can carry one it does not rest on.
    * `saved` may be older than the last revocation. That makes no difference, because it holds no decision. A list that
    * is damaged, or that is not the one its seal was made for, is refused as a whole.
    */
-  constructor(graph: RightsGraph, names: (value: T) => readonly string[], saved: Saved<T> | null = null) {
-    this.#graph = graph; this.#names = names;
+  constructor(graph: RightsGraph, about: About<T>, saved: Saved<T> | null = null) {
+    this.#graph = graph; this.#about = about;
     requireThat(saved === null || (typeof saved === 'object' && Array.isArray(saved.papers) && saved.papers.every(isPaper)), 'paper-malformed');
     requireThat(saved === null || sealOf(saved.papers) === saved.seal, 'seal-mismatch');
     for (const p of saved?.papers ?? []) { const held = this.#check(p, null); this.#papers.set(this.#key(p.project, p.id), held); }
@@ -81,13 +86,14 @@ export class Downstream<T> {
   }
 
   #listed(paper: Paper<T>): boolean {
-    const named = this.#names(paper.value);
+    const named = this.#about.files(paper.value);
     if (!named.length) return true;
     const rests = [paper, ...this.#under(paper)].flatMap((p) => p.rests);
     return named.every((digest) => rests.some((r) => this.#graph.holds(r.asset, digest)));
   }
   /** What this paper rests on directly. */
   #own(p: Paper<T>, principal: string): readonly Fallen[] {
+    if (this.#about.visible(p.value, principal) !== true) return ['not-visible'];
     const found = new Set<Fallen>();
     for (const r of p.rests) {
       const d = this.#graph.decide({ principal, project: p.project, asset: r.asset, use: r.use, ...(r.take === null ? {} : { take: r.take }) });

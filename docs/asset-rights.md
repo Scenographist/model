@@ -40,10 +40,18 @@ Reasons are codes such as `source:grant-revoked`. They never name the asset or i
 - It holds no decision, so a list saved before the revocation gives the same answer as the current one. Under restored rights, papers whose rights are newer than the backup fall too.
 - Someone who may not see an asset it names is told `unknown-paper`, the same as for a paper that never existed. If only something further up is hidden, a revocation there shows as a code, without a name.
 
-- **A paper names only files it rests on.** The caller says which files a value speaks of. One outside the listed packages gives `file-not-listed`.
+- **A paper names only files it rests on.** The caller says which files a value speaks of. One that isn't in the listed packages gives `file-not-listed`. What a file was made from isn't in the package either.
+- **A paper is only for someone who may still see all it shows.** The caller answers that, because the rights graph knows files and nothing else.
 - **`save` returns the list and a seal.** Keep the seal apart, with the newest denials. A list that was edited is refused. Someone who can write both can change both.
 
-`recordHandoff` in `src/production/handoff/record.ts` builds a handoff (#33) this way. It asks the graph for each ruling itself, refuses when any file is not cleared, and keeps the result. `buildHandoff` still takes rulings that its caller hands in, for a dossier that shows what is missing. **No product route or command calls `recordHandoff` yet**, and a handoff without files is not recorded.
+`recordHandoff` in `src/production/handoff/record.ts` builds a handoff (#33) this way:
+
+- It asks the graph for each ruling itself, and each file must be in its own package.
+- It needs a frozen take, approved as that take. A live scene is refused.
+- If one file isn't cleared, or the reader may not name it, nothing is recorded.
+- The dossier belongs to the person it was made for. Each read builds it again from the same take and compares, so it closes when that person loses sight of any part.
+
+`buildHandoff` still takes rulings that its caller hands in, for a dossier that shows what is missing. **No product route or command calls `recordHandoff` yet.** A handoff without files isn't recorded, and at most 256 packages fit in one. That a path stands for certain bytes is the caller's word: two files swapped within one package aren't noticed.
 
 This can't recall a file that somebody already downloaded. `ruling` turns the decision about exporting the package that holds a file into the entry a handoff (#33) records. For any other use it answers `use-too-weak`.
 
