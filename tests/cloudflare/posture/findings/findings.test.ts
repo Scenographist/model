@@ -50,7 +50,7 @@ test('a finding names the rule and its version, the resource, the evidence, the 
     'tls-mode 0 1 0 0', 'tls-minimum 1 0 0 0', 'dns-exposure 4 0 0 0', 'waf-phase 3 0 0 0', 'access-coverage 3 0 0 0', 'api-inventory 3 0 0 0', 'grant-excess 4 0 0 0', 'binding-drift 3 0 0 0', 'dependency-advisory 2 0 0 0', 'worker-exposure 2 0 0 0', 'storage-exposure 2 0 0 0',
   ]);
   // Everything seen, and one advisory that nobody reviewed.
-  assert.deepEqual([r.status, r.warnings], ['partial', ['unreviewed-advisory-ignored']]);
+  assert.deepEqual([r.status, r.warnings], ['partial', ['unreviewed-advisory-ignored', 'worker-addresses-not-known']], 'nobody has read the routes');
 });
 
 test('every deviation has evidence and a resource of the project, and every proposal is one that change.plan knows', async () => {
@@ -378,7 +378,7 @@ test('with more findings than fit, the worst are shown, the counts stay whole, a
   const p = createPosture({ session: s.inventory.session, controls: s.controls.snapshots, baselines: (ref) => s.documents.get(ref) ?? null, rules });
   const ask = async () => p.call('posture.assess', { v: 1, requestId: REQUEST_ID, target: s.ref('project'), snapshotRef: p.capture(await s.readings()), baselineRef: s.store(s.baseline()) });
   const r = await ask();
-  assert.deepEqual([dataOf(r).findings.length, dataOf(r).findings[0]!.severity, dataOf(r).summary[0]!.deviations, r.warnings], [500, 'critical', 600, ['truncated']]);
+  assert.deepEqual([dataOf(r).findings.length, dataOf(r).findings[0]!.severity, dataOf(r).summary[0]!.deviations, r.warnings], [500, 'critical', 600, ['truncated', 'worker-addresses-not-known']]);
 });
 
 test('the same gap keeps its ref, and two gaps have two', async () => {
@@ -532,6 +532,23 @@ test('answers carry the time of the oldest reading, and not of the assessment', 
   const second = await s.assess(taken);
   const compared = await s.ask('posture.compare', { beforeRef: first, afterRef: dataOf(second).assessmentRef, ruleRef: ruleRef('tls-mode') });
   assert.deepEqual([second.observedAt, compared.observedAt], ['2026-01-01T00:01:00.000Z', '2026-01-01T00:01:00.000Z']);
+});
+
+test('the addresses of a Worker count one by one, for this Worker, and only while the reading is new', () => {
+  const s = setup(), at = '2026-01-01T00:00:00.000Z', [mine, other, route] = [s.ref('api-worker'), s.ref('assets'), s.ref('site')], revision = 'ref-1';
+  const run = (facts: object, addresses?: { ref: string; revision: string }[], target = mine) => {
+    const posture = { ref: 'p', project: 'stage', projectRef: 'r', environment: 'production', observedAt: at, controls: [], workers: [], identity: null, dependencies: [], exposure: [], buckets: [], unread: { workers: [], buckets: [] }, addresses: [{ target: mine, readAt: at, outside: false, found: [{ ref: route, revision }], ...facts }] } as Posture;
+    return assess({ posture, baseline: parseBaseline(s.baseline({ workers: [{ target, workersDev: false, previewUrls: false, ...(addresses ? { addresses } : {}) }] })), clock: s.w.ports.clock, refOf: (x) => x }).notes.filter((n) => n.startsWith('worker-'));
+  };
+  const good = [{ ref: route, revision }], missing = ['worker-address-not-in-baseline'];
+  assert.deepEqual(run({}, good), []);
+  assert.deepEqual([run({}), run({}, []), run({}, [{ ref: other, revision }])], [missing, missing, missing]);
+  assert.deepEqual(run({}, [{ ref: route, revision: 'ref-2' }]), missing, 'the same route with another address');
+  assert.deepEqual(run({ found: [{ ref: route, revision: null }] }, good), missing);
+  assert.deepEqual(run({}, good, other), missing, 'approved for another Worker');
+  assert.deepEqual([run({ found: [] }), run({ readAt: null, found: [] }), run({ outside: true }, good)], [[], ['worker-addresses-not-known'], ['worker-domain-outside-scope']]);
+  s.w.ports.clock.advance(25 * 60 * MIN);
+  assert.deepEqual(run({}, good), ['worker-addresses-not-known'], 'an old list says how it was');
 });
 
 test('the functions behind the tools refuse to mix projects and rule versions on their own', () => {

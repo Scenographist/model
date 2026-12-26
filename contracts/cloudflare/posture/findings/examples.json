@@ -183,8 +183,8 @@
   "requestId": "00000000-0000-4000-8000-0000000000aa",
   "status": "partial",
   "data": {
-   "assessmentRef": "ref_e227d1310de7bfdb383a596d90f58b4f3b5c4861",
-   "snapshotRef": "ref_011a1cb1b7c6a32652e6955d59228b7b6c6dcfd8",
+   "assessmentRef": "ref_60892588f862ab2bef5808de269ee29f49b7272c",
+   "snapshotRef": "ref_19d9f6b17576be18b4f535e9e531cbe7b45a2c17",
    "baselineRef": "ref_3071832405e841b5d07d61d5cccbb43a3ccf3337",
    "summary": [
     {
@@ -417,7 +417,8 @@
   "observedAt": "2026-01-01T00:00:00.000Z",
   "warnings": [
    "missing-evidence",
-   "unreviewed-advisory-ignored"
+   "unreviewed-advisory-ignored",
+   "worker-addresses-not-known"
   ],
   "auditId": "ref_audit-0000000000000038",
   "error": {

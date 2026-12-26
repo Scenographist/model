@@ -182,8 +182,12 @@ made a version. The test answers that one call itself.
   runtime probe can tell.
 - Whether the first deployment is the active one follows the provider's
   description. If the dates disagree, `active` is `unknown`.
-- A domain or binding outside the assigned scope is not named, and a domain in
-  an unassigned zone is not reported at all.
+- A domain or binding outside the assigned scope is not named. If the Worker has a
+  custom domain in a zone that is not assigned, the warning is
+  `domain-outside-scope`.
+- The `revision` of a route or a domain stands for its address, and says nothing
+  else about it. It changes when the address does, or when a domain is switched
+  on or off.
 - The path of a route is shown when it is plain. `path-not-shown` says that one
   was left out.
 - Bindings of types that `config.ts` does not know, such as mTLS certificates and

@@ -63,6 +63,9 @@ test('a partial answer may hide what no item shows, so nothing is healthy with i
   // The provider sent an error next to rows that look whole.
   for (const more of [{ status: 'partial', warnings: ['provider-error'] }, { status: 'partial', warnings: [] }, { status: 'partial', warnings: ['steps-still-open', 'malformed-item'] }]) assert.deepEqual(await look(more), ['unknown', true], JSON.stringify(more));
   assert.deepEqual(await look({ status: 'partial', warnings: ['steps-still-open'] }), ['healthy', false], 'such a step says so itself');
+  // Two pages, and only the first one lacks something. The second does not make up for it.
+  const pages = await setup({ 'error-rate': (input) => ({ data: { sampling: { state: 'exact' }, items }, ...((input['page'] as { cursor?: string }).cursor === undefined ? { status: 'partial', warnings: ['provider-error'] } : {}) }) }).look();
+  assert.deepEqual([stateOf(pages, REFS.worker).split(' ')[0], pages.missingEvidence.includes('metrics-cut')], ['unknown', true]);
   // One deployment could not be read, and it may be the one that matters.
   const { missingEvidence } = await setup({ deployments: { ...said()['deployments'] as Partial<Answer>, status: 'partial', warnings: ['malformed-item'] } }).look();
   assert.ok(missingEvidence.includes('changes-cut'));

@@ -21,6 +21,15 @@ export interface BucketFacts {
   readonly domainsKnown: boolean;
   readonly domains: readonly { readonly enabled: 'yes' | 'no' | 'unknown'; readonly zoneState: 'assigned' | 'not-assigned' | 'unknown'; /** Tells one domain from another, and does not name it. */ readonly domainRef: string }[];
 }
+export interface AddressFacts {
+  readonly target: string;
+  /** The oldest of the lists behind it. Null if one of them was never read whole. */
+  readonly readAt: string | null;
+  /** A custom domain in a zone that is not assigned. */
+  readonly outside: boolean;
+  /** The revision stands for the address itself. The ref alone stays the same when the address changes. */
+  readonly found: readonly { readonly ref: string; readonly revision: string | null }[];
+}
 export interface GrantFact { readonly slot: string; readonly group: string; /** The account or zone. */ readonly scope: string; /** The account that holds the zone. */ readonly within: string | null }
 /** From `identity.inspect` with the view `permissions` (#75). */
 export interface IdentityFacts { readonly evidence: string; readonly observedAt: string; /** All assigned accounts and zones, also those without a grant. */ readonly scopes: readonly string[]; readonly verified: readonly GrantFact[]; readonly unverified: readonly GrantFact[] }
@@ -41,8 +50,8 @@ export interface Posture {
   readonly dependencies: readonly DependencyFacts[];
   readonly exposure: readonly ExposureFacts[];
   readonly buckets: readonly BucketFacts[];
-  /** Routes and custom domains that lead to a Worker of ours, as far as this session has read them. */
-  readonly addresses: readonly { readonly target: string; readonly address: string }[];
+  /** The routes and custom domains of every assigned Worker, as far as this session has read them. */
+  readonly addresses: readonly AddressFacts[];
   /** Assigned Workers and buckets without a reading of their public addresses, whatever the reason. */
   readonly unread: { readonly workers: readonly string[]; readonly buckets: readonly string[] };
 }
