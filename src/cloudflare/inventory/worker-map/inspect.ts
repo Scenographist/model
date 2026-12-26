@@ -170,7 +170,7 @@ export function createWorkerMap({ session, worker, pages, evidence = () => [], a
         return list(s, [got], undefined, got.coverage.state === 'complete' && !got.items.length ? ['no-build-history'] : []);
       });
       case 'routes': return page(async () => {
-        const parts = await readRoutes(s, (address) => session.refOf(`address ${address}`));
+        const parts = await readRoutes(s, (address) => session.refOf(JSON.stringify(['address', scope.project, scope.environment, address])));
         const zoneOf = new Map<Child, string>(parts.flatMap((p) => p.items.map((r) => [r, r.zone] as const)));
         const zones = new Map([...session.graph(scope).nodes.values()].filter((n) => n.kind === 'zone').map((n) => [n.alias, session.refOf(n.key)]));
         return list(s, parts, (c) => ({ zoneRef: zones.get(zoneOf.get(c)!)! }), parts.some((p) => p.items.some((r) => r.hidden)) ? ['path-not-shown'] : []);
