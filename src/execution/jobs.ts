@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { spawn, type ChildProcess } from 'node:child_process';
 import { accessSync, constants, mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -62,14 +62,17 @@ export class ProcessJobs implements JobRunner {
     }
     if (signal?.aborted) return { refused: 'cancelled' };
     const dir = mkdtempSync(join(realpathSync(tmpdir()), 'sceno-job-'));
-    // Before the job, so that there is no moment without it. In a session of its own, so that what ends this process does not end it.
-    const watcher = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', WATCHER, dir], { detached: true, stdio: ['pipe', 'ignore', 'ignore'], cwd: '/', env: {} });
-    const watching = new Promise<boolean>((resolve) => { watcher.on('spawn', () => resolve(true)); watcher.on('error', () => resolve(false)); });
-    watcher.stdin.on('error', () => {});
-    watcher.unref();
+    let watcher: ChildProcess | null = null, started = false;
     try {
+      // Before the job, so that no job is ever without it. In a session of its own, so that what ends this process does not end it.
+      const w = watcher = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', WATCHER, dir], { detached: true, stdio: ['pipe', 'ignore', 'ignore'], cwd: '/', env: {} });
+      const watching = new Promise<boolean>((resolve) => { w.on('spawn', () => resolve(true)); w.on('error', () => resolve(false)); });
+      // Without a free file descriptor there is no pipe.
+      w.stdin?.on('error', () => {});
+      w.unref();
       if (!(await watching)) return { refused: 'limits-unavailable' };
       if (signal?.aborted) return { refused: 'cancelled' };
+      started = true;
       return await new Promise<JobResult>((resolve) => {
         const child = spawn(SETPRIV, [
           '--pdeathsig', 'KILL', PRLIMIT,
@@ -77,6 +80,8 @@ export class ProcessJobs implements JobRunner {
           process.execPath, '--disable-warning=ExperimentalWarning', WORKER, this.#product.root,
         ], { detached: true, stdio: ['pipe', 'pipe', 'ignore'], cwd: dir, env: { PATH: '/usr/bin:/bin', HOME: dir, TMPDIR: dir, LANG: 'C', TZ: 'UTC' } });
         let refused: string | null = null;
+        child.on('error', () => { refused ??= 'worker-failed'; if (!child.stdout) resolve({ refused }); });
+        if (!child.stdout || !child.stdin) return;
         const stop = (reason: string): void => {
           refused ??= reason;
           try { process.kill(-child.pid!, 'SIGKILL'); } catch { /* already gone */ }
@@ -88,7 +93,6 @@ export class ProcessJobs implements JobRunner {
         let size = 0;
         child.stdout.on('data', (b: Buffer) => { size += b.length; if (size > MAX_ANSWER) stop('answer-too-large'); else chunks.push(b); });
         child.stdin.on('error', () => {});
-        child.on('error', () => { refused ??= 'worker-failed'; });
         child.on('close', (code) => {
           clearTimeout(timer);
           signal?.removeEventListener('abort', cancel);
@@ -103,9 +107,9 @@ export class ProcessJobs implements JobRunner {
         child.stdin.end(JSON.stringify(job));
       });
     } finally {
-      await sweep(dir);
-      watcher.stdin.end();
-      rmSync(dir, { recursive: true, force: true });
+      if (started) await sweep(dir);
+      // The watcher removes it too, for when this fails.
+      try { rmSync(dir, { recursive: true, force: true }); } finally { watcher?.stdin?.end(); }
     }
   }
 }

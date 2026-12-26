@@ -337,6 +337,7 @@ describe('in the sandbox', { skip: NEEDS_SANDBOX, concurrency: 4 }, () => {
   });
 
   it('leaves nothing behind when a job is cancelled while the sandbox starts', async () => {
+    // It held before the watcher came, too: killing the group is enough here, as far as anybody has seen.
     const marker = `dropped-${process.pid}.mjs`, k = await shop({ files: { [marker]: 'setInterval(() => {}, 1000);\n' } }), { product } = await load();
     const running = () => readdirSync('/proc').filter((n) => { try { return /^\d+$/.test(n) && readFileSync(`/proc/${n}/cmdline`, 'utf8').includes(marker); } catch { return false; } });
     for (let round = 0; round < 4; round++) {

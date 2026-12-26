@@ -2,7 +2,8 @@
 // Bubblewrap asks for that only part-way through its own start, and by then it has left the process group.
 import { readdirSync, readFileSync, readlinkSync } from 'node:fs';
 
-/** Processes that work in the private directory of a job, or name it in their command line, as its sandbox does. */
+const BWRAP = '/usr/bin/bwrap';
+/** Processes that work in the private directory of a job, and its sandbox, which works elsewhere and is given folders in it. */
 function membersOf(dir: string): number[] {
   return readdirSync('/proc').filter((n) => /^\d+$/.test(n)).map(Number).filter((pid) => {
     if (pid === process.pid) return false;
@@ -10,18 +11,19 @@ function membersOf(dir: string): number[] {
       const cwd = readlinkSync(`/proc/${pid}/cwd`);
       if (cwd === dir || cwd.startsWith(`${dir}/`)) return true;
     } catch { /* gone, or not ours to look at */ }
-    // The watcher of the job names the directory too, as a whole argument. A sandbox names only what is in it.
-    try { return readFileSync(`/proc/${pid}/cmdline`, 'utf8').includes(`${dir}/`); } catch { return false; }
+    // Only a sandbox. Somebody who reads a file of the job with another program names the directory too.
+    try { const [program, ...args] = readFileSync(`/proc/${pid}/cmdline`, 'utf8').split('\0'); return program === BWRAP && args.some((a) => a.startsWith(`${dir}/`)); } catch { return false; }
   });
 }
 
-/** `dir` is a fresh directory with a random name, so nothing else can match. False when something is still there after all tries. */
+/** `dir` is a private directory with a random name. Whoever steps into it while the job runs, such as a shell, is ended too. False when something is still there after all tries. */
 export async function sweep(dir: string): Promise<boolean> {
   for (let tries = 0, quiet = 0; tries < 500; tries++) {
-    const found = membersOf(dir);
-    for (const pid of found) try { process.kill(pid, 'SIGKILL'); } catch { /* already gone */ }
+    let found: number[] | null = null;
+    try { found = membersOf(dir); } catch { /* no free file descriptor: nobody knows, so look again */ }
+    for (const pid of found ?? []) try { process.kill(pid, 'SIGKILL'); } catch { /* already gone */ }
     // A process may start another between two looks.
-    quiet = found.length ? 0 : quiet + 1;
+    quiet = !found || found.length ? 0 : quiet + 1;
     if (quiet === 2) return true;
     await new Promise((r) => setTimeout(r, 10));
   }
