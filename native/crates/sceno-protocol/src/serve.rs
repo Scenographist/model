@@ -118,10 +118,12 @@ impl Worker {
         self
     }
     fn ready(&self) -> Control {
+        let mut capabilities: Vec<Capability> = self.handlers.iter().map(|h| h.0.clone()).collect();
+        capabilities.sort_by(|a, b| (&a.name, a.version).cmp(&(&b.name, b.version)));
         Control::Ready(Ready {
             runtime: (self.name.clone(), self.version.clone()),
             build: self.build.clone(),
-            capabilities: self.handlers.iter().map(|h| h.0.clone()).collect(),
+            capabilities,
             devices: self.devices.clone(),
             max_payload_bytes: self.max_payload_bytes,
         })

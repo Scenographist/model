@@ -1,4 +1,5 @@
 //! The shared cases of `contracts/native-compute/vectors.v1.json`.
+#![allow(clippy::panic, clippy::unwrap_used, reason = "helpers of the tests")]
 
 use sceno_protocol::json::{canonical, parse};
 use sceno_protocol::{Error, Frame, FrameReader, FrameWriter, Json, Kind, MAX_PAYLOAD_BYTES, read_control};
