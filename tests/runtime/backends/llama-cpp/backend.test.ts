@@ -11,7 +11,7 @@ import { Gateway } from '../../../../src/runtime/gateway.ts';
 import type { OutputSpec } from '../../../../src/runtime/output.ts';
 import { type FakeHandler, socketTransport } from '../../../../src/runtime/transport.ts';
 import { fixtureGrant } from '../../../../src/testing/fixture-backend.ts';
-import { FAKE_BUILD, jsonResponse, llamaAttestation, llamaCompletion, llamaGateway, llamaProfile, llamaProps, llamaSettings, type LlamaSetup, promptOf } from '../../../../src/testing/fake-llama-server.ts';
+import { type CompletionChanges, FAKE_BUILD, jsonResponse, llamaAttestation, llamaCompletion, llamaGateway, llamaParts, llamaProfile, llamaProps, llamaSettings, type LlamaSetup, promptOf, sse } from '../../../../src/testing/fake-llama-server.ts';
 
 const TEXT: OutputSpec = { kind: 'text' };
 const JSON_OUT: OutputSpec = { kind: 'json', schema: { type: 'object', additionalProperties: false, required: ['a'], properties: { a: { type: 'integer' } } } };
@@ -19,7 +19,9 @@ const TOOL: OutputSpec = { kind: 'tool', tools: { move: { type: 'object', additi
 const profile = llamaProfile();
 const refusal = async (p: Promise<unknown>): Promise<string> => p.then(() => 'OK', (e: unknown) => { assert.ok(e instanceof Refusal, String(e)); return e.code; });
 const settle = async (): Promise<void> => { for (let i = 0; i < 100; i++) await Promise.resolve(); };
-const says = (content: string, choice = {}, rest = {}): FakeHandler => ({ body }) => jsonResponse(llamaCompletion(profile, promptOf(body), content, choice, rest));
+const says = (content: string, changes: CompletionChanges = {}): FakeHandler => ({ body }) => llamaCompletion(profile, promptOf(body), content, changes);
+/** An answer 'xy' in five parts, changed by hand. */
+const edited = (change: (parts: Record<string, unknown>[]) => unknown[], end?: string): FakeHandler => ({ body }) => sse(change(llamaParts(profile, promptOf(body), 'xy')), end);
 const chat = (handler: FakeHandler) => ({ '/v1/chat/completions': handler });
 
 test('a request goes from handshake to release with the exact bounded body', async () => {
@@ -37,8 +39,8 @@ test('a request goes from handshake to release with the exact bounded body', asy
   ]);
   assert.deepEqual(s.sent[4]!.body, { content: 'fixture probe', add_special: false, parse_special: false });
   assert.deepEqual(s.sent[9]!.body, {
-    model: 'fixture-echo', messages: [{ role: 'user', content: 'one two' }], stream: false, n: 1, max_tokens: 9, seed: 42, temperature: 0, stop: [],
-    cache_prompt: false, reasoning_format: 'none', prompt_hints: false,
+    model: 'fixture-echo', messages: [{ role: 'user', content: 'one two' }], stream: true, stream_options: { include_usage: true }, n: 1, max_tokens: 9, seed: 42, temperature: 0, stop: [],
+    cache_prompt: false, reasoning_format: 'none',
     response_format: { type: 'json_schema', json_schema: { name: 'output', strict: true, schema: (JSON_OUT as { schema: unknown }).schema } },
   });
 });
@@ -93,24 +95,32 @@ test('unusable answers are refused, and only an honest server stays in use', asy
   const cases: [string, string, OutputSpec, FakeHandler][] = [
     ['MALFORMED_JSON', 'ready', JSON_OUT, says('{"a":')],
     ['OUTPUT_SCHEMA', 'ready', JSON_OUT, says('{"a":1,"b":2}')],
-    ['OUTPUT_TRUNCATED', 'ready', JSON_OUT, says('{"a":1}', { finish_reason: 'length' })],
+    ['OUTPUT_TRUNCATED', 'ready', JSON_OUT, says('{"a":1}', { finish: 'length' })],
     ['UNKNOWN_TOOL', 'ready', TOOL, says('{"tool":"rm","arguments":{}}')],
     ['INVALID_TOOL_ARGUMENTS', 'ready', TOOL, says('{"tool":"move","arguments":{"x":"1"}}')],
-    ['PROTOCOL_ERROR', 'closed', TOOL, says('', { finish_reason: 'tool_calls', message: { role: 'assistant', content: '', tool_calls: [{ function: { name: 'move', arguments: '{"x":1}' } }] } })],
-    ['PROTOCOL_ERROR', 'closed', TEXT, says('x', { message: { role: 'assistant', content: 'x', tool_calls: [{}] } })],
-    ['PROTOCOL_ERROR', 'closed', TEXT, says('x', { message: { role: 'assistant', content: 'x', reasoning_content: 'hidden' } })],
-    ['PROTOCOL_ERROR', 'closed', TEXT, says('x', { message: { role: 'assistant', content: null } })],
-    ['PROTOCOL_ERROR', 'closed', TEXT, says('x', {}, { choices: [] })],
-    ['PROTOCOL_ERROR', 'closed', TEXT, says('x', {}, { choices: [0, 1].map((index) => ({ index, finish_reason: 'stop', message: { role: 'assistant', content: 'x' } })) })],
-    ['PROTOCOL_ERROR', 'closed', TEXT, says('x', { message: { role: 'user', content: 'x' } })],
-    ['PROTOCOL_ERROR', 'closed', TEXT, says('x', { finish_reason: 'content_filter' })],
-    ['PROTOCOL_ERROR', 'closed', TEXT, says('x', {}, { usage: undefined })],
-    ['PROTOCOL_ERROR', 'closed', TEXT, says('x', {}, { usage: { prompt_tokens: 2, completion_tokens: 1 } })],
+    ['PROTOCOL_ERROR', 'closed', TOOL, says('x', { finish: 'tool_calls', delta: { tool_calls: [{ index: 0, function: { name: 'move', arguments: '{"x":1}' } }] } })],
+    ['PROTOCOL_ERROR', 'closed', TEXT, says('x', { delta: { tool_calls: [{}] } })],
+    ['PROTOCOL_ERROR', 'closed', TEXT, says('x', { delta: { reasoning_content: 'hidden' } })],
+    ['PROTOCOL_ERROR', 'closed', TEXT, says('x', { delta: { content: 1 } })],
+    ['PROTOCOL_ERROR', 'closed', TEXT, says('x', { delta: { role: 'user' } })],
+    ['PROTOCOL_ERROR', 'closed', TEXT, says('x', { choice: { index: 1 } })],
+    ['PROTOCOL_ERROR', 'closed', TEXT, says('x', { finish: 'content_filter' })],
+    ['PROTOCOL_ERROR', 'closed', TEXT, says('x', { finish: null })],
+    ['PROTOCOL_ERROR', 'closed', TEXT, says('x', { usage: null })],
+    ['PROTOCOL_ERROR', 'closed', TEXT, says('x', { usage: { prompt_tokens: 2 } })],
+    ['PROTOCOL_ERROR', 'closed', TEXT, says('x', { usage: { prompt_tokens_details: { cached_tokens: 1 } } })],
+    ['PROTOCOL_ERROR', 'closed', TEXT, edited((p) => [p[0], { error: { code: 500, message: 'private', type: 'server_error' } }])],
+    ['PROTOCOL_ERROR', 'closed', TEXT, edited((p) => [...p, p[1]])],
+    ['PROTOCOL_ERROR', 'closed', TEXT, edited((p) => [p[0], p[3], p[1], p[4]])],
+    ['PROTOCOL_ERROR', 'closed', TEXT, edited((p) => [p[0], { ...p[1], id: 'chatcmpl-other' }, ...p.slice(2)])],
+    ['PROTOCOL_ERROR', 'closed', TEXT, edited((p) => p, '')],
     ['TOKEN_BUDGET_EXCEEDED', 'closed', TEXT, says('w '.repeat(17))],
-    ['IDENTITY_MISMATCH', 'closed', TEXT, says('x', {}, { model: 'unknown' })],
-    ['PROTOCOL_ERROR', 'closed', TEXT, () => ({ status: 200, headers: { 'content-type': 'application/json' }, body: ['{"choices":'] })],
+    ['IDENTITY_MISMATCH', 'closed', TEXT, says('x', { rest: { model: 'unknown' } })],
+    ['PROTOCOL_ERROR', 'closed', TEXT, () => ({ status: 200, headers: { 'content-type': 'text/event-stream' }, body: ['data: {"choices":\n\n'] })],
+    ['PROTOCOL_ERROR', 'closed', TEXT, () => jsonResponse({ choices: [] })],
     ['REDIRECT_REFUSED', 'closed', TEXT, () => ({ status: 302, headers: { location: 'http://192.0.2.1/' }, body: [] })],
     ['PROTOCOL_ERROR', 'closed', TEXT, () => jsonResponse({ error: { code: 500, message: 'out of memory at /srv/private', type: 'server_error' } }, 500)],
+    ['PROTOCOL_ERROR', 'closed', TEXT, () => jsonResponse({ error: { code: 400, message: 'private', type: 'exceed_context_size_error', n_ctx: 256 } }, 400)],
   ];
   for (const [i, [code, state, output, handler]] of cases.entries()) {
     const s = llamaGateway({ routes: chat(handler) });
@@ -120,6 +130,15 @@ test('unusable answers are refused, and only an honest server stays in use', asy
     assert.deepEqual([r.code, s.gateway.state], [code, state], `case ${i}`);
     assert.ok(!JSON.stringify(r).includes('private'));
   }
+});
+
+test('text arrives part by part, with the times of the server', async () => {
+  const times: unknown[] = [], { backend } = llamaGateway({ onTiming: (t) => times.push(t) }), { signal } = new AbortController(), seen: unknown[] = [];
+  await backend.load(profile, signal);
+  await backend.countTokens('p', signal);
+  for await (const e of backend.generate({ prompt: 'p', maxOutputTokens: 4, seed: 1, temperature: 0, stop: [], outputSchema: null }, signal)) seen.push(e);
+  assert.deepEqual(seen, [{ type: 'text', text: 'fixture' }, { type: 'text', text: ' answer' }, { type: 'end', stopReason: 'stop', usage: { inputTokens: 1, outputTokens: 2 } }]);
+  assert.deepEqual(times, [{ promptTokens: 1, promptMs: 2, outputTokens: 2, outputMs: 4 }]);
 });
 
 test('request and response sizes are bounded', async () => {
