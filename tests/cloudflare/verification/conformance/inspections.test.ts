@@ -2,20 +2,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { type Ask, checkInspections, direct, INSPECT_CHECKS, VIEWS } from './inspections.ts';
 
-/**
- * Open at ff63b10, for the owner of #75. The guide says that a grant counts as
- * verified only when the credential in its slot is active. The code lists it
- * also when that credential was never checked, or long ago, while the same
- * answer calls the slot unknown or stale. A lease still refuses it. Whoever
- * mends this deletes the entries: the test fails until they do.
- */
-const OPEN = ['identity.inspect/permissions success', 'identity.inspect/permissions the check is too old', 'identity.inspect/permissions the credential was revoked'];
-
 test('identity.inspect answers what was worked out by hand, and only to those who may ask', async () => {
   const rows = await checkInspections();
   const wrong = rows.filter((r) => r.problems.length);
-  assert.deepEqual(wrong.map((r) => `${r.operation} ${r.check}`).sort(), OPEN, JSON.stringify(wrong));
-  assert.ok(!wrong.some((r) => r.problems.some((p) => p.startsWith('the check broke'))));
+  assert.deepEqual(wrong, []);
   assert.equal(rows.length, VIEWS.length * INSPECT_CHECKS.length);
 });
 

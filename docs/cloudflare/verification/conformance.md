@@ -166,4 +166,4 @@ Remove the conformance directories and this file.
 
 `tests/cloudflare/verification/conformance/inspections.ts` holds what the three views must answer, worked out by hand for one invented tenant with six grants, of which one may be relied on. Each view goes through 13 checks. `checkInspections(ask)` takes the way to ask, so the broker can go through the same checks once the operation is registered.
 
-36 of 39 pass at `ff63b10`. Three are open for #75: the permissions view lists a grant as verified although its credential was never checked, or too long ago. A lease still refuses such a grant, so this is a wrong report and not a way in.
+All 39 pass since #153. Before, three failed: the permissions view listed a grant as verified although its credential was never checked, or too long ago.
