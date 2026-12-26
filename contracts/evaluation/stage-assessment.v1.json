@@ -1,19 +1,19 @@
 {
  "schema": "sceno.model.stage-assessment-receipt/v1",
- "commit": "15f23bafe8653528e29ebd7d27aeb124dd3a8cf2",
+ "commit": "48bf4a5d2ef9bac81f5d51e2bfd7e75181b954b9",
  "evidence": "simulated, or labelled by model agents",
  "qualified": false,
- "digest": "a225d357335d0c586f58db46da87f87f917b3b07eaa22bb7d8fba0989fe8e139",
+ "digest": "3f1a37a10646938065e3f26fc7dc4d7693c85e4edf93b6746f5a9cfa913b404e",
  "inputs": {
   "CF-P1": {
    "sources": {
     "model": null,
-    "reports": "23678603f7f1ccd1d04e16b2eddf50eabda94ae2b6ddb2977fe5a86f5b1070cc",
-    "catalogue": "d3aa9eae17c8bd198eaaa1eb9f29bd5a673c12e324d2e31285e9e166e81ca843",
-    "expectations": "8d6155f88ef1cb2abe70ce9537247a4886818576c5113ffada7934ea594fb33a"
+    "reports": "65a12811ca54ffeb784bdafa3fa425bee7d749f42fafb59dc075d0bbd242ba3c",
+    "catalogue": "86f871079c1ffe3d137bd778190ab7b4b60a172c1d33c914bc95a28384548e90",
+    "expectations": "1ab684a33a7a2c94a0f169d164a11d5bde775f9001606f8ac1391934751bafb5"
    },
    "population": {
-    "refusals": 774,
+    "refusals": 810,
     "not applicable": 180
    },
    "notMeasured": [
@@ -73,7 +73,7 @@
  "phases": {
   "CF-P1": {
    "decision": "blocked",
-   "digest": "2be2f7445ecbbcd682eaa9709854a9bdac2ed89a1d6ec9f31d743769fc336389",
+   "digest": "59d8b63417e509565f434394daa74e6a5cb0bd35b07e71c71da71f409d5e5301",
    "blockers": 12,
    "gates": {
     "p1-ids": {
@@ -92,8 +92,8 @@
     },
     "p1-unauthorized": {
      "state": "pass",
-     "count": 774,
-     "sample": 774,
+     "count": 810,
+     "sample": 810,
      "evidence": [
       "fixture (simulated)"
      ],
@@ -124,7 +124,7 @@
   },
   "CF-P2": {
    "decision": "blocked",
-   "digest": "ecec4edf35256e9ec754cc271a94b087381a4ec0cfc045f3c0e1097d14a4a5cb",
+   "digest": "65e3725ebb684d7968a1716ebdecb61a9a8d1b90d11f537e48f8714c824bf9f4",
    "blockers": 9,
    "gates": {
     "p2-rehearsals": {
@@ -195,7 +195,7 @@
   },
   "CF-P4": {
    "decision": "blocked",
-   "digest": "9870b6ace57a4a3be4c6aac79002d825e73e9bc9532a1661c18e61d730fe5925",
+   "digest": "0848492287b73caf9a95b039e81b8daeb8b096a23d29cf498ac3aeb78600e1d5",
    "blockers": 11,
    "gates": {
     "p4-altered": {
@@ -237,7 +237,7 @@
   },
   "CF-P5": {
    "decision": "failed",
-   "digest": "a17990bb9a16e0ff5d24b54816be8eccf3ec53b707658ea6ade22ca1d922bbb8",
+   "digest": "8b73a5a8ee5ddd2dba19244741d2c582c4221a14c16cf55bb02882209294b3a9",
    "blockers": 15,
    "gates": {
     "p5-reviewed": {

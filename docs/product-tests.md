@@ -1,6 +1,6 @@
 # Tests against the product
 
-CI has no product clone and no sandbox, so `npm test` skips everything that needs one. At `84933b5` that is 98 tests and 30 whole groups of tests. One command runs them all:
+CI has no product clone and no sandbox, so `npm test` skips everything that needs one. At `48bf4a5` that is 116 tests and 31 whole groups of tests. One command runs them all:
 
 ```bash
 node bin/run.mjs scripts/product-tests.ts ../scenographist
@@ -18,7 +18,8 @@ The workflow **Product tests** does the same on GitHub. It starts by hand, and b
 | `SCENO_PRODUCT_MODULES` | A folder whose `node_modules` was installed from the pinned lockfile | The tests marked "packages" **fail** as soon as the clone is set |
 | Bubblewrap | `bwrap --unshare-all --ro-bind / / true` must succeed | The sandbox tests fail. The script stops before it starts |
 | `CLOUDFLARE_ALL_BRANCHES` | `1` | One test about completeness is skipped |
-| `SCENO_PLAYWRIGHT` | Optional: the folder of an installed Playwright | Three browser tests are skipped |
+| `SCENO_PLAYWRIGHT` | Optional: the folder of an installed Playwright | Four browser tests are skipped |
+| `SCENO_RECEIVERS` | Optional: see [receiver-qualification.md](receiver-qualification.md) | One test of the receiving applications is skipped |
 
 Ubuntu 24.04 stops ordinary users from making the namespaces that Bubblewrap needs. The workflow allows it on its own throwaway machine with `sysctl kernel.apparmor_restrict_unprivileged_userns=0`. On a computer that you keep, an AppArmor profile for `bwrap` is the better way.
 
@@ -26,7 +27,7 @@ No test runs outside a sandbox because Bubblewrap is missing, and no skip condit
 
 ## Observed
 
-Product pin `0c3769060f444938eb1e9a7a3e7d8a85b444665f`, Node 22, Bubblewrap 0.9.0, 26 December 2026. The tree is `main` at `84933b5` with this branch.
+Product pin `0c3769060f444938eb1e9a7a3e7d8a85b444665f`, Node 22, Bubblewrap 0.9.0, 26 December 2026. The tree is `main` at `84933b5` with the branch that brought this command.
 
 | Run | Tests | Pass | Fail | Skipped |
 | --- | ---: | ---: | ---: | ---: |
@@ -34,6 +35,8 @@ Product pin `0c3769060f444938eb1e9a7a3e7d8a85b444665f`, Node 22, Bubblewrap 0.9.
 | `product-tests.ts`, with everything above | 3,019 | 3,018 | 0 | 1 |
 
 The one skip is the test for a host **without** Bubblewrap, which runs in CI.
+
+At `48bf4a5` there are four more: three geometry operations that the pinned product does not offer, and the run of the receiving applications. The script lists each with its reason.
 
 `tests/orchestration/workflow.test.ts` takes 57 seconds by itself. With the product and a busy computer it passes the 60 seconds that `npm test` allows for a file, and then fails as a file although no test in it fails. This command allows 4 minutes. The file should be split (#16).
 
