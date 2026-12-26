@@ -1,0 +1,111 @@
+// From single timings to a table. Everything is computed again from the samples
+// each time it is read. What was not measured stays blocked, and is never zero.
+import { digestJson } from '../../core/digest.ts';
+import { available, map, type Observed, unavailable } from '../hardware/observation.ts';
+import { type Summary, summarize } from '../hardware/receipt.ts';
+import type { HostRecord } from '../hardware/host.ts';
+import { checkManifest, type Need, type WorkClass, type Workload } from './manifest.ts';
+
+export const RECEIPT_SCHEMA = 'scenographist-model.native-benchmark-receipt/v1';
+export const FAILURES = ['wrong-answer', 'timeout', 'out-of-memory', 'crash', 'refused'] as const;
+export type Failure = (typeof FAILURES)[number];
+export interface Run { readonly ms: number | null; readonly failure: Failure | null }
+export interface Measured {
+  readonly workload: string;
+  readonly status: 'ran';
+  /** What answered: a fixture, a calculation or a model. A fixture shows that the harness works, and qualifies nothing. */
+  readonly evidence: 'fixture' | 'computed' | 'model';
+  readonly program: { readonly name: string; readonly sha256: string; readonly version: string };
+  readonly device: { readonly kind: 'cpu' | 'software-gpu' | 'gpu'; readonly name: string };
+  readonly inputSha256: string;
+  readonly expectedSha256: string;
+  /** Each attempt after the warm-up, in order, also the ones that failed. */
+  readonly runs: readonly Run[];
+  readonly baseline: readonly Run[] | null;
+  readonly peakBytes: number | null;
+  /** Time inside the process, as it says itself. The rest of a run is packing, copying and checking. */
+  readonly insideMs: readonly number[] | null;
+}
+export interface Blocked { readonly workload: string; readonly status: 'blocked'; readonly missing: readonly string[] }
+export interface Receipt {
+  readonly schema: typeof RECEIPT_SCHEMA;
+  readonly manifestSha256: string;
+  readonly commit: string;
+  /** False when files differed from the commit. Then nobody can repeat it. */
+  readonly clean: boolean;
+  readonly at: string;
+  readonly host: HostRecord;
+  readonly toolchain: Readonly<Record<string, string>>;
+  readonly results: readonly (Measured | Blocked)[];
+}
+export interface Row {
+  readonly workload: string; readonly class: WorkClass; readonly verdict: 'met' | 'not met' | 'fixture only' | 'blocked' | 'invalid'; readonly reasons: readonly string[];
+  readonly attempts: number; readonly failures: number; readonly time: Summary; readonly baseline: Summary; readonly speedup: Observed; readonly perSecond: Observed; readonly outsideMs: Observed; readonly peakBytes: Observed;
+}
+export const expectedDigest = (w: Workload): string => digestJson(w.expected);
+
+const none = unavailable('not measured'), nothing = summarize([]);
+const times = (runs: readonly Run[]): Summary => summarize(runs.filter((r) => r.failure === null).map((r) => (r.ms === null ? unavailable('no time') : available(r.ms))));
+const median = (xs: readonly number[]): Observed => summarize(xs.map(available)).p50;
+
+function row(w: Workload, r: Measured | Blocked | undefined, wrong: readonly string[]): Row {
+  const base = { workload: w.id, class: w.class, attempts: 0, failures: 0, time: nothing, baseline: nothing, speedup: none, perSecond: none, outsideMs: none, peakBytes: none };
+  if (wrong.length) return { ...base, verdict: 'invalid', reasons: wrong };
+  if (!r) return { ...base, verdict: 'blocked', reasons: ['the receipt does not mention it'] };
+  if (r.status === 'blocked') return { ...base, verdict: 'blocked', reasons: r.missing.length ? r.missing : ['no reason was given'] };
+  const invalid: string[] = [];
+  if (r.inputSha256 !== w.input?.sha256) invalid.push('another input than the frozen one');
+  if (r.expectedSha256 !== expectedDigest(w)) invalid.push('another expected answer than the frozen one');
+  if (r.runs.length !== w.samples) invalid.push(`${r.runs.length} attempts, not ${w.samples}`);
+  if (r.runs.concat(r.baseline ?? []).some((x) => (x.failure === null) !== (typeof x.ms === 'number' && Number.isFinite(x.ms) && x.ms >= 0))) invalid.push('an attempt has neither a time nor a failure, or both');
+  if ((r.baseline === null) !== (w.baseline === null)) invalid.push('the baseline is missing, or nobody asked for one');
+  if (r.baseline && r.baseline.length !== w.samples) invalid.push(`${r.baseline.length} attempts of the baseline, not ${w.samples}`);
+  if (r.baseline?.some((x) => x.failure !== null)) invalid.push('the baseline failed, so there is nothing to compare with');
+  if (w.class === 'gpu' && r.device.kind !== 'gpu') invalid.push(`${r.device.kind} is not a GPU`);
+  if (invalid.length) return { ...base, verdict: 'invalid', reasons: invalid };
+
+  const time = times(r.runs), baseline = r.baseline ? times(r.baseline) : nothing, failed = r.runs.filter((x) => x.failure !== null), reasons: string[] = [];
+  const speedup = map(baseline.p50, (b) => map(time.p50, (t) => (t > 0 ? available(b / t) : unavailable('too fast to compare'))));
+  const peakBytes = r.peakBytes === null ? unavailable('the process did not say') : available(r.peakBytes);
+  if (failed.length) reasons.push(`${failed.length} of ${r.runs.length} attempts failed: ${[...new Set(failed.map((x) => x.failure))].join(', ')}`);
+  let unknown = false;
+  const compare = (what: string, seen: Observed, limit: number | undefined, most: boolean): void => {
+    if (limit === undefined) return;
+    if (seen.state === 'unavailable') { unknown = true; reasons.push(`${what}: ${seen.reason}`); } else if (most ? seen.value > limit : seen.value < limit) reasons.push(`${what}: ${Number(seen.value.toPrecision(3))}, the limit is ${limit}`);
+  };
+  compare('95th percentile in ms', failed.length ? unavailable('not every attempt worked') : time.p95, w.limits.p95Ms?.value, true);
+  compare('times faster', speedup, w.limits.speedup?.value, false);
+  compare('peak memory in bytes', peakBytes, w.limits.peakBytes?.value, true);
+  const inside = r.insideMs && r.insideMs.length === r.runs.length ? median(r.insideMs) : unavailable('the process did not say');
+  return {
+    ...base, attempts: r.runs.length, failures: failed.length, time, baseline, speedup, peakBytes,
+    perSecond: map(time.p50, (t) => (t > 0 ? available((1000 * w.concurrency) / t) : unavailable('nothing was timed'))),
+    outsideMs: map(time.p50, (t) => map(inside, (i) => available(Math.max(0, t - i)))),
+    verdict: failed.length || (reasons.length && !unknown) ? 'not met' : unknown ? 'blocked' : r.evidence === 'fixture' && w.class !== 'channel' ? 'fixture only' : 'met', reasons,
+  };
+}
+
+/** One row for each workload of the manifest. There is no total: classes are never put together. */
+export function readReceipt(manifestValue: unknown, receipt: Receipt): Row[] {
+  const { manifest, digest } = checkManifest(manifestValue), wrong: string[] = [];
+  if (receipt.schema !== RECEIPT_SCHEMA) wrong.push('another schema');
+  if (receipt.manifestSha256 !== digest) wrong.push('made for another version of the manifest');
+  if (!receipt.clean) wrong.push('the files differed from the commit');
+  if (!/^[0-9a-f]{40}$/.test(receipt.commit)) wrong.push('no commit');
+  const known = new Set(manifest.workloads.map((w) => w.id));
+  for (const r of receipt.results) if (!known.has(r.workload)) wrong.push(`${r.workload} is not in the manifest`);
+  if (new Set(receipt.results.map((r) => r.workload)).size !== receipt.results.length) wrong.push('a workload is there twice');
+  return manifest.workloads.map((w) => row(w, receipt.results.find((r) => r.workload === w.id), wrong));
+}
+
+const MISSING: Readonly<Record<Need, string>> = {
+  cpu: 'a CPU', torch: 'the locked Python environment with PyTorch', 'nvidia-gpu': 'an NVIDIA GPU', 'apple-gpu': 'an Apple GPU',
+  'approved-weights': 'weights that the owner approved', 'sealed-holdout': 'tasks that a person outside this team keeps sealed',
+};
+export const missing = (w: Workload, there: ReadonlySet<Need>): string[] => w.needs.filter((n) => !there.has(n)).map((n) => `needs ${MISSING[n]}`);
+
+const show = (o: Observed, unit = ''): string => (o.state === 'available' ? `${Number(o.value.toPrecision(3))}${unit}` : '–');
+export function table(rows: readonly Row[]): string {
+  const line = (r: Row): string => `| ${r.workload} | ${r.verdict} | ${r.attempts ? `${r.attempts - r.failures} of ${r.attempts}` : '–'} | ${show(r.time.p50)} | ${show(r.time.p95)} | ${show(r.outsideMs)} | ${show(r.baseline.p50)} | ${show(r.speedup, '×')} | ${show(map(r.peakBytes, (b) => available(b / 2 ** 20)))} | ${r.reasons.join('; ') || '–'} |`;
+  return [...new Set(rows.map((r) => r.class))].map((c) => [`**${c}**`, '', '| Workload | Verdict | Worked | p50 ms | p95 ms | Outside the kernel, ms | Baseline p50 ms | Faster by | Peak MB | Why |', '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |', ...rows.filter((r) => r.class === c).map(line)].join('\n')).join('\n\n');
+}
