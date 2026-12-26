@@ -144,7 +144,7 @@ that a code review had asked for came between the freeze and the run. They came 
 | All 130. No case was refused | 99.1% (108 of 109) | 100% (108 of 108) | 35 of 35 | 1 of 50 |
 
 With so few cases, 95% intervals (Wilson) reach down to 96.6% for the recall and 90.1% for the critical ones, and up to 10.5% for the
-clean cases. **The gate of CF-P3 stays open**, since it needs people as judges.
+clean cases. **The gate of CF-P3 stays open**, since it needs people as judges. [What people have to do](human-evaluation.md).
 
 | Also measured | Result |
 |---|---|
