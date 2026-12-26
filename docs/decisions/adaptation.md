@@ -57,6 +57,9 @@ Its result type has no other value. If the product ever allows training, that ne
 | Terms of the model and its runtime, read by a second person, that allow training | `license-not-reviewed` |
 | A search for evaluation cases in the training material, not by its author | `leakage-not-audited` |
 | A cost within the owner's limit | `compute-over-limit` |
+| Residual cases that the baseline really fails | `residual-already-solved` |
+
+Evidence with a blank, an unknown cause, another type or a date after the decision is refused as a whole (`adaptation-input-malformed`). An evaluation family that any attempt used counts as leaked.
 
 None of these exists today.
 

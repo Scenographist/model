@@ -62,3 +62,47 @@ test('a finding is told once, and an issue number can leak too', () => {
   assert.deepEqual(sortFindings([finding(1, { kind: 'missing-tool' }), finding(1, { kind: 'missing-tool' })], rules), { signals: [], engineering: [{ issue: 10, kind: 'missing-tool', mechanism: 'unit-loss', receipt: hex('receipt 1') }], unclear: [], superseded: [], excluded: { duplicate: 1 } });
   assert.deepEqual(sortFindings([finding(1, { issue: 3048 })], { ...rules, sealed: seal([], ['3048']) }).excluded, { 'leaked-answer': 1 });
 });
+
+test('a finding that may not be told, or that says less, never hides the one that counts', () => {
+  const wrong = [{ productSha: 'f'.repeat(40) }, { verifiedBy: 'runner' }, { kind: 'retrieval-miss', answerWasThere: null }] as const, right = { kind: 'retrieval-miss', answerWasThere: false } as const;
+  for (const over of wrong) for (const list of [[finding(1, { ...right, ...over }), finding(1, right)], [finding(1, right), finding(1, { ...right, ...over })]]) assert.equal(sortFindings(list, rules).signals.length, 1, JSON.stringify(over));
+  const named = finding(1, { kind: 'superseded-knowledge', replacedBy: hex('newer') });
+  assert.equal(sortFindings([finding(1, { kind: 'superseded-knowledge' }), named], rules).superseded.length, 1);
+});
+
+test('one failure that holds up two issues names both and counts once', () => {
+  const list = [finding(1, { issue: 8 }), finding(1, { issue: 34 }), finding(2, { issue: 34 })];
+  for (const order of [list, [...list].reverse()]) assert.deepEqual(queue(order).drafts.map((d) => [d.issues, d.occurrences]), [[[8, 34], 2]]);
+});
+
+test('a failure dated in the future asks for nothing', () => {
+  assert.deepEqual(queue([finding(1, { severity: 'critical', observedAt: input([]).now + 1 })]).excluded, { malformed: 1 });
+});
+
+test('a correction or an answer that leads nowhere closes nothing', () => {
+  const list = [finding(1), finding(2)], { mechanism, domain, deficit } = queue(list).drafts[0]!, gap = { mechanism, domain, deficit };
+  assert.equal(queue(list, { corrections: [{ ...gap, receipt: '', productSha: rules.productSha, at: 1_000 }] }).drafts.length, 1);
+  assert.equal(queue(list, { verified: [{ ...gap, id: ' ', usable: true, at: 1_000 }] }).drafts.length, 1);
+});
+
+test('one receipt can show two gaps', () => {
+  const both = queue([finding(1, { severity: 'critical' }), finding(1, { severity: 'critical', kind: 'unresolved-decision' })]);
+  assert.deepEqual([both.drafts.map((d) => d.deficit).sort(), both.excluded], [['decision-open', 'no-primary-source'], {}]);
+});
+
+test('the finished request is checked for sealed answers, whoever or whatever spells them', () => {
+  assert.deepEqual(queue([finding(1, { severity: 'critical', producer: '42.7-kn' })]).excluded, { 'leaked-answer': 1 });
+  const said = (n: number, edition: string) => finding(n, { kind: 'conflicting-evidence' as never, standard: { name: '42.7', edition } });
+  const q = buildQueue(input([1, 2].map((n) => ({ ...signal(n), standard: said(n, n === 1 ? 'kn' : 'lbf').standard }))));
+  assert.deepEqual([q.drafts, q.excluded], [[], { 'leaked-answer': 2 }]);
+});
+
+test('a request that no issue waits for is not made, and a broken item stops no other', () => {
+  const { issue: _, ...alone } = signal(1, { severity: 'critical' });
+  assert.deepEqual(buildQueue(input([alone])).excluded, { 'no-issue': 1 });
+  const broken = [null, { ...signal(3), rights: null }, { ...signal(4), observedAt: NaN }, { ...signal(5), issue: undefined }] as never[];
+  const q = buildQueue(input([...broken, signal(1), signal(2)]));
+  assert.deepEqual([q.drafts.length, q.excluded], [1, { malformed: 4 }]);
+  assert.deepEqual(sortFindings([null, { ...finding(1), rights: null }] as never[], rules).excluded, { malformed: 2 });
+  assert.throws(() => buildQueue(input([signal(1)], { mechanisms: [{ ...input([]).mechanisms[0]!, expertise: ' ' }] })), { code: 'mechanism-incomplete' });
+});

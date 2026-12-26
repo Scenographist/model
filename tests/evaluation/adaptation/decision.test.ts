@@ -18,7 +18,7 @@ const study: Study = { sources: [{ digest: hex('source'), training: 'granted', w
   compute: { hours: 4, cost: 0 }, rollback: hex('before') };
 const owner = (s: Study | null = study): Input['owner'] => ({ approval: s && { by: 'owner', receipt: hex('approval'), study: studyDigest(s) }, thresholds: { minTasks: 5, minGain: 0.2, maxRegressions: 0, maxCost: 10, declaredAt: 10 } });
 /** Everything in place, and no cheaper option helped. The strongest possible case. */
-const input = (over: Partial<Input> = {}): Input => ({ baseline: hex('baseline'), baselineUses: ['retrieval', 'deterministic-tools'], seenFamilies: ['old'], residuals: TASKS.map((task) => ({ task, cause: 'reasoning', evidence: evidence(task) })), attempts: CHEAPER.reasoning.map((i) => attempt(i)), study, owner: owner(), ...over });
+const input = (over: Partial<Input> = {}): Input => ({ now: 30, baseline: hex('baseline'), baselineUses: ['retrieval', 'deterministic-tools'], seenFamilies: ['old'], residuals: TASKS.map((task) => ({ task, cause: 'reasoning', evidence: evidence(task) })), attempts: CHEAPER.reasoning.map((i) => attempt(i)), study, owner: owner(), ...over });
 const extra = (over: Partial<Input>): Blocker[] => { const d = decide(input(over)); assert.equal(d.decision, 'no-go'); assert.ok(d.blockers.includes(ALWAYS)); return d.blockers.filter((b) => b !== ALWAYS); };
 
 test('the strongest case is still no-go while the product denies training', () => {
@@ -117,4 +117,22 @@ test('the pinned product still denies training as a constant', (t) => {
   requireCommit(repo, PRODUCT_SHA);
   const schema = JSON.parse(git(repo, ['show', `${PRODUCT_SHA}:schemas/intelligence/admission.v1.schema.json`]).stdout.toString());
   assert.match(JSON.stringify(schema), /"training":\{"const":"denied"\}/);
+});
+
+test('evidence of the wrong shape is refused, never read as nothing wrong', () => {
+  const refused = (over: unknown): void => assert.throws(() => decide(over as Input), { code: 'adaptation-input-malformed' }, JSON.stringify(over)?.slice(0, 80));
+  const t = owner().thresholds!, withStudy = (over: object): object => { const s = { ...study, ...over } as Study; return { study: s, owner: owner(s) }; };
+  for (const over of [
+    { residuals: [{ task: 't1', cause: 'other', evidence: evidence('t1') }], attempts: [] }, { residuals: null }, { residuals: [{ task: 't1', cause: 'reasoning', evidence: null }] }, { baselineUses: 'no retrieval, no deterministic-tools' }, { baseline: '' },
+    ...[null, false, [], '5', -1].map((declaredAt) => ({ owner: { ...owner(), thresholds: { ...t, declaredAt } } })), { owner: { ...owner(), thresholds: { ...t, maxCost: null } } }, { owner: { ...owner(), approval: { ...owner().approval!, by: '' } } },
+    { attempts: [attempt('deterministic-tool', { measuredAt: 9e15 })] }, { now: 9 },
+    withStudy({ compute: { hours: true, cost: null } }), withStudy({ evaluationFamilies: [''] }), withStudy({ evaluationFamilies: ['Train-A '] }), withStudy({ leakageAudit: { author: '', by: 'x', receipt: hex('audit') } }), withStudy({ leakageAudit: { by: 'x', receipt: hex('audit') } }),
+    withStudy({ sources: null }), withStudy({ licenses: null }), withStudy({ licenses: { ...study.licenses, model: { ...study.licenses.model, reviewedBy: true } } }),
+  ]) refused({ ...input(), ...over });
+  refused(null); refused({});
+});
+
+test('a gap that the baseline already closes is none, and a family that was looked at is not unseen', () => {
+  assert.deepEqual(extra({ attempts: CHEAPER.reasoning.map((i) => attempt(i, { results: results(() => true).map((r) => ({ ...r, baseline: true })) })) }), ['residual-already-solved']);
+  for (const over of [{ evaluationFamilies: ['fresh'] }, { trainingFamilies: [] }]) { const s = { ...study, ...over } as Study; assert.deepEqual(extra({ study: s, owner: owner(s) }), ['evaluation-family-leaked']); }
 });

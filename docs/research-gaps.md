@@ -12,7 +12,11 @@ Failures are grouped by mechanism, domain and missing evidence, for the current 
 | Another project's context, or missing rights | It may not be described or used |
 | Not confirmed by a second party | It isn't a verified failure |
 | Outdated pull request head or another product commit | It may already be different |
+| No issue waits for it (`no-issue`) | Nobody would use the answer |
+| Broken, or dated in the future | It can't be placed. The others go on |
 | Duplicate, already assigned or already settled | It has been asked |
+
+One receipt counts once for each gap, and names every issue that reported it. A finding that is left out never hides a valid copy of it. The finished request is checked for sealed answers once more.
 
 Only counts of these appear in the output. A failure seen again after it was settled is asked again, and ranks first within its severity.
 
