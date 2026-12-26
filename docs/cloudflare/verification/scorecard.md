@@ -132,6 +132,39 @@ are the same inside the set. The agents had not seen those cases. The last row l
   for these cases only. Version 2 repairs it. It gives the same answers on all 160 cases, which is a check and not a new score.
 - The set is spent. `evaluation.test.ts` runs it again and compares every rule that still has the evaluated version.
 
+### `posture-findings-5`: the 11 rules of #95 at 2e1c9f3
+
+**A regression set that model agents wrote, not independent holdout evidence.** It was made after the repair of the exceptions, in the same
+way as the fourth: two agents wrote 70 cases each, and two others labelled them without the first labels. Ten cases that repeat an earlier
+one were left out by a script. The other 130 were committed and **pushed at 7cba930 before the first run**, so GitHub has the order. Repairs
+that a code review had asked for came between the freeze and the run. They came from that review and not from these cases. The set ran once.
+
+| Counted | Precision | Recall | Critical found | Clean cases flagged |
+|---|---|---|---|---|
+| All 130. No case was refused | 99.1% (108 of 109) | 100% (108 of 108) | 35 of 35 | 1 of 50 |
+
+With so few cases, 95% intervals (Wilson) reach down to 96.6% for the recall and 90.1% for the critical ones, and up to 10.5% for the
+clean cases. **The gate of CF-P3 stays open**, since it needs people as judges.
+
+| Also measured | Result |
+|---|---|
+| Cases with an exception, valid or not | 33. None was refused, and no invalid one hid a deviation |
+| Missing evidence expected in 41 places | Said in all 41. A rule never passed or stayed silent instead |
+| Missing evidence that the labels do not have | 7 places in 5 cases |
+| Evidence: without the reading that a deviation names as its source, that deviation has to go and all others have to stay | 109 of 109 |
+| Names or identities of somebody else in an answer | 0 |
+| Severity differs from the label | 1 |
+
+- **`set5b-020` is the wrong finding.** The reading says that there are zero undeclared secrets, and the rule reports the type. The reader of #86
+  gives no type without a secret. The rule is not changed, since the set must not tune it.
+- **`set5b-031` has another severity.** Nobody approved the record `old`, and the case also changes its type. The labels say low, and the tool medium.
+- The 7 extra unknowns are caution: the lowest TLS version while TLS is off (055, 057), an override that names no rule (011), two
+  rulesets in one phase (`set5a-057`) and an operation that nobody approved in a list that was not read (066).
+- The second judges disagree on that last case only. They are the same kind of model and may make the same mistakes.
+- **The set cannot show everything.** The review that ran at the same time found that a bucket domain passed in a zone that had left the
+  account. A case cannot say that a zone moves, so no score would have shown it. It has a test of its own.
+- One author reports that the brief of the session also reached it. It names earlier weak spots, without code or cases. See `manifest.json`.
+
 ## Where #62 leaves room
 
 | Question | Choice |

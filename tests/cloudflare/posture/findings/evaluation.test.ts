@@ -1,4 +1,4 @@
-// The fourth evaluation on record: frozen before its first run, and run again here.
+// The fourth and fifth evaluation on record: frozen before their first run, and run again here.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { sha256 } from '../../../../src/core/digest.ts';
@@ -42,6 +42,21 @@ test('every rule of an evaluated version gives the recorded answers again', asyn
   assert.deepEqual([refused, refused.map((id) => deviations(lines(id)))], [['set4a-012', 'set4a-015', 'set4b-048', 'set4b-049'], refused.map((id) => deviations(labels[id]!.map((l) => l.join('|'))))]);
   // The cases are no longer unseen, so what a newer version gives here is a check and no score.
   assert.ok(CHANGED.length < RULES.length, 'no rule has the evaluated version any more: this record needs a successor');
+});
+
+test('the fifth set is new, unchanged and not called independent, and gives the recorded answers again', async () => {
+  const of = fileOf(5), cases = casesOf(5), frozen = JSON.parse(of('manifest.json')) as Manifest, kept = JSON.parse(of('record.json')) as { manifest: string; measured: object };
+  assert.equal(sha256(of('manifest.json')), kept.manifest);
+  for (const [name, digest] of Object.entries(frozen.digests)) assert.equal(sha256(of(name === 'instructions' ? 'instructions.md' : `${name}.json`)), digest, name);
+  assert.deepEqual([frozen.people, frozen.independentReviewer], [0, null]);
+  assert.match(frozen.what, /not independent holdout evidence/);
+  const earlier = new Set([...CASES, ...casesOf(2), ...casesOf(3), ...casesOf(4)].map(sameAs));
+  assert.deepEqual([cases.length, new Set(cases.map(sameAs)).size, cases.filter((c) => earlier.has(sameAs(c))).length], [130, 130, 0]);
+  const changed = RULES.filter((r) => !frozen.rules.includes(`${r.id}@${r.version}`)).map((r) => r.id as string), same = (lines: readonly string[]): string[] => lines.filter((l) => !changed.includes(l.split('|')[2]!));
+  const now = await outcomes(cases), { asWritten } = JSON.parse(of('found.json')) as { asWritten: Record<string, string[]> };
+  assert.deepEqual(Object.fromEntries(Object.entries(now).map(([id, o]) => [id, 'lines' in o ? same(o.lines) : o])), Object.fromEntries(Object.entries(asWritten).map(([id, l]) => [id, same(l)])));
+  if (!changed.length) assert.deepEqual(JSON.parse(JSON.stringify(measure(now, (JSON.parse(of('labels.json')) as { labels: Record<string, string[][]> }).labels))), kept.measured);
+  assert.ok(changed.length < RULES.length, 'no rule has the evaluated version any more: this record needs a successor');
 });
 
 test('the measures count what they say', () => {

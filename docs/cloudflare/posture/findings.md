@@ -228,9 +228,13 @@ Of the 156 cases with an answer, all 44 critical deviations were found, precisio
 and none of 54 clean cases was flagged. The tool refused 4 cases because of an exception that is not valid. If these count as missed,
 recall is **93.75%** and 44 of 47 critical deviations were found, which is **below the target**. See
 [the record](../verification/scorecard.md#posture-findings-4-the-11-rules-of-95-at-c4d189a). `storage-exposure` has changed since,
-because a review found a false pass that no case covered. Version 2 has no blind score.
+because a review found a false pass that no case covered.
 
-**The numbers of #62 were reached once, in the third set, and the target stays open.** It
+The repair is that an exception that is not valid falls away alone. A fifth set then tested the rules at `2e1c9f3` with 130 new cases, which were pushed
+before their only run. It found 108 of 108 deviations and 35 of 35 critical ones, refused nothing, and flagged 1 of 50 clean cases. See
+[the record](../verification/scorecard.md#posture-findings-5-the-11-rules-of-95-at-2e1c9f3).
+
+**The numbers of #62 were reached in the third and the fifth set, and the target stays open.** It
 needs people as judges. All judges were model agents of one kind, and all evidence is
 synthetic.
 
