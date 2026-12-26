@@ -31,13 +31,15 @@ Missing scale, no witness, contradictory dimensions, a dimension on the wrong ax
 | Check | Refused as |
 | --- | --- |
 | The designer gives ID, outputs, base version and mutation ID | `designer-field-missing` |
-| Nobody sends what the product sets: digest, revision, status, rationale, history, confidence | `server-owned-field` |
+| The designer can't give digest, revision, status, rationale, history or confidence. Confidence is always sent as `unverified` | `server-owned-field` |
 | The brief draft is still at that version | `draft-revision-changed` |
-| Rights still allow reading, unchanged since the drawing was read | `reference-not-authorized` |
-| The same pixels give the same length, scale and witness again | `measurement-not-recoverable` |
+| Rights still allow reading, asked before the file is opened | `reference-not-authorized` |
+| The file, read and measured again, has a scale and a witness | `nothing-to-propose` |
+| It gives exactly the reviewed draft. Marks or numbers from the caller don't count | `measurement-not-recoverable` |
 | Same file, right kind, and the page exists in it | `source-replaced`, `file-kind-mismatch`, `page-not-in-file` |
+| The product's own limits | `outside-product-limits` |
 
-The product stores a length from a PNG, JPEG or WebP as a suggestion, but never lets anyone confirm it. `confirmable` says so before the designer spends time on it. Only a drawing in a PDF can set a length.
+The product stores a length from a PNG, JPEG or WebP as a suggestion, but never lets anyone confirm it. `confirmable` says so before the designer spends time on it. A length read from a PDF page can be confirmed.
 
 ## Reader comparison
 
@@ -56,6 +58,7 @@ One test adds one-pixel noise to 200 synthetic views and compares the stated unc
 
 ## Limits
 
+- The page number comes from the request. The synthetic reader can't tell which page it was given, so a real PDF reader has to check that.
 - Floor measurement covers flat points only. Heights and hidden geometry are never estimated.
 - Lens distortion isn't modeled. If it is strong enough to matter, the held-back points should fail.
 - Two dimensions in one drawing can share one mistake, such as a wrong revision. An independent source is stronger.

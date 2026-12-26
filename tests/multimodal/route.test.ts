@@ -7,7 +7,7 @@ import { pathToFileURL } from 'node:url';
 import test from 'node:test';
 import { propose, SERVER_OWNED, type Current, type Designer } from '../../src/multimodal/decision.ts';
 import { draft, type Draft } from '../../src/multimodal/draft.ts';
-import { measure, type Measured } from '../../src/multimodal/measure.ts';
+import { measure } from '../../src/multimodal/measure.ts';
 import { observe } from '../../src/multimodal/observe.ts';
 import { ocr } from '../../src/multimodal/synthetic.ts';
 import { productModules } from '../../src/product/index.ts';
@@ -15,16 +15,17 @@ import { needsProduct, product } from '../product/support.ts';
 import { Desk, line, PLAN, type Picture } from './helpers.ts';
 
 const refuses = (code: string, run: () => unknown): void => { assert.throws(run, { code }); };
-const { load: _load, reference: _reference, principal, project: _project, use } = new Desk().add('x', { marks: PLAN });
+const RISER = { target: 'riser', axis: 'width' } as const;
 function scene(over: Partial<Picture> = {}) {
   const desk = new Desk(), request = desk.add('drawing', { marks: PLAN, page: 2, ...over }), found = observe(desk.graph, ocr, request);
-  const d = draft('width', measure({ target: 'riser', axis: 'width' }, found), found), pdf = request.reference.page !== null;
+  const d = draft('width', measure(RISER, found), found), pdf = request.reference.page !== null;
   const current: Current = { version: 3, file: { id: request.reference.digest, contentType: pdf ? 'application/pdf' : 'image/png', pages: pdf ? 4 : null } };
   const designer: Designer = { id: 'riser-width', outputIds: ['riser'], baseVersion: 3, mutationId: '00000000-0000-4000-8000-000000000001' };
-  return { desk, found, d, current, designer, reader: { rights: desk.graph, principal, use } };
+  return { desk, request, found, d, current, designer };
 }
 type Scene = ReturnType<typeof scene>;
-const go = (s: Scene, over: { d?: Draft; designer?: object; current?: Current; found?: Scene['found'] } = {}) => propose(over.d ?? s.d, over.found ?? s.found, (over.designer ?? s.designer) as Designer, over.current ?? s.current, s.reader);
+const go = (s: Scene, over: { d?: unknown; designer?: unknown; current?: unknown; request?: Scene['request'] } = {}) =>
+  propose(RISER, ('d' in over ? over.d : s.d) as Draft, ('designer' in over ? over.designer : s.designer) as Designer, ('current' in over ? over.current : s.current) as Current, { rights: s.desk.graph, reader: ocr, request: over.request ?? s.request });
 
 test('a proposal needs the designer, and nobody may set what the product sets', () => {
   const s = scene(), p = go(s);
@@ -32,6 +33,7 @@ test('a proposal needs the designer, and nobody may set what the product sets', 
   assert.ok(!('status' in p.edit.change.decision) && !('digest' in p.edit.change.decision));
   for (const k of SERVER_OWNED) refuses('server-owned-field', () => go(s, { designer: { ...s.designer, [k]: 'confirmed' } }));
   for (const k of ['id', 'outputIds', 'baseVersion', 'mutationId'] as const) { const { [k]: _, ...rest } = s.designer; refuses('designer-field-missing', () => go(s, { designer: rest })); }
+  for (const designer of [null, undefined, 'x']) refuses('designer-field-missing', () => go(s, { designer }));
   for (const bad of [{ id: '' }, { outputIds: [] }, { outputIds: ['a', 'a'] }, { mutationId: '1' }, { more: 1 }]) refuses('designer-field-missing', () => go(s, { designer: { ...s.designer, ...bad } }));
 });
 
@@ -41,6 +43,7 @@ test('it is bound to the revision, the file, its kind and its page', () => {
   refuses('source-replaced', () => go(s, { current: file({ id: 'a'.repeat(64) }) }));
   for (const contentType of ['image/png', 'model/gltf-binary', '']) refuses('file-kind-mismatch', () => go(s, { current: file({ contentType }) }));
   for (const pages of [1, null]) refuses('page-not-in-file', () => go(s, { current: file({ pages }) }));
+  for (const current of [null, {}, { version: 3 }]) refuses('current-draft-malformed', () => go(s, { current }));
   const picture = scene({ page: null });
   assert.equal(go(picture).confirmable, false, 'a picture sets no length in the product');
   refuses('file-kind-mismatch', () => go(picture, { current: { ...picture.current, file: { ...picture.current.file, contentType: 'application/pdf', pages: 4 } } }));
@@ -48,13 +51,24 @@ test('it is bound to the revision, the file, its kind and its page', () => {
 
 test('no number passes without its scale and witness, and none after rights ended', () => {
   const s = scene(), edited = (metres: number): Draft => ({ ...s.d, suggestion: { ...s.d.suggestion!, intent: { ...s.d.suggestion!.intent, metres } } });
-  refuses('measurement-not-recoverable', () => go(s, { d: edited(3.5) }));
-  const { scale, witness } = s.d.measurement as Measured;
-  for (const gone of [scale.anchors, witness.ids]) refuses('measurement-not-recoverable', () => go(s, { found: s.found.filter((o) => !gone.includes(o.id)) }));
-  for (const marks of [[], PLAN.filter((m) => m.label !== 'width 4 m')]) { const x = scene({ marks: marks.length ? marks : [line('riser', 200, 300, 500, 300)] }); refuses('nothing-to-propose', () => go(x)); }
-  refuses('evidence-missing', () => go(s, { found: [] }));
+  for (const d of [edited(3.5), null, {}, undefined, 'x']) refuses('measurement-not-recoverable', () => go(s, { d }));
+  // The drawing has no second length. A draft made from an added mark, or without the mark that disagrees, changes nothing.
+  const lone = scene({ marks: PLAN.filter((m) => m.label !== 'width 4 m') }), torn = scene({ marks: [...PLAN, line('width 9 m', 100, 760, 500, 760)] });
+  const made = [...lone.found, { ...lone.found[0]!, id: 'invented', label: { untrusted: true as const, text: 'width 4 m' }, points: [{ x: 100, y: 650 }, { x: 500, y: 650 }] }], hidden = torn.found.filter((o) => o.label.text !== 'width 9 m');
+  for (const [x, list] of [[lone, made], [torn, hidden]] as const) { const d = draft('width', measure(RISER, list), list); assert.ok(d.suggestion); refuses('nothing-to-propose', () => go(x, { d })); }
+  refuses('nothing-to-propose', () => go(scene({ marks: [line('riser', 200, 300, 500, 300)] })));
+  // Another page than the one that was reviewed, other bytes, and lengths the product does not take.
+  refuses('measurement-not-recoverable', () => go(s, { request: { ...s.request, reference: { ...s.request.reference, page: 3 } } }));
+  refuses('source-digest-mismatch', () => go(s, { request: { ...s.request, load: () => new Uint8Array(3) } }));
+  const huge = scene({ marks: [line('width 800 m', 100, 700, 500, 700), line('width 400 m', 100, 650, 300, 650), line('riser', 100, 300, 900, 300)] });
+  refuses('outside-product-limits', () => go(huge));
+  for (const page of [2.5, 0, 10_001]) refuses('page-not-in-file', () => { const x = scene({ page }); go(x, { current: { ...x.current, file: { ...x.current.file, pages: 20_000 } } }); });
+  // Something unrelated changes nothing. A withdrawal does, before the file is opened again.
+  s.desk.add('unrelated', { marks: [] }); assert.ok(go(s));
+  const loads = s.desk.loads;
   s.desk.graph.withdraw('drawing');
   refuses('reference-not-authorized', () => go(s));
+  assert.equal(s.desk.loads, loads);
 });
 
 // ------------------------------------------------------------------ the product's own route
