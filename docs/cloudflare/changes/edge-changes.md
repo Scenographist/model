@@ -139,6 +139,24 @@ It never sends anything again.
 | `unknown`, `dns-overdue` | Old answers after `lagSeconds` plus a minute, counted from when the change was first found, or no probe answers | A person looks at the zone |
 | `unknown`, `dns-conflict` | Some probe gives a third answer | A person looks. Do not change it again |
 
+## What stops each variant
+
+[`refusals.test.ts`](../../../tests/cloudflare/changes/hosted/refusals.test.ts) runs the
+variants under the real policy engine, approval and ledger, against a simulated
+Cloudflare. In every case no write leaves.
+
+| Case | When it is planned | After the approval |
+| --- | --- | --- |
+| Another zone, ruleset or Worker | `WRONG_PARENT` for a creation, `REPLACEMENT_REFUSED` for an edit | `STATE_CHANGED` or `STATE_UNAVAILABLE` |
+| A dependency of somebody else | `DELEGATED`, `WORKER_OF_OTHER_ENVIRONMENT`, `OWNER_CONFLICT`, `DEPENDENCY_ENVIRONMENT`, `SECRET_UNAVAILABLE` | The same, or `DEPENDENCY_MISSING` |
+| A stale plan | - | `STATE_CHANGED` and others, `NOT_CONFIRMED` when its time is over |
+| An absent or wider scope | `SCOPE_ABSENT` | `SCOPE_ABSENT`, `SCOPE_TOO_WIDE`, `NOT_SENT` without a verified grant |
+| A used approval | - | `DUPLICATE`, or refused for another plan |
+
+`access-policy` has these cases only with the planner alone. The policy engine lends
+no credential for its reads, which are of class S, so under the real engine there
+is not even a plan (`NO_CREDENTIAL`).
+
 ## Limits
 
 - Plain settings are shown as salted handles. `settingSalt` has to stay private,
@@ -161,7 +179,7 @@ It never sends anything again.
 ## Check it
 
 ```bash
-npm test -- tests/cloudflare/changes/edge-changes/*.test.ts
+npm test -- tests/cloudflare/changes/edge-changes/*.test.ts tests/cloudflare/changes/hosted/refusals.test.ts
 ```
 
 After changing a contract, run
