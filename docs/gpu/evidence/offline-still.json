@@ -1,0 +1,111 @@
+{
+ "note": "Written by tests/production/render/offline-drawn.test.ts from a synthetic scene.",
+ "profile": {
+  "id": "offline-still-cpu",
+  "digest": "6e9df3550db4bd39905f4190c7da89c63c666825f6313efdb871ab1dd568fc3b",
+  "calibration": "not-calibrated"
+ },
+ "right": {
+  "schema": "sceno.model.offline-render/v1",
+  "manifest": "11c4688b6e251e9e8755f4d7921c59ba8ddaafd51f1af830655c31acd1a5b467",
+  "scene": "13e33a1b340bf9f172ad5b35844ba0b50c6eb6030f06ce632505b6ca05e03c93",
+  "settings": {
+   "backend": "cpu",
+   "width": 192,
+   "height": 108,
+   "samples": 64,
+   "seed": 7,
+   "bounces": 2,
+   "threads": 4
+  },
+  "script": "0302c5b8b442f98ef9436bd56b03aee5f8cf0f93fa847cf89b0ccc2bc3b2318f",
+  "input": "b682417750e9a24475c769ff399d6b0d9a1b94a6e207c7ec405ed8f8fa9b18c4",
+  "linear": "68fbac9e03500444b53f6f6c42f3133376b58953a031f2a856c46093295461cc",
+  "picture": "812d690b3fe8c681da38d801a7f359a60981cc4c6d234af1ff99530fae54f1e3",
+  "renderer": {
+   "name": "Blender Cycles",
+   "version": "5.3.1",
+   "build": "6dba84d904e6"
+  },
+  "processor": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+  "seconds": {
+   "build": 0.641286453000248,
+   "draw": 0.4223874199997226,
+   "mask": 0.014329619000363891,
+   "total": 1.1202828519999999
+  },
+  "peakMemoryBytes": 502165504
+ },
+ "again": {
+  "linear": "68fbac9e03500444b53f6f6c42f3133376b58953a031f2a856c46093295461cc",
+  "picture": "812d690b3fe8c681da38d801a7f359a60981cc4c6d234af1ff99530fae54f1e3",
+  "status": "accepted"
+ },
+ "wrong": [
+  {
+   "drawn": "the sign is missing",
+   "found": [
+    "missing-object",
+    "mask-outside-edge"
+   ],
+   "wholePictureLikeness": 0.9864
+  },
+  {
+   "drawn": "the plinth is 4 cm further right",
+   "found": [
+    "shape-changed",
+    "mask-outside-edge",
+    "object-moved"
+   ],
+   "wholePictureLikeness": 0.9966
+  },
+  {
+   "drawn": "the camera is 5 cm further right",
+   "found": [
+    "shape-changed",
+    "object-moved"
+   ],
+   "wholePictureLikeness": 0.9961
+  },
+  {
+   "drawn": "the lens is 41° for 40°",
+   "found": [
+    "shape-changed",
+    "object-moved",
+    "mask-outside-edge",
+    "camera-drift"
+   ],
+   "wholePictureLikeness": 0.9598
+  },
+  {
+   "drawn": "the red is 5% brighter",
+   "found": [
+    "object-colour"
+   ],
+   "wholePictureLikeness": 0.9999
+  },
+  {
+   "drawn": "the lamp is 3% stronger",
+   "found": [
+    "object-colour"
+   ],
+   "wholePictureLikeness": 0.9997
+  },
+  {
+   "drawn": "the poster is an older print",
+   "found": [
+    "object-colour"
+   ],
+   "wholePictureLikeness": 0.9999
+  },
+  {
+   "drawn": "the poster is read as linear",
+   "found": [
+    "object-colour",
+    "tile-colour",
+    "pixel-colour"
+   ],
+   "wholePictureLikeness": 0.9945
+  }
+ ]
+}

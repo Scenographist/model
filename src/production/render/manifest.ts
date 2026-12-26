@@ -1,5 +1,5 @@
 /** A render manifest: everything that has to be known before two images may be compared. */
-import { closed, HEX64, ID, isRecord, isText, isUint, matches, oneOf, problem, SHA40, type Problem } from '../../evaluation/contracts/check.ts';
+import { closed, HEX64, ID, isRecord, isText, isUint, matches, oneOf, problem, type Problem } from '../../evaluation/contracts/check.ts';
 import { EVIDENCE_CLASSES, type EvidenceClass } from '../../evaluation/contracts/outcome.ts';
 import { classifyDevice, DEVICE_CLASSES, type DeviceClass, type DeviceReport } from './device.ts';
 
@@ -29,7 +29,7 @@ export interface RenderManifest {
   assets: { id: string; digest: string }[];
   camera: { id: string; revision: number; position: Triple; target: Triple; verticalFovDeg: number; near: number; far: number | null };
   lights: { id: string; kind: string; position: Triple; color: Triple; intensity: number; unit: string }[];
-  /** `sourceSha` is the commit the renderer was built from. */
+  /** `sourceSha` is the commit the renderer was built from. Blender reports only its first 12 digits. */
   renderer: { name: string; version: string; sourceSha: string };
   runtime: { name: string; version: string; os: string };
   device: DeviceReport & { claimed: DeviceClass };
@@ -87,7 +87,7 @@ export function validateManifest(v: unknown, at = 'manifest'): Problem[] {
   need(m.lights.every((l) => isText(l.id, 256) && known(l.kind) && known(l.unit) && triple(l.position) && triple(l.color, 0) && finite(l.intensity, 0)) && new Set(m.lights.map((l) => l.id)).size === m.lights.length, 'lights', 'lights');
   for (const [where, value] of [['renderer.name', m.renderer.name], ['renderer.version', m.renderer.version], ['runtime.name', m.runtime.name], ['runtime.version', m.runtime.version], ['runtime.os', m.runtime.os], ['color.working', m.color.working], ['color.transfer', m.color.transfer], ['color.display', m.color.display], ['color.view', m.color.view]] as const) need(known(value), 'unknown-version', where, 'must be known before the image can be compared');
   need(isText(m.toneMap, 256) && !/^(unknown|default|\?)$/i.test(m.toneMap), 'unknown-version', 'toneMap', 'say `none` when no curve is applied');
-  need(matches(m.renderer.sourceSha, SHA40), 'renderer-build', 'renderer.sourceSha');
+  need(matches(m.renderer.sourceSha, /^[0-9a-f]{12,40}$/), 'renderer-build', 'renderer.sourceSha');
   need(matches(m.color.configDigest, HEX64), 'color', 'color.configDigest');
   need(isUint(m.seed, 0xffffffff), 'seed', 'seed');
   need(isUint(m.samples, 4096) && m.samples >= 1, 'samples', 'samples');

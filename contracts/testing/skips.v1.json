@@ -638,6 +638,24 @@
    "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
   },
   {
+   "file": "tests/production/render/offline-drawn.test.ts",
+   "tests": [
+    "a GPU is refused, and never replaced by the CPU",
+    "a still repeats exactly, and one drawn wrong is rejected however alike the whole picture is",
+    "brightness and place agree with sums done by hand"
+   ],
+   "groups": [],
+   "reasons": [
+    "SCENO_BPY_PYTHON is not set: no offline renderer was run"
+   ],
+   "needs": [
+    "SCENO_BPY_PYTHON: a Python with bpy 5.3.1"
+   ],
+   "issue": 239,
+   "status": "ran and passed with Blender 5.3.1 on a CPU, 26 December 2026",
+   "remedy": "none for the code; docs/gpu/render.md has the command"
+  },
+  {
    "file": "tests/production/render/product-parity.test.ts",
    "tests": [
     "the pinned CPU reference repeats exactly, and every deliberate fault in it is rejected"
