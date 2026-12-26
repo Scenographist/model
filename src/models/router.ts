@@ -5,7 +5,7 @@ import { digestJson, HEX64 } from '../core/digest.ts';
 import { validate } from '../core/json-schema.ts';
 import { Refusal } from '../core/refusal.ts';
 import { withdrawnParts, type Withdrawals } from './dossier.ts';
-import { type Build, buildDigest, type Candidate, DATA_CLASSES, type DataClass, type Fact, isSealed, type Modality, type Platform, type Role, ROLES, type SealedRegistry, valueOf, weightBytes } from './registry.ts';
+import { type Build, buildDigest, type Candidate, DATA_CLASSES, type DataClass, type Fact, isGenerator, isSealed, type Modality, type Platform, type Role, ROLES, type SealedRegistry, valueOf, weightBytes } from './registry.ts';
 
 /** The product's classes of work at the pin, with the observed pass rate each one needs. */
 export const CLASS_BARS = Object.freeze({ routine: 0.9, 'isolated-feature': 0.85, ci: 0.85, numerical: 0.85, 'cross-file': 0.8, security: 1, provenance: 1 });
@@ -108,7 +108,8 @@ function candidateProblems(c: Candidate, task: Task, real: boolean): string[] {
   if (c.admission.status !== 'approved') out.push('ADMISSION_PENDING');
   if (c.status === 'historical') out.push('SUPERSEDED');
   const kind = task.role === 'embedding' ? 'embedding' : task.role === 'reranking' ? 'reranker' : 'chat';
-  if (c.kind !== kind) out.push('WRONG_KIND');
+  if (isGenerator(c.kind)) out.push('GENERATOR_NOT_ADMITTED');
+  else if (c.kind !== kind) out.push('WRONG_KIND');
   if (!c.permittedUses.some((u) => u.role === task.role && u.data === task.data)) out.push('USE_NOT_PERMITTED');
   const context = valueOf(c.contextTokens);
   if (context === null) out.push('CONTEXT_UNKNOWN');
