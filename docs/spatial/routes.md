@@ -63,10 +63,11 @@ bench or a pane of glass there says nothing about the wall, so the answer is unk
 **Unknown heights and doors.** A yes must hold with every doubtful solid in the
 way and every unmeasured door shut. A no must hold with the doubtful solids gone
 and every unmeasured door open. Such a door can be anywhere on the stretch of wall
-that its two rooms share, so it is opened along all of it, and a wall that ends at
-the door is left out. A way may leave a room and come back through another door.
+that its two rooms share, so it is opened along all of it, and every wall that stands
+along that stretch is left out. A wall that only meets it, longer than 1 m across it and
+at most 1 m along it, stays. A way may leave a room and come back through another door.
 The answer names the doors that could each change it, or all of them when it takes several.
-Sight through an unmeasured door, or cut off only by the end of its wall, is unknown.
+Sight through an unmeasured door, or cut off only by a wall on that stretch, is unknown.
 
 ## Run it
 
@@ -74,7 +75,7 @@ Sight through an unmeasured door, or cut off only by the end of its wall, is unk
 npm test -- tests/spatial/routes/*.test.ts
 ```
 
-Observed: 25 tests, 25 pass. In the mandatory suite each claim has 6 cases:
+Observed: 33 tests, 33 pass. In the mandatory suite each claim has 6 cases:
 
 | Claim | True yes | True no | False yes | False no |
 |---|---|---|---|---|

@@ -6,7 +6,7 @@
 import { ONE, Q, ZERO, cross2, lerp2, q2, sub2, toP3, type P2, type P3, type Q2, type Q3 } from '../geometry/exact.ts';
 import { locateQ, pointSegmentDistance } from '../geometry/polygon.ts';
 import { checkCoordinates } from '../geometry/contract.ts';
-import { vagueEnd } from './graph.ts';
+import { alongDoor, segmentGap, sharedWall } from './graph.ts';
 import { RouteError, type ClaimResult, type RouteScene, type Solid, type Unknown, type Witness } from './contract.ts';
 
 export interface Sight {
@@ -75,14 +75,16 @@ export function visibility(scene: RouteScene, { eye, target }: Sight): ClaimResu
   if (target.points.some((p) => p.every((v, i) => v === eye[i]))) throw new RouteError('MALFORMED_REQUEST', 'the eye is on the target point');
   const witnesses: Witness[] = [], unknowns = new Map<string, Unknown>();
   let seen = 0, hidden = 0;
+  const stretches = scene.portals.filter((p) => p.provenance === 'unknown').map((p) => ({ id: p.id, at: sharedWall(scene, p) }));
   target.points.forEach((point, n) => {
     const doubt: Unknown[] = [], walls: Witness[] = [], length = Math.hypot(...point.map((v, i) => v - eye[i]!));
     for (const s of scene.solids) {
       if (s.id === target.id || s.opaque === false) continue;
       const hit = segmentThroughPrism(eye, point, s.outline, ...extent(s));
       if (!hit) continue;
-      const door = vagueEnd(scene, s);
-      if (door) doubt.push({ code: 'UNMEASURED_PORTAL', subject: door.id, detail: `where ${s.id} ends beside it was never measured or authored` });
+      // Where the line passes the wall next to the stretch that the door can be on. The same wall may run on past both rooms.
+      const line = [[eye[0], eye[2]], [point[0], point[2]]] as const, door = stretches.find(({ at }) => alongDoor(s, at) && segmentGap(line, at) <= Math.max(...s.outline.map((p) => pointSegmentDistance(p, ...at)).filter((d) => d <= 1), 0));
+      if (door) doubt.push({ code: 'UNMEASURED_PORTAL', subject: door.id, detail: `it can be anywhere along ${s.id}, and its width was never measured or authored` });
       else if (s.base === null || s.top === null) doubt.push({ code: 'UNKNOWN_HEIGHT', subject: s.id, detail: 'in the line of sight in plan' });
       else if (s.opaque === null) doubt.push({ code: 'UNKNOWN_OPACITY', subject: s.id, detail: 'in the line of sight' });
       else if (hit.kind === 'graze') doubt.push({ code: 'GRAZING_RAY', subject: s.id, detail: 'the line of sight touches it without passing through' });

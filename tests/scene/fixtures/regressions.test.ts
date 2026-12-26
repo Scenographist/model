@@ -56,7 +56,9 @@ test('contested cases say so in every report', () => {
 });
 
 test('a door in front of its wall is not in it', () => {
-  const door = fixture('architecture-door-in-wall'), at = (z: number) => { const input = structuredClone(door.input) as any; input.scene.objects.find((o: any) => o.id === 'door-1').position.z = z; return observe(input, [], door.manifest.requirements).verdict.verdict; };
+  const door = fixture('architecture-door-in-wall'), at = (z: number, turn = 0) => { const input = structuredClone(door.input) as any; const o = input.scene.objects.find((x: any) => x.id === 'door-1'); o.position.z = z; o.rotation.y = turn; return observe(input, [], door.manifest.requirements).verdict.verdict; };
   // Wall and door are both 0.2 m deep, so they part at 0.2 m.
   assert.deepEqual([0, 0.1, 0.19, 0.2, 1.5, -5].map(at), ['accept', 'accept', 'accept', 'reject', 'reject', 'reject']);
+  // 1 m wide: turned by 11° it reaches 0.19 m across the wall, by 12° 0.21 m.
+  assert.deepEqual([90, -90, 45, 12, 11, 180].map((turn) => at(0, turn)), ['reject', 'reject', 'reject', 'reject', 'accept', 'accept']);
 });

@@ -70,6 +70,9 @@ test('sight through a door that nobody measured, or past the end of its wall, is
   assert.deepEqual([r.answer, r.unknowns.map((u) => [u.code, u.subject])], ['unknown', [['UNMEASURED_PORTAL', 'door']]]);
   const ends = solid('w', rect(3.9, 0, 4.1, 1), { role: 'wall' }), at = (provenance: 'unknown' | 'measured') => assess(pair({ portals: [door(2, { provenance })], solids: [label, ends] }), { revision: 3, sight: { eye: [1, 1.6, 0.1], target: { id: 'label', points: [[7, 1.6, 1.6]] } } }).claims[0]!;
   assert.deepEqual([at('measured').answer, at('unknown').answer, at('unknown').unknowns[0]!.code], ['no', 'unknown', 'UNMEASURED_PORTAL']);
+  // The same wall runs on past both rooms. There it hides, whatever the door is like.
+  const far = pair({ solids: [solid('label', rect(7, 9, 7.2, 9.2)), solid('w', rect(3.9, 3, 4.1, 12), { role: 'wall' })], portals: [door(2, { provenance: 'unknown' })] });
+  assert.equal(assess(far, { revision: 3, sight: { eye: [1, 1.6, 9.1], target: { id: 'label', points: [[7, 1.6, 9.1]] } } }).claims[0]!.answer, 'no');
   // Something solid in the way hides whatever the door is like.
   assert.equal(see([solid('screen', rect(5, 1, 5.2, 3))], undefined, vague).answer, 'no');
 });

@@ -148,7 +148,9 @@ function violates(input: FixtureInput, r: Requirement): boolean {
       const d = minus(a.position, h.position), axes = [rotate({ x: 1, y: 0, z: 0 }, h.rotation), rotate({ x: 0, y: 1, z: 0 }, h.rotation), rotate({ x: 0, y: 0, z: 1 }, h.rotation)];
       return Math.abs(dot(d, axes[0]!)) + a.size.width / 2 > h.size.width / 2 + EPS || Math.abs(dot(d, axes[1]!)) + a.size.height / 2 > h.size.height / 2 + EPS
         // A door can stand out of its wall. In front of it, it opens nothing.
-        || Math.abs(dot(d, axes[2]!)) >= (h.size.depth + a.size.depth) / 2 - EPS;
+        || Math.abs(dot(d, axes[2]!)) >= (h.size.depth + a.size.depth) / 2 - EPS
+        // Nor does it when it is turned out of the wall: its width and height have to stay within the wall's depth.
+        || Math.abs(dot(rotate({ x: 1, y: 0, z: 0 }, a.rotation), axes[2]!)) * a.size.width > h.size.depth + EPS || Math.abs(dot(rotate({ x: 0, y: 1, z: 0 }, a.rotation), axes[2]!)) * a.size.height > h.size.depth + EPS;
     }
     case 'subject-in-frame': {
       const c = camera(input, r.subjects[0]);
