@@ -117,8 +117,8 @@ export function buildWorld({ extraDnsRecords = 0, optionalServices = false }: Wo
         name: canary(tenant, `container-${env}`), created_at: `${DAY}00:00:00Z`, account_id: accountId, instances: 2, max_instances: 5, version: 3, scheduling_policy: 'default', observability: { logs: { enabled: weak } }, durable_objects: { namespace_id: id('do-namespace') },
         configuration: { image: `registry.example/${canary(tenant, `image-${env}`)}`, environment_variables: [{ name: 'KEY', value: canary(tenant, `container-variable-${env}`) }], command: [INJECTION] }, health: { summary: 'healthy', instances: { active: 2, healthy: 2, failed: 0 } },
       });
-      // The provider's own list. Every account sees the same names.
-      for (const [n, name, task] of [[1, '@cf/example/small-text', 'Text Generation'], [2, '@cf/example/embedding', 'Text Embeddings'], [3, '@cf/example/image', null]] as const) add('ai-model', id('ai-model', n), { name, description: n === 3 ? INJECTION : 'a model', task: task === null ? null : { id: `task-${n}`, name: task, description: INJECTION }, tags: [], properties: [] });
+      // The provider's own list. Every account sees the same names, once. aurora's preview shares the account of its production.
+      if (!(tenant === 'aurora' && env === 'preview')) for (const [n, name, task] of [[1, '@cf/example/small-text', 'Text Generation'], [2, '@cf/example/embedding', 'Text Embeddings'], [3, '@cf/example/image', null]] as const) add('ai-model', id('ai-model', n), { name, description: n === 3 ? INJECTION : 'a model', task: task === null ? null : { id: `task-${n}`, name: task, description: INJECTION }, tags: [], properties: [] });
     }
   }
   return out;
