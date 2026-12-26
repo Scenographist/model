@@ -113,7 +113,7 @@ A hit says where to read. It doesn't say that the answer is there. So an answer 
 - `sufficient`: one of the first five declarations holds at least a quarter of the question by weight. If one thing the question names is written nowhere the caller may read, it must hold 55%.
 - `weak`: less than that, or two such things. Names such as PayPal count whole. Words of any story ("yesterday", "somebody") don't count.
 
-**This applies only while `code` is on.** The other arms have the older bar, half of the content words in each hit, and their answers always say `sufficient`. On the final questions that bar declined 40 of 40 without an answer, and 38 of 60 with one. It still lets through a question such as "Where are lamp holograms?", where one matching word of two is enough.
+**This applies only while `code` is on.** The other arms have the older bar, half of the content words in each hit, and their answers always say `sufficient`. On the final questions that bar left 35 of the 40 without an answer empty, and 38 of the 60 with one. The assistant's phrase check caught the other 5. It still lets through a question such as "Where are lamp holograms?", where one matching word of two is enough.
 
 The verdict looks only at chunks this caller may read. The assistant (#14) refuses `weak` before it generates anything, and refuses two kinds of question before it searches: about what is running, happened, cost or who did it, and text that tells it how to answer.
 
@@ -158,6 +158,7 @@ The verdict looks only at chunks this caller may read. The assistant (#14) refus
 - **Ranking didn't improve.** I tried eleven settings, a score per file, and handing the comment at the top of a file to its main declaration, on the older questions. None moved recall@5 beyond noise. The right file is among the first five for 38% of the older architecture questions, whichever way files are ranked. What is left needs meaning and not words, for instance an admitted embedding model.
 - The assistant now reads ten hits where it read five: recall@10 is 0.65 against 0.54, inside the same byte budget.
 - "Refused" stands for the worst case: a reader that answers whenever it may. No model was run, so the share of unsupported answers from a real one isn't known.
+- A review later led to small fixes in the gate. A second run on this set gave the same numbers except for times, but the set was no longer unseen.
 - One agent wrote and labelled the final set. It had seen that architecture was a weak spot. The set is now used, and the next change needs a new one.
 
 ## Policy and admission
