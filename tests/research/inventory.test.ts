@@ -41,7 +41,7 @@ test("a real run is compared figure by figure, and never as a sum", () => {
   const wanted = [{ name: "a", path: "a.tsv", tab: null, why: "" }, { name: "b", path: null, tab: "resources", why: "" }];
   const figures = [{ name: "one", population: "one", role: "original" as const, counts: "distinct-ids" as const, figure: 3, from: "t" }, { name: "two", population: "two", role: "original" as const, counts: "rows" as const, figure: 5, from: "t" }];
   const r = readiness(owned, as(report), wanted, figures);
-  assert.deepEqual([r.missing, r.figures.map((f) => [f.found, f.agrees]), r.overlaps, r.ready], [[], [[3, true], [2, false]], [["one", "two"]], false]);
+  assert.deepEqual([r.missing, r.figures.map((f) => [f.found, f.agrees]), r.overlaps, r.ready], [[], [[3, true], [2, false]], [{ populations: ["one", "two"], identifiers: 2 }], false]);
   assert.equal(readiness(owned, as(report), wanted, figures.slice(0, 1)).ready, true);
   const lost = { ...as(report), sources: report.sources.map((s) => (s.id === "b" ? { ...s, state: "digest-mismatch" as const } : s)) };
   assert.deepEqual(readiness(owned, lost, wanted, figures).missing.map((x) => x.name), ["b"]);

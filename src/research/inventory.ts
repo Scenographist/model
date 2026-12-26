@@ -88,7 +88,8 @@ export interface Readiness {
   readonly missing: readonly { readonly name: string; readonly why: string }[];
   /** `null` when the catalogue was not read. No total: the catalogues overlap. */
   readonly figures: readonly { readonly name: string; readonly reported: number; readonly from: string; readonly found: number | null; readonly agrees: boolean | null }[];
-  readonly overlaps: Report["overlaps"][number]["populations"][] | null;
+  /** Identifiers that two catalogues share, by name. Not part of any sum. */
+  readonly overlaps: readonly { readonly populations: Report["overlaps"][number]["populations"]; readonly identifiers: number }[] | null;
   readonly ready: boolean;
 }
 
@@ -108,7 +109,7 @@ export function readiness(manifest: Manifest | null, report: Report | null, want
     const held = sources.some((s) => s.population === population && s.role === role) ? good(population, role) : null, found = held && (counts === "rows" ? held.length : new Set(held.map((r) => r.originalId)).size);
     return { name, reported: figure, from, found, agrees: found === null ? null : found === figure };
   });
-  return { missing: missing.map(({ name, why }) => ({ name, why })), figures, overlaps: sources.length ? (report as Report).overlaps.map((o) => o.populations) : null, ready: !missing.length && figures.every((f) => f.agrees === true) && report?.complete === true };
+  return { missing: missing.map(({ name, why }) => ({ name, why })), figures, overlaps: sources.length ? (report as Report).overlaps.map((o) => ({ populations: o.populations, identifiers: o.ids.length })) : null, ready: !missing.length && figures.every((f) => f.agrees === true) && report?.complete === true };
 }
 
 /** Counts only, for a public place. The name of a catalogue can say whose it is, so only names passed in as `open` are shown. */
