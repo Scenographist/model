@@ -188,6 +188,7 @@
               "decided",
               "reserved",
               "started",
+              "accepted",
               "succeeded",
               "failed",
               "unknown",

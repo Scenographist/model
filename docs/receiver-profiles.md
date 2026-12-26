@@ -54,6 +54,56 @@ FreeCAD run passes for a `build-sheet` and fails for a `named-assembly`.
 
 Orientation is conjugated with the same axes, C·R·Cᵀ. No conversion is applied to a format it was not declared for.
 
+### What each reader takes
+
+| Format | Specification | Read | Refused | Listed as unread |
+|---|---|---|---|---|
+| GLB | glTF 2.0 | node tree, float positions, metallic-roughness materials, texture links, perspective cameras, punctual lights, translation keys | node matrices, sparse or packed accessors, every other required extension | skins, morph targets, rotation, scale and weight keys, what happens between STEP and cubic keys, further animations of a node, movement passed on to children, orthographic cameras, emissive and occlusion textures, optional extensions |
+| USD | text `#usda 1.0` | sublayers, unit, up axis, translate / rotateXYZ / scale, cubes, meshes, cameras, sphere lights, time samples | variants, classes, other transform operations, layers whose units differ, binary USD | what references and payloads bring in, every other prim type, every value over time except translation, movement passed on to children |
+| IFC | IFC4, ISO 10303-21 text | straight sweeps of rectangles and polylines, voids, groups, map conversion | text that is not Part 21 | other shapes, per part; other classes, as a problem |
+| STEP | AP203 and AP214, ISO 10303-21 text | planes, right cylinders, lines, arcs, assemblies | text that is not Part 21 | other surfaces, per part; other kinds of solid and solids outside the assembly, as a problem |
+| DXF | ASCII group codes | 3DFACE, layers, `$INSUNITS` for in, ft, mm, cm, m | binary DXF | other entities, as a problem |
+| MVR | 1.6 (DIN SPEC 15801) | nested groups, fixtures, focus points, patch of the first break | other major versions, encrypted entries, compression other than STORE and DEFLATE | scene objects, supports, trusses, screens, projectors, later breaks, network addresses, `AUXData`, and every other element of a fixture |
+| GDTF | 1.2 (DIN SPEC 15800) | geometry names, DMX modes and offsets, first beam angle | other major versions | channels of geometry that is placed by reference |
+
+The MVR and GDTF rows were checked against the official text,
+[mvrdevelopment/spec](https://github.com/mvrdevelopment/spec) at `098d3791f77f0895bd859adf01864b4826e2006f`.
+That check found six faults in the reader, now fixed:
+
+- An address written as `Universe.Address`, such as `1.45`, was dropped without notice (MVR table 51).
+- `Offset="None"` was counted as a channel. A beam without an angle lost its default of 25°.
+- Trusses, screens and other objects were left out without notice.
+- A file without a version, a fixture without a mode, and a layer that is turned were accepted.
+
+The other rows describe this reader's code. They were not checked against the text of those standards.
+
+### Files from outside
+
+| Limit | Value |
+|---|---|
+| one file | 64 MiB |
+| an archive with every archive inside it | 64 MiB unpacked and 2,000,000 XML elements, attributes and characters of DMX offsets |
+| lines of a DXF, words of a USD or Part 21 file | 8,000,000 |
+| values that a GLB, faces that a DXF or corners that a STEP file expands to | 2,000,000 |
+| USD layers | 64 |
+| IFC profile | 256 points; beyond that the part has no volume |
+| IFC openings of one file | 20,000 pairs of tetrahedra, about 550 rectangular openings; beyond that no volume |
+| STEP occurrences | 10,000 |
+
+Beyond a file limit, or when a structure is not what the format says, the reader refuses with its own
+code. No record holds a number that is not finite. When the reader itself meets an error that it did not
+expect, it refuses too, and the first error stays in `cause`.
+
+An independent review built files to stop the readers. These are the times before and after:
+
+| File | Before | Now |
+|---|---|---|
+| MVR of 2,210 bytes with archives inside | 40 s | refused in under 2 s |
+| STEP of 2.2 MB, one solid used thousands of times | 216 s | each solid is measured once |
+| GLB with a chain of nodes and many leaves | 57 s | 0.3 s for 3,000 deep and 20,000 wide |
+| IFC outline of 110 points | the whole file refused | 0.2 s |
+| IFC wall with 80 openings | 21 s | under 2 s |
+
 Never run: Bonsai, Revit, Archicad, AutoCAD, LibreCAD, Unreal, Vectorworks, grandMA3.
 
 ## Matching
@@ -91,9 +141,20 @@ SCENO_PRODUCT_PATH=../scenographist SCENO_PRODUCT_MODULES=.scratch/product-modul
 
 Observed: 16 and 6 tests, all pass.
 
+```bash
+npm test -- tests/production/receivers/hostile.test.ts
+```
+
+Observed: 27 tests, all pass. They include 3,600 damaged copies, 400 of each of nine good files. Each gives a
+record or a refusal. 701 still give a record, 2,898 are refused by name and one met an error that the reader did
+not expect. Nearly all damaged archives stop at the checksum, so the inner texts of MVR and GDTF are damaged on
+their own as well.
+
 ## Limits
 
 - No receiving application was run. Stored records are the product's own, made on the dates in their names.
+- The damage is random and repeatable. It does not prove that no other file can stop a reader.
+- `unread` appears in the report and does not change an outcome. Whether a missing truss matters is for the reviewer.
 - The readers are small on purpose. GLB: float positions, no skins, matrices or compression; only translation keys. USD: text only, one transform stack, no variants. DXF: faces, not curves or dimension entities, which are reported as unread. MVR: the first DMX break only.
 - glTF stores no gate, so a focal length is only comparable at a stated gate width.
 - GDTF is graded as a definition. Nothing here says that it matches a real fixture.
@@ -101,4 +162,5 @@ Observed: 16 and 6 tests, all pass.
 
 ## Roll back
 
-Revert the commit. Only `src/production/receivers`, its tests and this page change.
+Revert the commit. Only `src/production/receivers`, `src/production/cad`,
+`src/production/bounded.ts`, their tests and this page change.
