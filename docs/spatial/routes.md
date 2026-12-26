@@ -92,6 +92,7 @@ lattice found with 5 cm to spare was found.
 - The reported bottleneck belongs to the path found. A wider path may exist.
 - A no from the grid gives an upper bound on the room at the tight place, not its exact size.
 - The body is round, the floor is level, and turning a cart or carrying a long object is not covered.
+- Beside an unmeasured door, a wall drawn more than 0.15 m off the line where the rooms meet, or more than 1 m deep on one side of it, is taken as fixed. If the door is really in that wall, the answer can be a wrong no.
 - When the drawing does not have a corner where a wall ends, an unmeasured door is taken to stay on the straight stretch it is drawn on.
 - Openings are clear to full height unless a header is modelled as a solid.
 - `fromSpatialPlan` reads the product's flat plan. Object tops are unknown there, so sight past them is unknown.

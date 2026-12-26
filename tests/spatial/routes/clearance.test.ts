@@ -167,6 +167,9 @@ test('an unmeasured door is not proved too narrow, however its walls are drawn',
   // The same with the outer wall of the other room.
   const right = solid('s', [[8, 0], [8, 0.2], [4.1, 0.2], [4.1, 0.9], [3.9, 0.9], [3.9, 0]], { role: 'wall' }), w = pair({ solids: [right], portals: [door(0.6, { provenance: 'unknown' })] });
   assert.deepEqual([routeClearance(w, [FROM, TO], body()).answer, routeClearance(w, [[6, 2], [6, 0.5]], body()).answer], ['unknown', 'no']);
+  // Up to 1 m deep it may be the wall with the door in it. Deeper, it meets that wall and stays.
+  const deep = (x: number) => routeClearance(pair({ solids: [solid('block', rect(4 - x, 0, 4, 1), { role: 'wall' })], portals: [door(0.6, { provenance: 'unknown' })] }), [[3.5, 2], [3.5, 0.5]], body()).answer;
+  assert.deepEqual([deep(0.95), deep(1.05)], ['unknown', 'no']);
   // A partition right behind the shared wall proves it too.
   assert.equal(way([wall('s', 0, 1.7), wall('n', 2.3, 4), solid('behind', rect(4.2, 0, 4.3, 4), { role: 'wall' })])[0], 'no');
   // A wall that crosses the other room still proves it.
