@@ -79,8 +79,8 @@ const workflows: Reader = async (c, account) => {
         operation: WORKFLOW_VERSIONS, maxPages: left.pages, place: { account, path: { workflow_name: id } }, items: asArray, identity: (v: { id: string }) => v.id,
         project: (i): { id: string; at: string | null } | null => {
           const v = stringAt(i, 'id', UUID);
-          // A version of another workflow says that the answer is not about this one.
-          if (own !== null && at(i, 'workflow_id') !== undefined && at(i, 'workflow_id') !== own) return null;
+          // A version of another workflow, or of one that cannot be compared, does not show that the answer is about this one.
+          if (at(i, 'workflow_id') !== undefined && at(i, 'workflow_id') !== own) return null;
           return v === undefined ? null : { id: v, at: timeAt(i, 'created_on') ?? null };
         },
       });
