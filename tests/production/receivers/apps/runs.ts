@@ -61,15 +61,19 @@ const back = (turn: Mat3) => multiply(turn, transpose(C));
 const lens = (vertical: number) => ({ focalMm: GATE / (2 * Math.tan(vertical / 2) * ASPECT), gateWidthMm: GATE });
 
 export function readAccount(r: Run, a: Account): Readback {
-  const rows: any[] = a.objects ?? a.fixtures, by = { name: a.tool, version: a.version, build: r.app === 'dmx' ? DMX_BUILD : a.build, options: a.options, plugins: a.plugins };
+  const rows: any[] = a.objects ?? a.fixtures, by = { name: a.tool, version: a.version, build: a.build, options: a.options, plugins: a.plugins };
   const base = { format: r.format, by, evidence: 'application' as const, frame: r.app === 'godot' ? SCENE : Z_UP_M, declaredUnit: null, fps: null, openings: [], files: [] as { path: string; found: boolean }[], problems: a.loaded === false ? ['the application did not load the file'] : [] };
   const ids = new Map(rows.map((o) => [o.name, o.custom?.id ?? null]));
   if (r.format === 'gdtf') {
-    const kinds = Object.entries<any>(a.definitions).filter(([, d]) => d);
-    return { ...base, items: kinds.map(([, d]) => item({ id: d.id, name: d.name, definition: { digest: d.digest, modes: d.modes, geometries: d.geometries } })) };
+    // The definition comes from the application's copy of the file, the mode and its channels from the fixtures in its scene. A mode that
+    // no fixture of the scene has was not measured, so it does not count as arrived.
+    const kinds = Object.entries<any>(a.definitions).filter(([, d]) => d), used = (file: string, mode: string) => rows.filter((f) => f.profile === file && f.mode === mode);
+    const modes = (file: string, d: any) => d.modes.flatMap((m: any) => { const f = used(file, m.name); return f.length ? [{ ...m, footprint: f.find((x) => x.channels !== m.footprint)?.channels ?? m.footprint }] : []; });
+    return { ...base, items: kinds.map(([file, d]) => item({ id: d.id, name: d.name, definition: { digest: d.digest, modes: modes(file, d), geometries: d.geometries } })) };
   }
   if (r.format === 'mvr') return {
-    ...base, files: [...new Set(rows.map((f) => f.profile))].map((path) => ({ path, found: true })),
+    ...base, files: [...new Set(rows.map((f) => f.profile))].map((path) => ({ path, found: !!a.definitions[path] })),
+    problems: rows.filter((f) => f.breaks.length !== 1).map((f) => `${f.name} has ${f.breaks.length} DMX breaks, and one is compared`),
     items: rows.map((f) => item({
       id: f.id, name: f.name, parent: f.parent === 'Bar & clamps' ? 'BAR' : null, position: f.position, axes: f.turn, focus: ['P1', 'P2'].includes(f.target?.id) ? f.target.position : null,
       patch: { universe: f.breaks[0].universe, address: f.breaks[0].address, mode: f.mode, footprint: f.channels },
@@ -91,19 +95,20 @@ export function readAccount(r: Run, a: Account): Readback {
   // No application names the layers of a stage. The wall is only in set.usda, so its arrival shows that the layer was opened.
   return { ...base, fps: usd ? a.fps : null, items, files: usd ? [...pictures, { path: 'set.usda', found: items.some((i) => i.name === 'wall') }] : pictures };
 }
-/** BlenderDMX does not report its commit. The runner checks the extension against this one before it is installed. */
+/** BlenderDMX does not report its commit. The runner reads it from the clone that it packs, and writes it into the account. */
 export const DMX_BUILD = PROFILES.mvr.receivers[0]!.build!;
 
-export function readReturned(r: Run, file: Uint8Array): Readback {
+/** `beside`: what the application wrote next to the file. */
+export function readReturned(r: Run, file: Uint8Array, beside: readonly string[] = []): Readback {
   const text = new TextDecoder().decode(file);
   if (r.format === 'glb') { const g = readGlb(file); return { ...g, files: [...g.files, ...[...new Set(g.items.flatMap((i) => i.materials ?? []).flatMap((m) => m.textures))].map((path) => ({ path, found: true }))] }; } // its picture is inside
   // Blender writes one flat stage and copies the picture to textures/.
-  if (r.format === 'usd') { const u = readUsda('root.usda', { 'root.usda': text }, ['textures/paint.png']), own = (x: string) => x.replace(/^textures\//, ''); return { ...u, items: u.items.map((i) => ({ ...i, materials: i.materials?.map((m) => ({ ...m, textures: m.textures.map(own) })) ?? null })), files: [...u.files.map((f) => ({ ...f, path: own(f.path) })), { path: 'set.usda', found: u.items.some((i) => i.name === 'wall') }] }; }
+  if (r.format === 'usd') { const u = readUsda('root.usda', { 'root.usda': text }, beside), own = (x: string) => x.replace(/^textures\//, ''); return { ...u, items: u.items.map((i) => ({ ...i, materials: i.materials?.map((m) => ({ ...m, textures: m.textures.map(own) })) ?? null })), files: [...u.files.map((f) => ({ ...f, path: own(f.path) })), { path: 'set.usda', found: u.items.some((i) => i.name === 'wall') }] }; }
   // FreeCAD numbers the occurrences itself, so its "1" is no id of ours.
   const s = fromCad(readStep(text), 'step');
   return { ...s, items: s.items.map((i) => ({ ...i, id: null })) };
 }
-export function judge(r: Run, a: Account, returned?: Uint8Array): Report {
-  return qualify(PROFILES[r.format], { source: sourceOf(r), use: r.use, writer: 'hand-written fixture', target: { name: a.tool, version: a.version }, file: fileOf(r), application: readAccount(r, a), ...(returned ? { returned: readReturned(r, returned) } : {}), ...(MAPPING[r.format] ? { mapping: MAPPING[r.format]! } : {}) });
+export function judge(r: Run, a: Account, returned?: Uint8Array, beside?: readonly string[]): Report {
+  return qualify(PROFILES[r.format], { source: sourceOf(r), use: r.use, writer: 'hand-written fixture', target: { name: a.tool, version: a.version }, file: fileOf(r), application: readAccount(r, a), ...(returned ? { returned: readReturned(r, returned, beside) } : {}), ...(MAPPING[r.format] ? { mapping: MAPPING[r.format]! } : {}) });
 }
-export const summary = (x: Report) => ({ stages: Object.fromEntries(Object.entries(x.stages).map(([k, v]) => [k, v.state])), qualified: x.qualified, mandatory: x.losses.mandatory, other: x.losses.other });
+export const summary = (x: Report) => ({ stages: Object.fromEntries(Object.entries(x.stages).map(([k, v]) => [k, v.state])), qualified: x.qualified, mandatory: x.losses.mandatory, other: x.losses.other, unexpected: x.comparisons.application?.unmatched ?? [] });

@@ -69,10 +69,10 @@ def keys(o):
 
 
 def constraint_keys(o):
-    """USD movement stays in the file and is read through a cache, so it has no key frames."""
+    """USD movement stays in the file and is read through a cache, so it has no key frames. Every frame is looked at."""
     if not any(c.type == "TRANSFORM_CACHE" for c in o.constraints):
         return None
-    rate, start, rows, frames = scene.render.fps / scene.render.fps_base, scene.frame_current, [], [scene.frame_start, scene.frame_end]
+    rate, start, rows, frames = scene.render.fps / scene.render.fps_base, scene.frame_current, [], list(range(scene.frame_start, scene.frame_end + 1))
     for t in frames:
         scene.frame_set(t)
         rows.append(list(o.matrix_world.translation))

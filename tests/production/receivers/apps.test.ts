@@ -22,7 +22,7 @@ const record = JSON.parse(readFileSync(at('docs/evidence/receiver-runs.json'), '
 const sha = (b: Uint8Array) => createHash('sha256').update(b).digest('hex');
 const runOf = (id: string): Run => RUNS.find((r) => r.id === id)!, recorded = (id: string) => runs.find((r) => r.id === id);
 const returned = (r: any) => (r.returned ? Buffer.from(r.returned.base64, 'base64') : undefined);
-const judged = (id: string, change: (account: any) => void = () => {}) => { const r = recorded(id), a = structuredClone(r.account); change(a); return summary(judge(runOf(id), a, returned(r))); };
+const judged = (id: string, change: (account: any) => void = () => {}) => { const r = recorded(id), a = structuredClone(r.account); change(a); return summary(judge(runOf(id), a, returned(r), r.returned?.beside)); };
 
 /** semantics, roundTrip, and a loss that has to be named. */
 const EXPECTED: Record<string, [string, string, RegExp?]> = {
@@ -62,6 +62,9 @@ test('every pinned application ran, with one file that is right and one that los
 test('another version, another build or a changed scene does not keep the result', () => {
   assert.equal(judged('glb-blender-5', (a) => { a.version = '5.3.0'; }).stages['imported'], 'NOT_RUN');
   assert.equal(judged('glb-blender-5', (a) => { a.build = 'ffffffffffff'; }).stages['imported'], 'NOT_RUN');
+  assert.equal(judged('mvr-dmx-flat', (a) => { a.build = 'deadbeef'; }).stages['imported'], 'NOT_RUN');
+  assert.equal(judged('mvr-dmx-flat', (a) => { a.fixtures[0].breaks.push(a.fixtures[1].breaks[0]); }).stages['imported'], 'FAIL', 'a second break is not compared');
+  assert.deepEqual(judged('mvr-dmx-flat', (a) => { a.fixtures.push({ ...a.fixtures[0], id: 'one too many' }); }).unexpected, ['one too many']);
   assert.equal(judged('mvr-dmx-flat', (a) => { a.plugins.Blender = '5.3.0+x'; }).stages['imported'], 'NOT_RUN');
   assert.equal(judged('glb-godot', (a) => { a.loaded = false; a.objects = []; }).stages['imported'], 'FAIL');
   assert.equal(judged('step-freecad', (a) => { delete a.complete; }).stages['imported'], 'FAIL');
@@ -70,7 +73,14 @@ test('another version, another build or a changed scene does not keep the result
     ['glb-godot', (a) => { delete a.objects[0].custom.id; }, /identity: deck is missing/],
     ['step-freecad', (a) => { a.objects[0].volumeM3 *= 1.001; }, /dimensions: deck-1/],
     ['mvr-dmx-flat', (a) => { a.fixtures[1].target.id = 'made up'; }, /F2: focus is missing/],
+    ['mvr-dmx-flat', (a) => { a.definitions['spot.gdtf'] = null; }, /files: spot\.gdtf/],
     ['gdtf-dmx', (a) => { a.definitions['spot.gdtf'].digest = '0'; }, /not the same file/],
+    // The definition alone is not the scene: its mode and channels have to be in the fixtures too.
+    ['gdtf-dmx', (a) => { for (const f of a.fixtures) f.mode = 'zzz'; }, /mode "Basic" has gone/],
+    ['gdtf-dmx', (a) => { a.fixtures[1].channels = 99; }, /mode "Basic" has 99 channels, 3 in the source/],
+    ['gdtf-dmx', (a) => { a.fixtures = []; }, /mode "Basic" has gone/],
+    ['usd-blender', (a) => { a.objects.find((o: any) => o.name === 'cam').motion.positions[12][1] += 0.1; }, /cam: the path differs/],
+    ['usd-blender', (a) => { a.objects.find((o: any) => o.name === 'key').turn = [[1, 0, 0], [0, 1, 0], [0, 0, 1]]; }, /key: turned by 90°/],
   ];
   for (const [id, change, loss] of lost) { const r = judged(id, change); assert.equal(r.stages['semantics'], 'FAIL', id); assert.match(r.mandatory.join('\n'), loss); }
 });

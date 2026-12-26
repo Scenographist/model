@@ -66,7 +66,8 @@ these reports stay outside the envelopes.
 Product pull request 969 was merged after the pin, as `7068ed70`. It adds `sceno.intelligence.domain-receipt/v2` with the domains `render` and
 `simulation`. It was run here on product `76a14e65` with pull request 1053 added: 163 of 163 cases passed and were verified by replay, among
 them 116 measurements of the render oracle and 47 of the simulation oracle. That receipt says of itself: environment `software`, backend
-`cpu-reference`, no receiver. So it is a check of arithmetic, not of a room, a lamp or a GPU.
+`cpu-reference`, no receiver. This repository holds no record of that run, so the numbers cannot be
+checked from here. It is a check of arithmetic, not of a room, a lamp or a GPU.
 
 This repository still takes v1 only. When the pin moves past `7068ed70`, the test that expects the refusal fails, and v2 has to be read on purpose.
 

@@ -52,14 +52,15 @@ FreeCAD run passes for a `build-sheet` and fails for a `named-assembly`.
 | DXF | Blender 4.0.2 | (x, −z, y) in the drawing unit |
 | MVR, GDTF | BlenderDMX 2.3.2 (`0928495a`) on Blender 5.3.1 | 1000 · (x, −z, y) mm |
 
-Orientation is conjugated with the same axes, C·R·Cᵀ. No conversion is applied to a format it was not declared for.
+Orientation is conjugated with the same axes, C·R·Cᵀ. A USD camera or light looks along its own −Z also when Z is up, so the reader turns its
+own axes back. No conversion is applied to a format it was not declared for.
 
 ### What each reader takes
 
 | Format | Specification | Read | Refused | Listed as unread |
 |---|---|---|---|---|
-| GLB | glTF 2.0 | node tree, float positions, metallic-roughness materials, texture links, perspective cameras, punctual lights, translation keys | triangles whose corners do not come in threes, node matrices, sparse or packed accessors, every other required extension | skins, morph targets, rotation, scale and weight keys, what happens between STEP and cubic keys, further animations of a node, movement passed on to children, orthographic cameras, emissive and occlusion textures, optional extensions |
-| USD | text `#usda 1.0` | sublayers, unit, up axis, translate / rotateXYZ / scale, cubes, meshes, cameras, sphere lights, time samples | a property or prim that does not end with its line, variants, classes, other transform operations, layers whose units differ, binary USD | what references and payloads bring in, every other prim type, every value over time except translation |
+| GLB | glTF 2.0 | node tree, float positions, metallic-roughness materials, texture links, perspective cameras, punctual lights, translation keys | triangles whose corners do not come in threes, a primitive without positions, node matrices, sparse or packed accessors, every other required extension | skins, morph targets, rotation, scale and weight keys, what happens between STEP and cubic keys, further animations of a node, movement passed on to children, orthographic cameras, emissive and occlusion textures, optional extensions |
+| USD | text `#usda 1.0` | sublayers, unit, up axis, translate / rotateXYZ / scale, cubes, meshes, cameras, sphere lights, time samples | a property or prim that does not end with its line, comments with `//` or `/* */`, text in single quotes, an empty list of time samples, variants, classes, other transform operations, layers whose units differ, binary USD | what references and payloads bring in, every other prim type, every value over time except translation |
 | IFC | IFC4, ISO 10303-21 text | straight sweeps of rectangles and polylines, voids, groups, map conversion | text that is not Part 21 | other shapes, per part; other classes and a header without its description and name, as a problem |
 | STEP | AP203 and AP214, ISO 10303-21 text | planes, right cylinders, lines, arcs, assemblies | text that is not Part 21 | other surfaces, per part; other kinds of solid and solids outside the assembly, and a header without its description and name, as a problem |
 | DXF | ASCII group codes | 3DFACE, layers, `$INSUNITS` for in, ft, mm, cm, m | binary DXF | other entities, as a problem |
@@ -113,8 +114,9 @@ match through a mapping is still reported as a lost identity.
 
 What did not arrive kept nothing. An object that is missing, or that arrives twice, counts as a loss in every field that
 it carries. Before, only its identity was lost, so an empty import passed for a build sheet, a layout, a massing model and a
-fixture definition. A turn that nobody reported is `not-measured`, and so is a volume that nobody gave. A movement
-that comes back with a key for every frame is the same movement when it starts, ends and runs the same.
+fixture definition. A turn that nobody reported is `not-measured`, also for a box, whose corners look the same after half a turn.
+So is a volume that nobody gave. A movement that comes back with a key for every frame is the same movement when it starts, ends
+and runs the same. Its times have to rise. A time that comes twice or goes back is a loss.
 
 ## Historical cases, reproduced at product `0c376906`
 
@@ -145,15 +147,14 @@ npm test -- tests/production/receivers/receivers.test.ts
 SCENO_PRODUCT_PATH=../scenographist SCENO_PRODUCT_MODULES=.scratch/product-modules npm test -- tests/production/receivers/product.test.ts
 ```
 
-Observed: 20 and 6 tests, all pass.
+Observed: 21 and 6 tests, all pass.
 
 ```bash
 npm test -- tests/production/receivers/hostile.test.ts
 ```
 
-Observed: 27 tests, all pass. They include 3,600 damaged copies, 400 of each of nine good files. Each gives a
-record or a refusal. 701 still give a record, 2,898 are refused by name and one met an error that the reader did
-not expect. Nearly all damaged archives stop at the checksum, so the inner texts of MVR and GDTF are damaged on
+Observed: 31 tests, all pass. They include 3,600 damaged copies, 400 of each of nine good files. Each gives a
+record or a refusal. 698 still give a record and 2,902 are refused by name. Nearly all damaged archives stop at the checksum, so the inner texts of MVR and GDTF are damaged on
 their own as well.
 
 ## Limits

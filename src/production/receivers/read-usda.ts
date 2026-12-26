@@ -7,7 +7,7 @@
 import { Refusal } from '../../core/refusal.ts';
 import { bounded, MAX_WORDS } from '../bounded.ts';
 import type { P3 } from '../../spatial/geometry/exact.ts';
-import { SCENE, Z_UP_M, multiply, rotationXYZ, transform, type Mat3 } from '../../spatial/geometry/frames.ts';
+import { SCENE, Z_UP_M, multiply, transpose, rotationXYZ, transform, type Mat3 } from '../../spatial/geometry/frames.ts';
 import { item, type Item, type Readback } from './contract.ts';
 import { HERE } from './read-glb.ts';
 
@@ -78,7 +78,7 @@ export function parseUsda(text: string): { meta: Map<string, Value>; prims: Prim
     eat('{');
     while (!is('}')) {
       if (i >= t.length) bad(`prim ${name} is not closed`);
-      if (['def', 'over', 'class', 'variantSet'].includes(t[i]!.v) && t[i]!.k === 'word') { children.push(prim()); if (!is(';')) ended(children.at(-1)!.name); else i++; continue; }
+      if (['def', 'over', 'class', 'variantSet'].includes(t[i]!.v) && t[i]!.k === 'word') { children.push(prim()); continue; }
       // type words, then the attribute name; a value is optional
       let key = '';
       while (t[i]?.k === 'word' || is('[') || is(']')) { if (t[i]!.k === 'word') { if (key && key.includes(':') && !['custom', 'uniform', 'prepend'].includes(key)) break; key = t[i]!.v; } i++; }
@@ -89,6 +89,7 @@ export function parseUsda(text: string): { meta: Map<string, Value>; prims: Prim
       else ended(key);
     }
     i++;
+    ended(name);
     return { type, name, meta, attrs, children };
   };
   const meta = metadata(), prims: Prim[] = [];
@@ -149,7 +150,7 @@ function read(root: string, files: Readonly<Record<string, string>>, siblings: r
   };
   const local = (p: Prim, at?: number): Frame3 => {
     let linear: Mat3 = [[1, 0, 0], [0, 1, 0], [0, 0, 1]], axes = linear, origin: P3 = [0, 0, 0];
-    for (const op of list(p.attrs.get('xformOpOrder')).reverse()) { // the last listed is applied first
+    for (const op of [...list(p.attrs.get('xformOpOrder'))].reverse()) { // the last listed is applied first
       const held = p.attrs.get(String(op)) ?? p.attrs.get(`${String(op)}.timeSamples`), v = three(held instanceof Map ? sampled(held, at ?? Math.min(...held.keys()), String(op)) : held, String(op));
       if (op === 'xformOp:translate') origin = origin.map((x, k) => x + v[k]!) as unknown as P3;
       else if (op === 'xformOp:rotateXYZ') { const r = rotationXYZ(v); linear = multiply(r, linear); axes = multiply(r, axes); origin = transform(r, origin); }
@@ -181,8 +182,9 @@ function read(root: string, files: Readonly<Record<string, string>>, siblings: r
       const s = (num('size') ?? 2) / 2, moving = p.attrs.get('xformOp:translate.timeSamples'), times = [...new Set([...carried, ...(moving instanceof Map ? moving.keys() : [])])].sort((a, b) => a - b);
       const focal = num('focalLength'), gate = num('horizontalAperture'), cone = num('inputs:shaping:cone:angle');
       const vertices = p.type === 'Cube' ? [0, 1, 2, 3, 4, 5, 6, 7].map((i) => [i & 1 ? s : -s, i & 2 ? s : -s, i & 4 ? s : -s] as const) : p.type === 'Mesh' ? list(p.attrs.get('points')).map((x) => three(x, 'a point')) : null;
+      // A camera and a light look along their own −Z in every stage, so only the world around them is turned when Z is up.
       items.push(item({
-        id, name: String(p.attrs.get('scenographist:name') ?? p.name), parent: owner, position: m(w.origin), axes: w.axes,
+        id, name: String(p.attrs.get('scenographist:name') ?? p.name), parent: owner, position: m(w.origin), axes: up === 'Z' && (p.type === 'Camera' || p.type === 'SphereLight') ? multiply(w.axes, transpose(Z_UP_M.axes)) : w.axes,
         corners: vertices ? vertices.map((c) => m(transform(w.linear, c).map((x, k) => x + w.origin[k]!) as unknown as P3)) : null,
         materials: material(p),
         // Focal length and aperture are in tenths of a scene unit.

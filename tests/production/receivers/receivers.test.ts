@@ -92,10 +92,24 @@ test('what a readback does not say is not measured, and never kept', () => {
   const say = (f: Format, over: (i: Item) => Partial<Item>) => compare(PROFILES[f], CASES[f].source, { ...CASES[f].good, items: CASES[f].good.items.map((i) => ({ ...i, ...over(i) })) }).fields;
   assert.equal(say('mvr', () => ({ axes: null })).placement.status, 'not-measured');
   assert.equal(say('ifc', () => ({ volumeM3: null })).dimensions.status, 'not-measured');
-  // The corners of a box show its turn, so this one is measured without a matrix.
-  assert.equal(say('glb', () => ({ axes: null })).placement.status, 'kept');
+  // The corners of a box are the same after half a turn, so they do not stand in for the turn.
+  assert.equal(say('glb', (i) => (i.id === 'deck' ? { axes: null } : {})).placement.status, 'not-measured');
+  assert.match(say('glb', (i) => (i.id === 'cam' ? { axes: [[-1, 0, 0], [0, 1, 0], [0, 0, -1]] } : {})).placement.findings.join(), /cam: turned by 180°/);
+  assert.match(say('usd', (i) => (i.id === 'key' ? { axes: [[1, 0, 0], [0, 0, -1], [0, 1, 0]] } : {})).placement.findings.join(), /key: turned by 90°/);
+  assert.equal(say('mvr', () => ({ position: null })).units.status, 'not-measured');
+  assert.deepEqual([say('step', () => ({ corners: [] })).units.status, say('step', () => ({ corners: [] })).placement.status], ['not-measured', 'lost']);
+  // At the origin every unit gives the same place, so nothing can be said about the unit.
+  const near = source([item({ id: 'a', name: 'a', position: [0.5, 0, 0] })]), r = { ...CASES.mvr.good, items: [item({ id: 'a', name: 'a', position: [0, 0, 0] })] };
+  assert.deepEqual(Object.entries(compare(PROFILES.mvr, near, r).fields).filter(([, v]) => v.findings.length).map(([k]) => k), ['placement']);
   // A fixture has no size. Its distance from the origin still shows a wrong unit.
   assert.match(say('mvr', (i) => ({ position: i.position && [i.position[0] * 1000, i.position[1] * 1000, i.position[2] * 1000] })).units.findings[0]!, /millimetres were read as metres/);
+});
+
+test('an object that did not arrive loses every field that it carried', () => {
+  const full = item({ id: 'x', name: 'x', parent: 'p', position: [0, 0, 0], className: 'C', layer: 'L', materials: [{ name: 'm', textures: ['t'] }], light: { type: 'spot', coneDeg: 1 }, camera: { focalMm: 1, gateWidthMm: 1 }, motion: { times: [0], positions: [[0, 0, 0]] }, focus: [0, 0, 0], patch: { universe: 1, address: 1, mode: 'M', footprint: 1 }, definition: { digest: 'd', modes: [], geometries: [] } });
+  const c = compare(PROFILES.usd, source([full]), { ...CASES.usd.good, items: [], files: [], fps: null });
+  assert.deepEqual(Object.entries(c.fields).filter(([, v]) => v.findings.join() === 'x is missing').map(([k]) => k).sort(), ['animation', 'camera', 'classes', 'definition', 'focus', 'hierarchy', 'identity', 'layers', 'lights', 'materials', 'names', 'patch', 'placement', 'textures', 'timing', 'units']);
+  assert.ok(compare(PROFILES.usd, source([item({ id: 'x', name: 'x', volumeM3: 1 })]), { ...CASES.usd.good, items: [] }).fields.dimensions.findings.length);
 });
 
 test('objects match by id: two chairs with one name are fine, a repeated or missing id is not', () => {
@@ -203,6 +217,18 @@ test('a movement with a key for every frame is the same movement, unless it leav
   assert.deepEqual(states(baked((t) => [2 * t, 0.5 + 0.01 * Math.sin(Math.PI * t), 2])), ['lost', 'kept'], 'a bump of 1 cm between the keys');
   assert.deepEqual(states(baked((t) => [2 * t * t, 0.5, 2])), ['lost', 'kept'], 'the same path at another speed');
   assert.equal(baked((t) => [2 * t, 0.5, 2], 1.25).timing.status, 'lost');
+  const keyed = (times: number[], xs: number[], from?: Item['motion']) => {
+    const g = readers.glb(), src = from ? { ...GLB_SOURCE, items: GLB_SOURCE.items.map((i) => (i.id === 'cart' ? { ...i, motion: from } : i)) } : GLB_SOURCE;
+    return states(compare(PROFILES.glb, src, { ...g, items: g.items.map((i) => (i.id === 'cart' ? { ...i, motion: { times, positions: xs.map((x) => [x, 0.5, 2] as P3) } } : i)) }).fields);
+  };
+  assert.deepEqual(keyed([0, 0.5, 1], [0, 1, 2]), ['kept', 'kept']);
+  // A time that comes twice, goes back or is no number hides a place that nobody looks at.
+  for (const [times, xs] of [[[0, 0.5, 0.5, 1], [0, 1, 1000, 2]], [[0, 0.5, 0.2, 1], [0, 1, 1000, 2]], [[0, 0, 1], [0, 1000, 2]], [[0, 1, 1], [0, 2, 1000]], [[0, NaN, 1], [0, 1, 2]], [[0, 0.5, 1], [0, 1]], [[0, 0.5, 1], [0, 1, 2, 3]]] as const) assert.deepEqual(keyed([...times], [...xs]), ['lost', 'lost'], times.join());
+  assert.deepEqual(keyed([0.25, 0.5, 1], [0.5, 1, 2])[1], 'lost', 'it starts late');
+  // The source turns between two keys of the copy. Only the times of the source show it.
+  const bend = { times: [0, 0.5, 1], positions: [[0, 0.5, 2], [2, 0.5, 2], [0, 0.5, 2]] as P3[] };
+  assert.equal(keyed([0, 0.4, 0.6, 1], [0, 1.6, 1.6, 0], bend)[0], 'lost');
+  assert.deepEqual(keyed([0, 1], [0, 0], { times: [0], positions: [[0, 0.5, 2]] })[1], 'lost', 'one key is no movement to fill in');
 });
 
 test('angles keep their digits near zero', () => {

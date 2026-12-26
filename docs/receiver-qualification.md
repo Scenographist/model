@@ -1,6 +1,6 @@
 # Receiver qualification (#29)
 
-Seven formats were opened in the applications that the profiles pin, on 26 December 2026, on Linux without a screen.
+Six of the seven formats were opened in the applications that the profiles pin, on 26 December 2026, on Linux without a screen. IFC has no pinned application, and only a parser read it.
 **Nothing here is qualified.** Qualification also needs a named person who accepts the result for one use, and nobody has.
 
 The files are the small fixtures of this repository, not exports of the product. `imported` means that the application
@@ -41,7 +41,7 @@ The tests work out the table from it again.
 | Application | Finding | What to do |
 |---|---|---|
 | Blender 4.0.2, DXF | It ignores `$INSUNITS`. A correct file in millimetres arrives 1,000 times too large. A file in metres that claims millimetres arrives right | Write DXF for this receiver in metres |
-| Blender 5.3.1, USD | It drops `scenographist:id`, with either setting of `property_import_mode`. Objects can be told apart only by prim name, so every use that needs identity fails | Decide whether the prim name is allowed to be the identity |
+| Blender 5.3.1, USD | It drops `scenographist:id`, with the default setting that the record shows and with the two other values of `property_import_mode`, tried by hand. Objects can be told apart only by prim name, so every use that needs identity fails | Decide whether the prim name is allowed to be the identity |
 | Blender 5.3.1, USD | It leaves the scene at 24 frames a second. A 25 fps take keeps its frame numbers and plays in 1 s instead of 0.96 s. The right time of the 24 fps file is therefore no proof of anything | Set the rate by hand after import, and check it |
 | BlenderDMX 2.3.2, MVR in groups | Fixtures land 6.7 m and 7.3 m away, turned by 90°, without their focus points | Send the flat rig, which arrives right |
 | BlenderDMX 2.3.2, MVR without its GDTF | It puts its own six-channel LED par in place of each three-channel spot, without stopping. The two then share DMX addresses | Never send an MVR with a missing definition |
@@ -124,6 +124,12 @@ and the file that the application writes back.
 ## Limits
 
 - The accounts come from scripts that ran inside each application. They read its scene, not its screen. How the scene is drawn was not checked.
+- For GDTF the geometry names and the digest come from the copy of the file that BlenderDMX keeps. Only the mode and its number of channels come from the fixtures in its scene.
+- BlenderDMX does not report its commit. The build in the record is the commit of the clone that the runner packed and installed.
+- No application names the layers of a USD stage. `set.usda` counts as arrived because the wall, which only that layer holds, is there.
+- `BAR` stands for the group "Bar & clamps", and `P1` and `P2` for the focus points of the fixture. These names are written in the script.
+- A fixture with more than one DMX break makes the run fail, because only one is compared.
+- Movement in USD was read at every whole frame, not between frames.
 - Import settings were the defaults. BlenderDMX was driven without a window, so the step that copies its own profiles was called by the script.
 - glTF stores no gate. The 50 mm lens is worked out from the angle that arrived, a 36 mm gate and 16:9.
 - Two losses that could be faults of our reader were ruled out by hand: baked keys count as the same movement, and a picture inside a GLB as the same picture. The bytes of that picture were not compared.

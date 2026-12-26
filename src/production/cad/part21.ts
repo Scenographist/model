@@ -73,7 +73,9 @@ export function parsePart21(text: string): Part21 {
     eat(';');
     entities.set(id, { id, parts });
   }
-  return { schema, lacks: ['FILE_DESCRIPTION', 'FILE_NAME'].filter((x) => !new RegExp(`${x}\\s*\\(`).test(text.slice(0, start))), entities };
+  // Names inside a string or a comment are no records.
+  const header = text.slice(0, start).replace(/'(?:[^']|'')*'|\/\*[\s\S]*?\*\//g, ' ');
+  return { schema, lacks: ['FILE_DESCRIPTION', 'FILE_NAME'].filter((x) => !new RegExp(`\\b${x}\\s*\\(`).test(header)), entities };
 }
 
 /** Typed access that names the entity when something is not what the schema says. */

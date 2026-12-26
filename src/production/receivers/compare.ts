@@ -9,6 +9,8 @@ const far = (a: readonly P3[], b: readonly P3[]) => (b.length ? Math.max(...a.ma
 const spread = (a: readonly P3[], b: readonly P3[]) => Math.max(far(a, b), far(b, a));
 const middle = (c: readonly P3[]): P3 => [0, 1, 2].map((k) => { const v = c.map((p) => p[k]!); return (Math.min(...v) + Math.max(...v)) / 2; }) as unknown as P3;
 const diagonal = (c: readonly P3[]) => Math.max(...c.map((p) => gap(p, middle(c)))) * 2;
+/** Keys in order, each at its own time and with a place. Only then is there one path to compare. */
+const ordered = (m: Motion) => m.positions.length === m.times.length && m.times.every((t, k) => (k === 0 || t > m.times[k - 1]!));
 /** Where a movement is at a time: straight between two keys, still outside them. */
 const during = (m: Motion, t: number): P3 => {
   const k = m.times.findIndex((x) => x >= t);
@@ -61,7 +63,7 @@ export function compare(profile: Profile, source: Source, got: Readback, mapping
 
     if (s.corners) {
       const want = s.corners.map(to);
-      if (!g.corners) for (const f of ['placement', 'dimensions'] as const) say(f, `${id}: no shape arrived`);
+      if (!g.corners?.length) { for (const f of ['placement', 'dimensions'] as const) say(f, `${id}: no shape arrived`); silent.add('units'); }
       else {
         const ratio = diagonal(g.corners) / diagonal(want), factor = FACTORS.find(([k]) => Math.abs(ratio / k - 1) < 0.01);
         check('units', !factor, () => `${id}: ${factor![1]}`);
@@ -72,15 +74,15 @@ export function compare(profile: Profile, source: Source, got: Readback, mapping
         check('placement', off <= tol.lengthM, () => `${id}: ${metres(off)} out of place`);
       }
     } else if (s.position) {
-      if (!g.position) say('placement', `${id}: no position arrived`);
+      if (!g.position) { say('placement', `${id}: no position arrived`); silent.add('units'); }
       else {
-        const want = to(s.position), d = gap(g.position, want), factor = FACTORS.find(([k]) => Math.hypot(...want) > tol.lengthM && gap(g.position!, want.map((x) => x * k) as unknown as P3) <= tol.lengthM * Math.max(1, k));
+        const want = to(s.position), d = gap(g.position, want), factor = FACTORS.find(([k]) => Math.hypot(...want) * Math.min(1, k) > tol.lengthM && gap(g.position!, want.map((x) => x * k) as unknown as P3) <= tol.lengthM * Math.max(1, k));
         check('units', !factor, () => `${id}: ${factor![1]}`);
         check('placement', d <= tol.lengthM, () => `${id}: ${metres(d)} out of place`);
       }
     }
-    // A box shows its turn by its corners. A point does not.
-    if (s.axes && !g.axes && !s.corners) silent.add('placement');
+    // Corners do not show every turn: a box turned by 180° has the same ones.
+    if (s.axes && !g.axes) silent.add('placement');
     if (s.axes && g.axes) { const d = angleBetween(g.axes, convertOrientation(s.axes, frameChange(SCENE, got.frame))); check('placement', d <= tol.angleDeg, () => `${id}: turned by ${Number(d.toPrecision(4))}°`); }
     if (s.volumeM3 !== null) { if (g.volumeM3 === null) silent.add('dimensions'); else check('dimensions', Math.abs(g.volumeM3 / s.volumeM3 - 1) <= 1e-6, () => `${id}: ${g.volumeM3} m³, ${s.volumeM3} m³ in the source`); }
 
@@ -98,9 +100,9 @@ export function compare(profile: Profile, source: Source, got: Readback, mapping
       if (!h) say('animation', `${id}: the movement is missing`);
       else {
         // Some applications write a key for every frame. That is the same movement when it starts, ends and lies the same.
-        const baked = h.times.length > m.times.length && m.times.length > 1, near = (a: number | undefined, b: number | undefined) => Math.abs((a ?? NaN) - (b ?? NaN)) < 1e-6;
-        check('timing', baked ? near(h.times[0], m.times[0]) && near(h.times.at(-1), m.times.at(-1)) : h.times.length === m.times.length && h.times.every((t, k) => near(t, m.times[k])), () => `${id}: keys at ${h.times.join(', ')} s, ${m.times.join(', ')} s in the source`);
-        check('animation', baked ? h.positions.length === h.times.length && [...h.times, ...m.times].every((t) => gap(during(h, t), to(during(m, t))) <= tol.lengthM) : h.positions.length === m.positions.length && h.positions.every((p, k) => gap(p, to(m.positions[k]!)) <= tol.lengthM), () => `${id}: the path differs`);
+        const baked = h.times.length > m.times.length, near = (a: number | undefined, b: number | undefined) => Math.abs((a ?? NaN) - (b ?? NaN)) < 1e-6;
+        check('timing', ordered(h) && (baked ? near(h.times[0], m.times[0]) && near(h.times.at(-1), m.times.at(-1)) : h.times.length === m.times.length && h.times.every((t, k) => near(t, m.times[k]))), () => `${id}: keys at ${h.times.length > 8 ? `${h.times.slice(0, 3).join(', ')} … ${h.times.at(-1)}` : h.times.join(', ')} s, ${m.times.join(', ')} s in the source`);
+        check('animation', ordered(h) && (baked ? [...h.times, ...m.times].every((t) => gap(during(h, t), to(during(m, t))) <= tol.lengthM) : h.positions.length === m.positions.length && h.positions.every((p, k) => gap(p, to(m.positions[k]!)) <= tol.lengthM)), () => `${id}: the path differs`);
       }
     }
     if (s.focus) check('focus', !!g.focus && gap(g.focus, to(s.focus)) <= tol.lengthM, () => `${id}: focus ${g.focus ? `${metres(gap(g.focus, to(s.focus!)))} away` : 'is missing'}`);
