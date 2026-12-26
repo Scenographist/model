@@ -18,6 +18,13 @@ test('a skip that is not listed, or that has what it needs, is a problem', () =>
   assert.deepEqual(unexpected(skippedIn(OUTPUT), { SCENO_PLAYWRIGHT: '/x' }), [EXPECTED[1]!.test, 'something new (dated)']);
 });
 
+test('an excuse holds for its own reason, and once', () => {
+  const skip = { test: 'mesh.unionVolume', reason: 'the product has no such operation' };
+  assert.deepEqual(unexpected([skip], {}), []);
+  assert.deepEqual(unexpected([{ ...skip, reason: 'too slow' }], {}), [skip.test]);
+  assert.deepEqual(unexpected([skip, skip], {}), [skip.test], 'the reference has a test of the same name');
+});
+
 test('a skip that cannot be read by name still counts', () => {
   assert.equal(unread(OUTPUT), 0);
   assert.equal(unread(OUTPUT.replace('﹣ something', '\u001b[90m﹣ something')), 1);

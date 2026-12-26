@@ -23,19 +23,24 @@ const LIMIT = '--test-timeout=240000';
 const root = fileURLToPath(new URL('../', import.meta.url));
 
 /** Skipped although everything is there, and why that is right. */
-export const EXPECTED: readonly { readonly test: string; /** A variable, or a file of this repository, that ends the excuse. */ readonly unless: string | null; readonly why: string }[] = [
+export const EXPECTED: readonly { readonly test: string; /** A variable, or a file of this repository, that ends the excuse. */ readonly unless: string | null; /** What the test itself has to say, where its name alone is not enough. */ readonly reason?: string; readonly why: string }[] = [
   { test: 'refuses on this host when its sandbox is missing', unless: null, why: 'It checks a host without Bubblewrap. It runs in the normal CI.' },
   { test: 'the golden film scenes fill the frame as worked out by hand, and repeat', unless: 'SCENO_PLAYWRIGHT', why: 'It needs a browser.' },
   { test: 'the renderer draws the hand-worked numbers', unless: 'SCENO_PLAYWRIGHT', why: 'It needs a browser.' },
   { test: 'a software-rasterized viewport repeats, reports itself as software, and survives a real context loss', unless: 'SCENO_PLAYWRIGHT', why: 'It needs a browser.' },
+  { test: 'a golden scene drawn wrong in one way at a time', unless: 'SCENO_PLAYWRIGHT', why: 'It needs a browser.' },
+  { test: 'the applications give the recorded results again', unless: 'SCENO_RECEIVERS', why: 'It needs the receiving applications. docs/receiver-qualification.md says how to run it.' },
+  ...['mesh.unionVolume', 'mesh.intersectionVolume', 'polygon.offsetArea'].map((test) => ({ test, unless: null, reason: 'the product has no such operation', why: 'The pinned product does not offer it. The exact reference runs it.' })),
 ];
 
 /** The skipped tests in the output of the spec reporter, by name and reason. */
 export const skippedIn = (output: string): { test: string; reason: string }[] =>
   [...output.matchAll(/^\s*﹣ (.*?) \([\d.]+ms\)(?: # (.*))?$/gm)].map((m) => ({ test: m[1]!, reason: m[2] ?? '' }));
 const here = (path: string): boolean => existsSync(join(root, path));
-export const unexpected = (skipped: readonly { test: string }[], env: NodeJS.ProcessEnv, exists = here): string[] =>
-  skipped.map((s) => s.test).filter((t) => !EXPECTED.some((e) => e.test === t && !(e.unless && (e.unless.includes('/') ? exists(e.unless) : env[e.unless]))));
+/** Each excuse holds once: the reference and the product run tests of the same name. */
+export const unexpected = (skipped: readonly { test: string; reason?: string }[], env: NodeJS.ProcessEnv, exists = here): string[] =>
+  skipped.filter((s, i) => skipped.findIndex((o) => o.test === s.test) < i || !EXPECTED.some((e) => e.test === s.test && (e.reason === undefined || e.reason === s.reason)
+    && !(e.unless && (e.unless.includes('/') ? exists(e.unless) : env[e.unless])))).map((s) => s.test);
 
 /** The skips the reporter counted but this script could not read by name. Null when its totals are missing. */
 export function unread(output: string): number | null {
