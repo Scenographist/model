@@ -153,6 +153,14 @@ test('timeouts, refusals and false acceptance stay visible', () => {
   assert.equal(c.areas.find((a) => a.area === 'retrieval')!.passes, 16);
 });
 
+test('an area never adds work classes together', () => {
+  const c = only(setup({ edit: () => failFirst('ci', 10) }).input), scored = c.classes.filter((x) => x.assigned);
+  assert.equal(new Set(c.areas.map((a) => `${a.area} ${a.taskClass}`)).size, c.areas.length);
+  // Some area holds more than one class, and each keeps its own result there.
+  assert.ok(c.areas.some((a) => c.areas.some((b) => b !== a && b.area === a.area && b.rate !== a.rate)));
+  for (const x of scored) assert.deepEqual(c.areas.filter((a) => a.taskClass === x.taskClass).reduce((n, a) => [n[0]! + a.passes, n[1]! + a.assigned], [0, 0]), [x.passes, x.assigned], x.taskClass);
+});
+
 test('human decisions are compared with the scorer without changing the score', () => {
   const s = setup({ edit: () => failFirst('routine', 1) }), r = s.input.runs[0]!, review = (reviewer: string, decisions: Record<string, 'acceptable' | 'unacceptable'>) => row(only({ ...s.input, runs: [{ ...r, humanReview: { reviewer, decisions } }] }), 'routine');
   const x = review('person', { 'routine-1': 'acceptable', 'routine-2': 'acceptable', 'routine-3': 'unacceptable', 'ci-1': 'acceptable' });

@@ -14,7 +14,7 @@ Scores several local candidates on the same private tasks. Nothing real has been
 
 - **Thresholds** are the product's. A campaign may be stricter, never looser, and is registered by digest before the first run.
 - **Variants of one task are not separate trials.** A run that holds any is blocked.
-- **Classes are never pooled.** There is no overall pass rate. A failed security or provenance task is listed by itself.
+- **Classes are never pooled.** There is no overall pass rate, and an area such as coding shows each class in its own row. A failed security or provenance task is listed by itself.
 - **Every started run is reported.** If a candidate ran twice, its weakest run counts.
 - **Only the model may differ** between candidates, and only the arm within one candidate.
 - **Interventions** are counted by someone other than the producer. The product has set no limit, so every class stays blocked until the owner does. A campaign with a limit must say who set it. The code checks that it was not the producer, and cannot check that it was the owner.

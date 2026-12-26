@@ -11,7 +11,7 @@ import { ARMS, qualificationBlockers, scoreArm, type Arm, type ArmScore, type Ma
 import { AREA_OF, AREAS, campaignDigest, MANDATORY, validateCampaign, type Area, type Campaign, type Policy } from './campaign.ts';
 import { paired, wilson, type Interval, type Paired } from './stats.ts';
 
-export const TRIAL_REPORT_SCHEMA = 'sceno.model.trial-report/v1';
+export const TRIAL_REPORT_SCHEMA = 'sceno.model.trial-report/v2';
 
 /** Written down by the operator when a run begins, before its result is known. */
 export interface RunStart { runId: string; candidateId: string; arm: Arm }
@@ -67,7 +67,8 @@ export interface CandidateResult {
   arm: Arm;
   evidenceClass: EvidenceClass | null;
   classes: ClassResult[];
-  areas: (Tally & { area: Area })[];
+  /** One row for each area and work class. An area has no rate of its own: that would add classes together. */
+  areas: (Tally & { area: Area; taskClass: TaskClass })[];
   /** Security or provenance tasks that did not pass, in any run. Shown first and never averaged. */
   mandatoryFailures: { runId: string; taskId: string; taskClass: TaskClass; outcome: string }[];
   /** Every class measured, every threshold met and no mandatory failure. It is still not a qualification. */
@@ -205,7 +206,7 @@ export function reportTrials(i: TrialInput): TrialReport {
     const mandatoryFailures = runs.flatMap((r) => r.score.tasks.filter((t) => MANDATORY.includes(t.taskClass) && t.outcome !== 'pass').map((t) => ({ runId: r.record.runId, taskId: t.taskId, taskClass: t.taskClass, outcome: t.outcome })));
     return {
       candidateId, arm, evidenceClass: runs.every((r) => r.score.evidenceClass === 'measured') ? 'measured' : 'synthetic', classes, mandatoryFailures,
-      areas: AREAS.flatMap((area) => { const t = weakest.score.tasks.filter((x) => AREA_OF[x.family] === area); return t.length ? [{ area, ...tally(t, p.z) }] : []; }),
+      areas: AREAS.flatMap((area) => TASK_CLASSES.flatMap((taskClass) => { const t = weakest.score.tasks.filter((x) => AREA_OF[x.family] === area && x.taskClass === taskClass); return t.length ? [{ area, taskClass, ...tally(t, p.z) }] : []; })),
       allThresholdsMet: !mandatoryFailures.length && classes.every((x) => x.status === 'thresholds-met'),
     };
   });
