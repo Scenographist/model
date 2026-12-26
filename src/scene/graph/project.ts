@@ -132,6 +132,13 @@ export async function projectExperience(contract: SceneContract, readers: Produc
       ...(o.provenance === "visual only" ? { issues: ["visual only: the box is not a measurement of the mesh"] } : {}),
     });
     link({ area: "geometry", kind: "represents", from: shape, to: node, cardinality: "one-to-one", source });
+    if (o.kind === "camera") {
+      const p = o.params, lens = add({
+        area: "objects", kind: "camera", key: o.id, label: o.name, source: at(`/objects/${i}/params`), frame: "scene-world", units: { sensorWidth: "mm", sensorHeight: "mm", focalLength: "mm", focusDistance: "m" },
+        properties: { sensorFormat: p.sensorFormat, sensorWidth: p.sensorWidth, sensorHeight: p.sensorHeight, focalLength: p.focalLength, focusDistance: p.focusDistance, aperture: p.aperture, aspect: p.aspect },
+      });
+      link({ area: "objects", kind: "is", from: lens, to: node, cardinality: "one-to-one", source });
+    }
     if (o.kind === "opening") link({ area: "spatial-structure", kind: "opens", from: node, to: o.parentId === null ? root : ref("object", o.parentId), cardinality: "many-to-one", source: at(`/objects/${i}/parentId`), ...(o.parentId === null ? { issues: ["the opening has no host wall"] } : {}) });
   });
 
@@ -147,7 +154,7 @@ export async function projectExperience(contract: SceneContract, readers: Produc
       if (!inPalette.has(key) && !entities.has(to)) add({ area: "materials-light", kind: "material", key, label: key, source: at(`/objects/${i}/${o.kind === "part" ? "params/materialId" : "material"}`), issues: ["the name is not in the scene's palette, so its surface is unknown"] });
       link({
         area: "materials-light", kind: "assigned", from: ref("object", o.id), to, cardinality: "many-to-one", source: at(`/objects/${i}`),
-        ...(own ? {} : { provenance: { evidence: "derived", derivation: { method: "shared/scene.ts#effectiveMaterialKey", inputs: [ref("object", o.id)] } } }),
+        ...(own ? {} : { provenance: { evidence: "derived", derivation: { method: "shared/scene.ts#effectiveMaterialKey", inputs: [ref("object", o.id), ...(o.kind === "part" && o.parentId !== null ? [ref("object", o.parentId)] : [])] } } }),
       });
     }
     if (o.kind === "fixture") {

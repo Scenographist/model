@@ -10,6 +10,7 @@ import { compare, deepFreeze, Refusal } from "../../product/index.ts";
 import type { SceneContract } from "../contract/index.ts";
 import { compareGraphs, readGraph, staleReasons, type Entity } from "../graph/index.ts";
 import type { Draft, Proposal, Proposer } from "../proposals/index.ts";
+import { factsAbout, type PlaybackCode } from "./facts.ts";
 import { clearance, outlineOf, PlanChecks, round, tightest } from "./plan.ts";
 import { readQuestion } from "./read.ts";
 import { QUERY_CONTRACT, querySchema, requestSchema, type Answer, type Claim, type Evidence, type Question, type ReadAuthority, type Referent, type Result, type RevisionRecord, type SceneQuery, type Workspace } from "./types.ts";
@@ -40,7 +41,7 @@ export interface SceneAssistant {
 }
 
 export async function openSceneQuery(contract: SceneContract, workspace: Workspace, authority: ReadAuthority, proposer?: Proposer): Promise<SceneAssistant> {
-  const meaning = await contract.modules.load<Meaning>("shared/spatial-meaning.ts"), said = `shared/spatial-meaning.ts ${meaning.MEANING_VERSION}`;
+  const [meaning, playback] = await Promise.all([contract.modules.load<Meaning>("shared/spatial-meaning.ts"), contract.modules.load<PlaybackCode>("shared/playback/engine.ts")]), said = `shared/spatial-meaning.ts ${meaning.MEANING_VERSION}`;
 
   /** "No such revision" and "not yours to read" are the same answer. */
   function open(principal: string, projectId: string, sceneId: string, of: string): { view: View; record: RevisionRecord } | null {
@@ -207,6 +208,8 @@ export async function openSceneQuery(contract: SceneContract, workspace: Workspa
         const claims = [...hits.values()].sort((a, b) => compare(a.cue.nativeKey, b.cue.nativeKey)).map((h) => claim(`${label(h.cue)} depends on ${label(o)}: ${[...new Set(h.why)].join("; ")}.`, "affected", [h.cue.nativeKey, o.nativeKey], [h.cue, ...h.proof].map(record)));
         return { claims, uncertainty: [...(claims.length ? [] : [`no cue you can read refers to ${o.nativeKey}`]), "only stored references are followed; whether a cue still looks or sounds right is not checked"] };
       }
+      case "hierarchy": case "surface": case "lighting": case "camera": case "asset": case "in-frame": case "cue": case "cue-state":
+        return factsAbout(q, { view, snapshot: rec.snapshot, playback, referent, shape, claim, record, label, ask, stop });
       case "compare": {
         const other = openTake(q.from) ?? ask("unknown-revision", "from");
         if (other.view.graph.revision > view.graph.revision) return ask("wrong-order", "from");
