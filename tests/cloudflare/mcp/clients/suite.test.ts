@@ -267,7 +267,10 @@ test('the run of the real Claude Code counts as far as its record goes', () => {
   for (const r of REAL_RUNS) assert.ok(Date.parse(r.day!) <= Date.now(), 'nobody ran it in the future');
   for (const bad of [{ day: '9999-99-99' }, { day: '2026-02-30' }, { protocol: 'none' }, { evidence: { ...run.evidence!, scriptSha256: '0'.repeat(64) } }, { evidence: { ...run.evidence!, serverCommit: '0'.repeat(40) } }]) assert.throws(() => verdict('claude-code', [{ ...run, ...bad }]), /COMPATIBILITY_EVIDENCE/);
   for (const [k, v] of Object.entries({ connected: 'failed', exit: 1, read: 'partial', secondPage: 0, denied: 'ok', invalid: 'none', unavailable: 'ok', hidden: 'ok', tools: ['inventory_list'], callsReceived: ['inventory_list'], sameAnswers: false })) assert.equal(clientRun(JSON.stringify({ ...e, [k]: v })).outcome, 'differed', k);
-  for (const bad of [{ ...e, note: 'x' }, { ...e, model: 'hosted' }, { ...e, client: 'codex' }, { ...e, serverCommit: 'main' }, { ...e, protocol: 'none' }, { ...e, network: 'open' }]) assert.throws(() => clientRun(JSON.stringify(bad)), /COMPATIBILITY_EVIDENCE/);
+  const jobs = e['jobs'] as JsonObject, server = jobs['server'] as JsonObject;
+  for (const [k, v] of Object.entries({ exit: 1, tools: ['job_get'], submitted: 'ok', waiting: 'ok', finished: 'unknown', cancelled: 'done', tooLong: 'ok', cancelSent: false, beforeRevocation: 'denied', listsRead: 1, afterRevocation: 'ok', callsReceived: ['job_get'] })) assert.equal(clientRun(JSON.stringify({ ...e, jobs: { ...jobs, [k]: v } })).outcome, 'differed', k);
+  for (const [k, v] of Object.entries({ sends: 2, effects: 2, stopped: 0, revoked: false })) assert.equal(clientRun(JSON.stringify({ ...e, jobs: { ...jobs, server: { ...server, [k]: v } } })).outcome, 'differed', k);
+  for (const bad of [{ ...e, jobs: {} }, { ...e, note: 'x' }, { ...e, model: 'hosted' }, { ...e, client: 'codex' }, { ...e, serverCommit: 'main' }, { ...e, protocol: 'none' }, { ...e, network: 'open' }]) assert.throws(() => clientRun(JSON.stringify(bad)), /COMPATIBILITY_EVIDENCE/);
 });
 
 test('a fixed value may be written as const or as enum, and nothing else may differ', () => {

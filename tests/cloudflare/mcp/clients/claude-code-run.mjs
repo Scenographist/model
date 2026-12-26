@@ -16,7 +16,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
-import { TARGETS } from '../../../../src/cloudflare/mcp/server/fixtures.ts';
+import { refOf, TARGETS } from '../../../../src/cloudflare/mcp/server/fixtures.ts';
 
 const [program, day, out] = [resolve(process.argv[2]), process.argv[3], resolve(process.argv[4])];
 const devices = readFileSync('/proc/net/dev', 'utf8').split('\n').slice(2).map((l) => l.split(':')[0].trim()).filter(Boolean);
@@ -25,13 +25,13 @@ if (existsSync('/etc/claude-code')) throw new Error('this machine has settings o
 // A new network starts with its loopback device switched off: SIOCSIFFLAGS with IFF_UP and IFF_RUNNING.
 execFileSync('python3', ['-I', '-c', "import fcntl,socket,struct;fcntl.ioctl(socket.socket(),0x8914,struct.pack('16sh14x',b'lo',0x41))"]);
 const root = fileURLToPath(new URL('../../../../', import.meta.url)), git = (...args) => execFileSync('git', ['-C', root, ...args], { encoding: 'utf8' }).trim();
-if (git('status', '--porcelain', '--', 'src', 'contracts/cloudflare/mcp/clients/claude-code.mcp.json')) throw new Error('src or the settings have changes that no commit holds');
+if (git('status', '--porcelain', '--', 'src', 'contracts/cloudflare/mcp/clients/claude-code.mcp.json', 'tests/cloudflare/mcp/clients/jobs-server.mjs')) throw new Error('src, the settings or the server with jobs have changes that no commit holds');
 const template = join(root, 'contracts/cloudflare/mcp/clients/claude-code.mcp.json'), NAME = 'cloudflare_fixture', PREFIX = `mcp__${NAME}__`;
 const home = mkdtempSync(join(tmpdir(), 'claude-code-run-'));
 
 /** The calls that the stand-in for the model asks for, one after the other. */
 const base = () => ({ v: 1, requestId: randomUUID(), target: TARGETS.stage });
-const plan = [
+const reads = [
   ['read', 'inventory_list', () => ({ ...base(), kind: 'all', page: { limit: 2 } })],
   ['secondPage', 'inventory_list', (seen) => ({ ...base(), kind: 'all', page: { limit: 2, cursor: seen.read.next } })],
   ['denied', 'inventory_list', () => ({ ...base(), target: TARGETS.gallery, kind: 'all' })],
@@ -39,7 +39,19 @@ const plan = [
   ['unavailable', 'logs_summary', () => ({ ...base(), window: { from: '2026-01-01T00:00:00.000Z', to: '2026-01-01T01:00:00.000Z' } })],
   ['hidden', 'preview_toggle', () => ({ ...base() })],
 ];
-let offered = null;
+/** The second run, against jobs-server.mjs. That file says what each call does there. */
+const job = (step) => (seen) => ({ ...base(), target: TARGETS.stageApi, jobRef: seen[step].data.ref });
+const lives = [
+  ['submitted', 'preview_toggle', () => ({ ...base(), target: TARGETS.stageApi, planRef: refOf('plan 1') })],
+  ['waiting', 'job_get', job('submitted')],
+  ['finished', 'job_get', job('submitted')],
+  ['second', 'preview_toggle', () => ({ ...base(), target: TARGETS.stageApi, planRef: refOf('plan 2') })],
+  ['cancelled', 'job_cancel', job('second')],
+  ['tooLong', 'worker_inspect', () => ({ ...base(), target: TARGETS.stageApi })],
+  ['beforeRevocation', 'change_plan', () => ({ ...base(), target: TARGETS.stageApi, setting: 'observability', enabled: true })],
+  ['afterRevocation', 'inventory_list', () => ({ ...base(), kind: 'all' })],
+];
+let plan = reads, offered = null;
 const seen = {}, asked = {}, texts = {};
 const textOf = (c) => (typeof c === 'string' ? c : (c ?? []).filter((p) => p.type === 'text').map((p) => p.text).join(''));
 function answer(body) {
@@ -92,13 +104,13 @@ try {
   const { mcpServers } = JSON.parse(readFileSync(template, 'utf8')), s = mcpServers[NAME], settings = join(home, 'mcp.json');
   writeFileSync(settings, JSON.stringify({ mcpServers: { [NAME]: { ...s, command: process.execPath, args: [relay, log, s.command, ...s.args] } } }));
   const version = (await run(['--version'])).stdout.trim().split(' ')[0];
-  const names = [...new Set(plan.map(([, n]) => PREFIX + n)), `${PREFIX}change_plan`, `${PREFIX}worker_inspect`].join(',');
+  const names = [...new Set([...reads, ...lives].map(([, n]) => PREFIX + n)), `${PREFIX}change_plan`, `${PREFIX}worker_inspect`].join(',');
   const args = (file) => ['-p', 'Follow the plan.', '--mcp-config', file, '--strict-mcp-config', '--allowedTools', names, '--output-format', 'stream-json', '--verbose', '--max-turns', '12'];
   // First with the settings exactly as published, only to see that the server connects.
   const plain = await run([...args(template).slice(0, -1), '1']);
   const init = plain.stdout.split('\n').filter(Boolean).map((l) => JSON.parse(l)).find((m) => m.type === 'system' && m.subtype === 'init');
-  for (const o of [seen, asked, texts]) for (const k of Object.keys(o)) delete o[k];
-  offered = null;
+  const again = () => { for (const o of [seen, asked, texts]) for (const k of Object.keys(o)) delete o[k]; offered = null; };
+  again();
   const r = await run(args(settings));
   const lines = readFileSync(log, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)), whole = (way) => lines.filter(([w]) => w === way).map(([, t]) => t).join('').split('\n').filter(Boolean).map((l) => JSON.parse(l)), sent = whole('out'), got = whole('in');
   const record = {
@@ -109,6 +121,20 @@ try {
     callsReceived: sent.filter((m) => m.method === 'tools/call').map((m) => m.params.name),
     // The model reads the same facts that the server sent, in either of the two forms.
     sameAnswers: plan.slice(0, 5).every(([step]) => got.some((m) => isDeepStrictEqual(m.result?.structuredContent, seen[step]))),
+  };
+  // The same program with jobs, a call that takes too long and a session that ends. It may wait three seconds for a tool.
+  again(); plan = lives;
+  const facts = join(home, 'facts.json'), relayed = join(home, 'relay-jobs.jsonl'), jobs = join(home, 'jobs.json');
+  writeFileSync(jobs, JSON.stringify({ mcpServers: { [NAME]: { ...s, command: process.execPath, args: [relay, relayed, process.execPath, join(root, 'tests/cloudflare/mcp/clients/jobs-server.mjs'), facts] } } }));
+  const second = await run(args(jobs), { MCP_TOOL_TIMEOUT: '3000' });
+  const whole2 = readFileSync(relayed, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)), said = whole2.filter(([w]) => w === 'out').map(([, t]) => t).join('').split('\n').filter(Boolean).map((l) => JSON.parse(l)), state = (step) => seen[step]?.data?.state ?? 'none';
+  const slow = said.find((m) => m.params?.name === 'worker_inspect')?.id;
+  record.jobs = {
+    exit: second.code, tools: offered ?? [], submitted: seen.submitted?.status ?? 'none', waiting: seen.waiting?.status ?? 'none', finished: state('finished'), cancelled: state('cancelled'),
+    // The program gives up after its own time, and tells the server so.
+    tooLong: texts.tooLong?.includes('timed out') ? 'client-timeout' : seen.tooLong?.status ?? 'none', cancelSent: slow !== undefined && said.some((m) => m.method === 'notifications/cancelled' && m.params.requestId === slow),
+    beforeRevocation: seen.beforeRevocation?.status ?? 'none', listsRead: said.filter((m) => m.method === 'tools/list').length, afterRevocation: texts.afterRevocation?.includes('Unknown tool') ? 'unknown-tool' : seen.afterRevocation?.status ?? 'none',
+    callsReceived: said.filter((m) => m.method === 'tools/call').map((m) => m.params.name), server: JSON.parse(readFileSync(facts, 'utf8')),
   };
   writeFileSync(out, `${JSON.stringify(record, null, 2)}\n`);
   console.log(JSON.stringify(record));
