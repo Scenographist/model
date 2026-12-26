@@ -30,6 +30,17 @@ Reasons are codes such as `source:grant-revoked`. They never name the asset or i
 
 `RightsCache` stores results, not decisions. Every read asks the graph again, so a cache reloaded after a revocation returns nothing.
 
+## What was handed on
+
+`Downstream` keeps handoffs, scene packages and reports with the assets they rest on, by exact bytes, use and take, and with the papers they were made from.
+
+- **A handoff or scene package needs the right to export or redistribute.** A right to preview, derive or ask a third party isn't enough, and a report made under one can't become a handoff.
+- **Every read asks the graph again, for the person who reads.** After a revocation, the papers on that asset and all papers made from them return nothing. Others stay as they were.
+- It holds no decision, so a list saved before the revocation, or read under restored rights, gives the same answer.
+- Someone who may not see a source is told `unknown-paper`, the same as for a paper that never existed.
+
+This can't recall a file that somebody already downloaded. `ruling` turns a decision into the entry that a handoff (#33) records for a file.
+
 ## Restoring a backup
 
 `load` needs the backup and the newest denials: revoked grants, withdrawn digests, prohibitions, refusals, replaced terms and the identity of every record. Keep the denials apart from the backups. Rights granted after the backup are missing, and so denied.
@@ -37,7 +48,7 @@ Reasons are codes such as `source:grant-revoked`. They never name the asset or i
 ## Checks
 
 ```bash
-npm test -- tests/production/rights/rights.test.ts
+npm test -- tests/production/rights/rights.test.ts tests/production/rights/downstream.test.ts
 ```
 
 ## Limits
