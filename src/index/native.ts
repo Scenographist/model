@@ -60,14 +60,14 @@ export class NativeIndexProcess {
     child.stdout?.on("data", (b: Buffer) => this.#read(b));
   }
   /** `sha256` is what the program has to be, if the caller knows it. */
-  static async start(binary: string, { sha256, timeoutMs = 60_000 }: { sha256?: string; timeoutMs?: number } = {}): Promise<NativeIndexProcess> {
+  static async start(binary: string, { sha256, timeoutMs = 60_000, contract = NATIVE_CONTRACT }: { sha256?: string; timeoutMs?: number; contract?: string } = {}): Promise<NativeIndexProcess> {
     let actual: string;
     try { actual = createHash("sha256").update(readFileSync(binary)).digest("hex"); } catch { throw new Refusal("native-unavailable", "the native index is not built here"); }
     if (sha256 !== undefined && sha256 !== actual) throw new Refusal("native-build-mismatch", "this is another build of the native index");
     const child = spawn(binary, [], { stdio: ["pipe", "pipe", "ignore"], cwd: "/", env: {} });
     const made = new NativeIndexProcess(child, actual, timeoutMs);
     const hello = await made.ask({ op: "hello" });
-    if (hello["contract"] !== NATIVE_CONTRACT) { made.close(); throw new Refusal("native-contract", "the native index speaks another contract"); }
+    if (hello["contract"] !== contract) { made.close(); throw new Refusal("native-contract", "the native index speaks another contract"); }
     made.#parsers = hello["parsers"] as Record<string, string>;
     return made;
   }

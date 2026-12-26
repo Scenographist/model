@@ -774,6 +774,22 @@
    "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
   },
   {
+   "file": "tests/retrieval/native.test.ts",
+   "tests": [],
+   "groups": [
+    "the native search over a synthetic corpus"
+   ],
+   "reasons": [
+    "blocked: build native/ first (cargo build --release -p sceno-retrieval)"
+   ],
+   "needs": [
+    "native/target/release/sceno-retrieval, or SCENO_RETRIEVAL_BIN: the native search, built from this commit"
+   ],
+   "issue": 240,
+   "status": "ran and passed with everything there, 27 December 2026",
+   "remedy": "build native/ in the job that runs the tests (#220)"
+  },
+  {
    "file": "tests/review/outbox.test.ts",
    "tests": [],
    "groups": [
