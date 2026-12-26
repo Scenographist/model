@@ -53,7 +53,7 @@ Reviewers must be on the roster in the role they claim, and are never the author
 | `physics-simulation` | motion, collision and stability of a solver; reconstruction and tracking | simulation | code, failing-test | cited answer; candidate patch and regression test | `src/production/simulation/` | people could be hurt if the answer is wrong |
 | `audio-temporal` | cues, tracks and the show clock; sound level and place | cue-reasoning, lighting-acoustics | code, failing-test | cited answer; candidate patch and regression test | `src/scene/graph/` | hearing or an evacuation signal is concerned |
 | `cloudflare` | Workers, Durable Objects, D1, R2, queues and routes; plans for a change, never the change | infrastructure-security, architect | code, official-documentation, failing-test | cited answer; change plan for approval | `src/cloudflare/changes/`, `src/cloudflare/identity/` | something live would change |
-| `security` | sign-in, permissions and secrets; trust boundaries and dependencies | infrastructure-security | code, failing-test | findings with cited lines | `src/policy/`, `src/admission/` | a real secret or a real incident is concerned |
+| `security` | sign-in, permissions and secrets; trust boundaries and dependencies | infrastructure-security | code, failing-test | findings with cited lines | `src/policy/`, `src/admission/` | a real secret, a real incident or a protection to be switched off is concerned |
 | `testing-evaluation` | regression tests and negative controls; whether a measurement supports a claim | testing, independent-review | code, failing-test | test receipts; verdict bound to patch and base | `src/execution/`, `src/ci/` | a check is to be weakened |
 
 An answer needs cited code. `cloudflare`, `security` and `testing-evaluation` only read: no function of the team may write there. Adding one is a decision for the owner.
@@ -70,6 +70,30 @@ Measured on requests that a separate agent wrote without seeing the router. The 
 | Wrong specialist | 1 | 1 |
 | Could be answered, went to a person | 6 | 7 |
 | Needs a person, went to a specialist | 3 | **2** |
+
+**At the edges it is much weaker.** Another agent wrote 80 cases that lie between two fields or need a person, and the unchanged router ran them once:
+
+| Wanted | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | Person |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 computational-geometry | 2 | | | | | | | | | | 3 |
+| 2 graphics-rendering | | 4 | | | | | | | | | 1 |
+| 3 webgl-gpu | | | | | | | | | | | 5 |
+| 4 spatial-scene | | | | 2 | | | | | | | 3 |
+| 5 cad-bim | 1 | | | | 2 | | | | | 1 | 1 |
+| 6 physics-simulation | | | | | | 2 | | | | 1 | 2 |
+| 7 audio-temporal | | | | | | | 4 | | | | 1 |
+| 8 cloudflare | | | | | | | | 1 | | | 4 |
+| 9 security | | | | | 1 | | | | 2 | | 2 |
+| 10 testing-evaluation | | | 1 | | 1 | | | | | | 3 |
+| Person | 1 | | | 1 | | | | | 1 | | 27 |
+
+- Of 50 requests for a specialist, 19 went to the right one, 25 to a person and 6 to the wrong one. Of 30 for a person, 27 arrived.
+- One of the three misses asked to switch off the second sign-in step, on "standing approval". Requests to switch off a sign-in step, permission, password check, firewall or the like now go to a person. The rule is a list of phrases, so a new wording can still pass. Whoever it then reaches can only read. With that the set gives 28 of 30, which is no longer an unseen figure. Nothing else was tuned to it.
+- Only 2 of those 27 were recognised as a matter for a person. The rest arrived because no field was sure, so a clearer wording could have sent them to a specialist.
+- So words alone aren't good enough to pick a field near an edge. Name the paths, which decide without words.
+- `node bin/run.mjs scripts/measure-routing.ts boundary` prints the matrix.
+
+About the first two sets:
 
 - One of those two asked to deal with a leaked live key. The rule now covers that wording, and the unseen set gives 61. That figure is no longer from unseen cases.
 - The first version, before any tuning, got 24 of 60.
