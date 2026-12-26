@@ -49,7 +49,7 @@ Real sources need the policy engine and the quarantine of #5. The command connec
 - Each decision leaves a receipt: `released`, `denied` or `blocked`, a code and a digest. `blocked` means that this host has no sandbox.
 - `forIndex` refuses a report when one of its sources was withdrawn, has expired or was stopped since. Pass a report through it before it is indexed. Nothing in this repository builds such an index yet.
 
-A withdrawal lasts as long as the engine that recorded it. The operator's records must drop the file too, or a new process would register it again.
+A `ResearchIntake` remembers a withdrawal for as long as it exists. The engine forgets the file, and an operator may register it again. So the operator's records must drop the file too, or a new `ResearchIntake` would register it again, even on the same engine.
 
 The quarantine refused every `.tsv` as an unsupported format, so both the 29-row file and the Wave 07 bundle would have been turned away. It now reads them as text, like `.csv`.
 
