@@ -157,6 +157,18 @@ test('an unmeasured door is not proved too narrow, however its walls are drawn',
   // Drawn wholly on one side of the line, and as one piece with the walls across its ends.
   assert.deepEqual(way([solid('s', rect(4.1, 0, 4.3, 1.7), { role: 'wall' }), solid('n', rect(4.1, 2.3, 4.3, 4), { role: 'wall' })]), open);
   assert.deepEqual(way([solid('s', [[0, 0], [4.1, 0], [4.1, 1.7], [3.9, 1.7], [3.9, 0.2], [0, 0.2]], { role: 'wall' }), solid('n', [[0, 4], [0, 3.8], [3.9, 3.8], [3.9, 2.3], [4.1, 2.3], [4.1, 4]], { role: 'wall' })]), open);
+  // One solid with the outer wall, and only a short leg beside the door. As a measured door of 1.2 m between the same outer walls it is a way.
+  for (const leg of [0.3, 0.7, 0.9, 1.1]) {
+    const s = solid('s', [[0, 0], [4.1, 0], [4.1, leg + 0.2], [3.9, leg + 0.2], [3.9, 0.2], [0, 0.2]], { role: 'wall' }), n = solid('n', [[0, 4], [0, 3.8], [3.9, 3.8], [3.9, 3.8 - leg], [4.1, 3.8 - leg], [4.1, 4]], { role: 'wall' });
+    for (const turn of [0, 33]) assert.deepEqual(way([s, n], turn), open, `legs of ${leg} m, turned by ${turn}°`);
+    const v = pair({ solids: [s, n], portals: [door(0.6, { provenance: 'unknown' })] });
+    assert.deepEqual([routeClearance(v, [FROM, TO], body()).answer, routeClearance(v, [[2, 2], [2, 0.5]], body()).answer], ['unknown', 'no'], 'the outer wall is no part of the stretch');
+  }
+  // The same with the outer wall of the other room.
+  const right = solid('s', [[8, 0], [8, 0.2], [4.1, 0.2], [4.1, 0.9], [3.9, 0.9], [3.9, 0]], { role: 'wall' }), w = pair({ solids: [right], portals: [door(0.6, { provenance: 'unknown' })] });
+  assert.deepEqual([routeClearance(w, [FROM, TO], body()).answer, routeClearance(w, [[6, 2], [6, 0.5]], body()).answer], ['unknown', 'no']);
+  // A partition right behind the shared wall proves it too.
+  assert.equal(way([wall('s', 0, 1.7), wall('n', 2.3, 4), solid('behind', rect(4.2, 0, 4.3, 4), { role: 'wall' })])[0], 'no');
   // A wall that crosses the other room still proves it.
   assert.equal(way([wall('s', 0, 1.7), wall('n', 2.3, 4), solid('across', rect(5, 0, 5.2, 4), { role: 'wall' })])[0], 'no');
   // The path touches a thick wall and not the line where the rooms meet.

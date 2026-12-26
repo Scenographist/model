@@ -56,9 +56,11 @@ test('contested cases say so in every report', () => {
 });
 
 test('a door in front of its wall is not in it', () => {
-  const door = fixture('architecture-door-in-wall'), at = (z: number, turn = 0) => { const input = structuredClone(door.input) as any; const o = input.scene.objects.find((x: any) => x.id === 'door-1'); o.position.z = z; o.rotation.y = turn; return observe(input, [], door.manifest.requirements).verdict.verdict; };
+  const door = fixture('architecture-door-in-wall'), at = (z: number, turn = 0, tilt = 0) => { const input = structuredClone(door.input) as any; const o = input.scene.objects.find((x: any) => x.id === 'door-1'); o.position.z = z; o.rotation.y = turn; o.rotation.x = tilt; return observe(input, [], door.manifest.requirements).verdict.verdict; };
   // Wall and door are both 0.2 m deep, so they part at 0.2 m.
-  assert.deepEqual([0, 0.1, 0.19, 0.2, 1.5, -5].map(at), ['accept', 'accept', 'accept', 'reject', 'reject', 'reject']);
+  assert.deepEqual([0, 0.1, 0.19, 0.2, 1.5, -5].map((z) => at(z)), ['accept', 'accept', 'accept', 'reject', 'reject', 'reject']);
   // 1 m wide: turned by 11° it reaches 0.19 m across the wall, by 12° 0.21 m.
   assert.deepEqual([90, -90, 45, 12, 11, 180].map((turn) => at(0, turn)), ['reject', 'reject', 'reject', 'reject', 'accept', 'accept']);
+  // 2.1 m high: tilted by 5° it reaches 0.18 m across the wall, by 6° 0.22 m.
+  assert.deepEqual([5, 6].map((tilt) => at(0, 0, tilt)), ['accept', 'reject']);
 });

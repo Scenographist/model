@@ -50,21 +50,38 @@ export function sharedWall(scene: RouteScene, p: Portal): readonly [P2, P2] {
   return [ends.map((e) => e[0]).reduce((c, d) => (along(c) >= along(d) ? c : d)), ends.map((e) => e[1]).reduce((c, d) => (along(c) <= along(d) ? c : d))];
 }
 
-const crosses = ([a, b]: readonly [P2, P2], [c, d]: readonly [P2, P2]) => { const side = (p: P2, q: P2, r: P2) => Math.sign((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])); return side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0; };
-export const segmentGap = (s: readonly [P2, P2], t: readonly [P2, P2]) => (crosses(s, t) ? 0 : Math.min(...s.map((p) => pointSegmentDistance(p, ...t)), ...t.map((p) => pointSegmentDistance(p, ...s))));
+/** How far from the line where two rooms meet their wall may be drawn, and how thick it can be on either side of that line. */
+const BESIDE_M = 0.15, THICK_M = 1;
 
 /**
- * Whether this wall solid stands along the stretch where the door is. All such walls are
- * in doubt, not only the one at a jamb: a wall may be drawn in pieces, or end short of the
- * door. One that only meets the stretch, longer than 1 m across it and at most 1 m along it, stays.
+ * What stays of a wall when a door can be anywhere on the stretch, as convex pieces, or
+ * null when the wall is not beside it. The wall is cut into strips across the stretch. A
+ * strip next to the line and no more than 1 m deep can hold the door and goes. A deeper one
+ * is a wall that meets the stretch and stays, also when both are drawn as one solid.
  */
-export function alongDoor(s: Solid, stretch: readonly [P2, P2]): boolean {
-  if (s.role !== 'wall') return false;
-  const gap = s.outline.some((_, i) => segmentGap([s.outline[i]!, s.outline[(i + 1) % s.outline.length]!], stretch) <= 0.25) || locate(stretch[0], s.outline) !== 'outside';
-  if (!gap) return false;
-  const [a, b] = stretch, l = Math.hypot(b[0] - a[0], b[1] - a[1]), u: P2 = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], size = (f: (p: P2) => number) => Math.max(...s.outline.map(f)) - Math.min(...s.outline.map(f));
-  return size((p) => p[0] * u[1] - p[1] * u[0]) <= 1 || size((p) => p[0] * u[0] + p[1] * u[1]) > 1;
+export function besideDoor(s: Solid, [a, b]: readonly [P2, P2]): readonly (readonly P2[])[] | null {
+  if (s.role !== 'wall') return null;
+  const l = Math.hypot(b[0] - a[0], b[1] - a[1]), u: P2 = [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
+  // [along the stretch, across it]
+  const pts = s.outline.map((p): P2 => { const x = p[0] - a[0], y = p[1] - a[1]; return [x * u[0] + y * u[1], y * u[0] - x * u[1]]; }), back = ([x, y]: P2): P2 => [a[0] + x * u[0] - y * u[1], a[1] + x * u[1] + y * u[0]];
+  const xs = pts.map((p) => p[0]), lo = Math.min(...xs), hi = Math.max(...xs), cuts = [...xs, ...[0, l].filter((x) => x > lo && x < hi)].sort((x, y) => x - y), kept: (readonly P2[])[] = [];
+  let gone = false;
+  for (let i = 1; i < cuts.length; i++) {
+    const x0 = cuts[i - 1]!, x1 = cuts[i]!, mid = (x0 + x1) / 2;
+    // What rounding makes of an edge that runs straight across.
+    if (x1 - x0 < 1e-4) continue;
+    const edges = pts.flatMap((p, k) => { const q = pts[(k + 1) % pts.length]!, at = (x: number) => p[1] + ((x - p[0]) / (q[0] - p[0])) * (q[1] - p[1]); return (p[0] < mid) !== (q[0] < mid) ? [[at(x0), at(x1), at(mid)] as const] : []; }).sort((p, q) => p[2] - q[2]);
+    for (let k = 0; k + 1 < edges.length; k += 2) {
+      const [p, q] = [edges[k]!, edges[k + 1]!], low = Math.min(p[0], p[1]), high = Math.max(q[0], q[1]);
+      if (mid > 0 && mid < l && low <= BESIDE_M && high >= -BESIDE_M && low >= -THICK_M && high <= THICK_M) gone = true;
+      else kept.push([[x0, p[0]], [x1, p[1]], [x1, q[1]], [x0, q[0]]].map((v) => back(v as unknown as P2)));
+    }
+  }
+  return gone ? kept : null;
 }
+/** The solid without what any of the stretches takes, in pieces with its own id. Itself when nothing goes. */
+export const withoutDoors = (s: Solid, stretches: readonly (readonly [P2, P2])[]): readonly Solid[] =>
+  stretches.reduce<readonly Solid[]>((parts, at) => parts.flatMap((x) => besideDoor(x, at)?.map((outline) => ({ ...x, outline })) ?? [x]), [s]);
 
 /** Whether some way that enters no room twice goes through this portal. It picks the doors that a missing chain names, and proves nothing: a way may leave a room and come back. */
 export function couldCarry(portals: readonly Portal[], through: Portal, from: readonly string[], to: readonly string[]): boolean {
