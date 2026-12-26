@@ -6,7 +6,7 @@ What the foundation issues ask for and where it is. Checked on 26 December 2026 
 - **Part**: the gap is named.
 - **Owner**: a person has to decide or act.
 
-No review of these issues by a person is on record, and each one asks for it. So none is closed.
+The owner confirmed on 26 December 2026 that a person reviewed the merged pull requests. What still needs the owner is marked.
 
 ## Workspace, product and admission
 
@@ -40,7 +40,7 @@ No review of these issues by a person is on record, and each one asks for it. So
 | #72 | Where the broker runs | `docs/cloudflare/architecture/host-decision.md` compares machines and stores | none | **Owner** |
 | #75 | Expired, revoked and unverified grants are refused, with no other profile in their place | `identity/profile/authority.ts` | `identity/profile/authority.test.ts` | Done |
 | #75 | The same alias in two projects never crosses, and a rotated token ends old cursors | `authority.ts` | `authority.test.ts` | Done |
-| #75 | `identity.inspect` is an operation | `identity/profile/operations.ts` | `identity/profile/authority.test.ts` | Part. It works, and is not registered. The expectations of another author exist, and a person has to review them |
+| #75 | `identity.inspect` is an operation | `identity/profile/fragment.ts` | `verification/conformance/inspections.test.ts` | Done. Registered, with expectations by another author. The broker for reads does not serve local operations |
 | #82 | Ten pages, two retries, one deadline, and a short list says so | `architecture/transport/` | `transport.test.ts`, `hostile.test.ts` | Done |
 | #82 | A lost answer never causes a second write | `transport.ts` | `transport.test.ts` | Done |
 | #83 | Sensitive writes need a person, also under another name | `identity/policy/rules.ts` | `identity/policy/policy.test.ts` | Done |

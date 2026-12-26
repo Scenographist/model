@@ -1,7 +1,6 @@
 // identity.inspect for the operation catalogue (#75). Its output is the contract
 // in contracts/cloudflare/identity/profile/identity-inspect.v1.schema.json.
-// It is not registered yet. That takes three things together: this file as
-// fragment.ts, review records, and expectations in the conformance suite (#105)
+// What it must answer is in the conformance suite (#105), in inspections.ts,
 // written by somebody else than the author of this file.
 import type { JsonObject, Schema } from '../../../core/json-schema.ts';
 import { type Fragment, FRAGMENT_SCHEMA, operation, pair, request } from '../../architecture/catalog/index.ts';

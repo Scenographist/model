@@ -3,7 +3,7 @@
 import type { JsonObject } from '../../../core/json-schema.ts';
 import { sha256 } from '../../../core/digest.ts';
 import { type Catalog, compileCatalog, type Fragment, FRAGMENT_SCHEMA, object, operation, type OperationDraft, operationId, pair, type Plan, REF, request, reviewedAs, type ResourceKind as CatalogKind } from '../../architecture/catalog/index.ts';
-import identityFragment from '../profile/operations.ts';
+import identityFragment from '../profile/fragment.ts';
 import type { AllowedOp, Role, SignedDocument, TrustedSession } from '../profile/index.ts';
 import { seededIds, syntheticKey, SyntheticTenant, type Tenant, type TenantOptions } from '../profile/synthetic.ts';
 import { APPROVAL_SCHEMA, type ApprovalRequest, type ApproverDecision, SignedApprovalVerifier, signApproval } from './approvals.ts';

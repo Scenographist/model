@@ -213,6 +213,6 @@ Remove the conformance directories and this file.
 
 ## identity.inspect
 
-`tests/cloudflare/verification/conformance/inspections.ts` holds what the three views must answer, worked out by hand for one invented tenant with six grants, of which one may be relied on. Each view goes through 13 checks. `checkInspections(ask)` takes the way to ask, so the broker can go through the same checks once the operation is registered.
+`tests/cloudflare/verification/conformance/inspections.ts` holds what the three views must answer, worked out by hand for one invented tenant with six grants, of which one may be relied on. Each view goes through 13 checks. `checkInspections(ask)` takes the way to ask, so a host can go through the same checks. The operation is registered, but the broker for reads (`broker-release/compose.ts`) sends provider reads only and answers `UNAVAILABLE` for it, as for every local operation. In the main table it is therefore `blocked`, and not passed.
 
 All 39 pass since #153. Before, three failed: the permissions view listed a grant as verified although its credential was never checked, or too long ago.
