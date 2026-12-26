@@ -17,7 +17,7 @@
       "preview": "R",
       "production": "R"
     },
-    "reviewedIn": "https://github.com/Scenographist/model/pull/TODO"
+    "reviewedIn": "https://github.com/Scenographist/model/pull/150"
   },
   {
     "operation": "capability.inspect/vectorize",
