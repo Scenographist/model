@@ -377,21 +377,37 @@
    "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
   },
   {
-   "file": "tests/orchestration/workflow.test.ts",
+   "file": "tests/orchestration/workflow-refusals.test.ts",
    "tests": [
     "a patch that works but changes a file the issue does not name is not accepted",
     "a port that changes what it was given changes nothing",
     "a sealed check that was right all along ends the run without a hint",
-    "a wrong repair is tried again with the reason only, and the tries are counted",
-    "after a wrong answer in the sealed check there is no second try",
-    "an issue becomes a verified patch with a cited reason, and nothing is applied",
-    "every limit ends the run, and so does the stop",
     "evidence from another commit, a vague permission and a danger found late each end the run",
-    "it stops before spending anything when nobody fits, and before writing when the evidence is thin",
     "odd answers end the run with a record of it, and no model call is free",
     "only a receipt for this very patch, from the engine itself, counts",
     "the planner sees what was checked apart from what an author wrote, and is told of disputes",
     "the test that a plan brings has to fail first"
+   ],
+   "groups": [],
+   "reasons": [
+    "blocked: set SCENO_PRODUCT_PATH to a product checkout at the locked revision"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin",
+    "Bubblewrap that can make its namespaces"
+   ],
+   "issue": 16,
+   "status": "ran and passed with everything there, at 84933b5 and pin 0c37690, 26 December 2026",
+   "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
+  },
+  {
+   "file": "tests/orchestration/workflow.test.ts",
+   "tests": [
+    "a wrong repair is tried again with the reason only, and the tries are counted",
+    "after a wrong answer in the sealed check there is no second try",
+    "an issue becomes a verified patch with a cited reason, and nothing is applied",
+    "every limit ends the run, and so does the stop",
+    "it stops before spending anything when nobody fits, and before writing when the evidence is thin"
    ],
    "groups": [],
    "reasons": [
