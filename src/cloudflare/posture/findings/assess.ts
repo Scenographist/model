@@ -3,6 +3,7 @@ import type { Clock } from '../../../core/clock.ts';
 import { digestJson } from '../../../core/digest.ts';
 import { Refusal } from '../../../core/refusal.ts';
 import { type Baseline, contentOf, type Exceptions, type Problem, type Rejected, type RuleId, SEVERITIES, type Severity } from './contract.ts';
+import type { View } from '../controls/index.ts';
 import type { Posture } from './posture.ts';
 import { type Check, type Extent, type Outcome, type Rule, ruleRefOf, RULES } from './rules.ts';
 
@@ -70,6 +71,21 @@ const byText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 const keyOf = (c: Pick<Check, 'rule' | 'target' | 'subject'>): string => JSON.stringify([c.rule, c.target, c.subject]);
 const iso = (ms: number): string => new Date(ms).toISOString();
 
+/**
+ * What was read and what no part of the baseline names. Nobody judged it, so that is said. It is not a finding:
+ * the baseline may leave it out for a good reason. Public Workers and buckets have words of their own (`rules.ts`).
+ */
+function notNamed(p: Posture, b: Baseline): string[] {
+  const zones = (view: View, named: readonly string[]): boolean => p.controls.some((s) => s.view === view && !named.includes(s.target));
+  const there = (view: View, type: string, named: readonly string[], whole: readonly string[] = []): boolean => p.controls.some((s) => s.view === view && !whole.includes(s.target) && s.controls.some((c) => c.type === type && c.state !== 'absent' && !named.includes(c.target)));
+  const of = (list: readonly { readonly target: string }[]): string[] => list.map((x) => x.target);
+  return [
+    ...(zones('tls', of(b.tls)) ? ['tls-zone-not-in-baseline'] : []), ...(zones('waf', of(b.waf)) ? ['waf-zone-not-in-baseline'] : []), ...(there('dns', 'dns-record', of(b.dns), b.dnsZones) ? ['dns-record-not-in-baseline'] : []),
+    ...(there('access', 'access-app', of(b.access)) ? ['access-app-not-in-baseline'] : []), ...(there('apiShield', 'api-operation', of(b.api), b.apiZones) ? ['api-operation-not-in-baseline'] : []),
+    ...(p.workers.some((w) => !b.bindings.includes(w.target)) ? ['worker-bindings-not-in-baseline'] : []),
+  ];
+}
+
 export interface AssessInput {
   readonly posture: Posture;
   readonly baseline: Baseline;
@@ -98,7 +114,7 @@ export function assess({ posture, baseline, exceptions: given = null, clock, ref
   const exceptions = given === 'not-usable' ? null : given;
   const now = clock.now(), maxAge = baseline.maxAgeMinutes * 60_000;
   for (const d of [baseline, ...(exceptions ? [exceptions] : [])]) if (d.project !== posture.project || d.environment !== posture.environment) throw new Refusal('DENIED', 'the document belongs to another project or environment');
-  const checks: Check[] = [], extents: Extent[] = [], notes = new Set<string>(), findings: Finding[] = [], summary: RuleSummary[] = [];
+  const checks: Check[] = [], extents: Extent[] = [], notes = new Set<string>(notNamed(posture, baseline)), findings: Finding[] = [], summary: RuleSummary[] = [];
   const held = new Set([...posture.controls.map((s) => s.ref), ...[posture.workers, posture.dependencies, posture.exposure, posture.buckets, posture.identity ? [posture.identity] : []].flat().map((x) => x.evidence)]);
   for (const rule of rules) {
     const ruleRef = ruleRefOf(rule);

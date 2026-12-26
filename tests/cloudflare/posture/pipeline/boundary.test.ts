@@ -10,7 +10,7 @@ test('pages: every page counts, the same item twice is one, and two versions of 
   const pages = (list: (apex: string) => readonly (readonly object[])[]) => (q: Wire, w: World) => {
     if (!q.path.endsWith('/dns_records')) return null;
     const all = list(w.id('dns')), n = Number((q as unknown as { query: Record<string, string> }).query['page'] ?? 1);
-    return json({ success: true, errors: [], messages: [], result: all[n - 1] ?? [], result_info: { page: n, per_page: 100, total_pages: all.length, count: all[n - 1]?.length ?? 0, total_count: all.flat().length } });
+    return json({ success: true, errors: [], messages: [], result: all[n - 1] ?? [], result_info: { page: n, per_page: 100, total_pages: all.length, count: all[n - 1]?.length ?? 0, total_count: new Set(all.flat().map((x) => (x as { id: string }).id)).size } });
   };
   const first = Array.from({ length: 100 }, (_, i) => record(i + 1)), apex = (id: string, more: object = {}) => ({ id, type: 'CNAME', proxied: true, name: 'CANARY', content: 'x', ...more });
   const late = await sound(pages((id) => [first, [apex(id, { proxied: false })]]));
