@@ -1,0 +1,906 @@
+{
+ "schema": "sceno.model.skipped-tests/v1",
+ "note": "Tests that a run without the product skips, as CI does. Written by scripts/skips.ts --write; needs, issue, status and remedy are written by hand.",
+ "entries": [
+  {
+   "file": "tests/admission/admission.test.ts",
+   "tests": [
+    "enables no loading and no indexing, even when it is signed"
+   ],
+   "groups": [
+    "cached results",
+    "decisions",
+    "generations"
+   ],
+   "reasons": [
+    "SCENO_PRODUCT_PATH is not set: the product authority was not exercised"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin"
+   ],
+   "issue": 6,
+   "status": "ran and passed with everything there, at 84933b5 and pin 0c37690, 26 December 2026",
+   "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
+  },
+  {
+   "file": "tests/assistant/assistant.test.ts",
+   "tests": [
+    "answers over a synthetic repository",
+    "the public suite at the pin"
+   ],
+   "groups": [],
+   "reasons": [
+    "blocked: set SCENO_PRODUCT_PATH to a product checkout at the locked revision"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin"
+   ],
+   "issue": 14,
+   "status": "ran and passed with everything there, at 84933b5 and pin 0c37690, 26 December 2026",
+   "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
+  },
+  {
+   "file": "tests/assistant/integration.test.ts",
+   "tests": [
+    "the public suite through the authorised engine and the bounded gateway"
+   ],
+   "groups": [],
+   "reasons": [
+    "blocked: set SCENO_PRODUCT_PATH to a product checkout at the locked revision"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin"
+   ],
+   "issue": 14,
+   "status": "ran and passed with everything there, at 84933b5 and pin 0c37690, 26 December 2026",
+   "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
+  },
+  {
+   "file": "tests/ci/bundle.test.ts",
+   "tests": [],
+   "groups": [
+    "deliveries",
+    "nothing incomplete looks green",
+    "offline CI bundle",
+    "side records",
+    "the run itself"
+   ],
+   "reasons": [
+    "SCENO_PRODUCT_PATH is not set: the product authority was not exercised"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin"
+   ],
+   "issue": 18,
+   "status": "ran and passed with everything there, at 84933b5 and pin 0c37690, 26 December 2026",
+   "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
+  },
+  {
+   "file": "tests/ci/ci24.test.ts",
+   "tests": [],
+   "groups": [
+    "CI24"
+   ],
+   "reasons": [
+    "SCENO_PRODUCT_PATH is not set: the product authority was not exercised"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin"
+   ],
+   "issue": 18,
+   "status": "ran and passed with everything there, at 84933b5 and pin 0c37690, 26 December 2026",
+   "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
+  },
+  {
+   "file": "tests/cloudflare/changes/dev-release/product-conformance.test.ts",
+   "tests": [
+    "receipts, evidence and the release pair agree with the product at the pin"
+   ],
+   "groups": [],
+   "reasons": [
+    "set SCENO_PRODUCT_PATH to a clone of the product"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin"
+   ],
+   "issue": 96,
+   "status": "ran and passed with everything there, at 84933b5 and pin 0c37690, 26 December 2026",
+   "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
+  },
+  {
+   "file": "tests/cloudflare/changes/recovery/outside.test.ts",
+   "tests": [
+    "a rollback receipt is the one the product writes"
+   ],
+   "groups": [],
+   "reasons": [
+    "set SCENO_PRODUCT_PATH to a clone of the product"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin"
+   ],
+   "issue": 99,
+   "status": "ran and passed with everything there, at 84933b5 and pin 0c37690, 26 December 2026",
+   "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
+  },
+  {
+   "file": "tests/cloudflare/changes/state-changes/history.test.ts",
+   "tests": [
+    "the rules are the product's own"
+   ],
+   "groups": [],
+   "reasons": [
+    "set SCENO_PRODUCT_PATH to a clone of the product"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin"
+   ],
+   "issue": 97,
+   "status": "ran and passed with everything there, at 84933b5 and pin 0c37690, 26 December 2026",
+   "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
+  },
+  {
+   "file": "tests/cloudflare/inventory/state-map/schema.test.ts",
+   "tests": [
+    "the migrations of the pinned product"
+   ],
+   "groups": [],
+   "reasons": [
+    "SCENO_PRODUCT_PATH is not set"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin"
+   ],
+   "issue": 87,
+   "status": "ran and passed with everything there, at 84933b5 and pin 0c37690, 26 December 2026",
+   "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
+  },
+  {
+   "file": "tests/cloudflare/inventory/worker-map/config.test.ts",
+   "tests": [
+    "the pinned product"
+   ],
+   "groups": [],
+   "reasons": [
+    "SCENO_PRODUCT_PATH is not set"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin"
+   ],
+   "issue": 86,
+   "status": "ran and passed with everything there, at 84933b5 and pin 0c37690, 26 December 2026",
+   "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
+  },
+  {
+   "file": "tests/cloudflare/verification/conformance/siblings.test.ts",
+   "tests": [
+    "in a tree with every branch, no part is left out"
+   ],
+   "groups": [],
+   "reasons": [
+    "only for the integration run"
+   ],
+   "needs": [
+    "CLOUDFLARE_ALL_BRANCHES=1"
+   ],
+   "issue": 102,
+   "status": "ran and passed with everything there, at 84933b5 and pin 0c37690, 26 December 2026",
+   "remedy": "none: scripts/product-tests.ts sets it"
+  },
+  {
+   "file": "tests/evaluation/adaptation/decision.test.ts",
+   "tests": [
+    "the pinned product still denies training as a constant"
+   ],
+   "groups": [],
+   "reasons": [
+    "set SCENO_PRODUCT_PATH to a clone that holds the pinned commit"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin"
+   ],
+   "issue": 40,
+   "status": "ran and passed with everything there, at 84933b5 and pin 0c37690, 26 December 2026",
+   "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
+  },
+  {
+   "file": "tests/evaluation/contracts/product-parity.test.ts",
+   "tests": [
+    "public smoke answers match the pinned product source",
+    "task classes and tools match the product catalogue",
+    "the product scorer agrees on every text task it can express"
+   ],
+   "groups": [],
+   "reasons": [
+    "SCENO_PRODUCT_PATH is not set"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin"
+   ],
+   "issue": 7,
+   "status": "ran and passed with everything there, at 84933b5 and pin 0c37690, 26 December 2026",
+   "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
+  },
+  {
+   "file": "tests/evaluation/readiness/readiness.test.ts",
+   "tests": [
+    "the recorded product state still matches the pinned document"
+   ],
+   "groups": [],
+   "reasons": [
+    "SCENO_PRODUCT_PATH is not set"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin"
+   ],
+   "issue": 36,
+   "status": "ran and passed with everything there, at 84933b5 and pin 0c37690, 26 December 2026",
+   "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
+  },
+  {
+   "file": "tests/evaluation/trials/product-parity.test.ts",
+   "tests": [
+    "the thresholds and every decision match the pinned product"
+   ],
+   "groups": [],
+   "reasons": [
+    "SCENO_PRODUCT_PATH is not set"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin"
+   ],
+   "issue": 37,
+   "status": "ran and passed with everything there, at 84933b5 and pin 0c37690, 26 December 2026",
+   "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
+  },
+  {
+   "file": "tests/execution/engineering.test.ts",
+   "tests": [],
+   "groups": [
+    "in the sandbox",
+    "refused before anything runs",
+    "the writer",
+    "without isolation"
+   ],
+   "reasons": [
+    "SCENO_PRODUCT_PATH is not set: the product authority was not exercised"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin",
+    "Bubblewrap that can make its namespaces"
+   ],
+   "issue": 17,
+   "status": "ran and passed with everything there, at 84933b5 and pin 0c37690, 26 December 2026",
+   "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
+  },
+  {
+   "file": "tests/index/index.test.ts",
+   "tests": [
+    "synthetic index"
+   ],
+   "groups": [],
+   "reasons": [
+    "blocked: set SCENO_PRODUCT_PATH to a product checkout at the locked revision"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin"
+   ],
+   "issue": 9,
+   "status": "ran and passed with everything there, at 84933b5 and pin 0c37690, 26 December 2026",
+   "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
+  },
+  {
+   "file": "tests/index/product.test.ts",
+   "tests": [
+    "index of the locked revision"
+   ],
+   "groups": [],
+   "reasons": [
+    "blocked: set SCENO_PRODUCT_PATH to a product checkout at the locked revision"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin"
+   ],
+   "issue": 9,
+   "status": "ran and passed with everything there, at 84933b5 and pin 0c37690, 26 December 2026",
+   "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
+  },
+  {
+   "file": "tests/memory/product.test.ts",
+   "tests": [
+    "against the real product modules at the pin: sign, install, read, recall, revoke"
+   ],
+   "groups": [],
+   "reasons": [
+    "set SCENO_PRODUCT_PATH to a clone that holds the pinned commit"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin",
+    "SCENO_PRODUCT_MODULES: the packages of the pinned lockfile"
+   ],
+   "issue": 15,
+   "status": "ran and passed with everything there, at 84933b5 and pin 0c37690, 26 December 2026",
+   "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
+  },
+  {
+   "file": "tests/orchestration/qualify.test.ts",
+   "tests": [
+    "uses only the tools and domains the product knows"
+   ],
+   "groups": [
+    "projections",
+    "qualification"
+   ],
+   "reasons": [
+    "SCENO_PRODUCT_PATH is not set: the product authority was not exercised"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin"
+   ],
+   "issue": 16,
+   "status": "ran and passed with everything there, at 84933b5 and pin 0c37690, 26 December 2026",
+   "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
+  },
+  {
+   "file": "tests/orchestration/specialists.test.ts",
+   "tests": [
+    "every area is there at the product pin"
+   ],
+   "groups": [],
+   "reasons": [
+    "blocked: set SCENO_PRODUCT_PATH to a product checkout at the locked revision"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin"
+   ],
+   "issue": 16,
+   "status": "ran and passed with everything there, at 84933b5 and pin 0c37690, 26 December 2026",
+   "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
+  },
+  {
+   "file": "tests/orchestration/supervisor.test.ts",
+   "tests": [],
+   "groups": [
+    "hand-in",
+    "leases",
+    "state and authority",
+    "worktrees and tools"
+   ],
+   "reasons": [
+    "SCENO_PRODUCT_PATH is not set: the product authority was not exercised"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin"
+   ],
+   "issue": 16,
+   "status": "ran and passed with everything there, at 84933b5 and pin 0c37690, 26 December 2026",
+   "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
+  },
+  {
+   "file": "tests/orchestration/workflow.test.ts",
+   "tests": [
+    "a patch that works but changes a file the issue does not name is not accepted",
+    "a port that changes what it was given changes nothing",
+    "a sealed check that was right all along ends the run without a hint",
+    "a wrong repair is tried again with the reason only, and the tries are counted",
+    "after a wrong answer in the sealed check there is no second try",
+    "an issue becomes a verified patch with a cited reason, and nothing is applied",
+    "every limit ends the run, and so does the stop",
+    "evidence from another commit, a vague permission and a danger found late each end the run",
+    "it stops before spending anything when nobody fits, and before writing when the evidence is thin",
+    "odd answers end the run with a record of it, and no model call is free",
+    "only a receipt for this very patch, from the engine itself, counts",
+    "the planner sees what was checked apart from what an author wrote, and is told of disputes",
+    "the test that a plan brings has to fail first"
+   ],
+   "groups": [],
+   "reasons": [
+    "blocked: set SCENO_PRODUCT_PATH to a product checkout at the locked revision"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin",
+    "Bubblewrap that can make its namespaces"
+   ],
+   "issue": 16,
+   "status": "ran and passed with everything there, at 84933b5 and pin 0c37690, 26 December 2026",
+   "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
+  },
+  {
+   "file": "tests/policy/quarantine.test.ts",
+   "tests": [],
+   "groups": [
+    "product modules",
+    "quarantine in the strict sandbox"
+   ],
+   "reasons": [
+    "SCENO_PRODUCT_PATH is not set",
+    "SCENO_PRODUCT_PATH is not set: the sandboxed parser was not run"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin",
+    "Bubblewrap that can make its namespaces"
+   ],
+   "issue": 5,
+   "status": "ran and passed with everything there, at 84933b5 and pin 0c37690, 26 December 2026",
+   "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
+  },
+  {
+   "file": "tests/product/inventory.test.ts",
+   "tests": [
+    "synthetic repository",
+    "the locked product revision"
+   ],
+   "groups": [],
+   "reasons": [
+    "blocked: set SCENO_PRODUCT_PATH to a product checkout at the locked revision"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin"
+   ],
+   "issue": 3,
+   "status": "ran and passed with everything there, at 84933b5 and pin 0c37690, 26 December 2026",
+   "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
+  },
+  {
+   "file": "tests/production/cad/product.test.ts",
+   "tests": [],
+   "groups": [
+    "pinned product CAD and BIM output"
+   ],
+   "reasons": [
+    "candidate not run: SCENO_PRODUCT_PATH is not set"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin",
+    "SCENO_PRODUCT_MODULES: the packages of the pinned lockfile"
+   ],
+   "issue": 28,
+   "status": "ran and passed with everything there, at 84933b5 and pin 0c37690, 26 December 2026",
+   "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
+  },
+  {
+   "file": "tests/production/handoff/handoff.test.ts",
+   "tests": [
+    "a take, a score and a file each need their own right",
+    "each fault is found, alone and with its own numbers",
+    "files: rights are allowed, refused or unknown, and unknown stays open",
+    "formats: known losses are named, and only a report about this revision counts",
+    "hidden mounts, invisible things, empty checks and a purpose that reads like an approval",
+    "hidden things are not in it, and the reader is told that there may be some",
+    "nothing turns a dossier into an approval",
+    "receiver reports: the worst result counts, and their text needs the right to everything",
+    "stored DMX channels, further breaks, taken-over cues, wrong kinds and doors off their wall",
+    "the dossier lists what the scene holds",
+    "the same input gives the same bytes, and a name cannot become markup"
+   ],
+   "groups": [],
+   "reasons": [
+    "blocked: set SCENO_PRODUCT_PATH to a product checkout at the locked revision"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin"
+   ],
+   "issue": 33,
+   "status": "ran and passed with everything there, at 84933b5 and pin 0c37690, 26 December 2026",
+   "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
+  },
+  {
+   "file": "tests/production/journey/product.test.ts",
+   "tests": [],
+   "groups": [
+    "pinned product second revision"
+   ],
+   "reasons": [
+    "candidate not run: SCENO_PRODUCT_PATH is not set"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin",
+    "SCENO_PRODUCT_MODULES: the packages of the pinned lockfile"
+   ],
+   "issue": 33,
+   "status": "ran and passed with everything there, at 84933b5 and pin 0c37690, 26 December 2026",
+   "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
+  },
+  {
+   "file": "tests/production/receivers/product.test.ts",
+   "tests": [],
+   "groups": [
+    "pinned product files and stored receiver runs"
+   ],
+   "reasons": [
+    "candidate not run: SCENO_PRODUCT_PATH is not set"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin",
+    "SCENO_PRODUCT_MODULES: the packages of the pinned lockfile"
+   ],
+   "issue": 29,
+   "status": "ran and passed with everything there, at 84933b5 and pin 0c37690, 26 December 2026",
+   "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
+  },
+  {
+   "file": "tests/production/rehearsal/product-parity.test.ts",
+   "tests": [
+    "clocks and transport agree with the product on 300 generated rehearsals"
+   ],
+   "groups": [],
+   "reasons": [
+    "SCENO_PRODUCT_PATH is not set"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin"
+   ],
+   "issue": 30,
+   "status": "ran and passed with everything there, at 84933b5 and pin 0c37690, 26 December 2026",
+   "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
+  },
+  {
+   "file": "tests/production/render/product-parity.test.ts",
+   "tests": [
+    "the pinned CPU reference repeats exactly, and every deliberate fault in it is rejected"
+   ],
+   "groups": [],
+   "reasons": [
+    "SCENO_PRODUCT_PATH is not set"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin"
+   ],
+   "issue": 26,
+   "status": "ran and passed with everything there, at 84933b5 and pin 0c37690, 26 December 2026",
+   "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
+  },
+  {
+   "file": "tests/production/render/viewport.test.ts",
+   "tests": [
+    "a software-rasterized viewport repeats, reports itself as software, and survives a real context loss"
+   ],
+   "groups": [],
+   "reasons": [
+    "SCENO_PRODUCT_PATH is not set"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin",
+    "SCENO_PRODUCT_MODULES: the packages of the pinned lockfile",
+    "SCENO_PLAYWRIGHT: an installed Playwright with Chromium"
+   ],
+   "issue": 26,
+   "status": "ran and passed with everything there, at 84933b5 and pin 0c37690, 26 December 2026",
+   "remedy": "none for the code; run scripts/product-tests.ts with SCENO_PLAYWRIGHT set when this part or the pin changes, because the normal check cannot"
+  },
+  {
+   "file": "tests/production/simulation/product.test.ts",
+   "tests": [],
+   "groups": [
+    "pinned product oracles and listener"
+   ],
+   "reasons": [
+    "candidate not run: SCENO_PRODUCT_PATH is not set"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin",
+    "SCENO_PRODUCT_MODULES: the packages of the pinned lockfile"
+   ],
+   "issue": 31,
+   "status": "ran and passed with everything there, at 84933b5 and pin 0c37690, 26 December 2026",
+   "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
+  },
+  {
+   "file": "tests/research/gaps/gaps.test.ts",
+   "tests": [
+    "the pinned product gap finder feeds the queue"
+   ],
+   "groups": [],
+   "reasons": [
+    "set SCENO_PRODUCT_PATH to a clone that holds the pinned commit"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin",
+    "SCENO_PRODUCT_MODULES: the packages of the pinned lockfile"
+   ],
+   "issue": 39,
+   "status": "ran and passed with everything there, at 84933b5 and pin 0c37690, 26 December 2026",
+   "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
+  },
+  {
+   "file": "tests/review/outbox.test.ts",
+   "tests": [],
+   "groups": [
+    "outbox",
+    "the whole path"
+   ],
+   "reasons": [
+    "SCENO_PRODUCT_PATH is not set: the product authority was not exercised"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin",
+    "Bubblewrap that can make its namespaces"
+   ],
+   "issue": 19,
+   "status": "ran and passed with everything there, at 84933b5 and pin 0c37690, 26 December 2026",
+   "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
+  },
+  {
+   "file": "tests/scene/assist/assist.test.ts",
+   "tests": [
+    "scene questions through the gateway and the retrieval engine"
+   ],
+   "groups": [],
+   "reasons": [
+    "blocked: set SCENO_PRODUCT_PATH to a product checkout at the locked revision"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin"
+   ],
+   "issue": 25,
+   "status": "ran and passed with everything there, at 84933b5 and pin 0c37690, 26 December 2026",
+   "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
+  },
+  {
+   "file": "tests/scene/contract/contract.test.ts",
+   "tests": [
+    "scene contract at the locked revision"
+   ],
+   "groups": [],
+   "reasons": [
+    "blocked: set SCENO_PRODUCT_PATH to a product checkout at the locked revision"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin"
+   ],
+   "issue": 8,
+   "status": "ran and passed with everything there, at 84933b5 and pin 0c37690, 26 December 2026",
+   "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
+  },
+  {
+   "file": "tests/scene/fixtures/product-parity.test.ts",
+   "tests": [
+    "the pinned product accepts the canonical scenes and reproduces the plan answers"
+   ],
+   "groups": [],
+   "reasons": [
+    "SCENO_PRODUCT_PATH is not set"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin"
+   ],
+   "issue": 21,
+   "status": "ran and passed with everything there, at 84933b5 and pin 0c37690, 26 December 2026",
+   "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
+  },
+  {
+   "file": "tests/scene/golden-drawn.test.ts",
+   "tests": [
+    "the golden film scenes fill the frame as worked out by hand, and repeat"
+   ],
+   "groups": [],
+   "reasons": [
+    "SCENO_PRODUCT_PATH is not set"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin",
+    "SCENO_PRODUCT_MODULES: the packages of the pinned lockfile",
+    "SCENO_PLAYWRIGHT: an installed Playwright with Chromium"
+   ],
+   "issue": 21,
+   "status": "ran and passed with everything there, at 84933b5 and pin 0c37690, 26 December 2026",
+   "remedy": "none for the code; run scripts/product-tests.ts with SCENO_PLAYWRIGHT set when this part or the pin changes, because the normal check cannot"
+  },
+  {
+   "file": "tests/scene/golden.test.ts",
+   "tests": [
+    "a removed object is not answered from memory",
+    "every golden scene gets papers that count its things and stay open",
+    "moving, turning and reordering a scene changes no answer",
+    "questions about the golden scenes get the hand-worked answers",
+    "the camera question agrees with the film verdicts",
+    "the one golden scene that the product refuses is one that has to fail"
+   ],
+   "groups": [],
+   "reasons": [
+    "blocked: set SCENO_PRODUCT_PATH to a product checkout at the locked revision"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin"
+   ],
+   "issue": 21,
+   "status": "ran and passed with everything there, at 84933b5 and pin 0c37690, 26 December 2026",
+   "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
+  },
+  {
+   "file": "tests/scene/graph/graph.test.ts",
+   "tests": [
+    "a parent cycle is refused by the product's validator, a take cycle here",
+    "a revoked export keeps its place and loses its content",
+    "a scene without those records reports what is missing in every area it lacks",
+    "a sensor without calibration and a reading without a time stay unresolved; a wrong unit is refused",
+    "a stored setting nobody interprets is kept as unsupported, by digest",
+    "all fourteen areas carry facts when the records exist",
+    "ambiguous, forged and unknown inputs are refused",
+    "an approval stops counting when its link is revoked or expires, or a later decision replaces it",
+    "every fact resolves to the record and revision it was read from",
+    "identical labels stay two objects, and equal ids in two tenants never meet",
+    "rebuilding, in any input order, gives the same bytes and changes no input",
+    "two edits are compared by id: rename, move, removal, dangling cue and stale verdict",
+    "validity intervals close on change, removal and return"
+   ],
+   "groups": [],
+   "reasons": [
+    "blocked: set SCENO_PRODUCT_PATH to a product checkout at the locked revision"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin"
+   ],
+   "issue": 20,
+   "status": "ran and passed with everything there, at 84933b5 and pin 0c37690, 26 December 2026",
+   "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
+  },
+  {
+   "file": "tests/scene/look/drawn.test.ts",
+   "tests": [
+    "the renderer draws the hand-worked numbers"
+   ],
+   "groups": [],
+   "reasons": [
+    "SCENO_PRODUCT_PATH is not set"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin",
+    "SCENO_PRODUCT_MODULES: the packages of the pinned lockfile",
+    "SCENO_PLAYWRIGHT: an installed Playwright with Chromium"
+   ],
+   "issue": 26,
+   "status": "ran and passed with everything there, at 84933b5 and pin 0c37690, 26 December 2026",
+   "remedy": "none for the code; run scripts/product-tests.ts with SCENO_PLAYWRIGHT set when this part or the pin changes, because the normal check cannot"
+  },
+  {
+   "file": "tests/scene/look/look.test.ts",
+   "tests": [
+    "a file's own materials, copies, passes and extension pictures count",
+    "light levels stay unknown, and thin things may lose their shadow",
+    "limits: a use counts each time, a texture once, and a missing file is never 'met'",
+    "the lens angle uses the part of the sensor that the format keeps",
+    "the viewport facts are what the product's source says at the pin",
+    "what the viewport builds itself is never part of a limit that is broken, and depth needs a tolerance",
+    "white on top is too bright, and a metal has nothing to reflect"
+   ],
+   "groups": [],
+   "reasons": [
+    "blocked: set SCENO_PRODUCT_PATH to a product checkout at the locked revision"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin"
+   ],
+   "issue": 26,
+   "status": "ran and passed with everything there, at 84933b5 and pin 0c37690, 26 December 2026",
+   "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
+  },
+  {
+   "file": "tests/scene/proposals/proposals.test.ts",
+   "tests": [
+    "draft edits on a frozen scene",
+    "effects on a full exhibition: fixtures, rules, overlaps and the records that point here"
+   ],
+   "groups": [],
+   "reasons": [
+    "blocked: set SCENO_PRODUCT_PATH to a product checkout at the locked revision"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin"
+   ],
+   "issue": 22,
+   "status": "ran and passed with everything there, at 84933b5 and pin 0c37690, 26 December 2026",
+   "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
+  },
+  {
+   "file": "tests/scene/query/facts.test.ts",
+   "tests": [
+    "a cue that cannot have fired yet leaves the value known",
+    "a printed cue time finds its cue, a cue at the end never fires, and holds are mentioned",
+    "a slanted beam past the corner of the frame is out, and one that touches it is undecided",
+    "an invisible thing is said to be invisible",
+    "each sentence gets the answer to its own question",
+    "facts about one thing",
+    "hidden records do not come out by another way",
+    "hidden things stop an answer that would be wrong without them"
+   ],
+   "groups": [],
+   "reasons": [
+    "blocked: set SCENO_PRODUCT_PATH to a product checkout at the locked revision"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin"
+   ],
+   "issue": 25,
+   "status": "ran and passed with everything there, at 84933b5 and pin 0c37690, 26 December 2026",
+   "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
+  },
+  {
+   "file": "tests/scene/query/integration.test.ts",
+   "tests": [
+    "the blocked doorway of the three-room exhibition"
+   ],
+   "groups": [],
+   "reasons": [
+    "blocked: set SCENO_PRODUCT_PATH to a product checkout at the locked revision"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin"
+   ],
+   "issue": 25,
+   "status": "ran and passed with everything there, at 84933b5 and pin 0c37690, 26 December 2026",
+   "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
+  },
+  {
+   "file": "tests/scene/query/query.test.ts",
+   "tests": [
+    "a blocked doorway names the opening, the cause and the place",
+    "a draft goes with an answer only while both are current",
+    "answers and citations are scored apart",
+    "questions about one revision",
+    "what a reader may not see never shows"
+   ],
+   "groups": [],
+   "reasons": [
+    "blocked: set SCENO_PRODUCT_PATH to a product checkout at the locked revision"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin"
+   ],
+   "issue": 25,
+   "status": "ran and passed with everything there, at 84933b5 and pin 0c37690, 26 December 2026",
+   "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
+  },
+  {
+   "file": "tests/spatial/alternatives/product.test.ts",
+   "tests": [],
+   "groups": [
+    "pinned product alternatives"
+   ],
+   "reasons": [
+    "candidate not run: SCENO_PRODUCT_PATH is not set"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin",
+    "SCENO_PRODUCT_MODULES: the packages of the pinned lockfile"
+   ],
+   "issue": 35,
+   "status": "ran and passed with everything there, at 84933b5 and pin 0c37690, 26 December 2026",
+   "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
+  },
+  {
+   "file": "tests/spatial/geometry/product.test.ts",
+   "tests": [],
+   "groups": [
+    "pinned product geometry"
+   ],
+   "reasons": [
+    "candidate not run: SCENO_PRODUCT_PATH is not set"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin",
+    "SCENO_PRODUCT_MODULES: the packages of the pinned lockfile"
+   ],
+   "issue": 23,
+   "status": "ran and passed with everything there, at 84933b5 and pin 0c37690, 26 December 2026",
+   "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
+  },
+  {
+   "file": "tests/spatial/geometry/topology.test.ts",
+   "tests": [],
+   "groups": [
+    "the pinned product oracle"
+   ],
+   "reasons": [
+    "candidate not run: SCENO_PRODUCT_PATH is not set"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin",
+    "SCENO_PRODUCT_MODULES: the packages of the pinned lockfile"
+   ],
+   "issue": 23,
+   "status": "ran and passed with everything there, at 84933b5 and pin 0c37690, 26 December 2026",
+   "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
+  }
+ ]
+}
