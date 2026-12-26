@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { compileCatalog } from '../../../../src/cloudflare/architecture/catalog/index.ts';
+import identity from '../../../../src/cloudflare/identity/profile/operations.ts';
+import { loadErrorMap, loadExpectations, runConformance, type Spec } from '../../../../src/cloudflare/verification/conformance/index.ts';
 import { type Ask, checkInspections, direct, INSPECT_CHECKS, VIEWS } from './inspections.ts';
+import { loadSiblings } from './siblings.ts';
 
 test('identity.inspect answers what was worked out by hand, and only to those who may ask', async () => {
   const rows = await checkInspections();
@@ -26,4 +30,14 @@ for (const [name, [ask, row]] of Object.entries(DEFECTS)) test(`planted in ident
   assert.ok(r?.problems.length, 'not found');
   assert.notDeepEqual(r.problems, before?.problems, 'the same as without the defect');
   assert.ok(!r.problems.some((p) => p.startsWith('the check broke')), r.problems.join('; '));
+});
+
+test('once it is registered, the suite knows each view and points here for the answers', async () => {
+  const at = 'contracts/cloudflare/verification/conformance/', specs = compileCatalog([identity], { ungated: true }).operations as unknown as Spec[], siblings = (await loadSiblings())!;
+  const run = async (expectations: ReturnType<typeof loadExpectations>) => (await runConformance({ subject: 'identity.inspect', specs, make: siblings.make, expectations, errors: loadErrorMap(`${at}errors.json`), profiles: ['aurora-development'] })).rows;
+  const known = loadExpectations(`${at}expectations.catalog.json`), rows = await run(known);
+  assert.deepEqual(rows.filter((r) => r.outcome === 'failed'), []);
+  assert.deepEqual(rows.filter((r) => r.outcome === 'blocked').map((r) => [r.operation, r.detail]).sort(), VIEWS.map((v) => [`identity.inspect/${v}`, 'this composition has no installed profile of #75, see inspections.ts']).sort());
+  const without = structuredClone(known) as any; delete without.operations['identity.inspect/permissions'];
+  assert.deepEqual((await run(without)).filter((r) => r.outcome === 'failed').map((r) => `${r.operation} ${r.detail}`), ['identity.inspect/permissions no independent expectation']);
 });
