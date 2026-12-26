@@ -1,5 +1,6 @@
 // The steps of .github/workflows/native.yml that are more than one command.
 //   node bin/run.mjs scripts/native-ci.ts plan                    which parts are on this branch, as name=true lines
+//   node bin/run.mjs scripts/native-ci.ts folders <job>           where its locks are
 //   node bin/run.mjs scripts/native-ci.ts supply <job> <folder>   locks, licences and a list of the parts
 //   node bin/run.mjs scripts/native-ci.ts repeat <job> <folder>   builds twice and compares the files
 //   node bin/run.mjs scripts/native-ci.ts report <job> <folder>   writes <folder>/<job>.report.json
@@ -7,22 +8,24 @@
 //   node bin/run.mjs scripts/native-ci.ts collect <folder>        checks that all reports are there and true
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { basename, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { sha256 } from '../src/core/digest.ts';
 import { cargoLock, type Expected, licenceProblems, type Locked, lockProblems, REPORT, type Report, reportProblems, sbom, uvLock } from '../src/native/supply.ts';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-interface Job { readonly kind: 'cargo' | 'pypi' | 'node'; readonly folder: string; readonly marker: string; readonly lock: string | null }
+interface Job { readonly kind: 'cargo' | 'pypi' | 'node'; readonly marker: string; readonly folders: () => string[] }
+const GPU = 'native/crates/sceno-gpu';
+/** Folders with a Cargo.lock: the workspace, and crates that keep a lock of their own. */
+const cargoFolders = (): string[] => spawnSync('git', ['-C', root, 'ls-files', '--', 'native/Cargo.lock', 'native/**/Cargo.lock'], { encoding: 'utf8' }).stdout.split('\n').filter(Boolean).map(dirname).sort();
 export const JOBS: Readonly<Record<string, Job>> = {
-  rust: { kind: 'cargo', folder: 'native', marker: 'native/Cargo.toml', lock: 'native/Cargo.lock' },
-  'software-gpu': { kind: 'cargo', folder: 'native/crates/sceno-gpu', marker: 'native/crates/sceno-gpu/Cargo.toml', lock: 'native/crates/sceno-gpu/Cargo.lock' },
-  python: { kind: 'pypi', folder: 'ml', marker: 'ml/pyproject.toml', lock: 'ml/uv.lock' },
-  protocol: { kind: 'node', folder: '.', marker: 'contracts/native-compute/protocol.v1.json', lock: null },
+  rust: { kind: 'cargo', marker: 'native/Cargo.toml', folders: () => cargoFolders().filter((f) => f !== GPU) },
+  'software-gpu': { kind: 'cargo', marker: `${GPU}/Cargo.toml`, folders: () => [GPU] },
+  python: { kind: 'pypi', marker: 'ml/pyproject.toml', folders: () => ['ml'] },
+  protocol: { kind: 'node', marker: 'contracts/native-compute/protocol.v1.json', folders: () => [] },
 };
+export const locksOf = (job: Job): string[] => job.folders().map((f) => `${f}/${job.kind === 'pypi' ? 'uv.lock' : 'Cargo.lock'}`);
 const at = (path: string): string => join(root, path);
-/** sceno-gpu can join the workspace in native/. Then that lock is the one that counts. */
-const lockOf = (job: Job): string | null => (job.kind === 'cargo' && job.lock && !existsSync(at(job.lock)) ? 'native/Cargo.lock' : job.lock);
 function run(command: string, args: string[], cwd: string, env: Record<string, string> = {}): string {
   const r = spawnSync(command, args, { cwd, encoding: 'utf8', maxBuffer: 2 ** 28, env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'inherit'] });
   if (r.status !== 0) throw new Error(`${command} ${args.join(' ')}: ${r.error?.message ?? `exit ${String(r.status)}`}`);
@@ -33,18 +36,20 @@ const read = (path: string): unknown => JSON.parse(readFileSync(path, 'utf8')) a
 const commit = (): string => run('git', ['rev-parse', 'HEAD'], root).trim();
 
 function toolchain(job: Job): Record<string, string> {
-  if (job.kind === 'cargo') return { rustc: run('rustc', ['--version', '--verbose'], at(job.folder)).match(/^release: (.*)$/m)?.[1] ?? '', target: run('rustc', ['--version', '--verbose'], at(job.folder)).match(/^host: (.*)$/m)?.[1] ?? '' };
-  if (job.kind === 'pypi') return { python: run('uv', ['run', '--locked', 'python', '-c', 'import sys; print("%d.%d" % sys.version_info[:2])'], at(job.folder)).trim(), uv: run('uv', ['--version'], at(job.folder)).split(' ')[1]?.trim() ?? '' };
+  if (job.kind === 'cargo') return Object.fromEntries(job.folders().map((f) => [`rustc in ${f}`, /^release: (.*)$/m.exec(run('rustc', ['--version', '--verbose'], at(f)))?.[1] ?? '']));
+  if (job.kind === 'pypi') return { python: run('uv', ['run', '--locked', 'python', '-c', 'import sys; print("%d.%d" % sys.version_info[:2])'], at('ml')).trim(), uv: run('uv', ['--version'], at('ml')).split(' ')[1]?.trim() ?? '' };
   return { node: process.version };
 }
 /** What the files of this repository ask for. */
 function wanted(job: Job): Record<string, string> {
   if (job.kind === 'pypi') return { python: readFileSync(at('ml/.python-version'), 'utf8').trim(), uv: /uv==(\S+)/.exec(readFileSync(at('.github/native/uv.txt'), 'utf8'))?.[1] ?? '' };
   if (job.kind !== 'cargo') return {};
-  const file = [`${job.folder}/rust-toolchain.toml`, 'native/rust-toolchain.toml'].find((p) => existsSync(at(p)));
-  return { rustc: file ? (/^channel = "(.*)"$/m.exec(readFileSync(at(file), 'utf8'))?.[1] ?? '') : 'a version in rust-toolchain.toml' };
+  return Object.fromEntries(job.folders().map((f) => {
+    const file = [`${f}/rust-toolchain.toml`, 'native/rust-toolchain.toml'].find((p) => existsSync(at(p)));
+    return [`rustc in ${f}`, file ? (/^channel = "(.*)"$/m.exec(readFileSync(at(file), 'utf8'))?.[1] ?? '') : 'a version in rust-toolchain.toml'];
+  }));
 }
-const locks = (job: Job): Record<string, string> => { const l = lockOf(job); return l === null ? {} : { [l]: existsSync(at(l)) ? sha256(readFileSync(at(l))) : 'missing' }; };
+const locks = (job: Job): Record<string, string> => Object.fromEntries(locksOf(job).map((l) => [l, existsSync(at(l)) ? sha256(readFileSync(at(l))) : 'missing']));
 
 const PYTHON_LICENCES = `
 import importlib.metadata as m, json, re
@@ -60,22 +65,22 @@ for d in m.distributions():
     out[re.sub(r"[-_.]+", "-", meta["Name"]).lower() + " " + d.version] = text
 print(json.dumps(out))
 `;
-function supply(job: Job): { packages: Locked[]; licences: Map<string, string>; used: Locked[] } {
-  const lock = readFileSync(at(lockOf(job) as string), 'utf8');
+function supply(job: Job, folder: string): { packages: Locked[]; licences: Map<string, string>; used: Locked[] } {
+  const lock = readFileSync(at(`${folder}/${job.kind === 'pypi' ? 'uv.lock' : 'Cargo.lock'}`), 'utf8');
   if (job.kind === 'cargo') {
-    const meta = JSON.parse(run('cargo', ['metadata', '--locked', '--format-version', '1'], at(job.folder))) as { packages: { name: string; version: string; license: string | null }[] };
+    const meta = JSON.parse(run('cargo', ['metadata', '--locked', '--format-version', '1'], at(folder))) as { packages: { name: string; version: string; license: string | null }[] };
     const packages = cargoLock(lock);
     return { packages, used: packages, licences: new Map(meta.packages.map((p) => [`${p.name} ${p.version}`, p.license ?? ''])) };
   }
-  const packages = uvLock(lock), licences = new Map(Object.entries(JSON.parse(run('uv', ['run', '--locked', 'python', '-c', PYTHON_LICENCES], at(job.folder))) as Record<string, string>));
+  const packages = uvLock(lock), licences = new Map(Object.entries(JSON.parse(run('uv', ['run', '--locked', 'python', '-c', PYTHON_LICENCES], at(folder))) as Record<string, string>));
   // Packages for another system are in the lock and not here, so their licence cannot be read.
   return { packages, licences, used: packages.filter((p) => p.own || licences.has(`${p.name} ${p.version}`)) };
 }
 
 /** Programs and libraries that others load, by name. Two builds in two folders. */
-function build(job: Job, target: string): Record<string, string> {
+function build(folder: string, target: string): Record<string, string> {
   rmSync(target, { recursive: true, force: true });
-  const text = run('cargo', ['build', '--release', '--locked', '--workspace', '--bins', '--lib', '--examples', '--message-format=json'], at(job.folder), { CARGO_TARGET_DIR: target });
+  const text = run('cargo', ['build', '--release', '--locked', '--workspace', '--bins', '--lib', '--examples', '--message-format=json'], at(folder), { CARGO_TARGET_DIR: target });
   const files = text.split('\n').filter(Boolean).map((l) => JSON.parse(l) as { reason: string; filenames?: string[]; target?: { crate_types: string[] } })
     .filter((m) => m.reason === 'compiler-artifact' && m.target?.crate_types.some((t) => ['bin', 'cdylib', 'staticlib'].includes(t)))
     .flatMap((m) => m.filenames ?? []).filter((f) => !/\/build\/|\.(rlib|rmeta|d)$/.test(f));
@@ -94,15 +99,24 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const name = rest.length > 1 ? (rest[0] as string) : '', folder = resolve(rest.at(-1) ?? '.'), job = JOBS[name];
   if (name && !job) throw new Error(`no job ${name}`);
   if (command === 'plan') for (const [n, j] of Object.entries(JOBS)) console.log(`${n}=${String(existsSync(at(j.marker)))}`);
+  else if (command === 'folders' && JOBS[rest[0] ?? '']) console.log((JOBS[rest[0] as string] as Job).folders().join('\n'));
   else if (command === 'supply' && job) {
-    const { packages, licences, used } = supply(job), kind = job.kind as 'cargo' | 'pypi';
-    write(folder, `${name}.cdx.json`, sbom(kind, packages, licences));
-    finish([...lockProblems(kind, packages), ...licenceProblems(kind, used, licences)], `${packages.length} packages, all locked with a digest; the licence of ${used.length} was read.`);
+    const kind = job.kind as 'cargo' | 'pypi', problems: string[] = [], good: string[] = [];
+    for (const f of job.folders()) {
+      const { packages, licences, used } = supply(job, f);
+      write(folder, `${f.replaceAll('/', '.')}.cdx.json`, sbom(kind, packages, licences));
+      problems.push(...[...lockProblems(kind, packages), ...licenceProblems(kind, used, licences)].map((p) => `${f}: ${p}`));
+      good.push(`${f}: ${packages.length} packages, all locked with a digest; the licence of ${used.length} was read.`);
+    }
+    finish(problems, good.join('\n'));
   } else if (command === 'repeat' && job) {
-    const first = build(job, join(folder, 'first')), second = build(job, join(folder, 'second'));
-    const names = [...new Set([...Object.keys(first), ...Object.keys(second)])];
-    write(folder, `${name}.outputs.json`, first);
-    finish(names.length ? names.filter((n) => first[n] !== second[n]).map((n) => `${n}: two builds of the same source differ`) : ['nothing was built'], `${names.length} files are the same in both builds.`);
+    const outputs: Record<string, string> = {}, problems: string[] = [];
+    for (const f of job.folders()) {
+      const first = build(f, join(folder, 'first')), second = build(f, join(folder, 'second'));
+      for (const n of new Set([...Object.keys(first), ...Object.keys(second)])) { if (first[n] !== second[n]) problems.push(`${f}: ${n}: two builds of the same source differ`); outputs[`${f}: ${n}`] = first[n] ?? 'missing'; }
+    }
+    write(folder, `${name}.outputs.json`, outputs);
+    finish(Object.keys(outputs).length ? problems : ['nothing was built'], `${Object.keys(outputs).length} files are the same in both builds.`);
   } else if (command === 'report' && job) {
     const present = existsSync(at(job.marker)), outputs = join(folder, `${name}.outputs.json`);
     const report: Report = {

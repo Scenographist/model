@@ -17,7 +17,7 @@ Issue #220. `.github/workflows/check.yml` is unchanged: it still checks and test
 | | Where |
 | --- | --- |
 | Actions | A full commit in each line. Only actions of GitHub |
-| Rust | `native/rust-toolchain.toml` and `Cargo.lock` |
+| Rust | `native/rust-toolchain.toml` and `Cargo.lock`. A crate that keeps its own lock is checked by itself, and has to be under `exclude` in `native/Cargo.toml` |
 | uv | `.github/native/uv.txt`, one file with its SHA-256 |
 | Python and packages | `ml/.python-version` and `ml/uv.lock` |
 | Mesa | **Not fixed.** Ubuntu's package of the day. The summary of the job names the version |
@@ -26,7 +26,7 @@ Issue #220. `.github/workflows/check.yml` is unchanged: it still checks and test
 
 **Licences.** Common free licences pass. Any other one stops the job until a person has decided and `REVIEWED` in `supply.ts` names the reason and the person. The list is empty today. Packages for another system are in the lock, but their licence is not read on Linux.
 
-**List of parts.** Each run keeps `rust.cdx.json`, `python.cdx.json` and `software-gpu.cdx.json` in the CycloneDX format, with name, version, digests and licence.
+**List of parts.** Each run keeps one file for each lock, such as `native.cdx.json`, in the CycloneDX format, with name, version, digests and licence.
 
 **Same source, same file.** `rust` builds everything twice in two folders and compares SHA-256. The report keeps the digests with the commit, compiler and lock. It has not been compared between two machines.
 

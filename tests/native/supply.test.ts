@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { cargoLock, type Expected, freeLicence, licenceProblems, lockProblems, REPORT, type Report, reportProblems, sbom, uvLock, workflowProblems } from '../../src/native/supply.ts';
-import { JOBS } from '../../scripts/native-ci.ts';
+import { JOBS, locksOf } from '../../scripts/native-ci.ts';
 
 const file = (path: string): string => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 const there = (path: string): boolean => existsSync(new URL(`../../${path}`, import.meta.url));
@@ -89,5 +89,5 @@ test('every job of the script is a job of the workflow, and has to leave a repor
   for (const job of Object.keys(JOBS)) { assert.match(text, new RegExp(`^  ${job}:$`, 'm')); assert.match(text, new RegExp(`needs: \\[plan,[^\\]]*\\b${job}\\b`)); }
 });
 test('the locks on this branch hold only known sources with digests', () => {
-  for (const job of Object.values(JOBS)) if (job.lock && there(job.lock)) assert.deepEqual(lockProblems(job.kind === 'cargo' ? 'cargo' : 'pypi', (job.kind === 'cargo' ? cargoLock : uvLock)(file(job.lock))), [], job.lock);
+  for (const job of Object.values(JOBS)) for (const lock of locksOf(job)) if (there(lock)) assert.deepEqual(lockProblems(job.kind === 'cargo' ? 'cargo' : 'pypi', (job.kind === 'cargo' ? cargoLock : uvLock)(file(lock))), [], lock);
 });

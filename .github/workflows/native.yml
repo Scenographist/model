@@ -48,13 +48,16 @@ jobs:
         with:
           node-version: 22.18.0
       - if: needs.plan.outputs.rust == 'true'
-        working-directory: native
         run: |
-          rustup toolchain install
-          cargo fetch --locked
-          cargo fmt --check
-          cargo clippy --locked --offline --all-targets -- -D warnings
-          cargo test --locked --offline
+          for folder in $(node bin/run.mjs scripts/native-ci.ts folders rust); do
+            echo "== $folder"
+            pushd "$folder"
+            rustup toolchain install
+            cargo fmt --check
+            cargo clippy --locked --all-targets -- -D warnings
+            cargo test --locked
+            popd
+          done
       - if: needs.plan.outputs.rust == 'true'
         run: |
           node bin/run.mjs scripts/native-ci.ts supply rust native-reports
