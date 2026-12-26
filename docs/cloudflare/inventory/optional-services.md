@@ -113,6 +113,8 @@ The simulator has none of these services, so fixed answers stand in for them.
 - The description leaves the shape of a model open. The fields `name` and
   `task.name` are an assumption. An entry without them is dropped, and the result
   says `malformed-item`.
+- A version that names another workflow is dropped too, and then no number of versions
+  is shown. Versions that name none are believed.
 - `reviewed.v1.json` holds the records that the catalogue asks for. They take
   effect when the pull request is reviewed and merged, and prove nothing before.
 
