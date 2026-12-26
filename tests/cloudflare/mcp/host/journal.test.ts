@@ -33,12 +33,12 @@ test('one job for a key and for a plan, also after a restart, and only a job tha
   const k = await open(store);
   assert.deepEqual(k.open(), [{ ...one, dispatchAuditId: null }]);
   assert.equal((await k.reserve(record(3, { key: one.key }))).isNew, false);
-  await k.settle(one.jobRef, 'cancelled-before-send', 'cancelled');
+  await k.settle(one.jobRef, 'cancelled-before-send', 'cancelled', ref('audit'));
   assert.equal((await k.reserve(record(4, { planRef: one.planRef }))).isNew, true);
   await k.start(ref('job 4'), ref('dispatch'));
-  assert.match(await k.settle(ref('job 4'), 'unknown', 'no-clear-answer'), /^ref_[0-9a-f]{64}$/);
+  assert.match(await k.settle(ref('job 4'), 'unknown', 'no-clear-answer', ref('audit')), /^ref_[0-9a-f]{64}$/);
   assert.deepEqual((await open(store)).open().map((r) => [r.jobRef, r.dispatchAuditId]), [[ref('job 4'), ref('dispatch')]]);
-  await k.settle(ref('job 4'), 'done', 'change-observed');
+  await k.settle(ref('job 4'), 'done', 'change-observed', ref('audit'));
   assert.deepEqual((await open(store)).open(), []);
   assert.equal((await k.reserve(record(5, { planRef: one.planRef }))).isNew, false);
 });
@@ -55,9 +55,9 @@ test('a step that does not follow is refused and leaves no line', async () => {
   const store = new MemoryJournal(), j = await open(store);
   await j.reserve(record(1));
   const lines = store.lines.length, at = ref('job 1');
-  await assert.rejects(j.settle(at, 'done', 'change-observed'), code('ILLEGAL_TRANSITION'), 'nothing was started');
+  await assert.rejects(j.settle(at, 'done', 'change-observed', ref('audit')), code('ILLEGAL_TRANSITION'), 'nothing was started');
   await assert.rejects(j.start(ref('job 9'), ref('x')), code('ILLEGAL_TRANSITION'));
-  await assert.rejects(j.settle(at, 'cancelled-before-send', 'Free text of someone'), code('INVALID'));
+  await assert.rejects(j.settle(at, 'cancelled-before-send', 'Free text of someone', ref('audit')), code('INVALID'));
   await assert.rejects(j.reserve(record(2, { action: { ...record(2).action, note: 'an input' } as JobRecord['action'] })), code('INVALID'));
   assert.equal(store.lines.length, lines);
   await j.start(at, ref('dispatch'));
@@ -66,7 +66,7 @@ test('a step that does not follow is refused and leaves no line', async () => {
 
 test('a changed, missing, moved or foreign line is noticed', async () => {
   const store = new MemoryJournal(), j = await open(store);
-  await j.reserve(record(1)); await j.start(ref('job 1'), ref('dispatch')); await j.settle(ref('job 1'), 'done', 'change-observed');
+  await j.reserve(record(1)); await j.start(ref('job 1'), ref('dispatch')); await j.settle(ref('job 1'), 'done', 'change-observed', ref('audit'));
   const kept = [...store.lines], line = (i: number) => JSON.parse(kept[i]!) as Record<string, unknown>;
   /** Even with a digest of its own that fits. */
   const forged = (o: object): string => { const { digest: _, ...body } = { ...line(2), ...o } as Record<string, unknown>; return canonicalJson({ ...body, digest: digestJson(body) }); };
@@ -127,7 +127,7 @@ test('a head that is kept elsewhere shows that the end was cut', async () => {
   const j = await expecting(empty);
   await j.reserve(record(1)); await j.start(ref('job 1'), ref('dispatch'));
   const { head } = j;
-  await j.settle(ref('job 1'), 'done', 'change-observed');
+  await j.settle(ref('job 1'), 'done', 'change-observed', ref('audit'));
   assert.deepEqual([(await expecting(head)).head, (await expecting(empty)).head], [j.head, j.head], 'more lines than expected are fine');
   await assert.rejects(expecting({ ...head, digest: j.head.digest }), code('JOURNAL_TRUNCATED'), 'the line is there and says something else');
   store.lines.length = 1;
@@ -138,9 +138,9 @@ test('a head that is kept elsewhere shows that the end was cut', async () => {
 test('the same end twice is one line with one receipt', async () => {
   const store = new MemoryJournal(), j = await open(store), at = ref('job 1');
   await j.reserve(record(1)); await j.start(at, ref('dispatch'));
-  const receipt = await j.settle(at, 'done', 'change-observed');
-  assert.deepEqual([await j.settle(at, 'done', 'change-observed'), await (await open(store)).settle(at, 'done', 'again'), store.lines.length], [receipt, receipt, 3]);
-  await assert.rejects(j.settle(at, 'failed', 'not-sent'), code('ILLEGAL_TRANSITION'));
+  const receipt = await j.settle(at, 'done', 'change-observed', ref('audit'));
+  assert.deepEqual([await j.settle(at, 'done', 'change-observed', ref('audit')), await (await open(store)).settle(at, 'done', 'again', ref('audit')), store.lines.length], [receipt, receipt, 3]);
+  await assert.rejects(j.settle(at, 'failed', 'not-sent', ref('audit')), code('ILLEGAL_TRANSITION'));
 });
 
 test('a send leaves a line first, and only one', async () => {
@@ -152,7 +152,7 @@ test('a send leaves a line first, and only one', async () => {
   await j.sending(at);
   assert.deepEqual([j.sent(at), (await open(store)).sent(at), j.sent(ref('job 9'))], [true, true, true], 'about a job that it does not know it promises nothing');
   await assert.rejects(j.sending(at), code('ILLEGAL_TRANSITION'));
-  await j.settle(at, 'failed', 'not-sent');
+  await j.settle(at, 'failed', 'not-sent', ref('audit'));
   await assert.rejects(j.sending(at), code('ILLEGAL_TRANSITION'));
 });
 
@@ -170,7 +170,7 @@ const DAY = 86_400_000;
 async function aged(): Promise<{ store: MemoryJournal; j: JobJournal }> {
   const store = new MemoryJournal(), j = await open(store);
   for (const n of [1, 2, 3, 4]) await j.reserve(record(n, { createdAt: n * DAY }));
-  for (const n of [2, 1, 4]) { await j.start(ref(`job ${n}`), ref('dispatch')); await j.settle(ref(`job ${n}`), n === 4 ? 'unknown' : 'done', 'change-observed'); }
+  for (const n of [2, 1, 4]) { await j.start(ref(`job ${n}`), ref('dispatch')); await j.settle(ref(`job ${n}`), n === 4 ? 'unknown' : 'done', 'change-observed', ref('audit')); }
   return { store, j };
 }
 
@@ -179,15 +179,15 @@ test('old jobs can go, but never one that is open, unknown or young, nor a part 
   await assert.rejects(j.retire(40 * DAY, 69 * DAY), code('RETENTION'));
   // 3 is open. The lines of 1 and 2 go on after its line, so nothing can go yet.
   assert.deepEqual([await j.retire(40 * DAY, 100 * DAY), store.lines], [{ dropped: 0, heldBy: ref('job 3') }, all]);
-  await j.settle(ref('job 3'), 'cancelled-before-send', 'cancelled');
+  await j.settle(ref('job 3'), 'cancelled-before-send', 'cancelled', ref('audit'));
   assert.deepEqual([await j.retire(40 * DAY, 100 * DAY), store.lines.length], [{ dropped: 0, heldBy: ref('job 4') }, all.length + 1], 'nobody knows how 4 ended');
-  await j.settle(ref('job 4'), 'failed', 'change-did-not-happen');
+  await j.settle(ref('job 4'), 'failed', 'change-did-not-happen', ref('audit'));
   await j.reserve(record(5, { createdAt: 60 * DAY })); await j.start(ref('job 5'), ref('dispatch'));
   assert.deepEqual(await j.retire(40 * DAY, 100 * DAY), { dropped: 4, heldBy: ref('job 5') });
   assert.deepEqual(store.lines.map((l) => (JSON.parse(l) as { event: string }).event), ['queued', 'started', 'retired']);
   const again = await open(store);
   assert.deepEqual([again.open().map((r) => r.jobRef), again.head], [[ref('job 5')], j.head]);
-  await again.sending(ref('job 5')); await again.settle(ref('job 5'), 'done', 'change-observed');
+  await again.sending(ref('job 5')); await again.settle(ref('job 5'), 'done', 'change-observed', ref('audit'));
   assert.equal((await open(store)).open().length, 0);
   assert.deepEqual(await again.retire(70 * DAY, 100 * DAY), { dropped: 1, heldBy: null });
   assert.equal((await open(store)).head.digest, again.head.digest);
@@ -195,9 +195,9 @@ test('old jobs can go, but never one that is open, unknown or young, nor a part 
 
 test('the age of a job counts from its end, however long it was open', async () => {
   const time = new ManualClock(0), store = new MemoryJournal(), j = await JobJournal.open({ store, clock: time, project: 'alpha-stage', environment: 'production' });
-  await j.reserve(record(1, { createdAt: 0 })); await j.start(ref('job 1'), ref('dispatch')); await j.settle(ref('job 1'), 'unknown', 'no-clear-answer');
+  await j.reserve(record(1, { createdAt: 0 })); await j.start(ref('job 1'), ref('dispatch')); await j.settle(ref('job 1'), 'unknown', 'no-clear-answer', ref('audit'));
   time.advance(100 * DAY);
-  await j.settle(ref('job 1'), 'done', 'change-observed');
+  await j.settle(ref('job 1'), 'done', 'change-observed', ref('audit'));
   assert.deepEqual(await j.retire(70 * DAY, 100 * DAY), { dropped: 0, heldBy: ref('job 1') });
   assert.deepEqual(await j.retire(101 * DAY, 131 * DAY), { dropped: 1, heldBy: null });
 });
@@ -205,10 +205,10 @@ test('the age of a job counts from its end, however long it was open', async () 
 test('a clock that was put back does not make a job that has just ended look old', async () => {
   const time = new ManualClock(100 * DAY), store = new MemoryJournal(), j = await JobJournal.open({ store, clock: time, project: 'alpha-stage', environment: 'production' });
   await j.reserve(record(1, { createdAt: 10 * DAY })); await j.start(ref('job 1'), ref('dispatch'));
-  await j.reserve(record(2, { createdAt: 100 * DAY })); await j.settle(ref('job 2'), 'cancelled-before-send', 'cancelled');
+  await j.reserve(record(2, { createdAt: 100 * DAY })); await j.settle(ref('job 2'), 'cancelled-before-send', 'cancelled', ref('audit'));
   // The process starts again with a wrong clock.
   const k = await JobJournal.open({ store, clock: new ManualClock(40 * DAY), project: 'alpha-stage', environment: 'production' });
-  await k.settle(ref('job 1'), 'done', 'change-observed');
+  await k.settle(ref('job 1'), 'done', 'change-observed', ref('audit'));
   assert.deepEqual(await k.retire(70 * DAY, 101 * DAY), { dropped: 0, heldBy: ref('job 1') });
 });
 
@@ -223,7 +223,7 @@ test('a front that is missing without a word about it is noticed', async () => {
 
 test('a swap that fails leaves the old journal, and nothing more is written until it is read again', async () => {
   const store = new MemoryJournal(), j = await open(store);
-  await j.reserve(record(1, { createdAt: 1 })); await j.settle(ref('job 1'), 'cancelled-before-send', 'cancelled');
+  await j.reserve(record(1, { createdAt: 1 })); await j.settle(ref('job 1'), 'cancelled-before-send', 'cancelled', ref('audit'));
   const lines = [...store.lines], replace = store.replace.bind(store);
   store.replace = async () => { throw new Error('disk full'); };
   await assert.rejects(j.retire(40 * DAY, 100 * DAY), code('JOURNAL_UNAVAILABLE'));
@@ -240,7 +240,7 @@ test('on disk: a process that takes over shuts out the old one, and old jobs go'
     const j = await at(true);
     await j.fence();
     await assert.rejects(old.sending(ref('job 1')), code('JOURNAL_UNAVAILABLE'));
-    await j.settle(ref('job 1'), 'failed', 'change-did-not-happen');
+    await j.settle(ref('job 1'), 'failed', 'change-did-not-happen', ref('audit'));
     assert.deepEqual(await j.retire(40 * DAY, 100 * DAY), { dropped: 1, heldBy: null });
     const { head } = await at(true);
     assert.deepEqual([head, readFileSync(path, 'utf8').includes(ref('job 1'))], [j.head, false]);
