@@ -1,10 +1,10 @@
 // A llama-server that is a function in this process. Its answers follow the
-// shapes in the upstream server README; it has never been compared with a
-// running server. Tokens are whitespace-separated words.
+// upstream source at the revision in runtimes/llama-cpp/runtime.v1.json; no
+// answer of a running server with a model was ever compared with it. Tokens are whitespace-separated words.
 import { ManualClock } from '../core/clock.ts';
 import { digestJson, sha256 } from '../core/digest.ts';
 import type { Backend } from '../runtime/backend.ts';
-import { llamaCppBackend } from '../runtime/backends/llama-cpp/backend.ts';
+import { llamaCppBackend, type LlamaTiming } from '../runtime/backends/llama-cpp/backend.ts';
 import { ATTESTATION_SCHEMA, type HostAttestation, LLAMA_CPP_RUNTIME, LLAMA_CPP_SETTINGS_SCHEMA, type LlamaCppSettings } from '../runtime/backends/llama-cpp/settings.ts';
 import { Gateway, type GatewayOptions } from '../runtime/gateway.ts';
 import type { RuntimeProfile } from '../runtime/profile.ts';
@@ -50,7 +50,7 @@ export function fakeLlamaServer(profile: RuntimeProfile, routes: Readonly<Record
     '/lora-adapters': () => jsonResponse([]),
     '/tokenize': ({ body }) => jsonResponse({ tokens: (body as { content: string }).content.split(' ').map((w) => w.length) }),
     '/v1/chat/completions/input_tokens': ({ body }) => jsonResponse({ object: 'response.input_tokens', input_tokens: words(promptOf(body)) }),
-    '/v1/chat/completions': ({ body }) => jsonResponse(llamaCompletion(profile, promptOf(body), 'fixture answer')),
+    '/v1/chat/completions': ({ body }) => llamaCompletion(profile, promptOf(body), 'fixture answer'),
     '/slots': () => jsonResponse([{ id: 0, is_processing: false }]),
   };
   return {
@@ -70,11 +70,29 @@ export const llamaProps = (profile: RuntimeProfile, overrides: Record<string, un
   model_path: '/srv/private/fixture.gguf', chat_template: TEMPLATE, modalities: { vision: false }, build_info: FAKE_BUILD, is_sleeping: false, ...overrides,
 });
 
-export const llamaCompletion = (profile: RuntimeProfile, prompt: string, content: string, choice: Record<string, unknown> = {}, rest: Record<string, unknown> = {}): Record<string, unknown> => ({
-  id: 'chatcmpl-fixture', object: 'chat.completion', created: 0, model: profile.identity.modelId,
-  choices: [{ index: 0, finish_reason: 'stop', message: { role: 'assistant', content }, ...choice }],
-  usage: { prompt_tokens: words(prompt), completion_tokens: words(content), total_tokens: words(prompt) + words(content) }, ...rest,
-});
+export const sse = (events: readonly unknown[], end = 'data: [DONE]\n\n'): HttpResponse => ({ status: 200, headers: { 'content-type': 'text/event-stream' }, body: [...events.map((e) => `data: ${JSON.stringify(e)}\n\n`), end] });
+
+export interface CompletionChanges {
+  readonly finish?: unknown;
+  /** Merged into the first part that carries text. */
+  readonly delta?: Readonly<Record<string, unknown>>;
+  readonly choice?: Readonly<Record<string, unknown>>;
+  readonly usage?: Readonly<Record<string, unknown>> | null;
+  /** Merged into every part. */
+  readonly rest?: Readonly<Record<string, unknown>>;
+}
+
+/** The parts of one streamed answer, in the order and shape of server_task_result_cmpl_final::to_json_oaicompat_chat_stream. */
+export function llamaParts(profile: RuntimeProfile, prompt: string, content: string, { finish = 'stop', delta = {}, choice = {}, usage = {}, rest = {} }: CompletionChanges = {}): Record<string, unknown>[] {
+  const part = (choices: unknown[], more = {}): Record<string, unknown> => ({ choices, created: 0, id: 'chatcmpl-fixture', model: profile.identity.modelId, system_fingerprint: FAKE_BUILD, object: 'chat.completion.chunk', ...more, ...rest });
+  const one = (d: unknown, finish_reason: unknown = null, more = {}): Record<string, unknown> => part([{ finish_reason, index: 0, delta: d, ...more }]);
+  const half = Math.ceil(content.length / 2), counts = { prompt_tokens: words(prompt), completion_tokens: words(content), total_tokens: words(prompt) + words(content), prompt_tokens_details: { cached_tokens: 0 } };
+  return [
+    one({ role: 'assistant', content: null }), one({ content: content.slice(0, half), ...delta }, null, choice), ...(content.length > 1 ? [one({ content: content.slice(half) })] : []), one({}, finish),
+    ...(usage === null ? [] : [part([], { usage: { ...counts, ...usage }, timings: { cache_n: 0, prompt_n: words(prompt), prompt_ms: 2, predicted_n: words(content), predicted_ms: 4 } })]),
+  ];
+}
+export const llamaCompletion = (profile: RuntimeProfile, prompt: string, content: string, changes: CompletionChanges = {}): HttpResponse => sse(llamaParts(profile, prompt, content, changes));
 
 export interface LlamaSetup {
   readonly settings?: LlamaCppSettings;
@@ -83,6 +101,7 @@ export interface LlamaSetup {
   readonly attest?: ((signal: AbortSignal) => Promise<unknown>) | null;
   readonly limits?: TransportLimits;
   readonly gateway?: Partial<GatewayOptions>;
+  readonly onTiming?: (timing: LlamaTiming) => void;
 }
 
 /** A gateway over the adapter over the fake server. */
@@ -93,7 +112,7 @@ export function llamaGateway(options: LlamaSetup = {}): { clock: ManualClock; ga
   const { handler, sent } = fakeLlamaServer(profile, options.routes);
   const backend = llamaCppBackend({
     transport: fakeTransport(profile.endpoint, handler, options.limits ?? DEFAULT_LIMITS), settings, buildInfo: FAKE_BUILD, clock,
-    attest: options.attest === undefined ? async () => llamaAttestation(profile) : options.attest,
+    attest: options.attest === undefined ? async () => llamaAttestation(profile) : options.attest, ...(options.onTiming ? { onTiming: options.onTiming } : {}),
   });
   const gateway = new Gateway({ profile, backend, grant: fixtureGrant(digestJson(profile), clock.now()), epoch: () => 1, deviceBytes: 8192, clock, ...options.gateway });
   return { clock, gateway, backend, sent, profile };
