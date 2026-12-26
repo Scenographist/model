@@ -40,7 +40,10 @@ export interface Mechanism {
   readonly primarySource: string;
   readonly decision: string;
   readonly counterexample: string;
+  /** What has to be measured, and the result that settles it. An answer that misses it is refuted. */
+  readonly acceptance: Acceptance;
 }
+export interface Acceptance { readonly metric: string; readonly direction: 'at-least' | 'at-most'; readonly value: number; /** Cases that nobody involved has seen. */ readonly cases: number }
 export interface Known { readonly mechanism: string; readonly domain: string; readonly deficit: Deficit }
 export interface Assignment extends Known { readonly id: string }
 /** A finding that was settled for one product commit at one time. */
@@ -48,7 +51,7 @@ export interface Correction extends Known { readonly receipt: string; readonly p
 /** Reviewed and admitted material that answers a gap, by its ID in the memory or catalogue. */
 export interface Verified extends Known { readonly id: string; /** Asked of the memory now. Material that was withdrawn or aged out answers nothing. */ readonly usable: boolean; /** When it was admitted. A failure seen later is not answered by it. */ readonly at: number }
 
-export type Excluded = 'malformed' | 'not-verified' | 'holdout-task' | 'private-context' | 'rights-missing' | 'stale-pull-request' | 'unknown-mechanism' | 'leaked-answer' | 'duplicate' | 'other-product-commit' | 'already-corrected' | 'already-assigned' | 'already-verified' | 'seen-once';
+export type Excluded = 'malformed' | 'not-measurable' | 'not-verified' | 'holdout-task' | 'private-context' | 'rights-missing' | 'stale-pull-request' | 'unknown-mechanism' | 'leaked-answer' | 'duplicate' | 'other-product-commit' | 'already-corrected' | 'already-assigned' | 'already-verified' | 'seen-once';
 
 export const DRAFT_SCHEMA = 'sceno.model.research-draft/v1';
 export interface Draft {
@@ -56,6 +59,8 @@ export interface Draft {
   readonly status: 'draft';
   /** The same gap at the same product commit has the same ID, however often it is reported. */
   readonly id: string;
+  /** The same gap at any commit. A coordinator can find earlier requests for it. */
+  readonly fingerprint: string;
   readonly mechanism: string;
   readonly domain: string;
   readonly deficit: Deficit;
@@ -68,6 +73,9 @@ export interface Draft {
   readonly issues: readonly number[];
   /** Receipts that a coordinator with access can look up. */
   readonly evidence: readonly string[];
+  /** What the evidence may be used for: only what every piece of it allows. Never training. */
+  readonly rights: Rights;
+  readonly acceptance: Acceptance;
   readonly conflicts: readonly { readonly standard: string; readonly editions: readonly string[] }[];
   readonly expertise: string;
   readonly primarySource: string;
@@ -110,6 +118,7 @@ const wellFormed = (s: Signal): boolean =>
   s.rights !== undefined && s.pull !== undefined && s.standard !== undefined && SOURCES.includes(s.source) && (s.issue === undefined || (Number.isSafeInteger(s.issue) && s.issue > 0)) && [s.mechanism, s.domain, s.project, s.producer, s.verifiedBy].every(isId) && (s.task === null || isId(s.task)) &&
   DEFICITS.includes(s.deficit) && SEVERITIES.includes(s.severity) && SHA.test(s.productSha) && HEX.test(s.receipt) && Number.isSafeInteger(s.observedAt) &&
   (s.pull === null || (Number.isSafeInteger(s.pull.number) && SHA.test(s.pull.head))) && (s.standard === null || (isId(s.standard.name) && isId(s.standard.edition)));
+const measurable = (a: Acceptance | undefined): boolean => typeof a?.metric === 'string' && a.metric.trim() !== '' && (a.direction === 'at-least' || a.direction === 'at-most') && Number.isFinite(a.value) && Number.isSafeInteger(a.cases) && a.cases > 0;
 const keyOf = (k: Known): string => JSON.stringify([k.mechanism, k.domain, k.deficit]);
 const sorted = (values: Iterable<string>): string[] => [...new Set(values)].sort(byText);
 
@@ -141,8 +150,9 @@ export function buildQueue(input: QueueInput): Queue {
     if (reason) return reason;
     const m = mechanisms.get(s.mechanism);
     if (!m) return 'unknown-mechanism';
+    if (!measurable(m.acceptance)) return 'not-measurable';
     // A leaf of the sealed set could be spelled out in the request itself.
-    if ([m.expertise, m.primarySource, m.decision, m.counterexample].some((t) => leaks(t, input.sealed))) return 'leaked-answer';
+    if ([m.expertise, m.primarySource, m.decision, m.counterexample, m.acceptance.metric, String(m.acceptance.value)].some((t) => leaks(t, input.sealed))) return 'leaked-answer';
     return receipts.has(s.receipt) ? 'duplicate' : null;
   };
   // Receipts are counted once whatever the order of arrival, so the order is fixed first.
@@ -181,8 +191,10 @@ function draftOf(known: Known, m: Mechanism, signals: readonly Signal[], facts: 
   const conflicts = [...editions].filter(([, e]) => e.length > 1).map(([standard, e]) => ({ standard, editions: e })).sort((a, b) => byText(a.standard, b.standard));
   const involved = sorted(signals.flatMap((s) => [s.producer, s.verifiedBy]));
   return {
-    schema: DRAFT_SCHEMA, status: 'draft', id: `gap_${digestOf([keyOf(known), facts.productSha]).slice(0, 32)}`, ...known, ...facts,
+    schema: DRAFT_SCHEMA, status: 'draft', id: `gap_${digestOf([keyOf(known), facts.productSha]).slice(0, 32)}`, fingerprint: digestOf(keyOf(known)), ...known, ...facts,
     sources: sorted(signals.map((s) => s.source)) as Signal['source'][], issues: [...new Set(signals.flatMap((s) => s.issue ?? []))].sort((a, b) => a - b), evidence: sorted(signals.map((s) => s.receipt)), conflicts,
+    rights: { retrieval: 'granted', evaluation: 'granted', 'repair-guidance': signals.every((s) => s.rights['repair-guidance'] === 'granted') ? 'granted' : 'denied', training: 'denied' },
+    acceptance: { metric: m.acceptance.metric, direction: m.acceptance.direction, value: m.acceptance.value, cases: m.acceptance.cases },
     expertise: m.expertise, primarySource: m.primarySource,
     decision: conflicts.length ? `First settle which edition applies: ${conflicts.map((c) => `${c.standard} ${c.editions.join(' or ')}`).join('; ')}. Then: ${m.decision}` : m.decision,
     counterexample: { required: m.counterexample, notBy: involved }, reviewer: { notBy: involved }, allowedUse: ['retrieval', 'evaluation'],

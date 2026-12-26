@@ -12,7 +12,7 @@ export const signal = (n: number, over: Partial<Signal> = {}): Signal => ({
   source: 'failed-task', mechanism: 'unit-loss', domain: 'export', deficit: 'no-primary-source', severity: 'medium', productSha: PIN, project: 'synthetic', task: `task-${n}`,
   producer: 'runner', verifiedBy: 'checker', receipt: hex(`receipt ${n}`), rights: USABLE, observedAt: 100 + n, pull: null, standard: null, ...over,
 });
-export const mechanism = (id: string, over: Partial<Mechanism> = {}): Mechanism => ({ id, expertise: 'exchange formats', primarySource: 'the published format specification', decision: 'Which unit does a receiver assume when the file names none?', counterexample: 'a file without a unit that a receiver reads in another one', ...over });
+export const mechanism = (id: string, over: Partial<Mechanism> = {}): Mechanism => ({ id, expertise: 'exchange formats', primarySource: 'the published format specification', decision: 'Which unit does a receiver assume when the file names none?', counterexample: 'a file without a unit that a receiver reads in another one', acceptance: { metric: 'share of files read back at the right size', direction: 'at-least', value: 0.95, cases: 40 }, ...over });
 export const input = (signals: readonly Signal[], over: Partial<QueueInput> = {}): QueueInput => ({
   signals, mechanisms: ['unit-loss', 'axis-swap', 'load-claim'].map((id) => mechanism(id)), assignments: [], corrections: [], productSha: PIN, now: 10_000, pullHeads: new Map(), projects: new Set(['synthetic']),
   sealed: seal(['held-out'], ['The receiver assumes centimetres and scales by one hundred', '42.7 kN']), limit: 10, ...over,

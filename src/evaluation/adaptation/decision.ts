@@ -33,14 +33,20 @@ export interface Attempt {
   readonly baseline: string;
   readonly family: string;
   readonly results: readonly TaskResult[];
+  readonly measuredAt: number;
   readonly evidence: Evidence;
 }
 export interface Source { readonly digest: string; readonly training: 'granted' | 'denied' | 'unverified'; readonly withdrawn: boolean }
+export interface License { readonly digest: string; readonly training: 'granted' | 'denied' | 'unverified'; readonly reviewedBy: string | null }
 /** A study that someone might propose. Writing one down does not commission it. */
 export interface Study {
   readonly sources: readonly Source[];
   readonly trainingFamilies: readonly string[];
   readonly evaluationFamilies: readonly string[];
+  /** Terms of the model and of what runs it, each read by a second person. */
+  readonly licenses: { readonly model: License | null; readonly runtime: License | null };
+  /** Somebody other than the author looked for evaluation cases in the training material. */
+  readonly leakageAudit: { readonly author: string; readonly by: string; readonly receipt: string } | null;
   readonly compute: { readonly hours: number; readonly cost: number } | null;
   /** Digest of the state to return to. */
   readonly rollback: string | null;
@@ -48,13 +54,16 @@ export interface Study {
 export interface Owner {
   /** Names the exact study it covers. */
   readonly approval: { readonly by: string; readonly receipt: string; readonly study: string } | null;
-  readonly thresholds: { readonly minTasks: number; readonly minGain: number; readonly maxRegressions: number } | null;
+  readonly thresholds: { readonly minTasks: number; readonly minGain: number; readonly maxRegressions: number; readonly maxCost: number; readonly declaredAt: number } | null;
 }
-export interface Input { readonly baseline: string; readonly seenFamilies: readonly string[]; readonly residuals: readonly Residual[]; readonly attempts: readonly Attempt[]; readonly study: Study | null; readonly owner: Owner }
+/** What the frozen baseline already uses. Without both, an error may only show that something cheaper is missing. */
+export const STRONG_BASELINE = ['retrieval', 'deterministic-tools'] as const;
+export interface Input { readonly baseline: string; readonly baselineUses: readonly string[]; readonly seenFamilies: readonly string[]; readonly residuals: readonly Residual[]; readonly attempts: readonly Attempt[]; readonly study: Study | null; readonly owner: Owner }
 
 export type Blocker =
   | 'training-denied-by-admission-v1' | 'no-residual-errors' | 'fixture-evidence' | 'evidence-not-independent' | 'evidence-not-admitted' | 'evaluation-right-unverified' | 'evidence-withdrawn' | 'baseline-changed'
   | 'cheaper-option-untried' | 'cheaper-option-works' | 'benefit-not-measured' | 'safety-degraded' | 'evaluation-family-leaked'
+  | 'baseline-too-weak' | 'thresholds-not-predeclared' | 'license-not-reviewed' | 'leakage-not-audited' | 'compute-over-limit'
   | 'no-study' | 'training-right-missing' | 'source-withdrawn' | 'compute-not-bounded' | 'no-rollback' | 'owner-thresholds-missing' | 'owner-approval-missing';
 export type Recommendation = 'try-first' | 'offer-for-admission' | 'does-not-help' | 'unsafe' | 'no-verified-evidence';
 export interface Row {
@@ -104,6 +113,11 @@ export function decide(input: Input): Decision {
   if (!residuals.length) blockers.add('no-residual-errors');
   if (!owner.thresholds) blockers.add('owner-thresholds-missing');
 
+  if (!STRONG_BASELINE.every((x) => input.baselineUses.includes(x))) blockers.add('baseline-too-weak');
+  // A limit that was set after the results were known is no limit.
+  const declared = owner.thresholds?.declaredAt;
+  if (declared !== undefined && !input.attempts.every((a) => declared < a.measuredAt)) blockers.add('thresholds-not-predeclared');
+
   const table: Row[] = [];
   for (const cause of CAUSES) {
     const cases = residuals.filter((r) => r.cause === cause), tasks = new Set(cases.map((r) => r.task));
@@ -140,6 +154,10 @@ export function decide(input: Input): Decision {
     const held = new Set(study.evaluationFamilies);
     if (!held.size || [...study.trainingFamilies, ...input.seenFamilies].some((f) => held.has(f))) blockers.add('evaluation-family-leaked');
     if (!study.compute || !(study.compute.hours > 0 && study.compute.cost >= 0)) blockers.add('compute-not-bounded');
+    else if (owner.thresholds && !(study.compute.cost <= owner.thresholds.maxCost)) blockers.add('compute-over-limit');
+    if ([study.licenses.model, study.licenses.runtime].some((l) => !l || !HEX.test(l.digest) || l.training !== 'granted' || !l.reviewedBy)) blockers.add('license-not-reviewed');
+    const audit = study.leakageAudit;
+    if (!audit || !HEX.test(audit.receipt) || !audit.by || audit.by === audit.author) blockers.add('leakage-not-audited');
     if (!HEX.test(study.rollback ?? '')) blockers.add('no-rollback');
   }
   // An approval covers the study it names. Any change to the study needs a new one.

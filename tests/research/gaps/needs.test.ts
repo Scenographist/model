@@ -19,8 +19,14 @@ test('a bad search is work for an engineer, and an answer that is not there is a
   assert.deepEqual(s.unclear, [{ issue: 10, receipt: hex('receipt 3') }]);
 });
 
+test('a defect goes to an engineer, doubt is looked into first, and replaced knowledge asks for nothing', () => {
+  const s = sortFindings([finding(1, { kind: 'engineering-defect' }), finding(2, { kind: 'uncertain-evidence' }), finding(3, { kind: 'superseded-knowledge', replacedBy: hex('newer') }), finding(4, { kind: 'superseded-knowledge' }), finding(5, { kind: 'superseded-knowledge', replacedBy: hex('receipt 5') })], rules);
+  assert.deepEqual([s.signals, s.engineering.map((e) => e.receipt), s.superseded], [[], [hex('receipt 1')], [{ issue: 10, receipt: hex('receipt 3'), by: hex('newer') }]]);
+  assert.deepEqual(s.unclear.map((u) => u.receipt), [2, 4, 5].map((n) => hex(`receipt ${n}`)));
+});
+
 test('every other finding reaches the queue with its issue, and two of them make one request', () => {
-  for (const kind of FINDINGS.filter((k) => k !== 'retrieval-miss' && k !== 'missing-tool')) {
+  for (const kind of FINDINGS.filter((k) => k !== 'retrieval-miss' && !['missing-tool', 'engineering-defect', 'uncertain-evidence', 'superseded-knowledge'].includes(k))) {
     const q = queue([finding(1, { kind, issue: 34 }), finding(2, { kind, issue: 8 })]);
     assert.equal(q.drafts.length, 1, `${kind} ${JSON.stringify(q.excluded)}`);
     assert.deepEqual(q.drafts[0]?.issues, [8, 34]);
@@ -43,7 +49,7 @@ test('no finding of any kind gets past the rules of the queue, and only counts a
   for (const kind of FINDINGS) for (const [over, reason] of [
     [{ task: 'held-out' }, 'holdout-task'], [{ verifiedBy: 'runner' }, 'not-verified'], [{ project: 'client-x' }, 'private-context'], [{ rights: denied }, 'rights-missing'],
     [{ issue: 0 }, 'malformed'], [{ pull: undefined as never }, 'malformed'], [{ rights: undefined as never }, 'malformed'], [{ productSha: other }, 'other-product-commit'], [{ pull: { number: 7, head: other } }, 'stale-pull-request'], [{ mechanism: '42.7-kn' }, 'leaked-answer'],
-  ] as const) assert.deepEqual(sortFindings([finding(1, { kind, ...over })], rules), { signals: [], engineering: [], unclear: [], excluded: { [reason]: 1 } }, `${kind} ${reason}`);
+  ] as const) assert.deepEqual(sortFindings([finding(1, { kind, ...over })], rules), { signals: [], engineering: [], unclear: [], superseded: [], excluded: { [reason]: 1 } }, `${kind} ${reason}`);
   assert.deepEqual(queue([finding(1)]).excluded, { 'seen-once': 1 });
 });
 
@@ -53,6 +59,6 @@ test('different questions are not merged, and one answer does not close the othe
 });
 
 test('a finding is told once, and an issue number can leak too', () => {
-  assert.deepEqual(sortFindings([finding(1, { kind: 'missing-tool' }), finding(1, { kind: 'missing-tool' })], rules), { signals: [], engineering: [{ issue: 10, kind: 'missing-tool', mechanism: 'unit-loss', receipt: hex('receipt 1') }], unclear: [], excluded: { duplicate: 1 } });
+  assert.deepEqual(sortFindings([finding(1, { kind: 'missing-tool' }), finding(1, { kind: 'missing-tool' })], rules), { signals: [], engineering: [{ issue: 10, kind: 'missing-tool', mechanism: 'unit-loss', receipt: hex('receipt 1') }], unclear: [], superseded: [], excluded: { duplicate: 1 } });
   assert.deepEqual(sortFindings([finding(1, { issue: 3048 })], { ...rules, sealed: seal([], ['3048']) }).excluded, { 'leaked-answer': 1 });
 });

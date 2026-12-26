@@ -4,7 +4,7 @@
 import type { Rights } from '../ports.ts';
 import { barred, type Deficit, type Excluded, type Rules, type Severity, type Signal } from './queue.ts';
 
-export const FINDINGS = ['retrieval-miss', 'no-admitted-source', 'conflicting-sources', 'missing-standard', 'missing-benchmark', 'model-limit', 'validator-requirement', 'unresolved-decision', 'missing-tool'] as const;
+export const FINDINGS = ['retrieval-miss', 'no-admitted-source', 'conflicting-sources', 'missing-standard', 'missing-benchmark', 'model-limit', 'validator-requirement', 'unresolved-decision', 'missing-tool', 'engineering-defect', 'uncertain-evidence', 'superseded-knowledge'] as const;
 export type FindingKind = (typeof FINDINGS)[number];
 /** Where a finding came from and what would settle it. The producer never confirms it. */
 export interface Finding {
@@ -26,7 +26,10 @@ export interface Finding {
   readonly standard: Signal['standard'];
   /** For a miss: whether the answer was in what could be searched. If it was not, no better search will find it. */
   readonly answerWasThere: boolean | null;
+  /** For superseded knowledge: what took its place. Without it nobody can tell, and it has to be checked. */
+  readonly replacedBy?: string | null;
 }
+const HEX = /^[0-9a-f]{64}$/;
 type To = { readonly source: Signal['source']; readonly deficit: Deficit };
 const RESEARCH: Readonly<Partial<Record<FindingKind, To>>> = Object.freeze({
   'no-admitted-source': { source: 'no-source-found', deficit: 'no-primary-source' }, 'conflicting-sources': { source: 'unsupported-claim', deficit: 'conflicting-sources' },
@@ -37,24 +40,27 @@ export interface Sorted {
   readonly signals: readonly Signal[];
   /** Work for an engineer, by issue. */
   readonly engineering: readonly { readonly issue: number; readonly kind: FindingKind; readonly mechanism: string; readonly receipt: string }[];
-  /** Nobody said whether the answer could have been found. Until then it is neither. */
+  /** Outdated knowledge with its successor. The answer exists, so there is nothing to ask. */
+  readonly superseded: readonly { readonly issue: number; readonly receipt: string; readonly by: string }[];
+  /** To be looked into first: evidence in doubt, a successor nobody named, or a miss where nobody said whether the answer was there. */
   readonly unclear: readonly { readonly issue: number; readonly receipt: string }[];
   /** Counts only. An engineer hears no more of a sealed or private failure than the coordinator does. */
   readonly excluded: Readonly<Partial<Record<Excluded, number>>>;
 }
 
 export function sortFindings(findings: readonly Finding[], rules: Rules): Sorted {
-  const signals: Signal[] = [], engineering: Sorted['engineering'][number][] = [], unclear: Sorted['unclear'][number][] = [], excluded: Partial<Record<Excluded, number>> = {}, told = new Set<string>();
-  for (const { kind, answerWasThere, ...facts } of findings) {
+  const signals: Signal[] = [], engineering: Sorted['engineering'][number][] = [], unclear: Sorted['unclear'][number][] = [], superseded: Sorted['superseded'][number][] = [], excluded: Partial<Record<Excluded, number>> = {}, told = new Set<string>();
+  for (const { kind, answerWasThere, replacedBy, ...facts } of findings) {
     const { issue, mechanism, receipt } = facts, miss = kind === 'retrieval-miss';
     const to = miss && answerWasThere === false ? RESEARCH['no-admitted-source'] : RESEARCH[kind];
     const signal: Signal = { ...facts, ...(to ?? { source: 'failed-task', deficit: 'no-primary-source' }) };
     const again = `${kind} ${issue} ${receipt}`, reason = FINDINGS.includes(kind) && issue !== undefined ? barred(signal, rules) ?? (told.has(again) ? 'duplicate' : null) : 'malformed';
     told.add(again);
     if (reason) excluded[reason] = (excluded[reason] ?? 0) + 1;
-    else if (miss && typeof answerWasThere !== 'boolean') unclear.push({ issue, receipt });
+    else if (kind === 'superseded-knowledge' && typeof replacedBy === 'string' && HEX.test(replacedBy) && replacedBy !== receipt) superseded.push({ issue, receipt, by: replacedBy });
+    else if (kind === 'superseded-knowledge' || kind === 'uncertain-evidence' || (miss && typeof answerWasThere !== 'boolean')) unclear.push({ issue, receipt });
     else if (to) signals.push(signal);
     else engineering.push({ issue, kind, mechanism, receipt });
   }
-  return { signals, engineering, unclear, excluded };
+  return { signals, engineering, unclear, superseded, excluded };
 }

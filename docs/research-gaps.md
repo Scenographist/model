@@ -24,8 +24,9 @@ The queue has a fixed limit. Gaps beyond it are listed as deferred, in order. Ra
 
 | Finding | Goes to |
 | --- | --- |
-| Search missed an answer that was there, or a tool is missing | An engineer |
-| Search missed, and nobody knows whether the answer was there | Neither, until somebody checks |
+| Verified defect, missing tool, or search missed an answer that was there | An engineer |
+| Evidence in doubt, or search missed and nobody knows whether the answer was there | `unclear`: somebody checks first |
+| Knowledge that was replaced, with its successor named | `superseded`: nothing is asked. Without a successor it is `unclear` |
 | No admitted source, conflicting sources, missing standard or benchmark, a model's limit, a check without a counterexample, an open decision | The queue |
 
 If reviewed material already answers a gap (`verified`), nothing is asked. If that material is withdrawn or ages out, or the failure is seen again after it was admitted, the gap opens again.
@@ -48,6 +49,12 @@ Each draft states the expertise, primary source, decision to settle, counterexam
 
 `exportDrafts` writes a private file, once, and refuses a path inside a Git checkout. The research coordinator takes it from there.
 
+It also holds:
+
+- **A measure.** Metric, direction, value and number of unseen cases, from the catalogue. A mechanism without one makes no request (`not-measurable`).
+- **A fingerprint.** It stays the same for a gap at every commit. The ID also covers the commit.
+- **Rights.** What every piece of its evidence allows. Training is always `denied`.
+
 ## The answer
 
 1. It needs a primary source, an independent counterexample test and an independent review. Neither may come from the author or from anyone who raised the gap.
@@ -55,7 +62,7 @@ Each draft states the expertise, primary source, decision to settle, counterexam
 3. `judge` compares the change with the baseline on a fresh sealed family, using limits the owner set beforehand. One lost safety case ends the trial, whatever the average.
 4. A pass is only an offer for the product's admission process.
 
-If a suggestion is ended, or a memory it rests on is withdrawn, the last one that is still fully usable takes over. Withdrawn content doesn't come back.
+If a suggestion is ended, or a memory it rests on is withdrawn, the last one that is still fully usable takes over. Withdrawn content doesn't come back. A suggestion tested with another product commit or model ends for good, even if that version returns.
 
 ## Product interface
 
