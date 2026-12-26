@@ -125,7 +125,7 @@ export function createPosture({ session, controls, baselines, exceptions = () =>
   function waivers(scope: AssignedScope, ref: string): Exceptions | 'not-usable' {
     const found = exceptions(ref) as { readonly ref?: unknown; readonly project?: unknown; readonly environment?: unknown } | null | undefined;
     if (typeof found !== 'object' || found === null || found.ref !== ref || found.project !== scope.project || found.environment !== scope.environment) throw unavailable();
-    try { return parseExceptions(found); } catch (error) { if (error instanceof Refusal) return 'not-usable'; throw error; }
+    try { return parseExceptions(found); } catch { return 'not-usable'; }
   }
 
   const handlers: Readonly<Record<string, Handler>> = {

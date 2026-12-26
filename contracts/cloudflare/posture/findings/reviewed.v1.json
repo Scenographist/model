@@ -1,7 +1,7 @@
 [
  {
   "operation": "posture.assess/default",
-  "digest": "c8f6018e3976615a064aa5f395e44419d8f8dac4956b86ed8959d3054ac4e7c6",
+  "digest": "ef65a7fd4d1b5d60a2bd764e9d7cbd369dd9d739081a24475f34d0968ef9fca2",
   "risk": {
    "development": "L",
    "preview": "L",

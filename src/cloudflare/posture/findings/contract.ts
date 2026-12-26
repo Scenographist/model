@@ -1,6 +1,6 @@
 // The reviewed documents that an assessment needs, and what it gives back.
 import { digestJson } from '../../../core/digest.ts';
-import { type Schema, validate } from '../../../core/json-schema.ts';
+import { isPlainObject, type Schema, validate } from '../../../core/json-schema.ts';
 import { Refusal } from '../../../core/refusal.ts';
 import { CODE, ENVIRONMENTS, type Environment, int, list, object, oneOf, REF, REVISION, text, UTC } from '../../architecture/catalog/index.ts';
 import { HTTP_VERBS, PHASES, RECORD_TYPES, TLS_MODES, TLS_VERSIONS } from './words.ts';
@@ -97,10 +97,13 @@ export function parseBaseline(value: unknown): Baseline {
   for (const a of b.advisories) if (a.fixed !== null && !isBefore(versionNumbers(a.introduced)!, versionNumbers(a.fixed)!)) throw new Refusal('INVALID', `advisory ${a.id} is fixed before it was introduced`);
   return b;
 }
+/** The 31st of February fits the form, and is no date. */
+const isReal = (at: string): boolean => { const t = Date.parse(at); return Number.isFinite(t) && new Date(t).toISOString() === at; };
 /** One bad entry must not hide the deviation that it is about, and must not take the good ones with it. So each is judged alone, and a bad one covers nothing. */
 export function parseExceptions(value: unknown): Exceptions {
-  const field = (e: unknown, key: string): unknown => (typeof e === 'object' && e !== null && Object.hasOwn(e, key) ? (e as Record<string, unknown>)[key] : undefined);
-  const all = structuredClone(field(value, 'entries'));
+  const field = (e: unknown, key: string): unknown => (isPlainObject(e) && Object.hasOwn(e, key) ? e[key] : undefined);
+  // Nothing is copied before it is judged. An entry can be of any depth.
+  const all = field(value, 'entries');
   if (!Array.isArray(all) || all.length > MAX_ENTRIES) throw new Refusal('INVALID', 'exceptions need a list of entries');
   const head = parsed<Omit<Exceptions, 'entries' | 'rejected'>>(object(HEAD), Object.fromEntries(Object.entries(value as object).filter(([k]) => k !== 'entries')), 'exceptions');
   const ids = all.map((e) => field(e, 'id')), entries: Exception[] = [], rejected: Rejected[] = [];
@@ -109,16 +112,17 @@ export function parseExceptions(value: unknown): Exceptions {
     const problems = new Set<Problem>();
     if (!fits(PERSON, 'approvedBy')) problems.add('no-approver');
     else if (field(e, 'approvedBy') === field(e, 'requestedBy')) problems.add('self-approved');
-    if (!fits(UTC, 'expiresAt')) problems.add('no-end');
-    else if (fits(UTC, 'approvedAt')) {
+    const real = (key: string): boolean => fits(UTC, key) && isReal(field(e, key) as string);
+    if (!real('expiresAt')) problems.add('no-end');
+    else if (real('approvedAt')) {
       const days = (Date.parse(field(e, 'expiresAt') as string) - Date.parse(field(e, 'approvedAt') as string)) / 86_400_000;
       if (!(days > 0)) problems.add('no-end');
       else if (days > MAX_EXCEPTION_DAYS) problems.add('too-long');
     }
     if (ids[i] !== undefined && ids.filter((id) => id === ids[i]).length > 1) problems.add('id-used-twice');
     // The approver and the end have words of their own, so the rest is looked at with good ones.
-    if (typeof e !== 'object' || e === null || !validate(ENTRY, { ...e, approvedBy: 'person:a', expiresAt: '2000-01-01T00:00:00.000Z' }).valid) problems.add('malformed');
-    if (!problems.size) { entries.push(e as Exception); return; }
+    if (!isPlainObject(e) || (fits(UTC, 'approvedAt') && !real('approvedAt')) || !validate(ENTRY, { ...e, approvedBy: 'person:a', expiresAt: '2000-01-01T00:00:00.000Z' }).valid) problems.add('malformed');
+    if (!problems.size) { entries.push(structuredClone(e) as unknown as Exception); return; }
     const keep = (key: string, schema: Schema): object => (fits(schema, key) ? { [key]: field(e, key) } : {});
     rejected.push({ position: i + 1, ...keep('id', CODE), ...keep('ruleRef', REF), ...keep('targetRef', REF), ...keep('subject', nullable(SUBJECT)), problems: PROBLEMS.filter((p) => problems.has(p)) });
   });

@@ -108,9 +108,9 @@ export function assess({ posture, baseline, exceptions: given = null, clock, ref
     const old = (at: string | null): boolean => at !== null && now - Date.parse(at) > maxAge;
     const nothing = (c: Check, reason: string): Check => ({ ...c, outcome: 'unknown', severity: null, conditions: [], reasons: [reason], coverage: 'none' });
     // A verdict needs a reading of this posture behind it. Anything else is no evidence, whatever the rule says.
-    const own = judged.checks.map((c): Check => (c.outcome !== 'unknown' && (!c.evidence.length || !c.evidence.every((e) => held.has(e))) ? { ...nothing(c, 'evidence-not-in-posture'), evidence: [], observedAt: null } : old(c.observedAt) ? nothing(c, 'evidence-too-old') : c));
+    const own = judged.checks.map((c): Check => (c.outcome !== 'unknown' && (c.observedAt === null || !c.evidence.length || !c.evidence.every((e) => held.has(e))) ? { ...nothing(c, 'evidence-not-in-posture'), evidence: [], observedAt: null } : old(c.observedAt) ? nothing(c, 'evidence-too-old') : c));
     checks.push(...own);
-    extents.push(...judged.extents.map((e) => (old(e.observedAt) ? { ...e, complete: false } : e)));
+    extents.push(...judged.extents.map((e) => (old(e.observedAt) || !held.has(e.evidence) ? { ...e, complete: false } : e)));
     const count = { passed: 0, deviations: 0, missing: 0, accepted: 0 };
     for (const c of own) {
       if (c.outcome === 'pass') { count.passed += 1; continue; }

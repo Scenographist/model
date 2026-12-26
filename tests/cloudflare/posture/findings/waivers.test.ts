@@ -28,6 +28,8 @@ const INVALID: readonly (readonly [string, JsonObject, readonly string[]])[] = [
   ['without an end', without('expiresAt'), ['no-end']],
   ['that ends before it starts', { ...GOOD, expiresAt: '2025-12-19T00:00:00.000Z' }, ['no-end']],
   ['for more than 90 days', { ...GOOD, expiresAt: '2026-03-20T00:00:00.001Z' }, ['too-long']],
+  ['that ends on a day that does not exist', { ...GOOD, expiresAt: '2026-02-31T00:00:00.000Z' }, ['no-end']],
+  ['that was approved on a day that does not exist', { ...GOOD, approvedAt: '2025-11-31T00:00:00.000Z' }, ['malformed']],
   ['that accepts no condition', { ...GOOD, conditions: [] }, ['malformed']],
   ['with a text of its own', { ...GOOD, note: CANARY }, ['malformed']],
   ['with two faults', { ...GOOD, approvedBy: 'person:asks', expiresAt: '2027-01-01T00:00:00.000Z' }, ['self-approved', 'too-long']],
@@ -59,6 +61,18 @@ test('a rejected exception on missing evidence leaves it missing: neither a devi
   assert.deepEqual([tls.classification, tls.exception, d.summary.find((x) => x.ruleId === 'tls-mode')], ['missing-evidence', undefined, { ruleRef: tls.ruleRef, ruleId: 'tls-mode', ruleVersion: 1, passed: 0, deviations: 0, missing: 1, accepted: 0 }]);
 });
 
+test('an entry of any depth or kind is one bad entry, and never an error', async () => {
+  let deep: Json = [];
+  for (let i = 0; i < 20_000; i++) deep = [deep];
+  const list = Object.assign([], GOOD) as unknown as JsonObject;
+  for (const bad of [{ ...GOOD, note: deep }, { ...GOOD, conditions: deep }, { ...GOOD, run: () => CANARY } as unknown as JsonObject, list]) {
+    const s = setup(worldOf(FLEXIBLE)), r = await s.ask('posture.assess', { snapshotRef: s.posture.capture(await s.readings()), baselineRef: s.store(s.baseline()), exceptionsRef: s.store({ ...s.exceptions([]), entries: [bad] }) });
+    const d = dataOf<Answer>(r);
+    assert.deepEqual([d.findings.find((f) => f.ruleId === 'tls-mode')!.classification, d.exceptions.rejected.map((x) => x.position)], ['deviation', [1]]);
+    assert.ok(!JSON.stringify(r).includes(CANARY));
+  }
+});
+
 test('a document that does not fit as a whole counts for nothing, and one of another project is refused', async () => {
   const s = setup(worldOf(FLEXIBLE)), snapshotRef = s.posture.capture(await s.readings()), baselineRef = s.store(s.baseline());
   const ask = (more: JsonObject) => s.ask('posture.assess', { snapshotRef, baselineRef, exceptionsRef: s.store(s.exceptions([GOOD], more)) });
@@ -79,14 +93,22 @@ test('a document that does not fit as a whole counts for nothing, and one of ano
 test('a verdict whose evidence is not in the posture is missing evidence, also when the rule says pass', () => {
   const at = '2026-01-01T00:00:00.000Z', s = setup();
   const posture = { ref: 'p', project: 'stage', projectRef: 'r', environment: 'production', observedAt: at, controls: [], workers: [], identity: null, dependencies: [], exposure: [{ target: 't', evidence: 'ref-1', observedAt: at, workersDev: 'off', previewUrls: 'off' }], buckets: [] } as unknown as Posture;
-  const say = (outcome: 'pass' | 'deviation', evidence: string[]) => {
-    const check: Check = { rule: 'worker-exposure', target: 't', subject: null, outcome, conditions: outcome === 'pass' ? [] : ['x'], reasons: [], severity: outcome === 'pass' ? null : 'high', coverage: 'complete', evidence, observedAt: at };
+  const say = (outcome: 'pass' | 'deviation', evidence: string[], observedAt: string | null = at) => {
+    const check: Check = { rule: 'worker-exposure', target: 't', subject: null, outcome, conditions: outcome === 'pass' ? [] : ['x'], reasons: [], severity: outcome === 'pass' ? null : 'high', coverage: 'complete', evidence, observedAt };
     const rules: readonly Rule[] = [{ ...RULES.find((r) => r.id === 'worker-exposure')!, judge: () => ({ checks: [check], extents: [], notes: [] }) }];
     const a = assess({ posture, baseline: parseBaseline(s.baseline()), clock: s.w.ports.clock, refOf: (x) => x, rules });
     return [a.summary[0]!.passed, ...a.findings.flatMap((f) => [f.classification, f.severity, ...f.reasons, f.evidenceRefs.length])];
   };
   assert.deepEqual([say('pass', ['ref-1']), say('deviation', ['ref-1'])], [[1], [0, 'deviation', 'high', 1]]);
+  assert.deepEqual(say('pass', ['ref-1'], null), [0, 'missing-evidence', 'not-rated', 'evidence-not-in-posture', 0]);
   for (const evidence of [[], ['made-up'], ['ref-1', 'made-up']]) for (const outcome of ['pass', 'deviation'] as const) assert.deepEqual(say(outcome, evidence), [0, 'missing-evidence', 'not-rated', 'evidence-not-in-posture', 0]);
+});
+
+test('a target counts as wholly seen only with a reading of the posture', () => {
+  const at = '2026-01-01T00:00:00.000Z', s = setup();
+  const posture = { ref: 'p', project: 'stage', projectRef: 'r', environment: 'production', observedAt: at, controls: [], workers: [], identity: null, dependencies: [], exposure: [{ target: 't', evidence: 'ref-1', observedAt: at, workersDev: 'off', previewUrls: 'off' }], buckets: [] } as unknown as Posture;
+  const whole = (evidence: string) => assess({ posture, baseline: parseBaseline(s.baseline()), clock: s.w.ports.clock, refOf: (x) => x, rules: [{ ...RULES.find((r) => r.id === 'worker-exposure')!, judge: () => ({ checks: [], extents: [{ rule: 'worker-exposure', target: 't', complete: true, evidence, observedAt: at }], notes: [] }) }] }).extents[0]!.complete;
+  assert.deepEqual([whole('ref-1'), whole('made-up')], [true, false]);
 });
 
 test('evidence of another project cannot be captured', async () => {
