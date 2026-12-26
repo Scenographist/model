@@ -12,17 +12,52 @@ Failures are grouped by mechanism, domain and missing evidence, for the current 
 | Another project's context, or missing rights | It may not be described or used |
 | Not confirmed by a second party | It isn't a verified failure |
 | Outdated pull request head or another product commit | It may already be different |
+| No issue waits for it (`no-issue`) | Nobody would use the answer |
+| Broken, or dated in the future | It can't be placed. The others go on |
 | Duplicate, already assigned or already settled | It has been asked |
+
+One receipt counts once for each gap, and names every issue that reported it. A finding that is left out never hides a valid copy of it. The finished request is checked for sealed answers once more.
 
 Only counts of these appear in the output. A failure seen again after it was settled is asked again, and ranks first within its severity.
 
 The queue has a fixed limit. Gaps beyond it are listed as deferred, in order. Ranking is by severity, recurrence, number of failures, then ID, so the same input always gives the same list.
+
+## Does it need research at all?
+
+`needs.ts` sorts findings, each linked to an issue. The rules in the table above apply first, so an engineer hears nothing of a sealed or private failure either.
+
+| Finding | Goes to |
+| --- | --- |
+| Verified defect, missing tool, or search missed an answer that was there | An engineer |
+| Evidence in doubt, or search missed and nobody knows whether the answer was there | `unclear`: somebody checks first |
+| Knowledge that was replaced, with its successor named | `superseded`: nothing is asked. Without a successor it is `unclear` |
+| No admitted source, conflicting sources, missing standard or benchmark, a model's limit, a check without a counterexample, an open decision | The queue |
+
+If reviewed material already answers a gap (`verified`), nothing is asked. If that material is withdrawn or ages out, or the failure is seen again after it was admitted, the gap opens again.
+
+### Candidates seen on 25 December 2026
+
+Nobody has confirmed these, so none is a request yet. They come from the limits written down in this repository.
+
+| Gap | Issues | Missing |
+| --- | --- | --- |
+| Any admitted research to answer from | #4, #10, #14 | The Drive exports, reviewed rights |
+| Frame time and memory of real scenes on named graphics cards | #40 | An independent measurement |
+| Which receivers keep which data, by version | #34 | Results from the receiving programs |
+| Error of a measurement taken from a photograph with a known scale | #34 | An independent set with measured objects |
+| What a model gets wrong with the tools it has | #39, #40 | An admitted model and sealed tasks |
 
 ## The request
 
 Each draft states the expertise, primary source, decision to settle, counterexample, who may not review, allowed use, stop rule, evaluation and promotion criteria. The wording comes from a catalogue that a person wrote, never from the failures. If the failures cite different editions of a standard, the first question is which one applies.
 
 `exportDrafts` writes a private file, once, and refuses a path inside a Git checkout. The research coordinator takes it from there.
+
+It also holds:
+
+- **A measure.** Metric, direction, value and number of unseen cases, from the catalogue. A mechanism without one makes no request (`not-measurable`).
+- **A fingerprint.** It stays the same for a gap at every commit. The ID also covers the commit.
+- **Rights.** What every piece of its evidence allows. Training is always `denied`.
 
 ## The answer
 
@@ -31,7 +66,7 @@ Each draft states the expertise, primary source, decision to settle, counterexam
 3. `judge` compares the change with the baseline on a fresh sealed family, using limits the owner set beforehand. One lost safety case ends the trial, whatever the average.
 4. A pass is only an offer for the product's admission process.
 
-If a suggestion is ended, or a memory it rests on is withdrawn, the last one that is still fully usable takes over. Withdrawn content doesn't come back.
+If a suggestion is ended, or a memory it rests on is withdrawn, the last one that is still fully usable takes over. Withdrawn content doesn't come back. A suggestion tested with another product commit or model ends for good, even if that version returns.
 
 ## Product interface
 
@@ -40,7 +75,7 @@ If a suggestion is ended, or a memory it rests on is withdrawn, the last one tha
 ## Checks
 
 ```bash
-npm test -- tests/research/gaps/gaps.test.ts
+npm test -- tests/research/gaps/gaps.test.ts tests/research/gaps/needs.test.ts
 ```
 
 With `SCENO_PRODUCT_PATH` set to a clone of the product, one test runs the pinned gap finder itself.

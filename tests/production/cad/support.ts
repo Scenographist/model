@@ -73,7 +73,7 @@ export class Step {
     const rel = this.add(`(REPRESENTATION_RELATIONSHIP('','',${child.rep},${parent.rep}) REPRESENTATION_RELATIONSHIP_WITH_TRANSFORMATION(${t}) SHAPE_REPRESENTATION_RELATIONSHIP())`);
     this.add(`CONTEXT_DEPENDENT_SHAPE_REPRESENTATION(${rel},${this.add(`PRODUCT_DEFINITION_SHAPE('','',${nauo})`)})`);
   }
-  text = () => `ISO-10303-21;\nHEADER;\nFILE_SCHEMA(('AUTOMOTIVE_DESIGN'));\nENDSEC;\nDATA;\n${this.rows.join('\n')}\nENDSEC;\nEND-ISO-10303-21;\n`;
+  text = () => `ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION((''),'2;1');\nFILE_NAME('part.step','2026-12-26T00:00:00',(''),(''),'','','');\nFILE_SCHEMA(('AUTOMOTIVE_DESIGN'));\nENDSEC;\nDATA;\n${this.rows.join('\n')}\nENDSEC;\nEND-ISO-10303-21;\n`;
 }
 
 export interface WallOptions { unit?: 'm' | 'mm'; void?: boolean; wallGuid?: string; openingGuid?: string; wallClass?: string; site?: boolean; holes?: [x: number, z: number, w: number, h: number][] }
@@ -96,5 +96,5 @@ export function wallIfc(o: WallOptions = {}): string {
     const hole = product('IFCOPENINGELEMENT', i ? `0OpenOpenOpenOpenOpen${i + 1}` : o.openingGuid ?? OPENING_ID, 'Window', [x, 0, z], [w, 0.2, h], '.OPENING.');
     if (o.void ?? true) add(`IFCRELVOIDSELEMENT('0VoidVoidVoidVoidVoid${i + 1}',$,$,$,${wall},${hole})`);
   });
-  return `ISO-10303-21;\nHEADER;\nFILE_SCHEMA(('IFC4'));\nENDSEC;\nDATA;\n${rows.join('\n')}\nENDSEC;\nEND-ISO-10303-21;\n`;
+  return `ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION((''),'2;1');\nFILE_NAME('wall.ifc','2026-12-26T00:00:00',(''),(''),'','','');\nFILE_SCHEMA(('IFC4'));\nENDSEC;\nDATA;\n${rows.join('\n')}\nENDSEC;\nEND-ISO-10303-21;\n`;
 }

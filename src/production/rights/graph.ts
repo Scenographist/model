@@ -263,6 +263,15 @@ export class RightsGraph {
     return { allow: findings.length === 0, epoch: this.#epoch, permission, acceptance, findings };
   }
 
+  /** Whether a package holds this file, or whether this is the file itself. What a file was made from is not in the package. Ask `decide` first: it knows who may see the asset. */
+  holds(assetId: string, digest: string): boolean {
+    const seen = new Set([assetId]);
+    for (const id of seen) {
+      const asset = this.#assets.get(id);
+      if (asset?.kind === 'package') asset.parents.forEach((parent) => seen.add(parent)); else if (asset?.digest === digest) return true;
+    }
+    return false;
+  }
   /** Whether this record is about these bytes. Only for callers that already hold an allowing decision. */
   isDigest(assetId: string, digest: string): boolean { return this.#assets.get(assetId)?.digest === digest; }
 

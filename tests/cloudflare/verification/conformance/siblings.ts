@@ -18,6 +18,7 @@ const root = new URL('../../../../src/cloudflare/', import.meta.url), AT = { cat
 const BLOCKED: readonly (readonly [RegExp, string])[] = [
   [/^change\./, 'no broker offers the planner of #89 yet'], [/^(release\.promote|worker\.rollback)\//, 'no broker offers the release of #99 yet'], [/^worker\.(build|deploy)\//, 'no broker offers the release of #96 yet'], [/^state\.(create|configure)\//, 'no broker offers the changes of #97 yet'], [/^edge\.configure\//, 'no broker offers the changes of #98 yet'],
   [/^posture\./, 'the suite does not capture a snapshot or set up a baseline for #95 yet'], [/^job\./, 'this composition has no jobs of #100, see locals.ts'], [/^(usage|health)\.inspect\//, 'this composition has no facts for #92 and #93, see locals.ts'],
+  [/^identity\.inspect\//, 'this composition has no installed profile of #75, see inspections.ts'],
 ];
 /** Names of the profile's form. */
 const aliasOf = (name: unknown): string => String(name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');

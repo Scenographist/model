@@ -116,8 +116,11 @@ const FAULTS: readonly [string, Partial<Submission>, string][] = [
   ['the fixture definition did not travel', file('mvr', ARRIVES.mvr, { files: [] }), 'accept accept reject hold'],
   ['the crate stayed where take A had it', file('usd', swap('usd', 'crate', { corners: ARRIVES.usd[1]!.corners!.map((c) => [c[0] - 0.5, c[1], c[2]]) })), 'accept reject accept hold'],
   ['the lens arrived as 24 mm', file('usd', swap('usd', 'cam', { camera: { focalMm: 24, gateWidthMm: 36 } })), 'accept reject accept hold'],
+  ['nobody read which way the camera points', app('usd', swap('usd', 'cam', { axes: null })), 'accept reject accept hold'],
   ['a light is 1.94 m away, as in the old MVR import', file('mvr', swap('mvr', 'spot-2', { position: [7, 4.5, 4.94] })), 'accept accept reject hold'],
   ['two lights share an address', app('mvr', swap('mvr', 'spot-2', { patch: { universe: 1, address: 2, mode: 'Basic', footprint: 3 } })), 'accept accept reject hold'],
+  ['nobody read which way the lights hang', app('mvr', ARRIVES.mvr.map((i) => ({ ...i, axes: null }))), 'accept accept reject hold'],
+  ['nobody measured the wall', app('ifc', ARRIVES.ifc.map((i) => ({ ...i, volumeM3: null }))), 'accept accept accept reject'],
   ['the wall lost its opening', file('ifc', [{ ...ARRIVES.ifc[0]!, className: 'IFCBUILDINGELEMENTPROXY', volumeM3: 8 }], { openings: [] }), 'accept accept accept reject'],
   ['the volume is right and the void relation is missing', file('ifc', ARRIVES.ifc, { openings: [] }), 'accept accept accept reject'],
   ['another engine version was run', app('glb', ARRIVES.glb, { by: { name: 'Godot', version: '4.6.0', build: null, options: '', plugins: {} } }), 'hold accept accept hold'],
@@ -135,7 +138,7 @@ test('false acceptance: no single fault gets through, and no fault reaches an in
     // A fault that changes nothing has been let through.
     if (got.join() === clean.join()) accepted++;
   }
-  assert.deepEqual([FAULTS.length, accepted], [22, 0]);
+  assert.deepEqual([FAULTS.length, accepted], [25, 0]);
 });
 
 test('the reports stand alone: other industries’ evidence does not change them', () => {

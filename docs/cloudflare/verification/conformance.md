@@ -210,3 +210,9 @@ This was a review by an agent. No person has reviewed the answers.
 ## Roll back
 
 Remove the conformance directories and this file.
+
+## identity.inspect
+
+`tests/cloudflare/verification/conformance/inspections.ts` holds what the three views must answer, worked out by hand for one invented tenant with six grants, of which one may be relied on. Each view goes through 13 checks. `checkInspections(ask)` takes the way to ask, so the broker can go through the same checks once the operation is registered.
+
+All 39 pass since #153. Before, three failed: the permissions view listed a grant as verified although its credential was never checked, or too long ago.
