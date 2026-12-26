@@ -76,7 +76,9 @@ test('one failure that holds up two issues names both and counts once', () => {
 });
 
 test('a failure dated in the future asks for nothing', () => {
-  assert.deepEqual(queue([finding(1, { severity: 'critical', observedAt: input([]).now + 1 })]).excluded, { malformed: 1 });
+  const observedAt = rules.now + 1;
+  assert.deepEqual(sortFindings([finding(1, { severity: 'critical', observedAt })], rules).excluded, { malformed: 1 });
+  assert.deepEqual(buildQueue(input([signal(1, { severity: 'critical', observedAt })])).excluded, { malformed: 1 });
 });
 
 test('a correction or an answer that leads nowhere closes nothing', () => {
@@ -105,4 +107,9 @@ test('a request that no issue waits for is not made, and a broken item stops no 
   assert.deepEqual([q.drafts.length, q.excluded], [1, { malformed: 4 }]);
   assert.deepEqual(sortFindings([null, { ...finding(1), rights: null }] as never[], rules).excluded, { malformed: 2 });
   assert.throws(() => buildQueue(input([signal(1)], { mechanisms: [{ ...input([]).mechanisms[0]!, expertise: ' ' }] })), { code: 'mechanism-incomplete' });
+});
+
+test('a short sealed answer does not stop requests that only count or grade alike', () => {
+  for (const answer of ['2', '40', 'medium', 'draft', 'granted']) assert.equal(buildQueue(input([signal(1), signal(2)], { sealed: seal([], [answer]) })).drafts.length, 1, answer);
+  assert.deepEqual(sortFindings([finding(1, { kind: 'missing-tool', observedAt: rules.now + 1 })], rules).excluded, { malformed: 1 });
 });

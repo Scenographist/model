@@ -120,15 +120,16 @@ const wellFormed = (s: Signal): boolean =>
   (s.pull === null || (Number.isSafeInteger(s.pull.number) && SHA.test(s.pull.head))) && (s.standard === null || (isId(s.standard.name) && isId(s.standard.edition)));
 const measurable = (a: Acceptance | undefined): boolean => typeof a?.metric === 'string' && a.metric.trim() !== '' && (a.direction === 'at-least' || a.direction === 'at-most') && Number.isFinite(a.value) && Number.isSafeInteger(a.cases) && a.cases > 0;
 const said = (v: unknown): boolean => typeof v === 'string' && v.trim() !== '';
-/** Every word that a reader of the draft would see. */
-const textsOf = (v: unknown): string[] => (v !== null && typeof v === 'object' ? Object.values(v).flatMap(textsOf) : [String(v)]);
+/** What people wrote or named. Counters and fixed words such as "medium" are the same in every draft, so they tell nothing. */
+const textsOf = (d: Draft): string[] => [d.mechanism, d.domain, d.expertise, d.primarySource, d.decision, d.acceptance.metric, d.counterexample.required, ...d.counterexample.notBy, ...d.conflicts.flatMap((c) => [c.standard, ...c.editions])];
 const keyOf = (k: Known): string => JSON.stringify([k.mechanism, k.domain, k.deficit]);
 const sorted = (values: Iterable<string>): string[] => [...new Set(values)].sort(byText);
 
-export type Rules = Pick<QueueInput, 'sealed' | 'projects' | 'pullHeads' | 'productSha'>;
+export type Rules = Pick<QueueInput, 'sealed' | 'projects' | 'pullHeads' | 'productSha' | 'now'>;
 /** Why nobody may be told of a failure, or null. */
 export function barred(s: Signal, rules: Rules): Excluded | null {
-  if (!wellFormed(s)) return 'malformed';
+  // Dated in the future, it would come after every answer and stay open for good.
+  if (!wellFormed(s) || s.observedAt > rules.now) return 'malformed';
   // Privacy and holdout come first, so that no later step sees such a signal.
   if (s.task !== null && rules.sealed.tasks.has(s.task)) return 'holdout-task';
   if (!rules.projects.has(s.project)) return 'private-context';
@@ -155,8 +156,6 @@ export function buildQueue(input: QueueInput): Queue {
     if (reason) return reason;
     const m = mechanisms.get(s.mechanism);
     if (!m) return 'unknown-mechanism';
-    // Dated in the future, it would come after every answer and stay open for good.
-    if (s.observedAt > input.now) return 'malformed';
     if (!measurable(m.acceptance)) return 'not-measurable';
     // A leaf of the sealed set could be spelled out in the request itself.
     if ([m.expertise, m.primarySource, m.decision, m.counterexample, m.acceptance.metric, String(m.acceptance.value)].some((t) => leaks(t, input.sealed))) return 'leaked-answer';
