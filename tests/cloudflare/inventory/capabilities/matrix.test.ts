@@ -4,8 +4,9 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import test from 'node:test';
 import { sha256 } from '../../../../src/core/digest.ts';
 import { loadFragments, operationId, type OperationSpec } from '../../../../src/cloudflare/architecture/catalog/index.ts';
-import { capabilityMatrix, differences, type Matrix, NOT_COVERED, type Official, OFFICIAL_SCHEMA, officialCalls, SERVICES } from '../../../../src/cloudflare/inventory/capabilities/index.ts';
+import { capabilityMatrix, differences, type Matrix, NOT_COVERED, type Official, OFFICIAL_SCHEMA, officialCalls, type Proven, SERVICES } from '../../../../src/cloudflare/inventory/capabilities/index.ts';
 import { verifyRequest } from '../../../../src/cloudflare/identity/profile/index.ts';
+import { matchRoute, type Method } from '../../../../src/cloudflare/verification/simulator/index.ts';
 import { OPENAPI } from '../../../../src/cloudflare/inventory/graph/sources.ts';
 
 const ROOT = new URL('../../../../contracts/cloudflare/inventory/capabilities/', import.meta.url);
@@ -27,6 +28,9 @@ if (description !== undefined) {
   writeFileSync(new URL('official.v1.json', ROOT), lines({ schema: OFFICIAL_SCHEMA, source: OPENAPI.source, sha256: OPENAPI.sha256, calls: officialCalls(JSON.parse(text) as Record<string, unknown>, [...every, ...checks.map((c) => ({ provider: { kind: 'rest', ...c } }) as unknown as OperationSpec)]) }, 'calls'));
 }
 const official = read<Official>('official.v1.json');
+/** Nobody has tried a call on a real account. A person who did adds the operation here, with a link to the record. */
+const VERIFIED: readonly string[] = [];
+const PROVEN: Proven = { verified: VERIFIED, simulated: (method, path) => matchRoute(method as Method, path.replace(/\{\w+\}/g, 'x')) !== null };
 
 /** Each of these is known, and why it is acceptable stands beside it. */
 const EXPLAINED: Readonly<Record<string, string>> = {
@@ -34,6 +38,9 @@ const EXPLAINED: Readonly<Record<string, string>> = {
   'state.read-bucket-development-url/default: no permission group named': 'The page about R2 tokens names it. See R2_TOKENS.',
   'state.read-bucket-domains/default: no permission group named': 'The page about R2 tokens names it. See R2_TOKENS.',
 };
+
+/** Calls that no simulated provider answers. Their tests use answers written by hand. */
+const NOT_SIMULATED: readonly string[] = ['container', 'gateways', 'models', 'vectorize', 'workflow-versions', 'workflows'].map((x) => `capability.read-${x}/default`);
 
 test('every call is in the provider\'s own description, with its parameters and permissions', () => {
   assert.deepEqual([official.source, official.sha256], [OPENAPI.source, OPENAPI.sha256]);
@@ -46,13 +53,13 @@ test('every call is in the provider\'s own description, with its parameters and 
 });
 
 test('the committed matrix is what the catalogue says', () => {
-  const made = capabilityMatrix(owned, official.calls);
-  if (process.env['UPDATE_EXAMPLES'] === '1') writeFileSync(new URL('matrix.v1.json', ROOT), lines({ schema: made.schema, notCovered: made.notCovered, services: made.services, calls: made.calls }, 'calls'));
+  const made = capabilityMatrix(owned, official.calls, PROVEN, catalogued);
+  if (process.env['UPDATE_EXAMPLES'] === '1') writeFileSync(new URL('matrix.v1.json', ROOT), lines({ schema: made.schema, notCovered: made.notCovered, services: made.services, proposals: made.proposals, calls: made.calls }, 'calls'));
   assert.deepEqual(read<Matrix>('matrix.v1.json'), JSON.parse(JSON.stringify(made)));
 });
 
 test('no operation is left out, and nothing claims what it does not do', () => {
-  const { services, calls } = capabilityMatrix(owned, official.calls), named = new Set(SERVICES.flatMap((s) => s.tools));
+  const { services, calls } = capabilityMatrix(owned, official.calls, PROVEN, catalogued), named = new Set(SERVICES.flatMap((s) => s.tools));
   // Search and get answer from the same reads as list. The two posture tools compare, and send nothing.
   const unnamed = specs.filter((o) => o.exposure === 'tool' && !named.has(operationId(o))).map((o) => o.tool);
   assert.deepEqual([...new Set(unnamed)].sort(), ['inventory.get', 'inventory.search', 'posture.assess', 'posture.compare']);
@@ -65,6 +72,22 @@ test('no operation is left out, and nothing claims what it does not do', () => {
   assert.deepEqual(services.filter((s) => !s.calls.length).map((s) => s.service), ['health', 'usage-and-cost']);
   assert.ok(services.filter((s) => !s.calls.length).every((s) => s.gaps.length));
   assert.ok(!services.some((s) => NOT_COVERED.includes(s.service)));
+});
+
+test('documented, simulated, verified and proposed are different things', () => {
+  const { calls, proposals } = capabilityMatrix(owned, official.calls, PROVEN, catalogued);
+  assert.ok(![...calls, ...proposals].some((c) => c.evidence.includes('provider-verified')), 'no real account was used');
+  // A query is no documented call, and what is not simulated is named, so that nobody takes it for tested.
+  assert.deepEqual(calls.filter((c) => !c.evidence.includes('documented') && c.official !== 'graphql-not-checked'), []);
+  assert.deepEqual(calls.filter((c) => !c.evidence.includes('simulated')).map((c) => c.operation), NOT_SIMULATED);
+  // Discovery and telemetry change nothing. What changes something is a proposal, and never in the list of calls.
+  assert.ok(owned.every((o) => o.spec.effect !== 'write') && proposals.length > 0);
+  assert.deepEqual(proposals.map((p) => p.operation), catalogued.filter((o) => o.spec.effect === 'write' && o.spec.provider.kind === 'rest').map((o) => operationId(o.spec)).sort());
+  assert.ok(proposals.every((p) => p.level === 'proposal-only' && p.state !== 'enabled'));
+  // Each call can say that it was refused, is not whole, or is not understood.
+  for (const c of calls) for (const code of ['DENIED', 'PROVIDER', 'THROTTLED', 'TIMEOUT', 'UNAVAILABLE', ...(c.paging === 'one object' ? [] : ['PARTIAL'])]) assert.ok(c.errors.includes(code), `${c.operation} ${code}`);
+  const verified = capabilityMatrix(owned, official.calls, { ...PROVEN, verified: ['inventory.read-worker/default'] }).calls.filter((c) => c.evidence.includes('provider-verified'));
+  assert.deepEqual(verified.map((c) => c.operation), ['inventory.read-worker/default']);
 });
 
 test('the comparison sees each kind of difference', () => {

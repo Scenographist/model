@@ -14,8 +14,20 @@ the call worked for a real account.
 ## Read the matrix
 
 `services` lists each service with its tools, its calls and its `gaps`. `notCovered` names services that have no operation at all.
-`calls` has a row for each call: permissions, `account` or `zone` scope, risk, paging, retries, rate class, time limit,
-feature state, and the names of the fields that may leave the adapter. All of it comes from the catalogue.
+`calls` has a row for each call: permissions, `account` or `zone` scope, the field that identifies an item, freshness,
+risk, paging, retries, error codes, rate class, time limit, feature state, and the names of the fields that may leave
+the adapter. All of it comes from the catalogue. `proposals` lists the calls that change something (#96 to #99).
+
+`evidence` says how much is known about a call. One does not follow from another:
+
+| `evidence` | Meaning |
+| --- | --- |
+| `documented` | The pinned description has the path and the method |
+| `simulated` | The simulator of #74 answers it. The simulator was written from the same description, so this tests our side only |
+| `provider-verified` | A person tried it on a real account. **No call has this** |
+
+A row of `proposals` has the level `proposal-only`: it needs a plan and an approval, and none was ever sent to a provider.
+The six calls for optional services are not simulated. Their tests use answers written by hand.
 
 | `official` | Meaning |
 | --- | --- |
@@ -42,6 +54,9 @@ each with its reason.
 | 408, 5xx | `UNAVAILABLE` after the retries | |
 | `success: false` | `failed` | Only the status and the code are kept, never the text |
 | Not JSON, or a wrong shape | `failed`, or `malformed-item` next to the rest | |
+| A redirect | `failed` | It is never followed |
+| A value that the description does not have, such as a new type | The item is `malformed-item`, or the value is `unknown` or shown as a type only | Never read as "off" or "none" |
+| A service that the account does not have | As 403 or 404 above | Only `capability.inspect` says `unavailable` or `not-entitled` about a service |
 | Fewer pages than there are | `partial`, `listing-incomplete` | Nothing is called absent |
 
 **Freshness.** Each result has `observedAt`. The inventory reads again after 5 minutes, and calls older facts `stale`.

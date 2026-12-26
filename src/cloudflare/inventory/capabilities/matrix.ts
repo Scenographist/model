@@ -39,18 +39,24 @@ export const SERVICES: readonly Service[] = [
 /** Services without any operation. A binding to one is still shown by its type. */
 export const NOT_COVERED: readonly string[] = ['browser-rendering', 'email-routing', 'hyperdrive', 'images', 'load-balancing', 'pipelines', 'registrar', 'secrets-store', 'stream', 'tunnels', 'turnstile'];
 
+/** What is known about a call. `simulated`: it ran against the simulator of #74. `provider-verified`: it answered a real account, and a record says so. */
+export type Known = 'documented' | 'simulated' | 'provider-verified';
+export interface Proven { readonly simulated: (method: string, path: string) => boolean; /** Operations that a person has tried on a real account. */ readonly verified: readonly string[] }
+/** A change. The matrix says that it exists and is not a capability: it needs a plan and an approval, and was never sent to a provider. */
+export interface ProposalRow { readonly operation: string; readonly issue: number; readonly call: string; readonly level: 'proposal-only'; readonly evidence: readonly Known[]; readonly risk: string; readonly state: string }
+
 export type Confirmation = 'documented' | 'documented-without-permission' | 'graphql-not-checked' | 'not-found';
 export interface CallRow {
-  readonly operation: string; readonly issue: number; readonly call: string; readonly official: Confirmation; readonly permissions: readonly string[];
+  readonly operation: string; readonly issue: number; readonly call: string; readonly official: Confirmation; readonly evidence: readonly Known[]; readonly identity: string; readonly freshness: string; readonly errors: readonly string[]; readonly permissions: readonly string[];
   readonly scope: string; readonly risk: string; readonly paging: string; readonly retries: string; readonly rateClass: string; readonly calls: number; readonly deadlineMs: number; readonly state: string; readonly gives: readonly string[];
 }
 export interface ServiceRow { readonly service: string; readonly tools: readonly string[]; readonly calls: readonly string[]; readonly state: 'offline' | 'partly-disabled' | 'disabled'; readonly gaps: readonly string[] }
-export interface Matrix { readonly schema: typeof MATRIX_SCHEMA; readonly services: readonly ServiceRow[]; readonly notCovered: readonly string[]; readonly calls: readonly CallRow[] }
+export interface Matrix { readonly schema: typeof MATRIX_SCHEMA; readonly services: readonly ServiceRow[]; readonly notCovered: readonly string[]; readonly calls: readonly CallRow[]; readonly proposals: readonly ProposalRow[] }
 export const MATRIX_SCHEMA = 'sceno.cloudflare.capability-matrix/v1';
 
 export interface Owned { readonly issue: number; readonly spec: OperationSpec }
 /** Every call to the provider that these operations can cause, and the services that need them. */
-export function capabilityMatrix(owned: readonly Owned[], official: readonly OfficialCall[]): Matrix {
+export function capabilityMatrix(owned: readonly Owned[], official: readonly OfficialCall[], proven: Proven, changes: readonly Owned[] = []): Matrix {
   const specs = new Map(owned.map((o) => [operationId(o.spec), o])), known = new Map(official.map((c) => [c.call, c]));
   const reach = (id: string, seen = new Set<string>()): string[] => {
     const own = specs.get(id)?.spec;
@@ -59,12 +65,22 @@ export function capabilityMatrix(owned: readonly Owned[], official: readonly Off
     seen.add(id);
     return [...(own.provider.kind === 'rest' || own.provider.kind === 'graphql' ? [id] : []), ...own.uses.flatMap((u) => reach(u, seen))];
   };
+  const evidence = (o: OperationSpec): Known[] => {
+    const p = o.provider;
+    if (p.kind !== 'rest' && p.kind !== 'graphql') return [];
+    // The simulator does not know what a query means, so a document says nothing about the provider's datasets.
+    const [method, path] = p.kind === 'rest' ? [p.method, p.path] : ['POST', '/graphql'];
+    return [...(p.kind === 'rest' && known.get(`${method} ${path}`)?.path ? ['documented' as const] : []), ...(proven.simulated(method, path) ? ['simulated' as const] : []), ...(proven.verified.includes(operationId(o)) ? ['provider-verified' as const] : [])];
+  };
   const calls = owned.flatMap(({ issue, spec: o }): CallRow[] => {
     const p = o.provider;
     if (p.kind !== 'rest' && p.kind !== 'graphql') return [];
     const call = p.kind === 'rest' ? `${p.method} ${p.path}` : `POST /graphql ${p.documentId}`, said = known.get(call);
     return [{
       operation: operationId(o), issue, call, official: p.kind === 'graphql' ? 'graphql-not-checked' : !said || said.path === null ? 'not-found' : said.groups === null ? 'documented-without-permission' : 'documented',
+      evidence: evidence(o), identity: o.paging ? `${o.paging.stableId} of each item` : 'the assigned resource that was asked for',
+      // Lists of the inventory are kept by the session. Everything else is read for the call that needs it.
+      freshness: o.feature.state === 'disabled' ? 'never read' : /^inventory\.read-/.test(operationId(o)) ? 'read again after 5 minutes' : 'read for each call', errors: [...o.errors].sort(),
       permissions: o.permissions.candidates.map((c) => `${c.group} (${c.scope})`), scope: o.scope.boundary, risk: o.risk.production, paging: o.paging ? `${o.paging.codec}, at most ${o.paging.maxPages} pages of ${o.paging.pageSize}` : 'one object',
       retries: `${o.retries.max} on ${o.retries.on.join(', ') || 'nothing'}`, rateClass: o.budget.rateClass, calls: o.budget.calls, deadlineMs: o.budget.deadlineMs, state: o.feature.state, gives: [...o.projection.fields.map((f) => f.to), ...o.projection.supplied].sort(),
     }];
@@ -73,5 +89,7 @@ export function capabilityMatrix(owned: readonly Owned[], official: readonly Off
     const off = s.tools.filter((t) => specs.get(t)?.spec.feature.state === 'disabled').length;
     return { ...s, calls: [...new Set(s.tools.flatMap((t) => reach(t)))].sort(), state: off === 0 ? 'offline' : off === s.tools.length ? 'disabled' : 'partly-disabled' };
   });
-  return { schema: MATRIX_SCHEMA, services, notCovered: NOT_COVERED, calls };
+  const proposals = changes.flatMap(({ issue, spec: o }): ProposalRow[] => (o.effect === 'write' && o.provider.kind === 'rest'
+    ? [{ operation: operationId(o), issue, call: `${o.provider.method} ${o.provider.path}`, level: 'proposal-only', evidence: evidence(o), risk: o.risk.production, state: o.feature.state }] : [])).sort((a, b) => (a.operation < b.operation ? -1 : 1));
+  return { schema: MATRIX_SCHEMA, services, notCovered: NOT_COVERED, calls, proposals };
 }
