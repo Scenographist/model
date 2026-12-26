@@ -38,7 +38,7 @@ const NOTHING = { unpack: 0, decode: 0, connect: 0 };
 
 type Verdict = { outcome: string; code: string; format: string | null };
 const CLEAN: Verdict = { outcome: 'clean', code: 'ok', format: 'text' };
-interface Bench { w: World; q: Quarantine; intake: ResearchIntake; runs: () => number; opened: string[]; reconcile(over?: Record<string, unknown>): Report; digest: string }
+interface Bench { w: World; q: Quarantine; intake: ResearchIntake; runs: () => number; record: { now: AssetRecord | null }; opened: string[]; reconcile(over?: Record<string, unknown>): Report; digest: string }
 interface Setup { bytes?: Buffer; name?: string; member?: string; verdict?: Verdict; record?: Partial<AssetRecord> | null; grants?: boolean; runner?: StrictRunner; parser?: string; isolation?: boolean; onRun?: (w: World) => void }
 let seq = 0;
 
@@ -54,11 +54,11 @@ function bench(s: Setup = {}): Bench {
   } } as unknown as StrictRunner;
   const q = new Quarantine({ dir: join(base, `q${seq++}`), engine: w.engine, runner: s.runner ?? fake, parser: s.parser ?? import.meta.filename });
   if (s.grants !== false) w.engine.grant('registrar', grant({ principal: 'local-operator', purpose: 'inspection', operations: ['file-parse', 'source-read'] }));
-  const listed = { ...manifest([{ id: 'rows', bytes, over: { path: name, member: s.member ?? null } }]), project: 'stage-one' };
+  const listed = { ...manifest([{ id: 'rows', bytes, over: { path: name, member: s.member ?? null, classification: s.record?.classification ?? ['public'] } }]), project: 'stage-one' };
   const digest = listed.sources[0]!.sha256, opened: string[] = [];
-  const record: AssetRecord = { digest, project: 'stage-one', origin: 'operator-upload', classification: ['public'], synthetic: false, rights: null, ...s.record };
-  const intake = new ResearchIntake({ engine: w.engine, quarantine: q, principal: 'local-operator', registrar: 'registrar', record: () => (s.record === null ? null : record) });
-  return { w, q, intake, runs: () => runs, opened, digest, reconcile: (over = {}) => {
+  const record = { now: s.record === null ? null : { digest, project: 'stage-one', origin: 'operator-upload', classification: ['public'], synthetic: false, rights: null, ...s.record } as AssetRecord | null };
+  const intake = new ResearchIntake({ engine: w.engine, quarantine: q, principal: 'local-operator', registrar: 'registrar', record: () => record.now });
+  return { w, q, intake, record, runs: () => runs, opened, digest, reconcile: (over = {}) => {
     const m = { ...listed, ...over };
     return reconcile(m, { policy: intake.policy, inspection: intake.inspection, read: (path) => { opened.push(path); return bytes; }, principal: 'local-operator', now: T0 });
   } };
@@ -66,7 +66,7 @@ function bench(s: Setup = {}): Bench {
 const last = (b: Bench) => { const { outcome, code } = b.intake.receipts().at(-1)!; return [outcome, code]; };
 
 test('an allowed file is inspected first, and only once', () => {
-  const b = bench({ name: 'rows.zip', member: 'a.tsv', bytes: zip({ 'a.tsv': table(['SYN-RES-001']) }) }), report = b.reconcile();
+  const b = bench({ name: 'rows.zip', member: 'a.tsv', bytes: zip({ 'a.tsv': table(['SYN-RES-001']) }), verdict: { ...CLEAN, format: 'zip' } }), report = b.reconcile();
   assert.deepEqual([report.sources[0]!.state, report.rows.length, last(b), b.runs()], ['ingested', 1, ['released', 'ok'], 1]);
   assert.equal(b.reconcile().sources[0]!.state, 'ingested');
   assert.deepEqual([b.runs(), b.opened.length, last(b)], [1, 2, ['released', 'ok']]);
@@ -132,15 +132,18 @@ test('permission to look is not permission to read', () => {
 });
 
 test('other bytes, another ending, another reader and a class that only the manifest names are refused', () => {
-  const b = bench(), source = { sha256: b.digest, path: 'rows.tsv' } as SourceEntry;
+  const b = bench(), source = { sha256: b.digest, path: 'rows.tsv', member: null, classification: ['public'] } as unknown as SourceEntry;
   const ask = (over: object) => b.intake.policy.decide({ principal: 'local-operator', project: 'stage-one', classification: ['public'], purpose: 'reconciliation', operation: 'parse', origin: 'x', subject: b.digest, now: T0, ...over });
-  const look = (over: object, bytes = Buffer.from('other')) => b.intake.inspection.inspect({ ...source, ...over }, bytes, 'stage-one');
+  const good = tsv(COLUMNS, [syntheticRow('SYN-RES-001', { Claim: `${MARK} claim` })]);
+  const look = (over: object, bytes = good) => b.intake.inspection.inspect({ ...source, ...over }, bytes, 'stage-one');
   assert.deepEqual(look({}), { outcome: 'refused', code: 'not-recorded' }, 'nobody asked policy first');
   assert.deepEqual([ask({ classification: ['public', 'confidential'] }), ask({ principal: 'agent-one' }), ask({ operation: 'export' })].map((d) => [d.allow, d.reason]), [[false, 'classification-mismatch'], [false, 'not-an-intake'], [false, 'not-an-intake']]);
   assert.equal(ask({}).allow, true);
-  assert.deepEqual(look({}), { outcome: 'refused', code: 'digest-mismatch' });
+  const other = () => assert.deepEqual(look({}, Buffer.from('other')), { outcome: 'refused', code: 'digest-mismatch' });
+  other();
   assert.deepEqual([b.runs(), calls], [0, NOTHING]);
   assert.equal(b.reconcile().sources[0]!.state, 'ingested');
+  other();
   assert.deepEqual(look({ path: 'rows.json' }), { outcome: 'refused', code: 'ambiguous-name' });
 });
 
@@ -152,6 +155,58 @@ test('a withdrawn source keeps its report out of an index', () => {
   assert.equal(b.q.has('stage-one', b.digest), false);
   // The same intake does not bring it back.
   assert.equal(b.reconcile().sources[0]!.state, 'refused-by-policy');
+});
+
+test('a record that changes after the first read counts from then on', () => {
+  const licensed = (expiresAt: number) => ({ classification: ['public', 'licensed'] as const, rights: { purposes: ['inspection'] as const, expiresAt } });
+  const later: readonly [string, Partial<AssetRecord> | null, string][] = [
+    ['removed', null, 'not-recorded'], ['origin unknown', { origin: 'unknown' }, 'unknown-provenance'], ['expired', licensed(T0), 'rights-expired'],
+    ['no rights', { rights: null }, 'rights-missing'], ['a stricter class', { classification: ['public', 'licensed', 'confidential'] }, 'classification-mismatch'],
+  ];
+  for (const [why, change, code] of later) {
+    const b = bench({ record: licensed(T0 + HOUR) }), first = b.record.now!;
+    const report = b.reconcile();
+    assert.equal(report.sources[0]!.state, 'ingested', why);
+    b.record.now = change && { ...first, ...change };
+    // An index first: nobody has asked for the file again since the change.
+    assert.throws(() => b.intake.forIndex(report), { code: 'source-not-allowed' }, why);
+    assert.deepEqual(last(b), ['denied', code], why);
+    Object.assign(calls, NOTHING);
+    assert.equal(b.reconcile().sources[0]!.state, 'refused-by-policy', why);
+    assert.deepEqual([last(b), b.opened.length, calls], [['denied', code], 1, NOTHING], why);
+    // The operator may put it right again.
+    b.record.now = first;
+    assert.equal(b.reconcile().sources[0]!.state, 'ingested', why);
+  }
+});
+
+test('a record that changes during the look counts', () => {
+  const b: Bench = bench({ onRun: () => { b.record.now = { ...b.record.now!, origin: 'unknown' }; } });
+  assert.equal(b.reconcile().sources[0]!.state, 'refused-by-inspection');
+  assert.deepEqual([last(b), calls], [['denied', 'unknown-provenance'], NOTHING]);
+});
+
+test('a changed record does not bring a withdrawn file back', () => {
+  for (const end of [(b: Bench) => b.w.engine.withdrawAsset('registrar', 'stage-one', b.digest), (b: Bench) => b.w.engine.revokeProject('registrar', 'stage-one')]) {
+    const b = bench();
+    b.reconcile();
+    end(b);
+    b.w.engine.grant('registrar', grant({ id: 'again', principal: 'local-operator', purpose: 'inspection', operations: ['file-parse', 'source-read'] }));
+    b.record.now = { ...b.record.now!, origin: 'tool-output' };
+    assert.equal(b.reconcile().sources[0]!.state, 'refused-by-policy');
+    assert.deepEqual(last(b), ['denied', 'withdrawn']);
+  }
+});
+
+test('a member is read only from what was inspected as a zip', () => {
+  const bytes = zip({ 'a.tsv': table(['SYN-RES-001']) });
+  for (const [format, member] of [['gzip', 'a.tsv'], ['png', 'a.tsv'], ['text', 'a.tsv'], ['zip', undefined]] as const) {
+    const b = bench({ name: 'rows.gz', bytes, verdict: { ...CLEAN, format }, ...(member ? { member } : {}) });
+    Object.assign(calls, NOTHING);
+    // Twice: a remembered verdict keeps its format.
+    for (let i = 0; i < 2; i++) assert.equal(b.reconcile().sources[0]!.state, 'refused-by-inspection', format);
+    assert.deepEqual([last(b), b.runs(), calls], [['denied', 'read-as-another-format'], 1, NOTHING], format);
+  }
 });
 
 test('receipts and the audit log hold codes, and nothing from the file', () => {
@@ -180,6 +235,11 @@ test('with the real sandbox: good files are read, hostile archives are not', { s
   const good = table(['SYN-RES-001']), one = (over: Setup) => { const b = bench({ runner, parser, ...over }); Object.assign(calls, NOTHING); return { state: b.reconcile().sources[0]!.state, receipt: last(b) }; };
   assert.equal(one({}).state, 'ingested');
   assert.equal(one({ name: 'rows.zip', member: 'a.tsv', bytes: zip({ 'a.tsv': good }) }).state, 'ingested');
+  // A zip in the extra field of a good gzip: harmless to the look, and an archive to a reader that searches for one.
+  const inner = zip({ 'a.tsv': good }), body = zlib.gzipSync('nothing'), size = Buffer.alloc(2);
+  size.writeUInt16LE(inner.length);
+  const hidden = Buffer.concat([body.subarray(0, 3), Buffer.from([4]), body.subarray(4, 10), size, inner, body.subarray(10)]);
+  assert.deepEqual([one({ name: 'rows.gz', member: 'a.tsv', bytes: hidden }), calls], [{ state: 'refused-by-inspection', receipt: ['denied', 'read-as-another-format'] }, NOTHING]);
   const hostile: Record<string, Buffer> = {
     'a path that leads out': zip({ '../a.tsv': good }), 'a wrong checksum': zip({ 'a.tsv': [good, { corrupt: true }] }), 'a link': zip({ 'a.tsv': [good, { mode: 0o120777 }] }),
     'a bomb': zip({ 'a.tsv': Buffer.alloc(8 * 1024 ** 2) }), 'a program beside the table': zip({ 'a.tsv': good, 'run.tsv': Buffer.from('#!/bin/sh\nexit 0\n') }), 'half an archive': zip({ 'a.tsv': good }).subarray(0, 60),

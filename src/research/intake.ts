@@ -5,6 +5,7 @@
 import { Refusal } from '../core/refusal.ts';
 import type { AssetFacts, PolicyEngine } from '../policy/engine.ts';
 import type { Quarantine } from '../policy/quarantine.ts';
+import { digestJson, sha256 } from '../core/digest.ts';
 import type { Inspection, InspectionPort } from './inspection.ts';
 import type { PolicyPort } from './ports.ts';
 import type { Report } from './reconcile.ts';
@@ -36,10 +37,18 @@ const extension = (path: string): string => path.slice(path.lastIndexOf('.') + 1
 export class ResearchIntake {
   readonly #o: IntakeOptions;
   readonly #receipts: IntakeReceipt[] = [];
-  /** What was registered here, with the ending under which it was inspected. A withdrawn file is not registered again. */
-  readonly #known = new Map<string, { readonly record: AssetRecord; ending: string | null }>();
+  /** What was registered here, with the ending under which it was inspected and the format that was found. */
+  readonly #known = new Map<string, { recorded: string; ending: string | null; format: string | null }>();
+  /** A withdrawn file is not registered again, whatever its record says later. */
+  readonly #withdrawn = new Set<string>();
 
-  constructor(options: IntakeOptions) { this.#o = options; }
+  constructor(options: IntakeOptions) {
+    this.#o = options;
+    options.engine.onInvalidate((event) => {
+      if (event.kind === 'asset' && event.withdrawn) this.#withdrawn.add(`${event.project}\0${event.digest}`);
+      if (event.kind === 'project' && event.withdrawn) for (const key of this.#known.keys()) if (key.startsWith(`${event.project}\0`)) this.#withdrawn.add(key);
+    });
+  }
 
   receipts(): readonly IntakeReceipt[] { return [...this.#receipts]; }
 
@@ -51,19 +60,30 @@ export class ResearchIntake {
     return this.#o.engine.decide({ principal: this.#o.principal, project, purpose: 'inspection', operation, assets: [digest], instructionOrigin: 'operator', destination: operation === 'file-parse' ? 'isolated-process' : 'host-local' });
   }
 
+  /**
+   * Reads the operator's record again before every decision, and tells the engine when it changed.
+   * Gives the code of a refusal, or null.
+   */
+  #refresh(project: string, digest: string, classes: readonly string[]): string | null {
+    const key = `${project}\0${digest}`, record = this.#o.record(project, digest);
+    if (this.#withdrawn.has(key)) return 'withdrawn';
+    if (record?.digest !== digest || record.project !== project) return 'not-recorded';
+    // A class that only one side names would be dropped without a word: by the engine, or by the report.
+    if (classes.some((c) => !record.classification.some((r) => r === c)) || record.classification.some((c) => !classes.includes(c))) return 'classification-mismatch';
+    const recorded = digestJson(record), known = this.#known.get(key);
+    if (known?.recorded === recorded) return null;
+    this.#o.quarantine.register(this.#o.registrar, record);
+    if (known) known.recorded = recorded; else this.#known.set(key, { recorded, ending: null, format: null });
+    return null;
+  }
+
   /** Before the file is opened. Without a record, a grant, valid rights and a sandbox it stays closed. */
   readonly policy: PolicyPort = { decide: ({ principal, project, subject, operation, purpose, classification }) => {
     const deny = (code: string, outcome: 'denied' | 'blocked' = 'denied') => ({ allow: false, reason: this.#note(project, subject, outcome, code) });
     if (operation !== 'parse' || purpose !== 'reconciliation' || principal !== this.#o.principal) return deny('not-an-intake');
     try {
-      const key = `${project}\0${subject}`, record = this.#o.record(project, subject);
-      if (record?.digest !== subject || record.project !== project) return deny('not-recorded');
-      // A class that only the manifest names would be dropped without a word.
-      if (classification.some((c) => !record.classification.includes(c))) return deny('classification-mismatch');
-      if (!this.#known.has(key)) {
-        this.#o.quarantine.register(this.#o.registrar, record);
-        this.#known.set(key, { record, ending: null });
-      }
+      const stale = this.#refresh(project, subject, classification);
+      if (stale) return deny(stale);
       const look = this.#decide(project, subject, 'file-parse');
       return look.allow ? { allow: true, reason: 'ok' } : deny(look.reason, look.reason === 'isolation-unavailable' ? 'blocked' : 'denied');
     } catch (error) {
@@ -73,27 +93,34 @@ export class ResearchIntake {
   } };
 
   /** With the bytes in hand and nothing of them read yet. */
-  readonly inspection: InspectionPort = { inspect: ({ sha256: digest, path }, bytes, project): Inspection => {
+  readonly inspection: InspectionPort = { inspect: ({ sha256: digest, path, member, classification }, bytes, project): Inspection => {
     const refuse = (code: string): Inspection => ({ outcome: 'refused', code: this.#note(project, digest, 'denied', code) });
     const known = this.#known.get(`${project}\0${digest}`), ending = extension(path);
     if (!known) return refuse('not-recorded');
     // One set of bytes under two endings would be inspected as one and read as the other.
     if (known.ending !== null && known.ending !== ending) return refuse('ambiguous-name');
+    if (sha256(bytes) !== digest) return refuse('digest-mismatch');
     try {
+      const stale = this.#refresh(project, digest, classification);
+      if (stale) return refuse(stale);
       let open = this.#decide(project, digest, 'source-read');
       if (known.ending === null || !open.allow) {
         const look = this.#decide(project, digest, 'file-parse');
         if (!look.allow) return refuse(look.reason);
         if (this.#o.quarantine.put(project, `source.${ending}`, bytes) !== digest) return refuse('digest-mismatch');
-        const { outcome, code } = this.#o.quarantine.inspect(look, digest);
+        const { outcome, code, format } = this.#o.quarantine.inspect(look, digest);
         if (outcome === 'unavailable') return { outcome, code: this.#note(project, digest, 'blocked', code) };
         if (outcome !== 'clean') return refuse(code);
-        this.#o.quarantine.register(this.#o.registrar, known.record);
-        known.ending = ending;
+        Object.assign(known, { recorded: '', ending, format });
+        // The record may have changed during the look. This also registers the clean verdict.
+        const changed = this.#refresh(project, digest, classification);
+        if (changed) return refuse(changed);
         // Permission to look is not permission to read, and a stop or a withdrawal may have come meanwhile.
         open = this.#decide(project, digest, 'source-read');
       }
       if (!open.allow) return refuse(open.reason);
+      // A file is read only as what was inspected. One format can hide in another.
+      if ((known.format === 'zip') !== (member !== null)) return refuse('read-as-another-format');
       return { outcome: 'clean', code: this.#note(project, digest, 'released', 'ok') };
     } catch (error) {
       if (!(error instanceof Refusal)) throw error;
@@ -108,9 +135,14 @@ export class ResearchIntake {
   forIndex(report: Report): Report {
     for (const s of report.sources) {
       if (s.state !== 'ingested') continue;
+      let stale: string | null;
+      try { stale = this.#refresh(report.project, s.sha256, s.classification); } catch (error) {
+        if (!(error instanceof Refusal)) throw error;
+        stale = error.code;
+      }
       const { allow, reason } = this.#decide(report.project, s.sha256, 'source-read');
-      if (!allow) {
-        this.#note(report.project, s.sha256, 'denied', reason);
+      if (stale !== null || !allow) {
+        this.#note(report.project, s.sha256, 'denied', stale ?? reason);
         throw new Refusal('source-not-allowed', 'a source of this report may no longer be read');
       }
     }
