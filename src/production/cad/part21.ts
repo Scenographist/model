@@ -1,5 +1,6 @@
 /** A small reader for ISO 10303-21 text, which carries both STEP and IFC. It builds entities, not geometry. */
 import { Refusal } from '../../core/refusal.ts';
+import { MAX_WORDS } from '../bounded.ts';
 
 export type Value = number | string | null | Ref | Enum | Typed | readonly Value[];
 export interface Ref { readonly ref: number }
@@ -26,6 +27,7 @@ export function parsePart21(text: string): Part21 {
   const tokens: { k: 'str' | 'ref' | 'num' | 'enum' | 'word' | 'mark'; v: string }[] = [];
   for (let m: RegExpExecArray | null; token.lastIndex < s.length;) {
     const at = token.lastIndex;
+    if (tokens.length > MAX_WORDS) refuse(`more than ${MAX_WORDS} words`);
     m = token.exec(s);
     if (!m) { refuse(`unreadable text near "${s.slice(at, at + 20)}"`); break; }
     const [, str, ref, num, en, word, mark] = m;
