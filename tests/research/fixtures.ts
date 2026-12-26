@@ -45,7 +45,7 @@ export function zip(files: Readonly<Record<string, Buffer | [Buffer, ZipOptions]
 export interface SourceSpec { id: string; bytes: Buffer; over?: Record<string, unknown> }
 export function manifest(specs: readonly SourceSpec[], unions: unknown[] = []) {
   return { schema: "sceno.model.research-manifest/v1", fixture: true, project: "synthetic", unions, sources: specs.map(({ id, bytes, over }, i) => ({
-    id, population: "wave", refersTo: "wave", sequence: i, role: "original", format: "tsv", path: `${id}.tsv`, member: null, tab: null, sha256: sha256(bytes),
+    id, population: ["original", "revision"].includes(String((over as { role?: string } | undefined)?.role ?? "original")) ? "wave" : `${String((over as { role?: string }).role)}s`, refersTo: "wave", sequence: i, role: "original", format: "tsv", path: `${id}.tsv`, member: null, tab: null, sha256: sha256(bytes),
     fileId: `synthetic-file-${id}`, nativeRevision: "1", modifiedAt: "2026-01-01T00:00:00Z", retrievedAt: "2026-01-02T00:00:00Z", ownerClass: "synthetic",
     classification: ["public"], rightsClaims: { retrieval: "claimed", evaluation: "unstated", "repair-guidance": "unstated", training: "unstated" },
     columns: NAMED, expect: null, ...over,
