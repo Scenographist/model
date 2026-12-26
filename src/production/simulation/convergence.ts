@@ -23,7 +23,8 @@ export interface Refinement {
   readonly floor?: number;
 }
 export type Verdict = 'converged' | 'exact' | 'unstable' | 'wrong-limit' | 'wrong-order' | 'above-tolerance' | 'below-rounding';
-export interface Convergence { readonly verdict: Verdict; readonly errors: readonly number[]; readonly orders: readonly number[]; readonly selfOrder: number | null; readonly why: string }
+/** `solver` says whose runs these were. */
+export interface Convergence { readonly solver: string; readonly verdict: Verdict; readonly errors: readonly number[]; readonly orders: readonly number[]; readonly selfOrder: number | null; readonly why: string }
 
 const gap = (a: readonly number[], b: readonly number[]) => Math.hypot(...a.map((x, i) => x - b[i]!));
 export function refine(r: Refinement): Convergence {
@@ -35,7 +36,7 @@ export function refine(r: Refinement): Convergence {
   if (!(r.tolerance > 0) || !(r.expectedOrder > 0)) throw new Refusal('INVALID_TOLERANCE', 'the tolerance and the expected order have to be set and positive');
   const size = gap(reference.value, reference.value.map(() => 0));
   const errors = results.map((x) => { if (x.length !== reference.value.length) throw new Refusal('INVALID_REFERENCE', 'the result and the reference have different sizes'); return gap(x, reference.value); });
-  const done = (verdict: Verdict, why: string, orders: number[] = [], selfOrder: number | null = null): Convergence => ({ verdict, errors, orders, selfOrder, why });
+  const done = (verdict: Verdict, why: string, orders: number[] = [], selfOrder: number | null = null): Convergence => ({ solver: r.solver, verdict, errors, orders, selfOrder, why });
   if (!errors.every(Number.isFinite)) return done('unstable', 'a run is not finite');
   if (errors.every((e) => e <= floor)) return done('exact', 'every run is right to rounding, so there is no order to observe');
   if (errors.some((e) => e <= floor)) return done('below-rounding', 'one run is right to rounding; use larger steps to see the order');
