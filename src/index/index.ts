@@ -270,11 +270,15 @@ export class SymbolIndex {
     const file = this.#files.get(span.path);
     if (!file) throw new Refusal("missing-path", `${span.path} is not tracked at ${this.commit}`, { path: span.path });
     if (file.blob !== span.blob) throw new Refusal("blob-mismatch", `${span.path} is ${file.blob}, the span names ${span.blob}`, { path: span.path });
-    const lines = this.#reader.text(span.path).split(/\r?\n/);
-    if (lines.at(-1) === "") lines.pop();
+    const lines = this.linesOf(span.path);
     if (!Number.isSafeInteger(span.startLine) || !Number.isSafeInteger(span.endLine) || span.startLine < 1 || span.endLine < span.startLine || span.endLine > lines.length)
       throw new Refusal("invalid-span", `lines ${span.startLine}–${span.endLine} do not exist in ${span.path} (${lines.length} lines)`, { path: span.path });
     return lines.slice(span.startLine - 1, span.endLine).join("\n");
+  }
+  linesOf(path: string): readonly string[] {
+    const lines = this.#reader.text(path).split(/\r?\n/);
+    if (lines.at(-1) === "") lines.pop();
+    return lines;
   }
   /** A citation holds only when the quoted text is on the cited lines. */
   verifyQuote(span: SourceSpan, quote: string): void {
