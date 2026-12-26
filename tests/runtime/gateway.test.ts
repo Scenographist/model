@@ -417,3 +417,14 @@ test('the CLI replays the fixture and refuses anything real', async () => {
 test('nothing in this file tried to open a socket', () => {
   assert.deepEqual(deniedTargets(), []);
 });
+
+test('an input budget is checked against the backend count before it generates', async () => {
+  const profile = fixtureProfile(), clock = new ManualClock(), backend = fixtureBackend(profile, { clock });
+  const gateway = new Gateway({ profile, backend, grant: fixtureGrant(digestJson(profile), clock.now()), epoch: () => 1, deviceBytes: 8192, clock });
+  await gateway.load();
+  const r = await gateway.generate({ prompt: 'three words here', output: TEXT, maxInputTokens: 2 });
+  assert.equal(r.ok ? 'OK' : r.code, 'INPUT_BUDGET_EXCEEDED');
+  assert.equal(backend.calls.includes('generate'), false);
+  assert.equal((await gateway.generate({ prompt: 'three words here', output: TEXT, maxInputTokens: 3 })).ok, true);
+  await assert.rejects(gateway.generate({ prompt: 'x', output: TEXT, maxInputTokens: 0 }), { code: 'BUDGET_REFUSED' });
+});
