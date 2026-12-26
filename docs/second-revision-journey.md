@@ -47,7 +47,7 @@ Applying is refused if the design or the file changed after approval, if the ret
 
 ## Measured, synthetic
 
-- **False acceptance: 0 of 22.** Each fault was put alone into an otherwise complete case. Each reached only the industries that it concerns. These faults were written by the author of the checks, so this is not a rate for unseen faults.
+- **False acceptance: 0 of 25.** Each fault was put alone into an otherwise complete case. Each reached only the industries that it concerns. These faults were written by the author of the checks, so this is not a rate for unseen faults.
 - **Review effort: 3 of 9 checks** need a new look after the crate moves; six are kept from A. This counts checks. Nobody's time was measured.
 
 ## Product at `0c376906`

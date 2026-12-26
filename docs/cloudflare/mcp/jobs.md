@@ -75,7 +75,7 @@ The handle of another project:
 
 ## HTTP
 
-`HttpChannel` is a contract for Streamable HTTP, not a service. Its mode is `off`, it has no listener, and tests call it with plain objects. The order of its checks and its status codes are in `contracts/cloudflare/mcp/jobs/http.json`. It serves only the 2026-07-28 revision, which has no session id. The caller's token is checked before the call and once more before the answer. Gateway, broker and audit never see it. A budget belongs to the session, so a new token brings no new budget.
+`HttpChannel` is a contract for Streamable HTTP, not a service. A renewed token carries its session on with the same budget. Its mode is `off`, it has no listener, and tests call it with plain objects. The order of its checks and its status codes are in `contracts/cloudflare/mcp/jobs/http.json`. It serves only the 2026-07-28 revision, which has no session id. The caller's token is checked before the call and once more before the answer. Gateway, broker and audit never see it. A budget belongs to the session, so a new token brings no new budget.
 
 Before anyone switches it on, these are needed:
 

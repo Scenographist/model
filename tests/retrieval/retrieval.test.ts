@@ -73,6 +73,16 @@ test("both versions of a disputed claim are returned, even past the limit", () =
   assert.deepEqual(a.hits.map((h) => [h.locator.startLine, h.disputed]), [[1, true], [2, true]]);
 });
 
+test("a filter never hides that a result is disputed", () => {
+  const one = claim("C-1", "Fades start on the cue.", { domain: "light", conflictGroup: "C-1" }), two = claim("C-1", "Fades start before the cue.", { domain: "audio", conflictGroup: "C-1" });
+  const both = engine({}, [one, two]).e.query({ ...scope, text: "C-1", filter: { domains: ["light"] } });
+  assert.deepEqual(both.hits.map((h) => [h.textDigest, h.disputed]), [[one.textDigest, true], [two.textDigest, true]]);
+  const admission = new FakeAdmission([one]);
+  const e = new RetrievalEngine({ chunks: [one, two], policy: allow, admission, now: () => 0 });
+  assert.deepEqual(e.query({ ...scope, text: "C-1", filter: { domains: ["light"] } }).hits.map((h) => h.disputed), [false], "nor does it hint at a denied one");
+  assert.throws(() => e.query({ ...scope, text: "C-1", filter: { paths: Array(201).fill("x") } }), /invalid-query/);
+});
+
 test("two projects with the same names stay apart", () => {
   const other = claim("SYN-102", "Project two keeps other consent rules.", { project: "second" });
   const { e } = engine({}, [...CHUNKS, other]);

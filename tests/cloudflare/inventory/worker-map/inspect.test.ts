@@ -502,3 +502,44 @@ test('exposure: whatever was not said is unknown, and never off', async () => {
   const s = setup({}, {}, { ...SCOPE, accounts: [{ ...SCOPE.accounts[0]!, grants: ['Account Settings Read'] }] });
   assert.deepEqual([(await s.ask('exposure')).status, s.calls()], ['denied', []], 'without a grant nothing is asked');
 });
+
+test('routes: a zone that left the account takes them along, and one in doubt is named', async () => {
+  const s = setup();
+  assert.equal(items(await s.ask('routes')).length, 2);
+  const look = async (zones: unknown, one?: unknown) => {
+    s.w.answer = provider({ 'inventory.read-zone/default': zones, ...(one === undefined ? {} : { 'inventory.zone/default': one }) });
+    s.w.ports.clock.advance(300_001);
+    await s.inventory.call('inventory.list', { v: 1, requestId: REQUEST_ID, target: s.inventory.projectRef(), kind: 'zone' });
+    const from = s.w.attempts.length;
+    const r = await s.ask('routes');
+    return [r.warnings, items(r).length, s.w.attempts.slice(from).map((a) => a.operation)];
+  };
+  assert.deepEqual(await look([{ id: ZONE, account: { id: hex(0xa1) } }]), [['domain-outside-scope'], 2, ['worker.read-domains/default', 'worker.read-routes/default']]);
+  assert.deepEqual(await look([{ id: ZONE, account: { id: hex(0xbad) } }]), [['domain-outside-scope', 'zone-not-confirmed'], 0, ['worker.read-domains/default']]);
+  // The list lacks the zone, and the look at it by its id gives nothing.
+  assert.deepEqual(await look([], 'TIMEOUT'), [['domain-outside-scope', 'zone-not-confirmed'], 0, ['worker.read-domains/default']]);
+  assert.ok(![...s.inventory.graph().nodes.values()].some((n) => n.kind === 'route' || n.kind === 'domain'), 'the graph does not remember them either');
+});
+
+test('routes: a domain in a zone of ours that is in doubt is not one outside the project', async () => {
+  const s = setup({ 'worker.read-domains/default': [{ id: 'dom-1', hostname: 'x', service: 'app-production', zone_id: ZONE, enabled: true }], 'inventory.read-zone/default': [], 'inventory.zone/default': 'TIMEOUT' });
+  await s.inventory.call('inventory.list', { v: 1, requestId: REQUEST_ID, target: s.inventory.projectRef(), kind: 'zone' });
+  assert.deepEqual((await s.ask('routes')).warnings, ['zone-not-confirmed']);
+});
+
+test('a frontend whose services cannot be read is not one without services', async () => {
+  const project = (config: object) => ({ name: 'app', deployment_configs: { production: config }, canonical_deployment: pagesDeployment(1) });
+  for (const services of [undefined, null, 7, []]) {
+    const d = (await setup({ 'worker.read-pages-project/default': project({ services }) }, { evidence: () => BOTH }).ask('release')).data as ReleaseData;
+    assert.deepEqual([d.state, d.reasons], ['unknown', ['mixed-traffic', 'service-binding-unknown']], String(services));
+    const s = setup({ 'inventory.read-pages-project/default': [project({ services })] });
+    await s.inventory.call('inventory.list', { v: 1, requestId: REQUEST_ID, target: s.inventory.projectRef(), kind: 'pages-project' });
+    assert.deepEqual([...s.inventory.graph().edges].filter((e) => e.kind === 'dependsOn').map((e) => e.state), ['unknown'], String(services));
+  }
+});
+
+test('evidence about another commit than the build of a version proves nothing about it', async () => {
+  const made = (commit: string) => ({ 'worker.read-version-builds/default': { builds: Object.fromEntries([1, 2].map((n) => [version(n), { build_uuid: uuid(0x4000 + n), build_trigger_metadata: { commit_hash: commit } }])) } });
+  const release = async (commit: string) => { const d = (await setup(made(commit), { evidence: () => BOTH }).ask('release')).data as ReleaseData; return [d.state, d.reasons.includes('api-evidence-contradicted')]; };
+  assert.deepEqual([await release(COMMIT), await release(OLD)], [['compatible', false], ['unknown', true]]);
+});
