@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { LeasedTransport, type Lend } from '../../../../src/cloudflare/changes/hosted/index.ts';
 import { handle } from '../../../../src/cloudflare/changes/planner/index.ts';
-import { applyState, applyStates, planStates } from '../../../../src/cloudflare/changes/state-changes/index.ts';
+import { applyState, applyStates, planStates, StateAdapter } from '../../../../src/cloudflare/changes/state-changes/index.ts';
 import type { TrustedSession } from '../../../../src/cloudflare/identity/profile/index.ts';
 import { CANARY } from '../../../../src/cloudflare/identity/profile/synthetic.ts';
 import type { OpenCase } from '../../../../src/cloudflare/changes/reconcile/index.ts';
@@ -247,4 +247,23 @@ test('a credential that opens slowly does not let a write out after its time', a
   assert.deepEqual(await run('nothing'), ['ok', 'APPLIED', 1, 0]);
   assert.deepEqual(await run('approval'), ['failed', 'NOT_SENT', 0, 0]);
   assert.deepEqual(await run('witness'), ['failed', 'NOT_SENT', 0, 0]);
+});
+
+test('a write that was reported as not sent does not leave later', async (t) => {
+  const { w, h, refs, over, plan, queue } = await open(), s = h.session(), p = await plan(h, s, 'configure', refs.jobs, queue(30)), grant = await h.approve(s, p);
+  const { vault } = h.p.t, opened = vault.open.bind(vault), dispatch = StateAdapter.prototype.dispatch;
+  let release = (): void => undefined, ask = (): void => undefined;
+  const gate = new Promise<void>((done) => { release = done; }), asked = new Promise<void>((done) => { ask = done; });
+  vault.open = async (ref, generation) => { if (/-development$/.test(ref)) { ask(); await gate; } return opened(ref, generation); };
+  // An adapter that stops waiting while its credential is still being opened.
+  let late: Promise<unknown> = Promise.resolve();
+  t.mock.method(StateAdapter.prototype, 'dispatch', function gaveUp(this: StateAdapter, request: Parameters<typeof dispatch>[0]) {
+    late = dispatch.call(this, request).catch((error: unknown) => error);
+    return asked.then(() => { throw new Error('gave up'); });
+  });
+  const r = await applyState(p, grant, { requestId: REQUEST }, over(h, s));
+  assert.deepEqual([r.status, r.code, w.lab.writes], ['failed', 'NOT_SENT', 0]);
+  release();
+  await late;
+  assert.equal(w.lab.writes, 0);
 });

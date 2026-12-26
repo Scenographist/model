@@ -72,6 +72,7 @@ export class HostedChanges {
       if (witness && !(await witness.ask(plan.ref))) return notSent;
       let gone = false, over = false;
       // Opening the credential takes time, so this is asked right before the bytes leave, with nothing to wait for in between.
+      // `over` is a second barrier: the policy engine refuses a credential for an attempt that has ended, too.
       const mayLeave = (): boolean => !over && parseTime(request.notAfter) > this.#o.clock.now() && (witness?.still() ?? true);
       const write = { permission: plan.operation!.permission, lend: (async (group, go) => (await lease(group)).use((material) => { if (!mayLeave()) throw new Refusal('TOO_LATE', 'the time of this write has ended'); gone = true; return go(material); })) as Lend };
       try { return await e.transport.under({ read: this.#lend(session, plan, e), write }, () => e.adapter.dispatch(request)); } catch (error) {
