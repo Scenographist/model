@@ -160,6 +160,7 @@ deployment is affected, because nothing is shared.
 | This repository | None | Not allowed: it is offline, and `requireHost` refuses it |
 
 Recommendation: a separate package with its own operating system identity.
+[The decision packet](host-decision.md) compares the machines and stores, and lists what the owner has to answer.
 
 | Field | Value |
 | --- | --- |

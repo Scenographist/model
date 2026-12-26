@@ -384,7 +384,7 @@ test('requests are compiled only from the catalogue', () => {
 
 test('the committed examples are what the transport does', async () => {
   const file = JSON.parse(readFileSync('contracts/cloudflare/architecture/transport/cases.v1.json', 'utf8'));
-  assert.equal(file.schema, 'gefi.cloudflare-transport-cases/v1');
+  assert.equal(file.schema, 'sceno.cloudflare.transport-cases/v1');
   for (const c of file.cases) {
     const s = scripted(c.answers.map((a: any) => (a.body && typeof a.body !== 'string' ? { ...a, body: JSON.stringify(a.body) } : a)));
     const r: any = await s.run(c.operation, params(1));

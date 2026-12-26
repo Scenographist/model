@@ -31,7 +31,7 @@ const bytes = Buffer.concat(readdirSync('/project/input').sort().map((f) => read
 const used = { entries: 0, expandedBytes: 0, depth: 0 };
 
 const starts = (b: Buffer, ...magic: number[]): boolean => magic.every((m, i) => b[i] === m);
-const TEXT = ['txt', 'md', 'csv'];
+const TEXT = ['txt', 'md', 'csv', 'tsv'];
 
 /** Chunks with a small fixed size. Text, profiles and private chunks can carry anything, so they are refused. */
 const CHUNKS: Readonly<Record<string, number>> = { IHDR: 13, PLTE: 768, IDAT: Infinity, IEND: 0, tRNS: 256, gAMA: 4, cHRM: 32, sRGB: 1, pHYs: 9, bKGD: 6, tIME: 7, sBIT: 4 };

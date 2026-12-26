@@ -196,7 +196,7 @@ export function signedVolumeQ(m: Mesh): Q {
 }
 
 export type SolidDefect =
-  | 'empty' | 'open' | 'non-manifold' | 'inconsistent-orientation' | 'degenerate-face' | 'duplicate-face' | 'self-intersection' | 'inward-orientation';
+  | 'empty' | 'open' | 'non-manifold' | 'inconsistent-orientation' | 'degenerate-face' | 'duplicate-face' | 'self-intersection' | 'inward-orientation' | 'nested-shell';
 /** Why a volume may not be claimed for a mesh, or null when it bounds a solid with outward faces. */
 export function solidDefect(m: Mesh): SolidDefect | null {
   const t = topology(m);
@@ -207,7 +207,27 @@ export function solidDefect(m: Mesh): SolidDefect | null {
   if (t.nonManifoldEdges || t.nonManifoldVertices) return 'non-manifold';
   if (t.inconsistentEdges) return 'inconsistent-orientation';
   if (selfIntersection(m)) return 'self-intersection';
-  return signedVolumeQ(m).sign() > 0 ? null : 'inward-orientation';
+  const parts = shells(m);
+  if (parts.length === 1) return signedVolumeQ(m).sign() > 0 ? null : 'inward-orientation';
+  // The total can be positive although one shell is counted wrongly. Shells that do not cross are each wholly inside or outside another one,
+  // so one point of each is enough: an outward shell has to lie outside the solid, a cavity inside it. Only then is every point counted 0 or 1 times.
+  const v = m.vertices.map(q3), faces = parts.map((p) => p.triangles.map((x) => x.map((i) => v[i]!) as unknown as Tri)), third = new Q(1n, 3n);
+  for (const [i, p] of parts.entries()) {
+    const [a, b, c] = faces[i]![0]!, middle = [0, 1, 2].map((k) => a[k]!.add(b[k]!).add(c[k]!).mul(third)) as unknown as Q3, depth = winding(middle, faces.flatMap((f, j) => (j === i ? [] : f)));
+    if (signedVolumeQ(p).sign() > 0) { if (depth !== 0) return 'nested-shell'; } else if (depth !== 1) return 'inward-orientation';
+  }
+  return null;
+}
+/** The parts of a mesh that no edge joins. */
+function shells(m: Mesh): Mesh[] {
+  const near = faceAdjacency(m), seen = new Set<number>(), out: Mesh[] = [];
+  for (const f of near.keys()) {
+    if (seen.has(f)) continue;
+    const part = [f]; seen.add(f);
+    for (const g of part) for (const h of near[g]!) if (!seen.has(h)) { seen.add(h); part.push(h); }
+    out.push({ vertices: m.vertices, triangles: part.map((g) => m.triangles[g]!) });
+  }
+  return out;
 }
 /** The same mesh with every face reversed. A mirrored placement needs this to face outward again. */
 export const reversed = (m: Mesh): Mesh => ({ vertices: m.vertices, triangles: m.triangles.map(([a, b, c]) => [a, c, b] as const) });
@@ -303,17 +323,21 @@ export function locateInSolid(point: P3, m: Mesh): 'inside' | 'boundary' | 'outs
   requireSolid(m, 'mesh');
   const p = q3(point), v = m.vertices.map(q3), tris = m.triangles.map((t) => t.map((i) => v[i]!) as unknown as Tri);
   if (tris.some((t) => segmentHitsTriangle(p, p, t))) return 'boundary';
+  return winding(p, tris) === 0 ? 'outside' : 'inside';
+}
+/** How many times closed shells enclose a point that lies on none of them. Outward faces count +1, inward ones −1. */
+function winding(p: Q3, tris: readonly Tri[]): number {
   next: for (const dir of DIRECTIONS) {
     const d = q3(dir), q: Q3 = [p[0].add(d[0]), p[1].add(d[1]), p[2].add(d[2])];
-    let winding = 0;
+    let turns = 0;
     for (const [a, b, c] of tris) {
       const s = [orient3(p, q, a, b), orient3(p, q, b, c), orient3(p, q, c, a)];
       if (s.includes(1) && s.includes(-1)) continue;
       if (s.includes(0)) continue next; // the line meets an edge or lies in the plane
       const n = cross3(sub3(b, a), sub3(c, a)), along = dot3(n, d);
-      if (dot3(n, sub3(a, p)).sign() === along.sign()) winding += along.sign();
+      if (dot3(n, sub3(a, p)).sign() === along.sign()) turns += along.sign();
     }
-    return winding === 0 ? 'outside' : 'inside';
+    return turns;
   }
   throw new GeometryError('WORK_BUDGET', 'every ray direction met an edge');
 }

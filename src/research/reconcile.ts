@@ -1,7 +1,7 @@
 // Rows from every listed source to one private crosswalk (#4).
 //
 // The rules, in the order they are applied:
-//   1. Policy decides before a source is parsed; a refused source is never parsed.
+//   1. Policy decides, then the quarantine inspects, before a source is parsed. A source either refuses is never parsed.
 //   2. Every row gets exactly one disposition and keeps its raw cells and locator.
 //   3. Records join on explicit identifiers only. A shared URL is reported, never merged.
 //   4. A changed value is a conflict unless a correction row explains that exact change.
@@ -12,6 +12,7 @@ import { byText, digestOf, sha256 } from "./canonical.ts";
 import { readArchive } from "./archive.ts";
 import { checkManifest, type ColumnKey, type Manifest, type SourceEntry } from "./manifest.ts";
 import { NO_RIGHTS, allowed, requireThat, type PolicyPort, type Rights } from "./ports.ts";
+import { noInspection, type InspectionPort } from "./inspection.ts";
 import { parseTable, type Table } from "./tables.ts";
 
 export const REPORT_SCHEMA = "sceno.model.research-crosswalk/v1";
@@ -38,7 +39,7 @@ export interface RowRecord {
   disposition: Disposition;
   reason: string | null;
 }
-export type SourceState = "ingested" | "refused-by-policy" | "source-missing" | "digest-mismatch" | "member-missing" | "unreadable";
+export type SourceState = "ingested" | "refused-by-policy" | "refused-by-inspection" | "not-inspected" | "source-missing" | "digest-mismatch" | "member-missing" | "unreadable";
 export interface SourceRecord extends Omit<SourceEntry, "expect"> {
   state: SourceState;
   code: string | null;
@@ -89,10 +90,13 @@ export interface Inputs {
   policy: PolicyPort;
   principal: string;
   now: number;
+  /** Opens a file in the sandbox before anything here does. Generated data needs none. Without one, real files stay closed. */
+  inspection?: InspectionPort;
   /** Bytes of a listed file, or null when it no longer exists. */
   read(path: string): Buffer | null;
 }
 
+const codeOf = (error: unknown): string => { const code = (error as { code?: unknown } | null)?.code; return typeof code === "string" && /^[a-z0-9-]{1,40}$/.test(code) ? code : "inspection-failed"; };
 function load(source: SourceEntry, manifest: Manifest, inputs: Inputs): { record: SourceRecord; table: Table | null } {
   const { expect: _expect, ...entry } = source;
   const stop = (state: SourceState, code: string | null = null) =>
@@ -103,6 +107,15 @@ function load(source: SourceEntry, manifest: Manifest, inputs: Inputs): { record
     const bytes = inputs.read(source.path);
     if (bytes === null) return stop("source-missing");
     if (sha256(bytes) !== source.sha256) return stop("digest-mismatch");
+    if (!manifest.fixture || inputs.inspection) {
+      let seen: ReturnType<InspectionPort["inspect"]>;
+      // Any failure to look is a file that nobody looked at.
+      try { seen = (inputs.inspection ?? noInspection).inspect(source, bytes, manifest.project); } catch (error) { seen = { outcome: "unavailable", code: codeOf(error), format: null }; }
+      if (seen.outcome !== "clean") return stop(seen.outcome === "refused" ? "refused-by-inspection" : "not-inspected", seen.code);
+      // The sandbox checks a file as what it is. Read as anything else, it would be a file that nobody checked.
+      const name = source.member ?? source.path, asJson = name.toLowerCase().endsWith(".json");
+      if (seen.format !== (source.member !== null ? "zip" : source.format === "json" ? "json" : "text") || asJson !== (source.format === "json")) return stop("refused-by-inspection", "read-as-another-format");
+    }
     let content = bytes;
     if (source.member !== null) {
       const member = readArchive(bytes).get(source.member);
@@ -221,8 +234,11 @@ export function reconcile(value: unknown, inputs: Inputs): Report {
         settle(row, applies ? "correction-applied" : "correction-unmatched", applies ? null : "value-not-current", applies ? id : null);
         if (applies) reached.add(value = row.values.to as string);
       }
-      if (stated.some((row) => !reached.has(row.values[field] as string)))
-        conflicts.push({ field, values: [...group(stated, (row) => row.values[field] as string)].map(([v, r]) => ({ value: v, locators: r.map((x) => x.locator) })) });
+      // An original that leaves a field empty differs from one that fills it in, unless a correction settled the field.
+      // A table without a license column says nothing about the license either, and that is not consent.
+      const empty = history.filter((row) => row.role === "original" && (row.values[field] === "" || (field === "license" && row.values[field] === undefined))), split = reached.size === 1 && empty.length > 0 && stated.some((row) => row.role === "original");
+      if (split || stated.some((row) => !reached.has(row.values[field] as string)))
+        conflicts.push({ field, values: [...group(split ? [...stated, ...empty] : stated, (row) => row.values[field] ?? "")].map(([v, r]) => ({ value: v, locators: r.map((x) => x.locator) })) });
       else if (value !== undefined) current[field] = value;
     }
     for (const row of fixes) if (row.disposition === "quarantined") settle(row, "correction-unmatched", "unknown-field");

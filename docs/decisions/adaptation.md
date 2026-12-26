@@ -15,6 +15,20 @@
 
 The first row is enough on its own. A permission to infer, retrieve or evaluate is never a permission to train.
 
+## What each option has shown
+
+Reviewed again on 26 December 2026. The decision stays **no-go**.
+
+| Option | Evidence today | Decision |
+| --- | --- | --- |
+| Hosted foundation model | Never called from here. No admission exists | Not comparable |
+| Local runtime | The gateway and llama.cpp adapter are tested with fixtures. No model file has been admitted or run | Not comparable |
+| Retrieval | Measured on real product code with 100 fresh questions, 60 of them answerable: recall@5 rose from 0.12 to 0.54 without a model, and to 0.44 counting its own refusals. It declines 31 of 40 questions that have no answer, below the 80% set beforehand, so it stays off by default ([PR 170](https://github.com/Scenographist/model/pull/170)) | **Continue here first** |
+| Deterministic tools | They already decide on geometry, exchange, patches and changes. No trial against a model exists | Stay the authority |
+| Bounded specialists | Routing is measured, their answers aren't: no model has worked as one | Not comparable |
+
+A retrieval miss is a residual error of retrieval, not of a model. It can't support training. Almost half of the answers are still outside the first five hits. Questions about architecture (recall@5 0.33) and about several files (0.43) are the weakest. That is work for an engineer on #10, not a research request.
+
 ## What to try first
 
 | Cause of the error | Cheaper option |
@@ -33,6 +47,21 @@ Each option is compared with one frozen, blind baseline on the same residual cas
 `src/evaluation/adaptation/decision.ts` reads evidence and returns `no-go`, every blocker, and a table of cheaper options. Each row lists the receipts it rests on. A row without verified evidence recommends nothing.
 
 Its result type has no other value. If the product ever allows training, that needs a separately reviewed authority, a new decision here and new code. It has no way to create a dataset or checkpoint, or to start a job.
+
+## What it also needs
+
+| Needed | Blocker without it |
+| --- | --- |
+| A baseline that already uses retrieval and deterministic tools | `baseline-too-weak` |
+| Limits for gain, losses and cost set before any result | `thresholds-not-predeclared` |
+| Terms of the model and its runtime, read by a second person, that allow training | `license-not-reviewed` |
+| A search for evaluation cases in the training material, not by its author | `leakage-not-audited` |
+| A cost within the owner's limit | `compute-over-limit` |
+| Residual cases that the baseline really fails | `residual-already-solved` |
+
+Evidence with a blank, an unknown cause, another type or a date after the decision is refused as a whole (`adaptation-input-malformed`). An evaluation family that any attempt used counts as leaked.
+
+None of these exists today.
 
 ## If a study is ever proposed
 

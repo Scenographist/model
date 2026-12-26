@@ -91,13 +91,14 @@ export interface PublicSummary {
   admitted: 0;
 }
 
-/** Counts and catalogue names only: no identifier, link, file name, digest or cell. */
+/** Counts only: no identifier, link, file name, digest or cell. The names of real catalogues can say whose they are, so they become numbers. */
 export function publicSummary(report: Report): PublicSummary {
   const sources: Record<string, number> = {};
   for (const { state } of report.sources) sources[state] = (sources[state] ?? 0) + 1;
+  const names = new Map(Object.keys(report.populations).sort(byText).map((name, i) => [name, report.fixture ? name : `catalogue-${i + 1}`])), shown = (name: string): string => names.get(name) as string;
   return {
-    schema: "sceno.model.research-summary/v1", fixture: report.fixture, complete: report.complete, sources, populations: report.populations,
-    overlaps: report.overlaps.map(({ populations, ids }) => ({ populations, identifiers: ids.length })),
+    schema: "sceno.model.research-summary/v1", fixture: report.fixture, complete: report.complete, sources, populations: Object.fromEntries(Object.entries(report.populations).map(([name, counts]) => [shown(name), counts])),
+    overlaps: report.overlaps.map(({ populations: [a, b], ids }) => ({ populations: [shown(a), shown(b)] as const, identifiers: ids.length })),
     expectations: { met: report.expectations.filter((e) => e.ok).length, failed: report.expectations.filter((e) => !e.ok).length },
     admitted: 0,
   };
