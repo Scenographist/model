@@ -34,7 +34,8 @@ export class ConfigurationRepairs implements Repairs {
     });
   }
   run(session: TrustedSession, plan: ChangePlan, grantRef: string, requestId: string, notAfter: number): Promise<EffectResult> {
-    return this.#o.hosted.witnessed(async () => this.#o.now() < notAfter, () => applyState(plan, grantRef, { requestId }, this.#o.context(session)));
+    const inTime = (): boolean => this.#o.now() < notAfter;
+    return this.#o.hosted.witnessed(async () => inTime(), () => applyState(plan, grantRef, { requestId }, this.#o.context(session)), inTime);
   }
   look(session: TrustedSession, plan: ChangePlan, entryRef: string): Promise<EffectResult> { return this.#o.hosted.for(session).host.look(entryRef, plan); }
 }

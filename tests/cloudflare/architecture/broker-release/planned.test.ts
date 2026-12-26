@@ -153,6 +153,13 @@ test('what changes while the executor reads still stops the write', async () => 
   }
 });
 
+test('a store that opens the credential after the time of the write gives the sender none', async () => {
+  const h = await Host.open(), { apply } = await h.ready(), { vault } = h.p.t;
+  vault.duringOpen = () => { if (vault.opened.at(-1)!.ref.endsWith('-production')) h.world.clock.advance(5_000); };
+  const out = await apply();
+  assert.deepEqual([out.status === 'ok', h.sends, h.world.cloud.effects()], [false, 0, 0]);
+});
+
 test('a refusal that needs no request leaves the approval unused', async () => {
   const h = await Host.open(), { apply } = await h.ready();
   h.world.unreadManager = true;

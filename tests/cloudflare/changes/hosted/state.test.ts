@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { LeasedTransport, type Lend } from '../../../../src/cloudflare/changes/hosted/index.ts';
 import { handle } from '../../../../src/cloudflare/changes/planner/index.ts';
-import { applyState, applyStates, planStates } from '../../../../src/cloudflare/changes/state-changes/index.ts';
+import { applyState, applyStates, planStates, StateAdapter } from '../../../../src/cloudflare/changes/state-changes/index.ts';
 import type { TrustedSession } from '../../../../src/cloudflare/identity/profile/index.ts';
 import { CANARY } from '../../../../src/cloudflare/identity/profile/synthetic.ts';
 import type { OpenCase } from '../../../../src/cloudflare/changes/reconcile/index.ts';
@@ -231,4 +231,39 @@ test('a look of the host that hangs is given up, and the next one is not kept wa
   await h.wait(MINUTE);
   assert.deepEqual((await Promise.all(looks)).map((x) => x.status), ['unknown', 'ok']);
   assert.equal(w.lab.writes, 1);
+});
+
+test('a credential that opens slowly does not let a write out after its time', async () => {
+  // The approval ends in two seconds, and the store of the credentials takes four.
+  const run = async (ends: 'approval' | 'witness' | 'nothing') => {
+    const { w, h, refs, over, plan, queue } = await open(), s = h.session(), p = await plan(h, s, 'configure', refs.jobs, queue(30)), grant = await h.approve(s, p), { clock } = w.world;
+    const { vault } = h.p.t, opened = vault.open.bind(vault);
+    if (ends === 'approval') await h.wait(Date.parse(h.p.engine.approval(grant)!.request.expiresAt) - 2_000 - clock.now());
+    const limit = ends === 'witness' ? clock.now() + 2_000 : Infinity;
+    vault.open = async (ref, generation) => { if (/-development$/.test(ref)) clock.advance(4_000); return opened(ref, generation); };
+    const r = await h.hosted.witnessed(async () => clock.now() < limit, () => applyState(p, grant, { requestId: REQUEST }, over(h, s)), () => clock.now() < limit);
+    return [r.status, r.code, w.lab.writes, h.ledger.unresolved().length];
+  };
+  assert.deepEqual(await run('nothing'), ['ok', 'APPLIED', 1, 0]);
+  assert.deepEqual(await run('approval'), ['failed', 'NOT_SENT', 0, 0]);
+  assert.deepEqual(await run('witness'), ['failed', 'NOT_SENT', 0, 0]);
+});
+
+test('a write that was reported as not sent does not leave later', async (t) => {
+  const { w, h, refs, over, plan, queue } = await open(), s = h.session(), p = await plan(h, s, 'configure', refs.jobs, queue(30)), grant = await h.approve(s, p);
+  const { vault } = h.p.t, opened = vault.open.bind(vault), dispatch = StateAdapter.prototype.dispatch;
+  let release = (): void => undefined, ask = (): void => undefined;
+  const gate = new Promise<void>((done) => { release = done; }), asked = new Promise<void>((done) => { ask = done; });
+  vault.open = async (ref, generation) => { if (/-development$/.test(ref)) { ask(); await gate; } return opened(ref, generation); };
+  // An adapter that stops waiting while its credential is still being opened.
+  let late: Promise<unknown> = Promise.resolve();
+  t.mock.method(StateAdapter.prototype, 'dispatch', function gaveUp(this: StateAdapter, request: Parameters<typeof dispatch>[0]) {
+    late = dispatch.call(this, request).catch((error: unknown) => error);
+    return asked.then(() => { throw new Error('gave up'); });
+  });
+  const r = await applyState(p, grant, { requestId: REQUEST }, over(h, s));
+  assert.deepEqual([r.status, r.code, w.lab.writes], ['failed', 'NOT_SENT', 0]);
+  release();
+  await late;
+  assert.equal(w.lab.writes, 0);
 });
