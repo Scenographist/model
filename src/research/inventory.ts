@@ -42,11 +42,13 @@ export function inventory(report: Report, relevance: ReadonlyMap<string, readonl
     by.set(key, held);
   }
   // One row that differs makes every original of an ID conflicting. Those that are the same are still copies.
-  const first = new Map<string, string>();
+  // Tables may order their columns differently, so the named values are compared, as the reconciler does.
+  const first = new Map<string, string>(), named = (s: Report["sources"][number], r: Report["rows"][number]): string =>
+    digestOf(Object.fromEntries(Object.entries(s.columns).map(([k, name]) => [k, r.cells[s.header.indexOf(name)] ?? ""])));
   for (const r of report.rows) {
     const s = sources.get(r.source);
     if (!s || r.resolvedId === null || r.disposition !== "conflicting") continue;
-    const key = `${s.population}:${r.resolvedId}`, row = `${key}:${r.rowDigest}`, held = by.get(key) ?? { duplicates: [], corrections: [] };
+    const key = `${s.population}:${r.resolvedId}`, row = `${key}:${named(s, r)}`, held = by.get(key) ?? { duplicates: [], corrections: [] };
     if (first.has(row)) held.duplicates.push(r.locator); else first.set(row, r.locator);
     by.set(key, held);
   }

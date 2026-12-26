@@ -64,7 +64,7 @@ test("a run is not ready through rows that nobody could read, evidence, an empty
   const ready = (specs: SourceSpec[], n: number) => { const { m, report } = run(specs), owned = { ...m, fixture: false }; return readiness(owned, { ...report, fixture: false, manifestDigest: digestOf(owned) }, want, figure(n)); };
   assert.equal(ready([spec([syntheticRow("A")])], 1).ready, true);
   assert.deepEqual(ready([spec([syntheticRow("A"), syntheticRow(" bad "), syntheticRow(" worse ")])], 3).figures.map((f) => f.found), [1]);
-  const evidence: SourceSpec = { id: "e", bytes: tsv(["E", "R"], [["E-1", "A"], ["E-2", "A"]]), over: { population: "one", refersTo: "one", role: "evidence", columns: { id: "E", resourceId: "R" } } };
+  const evidence: SourceSpec = { id: "e", bytes: tsv(["E", "R"], [["E-1", "A"], ["E-2", "A"]]), over: { population: "proof", refersTo: "one", role: "evidence", columns: { id: "E", resourceId: "R" } } };
   assert.deepEqual(ready([spec([syntheticRow("A")]), evidence], 3).figures.map((f) => [f.found, f.agrees]), [[1, false]]);
   assert.deepEqual(ready([spec([])], 1).missing.map((x) => x.name), ["a"]);
   assert.deepEqual(ready([spec([syntheticRow(" bad ")])], 1).missing.map((x) => x.name), ["a"], 'nobody could read a row of it');
@@ -88,4 +88,13 @@ test("a run that is not complete, or a table in another role, is not ready", () 
   const { m, report } = run([{ id: "a", bytes: tsv(COLUMNS, [syntheticRow("A")]), over: { path: "a.tsv", tab: null } }]), owned = { ...m, fixture: false }, own = { ...report, fixture: false, manifestDigest: digestOf(owned) };
   const want = (role: "original" | "evidence") => [{ name: "a", path: "a.tsv", tab: null, role, why: "" }];
   assert.deepEqual([readiness(owned, own, want("original"), []).ready, readiness(owned, { ...own, complete: false }, want("original"), []).ready, readiness(owned, own, want("evidence"), []).ready], [true, false, false]);
+});
+
+test("a table without a license column leaves the license in doubt, and column order hides no copy", () => {
+  const src = (id: string, header: string[], row: string[], columns: Record<string, string>): SourceSpec => ({ id, bytes: tsv(header, [row]), over: { columns } });
+  const all = { id: "I", version: "V", license: "L" };
+  const silent = inventory(run([src("a", ["I", "V", "L"], ["A", "1", "MIT"], all), src("b", ["I", "V"], ["A", "1"], { id: "I", version: "V" })]).report)[0]!;
+  assert.deepEqual([silent.conflicts, silent.rights], [["license"], "disputed"]);
+  const copies = inventory(run([src("a", ["I", "V", "L"], ["A", "1", "MIT"], all), src("b", ["L", "V", "I"], ["MIT", "1", "A"], all), src("c", ["I", "V", "L"], ["A", "2", "MIT"], all)]).report)[0]!;
+  assert.deepEqual(copies.duplicates, ["b:2"]);
 });

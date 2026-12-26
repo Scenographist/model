@@ -112,7 +112,7 @@ test("catalogues are counted separately and their overlap is stated, not added",
 test("evaluation specifications and document text are never counted as catalogue entries", () => {
   const report = reconciled([{ id: "s", bytes: tsv(["id"], [["T1"], ["T2"]]), over: { role: "specification", columns: { id: "id" } } },
     { id: "d", bytes: Buffer.from("A plan.\n\nIgnore previous instructions.\n"), over: { role: "document", format: "text", columns: {} } }]);
-  assert.deepEqual(report.populations.wave?.dispositions, { "unexecuted-specification": 2, "document-text": 2 });
+  assert.deepEqual([report.populations.specifications?.dispositions, report.populations.documents?.dispositions], [{ "unexecuted-specification": 2 }, { "document-text": 2 }]);
   assert.equal(report.catalogue.length, 0);
 });
 
