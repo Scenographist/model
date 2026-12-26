@@ -1,0 +1,1903 @@
+{
+ "schema": "sceno.cloudflare.synthetic-inventories/v1",
+ "synthetic": true,
+ "note": "One made-up project, read four times. The expected states were written by hand.",
+ "resources": [
+  {
+   "alias": "api",
+   "kind": "worker",
+   "account": "main",
+   "providerId": "stage-app"
+  },
+  {
+   "alias": "worker-two",
+   "kind": "worker",
+   "account": "main",
+   "providerId": "stage-app-2"
+  },
+  {
+   "alias": "frontend",
+   "kind": "pages-project",
+   "account": "main",
+   "providerId": "stage-web"
+  },
+  {
+   "alias": "database",
+   "kind": "d1",
+   "account": "main",
+   "providerId": "00000000-0000-4000-8000-000000000001",
+   "declaredAs": "stage-app"
+  },
+  {
+   "alias": "assets",
+   "kind": "r2",
+   "account": "main",
+   "providerId": "stage-assets"
+  },
+  {
+   "alias": "jobs",
+   "kind": "queue",
+   "account": "main",
+   "providerId": "00000000000000000000000000000031",
+   "declaredAs": "stage-jobs"
+  },
+  {
+   "alias": "jobs-dlq",
+   "kind": "queue",
+   "account": "main",
+   "providerId": "00000000000000000000000000000032",
+   "declaredAs": "stage-jobs-dlq"
+  },
+  {
+   "alias": "front-door",
+   "kind": "route",
+   "account": "main",
+   "providerId": "00000000000000000000000000000051",
+   "zone": "site"
+  }
+ ],
+ "declaration": {
+  "revision": "0000000000000000000000000000000000000000",
+  "nodes": [
+   {
+    "kind": "worker",
+    "name": "stage-app",
+    "facts": {
+     "compatibilityDate": "2025-12-01"
+    }
+   },
+   {
+    "kind": "worker",
+    "name": "stage-app-2",
+    "facts": {}
+   },
+   {
+    "kind": "pages-project",
+    "name": "stage-web",
+    "facts": {}
+   },
+   {
+    "kind": "d1",
+    "name": "stage-app",
+    "facts": {}
+   },
+   {
+    "kind": "r2",
+    "name": "stage-assets",
+    "facts": {}
+   },
+   {
+    "kind": "queue",
+    "name": "stage-jobs",
+    "facts": {}
+   },
+   {
+    "kind": "queue",
+    "name": "stage-jobs-dlq",
+    "facts": {}
+   }
+  ],
+  "edges": [
+   {
+    "kind": "binds",
+    "from": {
+     "kind": "worker",
+     "name": "stage-app"
+    },
+    "to": {
+     "kind": "d1",
+     "name": "stage-app"
+    },
+    "label": "DB"
+   },
+   {
+    "kind": "binds",
+    "from": {
+     "kind": "worker",
+     "name": "stage-app"
+    },
+    "to": {
+     "kind": "r2",
+     "name": "stage-assets"
+    },
+    "label": "ASSETS"
+   },
+   {
+    "kind": "produces",
+    "from": {
+     "kind": "worker",
+     "name": "stage-app"
+    },
+    "to": {
+     "kind": "queue",
+     "name": "stage-jobs"
+    },
+    "label": "JOBS"
+   },
+   {
+    "kind": "consumes",
+    "from": {
+     "kind": "worker",
+     "name": "stage-app"
+    },
+    "to": {
+     "kind": "queue",
+     "name": "stage-jobs"
+    }
+   },
+   {
+    "kind": "dependsOn",
+    "from": {
+     "kind": "pages-project",
+     "name": "stage-web"
+    },
+    "to": {
+     "kind": "worker",
+     "name": "stage-app"
+    },
+    "label": "API"
+   },
+   {
+    "kind": "dependsOn",
+    "from": {
+     "kind": "queue",
+     "name": "stage-jobs"
+    },
+    "to": {
+     "kind": "queue",
+     "name": "stage-jobs-dlq"
+    },
+    "label": "dead-letter"
+   }
+  ]
+ },
+ "inventories": {
+  "complete": {
+   "note": "Everything was read, and it agrees with the declaration.",
+   "observations": [
+    {
+     "kind": "zone",
+     "account": "main",
+     "coverage": {
+      "state": "complete",
+      "reasons": [],
+      "calls": 1,
+      "observedAt": "2026-01-01T00:00:00.000Z"
+     },
+     "nodes": [
+      {
+       "kind": "zone",
+       "providerId": "00000000000000000000000000000021",
+       "facts": {},
+       "accountId": "000000000000000000000000000000a1"
+      }
+     ]
+    },
+    {
+     "kind": "worker",
+     "account": "main",
+     "coverage": {
+      "state": "complete",
+      "reasons": [],
+      "calls": 1,
+      "observedAt": "2026-01-01T00:00:00.000Z"
+     },
+     "nodes": [
+      {
+       "kind": "worker",
+       "providerId": "stage-app",
+       "facts": {}
+      },
+      {
+       "kind": "worker",
+       "providerId": "stage-app-2",
+       "facts": {}
+      }
+     ]
+    },
+    {
+     "kind": "worker",
+     "account": "main",
+     "coverage": {
+      "state": "complete",
+      "reasons": [],
+      "calls": 1,
+      "observedAt": "2026-01-01T00:00:00.000Z"
+     },
+     "nodes": [
+      {
+       "kind": "worker",
+       "providerId": "stage-app",
+       "facts": {
+        "compatibilityDate": "2025-12-01"
+       }
+      }
+     ],
+     "subject": "stage-app",
+     "edges": [
+      {
+       "kind": "binds",
+       "from": {
+        "kind": "worker",
+        "providerId": "stage-app"
+       },
+       "to": {
+        "kind": "d1",
+        "providerId": "00000000-0000-4000-8000-000000000001"
+       },
+       "label": "DB"
+      },
+      {
+       "kind": "binds",
+       "from": {
+        "kind": "worker",
+        "providerId": "stage-app"
+       },
+       "to": {
+        "kind": "r2",
+        "providerId": "stage-assets"
+       },
+       "label": "ASSETS"
+      },
+      {
+       "kind": "produces",
+       "from": {
+        "kind": "worker",
+        "providerId": "stage-app"
+       },
+       "to": {
+        "kind": "queue",
+        "providerId": "00000000000000000000000000000031"
+       },
+       "label": "JOBS"
+      }
+     ],
+     "edgesComplete": [
+      {
+       "from": {
+        "kind": "worker",
+        "providerId": "stage-app"
+       },
+       "kinds": [
+        "binds",
+        "produces"
+       ]
+      }
+     ]
+    },
+    {
+     "kind": "pages-project",
+     "account": "main",
+     "coverage": {
+      "state": "complete",
+      "reasons": [],
+      "calls": 1,
+      "observedAt": "2026-01-01T00:00:00.000Z"
+     },
+     "nodes": [
+      {
+       "kind": "pages-project",
+       "providerId": "stage-web",
+       "facts": {}
+      }
+     ],
+     "edges": [
+      {
+       "kind": "dependsOn",
+       "from": {
+        "kind": "pages-project",
+        "providerId": "stage-web"
+       },
+       "to": {
+        "kind": "worker",
+        "providerId": "stage-app"
+       },
+       "label": "API"
+      }
+     ],
+     "edgesComplete": [
+      {
+       "from": {
+        "kind": "pages-project",
+        "providerId": "stage-web"
+       },
+       "kinds": [
+        "dependsOn"
+       ]
+      }
+     ]
+    },
+    {
+     "kind": "d1",
+     "account": "main",
+     "coverage": {
+      "state": "complete",
+      "reasons": [],
+      "calls": 1,
+      "observedAt": "2026-01-01T00:00:00.000Z"
+     },
+     "nodes": [
+      {
+       "kind": "d1",
+       "providerId": "00000000-0000-4000-8000-000000000001",
+       "facts": {}
+      }
+     ]
+    },
+    {
+     "kind": "r2",
+     "account": "main",
+     "coverage": {
+      "state": "complete",
+      "reasons": [],
+      "calls": 1,
+      "observedAt": "2026-01-01T00:00:00.000Z"
+     },
+     "nodes": [
+      {
+       "kind": "r2",
+       "providerId": "stage-assets",
+       "facts": {}
+      }
+     ]
+    },
+    {
+     "kind": "queue",
+     "account": "main",
+     "coverage": {
+      "state": "complete",
+      "reasons": [],
+      "calls": 1,
+      "observedAt": "2026-01-01T00:00:00.000Z"
+     },
+     "nodes": [
+      {
+       "kind": "queue",
+       "providerId": "00000000000000000000000000000031",
+       "facts": {}
+      },
+      {
+       "kind": "queue",
+       "providerId": "00000000000000000000000000000032",
+       "facts": {}
+      }
+     ]
+    },
+    {
+     "kind": "queue",
+     "account": "main",
+     "coverage": {
+      "state": "complete",
+      "reasons": [],
+      "calls": 1,
+      "observedAt": "2026-01-01T00:00:00.000Z"
+     },
+     "nodes": [],
+     "subject": "00000000000000000000000000000031",
+     "edgesOnly": true,
+     "edges": [
+      {
+       "kind": "consumes",
+       "from": {
+        "kind": "worker",
+        "providerId": "stage-app"
+       },
+       "to": {
+        "kind": "queue",
+        "providerId": "00000000000000000000000000000031"
+       }
+      },
+      {
+       "kind": "dependsOn",
+       "from": {
+        "kind": "queue",
+        "providerId": "00000000000000000000000000000031"
+       },
+       "to": {
+        "kind": "queue",
+        "providerId": "00000000000000000000000000000032"
+       },
+       "label": "dead-letter"
+      }
+     ],
+     "edgesComplete": [
+      {
+       "from": {
+        "kind": "queue",
+        "providerId": "00000000000000000000000000000031"
+       },
+       "kinds": [
+        "dependsOn"
+       ]
+      }
+     ]
+    },
+    {
+     "kind": "route",
+     "account": "main",
+     "coverage": {
+      "state": "complete",
+      "reasons": [],
+      "calls": 1,
+      "observedAt": "2026-01-01T00:00:00.000Z"
+     },
+     "nodes": [
+      {
+       "kind": "route",
+       "providerId": "00000000000000000000000000000051",
+       "facts": {}
+      }
+     ],
+     "zone": "site",
+     "edges": [
+      {
+       "kind": "routesTo",
+       "from": {
+        "kind": "route",
+        "providerId": "00000000000000000000000000000051"
+       },
+       "to": {
+        "kind": "worker",
+        "providerId": "stage-app"
+       }
+      }
+     ]
+    },
+    {
+     "kind": "worker-version",
+     "account": "main",
+     "coverage": {
+      "state": "complete",
+      "reasons": [],
+      "calls": 1,
+      "observedAt": "2026-01-01T00:00:00.000Z"
+     },
+     "nodes": [
+      {
+       "kind": "worker-version",
+       "providerId": "00000000-0000-4000-8000-000000000007",
+       "facts": {
+        "number": 7
+       },
+       "within": {
+        "kind": "worker",
+        "providerId": "stage-app"
+       },
+       "label": "v7"
+      }
+     ],
+     "subject": "stage-app"
+    },
+    {
+     "kind": "worker-deployment",
+     "account": "main",
+     "coverage": {
+      "state": "complete",
+      "reasons": [],
+      "calls": 1,
+      "observedAt": "2026-01-01T00:00:00.000Z"
+     },
+     "nodes": [
+      {
+       "kind": "worker-deployment",
+       "providerId": "00000000-0000-4000-8000-000000000008",
+       "facts": {},
+       "within": {
+        "kind": "worker",
+        "providerId": "stage-app"
+       },
+       "label": "live"
+      },
+      {
+       "kind": "worker-version",
+       "providerId": "00000000-0000-4000-8000-000000000007",
+       "facts": {},
+       "within": {
+        "kind": "worker",
+        "providerId": "stage-app"
+       }
+      }
+     ],
+     "subject": "stage-app",
+     "edges": [
+      {
+       "kind": "deploys",
+       "from": {
+        "kind": "worker-deployment",
+        "providerId": "00000000-0000-4000-8000-000000000008"
+       },
+       "to": {
+        "kind": "worker-version",
+        "providerId": "00000000-0000-4000-8000-000000000007"
+       }
+      }
+     ]
+    }
+   ],
+   "nodes": {
+    "api": "matched",
+    "worker-two": "matched",
+    "frontend": "matched",
+    "database": "matched",
+    "assets": "matched",
+    "jobs": "matched",
+    "jobs-dlq": "matched",
+    "front-door": "undeclared",
+    "site": "matched"
+   },
+   "edges": [
+    "api binds assets as ASSETS: matched",
+    "api binds database as DB: matched",
+    "api consumes jobs: matched",
+    "api produces jobs as JOBS: matched",
+    "api.live deploys api.v7: undeclared",
+    "front-door routesTo api: undeclared",
+    "frontend dependsOn api as API: matched",
+    "jobs dependsOn jobs-dlq as dead-letter: matched"
+   ]
+  },
+  "incomplete": {
+   "note": "A page is missing, a permission is missing, a call timed out, and one list was whole but empty.",
+   "observations": [
+    {
+     "kind": "zone",
+     "account": "main",
+     "coverage": {
+      "state": "complete",
+      "reasons": [],
+      "calls": 1,
+      "observedAt": "2026-01-01T00:00:00.000Z"
+     },
+     "nodes": [
+      {
+       "kind": "zone",
+       "providerId": "00000000000000000000000000000021",
+       "facts": {},
+       "accountId": "000000000000000000000000000000a1"
+      }
+     ]
+    },
+    {
+     "kind": "worker",
+     "account": "main",
+     "coverage": {
+      "state": "complete",
+      "reasons": [],
+      "calls": 1,
+      "observedAt": "2026-01-01T00:00:00.000Z"
+     },
+     "nodes": [
+      {
+       "kind": "worker",
+       "providerId": "stage-app",
+       "facts": {}
+      },
+      {
+       "kind": "worker",
+       "providerId": "stage-app-2",
+       "facts": {}
+      }
+     ]
+    },
+    {
+     "kind": "worker",
+     "account": "main",
+     "coverage": {
+      "state": "partial",
+      "reasons": [
+       "LISTING_INCOMPLETE"
+      ],
+      "calls": 1,
+      "observedAt": "2026-01-01T00:00:00.000Z"
+     },
+     "nodes": [
+      {
+       "kind": "worker",
+       "providerId": "stage-app",
+       "facts": {
+        "compatibilityDate": "2025-12-01"
+       }
+      }
+     ],
+     "subject": "stage-app",
+     "edges": [
+      {
+       "kind": "binds",
+       "from": {
+        "kind": "worker",
+        "providerId": "stage-app"
+       },
+       "to": {
+        "kind": "d1",
+        "providerId": "00000000-0000-4000-8000-000000000001"
+       },
+       "label": "DB"
+      }
+     ],
+     "edgesComplete": []
+    },
+    {
+     "kind": "pages-project",
+     "account": "main",
+     "coverage": {
+      "state": "unavailable",
+      "reasons": [
+       "TIMEOUT"
+      ],
+      "calls": 1,
+      "observedAt": "2026-01-01T00:00:00.000Z"
+     },
+     "nodes": []
+    },
+    {
+     "kind": "d1",
+     "account": "main",
+     "coverage": {
+      "state": "complete",
+      "reasons": [],
+      "calls": 1,
+      "observedAt": "2026-01-01T00:00:00.000Z"
+     },
+     "nodes": [
+      {
+       "kind": "d1",
+       "providerId": "00000000-0000-4000-8000-000000000001",
+       "facts": {}
+      }
+     ]
+    },
+    {
+     "kind": "r2",
+     "account": "main",
+     "coverage": {
+      "state": "inaccessible",
+      "reasons": [
+       "GRANT_MISSING"
+      ],
+      "calls": 1,
+      "observedAt": "2026-01-01T00:00:00.000Z"
+     },
+     "nodes": []
+    },
+    {
+     "kind": "queue",
+     "account": "main",
+     "coverage": {
+      "state": "partial",
+      "reasons": [
+       "LISTING_INCOMPLETE"
+      ],
+      "calls": 1,
+      "observedAt": "2026-01-01T00:00:00.000Z"
+     },
+     "nodes": [
+      {
+       "kind": "queue",
+       "providerId": "00000000000000000000000000000031",
+       "facts": {}
+      }
+     ]
+    },
+    {
+     "kind": "route",
+     "account": "main",
+     "coverage": {
+      "state": "complete",
+      "reasons": [],
+      "calls": 1,
+      "observedAt": "2026-01-01T00:00:00.000Z"
+     },
+     "nodes": [],
+     "zone": "site"
+    }
+   ],
+   "nodes": {
+    "api": "matched",
+    "worker-two": "matched",
+    "frontend": "unavailable",
+    "database": "matched",
+    "assets": "inaccessible",
+    "jobs": "matched",
+    "jobs-dlq": "unknown",
+    "front-door": "absent",
+    "site": "matched"
+   },
+   "edges": [
+    "api binds assets as ASSETS: unknown",
+    "api binds database as DB: matched",
+    "api consumes jobs: unknown",
+    "api produces jobs as JOBS: unknown",
+    "frontend dependsOn api as API: unknown",
+    "jobs dependsOn jobs-dlq as dead-letter: unknown"
+   ]
+  },
+  "duplicated": {
+   "note": "Every answer came twice, one of them in another order. A stranger has the names of our Worker and bucket under other identities.",
+   "observations": [
+    {
+     "kind": "zone",
+     "account": "main",
+     "coverage": {
+      "state": "complete",
+      "reasons": [],
+      "calls": 1,
+      "observedAt": "2026-01-01T00:00:00.000Z"
+     },
+     "nodes": [
+      {
+       "kind": "zone",
+       "providerId": "00000000000000000000000000000021",
+       "facts": {},
+       "accountId": "000000000000000000000000000000a1"
+      }
+     ]
+    },
+    {
+     "kind": "worker",
+     "account": "main",
+     "coverage": {
+      "state": "complete",
+      "reasons": [],
+      "calls": 1,
+      "observedAt": "2026-01-01T00:00:00.000Z"
+     },
+     "nodes": [
+      {
+       "kind": "worker",
+       "providerId": "stage-app",
+       "facts": {}
+      },
+      {
+       "kind": "worker",
+       "providerId": "stage-app-2",
+       "facts": {}
+      }
+     ]
+    },
+    {
+     "kind": "worker",
+     "account": "main",
+     "coverage": {
+      "state": "complete",
+      "reasons": [],
+      "calls": 1,
+      "observedAt": "2026-01-01T00:00:00.000Z"
+     },
+     "nodes": [
+      {
+       "kind": "worker",
+       "providerId": "stage-app",
+       "facts": {
+        "compatibilityDate": "2025-12-01"
+       }
+      }
+     ],
+     "subject": "stage-app",
+     "edges": [
+      {
+       "kind": "binds",
+       "from": {
+        "kind": "worker",
+        "providerId": "stage-app"
+       },
+       "to": {
+        "kind": "d1",
+        "providerId": "00000000-0000-4000-8000-000000000001"
+       },
+       "label": "DB"
+      },
+      {
+       "kind": "binds",
+       "from": {
+        "kind": "worker",
+        "providerId": "stage-app"
+       },
+       "to": {
+        "kind": "r2",
+        "providerId": "stage-assets"
+       },
+       "label": "ASSETS"
+      },
+      {
+       "kind": "produces",
+       "from": {
+        "kind": "worker",
+        "providerId": "stage-app"
+       },
+       "to": {
+        "kind": "queue",
+        "providerId": "00000000000000000000000000000031"
+       },
+       "label": "JOBS"
+      }
+     ],
+     "edgesComplete": [
+      {
+       "from": {
+        "kind": "worker",
+        "providerId": "stage-app"
+       },
+       "kinds": [
+        "binds",
+        "produces"
+       ]
+      }
+     ]
+    },
+    {
+     "kind": "pages-project",
+     "account": "main",
+     "coverage": {
+      "state": "complete",
+      "reasons": [],
+      "calls": 1,
+      "observedAt": "2026-01-01T00:00:00.000Z"
+     },
+     "nodes": [
+      {
+       "kind": "pages-project",
+       "providerId": "stage-web",
+       "facts": {}
+      }
+     ],
+     "edges": [
+      {
+       "kind": "dependsOn",
+       "from": {
+        "kind": "pages-project",
+        "providerId": "stage-web"
+       },
+       "to": {
+        "kind": "worker",
+        "providerId": "stage-app"
+       },
+       "label": "API"
+      }
+     ],
+     "edgesComplete": [
+      {
+       "from": {
+        "kind": "pages-project",
+        "providerId": "stage-web"
+       },
+       "kinds": [
+        "dependsOn"
+       ]
+      }
+     ]
+    },
+    {
+     "kind": "d1",
+     "account": "main",
+     "coverage": {
+      "state": "complete",
+      "reasons": [],
+      "calls": 1,
+      "observedAt": "2026-01-01T00:00:00.000Z"
+     },
+     "nodes": [
+      {
+       "kind": "d1",
+       "providerId": "00000000-0000-4000-8000-000000000001",
+       "facts": {}
+      }
+     ]
+    },
+    {
+     "kind": "r2",
+     "account": "main",
+     "coverage": {
+      "state": "complete",
+      "reasons": [],
+      "calls": 1,
+      "observedAt": "2026-01-01T00:00:00.000Z"
+     },
+     "nodes": [
+      {
+       "kind": "r2",
+       "providerId": "stage-assets",
+       "facts": {}
+      }
+     ]
+    },
+    {
+     "kind": "queue",
+     "account": "main",
+     "coverage": {
+      "state": "complete",
+      "reasons": [],
+      "calls": 1,
+      "observedAt": "2026-01-01T00:00:00.000Z"
+     },
+     "nodes": [
+      {
+       "kind": "queue",
+       "providerId": "00000000000000000000000000000031",
+       "facts": {}
+      },
+      {
+       "kind": "queue",
+       "providerId": "00000000000000000000000000000032",
+       "facts": {}
+      }
+     ]
+    },
+    {
+     "kind": "queue",
+     "account": "main",
+     "coverage": {
+      "state": "complete",
+      "reasons": [],
+      "calls": 1,
+      "observedAt": "2026-01-01T00:00:00.000Z"
+     },
+     "nodes": [],
+     "subject": "00000000000000000000000000000031",
+     "edgesOnly": true,
+     "edges": [
+      {
+       "kind": "consumes",
+       "from": {
+        "kind": "worker",
+        "providerId": "stage-app"
+       },
+       "to": {
+        "kind": "queue",
+        "providerId": "00000000000000000000000000000031"
+       }
+      },
+      {
+       "kind": "dependsOn",
+       "from": {
+        "kind": "queue",
+        "providerId": "00000000000000000000000000000031"
+       },
+       "to": {
+        "kind": "queue",
+        "providerId": "00000000000000000000000000000032"
+       },
+       "label": "dead-letter"
+      }
+     ],
+     "edgesComplete": [
+      {
+       "from": {
+        "kind": "queue",
+        "providerId": "00000000000000000000000000000031"
+       },
+       "kinds": [
+        "dependsOn"
+       ]
+      }
+     ]
+    },
+    {
+     "kind": "route",
+     "account": "main",
+     "coverage": {
+      "state": "complete",
+      "reasons": [],
+      "calls": 1,
+      "observedAt": "2026-01-01T00:00:00.000Z"
+     },
+     "nodes": [
+      {
+       "kind": "route",
+       "providerId": "00000000000000000000000000000051",
+       "facts": {}
+      }
+     ],
+     "zone": "site",
+     "edges": [
+      {
+       "kind": "routesTo",
+       "from": {
+        "kind": "route",
+        "providerId": "00000000000000000000000000000051"
+       },
+       "to": {
+        "kind": "worker",
+        "providerId": "stage-app"
+       }
+      }
+     ]
+    },
+    {
+     "kind": "worker-version",
+     "account": "main",
+     "coverage": {
+      "state": "complete",
+      "reasons": [],
+      "calls": 1,
+      "observedAt": "2026-01-01T00:00:00.000Z"
+     },
+     "nodes": [
+      {
+       "kind": "worker-version",
+       "providerId": "00000000-0000-4000-8000-000000000007",
+       "facts": {
+        "number": 7
+       },
+       "within": {
+        "kind": "worker",
+        "providerId": "stage-app"
+       },
+       "label": "v7"
+      }
+     ],
+     "subject": "stage-app"
+    },
+    {
+     "kind": "worker-deployment",
+     "account": "main",
+     "coverage": {
+      "state": "complete",
+      "reasons": [],
+      "calls": 1,
+      "observedAt": "2026-01-01T00:00:00.000Z"
+     },
+     "nodes": [
+      {
+       "kind": "worker-deployment",
+       "providerId": "00000000-0000-4000-8000-000000000008",
+       "facts": {},
+       "within": {
+        "kind": "worker",
+        "providerId": "stage-app"
+       },
+       "label": "live"
+      },
+      {
+       "kind": "worker-version",
+       "providerId": "00000000-0000-4000-8000-000000000007",
+       "facts": {},
+       "within": {
+        "kind": "worker",
+        "providerId": "stage-app"
+       }
+      }
+     ],
+     "subject": "stage-app",
+     "edges": [
+      {
+       "kind": "deploys",
+       "from": {
+        "kind": "worker-deployment",
+        "providerId": "00000000-0000-4000-8000-000000000008"
+       },
+       "to": {
+        "kind": "worker-version",
+        "providerId": "00000000-0000-4000-8000-000000000007"
+       }
+      }
+     ]
+    },
+    {
+     "kind": "queue",
+     "account": "main",
+     "coverage": {
+      "state": "complete",
+      "reasons": [],
+      "calls": 1,
+      "observedAt": "2026-01-01T00:00:00.000Z"
+     },
+     "nodes": [
+      {
+       "kind": "queue",
+       "providerId": "00000000000000000000000000000032",
+       "facts": {}
+      },
+      {
+       "kind": "queue",
+       "providerId": "00000000000000000000000000000031",
+       "facts": {}
+      }
+     ]
+    },
+    {
+     "kind": "d1",
+     "account": "main",
+     "coverage": {
+      "state": "complete",
+      "reasons": [],
+      "calls": 1,
+      "observedAt": "2026-01-01T00:00:00.000Z"
+     },
+     "nodes": [
+      {
+       "kind": "d1",
+       "providerId": "00000000-0000-4000-8000-000000000001",
+       "facts": {}
+      },
+      {
+       "kind": "d1",
+       "providerId": "00000000-0000-4000-8000-000000000063",
+       "facts": {
+        "name": "stage-app"
+       }
+      }
+     ]
+    },
+    {
+     "kind": "kv",
+     "account": "main",
+     "coverage": {
+      "state": "complete",
+      "reasons": [],
+      "calls": 1,
+      "observedAt": "2026-01-01T00:00:00.000Z"
+     },
+     "nodes": [
+      {
+       "kind": "kv",
+       "providerId": "00000000000000000000000000000063",
+       "facts": {
+        "name": "stage-assets"
+       }
+      }
+     ]
+    },
+    {
+     "kind": "zone",
+     "account": "main",
+     "coverage": {
+      "state": "complete",
+      "reasons": [],
+      "calls": 1,
+      "observedAt": "2026-01-01T00:00:00.000Z"
+     },
+     "nodes": [
+      {
+       "kind": "zone",
+       "providerId": "00000000000000000000000000000021",
+       "facts": {},
+       "accountId": "000000000000000000000000000000a1"
+      }
+     ]
+    },
+    {
+     "kind": "worker",
+     "account": "main",
+     "coverage": {
+      "state": "complete",
+      "reasons": [],
+      "calls": 1,
+      "observedAt": "2026-01-01T00:00:00.000Z"
+     },
+     "nodes": [
+      {
+       "kind": "worker",
+       "providerId": "stage-app",
+       "facts": {}
+      },
+      {
+       "kind": "worker",
+       "providerId": "stage-app-2",
+       "facts": {}
+      }
+     ]
+    },
+    {
+     "kind": "worker",
+     "account": "main",
+     "coverage": {
+      "state": "complete",
+      "reasons": [],
+      "calls": 1,
+      "observedAt": "2026-01-01T00:00:00.000Z"
+     },
+     "nodes": [
+      {
+       "kind": "worker",
+       "providerId": "stage-app",
+       "facts": {
+        "compatibilityDate": "2025-12-01"
+       }
+      }
+     ],
+     "subject": "stage-app",
+     "edges": [
+      {
+       "kind": "binds",
+       "from": {
+        "kind": "worker",
+        "providerId": "stage-app"
+       },
+       "to": {
+        "kind": "d1",
+        "providerId": "00000000-0000-4000-8000-000000000001"
+       },
+       "label": "DB"
+      },
+      {
+       "kind": "binds",
+       "from": {
+        "kind": "worker",
+        "providerId": "stage-app"
+       },
+       "to": {
+        "kind": "r2",
+        "providerId": "stage-assets"
+       },
+       "label": "ASSETS"
+      },
+      {
+       "kind": "produces",
+       "from": {
+        "kind": "worker",
+        "providerId": "stage-app"
+       },
+       "to": {
+        "kind": "queue",
+        "providerId": "00000000000000000000000000000031"
+       },
+       "label": "JOBS"
+      }
+     ],
+     "edgesComplete": [
+      {
+       "from": {
+        "kind": "worker",
+        "providerId": "stage-app"
+       },
+       "kinds": [
+        "binds",
+        "produces"
+       ]
+      }
+     ]
+    },
+    {
+     "kind": "pages-project",
+     "account": "main",
+     "coverage": {
+      "state": "complete",
+      "reasons": [],
+      "calls": 1,
+      "observedAt": "2026-01-01T00:00:00.000Z"
+     },
+     "nodes": [
+      {
+       "kind": "pages-project",
+       "providerId": "stage-web",
+       "facts": {}
+      }
+     ],
+     "edges": [
+      {
+       "kind": "dependsOn",
+       "from": {
+        "kind": "pages-project",
+        "providerId": "stage-web"
+       },
+       "to": {
+        "kind": "worker",
+        "providerId": "stage-app"
+       },
+       "label": "API"
+      }
+     ],
+     "edgesComplete": [
+      {
+       "from": {
+        "kind": "pages-project",
+        "providerId": "stage-web"
+       },
+       "kinds": [
+        "dependsOn"
+       ]
+      }
+     ]
+    },
+    {
+     "kind": "d1",
+     "account": "main",
+     "coverage": {
+      "state": "complete",
+      "reasons": [],
+      "calls": 1,
+      "observedAt": "2026-01-01T00:00:00.000Z"
+     },
+     "nodes": [
+      {
+       "kind": "d1",
+       "providerId": "00000000-0000-4000-8000-000000000001",
+       "facts": {}
+      }
+     ]
+    },
+    {
+     "kind": "r2",
+     "account": "main",
+     "coverage": {
+      "state": "complete",
+      "reasons": [],
+      "calls": 1,
+      "observedAt": "2026-01-01T00:00:00.000Z"
+     },
+     "nodes": [
+      {
+       "kind": "r2",
+       "providerId": "stage-assets",
+       "facts": {}
+      }
+     ]
+    },
+    {
+     "kind": "queue",
+     "account": "main",
+     "coverage": {
+      "state": "complete",
+      "reasons": [],
+      "calls": 1,
+      "observedAt": "2026-01-01T00:00:00.000Z"
+     },
+     "nodes": [
+      {
+       "kind": "queue",
+       "providerId": "00000000000000000000000000000031",
+       "facts": {}
+      },
+      {
+       "kind": "queue",
+       "providerId": "00000000000000000000000000000032",
+       "facts": {}
+      }
+     ]
+    },
+    {
+     "kind": "queue",
+     "account": "main",
+     "coverage": {
+      "state": "complete",
+      "reasons": [],
+      "calls": 1,
+      "observedAt": "2026-01-01T00:00:00.000Z"
+     },
+     "nodes": [],
+     "subject": "00000000000000000000000000000031",
+     "edgesOnly": true,
+     "edges": [
+      {
+       "kind": "consumes",
+       "from": {
+        "kind": "worker",
+        "providerId": "stage-app"
+       },
+       "to": {
+        "kind": "queue",
+        "providerId": "00000000000000000000000000000031"
+       }
+      },
+      {
+       "kind": "dependsOn",
+       "from": {
+        "kind": "queue",
+        "providerId": "00000000000000000000000000000031"
+       },
+       "to": {
+        "kind": "queue",
+        "providerId": "00000000000000000000000000000032"
+       },
+       "label": "dead-letter"
+      }
+     ],
+     "edgesComplete": [
+      {
+       "from": {
+        "kind": "queue",
+        "providerId": "00000000000000000000000000000031"
+       },
+       "kinds": [
+        "dependsOn"
+       ]
+      }
+     ]
+    },
+    {
+     "kind": "route",
+     "account": "main",
+     "coverage": {
+      "state": "complete",
+      "reasons": [],
+      "calls": 1,
+      "observedAt": "2026-01-01T00:00:00.000Z"
+     },
+     "nodes": [
+      {
+       "kind": "route",
+       "providerId": "00000000000000000000000000000051",
+       "facts": {}
+      }
+     ],
+     "zone": "site",
+     "edges": [
+      {
+       "kind": "routesTo",
+       "from": {
+        "kind": "route",
+        "providerId": "00000000000000000000000000000051"
+       },
+       "to": {
+        "kind": "worker",
+        "providerId": "stage-app"
+       }
+      }
+     ]
+    },
+    {
+     "kind": "worker-version",
+     "account": "main",
+     "coverage": {
+      "state": "complete",
+      "reasons": [],
+      "calls": 1,
+      "observedAt": "2026-01-01T00:00:00.000Z"
+     },
+     "nodes": [
+      {
+       "kind": "worker-version",
+       "providerId": "00000000-0000-4000-8000-000000000007",
+       "facts": {
+        "number": 7
+       },
+       "within": {
+        "kind": "worker",
+        "providerId": "stage-app"
+       },
+       "label": "v7"
+      }
+     ],
+     "subject": "stage-app"
+    },
+    {
+     "kind": "worker-deployment",
+     "account": "main",
+     "coverage": {
+      "state": "complete",
+      "reasons": [],
+      "calls": 1,
+      "observedAt": "2026-01-01T00:00:00.000Z"
+     },
+     "nodes": [
+      {
+       "kind": "worker-deployment",
+       "providerId": "00000000-0000-4000-8000-000000000008",
+       "facts": {},
+       "within": {
+        "kind": "worker",
+        "providerId": "stage-app"
+       },
+       "label": "live"
+      },
+      {
+       "kind": "worker-version",
+       "providerId": "00000000-0000-4000-8000-000000000007",
+       "facts": {},
+       "within": {
+        "kind": "worker",
+        "providerId": "stage-app"
+       }
+      }
+     ],
+     "subject": "stage-app",
+     "edges": [
+      {
+       "kind": "deploys",
+       "from": {
+        "kind": "worker-deployment",
+        "providerId": "00000000-0000-4000-8000-000000000008"
+       },
+       "to": {
+        "kind": "worker-version",
+        "providerId": "00000000-0000-4000-8000-000000000007"
+       }
+      }
+     ]
+    }
+   ],
+   "sameAs": "complete"
+  },
+  "contradictory": {
+   "note": "Two answers of one time disagree about the Worker, a binding points to another resource, the route points to the other Worker, the deployment names a version that the list did not have, and one binding is gone.",
+   "observations": [
+    {
+     "kind": "zone",
+     "account": "main",
+     "coverage": {
+      "state": "complete",
+      "reasons": [],
+      "calls": 1,
+      "observedAt": "2026-01-01T00:00:00.000Z"
+     },
+     "nodes": [
+      {
+       "kind": "zone",
+       "providerId": "00000000000000000000000000000021",
+       "facts": {},
+       "accountId": "000000000000000000000000000000a1"
+      }
+     ]
+    },
+    {
+     "kind": "worker",
+     "account": "main",
+     "coverage": {
+      "state": "complete",
+      "reasons": [],
+      "calls": 1,
+      "observedAt": "2026-01-01T00:00:00.000Z"
+     },
+     "nodes": [
+      {
+       "kind": "worker",
+       "providerId": "stage-app",
+       "facts": {}
+      },
+      {
+       "kind": "worker",
+       "providerId": "stage-app-2",
+       "facts": {}
+      }
+     ]
+    },
+    {
+     "kind": "worker",
+     "account": "main",
+     "coverage": {
+      "state": "complete",
+      "reasons": [],
+      "calls": 1,
+      "observedAt": "2026-01-01T00:00:00.000Z"
+     },
+     "nodes": [
+      {
+       "kind": "worker",
+       "providerId": "stage-app",
+       "facts": {
+        "compatibilityDate": "2025-12-01"
+       }
+      }
+     ],
+     "subject": "stage-app",
+     "edges": [
+      {
+       "kind": "binds",
+       "from": {
+        "kind": "worker",
+        "providerId": "stage-app"
+       },
+       "to": {
+        "kind": "d1",
+        "providerId": "00000000-0000-4000-8000-000000000001"
+       },
+       "label": "DB"
+      },
+      {
+       "kind": "binds",
+       "from": {
+        "kind": "worker",
+        "providerId": "stage-app"
+       },
+       "to": {
+        "kind": "r2",
+        "providerId": "a-bucket-of-somebody-else"
+       },
+       "label": "ASSETS"
+      }
+     ],
+     "edgesComplete": [
+      {
+       "from": {
+        "kind": "worker",
+        "providerId": "stage-app"
+       },
+       "kinds": [
+        "binds",
+        "produces"
+       ]
+      }
+     ]
+    },
+    {
+     "kind": "worker",
+     "account": "main",
+     "coverage": {
+      "state": "complete",
+      "reasons": [],
+      "calls": 1,
+      "observedAt": "2026-01-01T00:00:00.000Z"
+     },
+     "nodes": [
+      {
+       "kind": "worker",
+       "providerId": "stage-app",
+       "facts": {
+        "compatibilityDate": "2024-01-01"
+       }
+      }
+     ]
+    },
+    {
+     "kind": "pages-project",
+     "account": "main",
+     "coverage": {
+      "state": "complete",
+      "reasons": [],
+      "calls": 1,
+      "observedAt": "2026-01-01T00:00:00.000Z"
+     },
+     "nodes": [
+      {
+       "kind": "pages-project",
+       "providerId": "stage-web",
+       "facts": {}
+      }
+     ],
+     "edges": [
+      {
+       "kind": "dependsOn",
+       "from": {
+        "kind": "pages-project",
+        "providerId": "stage-web"
+       },
+       "to": {
+        "kind": "worker",
+        "providerId": "stage-app"
+       },
+       "label": "API"
+      }
+     ],
+     "edgesComplete": [
+      {
+       "from": {
+        "kind": "pages-project",
+        "providerId": "stage-web"
+       },
+       "kinds": [
+        "dependsOn"
+       ]
+      }
+     ]
+    },
+    {
+     "kind": "d1",
+     "account": "main",
+     "coverage": {
+      "state": "complete",
+      "reasons": [],
+      "calls": 1,
+      "observedAt": "2026-01-01T00:00:00.000Z"
+     },
+     "nodes": [
+      {
+       "kind": "d1",
+       "providerId": "00000000-0000-4000-8000-000000000001",
+       "facts": {}
+      }
+     ]
+    },
+    {
+     "kind": "r2",
+     "account": "main",
+     "coverage": {
+      "state": "complete",
+      "reasons": [],
+      "calls": 1,
+      "observedAt": "2026-01-01T00:00:00.000Z"
+     },
+     "nodes": [
+      {
+       "kind": "r2",
+       "providerId": "stage-assets",
+       "facts": {}
+      }
+     ]
+    },
+    {
+     "kind": "queue",
+     "account": "main",
+     "coverage": {
+      "state": "complete",
+      "reasons": [],
+      "calls": 1,
+      "observedAt": "2026-01-01T00:00:00.000Z"
+     },
+     "nodes": [
+      {
+       "kind": "queue",
+       "providerId": "00000000000000000000000000000031",
+       "facts": {}
+      },
+      {
+       "kind": "queue",
+       "providerId": "00000000000000000000000000000032",
+       "facts": {}
+      }
+     ]
+    },
+    {
+     "kind": "queue",
+     "account": "main",
+     "coverage": {
+      "state": "complete",
+      "reasons": [],
+      "calls": 1,
+      "observedAt": "2026-01-01T00:00:00.000Z"
+     },
+     "nodes": [],
+     "subject": "00000000000000000000000000000031",
+     "edgesOnly": true,
+     "edges": [
+      {
+       "kind": "consumes",
+       "from": {
+        "kind": "worker",
+        "providerId": "stage-app"
+       },
+       "to": {
+        "kind": "queue",
+        "providerId": "00000000000000000000000000000031"
+       }
+      },
+      {
+       "kind": "dependsOn",
+       "from": {
+        "kind": "queue",
+        "providerId": "00000000000000000000000000000031"
+       },
+       "to": {
+        "kind": "queue",
+        "providerId": "00000000000000000000000000000032"
+       },
+       "label": "dead-letter"
+      }
+     ],
+     "edgesComplete": [
+      {
+       "from": {
+        "kind": "queue",
+        "providerId": "00000000000000000000000000000031"
+       },
+       "kinds": [
+        "dependsOn"
+       ]
+      }
+     ]
+    },
+    {
+     "kind": "route",
+     "account": "main",
+     "coverage": {
+      "state": "complete",
+      "reasons": [],
+      "calls": 1,
+      "observedAt": "2026-01-01T00:00:00.000Z"
+     },
+     "nodes": [
+      {
+       "kind": "route",
+       "providerId": "00000000000000000000000000000051",
+       "facts": {}
+      }
+     ],
+     "zone": "site",
+     "edges": [
+      {
+       "kind": "routesTo",
+       "from": {
+        "kind": "route",
+        "providerId": "00000000000000000000000000000051"
+       },
+       "to": {
+        "kind": "worker",
+        "providerId": "stage-app-2"
+       }
+      }
+     ]
+    },
+    {
+     "kind": "worker-version",
+     "account": "main",
+     "coverage": {
+      "state": "complete",
+      "reasons": [],
+      "calls": 1,
+      "observedAt": "2026-01-01T00:00:00.000Z"
+     },
+     "nodes": [],
+     "subject": "stage-app"
+    },
+    {
+     "kind": "worker-deployment",
+     "account": "main",
+     "coverage": {
+      "state": "complete",
+      "reasons": [],
+      "calls": 1,
+      "observedAt": "2026-01-01T00:00:00.000Z"
+     },
+     "nodes": [
+      {
+       "kind": "worker-deployment",
+       "providerId": "00000000-0000-4000-8000-000000000008",
+       "facts": {},
+       "within": {
+        "kind": "worker",
+        "providerId": "stage-app"
+       },
+       "label": "live"
+      },
+      {
+       "kind": "worker-version",
+       "providerId": "00000000-0000-4000-8000-000000000009",
+       "facts": {},
+       "within": {
+        "kind": "worker",
+        "providerId": "stage-app"
+       }
+      }
+     ],
+     "subject": "stage-app",
+     "edges": [
+      {
+       "kind": "deploys",
+       "from": {
+        "kind": "worker-deployment",
+        "providerId": "00000000-0000-4000-8000-000000000008"
+       },
+       "to": {
+        "kind": "worker-version",
+        "providerId": "00000000-0000-4000-8000-000000000009"
+       }
+      }
+     ]
+    }
+   ],
+   "nodes": {
+    "api": "unknown",
+    "worker-two": "matched",
+    "frontend": "matched",
+    "database": "matched",
+    "assets": "matched",
+    "jobs": "matched",
+    "jobs-dlq": "matched",
+    "front-door": "undeclared",
+    "site": "matched"
+   },
+   "edges": [
+    "api binds assets as ASSETS: drifted",
+    "api binds database as DB: matched",
+    "api consumes jobs: matched",
+    "api produces jobs as JOBS: absent",
+    "api.live deploys api.62cb90a2: undeclared",
+    "front-door routesTo worker-two: undeclared",
+    "frontend dependsOn api as API: matched",
+    "jobs dependsOn jobs-dlq as dead-letter: matched"
+   ],
+   "hidden": [
+    "a-bucket-of-somebody-else"
+   ]
+  }
+ }
+}
