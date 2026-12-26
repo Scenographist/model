@@ -3,7 +3,7 @@
  * billed, what an estimate says, and what belongs to nobody in particular.
  * A number that is not known is null with a reason. It is never zero.
  */
-import { canonicalJson } from '../../../core/json-schema.ts';
+import { canonicalJson, isPlainObject } from '../../../core/json-schema.ts';
 import { Refusal } from '../../../core/refusal.ts';
 import { PRICE_PLACES, QUANTITY_PLACES, amount, divide, parse, quantity, split } from './amount.ts';
 import { METRICS, rateFor, RATES, type Metric, type NoRate, type Rate } from './rates.ts';
@@ -17,6 +17,19 @@ export type Coverage = 'complete' | 'partial' | 'missing';
 export type Basis = 'measured' | 'billed' | 'estimated';
 
 const plain = (v: unknown): string => canonicalJson(JSON.parse(JSON.stringify(v, (_, x: unknown) => (typeof x === 'bigint' ? `${x}n` : x))));
+const whole = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v), text = (v: unknown): v is string => typeof v === 'string' && v !== '';
+const span = (v: unknown): boolean => isPlainObject(v) && whole(v['from']) && whole(v['to']) && v['from'] < v['to'];
+const reads = (read: (s: string) => bigint, v: unknown): boolean => { try { read(v as string); return typeof v === 'string'; } catch { return false; } };
+export const isMetric = (v: unknown): v is Metric => typeof v === 'string' && Object.hasOwn(METRICS, v);
+/** A record without a whole revision cannot be put in order, and one without a period belongs nowhere. Neither may vanish. */
+export const isMeter = (m: unknown): m is Meter => isPlainObject(m) && text(m['id']) && whole(m['revision']) && isMetric(m['metric']) && text(m['resourceRef']) && span({ from: m['from'], to: m['to'] }) && reads(quantity, m['quantity']) && typeof m['final'] === 'boolean';
+export const isCharge = (c: unknown): c is Charge =>
+  isPlainObject(c) && text(c['id']) && whole(c['revision']) && (c['metric'] === null || isMetric(c['metric'])) && (c['resourceRef'] === null || text(c['resourceRef'])) && span(c['period']) && typeof c['currency'] === 'string' && reads(amount, c['amount']) && (c['state'] === 'invoiced' || c['state'] === 'open');
+/** Splits what can be used from what cannot. */
+export function sift<T>(all: readonly T[], ok: (x: unknown) => boolean): { good: T[]; bad: T[] } { const good: T[] = [], bad: T[] = []; for (const x of all) (ok(x) ? good : bad).push(x); return { good, bad }; }
+/** Whether an unreadable meter may be about this metric. One that names no known metric may be about any. */
+export const mayBe = (m: Partial<Meter> | null, metric: Metric): boolean => !isMetric(m?.metric) || m.metric === metric;
+
 /**
  * Drops repeats and older revisions. Two different contents for the newest
  * revision of an id cannot both be right, so neither is used. The order of
@@ -39,10 +52,10 @@ export interface Measured { readonly metric: Metric; readonly unit: string; read
  * Adds up one metric. The meters must lie inside the period and not overlap for
  * a resource. A gap makes the sum partial, and no meter at all makes it missing.
  */
-export function measure(metric: Metric, meters: readonly Meter[], period: Period, resources: readonly string[], now: number): Measured {
-  const { items, repeats, conflicts } = latest(meters.filter((m) => m.metric === metric && m.from < period.to && m.to > period.from));
-  const notes = [...(repeats ? ['repeats-dropped'] : []), ...(conflicts.length ? ['conflicting-meters'] : [])], unit = METRICS[metric];
-  let sum = 0n, whole = !conflicts.length && resources.length > 0, end = 0, bad = false;
+export function measure(metric: Metric, given: readonly Meter[], period: Period, resources: readonly string[], now: number): Measured {
+  const { good: meters, bad: unreadable } = sift(given, isMeter), torn = unreadable.some((m) => mayBe(m, metric)), { items, repeats, conflicts } = latest(meters.filter((m) => m.metric === metric && m.from < period.to && m.to > period.from));
+  const notes = [...(repeats ? ['repeats-dropped'] : []), ...(conflicts.length ? ['conflicting-meters'] : []), ...(torn ? ['unreadable-meters'] : [])], unit = METRICS[metric];
+  let sum = 0n, whole = !conflicts.length && !torn && resources.length > 0, end = 0, bad = false;
   const known = new Set(resources);
   for (const ref of new Set([...resources, ...items.map((m) => m.resourceRef)])) {
     let at = period.from;
@@ -64,7 +77,7 @@ export interface Line {
   readonly basis: Basis;
   readonly currency: string | null;
   readonly amount: bigint | null;
-  /** `at-least`: part of the usage is missing, and usage only adds up. */
+  /** `at-least`: part of the usage is missing, and usage only adds up. `unknown` with an amount: something unreadable may also be a correction downwards. */
   readonly bound: 'exact' | 'at-least' | 'unknown';
   readonly coverage: Coverage;
   readonly rateId: string | null;
@@ -87,7 +100,7 @@ export function estimate(m: Measured, period: Period, o: { subscribedOn: string 
   if (typeof r === 'string') return unknown(r);
   if (m.quantity === null) return unknown('usage-missing');
   const whole = m.coverage === 'complete' && !m.provisional;
-  return { ...base, currency: r.currency, amount: price(m.quantity, r), bound: whole ? 'exact' : 'at-least', rateId: r.id, notes: [...(m.provisional ? ['provisional'] : []), ...m.notes] };
+  return { ...base, currency: r.currency, amount: price(m.quantity, r), bound: m.notes.includes('unreadable-meters') ? 'unknown' : whole ? 'exact' : 'at-least', rateId: r.id, notes: [...(m.provisional ? ['provisional'] : []), ...m.notes] };
 }
 
 export interface Total { readonly currency: string | null; readonly amount: bigint | null; readonly bound: 'exact' | 'at-least' | 'unknown'; readonly unknownLines: number; readonly notes: readonly string[] }
@@ -97,7 +110,7 @@ export function total(lines: readonly Line[]): Total {
   const known = lines.filter((l) => l.amount !== null), currencies = [...new Set(known.map((l) => l.currency))], unknownLines = lines.length - known.length;
   if (currencies.length > 1) return { currency: null, amount: null, bound: 'unknown', unknownLines, notes: ['currency-mismatch'] };
   if (!known.length) return { currency: null, amount: null, bound: 'unknown', unknownLines, notes: ['nothing-known'] };
-  return { currency: currencies[0]!, amount: known.reduce((a, l) => a + l.amount!, 0n), bound: unknownLines || known.some((l) => l.bound !== 'exact') ? 'at-least' : 'exact', unknownLines, notes: unknownLines ? ['lines-unknown'] : [] };
+  return { currency: currencies[0]!, amount: known.reduce((a, l) => a + l.amount!, 0n), bound: known.some((l) => l.bound === 'unknown') ? 'unknown' : unknownLines || known.some((l) => l.bound !== 'exact') ? 'at-least' : 'exact', unknownLines, notes: unknownLines ? ['lines-unknown'] : [] };
 }
 
 const READABLE = /^[A-Z]{3}$/;
@@ -105,17 +118,17 @@ const READABLE = /^[A-Z]{3}$/;
  * Charges of one billing period. Only the source can say that a period is
  * closed, so that no line is still to come. No charge does not mean free.
  */
-export function billed(charges: readonly Charge[], period: Period, closed = false): { lines: (Line & { readonly resourceRef: string | null })[]; coverage: Coverage; notes: string[]; /** Credits whose amount for this period is not known. They can lower the total. */ credits: Pick<Charge, 'metric' | 'resourceRef'>[] } {
-  const { items, repeats, conflicts, disputed } = latest(charges), inside = items.filter((c) => c.period.from === period.from && c.period.to === period.to);
-  const notes = [...(repeats ? ['repeats-dropped'] : []), ...(conflicts.length ? ['conflicting-charges'] : []), ...(items.some((c) => c.period.from < period.to && c.period.to > period.from && !inside.includes(c)) ? ['other-billing-period'] : [])];
-  const near = (c: Charge): boolean => c.period.from < period.to && c.period.to > period.from;
+export function billed(given: readonly Charge[], period: Period, closed = false): { lines: (Line & { readonly resourceRef: string | null })[]; coverage: Coverage; notes: string[]; /** Credits whose amount for this period is not known. They can lower the total. */ credits: Pick<Charge, 'metric' | 'resourceRef'>[]; /** The resource of each charge that could not be read, or null. */ unreadable: (string | null)[] } {
+  const { good: charges, bad } = sift(given, isCharge), { items, repeats, conflicts, disputed } = latest(charges), inside = items.filter((c) => c.period.from === period.from && c.period.to === period.to);
+  const near = (c: Charge): boolean => c.period.from < period.to && c.period.to > period.from, torn = bad.filter((c) => !span(c?.period) || near(c));
+  const notes = [...(repeats ? ['repeats-dropped'] : []), ...(conflicts.length ? ['conflicting-charges'] : []), ...(torn.length ? ['unreadable-charges'] : []), ...(items.some((c) => c.period.from < period.to && c.period.to > period.from && !inside.includes(c)) ? ['other-billing-period'] : [])];
   const credits = [...disputed, ...items.filter((c) => !inside.includes(c) || c.state === 'open' || !READABLE.test(c.currency))].filter((c) => near(c) && c.amount.startsWith('-')).map(({ metric, resourceRef }) => ({ metric, resourceRef }));
-  const open = !closed || inside.some((c) => c.state === 'open') || conflicts.length > 0 || notes.includes('other-billing-period');
+  const open = !closed || inside.some((c) => c.state === 'open') || conflicts.length > 0 || torn.length > 0 || notes.includes('other-billing-period');
   const lines = inside.map((c) => {
     const ok = READABLE.test(c.currency);
     return { metric: c.metric, basis: 'billed', currency: ok ? c.currency : null, amount: ok ? amount(c.amount) : null, bound: !ok ? 'unknown' : c.state === 'open' ? 'at-least' : 'exact', coverage: c.state === 'open' ? 'partial' : 'complete', rateId: null, notes: ok ? [] : ['currency-unreadable'], resourceRef: c.resourceRef } as const;
   });
-  return { lines, credits, coverage: !inside.length ? 'missing' : open ? 'partial' : 'complete', notes: [...notes, ...(!inside.length ? ['not-billed-yet'] : closed ? [] : ['period-not-closed'])] };
+  return { lines, credits, unreadable: torn.map((c) => (text(c?.resourceRef) ? c.resourceRef : null)), coverage: !inside.length ? 'missing' : open ? 'partial' : 'complete', notes: [...notes, ...(!inside.length ? ['not-billed-yet'] : closed ? [] : ['period-not-closed'])] };
 }
 
 /** How a shared charge may be divided. Someone must have agreed to it, for a period and a metric. */
@@ -159,12 +172,12 @@ export interface Task { readonly id: string; readonly revision: number; readonly
 export interface UnitCost { readonly value: bigint | null; readonly state: 'known' | 'not-applicable' | 'incomplete'; readonly reason: string | null; readonly numerator: bigint | null; readonly denominator: number; readonly missingCosts: number; readonly currency: string | null }
 /** Everything spent, failed tasks included, for each verified result. */
 export function costPerTask(tasks: readonly Task[]): UnitCost {
-  const { items, conflicts } = latest(tasks), denominator = items.filter((t) => t.verified).length, missingCosts = items.filter((t) => t.cost === null).length + conflicts.length, currencies = [...new Set(items.map((t) => t.currency))];
+  const { good, bad } = sift(tasks, (t) => isPlainObject(t) && text(t['id']) && whole(t['revision'])), { items, conflicts } = latest(good), denominator = items.filter((t) => t.verified).length, missingCosts = items.filter((t) => t.cost === null).length + conflicts.length + bad.length, currencies = [...new Set(items.map((t) => t.currency))];
   const mixed = currencies.length > 1, numerator = mixed ? null : items.reduce((a, t) => a + (t.cost ?? 0n), 0n);
   const out = (state: UnitCost['state'], reason: string | null, value: bigint | null = null): UnitCost => ({ value, state, reason, numerator, denominator, missingCosts, currency: mixed ? null : currencies[0] ?? null });
   if (mixed) return out('incomplete', 'currency-mismatch');
   // Zero results make the cost undefined, however much was spent.
-  if (!denominator) return conflicts.length ? out('incomplete', 'conflicting-tasks') : out('not-applicable', 'no-verified-task');
+  if (!denominator) return conflicts.length ? out('incomplete', 'conflicting-tasks') : bad.length ? out('incomplete', 'unreadable-tasks') : out('not-applicable', 'no-verified-task');
   if (missingCosts) return out('incomplete', 'costs-missing');
   return out('known', null, divide(numerator!, BigInt(denominator)));
 }

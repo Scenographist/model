@@ -51,6 +51,12 @@ for credits that arrive later. A credit makes the bound `unknown` when it is
 unallocated, or when its amount for this period is disputed, open or unreadable
 (`uncertain-credits`).
 
+**Nothing disappears.** A charge or a meter without a whole revision, a period or
+a readable number cannot be used. It is reported as `unreadable-charges` or
+`unreadable-meters`, the answer is partial and the bound `unknown`: it may have
+been a correction downwards. So no budget is `within` then. A cost without any
+bound is always a partial answer.
+
 **Numbers are exact.** Quantities have 6 places, prices 9 and amounts 15, in
 whole-number arithmetic. Only the shown amount is cut, down to 4
 places. It is then `at-least`, with the warning `rounded-down`. Budgets use the
@@ -101,10 +107,26 @@ None is switched on.
 
 | Source | State |
 | --- | --- |
-| GraphQL analytics | Waits for the reviewed queries of #91 |
+| GraphQL analytics | Not connected, see below |
 | `billing/history` | Restricted: needs Billing Read, not verified |
 | `billable-usage` | Alpha, according to #93. The public documentation read does not mention it |
 | `billable/usage` | Restricted, needs its own check |
+
+`metrics.query` (#91) is not used as a source of meters, because it does not fit:
+
+- **Scope.** It answers for the assigned Workers of one project. An estimate needs
+  every resource of the account, since the included quantity is shared.
+- **Window.** It covers at most 24 hours, and a cost needs a whole billing period.
+  Adding up 30 answers would hide the steps that none of them measured.
+- **Gaps.** A step without a row is not zero. A quiet hour would have to be made up.
+- **Sampling.** The Worker dataset is adaptive and does not say whether it was
+  sampled. A meter has no way to say "estimated", and would count as `measured`.
+- **Units.** Only requests fit. The unit of CPU time is not confirmed, and D1, R2,
+  KV and queue operations have no series.
+
+What is missing: a reading of the whole account for a billing period, with a
+statement about sampling, and meters that can carry it. Billing itself stays
+unavailable, and nothing is extrapolated from requests.
 
 The dashboard's billable usage shows charges above the included quantities and
 no fixed fees, so it will not match an invoice total by itself.
