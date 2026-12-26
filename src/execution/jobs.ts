@@ -1,9 +1,10 @@
 import { spawn } from 'node:child_process';
-import { accessSync, constants, mkdtempSync, rmSync } from 'node:fs';
+import { accessSync, constants, mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { ProductModules } from '../policy/index.ts';
+import { sweep } from './sweep.ts';
 
 /** One unit of work in a separate process. Patches are base64. */
 export type Job =
@@ -31,6 +32,7 @@ export interface JobRunner { run(job: Job, limits: JobLimits): Promise<JobResult
 export const NO_JOBS: JobRunner = Object.freeze({ run: async () => ({ refused: 'isolation-unavailable' }) });
 
 const WORKER = fileURLToPath(new URL('./job-worker.ts', import.meta.url));
+const WATCHER = fileURLToPath(new URL('./watch.ts', import.meta.url));
 const PRLIMIT = '/usr/bin/prlimit';
 /** Ends the job when this process ends, however it ends. */
 const SETPRIV = '/usr/bin/setpriv';
@@ -41,8 +43,9 @@ const GRACE_MS = 30_000;
 /**
  * Starts each job as its own process group, under limits the sandbox inherits,
  * with an empty environment and a private temporary directory. Stopping kills
- * the group; Bubblewrap ends with its parent. The directory goes either way,
- * and with it the job's private copy of the repository.
+ * the group and then whatever has left it. The directory goes either way, and
+ * with it the job's private copy of the repository. If this process is killed
+ * itself, a watcher does the same.
  */
 export class ProcessJobs implements JobRunner {
   readonly #product: ProductModules;
@@ -58,8 +61,15 @@ export class ProcessJobs implements JobRunner {
       return { refused: 'limits-unavailable' };
     }
     if (signal?.aborted) return { refused: 'cancelled' };
-    const dir = mkdtempSync(join(tmpdir(), 'sceno-job-'));
+    const dir = mkdtempSync(join(realpathSync(tmpdir()), 'sceno-job-'));
+    // Before the job, so that there is no moment without it. In a session of its own, so that what ends this process does not end it.
+    const watcher = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', WATCHER, dir], { detached: true, stdio: ['pipe', 'ignore', 'ignore'], cwd: '/', env: {} });
+    const watching = new Promise<boolean>((resolve) => { watcher.on('spawn', () => resolve(true)); watcher.on('error', () => resolve(false)); });
+    watcher.stdin.on('error', () => {});
+    watcher.unref();
     try {
+      if (!(await watching)) return { refused: 'limits-unavailable' };
+      if (signal?.aborted) return { refused: 'cancelled' };
       return await new Promise<JobResult>((resolve) => {
         const child = spawn(SETPRIV, [
           '--pdeathsig', 'KILL', PRLIMIT,
@@ -93,6 +103,8 @@ export class ProcessJobs implements JobRunner {
         child.stdin.end(JSON.stringify(job));
       });
     } finally {
+      await sweep(dir);
+      watcher.stdin.end();
       rmSync(dir, { recursive: true, force: true });
     }
   }
