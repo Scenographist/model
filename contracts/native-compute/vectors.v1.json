@@ -1,0 +1,883 @@
+{
+ "about": "Made by scripts/native-vectors.ts. In json: a text and its canonical form, or the code of its refusal. In control: one document; when it has repeat, <long> in its text stands for that many of that text. In frames: a stream, the frames read from it, and the code of the error after them.",
+ "protocol": "scenographist.native-compute/v1",
+ "key": "030a11181f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dc",
+ "json": [
+  {
+   "name": "keys sort by UTF-16 unit, not by code point",
+   "text": "{\"￿\":1,\"𐀀\":2,\"b\":3,\"B\":4,\"\":5,\"10\":6,\"9\":7}",
+   "canonical": "{\"\":5,\"10\":6,\"9\":7,\"B\":4,\"b\":3,\"𐀀\":2,\"￿\":1}"
+  },
+  {
+   "name": "escapes",
+   "text": "\"\\u0000\\u001f\\u007f\\u2028\\/\\\"\\\\\\b\\f\\n\\r\\t\\u00e9\\ud83c\\udfad\"",
+   "canonical": "\"\\u0000\\u001f /\\\"\\\\\\b\\f\\n\\r\\té🎭\""
+  },
+  {
+   "name": "text outside the first plane stays as it is",
+   "text": "\"é 舞台 🎭  \"",
+   "canonical": "\"é 舞台 🎭  \""
+  },
+  {
+   "name": "nothing is normalised",
+   "text": "[\"\\u00e9\",\"e\\u0301\"]",
+   "canonical": "[\"é\",\"é\"]"
+  },
+  {
+   "name": "spaces go",
+   "text": " { \"b\" : [ 1 , 2 , { } , [ ] ] , \"a\" : null } ",
+   "canonical": "{\"a\":null,\"b\":[1,2,{},[]]}"
+  },
+  {
+   "name": "a key like __proto__ is a key",
+   "text": "{\"__proto__\":1,\"constructor\":2}",
+   "canonical": "{\"__proto__\":1,\"constructor\":2}"
+  },
+  {
+   "name": "32 levels",
+   "text": "[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]",
+   "canonical": "[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]"
+  },
+  {
+   "name": "numbers",
+   "text": "[0,-0,1.0,1e2,100000000000000,0.1,0.000001,0.0000001,1.5e-7,-1.25E+3,5e-324,2.2250738585072014e-308,9007199254740991,-9007199254740991,0.30000000000000004,123456789.125,1e-400,4.35,0.00001234,-2.3894530825275954e-279,-7.322912336660106e-242,-2.526494742e-283,-9897.31,-4.889972955001078e-233,84204.3,-34.6081,-5.78621,-86.9849,-7.991238301773329e-35,6.87029,-3.42675382e-284,-179946,3.5120066389510146e-56,0.587372,-1.3064899838454437e-302,0.0040693,9.72107398001e-126,-4.810444064232022e-185,-7786.07,0.00879957,9.203757114924937e-275,55340482115.460236,-66595.5,-1.8825103872309548e-38,810.875,-32.9633,-1.1350249975983958e-36,8.766192439462883e-42,0.147175,-0.0260725,-2.24648034341594e-124,471545,-1.309839526569404e-113,-9.745553724638399e-64,-1.6902216803069832e-116,-276162,35154,0.894374,1.4362946987981575e-204,-1.8667912643847047e-226,803.854,2.0529833791320013e-138,728996,95298.4,0.00794316,1.5153765924034948e-242,0.00226546,-7.490512741636296e-262,-1.1017121924139615e-63,1.7739264e-120,-1.416912987081257e-74,-3.716309340937991e-227,9.17167,561630745381.2349,0.00171261,7.9580312533173944e-11,0.97075,-0.0026734,-0.0466202,984.954,-4.423779237447023e-121,-7.72460985e-30,-2.7292015166621923e-161,-0.0850317,80.3287,-394.373,-0.0036001,-213757,0.375783,3.23467,-6.6061510e-241,6.260925575686624e-83,14.9206,-1.1749023e-73,-9.010220986061623e-177,5.0654276553546e-203,0.0423935,-1.9359253888790644e-137,1.8615034607719596e-70,-6.14521,-7.66549,-4.9432500107416406e-101,48793,-4.0892747935914146e-283,-59.1081,-2.034762e+5,0.38944,0.01266,-5.94634847114427e-158,-1.2390034754877185e-111,72563.10827233962,1060.37,-809.927,-9.650198340926616e-171,-9.550819414e-235,4148.28,7.64,-1.81157190e-121,4.4976390245744987e-69,-0.000011806941583039363,0.00865041,-2.8789198363823554e-16,-0.623281,0.00695283,0.00252503,-2750.77,-6.112989e-266,369766370076.6978,-0.80921,-9.9938e-222,1.0782261926566681e-154,-2.9684068729874754e-110,-2.819246e-248,2.131673230477232e-197,3.55542,-0.0029647,-1.7005,3625.78,-1.53012816212e-79,-130937,-947.541,-112497,-5.716623590648372e-190,4.9080733000451923e-73,9.206009456e-164,-3.74324,1.6382248381340193e-161,-918.158,-0.00002102257073316201,1.16072,-0.00949604,-94.6288,80288.4,1.441424953659e-222,4993,4432.05,967.881,-63.2563,24961.7,0.0880469,-1.2568023261901439e-294,-0.00521613,3.7307e-144,-7.229685201712999e-118,-23664.2,8.438e-242,-0.0495613,-1.3557087538281945e-295,2.00109096560497e-175,2.096506627455534e-251,-9.101976180804627e-10,-1.129292196438e-35,5.8316646566761206e-148,-723651,2.656388507598092e-26,1.7396087900874785e-196,-0.213728,-3.0277966880e-196,0.024397,-2.4768722882850763e-15,272.683,-2.3094780099023773e-269,-7350.79,-5.507813e-226,-2.915260253477401e-260,85.2556,7.84634e-243,0.0314281,-30.5811,-4848.79,1.4398127894996122e-248,5916.63,-2386.37,-5.211328256986488e-293,-6.829093020950294e-230,7.86474e-171,523872,1.5561650738051494e-167,4.606157825570919e-54,0.00317383,3.5952823517425955e-8,-0.0464427,0.0387161,0.327581,-923.83,7.0948816439069855e-68,46.2815,-890.85,-1.006143874482024e-255,-1.468158462536231e-59,1.5833225534954347e-214,8.443052712975319e-174,5.266010326202166e-93,-5.835e-84,-4.1792540973978666e-213,-4.949767699350365e-260,9.885440e-38,-6.73602,9959.22,322086,-0.789062,4.21306448256166e-276,8.801973121975360e-113,81.4361,7693.73,0.0027873,75088.5,4.918602648998949e-289,6.8372530e-185,800.616,-9.909722624338038e-123,-395.346,-0.00689086,-2.5509973979270582e-167,0.0849976,2.5504225704952136e-308,-0.0546818,481682,-0.68122,-2.207274818338124e-207,-0.67652,-6.99227944495913e-151,-0.0285086,5.952e-152,6.265425557946036e-72,3.160559292272188e-146,-2.317562e-133,0.0392832,-39431.6,-4.970410810325e-78,1.70929,40920.5,-383367,4.57026656126772e-299,-3.5268949084332258e-273,207169,7.76581,-5.196687972629106e-178,2.299260852446071e-228,-68.8056,0.0664956,9089.12,1.1701730590559851e-235,-0.00855178,-0.294646,0.475486,137.586,-576186,1.6938921624985719e-21,-5.022238497350127e-249,-33992.2,-7676.78,-3.111415691268704e-101,-829768,-2.3721997685462873e-251,1.0958489023598625e-119,677.216,-0.0093374,1.6232593771929473e-164,-2.90124125128e-233,1.8554226527258812e-93,-49066.7,8.187524217e-18,946321488178.6781,-0.0097924,0.8571,-0.502272,-0.805964,524.968,-1.092808788770274e-209,8.063361851279632e-260,5.290871e-58,8.864485306269938e-298,-13.3741,6.983e-37,-7.203974266248153e-211,0.00025185486539155776,5193.28,-365868,89658.4]",
+   "canonical": "[0,0,1,100,100000000000000,0.1,0.000001,1e-7,1.5e-7,-1250,5e-324,2.2250738585072014e-308,9007199254740991,-9007199254740991,0.30000000000000004,123456789.125,0,4.35,0.00001234,-2.3894530825275954e-279,-7.322912336660106e-242,-2.526494742e-283,-9897.31,-4.889972955001078e-233,84204.3,-34.6081,-5.78621,-86.9849,-7.991238301773329e-35,6.87029,-3.42675382e-284,-179946,3.5120066389510146e-56,0.587372,-1.3064899838454437e-302,0.0040693,9.72107398001e-126,-4.810444064232022e-185,-7786.07,0.00879957,9.203757114924937e-275,55340482115.460236,-66595.5,-1.8825103872309548e-38,810.875,-32.9633,-1.1350249975983958e-36,8.766192439462883e-42,0.147175,-0.0260725,-2.24648034341594e-124,471545,-1.309839526569404e-113,-9.745553724638399e-64,-1.6902216803069832e-116,-276162,35154,0.894374,1.4362946987981575e-204,-1.8667912643847047e-226,803.854,2.0529833791320013e-138,728996,95298.4,0.00794316,1.5153765924034948e-242,0.00226546,-7.490512741636296e-262,-1.1017121924139615e-63,1.7739264e-120,-1.416912987081257e-74,-3.716309340937991e-227,9.17167,561630745381.2349,0.00171261,7.958031253317394e-11,0.97075,-0.0026734,-0.0466202,984.954,-4.423779237447023e-121,-7.72460985e-30,-2.7292015166621923e-161,-0.0850317,80.3287,-394.373,-0.0036001,-213757,0.375783,3.23467,-6.606151e-241,6.260925575686624e-83,14.9206,-1.1749023e-73,-9.010220986061623e-177,5.0654276553546e-203,0.0423935,-1.9359253888790644e-137,1.8615034607719596e-70,-6.14521,-7.66549,-4.9432500107416406e-101,48793,-4.0892747935914146e-283,-59.1081,-203476.2,0.38944,0.01266,-5.94634847114427e-158,-1.2390034754877185e-111,72563.10827233962,1060.37,-809.927,-9.650198340926616e-171,-9.550819414e-235,4148.28,7.64,-1.8115719e-121,4.4976390245744987e-69,-0.000011806941583039363,0.00865041,-2.8789198363823554e-16,-0.623281,0.00695283,0.00252503,-2750.77,-6.112989e-266,369766370076.6978,-0.80921,-9.9938e-222,1.0782261926566681e-154,-2.9684068729874754e-110,-2.819246e-248,2.131673230477232e-197,3.55542,-0.0029647,-1.7005,3625.78,-1.53012816212e-79,-130937,-947.541,-112497,-5.716623590648372e-190,4.9080733000451923e-73,9.206009456e-164,-3.74324,1.6382248381340193e-161,-918.158,-0.00002102257073316201,1.16072,-0.00949604,-94.6288,80288.4,1.441424953659e-222,4993,4432.05,967.881,-63.2563,24961.7,0.0880469,-1.2568023261901439e-294,-0.00521613,3.7307e-144,-7.229685201712999e-118,-23664.2,8.438e-242,-0.0495613,-1.3557087538281945e-295,2.00109096560497e-175,2.096506627455534e-251,-9.101976180804627e-10,-1.129292196438e-35,5.8316646566761206e-148,-723651,2.656388507598092e-26,1.7396087900874785e-196,-0.213728,-3.027796688e-196,0.024397,-2.4768722882850763e-15,272.683,-2.3094780099023773e-269,-7350.79,-5.507813e-226,-2.915260253477401e-260,85.2556,7.84634e-243,0.0314281,-30.5811,-4848.79,1.4398127894996122e-248,5916.63,-2386.37,-5.211328256986488e-293,-6.829093020950294e-230,7.86474e-171,523872,1.5561650738051494e-167,4.606157825570919e-54,0.00317383,3.5952823517425955e-8,-0.0464427,0.0387161,0.327581,-923.83,7.0948816439069855e-68,46.2815,-890.85,-1.006143874482024e-255,-1.468158462536231e-59,1.5833225534954347e-214,8.443052712975319e-174,5.266010326202166e-93,-5.835e-84,-4.1792540973978666e-213,-4.949767699350365e-260,9.88544e-38,-6.73602,9959.22,322086,-0.789062,4.21306448256166e-276,8.80197312197536e-113,81.4361,7693.73,0.0027873,75088.5,4.918602648998949e-289,6.837253e-185,800.616,-9.909722624338038e-123,-395.346,-0.00689086,-2.5509973979270582e-167,0.0849976,2.5504225704952136e-308,-0.0546818,481682,-0.68122,-2.207274818338124e-207,-0.67652,-6.99227944495913e-151,-0.0285086,5.952e-152,6.265425557946036e-72,3.160559292272188e-146,-2.317562e-133,0.0392832,-39431.6,-4.970410810325e-78,1.70929,40920.5,-383367,4.57026656126772e-299,-3.5268949084332258e-273,207169,7.76581,-5.196687972629106e-178,2.299260852446071e-228,-68.8056,0.0664956,9089.12,1.1701730590559851e-235,-0.00855178,-0.294646,0.475486,137.586,-576186,1.6938921624985719e-21,-5.022238497350127e-249,-33992.2,-7676.78,-3.111415691268704e-101,-829768,-2.3721997685462873e-251,1.0958489023598625e-119,677.216,-0.0093374,1.6232593771929473e-164,-2.90124125128e-233,1.8554226527258812e-93,-49066.7,8.187524217e-18,946321488178.6781,-0.0097924,0.8571,-0.502272,-0.805964,524.968,-1.092808788770274e-209,8.063361851279632e-260,5.290871e-58,8.864485306269938e-298,-13.3741,6.983e-37,-7.203974266248153e-211,0.00025185486539155776,5193.28,-365868,89658.4]"
+  },
+  {
+   "name": "33 levels",
+   "text": "[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]",
+   "code": "MALFORMED_JSON"
+  },
+  {
+   "name": "a repeated key",
+   "text": "{\"a\":1,\"a\":1}",
+   "code": "MALFORMED_JSON"
+  },
+  {
+   "name": "a repeated key in two spellings",
+   "text": "{\"a\":1,\"\\u0061\":2}",
+   "code": "MALFORMED_JSON"
+  },
+  {
+   "name": "a repeated key deep inside",
+   "text": "[{\"x\":{\"b\":1,\"c\":2,\"b\":3}}]",
+   "code": "MALFORMED_JSON"
+  },
+  {
+   "name": "half a pair, first",
+   "text": "\"\\ud83c\"",
+   "code": "MALFORMED_JSON"
+  },
+  {
+   "name": "half a pair, second",
+   "text": "\"\\udfad\"",
+   "code": "MALFORMED_JSON"
+  },
+  {
+   "name": "half a pair as a key",
+   "text": "{\"\\ud800\":1}",
+   "code": "MALFORMED_JSON"
+  },
+  {
+   "name": "two first halves",
+   "text": "\"\\ud83c\\ud83c\"",
+   "code": "MALFORMED_JSON"
+  },
+  {
+   "name": "one more than is exact",
+   "text": "9007199254740992",
+   "code": "MALFORMED_JSON"
+  },
+  {
+   "name": "a long number",
+   "text": "10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+   "code": "MALFORMED_JSON"
+  },
+  {
+   "name": "beyond the largest",
+   "text": "1e999",
+   "code": "MALFORMED_JSON"
+  },
+  {
+   "name": "a large fraction",
+   "text": "1e16",
+   "code": "MALFORMED_JSON"
+  },
+  {
+   "name": "NaN",
+   "text": "NaN",
+   "code": "MALFORMED_JSON"
+  },
+  {
+   "name": "Infinity",
+   "text": "-Infinity",
+   "code": "MALFORMED_JSON"
+  },
+  {
+   "name": "a leading zero",
+   "text": "01",
+   "code": "MALFORMED_JSON"
+  },
+  {
+   "name": "a leading plus",
+   "text": "+1",
+   "code": "MALFORMED_JSON"
+  },
+  {
+   "name": "no digit after the point",
+   "text": "1.",
+   "code": "MALFORMED_JSON"
+  },
+  {
+   "name": "no digit before the point",
+   "text": ".5",
+   "code": "MALFORMED_JSON"
+  },
+  {
+   "name": "hexadecimal",
+   "text": "0x10",
+   "code": "MALFORMED_JSON"
+  },
+  {
+   "name": "a comma at the end",
+   "text": "[1,]",
+   "code": "MALFORMED_JSON"
+  },
+  {
+   "name": "single quotes",
+   "text": "{'a':1}",
+   "code": "MALFORMED_JSON"
+  },
+  {
+   "name": "a comment",
+   "text": "[1/*x*/]",
+   "code": "MALFORMED_JSON"
+  },
+  {
+   "name": "a raw line break in a text",
+   "text": "\"a\nb\"",
+   "code": "MALFORMED_JSON"
+  },
+  {
+   "name": "two documents",
+   "text": "1 2",
+   "code": "MALFORMED_JSON"
+  },
+  {
+   "name": "nothing",
+   "text": "",
+   "code": "MALFORMED_JSON"
+  },
+  {
+   "name": "only spaces",
+   "text": "  ",
+   "code": "MALFORMED_JSON"
+  },
+  {
+   "name": "not closed",
+   "text": "{\"a\":[1",
+   "code": "MALFORMED_JSON"
+  },
+  {
+   "name": "an unknown escape",
+   "text": "\"\\x41\"",
+   "code": "MALFORMED_JSON"
+  },
+  {
+   "name": "a short escape",
+   "text": "\"\\u12\"",
+   "code": "MALFORMED_JSON"
+  },
+  {
+   "name": "digits of another script",
+   "text": "١",
+   "code": "MALFORMED_JSON"
+  },
+  {
+   "name": "a no-break space",
+   "text": " 1",
+   "code": "MALFORMED_JSON"
+  },
+  {
+   "name": "a byte order mark",
+   "text": "﻿1",
+   "code": "MALFORMED_JSON"
+  },
+  {
+   "name": "a wrong UTF-8 byte",
+   "base64": "Iv8i",
+   "code": "MALFORMED_JSON"
+  },
+  {
+   "name": "an overlong slash",
+   "base64": "IsCvIg==",
+   "code": "MALFORMED_JSON"
+  },
+  {
+   "name": "a surrogate in UTF-8",
+   "base64": "Iu2ggCI=",
+   "code": "MALFORMED_JSON"
+  },
+  {
+   "name": "a cut character",
+   "base64": "IvCfjiI=",
+   "code": "MALFORMED_JSON"
+  },
+  {
+   "name": "beyond the last character",
+   "base64": "IvSQgIAi",
+   "code": "MALFORMED_JSON"
+  }
+ ],
+ "control": [
+  {
+   "name": "request: kind = \"request\"",
+   "kind": "request",
+   "text": "{\"budget\":{\"maxMemoryBytes\":1073741824,\"maxOutputBytes\":1048576,\"maxWallMs\":5000},\"buffers\":[{\"byteLength\":36,\"byteOrder\":\"little\",\"dtype\":\"f32\",\"name\":\"positions\",\"offset\":0,\"sha256\":\"10d7418991a31eda472152740e25bf38d06b0aa6bca1e7cee1b3545a5ce8ba51\",\"shape\":[3,3],\"strides\":[12,4]}],\"caller\":{\"accountId\":\"account-1\",\"projectId\":\"project-1\"},\"cancellationId\":\"00000000-0000-4000-8000-000000000002\",\"capability\":{\"name\":\"test.echo\",\"version\":1},\"input\":{\"schemaId\":\"test.echo.input\",\"schemaSha256\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"text\":\"{\\\"note\\\":\\\"Bühne 舞台 🎭\\\"}\"},\"kind\":\"request\",\"output\":{\"schemaId\":\"test.echo.output\",\"schemaSha256\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\"},\"profile\":{\"id\":\"fixture\",\"revision\":\"1\",\"sha256\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},\"protocol\":\"scenographist.native-compute/v1\",\"requestId\":\"00000000-0000-4000-8000-000000000001\",\"scene\":{\"baseRevision\":7,\"sceneId\":\"scene-1\",\"snapshotSha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}}",
+   "code": null
+  },
+  {
+   "name": "response: kind = \"response\"",
+   "kind": "response",
+   "text": "{\"buffers\":[{\"byteLength\":36,\"byteOrder\":\"little\",\"dtype\":\"f32\",\"name\":\"positions\",\"offset\":0,\"sha256\":\"10d7418991a31eda472152740e25bf38d06b0aa6bca1e7cee1b3545a5ce8ba51\",\"shape\":[3,3],\"strides\":[12,4]}],\"error\":null,\"evidence\":{\"build\":\"test\",\"device\":{\"kind\":\"cpu\",\"name\":\"cpu\"},\"kind\":\"fixture\",\"profileSha256\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"runtime\":{\"name\":\"fixture\",\"version\":\"1\"}},\"kind\":\"response\",\"output\":{\"schemaId\":\"test.echo.output\",\"schemaSha256\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\",\"text\":\"{\\\"ok\\\":true}\"},\"protocol\":\"scenographist.native-compute/v1\",\"requestId\":\"00000000-0000-4000-8000-000000000001\",\"requestSha256\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"status\":\"completed\",\"usage\":{\"peakMemoryBytes\":null,\"wallMs\":12}}",
+   "code": null
+  },
+  {
+   "name": "cancel: kind = \"cancel\"",
+   "kind": "cancel",
+   "text": "{\"cancellationId\":\"00000000-0000-4000-8000-000000000002\",\"kind\":\"cancel\",\"protocol\":\"scenographist.native-compute/v1\"}",
+   "code": null
+  },
+  {
+   "name": "ready: kind = \"ready\"",
+   "kind": "ready",
+   "text": "{\"build\":\"test\",\"capabilities\":[{\"name\":\"test.echo\",\"version\":1}],\"devices\":[{\"available\":true,\"kind\":\"cpu\",\"name\":\"cpu\",\"reason\":null},{\"available\":false,\"kind\":\"gpu\",\"name\":\"none\",\"reason\":\"no accelerator on this machine\"}],\"kind\":\"ready\",\"maxPayloadBytes\":1073741824,\"protocol\":\"scenographist.native-compute/v1\",\"runtime\":{\"name\":\"fixture\",\"version\":\"1\"}}",
+   "code": null
+  },
+  {
+   "name": "request: kind = \"response\"",
+   "kind": "request",
+   "text": "{\"budget\":{\"maxMemoryBytes\":1073741824,\"maxOutputBytes\":1048576,\"maxWallMs\":5000},\"buffers\":[{\"byteLength\":36,\"byteOrder\":\"little\",\"dtype\":\"f32\",\"name\":\"positions\",\"offset\":0,\"sha256\":\"10d7418991a31eda472152740e25bf38d06b0aa6bca1e7cee1b3545a5ce8ba51\",\"shape\":[3,3],\"strides\":[12,4]}],\"caller\":{\"accountId\":\"account-1\",\"projectId\":\"project-1\"},\"cancellationId\":\"00000000-0000-4000-8000-000000000002\",\"capability\":{\"name\":\"test.echo\",\"version\":1},\"input\":{\"schemaId\":\"test.echo.input\",\"schemaSha256\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"text\":\"{\\\"note\\\":\\\"Bühne 舞台 🎭\\\"}\"},\"kind\":\"response\",\"output\":{\"schemaId\":\"test.echo.output\",\"schemaSha256\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\"},\"profile\":{\"id\":\"fixture\",\"revision\":\"1\",\"sha256\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},\"protocol\":\"scenographist.native-compute/v1\",\"requestId\":\"00000000-0000-4000-8000-000000000001\",\"scene\":{\"baseRevision\":7,\"sceneId\":\"scene-1\",\"snapshotSha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}}",
+   "code": "CONTRACT_VIOLATION"
+  },
+  {
+   "name": "request: protocol = \"scenographist.native-compute/v2\"",
+   "kind": "request",
+   "text": "{\"budget\":{\"maxMemoryBytes\":1073741824,\"maxOutputBytes\":1048576,\"maxWallMs\":5000},\"buffers\":[{\"byteLength\":36,\"byteOrder\":\"little\",\"dtype\":\"f32\",\"name\":\"positions\",\"offset\":0,\"sha256\":\"10d7418991a31eda472152740e25bf38d06b0aa6bca1e7cee1b3545a5ce8ba51\",\"shape\":[3,3],\"strides\":[12,4]}],\"caller\":{\"accountId\":\"account-1\",\"projectId\":\"project-1\"},\"cancellationId\":\"00000000-0000-4000-8000-000000000002\",\"capability\":{\"name\":\"test.echo\",\"version\":1},\"input\":{\"schemaId\":\"test.echo.input\",\"schemaSha256\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"text\":\"{\\\"note\\\":\\\"Bühne 舞台 🎭\\\"}\"},\"kind\":\"request\",\"output\":{\"schemaId\":\"test.echo.output\",\"schemaSha256\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\"},\"profile\":{\"id\":\"fixture\",\"revision\":\"1\",\"sha256\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},\"protocol\":\"scenographist.native-compute/v2\",\"requestId\":\"00000000-0000-4000-8000-000000000001\",\"scene\":{\"baseRevision\":7,\"sceneId\":\"scene-1\",\"snapshotSha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}}",
+   "code": "CONTRACT_VIOLATION"
+  },
+  {
+   "name": "request: extra = 1",
+   "kind": "request",
+   "text": "{\"budget\":{\"maxMemoryBytes\":1073741824,\"maxOutputBytes\":1048576,\"maxWallMs\":5000},\"buffers\":[{\"byteLength\":36,\"byteOrder\":\"little\",\"dtype\":\"f32\",\"name\":\"positions\",\"offset\":0,\"sha256\":\"10d7418991a31eda472152740e25bf38d06b0aa6bca1e7cee1b3545a5ce8ba51\",\"shape\":[3,3],\"strides\":[12,4]}],\"caller\":{\"accountId\":\"account-1\",\"projectId\":\"project-1\"},\"cancellationId\":\"00000000-0000-4000-8000-000000000002\",\"capability\":{\"name\":\"test.echo\",\"version\":1},\"extra\":1,\"input\":{\"schemaId\":\"test.echo.input\",\"schemaSha256\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"text\":\"{\\\"note\\\":\\\"Bühne 舞台 🎭\\\"}\"},\"kind\":\"request\",\"output\":{\"schemaId\":\"test.echo.output\",\"schemaSha256\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\"},\"profile\":{\"id\":\"fixture\",\"revision\":\"1\",\"sha256\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},\"protocol\":\"scenographist.native-compute/v1\",\"requestId\":\"00000000-0000-4000-8000-000000000001\",\"scene\":{\"baseRevision\":7,\"sceneId\":\"scene-1\",\"snapshotSha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}}",
+   "code": "CONTRACT_VIOLATION"
+  },
+  {
+   "name": "request: scene = missing",
+   "kind": "request",
+   "text": "{\"budget\":{\"maxMemoryBytes\":1073741824,\"maxOutputBytes\":1048576,\"maxWallMs\":5000},\"buffers\":[{\"byteLength\":36,\"byteOrder\":\"little\",\"dtype\":\"f32\",\"name\":\"positions\",\"offset\":0,\"sha256\":\"10d7418991a31eda472152740e25bf38d06b0aa6bca1e7cee1b3545a5ce8ba51\",\"shape\":[3,3],\"strides\":[12,4]}],\"caller\":{\"accountId\":\"account-1\",\"projectId\":\"project-1\"},\"cancellationId\":\"00000000-0000-4000-8000-000000000002\",\"capability\":{\"name\":\"test.echo\",\"version\":1},\"input\":{\"schemaId\":\"test.echo.input\",\"schemaSha256\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"text\":\"{\\\"note\\\":\\\"Bühne 舞台 🎭\\\"}\"},\"kind\":\"request\",\"output\":{\"schemaId\":\"test.echo.output\",\"schemaSha256\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\"},\"profile\":{\"id\":\"fixture\",\"revision\":\"1\",\"sha256\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},\"protocol\":\"scenographist.native-compute/v1\",\"requestId\":\"00000000-0000-4000-8000-000000000001\"}",
+   "code": "CONTRACT_VIOLATION"
+  },
+  {
+   "name": "request: scene = null",
+   "kind": "request",
+   "text": "{\"budget\":{\"maxMemoryBytes\":1073741824,\"maxOutputBytes\":1048576,\"maxWallMs\":5000},\"buffers\":[{\"byteLength\":36,\"byteOrder\":\"little\",\"dtype\":\"f32\",\"name\":\"positions\",\"offset\":0,\"sha256\":\"10d7418991a31eda472152740e25bf38d06b0aa6bca1e7cee1b3545a5ce8ba51\",\"shape\":[3,3],\"strides\":[12,4]}],\"caller\":{\"accountId\":\"account-1\",\"projectId\":\"project-1\"},\"cancellationId\":\"00000000-0000-4000-8000-000000000002\",\"capability\":{\"name\":\"test.echo\",\"version\":1},\"input\":{\"schemaId\":\"test.echo.input\",\"schemaSha256\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"text\":\"{\\\"note\\\":\\\"Bühne 舞台 🎭\\\"}\"},\"kind\":\"request\",\"output\":{\"schemaId\":\"test.echo.output\",\"schemaSha256\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\"},\"profile\":{\"id\":\"fixture\",\"revision\":\"1\",\"sha256\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},\"protocol\":\"scenographist.native-compute/v1\",\"requestId\":\"00000000-0000-4000-8000-000000000001\",\"scene\":null}",
+   "code": null
+  },
+  {
+   "name": "request: caller/projectId = null",
+   "kind": "request",
+   "text": "{\"budget\":{\"maxMemoryBytes\":1073741824,\"maxOutputBytes\":1048576,\"maxWallMs\":5000},\"buffers\":[{\"byteLength\":36,\"byteOrder\":\"little\",\"dtype\":\"f32\",\"name\":\"positions\",\"offset\":0,\"sha256\":\"10d7418991a31eda472152740e25bf38d06b0aa6bca1e7cee1b3545a5ce8ba51\",\"shape\":[3,3],\"strides\":[12,4]}],\"caller\":{\"accountId\":\"account-1\",\"projectId\":null},\"cancellationId\":\"00000000-0000-4000-8000-000000000002\",\"capability\":{\"name\":\"test.echo\",\"version\":1},\"input\":{\"schemaId\":\"test.echo.input\",\"schemaSha256\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"text\":\"{\\\"note\\\":\\\"Bühne 舞台 🎭\\\"}\"},\"kind\":\"request\",\"output\":{\"schemaId\":\"test.echo.output\",\"schemaSha256\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\"},\"profile\":{\"id\":\"fixture\",\"revision\":\"1\",\"sha256\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},\"protocol\":\"scenographist.native-compute/v1\",\"requestId\":\"00000000-0000-4000-8000-000000000001\",\"scene\":{\"baseRevision\":7,\"sceneId\":\"scene-1\",\"snapshotSha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}}",
+   "code": null
+  },
+  {
+   "name": "request: caller/projectId = \"\"",
+   "kind": "request",
+   "text": "{\"budget\":{\"maxMemoryBytes\":1073741824,\"maxOutputBytes\":1048576,\"maxWallMs\":5000},\"buffers\":[{\"byteLength\":36,\"byteOrder\":\"little\",\"dtype\":\"f32\",\"name\":\"positions\",\"offset\":0,\"sha256\":\"10d7418991a31eda472152740e25bf38d06b0aa6bca1e7cee1b3545a5ce8ba51\",\"shape\":[3,3],\"strides\":[12,4]}],\"caller\":{\"accountId\":\"account-1\",\"projectId\":\"\"},\"cancellationId\":\"00000000-0000-4000-8000-000000000002\",\"capability\":{\"name\":\"test.echo\",\"version\":1},\"input\":{\"schemaId\":\"test.echo.input\",\"schemaSha256\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"text\":\"{\\\"note\\\":\\\"Bühne 舞台 🎭\\\"}\"},\"kind\":\"request\",\"output\":{\"schemaId\":\"test.echo.output\",\"schemaSha256\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\"},\"profile\":{\"id\":\"fixture\",\"revision\":\"1\",\"sha256\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},\"protocol\":\"scenographist.native-compute/v1\",\"requestId\":\"00000000-0000-4000-8000-000000000001\",\"scene\":{\"baseRevision\":7,\"sceneId\":\"scene-1\",\"snapshotSha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}}",
+   "code": "CONTRACT_VIOLATION"
+  },
+  {
+   "name": "request: caller/accountId = \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "kind": "request",
+   "text": "{\"budget\":{\"maxMemoryBytes\":1073741824,\"maxOutputBytes\":1048576,\"maxWallMs\":5000},\"buffers\":[{\"byteLength\":36,\"byteOrder\":\"little\",\"dtype\":\"f32\",\"name\":\"positions\",\"offset\":0,\"sha256\":\"10d7418991a31eda472152740e25bf38d06b0aa6bca1e7cee1b3545a5ce8ba51\",\"shape\":[3,3],\"strides\":[12,4]}],\"caller\":{\"accountId\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\"projectId\":\"project-1\"},\"cancellationId\":\"00000000-0000-4000-8000-000000000002\",\"capability\":{\"name\":\"test.echo\",\"version\":1},\"input\":{\"schemaId\":\"test.echo.input\",\"schemaSha256\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"text\":\"{\\\"note\\\":\\\"Bühne 舞台 🎭\\\"}\"},\"kind\":\"request\",\"output\":{\"schemaId\":\"test.echo.output\",\"schemaSha256\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\"},\"profile\":{\"id\":\"fixture\",\"revision\":\"1\",\"sha256\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},\"protocol\":\"scenographist.native-compute/v1\",\"requestId\":\"00000000-0000-4000-8000-000000000001\",\"scene\":{\"baseRevision\":7,\"sceneId\":\"scene-1\",\"snapshotSha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}}",
+   "code": "CONTRACT_VIOLATION"
+  },
+  {
+   "name": "request: caller/accountId = \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "kind": "request",
+   "text": "{\"budget\":{\"maxMemoryBytes\":1073741824,\"maxOutputBytes\":1048576,\"maxWallMs\":5000},\"buffers\":[{\"byteLength\":36,\"byteOrder\":\"little\",\"dtype\":\"f32\",\"name\":\"positions\",\"offset\":0,\"sha256\":\"10d7418991a31eda472152740e25bf38d06b0aa6bca1e7cee1b3545a5ce8ba51\",\"shape\":[3,3],\"strides\":[12,4]}],\"caller\":{\"accountId\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\"projectId\":\"project-1\"},\"cancellationId\":\"00000000-0000-4000-8000-000000000002\",\"capability\":{\"name\":\"test.echo\",\"version\":1},\"input\":{\"schemaId\":\"test.echo.input\",\"schemaSha256\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"text\":\"{\\\"note\\\":\\\"Bühne 舞台 🎭\\\"}\"},\"kind\":\"request\",\"output\":{\"schemaId\":\"test.echo.output\",\"schemaSha256\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\"},\"profile\":{\"id\":\"fixture\",\"revision\":\"1\",\"sha256\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},\"protocol\":\"scenographist.native-compute/v1\",\"requestId\":\"00000000-0000-4000-8000-000000000001\",\"scene\":{\"baseRevision\":7,\"sceneId\":\"scene-1\",\"snapshotSha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}}",
+   "code": null
+  },
+  {
+   "name": "request: caller/accountId = \"a\\n\"",
+   "kind": "request",
+   "text": "{\"budget\":{\"maxMemoryBytes\":1073741824,\"maxOutputBytes\":1048576,\"maxWallMs\":5000},\"buffers\":[{\"byteLength\":36,\"byteOrder\":\"little\",\"dtype\":\"f32\",\"name\":\"positions\",\"offset\":0,\"sha256\":\"10d7418991a31eda472152740e25bf38d06b0aa6bca1e7cee1b3545a5ce8ba51\",\"shape\":[3,3],\"strides\":[12,4]}],\"caller\":{\"accountId\":\"a\\n\",\"projectId\":\"project-1\"},\"cancellationId\":\"00000000-0000-4000-8000-000000000002\",\"capability\":{\"name\":\"test.echo\",\"version\":1},\"input\":{\"schemaId\":\"test.echo.input\",\"schemaSha256\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"text\":\"{\\\"note\\\":\\\"Bühne 舞台 🎭\\\"}\"},\"kind\":\"request\",\"output\":{\"schemaId\":\"test.echo.output\",\"schemaSha256\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\"},\"profile\":{\"id\":\"fixture\",\"revision\":\"1\",\"sha256\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},\"protocol\":\"scenographist.native-compute/v1\",\"requestId\":\"00000000-0000-4000-8000-000000000001\",\"scene\":{\"baseRevision\":7,\"sceneId\":\"scene-1\",\"snapshotSha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}}",
+   "code": "CONTRACT_VIOLATION"
+  },
+  {
+   "name": "request: caller/accountId = \"-a\"",
+   "kind": "request",
+   "text": "{\"budget\":{\"maxMemoryBytes\":1073741824,\"maxOutputBytes\":1048576,\"maxWallMs\":5000},\"buffers\":[{\"byteLength\":36,\"byteOrder\":\"little\",\"dtype\":\"f32\",\"name\":\"positions\",\"offset\":0,\"sha256\":\"10d7418991a31eda472152740e25bf38d06b0aa6bca1e7cee1b3545a5ce8ba51\",\"shape\":[3,3],\"strides\":[12,4]}],\"caller\":{\"accountId\":\"-a\",\"projectId\":\"project-1\"},\"cancellationId\":\"00000000-0000-4000-8000-000000000002\",\"capability\":{\"name\":\"test.echo\",\"version\":1},\"input\":{\"schemaId\":\"test.echo.input\",\"schemaSha256\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"text\":\"{\\\"note\\\":\\\"Bühne 舞台 🎭\\\"}\"},\"kind\":\"request\",\"output\":{\"schemaId\":\"test.echo.output\",\"schemaSha256\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\"},\"profile\":{\"id\":\"fixture\",\"revision\":\"1\",\"sha256\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},\"protocol\":\"scenographist.native-compute/v1\",\"requestId\":\"00000000-0000-4000-8000-000000000001\",\"scene\":{\"baseRevision\":7,\"sceneId\":\"scene-1\",\"snapshotSha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}}",
+   "code": "CONTRACT_VIOLATION"
+  },
+  {
+   "name": "request: requestId = \"A0000000-0000-4000-8000-000000000001\"",
+   "kind": "request",
+   "text": "{\"budget\":{\"maxMemoryBytes\":1073741824,\"maxOutputBytes\":1048576,\"maxWallMs\":5000},\"buffers\":[{\"byteLength\":36,\"byteOrder\":\"little\",\"dtype\":\"f32\",\"name\":\"positions\",\"offset\":0,\"sha256\":\"10d7418991a31eda472152740e25bf38d06b0aa6bca1e7cee1b3545a5ce8ba51\",\"shape\":[3,3],\"strides\":[12,4]}],\"caller\":{\"accountId\":\"account-1\",\"projectId\":\"project-1\"},\"cancellationId\":\"00000000-0000-4000-8000-000000000002\",\"capability\":{\"name\":\"test.echo\",\"version\":1},\"input\":{\"schemaId\":\"test.echo.input\",\"schemaSha256\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"text\":\"{\\\"note\\\":\\\"Bühne 舞台 🎭\\\"}\"},\"kind\":\"request\",\"output\":{\"schemaId\":\"test.echo.output\",\"schemaSha256\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\"},\"profile\":{\"id\":\"fixture\",\"revision\":\"1\",\"sha256\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},\"protocol\":\"scenographist.native-compute/v1\",\"requestId\":\"A0000000-0000-4000-8000-000000000001\",\"scene\":{\"baseRevision\":7,\"sceneId\":\"scene-1\",\"snapshotSha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}}",
+   "code": "CONTRACT_VIOLATION"
+  },
+  {
+   "name": "request: requestId = \"00000000-0000-4000-8000-000000000001\\n\"",
+   "kind": "request",
+   "text": "{\"budget\":{\"maxMemoryBytes\":1073741824,\"maxOutputBytes\":1048576,\"maxWallMs\":5000},\"buffers\":[{\"byteLength\":36,\"byteOrder\":\"little\",\"dtype\":\"f32\",\"name\":\"positions\",\"offset\":0,\"sha256\":\"10d7418991a31eda472152740e25bf38d06b0aa6bca1e7cee1b3545a5ce8ba51\",\"shape\":[3,3],\"strides\":[12,4]}],\"caller\":{\"accountId\":\"account-1\",\"projectId\":\"project-1\"},\"cancellationId\":\"00000000-0000-4000-8000-000000000002\",\"capability\":{\"name\":\"test.echo\",\"version\":1},\"input\":{\"schemaId\":\"test.echo.input\",\"schemaSha256\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"text\":\"{\\\"note\\\":\\\"Bühne 舞台 🎭\\\"}\"},\"kind\":\"request\",\"output\":{\"schemaId\":\"test.echo.output\",\"schemaSha256\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\"},\"profile\":{\"id\":\"fixture\",\"revision\":\"1\",\"sha256\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},\"protocol\":\"scenographist.native-compute/v1\",\"requestId\":\"00000000-0000-4000-8000-000000000001\\n\",\"scene\":{\"baseRevision\":7,\"sceneId\":\"scene-1\",\"snapshotSha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}}",
+   "code": "CONTRACT_VIOLATION"
+  },
+  {
+   "name": "request: requestId = \"00000000000040008000000000000001\"",
+   "kind": "request",
+   "text": "{\"budget\":{\"maxMemoryBytes\":1073741824,\"maxOutputBytes\":1048576,\"maxWallMs\":5000},\"buffers\":[{\"byteLength\":36,\"byteOrder\":\"little\",\"dtype\":\"f32\",\"name\":\"positions\",\"offset\":0,\"sha256\":\"10d7418991a31eda472152740e25bf38d06b0aa6bca1e7cee1b3545a5ce8ba51\",\"shape\":[3,3],\"strides\":[12,4]}],\"caller\":{\"accountId\":\"account-1\",\"projectId\":\"project-1\"},\"cancellationId\":\"00000000-0000-4000-8000-000000000002\",\"capability\":{\"name\":\"test.echo\",\"version\":1},\"input\":{\"schemaId\":\"test.echo.input\",\"schemaSha256\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"text\":\"{\\\"note\\\":\\\"Bühne 舞台 🎭\\\"}\"},\"kind\":\"request\",\"output\":{\"schemaId\":\"test.echo.output\",\"schemaSha256\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\"},\"profile\":{\"id\":\"fixture\",\"revision\":\"1\",\"sha256\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},\"protocol\":\"scenographist.native-compute/v1\",\"requestId\":\"00000000000040008000000000000001\",\"scene\":{\"baseRevision\":7,\"sceneId\":\"scene-1\",\"snapshotSha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}}",
+   "code": "CONTRACT_VIOLATION"
+  },
+  {
+   "name": "request: scene/baseRevision = -1",
+   "kind": "request",
+   "text": "{\"budget\":{\"maxMemoryBytes\":1073741824,\"maxOutputBytes\":1048576,\"maxWallMs\":5000},\"buffers\":[{\"byteLength\":36,\"byteOrder\":\"little\",\"dtype\":\"f32\",\"name\":\"positions\",\"offset\":0,\"sha256\":\"10d7418991a31eda472152740e25bf38d06b0aa6bca1e7cee1b3545a5ce8ba51\",\"shape\":[3,3],\"strides\":[12,4]}],\"caller\":{\"accountId\":\"account-1\",\"projectId\":\"project-1\"},\"cancellationId\":\"00000000-0000-4000-8000-000000000002\",\"capability\":{\"name\":\"test.echo\",\"version\":1},\"input\":{\"schemaId\":\"test.echo.input\",\"schemaSha256\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"text\":\"{\\\"note\\\":\\\"Bühne 舞台 🎭\\\"}\"},\"kind\":\"request\",\"output\":{\"schemaId\":\"test.echo.output\",\"schemaSha256\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\"},\"profile\":{\"id\":\"fixture\",\"revision\":\"1\",\"sha256\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},\"protocol\":\"scenographist.native-compute/v1\",\"requestId\":\"00000000-0000-4000-8000-000000000001\",\"scene\":{\"baseRevision\":-1,\"sceneId\":\"scene-1\",\"snapshotSha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}}",
+   "code": "CONTRACT_VIOLATION"
+  },
+  {
+   "name": "request: scene/baseRevision = 1.5",
+   "kind": "request",
+   "text": "{\"budget\":{\"maxMemoryBytes\":1073741824,\"maxOutputBytes\":1048576,\"maxWallMs\":5000},\"buffers\":[{\"byteLength\":36,\"byteOrder\":\"little\",\"dtype\":\"f32\",\"name\":\"positions\",\"offset\":0,\"sha256\":\"10d7418991a31eda472152740e25bf38d06b0aa6bca1e7cee1b3545a5ce8ba51\",\"shape\":[3,3],\"strides\":[12,4]}],\"caller\":{\"accountId\":\"account-1\",\"projectId\":\"project-1\"},\"cancellationId\":\"00000000-0000-4000-8000-000000000002\",\"capability\":{\"name\":\"test.echo\",\"version\":1},\"input\":{\"schemaId\":\"test.echo.input\",\"schemaSha256\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"text\":\"{\\\"note\\\":\\\"Bühne 舞台 🎭\\\"}\"},\"kind\":\"request\",\"output\":{\"schemaId\":\"test.echo.output\",\"schemaSha256\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\"},\"profile\":{\"id\":\"fixture\",\"revision\":\"1\",\"sha256\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},\"protocol\":\"scenographist.native-compute/v1\",\"requestId\":\"00000000-0000-4000-8000-000000000001\",\"scene\":{\"baseRevision\":1.5,\"sceneId\":\"scene-1\",\"snapshotSha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}}",
+   "code": "CONTRACT_VIOLATION"
+  },
+  {
+   "name": "request: scene/baseRevision = \"7\"",
+   "kind": "request",
+   "text": "{\"budget\":{\"maxMemoryBytes\":1073741824,\"maxOutputBytes\":1048576,\"maxWallMs\":5000},\"buffers\":[{\"byteLength\":36,\"byteOrder\":\"little\",\"dtype\":\"f32\",\"name\":\"positions\",\"offset\":0,\"sha256\":\"10d7418991a31eda472152740e25bf38d06b0aa6bca1e7cee1b3545a5ce8ba51\",\"shape\":[3,3],\"strides\":[12,4]}],\"caller\":{\"accountId\":\"account-1\",\"projectId\":\"project-1\"},\"cancellationId\":\"00000000-0000-4000-8000-000000000002\",\"capability\":{\"name\":\"test.echo\",\"version\":1},\"input\":{\"schemaId\":\"test.echo.input\",\"schemaSha256\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"text\":\"{\\\"note\\\":\\\"Bühne 舞台 🎭\\\"}\"},\"kind\":\"request\",\"output\":{\"schemaId\":\"test.echo.output\",\"schemaSha256\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\"},\"profile\":{\"id\":\"fixture\",\"revision\":\"1\",\"sha256\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},\"protocol\":\"scenographist.native-compute/v1\",\"requestId\":\"00000000-0000-4000-8000-000000000001\",\"scene\":{\"baseRevision\":\"7\",\"sceneId\":\"scene-1\",\"snapshotSha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}}",
+   "code": "CONTRACT_VIOLATION"
+  },
+  {
+   "name": "request: scene/baseRevision = true",
+   "kind": "request",
+   "text": "{\"budget\":{\"maxMemoryBytes\":1073741824,\"maxOutputBytes\":1048576,\"maxWallMs\":5000},\"buffers\":[{\"byteLength\":36,\"byteOrder\":\"little\",\"dtype\":\"f32\",\"name\":\"positions\",\"offset\":0,\"sha256\":\"10d7418991a31eda472152740e25bf38d06b0aa6bca1e7cee1b3545a5ce8ba51\",\"shape\":[3,3],\"strides\":[12,4]}],\"caller\":{\"accountId\":\"account-1\",\"projectId\":\"project-1\"},\"cancellationId\":\"00000000-0000-4000-8000-000000000002\",\"capability\":{\"name\":\"test.echo\",\"version\":1},\"input\":{\"schemaId\":\"test.echo.input\",\"schemaSha256\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"text\":\"{\\\"note\\\":\\\"Bühne 舞台 🎭\\\"}\"},\"kind\":\"request\",\"output\":{\"schemaId\":\"test.echo.output\",\"schemaSha256\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\"},\"profile\":{\"id\":\"fixture\",\"revision\":\"1\",\"sha256\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},\"protocol\":\"scenographist.native-compute/v1\",\"requestId\":\"00000000-0000-4000-8000-000000000001\",\"scene\":{\"baseRevision\":true,\"sceneId\":\"scene-1\",\"snapshotSha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}}",
+   "code": "CONTRACT_VIOLATION"
+  },
+  {
+   "name": "request: scene/baseRevision = 9007199254740991",
+   "kind": "request",
+   "text": "{\"budget\":{\"maxMemoryBytes\":1073741824,\"maxOutputBytes\":1048576,\"maxWallMs\":5000},\"buffers\":[{\"byteLength\":36,\"byteOrder\":\"little\",\"dtype\":\"f32\",\"name\":\"positions\",\"offset\":0,\"sha256\":\"10d7418991a31eda472152740e25bf38d06b0aa6bca1e7cee1b3545a5ce8ba51\",\"shape\":[3,3],\"strides\":[12,4]}],\"caller\":{\"accountId\":\"account-1\",\"projectId\":\"project-1\"},\"cancellationId\":\"00000000-0000-4000-8000-000000000002\",\"capability\":{\"name\":\"test.echo\",\"version\":1},\"input\":{\"schemaId\":\"test.echo.input\",\"schemaSha256\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"text\":\"{\\\"note\\\":\\\"Bühne 舞台 🎭\\\"}\"},\"kind\":\"request\",\"output\":{\"schemaId\":\"test.echo.output\",\"schemaSha256\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\"},\"profile\":{\"id\":\"fixture\",\"revision\":\"1\",\"sha256\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},\"protocol\":\"scenographist.native-compute/v1\",\"requestId\":\"00000000-0000-4000-8000-000000000001\",\"scene\":{\"baseRevision\":9007199254740991,\"sceneId\":\"scene-1\",\"snapshotSha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}}",
+   "code": null
+  },
+  {
+   "name": "request: capability/name = \"echo\"",
+   "kind": "request",
+   "text": "{\"budget\":{\"maxMemoryBytes\":1073741824,\"maxOutputBytes\":1048576,\"maxWallMs\":5000},\"buffers\":[{\"byteLength\":36,\"byteOrder\":\"little\",\"dtype\":\"f32\",\"name\":\"positions\",\"offset\":0,\"sha256\":\"10d7418991a31eda472152740e25bf38d06b0aa6bca1e7cee1b3545a5ce8ba51\",\"shape\":[3,3],\"strides\":[12,4]}],\"caller\":{\"accountId\":\"account-1\",\"projectId\":\"project-1\"},\"cancellationId\":\"00000000-0000-4000-8000-000000000002\",\"capability\":{\"name\":\"echo\",\"version\":1},\"input\":{\"schemaId\":\"test.echo.input\",\"schemaSha256\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"text\":\"{\\\"note\\\":\\\"Bühne 舞台 🎭\\\"}\"},\"kind\":\"request\",\"output\":{\"schemaId\":\"test.echo.output\",\"schemaSha256\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\"},\"profile\":{\"id\":\"fixture\",\"revision\":\"1\",\"sha256\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},\"protocol\":\"scenographist.native-compute/v1\",\"requestId\":\"00000000-0000-4000-8000-000000000001\",\"scene\":{\"baseRevision\":7,\"sceneId\":\"scene-1\",\"snapshotSha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}}",
+   "code": "CONTRACT_VIOLATION"
+  },
+  {
+   "name": "request: capability/name = \"a.b.c.d\"",
+   "kind": "request",
+   "text": "{\"budget\":{\"maxMemoryBytes\":1073741824,\"maxOutputBytes\":1048576,\"maxWallMs\":5000},\"buffers\":[{\"byteLength\":36,\"byteOrder\":\"little\",\"dtype\":\"f32\",\"name\":\"positions\",\"offset\":0,\"sha256\":\"10d7418991a31eda472152740e25bf38d06b0aa6bca1e7cee1b3545a5ce8ba51\",\"shape\":[3,3],\"strides\":[12,4]}],\"caller\":{\"accountId\":\"account-1\",\"projectId\":\"project-1\"},\"cancellationId\":\"00000000-0000-4000-8000-000000000002\",\"capability\":{\"name\":\"a.b.c.d\",\"version\":1},\"input\":{\"schemaId\":\"test.echo.input\",\"schemaSha256\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"text\":\"{\\\"note\\\":\\\"Bühne 舞台 🎭\\\"}\"},\"kind\":\"request\",\"output\":{\"schemaId\":\"test.echo.output\",\"schemaSha256\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\"},\"profile\":{\"id\":\"fixture\",\"revision\":\"1\",\"sha256\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},\"protocol\":\"scenographist.native-compute/v1\",\"requestId\":\"00000000-0000-4000-8000-000000000001\",\"scene\":{\"baseRevision\":7,\"sceneId\":\"scene-1\",\"snapshotSha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}}",
+   "code": null
+  },
+  {
+   "name": "request: capability/name = \"a.b.c.d.e\"",
+   "kind": "request",
+   "text": "{\"budget\":{\"maxMemoryBytes\":1073741824,\"maxOutputBytes\":1048576,\"maxWallMs\":5000},\"buffers\":[{\"byteLength\":36,\"byteOrder\":\"little\",\"dtype\":\"f32\",\"name\":\"positions\",\"offset\":0,\"sha256\":\"10d7418991a31eda472152740e25bf38d06b0aa6bca1e7cee1b3545a5ce8ba51\",\"shape\":[3,3],\"strides\":[12,4]}],\"caller\":{\"accountId\":\"account-1\",\"projectId\":\"project-1\"},\"cancellationId\":\"00000000-0000-4000-8000-000000000002\",\"capability\":{\"name\":\"a.b.c.d.e\",\"version\":1},\"input\":{\"schemaId\":\"test.echo.input\",\"schemaSha256\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"text\":\"{\\\"note\\\":\\\"Bühne 舞台 🎭\\\"}\"},\"kind\":\"request\",\"output\":{\"schemaId\":\"test.echo.output\",\"schemaSha256\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\"},\"profile\":{\"id\":\"fixture\",\"revision\":\"1\",\"sha256\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},\"protocol\":\"scenographist.native-compute/v1\",\"requestId\":\"00000000-0000-4000-8000-000000000001\",\"scene\":{\"baseRevision\":7,\"sceneId\":\"scene-1\",\"snapshotSha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}}",
+   "code": "CONTRACT_VIOLATION"
+  },
+  {
+   "name": "request: capability/name = \"a..b\"",
+   "kind": "request",
+   "text": "{\"budget\":{\"maxMemoryBytes\":1073741824,\"maxOutputBytes\":1048576,\"maxWallMs\":5000},\"buffers\":[{\"byteLength\":36,\"byteOrder\":\"little\",\"dtype\":\"f32\",\"name\":\"positions\",\"offset\":0,\"sha256\":\"10d7418991a31eda472152740e25bf38d06b0aa6bca1e7cee1b3545a5ce8ba51\",\"shape\":[3,3],\"strides\":[12,4]}],\"caller\":{\"accountId\":\"account-1\",\"projectId\":\"project-1\"},\"cancellationId\":\"00000000-0000-4000-8000-000000000002\",\"capability\":{\"name\":\"a..b\",\"version\":1},\"input\":{\"schemaId\":\"test.echo.input\",\"schemaSha256\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"text\":\"{\\\"note\\\":\\\"Bühne 舞台 🎭\\\"}\"},\"kind\":\"request\",\"output\":{\"schemaId\":\"test.echo.output\",\"schemaSha256\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\"},\"profile\":{\"id\":\"fixture\",\"revision\":\"1\",\"sha256\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},\"protocol\":\"scenographist.native-compute/v1\",\"requestId\":\"00000000-0000-4000-8000-000000000001\",\"scene\":{\"baseRevision\":7,\"sceneId\":\"scene-1\",\"snapshotSha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}}",
+   "code": "CONTRACT_VIOLATION"
+  },
+  {
+   "name": "request: capability/name = \"A.b\"",
+   "kind": "request",
+   "text": "{\"budget\":{\"maxMemoryBytes\":1073741824,\"maxOutputBytes\":1048576,\"maxWallMs\":5000},\"buffers\":[{\"byteLength\":36,\"byteOrder\":\"little\",\"dtype\":\"f32\",\"name\":\"positions\",\"offset\":0,\"sha256\":\"10d7418991a31eda472152740e25bf38d06b0aa6bca1e7cee1b3545a5ce8ba51\",\"shape\":[3,3],\"strides\":[12,4]}],\"caller\":{\"accountId\":\"account-1\",\"projectId\":\"project-1\"},\"cancellationId\":\"00000000-0000-4000-8000-000000000002\",\"capability\":{\"name\":\"A.b\",\"version\":1},\"input\":{\"schemaId\":\"test.echo.input\",\"schemaSha256\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"text\":\"{\\\"note\\\":\\\"Bühne 舞台 🎭\\\"}\"},\"kind\":\"request\",\"output\":{\"schemaId\":\"test.echo.output\",\"schemaSha256\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\"},\"profile\":{\"id\":\"fixture\",\"revision\":\"1\",\"sha256\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},\"protocol\":\"scenographist.native-compute/v1\",\"requestId\":\"00000000-0000-4000-8000-000000000001\",\"scene\":{\"baseRevision\":7,\"sceneId\":\"scene-1\",\"snapshotSha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}}",
+   "code": "CONTRACT_VIOLATION"
+  },
+  {
+   "name": "request: capability/name = \"a.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"",
+   "kind": "request",
+   "text": "{\"budget\":{\"maxMemoryBytes\":1073741824,\"maxOutputBytes\":1048576,\"maxWallMs\":5000},\"buffers\":[{\"byteLength\":36,\"byteOrder\":\"little\",\"dtype\":\"f32\",\"name\":\"positions\",\"offset\":0,\"sha256\":\"10d7418991a31eda472152740e25bf38d06b0aa6bca1e7cee1b3545a5ce8ba51\",\"shape\":[3,3],\"strides\":[12,4]}],\"caller\":{\"accountId\":\"account-1\",\"projectId\":\"project-1\"},\"cancellationId\":\"00000000-0000-4000-8000-000000000002\",\"capability\":{\"name\":\"a.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"version\":1},\"input\":{\"schemaId\":\"test.echo.input\",\"schemaSha256\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"text\":\"{\\\"note\\\":\\\"Bühne 舞台 🎭\\\"}\"},\"kind\":\"request\",\"output\":{\"schemaId\":\"test.echo.output\",\"schemaSha256\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\"},\"profile\":{\"id\":\"fixture\",\"revision\":\"1\",\"sha256\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},\"protocol\":\"scenographist.native-compute/v1\",\"requestId\":\"00000000-0000-4000-8000-000000000001\",\"scene\":{\"baseRevision\":7,\"sceneId\":\"scene-1\",\"snapshotSha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}}",
+   "code": "CONTRACT_VIOLATION"
+  },
+  {
+   "name": "request: capability/version = 0",
+   "kind": "request",
+   "text": "{\"budget\":{\"maxMemoryBytes\":1073741824,\"maxOutputBytes\":1048576,\"maxWallMs\":5000},\"buffers\":[{\"byteLength\":36,\"byteOrder\":\"little\",\"dtype\":\"f32\",\"name\":\"positions\",\"offset\":0,\"sha256\":\"10d7418991a31eda472152740e25bf38d06b0aa6bca1e7cee1b3545a5ce8ba51\",\"shape\":[3,3],\"strides\":[12,4]}],\"caller\":{\"accountId\":\"account-1\",\"projectId\":\"project-1\"},\"cancellationId\":\"00000000-0000-4000-8000-000000000002\",\"capability\":{\"name\":\"test.echo\",\"version\":0},\"input\":{\"schemaId\":\"test.echo.input\",\"schemaSha256\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"text\":\"{\\\"note\\\":\\\"Bühne 舞台 🎭\\\"}\"},\"kind\":\"request\",\"output\":{\"schemaId\":\"test.echo.output\",\"schemaSha256\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\"},\"profile\":{\"id\":\"fixture\",\"revision\":\"1\",\"sha256\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},\"protocol\":\"scenographist.native-compute/v1\",\"requestId\":\"00000000-0000-4000-8000-000000000001\",\"scene\":{\"baseRevision\":7,\"sceneId\":\"scene-1\",\"snapshotSha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}}",
+   "code": "CONTRACT_VIOLATION"
+  },
+  {
+   "name": "request: budget/maxWallMs = 0",
+   "kind": "request",
+   "text": "{\"budget\":{\"maxMemoryBytes\":1073741824,\"maxOutputBytes\":1048576,\"maxWallMs\":0},\"buffers\":[{\"byteLength\":36,\"byteOrder\":\"little\",\"dtype\":\"f32\",\"name\":\"positions\",\"offset\":0,\"sha256\":\"10d7418991a31eda472152740e25bf38d06b0aa6bca1e7cee1b3545a5ce8ba51\",\"shape\":[3,3],\"strides\":[12,4]}],\"caller\":{\"accountId\":\"account-1\",\"projectId\":\"project-1\"},\"cancellationId\":\"00000000-0000-4000-8000-000000000002\",\"capability\":{\"name\":\"test.echo\",\"version\":1},\"input\":{\"schemaId\":\"test.echo.input\",\"schemaSha256\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"text\":\"{\\\"note\\\":\\\"Bühne 舞台 🎭\\\"}\"},\"kind\":\"request\",\"output\":{\"schemaId\":\"test.echo.output\",\"schemaSha256\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\"},\"profile\":{\"id\":\"fixture\",\"revision\":\"1\",\"sha256\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},\"protocol\":\"scenographist.native-compute/v1\",\"requestId\":\"00000000-0000-4000-8000-000000000001\",\"scene\":{\"baseRevision\":7,\"sceneId\":\"scene-1\",\"snapshotSha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}}",
+   "code": "CONTRACT_VIOLATION"
+  },
+  {
+   "name": "request: budget/maxWallMs = 3600001",
+   "kind": "request",
+   "text": "{\"budget\":{\"maxMemoryBytes\":1073741824,\"maxOutputBytes\":1048576,\"maxWallMs\":3600001},\"buffers\":[{\"byteLength\":36,\"byteOrder\":\"little\",\"dtype\":\"f32\",\"name\":\"positions\",\"offset\":0,\"sha256\":\"10d7418991a31eda472152740e25bf38d06b0aa6bca1e7cee1b3545a5ce8ba51\",\"shape\":[3,3],\"strides\":[12,4]}],\"caller\":{\"accountId\":\"account-1\",\"projectId\":\"project-1\"},\"cancellationId\":\"00000000-0000-4000-8000-000000000002\",\"capability\":{\"name\":\"test.echo\",\"version\":1},\"input\":{\"schemaId\":\"test.echo.input\",\"schemaSha256\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"text\":\"{\\\"note\\\":\\\"Bühne 舞台 🎭\\\"}\"},\"kind\":\"request\",\"output\":{\"schemaId\":\"test.echo.output\",\"schemaSha256\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\"},\"profile\":{\"id\":\"fixture\",\"revision\":\"1\",\"sha256\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},\"protocol\":\"scenographist.native-compute/v1\",\"requestId\":\"00000000-0000-4000-8000-000000000001\",\"scene\":{\"baseRevision\":7,\"sceneId\":\"scene-1\",\"snapshotSha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}}",
+   "code": "CONTRACT_VIOLATION"
+  },
+  {
+   "name": "request: budget/maxOutputBytes = 1073741825",
+   "kind": "request",
+   "text": "{\"budget\":{\"maxMemoryBytes\":1073741824,\"maxOutputBytes\":1073741825,\"maxWallMs\":5000},\"buffers\":[{\"byteLength\":36,\"byteOrder\":\"little\",\"dtype\":\"f32\",\"name\":\"positions\",\"offset\":0,\"sha256\":\"10d7418991a31eda472152740e25bf38d06b0aa6bca1e7cee1b3545a5ce8ba51\",\"shape\":[3,3],\"strides\":[12,4]}],\"caller\":{\"accountId\":\"account-1\",\"projectId\":\"project-1\"},\"cancellationId\":\"00000000-0000-4000-8000-000000000002\",\"capability\":{\"name\":\"test.echo\",\"version\":1},\"input\":{\"schemaId\":\"test.echo.input\",\"schemaSha256\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"text\":\"{\\\"note\\\":\\\"Bühne 舞台 🎭\\\"}\"},\"kind\":\"request\",\"output\":{\"schemaId\":\"test.echo.output\",\"schemaSha256\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\"},\"profile\":{\"id\":\"fixture\",\"revision\":\"1\",\"sha256\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},\"protocol\":\"scenographist.native-compute/v1\",\"requestId\":\"00000000-0000-4000-8000-000000000001\",\"scene\":{\"baseRevision\":7,\"sceneId\":\"scene-1\",\"snapshotSha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}}",
+   "code": "CONTRACT_VIOLATION"
+  },
+  {
+   "name": "request: profile/sha256 = \"GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+   "kind": "request",
+   "text": "{\"budget\":{\"maxMemoryBytes\":1073741824,\"maxOutputBytes\":1048576,\"maxWallMs\":5000},\"buffers\":[{\"byteLength\":36,\"byteOrder\":\"little\",\"dtype\":\"f32\",\"name\":\"positions\",\"offset\":0,\"sha256\":\"10d7418991a31eda472152740e25bf38d06b0aa6bca1e7cee1b3545a5ce8ba51\",\"shape\":[3,3],\"strides\":[12,4]}],\"caller\":{\"accountId\":\"account-1\",\"projectId\":\"project-1\"},\"cancellationId\":\"00000000-0000-4000-8000-000000000002\",\"capability\":{\"name\":\"test.echo\",\"version\":1},\"input\":{\"schemaId\":\"test.echo.input\",\"schemaSha256\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"text\":\"{\\\"note\\\":\\\"Bühne 舞台 🎭\\\"}\"},\"kind\":\"request\",\"output\":{\"schemaId\":\"test.echo.output\",\"schemaSha256\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\"},\"profile\":{\"id\":\"fixture\",\"revision\":\"1\",\"sha256\":\"GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG\"},\"protocol\":\"scenographist.native-compute/v1\",\"requestId\":\"00000000-0000-4000-8000-000000000001\",\"scene\":{\"baseRevision\":7,\"sceneId\":\"scene-1\",\"snapshotSha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}}",
+   "code": "CONTRACT_VIOLATION"
+  },
+  {
+   "name": "request: profile/sha256 = \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "kind": "request",
+   "text": "{\"budget\":{\"maxMemoryBytes\":1073741824,\"maxOutputBytes\":1048576,\"maxWallMs\":5000},\"buffers\":[{\"byteLength\":36,\"byteOrder\":\"little\",\"dtype\":\"f32\",\"name\":\"positions\",\"offset\":0,\"sha256\":\"10d7418991a31eda472152740e25bf38d06b0aa6bca1e7cee1b3545a5ce8ba51\",\"shape\":[3,3],\"strides\":[12,4]}],\"caller\":{\"accountId\":\"account-1\",\"projectId\":\"project-1\"},\"cancellationId\":\"00000000-0000-4000-8000-000000000002\",\"capability\":{\"name\":\"test.echo\",\"version\":1},\"input\":{\"schemaId\":\"test.echo.input\",\"schemaSha256\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"text\":\"{\\\"note\\\":\\\"Bühne 舞台 🎭\\\"}\"},\"kind\":\"request\",\"output\":{\"schemaId\":\"test.echo.output\",\"schemaSha256\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\"},\"profile\":{\"id\":\"fixture\",\"revision\":\"1\",\"sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},\"protocol\":\"scenographist.native-compute/v1\",\"requestId\":\"00000000-0000-4000-8000-000000000001\",\"scene\":{\"baseRevision\":7,\"sceneId\":\"scene-1\",\"snapshotSha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}}",
+   "code": "CONTRACT_VIOLATION"
+  },
+  {
+   "name": "request: input/text = \"<long>\"",
+   "kind": "request",
+   "text": "{\"budget\":{\"maxMemoryBytes\":1073741824,\"maxOutputBytes\":1048576,\"maxWallMs\":5000},\"buffers\":[{\"byteLength\":36,\"byteOrder\":\"little\",\"dtype\":\"f32\",\"name\":\"positions\",\"offset\":0,\"sha256\":\"10d7418991a31eda472152740e25bf38d06b0aa6bca1e7cee1b3545a5ce8ba51\",\"shape\":[3,3],\"strides\":[12,4]}],\"caller\":{\"accountId\":\"account-1\",\"projectId\":\"project-1\"},\"cancellationId\":\"00000000-0000-4000-8000-000000000002\",\"capability\":{\"name\":\"test.echo\",\"version\":1},\"input\":{\"schemaId\":\"test.echo.input\",\"schemaSha256\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"text\":\"<long>\"},\"kind\":\"request\",\"output\":{\"schemaId\":\"test.echo.output\",\"schemaSha256\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\"},\"profile\":{\"id\":\"fixture\",\"revision\":\"1\",\"sha256\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},\"protocol\":\"scenographist.native-compute/v1\",\"requestId\":\"00000000-0000-4000-8000-000000000001\",\"scene\":{\"baseRevision\":7,\"sceneId\":\"scene-1\",\"snapshotSha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}}",
+   "code": null,
+   "repeat": [
+    "🎭",
+    500000
+   ]
+  },
+  {
+   "name": "request: input/text of 1,000,001",
+   "kind": "request",
+   "text": "{\"budget\":{\"maxMemoryBytes\":1073741824,\"maxOutputBytes\":1048576,\"maxWallMs\":5000},\"buffers\":[{\"byteLength\":36,\"byteOrder\":\"little\",\"dtype\":\"f32\",\"name\":\"positions\",\"offset\":0,\"sha256\":\"10d7418991a31eda472152740e25bf38d06b0aa6bca1e7cee1b3545a5ce8ba51\",\"shape\":[3,3],\"strides\":[12,4]}],\"caller\":{\"accountId\":\"account-1\",\"projectId\":\"project-1\"},\"cancellationId\":\"00000000-0000-4000-8000-000000000002\",\"capability\":{\"name\":\"test.echo\",\"version\":1},\"input\":{\"schemaId\":\"test.echo.input\",\"schemaSha256\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"text\":\"<long>\"},\"kind\":\"request\",\"output\":{\"schemaId\":\"test.echo.output\",\"schemaSha256\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\"},\"profile\":{\"id\":\"fixture\",\"revision\":\"1\",\"sha256\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},\"protocol\":\"scenographist.native-compute/v1\",\"requestId\":\"00000000-0000-4000-8000-000000000001\",\"scene\":{\"baseRevision\":7,\"sceneId\":\"scene-1\",\"snapshotSha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}}",
+   "code": "CONTRACT_VIOLATION",
+   "repeat": [
+    "x",
+    1000001
+   ]
+  },
+  {
+   "name": "request: buffers/0/dtype = \"f128\"",
+   "kind": "request",
+   "text": "{\"budget\":{\"maxMemoryBytes\":1073741824,\"maxOutputBytes\":1048576,\"maxWallMs\":5000},\"buffers\":[{\"byteLength\":36,\"byteOrder\":\"little\",\"dtype\":\"f128\",\"name\":\"positions\",\"offset\":0,\"sha256\":\"10d7418991a31eda472152740e25bf38d06b0aa6bca1e7cee1b3545a5ce8ba51\",\"shape\":[3,3],\"strides\":[12,4]}],\"caller\":{\"accountId\":\"account-1\",\"projectId\":\"project-1\"},\"cancellationId\":\"00000000-0000-4000-8000-000000000002\",\"capability\":{\"name\":\"test.echo\",\"version\":1},\"input\":{\"schemaId\":\"test.echo.input\",\"schemaSha256\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"text\":\"{\\\"note\\\":\\\"Bühne 舞台 🎭\\\"}\"},\"kind\":\"request\",\"output\":{\"schemaId\":\"test.echo.output\",\"schemaSha256\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\"},\"profile\":{\"id\":\"fixture\",\"revision\":\"1\",\"sha256\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},\"protocol\":\"scenographist.native-compute/v1\",\"requestId\":\"00000000-0000-4000-8000-000000000001\",\"scene\":{\"baseRevision\":7,\"sceneId\":\"scene-1\",\"snapshotSha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}}",
+   "code": "CONTRACT_VIOLATION"
+  },
+  {
+   "name": "request: buffers/0/byteOrder = \"big\"",
+   "kind": "request",
+   "text": "{\"budget\":{\"maxMemoryBytes\":1073741824,\"maxOutputBytes\":1048576,\"maxWallMs\":5000},\"buffers\":[{\"byteLength\":36,\"byteOrder\":\"big\",\"dtype\":\"f32\",\"name\":\"positions\",\"offset\":0,\"sha256\":\"10d7418991a31eda472152740e25bf38d06b0aa6bca1e7cee1b3545a5ce8ba51\",\"shape\":[3,3],\"strides\":[12,4]}],\"caller\":{\"accountId\":\"account-1\",\"projectId\":\"project-1\"},\"cancellationId\":\"00000000-0000-4000-8000-000000000002\",\"capability\":{\"name\":\"test.echo\",\"version\":1},\"input\":{\"schemaId\":\"test.echo.input\",\"schemaSha256\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"text\":\"{\\\"note\\\":\\\"Bühne 舞台 🎭\\\"}\"},\"kind\":\"request\",\"output\":{\"schemaId\":\"test.echo.output\",\"schemaSha256\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\"},\"profile\":{\"id\":\"fixture\",\"revision\":\"1\",\"sha256\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},\"protocol\":\"scenographist.native-compute/v1\",\"requestId\":\"00000000-0000-4000-8000-000000000001\",\"scene\":{\"baseRevision\":7,\"sceneId\":\"scene-1\",\"snapshotSha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}}",
+   "code": "CONTRACT_VIOLATION"
+  },
+  {
+   "name": "request: buffers/0/shape = []",
+   "kind": "request",
+   "text": "{\"budget\":{\"maxMemoryBytes\":1073741824,\"maxOutputBytes\":1048576,\"maxWallMs\":5000},\"buffers\":[{\"byteLength\":36,\"byteOrder\":\"little\",\"dtype\":\"f32\",\"name\":\"positions\",\"offset\":0,\"sha256\":\"10d7418991a31eda472152740e25bf38d06b0aa6bca1e7cee1b3545a5ce8ba51\",\"shape\":[],\"strides\":[12,4]}],\"caller\":{\"accountId\":\"account-1\",\"projectId\":\"project-1\"},\"cancellationId\":\"00000000-0000-4000-8000-000000000002\",\"capability\":{\"name\":\"test.echo\",\"version\":1},\"input\":{\"schemaId\":\"test.echo.input\",\"schemaSha256\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"text\":\"{\\\"note\\\":\\\"Bühne 舞台 🎭\\\"}\"},\"kind\":\"request\",\"output\":{\"schemaId\":\"test.echo.output\",\"schemaSha256\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\"},\"profile\":{\"id\":\"fixture\",\"revision\":\"1\",\"sha256\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},\"protocol\":\"scenographist.native-compute/v1\",\"requestId\":\"00000000-0000-4000-8000-000000000001\",\"scene\":{\"baseRevision\":7,\"sceneId\":\"scene-1\",\"snapshotSha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}}",
+   "code": "CONTRACT_VIOLATION"
+  },
+  {
+   "name": "request: buffers/0/shape = [1,1,1,1,1,1,1,1,1]",
+   "kind": "request",
+   "text": "{\"budget\":{\"maxMemoryBytes\":1073741824,\"maxOutputBytes\":1048576,\"maxWallMs\":5000},\"buffers\":[{\"byteLength\":36,\"byteOrder\":\"little\",\"dtype\":\"f32\",\"name\":\"positions\",\"offset\":0,\"sha256\":\"10d7418991a31eda472152740e25bf38d06b0aa6bca1e7cee1b3545a5ce8ba51\",\"shape\":[1,1,1,1,1,1,1,1,1],\"strides\":[12,4]}],\"caller\":{\"accountId\":\"account-1\",\"projectId\":\"project-1\"},\"cancellationId\":\"00000000-0000-4000-8000-000000000002\",\"capability\":{\"name\":\"test.echo\",\"version\":1},\"input\":{\"schemaId\":\"test.echo.input\",\"schemaSha256\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"text\":\"{\\\"note\\\":\\\"Bühne 舞台 🎭\\\"}\"},\"kind\":\"request\",\"output\":{\"schemaId\":\"test.echo.output\",\"schemaSha256\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\"},\"profile\":{\"id\":\"fixture\",\"revision\":\"1\",\"sha256\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},\"protocol\":\"scenographist.native-compute/v1\",\"requestId\":\"00000000-0000-4000-8000-000000000001\",\"scene\":{\"baseRevision\":7,\"sceneId\":\"scene-1\",\"snapshotSha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}}",
+   "code": "CONTRACT_VIOLATION"
+  },
+  {
+   "name": "request: buffers/0/name = \"1a\"",
+   "kind": "request",
+   "text": "{\"budget\":{\"maxMemoryBytes\":1073741824,\"maxOutputBytes\":1048576,\"maxWallMs\":5000},\"buffers\":[{\"byteLength\":36,\"byteOrder\":\"little\",\"dtype\":\"f32\",\"name\":\"1a\",\"offset\":0,\"sha256\":\"10d7418991a31eda472152740e25bf38d06b0aa6bca1e7cee1b3545a5ce8ba51\",\"shape\":[3,3],\"strides\":[12,4]}],\"caller\":{\"accountId\":\"account-1\",\"projectId\":\"project-1\"},\"cancellationId\":\"00000000-0000-4000-8000-000000000002\",\"capability\":{\"name\":\"test.echo\",\"version\":1},\"input\":{\"schemaId\":\"test.echo.input\",\"schemaSha256\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"text\":\"{\\\"note\\\":\\\"Bühne 舞台 🎭\\\"}\"},\"kind\":\"request\",\"output\":{\"schemaId\":\"test.echo.output\",\"schemaSha256\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\"},\"profile\":{\"id\":\"fixture\",\"revision\":\"1\",\"sha256\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},\"protocol\":\"scenographist.native-compute/v1\",\"requestId\":\"00000000-0000-4000-8000-000000000001\",\"scene\":{\"baseRevision\":7,\"sceneId\":\"scene-1\",\"snapshotSha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}}",
+   "code": "CONTRACT_VIOLATION"
+  },
+  {
+   "name": "request: buffers/0/offset = -64",
+   "kind": "request",
+   "text": "{\"budget\":{\"maxMemoryBytes\":1073741824,\"maxOutputBytes\":1048576,\"maxWallMs\":5000},\"buffers\":[{\"byteLength\":36,\"byteOrder\":\"little\",\"dtype\":\"f32\",\"name\":\"positions\",\"offset\":-64,\"sha256\":\"10d7418991a31eda472152740e25bf38d06b0aa6bca1e7cee1b3545a5ce8ba51\",\"shape\":[3,3],\"strides\":[12,4]}],\"caller\":{\"accountId\":\"account-1\",\"projectId\":\"project-1\"},\"cancellationId\":\"00000000-0000-4000-8000-000000000002\",\"capability\":{\"name\":\"test.echo\",\"version\":1},\"input\":{\"schemaId\":\"test.echo.input\",\"schemaSha256\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"text\":\"{\\\"note\\\":\\\"Bühne 舞台 🎭\\\"}\"},\"kind\":\"request\",\"output\":{\"schemaId\":\"test.echo.output\",\"schemaSha256\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\"},\"profile\":{\"id\":\"fixture\",\"revision\":\"1\",\"sha256\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},\"protocol\":\"scenographist.native-compute/v1\",\"requestId\":\"00000000-0000-4000-8000-000000000001\",\"scene\":{\"baseRevision\":7,\"sceneId\":\"scene-1\",\"snapshotSha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}}",
+   "code": "CONTRACT_VIOLATION"
+  },
+  {
+   "name": "request: buffers/0/extra = 0",
+   "kind": "request",
+   "text": "{\"budget\":{\"maxMemoryBytes\":1073741824,\"maxOutputBytes\":1048576,\"maxWallMs\":5000},\"buffers\":[{\"byteLength\":36,\"byteOrder\":\"little\",\"dtype\":\"f32\",\"extra\":0,\"name\":\"positions\",\"offset\":0,\"sha256\":\"10d7418991a31eda472152740e25bf38d06b0aa6bca1e7cee1b3545a5ce8ba51\",\"shape\":[3,3],\"strides\":[12,4]}],\"caller\":{\"accountId\":\"account-1\",\"projectId\":\"project-1\"},\"cancellationId\":\"00000000-0000-4000-8000-000000000002\",\"capability\":{\"name\":\"test.echo\",\"version\":1},\"input\":{\"schemaId\":\"test.echo.input\",\"schemaSha256\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"text\":\"{\\\"note\\\":\\\"Bühne 舞台 🎭\\\"}\"},\"kind\":\"request\",\"output\":{\"schemaId\":\"test.echo.output\",\"schemaSha256\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\"},\"profile\":{\"id\":\"fixture\",\"revision\":\"1\",\"sha256\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},\"protocol\":\"scenographist.native-compute/v1\",\"requestId\":\"00000000-0000-4000-8000-000000000001\",\"scene\":{\"baseRevision\":7,\"sceneId\":\"scene-1\",\"snapshotSha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}}",
+   "code": "CONTRACT_VIOLATION"
+  },
+  {
+   "name": "request: buffers = {}",
+   "kind": "request",
+   "text": "{\"budget\":{\"maxMemoryBytes\":1073741824,\"maxOutputBytes\":1048576,\"maxWallMs\":5000},\"buffers\":{},\"caller\":{\"accountId\":\"account-1\",\"projectId\":\"project-1\"},\"cancellationId\":\"00000000-0000-4000-8000-000000000002\",\"capability\":{\"name\":\"test.echo\",\"version\":1},\"input\":{\"schemaId\":\"test.echo.input\",\"schemaSha256\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"text\":\"{\\\"note\\\":\\\"Bühne 舞台 🎭\\\"}\"},\"kind\":\"request\",\"output\":{\"schemaId\":\"test.echo.output\",\"schemaSha256\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\"},\"profile\":{\"id\":\"fixture\",\"revision\":\"1\",\"sha256\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},\"protocol\":\"scenographist.native-compute/v1\",\"requestId\":\"00000000-0000-4000-8000-000000000001\",\"scene\":{\"baseRevision\":7,\"sceneId\":\"scene-1\",\"snapshotSha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}}",
+   "code": "CONTRACT_VIOLATION"
+  },
+  {
+   "name": "response: status = \"done\"",
+   "kind": "response",
+   "text": "{\"buffers\":[{\"byteLength\":36,\"byteOrder\":\"little\",\"dtype\":\"f32\",\"name\":\"positions\",\"offset\":0,\"sha256\":\"10d7418991a31eda472152740e25bf38d06b0aa6bca1e7cee1b3545a5ce8ba51\",\"shape\":[3,3],\"strides\":[12,4]}],\"error\":null,\"evidence\":{\"build\":\"test\",\"device\":{\"kind\":\"cpu\",\"name\":\"cpu\"},\"kind\":\"fixture\",\"profileSha256\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"runtime\":{\"name\":\"fixture\",\"version\":\"1\"}},\"kind\":\"response\",\"output\":{\"schemaId\":\"test.echo.output\",\"schemaSha256\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\",\"text\":\"{\\\"ok\\\":true}\"},\"protocol\":\"scenographist.native-compute/v1\",\"requestId\":\"00000000-0000-4000-8000-000000000001\",\"requestSha256\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"status\":\"done\",\"usage\":{\"peakMemoryBytes\":null,\"wallMs\":12}}",
+   "code": "CONTRACT_VIOLATION"
+  },
+  {
+   "name": "response: output = null",
+   "kind": "response",
+   "text": "{\"buffers\":[{\"byteLength\":36,\"byteOrder\":\"little\",\"dtype\":\"f32\",\"name\":\"positions\",\"offset\":0,\"sha256\":\"10d7418991a31eda472152740e25bf38d06b0aa6bca1e7cee1b3545a5ce8ba51\",\"shape\":[3,3],\"strides\":[12,4]}],\"error\":null,\"evidence\":{\"build\":\"test\",\"device\":{\"kind\":\"cpu\",\"name\":\"cpu\"},\"kind\":\"fixture\",\"profileSha256\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"runtime\":{\"name\":\"fixture\",\"version\":\"1\"}},\"kind\":\"response\",\"output\":null,\"protocol\":\"scenographist.native-compute/v1\",\"requestId\":\"00000000-0000-4000-8000-000000000001\",\"requestSha256\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"status\":\"completed\",\"usage\":{\"peakMemoryBytes\":null,\"wallMs\":12}}",
+   "code": null
+  },
+  {
+   "name": "response: error = {\"code\":\"low\",\"message\":\"\"}",
+   "kind": "response",
+   "text": "{\"buffers\":[{\"byteLength\":36,\"byteOrder\":\"little\",\"dtype\":\"f32\",\"name\":\"positions\",\"offset\":0,\"sha256\":\"10d7418991a31eda472152740e25bf38d06b0aa6bca1e7cee1b3545a5ce8ba51\",\"shape\":[3,3],\"strides\":[12,4]}],\"error\":{\"code\":\"low\",\"message\":\"\"},\"evidence\":{\"build\":\"test\",\"device\":{\"kind\":\"cpu\",\"name\":\"cpu\"},\"kind\":\"fixture\",\"profileSha256\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"runtime\":{\"name\":\"fixture\",\"version\":\"1\"}},\"kind\":\"response\",\"output\":{\"schemaId\":\"test.echo.output\",\"schemaSha256\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\",\"text\":\"{\\\"ok\\\":true}\"},\"protocol\":\"scenographist.native-compute/v1\",\"requestId\":\"00000000-0000-4000-8000-000000000001\",\"requestSha256\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"status\":\"completed\",\"usage\":{\"peakMemoryBytes\":null,\"wallMs\":12}}",
+   "code": "CONTRACT_VIOLATION"
+  },
+  {
+   "name": "response: error = {\"code\":\"E_1\",\"message\":\"\"}",
+   "kind": "response",
+   "text": "{\"buffers\":[{\"byteLength\":36,\"byteOrder\":\"little\",\"dtype\":\"f32\",\"name\":\"positions\",\"offset\":0,\"sha256\":\"10d7418991a31eda472152740e25bf38d06b0aa6bca1e7cee1b3545a5ce8ba51\",\"shape\":[3,3],\"strides\":[12,4]}],\"error\":{\"code\":\"E_1\",\"message\":\"\"},\"evidence\":{\"build\":\"test\",\"device\":{\"kind\":\"cpu\",\"name\":\"cpu\"},\"kind\":\"fixture\",\"profileSha256\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"runtime\":{\"name\":\"fixture\",\"version\":\"1\"}},\"kind\":\"response\",\"output\":{\"schemaId\":\"test.echo.output\",\"schemaSha256\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\",\"text\":\"{\\\"ok\\\":true}\"},\"protocol\":\"scenographist.native-compute/v1\",\"requestId\":\"00000000-0000-4000-8000-000000000001\",\"requestSha256\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"status\":\"completed\",\"usage\":{\"peakMemoryBytes\":null,\"wallMs\":12}}",
+   "code": null
+  },
+  {
+   "name": "response: usage/peakMemoryBytes = 1099511627776",
+   "kind": "response",
+   "text": "{\"buffers\":[{\"byteLength\":36,\"byteOrder\":\"little\",\"dtype\":\"f32\",\"name\":\"positions\",\"offset\":0,\"sha256\":\"10d7418991a31eda472152740e25bf38d06b0aa6bca1e7cee1b3545a5ce8ba51\",\"shape\":[3,3],\"strides\":[12,4]}],\"error\":null,\"evidence\":{\"build\":\"test\",\"device\":{\"kind\":\"cpu\",\"name\":\"cpu\"},\"kind\":\"fixture\",\"profileSha256\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"runtime\":{\"name\":\"fixture\",\"version\":\"1\"}},\"kind\":\"response\",\"output\":{\"schemaId\":\"test.echo.output\",\"schemaSha256\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\",\"text\":\"{\\\"ok\\\":true}\"},\"protocol\":\"scenographist.native-compute/v1\",\"requestId\":\"00000000-0000-4000-8000-000000000001\",\"requestSha256\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"status\":\"completed\",\"usage\":{\"peakMemoryBytes\":1099511627776,\"wallMs\":12}}",
+   "code": null
+  },
+  {
+   "name": "response: usage/peakMemoryBytes = 1099511627777",
+   "kind": "response",
+   "text": "{\"buffers\":[{\"byteLength\":36,\"byteOrder\":\"little\",\"dtype\":\"f32\",\"name\":\"positions\",\"offset\":0,\"sha256\":\"10d7418991a31eda472152740e25bf38d06b0aa6bca1e7cee1b3545a5ce8ba51\",\"shape\":[3,3],\"strides\":[12,4]}],\"error\":null,\"evidence\":{\"build\":\"test\",\"device\":{\"kind\":\"cpu\",\"name\":\"cpu\"},\"kind\":\"fixture\",\"profileSha256\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"runtime\":{\"name\":\"fixture\",\"version\":\"1\"}},\"kind\":\"response\",\"output\":{\"schemaId\":\"test.echo.output\",\"schemaSha256\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\",\"text\":\"{\\\"ok\\\":true}\"},\"protocol\":\"scenographist.native-compute/v1\",\"requestId\":\"00000000-0000-4000-8000-000000000001\",\"requestSha256\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"status\":\"completed\",\"usage\":{\"peakMemoryBytes\":1099511627777,\"wallMs\":12}}",
+   "code": "CONTRACT_VIOLATION"
+  },
+  {
+   "name": "response: evidence/device/kind = \"tpu\"",
+   "kind": "response",
+   "text": "{\"buffers\":[{\"byteLength\":36,\"byteOrder\":\"little\",\"dtype\":\"f32\",\"name\":\"positions\",\"offset\":0,\"sha256\":\"10d7418991a31eda472152740e25bf38d06b0aa6bca1e7cee1b3545a5ce8ba51\",\"shape\":[3,3],\"strides\":[12,4]}],\"error\":null,\"evidence\":{\"build\":\"test\",\"device\":{\"kind\":\"tpu\",\"name\":\"cpu\"},\"kind\":\"fixture\",\"profileSha256\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"runtime\":{\"name\":\"fixture\",\"version\":\"1\"}},\"kind\":\"response\",\"output\":{\"schemaId\":\"test.echo.output\",\"schemaSha256\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\",\"text\":\"{\\\"ok\\\":true}\"},\"protocol\":\"scenographist.native-compute/v1\",\"requestId\":\"00000000-0000-4000-8000-000000000001\",\"requestSha256\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"status\":\"completed\",\"usage\":{\"peakMemoryBytes\":null,\"wallMs\":12}}",
+   "code": "CONTRACT_VIOLATION"
+  },
+  {
+   "name": "response: evidence/device/name = \"\"",
+   "kind": "response",
+   "text": "{\"buffers\":[{\"byteLength\":36,\"byteOrder\":\"little\",\"dtype\":\"f32\",\"name\":\"positions\",\"offset\":0,\"sha256\":\"10d7418991a31eda472152740e25bf38d06b0aa6bca1e7cee1b3545a5ce8ba51\",\"shape\":[3,3],\"strides\":[12,4]}],\"error\":null,\"evidence\":{\"build\":\"test\",\"device\":{\"kind\":\"cpu\",\"name\":\"\"},\"kind\":\"fixture\",\"profileSha256\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"runtime\":{\"name\":\"fixture\",\"version\":\"1\"}},\"kind\":\"response\",\"output\":{\"schemaId\":\"test.echo.output\",\"schemaSha256\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\",\"text\":\"{\\\"ok\\\":true}\"},\"protocol\":\"scenographist.native-compute/v1\",\"requestId\":\"00000000-0000-4000-8000-000000000001\",\"requestSha256\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"status\":\"completed\",\"usage\":{\"peakMemoryBytes\":null,\"wallMs\":12}}",
+   "code": "CONTRACT_VIOLATION"
+  },
+  {
+   "name": "response: evidence/kind = \"real\"",
+   "kind": "response",
+   "text": "{\"buffers\":[{\"byteLength\":36,\"byteOrder\":\"little\",\"dtype\":\"f32\",\"name\":\"positions\",\"offset\":0,\"sha256\":\"10d7418991a31eda472152740e25bf38d06b0aa6bca1e7cee1b3545a5ce8ba51\",\"shape\":[3,3],\"strides\":[12,4]}],\"error\":null,\"evidence\":{\"build\":\"test\",\"device\":{\"kind\":\"cpu\",\"name\":\"cpu\"},\"kind\":\"real\",\"profileSha256\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"runtime\":{\"name\":\"fixture\",\"version\":\"1\"}},\"kind\":\"response\",\"output\":{\"schemaId\":\"test.echo.output\",\"schemaSha256\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\",\"text\":\"{\\\"ok\\\":true}\"},\"protocol\":\"scenographist.native-compute/v1\",\"requestId\":\"00000000-0000-4000-8000-000000000001\",\"requestSha256\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"status\":\"completed\",\"usage\":{\"peakMemoryBytes\":null,\"wallMs\":12}}",
+   "code": "CONTRACT_VIOLATION"
+  },
+  {
+   "name": "ready: devices = []",
+   "kind": "ready",
+   "text": "{\"build\":\"test\",\"capabilities\":[{\"name\":\"test.echo\",\"version\":1}],\"devices\":[],\"kind\":\"ready\",\"maxPayloadBytes\":1073741824,\"protocol\":\"scenographist.native-compute/v1\",\"runtime\":{\"name\":\"fixture\",\"version\":\"1\"}}",
+   "code": "CONTRACT_VIOLATION"
+  },
+  {
+   "name": "ready: devices/1/reason = null",
+   "kind": "ready",
+   "text": "{\"build\":\"test\",\"capabilities\":[{\"name\":\"test.echo\",\"version\":1}],\"devices\":[{\"available\":true,\"kind\":\"cpu\",\"name\":\"cpu\",\"reason\":null},{\"available\":false,\"kind\":\"gpu\",\"name\":\"none\",\"reason\":null}],\"kind\":\"ready\",\"maxPayloadBytes\":1073741824,\"protocol\":\"scenographist.native-compute/v1\",\"runtime\":{\"name\":\"fixture\",\"version\":\"1\"}}",
+   "code": "CONTRACT_VIOLATION"
+  },
+  {
+   "name": "ready: devices/0/reason = \"broken\"",
+   "kind": "ready",
+   "text": "{\"build\":\"test\",\"capabilities\":[{\"name\":\"test.echo\",\"version\":1}],\"devices\":[{\"available\":true,\"kind\":\"cpu\",\"name\":\"cpu\",\"reason\":\"broken\"},{\"available\":false,\"kind\":\"gpu\",\"name\":\"none\",\"reason\":\"no accelerator on this machine\"}],\"kind\":\"ready\",\"maxPayloadBytes\":1073741824,\"protocol\":\"scenographist.native-compute/v1\",\"runtime\":{\"name\":\"fixture\",\"version\":\"1\"}}",
+   "code": "CONTRACT_VIOLATION"
+  },
+  {
+   "name": "ready: capabilities = []",
+   "kind": "ready",
+   "text": "{\"build\":\"test\",\"capabilities\":[],\"devices\":[{\"available\":true,\"kind\":\"cpu\",\"name\":\"cpu\",\"reason\":null},{\"available\":false,\"kind\":\"gpu\",\"name\":\"none\",\"reason\":\"no accelerator on this machine\"}],\"kind\":\"ready\",\"maxPayloadBytes\":1073741824,\"protocol\":\"scenographist.native-compute/v1\",\"runtime\":{\"name\":\"fixture\",\"version\":\"1\"}}",
+   "code": null
+  },
+  {
+   "name": "request: a list",
+   "kind": "request",
+   "text": "[]",
+   "code": "CONTRACT_VIOLATION"
+  },
+  {
+   "name": "cancel: keys in another order",
+   "kind": "cancel",
+   "text": "{\"protocol\":\"scenographist.native-compute/v1\",\"kind\":\"cancel\",\"cancellationId\":\"00000000-0000-4000-8000-000000000002\"}",
+   "code": "NOT_CANONICAL"
+  },
+  {
+   "name": "cancel: a space",
+   "kind": "cancel",
+   "text": "{\"cancellationId\":\"00000000-0000-4000-8000-000000000002\",\"kind\":\"cancel\",\"protocol\":\"scenographist.native-compute/v1\"} ",
+   "code": "NOT_CANONICAL"
+  },
+  {
+   "name": "cancel: a repeated key",
+   "kind": "cancel",
+   "text": "{\"kind\":\"cancel\",\"cancellationId\":\"00000000-0000-4000-8000-000000000002\",\"kind\":\"cancel\",\"protocol\":\"scenographist.native-compute/v1\"}",
+   "code": "MALFORMED_JSON"
+  }
+ ],
+ "frames": [
+  {
+   "name": "nothing at all",
+   "base64": "",
+   "frames": [],
+   "code": null
+  },
+  {
+   "name": "a request with two buffers",
+   "base64": "U05DMQEAAQADBQAAAgAAAIAAAAAAAAAAAQAAAAAAAAAIkdre3bg49RzxXhLqcO6V8Hc5Q4pQMlcf+68vR4yWtHsiYnVkZ2V0Ijp7Im1heE1lbW9yeUJ5dGVzIjoxMDczNzQxODI0LCJtYXhPdXRwdXRCeXRlcyI6MTA0ODU3NiwibWF4V2FsbE1zIjo1MDAwfSwiYnVmZmVycyI6W3siYnl0ZUxlbmd0aCI6MzYsImJ5dGVPcmRlciI6ImxpdHRsZSIsImR0eXBlIjoiZjMyIiwibmFtZSI6InBvc2l0aW9ucyIsIm9mZnNldCI6MCwic2hhMjU2IjoiMTBkNzQxODk5MWEzMWVkYTQ3MjE1Mjc0MGUyNWJmMzhkMDZiMGFhNmJjYTFlN2NlZTFiMzU0NWE1Y2U4YmE1MSIsInNoYXBlIjpbMywzXSwic3RyaWRlcyI6WzEyLDRdfSx7ImJ5dGVMZW5ndGgiOjEyLCJieXRlT3JkZXIiOiJsaXR0bGUiLCJkdHlwZSI6InUzMiIsIm5hbWUiOiJpbmRpY2VzIiwib2Zmc2V0Ijo2NCwic2hhMjU2IjoiYWQ1ZGMxNDc4ZGUwNmE0YzI3MjhlYTUyOGJkOTM2MWE0Yjk0NWU5MmE0MTRiZjRkMTgwY2VkYWFlYWE1ZjRjYyIsInNoYXBlIjpbMSwzXSwic3RyaWRlcyI6WzEyLDRdfV0sImNhbGxlciI6eyJhY2NvdW50SWQiOiJhY2NvdW50LTEiLCJwcm9qZWN0SWQiOiJwcm9qZWN0LTEifSwiY2FuY2VsbGF0aW9uSWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDIiLCJjYXBhYmlsaXR5Ijp7Im5hbWUiOiJ0ZXN0LmVjaG8iLCJ2ZXJzaW9uIjoxfSwiaW5wdXQiOnsic2NoZW1hSWQiOiJ0ZXN0LmVjaG8uaW5wdXQiLCJzY2hlbWFTaGEyNTYiOiJjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjIiwidGV4dCI6IntcIm5vdGVcIjpcIkLDvGhuZSDoiJ7lj7Ag8J+OrVwifSJ9LCJraW5kIjoicmVxdWVzdCIsIm91dHB1dCI6eyJzY2hlbWFJZCI6InRlc3QuZWNoby5vdXRwdXQiLCJzY2hlbWFTaGEyNTYiOiJkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkIn0sInByb2ZpbGUiOnsiaWQiOiJmaXh0dXJlIiwicmV2aXNpb24iOiIxIiwic2hhMjU2IjoiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYiJ9LCJwcm90b2NvbCI6InNjZW5vZ3JhcGhpc3QubmF0aXZlLWNvbXB1dGUvdjEiLCJyZXF1ZXN0SWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDEiLCJzY2VuZSI6eyJiYXNlUmV2aXNpb24iOjcsInNjZW5lSWQiOiJzY2VuZS0xIiwic25hcHNob3RTaGEyNTYiOiJhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhIn19AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwD8AAAAAAAAAAAAAAAAAABDAbxKDOgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+   "frames": [
+    {
+     "kind": "request"
+    }
+   ],
+   "code": null
+  },
+  {
+   "name": "every edge of a buffer",
+   "base64": "U05DMQIAAQAsBgAABQAAAAABAAAAAAAAAQAAAAAAAADav/IPD+U5OidmdDEp9qD0W5g+UV9VCOXE6nHbQl1DPXsiYnVmZmVycyI6W3siYnl0ZUxlbmd0aCI6MCwiYnl0ZU9yZGVyIjoibGl0dGxlIiwiZHR5cGUiOiJmNjQiLCJuYW1lIjoiZW1wdHkiLCJvZmZzZXQiOjAsInNoYTI1NiI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJzaGFwZSI6WzAsM10sInN0cmlkZXMiOlsyNCw4XX0seyJieXRlTGVuZ3RoIjoxLCJieXRlT3JkZXIiOiJsaXR0bGUiLCJkdHlwZSI6InU4IiwibmFtZSI6Im9uZV9ieXRlIiwib2Zmc2V0IjowLCJzaGEyNTYiOiJhODEwMGFlNmFhMTk0MGQwYjY2M2JiMzFjZDQ2NjE0MmViYmRiZDUxODcxMzFiOTJkOTM4MTg5ODc4MzJlYjg5Iiwic2hhcGUiOlsxXSwic3RyaWRlcyI6WzFdfSx7ImJ5dGVMZW5ndGgiOjY0LCJieXRlT3JkZXIiOiJsaXR0bGUiLCJkdHlwZSI6Imk2NCIsIm5hbWUiOiJleGFjdGx5XzY0Iiwib2Zmc2V0Ijo2NCwic2hhMjU2IjoiMjZmYzgxNWM0NDY4ZWUxNGQyMzRiODliMDhlODAzYzVlMGExNjRlMzdjMGRhNTAxMDAzMzY1NmVhNmE5M2RhMCIsInNoYXBlIjpbMiwyLDJdLCJzdHJpZGVzIjpbMzIsMTYsOF19LHsiYnl0ZUxlbmd0aCI6NCwiYnl0ZU9yZGVyIjoibGl0dGxlIiwiZHR5cGUiOiJmMTYiLCJuYW1lIjoiaGFsdmVzIiwib2Zmc2V0IjoxMjgsInNoYTI1NiI6IjBjODJlMjAwOGQ0YjFjMzdhMjYwNGYxZGVlMGRiNTg0ZGFmMzliNmFiMTQwYWFhODM0ZDNlYWMxZGYwYjk0NTgiLCJzaGFwZSI6WzJdLCJzdHJpZGVzIjpbMl19LHsiYnl0ZUxlbmd0aCI6MTYsImJ5dGVPcmRlciI6ImxpdHRsZSIsImR0eXBlIjoiZjY0IiwibmFtZSI6Im5vdF9hX251bWJlciIsIm9mZnNldCI6MTkyLCJzaGEyNTYiOiIwYzllNDZiMWIwOWRhZjE3NGRiZDUxMTA2ZDkyNjA3ZDQ3MDBhZjNkNTEwNWRiNTVhNjQ3NjRlMjJlZjkzYjM0Iiwic2hhcGUiOlsyXSwic3RyaWRlcyI6WzhdfV0sImVycm9yIjpudWxsLCJldmlkZW5jZSI6eyJidWlsZCI6InRlc3QiLCJkZXZpY2UiOnsia2luZCI6ImNwdSIsIm5hbWUiOiJjcHUifSwia2luZCI6ImZpeHR1cmUiLCJwcm9maWxlU2hhMjU2IjoiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYiIsInJ1bnRpbWUiOnsibmFtZSI6ImZpeHR1cmUiLCJ2ZXJzaW9uIjoiMSJ9fSwia2luZCI6InJlc3BvbnNlIiwib3V0cHV0Ijp7InNjaGVtYUlkIjoidGVzdC5lY2hvLm91dHB1dCIsInNjaGVtYVNoYTI1NiI6ImRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGQiLCJ0ZXh0Ijoie1wib2tcIjp0cnVlfSJ9LCJwcm90b2NvbCI6InNjZW5vZ3JhcGhpc3QubmF0aXZlLWNvbXB1dGUvdjEiLCJyZXF1ZXN0SWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDEiLCJyZXF1ZXN0U2hhMjU2IjoiZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZSIsInN0YXR1cyI6ImNvbXBsZXRlZCIsInVzYWdlIjp7InBlYWtNZW1vcnlCeXRlcyI6bnVsbCwid2FsbE1zIjoxMn19AAAAAAAAAAAAAAAAAAAAAAAAAAD/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//////////8CAAAAAAAAAP3/////////BAAAAAAAAAAFAAAAAAAAAAYAAAAAAAAABwAAAAAAAAAAAAAAAAAAQAA8AMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD4fwAAAAAAAACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+   "frames": [
+    {
+     "kind": "response"
+    }
+   ],
+   "code": null
+  },
+  {
+   "name": "four frames in order",
+   "base64": "U05DMQQAAQBmAQAAAAAAAAAAAAAAAAAAAQAAAAAAAAAWXjGJHVcnhIT3qI9TmmfKcQraZ2WoRMPm6ORnj68lZXsiYnVpbGQiOiJ0ZXN0IiwiY2FwYWJpbGl0aWVzIjpbeyJuYW1lIjoidGVzdC5lY2hvIiwidmVyc2lvbiI6MX1dLCJkZXZpY2VzIjpbeyJhdmFpbGFibGUiOnRydWUsImtpbmQiOiJjcHUiLCJuYW1lIjoiY3B1IiwicmVhc29uIjpudWxsfSx7ImF2YWlsYWJsZSI6ZmFsc2UsImtpbmQiOiJncHUiLCJuYW1lIjoibm9uZSIsInJlYXNvbiI6Im5vIGFjY2VsZXJhdG9yIG9uIHRoaXMgbWFjaGluZSJ9XSwia2luZCI6InJlYWR5IiwibWF4UGF5bG9hZEJ5dGVzIjoxMDczNzQxODI0LCJwcm90b2NvbCI6InNjZW5vZ3JhcGhpc3QubmF0aXZlLWNvbXB1dGUvdjEiLCJydW50aW1lIjp7Im5hbWUiOiJmaXh0dXJlIiwidmVyc2lvbiI6IjEifX0AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFNOQzEBAAEAiQMAAAAAAAAAAAAAAAAAAAIAAAAAAAAAzVUVm3cPE0JBIXxMIELCxkp/EWcLxl7ersZgb7uRwl97ImJ1ZGdldCI6eyJtYXhNZW1vcnlCeXRlcyI6MTA3Mzc0MTgyNCwibWF4T3V0cHV0Qnl0ZXMiOjEwNDg1NzYsIm1heFdhbGxNcyI6NTAwMH0sImJ1ZmZlcnMiOltdLCJjYWxsZXIiOnsiYWNjb3VudElkIjoiYWNjb3VudC0xIiwicHJvamVjdElkIjoicHJvamVjdC0xIn0sImNhbmNlbGxhdGlvbklkIjoiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAyIiwiY2FwYWJpbGl0eSI6eyJuYW1lIjoidGVzdC5lY2hvIiwidmVyc2lvbiI6MX0sImlucHV0Ijp7InNjaGVtYUlkIjoidGVzdC5lY2hvLmlucHV0Iiwic2NoZW1hU2hhMjU2IjoiY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjYyIsInRleHQiOiJ7XCJub3RlXCI6XCJCw7xobmUg6Iie5Y+wIPCfjq1cIn0ifSwia2luZCI6InJlcXVlc3QiLCJvdXRwdXQiOnsic2NoZW1hSWQiOiJ0ZXN0LmVjaG8ub3V0cHV0Iiwic2NoZW1hU2hhMjU2IjoiZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZCJ9LCJwcm9maWxlIjp7ImlkIjoiZml4dHVyZSIsInJldmlzaW9uIjoiMSIsInNoYTI1NiI6ImJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmIifSwicHJvdG9jb2wiOiJzY2Vub2dyYXBoaXN0Lm5hdGl2ZS1jb21wdXRlL3YxIiwicmVxdWVzdElkIjoiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwic2NlbmUiOnsiYmFzZVJldmlzaW9uIjo3LCJzY2VuZUlkIjoic2NlbmUtMSIsInNuYXBzaG90U2hhMjU2IjoiYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYSJ9fQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABTTkMxAwABAHYAAAAAAAAAAAAAAAAAAAADAAAAAAAAAHclWwQ6VYZgU1icBk2aCATIP3mIxheAbgNN2e2DtfUYeyJjYW5jZWxsYXRpb25JZCI6IjAwMDAwMDAwLTAwMDAtNDAwMC04MDAwLTAwMDAwMDAwMDAwMiIsImtpbmQiOiJjYW5jZWwiLCJwcm90b2NvbCI6InNjZW5vZ3JhcGhpc3QubmF0aXZlLWNvbXB1dGUvdjEifQAAAAAAAAAAAABTTkMxAgABADECAAAAAAAAAAAAAAAAAAAEAAAAAAAAAHE+TtGL3zLHTasrqP+qLpSLtqbEUwuQT2hZHgZVRQ8zeyJidWZmZXJzIjpbXSwiZXJyb3IiOnsiY29kZSI6IkNBTkNFTExFRCIsIm1lc3NhZ2UiOiJ0aGUgY2FsbGVyIGNhbmNlbGxlZCJ9LCJldmlkZW5jZSI6eyJidWlsZCI6InRlc3QiLCJkZXZpY2UiOnsia2luZCI6ImNwdSIsIm5hbWUiOiJjcHUifSwia2luZCI6ImZpeHR1cmUiLCJwcm9maWxlU2hhMjU2IjoiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYiIsInJ1bnRpbWUiOnsibmFtZSI6ImZpeHR1cmUiLCJ2ZXJzaW9uIjoiMSJ9fSwia2luZCI6InJlc3BvbnNlIiwib3V0cHV0IjpudWxsLCJwcm90b2NvbCI6InNjZW5vZ3JhcGhpc3QubmF0aXZlLWNvbXB1dGUvdjEiLCJyZXF1ZXN0SWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDEiLCJyZXF1ZXN0U2hhMjU2IjoiZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZSIsInN0YXR1cyI6ImNhbmNlbGxlZCIsInVzYWdlIjp7InBlYWtNZW1vcnlCeXRlcyI6bnVsbCwid2FsbE1zIjoxMn19AAAAAAAAAAAAAAAAAAAA",
+   "frames": [
+    {
+     "kind": "ready"
+    },
+    {
+     "kind": "request"
+    },
+    {
+     "kind": "cancel"
+    },
+    {
+     "kind": "response"
+    }
+   ],
+   "code": null
+  },
+  {
+   "name": "another protocol",
+   "base64": "c05DMQEAAQADBQAAAgAAAIAAAAAAAAAAAQAAAAAAAAD/LSNJV++fw1uV8hp9QQ/RAP3ZZTknxt69PIEcjYc943siYnVkZ2V0Ijp7Im1heE1lbW9yeUJ5dGVzIjoxMDczNzQxODI0LCJtYXhPdXRwdXRCeXRlcyI6MTA0ODU3NiwibWF4V2FsbE1zIjo1MDAwfSwiYnVmZmVycyI6W3siYnl0ZUxlbmd0aCI6MzYsImJ5dGVPcmRlciI6ImxpdHRsZSIsImR0eXBlIjoiZjMyIiwibmFtZSI6InBvc2l0aW9ucyIsIm9mZnNldCI6MCwic2hhMjU2IjoiMTBkNzQxODk5MWEzMWVkYTQ3MjE1Mjc0MGUyNWJmMzhkMDZiMGFhNmJjYTFlN2NlZTFiMzU0NWE1Y2U4YmE1MSIsInNoYXBlIjpbMywzXSwic3RyaWRlcyI6WzEyLDRdfSx7ImJ5dGVMZW5ndGgiOjEyLCJieXRlT3JkZXIiOiJsaXR0bGUiLCJkdHlwZSI6InUzMiIsIm5hbWUiOiJpbmRpY2VzIiwib2Zmc2V0Ijo2NCwic2hhMjU2IjoiYWQ1ZGMxNDc4ZGUwNmE0YzI3MjhlYTUyOGJkOTM2MWE0Yjk0NWU5MmE0MTRiZjRkMTgwY2VkYWFlYWE1ZjRjYyIsInNoYXBlIjpbMSwzXSwic3RyaWRlcyI6WzEyLDRdfV0sImNhbGxlciI6eyJhY2NvdW50SWQiOiJhY2NvdW50LTEiLCJwcm9qZWN0SWQiOiJwcm9qZWN0LTEifSwiY2FuY2VsbGF0aW9uSWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDIiLCJjYXBhYmlsaXR5Ijp7Im5hbWUiOiJ0ZXN0LmVjaG8iLCJ2ZXJzaW9uIjoxfSwiaW5wdXQiOnsic2NoZW1hSWQiOiJ0ZXN0LmVjaG8uaW5wdXQiLCJzY2hlbWFTaGEyNTYiOiJjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjIiwidGV4dCI6IntcIm5vdGVcIjpcIkLDvGhuZSDoiJ7lj7Ag8J+OrVwifSJ9LCJraW5kIjoicmVxdWVzdCIsIm91dHB1dCI6eyJzY2hlbWFJZCI6InRlc3QuZWNoby5vdXRwdXQiLCJzY2hlbWFTaGEyNTYiOiJkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkIn0sInByb2ZpbGUiOnsiaWQiOiJmaXh0dXJlIiwicmV2aXNpb24iOiIxIiwic2hhMjU2IjoiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYiJ9LCJwcm90b2NvbCI6InNjZW5vZ3JhcGhpc3QubmF0aXZlLWNvbXB1dGUvdjEiLCJyZXF1ZXN0SWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDEiLCJzY2VuZSI6eyJiYXNlUmV2aXNpb24iOjcsInNjZW5lSWQiOiJzY2VuZS0xIiwic25hcHNob3RTaGEyNTYiOiJhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhIn19AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwD8AAAAAAAAAAAAAAAAAABDAbxKDOgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+   "frames": [],
+   "code": "BAD_MAGIC"
+  },
+  {
+   "name": "version 2",
+   "base64": "U05DMQEAAgADBQAAAgAAAIAAAAAAAAAAAQAAAAAAAACyv6JTblmYcQPdnqgj+ZXS0TT1pYq/CG3aGPorOcyNTXsiYnVkZ2V0Ijp7Im1heE1lbW9yeUJ5dGVzIjoxMDczNzQxODI0LCJtYXhPdXRwdXRCeXRlcyI6MTA0ODU3NiwibWF4V2FsbE1zIjo1MDAwfSwiYnVmZmVycyI6W3siYnl0ZUxlbmd0aCI6MzYsImJ5dGVPcmRlciI6ImxpdHRsZSIsImR0eXBlIjoiZjMyIiwibmFtZSI6InBvc2l0aW9ucyIsIm9mZnNldCI6MCwic2hhMjU2IjoiMTBkNzQxODk5MWEzMWVkYTQ3MjE1Mjc0MGUyNWJmMzhkMDZiMGFhNmJjYTFlN2NlZTFiMzU0NWE1Y2U4YmE1MSIsInNoYXBlIjpbMywzXSwic3RyaWRlcyI6WzEyLDRdfSx7ImJ5dGVMZW5ndGgiOjEyLCJieXRlT3JkZXIiOiJsaXR0bGUiLCJkdHlwZSI6InUzMiIsIm5hbWUiOiJpbmRpY2VzIiwib2Zmc2V0Ijo2NCwic2hhMjU2IjoiYWQ1ZGMxNDc4ZGUwNmE0YzI3MjhlYTUyOGJkOTM2MWE0Yjk0NWU5MmE0MTRiZjRkMTgwY2VkYWFlYWE1ZjRjYyIsInNoYXBlIjpbMSwzXSwic3RyaWRlcyI6WzEyLDRdfV0sImNhbGxlciI6eyJhY2NvdW50SWQiOiJhY2NvdW50LTEiLCJwcm9qZWN0SWQiOiJwcm9qZWN0LTEifSwiY2FuY2VsbGF0aW9uSWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDIiLCJjYXBhYmlsaXR5Ijp7Im5hbWUiOiJ0ZXN0LmVjaG8iLCJ2ZXJzaW9uIjoxfSwiaW5wdXQiOnsic2NoZW1hSWQiOiJ0ZXN0LmVjaG8uaW5wdXQiLCJzY2hlbWFTaGEyNTYiOiJjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjIiwidGV4dCI6IntcIm5vdGVcIjpcIkLDvGhuZSDoiJ7lj7Ag8J+OrVwifSJ9LCJraW5kIjoicmVxdWVzdCIsIm91dHB1dCI6eyJzY2hlbWFJZCI6InRlc3QuZWNoby5vdXRwdXQiLCJzY2hlbWFTaGEyNTYiOiJkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkIn0sInByb2ZpbGUiOnsiaWQiOiJmaXh0dXJlIiwicmV2aXNpb24iOiIxIiwic2hhMjU2IjoiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYiJ9LCJwcm90b2NvbCI6InNjZW5vZ3JhcGhpc3QubmF0aXZlLWNvbXB1dGUvdjEiLCJyZXF1ZXN0SWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDEiLCJzY2VuZSI6eyJiYXNlUmV2aXNpb24iOjcsInNjZW5lSWQiOiJzY2VuZS0xIiwic25hcHNob3RTaGEyNTYiOiJhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhIn19AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwD8AAAAAAAAAAAAAAAAAABDAbxKDOgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+   "frames": [],
+   "code": "UNSUPPORTED_VERSION"
+  },
+  {
+   "name": "an unknown type",
+   "base64": "U05DMQUAAQADBQAAAgAAAIAAAAAAAAAAAQAAAAAAAABcqZq48bgWAs/DRQyqkotaZNpbtPWZ9uye0amFF/JR0XsiYnVkZ2V0Ijp7Im1heE1lbW9yeUJ5dGVzIjoxMDczNzQxODI0LCJtYXhPdXRwdXRCeXRlcyI6MTA0ODU3NiwibWF4V2FsbE1zIjo1MDAwfSwiYnVmZmVycyI6W3siYnl0ZUxlbmd0aCI6MzYsImJ5dGVPcmRlciI6ImxpdHRsZSIsImR0eXBlIjoiZjMyIiwibmFtZSI6InBvc2l0aW9ucyIsIm9mZnNldCI6MCwic2hhMjU2IjoiMTBkNzQxODk5MWEzMWVkYTQ3MjE1Mjc0MGUyNWJmMzhkMDZiMGFhNmJjYTFlN2NlZTFiMzU0NWE1Y2U4YmE1MSIsInNoYXBlIjpbMywzXSwic3RyaWRlcyI6WzEyLDRdfSx7ImJ5dGVMZW5ndGgiOjEyLCJieXRlT3JkZXIiOiJsaXR0bGUiLCJkdHlwZSI6InUzMiIsIm5hbWUiOiJpbmRpY2VzIiwib2Zmc2V0Ijo2NCwic2hhMjU2IjoiYWQ1ZGMxNDc4ZGUwNmE0YzI3MjhlYTUyOGJkOTM2MWE0Yjk0NWU5MmE0MTRiZjRkMTgwY2VkYWFlYWE1ZjRjYyIsInNoYXBlIjpbMSwzXSwic3RyaWRlcyI6WzEyLDRdfV0sImNhbGxlciI6eyJhY2NvdW50SWQiOiJhY2NvdW50LTEiLCJwcm9qZWN0SWQiOiJwcm9qZWN0LTEifSwiY2FuY2VsbGF0aW9uSWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDIiLCJjYXBhYmlsaXR5Ijp7Im5hbWUiOiJ0ZXN0LmVjaG8iLCJ2ZXJzaW9uIjoxfSwiaW5wdXQiOnsic2NoZW1hSWQiOiJ0ZXN0LmVjaG8uaW5wdXQiLCJzY2hlbWFTaGEyNTYiOiJjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjIiwidGV4dCI6IntcIm5vdGVcIjpcIkLDvGhuZSDoiJ7lj7Ag8J+OrVwifSJ9LCJraW5kIjoicmVxdWVzdCIsIm91dHB1dCI6eyJzY2hlbWFJZCI6InRlc3QuZWNoby5vdXRwdXQiLCJzY2hlbWFTaGEyNTYiOiJkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkIn0sInByb2ZpbGUiOnsiaWQiOiJmaXh0dXJlIiwicmV2aXNpb24iOiIxIiwic2hhMjU2IjoiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYiJ9LCJwcm90b2NvbCI6InNjZW5vZ3JhcGhpc3QubmF0aXZlLWNvbXB1dGUvdjEiLCJyZXF1ZXN0SWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDEiLCJzY2VuZSI6eyJiYXNlUmV2aXNpb24iOjcsInNjZW5lSWQiOiJzY2VuZS0xIiwic25hcHNob3RTaGEyNTYiOiJhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhIn19AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwD8AAAAAAAAAAAAAAAAAABDAbxKDOgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+   "frames": [],
+   "code": "BAD_FRAME"
+  },
+  {
+   "name": "type 0",
+   "base64": "U05DMQAAAQADBQAAAgAAAIAAAAAAAAAAAQAAAAAAAAC9mNhfSYzSLT6nI+FLBaQpHotTkPJZPIssRGHVI/GtPXsiYnVkZ2V0Ijp7Im1heE1lbW9yeUJ5dGVzIjoxMDczNzQxODI0LCJtYXhPdXRwdXRCeXRlcyI6MTA0ODU3NiwibWF4V2FsbE1zIjo1MDAwfSwiYnVmZmVycyI6W3siYnl0ZUxlbmd0aCI6MzYsImJ5dGVPcmRlciI6ImxpdHRsZSIsImR0eXBlIjoiZjMyIiwibmFtZSI6InBvc2l0aW9ucyIsIm9mZnNldCI6MCwic2hhMjU2IjoiMTBkNzQxODk5MWEzMWVkYTQ3MjE1Mjc0MGUyNWJmMzhkMDZiMGFhNmJjYTFlN2NlZTFiMzU0NWE1Y2U4YmE1MSIsInNoYXBlIjpbMywzXSwic3RyaWRlcyI6WzEyLDRdfSx7ImJ5dGVMZW5ndGgiOjEyLCJieXRlT3JkZXIiOiJsaXR0bGUiLCJkdHlwZSI6InUzMiIsIm5hbWUiOiJpbmRpY2VzIiwib2Zmc2V0Ijo2NCwic2hhMjU2IjoiYWQ1ZGMxNDc4ZGUwNmE0YzI3MjhlYTUyOGJkOTM2MWE0Yjk0NWU5MmE0MTRiZjRkMTgwY2VkYWFlYWE1ZjRjYyIsInNoYXBlIjpbMSwzXSwic3RyaWRlcyI6WzEyLDRdfV0sImNhbGxlciI6eyJhY2NvdW50SWQiOiJhY2NvdW50LTEiLCJwcm9qZWN0SWQiOiJwcm9qZWN0LTEifSwiY2FuY2VsbGF0aW9uSWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDIiLCJjYXBhYmlsaXR5Ijp7Im5hbWUiOiJ0ZXN0LmVjaG8iLCJ2ZXJzaW9uIjoxfSwiaW5wdXQiOnsic2NoZW1hSWQiOiJ0ZXN0LmVjaG8uaW5wdXQiLCJzY2hlbWFTaGEyNTYiOiJjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjIiwidGV4dCI6IntcIm5vdGVcIjpcIkLDvGhuZSDoiJ7lj7Ag8J+OrVwifSJ9LCJraW5kIjoicmVxdWVzdCIsIm91dHB1dCI6eyJzY2hlbWFJZCI6InRlc3QuZWNoby5vdXRwdXQiLCJzY2hlbWFTaGEyNTYiOiJkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkIn0sInByb2ZpbGUiOnsiaWQiOiJmaXh0dXJlIiwicmV2aXNpb24iOiIxIiwic2hhMjU2IjoiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYiJ9LCJwcm90b2NvbCI6InNjZW5vZ3JhcGhpc3QubmF0aXZlLWNvbXB1dGUvdjEiLCJyZXF1ZXN0SWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDEiLCJzY2VuZSI6eyJiYXNlUmV2aXNpb24iOjcsInNjZW5lSWQiOiJzY2VuZS0xIiwic25hcHNob3RTaGEyNTYiOiJhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhIn19AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwD8AAAAAAAAAAAAAAAAAABDAbxKDOgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+   "frames": [],
+   "code": "BAD_FRAME"
+  },
+  {
+   "name": "the spare byte",
+   "base64": "U05DMQEBAQADBQAAAgAAAIAAAAAAAAAAAQAAAAAAAADMmMyzPD64pvOCfuOa6OWohLd0hQnp01CNz4bcLxvG33siYnVkZ2V0Ijp7Im1heE1lbW9yeUJ5dGVzIjoxMDczNzQxODI0LCJtYXhPdXRwdXRCeXRlcyI6MTA0ODU3NiwibWF4V2FsbE1zIjo1MDAwfSwiYnVmZmVycyI6W3siYnl0ZUxlbmd0aCI6MzYsImJ5dGVPcmRlciI6ImxpdHRsZSIsImR0eXBlIjoiZjMyIiwibmFtZSI6InBvc2l0aW9ucyIsIm9mZnNldCI6MCwic2hhMjU2IjoiMTBkNzQxODk5MWEzMWVkYTQ3MjE1Mjc0MGUyNWJmMzhkMDZiMGFhNmJjYTFlN2NlZTFiMzU0NWE1Y2U4YmE1MSIsInNoYXBlIjpbMywzXSwic3RyaWRlcyI6WzEyLDRdfSx7ImJ5dGVMZW5ndGgiOjEyLCJieXRlT3JkZXIiOiJsaXR0bGUiLCJkdHlwZSI6InUzMiIsIm5hbWUiOiJpbmRpY2VzIiwib2Zmc2V0Ijo2NCwic2hhMjU2IjoiYWQ1ZGMxNDc4ZGUwNmE0YzI3MjhlYTUyOGJkOTM2MWE0Yjk0NWU5MmE0MTRiZjRkMTgwY2VkYWFlYWE1ZjRjYyIsInNoYXBlIjpbMSwzXSwic3RyaWRlcyI6WzEyLDRdfV0sImNhbGxlciI6eyJhY2NvdW50SWQiOiJhY2NvdW50LTEiLCJwcm9qZWN0SWQiOiJwcm9qZWN0LTEifSwiY2FuY2VsbGF0aW9uSWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDIiLCJjYXBhYmlsaXR5Ijp7Im5hbWUiOiJ0ZXN0LmVjaG8iLCJ2ZXJzaW9uIjoxfSwiaW5wdXQiOnsic2NoZW1hSWQiOiJ0ZXN0LmVjaG8uaW5wdXQiLCJzY2hlbWFTaGEyNTYiOiJjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjIiwidGV4dCI6IntcIm5vdGVcIjpcIkLDvGhuZSDoiJ7lj7Ag8J+OrVwifSJ9LCJraW5kIjoicmVxdWVzdCIsIm91dHB1dCI6eyJzY2hlbWFJZCI6InRlc3QuZWNoby5vdXRwdXQiLCJzY2hlbWFTaGEyNTYiOiJkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkIn0sInByb2ZpbGUiOnsiaWQiOiJmaXh0dXJlIiwicmV2aXNpb24iOiIxIiwic2hhMjU2IjoiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYiJ9LCJwcm90b2NvbCI6InNjZW5vZ3JhcGhpc3QubmF0aXZlLWNvbXB1dGUvdjEiLCJyZXF1ZXN0SWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDEiLCJzY2VuZSI6eyJiYXNlUmV2aXNpb24iOjcsInNjZW5lSWQiOiJzY2VuZS0xIiwic25hcHNob3RTaGEyNTYiOiJhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhIn19AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwD8AAAAAAAAAAAAAAAAAABDAbxKDOgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+   "frames": [],
+   "code": "BAD_FRAME"
+  },
+  {
+   "name": "no document",
+   "base64": "U05DMQEAAQAAAAAAAgAAAIAAAAAAAAAAAQAAAAAAAADq/PwBsW0Iy0Lt9UxI/vvfv6VIA7Wrv5fFXD3UJoY6rXsiYnVkZ2V0Ijp7Im1heE1lbW9yeUJ5dGVzIjoxMDczNzQxODI0LCJtYXhPdXRwdXRCeXRlcyI6MTA0ODU3NiwibWF4V2FsbE1zIjo1MDAwfSwiYnVmZmVycyI6W3siYnl0ZUxlbmd0aCI6MzYsImJ5dGVPcmRlciI6ImxpdHRsZSIsImR0eXBlIjoiZjMyIiwibmFtZSI6InBvc2l0aW9ucyIsIm9mZnNldCI6MCwic2hhMjU2IjoiMTBkNzQxODk5MWEzMWVkYTQ3MjE1Mjc0MGUyNWJmMzhkMDZiMGFhNmJjYTFlN2NlZTFiMzU0NWE1Y2U4YmE1MSIsInNoYXBlIjpbMywzXSwic3RyaWRlcyI6WzEyLDRdfSx7ImJ5dGVMZW5ndGgiOjEyLCJieXRlT3JkZXIiOiJsaXR0bGUiLCJkdHlwZSI6InUzMiIsIm5hbWUiOiJpbmRpY2VzIiwib2Zmc2V0Ijo2NCwic2hhMjU2IjoiYWQ1ZGMxNDc4ZGUwNmE0YzI3MjhlYTUyOGJkOTM2MWE0Yjk0NWU5MmE0MTRiZjRkMTgwY2VkYWFlYWE1ZjRjYyIsInNoYXBlIjpbMSwzXSwic3RyaWRlcyI6WzEyLDRdfV0sImNhbGxlciI6eyJhY2NvdW50SWQiOiJhY2NvdW50LTEiLCJwcm9qZWN0SWQiOiJwcm9qZWN0LTEifSwiY2FuY2VsbGF0aW9uSWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDIiLCJjYXBhYmlsaXR5Ijp7Im5hbWUiOiJ0ZXN0LmVjaG8iLCJ2ZXJzaW9uIjoxfSwiaW5wdXQiOnsic2NoZW1hSWQiOiJ0ZXN0LmVjaG8uaW5wdXQiLCJzY2hlbWFTaGEyNTYiOiJjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjIiwidGV4dCI6IntcIm5vdGVcIjpcIkLDvGhuZSDoiJ7lj7Ag8J+OrVwifSJ9LCJraW5kIjoicmVxdWVzdCIsIm91dHB1dCI6eyJzY2hlbWFJZCI6InRlc3QuZWNoby5vdXRwdXQiLCJzY2hlbWFTaGEyNTYiOiJkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkIn0sInByb2ZpbGUiOnsiaWQiOiJmaXh0dXJlIiwicmV2aXNpb24iOiIxIiwic2hhMjU2IjoiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYiJ9LCJwcm90b2NvbCI6InNjZW5vZ3JhcGhpc3QubmF0aXZlLWNvbXB1dGUvdjEiLCJyZXF1ZXN0SWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDEiLCJzY2VuZSI6eyJiYXNlUmV2aXNpb24iOjcsInNjZW5lSWQiOiJzY2VuZS0xIiwic25hcHNob3RTaGEyNTYiOiJhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhIn19AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwD8AAAAAAAAAAAAAAAAAABDAbxKDOgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+   "frames": [],
+   "code": "BAD_FRAME"
+  },
+  {
+   "name": "a document over the limit",
+   "base64": "U05DMQEAAQABACAAAgAAAIAAAAAAAAAAAQAAAAAAAADKRQiCOrNT8MHIbjimJIDwV+nfXV+c41FRNckCZNOx/nsiYnVkZ2V0Ijp7Im1heE1lbW9yeUJ5dGVzIjoxMDczNzQxODI0LCJtYXhPdXRwdXRCeXRlcyI6MTA0ODU3NiwibWF4V2FsbE1zIjo1MDAwfSwiYnVmZmVycyI6W3siYnl0ZUxlbmd0aCI6MzYsImJ5dGVPcmRlciI6ImxpdHRsZSIsImR0eXBlIjoiZjMyIiwibmFtZSI6InBvc2l0aW9ucyIsIm9mZnNldCI6MCwic2hhMjU2IjoiMTBkNzQxODk5MWEzMWVkYTQ3MjE1Mjc0MGUyNWJmMzhkMDZiMGFhNmJjYTFlN2NlZTFiMzU0NWE1Y2U4YmE1MSIsInNoYXBlIjpbMywzXSwic3RyaWRlcyI6WzEyLDRdfSx7ImJ5dGVMZW5ndGgiOjEyLCJieXRlT3JkZXIiOiJsaXR0bGUiLCJkdHlwZSI6InUzMiIsIm5hbWUiOiJpbmRpY2VzIiwib2Zmc2V0Ijo2NCwic2hhMjU2IjoiYWQ1ZGMxNDc4ZGUwNmE0YzI3MjhlYTUyOGJkOTM2MWE0Yjk0NWU5MmE0MTRiZjRkMTgwY2VkYWFlYWE1ZjRjYyIsInNoYXBlIjpbMSwzXSwic3RyaWRlcyI6WzEyLDRdfV0sImNhbGxlciI6eyJhY2NvdW50SWQiOiJhY2NvdW50LTEiLCJwcm9qZWN0SWQiOiJwcm9qZWN0LTEifSwiY2FuY2VsbGF0aW9uSWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDIiLCJjYXBhYmlsaXR5Ijp7Im5hbWUiOiJ0ZXN0LmVjaG8iLCJ2ZXJzaW9uIjoxfSwiaW5wdXQiOnsic2NoZW1hSWQiOiJ0ZXN0LmVjaG8uaW5wdXQiLCJzY2hlbWFTaGEyNTYiOiJjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjIiwidGV4dCI6IntcIm5vdGVcIjpcIkLDvGhuZSDoiJ7lj7Ag8J+OrVwifSJ9LCJraW5kIjoicmVxdWVzdCIsIm91dHB1dCI6eyJzY2hlbWFJZCI6InRlc3QuZWNoby5vdXRwdXQiLCJzY2hlbWFTaGEyNTYiOiJkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkIn0sInByb2ZpbGUiOnsiaWQiOiJmaXh0dXJlIiwicmV2aXNpb24iOiIxIiwic2hhMjU2IjoiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYiJ9LCJwcm90b2NvbCI6InNjZW5vZ3JhcGhpc3QubmF0aXZlLWNvbXB1dGUvdjEiLCJyZXF1ZXN0SWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDEiLCJzY2VuZSI6eyJiYXNlUmV2aXNpb24iOjcsInNjZW5lSWQiOiJzY2VuZS0xIiwic25hcHNob3RTaGEyNTYiOiJhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhIn19AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwD8AAAAAAAAAAAAAAAAAABDAbxKDOgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+   "frames": [],
+   "code": "FRAME_TOO_LARGE"
+  },
+  {
+   "name": "65 buffers",
+   "base64": "U05DMQEAAQADBQAAQQAAAIAAAAAAAAAAAQAAAAAAAACLaHLrnBYblTZfn639oczA0Tviok/p4+YXkaQaqDiF9XsiYnVkZ2V0Ijp7Im1heE1lbW9yeUJ5dGVzIjoxMDczNzQxODI0LCJtYXhPdXRwdXRCeXRlcyI6MTA0ODU3NiwibWF4V2FsbE1zIjo1MDAwfSwiYnVmZmVycyI6W3siYnl0ZUxlbmd0aCI6MzYsImJ5dGVPcmRlciI6ImxpdHRsZSIsImR0eXBlIjoiZjMyIiwibmFtZSI6InBvc2l0aW9ucyIsIm9mZnNldCI6MCwic2hhMjU2IjoiMTBkNzQxODk5MWEzMWVkYTQ3MjE1Mjc0MGUyNWJmMzhkMDZiMGFhNmJjYTFlN2NlZTFiMzU0NWE1Y2U4YmE1MSIsInNoYXBlIjpbMywzXSwic3RyaWRlcyI6WzEyLDRdfSx7ImJ5dGVMZW5ndGgiOjEyLCJieXRlT3JkZXIiOiJsaXR0bGUiLCJkdHlwZSI6InUzMiIsIm5hbWUiOiJpbmRpY2VzIiwib2Zmc2V0Ijo2NCwic2hhMjU2IjoiYWQ1ZGMxNDc4ZGUwNmE0YzI3MjhlYTUyOGJkOTM2MWE0Yjk0NWU5MmE0MTRiZjRkMTgwY2VkYWFlYWE1ZjRjYyIsInNoYXBlIjpbMSwzXSwic3RyaWRlcyI6WzEyLDRdfV0sImNhbGxlciI6eyJhY2NvdW50SWQiOiJhY2NvdW50LTEiLCJwcm9qZWN0SWQiOiJwcm9qZWN0LTEifSwiY2FuY2VsbGF0aW9uSWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDIiLCJjYXBhYmlsaXR5Ijp7Im5hbWUiOiJ0ZXN0LmVjaG8iLCJ2ZXJzaW9uIjoxfSwiaW5wdXQiOnsic2NoZW1hSWQiOiJ0ZXN0LmVjaG8uaW5wdXQiLCJzY2hlbWFTaGEyNTYiOiJjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjIiwidGV4dCI6IntcIm5vdGVcIjpcIkLDvGhuZSDoiJ7lj7Ag8J+OrVwifSJ9LCJraW5kIjoicmVxdWVzdCIsIm91dHB1dCI6eyJzY2hlbWFJZCI6InRlc3QuZWNoby5vdXRwdXQiLCJzY2hlbWFTaGEyNTYiOiJkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkIn0sInByb2ZpbGUiOnsiaWQiOiJmaXh0dXJlIiwicmV2aXNpb24iOiIxIiwic2hhMjU2IjoiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYiJ9LCJwcm90b2NvbCI6InNjZW5vZ3JhcGhpc3QubmF0aXZlLWNvbXB1dGUvdjEiLCJyZXF1ZXN0SWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDEiLCJzY2VuZSI6eyJiYXNlUmV2aXNpb24iOjcsInNjZW5lSWQiOiJzY2VuZS0xIiwic25hcHNob3RTaGEyNTYiOiJhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhIn19AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwD8AAAAAAAAAAAAAAAAAABDAbxKDOgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+   "frames": [],
+   "code": "FRAME_TOO_LARGE"
+  },
+  {
+   "name": "a payload over the limit",
+   "base64": "U05DMQEAAQADBQAAAgAAAEAAAEAAAAAAAQAAAAAAAADFikgYV5j2ucgyDM65KWQ4f9VuNlrdTMkMlYpqZww+NXsiYnVkZ2V0Ijp7Im1heE1lbW9yeUJ5dGVzIjoxMDczNzQxODI0LCJtYXhPdXRwdXRCeXRlcyI6MTA0ODU3NiwibWF4V2FsbE1zIjo1MDAwfSwiYnVmZmVycyI6W3siYnl0ZUxlbmd0aCI6MzYsImJ5dGVPcmRlciI6ImxpdHRsZSIsImR0eXBlIjoiZjMyIiwibmFtZSI6InBvc2l0aW9ucyIsIm9mZnNldCI6MCwic2hhMjU2IjoiMTBkNzQxODk5MWEzMWVkYTQ3MjE1Mjc0MGUyNWJmMzhkMDZiMGFhNmJjYTFlN2NlZTFiMzU0NWE1Y2U4YmE1MSIsInNoYXBlIjpbMywzXSwic3RyaWRlcyI6WzEyLDRdfSx7ImJ5dGVMZW5ndGgiOjEyLCJieXRlT3JkZXIiOiJsaXR0bGUiLCJkdHlwZSI6InUzMiIsIm5hbWUiOiJpbmRpY2VzIiwib2Zmc2V0Ijo2NCwic2hhMjU2IjoiYWQ1ZGMxNDc4ZGUwNmE0YzI3MjhlYTUyOGJkOTM2MWE0Yjk0NWU5MmE0MTRiZjRkMTgwY2VkYWFlYWE1ZjRjYyIsInNoYXBlIjpbMSwzXSwic3RyaWRlcyI6WzEyLDRdfV0sImNhbGxlciI6eyJhY2NvdW50SWQiOiJhY2NvdW50LTEiLCJwcm9qZWN0SWQiOiJwcm9qZWN0LTEifSwiY2FuY2VsbGF0aW9uSWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDIiLCJjYXBhYmlsaXR5Ijp7Im5hbWUiOiJ0ZXN0LmVjaG8iLCJ2ZXJzaW9uIjoxfSwiaW5wdXQiOnsic2NoZW1hSWQiOiJ0ZXN0LmVjaG8uaW5wdXQiLCJzY2hlbWFTaGEyNTYiOiJjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjIiwidGV4dCI6IntcIm5vdGVcIjpcIkLDvGhuZSDoiJ7lj7Ag8J+OrVwifSJ9LCJraW5kIjoicmVxdWVzdCIsIm91dHB1dCI6eyJzY2hlbWFJZCI6InRlc3QuZWNoby5vdXRwdXQiLCJzY2hlbWFTaGEyNTYiOiJkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkIn0sInByb2ZpbGUiOnsiaWQiOiJmaXh0dXJlIiwicmV2aXNpb24iOiIxIiwic2hhMjU2IjoiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYiJ9LCJwcm90b2NvbCI6InNjZW5vZ3JhcGhpc3QubmF0aXZlLWNvbXB1dGUvdjEiLCJyZXF1ZXN0SWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDEiLCJzY2VuZSI6eyJiYXNlUmV2aXNpb24iOjcsInNjZW5lSWQiOiJzY2VuZS0xIiwic25hcHNob3RTaGEyNTYiOiJhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhIn19AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwD8AAAAAAAAAAAAAAAAAABDAbxKDOgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+   "frames": [],
+   "code": "FRAME_TOO_LARGE"
+  },
+  {
+   "name": "the largest payload there is",
+   "base64": "U05DMQEAAQADBQAAAgAAAMD/////////AQAAAAAAAAD/NW3+tfZA1FX0ckw6nyCY5IGqUkNb1oPzsQ7NfKxLwHsiYnVkZ2V0Ijp7Im1heE1lbW9yeUJ5dGVzIjoxMDczNzQxODI0LCJtYXhPdXRwdXRCeXRlcyI6MTA0ODU3NiwibWF4V2FsbE1zIjo1MDAwfSwiYnVmZmVycyI6W3siYnl0ZUxlbmd0aCI6MzYsImJ5dGVPcmRlciI6ImxpdHRsZSIsImR0eXBlIjoiZjMyIiwibmFtZSI6InBvc2l0aW9ucyIsIm9mZnNldCI6MCwic2hhMjU2IjoiMTBkNzQxODk5MWEzMWVkYTQ3MjE1Mjc0MGUyNWJmMzhkMDZiMGFhNmJjYTFlN2NlZTFiMzU0NWE1Y2U4YmE1MSIsInNoYXBlIjpbMywzXSwic3RyaWRlcyI6WzEyLDRdfSx7ImJ5dGVMZW5ndGgiOjEyLCJieXRlT3JkZXIiOiJsaXR0bGUiLCJkdHlwZSI6InUzMiIsIm5hbWUiOiJpbmRpY2VzIiwib2Zmc2V0Ijo2NCwic2hhMjU2IjoiYWQ1ZGMxNDc4ZGUwNmE0YzI3MjhlYTUyOGJkOTM2MWE0Yjk0NWU5MmE0MTRiZjRkMTgwY2VkYWFlYWE1ZjRjYyIsInNoYXBlIjpbMSwzXSwic3RyaWRlcyI6WzEyLDRdfV0sImNhbGxlciI6eyJhY2NvdW50SWQiOiJhY2NvdW50LTEiLCJwcm9qZWN0SWQiOiJwcm9qZWN0LTEifSwiY2FuY2VsbGF0aW9uSWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDIiLCJjYXBhYmlsaXR5Ijp7Im5hbWUiOiJ0ZXN0LmVjaG8iLCJ2ZXJzaW9uIjoxfSwiaW5wdXQiOnsic2NoZW1hSWQiOiJ0ZXN0LmVjaG8uaW5wdXQiLCJzY2hlbWFTaGEyNTYiOiJjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjIiwidGV4dCI6IntcIm5vdGVcIjpcIkLDvGhuZSDoiJ7lj7Ag8J+OrVwifSJ9LCJraW5kIjoicmVxdWVzdCIsIm91dHB1dCI6eyJzY2hlbWFJZCI6InRlc3QuZWNoby5vdXRwdXQiLCJzY2hlbWFTaGEyNTYiOiJkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkIn0sInByb2ZpbGUiOnsiaWQiOiJmaXh0dXJlIiwicmV2aXNpb24iOiIxIiwic2hhMjU2IjoiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYiJ9LCJwcm90b2NvbCI6InNjZW5vZ3JhcGhpc3QubmF0aXZlLWNvbXB1dGUvdjEiLCJyZXF1ZXN0SWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDEiLCJzY2VuZSI6eyJiYXNlUmV2aXNpb24iOjcsInNjZW5lSWQiOiJzY2VuZS0xIiwic25hcHNob3RTaGEyNTYiOiJhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhIn19AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwD8AAAAAAAAAAAAAAAAAABDAbxKDOgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+   "frames": [],
+   "code": "FRAME_TOO_LARGE"
+  },
+  {
+   "name": "a payload off the grid",
+   "base64": "U05DMQEAAQADBQAAAgAAAEEAAAAAAAAAAQAAAAAAAAC8m1S2z8qnHyM04xcOHi9vlT+TOl+QSmvdf8MsQYDPpHsiYnVkZ2V0Ijp7Im1heE1lbW9yeUJ5dGVzIjoxMDczNzQxODI0LCJtYXhPdXRwdXRCeXRlcyI6MTA0ODU3NiwibWF4V2FsbE1zIjo1MDAwfSwiYnVmZmVycyI6W3siYnl0ZUxlbmd0aCI6MzYsImJ5dGVPcmRlciI6ImxpdHRsZSIsImR0eXBlIjoiZjMyIiwibmFtZSI6InBvc2l0aW9ucyIsIm9mZnNldCI6MCwic2hhMjU2IjoiMTBkNzQxODk5MWEzMWVkYTQ3MjE1Mjc0MGUyNWJmMzhkMDZiMGFhNmJjYTFlN2NlZTFiMzU0NWE1Y2U4YmE1MSIsInNoYXBlIjpbMywzXSwic3RyaWRlcyI6WzEyLDRdfSx7ImJ5dGVMZW5ndGgiOjEyLCJieXRlT3JkZXIiOiJsaXR0bGUiLCJkdHlwZSI6InUzMiIsIm5hbWUiOiJpbmRpY2VzIiwib2Zmc2V0Ijo2NCwic2hhMjU2IjoiYWQ1ZGMxNDc4ZGUwNmE0YzI3MjhlYTUyOGJkOTM2MWE0Yjk0NWU5MmE0MTRiZjRkMTgwY2VkYWFlYWE1ZjRjYyIsInNoYXBlIjpbMSwzXSwic3RyaWRlcyI6WzEyLDRdfV0sImNhbGxlciI6eyJhY2NvdW50SWQiOiJhY2NvdW50LTEiLCJwcm9qZWN0SWQiOiJwcm9qZWN0LTEifSwiY2FuY2VsbGF0aW9uSWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDIiLCJjYXBhYmlsaXR5Ijp7Im5hbWUiOiJ0ZXN0LmVjaG8iLCJ2ZXJzaW9uIjoxfSwiaW5wdXQiOnsic2NoZW1hSWQiOiJ0ZXN0LmVjaG8uaW5wdXQiLCJzY2hlbWFTaGEyNTYiOiJjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjIiwidGV4dCI6IntcIm5vdGVcIjpcIkLDvGhuZSDoiJ7lj7Ag8J+OrVwifSJ9LCJraW5kIjoicmVxdWVzdCIsIm91dHB1dCI6eyJzY2hlbWFJZCI6InRlc3QuZWNoby5vdXRwdXQiLCJzY2hlbWFTaGEyNTYiOiJkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkIn0sInByb2ZpbGUiOnsiaWQiOiJmaXh0dXJlIiwicmV2aXNpb24iOiIxIiwic2hhMjU2IjoiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYiJ9LCJwcm90b2NvbCI6InNjZW5vZ3JhcGhpc3QubmF0aXZlLWNvbXB1dGUvdjEiLCJyZXF1ZXN0SWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDEiLCJzY2VuZSI6eyJiYXNlUmV2aXNpb24iOjcsInNjZW5lSWQiOiJzY2VuZS0xIiwic25hcHNob3RTaGEyNTYiOiJhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhIn19AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwD8AAAAAAAAAAAAAAAAAABDAbxKDOgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+   "frames": [],
+   "code": "BAD_FRAME"
+  },
+  {
+   "name": "another key",
+   "base64": "U05DMQEAAQADBQAAAgAAAIAAAAAAAAAAAQAAAAAAAAAIkdre3bg49R3xXhLqcO6V8Hc5Q4pQMlcf+68vR4yWtHsiYnVkZ2V0Ijp7Im1heE1lbW9yeUJ5dGVzIjoxMDczNzQxODI0LCJtYXhPdXRwdXRCeXRlcyI6MTA0ODU3NiwibWF4V2FsbE1zIjo1MDAwfSwiYnVmZmVycyI6W3siYnl0ZUxlbmd0aCI6MzYsImJ5dGVPcmRlciI6ImxpdHRsZSIsImR0eXBlIjoiZjMyIiwibmFtZSI6InBvc2l0aW9ucyIsIm9mZnNldCI6MCwic2hhMjU2IjoiMTBkNzQxODk5MWEzMWVkYTQ3MjE1Mjc0MGUyNWJmMzhkMDZiMGFhNmJjYTFlN2NlZTFiMzU0NWE1Y2U4YmE1MSIsInNoYXBlIjpbMywzXSwic3RyaWRlcyI6WzEyLDRdfSx7ImJ5dGVMZW5ndGgiOjEyLCJieXRlT3JkZXIiOiJsaXR0bGUiLCJkdHlwZSI6InUzMiIsIm5hbWUiOiJpbmRpY2VzIiwib2Zmc2V0Ijo2NCwic2hhMjU2IjoiYWQ1ZGMxNDc4ZGUwNmE0YzI3MjhlYTUyOGJkOTM2MWE0Yjk0NWU5MmE0MTRiZjRkMTgwY2VkYWFlYWE1ZjRjYyIsInNoYXBlIjpbMSwzXSwic3RyaWRlcyI6WzEyLDRdfV0sImNhbGxlciI6eyJhY2NvdW50SWQiOiJhY2NvdW50LTEiLCJwcm9qZWN0SWQiOiJwcm9qZWN0LTEifSwiY2FuY2VsbGF0aW9uSWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDIiLCJjYXBhYmlsaXR5Ijp7Im5hbWUiOiJ0ZXN0LmVjaG8iLCJ2ZXJzaW9uIjoxfSwiaW5wdXQiOnsic2NoZW1hSWQiOiJ0ZXN0LmVjaG8uaW5wdXQiLCJzY2hlbWFTaGEyNTYiOiJjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjIiwidGV4dCI6IntcIm5vdGVcIjpcIkLDvGhuZSDoiJ7lj7Ag8J+OrVwifSJ9LCJraW5kIjoicmVxdWVzdCIsIm91dHB1dCI6eyJzY2hlbWFJZCI6InRlc3QuZWNoby5vdXRwdXQiLCJzY2hlbWFTaGEyNTYiOiJkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkIn0sInByb2ZpbGUiOnsiaWQiOiJmaXh0dXJlIiwicmV2aXNpb24iOiIxIiwic2hhMjU2IjoiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYiJ9LCJwcm90b2NvbCI6InNjZW5vZ3JhcGhpc3QubmF0aXZlLWNvbXB1dGUvdjEiLCJyZXF1ZXN0SWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDEiLCJzY2VuZSI6eyJiYXNlUmV2aXNpb24iOjcsInNjZW5lSWQiOiJzY2VuZS0xIiwic25hcHNob3RTaGEyNTYiOiJhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhIn19AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwD8AAAAAAAAAAAAAAAAAABDAbxKDOgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+   "frames": [],
+   "code": "MAC_MISMATCH"
+  },
+  {
+   "name": "a changed document",
+   "base64": "U05DMQEAAQADBQAAAgAAAIAAAAAAAAAAAQAAAAAAAAAIkdre3bg49RzxXhLqcO6V8Hc5Q4pQMlcf+68vR4yWtHsiYnVkZ2R0Ijp7Im1heE1lbW9yeUJ5dGVzIjoxMDczNzQxODI0LCJtYXhPdXRwdXRCeXRlcyI6MTA0ODU3NiwibWF4V2FsbE1zIjo1MDAwfSwiYnVmZmVycyI6W3siYnl0ZUxlbmd0aCI6MzYsImJ5dGVPcmRlciI6ImxpdHRsZSIsImR0eXBlIjoiZjMyIiwibmFtZSI6InBvc2l0aW9ucyIsIm9mZnNldCI6MCwic2hhMjU2IjoiMTBkNzQxODk5MWEzMWVkYTQ3MjE1Mjc0MGUyNWJmMzhkMDZiMGFhNmJjYTFlN2NlZTFiMzU0NWE1Y2U4YmE1MSIsInNoYXBlIjpbMywzXSwic3RyaWRlcyI6WzEyLDRdfSx7ImJ5dGVMZW5ndGgiOjEyLCJieXRlT3JkZXIiOiJsaXR0bGUiLCJkdHlwZSI6InUzMiIsIm5hbWUiOiJpbmRpY2VzIiwib2Zmc2V0Ijo2NCwic2hhMjU2IjoiYWQ1ZGMxNDc4ZGUwNmE0YzI3MjhlYTUyOGJkOTM2MWE0Yjk0NWU5MmE0MTRiZjRkMTgwY2VkYWFlYWE1ZjRjYyIsInNoYXBlIjpbMSwzXSwic3RyaWRlcyI6WzEyLDRdfV0sImNhbGxlciI6eyJhY2NvdW50SWQiOiJhY2NvdW50LTEiLCJwcm9qZWN0SWQiOiJwcm9qZWN0LTEifSwiY2FuY2VsbGF0aW9uSWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDIiLCJjYXBhYmlsaXR5Ijp7Im5hbWUiOiJ0ZXN0LmVjaG8iLCJ2ZXJzaW9uIjoxfSwiaW5wdXQiOnsic2NoZW1hSWQiOiJ0ZXN0LmVjaG8uaW5wdXQiLCJzY2hlbWFTaGEyNTYiOiJjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjIiwidGV4dCI6IntcIm5vdGVcIjpcIkLDvGhuZSDoiJ7lj7Ag8J+OrVwifSJ9LCJraW5kIjoicmVxdWVzdCIsIm91dHB1dCI6eyJzY2hlbWFJZCI6InRlc3QuZWNoby5vdXRwdXQiLCJzY2hlbWFTaGEyNTYiOiJkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkIn0sInByb2ZpbGUiOnsiaWQiOiJmaXh0dXJlIiwicmV2aXNpb24iOiIxIiwic2hhMjU2IjoiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYiJ9LCJwcm90b2NvbCI6InNjZW5vZ3JhcGhpc3QubmF0aXZlLWNvbXB1dGUvdjEiLCJyZXF1ZXN0SWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDEiLCJzY2VuZSI6eyJiYXNlUmV2aXNpb24iOjcsInNjZW5lSWQiOiJzY2VuZS0xIiwic25hcHNob3RTaGEyNTYiOiJhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhIn19AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwD8AAAAAAAAAAAAAAAAAABDAbxKDOgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+   "frames": [],
+   "code": "MAC_MISMATCH"
+  },
+  {
+   "name": "a changed header",
+   "base64": "U05DMQEAAQADBQAAAgAAAIAAAAAAAAAAAgAAAAAAAAAIkdre3bg49RzxXhLqcO6V8Hc5Q4pQMlcf+68vR4yWtHsiYnVkZ2V0Ijp7Im1heE1lbW9yeUJ5dGVzIjoxMDczNzQxODI0LCJtYXhPdXRwdXRCeXRlcyI6MTA0ODU3NiwibWF4V2FsbE1zIjo1MDAwfSwiYnVmZmVycyI6W3siYnl0ZUxlbmd0aCI6MzYsImJ5dGVPcmRlciI6ImxpdHRsZSIsImR0eXBlIjoiZjMyIiwibmFtZSI6InBvc2l0aW9ucyIsIm9mZnNldCI6MCwic2hhMjU2IjoiMTBkNzQxODk5MWEzMWVkYTQ3MjE1Mjc0MGUyNWJmMzhkMDZiMGFhNmJjYTFlN2NlZTFiMzU0NWE1Y2U4YmE1MSIsInNoYXBlIjpbMywzXSwic3RyaWRlcyI6WzEyLDRdfSx7ImJ5dGVMZW5ndGgiOjEyLCJieXRlT3JkZXIiOiJsaXR0bGUiLCJkdHlwZSI6InUzMiIsIm5hbWUiOiJpbmRpY2VzIiwib2Zmc2V0Ijo2NCwic2hhMjU2IjoiYWQ1ZGMxNDc4ZGUwNmE0YzI3MjhlYTUyOGJkOTM2MWE0Yjk0NWU5MmE0MTRiZjRkMTgwY2VkYWFlYWE1ZjRjYyIsInNoYXBlIjpbMSwzXSwic3RyaWRlcyI6WzEyLDRdfV0sImNhbGxlciI6eyJhY2NvdW50SWQiOiJhY2NvdW50LTEiLCJwcm9qZWN0SWQiOiJwcm9qZWN0LTEifSwiY2FuY2VsbGF0aW9uSWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDIiLCJjYXBhYmlsaXR5Ijp7Im5hbWUiOiJ0ZXN0LmVjaG8iLCJ2ZXJzaW9uIjoxfSwiaW5wdXQiOnsic2NoZW1hSWQiOiJ0ZXN0LmVjaG8uaW5wdXQiLCJzY2hlbWFTaGEyNTYiOiJjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjIiwidGV4dCI6IntcIm5vdGVcIjpcIkLDvGhuZSDoiJ7lj7Ag8J+OrVwifSJ9LCJraW5kIjoicmVxdWVzdCIsIm91dHB1dCI6eyJzY2hlbWFJZCI6InRlc3QuZWNoby5vdXRwdXQiLCJzY2hlbWFTaGEyNTYiOiJkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkIn0sInByb2ZpbGUiOnsiaWQiOiJmaXh0dXJlIiwicmV2aXNpb24iOiIxIiwic2hhMjU2IjoiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYiJ9LCJwcm90b2NvbCI6InNjZW5vZ3JhcGhpc3QubmF0aXZlLWNvbXB1dGUvdjEiLCJyZXF1ZXN0SWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDEiLCJzY2VuZSI6eyJiYXNlUmV2aXNpb24iOjcsInNjZW5lSWQiOiJzY2VuZS0xIiwic25hcHNob3RTaGEyNTYiOiJhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhIn19AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwD8AAAAAAAAAAAAAAAAAABDAbxKDOgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+   "frames": [],
+   "code": "MAC_MISMATCH"
+  },
+  {
+   "name": "it starts at 2",
+   "base64": "U05DMQEAAQADBQAAAgAAAIAAAAAAAAAAAgAAAAAAAAA678lbOr0bTi/HqYkuWZWaunp9ISiIsMN2miyBsmjICHsiYnVkZ2V0Ijp7Im1heE1lbW9yeUJ5dGVzIjoxMDczNzQxODI0LCJtYXhPdXRwdXRCeXRlcyI6MTA0ODU3NiwibWF4V2FsbE1zIjo1MDAwfSwiYnVmZmVycyI6W3siYnl0ZUxlbmd0aCI6MzYsImJ5dGVPcmRlciI6ImxpdHRsZSIsImR0eXBlIjoiZjMyIiwibmFtZSI6InBvc2l0aW9ucyIsIm9mZnNldCI6MCwic2hhMjU2IjoiMTBkNzQxODk5MWEzMWVkYTQ3MjE1Mjc0MGUyNWJmMzhkMDZiMGFhNmJjYTFlN2NlZTFiMzU0NWE1Y2U4YmE1MSIsInNoYXBlIjpbMywzXSwic3RyaWRlcyI6WzEyLDRdfSx7ImJ5dGVMZW5ndGgiOjEyLCJieXRlT3JkZXIiOiJsaXR0bGUiLCJkdHlwZSI6InUzMiIsIm5hbWUiOiJpbmRpY2VzIiwib2Zmc2V0Ijo2NCwic2hhMjU2IjoiYWQ1ZGMxNDc4ZGUwNmE0YzI3MjhlYTUyOGJkOTM2MWE0Yjk0NWU5MmE0MTRiZjRkMTgwY2VkYWFlYWE1ZjRjYyIsInNoYXBlIjpbMSwzXSwic3RyaWRlcyI6WzEyLDRdfV0sImNhbGxlciI6eyJhY2NvdW50SWQiOiJhY2NvdW50LTEiLCJwcm9qZWN0SWQiOiJwcm9qZWN0LTEifSwiY2FuY2VsbGF0aW9uSWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDIiLCJjYXBhYmlsaXR5Ijp7Im5hbWUiOiJ0ZXN0LmVjaG8iLCJ2ZXJzaW9uIjoxfSwiaW5wdXQiOnsic2NoZW1hSWQiOiJ0ZXN0LmVjaG8uaW5wdXQiLCJzY2hlbWFTaGEyNTYiOiJjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjIiwidGV4dCI6IntcIm5vdGVcIjpcIkLDvGhuZSDoiJ7lj7Ag8J+OrVwifSJ9LCJraW5kIjoicmVxdWVzdCIsIm91dHB1dCI6eyJzY2hlbWFJZCI6InRlc3QuZWNoby5vdXRwdXQiLCJzY2hlbWFTaGEyNTYiOiJkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkIn0sInByb2ZpbGUiOnsiaWQiOiJmaXh0dXJlIiwicmV2aXNpb24iOiIxIiwic2hhMjU2IjoiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYiJ9LCJwcm90b2NvbCI6InNjZW5vZ3JhcGhpc3QubmF0aXZlLWNvbXB1dGUvdjEiLCJyZXF1ZXN0SWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDEiLCJzY2VuZSI6eyJiYXNlUmV2aXNpb24iOjcsInNjZW5lSWQiOiJzY2VuZS0xIiwic25hcHNob3RTaGEyNTYiOiJhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhIn19AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwD8AAAAAAAAAAAAAAAAAABDAbxKDOgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+   "frames": [],
+   "code": "SEQUENCE_MISMATCH"
+  },
+  {
+   "name": "the same frame twice",
+   "base64": "U05DMQEAAQADBQAAAgAAAIAAAAAAAAAAAQAAAAAAAAAIkdre3bg49RzxXhLqcO6V8Hc5Q4pQMlcf+68vR4yWtHsiYnVkZ2V0Ijp7Im1heE1lbW9yeUJ5dGVzIjoxMDczNzQxODI0LCJtYXhPdXRwdXRCeXRlcyI6MTA0ODU3NiwibWF4V2FsbE1zIjo1MDAwfSwiYnVmZmVycyI6W3siYnl0ZUxlbmd0aCI6MzYsImJ5dGVPcmRlciI6ImxpdHRsZSIsImR0eXBlIjoiZjMyIiwibmFtZSI6InBvc2l0aW9ucyIsIm9mZnNldCI6MCwic2hhMjU2IjoiMTBkNzQxODk5MWEzMWVkYTQ3MjE1Mjc0MGUyNWJmMzhkMDZiMGFhNmJjYTFlN2NlZTFiMzU0NWE1Y2U4YmE1MSIsInNoYXBlIjpbMywzXSwic3RyaWRlcyI6WzEyLDRdfSx7ImJ5dGVMZW5ndGgiOjEyLCJieXRlT3JkZXIiOiJsaXR0bGUiLCJkdHlwZSI6InUzMiIsIm5hbWUiOiJpbmRpY2VzIiwib2Zmc2V0Ijo2NCwic2hhMjU2IjoiYWQ1ZGMxNDc4ZGUwNmE0YzI3MjhlYTUyOGJkOTM2MWE0Yjk0NWU5MmE0MTRiZjRkMTgwY2VkYWFlYWE1ZjRjYyIsInNoYXBlIjpbMSwzXSwic3RyaWRlcyI6WzEyLDRdfV0sImNhbGxlciI6eyJhY2NvdW50SWQiOiJhY2NvdW50LTEiLCJwcm9qZWN0SWQiOiJwcm9qZWN0LTEifSwiY2FuY2VsbGF0aW9uSWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDIiLCJjYXBhYmlsaXR5Ijp7Im5hbWUiOiJ0ZXN0LmVjaG8iLCJ2ZXJzaW9uIjoxfSwiaW5wdXQiOnsic2NoZW1hSWQiOiJ0ZXN0LmVjaG8uaW5wdXQiLCJzY2hlbWFTaGEyNTYiOiJjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjIiwidGV4dCI6IntcIm5vdGVcIjpcIkLDvGhuZSDoiJ7lj7Ag8J+OrVwifSJ9LCJraW5kIjoicmVxdWVzdCIsIm91dHB1dCI6eyJzY2hlbWFJZCI6InRlc3QuZWNoby5vdXRwdXQiLCJzY2hlbWFTaGEyNTYiOiJkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkIn0sInByb2ZpbGUiOnsiaWQiOiJmaXh0dXJlIiwicmV2aXNpb24iOiIxIiwic2hhMjU2IjoiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYiJ9LCJwcm90b2NvbCI6InNjZW5vZ3JhcGhpc3QubmF0aXZlLWNvbXB1dGUvdjEiLCJyZXF1ZXN0SWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDEiLCJzY2VuZSI6eyJiYXNlUmV2aXNpb24iOjcsInNjZW5lSWQiOiJzY2VuZS0xIiwic25hcHNob3RTaGEyNTYiOiJhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhIn19AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwD8AAAAAAAAAAAAAAAAAABDAbxKDOgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAU05DMQEAAQADBQAAAgAAAIAAAAAAAAAAAQAAAAAAAAAIkdre3bg49RzxXhLqcO6V8Hc5Q4pQMlcf+68vR4yWtHsiYnVkZ2V0Ijp7Im1heE1lbW9yeUJ5dGVzIjoxMDczNzQxODI0LCJtYXhPdXRwdXRCeXRlcyI6MTA0ODU3NiwibWF4V2FsbE1zIjo1MDAwfSwiYnVmZmVycyI6W3siYnl0ZUxlbmd0aCI6MzYsImJ5dGVPcmRlciI6ImxpdHRsZSIsImR0eXBlIjoiZjMyIiwibmFtZSI6InBvc2l0aW9ucyIsIm9mZnNldCI6MCwic2hhMjU2IjoiMTBkNzQxODk5MWEzMWVkYTQ3MjE1Mjc0MGUyNWJmMzhkMDZiMGFhNmJjYTFlN2NlZTFiMzU0NWE1Y2U4YmE1MSIsInNoYXBlIjpbMywzXSwic3RyaWRlcyI6WzEyLDRdfSx7ImJ5dGVMZW5ndGgiOjEyLCJieXRlT3JkZXIiOiJsaXR0bGUiLCJkdHlwZSI6InUzMiIsIm5hbWUiOiJpbmRpY2VzIiwib2Zmc2V0Ijo2NCwic2hhMjU2IjoiYWQ1ZGMxNDc4ZGUwNmE0YzI3MjhlYTUyOGJkOTM2MWE0Yjk0NWU5MmE0MTRiZjRkMTgwY2VkYWFlYWE1ZjRjYyIsInNoYXBlIjpbMSwzXSwic3RyaWRlcyI6WzEyLDRdfV0sImNhbGxlciI6eyJhY2NvdW50SWQiOiJhY2NvdW50LTEiLCJwcm9qZWN0SWQiOiJwcm9qZWN0LTEifSwiY2FuY2VsbGF0aW9uSWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDIiLCJjYXBhYmlsaXR5Ijp7Im5hbWUiOiJ0ZXN0LmVjaG8iLCJ2ZXJzaW9uIjoxfSwiaW5wdXQiOnsic2NoZW1hSWQiOiJ0ZXN0LmVjaG8uaW5wdXQiLCJzY2hlbWFTaGEyNTYiOiJjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjIiwidGV4dCI6IntcIm5vdGVcIjpcIkLDvGhuZSDoiJ7lj7Ag8J+OrVwifSJ9LCJraW5kIjoicmVxdWVzdCIsIm91dHB1dCI6eyJzY2hlbWFJZCI6InRlc3QuZWNoby5vdXRwdXQiLCJzY2hlbWFTaGEyNTYiOiJkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkIn0sInByb2ZpbGUiOnsiaWQiOiJmaXh0dXJlIiwicmV2aXNpb24iOiIxIiwic2hhMjU2IjoiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYiJ9LCJwcm90b2NvbCI6InNjZW5vZ3JhcGhpc3QubmF0aXZlLWNvbXB1dGUvdjEiLCJyZXF1ZXN0SWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDEiLCJzY2VuZSI6eyJiYXNlUmV2aXNpb24iOjcsInNjZW5lSWQiOiJzY2VuZS0xIiwic25hcHNob3RTaGEyNTYiOiJhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhIn19AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwD8AAAAAAAAAAAAAAAAAABDAbxKDOgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+   "frames": [
+    {
+     "kind": "request"
+    }
+   ],
+   "code": "SEQUENCE_MISMATCH"
+  },
+  {
+   "name": "a frame is lost",
+   "base64": "U05DMQQAAQBmAQAAAAAAAAAAAAAAAAAAAQAAAAAAAAAWXjGJHVcnhIT3qI9TmmfKcQraZ2WoRMPm6ORnj68lZXsiYnVpbGQiOiJ0ZXN0IiwiY2FwYWJpbGl0aWVzIjpbeyJuYW1lIjoidGVzdC5lY2hvIiwidmVyc2lvbiI6MX1dLCJkZXZpY2VzIjpbeyJhdmFpbGFibGUiOnRydWUsImtpbmQiOiJjcHUiLCJuYW1lIjoiY3B1IiwicmVhc29uIjpudWxsfSx7ImF2YWlsYWJsZSI6ZmFsc2UsImtpbmQiOiJncHUiLCJuYW1lIjoibm9uZSIsInJlYXNvbiI6Im5vIGFjY2VsZXJhdG9yIG9uIHRoaXMgbWFjaGluZSJ9XSwia2luZCI6InJlYWR5IiwibWF4UGF5bG9hZEJ5dGVzIjoxMDczNzQxODI0LCJwcm90b2NvbCI6InNjZW5vZ3JhcGhpc3QubmF0aXZlLWNvbXB1dGUvdjEiLCJydW50aW1lIjp7Im5hbWUiOiJmaXh0dXJlIiwidmVyc2lvbiI6IjEifX0AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFNOQzEDAAEAdgAAAAAAAAAAAAAAAAAAAAMAAAAAAAAAdyVbBDpVhmBTWJwGTZoIBMg/eYjGF4BuA03Z7YO19Rh7ImNhbmNlbGxhdGlvbklkIjoiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAyIiwia2luZCI6ImNhbmNlbCIsInByb3RvY29sIjoic2Nlbm9ncmFwaGlzdC5uYXRpdmUtY29tcHV0ZS92MSJ9AAAAAAAAAAAAAA==",
+   "frames": [
+    {
+     "kind": "ready"
+    }
+   ],
+   "code": "SEQUENCE_MISMATCH"
+  },
+  {
+   "name": "the wrong type for the document",
+   "base64": "U05DMQIAAQADBQAAAgAAAIAAAAAAAAAAAQAAAAAAAACvYf4yVcJTzDUDqTj2A1IW7og6rnGCDDunz8Ou7WR6nXsiYnVkZ2V0Ijp7Im1heE1lbW9yeUJ5dGVzIjoxMDczNzQxODI0LCJtYXhPdXRwdXRCeXRlcyI6MTA0ODU3NiwibWF4V2FsbE1zIjo1MDAwfSwiYnVmZmVycyI6W3siYnl0ZUxlbmd0aCI6MzYsImJ5dGVPcmRlciI6ImxpdHRsZSIsImR0eXBlIjoiZjMyIiwibmFtZSI6InBvc2l0aW9ucyIsIm9mZnNldCI6MCwic2hhMjU2IjoiMTBkNzQxODk5MWEzMWVkYTQ3MjE1Mjc0MGUyNWJmMzhkMDZiMGFhNmJjYTFlN2NlZTFiMzU0NWE1Y2U4YmE1MSIsInNoYXBlIjpbMywzXSwic3RyaWRlcyI6WzEyLDRdfSx7ImJ5dGVMZW5ndGgiOjEyLCJieXRlT3JkZXIiOiJsaXR0bGUiLCJkdHlwZSI6InUzMiIsIm5hbWUiOiJpbmRpY2VzIiwib2Zmc2V0Ijo2NCwic2hhMjU2IjoiYWQ1ZGMxNDc4ZGUwNmE0YzI3MjhlYTUyOGJkOTM2MWE0Yjk0NWU5MmE0MTRiZjRkMTgwY2VkYWFlYWE1ZjRjYyIsInNoYXBlIjpbMSwzXSwic3RyaWRlcyI6WzEyLDRdfV0sImNhbGxlciI6eyJhY2NvdW50SWQiOiJhY2NvdW50LTEiLCJwcm9qZWN0SWQiOiJwcm9qZWN0LTEifSwiY2FuY2VsbGF0aW9uSWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDIiLCJjYXBhYmlsaXR5Ijp7Im5hbWUiOiJ0ZXN0LmVjaG8iLCJ2ZXJzaW9uIjoxfSwiaW5wdXQiOnsic2NoZW1hSWQiOiJ0ZXN0LmVjaG8uaW5wdXQiLCJzY2hlbWFTaGEyNTYiOiJjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjIiwidGV4dCI6IntcIm5vdGVcIjpcIkLDvGhuZSDoiJ7lj7Ag8J+OrVwifSJ9LCJraW5kIjoicmVxdWVzdCIsIm91dHB1dCI6eyJzY2hlbWFJZCI6InRlc3QuZWNoby5vdXRwdXQiLCJzY2hlbWFTaGEyNTYiOiJkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkIn0sInByb2ZpbGUiOnsiaWQiOiJmaXh0dXJlIiwicmV2aXNpb24iOiIxIiwic2hhMjU2IjoiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYiJ9LCJwcm90b2NvbCI6InNjZW5vZ3JhcGhpc3QubmF0aXZlLWNvbXB1dGUvdjEiLCJyZXF1ZXN0SWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDEiLCJzY2VuZSI6eyJiYXNlUmV2aXNpb24iOjcsInNjZW5lSWQiOiJzY2VuZS0xIiwic25hcHNob3RTaGEyNTYiOiJhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhIn19AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwD8AAAAAAAAAAAAAAAAAABDAbxKDOgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+   "frames": [],
+   "code": "CONTRACT_VIOLATION"
+  },
+  {
+   "name": "dirty padding after the document",
+   "base64": "U05DMQEAAQCJAwAAAAAAAAAAAAAAAAAAAQAAAAAAAAByMYhggZgYu/sVznAW4SWIT8AcVJ9PDYixDIVVOR64NnsiYnVkZ2V0Ijp7Im1heE1lbW9yeUJ5dGVzIjoxMDczNzQxODI0LCJtYXhPdXRwdXRCeXRlcyI6MTA0ODU3NiwibWF4V2FsbE1zIjo1MDAwfSwiYnVmZmVycyI6W10sImNhbGxlciI6eyJhY2NvdW50SWQiOiJhY2NvdW50LTEiLCJwcm9qZWN0SWQiOiJwcm9qZWN0LTEifSwiY2FuY2VsbGF0aW9uSWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDIiLCJjYXBhYmlsaXR5Ijp7Im5hbWUiOiJ0ZXN0LmVjaG8iLCJ2ZXJzaW9uIjoxfSwiaW5wdXQiOnsic2NoZW1hSWQiOiJ0ZXN0LmVjaG8uaW5wdXQiLCJzY2hlbWFTaGEyNTYiOiJjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjIiwidGV4dCI6IntcIm5vdGVcIjpcIkLDvGhuZSDoiJ7lj7Ag8J+OrVwifSJ9LCJraW5kIjoicmVxdWVzdCIsIm91dHB1dCI6eyJzY2hlbWFJZCI6InRlc3QuZWNoby5vdXRwdXQiLCJzY2hlbWFTaGEyNTYiOiJkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkIn0sInByb2ZpbGUiOnsiaWQiOiJmaXh0dXJlIiwicmV2aXNpb24iOiIxIiwic2hhMjU2IjoiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYiJ9LCJwcm90b2NvbCI6InNjZW5vZ3JhcGhpc3QubmF0aXZlLWNvbXB1dGUvdjEiLCJyZXF1ZXN0SWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDEiLCJzY2VuZSI6eyJiYXNlUmV2aXNpb24iOjcsInNjZW5lSWQiOiJzY2VuZS0xIiwic25hcHNob3RTaGEyNTYiOiJhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhIn19AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQ==",
+   "frames": [],
+   "code": "BAD_FRAME"
+  },
+  {
+   "name": "dirty padding after a buffer",
+   "base64": "U05DMQEAAQADBQAAAgAAAIAAAAAAAAAAAQAAAAAAAAAIkdre3bg49RzxXhLqcO6V8Hc5Q4pQMlcf+68vR4yWtHsiYnVkZ2V0Ijp7Im1heE1lbW9yeUJ5dGVzIjoxMDczNzQxODI0LCJtYXhPdXRwdXRCeXRlcyI6MTA0ODU3NiwibWF4V2FsbE1zIjo1MDAwfSwiYnVmZmVycyI6W3siYnl0ZUxlbmd0aCI6MzYsImJ5dGVPcmRlciI6ImxpdHRsZSIsImR0eXBlIjoiZjMyIiwibmFtZSI6InBvc2l0aW9ucyIsIm9mZnNldCI6MCwic2hhMjU2IjoiMTBkNzQxODk5MWEzMWVkYTQ3MjE1Mjc0MGUyNWJmMzhkMDZiMGFhNmJjYTFlN2NlZTFiMzU0NWE1Y2U4YmE1MSIsInNoYXBlIjpbMywzXSwic3RyaWRlcyI6WzEyLDRdfSx7ImJ5dGVMZW5ndGgiOjEyLCJieXRlT3JkZXIiOiJsaXR0bGUiLCJkdHlwZSI6InUzMiIsIm5hbWUiOiJpbmRpY2VzIiwib2Zmc2V0Ijo2NCwic2hhMjU2IjoiYWQ1ZGMxNDc4ZGUwNmE0YzI3MjhlYTUyOGJkOTM2MWE0Yjk0NWU5MmE0MTRiZjRkMTgwY2VkYWFlYWE1ZjRjYyIsInNoYXBlIjpbMSwzXSwic3RyaWRlcyI6WzEyLDRdfV0sImNhbGxlciI6eyJhY2NvdW50SWQiOiJhY2NvdW50LTEiLCJwcm9qZWN0SWQiOiJwcm9qZWN0LTEifSwiY2FuY2VsbGF0aW9uSWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDIiLCJjYXBhYmlsaXR5Ijp7Im5hbWUiOiJ0ZXN0LmVjaG8iLCJ2ZXJzaW9uIjoxfSwiaW5wdXQiOnsic2NoZW1hSWQiOiJ0ZXN0LmVjaG8uaW5wdXQiLCJzY2hlbWFTaGEyNTYiOiJjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjIiwidGV4dCI6IntcIm5vdGVcIjpcIkLDvGhuZSDoiJ7lj7Ag8J+OrVwifSJ9LCJraW5kIjoicmVxdWVzdCIsIm91dHB1dCI6eyJzY2hlbWFJZCI6InRlc3QuZWNoby5vdXRwdXQiLCJzY2hlbWFTaGEyNTYiOiJkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkIn0sInByb2ZpbGUiOnsiaWQiOiJmaXh0dXJlIiwicmV2aXNpb24iOiIxIiwic2hhMjU2IjoiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYiJ9LCJwcm90b2NvbCI6InNjZW5vZ3JhcGhpc3QubmF0aXZlLWNvbXB1dGUvdjEiLCJyZXF1ZXN0SWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDEiLCJzY2VuZSI6eyJiYXNlUmV2aXNpb24iOjcsInNjZW5lSWQiOiJzY2VuZS0xIiwic25hcHNob3RTaGEyNTYiOiJhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhIn19AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwD8AAAAAAAAAAAAAAAAAABDAbxKDOgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB",
+   "frames": [],
+   "code": "BAD_FRAME"
+  },
+  {
+   "name": "a changed number",
+   "base64": "U05DMQEAAQADBQAAAgAAAIAAAAAAAAAAAQAAAAAAAAAIkdre3bg49RzxXhLqcO6V8Hc5Q4pQMlcf+68vR4yWtHsiYnVkZ2V0Ijp7Im1heE1lbW9yeUJ5dGVzIjoxMDczNzQxODI0LCJtYXhPdXRwdXRCeXRlcyI6MTA0ODU3NiwibWF4V2FsbE1zIjo1MDAwfSwiYnVmZmVycyI6W3siYnl0ZUxlbmd0aCI6MzYsImJ5dGVPcmRlciI6ImxpdHRsZSIsImR0eXBlIjoiZjMyIiwibmFtZSI6InBvc2l0aW9ucyIsIm9mZnNldCI6MCwic2hhMjU2IjoiMTBkNzQxODk5MWEzMWVkYTQ3MjE1Mjc0MGUyNWJmMzhkMDZiMGFhNmJjYTFlN2NlZTFiMzU0NWE1Y2U4YmE1MSIsInNoYXBlIjpbMywzXSwic3RyaWRlcyI6WzEyLDRdfSx7ImJ5dGVMZW5ndGgiOjEyLCJieXRlT3JkZXIiOiJsaXR0bGUiLCJkdHlwZSI6InUzMiIsIm5hbWUiOiJpbmRpY2VzIiwib2Zmc2V0Ijo2NCwic2hhMjU2IjoiYWQ1ZGMxNDc4ZGUwNmE0YzI3MjhlYTUyOGJkOTM2MWE0Yjk0NWU5MmE0MTRiZjRkMTgwY2VkYWFlYWE1ZjRjYyIsInNoYXBlIjpbMSwzXSwic3RyaWRlcyI6WzEyLDRdfV0sImNhbGxlciI6eyJhY2NvdW50SWQiOiJhY2NvdW50LTEiLCJwcm9qZWN0SWQiOiJwcm9qZWN0LTEifSwiY2FuY2VsbGF0aW9uSWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDIiLCJjYXBhYmlsaXR5Ijp7Im5hbWUiOiJ0ZXN0LmVjaG8iLCJ2ZXJzaW9uIjoxfSwiaW5wdXQiOnsic2NoZW1hSWQiOiJ0ZXN0LmVjaG8uaW5wdXQiLCJzY2hlbWFTaGEyNTYiOiJjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjIiwidGV4dCI6IntcIm5vdGVcIjpcIkLDvGhuZSDoiJ7lj7Ag8J+OrVwifSJ9LCJraW5kIjoicmVxdWVzdCIsIm91dHB1dCI6eyJzY2hlbWFJZCI6InRlc3QuZWNoby5vdXRwdXQiLCJzY2hlbWFTaGEyNTYiOiJkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkIn0sInByb2ZpbGUiOnsiaWQiOiJmaXh0dXJlIiwicmV2aXNpb24iOiIxIiwic2hhMjU2IjoiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYiJ9LCJwcm90b2NvbCI6InNjZW5vZ3JhcGhpc3QubmF0aXZlLWNvbXB1dGUvdjEiLCJyZXF1ZXN0SWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDEiLCJzY2VuZSI6eyJiYXNlUmV2aXNpb24iOjcsInNjZW5lSWQiOiJzY2VuZS0xIiwic25hcHNob3RTaGEyNTYiOiJhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhIn19AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABwD8AAAAAAAAAAAAAAAAAABDAbxKDOgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+   "frames": [],
+   "code": "BUFFER_DIGEST_MISMATCH"
+  },
+  {
+   "name": "the document counts one buffer more",
+   "base64": "U05DMQEAAQADBQAAAQAAAIAAAAAAAAAAAQAAAAAAAADeQPMA6fzfDj6rI+wpEJtn3V4U/ghSjm3U71WAonjy2HsiYnVkZ2V0Ijp7Im1heE1lbW9yeUJ5dGVzIjoxMDczNzQxODI0LCJtYXhPdXRwdXRCeXRlcyI6MTA0ODU3NiwibWF4V2FsbE1zIjo1MDAwfSwiYnVmZmVycyI6W3siYnl0ZUxlbmd0aCI6MzYsImJ5dGVPcmRlciI6ImxpdHRsZSIsImR0eXBlIjoiZjMyIiwibmFtZSI6InBvc2l0aW9ucyIsIm9mZnNldCI6MCwic2hhMjU2IjoiMTBkNzQxODk5MWEzMWVkYTQ3MjE1Mjc0MGUyNWJmMzhkMDZiMGFhNmJjYTFlN2NlZTFiMzU0NWE1Y2U4YmE1MSIsInNoYXBlIjpbMywzXSwic3RyaWRlcyI6WzEyLDRdfSx7ImJ5dGVMZW5ndGgiOjEyLCJieXRlT3JkZXIiOiJsaXR0bGUiLCJkdHlwZSI6InUzMiIsIm5hbWUiOiJpbmRpY2VzIiwib2Zmc2V0Ijo2NCwic2hhMjU2IjoiYWQ1ZGMxNDc4ZGUwNmE0YzI3MjhlYTUyOGJkOTM2MWE0Yjk0NWU5MmE0MTRiZjRkMTgwY2VkYWFlYWE1ZjRjYyIsInNoYXBlIjpbMSwzXSwic3RyaWRlcyI6WzEyLDRdfV0sImNhbGxlciI6eyJhY2NvdW50SWQiOiJhY2NvdW50LTEiLCJwcm9qZWN0SWQiOiJwcm9qZWN0LTEifSwiY2FuY2VsbGF0aW9uSWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDIiLCJjYXBhYmlsaXR5Ijp7Im5hbWUiOiJ0ZXN0LmVjaG8iLCJ2ZXJzaW9uIjoxfSwiaW5wdXQiOnsic2NoZW1hSWQiOiJ0ZXN0LmVjaG8uaW5wdXQiLCJzY2hlbWFTaGEyNTYiOiJjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjIiwidGV4dCI6IntcIm5vdGVcIjpcIkLDvGhuZSDoiJ7lj7Ag8J+OrVwifSJ9LCJraW5kIjoicmVxdWVzdCIsIm91dHB1dCI6eyJzY2hlbWFJZCI6InRlc3QuZWNoby5vdXRwdXQiLCJzY2hlbWFTaGEyNTYiOiJkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkIn0sInByb2ZpbGUiOnsiaWQiOiJmaXh0dXJlIiwicmV2aXNpb24iOiIxIiwic2hhMjU2IjoiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYiJ9LCJwcm90b2NvbCI6InNjZW5vZ3JhcGhpc3QubmF0aXZlLWNvbXB1dGUvdjEiLCJyZXF1ZXN0SWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDEiLCJzY2VuZSI6eyJiYXNlUmV2aXNpb24iOjcsInNjZW5lSWQiOiJzY2VuZS0xIiwic25hcHNob3RTaGEyNTYiOiJhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhIn19AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwD8AAAAAAAAAAAAAAAAAABDAbxKDOgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+   "frames": [],
+   "code": "BUFFER_MISMATCH"
+  },
+  {
+   "name": "a wrong shape",
+   "base64": "U05DMQEAAQADBQAAAgAAAIAAAAAAAAAAAQAAAAAAAAA+PXV5c3GGVjl9X9P+Te+rHk29GRJWQnF73LCc/SAT+XsiYnVkZ2V0Ijp7Im1heE1lbW9yeUJ5dGVzIjoxMDczNzQxODI0LCJtYXhPdXRwdXRCeXRlcyI6MTA0ODU3NiwibWF4V2FsbE1zIjo1MDAwfSwiYnVmZmVycyI6W3siYnl0ZUxlbmd0aCI6MzYsImJ5dGVPcmRlciI6ImxpdHRsZSIsImR0eXBlIjoiZjMyIiwibmFtZSI6InBvc2l0aW9ucyIsIm9mZnNldCI6MCwic2hhMjU2IjoiMTBkNzQxODk5MWEzMWVkYTQ3MjE1Mjc0MGUyNWJmMzhkMDZiMGFhNmJjYTFlN2NlZTFiMzU0NWE1Y2U4YmE1MSIsInNoYXBlIjpbMyw0XSwic3RyaWRlcyI6WzEyLDRdfSx7ImJ5dGVMZW5ndGgiOjEyLCJieXRlT3JkZXIiOiJsaXR0bGUiLCJkdHlwZSI6InUzMiIsIm5hbWUiOiJpbmRpY2VzIiwib2Zmc2V0Ijo2NCwic2hhMjU2IjoiYWQ1ZGMxNDc4ZGUwNmE0YzI3MjhlYTUyOGJkOTM2MWE0Yjk0NWU5MmE0MTRiZjRkMTgwY2VkYWFlYWE1ZjRjYyIsInNoYXBlIjpbMSwzXSwic3RyaWRlcyI6WzEyLDRdfV0sImNhbGxlciI6eyJhY2NvdW50SWQiOiJhY2NvdW50LTEiLCJwcm9qZWN0SWQiOiJwcm9qZWN0LTEifSwiY2FuY2VsbGF0aW9uSWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDIiLCJjYXBhYmlsaXR5Ijp7Im5hbWUiOiJ0ZXN0LmVjaG8iLCJ2ZXJzaW9uIjoxfSwiaW5wdXQiOnsic2NoZW1hSWQiOiJ0ZXN0LmVjaG8uaW5wdXQiLCJzY2hlbWFTaGEyNTYiOiJjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjIiwidGV4dCI6IntcIm5vdGVcIjpcIkLDvGhuZSDoiJ7lj7Ag8J+OrVwifSJ9LCJraW5kIjoicmVxdWVzdCIsIm91dHB1dCI6eyJzY2hlbWFJZCI6InRlc3QuZWNoby5vdXRwdXQiLCJzY2hlbWFTaGEyNTYiOiJkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkIn0sInByb2ZpbGUiOnsiaWQiOiJmaXh0dXJlIiwicmV2aXNpb24iOiIxIiwic2hhMjU2IjoiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYiJ9LCJwcm90b2NvbCI6InNjZW5vZ3JhcGhpc3QubmF0aXZlLWNvbXB1dGUvdjEiLCJyZXF1ZXN0SWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDEiLCJzY2VuZSI6eyJiYXNlUmV2aXNpb24iOjcsInNjZW5lSWQiOiJzY2VuZS0xIiwic25hcHNob3RTaGEyNTYiOiJhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhIn19AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwD8AAAAAAAAAAAAAAAAAABDAbxKDOgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+   "frames": [],
+   "code": "BUFFER_MISMATCH"
+  },
+  {
+   "name": "a shape that overflows",
+   "base64": "U05DMQEAAQAqBQAAAgAAAIAAAAAAAAAAAQAAAAAAAABXPRA+OL6Pd66pgCZe7f0ZnQcA5zDmM89A3QZNNpytiHsiYnVkZ2V0Ijp7Im1heE1lbW9yeUJ5dGVzIjoxMDczNzQxODI0LCJtYXhPdXRwdXRCeXRlcyI6MTA0ODU3NiwibWF4V2FsbE1zIjo1MDAwfSwiYnVmZmVycyI6W3siYnl0ZUxlbmd0aCI6MzYsImJ5dGVPcmRlciI6ImxpdHRsZSIsImR0eXBlIjoiZjMyIiwibmFtZSI6InBvc2l0aW9ucyIsIm9mZnNldCI6MCwic2hhMjU2IjoiMTBkNzQxODk5MWEzMWVkYTQ3MjE1Mjc0MGUyNWJmMzhkMDZiMGFhNmJjYTFlN2NlZTFiMzU0NWE1Y2U4YmE1MSIsInNoYXBlIjpbMTA5OTUxMTYyNzc3NiwxMDk5NTExNjI3Nzc2LDEwOTk1MTE2Mjc3NzZdLCJzdHJpZGVzIjpbMCwwLDRdfSx7ImJ5dGVMZW5ndGgiOjEyLCJieXRlT3JkZXIiOiJsaXR0bGUiLCJkdHlwZSI6InUzMiIsIm5hbWUiOiJpbmRpY2VzIiwib2Zmc2V0Ijo2NCwic2hhMjU2IjoiYWQ1ZGMxNDc4ZGUwNmE0YzI3MjhlYTUyOGJkOTM2MWE0Yjk0NWU5MmE0MTRiZjRkMTgwY2VkYWFlYWE1ZjRjYyIsInNoYXBlIjpbMSwzXSwic3RyaWRlcyI6WzEyLDRdfV0sImNhbGxlciI6eyJhY2NvdW50SWQiOiJhY2NvdW50LTEiLCJwcm9qZWN0SWQiOiJwcm9qZWN0LTEifSwiY2FuY2VsbGF0aW9uSWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDIiLCJjYXBhYmlsaXR5Ijp7Im5hbWUiOiJ0ZXN0LmVjaG8iLCJ2ZXJzaW9uIjoxfSwiaW5wdXQiOnsic2NoZW1hSWQiOiJ0ZXN0LmVjaG8uaW5wdXQiLCJzY2hlbWFTaGEyNTYiOiJjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjIiwidGV4dCI6IntcIm5vdGVcIjpcIkLDvGhuZSDoiJ7lj7Ag8J+OrVwifSJ9LCJraW5kIjoicmVxdWVzdCIsIm91dHB1dCI6eyJzY2hlbWFJZCI6InRlc3QuZWNoby5vdXRwdXQiLCJzY2hlbWFTaGEyNTYiOiJkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkIn0sInByb2ZpbGUiOnsiaWQiOiJmaXh0dXJlIiwicmV2aXNpb24iOiIxIiwic2hhMjU2IjoiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYiJ9LCJwcm90b2NvbCI6InNjZW5vZ3JhcGhpc3QubmF0aXZlLWNvbXB1dGUvdjEiLCJyZXF1ZXN0SWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDEiLCJzY2VuZSI6eyJiYXNlUmV2aXNpb24iOjcsInNjZW5lSWQiOiJzY2VuZS0xIiwic25hcHNob3RTaGEyNTYiOiJhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhIn19AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwD8AAAAAAAAAAAAAAAAAABDAbxKDOgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+   "frames": [],
+   "code": "BUFFER_MISMATCH"
+  },
+  {
+   "name": "strides of an interleaved array",
+   "base64": "U05DMQEAAQADBQAAAgAAAIAAAAAAAAAAAQAAAAAAAAAho/hsZvjkUg40Nm1TCdy2QzPCbW0N0agidT5Q4cKeW3siYnVkZ2V0Ijp7Im1heE1lbW9yeUJ5dGVzIjoxMDczNzQxODI0LCJtYXhPdXRwdXRCeXRlcyI6MTA0ODU3NiwibWF4V2FsbE1zIjo1MDAwfSwiYnVmZmVycyI6W3siYnl0ZUxlbmd0aCI6MzYsImJ5dGVPcmRlciI6ImxpdHRsZSIsImR0eXBlIjoiZjMyIiwibmFtZSI6InBvc2l0aW9ucyIsIm9mZnNldCI6MCwic2hhMjU2IjoiMTBkNzQxODk5MWEzMWVkYTQ3MjE1Mjc0MGUyNWJmMzhkMDZiMGFhNmJjYTFlN2NlZTFiMzU0NWE1Y2U4YmE1MSIsInNoYXBlIjpbMywzXSwic3RyaWRlcyI6WzI0LDRdfSx7ImJ5dGVMZW5ndGgiOjEyLCJieXRlT3JkZXIiOiJsaXR0bGUiLCJkdHlwZSI6InUzMiIsIm5hbWUiOiJpbmRpY2VzIiwib2Zmc2V0Ijo2NCwic2hhMjU2IjoiYWQ1ZGMxNDc4ZGUwNmE0YzI3MjhlYTUyOGJkOTM2MWE0Yjk0NWU5MmE0MTRiZjRkMTgwY2VkYWFlYWE1ZjRjYyIsInNoYXBlIjpbMSwzXSwic3RyaWRlcyI6WzEyLDRdfV0sImNhbGxlciI6eyJhY2NvdW50SWQiOiJhY2NvdW50LTEiLCJwcm9qZWN0SWQiOiJwcm9qZWN0LTEifSwiY2FuY2VsbGF0aW9uSWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDIiLCJjYXBhYmlsaXR5Ijp7Im5hbWUiOiJ0ZXN0LmVjaG8iLCJ2ZXJzaW9uIjoxfSwiaW5wdXQiOnsic2NoZW1hSWQiOiJ0ZXN0LmVjaG8uaW5wdXQiLCJzY2hlbWFTaGEyNTYiOiJjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjIiwidGV4dCI6IntcIm5vdGVcIjpcIkLDvGhuZSDoiJ7lj7Ag8J+OrVwifSJ9LCJraW5kIjoicmVxdWVzdCIsIm91dHB1dCI6eyJzY2hlbWFJZCI6InRlc3QuZWNoby5vdXRwdXQiLCJzY2hlbWFTaGEyNTYiOiJkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkIn0sInByb2ZpbGUiOnsiaWQiOiJmaXh0dXJlIiwicmV2aXNpb24iOiIxIiwic2hhMjU2IjoiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYiJ9LCJwcm90b2NvbCI6InNjZW5vZ3JhcGhpc3QubmF0aXZlLWNvbXB1dGUvdjEiLCJyZXF1ZXN0SWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDEiLCJzY2VuZSI6eyJiYXNlUmV2aXNpb24iOjcsInNjZW5lSWQiOiJzY2VuZS0xIiwic25hcHNob3RTaGEyNTYiOiJhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhIn19AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwD8AAAAAAAAAAAAAAAAAABDAbxKDOgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+   "frames": [],
+   "code": "BUFFER_MISMATCH"
+  },
+  {
+   "name": "strides for another rank",
+   "base64": "U05DMQEAAQAABQAAAgAAAIAAAAAAAAAAAQAAAAAAAADhKACXgcd81FBeSNgiamg2ydjhqZ/RX0hj8n2Ylsp6CnsiYnVkZ2V0Ijp7Im1heE1lbW9yeUJ5dGVzIjoxMDczNzQxODI0LCJtYXhPdXRwdXRCeXRlcyI6MTA0ODU3NiwibWF4V2FsbE1zIjo1MDAwfSwiYnVmZmVycyI6W3siYnl0ZUxlbmd0aCI6MzYsImJ5dGVPcmRlciI6ImxpdHRsZSIsImR0eXBlIjoiZjMyIiwibmFtZSI6InBvc2l0aW9ucyIsIm9mZnNldCI6MCwic2hhMjU2IjoiMTBkNzQxODk5MWEzMWVkYTQ3MjE1Mjc0MGUyNWJmMzhkMDZiMGFhNmJjYTFlN2NlZTFiMzU0NWE1Y2U4YmE1MSIsInNoYXBlIjpbMywzXSwic3RyaWRlcyI6WzRdfSx7ImJ5dGVMZW5ndGgiOjEyLCJieXRlT3JkZXIiOiJsaXR0bGUiLCJkdHlwZSI6InUzMiIsIm5hbWUiOiJpbmRpY2VzIiwib2Zmc2V0Ijo2NCwic2hhMjU2IjoiYWQ1ZGMxNDc4ZGUwNmE0YzI3MjhlYTUyOGJkOTM2MWE0Yjk0NWU5MmE0MTRiZjRkMTgwY2VkYWFlYWE1ZjRjYyIsInNoYXBlIjpbMSwzXSwic3RyaWRlcyI6WzEyLDRdfV0sImNhbGxlciI6eyJhY2NvdW50SWQiOiJhY2NvdW50LTEiLCJwcm9qZWN0SWQiOiJwcm9qZWN0LTEifSwiY2FuY2VsbGF0aW9uSWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDIiLCJjYXBhYmlsaXR5Ijp7Im5hbWUiOiJ0ZXN0LmVjaG8iLCJ2ZXJzaW9uIjoxfSwiaW5wdXQiOnsic2NoZW1hSWQiOiJ0ZXN0LmVjaG8uaW5wdXQiLCJzY2hlbWFTaGEyNTYiOiJjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjIiwidGV4dCI6IntcIm5vdGVcIjpcIkLDvGhuZSDoiJ7lj7Ag8J+OrVwifSJ9LCJraW5kIjoicmVxdWVzdCIsIm91dHB1dCI6eyJzY2hlbWFJZCI6InRlc3QuZWNoby5vdXRwdXQiLCJzY2hlbWFTaGEyNTYiOiJkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkIn0sInByb2ZpbGUiOnsiaWQiOiJmaXh0dXJlIiwicmV2aXNpb24iOiIxIiwic2hhMjU2IjoiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYiJ9LCJwcm90b2NvbCI6InNjZW5vZ3JhcGhpc3QubmF0aXZlLWNvbXB1dGUvdjEiLCJyZXF1ZXN0SWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDEiLCJzY2VuZSI6eyJiYXNlUmV2aXNpb24iOjcsInNjZW5lSWQiOiJzY2VuZS0xIiwic25hcHNob3RTaGEyNTYiOiJhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhIn19AAAAAAAAAAAAAAAAAADAPwAAAAAAAAAAAAAAAAAAEMBvEoM6AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAAAAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+   "frames": [],
+   "code": "BUFFER_MISMATCH"
+  },
+  {
+   "name": "two buffers in one place",
+   "base64": "U05DMQEAAQAEBQAAAgAAAIAAAAAAAAAAAQAAAAAAAACGVdq4fVTwNcE3OHs3e2C9pL7hUAvClAfSP5bxbnb4a3siYnVkZ2V0Ijp7Im1heE1lbW9yeUJ5dGVzIjoxMDczNzQxODI0LCJtYXhPdXRwdXRCeXRlcyI6MTA0ODU3NiwibWF4V2FsbE1zIjo1MDAwfSwiYnVmZmVycyI6W3siYnl0ZUxlbmd0aCI6MzYsImJ5dGVPcmRlciI6ImxpdHRsZSIsImR0eXBlIjoiZjMyIiwibmFtZSI6InBvc2l0aW9ucyIsIm9mZnNldCI6NjQsInNoYTI1NiI6IjEwZDc0MTg5OTFhMzFlZGE0NzIxNTI3NDBlMjViZjM4ZDA2YjBhYTZiY2ExZTdjZWUxYjM1NDVhNWNlOGJhNTEiLCJzaGFwZSI6WzMsM10sInN0cmlkZXMiOlsxMiw0XX0seyJieXRlTGVuZ3RoIjoxMiwiYnl0ZU9yZGVyIjoibGl0dGxlIiwiZHR5cGUiOiJ1MzIiLCJuYW1lIjoiaW5kaWNlcyIsIm9mZnNldCI6NjQsInNoYTI1NiI6ImFkNWRjMTQ3OGRlMDZhNGMyNzI4ZWE1MjhiZDkzNjFhNGI5NDVlOTJhNDE0YmY0ZDE4MGNlZGFhZWFhNWY0Y2MiLCJzaGFwZSI6WzEsM10sInN0cmlkZXMiOlsxMiw0XX1dLCJjYWxsZXIiOnsiYWNjb3VudElkIjoiYWNjb3VudC0xIiwicHJvamVjdElkIjoicHJvamVjdC0xIn0sImNhbmNlbGxhdGlvbklkIjoiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAyIiwiY2FwYWJpbGl0eSI6eyJuYW1lIjoidGVzdC5lY2hvIiwidmVyc2lvbiI6MX0sImlucHV0Ijp7InNjaGVtYUlkIjoidGVzdC5lY2hvLmlucHV0Iiwic2NoZW1hU2hhMjU2IjoiY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjYyIsInRleHQiOiJ7XCJub3RlXCI6XCJCw7xobmUg6Iie5Y+wIPCfjq1cIn0ifSwia2luZCI6InJlcXVlc3QiLCJvdXRwdXQiOnsic2NoZW1hSWQiOiJ0ZXN0LmVjaG8ub3V0cHV0Iiwic2NoZW1hU2hhMjU2IjoiZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZCJ9LCJwcm9maWxlIjp7ImlkIjoiZml4dHVyZSIsInJldmlzaW9uIjoiMSIsInNoYTI1NiI6ImJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmIifSwicHJvdG9jb2wiOiJzY2Vub2dyYXBoaXN0Lm5hdGl2ZS1jb21wdXRlL3YxIiwicmVxdWVzdElkIjoiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwic2NlbmUiOnsiYmFzZVJldmlzaW9uIjo3LCJzY2VuZUlkIjoic2NlbmUtMSIsInNuYXBzaG90U2hhMjU2IjoiYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYSJ9fQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwD8AAAAAAAAAAAAAAAAAABDAbxKDOgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+   "frames": [],
+   "code": "BUFFER_MISMATCH"
+  },
+  {
+   "name": "one name twice",
+   "base64": "U05DMQEAAQABBQAAAgAAAIAAAAAAAAAAAQAAAAAAAADHx9evY2Kf1H1zKguPLqFIg1mGwFUOPYnByJnv+d3bsnsiYnVkZ2V0Ijp7Im1heE1lbW9yeUJ5dGVzIjoxMDczNzQxODI0LCJtYXhPdXRwdXRCeXRlcyI6MTA0ODU3NiwibWF4V2FsbE1zIjo1MDAwfSwiYnVmZmVycyI6W3siYnl0ZUxlbmd0aCI6MzYsImJ5dGVPcmRlciI6ImxpdHRsZSIsImR0eXBlIjoiZjMyIiwibmFtZSI6ImluZGljZXMiLCJvZmZzZXQiOjAsInNoYTI1NiI6IjEwZDc0MTg5OTFhMzFlZGE0NzIxNTI3NDBlMjViZjM4ZDA2YjBhYTZiY2ExZTdjZWUxYjM1NDVhNWNlOGJhNTEiLCJzaGFwZSI6WzMsM10sInN0cmlkZXMiOlsxMiw0XX0seyJieXRlTGVuZ3RoIjoxMiwiYnl0ZU9yZGVyIjoibGl0dGxlIiwiZHR5cGUiOiJ1MzIiLCJuYW1lIjoiaW5kaWNlcyIsIm9mZnNldCI6NjQsInNoYTI1NiI6ImFkNWRjMTQ3OGRlMDZhNGMyNzI4ZWE1MjhiZDkzNjFhNGI5NDVlOTJhNDE0YmY0ZDE4MGNlZGFhZWFhNWY0Y2MiLCJzaGFwZSI6WzEsM10sInN0cmlkZXMiOlsxMiw0XX1dLCJjYWxsZXIiOnsiYWNjb3VudElkIjoiYWNjb3VudC0xIiwicHJvamVjdElkIjoicHJvamVjdC0xIn0sImNhbmNlbGxhdGlvbklkIjoiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAyIiwiY2FwYWJpbGl0eSI6eyJuYW1lIjoidGVzdC5lY2hvIiwidmVyc2lvbiI6MX0sImlucHV0Ijp7InNjaGVtYUlkIjoidGVzdC5lY2hvLmlucHV0Iiwic2NoZW1hU2hhMjU2IjoiY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjYyIsInRleHQiOiJ7XCJub3RlXCI6XCJCw7xobmUg6Iie5Y+wIPCfjq1cIn0ifSwia2luZCI6InJlcXVlc3QiLCJvdXRwdXQiOnsic2NoZW1hSWQiOiJ0ZXN0LmVjaG8ub3V0cHV0Iiwic2NoZW1hU2hhMjU2IjoiZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZCJ9LCJwcm9maWxlIjp7ImlkIjoiZml4dHVyZSIsInJldmlzaW9uIjoiMSIsInNoYTI1NiI6ImJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmIifSwicHJvdG9jb2wiOiJzY2Vub2dyYXBoaXN0Lm5hdGl2ZS1jb21wdXRlL3YxIiwicmVxdWVzdElkIjoiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwic2NlbmUiOnsiYmFzZVJldmlzaW9uIjo3LCJzY2VuZUlkIjoic2NlbmUtMSIsInNuYXBzaG90U2hhMjU2IjoiYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYSJ9fQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwD8AAAAAAAAAAAAAAAAAABDAbxKDOgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+   "frames": [],
+   "code": "BUFFER_MISMATCH"
+  },
+  {
+   "name": "a payload that nothing describes",
+   "base64": "U05DMQEAAQADBQAAAgAAAMAAAAAAAAAAAQAAAAAAAAAss+s+dWIpYACmYNlk5EY176PPPvq7140+mx5zOKk2sXsiYnVkZ2V0Ijp7Im1heE1lbW9yeUJ5dGVzIjoxMDczNzQxODI0LCJtYXhPdXRwdXRCeXRlcyI6MTA0ODU3NiwibWF4V2FsbE1zIjo1MDAwfSwiYnVmZmVycyI6W3siYnl0ZUxlbmd0aCI6MzYsImJ5dGVPcmRlciI6ImxpdHRsZSIsImR0eXBlIjoiZjMyIiwibmFtZSI6InBvc2l0aW9ucyIsIm9mZnNldCI6MCwic2hhMjU2IjoiMTBkNzQxODk5MWEzMWVkYTQ3MjE1Mjc0MGUyNWJmMzhkMDZiMGFhNmJjYTFlN2NlZTFiMzU0NWE1Y2U4YmE1MSIsInNoYXBlIjpbMywzXSwic3RyaWRlcyI6WzEyLDRdfSx7ImJ5dGVMZW5ndGgiOjEyLCJieXRlT3JkZXIiOiJsaXR0bGUiLCJkdHlwZSI6InUzMiIsIm5hbWUiOiJpbmRpY2VzIiwib2Zmc2V0Ijo2NCwic2hhMjU2IjoiYWQ1ZGMxNDc4ZGUwNmE0YzI3MjhlYTUyOGJkOTM2MWE0Yjk0NWU5MmE0MTRiZjRkMTgwY2VkYWFlYWE1ZjRjYyIsInNoYXBlIjpbMSwzXSwic3RyaWRlcyI6WzEyLDRdfV0sImNhbGxlciI6eyJhY2NvdW50SWQiOiJhY2NvdW50LTEiLCJwcm9qZWN0SWQiOiJwcm9qZWN0LTEifSwiY2FuY2VsbGF0aW9uSWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDIiLCJjYXBhYmlsaXR5Ijp7Im5hbWUiOiJ0ZXN0LmVjaG8iLCJ2ZXJzaW9uIjoxfSwiaW5wdXQiOnsic2NoZW1hSWQiOiJ0ZXN0LmVjaG8uaW5wdXQiLCJzY2hlbWFTaGEyNTYiOiJjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjIiwidGV4dCI6IntcIm5vdGVcIjpcIkLDvGhuZSDoiJ7lj7Ag8J+OrVwifSJ9LCJraW5kIjoicmVxdWVzdCIsIm91dHB1dCI6eyJzY2hlbWFJZCI6InRlc3QuZWNoby5vdXRwdXQiLCJzY2hlbWFTaGEyNTYiOiJkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkIn0sInByb2ZpbGUiOnsiaWQiOiJmaXh0dXJlIiwicmV2aXNpb24iOiIxIiwic2hhMjU2IjoiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYiJ9LCJwcm90b2NvbCI6InNjZW5vZ3JhcGhpc3QubmF0aXZlLWNvbXB1dGUvdjEiLCJyZXF1ZXN0SWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDEiLCJzY2VuZSI6eyJiYXNlUmV2aXNpb24iOjcsInNjZW5lSWQiOiJzY2VuZS0xIiwic25hcHNob3RTaGEyNTYiOiJhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhIn19AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwD8AAAAAAAAAAAAAAAAAABDAbxKDOgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+   "frames": [],
+   "code": "BUFFER_MISMATCH"
+  },
+  {
+   "name": "it ends inside the header",
+   "base64": "U05DMQEAAQADBQAAAgAAAIAAAAAAAAAAAQAAAAAAAAAIkdre3bg49RzxXhLqcO6V8Hc5Q4pQMlcf+68vR4yW",
+   "frames": [],
+   "code": "TRUNCATED_FRAME"
+  },
+  {
+   "name": "it ends after the header",
+   "base64": "U05DMQEAAQADBQAAAgAAAIAAAAAAAAAAAQAAAAAAAAAIkdre3bg49RzxXhLqcO6V8Hc5Q4pQMlcf+68vR4yWtA==",
+   "frames": [],
+   "code": "TRUNCATED_FRAME"
+  },
+  {
+   "name": "it ends inside the document",
+   "base64": "U05DMQEAAQADBQAAAgAAAIAAAAAAAAAAAQAAAAAAAAAIkdre3bg49RzxXhLqcO6V8Hc5Q4pQMlcf+68vR4yWtHsiYnVkZ2V0Ijp7Im1heE1lbW9yeUJ5dGVzIjoxMDczNzQxODI0LCJtYXhPdXRwdXRCeXRlcyI6MTA0ODU3NiwibWF4V2FsbE1zIjo1MDAwfSwiYnVmZmVycyI6W3siYnl0ZUxlbmd0aCI6MzYsImJ5dGVPcmRlciI6ImxpdHRsZSIsImR0eXA=",
+   "frames": [],
+   "code": "TRUNCATED_FRAME"
+  },
+  {
+   "name": "it ends before the payload",
+   "base64": "U05DMQEAAQADBQAAAgAAAIAAAAAAAAAAAQAAAAAAAAAIkdre3bg49RzxXhLqcO6V8Hc5Q4pQMlcf+68vR4yWtHsiYnVkZ2V0Ijp7Im1heE1lbW9yeUJ5dGVzIjoxMDczNzQxODI0LCJtYXhPdXRwdXRCeXRlcyI6MTA0ODU3NiwibWF4V2FsbE1zIjo1MDAwfSwiYnVmZmVycyI6W3siYnl0ZUxlbmd0aCI6MzYsImJ5dGVPcmRlciI6ImxpdHRsZSIsImR0eXBlIjoiZjMyIiwibmFtZSI6InBvc2l0aW9ucyIsIm9mZnNldCI6MCwic2hhMjU2IjoiMTBkNzQxODk5MWEzMWVkYTQ3MjE1Mjc0MGUyNWJmMzhkMDZiMGFhNmJjYTFlN2NlZTFiMzU0NWE1Y2U4YmE1MSIsInNoYXBlIjpbMywzXSwic3RyaWRlcyI6WzEyLDRdfSx7ImJ5dGVMZW5ndGgiOjEyLCJieXRlT3JkZXIiOiJsaXR0bGUiLCJkdHlwZSI6InUzMiIsIm5hbWUiOiJpbmRpY2VzIiwib2Zmc2V0Ijo2NCwic2hhMjU2IjoiYWQ1ZGMxNDc4ZGUwNmE0YzI3MjhlYTUyOGJkOTM2MWE0Yjk0NWU5MmE0MTRiZjRkMTgwY2VkYWFlYWE1ZjRjYyIsInNoYXBlIjpbMSwzXSwic3RyaWRlcyI6WzEyLDRdfV0sImNhbGxlciI6eyJhY2NvdW50SWQiOiJhY2NvdW50LTEiLCJwcm9qZWN0SWQiOiJwcm9qZWN0LTEifSwiY2FuY2VsbGF0aW9uSWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDIiLCJjYXBhYmlsaXR5Ijp7Im5hbWUiOiJ0ZXN0LmVjaG8iLCJ2ZXJzaW9uIjoxfSwiaW5wdXQiOnsic2NoZW1hSWQiOiJ0ZXN0LmVjaG8uaW5wdXQiLCJzY2hlbWFTaGEyNTYiOiJjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjIiwidGV4dCI6IntcIm5vdGVcIjpcIkLDvGhuZSDoiJ7lj7Ag8J+OrVwifSJ9LCJraW5kIjoicmVxdWVzdCIsIm91dHB1dCI6eyJzY2hlbWFJZCI6InRlc3QuZWNoby5vdXRwdXQiLCJzY2hlbWFTaGEyNTYiOiJkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkIn0sInByb2ZpbGUiOnsiaWQiOiJmaXh0dXJlIiwicmV2aXNpb24iOiIxIiwic2hhMjU2IjoiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYiJ9LCJwcm90b2NvbCI6InNjZW5vZ3JhcGhpc3QubmF0aXZlLWNvbXB1dGUvdjEiLCJyZXF1ZXN0SWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDEiLCJzY2VuZSI6eyJiYXNlUmV2aXNpb24iOjcsInNjZW5lSWQiOiJzY2VuZS0xIiwic25hcHNob3RTaGEyNTYiOiJhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhIn19AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+   "frames": [],
+   "code": "TRUNCATED_FRAME"
+  },
+  {
+   "name": "it ends one byte early",
+   "base64": "U05DMQEAAQADBQAAAgAAAIAAAAAAAAAAAQAAAAAAAAAIkdre3bg49RzxXhLqcO6V8Hc5Q4pQMlcf+68vR4yWtHsiYnVkZ2V0Ijp7Im1heE1lbW9yeUJ5dGVzIjoxMDczNzQxODI0LCJtYXhPdXRwdXRCeXRlcyI6MTA0ODU3NiwibWF4V2FsbE1zIjo1MDAwfSwiYnVmZmVycyI6W3siYnl0ZUxlbmd0aCI6MzYsImJ5dGVPcmRlciI6ImxpdHRsZSIsImR0eXBlIjoiZjMyIiwibmFtZSI6InBvc2l0aW9ucyIsIm9mZnNldCI6MCwic2hhMjU2IjoiMTBkNzQxODk5MWEzMWVkYTQ3MjE1Mjc0MGUyNWJmMzhkMDZiMGFhNmJjYTFlN2NlZTFiMzU0NWE1Y2U4YmE1MSIsInNoYXBlIjpbMywzXSwic3RyaWRlcyI6WzEyLDRdfSx7ImJ5dGVMZW5ndGgiOjEyLCJieXRlT3JkZXIiOiJsaXR0bGUiLCJkdHlwZSI6InUzMiIsIm5hbWUiOiJpbmRpY2VzIiwib2Zmc2V0Ijo2NCwic2hhMjU2IjoiYWQ1ZGMxNDc4ZGUwNmE0YzI3MjhlYTUyOGJkOTM2MWE0Yjk0NWU5MmE0MTRiZjRkMTgwY2VkYWFlYWE1ZjRjYyIsInNoYXBlIjpbMSwzXSwic3RyaWRlcyI6WzEyLDRdfV0sImNhbGxlciI6eyJhY2NvdW50SWQiOiJhY2NvdW50LTEiLCJwcm9qZWN0SWQiOiJwcm9qZWN0LTEifSwiY2FuY2VsbGF0aW9uSWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDIiLCJjYXBhYmlsaXR5Ijp7Im5hbWUiOiJ0ZXN0LmVjaG8iLCJ2ZXJzaW9uIjoxfSwiaW5wdXQiOnsic2NoZW1hSWQiOiJ0ZXN0LmVjaG8uaW5wdXQiLCJzY2hlbWFTaGEyNTYiOiJjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjIiwidGV4dCI6IntcIm5vdGVcIjpcIkLDvGhuZSDoiJ7lj7Ag8J+OrVwifSJ9LCJraW5kIjoicmVxdWVzdCIsIm91dHB1dCI6eyJzY2hlbWFJZCI6InRlc3QuZWNoby5vdXRwdXQiLCJzY2hlbWFTaGEyNTYiOiJkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkIn0sInByb2ZpbGUiOnsiaWQiOiJmaXh0dXJlIiwicmV2aXNpb24iOiIxIiwic2hhMjU2IjoiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYiJ9LCJwcm90b2NvbCI6InNjZW5vZ3JhcGhpc3QubmF0aXZlLWNvbXB1dGUvdjEiLCJyZXF1ZXN0SWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDEiLCJzY2VuZSI6eyJiYXNlUmV2aXNpb24iOjcsInNjZW5lSWQiOiJzY2VuZS0xIiwic25hcHNob3RTaGEyNTYiOiJhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhIn19AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwD8AAAAAAAAAAAAAAAAAABDAbxKDOgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+   "frames": [],
+   "code": "TRUNCATED_FRAME"
+  },
+  {
+   "name": "a good frame, then rubbish",
+   "base64": "U05DMQEAAQADBQAAAgAAAIAAAAAAAAAAAQAAAAAAAAAIkdre3bg49RzxXhLqcO6V8Hc5Q4pQMlcf+68vR4yWtHsiYnVkZ2V0Ijp7Im1heE1lbW9yeUJ5dGVzIjoxMDczNzQxODI0LCJtYXhPdXRwdXRCeXRlcyI6MTA0ODU3NiwibWF4V2FsbE1zIjo1MDAwfSwiYnVmZmVycyI6W3siYnl0ZUxlbmd0aCI6MzYsImJ5dGVPcmRlciI6ImxpdHRsZSIsImR0eXBlIjoiZjMyIiwibmFtZSI6InBvc2l0aW9ucyIsIm9mZnNldCI6MCwic2hhMjU2IjoiMTBkNzQxODk5MWEzMWVkYTQ3MjE1Mjc0MGUyNWJmMzhkMDZiMGFhNmJjYTFlN2NlZTFiMzU0NWE1Y2U4YmE1MSIsInNoYXBlIjpbMywzXSwic3RyaWRlcyI6WzEyLDRdfSx7ImJ5dGVMZW5ndGgiOjEyLCJieXRlT3JkZXIiOiJsaXR0bGUiLCJkdHlwZSI6InUzMiIsIm5hbWUiOiJpbmRpY2VzIiwib2Zmc2V0Ijo2NCwic2hhMjU2IjoiYWQ1ZGMxNDc4ZGUwNmE0YzI3MjhlYTUyOGJkOTM2MWE0Yjk0NWU5MmE0MTRiZjRkMTgwY2VkYWFlYWE1ZjRjYyIsInNoYXBlIjpbMSwzXSwic3RyaWRlcyI6WzEyLDRdfV0sImNhbGxlciI6eyJhY2NvdW50SWQiOiJhY2NvdW50LTEiLCJwcm9qZWN0SWQiOiJwcm9qZWN0LTEifSwiY2FuY2VsbGF0aW9uSWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDIiLCJjYXBhYmlsaXR5Ijp7Im5hbWUiOiJ0ZXN0LmVjaG8iLCJ2ZXJzaW9uIjoxfSwiaW5wdXQiOnsic2NoZW1hSWQiOiJ0ZXN0LmVjaG8uaW5wdXQiLCJzY2hlbWFTaGEyNTYiOiJjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjIiwidGV4dCI6IntcIm5vdGVcIjpcIkLDvGhuZSDoiJ7lj7Ag8J+OrVwifSJ9LCJraW5kIjoicmVxdWVzdCIsIm91dHB1dCI6eyJzY2hlbWFJZCI6InRlc3QuZWNoby5vdXRwdXQiLCJzY2hlbWFTaGEyNTYiOiJkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkIn0sInByb2ZpbGUiOnsiaWQiOiJmaXh0dXJlIiwicmV2aXNpb24iOiIxIiwic2hhMjU2IjoiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYiJ9LCJwcm90b2NvbCI6InNjZW5vZ3JhcGhpc3QubmF0aXZlLWNvbXB1dGUvdjEiLCJyZXF1ZXN0SWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDEiLCJzY2VuZSI6eyJiYXNlUmV2aXNpb24iOjcsInNjZW5lSWQiOiJzY2VuZS0xIiwic25hcHNob3RTaGEyNTYiOiJhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhIn19AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwD8AAAAAAAAAAAAAAAAAABDAbxKDOgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBw==",
+   "frames": [
+    {
+     "kind": "request"
+    }
+   ],
+   "code": "BAD_MAGIC"
+  }
+ ]
+}
