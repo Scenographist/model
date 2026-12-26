@@ -70,6 +70,11 @@ Its answer:
         ],
         "expiry": "2026-01-01T01:00:00.000Z",
         "impact": "Traffic can be read or changed between visitors, Cloudflare and the origin.",
+        "limitations": [
+          "The setting was read. No connection was tried, and the certificate of the origin was not looked at.",
+          "Rules that change the mode for some requests are not read."
+        ],
+        "observedAt": "2026-01-01T00:00:00.000Z",
         "reasons": [],
         "ref": "ref_example-finding00000",
         "remediation": {
@@ -90,6 +95,7 @@ Its answer:
         "ruleRef": "ref_rule-tls-mode-v1",
         "ruleVersion": 1,
         "severity": "critical",
+        "source": "controls.inspect/tls",
         "targetRef": "ref_example-zone00000000",
         "verification": "Run controls.inspect with the view tls again, capture, assess with the same baseline, and compare."
       }

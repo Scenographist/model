@@ -105,11 +105,12 @@ const containers: Reader = async (c, account) => {
     if (left.resources-- <= 0) { c.cut = true; break; }
     const { items: [found], coverage } = await read({
       operation: CONTAINER, place: { account, path: { application_id: subject } }, items: asOne, single: true, identity: () => 'application',
-      project: (i): { object: string | null; facts: Facts } | null => {
+      project: (i): { object: string | null; readable: boolean; facts: Facts } | null => {
         if (stringAt(i, 'id', NAME) !== subject) return null;
-        const health = at(i, 'health');
+        const health = at(i, 'health'), object = stringAt(at(i, 'durable_objects'), 'namespace_id', HEX32) ?? null;
         return {
-          object: stringAt(at(i, 'durable_objects'), 'namespace_id', HEX32) ?? null,
+          // Without the field, the application is not one of a Durable Object. With another form, nobody knows.
+          object, readable: object !== null || at(i, 'durable_objects') === undefined,
           facts: given({
             createdAt: timeAt(i, 'created_at'), health: code(health, 'summary'), instances: countAt(i, 'instances'), maxInstances: countAt(i, 'max_instances'), activeInstances: countAt(at(health, 'instances'), 'active'),
             scheduling: code(i, 'scheduling_policy'), revisionNumber: countAt(i, 'version'), logs: boolAt(at(at(i, 'observability'), 'logs'), 'enabled'),
@@ -117,7 +118,7 @@ const containers: Reader = async (c, account) => {
         };
       },
     });
-    const objectState = !found?.object ? 'none' : objects.has(found.object) ? 'assigned' : 'not-assigned';
+    const objectState = !found?.readable ? 'unknown' : found.object === null ? 'none' : objects.has(found.object) ? 'assigned' : 'not-assigned';
     const from = { kind: 'container', providerId: subject } as const;
     out.push({
       account, subject, coverage, nodes: found ? [{ ...from, facts: { ...found.facts, objectState } }] : [],

@@ -105,13 +105,16 @@ the broker, under one deadline, and says whether every page was whole.
 - A list that ends early is `partial` and says why:
   `page-loop` (a cursor that comes back, or a page of only known records),
   `page-limit` (ten pages), `call-limit` (`budget.calls`), `more-not-shown` (the
-  provider says that there is more, but not where) and `item-limit` (one page had
+  provider says that there is more, but not where, or its `total_count` at the end
+  of the pages is not the number of different records that came) and `item-limit` (one page had
   more than the result has room for). **A `partial` list is not complete, and nothing may be concluded from
   what is missing in it.**
 - Reading the same handle again is a safe read, and does not count for the ten pages.
-- `single` operations get everything in one answer. Each next page reads it again.
+- An empty page before the last of `total_pages` is a gap, so reading goes on.
+- `single` operations get everything in one answer, of at most 10,000 records. Each next page reads it again.
 - A filter is applied to the projected records, so a page can be empty and still
-  have a next one. A page that shifts while it is being read can hide a record.
+  have a next one. If records move to another page during the read,
+  one can be missed. With a `total_count` from the provider that shows, and without one it cannot.
 
 ## What a host has to bring
 
