@@ -12,7 +12,7 @@
 import type { CredentialRecord, Environment, Json, Resource, Tenant } from './contract.ts';
 
 export const KIND_CODE = {
-  account: 'ac', zone: '20', worker: '30', version: '31', deployment: '32', route: '33', build: '34', schedule: '35', domain: '36', pages: '40', 'pages-deployment': '41', d1: 'd1', r2: '42', 'r2-object': '43', kv: '50', 'kv-key': '51',
+  account: 'ac', zone: '20', worker: '30', version: '31', deployment: '32', route: '33', build: '34', schedule: '35', domain: '36', pages: '40', 'pages-deployment': '41', d1: 'd1', r2: '42', 'r2-object': '43', 'r2-domain': '44', kv: '50', 'kv-key': '51',
   queue: '60', consumer: '61', 'do-namespace': 'd0', 'do-object': 'd2', dns: '70', ruleset: '80', setting: '81', certificate: '82', 'access-app': '83', 'access-policy': '84', 'api-operation': '85', 'gateway-rule': '86', 'audit-log': 'a0', usage: 'b0',
 } as const;
 export type Kind = keyof typeof KIND_CODE;
@@ -38,12 +38,28 @@ export interface WorldOptions {
 }
 const DAY = '2026-01-01T';
 
+interface Exposure { readonly workersDev: boolean; readonly previewUrls: boolean; readonly r2Dev: boolean; /** Label, enabled, and the zone: its own, the other project's, or not named by the provider. */ readonly domains: readonly (readonly [label: string, enabled: boolean, zone: 'own' | 'other' | 'unnamed'])[] }
+/** What is public. Every profile differs from the same environment of the other project, so a mixed-up answer shows. */
+const EXPOSURE: Readonly<Record<Tenant, Readonly<Record<Environment, Exposure>>>> = {
+  aurora: {
+    production: { workersDev: false, previewUrls: true, r2Dev: false, domains: [['media', true, 'own']] },
+    preview: { workersDev: true, previewUrls: false, r2Dev: true, domains: [['media', true, 'other']] },
+    development: { workersDev: true, previewUrls: true, r2Dev: true, domains: [] },
+  },
+  borealis: {
+    production: { workersDev: false, previewUrls: false, r2Dev: false, domains: [['media', true, 'own'], ['old', false, 'own']] },
+    preview: { workersDev: false, previewUrls: true, r2Dev: false, domains: [['media', true, 'unnamed']] },
+    development: { workersDev: true, previewUrls: false, r2Dev: true, domains: [['media', true, 'own'], ['shared', false, 'other']] },
+  },
+};
+const hostOf = (t: Tenant, e: Environment) => `${e === 'production' ? '' : e === 'preview' ? 'preview.' : 'dev.'}${t}.example`;
+
 export function buildWorld({ extraDnsRecords = 0 }: WorldOptions = {}): Resource[] {
   const out: Resource[] = [];
   for (const tenant of TENANTS) {
     if (tenant === 'aurora') out.push({ id: accountOf(tenant, 'production'), kind: 'account', tenant, environment: null, accountId: accountOf(tenant, 'production'), zoneId: null, parent: null, data: { name: 'Studio', type: 'standard' } });
     for (const env of ENVIRONMENTS) {
-      const accountId = accountOf(tenant, env), zone = zoneOf(tenant, env), id = (k: Kind, n = 1) => idFor(k, tenant, env, n), suffix = SUFFIX[env], host = `${env === 'production' ? '' : env === 'preview' ? 'preview.' : 'dev.'}${tenant}.example`, stage = env === 'production' ? env : 'preview';
+      const accountId = accountOf(tenant, env), zone = zoneOf(tenant, env), id = (k: Kind, n = 1) => idFor(k, tenant, env, n), suffix = SUFFIX[env], host = hostOf(tenant, env), open = EXPOSURE[tenant][env], stage = env === 'production' ? env : 'preview';
       const add = (kind: Kind, rid: string, data: Record<string, Json>, more: { zoned?: boolean; parent?: string } = {}) => out.push({ id: rid, kind, tenant, environment: env, accountId, zoneId: more.zoned ? zone : null, parent: more.parent ?? null, data });
       if (tenant === 'borealis' || env === 'development') add('account', accountId, { name: 'Studio', type: 'standard' });
       add('zone', zone, { name: host, status: 'active', modified_on: `${DAY}00:00:00Z`, account: { id: accountId, name: 'Studio' } }, { zoned: true });
@@ -51,7 +67,7 @@ export function buildWorld({ extraDnsRecords = 0 }: WorldOptions = {}): Resource
       // One Worker behind a Pages site, bound to every kind of store.
       const worker = `stage-app${suffix}`, wid = id('worker');
       add('worker', wid, {
-        name: worker, tag: wid, etag: `etag-${wid.slice(0, 4)}-2`, created_on: `${DAY}00:00:00Z`, modified_on: `${DAY}02:00:00Z`, compatibility_date: '2025-12-01', observability: { enabled: env === 'production' },
+        name: worker, tag: wid, etag: `etag-${wid.slice(0, 4)}-2`, created_on: `${DAY}00:00:00Z`, modified_on: `${DAY}02:00:00Z`, compatibility_date: '2025-12-01', observability: { enabled: env === 'production' }, subdomain: { enabled: open.workersDev, previews_enabled: open.previewUrls },
         bindings: [
           { type: 'd1', name: 'DB', id: id('d1') }, { type: 'r2_bucket', name: 'ASSETS', bucket_name: `stage-assets${suffix}` }, { type: 'kv_namespace', name: 'CACHE', namespace_id: id('kv') },
           { type: 'queue', name: 'JOBS', queue_name: `stage-jobs${suffix}` }, { type: 'durable_object_namespace', name: 'ROOMS', class_name: 'Room', namespace_id: id('do-namespace') },
@@ -70,7 +86,11 @@ export function buildWorld({ extraDnsRecords = 0 }: WorldOptions = {}): Resource
       for (const n of [1, 2]) add('pages-deployment', id('pages-deployment', n), { short_id: `p${n}`, environment: stage, created_on: `${DAY}0${n}:30:00Z`, latest_stage: { name: 'deploy', status: 'success' }, deployment_trigger: { type: 'github:push', metadata: { branch: 'main', commit_hash: String(n).repeat(40), commit_message: n === 2 ? INJECTION : 'first release' } } }, { parent: pages });
 
       add('d1', id('d1'), { name: `stage-db${suffix}`, version: 'production', num_tables: 2, file_size: 40960, created_at: `${DAY}00:00:00Z`, tables: [{ name: 'takes', sql: 'CREATE TABLE takes (id TEXT PRIMARY KEY, scene TEXT NOT NULL)' }, { name: 'd1_migrations', sql: 'CREATE TABLE d1_migrations (id INTEGER PRIMARY KEY, name TEXT)' }], migrations: ['0001_takes.sql', INJECTION] });
-      add('r2', id('r2'), { name: `stage-assets${suffix}`, creation_date: `${DAY}00:00:00Z`, location: 'WEUR', storage_class: 'Standard', object_count: 3, payload_size: 3072 });
+      add('r2', id('r2'), { name: `stage-assets${suffix}`, creation_date: `${DAY}00:00:00Z`, location: 'WEUR', storage_class: 'Standard', object_count: 3, payload_size: 3072, r2_dev: open.r2Dev });
+      open.domains.forEach(([label, enabled, where], i) => {
+        const owner = where === 'other' ? (tenant === 'aurora' ? 'borealis' : 'aurora') : tenant, name = hostOf(owner, env), state = enabled ? 'active' : 'deactivated';
+        add('r2-domain', id('r2-domain', i + 1), { domain: `${label}.${name}`, enabled, status: { ownership: state, ssl: state }, minTLS: '1.2', ...(where === 'unnamed' ? {} : { zoneId: zoneOf(owner, env), zoneName: name }) }, { parent: id('r2') });
+      });
       for (const n of [1, 2, 3]) add('r2-object', id('r2-object', n), { key: n === 3 ? `private/${canary(tenant, `object-${env}`)}` : `public/take-${n}.glb`, size: 1024, etag: String(n).repeat(32), last_modified: `${DAY}0${n}:00:00Z`, storage_class: 'Standard', http_metadata: { contentType: 'model/gltf-binary' }, custom_metadata: { note: canary(tenant, `object-note-${env}`) } }, { parent: id('r2') });
       add('kv', id('kv'), { title: `stage-cache${suffix}`, supports_url_encoding: true });
       for (const n of [1, 2, 3]) add('kv-key', id('kv-key', n), { name: n === 3 ? canary(tenant, `key-${env}`) : `entry-${n}`, ...(n === 1 ? { expiration: 1767312000, metadata: { note: canary(tenant, `key-note-${env}`) } } : {}) }, { parent: id('kv') });

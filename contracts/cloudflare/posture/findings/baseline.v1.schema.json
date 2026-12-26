@@ -378,6 +378,58 @@
      }
     }
    }
+  },
+  "workers": {
+   "type": "array",
+   "maxItems": 50,
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "previewUrls",
+     "target",
+     "workersDev"
+    ],
+    "properties": {
+     "target": {
+      "type": "string",
+      "maxLength": 68,
+      "pattern": "^ref_[A-Za-z0-9_-]{16,64}$"
+     },
+     "workersDev": {
+      "type": "boolean"
+     },
+     "previewUrls": {
+      "type": "boolean"
+     }
+    }
+   }
+  },
+  "buckets": {
+   "type": "array",
+   "maxItems": 50,
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "customDomains",
+     "developmentUrl",
+     "target"
+    ],
+    "properties": {
+     "target": {
+      "type": "string",
+      "maxLength": 68,
+      "pattern": "^ref_[A-Za-z0-9_-]{16,64}$"
+     },
+     "developmentUrl": {
+      "type": "boolean"
+     },
+     "customDomains": {
+      "type": "boolean"
+     }
+    }
+   }
   }
  }
 }

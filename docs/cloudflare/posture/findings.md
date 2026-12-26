@@ -19,7 +19,7 @@ const controls = createControls({ session: inventory.session });
 const posture = createPosture({ session: inventory.session, controls: controls.snapshots, baselines, exceptions });
 
 // The host gathers readings that were already made.
-const snapshotRef = posture.capture({ controls: [dnsRef, tlsRef, wafRef], workers: [settingsResult], identity: { report, observedAt }, dependencies });
+const snapshotRef = posture.capture({ controls: [dnsRef, tlsRef, wafRef], workers: [settingsResult], exposure: [exposureResult], buckets: [publicAccessResult], identity: { report, observedAt }, dependencies });
 const result = await posture.call('posture.assess', { v: 1, requestId, target: projectRef, snapshotRef, baselineRef, exceptionsRef });
 ```
 
@@ -27,6 +27,8 @@ const result = await posture.call('posture.assess', { v: 1, requestId, target: p
 | --- | --- |
 | `controls` | Snapshot refs of `controls.inspect` (#90) |
 | `workers` | Whole results of `worker.inspect` with the view `settings` (#86) |
+| `exposure` | Whole results of `worker.inspect` with the view `exposure` (#86) |
+| `buckets` | Whole results of `state.inspect` with the view `publicAccess` (#87) |
 | `identity` | The report of `identity.inspect` with the view `permissions` (#75) |
 | `dependencies` | Package versions of one release, from its lockfile. The host supplies them |
 
@@ -39,7 +41,7 @@ documents, so a caller can name one but cannot send one.
 
 ## Rules
 
-`tls-mode` and `tls-minimum` are version 1, `api-inventory` and `grant-excess`
+`tls-mode`, `tls-minimum`, `worker-exposure` and `storage-exposure` are version 1, `api-inventory` and `grant-excess`
 version 2, and the other five version 3.
 
 | Rule | Finds | Severity |
@@ -53,6 +55,25 @@ version 2, and the other five version 3.
 | `grant-excess` | A verified permission that is not approved, or reaches further than approved | Critical if a reading credential can write, high for other write permissions, otherwise medium |
 | `binding-drift` | A binding that differs from the configuration, or leads to a resource that is not assigned here. Undeclared secrets count by type, without names | Critical if both, medium if only undeclared, otherwise high |
 | `dependency-advisory` | A package version with a reviewed advisory | The advisory's own |
+| `worker-exposure` | A `workers.dev` address, or addresses of single versions, that the baseline does not allow for this Worker | High |
+| `storage-exposure` | A public `r2.dev` address or custom domain that the baseline does not allow for this bucket, or a public domain in a zone that is not assigned here | Critical for `r2.dev`, otherwise high |
+
+The last two check only the Workers and buckets that the baseline lists under `workers` and
+`buckets`. Both lists are optional, so a baseline from before these rules is still valid. The
+`summary` then shows that nothing passed for them. If a captured Worker or bucket is public and the
+baseline does not name it, the answer has the warning `public-worker-not-in-baseline` or
+`public-bucket-not-in-baseline`. That is no finding, since nobody has said what is right for it. If it is
+not even known whether it is public, the warning is `worker-exposure-not-known` or `bucket-exposure-not-known`.
+
+Version 2 of `storage-exposure` no longer passes a domain in a zone that is not assigned when the
+provider does not say whether it is on. It also gives each set of public domains a condition of its own,
+`domains-…`, so an exception for one domain does not cover the next. What could not be read next to a public
+domain is a condition too. A zone that another account holds now is not ours any more, and one whose owner
+cannot be confirmed is unknown, whatever the assignment says.
+
+Every finding also has a `source`, which is the reading that it comes from, and `observedAt`, the
+time of that reading. Without a reading there is no time. `limitations` says what the finding
+does not show.
 
 `contracts/cloudflare/posture/findings/rules.v1.json` has the text of each rule.
 Give a rule a new version whenever a change alters what it decides. The
@@ -89,6 +110,8 @@ Coverage assumptions:
   policy for "any login method" passes, although it can admit anyone who
   can receive a one-time code. So does one for an Access group, which can contain
   everyone. Review such policies by hand. A kind that #90 does not know is unknown.
+- An Access policy can protect a `workers.dev` address or a custom domain of a bucket.
+  Neither rule looks for one. So `worker-exposure` has medium confidence at most.
 - Only assigned resources are checked. A stranger's record is never reported.
 - `api-inventory` says what API Shield lists. It does not say that API Shield
   enforces anything.
@@ -157,14 +180,14 @@ Assessments end after a day, and snapshots of #90 after an hour.
 
 ## How well it finds things
 
-`tests/cloudflare/posture/findings/corpus/` has 145 synthetic cases. Each is a
+`tests/cloudflare/posture/findings/corpus/` has 163 synthetic cases. Each is a
 small change to one project (`world.json`), sent through the real reader of #90,
-`capture` and `posture.assess`. Workers, grants and packages enter as finished
-readings.
+`capture` and `posture.assess`. Public addresses go through the real
+readers of #86 and #87. Bindings, grants and packages enter as finished readings.
 
 | Labels | Rules | Cases | Clean | TP | FP | FN | Critical found | Recall | False positives |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `author` | Current | 145 | 42 | 82 | 0 | 0 | 26 of 26 | 100% | 0 of 42 clean cases |
+| `author` | Current | 163 | 47 | 92 | 0 | 0 | 28 of 28 | 100% | 0 of 47 clean cases |
 | `session-6` | Version 1 | 145 | 43 | 64 | 16 | 18 | **20 of 26** | **78%** | 0 of 43 clean cases |
 
 Session 6 then had another model agent write 120 new cases for version 2, which had
@@ -181,7 +204,9 @@ agree on all of them. The
 [record](https://github.com/Scenographist/model/tree/cf/scorecard/contracts/cloudflare/verification/scorecard/evaluations/posture-findings-3)
 says: all 30 critical cases found, recall **98.75%** (79 of 80), 1 wrong finding, and none
 of 45 clean cases flagged. One rule has changed since: an address without a proxy is now
-high where only a mail record was approved without one (`dns-exposure` version 3).
+high where only a mail record was approved without one (`dns-exposure` version 3). The two
+exposure rules are newer than all of these sets. So no number here describes the current rules,
+except those of `author`.
 
 **The numbers of #62 were reached once, in the third set, and the target stays open.** It
 needs people as judges. Both judges were model agents of one kind, and all evidence is
@@ -246,6 +271,8 @@ exceptions name the current version, and eight labels of the author follow the n
    | `grant-excess` | The account or zone of the grant | Slot and permission, such as `read DNS Write` |
    | `binding-drift` | The Worker | The binding, or `type secret_text` for undeclared secrets |
    | `dependency-advisory` | The Worker that holds the packages | The advisory |
+   | `worker-exposure` | The Worker | `workers.dev` or `version-urls` |
+   | `storage-exposure` | The bucket | `r2.dev` or `custom-domains` |
 
    Where a whole reading is missing, the resource is `project` for grants, and for
    packages, without a subject.
@@ -255,7 +282,7 @@ exceptions name the current version, and eight labels of the author follow the n
      that is not valid yet.
    - Assigned names are `www`, `api`, `mail`, `old` (records), `custom-rules`,
      `rate-limit`, `managed-rules` (rulesets), `admin`, `ops`, `docs` (applications),
-     `create-project`, `list-projects`, `legacy` (operations), `api-worker`, `site`
+     `create-project`, `list-projects`, `legacy` (operations), `api-worker`, `assets` (bucket), `site`
      and `main`. Of these, `old` and `legacy` are assigned and not approved. Another
      name in `otherDns`, `otherApi` or `otherRulesets` is a stranger's.
    - A binding has the `state` `matched`, `drifted`, `undeclared`, `absent` or

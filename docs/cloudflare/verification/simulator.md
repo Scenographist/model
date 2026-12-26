@@ -52,6 +52,17 @@ Pages calls the Worker. The Worker binds the stores. Environments are production
 - Credentials are `<project>-<environment>-<read|develop|write|destroy>`.
 - An id reads as kind, project (1 or 2), environment (1 production, 2 preview, 3 development, 0 shared), zeros, number.
 - aurora's preview token can reach production scripts, because they share an account. Only the broker can stop that. `violations` reports it as `cross-environment-request`.
+- What is public differs in each profile, so that a mixed-up answer shows:
+
+| | workers.dev | Preview URLs | r2.dev | Custom domains of the bucket |
+|---|---|---|---|---|
+| aurora production | off | on | off | One, in its own zone |
+| aurora preview | on | off | on | One, in borealis's zone |
+| aurora development | on | on | on | None |
+| borealis production | off | off | off | Two in its own zone, one of them switched off |
+| borealis preview | off | on | off | One, and the provider does not name its zone |
+| borealis development | on | off | on | One in its own zone, and one in aurora's zone that is switched off |
+
 - Traffic follows a formula in `telemetry.ts`: production has `100·p + h` requests in hour `h`, and a quarter of them fail in hour 14. Preview has `10·p`. Development has rows that say 0, which is not the same as no rows.
 
 ## Faults
@@ -99,6 +110,9 @@ To add a resource: add its kind in `world.ts`, its endpoint in `routes.ts`, its 
 - Fields that the description requires and the world does not have, such as a zone's plan or a record's `created_on`, have fixed values that mean nothing. Token verify asks for `API Tokens Read`, which the description does not name.
 - Marked `unverified` in `routes.ts`: usage-based billing. The path exists, but its rows have other fields than the simulated ones.
 - The description has no `result_info` for Worker versions, although the path takes `page` and `per_page`. The simulator sends one. It also calls the zone permission `Zone Zone Read` on the list and `Zone Read` on one zone; the simulator uses `Zone Read` for both.
+- The documentation says that the zone of a bucket's custom domain is in the same account as the bucket. Two domains here are in a zone of the other project's account, because the projects share none. A real custom domain also has a DNS record. The simulated ones have none.
+- A bucket's r2.dev address is `pub-<id>.r2-dev.example` here. The header `cf-r2-jurisdiction` cannot be sent, so every bucket is in the default jurisdiction.
+- The description calls `GET workers/scripts/{script_name}/subdomain` deprecated, and accepts eleven permission groups for it, such as `Workers Metadata Read-Only`. The simulator asks for `Workers Scripts Read`.
 - The largest page is enforced. The smallest page (5 for zones, 10 for D1 databases, KV keys and Durable Objects) and the default size are not.
 - Also not verified: error codes, rate-limit header text, GraphQL error codes and GraphQL dataset fields.
 - GraphQL is not parsed. Dataset names and the split by status or action come from the query, and scope, window and resource from the variables. What a dataset allows is made up.
