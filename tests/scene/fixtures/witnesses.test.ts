@@ -8,7 +8,7 @@ import { DOMAINS, type FixtureCase } from '../../../src/scene/fixtures/contract.
 import { LOCK } from '../../../src/scene/fixtures/lock.ts';
 import { acceptSuccessor, fixture, verifyFixtures } from '../../../src/scene/fixtures/registry.ts';
 import { refusedWith } from '../../evaluation/contracts/helpers.ts';
-import { ledger, reachable, witnesses } from '../../../src/scene/fixtures/witnesses.ts';
+import { ledger, legGap, reachable, witnesses } from '../../../src/scene/fixtures/witnesses.ts';
 
 const read = (f: string) => readFileSync(new URL(`../../../src/scene/fixtures/${f}`, import.meta.url), 'utf8');
 
@@ -18,20 +18,32 @@ test('every disputed case has a witness bound to the frozen input and answer, an
   for (const w of rows) {
     assert.deepEqual([w.inputDigest, w.manifestDigest], [LOCK[w.caseId]!.input, LOCK[w.caseId]!.manifest], w.caseId);
     assert.deepEqual([w.status, w.independentReview, w.version], ['disputed', null, 1]);
-    assert.equal(w.readings.filter((r) => r.matchesFrozen).length, 1, 'one reading gives the frozen answer, the other does not');
-    assert.ok(w.readings.every((r) => r.ways.length >= 2));
+    assert.ok(w.readings.some((r) => r.matchesFrozen) && w.readings.some((r) => !r.matchesFrozen), 'the question has readings with different answers');
+    for (const r of w.readings) { assert.ok(r.ways.length >= 2); for (const y of r.ways) assert.equal(y.answer, r.answer, y.how); }
     assert.match(checkInput(fixture(w.caseId)).disputed ?? '', /./);
   }
 });
 
 test('the answers, worked out by hand beside the code', () => {
-  const [route, door, plan] = witnesses().map((w) => w.readings.map((r) => r.answer));
+  const rows = witnesses(), [route, door, plan] = rows.map((w) => w.readings.map((r) => [r.answer, r.matchesFrozen, ...r.ways.map((y) => y.value)]));
+  assert.deepEqual(rows.map((w) => w.frozen), ['accept', 'wall-net-volume 1.98 m3', 'objects 3 count']);
   // Leg (9, 3) → (10, 6): x = 9 + t, z = 3 + 3t. The plinth spans z 5.1 to 5.7, so t from 0.7 to 0.9; there x is 9.7 to 9.9, inside 9.6 to 10.4.
-  assert.deepEqual(route, ['accept', 'reject']);
-  assert.equal(witnesses()[0]!.readings[1]!.ways[2]!.value, 0.2);
+  // Middle of op-bc: the wall line is z 6 and the plinth ends at 5.7. By hand through op-bc2, 1 m wide: 0.5 m to either jamb.
+  assert.deepEqual(route, [
+    ['accept', true, '1, 1, 1.2 m', '1, 1, 1.2 m'],
+    ['reject', false, '0.3 m', 'does not reach room C', 0.2],
+    ['accept', true, 'reaches s1 and s3 from s2', '0.5 m'],
+  ]);
   // Wall 4 · 3 · 0.2 = 2.4. In it is 2 − 1.3 = 0.7 of the door: 0.7 · 2.1 · 0.2 = 0.294. The whole door is 0.42.
-  assert.deepEqual(door, [2.106, 1.98]);
-  assert.deepEqual(plan, [3, 11]);
+  assert.deepEqual(door, [[2.106, false, 2.106, 2.106], [1.98, true, 1.98, 1.98]]);
+  assert.deepEqual(plan, [[3, true, 3, 'bench, ex-locked, plinth'], [11, false, 11, 11]]);
+});
+
+test('distance from a leg to a rectangle, by hand', () => {
+  const box = { x0: 0, x1: 2, z0: 0, z1: 1 }, p = (x: number, z: number) => ({ x, z });
+  assert.deepEqual([legGap(p(-1, 0.5), p(3, 0.5), box), legGap(p(-1, 1.5), p(3, 1.5), box), legGap(p(5, 5), p(5, 1), box), legGap(p(0.5, 0.5), p(1, 0.5), box)], [0, 0.5, 3, 0]);
+  // The line x + z = 4 passes the corner (2, 1) at 1/√2.
+  assert.ok(Math.abs(legGap(p(4, 0), p(0, 4), box) - Math.SQRT1_2) < 1e-12);
 });
 
 test('the walking grid knows a gap from a wall', () => {

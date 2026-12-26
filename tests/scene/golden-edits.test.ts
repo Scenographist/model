@@ -12,6 +12,7 @@ import { walksThrough } from "../../src/scene/fixtures/witnesses.ts";
 import { openProposer, REQUEST_CONTRACT, type Draft } from "../../src/scene/proposals/index.ts";
 import { accepted, contract, needsProduct } from "./support.ts";
 
+// The product refuses the stair case as a scene, so there is nothing to edit (see golden.test.ts).
 const scenes = FIXTURES.flatMap((c) => (c.input.kind === "scene" && c.manifest.caseId !== "stage-stair-too-short" ? [{ id: c.manifest.caseId, scene: c.input.scene }] : []));
 const plain = (s: unknown) => canonical({ ...(s as object), revision: 0 });
 
@@ -29,7 +30,7 @@ async function bench() {
   return { c, ask, play, undo };
 }
 
-test("one move changes one field of one thing in every golden scene, and its undo gives the scene back", needsProduct, async (t) => {
+test("one move changes one field of one thing in every golden scene that can be edited, and its undo gives the scene back", needsProduct, async (t) => {
   const { c, ask, play, undo } = await bench();
   for (const { id, scene } of scenes) {
     const before = JSON.stringify(scene), start = accepted(c.readScene(scene)), subject = scene.objects.find((o) => !o.locked && o.parentId === null && o.group !== "cameras")!;
@@ -47,6 +48,21 @@ test("one move changes one field of one thing in every golden scene, and its und
     assert.equal(JSON.stringify(scene), before, `${id}: the frozen input did not change`);
   }
   t.diagnostic(`${scenes.length} scenes`);
+});
+
+test("an old draft and an old undo are refused once the scene has moved on", needsProduct, async () => {
+  const { c, ask, play } = await bench(), { scene } = scenes.find((s) => s.id === "exhibition-scene-main-route")!;
+  const first = ask(scene, "plinth", { x: 1, z: 0 }), second = ask(scene, "bench", { x: 0.5, z: 0 });
+  if (first.status !== "draft" || second.status !== "draft" || first.compensation.status !== "verified") { assert.fail(JSON.stringify([first, second])); }
+  const later = play(second, scene), code = (r: unknown) => JSON.stringify(r).includes("stale-revision");
+  // The draft was made for the scene before the bench moved.
+  assert.ok(code(c.dryRun(later, first.envelope, first.batch)), "draft");
+  // The undo was made for the scene right after the plinth moved. Then the bench moves as well.
+  const moved = play(first, scene), bench2 = ask(moved as unknown as Scene, "bench", { x: 0.5, z: 0 });
+  if (bench2.status !== "draft") { assert.fail(JSON.stringify(bench2)); }
+  const both = play(bench2, moved as unknown as Scene);
+  assert.ok(code(c.dryRun(both, c.bind(moved), first.compensation.batch)), "undo");
+  assert.ok(!code(c.dryRun(moved, c.bind(moved), first.compensation.batch)), "in time it is taken");
 });
 
 test("moving the plinth 1 m aside frees the main route, and undo blocks it again", needsProduct, async () => {
