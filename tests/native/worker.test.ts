@@ -1,0 +1,114 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { existsSync } from 'node:fs';
+import { after, before, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { tensor, type Tensor } from '../../src/native/frame.ts';
+import { type Ask, NativeWorker, type WorkerSpec } from '../../src/native/worker.ts';
+
+const root = fileURLToPath(new URL('../../', import.meta.url));
+const python = ['/usr/bin/python3', '/usr/local/bin/python3', '/opt/homebrew/bin/python3'].find((p) => existsSync(p));
+const skip = python ? false : 'no python3 on this machine';
+const capabilities = ['test.echo', 'test.wait', 'test.trouble'].map((name) => ({ name, version: 1 }));
+const spec = (change: Partial<WorkerSpec> = {}): WorkerSpec => ({
+  command: python as string, args: ['-s', '-B', 'tests/native/fixtures/worker.py'], cwd: root, env: { PYTHONPATH: `${root}ml/src` },
+  runtime: { name: 'fixture', version: '1' }, capabilities, evidence: ['fixture'], graceMs: 300, ...change,
+});
+const sha = 'a'.repeat(64);
+const ask = (name: string, input: unknown = {}, extra: Partial<Ask> = {}): Ask => ({
+  caller: { accountId: 'a', projectId: null }, scene: null, capability: { name, version: 1 }, profile: { id: 'fixture', revision: '1', sha256: sha },
+  budget: { maxWallMs: 5000, maxMemoryBytes: 2 ** 30, maxOutputBytes: 2 ** 24 }, input: { schemaId: 'in', schemaSha256: sha, text: JSON.stringify(input) }, output: { schemaId: 'out', schemaSha256: sha }, ...extra,
+});
+const gone = (pid: number | undefined): boolean => { try { process.kill(pid as number, 0); return false; } catch { return true; } };
+
+let worker: NativeWorker;
+before(async () => { if (!skip) worker = await NativeWorker.start(spec()); });
+after(async () => { await worker?.close(); });
+
+test('a process says what it is, and answers with what it was given', { skip }, async () => {
+  assert.deepEqual(worker.ready.capabilities, [...capabilities].sort((a, b) => (a.name < b.name ? -1 : 1)));
+  const x: Tensor = tensor('x', 'f64', [1000, 3], new Float64Array(3000).map((_, i) => i / 7));
+  const { response, tensors } = await worker.ask(ask('test.echo', { note: 'Bühne 🎭' }, { tensors: [x, tensor('none', 'u8', [0], new Uint8Array(0))] }));
+  assert.deepEqual([response.status, response.output?.text], ['completed', '{"note":"Bühne 🎭"}']);
+  assert.deepEqual(tensors.map((t) => [t.name, t.shape]), [['x', [1000, 3]], ['none', [0]]]);
+  assert.ok(Buffer.from(tensors[0]?.data as Uint8Array).equals(Buffer.from(x.data)));
+  assert.ok((response.usage.peakMemoryBytes as number) > 2 ** 20);
+});
+
+test('a handler that refuses, fails, prints or says too much gives an answer, and the process goes on', { skip }, async () => {
+  const seen = [];
+  for (const kind of ['refuse', 'error', 'print', 'misshapen', 'large'])
+    seen.push(await worker.ask(ask('test.trouble', { kind }, kind === 'large' ? { budget: { maxWallMs: 5000, maxMemoryBytes: 2 ** 30, maxOutputBytes: 4096 } } : {})).then(({ response: r }) => [r.status, r.error?.code, r.error?.message.includes('secret')]));
+  assert.deepEqual(seen, [['refused', 'INPUT_REFUSED', false], ['failed', 'INTERNAL_ERROR', false], ['completed', undefined, undefined], ['failed', 'INTERNAL_ERROR', false], ['failed', 'OUTPUT_TOO_LARGE', false]]);
+  const other = await worker.ask({ ...ask('test.echo'), capability: { name: 'test.echo', version: 2 } });
+  assert.equal(other.response.error?.code, 'CAPABILITY_NOT_SERVED');
+  assert.equal(worker.problem, null);
+});
+
+test('a cancel and a deadline stop the work, and the process can be used again', { skip }, async () => {
+  const abort = new AbortController(), begun = performance.now();
+  const running = worker.ask(ask('test.wait', {}, { signal: abort.signal }));
+  await assert.rejects(worker.ask(ask('test.echo')), { code: 'BUSY' });
+  setTimeout(() => abort.abort(), 50);
+  assert.deepEqual((await running).response.error?.code, 'CANCELLED');
+  const late = await worker.ask(ask('test.wait', {}, { budget: { maxWallMs: 50, maxMemoryBytes: 2 ** 30, maxOutputBytes: 1 } }));
+  assert.deepEqual([late.response.status, late.response.error?.code], ['failed', 'DEADLINE_EXCEEDED']);
+  assert.ok(performance.now() - begun < 2000);
+  await assert.rejects(worker.ask(ask('test.echo', {}, { signal: AbortSignal.abort() })), { name: 'AbortError' });
+  assert.equal((await worker.ask(ask('test.echo'))).response.status, 'completed');
+});
+
+test('a request id stands for one request', { skip }, async () => {
+  const requestId = randomUUID(), first = ask('test.echo', { n: 1 }, { requestId });
+  assert.equal((await worker.ask(first)).response.status, 'completed');
+  // The cancellation id is new each time, so these are never the same bytes.
+  assert.equal((await worker.ask(first)).response.error?.code, 'REQUEST_ID_REUSED');
+});
+
+test('the process sees no environment of ours', { skip }, async () => {
+  process.env['SCENO_TEST_SECRET'] = 'x';
+  const own = await NativeWorker.start(spec());
+  const names = (JSON.parse((await own.ask(ask('test.trouble', { kind: 'environment' }))).response.output?.text as string) as { names: string[] }).names;
+  delete process.env['SCENO_TEST_SECRET'];
+  await own.close();
+  assert.deepEqual(names.filter((n) => !['LANG', 'LC_CTYPE', 'PATH', 'PYTHONPATH', 'TZ'].includes(n)), []);
+  assert.ok(gone(own.pid));
+});
+
+test('a process that crashes, is deaf or writes rubbish is ended, and never used again', { skip }, async () => {
+  const run = async (kind: string, extra: () => Partial<Ask>): Promise<(string | boolean | undefined)[]> => {
+    const own = await NativeWorker.start(spec());
+    const code = await own.ask(ask('test.trouble', { kind }, extra())).then(() => 'answered', (e: { code: string }) => e.code);
+    const next = await own.ask(ask('test.echo')).then(() => 'answered', (e: { code: string }) => e.code);
+    await own.close();
+    return [kind, code, next, gone(own.pid)];
+  };
+  assert.deepEqual(await Promise.all([run('crash', () => ({})), run('rubbish', () => ({})), run('deaf', () => ({ signal: AbortSignal.timeout(50) })), run('deaf', () => ({ budget: { maxWallMs: 50, maxMemoryBytes: 1, maxOutputBytes: 1 } }))]), [
+    ['crash', 'WORKER_ENDED', 'WORKER_ENDED', true], ['rubbish', 'BAD_MAGIC', 'BAD_MAGIC', true],
+    ['deaf', 'WORKER_UNRESPONSIVE', 'WORKER_UNRESPONSIVE', true], ['deaf', 'WORKER_UNRESPONSIVE', 'WORKER_UNRESPONSIVE', true],
+  ]);
+});
+
+test('a process that is not the expected one does not start', { skip }, async () => {
+  const start = (change: Partial<WorkerSpec>): Promise<string> => NativeWorker.start(spec(change)).then(async (w) => { await w.close(); return 'started'; }, (e: { code: string }) => e.code);
+  assert.deepEqual(await Promise.all([
+    start({ runtime: { name: 'fixture', version: '2' } }), start({ capabilities: [{ name: 'test.other', version: 1 }] }), start({ command: '/nowhere/program' }),
+    start({ args: ['-c', 'import time; time.sleep(60)'], startMs: 100 }), start({ args: ['-c', 'pass'] }), start({ args: ['-c', 'print("hello" * 20)'] }),
+  ]), ['RUNTIME_MISMATCH', 'CAPABILITY_MISSING', 'WORKER_NOT_STARTED', 'WORKER_NOT_READY', 'WORKER_ENDED', 'BAD_MAGIC']);
+});
+
+test('a process cannot call its answer a model when only fixtures are allowed', { skip }, async () => {
+  const own = await NativeWorker.start(spec({ args: [...spec().args, 'model'] }));
+  await assert.rejects(own.ask(ask('test.echo')), { code: 'EVIDENCE_REFUSED' });
+  await own.close();
+});
+
+test('the process ends when its parent goes, also during work', { skip }, async () => {
+  const own = await NativeWorker.start(spec({ graceMs: 5000 }));
+  const running = own.ask(ask('test.trouble', { kind: 'deaf' })).catch((e: { code: string }) => e.code);
+  const begun = performance.now();
+  await new Promise((r) => { setTimeout(r, 50); });
+  await own.close();
+  assert.ok(performance.now() - begun < 2000, 'it did not wait to be killed');
+  assert.equal(await running, 'WORKER_CLOSED');
+});
