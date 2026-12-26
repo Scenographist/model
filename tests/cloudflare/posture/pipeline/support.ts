@@ -140,7 +140,7 @@ const ADVISORY = { id: 'SYN-2026-0001', package: 'sample-parser', introduced: '1
 /** What `worker.inspect` with the view `routes` gives for them. */
 export const addressesOf = ({ session, scope, id }: World): { ref: string; revision: string }[] => {
   const on = scope.resources.find((r) => r.kind === 'worker')!;
-  return ([['route', 'api.aurora.example/*', null], ['domain', 'live.aurora.example', true]] as const).map(([kind, address, enabled]) => ({ ref: session.refOf(childKeyOf({ scope, on }, kind, id(kind))), revision: session.refOf(`address ${JSON.stringify([kind, address, enabled])}`) }));
+  return ([['route', 'api.aurora.example/*', null], ['domain', 'live.aurora.example', true]] as const).map(([kind, address, enabled]) => ({ ref: session.refOf(childKeyOf({ scope, on }, kind, id(kind))), revision: session.refOf(JSON.stringify(['address', scope.project, scope.environment, JSON.stringify([kind, address, enabled])])) }));
 };
 /** A project without any deviation. `breaks` answers first. */
 export async function sound(breaks: (q: Wire, w: World) => ReturnType<typeof ok> | null = () => null, more: Options = {}) {

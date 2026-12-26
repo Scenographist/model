@@ -5,7 +5,7 @@
  "environment": "preview",
  "startedAt": "2026-01-02T06:00:00.000Z",
  "finishedAt": "2026-01-02T06:00:00.000Z",
- "graphDigest": "1973e6c03b5ec4d994328eb0dac838283fded4206961e861398f2d06ffc0d2bb",
+ "graphDigest": "90742be3dcd2f8f09ef46979b6e7121f1e13b295b254cdf482c7e97d1f02395a",
  "outcome": "deviations-found",
  "open": [
   "rule-without-evidence-dependency-advisory",
@@ -1019,7 +1019,7 @@
    "worker-address-not-in-baseline"
   ],
   "baselineRef": "ref_3071832405e841b5d07d61d5cccbb43a3ccf3337",
-  "assessmentRef": "ref_cbbab1eeb77fa0e2f23f859a22fd125a8576d1db",
+  "assessmentRef": "ref_be07829c0bf6c8ce01904dd8c45f89b9cb29cb83",
   "exceptions": {
    "state": "none",
    "rejected": []
@@ -1488,5 +1488,5 @@
   "Nothing was probed. No address, page, object or row was requested.",
   "A proposal is not a plan and not an approval. It names no value."
  ],
- "ref": "ref_712796d289652664d7d031dd5885b9b620de4a57"
+ "ref": "ref_4ea96c2e35f336234ad81a7f2f0d401cf7aca854"
 }

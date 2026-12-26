@@ -46,7 +46,8 @@ advisories never gives `no-deviation-seen`. Neither does a public Worker or buck
 for a route or a custom domain that `workers[].addresses` does not have. The refs and revisions come from `worker.inspect` with the view
 `routes`. A route that keeps its id and gets another address has another revision, and is not approved any more.
 `worker-addresses-not-known` says that the routes were not read whole or not lately, and `worker-domain-outside-scope` that a Worker has a
-custom domain in a zone that is not assigned. An app that is open to everyone and that nobody
+custom domain in a zone that is not assigned. If the key for refs changes, every
+address has to be approved again. After a read of the routes that failed, an earlier good one still counts until it is too old. An app that is open to everyone and that nobody
 named is not a finding, because no rule knows what was approved. It is not a clean report either. Measurements do not count here: traffic says nothing about a setting.
 So the outcome can be `no-deviation-seen` although every measurement was refused.
 
