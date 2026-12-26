@@ -1,6 +1,6 @@
 # Five stages
 
-The roadmap goes from reading a repository to controlled autonomy. **No stage is qualified.** Code, tests and simulations exist for all five. They show that a mechanism works, and none of them counts here.
+The roadmap goes from reading a repository to controlled autonomy. **No stage is qualified.** Code, tests and simulations exist for all five. They show that a mechanism works, and none of them counts here. `node bin/run.mjs scripts/assess-stages.ts` scores today's results in about half a minute.
 
 | Stage | Name | Gates met | Decision |
 | --- | --- | --- | --- |
@@ -97,6 +97,26 @@ A stage has no thresholds of its own. It points at the product's levels L0 to L5
 3. Someone other than its author measures the index at the current commit.
 4. The owner provisions the private store, and another person restores from it.
 5. An authorized sandbox for the read-only connector.
+
+## Decisions for the owner
+
+Each is needed before the gates beside it can be measured at all. Nothing here has been decided.
+
+| Decision | Opens |
+| --- | --- |
+| Agree on "supported symbol" | `L1.definition`, `L1.symbols` |
+| Name who verifies source rights, and a passing score for retrieval | `L0.rights`, `L1.retrieval` |
+| Provision the private store, and name who restores from it | `L0.restore` |
+| Approve one pilot plan by its digest, with a custodian of the answers, a reviewer and a spending ceiling | all of L2 |
+| Admit one model and one runtime, on one machine ([commissioning.md](commissioning.md), decision sheet) | L2, L3, L5 |
+| Name an independent author of sealed tasks and labels (#7) | `L3.classes`, `L5.improvement` |
+| Approve a baseline, which may cost money | `L3.baselines` |
+| Set the number of team runs, their budgets and thresholds | `L4.integration`, `L4.budgets` |
+| Authorize a Cloudflare sandbox, and name who signs for it | CF-P1, CF-P2, CF-P4 |
+| Find two judges for at least 100 new security cases | CF-P3 |
+| Opt in to 30 days of real shadow running, with a budget, an end date and people who review | CF-P5 |
+
+[stage-gates.md](stage-gates.md) has one row for each gate: evidence, bar, population, reviewer and next step.
 
 ## Limits
 
