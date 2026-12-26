@@ -8,16 +8,27 @@ const skip = (test: string, over: Partial<Skip> = {}): Skip => ({ test, file: 't
 const list: Inventory = { ...real, entries: [{ file: 'tests/a.test.ts', tests: ['one', 'two'], groups: ['all'], reasons: ['no product'], needs: ['a clone'], issue: 1, status: 'passed', remedy: 'none' }] };
 const three = [skip('one'), skip('two'), skip('all', { group: true })], totals = (skipped: number, over = {}) => ({ skipped, todo: 0, failed: 0, cancelled: 0, ...over });
 
+/** Whether the source holds this name, whole or as a template such as `${kind} keeps its answers`. A template needs some fixed words, or it would fit every name. */
+const names = (text: string, name: string): boolean => text.includes(name) || [...text.matchAll(/`([^`\n]*\$\{[^`\n]*)`/g)].some(([, template]) => {
+  const fixed = template!.split(/\$\{[^}]*\}/);
+  return fixed.join('').trim().length >= 10 && new RegExp(`^${fixed.map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.+')}$`).test(name);
+});
+
 test('the committed list explains every entry, and its files exist and still name the tests', () => {
   assert.ok(real.entries.length > 40);
   for (const e of real.entries) {
     assert.ok(existsSync(at(e.file)), e.file);
     assert.ok(e.needs.length && e.issue > 0 && e.status && e.remedy && e.reasons.every(Boolean) && e.tests.length + e.groups.length, e.file);
     const text = readFileSync(at(e.file), 'utf8').replaceAll("\\'", "'");
-    for (const t of [...e.tests, ...e.groups]) assert.ok(text.includes(t), `${e.file}: ${t}`);
+    for (const t of [...e.tests, ...e.groups]) assert.ok(names(text, t), `${e.file}: ${t}`);
   }
 });
 
+test('a name made from a template counts, and another or an empty one does not', () => {
+  const text = 'describe(`${who} keeps its answers (when moved)`, () => {}); test(`${a}: ${b}`, () => {});';
+  assert.ok(names(text, 'the product keeps its answers (when moved)'));
+  assert.ok(!names(text, 'the product loses its answers (when moved)') && !names(text, 'the product: anything'));
+});
 test('a run that matches the list has no problems', () => { assert.deepEqual(problemsOf(list, three, totals(2)), []); });
 test('a new skip, a vanished one, another reason, no reason and a second one of the same name are problems', () => {
   const said = (s: Skip[], n = s.filter((x) => !x.group).length) => problemsOf(list, s, totals(n)).join('\n');
