@@ -1,0 +1,369 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "sceno.model.checkpoint-dossier/v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "authorizes",
+    "candidate",
+    "build",
+    "buildDigest",
+    "terms",
+    "conversion",
+    "receipts",
+    "needs"
+  ],
+  "properties": {
+    "schema": {
+      "const": "sceno.model.checkpoint-dossier/v1"
+    },
+    "authorizes": {
+      "const": false
+    },
+    "candidate": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,95}$"
+    },
+    "build": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,95}$"
+    },
+    "buildDigest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "terms": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "licenseTextSha256",
+            "restrictions",
+            "obligations",
+            "compatibleWith",
+            "reviewedBy",
+            "reviewedAt"
+          ],
+          "properties": {
+            "licenseTextSha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "restrictions": {
+              "type": "array",
+              "maxItems": 9,
+              "uniqueItems": true,
+              "items": {
+                "enum": [
+                  "non-commercial",
+                  "research-only",
+                  "no-redistribution",
+                  "no-derivatives",
+                  "field-of-use",
+                  "territory",
+                  "user-threshold",
+                  "output-use",
+                  "acceptable-use-policy"
+                ]
+              }
+            },
+            "obligations": {
+              "type": "array",
+              "maxItems": 6,
+              "uniqueItems": true,
+              "items": {
+                "enum": [
+                  "attribution",
+                  "notice",
+                  "share-alike",
+                  "name-the-model",
+                  "pass-on-terms",
+                  "state-changes"
+                ]
+              }
+            },
+            "compatibleWith": {
+              "type": "array",
+              "maxItems": 64,
+              "uniqueItems": true,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "role",
+                  "data"
+                ],
+                "properties": {
+                  "role": {
+                    "enum": [
+                      "code",
+                      "structured-tools",
+                      "visual-reasoning",
+                      "long-context",
+                      "spatial-math",
+                      "embedding",
+                      "reranking",
+                      "hosted-comparison"
+                    ]
+                  },
+                  "data": {
+                    "enum": [
+                      "synthetic",
+                      "public",
+                      "private"
+                    ]
+                  }
+                }
+              }
+            },
+            "reviewedBy": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,95}$"
+            },
+            "reviewedAt": {
+              "type": "string",
+              "pattern": "^20\\d{2}-[01]\\d-[0-3]\\dT[0-2]\\d:[0-5]\\d:[0-5]\\d\\.\\d{3}Z$"
+            }
+          }
+        }
+      ]
+    },
+    "conversion": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "input",
+            "converter",
+            "argumentsSha256",
+            "method",
+            "calibrationSha256",
+            "outputFilesDigest",
+            "convertedBy",
+            "reproducedBy"
+          ],
+          "properties": {
+            "input": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "candidate",
+                "build",
+                "buildDigest"
+              ],
+              "properties": {
+                "candidate": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,95}$"
+                },
+                "build": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,95}$"
+                },
+                "buildDigest": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                }
+              }
+            },
+            "converter": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "name",
+                "sourceRevision",
+                "binarySha256"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,95}$"
+                },
+                "sourceRevision": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{40}$"
+                },
+                "binarySha256": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                }
+              }
+            },
+            "argumentsSha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "method": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,95}$"
+            },
+            "calibrationSha256": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                }
+              ]
+            },
+            "outputFilesDigest": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "convertedBy": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,95}$"
+            },
+            "reproducedBy": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,95}$"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "receipts": {
+      "type": "array",
+      "maxItems": 100,
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "receiptDigest",
+          "role",
+          "buildDigest",
+          "suiteDigest",
+          "runtime",
+          "platform",
+          "runner",
+          "scorer",
+          "at",
+          "expiresAt"
+        ],
+        "properties": {
+          "receiptDigest": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "role": {
+            "enum": [
+              "code",
+              "structured-tools",
+              "visual-reasoning",
+              "long-context",
+              "spatial-math",
+              "embedding",
+              "reranking",
+              "hosted-comparison"
+            ]
+          },
+          "buildDigest": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "suiteDigest": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "runtime": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,95}$"
+          },
+          "platform": {
+            "enum": [
+              "cuda",
+              "metal",
+              "cpu"
+            ]
+          },
+          "runner": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,95}$"
+          },
+          "scorer": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,95}$"
+          },
+          "at": {
+            "type": "string",
+            "pattern": "^20\\d{2}-[01]\\d-[0-3]\\dT[0-2]\\d:[0-5]\\d:[0-5]\\d\\.\\d{3}Z$"
+          },
+          "expiresAt": {
+            "type": "string",
+            "pattern": "^20\\d{2}-[01]\\d-[0-3]\\dT[0-2]\\d:[0-5]\\d:[0-5]\\d\\.\\d{3}Z$"
+          }
+        }
+      }
+    },
+    "needs": {
+      "type": "array",
+      "maxItems": 50,
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "runtime",
+          "platform",
+          "contextTokens",
+          "memoryBytes",
+          "diskBytes",
+          "evidenceDigest",
+          "measuredBy"
+        ],
+        "properties": {
+          "runtime": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,95}$"
+          },
+          "platform": {
+            "enum": [
+              "cuda",
+              "metal",
+              "cpu"
+            ]
+          },
+          "contextTokens": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "memoryBytes": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "diskBytes": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "evidenceDigest": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "measuredBy": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,95}$"
+          }
+        }
+      }
+    }
+  }
+}

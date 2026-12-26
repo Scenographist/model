@@ -7,15 +7,15 @@ import { reconcileDirectory } from "../../research/run.ts";
 import type { Command } from "../command.ts";
 
 const research: Command = {
-  summary: "Reconcile private research exports: research reconcile --source <dir> --out <file>",
+  summary: "Reconcile private research exports: research reconcile --source <dir> --out <file> [--ledger <file>]",
   async run(args, _context) {
-    const { values, positionals } = parseArgs({ args: [...args], strict: true, allowPositionals: true, options: { source: { type: "string" }, out: { type: "string" } } });
+    const { values, positionals } = parseArgs({ args: [...args], strict: true, allowPositionals: true, options: { source: { type: "string" }, out: { type: "string" }, ledger: { type: "string" } } });
     if (positionals.length !== 1 || positionals[0] !== "reconcile" || values.source === undefined || values.out === undefined)
-      return refused("BAD_ARGUMENTS", "use: research reconcile --source <dir> --out <file>");
+      return refused("BAD_ARGUMENTS", "use: research reconcile --source <dir> --out <file> [--ledger <file>]");
     installNetworkGuard("deny-all");
     let summary;
     try {
-      summary = reconcileDirectory({ source: values.source, out: values.out, now: systemClock.now() });
+      summary = reconcileDirectory({ source: values.source, out: values.out, ...(values.ledger === undefined ? {} : { ledger: values.ledger }), now: systemClock.now() });
     } catch (error) {
       if (error instanceof Refusal) return refused(error.code.toUpperCase().replaceAll("-", "_"), error.problems.join("; "));
       throw error;

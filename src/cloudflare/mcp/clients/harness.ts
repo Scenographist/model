@@ -2,7 +2,8 @@
  * Four simulated clients. They imitate how the real ones talk and what they
  * show to a model, as far as public sources say. None of them is the real one.
  *
- * - claude-code: opens with `initialize`, names tools `mcp__server__tool`, reads the text block.
+ * - claude-code: opens with `initialize`, names tools `mcp__server__tool`, reads the text block. The real 2.1.358
+ *   asks `server/discover` first and shows `structuredContent` for a success, so this one stands for older versions.
  * - codex: asks `server/discover` first, turns `const` into `enum`, reads only `structuredContent`.
  *   Read in openai/codex at 69820490: rmcp-client/src/stdio_handshake.rs, tools/src/json_schema.rs, protocol/src/models.rs.
  * - mlx: chat `tool_calls` through the bridge, as mlx-lm 0.32.2 returns them.

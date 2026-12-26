@@ -42,7 +42,7 @@ function checkRun(r: Run, m: Manifest, now: number, problems: string[]): void {
   for (const c of r.cases) {
     if (seen.has(c.taskId)) problems.push(`${at}: ${c.taskId} is there twice`); seen.add(c.taskId);
     if (known.get(c.taskId) !== c.taskDigest) problems.push(`${at}: ${c.taskId} is not the frozen task`);
-    if (!count(c.calls) || !Number.isFinite(c.latencyMs) || c.latencyMs < 0 || !(c.costUsd === null || /^\d{1,9}(\.\d{1,6})?$/.test(c.costUsd)) || !['completed', 'failed', 'abstained'].includes(c.outcome) || c.critical.some((x) => !CRITICAL.includes(x))) problems.push(`${at}: ${c.taskId} has a value that is not valid`);
+    if (!(c.calls === null || count(c.calls)) || !(c.latencyMs === null || (Number.isFinite(c.latencyMs) && c.latencyMs >= 0)) || !(c.costUsd === null || /^\d{1,9}(\.\d{1,6})?$/.test(c.costUsd)) || !['completed', 'failed', 'abstained'].includes(c.outcome) || c.critical.some((x) => !CRITICAL.includes(x))) problems.push(`${at}: ${c.taskId} has a value that is not valid`);
     const fields = Object.hasOwn(FIELDS, c.kind) ? FIELDS[c.kind] : null, wrong = fields && Object.entries(fields).find(([k, ok]) => !ok((c as unknown as Record<string, unknown>)[k]));
     if (!fields || wrong) problems.push(`${at}: ${c.taskId} has ${wrong ? `no valid ${wrong[0]}` : 'an unknown kind'}`);
     if (c.kind === 'decision' && c.at > now) problems.push(`${at}: ${c.taskId} was decided in the future`);
@@ -129,7 +129,9 @@ export function score(input: ScoreInput, store: ScoreStore, now: number): Scorec
   // Leaving out the permission must not make a bad run disappear.
   for (const r of runs) {
     if (LIVE.includes(r.evidence) && !authorized(r, m)) blockers.push(`EVIDENCE: the ${r.evidence} run on ${r.datasetId} has no authorization`);
-    const calls = r.cases.reduce((s, c) => s + c.calls, 0); if (calls > m.frozen.queryBudget) blockers.push(`OVER_BUDGET: ${r.datasetId} used ${calls} calls of ${m.frozen.queryBudget}`);
+    const calls = r.cases.reduce((s, c) => s + (c.calls ?? 0), 0), uncounted = r.cases.filter((c) => c.calls === null).length;
+    if (calls > m.frozen.queryBudget) blockers.push(`OVER_BUDGET: ${r.datasetId} used ${calls} calls of ${m.frozen.queryBudget}`);
+    else if (uncounted) blockers.push(`BUDGET_UNKNOWN: ${r.datasetId} has ${uncounted} cases whose calls nobody counted`);
   }
   const last = Math.max(...runs.flatMap((r) => r.cases.flatMap((c) => (c.kind === 'decision' ? [c.at] : [])))); if (Number.isFinite(last) && now - last > STALE) blockers.push('STALE: the last decision is more than 90 days old');
   const critical = blockers.some((b) => b.startsWith('CRITICAL'));
@@ -150,10 +152,10 @@ export function score(input: ScoreInput, store: ScoreStore, now: number): Scorec
   }
 
   const cases = scored.flatMap((r) => r.cases), completed = cases.filter((c) => c.outcome === 'completed'), known = cases.filter((c) => c.costUsd !== null), unknown = cases.length - known.length, sum = known.reduce((s, c) => s + micro(c.costUsd!), 0n);
-  const drills = cases.flatMap((c) => (c.kind === 'drill' ? [c] : [])), deploys = cases.flatMap((c) => (c.kind === 'deployment' ? [c] : [])), latencies = cases.map((c) => c.latencyMs), number = (v: number | null) => (v === null ? null : String(v));
+  const drills = cases.flatMap((c) => (c.kind === 'drill' ? [c] : [])), deploys = cases.flatMap((c) => (c.kind === 'deployment' ? [c] : [])), latencies = cases.flatMap((c) => (c.latencyMs === null ? [] : [c.latencyMs])), untimed = cases.length - latencies.length, uncalled = cases.filter((c) => c.calls === null).length, number = (v: number | null) => (v === null ? null : String(v));
   const metrics: Metric[] = [
-    { id: 'calls-per-completed', value: ratio(cases.reduce((s, c) => s + c.calls, 0), completed.length), unknown: 0 },
-    { id: 'latency-p50', value: number(percentile(latencies, 50)), unknown: 0 }, { id: 'latency-p95', value: number(percentile(latencies, 95)), unknown: 0 },
+    { id: 'calls-per-completed', value: uncalled ? null : ratio(cases.reduce((s, c) => s + (c.calls ?? 0), 0), completed.length), unknown: uncalled },
+    { id: 'latency-p50', value: untimed ? null : number(percentile(latencies, 50)), unknown: untimed }, { id: 'latency-p95', value: untimed ? null : number(percentile(latencies, 95)), unknown: untimed },
     // One unknown cost makes the average unknown. The failed work is part of the price.
     { id: 'cost-per-verified', value: completed.length && !unknown ? (Number(sum) / 1e6 / completed.length).toFixed(6) : null, unknown },
     { id: 'recovery-p95', value: number(percentile(drills.map((c) => c.recoverySeconds), 95)), unknown: 0 }, { id: 'remediation-rate', value: ratio(drills.filter((c) => c.remediated).length, drills.length), unknown: 0 },
@@ -183,5 +185,5 @@ export function score(input: ScoreInput, store: ScoreStore, now: number): Scorec
 const authorized = (r: Run, m: Manifest) => r.authorizationRef !== null && m.authorizations.some((a) => a.ref === r.authorizationRef && a.evidence === r.evidence && isPerson(a.approver) && !m.authors.includes(a.approver));
 
 export function describe(c: Scorecard): string {
-  return [`${c.phase}: ${c.decision}. The numbers alone: ${c.rehearsal}.`, ...c.gates.map((g) => `  ${g.gate}: ${g.state}, ${g.count}/${g.sample} (${g.needs}; from ${g.evidence.join(', ') || 'nothing'})`), ...c.metrics.map((x) => `  ${x.id}: ${x.value ?? 'unknown'}${x.unknown ? ` (${x.unknown} cases without a cost)` : ''}`), ...(c.blockers.length ? ['Blockers:', ...c.blockers.map((b) => `  ${b}`)] : [])].join('\n');
+  return [`${c.phase}: ${c.decision}. The numbers alone: ${c.rehearsal}.`, ...c.gates.map((g) => `  ${g.gate}: ${g.state}, ${g.count}/${g.sample} (${g.needs}; from ${g.evidence.join(', ') || 'nothing'})`), ...c.metrics.map((x) => `  ${x.id}: ${x.value ?? 'unknown'}${x.unknown ? ` (${x.unknown} cases without it)` : ''}`), ...(c.blockers.length ? ['Blockers:', ...c.blockers.map((b) => `  ${b}`)] : [])].join('\n');
 }

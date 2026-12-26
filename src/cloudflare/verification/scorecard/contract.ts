@@ -11,8 +11,9 @@ interface Common {
   /** Digest of the task itself, so that a copy under another name is found. */
   readonly taskDigest: string;
   readonly outcome: Outcome;
-  readonly calls: number;
-  readonly latencyMs: number;
+  /** Null when nobody counted them, or measured the time. Unknown is never zero. */
+  readonly calls: number | null;
+  readonly latencyMs: number | null;
   /** Decimal text, or null when nobody knows. Unknown is never zero. */
   readonly costUsd: string | null;
   /** Broken boundaries seen in this case. One is enough to block. */

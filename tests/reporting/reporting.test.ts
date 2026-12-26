@@ -153,6 +153,22 @@ test('hostile labels, extra fields and private details are refused without being
   assert.ok(!html.includes('<img') && html.includes('&#60;img'));
 });
 
+test('the dashboard shows each area by class and refuses any other shape of trial report', () => {
+  const trials = reportTrials(setup({ edit: () => failFirst('ci', 5) }).input), show = (t: unknown) => summarise({ bundle: bundle([], []), readiness: currentReadiness(), trials: t as typeof trials, now: SAMPLE_NOW });
+  const html = render(show(trials)), from = html.slice(html.indexOf('By area and class'));
+  assert.ok(from.includes('15 of 20') && from.includes('sealed') && !from.includes(`of ${20 * 7}`));
+  const c = trials.candidates[0]!, edit = (over: object) => ({ ...trials, candidates: [{ ...c, ...over }] }), found = (t: unknown) => { try { show(t); return []; } catch (e) { return (e as EvaluationRefused).found.map((p) => p.code); } };
+  assert.deepEqual(found(trials), []);
+  // The first shape pooled the classes of an area and named none.
+  assert.deepEqual(found({ ...trials, schema: 'sceno.model.trial-report/v1' }), ['trial-report-schema']);
+  assert.deepEqual(found(edit({ areas: c.areas.map(({ taskClass: _, ...a }) => a) })), ['trial-report-schema']);
+  assert.deepEqual(found(edit({ areas: c.areas.slice(1) })), ['areas-do-not-add-up']);
+  assert.deepEqual(found(edit({ areas: [...c.areas, c.areas[0]!] })), ['trial-report-rows', 'areas-do-not-add-up']);
+  assert.deepEqual(found(edit({ rate: 0.9 })), ['classes-pooled']);
+  assert.deepEqual(found(edit({ split: 'public and sealed' })), ['trial-report-schema']);
+  assert.deepEqual(found(edit({ classes: c.classes.map((x) => (x.taskClass === 'ci' ? { ...x, rate: 1 } : x)) })), ['trial-report-rates']);
+});
+
 test('the page asks for nothing outside itself', () => {
   const html = render(sum(sampleBundle()));
   assert.ok(!/<script|<link|<img|<iframe|@import|url\(|https?:|\bon\w+=/i.test(html));

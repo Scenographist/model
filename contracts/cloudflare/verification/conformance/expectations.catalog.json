@@ -8275,6 +8275,48 @@
    "calls": [],
    "data": null
   },
+  "identity.inspect/profile": {
+   "why": "#75: no provider call. The answer is worked out in inspections.ts, since the call needs the installed profile and grants, which this suite does not set up",
+   "target": {
+    "kind": "project",
+    "id": "{project}"
+   },
+   "wrongTarget": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "input": {},
+   "calls": [],
+   "data": null
+  },
+  "identity.inspect/tokenHealth": {
+   "why": "#75: no provider call. The answer is worked out in inspections.ts, since the call needs the installed profile and grants, which this suite does not set up",
+   "target": {
+    "kind": "project",
+    "id": "{project}"
+   },
+   "wrongTarget": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "input": {},
+   "calls": [],
+   "data": null
+  },
+  "identity.inspect/permissions": {
+   "why": "#75: no provider call. The answer is worked out in inspections.ts, since the call needs the installed profile and grants, which this suite does not set up",
+   "target": {
+    "kind": "project",
+    "id": "{project}"
+   },
+   "wrongTarget": {
+    "kind": "worker",
+    "id": "{worker}"
+   },
+   "input": {},
+   "calls": [],
+   "data": null
+  },
   "edge.configure/dns-create": {
    "why": "#98: one changing call. The answer is not worked out here, since no composed broker offers the change",
    "target": {
