@@ -212,7 +212,30 @@ test('routes and domains: assigned zones only, and no host name', async () => {
   assert.ok(!JSON.stringify([r, w.audit]).includes(CANARY));
   assert.deepEqual(w.attempts.map((a) => [a.operation, a.params, a.scope.zoneId]), [['worker.read-domains/default', { service: 'app-production' }, undefined], ['worker.read-routes/default', {}, ZONE]]);
   const half = await setup({ 'worker.read-routes/default': 'DENIED' }).ask('routes');
-  assert.deepEqual([half.status, half.warnings, items(half).length], ['partial', ['provider-denied'], 1]);
+  assert.deepEqual([half.status, half.warnings, items(half).length], ['partial', ['domain-outside-scope', 'provider-denied'], 1]);
+});
+
+test('routes: a domain of ours in a zone that is not assigned is said, and never named', async () => {
+  const domain = (id: string, zone: string, service = 'app-production') => ({ id, hostname: `${id}.${CANARY}.example`, service, zone_id: zone, enabled: true });
+  const ask = (...domains: object[]) => setup({ 'worker.read-domains/default': domains }).ask('routes');
+  const out = await ask(domain('a', ZONE), domain('b', hex(0xbad)));
+  assert.deepEqual([out.status, out.warnings, items(out).length], ['partial', ['domain-outside-scope'], 2]);
+  assert.ok(!JSON.stringify(out).includes(CANARY));
+  const other = await ask(domain('a', ZONE), domain('b', hex(0xbad), 'stranger'));
+  assert.deepEqual([other.status, other.warnings], ['ok', []], 'that of another Worker is not our business');
+});
+
+test('routes: the revision follows the address, and tells nothing about it', async () => {
+  const seen = async (host: string, enabled: boolean | null, pattern: string) => {
+    const r = await setup({ 'worker.read-domains/default': [{ id: 'dom-1', hostname: host, service: 'app-production', zone_id: ZONE, ...(enabled === null ? {} : { enabled }) }], 'worker.read-routes/default': [{ id: hex(0x51), pattern, script: 'app-production' }] }).ask('routes');
+    assert.ok(!JSON.stringify(r).includes(CANARY));
+    return items(r).map((x) => [x['ref'], x['revision']]);
+  };
+  const [domain, route] = await seen(`www.${CANARY}.example`, true, `api.${CANARY}.example/*`);
+  assert.deepEqual(await seen(`www.${CANARY}.example`, true, `api.${CANARY}.example/*`), [domain, route]);
+  const [moved, hidden] = await seen(`admin.${CANARY}.example`, true, `secret.${CANARY}.example/*`);
+  assert.deepEqual([moved![0] === domain![0], moved![1] === domain![1], hidden![0] === route![0], hidden![1] === route![1]], [true, false, true, false], 'the same id, and another address');
+  for (const enabled of [false, null]) assert.notEqual((await seen(`www.${CANARY}.example`, enabled, `api.${CANARY}.example/*`))[0]![1], domain![1]);
 });
 
 test('Pages deployments of the other environment are not shown', async () => {
@@ -341,7 +364,7 @@ test('an answer that cannot be read is not an empty list', async () => {
   const routes = await setup({ 'worker.read-domains/default': 7 }).ask('routes');
   assert.deepEqual([routes.status, routes.warnings, items(routes).length], ['partial', ['malformed-page'], 1]);
   // Something without an identity could be what was asked for.
-  assert.deepEqual((await setup({ 'worker.read-routes/default': [null] }).ask('routes')).warnings, ['malformed-item']);
+  assert.deepEqual((await setup({ 'worker.read-routes/default': [null] }).ask('routes')).warnings, ['domain-outside-scope', 'malformed-item']);
 });
 
 test('a caller that gives up causes no further call', async () => {
