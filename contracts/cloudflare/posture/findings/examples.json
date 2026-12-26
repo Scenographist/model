@@ -169,8 +169,8 @@
   "requestId": "00000000-0000-4000-8000-0000000000aa",
   "status": "partial",
   "data": {
-   "assessmentRef": "ref_5666ab7074baa0b7421e9ec1f40e48923f259206",
-   "snapshotRef": "ref_bae17a0ddd9db985be672e107686d03fd63b8115",
+   "assessmentRef": "ref_d5d4d2f2c1b1de6eade373416fc759132bbb7987",
+   "snapshotRef": "ref_6430c5ff8d95ad2df81029179aabbb15af2b0aa6",
    "baselineRef": "ref_3071832405e841b5d07d61d5cccbb43a3ccf3337",
    "summary": [
     {
@@ -325,7 +325,7 @@
      "severity": "high",
      "confidence": "high",
      "evidenceRefs": [
-      "ref_3a29fd6d1549b94d7e0351d01027f498530dedf4"
+      "ref_a50519be963fe1b0962fa303a1e277637b922353"
      ],
      "coverage": "complete",
      "conditions": [

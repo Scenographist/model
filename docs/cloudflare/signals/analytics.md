@@ -47,15 +47,18 @@ answer 500.
 | `not-retained` | Older than what the plan keeps. It was not asked for |
 
 `states` counts them for the whole window, also when the points come in pages.
-`completeness` is `partial` as soon as something was lost. Then the result has
-`status: "partial"` and a warning.
+`completeness` is `partial` as soon as something was lost, also in the question
+about the plan's limits, or a step is `open` (`steps-still-open`). Then the
+result has `status: "partial"` and a warning.
 
 If a row cannot be placed in a step, or errors come with the data, every step of
 `outcomes`, `http-status` and `security-events` is `unknown`: their values are
 sums, and any of them could be too low. The other series have one row for each
 step, so a row that is there is the whole value.
 
-`total` covers the steps that are not `open`, and is left out if anything was lost. It is
+`total` covers the steps that are not `open`, and is left out if anything was lost.
+`totalOf` says `every-step`, or `some-steps` when a step was `no-rows` or `open`.
+A count is then a lower limit, and says nothing about the other steps. It is
 worked out from counts. Rates are never averaged, and percentiles of several
 steps are never put together.
 
@@ -115,7 +118,9 @@ known about the time between two looks. A change of the assignment forgets them.
 
 A field that is missing is left out. `earlier-look-incomplete` says that this was
 so for a look before the present one. An oldest time of 0 means unknown, so there
-is no age. A time in the future gives `clock-disagrees`.
+is no age. A time in the future gives `clock-disagrees`. Messages without an age
+give `oldest-unknown`, because they may be stuck, and an old message in an empty
+queue gives `queue-contradictory`. Each of them makes the answer partial.
 
 ## Cost
 

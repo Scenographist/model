@@ -80,6 +80,8 @@ missing. `parts` lists every source with `complete`, `partial`, `denied`,
 | `not-read` on `account-rulesets` | The account can apply rulesets to all its zones, and a zone's list does not show them | Look at the account's WAF page |
 | `not-read` on `api-enforcement` | A listed operation is known to API Shield. That says nothing about schema validation or limits | Look at the operation's settings in API Shield |
 | `not-read` on `other-gateway-rules` | Rules outside the assignment may run in between | Ask the account's owner for the full order |
+| `not-read` on `other-dns-records`, `other-access-apps`, `other-api-operations` | Only assigned things are shown. This stands in every answer, whether or not there are others | Ask the owner of the zone or account |
+| `rules-incomplete` | A Gateway rule of this project could not be read, so it may run before the ones shown | Compare with the dashboard |
 | `ruleset-not-assigned` | The phase has a ruleset, and it is not assigned to this project | Ask the owner of the shared zone, or have it assigned |
 | `parent-policy-not-visible` | A rule runs a ruleset that the list does not show | Open the rule in the dashboard |
 | `order-ambiguous` | Two rules have the same precedence, or one has none | Read the order in the dashboard and correct it |
@@ -93,7 +95,9 @@ missing. `parts` lists every source with `complete`, `partial`, `denied`,
 
 A firewall rule matches `all` or `none` when its expression is just `true` or
 `false`, in brackets or not. An expression with fields is `some`, even if it can
-never match. `overrides: changed` means that single rules or categories of the
+never match. `shared` is `unknown` when the provider does not say `reusable`. A
+`require` or `exclude` that is `null` makes a policy `policy-not-readable`; one
+that is not sent at all counts as empty. `overrides: changed` means that single rules or categories of the
 parent were changed. Which ones is not shown.
 
 `position` counts the assigned Gateway rules, and the Access policies that were

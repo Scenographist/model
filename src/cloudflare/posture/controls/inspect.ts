@@ -37,6 +37,7 @@ const together = (all: readonly Coverage[]): Coverage => {
 const byText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
 export function createControls({ session, snapshots = new Snapshots(session.options.clock) }: ControlsOptions): Controls {
+  /** Always the same words, whether or not there is something of others. */
   const notRead = (source: string): Part => ({ source, coverage: 'not-read', reasons: ['not-read'], observedAt: isoTime(session.options.clock) });
 
   function placeOf(scope: AssignedScope, read: Read, ref: string, kind: 'account' | 'zone'): Place {
@@ -65,7 +66,7 @@ export function createControls({ session, snapshots = new Snapshots(session.opti
       const all = held(p, 'dns-record');
       if (!all.length) return nothing(notRead('dns'));
       const { items, coverage } = await readDns(p.read, p.on, ids(all));
-      return { controls: each(p, 'dns-record', all, items, coverage, ({ id: _id, ...facts }) => facts), parts: sources(['dns', coverage]), reads: [coverage] };
+      return { controls: each(p, 'dns-record', all, items, coverage, ({ id: _id, ...facts }) => facts), parts: [...sources(['dns', coverage]), notRead('other-dns-records')], reads: [coverage] };
     },
 
     async tls(p) {
@@ -153,7 +154,7 @@ export function createControls({ session, snapshots = new Snapshots(session.opti
           });
         });
       }
-      return { controls, reads: [coverage, ...details], parts: sources(['access-apps', coverage], ...(details.length ? [['access-policies', together(details)] as const] : [])) };
+      return { controls, reads: [coverage, ...details], parts: sources(['access-apps', coverage], ...(details.length ? [['access-policies', together(details)] as const] : [])).concat(notRead('other-access-apps')) };
     },
 
     async apiShield(p) {
@@ -162,7 +163,7 @@ export function createControls({ session, snapshots = new Snapshots(session.opti
       const enforcement: Control = { type: 'api-enforcement', ref: inside(p, 'api-enforcement'), target: p.ref, state: 'unknown', reasons: ['not-read'] };
       if (!all.length) return { ...nothing(notRead('api-operations'), notRead('api-enforcement')), controls: [enforcement] };
       const { items, coverage } = await readApiOperations(p.read, p.on, ids(all));
-      return { controls: [...each(p, 'api-operation', all, items, coverage, ({ id: _id, ...facts }) => facts), enforcement], parts: [...sources(['api-operations', coverage]), notRead('api-enforcement')], reads: [coverage] };
+      return { controls: [...each(p, 'api-operation', all, items, coverage, ({ id: _id, ...facts }) => facts), enforcement], parts: [...sources(['api-operations', coverage]), notRead('other-api-operations'), notRead('api-enforcement')], reads: [coverage] };
     },
 
     async gateway(p) {
@@ -173,7 +174,8 @@ export function createControls({ session, snapshots = new Snapshots(session.opti
       const position = new Map(order.map((r, i) => [r.id, i + 1]));
       const now = session.options.clock.now();
       const controls = each(p, 'gateway-rule', all, items, coverage, ({ id, precedence, readable, endsAt, over, scheduled, ...facts }) => {
-        const reasons = [...(readable && facts.enabled !== 'unknown' ? [] : ['rule-not-readable']), ...(items.some((x) => x.id !== id && x.precedence === precedence) ? ['order-ambiguous'] : [])];
+        // One of ours that could not be read may run before this one.
+        const reasons = [...(readable && facts.enabled !== 'unknown' ? [] : ['rule-not-readable']), ...(items.some((x) => x.id !== id && x.precedence === precedence) ? ['order-ambiguous'] : []), ...(coverage.state === 'complete' ? [] : ['rules-incomplete'])];
         // An end counts more than a schedule.
         const applies = over || (endsAt !== null && endsAt <= now) ? 'ended' : !readable ? 'unknown' : endsAt !== null ? 'until-its-end' : scheduled ? 'scheduled' : 'always';
         return { ...facts, applies, position: position.get(id)!, reasons, ...(reasons.length ? { state: 'unknown' } : {}) };

@@ -11,43 +11,43 @@
   },
   {
     "operation": "metrics.query/error-rate",
-    "digest": "8ab9517d7c7ba5378f945be7438b1ffe85f4c5470f92bf3ec51984ebb2ca3a20",
+    "digest": "43018cd65f638e78da6465820b923c08888f597b1d4c3441665c91a3bea79cd9",
     "risk": {
       "development": "R",
       "preview": "R",
       "production": "R"
     },
-    "reviewedIn": "https://github.com/Scenographist/model/pull/132"
+    "reviewedIn": "https://github.com/Scenographist/model/pull/TODO"
   },
   {
     "operation": "metrics.query/errors",
-    "digest": "2e9b105ff7d2c83dbc5125866ef8a937c41e821f4fbd19f37850c650b9acfd15",
+    "digest": "28c95b4fa48654f014e1df3818353b17222507c749659268c4363b1be1a21e22",
     "risk": {
       "development": "R",
       "preview": "R",
       "production": "R"
     },
-    "reviewedIn": "https://github.com/Scenographist/model/pull/132"
+    "reviewedIn": "https://github.com/Scenographist/model/pull/TODO"
   },
   {
     "operation": "metrics.query/http-status",
-    "digest": "b972f93517355f22580a12dd696c142d624b904b395691f70bad19103f30b2ef",
+    "digest": "fd44e8e4ffca574e27572623ca9bad2c6fc4b16ba5da907b3a2374d2021b0039",
     "risk": {
       "development": "R",
       "preview": "R",
       "production": "R"
     },
-    "reviewedIn": "https://github.com/Scenographist/model/pull/132"
+    "reviewedIn": "https://github.com/Scenographist/model/pull/TODO"
   },
   {
     "operation": "metrics.query/outcomes",
-    "digest": "18b107daab9ee38b3181854ca2be9f7c99586731e4c56b63bd0daee2d6ce5d83",
+    "digest": "0734f8b157ec75342bc3a0ab3633e543eab104390e6f57512ca8ac432c6eaede",
     "risk": {
       "development": "R",
       "preview": "R",
       "production": "R"
     },
-    "reviewedIn": "https://github.com/Scenographist/model/pull/132"
+    "reviewedIn": "https://github.com/Scenographist/model/pull/TODO"
   },
   {
     "operation": "metrics.query/queue-backlog",
@@ -61,23 +61,23 @@
   },
   {
     "operation": "metrics.query/requests",
-    "digest": "48e0d9c61771cd6782e5d8daa3d8db6860cdf879d2d72901ad6828f778fc3448",
+    "digest": "bc44bceb6b6955506866949f9e0fcbd65d86a41662d857b163c4be7dd753c38e",
     "risk": {
       "development": "R",
       "preview": "R",
       "production": "R"
     },
-    "reviewedIn": "https://github.com/Scenographist/model/pull/132"
+    "reviewedIn": "https://github.com/Scenographist/model/pull/TODO"
   },
   {
     "operation": "metrics.query/security-events",
-    "digest": "a327eed347c65d2f22e20b4f038560ab43542937fb786d09dd26f94a21c5dd9b",
+    "digest": "0fbfe56eab7f485b377b97b9994ea3c33613bb8f7889a14002697445507fbb5a",
     "risk": {
       "development": "S",
       "preview": "S",
       "production": "S"
     },
-    "reviewedIn": "https://github.com/Scenographist/model/pull/132"
+    "reviewedIn": "https://github.com/Scenographist/model/pull/TODO"
   },
   {
     "operation": "metrics.read-http-status-hour/default",

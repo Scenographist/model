@@ -3001,7 +3001,8 @@
       "resolution": "hour",
       "total?": {
        "value": 687
-      }
+      },
+      "totalOf?": "every-step"
      }
     },
     "aurora-preview": {
@@ -3061,7 +3062,8 @@
       "resolution": "hour",
       "total?": {
        "value": 60
-      }
+      },
+      "totalOf?": "every-step"
      }
     },
     "aurora-development": {
@@ -3121,7 +3123,8 @@
       "resolution": "hour",
       "total?": {
        "value": 0
-      }
+      },
+      "totalOf?": "every-step"
      }
     },
     "borealis-production": {
@@ -3181,7 +3184,8 @@
       "resolution": "hour",
       "total?": {
        "value": 1287
-      }
+      },
+      "totalOf?": "every-step"
      }
     },
     "borealis-preview": {
@@ -3241,7 +3245,8 @@
       "resolution": "hour",
       "total?": {
        "value": 120
-      }
+      },
+      "totalOf?": "every-step"
      }
     },
     "borealis-development": {
@@ -3301,7 +3306,8 @@
       "resolution": "hour",
       "total?": {
        "value": 0
-      }
+      },
+      "totalOf?": "every-step"
      }
     }
    }
@@ -3389,7 +3395,8 @@
       "resolution": "hour",
       "total?": {
        "value": 28
-      }
+      },
+      "totalOf?": "every-step"
      }
     },
     "aurora-preview": {
@@ -3449,7 +3456,8 @@
       "resolution": "hour",
       "total?": {
        "value": 0
-      }
+      },
+      "totalOf?": "every-step"
      }
     },
     "aurora-development": {
@@ -3509,7 +3517,8 @@
       "resolution": "hour",
       "total?": {
        "value": 0
-      }
+      },
+      "totalOf?": "every-step"
      }
     },
     "borealis-production": {
@@ -3569,7 +3578,8 @@
       "resolution": "hour",
       "total?": {
        "value": 53
-      }
+      },
+      "totalOf?": "every-step"
      }
     },
     "borealis-preview": {
@@ -3629,7 +3639,8 @@
       "resolution": "hour",
       "total?": {
        "value": 0
-      }
+      },
+      "totalOf?": "every-step"
      }
     },
     "borealis-development": {
@@ -3689,7 +3700,8 @@
       "resolution": "hour",
       "total?": {
        "value": 0
-      }
+      },
+      "totalOf?": "every-step"
      }
     }
    }
@@ -3793,7 +3805,8 @@
        "value": 0.040756914119359534,
        "numerator": 28,
        "denominator": 687
-      }
+      },
+      "totalOf?": "every-step"
      }
     },
     "aurora-preview": {
@@ -3869,7 +3882,8 @@
        "value": 0,
        "numerator": 0,
        "denominator": 60
-      }
+      },
+      "totalOf?": "every-step"
      }
     },
     "aurora-development": {
@@ -3938,7 +3952,8 @@
       "total?": {
        "numerator": 0,
        "denominator": 0
-      }
+      },
+      "totalOf?": "every-step"
      }
     },
     "borealis-production": {
@@ -4014,7 +4029,8 @@
        "value": 0.041181041181041184,
        "numerator": 53,
        "denominator": 1287
-      }
+      },
+      "totalOf?": "every-step"
      }
     },
     "borealis-preview": {
@@ -4090,7 +4106,8 @@
        "value": 0,
        "numerator": 0,
        "denominator": 120
-      }
+      },
+      "totalOf?": "every-step"
      }
     },
     "borealis-development": {
@@ -4159,7 +4176,8 @@
       "total?": {
        "numerator": 0,
        "denominator": 0
-      }
+      },
+      "totalOf?": "every-step"
      }
     }
    }
@@ -4732,7 +4750,8 @@
         ]
        },
        "sampleInterval??": 1
-      }
+      },
+      "totalOf?": "every-step"
      }
     },
     "aurora-preview": {
@@ -4851,7 +4870,8 @@
         ]
        },
        "sampleInterval??": 1
-      }
+      },
+      "totalOf?": "every-step"
      }
     },
     "aurora-development": {
@@ -5031,7 +5051,8 @@
         ]
        },
        "sampleInterval??": 1
-      }
+      },
+      "totalOf?": "every-step"
      }
     },
     "borealis-preview": {
@@ -5150,7 +5171,8 @@
         ]
        },
        "sampleInterval??": 1
-      }
+      },
+      "totalOf?": "every-step"
      }
     },
     "borealis-development": {
@@ -5365,7 +5387,8 @@
         ]
        },
        "sampleInterval??": 1
-      }
+      },
+      "totalOf?": "every-step"
      }
     },
     "aurora-preview": {
@@ -5491,7 +5514,8 @@
         ]
        },
        "sampleInterval??": 1
-      }
+      },
+      "totalOf?": "every-step"
      }
     },
     "aurora-development": {
@@ -5678,7 +5702,8 @@
         ]
        },
        "sampleInterval??": 1
-      }
+      },
+      "totalOf?": "every-step"
      }
     },
     "borealis-preview": {
@@ -5804,7 +5829,8 @@
         ]
        },
        "sampleInterval??": 1
-      }
+      },
+      "totalOf?": "every-step"
      }
     },
     "borealis-development": {
@@ -5991,7 +6017,8 @@
         ]
        },
        "sampleInterval??": 1
-      }
+      },
+      "totalOf?": "some-steps"
      }
     },
     "aurora-preview": {
@@ -6203,7 +6230,8 @@
         ]
        },
        "sampleInterval??": 1
-      }
+      },
+      "totalOf?": "some-steps"
      }
     },
     "borealis-preview": {
@@ -6396,6 +6424,16 @@
       "observedAt": {
        "$": "utc"
       }
+     },
+     {
+      "source": "other-dns-records",
+      "coverage": "not-read",
+      "reasons": [
+       "not-read"
+      ],
+      "observedAt": {
+       "$": "utc"
+      }
      }
     ],
     "items": [
@@ -6455,6 +6493,16 @@
       "reasons": {
        "$": "codes"
       },
+      "observedAt": {
+       "$": "utc"
+      }
+     },
+     {
+      "source": "other-dns-records",
+      "coverage": "not-read",
+      "reasons": [
+       "not-read"
+      ],
       "observedAt": {
        "$": "utc"
       }
@@ -7102,6 +7150,16 @@
       "observedAt": {
        "$": "utc"
       }
+     },
+     {
+      "source": "other-access-apps",
+      "coverage": "not-read",
+      "reasons": [
+       "not-read"
+      ],
+      "observedAt": {
+       "$": "utc"
+      }
      }
     ],
     "items": [
@@ -7170,6 +7228,16 @@
         "source": "access-policies",
         "coverage": "complete",
         "reasons": [],
+        "observedAt": {
+         "$": "utc"
+        }
+       },
+       {
+        "source": "other-access-apps",
+        "coverage": "not-read",
+        "reasons": [
+         "not-read"
+        ],
         "observedAt": {
          "$": "utc"
         }
@@ -7243,6 +7311,16 @@
       "observedAt": {
        "$": "utc"
       }
+     },
+     {
+      "source": "other-access-apps",
+      "coverage": "not-read",
+      "reasons": [
+       "not-read"
+      ],
+      "observedAt": {
+       "$": "utc"
+      }
      }
     ],
     "items": [
@@ -7295,6 +7373,16 @@
       "source": "api-operations",
       "coverage": "complete",
       "reasons": [],
+      "observedAt": {
+       "$": "utc"
+      }
+     },
+     {
+      "source": "other-api-operations",
+      "coverage": "not-read",
+      "reasons": [
+       "not-read"
+      ],
       "observedAt": {
        "$": "utc"
       }
@@ -7377,6 +7465,16 @@
       "reasons": {
        "$": "codes"
       },
+      "observedAt": {
+       "$": "utc"
+      }
+     },
+     {
+      "source": "other-api-operations",
+      "coverage": "not-read",
+      "reasons": [
+       "not-read"
+      ],
       "observedAt": {
        "$": "utc"
       }
