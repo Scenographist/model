@@ -1,9 +1,10 @@
-import { spawn } from 'node:child_process';
-import { accessSync, constants, mkdtempSync, rmSync } from 'node:fs';
+import { spawn, type ChildProcess } from 'node:child_process';
+import { accessSync, constants, mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { ProductModules } from '../policy/index.ts';
+import { sweep } from './sweep.ts';
 
 /** One unit of work in a separate process. Patches are base64. */
 export type Job =
@@ -31,6 +32,7 @@ export interface JobRunner { run(job: Job, limits: JobLimits): Promise<JobResult
 export const NO_JOBS: JobRunner = Object.freeze({ run: async () => ({ refused: 'isolation-unavailable' }) });
 
 const WORKER = fileURLToPath(new URL('./job-worker.ts', import.meta.url));
+const WATCHER = fileURLToPath(new URL('./watch.ts', import.meta.url));
 const PRLIMIT = '/usr/bin/prlimit';
 /** Ends the job when this process ends, however it ends. */
 const SETPRIV = '/usr/bin/setpriv';
@@ -41,8 +43,9 @@ const GRACE_MS = 30_000;
 /**
  * Starts each job as its own process group, under limits the sandbox inherits,
  * with an empty environment and a private temporary directory. Stopping kills
- * the group; Bubblewrap ends with its parent. The directory goes either way,
- * and with it the job's private copy of the repository.
+ * the group and then whatever has left it. The directory goes either way, and
+ * with it the job's private copy of the repository. If this process is killed
+ * itself, a watcher does the same.
  */
 export class ProcessJobs implements JobRunner {
   readonly #product: ProductModules;
@@ -58,8 +61,18 @@ export class ProcessJobs implements JobRunner {
       return { refused: 'limits-unavailable' };
     }
     if (signal?.aborted) return { refused: 'cancelled' };
-    const dir = mkdtempSync(join(tmpdir(), 'sceno-job-'));
+    const dir = mkdtempSync(join(realpathSync(tmpdir()), 'sceno-job-'));
+    let watcher: ChildProcess | null = null, started = false;
     try {
+      // Before the job, so that no job is ever without it. In a session of its own, so that what ends this process does not end it.
+      const w = watcher = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', WATCHER, dir], { detached: true, stdio: ['pipe', 'ignore', 'ignore'], cwd: '/', env: {} });
+      const watching = new Promise<boolean>((resolve) => { w.on('spawn', () => resolve(true)); w.on('error', () => resolve(false)); });
+      // Without a free file descriptor there is no pipe.
+      w.stdin?.on('error', () => {});
+      w.unref();
+      if (!(await watching)) return { refused: 'limits-unavailable' };
+      if (signal?.aborted) return { refused: 'cancelled' };
+      started = true;
       return await new Promise<JobResult>((resolve) => {
         const child = spawn(SETPRIV, [
           '--pdeathsig', 'KILL', PRLIMIT,
@@ -67,6 +80,8 @@ export class ProcessJobs implements JobRunner {
           process.execPath, '--disable-warning=ExperimentalWarning', WORKER, this.#product.root,
         ], { detached: true, stdio: ['pipe', 'pipe', 'ignore'], cwd: dir, env: { PATH: '/usr/bin:/bin', HOME: dir, TMPDIR: dir, LANG: 'C', TZ: 'UTC' } });
         let refused: string | null = null;
+        child.on('error', () => { refused ??= 'worker-failed'; if (!child.stdout) resolve({ refused }); });
+        if (!child.stdout || !child.stdin) return;
         const stop = (reason: string): void => {
           refused ??= reason;
           try { process.kill(-child.pid!, 'SIGKILL'); } catch { /* already gone */ }
@@ -78,7 +93,6 @@ export class ProcessJobs implements JobRunner {
         let size = 0;
         child.stdout.on('data', (b: Buffer) => { size += b.length; if (size > MAX_ANSWER) stop('answer-too-large'); else chunks.push(b); });
         child.stdin.on('error', () => {});
-        child.on('error', () => { refused ??= 'worker-failed'; });
         child.on('close', (code) => {
           clearTimeout(timer);
           signal?.removeEventListener('abort', cancel);
@@ -93,7 +107,9 @@ export class ProcessJobs implements JobRunner {
         child.stdin.end(JSON.stringify(job));
       });
     } finally {
-      rmSync(dir, { recursive: true, force: true });
+      if (started) await sweep(dir);
+      // The watcher removes it too, for when this fails.
+      try { rmSync(dir, { recursive: true, force: true }); } finally { watcher?.stdin?.end(); }
     }
   }
 }
