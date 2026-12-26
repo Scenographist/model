@@ -34,12 +34,15 @@ Reasons are codes such as `source:grant-revoked`. They never name the asset or i
 
 `Downstream` keeps handoffs, scene packages and reports with the assets they rest on, by exact bytes, use and take, and with the papers they were made from.
 
-- **A handoff or scene package needs the right to export or redistribute.** A right to preview, derive or ask a third party isn't enough, and a report made under one can't become a handoff.
+- **A handoff or scene package needs an accepted export.** A right to preview, derive, redistribute or ask a third party isn't enough, and a report made under one can't become a handoff.
+- **One audience.** All uses and all source papers have the same recipient, purpose, venue and territory.
 - **Every read asks the graph again, for the person who reads.** After a revocation, the papers on that asset and all papers made from them return nothing. Others stay as they were.
-- It holds no decision, so a list saved before the revocation, or read under restored rights, gives the same answer.
-- Someone who may not see a source is told `unknown-paper`, the same as for a paper that never existed.
+- It holds no decision, so a list saved before the revocation gives the same answer as the current one. Under restored rights, papers whose rights are newer than the backup fall too.
+- Someone who may not see an asset it names is told `unknown-paper`, the same as for a paper that never existed. If only something further up is hidden, a revocation there shows as a code, without a name.
 
-This can't recall a file that somebody already downloaded. `ruling` turns a decision into the entry that a handoff (#33) records for a file.
+This can't recall a file that somebody already downloaded. `ruling` turns the decision about exporting the package that holds a file into the entry a handoff (#33) records. For any other use it answers `use-too-weak`.
+
+A damaged saved list is refused as a whole. Within one project, someone may learn that an ID is taken.
 
 ## Restoring a backup
 
