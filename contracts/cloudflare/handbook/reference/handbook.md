@@ -4,7 +4,7 @@ Generated from every fragment in this checkout. Do not edit it: change the fragm
 
 Everything here runs on made-up data. No operation can reach a real account, and permission names are candidates that nobody has confirmed with the provider.
 
-There are 157 operations. Each has a section on one of the pages in `operations/`. The files ending in `.json` next to them hold the full fields and schemas, and `manifest.v1.json` lists the files in that folder. Catalogue `949c3b094fdbc66a0fd7b8f7e5278e925871ddbd88631f7a986e8d6488771481`.
+There are 162 operations. Each has a section on one of the pages in `operations/`. The files ending in `.json` next to them hold the full fields and schemas, and `manifest.v1.json` lists the files in that folder. Catalogue `6c365b649ce8df1e6b143b09c047efe271382b8594df01f6a245593ba2add08c`.
 
 How to read it:
 
@@ -88,7 +88,7 @@ How to read it:
 
 ### Internal
 
-Other operations use these. A caller cannot: `capability.read-container`, `capability.read-gateways`, `capability.read-models`, `capability.read-vectorize`, `capability.read-workflow-versions`, `capability.read-workflows`, `controls.read-access-apps`, `controls.read-access-policies`, `controls.read-api-operations`, `controls.read-dns`, `controls.read-gateway-rules`, `controls.read-min-tls-version`, `controls.read-ruleset`, `controls.read-rulesets`, `controls.read-ssl`, `inventory.read-account`, `inventory.read-d1`, `inventory.read-durable-object`, `inventory.read-kv`, `inventory.read-pages-project`, `inventory.read-queue`, `inventory.read-r2`, `inventory.read-worker`, `inventory.read-zone`, `inventory.zone`, `metrics.read-http-status-hour`, `metrics.read-http-status-limits`, `metrics.read-http-status-minute`, `metrics.read-queue`, `metrics.read-security-actions-hour`, `metrics.read-security-actions-limits`, `metrics.read-security-actions-minute`, `metrics.read-worker-cpu-hour`, `metrics.read-worker-cpu-limits`, `metrics.read-worker-cpu-minute`, `metrics.read-worker-outcomes-hour`, `metrics.read-worker-outcomes-limits`, `metrics.read-worker-outcomes-minute`, `metrics.read-worker-requests-hour`, `metrics.read-worker-requests-limits`, `metrics.read-worker-requests-minute`, `state.query-d1-migration-table`, `state.query-d1-migrations`, `state.query-d1-schema`, `state.read-consumers`, `state.read-keys`, `state.read-objects`, `worker.read-builds`, `worker.read-deployments`, `worker.read-domains`, `worker.read-pages-deployments`, `worker.read-pages-project`, `worker.read-queue-names`, `worker.read-routes`, `worker.read-schedules`, `worker.read-settings`, `worker.read-source`, `worker.read-version-builds`, `worker.read-versions`.
+Other operations use these. A caller cannot: `capability.read-container`, `capability.read-gateways`, `capability.read-models`, `capability.read-vectorize`, `capability.read-workflow-versions`, `capability.read-workflows`, `controls.read-access-apps`, `controls.read-access-policies`, `controls.read-api-operations`, `controls.read-dns`, `controls.read-gateway-rules`, `controls.read-min-tls-version`, `controls.read-ruleset`, `controls.read-rulesets`, `controls.read-ssl`, `inventory.read-account`, `inventory.read-d1`, `inventory.read-durable-object`, `inventory.read-kv`, `inventory.read-pages-project`, `inventory.read-queue`, `inventory.read-r2`, `inventory.read-worker`, `inventory.read-zone`, `inventory.zone`, `metrics.read-http-status-hour`, `metrics.read-http-status-limits`, `metrics.read-http-status-minute`, `metrics.read-queue`, `metrics.read-security-actions-hour`, `metrics.read-security-actions-limits`, `metrics.read-security-actions-minute`, `metrics.read-worker-cpu-hour`, `metrics.read-worker-cpu-limits`, `metrics.read-worker-cpu-minute`, `metrics.read-worker-outcomes-hour`, `metrics.read-worker-outcomes-limits`, `metrics.read-worker-outcomes-minute`, `metrics.read-worker-requests-hour`, `metrics.read-worker-requests-limits`, `metrics.read-worker-requests-minute`, `state.query-d1-migration-table`, `state.query-d1-migrations`, `state.query-d1-schema`, `state.read-bucket-development-url`, `state.read-bucket-domains`, `state.read-consumers`, `state.read-keys`, `state.read-objects`, `worker.read-builds`, `worker.read-deployments`, `worker.read-domains`, `worker.read-pages-deployments`, `worker.read-pages-project`, `worker.read-queue-names`, `worker.read-routes`, `worker.read-schedules`, `worker.read-settings`, `worker.read-source`, `worker.read-subdomain`, `worker.read-version-builds`, `worker.read-versions`.
 
 ## All operations
 
@@ -216,10 +216,13 @@ Other operations use these. A caller cannot: `capability.read-container`, `capab
 | [`state.inspect/migrations`](operations/state.md#stateinspectmigrations) | offline | `read` | `S` `S` `S` | `sensitive-grant` |
 | [`state.inspect/namespace`](operations/state.md#stateinspectnamespace) | offline | `read` | `R` `R` `R` | `none` |
 | [`state.inspect/objectHeaders`](operations/state.md#stateinspectobjectheaders) | offline | `read` | `S` `S` `S` | `sensitive-grant` |
+| [`state.inspect/publicAccess`](operations/state.md#stateinspectpublicaccess) | offline | `read` | `R` `R` `R` | `none` |
 | [`state.inspect/schema`](operations/state.md#stateinspectschema) | offline | `read` | `S` `S` `S` | `sensitive-grant` |
 | [`state.query-d1-migration-table/default`](operations/state.md#statequery-d1-migration-tabledefault) | internal | `read` | `S` `S` `S` | `sensitive-grant` |
 | [`state.query-d1-migrations/default`](operations/state.md#statequery-d1-migrationsdefault) | internal | `read` | `S` `S` `S` | `sensitive-grant` |
 | [`state.query-d1-schema/default`](operations/state.md#statequery-d1-schemadefault) | internal | `read` | `S` `S` `S` | `sensitive-grant` |
+| [`state.read-bucket-development-url/default`](operations/state.md#stateread-bucket-development-urldefault) | internal | `read` | `R` `R` `R` | `none` |
+| [`state.read-bucket-domains/default`](operations/state.md#stateread-bucket-domainsdefault) | internal | `read` | `R` `R` `R` | `none` |
 | [`state.read-consumers/default`](operations/state.md#stateread-consumersdefault) | internal | `read` | `R` `R` `R` | `none` |
 | [`state.read-keys/default`](operations/state.md#stateread-keysdefault) | internal | `read` | `S` `S` `S` | `sensitive-grant` |
 | [`state.read-objects/default`](operations/state.md#stateread-objectsdefault) | internal | `read` | `S` `S` `S` | `sensitive-grant` |
@@ -232,6 +235,7 @@ Other operations use these. A caller cannot: `capability.read-container`, `capab
 | [`worker.deploy/version-upload`](operations/worker.md#workerdeployversion-upload) | offline | `write` | `D` `H` `H` | `development-grant`, `human` |
 | [`worker.inspect/builds`](operations/worker.md#workerinspectbuilds) | offline | `read` | `R` `R` `R` | `none` |
 | [`worker.inspect/deployments`](operations/worker.md#workerinspectdeployments) | offline | `read` | `R` `R` `R` | `none` |
+| [`worker.inspect/exposure`](operations/worker.md#workerinspectexposure) | offline | `read` | `R` `R` `R` | `none` |
 | [`worker.inspect/pages`](operations/worker.md#workerinspectpages) | offline | `read` | `R` `R` `R` | `none` |
 | [`worker.inspect/release`](operations/worker.md#workerinspectrelease) | offline | `read` | `R` `R` `R` | `none` |
 | [`worker.inspect/routes`](operations/worker.md#workerinspectroutes) | offline | `read` | `R` `R` `R` | `none` |
@@ -248,6 +252,7 @@ Other operations use these. A caller cannot: `capability.read-container`, `capab
 | [`worker.read-schedules/default`](operations/worker.md#workerread-schedulesdefault) | internal | `read` | `R` `R` `R` | `none` |
 | [`worker.read-settings/default`](operations/worker.md#workerread-settingsdefault) | internal | `read` | `R` `R` `R` | `none` |
 | [`worker.read-source/default`](operations/worker.md#workerread-sourcedefault) | internal | `read` | `S` `S` `S` | `sensitive-grant` |
+| [`worker.read-subdomain/default`](operations/worker.md#workerread-subdomaindefault) | internal | `read` | `R` `R` `R` | `none` |
 | [`worker.read-version-builds/default`](operations/worker.md#workerread-version-buildsdefault) | internal | `read` | `R` `R` `R` | `none` |
 | [`worker.read-versions/default`](operations/worker.md#workerread-versionsdefault) | internal | `read` | `R` `R` `R` | `none` |
 | [`worker.rollback/default`](operations/worker.md#workerrollbackdefault) | offline | `write` | `H` `H` `H` | `human` |
