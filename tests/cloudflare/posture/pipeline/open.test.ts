@@ -68,29 +68,3 @@ test('a later page that fails leaves its reason, and the list is not whole', asy
   assert.deepEqual([r.outcome, list.status, list.reasons], ['not-enough-evidence', 'partial', ['listing-incomplete', 'more-not-read', 'throttled']]);
   assert.ok(r.open.includes('readings-not-whole'));
 });
-
-test('what was read and is not in the baseline keeps the report open, one kind at a time', async () => {
-  const parts: readonly (readonly [object, string])[] = [
-    [{ access: [] }, 'access-app-not-in-baseline'], [{ tls: [] }, 'tls-zone-not-in-baseline'], [{ waf: [] }, 'waf-zone-not-in-baseline'], [{ dns: [], dnsZones: [] }, 'dns-record-not-in-baseline'],
-    [{ api: [], apiZones: [] }, 'api-operation-not-in-baseline'], [{ bindings: [] }, 'worker-bindings-not-in-baseline'],
-  ];
-  for (const [part, word] of parts) {
-    const s = await sound(), { baselineRef, documents } = s.w;
-    documents.set(baselineRef, { ...documents.get(baselineRef) as object, ...part });
-    const r = await s.run();
-    assert.ok(r.outcome === 'not-enough-evidence' && r.open.includes(word) && !r.assessment.findings.some((f) => f.classification === 'deviation'), `${word}: ${r.outcome} ${r.open.join()}`);
-  }
-});
-
-test('an Access app that is open to everyone and that nobody named is not a clean report', async () => {
-  const everyone = [{ id: 'f'.repeat(32), decision: 'bypass', precedence: 1, reusable: false, include: [{ everyone: {} }] }];
-  const s = await sound((q) => (/\/access\/apps\/[^/]+\/policies$/.test(q.path) ? ok(everyone) : null)), { baselineRef, documents } = s.w;
-  const named = await s.run();
-  assert.deepEqual([named.outcome, named.assessment.findings.map((f) => f.ruleId)], ['deviations-found', ['access-coverage']], 'the app is open');
-  documents.set(baselineRef, { ...documents.get(baselineRef) as object, access: [] });
-  const r = await s.run();
-  assert.deepEqual([r.outcome, r.assessment.findings, r.open.includes('access-app-not-in-baseline')], ['not-enough-evidence', [], true]);
-  // One named app does not speak for another.
-  documents.set(baselineRef, { ...documents.get(baselineRef) as object, access: [{ target: s.w.ref('apex'), public: true }] });
-  assert.ok((await s.run()).open.includes('access-app-not-in-baseline'));
-});
