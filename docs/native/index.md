@@ -41,7 +41,7 @@ Coverage against the second reference list (`tests/index/second-reference`), whi
 
 - The two other lines are tables that a migration renames. The list names the line of the rename, the index the line of `CREATE TABLE`.
 - I tuned the SQL rules on the pin. `fc301ba1` was read once after that. It showed two names too many, caught errors (`except E as x`), which I then removed. So its zero is no longer unseen; the recall was the same before.
-- **Calls:** `jedi` 0.19.2 went to the definition of all 4,056 call sites in Python that name something the file binds. Of 2,153 that the index resolved, it gave the same place for 2,150. The other three are lines with two calls of one name, where my script compared the wrong one. It resolved one that the index left unknown: a name that another file only passes on.
+- **Calls:** I compared all 4,056 Python calls that the index lists at `fc301ba1` with `jedi` 0.19.2. The index resolved 2,153, and `jedi` gave the same place for 2,150. The other three are lines with two calls of one name, where my script compared the wrong one. `jedi` also resolved one that the index left unknown: a name that another file only passes on.
 - No list exists for Rust, shaders, C++ or configuration. Only written examples cover those.
 
 | Speed and memory | Pin |
