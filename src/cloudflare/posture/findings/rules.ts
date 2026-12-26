@@ -327,8 +327,10 @@ const dependencyAdvisory: Rule['judge'] = (p, b) => {
 };
 
 /** Something public that the baseline does not name was judged by nobody. That is said, and it is not a finding. */
-const unnamed = (facts: readonly { readonly target: string; readonly open: boolean }[], named: readonly { readonly target: string }[] | undefined, note: string): string[] =>
-  (facts.some((f) => f.open && !(named ?? []).some((n) => n.target === f.target)) ? [note] : []);
+const unnamed = (what: 'worker' | 'bucket', facts: readonly { readonly target: string; readonly open: boolean; readonly unclear: boolean }[], named: readonly { readonly target: string }[] = []): string[] => {
+  const rest = facts.filter((f) => !named.some((n) => n.target === f.target));
+  return [...(rest.some((f) => f.open) ? [`public-${what}-not-in-baseline`] : []), ...(rest.some((f) => f.unclear) ? [`${what}-exposure-not-known`] : [])];
+};
 
 const workerExposure: Rule['judge'] = (p, b) => ({ ...only((b.workers ?? []).flatMap((want) => {
   const f = p.exposure.find((x) => x.target === want.target);
@@ -339,7 +341,7 @@ const workerExposure: Rule['judge'] = (p, b) => ({ ...only((b.workers ?? []).fla
     // Access can stand in front of such an address, and is not read here. So this is partial.
     return f[key] === 'on' ? deviation('worker-exposure', want.target, 'high', ['public-address-not-approved'], seen, { subject, whole: false }) : unknown('worker-exposure', want.target, ['setting-not-readable'], seen, subject);
   });
-})), notes: unnamed(p.exposure.map((f) => ({ target: f.target, open: f.workersDev === 'on' || f.previewUrls === 'on' })), b.workers, 'public-worker-not-in-baseline') });
+})), notes: unnamed('worker', p.exposure.map(({ target, workersDev, previewUrls }) => ({ target, open: [workersDev, previewUrls].includes('on'), unclear: [workersDev, previewUrls].includes('unknown') })), b.workers) });
 
 const storageExposure: Rule['judge'] = (p, b) => ({ ...only((b.buckets ?? []).flatMap((want) => {
   const f = p.buckets.find((x) => x.target === want.target);
@@ -350,13 +352,13 @@ const storageExposure: Rule['judge'] = (p, b) => ({ ...only((b.buckets ?? []).fl
     : f.developmentUrl === 'on' ? deviation('storage-exposure', want.target, 'critical', ['public-address-not-approved'], seen, { subject: 'r2.dev' }) : unknown('storage-exposure', want.target, ['setting-not-readable'], seen, 'r2.dev');
   const open = f.domains.filter((d) => d.enabled === 'yes'), outside = open.filter((d) => d.zoneState === 'not-assigned').length;
   const found = [...(open.length && !want.customDomains ? ['public-address-not-approved', `count-${open.length}`] : []), ...(outside ? ['domain-outside-scope', `outside-${outside}`] : [])];
-  // Another domain is another condition, so that an exception for one does not cover the next.
-  if (found.length) found.push(mark('domains', open.map((d) => d.domainRef).sort()));
   const doubts = [...(f.domainsKnown ? [] : ['domains-incomplete']), ...(f.domains.some((d) => d.enabled === 'unknown' && (!want.customDomains || d.zoneState === 'not-assigned')) ? ['setting-not-readable'] : []), ...(f.domains.some((d) => d.enabled !== 'no' && d.zoneState === 'unknown') ? ['zone-not-known'] : [])];
+  // Another domain is another condition, and so is a doubt. An exception for what was seen does not cover what was not.
+  if (found.length) found.push(mark('domains', open.map((d) => d.domainRef).sort()), ...doubts);
   const domains = found.length ? deviation('storage-exposure', want.target, 'high', found, seen, { subject: 'custom-domains', whole: !doubts.length })
     : doubts.length ? unknown('storage-exposure', want.target, doubts, seen, 'custom-domains') : pass('storage-exposure', want.target, seen, 'custom-domains');
   return [url, domains];
-})), notes: unnamed(p.buckets.map((f) => ({ target: f.target, open: f.developmentUrl === 'on' || f.domains.some((d) => d.enabled === 'yes') })), b.buckets, 'public-bucket-not-in-baseline') });
+})), notes: unnamed('bucket', p.buckets.map((f) => ({ target: f.target, open: f.developmentUrl === 'on' || f.domains.some((d) => d.enabled === 'yes'), unclear: f.developmentUrl === 'unknown' || !f.domainsKnown || f.domains.some((d) => d.enabled === 'unknown') })), b.buckets) });
 
 const ZONE_SETTING: Proposal = { action: 'configure', kind: 'zone.setting', onTarget: true };
 const inspect = (view: View): string => `Run controls.inspect with the view ${view} again, capture, assess with the same baseline, and compare.`;
@@ -400,11 +402,11 @@ export const RULES: readonly Rule[] = Object.freeze([
   {
     id: 'worker-exposure', version: 1, title: 'A Worker is public only where that was approved', impact: 'The Worker answers on an address outside the assigned zones, so their firewall and TLS rules do not apply there.',
     step: 'Set workers_dev and preview_urls to false in the Wrangler file, review it and deploy. A change in the dashboard alone is undone by the next deployment.', plan: () => null, verify: 'Run worker.inspect with the view exposure again, capture, assess with the same baseline, and compare.',
-    source: 'worker.inspect/exposure', limits: ['An Access policy can protect such an address, and it is not read here.', 'The address was not called.'], judge: workerExposure,
+    source: 'worker.inspect/exposure', limits: ['An Access policy can protect such an address, and it is not read here.', 'The address was not called.', 'A custom domain of the Worker in a zone that is not assigned is not reported.'], judge: workerExposure,
   },
   {
     id: 'storage-exposure', version: 2, title: 'A bucket is public only where that was approved', impact: 'Anybody who knows or guesses the name of an object can read it.',
     step: 'Ask the owner whether the bucket is meant to be public. If not, a person switches off the address in the dashboard. If so, have the baseline reviewed.', plan: () => null, verify: 'Run state.inspect with the view publicAccess again, capture, assess with the same baseline, and compare.',
-    source: 'state.inspect/publicAccess', limits: ['No object was requested, and what the bucket holds was not looked at.', 'A Worker can give out objects of a closed bucket. That is not checked.', 'Access or firewall rules on a custom domain are not read here.', 'A custom domain can be enabled while its certificate is still pending, and then it does not answer yet.'], judge: storageExposure,
+    source: 'state.inspect/publicAccess', limits: ['No object was requested, and what the bucket holds was not looked at.', 'A Worker can give out objects of a closed bucket. That is not checked.', 'Access or firewall rules on a custom domain are not read here.', 'A custom domain can be enabled while its certificate is still pending, and then it does not answer yet.', 'Whether an assigned zone still belongs to the account is known only after inventory.list has read the zones.'], judge: storageExposure,
   },
 ] satisfies readonly Rule[]);

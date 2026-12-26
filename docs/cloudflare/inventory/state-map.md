@@ -63,6 +63,10 @@ A bucket can be public in two independent ways, and `publicAccess` shows both:
   here. `domainsKnown` is false if the list may be incomplete. An empty list then proves nothing.
   `domainRef` tells one domain from another, and does not name it.
 
+`zoneState` starts from the assignment and follows what the session has read since. If `inventory.list`
+showed that another account holds the zone now, it is `not-assigned`. If the zone is gone or its owner can
+no longer be confirmed, it is `unknown`. If nobody read the zones, only the assignment speaks.
+
 A domain can be enabled while its certificate is pending. The view does not show that, so
 `yes` means switched on, and not reachable.
 

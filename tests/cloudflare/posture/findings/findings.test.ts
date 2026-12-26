@@ -10,7 +10,7 @@ import { SyntheticTenant } from '../../../../src/cloudflare/identity/profile/syn
 import { createInventory, INVENTORY_FRAGMENT, READERS } from '../../../../src/cloudflare/inventory/graph/index.ts';
 import { assess, type Check, compare, createPosture, FINDINGS_FRAGMENT, Kept, parseBaseline, parseExceptions, type Posture, type Rule, ruleRefOf, RULES, type RuleId } from '../../../../src/cloudflare/posture/findings/index.ts';
 import { Snapshots } from '../../../../src/cloudflare/posture/controls/index.ts';
-import { ACCOUNT, counter, REF_KEY, REQUEST_ID, scopeOf, world, ZONE } from '../../inventory/graph/support/fakes.ts';
+import { ACCOUNT, counter, failure, hex, page, REF_KEY, REQUEST_ID, scopeOf, world, ZONE } from '../../inventory/graph/support/fakes.ts';
 import { CANARY, type Case, CASES, dataOf, linesOf, REVIEW, SCOPE, setup, type World, worldOf } from './support.ts';
 
 const MIN = 60_000;
@@ -669,16 +669,33 @@ test('an exception for one public domain does not cover another that takes its p
   const [f] = dataOf(await s.assess()).findings;
   const accepted = { id: 'press-kit', rule: 'storage-exposure', version: 2, targetRef: '@assets', subject: 'custom-domains', conditions: [...f!.conditions], reason: 'press-kit', requestedBy: 'person:asks', approvedBy: 'person:decides', approvedAt: '2025-12-20T00:00:00.000Z', expiresAt: '2026-02-20T00:00:00.000Z' };
   // The host of a domain in this test is its place in the list. The first one is off now, and a second one is on.
-  const say = async (domains: { enabled: boolean; zone: string }[]) => dataOf(await setup(worldOf({ '/provider/bucketDomains': domains, '/exceptions': [accepted] })).assess()).findings.map((x) => [x.classification, x.exception?.state]);
+  const say = async (domains: { enabled?: boolean; zone: string }[]) => dataOf(await setup(worldOf({ '/provider/bucketDomains': domains, '/exceptions': [accepted] })).assess()).findings.map((x) => [x.classification, x.exception?.state]);
   assert.deepEqual(await say([{ enabled: true, zone: '@here' }]), [['accepted', 'active']]);
   assert.deepEqual(await say([{ enabled: false, zone: '@here' }, { enabled: true, zone: '@here' }]), [['deviation', 'does-not-cover']]);
+  // The same domain, and now next to it something that nobody could read. The exception was given without that.
+  assert.deepEqual(await say([{ enabled: true, zone: '@here' }, { zone: '@here' }]), [['deviation', 'does-not-cover']]);
 });
 
 test('something public that the baseline does not name is said, although no rule judges it', async () => {
-  const of = async (change: Case['change']) => { const r = await setup(worldOf(change)).assess(); return r.warnings.filter((x) => x.startsWith('public-')); };
+  const of = async (change: Case['change']) => { const r = await setup(worldOf(change)).assess(); return r.warnings.filter((x) => x.startsWith('public-') || x.endsWith('-exposure-not-known')); };
   assert.deepEqual(await of({ '/provider/developmentUrl/enabled': true, '/baseline/buckets': [] }), ['public-bucket-not-in-baseline']);
   assert.deepEqual(await of({ '/provider/bucketDomains': [{ enabled: true, zone: '@here' }], '/baseline/buckets': '(removed)' }), ['public-bucket-not-in-baseline']);
   for (const key of ['enabled', 'previews_enabled']) assert.deepEqual(await of({ [`/provider/subdomain/${key}`]: true, '/baseline/workers': [] }), ['public-worker-not-in-baseline']);
   assert.deepEqual(await of({ '/baseline/buckets': [], '/baseline/workers': [] }), []);
+  // Not known is not closed either.
+  for (const change of [{ '/provider/developmentUrl': 'DENIED' }, { '/provider/bucketDomains': [{ zone: '@here' }] }, { '/provider/bucketDomains': 'DENIED' }] as Case['change'][]) assert.deepEqual(await of({ ...change, '/baseline/buckets': [] }), ['bucket-exposure-not-known']);
+  assert.deepEqual(await of({ '/provider/subdomain': { enabled: false }, '/baseline/workers': [] }), ['worker-exposure-not-known']);
   assert.deepEqual(await of({ '/provider/developmentUrl/enabled': true, '/baseline/buckets/0/developmentUrl': true }), []);
+});
+
+test('a bucket domain in a zone that left the account is outside the scope, or not known', async () => {
+  for (const [account, state] of [[ACCOUNT, []], [hex(0xbad), [['deviation', 'domain-outside-scope']]], [null, [['missing-evidence', 'zone-not-known']]]] as const) {
+    const s = setup(worldOf({ '/baseline/buckets/0/customDomains': true, '/provider/bucketDomains': [{ enabled: true, zone: '@here' }] })), before = s.w.answer;
+    // The provider says who holds the zone now, or no longer shows it.
+    s.w.answer = (a, signal) => (a.operation === 'inventory.read-zone/default' ? page(account === null ? [] : [{ id: ZONE, account: { id: account } }]) : a.operation === 'inventory.zone/default' ? (account === null ? failure('DENIED') : page({ id: ZONE, account: { id: account } })) : before(a, signal));
+    await s.inventory.call('inventory.list', { v: 1, requestId: REQUEST_ID, target: s.ref('project'), kind: 'zone' });
+    // The controls of a zone that is not ours cannot be read any more. The bucket can.
+    const mine = dataOf(await s.assess(s.posture.capture(await s.readings([])))).findings.filter((f) => f.ruleId === 'storage-exposure');
+    assert.deepEqual(mine.map((f) => [f.classification, [...f.conditions, ...f.reasons].find((x) => ['domain-outside-scope', 'zone-not-known'].includes(x))]), state);
+  }
 });

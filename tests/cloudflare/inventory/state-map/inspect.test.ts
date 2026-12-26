@@ -391,6 +391,29 @@ test('publicAccess: both ways to a public bucket, without the addresses', async 
   assert.deepEqual([(twice.data as unknown as PublicData).domainsKnown, twice.warnings], [false, ['conflicting-item']], 'two answers for one domain are no answer');
 });
 
+test('publicAccess: a zone that left the account is not ours any more, whatever the assignment says', async () => {
+  const scope: AssignedScope = { ...READ_BUCKETS, accounts: [{ ...READ_BUCKETS.accounts[0]!, grants: [...READ_BUCKETS.accounts[0]!.grants, 'Zone Read'] }] };
+  const zone = (account: string) => ({ id: ZONE, name: CANARY, status: 'active', paused: false, type: 'full', account: { id: account } });
+  const seen = async (zones: Record<string, unknown> | null) => {
+    const s = setup({ 'state.read-bucket-domains/default': { domains: [{ domain: `1-${CANARY}`, enabled: true, zoneId: ZONE }] }, ...zones }, {}, scope);
+    if (zones) await s.inventory.call('inventory.list', { v: 1, requestId: REQUEST_ID, target: s.inventory.session.projectRef(), kind: 'zone' });
+    const [d] = ((await s.ask('publicAccess', 'assets')).data as unknown as PublicData).domains;
+    return [d!.zoneState, d!.zoneRef === undefined ? 'no ref' : 'ref'];
+  };
+  const [list, one] = ['inventory.read-zone/default', 'inventory.zone/default'];
+  assert.deepEqual(await seen(null), ['assigned', 'ref'], 'nobody read the zones');
+  assert.deepEqual(await seen({ [list]: [zone(hex(0xa1))], [one]: zone(hex(0xa1)) }), ['assigned', 'ref']);
+  assert.deepEqual(await seen({ [list]: [zone(hex(0xbad))], [one]: zone(hex(0xbad)) }), ['not-assigned', 'no ref']);
+  assert.deepEqual(await seen({ [list]: [], [one]: 'DENIED' }), ['unknown', 'no ref']);
+});
+
+test('publicAccess: the ref of a domain says nothing about an object with the same name', async () => {
+  const host = 'public/guess.example', s = setup({ 'state.read-bucket-domains/default': { domains: [{ domain: host, enabled: true, zoneId: ZONE }] }, 'state.read-objects/default': [{ key: host, size: 1, etag: 'e', last_modified: AT, http_metadata: {}, storage_class: 'Standard' }] }, {}, READ_BUCKETS);
+  const [d] = ((await s.ask('publicAccess', 'assets')).data as unknown as PublicData).domains, items = data<Listing>(await s.ask('objectHeaders', 'assets')).items;
+  assert.ok(items.length);
+  assert.ok(items.every((i) => i['ref'] !== d!.domainRef));
+});
+
 test('publicAccess: one way that cannot be read leaves the other, and is not called closed', async () => {
   const ask = async (more: Record<string, unknown>, scope: AssignedScope = READ_BUCKETS) => { const s = setup(more, {}, scope); return { r: await s.ask('publicAccess', 'assets'), calls: s.w.attempts.length }; };
   const url = (await ask({ 'state.read-bucket-development-url/default': 'DENIED' })).r;
