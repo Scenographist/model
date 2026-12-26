@@ -36,7 +36,7 @@ Real sources need the policy engine and the quarantine of #5. The command connec
 
 1. Policy decides, by the digest of the file. An operator must have registered it.
 2. The quarantine (#5) opens it inside the strict sandbox: size, archive limits, active content, real format.
-3. Only a `clean` verdict lets the importer read it. `not-inspected` and `refused-by-inspection` are states of their own, with a code and no rows.
+3. Only a `clean` verdict lets the importer read it, and only as what the sandbox found: an archive for a `member`, JSON for JSON, text for tables. Anything else is `read-as-another-format`. `not-inspected` and `refused-by-inspection` are states of their own, with a code and no rows.
 
 `inspectionFrom` in `src/research/inspection.ts` connects the two. It registers and grants nothing. If the sandbox is missing, the file stays closed.
 
@@ -74,11 +74,17 @@ The quarantine refused every `.tsv` as an unsupported format, so both the 29-row
 
 They overlap, so adding them is meaningless. The product's `docs/intelligence/research-reconciliation.md` also arrives at 162 IDs, split as 140 + 22. That is a different cut of the same catalogue.
 
+**`fixture: true` skips both steps.** It is a statement by whoever writes the manifest, and nothing can check that data is really made up. Never use it for an exported file.
+
+The sandbox also refuses a table that starts with a byte order mark, and JSON with Windows line ends. Export those again.
+
+One population holds one kind of source. Originals and revisions may share a name; evidence, corrections, aliases and specifications need their own (`population-mixes-roles`), so they are never counted together.
+
 ## The ledger and the second count
 
-`src/research/ledger.ts` writes one JSON line for **every row that was read**: file, revision, tab, member and line; digests of file, table and row; version, canonical ID, disposition and reason; claimed rights and none granted; evidence, verification and who may see it. The first line names the report and the digest of the rest. It holds no cells and is private like the report.
+`src/research/ledger.ts` writes one JSON line for **every row that was read**: file, revision, tab, member and line; digests of file, table and row; version, canonical ID, disposition and reason; claimed rights and none granted; evidence, verification and who may see it. The first line names the report and the digest of the rest. It holds identifiers, but no free text: a version or status that isn't one short word becomes `withheld`. It is private like the report.
 
-Each run also counts the raw bytes a second time, with other code than the importer. If rows or distinct identifiers differ, the run is incomplete. Markdown and prose aren't counted twice. One author wrote both routes, so somebody else still has to compare the real counts.
+Each run also counts the raw bytes a second time, with other code than the importer. If the number of rows or the identifiers themselves differ, the run is incomplete. It is also incomplete with a Markdown table, which has no second route: export it as TSV. Prose holds no records. One author wrote both routes, so somebody else still has to compare the real counts.
 
 ## One line for each record
 

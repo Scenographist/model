@@ -110,8 +110,11 @@ function load(source: SourceEntry, manifest: Manifest, inputs: Inputs): { record
     if (!manifest.fixture || inputs.inspection) {
       let seen: ReturnType<InspectionPort["inspect"]>;
       // Any failure to look is a file that nobody looked at.
-      try { seen = (inputs.inspection ?? noInspection).inspect(source, bytes, manifest.project); } catch (error) { seen = { outcome: "unavailable", code: codeOf(error) }; }
+      try { seen = (inputs.inspection ?? noInspection).inspect(source, bytes, manifest.project); } catch (error) { seen = { outcome: "unavailable", code: codeOf(error), format: null }; }
       if (seen.outcome !== "clean") return stop(seen.outcome === "refused" ? "refused-by-inspection" : "not-inspected", seen.code);
+      // The sandbox checks a file as what it is. Read as anything else, it would be a file that nobody checked.
+      const name = source.member ?? source.path, asJson = name.toLowerCase().endsWith(".json");
+      if (seen.format !== (source.member !== null ? "zip" : source.format === "json" ? "json" : "text") || asJson !== (source.format === "json")) return stop("refused-by-inspection", "read-as-another-format");
     }
     let content = bytes;
     if (source.member !== null) {

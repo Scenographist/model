@@ -64,7 +64,7 @@ test("a run is not ready through rows that nobody could read, evidence, an empty
   const ready = (specs: SourceSpec[], n: number) => { const { m, report } = run(specs), owned = { ...m, fixture: false }; return readiness(owned, { ...report, fixture: false, manifestDigest: digestOf(owned) }, want, figure(n)); };
   assert.equal(ready([spec([syntheticRow("A")])], 1).ready, true);
   assert.deepEqual(ready([spec([syntheticRow("A"), syntheticRow(" bad "), syntheticRow(" worse ")])], 3).figures.map((f) => f.found), [1]);
-  const evidence: SourceSpec = { id: "e", bytes: tsv(["E", "R"], [["E-1", "A"], ["E-2", "A"]]), over: { population: "one", refersTo: "one", role: "evidence", columns: { id: "E", resourceId: "R" } } };
+  const evidence: SourceSpec = { id: "e", bytes: tsv(["E", "R"], [["E-1", "A"], ["E-2", "A"]]), over: { population: "proof", refersTo: "one", role: "evidence", columns: { id: "E", resourceId: "R" } } };
   assert.deepEqual(ready([spec([syntheticRow("A")]), evidence], 3).figures.map((f) => [f.found, f.agrees]), [[1, false]]);
   assert.deepEqual(ready([spec([])], 1).missing.map((x) => x.name), ["a"]);
   assert.deepEqual(ready([spec([syntheticRow(" bad ")])], 1).missing.map((x) => x.name), ["a"], 'nobody could read a row of it');

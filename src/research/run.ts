@@ -39,9 +39,12 @@ export function reconcileDirectory({ source, out, ledger, now, policy, inspectio
     return readRegular(file, ARCHIVE_LIMITS.bytes);
   };
   const report = reconcile(manifest, { policy: policy ?? (fixture ? fixturePolicy : denyAllPolicy), principal: "local-operator", now, read, ...(inspection ? { inspection } : {}) });
+  const documents = new Set(report.sources.filter((s) => s.role === "document").map((s) => s.id)), isDocument = (id: string): boolean => documents.has(id);
   const second = secondCount(checkManifest(manifest), report, read), count = (agrees: boolean | null) => second.filter((c) => c.agrees === agrees).length;
   storeOnce(target, encodeReport(report));
   if (lines !== null) storeOnce(lines, encodeLedger(report));
+  // A table with identifiers that was not counted twice has no second opinion.
+  const alone = second.some((c) => c.agrees === null && !isDocument(c.source));
   const secondly = { agree: count(true), differ: count(false), notCounted: count(null) };
-  return { ...publicSummary(report), complete: report.complete && secondly.differ === 0, secondCount: secondly };
+  return { ...publicSummary(report), complete: report.complete && secondly.differ === 0 && !alone, secondCount: secondly };
 }

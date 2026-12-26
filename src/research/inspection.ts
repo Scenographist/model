@@ -3,10 +3,10 @@
 // importer read it. Declared by shape, so this side runs without that module.
 import type { SourceEntry } from "./manifest.ts";
 
-export interface Inspection { readonly outcome: "clean" | "refused" | "unavailable"; readonly code: string }
+export interface Inspection { readonly outcome: "clean" | "refused" | "unavailable"; readonly code: string; /** What the sandbox found it to be. */ readonly format: "text" | "json" | "png" | "zip" | "gzip" | null }
 export interface InspectionPort { inspect(source: SourceEntry, bytes: Buffer, project: string): Inspection }
 /** Nothing looked at the file. That is never a pass. */
-export const noInspection: InspectionPort = { inspect: () => ({ outcome: "unavailable", code: "no-inspection-installed" }) };
+export const noInspection: InspectionPort = { inspect: () => ({ outcome: "unavailable", code: "no-inspection-installed", format: null }) };
 
 interface Look { readonly principal: string; readonly project: string; readonly purpose: "inspection"; readonly operation: "file-parse"; readonly destination: "isolated-process"; readonly assets: readonly string[]; readonly instructionOrigin: "operator" }
 interface Decided { readonly allow: boolean }
@@ -23,8 +23,8 @@ export function inspectionFrom<D extends Decided>(engine: { decide(request: Look
     const digest = quarantine.put(project, source.path.slice(source.path.lastIndexOf("/") + 1), bytes);
     const decision = engine.decide({ principal, project, purpose: "inspection", operation: "file-parse", destination: "isolated-process", assets: [digest], instructionOrigin: "operator" });
     // Without permission nobody looked, which says nothing against the file.
-    if (!decision.allow) return { outcome: "unavailable", code: "look-not-permitted" };
-    const { outcome, code } = quarantine.inspect(decision, digest);
-    return { outcome, code };
+    if (!decision.allow) return { outcome: "unavailable", code: "look-not-permitted", format: null };
+    const { outcome, code, format } = quarantine.inspect(decision, digest);
+    return { outcome, code, format };
   } };
 }

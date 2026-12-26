@@ -33,12 +33,15 @@ export function ledger(report: Report): LedgerRow[] {
     const canonicalId = r.resolvedId === null ? null : `${about}:${r.resolvedId}`, entry = canonicalId === null ? undefined : entries.get(canonicalId);
     return {
       locator: { row: r.locator, fileId: s.fileId, revision: s.nativeRevision, tab: s.tab, member: s.member, line: r.line, retrievedAt: s.retrievedAt },
-      digests: { file: s.sha256, content: s.contentSha256 as string, row: r.rowDigest }, version: entry?.current.version ?? null, canonicalId, disposition: r.disposition, reason: r.reason,
+      digests: { file: s.sha256, content: s.contentSha256 as string, row: r.rowDigest }, version: label(entry?.current.version), canonicalId, disposition: r.disposition, reason: r.reason,
       rights: { claimed: s.rightsClaims, license: entry?.conflicts.some((c) => c.field === "license") ? "disputed" : entry?.current.license ? "claimed" : "unstated", granted: [] },
-      evidence: { stated: entry?.current.evidenceStatus ?? null, rows: entry?.evidence.length ?? 0 }, verification: "unverified", access: { owner: s.ownerClass, classification: s.classification },
+      evidence: { stated: label(entry?.current.evidenceStatus), rows: entry?.evidence.length ?? 0 }, verification: "unverified", access: { owner: s.ownerClass, classification: s.classification },
     };
   });
 }
+
+/** A version or status is a short word. Anything longer is somebody's sentence, and stays in the report. */
+const label = (cell: string | undefined): string | null => (cell === undefined ? null : /^[A-Za-z0-9][A-Za-z0-9._+-]{0,39}$/.test(cell) ? cell : "withheld");
 
 /** One JSON object per line. The first line says which report it belongs to and what the rest must hash to. */
 export function encodeLedger(report: Report): Buffer {
@@ -53,21 +56,24 @@ export interface SecondCount {
   readonly distinctIds: number | null;
   readonly agrees: boolean | null;
 }
+interface Counted { readonly row: string[]; readonly stray: boolean }
+const LONGEST = 64 * 1024;
 const IDENTIFIER = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/;
 
 /** Cells of a delimited file by one regular expression, where the importer walks character by character. */
-function records(text: string, separator: "\t" | ","): string[][] {
-  const cell = new RegExp(`("(?:[^"]|"")*"|[^${separator}\\r\\n"][^${separator}\\r\\n]*|)(${separator}|\\r\\n|\\n|\\r|$)`, "y"), out: string[][] = [];
-  let row: string[] = [];
+function records(text: string, separator: "\t" | ","): Counted[] {
+  const cell = new RegExp(`(?:"((?:[^"]|"")*)"([^${separator}\\r\\n]*)|([^${separator}\\r\\n"][^${separator}\\r\\n]*|))(${separator}|\\r\\n|\\n|\\r|$)`, "y"), out: Counted[] = [];
+  let row: string[] = [], stray = false;
   while (cell.lastIndex < text.length) {
     const m = cell.exec(text);
     if (!m) throw new Refusal("second-count-lost", "the file cannot be read by the second route");
-    const [, raw, end] = m as unknown as [string, string, string];
-    row.push(raw.startsWith('"') ? raw.slice(1, -1).replaceAll('""', '"') : raw);
-    if (end !== separator) { if (row.length > 1 || raw !== "") out.push(row); row = []; }
+    const [, quoted, after = "", plain = "", end] = m;
+    stray ||= after !== "" || plain.includes('"');
+    row.push(quoted === undefined ? plain : quoted.replaceAll('""', '"') + after);
+    if (end !== separator) { if (row.length > 1 || plain !== "" || quoted !== undefined) out.push({ row, stray }); row = []; stray = false; }
   }
   // A last line that ends in a separator still has its last, empty cell.
-  if (row.length) out.push([...row, ""]);
+  if (row.length) out.push({ row: [...row, ""], stray });
   return out;
 }
 
@@ -95,12 +101,13 @@ export function secondCount(manifest: Manifest, report: Report, read: (path: str
       ids = list.filter((v): v is Record<string, unknown> => v !== null && typeof v === "object" && !Array.isArray(v) && [...keys].every((k) => Object.hasOwn(v, k) && !(v[k as keyof typeof v] !== null && typeof v[k as keyof typeof v] === "object") && !String(v[k as keyof typeof v]).startsWith("=")))
         .map((v) => (typeof v[named as string] === "string" ? v[named as string] as string : JSON.stringify(v[named as string])));
     } else {
-      const [header, ...rest] = records(text, s.format === "tsv" ? "\t" : ",") as [string[], ...string[][]], at = header.indexOf(named as string);
+      const [header, ...rest] = records(text, s.format === "tsv" ? "\t" : ",") as [Counted, ...Counted[]], at = header.row.indexOf(named as string);
       rows = rest.length;
-      ids = rest.filter((r) => r.length === header.length && !r.some((c) => c.startsWith("="))).map((r) => r[at] as string);
+      ids = rest.filter(({ row, stray }) => !stray && row.length === header.row.length && !row.some((c) => c.startsWith("=") || c.length > LONGEST)).map(({ row }) => row[at] as string);
     }
-    const distinctIds = named === undefined ? null : new Set(ids.filter((id) => IDENTIFIER.test(id))).size;
-    const held = new Set(mine.filter((r) => r.reason === null || r.disposition !== "quarantined").map((r) => r.originalId).filter((id) => id !== null)).size;
-    return { source: s.id, rows, distinctIds, agrees: rows === mine.length && (distinctIds === null || distinctIds === held) };
+    const usable = named === undefined ? null : new Set(ids.filter((id) => IDENTIFIER.test(id)));
+    const held = new Set(mine.filter((r) => r.reason === null || r.disposition !== "quarantined").map((r) => r.originalId).filter((id) => id !== null));
+    // The identifiers themselves have to be the same, not only how many there are.
+    return { source: s.id, rows, distinctIds: usable?.size ?? null, agrees: rows === mine.length && (usable === null || (usable.size === held.size && [...usable].every((id) => held.has(id)))) };
   });
 }
