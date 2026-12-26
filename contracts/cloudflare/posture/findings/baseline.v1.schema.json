@@ -401,6 +401,16 @@
      },
      "previewUrls": {
       "type": "boolean"
+     },
+     "addresses": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+       "type": "string",
+       "maxLength": 68,
+       "pattern": "^ref_[A-Za-z0-9_-]{16,64}$"
+      },
+      "uniqueItems": true
      }
     }
    }

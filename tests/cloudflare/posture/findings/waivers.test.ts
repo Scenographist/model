@@ -92,7 +92,7 @@ test('a document that does not fit as a whole counts for nothing, and one of ano
 
 test('a verdict whose evidence is not in the posture is missing evidence, also when the rule says pass', () => {
   const at = '2026-01-01T00:00:00.000Z', s = setup();
-  const posture = { ref: 'p', project: 'stage', projectRef: 'r', environment: 'production', observedAt: at, controls: [], workers: [], identity: null, dependencies: [], exposure: [{ target: 't', evidence: 'ref-1', observedAt: at, workersDev: 'off', previewUrls: 'off' }], buckets: [] } as unknown as Posture;
+  const posture = { ref: 'p', project: 'stage', projectRef: 'r', environment: 'production', observedAt: at, controls: [], workers: [], identity: null, dependencies: [], exposure: [{ target: 't', evidence: 'ref-1', observedAt: at, workersDev: 'off', previewUrls: 'off' }], buckets: [], addresses: [], unread: { workers: [], buckets: [] } } as unknown as Posture;
   const say = (outcome: 'pass' | 'deviation', evidence: string[], observedAt: string | null = at) => {
     const check: Check = { rule: 'worker-exposure', target: 't', subject: null, outcome, conditions: outcome === 'pass' ? [] : ['x'], reasons: [], severity: outcome === 'pass' ? null : 'high', coverage: 'complete', evidence, observedAt };
     const rules: readonly Rule[] = [{ ...RULES.find((r) => r.id === 'worker-exposure')!, judge: () => ({ checks: [check], extents: [], notes: [] }) }];
@@ -106,7 +106,7 @@ test('a verdict whose evidence is not in the posture is missing evidence, also w
 
 test('a target counts as wholly seen only with a reading of the posture', () => {
   const at = '2026-01-01T00:00:00.000Z', s = setup();
-  const posture = { ref: 'p', project: 'stage', projectRef: 'r', environment: 'production', observedAt: at, controls: [], workers: [], identity: null, dependencies: [], exposure: [{ target: 't', evidence: 'ref-1', observedAt: at, workersDev: 'off', previewUrls: 'off' }], buckets: [] } as unknown as Posture;
+  const posture = { ref: 'p', project: 'stage', projectRef: 'r', environment: 'production', observedAt: at, controls: [], workers: [], identity: null, dependencies: [], exposure: [{ target: 't', evidence: 'ref-1', observedAt: at, workersDev: 'off', previewUrls: 'off' }], buckets: [], addresses: [], unread: { workers: [], buckets: [] } } as unknown as Posture;
   const whole = (evidence: string) => assess({ posture, baseline: parseBaseline(s.baseline()), clock: s.w.ports.clock, refOf: (x) => x, rules: [{ ...RULES.find((r) => r.id === 'worker-exposure')!, judge: () => ({ checks: [], extents: [{ rule: 'worker-exposure', target: 't', complete: true, evidence, observedAt: at }], notes: [] }) }] }).extents[0]!.complete;
   assert.deepEqual([whole('ref-1'), whole('made-up')], [true, false]);
 });

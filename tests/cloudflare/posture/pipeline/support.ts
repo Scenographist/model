@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import type { JsonObject } from '../../../../src/core/json-schema.ts';
 import type { Fragment, Result } from '../../../../src/cloudflare/architecture/catalog/index.ts';
-import { INVENTORY_FRAGMENT, READERS } from '../../../../src/cloudflare/inventory/graph/index.ts';
+import { childKeyOf, INVENTORY_FRAGMENT, READERS } from '../../../../src/cloudflare/inventory/graph/index.ts';
 import { createStateMap, STATE_FRAGMENT, STATE_READERS, TEMPLATE_TEXTS } from '../../../../src/cloudflare/inventory/state-map/index.ts';
 import { createWorkerMap, declarationOf, pagesConfig, readPagesProjects, WORKER_FRAGMENT, workerConfig } from '../../../../src/cloudflare/inventory/worker-map/index.ts';
 import { CONTROLS_FRAGMENT, createControls } from '../../../../src/cloudflare/posture/controls/index.ts';
@@ -137,10 +137,18 @@ const bindings = (w: () => World) => (q: Wire) => {
   ] });
 };
 const ADVISORY = { id: 'SYN-2026-0001', package: 'sample-parser', introduced: '1.0.0', fixed: '1.4.2', severity: 'high', reviewedIn: 'https://github.com/synthetic/advisories/pull/1' };
+/** The refs that `worker.inspect` with the view `routes` gives for them. */
+export const addressesOf = ({ session, scope, id }: World): string[] => {
+  const on = scope.resources.find((r) => r.kind === 'worker')!;
+  return (['route', 'domain'] as const).map((kind) => session.refOf(childKeyOf({ scope, on }, kind, id(kind))));
+};
 /** A project without any deviation. `breaks` answers first. */
 export async function sound(breaks: (q: Wire, w: World) => ReturnType<typeof ok> | null = () => null, more: Options = {}) {
   let w!: World;
   w = await open({ ...more, provider: only((q) => breaks(q, w), fixed, bindings(() => w)), baseline: () => ({ advisories: [ADVISORY] }) });
+  // The route and the custom domain of the simulated Worker are approved, like everything else here.
+  const { baselineRef, documents } = w, document = documents.get(baselineRef) as { workers: object[] };
+  documents.set(baselineRef, { ...document, workers: document.workers.map((x) => ({ ...x, addresses: addressesOf(w) })) });
   const dependencies = () => [{ target: w.ref('api'), observedAt: new Date(w.clock.now()).toISOString(), complete: true, packages: [{ name: 'sample-parser', version: '1.4.2' }] }];
   return { w, run: (given: Partial<RunInput> = {}) => w.run({ dependencies: dependencies(), ...given }) };
 }

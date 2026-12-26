@@ -536,7 +536,7 @@ test('answers carry the time of the oldest reading, and not of the assessment', 
 
 test('the functions behind the tools refuse to mix projects and rule versions on their own', () => {
   const s = setup();
-  const posture: Posture = { ref: 'p', project: 'stage', projectRef: 'r', environment: 'production', observedAt: '2026-01-01T00:00:00.000Z', controls: [], workers: [], identity: null, dependencies: [], exposure: [], buckets: [] };
+  const posture: Posture = { ref: 'p', project: 'stage', projectRef: 'r', environment: 'production', observedAt: '2026-01-01T00:00:00.000Z', controls: [], workers: [], identity: null, dependencies: [], exposure: [], buckets: [], addresses: [], unread: { workers: [], buckets: [] } };
   const run = (more: Partial<Posture> = {}, rules: readonly Rule[] = RULES, change: JsonObject = {}) =>
     assess({ posture: { ...posture, ...more }, baseline: parseBaseline(s.baseline(change)), clock: s.w.ports.clock, refOf: (x) => x, rules });
   refuses(() => run({ project: 'other' }), 'DENIED');
@@ -552,7 +552,7 @@ test('a setting that was not seen is unknown, also when nobody says why', () => 
   const s = setup(), site = s.ref('site');
   const control = (type: string) => ({ type, ref: 'c', target: site, state: 'unknown' as const, reasons: [] });
   const tls = { ref: 'x', view: 'tls' as const, target: site, project: 'stage', environment: 'production' as const, policyRevision: 'p', observedAt: '2026-01-01T00:00:00.000Z', contentDigest: 'd', parts: [], controls: [control('tls-mode'), control('tls-minimum')] };
-  const { checks } = assess({ posture: { ref: 'p', project: 'stage', projectRef: 'r', environment: 'production', observedAt: tls.observedAt, controls: [tls], workers: [], identity: null, dependencies: [], exposure: [], buckets: [] }, baseline: parseBaseline(s.baseline()), clock: s.w.ports.clock, refOf: (x) => x });
+  const { checks } = assess({ posture: { ref: 'p', project: 'stage', projectRef: 'r', environment: 'production', observedAt: tls.observedAt, controls: [tls], workers: [], identity: null, dependencies: [], exposure: [], buckets: [], addresses: [], unread: { workers: [], buckets: [] } }, baseline: parseBaseline(s.baseline()), clock: s.w.ports.clock, refOf: (x) => x });
   assert.deepEqual(checks.filter((c) => c.rule.startsWith('tls')).map((c) => [c.rule, c.outcome, ...c.reasons]), [['tls-mode', 'unknown', 'not-seen'], ['tls-minimum', 'unknown', 'not-seen']]);
 });
 
@@ -561,7 +561,7 @@ test('a phase that passes says that a part of the firewall was not read', () => 
   const part = (coverage: 'complete' | 'not-read') => ({ source: 'x', coverage, reasons: [], observedAt: '2026-01-01T00:00:00.000Z' });
   const waf = (coverage: 'complete' | 'not-read') => ({ ref: 'x', view: 'waf' as const, target: site, project: 'stage', environment: 'production' as const, policyRevision: 'p', observedAt: '2026-01-01T00:00:00.000Z', contentDigest: 'd', parts: [part(coverage)], controls: [{ ...of, type: 'waf-phase' }, { ...of, type: 'waf-rule', action: 'block', enabled: 'yes', matches: 'all' }] });
   for (const [coverage, want] of [['complete', 'complete'], ['not-read', 'partial']] as const) {
-    const { checks } = assess({ posture: { ref: 'p', project: 'stage', projectRef: 'r', environment: 'production', observedAt: '2026-01-01T00:00:00.000Z', controls: [waf(coverage)], workers: [], identity: null, dependencies: [], exposure: [], buckets: [] }, baseline: parseBaseline(s.baseline()), clock: s.w.ports.clock, refOf: (x) => x });
+    const { checks } = assess({ posture: { ref: 'p', project: 'stage', projectRef: 'r', environment: 'production', observedAt: '2026-01-01T00:00:00.000Z', controls: [waf(coverage)], workers: [], identity: null, dependencies: [], exposure: [], buckets: [], addresses: [], unread: { workers: [], buckets: [] } }, baseline: parseBaseline(s.baseline()), clock: s.w.ports.clock, refOf: (x) => x });
     assert.deepEqual(checks.filter((c) => c.subject === 'http_ratelimit').map((c) => [c.outcome, c.coverage]), [['pass', want]]);
   }
 });
@@ -692,6 +692,9 @@ test('something public that the baseline does not name is said, although no rule
   // Not known is not closed either.
   for (const change of [{ '/provider/developmentUrl': 'DENIED' }, { '/provider/bucketDomains': [{ zone: '@here' }] }, { '/provider/bucketDomains': 'DENIED' }] as Case['change'][]) assert.deepEqual(await of({ ...change, '/baseline/buckets': [] }), ['bucket-exposure-not-known']);
   assert.deepEqual(await of({ '/provider/subdomain': { enabled: false }, '/baseline/workers': [] }), ['worker-exposure-not-known']);
+  // Nor is a reading that never came.
+  assert.deepEqual(await of({ '/provider/subdomain': 'DENIED', '/baseline/workers': [] }), ['worker-exposure-not-known']);
+  assert.deepEqual(await of({ '/provider/developmentUrl': 'DENIED', '/provider/bucketDomains': 'DENIED', '/baseline/buckets': [] }), ['bucket-exposure-not-known']);
   assert.deepEqual(await of({ '/provider/developmentUrl/enabled': true, '/baseline/buckets/0/developmentUrl': true }), []);
 });
 

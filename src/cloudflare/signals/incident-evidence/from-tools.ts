@@ -53,6 +53,10 @@ export function broughtIn(now: unknown, before: unknown): string | null {
   return fresh.length === 1 ? fresh[0]! : null;
 }
 
+/** Steps that can still grow are marked one by one. Any other reason for a partial answer may hide something that is in no item. */
+const SHOWN_IN_ITEMS: ReadonlySet<string> = new Set(['steps-still-open']);
+const mayLack = (a: Answer): boolean => a.status !== 'ok' && !(a.status === 'partial' && !!a.warnings?.length && a.warnings.every((w) => SHOWN_IN_ITEMS.has(w)));
+
 export function factsFromTools({ tools, release, newRequestId, offByMs = null }: ToolFactsOptions): FactsPort {
   return { async facts(session, releaseRef, window, signal) {
     const known = release(session, releaseRef), of = known && tools(session);
@@ -63,14 +67,15 @@ export function factsFromTools({ tools, release, newRequestId, offByMs = null }:
     /** All pages of one list. A page that does not come leaves the list open. */
     async function list(tool: 'metrics.query' | 'worker.inspect', input: Item): Promise<Listing | Failed> {
       const items: Item[] = [];
-      let first: { readonly beside: Item; readonly at: number } | null = null, cursor: string | undefined;
+      let first: { readonly beside: Item; readonly at: number } | null = null, cursor: string | undefined, lacks = false;
       for (let n = 0; n < MAX_PAGES; n++) {
         const a = await ask(tool, { ...input, page: { limit: PAGE, ...(cursor === undefined ? {} : { cursor }) } }), data = isPlainObject(a.data) ? a.data : null, at = timeOf(a.observedAt);
         if (!data || !isDenseArray(data['items']) || !Number.isFinite(at)) return first ? { items, beside: first.beside, observedAt: first.at, more: true } : failed(a);
         items.push(...data['items'].filter(isPlainObject));
         first ??= { beside: data, at };
+        lacks ||= mayLack(a);
         cursor = a.next;
-        if (cursor === undefined) return { items, beside: first.beside, observedAt: first.at, more: false };
+        if (cursor === undefined) return { items, beside: first.beside, observedAt: first.at, more: lacks };
       }
       return { items, beside: first!.beside, observedAt: first!.at, more: true };
     }
@@ -111,7 +116,7 @@ export function factsFromTools({ tools, release, newRequestId, offByMs = null }:
       if (!d || !isDenseArray(d['pairs']) || !Number.isFinite(at)) { releases.push(failed(a)); continue; }
       const each = d['pairs'].filter(isPlainObject), live = each.filter((p) => typeof p['percentage'] === 'number' && p['percentage'] > 0);
       for (const p of each) if (isRef(p['version']) && isRef(p['build'])) builds.set(p['version'], p['build']);
-      releases.push({ items: [], beside: {}, observedAt: at, more: false });
+      releases.push({ items: [], beside: {}, observedAt: at, more: mayLack(a) });
       pairs.push({ state: d['state'] as ReleasePair['state'], reasons: d['reasons'] as string[], frontendRef: isRef(d['frontend']) ? d['frontend'] : null, apiRef: live.length === 1 && isRef(live[0]!['version']) ? live[0]!['version'] : null });
     }
     for (const { ref, component } of resources) {

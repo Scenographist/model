@@ -56,6 +56,19 @@ test('a release is judged from metrics.query and worker.inspect, and no log is a
   assert.ok(r.missingEvidence.includes('clock-uncertain') && r.possibleCauses.every((c) => c.order !== 'before' && c.level === 'correlation'));
 });
 
+test('a partial answer may hide what no item shows, so nothing is healthy with it', async () => {
+  const items = Array.from({ length: 120 }, (_, m) => ({ at: iso(at(m)), state: 'measured', numerator: 0, denominator: 100 }));
+  const look = async (more: Partial<Answer>) => { const r = await setup({ 'error-rate': { data: { sampling: { state: 'exact' }, items }, ...more } }).look(); return [stateOf(r, REFS.worker).split(' ')[0], r.missingEvidence.includes('metrics-cut')]; };
+  assert.deepEqual(await look({}), ['healthy', false]);
+  // The provider sent an error next to rows that look whole.
+  for (const more of [{ status: 'partial', warnings: ['provider-error'] }, { status: 'partial', warnings: [] }, { status: 'partial', warnings: ['steps-still-open', 'malformed-item'] }]) assert.deepEqual(await look(more), ['unknown', true], JSON.stringify(more));
+  assert.deepEqual(await look({ status: 'partial', warnings: ['steps-still-open'] }), ['healthy', false], 'such a step says so itself');
+  // One deployment could not be read, and it may be the one that matters.
+  const { missingEvidence } = await setup({ deployments: { ...said()['deployments'] as Partial<Answer>, status: 'partial', warnings: ['malformed-item'] } }).look();
+  assert.ok(missingEvidence.includes('changes-cut'));
+  assert.ok((await setup({ release: { ...said()['release'] as Partial<Answer>, status: 'partial', warnings: ['malformed-item'] } }).look()).missingEvidence.includes('release-pair-cut'));
+});
+
 test('a step without rows, one that can still grow and one that was lost are never healthy', async () => {
   assert.deepEqual([{ state: 'measured', numerator: 2, denominator: 9 }, { state: 'unknown', numerator: 0, denominator: 0 }, { state: 'unknown' }, { state: 'no-rows' }, { state: 'not-retained' }, { state: 'open', numerator: 0, denominator: 9 }].map(countsOf),
     [{ requests: 9, errors: 2 }, { requests: 0, errors: 0 }, ...Array(4).fill({ requests: null, errors: null })]);

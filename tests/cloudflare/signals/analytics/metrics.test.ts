@@ -266,6 +266,14 @@ test('a queue that grows, is emptied, and stops answering in full', async () => 
   // Each in a session of its own, so that no earlier look decides.
   const old = s.clock.now() - 60_000, said = async (count: number, bytes: number, oldest: number) => { const r = await setup([], { queue: () => ({ backlog_count: count, backlog_bytes: bytes, oldest_message_timestamp_ms: oldest }) }).ask('queue-backlog'); return [r.status, r.warnings, (r.data as unknown as Data).completeness]; };
   assert.deepEqual([await said(5_000, 1, 0), await said(0, 0, old - HOUR)], [['partial', ['oldest-unknown'], 'partial'], ['partial', ['queue-contradictory'], 'partial']], 'messages without an age may be stuck, and an empty queue holds no old message');
+  for (const odd of [[5_000, 1, 0], [0, 0, old - HOUR]] as const) {
+    let look: readonly [number, number, number] = odd;
+    const q = setup([], { queue: () => ({ backlog_count: look[0], backlog_bytes: look[1], oldest_message_timestamp_ms: look[2] }) });
+    await q.ask('queue-backlog');
+    look = [0, 0, 0];
+    q.clock.advance(60_000);
+    assert.ok((await q.ask('queue-backlog')).warnings.includes('earlier-look-incomplete'), 'and the next look does not forget it');
+  }
   assert.deepEqual([(await at(null, null, null)).status, (await at('5', -1, 1.5)).status], ['failed', 'failed']);
   s.clock.advance(24 * HOUR);
   assert.equal(((await at(1, 1, 0)).data as unknown as Data).items.length, 1, 'looks are kept for a day');
