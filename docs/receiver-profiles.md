@@ -163,6 +163,8 @@ their own as well.
 - The damage is random and repeatable. It does not prove that no other file can stop a reader.
 - `unread` appears in the report and does not change an outcome. Whether a missing truss matters is for the reviewer.
 - The readers are small on purpose. GLB: float positions, no skins, matrices or compression; only translation keys. USD: text only, one transform stack, no variants. DXF: faces, not curves or dimension entities, which are reported as unread. MVR: the first DMX break only.
+- An object that arrived and is not in the source is listed as `unmatched`. It does not change an outcome, because applications add groups and roots of their own.
+- A turn that leaves a box looking the same is only seen where the source states the box's axes. The USD wall states none: Blender turns the axes of a mesh when it writes a Z-up file, and the wall stays where it was.
 - glTF stores no gate, so a focal length is only comparable at a stated gate width.
 - GDTF is graded as a definition. Nothing here says that it matches a real fixture.
 - The nested-rig explanation was tested on positions, turns and focus links of one receiver version.

@@ -187,10 +187,16 @@ test('only an exact, real run of the application counts, and never on its own', 
     assert.deepEqual([x.stages.imported.state, x.stages.semantics.state, x.stages.accepted.state, x.qualified], ['NOT_RUN', 'NOT_RUN', 'NOT_RUN', false]);
     assert.match(x.stages.imported.why, why);
   }
+  // A cube that was turned a quarter has the same corners.
+  const good = CASES.glb.good, half = [[0, 0, 1], [0, 1, 0], [-1, 0, 0]] as const, turned = compare(PROFILES.glb, evidence('glb').source, { ...good, items: good.items.map((i) => (i.id === 'chair-1' ? { ...i, axes: half } : i)) });
+  assert.deepEqual(turned.fields.placement, { status: 'lost', findings: ['chair-1: turned by 90°'] });
   // Every stage has to pass, and the returned file has to be read by a third party.
   const returned = CASES.mvr.good;
   assert.equal(q({ application: run(), returned, acceptance: accept }).qualified, true);
   assert.equal(q({ application: run(), returned }).qualified, false);
+  // What could be read of a damaged file may look complete.
+  const torn = q({ application: run(), returned: { ...returned, problems: ['the archive ends early'] }, acceptance: accept });
+  assert.deepEqual([torn.stages.roundTrip, torn.qualified], [{ state: 'FAIL', why: 'the archive ends early' }, false]);
   assert.equal(q({ application: run(), returned: { ...returned, by: { ...returned.by, name: 'fixture' } }, acceptance: accept }).stages.roundTrip.state, 'NOT_RUN');
   assert.equal(q({ application: run(), returned, acceptance: { ...accept, reviewer: ' ' } }).stages.accepted.state, 'NOT_RUN');
   assert.equal(q({ application: run(), returned, acceptance: { ...accept, use: 'patch-sheet' } }).stages.accepted.state, 'NOT_RUN');

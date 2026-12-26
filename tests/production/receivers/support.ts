@@ -13,10 +13,10 @@ const H = Math.SQRT1_2;
 const UPRIGHT = [[1, 0, 0], [0, 1, 0], [0, 0, 1]] as const;
 export const GLB_SOURCE = source([
   item({ id: 'deck', name: 'Deck', corners: corners([1, 0.2, -2], [2, 0.4, 4]), axes: [[0, 0, 1], [0, 1, 0], [-1, 0, 0]], materials: [{ name: 'Oak', textures: ['oak.png'] }] }),
-  item({ id: 'chair-1', name: 'Chair', corners: corners([0, 0.5, 0], [1, 1, 1]) }),
-  item({ id: 'chair-2', name: 'Chair', corners: corners([3, 0.5, 0], [1, 1, 1]) }),
+  item({ id: 'chair-1', name: 'Chair', corners: corners([0, 0.5, 0], [1, 1, 1]), axes: UPRIGHT }),
+  item({ id: 'chair-2', name: 'Chair', corners: corners([3, 0.5, 0], [1, 1, 1]), axes: UPRIGHT }),
   item({ id: 'cam', name: 'Camera A', position: [0, 1.6, 5], axes: UPRIGHT, camera: { focalMm: 50, gateWidthMm: 36 } }),
-  item({ id: 'cart', name: 'Cart', corners: corners([0, 0.5, 2], [1, 1, 1]), motion: { times: [0, 1], positions: [[0, 0.5, 2], [2, 0.5, 2]] } }),
+  item({ id: 'cart', name: 'Cart', corners: corners([0, 0.5, 2], [1, 1, 1]), axes: UPRIGHT, motion: { times: [0, 1], positions: [[0, 0.5, 2], [2, 0.5, 2]] } }),
 ], { files: ['oak.png'] });
 export interface GlbDamage { scale?: number; texture?: false; animation?: false; focalMm?: number; dropId?: string; twice?: string; keys?: number[] }
 export function glb(d: GlbDamage = {}): Uint8Array {
@@ -49,6 +49,7 @@ export function glb(d: GlbDamage = {}): Uint8Array {
 
 /** A centimetre stage: a wall in a group that is moved, a spot light, and a camera that travels 3 m in one second at 24 fps. */
 export const USD_SOURCE = source([
+  // No axes: a program that turns the whole file to Z up leaves the wall where it was and turns its own axes.
   item({ id: 'wall', name: 'wall', corners: corners([2, 1.5, -1], [4, 3, 0.2]), materials: [{ name: 'Paint', textures: ['paint.png'] }] }),
   item({ id: 'key', name: 'key', position: [0, 4, 0], axes: UPRIGHT, light: { type: 'spot', coneDeg: 36 } }),
   item({ id: 'cam', name: 'cam', position: [0, 1.6, 5], axes: UPRIGHT, camera: { focalMm: 35, gateWidthMm: 36 }, motion: { times: [0, 1], positions: [[0, 1.6, 5], [3, 1.6, 5]] } }),
