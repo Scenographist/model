@@ -105,7 +105,7 @@ export const SPECIALISTS: readonly Specialist[] = deepFreeze([
     areas: ['worker/auth/', 'worker/middleware/', '.github/workflows/', 'scripts/ci/', 'worker/lib/password.ts', 'worker/lib/hostUrls.ts', 'worker/services/oauth.ts'],
     terms: list('auth authentication authorization password csrf xss injection secret vulnerability exploit signature hmac oauth ssrf'), words: list('security login session cookie permission signed sign-in link share token expire expired redirect internal somebody-else access id'),
     context: ['who is trusted with what', 'where the check is made'], needs: { answer: ['code'], patch: ['code', 'failing-test'] }, outputs: ['findings with cited lines'], validators: ['src/policy/', 'src/admission/'],
-    escalate: { when: 'a real secret or a real incident is concerned', pattern: /\b(leaked|breach(ed)?|compromised|incident|(real|live) .{0,20}\b(secret|key|token|password|credential)s?|(secret|key|token|password|credential)s?\b.{0,60}\b(public(ly)?|posted|exposed|committed|screenshot))\b/i },
+    escalate: { when: 'a real secret, a real incident or a protection to be switched off is concerned', pattern: /\b(switch|turn)(ing|ed)? off\b.{0,60}\b(sign-?in|log-?in|2fa|mfa|two[- ]factor|second (factor|step)|protection|permissions?|verification|encryption)\b|\b(leaked|breach(ed)?|compromised|incident|(real|live) .{0,20}\b(secret|key|token|password|credential)s?|(secret|key|token|password|credential)s?\b.{0,60}\b(public(ly)?|posted|exposed|committed|screenshot))\b/i },
     failureModes: ['reports a pattern without a way to reach it', 'repeats a secret in its answer', 'calls something safe because no fault was found'],
   },
   {

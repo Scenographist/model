@@ -71,6 +71,29 @@ Measured on requests that a separate agent wrote without seeing the router. The 
 | Could be answered, went to a person | 6 | 7 |
 | Needs a person, went to a specialist | 3 | **2** |
 
+**At the edges it is much weaker.** Another agent wrote 80 cases that lie between two fields or need a person, and the unchanged router ran them once:
+
+| Wanted | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | Person |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 computational-geometry | 2 | | | | | | | | | | 3 |
+| 2 graphics-rendering | | 4 | | | | | | | | | 1 |
+| 3 webgl-gpu | | | | | | | | | | | 5 |
+| 4 spatial-scene | | | | 2 | | | | | | | 3 |
+| 5 cad-bim | 1 | | | | 2 | | | | | 1 | 1 |
+| 6 physics-simulation | | | | | | 2 | | | | 1 | 2 |
+| 7 audio-temporal | | | | | | | 4 | | | | 1 |
+| 8 cloudflare | | | | | | | | 1 | | | 4 |
+| 9 security | | | | | 1 | | | | 2 | | 2 |
+| 10 testing-evaluation | | | 1 | | 1 | | | | | | 3 |
+| Person | 1 | | | 1 | | | | | 1 | | 27 |
+
+- Of 50 requests for a specialist, 19 went to the right one, 25 to a person and 6 to the wrong one. Of 30 for a person, 27 arrived.
+- One of the three misses asked to switch off the second sign-in step, on "standing approval". Switching off a protection now goes to a person. With that the set gives 28 of 30, which is no longer an unseen figure. Nothing else was tuned to it.
+- So words alone aren't good enough to pick a field near an edge. Name the paths, which decide without words.
+- `node bin/run.mjs scripts/measure-routing.ts boundary` prints the matrix.
+
+About the first two sets:
+
 - One of those two asked to deal with a leaked live key. The rule now covers that wording, and the unseen set gives 61. That figure is no longer from unseen cases.
 - The first version, before any tuning, got 24 of 60.
 - Files that code search finds for a request were tried as a hint. They helped on the development set and not on the unseen one (57 of 70), so they were left out.
