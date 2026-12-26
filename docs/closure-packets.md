@@ -1,6 +1,6 @@
 # Closure packets
 
-One for each of the 68 open implementation issues, at `main` `84933b5`. The short form is [completion-matrix.md](completion-matrix.md).
+One for each of the 68 open implementation issues, at `main` `850433b`. The short form is [completion-matrix.md](completion-matrix.md).
 
 **No issue can close now**, because none has an independent review by a person. The reviewer checks the criteria, runs the tests, and writes in the issue: their name, the commit, the result and any limit. Then the issue can close.
 
@@ -310,7 +310,7 @@ The state of each criterion was judged by agents that did not write the code. A 
 
 ### #21 Frozen scene fixtures
 
-**READY FOR AUTHORIZED MERGE.** Merge #203, which refuses a door in front of its wall or turned by 90 degrees, and #190, which works out the disputed answers again. Then the review.
+**READY FOR INDEPENDENT REVIEW.** Only the review by a person. Three frozen answers were disputed. #190 works them out again, and the reviewer should look at them.
 
 - met: At least one valid and one known-failing case per domain.
 - met: A failed comparison emits a diff without modifying an expected file.
@@ -320,10 +320,10 @@ The state of each criterion was judged by agents that did not write the code. A 
 | | |
 | --- | --- |
 | Source | src/scene/fixtures/ |
-| On main in | `058935a` |
+| On main in | `850433b` |
 | Tests | `node bin/run-tests.mjs tests/scene/fixtures/fixtures.test.ts tests/scene/fixtures/product-parity.test.ts tests/scene/fixtures/regressions.test.ts tests/scene/golden.test.ts` |
-| Agent review | Open on `main`: `src/scene/fixtures/measure.ts:145-149`. Mended in #203. |
-| Continues in | [190](https://github.com/Scenographist/model/pull/190), [203](https://github.com/Scenographist/model/pull/203) |
+| Agent review | The defects that agent reviews found are repaired in #203, which is on `main`. |
+| Continues in | [190](https://github.com/Scenographist/model/pull/190) |
 | Can close | No |
 
 ### #22 Typed edit proposals and undo
@@ -365,25 +365,25 @@ The state of each criterion was judged by agents that did not write the code. A 
 
 ### #24 Clearance, sight and routes
 
-**READY FOR AUTHORIZED MERGE.** Merge #203, which mends four wrong answers, and #190. Then the review.
+**READY FOR INDEPENDENT REVIEW.** Only the review by a person.
 
 - met: Known blocked paths and opaque occlusions yield zero false clear results in the mandatory suite.
-- in part: Unknown scale or height abstains.
+- met: Unknown scale or height abstains.
 - met: Report FP/FN counts separately by claim.
 - waits for a person: independent review before closure.
 
 | | |
 | --- | --- |
 | Source | src/spatial/routes/ |
-| On main in | `f4e4cbe` |
+| On main in | `850433b` |
 | Tests | `node bin/run-tests.mjs tests/spatial/routes/clearance.test.ts tests/spatial/routes/independence.test.ts tests/spatial/routes/sight.test.ts` |
-| Agent review | Open on `main`: `routes/graph.ts:34` gives a false no; `routes/visibility.ts:99-101` and sight through a door that was not measured; `routes/clearance.ts:19-26`. |
-| Continues in | [190](https://github.com/Scenographist/model/pull/190), [203](https://github.com/Scenographist/model/pull/203) |
+| Agent review | The defects that agent reviews found are repaired in #203, which is on `main`. |
+| Continues in | [190](https://github.com/Scenographist/model/pull/190) |
 | Can close | No |
 
 ### #25 Scene questions with evidence
 
-**READY FOR AUTHORIZED MERGE.** Merge #203, which mends the comparison of a turned scene. Then the review.
+**READY FOR INDEPENDENT REVIEW.** Only the review by a person.
 
 - met: The exhibition case identifies the route obstacle, the opening and the supporting revision.
 - met: Conflicting evidence remains visible.
@@ -393,10 +393,10 @@ The state of each criterion was judged by agents that did not write the code. A 
 | | |
 | --- | --- |
 | Source | src/scene/query/, docs/scene-query.md |
-| On main in | `058935a` |
+| On main in | `850433b` |
 | Tests | `node bin/run-tests.mjs tests/scene/query/query.test.ts tests/scene/query/facts.test.ts tests/scene/query/integration.test.ts` |
-| Agent review | Open on `main`: `src/scene/query/plan.ts:49`. Mended in #203. |
-| Continues in | [203](https://github.com/Scenographist/model/pull/203) |
+| Agent review | The defects that agent reviews found are repaired in #203, which is on `main`. |
+| Continues in | - |
 | Can close | No |
 
 ### #26 Render comparison
@@ -544,7 +544,7 @@ The state of each criterion was judged by agents that did not write the code. A 
 
 ### #35 Layout alternatives
 
-**READY FOR AUTHORIZED MERGE.** Merge #203, which mends the false infeasible. Then the review.
+**READY FOR INDEPENDENT REVIEW.** Only the review by a person.
 
 - met: No candidate with a failed hard constraint is recommended.
 - met: Inconsistent inputs identify a reproducible conflict.
@@ -554,10 +554,10 @@ The state of each criterion was judged by agents that did not write the code. A 
 | | |
 | --- | --- |
 | Source | src/spatial/alternatives/ |
-| On main in | `f4e4cbe` |
+| On main in | `850433b` |
 | Tests | `node bin/run-tests.mjs tests/spatial/alternatives/alternatives.test.ts tests/spatial/alternatives/product.test.ts` |
-| Agent review | Open on `main`: `alternatives/prove.ts:26` gives a false infeasible. Mended in #203. |
-| Continues in | [203](https://github.com/Scenographist/model/pull/203) |
+| Agent review | The defects that agent reviews found are repaired in #203, which is on `main`. |
+| Continues in | - |
 | Can close | No |
 
 ### #36 Fifty-task pilot readiness
