@@ -4,7 +4,7 @@ import { Downstream, ruling, type Paper, type Rests, type Saved } from '../../..
 import { digestOf } from '../../../src/research/canonical.ts';
 import { RightsGraph } from '../../../src/production/rights/graph.ts';
 import type { Asset, Use } from '../../../src/production/rights/types.ts';
-import { approval, grant, hex, policy, use, world } from './helpers.ts';
+import { approval, asset, grant, hex, made, policy, use, world } from './helpers.ts';
 
 const none = (): string[] => [];
 type W = ReturnType<typeof world>;
@@ -116,6 +116,16 @@ test('a paper may speak only of files it rests on, itself or through its sources
   d.add(paper('h', { rests: [rests(show)], value: 'photo font crop' }), 'member');
   d.add(paper('r', { kind: 'report', from: ['h'], value: 'photo' }), 'member');
   for (const over of [{ rests: [rests(show)] }, { kind: 'report', from: ['h'] }] as const) assert.throws(() => d.add(paper('x', { ...over, value: 'photo texture' }), 'member'), { code: 'file-not-listed' });
+});
+
+test('after a restore from an older backup only the newer paper falls', () => {
+  const names = (value: string): string[] => value.split(' ').map(hex), { graph, show, clock } = world(), d = new Downstream<string>(graph, names);
+  d.add(paper('old', { rests: [rests(show)], value: 'photo' }), 'member');
+  const backup = structuredClone(graph.state()), photo = asset('late'), pack = made('late-pack', 'package', [photo]);
+  graph.addAsset(photo); graph.addAsset(pack); graph.addGrant(grant('late')); graph.addApproval(approval(pack));
+  d.add(paper('new', { rests: [rests(pack)], value: 'late' }), 'member');
+  const back = new Downstream(RightsGraph.load({ policy, now: () => clock.now }, backup, graph.denials()), names, d.save());
+  assert.deepEqual(['old', 'new'].map((id) => back.read('synthetic', id, 'member')), ['photo', null]);
 });
 
 test('a handoff records the ruling with its codes', () => {

@@ -20,7 +20,7 @@ export interface Paper<T> {
   readonly from: readonly string[];
   readonly value: T;
 }
-export type Fallen = Reason | 'bytes-changed' | 'source-paper-fell' | 'unknown-paper';
+export type Fallen = Reason | 'bytes-changed' | 'source-paper-fell' | 'file-not-listed' | 'unknown-paper';
 export interface Standing { readonly stands: boolean; /** Codes only. They never name an asset or a paper. */ readonly reasons: readonly Fallen[] }
 
 const text = (v: unknown): boolean => typeof v === 'string' && v.length > 0 && v.length <= 200;
@@ -68,8 +68,8 @@ export class Downstream<T> {
     requireThat(p.rests.every((r) => r.use.action !== 'train'), 'use-too-weak');
     const audiences = new Set([...p.rests.map((r) => audience(r.use)), ...sources.map((s) => s!.audience)]);
     requireThat(audiences.size === 1, 'other-audience');
-    const rests = [...paper.rests, ...this.#under(paper).flatMap((s) => s.rests)];
-    requireThat(this.#names(paper.value).every((digest) => rests.some((r) => this.#graph.holds(r.asset, digest))), 'file-not-listed');
+    // Rights restored from an older backup may not know the files of a newer paper. Then that paper falls when it is read, and the list still loads.
+    requireThat(principal === null || this.#listed(paper), 'file-not-listed');
     requireThat(!this.#papers.has(this.#key(p.project, p.id)), 'paper-exists');
     return { paper, audience: [...audiences][0] as string };
   }
@@ -80,6 +80,12 @@ export class Downstream<T> {
     this.#papers.set(this.#key(paper.project, paper.id), held);
   }
 
+  #listed(paper: Paper<T>): boolean {
+    const named = this.#names(paper.value);
+    if (!named.length) return true;
+    const rests = [paper, ...this.#under(paper)].flatMap((p) => p.rests);
+    return named.every((digest) => rests.some((r) => this.#graph.holds(r.asset, digest)));
+  }
   /** What this paper rests on directly. */
   #own(p: Paper<T>, principal: string): readonly Fallen[] {
     const found = new Set<Fallen>();
@@ -88,6 +94,7 @@ export class Downstream<T> {
       for (const f of d.findings) found.add(f.reason);
       if (d.allow && !this.#graph.isDigest(r.asset, r.digest)) found.add('bytes-changed');
     }
+    if (!found.size && !this.#listed(p)) found.add('file-not-listed');
     return found.has('not-visible') ? ['not-visible'] : [...found].sort();
   }
   /** Every paper it was made from, however far back, once each. */
