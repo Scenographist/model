@@ -170,6 +170,28 @@ export function withdrawnParts(sealed: SealedRegistry, candidateId: string, buil
   return [...out].sort();
 }
 
+/**
+ * The digests of all builds that a withdrawal reaches, for whoever holds something made with one: withdraw each as an asset
+ * of the policy engine, and its caches drop what was derived. A conversion that nobody can trace back to an original is in
+ * the list as soon as anything was withdrawn, because the withdrawal may be about what it came from.
+ */
+export function withdrawnBuilds(sealed: SealedRegistry, withdrawals: Withdrawals, dossiers: readonly Dossier[] = []): readonly string[] {
+  if (!isSealed(sealed)) throw new Refusal('INVALID_REGISTRY', 'the registry was not sealed here');
+  if (!readWithdrawals(withdrawals).entries.length) return [];
+  const traced = (candidate: string, build: string): boolean => {
+    const seen = new Set<string>();
+    for (let at: { readonly candidate: string; readonly build: string } | undefined = { candidate, build }; at && !seen.has(at.build);) {
+      const { candidate: c, build: b }: { readonly candidate: string; readonly build: string } = at, known: Build | undefined = sealed.registry.candidates.find((x) => x.id === c)?.builds.find((x) => x.id === b);
+      if (!known) return false;
+      if (known.origin === 'original') return true;
+      seen.add(b);
+      at = dossiers.find((x) => x.candidate === c && x.build === b)?.conversion?.input;
+    }
+    return false;
+  };
+  return sealed.registry.candidates.flatMap((c) => c.builds.filter((b) => !traced(c.id, b.id) || withdrawnParts(sealed, c.id, b.id, withdrawals, dossiers).length).map((b) => buildDigest(c, b))).sort();
+}
+
 export interface Assessment {
   readonly authorizes: false;
   /** `described` means that no gap was found. It is not an approval, and nothing here can turn it into one. */

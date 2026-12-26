@@ -32,6 +32,8 @@ A list can withdraw a candidate, a build, one file, a license text, a converter,
 
 `route` takes the list as its last argument and leaves out what it names. The router has no dossiers, so it sees withdrawals of a build and its own files, license and license reviewer, and not those of its parents. Whoever keeps a list has to pass it.
 
+`withdrawnBuilds` gives the digests of all builds that a list reaches. Withdraw each one as an asset of the policy engine: its `DerivedCache` then drops whatever was made with that build, and what was made from that. This works for entries that were stored with the build digest among their assets. A conversion that can't be traced back to an original is in the list as soon as anything at all was withdrawn.
+
 ## Types of artifact
 
 `safetensors`, `gguf` and `mlx` can be described. Pickle, Torch checkpoints, ONNX, adapters, merged models, compiled engines, custom code, hosted endpoints and the others in `UNSUPPORTED_ARTIFACTS` are refused with a reason. A type that nobody has looked at is refused too.

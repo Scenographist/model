@@ -4,7 +4,8 @@ import { test } from 'node:test';
 import { digestJson, sha256 } from '../../src/core/digest.ts';
 import { checkSchema } from '../../src/core/json-schema.ts';
 import { Refusal } from '../../src/core/refusal.ts';
-import { artifactType, assess, type Conversion, DESCRIBED_ARTIFACTS, type Dossier, DOSSIER_JSON_SCHEMA, DOSSIER_SCHEMA, nextWithdrawals, readWithdrawals, UNSUPPORTED_ARTIFACTS, type Withdrawal, type Withdrawals, WITHDRAWALS_JSON_SCHEMA, WITHDRAWALS_SCHEMA, withdrawnParts } from '../../src/models/dossier.ts';
+import { DerivedCache, PolicyEngine, type PolicyDecision } from '../../src/policy/index.ts';
+import { artifactType, assess, type Conversion, DESCRIBED_ARTIFACTS, type Dossier, DOSSIER_JSON_SCHEMA, DOSSIER_SCHEMA, nextWithdrawals, readWithdrawals, UNSUPPORTED_ARTIFACTS, type Withdrawal, type Withdrawals, WITHDRAWALS_JSON_SCHEMA, WITHDRAWALS_SCHEMA, withdrawnBuilds, withdrawnParts } from '../../src/models/dossier.ts';
 import { type Build, buildDigest, loadRegistry, type SealedRegistry, sealRegistry, valueOf } from '../../src/models/registry.ts';
 import { route } from '../../src/models/router.ts';
 import { checkedFact, fixtureBuild, fixtureCandidate, fixtureHost, fixtureRegistry, fixtureResult, fixtureTask, unknownFact } from '../../src/testing/synthetic-models.ts';
@@ -134,6 +135,36 @@ test('the router leaves out what was withdrawn', () => {
     assert.ok(d.rejected.find((r) => r.build === 'small-q4')!.codes[0]!.endsWith('_WITHDRAWN'));
   }
   assert.equal(code(() => run({ ...none, epoch: -1 })), 'INVALID_WITHDRAWALS');
+});
+
+test('a withdrawal empties the cache of whatever was made with a build it reaches, and of nothing else', () => {
+  const last = fixtureBuild({ id: 'small-q2', quantization: 'q2', files: checkedFact(file('small-q2.gguf')) }), three = fixtureCandidate({ builds: [original, converted, last] });
+  const apart = fixtureCandidate({ id: 'other', builds: [fixtureBuild({ id: 'other-f16', origin: 'original', madeBy: 'maker', repository: 'maker/other', format: 'safetensors', quantization: 'f16', files: checkedFact(file('other.safetensors')) })] });
+  const all = fixtureRegistry([three, apart]), digest = (c: typeof three, b: Build) => buildDigest(c, b);
+  const mine: Dossier = { ...dossier(last), conversion: { ...conversion, method: 'q2', outputFilesDigest: digestJson(valueOf(last.files)), input: { candidate: 'small', build: 'small-q4', buildDigest: digest(three, converted) } } };
+  const dossiers = [mine, dossier()], [f16, q4, q2, other] = [digest(three, original), digest(three, converted), digest(three, last), digest(apart, apart.builds[0]!)];
+
+  const engine = new PolicyEngine({ operators: [{ id: 'registrar', kind: 'service' }], clock: () => NOW, isolationAvailable: () => true }), cache = new DerivedCache<string>(engine), project = 'stage-one';
+  engine.grant('registrar', { id: 'grant-one', principal: 'agent-one', project, purpose: 'retrieval', operations: ['source-read'], expiresAt: NOW + 3_600_000 });
+  for (const d of [f16, q4, q2, other]) engine.registerAsset('registrar', { digest: d, project, origin: 'operator-upload', classification: ['internal'], synthetic: true, inspection: 'clean', rights: null });
+  const may = (...assets: string[]): PolicyDecision => engine.decide({ principal: 'agent-one', project, purpose: 'retrieval', operation: 'source-read', destination: 'host-local', assets, instructionOrigin: 'operator' });
+  const fill = () => { cache.put(may(q2), 'answer', 'made with q2'); cache.put(may(q2, other), 'summary', 'made of the answer', ['answer']); cache.put(may(other), 'apart', 'made with the other'); };
+
+  fill();
+  assert.deepEqual(withdrawnBuilds(all, none, dossiers), []);
+  assert.deepEqual([cache.size, cache.get(may(q2), 'answer')], [3, 'made with q2']);
+  // The file of the original is two conversions away from the build in use.
+  const reached = withdrawnBuilds(all, withdraw('file', sha256('small.safetensors')), dossiers);
+  assert.deepEqual(reached, [f16, q4, q2].sort());
+  for (const d of reached) engine.withdrawAsset('registrar', project, d);
+  assert.deepEqual([cache.size, may(q2).allow, cache.get(may(q2), 'answer'), cache.get(may(q2, other), 'summary'), cache.get(may(other), 'apart')], [1, false, null, null, 'made with the other']);
+
+  // Only the middle one, and what came from it.
+  assert.deepEqual(withdrawnBuilds(all, withdraw('build', 'small-q4'), dossiers), [q4, q2].sort());
+  // Without dossiers nobody can say what the conversions came from, so any withdrawal reaches them.
+  assert.deepEqual(withdrawnBuilds(all, withdraw('build', 'other-f16'), dossiers), [other]);
+  assert.deepEqual(withdrawnBuilds(all, withdraw('build', 'other-f16')), [other, q4, q2].sort());
+  assert.equal(code(() => withdrawnBuilds({ ...all }, none)), 'INVALID_REGISTRY');
 });
 
 test('a withdrawal cannot be taken back or left out', () => {
