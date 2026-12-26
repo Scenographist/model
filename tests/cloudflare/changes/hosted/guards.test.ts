@@ -111,3 +111,24 @@ test('a change that was reserved before another one lost its answer is not sent'
   });
   assert.deepEqual([r.status, x.sent()], ['failed', [1, 1]], r.code);
 });
+
+test('a change whose credential was opening while another one lost its answer is not sent', async () => {
+  const x = await ready(), q = await x.plan(x.h, x.s, 'configure', x.refs.dead, { name: 'dead', deliveryDelaySeconds: 9, messageRetentionSeconds: 345_600 }), grant = await x.h.approve(x.s, q), { vault } = x.h.p.t;
+  const { lab } = x.w, send = lab.send.bind(lab), open = vault.open.bind(vault);
+  let lose = (): void => {}, left = (): void => {}, writes = 0;
+  const sent = new Promise<void>((done) => { left = done; });
+  lab.send = (request, context) => {
+    if (request.method === 'GET') return send(request, context);
+    writes += 1;
+    return new Promise((_done, fail) => { lose = () => { fail(new Error('connection reset')); }; left(); });
+  };
+  // The first one is on its way, and nobody knows yet that its answer will be lost.
+  const first = x.run();
+  await sent;
+  vault.open = async (ref, generation) => {
+    if (ref.endsWith('-development')) { assert.equal(x.h.ledger.unresolved().length, 0); lose(); assert.equal((await first).status, 'unknown'); }
+    return open(ref, generation);
+  };
+  const r = await applyState(q, grant, { requestId: requestId(99) }, x.over(x.h, x.s));
+  assert.deepEqual([r.status, r.code, writes, x.h.ledger.unresolved().length], ['failed', 'NOT_SENT', 1, 1]);
+});
