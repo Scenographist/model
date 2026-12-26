@@ -2,7 +2,7 @@
 import type { Json, JsonObject } from '../../../core/json-schema.ts';
 import type { ResourceKind, Result } from '../../architecture/catalog/index.ts';
 import {
-  type Answer, type Child, childKeyOf, type Children, codesOf, type Coverage, failureOf, type GraphSession, type Handler, linkOf, listChildren, type Listed, type Subject, subjectOf, timesOf, unavailable,
+  type Answer, type Child, childKeyOf, type Children, codesOf, type Coverage, failureOf, type GraphSession, type Handler, linkOf, listChildren, type Listed, ownerOf, type Subject, subjectOf, timesOf, unavailable,
 } from '../graph/index.ts';
 import { configFindings, type DeclaredBinding, type PagesConfig, type WorkerConfig } from './config.ts';
 import { PLAIN_TYPES, readBuilds, readDeployments, readExposure, readPagesDeployments, readPagesProject, readRoutes, readSettings, readSource, readVersionBuild, readVersions, type SeenBinding } from './readers.ts';
@@ -110,9 +110,9 @@ export function createWorkerMap({ session, worker, pages, evidence = () => [], a
       if (project.found) {
         const { services, live } = project.found;
         // Only the bindings that are meant for this Worker count. A frontend may have others.
-        const wanted = pages && linkOf(front) === pages.project ? pages.services.filter((x) => x.service === linkOf(s.on)).map((x) => services.get(x.binding)) : [];
-        const seenHere = [...services.values()];
-        service = wanted.length
+        const wanted = services && pages && linkOf(front) === pages.project ? pages.services.filter((x) => x.service === linkOf(s.on)).map((x) => services.get(x.binding)) : [];
+        const seenHere = [...services?.values() ?? []];
+        service = !services ? 'unknown' : wanted.length
           ? wanted.includes(undefined) ? 'absent' : wanted.every((t) => t === s.on.providerId) ? 'this-worker' : 'other-worker'
           : !seenHere.length ? 'absent' : seenHere.includes(s.on.providerId) ? 'this-worker' : 'other-worker';
         if (live?.deployed) {
@@ -134,7 +134,7 @@ export function createWorkerMap({ session, worker, pages, evidence = () => [], a
       return b ? { build: session.refOf(childKeyOf(s, 'worker-build', b.id)), ...(b.commit === undefined ? {} : { buildCommit: b.commit }) } : {};
     };
     const result = pairRelease({
-      frontend, service, versions: deployments.active?.versions ?? null, evidence: evidence(),
+      frontend, service, versions: deployments.active?.versions.map((v) => ({ ...v, builtFrom: madeBy.get(v.id)?.commit ?? null })) ?? null, evidence: evidence(),
       // An empty history can also mean that builds run somewhere else.
       builtCommits: builds.coverage.state === 'complete' && builds.items.length ? new Set(builds.items.flatMap((b) => (b.succeeded && b.commit !== undefined ? [b.commit] : []))) : null,
     });
@@ -170,10 +170,11 @@ export function createWorkerMap({ session, worker, pages, evidence = () => [], a
         return list(s, [got], undefined, got.coverage.state === 'complete' && !got.items.length ? ['no-build-history'] : []);
       });
       case 'routes': return page(async () => {
-        const parts = await readRoutes(s, (address) => session.refOf(JSON.stringify(['address', scope.project, scope.environment, address])));
+        const owners = new Map([...session.graph(scope).nodes.values()].filter((n) => n.kind === 'zone').map((n) => [n.alias, ownerOf(n)]));
+        const parts = await readRoutes(s, (address) => session.refOf(JSON.stringify(['address', scope.project, scope.environment, address])), (zone) => owners.get(zone) === 'assigned');
         const zoneOf = new Map<Child, string>(parts.flatMap((p) => p.items.map((r) => [r, r.zone] as const)));
         const zones = new Map([...session.graph(scope).nodes.values()].filter((n) => n.kind === 'zone').map((n) => [n.alias, session.refOf(n.key)]));
-        return list(s, parts, (c) => ({ zoneRef: zones.get(zoneOf.get(c)!)! }), parts.some((p) => p.items.some((r) => r.hidden)) ? ['path-not-shown'] : []);
+        return list(s, parts, (c) => ({ zoneRef: zones.get(zoneOf.get(c)!)! }), [...(parts.some((p) => p.items.some((r) => r.hidden)) ? ['path-not-shown'] : []), ...(scope.zones.some((z) => z.account === s.on.account && owners.get(z.alias) !== 'assigned') ? ['zone-not-confirmed'] : [])]);
       });
       case 'pages': return page(async () => list(s, [await readPagesDeployments(s, scope.environment)]));
       case 'sourceDigest': {

@@ -117,7 +117,8 @@ if whole prefixes were not reached.
 | `consumer-outside-scope` | A Worker that is not assigned reads the queue |
 | `migration-table-absent`, `migration-skipped`, `migration-order-differs`, `migration-repeated`, `migration-unexpected` | What the names of applied migrations say about the history |
 
-An unreadable entry, a setting that is missing or a count that is higher than
+A queue consumer has no dead-letter queue only if the provider says so with an
+empty text. An unreadable entry, a setting that is missing or a count that is higher than
 the list gives `unknown`, not a finding. A queue consumer that does not say which
 Worker it is, or a Durable Object namespace that does not, could be the declared
 one, so nothing is called absent then.

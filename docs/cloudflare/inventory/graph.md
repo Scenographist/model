@@ -83,7 +83,11 @@ transport exists, and `declared` for what was never read.
 | `deploys` | deployment | version |
 | `dependsOn` | Pages project, queue | Worker, dead-letter queue |
 
-A resource that is gone has no edges left. One Worker has one binding of a name,
+A resource that is gone has no edges of its own left. An edge to something that
+was seen to be gone later on stays, as `drifted` if it is declared, and with the
+confidence `contradicted`: the binding is there and leads nowhere. An account or
+a zone that is gone, or a zone that moved, takes along what is in it, also the
+routes that hang on a Worker. One Worker has one binding of a name,
 so a later read that shows it bound to something else replaces the edge.
 
 Each has a state (`matched`, `drifted`, `undeclared`, `absent`, `unknown`,
@@ -92,8 +96,25 @@ and a read. An observed edge to something outside the scope is not reported. If
 it replaces a declared edge, that edge shows as `drifted`, and what it points to
 now is not named.
 
-A walk visits at most 200 nodes to a depth of at most 6. It enters a cycle once
+No tool of this module walks the graph yet: `traverse` is an export for other
+modules. Edges that form a circle are allowed, since two Workers may bind each
+other. A walk visits at most 200 nodes to a depth of at most 6. It enters a cycle once
 and reports `CYCLE`, `DEPTH` or `NODES` when it left something out.
+
+## Graphs that are not whole
+
+Each case has a test under `tests/cloudflare/inventory/`:
+
+| Case | What the graph says | Test |
+| --- | --- | --- |
+| A declared binding is not there | `absent`, if the whole list of bindings was read. Otherwise `unknown` | `worker-map/inspect.test.ts`, "drift in bindings" |
+| A declared name has no assigned resource | `unassigned`, and the edge is `unknown` | `graph/graph.test.ts`, "a declaration alone proves nothing" |
+| Two assigned resources share an alias or an identity | The scope is refused | `graph/graph.test.ts`, "could mean two things" |
+| A zone or an item is in another account | `inaccessible`, without its contents, and the other owner is not named | `graph/graph.test.ts`, "moved to another account" |
+| A resource, zone or account was deleted | `absent`, its contents go along, and an edge to it is contradicted | `graph/graph.test.ts`, "seen to be gone later on", "takes everything in it along" |
+| A newer deployment is not live, or an old one is listed | `stale-frontend`. Only a deployment that can be proven is active | `worker-map/inspect.test.ts`, "split traffic", "a release pair" |
+| A permission is missing | `inaccessible`, and nothing is called absent | `worker-map/inspect.test.ts`, "what was not seen is unknown" |
+| The provider's pages do not fit together | `partial`, and what is missing is `unknown` | `graph/transport.test.ts`, "a list whose totals do not fit" |
 
 ## What a caller cannot learn
 
@@ -131,6 +152,14 @@ api --consumes--> generation
 The first line is what the product configures at the pin:
 `cloudflare-pages/wrangler.toml` has no section for preview, so a preview
 frontend calls the production Worker.
+
+## When a list counts as whole
+
+Only a whole list can show that something is `absent`. A list with pages is whole
+when its last page came and the number of different items is the provider's own
+total, if it states one. Too few and too many are both `partial`, since then
+something was missed or changed during the read. The list of Workers has no pages.
+It comes in one answer of at most 1 MiB, and a larger one is `unavailable`.
 
 ## Provider calls
 
