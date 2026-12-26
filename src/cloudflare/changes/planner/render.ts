@@ -10,6 +10,7 @@ export function renderPlan(p: ChangePlan): string {
   return [
     `${p.status === 'no-op' ? 'No change' : `${p.action} ${p.target.kind}`}: ${p.target.alias} (${p.target.environment}${p.target.isolated ? '' : ', shared'})`,
     `  plan      ${p.ref}`,
+    `  project   ${p.projectRef}, account ${p.scopeRef}`,
     `  class     ${p.risk} (${p.riskReasons.join(', ') || 'no reason recorded'})`,
     `  approval  ${people}`,
     `  owner     ${p.owner.manager}, state version ${p.owner.stateVersion}`,
@@ -18,6 +19,7 @@ export function renderPlan(p: ChangePlan): string {
     `  cost      ${cost(p.estimatedCost)}`,
     `  valid     ${p.createdAt} to ${p.expiry}`,
     `  recovery  ${p.recovery.strategy}, aims at ${p.rollbackRef}, needs its own approval`,
+    `  proof     ${p.verification.method === 'readback' ? `a read that shows "after", within ${p.verification.settleMs / 1000} s of settling` : 'only that the provider accepted it; the state is never shown'}`,
     `  before    ${p.beforeDigest}`,
     `  after     ${p.afterDigest}`,
     ...(p.dependencies.length ? ['  needs     ' + p.dependencies.map((d) => `${d.kind} ${d.ref}${d.state === 'planned' ? ' (planned)' : ''}`).join(', ')] : []),
