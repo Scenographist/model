@@ -7,9 +7,9 @@ State of 26 December 2026, `main` at `84933b5`. 68 implementation issues and 11 
 | State | Issues |
 | --- | ---: |
 | COMPLETE AND VERIFIED | 0 |
-| READY FOR AUTHORIZED MERGE | 12 |
+| READY FOR AUTHORIZED MERGE | 16 |
 | READY FOR INDEPENDENT REVIEW | 43 |
-| BLOCKED ON TECHNICAL IMPLEMENTATION | 5 |
+| BLOCKED ON TECHNICAL IMPLEMENTATION | 1 |
 | BLOCKED ON OWNER DECISION | 3 |
 | BLOCKED ON EXTERNAL VALIDATION | 5 |
 
@@ -42,11 +42,11 @@ State of 26 December 2026, `main` at `84933b5`. 68 implementation issues and 11 
 | #18 Advisory CI evidence | 04 | READY FOR INDEPENDENT REVIEW | 3 of 3 | `93e84a0` | - | Only the review by a person. |
 | #19 Patch review and draft PR packet | 04 | READY FOR INDEPENDENT REVIEW | 2 of 2 | `93e84a0` | - | Only the review by a person. |
 | #20 Experience graph | 05 | READY FOR INDEPENDENT REVIEW | 2 of 2 | `b36797f` | - | Only the review by a person. |
-| #21 Frozen scene fixtures | 05 | BLOCKED ON TECHNICAL IMPLEMENTATION | 3 of 3 | `058935a` | [190](https://github.com/Scenographist/model/pull/190), [203](https://github.com/Scenographist/model/pull/203) | A door in front of its wall, or turned by 90 degrees, is accepted. #203 mends that, and has to be repaired in another part before it can be merged. Three frozen answers are disputed and wait for the same person. |
+| #21 Frozen scene fixtures | 05 | READY FOR AUTHORIZED MERGE | 3 of 3 | `058935a` | [190](https://github.com/Scenographist/model/pull/190), [203](https://github.com/Scenographist/model/pull/203) | Merge #203, which refuses a door in front of its wall or turned by 90 degrees, and #190, which works out the disputed answers again. Then the review. |
 | #22 Typed edit proposals and undo | 05 | READY FOR INDEPENDENT REVIEW | 4 of 4 | `b36797f` | [190](https://github.com/Scenographist/model/pull/190) | Only the review by a person. |
 | #23 Geometry verification | 05 | READY FOR AUTHORIZED MERGE | 2 of 3 | `058935a` | [187](https://github.com/Scenographist/model/pull/187) | Merge #187: 12 of 20 operations lack a kind of case, and a volume is given for some meshes that are not solids. Then the review. |
-| #24 Clearance, sight and routes | 05 | BLOCKED ON TECHNICAL IMPLEMENTATION | 2 of 3 | `f4e4cbe` | [190](https://github.com/Scenographist/model/pull/190), [203](https://github.com/Scenographist/model/pull/203) | Merge #203 after its repair: it mends four wrong answers and brings one new false no. |
-| #25 Scene questions with evidence | 05 | BLOCKED ON TECHNICAL IMPLEMENTATION | 3 of 3 | `058935a` | [203](https://github.com/Scenographist/model/pull/203) | #203 mends the comparison of a turned scene, and has to be repaired in another part before it can be merged. |
+| #24 Clearance, sight and routes | 05 | READY FOR AUTHORIZED MERGE | 2 of 3 | `f4e4cbe` | [190](https://github.com/Scenographist/model/pull/190), [203](https://github.com/Scenographist/model/pull/203) | Merge #203, which mends four wrong answers, and #190. Then the review. |
+| #25 Scene questions with evidence | 05 | READY FOR AUTHORIZED MERGE | 3 of 3 | `058935a` | [203](https://github.com/Scenographist/model/pull/203) | Merge #203, which mends the comparison of a turned scene. Then the review. |
 | #26 Render comparison | 05 | READY FOR INDEPENDENT REVIEW | 3 of 3 | `058935a` | [191](https://github.com/Scenographist/model/pull/191) | Only the review by a person. No physical GPU was used. |
 | #28 CAD and BIM fidelity | 05 | READY FOR INDEPENDENT REVIEW | 2 of 2 | `f4e4cbe` | - | Only the review by a person. |
 | #29 Seven receiver profiles | 05 | READY FOR AUTHORIZED MERGE | 2 of 3 | `f4e4cbe` | [197](https://github.com/Scenographist/model/pull/197) | Merge #197: a returned file with problems counts as a passed round trip. Then the review. |
@@ -55,7 +55,7 @@ State of 26 December 2026, `main` at `84933b5`. 68 implementation issues and 11 
 | #32 Asset rights | 04 | READY FOR INDEPENDENT REVIEW | 3 of 3 | `3f3c47e` | [199](https://github.com/Scenographist/model/pull/199) | Only the review by a person. No real asset or license was reviewed. |
 | #33 Second revision, four handoffs | 05 | READY FOR INDEPENDENT REVIEW | 3 of 3 | `fc35010` | - | Only the review by a person. No professional took part. |
 | #34 Drawing and image evidence | 04 | READY FOR INDEPENDENT REVIEW | 2 of 2 | `3f3c47e` | [177](https://github.com/Scenographist/model/pull/177) | Only the review by a person. |
-| #35 Layout alternatives | 05 | BLOCKED ON TECHNICAL IMPLEMENTATION | 3 of 3 | `f4e4cbe` | [203](https://github.com/Scenographist/model/pull/203) | #203 mends the false infeasible, and has to be repaired in another part before it can be merged. |
+| #35 Layout alternatives | 05 | READY FOR AUTHORIZED MERGE | 3 of 3 | `f4e4cbe` | [203](https://github.com/Scenographist/model/pull/203) | Merge #203, which mends the false infeasible. Then the review. |
 | #36 Fifty-task pilot readiness | 06 | READY FOR INDEPENDENT REVIEW | 4 of 4 | `058935a` | [169](https://github.com/Scenographist/model/pull/169) | Only the review by a person. The pilot itself needs fifty real tasks and people. |
 | #37 Matched blind trials | 06 | READY FOR AUTHORIZED MERGE | 2 of 3 | `058935a` | [186](https://github.com/Scenographist/model/pull/186) | Merge #186, which stops adding work classes together. Then the review. |
 | #38 Local evaluation dashboard | 06 | READY FOR INDEPENDENT REVIEW | 3 of 3 | `058935a` | [186](https://github.com/Scenographist/model/pull/186) | Only the review by a person. |
@@ -118,7 +118,7 @@ Reviews here are by agents. They are not approvals.
 
 | Pull request | Head | What | Agent review |
 | --- | --- | --- | --- |
-| [150](https://github.com/Scenographist/model/pull/150) | `d977fd0` | Public exposure of Workers and buckets | No finding open |
+| [150](https://github.com/Scenographist/model/pull/150) | `3adb03e` | Public exposure of Workers and buckets | No finding open |
 | [154](https://github.com/Scenographist/model/pull/154) | `8811135` | Handbook of all 157 operations | No finding open |
 | [157](https://github.com/Scenographist/model/pull/157) | `0cf7351` | Claude Code against the fixture server | No finding open (brief look) |
 | [158](https://github.com/Scenographist/model/pull/158) | `df340c2` | Terms, receipts and withdrawal of a model | No finding open (brief look) |
@@ -130,12 +130,12 @@ Reviews here are by agents. They are not approvals.
 | [166](https://github.com/Scenographist/model/pull/166) | `e849441` | Account of whole runs | Own work, not reviewed |
 | [169](https://github.com/Scenographist/model/pull/169) | `b0c47e6` | Five stages and their gates | Own work, not reviewed |
 | [170](https://github.com/Scenographist/model/pull/170) | `31f7fd2` | Code search | No finding open that blocks |
-| [171](https://github.com/Scenographist/model/pull/171) | `2e823c1` | One posture report | Fix first: an approved address can change without a word |
-| [172](https://github.com/Scenographist/model/pull/172) | `bef1756` | Exceptions, and the rules evaluated again | No finding open |
-| [173](https://github.com/Scenographist/model/pull/173) | `23e18e8` | Calls compared with the API description | No finding open |
+| [171](https://github.com/Scenographist/model/pull/171) | `17ad76f` | One posture report | No finding open that blocks |
+| [172](https://github.com/Scenographist/model/pull/172) | `a40a39b` | Exceptions, and the rules evaluated again | No finding open |
+| [173](https://github.com/Scenographist/model/pull/173) | `02a2600` | Calls compared with the API description | No finding open |
 | [175](https://github.com/Scenographist/model/pull/175) | `c610e49` | Expected answers of `identity.inspect` | Own work, not reviewed |
 | [177](https://github.com/Scenographist/model/pull/177) | `862f6e1` | The schema of the product on suggestions | No finding open that blocks |
-| [179](https://github.com/Scenographist/model/pull/179) | `ce4ab22` | This matrix | Own work, not reviewed |
+| [179](https://github.com/Scenographist/model/pull/179) | `0137401` | This matrix | Own work, not reviewed |
 | [182](https://github.com/Scenographist/model/pull/182) | `4256052` | List of research records | No finding open |
 | [183](https://github.com/Scenographist/model/pull/183) | `342d296` | Requests for research | No finding open |
 | [186](https://github.com/Scenographist/model/pull/186) | `aa44f9e` | Each area per work class | Own work, not reviewed |
@@ -148,29 +148,29 @@ Reviews here are by agents. They are not approvals.
 | [193](https://github.com/Scenographist/model/pull/193) | `90e49ad` | No write after its time | No finding open |
 | [194](https://github.com/Scenographist/model/pull/194) | `95f7d34` | Rehearsal of the incident path | No finding open that blocks |
 | [195](https://github.com/Scenographist/model/pull/195) | `75e3db1` | Reading of research files | No finding open |
-| [196](https://github.com/Scenographist/model/pull/196) | `cc8831c` | No absence without proof | Fix first: false absence, one level deeper |
+| [196](https://github.com/Scenographist/model/pull/196) | `ca04d3f` | No absence without proof | No finding open that blocks |
 | [197](https://github.com/Scenographist/model/pull/197) | `c0bf7d1` | Exchange files in the pinned applications | No finding open that blocks |
 | [198](https://github.com/Scenographist/model/pull/198) | `2603b2d` | Renewed tokens, and versions of a workflow | No finding open |
-| [199](https://github.com/Scenographist/model/pull/199) | `3be7602` | Withdrawn rights in handoffs | No finding open. Its text says more than the code does |
+| [199](https://github.com/Scenographist/model/pull/199) | `f8ca420` | Withdrawn rights in handoffs | No finding open |
 | [200](https://github.com/Scenographist/model/pull/200) | `b997947` | Runbooks replayed, form for the walkthrough | Own work, not reviewed |
-| [201](https://github.com/Scenographist/model/pull/201) | `c77ad93` | Incomplete evidence in signals | No finding open that blocks |
+| [201](https://github.com/Scenographist/model/pull/201) | `46cfead` | Incomplete evidence in signals | No finding open that blocks |
 | [202](https://github.com/Scenographist/model/pull/202) | `d775d40` | Routing at the edges | No finding open that blocks. Some ordinary questions about logins go to a person |
-| [203](https://github.com/Scenographist/model/pull/203) | `676d8e3` | Routes, sight, doors and alternatives | Fix first: a false no beside an L-shaped wall with a short leg |
+| [203](https://github.com/Scenographist/model/pull/203) | `9e550a4` | Routes, sight, doors and alternatives | No finding open that blocks |
 
 ### Order
 
-Nothing is merged without the owner. All pull requests together were tried in a throwaway tree, with the product at its pin: 3,510 tests, 3,505 pass, none fails, 5 are skipped and explained. The connector conformance there: 4,097 checks per composition, none fails, 67 blocked. #203 was at `d5e88d1` and #197 at `ce33626` in that run.
+Nothing is merged without the owner. All pull requests together were tried in a throwaway tree in this order, with the product at its pin: 3,526 tests, 3,520 pass, 5 are skipped and explained, and 1 fails. That one is the list of skips from #159, which names a test file that #202 splits. Step 10 repairs it. #199 had one later commit, tested alone. The connector conformance there: 4,097 checks per composition, none fails, 67 blocked.
 
 1. #193, then #188. They conflict in `hosted.ts`. Whoever comes second keeps both checks before the bytes leave. A test fails if either is lost.
 2. #192, #194, #198, #157, #162.
-3. #150, #172. Then #171 after its repair, #201 (it contains #171), #173, and #196 after its repair.
+3. #150, #172, #171, #201. Then #173 and #196.
 4. #161, #175, then #189. After #198 the last known failure is taken off the list. After #150 a small conflict in `world.ts` is resolved. With #173, `NOT_SIMULATED` in its matrix test becomes empty and the capability matrix is printed again.
 5. #182, then #195. Then #183, #199, #170, #177 and #202.
-6. #187, #190, #191, #197. #203 after its repair.
+6. #187, #190, #191, #197, #203.
 7. #163, #158, #164, #166, #186, #200.
 8. #154, then print the handbook again.
 9. #169, then `node bin/run.mjs scripts/assess-stages.ts --write`, because #172 brings a newer security set.
-10. #159, then `node bin/run.mjs scripts/skips.ts --write`, because the others add tests that need the product. Last this matrix.
+10. #159 with a new list of skips: its test and its workflow fail otherwise. Run `node bin/run.mjs scripts/skips.ts --write` twice, because the first run still meets the old list. Then explain the entries of 12 test files that the others add. Last this matrix.
 
 ## For the owner
 
