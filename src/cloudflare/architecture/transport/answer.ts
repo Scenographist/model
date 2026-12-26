@@ -87,7 +87,8 @@ export function itemsOf(spec: OperationSpec, value: unknown): readonly JsonObjec
   const { collection } = spec.projection;
   if (collection === null) return isPlainObject(value) ? [value] : null;
   const found = at(value, collection);
-  if (!isDenseArray(found) || found.length > 1000 || !found.every(isPlainObject)) return null;
+  // A list without pages comes whole, so only the size of the answer limits it.
+  if (!isDenseArray(found) || found.length > (spec.paging?.codec === 'single' ? 10_000 : 1000) || !found.every(isPlainObject)) return null;
   const { paging } = spec;
   return !paging || found.every((i) => { const id = at(i, paging.stableId); return (typeof id === 'string' && id !== '' && id.length <= 512) || Number.isSafeInteger(id); }) ? (found as readonly JsonObject[]) : null;
 }
@@ -99,6 +100,9 @@ export function withholds(info: JsonObject, count: number): boolean {
   return info['is_truncated'] === true || over('total_pages', 1) || over('total_count', count);
 }
 
+/** Whether the list that just ended is another one than its own total says. Too many is as wrong as too few: one of the two answers is not true. */
+export const disagrees = (info: JsonObject, seen: number): boolean => Number.isSafeInteger(info['total_count']) && info['total_count'] !== seen;
+
 /** Where the next page is, or null at the end. `undefined` when the answer does not say so in a usable way. */
 export function nextPage(spec: OperationSpec, info: JsonObject, page: number, size: number, count: number): { readonly number: number; readonly cursor: string | null } | null | undefined {
   const codec = spec.paging!.codec;
@@ -107,7 +111,8 @@ export function nextPage(spec: OperationSpec, info: JsonObject, page: number, si
     const whole = (k: string): number | null => (Number.isSafeInteger(info[k]) && (info[k] as number) >= 0 ? (info[k] as number) : null);
     const pages = whole('total_pages'), records = whole('total_count');
     // A short page proves nothing: the provider may give fewer than asked. Without a total, only an empty page is the end.
-    const more = count > 0 && (pages !== null ? page < pages : records !== null ? page * (whole('per_page') || size) < records : true);
+    // With a number of pages, an empty one before the last is a gap and no end.
+    const more = pages !== null ? page < pages : count > 0 && (records !== null ? page * (whole('per_page') || size) < records : true);
     return more ? { number: page + 1, cursor: null } : null;
   }
   const cursors = isPlainObject(info['cursors']) ? info['cursors'] : {};

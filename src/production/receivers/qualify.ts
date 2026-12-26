@@ -80,6 +80,7 @@ export function qualify(profile: Profile, e: Evidence): Report {
     // A writer and reader that share a fault agree with each other, so the reader has to be a different one.
     s.roundTrip = e.returned!.by.name === e.writer || e.returned!.by.name === app!.by.name ? notRun(`${e.returned!.by.name} read a file from its own side`)
       : e.returned!.evidence !== 'file' ? notRun('the returned file itself was not read')
+      : e.returned!.problems.length ? fail(e.returned!.problems.join('; '))
       : l.mandatory.length || s.semantics.state !== 'PASS' ? fail(l.mandatory.length ? 'the returned file lost something mandatory' : 'the import already failed') : pass(`read back by ${e.returned!.by.name}`);
   }
   const a = e.acceptance;

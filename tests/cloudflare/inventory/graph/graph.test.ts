@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import {
-  buildGraph, type Coverage, type Declaration, type EdgeKind, type Facts, type Graph, type Observation, type ObservedNode, traverse,
+  buildGraph, ownerOf, type Coverage, type Declaration, type EdgeKind, type Facts, type Graph, type Observation, type ObservedNode, traverse,
 } from '../../../../src/cloudflare/inventory/graph/index.ts';
 import type { AssignedResource, AssignedScope } from '../../../../src/cloudflare/inventory/graph/index.ts';
 import { ACCOUNT, hex, scopeOf, uuid, worker, ZONE } from './support/fakes.ts';
@@ -280,4 +280,64 @@ test('any binding name keeps its edge', () => {
     if (label) assert.equal(edge.label, label);
     else assert.match(edge.label!, /^x-[0-9a-f]{12}$/);
   }
+});
+
+test('a binding to something that was seen to be gone later on is not confirmed', () => {
+  const bound = settings([bind('DB', 'd1', DB)]);
+  const line = (g: Graph) => lines(g).filter((l) => l.startsWith('api binds database'));
+  const none = (at: string, ...rest: Parameters<typeof cover>[2][]) => read('d1', [], { coverage: rest.length ? cover('partial', at, rest[0]!) : cover('complete', at) });
+  assert.deepEqual(line(build([bound])), ['api binds database as DB: matched, confirmed']);
+  assert.deepEqual(line(build([bound, none(T1)])), ['api binds database as DB: drifted, contradicted']);
+  assert.deepEqual(line(build([bound, none(T1, 'THROTTLED')])), ['api binds database as DB: matched, confirmed'], 'a part of a list proves nothing');
+  const undeclared = build([bound, none(T1)], preview, null);
+  assert.deepEqual(line(undeclared), ['api binds database as DB: undeclared, contradicted']);
+});
+
+test('an account that is gone takes everything in it along', () => {
+  const route = read('route', [seen('route', hex(0x51), {}, { within: { kind: 'worker', providerId: 'scenographist-preview' }, zone: 'site' })], { subject: 'scenographist-preview', zone: 'site' });
+  const g = build([settings([bind('DB', 'd1', DB)]), route, read('account', [], { coverage: cover('complete', T1) })]);
+  assert.equal(node(g, 'main').state, 'absent');
+  assert.deepEqual([node(g, 'api').state, node(g, 'api').reasons, node(g, 'api').observed], ['absent', ['PARENT_ABSENT'], null]);
+  assert.deepEqual([lines(g), [...g.nodes.values()].filter((n) => n.kind === 'route').length], [[], 0]);
+});
+
+test('an account in which something was seen later is not gone', () => {
+  const later = (at: string) => build([settings([bind('DB', 'd1', DB)], { coverage: cover('complete', at) }), read('d1', [seen('d1', DB)]), read('account', [], { coverage: cover('complete', T1) })]);
+  for (const at of [T1, '2026-01-01T00:02:00.000Z']) {
+    const g = later(at);
+    assert.deepEqual([node(g, 'main').state, node(g, 'main').reasons], ['unknown', ['CONFLICTING_OBSERVATIONS']], at);
+    assert.deepEqual([node(g, 'api').state, node(g, 'api').observedAt], ['matched', at]);
+    assert.ok(lines(g).length > 0, 'the bindings stay');
+  }
+  assert.deepEqual([node(later(T0), 'main').state, node(later(T0), 'api').state], ['absent', 'absent']);
+  // What was seen may lie deeper: a record in a zone, or a version of a Worker.
+  const T2 = '2026-01-01T00:02:00.000Z', gone = read('account', [], { coverage: cover('complete', T1) }), zone = (accountId: string) => read('zone', [seen('zone', ZONE, {}, { accountId })]);
+  const record = read('dns-record', [seen('dns-record', hex(0x61))], { zone: 'site', coverage: cover('complete', T2) }), rootOf = (...all: Observation[]) => node(build([gone, ...all]), 'main').state;
+  assert.equal(rootOf(zone(ACCOUNT), record), 'unknown');
+  assert.equal(node(build([gone, zone(ACCOUNT), record]), 'site').state, 'matched', 'and the zone from before stays');
+  assert.equal(rootOf(read('worker-version', [seen('worker-version', uuid(7), {}, { within: { kind: 'worker', providerId: 'scenographist-preview' } })], { subject: 'scenographist-preview', coverage: cover('complete', T2) })), 'unknown');
+  // A zone that somebody else holds now says nothing about our account, and neither does an empty list.
+  assert.equal(rootOf(zone(hex(0xbad)), record), 'absent');
+  assert.equal(rootOf(read('zone', [seen('zone', ZONE, {}, { accountId: hex(0xbad) })], { coverage: cover('complete', T2) })), 'absent');
+  assert.equal(rootOf(read('worker', [], { coverage: cover('complete', T2) })), 'absent');
+  // Nor does something in another account of the project.
+  const second = scopeOf({ accounts: [...preview.accounts, { alias: 'second', accountId: hex(0xacc2), grants: [] }], resources: PREVIEW });
+  assert.equal(node(build([gone, read('kv', [seen('kv', hex(9))], { account: 'second', coverage: cover('complete', T2) })], second), 'main').state, 'absent');
+});
+
+test('a route that hangs on its Worker still leaves with its zone', () => {
+  const route = read('route', [seen('route', hex(0x51), {}, { within: { kind: 'worker', providerId: 'scenographist-preview' }, zone: 'site' })], {
+    subject: 'scenographist-preview', zone: 'site', edges: [{ kind: 'routesTo', from: { kind: 'route', providerId: hex(0x51) }, to: { kind: 'worker', providerId: 'scenographist-preview' } }],
+  });
+  const routes = (g: Graph): number[] => [[...g.nodes.values()].filter((n) => n.kind === 'route').length, g.edges.filter((e) => e.kind === 'routesTo').length];
+  const zone = (accountId: string) => read('zone', [seen('zone', ZONE, {}, { accountId })], { coverage: cover('complete', T1) });
+  assert.deepEqual(routes(build([route, zone(ACCOUNT)])), [1, 1]);
+  assert.deepEqual(routes(build([route, zone(hex(0xbad))])), [0, 0]);
+  assert.deepEqual(routes(build([route, read('zone', [], { coverage: cover('complete', T1) })])), [0, 0]);
+});
+
+test('whose a zone is follows from what was read, and doubt is no yes', () => {
+  const of = (state: Parameters<typeof ownerOf>[0]['state'], ...reasons: string[]) => ownerOf({ state, reasons } as Parameters<typeof ownerOf>[0]);
+  assert.deepEqual([of('matched'), of('unknown', 'NOT_OBSERVED'), of('inaccessible', 'GRANT_MISSING')], ['assigned', 'assigned', 'assigned']);
+  assert.deepEqual([of('inaccessible', 'OWNERSHIP_CHANGED'), of('absent'), of('inaccessible', 'PROVIDER_DENIED'), of('unknown', 'CONFLICTING_OBSERVATIONS'), of('unavailable', 'OWNERSHIP_UNCONFIRMED', 'TIMEOUT')], ['not-assigned', 'unknown', 'unknown', 'unknown', 'unknown']);
 });

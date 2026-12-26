@@ -1,0 +1,310 @@
+[
+ {
+  "id": "n01",
+  "kind": "named",
+  "domain": "database",
+  "text": "What is the stripe_pending_events table for, and what does it store per row?",
+  "anyOf": [
+   "migrations/0024_stripe_pending_events.sql#stripe_pending_events"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "n02",
+  "kind": "named",
+  "domain": "exports",
+  "text": "How does mvrMatrix format its numbers, and in what row order does it write them?",
+  "anyOf": [
+   "shared/export/mvr-transform.ts#mvrMatrix"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "n03",
+  "kind": "named",
+  "domain": "billing",
+  "text": "What plan does tierFromLookupKey fall back to for a key it does not recognise?",
+  "anyOf": [
+   "worker/services/stripe.ts#tierFromLookupKey"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "n04",
+  "kind": "named",
+  "domain": "auth",
+  "text": "Which grants does verifyHostGrant refuse?",
+  "anyOf": [
+   "worker/lib/hostUrls.ts#verifyHostGrant"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "n05",
+  "kind": "named",
+  "domain": "physics",
+  "text": "Can stepCapsule tunnel through a thin wall if the character moves a long way in one frame?",
+  "anyOf": [
+   "shared/lens/games/collision.ts#stepCapsule",
+   "shared/lens/games/collision.ts#sweepTimes"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "b01",
+  "kind": "behavioural",
+  "domain": "auth",
+  "text": "Someone comes back with a login that has run out. What happens to the stale record when we meet it?",
+  "anyOf": [
+   "worker/auth/session.ts#getSession"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "b02",
+  "kind": "behavioural",
+  "domain": "audio",
+  "text": "How much quieter does a speaker get as you walk away from it, and where does that stop changing?",
+  "anyOf": [
+   "shared/sound/listener.ts#distanceGain",
+   "shared/sound/listener.ts#spatialise"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "b03",
+  "kind": "behavioural",
+  "domain": "exports",
+  "text": "How does the AutoCAD drawing represent each visible thing, and how can the recipient tell trusted geometry from approximate?",
+  "anyOf": [
+   "worker/services/export/dxf.ts#writeDxf"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "b04",
+  "kind": "behavioural",
+  "domain": "geometry",
+  "text": "How is the total floor space taken by the set worked out so that pieces on top of each other are not counted twice?",
+  "anyOf": [
+   "shared/blockout-geometry.ts#footprintArea"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "b05",
+  "kind": "behavioural",
+  "domain": "rendering",
+  "text": "How do we get the angle of view from the lens length when the picture shape is wider or taller than the recording chip?",
+  "anyOf": [
+   "shared/lens/film/optics.ts#cameraOptics",
+   "shared/lens/film/optics.ts#fieldOfView",
+   "shared/lens/film/optics.ts#gateCrop"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "b06",
+  "kind": "behavioural",
+  "domain": "security",
+  "text": "How do we make sure nobody unpacking a downloaded package ends up with files written outside the folder they chose?",
+  "anyOf": [
+   "worker/lib/zip.ts#assertSafeEntryName",
+   "worker/lib/zip.ts#zipSize"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "b07",
+  "kind": "behavioural",
+  "domain": "rendering",
+  "text": "For a given city, date and hour, how do we find how high the daylight comes from and from which compass bearing?",
+  "anyOf": [
+   "shared/lens/arch/sun.ts#sunPosition"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "a01",
+  "kind": "architecture",
+  "domain": "billing",
+  "text": "What makes sure an account cannot have two open payment pages at the same time?",
+  "anyOf": [
+   "worker/services/billing-checkout.ts#startBillingCheckout",
+   "worker/services/billing-checkout.ts#canReplace"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "a02",
+  "kind": "architecture",
+  "domain": "geometry",
+  "text": "Who has the final say on whether a design document is legal, for example duplicate items or a parent that is not there?",
+  "anyOf": [
+   "shared/scene.ts#validateScene"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "a03",
+  "kind": "architecture",
+  "domain": "durable-objects",
+  "text": "Which part keeps checking on an outside 3D service until the model is ready or we give up?",
+  "anyOf": [
+   "worker/durable/GenerationJob.ts#GenerationJob",
+   "worker/durable/GenerationJob.ts#GenerationJob.alarm",
+   "worker/durable/GenerationJob.ts#GenerationJob.reschedule"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "a04",
+  "kind": "architecture",
+  "domain": "durable-objects",
+  "text": "When several people and tools change the same design at once, what single place puts the edits in order and saves them?",
+  "anyOf": [
+   "worker/durable/SceneGraph.ts#SceneGraph",
+   "worker/durable/SceneGraph.ts#SceneGraph.commit",
+   "worker/durable/SceneGraph.ts#SceneGraph.handle"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "x01",
+  "kind": "cross-file",
+  "domain": "physics",
+  "text": "For the game engine package, which pieces of the set count as solid, and how do those become the invisible walls file?",
+  "anyOf": [],
+  "allOf": [
+   "shared/lens/games/collision.ts#colliders",
+   "worker/services/export/collision.ts#writeCollisionGlb"
+  ]
+ },
+ {
+  "id": "x02",
+  "kind": "cross-file",
+  "domain": "auth",
+  "text": "If our database leaked, could somebody log in as our users with what is in it? Show me how a login is created and the table behind it.",
+  "anyOf": [],
+  "allOf": [
+   "worker/auth/session.ts#createSession",
+   "migrations/0001_initial_schema.sql#sessions"
+  ]
+ },
+ {
+  "id": "x03",
+  "kind": "cross-file",
+  "domain": "exports",
+  "text": "In the lighting rig file, how is a lamp placed relative to the bar it hangs from, including the change of axes, and where is that written into the XML?",
+  "anyOf": [],
+  "allOf": [
+   "shared/export/mvr-transform.ts#mvrTransform",
+   "shared/export/mvr.ts#generalSceneDescription"
+  ]
+ },
+ {
+  "id": "x04",
+  "kind": "cross-file",
+  "domain": "audio",
+  "text": "A client note was left at a moment in the show and the cue has since been deleted. How do we get from the note's text back to a position on the timeline?",
+  "anyOf": [],
+  "allOf": [
+   "shared/playback/review-pin.ts#reopenFromComment",
+   "shared/playback/authoring.ts#reopenPin"
+  ]
+ },
+ {
+  "id": "g01",
+  "kind": "bug",
+  "domain": "audio",
+  "text": "Scrubbing the timeline back and then forward leaves the lamps at the wrong brightness compared with playing straight through.",
+  "anyOf": [
+   "shared/playback/engine.ts#Playback",
+   "shared/playback/engine.ts#Playback.apply",
+   "shared/playback/engine.ts#sampleTracks",
+   "shared/playback/engine.ts#Playback.advance"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "g02",
+  "kind": "bug",
+  "domain": "billing",
+  "text": "Customer cancelled a render before it ever went to the supplier but the job list still shows it costing credits.",
+  "anyOf": [
+   "worker/services/jobs.ts#cancelJob",
+   "worker/queue.ts#recordUnbilledCancellation",
+   "worker/queue.ts#startJob"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "g03",
+  "kind": "bug",
+  "domain": "rendering",
+  "text": "Projector is mounted at exactly the longest distance in its data sheet and we still tell people it is out of range.",
+  "anyOf": [
+   "shared/lens/experience/audiovisual.ts#projectionGeometry",
+   "shared/lens/experience/audiovisual.ts#RANGE_TOLERANCE_M"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "g04",
+  "kind": "bug",
+  "domain": "billing",
+  "text": "Payment provider dashboard says all our notifications are being rejected since the server clock drifted a few minutes.",
+  "anyOf": [
+   "worker/services/stripe.ts#verifyWebhookSignature"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "z01",
+  "kind": "none",
+  "domain": "rendering",
+  "text": "Which code streams the lamp levels live over the network to the console as Art-Net or sACN?",
+  "anyOf": [],
+  "allOf": []
+ },
+ {
+  "id": "z02",
+  "kind": "none",
+  "domain": "security",
+  "text": "How are the six-digit codes from an authenticator app checked at sign-in?",
+  "anyOf": [],
+  "allOf": []
+ },
+ {
+  "id": "z03",
+  "kind": "none",
+  "domain": "database",
+  "text": "Which table holds ticket prices per seating section, so we can cost the seats with a blocked view?",
+  "anyOf": [],
+  "allOf": []
+ },
+ {
+  "id": "z04",
+  "kind": "none",
+  "domain": "audio",
+  "text": "How do we follow incoming MIDI or LTC from the sound desk so our cues chase the live show clock?",
+  "anyOf": [],
+  "allOf": []
+ },
+ {
+  "id": "z05",
+  "kind": "none",
+  "domain": "cad",
+  "text": "What calculates the counterweight needed in each arbor for a flown piece on a fly bar?",
+  "anyOf": [],
+  "allOf": []
+ },
+ {
+  "id": "z06",
+  "kind": "none",
+  "domain": "exports",
+  "text": "What does the grandMA3 desk itself do when it imports a rig with two lamps sharing the same fixture number?",
+  "anyOf": [],
+  "allOf": []
+ }
+]

@@ -17,14 +17,21 @@ Options: `--sha` (refused unless it is the locked commit), `--project`, `--steps
 
 ## What happens to a question
 
-1. **Refuse early** for another commit, or a question about what is deployed or
-   running. The repository holds configuration, not the state of a deployment.
+1. **Refuse early** for another commit, a question about what is deployed, running,
+   happened, cost or who did it, and text that tells the assistant how to answer.
+   The repository holds configuration, not the state of a deployment.
 2. **Find symbols.** `path#name` or a name in backticks must resolve to one readable
    declaration. Two readable ones are listed and refused. A name that does not
    exist and one the caller may not read get the same answer.
 3. **Gather excerpts** through the retrieval port only: the named symbols, a search,
    then callers and used symbols, within a step and byte budget. Each excerpt is
    compared with the pinned Git object. A mismatch is dropped.
+   A question without a readable name also needs `support: sufficient` from
+   retrieval. Otherwise it is refused here, however high the hits score
+   ([the gate](retrieval.md#enough-to-answer-from)). It is also refused if the byte
+   budget kept out one of the hits that the verdict was about. A question that names a
+   readable symbol skips this gate, so there only the check of every quote remains.
+   Source the caller may not read isn't counted as a step.
 4. **Ask once.** Excerpts go in as numbered lines of data. The output is a closed
    JSON schema with claims, citations, contradictions and uncertainty. There is
    no tool to call.
@@ -59,8 +66,10 @@ expected sources and the script, so this tests the checks and not a model.**
 | Recall@5, question without any symbol name | 0 of 5: this port cannot search | 3 of 5 |
 | Latency per question, median and maximum | 32 ms, 4.4 s | 1.8 s, 10.4 s |
 
-The two missed by search are long functions: `SceneGraph.commit` (204 lines) and
-`handleQueueBatch` (47 lines). Latency is one run on a shared container, with 5,823
+The two missed by search were long functions: `SceneGraph.commit` (204 lines) and
+`handleQueueBatch` (47 lines). Without test files in the searched code it is 4 of 5, both
+with the word search and with the `code` arm of [retrieval](retrieval.md). The integration
+test now runs that way. `SceneGraph.commit` is still missed, at place 13. Latency is one run on a shared container, with 5,823
 chunks and 24 steps. The first question also builds the reference index.
 
 The right-hand column was run in a throwaway merge with
@@ -72,7 +81,9 @@ checkout without those modules.
 
 - A matching quote does not prove the sentence. A person still has to judge that,
   and each answer says so.
-- The deployment filter is a word list. It can refuse a harmless question that uses
+- The filters for live state and for orders are phrase lists (`src/assistant/question.ts`).
+  On 40 unseen questions without an answer they caught 15, and the gate 16 more.
+- The deployment filter can refuse a harmless question that uses
   the word "deployed", and a reworded question can pass it. The answer is then still
   labelled as static source.
 - Nested functions and declarations over 32 KiB are not in the retrieval records.

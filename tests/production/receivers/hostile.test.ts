@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { crc32, deflateRawSync } from 'node:zlib';
 import { readIfc } from '../../../src/production/cad/ifc.ts';
 import { readStep } from '../../../src/production/cad/step.ts';
+import { angleBetween } from '../../../src/production/receivers/compare.ts';
 import { PROFILES } from '../../../src/production/receivers/profiles.ts';
 import { qualify } from '../../../src/production/receivers/qualify.ts';
 import type { Readback } from '../../../src/production/receivers/contract.ts';
@@ -13,7 +14,7 @@ import { parseXml, readGdtf, readMvr, unzip } from '../../../src/production/rece
 import { readUsda } from '../../../src/production/receivers/read-usda.ts';
 import { Refusal } from '../../../src/core/refusal.ts';
 import { Step, wallIfc } from '../cad/support.ts';
-import { MVR_SOURCE, description, dxf, glb, mvr, usd, zip } from './support.ts';
+import { MVR_SOURCE, deckStep, description, dxf, glb, mvr, usd, zip } from './support.ts';
 
 const definition = (edit: (s: string) => string) => readGdtf(zip({ 'description.xml': edit(description()) }));
 const fixture = (inside: string, attrs = 'uuid="F"') => `<Fixture name="Spot" ${attrs}>${inside}</Fixture>`;
@@ -173,16 +174,56 @@ test('STEP: every solid is a part or a problem', () => {
 test('USD: what moves, what is switched off, and what is not read', () => {
   const stage = (body: string) => readUsda('r.usda', { 'r.usda': `#usda 1.0\n(\nmetersPerUnit = 1\n)\n${body}`, 'x.usda': '#usda 1.0\n' });
   assert.deepEqual(stage('def Sphere "s" {}\ndef RectLight "r" {}\ndef PointInstancer "p" {}').unread, ['1 Sphere', '1 RectLight', '1 PointInstancer']);
-  assert.deepEqual(stage('def Camera "c" { float focalLength.timeSamples = {0:35, 24:80} }').unread, ['focalLength over time']);
+  assert.deepEqual(stage('def Camera "c" { float focalLength.timeSamples = {0:35, 24:80}\n}').unread, ['focalLength over time']);
   assert.deepEqual(stage('def Xform "s" ( references = @./x.usda@ ) {}').unread, ['what references bring in']);
-  assert.deepEqual(stage('over "x" ( active = false ) { def Cube "k" {} }').items, []);
+  assert.deepEqual(stage('over "x" ( active = false ) { def Cube "k" {}\n}').items, []);
   const order = 'uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]';
-  assert.deepEqual(stage(`def Xform "s" { double3 xformOp:translate.timeSamples = {0:(0,0,0), 24:(1,0,0)}\nuniform token[] xformOpOrder = ["xformOp:translate"]\ndef Cube "k" {} }`).unread, ['movement passed on to children']);
+  // The cube stands still in a group that moves and that is twice as large: it starts at 2 and ends at 3.
+  const carried = stage(`def Xform "s" { double3 xformOp:translate.timeSamples = {0:(0,0,0), 24:(1,0,0)}\nfloat3 xformOp:scale = (2,2,2)\n${order}\ndef Cube "k" { double3 xformOp:translate = (1,0,0)\nuniform token[] xformOpOrder = ["xformOp:translate"]\n}\n}`);
+  assert.deepEqual([carried.unread, carried.items[0]!.motion], [[], { times: [0, 1], positions: [[2, 0, 0], [3, 0, 0]] }]);
+  // Three keys, because with two the order of the operations was wrong every second time and nobody saw it.
+  const three = stage(`def Xform "s" { double3 xformOp:translate.timeSamples = {0:(0,0,0), 24:(1,0,0), 48:(2,0,0)}\nfloat3 xformOp:scale = (2,2,2)\n${order}\ndef Cube "k" { double3 xformOp:translate = (1,0,0)\nuniform token[] xformOpOrder = ["xformOp:translate"]\n}\n}`);
+  assert.deepEqual(three.items[0]!.motion!.positions.map((p) => p[0]), [2, 3, 4]);
+  // Movement of a grandparent, a parent and the object, at different times: 1 + 10 + 100 at the end.
+  const move = (axis: string, at: number, by: number) => `double3 xformOp:translate.timeSamples = {0:(0,0,0), ${at}:(${axis === 'x' ? `${by},0,0` : axis === 'y' ? `0,${by},0` : `0,0,${by}`})}\nuniform token[] xformOpOrder = ["xformOp:translate"]`;
+  const deep = stage(`def Xform "a" { ${move('x', 12, 1)}\ndef Xform "b" { ${move('y', 24, 10)}\ndef Cube "c" { ${move('z', 48, 100)}\n}\n}\n}`).items[0]!.motion!;
+  assert.deepEqual([deep.times, deep.positions], [[0, 0.5, 1, 2], [[0, 0, 0], [1, 5, 25], [1, 10, 50], [1, 10, 100]]]);
   // Keys at other times than the scale's: the scale goes straight from 1 to 3 over two seconds.
-  const both = stage(`def Cube "c" { double3 xformOp:translate.timeSamples = {0:(0,0,0), 24:(1,0,0)}\nfloat3 xformOp:scale.timeSamples = {0:(1,1,1), 48:(3,3,3)}\n${order} }`);
+  const both = stage(`def Cube "c" { double3 xformOp:translate.timeSamples = {0:(0,0,0), 24:(1,0,0)}\nfloat3 xformOp:scale.timeSamples = {0:(1,1,1), 48:(3,3,3)}\n${order}\n}`);
   assert.deepEqual([both.items[0]!.motion, both.unread], [{ times: [0, 1], positions: [[0, 0, 0], [1, 0, 0]] }, ['xformOp:scale over time']]);
-  const swapped = stage(`def Cube "c" { double3 xformOp:translate.timeSamples = {0:(1,0,0), 24:(1,0,0)}\nfloat3 xformOp:scale.timeSamples = {0:(1,1,1), 48:(3,3,3)}\nuniform token[] xformOpOrder = ["xformOp:scale", "xformOp:translate"] }`);
+  const swapped = stage(`def Cube "c" { double3 xformOp:translate.timeSamples = {0:(1,0,0), 24:(1,0,0)}\nfloat3 xformOp:scale.timeSamples = {0:(1,1,1), 48:(3,3,3)}\nuniform token[] xformOpOrder = ["xformOp:scale", "xformOp:translate"]\n}`);
   assert.deepEqual(swapped.items[0]!.motion!.positions, [[1, 0, 0], [2, 0, 0]]);
+});
+
+test('USD: a property or a prim ends with its line, as in OpenUSD', () => {
+  const stage = (body: string) => () => readUsda('r.usda', { 'r.usda': `#usda 1.0\n(\nmetersPerUnit = 1\n)\n${body}` });
+  for (const x of ['def Cube "k" { double size = 1 }', 'def Cube "k" { double size = 1 double b = 2\n}', 'def Cube "k" {} def Cube "j" {}', 'def Xform "s" { def Cube "k" {}; }', 'def Xform "s" { def Cube "k" {} }']) bad('MALFORMED_USDA', stage(x), /has to end with its line/);
+  assert.equal(stage('def Cube "k" { double size = 1; }\ndef Xform "s" {\ndef Cube "j" {}\n}')().items.length, 2);
+});
+
+test('USD: a camera looks along its own −Z whichever way is up', () => {
+  const at = (up: string, turn: string) => readUsda('r.usda', { 'r.usda': `#usda 1.0\n(\nmetersPerUnit = 1\nupAxis = "${up}"\n)\ndef Camera "c" { float3 xformOp:rotateXYZ = (${turn})\nuniform token[] xformOpOrder = ["xformOp:rotateXYZ"]\n}` }).items[0]!.axes!;
+  // Level, in a stage with Z up, is a quarter turn about X. In scene axes, seen from the same world, that is no turn at all.
+  assert.ok(angleBetween(at('Z', '90,0,0'), at('Y', '0,0,0')) < 1e-9);
+  assert.ok(Math.abs(angleBetween(at('Z', '0,0,0'), at('Y', '0,0,0')) - 90) < 1e-9);
+});
+
+test('GLB: triangles come in threes, and other kinds of primitive do not have to', () => {
+  const shape = (more: object) => () => readGlb(withJson((j) => { for (const m of j.meshes) Object.assign(m.primitives[0], more); }));
+  bad('MALFORMED_GLB', shape({ indices: undefined }), /triangles has 8 corners/);
+  bad('MALFORMED_GLB', () => readGlb(withJson((j) => { j.accessors[3].count = 0; })), /triangles has 0 corners/);
+  assert.equal(shape({ indices: undefined, mode: 5 })().items.length, 5, 'a strip of 8 corners');
+  assert.equal(shape({ indices: undefined, mode: 0 })().items.length, 5, 'points');
+});
+
+test('Part 21 and GDTF: what the header or the fixture type lacks is a problem', () => {
+  const good = deckStep(), lacks = (s: string) => readStep(s).problems.filter((p) => p.startsWith('the header'));
+  assert.deepEqual(lacks(good), []);
+  assert.deepEqual(lacks(good.replace('FILE_NAME(', 'FILE_NAME/*x*/(')), []);
+  assert.deepEqual(lacks(good.replace(/FILE_NAME\([\s\S]*?\);/, '')), ['the header has no FILE_NAME']);
+  assert.deepEqual(lacks(good.replace(/(FILE_NAME\([\s\S]*?\);)/, '/* $1 */')), ['the header has no FILE_NAME']);
+  assert.deepEqual(lacks(good.replace(/FILE_(NAME|DESCRIPTION)\([\s\S]*?\);/g, '')), ['the header has no FILE_DESCRIPTION and no FILE_NAME']);
+  assert.deepEqual(readGdtf(zip({ 'description.xml': description().replace(/ ShortName="[^"]*"/, '') })).problems, ['the fixture type has no ShortName']);
 });
 
 test('GLB: cubic keys give the values and not the tangents, and the rest is named', () => {
@@ -195,7 +236,7 @@ test('GLB: cubic keys give the values and not the tangents, and the rest is name
 });
 
 test('GDTF and MVR: templates share addresses, the first break is the lowest, a lost focus point is named', () => {
-  const pixel = (brk: string) => readGdtf(zip({ 'description.xml': `<GDTF DataVersion="1.2"><FixtureType Name="F" FixtureTypeID="T"><Geometries><Geometry Name="P1"/><Geometry Name="P2"/><Geometry Name="Body"><GeometryReference Name="A" Geometry="P1"><Break DMXOffset="1" DMXBreak="1"/></GeometryReference><GeometryReference Name="B" Geometry="P2"><Break DMXOffset="4" DMXBreak="1"/></GeometryReference></Geometry></Geometries><DMXModes><DMXMode Name="M" Geometry="Body"><DMXChannels>${['P1', 'P2'].flatMap((g) => [1, 2, 3].map((o) => `<DMXChannel DMXBreak="${brk}" Offset="${o}" Geometry="${g}"/>`)).join('')}</DMXChannels></DMXMode></DMXModes></FixtureType></GDTF>` }));
+  const pixel = (brk: string) => readGdtf(zip({ 'description.xml': `<GDTF DataVersion="1.2"><FixtureType Name="F" ShortName="F" LongName="F" Manufacturer="M" Description="" FixtureTypeID="T"><AttributeDefinitions/><Geometries><Geometry Name="P1"/><Geometry Name="P2"/><Geometry Name="Body"><GeometryReference Name="A" Geometry="P1"><Break DMXOffset="1" DMXBreak="1"/></GeometryReference><GeometryReference Name="B" Geometry="P2"><Break DMXOffset="4" DMXBreak="1"/></GeometryReference></Geometry></Geometries><DMXModes><DMXMode Name="M" Geometry="Body"><DMXChannels>${['P1', 'P2'].flatMap((g) => [1, 2, 3].map((o) => `<DMXChannel DMXBreak="${brk}" Offset="${o}" Geometry="${g}"/>`)).join('')}</DMXChannels></DMXMode></DMXModes></FixtureType></GDTF>` }));
   for (const brk of ['Overwrite', '1']) { const r = pixel(brk); assert.deepEqual([r.problems, r.unread], [[], ['geometry references: their channels are not in the footprint']]); }
   assert.match(definition((s) => s.replace(/Offset="2"/, 'Offset="1"')).problems[0]!, /twice/, 'a real clash is still found');
   const two = readMvr(rig(fixture('<Addresses><Address break="1">600</Address><Address break="0">1</Address></Addresses>')));

@@ -31,13 +31,16 @@ export const LINE: Schema = { oneOf: [
   object({ ...link, event: { const: 'opened' } }),
   /** Vouches for a front that was dropped. */
   object({ ...link, event: { const: 'retired' }, front: DIGEST }),
-  object({ ...link, event: { const: 'settled' }, jobRef: REF, state: oneOf(...ENDS), reason: CODE, at: TIME }),
+  // Lines from before `auditId` existed do not have it.
+  object({ ...link, event: { const: 'settled' }, jobRef: REF, state: oneOf(...ENDS), reason: CODE, at: TIME, auditId: REF }, ['auditId']),
 ] };
 type End = (typeof ENDS)[number];
-type Change = { readonly event: 'queued'; readonly record: JobRecord } | { readonly event: 'started'; readonly jobRef: string; readonly dispatchAuditId: string; readonly witness: 'sending' } | { readonly event: 'sending'; readonly jobRef: string } | { readonly event: 'opened' } | { readonly event: 'retired'; readonly front: string } | { readonly event: 'settled'; readonly jobRef: string; readonly state: End; readonly reason: string; readonly at: number };
+type Change = { readonly event: 'queued'; readonly record: JobRecord } | { readonly event: 'started'; readonly jobRef: string; readonly dispatchAuditId: string; readonly witness: 'sending' } | { readonly event: 'sending'; readonly jobRef: string } | { readonly event: 'opened' } | { readonly event: 'retired'; readonly front: string } | { readonly event: 'settled'; readonly jobRef: string; readonly state: End; readonly reason: string; readonly at: number; readonly auditId?: string };
 interface Row { readonly record: JobRecord; started: string | null; sending: boolean; state: End | 'open'; receipt: string | null; /** When it last got an end. */ endedAt: number | null }
 /** What `retire` did. `heldBy` is the job that keeps everything after it: one that is not settled, or one that is too young. */
 export interface Retired { readonly dropped: number; readonly heldBy: string | null }
+/** One step of a job. `auditId` is its record in the ledger of #84, and `lineRef` the line here. */
+export interface Step { readonly event: 'queued' | 'started' | 'sending' | 'settled'; readonly state: End | null; readonly reason: string | null; readonly auditId: string | null; readonly lineRef: string }
 const frontOf = ({ start, retired }: JournalHeader): string => digestJson({ start, retired });
 const damaged = (): Refusal => new Refusal('JOURNAL_DAMAGED', 'the journal of the jobs does not verify'), stopped = (): Refusal => new Refusal('JOURNAL_UNAVAILABLE', 'the journal of the jobs cannot be written');
 
@@ -102,18 +105,19 @@ export class JobJournal implements LedgerPort {
   /** After this no other process can write here, so what is not here now was not done by one. */
   async fence(): Promise<void> { await this.#one(async () => { if (!this.#fenced) await this.#append({ event: 'opened' }); }); }
   /** The receipt is the line itself. The same end twice is one line. */
-  settle(jobRef: string, state: End, reason: string): Promise<string> {
+  settle(jobRef: string, state: End, reason: string, auditId: string): Promise<string> {
     return this.#one(async () => {
       const r = this.#rows.get(jobRef);
       if (r?.state === state && r.receipt) return r.receipt;
-      return `ref_${await this.#append({ event: 'settled', jobRef, state, reason, at: Math.max(this.#clock.now(), this.#latest) })}`;
+      return `ref_${await this.#append({ event: 'settled', jobRef, state, reason, at: Math.max(this.#clock.now(), this.#latest), auditId })}`;
     });
   }
   /**
    * Drops the oldest jobs that were made and have ended before `before`. It stops at the first one that has
    * not, or whose outcome is unknown, and never drops a part of a job. Nothing younger than 30 days goes.
+   * `held` can name more that has to stay.
    */
-  retire(before: number, now: number): Promise<Retired> {
+  retire(before: number, now: number, held: (record: JobRecord) => boolean = () => false): Promise<Retired> {
     return this.#one(async () => {
       if (this.#halted) throw stopped();
       if (!(before <= now - MIN_RETENTION_MS)) throw new Refusal('RETENTION', 'jobs of this age must be kept');
@@ -121,7 +125,7 @@ export class JobJournal implements LedgerPort {
       let cut = 0, reach = -1, heldBy: string | null = null;
       for (const [i, { jobRef }] of this.#lines.entries()) {
         const row = jobRef === null ? null : this.#rows.get(jobRef)!;
-        if (row && (row.state === 'open' || row.state === 'unknown' || !(row.record.createdAt < before) || !((row.endedAt ?? before) < before))) { heldBy = jobRef; break; }
+        if (row && (row.state === 'open' || row.state === 'unknown' || !(row.record.createdAt < before) || !((row.endedAt ?? before) < before) || held(row.record))) { heldBy = jobRef; break; }
         reach = Math.max(reach, jobRef === null ? i : last.get(jobRef)!);
         if (reach === i) cut = i + 1;
       }
@@ -142,6 +146,21 @@ export class JobJournal implements LedgerPort {
   /** The last line. Keep it elsewhere: with it, a cut or older journal can be noticed. */
   get head(): { readonly seq: number; readonly digest: string } { return { seq: this.#seq - 1, digest: this.#last }; }
   open(): OpenRecord[] { return [...this.#rows.values()].filter((r) => r.state === 'open' || r.state === 'unknown').map((r) => ({ ...r.record, dispatchAuditId: r.started })); }
+
+  /** Every step of a job, in order, as far as the journal goes back. The same before and after a restart. */
+  trail(jobRef: string): readonly Step[] {
+    let started: string | null = null;
+    return this.#lines.filter((l) => l.jobRef === jobRef).map(({ text }) => {
+      const line = JSON.parse(text) as Change & { digest: string }, step = { state: null, reason: null, lineRef: `ref_${line.digest}` };
+      if (line.event === 'queued') return { ...step, event: line.event, auditId: line.record.submitAuditId };
+      if (line.event === 'settled') return { ...step, event: line.event, state: line.state, reason: line.reason, auditId: line.auditId ?? null };
+      if (line.event === 'started') started = line.dispatchAuditId;
+      // `sending` rests on the decision that was stored with the start.
+      return { ...step, event: line.event as 'started' | 'sending', auditId: started };
+    });
+  }
+  /** Every record of the audit ledger that a job here names. */
+  auditRefs(): ReadonlySet<string> { return new Set([...this.#rows.keys()].flatMap((ref) => this.trail(ref).flatMap((s) => s.auditId ?? []))); }
 
   #holder(planRef: string | null): Row | undefined { return planRef === null ? undefined : this.#plans.get(planRef); }
   #possible(c: Change): boolean {
