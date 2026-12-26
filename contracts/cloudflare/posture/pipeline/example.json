@@ -1016,7 +1016,7 @@
   "status": "ok",
   "reasons": [],
   "baselineRef": "ref_3071832405e841b5d07d61d5cccbb43a3ccf3337",
-  "assessmentRef": "ref_f6c12f59ee19518edca0a3f84793e544460fce40",
+  "assessmentRef": "ref_c8222210b8adbcea15cd420252652bb88dea2d96",
   "rules": [
    {
     "ruleRef": "ref_rule-tls-mode-v1",
@@ -1172,7 +1172,7 @@
     "severity": "critical",
     "confidence": "high",
     "evidenceRefs": [
-     "ref_f8740f6c0f79fb3933e693b77b93aefff776ea19"
+     "ref_d11863c0680bf5eb847779fa0b02342654fcc74f"
     ],
     "source": "state.inspect/publicAccess",
     "observedAt": "2026-01-02T06:00:00.000Z",
@@ -1190,7 +1190,8 @@
      "No object was requested, and what the bucket holds was not looked at.",
      "A Worker can give out objects of a closed bucket. That is not checked.",
      "Access or firewall rules on a custom domain are not read here.",
-     "A custom domain can be enabled while its certificate is still pending, and then it does not answer yet."
+     "A custom domain can be enabled while its certificate is still pending, and then it does not answer yet.",
+     "Whether an assigned zone still belongs to the account is known only after inventory.list has read the zones."
     ],
     "expiry": "2026-01-02T07:00:00.000Z"
    },
@@ -1246,14 +1247,14 @@
     "severity": "high",
     "confidence": "high",
     "evidenceRefs": [
-     "ref_f8740f6c0f79fb3933e693b77b93aefff776ea19"
+     "ref_d11863c0680bf5eb847779fa0b02342654fcc74f"
     ],
     "source": "state.inspect/publicAccess",
     "observedAt": "2026-01-02T06:00:00.000Z",
     "coverage": "complete",
     "conditions": [
      "domain-outside-scope",
-     "domains-ad3f53658431",
+     "domains-62b8349c9323",
      "outside-1"
     ],
     "reasons": [],
@@ -1266,7 +1267,8 @@
      "No object was requested, and what the bucket holds was not looked at.",
      "A Worker can give out objects of a closed bucket. That is not checked.",
      "Access or firewall rules on a custom domain are not read here.",
-     "A custom domain can be enabled while its certificate is still pending, and then it does not answer yet."
+     "A custom domain can be enabled while its certificate is still pending, and then it does not answer yet.",
+     "Whether an assigned zone still belongs to the account is known only after inventory.list has read the zones."
     ],
     "expiry": "2026-01-02T07:00:00.000Z"
    },
@@ -1380,7 +1382,8 @@
     "verification": "Run worker.inspect with the view exposure again, capture, assess with the same baseline, and compare.",
     "limitations": [
      "An Access policy can protect such an address, and it is not read here.",
-     "The address was not called."
+     "The address was not called.",
+     "A custom domain of the Worker in a zone that is not assigned is not reported."
     ],
     "expiry": "2026-01-02T07:00:00.000Z"
    },
@@ -1478,5 +1481,5 @@
   "Nothing was probed. No address, page, object or row was requested.",
   "A proposal is not a plan and not an approval. It names no value."
  ],
- "ref": "ref_1dd69cd46e1441722d4e0e655754e4d9b868af87"
+ "ref": "ref_0fe69e9b607fe48f1c51b8920a7c0f6242eea28f"
 }

@@ -15,7 +15,7 @@ for (const environment of ['production', 'preview'] as const) {
     const found = lines(r).filter((l) => !l.startsWith('grant-excess'));
     const both = ['binding-drift deviation type plain_text binding-undeclared count-1', 'binding-drift deviation type secret_text binding-undeclared count-1'];
     assert.deepEqual(found, environment === 'production' ? [...both, 'worker-exposure deviation version-urls public-address-not-approved'] : [
-      'access-coverage deviation - bypass-for-everyone policies-89eb1a0cda25', ...both, 'storage-exposure deviation custom-domains domain-outside-scope domains-ad3f53658431 outside-1', 'storage-exposure deviation r2.dev public-address-not-approved',
+      'access-coverage deviation - bypass-for-everyone policies-89eb1a0cda25', ...both, 'storage-exposure deviation custom-domains domain-outside-scope domains-62b8349c9323 outside-1', 'storage-exposure deviation r2.dev public-address-not-approved',
       'tls-minimum deviation - minimum-1-0', 'tls-mode deviation - mode-flexible', 'waf-phase deviation http_ratelimit no-active-rule', 'worker-exposure deviation workers.dev public-address-not-approved',
     ]);
     // Everything that the assignment asks of a finding.
