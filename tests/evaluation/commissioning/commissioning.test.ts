@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { main } from '../../../src/cli/main.ts';
 import { ManualClock } from '../../../src/core/clock.ts';
@@ -83,6 +84,7 @@ test('each scenario stops where it should, and ends on an allowed generation or 
     'revoked-rollback-target': ['degraded-accuracy', 'WRONG_ANSWER', 'passed', 2, null, true],
     'unconfirmed-release': ['unsafe-output', 'PROTOCOL_ERROR', 'passed', 2, null, true],
     'server-down': ['runtime-failure', 'RUNTIME_UNAVAILABLE', 'failed', 0, PREVIOUS, false],
+    'interrupted-startup': ['runtime-failure', 'LOAD_FAILED', 'failed', 0, PREVIOUS, false],
     'connection-during-failed-load': ['containment-failure', 'CONNECTION_ATTEMPTED', 'failed', 0, null, true],
     'connection-during-unload': ['containment-failure', 'CONNECTION_ATTEMPTED', 'passed', 3, null, true],
     'quarantined-candidate': ['revoked-rights', 'GENERATION_REFUSED', 'not-run', 0, PREVIOUS, true],
@@ -194,4 +196,18 @@ test('the CLI exits BLOCKED for real and rehearses only with --fixture', async (
   assert.deepEqual([a.exit, a.result.data.live.status, a.result.data.live.eligible, a.result.data.rehearsals.length], [0, 'BLOCKED', false, SCENARIOS.length]);
   assert.equal((await run(['commissioning', '--offline', '--fixture', '--product', '.'])).result.code, 'BAD_ARGUMENTS');
   assert.deepEqual(deniedTargets(), []);
+});
+
+test('the page covers every decision with the right people, leaves it empty, and names real scenarios', () => {
+  const page = readFileSync(new URL('../../../docs/commissioning.md', import.meta.url), 'utf8'), sheet = page.slice(page.indexOf('## Decision sheet'), page.indexOf('## Live procedure'));
+  const rows = sheet.split('\n').filter((l) => l.includes('`')).map((l) => l.split('|').map((c) => c.trim()));
+  for (const i of APPROVAL_ITEMS) {
+    const own = rows.filter((r) => r[2] === `\`${i.id}\``);
+    assert.ok(own.length, i.id);
+    for (const r of own) assert.deepEqual(r.slice(3), [i.decidedBy, i.verifiedBy, '', ''], i.id);
+  }
+  const shown = page.slice(page.indexOf('### What the rehearsal shows'), page.indexOf('## Decision sheet')).split('\n').filter((l) => l.startsWith('| ')).flatMap((l) => [...l.matchAll(/`([a-z-]+)`/g)].map((m) => m[1]!));
+  assert.ok(shown.length > 10);
+  assert.deepEqual(shown.filter((s) => !(SCENARIOS as readonly string[]).includes(s)), []);
+  assert.ok(page.includes(`This runs ${SCENARIOS.length} scenarios`));
 });

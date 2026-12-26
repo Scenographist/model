@@ -146,8 +146,7 @@ the provider's schema before any live use.
 
 ## On the bounded transport
 
-`integrated.test.ts` runs on the transport of #82 and the simulator of #74, and
-is skipped here until both are merged. The totals of one day are the reference's:
+`integrated.test.ts` runs on the transport of #82 and the simulator of #74. The totals of one day are the reference's:
 2676 requests and 28 errors in production. The simulator has no limits of a
 dataset and no figures of a queue, so fixed answers stand in for those two. The
 rows are its own.

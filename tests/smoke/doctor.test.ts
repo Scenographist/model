@@ -115,6 +115,20 @@ test('the installed entry point prints only JSON and maps the exit code', () => 
   assert.equal(spawnSync(process.execPath, [bin, 'nope']).status, 2);
 });
 
+test('a launcher on another Node refuses with exit code 2 and loads nothing', () => {
+  // Another version, told to the launcher before it runs. A hook refuses every TypeScript file.
+  const pretend = `Object.defineProperty(process.versions, 'node', { value: '20.19.0' }); import('node:module').then((m) => m.register('data:text/javascript,' + encodeURIComponent("export const load = (url, c, next) => { if (url.endsWith('.ts')) throw new Error('loaded ' + url); return next(url, c); }")));`;
+  const run = (name: string, ...args: string[]) => spawnSync(process.execPath, ['--import', `data:text/javascript,${encodeURIComponent(pretend)}`, fileURLToPath(new URL(`../../bin/${name}`, import.meta.url)), ...args], { encoding: 'utf8', env: { PATH: process.env['PATH'] } });
+  const r = run('sceno-model.mjs', 'doctor', '--offline');
+  assert.equal(r.status, 2, r.stderr);
+  const doc = JSON.parse(r.stdout);
+  assert.deepEqual([doc.code, doc.status, doc.command], ['UNSUPPORTED_NODE', 'refused', 'doctor']);
+  for (const other of [run('run-tests.mjs', 'tests/none.test.ts'), run('run.mjs', 'scripts/none.ts')]) {
+    assert.equal(other.status, 2, other.stderr);
+    assert.match(other.stderr, /Node 20\.19\.0 is not supported/);
+  }
+});
+
 test('a fixture that cannot be built is reported as failed, without the local path', () => {
   const bin = fileURLToPath(new URL('../../bin/sceno-model.mjs', import.meta.url));
   const TMPDIR = join(scratch, 'private-name');

@@ -94,6 +94,17 @@ two switches, but takes an id that no other view needs yet.
 
 An Access policy can protect such an address, and this view does not look for one.
 
+## Whether the source can be seen
+
+| What happened | Answer of `sourceDigest` |
+| --- | --- |
+| The provider has nothing there | `failed`, `not-found` |
+| The provider refuses the token | `unavailable`, `provider-denied` |
+| The project has no approval or grant for it | `denied`, `grant-required` or `grant-missing`, without a call |
+| No answer in time | `unavailable`, `timeout` |
+| An answer that is not source | `failed`, `malformed-item` |
+| It was read | `ok`, with a digest, and `no-reference` if there is nothing to compare it with |
+
 ## Release pair
 
 The rule is that of `shared/release.ts` in the product: both sides need an
@@ -168,8 +179,7 @@ a refusal. A test compares them with what the tool answers.
 
 `integrated.test.ts` runs every view on the transport of #82 and the simulator
 of #74, in production and in preview, and compares the edges and the active
-version with the simulator's reference. Both are on other branches, so the test
-is skipped here until those are merged. Nobody attests
+version with the simulator's reference. Nobody attests
 anything there, so `release` is `unknown`. The simulator cannot say which build
 made a version. The test answers that one call itself.
 

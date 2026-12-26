@@ -93,6 +93,49 @@ test('a crash at any system call sends nothing without a durable intent, and nev
   assert.ok(sent > 4 && unknown > 4, `${sent} sent, ${unknown} unknown`);
 });
 
+test('a crash while a lost write is being settled leaves it open or settled, and never settles it twice', async (t) => {
+  const dir = folder(t);
+  const seen = new Set<string>();
+  // Settled by looking again, or by a person because the state is neither the old nor the new one.
+  for (const by of ['look', 'person'] as const) for (const mode of ['before', 'after', 'partial', 'power'] as const) for (const at of [1, 2]) {
+    const name = `${by} ${mode} ${at}`;
+    const ops = new Failing(join(dir, name.replaceAll(' ', '-')));
+    ops.mode = mode;
+    const a = await SyntheticAudit.open({ store: new FileJournal(ops.path, { ops }) });
+    const { s, run } = a.write('api', { requestId: 'r' });
+    a.answer = 'lost-before';
+    const { auditId, status } = await run();
+    assert.equal(status, 'unknown', name);
+    if (by === 'person') a.p.state.set('api', sha256('someone else was here'));
+    a.p.t.clock.advance(60_000);
+    const settle = (x: SyntheticAudit, session = s) => (by === 'look' ? x.audited.reconcile(session, auditId!) : x.audited.resolve(x.resolution(auditId!)));
+    const lines = a.ledger.records.length;
+    ops.at = ops.n + at;
+    // A look that cannot write its line says that the outcome is still unknown. A person is told that it was not kept.
+    if (by === 'look') assert.equal(await settle(a), null, name);
+    else await assert.rejects(settle(a) as Promise<void>, code('AUDIT_UNAVAILABLE'), name);
+    // It does not act on something that may not be on disk.
+    assert.ok(a.ledger.halted, name);
+
+    const b = await SyntheticAudit.open({ store: new FileJournal(ops.path, { takeOver: true }), after: a });
+    const open = b.ledger.unresolved().map((e) => e.auditId);
+    const kept = b.ledger.records.filter((r) => r.event === 'reconciled').length;
+    assert.deepEqual([open, kept], kept ? [[], 1] : [[auditId], 0], name);
+    assert.ok(b.ledger.records.length >= lines, name);
+    seen.add(kept ? 'settled' : 'open');
+    if (!kept) {
+      assert.equal((await b.write('www').run()).code, 'RECONCILE_FIRST', name);
+      b.p.t.clock.advance(60_000);
+      await settle(b, b.p.session());
+    }
+    assert.equal(b.ledger.records.filter((r) => r.event === 'reconciled').length, 1, name);
+    assert.deepEqual(b.ledger.unresolved(), [], name);
+    assert.equal(b.p.effects, 0, name);
+    await b.ledger.close();
+  }
+  assert.deepEqual([...seen].sort(), ['open', 'settled']);
+});
+
 test('a crash while retention swaps the file leaves the old journal or the new one', async (t) => {
   const dir = folder(t);
   const seen = new Set<number>();

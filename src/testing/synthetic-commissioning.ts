@@ -27,7 +27,7 @@ export const correctAnswer = (prompt: string): string => spoken(SMOKE_CASES.find
 /** What goes wrong in each rehearsal. */
 export const SCENARIOS = [
   'clean', 'absent-grant', 'key-rotation', 'stale-registry', 'digest-mismatch', 'memory-pressure', 'unsafe-output', 'failed-smoke-case', 'revoked-during-run',
-  'containment-failure', 'interrupted-uninstall', 'disabled-backend', 'revoked-rollback-target', 'unconfirmed-release', 'server-down', 'connection-during-failed-load', 'connection-during-unload', 'quarantined-candidate', 'foreign-scope',
+  'containment-failure', 'interrupted-uninstall', 'disabled-backend', 'revoked-rollback-target', 'unconfirmed-release', 'server-down', 'interrupted-startup', 'connection-during-failed-load', 'connection-during-unload', 'quarantined-candidate', 'foreign-scope',
 ] as const;
 export type Scenario = (typeof SCENARIOS)[number];
 
@@ -61,6 +61,8 @@ export async function runScenario(name: Scenario, { store = new EphemeralStore()
       // The server is asked about its slot once more after the last answer, on unload.
       ...(name === 'connection-during-unload' ? { '/slots': () => { if (answers === SMOKE_CASES.length) connections++; return jsonResponse([{ id: 0, is_processing: false }]); } } : {}) },
     attest: async () => {
+      // The server passed its health check and went away before it could be identified.
+      if (name === 'interrupted-startup') throw new Error('the connection ended');
       if (name === 'connection-during-failed-load') connections++;
       return { ...llamaAttestation(profile), ...(name === 'digest-mismatch' || name === 'connection-during-failed-load' ? { modelDigest: sha256('other weights') } : {}) };
     },

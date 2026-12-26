@@ -9,6 +9,8 @@ import { checkCameras, measureOnFloor, project } from '../../src/multimodal/pers
 import { ocr, textOnly, vision, type Mark } from '../../src/multimodal/synthetic.ts';
 import { grant } from '../production/rights/helpers.ts';
 import { CAMERA, Desk, dot, FLOOR, LANDMARKS, line, PHOTO, PLAN, read, seen, sha256, type Picture } from './helpers.ts';
+import { productModules } from '../../src/product/index.ts';
+import { needsProduct, product } from '../product/support.ts';
 
 const refuses = (code: string, run: () => unknown): void => { assert.throws(run, (e: { code?: string }) => { assert.equal(e.code, code); return true; }); };
 const why = (m: { status: string; reason?: string }): string => m.reason ?? m.status;
@@ -246,6 +248,20 @@ test('a draft is for review only, leads back to the pixels and never confirms it
   assert.equal(draft('width', measureOnFloor({ from: 'chair', to: 'table' }, photo, LANDMARKS), photo).suggestion, null);
   const m = measure({ target: 'riser', axis: 'width' }, found);
   for (const kept of [[], found.filter((o) => m.status === 'measured' && !m.witness.ids.includes(o.id))]) refuses('evidence-missing', () => draft('width', m, kept));
+});
+
+test("the product's own schema takes the suggestion once a designer names the outputs, and no other part of it", needsProduct, async () => {
+  const { briefReferenceEdit } = await productModules(product(), ['zod']).load<{ briefReferenceEdit: { safeParse(v: unknown): { success: boolean; error?: { issues: { path: PropertyKey[] }[] } } } }>('shared/brief-reference-evidence.ts');
+  const parse = (decision: object) => briefReferenceEdit.safeParse({ baseVersion: 1, mutationId: '00000000-0000-4000-8000-000000000000', change: { kind: 'bind', decision } });
+  for (const page of [2, null]) {
+    const found = read({ marks: PLAN, page }), { status, digest, ...own } = draft('width', measure({ target: 'riser', axis: 'width' }, found), found).suggestion ?? assert.fail();
+    const decision = { id: 'riser-width', outputIds: ['riser'], ...own };
+    assert.equal(parse(decision).success, true, JSON.stringify(parse(decision).error));
+    // The product sets these two itself.
+    for (const more of [{ status }, { digest }]) assert.equal(parse({ ...decision, ...more }).success, false);
+    // What the reader cannot know stays open.
+    assert.deepEqual(parse(own).error?.issues.map((i) => i.path.at(-1)).sort(), ['id', 'outputIds']);
+  }
 });
 
 test('readers are compared on the same cases with the same budget', () => {

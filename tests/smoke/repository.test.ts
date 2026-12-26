@@ -61,6 +61,7 @@ test('the hygiene rules catch each kind of forbidden file without printing it', 
     { path: 'big.txt', bytes: Buffer.alloc(MAX_TRACKED_BYTES + 1) },
   ];
   for (const f of cases) assert.equal(hygieneProblems([f]).length, 1, f.path);
+  for (const end of ['pkl', 'pickle', 'joblib', 'h5', 'hdf', 'hdf5', 'keras', 'tflite', 'parquet', 'arrow', 'spm', 'tar.xz', 'doc', 'xls', 'epub', 'so', 'so.1.2', 'dll', 'dylib', 'exe', 'wasm', 'whl', 'node']) assert.equal(hygieneProblems([file(`x/a.${end}`)]).length, 1, end);
   assert.ok(!hygieneProblems([file('b.ts', token)]).join().includes(token));
   assert.deepEqual(hygieneProblems([file('src/a.ts', 'export {};'), file('.gitignore', '.env')]), []);
 });

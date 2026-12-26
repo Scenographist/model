@@ -4,6 +4,7 @@
 import { digestJson, HEX64 } from '../core/digest.ts';
 import { validate } from '../core/json-schema.ts';
 import { Refusal } from '../core/refusal.ts';
+import { withdrawnParts, type Withdrawals } from './dossier.ts';
 import { type Build, buildDigest, type Candidate, DATA_CLASSES, type DataClass, type Fact, isSealed, type Modality, type Platform, type Role, ROLES, type SealedRegistry, valueOf, weightBytes } from './registry.ts';
 
 /** The product's classes of work at the pin, with the observed pass rate each one needs. */
@@ -182,8 +183,8 @@ const checked = <T>(schema: unknown, value: unknown, what: string): T => {
   return structuredClone(value) as T;
 };
 
-/** Deterministic: the same inputs always give the same decision. */
-export function route(sealed: SealedRegistry, givenTask: unknown, givenHost: unknown, givenResults: readonly unknown[] = []): Decision {
+/** Deterministic: the same inputs always give the same decision. Whoever keeps a list of withdrawals has to pass it. */
+export function route(sealed: SealedRegistry, givenTask: unknown, givenHost: unknown, givenResults: readonly unknown[] = [], withdrawals: Withdrawals | null = null): Decision {
   if (!isSealed(sealed)) throw new Refusal('INVALID_REGISTRY', 'the registry was not sealed here');
   const { registry, digest } = sealed;
   const task = checked<Task>(TASK_JSON_SCHEMA, givenTask, 'task');
@@ -199,7 +200,7 @@ export function route(sealed: SealedRegistry, givenTask: unknown, givenHost: unk
     if (!c.builds.length) rejected.push({ candidate: c.id, build: null, codes: [...shared, 'NO_BUILD'] });
     for (const b of c.builds) {
       const own = results.filter((r) => r.role === task.role && r.buildDigest === buildDigest(c, b));
-      const codes = [...shared, ...buildProblems(c, b, task, host), ...resultProblems(own, task, host)];
+      const codes = [...(withdrawals ? withdrawnParts(sealed, c.id, b.id, withdrawals) : []), ...shared, ...buildProblems(c, b, task, host), ...resultProblems(own, task, host)];
       if (codes.length) rejected.push({ candidate: c.id, build: b.id, codes });
       else {
         const [r] = relevant(own, task, host) as [RoleResult];
