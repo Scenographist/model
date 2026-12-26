@@ -43,7 +43,7 @@ Reasons are codes such as `source:grant-revoked`. They never name the asset or i
 - **A paper names only files it rests on.** The caller says which files a value speaks of. One outside the listed packages gives `file-not-listed`.
 - **`save` returns the list and a seal.** Keep the seal apart, with the newest denials. A list that was edited is refused. Someone who can write both can change both.
 
-**Nothing calls this yet.** The builder of handoffs (#33) still takes a ruling that its caller hands in. A ruling carries the `epoch` of the graph, so an older one can be told from a current one, but the builder doesn't check that.
+`recordHandoff` in `src/production/handoff/record.ts` builds a handoff (#33) this way. It asks the graph for each ruling itself, refuses when any file is not cleared, and keeps the result. `buildHandoff` still takes rulings that its caller hands in, for a dossier that shows what is missing. **No product route or command calls `recordHandoff` yet**, and a handoff without files is not recorded.
 
 This can't recall a file that somebody already downloaded. `ruling` turns the decision about exporting the package that holds a file into the entry a handoff (#33) records. For any other use it answers `use-too-weak`.
 
@@ -56,7 +56,7 @@ A damaged saved list is refused as a whole. Within one project, someone may lear
 ## Checks
 
 ```bash
-npm test -- tests/production/rights/rights.test.ts tests/production/rights/downstream.test.ts
+npm test -- tests/production/rights/rights.test.ts tests/production/rights/downstream.test.ts tests/production/handoff/record.test.ts
 ```
 
 ## Limits
