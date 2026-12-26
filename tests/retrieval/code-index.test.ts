@@ -141,3 +141,18 @@ test("a hit is a place to read: support says whether it holds what was asked", (
   const partly = new RetrievalEngine({ chunks: all, arms: ["exact", "code"], policy: allow, admission: new FakeAdmission(many), now: () => 0, minimumSupport: 0 });
   assert.deepEqual(partly.query({ ...scope, text }), engine(many).query({ ...scope, text }));
 });
+
+test("the share that must be held, just above and just below each limit", () => {
+  // Every word is in one declaration, so all weigh the same. The first declaration holds `held` of them.
+  const word = (i: number) => `zq${i}x`;
+  const support = (held: number, asked: number, more: readonly string[] = []) => {
+    const chunks = build([record("shared/a/first.ts", "firstOne", Array.from({ length: held }, (_, i) => word(i)).join(" ")),
+      ...Array.from({ length: 100 }, (_, i) => record(`shared/b/o${i}.ts`, `other${i}`, i + held < asked ? word(i + held) : "return"))]);
+    const first = chunks.find((c) => c.keys[0] === "firstOne") as Chunk;
+    return new CodeIndex(chunks).sufficient([...Array.from({ length: asked }, (_, i) => word(i)), ...more].join(" "), [first.id]);
+  };
+  assert.deepEqual([support(6, 23), support(6, 25)], [true, false], "26% and 24% of what was asked");
+  // A word that is written nowhere counts as asked for, and raises the limit.
+  assert.deepEqual([support(3, 4, ["glacier"]), support(5, 8, ["glacier"])], [true, false], "57% and 54%");
+  assert.equal(support(20, 20, ["glacier", "volcano"]), false, "two unknown words are too many");
+});
