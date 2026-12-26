@@ -3,7 +3,7 @@
  * and into four industries' files.
  *
  * The scene, rights, cut and rehearsal shapes here are stand-ins. Their real
- * contracts belong to #20, #26, #30 and #32, which are not merged.
+ * contracts belong to #20, #26, #30 and #32.
  */
 import type { P3 } from '../../spatial/geometry/exact.ts';
 import type { Footprint } from '../../spatial/routes/index.ts';

@@ -51,6 +51,47 @@ test('unknown height, unknown opacity, a missing target and an undrawn wall abst
   assert.deepEqual(code(see([], [[7, 1.6, 2]], { units: null })), ['unknown', 'MISSING_SCALE', 'pair']);
 });
 
+test('only a wall answers for a wall that is not drawn', () => {
+  const codes = (r: ReturnType<typeof see>) => [r.answer, r.unknowns.map((u) => `${u.code} ${u.subject}`)], none = { portals: [] };
+  // A bench under the line and a pane in it both stand on the boundary at x = 4.
+  for (const over of [{ top: 0.45 }, { opaque: false }]) assert.deepEqual(codes(see([], undefined, { ...none, solids: [label, solid('thing', rect(3.8, 1, 4.2, 3), over)] })), ['unknown', ['UNKNOWN_HEIGHT boundary:L', 'UNKNOWN_HEIGHT boundary:R']]);
+  // The target itself, across the boundary.
+  const wide = solid('label', rect(3.5, 1.5, 7.1, 2.5), { top: 2 });
+  assert.equal(see([], undefined, { ...none, solids: [wide] }).answer, 'unknown');
+  // A low wall that is drawn did answer: the line goes over it.
+  assert.equal(see([], undefined, { ...none, solids: [label, solid('thing', rect(3.8, 1, 4.2, 3), { role: 'wall', top: 0.45 })] }).answer, 'yes');
+  // Another wall that passes close to the middle of the door is not the door.
+  const near = pair({ rooms: [{ id: 'L', outline: [[0, 0], [4, 0], [4, 3], [3, 2.4], [0, 2.4]] }, { id: 'R', outline: rect(4, 0, 8, 3) }, { id: 'N', outline: [[4, 3], [3, 2.4], [3, 6], [8, 6], [8, 3]] }], portals: [door(2)], solids: [solid('label', rect(3.6, 3.9, 3.8, 4.1))] });
+  assert.deepEqual(codes(assess(near, { revision: 3, sight: { eye: [3.7, 1.6, 2], target: { id: 'label', points: [[3.7, 1.6, 4]] } } }).claims[0]!), ['unknown', ['UNKNOWN_HEIGHT boundary:L', 'UNKNOWN_HEIGHT boundary:N']]);
+});
+
+test('sight through a door that nobody measured, or past the end of its wall, is not settled', () => {
+  const vague = { portals: [door(2, { provenance: 'unknown' })] }, r = see([], undefined, vague);
+  assert.deepEqual([r.answer, r.unknowns.map((u) => [u.code, u.subject])], ['unknown', [['UNMEASURED_PORTAL', 'door']]]);
+  const ends = solid('w', rect(3.9, 0, 4.1, 1), { role: 'wall' }), at = (provenance: 'unknown' | 'measured') => assess(pair({ portals: [door(2, { provenance })], solids: [label, ends] }), { revision: 3, sight: { eye: [1, 1.6, 0.1], target: { id: 'label', points: [[7, 1.6, 1.6]] } } }).claims[0]!;
+  assert.deepEqual([at('measured').answer, at('unknown').answer, at('unknown').unknowns[0]!.code], ['no', 'unknown', 'UNMEASURED_PORTAL']);
+  // One solid with the wall across its end: its short leg may be the door, the outer wall may not.
+  const ell = solid('w', [[0, 0], [4.1, 0], [4.1, 0.9], [3.9, 0.9], [3.9, 0.2], [0, 0.2]], { role: 'wall' }), by = (eye: P3, p: P3) => assess(pair({ portals: [door(0.6, { provenance: 'unknown' })], solids: [label, solid('low', rect(2, 0.02, 2.1, 0.06)), ell] }), { revision: 3, sight: { eye, target: { id: p[0] > 4 ? 'label' : 'low', points: [p] } } }).claims[0]!.answer;
+  assert.deepEqual([by([1, 1.6, 0.5], [7, 1.6, 1.5]), by([2.05, 1.6, 1], [2.05, 1.6, 0.05])], ['unknown', 'no']);
+  // The same wall runs on past both rooms. There it hides, whatever the door is like.
+  const far = pair({ solids: [solid('label', rect(7, 9, 7.2, 9.2)), solid('w', rect(3.9, 3, 4.1, 12), { role: 'wall' })], portals: [door(2, { provenance: 'unknown' })] });
+  assert.equal(assess(far, { revision: 3, sight: { eye: [1, 1.6, 9.1], target: { id: 'label', points: [[7, 1.6, 9.1]] } } }).claims[0]!.answer, 'no');
+  // Something solid in the way hides whatever the door is like.
+  assert.equal(see([solid('screen', rect(5, 1, 5.2, 3))], undefined, vague).answer, 'no');
+});
+
+test('a target on the line where rooms meet is seen, also when it is turned and rounded', () => {
+  for (let turn = 0; turn < 90; turn += 5) {
+    const m = moved(pair({ solids: [solid('label', rect(3.9, 1.5, 4, 2.5))] }), turn, [3, -2]), r6 = (p: readonly number[]) => p.map((v) => Math.round(v * 1e6) / 1e6) as never;
+    const s: RouteScene = { ...m.scene, rooms: m.scene.rooms.map((r) => ({ ...r, outline: r.outline.map(r6) })), solids: m.scene.solids.map((x) => ({ ...x, outline: x.outline.map(r6) })) };
+    assert.equal(assess(s, { revision: 3, sight: { eye: m.at3(EYE), target: { id: 'label', points: [r6(m.at3([4, 1.6, 2]))] } } }).claims[0]!.answer, 'yes', `${turn}°`);
+  }
+});
+
+test('a point beside the target is not the target', () => {
+  for (const p of [[3.5, 1.6, 2], [7, 2.1, 2], [7, 1.6, 2.6]] as P3[]) assert.deepEqual([see([], [p]).answer, see([], [p]).unknowns[0]!.code], ['unknown', 'MISSING_TARGET']);
+});
+
 test('part of a target', () => {
   const half = solid('half', rect(5, 2.01, 5.2, 3)), points: P3[] = [[7, 1.6, 1.6], [7, 1.6, 2.4]];
   const w = see([half], points);
