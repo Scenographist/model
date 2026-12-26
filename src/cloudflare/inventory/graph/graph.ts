@@ -332,7 +332,10 @@ export function buildGraph({ scope, declaration, observations }: GraphInput): Gr
   // An account is not gone if something in it was seen at the same time or later. Then the two readings contradict each other.
   for (const a of [...nodes.values()]) {
     if (a.kind !== 'account' || a.state !== 'absent') continue;
-    if (![...nodes.values()].some((n) => n.parent === a.key && n.observed !== null && n.observedAt! >= a.observedAt!)) continue;
+    const ours = (o: Observation): boolean => o.account === a.alias && o.coverage.observedAt >= a.observedAt!
+      && (o.zone === undefined || !lost.has(zoneSeats.get(o.zone)!.key)) && o.nodes.some((n) => n.accountId === undefined || n.accountId === accountId.get(a.alias));
+    // Not only what hangs directly on it: a record in a zone or a version of a Worker shows as much.
+    if (!reads.some(({ o }) => ours(o))) continue;
     nodes.set(a.key, { ...a, state: 'unknown', reasons: ['CONFLICTING_OBSERVATIONS'] });
     lost.delete(a.key);
   }

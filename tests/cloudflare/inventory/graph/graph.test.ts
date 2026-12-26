@@ -310,6 +310,19 @@ test('an account in which something was seen later is not gone', () => {
     assert.ok(lines(g).length > 0, 'the bindings stay');
   }
   assert.deepEqual([node(later(T0), 'main').state, node(later(T0), 'api').state], ['absent', 'absent']);
+  // What was seen may lie deeper: a record in a zone, or a version of a Worker.
+  const T2 = '2026-01-01T00:02:00.000Z', gone = read('account', [], { coverage: cover('complete', T1) }), zone = (accountId: string) => read('zone', [seen('zone', ZONE, {}, { accountId })]);
+  const record = read('dns-record', [seen('dns-record', hex(0x61))], { zone: 'site', coverage: cover('complete', T2) }), rootOf = (...all: Observation[]) => node(build([gone, ...all]), 'main').state;
+  assert.equal(rootOf(zone(ACCOUNT), record), 'unknown');
+  assert.equal(node(build([gone, zone(ACCOUNT), record]), 'site').state, 'matched', 'and the zone from before stays');
+  assert.equal(rootOf(read('worker-version', [seen('worker-version', uuid(7), {}, { within: { kind: 'worker', providerId: 'scenographist-preview' } })], { subject: 'scenographist-preview', coverage: cover('complete', T2) })), 'unknown');
+  // A zone that somebody else holds now says nothing about our account, and neither does an empty list.
+  assert.equal(rootOf(zone(hex(0xbad)), record), 'absent');
+  assert.equal(rootOf(read('zone', [seen('zone', ZONE, {}, { accountId: hex(0xbad) })], { coverage: cover('complete', T2) })), 'absent');
+  assert.equal(rootOf(read('worker', [], { coverage: cover('complete', T2) })), 'absent');
+  // Nor does something in another account of the project.
+  const second = scopeOf({ accounts: [...preview.accounts, { alias: 'second', accountId: hex(0xacc2), grants: [] }], resources: PREVIEW });
+  assert.equal(node(build([gone, read('kv', [seen('kv', hex(9))], { account: 'second', coverage: cover('complete', T2) })], second), 'main').state, 'absent');
 });
 
 test('a route that hangs on its Worker still leaves with its zone', () => {
