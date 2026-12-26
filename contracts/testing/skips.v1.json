@@ -808,6 +808,22 @@
    "remedy": "none for the code; install Bubblewrap, or read the product workflow, which does"
   },
   {
+   "file": "tests/runtime/backends/vllm/vllm.test.ts",
+   "tests": [],
+   "groups": [
+    "the real starter over a stand-in for vLLM"
+   ],
+   "reasons": [
+    "this host has no working Bubblewrap"
+   ],
+   "needs": [
+    "Bubblewrap that can make its namespaces"
+   ],
+   "issue": 235,
+   "status": "ran and passed with Bubblewrap 0.9.0 and Python 3.13 on Linux x86-64, 26 December 2026",
+   "remedy": "none for the code; install Bubblewrap, or read the product workflow, which does"
+  },
+  {
    "file": "tests/runtime/supervisor/capability.test.ts",
    "tests": [
     "the command shows the machine and runs the worker"

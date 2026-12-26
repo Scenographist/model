@@ -8,6 +8,7 @@ import { Refusal } from '../../../core/refusal.ts';
 import { type Backend, BackendError, type GenerateRequest, registerSyntheticBackend, type StreamEvent } from '../../backend.ts';
 import type { ModelIdentity, RuntimeProfile } from '../../profile.ts';
 import { type HttpRequest, isFakeTransport, isOwnedTransport, type Transport } from '../../transport.ts';
+import { chatStream, type Fields, isCount, isObject, object } from '../chat-stream.ts';
 import { ATTESTATION_JSON_SCHEMA, type HostAttestation, LLAMA_CPP_RUNTIME, type LlamaCppSettings, sealSettings } from './settings.ts';
 
 /** How often an unload asks again whether the server is idle. */
@@ -26,13 +27,6 @@ export interface LlamaCppOptions {
 }
 export interface LlamaTiming { readonly promptTokens: number; readonly promptMs: number; readonly outputTokens: number; readonly outputMs: number }
 
-type Fields = Readonly<Record<string, unknown>>;
-const isObject = (v: unknown): v is Fields => typeof v === 'object' && v !== null && !Array.isArray(v);
-const object = (v: unknown): Fields => {
-  if (!isObject(v)) throw new BackendError('PROTOCOL_ERROR');
-  return v;
-};
-const isCount = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) >= 0;
 function timingOf(v: unknown): LlamaTiming | null {
   if (!isObject(v)) return null;
   const { prompt_n: promptTokens, prompt_ms: promptMs, predicted_n: outputTokens, predicted_ms: outputMs } = v, isTime = (t: unknown): t is number => typeof t === 'number' && Number.isFinite(t) && t >= 0;
@@ -168,36 +162,7 @@ export function llamaCppBackend({ transport, settings: given, buildInfo, attest,
         },
       }, signal);
 
-      // Text parts, one part with the reason, one with the usage and no choice, then the end of the stream.
-      let id: unknown, reason: 'stop' | 'length' | null = null, ended = false;
-      for await (const raw of events) {
-        const part = object(raw);
-        // After the first byte an error can only come as an event.
-        if ('error' in part || ended || typeof part.id !== 'string' || part.id !== (id ??= part.id)) throw new BackendError('PROTOCOL_ERROR');
-        if (part.model !== undefined && part.model !== session.identity.modelId) throw new BackendError('IDENTITY_MISMATCH');
-        if (!Array.isArray(part.choices) || part.choices.length > 1) throw new BackendError('PROTOCOL_ERROR');
-        if (part.choices.length === 0) {
-          const usage = object(part.usage), details = usage.prompt_tokens_details;
-          // Another count means that the server saw another prompt than the one that was checked.
-          if (reason === null || !isCount(usage.prompt_tokens) || !isCount(usage.completion_tokens) || usage.prompt_tokens !== expectedInput) throw new BackendError('PROTOCOL_ERROR');
-          // Something of an earlier prompt was used again, which was forbidden.
-          if (isObject(details) && details.cached_tokens !== undefined && details.cached_tokens !== 0) throw new BackendError('PROTOCOL_ERROR');
-          ended = true;
-          const timing = timingOf(part.timings);
-          if (timing) onTiming?.(timing);
-          yield { type: 'end', stopReason: reason, usage: { inputTokens: usage.prompt_tokens, outputTokens: usage.completion_tokens } };
-          continue;
-        }
-        const choice = object(part.choices[0]), delta = object(choice.delta), { content, role, reasoning_content: hidden, tool_calls: toolCalls } = delta;
-        if (choice.index !== 0 || reason !== null || (role !== undefined && role !== 'assistant') || (content !== undefined && content !== null && typeof content !== 'string')) throw new BackendError('PROTOCOL_ERROR');
-        // No tools were offered. A tool call arrives as checked JSON in the text or not at all.
-        if ((toolCalls !== undefined && !(Array.isArray(toolCalls) && toolCalls.length === 0)) || (hidden !== undefined && hidden !== null && hidden !== '')) throw new BackendError('PROTOCOL_ERROR');
-        if (content) yield { type: 'text', text: content };
-        if (choice.finish_reason === null) continue;
-        if (choice.finish_reason !== 'stop' && choice.finish_reason !== 'length') throw new BackendError('PROTOCOL_ERROR');
-        reason = choice.finish_reason;
-      }
-      if (!ended) throw new BackendError('PROTOCOL_ERROR');
+      yield* chatStream(events, { modelId: session.identity.modelId, inputTokens: expectedInput, onEnd: (part) => { const timing = timingOf(part.timings); if (timing) onTiming?.(timing); } });
     },
 
     /**

@@ -1,85 +1,46 @@
 // MLX-LM on Apple silicon: what the files must look like, how the worker is
 // started, and when this machine cannot run it. The worker itself is
 // ml/src/scenographist_ml/runtime/mlx_backend.py.
-import { readSync } from 'node:fs';
-import type { Artifacts, OpenArtifact } from '../../../admission/artifacts.ts';
+import type { Artifacts } from '../../../admission/artifacts.ts';
 import type { NativeAdmission, NativeGrant } from '../../../admission/native-grant.ts';
 import type { Clock } from '../../../core/clock.ts';
 import { canonicalJson } from '../../../core/json-schema.ts';
 import { Refusal } from '../../../core/refusal.ts';
 import type { RuntimeProfile } from '../../profile.ts';
-import { parseStrictJson } from '../../strict-json.ts';
 import { type SupervisedBackend, supervisedBackend } from '../../supervisor/backend.ts';
 import { deviceBytes, type HostCapability } from '../../supervisor/capability.ts';
 import type { Launch, LaunchLimits } from '../../supervisor/launch.ts';
 import type { Supervisor } from '../../supervisor/process.ts';
+import { isObject } from '../chat-stream.ts';
+import { checkFolder, type FolderFacts, mismatch, readFolder, unsupported } from '../model-folder.ts';
 import { workerBackend, workerReady, type WorkerTiming } from '../worker/backend.ts';
 
 /** The version in runtimes/mlx/runtime.v1.json. The worker refuses any other. */
 export const MLX_RUNTIME = Object.freeze({ name: 'mlx-lm', version: '0.32.2' });
-/** Plain full attention, so that the size of the cache follows from the settings. */
-export const MLX_MODEL_TYPES: readonly string[] = ['llama', 'qwen2', 'qwen3'];
 /** Conversions by another version may lay out the weights differently, and are made again. */
 export const MLX_CONVERTER = `mlx-lm-${MLX_RUNTIME.version}`;
 
-export interface MlxFacts { readonly modelType: string; readonly quantization: string; readonly contextTokens: number; readonly weightsBytes: number; readonly kvBytesPerToken: number }
+export interface MlxFacts extends FolderFacts { readonly quantization: string }
 
-type Fields = Readonly<Record<string, unknown>>;
-const isObject = (v: unknown): v is Fields => typeof v === 'object' && v !== null && !Array.isArray(v);
-const wrong = (reason: string): Refusal => new Refusal('ARTIFACT_MISMATCH', reason);
-const unsupported = (reason: string): Refusal => new Refusal('HARDWARE_UNSUPPORTED', reason);
-
-function settingsOf(file: OpenArtifact): Fields {
-  if (file.bytes > 4 * 1024 ** 2) throw wrong(`${file.path} is too large`);
-  const text = Buffer.alloc(file.bytes);
-  if (readSync(file.fd, text, 0, text.length, 0) !== text.length) throw wrong(`${file.path} changed`);
-  const value: unknown = parseStrictJson(text.toString('utf8'));
-  if (!isObject(value)) throw wrong(`${file.path} is not a set of settings`);
-  return value;
-}
-
-/** Reads the settings beside the weights. Anything that MLX-LM would interpret in a way this file does not account for is refused. */
+/** Reads the settings beside the weights and compares them with the profile. */
 export function inspectMlx(artifacts: Pick<Artifacts, 'files'>, profile: RuntimeProfile, lineage: NativeGrant['lineage']): MlxFacts {
-  const { files } = artifacts, byName = (path: string): OpenArtifact => { const f = files.find((x) => x.path === path); if (!f) throw new Refusal('ARTIFACT_MISSING', `${path} is needed`); return f; };
-  const role = { 'config.json': 'config', 'generation_config.json': 'config', 'model.safetensors.index.json': 'config', 'tokenizer.json': 'tokenizer', 'tokenizer_config.json': 'tokenizer', 'special_tokens_map.json': 'tokenizer', 'chat_template.jinja': 'template' } as Readonly<Record<string, string>>;
-  for (const f of files) if (role[f.path] !== f.role && !(f.role === 'weights' && /^model(?:-\d{5}-of-\d{5})?\.safetensors$/.test(f.path))) throw new Refusal('ARTIFACT_UNEXPECTED', `${f.path} has no use here`);
-  for (const needed of ['tokenizer.json', 'chat_template.jinja']) byName(needed);
-  const config = settingsOf(byName('config.json')), tokenizer = settingsOf(byName('tokenizer_config.json'));
-  // Two templates would leave it to the library which one is used.
-  if ('chat_template' in tokenizer) throw wrong('the chat template must be in its own file only');
-
-  const modelType = config.model_type;
-  if (typeof modelType !== 'string' || !MLX_MODEL_TYPES.includes(modelType)) throw unsupported('the architecture of this model is not supported');
-  for (const key of ['vision_config', 'audio_config', 'text_config', 'quantization_config', 'quantize_activations', 'layer_types']) if (config[key] !== undefined && config[key] !== null && key !== 'layer_types') throw unsupported(`${key} is not supported`);
-  if (Array.isArray(config.layer_types) && config.layer_types.some((t) => t !== 'full_attention')) throw unsupported('a sliding window is not supported');
-  if (config.use_sliding_window === true) throw unsupported('a sliding window is not supported');
-
-  const integer = (key: string, fallback?: number): number => { const v = config[key] ?? fallback; if (!Number.isSafeInteger(v) || (v as number) < 1) throw wrong(`${key} is missing or not a positive number`); return v as number; };
-  const { quantization: q } = config;
+  const { config, facts } = readFolder(artifacts), { quantization: q } = config;
+  if (config.quantization_config !== undefined && config.quantization_config !== null) throw unsupported('a quantization made for another runtime is not supported');
+  if (config.quantize_activations) throw unsupported('quantized activations are not supported');
   let quantization: string;
   if (q === undefined || q === null) {
-    const type = config.dtype ?? config.torch_dtype;
-    if (type !== 'bfloat16' && type !== 'float16') throw unsupported('only 16-bit or quantized weights are supported');
-    quantization = type === 'bfloat16' ? 'mlx-bf16' : 'mlx-f16';
+    if (facts.dtype === null) throw unsupported('only 16-bit or quantized weights are supported');
+    quantization = facts.dtype === 'bfloat16' ? 'mlx-bf16' : 'mlx-f16';
   } else {
     if (!isObject(q) || !Number.isSafeInteger(q.bits) || !Number.isSafeInteger(q.group_size) || (q.mode !== undefined && q.mode !== 'affine')) throw unsupported('the quantization is unknown');
     // Settings by layer make the name say too little.
     if (Object.keys(q).some((k) => !['bits', 'group_size', 'mode'].includes(k))) throw unsupported('a quantization that differs by layer is not supported');
     quantization = `mlx-${q.bits as number}bit-g${q.group_size as number}`;
-    if (lineage.kind !== 'converted') throw wrong('quantized MLX weights come from a conversion, and the grant names none');
+    if (lineage.kind !== 'converted') throw mismatch('quantized MLX weights come from a conversion, and the grant names none');
   }
-  if (lineage.kind === 'converted' && lineage.converter !== MLX_CONVERTER) throw wrong(`the conversion was made by ${lineage.converter} and not by ${MLX_CONVERTER}`);
-
-  const heads = integer('num_attention_heads'), headDim = integer('head_dim', Math.floor(integer('hidden_size') / heads));
-  const facts: MlxFacts = Object.freeze({
-    modelType, quantization, contextTokens: integer('max_position_embeddings'), weightsBytes: files.reduce((n, f) => n + (f.role === 'weights' ? f.bytes : 0), 0),
-    kvBytesPerToken: integer('num_hidden_layers') * integer('num_key_value_heads', heads) * headDim * 2 * 2, // key and value, 16 bits each
-  });
-  const { identity, memory } = profile;
-  if (facts.quantization !== identity.quantization) throw wrong(`the quantization is ${facts.quantization}`);
-  if (facts.contextTokens < identity.contextTokens) throw wrong(`the model was made for ${facts.contextTokens} tokens`);
-  if (facts.weightsBytes + facts.kvBytesPerToken * identity.contextTokens > memory.requiredBytes) throw wrong('the profile declares less memory than the weights and the cache need');
-  return facts;
+  if (lineage.kind === 'converted' && lineage.converter !== MLX_CONVERTER) throw mismatch(`the conversion was made by ${lineage.converter} and not by ${MLX_CONVERTER}`);
+  checkFolder(facts, quantization, profile);
+  return Object.freeze({ ...facts, quantization });
 }
 
 export interface MlxLaunchOptions {

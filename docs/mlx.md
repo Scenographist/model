@@ -18,7 +18,7 @@ Both say whether this machine can run MLX. On anything but macOS with Apple sili
 | `ml/src/scenographist_ml/runtime/mlx_backend.py` | The worker. It needs only Python 3.11; MLX is imported when a model is loaded |
 | `src/runtime/backends/mlx/native.ts` | Checks the settings beside the weights, builds the launch, refuses other machines |
 | `src/runtime/backends/worker/backend.ts` | The protocol between the two |
-| `runtimes/mlx/runtime.v1.json` | The pinned versions |
+| `runtimes/mlx/runtime.v1.json`, `requirements.lock` | The pinned versions, and every package with its digests |
 
 ## Before a model is loaded
 
@@ -50,7 +50,7 @@ The cache needs `layers x kv heads x head size x 4 bytes` for each token. It is 
 
 ## To run it on a Mac
 
-1. Make a folder with its own Python and the two pinned packages, and no other use.
+1. Take a whole Python 3.13 for Apple silicon in a folder of its own, and run `bash runtimes/python-tree.sh <python folder> <new folder> runtimes/mlx/requirements.lock`. The last line is the digest for the grant. The lock file was resolved for macOS 15 and later, and never installed.
 2. `native --offline` must show the Apple chip and the sandbox. The no-weight worker (`--fixture`) must run: this is the first test of the macOS sandbox rules.
 3. All steps in [native admission](native-admission.md).
 

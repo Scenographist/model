@@ -1,0 +1,15 @@
+{
+ "schema": "sceno.model.native-runtime/v1",
+ "runtime": "vllm",
+ "source": { "repository": "https://github.com/vllm-project/vllm", "tag": "v0.36.0", "commit": "770a0d5eab903ce8c34f7fd24334cb190dabae94" },
+ "license": { "spdx": "Apache-2.0" },
+ "packages": { "vllm": "0.36.0", "torch": "2.14.0" },
+ "python": "3.13",
+ "system": "Linux on x86-64, glibc 2.39 or later",
+ "cuda": { "build": "13.0", "driverAtLeast": "580", "computeCapabilityAtLeast": "7.5" },
+ "sources": {
+  "driver": "https://docs.nvidia.com/deploy/cuda-compatibility/minor-version-compatibility.html",
+  "build": "docs/getting_started/installation/gpu.cuda.inc.md at the commit above"
+ },
+ "note": "requirements.lock names every package with its digests. Their licences were not reviewed one by one. The digest of the whole folder, taken by the supervisor, is what a grant names."
+}

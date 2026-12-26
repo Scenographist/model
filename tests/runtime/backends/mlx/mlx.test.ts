@@ -71,7 +71,7 @@ function inspect({ config = CONFIG as object, tokenizer = {} as object, files = 
 }
 
 test('the settings beside the weights must be the ones in the profile', () => {
-  assert.deepEqual(inspect(), { modelType: 'qwen3', quantization: 'mlx-4bit-g64', contextTokens: 40_960, weightsBytes: 16, kvBytesPerToken: KV });
+  assert.deepEqual(inspect(), { modelType: 'qwen3', quantization: 'mlx-4bit-g64', contextTokens: 40_960, weightsBytes: 16, kvBytesPerToken: KV, dtype: 'bfloat16' });
   const { quantization: _q, ...plain } = CONFIG;
   assert.equal((inspect({ config: plain, profile: PROFILE({ quantization: 'mlx-bf16' }), lineage: { kind: 'original' } }) as MlxFacts).quantization, 'mlx-bf16');
   const cases: [string, Parameters<typeof inspect>[0]][] = [
