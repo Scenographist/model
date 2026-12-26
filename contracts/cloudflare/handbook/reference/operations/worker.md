@@ -1254,7 +1254,7 @@ Read the routes of one assigned zone.
 | Candidate permissions | Workers Routes Read on the zone |
 | Risk | development `R`, preview `R`, production `R` |
 | Approval | development `none`, preview `none`, production `none` |
-| Scope | one zone. Targets: `worker` |
+| Scope | one zone. Targets: `worker`, `zone` |
 | Effect | `read` |
 | Pages | everything in one answer, shown in pages, the provider gives at most 100 records at a time, and one page is the most |
 | Limits | 3 calls, 15000 ms, 1048576 bytes for one answer. Rate class `zones-read` |
