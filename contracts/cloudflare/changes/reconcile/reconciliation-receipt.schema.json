@@ -1,0 +1,160 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "additionalProperties": false,
+ "properties": {
+  "auditId": {
+   "maxLength": 68,
+   "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+   "type": "string"
+  },
+  "by": {
+   "maxLength": 80,
+   "pattern": "^(agent|person|broker):[a-z0-9]+(-[a-z0-9]+)*$",
+   "type": "string"
+  },
+  "digest": {
+   "maxLength": 64,
+   "pattern": "^[0-9a-f]{64}$",
+   "type": "string"
+  },
+  "environment": {
+   "enum": [
+    "development",
+    "preview",
+    "production"
+   ]
+  },
+  "evidence": {
+   "additionalProperties": false,
+   "properties": {
+    "at": {
+     "maxLength": 24,
+     "pattern": "^20[0-9]{2}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{3}Z$",
+     "type": "string"
+    },
+    "by": {
+     "maxLength": 80,
+     "pattern": "^(agent|person|broker):[a-z0-9]+(-[a-z0-9]+)*$",
+     "type": "string"
+    },
+    "evidenceRef": {
+     "maxLength": 68,
+     "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+     "type": "string"
+    },
+    "observedDigest": {
+     "oneOf": [
+      {
+       "maxLength": 64,
+       "pattern": "^[0-9a-f]{64}$",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "seen": {
+     "enum": [
+      "before",
+      "after",
+      "other",
+      "same",
+      "unreadable"
+     ]
+    }
+   },
+   "required": [
+    "at",
+    "by",
+    "evidenceRef",
+    "observedDigest",
+    "seen"
+   ],
+   "type": "object"
+  },
+  "operation": {
+   "maxLength": 100,
+   "pattern": "^[a-z][A-Za-z0-9.-]*/[a-z][A-Za-z0-9-]*$",
+   "type": "string"
+  },
+  "outcome": {
+   "enum": [
+    "applied",
+    "not-applied"
+   ]
+  },
+  "project": {
+   "maxLength": 64,
+   "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+   "type": "string"
+  },
+  "recordDigest": {
+   "maxLength": 64,
+   "pattern": "^[0-9a-f]{64}$",
+   "type": "string"
+  },
+  "schema": {
+   "const": "sceno.cloudflare.reconciliation-receipt/v1"
+  },
+  "settledAt": {
+   "maxLength": 24,
+   "pattern": "^20[0-9]{2}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{3}Z$",
+   "type": "string"
+  },
+  "settledBy": {
+   "enum": [
+    "look",
+    "person"
+   ]
+  },
+  "target": {
+   "additionalProperties": false,
+   "properties": {
+    "alias": {
+     "maxLength": 64,
+     "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+     "type": "string"
+    },
+    "kind": {
+     "maxLength": 40,
+     "pattern": "^[a-z][a-z0-9.-]*$",
+     "type": "string"
+    }
+   },
+   "required": [
+    "alias",
+    "kind"
+   ],
+   "type": "object"
+  },
+  "targetQuietUntil": {
+   "maxLength": 24,
+   "pattern": "^20[0-9]{2}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{3}Z$",
+   "type": "string"
+  },
+  "unknownDigest": {
+   "maxLength": 64,
+   "pattern": "^[0-9a-f]{64}$",
+   "type": "string"
+  }
+ },
+ "required": [
+  "auditId",
+  "by",
+  "digest",
+  "environment",
+  "evidence",
+  "operation",
+  "outcome",
+  "project",
+  "recordDigest",
+  "schema",
+  "settledAt",
+  "settledBy",
+  "target",
+  "targetQuietUntil",
+  "unknownDigest"
+ ],
+ "type": "object"
+}

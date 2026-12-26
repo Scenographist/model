@@ -56,7 +56,7 @@ export const DOMAINS = internalRead({
   permissions: metadata, codec: 'single', stableId: '/id', rateClass: 'workers-read',
 });
 export const ROUTES = internalRead({
-  tool: 'worker.read-routes', description: 'Read the routes of one assigned zone.', path: '/zones/{zone_id}/workers/routes', params: { zone_id: 'zone.id' }, scope: { boundary: 'zone', targets: ['worker'] },
+  tool: 'worker.read-routes', description: 'Read the routes of one assigned zone.', path: '/zones/{zone_id}/workers/routes', params: { zone_id: 'zone.id' }, scope: { boundary: 'zone', targets: ['worker', 'zone'] },
   permissions: readGroups('zone', ['Workers Routes Read']), codec: 'single', stableId: '/id', rateClass: 'zones-read',
 });
 export const PAGES_PROJECT = internalRead({

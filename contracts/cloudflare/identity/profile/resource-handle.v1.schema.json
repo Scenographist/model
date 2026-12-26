@@ -67,7 +67,12 @@
         "access-app",
         "access-policy",
         "api-operation",
-        "gateway-rule"
+        "gateway-rule",
+        "worker-build",
+        "worker-version",
+        "worker-deployment",
+        "pages-deployment",
+        "queue-consumer"
       ]
     },
     "alias": {
