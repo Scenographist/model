@@ -28,6 +28,7 @@ test('every refused read makes no call at all', async () => {
     ['not enabled', world(scopeOf({ allowedOps: [] })), zones(), 'disabled', 'NOT_ENABLED'],
     ['operation disabled in the catalogue', world(), zones({ operation: { ...ZONES.read, feature: { state: 'disabled', reason: 'Off.' } } }), 'disabled', 'NOT_ENABLED'],
     ['no permission evidence', world(), zones({ operation: { ...ZONES.read, permissions: { ...ZONES.read.permissions, evidence: null } } }), 'inaccessible', 'PERMISSION_UNDECLARED'],
+    ['another kind of token', world(), zones({ operation: { ...ZONES.read, permissions: { ...ZONES.read.permissions, auth: 'user-token' } } }), 'inaccessible', 'PERMISSION_UNDECLARED'],
     ['no candidate group', world(), zones({ operation: { ...ZONES.read, permissions: { ...ZONES.read.permissions, candidates: [] } } }), 'inaccessible', 'PERMISSION_UNDECLARED'],
     ['grant missing', world(scopeOf({ accounts: [{ ...accounts[0]!, grants: ['Billing Read'] }] })), zones(), 'inaccessible', 'GRANT_MISSING'],
     ['a zone grant does not serve an account read', world(scopeOf({ accounts: [{ ...accounts[0]!, grants: [] }] })), zones(), 'inaccessible', 'GRANT_MISSING'],

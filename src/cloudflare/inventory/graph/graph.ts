@@ -50,6 +50,8 @@ export interface ObservedNode extends Target {
   /** For something inside an assigned resource, such as a version: what holds it, and a label. */
   readonly within?: Target;
   readonly label?: string;
+  /** Alias of the zone that it is in, if what holds it is not in one. It leaves with the zone. */
+  readonly zone?: string;
 }
 
 export interface ObservedEdge {
@@ -107,6 +109,13 @@ export interface GraphNode {
   readonly drift: readonly string[];
   readonly revision: string | null;
   readonly observedAt: string | null;
+}
+
+/** Whose an assigned zone is, by what was read about it. If nobody read it, the assignment speaks. */
+export function ownerOf({ state, reasons }: Pick<GraphNode, 'state' | 'reasons'>): 'assigned' | 'not-assigned' | 'unknown' {
+  if (reasons.includes('OWNERSHIP_CHANGED')) return 'not-assigned';
+  // Without the permission nobody asked, so there is nothing against the assignment. A refusal by the provider is something.
+  return state === 'absent' || (state === 'inaccessible' && !reasons.includes('GRANT_MISSING')) || reasons.includes('CONFLICTING_OBSERVATIONS') || reasons.includes('OWNERSHIP_UNCONFIRMED') ? 'unknown' : 'assigned';
 }
 
 export const EDGE_STATES = ['matched', 'drifted', 'undeclared', 'absent', 'unknown', 'assigned'] as const;
@@ -299,7 +308,7 @@ export function buildGraph({ scope, declaration, observations }: GraphInput): Gr
       reasons.add('CONFLICTING_OBSERVATIONS');
     } else if (last.node === null) {
       state = 'absent';
-      if (s.target.kind === 'zone') lost.set(s.key, ['absent', 'PARENT_ABSENT']);
+      if (s.target.kind === 'zone' || s.target.kind === 'account') lost.set(s.key, ['absent', 'PARENT_ABSENT']);
     } else if (last.node.accountId !== undefined && last.node.accountId !== accountId.get(s.account)) {
       state = 'inaccessible';
       reasons.add('OWNERSHIP_CHANGED');
@@ -320,7 +329,17 @@ export function buildGraph({ scope, declaration, observations }: GraphInput): Gr
       declared: declared?.facts ?? null, observed: usable?.facts ?? null, drift, revision: usable?.revision ?? null, observedAt: last?.at ?? null,
     });
   }
-  // A zone that is gone takes its contents with it.
+  // An account is not gone if something in it was seen at the same time or later. Then the two readings contradict each other.
+  for (const a of [...nodes.values()]) {
+    if (a.kind !== 'account' || a.state !== 'absent') continue;
+    const ours = (o: Observation): boolean => o.account === a.alias && o.coverage.observedAt >= a.observedAt!
+      && (o.zone === undefined || !lost.has(zoneSeats.get(o.zone)!.key)) && o.nodes.some((n) => n.accountId === undefined || n.accountId === accountId.get(a.alias));
+    // Not only what hangs directly on it: a record in a zone or a version of a Worker shows as much.
+    if (!reads.some(({ o }) => ours(o))) continue;
+    nodes.set(a.key, { ...a, state: 'unknown', reasons: ['CONFLICTING_OBSERVATIONS'] });
+    lost.delete(a.key);
+  }
+  // An account or a zone that is gone takes its contents with it.
   for (const n of [...nodes.values()]) {
     const why = n.parent === null ? undefined : lost.get(n.parent);
     if (!why) continue;
@@ -338,10 +357,11 @@ export function buildGraph({ scope, declaration, observations }: GraphInput): Gr
   };
 
   // Versions, deployments and the like are ours because what holds them is.
+  const lostZones = new Set([...nodes.values()].filter((n) => n.kind === 'zone' && lost.has(n.key)).map((n) => n.alias));
   const latest = new Map<string, { at: number; read: Observation; node: ObservedNode; conflict: boolean }>();
   for (const { o, at } of reads) {
     for (const n of o.nodes) {
-      if (!n.within) continue;
+      if (!n.within || (n.zone !== undefined && lostZones.has(n.zone))) continue;
       const holder = seatOf.get(`${o.account} ${targetKey(n.within)}`);
       if (!holder || lost.has(holder.key) || (goneAt(holder.key) ?? '') >= o.coverage.observedAt) continue;
       const id = `${o.account} ${targetKey(n.within)} ${targetKey(n)}`;
@@ -414,15 +434,17 @@ export function buildGraph({ scope, declaration, observations }: GraphInput): Gr
     const same = rivals.find((e) => e.to === to);
     if (same) used.add(same);
     const complete = goneAt(from) ?? completeAt.get(`${d.kind} ${from}`) ?? null;
-    const state: EdgeState = same ? 'matched' : rivals.length ? 'drifted' : complete === null ? 'unknown' : 'absent';
+    // What it leads to was seen to be gone later on. The binding is there, and leads nowhere.
+    const dangling = same !== undefined && (goneAt(to) ?? '') >= same.at;
+    const state: EdgeState = dangling ? 'drifted' : same ? 'matched' : rivals.length ? 'drifted' : complete === null ? 'unknown' : 'absent';
     edges.push({
       kind: d.kind, from, to, label, state, source: same ? 'both' : 'declared',
-      confidence: same ? 'confirmed' : state === 'unknown' ? 'single-source' : 'contradicted', observedAt: same?.at ?? rivals[0]?.at ?? complete,
+      confidence: dangling ? 'contradicted' : same ? 'confirmed' : state === 'unknown' ? 'single-source' : 'contradicted', observedAt: same?.at ?? rivals[0]?.at ?? complete,
     });
   }
   for (const e of seenEdges.values()) {
     // An edge to something outside the scope is not reported. A declared edge it contradicts already shows as drifted.
-    if (!used.has(e) && e.to !== null) edges.push({ kind: e.kind, from: e.from, to: e.to, label: e.label, state: 'undeclared', source: 'observed', confidence: 'single-source', observedAt: e.at });
+    if (!used.has(e) && e.to !== null) edges.push({ kind: e.kind, from: e.from, to: e.to, label: e.label, state: 'undeclared', source: 'observed', confidence: (goneAt(e.to) ?? '') >= e.at ? 'contradicted' : 'single-source', observedAt: e.at });
   }
 
   const edgeId = (e: GraphEdge): string => `${e.kind} ${e.from} ${e.to} ${e.label ?? ''} ${e.state}`;

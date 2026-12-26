@@ -18,7 +18,7 @@ export interface Options { readonly inventory: SimulatedInventory; readonly now:
  * only a new governor with a person behind it can start again.
  */
 export class Governor {
-  #o: Options; #s: State; #approvals = new Map<Approval, true>(); #abort = new AbortController(); #running = false; #limit: number;
+  #o: Options; #s: State; #approvals = new Map<Approval, true>(); #abort = new AbortController(); #running = false; #writing = false; #owed: { readonly by: string; readonly reason: string } | null = null; #limit: number;
   constructor(o: Options) {
     // No setting turns this on for a real provider. That needs a new version and its own review.
     if (!SimulatedInventory.is(o.inventory)) throw new Refusal('LIVE_REFUSED', 'this version works on a simulated inventory only');
@@ -43,8 +43,11 @@ export class Governor {
 
   #log(what: string, ref: string, detail: string): void {
     const body = { n: this.#s.n + 1, at: this.#o.now(), what, ref, detail, previous: this.#s.head }, entry: AuditEntry = { ...body, digest: digestJson(body) };
-    try { if ((this.#o.audit.last()?.digest ?? START) !== this.#s.head) throw new Error('somebody else writes to this audit'); this.#o.audit.append(entry); } catch { if (!this.#s.stopped) this.#halt('governor', 'the audit cannot be written', false); throw new Refusal('AUDIT_LOST', 'nothing runs without an audit'); }
+    this.#writing = true;
+    try { if ((this.#o.audit.last()?.digest ?? START) !== this.#s.head) throw new Error('somebody else writes to this audit'); this.#o.audit.append(entry); } catch { if (!this.#s.stopped) this.#halt('governor', 'the audit cannot be written', false); throw new Refusal('AUDIT_LOST', 'nothing runs without an audit'); } finally { this.#writing = false; }
     this.#s.n = entry.n; this.#s.head = entry.digest;
+    // A stop that came while this entry was written could not write its own.
+    const owed = this.#owed; if (owed && what !== 'stopped') { this.#owed = null; try { this.#log('stopped', owed.by, owed.reason); } catch { /* the receipt still says so */ } }
   }
   #halt(by: string, reason: string, record = true): StopReceipt {
     if (this.#s.stopped) return this.#s.stopped;
@@ -52,9 +55,11 @@ export class Governor {
     this.#s.jobs = this.#s.jobs.map((j) => (j.state === 'waiting' ? { ...j, state: 'cancelled' as const, why: reason } : j));
     const body = { at: this.#o.now(), by, reason, jobsCancelled: waiting, approvalsRevoked: approvals, policiesStopped: this.#s.policies.map((p) => p.ref).sort(), auditHead: this.#s.head }; for (const l of [body.jobsCancelled, body.policiesStopped]) Object.freeze(l); this.#s.stopped = Object.freeze({ ...body, digest: digestJson(body) });
     // It is stopped already, so a broken audit cannot keep it running.
-    if (record) try { this.#log('stopped', by, reason); } catch { /* the receipt still says so */ }
+    if (record && this.#writing) this.#owed = { by, reason }; else if (record) try { this.#log('stopped', by, reason); } catch { /* the receipt still says so */ }
     return this.#s.stopped;
   }
+  /** The host's audit runs while an entry is written, and it may be the one that stops everything. */
+  #going(): void { if (this.#s.stopped) throw new Refusal('STOPPED', 'the governor is stopped'); }
   #awake(): number {
     if (this.#s.stopped) throw new Refusal('STOPPED', 'the governor is stopped');
     const now = this.#o.now(); if (!Number.isSafeInteger(now) || now < this.#s.lastSeen || now - this.#s.lastSeen > LONGEST_SILENCE) { this.#halt('governor', 'the clock jumped'); throw new Refusal('STOPPED', 'the clock jumped'); }
@@ -95,6 +100,7 @@ export class Governor {
     if (this.#s.jobs.some((j) => j.state === 'running' && j.expiresAt <= now)) { this.#halt('governor', 'a job did not finish'); throw new Refusal('STOPPED', 'a job did not finish'); }
     this.#s.jobs = this.#s.jobs.filter((j) => ['waiting', 'running'].includes(j.state) || now - j.expiresAt < DAY);
     return signals.map((s) => {
+      this.#going();
       const key = JSON.stringify([s.tenant, s.environment, s.ref]), p = this.#policy(s)!;
       if (s.kind === 'inventory-stale' && Object.hasOwn(this.#s.seen, key)) return { signalRef: s.ref, decision: null, jobId: null };
       // The age is measured here. What the signal says about it can be wrong or a lie.
@@ -125,7 +131,7 @@ export class Governor {
     if (p.mode === 'supervised' && !(approval && approval.jobId === j.id && approval.expiresAt > now && this.#approvals.delete(approval))) throw new Refusal('DENIED', 'this needs an approval that was not used');
     const key = this.#key(j), before = this.#o.inventory.snapshot(j.resourceRef), again = decide({ ref: j.signalRef, tenant: j.tenant, environment: j.environment, kind: 'inventory-stale', resourceRef: j.resourceRef, at: now, ageMs: now - before.takenAt }, p, { ...this.#history(j, p, now), inProgress: false }, now);
     if (again.suggestion !== 'refresh') { this.#log('cancelled', j.id, again.reason); return this.#end(j, 'cancelled', again.reason); }
-    this.#log('started', j.id, `${j.calls} calls`); this.#s.spent.push({ at: now, key: j.tenant, calls: j.calls }); this.#s.tracks[key] = { failedInARow: this.#s.tracks[key]?.failedInARow ?? 0, lastAttemptAt: now }; this.#end(j, 'running', null); this.#running = true;
+    this.#log('started', j.id, `${j.calls} calls`); this.#going(); this.#s.spent.push({ at: now, key: j.tenant, calls: j.calls }); this.#s.tracks[key] = { failedInARow: this.#s.tracks[key]?.failedInARow ?? 0, lastAttemptAt: now }; this.#end(j, 'running', null); this.#running = true;
     try {
       const read = await this.#o.inventory.read(j.resourceRef, j.calls, this.#abort.signal);
       if (read.effects.length || read.calls > j.calls) { this.#failed(j); this.#halt('governor', read.effects.length ? 'an unexpected effect' : 'more calls than planned'); return this.#end(j, 'failed', this.#s.stopped!.reason); }
@@ -133,7 +139,9 @@ export class Governor {
       // The read may have taken long. What allowed it must still hold, by a clock that did not jump.
       const after = this.#awake(); if (after >= p.expiresAt || after >= j.expiresAt) { this.#failed(j); return this.#drop(j, 'expired before storing'); }
       // The last audit entry comes before the effect. If it cannot be written, the old copy stays.
-      this.#log('storing', j.id, j.resourceRef); this.#o.inventory.store(j.resourceRef, read, before.revision);
+      this.#log('storing', j.id, j.resourceRef);
+      if (this.#s.stopped) { this.#failed(j); return this.#end(j, 'cancelled', 'stopped before storing'); }
+      this.#o.inventory.store(j.resourceRef, read, before.revision);
       this.#s.tracks[key] = { failedInARow: 0, lastAttemptAt: now }; const done = this.#end(j, 'done', null); this.#log('done', j.id, ''); return done;
     } catch (e) {
       const known = e instanceof Refusal; if (this.#s.jobs.find((x) => x.id === j.id)!.state === 'done') return { ...j, state: 'done', why: 'the audit was lost afterwards' };
