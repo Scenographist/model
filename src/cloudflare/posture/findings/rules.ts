@@ -327,9 +327,9 @@ const dependencyAdvisory: Rule['judge'] = (p, b) => {
 };
 
 /** Something public that the baseline does not name was judged by nobody. That is said, and it is not a finding. */
-const unnamed = (what: 'worker' | 'bucket', facts: readonly { readonly target: string; readonly open: boolean; readonly unclear: boolean }[], named: readonly { readonly target: string }[] = []): string[] => {
+const unnamed = (what: 'worker' | 'bucket', facts: readonly { readonly target: string; readonly open: boolean; readonly unclear: boolean }[], named: readonly { readonly target: string }[] = [], unread: readonly string[] = []): string[] => {
   const rest = facts.filter((f) => !named.some((n) => n.target === f.target));
-  return [...(rest.some((f) => f.open) ? [`public-${what}-not-in-baseline`] : []), ...(rest.some((f) => f.unclear) ? [`${what}-exposure-not-known`] : [])];
+  return [...(rest.some((f) => f.open) ? [`public-${what}-not-in-baseline`] : []), ...(rest.some((f) => f.unclear) || unread.some((u) => !named.some((n) => n.target === u)) ? [`${what}-exposure-not-known`] : [])];
 };
 
 const workerExposure: Rule['judge'] = (p, b) => ({ ...only((b.workers ?? []).flatMap((want) => {
@@ -341,7 +341,7 @@ const workerExposure: Rule['judge'] = (p, b) => ({ ...only((b.workers ?? []).fla
     // Access can stand in front of such an address, and is not read here. So this is partial.
     return f[key] === 'on' ? deviation('worker-exposure', want.target, 'high', ['public-address-not-approved'], seen, { subject, whole: false }) : unknown('worker-exposure', want.target, ['setting-not-readable'], seen, subject);
   });
-})), notes: unnamed('worker', p.exposure.map(({ target, workersDev, previewUrls }) => ({ target, open: [workersDev, previewUrls].includes('on'), unclear: [workersDev, previewUrls].includes('unknown') })), b.workers) });
+})), notes: unnamed('worker', p.exposure.map(({ target, workersDev, previewUrls }) => ({ target, open: [workersDev, previewUrls].includes('on'), unclear: [workersDev, previewUrls].includes('unknown') })), b.workers, p.unread.workers) });
 
 const storageExposure: Rule['judge'] = (p, b) => ({ ...only((b.buckets ?? []).flatMap((want) => {
   const f = p.buckets.find((x) => x.target === want.target);
@@ -358,7 +358,7 @@ const storageExposure: Rule['judge'] = (p, b) => ({ ...only((b.buckets ?? []).fl
   const domains = found.length ? deviation('storage-exposure', want.target, 'high', found, seen, { subject: 'custom-domains', whole: !doubts.length })
     : doubts.length ? unknown('storage-exposure', want.target, doubts, seen, 'custom-domains') : pass('storage-exposure', want.target, seen, 'custom-domains');
   return [url, domains];
-})), notes: unnamed('bucket', p.buckets.map((f) => ({ target: f.target, open: f.developmentUrl === 'on' || f.domains.some((d) => d.enabled === 'yes'), unclear: f.developmentUrl === 'unknown' || !f.domainsKnown || f.domains.some((d) => d.enabled === 'unknown') })), b.buckets) });
+})), notes: unnamed('bucket', p.buckets.map((f) => ({ target: f.target, open: f.developmentUrl === 'on' || f.domains.some((d) => d.enabled === 'yes'), unclear: f.developmentUrl === 'unknown' || !f.domainsKnown || f.domains.some((d) => d.enabled === 'unknown') })), b.buckets, p.unread.buckets) });
 
 const ZONE_SETTING: Proposal = { action: 'configure', kind: 'zone.setting', onTarget: true };
 const inspect = (view: View): string => `Run controls.inspect with the view ${view} again, capture, assess with the same baseline, and compare.`;

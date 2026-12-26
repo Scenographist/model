@@ -41,6 +41,8 @@ export interface Posture {
   readonly dependencies: readonly DependencyFacts[];
   readonly exposure: readonly ExposureFacts[];
   readonly buckets: readonly BucketFacts[];
+  /** Assigned Workers and buckets without a reading of their public addresses, whatever the reason. */
+  readonly unread: { readonly workers: readonly string[]; readonly buckets: readonly string[] };
 }
 
 /** What the host hands over. Controls are named by ref, so that only what #90 stored can be used. */
