@@ -154,9 +154,9 @@ test('an unmeasured door is not proved too narrow, however its walls are drawn',
   for (const gap of [0, 0.001, 0.05]) assert.deepEqual(way([wall('s', 0, 1.7 - gap), wall('n', 2.3 + gap, 4)]), open, `walls end ${gap} m from the jambs`);
   assert.deepEqual(way(Array.from({ length: 34 }, (_, i) => [0.05 * i, 2.3 + 0.05 * i]).flatMap(([a, b], i) => [wall(`s${i}`, a!, a! + 0.05), wall(`n${i}`, b!, b! + 0.05)])), open, 'in pieces');
   for (let turn = 3; turn <= 87; turn += 4) assert.deepEqual(way([wall('s', 0, 1.7), wall('n', 2.3, 4)], turn), open, `turned by ${turn}°`);
-  // Drawn wholly on one side of the line, and as one piece with the wall across its end.
+  // Drawn wholly on one side of the line, and as one piece with the walls across its ends.
   assert.deepEqual(way([solid('s', rect(4.1, 0, 4.3, 1.7), { role: 'wall' }), solid('n', rect(4.1, 2.3, 4.3, 4), { role: 'wall' })]), open);
-  assert.deepEqual(way([solid('s', [[0, 0], [4.1, 0], [4.1, 1.7], [3.9, 1.7], [3.9, 0.2], [0, 0.2]], { role: 'wall' }), wall('n', 2.3, 4)]), open);
+  assert.deepEqual(way([solid('s', [[0, 0], [4.1, 0], [4.1, 1.7], [3.9, 1.7], [3.9, 0.2], [0, 0.2]], { role: 'wall' }), solid('n', [[0, 4], [0, 3.8], [3.9, 3.8], [3.9, 2.3], [4.1, 2.3], [4.1, 4]], { role: 'wall' })]), open);
   // A wall that crosses the other room still proves it.
   assert.equal(way([wall('s', 0, 1.7), wall('n', 2.3, 4), solid('across', rect(5, 0, 5.2, 4), { role: 'wall' })])[0], 'no');
   // The path touches a thick wall and not the line where the rooms meet.
