@@ -232,12 +232,13 @@ export async function readExposure(s: Subject): Promise<{ readonly found: Exposu
   return { found: found ?? null, coverage };
 }
 
-export async function readRoutes(s: Subject): Promise<readonly Children<Route>[]> {
+/** `mine` says which assigned zones are still ours. Routes of another one are nobody's business here. */
+export async function readRoutes(s: Subject, mine: (zone: string) => boolean = () => true): Promise<readonly Children<Route>[]> {
   const { scope, read, on } = s;
   const worker = { kind: 'worker', providerId: on.providerId } as const;
   const make = (kind: 'route' | 'domain', id: string, zone: string, extra: JsonObject, hidden = false): Route =>
-    ({ id, zone, extra, hidden, node: { kind, providerId: id, facts: {}, within: targetOf(s) }, edges: [{ kind: 'routesTo', from: { kind, providerId: id }, to: worker }] });
-  const zones = scope.zones.filter((z) => z.account === on.account);
+    ({ id, zone, extra, hidden, node: { kind, providerId: id, facts: {}, within: targetOf(s), zone }, edges: [{ kind: 'routesTo', from: { kind, providerId: id }, to: worker }] });
+  const zones = scope.zones.filter((z) => z.account === on.account && mine(z.alias));
   const domains = await read({
     operation: DOMAINS, place: { account: on.account }, params: { service: on.providerId }, items: asArray, identity: idOf,
     project: (item): Route | null | typeof SKIP => {
@@ -287,24 +288,24 @@ export async function readPagesDeployments(s: Subject, environment: Environment)
   }));
 }
 
-export interface PagesProject { readonly services: ReadonlyMap<string, string>; readonly live: PagesDeployment | null }
+export interface PagesProject { /** Null when the answer does not have them. That is not the same as none. */ readonly services: ReadonlyMap<string, string> | null; readonly live: PagesDeployment | null }
 export async function readPagesProject(s: Subject, environment: 'preview' | 'production'): Promise<{ readonly found: PagesProject | undefined; readonly coverage: Coverage }> {
   const { items: [seen], coverage } = await s.read({
     operation: PAGES_PROJECT, place: project(s), items: asOne, single: true, identity: () => 'project',
     project: (item) => {
       const config = at(at(item, 'deployment_configs'), environment);
       if (at(item, 'name') !== s.on.providerId || !isPlainObject(config)) return null;
-      const services: [string, string][] = [];
-      for (const [name, v] of Object.entries((config['services'] ?? {}) as JsonObject)) {
+      const services: [string, string][] = [], known = isPlainObject(config['services']);
+      for (const [name, v] of Object.entries(known ? config['services'] as JsonObject : {})) {
         const service = stringAt(v, 'service', NAME);
         if (!BINDING.test(name) || service === undefined) return null;
         services.push([name, service]);
       }
       const canonical = at(item, 'canonical_deployment');
-      return { services: services.sort(), live: at(canonical, 'environment') === environment ? pagesDeployment(s, canonical) : null };
+      return { services: known ? services.sort() : null, live: at(canonical, 'environment') === environment ? pagesDeployment(s, canonical) : null };
     },
   });
-  return { found: seen && { services: new Map(seen.services), live: seen.live }, coverage };
+  return { found: seen && { services: seen.services && new Map(seen.services), live: seen.live }, coverage };
 }
 
 /** The source is read, measured and dropped inside the projection. */
@@ -332,7 +333,7 @@ export const readPagesProjects: Reader = async ({ scope, read }) => {
         const date = stringAt(config, 'compatibility_date', /^\d{4}-\d{2}-\d{2}$/);
         const bound = at(config, 'services');
         const services = Object.entries(isPlainObject(bound) ? bound : {}).map(([k, v]) => [k, stringAt(v, 'service', NAME)] as [string, string]);
-        return { node: { kind: 'pages-project', providerId: name, facts: date === undefined ? {} : { compatibilityDate: date } }, services: isPlainObject(config) && services.every(([, v]) => v !== undefined) ? services : null };
+        return { node: { kind: 'pages-project', providerId: name, facts: date === undefined ? {} : { compatibilityDate: date } }, services: isPlainObject(config) && isPlainObject(bound) && services.every(([, v]) => v !== undefined) ? services : null };
       },
     });
     out.push({

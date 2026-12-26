@@ -26,7 +26,7 @@ export interface ReleaseInput {
   /** Where the frontend sends API requests, compared with this Worker. */
   readonly service: 'this-worker' | 'other-worker' | 'absent' | 'unknown';
   /** Every version in the active deployment, or null when it was not seen. */
-  readonly versions: readonly { readonly id: string; readonly percentage: number }[] | null;
+  readonly versions: readonly { readonly id: string; readonly percentage: number; /** The commit of the build that made it, by the provider. */ readonly builtFrom?: string | null }[] | null;
   readonly evidence: readonly ReleaseEvidence[];
   /** Commits of successful API builds, or null when the build history was not seen. */
   readonly builtCommits: ReadonlySet<string> | null;
@@ -56,8 +56,10 @@ export function pairRelease({ frontend, service, versions, evidence, builtCommit
   if (contradicted) reasons.add('frontend-evidence-contradicted');
   const front = contradicted ? null : claimed;
   const commit = frontend?.commit ?? front?.revision ?? null;
-  const pairs = (versions ?? []).map(({ id, percentage }): Pair => {
-    const api = evidenceFor(evidence, 'api', id);
+  const pairs = (versions ?? []).map(({ id, percentage, builtFrom = null }): Pair => {
+    const said = evidenceFor(evidence, 'api', id), other = !!(said?.revision && builtFrom && said.revision !== builtFrom);
+    if (other) reasons.add('api-evidence-contradicted');
+    const api = other ? null : said;
     const [state, reason] = pair(front, api);
     // Not a mismatch: the contracts decide. It is worth knowing all the same.
     if (commit && api?.revision && commit !== api.revision) reasons.add('revisions-differ');

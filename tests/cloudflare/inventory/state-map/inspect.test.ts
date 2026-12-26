@@ -144,11 +144,13 @@ test('consumers: retries, dead letters and producers, without foreign names', as
 test('consumers: drift, strangers, an unbound queue and what is unknown', async () => {
   const consumers = (...c: object[]) => ({ 'state.read-consumers/default': c });
   const look = async (more: Record<string, unknown>, alias = 'jobs') => { const r = await setup(more).ask('consumers', alias); return [r.status, data<Listing>(r)] as const; };
-  const [, drifted] = await look(consumers({ ...CONSUMER, dead_letter_queue: undefined, settings: { max_retries: 10 } }, { ...CONSUMER, consumer_id: 'x', script_name: CANARY, dead_letter_queue: CANARY }, { consumer_id: 'y', type: 'http_pull', settings: { visibility_timeout_ms: 1000 } }));
+  const [, drifted] = await look(consumers({ ...CONSUMER, dead_letter_queue: '', settings: { max_retries: 10 } }, { ...CONSUMER, consumer_id: 'x', script_name: CANARY, dead_letter_queue: CANARY }, { consumer_id: 'y', type: 'http_pull', dead_letter_queue: '', settings: { visibility_timeout_ms: 1000 } }));
   assert.deepEqual(drifted.items.map((i) => [i['consumerType'], i['state'], i['drift'], i['workerState'], i['deadLetterState']]), [
     ['worker', 'drifted', ['maxRetries', 'deadLetter'], 'assigned', 'none'], ['worker', 'undeclared', [], 'not-assigned', 'not-assigned'], ['http-pull', 'undeclared', [], 'none', 'none'],
   ]);
   assert.deepEqual(codes(drifted), ['no-dead-letter', 'dead-letter-outside-scope', 'consumer-outside-scope']);
+  // An empty text is how the provider says none. Without the field, or with something else in it, nobody knows.
+  for (const letters of [undefined, null, 7]) assert.deepEqual((await look(consumers({ ...CONSUMER, dead_letter_queue: letters })))[1].items.map((i) => [i['state'], i['deadLetterState']]), [['unknown', 'unknown']]);
   assert.deepEqual(codes((await look(consumers(), 'letters'))[1]), ['no-consumer', 'no-producer']);
   assert.deepEqual(codes((await look(consumers()))[1]), ['no-consumer', 'declared-consumer-absent']);
   const [status, blind] = await look({ 'inventory.read-queue/default': 'DENIED' });
@@ -428,4 +430,13 @@ test('publicAccess: one way that cannot be read leaves the other, and is not cal
   assert.deepEqual([metadata.r.status, metadata.r.warnings, metadata.calls], ['denied', ['grant-missing'], 0]);
   const elsewhere = await ask({}, { ...READ_BUCKETS, resources: READ_BUCKETS.resources.map((x) => (x.kind === 'r2' ? { ...x, providerId: 'eu/app-assets' } : x)) });
   assert.deepEqual([elsewhere.r.status, elsewhere.r.warnings, elsewhere.calls], ['unavailable', ['jurisdiction-not-supported'], 0]);
+});
+
+test('a database that refuses a statement answers no question about it', async () => {
+  for (const [view, operation] of [['schema', 'state.query-d1-schema/default'], ['migrations', 'state.query-d1-migrations/default']] as const) {
+    for (const [why, status, warning] of [['DENIED', 'unavailable', 'provider-denied'], ['THROTTLED', 'unavailable', 'throttled'], ['UNAVAILABLE', 'unavailable', 'provider-unavailable']] as const) {
+      const r = await setup({ [operation]: why }).ask(view, 'database');
+      assert.deepEqual([r.status, r.warnings, (r.data as Listing | undefined)?.items], [status, [warning], undefined], `${view} ${why}`);
+    }
+  }
 });

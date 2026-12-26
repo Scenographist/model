@@ -2,8 +2,7 @@
 import type { Json, JsonObject } from '../../../core/json-schema.ts';
 import type { ResourceKind, Result } from '../../architecture/catalog/index.ts';
 import {
-  type Answer, childrenOf, codesOf, type Coverage, failureOf, type GraphSession, type Handler, linkOf, listChildren, type Listed, nodeKey, type Read, type Subject, subjectOf, targetOf, timesOf, unavailable,
-  type GraphNode,
+  type Answer, childrenOf, codesOf, type Coverage, failureOf, type GraphSession, type Handler, linkOf, listChildren, type Listed, nodeKey, ownerOf, type Read, type Subject, subjectOf, targetOf, timesOf, unavailable,
 } from '../graph/index.ts';
 import type { WorkerConfig } from '../worker-map/index.ts';
 import type { MigrationHistory } from './history.ts';
@@ -32,13 +31,6 @@ const findings = (...codes: readonly (string | false)[]): JsonObject[] => codes.
 const byText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 const refusedHere = (warning: string): Listed => ({ items: [], observedAt: [], warnings: [warning], failure: { status: 'unavailable', code: 'UNAVAILABLE' } });
 const failed = (...all: readonly Coverage[]): Listed => ({ items: [], observedAt: timesOf(...all), warnings: codesOf(...all), failure: failureOf(all[0]!) ?? { status: 'failed', code: 'PROVIDER' } });
-
-/** The profile assigns a zone. What this session has read may say that it left, or no longer say that it is ours. */
-function ownedZone({ state, reasons }: Pick<GraphNode, 'state' | 'reasons'>): 'assigned' | 'not-assigned' | 'unknown' {
-  if (reasons.includes('OWNERSHIP_CHANGED')) return 'not-assigned';
-  // Without the permission nobody asked, so there is nothing against the assignment. A refusal by the provider is something.
-  return state === 'absent' || (state === 'inaccessible' && !reasons.includes('GRANT_MISSING')) || reasons.includes('CONFLICTING_OBSERVATIONS') ? 'unknown' : 'assigned';
-}
 
 export function createStateMap({ session, worker, history, schema }: StateMapOptions): StateMap {
   /** The ref of an assigned resource in the account of the subject, by provider identity. */
@@ -76,7 +68,7 @@ export function createStateMap({ session, worker, history, schema }: StateMapOpt
     const zones = new Map([...session.graph(s.scope).nodes.values()].filter((n) => n.kind === 'zone').map((n) => [n.alias, n]));
     const domains = custom.items.map(({ host, enabled, zoneId }): JsonObject => {
       const zone = s.scope.zones.find((z) => z.zoneId === zoneId && z.account === s.on.account);
-      const zoneState = zoneId === null ? 'unknown' : zone ? ownedZone(zones.get(zone.alias)!) : 'not-assigned';
+      const zoneState = zoneId === null ? 'unknown' : zone ? ownerOf(zones.get(zone.alias)!) : 'not-assigned';
       // The tag keeps this apart from the refs of objects and keys, or an object with a guessed name would confirm the domain.
       return { domainRef: session.refOf(JSON.stringify(['bucket-domain', s.key, host])), enabled: enabled === null ? 'unknown' : enabled ? 'yes' : 'no', zoneState, ...(zoneState === 'assigned' ? { zoneRef: session.refOf(zones.get(zone!.alias)!.key) } : {}) };
     });

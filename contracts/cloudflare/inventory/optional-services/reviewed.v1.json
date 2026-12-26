@@ -11,13 +11,13 @@
   },
   {
     "operation": "capability.inspect/containers",
-    "digest": "70f05e68e668d7563cbba9c8d906fcbdb45a8546e4d433ad645dbe5ae219ceec",
+    "digest": "475eca3badd7736d44ac068eaf42069182f44bdd40457d2d09310e6a05741456",
     "risk": {
       "development": "R",
       "preview": "R",
       "production": "R"
     },
-    "reviewedIn": "https://github.com/Scenographist/model/pull/130"
+    "reviewedIn": "https://github.com/Scenographist/model/pull/TODO"
   },
   {
     "operation": "capability.inspect/vectorize",

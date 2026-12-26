@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import {
-  buildGraph, type Coverage, type Declaration, type EdgeKind, type Facts, type Graph, type Observation, type ObservedNode, traverse,
+  buildGraph, ownerOf, type Coverage, type Declaration, type EdgeKind, type Facts, type Graph, type Observation, type ObservedNode, traverse,
 } from '../../../../src/cloudflare/inventory/graph/index.ts';
 import type { AssignedResource, AssignedScope } from '../../../../src/cloudflare/inventory/graph/index.ts';
 import { ACCOUNT, hex, scopeOf, uuid, worker, ZONE } from './support/fakes.ts';
@@ -280,4 +280,40 @@ test('any binding name keeps its edge', () => {
     if (label) assert.equal(edge.label, label);
     else assert.match(edge.label!, /^x-[0-9a-f]{12}$/);
   }
+});
+
+test('a binding to something that was seen to be gone later on is not confirmed', () => {
+  const bound = settings([bind('DB', 'd1', DB)]);
+  const line = (g: Graph) => lines(g).filter((l) => l.startsWith('api binds database'));
+  const none = (at: string, ...rest: Parameters<typeof cover>[2][]) => read('d1', [], { coverage: rest.length ? cover('partial', at, rest[0]!) : cover('complete', at) });
+  assert.deepEqual(line(build([bound])), ['api binds database as DB: matched, confirmed']);
+  assert.deepEqual(line(build([bound, none(T1)])), ['api binds database as DB: drifted, contradicted']);
+  assert.deepEqual(line(build([bound, none(T1, 'THROTTLED')])), ['api binds database as DB: matched, confirmed'], 'a part of a list proves nothing');
+  const undeclared = build([bound, none(T1)], preview, null);
+  assert.deepEqual(line(undeclared), ['api binds database as DB: undeclared, contradicted']);
+});
+
+test('an account that is gone takes everything in it along', () => {
+  const route = read('route', [seen('route', hex(0x51), {}, { within: { kind: 'worker', providerId: 'scenographist-preview' }, zone: 'site' })], { subject: 'scenographist-preview', zone: 'site' });
+  const g = build([settings([bind('DB', 'd1', DB)]), route, read('account', [], { coverage: cover('complete', T1) })]);
+  assert.equal(node(g, 'main').state, 'absent');
+  assert.deepEqual([node(g, 'api').state, node(g, 'api').reasons, node(g, 'api').observed], ['absent', ['PARENT_ABSENT'], null]);
+  assert.deepEqual([lines(g), [...g.nodes.values()].filter((n) => n.kind === 'route').length], [[], 0]);
+});
+
+test('a route that hangs on its Worker still leaves with its zone', () => {
+  const route = read('route', [seen('route', hex(0x51), {}, { within: { kind: 'worker', providerId: 'scenographist-preview' }, zone: 'site' })], {
+    subject: 'scenographist-preview', zone: 'site', edges: [{ kind: 'routesTo', from: { kind: 'route', providerId: hex(0x51) }, to: { kind: 'worker', providerId: 'scenographist-preview' } }],
+  });
+  const routes = (g: Graph): number[] => [[...g.nodes.values()].filter((n) => n.kind === 'route').length, g.edges.filter((e) => e.kind === 'routesTo').length];
+  const zone = (accountId: string) => read('zone', [seen('zone', ZONE, {}, { accountId })], { coverage: cover('complete', T1) });
+  assert.deepEqual(routes(build([route, zone(ACCOUNT)])), [1, 1]);
+  assert.deepEqual(routes(build([route, zone(hex(0xbad))])), [0, 0]);
+  assert.deepEqual(routes(build([route, read('zone', [], { coverage: cover('complete', T1) })])), [0, 0]);
+});
+
+test('whose a zone is follows from what was read, and doubt is no yes', () => {
+  const of = (state: Parameters<typeof ownerOf>[0]['state'], ...reasons: string[]) => ownerOf({ state, reasons } as Parameters<typeof ownerOf>[0]);
+  assert.deepEqual([of('matched'), of('unknown', 'NOT_OBSERVED'), of('inaccessible', 'GRANT_MISSING')], ['assigned', 'assigned', 'assigned']);
+  assert.deepEqual([of('inaccessible', 'OWNERSHIP_CHANGED'), of('absent'), of('inaccessible', 'PROVIDER_DENIED'), of('unknown', 'CONFLICTING_OBSERVATIONS')], ['not-assigned', 'unknown', 'unknown', 'unknown']);
 });

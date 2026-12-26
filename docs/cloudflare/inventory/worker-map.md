@@ -112,7 +112,9 @@ the reason `build-does-not-prove-deployment`. Other reasons are
 `mixed-traffic`, `stale-frontend` (a newer deployment succeeded and is not
 live), `revisions-differ`, `build-history-unknown` and
 `frontend-evidence-contradicted` (it names another commit than the provider, so
-it is not used). A frontend may bind other services. Only the bindings that the
+it is not used). `api-evidence-contradicted` is the same for a version and the
+build that made it. If the provider's answer has no readable list of services, the
+reason is `service-binding-unknown`, not `service-binding-absent`. A frontend may bind other services. Only the bindings that the
 Pages file gives to this Worker decide.
 
 Each version with traffic is joined with the build that made it, as `build` and
@@ -128,6 +130,10 @@ live frontend, so its state is never `compatible`.
 | route or domain `routesTo` Worker | routes, domains |
 | Pages project `dependsOn` Worker | Pages projects |
 
+Routes and domains are shown for zones that are still ours. If the zones were read and
+one moved, is missing or was refused, its routes are left out with the warning
+`zone-not-confirmed`.
+
 ## Provider calls
 
 From Cloudflare's OpenAPI description 4.0.0, read on 2026-12-24. A = `/accounts/{account_id}`.
@@ -140,9 +146,11 @@ From Cloudflare's OpenAPI description 4.0.0, read on 2026-12-24. A = `/accounts/
 | `GET …/content/v2` | Workers Content Read-Only, Workers Scripts Read | not paged |
 | `GET A/builds/workers/{external_script_id}/builds` | Workers CI Read, Workers Metadata Read-Only | 100 |
 | `GET A/builds/builds?version_ids=` | Workers CI Read, Workers Metadata Read-Only | not paged, one version per call |
-| `GET A/workers/domains` | Workers Metadata Read-Only, Workers Scripts Read | 100 |
+| `GET A/workers/domains` | Workers Metadata Read-Only, Workers Scripts Read | not paged |
 | `GET /zones/{zone_id}/workers/routes` | Workers Routes Read | not paged |
-| `GET A/pages/projects`, `/{project_name}`, `/deployments` | Pages Metadata Read, Pages Read | 100 |
+| `GET A/pages/projects` | Pages Metadata Read, Pages Read | 10 |
+| `GET A/pages/projects/{project_name}` | the same | not paged |
+| `GET …/deployments` | the same | 25 |
 | `GET A/queues` | Queues Metadata Read, Queues Read | 100 |
 
 Builds hang on the Worker's immutable tag, not on its name, so the list of

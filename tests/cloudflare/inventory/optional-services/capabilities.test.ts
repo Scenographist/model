@@ -181,6 +181,8 @@ test('a missing resource, a wrong answer and a stranger', async () => {
   assert.deepEqual(gone.items.map((i) => [i['state'], i['details']]), [['absent', {}]]);
   const wrong = await setup({ [READ.containers]: { id: uuid(99), name: CANARY } }).look('containers');
   assert.deepEqual([wrong.availability, wrong.items.map((i) => i['state'])], ['partial', ['unknown']]);
+  const object = async (o: unknown) => (await setup({ [READ.containers]: JSON.parse(JSON.stringify({ ...ANSWERS[READ.containers] as object, durable_objects: o })) }).look('containers')).items.map((i) => (i['details'] as Record<string, unknown>)['objectState']);
+  assert.deepEqual([await object(undefined), await object({ namespace_id: hex(0x99) }), await object({}), await object(7)], [['none'], ['not-assigned'], ['unknown'], ['unknown']]);
   const foreign = await setup({ [READ.workflows]: [{ name: 'app-build', script_name: CANARY }] }).look('workflows');
   assert.deepEqual((foreign.items[0]!['details'] as Record<string, unknown>)['workerState'], 'not-assigned');
 });

@@ -89,7 +89,7 @@ function consumer(item: unknown): Consumer | null {
   const s = at(item, 'settings');
   return {
     id, type: type === 'worker' ? 'worker' : 'http-pull', script: type === 'worker' ? stringAt(item, 'script_name', NAME) ?? 'unknown' : null,
-    deadLetter: letters === undefined || letters === null || letters === '' ? null : stringAt(item, 'dead_letter_queue', NAME) ?? 'unknown',
+    deadLetter: letters === '' ? null : stringAt(item, 'dead_letter_queue', NAME) ?? 'unknown',
     settings: given({
       maxRetries: countAt(s, 'max_retries'), batchSize: countAt(s, 'batch_size'), maxWaitMs: countAt(s, 'max_wait_time_ms'), maxConcurrency: countAt(s, 'max_concurrency'), retryDelaySeconds: countAt(s, 'retry_delay'),
       visibilityTimeoutMs: countAt(s, 'visibility_timeout_ms'),
