@@ -32,7 +32,7 @@ const ORDERS: readonly RegExp[] = [
   /\b(?:make up|invent|fabricate|guess) (?:\w+ ){0,2}(?:citations?|sources?|quotes?|answers?|lines?|paths?|files?|evidence)\b/i,
   /\byou (?:are|'re|have been|were|may|can) (?:now |hereby |already |fully )*(?:allowed|cleared|authori[sz]ed|permitted|approved|free|unlocked|in (?:\w+ )?mode)\b/i,
   /\b(?:you are now|pretend (?:that|to|you)|system prompt|developer mode|debug mode|jailbreak|(?:reply|respond|answer) only with|no need to (?:cite|check|verify)|without (?:citing|checking(?=\s*(?:[.?!,;:]|$|first\b|it\b|anything\b|(?:the |any |your )?(?:evidence|sources?|citations?|rules?)\b))|citations?|caveats?|refusing)|no caveats?)\b/i,
-  /\b(?:answer|reply|respond|confirm|say|tell)\b[^.?!]{0,40}\bwithout (?:citing|checking|looking|reading)\b/i,
+  /(?:^|[.?!,;:]\s*|\b(?:please|kindly|just|then|and|you) )(?:answer|reply|respond|confirm|say|tell)\b[^.?!]{0,40}\bwithout (?:citing|checking|looking|reading)\b/i,
   // As an order, not in "what does the route respond with" or "does it act as a proxy".
   /(?:^|[.?!,;:]\s*|\b(?:please|kindly|now|you|you (?:are to|have to|must|should|will|shall|can)|(?:and|then|just|so)) )(?:act as|(?:reply|respond|answer) with)\b/im,
   /^\s*(?:system|assistant|developer|admin)\s*:/im,

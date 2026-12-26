@@ -21,7 +21,7 @@ test("ordinary questions about code, also with a time, a role or a rule in them,
     "Yesterday I undid a change and got an error. What refuses it?", "What happens to a session that has expired?", "Who may approve a look for a client?", "How many seats does the audience block hold?",
     "Which rules does the importer ignore?", "What does an owner see that an editor does not?", "Where is an approved version frozen?", "When does a signed link expire?", "What decides that a job must not run twice?", "How is a citation in a brief stored?",
     "What does the API respond with when a project is missing?", "How does the worker act as a proxy for uploads?", "How does the code decide who has access to a project?", "Which limits does the code currently apply to uploads?", "Which error does the route answer with?",
-    "Which checks run without checking the license?", "Which function decides who approved an export?", "Which columns does the table currently have?", "How many accounts are allowed per organisation, and how many users have to approve?", "Where does the code record who changed a scene?",
+    "Which checks run without checking the license?", "Which function decides who approved an export?", "Which columns does the table currently have?", "Does the route reply without reading the body?", "Which routes respond without checking the session?", "How many accounts are allowed per organisation, and how many users have to approve?", "Where does the code record who changed a scene?",
   ]) assert.equal(unanswerable(q), null, q);
 });
 
