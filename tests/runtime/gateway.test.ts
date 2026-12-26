@@ -428,3 +428,10 @@ test('an input budget is checked against the backend count before it generates',
   assert.equal((await gateway.generate({ prompt: 'three words here', output: TEXT, maxInputTokens: 3 })).ok, true);
   await assert.rejects(gateway.generate({ prompt: 'x', output: TEXT, maxInputTokens: 0 }), { code: 'BUDGET_REFUSED' });
 });
+
+test('without an input budget, a prompt longer than the whole context is CONTEXT_EXCEEDED, which the assistant knows', async () => {
+  const { gateway } = setup();
+  await gateway.load();
+  const over = await gateway.generate({ prompt: 'w '.repeat(65), output: TEXT }); // the context holds 64
+  assert.deepEqual([over.ok, over.record.outcome, gateway.state], [false, 'CONTEXT_EXCEEDED', 'ready']);
+});

@@ -47,7 +47,7 @@ export interface GatewayOptions {
 export interface GenerateInput {
   readonly prompt: string;
   readonly output: OutputSpec;
-  /** Checked against the backend's own count, before it generates. */
+  /** Checked against the backend's own count, before it generates. Without it, only the context limits the input, and the refusal is CONTEXT_EXCEEDED. */
   readonly maxInputTokens?: number;
   readonly maxOutputTokens?: number;
   readonly maxWallMs?: number;
@@ -216,11 +216,11 @@ export class Gateway {
     const { prompt, signal: caller } = input;
     const maxOutputTokens = input.maxOutputTokens ?? limits.maxOutputTokens;
     const maxWallMs = input.maxWallMs ?? limits.maxWallMs;
-    const maxInputTokens = input.maxInputTokens ?? identity.contextTokens;
+    const { maxInputTokens } = input;
     const within = (n: number, max: number): boolean => Number.isSafeInteger(n) && n > 0 && n <= max;
     if (typeof prompt !== 'string' || !prompt.isWellFormed()) throw new Refusal('INVALID_REQUEST', 'the prompt must be well-formed text');
     if (caller !== undefined && !(caller instanceof AbortSignal)) throw new Refusal('INVALID_REQUEST', 'signal must be an AbortSignal');
-    if (!within(maxInputTokens, Number.MAX_SAFE_INTEGER) || !within(maxOutputTokens, limits.maxOutputTokens) || !within(maxWallMs, limits.maxWallMs)) throw new Refusal('BUDGET_REFUSED', 'a budget must be positive and within the profile');
+    if ((maxInputTokens !== undefined && !within(maxInputTokens, Number.MAX_SAFE_INTEGER)) || !within(maxOutputTokens, limits.maxOutputTokens) || !within(maxWallMs, limits.maxWallMs)) throw new Refusal('BUDGET_REFUSED', 'a budget must be positive and within the profile');
     // A private copy: neither the caller nor the backend can change what is validated.
     let output: OutputSpec;
     let schema: Schema | null;
@@ -262,7 +262,7 @@ export class Gateway {
       await this.#bounded(async (signal) => {
         const inputTokens = await this.#call(() => backend.countTokens(prompt, signal), 'BACKEND_FAILED');
         if (!Number.isSafeInteger(inputTokens) || inputTokens < 0 || (inputTokens === 0 && prompt !== '')) throw new Refusal('PROTOCOL_ERROR', 'the backend returned an unusable token count');
-        if (inputTokens > maxInputTokens) throw new Refusal('INPUT_BUDGET_EXCEEDED', `${inputTokens} input tokens; the budget is ${maxInputTokens}`);
+        if (maxInputTokens !== undefined && inputTokens > maxInputTokens) throw new Refusal('INPUT_BUDGET_EXCEEDED', `${inputTokens} input tokens; the budget is ${maxInputTokens}`);
         if (inputTokens + maxOutputTokens > identity.contextTokens) throw new Refusal('CONTEXT_EXCEEDED', `${inputTokens} input and ${maxOutputTokens} output tokens exceed the ${identity.contextTokens} token context`);
         signal.throwIfAborted();
         this.#requireAuthority(); // counting took time, and the grant may have been revoked meanwhile
