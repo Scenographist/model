@@ -32,7 +32,7 @@ The first replays one good answer and one stalled request. The second runs the g
 
 **After loading.** The backend must report the same six identity fields. Any difference unloads it.
 
-**For each request.** The grant and memory are checked when it starts, and again after the prompt is counted. The prompt must fit in the context together with the full output budget. The number of events, the size of the output, token usage and wall time are all bounded. Work that blocks the thread past its deadline is refused when it returns.
+**For each request.** The grant and memory are checked when it starts, and again after the prompt is counted. The prompt must fit in the context together with the full output budget. The number of events, the size of the output, token usage and wall time are all bounded. A caller can also set a smaller input budget. Work that blocks the thread past its deadline is refused when it returns.
 
 **On the answer.** JSON is parsed with repeated keys refused, then checked against a private copy of a closed schema. A tool call must name an offered tool, and its arguments must match that tool's schema. The gateway never runs a tool.
 
