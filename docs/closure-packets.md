@@ -1,6 +1,6 @@
 # Closure packets
 
-One for each of the 68 open implementation issues, at `main` `850433b`. The short form is [completion-matrix.md](completion-matrix.md).
+One for each of the 68 open implementation issues, at `main` `48bf4a5`. The short form is [completion-matrix.md](completion-matrix.md).
 
 **No issue can close now**, because none has an independent review by a person. The reviewer checks the criteria, runs the tests, and writes in the issue: their name, the commit, the result and any limit. Then the issue can close.
 
@@ -17,10 +17,10 @@ The state of each criterion was judged by agents that did not write the code. A 
 | | |
 | --- | --- |
 | Source | bin/, src/core/, src/cli/, src/net/guard.ts, src/testing/, docs/decisions/0001-workspace.md |
-| On main in | `fbe1ae8` |
+| On main in | `48bf4a5` |
 | Tests | `node bin/run-tests.mjs tests/smoke/doctor.test.ts tests/smoke/network.test.ts tests/smoke/repository.test.ts tests/core/clock.test.ts tests/core/json-schema.test.ts` |
 | Agent review | No finding is known. |
-| Continues in | [163](https://github.com/Scenographist/model/pull/163) |
+| Continues in | - |
 | Can close | No |
 
 ### #3 Product lock and source map
@@ -34,15 +34,15 @@ The state of each criterion was judged by agents that did not write the code. A 
 | | |
 | --- | --- |
 | Source | src/product/, contracts/product-lock.json |
-| On main in | `b36797f` |
+| On main in | `48bf4a5` |
 | Tests | `node bin/run-tests.mjs tests/product/inventory.test.ts tests/product/reader.test.ts` |
-| Agent review | No finding is known on `main`, but the open part of the work has no review yet. |
-| Continues in | [159](https://github.com/Scenographist/model/pull/159), [163](https://github.com/Scenographist/model/pull/163) |
+| Agent review | No finding is known. The part from #159 has no review of any kind. |
+| Continues in | - |
 | Can close | No |
 
 ### #4 Research reconciliation
 
-**BLOCKED ON OWNER DECISION.** #182 repairs a conflict that a missing License column hides. The owner has to allow reading the real Drive exports and name who checks counts and rights. Then the real import runs.
+**BLOCKED ON OWNER DECISION.** The owner has to allow reading the real Drive exports and name who checks counts and rights. Then the real import runs.
 
 - met in simulation only: Reruns are idempotent. tests/research/reconcile.test.ts:149 'the same input gives the same bytes in any manifest order', invented rows only.
 - met in simulation only: Every row has one disposition and locator. tests/research/reconcile.test.ts:44, invented rows only.
@@ -52,10 +52,10 @@ The state of each criterion was judged by agents that did not write the code. A 
 | | |
 | --- | --- |
 | Source | src/research |
-| On main in | `3f3c47e` |
+| On main in | `48bf4a5` |
 | Tests | `node bin/run-tests.mjs tests/research/*.test.ts` |
 | Agent review | No finding is known. |
-| Continues in | [182](https://github.com/Scenographist/model/pull/182), [195](https://github.com/Scenographist/model/pull/195) |
+| Continues in | - |
 | Can close | No |
 
 ### #5 Quarantine and zero-egress policy
@@ -69,10 +69,10 @@ The state of each criterion was judged by agents that did not write the code. A 
 | | |
 | --- | --- |
 | Source | src/policy/ |
-| On main in | `93e84a0` |
+| On main in | `48bf4a5` |
 | Tests | `node bin/run-tests.mjs tests/policy/engine.test.ts tests/policy/quarantine.test.ts` |
 | Agent review | No finding is known. |
-| Continues in | [163](https://github.com/Scenographist/model/pull/163), [195](https://github.com/Scenographist/model/pull/195) |
+| Continues in | - |
 | Can close | No |
 
 ### #6 Signed admissions
@@ -87,15 +87,15 @@ The state of each criterion was judged by agents that did not write the code. A 
 | | |
 | --- | --- |
 | Source | src/admission/, docs/decisions/admission-gap.md |
-| On main in | `93e84a0` |
+| On main in | `48bf4a5` |
 | Tests | `node bin/run-tests.mjs tests/admission/admission.test.ts` |
 | Agent review | No finding is known. |
-| Continues in | [158](https://github.com/Scenographist/model/pull/158), [163](https://github.com/Scenographist/model/pull/163) |
+| Continues in | - |
 | Can close | No |
 
 ### #7 Blind evaluation contracts
 
-**READY FOR INDEPENDENT REVIEW.** Only the review by a person. Before any qualification, independent people have to write sealed tasks. The request is in #164.
+**READY FOR INDEPENDENT REVIEW.** Only the review by a person. Before any qualification, independent people have to write sealed tasks. The request came with #164.
 
 - met: No shared lineage crosses a split.
 - met: Each task has an independent scorer and a negative control.
@@ -105,10 +105,10 @@ The state of each criterion was judged by agents that did not write the code. A 
 | | |
 | --- | --- |
 | Source | src/evaluation/contracts/, docs/evaluation.md |
-| On main in | `058935a` |
+| On main in | `48bf4a5` |
 | Tests | `node bin/run-tests.mjs tests/evaluation/contracts/oracle.test.ts tests/evaluation/contracts/product-parity.test.ts tests/evaluation/contracts/regressions.test.ts tests/evaluation/contracts/splits.test.ts tests/evaluation/contracts/trial.test.ts` |
-| Agent review | No finding is known on `main`, but the open part of the work has no review yet. |
-| Continues in | [164](https://github.com/Scenographist/model/pull/164) |
+| Agent review | No finding is known. The part from #164 has no review of any kind. |
+| Continues in | - |
 | Can close | No |
 
 ### #8 Scene contract binding
@@ -142,17 +142,17 @@ The state of each criterion was judged by agents that did not write the code. A 
 | | |
 | --- | --- |
 | Source | src/index/, scripts/measure-index.ts, docs/symbol-index.md |
-| On main in | `b36797f` |
+| On main in | `48bf4a5` |
 | Tests | `node bin/run-tests.mjs tests/index/index.test.ts tests/index/product.test.ts` |
 | Agent review | No finding is known. |
-| Continues in | [170](https://github.com/Scenographist/model/pull/170) |
+| Continues in | - |
 | Can close | No |
 
 ### #10 Permission-aware retrieval
 
-**READY FOR AUTHORIZED MERGE.** Merge #170, which measures latency by domain. Then the review.
+**READY FOR INDEPENDENT REVIEW.** Only the review by a person.
 
-- in part: Report recall@5, MRR@10, unsupported citations, latency and abstention by domain. src/retrieval/evaluate.ts:54 gives all by domain except latencyMs, which is overall only; 21 invented queries.
+- met: Report recall@5, MRR@10, unsupported citations, latency and abstention by domain. Brought by #166 and #170.
 - met: No denied or stale hit, count, score or snippet is observable. tests/retrieval/retrieval.test.ts:54, :63, :83, :106.
 - met: Optional ranking stays off without measured benefit. tests/retrieval/retrieval.test.ts:213 (default is exact+lexical), :159.
 - waits for a person: independent review before closure.
@@ -160,10 +160,10 @@ The state of each criterion was judged by agents that did not write the code. A 
 | | |
 | --- | --- |
 | Source | src/retrieval |
-| On main in | `3f3c47e` |
+| On main in | `48bf4a5` |
 | Tests | `node bin/run-tests.mjs tests/retrieval/*.test.ts` |
-| Agent review | No finding is known on `main`, but the open part of the work has no review yet. |
-| Continues in | [166](https://github.com/Scenographist/model/pull/166), [170](https://github.com/Scenographist/model/pull/170) |
+| Agent review | No finding is known. The part from #166 has no review of any kind. |
+| Continues in | - |
 | Can close | No |
 
 ### #13 Local inference benchmarks
@@ -178,10 +178,10 @@ The state of each criterion was judged by agents that did not write the code. A 
 | | |
 | --- | --- |
 | Source | src/bench/hardware |
-| On main in | `3b3f5ca` |
+| On main in | `48bf4a5` |
 | Tests | `node bin/run-tests.mjs tests/bench/hardware/*.test.ts` |
-| Agent review | No finding is known on `main`, but the open part of the work has no review yet. |
-| Continues in | [166](https://github.com/Scenographist/model/pull/166) |
+| Agent review | No finding is known. The part from #166 has no review of any kind. |
+| Continues in | - |
 | Can close | No |
 
 ### #14 Read-only repository assistant
@@ -241,7 +241,7 @@ The state of each criterion was judged by agents that did not write the code. A 
 
 ### #17 Isolated code changes
 
-**READY FOR INDEPENDENT REVIEW.** Only the review by a person.
+**BLOCKED ON TECHNICAL IMPLEMENTATION.** A sandboxed job can outlive an owner that is killed in the first milliseconds (reproduced on `main`). The repair is on the branch `claude/17-orphan-jobs` and has no pull request yet.
 
 - met: The verifier reproduces the intended failure and repair on identical bytes.
 - met: Changed commands, model-generated shell text, disallowed paths and unavailable containment are refused.
@@ -252,7 +252,7 @@ The state of each criterion was judged by agents that did not write the code. A 
 | Source | src/execution/ |
 | On main in | `93e84a0` |
 | Tests | `node bin/run-tests.mjs tests/execution/engineering.test.ts` |
-| Agent review | No finding is known. |
+| Agent review | A job can outlive its killed owner. Open. |
 | Continues in | - |
 | Can close | No |
 
@@ -310,7 +310,7 @@ The state of each criterion was judged by agents that did not write the code. A 
 
 ### #21 Frozen scene fixtures
 
-**READY FOR INDEPENDENT REVIEW.** Only the review by a person. Three frozen answers were disputed. #190 works them out again, and the reviewer should look at them.
+**READY FOR INDEPENDENT REVIEW.** Only the review by a person. Three frozen answers were disputed and worked out again in #190. The reviewer should look at them.
 
 - met: At least one valid and one known-failing case per domain.
 - met: A failed comparison emits a diff without modifying an expected file.
@@ -320,10 +320,10 @@ The state of each criterion was judged by agents that did not write the code. A 
 | | |
 | --- | --- |
 | Source | src/scene/fixtures/ |
-| On main in | `850433b` |
-| Tests | `node bin/run-tests.mjs tests/scene/fixtures/fixtures.test.ts tests/scene/fixtures/product-parity.test.ts tests/scene/fixtures/regressions.test.ts tests/scene/golden.test.ts` |
+| On main in | `48bf4a5` |
+| Tests | `node bin/run-tests.mjs tests/scene/fixtures/fixtures.test.ts tests/scene/fixtures/product-parity.test.ts tests/scene/fixtures/regressions.test.ts tests/scene/fixtures/witnesses.test.ts tests/scene/golden.test.ts` |
 | Agent review | The defects that agent reviews found are repaired in #203, which is on `main`. |
-| Continues in | [190](https://github.com/Scenographist/model/pull/190) |
+| Continues in | - |
 | Can close | No |
 
 ### #22 Typed edit proposals and undo
@@ -339,17 +339,17 @@ The state of each criterion was judged by agents that did not write the code. A 
 | | |
 | --- | --- |
 | Source | src/scene/proposals/ |
-| On main in | `b36797f` |
+| On main in | `48bf4a5` |
 | Tests | `node bin/run-tests.mjs tests/scene/proposals/proposals.test.ts` |
 | Agent review | No finding is known. |
-| Continues in | [190](https://github.com/Scenographist/model/pull/190) |
+| Continues in | - |
 | Can close | No |
 
 ### #23 Geometry verification
 
-**READY FOR AUTHORIZED MERGE.** Merge #187: 12 of 20 operations lack a kind of case, and a volume is given for some meshes that are not solids. Then the review.
+**READY FOR INDEPENDENT REVIEW.** Only the review by a person.
 
-- in part: Each predicate has boundary, normal and counterexample fixtures. Counted from src/spatial/geometry/cases.ts: 8 of 20 operations have all three. reference.test.ts:23 is named 'every predicate' but lists only those 8.
+- met: Each predicate has boundary, normal and counterexample fixtures. Brought by #187.
 - met: Numeric comparisons use declared absolute plus relative error against an independent reference. tests/spatial/geometry/reference.test.ts:17, product.test.ts:30 and :36 (passed with the pinned product).
 - met: Classify unsupported results explicitly. tests/spatial/geometry/reference.test.ts:214, product.test.ts:30.
 - waits for a person: independent review before closure.
@@ -357,10 +357,10 @@ The state of each criterion was judged by agents that did not write the code. A 
 | | |
 | --- | --- |
 | Source | src/spatial/geometry |
-| On main in | `058935a` |
+| On main in | `48bf4a5` |
 | Tests | `node bin/run-tests.mjs tests/spatial/geometry/*.test.ts` |
 | Agent review | No finding is known. |
-| Continues in | [187](https://github.com/Scenographist/model/pull/187) |
+| Continues in | - |
 | Can close | No |
 
 ### #24 Clearance, sight and routes
@@ -368,17 +368,17 @@ The state of each criterion was judged by agents that did not write the code. A 
 **READY FOR INDEPENDENT REVIEW.** Only the review by a person.
 
 - met: Known blocked paths and opaque occlusions yield zero false clear results in the mandatory suite.
-- met: Unknown scale or height abstains.
+- in part: Unknown scale or height abstains.
 - met: Report FP/FN counts separately by claim.
 - waits for a person: independent review before closure.
 
 | | |
 | --- | --- |
 | Source | src/spatial/routes/ |
-| On main in | `850433b` |
+| On main in | `48bf4a5` |
 | Tests | `node bin/run-tests.mjs tests/spatial/routes/clearance.test.ts tests/spatial/routes/independence.test.ts tests/spatial/routes/sight.test.ts` |
 | Agent review | The defects that agent reviews found are repaired in #203, which is on `main`. |
-| Continues in | [190](https://github.com/Scenographist/model/pull/190) |
+| Continues in | - |
 | Can close | No |
 
 ### #25 Scene questions with evidence
@@ -411,10 +411,10 @@ The state of each criterion was judged by agents that did not write the code. A 
 | | |
 | --- | --- |
 | Source | src/production/render/, src/scene/look/ |
-| On main in | `058935a` |
-| Tests | `node bin/run-tests.mjs tests/production/render/product-parity.test.ts tests/production/render/regressions.test.ts tests/production/render/render.test.ts tests/production/render/viewport.test.ts tests/scene/look/drawn.test.ts tests/scene/look/look.test.ts` |
+| On main in | `48bf4a5` |
+| Tests | `node bin/run-tests.mjs tests/production/render/product-parity.test.ts tests/production/render/receipts.test.ts tests/production/render/regressions.test.ts tests/production/render/render.test.ts tests/production/render/viewport.test.ts tests/scene/look/drawn.test.ts tests/scene/look/look.test.ts` |
 | Agent review | No finding is known. |
-| Continues in | [191](https://github.com/Scenographist/model/pull/191) |
+| Continues in | - |
 | Can close | No |
 
 ### #28 CAD and BIM fidelity
@@ -436,20 +436,20 @@ The state of each criterion was judged by agents that did not write the code. A 
 
 ### #29 Seven receiver profiles
 
-**READY FOR AUTHORIZED MERGE.** Merge #197: a returned file with problems counts as a passed round trip. Then the review.
+**READY FOR INDEPENDENT REVIEW.** Only the review by a person.
 
 - met: All seven profiles have one positive and one loss fixture.
 - met: No parser or synthetic result can qualify an application.
-- in part: Fail any mandatory loss for its intended use.
+- met: Fail any mandatory loss for its intended use.
 - waits for a person: independent review before closure.
 
 | | |
 | --- | --- |
 | Source | src/production/receivers/ |
-| On main in | `f4e4cbe` |
+| On main in | `48bf4a5` |
 | Tests | `node bin/run-tests.mjs tests/production/receivers/receivers.test.ts tests/production/receivers/product.test.ts` |
 | Agent review | No finding is known. |
-| Continues in | [197](https://github.com/Scenographist/model/pull/197) |
+| Continues in | - |
 | Can close | No |
 
 ### #30 Cue and sensor replay
@@ -466,7 +466,7 @@ The state of each criterion was judged by agents that did not write the code. A 
 | --- | --- |
 | Source | src/production/rehearsal/ |
 | On main in | `058935a` |
-| Tests | `node bin/run-tests.mjs tests/production/rehearsal/product-parity.test.ts tests/production/rehearsal/regressions.test.ts tests/production/rehearsal/rehearsal.test.ts` |
+| Tests | `node bin/run-tests.mjs tests/production/rehearsal/cues.test.ts tests/production/rehearsal/product-parity.test.ts tests/production/rehearsal/regressions.test.ts tests/production/rehearsal/rehearsal.test.ts` |
 | Agent review | No finding is known. |
 | Continues in | - |
 | Can close | No |
@@ -501,10 +501,10 @@ The state of each criterion was judged by agents that did not write the code. A 
 | | |
 | --- | --- |
 | Source | src/production/rights/ |
-| On main in | `3f3c47e` |
+| On main in | `48bf4a5` |
 | Tests | `node bin/run-tests.mjs tests/production/rights/rights.test.ts` |
 | Agent review | No finding is known. |
-| Continues in | [199](https://github.com/Scenographist/model/pull/199) |
+| Continues in | - |
 | Can close | No |
 
 ### #33 Second revision, four handoffs
@@ -536,10 +536,10 @@ The state of each criterion was judged by agents that did not write the code. A 
 | | |
 | --- | --- |
 | Source | src/multimodal/ |
-| On main in | `3f3c47e` |
+| On main in | `48bf4a5` |
 | Tests | `node bin/run-tests.mjs tests/multimodal/multimodal.test.ts` |
 | Agent review | No finding is known. |
-| Continues in | [177](https://github.com/Scenographist/model/pull/177) |
+| Continues in | - |
 | Can close | No |
 
 ### #35 Layout alternatives
@@ -573,28 +573,28 @@ The state of each criterion was judged by agents that did not write the code. A 
 | | |
 | --- | --- |
 | Source | src/evaluation/readiness/, docs/pilot/README.md |
-| On main in | `058935a` |
+| On main in | `48bf4a5` |
 | Tests | `node bin/run-tests.mjs tests/evaluation/readiness/readiness.test.ts` |
-| Agent review | No finding is known on `main`, but the open part of the work has no review yet. |
-| Continues in | [169](https://github.com/Scenographist/model/pull/169) |
+| Agent review | No finding is known. The part from #169 has no review of any kind. |
+| Continues in | - |
 | Can close | No |
 
 ### #37 Matched blind trials
 
-**READY FOR AUTHORIZED MERGE.** Merge #186, which stops adding work classes together. Then the review.
+**READY FOR INDEPENDENT REVIEW.** Only the review by a person.
 
 - met: Fixture arms and real scores remain distinct. src/evaluation/trials/report.ts:207, tests/evaluation/trials/trials.test.ts:184.
-- in part: No pooling across task classes or changing thresholds after the run. Thresholds: trials.test.ts:81. Pooling remains: report.ts:208 gives one rate per area over several classes. PR #186 changes it.
+- met: No pooling across task classes or changing thresholds after the run. Brought by #186.
 - met: Insufficient, contaminated or unauthorized comparisons remain blocked. tests/evaluation/trials/trials.test.ts:57, :117, :130.
 - waits for a person: independent review before closure.
 
 | | |
 | --- | --- |
 | Source | src/evaluation/trials |
-| On main in | `058935a` |
+| On main in | `48bf4a5` |
 | Tests | `node bin/run-tests.mjs tests/evaluation/trials/*.test.ts` |
-| Agent review | No finding is known on `main`, but the open part of the work has no review yet. |
-| Continues in | [186](https://github.com/Scenographist/model/pull/186) |
+| Agent review | No finding is known. The part from #186 has no review of any kind. |
+| Continues in | - |
 | Can close | No |
 
 ### #38 Local evaluation dashboard
@@ -609,15 +609,15 @@ The state of each criterion was judged by agents that did not write the code. A 
 | | |
 | --- | --- |
 | Source | src/reporting/ |
-| On main in | `058935a` |
+| On main in | `48bf4a5` |
 | Tests | `node bin/run-tests.mjs tests/reporting/reporting.test.ts` |
-| Agent review | No finding is known on `main`, but the open part of the work has no review yet. |
-| Continues in | [186](https://github.com/Scenographist/model/pull/186) |
+| Agent review | No finding is known. The part from #186 has no review of any kind. |
+| Continues in | - |
 | Can close | No |
 
 ### #39 Research gap queue
 
-**READY FOR AUTHORIZED MERGE.** Merge #183: the queue loses the second issue of a repeated receipt and accepts a failure from the future. Then the review.
+**READY FOR INDEPENDENT REVIEW.** Only the review by a person.
 
 - met: Repeated failures generate one traceable request.
 - met: An unverified response cannot enter memory.
@@ -627,10 +627,10 @@ The state of each criterion was judged by agents that did not write the code. A 
 | | |
 | --- | --- |
 | Source | src/research/gaps/ |
-| On main in | `3f3c47e` |
+| On main in | `48bf4a5` |
 | Tests | `node bin/run-tests.mjs tests/research/gaps/gaps.test.ts` |
 | Agent review | No finding is known. |
-| Continues in | [183](https://github.com/Scenographist/model/pull/183) |
+| Continues in | - |
 | Can close | No |
 
 ### #40 Adaptation decision
@@ -663,15 +663,15 @@ The state of each criterion was judged by agents that did not write the code. A 
 | | |
 | --- | --- |
 | Source | src/evaluation/commissioning/, src/cli/commands/commissioning.ts |
-| On main in | `8eec3f2` |
+| On main in | `48bf4a5` |
 | Tests | `node bin/run-tests.mjs tests/evaluation/commissioning/commissioning.test.ts` |
-| Agent review | No finding is known on `main`, but the open part of the work has no review yet. |
-| Continues in | [169](https://github.com/Scenographist/model/pull/169) |
+| Agent review | No finding is known. The part from #169 has no review of any kind. |
+| Continues in | - |
 | Can close | No |
 
 ### #61 Reject repeated indexed triangles before trusting mesh volume or genus
 
-**BLOCKED ON TECHNICAL IMPLEMENTATION.** The product has to refuse a doubled triangle, and the pin has to move. #187 closes the way through the model adapter only in part.
+**BLOCKED ON TECHNICAL IMPLEMENTATION.** The product has to refuse a doubled triangle, and the pin has to move. The model adapter closes the way only in part.
 
 - in part: Two-copy cases report one duplicate, false watertight, null genus; box, prism, torus keep their topology. Model reference meets it (topology.test.ts:33, :37). The pinned product oracle still reports watertight true and genus 0 for duplicate/reversed and duplicate/cube-beside-sheet (topology.test.ts:66).
 - in part: Product fix and comparison tracked separately; never promote raw volume on refused inputs. Tracked separately. But src/spatial/geometry/product.ts:38 returned volume 1 for the cube beside a doubled sheet and 0 for the reversed sheet when run at the pin.
@@ -681,10 +681,10 @@ The state of each criterion was judged by agents that did not write the code. A 
 | | |
 | --- | --- |
 | Source | src/spatial/geometry/mesh.ts, src/spatial/geometry/topology-cases.ts, src/spatial/geometry/product.ts |
-| On main in | `058935a` |
+| On main in | `48bf4a5` |
 | Tests | `node bin/run-tests.mjs tests/spatial/geometry/topology.test.ts tests/spatial/geometry/reference.test.ts` |
 | Agent review | No finding is known. |
-| Continues in | [187](https://github.com/Scenographist/model/pull/187) |
+| Continues in | - |
 | Can close | No |
 
 ### #72 Freeze the broker boundary and integration decision
@@ -698,10 +698,10 @@ The state of each criterion was judged by agents that did not write the code. A 
 | | |
 | --- | --- |
 | Source | src/cloudflare/architecture/boundary |
-| On main in | `82f8bf3` |
+| On main in | `48bf4a5` |
 | Tests | `node bin/run-tests.mjs tests/cloudflare/architecture/boundary/*.test.ts` |
 | Agent review | No finding is known. |
-| Continues in | [162](https://github.com/Scenographist/model/pull/162) |
+| Continues in | - |
 | Can close | No |
 
 ### #74 Deterministic two-tenant transport and fault simulator
@@ -715,15 +715,15 @@ The state of each criterion was judged by agents that did not write the code. A 
 | | |
 | --- | --- |
 | Source | src/cloudflare/verification/simulator |
-| On main in | `040886b` |
+| On main in | `48bf4a5` |
 | Tests | `node bin/run-tests.mjs tests/cloudflare/verification/simulator/simulator.test.ts` |
-| Agent review | No finding is known on `main`, but the open part of the work has no review yet. |
-| Continues in | [161](https://github.com/Scenographist/model/pull/161), [189](https://github.com/Scenographist/model/pull/189) |
+| Agent review | No finding is known on `main`, but the open part of the work has no review yet. The part from #161 has no review of any kind. |
+| Continues in | [189](https://github.com/Scenographist/model/pull/189) |
 | Can close | No |
 
 ### #75 Trusted project profiles, scoped handles and credential lifetimes
 
-**READY FOR INDEPENDENT REVIEW.** Only the review by a person. The operation `identity.inspect` waits for it too.
+**READY FOR INDEPENDENT REVIEW.** Only the review by a person.
 
 - met: Expired, revoked and unverified grants are denied before use, no fallback profile. tests/cloudflare/identity/profile/authority.test.ts:239, :134, :145, :261, :702.
 - met: Equal aliases under different tenants cannot cross; a rotated token cannot reuse an old cursor. tests/cloudflare/identity/profile/authority.test.ts:27, :74.
@@ -732,10 +732,10 @@ The state of each criterion was judged by agents that did not write the code. A 
 | | |
 | --- | --- |
 | Source | src/cloudflare/identity/profile |
-| On main in | `e05c5d1` |
+| On main in | `48bf4a5` |
 | Tests | `node bin/run-tests.mjs tests/cloudflare/identity/profile/*.test.ts` |
-| Agent review | No finding is known on `main`, but the open part of the work has no review yet. |
-| Continues in | [175](https://github.com/Scenographist/model/pull/175) |
+| Agent review | No finding is known. The part from #175 has no review of any kind. |
+| Continues in | - |
 | Can close | No |
 
 ### #82 Typed transport, pagination, retries and sanitized errors
@@ -749,10 +749,10 @@ The state of each criterion was judged by agents that did not write the code. A 
 | | |
 | --- | --- |
 | Source | src/cloudflare/architecture/transport |
-| On main in | `040886b` |
+| On main in | `48bf4a5` |
 | Tests | `node bin/run-tests.mjs tests/cloudflare/architecture/transport/*.test.ts` |
 | Agent review | No finding is known. |
-| Continues in | [162](https://github.com/Scenographist/model/pull/162), [173](https://github.com/Scenographist/model/pull/173) |
+| Continues in | - |
 | Can close | No |
 
 ### #83 Operation policy and one-use human approvals
@@ -800,10 +800,10 @@ The state of each criterion was judged by agents that did not write the code. A 
 | | |
 | --- | --- |
 | Source | src/cloudflare/inventory/graph |
-| On main in | `040886b` |
+| On main in | `48bf4a5` |
 | Tests | `node bin/run-tests.mjs tests/cloudflare/inventory/graph/*.test.ts` |
 | Agent review | No finding is known. |
-| Continues in | [150](https://github.com/Scenographist/model/pull/150), [171](https://github.com/Scenographist/model/pull/171), [196](https://github.com/Scenographist/model/pull/196) |
+| Continues in | [171](https://github.com/Scenographist/model/pull/171) |
 | Can close | No |
 
 ### #86 Reconcile Worker versions, source, bindings, routes, builds and Pages
@@ -817,10 +817,10 @@ The state of each criterion was judged by agents that did not write the code. A 
 | | |
 | --- | --- |
 | Source | src/cloudflare/inventory/worker-map |
-| On main in | `d6bff39` |
+| On main in | `48bf4a5` |
 | Tests | `node bin/run-tests.mjs tests/cloudflare/inventory/worker-map/config.test.ts tests/cloudflare/inventory/worker-map/inspect.test.ts tests/cloudflare/inventory/worker-map/integrated.test.ts` |
 | Agent review | No finding is known. |
-| Continues in | [150](https://github.com/Scenographist/model/pull/150), [196](https://github.com/Scenographist/model/pull/196) |
+| Continues in | - |
 | Can close | No |
 
 ### #87 Inspect D1, R2, KV, queue consumers and Durable Objects
@@ -834,15 +834,15 @@ The state of each criterion was judged by agents that did not write the code. A 
 | | |
 | --- | --- |
 | Source | src/cloudflare/inventory/state-map |
-| On main in | `d6bff39` |
+| On main in | `48bf4a5` |
 | Tests | `node bin/run-tests.mjs tests/cloudflare/inventory/state-map/inspect.test.ts tests/cloudflare/inventory/state-map/integrated.test.ts tests/cloudflare/inventory/state-map/schema.test.ts` |
 | Agent review | No finding is known. |
-| Continues in | [196](https://github.com/Scenographist/model/pull/196) |
+| Continues in | - |
 | Can close | No |
 
 ### #88 Discover optional AI, Vectorize, Workflow and Container capabilities
 
-**READY FOR AUTHORIZED MERGE.** Merge #198, which stops counting versions of other workflows. Then the review.
+**READY FOR INDEPENDENT REVIEW.** Only the review by a person.
 
 - met: A disabled adapter makes zero calls. A catalogue entry never implies a deployed binding.
 - met: A missing Containers permission declaration fails closed and does not disable other providers.
@@ -851,10 +851,10 @@ The state of each criterion was judged by agents that did not write the code. A 
 | | |
 | --- | --- |
 | Source | src/cloudflare/inventory/optional-services |
-| On main in | `d6bff39` |
+| On main in | `48bf4a5` |
 | Tests | `node bin/run-tests.mjs tests/cloudflare/inventory/optional-services/capabilities.test.ts` |
 | Agent review | No finding is known. |
-| Continues in | [173](https://github.com/Scenographist/model/pull/173), [198](https://github.com/Scenographist/model/pull/198) |
+| Continues in | - |
 | Can close | No |
 
 ### #89 Compile validated change plans from scoped intent and ownership
@@ -868,10 +868,10 @@ The state of each criterion was judged by agents that did not write the code. A 
 | | |
 | --- | --- |
 | Source | src/cloudflare/changes/planner, src/cloudflare/architecture/broker-release/host |
-| On main in | `e05c5d1` |
+| On main in | `48bf4a5` |
 | Tests | `node bin/run-tests.mjs tests/cloudflare/changes/planner/*.test.ts tests/cloudflare/architecture/broker-release/planned.test.ts` |
 | Agent review | No finding is known. |
-| Continues in | [188](https://github.com/Scenographist/model/pull/188), [193](https://github.com/Scenographist/model/pull/193) |
+| Continues in | [193](https://github.com/Scenographist/model/pull/193) |
 | Can close | No |
 
 ### #90 Collect DNS, TLS, WAF, Access and API Shield evidence
@@ -885,10 +885,10 @@ The state of each criterion was judged by agents that did not write the code. A 
 | | |
 | --- | --- |
 | Source | src/cloudflare/posture/controls |
-| On main in | `d6bff39` |
+| On main in | `48bf4a5` |
 | Tests | `node bin/run-tests.mjs tests/cloudflare/posture/controls/*.test.ts` |
 | Agent review | No finding is known. |
-| Continues in | [171](https://github.com/Scenographist/model/pull/171), [173](https://github.com/Scenographist/model/pull/173) |
+| Continues in | [171](https://github.com/Scenographist/model/pull/171) |
 | Can close | No |
 
 ### #91 Query Worker analytics, queue health and security events
@@ -953,10 +953,10 @@ The state of each criterion was judged by agents that did not write the code. A 
 | | |
 | --- | --- |
 | Source | src/cloudflare/mcp/server, src/cloudflare/mcp/host |
-| On main in | `040886b` |
+| On main in | `48bf4a5` |
 | Tests | `node bin/run-tests.mjs tests/cloudflare/mcp/server/*.test.ts tests/cloudflare/mcp/host/*.test.ts` |
 | Agent review | No finding is known. |
-| Continues in | [198](https://github.com/Scenographist/model/pull/198) |
+| Continues in | - |
 | Can close | No |
 
 ### #95 Evaluate defensive baselines and verify remediation
@@ -1012,19 +1012,19 @@ The state of each criterion was judged by agents that did not write the code. A 
 
 ### #98 Gate DNS, route, TLS, WAF, Access and secret recipes
 
-**READY FOR AUTHORIZED MERGE.** Merge #193 and #188, which has the tests for all nine variants. Then the review.
+**READY FOR AUTHORIZED MERGE.** Merge #193. Then the review.
 
-- in part: All variants reject wrong zone, stale state, absent scope, replayed approval or unowned dependency. Stale state is tested for all nine variants (edge.test.ts:109). Absent scope and wrong zone are tested for DNS edit only (edge.test.ts:67), replay for TLS only (:97). A temporary probe in this audit saw all nine refuse with no write; that proof is not in the repository.
+- met: All variants reject wrong zone, stale state, absent scope, replayed approval or unowned dependency. tests/cloudflare/changes/hosted/refusals.test.ts:55 has eight variants under the real policy, where Access stays closed; :150 has all nine in the five cases, on the planner alone.
 - met: Secret projections hold only opaque refs; TTL lag is pending. tests/cloudflare/changes/edge-changes/edge.test.ts:195, :144; changes/hosted/edge.test.ts:66.
 - waits for a person: independent review before closure.
 
 | | |
 | --- | --- |
 | Source | src/cloudflare/changes/edge-changes, src/cloudflare/changes/hosted |
-| On main in | `e05c5d1` |
+| On main in | `48bf4a5` |
 | Tests | `node bin/run-tests.mjs tests/cloudflare/changes/edge-changes/*.test.ts tests/cloudflare/changes/hosted/edge.test.ts` |
 | Agent review | No finding is known. |
-| Continues in | [188](https://github.com/Scenographist/model/pull/188), [193](https://github.com/Scenographist/model/pull/193) |
+| Continues in | [193](https://github.com/Scenographist/model/pull/193) |
 | Can close | No |
 
 ### #99 Verify paired releases and rehearse compatible rollback
@@ -1046,7 +1046,7 @@ The state of each criterion was judged by agents that did not write the code. A 
 
 ### #100 Cancellable MCP jobs, scoped sessions and optional HTTP
 
-**READY FOR INDEPENDENT REVIEW.** Only the review by a person. The HTTP contract, which is off, refuses a renewed token until #198.
+**READY FOR INDEPENDENT REVIEW.** Only the review by a person. The HTTP contract is off.
 
 - met: A cancelled queued job sends nothing; disconnect after send gives one journalled effect or unknown. tests/cloudflare/mcp/jobs/manager.test.ts 'cancelled in the queue', 'a lost answer gives one effect or unknown'; mcp/host/host.test.ts:255; changes/hosted/jobs.test.ts:99.
 - met: Another tenant's job handle leaks nothing; session expiry and revoked leases stop new work. tests/cloudflare/mcp/jobs/manager.test.ts 'a handle of someone else', 'a worker that lost its lease cannot send', 'an ended session submits nothing'; host.test.ts:87.
@@ -1055,15 +1055,15 @@ The state of each criterion was judged by agents that did not write the code. A 
 | | |
 | --- | --- |
 | Source | src/cloudflare/mcp/jobs, src/cloudflare/changes/hosted/jobs.ts |
-| On main in | `e05c5d1` |
+| On main in | `48bf4a5` |
 | Tests | `node bin/run-tests.mjs tests/cloudflare/mcp/jobs/*.test.ts tests/cloudflare/mcp/host/*.test.ts tests/cloudflare/changes/hosted/jobs.test.ts` |
 | Agent review | No finding is known. |
-| Continues in | [192](https://github.com/Scenographist/model/pull/192), [198](https://github.com/Scenographist/model/pull/198) |
+| Continues in | - |
 | Can close | No |
 
 ### #101 Validate Claude Code, Codex and MLX client compatibility
 
-**BLOCKED ON EXTERNAL VALIDATION.** Claude Code, Codex and a local MLX model have to run against the server. #157 has the first, without a model.
+**BLOCKED ON EXTERNAL VALIDATION.** Claude Code, Codex and a local MLX model have to run against the server. Claude Code did, without a model.
 
 - met in simulation only: All four harnesses agree on authorization and normalized evidence. tests/cloudflare/mcp/clients/suite.test.ts 'all four clients agree': all four clients are imitations (docs/cloudflare/mcp/clients.md:3).
 - met: Unusable clients abstain; no simulated result is marked as real interoperability. tests/cloudflare/mcp/clients/suite.test.ts 'a model without tool support abstains', 'a simulation is never called tested'.
@@ -1072,15 +1072,15 @@ The state of each criterion was judged by agents that did not write the code. A 
 | | |
 | --- | --- |
 | Source | src/cloudflare/mcp/clients |
-| On main in | `040886b` |
+| On main in | `48bf4a5` |
 | Tests | `node bin/run-tests.mjs tests/cloudflare/mcp/clients/*.test.ts` |
 | Agent review | No finding is known. |
-| Continues in | [157](https://github.com/Scenographist/model/pull/157) |
+| Continues in | - |
 | Can close | No |
 
 ### #102 Per-operation contract, redaction and isolation conformance
 
-**READY FOR AUTHORIZED MERGE.** Merge #161, then #189, which judges the planner and the optional services. 23 permissions stay proposals until the provider confirms them.
+**READY FOR AUTHORIZED MERGE.** Merge #189, which judges the planner and the optional services. 23 permissions stay proposals until the provider confirms them.
 
 - in part: Every enabled variant has positive, denied, provider error and redaction coverage. Suite run at this commit: 831 tested, 0 failed, 67 rows blocked for 44 operations (planner, writes, releases, jobs, usage, health, posture), and 23 of these also rest on proposed permissions. Separate checks cover state and edge writes, releases and recoveries, but against stand-ins.
 - met: Seeded unauthorized dispatch, leaked canary, duplicate mutation and swallowed failure each turn the suite red. tests/cloudflare/verification/conformance/conformance.test.ts (planted defects), siblings.test.ts:29, writes.test.ts.
@@ -1089,15 +1089,15 @@ The state of each criterion was judged by agents that did not write the code. A 
 | | |
 | --- | --- |
 | Source | src/cloudflare/verification/conformance, tests/cloudflare/verification/conformance |
-| On main in | `d6bff39` |
+| On main in | `48bf4a5` |
 | Tests | `node bin/run-tests.mjs tests/cloudflare/verification/conformance/*.test.ts` |
-| Agent review | No finding is known on `main`, but the open part of the work has no review yet. |
-| Continues in | [161](https://github.com/Scenographist/model/pull/161), [189](https://github.com/Scenographist/model/pull/189), [175](https://github.com/Scenographist/model/pull/175) |
+| Agent review | No finding is known on `main`, but the open part of the work has no review yet. The part from #161, #175 has no review of any kind. |
+| Continues in | [189](https://github.com/Scenographist/model/pull/189) |
 | Can close | No |
 
 ### #103 Score five phase gates, reliability, retrieval quality and cost
 
-**READY FOR AUTHORIZED MERGE.** Merge #169 for the first scored runs. Then the review.
+**READY FOR INDEPENDENT REVIEW.** Only the review by a person.
 
 - met: Fixtures cover the exact threshold and just-below case for each gate. Empty and missing denominators cannot pass.
 - met: Repeated seeded runs produce identical metrics. No simulated deployment satisfies a live qualifier.
@@ -1106,32 +1106,32 @@ The state of each criterion was judged by agents that did not write the code. A 
 | | |
 | --- | --- |
 | Source | src/cloudflare/verification/scorecard |
-| On main in | `448e911` |
-| Tests | `node bin/run-tests.mjs tests/cloudflare/verification/scorecard/evaluations.test.ts tests/cloudflare/verification/scorecard/scorecard.test.ts` |
-| Agent review | No finding is known on `main`, but the open part of the work has no review yet. |
-| Continues in | [169](https://github.com/Scenographist/model/pull/169) |
+| On main in | `48bf4a5` |
+| Tests | `node bin/run-tests.mjs tests/cloudflare/verification/scorecard/evaluations.test.ts tests/cloudflare/verification/scorecard/recorded.test.ts tests/cloudflare/verification/scorecard/scorecard.test.ts` |
+| Agent review | No finding is known. The part from #169 has no review of any kind. |
+| Continues in | - |
 | Can close | No |
 
 ### #104 Generate the operation handbook and offline quickstart
 
-**READY FOR AUTHORIZED MERGE.** Merge #154. The committed handbook covers 6 of 157 operations.
+**READY FOR INDEPENDENT REVIEW.** Only the review by a person. The handbook has to be printed again after each change of the catalogue.
 
-- in part: Every enabled operation is documented exactly once; no unsupported action appears enabled. contracts/cloudflare/handbook/reference/index.v1.json covers 'seeds', 6 of 157 registered operations, and lists existing tools as planned. reference.test.ts:31 proves only that the generator can cover all. PR #154 commits them.
+- met: Every enabled operation is documented exactly once; no unsupported action appears enabled. Brought by #154.
 - met: A clean fixture-only checkout reproduces the handbook and both example outcomes. tests/cloudflare/handbook/reference/reference.test.ts:26, :130, :220.
 - waits for a person: independent review before closure.
 
 | | |
 | --- | --- |
 | Source | src/cloudflare/handbook/reference, contracts/cloudflare/handbook/reference |
-| On main in | `d6bff39` |
+| On main in | `48bf4a5` |
 | Tests | `node bin/run-tests.mjs tests/cloudflare/handbook/reference/*.test.ts` |
 | Agent review | No finding is known. |
-| Continues in | [154](https://github.com/Scenographist/model/pull/154) |
+| Continues in | - |
 | Can close | No |
 
 ### #105 Rehearse onboarding, rotation, incident recovery and upgrades
 
-**BLOCKED ON EXTERNAL VALIDATION.** A person who wrote none of it walks through the form in #200.
+**BLOCKED ON EXTERNAL VALIDATION.** A person who wrote none of it walks through the form from #200.
 
 - met: Every high-impact family has an owner, stop condition and recovery or escalation path. tests/cloudflare/handbook/runbooks/runbooks.test.ts:11.
 - waits for a person: Broken examples and version mismatches fail validation; independent walkthrough evidence is required. The automatic half is met (runbooks.test.ts:53; changes/hosted/operations.test.ts:7, :19). No independent walkthrough is on record.
@@ -1140,10 +1140,10 @@ The state of each criterion was judged by agents that did not write the code. A 
 | | |
 | --- | --- |
 | Source | src/cloudflare/handbook/runbooks, docs/cloudflare/handbook/runbooks.md, docs/cloudflare/changes/operations.md |
-| On main in | `e05c5d1` |
+| On main in | `48bf4a5` |
 | Tests | `node bin/run-tests.mjs tests/cloudflare/handbook/runbooks/*.test.ts tests/cloudflare/changes/hosted/operations.test.ts` |
-| Agent review | No finding is known on `main`, but the open part of the work has no review yet. |
-| Continues in | [175](https://github.com/Scenographist/model/pull/175), [200](https://github.com/Scenographist/model/pull/200) |
+| Agent review | No finding is known. The part from #175, #200 has no review of any kind. |
+| Continues in | - |
 | Can close | No |
 
 ### #106 Package the broker behind a locked provider adapter
@@ -1191,8 +1191,8 @@ The state of each criterion was judged by agents that did not write the code. A 
 | | |
 | --- | --- |
 | Source | src/cloudflare/governance/shadow |
-| On main in | `448e911` |
+| On main in | `48bf4a5` |
 | Tests | `node bin/run-tests.mjs tests/cloudflare/governance/shadow/*.test.ts tests/cloudflare/verification/scorecard/scorecard.test.ts` |
 | Agent review | No finding is known. |
-| Continues in | [194](https://github.com/Scenographist/model/pull/194) |
+| Continues in | - |
 | Can close | No |
