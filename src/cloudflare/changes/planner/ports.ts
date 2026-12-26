@@ -124,7 +124,9 @@ export type Reservation =
   | { readonly status: 'duplicate'; readonly entry: Entry }
   /** Another entry on the same target is still open. */
   | { readonly status: 'busy'; readonly entry: Entry }
-  | { readonly status: 'grant-used' };
+  | { readonly status: 'grant-used' }
+  /** Policy or the ledger does not allow it now. Nothing was reserved, and `code` says why. */
+  | { readonly status: 'refused'; readonly code: string };
 /** Every method either commits before it resolves or throws. A throw means "do not act". */
 export interface Ledger {
   recordDecision(decision: Decision): Promise<string>;

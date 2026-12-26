@@ -26,11 +26,13 @@ The caller cannot give a path, a URL, an account ID, SQL, a command or a secret:
 | `ref`, `digest` | The handle comes from the digest, so a changed plan is another plan. |
 | `changeDigest` | Equal for equivalent intents at any time. |
 | `beforeDigest`, `afterDigest`, `diff` | State is normalized first: defaults filled in, sets sorted, named lists compared by name. |
+| `projectRef`, `scopeRef`, `target` | Project, account, and the resource with its environment. A plan of another project is refused (`PLAN_FOREIGN`). |
 | `owner` | The one manager, its state version and a digest of its claim |
 | `preconditions` | Checked again before dispatch: state, owner, policy, prices, dependencies, evidence |
 | `risk`, `riskReasons`, `approval` | The class, why, and how many people must agree |
 | `estimatedCost` | A recorded price, or `unknown` with a reason. Never a guess |
 | `dispatch` | `executor`, `review-only` or `none` |
+| `verification` | How the outcome is judged: `readback` of `expectedDigest`, or `acceptance-only` for a state that the provider never shows |
 | `rollbackRef`, `recovery` | What recovery would aim at. It is always a new change with its own approval. |
 
 Outside development, sending traffic to a Worker version is `release.promote/traffic`, not `worker.deploy/traffic`. The call is the same, but no development grant fits it. A rollback is class H in every environment.
@@ -44,6 +46,7 @@ A new upload that also drops a binding. The caller had to name the removal, and 
 ```text
 update worker.version: app-dev (development)
   plan      ref_plan-6a1bb76ce87ed5707c5946f8887604c45ed1e07b
+  project   ref_project-synthetic01, account ref_acct-synthetic01
   class     H (KIND_D, REMOVAL)
   approval  1 person other than the actor, once, for this exact plan
   owner     wrangler, state version 7
@@ -137,9 +140,9 @@ If the ledger fails before the start is stored, nothing is sent. If it fails aft
 
 ## What it needs from other issues
 
-`catalogue.ts` reads the published catalogue of #73. An operation that it does not list, or lists with another call, is blocked. Today that is every write, until #96 to #99 publish theirs.
+`catalogue.ts` reads the published catalogue of #73. An operation that it does not list, or lists with another call, is blocked. The writes of #96 to #99 are listed there, except deleting, configuring an R2 bucket and deploying Pages, which stay blocked.
 
-`ports.ts` lists the other shapes. They are this queue's request: #83, #84 and the snapshots of #85 had no published contract when this was written, so in-memory stand-ins in `testing.ts` are used, for tests only.
+`ports.ts` lists the other shapes. `testing.ts` has stand-ins for them in memory, for tests only. With the real policy (#83) and ledger (#84) the planner runs in [the host composition](../architecture/planner-host.md).
 
 | Port | Owner | What must hold |
 | --- | --- | --- |

@@ -26,7 +26,7 @@ export type Frame =
   /** Fractions of one page or image, origin at its top left. */
   | "document-region"
   | "none";
-export interface Quantity { readonly value: number | null; readonly unit: "m" | "deg" | "tick" | "K" | "lx" | "dB" | "s" | "count" }
+export interface Quantity { readonly value: number | null; readonly unit: "m" | "mm" | "deg" | "tick" | "K" | "lx" | "dB" | "s" | "count" }
 
 export type FactStatus =
   | "valid"
