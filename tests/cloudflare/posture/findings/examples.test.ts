@@ -9,7 +9,7 @@ import { catalog, dataOf, FOUND_V1, LABELS, setup, worldOf } from './support.ts'
 
 const ROOT = new URL('../../../../contracts/cloudflare/posture/findings/', import.meta.url);
 /** The pull request that last changed each operation. */
-const PULL: Readonly<Record<string, string>> = { 'posture.assess': 'https://github.com/Scenographist/model/pull/150', 'posture.compare': 'https://github.com/Scenographist/model/pull/137' };
+const PULL: Readonly<Record<string, string>> = { 'posture.assess': 'https://github.com/Scenographist/model/pull/172', 'posture.compare': 'https://github.com/Scenographist/model/pull/137' };
 const schema = (id: string, title: string, body: object): object => ({ $schema: 'https://json-schema.org/draft/2020-12/schema', $id: id, title, ...body });
 
 /** These come from the code, so they cannot drift. Set UPDATE_EXAMPLES=1 to rewrite them. */

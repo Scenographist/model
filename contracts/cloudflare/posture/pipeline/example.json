@@ -1,0 +1,1492 @@
+{
+ "schema": "sceno.cloudflare.posture-report/v1",
+ "project": "aurora",
+ "projectRef": "ref_365a86dc3e4af2d8592fc12bb858faaea8731f1f",
+ "environment": "preview",
+ "startedAt": "2026-01-02T06:00:00.000Z",
+ "finishedAt": "2026-01-02T06:00:00.000Z",
+ "graphDigest": "90742be3dcd2f8f09ef46979b6e7121f1e13b295b254cdf482c7e97d1f02395a",
+ "outcome": "deviations-found",
+ "open": [
+  "rule-without-evidence-dependency-advisory",
+  "worker-address-not-in-baseline"
+ ],
+ "readings": [
+  {
+   "stage": "discovery",
+   "tool": "inventory.list",
+   "variant": "account",
+   "on": "project",
+   "targetRef": "ref_365a86dc3e4af2d8592fc12bb858faaea8731f1f",
+   "alias": "aurora",
+   "status": "ok",
+   "reasons": [],
+   "items": 1,
+   "observedAt": "2026-01-02T06:00:00.000Z",
+   "auditId": "ref_eeeeeeeeeeeeeeeeeeeeeeeeeeeeeee1"
+  },
+  {
+   "stage": "discovery",
+   "tool": "inventory.list",
+   "variant": "d1",
+   "on": "project",
+   "targetRef": "ref_365a86dc3e4af2d8592fc12bb858faaea8731f1f",
+   "alias": "aurora",
+   "status": "ok",
+   "reasons": [],
+   "items": 1,
+   "observedAt": "2026-01-02T06:00:00.000Z",
+   "auditId": "ref_eeeeeeeeeeeeeeeeeeeeeeeeeeeeeee2"
+  },
+  {
+   "stage": "discovery",
+   "tool": "inventory.list",
+   "variant": "durable-object",
+   "on": "project",
+   "targetRef": "ref_365a86dc3e4af2d8592fc12bb858faaea8731f1f",
+   "alias": "aurora",
+   "status": "ok",
+   "reasons": [],
+   "items": 1,
+   "observedAt": "2026-01-02T06:00:00.000Z",
+   "auditId": "ref_eeeeeeeeeeeeeeeeeeeeeeeeeeeeeee3"
+  },
+  {
+   "stage": "discovery",
+   "tool": "inventory.list",
+   "variant": "kv",
+   "on": "project",
+   "targetRef": "ref_365a86dc3e4af2d8592fc12bb858faaea8731f1f",
+   "alias": "aurora",
+   "status": "ok",
+   "reasons": [],
+   "items": 1,
+   "observedAt": "2026-01-02T06:00:00.000Z",
+   "auditId": "ref_eeeeeeeeeeeeeeeeeeeeeeeeeeeeeee4"
+  },
+  {
+   "stage": "discovery",
+   "tool": "inventory.list",
+   "variant": "pages-project",
+   "on": "project",
+   "targetRef": "ref_365a86dc3e4af2d8592fc12bb858faaea8731f1f",
+   "alias": "aurora",
+   "status": "ok",
+   "reasons": [],
+   "items": 1,
+   "observedAt": "2026-01-02T06:00:00.000Z",
+   "auditId": "ref_eeeeeeeeeeeeeeeeeeeeeeeeeeeeeee5"
+  },
+  {
+   "stage": "discovery",
+   "tool": "inventory.list",
+   "variant": "queue",
+   "on": "project",
+   "targetRef": "ref_365a86dc3e4af2d8592fc12bb858faaea8731f1f",
+   "alias": "aurora",
+   "status": "ok",
+   "reasons": [],
+   "items": 2,
+   "observedAt": "2026-01-02T06:00:00.000Z",
+   "auditId": "ref_eeeeeeeeeeeeeeeeeeeeeeeeeeeeeee6"
+  },
+  {
+   "stage": "discovery",
+   "tool": "inventory.list",
+   "variant": "r2",
+   "on": "project",
+   "targetRef": "ref_365a86dc3e4af2d8592fc12bb858faaea8731f1f",
+   "alias": "aurora",
+   "status": "ok",
+   "reasons": [],
+   "items": 1,
+   "observedAt": "2026-01-02T06:00:00.000Z",
+   "auditId": "ref_eeeeeeeeeeeeeeeeeeeeeeeeeeeeeee7"
+  },
+  {
+   "stage": "discovery",
+   "tool": "inventory.list",
+   "variant": "worker",
+   "on": "project",
+   "targetRef": "ref_365a86dc3e4af2d8592fc12bb858faaea8731f1f",
+   "alias": "aurora",
+   "status": "ok",
+   "reasons": [],
+   "items": 1,
+   "observedAt": "2026-01-02T06:00:00.000Z",
+   "auditId": "ref_eeeeeeeeeeeeeeeeeeeeeeeeeeeeeee8"
+  },
+  {
+   "stage": "discovery",
+   "tool": "inventory.list",
+   "variant": "zone",
+   "on": "project",
+   "targetRef": "ref_365a86dc3e4af2d8592fc12bb858faaea8731f1f",
+   "alias": "aurora",
+   "status": "ok",
+   "reasons": [],
+   "items": 1,
+   "observedAt": "2026-01-02T06:00:00.000Z",
+   "auditId": "ref_eeeeeeeeeeeeeeeeeeeeeeeeeeeeeee9"
+  },
+  {
+   "stage": "configuration",
+   "tool": "worker.inspect",
+   "variant": "settings",
+   "on": "worker",
+   "targetRef": "ref_1c724a4743f765284811cf69d169c9fb6c7113d5",
+   "alias": "api",
+   "status": "ok",
+   "reasons": [],
+   "observedAt": "2026-01-02T06:00:00.000Z",
+   "auditId": "ref_eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeea"
+  },
+  {
+   "stage": "configuration",
+   "tool": "worker.inspect",
+   "variant": "exposure",
+   "on": "worker",
+   "targetRef": "ref_1c724a4743f765284811cf69d169c9fb6c7113d5",
+   "alias": "api",
+   "status": "ok",
+   "reasons": [],
+   "reported": [
+    "public-address"
+   ],
+   "observedAt": "2026-01-02T06:00:00.000Z",
+   "auditId": "ref_eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeb"
+  },
+  {
+   "stage": "configuration",
+   "tool": "worker.inspect",
+   "variant": "routes",
+   "on": "worker",
+   "targetRef": "ref_1c724a4743f765284811cf69d169c9fb6c7113d5",
+   "alias": "api",
+   "status": "ok",
+   "reasons": [],
+   "items": 2,
+   "observedAt": "2026-01-02T06:00:00.000Z",
+   "auditId": "ref_eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeec"
+  },
+  {
+   "stage": "configuration",
+   "tool": "worker.inspect",
+   "variant": "versions",
+   "on": "worker",
+   "targetRef": "ref_1c724a4743f765284811cf69d169c9fb6c7113d5",
+   "alias": "api",
+   "status": "ok",
+   "reasons": [],
+   "items": 2,
+   "observedAt": "2026-01-02T06:00:00.000Z",
+   "auditId": "ref_eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeed"
+  },
+  {
+   "stage": "configuration",
+   "tool": "worker.inspect",
+   "variant": "deployments",
+   "on": "worker",
+   "targetRef": "ref_1c724a4743f765284811cf69d169c9fb6c7113d5",
+   "alias": "api",
+   "status": "ok",
+   "reasons": [],
+   "items": 1,
+   "observedAt": "2026-01-02T06:00:00.000Z",
+   "auditId": "ref_eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+  },
+  {
+   "stage": "configuration",
+   "tool": "worker.inspect",
+   "variant": "pages",
+   "on": "pages-project",
+   "targetRef": "ref_9905db21f5675b9ede6ab508e44d4d3094ee88a2",
+   "alias": "web",
+   "status": "ok",
+   "reasons": [],
+   "items": 2,
+   "observedAt": "2026-01-02T06:00:00.000Z",
+   "auditId": "ref_eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeef"
+  },
+  {
+   "stage": "configuration",
+   "tool": "state.inspect",
+   "variant": "metadata",
+   "on": "d1",
+   "targetRef": "ref_c9fa5a805b0fd39bd5fc567599aec5f5f349cf70",
+   "alias": "db",
+   "status": "ok",
+   "reasons": [],
+   "observedAt": "2026-01-02T06:00:00.000Z",
+   "auditId": "ref_eeeeeeeeeeeeeeeeeeeeeeeeeeeeee10"
+  },
+  {
+   "stage": "configuration",
+   "tool": "state.inspect",
+   "variant": "metadata",
+   "on": "r2",
+   "targetRef": "ref_3f86a542418d38ec963c09ac4bc4a2409490118e",
+   "alias": "assets",
+   "status": "ok",
+   "reasons": [],
+   "observedAt": "2026-01-02T06:00:00.000Z",
+   "auditId": "ref_eeeeeeeeeeeeeeeeeeeeeeeeeeeeee11"
+  },
+  {
+   "stage": "configuration",
+   "tool": "state.inspect",
+   "variant": "metadata",
+   "on": "kv",
+   "targetRef": "ref_5bccc521b251e67614a5b444c7c22a8e4eeb61fd",
+   "alias": "cache",
+   "status": "ok",
+   "reasons": [],
+   "observedAt": "2026-01-02T06:00:00.000Z",
+   "auditId": "ref_eeeeeeeeeeeeeeeeeeeeeeeeeeeeee12"
+  },
+  {
+   "stage": "configuration",
+   "tool": "state.inspect",
+   "variant": "metadata",
+   "on": "queue",
+   "targetRef": "ref_88847220d91159582b9bf2951fe9492792fce1c6",
+   "alias": "jobs",
+   "status": "ok",
+   "reasons": [],
+   "observedAt": "2026-01-02T06:00:00.000Z",
+   "auditId": "ref_eeeeeeeeeeeeeeeeeeeeeeeeeeeeee13"
+  },
+  {
+   "stage": "configuration",
+   "tool": "state.inspect",
+   "variant": "metadata",
+   "on": "queue",
+   "targetRef": "ref_72912c3f54937a409f6b3d0c53a3251a6bb2c762",
+   "alias": "jobs-dlq",
+   "status": "ok",
+   "reasons": [],
+   "observedAt": "2026-01-02T06:00:00.000Z",
+   "auditId": "ref_eeeeeeeeeeeeeeeeeeeeeeeeeeeeee14"
+  },
+  {
+   "stage": "configuration",
+   "tool": "state.inspect",
+   "variant": "metadata",
+   "on": "durable-object",
+   "targetRef": "ref_5b80b3c508a62938a9941580517ea65a14c22feb",
+   "alias": "room",
+   "status": "ok",
+   "reasons": [],
+   "observedAt": "2026-01-02T06:00:00.000Z",
+   "auditId": "ref_eeeeeeeeeeeeeeeeeeeeeeeeeeeeee15"
+  },
+  {
+   "stage": "configuration",
+   "tool": "state.inspect",
+   "variant": "consumers",
+   "on": "queue",
+   "targetRef": "ref_88847220d91159582b9bf2951fe9492792fce1c6",
+   "alias": "jobs",
+   "status": "ok",
+   "reasons": [],
+   "items": 1,
+   "observedAt": "2026-01-02T06:00:00.000Z",
+   "auditId": "ref_eeeeeeeeeeeeeeeeeeeeeeeeeeeeee16"
+  },
+  {
+   "stage": "configuration",
+   "tool": "state.inspect",
+   "variant": "consumers",
+   "on": "queue",
+   "targetRef": "ref_72912c3f54937a409f6b3d0c53a3251a6bb2c762",
+   "alias": "jobs-dlq",
+   "status": "ok",
+   "reasons": [],
+   "reported": [
+    "no-consumer",
+    "no-producer"
+   ],
+   "items": 0,
+   "observedAt": "2026-01-02T06:00:00.000Z",
+   "auditId": "ref_eeeeeeeeeeeeeeeeeeeeeeeeeeeeee17"
+  },
+  {
+   "stage": "configuration",
+   "tool": "state.inspect",
+   "variant": "migrations",
+   "on": "d1",
+   "targetRef": "ref_c9fa5a805b0fd39bd5fc567599aec5f5f349cf70",
+   "alias": "db",
+   "status": "ok",
+   "reasons": [],
+   "items": 1,
+   "observedAt": "2026-01-02T06:00:00.000Z",
+   "auditId": "ref_eeeeeeeeeeeeeeeeeeeeeeeeeeeeee19"
+  },
+  {
+   "stage": "configuration",
+   "tool": "state.inspect",
+   "variant": "publicAccess",
+   "on": "r2",
+   "targetRef": "ref_3f86a542418d38ec963c09ac4bc4a2409490118e",
+   "alias": "assets",
+   "status": "ok",
+   "reasons": [],
+   "reported": [
+    "public-address"
+   ],
+   "observedAt": "2026-01-02T06:00:00.000Z",
+   "auditId": "ref_eeeeeeeeeeeeeeeeeeeeeeeeeeeeee1a"
+  },
+  {
+   "stage": "configuration",
+   "tool": "controls.inspect",
+   "variant": "dns",
+   "on": "zone",
+   "targetRef": "ref_671688635a6a2fd1d4c8d8e0d8b6427363fa95e7",
+   "alias": "site",
+   "status": "ok",
+   "reasons": [],
+   "items": 1,
+   "observedAt": "2026-01-02T06:00:00.000Z",
+   "auditId": "ref_eeeeeeeeeeeeeeeeeeeeeeeeeeeeee1b"
+  },
+  {
+   "stage": "configuration",
+   "tool": "controls.inspect",
+   "variant": "tls",
+   "on": "zone",
+   "targetRef": "ref_671688635a6a2fd1d4c8d8e0d8b6427363fa95e7",
+   "alias": "site",
+   "status": "ok",
+   "reasons": [],
+   "items": 3,
+   "observedAt": "2026-01-02T06:00:00.000Z",
+   "auditId": "ref_eeeeeeeeeeeeeeeeeeeeeeeeeeeeee1c"
+  },
+  {
+   "stage": "configuration",
+   "tool": "controls.inspect",
+   "variant": "waf",
+   "on": "zone",
+   "targetRef": "ref_671688635a6a2fd1d4c8d8e0d8b6427363fa95e7",
+   "alias": "site",
+   "status": "ok",
+   "reasons": [],
+   "items": 3,
+   "observedAt": "2026-01-02T06:00:00.000Z",
+   "auditId": "ref_eeeeeeeeeeeeeeeeeeeeeeeeeeeeee1e"
+  },
+  {
+   "stage": "configuration",
+   "tool": "controls.inspect",
+   "variant": "apiShield",
+   "on": "zone",
+   "targetRef": "ref_671688635a6a2fd1d4c8d8e0d8b6427363fa95e7",
+   "alias": "site",
+   "status": "ok",
+   "reasons": [],
+   "items": 2,
+   "observedAt": "2026-01-02T06:00:00.000Z",
+   "auditId": "ref_eeeeeeeeeeeeeeeeeeeeeeeeeeeeee1f"
+  },
+  {
+   "stage": "configuration",
+   "tool": "controls.inspect",
+   "variant": "access",
+   "on": "account",
+   "targetRef": "ref_c18098436f11eb1cf10483815959b59f563bae5d",
+   "alias": "main",
+   "status": "ok",
+   "reasons": [],
+   "items": 2,
+   "observedAt": "2026-01-02T06:00:00.000Z",
+   "auditId": "ref_eeeeeeeeeeeeeeeeeeeeeeeeeeeeee21"
+  },
+  {
+   "stage": "telemetry",
+   "tool": "metrics.query",
+   "variant": "requests",
+   "on": "worker",
+   "targetRef": "ref_1c724a4743f765284811cf69d169c9fb6c7113d5",
+   "alias": "api",
+   "status": "ok",
+   "reasons": [],
+   "items": 24,
+   "observedAt": "2026-01-02T06:00:00.000Z",
+   "auditId": "ref_eeeeeeeeeeeeeeeeeeeeeeeeeeeeee22"
+  },
+  {
+   "stage": "telemetry",
+   "tool": "metrics.query",
+   "variant": "errors",
+   "on": "worker",
+   "targetRef": "ref_1c724a4743f765284811cf69d169c9fb6c7113d5",
+   "alias": "api",
+   "status": "ok",
+   "reasons": [],
+   "items": 24,
+   "observedAt": "2026-01-02T06:00:00.000Z",
+   "auditId": "ref_eeeeeeeeeeeeeeeeeeeeeeeeeeeeee23"
+  },
+  {
+   "stage": "telemetry",
+   "tool": "metrics.query",
+   "variant": "error-rate",
+   "on": "worker",
+   "targetRef": "ref_1c724a4743f765284811cf69d169c9fb6c7113d5",
+   "alias": "api",
+   "status": "ok",
+   "reasons": [],
+   "items": 24,
+   "observedAt": "2026-01-02T06:00:00.000Z",
+   "auditId": "ref_eeeeeeeeeeeeeeeeeeeeeeeeeeeeee24"
+  },
+  {
+   "stage": "telemetry",
+   "tool": "metrics.query",
+   "variant": "http-status",
+   "on": "zone",
+   "targetRef": "ref_671688635a6a2fd1d4c8d8e0d8b6427363fa95e7",
+   "alias": "site",
+   "status": "ok",
+   "reasons": [],
+   "items": 24,
+   "observedAt": "2026-01-02T06:00:00.000Z",
+   "auditId": "ref_eeeeeeeeeeeeeeeeeeeeeeeeeeeeee25"
+  },
+  {
+   "stage": "telemetry",
+   "tool": "metrics.query",
+   "variant": "security-events",
+   "on": "zone",
+   "targetRef": "ref_671688635a6a2fd1d4c8d8e0d8b6427363fa95e7",
+   "alias": "site",
+   "status": "ok",
+   "reasons": [],
+   "items": 24,
+   "observedAt": "2026-01-02T06:00:00.000Z",
+   "auditId": "ref_eeeeeeeeeeeeeeeeeeeeeeeeeeeeee27"
+  },
+  {
+   "stage": "telemetry",
+   "tool": "metrics.query",
+   "variant": "queue-backlog",
+   "on": "queue",
+   "targetRef": "ref_88847220d91159582b9bf2951fe9492792fce1c6",
+   "alias": "jobs",
+   "status": "ok",
+   "reasons": [],
+   "items": 1,
+   "observedAt": "2026-01-02T06:00:00.000Z",
+   "auditId": "ref_eeeeeeeeeeeeeeeeeeeeeeeeeeeeee28"
+  },
+  {
+   "stage": "telemetry",
+   "tool": "metrics.query",
+   "variant": "queue-backlog",
+   "on": "queue",
+   "targetRef": "ref_72912c3f54937a409f6b3d0c53a3251a6bb2c762",
+   "alias": "jobs-dlq",
+   "status": "ok",
+   "reasons": [],
+   "items": 1,
+   "observedAt": "2026-01-02T06:00:00.000Z",
+   "auditId": "ref_eeeeeeeeeeeeeeeeeeeeeeeeeeeeee29"
+  }
+ ],
+ "capabilities": [
+  {
+   "tool": "inventory.list",
+   "variant": "account",
+   "on": "project",
+   "state": "answered",
+   "reasons": []
+  },
+  {
+   "tool": "inventory.list",
+   "variant": "d1",
+   "on": "project",
+   "state": "answered",
+   "reasons": []
+  },
+  {
+   "tool": "inventory.list",
+   "variant": "durable-object",
+   "on": "project",
+   "state": "answered",
+   "reasons": []
+  },
+  {
+   "tool": "inventory.list",
+   "variant": "kv",
+   "on": "project",
+   "state": "answered",
+   "reasons": []
+  },
+  {
+   "tool": "inventory.list",
+   "variant": "pages-project",
+   "on": "project",
+   "state": "answered",
+   "reasons": []
+  },
+  {
+   "tool": "inventory.list",
+   "variant": "queue",
+   "on": "project",
+   "state": "answered",
+   "reasons": []
+  },
+  {
+   "tool": "inventory.list",
+   "variant": "r2",
+   "on": "project",
+   "state": "answered",
+   "reasons": []
+  },
+  {
+   "tool": "inventory.list",
+   "variant": "worker",
+   "on": "project",
+   "state": "answered",
+   "reasons": []
+  },
+  {
+   "tool": "inventory.list",
+   "variant": "zone",
+   "on": "project",
+   "state": "answered",
+   "reasons": []
+  },
+  {
+   "tool": "worker.inspect",
+   "variant": "settings",
+   "on": "worker",
+   "state": "answered",
+   "reasons": []
+  },
+  {
+   "tool": "worker.inspect",
+   "variant": "exposure",
+   "on": "worker",
+   "state": "answered",
+   "reasons": []
+  },
+  {
+   "tool": "worker.inspect",
+   "variant": "routes",
+   "on": "worker",
+   "state": "answered",
+   "reasons": []
+  },
+  {
+   "tool": "worker.inspect",
+   "variant": "versions",
+   "on": "worker",
+   "state": "answered",
+   "reasons": []
+  },
+  {
+   "tool": "worker.inspect",
+   "variant": "deployments",
+   "on": "worker",
+   "state": "answered",
+   "reasons": []
+  },
+  {
+   "tool": "worker.inspect",
+   "variant": "pages",
+   "on": "pages-project",
+   "state": "answered",
+   "reasons": []
+  },
+  {
+   "tool": "state.inspect",
+   "variant": "metadata",
+   "on": "d1",
+   "state": "answered",
+   "reasons": []
+  },
+  {
+   "tool": "state.inspect",
+   "variant": "metadata",
+   "on": "r2",
+   "state": "answered",
+   "reasons": []
+  },
+  {
+   "tool": "state.inspect",
+   "variant": "metadata",
+   "on": "kv",
+   "state": "answered",
+   "reasons": []
+  },
+  {
+   "tool": "state.inspect",
+   "variant": "metadata",
+   "on": "queue",
+   "state": "answered",
+   "reasons": []
+  },
+  {
+   "tool": "state.inspect",
+   "variant": "metadata",
+   "on": "durable-object",
+   "state": "answered",
+   "reasons": []
+  },
+  {
+   "tool": "state.inspect",
+   "variant": "consumers",
+   "on": "queue",
+   "state": "answered",
+   "reasons": []
+  },
+  {
+   "tool": "state.inspect",
+   "variant": "migrations",
+   "on": "d1",
+   "state": "answered",
+   "reasons": []
+  },
+  {
+   "tool": "state.inspect",
+   "variant": "publicAccess",
+   "on": "r2",
+   "state": "answered",
+   "reasons": []
+  },
+  {
+   "tool": "controls.inspect",
+   "variant": "dns",
+   "on": "zone",
+   "state": "answered",
+   "reasons": []
+  },
+  {
+   "tool": "controls.inspect",
+   "variant": "tls",
+   "on": "zone",
+   "state": "answered",
+   "reasons": []
+  },
+  {
+   "tool": "controls.inspect",
+   "variant": "waf",
+   "on": "zone",
+   "state": "answered",
+   "reasons": []
+  },
+  {
+   "tool": "controls.inspect",
+   "variant": "apiShield",
+   "on": "zone",
+   "state": "answered",
+   "reasons": []
+  },
+  {
+   "tool": "controls.inspect",
+   "variant": "access",
+   "on": "account",
+   "state": "answered",
+   "reasons": []
+  },
+  {
+   "tool": "metrics.query",
+   "variant": "requests",
+   "on": "worker",
+   "state": "answered",
+   "reasons": []
+  },
+  {
+   "tool": "metrics.query",
+   "variant": "errors",
+   "on": "worker",
+   "state": "answered",
+   "reasons": []
+  },
+  {
+   "tool": "metrics.query",
+   "variant": "error-rate",
+   "on": "worker",
+   "state": "answered",
+   "reasons": []
+  },
+  {
+   "tool": "metrics.query",
+   "variant": "http-status",
+   "on": "zone",
+   "state": "answered",
+   "reasons": []
+  },
+  {
+   "tool": "metrics.query",
+   "variant": "security-events",
+   "on": "zone",
+   "state": "answered",
+   "reasons": []
+  },
+  {
+   "tool": "metrics.query",
+   "variant": "queue-backlog",
+   "on": "queue",
+   "state": "answered",
+   "reasons": []
+  },
+  {
+   "tool": "logs.query",
+   "variant": "default",
+   "on": "project",
+   "state": "disabled",
+   "reasons": [
+    "disabled"
+   ]
+  },
+  {
+   "tool": "health.inspect",
+   "variant": "default",
+   "on": "project",
+   "state": "not-asked",
+   "reasons": [
+    "needs-its-own-request"
+   ]
+  },
+  {
+   "tool": "usage.inspect",
+   "variant": "default",
+   "on": "project",
+   "state": "not-offered",
+   "reasons": [
+    "not-in-catalogue"
+   ]
+  }
+ ],
+ "resources": [
+  {
+   "ref": "ref_b5025d753821b81982927b30fa4d248d995018f3",
+   "alias": "admin",
+   "kind": "access-app",
+   "state": "unknown",
+   "reasons": [
+    "not-read"
+   ]
+  },
+  {
+   "ref": "ref_c18098436f11eb1cf10483815959b59f563bae5d",
+   "alias": "main",
+   "kind": "account",
+   "state": "matched",
+   "reasons": []
+  },
+  {
+   "ref": "ref_7ac197ba1552582b5d470c00654809b4b773cf5d",
+   "alias": "create",
+   "kind": "api-operation",
+   "state": "unknown",
+   "reasons": [
+    "not-read"
+   ]
+  },
+  {
+   "ref": "ref_c9fa5a805b0fd39bd5fc567599aec5f5f349cf70",
+   "alias": "db",
+   "kind": "d1",
+   "state": "matched",
+   "reasons": []
+  },
+  {
+   "ref": "ref_aaa66d371b15ecc2c66118cd580071ad33299139",
+   "alias": "apex",
+   "kind": "dns-record",
+   "state": "unknown",
+   "reasons": [
+    "not-read"
+   ]
+  },
+  {
+   "ref": "ref_4d25291b4d1e30ddf7d4be20382dc3f5f3c020d9",
+   "alias": "api.f0efac6a",
+   "kind": "domain",
+   "state": "undeclared",
+   "reasons": []
+  },
+  {
+   "ref": "ref_5b80b3c508a62938a9941580517ea65a14c22feb",
+   "alias": "room",
+   "kind": "durable-object",
+   "state": "matched",
+   "reasons": []
+  },
+  {
+   "ref": "ref_5bccc521b251e67614a5b444c7c22a8e4eeb61fd",
+   "alias": "cache",
+   "kind": "kv",
+   "state": "matched",
+   "reasons": []
+  },
+  {
+   "ref": "ref_7a3a155bdeb814856e110f68f8129ce272758ca5",
+   "alias": "web.5c74dbf6",
+   "kind": "pages-deployment",
+   "state": "undeclared",
+   "reasons": []
+  },
+  {
+   "ref": "ref_2cf059291e5598758d9de4d49fbc559c8e1ccc1c",
+   "alias": "web.8b4c438d",
+   "kind": "pages-deployment",
+   "state": "undeclared",
+   "reasons": []
+  },
+  {
+   "ref": "ref_9905db21f5675b9ede6ab508e44d4d3094ee88a2",
+   "alias": "web",
+   "kind": "pages-project",
+   "state": "matched",
+   "reasons": []
+  },
+  {
+   "ref": "ref_88847220d91159582b9bf2951fe9492792fce1c6",
+   "alias": "jobs",
+   "kind": "queue",
+   "state": "matched",
+   "reasons": []
+  },
+  {
+   "ref": "ref_72912c3f54937a409f6b3d0c53a3251a6bb2c762",
+   "alias": "jobs-dlq",
+   "kind": "queue",
+   "state": "matched",
+   "reasons": []
+  },
+  {
+   "ref": "ref_85dce70132fa8cfe468bee476973c23b3ed6d1ad",
+   "alias": "jobs.7535a8f6",
+   "kind": "queue-consumer",
+   "state": "undeclared",
+   "reasons": []
+  },
+  {
+   "ref": "ref_3f86a542418d38ec963c09ac4bc4a2409490118e",
+   "alias": "assets",
+   "kind": "r2",
+   "state": "matched",
+   "reasons": []
+  },
+  {
+   "ref": "ref_812bfcf9491b12f033489d68e317efb3a48a27c6",
+   "alias": "api.fa792162",
+   "kind": "route",
+   "state": "undeclared",
+   "reasons": []
+  },
+  {
+   "ref": "ref_6f6b8552c7878d379265e9b3b9e3d3eb6d771b9b",
+   "alias": "rate",
+   "kind": "ruleset",
+   "state": "unknown",
+   "reasons": [
+    "not-read"
+   ]
+  },
+  {
+   "ref": "ref_1c724a4743f765284811cf69d169c9fb6c7113d5",
+   "alias": "api",
+   "kind": "worker",
+   "state": "matched",
+   "reasons": []
+  },
+  {
+   "ref": "ref_639fcb0649fcaa5baed6d4e94d12924b897a2244",
+   "alias": "api.6c6eeef6",
+   "kind": "worker-deployment",
+   "state": "undeclared",
+   "reasons": []
+  },
+  {
+   "ref": "ref_0cedf1fb594fe741292a46296fea0f7a4f499d03",
+   "alias": "api.v1",
+   "kind": "worker-version",
+   "state": "undeclared",
+   "reasons": []
+  },
+  {
+   "ref": "ref_829e755eb2cebf4ca96a2654b20459d55bfe166e",
+   "alias": "api.v2",
+   "kind": "worker-version",
+   "state": "undeclared",
+   "reasons": []
+  },
+  {
+   "ref": "ref_671688635a6a2fd1d4c8d8e0d8b6427363fa95e7",
+   "alias": "site",
+   "kind": "zone",
+   "state": "matched",
+   "reasons": []
+  }
+ ],
+ "relationships": {
+  "counts": {
+   "routesTo": {
+    "undeclared": 2
+   },
+   "binds": {
+    "matched": 4
+   },
+   "produces": {
+    "matched": 1
+   },
+   "consumes": {
+    "matched": 1
+   },
+   "deploys": {
+    "undeclared": 1
+   },
+   "dependsOn": {
+    "matched": 2
+   }
+  },
+  "unresolved": []
+ },
+ "measurements": [
+  {
+   "series": "requests",
+   "targetRef": "ref_1c724a4743f765284811cf69d169c9fb6c7113d5",
+   "alias": "api",
+   "state": "measured",
+   "value": 240,
+   "unit": "requests",
+   "complete": true
+  },
+  {
+   "series": "errors",
+   "targetRef": "ref_1c724a4743f765284811cf69d169c9fb6c7113d5",
+   "alias": "api",
+   "state": "measured",
+   "value": 0,
+   "unit": "errors",
+   "complete": true
+  },
+  {
+   "series": "error-rate",
+   "targetRef": "ref_1c724a4743f765284811cf69d169c9fb6c7113d5",
+   "alias": "api",
+   "state": "measured",
+   "value": 0,
+   "unit": "errors-per-request",
+   "complete": true
+  },
+  {
+   "series": "http-status",
+   "targetRef": "ref_671688635a6a2fd1d4c8d8e0d8b6427363fa95e7",
+   "alias": "site",
+   "state": "measured",
+   "value": 240,
+   "unit": "requests",
+   "complete": true
+  },
+  {
+   "series": "security-events",
+   "targetRef": "ref_671688635a6a2fd1d4c8d8e0d8b6427363fa95e7",
+   "alias": "site",
+   "state": "no-rows",
+   "unit": "events",
+   "complete": true
+  },
+  {
+   "series": "queue-backlog",
+   "targetRef": "ref_88847220d91159582b9bf2951fe9492792fce1c6",
+   "alias": "jobs",
+   "state": "measured",
+   "value": 0,
+   "unit": "messages",
+   "complete": true
+  },
+  {
+   "series": "queue-backlog",
+   "targetRef": "ref_72912c3f54937a409f6b3d0c53a3251a6bb2c762",
+   "alias": "jobs-dlq",
+   "state": "measured",
+   "value": 0,
+   "unit": "messages",
+   "complete": true
+  }
+ ],
+ "assessment": {
+  "status": "partial",
+  "reasons": [
+   "worker-address-not-in-baseline"
+  ],
+  "baselineRef": "ref_3071832405e841b5d07d61d5cccbb43a3ccf3337",
+  "assessmentRef": "ref_58059b74d3634c66180122fcc8b883b2831ce779",
+  "exceptions": {
+   "state": "none",
+   "rejected": []
+  },
+  "rules": [
+   {
+    "ruleRef": "ref_rule-tls-mode-v1",
+    "ruleId": "tls-mode",
+    "ruleVersion": 1,
+    "passed": 0,
+    "deviations": 1,
+    "missing": 0,
+    "accepted": 0
+   },
+   {
+    "ruleRef": "ref_rule-tls-minimum-v1",
+    "ruleId": "tls-minimum",
+    "ruleVersion": 1,
+    "passed": 0,
+    "deviations": 1,
+    "missing": 0,
+    "accepted": 0
+   },
+   {
+    "ruleRef": "ref_rule-dns-exposure-v3",
+    "ruleId": "dns-exposure",
+    "ruleVersion": 3,
+    "passed": 1,
+    "deviations": 0,
+    "missing": 0,
+    "accepted": 0
+   },
+   {
+    "ruleRef": "ref_rule-waf-phase-v3",
+    "ruleId": "waf-phase",
+    "ruleVersion": 3,
+    "passed": 0,
+    "deviations": 1,
+    "missing": 0,
+    "accepted": 0
+   },
+   {
+    "ruleRef": "ref_rule-access-coverage-v3",
+    "ruleId": "access-coverage",
+    "ruleVersion": 3,
+    "passed": 0,
+    "deviations": 1,
+    "missing": 0,
+    "accepted": 0
+   },
+   {
+    "ruleRef": "ref_rule-api-inventory-v2",
+    "ruleId": "api-inventory",
+    "ruleVersion": 2,
+    "passed": 1,
+    "deviations": 0,
+    "missing": 0,
+    "accepted": 0
+   },
+   {
+    "ruleRef": "ref_rule-grant-excess-v2",
+    "ruleId": "grant-excess",
+    "ruleVersion": 2,
+    "passed": 92,
+    "deviations": 0,
+    "missing": 0,
+    "accepted": 0
+   },
+   {
+    "ruleRef": "ref_rule-binding-drift-v3",
+    "ruleId": "binding-drift",
+    "ruleVersion": 3,
+    "passed": 5,
+    "deviations": 2,
+    "missing": 0,
+    "accepted": 0
+   },
+   {
+    "ruleRef": "ref_rule-dependency-advisory-v3",
+    "ruleId": "dependency-advisory",
+    "ruleVersion": 3,
+    "passed": 0,
+    "deviations": 0,
+    "missing": 0,
+    "accepted": 0
+   },
+   {
+    "ruleRef": "ref_rule-worker-exposure-v1",
+    "ruleId": "worker-exposure",
+    "ruleVersion": 1,
+    "passed": 1,
+    "deviations": 1,
+    "missing": 0,
+    "accepted": 0
+   },
+   {
+    "ruleRef": "ref_rule-storage-exposure-v2",
+    "ruleId": "storage-exposure",
+    "ruleVersion": 2,
+    "passed": 0,
+    "deviations": 2,
+    "missing": 0,
+    "accepted": 0
+   }
+  ],
+  "findings": [
+   {
+    "ref": "ref_47445a28129d722ddc28befcf61c7bec2d76b6be",
+    "ruleId": "access-coverage",
+    "ruleVersion": 3,
+    "ruleRef": "ref_rule-access-coverage-v3",
+    "targetRef": "ref_b5025d753821b81982927b30fa4d248d995018f3",
+    "classification": "deviation",
+    "severity": "critical",
+    "confidence": "high",
+    "evidenceRefs": [
+     "ref_3121359b027b1caa5ac566019b2244764eaa2ed4"
+    ],
+    "source": "controls.inspect/access",
+    "observedAt": "2026-01-02T06:00:00.000Z",
+    "coverage": "complete",
+    "conditions": [
+     "bypass-for-everyone",
+     "policies-89eb1a0cda25"
+    ],
+    "reasons": [],
+    "impact": "People without a login can reach a protected application.",
+    "remediation": {
+     "step": "Plan the approved policy. If the application is missing, a person has to create it in the dashboard.",
+     "proposal": {
+      "tool": "change.plan",
+      "action": "update",
+      "kind": "access.policy",
+      "needs": [
+       "target",
+       "desiredRef",
+       "snapshotRef",
+       "ownerRef"
+      ]
+     }
+    },
+    "verification": "Run controls.inspect with the view access again, capture, assess with the same baseline, and compare.",
+    "limitations": [
+     "Policies show kinds of condition, not values. A group or login method that admits anyone passes.",
+     "Whether the origin can be reached without Access is not checked."
+    ],
+    "expiry": "2026-01-02T07:00:00.000Z"
+   },
+   {
+    "ref": "ref_4dfcb9ad58a4aa46c03091fa607de11f76ac3517",
+    "ruleId": "storage-exposure",
+    "ruleVersion": 2,
+    "ruleRef": "ref_rule-storage-exposure-v2",
+    "targetRef": "ref_3f86a542418d38ec963c09ac4bc4a2409490118e",
+    "subject": "r2.dev",
+    "classification": "deviation",
+    "severity": "critical",
+    "confidence": "high",
+    "evidenceRefs": [
+     "ref_d11863c0680bf5eb847779fa0b02342654fcc74f"
+    ],
+    "source": "state.inspect/publicAccess",
+    "observedAt": "2026-01-02T06:00:00.000Z",
+    "coverage": "complete",
+    "conditions": [
+     "public-address-not-approved"
+    ],
+    "reasons": [],
+    "impact": "Anybody who knows or guesses the name of an object can read it.",
+    "remediation": {
+     "step": "Ask the owner whether the bucket is meant to be public. If not, a person switches off the address in the dashboard. If so, have the baseline reviewed."
+    },
+    "verification": "Run state.inspect with the view publicAccess again, capture, assess with the same baseline, and compare.",
+    "limitations": [
+     "No object was requested, and what the bucket holds was not looked at.",
+     "A Worker can give out objects of a closed bucket. That is not checked.",
+     "Access or firewall rules on a custom domain are not read here.",
+     "A custom domain can be enabled while its certificate is still pending, and then it does not answer yet.",
+     "Whether an assigned zone still belongs to the account is known only after inventory.list has read the zones."
+    ],
+    "expiry": "2026-01-02T07:00:00.000Z"
+   },
+   {
+    "ref": "ref_789230e4ae923d6bd62769db44f08bd5d6cd66d0",
+    "ruleId": "tls-mode",
+    "ruleVersion": 1,
+    "ruleRef": "ref_rule-tls-mode-v1",
+    "targetRef": "ref_671688635a6a2fd1d4c8d8e0d8b6427363fa95e7",
+    "classification": "deviation",
+    "severity": "critical",
+    "confidence": "high",
+    "evidenceRefs": [
+     "ref_11b668c39e965ee5c2d0998e090b94167761188e"
+    ],
+    "source": "controls.inspect/tls",
+    "observedAt": "2026-01-02T06:00:00.000Z",
+    "coverage": "complete",
+    "conditions": [
+     "mode-flexible"
+    ],
+    "reasons": [],
+    "impact": "Traffic can be read or changed between visitors, Cloudflare and the origin.",
+    "remediation": {
+     "step": "Plan the approved mode. First check that the origin has a certificate that this mode accepts.",
+     "proposal": {
+      "tool": "change.plan",
+      "action": "configure",
+      "kind": "zone.setting",
+      "targetRef": "ref_671688635a6a2fd1d4c8d8e0d8b6427363fa95e7",
+      "needs": [
+       "desiredRef",
+       "snapshotRef",
+       "ownerRef"
+      ]
+     }
+    },
+    "verification": "Run controls.inspect with the view tls again, capture, assess with the same baseline, and compare.",
+    "limitations": [
+     "The setting was read. No connection was tried, and the certificate of the origin was not looked at.",
+     "Rules that change the mode for some requests are not read."
+    ],
+    "expiry": "2026-01-02T07:00:00.000Z"
+   },
+   {
+    "ref": "ref_da19016ec1d2dbd8ab270f993d89d4311459d888",
+    "ruleId": "storage-exposure",
+    "ruleVersion": 2,
+    "ruleRef": "ref_rule-storage-exposure-v2",
+    "targetRef": "ref_3f86a542418d38ec963c09ac4bc4a2409490118e",
+    "subject": "custom-domains",
+    "classification": "deviation",
+    "severity": "high",
+    "confidence": "high",
+    "evidenceRefs": [
+     "ref_d11863c0680bf5eb847779fa0b02342654fcc74f"
+    ],
+    "source": "state.inspect/publicAccess",
+    "observedAt": "2026-01-02T06:00:00.000Z",
+    "coverage": "complete",
+    "conditions": [
+     "domain-outside-scope",
+     "domains-62b8349c9323",
+     "outside-1"
+    ],
+    "reasons": [],
+    "impact": "Anybody who knows or guesses the name of an object can read it.",
+    "remediation": {
+     "step": "Ask the owner whether the bucket is meant to be public. If not, a person switches off the address in the dashboard. If so, have the baseline reviewed."
+    },
+    "verification": "Run state.inspect with the view publicAccess again, capture, assess with the same baseline, and compare.",
+    "limitations": [
+     "No object was requested, and what the bucket holds was not looked at.",
+     "A Worker can give out objects of a closed bucket. That is not checked.",
+     "Access or firewall rules on a custom domain are not read here.",
+     "A custom domain can be enabled while its certificate is still pending, and then it does not answer yet.",
+     "Whether an assigned zone still belongs to the account is known only after inventory.list has read the zones."
+    ],
+    "expiry": "2026-01-02T07:00:00.000Z"
+   },
+   {
+    "ref": "ref_08365bd6d19f17a5daf28840b617ed4fdff037f6",
+    "ruleId": "tls-minimum",
+    "ruleVersion": 1,
+    "ruleRef": "ref_rule-tls-minimum-v1",
+    "targetRef": "ref_671688635a6a2fd1d4c8d8e0d8b6427363fa95e7",
+    "classification": "deviation",
+    "severity": "high",
+    "confidence": "high",
+    "evidenceRefs": [
+     "ref_11b668c39e965ee5c2d0998e090b94167761188e"
+    ],
+    "source": "controls.inspect/tls",
+    "observedAt": "2026-01-02T06:00:00.000Z",
+    "coverage": "complete",
+    "conditions": [
+     "minimum-1-0"
+    ],
+    "reasons": [],
+    "impact": "Visitors can connect with an outdated TLS version.",
+    "remediation": {
+     "step": "Plan the approved lowest version. First check which clients still use an older one.",
+     "proposal": {
+      "tool": "change.plan",
+      "action": "configure",
+      "kind": "zone.setting",
+      "targetRef": "ref_671688635a6a2fd1d4c8d8e0d8b6427363fa95e7",
+      "needs": [
+       "desiredRef",
+       "snapshotRef",
+       "ownerRef"
+      ]
+     }
+    },
+    "verification": "Run controls.inspect with the view tls again, capture, assess with the same baseline, and compare.",
+    "limitations": [
+     "The setting was read. No connection was tried.",
+     "A setting for a single hostname can differ and is not read."
+    ],
+    "expiry": "2026-01-02T07:00:00.000Z"
+   },
+   {
+    "ref": "ref_cba552086ae4eda9f4842a925063c3eb37fc3acb",
+    "ruleId": "waf-phase",
+    "ruleVersion": 3,
+    "ruleRef": "ref_rule-waf-phase-v3",
+    "targetRef": "ref_671688635a6a2fd1d4c8d8e0d8b6427363fa95e7",
+    "subject": "http_ratelimit",
+    "classification": "deviation",
+    "severity": "high",
+    "confidence": "medium",
+    "evidenceRefs": [
+     "ref_6cb3d9594ad52bc9c4a3a131776fcea0c300fc2d"
+    ],
+    "source": "controls.inspect/waf",
+    "observedAt": "2026-01-02T06:00:00.000Z",
+    "coverage": "partial",
+    "conditions": [
+     "no-active-rule"
+    ],
+    "reasons": [],
+    "impact": "Requests that the firewall should stop can reach the application.",
+    "remediation": {
+     "step": "Plan the missing rule, or a change of the rule that skips it. If the phase has no ruleset, a person has to create it in the dashboard.",
+     "proposal": {
+      "tool": "change.plan",
+      "action": "create",
+      "kind": "waf.rule",
+      "needs": [
+       "target",
+       "desiredRef",
+       "snapshotRef",
+       "ownerRef"
+      ]
+     }
+    },
+    "verification": "Run controls.inspect with the view waf again, capture, assess with the same baseline, and compare.",
+    "limitations": [
+     "Firewall rules of the account are not read.",
+     "Whether a rule stops a given request was not tried."
+    ],
+    "expiry": "2026-01-02T07:00:00.000Z"
+   },
+   {
+    "ref": "ref_fba793989d6645451849cf2c1237ee713d9ec506",
+    "ruleId": "worker-exposure",
+    "ruleVersion": 1,
+    "ruleRef": "ref_rule-worker-exposure-v1",
+    "targetRef": "ref_1c724a4743f765284811cf69d169c9fb6c7113d5",
+    "subject": "workers.dev",
+    "classification": "deviation",
+    "severity": "high",
+    "confidence": "medium",
+    "evidenceRefs": [
+     "ref_75f68d44c8d6cc243bf62d6acad9e5125ad22b9e"
+    ],
+    "source": "worker.inspect/exposure",
+    "observedAt": "2026-01-02T06:00:00.000Z",
+    "coverage": "partial",
+    "conditions": [
+     "public-address-not-approved"
+    ],
+    "reasons": [],
+    "impact": "The Worker answers on an address outside the assigned zones, so their firewall and TLS rules do not apply there.",
+    "remediation": {
+     "step": "Set workers_dev and preview_urls to false in the Wrangler file, review it and deploy. A change in the dashboard alone is undone by the next deployment."
+    },
+    "verification": "Run worker.inspect with the view exposure again, capture, assess with the same baseline, and compare.",
+    "limitations": [
+     "An Access policy can protect such an address, and it is not read here.",
+     "The address was not called.",
+     "A custom domain of the Worker in a zone that is not assigned is not reported."
+    ],
+    "expiry": "2026-01-02T07:00:00.000Z"
+   },
+   {
+    "ref": "ref_ca478201740b00b81bfc2732b2da3badc6b5c5e4",
+    "ruleId": "binding-drift",
+    "ruleVersion": 3,
+    "ruleRef": "ref_rule-binding-drift-v3",
+    "targetRef": "ref_1c724a4743f765284811cf69d169c9fb6c7113d5",
+    "subject": "type plain_text",
+    "classification": "deviation",
+    "severity": "medium",
+    "confidence": "high",
+    "evidenceRefs": [
+     "ref_ea86f19b514af05b5a6d5bb4bb3c6654b63b106f"
+    ],
+    "source": "worker.inspect/settings",
+    "observedAt": "2026-01-02T06:00:00.000Z",
+    "coverage": "complete",
+    "conditions": [
+     "binding-undeclared",
+     "count-1"
+    ],
+    "reasons": [],
+    "impact": "The Worker reads or changes other data than the reviewed release says.",
+    "remediation": {
+     "step": "Deploy the reviewed configuration again, or review the change. Plan it as settings of the Worker.",
+     "proposal": {
+      "tool": "change.plan",
+      "action": "configure",
+      "kind": "worker.settings",
+      "targetRef": "ref_1c724a4743f765284811cf69d169c9fb6c7113d5",
+      "needs": [
+       "desiredRef",
+       "snapshotRef",
+       "ownerRef"
+      ]
+     }
+    },
+    "verification": "Run worker.inspect with the view settings again, capture, assess with the same baseline, and compare.",
+    "limitations": [
+     "Names of undeclared secrets and variables are hidden, and they are counted only.",
+     "The settings are those of the latest version. Older versions with traffic are not compared."
+    ],
+    "expiry": "2026-01-02T07:00:00.000Z"
+   },
+   {
+    "ref": "ref_2296cdc53beda8661c164a1c60d844a0b018ce22",
+    "ruleId": "binding-drift",
+    "ruleVersion": 3,
+    "ruleRef": "ref_rule-binding-drift-v3",
+    "targetRef": "ref_1c724a4743f765284811cf69d169c9fb6c7113d5",
+    "subject": "type secret_text",
+    "classification": "deviation",
+    "severity": "medium",
+    "confidence": "high",
+    "evidenceRefs": [
+     "ref_ea86f19b514af05b5a6d5bb4bb3c6654b63b106f"
+    ],
+    "source": "worker.inspect/settings",
+    "observedAt": "2026-01-02T06:00:00.000Z",
+    "coverage": "complete",
+    "conditions": [
+     "binding-undeclared",
+     "count-1"
+    ],
+    "reasons": [],
+    "impact": "The Worker reads or changes other data than the reviewed release says.",
+    "remediation": {
+     "step": "Deploy the reviewed configuration again, or review the change. Plan it as settings of the Worker.",
+     "proposal": {
+      "tool": "change.plan",
+      "action": "configure",
+      "kind": "worker.settings",
+      "targetRef": "ref_1c724a4743f765284811cf69d169c9fb6c7113d5",
+      "needs": [
+       "desiredRef",
+       "snapshotRef",
+       "ownerRef"
+      ]
+     }
+    },
+    "verification": "Run worker.inspect with the view settings again, capture, assess with the same baseline, and compare.",
+    "limitations": [
+     "Names of undeclared secrets and variables are hidden, and they are counted only.",
+     "The settings are those of the latest version. Older versions with traffic are not compared."
+    ],
+    "expiry": "2026-01-02T07:00:00.000Z"
+   }
+  ]
+ },
+ "limits": [
+  "A finding shows that a setting differs from the baseline. It does not show that anyone can use the gap.",
+  "Resources that are not assigned to this project are not looked for and not counted.",
+  "Nothing was probed. No address, page, object or row was requested.",
+  "A proposal is not a plan and not an approval. It names no value."
+ ],
+ "ref": "ref_3c2c7de88c676522d6ec1653557ae9df074bc722"
+}

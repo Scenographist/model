@@ -92,6 +92,79 @@ One model agent wrote 130 new cases with labels. A second one labelled the same 
 - In 6 more cases the tool lists missing evidence that the judges do not. Most of it depends on something else that is wrong or was not read.
 - The set is spent. Afterwards #95 changed `dns-exposure` because of `set3-015` (6426fcb). The score then stays 98.75% and that case is high too, but this run is no longer blind. The changed rule has no blind score.
 
+### `posture-findings-4`: the 11 rules of #95 at c4d189a
+
+**A regression set that model agents wrote, not independent holdout evidence.** Two agents wrote 80 cases each, with labels. Two others labelled
+them again without the first labels. All saw only the rule text, the example project and 12 cases without labels. Cases and labels were
+committed (44f8eb3) before the first run. Only the session itself says so: that commit and the results reached GitHub in one push. `manifest.json` has the conditions, and `instructions.md` has what the agents read.
+
+| Counted | Precision | Recall | Critical found | Clean cases flagged |
+|---|---|---|---|---|
+| The 156 cases with an answer | 97.2% (105 of 108) | 97.2% (105 of 108) | 44 of 44 | 0 of 54 |
+| All 160, a refusal counts as missed | | **93.75%** (105 of 112), needs 95% | **44 of 47**, needs all | |
+| The 130 that are new and different from each other, a refusal counts as missed | | **93.1%** (95 of 102), needs 95% | **40 of 43**, needs all | 0 of 43 |
+
+**This does not meet the gate of CF-P3.** The strict row misses two targets, and no person judged anything.
+
+**Not all cases are new.** 27 of the 160 make exactly the same change as a case of the author's corpus or of evaluation 2 or 3, and five pairs
+are the same inside the set. The agents had not seen those cases. The last row leaves the repeats out.
+
+| Also measured | Result |
+|---|---|
+| Missing evidence expected in 53 places | Said the same in 51, and in other words in 2. A rule never passed or stayed silent instead |
+| Missing evidence that the labels do not have | 14 places |
+| Evidence: without the reading that a deviation names as its source, that deviation has to go and all others have to stay | 108 of 108 |
+| Names or identities of somebody else in an answer | 0 |
+| Severity differs from the label | 1 |
+
+- **Four cases have no answer** (`set4a-012`, `set4a-015`, `set4b-048`, `set4b-049`). An exception is longer than 90 days, or one person asked for it and
+  approved it. The tool then refuses the whole request, and does not report the finding without the exception. Nothing passes, but nobody
+  sees the deviation either. All four judgements expect it. This was a fault, and it is repaired since: such an exception alone counts for
+  nothing. All four deviations are found now. That is a check on known cases, so the numbers above stay as they are.
+- **`set4a-039` is a miss.** A rule skips the managed ruleset that the next rule runs. The labels say that nothing protects. The tool says that it does not know.
+- **`set4a-077` and `set4b-014` are two misses and three wrong findings.** They have undeclared secrets by name, and the labels count them by type. The reader of
+  #86 never gives such a name, so this cannot happen behind it. The rule text does not say so.
+- The judges disagree on 2 of 160 cases, both about how to name an incomplete package list. They are the same kind of model and may make the same mistakes.
+- In the first run 9 more cases stopped, because the runner did not know the source `lockfile` (7) and the test project could not leave out a tool without any
+  answer (2). Only the runner and the test project were repaired. No rule, case or label was changed.
+- **The set missed a real false pass.** Afterwards a review by another model session found that `storage-exposure` version 1 passes a
+  domain in a foreign zone when the provider does not say whether it is on. No case here has that. So "no rule passed instead" is true
+  for these cases only. Version 2 repairs it. It gives the same answers on all 160 cases, which is a check and not a new score.
+- The set is spent. `evaluation.test.ts` runs it again and compares every rule that still has the evaluated version.
+
+### `posture-findings-5`: the 11 rules of #95 at 2e1c9f3
+
+**A regression set that model agents wrote, not independent holdout evidence.** It was made after the repair of the exceptions, in the same
+way as the fourth: two agents wrote 70 cases each, and two others labelled them without the first labels. Ten cases that repeat an earlier
+one were left out by a script. The other 130 were committed and **pushed at 7cba930 before the first run**, so GitHub has the order. Repairs
+that a code review had asked for came between the freeze and the run. They came from that review and not from these cases. The set ran once.
+
+| Counted | Precision | Recall | Critical found | Clean cases flagged |
+|---|---|---|---|---|
+| All 130. No case was refused | 99.1% (108 of 109) | 100% (108 of 108) | 35 of 35 | 1 of 50 |
+
+With so few cases, 95% intervals (Wilson) reach down to 96.6% for the recall and 90.1% for the critical ones, and up to 10.5% for the
+clean cases. **The gate of CF-P3 stays open**, since it needs people as judges. [What people have to do](human-evaluation.md).
+
+| Also measured | Result |
+|---|---|
+| Cases with an exception, valid or not | 33. None was refused, and no invalid one hid a deviation |
+| Missing evidence expected in 41 places | Said in all 41. A rule never passed or stayed silent instead |
+| Missing evidence that the labels do not have | 7 places in 5 cases |
+| Evidence: without the reading that a deviation names as its source, that deviation has to go and all others have to stay | 109 of 109 |
+| Names or identities of somebody else in an answer | 0 |
+| Severity differs from the label | 1 |
+
+- **`set5b-020` is the wrong finding.** The reading says that there are zero undeclared secrets, and the rule reports the type. The reader of #86
+  gives no type without a secret. The rule is not changed, since the set must not tune it.
+- **`set5b-031` has another severity.** Nobody approved the record `old`, and the case also changes its type. The labels say low, and the tool medium.
+- The 7 extra unknowns are caution: the lowest TLS version while TLS is off (055, 057), an override that names no rule (011), two
+  rulesets in one phase (`set5a-057`) and an operation that nobody approved in a list that was not read (066).
+- The second judges disagree on that last case only. They are the same kind of model and may make the same mistakes.
+- **The set cannot show everything.** The review that ran at the same time found that a bucket domain passed in a zone that had left the
+  account. A case cannot say that a zone moves, so no score would have shown it. It has a test of its own.
+- One author reports that the brief of the session also reached it. It names earlier weak spots, without code or cases. See `manifest.json`.
+
 ## What has been scored
 
 `node bin/run.mjs scripts/assess-stages.ts` puts today's results into the scorecards (`recorded.ts`). The receipt is `contracts/evaluation/stage-assessment.v1.json`, with the digests of the catalogue, the expectations, the reports and the label files.

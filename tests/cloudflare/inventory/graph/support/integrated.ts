@@ -36,10 +36,10 @@ export interface Integrated {
   /** Lets the simulated time pass until the tool has answered. */
   readonly ask: (map: { call(tool: string, input: unknown): Promise<Result> }, tool: string, input: object) => Promise<Result>;
 }
-export interface World { /** How far the clock is when the session opens. */ readonly startsAfterMs?: number; /** Asks the real profile, policy and ledger, as an observer, instead of saying yes to everything. */ readonly identity?: { readonly entitlements?: readonly string[]; /** The owner signs whatever needs it. */ readonly signs?: boolean }; readonly fragments: readonly Fragment[]; readonly readers: InventoryOptions['readers']; readonly templates?: Readonly<Record<string, string>>; readonly environment?: 'production' | 'preview' | 'development'; readonly declaration?: Declaration | null; /** Beside what the simulator asks for. */ readonly grants?: readonly string[]; /** Answers in place of the simulator, for what it does not have. */ readonly intercept?: (request: any) => { status: number; headers: Record<string, string>; body: string } | null; readonly resources?: (id: (kind: string, n?: number) => string) => readonly AssignedResource[] }
+export interface World { /** The names that the product's configuration uses, by alias. */ readonly declaredAs?: Readonly<Record<string, string>>; /** How far the clock is when the session opens. */ readonly startsAfterMs?: number; /** Asks the real profile, policy and ledger, as an observer, instead of saying yes to everything. */ readonly identity?: { readonly entitlements?: readonly string[]; /** The owner signs whatever needs it. */ readonly signs?: boolean }; readonly fragments: readonly Fragment[]; readonly readers: InventoryOptions['readers']; readonly templates?: Readonly<Record<string, string>>; readonly environment?: 'production' | 'preview' | 'development'; readonly declaration?: Declaration | null; /** Beside what the simulator asks for. */ readonly grants?: readonly string[]; /** Answers in place of the simulator, for what it does not have. */ readonly intercept?: (request: any) => { status: number; headers: Record<string, string>; body: string } | null; readonly resources?: (id: (kind: string, n?: number) => string) => readonly AssignedResource[] }
 
 /** The project aurora of the simulator. Its account also holds another environment. */
-export async function integrated({ fragments, readers, templates = {}, environment = 'production', declaration = null, grants: more = [], intercept = () => null, resources, startsAfterMs = 0, identity }: World): Promise<Integrated> {
+export async function integrated({ fragments, readers, templates = {}, environment = 'production', declaration = null, grants: more = [], intercept = () => null, resources, startsAfterMs = 0, identity, declaredAs = {} }: World): Promise<Integrated> {
   const [{ BoundedTransport }, { EVERY_READ, idFor, scopeOf, Simulator, SimulatorClock }] = [await load(TRANSPORT), await load(SIMULATOR)];
   const catalog = compileCatalog(fragments, { ungated: true });
   const clock = new SimulatorClock();
@@ -55,7 +55,7 @@ export async function integrated({ fragments, readers, templates = {}, environme
     resources: [
       on('api', 'worker', `stage-app${suffix}`), on('web', 'pages-project', `stage-site${suffix}`), on('db', 'd1', id('d1')), on('assets', 'r2', `stage-assets${suffix}`, { prefixes: ['media-'] }), on('cache', 'kv', id('kv'), { prefixes: ['entry-'] }),
       on('jobs', 'queue', id('queue')), on('jobs-dlq', 'queue', id('queue', 2)), on('room', 'durable-object', id('do-namespace')), ...(resources?.(id) ?? []),
-    ],
+    ].map((r) => (Object.hasOwn(declaredAs, r.alias) ? { ...r, declaredAs: declaredAs[r.alias]! } : r)),
     allowedOps: catalog.operations.map(operationId),
   };
   const real = identity ? await identified() : null;
@@ -125,7 +125,7 @@ export async function integrated({ fragments, readers, templates = {}, environme
           return audited.run(session, action, effect);
         },
       },
-      stated: Object.fromEntries(scope.resources.flatMap(({ alias, prefixes }) => (prefixes ? [[alias, { prefixes }]] : []))),
+      stated: Object.fromEntries(scope.resources.flatMap(({ alias, prefixes, declaredAs: name }) => (prefixes || name ? [[alias, { ...(prefixes ? { prefixes } : {}), ...(name ? { declaredAs: name } : {}) }]] : []))),
     });
     return { policy, ledger, guard, approved };
   }

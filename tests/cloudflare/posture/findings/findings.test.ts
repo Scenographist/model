@@ -50,7 +50,7 @@ test('a finding names the rule and its version, the resource, the evidence, the 
     'tls-mode 0 1 0 0', 'tls-minimum 1 0 0 0', 'dns-exposure 4 0 0 0', 'waf-phase 3 0 0 0', 'access-coverage 3 0 0 0', 'api-inventory 3 0 0 0', 'grant-excess 4 0 0 0', 'binding-drift 3 0 0 0', 'dependency-advisory 2 0 0 0', 'worker-exposure 2 0 0 0', 'storage-exposure 2 0 0 0',
   ]);
   // Everything seen, and one advisory that nobody reviewed.
-  assert.deepEqual([r.status, r.warnings], ['partial', ['unreviewed-advisory-ignored']]);
+  assert.deepEqual([r.status, r.warnings], ['partial', ['unreviewed-advisory-ignored', 'worker-addresses-not-known']], 'nobody has read the routes');
 });
 
 test('every deviation has evidence and a resource of the project, and every proposal is one that change.plan knows', async () => {
@@ -223,12 +223,19 @@ test('a baseline and exceptions must be reviewed, closed, bounded and free of co
   for (const fixed of [null, '1.10.0']) assert.ok(parseBaseline({ ...b, advisories: [{ ...advisory, introduced: '1.9.0', fixed }] }));
   const e = (more: JsonObject = {}) => s.exceptions([{ ...entry, ...more }]);
   assert.equal(parseExceptions(e()).entries.length, 1);
-  refuses(() => parseExceptions(e({ expiresAt: '2026-04-01T00:00:00.001Z' })), 'INVALID', /at most 90 days/);
-  refuses(() => parseExceptions(e({ expiresAt: entry.approvedAt })), 'INVALID', /needs an end/);
-  refuses(() => parseExceptions(e({ approvedBy: 'person:a' })), 'INVALID', /approved by the person who asked/);
-  refuses(() => parseExceptions(e({ approvedBy: 'agent:a' })), 'INVALID');
-  refuses(() => parseExceptions(e({ conditions: [] })), 'INVALID');
-  refuses(() => parseExceptions(s.exceptions([entry, entry])), 'INVALID', /one id/);
+  const why = (more: JsonObject = {}) => { const { entries, rejected } = parseExceptions(e(more)); return [entries.length, ...rejected.flatMap((x) => x.problems)]; };
+  assert.deepEqual(why({ expiresAt: '2026-04-01T00:00:00.001Z' }), [0, 'too-long']);
+  assert.deepEqual([why({ expiresAt: entry.approvedAt }), why({ expiresAt: 'never' }), why({ expiresAt: null })], [[0, 'no-end'], [0, 'no-end'], [0, 'no-end']]);
+  assert.deepEqual(why({ approvedBy: 'person:a' }), [0, 'self-approved']);
+  assert.deepEqual([why({ approvedBy: 'agent:a' }), why({ approvedBy: null })], [[0, 'no-approver'], [0, 'no-approver']]);
+  for (const more of [{ conditions: [] }, { reason: 'Any text' }, { note: CANARY }, { requestedBy: 'agent:a' }, { approvedAt: 'x' }] as JsonObject[]) assert.deepEqual(why(more), [0, 'malformed']);
+  assert.deepEqual(why({ approvedBy: 'person:a', expiresAt: '2027-01-01T00:00:00.000Z', conditions: [] }), [0, 'malformed', 'self-approved', 'too-long']);
+  // Nobody can say which of two with one id was approved, so neither counts. The others still do.
+  const three = parseExceptions(s.exceptions([entry, entry, { ...entry, id: 'f' }]));
+  assert.deepEqual([three.entries.map((x) => x.id), three.rejected.map((x) => [x.position, ...x.problems])], [['f'], [[1, 'id-used-twice'], [2, 'id-used-twice']]]);
+  for (const bad of [null, 'x', 7, []]) assert.deepEqual(parseExceptions({ ...s.exceptions([]), entries: [bad as unknown as Json] }).rejected, [{ position: 1, problems: ['malformed', 'no-approver', 'no-end'] }]);
+  // Around the entries nothing may be wrong.
+  for (const more of [{ entries: null }, { entries: Array.from({ length: 201 }, () => entry) }, { reviewedIn: 'https://example.com/pull/1' }, { note: CANARY }] as JsonObject[]) refuses(() => parseExceptions({ ...s.exceptions([entry]), ...more }), 'INVALID');
 });
 
 test('what does not exist, is not valid or belongs to somebody else gives one refusal', async () => {
@@ -367,11 +374,11 @@ test('the real identity.inspect report (#75) can be captured and checked', async
 test('with more findings than fit, the worst are shown, the counts stay whole, and the answer says so', async () => {
   const many = Array.from({ length: 600 }, (_, i): Check => ({ rule: 'tls-mode', target: '', subject: `s-${i}`, outcome: 'deviation', conditions: ['x'], reasons: [], severity: i === 599 ? 'critical' : 'low', coverage: 'complete', evidence: [], observedAt: '2026-01-01T00:00:00.000Z' }));
   const s = setup();
-  const rules: readonly Rule[] = [{ ...RULES[0]!, judge: (p: Posture) => ({ checks: many.map((c) => ({ ...c, target: p.projectRef })), extents: [], notes: [] }) }];
+  const rules: readonly Rule[] = [{ ...RULES[0]!, judge: (p: Posture) => ({ checks: many.map((c) => ({ ...c, target: p.projectRef, evidence: [p.controls[0]!.ref] })), extents: [], notes: [] }) }];
   const p = createPosture({ session: s.inventory.session, controls: s.controls.snapshots, baselines: (ref) => s.documents.get(ref) ?? null, rules });
   const ask = async () => p.call('posture.assess', { v: 1, requestId: REQUEST_ID, target: s.ref('project'), snapshotRef: p.capture(await s.readings()), baselineRef: s.store(s.baseline()) });
   const r = await ask();
-  assert.deepEqual([dataOf(r).findings.length, dataOf(r).findings[0]!.severity, dataOf(r).summary[0]!.deviations, r.warnings], [500, 'critical', 600, ['truncated']]);
+  assert.deepEqual([dataOf(r).findings.length, dataOf(r).findings[0]!.severity, dataOf(r).summary[0]!.deviations, r.warnings], [500, 'critical', 600, ['truncated', 'worker-addresses-not-known']]);
 });
 
 test('the same gap keeps its ref, and two gaps have two', async () => {
@@ -527,9 +534,26 @@ test('answers carry the time of the oldest reading, and not of the assessment', 
   assert.deepEqual([second.observedAt, compared.observedAt], ['2026-01-01T00:01:00.000Z', '2026-01-01T00:01:00.000Z']);
 });
 
+test('the addresses of a Worker count one by one, for this Worker, and only while the reading is new', () => {
+  const s = setup(), at = '2026-01-01T00:00:00.000Z', [mine, other, route] = [s.ref('api-worker'), s.ref('assets'), s.ref('site')], revision = 'ref-1';
+  const run = (facts: object, addresses?: { ref: string; revision: string }[], target = mine) => {
+    const posture = { ref: 'p', project: 'stage', projectRef: 'r', environment: 'production', observedAt: at, controls: [], workers: [], identity: null, dependencies: [], exposure: [], buckets: [], unread: { workers: [], buckets: [] }, addresses: [{ target: mine, readAt: at, outside: false, found: [{ ref: route, revision }], ...facts }] } as Posture;
+    return assess({ posture, baseline: parseBaseline(s.baseline({ workers: [{ target, workersDev: false, previewUrls: false, ...(addresses ? { addresses } : {}) }] })), clock: s.w.ports.clock, refOf: (x) => x }).notes.filter((n) => n.startsWith('worker-'));
+  };
+  const good = [{ ref: route, revision }], missing = ['worker-address-not-in-baseline'];
+  assert.deepEqual(run({}, good), []);
+  assert.deepEqual([run({}), run({}, []), run({}, [{ ref: other, revision }])], [missing, missing, missing]);
+  assert.deepEqual(run({}, [{ ref: route, revision: 'ref-2' }]), missing, 'the same route with another address');
+  assert.deepEqual(run({ found: [{ ref: route, revision: null }] }, good), missing);
+  assert.deepEqual(run({}, good, other), missing, 'approved for another Worker');
+  assert.deepEqual([run({ found: [] }), run({ readAt: null, found: [] }), run({ outside: true }, good)], [[], ['worker-addresses-not-known'], ['worker-domain-outside-scope']]);
+  s.w.ports.clock.advance(25 * 60 * MIN);
+  assert.deepEqual(run({}, good), ['worker-addresses-not-known'], 'an old list says how it was');
+});
+
 test('the functions behind the tools refuse to mix projects and rule versions on their own', () => {
   const s = setup();
-  const posture: Posture = { ref: 'p', project: 'stage', projectRef: 'r', environment: 'production', observedAt: '2026-01-01T00:00:00.000Z', controls: [], workers: [], identity: null, dependencies: [], exposure: [], buckets: [], unread: { workers: [], buckets: [] } };
+  const posture: Posture = { ref: 'p', project: 'stage', projectRef: 'r', environment: 'production', observedAt: '2026-01-01T00:00:00.000Z', controls: [], workers: [], identity: null, dependencies: [], exposure: [], buckets: [], addresses: [], unread: { workers: [], buckets: [] } };
   const run = (more: Partial<Posture> = {}, rules: readonly Rule[] = RULES, change: JsonObject = {}) =>
     assess({ posture: { ...posture, ...more }, baseline: parseBaseline(s.baseline(change)), clock: s.w.ports.clock, refOf: (x) => x, rules });
   refuses(() => run({ project: 'other' }), 'DENIED');
@@ -545,7 +569,7 @@ test('a setting that was not seen is unknown, also when nobody says why', () => 
   const s = setup(), site = s.ref('site');
   const control = (type: string) => ({ type, ref: 'c', target: site, state: 'unknown' as const, reasons: [] });
   const tls = { ref: 'x', view: 'tls' as const, target: site, project: 'stage', environment: 'production' as const, policyRevision: 'p', observedAt: '2026-01-01T00:00:00.000Z', contentDigest: 'd', parts: [], controls: [control('tls-mode'), control('tls-minimum')] };
-  const { checks } = assess({ posture: { ref: 'p', project: 'stage', projectRef: 'r', environment: 'production', observedAt: tls.observedAt, controls: [tls], workers: [], identity: null, dependencies: [], exposure: [], buckets: [], unread: { workers: [], buckets: [] } }, baseline: parseBaseline(s.baseline()), clock: s.w.ports.clock, refOf: (x) => x });
+  const { checks } = assess({ posture: { ref: 'p', project: 'stage', projectRef: 'r', environment: 'production', observedAt: tls.observedAt, controls: [tls], workers: [], identity: null, dependencies: [], exposure: [], buckets: [], addresses: [], unread: { workers: [], buckets: [] } }, baseline: parseBaseline(s.baseline()), clock: s.w.ports.clock, refOf: (x) => x });
   assert.deepEqual(checks.filter((c) => c.rule.startsWith('tls')).map((c) => [c.rule, c.outcome, ...c.reasons]), [['tls-mode', 'unknown', 'not-seen'], ['tls-minimum', 'unknown', 'not-seen']]);
 });
 
@@ -554,7 +578,7 @@ test('a phase that passes says that a part of the firewall was not read', () => 
   const part = (coverage: 'complete' | 'not-read') => ({ source: 'x', coverage, reasons: [], observedAt: '2026-01-01T00:00:00.000Z' });
   const waf = (coverage: 'complete' | 'not-read') => ({ ref: 'x', view: 'waf' as const, target: site, project: 'stage', environment: 'production' as const, policyRevision: 'p', observedAt: '2026-01-01T00:00:00.000Z', contentDigest: 'd', parts: [part(coverage)], controls: [{ ...of, type: 'waf-phase' }, { ...of, type: 'waf-rule', action: 'block', enabled: 'yes', matches: 'all' }] });
   for (const [coverage, want] of [['complete', 'complete'], ['not-read', 'partial']] as const) {
-    const { checks } = assess({ posture: { ref: 'p', project: 'stage', projectRef: 'r', environment: 'production', observedAt: '2026-01-01T00:00:00.000Z', controls: [waf(coverage)], workers: [], identity: null, dependencies: [], exposure: [], buckets: [], unread: { workers: [], buckets: [] } }, baseline: parseBaseline(s.baseline()), clock: s.w.ports.clock, refOf: (x) => x });
+    const { checks } = assess({ posture: { ref: 'p', project: 'stage', projectRef: 'r', environment: 'production', observedAt: '2026-01-01T00:00:00.000Z', controls: [waf(coverage)], workers: [], identity: null, dependencies: [], exposure: [], buckets: [], addresses: [], unread: { workers: [], buckets: [] } }, baseline: parseBaseline(s.baseline()), clock: s.w.ports.clock, refOf: (x) => x });
     assert.deepEqual(checks.filter((c) => c.subject === 'http_ratelimit').map((c) => [c.outcome, c.coverage]), [['pass', want]]);
   }
 });

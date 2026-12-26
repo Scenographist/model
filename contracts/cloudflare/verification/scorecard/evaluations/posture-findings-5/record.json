@@ -1,0 +1,139 @@
+{
+  "schema": "sceno.cloudflare.evaluation-record/v1",
+  "id": "posture-findings-5",
+  "rules": "the current versions of #95, see manifest.json",
+  "commits": {
+    "findings": "2e1c9f302137f52c43e5e1d0d01160c281f4b4b3",
+    "frozen": "7cba93071975660d5fe17f8716d407e57bdeb20d"
+  },
+  "manifest": "24cb48ea2002d5770b408a794b5cf7c2ff9a2da07ddc2e102e59c14dbce6d686",
+  "seed": null,
+  "independentReviewer": null,
+  "spent": true,
+  "digests": {
+    "cases": "9d03d70d406b525d4dfb479b7ded01884bb9765905eb93ed21ff56d5949784a3",
+    "labels": "6fef2a4ea64acaadc124c7dda320c6ec940f4d300ec6bdf862fa05735cf99462",
+    "labels-second": "8d558ff698a22fd246848a0c9e3d142c062aaa6ac1d66b67da313c1e0ba755fd",
+    "repairs": "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+    "found": "6decae942870287e96be4721eaf60ad2c4893621d9208053202eeb28a4db6b06"
+  },
+  "judgesDisagree": [
+    "set5b-066"
+  ],
+  "asWritten": {
+    "score": {
+      "cases": 130,
+      "cleanCases": 50,
+      "truePositives": 108,
+      "falsePositives": 1,
+      "falseNegatives": 0,
+      "recall": 1,
+      "criticalExpected": 35,
+      "criticalFound": 35,
+      "cleanCasesWithADeviation": 1,
+      "falsePositiveRate": 0.02
+    },
+    "notRun": {}
+  },
+  "afterRepairs": {
+    "score": {
+      "cases": 130,
+      "cleanCases": 50,
+      "truePositives": 108,
+      "falsePositives": 1,
+      "falseNegatives": 0,
+      "recall": 1,
+      "criticalExpected": 35,
+      "criticalFound": 35,
+      "cleanCasesWithADeviation": 1,
+      "falsePositiveRate": 0.02
+    },
+    "notRun": {}
+  },
+  "measured": {
+    "cases": {
+      "answered": 130,
+      "refused": 0,
+      "clean": 50
+    },
+    "answered": {
+      "precision": 0.9908,
+      "recall": 1,
+      "criticalRecall": 1,
+      "falsePositiveRate": 0.02
+    },
+    "strict": {
+      "recall": 1,
+      "criticalRecall": 1
+    },
+    "severityDiffers": 1,
+    "unknown": {
+      "expected": 41,
+      "saidTheSame": 41,
+      "saidMore": 7,
+      "passedInstead": 0
+    },
+    "evidence": {
+      "checked": 109,
+      "wrong": 0
+    },
+    "isolationViolations": 0,
+    "byRule": {
+      "access-coverage": {
+        "expected": 12,
+        "found": 12,
+        "wrong": 0
+      },
+      "api-inventory": {
+        "expected": 6,
+        "found": 6,
+        "wrong": 0
+      },
+      "binding-drift": {
+        "expected": 13,
+        "found": 13,
+        "wrong": 1
+      },
+      "dependency-advisory": {
+        "expected": 6,
+        "found": 6,
+        "wrong": 0
+      },
+      "dns-exposure": {
+        "expected": 15,
+        "found": 15,
+        "wrong": 0
+      },
+      "grant-excess": {
+        "expected": 7,
+        "found": 7,
+        "wrong": 0
+      },
+      "storage-exposure": {
+        "expected": 13,
+        "found": 13,
+        "wrong": 0
+      },
+      "tls-minimum": {
+        "expected": 5,
+        "found": 5,
+        "wrong": 0
+      },
+      "tls-mode": {
+        "expected": 12,
+        "found": 12,
+        "wrong": 0
+      },
+      "waf-phase": {
+        "expected": 13,
+        "found": 13,
+        "wrong": 0
+      },
+      "worker-exposure": {
+        "expected": 6,
+        "found": 6,
+        "wrong": 0
+      }
+    }
+  }
+}
