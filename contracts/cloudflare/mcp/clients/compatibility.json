@@ -81,14 +81,14 @@
       "model": "scripted",
       "version": "2.1.358",
       "protocol": "2026-07-28",
-      "day": "2026-12-25",
+      "day": "2026-12-26",
       "how": "tests/cloudflare/mcp/clients/claude-code-run.mjs: the installed program against the started fixture server. A script on the same machine, which had no network, took the place of the model, so which tools a model would choose was not tested",
       "outcome": "agreed",
       "evidence": {
         "file": "contracts/cloudflare/mcp/clients/claude-code-run.v1.json",
-        "serverCommit": "694ad8282498b8887529ab689d4fc20d5a678d45",
-        "scriptSha256": "d835228fcf880d361a8c441bdeecfaed75059f87b68f7cc9016e121d2e33985e",
-        "resultsSha256": "78f3370315844009c5a219dce3d7af85af2466cbb18f4b91abfbfe27df010f3d"
+        "serverCommit": "b3544d85a0cfc8c139d176291d1edcc29665d978",
+        "scriptSha256": "51787ff108fc1602f461e6bcdc5e051c94df8d4c51342e3632e8cdbff5aec037",
+        "resultsSha256": "0e22d472cc6d87d622d2d5773936177d17b32cda2ca8de48757c6a0d04594f25"
       }
     }
   ]
