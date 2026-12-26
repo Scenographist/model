@@ -56,9 +56,17 @@ the end there is no such path.
 **Sight.** Each line is cut against each solid as an upright prism, exactly.
 Passing through hides. Only touching is `GRAZING_RAY`.
 
+Every point of the target has to lie on the target, else the answer is `MISSING_TARGET`.
+Where the line crosses a room boundary, only a door or a drawn wall settles it. A
+bench or a pane of glass there says nothing about the wall, so the answer is unknown.
+
 **Unknown heights and doors.** A yes must hold with every doubtful solid in the
-way and every unmeasured door shut. A no must hold with the doubtful solids gone,
-and with no unmeasured door that a way could use.
+way and every unmeasured door shut. A no must hold with the doubtful solids gone
+and every unmeasured door open. Such a door can be anywhere on the stretch of wall
+that its two rooms share, so it is opened along all of it, and a wall that ends at
+the door is left out. A way may leave a room and come back through another door.
+The answer names the doors that could each change it, or all of them when it takes several.
+Sight through an unmeasured door, or cut off only by the end of its wall, is unknown.
 
 ## Run it
 
@@ -83,6 +91,7 @@ lattice found with 5 cm to spare was found.
 - The reported bottleneck belongs to the path found. A wider path may exist.
 - A no from the grid gives an upper bound on the room at the tight place, not its exact size.
 - The body is round, the floor is level, and turning a cart or carrying a long object is not covered.
+- When the drawing does not have a corner where a wall ends, an unmeasured door is taken to stay on the straight stretch it is drawn on.
 - Openings are clear to full height unless a header is modelled as a solid.
 - `fromSpatialPlan` reads the product's flat plan. Object tops are unknown there, so sight past them is unknown.
 - Reading rooms and portals from the Experience Graph waits for #20. A canonical Scene has no rooms or portals.

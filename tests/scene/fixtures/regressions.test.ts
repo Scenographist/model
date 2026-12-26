@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { digest } from '../../../src/evaluation/contracts/check.ts';
-import { acceptSuccessor, caseFor, checkClaims, checkInput, FIXTURES, fixture, publicInputs, validateCase, verifyFixtures, type Claims, type FixtureCase, type FixtureInput } from '../../../src/scene/fixtures/index.ts';
+import { acceptSuccessor, caseFor, checkClaims, checkInput, FIXTURES, fixture, observe, publicInputs, validateCase, verifyFixtures, type Claims, type FixtureCase, type FixtureInput } from '../../../src/scene/fixtures/index.ts';
 import { LOCK } from '../../../src/scene/fixtures/lock.ts';
 import { codes, refusedWith } from '../../evaluation/contracts/helpers.ts';
 
@@ -53,4 +53,10 @@ test('contested cases say so in every report', () => {
   const d = checkClaims(door, { sceneRevision: door.manifest.sceneRevision, units: door.manifest.units, invariants: own, verdict: door.manifest.expected });
   assert.equal(d.differences.length, 1);
   assert.match(d.disputed ?? '', /2\.106/);
+});
+
+test('a door in front of its wall is not in it', () => {
+  const door = fixture('architecture-door-in-wall'), at = (z: number) => { const input = structuredClone(door.input) as any; input.scene.objects.find((o: any) => o.id === 'door-1').position.z = z; return observe(input, [], door.manifest.requirements).verdict.verdict; };
+  // Wall and door are both 0.2 m deep, so they part at 0.2 m.
+  assert.deepEqual([0, 0.1, 0.19, 0.2, 1.5, -5].map(at), ['accept', 'accept', 'accept', 'reject', 'reject', 'reject']);
 });

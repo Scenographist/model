@@ -1,7 +1,7 @@
 /** Which rooms open onto which. Topology only: a link says nothing about what fits through it. */
-import { locate } from '../geometry/polygon.ts';
+import { locate, pointSegmentDistance } from '../geometry/polygon.ts';
 import type { P2 } from '../geometry/exact.ts';
-import { RouteError, type ClaimResult, type Portal, type RouteScene } from './contract.ts';
+import { RouteError, type ClaimResult, type Portal, type RouteScene, type Solid } from './contract.ts';
 
 const byId = <T extends { id: string }>(xs: readonly T[]) => [...xs].sort((a, b) => (a.id < b.id ? -1 : 1));
 export const portalWidth = (p: Portal) => Math.hypot(p.jambs[1][0] - p.jambs[0][0], p.jambs[1][1] - p.jambs[0][1]);
@@ -30,7 +30,26 @@ export function portalChain(portals: readonly Portal[], from: readonly string[],
   return null;
 }
 
-/** Whether some way that enters no room twice goes through this portal. A door to a dead end cannot matter. */
+/** The whole stretch of wall that two rooms share where this portal is drawn. A door that nobody measured can be anywhere on it. */
+export function sharedWall(scene: RouteScene, p: Portal): readonly [P2, P2] {
+  const [a, b] = p.jambs, w = portalWidth(p), u: P2 = [(b[0] - a[0]) / w, (b[1] - a[1]) / w];
+  const along = (q: P2) => (q[0] - a[0]) * u[0] + (q[1] - a[1]) * u[1], off = (q: P2) => Math.abs((q[0] - a[0]) * u[1] - (q[1] - a[1]) * u[0]);
+  const spans = p.rooms.map((id) => {
+    const ring = scene.rooms.find((r) => r.id === id)!.outline, edges = ring.flatMap((c, i) => { const d = ring[(i + 1) % ring.length]!; return off(c) <= 1e-6 && off(d) <= 1e-6 ? [[Math.min(along(c), along(d)), Math.max(along(c), along(d))] as const] : []; });
+    let lo = 0, hi = w;
+    // An outline may have corners in the middle of a straight wall.
+    for (let grown = true; grown;) { grown = false; for (const [x, y] of edges) if (x <= hi + 1e-6 && y >= lo - 1e-6 && (x < lo || y > hi)) { lo = Math.min(lo, x); hi = Math.max(hi, y); grown = true; } }
+    return [lo, hi] as const;
+  });
+  const lo = Math.max(...spans.map((s) => s[0])), hi = Math.min(...spans.map((s) => s[1]));
+  return [[a[0] + u[0] * lo, a[1] + u[1] * lo], [a[0] + u[0] * hi, a[1] + u[1] * hi]];
+}
+
+/** The unmeasured door that this wall ends at. Such a wall is what draws the door, so where it ends is not known either. */
+export const vagueEnd = (scene: RouteScene, s: Solid): Portal | undefined =>
+  s.role !== 'wall' ? undefined : scene.portals.find((p) => p.provenance === 'unknown' && p.jambs.some((j) => locate(j, s.outline) !== 'outside' || s.outline.some((a, i) => pointSegmentDistance(j, a, s.outline[(i + 1) % s.outline.length]!) <= 1e-6)));
+
+/** Whether some way that enters no room twice goes through this portal. It picks the doors that a missing chain names, and proves nothing: a way may leave a room and come back. */
 export function couldCarry(portals: readonly Portal[], through: Portal, from: readonly string[], to: readonly string[]): boolean {
   let steps = 0;
   const walk = (room: string, seen: ReadonlySet<string>, used: boolean): boolean => {

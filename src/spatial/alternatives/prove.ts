@@ -13,17 +13,16 @@ import { routeClearance, wayClearance } from '../routes/clearance.ts';
 import { findRouteById, type RouteScene } from '../routes/contract.ts';
 import { visibility } from '../routes/visibility.ts';
 import { pointDistance, polygonGap, within } from './check.ts';
-import type { Conflict, Problem } from './contract.ts';
+import type { Conflict, Freedom, Problem } from './contract.ts';
 
 const size = (p: readonly (readonly [number, number])[], k: 0 | 1) => { const v = p.map((x) => x[k]); return Math.max(...v) - Math.min(...v); };
+/** It does not fit its zone anywhere, and it does not turn. It can stay where it is, so that is no conflict: it only counts as fixed. */
+const stuck = (outline: Freedom['zone'], f: Freedom) => ([0, 1] as const).some((k) => size(outline, k) > size(f.zone, k) + 1e-9);
 export function conflicts(problem: Problem, scene: RouteScene): Conflict[] {
-  const out: Conflict[] = [], solids = new Map(scene.solids.map((s) => [s.id, s])), free = new Map(problem.freedoms.filter((f) => !solids.get(f.object)!.locked).map((f) => [f.object, f]));
+  const out: Conflict[] = [], solids = new Map(scene.solids.map((s) => [s.id, s])), free = new Map(problem.freedoms.filter((f) => !solids.get(f.object)!.locked && !stuck(solids.get(f.object)!.outline, f)).map((f) => [f.object, f]));
   const say = (limit: string, ids: readonly string[], proof: string) => out.push({ limit, ids: [...new Set(ids)].sort(), proof });
   for (const f of problem.freedoms) {
-    const s = solids.get(f.object)!;
-    if (s.locked) say(`freedom:${f.object}`, [f.object], `${f.object} is locked and also listed as movable`);
-    // It may stay where it is even outside its zone only if it does not move, so this is a conflict only with a zone it cannot fit.
-    else if ([0, 1].some((k) => size(s.outline, k as 0 | 1) > size(f.zone, k as 0 | 1) + 1e-9) && !within(containment(s.outline, f.zone))) say(`freedom:${f.object}`, [f.object], `${f.object} is larger than the zone it may move in`);
+    if (solids.get(f.object)!.locked) say(`freedom:${f.object}`, [f.object], `${f.object} is locked and also listed as movable`);
   }
   const bare: RouteScene = { ...scene, solids: scene.solids.filter((s) => !free.has(s.id)) };
   for (const l of problem.limits) {

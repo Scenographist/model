@@ -145,8 +145,10 @@ function violates(input: FixtureInput, r: Requirement): boolean {
     case 'opening-inside-host': {
       const a = objectOf(input, r.subjects[0]), h = objectOf(input, r.subjects[1]);
       // In the host's own frame: undo z, then y, then x.
-      const d = minus(a.position, h.position), axes = [rotate({ x: 1, y: 0, z: 0 }, h.rotation), rotate({ x: 0, y: 1, z: 0 }, h.rotation)];
-      return Math.abs(dot(d, axes[0]!)) + a.size.width / 2 > h.size.width / 2 + EPS || Math.abs(dot(d, axes[1]!)) + a.size.height / 2 > h.size.height / 2 + EPS;
+      const d = minus(a.position, h.position), axes = [rotate({ x: 1, y: 0, z: 0 }, h.rotation), rotate({ x: 0, y: 1, z: 0 }, h.rotation), rotate({ x: 0, y: 0, z: 1 }, h.rotation)];
+      return Math.abs(dot(d, axes[0]!)) + a.size.width / 2 > h.size.width / 2 + EPS || Math.abs(dot(d, axes[1]!)) + a.size.height / 2 > h.size.height / 2 + EPS
+        // A door can stand out of its wall. In front of it, it opens nothing.
+        || Math.abs(dot(d, axes[2]!)) >= (h.size.depth + a.size.depth) / 2 - EPS;
     }
     case 'subject-in-frame': {
       const c = camera(input, r.subjects[0]);

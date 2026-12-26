@@ -1,7 +1,7 @@
 /** Does the body fit, along a drawn route or by any way at all? */
 import type { P2 } from '../geometry/exact.ts';
 import { CONTACT_M, type ClaimResult, type Footprint, type Portal, type RouteScene, type Unknown, type Witness } from './contract.ts';
-import { couldCarry, portalCentre, portalChain, portalWidth, roomsAt } from './graph.ts';
+import { couldCarry, portalCentre, portalChain, portalWidth, roomsAt, sharedWall, vagueEnd } from './graph.ts';
 import { pathLength, plan, type Plan } from './planner.ts';
 import { obstacles, sweep, type Contact, type Obstacle, type Sweep } from './sweep.ts';
 
@@ -14,28 +14,26 @@ const assumptions = (f: Footprint) => [
 const contactWitness = (kind: Witness['kind'], c: Contact, detail: string): Witness => ({ kind, ids: [c.id], at: c.at, clearanceM: c.clearanceM, detail });
 const heightUnknowns = (s: Sweep): Unknown[] => s.blockers.filter((b) => !b.certain).map((b) => ({ code: 'UNKNOWN_HEIGHT', subject: b.id, detail: 'would block the body unless it is overhead' }));
 
-/** Unmeasured portals a path goes through. */
-function unmeasured(scene: RouteScene, path: readonly P2[]): Portal[] {
-  const side = (p: Portal, q: P2) => (p.jambs[1][0] - p.jambs[0][0]) * (q[1] - p.jambs[0][1]) - (p.jambs[1][1] - p.jambs[0][1]) * (q[0] - p.jambs[0][0]);
-  const on = (p: Portal, a: P2, b: P2) => {
-    const s = side(p, a), t = side(p, b);
-    if (s * t > 0 || s === t) return false;
-    const k = s / (s - t), x: P2 = [a[0] + k * (b[0] - a[0]), a[1] + k * (b[1] - a[1])], c = portalCentre(p);
-    return Math.hypot(x[0] - c[0], x[1] - c[1]) <= portalWidth(p) / 2;
-  };
-  return scene.portals.filter((p) => p.provenance === 'unknown' && path.some((a, i) => i > 0 && on(p, path[i - 1]!, a)));
-}
+/**
+ * A door that nobody measured can be narrower than it is drawn, or wider. So a yes
+ * must hold with it shut, and a no with it open along the whole stretch that its two
+ * rooms share, without the walls that end at it.
+ */
+const isVague = (p: Portal) => p.provenance === 'unknown';
+const shut = (scene: RouteScene): RouteScene => ({ ...scene, portals: scene.portals.filter((p) => !isVague(p)) });
+const open = (scene: RouteScene): RouteScene => ({ ...scene, solids: scene.solids.filter((s) => !vagueEnd(scene, s)), portals: scene.portals.map((p) => (isVague(p) ? { ...p, jambs: sharedWall(scene, p) } : p)) });
 const widthUnknown = (p: Portal): Unknown => ({ code: 'UNMEASURED_PORTAL', subject: p.id, detail: 'its width was never measured or authored' });
 
 /** Sweep a drawn route exactly as drawn. */
 export function routeClearance(scene: RouteScene, path: readonly P2[], f: Footprint): ClaimResult {
-  const s = sweep(path, f, obstacles(scene, f)), open = unmeasured(scene, path).map(widthUnknown);
+  const s = sweep(path, f, obstacles(scene, f)), vague = scene.portals.filter(isVague), least = vague.length ? sweep(path, f, obstacles(shut(scene), f)) : s, most = vague.length ? sweep(path, f, obstacles(open(scene), f)) : s;
   const base = { claim: 'clearance' as const, assumptions: assumptions(f) };
-  const tight: Witness[] = s.bottleneck ? [contactWitness('bottleneck', s.bottleneck, `tightest point of ${pathLength(path).toFixed(3)} m, leg ${s.bottleneck.leg + 1}`)] : [];
-  if (s.result === 'blocked') return { ...base, answer: 'no', witnesses: s.blockers.filter((b) => b.certain).map((b) => contactWitness('blocker', b, `leg ${b.leg + 1} of the route`)), unknowns: [] };
-  if (s.result === 'clear' && !open.length) return { ...base, answer: 'yes', witnesses: tight, unknowns: [] };
-  const flush: Unknown[] = s.result === 'contact' ? s.blockers.filter((b) => b.certain).map((b) => ({ code: 'FLUSH_CONTACT', subject: b.id, detail: 'the body touches it exactly, so neither answer is safe' })) : [];
-  return { ...base, answer: 'unknown', witnesses: tight, unknowns: [...flush, ...heightUnknowns(s), ...open] };
+  const tight = (x: Sweep): Witness[] => (x.bottleneck ? [contactWitness('bottleneck', x.bottleneck, `tightest point of ${pathLength(path).toFixed(3)} m, leg ${x.bottleneck.leg + 1}`)] : []);
+  if (most.result === 'blocked') return { ...base, answer: 'no', witnesses: most.blockers.filter((b) => b.certain).map((b) => contactWitness('blocker', b, `leg ${b.leg + 1} of the route`)), unknowns: [] };
+  if (least.result === 'clear') return { ...base, answer: 'yes', witnesses: tight(least), unknowns: [] };
+  const flush: Unknown[] = most.result === 'contact' ? most.blockers.filter((b) => b.certain).map((b) => ({ code: 'FLUSH_CONTACT', subject: b.id, detail: 'the body touches it exactly, so neither answer is safe' })) : [];
+  const near = vague.filter((p) => sweep(path, f, [{ id: p.id, points: sharedWall(scene, p), certain: true }]).result !== 'clear').map(widthUnknown);
+  return { ...base, answer: 'unknown', witnesses: tight(s), unknowns: [...flush, ...heightUnknowns(s), ...near] };
 }
 
 export interface WayResult extends ClaimResult { /** The path that was swept, for a yes. */ readonly path: readonly P2[] | null }
@@ -43,7 +41,7 @@ export interface WayResult extends ClaimResult { /** The path that was swept, fo
 /** Is there any way from one point to another? */
 export function wayClearance(scene: RouteScene, from: P2, to: P2, f: Footprint, maxCells?: number): WayResult {
   const base = { claim: 'clearance' as const, assumptions: assumptions(f), path: null };
-  const a = roomsAt(scene, from), b = roomsAt(scene, to), all = obstacles(scene, f);
+  const a = roomsAt(scene, from), b = roomsAt(scene, to), all = obstacles(open(scene), f);
   for (const [name, at] of [['start', from], ['end', to]] as const) {
     const s = sweep([at], f, all);
     if (s.result === 'blocked') return { ...base, answer: 'no', unknowns: [], witnesses: s.blockers.filter((x) => x.certain).map((x) => contactWitness('blocker', x, `the body does not fit at the ${name}`)) };
@@ -53,19 +51,23 @@ export function wayClearance(scene: RouteScene, from: P2, to: P2, f: Footprint, 
   const narrow = scene.portals.filter((p) => p.provenance !== 'unknown' && portalWidth(p) < need(f) - CONTACT_M);
   if (narrow.length && !portalChain(scene.portals.filter((p) => !narrow.includes(p)), a, b))
     return { ...base, answer: 'no', unknowns: [], witnesses: narrow.filter((p) => couldCarry(scene.portals, p, a, b)).map((p) => tooNarrow(p, f)) };
-  const measuredOnly: RouteScene = { ...scene, portals: scene.portals.filter((p) => p.provenance !== 'unknown') };
+  const measuredOnly = shut(scene);
   const attempt = (s: RouteScene, around: readonly Obstacle[]): Plan => plan(s, from, to, f, around, maxCells);
   const sure = attempt(measuredOnly, obstacles(measuredOnly, f));
   if (sure.result === 'path') {
     const c = sure.sweep.bottleneck;
     return { ...base, answer: 'yes', unknowns: [], path: sure.path, witnesses: c ? [contactWitness('bottleneck', c, `tightest point of the ${pathLength(sure.path).toFixed(3)} m path found; a wider one may exist`)] : [] };
   }
-  const unknowns: Unknown[] = [], uncertain = all.filter((o) => !o.certain).map((o) => o.id), vague = scene.portals.filter((p) => p.provenance === 'unknown' && couldCarry(scene.portals, p, a, b));
-  // A no must hold with every doubtful solid removed and every unmeasured portal left out of the argument.
+  const unknowns: Unknown[] = [], uncertain = all.filter((o) => !o.certain).map((o) => o.id), vague = scene.portals.filter(isVague);
+  // A no must hold with every doubtful solid removed and every unmeasured door open.
   const certain = uncertain.length ? attempt(measuredOnly, obstacles(measuredOnly, f).filter((o) => o.certain)) : sure;
   if (certain.result === 'proven-blocked') {
-    if (!vague.length) return { ...base, answer: 'no', unknowns: [], witnesses: blockedAt(measuredOnly, certain, f) };
-    unknowns.push(...vague.map(widthUnknown));
+    const opened = (doors: readonly Portal[]) => { const s = open({ ...scene, portals: scene.portals.filter((p) => !isVague(p) || doors.includes(p)) }); return attempt(s, obstacles(s, f).filter((o) => o.certain)); };
+    const still = vague.length ? opened(vague) : certain;
+    if (still.result === 'proven-blocked') return { ...base, answer: 'no', unknowns: [], witnesses: blockedAt(measuredOnly, still, f) };
+    // The doors that could each make the difference. When it takes several, all are named.
+    const alone = vague.length > 1 ? vague.filter((p) => opened([p]).result !== 'proven-blocked') : vague;
+    unknowns.push(...(alone.length ? alone : vague).map(widthUnknown));
   }
   if (sure.result === 'undecided') unknowns.push(...(sure.reason === 'contact' ? sure.near : ['search']).map((subject): Unknown => sure.reason === 'contact' ? { code: 'FLUSH_CONTACT', subject, detail: 'the body touches it exactly' } : { code: 'SEARCH_EXHAUSTED', subject, detail: `no path found and none ruled out at ${sure.cellM.toFixed(4)} m cells` }));
   if (certain.result !== 'proven-blocked' && certain !== sure) unknowns.push(...uncertain.map((subject): Unknown => ({ code: 'UNKNOWN_HEIGHT', subject, detail: 'the answer depends on whether the body passes under it' })));
