@@ -79,7 +79,7 @@ Nothing here is decided. Every step stops at a person.
 1. The product merges pull request 1053. The new pin is a commit of product main that contains it, not the candidate above.
 2. Repeat this comparison at that commit. A cause that is not in the table stops the move.
 3. People decide: the tool `calculate`, the simulation rule, `domain-receipt/v2`, and the checkpoint for the admission ledger. Somebody reviews the scene registrations and the storage migration.
-4. One pull request changes the lock, `src/product/pin.ts`, `src/memory/product.ts`, `src/evaluation/commissioning/preflight.ts`, `contracts/scene-compatibility.json`, `contracts/cloudflare/inventory/graph/preview.json` and the rows above. Geometry evidence is produced again, and the scene cases get successor versions.
+4. One pull request changes the lock, `src/product/pin.ts`, `src/memory/product.ts`, `src/evaluation/commissioning/preflight.ts`, `contracts/scene-compatibility.json`, `contracts/cloudflare/inventory/graph/preview.json` and the rows above. Both geometry evidence files are produced again and then expect 0 wrong verdicts. `docs/evidence/render-receipt.json` (pull request 191) names the pin too, so it is made again. A pin after `7068ed70` also changes `tests/production/simulation/product.test.ts`, because the product then accepts `domain-receipt/v2`. The scene cases get successor versions.
 5. It is merged only with no failure, every skip listed by name, and a review by somebody else than its author.
 
 To go back, revert that pull request. Until it is merged, a checkout of any other commit is refused as `revision-mismatch`.
