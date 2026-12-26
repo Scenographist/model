@@ -196,7 +196,8 @@ made a version. The test answers that one call itself.
   custom domain in a zone that is not assigned, the warning is
   `domain-outside-scope`.
 - The `revision` of a route or a domain stands for its address, and says nothing
-  else about it. It changes when the address does, or when a domain is switched
+  else about it. The key for refs is part of it, so a new key gives every address a
+  new revision. It also changes when the address does, or when a domain is switched
   on or off.
 - The path of a route is shown when it is plain. `path-not-shown` says that one
   was left out.
