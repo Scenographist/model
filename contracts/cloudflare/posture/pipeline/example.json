@@ -1016,7 +1016,7 @@
   "status": "ok",
   "reasons": [],
   "baselineRef": "ref_3071832405e841b5d07d61d5cccbb43a3ccf3337",
-  "assessmentRef": "ref_c8222210b8adbcea15cd420252652bb88dea2d96",
+  "assessmentRef": "ref_dc84ca90d8f7611b5c8d0c3a3bfda5081f8fc146",
   "exceptions": {
    "state": "none",
    "rejected": []
@@ -1133,7 +1133,7 @@
     "severity": "critical",
     "confidence": "high",
     "evidenceRefs": [
-     "ref_3121359b027b1caa5ac566019b2244764eaa2ed4"
+     "ref_0fd061c1ece30453ec01bc645c4e6ce2eb1b1da0"
     ],
     "source": "controls.inspect/access",
     "observedAt": "2026-01-02T06:00:00.000Z",
@@ -1485,5 +1485,5 @@
   "Nothing was probed. No address, page, object or row was requested.",
   "A proposal is not a plan and not an approval. It names no value."
  ],
- "ref": "ref_430b18d25ee46e9a11144029209a6806be7b144e"
+ "ref": "ref_7555bdd7a53be2e6fc96297607b22320bfc44525"
 }
