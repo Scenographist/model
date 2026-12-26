@@ -775,3 +775,17 @@ test('a cost with leading zeros, which a plan may have, is recorded without them
   const id = (await ledger.reserve(syntheticReservation(1, { cost: { currency: 'USD', amount: '01.50' } })))!;
   assert.deepEqual(ledger.entry(id)!.facts.costBasis, { currency: 'USD', amount: '1.50' });
 });
+
+test('a write that the provider took cannot be called failed, twice accepted or, after a restart, merely lost', async () => {
+  const store = new MemoryJournal(), clock = new ManualClock(FIXTURE_EPOCH), open = (n: number): Promise<Ledger> => Ledger.open({ store, project: 'alpha-stage', environment: 'production', clock, ids: seededIds(`accept ${n}`) });
+  const a = await open(1), r = syntheticReservation(1), illegal = { code: 'ILLEGAL_TRANSITION' };
+  const id = (await a.reserve(r))!;
+  await assert.rejects(a.accept(id), illegal);
+  await a.start(id);
+  await a.accept(id);
+  assert.deepEqual([a.entry(id)!.status, a.entry(id)!.accepted], ['started', true]);
+  await assert.rejects(a.accept(id), illegal);
+  await assert.rejects(a.finalize(id, { status: 'failed', reason: 'PROVIDER_REFUSED' }), illegal);
+  const b = await open(2);
+  assert.deepEqual([b.entry(id)!.status, b.entry(id)!.lossReason, b.entry(id)!.accepted], ['unknown', 'ACCEPTED_UNSEEN', true]);
+});

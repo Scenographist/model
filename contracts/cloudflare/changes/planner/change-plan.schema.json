@@ -385,6 +385,11 @@
    "minItems": 1,
    "type": "array"
   },
+  "projectRef": {
+   "maxLength": 68,
+   "pattern": "^ref_[A-Za-z0-9_-]{16,64}$",
+   "type": "string"
+  },
   "recovery": {
    "additionalProperties": false,
    "properties": {
@@ -452,7 +457,7 @@
    "type": "string"
   },
   "schema": {
-   "const": "sceno.cloudflare.change-plan/v1"
+   "const": "sceno.cloudflare.change-plan/v2"
   },
   "scopeRef": {
    "maxLength": 68,
@@ -531,6 +536,33 @@
     "isolated"
    ],
    "type": "object"
+  },
+  "verification": {
+   "additionalProperties": false,
+   "properties": {
+    "expectedDigest": {
+     "maxLength": 64,
+     "pattern": "^[0-9a-f]{64}$",
+     "type": "string"
+    },
+    "method": {
+     "enum": [
+      "readback",
+      "acceptance-only"
+     ]
+    },
+    "settleMs": {
+     "maximum": 9007199254740991,
+     "minimum": 0,
+     "type": "integer"
+    }
+   },
+   "required": [
+    "method",
+    "expectedDigest",
+    "settleMs"
+   ],
+   "type": "object"
   }
  },
  "required": [
@@ -540,6 +572,7 @@
   "changeDigest",
   "status",
   "action",
+  "projectRef",
   "scopeRef",
   "target",
   "desiredRef",
@@ -561,6 +594,7 @@
   "createdAt",
   "expiry",
   "rollbackRef",
+  "verification",
   "recovery",
   "policyRevision",
   "setRef"

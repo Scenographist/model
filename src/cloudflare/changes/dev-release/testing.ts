@@ -6,7 +6,7 @@ import type { JsonObject } from '../../../core/json-schema.ts';
 import { iso, refFor, type Binding, type ChangePlan, type EffectPorts, type Kind, type Snapshot, type Value } from '../planner/index.ts';
 import { SCOPE, World } from '../planner/testing.ts';
 import {
-  artifactDigest, PINNED_BUILD_COMMAND, settingRef, STAGE_ONLY_COMMAND, triggerDigest, triggerRest, WorkerAdapter, type ApiAnswer, type ApiRequest, type BuildRecord, type Payload, type SendContext, type Transport, type TriggerDefinition, type WorkerEntry,
+  type AdapterPorts, artifactDigest, PINNED_BUILD_COMMAND, settingRef, STAGE_ONLY_COMMAND, triggerDigest, triggerRest, WorkerAdapter, type ApiAnswer, type ApiRequest, type BuildRecord, type Payload, type SendContext, type Transport, type TriggerDefinition, type WorkerEntry,
 } from './adapter.ts';
 import { API_CONTRACT, CAPABILITY_VERSION, migrationState, RECEIPT_SCHEMA, sealReceipt, type HealthReceipt, type IdentityReceipt, type PreflightReport, type ReleaseRecord } from './product.ts';
 import type { Probe, ReleaseInput, ReleasePorts, ReleaseStore, Release } from './release.ts';
@@ -16,6 +16,7 @@ export const SCRIPT = 'scenographist-dev-lab';
 export const TAG = 'tag0000000000000000000000000de01';
 export const TRIGGER_UUID = '00000000-0000-4000-8000-0000000000a1';
 export const TARGETS = { version: 'ref_worker-version-dev1', deployment: 'ref_worker-deploy-dev1', trigger: 'ref_worker-trigger-dev1' } as const;
+type Targets = { readonly [K in keyof typeof TARGETS]: string };
 export const SECRET = 'synthetic-credential-dev';
 export const COMMIT_1 = '1'.repeat(40);
 export const COMMIT_2 = '2'.repeat(40);
@@ -234,22 +235,29 @@ export class ReleaseWorld {
   readonly version1: string;
   readonly adapter: WorkerAdapter;
   readonly ports: ReleasePorts;
+  readonly #targets: Targets;
+  readonly #bindings: typeof BINDINGS;
 
-  constructor() {
+  /** A host gives its own handles for this Worker and what it is bound to, and its own way to the lab. */
+  constructor(host: { readonly names?: ReadonlyMap<string, string>; readonly wire?: Pick<AdapterPorts, 'transport' | 'credentials'> } = {}) {
+    const named = <T>(value: T): T => JSON.parse(JSON.stringify(value), (_k, v: unknown) => (typeof v === 'string' ? host.names?.get(v) ?? v : v)) as T;
+    const targets = this.#targets = named<Targets>(TARGETS), resources = named(RESOURCES);
+    this.#bindings = named(BINDINGS);
+    const mine = (ref: string): boolean => Object.values(targets).includes(ref);
+    this.entry = { ...this.entry, versionTarget: targets.version, deploymentTarget: targets.deployment, trigger: { ref: targets.trigger, uuid: TRIGGER_UUID }, scopeRef: named(SCOPE), resources };
     const first = payload('release 1');
     this.built(first, COMMIT_1);
     this.version1 = this.lab.seedVersion({ modules: first.modules, main: first.main, runtime: RUNTIME, bindings: PROVIDER_BINDINGS, buildUuid: null, annotations: { 'workers/tag': COMMIT_1, 'workers/message': `artifact=${artifactDigest(first)}` } });
     this.lab.seedTraffic([{ version_id: this.version1, percentage: 100 }]);
-    for (const r of RESOURCES) { const kind = KIND_OF[r.type]; if (kind) this.world.cloud.resources.set(r.ref, { ref: r.ref, kind, alias: r.id, value: this.#resourceValue(kind), environment: 'development', scopeRef: SCOPE, isolated: true, dependents: [], manager: 'api' }); }
+    for (const r of resources) { const kind = KIND_OF[r.type]; if (kind) this.world.cloud.resources.set(r.ref, { ref: r.ref, kind, alias: r.id, value: this.#resourceValue(kind), environment: 'development', scopeRef: this.entry.scopeRef, isolated: true, dependents: [], manager: 'api' }); }
     const next = payload('release 2');
     this.built(next, COMMIT_2);
     this.lab.buildResult = { outcome: 'success', ms: 120_000, payload: next, runtime: RUNTIME, bindings: PROVIDER_BINDINGS };
     this.adapter = new WorkerAdapter({
       clock: this.clock, transport: this.lab, requestId: '00000000-0000-4000-8000-000000000001', payloads: { get: async (d) => this.payloads.get(d) ?? null },
-      credentials: { resolve: (ref) => (ref === this.entry.credentialRef ? { ref, secret: SECRET } : null) },
-      directory: { find: async (ref) => (Object.values(TARGETS).includes(ref as typeof TARGETS.version) ? this.entry : null) },
+      credentials: { resolve: (ref) => (ref === this.entry.credentialRef ? { ref, secret: SECRET } : null) }, ...host.wire,
+      directory: { find: async (ref) => (mine(ref) ? this.entry : null) },
     });
-    const mine = (ref: string): boolean => Object.values(TARGETS).includes(ref as typeof TARGETS.version);
     // The planner reads bound resources from its own stand-in and this Worker from the lab.
     const observer = { read: (ref: string, kind: Kind): Promise<Snapshot> => (mine(ref) ? this.adapter.read(ref, kind) : this.world.cloud.read(ref)), landed: (ref: string, kind: Kind, key: string): Promise<boolean> => (mine(ref) ? this.adapter.landed(ref, kind, key) : Promise.resolve(false)) };
     const w = this.world;
@@ -265,10 +273,10 @@ export class ReleaseWorld {
   }
   #owned(ref: string): ReturnType<EffectPorts['ownership']['claims']> {
     const kind = this.#kind(ref);
-    if (kind) this.world.cloud.resources.set(ref, { ref, kind, alias: SCRIPT, value: null, environment: 'development', scopeRef: SCOPE, isolated: true, dependents: [], manager: kind === 'worker.build' ? 'api' : 'wrangler' });
+    if (kind) this.world.cloud.resources.set(ref, { ref, kind, alias: SCRIPT, value: null, environment: 'development', scopeRef: this.entry.scopeRef, isolated: true, dependents: [], manager: kind === 'worker.build' ? 'api' : 'wrangler' });
     return this.world.ownership.claims(ref);
   }
-  #kind(ref: string): Kind | null { return ref === TARGETS.version ? 'worker.version' : ref === TARGETS.deployment ? 'worker.deployment' : ref === TARGETS.trigger ? 'worker.build' : null; }
+  #kind(ref: string): Kind | null { const t = this.#targets; return ref === t.version ? 'worker.version' : ref === t.deployment ? 'worker.deployment' : ref === t.trigger ? 'worker.build' : null; }
 
   versionRef(id: string): string { return refFor('version', { account: ACCOUNT, script: SCRIPT, id }); }
   /** A healthy answer from whatever version has most of the traffic. */
@@ -278,8 +286,8 @@ export class ReleaseWorld {
   }
   input(change: Partial<ReleaseInput> = {}): ReleaseInput {
     return {
-      environment: 'development', versionTarget: TARGETS.version, recipe: 'direct-upload', sourceCommit: COMMIT_2, artifactDigest: artifactDigest(payload('release 2')), compatibilityDate: '2026-08-01', compatibilityFlags: ['nodejs_compat'],
-      bindings: BINDINGS, migrationTag: 'v2', buildCommand: PINNED_BUILD_COMMAND, lockfileDigest: LOCKFILE, identity: identity(), preflight: preflight(), triggerDigest: null, buildRun: 1, ...change,
+      environment: 'development', versionTarget: this.#targets.version, recipe: 'direct-upload', sourceCommit: COMMIT_2, artifactDigest: artifactDigest(payload('release 2')), compatibilityDate: '2026-08-01', compatibilityFlags: ['nodejs_compat'],
+      bindings: this.#bindings, migrationTag: 'v2', buildCommand: PINNED_BUILD_COMMAND, lockfileDigest: LOCKFILE, identity: identity(), preflight: preflight(), triggerDigest: null, buildRun: 1, ...change,
     };
   }
   buildInput(change: Partial<ReleaseInput> = {}): ReleaseInput { return this.input({ recipe: 'workers-build', triggerDigest: triggerDigest(this.lab.definition), ...change }); }
@@ -287,7 +295,7 @@ export class ReleaseWorld {
   /** Plans one step through the real planner and lets a person approve it. */
   async approved(kind: Kind, value: Value, removes: readonly string[] = []): Promise<{ plan: ChangePlan; planRef: string; grantRef: string }> {
     const { planChange } = await import('../planner/index.ts');
-    const target = kind === 'worker.version' ? TARGETS.version : kind === 'worker.deployment' ? TARGETS.deployment : TARGETS.trigger;
+    const target = this.#targets[kind === 'worker.version' ? 'version' : kind === 'worker.deployment' ? 'deployment' : 'trigger'];
     const snapshot = await this.adapter.read(target, kind);
     this.world.addSnapshot(snapshot);
     const w = this.world;

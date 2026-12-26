@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { digestJson } from '../../../../src/core/digest.ts';
+import { Refusal } from '../../../../src/core/refusal.ts';
 import type { OpenRecord } from '../../../../src/cloudflare/mcp/jobs/contract.ts';
 import { profileBudget } from '../../../../src/cloudflare/mcp/server/host.ts';
 import { auditedEffects } from '../../../../src/cloudflare/mcp/jobs/host.ts';
@@ -12,12 +13,18 @@ import { flush, hostWorld, requestId } from './support.ts';
 const NEVER = new AbortController().signal;
 type World = Awaited<ReturnType<typeof hostWorld>>;
 type Connection = ReturnType<World['connect']>;
+let made = 0;
 /** An approved change, in the forms that the ports take. */
 function change(w: World, c: Connection, approve = true) {
   const input = approve ? w.approved(c) : { action: 'traffic', target: c.target('api'), planRef: w.p.planned(c.real, 'preview.release/traffic', 'api').planRef };
   const action: Action = { tool: 'preview.release', variant: 'traffic', risk: 'H', target: input.target, refs: [input.planRef], inputDigest: digestJson(input) };
-  let record: OpenRecord = { dispatchAuditId: null, jobRef: 'ref_job-000000000000', owner: digestJson('owner'), project: 'alpha-stage', environment: 'production', key: digestJson('key'), requestDigest: digestJson(requestId(1)), action, resource: 'worker/api', planRef: input.planRef, submitAuditId: 'ref_audit-0000000000', createdAt: 0 };
-  return { get record() { return record; }, /** As the manager does: the decision is in the ledger first. */ decided: async () => { record = { ...record, dispatchAuditId: await w.ledger.recordDecision({ decision: 'approved', facts: { actor: 'agent:synthetic-builder', operation: 'preview.release/traffic', policyRevision: 'policy-1' } }) }; }, send: () => w.adapter.send({ tool: 'preview.release', input: { v: 1, requestId: requestId(1), ...input } }, { jobRef: record.jobRef, action, session: c.session, signal: NEVER }), look: () => w.adapter.readback(record, NEVER) };
+  const n = ++made;
+  let queued = false, record: OpenRecord = { dispatchAuditId: null, jobRef: `ref_job-${String(n).padStart(12, '0')}`, owner: digestJson('owner'), project: 'alpha-stage', environment: 'production', key: digestJson(['key', n]), requestDigest: digestJson(requestId(1)), action, resource: 'worker/api', planRef: input.planRef, submitAuditId: 'ref_audit-0000000000', createdAt: 0 };
+  return { get record() { return record; }, /** As the manager does: the decision is in the ledger first. */ decided: async () => { record = { ...record, dispatchAuditId: await w.ledger.recordDecision({ decision: 'approved', facts: { actor: 'agent:synthetic-builder', operation: 'preview.release/traffic', policyRevision: 'policy-1' } }) }; }, send: async () => {
+    // The job is on disk as started before the adapter is asked.
+    if (!queued) { queued = true; const { dispatchAuditId, ...rest } = record; await w.jobs.reserve(rest); await w.jobs.start(record.jobRef, dispatchAuditId ?? 'ref_dispatch-0000000'); }
+    return w.adapter.send({ tool: 'preview.release', input: { v: 1, requestId: requestId(1), ...input } }, { jobRef: record.jobRef, action, session: c.session, signal: NEVER });
+  }, look: () => w.adapter.readback(record, NEVER) };
 }
 
 test('a session that was handed out ends with the real one, and a new epoch is a new generation', async () => {
@@ -100,18 +107,22 @@ test('a readback claims no more than the ledger and the target show', async () =
   assert.deepEqual([x.effects, await b.look()], [1, 'unclear'], 'still under way');
 });
 
-test('a missing reservation proves something only when none can come and none was lost', async () => {
+test('after a restart a missing reservation proves something only when both journals agree', async () => {
   const w = await hostWorld(), a = change(w, w.connect(w.p.session()));
-  const over = (o: object, wholeLedger = true) => auditedEffects({ audited: w.audited, engine: w.p.engine, authority: w.p.t.authority, sessions: w.sessions, reader: () => null, wholeLedger, effect: async () => ({ value: null }), ledger: { records: [], entry: () => ({ facts: { actor: 'agent:synthetic-builder' } }), find: () => null, halted: false, ...o } as never }).readback(a.record, NEVER);
+  const no = { fence: async () => {}, sent: () => false, sending: async () => {} };
+  const over = (o: object, queue = no) => auditedEffects({ sessions: w.sessions, reader: () => null, queue, effect: async () => ({ value: null }), audit: { engine: w.p.engine, authority: w.p.t.authority, clock: w.clock, plan: () => null, ledger: { head: { seq: 1 }, recordDecision: async () => 'ref_x', records: [], entry: () => ({ facts: { actor: 'agent:synthetic-builder' } }), find: () => null, halted: false, ...o } as never } }).readback(a.record, NEVER);
   await a.decided();
-  assert.deepEqual([await over({}), await over({}, false), await over({ entry: () => null }), await over({ halted: true })], ['never', 'unclear', 'unclear', 'unclear']);
+  assert.deepEqual([await over({}), await over({}, { ...no, sent: () => true }), await over({ entry: () => null }), await over({ halted: true })], ['never', 'unclear', 'unclear', 'unclear']);
   // An earlier write for the same request that changed nothing says nothing about this one.
   const find = () => ({ auditId: 'ref_earlier-write-000000', status: 'failed' });
-  assert.deepEqual([await over({ find }), await over({ find }, false)], ['never', 'unclear']);
+  assert.deepEqual([await over({ find }), await over({ find }, { ...no, sent: () => true })], ['never', 'unclear']);
+  // Who cannot write to a journal does not know whether somebody else can.
+  const shut = async (): Promise<never> => { throw new Refusal('JOURNAL_UNAVAILABLE', 'synthetic'); };
+  assert.deepEqual([await over({}, { ...no, fence: shut }), await over({ recordDecision: shut })], ['unclear', 'unclear']);
 });
 
 test('while the sending goes on nobody may say that it did not happen', async () => {
-  const w = await hostWorld({ wholeLedger: true }), a = change(w, w.connect(w.p.session())), get = w.p.state.get.bind(w.p.state);
+  const w = await hostWorld(), a = change(w, w.connect(w.p.session())), get = w.p.state.get.bind(w.p.state);
   await a.decided();
   let go = (): void => {}, held = true;
   // The first read of the target hangs, so nothing is reserved yet.
