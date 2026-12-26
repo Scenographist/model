@@ -49,6 +49,10 @@ It keeps the report open (`reported-by-a-reading`). Three words only describe an
 `public-address`. The last one names every Worker and bucket with a public address, also an approved one.
 A relation that is absent, drifted or unknown gives `relations-unresolved`.
 
+An exception (`exceptionsRef`) can only accept the deviation that it names. One that is not valid accepts nothing: the deviation stays,
+`assessment.exceptions.rejected` says which entry it was and why, and `open` has `exception-rejected`. A document of another project is refused, and
+the report then has `not-assessed`.
+
 ## What a gap looks like
 
 `readings` has one row for every question, with its status, reasons, time and audit id. `capabilities`

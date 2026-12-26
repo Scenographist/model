@@ -87,7 +87,7 @@ export async function open({ environment = 'production', provider = () => null, 
   const { session } = w;
   const controls = createControls({ session }), workers = createWorkerMap({ session, worker: declared ? config : null, pages: declared ? site_ : null }), state = createStateMap({ session, worker: declared ? config : null, history: { classes: new Map([['Room', { sqlite: true }]]), d1: [{ name: '0001_first.sql', sha256: 'a'.repeat(64) }] }, schema: null }), metrics = createMetrics({ session });
   const documents = new Map<string, unknown>();
-  const posture = createPosture({ session, controls: controls.snapshots, baselines: (ref) => documents.get(ref) ?? null });
+  const posture = createPosture({ session, controls: controls.snapshots, baselines: (ref) => documents.get(ref) ?? null, exceptions: (ref) => documents.get(ref) ?? null });
   const tools: Record<string, { call(tool: string, input: unknown): Promise<Result> }> = { 'inventory.list': w.inventory, 'worker.inspect': workers, 'state.inspect': state, 'controls.inspect': controls, 'metrics.query': metrics, 'posture.assess': posture };
   const asked: string[] = [], spent: { tool: string; variant: string; calls: number; ms: number }[] = [];
   let n = 0;
@@ -142,7 +142,7 @@ export async function sound(breaks: (q: Wire, w: World) => ReturnType<typeof ok>
   let w!: World;
   w = await open({ ...more, provider: only((q) => breaks(q, w), fixed, bindings(() => w)), baseline: () => ({ advisories: [ADVISORY] }) });
   const dependencies = () => [{ target: w.ref('api'), observedAt: new Date(w.clock.now()).toISOString(), complete: true, packages: [{ name: 'sample-parser', version: '1.4.2' }] }];
-  return { w, run: () => w.run({ dependencies: dependencies() }) };
+  return { w, run: (given: Partial<RunInput> = {}) => w.run({ dependencies: dependencies(), ...given }) };
 }
 export const reading = (r: Report, tool: string, variant: string, alias?: string) => r.readings.find((x) => x.tool === tool && x.variant === variant && (alias === undefined || x.alias === alias))!;
 export const lines = (r: Report): string[] => r.assessment.findings.map((f) => [f.ruleId, f.classification, f.subject ?? '-', ...f.conditions, ...f.reasons].join(' ')).sort();

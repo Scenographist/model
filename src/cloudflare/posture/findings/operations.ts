@@ -12,7 +12,7 @@ const LOCAL: Evidence = { kind: 'synthetic', source: 'Scenographist/model issue 
 export const MAX_SHOWN = 500;
 const CODES = list(CODE, 60, { uniqueItems: true });
 const WHY = list(oneOf(...PROBLEMS), PROBLEMS.length, { minItems: 1, uniqueItems: true });
-const USE = object({ state: oneOf('none', 'used', 'not-usable'), rejected: list(object({ position: int(1, 200), id: CODE, problems: WHY }, ['id']), 200) });
+export const USE = object({ state: oneOf('none', 'used', 'not-usable'), rejected: list(object({ position: int(1, 200), id: CODE, problems: WHY }, ['id']), 200) });
 const words = (pick: (r: (typeof RULES)[number]) => string): Schema => oneOf(...new Set(RULES.map(pick)));
 const PROPOSAL = object({ tool: { const: 'change.plan' }, action: oneOf('configure', 'create', 'update'), kind: oneOf('access.policy', 'dns.record', 'waf.rule', 'worker.settings', 'zone.setting'), targetRef: REF, needs: list(oneOf('target', 'desiredRef', 'snapshotRef', 'ownerRef'), 4, { uniqueItems: true }) }, ['targetRef']);
 /** All text in a finding is one of the rules' own sentences, so nothing from a provider can appear in it. */

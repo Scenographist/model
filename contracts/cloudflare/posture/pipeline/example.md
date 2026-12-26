@@ -44,6 +44,10 @@ Open: rule-without-evidence-dependency-advisory.
 | worker-exposure | 1 | 1 | 0 | 0 |
 | storage-exposure | 0 | 2 | 0 | 0 |
 
+## Exceptions
+
+None were given.
+
 ## Readings that are not whole
 
 None.

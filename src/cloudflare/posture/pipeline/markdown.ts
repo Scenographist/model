@@ -17,6 +17,8 @@ export function markdown(r: Report): string {
     '## What to do',
     [...new Map(r.assessment.findings.filter((f) => f.classification === 'deviation').map((f) => [f.ruleRef, f])).values()].map((f) => `- **${f.ruleId}**: ${f.remediation.step} Then check: ${f.verification} Not shown: ${f.limitations.join(' ')}`).join('\n') || 'Nothing to propose.',
     '## Rules', table(['Rule', 'Passed', 'Deviations', 'Missing', 'Accepted'], r.assessment.rules.map((x) => [x.ruleId, x.passed, x.deviations, x.missing, x.accepted])),
+    '## Exceptions', { none: 'None were given.', 'not-usable': 'The document does not fit, so none of it counts.', used: 'An exception that is not valid accepts nothing.', 'not-assessed': 'Not looked at, because nothing was assessed.' }[r.assessment.exceptions?.state ?? 'not-assessed'],
+    ...(r.assessment.exceptions?.state === 'used' ? [table(['Place', 'Name', 'Why it does not count'], r.assessment.exceptions.rejected.map((x) => [x.position, x.id ?? '', x.problems.join(', ')]))] : []),
     '## Readings that are not whole', table(['Tool', 'Variant', 'Resource', 'Status', 'Why'], r.readings.filter((x) => x.status !== 'ok').map((x) => [x.tool, x.variant, x.alias, x.status, x.reasons.join(', ')])),
     '## Reported by the readings', 'No rule judges these. A public address can be an approved one.', table(['Tool', 'Variant', 'Resource', 'What'], r.readings.flatMap((x) => (x.reported ? [[x.tool, x.variant, x.alias, x.reported.join(', ')]] : []))),
     '## Capabilities', table(['Tool', 'Variant', 'About', 'State', 'Why'], r.capabilities.map((c) => [c.tool, c.variant, c.on, c.state, c.reasons.join(', ')])),

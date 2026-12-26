@@ -10,7 +10,7 @@ import { isoTime } from '../../../core/clock.ts';
 import { Refusal } from '../../../core/refusal.ts';
 import type { Catalog, Result, Status } from '../../architecture/catalog/index.ts';
 import { type AssignedScope, currentScope, EDGE_KINDS, type EdgeKind, type EdgeState, type GraphNode, type GraphSession } from '../../inventory/graph/index.ts';
-import type { CaptureInput, Finding, PostureTools, RuleSummary } from '../findings/index.ts';
+import type { CaptureInput, ExceptionsUse, Finding, PostureTools, RuleSummary } from '../findings/index.ts';
 import { CONFIGURATION, discovery, NAMED_ONLY, type Stage, type Step, TELEMETRY } from './plan.ts';
 import { REPORT, REPORT_SCHEMA } from './schema.ts';
 
@@ -42,7 +42,7 @@ export interface Report {
   readonly resources: readonly { readonly ref: string; readonly alias: string; readonly kind: string; readonly state: string; readonly reasons: readonly string[] }[];
   readonly relationships: { readonly counts: Readonly<Record<string, Readonly<Record<string, number>>>>; /** Neither confirmed nor ruled out, or contradicted. */ readonly unresolved: readonly Relation[] };
   readonly measurements: readonly Measurement[];
-  readonly assessment: { readonly status: Status; readonly reasons: readonly string[]; readonly baselineRef: string; readonly assessmentRef?: string; readonly rules: readonly RuleSummary[]; readonly findings: readonly Finding[] };
+  readonly assessment: { readonly status: Status; readonly reasons: readonly string[]; readonly baselineRef: string; readonly assessmentRef?: string; readonly rules: readonly RuleSummary[]; readonly findings: readonly Finding[]; /** What became of the document with the exceptions. */ readonly exceptions?: ExceptionsUse };
   readonly limits: readonly string[];
 }
 
@@ -146,7 +146,7 @@ export function createPipeline({ session, catalog, call, posture, newRequestId, 
     const snapshotRef = posture.capture({ ...taken, ...(identity ? { identity } : {}), ...(dependencies ? { dependencies } : {}) });
     const judged = await call('posture.assess', { v: 1, requestId: newRequestId(), target: projectRef, snapshotRef, baselineRef, ...(exceptionsRef === undefined ? {} : { exceptionsRef }) });
     const graph = session.graph(check());
-    const said = answered(judged) ? judged.data as { assessmentRef: string; summary: readonly RuleSummary[]; findings: readonly Finding[] } : null;
+    const said = answered(judged) ? judged.data as { assessmentRef: string; summary: readonly RuleSummary[]; findings: readonly Finding[]; exceptions: ExceptionsUse } : null;
     const rules = said?.summary ?? [];
 
     const steps: readonly Step[] = [...discovery(catalog), ...CONFIGURATION, ...TELEMETRY];
@@ -179,7 +179,7 @@ export function createPipeline({ session, catalog, call, posture, newRequestId, 
       outcome: deviations ? 'deviations-found' : open.length ? 'not-enough-evidence' : 'no-deviation-seen', open, readings, capabilities,
       resources: [...graph.nodes.values()].filter((n) => n.kind !== 'project').map((n) => ({ ref: session.refOf(n.key), alias: n.alias, kind: n.kind, state: n.state, reasons: session.present(n, new Map()).reasons })).sort((a, b) => byText(`${a.kind} ${a.alias} ${a.ref}`, `${b.kind} ${b.alias} ${b.ref}`)),
       relationships: relations, measurements,
-      assessment: { status: judged.status, reasons: reasonsOf(judged), baselineRef, ...(said ? { assessmentRef: said.assessmentRef } : {}), rules, findings: said?.findings ?? [] }, limits: LIMITS,
+      assessment: { status: judged.status, reasons: reasonsOf(judged), baselineRef, ...(said ? { assessmentRef: said.assessmentRef, exceptions: said.exceptions } : {}), rules, findings: said?.findings ?? [] }, limits: LIMITS,
     } as const;
     const report = { ...body, ref: session.refOf(`report ${digestJson(body as unknown as Json)}`) };
     const { errors } = validate(REPORT, report);

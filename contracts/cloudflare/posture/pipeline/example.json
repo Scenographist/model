@@ -1017,6 +1017,10 @@
   "reasons": [],
   "baselineRef": "ref_3071832405e841b5d07d61d5cccbb43a3ccf3337",
   "assessmentRef": "ref_c8222210b8adbcea15cd420252652bb88dea2d96",
+  "exceptions": {
+   "state": "none",
+   "rejected": []
+  },
   "rules": [
    {
     "ruleRef": "ref_rule-tls-mode-v1",
@@ -1481,5 +1485,5 @@
   "Nothing was probed. No address, page, object or row was requested.",
   "A proposal is not a plan and not an approval. It names no value."
  ],
- "ref": "ref_0fe69e9b607fe48f1c51b8920a7c0f6242eea28f"
+ "ref": "ref_430b18d25ee46e9a11144029209a6806be7b144e"
 }
