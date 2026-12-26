@@ -301,6 +301,17 @@ test('an account that is gone takes everything in it along', () => {
   assert.deepEqual([lines(g), [...g.nodes.values()].filter((n) => n.kind === 'route').length], [[], 0]);
 });
 
+test('an account in which something was seen later is not gone', () => {
+  const later = (at: string) => build([settings([bind('DB', 'd1', DB)], { coverage: cover('complete', at) }), read('d1', [seen('d1', DB)]), read('account', [], { coverage: cover('complete', T1) })]);
+  for (const at of [T1, '2026-01-01T00:02:00.000Z']) {
+    const g = later(at);
+    assert.deepEqual([node(g, 'main').state, node(g, 'main').reasons], ['unknown', ['CONFLICTING_OBSERVATIONS']], at);
+    assert.deepEqual([node(g, 'api').state, node(g, 'api').observedAt], ['matched', at]);
+    assert.ok(lines(g).length > 0, 'the bindings stay');
+  }
+  assert.deepEqual([node(later(T0), 'main').state, node(later(T0), 'api').state], ['absent', 'absent']);
+});
+
 test('a route that hangs on its Worker still leaves with its zone', () => {
   const route = read('route', [seen('route', hex(0x51), {}, { within: { kind: 'worker', providerId: 'scenographist-preview' }, zone: 'site' })], {
     subject: 'scenographist-preview', zone: 'site', edges: [{ kind: 'routesTo', from: { kind: 'route', providerId: hex(0x51) }, to: { kind: 'worker', providerId: 'scenographist-preview' } }],
@@ -315,5 +326,5 @@ test('a route that hangs on its Worker still leaves with its zone', () => {
 test('whose a zone is follows from what was read, and doubt is no yes', () => {
   const of = (state: Parameters<typeof ownerOf>[0]['state'], ...reasons: string[]) => ownerOf({ state, reasons } as Parameters<typeof ownerOf>[0]);
   assert.deepEqual([of('matched'), of('unknown', 'NOT_OBSERVED'), of('inaccessible', 'GRANT_MISSING')], ['assigned', 'assigned', 'assigned']);
-  assert.deepEqual([of('inaccessible', 'OWNERSHIP_CHANGED'), of('absent'), of('inaccessible', 'PROVIDER_DENIED'), of('unknown', 'CONFLICTING_OBSERVATIONS')], ['not-assigned', 'unknown', 'unknown', 'unknown']);
+  assert.deepEqual([of('inaccessible', 'OWNERSHIP_CHANGED'), of('absent'), of('inaccessible', 'PROVIDER_DENIED'), of('unknown', 'CONFLICTING_OBSERVATIONS'), of('unavailable', 'OWNERSHIP_UNCONFIRMED', 'TIMEOUT')], ['not-assigned', 'unknown', 'unknown', 'unknown', 'unknown']);
 });

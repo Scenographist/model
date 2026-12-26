@@ -407,6 +407,8 @@ test('publicAccess: a zone that left the account is not ours any more, whatever 
   assert.deepEqual(await seen({ [list]: [zone(hex(0xa1))], [one]: zone(hex(0xa1)) }), ['assigned', 'ref']);
   assert.deepEqual(await seen({ [list]: [zone(hex(0xbad))], [one]: zone(hex(0xbad)) }), ['not-assigned', 'no ref']);
   assert.deepEqual(await seen({ [list]: [], [one]: 'DENIED' }), ['unknown', 'no ref']);
+  // The list lacks the zone, and the look at it by its id gives nothing either.
+  for (const nothing of ['TIMEOUT', 'UNAVAILABLE', 'NOT_FOUND', { id: ZONE, name: CANARY, status: 'active' }]) assert.deepEqual(await seen({ [list]: [], [one]: nothing }), ['unknown', 'no ref'], JSON.stringify(nothing));
 });
 
 test('publicAccess: the ref of a domain says nothing about an object with the same name', async () => {

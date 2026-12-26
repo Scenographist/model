@@ -470,7 +470,7 @@ test('routes: a zone that left the account takes them along, and one in doubt is
   const s = setup();
   assert.equal(items(await s.ask('routes')).length, 2);
   const look = async (zones: unknown, one?: unknown) => {
-    s.w.answer = provider({ 'inventory.read-zone/default': zones, ...(one === undefined ? {} : { 'inventory.check-zone/default': one }) });
+    s.w.answer = provider({ 'inventory.read-zone/default': zones, ...(one === undefined ? {} : { 'inventory.zone/default': one }) });
     s.w.ports.clock.advance(300_001);
     await s.inventory.call('inventory.list', { v: 1, requestId: REQUEST_ID, target: s.inventory.projectRef(), kind: 'zone' });
     const from = s.w.attempts.length;
@@ -479,6 +479,8 @@ test('routes: a zone that left the account takes them along, and one in doubt is
   };
   assert.deepEqual(await look([{ id: ZONE, account: { id: hex(0xa1) } }]), [[], 2, ['worker.read-domains/default', 'worker.read-routes/default']]);
   assert.deepEqual(await look([{ id: ZONE, account: { id: hex(0xbad) } }]), [['zone-not-confirmed'], 0, ['worker.read-domains/default']]);
+  // The list lacks the zone, and the look at it by its id gives nothing.
+  assert.deepEqual(await look([], 'TIMEOUT'), [['zone-not-confirmed'], 0, ['worker.read-domains/default']]);
   assert.ok(![...s.inventory.graph().nodes.values()].some((n) => n.kind === 'route' || n.kind === 'domain'), 'the graph does not remember them either');
 });
 

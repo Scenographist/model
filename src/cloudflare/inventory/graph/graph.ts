@@ -115,7 +115,7 @@ export interface GraphNode {
 export function ownerOf({ state, reasons }: Pick<GraphNode, 'state' | 'reasons'>): 'assigned' | 'not-assigned' | 'unknown' {
   if (reasons.includes('OWNERSHIP_CHANGED')) return 'not-assigned';
   // Without the permission nobody asked, so there is nothing against the assignment. A refusal by the provider is something.
-  return state === 'absent' || (state === 'inaccessible' && !reasons.includes('GRANT_MISSING')) || reasons.includes('CONFLICTING_OBSERVATIONS') ? 'unknown' : 'assigned';
+  return state === 'absent' || (state === 'inaccessible' && !reasons.includes('GRANT_MISSING')) || reasons.includes('CONFLICTING_OBSERVATIONS') || reasons.includes('OWNERSHIP_UNCONFIRMED') ? 'unknown' : 'assigned';
 }
 
 export const EDGE_STATES = ['matched', 'drifted', 'undeclared', 'absent', 'unknown', 'assigned'] as const;
@@ -328,6 +328,13 @@ export function buildGraph({ scope, declaration, observations }: GraphInput): Gr
       key: s.key, kind: s.target.kind, alias: s.alias, parent: s.parent, state, reasons: [...reasons].sort(),
       declared: declared?.facts ?? null, observed: usable?.facts ?? null, drift, revision: usable?.revision ?? null, observedAt: last?.at ?? null,
     });
+  }
+  // An account is not gone if something in it was seen at the same time or later. Then the two readings contradict each other.
+  for (const a of [...nodes.values()]) {
+    if (a.kind !== 'account' || a.state !== 'absent') continue;
+    if (![...nodes.values()].some((n) => n.parent === a.key && n.observed !== null && n.observedAt! >= a.observedAt!)) continue;
+    nodes.set(a.key, { ...a, state: 'unknown', reasons: ['CONFLICTING_OBSERVATIONS'] });
+    lost.delete(a.key);
   }
   // An account or a zone that is gone takes its contents with it.
   for (const n of [...nodes.values()]) {
