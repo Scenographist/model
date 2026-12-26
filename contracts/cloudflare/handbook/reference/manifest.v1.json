@@ -1,9 +1,9 @@
 {
-  "digest": "fe903bf51f55e38cc229fb26fa15217bfd809704a8901cb083017773f3acedb8",
+  "digest": "9fbe2ecacea58595d9ca653f249b9479ddfc79d39d47222e1d6cb0d0114019c5",
   "schema": "sceno.model.cloudflare.handbook-manifest/v1",
   "covers": "all",
   "evidence": "synthetic",
-  "catalogDigest": "08e1b39e85dcea9529ec1753bd1fdb1670fcc37590e2857216e77da7a24353cd",
+  "catalogDigest": "22bd951d8981d8fd0f7917f6b3c3724d48a671af3ef9a8c8effd45ba72ea6cf0",
   "familiesDigest": "b48f27a13cfeb8a0a68c93770c2c900b55d59fbf380fdaa7d4d57349404e57e4",
   "planned": [{"family":"monitoring","issue":107,"tool":"incident.investigate"},{"family":"change","issue":107,"tool":"remediation.plan"},{"family":"monitoring","issue":108,"tool":"shadow.decide"}],
   "proposed": [{"method":"POST","operation":"release.promote/pages","path":"/accounts/{account_id}/pages/projects/{project_name}/deployments","permission":"Pages Write"},{"method":"PATCH","operation":"state.configure/r2","path":"/accounts/{account_id}/r2/buckets/{bucket_name}","permission":"Workers R2 Storage Write"},{"method":"DELETE","operation":"state.delete/d1","path":"/accounts/{account_id}/d1/database/{database_id}","permission":"D1 Write"},{"method":"DELETE","operation":"state.delete/kv","path":"/accounts/{account_id}/storage/kv/namespaces/{namespace_id}","permission":"Workers KV Storage Write"},{"method":"DELETE","operation":"state.delete/queue","path":"/accounts/{account_id}/queues/{queue_id}","permission":"Queues Write"},{"method":"DELETE","operation":"state.delete/r2","path":"/accounts/{account_id}/r2/buckets/{bucket_name}","permission":"Workers R2 Storage Write"}],

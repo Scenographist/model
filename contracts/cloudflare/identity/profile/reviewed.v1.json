@@ -7,7 +7,7 @@
       "preview": "S",
       "production": "S"
     },
-    "reviewedIn": "https://github.com/Scenographist/model/pull/210"
+    "reviewedIn": "https://github.com/Scenographist/model/pull/212"
   },
   {
     "operation": "identity.inspect/profile",
@@ -17,7 +17,7 @@
       "preview": "R",
       "production": "R"
     },
-    "reviewedIn": "https://github.com/Scenographist/model/pull/210"
+    "reviewedIn": "https://github.com/Scenographist/model/pull/212"
   },
   {
     "operation": "identity.inspect/tokenHealth",
@@ -27,6 +27,6 @@
       "preview": "S",
       "production": "S"
     },
-    "reviewedIn": "https://github.com/Scenographist/model/pull/210"
+    "reviewedIn": "https://github.com/Scenographist/model/pull/212"
   }
 ]

@@ -4,7 +4,7 @@ Generated from every fragment in this checkout. Do not edit it: change the fragm
 
 Everything here runs on made-up data. No operation can reach a real account, and permission names are candidates that nobody has confirmed with the provider.
 
-There are 165 operations. Each has a section on one of the pages in `operations/`. The files ending in `.json` next to them hold the full fields and schemas, and `manifest.v1.json` lists the files in that folder. Catalogue `08e1b39e85dcea9529ec1753bd1fdb1670fcc37590e2857216e77da7a24353cd`.
+There are 165 operations. Each has a section on one of the pages in `operations/`. The files ending in `.json` next to them hold the full fields and schemas, and `manifest.v1.json` lists the files in that folder. Catalogue `22bd951d8981d8fd0f7917f6b3c3724d48a671af3ef9a8c8effd45ba72ea6cf0`.
 
 How to read it:
 
