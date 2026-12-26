@@ -464,6 +464,95 @@ The same request without the grant. It does not say whether the target exists:
 }
 ```
 
+### `worker.inspect/exposure`
+
+Say whether one Worker is public on workers.dev and on addresses of single versions, and whether the configuration says so. Does not call them.
+
+|  |  |
+| --- | --- |
+| Status | Offline: works with made-up data only |
+| Asks | these operations: `worker.read-subdomain/default` |
+| Answers with | one object. added by the broker: `previewUrls`, `target`, `workersDev` |
+| Credential | none |
+| Candidate permissions | none |
+| Risk | development `R`, preview `R`, production `R` |
+| Approval | development `none`, preview `none`, production `none` |
+| Scope | one account. Targets: `worker` |
+| Effect | `read` |
+| Pages | none |
+| Limits | 30 calls, 15000 ms, 262144 bytes for one answer. Rate class `local-graph` |
+| Retries | never |
+| Repeating it | `safe-read` |
+| Errors | `DENIED`, `INVALID`, `PARTIAL`, `PROVIDER`, `STALE`, `THROTTLED`, `TIMEOUT`, `UNAVAILABLE` |
+| Audit | `actor`, `approvalRef`, `costBasis`, `decision`, `durationMs`, `environment`, `inputDigest`, `operation`, `policyRevision`, `project`, `providerRequestId`, `resultDigest`, `retryCount`, `rollbackRef`, `targetAlias`, `timestamps` |
+| Source | github.com/cloudflare/api-schemas openapi.json 4.0.0, read on 2026-12-24, from the provider |
+
+| Field | Required | Value |
+| --- | --- | --- |
+| `deadlineMs` | no | whole number, 100 to 30000 |
+| `requestId` | yes | request id |
+| `target` | yes | reference |
+| `v` | yes | `1` |
+| `view` | yes | `"exposure"` |
+
+A request:
+
+```json
+{
+  "requestId": "00000000-0000-4000-8000-000000000001",
+  "target": "ref_example-worker000000",
+  "v": 1,
+  "view": "exposure"
+}
+```
+
+Its answer:
+
+```json
+{
+  "auditId": "ref_example-audit0000000",
+  "data": {
+    "previewUrls": {
+      "declared": "off",
+      "live": "off",
+      "state": "matched"
+    },
+    "target": "ref_example-worker000000",
+    "workersDev": {
+      "declared": "off",
+      "live": "on",
+      "state": "drifted"
+    }
+  },
+  "evidenceRefs": [
+    "ref_example-evidence0000"
+  ],
+  "observedAt": "2026-01-01T00:00:00.000Z",
+  "requestId": "00000000-0000-4000-8000-000000000001",
+  "status": "ok",
+  "v": 1,
+  "warnings": []
+}
+```
+
+The same request without the grant. It does not say whether the target exists:
+
+```json
+{
+  "auditId": "ref_example-audit0000000",
+  "error": {
+    "code": "DENIED",
+    "retryable": false
+  },
+  "evidenceRefs": [],
+  "observedAt": "2026-01-01T00:00:00.000Z",
+  "requestId": "00000000-0000-4000-8000-000000000001",
+  "status": "denied",
+  "v": 1,
+  "warnings": []
+}
+```
+
 ### `worker.inspect/pages`
 
 List the deployments of one Pages project for this environment.
@@ -1354,6 +1443,37 @@ Read the deployed source of one Worker, to digest it.
 | Effect | `read` |
 | Pages | none |
 | Limits | 3 calls, 15000 ms, 1048576 bytes for one answer. Rate class `workers-content` |
+| Retries | at most 2, after `THROTTLED`, `TIMEOUT`, `UNAVAILABLE` |
+| Repeating it | `safe-read` |
+| Errors | `DENIED`, `INVALID`, `PROVIDER`, `STALE`, `THROTTLED`, `TIMEOUT`, `UNAVAILABLE` |
+| Audit | `actor`, `approvalRef`, `costBasis`, `decision`, `durationMs`, `environment`, `inputDigest`, `operation`, `policyRevision`, `project`, `providerRequestId`, `resultDigest`, `retryCount`, `rollbackRef`, `targetAlias`, `timestamps` |
+| Source | github.com/cloudflare/api-schemas openapi.json 4.0.0, read on 2026-12-24, from the provider |
+
+| Field | Required | Value |
+| --- | --- | --- |
+| `deadlineMs` | no | whole number, 100 to 30000 |
+| `requestId` | yes | request id |
+| `target` | yes | reference |
+| `v` | yes | `1` |
+
+### `worker.read-subdomain/default`
+
+Read whether one Worker has public workers.dev and version addresses.
+
+|  |  |
+| --- | --- |
+| Status | Internal: other operations use it |
+| Asks | `GET /accounts/{account_id}/workers/scripts/{script_name}/subdomain` |
+| Filled in from | path `account_id`: `account.id`, path `script_name`: `target.name` |
+| Answers with | one object. from the provider: `seen` (`/enabled`, ref) |
+| Credential | `account-token` |
+| Candidate permissions | Workers Metadata Read-Only on the account, Workers Scripts Read on the account |
+| Risk | development `R`, preview `R`, production `R` |
+| Approval | development `none`, preview `none`, production `none` |
+| Scope | one account. Targets: `worker` |
+| Effect | `read` |
+| Pages | none |
+| Limits | 3 calls, 15000 ms, 1048576 bytes for one answer. Rate class `workers-read` |
 | Retries | at most 2, after `THROTTLED`, `TIMEOUT`, `UNAVAILABLE` |
 | Repeating it | `safe-read` |
 | Errors | `DENIED`, `INVALID`, `PROVIDER`, `STALE`, `THROTTLED`, `TIMEOUT`, `UNAVAILABLE` |

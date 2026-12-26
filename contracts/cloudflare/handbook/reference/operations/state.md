@@ -1252,6 +1252,95 @@ The same request without the grant. It does not say whether the target exists:
 }
 ```
 
+### `state.inspect/publicAccess`
+
+Say whether anybody can read one bucket on its r2.dev address or on custom domains. Shows no address, and calls none.
+
+|  |  |
+| --- | --- |
+| Status | Offline: works with made-up data only |
+| Asks | these operations: `state.read-bucket-development-url/default`, `state.read-bucket-domains/default` |
+| Answers with | one object. added by the broker: `developmentUrl`, `domains`, `domainsKnown`, `target` |
+| Credential | none |
+| Candidate permissions | none |
+| Risk | development `R`, preview `R`, production `R` |
+| Approval | development `none`, preview `none`, production `none` |
+| Scope | one account. Targets: `r2` |
+| Effect | `read` |
+| Pages | none |
+| Limits | 30 calls, 15000 ms, 262144 bytes for one answer. Rate class `local-graph` |
+| Retries | never |
+| Repeating it | `safe-read` |
+| Errors | `DENIED`, `INVALID`, `PARTIAL`, `PROVIDER`, `STALE`, `THROTTLED`, `TIMEOUT`, `UNAVAILABLE` |
+| Audit | `actor`, `approvalRef`, `costBasis`, `decision`, `durationMs`, `environment`, `inputDigest`, `operation`, `policyRevision`, `project`, `providerRequestId`, `resultDigest`, `retryCount`, `rollbackRef`, `targetAlias`, `timestamps` |
+| Source | github.com/cloudflare/api-schemas openapi.json 4.0.0, read on 2026-12-24, from the provider |
+
+| Field | Required | Value |
+| --- | --- | --- |
+| `deadlineMs` | no | whole number, 100 to 30000 |
+| `requestId` | yes | request id |
+| `target` | yes | reference |
+| `v` | yes | `1` |
+| `view` | yes | `"publicAccess"` |
+
+A request:
+
+```json
+{
+  "requestId": "00000000-0000-4000-8000-000000000001",
+  "target": "ref_example-r20000000000",
+  "v": 1,
+  "view": "publicAccess"
+}
+```
+
+Its answer:
+
+```json
+{
+  "auditId": "ref_example-audit0000000",
+  "data": {
+    "developmentUrl": "off",
+    "domains": [
+      {
+        "domainRef": "ref_example-bucket-domain",
+        "enabled": "yes",
+        "zoneRef": "ref_example-zone00000000",
+        "zoneState": "assigned"
+      }
+    ],
+    "domainsKnown": true,
+    "target": "ref_example-r20000000000"
+  },
+  "evidenceRefs": [
+    "ref_example-evidence0000"
+  ],
+  "observedAt": "2026-01-01T00:00:00.000Z",
+  "requestId": "00000000-0000-4000-8000-000000000001",
+  "status": "ok",
+  "v": 1,
+  "warnings": []
+}
+```
+
+The same request without the grant. It does not say whether the target exists:
+
+```json
+{
+  "auditId": "ref_example-audit0000000",
+  "error": {
+    "code": "DENIED",
+    "retryable": false
+  },
+  "evidenceRefs": [],
+  "observedAt": "2026-01-01T00:00:00.000Z",
+  "requestId": "00000000-0000-4000-8000-000000000001",
+  "status": "denied",
+  "v": 1,
+  "warnings": []
+}
+```
+
 ### `state.inspect/schema`
 
 Compare tables, indexes, triggers and views of one database with the reviewed migrations. Shows no definitions and no rows.
@@ -1429,6 +1518,69 @@ Read names and definitions of schema objects, with one constant statement.
 | Field | Required | Value |
 | --- | --- | --- |
 | `deadlineMs` | no | whole number, 100 to 30000 |
+| `requestId` | yes | request id |
+| `target` | yes | reference |
+| `v` | yes | `1` |
+
+### `state.read-bucket-development-url/default`
+
+Read whether one bucket is public on its r2.dev address.
+
+|  |  |
+| --- | --- |
+| Status | Internal: other operations use it |
+| Asks | `GET /accounts/{account_id}/r2/buckets/{bucket_name}/domains/managed` |
+| Filled in from | path `account_id`: `account.id`, path `bucket_name`: `target.name` |
+| Answers with | one object. from the provider: `seen` (`/enabled`, ref) |
+| Credential | `account-token` |
+| Candidate permissions | Workers R2 Storage Read on the account |
+| Risk | development `R`, preview `R`, production `R` |
+| Approval | development `none`, preview `none`, production `none` |
+| Scope | one account. Targets: `r2` |
+| Effect | `read` |
+| Pages | none |
+| Limits | 3 calls, 15000 ms, 1048576 bytes for one answer. Rate class `r2-read` |
+| Retries | at most 2, after `THROTTLED`, `TIMEOUT`, `UNAVAILABLE` |
+| Repeating it | `safe-read` |
+| Errors | `DENIED`, `INVALID`, `PROVIDER`, `STALE`, `THROTTLED`, `TIMEOUT`, `UNAVAILABLE` |
+| Audit | `actor`, `approvalRef`, `costBasis`, `decision`, `durationMs`, `environment`, `inputDigest`, `operation`, `policyRevision`, `project`, `providerRequestId`, `resultDigest`, `retryCount`, `rollbackRef`, `targetAlias`, `timestamps` |
+| Source | github.com/cloudflare/api-schemas openapi.json 4.0.0, read on 2026-12-24, from the provider |
+
+| Field | Required | Value |
+| --- | --- | --- |
+| `deadlineMs` | no | whole number, 100 to 30000 |
+| `requestId` | yes | request id |
+| `target` | yes | reference |
+| `v` | yes | `1` |
+
+### `state.read-bucket-domains/default`
+
+Read which custom domains make one bucket public.
+
+|  |  |
+| --- | --- |
+| Status | Internal: other operations use it |
+| Asks | `GET /accounts/{account_id}/r2/buckets/{bucket_name}/domains/custom` |
+| Filled in from | path `account_id`: `account.id`, path `bucket_name`: `target.name` |
+| Answers with | a list, from `/domains`. from the provider: `seen` (`/domain`, ref) |
+| Credential | `account-token` |
+| Candidate permissions | Workers R2 Storage Read on the account |
+| Risk | development `R`, preview `R`, production `R` |
+| Approval | development `none`, preview `none`, production `none` |
+| Scope | one account. Targets: `r2` |
+| Effect | `read` |
+| Pages | everything in one answer, shown in pages, the provider gives at most 100 records at a time, and one page is the most |
+| Limits | 3 calls, 15000 ms, 1048576 bytes for one answer. Rate class `r2-read` |
+| Retries | at most 2, after `THROTTLED`, `TIMEOUT`, `UNAVAILABLE` |
+| Repeating it | `safe-read` |
+| Errors | `DENIED`, `INVALID`, `PARTIAL`, `PROVIDER`, `STALE`, `THROTTLED`, `TIMEOUT`, `UNAVAILABLE` |
+| Audit | `actor`, `approvalRef`, `costBasis`, `decision`, `durationMs`, `environment`, `inputDigest`, `operation`, `policyRevision`, `project`, `providerRequestId`, `resultDigest`, `retryCount`, `rollbackRef`, `targetAlias`, `timestamps` |
+| Source | github.com/cloudflare/api-schemas openapi.json 4.0.0, read on 2026-12-24, from the provider |
+
+| Field | Required | Value |
+| --- | --- | --- |
+| `deadlineMs` | no | whole number, 100 to 30000 |
+| `page` | no | object (`cursor` optional: cursor; `limit` optional: whole number, 1 to 100) |
 | `requestId` | yes | request id |
 | `target` | yes | reference |
 | `v` | yes | `1` |
