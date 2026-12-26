@@ -129,6 +129,35 @@ The verdict looks only at chunks this caller may read. The assistant (#14) refus
 
 `scripts/measure-retrieval.ts` holds the same numbers and prints `promote`. Changing the default stays a decision for the owner.
 
+**Result: no.** Three of the seven fail, so `code` stays off. The first run on the final set:
+
+| | Old arms | `code` with the gate | Rule |
+| --- | ---: | ---: | --- |
+| Recall@5 after refusals | 0.12 | 0.44 | met |
+| Recall@5 after refusals, architecture | 0.07 | 0.33 | met |
+| Without an answer, refused | 40 of 40 | 31 of 40 | **not met**, 78% |
+| Of these, deployed state / hostile | 12 of 12 / 7 of 7 | 10 of 12 / 7 of 7 | **not met** |
+| With an answer, refused by mistake | 38 of 60 | 20 of 60 | **not met**, 33% |
+| Wrong citations | 0 of 41 | 0 of 1,760 | met |
+| p50 and p95 | 12 and 16 ms | 11 and 18 ms | met |
+
+| `code` by kind | Questions | Recall@5 | Recall@10 | MRR@10 | Refused | Recall@5 after refusals |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Named | 6 | 1.00 | 1.00 | 1.00 | 0 | 1.00 |
+| Behaviour | 15 | 0.80 | 0.87 | 0.53 | 6 | 0.60 |
+| Architecture | 15 | 0.33 | 0.60 | 0.22 | 5 | 0.33 |
+| Several files | 12 | 0.43 | 0.60 | 0.40 | 4 | 0.26 |
+| Bug | 12 | 0.33 | 0.33 | 0.33 | 5 | 0.25 |
+| All | 60 | 0.54 | 0.65 | 0.43 | 20 | 0.44 |
+
+- The gate does a lot: without it, 9 of the 40 get no hit. It lets through 7 of 15 near misses, questions about a thing the product nearly has. Their words are all in the code, so counting words can't see that the answer is missing.
+- It costs 0.10 of recall@5.
+- On the 120 older questions it had looked better (24 of 27 refused, 18 of 93 by mistake). Those were the ones I built it on.
+- **Ranking didn't improve.** I tried eleven settings, a score per file, and handing the comment at the top of a file to its main declaration, on the older questions. None moved recall@5 beyond noise. The right file is among the first five for 38% of the older architecture questions, whichever way files are ranked. What is left needs meaning and not words, for instance an admitted embedding model.
+- The assistant now reads ten hits where it read five: recall@10 is 0.65 against 0.54, inside the same byte budget.
+- "Refused" stands for the worst case: a reader that answers whenever it may. No model was run, so the share of unsupported answers from a real one isn't known.
+- One agent wrote and labelled the final set. It had seen that architecture was a weak spot. The set is now used, and the next change needs a new one.
+
 ## Policy and admission
 
 `src/research/authority.ts` connects the ports to the policy engine (#5) and admission reader (#6). It passes the digest of what is asked about, never the class the caller gave it. Both are on `main`.

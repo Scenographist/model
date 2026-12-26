@@ -17,14 +17,18 @@ Options: `--sha` (refused unless it is the locked commit), `--project`, `--steps
 
 ## What happens to a question
 
-1. **Refuse early** for another commit, or a question about what is deployed or
-   running. The repository holds configuration, not the state of a deployment.
+1. **Refuse early** for another commit, a question about what is deployed, running,
+   happened, cost or who did it, and text that tells the assistant how to answer.
+   The repository holds configuration, not the state of a deployment.
 2. **Find symbols.** `path#name` or a name in backticks must resolve to one readable
    declaration. Two readable ones are listed and refused. A name that does not
    exist and one the caller may not read get the same answer.
 3. **Gather excerpts** through the retrieval port only: the named symbols, a search,
    then callers and used symbols, within a step and byte budget. Each excerpt is
    compared with the pinned Git object. A mismatch is dropped.
+   A question without a readable name also needs `support: sufficient` from
+   retrieval. Otherwise it is refused here, however high the hits score
+   ([the gate](retrieval.md#enough-to-answer-from)).
 4. **Ask once.** Excerpts go in as numbered lines of data. The output is a closed
    JSON schema with claims, citations, contradictions and uncertainty. There is
    no tool to call.
@@ -74,7 +78,9 @@ checkout without those modules.
 
 - A matching quote does not prove the sentence. A person still has to judge that,
   and each answer says so.
-- The deployment filter is a word list. It can refuse a harmless question that uses
+- The filters for live state and for orders are phrase lists (`src/assistant/question.ts`).
+  On 40 unseen questions without an answer they caught 15, and the gate 16 more.
+- The deployment filter can refuse a harmless question that uses
   the word "deployed", and a reworded question can pass it. The answer is then still
   labelled as static source.
 - Nested functions and declarations over 32 KiB are not in the retrieval records.

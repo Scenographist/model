@@ -1,0 +1,87 @@
+{
+  "about": "What enumerate.py listed, and how much of it the index lists. The lists themselves are not committed.",
+  "lists": [
+    {
+      "commit": "0c3769060f444938eb1e9a7a3e7d8a85b444665f",
+      "sha256": "52ea86f756bf87dc688f9dce5e6c2a47562c0761147a85d55933cc4ab6e47752",
+      "parsers": {
+        "@babel/parser": "8.1.9",
+        "python-ast": "3.13.18",
+        "sqlite": "3.55.0"
+      },
+      "languages": {
+        "javascript": {
+          "files": 182,
+          "declarations": 2537,
+          "matched": 2520,
+          "missing": 17
+        },
+        "python": {
+          "files": 70,
+          "declarations": 942,
+          "matched": 752,
+          "missing": 190
+        },
+        "sql": {
+          "files": 49,
+          "declarations": 809,
+          "matched": 162,
+          "missing": 647
+        },
+        "tsx": {
+          "files": 283,
+          "declarations": 1673,
+          "matched": 1673,
+          "missing": 0
+        },
+        "typescript": {
+          "files": 1108,
+          "declarations": 8773,
+          "matched": 8664,
+          "missing": 109
+        }
+      }
+    },
+    {
+      "commit": "c6376331571a555799a2dfd069d705c2d3f6816a",
+      "sha256": "9fba087c47805ccd7eac5c73f6edf4860a9c5259d190359e30ebcb7cf63feb50",
+      "parsers": {
+        "@babel/parser": "8.1.9",
+        "python-ast": "3.13.18",
+        "sqlite": "3.55.0"
+      },
+      "languages": {
+        "javascript": {
+          "files": 199,
+          "declarations": 2752,
+          "matched": 2752,
+          "missing": 0
+        },
+        "python": {
+          "files": 82,
+          "declarations": 1162,
+          "matched": 1162,
+          "missing": 0
+        },
+        "sql": {
+          "files": 50,
+          "declarations": 819,
+          "matched": 229,
+          "missing": 590
+        },
+        "tsx": {
+          "files": 302,
+          "declarations": 1817,
+          "matched": 1817,
+          "missing": 0
+        },
+        "typescript": {
+          "files": 1212,
+          "declarations": 9635,
+          "matched": 9615,
+          "missing": 20
+        }
+      }
+    }
+  ]
+}
