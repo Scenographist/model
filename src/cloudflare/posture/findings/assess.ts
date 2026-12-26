@@ -28,12 +28,17 @@ export interface Finding {
   readonly severity: Severity | 'not-rated';
   readonly confidence: 'high' | 'medium' | 'none';
   readonly evidenceRefs: readonly string[];
+  /** The reading that it comes from, and when that was made. No time means that there was none. */
+  readonly source: string;
+  readonly observedAt?: string;
   readonly coverage: Check['coverage'];
   readonly conditions: readonly string[];
   readonly reasons: readonly string[];
   readonly impact: string;
   readonly remediation: Remediation;
   readonly verification: string;
+  /** What this finding does not show. */
+  readonly limitations: readonly string[];
   /** After this the finding has to be checked again. */
   readonly expiry: string;
   readonly exception?: { readonly id: string; readonly state: 'active' | 'expired' | 'not-yet-valid' | 'does-not-cover'; readonly expiresAt: string };
@@ -104,12 +109,12 @@ export function assess({ posture, baseline, exceptions = null, clock, refOf, rul
       const plan = rule.plan(c.conditions);
       findings.push({
         ref: refOf(`finding ${digestJson([posture.project, posture.environment, ruleRef, c.target, c.subject])}`), ruleId: rule.id, ruleVersion: rule.version, ruleRef, targetRef: c.target, ...(c.subject === null ? {} : { subject: c.subject }),
-        classification, severity: c.severity ?? 'not-rated', confidence: c.outcome === 'unknown' ? 'none' : c.coverage === 'complete' ? 'high' : 'medium', evidenceRefs: c.evidence, coverage: c.coverage, conditions: c.conditions, reasons: c.reasons,
+        classification, severity: c.severity ?? 'not-rated', confidence: c.outcome === 'unknown' ? 'none' : c.coverage === 'complete' ? 'high' : 'medium', evidenceRefs: c.evidence, source: rule.source, ...(c.observedAt === null ? {} : { observedAt: c.observedAt }), coverage: c.coverage, conditions: c.conditions, reasons: c.reasons,
         impact: rule.impact,
         remediation: c.outcome === 'unknown' ? { step: MISSING_STEP } : {
           step: rule.step, ...(plan ? { proposal: { tool: 'change.plan', action: plan.action, kind: plan.kind, ...(plan.onTarget ? { targetRef: c.target } : {}), needs: [...(plan.onTarget ? [] : ['target' as const]), 'desiredRef', 'snapshotRef', 'ownerRef'] } } : {}),
         },
-        verification: rule.verify, expiry: iso(Math.min(...ends)), ...(exception ? { exception } : {}),
+        verification: rule.verify, limitations: rule.limits, expiry: iso(Math.min(...ends)), ...(exception ? { exception } : {}),
       });
     }
     summary.push({ ruleRef, ruleId: rule.id, ruleVersion: rule.version, ...count });

@@ -5,7 +5,7 @@ import {
   type Answer, type Child, childKeyOf, type Children, codesOf, type Coverage, failureOf, type GraphSession, type Handler, linkOf, listChildren, type Listed, type Subject, subjectOf, timesOf, unavailable,
 } from '../graph/index.ts';
 import { configFindings, type DeclaredBinding, type PagesConfig, type WorkerConfig } from './config.ts';
-import { PLAIN_TYPES, readBuilds, readDeployments, readPagesDeployments, readPagesProject, readRoutes, readSettings, readSource, readVersionBuild, readVersions, type SeenBinding } from './readers.ts';
+import { PLAIN_TYPES, readBuilds, readDeployments, readExposure, readPagesDeployments, readPagesProject, readRoutes, readSettings, readSource, readVersionBuild, readVersions, type SeenBinding } from './readers.ts';
 import { pairRelease, type ReleaseEvidence } from './release.ts';
 
 export interface WorkerMapOptions {
@@ -78,6 +78,19 @@ export function createWorkerMap({ session, worker, pages, evidence = () => [], a
     };
   }
 
+  async function exposure(s: Subject): Promise<Answer> {
+    const { found, coverage } = await readExposure(s);
+    if (!found) return { data: {}, observedAt: [], warnings: codesOf(coverage), failure: failureOf(coverage) ?? { status: 'failed', code: 'PROVIDER' } };
+    const declared = worker !== null && linkOf(s.on) === worker.name ? worker : null;
+    const compare = (live: boolean | null, want: boolean | null): JsonObject => ({
+      live: live === null ? 'unknown' : live ? 'on' : 'off', declared: want === null ? 'not-stated' : want ? 'on' : 'off', state: live === null ? 'unknown' : want === null ? 'undeclared' : live === want ? 'matched' : 'drifted',
+    });
+    return {
+      data: { target: session.refOf(s.key), workersDev: compare(found.workersDev, declared?.workersDev ?? null), previewUrls: compare(found.previewUrls, declared?.previewUrls ?? null) },
+      observedAt: timesOf(coverage), warnings: [...codesOf(coverage), ...(found.workersDev === null || found.previewUrls === null ? ['setting-not-readable'] : [])],
+    };
+  }
+
   async function release(s: Subject): Promise<Answer> {
     const { environment } = s.scope;
     const projects = s.scope.resources.filter((r) => r.kind === 'pages-project');
@@ -142,6 +155,7 @@ export function createWorkerMap({ session, worker, pages, evidence = () => [], a
     const page = (load: () => Promise<Listed>): Promise<Answer> => session.page(call, scope, load);
     switch (view) {
       case 'settings': return settings(s);
+      case 'exposure': return exposure(s);
       case 'release': return release(s);
       case 'versions': return page(async () => list(s, [await readVersions(s)]));
       case 'deployments': return page(async () => {
@@ -156,7 +170,7 @@ export function createWorkerMap({ session, worker, pages, evidence = () => [], a
         return list(s, [got], undefined, got.coverage.state === 'complete' && !got.items.length ? ['no-build-history'] : []);
       });
       case 'routes': return page(async () => {
-        const parts = await readRoutes(s);
+        const parts = await readRoutes(s, (address) => session.refOf(JSON.stringify(['address', scope.project, scope.environment, address])));
         const zoneOf = new Map<Child, string>(parts.flatMap((p) => p.items.map((r) => [r, r.zone] as const)));
         const zones = new Map([...session.graph(scope).nodes.values()].filter((n) => n.kind === 'zone').map((n) => [n.alias, session.refOf(n.key)]));
         return list(s, parts, (c) => ({ zoneRef: zones.get(zoneOf.get(c)!)! }), parts.some((p) => p.items.some((r) => r.hidden)) ? ['path-not-shown'] : []);

@@ -28,7 +28,19 @@ npm run --silent cli -- research reconcile --source /private/research --out /pri
 
 The command prints counts only. The report holds the original rows, so it's written with mode 0600 and refused inside a Git checkout. Running it again on the same input leaves the file unchanged. If the result differs, choose a new file name.
 
-Real sources need the policy module from #5. Until that is connected, they're all reported as `refused-by-policy`. Only a manifest marked `fixture: true`, in which every owner class is `synthetic`, runs without it.
+`--ledger <file>` also writes the private ledger, see below.
+
+Real sources need the policy engine and the quarantine of #5. The command connects neither, because somebody has to register the files and grant the look first. Until then they're all reported as `refused-by-policy`. Only a manifest marked `fixture: true`, in which every owner class is `synthetic`, runs without it.
+
+## Before a file is opened
+
+1. Policy decides, by the digest of the file. An operator must have registered it.
+2. The quarantine (#5) opens it inside the strict sandbox: size, archive limits, active content, real format.
+3. Only a `clean` verdict lets the importer read it, and only as what the sandbox found: an archive for a `member`, JSON for JSON, text for tables. Anything else is `read-as-another-format`. `not-inspected` and `refused-by-inspection` are states of their own, with a code and no rows.
+
+`inspectionFrom` in `src/research/inspection.ts` connects the two. It registers and grants nothing. If the sandbox is missing, the file stays closed.
+
+The quarantine refused every `.tsv` as an unsupported format, so both the 29-row file and the Wave 07 bundle would have been turned away. It now reads them as text, like `.csv`.
 
 ## Manifest
 
@@ -62,6 +74,27 @@ Real sources need the policy module from #5. Until that is connected, they're al
 
 They overlap, so adding them is meaningless. The product's `docs/intelligence/research-reconciliation.md` also arrives at 162 IDs, split as 140 + 22. That is a different cut of the same catalogue.
 
+**`fixture: true` skips both steps.** It is a statement by whoever writes the manifest, and nothing can check that data is really made up. Never use it for an exported file.
+
+The sandbox also refuses a table that starts with a byte order mark, and JSON with Windows line ends. Export those again.
+
+One population holds one kind of source. Originals and revisions may share a name; evidence, corrections, aliases and specifications need their own (`population-mixes-roles`), so they are never counted together.
+
+## The ledger and the second count
+
+`src/research/ledger.ts` writes one JSON line for **every row that was read**: file, revision, tab, member and line; digests of file, table and row; version, canonical ID, disposition and reason; claimed rights and none granted; evidence, verification and who may see it. The first line names the report and the digest of the rest. It holds identifiers, but no free text: a version or status that isn't one short word becomes `withheld`. It is private like the report.
+
+Each run also counts the raw bytes a second time, with other code than the importer. If the number of rows or the identifiers themselves differ, the run is incomplete. It is also incomplete with a Markdown table, which has no second route: export it as TSV. Prose holds no records. One author wrote both routes, so somebody else still has to compare the real counts.
+
+## One line for each record
+
+`src/research/inventory.ts` turns a report into an inventory: source, wave, content hash, version, canonical ID, duplicates, corrections, conflicts, evidence, rights, verification and relevance to issues. It's private, like the report. `inventorySummary` gives counts only, and names a catalogue only if it was cleared for that.
+
+- Verification always says `unverified`: reading a record proves nothing about it.
+- Relevance is a person's judgement, passed in. Until somebody has looked it is `null`, not empty.
+
+`readiness` compares a run with what #4 asks for. It lists each missing input, each reported figure and how many identifiers two catalogues share, without a total. Generated data, unreadable rows and empty tabs never count. One table of the bundle is enough to find the bundle; only the figure of 162 shows that all of it is there. **Today every input is missing, and none of the four figures has been checked.** To be recognised, register and log tabs are named `resources`, `evidence`, `evaluations` and `corrections` in the manifest, and the catalogues `wave-07`, `register-resources`, `register-evidence` and `register-specifications`.
+
 ## What is still needed for the real run
 
 1. Read access to the Local AI Engineering Intelligence folder, or an export of:
@@ -69,7 +102,7 @@ They overlap, so adding them is meaningless. The product's `docs/intelligence/re
    - `SCENO-CHATGPT2-LOCAL-INTEL-Wave07-Bundle.zip`
    - each tab of the Master Register
    - the correction logs
-2. The reviewed policy module from #5.
+2. An operator who registers each file by its digest and grants the inspection.
 3. Someone other than the author to compare the counts and to review rights.
 
 ## Checks

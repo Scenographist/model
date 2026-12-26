@@ -210,6 +210,16 @@
     "reviewedIn": "https://github.com/Scenographist/model/pull/127"
   },
   {
+    "operation": "state.inspect/publicAccess",
+    "digest": "16d8b4a650a5983eb5d8f9dc07732bb8d3a935422a8c18b3b50ae7236fb75555",
+    "risk": {
+      "development": "R",
+      "preview": "R",
+      "production": "R"
+    },
+    "reviewedIn": "https://github.com/Scenographist/model/pull/150"
+  },
+  {
     "operation": "state.inspect/schema",
     "digest": "21761dba69233aeb123d8d2d2a47c3189dbcd576e4ca4805a014aabfae50fc85",
     "risk": {
@@ -248,6 +258,26 @@
       "production": "S"
     },
     "reviewedIn": "https://github.com/Scenographist/model/pull/127"
+  },
+  {
+    "operation": "state.read-bucket-development-url/default",
+    "digest": "a62e8aaefd6391206f25d4b67e43a99866c2245a1a67f60de6f4d8bef4415519",
+    "risk": {
+      "development": "R",
+      "preview": "R",
+      "production": "R"
+    },
+    "reviewedIn": "https://github.com/Scenographist/model/pull/150"
+  },
+  {
+    "operation": "state.read-bucket-domains/default",
+    "digest": "2392a67abf614678ac8f0b5a1c0f4a645be2bff7d21a8b101cb9997f0579d73b",
+    "risk": {
+      "development": "R",
+      "preview": "R",
+      "production": "R"
+    },
+    "reviewedIn": "https://github.com/Scenographist/model/pull/150"
   },
   {
     "operation": "state.read-consumers/default",

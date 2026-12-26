@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { digestJson } from '../../../src/core/digest.ts';
 import type { P2 } from '../../../src/spatial/geometry/exact.ts';
-import { assess, fromSpatialPlan, type Footprint, type RouteScene } from '../../../src/spatial/routes/index.ts';
+import { assess, fromSpatialPlan, type Footprint, type Portal, type RouteScene, type Solid } from '../../../src/spatial/routes/index.ts';
 import { sweep } from '../../../src/spatial/routes/sweep.ts';
-import { wayClearance } from '../../../src/spatial/routes/clearance.ts';
+import { routeClearance, wayClearance } from '../../../src/spatial/routes/clearance.ts';
+import { sharedWall } from '../../../src/spatial/routes/graph.ts';
 import { pathLength } from '../../../src/spatial/routes/planner.ts';
 import { FROM, PLAN_SHA256, TO, body, door, moved, pair, portal, rect, solid, threeRoomPlan } from './support.ts';
 
@@ -118,6 +119,77 @@ test('missing scale, stale revision, unknown height and unmeasured doors abstain
 test('an unmeasured door only matters when a way could use it', () => {
   const s = pair({ rooms: [...pair().rooms, { id: 'store', outline: rect(0, 4, 4, 6) }], portals: [door(0.6), portal('store-door', [1, 4], [2, 4], { rooms: ['L', 'store'], provenance: 'unknown' })] });
   assert.equal(travel(s).fit.answer, 'no');
+});
+
+test('a way may leave a room and come back, so a door in between can matter', () => {
+  // A wall splits the left room at z = 2. One door is above it and one below.
+  const split = solid('split', rect(0, 1.95, 4, 2.05), { role: 'wall' }), go = (top: Partial<Portal>, more: Solid[] = []) => assess(pair({ solids: [split, ...more], portals: [portal('up', [4, 0.4], [4, 1.6], top), portal('down', [4, 2.4], [4, 3.6])] }), { revision: 3, travel: { from: [1, 1], to: [1, 3], footprint: body() } }).claims[1]!;
+  assert.equal(go({}).answer, 'yes');
+  assert.deepEqual([go({ provenance: 'unknown' }).answer, go({ provenance: 'unknown' }).unknowns.map((u) => [u.code, u.subject])], ['unknown', [['UNMEASURED_PORTAL', 'up']]]);
+  // Shelves right across the other room, between the doors: no way with the door open either.
+  assert.equal(go({ provenance: 'unknown' }, [solid('shelf', rect(4, 1.95, 8, 2.05))]).answer, 'no');
+});
+
+test('an unmeasured door can be narrower or wider than it is drawn', () => {
+  const s = (over: Partial<Portal>, z0 = 1, z1 = 3) => pair({ portals: [portal('door', [4, z0], [4, z1], over)], routes: [{ id: 'past', name: 'past', points: [[3.9, 1.8], [3.9, 2.2]] }] });
+  const both = (x: RouteScene) => [assess(x, { revision: 3, travel: { from: [3.9, 1.8], to: [3.9, 2.2], footprint: body({ diameterM: 0.6 }) } }).claims[1]!, routeClearance(x, x.routes[0]!.points, body({ diameterM: 0.6 }))].map((c) => [c.answer, c.unknowns.map((u) => u.subject).join()]);
+  // The path runs 0.1 m from the wall line, and never through the door.
+  assert.deepEqual(both(s({})), [['yes', ''], ['yes', '']]);
+  assert.deepEqual(both(s({ provenance: 'unknown' })), [['unknown', 'door'], ['unknown', 'door']], 'it may be narrower');
+  assert.deepEqual(both(s({}, 0.2, 0.4)), [['no', ''], ['no', '']]);
+  assert.deepEqual(both(s({ provenance: 'unknown' }, 0.2, 0.4)), [['unknown', 'door'], ['unknown', 'door']], 'it may be wider');
+  // Far from the door its width does not matter.
+  assert.equal(routeClearance(s({ provenance: 'unknown' }), [[1, 1], [1, 3]], body()).answer, 'yes');
+});
+
+test('an unmeasured door is not proved too narrow, however its walls are drawn', () => {
+  const wall = (id: string, z0: number, z1: number, half = 0.1) => solid(id, rect(4 - half, z0, 4 + half, z1), { role: 'wall' });
+  const way = (solids: Solid[], turn = 0) => {
+    const m = moved(pair({ solids, portals: [door(0.6, { provenance: 'unknown' })] }), turn, turn ? [3, -2] : [0, 0]), r6 = (p: P2): P2 => [Math.round(p[0] * 1e6) / 1e6, Math.round(p[1] * 1e6) / 1e6];
+    const s: RouteScene = { ...m.scene, rooms: m.scene.rooms.map((r) => ({ ...r, outline: r.outline.map(r6) })), solids: m.scene.solids.map((x) => ({ ...x, outline: x.outline.map(r6) })), portals: m.scene.portals.map((p) => ({ ...p, jambs: [r6(p.jambs[0]), r6(p.jambs[1])] as const })) };
+    const c = assess(s, { revision: 3, travel: { from: m.at(FROM), to: m.at(TO), footprint: body() } }).claims[1]!;
+    return [c.answer, c.unknowns.map((u) => `${u.code} ${u.subject}`).join()];
+  };
+  const open = ['unknown', 'UNMEASURED_PORTAL door'];
+  for (const gap of [0, 0.001, 0.05]) assert.deepEqual(way([wall('s', 0, 1.7 - gap), wall('n', 2.3 + gap, 4)]), open, `walls end ${gap} m from the jambs`);
+  assert.deepEqual(way(Array.from({ length: 34 }, (_, i) => [0.05 * i, 2.3 + 0.05 * i]).flatMap(([a, b], i) => [wall(`s${i}`, a!, a! + 0.05), wall(`n${i}`, b!, b! + 0.05)])), open, 'in pieces');
+  for (let turn = 3; turn <= 87; turn += 4) assert.deepEqual(way([wall('s', 0, 1.7), wall('n', 2.3, 4)], turn), open, `turned by ${turn}°`);
+  // Drawn wholly on one side of the line, and as one piece with the walls across its ends.
+  assert.deepEqual(way([solid('s', rect(4.1, 0, 4.3, 1.7), { role: 'wall' }), solid('n', rect(4.1, 2.3, 4.3, 4), { role: 'wall' })]), open);
+  assert.deepEqual(way([solid('s', [[0, 0], [4.1, 0], [4.1, 1.7], [3.9, 1.7], [3.9, 0.2], [0, 0.2]], { role: 'wall' }), solid('n', [[0, 4], [0, 3.8], [3.9, 3.8], [3.9, 2.3], [4.1, 2.3], [4.1, 4]], { role: 'wall' })]), open);
+  // One solid with the outer wall, and only a short leg beside the door. As a measured door of 1.2 m between the same outer walls it is a way.
+  for (const leg of [0.3, 0.7, 0.9, 1.1]) {
+    const s = solid('s', [[0, 0], [4.1, 0], [4.1, leg + 0.2], [3.9, leg + 0.2], [3.9, 0.2], [0, 0.2]], { role: 'wall' }), n = solid('n', [[0, 4], [0, 3.8], [3.9, 3.8], [3.9, 3.8 - leg], [4.1, 3.8 - leg], [4.1, 4]], { role: 'wall' });
+    for (const turn of [0, 33]) assert.deepEqual(way([s, n], turn), open, `legs of ${leg} m, turned by ${turn}°`);
+    const v = pair({ solids: [s, n], portals: [door(0.6, { provenance: 'unknown' })] });
+    assert.deepEqual([routeClearance(v, [FROM, TO], body()).answer, routeClearance(v, [[2, 2], [2, 0.5]], body()).answer], ['unknown', 'no'], 'the outer wall is no part of the stretch');
+  }
+  // The same with the outer wall of the other room.
+  const right = solid('s', [[8, 0], [8, 0.2], [4.1, 0.2], [4.1, 0.9], [3.9, 0.9], [3.9, 0]], { role: 'wall' }), w = pair({ solids: [right], portals: [door(0.6, { provenance: 'unknown' })] });
+  assert.deepEqual([routeClearance(w, [FROM, TO], body()).answer, routeClearance(w, [[6, 2], [6, 0.5]], body()).answer], ['unknown', 'no']);
+  // Up to 1 m deep it may be the wall with the door in it. Deeper, it meets that wall and stays.
+  const deep = (x: number) => routeClearance(pair({ solids: [solid('block', rect(4 - x, 0, 4, 1), { role: 'wall' })], portals: [door(0.6, { provenance: 'unknown' })] }), [[3.5, 2], [3.5, 0.5]], body()).answer;
+  assert.deepEqual([deep(0.95), deep(1.05)], ['unknown', 'no']);
+  // A partition right behind the shared wall proves it too.
+  assert.equal(way([wall('s', 0, 1.7), wall('n', 2.3, 4), solid('behind', rect(4.2, 0, 4.3, 4), { role: 'wall' })])[0], 'no');
+  // A wall that crosses the other room still proves it.
+  assert.equal(way([wall('s', 0, 1.7), wall('n', 2.3, 4), solid('across', rect(5, 0, 5.2, 4), { role: 'wall' })])[0], 'no');
+  // The path touches a thick wall and not the line where the rooms meet.
+  const thick = pair({ solids: [wall('s', 0, 1.7, 0.3), wall('n', 2.3, 4, 0.3)], portals: [door(0.6, { provenance: 'unknown' })] }), c = routeClearance(thick, [[3.68, 0.5], [3.68, 1]], body({ diameterM: 0.1 }));
+  assert.deepEqual([c.answer, c.unknowns.map((u) => u.subject)], ['unknown', ['door']]);
+});
+
+test('only the unmeasured door that can change the answer is named', () => {
+  const s = pair({ rooms: [...pair().rooms, { id: 'store', outline: rect(0, 4, 4, 6) }], portals: [door(0.6, { provenance: 'unknown' }), portal('store-door', [1, 4], [2, 4], { rooms: ['L', 'store'], provenance: 'unknown' })] });
+  assert.deepEqual(travel(s).fit.unknowns.map((u) => u.subject), ['door']);
+});
+
+test('the wall two rooms share, also where an outline has a corner in the middle of it', () => {
+  const s = pair({ rooms: [{ id: 'L', outline: [[0, 0], [4, 0], [4, 1.5], [4, 4], [0, 4]] }, { id: 'R', outline: rect(4, 1, 8, 6) }] });
+  assert.deepEqual(sharedWall(s, portal('door', [4, 2], [4, 3])).map((p) => p.map((x) => +x.toFixed(9))), [[4, 1], [4, 4]]);
+  // Turned and rounded, the corner is no longer exactly on the line.
+  const m = moved(s, 33, [0, 0]), r5 = (p: P2): P2 => [Math.round(p[0] * 1e5) / 1e5, Math.round(p[1] * 1e5) / 1e5], [a, b] = sharedWall({ ...m.scene, rooms: m.scene.rooms.map((r) => ({ ...r, outline: r.outline.map(r5) })) }, portal('door', m.at([4, 2]), m.at([4, 3])));
+  assert.deepEqual([a, b], [r5(m.at([4, 1])), r5(m.at([4, 4]))]);
 });
 
 test('a search that runs out of cells says so', () => {

@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { sha256 } from '../../../../src/core/digest.ts';
 import type { JsonObject } from '../../../../src/core/json-schema.ts';
 import { ToolBridge } from '../../../../src/cloudflare/mcp/clients/bridge.ts';
-import { REAL_RUNS, SDK_FILE, sdkRuns, simulatedRuns, verdict, type Run } from '../../../../src/cloudflare/mcp/clients/compatibility.ts';
+import { CLAUDE_FILE, clientRun, REAL_RUNS, SDK_FILE, sdkRuns, simulatedRuns, verdict, type Run } from '../../../../src/cloudflare/mcp/clients/compatibility.ts';
 import { CLIENTS, sameMeaning } from '../../../../src/cloudflare/mcp/clients/contract.ts';
 import { clientFor, converse } from '../../../../src/cloudflare/mcp/clients/harness.ts';
 import { contractFiles } from '../../../../src/cloudflare/mcp/clients/publish.ts';
@@ -234,13 +234,14 @@ test('the templates hold no credential and start only the reviewed server', () =
 
 test('a simulation is never called tested', async () => {
   const report = await runSuite([scenario('reads')]), sims = simulatedRuns(report), RUNS = [...sims, ...REAL_RUNS];
-  for (const c of CLIENTS) assert.equal(verdict(c, RUNS), 'simulated-only');
+  for (const c of CLIENTS) assert.equal(verdict(c, RUNS), c === 'claude-code' ? 'tested-without-model' : 'simulated-only');
+  assert.equal(verdict('claude-code', sims), 'simulated-only', 'without the recorded run of the program');
   const odd = simulatedRuns({ ...report, differences: [{ scenario: 'reads', step: 0, client: 'codex', field: 'code' }] });
   assert.deepEqual([verdict('codex', odd), verdict('mlx', odd)], ['simulated-differs', 'simulated-only'], 'a simulation says nothing about the real program, also when it fails');
   assert.equal(verdict('mcp-typescript-sdk-2', RUNS), 'sdk-tested');
   assert.equal(verdict('other', RUNS), 'unknown');
   const evidence = { file: 'x.json', serverCommit: 'a'.repeat(40), scriptSha256: 'b'.repeat(64), resultsSha256: 'c'.repeat(64) };
-  const real: Run = { client: 'codex', kind: 'client', version: '1.0.0', protocol: null, day: '2026-01-01', how: 'x', outcome: 'agreed', evidence };
+  const real: Run = { client: 'codex', kind: 'client', version: '1.0.0', protocol: '2025-11-25', day: '2026-01-01', how: 'x', outcome: 'agreed', evidence };
   assert.equal(verdict('codex', [...RUNS, real]), 'tested');
   assert.equal(verdict('codex', [real, { ...real, outcome: 'differed' }]), 'not-compatible');
   for (const bad of [{ ...real, version: null }, { ...real, day: null }, { ...real, how: '' }, less(real as unknown as JsonObject, 'evidence') as unknown as Run, ...Object.keys(evidence).map((k) => ({ ...real, evidence: { ...evidence, [k]: '' } })), { ...real, kind: 'simulated' as const }]) assert.throws(() => verdict('codex', [bad]), /COMPATIBILITY_EVIDENCE/);
@@ -255,6 +256,21 @@ test('an SDK run counts as far as its record goes', () => {
     assert.deepEqual(sdkRuns(JSON.stringify({ ...e, runs: e.runs.map((r, i) => (i === 3 ? { ...r, [k]: v } : r)) })).map((r) => r.outcome), ['agreed', 'differed'], k);
   }
   for (const bad of [{ ...e, note: 'x' }, { ...e, serverCommit: 'main' }, { ...e, runs: e.runs.slice(1) }]) assert.throws(() => sdkRuns(JSON.stringify(bad)), /COMPATIBILITY_EVIDENCE/);
+});
+
+test('the run of the real Claude Code counts as far as its record goes', () => {
+  const at = (f: string) => readFileSync(new URL(`../../../../${f}`, import.meta.url), 'utf8'), source = at(CLAUDE_FILE), e = JSON.parse(source) as JsonObject;
+  assert.equal(e['scriptSha256'], sha256(at('tests/cloudflare/mcp/clients/claude-code-run.mjs')), 'the script is the one that ran');
+  const run = clientRun(source);
+  assert.deepEqual([run.kind, run.outcome, run.version, run.protocol], ['client', 'agreed', '2.1.358', '2026-07-28']);
+  assert.match(run.how, /took the place of the model/);
+  for (const r of REAL_RUNS) assert.ok(Date.parse(r.day!) <= Date.now(), 'nobody ran it in the future');
+  for (const bad of [{ day: '9999-99-99' }, { day: '2026-02-30' }, { protocol: 'none' }, { evidence: { ...run.evidence!, scriptSha256: '0'.repeat(64) } }, { evidence: { ...run.evidence!, serverCommit: '0'.repeat(40) } }]) assert.throws(() => verdict('claude-code', [{ ...run, ...bad }]), /COMPATIBILITY_EVIDENCE/);
+  for (const [k, v] of Object.entries({ connected: 'failed', exit: 1, read: 'partial', secondPage: 0, denied: 'ok', invalid: 'none', unavailable: 'ok', hidden: 'ok', tools: ['inventory_list'], callsReceived: ['inventory_list'], sameAnswers: false })) assert.equal(clientRun(JSON.stringify({ ...e, [k]: v })).outcome, 'differed', k);
+  const jobs = e['jobs'] as JsonObject, server = jobs['server'] as JsonObject;
+  for (const [k, v] of Object.entries({ exit: 1, tools: ['job_get'], submitted: 'ok', waiting: 'ok', finished: 'unknown', cancelled: 'done', tooLong: 'ok', cancelSent: false, beforeRevocation: 'denied', listsRead: 1, afterRevocation: 'ok', callsReceived: ['job_get'] })) assert.equal(clientRun(JSON.stringify({ ...e, jobs: { ...jobs, [k]: v } })).outcome, 'differed', k);
+  for (const [k, v] of Object.entries({ sends: 2, effects: 2, stopped: 0, revoked: false })) assert.equal(clientRun(JSON.stringify({ ...e, jobs: { ...jobs, server: { ...server, [k]: v } } })).outcome, 'differed', k);
+  for (const bad of [{ ...e, jobs: {} }, { ...e, note: 'x' }, { ...e, model: 'hosted' }, { ...e, client: 'codex' }, { ...e, serverCommit: 'main' }, { ...e, protocol: 'none' }, { ...e, network: 'open' }]) assert.throws(() => clientRun(JSON.stringify(bad)), /COMPATIBILITY_EVIDENCE/);
 });
 
 test('a fixed value may be written as const or as enum, and nothing else may differ', () => {

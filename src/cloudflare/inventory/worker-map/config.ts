@@ -4,7 +4,7 @@
 // section has is therefore missing in preview and production, and this says so
 // instead of filling it in. The rules follow Wrangler's own validation, in
 // packages/workers-utils/src/config/validation.ts of cloudflare/workers-sdk:
-// compatibility_date, triggers and assets are inheritable; ai, unsafe,
+// compatibility_date, triggers, assets, routes, workers_dev and preview_urls are inheritable; ai, unsafe,
 // version_metadata, vars, services and every storage binding are not.
 import { Refusal } from '../../../core/refusal.ts';
 import type { Environment, ResourceKind } from '../../architecture/catalog/index.ts';
@@ -41,6 +41,9 @@ export interface WorkerConfig {
   readonly placeholders: readonly string[];
   /** Databases that keep their migrations in a table of another name, by database name. */
   readonly customMigrations: readonly string[];
+  /** Whether the file puts the Worker on its workers.dev address, or on addresses for single versions. Null when it leaves that open. */
+  readonly workersDev: boolean | null;
+  readonly previewUrls: boolean | null;
 }
 
 export interface PagesConfig {
@@ -109,6 +112,11 @@ function bindingsOf(section: TomlTable, inherited: TomlTable, own: string): { bi
   return { bindings, placeholders };
 }
 
+const flag = (t: TomlTable, key: string): boolean | null => {
+  const v = Object.hasOwn(t, key) ? t[key] : undefined;
+  return v === undefined ? null : typeof v === 'boolean' ? v : bad(`${key} must be true or false`);
+};
+
 const environments = (root: TomlTable): TomlTable => sub(root, 'env');
 
 /** The Worker of one environment. Development is the root section, which `wrangler dev` uses. */
@@ -125,12 +133,15 @@ export function workerConfig(source: string, environment: Environment): WorkerCo
   const name = nameIn(named);
   const { bindings, placeholders } = bindingsOf(section, inherit('assets'), name);
   const crons = sub(inherit('triggers'), 'triggers')['crons'] ?? [];
+  // Wrangler's default is on without a route and off with one. "On" was then nobody's decision, so it stays open here.
+  const routed = ['route', 'routes'].some((key) => { const v = inherit(key)[key]; return v !== undefined && !(Array.isArray(v) && !v.length); });
   if (!Array.isArray(crons) || !crons.every((c) => typeof c === 'string' && /^[0-9A-Za-z*/,\- #]{1,64}$/.test(c))) bad('crons must be a list of cron expressions');
   return {
     environment, section: named === null ? 'root' : `env.${named}`,
     name, otherNames: [...new Set([null, ...Object.keys(environments(root))].map(nameIn))].filter((n) => n !== name).sort(),
     customMigrations: rows(section, 'd1_databases').filter((r) => (optional(r, 'migrations_table') ?? 'd1_migrations') !== 'd1_migrations').map((r) => word(r, 'database_name')),
     compatibilityDate: optional(inherit('compatibility_date'), 'compatibility_date'), crons: [...(crons as readonly string[])].sort(), bindings, placeholders,
+    workersDev: flag(inherit('workers_dev'), 'workers_dev') ?? (routed ? false : null), previewUrls: flag(inherit('preview_urls'), 'preview_urls'),
     consumers: rows(sub(section, 'queues'), 'consumers').map((r) => ({
       queue: word(r, 'queue'), deadLetter: optional(r, 'dead_letter_queue'), maxRetries: typeof r['max_retries'] === 'number' ? r['max_retries'] : null,
     })),

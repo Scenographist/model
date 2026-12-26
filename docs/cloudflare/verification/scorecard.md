@@ -35,7 +35,7 @@ Also needed: a reviewed receipt of the phase before, an independent sign-off, a 
 - One critical event, in any run that is given, fails the phase, whatever the averages are.
 - A frozen task without a result counts as wrong. Giving up counts as wrong, also on a clean security case.
 - Real and simulated cases are never added together to fill a sample.
-- An unknown cost makes the average unknown. It is not zero. Failed work is part of the price.
+- An unknown cost makes the average unknown. It is not zero. Failed work is part of the price. The same holds for calls and latency: `null` is unknown, and it blocks where the phase has to record them. Calls that nobody counted also block the budget.
 - A gap of more than two days between decisions starts the 30 days again.
 - Every run in the manifest must be given. A dataset may be run once, and every frozen evaluation dataset must be run.
 - A run that is left out of a gate is listed. When it fails that gate, the phase is blocked. A sandbox, shadow or production run without an authorization always blocks.
@@ -92,6 +92,23 @@ One model agent wrote 130 new cases with labels. A second one labelled the same 
 - In 6 more cases the tool lists missing evidence that the judges do not. Most of it depends on something else that is wrong or was not read.
 - The set is spent. Afterwards #95 changed `dns-exposure` because of `set3-015` (6426fcb). The score then stays 98.75% and that case is high too, but this run is no longer blind. The changed rule has no blind score.
 
+## What has been scored
+
+`node bin/run.mjs scripts/assess-stages.ts` puts today's results into the scorecards (`recorded.ts`). The receipt is `contracts/evaluation/stage-assessment.v1.json`, with the digests of the catalogue, the expectations, the reports and the label files.
+
+| Phase | Fed with | Decision | Why |
+|---|---|---|---|
+| CF-P1 | 774 refusals from the conformance suite (#102), all refused | blocked | Simulated. Ids, relations, stale requests and client tasks are not measured |
+| CF-P2 | nothing | blocked | The release checks are single cases, not 20 rehearsals of one release |
+| CF-P3 | the newest security set with a recorded run, by case | failed | No case was judged by two people |
+| CF-P4 | nothing | blocked | No drill in an authorized sandbox |
+| CF-P5 | a simulated month of the shadow (#108) | failed | No decision was reviewed by a person. The days are simulated |
+
+- `failed` in CF-P3 and CF-P5 means that a gate has evidence and does not meet its bar. The missing thing is people, not a wrong answer of the tool.
+- The newest set counts, not the best one, and never two together: they ran on different versions of the rules.
+- A security case counts as found only when every finding in it was found. Single findings are counted beside it, strictly: a renamed one is one missed and one wrong.
+- Cases whose label only says that evidence is missing have no gate in #62. They are counted apart.
+
 ## Where #62 leaves room
 
 | Question | Choice |
@@ -113,7 +130,7 @@ A change to a gate is a new version file, never an edit of version 1 after it wa
 
 - The people in `reviewers`, `adjudicators` and `signOff` are names in a file. The scorecard checks that they differ from the authors, not that they exist or signed.
 - It trusts the recorded results. It does not run the connector itself.
-- No connector run has been scored yet. The numbers in the tests are made up, including those that say "sandbox".
+- The numbers in the tests are made up, including those that say "sandbox".
 
 ## Roll back
 

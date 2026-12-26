@@ -103,7 +103,47 @@ The facts are made up, and the answers were worked out by hand. Example: two pro
 Three mistakes were in this suite and not in the tools: usage needs a person's approval, a shared cost needs an agreed rule, and a closed bill is a full answer.
 In the table of reading tools these seven operations still count as blocked, because they run on another host.
 
-## Observed
+## On `main`
+
+All parts are on `main` since 25 December 2026. One command runs both compositions, all six profiles and the four other suites, and fails when a check fails or an area judges nothing. It does not fail when more is blocked, so read that column. It takes three to four minutes on four cores:
+
+```bash
+node bin/run.mjs scripts/measure-conformance.ts
+```
+
+At `ff63b10`, all simulated, receipt `2026-12-25-13.json`. The stand-in and the identity composition gave the same numbers:
+
+| Area | Judged | Failed | Blocked | Not applicable |
+|---|---:|---:|---:|---:|
+| Read-only operations | 414 | 0 | 0 | 222 |
+| Contract compliance | 840 | 0 | 0 | 271 |
+| Refusal | 695 | 0 | 0 | 0 |
+| Authentication | 228 | 0 | 0 | 90 |
+| Permission requirements | 282 | 0 | 23 | 428 |
+| Redaction and audit | 546 | 0 | 0 | 90 |
+| Cross-project isolation | 414 | 0 | 0 | 222 |
+| Rate limiting and retries | 456 | 0 | 0 | 180 |
+| Pagination | 40 | 0 | 0 | 278 |
+| Write policy in the reading suite | 0 | 0 | 0 | 1272 |
+| Operations the suite cannot drive | 0 | 0 | 44 | 0 |
+| **All** | 3915 | 0 | 67 | 3053 |
+
+| Suite | Judged | Failed |
+|---|---:|---:|
+| Write operations | 350 | 0 |
+| Deployment to development | 25 | 0 |
+| Production release and rollback | 26 | 0 |
+| Jobs, usage and health | 85 | 0 |
+
+"Judged" is the denominator of "Failed". Read them with these limits:
+
+- **Blocked is not passed.** 44 of the 67 are operations that this table cannot drive: 12 planning, 8 state, 9 edge, 6 release and 2 posture operations, and 7 for jobs, usage and health. The four suites below the table drive most of them on other hosts, with stand-ins for approvals and ledger. Planning and posture have only their own tests. The other 23 are permissions whose source is a proposal and not the provider.
+- **No write is judged in the main table.** Its 1,272 rows about approval, single use, drift and lost answers are all "not applicable", because every operation it can drive only reads. The evidence for writes is the 350 checks.
+- **Pagination** rests on 40 rows: few operations return pages.
+
+## Observed before, on merged branches
+
+The totals of runs 5 to 12 count a row that belongs to no profile six times. Counted once, 4990 tested and 402 blocked are 3915 and 67, as above. So the numbers of run 13 are no loss of coverage: all twelve digests are the same as in run 12.
 
 Blocked is not passed. With the code of run 9 those are 67 for each profile: the planner's 12 variants, 3 release writes of #96 and 3 of #99, 8 state changes, 9 edge changes, 2 posture tools, 7 tools for jobs, usage and health, and 23 permissions whose source is only a proposal. A test names the tools, so none can drop out unseen.
 

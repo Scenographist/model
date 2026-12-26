@@ -160,7 +160,7 @@ and response, and update `source`. That is a change that needs a review.
 
 ## Where the proposed capabilities go
 
-Only the variants with an issue 73 stand-in exist today.
+This was the plan. What exists now is in the [handbook](../../../contracts/cloudflare/handbook/reference/handbook.md).
 
 | Tool and variants | Issue |
 | --- | --- |
