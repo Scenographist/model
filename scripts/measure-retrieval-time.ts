@@ -27,7 +27,7 @@ const texts = new Map<string, string>([
   ...Array.from({ length: PER_KIND }, (_, i) => [`absent-${i + 1}`, `noSuchSymbol${sha256(String(i)).slice(0, 8)}Xy`] as const),
 ]);
 const plan: UsagePlan = {
-  id: 'code-retrieval', evidence: 'measured', taskIds: [...texts.keys()], repetitions, workloadDigest: digestJson({ commit: reader.commit, chunks: chunks.map((c) => c.id).sort(), texts: [...texts] }),
+  id: 'code-retrieval', evidence: 'measured', taskIds: [...texts.keys()], repetitions, concurrency: 1, workloadDigest: digestJson({ commit: reader.commit, chunks: chunks.map((c) => c.id).sort(), texts: [...texts] }),
   subject: { name: 'RetrievalEngine exact+lexical', version: `node ${process.versions.node}`, modelDigest: null, quantization: null, settingsDigest: digestJson({ arms: ['exact', 'lexical'], cacheSize: 1, limit: 5 }) },
 };
 // Permission checks run as in use, with an allow-all policy: they are part of every query's time.
@@ -39,17 +39,20 @@ const ask = (text: string): { ms: number; found: boolean; digest: string } => {
 // The first query builds the search table. That is the load, not a query.
 const loadMs = ask('warm up').ms, attempts: Attempt[] = [];
 for (let repetition = 1; repetition <= repetitions; repetition++) for (const [taskId, text] of texts) {
-  const r = ask(text);
+  const cpu = process.cpuUsage(), used = (): number => { const u = process.cpuUsage(cpu); return (u.user + u.system) / 1000; };
+  let r: ReturnType<typeof ask> | null = null, failure: string | null = null;
+  // An error is one failed attempt, and the others still run.
+  try { r = ask(text); } catch (e) { failure = e instanceof Error ? e.name : 'error'; }
   attempts.push({
-    taskId, repetition, status: r.found ? 'completed' : 'refused', failure: null, wallMs: r.ms, loadMs: attempts.length ? null : loadMs, contextTokens: null, inputTokens: null, outputTokens: null,
-    toolCalls: 0, retrievalMs: [r.ms], peakMemoryBytes: process.resourceUsage().maxRSS * 1024, outputDigest: r.digest, billed: null,
+    taskId, repetition, status: !r ? 'failed' : r.found ? 'completed' : 'refused', failure, wallMs: r?.ms ?? null, cpuMs: used(), peakDeviceMemoryBytes: null, loadMs: attempts.length ? null : loadMs, contextTokens: null, inputTokens: null, outputTokens: null,
+    toolCalls: 0, retrievalMs: r ? [r.ms] : null, peakMemoryBytes: process.resourceUsage().maxRSS * 1024, outputDigest: r?.digest ?? null, billed: null,
   });
 }
 // What the checks before and after ranking cost by themselves: every chunk is digested to show that it was not altered and to look up its grant.
 const checks = [1, 2, 3].map(() => { const start = performance.now(); for (const c of chunks) { intact(c); subjectOf(c); subjectOf(c); } return performance.now() - start; }).sort((a, b) => a - b)[1];
 const receipt = usageReceipt(plan, describeHost(), attempts);
 const kinds = Object.fromEntries(['name', 'words', 'absent'].map((k) => {
-  const mine = attempts.filter((a) => a.taskId.startsWith(k)), ms = mine.map((a) => a.wallMs!).sort((a, b) => a - b);
+  const mine = attempts.filter((a) => a.taskId.startsWith(k)), ms = mine.flatMap((a) => (a.wallMs === null ? [] : [a.wallMs])).sort((a, b) => a - b);
   return [k, { attempts: mine.length, answered: mine.filter((a) => a.status === 'completed').length, p50Ms: ms[Math.ceil(ms.length / 2) - 1], maxMs: ms.at(-1) }];
 }));
 console.log(JSON.stringify({ corpus: { commit: reader.commit, chunks: chunks.length }, oneCheckOfAllChunksMs: checks, kinds, receipt }, null, 1));

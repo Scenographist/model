@@ -25,6 +25,8 @@ export interface UsagePlan {
   readonly workloadDigest: string;
   readonly taskIds: readonly string[];
   readonly repetitions: number;
+  /** Attempts under way at the same time. */
+  readonly concurrency: number;
 }
 
 /** null means that nobody recorded it. It never means zero. */
@@ -35,6 +37,8 @@ export interface Attempt {
   readonly status: 'completed' | 'refused' | 'failed' | 'timeout';
   readonly failure: string | null;
   readonly wallMs: number | null;
+  /** Processor time of the program under test, over all its threads. */
+  readonly cpuMs: number | null;
   /** Set on an attempt that had to load the model or index first; that time is not part of wallMs. */
   readonly loadMs: number | null;
   readonly contextTokens: number | null;
@@ -44,6 +48,8 @@ export interface Attempt {
   /** One entry for each retrieval call. */
   readonly retrievalMs: readonly number[] | null;
   readonly peakMemoryBytes: number | null;
+  /** Memory of a graphics or neural device. Unified memory counts here only when the runtime reports it apart. */
+  readonly peakDeviceMemoryBytes: number | null;
   readonly outputDigest: string | null;
   /** What a provider charged, in the smallest unit of the currency. */
   readonly billed: { readonly currency: string; readonly minorUnits: number } | null;
@@ -73,10 +79,12 @@ export interface UsageReceipt {
   readonly loadMs: Summary;
   /** Answered attempts only, refusals included: a failure that stops early would look fast. */
   readonly wallMs: Summary;
+  readonly cpuMs: Summary;
   readonly retrievalMs: Summary;
   readonly outputTokensPerSecond: Observed;
   readonly largestContextTokens: Observed;
   readonly peakMemoryBytes: Observed;
+  readonly peakDeviceMemoryBytes: Observed;
   readonly totals: Readonly<Record<'inputTokens' | 'outputTokens' | 'toolCalls' | 'retrievalCalls', Observed>>;
   readonly cost: Observed<Cost>;
   readonly repeatability: Observed<{
@@ -96,12 +104,12 @@ const count = { type: 'integer', minimum: 0 }, duration = { type: 'number', mini
 const PLAN = closed({
   id: name, evidence: { enum: ['synthetic', 'measured'] },
   subject: closed({ name, version: name, modelDigest: orNull(sha), quantization: orNull(name), settingsDigest: sha }),
-  workloadDigest: sha, taskIds: { type: 'array', minItems: 1, uniqueItems: true, items: name }, repetitions: { type: 'integer', minimum: 1, maximum: 1000 },
+  workloadDigest: sha, taskIds: { type: 'array', minItems: 1, uniqueItems: true, items: name }, repetitions: { type: 'integer', minimum: 1, maximum: 1000 }, concurrency: { type: 'integer', minimum: 1, maximum: 1000 },
 });
 const ATTEMPT = closed({
   taskId: name, repetition: { type: 'integer', minimum: 1 }, status: { enum: ['completed', 'refused', 'failed', 'timeout'] }, failure: orNull(name),
-  wallMs: orNull(duration), loadMs: orNull(duration), contextTokens: orNull(count), inputTokens: orNull(count), outputTokens: orNull(count), toolCalls: orNull(count),
-  retrievalMs: orNull({ type: 'array', items: duration }), peakMemoryBytes: orNull({ type: 'integer', minimum: 1 }), outputDigest: orNull(sha), billed: orNull(closed({ currency, minorUnits: count })),
+  wallMs: orNull(duration), cpuMs: orNull(duration), loadMs: orNull(duration), contextTokens: orNull(count), inputTokens: orNull(count), outputTokens: orNull(count), toolCalls: orNull(count),
+  retrievalMs: orNull({ type: 'array', items: duration }), peakMemoryBytes: orNull({ type: 'integer', minimum: 1 }), peakDeviceMemoryBytes: orNull({ type: 'integer', minimum: 1 }), outputDigest: orNull(sha), billed: orNull(closed({ currency, minorUnits: count })),
 });
 const RATE = closed({ currency, minorUnitsPerMillionInput: duration, minorUnitsPerMillionOutput: duration, source: name, readOn: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' } });
 const check = (schema: object, value: unknown, code: string): void => {
@@ -168,11 +176,13 @@ export function usageReceipt(plan: UsagePlan, host: HostRecord, attempts: readon
     failures: [...attempts.filter((a) => a.failure !== null).map((a) => ({ taskId: a.taskId, repetition: a.repetition, reason: `${a.status}: ${a.failure}` })), ...missing.map((x) => ({ ...x, reason: 'no result was returned' }))],
     loadMs: summarize(loads.length ? loads.map((a) => available(a.loadMs!)) : [unavailable('no load was recorded')]),
     wallMs: summarize(answered.map((a) => observed(a.wallMs, 'wall time'))),
+    cpuMs: summarize(answered.map((a) => observed(a.cpuMs, 'processor time'))),
     retrievalMs: summarize(retrieval.state === 'available' ? retrieval.value.flat().map((ms) => available(ms)) : [retrieval]),
-    // Attempts run one after the other, so tokens over summed time is the rate of one stream.
-    outputTokensPerSecond: map(total(answered, 'output tokens', (a) => a.outputTokens), (n) => map(total(answered, 'wall time', (a) => a.wallMs), (ms) => (ms > 0 && n > 0 ? available((n * 1000) / ms) : unavailable('no tokens were timed')))),
+    // One after the other, tokens over summed time is the rate of one stream. Side by side it is neither that nor the rate of the machine.
+    outputTokensPerSecond: plan.concurrency > 1 ? unavailable('attempts ran side by side') : map(total(answered, 'output tokens', (a) => a.outputTokens), (n) => map(total(answered, 'wall time', (a) => a.wallMs), (ms) => (ms > 0 && n > 0 ? available((n * 1000) / ms) : unavailable('no tokens were timed')))),
     largestContextTokens: whole(map(all(attempts.map((a) => observed(a.contextTokens, 'context length')), 'no attempts'), (v) => available(Math.max(...v)))),
     peakMemoryBytes: whole(map(all(attempts.map((a) => observed(a.peakMemoryBytes, 'peak memory')), 'no attempts'), (v) => available(Math.max(...v)))),
+    peakDeviceMemoryBytes: whole(map(all(attempts.map((a) => observed(a.peakDeviceMemoryBytes, 'peak device memory')), 'no attempts'), (v) => available(Math.max(...v)))),
     totals: { inputTokens: input, outputTokens: output, toolCalls: whole(total(attempts, 'tool calls', (a) => a.toolCalls)), retrievalCalls: whole(map(retrieval, (v) => available(v.flat().length))) },
     cost: missing.length ? unavailable(`${missing.length} of ${planned} attempts are missing`) : costOf(attempts, input, output, rate),
     repeatability: repeatability(answered, plan),
