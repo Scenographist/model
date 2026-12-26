@@ -6,7 +6,7 @@
 //
 // It holds no model. Like every index it sees only the chunks it is given.
 import type { Chunk } from "./corpus.ts";
-import { IDEAS } from "./glossary.ts";
+import { EVERYDAY_WORDS, IDEAS } from "./glossary.ts";
 
 /** Weights and length corrections of the parts. Chosen on the development half of the question set, see docs/retrieval.md. */
 const PARTS = [
@@ -38,6 +38,13 @@ for (const idea of IDEAS) {
   for (const a of stems) for (const b of stems) if (a !== b) SYNONYMS.set(a, (SYNONYMS.get(a) ?? new Set()).add(b));
 }
 
+/** Words of any story. That the code never says "yesterday" or "somebody" tells nothing about what it can answer. */
+const EVERYDAY = new Set(EVERYDAY_WORDS.flatMap((w) => [w, stem(w)]));
+/** Least share of the question, by weight, that one of the first declarations must hold; more when a word of it is written nowhere. */
+const HELD = 0.25, HELD_WITH_GAP = 0.55;
+/** Names such as PayPal or SAML, in lower case. Taken apart they would match other words. */
+const properNames = (text: string): string[] => [...new Set((text.match(/[\p{L}\p{N}]+/gu) ?? []).filter((w) => w.length <= LONGEST && /^\p{Lu}\p{Ll}+\p{Lu}/u.test(w)).map((w) => w.toLowerCase()))];
+
 const COMMENT = /^\s*(?:\/\/|\/\*|\*|--)|\/\/ /;
 const comments = (text: string): string => text.split("\n").filter((l) => COMMENT.test(l)).map((l) => l.replace(/^.*?(?:\/\/|\*|--)/, "")).join(" ");
 
@@ -48,6 +55,9 @@ export class CodeIndex {
   readonly #rows: Row[];
   readonly #postings = new Map<string, Posting[]>();
   readonly #average: number[];
+  readonly #place = new Map<string, number>();
+  /** Every word as it is written, not taken apart. */
+  readonly #written = new Set<string>();
 
   constructor(chunks: readonly Chunk[]) {
     const sorted = [...chunks].sort((a, b) => (a.id < b.id ? -1 : 1));
@@ -57,6 +67,10 @@ export class CodeIndex {
     const uses = sorted.map((c, i) => [...new Set(c.text.match(/[A-Za-z_$][\w$]{3,}/g))].flatMap((w) => { const all = byName.get(w); return all?.length === 1 && all[0] !== i ? all : []; }));
     const users: number[][] = sorted.map(() => []);
     uses.forEach((list, i) => list.forEach((j) => (users[j] as number[]).push(i)));
+    sorted.forEach((c, i) => {
+      this.#place.set(c.id, i);
+      for (const w of `${c.text}\n${c.context?.note ?? ""}\n${c.context?.header ?? ""}\n${c.locator.source}`.match(/[\p{L}\p{N}]+/gu) ?? []) this.#written.add(w.toLowerCase());
+    });
     this.#rows = sorted.map((c, i) => {
       const file = c.locator.source, name = c.keys[0] as string, stemless = file.replace(/\.\w+$/, "");
       const parts = [name, stemless, c.context?.note ?? "", comments(c.text), c.text, `${c.context?.header ?? ""} ${file}`].map((t) => tokens(t).map(stem));
@@ -71,6 +85,27 @@ export class CodeIndex {
   }
 
   #idf(word: string): number { const n = this.#postings.get(word)?.length ?? 0; return Math.log(1 + (this.#rows.length - n + 0.5) / (n + 0.5)); }
+
+  /**
+   * Whether the first declarations hold enough of the question to answer from. A
+   * hit is a place to read. It is no proof that anything there answers, so this
+   * asks what is missing: a thing that no readable declaration ever mentions, or
+   * a question whose words no single one of the first holds together. "Enough"
+   * only means that reading on makes sense; the answer still has to quote.
+   */
+  sufficient(query: string, ids: readonly string[]): boolean {
+    const asked = [...new Set(tokens(query).slice(0, 256).map(stem))].filter((t) => !EVERYDAY.has(t)).slice(0, 64);
+    const sources = (term: string) => [[term, 1] as const, ...[...SYNONYMS.get(term) ?? []].map((w) => [w, SYNONYM] as const)].filter(([w]) => this.#postings.has(w));
+    const unknown = asked.filter((t) => !sources(t).length).length + properNames(query).filter((n) => !this.#written.has(n)).length;
+    if (!asked.length || unknown > 1) return false;
+    const total = asked.reduce((sum, t) => sum + this.#idf(t), 0), held = new Map<number, number>(ids.map((id) => [this.#place.get(id) ?? -1, 0]));
+    for (const t of asked) {
+      const best = new Map<number, number>();
+      for (const [word, worth] of sources(t)) for (const { row } of this.#postings.get(word) as Posting[]) if (held.has(row)) best.set(row, Math.max(best.get(row) ?? 0, worth));
+      for (const [row, worth] of best) held.set(row, (held.get(row) as number) + worth * this.#idf(t));
+    }
+    return Math.max(0, ...held.values()) >= (unknown ? HELD_WITH_GAP : HELD) * total;
+  }
 
   /** Chunk IDs, best first. Nothing when even the best holds less than `minimumSupport` of what the words of the question could give. */
   search(query: string, limit: number, minimumSupport: number): string[] {

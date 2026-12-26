@@ -39,7 +39,12 @@ export interface Hit {
   /** True when another returned hit states the opposite. */
   disputed: boolean;
 }
-export type Answer = { status: "found"; hits: readonly Hit[] } | { status: "insufficient-evidence"; hits: readonly [] };
+/**
+ * `support` says whether the hits hold enough of the question to answer from.
+ * "weak" hits are places to read and nothing to answer with. It is judged from
+ * chunks this caller may read, so it tells nothing about others.
+ */
+export type Answer = { status: "found"; support: "sufficient" | "weak"; hits: readonly Hit[] } | { status: "insufficient-evidence"; hits: readonly [] };
 const NOTHING: Answer = Object.freeze({ status: "insufficient-evidence", hits: Object.freeze([]) as readonly [] });
 
 export interface EngineOptions {
@@ -59,6 +64,7 @@ export interface EngineOptions {
   minimumSimilarity?: number;
   cacheSize?: number;
 }
+interface Ranked { readonly ids: readonly string[]; readonly support: "sufficient" | "weak" }
 interface Scope { chunks: readonly Chunk[]; lexical: LexicalIndex | null; code: CodeIndex | null; vector: VectorIndex | null }
 
 const stem = (word: string): string => (word.length > 4 ? word.replace(/(ings?|ed|es|s)$/, "") : word);
@@ -86,7 +92,7 @@ export class RetrievalEngine {
   #corpus: string;
   #epoch = -1;
   #scopes = new Map<string, Scope>();
-  #answers = new Map<string, { ids: readonly string[] }>();
+  #answers = new Map<string, Ranked>();
   /** Copies that nobody can change, so a digest taken once stays true. */
   #chunks: readonly Chunk[];
   #byId: Map<string, Chunk>;
@@ -147,7 +153,7 @@ export class RetrievalEngine {
     return scope;
   }
 
-  #rank(scope: Scope, query: Query): string[] {
+  #rank(scope: Scope, query: Query): Ranked {
     const { arms, reranker, minimumCoverage, minimumSupport, minimumSimilarity } = this.#o, depth = 50;
     const exact = arms.includes("exact") ? exactRanking(scope.chunks, query.text) : [];
     const near = scope.vector?.search(query.text, depth, minimumSimilarity) ?? [];
@@ -162,7 +168,11 @@ export class RetrievalEngine {
       rest = [...order, ...rest.slice(20)];
     }
     // Weak overlap is not evidence. Chunks below the bar are dropped one by one, not only when all of them are weak.
-    return [...exact, ...rest.filter((id) => near.includes(id) || code.includes(id) || coverage(query.text, this.#byId.get(id) as Chunk) >= minimumCoverage)];
+    const ids = [...exact, ...rest.filter((id) => near.includes(id) || code.includes(id) || coverage(query.text, this.#byId.get(id) as Chunk) >= minimumCoverage)];
+    // The other arms have a bar of their own. The code arm returns its best whatever it is worth, so it is asked again,
+    // and a claim or a near vector that passed its bar stands without it.
+    const alone = scope.code !== null && ids.every((id) => (this.#byId.get(id) as Chunk).kind === "symbol" && !near.includes(id));
+    return { ids, support: !alone || (scope.code as CodeIndex).sufficient(query.text, ids.slice(0, 5)) ? "sufficient" : "weak" };
   }
 
   query(query: Query): Answer {
@@ -178,17 +188,19 @@ export class RetrievalEngine {
     // A filter narrows the search. It never hides that somebody disagrees with a result.
     const versions = this.#chunks.filter((c) => c.conflictGroup !== null && this.#mayUse(c, query, epoch));
     const scopeKey = this.cacheKey(query, epoch, usable.map((c) => c.id)), key = digestOf([scopeKey, query.text, versions.map((c) => c.id).sort(byText)]);
-    let ids = this.#answers.get(key)?.ids;
-    if (!ids) {
-      ids = this.#withDisputes(this.#rank(this.#scope(scopeKey, usable), query), versions);
+    let ranked = this.#answers.get(key);
+    if (!ranked) {
+      const { ids, support } = this.#rank(this.#scope(scopeKey, usable), query);
+      ranked = { ids: this.#withDisputes(ids, versions), support };
       if (this.#answers.size >= this.#o.cacheSize) this.#answers.delete(this.#answers.keys().next().value as string);
-      this.#answers.set(key, { ids });
+      this.#answers.set(key, ranked);
     }
+    const { ids, support } = ranked;
     // Second check, against the epoch as it is now. If anything moved while ranking, nothing is returned:
     // ranks computed under withdrawn permissions are themselves derived from them.
     if (this.#epochNow() !== epoch || !ids.every((id) => this.#mayUse(this.#byId.get(id) as Chunk, query, epoch))) return NOTHING;
     const hits = this.#present(ids, limit, epoch);
-    return this.#epochNow() === epoch && hits.length ? { status: "found", hits } : NOTHING;
+    return this.#epochNow() === epoch && hits.length ? { status: "found", support, hits } : NOTHING;
   }
 
   /** A disputed claim brings every version the caller may see, directly behind the first one that ranked. */

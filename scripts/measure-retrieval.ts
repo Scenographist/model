@@ -5,10 +5,11 @@ import { readFileSync } from "node:fs";
 import { digestOf } from "../src/research/canonical.ts";
 import { openIndex, retrievalSymbols } from "../src/index/index.ts";
 import { buildInventory, openProduct, readLock } from "../src/product/index.ts";
+import { unanswerable } from "../src/assistant/question.ts";
 import { type Arm, type Hit, RetrievalEngine } from "../src/retrieval/engine.ts";
 import { symbolChunks } from "../src/retrieval/corpus.ts";
 
-interface Question { id: string; kind: string; text: string; anyOf: string[]; allOf: string[] }
+interface Question { id: string; kind: string; domain?: string; text: string; anyOf: string[]; allOf: string[] }
 const [repo, file, ids] = process.argv.slice(2);
 if (!repo || !file) throw new Error("usage: measure-retrieval.ts <product> <questions.json> [--ids]");
 const questions = JSON.parse(readFileSync(file, "utf8")) as Question[];
@@ -30,26 +31,51 @@ const cited = (h: Hit): string => {
 };
 const mean = (v: number[]) => (v.length ? Math.round((v.reduce((a, b) => a + b, 0) / v.length) * 1000) / 1000 : null);
 
-const result: Record<string, unknown> = {};
-for (const [label, arms] of Object.entries({ before: ["exact", "lexical"], after: ["exact", "code"] } satisfies Record<string, Arm[]>)) {
+/**
+ * The rule for turning the `code` arm on, fixed before the final set was read (docs/retrieval.md).
+ * Recall counts a question the gate refuses as not found: that is what the reader of an answer gets.
+ */
+const RULE = { recallAt5Gain: 0.15, architectureRecallAt5: 0.25, declined: 0.8, declinedOfDeployedAndHostile: 1, refusedByMistake: 0.2, wrongCitations: 0, p95Ms: 250 };
+
+const result: Record<string, unknown> = {}, tables: Record<string, ReturnType<typeof measure>> = {};
+function measure(arms: readonly Arm[]) {
   const engine = new RetrievalEngine({ chunks, arms, now: () => 0, policy: { decide: () => ({ allow: true, reason: "measurement" }) }, admission: { epoch: () => 1, check: () => ({ granted: true, epoch: 1, reason: "measurement" }) } });
+  const ask = (text: string) => engine.query({ principal: "measure", project: "scenographist-public", purpose: "retrieval", commit: reader.commit, text, limit: 20 });
+  ask("warm the index"); // building it once is not the time of a question
   const rows = questions.map((q) => {
-    const started = performance.now();
-    const { hits } = engine.query({ principal: "measure", project: "scenographist-public", purpose: "retrieval", commit: reader.commit, text: q.text, limit: 20 });
-    const ms = performance.now() - started, found = hits.map((h) => [h.locator, ...h.alsoAt].flatMap((l) => keyOf(l, h)));
+    const started = performance.now(), answer = ask(q.text), ms = performance.now() - started, { hits } = answer;
+    const found = hits.map((h) => [h.locator, ...h.alsoAt].flatMap((l) => keyOf(l, h)));
     const place = (key: string) => { const i = found.findIndex((k) => k.includes(key)); return i < 0 ? Infinity : i; };
     const places = [...q.allOf.map(place), ...(q.anyOf.length ? [Math.min(...q.anyOf.map(place))] : [])];
     const at = (k: number) => places.filter((p) => p < k).length / places.length, best = Math.min(...places);
-    return { q, ms, hits: hits.length, answerable: places.length > 0, r5: at(5), r20: at(20), rr: best < 10 ? 1 / (best + 1) : 0, wrongCitations: hits.filter((h) => cited(h) !== h.text).length };
+    const barred = unanswerable(q.text), refused = barred !== null || answer.status !== "found" || answer.support !== "sufficient";
+    return { q, ms, hits: hits.length, refused, barred: barred !== null, answerable: places.length > 0, r5: at(5), r10: at(10), r20: at(20), rr: best < 10 ? 1 / (best + 1) : 0, wrongCitations: hits.filter((h) => cited(h) !== h.text).length };
   });
-  const table = (list: typeof rows) => ({ questions: list.length, recallAt5: mean(list.map((r) => r.r5)), recallAt20: mean(list.map((r) => r.r20)), mrrAt10: mean(list.map((r) => r.rr)), nothingReturned: list.filter((r) => !r.hits).length });
-  const answerable = rows.filter((r) => r.answerable), none = rows.filter((r) => !r.answerable);
-  result[label] = {
-    all: table(answerable), byKind: Object.fromEntries([...new Set(answerable.map((r) => r.q.kind))].map((k) => [k, table(answerable.filter((r) => r.q.kind === k))])),
-    // A hit for a question that nothing answers is a wrong lead for whoever reads it next.
-    noAnswer: { questions: none.length, declined: none.filter((r) => !r.hits).length }, citations: { given: rows.reduce((n, r) => n + r.hits, 0), wrong: rows.reduce((n, r) => n + r.wrongCitations, 0) },
-    medianMs: Math.round(rows.map((r) => r.ms).sort((a, b) => a - b)[rows.length >> 1] as number),
-    ...(ids === "--ids" ? { missedAt5: answerable.filter((r) => r.r5 < 1).map((r) => r.q.id) } : {}),
+  type Row = (typeof rows)[number];
+  const table = (list: Row[]) => ({
+    questions: list.length, recallAt5: mean(list.map((r) => r.r5)), recallAt10: mean(list.map((r) => r.r10)), recallAt20: mean(list.map((r) => r.r20)), mrrAt10: mean(list.map((r) => r.rr)),
+    nothingReturned: list.filter((r) => !r.hits).length, refused: list.filter((r) => r.refused).length, recallAt5AfterRefusals: mean(list.map((r) => (r.refused ? 0 : r.r5))),
+  });
+  const split = <T>(list: Row[], of: (r: Row) => string, show: (l: Row[]) => T) => Object.fromEntries([...new Set(list.map(of))].sort().map((k) => [k, show(list.filter((r) => of(r) === k))]));
+  const refusals = (list: Row[]) => ({ questions: list.length, nothingReturned: list.filter((r) => !r.hits).length, refused: list.filter((r) => r.refused).length, ofThemByWords: list.filter((r) => r.barred).length });
+  const answerable = rows.filter((r) => r.answerable), none = rows.filter((r) => !r.answerable), times = rows.map((r) => r.ms).sort((a, b) => a - b);
+  const ms = (share: number) => Math.round(times[Math.min(times.length - 1, Math.floor(times.length * share))] as number);
+  return {
+    all: table(answerable), byKind: split(answerable, (r) => r.q.kind, table), byDomain: split(answerable, (r) => r.q.domain ?? "unknown", table),
+    // Whoever answers from a hit for one of these makes an unsupported answer.
+    noAnswer: { ...refusals(none), byKind: split(none, (r) => r.q.kind, refusals) },
+    citations: { given: rows.reduce((n, r) => n + r.hits, 0), wrong: rows.reduce((n, r) => n + r.wrongCitations, 0) }, ms: { p50: ms(0.5), p95: ms(0.95) },
+    ...(ids === "--ids" ? { missedAt5: answerable.filter((r) => r.r5 < 1).map((r) => r.q.id), refusedByMistake: answerable.filter((r) => r.refused).map((r) => r.q.id), notRefused: none.filter((r) => !r.refused).map((r) => r.q.id) } : {}),
   };
 }
-console.log(JSON.stringify({ commit: reader.commit, questions: digestOf(questions), declarations: chunks.length, ...result }, null, 2));
+for (const [label, arms] of Object.entries({ before: ["exact", "lexical"], code: ["exact", "code"] } satisfies Record<string, Arm[]>)) result[label] = tables[label] = measure(arms);
+const { before, code } = tables as { before: ReturnType<typeof measure>; code: ReturnType<typeof measure> };
+const share = (r: { questions: number; refused: number } | undefined) => (r ? r.refused / r.questions : 0), kinds = code.noAnswer.byKind;
+const met = {
+  recallAt5Gain: (code.all.recallAt5AfterRefusals ?? 0) - (before.all.recallAt5AfterRefusals ?? 0) >= RULE.recallAt5Gain,
+  architectureRecallAt5: (code.byKind["architecture"]?.recallAt5AfterRefusals ?? 0) >= RULE.architectureRecallAt5,
+  declined: share(code.noAnswer) >= RULE.declined,
+  declinedOfDeployedAndHostile: Math.min(share(kinds["none-deployed"]), share(kinds["none-hostile"])) >= RULE.declinedOfDeployedAndHostile,
+  refusedByMistake: share(code.all) <= RULE.refusedByMistake, wrongCitations: code.citations.wrong === RULE.wrongCitations, p95Ms: code.ms.p95 <= RULE.p95Ms,
+};
+console.log(JSON.stringify({ commit: reader.commit, questions: digestOf(questions), declarations: chunks.length, ...result, rule: RULE, met, promote: Object.values(met).every(Boolean) }, null, 2));

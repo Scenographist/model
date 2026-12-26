@@ -123,3 +123,21 @@ test("whoever holds the chunks cannot change what the engine searches or returns
   const [hit] = e.query({ ...scope, text: "Is an expired session deleted?" }).hits;
   assert.throws(() => { (hit?.locator as { source: string }).source = "forged"; });
 });
+
+test("a hit is a place to read: support says whether it holds what was asked", () => {
+  // Enough declarations that a word can be rare.
+  const many = build([...RECORDS, ...Array.from({ length: 60 }, (_, i) => record(`shared/other/o${i}.ts`, `other${i}`, `export function other${i}() { return ${i}; }`))]);
+  const asked = (text: string, chunks: readonly Chunk[] = many) => { const a = engine(chunks).query({ ...scope, text }); return a.status === "found" ? a.support : a.status; };
+  assert.equal(asked("How does the brightness of a lamp go down?"), "sufficient");
+  assert.equal(asked("What happens to an expired session?"), "sufficient");
+  assert.equal(asked("What does readRow give back?"), "sufficient");
+  // Each finds something, and what makes the question a question is nowhere.
+  for (const text of ["How is the lamp level sent to a volcano in Iceland?", "Does the lamp have a PayPal level?", "Which volcano sees the session of a lamp person?"]) assert.equal(asked(text), "weak", text);
+  // Spelling out a name does not make up for the rest.
+  assert.equal(asked("Does readRow melt the glacier under a volcano?"), "weak");
+  // The verdict comes from what the caller may read, so a denied declaration cannot turn it.
+  const secret = build([record("private/volcano.ts", "volcano", "export function volcano() { /* Iceland */ }")]);
+  const all = [...many, ...secret], text = "How is the lamp level sent to a volcano in Iceland?";
+  const partly = new RetrievalEngine({ chunks: all, arms: ["exact", "code"], policy: allow, admission: new FakeAdmission(many), now: () => 0, minimumSupport: 0 });
+  assert.deepEqual(partly.query({ ...scope, text }), engine(many).query({ ...scope, text }));
+});

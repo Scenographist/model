@@ -212,3 +212,17 @@ random seed deterministic
 repeat loop cycle
 allowed permitted valid
 `.trim().split("\n").map((line) => line.split(" "));
+
+/** Words of ordinary speech that carry no subject. A question may use them although no source does. */
+export const EVERYDAY_WORDS: readonly string[] = `
+me us he she him her his hers yours mine ours somebody someone anybody anyone nobody everyone everybody something anything nothing everything
+thing stuff lot bit few several many much more most less least very really quite just only even also too again already always never ever often
+sometimes usually maybe perhaps probably actually simply suddenly immediately eventually finally later earlier soon ago yesterday today tomorrow
+day week month year hour minute ages although though however because since unless until during despite instead otherwise whether either neither
+both each every another such same own else please help tell show explain describe know think believe seem look want need try tried happen keep kept
+let make made give gave given put take took taken go goes went gone come came say said ask mean turn work start use find found see saw seen did done
+being been forward back up down out off over under away along around across against between among through throughout onto upon within without
+inside outside near next last first second third half halfway once left right new old big small long short high low good bad well better best worse
+worst able unable possible impossible exactly almost nearly about enough press click hit pick sit stand hold held leftover handful office guy folks
+boss person colleague twenty thirty ten dozen hundred fourth fifth
+`.trim().split(/\s+/);

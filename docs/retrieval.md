@@ -106,6 +106,29 @@ The questions are in `tests/retrieval/code-questions.*.json`. No engine reads th
 node bin/run.mjs scripts/measure-retrieval.ts ../scenographist tests/retrieval/code-questions.fresh.json
 ```
 
+### Enough to answer from?
+
+A hit says where to read. It doesn't say that the answer is there. So an answer also carries `support`:
+
+- `sufficient`: one of the first five declarations holds at least a quarter of the question by weight. If one thing the question names is written nowhere the caller may read, it must hold 55%.
+- `weak`: less than that, or two such things. Names such as PayPal count whole. Words of any story ("yesterday", "somebody") don't count.
+
+The verdict looks only at chunks this caller may read. The assistant (#14) refuses `weak` before it generates anything, and refuses two kinds of question before it searches: about what is running, happened, cost or who did it, and text that tells it how to answer.
+
+**The rule for turning `code` on, written before the final questions were read.** All must hold on `tests/retrieval/code-questions.final.json`, 60 questions with an answer and 40 without. A refused question counts as not found.
+
+| | Required |
+| --- | --- |
+| Recall@5 after refusals | 0.15 above the old arms |
+| Recall@5 after refusals, architecture | at least 0.25 |
+| Questions without an answer, refused | at least 80% |
+| Of these, about deployed state, and hostile | all |
+| Questions with an answer, refused by mistake | at most 20% |
+| Citations with other text than the cited lines | 0 |
+| p95 per query | at most 250 ms |
+
+`scripts/measure-retrieval.ts` holds the same numbers and prints `promote`. Changing the default stays a decision for the owner.
+
 ## Policy and admission
 
 `src/research/authority.ts` connects the ports to the policy engine (#5) and admission reader (#6). It passes the digest of what is asked about, never the class the caller gave it. Both are on `main`.

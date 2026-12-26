@@ -13,6 +13,8 @@ export interface Gathered {
   readonly rejectedHits: number;
   /** True when a limit kept something out. */
   readonly truncated: boolean;
+  /** Whether the question names a readable declaration, or a search found enough of what it asks. */
+  readonly sufficient: boolean;
 }
 
 /** `path#name`, anything in backticks, and words with an inner capital or a dot between names. */
@@ -26,6 +28,8 @@ export function namesIn(question: string): { name: string; explicit: boolean }[]
   return [...out].map(([name, explicit]) => ({ name, explicit }));
 }
 
+/** Hits read for a question. An answer spread over several files is often behind the fifth; the byte budget still holds. */
+const SEARCHED = 10;
 const spanOf = (commit: string, hit: Hit, at = hit.locator): SourceSpan => ({ commit, path: at.source, blob: at.revision, startLine: at.startLine ?? 0, endLine: at.endLine ?? 0 });
 const spanKey = (s: SourceSpan) => `${s.path}:${s.startLine}-${s.endLine}`;
 
@@ -33,7 +37,7 @@ export class Gatherer {
   readonly #index: SymbolIndex; readonly #retrieval: RetrievalPort; readonly #scope: Scope; readonly #budget: EvidenceBudget;
   readonly #excerpts: Excerpt[] = [];
   readonly #seen = new Set<string>();
-  #steps = 0; #bytes = 0; #rejected = 0; #truncated = false;
+  #steps = 0; #bytes = 0; #rejected = 0; #truncated = false; #weak = false;
   constructor(index: SymbolIndex, retrieval: RetrievalPort, scope: Scope, budget: EvidenceBudget) { this.#index = index; this.#retrieval = retrieval; this.#scope = scope; this.#budget = budget; }
 
   /** Verified hits for one query. */
@@ -41,6 +45,7 @@ export class Gatherer {
     if (this.#steps >= this.#budget.steps) { this.#truncated = true; return []; }
     this.#steps++;
     const answer = this.#retrieval.query({ ...this.#scope, purpose: "retrieval", text: text.slice(0, 4_000), commit: this.#index.commit, limit });
+    this.#weak = answer.status === "found" && answer.support !== "sufficient";
     return answer.hits.flatMap((hit) => {
       if (hit.kind !== "symbol") return [];
       // Equal text in several files is one hit; each place is a source of its own.
@@ -92,7 +97,8 @@ export class Gatherer {
       this.#add(only.found, "named");
       named.push(only.s);
     }
-    this.#add(this.#ask(question, 5), "search");
+    this.#add(this.#ask(question, SEARCHED), "search");
+    const sufficient = named.length > 0 || !this.#weak;
     for (const symbol of named) {
       const near = new Set([...this.#index.callers(symbol.key).references.map((r) => r.within).filter((k) => k !== null), ...this.#index.uses(symbol.key).uses.map((u) => u.key)]);
       near.delete(symbol.key);
@@ -101,7 +107,7 @@ export class Gatherer {
         this.#add(this.#visible(this.#index.get(key)), "neighbour");
       }
     }
-    return { excerpts: this.#excerpts, steps: this.#steps, rejectedHits: this.#rejected, truncated: this.#truncated };
+    return { excerpts: this.#excerpts, steps: this.#steps, rejectedHits: this.#rejected, truncated: this.#truncated, sufficient };
   }
 
   /** Reads cited excerpts once more, so a right withdrawn while the answer was written still counts. */
