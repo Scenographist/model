@@ -20,7 +20,7 @@ function scene(over: Partial<Picture> = {}) {
   const desk = new Desk(), request = desk.add('drawing', { marks: PLAN, page: 2, ...over }), found = observe(desk.graph, ocr, request);
   const d = draft('width', measure(RISER, found), found), pdf = request.reference.page !== null;
   const current: Current = { version: 3, file: { id: request.reference.digest, contentType: pdf ? 'application/pdf' : 'image/png', pages: pdf ? 4 : null } };
-  const designer: Designer = { id: 'riser-width', outputIds: ['riser'], baseVersion: 3, mutationId: '00000000-0000-4000-8000-000000000001' };
+  const designer: Designer = { view: 'plan', id: 'riser-width', outputIds: ['riser'], baseVersion: 3, mutationId: '00000000-0000-4000-8000-000000000001' };
   return { desk, request, found, d, current, designer };
 }
 type Scene = ReturnType<typeof scene>;
@@ -32,7 +32,7 @@ test('a proposal needs the designer, and nobody may set what the product sets', 
   assert.deepEqual([p.confirmable, p.edit.change.decision.confidence, p.edit.change.decision.intent.metres.toFixed(3), p.evidence.length], [true, 'unverified', '3.000', 3]);
   assert.ok(!('status' in p.edit.change.decision) && !('digest' in p.edit.change.decision));
   for (const k of SERVER_OWNED) refuses('server-owned-field', () => go(s, { designer: { ...s.designer, [k]: 'confirmed' } }));
-  for (const k of ['id', 'outputIds', 'baseVersion', 'mutationId'] as const) { const { [k]: _, ...rest } = s.designer; refuses('designer-field-missing', () => go(s, { designer: rest })); }
+  for (const k of ['view', 'id', 'outputIds', 'baseVersion', 'mutationId'] as const) { const { [k]: _, ...rest } = s.designer; refuses('designer-field-missing', () => go(s, { designer: rest })); }
   for (const designer of [null, undefined, 'x']) refuses('designer-field-missing', () => go(s, { designer }));
   for (const bad of [{ id: '' }, { outputIds: [] }, { outputIds: ['a', 'a'] }, { mutationId: '1' }, { more: 1 }]) refuses('designer-field-missing', () => go(s, { designer: { ...s.designer, ...bad } }));
 });
@@ -47,6 +47,16 @@ test('it is bound to the revision, the file, its kind and its page', () => {
   const picture = scene({ page: null });
   assert.equal(go(picture).confirmable, false, 'a picture sets no length in the product');
   refuses('file-kind-mismatch', () => go(picture, { current: { ...picture.current, file: { ...picture.current.file, contentType: 'application/pdf', pages: 4 } } }));
+});
+
+test('a crop hides no contradiction, and the designer says what the page shows', () => {
+  const torn = scene({ marks: [...PLAN, line('width 9 m', 100, 760, 500, 760)] }), ref = torn.request.reference;
+  const request = { ...torn.request, reference: { ...ref, crops: [{ x: 0, y: 0, width: 1_000, height: 755 }] } } as Scene['request'];
+  refuses('cropped-view', () => go(torn, { request }));
+  refuses('nothing-to-propose', () => go(torn));
+  const s = scene();
+  refuses('view-not-confirmed', () => go(s, { designer: { ...s.designer, view: 'elevation' } }));
+  refuses('designer-field-missing', () => go(s, { designer: { ...s.designer, view: 'perspective' } }));
 });
 
 test('no number passes without its scale and witness, and none after rights ended', () => {

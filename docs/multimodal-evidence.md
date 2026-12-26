@@ -35,6 +35,8 @@ Missing scale, no witness, contradictory dimensions, a dimension on the wrong ax
 | The brief draft is still at that version | `draft-revision-changed` |
 | Rights still allow reading, asked before the file is opened | `reference-not-authorized` |
 | The file, read and measured again, has a scale and a witness | `nothing-to-propose` |
+| The whole page was read, not a crop | `cropped-view` |
+| The designer calls it the same view, plan or elevation, as the record. Nothing here can check that | `view-not-confirmed` |
 | It gives exactly the reviewed draft. Marks or numbers from the caller don't count | `measurement-not-recoverable` |
 | Same file, right kind, and the page exists in it | `source-replaced`, `file-kind-mismatch`, `page-not-in-file` |
 | The product's own limits | `outside-product-limits` |
