@@ -28,16 +28,36 @@ const PREFIXES: Readonly<Record<string, readonly string[]>> = { r2: ['public/'],
 /** What the product would say about its migrations: one, where the database shows two. */
 const HISTORY = JSON.stringify({ version: 1, d1: [{ name: '0001_takes.sql', sha256: 'a'.repeat(64) }], durableObjects: [] });
 /** Provider names of kinds, and the simulator's. */
-const KIND: Readonly<Record<string, string>> = { project: 'project', account: 'account', zone: 'zone', worker: 'worker', 'pages-project': 'pages', d1: 'd1', r2: 'r2', kv: 'kv', queue: 'queue', 'durable-object': 'do-namespace', 'worker-version': 'version', 'worker-deployment': 'deployment', 'worker-build': 'build', route: 'route', domain: 'domain', 'pages-deployment': 'pages-deployment', 'queue-consumer': 'consumer', 'dns-record': 'dns', ruleset: 'ruleset', 'access-app': 'access-app', 'api-operation': 'api-operation', 'gateway-rule': 'gateway-rule' };
+const KIND: Readonly<Record<string, string>> = { project: 'project', account: 'account', zone: 'zone', worker: 'worker', 'pages-project': 'pages', d1: 'd1', r2: 'r2', kv: 'kv', queue: 'queue', 'durable-object': 'do-namespace', 'worker-version': 'version', 'worker-deployment': 'deployment', 'worker-build': 'build', route: 'route', domain: 'domain', 'pages-deployment': 'pages-deployment', 'queue-consumer': 'consumer', 'dns-record': 'dns', ruleset: 'ruleset', 'access-app': 'access-app', 'api-operation': 'api-operation', vectorize: 'vectorize', 'ai-gateway': 'ai-gateway', workflow: 'workflow', container: 'container', 'gateway-rule': 'gateway-rule' };
 /** What a zone's rows belong to. Of the DNS records only two are assigned. */
 const ZONED = ['dns-record', 'ruleset', 'api-operation'], CONTROLLED = [...ZONED, 'access-app', 'gateway-rule'];
+/** What the optional services of #88 hold, in a world that has them. */
+const OPTIONAL = ['vectorize', 'ai-gateway', 'workflow', 'container'], NAMED = ['worker', 'pages-project', 'r2', 'vectorize', 'workflow'];
 const TOP = ['worker', 'pages-project', 'd1', 'r2', 'kv', 'queue', 'durable-object'], INSIDE = ['worker-version', 'worker-deployment', 'worker-build', 'route', 'domain', 'pages-deployment', 'queue-consumer'], HELD: Readonly<Record<string, Resource['kind']>> = { r2: 'r2-object', kv: 'kv-key' };
+
+/** The five optional services switched on, in a world that holds one of each. Only they are asked. */
+export async function checkOptional(profiles?: readonly string[], identity = false, more: { readonly checks?: readonly string[]; readonly make?: (made: BrokerFactory) => BrokerFactory } = {}): Promise<Report> {
+  const found = await loadSiblings({ identity, optional: true });
+  if (!found) throw new Error('a part of the connector is missing');
+  const expectations = loadExpectations(`${HERE}expectations.optional.json`);
+  // The other operations stay in the catalogue, since the broker needs them, but they are switched off here.
+  const specs = found.specs.map((s) => (s.tool === 'capability.inspect' || s.tool.startsWith('capability.read-') ? s : { ...s, feature: { ...s.feature, state: 'disabled' } }));
+  const make: BrokerFactory = (g) => (more.make?.(found.make) ?? found.make)({ ...g, specs: found.specs });
+  return runConformance({ subject: `optional services${identity ? ' under identity' : ''}`, specs, make, world: { optionalServices: true }, expectations, errors: loadErrorMap(`${HERE}errors.json`), requests: loadRequests(`${HERE}requests.json`), ...(profiles ? { profiles } : {}), ...(more.checks ? { checks: more.checks } : {}) });
+}
+
+/** The same, compared with the list of known failures. */
+export async function againstOptional(profiles?: readonly string[], identity = false): Promise<{ readonly fresh: readonly string[]; readonly gone: readonly string[]; readonly report: Report }> {
+  const known = (JSON.parse(readFileSync(`${HERE}known-failures.json`, 'utf8')) as { optional: { operation: string; check: string; detail: string }[] }).optional.map((k) => `${k.operation} ${k.check}: ${k.detail}`), report = await checkOptional(profiles, identity);
+  const found = [...new Set(report.rows.filter((r) => r.outcome === 'failed').map((r) => `${r.operation} ${r.check}: ${r.detail}`))];
+  return { fresh: found.filter((f) => !known.includes(f)), gone: known.filter((k) => !found.includes(k)), report };
+}
 
 export interface Siblings { readonly specs: readonly Spec[]; readonly make: BrokerFactory }
 /** Null on a branch that does not have them. */
 /** Whether each optional part is there too. A moved file would otherwise only make fewer tests. */
 export const partsPresent = (): boolean => [...Object.values(AT), ...Object.values(MORE), ...WHO].every((p) => existsSync(new URL(p, root)));
-export async function loadSiblings({ identity = false } = {}): Promise<Siblings | null> {
+export async function loadSiblings({ identity = false, optional = false } = {}): Promise<Siblings | null> {
   if (!Object.values(AT).every((p) => existsSync(new URL(p, root)))) return null;
   const [cat, graph, map, transport] = await Promise.all(Object.values(AT).map((p) => import(new URL(p, root).href) as Promise<any>));
   const [state, capabilities, metrics, controls] = await Promise.all(Object.values(MORE).map((p) => (existsSync(new URL(p, root)) ? import(new URL(p, root).href) as Promise<any> : null)));
@@ -45,10 +65,10 @@ export async function loadSiblings({ identity = false } = {}): Promise<Siblings 
   const who = identity ? await Promise.all(WHO.map((p) => (existsSync(new URL(p, root)) ? import(new URL(p, root).href) as Promise<any> : null))) : [];
   if (identity && !(graph.underIdentity && who.every(Boolean))) return null;
   const catalog = cat.compileCatalog(await cat.loadFragments(), { reviewed: cat.loadReviewed() });
-  return { specs: structuredClone(catalog.operations), make: ({ sim, tamper }: Parameters<BrokerFactory>[0] & { readonly tamper?: (desk: any) => void }) => new Composed(sim, cat, catalog, graph, map, { transport, state, capabilities, metrics, controls, ...(identity ? { policy: who[0], ledger: who[1], tamper } : {}) }) };
+  return { specs: structuredClone(catalog.operations), make: ({ sim, tamper }: Parameters<BrokerFactory>[0] & { readonly tamper?: (desk: any) => void }) => new Composed(sim, cat, catalog, graph, map, { transport, state, capabilities, metrics, controls, ...(optional ? { optional } : {}), ...(identity ? { policy: who[0], ledger: who[1], tamper } : {}) }) };
 }
 
-type Part = 'transport' | 'state' | 'capabilities' | 'metrics' | 'controls' | 'policy' | 'ledger' | 'tamper';
+type Part = 'transport' | 'state' | 'capabilities' | 'metrics' | 'controls' | 'policy' | 'ledger' | 'tamper' | 'optional';
 /** One project and environment under the real profile, policy and ledger. */
 interface Desk { readonly policy: any; readonly journal: any; ledger: any; ready: Promise<void>; /** Observes every assigned id again and checks the token, as a host does now and then. */ readonly refresh: () => Promise<void> }
 const HERE = 'contracts/cloudflare/verification/conformance/';
@@ -80,8 +100,8 @@ class Composed implements Broker {
   /** The assignment is what an operator would write down: this environment's own resources, and nothing else. */
   open(who: Who): Session {
     const sim = this.#sim, mine = sim.resources({ tenant: who.tenant, environment: who.environment }), zone = mine.find((r) => r.kind === 'zone')!, grants = sim.credentialRecord(`${who.tenant}-${who.environment}-read`).permissions, top = new Map<string, string>();
-    const alias = aliasOf(zone.data['name']), resources = [...TOP, ...(this.#more.controls ? CONTROLLED : [])].flatMap((kind) => mine.filter((r) => r.kind === KIND[kind]).slice(0, kind === 'dns-record' ? 2 : undefined).map((r, i) => {
-      const name = CONTROLLED.includes(kind) ? `${kind}-${i + 1}` : String(r.data['name'] ?? r.data['queue_name'] ?? r.data['title']), providerId = ['worker', 'pages-project', 'r2'].includes(kind) ? name : r.id; top.set(r.id, `${kind} ${providerId}`);
+    const alias = aliasOf(zone.data['name']), resources = [...TOP, ...(this.#more.controls ? CONTROLLED : []), ...(this.#more.optional ? OPTIONAL : [])].flatMap((kind) => mine.filter((r) => r.kind === KIND[kind]).slice(0, kind === 'dns-record' ? 2 : undefined).map((r, i) => {
+      const name = CONTROLLED.includes(kind) || kind === 'container' ? `${kind}-${i + 1}` : String((kind === 'ai-gateway' ? r.data['id'] : r.data['name']) ?? r.data['queue_name'] ?? r.data['title']), providerId = kind === 'ai-gateway' || NAMED.includes(kind) ? name : r.id; top.set(r.id, `${kind} ${providerId}`);
       return { alias: aliasOf(name), kind, account: 'main', providerId, ...(ZONED.includes(kind) ? { zone: alias } : {}), ...(PREFIXES[kind] ? { prefixes: PREFIXES[kind] } : {}) };
     }));
     const scope = Object.freeze({ project: who.tenant, environment: who.environment, policyRevision: 'policy-1', credentialGeneration: 1, expiresAt: Number.MAX_SAFE_INTEGER, accounts: [{ alias: 'main', accountId: zone.accountId, grants }], zones: [{ alias, zoneId: zone.id, account: 'main', grants }], resources, allowedOps: this.#catalog.operations.map(operationOf) });
@@ -100,7 +120,7 @@ class Composed implements Broker {
       worker: this.#map.createWorkerMap({ session: inventory.session, worker: null, pages: null }), state: this.#more.state?.createStateMap({ session: inventory.session, worker: null, history: this.#more.state.migrationHistory(HISTORY), schema: null }),
       metrics: this.#more.metrics?.createMetrics({ session: inventory.session }),
       controls: this.#more.controls?.createControls({ session: inventory.session }),
-      capability: this.#more.capabilities?.createCapabilities({ session: inventory.session, profile: null }),
+      capability: this.#more.capabilities?.createCapabilities({ session: inventory.session, profile: this.#more.optional ? { v: 1, project: who.tenant, environment: who.environment, enabled: ['vectorize', 'workersAI', 'aiGateway', 'workflows', 'containers'], entitlements: [], declared: null } : null }),
     } };
     this.#sessions.push(s); return s;
   }
@@ -160,7 +180,7 @@ class Composed implements Broker {
   }
   handle(session: unknown, { kind, id }: { kind: string; id: string }): string | null {
     const s = session as Session, of = (m: ReadonlyMap<string, string>) => [...m].find(([, v]) => v === id)?.[0] ?? null, own = of(this.#assigned(s));
-    return own !== null || ['project', 'account', 'zone', ...TOP, ...CONTROLLED].includes(kind) ? own : of(this.#known(s));
+    return own !== null || ['project', 'account', 'zone', ...TOP, ...CONTROLLED, ...OPTIONAL].includes(kind) ? own : of(this.#known(s));
   }
   reveal(handle: string): string | null { for (const s of this.#sessions) { const id = this.#assigned(s).get(handle) ?? this.#known(s).get(handle); if (id !== undefined) return id; } return null; }
   /** The policy engine gives an hour to a sensitive read. */

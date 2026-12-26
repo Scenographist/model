@@ -87,7 +87,7 @@ function query(name: SeriesName): OperationSpec {
   const beside = {
     unit: oneOf(s.unit), sampling: object({ method: oneOf('adaptive', 'none'), state: oneOf('exact', 'estimated', 'approximate', 'unknown'), interval: interval.sampleInterval }, ['interval']), completeness: oneOf('complete', 'partial'), states: STATES,
     lagSeconds: count, source: object({ dataset: { const: dataset }, queryId: oneOf(...queries) }), ...(history ? { resolution: oneOf(...Object.keys(RESOLUTIONS)), retainedFrom: UTC } : {}),
-    ...(s.total.length ? { total: object(Object.fromEntries(s.total.map((k) => [k, s.fields[k]!])), s.total.includes('numerator') ? ['value'] : []) } : {}),
+    ...(s.total.length ? { total: object(Object.fromEntries(s.total.map((k) => [k, s.fields[k]!])), s.total.includes('numerator') ? ['value'] : []), totalOf: oneOf('every-step', 'some-steps') } : {}),
   } as Readonly<Record<string, Schema>>;
   const item = object({ at: UTC, state: oneOf(...POINT_STATES), ...s.fields }, Object.keys(s.fields));
   const example = {
@@ -95,7 +95,7 @@ function query(name: SeriesName): OperationSpec {
     states: Object.fromEntries(POINT_STATES.map((x) => [x, x === 'measured' ? 1 : 0])), source: { dataset, queryId: queries.at(-1)! }, ...(history ? { resolution: 'hour' } : {}),
   };
   return operation({
-    ...composed(reads), tool: 'metrics.query', discriminator: 'series', variant: name, description: s.description, data: object({ items: list(item, 100), ...beside }, ['lagSeconds', 'retainedFrom', 'total'].filter((k) => k in beside)),
+    ...composed(reads), tool: 'metrics.query', discriminator: 'series', variant: name, description: s.description, data: object({ items: list(item, 100), ...beside }, ['lagSeconds', 'retainedFrom', 'total', 'totalOf'].filter((k) => k in beside)),
     ...(history ? { windowHours: 24, input: { properties: { resolution: oneOf(...Object.keys(RESOLUTIONS)) } } } : {}), scope: { boundary: 'project', targets: [s.target] }, source: PERMISSIONS_PAGE, budget: { ...localBudget, rateClass: 'local-metrics' },
     feature: { state: 'offline', reason: null }, projection: { collection: null, fields: [], supplied: Object.keys(item['properties'] as object), beside: Object.keys(beside) }, paging: { codec: 'single', maxPages: 1, pageSize: 100, stableId: '/at' },
     examples: pair(request(s.target, { series: name, ...(history ? { window: WINDOW, resolution: 'hour' } : {}) }), example as unknown as JsonObject),

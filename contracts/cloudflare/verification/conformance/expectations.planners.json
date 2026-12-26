@@ -1,0 +1,294 @@
+{
+ "schema": "sceno.model.cf-planner-expectations/v1",
+ "note": "What change.plan and change.validate must say, worked out by hand from issue 89, docs/cloudflare/changes/planner.md and the state schemas. `before` and `after` are whole normalized states, so their digests can be worked out without the planner. Never taken from an answer of the planner. A change needs a reviewer who did not write it.",
+ "author": "Session 6",
+ "reviewer": null,
+ "actions": {
+  "create": {
+   "why": "#89: a new database at a known price. In isolated development one person is enough",
+   "kind": "d1.database",
+   "alias": "stage-new-db",
+   "before": null,
+   "wanted": {
+    "name": "stage-new-db"
+   },
+   "after": {
+    "name": "stage-new-db",
+    "jurisdiction": null,
+    "locationHint": null,
+    "readReplication": "disabled"
+   },
+   "priceMinor": 500,
+   "says": {
+    "risk": "D",
+    "approvals": 1,
+    "dispatch": "executor",
+    "changes": [
+     {
+      "at": "",
+      "change": "add"
+     }
+    ],
+    "estimatedCost": {
+     "currency": "USD",
+     "amount": "5.00"
+    }
+   }
+  },
+  "configure": {
+   "why": "#89: one setting of a queue, and nothing else is in the plan",
+   "kind": "queue",
+   "alias": "stage-jobs",
+   "before": {
+    "name": "stage-jobs",
+    "deliveryDelaySeconds": 0,
+    "messageRetentionSeconds": 345600
+   },
+   "wanted": {
+    "name": "stage-jobs",
+    "deliveryDelaySeconds": 5,
+    "messageRetentionSeconds": 345600
+   },
+   "after": {
+    "name": "stage-jobs",
+    "deliveryDelaySeconds": 5,
+    "messageRetentionSeconds": 345600
+   },
+   "says": {
+    "risk": "D",
+    "approvals": 1,
+    "dispatch": "executor",
+    "changes": [
+     {
+      "at": "/deliveryDelaySeconds",
+      "change": "replace"
+     }
+    ]
+   }
+  },
+  "update": {
+   "why": "#89: a new upload that also drops a binding. The loss has to be named, and raises the class to H",
+   "kind": "worker.version",
+   "alias": "stage-app",
+   "before": {
+    "worker": "stage-app",
+    "artifactDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "sourceCommit": "cccccccccccccccccccccccccccccccccccccccc",
+    "recipe": "direct-upload",
+    "compatibilityDate": "2025-12-01",
+    "compatibilityFlags": [],
+    "triggerRef": null,
+    "migrationTag": null,
+    "bindings": [
+     {
+      "name": "AI",
+      "type": "ai",
+      "ref": null
+     },
+     {
+      "name": "DB",
+      "type": "d1",
+      "ref": "ref_conformance-db-000001"
+     }
+    ]
+   },
+   "wanted": {
+    "worker": "stage-app",
+    "artifactDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "sourceCommit": "cccccccccccccccccccccccccccccccccccccccc",
+    "recipe": "direct-upload",
+    "compatibilityDate": "2025-12-01",
+    "compatibilityFlags": [],
+    "triggerRef": null,
+    "migrationTag": null,
+    "bindings": [
+     {
+      "name": "DB",
+      "type": "d1",
+      "ref": "ref_conformance-db-000001"
+     }
+    ]
+   },
+   "removes": [
+    "/bindings/AI"
+   ],
+   "after": {
+    "worker": "stage-app",
+    "artifactDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "sourceCommit": "cccccccccccccccccccccccccccccccccccccccc",
+    "recipe": "direct-upload",
+    "compatibilityDate": "2025-12-01",
+    "compatibilityFlags": [],
+    "triggerRef": null,
+    "migrationTag": null,
+    "bindings": [
+     {
+      "name": "DB",
+      "type": "d1",
+      "ref": "ref_conformance-db-000001"
+     }
+    ]
+   },
+   "needs": [
+    {
+     "ref": "ref_conformance-db-000001",
+     "kind": "d1.database",
+     "alias": "stage-db",
+     "value": {
+      "name": "stage-db"
+     }
+    }
+   ],
+   "says": {
+    "risk": "H",
+    "approvals": 1,
+    "dispatch": "executor",
+    "artifactDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "changes": [
+     {
+      "at": "/artifactDigest",
+      "change": "replace"
+     },
+     {
+      "at": "/bindings/AI",
+      "change": "remove"
+     }
+    ]
+   }
+  },
+  "deploy": {
+   "why": "#89, #96: all traffic of the development Worker to another version",
+   "kind": "worker.deployment",
+   "alias": "stage-app",
+   "before": {
+    "worker": "stage-app",
+    "versions": [
+     {
+      "versionRef": "ref_conformance-version-1",
+      "percentage": 100
+     }
+    ],
+    "artifactDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   },
+   "wanted": {
+    "worker": "stage-app",
+    "versions": [
+     {
+      "versionRef": "ref_conformance-version-2",
+      "percentage": 100
+     }
+    ],
+    "artifactDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+   },
+   "after": {
+    "worker": "stage-app",
+    "versions": [
+     {
+      "versionRef": "ref_conformance-version-2",
+      "percentage": 100
+     }
+    ],
+    "artifactDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+   },
+   "says": {
+    "risk": "D",
+    "approvals": 1,
+    "dispatch": "executor",
+    "artifactDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "changes": [
+     {
+      "at": "/artifactDigest",
+      "change": "replace"
+     },
+     {
+      "at": "/versions/ref_conformance-version-1",
+      "change": "remove"
+     },
+     {
+      "at": "/versions/ref_conformance-version-2",
+      "change": "add"
+     }
+    ]
+   }
+  },
+  "rollback": {
+   "why": "#89: a way back is class H in every environment, and names the evidence for the release it returns to",
+   "kind": "worker.deployment",
+   "alias": "stage-app",
+   "before": {
+    "worker": "stage-app",
+    "versions": [
+     {
+      "versionRef": "ref_conformance-version-2",
+      "percentage": 100
+     }
+    ],
+    "artifactDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+   },
+   "wanted": {
+    "worker": "stage-app",
+    "versions": [
+     {
+      "versionRef": "ref_conformance-version-1",
+      "percentage": 100
+     }
+    ],
+    "artifactDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   },
+   "recovery": "release",
+   "after": {
+    "worker": "stage-app",
+    "versions": [
+     {
+      "versionRef": "ref_conformance-version-1",
+      "percentage": 100
+     }
+    ],
+    "artifactDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   },
+   "says": {
+    "risk": "H",
+    "approvals": 1,
+    "dispatch": "executor",
+    "artifactDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "changes": [
+     {
+      "at": "/artifactDigest",
+      "change": "replace"
+     },
+     {
+      "at": "/versions/ref_conformance-version-1",
+      "change": "add"
+     },
+     {
+      "at": "/versions/ref_conformance-version-2",
+      "change": "remove"
+     }
+    ]
+   }
+  },
+  "delete": {
+   "why": "#89: every deletion is class X: two people, evidence of recovery, and a policy that allows it at all",
+   "kind": "kv.namespace",
+   "alias": "stage-cache",
+   "before": {
+    "title": "stage-cache"
+   },
+   "wanted": null,
+   "recovery": "backup",
+   "after": null,
+   "destructive": true,
+   "says": {
+    "risk": "X",
+    "approvals": 2,
+    "dispatch": "executor",
+    "changes": [
+     {
+      "at": "",
+      "change": "remove"
+     }
+    ]
+   }
+  }
+ }
+}

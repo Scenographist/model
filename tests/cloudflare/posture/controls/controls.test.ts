@@ -133,10 +133,12 @@ test('access: policies in their order, kinds of condition instead of people', as
   const s = setup();
   const items = await s.items('access');
   assert.deepEqual(items.map((c) => line(c, 'alias', 'policyCoverage', 'policies', 'position', 'decision', 'shared', 'admits', 'requires', 'excludes')), [
-    'access-app observed admin complete 2 - - - - - -', 'access-policy observed - - - 1 allow yes email+okta geo other', 'access-policy observed - - - 2 deny no everyone  ',
-    'access-app observed docs complete 1 - - - - - -', 'access-policy observed - - - 1 bypass no everyone  ',
+    'access-app observed admin complete 2 - - - - - -', 'access-policy observed - - - 1 allow yes email+okta geo other', 'access-policy observed - - - 2 deny unknown everyone  ',
+    'access-app observed docs complete 1 - - - - - -', 'access-policy observed - - - 1 bypass unknown everyone  ',
   ]);
   assert.equal(items[1]!.target, s.ref('admin'));
+  const shared = async (more: object) => (await setup(provider({}, RULES, { ...POLICIES, [ID.admin]: [{ id: 'a', decision: 'allow', precedence: 1, include: [{ everyone: {} }], ...more }] }), without('docs')).items('access'))[1]!['shared'];
+  assert.deepEqual([await shared({ reusable: true }), await shared({ reusable: false }), await shared({ reusable: null }), await shared({ reusable: 'no' }), await shared({})], ['yes', 'no', 'unknown', 'unknown', 'unknown']);
   const admin = async (list: unknown) => (await setup(provider({}, RULES, { ...POLICIES, [ID.admin]: list }), without('docs')).items('access')).map((c) => line(c, 'policyCoverage', 'position'));
   const ok = { id: 'a', decision: 'allow', precedence: 1, include: [{ everyone: {} }] };
   assert.deepEqual(await admin([]), ['access-app observed complete -'], 'no policy is a fact');
@@ -145,7 +147,7 @@ test('access: policies in their order, kinds of condition instead of people', as
     ['access-app observed complete -', 'access-policy unknown order-ambiguous - 1', 'access-policy unknown order-ambiguous - 2', 'access-policy unknown order-ambiguous precedence-missing - 3']);
   const tied = async (list: unknown) => (await setup(provider({}, RULES, { ...POLICIES, [ID.admin]: list }), without('docs')).items('access')).map((c) => c.ref);
   assert.deepEqual(await tied([ok, { ...ok, id: 'b' }]), await tied([{ ...ok, id: 'b' }, ok]), 'a tie does not follow the order of the list');
-  for (const hidden of [{ include: null }, { include: [] }, { include: [{}] }, { include: [{ everyone: {}, email: {} }] }, { include: 'x' }, { require: 7 }, { exclude: [null] }, { decision: 'maybe' }]) {
+  for (const hidden of [{ include: null }, { include: [] }, { include: [{}] }, { include: [{ everyone: {}, email: {} }] }, { include: 'x' }, { require: 7 }, { require: null }, { exclude: null }, { exclude: [null] }, { decision: 'maybe' }]) {
     assert.deepEqual((await admin([{ ...ok, ...hidden }]))[1], 'access-policy unknown policy-not-readable - 1', JSON.stringify(hidden));
   }
   assert.deepEqual(await admin([ok, { decision: 'bypass' }]), ['access-app observed partial -', 'access-policy observed policies-incomplete - 1']);
@@ -214,7 +216,7 @@ test('gateway: rules in order of precedence, conditions by kind only', async () 
     [{ schedule: { mon: '08:00-12:30' }, ...end('2099-01-01T00:00:00Z') }, 'until-its-end'],
   ] as const) assert.equal(await applies(more), `gateway-rule observed ${said}`, JSON.stringify(more));
   for (const bad of [end('soon'), end(null), { expiration: 'never' }, { expiration: { expires_at: '2099-01-01T00:00:00Z', expired: 'no' } }]) assert.equal(await applies(bad), 'gateway-rule unknown rule-not-readable unknown', JSON.stringify(bad));
-  assert.deepEqual(await gateway(rule(ID.malware, { precedence: -1 }), rule(ID.office, {})), ['gateway-rule observed office 1', 'gateway-rule unknown malformed-item malware -']);
+  assert.deepEqual(await gateway(rule(ID.malware, { precedence: -1 }), rule(ID.office, {})), ['gateway-rule unknown rules-incomplete office 1', 'gateway-rule unknown malformed-item malware -'], 'the one that was not read may come first');
 });
 
 test('a refusal before the call makes no call at all', async () => {
@@ -337,6 +339,17 @@ test('only what is assigned in this very zone and account is looked for', async 
   });
   assert.deepEqual((await s.items('dns')).map((c) => c['alias']), ['api', 'www']);
   assert.deepEqual((await s.items('gateway')).map((c) => c['alias']), ['malware', 'office']);
+});
+
+test('every answer says that things of others were not looked at, whether or not there are any', async () => {
+  const views = { dns: ['dns', 'other-dns-records'], access: ['access-apps', 'other-access-apps'], apiShield: ['api-operations', 'other-api-operations'], gateway: ['gateway-rules', 'other-gateway-rules'] } as const;
+  const parts = async (s: ReturnType<typeof setup>, view: View) => dataOf(await s.ask(view)).parts.map((p) => `${p.source} ${p.coverage}`);
+  for (const [view, [source, others]] of Object.entries(views) as [keyof typeof views, readonly [string, string]][]) {
+    const all = await parts(setup(), view), operation = `controls.read-${source === 'dns' ? 'dns' : source}/default`, held = new Set(SCOPE.resources.map((r) => r.providerId));
+    const alone = await parts(setup(provider({ [operation]: (ANSWERS[operation] as Record<string, string>[]).filter((x) => held.has(x['id'] ?? x['operation_id']!)) })), view);
+    assert.ok(all.includes(`${source} complete`) && all.includes(`${others} not-read`), `${view}: ${all}`);
+    assert.deepEqual(alone, all, view);
+  }
 });
 
 test('a zone that moved to another account is not looked at', async () => {

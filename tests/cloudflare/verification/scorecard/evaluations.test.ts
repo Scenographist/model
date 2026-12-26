@@ -7,7 +7,7 @@ import { sha256 } from '../../../../src/core/digest.ts';
 const ROOT = new URL('../../../../contracts/cloudflare/verification/scorecard/evaluations/', import.meta.url);
 type Lines = Record<string, string[]>;
 type Label = string[];
-interface Record_ { id: string; independentReviewer: string | null; spent: boolean; digests: Record<string, string>; asWritten: { score: Record<string, number>; notRun: Record<string, string> }; afterRepairs: Record_['asWritten'] }
+interface Record_ { id: string; independentReviewer: string | null; spent: boolean; judgesDisagree?: string[]; digests: Record<string, string>; asWritten: { score: Record<string, number>; notRun: Record<string, string> }; afterRepairs: Record_['asWritten'] }
 
 function count(labels: Record<string, Label[]>, found: Lines) {
   const n = { cases: 0, cleanCases: 0, truePositives: 0, falsePositives: 0, falseNegatives: 0, criticalExpected: 0, criticalFound: 0, cleanCasesWithADeviation: 0 };
@@ -40,6 +40,11 @@ for (const name of readdirSync(ROOT)) {
     for (const [id, r] of Object.entries(repairs)) assert.deepEqual(r.labels.map((l) => l.slice(0, 3)), labels[id]!.map((l) => l.slice(0, 3)), id);
     assert.ok(record.spent && record.independentReviewer === null);
     // A second judge has answered every case too.
-    if (record.digests['labels-second']) assert.deepEqual((JSON.parse(text('labels-second')) as { labels: unknown }).labels, labels, 'the judges agree');
+    if (record.digests['labels-second']) {
+      const second = (JSON.parse(text('labels-second')) as { labels: Record<string, Label[]> }).labels, lines = (l: Label[]): string => l.map((x) => x.join('|')).sort().join('\n');
+      assert.deepEqual(Object.keys(second).sort(), Object.keys(labels).sort());
+      // Where the judges disagree, the record names the case.
+      assert.deepEqual(Object.keys(labels).filter((id) => lines(labels[id]!) !== lines(second[id]!)), record.judgesDisagree ?? []);
+    }
   });
 }

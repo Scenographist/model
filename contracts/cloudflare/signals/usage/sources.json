@@ -3,7 +3,7 @@
   "sources": {
     "analytics": {
       "route": "POST /graphql",
-      "needs": "the reviewed queries of #91",
+      "needs": "a reading of the whole account for a whole period",
       "state": "pending"
     },
     "history": {

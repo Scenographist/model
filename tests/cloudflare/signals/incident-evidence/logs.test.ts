@@ -53,7 +53,7 @@ test('the timeline drops repeats, contradictions and impossible times, and is cu
 });
 
 test('without a fitting grant nothing is sent', async () => {
-  for (const g of [null, grant({ project: 'gallery' }), grant({ environment: 'production' }), grant({ expiresAt: NOW }), grant({ approvalRef: '' }), { ...grant(), isolated: false as never }]) {
+  for (const g of [null, grant({ project: 'gallery' }), grant({ environment: 'production' }), grant({ expiresAt: NOW }), ...[undefined, NaN, Infinity, null, String(NOW + 1), NOW + 0.5].map((expiresAt) => grant({ expiresAt: expiresAt as never })), grant({ approvalRef: '' }), { ...grant(), isolated: false as never }]) {
     const w = incidentWorld({ grant: g });
     assert.equal(no(await w.logs.query(ask(), NEVER)), 'UNAVAILABLE telemetry-not-granted');
     assert.equal(w.telemetry.sent.length, 0);

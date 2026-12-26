@@ -257,7 +257,13 @@ export class PlannedChanges {
           try { authority.assertSession(session); } catch { return { kind: 'not-sent', code: 'SESSION_NOT_LIVE' }; }
           if (engine.approval(approvalRef) === null || !engine.discover(session).includes(decision.operation)) return { kind: 'not-sent', code: 'APPROVAL_REQUIRED' };
           sent = true;
-          const answer = await sender.dispatch(q, target, lease);
+          // A store may take a while to open a credential. After the time of the write a sender gets none.
+          const inTime: LeaseFor = async (group) => {
+            const opened = await lease(group);
+            if (!(Date.parse(q.notAfter) > this.#o.clock.now())) throw new Refusal('TOO_LATE', 'the time of this write has ended');
+            return opened;
+          };
+          const answer = await sender.dispatch(q, target, inTime);
           // Also if nobody waits for it any more.
           if (answer.kind === 'accepted') await ledger.accept(own.auditId);
           return answer;

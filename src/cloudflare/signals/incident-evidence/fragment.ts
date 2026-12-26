@@ -34,11 +34,11 @@ const fragment: Fragment = {
         kind: 'rest', method: 'POST', path: '/accounts/{account_id}/workers/observability/telemetry/query', params: { account_id: 'account.id' }, query: {},
         body: { templateId: 'telemetry-events', templateSha256: digestJson(TEMPLATES), values: { template: 'request.enum.templateId', from: 'request.window.from', to: 'request.window.to' } },
       },
-      // The only group known to be enough can also write.
+      // The provider's API description also lists `Workers Observability Read`. Nobody has checked with a token whether it is enough, so the group that can also write stands here.
       permissions: { auth: 'account-token', candidates: [{ group: 'Workers Observability Write', scope: 'account' }], evidence: null }, scope: { boundary: 'account', targets: ['project'] },
       effect: 'read', paging: { codec: 'single', maxPages: 1, pageSize: 100, stableId: '/id' }, windowHours: logs.windowHours,
       budget: { rateClass: 'telemetry', deadlineMs: logs.deadlineMs, calls: 3, responseBytes: 1_048_576 },
-      feature: { state: 'disabled', reason: 'The query needs a permission that can also write. Nobody has verified or granted it.' }, source, examples: [],
+      feature: { state: 'disabled', reason: 'The provider lists groups that only read beside ones that also write. Nobody has verified which one is enough, or granted it.' }, source, examples: [],
     }),
   ],
 };

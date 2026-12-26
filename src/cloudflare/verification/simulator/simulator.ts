@@ -65,7 +65,7 @@ export class Simulator {
   constructor(options: SimulatorOptions = {}) {
     this.#options = options; this.seed = options.seed ?? 1; this.clock = options.clock ?? new SimulatorClock(); this.#operations = options.operations ?? null;
     for (const r of buildWorld(options)) this.#put(r);
-    for (const c of buildCredentials(this.clock.now() + 30 * 86_400_000)) { this.#records.set(c.ref, c); this.#issued.set(c.ref, [{ secret: c.secret, generation: 1, validUntil: c.expiresAt }]); }
+    for (const c of buildCredentials(this.clock.now() + 30 * 86_400_000, options)) { this.#records.set(c.ref, c); this.#issued.set(c.ref, [{ secret: c.secret, generation: 1, validUntil: c.expiresAt }]); }
     for (const f of options.faults ?? []) this.fault(f);
   }
 
@@ -218,7 +218,7 @@ export class Simulator {
   #parent(params: Readonly<Record<string, string>>, all: readonly Resource[]): Resource | null {
     const here = all.filter((r) => r.accountId === params['account_id']);
     const by = (kind: string, field: string | null, value: string | undefined) => (value === undefined ? null : here.find((r) => r.kind === kind && (field ? r.data[field] : r.id) === value) ?? null);
-    return by('worker', 'name', params['script']) ?? by('worker', null, params['external_script_id']) ?? by('pages', 'name', params['project']) ?? by('r2', 'name', params['bucket']) ?? by('queue', null, params['queue']) ?? by('access-app', null, params['app']) ?? by('kv', null, params['namespace']) ?? by('do-namespace', null, params['namespace']);
+    return by('worker', 'name', params['script']) ?? by('worker', null, params['external_script_id']) ?? by('pages', 'name', params['project']) ?? by('r2', 'name', params['bucket']) ?? by('queue', null, params['queue']) ?? by('access-app', null, params['app']) ?? by('kv', null, params['namespace']) ?? by('do-namespace', null, params['namespace']) ?? by('workflow', 'name', params['workflow']);
   }
   #named(route: Route, params: Readonly<Record<string, string>>, all: readonly Resource[], parent: Resource | null): Resource | null {
     if (route.action === 'list' || route.action === 'create' || route.action === 'verify-token' || route.action === 'graphql' || route.action === 'logs') return null;
@@ -228,7 +228,7 @@ export class Simulator {
 
   /** What a path can reach: the things of its zone or account, and inside its parent when it names one. */
   #scoped(route: Route, params: Readonly<Record<string, string>>, who: CredentialRecord, all: readonly Resource[]) {
-    const parentName = ['script', 'external_script_id', 'project', 'queue', 'app', 'namespace', 'bucket'].find((p) => params[p] !== undefined), parent = this.#parent(params, all);
+    const parentName = ['script', 'external_script_id', 'project', 'queue', 'app', 'namespace', 'bucket', 'workflow'].find((p) => params[p] !== undefined), parent = this.#parent(params, all);
     const inScope = (r: Resource) => (route.kind === 'account' ? who.accounts.includes(r.id) : route.kind === 'zone' ? who.zones.includes(r.id) : params['zone_id'] !== undefined ? r.zoneId === params['zone_id'] : r.accountId === params['account_id']) && (!parentName || parent!.kind === route.kind || r.parent === parent!.id);
     return { parentName, parent, inScope };
   }

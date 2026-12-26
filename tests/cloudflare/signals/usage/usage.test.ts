@@ -74,6 +74,22 @@ test('repeats count once, a later revision wins, and one id for two things is no
   for (const all of [[a, b, last], [last, a, b], [a, last, b]]) assert.deepEqual([latest(all).items, latest(all).conflicts], [[last], []]);
 });
 
+test('a record that cannot be put in order or in a period is reported, and never disappears', () => {
+  const m = METERS[0]!, other = METERS[1]!, no = undefined as never, clean = measured('workers.requests');
+  const odd: Partial<Meter>[] = [{ revision: no }, { revision: NaN }, { revision: 1.5 }, { from: NaN }, { to: no }, { to: m.from }, { id: '' }, { quantity: 5 as never }, { quantity: '1e3' }, { final: no }, { metric: 'workers.other' as never }, { resourceRef: no }];
+  for (const o of odd) {
+    const r = measured('workers.requests', [m, other, { ...m, id: 'odd', ...o }], [REFS.stageApi, REFS.galleryApi]), e = estimate(r, PERIOD, { subscribedOn: '2026-03-10' });
+    assert.deepEqual([r.quantity, r.coverage, r.notes, e.bound], [clean.quantity, 'partial', ['unreadable-meters'], 'unknown'], JSON.stringify(o));
+  }
+  assert.equal(measured('workers.cpu-ms', [...METERS, { ...m, id: 'odd', revision: NaN }]).coverage, 'complete', 'it names another metric');
+
+  const c: Charge = { id: 'c', revision: 1, metric: 'workers.requests', resourceRef: null, period: PERIOD, currency: 'USD', amount: '1.50', state: 'invoiced' };
+  const wrong: Partial<Charge>[] = [{ revision: no }, { revision: NaN }, { period: { from: NaN, to: NaN } }, { period: no }, { amount: 70 as never }, { amount: '70,0' }, { metric: 'other' as never }, { state: 'paid' as never }, { currency: no }];
+  for (const o of wrong) { const b = billed([c, { ...c, id: 'odd', ...o }], PERIOD, true); assert.deepEqual([b.lines.length, b.coverage, b.notes, b.unreadable], [1, 'partial', ['unreadable-charges'], [null]], JSON.stringify(o)); }
+  assert.deepEqual([billed([null as never, c], PERIOD, true).unreadable, billed([c, { ...c, id: 'odd', revision: NaN, period: { from: PERIOD.to, to: PERIOD.to + DAY } }], PERIOD, true).coverage], [[null], 'complete'], 'one of another period does not count');
+  assert.equal(total([line(), line({ bound: 'unknown' })]).bound, 'unknown');
+});
+
 test('missing usage is missing, a gap is partial, and an overlap is no number at all', () => {
   const m = METERS[0]!, half = PERIOD.from + 15 * DAY;
   assert.deepEqual([measured('workers.requests', [], [REFS.stageApi]).quantity, measured('workers.requests', [], [REFS.stageApi]).coverage], [null, 'missing']);
@@ -161,6 +177,8 @@ test('cost per verified task counts failed work and has no value without a resul
   assert.deepEqual([gap.value, gap.state, gap.missingCosts], [null, 'incomplete', 1]);
   assert.equal(costPerTask([t('a', true, '1'), t('b', true, '1', { currency: 'EUR' })]).reason, 'currency-mismatch');
   assert.equal(costPerTask([t('a', true, '1'), t('a', true, '2'), t('b', true, '1')]).state, 'incomplete');
+  const lost = [t('a', true, '1'), t('b', false, '9', { revision: NaN })];
+  assert.deepEqual([costPerTask(lost).reason, costPerTask(lost).missingCosts, costPerTask(lost.slice(1)).reason], ['costs-missing', 1, 'unreadable-tasks']);
 });
 
 test('missing data can show that a budget is reached, never that it is not', () => {

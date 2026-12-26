@@ -47,6 +47,10 @@ Things to know about these numbers:
 
 **A build is not its model.** A conversion or quantization has its own maker, files, license, tokenizer, template, processor and runtime support. The license of the original does not cover it.
 
+## Models that make things
+
+A candidate can also be an `image`, `video`, `3d`, `upscaler`, `audio` or `speech` model. The entry has the same facts as any other, and a fact that does not apply, such as a tool-call parser, is `unknown` with that reason. These entries are metadata. No role asks for such a model, routing refuses each one as `GENERATOR_NOT_ADMITTED`, and a registry that marks one as approved is invalid, even a made-up one. That changes when an evaluation for its kind exists. No real entry has been added yet, because each published fact needs the page that was read and its digest.
+
 ## Routing
 
 A candidate must pass all of these. Every check runs, so a refusal lists everything that is missing:

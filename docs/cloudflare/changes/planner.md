@@ -120,6 +120,8 @@ Migrations of a database have no executor at all. Their plan is a packet, and a 
 
 If the ledger fails before the start is stored, nothing is sent. If it fails after the write, the entry stays open and `observe` closes it.
 
+**Only for tests:** without `ports.host`, the provider's yes is not stored before the entry closes. If storing the end fails once, the entry looks like a lost answer, and `observe` can call it `NOT_APPLIED` after the waiting time although the provider took it. [The host composition](../architecture/planner-host.md) stores the yes first. So a real host always sets `ports.host`.
+
 ## For the issues that write
 
 `applySpec` makes the catalogue entry of a write from the planner's own method, path and permission. `applyTool` takes `{planRef, grantRef}`, checks that the plan is for this very operation and target, and gives the shared result. `Wire` sends one request with one deadline. It tells three outcomes of a write apart: refused, accepted, and no idea.

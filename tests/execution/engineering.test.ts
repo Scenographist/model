@@ -308,11 +308,51 @@ describe('in the sandbox', { skip: NEEDS_SANDBOX, concurrency: 4 }, () => {
     const dir = mkdtempSync(join(tmpdir(), 'orphan-'));
     const owner = spawn(process.execPath, ['--input-type=module', '-e', text], { stdio: 'ignore', env: { ...process.env, TMPDIR: dir } });
     const running = () => readdirSync('/proc').filter((n) => /^\d+$/.test(n) && n !== String(owner.pid)).filter((n) => { try { return readFileSync(`/proc/${n}/cmdline`, 'utf8').includes(marker); } catch { return false; } }).length;
-    const until = async (want: (n: number) => boolean) => { for (let i = 0; i < 200 && !want(running()); i++) await new Promise((r) => setTimeout(r, 25)); return running(); };
-    assert.ok(await until((n) => n > 0) > 0, 'the job started');
+    // The job itself, under the name that Node has in the sandbox. A child of the owner shows the owner's command line, and so the marker, until it runs a program of its own.
+    const started = () => readdirSync('/proc').some((n) => { try { return /^\d+$/.test(n) && readFileSync(`/proc/${n}/cmdline`, 'utf8').startsWith(`/runtime/node\0${marker}`); } catch { return false; } });
+    const until = async (done: () => boolean) => { for (let i = 0; i < 400 && !done(); i++) await new Promise((r) => setTimeout(r, 25)); return done(); };
+    assert.ok(await until(started), 'the job started');
+    assert.ok(running() > 0);
     owner.kill('SIGKILL');
-    assert.equal(await until((n) => n === 0), 0);
+    // 5 seconds, as before.
+    for (let i = 0; i < 200 && running() > 0; i++) await new Promise((r) => setTimeout(r, 25));
+    assert.equal(running(), 0);
     rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('leaves no job behind when its owner is killed while the sandbox starts, also not one that sleeps', async () => {
+    // Bubblewrap follows its parent into the grave only from a point in its own start. Before that, nothing but a watcher can end it.
+    const marker = `asleep-${process.pid}.mjs`, k = await shop({ files: { [marker]: 'setInterval(() => {}, 1000);\n' } }), { product } = await load();
+    const src = JSON.stringify(new URL('../../src/execution/index.ts', import.meta.url).href), job = { kind: 'run', repository: k.repo.dir, baseSha: k.repo.head, patches: [], files: [marker], argv: [process.execPath, marker], timeoutMs: 20_000 };
+    const text = `const { ProcessJobs } = await import(${src}); await new ProcessJobs({ root: ${JSON.stringify(product.root)} }).run(${JSON.stringify(job)}, { timeoutMs: 20000, memoryMb: 512 });`;
+    const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    for (let round = 0; round < 6; round++) {
+      const dir = mkdtempSync(join(tmpdir(), 'asleep-')), owner = spawn(process.execPath, ['--input-type=module', '-e', text], { stdio: 'ignore', env: { ...process.env, TMPDIR: dir } });
+      // The directory of this round is in the command line of its sandbox.
+      const running = () => readdirSync('/proc').filter((n) => /^\d+$/.test(n)).filter((n) => { try { const c = readFileSync(`/proc/${n}/cmdline`, 'utf8'); return c.startsWith('/usr/bin/bwrap') && c.includes(dir) && c.includes(marker); } catch { return false; } });
+      const end = Date.now() + 15_000;
+      while (!running().length && Date.now() < end) await wait(0);
+      assert.ok(running().length > 0, 'the sandbox started');
+      if (round % 2) await wait(round);
+      owner.kill('SIGKILL');
+      for (let i = 0; i < 200 && (running().length || readdirSync(dir).length); i++) await wait(25);
+      assert.deepEqual([running(), readdirSync(dir)], [[], []], `round ${round}: neither a process nor its files stay`);
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('leaves nothing behind when a job is cancelled while the sandbox starts', async () => {
+    // It held before the watcher came, too: killing the group is enough here, as far as anybody has seen.
+    const marker = `dropped-${process.pid}.mjs`, k = await shop({ files: { [marker]: 'setInterval(() => {}, 1000);\n' } }), { product } = await load();
+    const running = () => readdirSync('/proc').filter((n) => { try { if (!/^\d+$/.test(n)) return false; const c = readFileSync(`/proc/${n}/cmdline`, 'utf8'); return c.startsWith('/usr/bin/bwrap') && c.includes(marker); } catch { return false; } });
+    for (let round = 0; round < 4; round++) {
+      const stop = new AbortController(), job = { kind: 'run' as const, repository: k.repo.dir, baseSha: k.repo.head, patches: [], files: [marker], argv: [process.execPath, marker], timeoutMs: 20_000 };
+      const done = new ProcessJobs(product).run(job, { timeoutMs: 20_000, memoryMb: 512, signal: stop.signal }), end = Date.now() + 15_000;
+      while (!running().length && Date.now() < end) await new Promise((r) => setTimeout(r, 0));
+      assert.ok(running().length > 0, 'the sandbox started');
+      stop.abort();
+      assert.deepEqual([await done, running()], [{ refused: 'cancelled' }, []]);
+    }
   });
 
   it('refuses a submission that was cancelled or stopped part-way', async () => {

@@ -40,7 +40,7 @@ const EXPLAINED: Readonly<Record<string, string>> = {
 };
 
 /** Calls that no simulated provider answers. Their tests use answers written by hand. */
-const NOT_SIMULATED: readonly string[] = ['container', 'gateways', 'models', 'vectorize', 'workflow-versions', 'workflows'].map((x) => `capability.read-${x}/default`);
+const NOT_SIMULATED: readonly string[] = [];
 
 test('every call is in the provider\'s own description, with its parameters and permissions', () => {
   assert.deepEqual([official.source, official.sha256], [OPENAPI.source, OPENAPI.sha256]);

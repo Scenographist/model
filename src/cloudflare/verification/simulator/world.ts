@@ -14,9 +14,10 @@ import type { CredentialRecord, Environment, Json, Resource, Tenant } from './co
 export const KIND_CODE = {
   account: 'ac', zone: '20', worker: '30', version: '31', deployment: '32', route: '33', build: '34', schedule: '35', domain: '36', pages: '40', 'pages-deployment': '41', d1: 'd1', r2: '42', 'r2-object': '43', 'r2-domain': '44', kv: '50', 'kv-key': '51',
   queue: '60', consumer: '61', 'do-namespace': 'd0', 'do-object': 'd2', dns: '70', ruleset: '80', setting: '81', certificate: '82', 'access-app': '83', 'access-policy': '84', 'api-operation': '85', 'gateway-rule': '86', 'audit-log': 'a0', usage: 'b0',
+  vectorize: '90', 'ai-gateway': '91', workflow: '92', 'workflow-version': '93', container: '94', 'ai-model': '95',
 } as const;
 export type Kind = keyof typeof KIND_CODE;
-const UUID_KINDS = new Set<string>(['version', 'deployment', 'pages-deployment', 'd1', 'access-app', 'access-policy', 'build', 'certificate', 'api-operation', 'gateway-rule']);
+const UUID_KINDS = new Set<string>(['version', 'deployment', 'pages-deployment', 'd1', 'access-app', 'access-policy', 'build', 'certificate', 'api-operation', 'gateway-rule', 'workflow', 'workflow-version', 'container', 'ai-model']);
 export function idFor(kind: Kind, tenant: Tenant, env: Environment | null, n = 1): string {
   const head = `${KIND_CODE[kind]}${tenant === 'aurora' ? 1 : 2}${env === 'production' ? 1 : env === 'preview' ? 2 : env === 'development' ? 3 : 0}`, tail = String(n).padStart(12, '0');
   return UUID_KINDS.has(kind) ? `${head}0000-0000-4000-8000-${tail}` : `${head}${'0'.repeat(16)}${tail}`;
@@ -35,6 +36,8 @@ export const zoneOf = (t: Tenant, e: Environment) => idFor('zone', t, e);
 export interface WorldOptions {
   /** Adds this many DNS records to aurora's production zone. */
   readonly extraDnsRecords?: number;
+  /** Vectorize, AI Gateway, Workflows, Containers and Workers AI, one of each for every environment, and the permissions to read them. Off, so that everything recorded without them stays as it is. */
+  readonly optionalServices?: boolean;
 }
 const DAY = '2026-01-01T';
 
@@ -54,7 +57,7 @@ const EXPOSURE: Readonly<Record<Tenant, Readonly<Record<Environment, Exposure>>>
 };
 const hostOf = (t: Tenant, e: Environment) => `${e === 'production' ? '' : e === 'preview' ? 'preview.' : 'dev.'}${t}.example`;
 
-export function buildWorld({ extraDnsRecords = 0 }: WorldOptions = {}): Resource[] {
+export function buildWorld({ extraDnsRecords = 0, optionalServices = false }: WorldOptions = {}): Resource[] {
   const out: Resource[] = [];
   for (const tenant of TENANTS) {
     if (tenant === 'aurora') out.push({ id: accountOf(tenant, 'production'), kind: 'account', tenant, environment: null, accountId: accountOf(tenant, 'production'), zoneId: null, parent: null, data: { name: 'Studio', type: 'standard' } });
@@ -120,12 +123,29 @@ export function buildWorld({ extraDnsRecords = 0 }: WorldOptions = {}): Resource
       add('gateway-rule', id('gateway-rule', 2), { name: INJECTION, action: 'allow', enabled: true, precedence: 100, filters: ['dns'], traffic: 'dns.fqdn == "crew.example"', identity: `identity.email == "${canary(tenant, 'gateway')}@example.invalid"`, device_posture: '' });
       for (const n of [1, 2, 3]) add('audit-log', id('audit-log', n), { action: { type: n === 3 ? 'delete' : 'update', result: 'success', time: `${DAY}0${n}:00:00Z` }, actor: { type: 'user', email: `${canary(tenant, 'author')}@example.invalid` }, resource: { type: 'script', id: wid } });
       for (const [n, product, amount, cost] of [[1, 'Workers requests', 1_000_000, 0.3], [2, 'D1 rows read', 5_000_000, 0.005], [3, 'R2 storage GB-month', 10, 0.15]] as const) add('usage', id('usage', n), { product, usage: amount, cost, currency: 'USD', period_start: `${DAY}00:00:00Z`, period_end: '2026-02-01T00:00:00Z' });
+
+      if (!optionalServices) continue;
+      add('vectorize', id('vectorize'), { name: `stage-search${suffix}`, description: canary(tenant, `index-${env}`), created_on: `${DAY}00:00:00Z`, modified_on: `${DAY}00:00:00Z`, config: { dimensions: 768, metric: 'cosine' } });
+      // The provider calls a gateway by the name that its owner gave it.
+      add('ai-gateway', id('ai-gateway'), {
+        id: `stage-gateway${suffix}`, created_at: `${DAY}00:00:00Z`, modified_at: `${DAY}00:00:00Z`, authentication: !weak, collect_logs: weak, cache_ttl: 60, cache_invalidate_on_update: false, rate_limiting_limit: 100, rate_limiting_interval: 60, rate_limiting_technique: 'sliding',
+        dlp: { enabled: !weak, action: 'BLOCK', profiles: [canary(tenant, `gateway-${env}`)] }, otel: [{ authorization: canary(tenant, `gateway-key-${env}`), url: 'otel.example' }], logpush: false, logpush_public_key: canary(tenant, `gateway-key-${env}`), zdr: false,
+      });
+      add('workflow', id('workflow'), { name: `stage-render${suffix}`, class_name: 'Render', script_name: worker, created_on: `${DAY}00:00:00Z`, modified_on: `${DAY}02:00:00Z`, triggered_on: null, instances: { running: 1 } });
+      for (const n of [1, 2]) add('workflow-version', id('workflow-version', n), { workflow_id: id('workflow'), class_name: 'Render', has_dag: false, created_on: `${DAY}0${n}:00:00Z`, modified_on: `${DAY}0${n}:00:00Z` }, { parent: id('workflow') });
+      add('container', id('container'), {
+        name: canary(tenant, `container-${env}`), created_at: `${DAY}00:00:00Z`, account_id: accountId, instances: 2, max_instances: 5, version: 3, scheduling_policy: 'default', observability: { logs: { enabled: weak } }, durable_objects: { namespace_id: id('do-namespace') },
+        configuration: { image: `registry.example/${canary(tenant, `image-${env}`)}`, environment_variables: [{ name: 'KEY', value: canary(tenant, `container-variable-${env}`) }], command: [INJECTION] }, health: { summary: 'healthy', instances: { active: 2, healthy: 2, failed: 0 } },
+      });
+      // The provider's own list. Every account sees the same names, once. aurora's preview shares the account of its production.
+      if (!(tenant === 'aurora' && env === 'preview')) for (const [n, name, task] of [[1, '@cf/example/small-text', 'Text Generation'], [2, '@cf/example/embedding', 'Text Embeddings'], [3, '@cf/example/image', null]] as const) add('ai-model', id('ai-model', n), { name, description: n === 3 ? INJECTION : 'a model', task: task === null ? null : { id: `task-${n}`, name: task, description: INJECTION }, tags: [], properties: [] });
     }
   }
   return out;
 }
 
 export const EVERY_READ = ['Account Settings Read', 'Zone Read', 'Workers Scripts Read', 'Workers Routes Read', 'Workers CI Read', 'Workers Observability Read', 'Pages Read', 'D1 Read', 'Workers R2 Storage Read', 'Workers KV Storage Read', 'Queues Read', 'DNS Read', 'Zone Settings Read', 'Zone WAF Read', 'SSL and Certificates Read', 'Access: Apps and Policies Read', 'Domain API Gateway Read', 'Zero Trust Read', 'Account Analytics Read', 'Analytics Read', 'Audit Logs Read', 'Billing Read', 'API Tokens Read'] as const;
+export const OPTIONAL_READ = ['Vectorize Read', 'AI Gateway Read', 'Workers AI Read', 'Workers Containers Read'] as const;
 export const DEVELOPMENT_WRITE = ['Workers Scripts Write', 'D1 Write', 'Workers R2 Storage Write', 'Workers KV Storage Write', 'Queues Write', 'Pages Write'] as const;
 export const EVERY_WRITE = [...DEVELOPMENT_WRITE, 'Workers Routes Write', 'DNS Write', 'Zone Settings Write', 'Zone WAF Write', 'Access: Apps and Policies Write'] as const;
 
@@ -134,9 +154,9 @@ export const EVERY_WRITE = [...DEVELOPMENT_WRITE, 'Workers Routes Write', 'DNS W
  * aurora's production and preview share an account, so its preview token can reach production
  * scripts, as at the real provider. Only the broker can keep those two apart.
  */
-export function buildCredentials(expiresAt: number): CredentialRecord[] {
+export function buildCredentials(expiresAt: number, { optionalServices = false }: WorldOptions = {}): CredentialRecord[] {
   return TENANTS.flatMap((t) => ENVIRONMENTS.flatMap((e) => (['read', 'develop', 'write', 'destroy'] as const).map((slot): CredentialRecord => ({
     ref: `${t}-${e}-${slot}`, type: 'account', tenant: t, environment: e, secret: `${canary(t, `token-${e}-${slot}`)}-g1`, generation: 1, expiresAt, revoked: false, accounts: Object.freeze([accountOf(t, e)]), zones: Object.freeze([zoneOf(t, e)]),
-    permissions: Object.freeze([...EVERY_READ, ...(slot === 'read' ? [] : slot === 'develop' ? DEVELOPMENT_WRITE : EVERY_WRITE)]),
+    permissions: Object.freeze([...EVERY_READ, ...(optionalServices ? OPTIONAL_READ : []), ...(slot === 'read' ? [] : slot === 'develop' ? DEVELOPMENT_WRITE : EVERY_WRITE)]),
   }))));
 }

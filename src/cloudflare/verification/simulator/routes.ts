@@ -95,6 +95,9 @@ export const ROUTES: readonly Route[] = [
   list(`${A}/access/apps/{app}/policies`, 'access-policy', 'Access: Apps and Policies Read', 'page'), r('PUT', `${A}/access/apps/{app}/policies/{id}`, 'update', 'access-policy', 'Access: Apps and Policies Write'),
 
   list(`${Z}/api_gateway/operations`, 'api-operation', 'Domain API Gateway Read', 'page', { largest: 50 }), list(`${A}/gateway/rules`, 'gateway-rule', 'Zero Trust Read'),
+  // Only in a world with `optionalServices`. Vectorize gives all its indexes at once. The listing of containers names no permission, so it is not here.
+  list(`${A}/vectorize/v2/indexes`, 'vectorize', 'Vectorize Read'), list(`${A}/ai/models/search`, 'ai-model', 'Workers AI Read', 'page'), list(`${A}/ai-gateway/gateways`, 'ai-gateway', 'AI Gateway Read', 'page', { largest: 100 }),
+  list(`${A}/workflows`, 'workflow', 'Workers Scripts Read', 'page', { largest: 100 }), list(`${A}/workflows/{workflow}/versions`, 'workflow-version', 'Workers Scripts Read', 'page', { largest: 100 }), get(`${A}/containers/applications/{id}`, 'container', 'Workers Containers Read'),
   list(`${A}/logs/audit`, 'audit-log', 'Audit Logs Read', 'cursor', { size: 'limit' }),
   list(`${A}/billing/usage`, 'usage', 'Billing Read', 'none', { unverified: true }),
   r('POST', '/graphql', 'graphql', 'analytics', 'Account Analytics Read'),

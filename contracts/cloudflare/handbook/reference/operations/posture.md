@@ -12,7 +12,7 @@ Compare one captured posture with a reviewed baseline. Gives findings with their
 | --- | --- |
 | Status | Offline: works with made-up data only |
 | Asks | nothing. It is worked out locally |
-| Answers with | one object. added by the broker: `assessmentRef`, `baselineRef`, `findings`, `snapshotRef`, `summary` |
+| Answers with | one object. added by the broker: `assessmentRef`, `baselineRef`, `exceptions`, `findings`, `snapshotRef`, `summary` |
 | Credential | none |
 | Candidate permissions | none |
 | Risk | development `L`, preview `L`, production `L` |
@@ -57,6 +57,10 @@ Its answer:
   "data": {
     "assessmentRef": "ref_example-assessment00",
     "baselineRef": "ref_example-baseline0000",
+    "exceptions": {
+      "rejected": [],
+      "state": "none"
+    },
     "findings": [
       {
         "classification": "deviation",
