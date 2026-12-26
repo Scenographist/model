@@ -69,6 +69,8 @@ export class HostedChanges {
       if (own.kind !== resource.kind || own.alias !== resource.alias) return notSent;
       // Another journal, such as the queue of the jobs, may want a line about the write before it leaves.
       if (this.#witness.getStore() && !(await this.#witness.getStore()!(plan.ref))) return notSent;
+      // The ledger had the intent of this write before its last check ran. Another write may have lost its answer meanwhile, and then nobody knows what this one would meet.
+      if (this.#connected().ledger.unresolved().length > 0) return { kind: 'not-sent', code: 'RECONCILE_FIRST' };
       let gone = false;
       const write = { permission: plan.operation!.permission, lend: (async (group, go) => (await lease(group)).use((material) => { gone = true; return go(material); })) as Lend };
       try { return await e.transport.under({ read: this.#lend(session, plan, e), write }, () => e.adapter.dispatch(request)); } catch (error) {
