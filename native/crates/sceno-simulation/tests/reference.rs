@@ -50,6 +50,15 @@ fn light_equals_the_reference() {
 }
 
 #[test]
+fn only_what_stands_between_the_point_and_the_lamp_makes_a_shadow() {
+    let lamp = [Light { at: [0.0, 3.0, 0.0], intensity: 90.0 }];
+    let plate = |y: f64| [[[-1.0, y, -1.0], [1.0, y, -1.0], [0.0, y, 2.0]]];
+    let lux = |y: f64| illuminance(&[[0.0; 3]], &[[0.0, 1.0, 0.0]], &lamp, &plate(y), 1, &GO).unwrap()[0];
+    // Below the point, on it, between, on the lamp, above the lamp.
+    assert_eq!([-1.0, 0.0, 1.5, 3.0, 4.0].map(lux), [10.0, 10.0, 0.0, 10.0, 10.0]);
+}
+
+#[test]
 fn light_refuses() {
     let up = [[0.0, 1.0, 0.0]];
     let run = |p: V3, n: &[V3], at: V3, i: f64| illuminance(&[p], n, &[Light { at, intensity: i }], &[], 1, &GO);

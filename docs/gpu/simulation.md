@@ -34,7 +34,7 @@ cd native/crates/sceno-simulation && cargo test --release
 | 1,000 light rays, 115 in shadow | the product's own shadow test at `fc301ba1` | same rays in shadow, lux equal to 2 × 10⁻¹⁴ |
 | Rust against Python | the file `tests/reference.json`, seed 238 | light, air and position equal to 10⁻¹² |
 
-A swing whose step cannot be made small enough gives `NotConverged` and no number. Values that are not finite, a light on a surface, a direction of length 0 and a distance of 0 are refused too. Six faults were put into the Rust code one at a time. The tests failed each time.
+A swing whose step cannot be made small enough gives `NotConverged` and no number. Values that are not finite, a light on a surface, a direction of length 0 and a distance of 0 are refused too. Seven faults were put into the Rust code one at a time. The tests found six at once. The seventh, a shadow from something behind the lamp, was missed, and now has a test that finds it.
 
 **To be checked by someone with the standards:** the formula of ISO 9613-1, and the 48 values of ISO 9613-2, table 2, that the test compares it with, were written from memory. No copy could be opened here. They agree with each other to half of the last printed digit, which makes a slip in either unlikely but does not replace the check.
 

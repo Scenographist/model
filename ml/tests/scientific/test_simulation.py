@@ -55,6 +55,12 @@ class Light(Case):
         lit = light.illuminance([[0, 0, 0]], [[0, 1, 0]], [[0, 3, 0]], [100], flat).value[0, 0]
         self.assertGreater(lit, 0, "a triangle without area hides nothing")
 
+    def test_only_what_stands_between_makes_a_shadow(self) -> None:
+        # Below the point, on it, between, on the lamp, above the lamp.
+        for y, want in ((-1, 10), (0, 10), (1.5, 0), (3, 10), (4, 10)):
+            plate = [[[-1, y, -1], [1, y, -1], [0, y, 2]]]
+            self.assertAlmostEqual(light.illuminance([[0, 0, 0]], [[0, 1, 0]], [[0, 3, 0]], [90], plate).value[0, 0], want, 12)
+
     def test_rings_approach_the_disc_at_second_order(self) -> None:
         exact = light.disc_illuminance(1000, 0.5, 2)
         by_scipy = dblquad(lambda r, _: 1000 * r * 4 / (4 + r * r) ** 2, 0, 2 * math.pi, 0, 0.5)[0]
