@@ -79,6 +79,39 @@ export function runCases(candidate: Candidate, cases: readonly GeometryCase[]): 
     return { ...judge(c, candidate.source, seen), ...pick(rest) };
   });
 }
+/** Input that has no answer. A candidate should refuse it; a value it gives instead is recorded. */
+export interface Unanswerable<N extends OperationName = OperationName> {
+  readonly id: string;
+  readonly operation: N;
+  readonly input: Readonly<Parameters<Operations[N]>>;
+  readonly why: string;
+}
+export interface Refused { readonly id: string; readonly operation: OperationName; readonly status: 'refused' | 'answered' | 'absent'; readonly detail: string }
+export function runUnanswerable(candidate: Candidate, inputs: readonly Unanswerable[]): Refused[] {
+  return inputs.map(({ id, operation, input }) => {
+    const op = candidate.operations[operation] as ((...a: unknown[]) => unknown) | undefined;
+    if (!op) return { id, operation, status: 'absent', detail: 'no such operation' };
+    try {
+      const answer = op(...input) ?? null;
+      if (answer === null) return { id, operation, status: 'refused', detail: 'returned no value' };
+      // JSON has no NaN and no Infinity, and both matter here.
+      return { id, operation, status: 'answered', detail: JSON.stringify(answer, (_, v) => (typeof v === 'number' && !Number.isFinite(v) ? String(v) : v)) };
+    } catch (e) {
+      return { id, operation, status: 'refused', detail: (e instanceof Error ? e.message : String(e)).split('\n')[0]! };
+    }
+  });
+}
+
+export type Coverage = Record<GeometryCase['kind'] | 'unanswerable', number>;
+/** Cases per operation. The operations come from `registry`, so one without any case shows up with zeros. */
+export function coverage(registry: Candidate, cases: readonly GeometryCase[], unanswerable: readonly Unanswerable[]): Record<OperationName, Coverage> {
+  const rows = Object.fromEntries(Object.keys(registry.operations).map((o) => [o, { normal: 0, boundary: 0, counterexample: 0, unanswerable: 0 }])) as Record<OperationName, Coverage>;
+  for (const [operation, kind] of [...cases.map((c) => [c.operation, c.kind] as const), ...unanswerable.map((u) => [u.operation, 'unanswerable'] as const)]) {
+    if (!rows[operation]) throw new GeometryError('MALFORMED_INPUT', `${operation} is not in the registry`);
+    rows[operation][kind]++;
+  }
+  return rows;
+}
 const pick = (c: { operation: OperationName; kind: string }) => ({ operation: c.operation, kind: c.kind });
 
 export interface Summary { pass: number; fail: number; unsupported: number; inconclusive: number }

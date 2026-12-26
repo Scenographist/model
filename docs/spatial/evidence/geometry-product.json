@@ -1,17 +1,140 @@
 {
-  "schema": "sceno.model.geometry-evidence/v1",
+  "schema": "sceno.model.geometry-evidence/v2",
   "evidence": "synthetic",
   "candidate": {
     "implementation": "product:scenographist",
     "version": "0c3769060f444938eb1e9a7a3e7d8a85b444665f",
     "method": "direct call into modules loaded from Git objects"
   },
-  "casesSha256": "74eab1175a6b99fc0eb7ab41a848c848f9cc0688cd420d71b2cbeb198cfef3e3",
+  "casesSha256": "9a82950ef54f2d1670151fe00f13a98f6e3b95bfdc3a1280d7c08c6c6e7930f2",
+  "unanswerableSha256": "9133cf86d1b9223de78094a1f193c6a8df7bcfd19d689fd3e7901ee5b10e184c",
   "summary": {
-    "pass": 70,
+    "pass": 90,
     "fail": 0,
-    "unsupported": 7,
+    "unsupported": 10,
     "inconclusive": 0
+  },
+  "coverage": {
+    "polygon.area": {
+      "normal": 3,
+      "boundary": 2,
+      "counterexample": 1,
+      "unanswerable": 2
+    },
+    "polygon.valid": {
+      "normal": 1,
+      "boundary": 1,
+      "counterexample": 4,
+      "unanswerable": 1
+    },
+    "polygon.contains": {
+      "normal": 1,
+      "boundary": 4,
+      "counterexample": 1,
+      "unanswerable": 2
+    },
+    "polygon.intersects": {
+      "normal": 1,
+      "boundary": 3,
+      "counterexample": 1,
+      "unanswerable": 1
+    },
+    "polygon.intersectionArea": {
+      "normal": 4,
+      "boundary": 2,
+      "counterexample": 2,
+      "unanswerable": 1
+    },
+    "polygon.distance": {
+      "normal": 2,
+      "boundary": 1,
+      "counterexample": 2,
+      "unanswerable": 1
+    },
+    "segment.relation": {
+      "normal": 1,
+      "boundary": 3,
+      "counterexample": 1,
+      "unanswerable": 1
+    },
+    "path.clearance": {
+      "normal": 2,
+      "boundary": 1,
+      "counterexample": 2,
+      "unanswerable": 2
+    },
+    "rotation.apply": {
+      "normal": 3,
+      "boundary": 3,
+      "counterexample": 1,
+      "unanswerable": 1
+    },
+    "box.aabb": {
+      "normal": 2,
+      "boundary": 2,
+      "counterexample": 1,
+      "unanswerable": 1
+    },
+    "aabb.overlapVolume": {
+      "normal": 1,
+      "boundary": 1,
+      "counterexample": 1,
+      "unanswerable": 1
+    },
+    "segment.boxEntry": {
+      "normal": 2,
+      "boundary": 1,
+      "counterexample": 2,
+      "unanswerable": 2
+    },
+    "mesh.volume": {
+      "normal": 3,
+      "boundary": 1,
+      "counterexample": 1,
+      "unanswerable": 5
+    },
+    "mesh.watertight": {
+      "normal": 1,
+      "boundary": 2,
+      "counterexample": 3,
+      "unanswerable": 1
+    },
+    "mesh.genus": {
+      "normal": 2,
+      "boundary": 1,
+      "counterexample": 1,
+      "unanswerable": 2
+    },
+    "mesh.unionVolume": {
+      "normal": 1,
+      "boundary": 1,
+      "counterexample": 2,
+      "unanswerable": 1
+    },
+    "mesh.intersectionVolume": {
+      "normal": 1,
+      "boundary": 1,
+      "counterexample": 1,
+      "unanswerable": 1
+    },
+    "cylinder.volume": {
+      "normal": 1,
+      "boundary": 1,
+      "counterexample": 1,
+      "unanswerable": 1
+    },
+    "polygon.offsetArea": {
+      "normal": 1,
+      "boundary": 1,
+      "counterexample": 1,
+      "unanswerable": 2
+    },
+    "frame.sceneToZUpMillimetres": {
+      "normal": 3,
+      "boundary": 2,
+      "counterexample": 1,
+      "unanswerable": 1
+    }
   },
   "rows": [
     {
@@ -40,6 +163,16 @@
       "expected": 5,
       "observed": 5,
       "allowed": 1.0050000000000001e-9,
+      "error": 0,
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "id": "area/dart",
+      "unit": "m2",
+      "expected": 10,
+      "observed": 10,
+      "allowed": 1.01e-9,
       "error": 0,
       "status": "pass",
       "reason": null
@@ -285,6 +418,26 @@
       "reason": null
     },
     {
+      "id": "intersection-area/in-the-notch",
+      "unit": "m2",
+      "expected": 0,
+      "observed": 0,
+      "allowed": 1e-9,
+      "error": 0,
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "id": "intersection-area/two-pieces",
+      "unit": "m2",
+      "expected": 1,
+      "observed": 1,
+      "allowed": 1.0010000000000002e-9,
+      "error": 0,
+      "status": "pass",
+      "reason": null
+    },
+    {
       "id": "intersection-area/diamond",
       "unit": "m2",
       "expected": 1,
@@ -320,6 +473,26 @@
       "expected": 2,
       "observed": 2,
       "allowed": 1.002e-9,
+      "error": 0,
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "id": "distance/in-the-notch",
+      "unit": "m",
+      "expected": 1,
+      "observed": 1,
+      "allowed": 1.0010000000000002e-9,
+      "error": 0,
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "id": "distance/nested",
+      "unit": "m",
+      "expected": 0,
+      "observed": 0,
+      "allowed": 1e-9,
       "error": 0,
       "status": "pass",
       "reason": null
@@ -465,6 +638,36 @@
       "reason": null
     },
     {
+      "id": "rotation/quarter-about-y-joins-x-and-z",
+      "unit": "m",
+      "expected": 1,
+      "observed": 1,
+      "allowed": 1.0010000000000002e-9,
+      "error": 0,
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "id": "rotation/half-turn",
+      "unit": "m",
+      "expected": 0,
+      "observed": 1.2246467991473532e-16,
+      "allowed": 1e-9,
+      "error": 1.2246467991473532e-16,
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "id": "rotation/two-turns",
+      "unit": "m",
+      "expected": 1,
+      "observed": 1,
+      "allowed": 1.0010000000000002e-9,
+      "error": 0,
+      "status": "pass",
+      "reason": null
+    },
+    {
       "id": "aabb/yaw-45",
       "unit": "m",
       "expected": 10.707106781186548,
@@ -485,6 +688,36 @@
       "reason": null
     },
     {
+      "id": "aabb/not-turned",
+      "unit": "m",
+      "expected": 1.5,
+      "observed": 1.5,
+      "allowed": 1.0015000000000001e-9,
+      "error": 0,
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "id": "aabb/sheet",
+      "unit": "m",
+      "expected": 0,
+      "observed": 2.4492935982947064e-16,
+      "allowed": 1e-9,
+      "error": 2.4492935982947064e-16,
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "id": "aabb/cube-on-its-corner",
+      "unit": "m",
+      "expected": 0.8660254037844386,
+      "observed": 0.8660254037844386,
+      "allowed": 1.0008660254037845e-9,
+      "error": 0,
+      "status": "pass",
+      "reason": null
+    },
+    {
       "id": "aabb-overlap/half",
       "unit": "m3",
       "expected": 0.5,
@@ -496,6 +729,16 @@
     },
     {
       "id": "aabb-overlap/face-contact",
+      "unit": "m3",
+      "expected": 0,
+      "observed": 0,
+      "allowed": 1e-9,
+      "error": 0,
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "id": "aabb-overlap/apart-on-two-axes",
       "unit": "m3",
       "expected": 0,
       "observed": 0,
@@ -595,6 +838,16 @@
       "reason": null
     },
     {
+      "id": "mesh/cavity",
+      "unit": "m3",
+      "expected": 26,
+      "observed": 26,
+      "allowed": 1.026e-9,
+      "error": 0,
+      "status": "pass",
+      "reason": null
+    },
+    {
       "id": "mesh/box-watertight",
       "unit": "1",
       "expected": true,
@@ -675,6 +928,26 @@
       "reason": null
     },
     {
+      "id": "mesh/tetrahedron-genus",
+      "unit": "count",
+      "expected": 0,
+      "observed": 0,
+      "allowed": 0,
+      "error": 0,
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "id": "mesh/plate-and-cube-genus",
+      "unit": "count",
+      "expected": 1,
+      "observed": 1,
+      "allowed": 0,
+      "error": 0,
+      "status": "pass",
+      "reason": null
+    },
+    {
       "id": "boolean/cubes-intersection",
       "unit": "m3",
       "expected": 0.5,
@@ -715,6 +988,26 @@
       "reason": "product:scenographist has no mesh.unionVolume"
     },
     {
+      "id": "boolean/nested",
+      "unit": "m3",
+      "expected": 27,
+      "observed": null,
+      "allowed": null,
+      "error": null,
+      "status": "unsupported",
+      "reason": "product:scenographist has no mesh.unionVolume"
+    },
+    {
+      "id": "boolean/far-apart",
+      "unit": "m3",
+      "expected": 2,
+      "observed": null,
+      "allowed": null,
+      "error": null,
+      "status": "unsupported",
+      "reason": "product:scenographist has no mesh.unionVolume"
+    },
+    {
       "id": "boolean/through-the-hole",
       "unit": "m3",
       "expected": 0,
@@ -735,6 +1028,26 @@
       "reason": null
     },
     {
+      "id": "cylinder/one-millimetre",
+      "unit": "m3",
+      "expected": 0.000003141592653589793,
+      "observed": 0.0000031415926535897933,
+      "allowed": 1.0000000031415927e-9,
+      "error": 4.235164736271502e-22,
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "id": "cylinder/not-its-facets",
+      "unit": "m3",
+      "expected": 3.141592653589793,
+      "observed": 3.141592653589793,
+      "allowed": 1.0031415926535898e-9,
+      "error": 0,
+      "status": "pass",
+      "reason": null
+    },
+    {
       "id": "offset/square",
       "unit": "m2",
       "expected": 3.7853981633974483,
@@ -748,6 +1061,16 @@
       "id": "offset/zero",
       "unit": "m2",
       "expected": 1,
+      "observed": null,
+      "allowed": null,
+      "error": null,
+      "status": "unsupported",
+      "reason": "product:scenographist has no polygon.offsetArea"
+    },
+    {
+      "id": "offset/clockwise-triangle",
+      "unit": "m2",
+      "expected": 21.141592653589793,
       "observed": null,
       "allowed": null,
       "error": null,
@@ -783,11 +1106,223 @@
       "error": 0,
       "status": "pass",
       "reason": null
+    },
+    {
+      "id": "frame/origin",
+      "unit": "mm",
+      "expected": 0,
+      "observed": 0,
+      "allowed": 1e-9,
+      "error": 0,
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "id": "frame/ten-kilometres",
+      "unit": "mm",
+      "expected": 10000000,
+      "observed": 10000000,
+      "allowed": 0.000010001,
+      "error": 0,
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "id": "frame/behind-becomes-ahead",
+      "unit": "mm",
+      "expected": 2000,
+      "observed": 2000,
+      "allowed": 3.0000000000000004e-9,
+      "error": 0,
+      "status": "pass",
+      "reason": null
+    }
+  ],
+  "unanswerable": [
+    {
+      "id": "area/bow-tie",
+      "operation": "polygon.area",
+      "status": "answered",
+      "detail": "0"
+    },
+    {
+      "id": "area/two-corners",
+      "operation": "polygon.area",
+      "status": "answered",
+      "detail": "0"
+    },
+    {
+      "id": "valid/not-a-number",
+      "operation": "polygon.valid",
+      "status": "answered",
+      "detail": "false"
+    },
+    {
+      "id": "contains/bow-tie",
+      "operation": "polygon.contains",
+      "status": "answered",
+      "detail": "false"
+    },
+    {
+      "id": "contains/not-a-number",
+      "operation": "polygon.contains",
+      "status": "answered",
+      "detail": "false"
+    },
+    {
+      "id": "intersects/bow-tie",
+      "operation": "polygon.intersects",
+      "status": "answered",
+      "detail": "true"
+    },
+    {
+      "id": "intersection-area/bow-tie",
+      "operation": "polygon.intersectionArea",
+      "status": "answered",
+      "detail": "0.5"
+    },
+    {
+      "id": "distance/bow-tie",
+      "operation": "polygon.distance",
+      "status": "answered",
+      "detail": "5.656854249492381"
+    },
+    {
+      "id": "segment/not-a-number",
+      "operation": "segment.relation",
+      "status": "answered",
+      "detail": "\"touch\""
+    },
+    {
+      "id": "clearance/nothing-there",
+      "operation": "path.clearance",
+      "status": "refused",
+      "detail": "returned no value"
+    },
+    {
+      "id": "clearance/one-waypoint",
+      "operation": "path.clearance",
+      "status": "refused",
+      "detail": "returned no value"
+    },
+    {
+      "id": "rotation/not-a-number",
+      "operation": "rotation.apply",
+      "status": "answered",
+      "detail": "[\"NaN\",\"NaN\",\"NaN\"]"
+    },
+    {
+      "id": "aabb/negative-size",
+      "operation": "box.aabb",
+      "status": "answered",
+      "detail": "{\"min\":[-0.5,-0.5,-0.5],\"max\":[0.5,0.5,0.5]}"
+    },
+    {
+      "id": "aabb-overlap/inverted",
+      "operation": "aabb.overlapVolume",
+      "status": "refused",
+      "detail": "MALFORMED_INPUT: a.min[0] is greater than a.max[0]"
+    },
+    {
+      "id": "ray/not-a-number",
+      "operation": "segment.boxEntry",
+      "status": "answered",
+      "detail": "\"NaN\""
+    },
+    {
+      "id": "ray/negative-size",
+      "operation": "segment.boxEntry",
+      "status": "answered",
+      "detail": "0.45"
+    },
+    {
+      "id": "mesh-volume/cube-beside-doubled-sheet",
+      "operation": "mesh.volume",
+      "status": "refused",
+      "detail": "MALFORMED_INPUT: no volume: duplicate-face. The raw sum 1 is a diagnostic only"
+    },
+    {
+      "id": "mesh-volume/open",
+      "operation": "mesh.volume",
+      "status": "refused",
+      "detail": "MALFORMED_INPUT: no volume: open. The raw sum 1 is a diagnostic only"
+    },
+    {
+      "id": "mesh-volume/cube-twice",
+      "operation": "mesh.volume",
+      "status": "refused",
+      "detail": "MALFORMED_INPUT: no volume: self-intersection. The raw sum 2 is a diagnostic only"
+    },
+    {
+      "id": "mesh-volume/overlapping-shells",
+      "operation": "mesh.volume",
+      "status": "refused",
+      "detail": "MALFORMED_INPUT: no volume: self-intersection. The raw sum 2 is a diagnostic only"
+    },
+    {
+      "id": "mesh-volume/inside-out",
+      "operation": "mesh.volume",
+      "status": "refused",
+      "detail": "MALFORMED_INPUT: no volume: inward-orientation. The raw sum -1 is a diagnostic only"
+    },
+    {
+      "id": "mesh-watertight/missing-vertex",
+      "operation": "mesh.watertight",
+      "status": "refused",
+      "detail": "MALFORMED_MESH: triangle 0 does not name three vertices"
+    },
+    {
+      "id": "mesh-genus/open",
+      "operation": "mesh.genus",
+      "status": "refused",
+      "detail": "MALFORMED_INPUT: genus is undefined for this mesh"
+    },
+    {
+      "id": "mesh-genus/cube-beside-doubled-sheet",
+      "operation": "mesh.genus",
+      "status": "refused",
+      "detail": "MALFORMED_INPUT: genus is undefined for this mesh"
+    },
+    {
+      "id": "boolean-union/open",
+      "operation": "mesh.unionVolume",
+      "status": "absent",
+      "detail": "no such operation"
+    },
+    {
+      "id": "boolean-intersection/doubled-sheet",
+      "operation": "mesh.intersectionVolume",
+      "status": "absent",
+      "detail": "no such operation"
+    },
+    {
+      "id": "cylinder/negative-radius",
+      "operation": "cylinder.volume",
+      "status": "refused",
+      "detail": "["
+    },
+    {
+      "id": "offset/concave",
+      "operation": "polygon.offsetArea",
+      "status": "absent",
+      "detail": "no such operation"
+    },
+    {
+      "id": "offset/inwards",
+      "operation": "polygon.offsetArea",
+      "status": "absent",
+      "detail": "no such operation"
+    },
+    {
+      "id": "frame/infinite",
+      "operation": "frame.sceneToZUpMillimetres",
+      "status": "refused",
+      "detail": "NON_FINITE: v[0] is not a finite number"
     }
   ],
   "limits": "Agreement on synthetic shapes. It says nothing about a venue, a fabrication tolerance or a receiving application.",
   "referenceSelfCheck": {
-    "pass": 77,
+    "pass": 100,
     "fail": 0,
     "unsupported": 0,
     "inconclusive": 0

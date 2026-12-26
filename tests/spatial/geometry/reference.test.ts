@@ -1,15 +1,15 @@
 // The exact reference against hand-derived values and against its own refusals.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { CASES } from '../../../src/spatial/geometry/cases.ts';
+import { CASES, UNANSWERABLE } from '../../../src/spatial/geometry/cases.ts';
 import { GeometryError, judge, type Case } from '../../../src/spatial/geometry/contract.ts';
 import { Q } from '../../../src/spatial/geometry/exact.ts';
 import {
   booleanVolumes, boxMesh, faceAdjacency, locateInSolid, plateWithOpening, reversed, selfIntersection, signedVolumeQ, solidDefect, topology, volumeQ, type Mesh,
 } from '../../../src/spatial/geometry/mesh.ts';
-import { containment, intersectionAreaQ, locate, offsetDeviation, polygonDefect, rectangleInsetArea, roundOffsetArea, signedArea, type Polygon } from '../../../src/spatial/geometry/polygon.ts';
+import { containment, intersectionAreaQ, locate, offsetDeviation, pointSegmentDistance, polygonDefect, rectangleInsetArea, roundOffsetArea, signedArea, type Polygon } from '../../../src/spatial/geometry/polygon.ts';
 import { exactReference } from '../../../src/spatial/geometry/reference.ts';
-import { runCases, summarize, type Candidate, type Operations } from '../../../src/spatial/geometry/suite.ts';
+import { coverage, runCases, runUnanswerable, summarize, type Candidate, type Operations } from '../../../src/spatial/geometry/suite.ts';
 import { between, join, rng, starPolygon, tetra, unitCube } from './support.ts';
 
 const code = (c: string) => (e: unknown) => e instanceof GeometryError && e.code === c;
@@ -20,9 +20,17 @@ test('every hand-derived case holds for the exact reference', () => {
   assert.equal(rows.length, CASES.length);
 });
 
-test('every predicate has normal, boundary and counterexample cases', () => {
-  for (const op of ['polygon.valid', 'polygon.contains', 'polygon.intersects', 'segment.relation', 'path.clearance', 'segment.boxEntry', 'mesh.watertight', 'mesh.intersectionVolume'] as const)
-    assert.deepEqual([...new Set(CASES.filter((c) => c.operation === op).map((c) => c.kind))].sort(), ['boundary', 'counterexample', 'normal'], op);
+test('every operation of the registry has normal, boundary, counterexample and unanswerable input', () => {
+  const rows = Object.entries(coverage(exactReference, CASES, UNANSWERABLE));
+  assert.equal(rows.length, 20);
+  assert.deepEqual(rows.filter(([, r]) => Object.values(r).includes(0)), []);
+  // An operation added without cases must show up, not disappear.
+  const more = { ...exactReference, operations: { ...exactReference.operations, 'polygon.new': () => 0 } } as Candidate;
+  assert.deepEqual((coverage(more, CASES, UNANSWERABLE) as Record<string, unknown>)['polygon.new'], { normal: 0, boundary: 0, counterexample: 0, unanswerable: 0 });
+});
+
+test('the exact reference refuses every input that has no answer', () => {
+  assert.deepEqual(runUnanswerable(exactReference, UNANSWERABLE).filter((r) => r.status !== 'refused'), []);
 });
 
 test('two unit cubes 0.5 m apart: intersection exactly 1/2, union exactly 3/2', () => {
@@ -236,6 +244,23 @@ test('plausible wrong implementations are caught by the case set', () => {
     ['volumes simply added', { 'mesh.unionVolume': (a, b) => volumeQ(a).add(volumeQ(b)).toNumber() }, 'boolean/cubes-union'],
     ['AABB as solid overlap', { 'mesh.intersectionVolume': (a, b) => ops['aabb.overlapVolume'](ops['box.aabb']({ centre: [2, 1.5, 0.125], size: [4, 3, 0.25], rotation: [0, 0, 0] }), { min: b.vertices[0]!, max: b.vertices[7]! }) + 0 * a.vertices.length }, 'boolean/through-the-hole'],
     ['holes ignored in watertightness', { 'mesh.watertight': () => true }, 'mesh/missing-face'],
+    ['area of the hull', { 'polygon.area': (p) => { const b = box(p); return p.length === 4 ? ops['polygon.area'](p) : (b[2] - b[0]) * (b[3] - b[1]); } }, 'area/dart'],
+    ['unsigned triangle fan', { 'polygon.area': (p) => p.slice(2).reduce((n, _, i) => n + signedArea([p[0]!, p[i + 1]!, p[i + 2]!]).abs().toNumber(), 0) }, 'area/dart'],
+    ['a ring that only needs three corners', { 'polygon.valid': (p) => p.length >= 3 }, 'valid/bow-tie'],
+    ['bounding box contains', { 'polygon.contains': (q, p) => { const b = box(p); return q[0] >= b[0] && q[0] <= b[2] && q[1] >= b[1] && q[1] <= b[3]; } }, 'contains/notch'],
+    ['shared bounding box as shared area', { 'polygon.intersectionArea': (a, b) => { const p = box(a), q = box(b); return Math.max(0, Math.min(p[2], q[2]) - Math.max(p[0], q[0])) * Math.max(0, Math.min(p[3], q[3]) - Math.max(p[1], q[1])); } }, 'intersection-area/two-pieces'],
+    ['corner to corner', { 'polygon.distance': (a, b) => Math.min(...a.flatMap((p) => b.map((q) => Math.hypot(p[0] - q[0], p[1] - q[1])))) }, 'distance/in-the-notch'],
+    ['distance of the outlines', { 'polygon.distance': (a, b) => { const far = (p: Polygon, q: Polygon) => Math.min(...p.flatMap((v) => q.map((u, i) => pointSegmentDistance(v, u, q[(i + 1) % q.length]!)))); return Math.min(far(a, b), far(b, a)); } }, 'distance/nested'],
+    ['on one line is overlap', { 'segment.relation': (a, b, c, d) => (a[1] === b[1] && c[1] === d[1] && a[1] === c[1] ? 'overlap' : ops['segment.relation'](a, b, c, d)) }, 'segment/collinear-apart'],
+    ['turned in plan only', { 'box.aabb': (b) => ops['box.aabb']({ ...b, rotation: [0, b.rotation[1], 0] }) }, 'aabb/cube-on-its-corner'],
+    ['extents multiplied unchecked', { 'aabb.overlapVolume': (a, b) => [0, 1, 2].reduce((n, k) => n * (Math.min(a.max[k]!, b.max[k]!) - Math.max(a.min[k]!, b.min[k]!)), 1) }, 'aabb-overlap/apart-on-two-axes'],
+    ['a line, not a segment', { 'segment.boxEntry': (a, b, o) => { const far = [0, 1, 2].map((k) => a[k]! + 10 * (b[k]! - a[k]!)) as unknown as [number, number, number], t = ops['segment.boxEntry'](a, far, o); return t < 0 ? t : 10 * t; } }, 'ray/stops-short'],
+    ['unsigned tetrahedra', { 'mesh.volume': (m) => m.triangles.reduce((n, t) => n + signedVolumeQ({ vertices: m.vertices, triangles: [t] }).abs().toNumber(), 0) }, 'mesh/cavity'],
+    ['genus of one shell', { 'mesh.genus': (m) => (2 - topology(m).eulerCharacteristic) / 2 }, 'mesh/plate-and-cube-genus'],
+    ['box around both', { 'mesh.unionVolume': (a, b) => { const v = [...a.vertices, ...b.vertices]; return [0, 1, 2].reduce((n, k) => n * (Math.max(...v.map((p) => p[k]!)) - Math.min(...v.map((p) => p[k]!))), 1); } }, 'boolean/far-apart'],
+    ['a prism with 4,096 sides', { 'cylinder.volume': (r, h) => 2048 * Math.sin((2 * Math.PI) / 4096) * r * r * h }, 'cylinder/not-its-facets'],
+    ['mitred corners', { 'polygon.offsetArea': (p, r) => ops['polygon.offsetArea'](p, r) + (4 - Math.PI) * r * r }, 'offset/square'],
+    ['signed offset', { 'polygon.offsetArea': (p, r) => ops['polygon.offsetArea'](p, r) + signedArea(p).toNumber() - signedArea(p).abs().toNumber() }, 'offset/clockwise-triangle'],
     ['axes renamed without a sign', { 'frame.sceneToZUpMillimetres': (p) => [p[0] * 1000, p[2] * 1000, p[1] * 1000] }, 'frame/y'],
   ];
   for (const [name, operations, caught] of mutants) {
@@ -243,5 +268,6 @@ test('plausible wrong implementations are caught by the case set', () => {
     const failed = runCases(candidate, CASES).filter((r) => r.status === 'fail').map((r) => r.id);
     assert.ok(failed.includes(caught), `${name}: ${failed.join(', ')}`);
   }
+  assert.deepEqual(Object.keys(ops).filter((o) => !mutants.some(([, m]) => o in m)), [], 'every operation has a wrong implementation that is caught');
   assert.equal(summarize(runCases({ source: { implementation: 'none', version: '1', method: 'x' }, operations: {} }, CASES)).pass, 0);
 });

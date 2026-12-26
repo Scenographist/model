@@ -4,24 +4,24 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { before, describe, test } from 'node:test';
-import { CASES, LENGTH } from '../../../src/spatial/geometry/cases.ts';
+import { CASES, LENGTH, UNANSWERABLE } from '../../../src/spatial/geometry/cases.ts';
 import type { P2, P3 } from '../../../src/spatial/geometry/exact.ts';
-import { casesDigest } from '../../../src/spatial/geometry/evidence.ts';
+import { casesDigest, packet, unanswerableDigest } from '../../../src/spatial/geometry/evidence.ts';
 import { PRODUCT_SHA } from '../../../src/product/pin.ts';
 import { productCandidate } from '../../../src/spatial/geometry/product.ts';
 import { productFromEnvironment, type ProductSource } from '../../../src/spatial/geometry/product-modules.ts';
 import { exactReference } from '../../../src/spatial/geometry/reference.ts';
-import { runCases, type Operations } from '../../../src/spatial/geometry/suite.ts';
+import { runCases, runUnanswerable, type Candidate, type Operations } from '../../../src/spatial/geometry/suite.ts';
 import { between, rng, starPolygon } from './support.ts';
 
 const checkout = productFromEnvironment();
 const skip = 'unavailable' in checkout ? `candidate not run: ${checkout.unavailable}` : false;
 
 describe('pinned product geometry', { skip }, () => {
-  let ops: Operations, rows: ReturnType<typeof runCases>;
+  let candidate: Candidate, ops: Operations, rows: ReturnType<typeof runCases>;
   const ref = exactReference.operations as Operations;
   before(async () => {
-    const candidate = await productCandidate(checkout as ProductSource);
+    candidate = await productCandidate(checkout as ProductSource);
     ops = candidate.operations as Operations;
     rows = runCases(candidate, CASES);
   });
@@ -31,6 +31,19 @@ describe('pinned product geometry', { skip }, () => {
     assert.deepEqual(rows.filter((r) => r.status === 'fail').map((r) => [r.id, r.expected, r.observed]), []);
     // The product has no solid Boolean and no polygon offset at the pin.
     assert.deepEqual([...new Set(rows.filter((r) => r.status === 'unsupported').map((r) => r.quantity))].sort(), ['mesh.intersectionVolume', 'mesh.unionVolume', 'polygon.offsetArea']);
+  });
+
+  test('no volume and no genus for a mesh that is no solid, whatever the product says about it (#61)', () => {
+    const seen = runUnanswerable(candidate, UNANSWERABLE).filter((r) => r.operation === 'mesh.volume' || r.operation === 'mesh.genus');
+    assert.equal(seen.length, 7);
+    assert.deepEqual(seen.filter((r) => r.status !== 'refused'), []);
+    // The raw sum may be read, but only next to the reason why it is no volume.
+    assert.match(seen.find((r) => r.id === 'mesh-volume/cube-beside-doubled-sheet')!.detail, /duplicate-face.*raw sum 1 is a diagnostic only/);
+  });
+
+  test('gives the committed evidence again', () => {
+    const { referenceSelfCheck: _, ...rest } = saved;
+    assert.deepEqual(rest, JSON.parse(JSON.stringify(packet(candidate, CASES, UNANSWERABLE))));
   });
 
   test('random concave polygons: area, contact, intersection area and distance', () => {
@@ -66,8 +79,9 @@ describe('pinned product geometry', { skip }, () => {
   });
 });
 
+const saved = JSON.parse(readFileSync(new URL('../../../docs/spatial/evidence/geometry-product.json', import.meta.url), 'utf8'));
 test('the committed evidence was produced from the current cases and has no failure', () => {
-  const saved = JSON.parse(readFileSync(new URL('../../../docs/spatial/evidence/geometry-product.json', import.meta.url), 'utf8'));
+  assert.equal(saved.unanswerableSha256, unanswerableDigest(UNANSWERABLE), 'inputs changed: rerun src/spatial/geometry/evidence.ts');
   assert.equal(saved.casesSha256, casesDigest(CASES), 'cases changed: rerun src/spatial/geometry/evidence.ts');
   assert.equal(saved.candidate.version, PRODUCT_SHA);
   assert.equal(saved.rows.length, CASES.length);
