@@ -1,6 +1,6 @@
 # Product compatibility: the pin against newer revisions
 
-Run on 26 December 2026. **The pin did not move.** The last section says what a move needs.
+Run on 26 December 2026. **The pin did not move.** The last section says what a move needs. [A newer comparison](native-migration/product-parity.md) has today's product main.
 
 | | Commit | Files |
 | --- | --- | --- |
