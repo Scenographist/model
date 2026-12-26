@@ -310,7 +310,7 @@ The state of each criterion was judged by agents that did not write the code. A 
 
 ### #21 Frozen scene fixtures
 
-**BLOCKED ON TECHNICAL IMPLEMENTATION.** A fixture with a door 5 m in front of its wall, or turned by 90 degrees, is accepted. No pull request has the repair. Three frozen answers are disputed and wait for the same person.
+**BLOCKED ON TECHNICAL IMPLEMENTATION.** A door in front of its wall, or turned by 90 degrees, is accepted. #203 mends that, and has to be repaired in another part before it can be merged. Three frozen answers are disputed and wait for the same person.
 
 - met: At least one valid and one known-failing case per domain.
 - met: A failed comparison emits a diff without modifying an expected file.
@@ -322,8 +322,8 @@ The state of each criterion was judged by agents that did not write the code. A 
 | Source | src/scene/fixtures/ |
 | On main in | `058935a` |
 | Tests | `node bin/run-tests.mjs tests/scene/fixtures/fixtures.test.ts tests/scene/fixtures/product-parity.test.ts tests/scene/fixtures/regressions.test.ts tests/scene/golden.test.ts` |
-| Agent review | Open on `main`: `src/scene/fixtures/measure.ts:145-149`. |
-| Continues in | [190](https://github.com/Scenographist/model/pull/190) |
+| Agent review | Open on `main`: `src/scene/fixtures/measure.ts:145-149`. Mended in #203. Open in #203: a false no beside an L-shaped wall with a short leg. |
+| Continues in | [190](https://github.com/Scenographist/model/pull/190), [203](https://github.com/Scenographist/model/pull/203) |
 | Can close | No |
 
 ### #22 Typed edit proposals and undo
@@ -365,7 +365,7 @@ The state of each criterion was judged by agents that did not write the code. A 
 
 ### #24 Clearance, sight and routes
 
-**BLOCKED ON TECHNICAL IMPLEMENTATION.** Repair four wrong answers of routes, clearance and sight. No pull request has them.
+**BLOCKED ON TECHNICAL IMPLEMENTATION.** Merge #203 after its repair: it mends four wrong answers and brings one new false no.
 
 - met: Known blocked paths and opaque occlusions yield zero false clear results in the mandatory suite.
 - in part: Unknown scale or height abstains.
@@ -377,13 +377,13 @@ The state of each criterion was judged by agents that did not write the code. A 
 | Source | src/spatial/routes/ |
 | On main in | `f4e4cbe` |
 | Tests | `node bin/run-tests.mjs tests/spatial/routes/clearance.test.ts tests/spatial/routes/independence.test.ts tests/spatial/routes/sight.test.ts` |
-| Agent review | Open on `main`: `routes/graph.ts:34` gives a false no; `routes/visibility.ts:99-101` and sight through a door that was not measured; `routes/clearance.ts:19-26`. |
-| Continues in | [190](https://github.com/Scenographist/model/pull/190) |
+| Agent review | Open on `main`: `routes/graph.ts:34` gives a false no; `routes/visibility.ts:99-101` and sight through a door that was not measured; `routes/clearance.ts:19-26`. Open in #203: a false no beside an L-shaped wall with a short leg. |
+| Continues in | [190](https://github.com/Scenographist/model/pull/190), [203](https://github.com/Scenographist/model/pull/203) |
 | Can close | No |
 
 ### #25 Scene questions with evidence
 
-**BLOCKED ON TECHNICAL IMPLEMENTATION.** A scene turned by 45 degrees is not reported as changed. No pull request has the repair.
+**BLOCKED ON TECHNICAL IMPLEMENTATION.** #203 mends the comparison of a turned scene, and has to be repaired in another part before it can be merged.
 
 - met: The exhibition case identifies the route obstacle, the opening and the supporting revision.
 - met: Conflicting evidence remains visible.
@@ -395,8 +395,8 @@ The state of each criterion was judged by agents that did not write the code. A 
 | Source | src/scene/query/, docs/scene-query.md |
 | On main in | `058935a` |
 | Tests | `node bin/run-tests.mjs tests/scene/query/query.test.ts tests/scene/query/facts.test.ts tests/scene/query/integration.test.ts` |
-| Agent review | Open on `main`: `src/scene/query/plan.ts:49`. |
-| Continues in | - |
+| Agent review | Open on `main`: `src/scene/query/plan.ts:49`. Mended in #203. Open in #203: a false no beside an L-shaped wall with a short leg. |
+| Continues in | [203](https://github.com/Scenographist/model/pull/203) |
 | Can close | No |
 
 ### #26 Render comparison
@@ -413,7 +413,7 @@ The state of each criterion was judged by agents that did not write the code. A 
 | Source | src/production/render/, src/scene/look/ |
 | On main in | `058935a` |
 | Tests | `node bin/run-tests.mjs tests/production/render/product-parity.test.ts tests/production/render/regressions.test.ts tests/production/render/render.test.ts tests/production/render/viewport.test.ts tests/scene/look/drawn.test.ts tests/scene/look/look.test.ts` |
-| Agent review | Open in #191: a false receipt passes. |
+| Agent review | No finding is known. |
 | Continues in | [191](https://github.com/Scenographist/model/pull/191) |
 | Can close | No |
 
@@ -436,7 +436,7 @@ The state of each criterion was judged by agents that did not write the code. A 
 
 ### #29 Seven receiver profiles
 
-**BLOCKED ON TECHNICAL IMPLEMENTATION.** A returned file with problems still counts as a passed round trip (`qualify.ts`), and #197 does not repair that yet.
+**READY FOR AUTHORIZED MERGE.** Merge #197: a returned file with problems counts as a passed round trip. Then the review.
 
 - met: All seven profiles have one positive and one loss fixture.
 - met: No parser or synthetic result can qualify an application.
@@ -448,7 +448,7 @@ The state of each criterion was judged by agents that did not write the code. A 
 | Source | src/production/receivers/ |
 | On main in | `f4e4cbe` |
 | Tests | `node bin/run-tests.mjs tests/production/receivers/receivers.test.ts tests/production/receivers/product.test.ts` |
-| Agent review | Open on `main`: `receivers/qualify.ts:77-83` ignores the problems of a returned file. Open in #197: a returned file with problems passes. |
+| Agent review | No finding is known. |
 | Continues in | [197](https://github.com/Scenographist/model/pull/197) |
 | Can close | No |
 
@@ -544,7 +544,7 @@ The state of each criterion was judged by agents that did not write the code. A 
 
 ### #35 Layout alternatives
 
-**BLOCKED ON TECHNICAL IMPLEMENTATION.** A possible layout is called infeasible when an unmoved object is larger than its zone. No pull request has the repair.
+**BLOCKED ON TECHNICAL IMPLEMENTATION.** #203 mends the false infeasible, and has to be repaired in another part before it can be merged.
 
 - met: No candidate with a failed hard constraint is recommended.
 - met: Inconsistent inputs identify a reproducible conflict.
@@ -556,8 +556,8 @@ The state of each criterion was judged by agents that did not write the code. A 
 | Source | src/spatial/alternatives/ |
 | On main in | `f4e4cbe` |
 | Tests | `node bin/run-tests.mjs tests/spatial/alternatives/alternatives.test.ts tests/spatial/alternatives/product.test.ts` |
-| Agent review | Open on `main`: `alternatives/prove.ts:26` gives a false infeasible. |
-| Continues in | - |
+| Agent review | Open on `main`: `alternatives/prove.ts:26` gives a false infeasible. Mended in #203. Open in #203: a false no beside an L-shaped wall with a short leg. |
+| Continues in | [203](https://github.com/Scenographist/model/pull/203) |
 | Can close | No |
 
 ### #36 Fifty-task pilot readiness
@@ -802,7 +802,7 @@ The state of each criterion was judged by agents that did not write the code. A 
 | Source | src/cloudflare/inventory/graph |
 | On main in | `040886b` |
 | Tests | `node bin/run-tests.mjs tests/cloudflare/inventory/graph/*.test.ts` |
-| Agent review | Open in #150: an unconfirmed zone counts as own. Open in #171: a clean report beside a route that nobody named. Open in #196: a Worker that was just listed can read as absent. |
+| Agent review | Open in #171: an approved address can change without a word. Open in #196: false absence, one level deeper. |
 | Continues in | [150](https://github.com/Scenographist/model/pull/150), [171](https://github.com/Scenographist/model/pull/171), [196](https://github.com/Scenographist/model/pull/196) |
 | Can close | No |
 
@@ -819,7 +819,7 @@ The state of each criterion was judged by agents that did not write the code. A 
 | Source | src/cloudflare/inventory/worker-map |
 | On main in | `d6bff39` |
 | Tests | `node bin/run-tests.mjs tests/cloudflare/inventory/worker-map/config.test.ts tests/cloudflare/inventory/worker-map/inspect.test.ts tests/cloudflare/inventory/worker-map/integrated.test.ts` |
-| Agent review | Open in #150: an unconfirmed zone counts as own. Open in #196: a Worker that was just listed can read as absent. |
+| Agent review | Open in #196: false absence, one level deeper. |
 | Continues in | [150](https://github.com/Scenographist/model/pull/150), [196](https://github.com/Scenographist/model/pull/196) |
 | Can close | No |
 
@@ -836,7 +836,7 @@ The state of each criterion was judged by agents that did not write the code. A 
 | Source | src/cloudflare/inventory/state-map |
 | On main in | `d6bff39` |
 | Tests | `node bin/run-tests.mjs tests/cloudflare/inventory/state-map/inspect.test.ts tests/cloudflare/inventory/state-map/integrated.test.ts tests/cloudflare/inventory/state-map/schema.test.ts` |
-| Agent review | Open in #196: a Worker that was just listed can read as absent. |
+| Agent review | Open in #196: false absence, one level deeper. |
 | Continues in | [196](https://github.com/Scenographist/model/pull/196) |
 | Can close | No |
 
@@ -887,7 +887,7 @@ The state of each criterion was judged by agents that did not write the code. A 
 | Source | src/cloudflare/posture/controls |
 | On main in | `d6bff39` |
 | Tests | `node bin/run-tests.mjs tests/cloudflare/posture/controls/*.test.ts` |
-| Agent review | Open in #171: a clean report beside a route that nobody named. |
+| Agent review | Open in #171: an approved address can change without a word. |
 | Continues in | [171](https://github.com/Scenographist/model/pull/171), [173](https://github.com/Scenographist/model/pull/173) |
 | Can close | No |
 
@@ -904,7 +904,7 @@ The state of each criterion was judged by agents that did not write the code. A 
 | Source | src/cloudflare/signals/analytics |
 | On main in | `040886b` |
 | Tests | `node bin/run-tests.mjs tests/cloudflare/signals/analytics/integrated.test.ts tests/cloudflare/signals/analytics/metrics.test.ts` |
-| Agent review | Open in #171: a clean report beside a route that nobody named. Open in #201: a partial answer reads as healthy. |
+| Agent review | Open in #171: an approved address can change without a word. |
 | Continues in | [171](https://github.com/Scenographist/model/pull/171), [201](https://github.com/Scenographist/model/pull/201) |
 | Can close | No |
 
@@ -921,7 +921,7 @@ The state of each criterion was judged by agents that did not write the code. A 
 | Source | src/cloudflare/signals/incident-evidence |
 | On main in | `040886b` |
 | Tests | `node bin/run-tests.mjs tests/cloudflare/signals/incident-evidence/investigate.test.ts tests/cloudflare/signals/incident-evidence/logs.test.ts` |
-| Agent review | Open in #171: a clean report beside a route that nobody named. Open in #201: a partial answer reads as healthy. |
+| Agent review | Open in #171: an approved address can change without a word. |
 | Continues in | [171](https://github.com/Scenographist/model/pull/171), [201](https://github.com/Scenographist/model/pull/201) |
 | Can close | No |
 
@@ -938,7 +938,7 @@ The state of each criterion was judged by agents that did not write the code. A 
 | Source | src/cloudflare/signals/usage |
 | On main in | `040886b` |
 | Tests | `node bin/run-tests.mjs tests/cloudflare/signals/usage/inspect.test.ts tests/cloudflare/signals/usage/usage.test.ts` |
-| Agent review | Open in #201: a partial answer reads as healthy. |
+| Agent review | No finding is known. |
 | Continues in | [201](https://github.com/Scenographist/model/pull/201) |
 | Can close | No |
 
