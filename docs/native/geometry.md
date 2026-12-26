@@ -44,7 +44,7 @@ No expected value comes from the Rust code.
 
 Plain `f64` arithmetic gets more than 100 of the 900 signs in space wrong, so the cases do test the exact part. 30,000 random meshes with odd numbers give an answer or a refusal and never a stop.
 
-`python3 scripts/native-mutants.py` damages the crates in 30 ways, one at a time. The tests notice all 30. In the first run 3 went unnoticed, and each of them led to a new test.
+`python3 scripts/native-mutants.py` damaged the crates in 30 ways for #221, one at a time. The tests notice all 30. In the first run 3 went unnoticed, and each of them led to a new test.
 
 The TypeScript reference and this kernel were written with the same definitions in mind. A wrong definition would show only in the hand counts and the formulas.
 
