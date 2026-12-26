@@ -51,7 +51,7 @@ Things to know about these numbers:
 
 A candidate must pass all of these. Every check runs, so a refusal lists everything that is missing:
 
-1. **Authority.** It is admitted, still current, and allowed by a person for this role and class of data. A real registry can never pass this, because the product cannot admit a checkpoint. Hosted inference has no path at all.
+1. **Authority.** It is admitted, not superseded, not on the list of [withdrawals](model-dossier.md#withdrawals) if one is given, and allowed by a person for this role and class of data. A real registry can never pass this, because the product cannot admit a checkpoint. Hosted inference has no path at all.
 2. **Fit.** Kind of model, context length, input types and tool-call parser.
 3. **Integrity and rights.** Verified files, tokenizer, template and processor, and a license text that somebody reviewed.
 4. **Device.** Verified support in this runtime for this build and every input type on this platform, and a verified memory need that fits after a 20% reserve.
@@ -63,6 +63,6 @@ Among those that pass, provided they were measured with the same suite, the one 
 
 ## Limits
 
-- Results, reviewers and approvals are data without signatures. #6 and #7 own those contracts, and theirs should replace these.
+- Results, reviewers and approvals are data without signatures. The product has no signed record for a checkpoint. What a review would need is in [model-dossier.md](model-dossier.md).
 - `Verified` records a claim by a named person. The code does not recompute digests of model files.
 - The device check trusts the host description it is given.
