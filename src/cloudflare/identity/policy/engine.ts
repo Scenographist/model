@@ -8,7 +8,7 @@ import { canonicalJson, validate } from '../../../core/json-schema.ts';
 import { Refusal } from '../../../core/refusal.ts';
 import { type Catalog, isCatalog, operationId, type OperationSpec, type Plan, PLAN, type Risk, riskRank } from '../../architecture/catalog/index.ts';
 import {
-  type CredentialLease, deepFreeze, IdentityRefusal, instant, type LeaseGate, type LeaseRequest, type ProfileAuthority, type ResourceHandle, type ResourceKind, type SensitiveReadGate, type Slot, type TrustedSession,
+  type CredentialLease, deepFreeze, type HandleKind, IdentityRefusal, instant, ownerKind, type LeaseGate, type LeaseRequest, type ProfileAuthority, type ResourceHandle, type SensitiveReadGate, type Slot, type TrustedSession,
 } from '../profile/index.ts';
 import { type ApprovalBinding, type ApprovalRequest, type ApprovalVerifier, type Cost, REQUEST_SCHEMA } from './approvals.ts';
 import { approvalFor, changes, type DenialCode, DENIALS, riskOf, type RiskPart, roleMay, slotFor, usesOf } from './rules.ts';
@@ -57,7 +57,7 @@ export interface Reservation {
   readonly project: string;
   readonly environment: string;
   readonly operation: string;
-  readonly target: { readonly kind: ResourceKind; readonly alias: string };
+  readonly target: { readonly kind: HandleKind; readonly alias: string };
   readonly policyRevision: string;
   readonly risk: Risk;
   readonly beforeDigest: string;
@@ -127,7 +127,9 @@ const MAX_REQUESTS_PER_SUBJECT = 100;
 export const OBSERVE_MS = 30_000;
 const CLOCK_SKEW_MS = 30_000;
 
-interface Pending { readonly request: ApprovalRequest; readonly text: string; readonly approvalRef: string; readonly approvers: string[]; rejected: boolean; used: boolean; /** The effect was started. */ sent: boolean }
+/** An approval as it stands now. `receivedAt` is the time of this process, not of the approver. */
+export interface SignedApproval { readonly ref: string; readonly request: ApprovalRequest; readonly approvers: readonly { readonly approver: string; readonly receivedAt: string }[] }
+interface Pending { readonly request: ApprovalRequest; readonly text: string; readonly approvalRef: string; readonly approvers: string[]; /** When the broker received each decision. */ readonly received: number[]; rejected: boolean; used: boolean; /** The effect was started. */ sent: boolean }
 interface Permit { readonly session: TrustedSession; readonly slot: Slot; readonly groups: readonly string[]; /** Those of the reads inside a zone that the operation uses. */ readonly zoneGroups: readonly string[]; readonly target: ResourceHandle }
 
 /** What an adapter gets while its one dispatch runs. */
@@ -298,7 +300,7 @@ export class PolicyEngine {
     const request: ApprovalRequest = deepFreeze({
       schema: REQUEST_SCHEMA, ...binding, nonce: this.#o.ids(), approvalsNeeded: decision.approvalsNeeded, issuedAt: new Date(now).toISOString(), expiresAt: new Date(expires).toISOString(),
     });
-    this.#requests.set(digestJson(binding), { request, text: canonicalJson(request), approvalRef: `ref_${this.#o.ids()}`, approvers: [], rejected: false, used: false, sent: false });
+    this.#requests.set(digestJson(binding), { request, text: canonicalJson(request), approvalRef: `ref_${this.#o.ids()}`, approvers: [], received: [], rejected: false, used: false, sent: false });
     return request;
   }
 
@@ -321,7 +323,19 @@ export class PolicyEngine {
     if (p.approvers.includes(v.approver)) throw refuse('NOT_INDEPENDENT', 'this approver has already decided');
     if (p.approvers.length >= request.approvalsNeeded || v.decision !== (p.approvers.length === 0 ? 'approve' : 'confirm')) throw refuse('APPROVAL_INVALID', 'this is not the decision the request is waiting for');
     p.approvers.push(v.approver);
+    p.received.push(now);
     return { approvalsGiven: p.approvers.length, approvalsNeeded: request.approvalsNeeded };
+  }
+
+  /**
+   * What was signed for this approval, and by whom. Null once it was rejected, has expired or
+   * lost an approver, so whoever asks again before sending learns of it. It allows nothing by itself.
+   */
+  approval(approvalRef: string): SignedApproval | null {
+    const p = [...this.#requests.values()].find((x) => x.approvalRef === approvalRef);
+    if (!p || p.rejected || p.approvers.length < p.request.approvalsNeeded || this.#now() >= instant(p.request.expiresAt)) return null;
+    if (!this.#o.authority.isCurrentEpoch(p.request.epoch) || p.approvers.some((a) => this.#o.authority.isRevoked(a))) return null;
+    return deepFreeze({ ref: approvalRef, request: p.request, approvers: p.approvers.map((approver, i) => ({ approver, receivedAt: new Date(p.received[i]!).toISOString() })) });
   }
 
   // ---- Dispatch -----------------------------------------------------------
@@ -367,28 +381,37 @@ export class PolicyEngine {
   }
 
   /** The state of a target now, for a readback after an unclear write. It needs a live session and no stop, and changes nothing. */
-  async stateOf(session: TrustedSession, target: string): Promise<string> {
+  stateOf(session: TrustedSession, target: string): Promise<string> { return this.reading(session, target, (lease) => this.#o.observe(session, target, lease)); }
+
+  /** One read by the broker itself, with a read credential for this target that closes when `work` ends. For planners and executors, which need more than a digest. */
+  async reading<T>(session: TrustedSession, target: string, work: (lease: LeaseFor) => Promise<T>): Promise<T> {
     const handle = this.#o.authority.open(session, target);
     if (this.#stopped()) throw new Refusal('EMERGENCY_STOP', DENIALS.EMERGENCY_STOP[1]);
     const permit = this.#readPermit(session, handle);
-    try { return await this.#look(session, handle.ref, permit); } catch { throw new Refusal('STATE_UNAVAILABLE', DENIALS.STATE_UNAVAILABLE[1]); }
+    try { return await this.#look(permit, work); } catch { throw new Refusal('STATE_UNAVAILABLE', DENIALS.STATE_UNAVAILABLE[1]); }
   }
 
+  /**
+   * Class R reads that can show this target: those of its own kind, of the resource that it is a part of,
+   * and, for something in a zone, of that zone. A DNS record is seen only in the list of its zone.
+   */
   #readPermit(session: TrustedSession, target: ResourceHandle): Permit {
-    const reads = this.#o.catalog.operations.filter((o) => o.effect === 'read' && o.feature.state === 'offline' && !this.#unavailable.has(operationId(o)) && (o.scope.targets as readonly string[]).includes(target.kind) && riskOf(this.#o.catalog, o, session.environment, target.kind, null).risk === 'R');
+    const profile = this.#o.authority.profile(session), parent = profile.resources.find((r) => r.alias === target.alias)?.parentAlias;
+    const kinds = new Set<string>([target.kind, ownerKind(target.kind), ...(profile.zoneAllowlist.some((z) => z.alias === parent) ? ['zone'] : [])]);
+    const reads = this.#o.catalog.operations.filter((o) => o.effect === 'read' && o.feature.state === 'offline' && !this.#unavailable.has(operationId(o)) && o.scope.targets.some((k) => kinds.has(k) && riskOf(this.#o.catalog, o, session.environment, k, null).risk === 'R'));
     return { session, slot: 'read', groups: reads.flatMap((o) => this.#groups(o)), zoneGroups: [], target };
   }
 
   async #observe(session: TrustedSession, { decision, target }: Evaluated, usedApproval: string | null = null): Promise<string> {
     const permit = this.#readPermit(session, target!);
-    try { return await this.#look(session, target!.ref, permit); } catch { throw new PolicyRefusal(decision, 'STATE_UNAVAILABLE', usedApproval); }
+    try { return await this.#look(permit, (lease) => this.#o.observe(session, target!.ref, lease)); } catch { throw new PolicyRefusal(decision, 'STATE_UNAVAILABLE', usedApproval); }
   }
 
-  /** One state read, with an end. */
-  #look(session: TrustedSession, ref: string, permit: Permit): Promise<string> {
+  /** One read, with an end. */
+  #look<T>(permit: Permit, work: (lease: LeaseFor) => Promise<T>): Promise<T> {
     return this.#with(permit, () => new Promise((resolve, reject) => {
       const cancel = this.#o.clock.after(OBSERVE_MS, () => reject(new Error('the state read took too long')));
-      Promise.resolve().then(() => this.#o.observe(session, ref, this.#leaseFor(permit))).then(resolve, reject).finally(cancel);
+      Promise.resolve().then(() => work(this.#leaseFor(permit))).then(resolve, reject).finally(cancel);
     }));
   }
 

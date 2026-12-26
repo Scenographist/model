@@ -4,7 +4,7 @@ import type { KeyObject } from 'node:crypto';
 import { canonicalJson } from '../../../core/json-schema.ts';
 import { Refusal } from '../../../core/refusal.ts';
 import type { Risk } from '../../architecture/catalog/index.ts';
-import { exactFields, instant, type Environment, type ResourceKind, type Role } from '../profile/index.ts';
+import { exactFields, instant, type Environment, type HandleKind, type Role } from '../profile/index.ts';
 import { signDocument, TrustStore, type SignedDocument } from '../profile/index.ts';
 
 export const REQUEST_SCHEMA = 'sceno.cloudflare.approval-request/v1';
@@ -22,7 +22,7 @@ export interface ApprovalBinding {
   readonly operation: string;
   /** Digest of the registered operation, so a changed operation needs a new approval. */
   readonly operationDigest: string;
-  readonly target: { readonly ref: string; readonly kind: ResourceKind; readonly alias: string };
+  readonly target: { readonly ref: string; readonly kind: HandleKind; readonly alias: string };
   readonly risk: Risk;
   /** Null for a sensitive read, which changes nothing. */
   readonly plan: {

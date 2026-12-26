@@ -64,6 +64,8 @@ export interface Readback {
   readonly files: readonly { readonly path: string; readonly found: boolean }[];
   /** Problems that stop the file from being called valid. */
   readonly problems: readonly string[];
+  /** Valid content that the reader left out, so nobody takes the record for the whole file. */
+  readonly unread?: readonly string[];
 }
 
 export const FIELDS = [

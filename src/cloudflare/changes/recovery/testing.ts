@@ -7,7 +7,7 @@ import { API_CONTRACT, migrationState, RECEIPT_SCHEMA, sealReceipt, settingRef, 
 import { D1, DURABLE_OBJECTS, health, record } from '../dev-release/testing.ts';
 import { iso, planChange, refFor, type ApiAnswer, type ApiRequest, type ChangePlan, type ChangeRequest, type Kind, type PlannerContext, type SendContext, type Transport, type Value } from '../planner/index.ts';
 import { MemoryLocks, SCOPE, World } from '../planner/testing.ts';
-import { RecoveryAdapter, webNote, webRef, type ServiceEntry } from './adapter.ts';
+import { RecoveryAdapter, type RecoveryAdapterPorts, webNote, webRef, type ServiceEntry } from './adapter.ts';
 import { evidenceRef, type Settlement, releaseEvidence, type CaseConfirmation, type CaseStore, type KnownGood, type OpenInput, type RecoveryCase, type RecoveryPorts } from './cases.ts';
 import type { Limits, Package, Probe, StoredState } from './rules.ts';
 
@@ -176,18 +176,22 @@ export class RecoveryWorld {
   readonly site1: string;
   readonly ctx: RecoveryPorts & PlannerContext;
 
-  constructor(first: Build = { n: 1 }, execution: 'simulator' | 'read-only' = 'simulator') {
-    const w = this.world;
+  readonly targets: { readonly [K in keyof typeof TARGETS]: string };
+
+  /** A host gives its own handles for the service and what it is bound to, and its own way to the lab. */
+  constructor(first: Build = { n: 1 }, execution: 'simulator' | 'read-only' = 'simulator', host: { readonly names?: ReadonlyMap<string, string>; readonly wire?: Pick<RecoveryAdapterPorts, 'transport' | 'credentials'> } = {}) {
+    const w = this.world, named = (ref: string): string => host.names?.get(ref) ?? ref, targets = this.targets = { worker: named(TARGETS.worker), web: named(TARGETS.web) };
+    this.entry = { ...this.entry, workerTarget: targets.worker, webTarget: targets.web, scopeRef: named(SCOPE) };
     this.one = this.register(first);
     this.state = { d1: this.one.d1, classes: this.one.classes };
     this.version1 = this.lab.addVersion(this.one);
     this.site1 = this.lab.addSite(this.one);
     this.lab.setTraffic([{ version_id: this.version1, percentage: 100 }]);
     this.lab.setSite(this.site1);
-    const directory = { find: async (t: string): Promise<ServiceEntry | null> => ((Object.values(TARGETS) as string[]).includes(t) ? this.entry : null) };
-    const adapter = new RecoveryAdapter({ clock: this.clock, transport: this.lab, requestId: '00000000-0000-4000-8000-000000000099', credentials: { resolve: (ref) => (ref === this.entry.credentialRef ? { ref, secret: SECRET } : null) }, directory, execution });
+    const directory = { find: async (t: string): Promise<ServiceEntry | null> => (Object.values(targets).includes(t) ? this.entry : null) };
+    const adapter = new RecoveryAdapter({ clock: this.clock, transport: this.lab, requestId: '00000000-0000-4000-8000-000000000099', credentials: { resolve: (ref) => (ref === this.entry.credentialRef ? { ref, secret: SECRET } : null) }, ...host.wire, directory, execution });
     const knownGood = { get: async (ref: string): Promise<KnownGood | null> => structuredClone(this.known.get(ref) ?? null), put: async (k: KnownGood): Promise<void> => { this.known.set(k.ref, structuredClone(k)); } };
-    for (const [ref, kind, alias] of [[TARGETS.worker, 'worker.deployment', SCRIPT], [TARGETS.web, 'pages.deployment', PROJECT_NAME]] as const) w.cloud.resources.set(ref, { ref, kind, alias, value: null, environment: 'production', scopeRef: SCOPE, isolated: false, dependents: [], manager: 'wrangler' });
+    for (const [ref, kind, alias] of [[targets.worker, 'worker.deployment', SCRIPT], [targets.web, 'pages.deployment', PROJECT_NAME]] as const) w.cloud.resources.set(ref, { ref, kind, alias, value: null, environment: 'production', scopeRef: this.entry.scopeRef, isolated: false, dependents: [], manager: 'wrangler' });
     this.ctx = {
       clock: this.clock, catalogue: w.catalogue, policy: w.policy, prices: w.prices, desired: w.desired, snapshots: w.snapshots, ownership: w.ownership, ledger: w.ledger, approvals: w.approvals, plans: w.plans, projectRef: w.projectRef, actorRef: w.actorRef,
       evidence: releaseEvidence(knownGood, w.evidence), observer: adapter, provider: adapter, adapter, directory, cases: this.cases, knownGood, locks: new MemoryLocks(),
@@ -219,7 +223,7 @@ export class RecoveryWorld {
     const s = c.packet.steps[c.done];
     if (!s) throw new Error('the case has no next step');
     const kind: Kind = s.side === 'web' ? 'pages.deployment' : 'worker.deployment';
-    const targetRef = TARGETS[s.side];
+    const targetRef = this.targets[s.side];
     return this.planned({ action: s.action, kind, targetRef, value: s.value, recoveryRef: s.action === 'rollback' ? evidenceRef(String(c.packet.knownGoodRef), s.side) : null }, c, codes);
   }
   async planned(q: Pick<ChangeRequest, 'action' | 'kind' | 'targetRef'> & { value: Value; recoveryRef: string | null }, c: RecoveryCase, codes: readonly string[] | null = null): Promise<{ plan: ChangePlan; planRef: string; grantRef: string }> {
