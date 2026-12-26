@@ -75,14 +75,15 @@ const iso = (ms: number): string => new Date(ms).toISOString();
  * What was read and what no part of the baseline names. Nobody judged it, so that is said. It is not a finding:
  * the baseline may leave it out for a good reason. Public Workers and buckets have words of their own (`rules.ts`).
  */
-function notNamed(p: Posture, b: Baseline): string[] {
+function notNamed(p: Posture, b: Baseline, old: (at: string | null) => boolean): string[] {
   const zones = (view: View, named: readonly string[]): boolean => p.controls.some((s) => s.view === view && !named.includes(s.target));
   const there = (view: View, type: string, named: readonly string[], whole: readonly string[] = []): boolean => p.controls.some((s) => s.view === view && !whole.includes(s.target) && s.controls.some((c) => c.type === type && c.state !== 'absent' && !named.includes(c.target)));
   const of = (list: readonly { readonly target: string }[]): string[] => list.map((x) => x.target);
   return [
     ...(zones('tls', of(b.tls)) ? ['tls-zone-not-in-baseline'] : []), ...(zones('waf', of(b.waf)) ? ['waf-zone-not-in-baseline'] : []), ...(there('dns', 'dns-record', of(b.dns), b.dnsZones) ? ['dns-record-not-in-baseline'] : []),
     ...(there('access', 'access-app', of(b.access)) ? ['access-app-not-in-baseline'] : []), ...(there('apiShield', 'api-operation', of(b.api), b.apiZones) ? ['api-operation-not-in-baseline'] : []),
-    ...(p.addresses.some((a) => !b.workers?.some((w) => w.target === a.target && w.addresses?.includes(a.address))) ? ['worker-address-not-in-baseline'] : []),
+    ...(p.addresses.some((a) => a.found.some((x) => !b.workers?.some((w) => w.target === a.target && w.addresses?.some((y) => y.ref === x.ref && y.revision === x.revision)))) ? ['worker-address-not-in-baseline'] : []),
+    ...(p.addresses.some((a) => a.readAt === null || old(a.readAt)) ? ['worker-addresses-not-known'] : []), ...(p.addresses.some((a) => a.outside) ? ['worker-domain-outside-scope'] : []),
     ...(p.workers.some((w) => !b.bindings.includes(w.target)) ? ['worker-bindings-not-in-baseline'] : []),
   ];
 }
@@ -115,14 +116,14 @@ export function assess({ posture, baseline, exceptions: given = null, clock, ref
   const exceptions = given === 'not-usable' ? null : given;
   const now = clock.now(), maxAge = baseline.maxAgeMinutes * 60_000;
   for (const d of [baseline, ...(exceptions ? [exceptions] : [])]) if (d.project !== posture.project || d.environment !== posture.environment) throw new Refusal('DENIED', 'the document belongs to another project or environment');
-  const checks: Check[] = [], extents: Extent[] = [], notes = new Set<string>(notNamed(posture, baseline)), findings: Finding[] = [], summary: RuleSummary[] = [];
+  // An old reading says how it was. It does not say how it is.
+  const old = (at: string | null): boolean => at !== null && now - Date.parse(at) > maxAge;
+  const checks: Check[] = [], extents: Extent[] = [], notes = new Set<string>(notNamed(posture, baseline, old)), findings: Finding[] = [], summary: RuleSummary[] = [];
   const held = new Set([...posture.controls.map((s) => s.ref), ...[posture.workers, posture.dependencies, posture.exposure, posture.buckets, posture.identity ? [posture.identity] : []].flat().map((x) => x.evidence)]);
   for (const rule of rules) {
     const ruleRef = ruleRefOf(rule);
     const judged = rule.judge(posture, baseline);
     judged.notes.forEach((n) => notes.add(n));
-    // An old reading says how it was. It does not say how it is.
-    const old = (at: string | null): boolean => at !== null && now - Date.parse(at) > maxAge;
     const nothing = (c: Check, reason: string): Check => ({ ...c, outcome: 'unknown', severity: null, conditions: [], reasons: [reason], coverage: 'none' });
     // A verdict needs a reading of this posture behind it. Anything else is no evidence, whatever the rule says.
     const own = judged.checks.map((c): Check => (c.outcome !== 'unknown' && (c.observedAt === null || !c.evidence.length || !c.evidence.every((e) => held.has(e))) ? { ...nothing(c, 'evidence-not-in-posture'), evidence: [], observedAt: null } : old(c.observedAt) ? nothing(c, 'evidence-too-old') : c));

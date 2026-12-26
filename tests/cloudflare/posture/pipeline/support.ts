@@ -137,10 +137,10 @@ const bindings = (w: () => World) => (q: Wire) => {
   ] });
 };
 const ADVISORY = { id: 'SYN-2026-0001', package: 'sample-parser', introduced: '1.0.0', fixed: '1.4.2', severity: 'high', reviewedIn: 'https://github.com/synthetic/advisories/pull/1' };
-/** The refs that `worker.inspect` with the view `routes` gives for them. */
-export const addressesOf = ({ session, scope, id }: World): string[] => {
+/** What `worker.inspect` with the view `routes` gives for them. */
+export const addressesOf = ({ session, scope, id }: World): { ref: string; revision: string }[] => {
   const on = scope.resources.find((r) => r.kind === 'worker')!;
-  return (['route', 'domain'] as const).map((kind) => session.refOf(childKeyOf({ scope, on }, kind, id(kind))));
+  return ([['route', 'api.aurora.example/*', null], ['domain', 'live.aurora.example', true]] as const).map(([kind, address, enabled]) => ({ ref: session.refOf(childKeyOf({ scope, on }, kind, id(kind))), revision: session.refOf(`address ${JSON.stringify([kind, address, enabled])}`) }));
 };
 /** A project without any deviation. `breaks` answers first. */
 export async function sound(breaks: (q: Wire, w: World) => ReturnType<typeof ok> | null = () => null, more: Options = {}) {

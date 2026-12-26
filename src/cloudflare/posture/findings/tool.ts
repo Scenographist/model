@@ -3,11 +3,11 @@ import { digestJson } from '../../../core/digest.ts';
 import type { Json } from '../../../core/json-schema.ts';
 import { Refusal } from '../../../core/refusal.ts';
 import type { ResourceKind, Result } from '../../architecture/catalog/index.ts';
-import { type AssignedScope, currentScope, type GraphSession, type Handler, unavailable } from '../../inventory/graph/index.ts';
+import { type AssignedResource, type AssignedScope, currentScope, type GraphSession, type Handler, unavailable } from '../../inventory/graph/index.ts';
 import type { Snapshots } from '../controls/index.ts';
 import { assess, type Assessment, compare } from './assess.ts';
 import { type Exceptions, parseBaseline, parseExceptions } from './contract.ts';
-import { type BindingFact, type BucketFacts, type CaptureInput, type DependencyFacts, type ExposureFacts, type GrantFact, type IdentityFacts, Kept, type Posture, type WorkerFacts } from './posture.ts';
+import { type AddressFacts, type BindingFact, type BucketFacts, type CaptureInput, type DependencyFacts, type ExposureFacts, type GrantFact, type IdentityFacts, Kept, type Posture, type WorkerFacts } from './posture.ts';
 import { MAX_SHOWN } from './operations.ts';
 import { type Rule, RULES } from './rules.ts';
 
@@ -78,6 +78,18 @@ export function createPosture({ session, controls, baselines, exceptions = () =>
     const d = finished<{ target?: string } & Partial<Pick<BucketFacts, 'developmentUrl' | 'domainsKnown' | 'domains'>>>(scope, r, 'r2', (x) => !!x.developmentUrl && !!x.domains, 'state.inspect with the view publicAccess');
     return { target: d.target, evidence: d.evidence, observedAt: d.observedAt, developmentUrl: d.developmentUrl!, domainsKnown: d.domainsKnown === true, domains: d.domains!.map(({ enabled, zoneState, domainRef }) => ({ enabled, zoneState, domainRef })) };
   }
+  /** Nobody hands these over. The session knows what `worker.inspect` with the view `routes` has read. */
+  function addressFacts(scope: AssignedScope, on: AssignedResource): AddressFacts {
+    const graph = session.graph(scope), target = refFor(scope, 'worker', on.alias);
+    const about = session.observations(scope).filter((o) => o.account === on.account && o.subject === on.providerId && o.coverage.state === 'complete');
+    // One list of domains, and one of routes for each zone of the account.
+    const lists = [about.filter((o) => o.kind === 'domain'), ...scope.zones.filter((z) => z.account === on.account).map((z) => about.filter((o) => o.kind === 'route' && o.zone === z.alias))];
+    const times = lists.map((l) => l.map((o) => o.coverage.observedAt).sort().at(-1) ?? null);
+    return {
+      target, readAt: times.includes(null) ? null : times.sort()[0]!, outside: about.some((o) => o.coverage.reasons.includes('DOMAIN_OUTSIDE_SCOPE')),
+      found: graph.edges.filter((e) => e.kind === 'routesTo' && session.refOf(e.to) === target).map((e) => ({ ref: session.refOf(e.from), revision: graph.nodes.get(e.from)?.revision ?? null })).sort((a, b) => (a.ref < b.ref ? -1 : 1)),
+    };
+  }
   function identityFacts(scope: AssignedScope, { report, observedAt }: NonNullable<CaptureInput['identity']>): IdentityFacts {
     if (report.view !== 'permissions' || !report.aliases.some((a) => a.kind === 'project' && a.alias === scope.project)) throw new Refusal('INVALID', 'only the permissions of this project can be captured');
     const fact = (g: { readonly slot: string; readonly permissionGroup: string; readonly scopeAlias: string }): GrantFact => {
@@ -108,7 +120,7 @@ export function createPosture({ session, controls, baselines, exceptions = () =>
     const times = [...snapshots, ...workers, ...(identity ? [identity] : []), ...dependencies, ...exposure, ...buckets].map((x) => x.observedAt).sort();
     if (!times.length) throw new Refusal('INVALID', 'a posture needs at least one reading');
     const without = (kind: ResourceKind, read: readonly { readonly target: string }[]): string[] => scope.resources.filter((r) => r.kind === kind).map((r) => refFor(scope, kind, r.alias)).filter((ref) => !read.some((x) => x.target === ref)).sort();
-    const graph = session.graph(scope), addresses = graph.edges.filter((e) => e.kind === 'routesTo' && e.state !== 'absent').map((e) => ({ target: session.refOf(e.to), address: session.refOf(e.from) })).sort((a, b) => (a.address < b.address ? -1 : 1));
+    const addresses = scope.resources.filter((r) => r.kind === 'worker').map((r) => addressFacts(scope, r)).sort((a, b) => (a.target < b.target ? -1 : 1));
     const body = { project: scope.project, projectRef: session.projectRef(), environment: scope.environment, observedAt: times[0]!, controls: snapshots, workers, identity, dependencies, exposure, buckets, addresses, unread: { workers: without('worker', exposure), buckets: without('r2', buckets) } };
     return postures.put(scope, { ref: session.refOf(`posture ${digestJson(body as unknown as Json)}`), ...body }).ref;
   }

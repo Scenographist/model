@@ -39,7 +39,7 @@ export const BASELINE_SCHEMA: Schema = object({
   /** A record without a review is ignored, and the assessment says so. */
   advisories: list(object({ id: SUBJECT, package: PACKAGE, introduced: VERSION, fixed: nullable(VERSION), severity: oneOf(...SEVERITIES), reviewedIn: nullable(PULL) }), 500),
   /** Which public addresses beside the assigned zones each Worker may have. A document from before these two existed still counts, and checks neither. */
-  workers: list(object({ target: REF, workersDev: bool, previewUrls: bool, /** Approved routes and custom domains, by the ref that `worker.inspect` with the view `routes` gives. */ addresses: list(REF, 200, { uniqueItems: true }) }, ['addresses']), 50),
+  workers: list(object({ target: REF, workersDev: bool, previewUrls: bool, /** Approved routes and custom domains, by the ref and the revision that `worker.inspect` with the view `routes` gives. Another address has another revision. */ addresses: list(object({ ref: REF, revision: REVISION }), 200, { uniqueItems: true }) }, ['addresses']), 50),
   /** Which public ways to the whole bucket are meant to exist. */
   buckets: list(object({ target: REF, developmentUrl: bool, customDomains: bool }), 50),
 }, ['workers', 'buckets']);
@@ -55,7 +55,7 @@ export interface Baseline {
   readonly grants: readonly { readonly slot: string; readonly group: string; readonly scopeRef: string }[] | null;
   readonly bindings: readonly string[];
   readonly advisories: readonly Advisory[];
-  readonly workers?: readonly { readonly target: string; readonly workersDev: boolean; readonly previewUrls: boolean; readonly addresses?: readonly string[] }[];
+  readonly workers?: readonly { readonly target: string; readonly workersDev: boolean; readonly previewUrls: boolean; readonly addresses?: readonly { readonly ref: string; readonly revision: string }[] }[];
   readonly buckets?: readonly { readonly target: string; readonly developmentUrl: boolean; readonly customDomains: boolean }[];
 }
 export interface Advisory { readonly id: string; readonly package: string; readonly introduced: string; readonly fixed: string | null; readonly severity: Severity; readonly reviewedIn: string | null }

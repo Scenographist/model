@@ -1,7 +1,7 @@
 // What the baseline does not name was judged by nobody, and what a second report says.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { ok, sound, value } from './support.ts';
+import { json, ok, sound, value, type World } from './support.ts';
 
 test('what was read and is not in the baseline keeps the report open, and only what is missing is said', async () => {
   // Two halves, so that a word that belongs to the other half would show.
@@ -36,10 +36,22 @@ test('a route or a custom domain that nobody approved is not a clean report', as
   const r = await extra.run();
   assert.deepEqual([r.outcome, r.open, r.assessment.findings], ['not-enough-evidence', ['worker-address-not-in-baseline'], []]);
   extra.w.clean(r);
+  // The approved route keeps its id and gets another address.
+  const moved = await (await sound((q, w) => (q.path.endsWith('/workers/routes') ? ok([{ id: w.id('route'), pattern: 'secret-admin.aurora.example/*', script: 'stage-app' }]) : null))).run();
+  assert.deepEqual([moved.outcome, moved.open], ['not-enough-evidence', ['worker-address-not-in-baseline']]);
   // A baseline that names none approves none.
   const s = await sound(), { baselineRef, documents } = s.w, whole = documents.get(baselineRef) as { workers: { addresses?: unknown }[] };
   documents.set(baselineRef, { ...whole, workers: whole.workers.map(({ addresses: _, ...x }) => x) });
   assert.deepEqual((await s.run()).open, ['worker-address-not-in-baseline']);
+});
+
+test('a custom domain in a zone of somebody else, and routes that nobody could read, are not a clean report', async () => {
+  const domain = (w: World, more: object) => ({ id: w.id('domain'), hostname: 'live.aurora.example', service: 'stage-app', zone_id: w.scope.zones[0]!.zoneId, enabled: true, ...more });
+  const out = await (await sound((q, w) => (q.path.endsWith('/workers/domains') ? ok([domain(w, {}), domain(w, { id: 'e'.repeat(32), hostname: 'live.elsewhere.example', zone_id: 'd'.repeat(32) })]) : null))).run();
+  assert.deepEqual([out.outcome, out.open], ['not-enough-evidence', ['readings-not-whole', 'worker-domain-outside-scope']]);
+  assert.ok(!JSON.stringify(out).includes('elsewhere'));
+  const dark = await (await sound((q) => (q.path.endsWith('/workers/routes') ? json({ success: false, errors: [{ code: 1 }] }, 403) : null))).run();
+  assert.deepEqual([dark.outcome, dark.open.includes('worker-addresses-not-known')], ['not-enough-evidence', true]);
 });
 
 test('the second report of a session has the queue as it is now, and not as it was', async () => {
