@@ -7,6 +7,7 @@ pub mod device;
 pub mod engine;
 pub mod precision;
 pub mod probe;
+pub mod rays;
 pub mod refusal;
 pub mod select;
 

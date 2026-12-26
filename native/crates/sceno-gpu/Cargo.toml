@@ -20,6 +20,10 @@ device-tests = []
 name = "device"
 required-features = ["device-tests"]
 
+[[test]]
+name = "rays"
+required-features = ["device-tests"]
+
 [profile.release]
 debug = false
 

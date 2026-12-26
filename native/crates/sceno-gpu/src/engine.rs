@@ -1,6 +1,7 @@
 //! One open device and bounded work on it.
 use crate::device::{classify, Kind};
 use crate::Refusal;
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{mpsc, Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -10,6 +11,13 @@ use std::time::{Duration, Instant};
 pub enum Want {
     Software,
     Hardware,
+}
+
+type Compiled = (wgpu::BindGroupLayout, wgpu::ComputePipeline);
+
+/// The error of a set of scopes, if there was one. The innermost scope is closed first.
+fn caught(scopes: [wgpu::ErrorScopeGuard; 3]) -> Option<String> {
+    scopes.into_iter().rev().map(|s| pollster::block_on(s.pop())).fold(None, |a, b| a.or(b)).map(|e| e.to_string())
 }
 
 /// All buffers of one job together.
@@ -62,6 +70,8 @@ pub struct Engine {
     pub kind: Kind,
     pub limits: wgpu::Limits,
     lost: Arc<Mutex<Option<String>>>,
+    /// Compiled once per shader, entry point and number of inputs.
+    pipelines: Mutex<HashMap<(String, String, usize), Compiled>>,
 }
 
 pub fn instance() -> wgpu::Instance {
@@ -112,7 +122,7 @@ impl Engine {
             *note.lock().unwrap() = Some(format!("{reason:?} {message}").trim().to_string());
         });
         let limits = device.limits();
-        Ok(Self { device, queue, kind: kind_of(&info), info, limits, lost })
+        Ok(Self { device, queue, kind: kind_of(&info), info, limits, lost, pipelines: Mutex::default() })
     }
 
     pub fn lost(&self) -> Option<String> {
@@ -177,19 +187,15 @@ impl Engine {
         }
     }
 
-    /// Runs a job to its end and returns the whole output, or refuses. Never part of an output.
-    pub fn run(&self, job: &Job, cancel: &Cancel) -> Result<(Vec<u8>, Timing), Refusal> {
-        let start = Instant::now();
-        let until = start + job.deadline;
-        if let Some(why) = self.lost() { return Err(Refusal::Lost(why)); }
-        self.check(job)?;
-        if cancel.is_cancelled() { return Err(Refusal::Cancelled); }
+    fn scopes(&self) -> [wgpu::ErrorScopeGuard; 3] {
+        [wgpu::ErrorFilter::Internal, wgpu::ErrorFilter::OutOfMemory, wgpu::ErrorFilter::Validation].map(|f| self.device.push_error_scope(f))
+    }
 
-        let scopes = [wgpu::ErrorFilter::Internal, wgpu::ErrorFilter::OutOfMemory, wgpu::ErrorFilter::Validation].map(|f| self.device.push_error_scope(f));
-        let caught = |scopes: [wgpu::ErrorScopeGuard; 3]| {
-            // Innermost first.
-            scopes.into_iter().rev().map(|s| pollster::block_on(s.pop())).fold(None, |a, b| a.or(b)).map(|e| e.to_string())
-        };
+    /// The pipeline of this job, compiled if this engine has not seen it.
+    fn pipeline(&self, job: &Job) -> Result<Compiled, Refusal> {
+        let key = (job.shader.to_string(), job.entry.to_string(), job.inputs.len());
+        if let Some(known) = self.pipelines.lock().unwrap().get(&key) { return Ok(known.clone()); }
+        let scopes = self.scopes();
         let module = self.device.create_shader_module(wgpu::ShaderModuleDescriptor { label: None, source: wgpu::ShaderSource::Wgsl(job.shader.into()) });
         let entry = |binding, ty| wgpu::BindGroupLayoutEntry { binding, visibility: wgpu::ShaderStages::COMPUTE, count: None,
             ty: wgpu::BindingType::Buffer { ty, has_dynamic_offset: false, min_binding_size: None } };
@@ -205,9 +211,22 @@ impl Engine {
         if let Some(e) = caught(scopes) {
             return Err(if self.lost().is_some() { self.failed(e) } else { Refusal::InvalidShader(e) });
         }
+        self.pipelines.lock().unwrap().insert(key, (layout.clone(), pipeline.clone()));
+        Ok((layout, pipeline))
+    }
+
+    /// Runs a job to its end and returns the whole output, or refuses. Never part of an output.
+    pub fn run(&self, job: &Job, cancel: &Cancel) -> Result<(Vec<u8>, Timing), Refusal> {
+        let start = Instant::now();
+        let until = start + job.deadline;
+        if let Some(why) = self.lost() { return Err(Refusal::Lost(why)); }
+        self.check(job)?;
+        if cancel.is_cancelled() { return Err(Refusal::Cancelled); }
+
+        let (layout, pipeline) = self.pipeline(job)?;
         let prepared = Instant::now();
 
-        let scopes = [wgpu::ErrorFilter::Internal, wgpu::ErrorFilter::OutOfMemory, wgpu::ErrorFilter::Validation].map(|f| self.device.push_error_scope(f));
+        let scopes = self.scopes();
         let make = |size, usage| self.device.create_buffer(&wgpu::BufferDescriptor { label: None, size, usage, mapped_at_creation: false });
         let inputs: Vec<wgpu::Buffer> = job.inputs.iter().map(|bytes| {
             let b = make(bytes.len() as u64, wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST);
