@@ -16,6 +16,11 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, BinaryIO, Final
 
+try:
+    import resource
+except ImportError:  # not on Windows
+    resource = None  # type: ignore[assignment]
+
 from .contract import LIMITS, PROTOCOL, ProtocolError
 from .frame import KEY_BYTES, Frame, FrameReader, Tensor, describe, encode_frame
 
@@ -67,9 +72,7 @@ class Worker:
     handlers: Mapping[tuple[str, int], Handler]
     profile_sha256: str | None = None
     """When set, a request for another profile is refused."""
-    devices: Sequence[Mapping[str, Any]] = field(
-        default_factory=lambda: [{"kind": "cpu", "name": "cpu", "available": True, "reason": None}]
-    )
+    devices: Sequence[Mapping[str, Any]] = field(default_factory=lambda: [{"kind": "cpu", "name": "cpu", "available": True, "reason": None}])
     max_payload_bytes: int = LIMITS["payloadBytes"]
 
 
@@ -90,9 +93,7 @@ class _Channel:
 
 
 def _peak_memory() -> int | None:
-    try:
-        import resource
-    except ImportError:
+    if resource is None:
         return None
     peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
     return peak if sys.platform == "darwin" else peak * 1024

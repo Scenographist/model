@@ -39,11 +39,9 @@ def number_text(value: int | float) -> str:
     if number == 0:
         return "0"
     # repr() gives the shortest digits that read back, as ECMAScript does.
-    sign, digit_tuple, raw_exponent = Decimal(repr(number)).as_tuple()
-    assert isinstance(raw_exponent, int)
+    sign, digit_tuple, _ = Decimal(repr(number)).as_tuple()
     digits = "".join(map(str, digit_tuple)).rstrip("0")
-    exponent = raw_exponent + len(digit_tuple) - len(digits)
-    count, point = len(digits), len(digits) + exponent
+    count, point = len(digits), Decimal(repr(number)).adjusted() + 1
     if count <= point <= 21:
         text = digits + "0" * (point - count)
     elif 0 < point <= 21:

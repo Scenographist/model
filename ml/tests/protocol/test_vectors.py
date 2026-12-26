@@ -6,6 +6,7 @@ import base64
 import io
 import json
 import unittest
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -72,7 +73,7 @@ class SharedVectors(unittest.TestCase):
                 text = case["text"]
                 if "repeat" in case:
                     text = text.replace("<long>", case["repeat"][0] * case["repeat"][1])
-                self.assertEqual(code(lambda: read_control(case["kind"], text.encode())), case["code"])
+                self.assertEqual(code(partial(read_control, case["kind"], text.encode())), case["code"])
 
     def test_frames_are_read_and_written_again_byte_for_byte(self) -> None:
         for case in VECTORS["frames"]:

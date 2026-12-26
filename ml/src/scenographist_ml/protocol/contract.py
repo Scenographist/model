@@ -72,10 +72,10 @@ def _problem(schema: dict[str, Any], value: Any, path: str) -> str | None:
 def check_control(kind: str, value: Any) -> dict[str, Any]:
     if found := _problem(_CONTRACT["schemas"][kind], value, ""):
         raise ProtocolError("CONTRACT_VIOLATION", found)
-    assert isinstance(value, dict)
-    if kind == "ready" and any(d["available"] != (d["reason"] is None) for d in value["devices"]):
+    control: dict[str, Any] = value
+    if kind == "ready" and any(d["available"] != (d["reason"] is None) for d in control["devices"]):
         raise ProtocolError("CONTRACT_VIOLATION", "a device gives a reason exactly when it is not available")
-    return value
+    return control
 
 
 def read_control(kind: str, data: bytes) -> dict[str, Any]:

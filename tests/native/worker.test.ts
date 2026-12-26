@@ -9,9 +9,11 @@ import { type Ask, NativeWorker, type WorkerSpec } from '../../src/native/worker
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const python = ['/usr/bin/python3', '/usr/local/bin/python3', '/opt/homebrew/bin/python3'].find((p) => existsSync(p));
 const skip = python ? false : 'no python3 on this machine';
+// The same tests run a program in another language when this names it: cargo build --example fixture.
+const native = process.env['SCENO_NATIVE_FIXTURE'];
 const capabilities = ['test.echo', 'test.wait', 'test.trouble'].map((name) => ({ name, version: 1 }));
 const spec = (change: Partial<WorkerSpec> = {}): WorkerSpec => ({
-  command: python as string, args: ['-s', '-B', 'tests/native/fixtures/worker.py'], cwd: root, env: { PYTHONPATH: `${root}ml/src` },
+  ...(native ? { command: native, args: [] } : { command: python as string, args: ['-s', '-B', 'tests/native/fixtures/worker.py'], env: { PYTHONPATH: `${root}ml/src` } }), cwd: root,
   runtime: { name: 'fixture', version: '1' }, capabilities, evidence: ['fixture'], graceMs: 300, ...change,
 });
 const sha = 'a'.repeat(64);
@@ -90,10 +92,10 @@ test('a process that crashes, is deaf or writes rubbish is ended, and never used
 });
 
 test('a process that is not the expected one does not start', { skip }, async () => {
-  const start = (change: Partial<WorkerSpec>): Promise<string> => NativeWorker.start(spec(change)).then(async (w) => { await w.close(); return 'started'; }, (e: { code: string }) => e.code);
+  const start = (change: { [K in keyof WorkerSpec]?: WorkerSpec[K] | undefined }): Promise<string> => NativeWorker.start(spec(change as Partial<WorkerSpec>)).then(async (w) => { await w.close(); return 'started'; }, (e: { code: string }) => e.code);
   assert.deepEqual(await Promise.all([
     start({ runtime: { name: 'fixture', version: '2' } }), start({ capabilities: [{ name: 'test.other', version: 1 }] }), start({ command: '/nowhere/program' }),
-    start({ args: ['-c', 'import time; time.sleep(60)'], startMs: 100 }), start({ args: ['-c', 'pass'] }), start({ args: ['-c', 'print("hello" * 20)'] }),
+    start({ command: python, args: ['-c', 'import time; time.sleep(60)'], startMs: 100 }), start({ command: python, args: ['-c', 'pass'] }), start({ command: python, args: ['-c', 'print("hello" * 20)'] }),
   ]), ['RUNTIME_MISMATCH', 'CAPABILITY_MISSING', 'WORKER_NOT_STARTED', 'WORKER_NOT_READY', 'WORKER_ENDED', 'BAD_MAGIC']);
 });
 
