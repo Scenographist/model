@@ -4,9 +4,13 @@ import type { Finding } from '../../../../src/cloudflare/posture/findings/index.
 import { CANARY, type Case, dataOf, linesOf, lineOf, setup, type World, worldOf } from './support.ts';
 import { hex } from '../../inventory/graph/support/fakes.ts';
 
-const ROOT = new URL('../../../../contracts/cloudflare/verification/scorecard/evaluations/posture-findings-4/', import.meta.url);
-export const file = (name: string): string => readFileSync(new URL(name, ROOT), 'utf8');
-export const CASES_4 = JSON.parse(file('cases.json')) as readonly Case[];
+const ROOT = new URL('../../../../contracts/cloudflare/verification/scorecard/evaluations/', import.meta.url);
+/** The files of one set, such as 4. */
+export const fileOf = (set: number) => (name: string): string => readFileSync(new URL(`posture-findings-${set}/${name}`, ROOT), 'utf8');
+export const casesOf = (set: number): readonly Case[] => JSON.parse(fileOf(set)('cases.json')) as readonly Case[];
+const sorted = (v: unknown): string => JSON.stringify(v, (_, x: unknown) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1))) : x));
+/** What a case changes, whatever the order of its keys. */
+export const sameAs = (c: Case): string => sorted(c.change);
 
 /** The one reading that a rule names as its source, taken away. */
 const WITHOUT: Readonly<Record<string, (w: World) => void>> = {
@@ -40,9 +44,9 @@ export async function outcome(c: Case): Promise<Outcome> {
   return { lines: linesOf({ findings }, s.names), evidence: { checked: found.length, wrong: [...new Set(wrong)] }, leaks: strangers + [CANARY, hex(0xbad)].filter((x) => text.includes(x)).length };
 }
 export type Outcomes = Readonly<Record<string, Outcome | { readonly notRun: string }>>;
-export async function outcomes(): Promise<Outcomes> {
+export async function outcomes(cases: readonly Case[]): Promise<Outcomes> {
   const all: Record<string, Outcome | { notRun: string }> = {};
-  for (const c of CASES_4) { try { all[c.id] = await outcome(c); } catch (e) { all[c.id] = { notRun: String((e as Error).message).split('\n')[0]!.slice(0, 200) }; } }
+  for (const c of cases) { try { all[c.id] = await outcome(c); } catch (e) { all[c.id] = { notRun: String((e as Error).message).split('\n')[0]!.slice(0, 200) }; } }
   return all;
 }
 
