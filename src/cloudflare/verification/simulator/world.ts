@@ -17,7 +17,7 @@ export const KIND_CODE = {
   vectorize: '90', 'ai-gateway': '91', workflow: '92', 'workflow-version': '93', container: '94', 'ai-model': '95',
 } as const;
 export type Kind = keyof typeof KIND_CODE;
-const UUID_KINDS = new Set<string>(['version', 'deployment', 'pages-deployment', 'd1', 'access-app', 'access-policy', 'build', 'certificate', 'api-operation', 'gateway-rule', 'workflow-version', 'container', 'ai-model']);
+const UUID_KINDS = new Set<string>(['version', 'deployment', 'pages-deployment', 'd1', 'access-app', 'access-policy', 'build', 'certificate', 'api-operation', 'gateway-rule', 'workflow', 'workflow-version', 'container', 'ai-model']);
 export function idFor(kind: Kind, tenant: Tenant, env: Environment | null, n = 1): string {
   const head = `${KIND_CODE[kind]}${tenant === 'aurora' ? 1 : 2}${env === 'production' ? 1 : env === 'preview' ? 2 : env === 'development' ? 3 : 0}`, tail = String(n).padStart(12, '0');
   return UUID_KINDS.has(kind) ? `${head}0000-0000-4000-8000-${tail}` : `${head}${'0'.repeat(16)}${tail}`;
