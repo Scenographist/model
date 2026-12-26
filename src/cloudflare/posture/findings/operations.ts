@@ -12,7 +12,7 @@ const LOCAL: Evidence = { kind: 'synthetic', source: 'Scenographist/model issue 
 export const MAX_SHOWN = 500;
 const CODES = list(CODE, 60, { uniqueItems: true });
 const WHY = list(oneOf(...PROBLEMS), PROBLEMS.length, { minItems: 1, uniqueItems: true });
-const USE = object({ state: oneOf('none', 'used', 'not-usable'), rejected: list(object({ position: int(1, 200), id: CODE, problems: WHY }, ['id']), 200) });
+export const USE = object({ state: oneOf('none', 'used', 'not-usable'), rejected: list(object({ position: int(1, 200), id: CODE, problems: WHY }, ['id']), 200) });
 const words = (pick: (r: (typeof RULES)[number]) => string): Schema => oneOf(...new Set(RULES.map(pick)));
 const PROPOSAL = object({ tool: { const: 'change.plan' }, action: oneOf('configure', 'create', 'update'), kind: oneOf('access.policy', 'dns.record', 'waf.rule', 'worker.settings', 'zone.setting'), targetRef: REF, needs: list(oneOf('target', 'desiredRef', 'snapshotRef', 'ownerRef'), 4, { uniqueItems: true }) }, ['targetRef']);
 /** All text in a finding is one of the rules' own sentences, so nothing from a provider can appear in it. */
@@ -23,7 +23,7 @@ export const FINDING: Schema = object({
   exception: object({ id: CODE, state: oneOf('active', 'expired', 'not-yet-valid', 'does-not-cover', 'invalid'), expiresAt: UTC, problems: WHY }, ['id', 'expiresAt', 'problems']),
 }, ['subject', 'observedAt', 'exception']);
 const COUNT = int(0, 100_000);
-const SUMMARY = object({ ruleRef: REF, ruleId: oneOf(...RULE_IDS), ruleVersion: int(1, 1000), passed: COUNT, deviations: COUNT, missing: COUNT, accepted: COUNT });
+export const SUMMARY: Schema = object({ ruleRef: REF, ruleId: oneOf(...RULE_IDS), ruleVersion: int(1, 1000), passed: COUNT, deviations: COUNT, missing: COUNT, accepted: COUNT });
 const OUTCOME = oneOf('pass', 'deviation', 'unknown', 'not-there');
 export const CHANGE: Schema = object({ targetRef: REF, subject: SUBJECT, verdict: oneOf(...VERDICTS), reasons: CODES, before: OUTCOME, after: OUTCOME }, ['subject']);
 
