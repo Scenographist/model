@@ -115,6 +115,9 @@ test('a paper may speak only of files it rests on, itself or through its sources
   const { graph, show } = world(), d = new Downstream<string>(graph, (value) => value.split(' ').map(hex));
   d.add(paper('h', { rests: [rests(show)], value: 'photo font crop' }), 'member');
   d.add(paper('r', { kind: 'report', from: ['h'], value: 'photo' }), 'member');
+  // A list written by somebody who also had the seal loads, but the paper is not read.
+  const papers = d.save().papers.map((p) => (p.id === 'h' ? { ...p, value: 'texture' } : p)), back = new Downstream<string>(graph, (value) => value.split(' ').map(hex), { papers, seal: digestOf(papers) });
+  assert.deepEqual([back.standing('synthetic', 'h', 'member').reasons, back.standing('synthetic', 'r', 'member').reasons], [['file-not-listed'], ['source-paper-fell']]);
   for (const over of [{ rests: [rests(show)] }, { kind: 'report', from: ['h'] }] as const) assert.throws(() => d.add(paper('x', { ...over, value: 'photo texture' }), 'member'), { code: 'file-not-listed' });
 });
 
