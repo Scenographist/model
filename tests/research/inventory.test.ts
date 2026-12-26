@@ -89,3 +89,12 @@ test("a run that is not complete, or a table in another role, is not ready", () 
   const want = (role: "original" | "evidence") => [{ name: "a", path: "a.tsv", tab: null, role, why: "" }];
   assert.deepEqual([readiness(owned, own, want("original"), []).ready, readiness(owned, { ...own, complete: false }, want("original"), []).ready, readiness(owned, own, want("evidence"), []).ready], [true, false, false]);
 });
+
+test("a table without a license column leaves the license in doubt, and column order hides no copy", () => {
+  const src = (id: string, header: string[], row: string[], columns: Record<string, string>): SourceSpec => ({ id, bytes: tsv(header, [row]), over: { columns } });
+  const all = { id: "I", version: "V", license: "L" };
+  const silent = inventory(run([src("a", ["I", "V", "L"], ["A", "1", "MIT"], all), src("b", ["I", "V"], ["A", "1"], { id: "I", version: "V" })]).report)[0]!;
+  assert.deepEqual([silent.conflicts, silent.rights], [["license"], "disputed"]);
+  const copies = inventory(run([src("a", ["I", "V", "L"], ["A", "1", "MIT"], all), src("b", ["L", "V", "I"], ["MIT", "1", "A"], all), src("c", ["I", "V", "L"], ["A", "2", "MIT"], all)]).report)[0]!;
+  assert.deepEqual(copies.duplicates, ["b:2"]);
+});

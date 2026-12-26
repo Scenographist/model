@@ -235,9 +235,10 @@ export function reconcile(value: unknown, inputs: Inputs): Report {
         if (applies) reached.add(value = row.values.to as string);
       }
       // An original that leaves a field empty differs from one that fills it in, unless a correction settled the field.
-      const empty = history.filter((row) => row.role === "original" && row.values[field] === ""), split = reached.size === 1 && empty.length > 0 && stated.some((row) => row.role === "original");
+      // A table without a license column says nothing about the license either, and that is not consent.
+      const empty = history.filter((row) => row.role === "original" && (row.values[field] === "" || (field === "license" && row.values[field] === undefined))), split = reached.size === 1 && empty.length > 0 && stated.some((row) => row.role === "original");
       if (split || stated.some((row) => !reached.has(row.values[field] as string)))
-        conflicts.push({ field, values: [...group(split ? [...stated, ...empty] : stated, (row) => row.values[field] as string)].map(([v, r]) => ({ value: v, locators: r.map((x) => x.locator) })) });
+        conflicts.push({ field, values: [...group(split ? [...stated, ...empty] : stated, (row) => row.values[field] ?? "")].map(([v, r]) => ({ value: v, locators: r.map((x) => x.locator) })) });
       else if (value !== undefined) current[field] = value;
     }
     for (const row of fixes) if (row.disposition === "quarantined") settle(row, "correction-unmatched", "unknown-field");
