@@ -89,6 +89,8 @@ Coverage assumptions:
 - A pass needs evidence. The `summary` counts what passed, so an empty list of
   findings with nothing passed means that nothing was checked.
 - Evidence older than `maxAgeMinutes` of the baseline is missing evidence.
+- A verdict counts only with a reading of the captured posture behind it. Without one it is missing evidence
+  (`evidence-not-in-posture`), also when a rule says that all is well.
 - Account-wide firewall rulesets are not read (#90). So a `waf-phase` finding has
   medium confidence at most.
 - A skip rule in an earlier firewall phase can switch off a later one. That is a
@@ -126,6 +128,21 @@ the worst 500 are shown with the warning `truncated`. The counts always cover al
 An exception names one rule version, one resource, one subject if there is one,
 and each condition that it accepts. It has a reason, and a person who asked and
 another who approved. It ends after at most 90 days.
+
+**An exception that is not valid covers nothing, and it hides nothing.** The finding stays a deviation with its evidence, and its
+`exception` has the state `invalid` with the `problems`. The answer lists every such entry in `exceptions.rejected` and warns
+with `exception-rejected`. The other entries still count.
+
+| Problem | Meaning |
+| --- | --- |
+| `self-approved` | One person asked and approved |
+| `no-approver` | Nobody approved, or not a person |
+| `no-end`, `too-long` | It has no end after its approval, or ends more than 90 days after it |
+| `id-used-twice` | Two entries have one id. Neither counts, since nobody can say which one was approved |
+| `malformed` | Anything else that does not fit the schema, such as no conditions |
+
+A document that does not fit around its entries counts for nothing as a whole: `exceptions.state` is `not-usable`. A document
+of another project or environment, or one that does not exist, is refused as before.
 
 An exception does not cover a new condition. If `full` was accepted and the mode
 becomes `flexible`, the finding is a deviation again with `does-not-cover`. A new

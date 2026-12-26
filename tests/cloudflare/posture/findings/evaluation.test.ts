@@ -7,7 +7,7 @@ import { RULES } from '../../../../src/cloudflare/posture/findings/index.ts';
 import { CASES_4, file, measure, type Outcomes, outcomes } from './evaluation.ts';
 
 interface Manifest { digests: Record<string, string>; rules: string[]; people: number; independentReviewer: null; what: string }
-const manifest = JSON.parse(file('manifest.json')) as Manifest, record = JSON.parse(file('record.json')) as { manifest: string; measured: object; asWritten: { notRun: Record<string, string> } };
+const manifest = JSON.parse(file('manifest.json')) as Manifest, record = JSON.parse(file('record.json')) as { manifest: string; asWritten: { notRun: Record<string, string> } };
 const { labels } = JSON.parse(file('labels.json')) as { labels: Record<string, string[][]> };
 
 test('the cases and labels are the frozen ones, and the record does not call them independent', () => {
@@ -37,10 +37,11 @@ const CHANGED = RULES.filter((r) => !manifest.rules.includes(`${r.id}@${r.versio
 test('every rule of an evaluated version gives the recorded answers again', async () => {
   const now = await outcomes(), found = JSON.parse(file('found.json')) as { asWritten: Record<string, string[]> };
   const kept = (lines: readonly string[]): string[] => lines.filter((l) => !CHANGED.includes(l.split('|')[2]!));
-  assert.deepEqual(Object.fromEntries(Object.entries(now).flatMap(([id, o]) => ('lines' in o ? [[id, kept(o.lines)]] : []))), Object.fromEntries(Object.entries(found.asWritten).map(([id, l]) => [id, kept(l)])));
-  assert.deepEqual(Object.fromEntries(Object.entries(now).flatMap(([id, o]) => ('notRun' in o ? [[id, o.notRun]] : []))), record.asWritten.notRun);
-  const measured = JSON.parse(JSON.stringify(measure(now, labels))) as object;
-  if (!CHANGED.length) assert.deepEqual(measured, record.measured);
+  const refused = Object.keys(record.asWritten.notRun), lines = (id: string): readonly string[] => { const o = now[id]!; return 'lines' in o ? o.lines : [o.notRun]; };
+  assert.deepEqual(Object.fromEntries(Object.keys(now).filter((id) => !refused.includes(id)).map((id) => [id, kept(lines(id))])), Object.fromEntries(Object.entries(found.asWritten).map(([id, l]) => [id, kept(l)])));
+  // The run on record refused these, because one exception was not valid. Now the exception alone falls away. The record stays.
+  const deviations = (all: readonly string[]): string[] => all.filter((l) => l.startsWith('deviation|')).sort();
+  assert.deepEqual([refused, refused.map((id) => deviations(lines(id)))], [['set4a-012', 'set4a-015', 'set4b-048', 'set4b-049'], refused.map((id) => deviations(labels[id]!.map((l) => l.join('|'))))]);
   // The cases are no longer unseen, so what a newer version gives here is a check and no score.
   assert.ok(CHANGED.length < RULES.length, 'no rule has the evaluated version any more: this record needs a successor');
 });

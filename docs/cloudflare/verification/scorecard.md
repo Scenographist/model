@@ -119,7 +119,8 @@ are the same inside the set. The agents had not seen those cases. The last row l
 
 - **Four cases have no answer** (`set4a-012`, `set4a-015`, `set4b-048`, `set4b-049`). An exception is longer than 90 days, or one person asked for it and
   approved it. The tool then refuses the whole request, and does not report the finding without the exception. Nothing passes, but nobody
-  sees the deviation either. All four judgements expect it. Whether to change this is open.
+  sees the deviation either. All four judgements expect it. This was a fault, and it is repaired since: such an exception alone counts for
+  nothing. All four deviations are found now. That is a check on known cases, so the numbers above stay as they are.
 - **`set4a-039` is a miss.** A rule skips the managed ruleset that the next rule runs. The labels say that nothing protects. The tool says that it does not know.
 - **`set4a-077` and `set4b-014` are two misses and three wrong findings.** They have undeclared secrets by name, and the labels count them by type. The reader of
   #86 never gives such a name, so this cannot happen behind it. The rule text does not say so.

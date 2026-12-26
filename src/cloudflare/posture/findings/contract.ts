@@ -61,17 +61,21 @@ export interface Baseline {
 export interface Advisory { readonly id: string; readonly package: string; readonly introduced: string; readonly fixed: string | null; readonly severity: Severity; readonly reviewedIn: string | null }
 
 /** Deviations that people accepted, each for one rule version, one target, named conditions and a limited time. */
-export const EXCEPTIONS_SCHEMA: Schema = object({
-  schema: { const: 'sceno.cloudflare.posture-exceptions/v1' }, ...shared, reviewedIn: PULL,
-  entries: list(object({
-    id: CODE, ruleRef: REF, targetRef: REF, subject: nullable(SUBJECT), conditions: list(CODE, 60, { minItems: 1, uniqueItems: true }), reason: CODE, requestedBy: PERSON, approvedBy: PERSON, approvedAt: UTC, expiresAt: UTC,
-  }), 200),
+const ENTRY: Schema = object({
+  id: CODE, ruleRef: REF, targetRef: REF, subject: nullable(SUBJECT), conditions: list(CODE, 60, { minItems: 1, uniqueItems: true }), reason: CODE, requestedBy: PERSON, approvedBy: PERSON, approvedAt: UTC, expiresAt: UTC,
 });
+const MAX_ENTRIES = 200, HEAD = { schema: { const: 'sceno.cloudflare.posture-exceptions/v1' }, ...shared, reviewedIn: PULL } as const;
+export const EXCEPTIONS_SCHEMA: Schema = object({ ...HEAD, entries: list(ENTRY, MAX_ENTRIES) });
 export interface Exception {
   readonly id: string; readonly ruleRef: string; readonly targetRef: string; readonly subject: string | null; readonly conditions: readonly string[]; readonly reason: string;
   readonly requestedBy: string; readonly approvedBy: string; readonly approvedAt: string; readonly expiresAt: string;
 }
-export interface Exceptions { readonly schema: string; readonly ref: string; readonly revision: string; readonly project: string; readonly environment: Environment; readonly reviewedIn: string; readonly entries: readonly Exception[] }
+export interface Exceptions { readonly schema: string; readonly ref: string; readonly revision: string; readonly project: string; readonly environment: Environment; readonly reviewedIn: string; readonly entries: readonly Exception[]; /** Entries that count for nothing. */ readonly rejected: readonly Rejected[] }
+/** Why an exception can never count. */
+export const PROBLEMS = ['malformed', 'no-approver', 'self-approved', 'no-end', 'too-long', 'id-used-twice'] as const;
+export type Problem = (typeof PROBLEMS)[number];
+/** An exception that never counts. What it tried to cover is there only if it can be read. */
+export interface Rejected { /** Place in the document, from 1. */ readonly position: number; readonly id?: string; readonly ruleRef?: string; readonly targetRef?: string; readonly subject?: string | null; readonly problems: readonly Problem[] }
 export const MAX_EXCEPTION_DAYS = 90;
 
 /** Three plain numbers. Anything else, such as a pre-release or a range, cannot be placed. */
@@ -93,14 +97,31 @@ export function parseBaseline(value: unknown): Baseline {
   for (const a of b.advisories) if (a.fixed !== null && !isBefore(versionNumbers(a.introduced)!, versionNumbers(a.fixed)!)) throw new Refusal('INVALID', `advisory ${a.id} is fixed before it was introduced`);
   return b;
 }
+/** One bad entry must not hide the deviation that it is about, and must not take the good ones with it. So each is judged alone, and a bad one covers nothing. */
 export function parseExceptions(value: unknown): Exceptions {
-  const e = parsed<Exceptions>(EXCEPTIONS_SCHEMA, value, 'exceptions');
-  if (!once(e.entries.map((x) => x.id))) throw new Refusal('INVALID', 'two exceptions have one id');
-  for (const x of e.entries) {
-    const [from, to] = [Date.parse(x.approvedAt), Date.parse(x.expiresAt)];
-    if (x.requestedBy === x.approvedBy) throw new Refusal('INVALID', `exception ${x.id} was approved by the person who asked for it`);
-    if (!(to > from && to - from <= MAX_EXCEPTION_DAYS * 86_400_000)) throw new Refusal('INVALID', `exception ${x.id} needs an end, at most ${MAX_EXCEPTION_DAYS} days after its approval`);
-  }
-  return e;
+  const field = (e: unknown, key: string): unknown => (typeof e === 'object' && e !== null && Object.hasOwn(e, key) ? (e as Record<string, unknown>)[key] : undefined);
+  const all = structuredClone(field(value, 'entries'));
+  if (!Array.isArray(all) || all.length > MAX_ENTRIES) throw new Refusal('INVALID', 'exceptions need a list of entries');
+  const head = parsed<Omit<Exceptions, 'entries' | 'rejected'>>(object(HEAD), Object.fromEntries(Object.entries(value as object).filter(([k]) => k !== 'entries')), 'exceptions');
+  const ids = all.map((e) => field(e, 'id')), entries: Exception[] = [], rejected: Rejected[] = [];
+  all.forEach((e: unknown, i) => {
+    const fits = (schema: Schema, key: string): boolean => validate(schema, field(e, key)).valid;
+    const problems = new Set<Problem>();
+    if (!fits(PERSON, 'approvedBy')) problems.add('no-approver');
+    else if (field(e, 'approvedBy') === field(e, 'requestedBy')) problems.add('self-approved');
+    if (!fits(UTC, 'expiresAt')) problems.add('no-end');
+    else if (fits(UTC, 'approvedAt')) {
+      const days = (Date.parse(field(e, 'expiresAt') as string) - Date.parse(field(e, 'approvedAt') as string)) / 86_400_000;
+      if (!(days > 0)) problems.add('no-end');
+      else if (days > MAX_EXCEPTION_DAYS) problems.add('too-long');
+    }
+    if (ids[i] !== undefined && ids.filter((id) => id === ids[i]).length > 1) problems.add('id-used-twice');
+    // The approver and the end have words of their own, so the rest is looked at with good ones.
+    if (typeof e !== 'object' || e === null || !validate(ENTRY, { ...e, approvedBy: 'person:a', expiresAt: '2000-01-01T00:00:00.000Z' }).valid) problems.add('malformed');
+    if (!problems.size) { entries.push(e as Exception); return; }
+    const keep = (key: string, schema: Schema): object => (fits(schema, key) ? { [key]: field(e, key) } : {});
+    rejected.push({ position: i + 1, ...keep('id', CODE), ...keep('ruleRef', REF), ...keep('targetRef', REF), ...keep('subject', nullable(SUBJECT)), problems: PROBLEMS.filter((p) => problems.has(p)) });
+  });
+  return { ...head, entries, rejected };
 }
 export const contentOf = (document: Baseline | Exceptions): string => digestJson(document);
