@@ -5,13 +5,14 @@
  */
 import { digestJson } from '../../../core/digest.ts';
 import { CLOCK_SLACK_MS, EVENT_CODES, EVENT_KINDS, join, timeline, type EvidenceEvent } from './events.ts';
-import { parseBucket, parseChange, parseEvent, parsePair, parseResource, parseReview, type Bucket, type Change, type Component, type Facts, type Read, type ReleasePair, type Window } from './facts.ts';
+import { isNote, parseBucket, parseChange, parseEvent, parsePair, parseResource, parseReview, type Bucket, type Change, type Component, type Facts, type Read, type ReleasePair, type Window } from './facts.ts';
 
 /**
  * Errors count from 1 in 100 requests, from five on, and as a rise when they
  * are at least twice as frequent as before. Below 100 requests a rate says little.
+ * A queue is in trouble from 1,000 messages on, or when one has waited an hour.
  */
-export const RULES = { minRequests: 100, minErrors: 5, badRate: 100, ratio: 2, backlog: 1_000, nearMs: 15 * 60_000, minEvents: 3, maxBuckets: 10_000, maxChanges: 200 } as const;
+export const RULES = { minRequests: 100, minErrors: 5, badRate: 100, ratio: 2, backlog: 1_000, oldestSeconds: 3_600, nearMs: 15 * 60_000, minEvents: 3, maxBuckets: 10_000, maxChanges: 200 } as const;
 /** Small enough that the longest answer fits into the 64 KiB of the server. */
 export const MOST = { parts: 50, signals: 50, effects: 3, causes: 8, refs: 5 } as const;
 export type Level = 'correlation' | 'hypothesis' | 'verified';
@@ -99,7 +100,7 @@ function runs(resourceRef: string, all: readonly (Span & Cohort & { readonly bad
 }
 
 export function investigate(f: Facts, window: Window, now: number): Investigation {
-  const missing = new Set<string>(), notes = new Set<string>(), end = Math.min(window.to, now);
+  const missing = new Set<string>(), notes = new Set<string>((Array.isArray(f.notes) ? f.notes : []).filter(isNote).slice(0, 10)), end = Math.min(window.to, now);
   const id = (...parts: unknown[]): string => `ref_${digestJson(['incident', f.releaseRef, ...parts]).slice(0, 32)}`;
   /** Reads one source, item by item. */
   function take<T>(name: string, r: Read<T>, parse: (v: unknown) => T | null, max: number): { items: T[]; complete: boolean } {
@@ -150,16 +151,21 @@ export function investigate(f: Facts, window: Window, now: number): Investigatio
     }
     const b = buckets.filter((x) => x.resourceRef === ref && x.versionRef === null), queue = component === 'queue';
     if (!b.length) { missing.add('metrics-missing'); state('unknown', 'metrics-missing'); continue; }
+    /** Messages without an age may be stuck, and an old message in an empty queue cannot be. Neither shows a queue that works. */
+    const isFull = (x: Bucket): boolean => x.backlog! >= RULES.backlog || (x.backlog! > 0 && (x.oldestAgeSeconds ?? 0) >= RULES.oldestSeconds), isVague = (x: Bucket): boolean => x.backlog !== null && !isFull(x) && (x.backlog > 0) !== (typeof x.oldestAgeSeconds === 'number');
+    const vague = queue && b.some(isVague);
+    if (vague) missing.add('message-age-unknown');
     const measured = b.every((x) => (queue ? x.backlog !== null : x.requests !== null && x.errors !== null)), covered = measured && b[0]!.from <= window.from && b.at(-1)!.to >= end && b.every((x, i) => i === 0 || x.from === b[i - 1]!.to);
     if (!covered) missing.add('metrics-gap');
-    const all = queue ? b.filter((x) => x.backlog !== null).map((x) => ({ from: x.from, to: x.to, requests: 0, errors: 0, bad: x.backlog! >= RULES.backlog, peak: x.backlog! })) : slices(b).map((x) => ({ ...x, peak: 0 }));
+    const all = queue ? b.filter((x) => x.backlog !== null && !isVague(x)).map((x) => ({ from: x.from, to: x.to, requests: 0, errors: 0, bad: isFull(x), peak: x.backlog! })) : slices(b).map((x) => ({ ...x, peak: 0 }));
     const found = runs(ref, all);
     for (const r of found) signal(queue ? 'queue-backlog' : 'error-rate', ref, r.from, r.to, queue ? r.peak : r.total.errors);
     // Trouble that is no rise over what was measured before is still trouble, but nothing in this window started it.
     (queue ? delays : rises).push(...found.map((r) => { const before = cohort(all.filter((x) => x.to <= r.from)); return queue || compare(before, r.total) === 'risen' ? r : { ...r, began: { from: -Infinity, to: r.began.to } }; }));
     const last = found.at(-1), rest = cohort(all.filter((x) => !last || x.from >= last.to)), enough = queue || rest.requests >= RULES.minRequests;
-    if (last && last.to >= all.at(-1)!.to && all.at(-1)!.to >= b.at(-1)!.to) state('degraded', queue ? 'backlog' : 'error-rate');
+    if (last && last.to >= all.at(-1)!.to && all.at(-1)!.to >= b.at(-1)!.to) state('degraded', !queue ? 'error-rate' : last.peak >= RULES.backlog ? 'backlog' : 'messages-stuck');
     else if (!covered || !metrics.complete) state('unknown', 'metrics-incomplete');
+    else if (vague) state('unknown', 'message-age-unknown');
     else if (!enough) state('unknown', 'too-little-traffic');
     else if (disagree(ref, cohort(b).errors)) { missing.add('metrics-and-logs-disagree'); state('unknown', 'logs-disagree'); }
     else state('healthy', last ? 'recovered' : queue ? 'backlog-low' : 'errors-low');

@@ -4,14 +4,14 @@ import { inputSchema, int, list, object, oneOf, outputSchema, STATUS_OF, text, U
 import { isShownWhole, money, QUANTITY_PLACES, show } from './amount.ts';
 import { METRICS, type Metric, type Rate } from './rates.ts';
 import { Alerts, checkBudget, detect, type Budget, type Sample, type Thresholds } from './signals.ts';
-import { allocate, billed, estimate, forProject, latest, measure, total, type Allocation, type Charge, type Line, type Measured, type Meter, type Period, type Rule } from './usage.ts';
+import { allocate, billed, estimate, forProject, isMeter, isMetric, latest, mayBe, measure, sift, total, type Allocation, type Charge, type Line, type Measured, type Meter, type Period, type Rule } from './usage.ts';
 
 export const KINDS = ['usage', 'history', 'estimate', 'anomaly'] as const;
 export type Kind = (typeof KINDS)[number];
 
 /** Why a provider source is not used. Nothing in here is switched on by this module. */
 export const SOURCES = {
-  analytics: { route: 'POST /graphql', needs: 'the reviewed queries of #91', state: 'pending' },
+  analytics: { route: 'POST /graphql', needs: 'a reading of the whole account for a whole period', state: 'pending' },
   history: { route: 'GET /accounts/{account_id}/billing/history', needs: 'Billing Read', state: 'restricted' },
   billableUsageAlpha: { route: 'GET /accounts/{account_id}/billable-usage', needs: 'Billing Read and access to the alpha', state: 'alpha' },
   billableUsage: { route: 'GET /accounts/{account_id}/billable/usage', needs: 'Billing Read and a separate check', state: 'restricted' },
@@ -73,7 +73,7 @@ const least = (all: readonly Line['coverage'][]): Line['coverage'] => (!all.leng
 const listed = (c: Line['coverage'], gaps: readonly string[]): Line['coverage'] => (c === 'complete' && gaps.includes('metrics-not-listed') ? 'partial' : c);
 const cut = (notes: readonly string[]): string[] => [...new Set(notes)].slice(0, 10);
 
-interface Settled { readonly items: readonly Meter[]; readonly repeats: number; readonly disputed: readonly Meter[] }
+interface Settled { readonly items: readonly Meter[]; readonly repeats: number; readonly disputed: readonly Meter[]; /** Meters that cannot be put in order or in a period. */ readonly torn: readonly Meter[] }
 
 export class UsageInspector {
   readonly #source: UsageSource;
@@ -97,19 +97,21 @@ export class UsageInspector {
   async #meters(period: Period, signal: AbortSignal): Promise<Settled | null> {
     const all = await this.#source.meters(period, signal);
     if (!all) return null;
-    const { items, repeats, disputed } = latest(all);
-    return { items, repeats, disputed };
+    const { good, bad } = sift(all, isMeter), { items, repeats, disputed } = latest(good);
+    return { items, repeats, disputed, torn: bad };
   }
+  /** Whether an unreadable meter may be about these resources: it names one of them, or none that anybody owns. */
+  #about(m: Meter | null, among?: ReadonlySet<string>): boolean { return !among || !this.#facts.owner.has(String(m?.resourceRef)) || among.has(m!.resourceRef); }
   /** Metrics that were measured or should have been, for the resources in `among`. */
-  #metrics({ items: meters, disputed }: Settled, among?: ReadonlySet<string>): Metric[] {
+  #metrics({ items: meters, disputed, torn }: Settled, among?: ReadonlySet<string>): Metric[] {
     const expected = Object.entries(this.#facts.reports ?? {}).filter(([, refs]) => refs.some((x) => !among || among.has(x))).map(([m]) => m as Metric);
-    return [...new Set([...[...meters, ...disputed].filter((m) => !among || among.has(m.resourceRef)).map((m) => m.metric), ...expected])].sort();
+    return [...new Set([...[...meters, ...disputed].filter((m) => !among || among.has(m.resourceRef)).map((m) => m.metric), ...torn.filter((m) => this.#about(m, among) && isMetric(m?.metric)).map((m) => m.metric), ...expected])].sort();
   }
   /** One metric over the resources that should report it. Without that list the sum can only be partial. */
   #sum(metric: Metric, all: Settled, period: Period, now: number, among?: ReadonlySet<string>): Measured {
     const m = this.#plainSum(metric, all.items, period, now, among);
-    if (!all.disputed.some((d) => d.metric === metric && (!among || among.has(d.resourceRef)))) return m;
-    return { ...m, coverage: m.coverage === 'complete' ? 'partial' : m.coverage, notes: [...m.notes, 'conflicting-meters'] };
+    const why = [...(all.disputed.some((d) => d.metric === metric && (!among || among.has(d.resourceRef))) ? ['conflicting-meters'] : []), ...(all.torn.some((x) => mayBe(x, metric) && this.#about(x, among)) ? ['unreadable-meters'] : [])];
+    return why.length ? { ...m, coverage: m.coverage === 'complete' ? 'partial' : m.coverage, notes: [...m.notes, ...why] } : m;
   }
   #plainSum(metric: Metric, meters: readonly Meter[], period: Period, now: number, among?: ReadonlySet<string>): Measured {
     const own = among ? meters.filter((m) => among.has(m.resourceRef)) : meters, listed = this.#facts.reports?.[metric]?.filter((x) => !among || among.has(x));
@@ -124,10 +126,10 @@ export class UsageInspector {
     if (!all) return { unavailable: 'usage-not-readable' };
     const owned = new Set(this.#mine(project)), now = this.#clock.now(), seen = this.#metrics(all, owned).map((metric) => this.#sum(metric, all, period, now, owned));
     const gaps = this.#gaps(period), lags = seen.flatMap((m) => (m.lagMs === null ? [] : [m.lagMs]));
-    return { warnings: [...gaps, ...(seen.length ? [] : ['no-meters']), ...(all.repeats ? ['repeats-dropped'] : []), ...(seen.some((m) => m.provisional && m.quantity !== null) ? ['provisional'] : [])], data: {
+    return { warnings: [...gaps, ...(seen.length ? [] : ['no-meters']), ...(all.repeats ? ['repeats-dropped'] : []), ...(all.torn.some((m) => this.#about(m, owned)) ? ['unreadable-meters'] : []), ...(seen.some((m) => m.provisional && m.quantity !== null) ? ['provisional'] : [])], data: {
       ...this.#base('usage', period), basis: 'measured', coverage: listed(least(seen.map((m) => m.coverage)), gaps), attribution: seen.length ? 'resource' : 'none',
       hasUnallocated: all.items.some((m) => !this.#facts.owner.has(m.resourceRef)), ...(lags.length ? { lagMs: Math.max(...lags) } : {}), bound: 'unknown', unknownLines: seen.filter((m) => m.quantity === null).length, alerts: [],
-      lines: seen.map((m) => ({ metric: m.metric, unit: m.unit, ...(m.quantity === null ? {} : { quantity: show(m.quantity, QUANTITY_PLACES) }), bound: m.quantity === null ? 'unknown' : m.coverage === 'complete' && !m.provisional ? 'exact' : 'at-least', coverage: m.coverage, notes: cut([...(m.provisional ? ['provisional'] : []), ...m.notes]) })),
+      lines: seen.map((m) => ({ metric: m.metric, unit: m.unit, ...(m.quantity === null ? {} : { quantity: show(m.quantity, QUANTITY_PLACES) }), bound: m.quantity === null || m.notes.includes('unreadable-meters') ? 'unknown' : m.coverage === 'complete' && !m.provisional ? 'exact' : 'at-least', coverage: m.coverage, notes: cut([...(m.provisional ? ['provisional'] : []), ...m.notes]) })),
     } };
   }
 
@@ -148,13 +150,14 @@ export class UsageInspector {
       return { byProject, complete };
     };
     const notes: string[] = [];
-    let lines: (Line & { readonly resourceRef?: string | null; readonly lagMs?: number | null })[], coverage: Line['coverage'], credits: readonly Pick<Charge, 'metric' | 'resourceRef'>[] = [];
-    if (kind === 'history') { const b = billed(all!.items, period, all!.closed); lines = b.lines; coverage = b.coverage; notes.push(...b.notes); credits = b.credits.filter((c) => { const p = c.resourceRef === null ? undefined : owner.get(c.resourceRef); return p === undefined || p === project; }); } else {
+    let lines: (Line & { readonly resourceRef?: string | null; readonly lagMs?: number | null })[], coverage: Line['coverage'], credits: readonly Pick<Charge, 'metric' | 'resourceRef'>[] = [], torn = false;
+    if (kind === 'history') { const b = billed(all!.items, period, all!.closed); lines = b.lines; coverage = b.coverage; notes.push(...b.notes); const mayConcern = (ref: string | null): boolean => { const p = ref === null ? undefined : owner.get(ref); return p === undefined || p === project; }; credits = b.credits.filter((c) => mayConcern(c.resourceRef)); torn = b.unreadable.some(mayConcern); } else {
       lines = this.#metrics(meters!).map((metric) => { const m = this.#sum(metric, meters!, period, now); return { ...estimate(m, period, { subscribedOn, ...(rates ? { rates } : {}) }), lagMs: m.lagMs }; });
       const gaps = this.#gaps(period);
       notes.push(...gaps);
       coverage = listed(least(lines.map((l) => l.coverage)), gaps);
       if (lines.some((l) => l.notes.includes('provisional'))) notes.push('provisional');
+      if (meters!.torn.length) { notes.push('unreadable-meters'); torn = true; }
       notes.push('estimate-is-not-a-bill', 'plan-fee-not-included');
     }
     const parts: { line: Line; own: Allocation[] }[] = [];
@@ -175,7 +178,7 @@ export class UsageInspector {
     if (credits.length) notes.push('uncertain-credits');
     // A project's part can only be complete if nothing is left that could belong to it.
     const mine = parts.map(({ line, own }): Line => ({ ...line, ...(credits.some((c) => c.metric === line.metric) ? { bound: 'unknown' } : {}), amount: line.amount === null ? null : own.reduce((x, p) => x + p.amount, 0n) }));
-    const t = total(mine), loose = open || hasUnallocated || hidden > 0 || coverage !== 'complete', sum = { ...t, bound: t.amount === null || credit || credits.length ? 'unknown' as const : loose ? 'at-least' as const : t.bound };
+    const t = total(mine), loose = open || hasUnallocated || hidden > 0 || coverage !== 'complete', sum = { ...t, bound: t.amount === null || credit || credits.length || torn ? 'unknown' as const : loose ? 'at-least' as const : t.bound };
     const how = new Set(parts.flatMap((p) => p.own.map((a) => a.how))), lags = lines.flatMap((l) => (typeof l.lagMs === 'number' ? [l.lagMs] : []));
     const alerts: OutAlert[] = [], b = budgets.get(project);
     if (b) {
@@ -216,7 +219,7 @@ export class UsageInspector {
       alerts.push({ signal: 'usage', metric, state: a.state, ...(a.state === 'unknown' ? { reason: a.reason } : {}), ...(a.state === 'raised' || a.state === 'new-usage' ? { delivery: this.#alerts.raise({ project, signal: 'usage', subject: metric, occasion: String(period.from) }, t.cooldownMs) } : {}) });
     }
     const gaps = this.#gaps(period);
-    return { warnings: [...gaps, ...(alerts.length ? [] : ['no-meters'])], data: { ...this.#base('anomaly', period), basis: 'measured', coverage: listed(least(coverage), gaps), attribution: alerts.length ? 'resource' : 'none', hasUnallocated: false, bound: 'unknown', unknownLines: 0, lines: [], alerts } };
+    return { warnings: [...gaps, ...(all.torn.some((m) => this.#about(m, mine)) ? ['unreadable-meters'] : []), ...(alerts.length ? [] : ['no-meters'])], data: { ...this.#base('anomaly', period), basis: 'measured', coverage: listed(least(coverage), gaps), attribution: alerts.length ? 'resource' : 'none', hasUnallocated: false, bound: 'unknown', unknownLines: 0, lines: [], alerts } };
   }
 }
 
@@ -229,7 +232,8 @@ export function usageBroker(inspector: UsageInspector, targets: ReadonlyMap<stri
     if (targets.get(String(input['target'])) !== session.project) return no('DENIED');
     const w = input['window'] as { from: string; to: string }, r = await inspector.inspect(session.project, input['kind'] as Kind, { from: Date.parse(w.from), to: Date.parse(w.to) }, signal);
     if ('unavailable' in r) return no('UNAVAILABLE', [r.unavailable]);
-    const partial = r.data.coverage !== 'complete' || r.data.unknownLines > 0 || r.warnings.includes('provisional'), data = r.data as unknown as Result['data'];
+    // A cost that nobody can put a bound on is no whole answer, whatever was read.
+    const partial = r.data.coverage !== 'complete' || (r.data.basis !== 'measured' && r.data.bound === 'unknown') || r.data.unknownLines > 0 || r.warnings.includes('provisional'), data = r.data as unknown as Result['data'];
     return partial ? { ...base, status: 'partial', data, warnings: r.warnings, error: { code: 'PARTIAL', retryable: false } } : { ...base, status: 'ok', data, warnings: r.warnings };
   } };
 }

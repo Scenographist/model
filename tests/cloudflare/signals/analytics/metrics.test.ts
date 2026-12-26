@@ -63,6 +63,8 @@ test('zero, no row and lost rows are three different answers', async () => {
   const partial = await setup([invocations(0, 5, 1), invocations(1, 0, 0)], { partial: 1 }).ask('requests');
   const p = partial.data as unknown as Data;
   assert.deepEqual([partial.status, partial.warnings, states(p), p.completeness, p.total], ['partial', ['partial-answer'], ['measured', 'measured', 'unknown'], 'partial', undefined], 'after an error a missing row proves nothing');
+  assert.equal(d['totalOf'], 'some-steps', 'the step without a row is not in the total');
+  assert.equal((await setup([invocations(0, 5, 1), invocations(1, 0, 0), invocations(2, 1, 0)]).look('requests'))['totalOf'], 'every-step');
   const empty = await setup([]).look('requests');
   assert.deepEqual([states(empty), empty.total, empty['lagSeconds']], [['no-rows', 'no-rows', 'no-rows'], undefined, undefined], 'nothing at all is not a total of zero');
 });
@@ -133,6 +135,9 @@ test('a malformed point makes its own step unknown, not zero', async () => {
   }
   const status = await setup([http(0, 200, 5), http(0, 999, 5), http(1, 200, 1)]).ask('http-status', span(0, 2));
   assert.deepEqual([status.status, (status.data as unknown as Data).completeness], ['partial', 'partial']);
+  // A row outside the window means that the answer is not the one asked for, so an empty step proves nothing.
+  const strayed = await setup([invocations(0, 1, 0), invocations(7, 1, 0)]).ask('requests');
+  assert.deepEqual([states(strayed.data as unknown as Data), strayed.warnings], [['measured', 'unknown', 'unknown'], ['row-outside-window']]);
   const doubled = await setup([invocations(0, 5, 0), invocations(0, 5, 0)]).ask('requests');
   assert.deepEqual([states(doubled.data as unknown as Data)[0], doubled.warnings], ['unknown', ['malformed-item']], 'a repeated group is neither added nor dropped');
 });
@@ -172,6 +177,13 @@ test('retention that shrinks: old steps are marked, and not asked for', async ()
   assert.deepEqual([gone.status, gone.warnings, s.calls().length - calls], ['unavailable', ['older-than-retention'], 1]);
 });
 
+test('an error next to readable limits makes the whole answer partial, and is named', async () => {
+  const s = setup([invocations(0, 1, 0), invocations(1, 1, 0), invocations(2, 1, 0)]), answer = s.w.answer;
+  s.w.answer = async (a, signal) => { const r = await answer(a, signal); return (a.operation.includes('-limits/') ? { ...r, partialErrors: 1 } : r) as ReturnType<typeof page>; };
+  const r = await s.ask('requests'), d = r.data as unknown as Data;
+  assert.deepEqual([r.status, r.warnings, d.completeness, d.total, states(d)], ['partial', ['partial-answer'], 'partial', undefined, ['measured', 'measured', 'measured']]);
+});
+
 test('what the plan does not allow is not asked for', async () => {
   for (const [limits, want] of [
     [{ enabled: false }, ['unavailable', 'dataset-not-enabled']], [{ ...LIMITS, maxDuration: 3600 }, ['denied', 'window-too-long-for-dataset']], [{ ...LIMITS, maxPageSize: 100 }, ['unavailable', 'dataset-limits-too-low']],
@@ -184,7 +196,8 @@ test('what the plan does not allow is not asked for', async () => {
 });
 
 test('a step that has not ended is open, and not part of the total', async () => {
-  const d = await setup([invocations(28, 10, 0), invocations(29, 20, 0), invocations(30, 1, 0)]).look('requests', span(28, 32));
+  const r = await setup([invocations(28, 10, 0), invocations(29, 20, 0), invocations(30, 1, 0)]).ask('requests', span(28, 32)), d = r.data as unknown as Data;
+  assert.deepEqual([r.status, r.warnings, d.completeness, d['totalOf']], ['partial', ['steps-still-open'], 'partial', 'some-steps']);
   assert.deepEqual([states(d), d.items[2]!['value'], d.total, d['lagSeconds']], [['measured', 'open', 'open', 'open'], 1, { value: 10 }, 0]);
 });
 
@@ -250,6 +263,17 @@ test('a queue that grows, is emptied, and stops answering in full', async () => 
   s.clock.advance(60_000);
   const missing = await at(3, null, s.clock.now() + 60_000);
   assert.deepEqual([missing.status, missing.warnings, (missing.data as unknown as Data).items[0]], ['partial', ['clock-disagrees', 'field-missing'], { at: new Date(s.clock.now()).toISOString(), state: 'measured', value: 3 }]);
+  // Each in a session of its own, so that no earlier look decides.
+  const old = s.clock.now() - 60_000, said = async (count: number, bytes: number, oldest: number) => { const r = await setup([], { queue: () => ({ backlog_count: count, backlog_bytes: bytes, oldest_message_timestamp_ms: oldest }) }).ask('queue-backlog'); return [r.status, r.warnings, (r.data as unknown as Data).completeness]; };
+  assert.deepEqual([await said(5_000, 1, 0), await said(0, 0, old - HOUR)], [['partial', ['oldest-unknown'], 'partial'], ['partial', ['queue-contradictory'], 'partial']], 'messages without an age may be stuck, and an empty queue holds no old message');
+  for (const odd of [[5_000, 1, 0], [0, 0, old - HOUR]] as const) {
+    let look: readonly [number, number, number] = odd;
+    const q = setup([], { queue: () => ({ backlog_count: look[0], backlog_bytes: look[1], oldest_message_timestamp_ms: look[2] }) });
+    await q.ask('queue-backlog');
+    look = [0, 0, 0];
+    q.clock.advance(60_000);
+    assert.ok((await q.ask('queue-backlog')).warnings.includes('earlier-look-incomplete'), 'and the next look does not forget it');
+  }
   assert.deepEqual([(await at(null, null, null)).status, (await at('5', -1, 1.5)).status], ['failed', 'failed']);
   s.clock.advance(24 * HOUR);
   assert.equal(((await at(1, 1, 0)).data as unknown as Data).items.length, 1, 'looks are kept for a day');
@@ -348,7 +372,7 @@ test('a step that ended a moment ago may still grow', async () => {
 
 test('sixty looks at a queue: the present is first, and an incomplete one is not forgotten', async () => {
   let n = 0;
-  const s = setup([], { queue: () => ({ backlog_count: n, backlog_bytes: n === 30 ? null : 1, oldest_message_timestamp_ms: 0 }) });
+  const s = setup([], { queue: () => ({ backlog_count: n, backlog_bytes: n === 30 ? null : 1, oldest_message_timestamp_ms: s.clock.now() - 1_000 }) });
   for (n = 1; n < 60; n++) { await s.ask('queue-backlog'); s.clock.advance(1_000); }
   const r = await s.ask('queue-backlog');
   const d = r.data as unknown as Data;

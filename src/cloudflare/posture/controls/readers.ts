@@ -118,10 +118,11 @@ export const readAccessApps = (read: Read, on: On, held: ReadonlySet<string>): P
 });
 
 export interface AccessPolicy { readonly id: string; readonly precedence: number | null; readonly decision: string | null; readonly shared: Tri; readonly admits: readonly string[]; readonly requires: readonly string[]; readonly excludes: readonly string[]; readonly readable: boolean }
-/** The kinds of condition in a list, each once. Null when the list is not one. */
+/** The kinds of condition in a list, each once. Null when the list is not one, also when it is `null`. The provider need not send an empty `require` or `exclude`, so a missing one is empty. */
 const audiences = (v: unknown, key: string, needed: boolean): readonly string[] | null => {
-  if (!has(v, key)) return needed ? null : [];
-  const conditions = (v as Record<string, unknown>)[key];
+  if (!isPlainObject(v)) return null;
+  if (v[key] === undefined) return needed ? null : [];
+  const conditions = v[key];
   if (!Array.isArray(conditions) || (needed && !conditions.length)) return null;
   const kinds = new Set<string>();
   for (const c of conditions) {
@@ -139,7 +140,7 @@ export const readAccessPolicies = (read: Read, on: On, app: string): Promise<Col
     const [admits, requires, excludes] = [audiences(item, 'include', true), audiences(item, 'require', false), audiences(item, 'exclude', false)];
     const decision = listed(stringAt(item, 'decision', WORD), DECISIONS) ?? null;
     return {
-      id, precedence: countAt(item, 'precedence') ?? null, decision, shared: tri(has(item, 'reusable') ? boolAt(item, 'reusable') : false),
+      id, precedence: countAt(item, 'precedence') ?? null, decision, shared: tri(boolAt(item, 'reusable')),
       admits: admits ?? [], requires: requires ?? [], excludes: excludes ?? [], readable: decision !== null && admits !== null && requires !== null && excludes !== null,
     };
   },

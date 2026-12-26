@@ -5,13 +5,21 @@
    "requestId": "00000000-0000-4000-8000-0000000000aa",
    "status": "ok",
    "data": {
-    "snapshotRef": "ref_642868698abd188d46e972099186f42af9478f17",
+    "snapshotRef": "ref_4281165712482cc236a4ba803168f63bf4d2a839",
     "target": "ref_7e53c5110caada56685397735a2288dd8337b3d5",
     "parts": [
      {
       "source": "dns",
       "coverage": "complete",
       "reasons": [],
+      "observedAt": "2026-01-01T00:00:00.000Z"
+     },
+     {
+      "source": "other-dns-records",
+      "coverage": "not-read",
+      "reasons": [
+       "not-read"
+      ],
       "observedAt": "2026-01-01T00:00:00.000Z"
      }
     ],
@@ -256,7 +264,7 @@
    "requestId": "00000000-0000-4000-8000-0000000000aa",
    "status": "ok",
    "data": {
-    "snapshotRef": "ref_9e1f1e317403d3142ee195226e588086947c11d8",
+    "snapshotRef": "ref_cbe4669c9722ab90366074a0ba908e39922b0bfa",
     "target": "ref_16f31d86dd4a5982b966ed316e1d5c106f2c07c7",
     "parts": [
      {
@@ -269,6 +277,14 @@
       "source": "access-policies",
       "coverage": "complete",
       "reasons": [],
+      "observedAt": "2026-01-01T00:00:00.000Z"
+     },
+     {
+      "source": "other-access-apps",
+      "coverage": "not-read",
+      "reasons": [
+       "not-read"
+      ],
       "observedAt": "2026-01-01T00:00:00.000Z"
      }
     ],
@@ -311,7 +327,7 @@
       "state": "observed",
       "reasons": [],
       "position": 2,
-      "shared": "no",
+      "shared": "unknown",
       "admits": [
        "everyone"
       ],
@@ -337,7 +353,7 @@
       "state": "observed",
       "reasons": [],
       "position": 1,
-      "shared": "no",
+      "shared": "unknown",
       "admits": [
        "everyone"
       ],
@@ -359,13 +375,21 @@
    "requestId": "00000000-0000-4000-8000-0000000000aa",
    "status": "ok",
    "data": {
-    "snapshotRef": "ref_a5085a7e96e8d29b730700ce53328db11a34075a",
+    "snapshotRef": "ref_dc209c3e966b77344d5b337ebe085e822a231851",
     "target": "ref_7e53c5110caada56685397735a2288dd8337b3d5",
     "parts": [
      {
       "source": "api-operations",
       "coverage": "complete",
       "reasons": [],
+      "observedAt": "2026-01-01T00:00:00.000Z"
+     },
+     {
+      "source": "other-api-operations",
+      "coverage": "not-read",
+      "reasons": [
+       "not-read"
+      ],
       "observedAt": "2026-01-01T00:00:00.000Z"
      },
      {
@@ -481,7 +505,7 @@
   "requestId": "00000000-0000-4000-8000-0000000000aa",
   "status": "partial",
   "data": {
-   "snapshotRef": "ref_77b91bf2579f89097da6ae774cc9aa06bda7404e",
+   "snapshotRef": "ref_7e83b4cd9ce66c360684099e8e0e86c60ccc95c2",
    "target": "ref_7e53c5110caada56685397735a2288dd8337b3d5",
    "parts": [
     {
@@ -489,6 +513,14 @@
      "coverage": "unavailable",
      "reasons": [
       "not-found"
+     ],
+     "observedAt": "2026-01-01T00:00:00.000Z"
+    },
+    {
+     "source": "other-api-operations",
+     "coverage": "not-read",
+     "reasons": [
+      "not-read"
      ],
      "observedAt": "2026-01-01T00:00:00.000Z"
     },

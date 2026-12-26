@@ -183,8 +183,8 @@
   "requestId": "00000000-0000-4000-8000-0000000000aa",
   "status": "partial",
   "data": {
-   "assessmentRef": "ref_b30a33f8fe19e210756b5f6ce2f2419205d089cf",
-   "snapshotRef": "ref_b31139b275894ffbf9fe127dafa4d8907890f2a9",
+   "assessmentRef": "ref_60892588f862ab2bef5808de269ee29f49b7272c",
+   "snapshotRef": "ref_19d9f6b17576be18b4f535e9e531cbe7b45a2c17",
    "baselineRef": "ref_3071832405e841b5d07d61d5cccbb43a3ccf3337",
    "summary": [
     {
@@ -369,7 +369,7 @@
      "severity": "high",
      "confidence": "high",
      "evidenceRefs": [
-      "ref_31de790d2eee8f64d552a025c51cff77206ac693"
+      "ref_5bc7051796303fe94fb400b976a8e69595f229fc"
      ],
      "source": "controls.inspect/dns",
      "observedAt": "2026-01-01T00:00:00.000Z",

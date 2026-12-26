@@ -116,12 +116,14 @@ export function createMetrics({ session, maxCalls = 100 }: MetricsOptions): Metr
       const { points, strays } = pointsOf(plan);
       const broken = rows.some((r) => r.n === null) || new Set(rows.map((r) => `${r.at} ${r.key}`)).size !== rows.length;
       const lost = askedFrom > from || cut || strays > 0 || broken;
-      const warnings = [...codesOf(coverage), ...(askedFrom > from ? ['older-than-retention'] : []), ...(cut ? ['row-limit-reached'] : []), ...(strays ? ['row-outside-window'] : []), ...(broken ? ['malformed-item'] : [])];
+      const open = points.some((p) => p.state === 'open');
+      const warnings = [...codesOf(asked.coverage), ...codesOf(coverage), ...(open ? ['steps-still-open'] : []), ...(askedFrom > from ? ['older-than-retention'] : []), ...(cut ? ['row-limit-reached'] : []), ...(strays ? ['row-outside-window'] : []), ...(broken ? ['malformed-item'] : [])];
       const good = points.filter((p) => p.state === 'measured' || p.state === 'unknown').flatMap((p) => p.rows);
       const all = [asked.coverage, coverage];
-      const facts = beside(points, step, all, lost);
+      const facts = beside(points, step, all, lost || open);
       const total = SERIES[name].total as readonly string[];
-      const whole = facts.completeness === 'complete' && good.length > 0;
+      // Open steps are left out of a total. Lost ones forbid it.
+      const whole = !lost && all.every((c) => c.state === 'complete') && good.length > 0;
       const seen = highest(rows);
       const sampling = seen > 1 ? { state: 'estimated', interval: seen } : seen && !broken && !holes ? { state: 'exact', interval: seen } : { state: 'unknown' };
       const folded = whole && total.length ? FOLD[name](good).fields : {};
@@ -131,7 +133,7 @@ export function createMetrics({ session, maxCalls = 100 }: MetricsOptions): Metr
           unit: SERIES[name].unit, sampling: { method: 'adaptive', ...sampling }, ...facts, resolution,
           source: { dataset: SOURCES[family].dataset, queryId: documentOf(family, resolution).id }, ...(askedFrom > from ? { retainedFrom: new Date(kept).toISOString() } : {}),
           // Of steps that no longer grow, and only when none is missing.
-          ...(whole && total.length ? { total: Object.fromEntries(total.filter((k) => k in folded).map((k) => [k, folded[k]!])) } : {}),
+          ...(whole && total.length ? { total: Object.fromEntries(total.filter((k) => k in folded).map((k) => [k, folded[k]!])), totalOf: points.every((p) => p.state === 'measured' || p.state === 'unknown') ? 'every-step' : 'some-steps' } : {}),
         },
       };
     });
@@ -146,17 +148,19 @@ export function createMetrics({ session, maxCalls = 100 }: MetricsOptions): Metr
     // The provider says 0 when it does not know the oldest message.
     const oldest = look.oldest === null || look.oldest === 0 ? null : now - look.oldest;
     const ahead = oldest !== null && oldest < 0;
+    // Messages whose age nobody knows may be stuck. An old message in an empty queue cannot be.
+    const ageless = look.oldest === 0 && (look.messages ?? 0) > 0, odd = oldest !== null && look.messages === 0;
     const fields = defined({ value: look.messages, bytes: look.bytes, oldestAgeSeconds: oldest === null || ahead ? null : Math.floor(oldest / 1000) });
     const missing = Object.values(look).some((v) => v === null);
     const by = looksFor(scope);
-    const kept = [...(by.get(node.key) ?? []).filter((l) => l.at > now - DAY && l.at < now), { at: now, fields, lacks: missing || ahead }].slice(-MAX_POINTS);
+    const kept = [...(by.get(node.key) ?? []).filter((l) => l.at > now - DAY && l.at < now), { at: now, fields, lacks: missing || ahead || ageless || odd }].slice(-MAX_POINTS);
     by.set(node.key, kept);
     const points = kept.map((l) => ({ at: l.at, state: 'value' in l.fields ? 'measured' as const : 'unknown' as const, rows: [{ at: l.at, key: '', n: {} }], fields: l.fields }));
     const before = kept.slice(0, -1).some((l) => l.lacks);
     return {
       // The present comes first, so that it is on the first page.
-      items: points.map((p) => ({ at: new Date(p.at).toISOString(), state: p.state, ...p.fields })).reverse(), observedAt: [coverage.observedAt], warnings: [...codesOf(coverage), ...(missing ? ['field-missing'] : []), ...(ahead ? ['clock-disagrees'] : []), ...(before ? ['earlier-look-incomplete'] : [])],
-      beside: { unit: 'messages', sampling: { method: 'none', state: 'approximate' }, ...beside(points, 0, [coverage], missing || ahead || before), source: { dataset: 'queue-metrics', queryId: 'queue-now' } },
+      items: points.map((p) => ({ at: new Date(p.at).toISOString(), state: p.state, ...p.fields })).reverse(), observedAt: [coverage.observedAt], warnings: [...codesOf(coverage), ...(missing ? ['field-missing'] : []), ...(ahead ? ['clock-disagrees'] : []), ...(ageless ? ['oldest-unknown'] : []), ...(odd ? ['queue-contradictory'] : []), ...(before ? ['earlier-look-incomplete'] : [])],
+      beside: { unit: 'messages', sampling: { method: 'none', state: 'approximate' }, ...beside(points, 0, [coverage], missing || ahead || ageless || odd || before), source: { dataset: 'queue-metrics', queryId: 'queue-now' } },
     };
   });
 

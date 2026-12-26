@@ -49,6 +49,7 @@
     "badRate": 100,
     "ratio": 2,
     "backlog": 1000,
+    "oldestSeconds": 3600,
     "nearMs": 900000,
     "minEvents": 3,
     "maxBuckets": 10000,

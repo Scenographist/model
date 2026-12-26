@@ -80,6 +80,37 @@ test('late usage inside the included quantity still keeps the total open', async
   assert.deepEqual([r.data.amount, r.data.bound, r.data.alerts[0]!.state, r.warnings.includes('provisional')], ['0.9000', 'at-least', 'unknown', true]);
 });
 
+test('a charge or a meter that cannot be read keeps a budget from being safe', async () => {
+  const budgets: Facts['budgets'] = new Map([['stage', { currency: 'USD', amount: '10.00', alertAt: [50, 100] }]]), own: Charge = { ...CHARGES[0]!, resourceRef: REFS.stageApi, amount: '1.00' };
+  const s = setup({ budgets });
+  s.source.chargeList = [own];
+  const clean = await s.inspect('history');
+  assert.deepEqual([clean.data.amount, clean.data.bound, clean.data.alerts[0]!.state], ['1.0000', 'exact', 'within']);
+  const { revision: _none, ...lost } = own;
+  for (const odd of [{ ...own, id: 'b', revision: undefined, amount: '50.00' }, { ...lost, id: 'c', amount: '70.00' }, { ...own, id: 'd', period: { from: NaN, to: NaN }, amount: '50.00' }] as never[]) {
+    s.source.chargeList = [own, odd];
+    const h = await s.inspect('history');
+    assert.deepEqual([h.data.amount, h.data.bound, h.data.coverage, h.data.alerts[0]!.state, h.warnings], ['1.0000', 'unknown', 'partial', 'unknown', ['unreadable-charges']]);
+  }
+  s.source.chargeList = [own, { ...own, id: 'b', revision: NaN, resourceRef: REFS.galleryApi }];
+  assert.equal((await s.inspect('history')).data.bound, 'at-least', 'it is about the other project');
+
+  s.source.meterList = [...METERS, { ...METERS[0]!, id: 'z', revision: undefined as never, quantity: '90000000' }];
+  const e = await s.inspect('estimate'), u = await s.inspect('usage'), theirs = await s.inspect('usage', 'gallery'), a = await s.inspect('anomaly', 'stage', hour(9));
+  assert.deepEqual([e.data.bound, e.data.coverage, e.data.alerts[0]!.state, e.warnings.includes('unreadable-meters')], ['unknown', 'partial', 'unknown', true]);
+  assert.deepEqual([u.data.coverage, u.data.lines.find((l) => l.metric === 'workers.requests')!.bound, u.data.lines.find((l) => l.metric === 'workers.cpu-ms')!.bound, u.warnings], ['partial', 'unknown', 'exact', ['unreadable-meters']]);
+  assert.deepEqual([theirs.data.coverage, theirs.warnings, a.warnings.includes('unreadable-meters')], ['complete', [], true]);
+});
+
+test('a cost without any bound is a partial answer', async () => {
+  const s = setup({ rules: [] }), window = { from: new Date(PERIOD.from).toISOString(), to: new Date(PERIOD.to).toISOString() };
+  const r = await s.broker.call({ tool: 'usage.inspect', input: { v: 1, requestId: 'r1', target: REFS.stage, kind: 'history', window } }, { project: 'stage' } as TrustedSession, NEVER);
+  assert.ok(r.status === 'partial');
+  assert.deepEqual([(r.data as unknown as UsageData).coverage, (r.data as unknown as UsageData).bound, r.error?.code], ['complete', 'unknown', 'PARTIAL']);
+  // Measured units have no bound of their own, and that is no gap.
+  assert.equal((await s.broker.call({ tool: 'usage.inspect', input: { v: 1, requestId: 'r2', target: REFS.stage, kind: 'usage', window } }, { project: 'stage' } as TrustedSession, NEVER)).status, 'ok');
+});
+
 test('a corrected meter counts once, for its last owner and period', async () => {
   const s = setup(), m = METERS[0]!;
   s.source.meterList = [...METERS, { ...m, revision: 2, resourceRef: REFS.galleryApi, id: m.id }];

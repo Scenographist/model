@@ -41,7 +41,7 @@ export class FixtureUsage implements UsageSource {
   chargeList: readonly Charge[] | null = CHARGES;
   closed = true;
   reads = 0;
-  async meters(p: Period): Promise<readonly Meter[] | null> { this.reads++; return this.meterList?.filter((m) => m.from < p.to && m.to > p.from) ?? null; }
+  async meters(p: Period): Promise<readonly Meter[] | null> { this.reads++; return this.meterList?.filter((m) => !(m.from >= p.to || m.to <= p.from)) ?? null; }
   async charges(): ReturnType<UsageSource['charges']> { this.reads++; return this.chargeList && { items: this.chargeList, closed: this.closed }; }
 }
 const NOTHING = Object.fromEntries(Object.keys(METRICS).map((m) => [m, []])) as unknown as Record<Metric, readonly string[]>;

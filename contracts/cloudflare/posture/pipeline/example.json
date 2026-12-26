@@ -1019,7 +1019,7 @@
    "worker-address-not-in-baseline"
   ],
   "baselineRef": "ref_3071832405e841b5d07d61d5cccbb43a3ccf3337",
-  "assessmentRef": "ref_58059b74d3634c66180122fcc8b883b2831ce779",
+  "assessmentRef": "ref_be07829c0bf6c8ce01904dd8c45f89b9cb29cb83",
   "exceptions": {
    "state": "none",
    "rejected": []
@@ -1136,7 +1136,7 @@
     "severity": "critical",
     "confidence": "high",
     "evidenceRefs": [
-     "ref_3121359b027b1caa5ac566019b2244764eaa2ed4"
+     "ref_0fd061c1ece30453ec01bc645c4e6ce2eb1b1da0"
     ],
     "source": "controls.inspect/access",
     "observedAt": "2026-01-02T06:00:00.000Z",
@@ -1488,5 +1488,5 @@
   "Nothing was probed. No address, page, object or row was requested.",
   "A proposal is not a plan and not an approval. It names no value."
  ],
- "ref": "ref_3c2c7de88c676522d6ec1653557ae9df074bc722"
+ "ref": "ref_4ea96c2e35f336234ad81a7f2f0d401cf7aca854"
 }
