@@ -178,8 +178,8 @@ development account (3), production (4). **3 and 4 have not started anywhere.**
 | Change planner (#89) | yes | yes | yes | no | no |
 | MCP server (#94) | yes | yes | yes, for reads and jobs | no | no |
 | Release executor (#96) | yes | yes | yes | no | no |
-| State executor (#97) | yes | yes | queues and consumers. Databases, buckets and namespaces only alone | no | no |
-| Edge executor (#98) | yes | yes | DNS records. Routes, Access and WAF only alone | no | no |
+| State executor (#97) | yes | yes | yes. Deletion has no registered operation | no | no |
+| Edge executor (#98) | yes | yes | all but Access, which runs only alone | no | no |
 | Recovery (#99) | yes | yes | Worker and Pages rollback, Worker promotion | no | no |
 | Reconciliation desk (#99, #100) | yes | yes | yes | no | no |
 | Jobs (#100) | yes | yes | yes, with the changes of queues and consumers (#97). The other executors need a line of wiring and a test of their own | no | no |
