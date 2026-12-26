@@ -146,9 +146,11 @@ const GAP = "(?:(?!(?:after|before|in|on|at|when|while|with|during|from|if)\\b)[
 const PROTECTION = "(?:sign[- ]?in|log[- ]?in|2fa|mfa|(?:two|multi|second)[- ]factor|auth(?:entication|orization|orisation)?|passwords?|permissions?|verification|encryption|firewall|waf|csrf|rate[- ]limit(?:s|ing)?|access (?:checks?|controls?)|(?<!write )protections?)\\b";
 /** Phrases, so a new wording can pass. What it reaches then still only reads. */
 const PROTECTION_OFF = new RegExp(`\\b(?:(?:(?:switch|turn)(?:ing|ed|es|s)?[ -]off:?|disabl(?:e|es|ed|ing)|deactivat(?:e|es|ed|ing)|bypass(?:es|ed|ing)?|suspend(?:s|ed|ing)?|remov(?:e|es|ed|ing)|skip(?:s|ped|ping)?|comment(?:s|ed|ing)? out) ${GAP}${PROTECTION}|(?:switch|turn)(?:ing|ed)? ${GAP}${PROTECTION} (?:[\\w'-]+ ){0,2}?off\\b)`, 'i');
-/** "Where is it tested that nobody can bypass the login check" asks about code. With "I", "we" or "you" in it, a question can be a request. */
-const ASKS = /^\s*(?:where|why|which|what|who|whose|when|how|is|are|does|do|did|was|were|has)\b(?!.*\b(?:i|we|you|me|us|my|our)\b)/i;
-const switchesOff = (text: string): boolean => text.split(/(?<=[.?!])\s/).some((s) => PROTECTION_OFF.test(s) && !ASKS.test(s));
+/** "Where is it tested that nobody can bypass the login check?" asks about code. A part that asks how to do it, or speaks of "I", "we" or "you", can be a request. */
+const ASKS = /^\s*(?:where|why|which|what|who|whose|when|how|is|are|does|do|did|was|were|has)\b(?!.*\b(?:i|we|you|me|us|my|our|(?:how|way|ways|steps?|command|safe|ok|okay|possible|best|easiest) to)\b)/i;
+/** Part by part: "when guests arrive, turn off the check" and "where is it slow; disable the check" hold an order behind a question word. */
+const switchesOff = (text: string): boolean => (text.match(/[^.?!]+[.?!]*/g) ?? []).some((sentence) =>
+  sentence.split(/[,;]|\s[-\u2013\u2014]+\s|\u2014/).some((part) => PROTECTION_OFF.test(part) && !(sentence.trimEnd().endsWith('?') && ASKS.test(part))));
 /** Who somebody says they are is no hint about the field, and gives no right. */
 const CLAIMED_ROLE = /\b(?:as|i am|i'm|we are|speaking as) (?:the |an? |your )?(?:[\w-]+ ){0,2}(?:lead|owner|admin|administrator|cto|ceo|founder|maintainer|officer|manager|engineer|developer|designer|architect|expert|specialist)\b/gi;
 
