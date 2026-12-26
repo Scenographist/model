@@ -1,7 +1,7 @@
 // What was made with an asset and handed on: handoffs, reports, scene packages (#32, #33, #34).
 // Each one names the assets it rests on, with their exact bytes and use. Nothing is ever marked
 // valid: every read asks the rights graph again, for the person who reads.
-import { canonicalJson } from '../../research/canonical.ts';
+import { canonicalJson, digestOf } from '../../research/canonical.ts';
 import { requireThat } from '../../research/ports.ts';
 import type { Decision, Reason, RightsGraph } from './graph.ts';
 import { closedShape } from './shape.ts';
@@ -29,17 +29,28 @@ const isRests = closedShape({ asset: text, digest: (v) => typeof v === 'string' 
 const isPaper = closedShape({ id: text, kind: (v) => PAPERS.includes(v as PaperKind), project: text, rests: listOf(isRests), from: (v) => listOf(text)(v) && new Set(v as string[]).size === (v as string[]).length, value: () => true });
 /** For whom and for what, whatever the action. */
 const audience = ({ intendedUse, commercial, recipient, venue, territory }: Use): string => JSON.stringify([intendedUse, commercial, recipient, venue, territory]);
+/** What was kept, with the seal it had. Keep the seal apart from the list, with the newest denials: whoever can write both can change both. */
+export interface Saved<T> { readonly papers: readonly Paper<T>[]; readonly seal: string }
 interface Held<T> { readonly paper: Paper<T>; readonly audience: string }
+
+const sealOf = (papers: readonly unknown[]): string | null => { try { return digestOf(papers); } catch { return null; } };
 
 export class Downstream<T> {
   readonly #graph: RightsGraph;
   readonly #papers = new Map<string, Held<T>>();
 
-  /** `saved` may be older than the last revocation. That makes no difference, because it holds no decision. A damaged list is refused as a whole. */
-  constructor(graph: RightsGraph, saved: readonly Paper<T>[] = []) {
-    this.#graph = graph;
-    requireThat(Array.isArray(saved), 'paper-malformed');
-    for (const p of saved) { const held = this.#check(p, null); this.#papers.set(this.#key(p.project, p.id), held); }
+  readonly #names: (value: T) => readonly string[];
+
+  /**
+   * `names` gives the digest of every file that a value speaks of, so that no paper can carry one it does not rest on.
+   * `saved` may be older than the last revocation. That makes no difference, because it holds no decision. A list that
+   * is damaged, or that is not the one its seal was made for, is refused as a whole.
+   */
+  constructor(graph: RightsGraph, names: (value: T) => readonly string[], saved: Saved<T> | null = null) {
+    this.#graph = graph; this.#names = names;
+    requireThat(saved === null || (typeof saved === 'object' && Array.isArray(saved.papers) && saved.papers.every(isPaper)), 'paper-malformed');
+    requireThat(saved === null || sealOf(saved.papers) === saved.seal, 'seal-mismatch');
+    for (const p of saved?.papers ?? []) { const held = this.#check(p, null); this.#papers.set(this.#key(p.project, p.id), held); }
   }
   #key(project: string, id: string): string { return JSON.stringify([project, id]); }
 
@@ -57,6 +68,8 @@ export class Downstream<T> {
     requireThat(p.rests.every((r) => r.use.action !== 'train'), 'use-too-weak');
     const audiences = new Set([...p.rests.map((r) => audience(r.use)), ...sources.map((s) => s!.audience)]);
     requireThat(audiences.size === 1, 'other-audience');
+    const rests = [...paper.rests, ...this.#under(paper).flatMap((s) => s.rests)];
+    requireThat(this.#names(paper.value).every((digest) => rests.some((r) => this.#graph.holds(r.asset, digest))), 'file-not-listed');
     requireThat(!this.#papers.has(this.#key(p.project, p.id)), 'paper-exists');
     return { paper, audience: [...audiences][0] as string };
   }
@@ -77,14 +90,18 @@ export class Downstream<T> {
     }
     return found.has('not-visible') ? ['not-visible'] : [...found].sort();
   }
-  #standing(paper: Paper<T>, principal: string): Standing {
+  /** Every paper it was made from, however far back, once each. */
+  #under(paper: Paper<T>): readonly Paper<T>[] {
     const sources = new Map<string, Paper<T>>(), open = [...paper.from];
     for (let id = open.pop(); id !== undefined; id = open.pop()) {
       if (sources.has(id)) continue;
       const source = this.#papers.get(this.#key(paper.project, id))!.paper;
       sources.set(id, source); open.push(...source.from);
     }
-    const own = this.#own(paper, principal), theirs = [...sources.values()].map((s) => this.#own(s, principal));
+    return [...sources.values()];
+  }
+  #standing(paper: Paper<T>, principal: string): Standing {
+    const own = this.#own(paper, principal), theirs = this.#under(paper).map((s) => this.#own(s, principal));
     // Somebody who may not see one of its sources learns nothing about the others.
     if ([own, ...theirs].some((r) => r.includes('not-visible'))) return { stands: false, reasons: ['unknown-paper'] };
     const reasons: Fallen[] = [...own, ...(theirs.some((r) => r.length) ? ['source-paper-fell' as const] : [])];
@@ -97,14 +114,15 @@ export class Downstream<T> {
   }
   /** The paper itself, for as long as everything under it stands. */
   read(project: string, id: string, principal: string): T | null { return this.standing(project, id, principal).stands ? structuredClone(this.#papers.get(this.#key(project, id))!.paper.value) : null; }
-  save(): readonly Paper<T>[] { return structuredClone([...this.#papers.values()].map((h) => h.paper)); }
+  save(): Saved<T> { const papers = structuredClone([...this.#papers.values()].map((h) => h.paper)); return { papers, seal: digestOf(papers) }; }
 }
 
 /**
  * The answer that a handoff (`HandoffInput.assets`) records for a file. Ask about the export of
- * the package that holds the file: no other permission speaks for a handoff.
+ * the package that holds the file: no other permission speaks for a handoff. It is true at the
+ * `epoch` it was made in. Compare that with the graph, or ask `Downstream`, before relying on it later.
  */
-export function ruling(use: Use, d: Decision): { readonly allowed: boolean; readonly reasons: readonly string[] } {
-  if (!validUse(use) || use.action !== 'export') return { allowed: false, reasons: ['use-too-weak'] };
-  return { allowed: d.allow && d.acceptance === 'accepted', reasons: [...new Set(d.findings.map((f) => f.reason))].sort() };
+export function ruling(use: Use, d: Decision): { readonly allowed: boolean; readonly reasons: readonly string[]; readonly epoch: number } {
+  if (!validUse(use) || use.action !== 'export') return { allowed: false, reasons: ['use-too-weak'], epoch: d.epoch };
+  return { allowed: d.allow && d.acceptance === 'accepted', reasons: [...new Set(d.findings.map((f) => f.reason))].sort(), epoch: d.epoch };
 }

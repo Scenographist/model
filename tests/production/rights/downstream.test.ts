@@ -1,16 +1,18 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Downstream, ruling, type Paper, type Rests } from '../../../src/production/rights/downstream.ts';
+import { Downstream, ruling, type Paper, type Rests, type Saved } from '../../../src/production/rights/downstream.ts';
+import { digestOf } from '../../../src/research/canonical.ts';
 import { RightsGraph } from '../../../src/production/rights/graph.ts';
 import type { Asset, Use } from '../../../src/production/rights/types.ts';
 import { approval, grant, hex, policy, use, world } from './helpers.ts';
 
+const none = (): string[] => [];
 type W = ReturnType<typeof world>;
 const rests = (a: Pick<Asset, 'id' | 'digest'>, over: Partial<Use> = {}): Rests => ({ asset: a.id, digest: a.digest, use: use(over), take: 'take-1' });
 const paper = (id: string, over: Partial<Paper<string>> = {}): Paper<string> => ({ id, kind: 'handoff', project: 'synthetic', rests: [], from: [], value: `text of ${id}`, ...over });
 /** Two handoffs that share nothing, a scene package, and a report on each handoff. */
 function desk() {
-  const w = world(), d = new Downstream<string>(w.graph);
+  const w = world(), d = new Downstream<string>(w.graph, none);
   d.add(paper('h-show', { rests: [rests(w.show)] }), 'member');
   d.add(paper('h-other', { rests: [rests(w.other)] }), 'member');
   d.add(paper('scene', { kind: 'scene-package', from: ['h-show'] }), 'member');
@@ -22,7 +24,7 @@ const ALL = ['h-show', 'scene', 'r-show', 'h-other', 'r-other'];
 const standing = (d: Downstream<string>): string[] => ALL.filter((id) => d.read('synthetic', id, 'member') !== null);
 
 test('a right to look, to train or to ask a third party hands nothing on', () => {
-  const { graph, show, other } = world(), d = new Downstream<string>(graph);
+  const { graph, show, other } = world(), d = new Downstream<string>(graph, none);
   for (const action of ['preview', 'third-party-inference', 'derive', 'train', 'retrieve', 'redistribute'] as const) for (const kind of ['handoff', 'scene-package'] as const)
     assert.throws(() => d.add(paper('x', { kind, rests: [rests(show, { action })] }), 'member'), { code: 'use-too-weak' });
   assert.throws(() => d.add(paper('x', { kind: 'report', rests: [rests(show, { action: 'train' })] }), 'member'), { code: 'use-too-weak' });
@@ -36,7 +38,7 @@ test('a right to look, to train or to ask a third party hands nothing on', () =>
   for (const over of [{}, { rests: [rests(show)], kind: 'letter' as never }]) assert.throws(() => d.add(paper('x', over), 'member'), { code: 'paper-malformed' });
   for (const bad of [null, 'x', { id: 'x' }, paper('x', { rests: [null as never] }), paper('x', { rests: [{ ...rests(other), use: null as never }] }), paper('x', { from: null as never }), paper('x', { from: ['seen', 'seen'] }), paper('x', { rests: [rests(other)], value: (() => 1) as never })]) assert.throws(() => d.add(bad as never, 'member'), { code: 'paper-malformed' });
   for (const from of [['none'], ['x']]) assert.throws(() => d.add(paper('x', { from }), 'member'), { code: 'source-paper-unknown' });
-  assert.deepEqual(d.save().map((p) => p.id), ['seen'], 'a refused paper leaves nothing behind');
+  assert.deepEqual(d.save().papers.map((p) => p.id), ['seen'], 'a refused paper leaves nothing behind');
 });
 
 const events: readonly [string, (w: W) => void][] = [
@@ -48,14 +50,14 @@ const events: readonly [string, (w: W) => void][] = [
 for (const [name, happen] of events) test(`${name}: what rests on it falls, down to the last report, and the rest stands`, () => {
   const w = desk();
   assert.deepEqual(standing(w.d), ALL);
-  const saved = JSON.parse(JSON.stringify(w.d.save())) as Paper<string>[], backup = structuredClone(w.graph.state());
+  const saved = JSON.parse(JSON.stringify(w.d.save())) as Saved<string>, backup = structuredClone(w.graph.state());
   happen(w);
   assert.deepEqual(standing(w.d), ['h-other', 'r-other']);
   assert.deepEqual(w.d.standing('synthetic', 'r-show', 'member').reasons, ['source-paper-fell']);
   // A copy from before, read back from disk, knows it at once. So does one under restored rights.
-  assert.deepEqual(standing(new Downstream(w.graph, saved)), ['h-other', 'r-other']);
+  assert.deepEqual(standing(new Downstream(w.graph, none, saved)), ['h-other', 'r-other']);
   const restored = RightsGraph.load({ policy, now: () => w.clock.now }, backup, w.graph.denials());
-  assert.deepEqual(standing(new Downstream(restored, saved)), ['h-other', 'r-other']);
+  assert.deepEqual(standing(new Downstream(restored, none, saved)), ['h-other', 'r-other']);
   assert.equal(w.ask('other').acceptance, 'accepted');
 });
 
@@ -67,7 +69,7 @@ test('time ends a paper too, and nobody learns about sources they may not see', 
 });
 
 test('a paper for one client is not made from the paper of another', () => {
-  const { graph, show, other } = world(), d = new Downstream<string>(graph), two = use({ recipient: 'client-two' });
+  const { graph, show, other } = world(), d = new Downstream<string>(graph, none), two = use({ recipient: 'client-two' });
   graph.addGrant(grant('texture', { id: 'g-two', recipients: ['client-two'] }));
   graph.addApproval(approval(other, { id: 'ok-two', use: two }));
   d.add(paper('one', { rests: [rests(show)] }), 'member');
@@ -83,7 +85,7 @@ test('trying to add tells a stranger nothing about what is there', () => {
   assert.deepEqual(new Set(['h-show', 'r-show', 'free'].map((id) => code(paper('x', { from: [id] })))), new Set(['source-paper-unknown']));
   // Another project has names of its own.
   assert.equal(code(paper('h-show', { project: 'elsewhere', rests: r })), 'paper-not-visible');
-  assert.equal(w.d.save().length, ALL.length);
+  assert.equal(w.d.save().papers.length, ALL.length);
 });
 
 test('long and branching chains are read once each, and a clock that fails leaves nothing behind', () => {
@@ -97,18 +99,33 @@ test('long and branching chains are read once each, and a clock that fails leave
   w.d.add(paper('late', { rests: [rests(w.show)] }), 'member');
 });
 
-test('a saved list that was edited gives no more than the rights do', () => {
-  const w = desk(), saved = w.d.save();
-  assert.throws(() => new Downstream(w.graph, saved.map((p) => (p.id === 'h-show' ? { ...p, rests: [rests(w.show, { action: 'preview' })] } : p))), { code: 'use-too-weak' });
-  assert.throws(() => new Downstream(w.graph, saved.filter((p) => p.id !== 'h-show')), { code: 'source-paper-unknown' });
-  assert.equal(new Downstream(w.graph, saved.map((p) => (p.id === 'h-show' ? { ...p, rests: [rests(w.show, { recipient: 'client-two' })] } : p))).read('synthetic', 'r-show', 'member'), null);
+test('a saved list that was edited is refused, and even with a new seal it gives no more than the rights do', () => {
+  const w = desk(), saved = w.d.save(), edit = (f: (p: Paper<string>) => Paper<string>): Paper<string>[] => saved.papers.map(f);
+  w.graph.revokeGrant('g-photo');
+  // Pointing a withdrawn paper at a package that is still allowed would bring it back.
+  const moved = edit((p) => (p.id === 'h-show' ? { ...p, rests: [rests(w.other)] } : p));
+  assert.throws(() => new Downstream(w.graph, none, { ...saved, papers: moved }), { code: 'seal-mismatch' });
+  for (const bad of [{ papers: null, seal: '' }, { papers: [null], seal: '' }, saved.papers]) assert.throws(() => new Downstream(w.graph, none, bad as never), { code: 'paper-malformed' });
+  const again = (papers: Paper<string>[]) => new Downstream(w.graph, none, { papers, seal: digestOf(papers) });
+  assert.throws(() => again(edit((p) => (p.id === 'h-show' ? { ...p, rests: [rests(w.show, { action: 'preview' })] } : p))), { code: 'use-too-weak' });
+  assert.throws(() => again(saved.papers.filter((p) => p.id !== 'h-show')), { code: 'source-paper-unknown' });
+});
+
+test('a paper may speak only of files it rests on, itself or through its sources', () => {
+  const { graph, show } = world(), d = new Downstream<string>(graph, (value) => value.split(' ').map(hex));
+  d.add(paper('h', { rests: [rests(show)], value: 'photo font crop' }), 'member');
+  d.add(paper('r', { kind: 'report', from: ['h'], value: 'photo' }), 'member');
+  for (const over of [{ rests: [rests(show)] }, { kind: 'report', from: ['h'] }] as const) assert.throws(() => d.add(paper('x', { ...over, value: 'photo texture' }), 'member'), { code: 'file-not-listed' });
 });
 
 test('a handoff records the ruling with its codes', () => {
   const { ask, graph } = world();
-  assert.deepEqual(ruling(use(), ask('show')), { allowed: true, reasons: [] });
+  assert.deepEqual(ruling(use(), ask('show')), { allowed: true, reasons: [], epoch: ask('show').epoch });
   // A right to look at the font, or to pass it on, says nothing about handing it over.
-  for (const action of ['preview', 'redistribute'] as const) { const u = use({ action }); assert.deepEqual([ask('font', { action }).allow, ruling(u, ask('font', { action }))], [true, { allowed: false, reasons: ['use-too-weak'] }]); }
+  for (const action of ['preview', 'redistribute'] as const) { const u = use({ action }); assert.deepEqual([ask('font', { action }).allow, ruling(u, ask('font', { action }))], [true, { allowed: false, reasons: ['use-too-weak'], epoch: ask('show').epoch }]); }
+  const before = ruling(use(), ask('show')).epoch;
   graph.revokeGrant('g-photo');
-  assert.deepEqual(ruling(use(), ask('show')), { allowed: false, reasons: ['acceptance-invalidated', 'grant-revoked'] });
+  const after = ruling(use(), ask('show'));
+  assert.deepEqual([after.allowed, after.reasons], [false, ['acceptance-invalidated', 'grant-revoked']]);
+  assert.ok(after.epoch > before, 'an older ruling can be told from a current one');
 });
