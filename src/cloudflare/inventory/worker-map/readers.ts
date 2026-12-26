@@ -232,24 +232,28 @@ export async function readExposure(s: Subject): Promise<{ readonly found: Exposu
   return { found: found ?? null, coverage };
 }
 
-export async function readRoutes(s: Subject): Promise<readonly Children<Route>[]> {
+/** `mark` makes an opaque word of an address. It becomes the revision, so that a route that keeps its id and gets another address is seen to change. */
+export async function readRoutes(s: Subject, mark: (address: string) => string): Promise<readonly Children<Route>[]> {
   const { scope, read, on } = s;
   const worker = { kind: 'worker', providerId: on.providerId } as const;
-  const make = (kind: 'route' | 'domain', id: string, zone: string, extra: JsonObject, hidden = false): Route =>
-    ({ id, zone, extra, hidden, node: { kind, providerId: id, facts: {}, within: targetOf(s) }, edges: [{ kind: 'routesTo', from: { kind, providerId: id }, to: worker }] });
+  let outside = false;
+  const make = (kind: 'route' | 'domain', id: string, zone: string, address: string, extra: JsonObject, hidden = false): Route =>
+    ({ id, zone, extra, hidden, node: { kind, providerId: id, facts: {}, within: targetOf(s), revision: mark(JSON.stringify([kind, address, extra['enabled'] ?? null])) }, edges: [{ kind: 'routesTo', from: { kind, providerId: id }, to: worker }] });
   const zones = scope.zones.filter((z) => z.account === on.account);
   const domains = await read({
     operation: DOMAINS, place: { account: on.account }, params: { service: on.providerId }, items: asArray, identity: idOf,
     project: (item): Route | null | typeof SKIP => {
       if (nameAt(item, 'service') === undefined || nameAt(item, 'zone_id') === undefined) return null;
       const zone = zones.find((z) => z.zoneId === at(item, 'zone_id'));
-      if (!zone || at(item, 'service') !== on.providerId) return SKIP;
+      if (at(item, 'service') !== on.providerId) return SKIP;
+      if (!zone) { outside = true; return SKIP; }
       const id = stringAt(item, 'id', /^[A-Za-z0-9-]{1,64}$/);
       const host = stringAt(item, 'hostname', NAME);
-      return id === undefined || host === undefined ? null : make('domain', id, zone.alias, given({ ...shape(host).extra, enabled: boolAt(item, 'enabled') }));
+      return id === undefined || host === undefined ? null : make('domain', id, zone.alias, host, given({ ...shape(host).extra, enabled: boolAt(item, 'enabled') }));
     },
   });
-  const out = [childrenOf(s, 'domain', domains)];
+  // The answer is whole, and still something of this Worker is not in it. That is said, without a name.
+  const out = [childrenOf(s, 'domain', outside ? { ...domains, coverage: { ...domains.coverage, reasons: [...domains.coverage.reasons, 'DOMAIN_OUTSIDE_SCOPE'] } } : domains)];
   for (const { alias: zone } of zones) {
     const routes = await read({
       operation: ROUTES, place: { account: on.account, zone }, items: asArray, identity: idOf,
@@ -259,7 +263,7 @@ export async function readRoutes(s: Subject): Promise<readonly Children<Route>[]
         const [id, pattern] = [stringAt(item, 'id', HEX32), stringAt(item, 'pattern', NAME)];
         if (id === undefined || pattern === undefined) return null;
         const { extra, hidden } = shape(pattern);
-        return make('route', id, zone, extra, hidden);
+        return make('route', id, zone, pattern, extra, hidden);
       },
     });
     const got = childrenOf(s, 'route', routes);
