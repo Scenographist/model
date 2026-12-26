@@ -27,7 +27,9 @@ second run gives the same pixels, and a camera moved by 5 cm is rejected.
 ## Limits
 
 - The scenes and answers are public. This checks the code. It does not measure a model, and it is no blind result.
-- Three stored answers are disputed (`src/scene/fixtures/README.md`). Nobody but their author has worked them out again.
+- Three stored answers are disputed. `src/scene/fixtures/witnesses.ts` works them out again in other ways, and
+  the README beside it lists the results. It comes from the same author, so they stay disputed until somebody
+  else has reviewed them.
 - The drawing used SwiftShader, a software rasterizer. No graphics card was tested.
 
 ## Run

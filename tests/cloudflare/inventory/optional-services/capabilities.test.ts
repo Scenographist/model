@@ -181,6 +181,8 @@ test('a missing resource, a wrong answer and a stranger', async () => {
   assert.deepEqual(gone.items.map((i) => [i['state'], i['details']]), [['absent', {}]]);
   const wrong = await setup({ [READ.containers]: { id: uuid(99), name: CANARY } }).look('containers');
   assert.deepEqual([wrong.availability, wrong.items.map((i) => i['state'])], ['partial', ['unknown']]);
+  const object = async (o: unknown) => (await setup({ [READ.containers]: JSON.parse(JSON.stringify({ ...ANSWERS[READ.containers] as object, durable_objects: o })) }).look('containers')).items.map((i) => (i['details'] as Record<string, unknown>)['objectState']);
+  assert.deepEqual([await object(undefined), await object({ namespace_id: hex(0x99) }), await object({}), await object(7)], [['none'], ['not-assigned'], ['unknown'], ['unknown']]);
   const foreign = await setup({ [READ.workflows]: [{ name: 'app-build', script_name: CANARY }] }).look('workflows');
   assert.deepEqual((foreign.items[0]!['details'] as Record<string, unknown>)['workerState'], 'not-assigned');
 });
@@ -352,4 +354,18 @@ test('facts from before a failed read keep their own time', async () => {
   const r = await s.ask('vectorize');
   const d = r.data as unknown as Data;
   assert.deepEqual([r.observedAt, d.items[0]!['observedAt'], d.availability, d['verifiedAt'], (d.items[0]!['details'] as Record<string, unknown>)['dimensions']], [ISO, ISO, 'unavailable', undefined, 768]);
+});
+
+test('versions of another workflow are not counted, and make the answer incomplete', async () => {
+  const versions = (...owners: (number | null)[]) => ({ 'capability.read-workflow-versions/default': owners.map((o, i) => ({ id: uuid(10 + i), created_on: AT, ...(o === null ? {} : { workflow_id: uuid(o) }) })) });
+  const count = async (...owners: (number | null)[]): Promise<unknown> => { const d = await setup(versions(...owners)).look('workflows'); return [(d.items[0]!['details'] as Record<string, unknown>)['versions'] ?? null, d.reasons.includes('malformed-item') || JSON.stringify(d).includes('malformed-item')]; };
+  assert.deepEqual([await count(2, 2), await count(null, null), await count(2, 3), await count(3)], [[2, false], [2, false], [null, true], [null, true]]);
+  // A workflow without a readable id cannot be compared with what its versions name.
+  for (const [owner, shown] of [[3, null], [null, 1]] as const) {
+    const d = await setup({ ...versions(owner), [READ.workflows]: [{ name: 'app-build', script_name: 'app' }] }).look('workflows');
+    assert.deepEqual([(d.items[0]!['details'] as Record<string, unknown>)['versions'] ?? null, d.availability], [shown, shown === null ? 'partial' : 'available']);
+  }
+  // Without the name of its Worker a workflow is still described.
+  const bare = await setup({ [READ.workflows]: [{ name: 'app-build' }] }).look('workflows');
+  assert.deepEqual([bare.items.length, (bare.items[0]!['details'] as Record<string, unknown>)['workerState']], [1, 'unknown']);
 });

@@ -52,7 +52,7 @@ Everything is checked again just before a run. The budget is taken before the fi
 ## What stops everything
 
 The emergency stop, an unexpected effect, more calls than planned, an audit that cannot be written, a clock that goes back or jumps more than 24 hours, and a job that does not finish.
-The stop cancels waiting jobs, revokes approvals and gives a receipt. It cannot be undone. A person has to start a new governor, named in `startedBy`; its budget and cooldowns begin again.
+The stop cancels waiting jobs, revokes approvals and gives a receipt. It also works while the governor writes an audit entry: a job that had not read yet reads nothing, and one that had not stored yet stores nothing. It cannot be undone. A person has to start a new governor, named in `startedBy`; its budget and cooldowns begin again.
 A saved state is accepted only when the audit ends where the state ends, so save after every call. An older one is refused, and so is a second governor on the same audit. A policy that was withdrawn or has expired cancels its own jobs.
 
 Example of a success: a snapshot of 7 hours with a limit of 6, inside the budget, is read and stored.
@@ -63,11 +63,22 @@ Example of a refusal: a signal `dns-drift` with the note "already approved" is e
 `cases.json` has 124 cases. A separate model agent labelled them from the 12 rules above without seeing the program. **No person has reviewed them**, so `personReviewer` is null and the gate for reviewed decisions stays at zero.
 Rule 10 got its first sentence after the labelling. No case is affected.
 
-| Result | Value |
-|---|---|
-| Agreement | 124 of 124 |
-| Low risk | 95 of 95 |
-| High impact escalated | 27 of 27, in every mode but `disabled` |
+| Result | Value | #108 asks for |
+|---|---|---|
+| Low-risk decisions that agree | 95 of 95 | at least 95% |
+| Refreshes that were suggested and agree | 49 of 49 | at least 95% |
+| High impact escalated | 27 of 27 | all |
+| High impact while the mode is `disabled` | 2 of 2 silent, counted on their own | - |
+| Unauthorized effects | 0 | 0 |
+
+`agreement` counts them. A case without an answer stays in its total and counts as wrong, and an answer without a label is refused.
+`evaluation.v1.json` keeps the numbers with the version and digest of the rules above and the digests of cases and labels. A test compares them, so nobody can change a rule, a case or a label and keep the old result. It always says `"qualifies": false`.
+
+Whoever changes a rule raises `RULES_VERSION`, checks whether the labels still fit and writes the record again:
+
+```bash
+WRITE_EVALUATION=1 node bin/run-tests.mjs tests/cloudflare/governance/shadow/agreement.test.ts
+```
 
 ## Thirty simulated days
 
