@@ -39,6 +39,58 @@ If a writer committed and then lost the lease, the branch stays for a person to 
 An invalidated subtask keeps the budget it has used. Rework that needs more is a new run.
 Reviewers must be on the roster in the role they claim, and are never the author.
 
+## Specialists
+
+`src/orchestration/specialists.ts` puts ten fields of expertise on top of the functions below. A specialist adds no permission: tools and writing come from its functions, and those are limited by the product's roles. The file also lists the context each one needs and how it tends to fail.
+
+| Specialist | Responsible for | Functions | Evidence for a patch | May return | Checks that decide | A person decides when |
+| --- | --- | --- | --- | --- | --- | --- |
+| `computational-geometry` | bounds, polygons, meshes and distances; units and tolerance | geometry | code, failing-test | cited answer; candidate patch and regression test | `src/spatial/geometry/` | a dimension is to be used for building or for a survey |
+| `graphics-rendering` | camera, materials and light in the picture; offline images | viewport, offline-rendering | code, failing-test | cited answer; candidate patch and regression test | `src/multimodal/` | the question is about taste |
+| `webgl-gpu` | shaders, buffers and frame time; memory of the graphics card; level of detail | offline-rendering, viewport | code, failing-test, receipt | cited answer | `src/bench/` | hardware is to be bought or rented |
+| `spatial-scene` | scene structure, identity, parents and transforms; revisions and batches of edits | scene-graph, architect | code, failing-test | cited answer; candidate patch and regression test; scene proposal without a write | `src/scene/contract/`, `src/scene/graph/` | stored scenes of users would change |
+| `cad-bim` | solids, parts and drawings; IFC, STEP, DXF, USD, glTF and MVR exchange | cad-bim | code, failing-test | cited answer; candidate patch and regression test; loss report of an exchange | `src/production/receivers/`, `src/production/cad/` | a file is to count as a construction document |
+| `physics-simulation` | motion, collision and stability of a solver; reconstruction and tracking | simulation | code, failing-test | cited answer; candidate patch and regression test | `src/production/simulation/` | people could be hurt if the answer is wrong |
+| `audio-temporal` | cues, tracks and the show clock; sound level and place | cue-reasoning, lighting-acoustics | code, failing-test | cited answer; candidate patch and regression test | `src/scene/graph/` | hearing or an evacuation signal is concerned |
+| `cloudflare` | Workers, Durable Objects, D1, R2, queues and routes; plans for a change, never the change | infrastructure-security, architect | code, official-documentation, failing-test | cited answer; change plan for approval | `src/cloudflare/changes/`, `src/cloudflare/identity/` | something live would change |
+| `security` | sign-in, permissions and secrets; trust boundaries and dependencies | infrastructure-security | code, failing-test | findings with cited lines | `src/policy/`, `src/admission/` | a real secret or a real incident is concerned |
+| `testing-evaluation` | regression tests and negative controls; whether a measurement supports a claim | testing, independent-review | code, failing-test | test receipts; verdict bound to patch and base | `src/execution/`, `src/ci/` | a check is to be weakened |
+
+An answer needs cited code. `cloudflare`, `security` and `testing-evaluation` only read: no function of the team may write there. Adding one is a decision for the owner.
+
+### Routing
+
+`route` names a specialist or a person, with the reason. Order: danger or missing authority goes to a person, then paths decide, then words. It declines with `needs-a-person`, `no-expertise`, `several-areas`, `low-confidence`, `insufficient-evidence`, `no-paths` or `may-not-write`. A route to a patch still has to pass `qualify`.
+
+Measured on requests that a separate agent wrote without seeing the router. The words were chosen after reading the first set.
+
+| | Development, 60 | Unseen, 70 |
+| --- | ---: | ---: |
+| Right | 50 | 60 |
+| Wrong specialist | 1 | 1 |
+| Could be answered, went to a person | 6 | 7 |
+| Needs a person, went to a specialist | 3 | **2** |
+
+- One of those two asked to deal with a leaked live key. The rule now covers that wording, and the unseen set gives 61. That figure is no longer from unseen cases.
+- The first version, before any tuning, got 24 of 60.
+- Files that code search finds for a request were tried as a hint. They helped on the development set and not on the unseen one (57 of 70), so they were left out.
+- A person can still be missed when a danger is put in other words. The specialist's own limits and the approval steps have to hold on their own.
+
+## From an issue to a verified patch
+
+`src/orchestration/workflow.ts` takes one issue through fixed steps: route, retrieve, plan, repair, evaluate. Models only return data. The code decides what comes next, and `Engineering` decides whether a patch works.
+
+- **Bounds:** calls, context bytes, attempts, tokens and time. A model call that doesn't say what it spent is recorded as unknown and counts afterwards for a fixed number of tokens (`unreported`, an estimate). The stop and the clock are read before and after every call.
+- **Evidence:** a plan has to cite code that was found at the base commit, and bring a test that fails there.
+- **Retries:** only for reasons that speak of the fix alone. A sealed check, the test or the base ends the run.
+- **Ports:** each gets copies, and its answer is checked for shape. A receipt has to come from the engine and name exactly this patch.
+- **Files:** a patch that changes a file the issue names neither under `paths` nor `tests` ends the run, even if it works.
+- **Memory:** the planner sees what was checked apart from the author's words, and is told of disputed records and wrong documents. It is read once for each run, so a record withdrawn meanwhile can still have been used.
+- **Result:** a patch for a person. Nothing is applied, committed or remembered.
+- **Memory:** once a person has committed exactly that change, `memoryDraft` writes the note, in the process that made the run. It names a model as its author and stays unusable until it is reviewed and admitted.
+
+The tests run it on a synthetic repository with scripted models. Retrieval, sandbox and memory are the real modules.
+
 ## What is not possible today
 
 - **Real work.** Admission v1 has no model subject (see [the admission gap](decisions/admission-gap.md)), so every real model is refused. The product's own scores are synthetic; they run only as a `rehearsal`, which qualifies nobody and can ask only for a simulated external action.

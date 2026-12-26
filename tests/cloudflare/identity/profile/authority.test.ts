@@ -698,3 +698,18 @@ test('cursors and references have the prefixes of the operation catalogue', () =
   assert.match(t.authority.issue(s, 'plan', 1, { boundTo: 1, ttlMs: MINUTE }), /^ref_[0-9a-f]{32}$/);
   assert.match(t.authority.resolve(s, { kind: 'zone', alias: 'site' }).ref, /^ref_[0-9a-f]{32}$/);
 });
+
+test('a grant counts as verified only while its credential is known to be active', async () => {
+  const t = new SyntheticTenant('alpha'), reasons = (): [number, string[]] => {
+    const { verified, unknown } = t.authority.grants(t.session());
+    return [verified.length, [...new Set(unknown.map((g) => g.reason))]];
+  };
+  // Attested, and never checked.
+  assert.deepEqual(reasons(), [0, ['CREDENTIAL_NOT_ACTIVE']]);
+  await t.healthy();
+  assert.ok(reasons()[0] > 0);
+  // Checked too long ago.
+  t.clock.advance(24 * 3_600_000);
+  t.observeAll();
+  assert.deepEqual(reasons(), [0, ['CREDENTIAL_NOT_ACTIVE']]);
+});

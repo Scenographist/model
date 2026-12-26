@@ -17,7 +17,7 @@ export interface GitHubPort {
 }
 /** Kept outside the workflow, by the host. The workflow can check a permission and cannot make one. */
 export class PublishingDesk {
-  #github: GitHubPort; #given = new WeakSet<object>(); #busy = new Map<string, Promise<Published>>(); #made = new Map<string, number>(); #open = new Set<string>();
+  #github: GitHubPort; #given = new WeakSet<object>(); #busy = new Map<string, Promise<Published>>(); #made = new Map<string, number>(); #open = new Set<string>(); #shown = new Map<string, Published>();
   constructor(github: GitHubPort) { this.#github = github; }
   /** A named person agrees to publish exactly this packet. */
   allow(p: Packet, person: string, now: number): Permission {
@@ -36,6 +36,8 @@ export class PublishingDesk {
     const running = this.#busy.get(p.marker); if (running) return running;
     const work = this.#publish(p).finally(() => this.#busy.delete(p.marker)); this.#busy.set(p.marker, work); return work;
   }
+  /** Where this exact packet can be read, or null. An issue that shows an earlier plan does not count. */
+  shown(p: Packet): Published | null { return this.#shown.get(p.digest) ?? null; }
   async #publish(p: Packet): Promise<Published> {
     let created = 0, upToDate = true;
     const find = async (kind: 'issue' | 'pull') => {
@@ -50,7 +52,9 @@ export class PublishingDesk {
       try { const n = await make(); created++; this.#made.set(key, n); this.#open.delete(key); return n; } catch { const after = await find(kind); if (after !== null) return after; throw new Refusal('UNKNOWN', 'GitHub gave no answer and shows nothing yet; look again before sending'); }
     };
     const issue = await ensure('issue', () => this.#github.createIssue(p.issue, p.marker)), pull = p.draftPr ? await ensure('pull', () => this.#github.createDraft(p.draftPr!, p.marker)) : null;
-    return { issue, pull, created, upToDate };
+    const out = { issue, pull, created, upToDate };
+    if (upToDate) this.#shown.set(p.digest, out); else this.#shown.delete(p.digest);
+    return out;
   }
 }
 /** `upToDate` is false when an issue or pull request was there already and shows an earlier plan. */
