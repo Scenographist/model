@@ -9,7 +9,7 @@ import { Refusal } from '../core/refusal.ts';
 import { parseStrictJson } from '../runtime/strict-json.ts';
 import { type ArtifactFile, type Denial, filesDigest } from './native-grant.ts';
 
-export interface OpenArtifact extends ArtifactFile { readonly fd: number }
+export interface OpenArtifact extends ArtifactFile { readonly fd: number; /** Where it was opened. For a sandbox that cannot take descriptors. */ readonly location: string }
 export interface Artifacts {
   readonly files: readonly OpenArtifact[];
   /** False once any file was written to, replaced in place or had its rights changed. */
@@ -129,10 +129,11 @@ export async function openArtifacts(directory: string, files: readonly ArtifactF
     }
     for (const f of files) {
       signal?.throwIfAborted();
+      const location = join(directory, f.path);
       let fd: number;
-      try { fd = openSync(join(directory, f.path), constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK); } catch { throw new Refusal('ARTIFACT_MISSING', `${f.path} is missing, a link or not readable`); }
+      try { fd = openSync(location, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK); } catch { throw new Refusal('ARTIFACT_MISSING', `${f.path} is missing, a link or not readable`); }
       const stat = fstatSync(fd, { bigint: true });
-      open.push({ file: Object.freeze({ path: f.path, role: f.role, bytes: f.bytes, sha256: f.sha256, fd }), stat });
+      open.push({ file: Object.freeze({ path: f.path, role: f.role, bytes: f.bytes, sha256: f.sha256, fd, location }), stat });
       if (!stat.isFile()) throw new Refusal('ARTIFACT_MISMATCH', `${f.path} is not a regular file`);
       if (stat.mode & 0o022n) throw new Refusal('ARTIFACT_MISMATCH', `others can write to ${f.path}`);
       if (stat.size !== BigInt(f.bytes)) throw new Refusal('ARTIFACT_MISMATCH', `${f.path} has another size`);

@@ -41,6 +41,10 @@ export const BACKEND_FAILURES = Object.freeze({
   PROTOCOL_ERROR: 'the runtime broke its protocol',
   IDENTITY_UNVERIFIED: 'the runtime could not prove which model it serves',
   IDENTITY_MISMATCH: 'the runtime serves something other than the profile names',
+  NOT_AUTHORIZED: 'the authority for this model is missing or was taken back',
+  ARTIFACT_REFUSED: 'a file of the model or the runtime is not the approved one',
+  ISOLATION_UNAVAILABLE: 'this machine has no sandbox that was proven to hold',
+  HARDWARE_UNSUPPORTED: 'this machine cannot run the approved runtime',
 });
 export type BackendFailure = keyof typeof BACKEND_FAILURES;
 
