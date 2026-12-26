@@ -24,7 +24,7 @@ the adapter. All of it comes from the catalogue. `proposals` lists the calls tha
 | --- | --- |
 | `documented` | The pinned description has the path and the method |
 | `simulated` | The simulator of #74 answers it. The simulator was written from the same description, so this tests our side only |
-| `provider-verified` | A person tried it on a real account. **No call has this** |
+| `provider-verified` | A person tried it on a real account. **No call has this.** [What a person has to do](real-account-check.md) |
 
 A row of `proposals` has the level `proposal-only`: it needs a plan and an approval, and none was ever sent to a provider.
 The six calls for optional services are not simulated. Their tests use answers written by hand.
