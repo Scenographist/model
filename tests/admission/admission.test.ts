@@ -86,9 +86,17 @@ describe('decisions', { skip: SKIP }, () => {
     assert.throws(() => f.api.admission.decide(mine, { ...options, rights: { ...RETRIEVAL, training: 'granted' } as Rights }), { code: 'rights-invalid' });
     assert.throws(() => f.api.admission.decide(mine, { ...options, privateKey: fixtureKey(9) }), { code: 'key-mismatch' });
 
-    f.admit('manifest', record);
+    // Somebody who skips the writer and signs the same thing by hand: the reader refuses it too.
+    const { decision } = f.admit('manifest', record);
     const reader = new DecisionReader(f.options);
     assert.equal(why(reader.checkRecord('manifest', record, f.scope())), 'granted');
+    const { signature, ...own } = { ...decision, producer: { role: 'producer', principal: REVIEWER } } as AdmissionRecord & { signature: { keyId: string } };
+    const forged = { ...own, signature: { ...signature, value: sign(null, Buffer.from(f.digest(own)), f.key).toString('base64url') } } as unknown as AdmissionRecord;
+    f.readWith(() => ({ epoch: 0, records: { [forged.id]: forged } }));
+    const checked = f.api.admission.verifyAdmission(forged, f.s.keys) as { ok: boolean; detail?: readonly string[] };
+    assert.ok(checked.detail?.includes('SELF_APPROVAL /reviewer'), JSON.stringify(checked));
+    assert.equal(why(reader.checkRecord('manifest', record, f.scope())), 'invalid-decision/invalid-record');
+    f.readWith(() => f.snapshot());
     f.s.keys = f.s.keys.map((k) => ({ ...k, status: 'revoked' }));
     assert.equal(why(reader.checkRecord('manifest', record, f.scope())), 'invalid-decision/revoked-key');
   });

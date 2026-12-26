@@ -73,7 +73,7 @@ export type PolicyDecision = Readonly<{
   requestDigest: string;
   issuedAt: number;
 }> & (
-  | Readonly<{ allow: true; reason: 'allowed'; principal: string; project: string; purpose: Purpose; operation: Operation; assets: readonly string[]; expiresAt: number; tool: string | null; paths: readonly string[] | null; target: string | null }>
+  | Readonly<{ allow: true; reason: 'allowed'; principal: string; project: string; purpose: Purpose; operation: Operation; assets: readonly string[]; expiresAt: number; destination: Destination; /** Every class of the assets. The strictest rule of them applied. */ classification: readonly Classification[]; origins: readonly AssetFacts['origin'][]; tool: string | null; paths: readonly string[] | null; target: string | null }>
   | Readonly<{ allow: false; reason: DenyReason }>
 );
 export type Allowed = Extract<PolicyDecision, { allow: true }>;
@@ -401,6 +401,7 @@ export class PolicyEngine {
     const decision: Allowed = deepFreeze({
       schema: DECISION_SCHEMA, id, requestDigest, issuedAt: now, allow: true, reason: 'allowed',
       principal: request.principal, project: request.project, purpose: request.purpose, operation: request.operation, assets: [...request.assets], expiresAt,
+      destination: request.destination, classification: CLASSIFICATIONS.filter((c) => facts.some((f) => f.classification.includes(c))), origins: [...new Set(facts.map((f) => f.origin))].sort(),
       tool: request.tool ?? null, paths: request.paths ? [...request.paths] : null, target: request.target ?? null,
     });
     for (const [key, live] of this.#live) if (now >= live.decision.expiresAt) this.#live.delete(key);
