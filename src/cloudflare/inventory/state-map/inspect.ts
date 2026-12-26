@@ -37,7 +37,7 @@ const failed = (...all: readonly Coverage[]): Listed => ({ items: [], observedAt
 function ownedZone({ state, reasons }: Pick<GraphNode, 'state' | 'reasons'>): 'assigned' | 'not-assigned' | 'unknown' {
   if (reasons.includes('OWNERSHIP_CHANGED')) return 'not-assigned';
   // Without the permission nobody asked, so there is nothing against the assignment. A refusal by the provider is something.
-  return state === 'absent' || (state === 'inaccessible' && !reasons.includes('GRANT_MISSING')) || reasons.includes('CONFLICTING_OBSERVATIONS') ? 'unknown' : 'assigned';
+  return state === 'absent' || (state === 'inaccessible' && !reasons.includes('GRANT_MISSING')) || reasons.includes('CONFLICTING_OBSERVATIONS') || reasons.includes('OWNERSHIP_UNCONFIRMED') ? 'unknown' : 'assigned';
 }
 
 export function createStateMap({ session, worker, history, schema }: StateMapOptions): StateMap {

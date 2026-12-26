@@ -183,8 +183,8 @@
   "requestId": "00000000-0000-4000-8000-0000000000aa",
   "status": "partial",
   "data": {
-   "assessmentRef": "ref_9b0d2506d5d1843c51ea13c15dcf5c2516677407",
-   "snapshotRef": "ref_4cc0220137b05598ffc0f286d0d55f57c987ca3b",
+   "assessmentRef": "ref_2c52c5bcc5e160d6cff422a60dd026f87a731818",
+   "snapshotRef": "ref_8481c8ef112ffc9c90b1a0f3fb746ca3f1faaddc",
    "baselineRef": "ref_3071832405e841b5d07d61d5cccbb43a3ccf3337",
    "summary": [
     {
