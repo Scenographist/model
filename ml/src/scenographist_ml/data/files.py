@@ -12,7 +12,7 @@ from .features import CANDIDATE_FEATURES, FEATURE_VERSION, PRODUCT_FEATURES, SCE
 from .generate import TASKS, generate
 from .labels import label
 from .schema import LABEL_SCHEMA, CandidateLabel, Labels, Sample, closed, read_sample, sample_digest
-from .splits import MANIFEST_SCHEMA, SPLITS, Split, build_manifest
+from .splits import MANIFEST_SCHEMA, SPLITS, Split, build_manifest, split_of
 
 #: The one data set that is frozen. Another one gets another seed.
 SEED = "scene-cue-2026-12-27"
@@ -36,8 +36,9 @@ def fixture() -> dict[str, Json]:
     """One sample of each task, with labels and features, small enough to commit and to check in another language."""
     samples, labels, manifest = frozen()
     rows: list[Json] = []
-    # Samples come task by task, world by world, variant by variant.
-    for s in samples[:: WORLDS * VARIANTS]:
+    # The first training sample of each task. Labels of the other splits stay out of the repository.
+    training = [s for s in samples if split_of(s.family, SEED) == "train"]
+    for s in [next(s for s in training if s.task_family == t) for t in TASKS]:
         scene, candidates = table(s.task)
         plain = {c.id: product_features(s.task, Candidate(c.id, c.ops, {})) for c in s.task.candidates}
         rows.append({
@@ -91,11 +92,14 @@ def read_labels(value: object) -> Labels:
     return Labels(v["sample"], v["sampleSha256"], v["expected"], v["reason"], out)
 
 
-def read_split(root: Path, purpose: Purpose) -> list[tuple[Sample, Labels]]:
-    """The one split that this purpose may read, with every digest checked against the manifest."""
+def read_split(root: Path, purpose: Purpose, manifest_sha256: str | None = None) -> list[tuple[Sample, Labels]]:
+    """The one split that this purpose may read, with every digest checked against the manifest.
+
+    Whoever has a permission for one data set gives its digest, because a folder can be exchanged after the permission."""
     if purpose not in READS:
         raise Refusal("PURPOSE_REFUSED", "name training, selection or evaluation")
     manifest = read_manifest(root)
+    need(manifest_sha256 in (None, manifest["sha256"]), "DATASET_CHANGED", "not the data set that was named")
     out: list[tuple[Sample, Labels]] = []
     for name in READS[purpose]:
         entries = {e["id"]: e for e in manifest["entries"] if e["split"] == name}

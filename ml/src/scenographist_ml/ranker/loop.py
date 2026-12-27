@@ -105,6 +105,7 @@ def fit(
             break
         with torch.no_grad():
             score = validate()
+        at.seconds = before + clock() - start
         need(math.isfinite(score), "NOT_FINITE", "the validation loss is not finite")
         history.append((math.fsum(losses) / max(1, len(losses)), score))
         if score < at.best - recipe.minImprovement:

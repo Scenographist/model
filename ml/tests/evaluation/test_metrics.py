@@ -2,6 +2,7 @@
 
 import math
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -9,7 +10,7 @@ from scenographist_ml.data.files import frozen
 from scenographist_ml.data.schema import judge
 from scenographist_ml.evaluation.compare import baselines, compare, latency, later, run
 from scenographist_ml.evaluation.metrics import family_bootstrap, mean, ndcg, quantile, share, wilson
-from scenographist_ml.planner.score import BASELINES
+from scenographist_ml.planner.score import BASELINES, wishes
 from scenographist_ml.runtime.artifacts import pretty
 
 
@@ -57,6 +58,17 @@ def test_scorers_on_the_validation_split() -> None:
 def test_the_committed_results_are_what_the_baselines_do() -> None:
     root = Path(__file__).resolve().parents[3]
     assert (root / "contracts/ml/scene-cue/baseline-results.v1.json").read_bytes() == pretty(baselines())
+
+
+def test_answering_only_a_few_tasks_does_not_pay() -> None:
+    samples, labels, _ = frozen()
+    pairs = [(s, labels[s.id]) for s in samples[:40]]
+    full, picky = run(pairs, wishes, "wishes/1"), run(pairs, wishes, "picky", min_margin=0.3)
+    found: Any = compare(pairs, {"wishes/1": full, "picky": picky}, "wishes/1")["scorers"]
+    wrong = found["picky"]["abstention"]["wrong"]
+    assert 0 < wrong < 40 and found["picky"]["ndcgCount"] == 40
+    assert found["picky"]["ndcg"] <= 1 - wrong / 40 + 1e-9 and found["picky"]["ndcgMinusReference"]["high95"] < 0
+    assert found["picky"]["answeredFamilies"] < found["wishes/1"]["answeredFamilies"] == 20
 
 
 def test_later_scenes_are_valid_and_one_revision_on() -> None:

@@ -21,8 +21,10 @@ from scenographist_ml.evaluation.compare import compare, run
 from scenographist_ml.planner.baseline import plan, revision_of
 from scenographist_ml.planner.score import wishes
 from scenographist_ml.ranker import train as training
+from scenographist_ml.ranker.batch import inputs
 from scenographist_ml.ranker.calibrate import best_temperature, choose_margin
 from scenographist_ml.ranker.checkpoint import (
+    code_digest,
     load_optimizer,
     load_ranker,
     optimizer_tensors,
@@ -34,7 +36,7 @@ from scenographist_ml.ranker.checkpoint import (
 from scenographist_ml.ranker.checkpoint import read_manifest as read_checkpoint
 from scenographist_ml.ranker.config import Recipe, read_recipe
 from scenographist_ml.ranker.grant import Grant, Request, permitted
-from scenographist_ml.ranker.loop import make_optimizer
+from scenographist_ml.ranker.loop import Outcome, Progress, copy_state, make_optimizer
 from scenographist_ml.ranker.model import build
 from scenographist_ml.ranker.scorer import LearnedScorer, open_scorer, promotion
 
@@ -168,9 +170,14 @@ def test_training_is_refused_before_a_label_is_read(data: Path, tmp_path: Path, 
 
 
 def test_a_permission_is_for_one_recipe_one_data_set_one_code() -> None:
-    want = Request("a" * 64, DATA, CODE)
+    want = Request("a" * 64, DATA, CODE, "e" * 64)
     assert permitted(want, lambda r: Grant("g-1", r)).reference == "g-1"
-    for other in (replace(want, recipe_sha256="b" * 64), replace(want, manifest_sha256="b" * 64), replace(want, code_revision="b" * 40)):
+    for other in (
+        replace(want, recipe_sha256="b" * 64),
+        replace(want, manifest_sha256="b" * 64),
+        replace(want, code_revision="b" * 40),
+        replace(want, code_sha256="b" * 64),
+    ):
         with refused("TRAINING_NOT_AUTHORIZED"):
             permitted(want, lambda _, other=other: Grant("g-1", other))  # type: ignore[misc]
 
@@ -215,9 +222,15 @@ def test_nothing_is_promoted_today() -> None:
     report = compare(pairs, {"wishes/1": run(pairs, wishes, "wishes/1"), "random": run(pairs, scorer, "random")}, "wishes/1")
     found = promotion(report, "wishes/1", "random", 1.0, 0)
     assert found["state"] == "blocked" and isinstance(found["reasons"], list) and len(found["reasons"]) >= 4
-    best = {"ndcgMinusReference": {"low95": 0.06}, "acceptedHardViolations": 0, "families": 40}
+    best = {
+        "ndcgMinusReference": {"low95": 0.06}, "acceptedHardViolations": 0, "answeredFamilies": 40, "samples": 100,
+        "abstention": {"expected": 20, "wrong": 8},
+    }  # fmt: skip
     ideal = {"evidence": "measured-with-people", "reference": "wishes/1", "scorers": {"m": best}}
     assert promotion(ideal, "wishes/1", "m", 5.0, 30) == {"state": "ready-for-owner-decision", "reasons": []}
+    picky = {**ideal, "scorers": {"m": {**best, "answeredFamilies": 3, "abstention": {"expected": 20, "wrong": 77}}}}
+    reasons = promotion(picky, "wishes/1", "m", 5.0, 30)["reasons"]
+    assert reasons == ["3 of 30 unseen families", "no answer in 77 of 80 tasks that have one"]
 
 
 def test_temperature() -> None:
@@ -237,3 +250,92 @@ def test_the_margin_needs_enough_evidence() -> None:
     assert choose_margin([(0.5, False)] * 50, 0.8).margin is None and choose_margin([], 0.8).margin is None
     with refused("CALIBRATION_REFUSED"):
         choose_margin([(math.nan, True)], 0.8)
+
+
+def grants(times: int) -> Any:
+    """A made-up authority for tests of the guards. It says yes so many times and then no."""
+    left = iter([True] * times)
+
+    def verify(request: Request) -> Grant:
+        if not next(left, False):
+            raise Refusal("TRAINING_NOT_AUTHORIZED", "withdrawn")
+        return Grant("made-up-for-a-test", request)
+
+    return verify
+
+
+def pretend(epochs: int) -> Any:
+    """Stands in for the loop. It takes no step, so no weight in these tests ever learns from the data."""
+
+    def fit(model: torch.nn.Module, *_: object, after_epoch: Any, **__: object) -> Outcome:
+        at = Progress(epochs, epochs, 1.0, epochs - 1, 12.5)
+        state = copy_state(model)
+        if epochs:
+            after_epoch(at, state)
+        return Outcome("cancelled", at, (), state)
+
+    return fit
+
+
+def test_a_run_without_a_finished_epoch_leaves_no_model(data: Path, tmp_path: Path) -> None:
+    """The real loop, cancelled before its first step."""
+    with refused("NOTHING_LEARNED"):
+        training.train(data, tmp_path / "out", recipe(), CODE, verifier=grants(9), cancelled=lambda: True)
+    assert not list((tmp_path / "out").iterdir())
+    r = recipe()
+    with refused("CHECKPOINT_REFUSED"):
+        save(tmp_path / "x", "trained", build(r.architecture, 1).state_dict(), r, code_revision=CODE, manifest_sha256=DATA, grant="g")
+
+
+def test_a_withdrawn_permission_takes_the_weights_with_it(data: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(training, "fit", pretend(1))
+    with refused("TRAINING_NOT_AUTHORIZED"):
+        training.train(data, tmp_path / "out", recipe(), CODE, verifier=grants(1))
+    assert not list((tmp_path / "out").iterdir())
+
+
+def test_a_paused_run_can_go_on_and_cannot_score(data: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(training, "fit", pretend(1))
+    training.train(data, tmp_path / "out", recipe(), CODE, verifier=grants(2))
+    paused = tmp_path / "out" / "epoch-0001"
+    m = read_checkpoint(paused)
+    assert m["kind"] == "paused" and m["codeSha256"] == code_digest()
+    with refused("NOT_TRAINED"):
+        open_scorer(paused, m["sha256"])
+    r = recipe()
+    model = build(r.architecture, 1)
+    request = Request(r.digest(), read_manifest(data)["sha256"], CODE, code_digest())
+    # Time already spent counts against the budget.
+    assert training.restore(paused, model, make_optimizer(model, r), request)[0].seconds == 12.5
+    with refused("RESUME_REFUSED"):
+        training.restore(paused, model, make_optimizer(model, r), replace(request, code_sha256="0" * 64))
+    with refused("RESUME_REFUSED"):
+        training.restore(tmp_path / "out" / "best", model, make_optimizer(model, r), request)
+
+
+def test_data_exchanged_after_the_permission(data: Path, tmp_path: Path) -> None:
+    here = tmp_path / "set"
+    shutil.copytree(data, here)
+
+    def swap(request: Request) -> Grant:
+        samples = generate(12, 1, "another")
+        labels = {s.id: label(s) for s in samples}
+        shutil.rmtree(here)
+        write_dataset(here, samples, labels, build_manifest(samples, labels, "another"))
+        return Grant("made-up-for-a-test", request)
+
+    with refused("DATASET_CHANGED"):
+        training.train(here, tmp_path / "out", recipe(), CODE, verifier=swap)
+    with refused("CONFIG_REFUSED"):
+        training.train(data, tmp_path / "out", recipe(), "main", verifier=grants(9))
+
+
+def test_a_scorer_sees_what_training_saw() -> None:
+    model = build("compact-set/1", 9)
+    scorer = LearnedScorer(model, "random")
+    for s in generate(2, 1, "same"):
+        batch = inputs([s.task])
+        scores = model(batch)[0].detach()
+        seen = {c.id: float(scores[i]) for i, c in enumerate(s.task.candidates) if batch.mask[0, i]}
+        shown = {x.candidate.id: x.score for x in plan(s.task, revision_of(s.task), scorer, "random").ranked}
+        assert shown == pytest.approx(seen, abs=1e-6)

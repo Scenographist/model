@@ -6,7 +6,7 @@
 cd ml && uv sync --locked
 ```
 
-This is the only step that uses the network. It installs the versions in `uv.lock`, each with its hash. On Linux it takes PyTorch's CPU build, because the build on PyPI brings several gigabytes of CUDA.
+This is the only step that uses the network. It installs the versions in `uv.lock`, each with its hash. On Linux that is PyTorch's build with CUDA, about 5.6 GB, which also runs on a CPU. The much smaller CPU build is only on `download.pytorch.org`, and that host was not reachable when the lock was made.
 
 ## Check
 

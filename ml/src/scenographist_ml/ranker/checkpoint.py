@@ -22,11 +22,11 @@ from .loop import Progress
 from .model import Ranker, build
 
 CHECKPOINT_SCHEMA = "scenographist-model.ranker-checkpoint/v1"
-#: `initial` holds random numbers. Nothing may present it as a model.
-type Kind = Literal["initial", "trained"]
+#: `initial` holds random numbers and `paused` a run that has not ended. Only `trained` may score.
+type Kind = Literal["initial", "paused", "trained"]
 _FIELDS = {
-    "schema", "kind", "recipe", "codeRevision", "dataManifestSha256", "grant", "progress", "files", "featureNames", "vocabulary", "environment",
-    "sha256",
+    "schema", "kind", "recipe", "codeRevision", "codeSha256", "dataManifestSha256", "grant", "progress", "files",
+    "featureNames", "vocabulary", "environment", "sha256",
 }  # fmt: skip
 
 
@@ -50,7 +50,9 @@ def save(
 ) -> dict[str, Json]:  # fmt: skip
     """`state` is what a scorer loads. `current` and `optimizer` are what a stopped run needs to go on."""
     need(re.fullmatch(r"[0-9a-f]{40}", code_revision) and re.fullmatch(r"[0-9a-f]{64}", manifest_sha256), "CHECKPOINT_REFUSED", "full digests")
-    need((kind == "trained") == (grant is not None), "CHECKPOINT_REFUSED", "trained weights name their permission, and nothing else has one")
+    at = progress or Progress()
+    need((kind != "initial") == (grant is not None), "CHECKPOINT_REFUSED", "learned weights name their permission, and nothing else has one")
+    need(kind == "initial" or at.best_epoch >= 0, "CHECKPOINT_REFUSED", "no epoch was finished, so nothing was learned")
     directory.mkdir(parents=True, exist_ok=False)
     files: dict[str, Json] = {}
     parts = {"weights": state, "current": current, "optimizer": optimizer_tensors(optimizer) if optimizer else None}
@@ -59,16 +61,23 @@ def save(
             digest = write_new(directory / f"{name}.safetensors", to_bytes(tensors))
             shapes: dict[str, Json] = {k: [t, list(s)] for k, (t, s) in shapes_of(tensors).items()}
             files[name] = {"sha256": digest, "tensors": shapes}
-    at = progress or Progress()
     body: dict[str, Json] = {
-        "schema": CHECKPOINT_SCHEMA, "kind": kind, "recipe": recipe.to_json(), "codeRevision": code_revision, "dataManifestSha256": manifest_sha256,
+        "schema": CHECKPOINT_SCHEMA, "kind": kind, "recipe": recipe.to_json(), "codeRevision": code_revision, "codeSha256": code_digest(),
+        "dataManifestSha256": manifest_sha256,
         "grant": grant, "vocabulary": VOCABULARY, "environment": environment(), "files": files,
-        "progress": {"epoch": at.epoch, "step": at.step, "best": at.best if at.best_epoch >= 0 else None, "bestEpoch": at.best_epoch},
+        "progress": {"epoch": at.epoch, "step": at.step, "best": at.best if at.best_epoch >= 0 else None, "bestEpoch": at.best_epoch,
+                     "seconds": at.seconds},
         "featureNames": {"version": FEATURE_VERSION, "scene": list(SCENE_FEATURES), "candidate": list(CANDIDATE_FEATURES)},
     }  # fmt: skip
     manifest = {**body, "sha256": digest_of(body)}
     write_new(directory / "manifest.json", pretty(manifest))
     return manifest
+
+
+def code_digest() -> str:
+    """Of every source file in this package, as it lies on the disk now."""
+    root = Path(__file__).resolve().parents[1]
+    return digest_of({str(p.relative_to(root)): sha256_hex(p.read_bytes()) for p in sorted(root.rglob("*.py"))})
 
 
 def read_manifest(directory: Path) -> dict[str, Any]:
@@ -77,7 +86,8 @@ def read_manifest(directory: Path) -> dict[str, Any]:
     m = parse_json(read_file(directory, "manifest.json", 1024 * 1024))
     need(isinstance(m, dict) and set(m) == _FIELDS and m["schema"] == CHECKPOINT_SCHEMA, "CHECKPOINT_REFUSED", "another kind of file")
     need(digest_of({k: v for k, v in m.items() if k != "sha256"}) == m["sha256"], "CHECKPOINT_REFUSED", "the manifest was changed")
-    need(m["kind"] in ("initial", "trained") and (m["kind"] == "trained") == bool(m["grant"]), "CHECKPOINT_REFUSED", "kind and permission disagree")
+    need(m["kind"] in ("initial", "paused", "trained") and (m["kind"] != "initial") == bool(m["grant"]), "CHECKPOINT_REFUSED", "kind and permission")
+    need(m["kind"] == "initial" or m["progress"]["bestEpoch"] >= 0, "CHECKPOINT_REFUSED", "no epoch was finished")
     names = {"version": FEATURE_VERSION, "scene": list(SCENE_FEATURES), "candidate": list(CANDIDATE_FEATURES)}
     need(m["featureNames"] == names and m["vocabulary"] == VOCABULARY, "CHECKPOINT_REFUSED", "made for other features or operations")
     return dict(m)

@@ -13,6 +13,8 @@ class Request:
     recipe_sha256: str
     manifest_sha256: str
     code_revision: str
+    #: Digest of the source files that run. A revision is only what the caller says.
+    code_sha256: str
     purpose: str = "training"
 
 

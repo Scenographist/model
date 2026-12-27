@@ -40,7 +40,7 @@ def open_scorer(directory: Path, manifest_sha256: str) -> LearnedScorer:
 
 
 #: Fixed before any training. The gain is the product's `coverageGain`, applied to NDCG at 3.
-PROMOTION = {"minimumGain": 0.05, "maximumHardViolations": 0, "minimumFamilies": 30, "maximumP95Ms": 50.0}
+PROMOTION = {"minimumGain": 0.05, "maximumHardViolations": 0, "minimumFamilies": 30, "maximumWrongAbstentions": 0.1, "maximumP95Ms": 50.0}
 
 
 def promotion(report: Mapping[str, Any], baseline: str, learned: str, p95_ms: float, blind_reviews: int) -> dict[str, Json]:
@@ -54,8 +54,11 @@ def promotion(report: Mapping[str, Any], baseline: str, learned: str, p95_ms: fl
         against.append(f"no gain of {PROMOTION['minimumGain']} over {baseline} at the lower end of the interval")
     if own["acceptedHardViolations"] > PROMOTION["maximumHardViolations"]:
         against.append("a forbidden edit was shown")
-    if own["families"] < PROMOTION["minimumFamilies"]:
-        against.append(f"{own['families']} of {PROMOTION['minimumFamilies']} unseen families")
+    if own["answeredFamilies"] < PROMOTION["minimumFamilies"]:
+        against.append(f"{own['answeredFamilies']} of {PROMOTION['minimumFamilies']} unseen families")
+    should = own["samples"] - own["abstention"]["expected"]
+    if own["abstention"]["wrong"] > PROMOTION["maximumWrongAbstentions"] * should:
+        against.append(f"no answer in {own['abstention']['wrong']} of {should} tasks that have one")
     if p95_ms > PROMOTION["maximumP95Ms"]:
         against.append("too slow")
     if blind_reviews < 30:

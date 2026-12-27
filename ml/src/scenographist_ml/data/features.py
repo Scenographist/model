@@ -24,7 +24,6 @@ CANDIDATE_FEATURES = (
 )  # fmt: skip
 SCENE_FEATURES = (
     "logObjects", "logFloorArea", "height", "floorCovered", "clearances", "routes", "unknownRequirements", "objectives",
-    "candidates",
 )  # fmt: skip
 #: No single number may dominate because a room is large or an edit is absurd.
 LIMIT = 50.0
@@ -114,7 +113,7 @@ def scene_features(task: Task) -> tuple[float, ...]:
         math.log1p(len(s.objects)), math.log1p(floor), min(LIMIT, s.bounds[2]),
         min(1.0, sum(o.size[0] * o.size[1] for o in s.objects) / floor), rules.count("min-clearance"),
         rules.count("route-order"), sum(c.kind == "min-clearance" and c.metres is None for c in task.constraints),
-        len(task.objectives), len(task.candidates),
+        len(task.objectives),
     )  # fmt: skip
 
 

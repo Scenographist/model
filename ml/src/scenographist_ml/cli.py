@@ -36,6 +36,16 @@ def _dataset(root: Path, check: bool) -> dict[str, object]:
     return {"files": {n: len(b) for n, b in files.items()}, "changed": [] if check else stale}
 
 
+def _times() -> dict[str, object]:
+    from .evaluation.compare import times  # noqa: PLC0415
+    from .ranker.model import build  # noqa: PLC0415
+    from .ranker.scorer import LearnedScorer  # noqa: PLC0415
+
+    # The time does not depend on what the numbers are, so random ones will do.
+    rankers = {f"{a}:random-weights": LearnedScorer(build(a, 1), "random") for a in ("pairwise-linear/1", "compact-set/1")}
+    return dict(times(rankers))
+
+
 def _evaluate(root: Path, check: bool) -> dict[str, object]:
     from .evaluation.compare import baselines  # noqa: PLC0415
     from .runtime.artifacts import pretty  # noqa: PLC0415
@@ -69,6 +79,7 @@ def main(argv: list[str] | None = None) -> int:
     data = sub.add_parser("dataset", help="write the committed synthetic fixture, or check it")
     data.add_argument("--root", type=Path, default=Path(), help="the repository")
     data.add_argument("--check", action="store_true")
+    sub.add_parser("times", help="measure how long each scorer takes here")
     scores = sub.add_parser("evaluate", help="run the baselines on the frozen data set")
     scores.add_argument("--root", type=Path, default=Path(), help="the repository")
     scores.add_argument("--check", action="store_true")
@@ -81,6 +92,8 @@ def main(argv: list[str] | None = None) -> int:
                 out = _doctor()
             case "smoke":
                 out = _smoke()
+            case "times":
+                out = _times()
             case "evaluate":
                 out = _evaluate(args.root, args.check)
             case "rehearse":

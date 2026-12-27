@@ -1,6 +1,8 @@
 """The training entry point, and a rehearsal that runs all of it except the step that changes a weight."""
 
 import math
+import re
+import shutil
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -9,9 +11,9 @@ import torch
 from torch import Tensor
 
 from ..canonical import Json
-from ..data.files import read_manifest, read_split
+from ..data.files import Purpose, read_manifest, read_split
 from ..data.schema import Labels, Sample
-from ..errors import need
+from ..errors import Refusal, need
 from ..runtime.tensors import deterministic
 from . import checkpoint
 from .batch import Batch, labelled
@@ -20,6 +22,8 @@ from .grant import Request, Verifier, no_authority, permitted
 from .loop import Outcome, Progress, backward, copy_state, fit, make_optimizer
 from .loss import LOSSES
 from .model import Ranker, build, parameters
+
+_PURPOSES: tuple[Purpose, ...] = ("training", "selection")
 
 
 def useful(pairs: list[tuple[Sample, Labels]]) -> list[tuple[Sample, Labels]]:
@@ -43,9 +47,9 @@ class _Data:
     counts: dict[str, int] = field(default_factory=dict)
 
     @classmethod
-    def read(cls, root: Path, recipe: Recipe) -> "_Data":
+    def read(cls, root: Path, recipe: Recipe, manifest_sha256: str | None = None) -> "_Data":
         """Two splits. The test split is not named here, and `read_split` would not give it for these purposes."""
-        training, validation = useful(read_split(root, "training")), useful(read_split(root, "selection"))
+        training, validation = (useful(read_split(root, p, manifest_sha256)) for p in _PURPOSES)
         need(training and validation, "DATASET_INCOMPLETE", "a split has nothing to learn from")
         both = {s.family for s, _ in training} & {s.family for s, _ in validation}
         need(not both, "SPLIT_LEAK", "a family is in training and in validation")
@@ -92,10 +96,12 @@ def train(
     resume: Path | None = None, cancelled: Callable[[], bool] = lambda: False,
 ) -> Outcome:  # fmt: skip
     """Asks for permission before it reads one label, and again before it writes the weights."""
-    request = Request(recipe.digest(), read_manifest(root)["sha256"], code_revision)
+    need(re.fullmatch(r"[0-9a-f]{40}", code_revision), "CONFIG_REFUSED", "the full revision of the code")
+    request = Request(recipe.digest(), read_manifest(root)["sha256"], code_revision, checkpoint.code_digest())
     grant = permitted(request, verifier)
+    written: list[Path] = []
     with deterministic(recipe.seed):
-        data = _Data.read(root, recipe)
+        data = _Data.read(root, recipe, request.manifest_sha256)
         model = build(recipe.architecture, recipe.seed)
         optimizer = make_optimizer(model, recipe)
         progress, best = Progress(), None
@@ -104,14 +110,23 @@ def train(
         out.mkdir(parents=True, exist_ok=True)
 
         def keep(at: Progress, state: dict[str, Tensor]) -> None:
+            where = out / f"epoch-{at.epoch:04d}"
             checkpoint.save(
-                out / f"epoch-{at.epoch:04d}", "trained", state, recipe, code_revision=code_revision, manifest_sha256=request.manifest_sha256,
+                where, "paused", state, recipe, code_revision=code_revision, manifest_sha256=request.manifest_sha256,
                 grant=grant.reference, progress=at, optimizer=optimizer, current=copy_state(model),
             )  # fmt: skip
+            written.append(where)
 
         outcome = fit(model, lambda n: data.epoch(model, n), lambda: data.validate(model), recipe, steps_per_epoch=data.steps, optimizer=optimizer,
                       progress=progress, best_state=best, after_epoch=keep, cancelled=cancelled)  # fmt: skip
-    permitted(request, verifier)
+    need(outcome.progress.best_epoch >= 0, "NOTHING_LEARNED", f"the run ended ({outcome.stop}) before one epoch was finished")
+    try:
+        permitted(request, verifier)
+    except Refusal:
+        # What was learned under a permission goes when the permission goes. Only folders of this run are removed.
+        for where in written:
+            shutil.rmtree(where)
+        raise
     checkpoint.save(
         out / "best", "trained", outcome.state, recipe, code_revision=code_revision, manifest_sha256=request.manifest_sha256,
         grant=grant.reference, progress=outcome.progress,
@@ -122,10 +137,15 @@ def train(
 def restore(directory: Path, model: torch.nn.Module, optimizer: torch.optim.AdamW, request: Request) -> tuple[Progress, dict[str, Tensor]]:
     """Goes on where a run stopped, with the same recipe, data and code only."""
     m = checkpoint.read_manifest(directory)
-    same = (read_recipe(m["recipe"]).digest(), m["dataManifestSha256"], m["codeRevision"])
-    need(same == (request.recipe_sha256, request.manifest_sha256, request.code_revision), "RESUME_REFUSED", "another recipe, data set or code")
+    need(m["kind"] == "paused", "RESUME_REFUSED", "not a run that can go on")
+    same = (read_recipe(m["recipe"]).digest(), m["dataManifestSha256"], m["codeRevision"], m["codeSha256"])
+    need(
+        same == (request.recipe_sha256, request.manifest_sha256, request.code_revision, request.code_sha256),
+        "RESUME_REFUSED",
+        "another recipe, data set or code",
+    )
     model.load_state_dict(checkpoint.read_tensors(directory, m, "current"))
     checkpoint.load_optimizer(optimizer, checkpoint.read_tensors(directory, m, "optimizer"))
     p = m["progress"]
-    at = Progress(p["epoch"], p["step"], math.inf if p["best"] is None else p["best"], p["bestEpoch"])
+    at = Progress(p["epoch"], p["step"], math.inf if p["best"] is None else p["best"], p["bestEpoch"], p["seconds"])
     return at, checkpoint.read_tensors(directory, m, "weights")

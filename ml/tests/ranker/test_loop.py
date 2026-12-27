@@ -80,7 +80,12 @@ def test_budgets_and_cancelling() -> None:
     assert run(line(), replace(RECIPE, maxSteps=7)).stop == "steps"
     tick = itertools.count()
     slow = run(line(), replace(RECIPE, maxSeconds=5), clock=lambda: float(next(tick)))
-    assert slow.stop == "seconds" and slow.progress.step == 4
+    # The clock is read before a step and after a validation, and this one moves by a second each time.
+    assert slow.stop == "seconds" and slow.progress.step == 2
+    model = line()
+    batches = lambda _: [lambda: (model(X) - Y).square().mean()]  # noqa: E731
+    late = fit(model, batches, lambda: 0.0, replace(RECIPE, maxSeconds=5), steps_per_epoch=1, progress=Progress(seconds=5.0), clock=lambda: 0.0)
+    assert late.stop == "seconds" and late.progress.step == 0
     calls = itertools.count()
     stopped = run(line(), RECIPE, cancelled=lambda: next(calls) >= 3)
     assert stopped.stop == "cancelled" and stopped.progress.step == 3
