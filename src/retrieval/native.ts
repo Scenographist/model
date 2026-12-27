@@ -5,6 +5,7 @@
 // The process gets the declarations that policy and admission allow this principal
 // and nothing else, so what is denied can move no score, count or time of its own.
 // It returns IDs and numbers. Text and place always come from our own chunk.
+import { createHash } from "node:crypto";
 import { NativeIndexProcess } from "../index/native.ts";
 import { deepFreeze } from "../policy/digest.ts";
 import { admitted, allowed, requireThat, type AdmissionPort, type PolicyPort } from "../research/ports.ts";
@@ -29,6 +30,7 @@ export interface Rights { readonly principal: string; readonly project: string; 
 /** Hits that the verdict is about. */
 export const JUDGED = 5;
 let scopes = 0;
+const digest = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex");
 const bytesOf = (rows: readonly Float32Array[], dimension: number): Uint8Array => {
   requireThat(rows.every((r) => r.length === dimension), "vector-shape");
   const out = new DataView(new ArrayBuffer(rows.length * dimension * 4));
@@ -54,8 +56,9 @@ export class NativeRetrieval {
     // A vector is derived from its text, so it needs the same right.
     const own = vectors ? [...vectors.of].filter(([id]) => mine.has(id)) : [];
     const claim = { scope: `r${++scopes}`, project, principal, commit, epoch };
-    const announced = vectors && { encoder: vectors.encoder, dimension: vectors.dimension, documents: own.map(([id]) => id) };
-    await process.ask({ op: "open", claim, glossary: { ideas: IDEAS, everyday: EVERYDAY_WORDS }, documents, vectors: announced }, vectors ? bytesOf(own.map(([, v]) => v), vectors.dimension) : undefined);
+    const raw = vectors ? bytesOf(own.map(([, v]) => v), vectors.dimension) : undefined;
+    const announced = vectors && { encoder: vectors.encoder, dimension: vectors.dimension, documents: own.map(([id]) => id), sha256: digest(raw!) };
+    await process.ask({ op: "open", claim, glossary: { ideas: IDEAS, everyday: EVERYDAY_WORDS }, documents, vectors: announced }, raw);
     const made = new NativeRetrieval(process, rights, claim, epoch, mine, vectors);
     await made.#still();
     return made;
@@ -75,9 +78,10 @@ export class NativeRetrieval {
     requireThat(least === undefined || (Number.isFinite(least) && Math.abs(least) <= 1), "invalid-limit");
     requireThat(Number.isSafeInteger(limit) && limit >= 1 && limit <= 200, "invalid-limit");
     requireThat(!vector || (this.#vectors !== null && vector.encoder === this.#vectors.encoder), "vector-of-another-encoder");
+    const raw = vector && bytesOf([vector.values], vector.values.length);
     const reply = await this.#process.ask(
-      { op: "search", claim: this.#claim, text, limit, judged: Math.min(JUDGED, limit), vector: vector ? { encoder: vector.encoder, dimension: vector.values.length } : null, least: least ?? null, plain },
-      vector && bytesOf([vector.values], vector.values.length)) as { hits: { id: string; named: boolean; lexical: number | null; cosine: number | null }[]; named: number; unknownNames: number; evidence: Evidence };
+      { op: "search", claim: this.#claim, text, limit, judged: Math.min(JUDGED, limit), vector: vector ? { encoder: vector.encoder, dimension: vector.values.length, sha256: digest(raw!) } : null, least: least ?? null, plain },
+      raw) as { hits: { id: string; named: boolean; lexical: number | null; cosine: number | null }[]; named: number; unknownNames: number; evidence: Evidence };
     await this.#still();
     const { evidence, named, unknownNames } = reply;
     const hits = reply.hits.map((h, i): NativeHit => {
