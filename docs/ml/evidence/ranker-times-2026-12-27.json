@@ -1,50 +1,50 @@
 {
  "evidence": "measured",
  "data": "synthetic",
- "manifestSha256": "b9a7807f07f02eb9b9cc2b447686e68dfbeb0acce963dc9ec9459259f3572489",
+ "manifestSha256": "2b9d6bd49bbc4a0b0c4062ca7181986ea9b9c02f35a9992bae54bad373b61c5c",
  "environment": {
   "python": "3.13.18",
-  "torch": "2.16.0+cu132",
+  "torch": "2.16.0+cpu",
   "machine": "x86_64",
   "system": "Linux",
   "threads": 4
  },
  "scorers": {
   "wishes/1": {
-   "count": 216,
-   "p50Ms": 1.470216,
-   "p95Ms": 2.189914,
-   "maxMs": 2.883202
+   "count": 838,
+   "p50Ms": 1.101293,
+   "p95Ms": 1.671012,
+   "maxMs": 2.023102
   },
   "product-reference/1": {
-   "count": 216,
-   "p50Ms": 1.005195,
-   "p95Ms": 1.539996,
-   "maxMs": 2.172745
+   "count": 838,
+   "p50Ms": 0.88198,
+   "p95Ms": 1.204851,
+   "maxMs": 1.450051
   },
   "shuffled/1": {
-   "count": 216,
-   "p50Ms": 0.817939,
-   "p95Ms": 1.131713,
-   "maxMs": 1.46408
+   "count": 838,
+   "p50Ms": 0.750791,
+   "p95Ms": 0.984799,
+   "maxMs": 1.21875
   },
   "worst-first/1": {
-   "count": 216,
-   "p50Ms": 1.197862,
-   "p95Ms": 1.857466,
-   "maxMs": 2.216822
+   "count": 838,
+   "p50Ms": 1.083134,
+   "p95Ms": 1.6498,
+   "maxMs": 3.00738
   },
   "pairwise-linear/1:random-weights": {
-   "count": 216,
-   "p50Ms": 1.840751,
-   "p95Ms": 2.71693,
-   "maxMs": 5.628521
+   "count": 838,
+   "p50Ms": 1.743982,
+   "p95Ms": 2.344616,
+   "maxMs": 4.265522
   },
   "compact-set/1:random-weights": {
-   "count": 216,
-   "p50Ms": 2.077745,
-   "p95Ms": 3.027523,
-   "maxMs": 3.888405
+   "count": 838,
+   "p50Ms": 2.056227,
+   "p95Ms": 2.902966,
+   "maxMs": 6.905619
   }
  }
 }

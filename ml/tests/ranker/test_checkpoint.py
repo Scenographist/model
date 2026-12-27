@@ -36,9 +36,11 @@ from scenographist_ml.ranker.checkpoint import (
 from scenographist_ml.ranker.checkpoint import read_manifest as read_checkpoint
 from scenographist_ml.ranker.config import Recipe, read_recipe
 from scenographist_ml.ranker.grant import Grant, Request, permitted
-from scenographist_ml.ranker.loop import Outcome, Progress, copy_state, make_optimizer
+from scenographist_ml.ranker.loop import Outcome, Progress, copy_state, fit, make_optimizer
 from scenographist_ml.ranker.model import build
 from scenographist_ml.ranker.scorer import LearnedScorer, open_scorer, promotion
+
+from .helpers import random_batch
 
 CONFIGS = Path(__file__).resolve().parents[2] / "configs"
 CODE, DATA = "c" * 40, "d" * 64
@@ -221,7 +223,7 @@ def test_nothing_is_promoted_today() -> None:
     scorer = LearnedScorer(build("compact-set/1", 9), "random")
     report = compare(pairs, {"wishes/1": run(pairs, wishes, "wishes/1"), "random": run(pairs, scorer, "random")}, "wishes/1")
     found = promotion(report, "wishes/1", "random", 1.0, 0)
-    assert found["state"] == "blocked" and isinstance(found["reasons"], list) and len(found["reasons"]) >= 4
+    assert found["state"] == "blocked" and isinstance(found["reasons"], list) and len(found["reasons"]) == 3
     best = {
         "ndcgMinusReference": {"low95": 0.06}, "acceptedHardViolations": 0, "answeredFamilies": 40, "samples": 100,
         "abstention": {"expected": 20, "wrong": 8},
@@ -298,16 +300,82 @@ def test_a_run_without_a_finished_epoch_leaves_no_model(data: Path, tmp_path: Pa
         save(tmp_path / "x", "trained", build(r.architecture, 1).state_dict(), r, code_revision=CODE, manifest_sha256=DATA, grant="g")
 
 
-def test_a_withdrawn_permission_takes_the_weights_with_it(data: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("times", [1, 2])
+def test_a_withdrawn_permission_takes_the_weights_with_it(times: int, data: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Once before the first epoch is written, and once after it."""
     monkeypatch.setattr(training, "fit", pretend(1))
     with refused("TRAINING_NOT_AUTHORIZED"):
-        training.train(data, tmp_path / "out", recipe(), CODE, verifier=grants(1))
+        training.train(data, tmp_path / "out", recipe(), CODE, verifier=grants(times))
     assert not list((tmp_path / "out").iterdir())
+
+
+def test_only_the_last_two_epochs_stay(data: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def fit(model: torch.nn.Module, *_: object, after_epoch: Any, steps_per_epoch: int, **__: object) -> Outcome:
+        state = {k: v + 1 for k, v in copy_state(model).items()}
+        for epoch in range(1, 6):
+            after_epoch(at := Progress(epoch, epoch * steps_per_epoch, 1.0, epoch - 1), state)
+        return Outcome("epochs", at, (), state)
+
+    monkeypatch.setattr(training, "fit", fit)
+    training.train(data, tmp_path / "out", recipe(), CODE, verifier=grants(9))
+    assert sorted(p.name for p in (tmp_path / "out").iterdir()) == ["best", "epoch-0004", "epoch-0005"]
+
+
+@pytest.mark.parametrize("name", ["pairwise-linear", "compact-set"])
+def test_a_ranker_stopped_and_opened_from_disk_goes_on_as_if_it_never_stopped(name: str, tmp_path: Path) -> None:
+    """The real network and optimizer, on random numbers with random grades: there is nothing in them to learn."""
+    r = replace(recipe(name), epochs=8, batch=4, warmupSteps=3, patience=8, minImprovement=0.0)
+    batches = [random_batch(i, lists=4, places=6, dtype=torch.float32) for i in range(5)]
+
+    def begin() -> Any:
+        model = build(r.architecture, r.seed)
+        model.fit_scale(batches[:4])
+
+        def epoch(n: int) -> Any:
+            order = torch.randperm(4, generator=torch.Generator().manual_seed(n)).tolist()
+            return [lambda b=batches[i]: training._loss(model, b, r) for i in order]
+
+        return model, epoch, lambda: float(training._loss(model, batches[4], r))
+
+    model, epoch, validate = begin()
+    whole = fit(model, epoch, validate, r, steps_per_epoch=4)
+    assert whole.progress.step == 32 and state_digest(copy_state(model)) != state_digest(build(r.architecture, r.seed).state_dict())
+
+    first, epoch, validate = begin()
+    optimizer = make_optimizer(first, r)
+    saved: dict[str, Any] = {}
+
+    def keep(at: Progress, best: Any) -> None:
+        if at.epoch == 3:
+            saved.update(save(tmp_path / "p", "paused", best, r, code_revision=CODE, manifest_sha256=DATA, grant="made-up-for-a-test",
+                              progress=at, optimizer=optimizer, current=copy_state(first)))  # fmt: skip
+
+    # Stopped in the middle of the fourth epoch, whose steps are lost with the process.
+    steps = iter(range(100))
+    cut = fit(first, epoch, validate, r, steps_per_epoch=4, optimizer=optimizer, after_epoch=keep, cancelled=lambda: next(steps) >= 14)
+    assert cut.stop == "cancelled" and cut.progress.step == 14
+
+    second, epoch, validate = begin()
+    fresh = make_optimizer(second, r)
+    at, best = training.restore(tmp_path / "p", second, fresh, Request(r.digest(), DATA, CODE, code_digest(), saved["sha256"]))
+    assert (at.epoch, at.step) == (3, 12)
+    rest = fit(second, epoch, validate, r, steps_per_epoch=4, optimizer=fresh, progress=at, best_state=best)
+    assert state_digest(copy_state(second)) == state_digest(copy_state(model)) and state_digest(rest.state) == state_digest(whole.state)
+    assert rest.progress.step == 32 and rest.progress.best == whole.progress.best
+
+
+def test_the_scale_knows_the_training_split_only(data: Path) -> None:
+    held = training._Data.read(data, recipe())
+    model, again = held.model(), held.model()
+    batches = training._batches(held.training, 1000 if len(held.training) < 256 else 256)
+    rows = torch.cat([b.candidates[b.mask] for b in batches]).to(torch.float64)
+    assert torch.allclose(model.get_buffer("candidate_mean").to(torch.float64), rows.mean(0), atol=1e-5)
+    assert state_digest(model.state_dict()) == state_digest(again.state_dict())
 
 
 def test_a_paused_run_can_go_on_and_cannot_score(data: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(training, "fit", pretend(1))
-    training.train(data, tmp_path / "out", recipe(), CODE, verifier=grants(2))
+    training.train(data, tmp_path / "out", recipe(), CODE, verifier=grants(3))
     paused = tmp_path / "out" / "epoch-0001"
     m = read_checkpoint(paused)
     assert m["kind"] == "paused" and m["codeSha256"] == code_digest()

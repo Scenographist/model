@@ -1,9 +1,10 @@
-"""`sceno-ml`: offline commands. None of them downloads, trains or opens a model."""
+"""`sceno-ml`: offline commands. None of them downloads anything. Only `train` can train, and only under a signed permission."""
 
 import argparse
 import json
 import sys
 from pathlib import Path
+from typing import Any
 
 from . import __version__
 from .errors import Refusal
@@ -76,6 +77,74 @@ def _rehearse(recipe: Path) -> dict[str, object]:
         return dict(rehearse(Path(where), read_recipe(parse_json(recipe.read_bytes()))))
 
 
+def _recipe(path: Path) -> Any:
+    from .canonical import parse_json  # noqa: PLC0415
+    from .ranker.config import read_recipe  # noqa: PLC0415
+
+    return read_recipe(parse_json(path.read_bytes()))
+
+
+def _request(args: argparse.Namespace) -> dict[str, object]:
+    from .ranker.authority import draft  # noqa: PLC0415
+    from .ranker.train import request_for  # noqa: PLC0415
+
+    recipe = _recipe(args.recipe)
+    return dict(draft(request_for(args.data, recipe, args.revision, args.resume_sha256), recipe))
+
+
+def _train(args: argparse.Namespace) -> dict[str, object]:
+    import signal  # noqa: PLC0415
+
+    from .canonical import parse_json  # noqa: PLC0415
+    from .ranker import authority, train  # noqa: PLC0415
+    from .ranker.checkpoint import read_manifest  # noqa: PLC0415
+    from .ranker.model import build, parameters  # noqa: PLC0415
+
+    recipe, stop = _recipe(args.recipe), False
+
+    def halt(*_: object) -> None:
+        nonlocal stop
+        stop = True
+
+    signal.signal(signal.SIGINT, halt)
+    size = parameters(build(recipe.architecture, recipe.seed))
+    verifier = authority.signed(parse_json(args.grant.read_bytes()), recipe, authority.REVIEWED_AUTHORITY, parameters=size)
+    out = train.train(args.data, args.out, recipe, args.revision, verifier=verifier, resume=args.resume, resume_sha256=args.resume_sha256,
+                      cancelled=lambda: stop)  # fmt: skip
+    p = out.progress
+    return {"stop": out.stop, "epochs": p.epoch, "steps": p.step, "bestValidationLoss": p.best, "bestEpoch": p.best_epoch, "seconds": p.seconds,
+            "checkpoint": str(args.out / "best"), "checkpointSha256": read_manifest(args.out / "best")["sha256"]}  # fmt: skip
+
+
+def _after(args: argparse.Namespace) -> dict[str, object]:
+    from .ranker import report  # noqa: PLC0415
+
+    if args.command == "cost":
+        return dict(report.measure_untrained(_recipe(args.recipe).architecture))
+    use = report.calibrate_checkpoint if args.command == "calibrate" else report.measure_checkpoint
+    return dict(use(args.checkpoint, args.sha256, args.data))
+
+
+def _ranker_commands(sub: Any) -> None:
+    recipe, data, revision = ("recipe", {"type": Path}), ("--data", {"type": Path, "required": True}), ("--revision", {"required": True})
+    resume = ("--resume-sha256", {"help": "digest of the paused run to go on from"})
+    checkpoint = ("checkpoint", {"type": Path}), ("sha256", {"help": "digest of its manifest"}), data
+    own: dict[str, tuple[str, tuple[Any, ...]]] = {
+        "request": ("print what an owner has to sign before a run, without any signature", (recipe, data, revision, resume)),
+        "train": ("train under a signed permission; refused without one", (
+            recipe, data, revision, resume, ("--grant", {"type": Path, "required": True}), ("--out", {"type": Path, "required": True}),
+            ("--resume", {"type": Path}),
+        )),
+        "calibrate": ("choose on the validation split when a trained ranker may answer", checkpoint),
+        "measure": ("compare a trained ranker with the baselines on the test split", checkpoint),
+        "cost": ("size, memory, speed and order of a ranker with random weights", (recipe,)),
+    }  # fmt: skip
+    for name, (text, arguments) in own.items():
+        parser = sub.add_parser(name, help=text)
+        for flag, options in arguments:
+            parser.add_argument(flag, **options)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="sceno-ml", description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -91,6 +160,7 @@ def main(argv: list[str] | None = None) -> int:
     scores.add_argument("--check", action="store_true")
     practice = sub.add_parser("rehearse", help="one epoch of forward and backward passes on random weights, without a step")
     practice.add_argument("recipe", type=Path)
+    _ranker_commands(sub)
     args = parser.parse_args(argv)
     try:
         match args.command:
@@ -104,6 +174,12 @@ def main(argv: list[str] | None = None) -> int:
                 out = _evaluate(args.root, args.check)
             case "rehearse":
                 out = _rehearse(args.recipe)
+            case "request":
+                out = _request(args)
+            case "train":
+                out = _train(args)
+            case "calibrate" | "measure" | "cost":
+                out = _after(args)
             case _:
                 out = _dataset(args.root, args.check, args.out)
     except Refusal as refusal:
@@ -111,7 +187,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     except ModuleNotFoundError as missing:
         # A smaller installation leaves whole libraries out. Another error in an import is a fault and stays one.
-        if missing.name not in ("scipy", "torch", "pypdf"):
+        if missing.name not in ("scipy", "torch", "pypdf", "cryptography"):
             raise
         print(json.dumps({"refused": "LIBRARY_MISSING", "message": f"{missing.name} is in another dependency group"}), file=sys.stderr)
         return 1
