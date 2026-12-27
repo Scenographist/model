@@ -74,6 +74,15 @@ fn blocked(from: V3, d: V3, reach: f64, solid: &[Block], cancel: &AtomicBool) ->
     }
     Some(false)
 }
+
+#[cfg(test)]
+#[test]
+fn one_ray_past_many_triangles_can_be_cancelled() {
+    let solid = blocks(&[[[9.0, 1.0, 9.0], [9.5, 1.0, 9.0], [9.0, 1.0, 9.5]]]);
+    let ask = |cancel| blocked([0.0; 3], [0.0, 1.0, 0.0], 3.0, &solid, &AtomicBool::new(cancel));
+    assert_eq!((ask(false), ask(true)), (Some(false), None));
+}
+
 fn dot(a: V3, b: V3) -> f64 {
     a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 }
