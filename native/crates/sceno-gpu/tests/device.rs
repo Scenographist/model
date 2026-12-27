@@ -50,7 +50,9 @@ fn sizes_and_limits_are_checked_before_anything_reaches_the_device() {
     assert_eq!(run(Job { output_bytes: 6, ..job(&[&input], &one) }), "BAD_INPUT");
     assert_eq!(run(Job { output_bytes: MAX_JOB_BYTES + 4, ..job(&[&input], &one) }), "OVER_LIMIT");
     assert_eq!(run(Job { output_bytes: u64::MAX - 3, ..job(&[&input], &one) }), "OVER_LIMIT");
-    assert_eq!(run(Job { output_bytes: MAX_JOB_BYTES / 2, ..job(&[&input], &one) }), "OVER_LIMIT", "the output is held twice");
+    // 960 MiB, and 1,080 with the output held a second time to read it.
+    let large = vec![0u8; 120 << 20];
+    assert_eq!(run(Job { output_bytes: 120 << 20, ..job(&[large.as_slice(); 7], &one) }), "OVER_LIMIT");
     assert_eq!(run(Job { deadline: std::time::Duration::MAX, ..job(&[&input], &one) }), "BAD_INPUT");
     assert_eq!(run(job(&[&input], &[])), "BAD_INPUT");
     assert_eq!(run(job(&[&input], &[at(0, 0)])), "BAD_INPUT");
