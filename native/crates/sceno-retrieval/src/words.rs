@@ -128,7 +128,9 @@ pub fn comments(text: &str) -> String {
         if !starts && !line.contains("// ") {
             continue;
         }
-        let at = ["//", "*", "--"].iter().filter_map(|m| line.find(m).map(|i| (i, m.len()))).min();
+        // After a `#` the rest is the comment, also when it holds a `*` or a web address.
+        let hash = trimmed.starts_with('#').then(|| (line.len() - trimmed.len(), 1));
+        let at = hash.or_else(|| ["//", "*", "--"].iter().filter_map(|m| line.find(m).map(|i| (i, m.len()))).min());
         let from = at.map_or(0, |(i, n)| i + n);
         if !out.is_empty() {
             out.push(' ');

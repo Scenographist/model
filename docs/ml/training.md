@@ -17,10 +17,10 @@ It prints `manifestSha256`. It has to be the one in `contracts/ml/scene-cue/mani
 On the machine that will train, from a clean checkout:
 
 ```bash
-cd ml && uv run --locked sceno-ml request configs/compact-set.v1.json --data ../../scene-cue-data --revision "$(git rev-parse HEAD)" > ../../training-request.json
+cd ml && uv run --locked sceno-ml request configs/compact-set.v1.json --data ../../scene-cue-data --revision "$(git rev-parse HEAD)" --run ranker-run-1 > ../../training-request.json
 ```
 
-The file names the recipe, data, code, machine and budget. Six fields are `null`, because people decide them: `requestedBy`, `approvedBy`, `dataRights.reviewedBy`, `epoch`, `notBefore` and `expiresAt` (milliseconds, 90 days apart at most). Whoever asks can neither approve nor review.
+The file names the run, recipe, data, code, machine and budget. `--run` is the name of the folder that step 4 writes: a permission is for that one run. Six fields are `null`, because people decide them: `requestedBy`, `approvedBy`, `dataRights.reviewedBy`, `epoch`, `notBefore` and `expiresAt` (milliseconds, 90 days apart at most). Whoever asks can neither approve nor review.
 
 ## 3. The signature
 
@@ -39,9 +39,10 @@ cd ml && uv run --locked sceno-ml train configs/compact-set.v1.json --data ../..
 ```
 
 - It takes at most 2,000 steps or 5 minutes, on the CPU, without the network.
-- Ctrl+C stops it at the next step. The last two finished epochs stay, as `epoch-0007` and so on. A cancelled run gives no ranker: `finished` is `false`, and there is no `best`.
+- Ctrl+C cancels it at the next step, and `kill` pauses it after the epoch. The last two finished epochs stay, as `epoch-0007` and so on, and there is no `best`. `state` says how it ended, and `ranker-run-1/run.jsonl` has every step on the way.
+- A run that is out of time gives no ranker either.
 - When the permission is withdrawn, the run ends at the next step and its files are removed.
-- To go on, make a new request with `--resume-sha256` (the `sha256` in that folder's manifest), have it signed, and add `--resume FOLDER --resume-sha256 DIGEST`.
+- To go on, make a new request with `--resume-sha256` (the `sha256` in that folder's manifest), have it signed, and add `--resume FOLDER --resume-sha256 DIGEST`. In the same output folder it has to be the last epoch. In a new one the run has a new name.
 - At the end it prints the digest of the checkpoint in `ranker-run-1/best`.
 
 ## 5. After it

@@ -20,7 +20,7 @@ fn scene() -> Vec<Section> {
         .collect();
     let none = u32::MAX;
     let place = |x: f64| [x, 0.0, 0.0, 10.0, 20.0, 30.0, 1.0, 1.0, 1.0, 1.0, 2.0, 3.0];
-    let questions: Vec<u32> = (1..=11).flat_map(|k| [k, 4, 3]).collect();
+    let questions: Vec<u32> = (1..=15).flat_map(|k| [k, if k == 14 { 6 } else { 4 }, 3]).collect();
     vec![
         Section::text(10, &texts.concat()),
         u32s(11, &ends),
@@ -36,6 +36,9 @@ fn scene() -> Vec<Section> {
         Section::u64s(21, &[48_000]),
         u32s(22, &[4]),
         u32s(23, &questions),
+        // One rule about both boxes and one about the first.
+        u32s(24, &[6, 0, 3, 4, 5, 1, 3, none]),
+        Section::f64s(25, &[4.0, 1.0]),
     ]
 }
 fn go(sections: Vec<Section>) -> Frame {
@@ -46,8 +49,9 @@ fn the_whole_scene_is_answered() {
     let a = go(scene());
     assert_eq!(a.what, DONE);
     let rows = &a.section(4).unwrap().bytes;
-    assert_eq!(rows.len(), 11 * 20);
-    assert!(rows.chunks(20).all(|r| r[0] != 0), "every question has a fact");
+    assert_eq!(rows.len(), 15 * 20);
+    let refused = rows.chunks(20).filter(|r| r[0] == 0).count();
+    assert_eq!(refused, 0, "every question has a fact");
 }
 #[test]
 fn damaged_columns_never_stop_the_program() {

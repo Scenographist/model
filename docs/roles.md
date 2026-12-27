@@ -124,6 +124,14 @@ Regression sets, read while the router was changed, so no evidence for new reque
 - **Result:** a patch for a person. Nothing is applied, committed or remembered.
 - **Memory:** once a person has committed exactly that change, `memoryDraft` writes the note, in the process that made the run. It names a model as its author and stays unusable until it is reviewed and admitted.
 
+### When a run gives no patch
+
+`failureOf(run)` in `src/orchestration/causes.ts` says why, from the workflow's own codes: `routing`, `authority`, `evidence`, `withdrawn`, `repair`, `limits` or `program`. It names whose turn it is (ask again more exactly, a person, an engineer) and keeps the receipts of the tries that failed. It never repeats what a model said, and it starts nothing.
+
+Only `evidence` can be a gap in knowledge. `findingOf` hands it to the [research queue](research-gaps.md) once somebody other than the agent has confirmed it. That party also says whether the answer was in the sources: then it is a fault of the search and goes to an engineer, and otherwise it can become a draft request.
+
+A verified patch goes to a reviewer through `src/review/packet.ts`. The writer can't review it.
+
 The tests run it on a synthetic repository with scripted models. Retrieval, sandbox and memory are the real modules.
 
 ## What is not possible today

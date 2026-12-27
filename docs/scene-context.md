@@ -46,6 +46,15 @@ A list that left something out for this reader adds `partial-view`. The distance
 | `dispute` | Items with the same name contradict each other. They come together or not at all, and an answer has to cite all of them. If `project()` held back any side, none comes: `dispute-incomplete`. The caller hands over which disputes those are (`openDisputes`) |
 | `alsoAt` | Other places with exactly this text, ten at most. More of them give `more-places` |
 
+In a prompt each item also gets a `basis`. It follows from its kind and its query, so no text can claim it, and the bundle itself stays as it was:
+
+| `basis` | Meaning |
+| --- | --- |
+| `supplied` | Somebody entered it: a text, a licence, or a value of the scene such as a position, a size or a material |
+| `computed` | Worked out from what the scene holds, such as a distance or what a camera frames |
+| `inferred` | Worked out, but true only if something holds that the scene doesn't say: how wide a visitor is, where the eyes are, that nothing stands in the light, that nobody stops the show. The wording names it. A new query counts as this until somebody decides. No model has inferred anything |
+| unavailable | Never an item. It stands under `missing` |
+
 `missing` names what could not be had: an ambiguous name, an unknown asset right, research that is not allowed, items beyond the budget. It repeats no source text, names a file by its digest, and lists at most ten choices. The budget counts texts, wordings, references and other places, not this list. A record with a field that Python would refuse stays behind as `out-of-bounds`.
 
 ## What is bound to a bundle
