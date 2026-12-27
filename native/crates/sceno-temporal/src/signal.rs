@@ -112,54 +112,155 @@ fn prepared(x: &[f32], cancel: &AtomicBool) -> Result<Prepared, Refusal> {
     Ok((less, sums))
 }
 
-/// Finds the offset within ±`reach` at which two signals are most alike, by comparing them at every offset. At each one
-/// only the part that both have counts, without its mean. Of offsets that are alike to within 10⁻⁹ it takes the lowest.
+/// How [`offset_by`] searches. Both give the same answer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Search {
+    /// Every offset by itself. Best for a short reach.
+    Each,
+    /// All offsets at once with Fourier transforms, then the near-best ones by themselves. Best for a long reach.
+    Fourier,
+}
+
+impl Search {
+    /// The faster one by the work it takes. `EACH_PER_FOURIER` was measured with `examples/bench_temporal.rs`.
+    #[must_use]
+    pub fn for_size(samples: usize, reach: usize, threads: usize) -> Self {
+        let size = (samples + reach).next_power_of_two();
+        let each = samples.saturating_mul(2 * reach + 1) / threads.clamp(1, MAX_THREADS);
+        let fourier = size.saturating_mul(size.ilog2() as usize);
+        if each > fourier.saturating_mul(EACH_PER_FOURIER) { Self::Fourier } else { Self::Each }
+    }
+}
+const EACH_PER_FOURIER: usize = 6;
+
+/// Two prepared signals and the range of offsets between them.
+struct Pair {
+    a: Prepared,
+    b: Prepared,
+    reach: usize,
+}
+/// Where the shared part starts in each signal, how long it is, and sum and squares without the mean of each.
+struct Shared {
+    skip: [usize; 2],
+    n: usize,
+    size: f64,
+    sum: [f64; 2],
+    around: [f64; 2],
+}
+
+impl Pair {
+    /// Position `k` stands for the offset `k − reach`. `None` where a part has nothing to compare.
+    fn shared(&self, k: usize) -> Option<Shared> {
+        let skip = [self.reach.saturating_sub(k), k.saturating_sub(self.reach)];
+        let n = (self.a.0.len() - skip[0]).min(self.b.0.len() - skip[1]);
+        #[allow(clippy::cast_precision_loss, reason = "at most 2^24 samples")]
+        let size = n as f64;
+        let part = |sums: &[[f64; 2]], skip: usize| {
+            let (sum, squares) = (sums[skip + n][0] - sums[skip][0], sums[skip + n][1] - sums[skip][1]);
+            let around = squares - sum * sum / size;
+            // What rounding leaves of a constant part counts as nothing.
+            (around > 1e-11 * sums[sums.len() - 1][1]).then_some((sum, around))
+        };
+        let ((sum_a, around_a), (sum_b, around_b)) = (part(&self.a.1, skip[0])?, part(&self.b.1, skip[1])?);
+        Some(Shared { skip, n, size, sum: [sum_a, sum_b], around: [around_a, around_b] })
+    }
+    /// The likeness at one offset, or −∞.
+    fn at(&self, k: usize, cancel: &AtomicBool) -> Result<f64, Refusal> {
+        let Some(s) = self.shared(k) else { return Ok(f64::NEG_INFINITY) };
+        let mut both = -s.sum[0] * s.sum[1] / s.size;
+        let (a, b) = (&self.a.0[s.skip[0]..][..s.n], &self.b.0[s.skip[1]..][..s.n]);
+        for (x, y) in a.chunks(STRIDE).zip(b.chunks(STRIDE)) {
+            go_on(cancel)?;
+            both += product(x, y);
+        }
+        Ok(both / (s.around[0] * s.around[1]).sqrt())
+    }
+    /// The positions that can be the answer: all whose likeness, with the error of the transform added, reaches the best.
+    fn candidates(&self, cancel: &AtomicBool) -> Result<Vec<usize>, Refusal> {
+        let (a, b, count) = (&self.a.0, &self.b.0, 2 * self.reach + 1);
+        // Long enough that no wanted offset meets another one around the end.
+        let size = (a.len().max(b.len()) + self.reach + 1).next_power_of_two();
+        let mut plan = realfft::RealFftPlanner::<f64>::new();
+        let (forward, back) = (plan.plan_fft_forward(size), plan.plan_fft_inverse(size));
+        let failed = |_| Refusal::OutOfRange("transform");
+        let spectrum = |x: &[f64]| {
+            go_on(cancel)?;
+            let mut padded = x.to_vec();
+            padded.resize(size, 0.0);
+            let mut out = forward.make_output_vec();
+            forward.process(&mut padded, &mut out).map_err(failed)?;
+            Ok(out)
+        };
+        let (first, mut both) = (spectrum(a)?, spectrum(b)?);
+        for (x, y) in first.iter().zip(&mut both) {
+            *y *= x.conj();
+        }
+        go_on(cancel)?;
+        let mut products = back.make_output_vec();
+        back.process(&mut both, &mut products).map_err(failed)?;
+        go_on(cancel)?;
+
+        #[allow(clippy::cast_precision_loss, reason = "at most 2^26")]
+        let scale = 1.0 / size as f64;
+        // The error of a transform grows with the whole signals, not with the part that is compared.
+        let error = 1e-13 * (self.a.1[a.len()][1] * self.b.1[b.len()][1]).sqrt();
+        let likeness: Vec<Option<[f64; 2]>> = (0..count)
+            .map(|k| {
+                let s = self.shared(k)?;
+                let product = products[(k + size - self.reach) % size] * scale;
+                let length = (s.around[0] * s.around[1]).sqrt();
+                Some([(product - s.sum[0] * s.sum[1] / s.size) / length, error / length])
+            })
+            .collect();
+        let surely = likeness.iter().flatten().map(|[v, e]| v - e).fold(f64::NEG_INFINITY, f64::max);
+        let could = |l: &Option<[f64; 2]>| l.is_some_and(|[v, e]| v + e >= surely - TIE);
+        Ok((0..count).filter(|k| could(&likeness[*k])).collect())
+    }
+}
+
+/// Finds the offset within ±`reach` at which two signals are most alike. At each offset only the part that both have
+/// counts, without its mean. Of offsets that are alike to within 10⁻⁹ it takes the lowest.
 ///
 /// # Errors
 /// For signals that are silent or constant, for `reach` over half of the shorter signal, and when `cancel` is set.
 pub fn offset(a: &[f32], b: &[f32], reach: usize, threads: usize, cancel: &AtomicBool) -> Result<Offset, Refusal> {
+    offset_by(Search::for_size(a.len().max(b.len()), reach, threads), a, b, reach, threads, cancel)
+}
+
+/// [`offset`] with a named way to search.
+///
+/// # Errors
+/// As [`offset`].
+pub fn offset_by(
+    search: Search,
+    a: &[f32],
+    b: &[f32],
+    reach: usize,
+    threads: usize,
+    cancel: &AtomicBool,
+) -> Result<Offset, Refusal> {
     checked(a)?;
     checked(b)?;
     // With less in common, chance alone looks like a match.
     if a.is_empty() || b.is_empty() || a.len().max(b.len()) > MAX_COMPARED || reach > a.len().min(b.len()) / 2 {
         return Err(Refusal::OutOfRange("reach"));
     }
-    let ((a, sums_a), (b, sums_b)) = (prepared(a, cancel)?, prepared(b, cancel)?);
-    let count = 2 * reach + 1;
-    // The likeness at one offset, or −∞ where a part has nothing to compare.
-    let at = |k: usize| -> Result<f64, Refusal> {
-        // Position k stands for the offset k − reach.
-        let (skip_a, skip_b) = (reach.saturating_sub(k), k.saturating_sub(reach));
-        let n = (a.len() - skip_a).min(b.len() - skip_b);
-        #[allow(clippy::cast_precision_loss, reason = "at most 2^26 samples")]
-        let size = n as f64;
-        // Sum, and squares without the mean. What rounding leaves of a constant part counts as nothing.
-        let part = |sums: &[[f64; 2]], skip: usize| {
-            let (sum, squares) = (sums[skip + n][0] - sums[skip][0], sums[skip + n][1] - sums[skip][1]);
-            let around = squares - sum * sum / size;
-            (around > 1e-11 * sums[sums.len() - 1][1]).then_some((sum, around))
-        };
-        let (Some((sum_a, around_a)), Some((sum_b, around_b))) = (part(&sums_a, skip_a), part(&sums_b, skip_b)) else {
-            return Ok(f64::NEG_INFINITY);
-        };
-        let mut both = -sum_a * sum_b / size;
-        for (x, y) in a[skip_a..skip_a + n].chunks(STRIDE).zip(b[skip_b..skip_b + n].chunks(STRIDE)) {
-            go_on(cancel)?;
-            both += product(x, y);
-        }
-        Ok(both / (around_a * around_b).sqrt())
+    let pair = Pair { a: prepared(a, cancel)?, b: prepared(b, cancel)?, reach };
+    let places = match search {
+        Search::Each => (0..=2 * reach).collect(),
+        Search::Fourier => pair.candidates(cancel)?,
     };
-    let mut likeness = vec![f64::NEG_INFINITY; count];
-    let part = count.div_ceil(threads.clamp(1, MAX_THREADS));
+    let mut likeness = vec![f64::NEG_INFINITY; places.len()];
+    let part = places.len().div_ceil(threads.clamp(1, MAX_THREADS)).max(1);
     std::thread::scope(|scope| {
-        let running: Vec<_> = likeness
-            .chunks_mut(part)
-            .enumerate()
-            .map(|(p, out)| {
-                let at = &at;
+        let running: Vec<_> = places
+            .chunks(part)
+            .zip(likeness.chunks_mut(part))
+            .map(|(places, out)| {
+                let pair = &pair;
                 scope.spawn(move || {
-                    for (i, v) in out.iter_mut().enumerate() {
-                        *v = at(p * part + i)?;
+                    for (k, v) in places.iter().zip(out) {
+                        *v = pair.at(*k, cancel)?;
                     }
                     Ok(())
                 })
@@ -168,11 +269,11 @@ pub fn offset(a: &[f32], b: &[f32], reach: usize, threads: usize, cancel: &Atomi
         running.into_iter().try_for_each(|r| r.join().unwrap_or(Err(Refusal::Cancelled)))
     })?;
     let best = likeness.iter().copied().fold(f64::NEG_INFINITY, f64::max);
-    let place = likeness.iter().position(|v| *v >= best - TIE && v.is_finite());
-    let place = place.ok_or(Refusal::NothingToMeasure("silent or constant"))?;
-    #[allow(clippy::cast_possible_wrap, reason = "at most 2^26")]
-    let samples = place as i64 - reach as i64;
-    Ok(Offset { samples, likeness: likeness[place].clamp(-1.0, 1.0) })
+    let found = likeness.iter().position(|v| *v >= best - TIE && v.is_finite());
+    let found = found.ok_or(Refusal::NothingToMeasure("silent or constant"))?;
+    #[allow(clippy::cast_possible_wrap, reason = "at most 2^24")]
+    let samples = places[found] as i64 - reach as i64;
+    Ok(Offset { samples, likeness: likeness[found].clamp(-1.0, 1.0) })
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]

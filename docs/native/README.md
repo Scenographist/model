@@ -52,6 +52,8 @@ Not covered: a caller that means harm and has the right to start the program. Th
 
 How the crates of all branches come together: [workspace.md](workspace.md).
 
+What is met and what is open for each issue: [closure.md](closure.md).
+
 ## Limits of this evidence
 
 - Damaged input was tested with 80,000 random cases from fixed seeds. That is a test with random input, not coverage-guided fuzzing.

@@ -39,10 +39,11 @@ gpu/worker/build.sh cpu /tmp/sceno-job-cpu
 gpu/worker/build.sh gpu /tmp/sceno-job-gpu
 cd <product>
 SCENO_JOB_CPU=/tmp/sceno-job-cpu SCENO_JOB_GPU=/tmp/sceno-job-gpu node --import tsx --test <model>/gpu/worker/worker.test.mjs
+SCENO_JOB_GPU=/tmp/sceno-job-gpu node --import tsx --test <model>/gpu/worker/fleet.test.mjs
 node --import tsx <model>/gpu/worker/bundle.mjs /tmp/sceno-job-cpu cpu <revision> /tmp/worker-cpu.tar
 ```
 
-The tests copy the product to a temporary folder, unpack the bundle into it, and run the product's own agent against the product's stand-in for the control plane. Seen on 27 December 2026, 10 of 10:
+`worker.test.mjs` copies the product to a temporary folder, unpacks the bundle into it, and runs the product's own agent against the product's stand-in for the control plane. Seen on 27 December 2026, 10 of 10:
 
 - A leased job runs, and its files, receipt and result name each other by digest. Expected light and hits are worked out by hand.
 - Cancelled while computing: the program is gone, nothing is uploaded, no file is left.
@@ -57,6 +58,25 @@ Eight faults were put into the recipes one at a time. The tests found all eight.
 
 `build.sh` refuses to run where Cargo's own settings would change the result, and ignores such settings from the environment.
 
+### Against the real job service
+
+`fleet.test.mjs` runs the same bundle against the product's own service (its Worker, database and storage in local emulation, no account), and breaks one thing at a time. Seen with the product at `fe546ba4`, 7 of 7. What counts is what the service accepted.
+
+| Asked for | What happens |
+| --- | --- |
+| Signed manifest | The service leases a job by the digest of its text, and the agent refuses another text. The node signs its receipt with Ed25519: job digest, program bundle, node, result and every file. Another job, bundle, file or attempt under the same signature is found. |
+| Digests of program and input | The service takes results only from an approved bundle. The recipe's receipt names the program and the input by digest. |
+| Host checks | Work for a GPU is not given to a node that only claims one |
+| Memory and time | A program over the memory limit is stopped, and the attempt recorded as `memory`. Time and disk are in the first list. |
+| Cancelled, lease over | The program is gone, no file is left, and a late answer from that node is refused |
+| Tried again | Every request twice, or one of each kind lost after it arrived: one accepted result, and the same receipt from the recipe |
+| Agent killed | In the product's isolation the native program ends too. The next node finishes the job. |
+| Answer changed on its way | Refused. The next attempt delivers the right one. |
+
+**The job itself carries no signature.** It is protected by its digest and by the connection to the service. A signature by whoever asks for the work would be a change to the product's contract.
+
+**A job for a GPU waits when there is none.** Run directly, the recipe refuses it at once. In the service it stays `queued`, and nothing tells the person who asked. It is never done by the CPU instead. The product should refuse it, or say so, when no node could take it.
+
 ## Bundles
 
 [The record](evidence/worker-bundles.json) names each file by digest. The program came out the same, byte for byte, from two folders with two package caches **on this one machine**. Another machine has not been tried. It needs the same Rust version and the same C linker.
@@ -66,7 +86,7 @@ A bundle holds the program, the two recipe files and a list of its crates: 6 in 
 ## Limits
 
 - **The product does not list these recipes yet.** Someone has to add `recipes.mjs` to `native/agent/recipes.ts` and the folder to `native/cloud/bundle-pack.ts` there. This repository may not change the product.
-- Not run against the real fleet service, on another machine, or in a cloud.
+- The job service was run in local emulation only. Not run on another machine or in a cloud.
 - The agent offers GPU work only where the kernel enforces limits. That was not tried here.
 - `sceno-job` is started without a sandbox of its own. It relies on the agent's isolation, which the operator has to switch on.
 - A killed build leaves `/tmp/sceno-job-build`, and the next build says so.

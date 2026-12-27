@@ -5,10 +5,11 @@ use std::sync::atomic::AtomicBool;
 
 use sceno_temporal::Refusal;
 use sceno_temporal::clock::{
-    ClockMap, MAX_TICK, Rate, Rounding, TICKS_PER_SECOND, from_tick, to_show, to_tick, to_ticks,
+    ClockMap, MAX_TICK, MAX_V2_TICK, Rate, Rounding, Samples, TICKS_PER_SECOND, V1_PER_V2, from_tick, to_show, to_tick,
+    to_ticks, v1_to_v2, v2_to_v1,
 };
-use sceno_temporal::cues::{Cue, Score};
-use sceno_temporal::signal::{drift, gain, level, offset};
+use sceno_temporal::cues::{Command, Cue, Fired, Score, play};
+use sceno_temporal::signal::{self, Offset, Search, drift, gain, level, offset_by};
 use serde_json::Value;
 
 static GO: AtomicBool = AtomicBool::new(false);
@@ -178,6 +179,56 @@ fn ten_hours_replay_the_same_however_they_are_cut() {
     assert!(score.due(10, 10).is_empty() && score.due(end, 0).is_empty());
 }
 
+/// Both searches, and the one that the size picks. They have to agree in every bit.
+fn offset(a: &[f32], b: &[f32], reach: usize, threads: usize, cancel: &AtomicBool) -> Result<Offset, Refusal> {
+    let each = offset_by(Search::Each, a, b, reach, threads, cancel);
+    assert_eq!(offset_by(Search::Fourier, a, b, reach, threads, cancel), each);
+    assert_eq!(signal::offset(a, b, reach, threads, cancel), each);
+    each
+}
+
+#[test]
+fn both_searches_agree_on_signals_that_are_hard_for_a_transform() {
+    let mut state = 77_u64;
+    let mut random = || {
+        state = state * 48_271 % 2_147_483_647;
+        state as f32 / 2_147_483_647.0 - 0.5
+    };
+    for round in 0..120_usize {
+        let n = 200 + round * 7;
+        let mut a: Vec<f32> = (0..n).map(|_| random()).collect();
+        let mut b: Vec<f32> = (0..n + round % 5 * 20).map(|_| random()).collect();
+        match round % 4 {
+            // A loud start that most offsets do not share: rounding of the whole is large beside the rest.
+            0 => a[..5].fill(1e6),
+            1 => b[n - 5..].fill(-1e5),
+            // The same pattern many times over, so that many offsets are equally good.
+            2 => (0..n).for_each(|i| (a[i], b[i]) = ((i % 9) as f32, (i % 9) as f32 * 0.5)),
+            _ => (0..n.min(b.len() - 31)).for_each(|i| b[i + 31] = a[i] * 0.1 + 3.0),
+        }
+        let got = offset(&a, &b, n / 2, 1 + round % 4, &GO).unwrap();
+        if round % 4 == 3 {
+            assert_eq!(got.samples, 31);
+        }
+    }
+    // Many offsets that are almost equally good: first closer together than a tie, then beside a loud part that they do
+    // not share, where the transform alone is not precise enough to tell them apart.
+    for (uneven, loud) in [(1e-5, 0.0), (3e-4, 1e5)] {
+        for _ in 0..20 {
+            let mut a: Vec<f32> = (0..900).map(|i| (i % 9) as f32 * 0.1 + random() * uneven).collect();
+            let mut b: Vec<f32> = (0..900).map(|i| (i % 9) as f32 * 0.1 + random() * uneven).collect();
+            if loud > 0.0 {
+                a[..5].fill(loud);
+                b[895..].fill(-loud);
+            }
+            offset(&a, &b, 400, 2, &GO).unwrap();
+        }
+    }
+    // The choice: short searches one by one, long ones with the transform.
+    assert_eq!(Search::for_size(48_000, 4, 1), Search::Each);
+    assert_eq!(Search::for_size(1_440_000, 2400, 4), Search::Fourier);
+}
+
 #[test]
 fn offsets_and_levels_equal_scipy_and_what_was_put_in() {
     let r = reference();
@@ -248,7 +299,7 @@ fn clicks_silence_and_ties() {
     let (noise, stop): (Vec<f32>, _) =
         ((0..4_000_000_u64).map(|i| (i * 7919 % 10_007) as f32).collect(), AtomicBool::new(false));
     std::thread::scope(|scope| {
-        let work = scope.spawn(|| offset(&noise, &noise, 1000, 1, &stop));
+        let work = scope.spawn(|| offset_by(Search::Each, &noise, &noise, 1000, 1, &stop));
         std::thread::sleep(std::time::Duration::from_millis(100));
         let asked = std::time::Instant::now();
         stop.store(true, std::sync::atomic::Ordering::Relaxed);
@@ -290,4 +341,100 @@ fn drift_equals_the_reference_and_refuses_bad_readings() {
         assert_eq!(drift(&bad), Err(Refusal::OutOfOrder("readings")));
     }
     assert_eq!(drift(&[(0, 0), (1, 1), (2, 1 << 53)]), Err(Refusal::OutOfRange("readings")));
+}
+
+#[test]
+fn the_two_clocks_convert_without_loss_where_both_hold_the_time() {
+    assert_eq!(V1_PER_V2, 14_700);
+    for tick in [0, 1, 2000, 48_000, 86_400 * 48_000, MAX_V2_TICK] {
+        let v1 = v2_to_v1(tick).unwrap();
+        assert_eq!(v1, tick * 14_700);
+        for rounding in [Rounding::Exact, Rounding::Floor, Rounding::Ceil, Rounding::Nearest] {
+            assert_eq!(v1_to_v2(v1, rounding), Ok(tick));
+        }
+    }
+    assert_eq!(v2_to_v1(MAX_V2_TICK + 1), Err(Refusal::OutOfRange("tick")));
+    assert_eq!(v1_to_v2(14_701, Rounding::Exact), Err(Refusal::Inexact));
+    // Half of 14,700 on the way from 1 to 2.
+    let around = [(22_049, 1), (22_050, 2), (22_051, 2)];
+    for (t, nearest) in around {
+        assert_eq!(v1_to_v2(t, Rounding::Nearest), Ok(nearest));
+    }
+    assert_eq!((v1_to_v2(22_050, Rounding::Floor), v1_to_v2(22_050, Rounding::Ceil)), (Ok(1), Ok(2)));
+    // A frame at 24 a second is 2,000 ticks of the second clock. One at 30000/1001 is no whole number of them.
+    let start = |num, den| to_tick(1, Rate::new(num, den).unwrap(), Rounding::Exact).unwrap();
+    assert_eq!(v1_to_v2(start(24, 1), Rounding::Exact), Ok(2000));
+    assert_eq!(v1_to_v2(start(30_000, 1001), Rounding::Exact), Err(Refusal::Inexact));
+    assert_eq!(v1_to_v2(start(44_100, 1), Rounding::Exact), Err(Refusal::Inexact), "44.1 kHz needs the first clock");
+}
+
+#[test]
+fn a_recording_may_change_its_rate() {
+    let rate = |n| Rate::new(n, 1).unwrap();
+    let one = Samples::new(&[(0, rate(48_000)), (96_000, rate(44_100)), (140_100, rate(96_000))]).unwrap();
+    // Two seconds, one second, and half a second.
+    let at = |s| one.tick(s, Rounding::Exact).unwrap();
+    assert_eq!((at(0), at(96_000), at(140_100)), (0, 2 * TICKS_PER_SECOND, 3 * TICKS_PER_SECOND));
+    assert_eq!(at(140_100 + 48_000), 3 * TICKS_PER_SECOND + TICKS_PER_SECOND / 2);
+    assert_eq!((at(95_999), at(96_001)), (2 * TICKS_PER_SECOND - 14_700, 2 * TICKS_PER_SECOND + 16_000));
+    let bad: [&[(u64, Rate)]; 4] =
+        [&[], &[(1, rate(1))], &[(0, rate(1)), (0, rate(2))], &[(0, rate(1)), (5, rate(1)), (4, rate(1))]];
+    for b in bad {
+        assert_eq!(Samples::new(b).unwrap_err(), Refusal::OutOfOrder("parts"));
+    }
+    // A change in the middle of a tick has no exact place.
+    assert_eq!(Samples::new(&[(0, rate(999_983)), (1, rate(1))]).unwrap_err(), Refusal::Inexact);
+    assert_eq!(one.tick(u64::MAX, Rounding::Floor), Err(Refusal::OutOfRange("index")));
+}
+
+/// The same rules, one tick at a time and without any arithmetic on windows.
+fn tick_by_tick(score: &Score, commands: &[(u64, Command)], until: u64) -> Vec<Fired> {
+    let (mut show, mut playing, mut out) = (0, false, vec![]);
+    for wall in 0..until {
+        for (_, c) in commands.iter().filter(|c| c.0 == wall) {
+            match c {
+                Command::Play => playing = true,
+                Command::Pause => playing = false,
+                Command::Seek(to) => show = *to,
+            }
+        }
+        if playing {
+            out.extend(score.cues().iter().enumerate().filter(|c| c.1.at == show).map(|(cue, _)| Fired { wall, cue }));
+            show += 1;
+        }
+    }
+    out
+}
+
+#[test]
+fn pause_seek_and_repeats_equal_a_replay_tick_by_tick() {
+    let mut state = 5_u64;
+    let mut below = |n: u64| {
+        state = state * 48_271 % 2_147_483_647;
+        state % n
+    };
+    let mut again = 0;
+    for _ in 0..400 {
+        let score =
+            Score::new((0..12).map(|i| cue(&format!("{i}"), "lamp", below(40), 0, below(3) as i64)).collect()).unwrap();
+        let mut commands: Vec<(u64, Command)> = (0..below(9))
+            .map(|_| {
+                (below(80), [Command::Play, Command::Pause, Command::Play, Command::Seek(below(40))][below(4) as usize])
+            })
+            .collect();
+        commands.sort_by_key(|c| c.0);
+        let got = play(&score, &commands, 90, 10_000).unwrap();
+        assert_eq!(got, tick_by_tick(&score, &commands, 90), "{commands:?}");
+        assert_eq!(got, play(&score, &commands, 90, 10_000).unwrap(), "a second run is the same");
+        again += usize::from(got.iter().enumerate().any(|(i, f)| got[..i].iter().any(|g| g.cue == f.cue)));
+    }
+    assert!(again > 20, "only {again} of the cases repeat a cue");
+    // At the end of the clock: the last tick fires once, and nothing after it exists.
+    let last = Score::new(vec![cue("end", "lamp", MAX_TICK, 0, 0)]).unwrap();
+    let to_the_end = [(0, Command::Seek(MAX_TICK)), (0, Command::Play)];
+    assert_eq!(play(&last, &to_the_end, 100, 1), Ok(vec![Fired { wall: 0, cue: 0 }]));
+    assert_eq!(play(&last, &to_the_end, 100, 0), Err(Refusal::OutOfRange("fired cues")));
+    assert_eq!(play(&last, &[(0, Command::Seek(MAX_TICK + 1))], 1, 1), Err(Refusal::OutOfRange("seek")));
+    assert_eq!(play(&last, &[(5, Command::Play), (4, Command::Pause)], 9, 1), Err(Refusal::OutOfOrder("commands")));
+    assert_eq!(play(&last, &[(5, Command::Play)], 4, 1), Err(Refusal::OutOfOrder("commands")));
 }

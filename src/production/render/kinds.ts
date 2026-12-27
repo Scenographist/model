@@ -13,7 +13,10 @@ export interface Kinds {
   /** Whether every value of every pixel is the same number. Only a renderer against itself can be asked for this. */
   pixels: { equal: boolean; different: number; worst: number };
   /** Which object is seen where. Colour plays no part, so two renderers can be held against each other. */
-  geometry: { equal: boolean; findings: Finding[]; elsewhere: number };
+  geometry: {
+    /** False too when an object too small to judge its shape may have moved. */
+    equal: boolean; findings: Finding[]; elsewhere: number; notJudged: string[];
+  };
   /** How it would look on an sRGB display. */
   look: { alike: boolean } & PerceptualResult;
 }
@@ -29,6 +32,6 @@ export function compareKinds(a: LinearImage, b: LinearImage, limits: Pick<Compar
     if (d > worst) worst = d;
     if (a.objects[a.ids[i]!] !== b.objects[b.ids[i]!]) elsewhere++;
   }
-  const { findings } = compareStructure(a, b, limits.structural), look = comparePerceptual(a, b, limits.perceptual);
-  return { pixels: { equal: different === 0, different, worst }, geometry: { equal: findings.length === 0, findings, elsewhere }, look: { alike: look.findings.length === 0, ...look } };
+  const { findings, notJudged } = compareStructure(a, b, limits.structural), look = comparePerceptual(a, b, limits.perceptual), small = notJudged.filter((x) => x.what === 'shape').map((x) => x.object);
+  return { pixels: { equal: different === 0, different, worst }, geometry: { equal: findings.length === 0 && (elsewhere === 0 || small.length === 0), findings, elsewhere, notJudged: small }, look: { alike: look.findings.length === 0, ...look } };
 }
