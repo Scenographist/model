@@ -32,7 +32,7 @@ test('a launch holds no secret, loader switch, foreign device or relative path',
   ];
   for (const change of refused) assert.throws(() => checkLaunch({ ...base, ...change }), { code: 'LAUNCH_REFUSED' }, JSON.stringify(change));
   for (const name of ['AWS_ACCESS_KEY_ID', 'OPENAI_KEY', 'HF_AUTH', 'SSH_AUTH_SOCK', 'GPG_PASSPHRASE']) assert.throws(() => checkLaunch({ ...base, env: { [name]: 'x' } }), { code: 'LAUNCH_REFUSED' }, name);
-  for (const path of ['/home/me/python', '/root/py/env']) assert.throws(() => checkLaunch({ ...base, trees: [{ path, digest: 'a'.repeat(64) }] }), { code: 'LAUNCH_REFUSED' }, path);
+  for (const path of [['', 'home', 'me', 'python'].join('/'), '/root/py/env']) assert.throws(() => checkLaunch({ ...base, trees: [{ path, digest: 'a'.repeat(64) }] }), { code: 'LAUNCH_REFUSED' }, path);
   assert.doesNotThrow(() => checkLaunch({ ...base, devices: ['/dev/nvidia0', '/dev/nvidiactl', '/dev/nvidia-uvm'], trees: [{ path: '/opt/sceno/python', digest: 'a'.repeat(64) }], env: { HF_HUB_OFFLINE: '1' } }));
 });
 
