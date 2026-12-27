@@ -111,6 +111,12 @@ export function vllmArguments({ profile, batch, kvBytesPerToken, dtype }: Pick<V
   ];
 }
 
+/** The start was approved before anybody read the files. Another type, batch or cache than they need is refused. */
+export function checkVllmLaunch({ args }: Pick<Launch, 'args'>, profile: RuntimeProfile, batch: VllmBatch, { kvBytesPerToken, dtype }: Pick<VllmFacts, 'kvBytesPerToken' | 'dtype'>): void {
+  const wanted = vllmArguments({ profile, batch, kvBytesPerToken, dtype: dtype === 'float16' ? 'float16' : 'bfloat16' });
+  if (canonicalJson(args.slice(-wanted.length)) !== canonicalJson(wanted)) throw mismatch('vLLM would be started with settings for another model');
+}
+
 export function vllmLaunch(options: VllmLaunchOptions): Launch {
   const { tree, python, starter, device, limits } = options, index = /^cuda:(\d{1,2})$/.exec(device)?.[1];
   if (index === undefined) throw new Refusal('LAUNCH_REFUSED', 'vLLM runs on cuda:<number> only');
@@ -153,7 +159,7 @@ export function supervisedVllm({ host, batch, onTiming, ...options }: Supervised
     // Once it runs, the free memory of the card no longer holds what it took itself.
     deviceBytes: () => { if (!shared.process) free = deviceBytes(host(), device()); return free; },
     supported: () => { checkCuda(host(), device()); },
-    inspect: (artifacts, profile) => { facts = inspectVllm(artifacts, profile, batch.sequences); },
+    inspect: (artifacts, profile) => { facts = inspectVllm(artifacts, profile, batch.sequences); checkVllmLaunch(options.launch, profile, batch, facts); },
     ready: async (transport, signal) => isObject(await transport.json({ method: 'GET', path: '/version' }, signal)),
     connect: (transport) => vllmBackend({
       transport, runtime: VLLM_RUNTIME, cacheSalt: admission.cacheKey(), ...(onTiming ? { onTiming } : {}),

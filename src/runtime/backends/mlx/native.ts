@@ -69,7 +69,7 @@ export interface MlxLaunchOptions {
 const settingsFor = (profile: RuntimeProfile, kvBytesPerToken: number): string => canonicalJson({ version: MLX_RUNTIME.version, identity: profile.identity, memoryBytes: profile.memory.limitBytes, kvBytesPerToken });
 /** The settings of the start were written before anybody read the files. */
 export function checkMlxLaunch({ args }: Pick<Launch, 'args'>, profile: RuntimeProfile, { kvBytesPerToken }: Pick<MlxFacts, 'kvBytesPerToken'>): void {
-  if (args.at(-1) !== settingsFor(profile, kvBytesPerToken)) throw wrong('the worker would be started with settings for another model');
+  if (args.at(-1) !== settingsFor(profile, kvBytesPerToken)) throw mismatch('the worker would be started with settings for another model');
 }
 
 export function mlxLaunch({ tree, python, worker, profile, kvBytesPerToken, limits }: MlxLaunchOptions): Launch {

@@ -8,7 +8,7 @@ import type { ArtifactFile } from '../../../../src/admission/native-grant.ts';
 import { sha256 } from '../../../../src/core/digest.ts';
 import { Refusal } from '../../../../src/core/refusal.ts';
 import { installNetworkGuard } from '../../../../src/net/guard.ts';
-import { checkCuda, inspectVllm, KV_BLOCK, vllmArguments, vllmLaunch, type VllmFacts } from '../../../../src/runtime/backends/vllm/native.ts';
+import { checkVllmLaunch, checkCuda, inspectVllm, KV_BLOCK, vllmArguments, vllmLaunch, type VllmFacts } from '../../../../src/runtime/backends/vllm/native.ts';
 import type { RuntimeProfile } from '../../../../src/runtime/profile.ts';
 import { discoverHost } from '../../../../src/runtime/supervisor/capability.ts';
 import { checkLaunch } from '../../../../src/runtime/supervisor/launch.ts';
@@ -86,6 +86,9 @@ test('one card, a fixed cache, no sharing and no outside code are part of the ap
   checkLaunch(l);
   assert.deepEqual([l.devices, l.env.CUDA_VISIBLE_DEVICES, l.env.VLLM_PLUGINS, l.env.VLLM_NO_USAGE_STATS, l.env.HF_HUB_OFFLINE], [['/dev/nvidia3', '/dev/nvidiactl', '/dev/nvidia-uvm'], '3', 'none', '1', '1']);
   assert.deepEqual([value('--kv-cache-memory-bytes'), value('--max-num-seqs'), value('--max-num-queued-reqs'), value('--uds')], [String(KV * (8192 + 3 * KV_BLOCK)), '2', '5', '{socket}']);
+  const facts = { kvBytesPerToken: KV, dtype: 'bfloat16' };
+  checkVllmLaunch(l, PROFILE(), options.batch, facts);
+  for (const [p, b, f] of [[PROFILE(), options.batch, { ...facts, dtype: 'float16' }], [PROFILE(), options.batch, { ...facts, kvBytesPerToken: KV / 2 }], [PROFILE(), { ...options.batch, sequences: 1 }, facts], [PROFILE({ contextTokens: 8192 }), options.batch, facts]] as const) assert.throws(() => checkVllmLaunch(l, p, b, f), { code: 'ARTIFACT_MISMATCH' });
   assert.ok(l.args.includes('--no-enable-prefix-caching'));
   assert.ok(!l.args.some((a) => /trust|remote-code|^--host|^--port|lora|api-key/.test(a)));
   assert.throws(() => vllmLaunch({ ...options, python: { ...python, path: '/usr/bin/python3' } }), { code: 'LAUNCH_REFUSED' });
