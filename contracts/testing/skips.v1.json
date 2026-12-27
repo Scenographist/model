@@ -526,6 +526,38 @@
    "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
   },
   {
+   "file": "tests/ml/planner-proposal.test.ts",
+   "tests": [
+    "the product drafts the edit that the planner proposes, and no other"
+   ],
+   "groups": [],
+   "reasons": [
+    "blocked: set SCENO_PRODUCT_PATH to a product checkout at the locked revision"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin"
+   ],
+   "issue": 246,
+   "status": "ran and passed with everything there, at pin 0c37690, 27 December 2026",
+   "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes"
+  },
+  {
+   "file": "tests/ml/product-report.test.ts",
+   "tests": [
+    "the product gives every case the verdict and the reasons that the Python bridge gives"
+   ],
+   "groups": [],
+   "reasons": [
+    "SCENO_PRODUCT_PATH is not set"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin"
+   ],
+   "issue": 291,
+   "status": "ran and passed with everything there, at pin 0c37690, 27 December 2026",
+   "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes"
+  },
+  {
    "file": "tests/ml/scene-cue-parity.test.ts",
    "tests": [
     "the product agrees with the Python rules on ids, checks, features and splits"
@@ -592,6 +624,23 @@
    ],
    "issue": 223,
    "status": "ran and passed with everything there, at 04dd2b8, 27 December 2026",
+   "remedy": "build it with \"cargo build --locked\" in native/"
+  },
+  {
+   "file": "tests/native/corpus.test.ts",
+   "tests": [
+    "a no beside a door that nobody measured is a no of the exact reference too",
+    "the native programs give the same answers"
+   ],
+   "groups": [],
+   "reasons": [
+    "native/target has no sceno-native; run \"cargo build --locked\" in native/"
+   ],
+   "needs": [
+    "native/target/release/sceno-native, or the one in native/target/debug"
+   ],
+   "issue": 230,
+   "status": "ran and passed with everything there, at pin 0c37690, 27 December 2026",
    "remedy": "build it with \"cargo build --locked\" in native/"
   },
   {
@@ -693,11 +742,13 @@
    "file": "tests/native/scene.test.ts",
    "tests": [
     "a loop, a lost parent and damaged columns are refused",
+    "after a removal the old revision is stale, the new one does not know the thing, and nothing may still hang on it",
     "an older revision, changed rights and another project get no answer at all",
     "cues and their ticks are read from the score",
     "distances, gaps, hierarchy, light and frames are those of the scene query",
     "every golden scene goes through, and its boxes contain the corners the product gives",
     "nothing that is sent out names a hidden thing",
+    "the rules of the scene stand as the product says, kept, broken or without their object",
     "what a camera frames is what the scene query says, for every place and shape of its frame",
     "what a reader may not see is refused or marked, and cannot be told apart from what is not there",
     "what stands on the line from a camera is listed, and what is hidden from the reader is not"
@@ -718,15 +769,18 @@
   {
    "file": "tests/native/side-protocols.test.ts",
    "tests": [
+    "sceno-index: a last line without its end is no request",
     "sceno-index: a line over its limit is refused without waiting for its end",
     "sceno-index: a scope answers its own project, reader, commit and epoch only",
     "sceno-index: bytes are checked against their Git id, and too many or too few end it",
     "sceno-index: says its contract, and an unreadable line ends the channel",
     "sceno-job: refuses by exit code, writes a whole answer or none, and the same one each time",
+    "sceno-retrieval: a last line without its end is no request",
     "sceno-retrieval: a line over its limit is refused without waiting for its end",
     "sceno-retrieval: a scope answers its own project, reader, commit and epoch only",
     "sceno-retrieval: announced vectors have to be whole, finite and not too many",
     "sceno-retrieval: says its contract, and an unreadable line ends the channel",
+    "sceno-retrieval: vectors with another digest are refused, and the channel goes on",
     "the control side refuses another contract, and a program that stays silent is ended once and for all"
    ],
    "groups": [],
@@ -1436,6 +1490,7 @@
    "tests": [
     "a cruel name in the native facts stays a name",
     "a hidden object is one that does not exist, and a list that hides something says so",
+    "a rule of the scene enters with its state, and not without the objects that it rests on",
     "everything the scene knows about an object comes as background, and what it does not know is named",
     "facts about another state of the scene void the context",
     "the native scene settles what the scene query cannot, with its witnesses",
