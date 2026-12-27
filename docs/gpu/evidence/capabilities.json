@@ -1,0 +1,98 @@
+{
+    "adapters": {
+        "state": "available",
+        "value": [
+            {
+                "backend": "vulkan",
+                "deviceId": 0,
+                "driver": {
+                    "state": "available",
+                    "value": {
+                        "name": "llvmpipe",
+                        "version": "Mesa 25.2.8-0ubuntu0.24.04.5 (LLVM 20.1.2)"
+                    }
+                },
+                "features": {
+                    "f16": true,
+                    "f64": true,
+                    "subgroups": true,
+                    "timestamps": true
+                },
+                "kind": "software",
+                "limits": {
+                    "bufferBytes": 2147483647,
+                    "invocationsPerWorkgroup": 1024,
+                    "storageBindingBytes": 134217728,
+                    "workgroupSize": [
+                        1024,
+                        1024,
+                        1024
+                    ],
+                    "workgroupStorageBytes": 32768,
+                    "workgroupsPerDimension": 65535
+                },
+                "memoryBytes": {
+                    "reason": "wgpu does not report device memory",
+                    "state": "unavailable"
+                },
+                "name": "llvmpipe (LLVM 20.1.2, 256 bits)",
+                "precision": {
+                    "state": "available",
+                    "value": {
+                        "keepsSubnormals": true,
+                        "pairs": 4096,
+                        "withinWgsl": true,
+                        "worstUlp": {
+                            "add": 0,
+                            "divide": 0,
+                            "multiply": 0,
+                            "sqrt": 0,
+                            "subtract": 0
+                        }
+                    }
+                },
+                "reportedType": "cpu",
+                "status": {
+                    "check": "computed five operations and compared the bits with this CPU",
+                    "state": "ready"
+                },
+                "vendorId": 65541
+            }
+        ]
+    },
+    "cpu": {
+        "memoryBytes": {
+            "state": "available",
+            "value": 16868499456
+        },
+        "model": {
+            "state": "available",
+            "value": "Intel(R) Xeon(R) Processor @ 2.10GHz"
+        },
+        "threads": {
+            "state": "available",
+            "value": 4
+        },
+        "vectors": {
+            "avx2": true,
+            "avx512f": true,
+            "fma": true
+        }
+    },
+    "cuda": {
+        "reason": "nvidia-smi could not be started: entity not found",
+        "state": "unavailable"
+    },
+    "metal": {
+        "reason": "Metal exists only on Apple systems",
+        "state": "unavailable"
+    },
+    "reportedHardware": 0,
+    "runtime": {
+        "arch": "x86_64",
+        "crate": "0.1.0",
+        "os": "linux",
+        "wgpu": "31.0.1"
+    },
+    "schema": "sceno.model.gpu-capabilities/v1"
+}
