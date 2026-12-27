@@ -70,9 +70,10 @@ def build(questions: Sequence[Question], secret: str) -> tuple[dict[str, Json], 
         for runner, pick in sorted(q.picks.items()):
             if pick is not None:
                 options.setdefault(pick.id, (pick, []))[1].append(runner)
+        broken: list[str] = []
         if not judge(s.task, make(())).feasible:
-            # A room that breaks a rule as it is can't be offered. It is said instead that there was one.
-            del options[make(()).id]
+            # A room that breaks a rule as it is can't be offered. The key says who wanted to leave it so.
+            broken = [r for r in options.pop(make(()).id)[1] if r != UNCHANGED]
         need(2 <= len(options) <= MAX_OPTIONS, "PACKET_REFUSED", f"{s.id} has nothing to compare, or too much")
         token = _token(secret, s.id)
 
@@ -90,7 +91,7 @@ def build(questions: Sequence[Question], secret: str) -> tuple[dict[str, Json], 
         })  # fmt: skip
         keys[token] = {
             "brief": s.id, "family": s.family, "runners": {k: options[i][1] for k, i in letters.items()},
-            "noAnswer": sorted(r for r, p in q.picks.items() if p is None),
+            "noAnswer": sorted(r for r, p in q.picks.items() if p is None), "leftBroken": broken,
         }  # fmt: skip
     body: dict[str, Json] = {"schema": PACKET, "outcomes": ["chosen", "tie", "reject-all", "insufficient-information"], "items": items}
     packet: dict[str, Json] = {**body, "sha256": digest_of(body)}
@@ -190,26 +191,64 @@ def admit(rows: Sequence[object], packet: Mapping[str, Any], ledger: Ledger) -> 
     return Admitted(tuple(seen.values()), len(rows), repeated, withdrawn)
 
 
-def reviews(rows: Sequence[object], packet: Mapping[str, Any], key: Mapping[str, Any], ledger: Ledger, runner: str) -> list[dict[str, Json]]:
+def _together(packet: Mapping[str, Any], key: Mapping[str, Any]) -> None:
+    """A key opens the one packet that it was made with. With another one, letters would name the wrong runners."""
+    need(digest_of({k: v for k, v in packet.items() if k != "sha256"}) == packet["sha256"], "PACKET_REFUSED", "the packet was changed")
+    need(key["packetSha256"] == packet["sha256"], "KEY_REFUSED", "the key of another packet")
+    need(digest_of({k: v for k, v in key.items() if k != "sha256"}) == key["sha256"], "KEY_REFUSED", "the key was changed")
+
+
+@dataclass(frozen=True, slots=True)
+class Reviewed:
+    """Judgments of one runner on their way to the release rule, with what `study` holds against them."""
+
+    runner: str
+    briefs: frozenset[str]
+    rows: tuple[dict[str, Json], ...]
+    blocked: tuple[str, ...]
+
+
+def reviews(packet: Mapping[str, Any], key: Mapping[str, Any], rows: Sequence[object], ledger: Ledger, runner: str) -> Reviewed:
     """What the product's `releaseGate` reads: one judgment for each brief of this runner and each person, and no more."""
+    _together(packet, key)
+    found = admit(rows, packet, ledger).answers
     out: list[dict[str, Json]] = []
-    for a in admit(rows, packet, ledger).answers:
+    for a in found:
         letter = _letter(key, a, runner)
         if letter and a.judgments:
             c = ledger[a.consent]
             # Somebody who is no professional is as little evidence to the gate as an invented person.
             out.append({"synthetic": c.synthetic or not c.professional, "judgment": a.judgments[letter]})
-    return out
+    briefs = frozenset(key["items"][a.item]["brief"] for a in found)
+    return Reviewed(runner, briefs, tuple(out), _against(Counter(key["items"][a.item]["family"] for a in found), found, ledger))
+
+
+def _against(families: Counter[str], found: Sequence[Answer], ledger: Ledger) -> tuple[str, ...]:
+    blocked = [] if found else ["no-answers"]
+    if found and max(families.values()) / len(found) > MAX_FAMILY_SHARE:
+        blocked.append("family-imbalance")
+    if any(ledger[a.consent].synthetic for a in found):
+        blocked.append("synthetic-reviewers")
+    return tuple(blocked)
 
 
 def _letter(key: Mapping[str, Any], a: Answer, runner: str) -> str | None:
     return next((k for k, who in key["items"][a.item]["runners"].items() if runner in who), None)
 
 
+def _interval(marked: Sequence[tuple[str, float]]) -> tuple[float, float] | None:
+    """Of a share, with whole families drawn. Many people on one room are not many rooms. Where every family says the
+    same, drawing shows no spread, so the families are counted as single trials."""
+    found = family_bootstrap(marked)
+    if found is None or found[1] < found[2]:
+        return None if found is None else found[1:]
+    families = len({f for f, _ in marked})
+    return wilson(round(found[0] * families), families)
+
+
 def study(packet: Mapping[str, Any], key: Mapping[str, Any], rows: Sequence[object], ledger: Ledger, runner: str) -> dict[str, Json]:
     """What people said about one runner, family by family. It has no verdict: that is for `product_report`."""
-    need(key["packetSha256"] == packet["sha256"], "KEY_REFUSED", "the key of another packet")
-    need(digest_of({k: v for k, v in packet.items() if k != "sha256"}) == packet["sha256"], "PACKET_REFUSED", "the packet was changed")
+    _together(packet, key)
     found = admit(rows, packet, ledger)
     outcomes, families, first = Counter(a.outcome for a in found.answers), Counter[str](), 0
     marks: Counter[str] = Counter()
@@ -224,17 +263,16 @@ def study(packet: Mapping[str, Any], key: Mapping[str, Any], rows: Sequence[obje
             accepted.setdefault(family, []).append(a.judgments[letter] == "accept")
             wins.append((family, (letter in a.best) / max(1, len(a.best))))
     judged, total = sum(marks.values()), sum(families.values())
-    interval, win = wilson(marks["accept"], judged), family_bootstrap(wins)
+    marked, win = [(f, float(v)) for f, own in accepted.items() for v in own], family_bootstrap(wins)
     largest = max(families.values(), default=0) / total if total else None
-    blocked = [] if total else ["no-answers"]
-    if largest is not None and largest > MAX_FAMILY_SHARE:
-        blocked.append("family-imbalance")
-    if any(ledger[a.consent].synthetic for a in found.answers):
-        blocked.append("synthetic-reviewers")
+    interval = _interval(marked)
+    items = key["items"].values()
     return {
-        "schema": STUDY, "packetSha256": packet["sha256"], "runner": runner, "blocked": list(blocked),
+        "schema": STUDY, "packetSha256": packet["sha256"], "runner": runner, "blocked": [*_against(families, found.answers, ledger)],
         "answers": {"received": found.received, "counted": total, "repeated": found.repeated, "withdrawn": found.withdrawn},
         "reviewers": len({a.reviewer for a in found.answers}), "items": len({a.item for a in found.answers}),
+        # Briefs where nobody could judge this runner. An accept rate says nothing about them.
+        "notShown": {"noAnswer": sum(runner in i["noAnswer"] for i in items), "leftBroken": sum(runner in i["leftBroken"] for i in items)},
         "outcomes": {o: outcomes[o] for o in packet["outcomes"]},
         # `revise` on a chosen option is "good, but it needs edits".
         "judgments": {j: marks[j] for j in JUDGMENTS}, "judged": judged, "accepted": share([v for f in accepted.values() for v in f]),
