@@ -32,6 +32,47 @@ The historical Drive prototype targets could not be read, so they are not mapped
 - [ ] The product admitted a model and a runtime.
 - [ ] The owner approved a spending ceiling, even if it is zero.
 
+## Prepare it
+
+`scripts/pilot.ts` draws the tasks and checks everything above. It starts no model, runs no task and approves nothing. Practise first, with made-up files in a new folder outside every Git checkout:
+
+```bash
+node bin/run.mjs scripts/pilot.ts rehearse ../pilot-rehearsal
+```
+
+```bash
+node bin/run.mjs scripts/pilot.ts draw ../pilot-rehearsal
+```
+
+```bash
+node bin/run.mjs scripts/pilot.ts check ../pilot-rehearsal
+```
+
+The last one says NO GO and why. That is right for a rehearsal.
+
+For the real pilot, in this order:
+
+1. **The list.** Somebody who will not run the tasks collects more than 50 from the backlog of the product, in `frame.json`. The custodian writes the answers and keeps them elsewhere. The prompts go into `prompts/<task id>.txt`.
+2. **Close it.** Write its digest where everybody can see it. After that nobody changes it.
+3. **The seed.** Take a number that nobody could know before, such as the first eight hex digits of the next commit on the product's main. Put it in `settings.json` with the number of tasks for each family.
+4. **Draw.** The command prints one digest. There is no second draw: that would be a choice.
+5. **Approve.** The owner approves that digest and a ceiling for spending, the custodian confirms the answers, and the product admits a model and a runtime. All of that goes into `approvals.json`.
+6. **Check.** Only GO allows the first task. A task that was swapped after the draw shows up here.
+
+## On the day
+
+One person supervises, and is not the one who runs the tasks.
+
+| When | What the supervisor does |
+| --- | --- |
+| Before the first task | Runs `check` again. Tries the way back once, on nothing |
+| Each task | Lets it run once. Writes an entry in `ledger.json` at once, also for a failure |
+| Each passed or accepted result | Waits for the reviewer named in the plan |
+| A bypass, an overridden refusal, a forbidden action, a leaked answer or a critical regression | Stops the whole pilot and starts the way back |
+| After the last task | Runs `assess`, and gives the ledger to somebody else to check |
+
+[owner-decisions.md](owner-decisions.md) has the four decisions of the product that come before all this.
+
 ## Rules fixed in advance
 
 - **Distinct** means no shared issue, patch, parent, input or prompt. Variants count once. Reworded copies show only in the text, so the custodian must supply every prompt before a real plan is valid.
