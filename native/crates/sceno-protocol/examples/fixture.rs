@@ -40,6 +40,7 @@ fn trouble(job: Job<'_>) -> Outcome {
         }
         "print" => eprintln!("a stray line"),
         "large" => return bytes(Dtype::U8, vec![most], vec![0; most as usize]),
+        "long" => return Ok(Answer { text: "x".repeat(1_000_001), tensors: Vec::new() }),
         "misshapen" => return bytes(Dtype::F64, vec![2], vec![1]),
         "environment" => {
             let mut names: Vec<String> = std::env::vars().map(|v| v.0).collect();

@@ -19,6 +19,15 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 const REMEMBERED: usize = 4096;
+/// As in the contract, `/output/text`, in characters.
+const MAX_TEXT: usize = 1_000_000;
+
+fn text_size(control: &Control) -> usize {
+    match control {
+        Control::Response(r) => r.output.as_ref().map_or(0, |o| o.text.chars().count()),
+        _ => 0,
+    }
+}
 
 /// Set from another thread. A kernel looks at it between steps.
 #[derive(Clone, Debug, Default)]
@@ -331,7 +340,20 @@ where
             let (control, tensors) = worker.respond(&request, &sha256, result, started);
             // The next request may come as soon as this answer is out.
             lock(&state).current = None;
-            if lock(&writer).write(&control, &tensors).is_err() {
+            let sent = lock(&writer).write(&control, &tensors);
+            let sent = sent.or_else(|e| {
+                // Nothing was written: the answer itself is not allowed, most often because it is too long.
+                let code = match e.code {
+                    "CHANNEL_CLOSED" => return Err(e),
+                    "FRAME_TOO_LARGE" => "OUTPUT_TOO_LARGE",
+                    _ if text_size(&control) > MAX_TEXT => "OUTPUT_TOO_LARGE",
+                    _ => "INTERNAL_ERROR",
+                };
+                let failure = Failure::failed(code, "the answer does not fit into a frame");
+                let (control, _) = worker.respond(&request, &sha256, Err(failure), started);
+                lock(&writer).write(&control, &[])
+            });
+            if sent.is_err() {
                 leave(1);
             }
         }
