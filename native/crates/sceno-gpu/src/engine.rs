@@ -149,6 +149,8 @@ impl Engine {
             }
             total = total.saturating_add(bytes);
         }
+        // The output is held twice: where the shader writes it and where the host reads it.
+        total = total.saturating_add(job.output_bytes);
         if total > MAX_JOB_BYTES {
             return Err(Refusal::OverLimit(format!("{total} bytes in one job, and the budget is {MAX_JOB_BYTES}")));
         }
@@ -218,7 +220,7 @@ impl Engine {
     /// Runs a job to its end and returns the whole output, or refuses. Never part of an output.
     pub fn run(&self, job: &Job, cancel: &Cancel) -> Result<(Vec<u8>, Timing), Refusal> {
         let start = Instant::now();
-        let until = start + job.deadline;
+        let Some(until) = start.checked_add(job.deadline) else { return Err(Refusal::BadInput("a deadline past the end of the clock".into())) };
         if let Some(why) = self.lost() { return Err(Refusal::Lost(why)); }
         self.check(job)?;
         if cancel.is_cancelled() { return Err(Refusal::Cancelled); }

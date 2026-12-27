@@ -142,9 +142,10 @@ fn a_cancelled_and_a_lost_run_give_no_answers() {
     // Every ray here is left to the host, and that work counts too.
     let far = |v: [f64; 3]| v.map(|x| x + 1e9);
     let (r, b): (Vec<_>, Vec<_>) = (rays.iter().map(|r| Ray { origin: far(r.origin), ..*r }).collect(), boxes.iter().map(|b| Aabb { min: far(b.min), max: far(b.max) }).collect());
-    let whole = nearest_device(&e, &r, &b, Duration::from_secs(60), &Cancel::default()).unwrap().1;
+    on_device(&e, &r, &b); // The first run also compiles the shader.
+    let whole = on_device(&e, &r, &b).1;
     assert!(whole.undecided > 10_000, "{}", whole.undecided);
-    let some = whole.device.total + (whole.total - whole.device.total) / 2;
+    let some = whole.device.total + (whole.total - whole.device.total) / 3;
     assert_eq!(nearest_device(&e, &r, &b, some, &Cancel::default()).unwrap_err().code(), "TIMED_OUT");
     assert_eq!(nearest_cpu(&rays, &boxes[..1], usize::MAX, &Cancel::default()).unwrap().len(), 20_000);
     e.destroy();
