@@ -84,7 +84,7 @@ Three programs have a channel of their own. `tests/native/side-protocols.test.ts
 | Caller | `NativeIndexProcess` in `src/index/native.ts`, one class for both | The product's agent, which takes jobs from its queue |
 | Strict schema | Yes. An unknown operation or field ends the program | Yes. Exit code 2 and a code |
 | Another version | The control side compares the contract in the greeting, and the digest of the program | The agent pins the digest of the bundle |
-| Bytes | The index checks each file against its Git id. **The vectors of the search have only a length** | The input has no digest here. The agent checks it |
+| Bytes | The index checks each file against its Git id. The search checks a SHA-256 of all vectors | The input has no digest here. The agent checks it |
 | Too much | 16 or 64 MB a line, 1 MB a file, 512 MB of vectors, 64 MB an answer | 64 MB, 4 million numbers, 256 threads |
 | Stopping | Only by ending the program. The next caller starts a new one and sends everything again | The same. A stopped job leaves no answer |
 | Deadline | On the control side only | The agent's |
@@ -95,11 +95,7 @@ Three programs have a channel of their own. `tests/native/side-protocols.test.ts
 
 A move becomes worth it when one of these is true: a search has to be stopped without losing its scope, another process than ours writes to the pipe, or a fourth program needs a scope.
 
-Open points, for the owner of both programs:
-
-- A digest for the vectors, as for the files of the index. Now a changed byte gives another order and no error.
-- `NativeIndexProcess.start` leaves a program running that answers the greeting with something else than `ok`.
-- The index answers a last line that has no end. The search refuses it. Both should refuse.
+The audit found three gaps, and their owner closed all of them: changed vectors are now refused, a program that greets with something else is ended, and a last line without its end is no request. The same file tests the first and the last. `tests/index/native.test.ts` tests the second.
 
 ## What it costs
 
