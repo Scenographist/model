@@ -9,6 +9,7 @@
 | [`sceno-scene`](scene.md) | one revision as one reader sees it, and batches of questions | #224 |
 | [`sceno-spatial`](spatial.md) | trees over boxes and faces: overlap, nearest, rays, moving boxes | #223 |
 | [`sceno-constraints`](constraints.md) | layouts that keep every hard limit, proofs that there is none, and the check of a ranking | #230 |
+| [`sceno-interop`](interop.md) | reads GLB files into checked data in metres, and names what it left out | #231 |
 | `sceno-ffi` | the program `sceno-native`: the only process boundary | #217, protocol #222 |
 
 Further crates come with their issues. A crate in `native/crates/` joins the workspace by being there.

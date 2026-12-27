@@ -47,6 +47,7 @@ The checks find damage. They do not prove who sent something.
 | 6 | `boxes.ask` | 1 boxes, f64 × 6; 2 layers, u32; 3 questions, u32 × 4; 4 their numbers, f64 × 10 | 1 end of each answer, u32; 2 box and 1 if only touching, u32 × 2; 3 metres or time, f64 |
 | 7 | `layout.solve` | 1 the question, JSON text | 1 the answer, JSON text |
 | 8 | `layout.confirm` | 1 the same question; 2 `{problem, order: [{id, moves}]}`, JSON text | 1 the checked layouts in that order, JSON text |
+| 9 | `glb.read` | 1 the file, bytes; 2 one u32: 0 data only, 1 with topology (if left out), 2 with solid and volume | 1 the answer, JSON text; 2 positions, f64 in threes; 3 triangles, u32 in threes |
 
 The counts are 16 numbers of type u64: used vertices, edges, faces, components, boundary edges, non-manifold edges, non-manifold vertices, inconsistent edges, degenerate faces, duplicate faces, unused vertices, coincident vertices, Euler characteristic (as i64), 1 if watertight, 1 if there is a genus, genus. They mean what they mean in `src/spatial/geometry/mesh.ts`. The reasons are those of `solidDefect` there.
 
@@ -77,6 +78,10 @@ An answer is a row of five u32: kind, 1 if nothing was left out, and where its n
 ### `layout.solve` and `layout.confirm`
 
 `src/spatial/alternatives/native.ts` has the types. The question is a `Problem` of `findAlternatives`, and may add cues, `measured`, `grid` and `keep`. It is at most 16 MiB, and a field that is not known is refused. The answer has the contract `sceno.native.layouts/v1`. `problem` in it is the SHA-256 of the bytes of the question, so `layout.confirm` needs the very same text. Another revision and a scene without a scale are not refusals: the answer has the status `stale` or `cannot-measure`. See [constraints.md](constraints.md).
+
+### `glb.read`
+
+`src/production/receivers/native-glb.ts` has the types and reads this. The contract is `sceno.native.glb/v1`. A range in the JSON is the first point or triangle and their number. The corners of a triangle count from the first point of its own part. See [interop.md](interop.md).
 
 ## Refusal
 
