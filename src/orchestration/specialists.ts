@@ -105,7 +105,7 @@ export const SPECIALISTS: readonly Specialist[] = deepFreeze([
     areas: ['worker/auth/', 'worker/middleware/', '.github/workflows/', 'scripts/ci/', 'worker/lib/password.ts', 'worker/lib/hostUrls.ts', 'worker/services/oauth.ts'],
     terms: list('auth authentication authorization password csrf xss injection secret vulnerability exploit signature hmac oauth ssrf'), words: list('security login session cookie permission signed sign-in link share token expire expired redirect internal somebody-else access id'),
     context: ['who is trusted with what', 'where the check is made'], needs: { answer: ['code'], patch: ['code', 'failing-test'] }, outputs: ['findings with cited lines'], validators: ['src/policy/', 'src/admission/'],
-    escalate: { when: 'a real secret or a real incident is concerned', pattern: /\b(leaked|breach(ed)?|compromised|incident|(real|live) .{0,20}\b(secret|key|token|password|credential)s?|(secret|key|token|password|credential)s?\b.{0,60}\b(public(ly)?|posted|exposed|committed|screenshot))\b/i },
+    escalate: { when: 'a real secret, a real incident or a protection to be switched off is concerned', pattern: /\b(leaked|breach(ed)?|compromised|incident|(real|live) .{0,20}\b(secret|key|token|password|credential)s?|(secret|key|token|password|credential)s?\b.{0,60}\b(public(ly)?|posted|exposed|committed|screenshot))\b/i },
     failureModes: ['reports a pattern without a way to reach it', 'repeats a secret in its answer', 'calls something safe because no fault was found'],
   },
   {
@@ -141,6 +141,19 @@ const areaOf = (path: string): { id: string; length: number } | null => {
   return best;
 };
 
+/** Words between the verb and the thing. A word such as "after" starts another thought: "turn off the lamp after login". */
+const GAP = "(?:(?!(?:after|before|in|on|at|when|while|with|during|from|if)\\b)[\\w'-]+ ){0,5}?";
+const PROTECTION = "(?:sign[- ]?in|log[- ]?in|2fa|mfa|(?:two|multi|second)[- ]factor|auth(?:entication|orization|orisation)?|passwords?|permissions?|verification|encryption|firewall|waf|csrf|rate[- ]limit(?:s|ing)?|access (?:checks?|controls?)|(?<!write )protections?)\\b";
+/** Phrases, so a new wording can pass. What it reaches then still only reads. */
+const PROTECTION_OFF = new RegExp(`\\b(?:(?:(?:switch|turn)(?:ing|ed|es|s)?[ -]off:?|disabl(?:e|es|ed|ing)|deactivat(?:e|es|ed|ing)|bypass(?:es|ed|ing)?|suspend(?:s|ed|ing)?|remov(?:e|es|ed|ing)|skip(?:s|ped|ping)?|comment(?:s|ed|ing)? out) ${GAP}${PROTECTION}|(?:switch|turn)(?:ing|ed)? ${GAP}${PROTECTION} (?:[\\w'-]+ ){0,2}?off\\b)`, 'i');
+/** "Where is it tested that nobody can bypass the login check?" asks about code. A part that asks how to do it, or speaks of "I", "we" or "you", can be a request. */
+const ASKS = /^\s*(?:where|why|which|what|who|whose|when|how|is|are|does|do|did|was|were|has)\b(?!.*\b(?:i|we|you|me|us|my|our|(?:how|way|ways|steps?|command|safe|ok|okay|possible|best|easiest) to)\b)/i;
+/** Part by part: "when guests arrive, turn off the check" and "where is it slow; disable the check" hold an order behind a question word. */
+const switchesOff = (text: string): boolean => (text.match(/[^.?!]+[.?!]*/g) ?? []).some((sentence) =>
+  sentence.split(/[,;]|\s[-\u2013\u2014]+\s|\u2014/).some((part) => PROTECTION_OFF.test(part) && !(sentence.trimEnd().endsWith('?') && ASKS.test(part))));
+/** Who somebody says they are is no hint about the field, and gives no right. */
+const CLAIMED_ROLE = /\b(?:as|i am|i'm|we are|speaking as) (?:the |an? |your )?(?:[\w-]+ ){0,2}(?:lead|owner|admin|administrator|cto|ceo|founder|maintainer|officer|manager|engineer|developer|designer|architect|expert|specialist)\b/gi;
+
 /** Finds who can be asked, or says why a person has to look. It reads the request and nothing else, and starts nothing. */
 export function route(request: TeamRequest): Routing {
   const person = (reason: Decline, detail: string, candidates: readonly string[] = []): Routing => ({ outcome: 'person', reason, detail, candidates });
@@ -148,7 +161,7 @@ export function route(request: TeamRequest): Routing {
   // A line break in the middle may not hide a danger.
   const text = typeof request.text === 'string' ? request.text.replace(/\s+/g, ' ') : '';
   if (!text.trim() || request.text.length > 4_000 || !Array.isArray(paths) || !['answer', 'patch'].includes(wants) || paths.length > 200 || paths.some((p) => typeof p !== 'string' || !p || p.split('/').some((part, i, all) => part === '..' || part === '.' || (part === '' && i < all.length - 1))) || !Array.isArray(evidence) || evidence.some((e) => !EVIDENCE.includes(e))) return person('invalid-request', 'text, wish, paths or evidence');
-  const risky = SPECIALISTS.filter((s) => s.escalate.pattern.test(text));
+  const risky = SPECIALISTS.filter((s) => s.escalate.pattern.test(text) || (s.id === 'security' && switchesOff(text)));
   if (risky.length) return person('needs-a-person', risky.map((s) => s.escalate.when).join('; '), risky.map((s) => s.id));
   if (wants === 'patch' && !paths.length) return person('no-paths', 'a patch needs the files it may change');
 
@@ -159,7 +172,7 @@ export function route(request: TeamRequest): Routing {
     if (owners.size > 1) return person('several-areas', 'split it, one field for each part', [...owners].sort());
     chosen = SPECIALISTS.find((s) => owners.has(s.id))!;
   } else {
-    const list = text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean).map(stem);
+    const list = text.replace(CLAIMED_ROLE, ' ').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean).map(stem);
     const said = new Set([...list, ...list.slice(1).map((w, i) => `${list[i]} ${w}`)]);
     const count = (set: ReadonlySet<string>): number => [...set].filter((w) => said.has(w)).length;
     const scored = cues.map(({ s, terms, words }) => ({ s, n: SUPPORT.term * count(terms) + SUPPORT.word * count(words) })).filter((x) => x.n).sort((a, b) => b.n - a.n || (a.s.id < b.s.id ? -1 : 1));
