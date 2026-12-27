@@ -19,7 +19,7 @@ from ..errors import Refusal, need
 from .baseline import Response, Revision, gate, plan
 from .decode import Abstain, Choose, Tree, build_tree, decode, parse_step, permitted_answers
 from .prompt import NOTHING, PROMPT_VERSION, Shown, build_prompt, prompt_digest
-from .score import explain_wishes, wishes
+from .score import WISHES, explain_wishes, wishes
 from .tools import TOOLS, Budget, FrozenScene, ToolSession, read_frozen
 
 if TYPE_CHECKING:
@@ -85,7 +85,7 @@ type Rank = Callable[[Task, Revision], Response]
 
 
 def by_wishes(task: Task, current: Revision) -> Response:
-    return plan(task, current, wishes, "wishes/1", explain=explain_wishes)
+    return plan(task, current, wishes, WISHES, explain=explain_wishes)
 
 
 def propose(

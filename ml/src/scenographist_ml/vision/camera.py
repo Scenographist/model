@@ -173,3 +173,18 @@ def find_pose(start: Camera, fit: Sequence[Sight], checks: Sequence[Sight], *, r
 def _steady(c: Camera, sights: Sequence[Sight], i: int, by: float) -> Floats:
     found = _errors(_moved(c, {i: by}), sights)
     return np.full(2 * len(sights), np.nan) if found is None else found
+
+
+def from_matrix(name: str, lens: tuple[float, float, float, float], world_from_camera: Sequence[Sequence[float]]) -> Camera:
+    """A camera from a matrix with columns right, up, back and place, as the registered scenes (#292) have it.
+
+    `Camera` has no roll. One that is turned about its own axis is refused, not straightened."""
+    m = np.array(world_from_camera, dtype=np.float64)
+    need(m.shape == (4, 4) and np.isfinite(m).all() and all(math.isfinite(v) for v in lens), "CAMERA_REFUSED", "a matrix or lens")
+    turn = m[:3, :3]
+    need(np.allclose(turn.T @ turn, np.eye(3), atol=1e-6) and np.linalg.det(turn) > 0, "CAMERA_REFUSED", "it stretches or mirrors")
+    need(np.array_equal(m[3], [0, 0, 0, 1]) and min(lens[:2]) > 0, "CAMERA_REFUSED", "the last row or the focal length")
+    need(abs(turn[1, 0]) < 1e-6, "ROLLED_CAMERA", "a camera that is rolled")
+    yaw, pitch = math.degrees(math.atan2(-turn[2, 0], turn[0, 0])), math.degrees(math.asin(float(np.clip(turn[1, 2], -1, 1))))
+    x, y, z = (float(v) for v in m[:3, 3])
+    return Camera(name, *lens, (x, y, z), yaw, pitch)

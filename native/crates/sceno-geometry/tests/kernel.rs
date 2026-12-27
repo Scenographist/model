@@ -697,3 +697,148 @@ fn an_oracle_with_other_mathematics_agrees_at_every_scale() {
     }
     assert!(seen > 1800 && solids > 200 && places.iter().all(|n| *n > 100), "{seen} {solids} {places:?}");
 }
+
+/// The 48 ways to put the axes on the axes: 24 turns and 24 mirrors. They change no digit of a number.
+fn axis_maps() -> Vec<([P3; 3], bool)> {
+    let mut out = vec![];
+    for (order, even) in [
+        ([0, 1, 2], true),
+        ([1, 2, 0], true),
+        ([2, 0, 1], true),
+        ([0, 2, 1], false),
+        ([1, 0, 2], false),
+        ([2, 1, 0], false),
+    ] {
+        for signs in 0..8u32 {
+            let mut m = [[0.0; 3]; 3];
+            for (row, k) in order.into_iter().enumerate() {
+                m[row][k] = if signs >> row & 1 == 0 { 1.0 } else { -1.0 };
+            }
+            out.push((m, even == (signs.count_ones() % 2 == 0)));
+        }
+    }
+    out
+}
+fn placed(p: &Parts, f: impl Fn(&P3) -> P3) -> Parts {
+    (p.0.iter().map(f).collect(), p.1.clone())
+}
+type OnPaper = std::result::Result<(f64, i64), &'static str>;
+/// Shapes whose answer is known on paper: volume and holes, or what is wrong with them.
+fn known_shapes() -> Vec<(Parts, OnPaper)> {
+    let cube = |a: f64, b: f64| cuboid([a; 3], [b; 3]);
+    let mut open = cube(0.0, 2.0);
+    open.1.pop();
+    vec![
+        (cuboid([0.0, 1.0, 2.0], [1.0, 3.0, 5.0]), Ok((6.0, 0))),
+        (blocks(4, &[(1, 1)]), Ok((15.0, 1))),
+        (blocks(5, &[(1, 1), (3, 3)]), Ok((23.0, 2))),
+        // Two apart. The holes of all parts are added.
+        (join(&cube(0.0, 1.0), &cube(3.0, 5.0)), Ok((9.0, 0))),
+        // A hollow one: the inner surface looks inward.
+        (join(&cube(0.0, 4.0), &flipped(&cube(1.0, 2.0))), Ok((63.0, 0))),
+        (join(&cube(0.0, 4.0), &cube(1.0, 2.0)), Err("nested-shell")),
+        (join(&cube(0.0, 2.0), &cube(1.0, 3.0)), Err("self-intersection")),
+        (open, Err("open")),
+    ]
+}
+
+/// Turns, mirrors, moves and sizes that `f64` holds without rounding change an answer in the way that paper says.
+#[test]
+fn turns_mirrors_and_sizes_do_what_they_do_on_paper() {
+    let bits = |v: Volume| (v.value, v.error);
+    for (n, (p, want)) in known_shapes().iter().enumerate() {
+        let (plain, base) = (topology(&mesh(p), &mut free()).unwrap(), Solid::check(mesh(p), &mut free()).unwrap());
+        match (&base, want) {
+            (Ok(s), Ok((v, holes))) => {
+                assert_eq!((s.volume().value, plain.genus), (*v, Some(*holes)), "{n}");
+            }
+            (Err((_, d)), Err(e)) => assert_eq!(d.as_str(), *e, "{n}"),
+            _ => panic!("{n}"),
+        }
+        let inside = Solid::check(mesh(p), &mut free()).unwrap().ok().map(|s| {
+            [[0.5, 2.0, 3.0], [1.5, 1.5, 0.5], [1.5; 3], [0.0, 1.0, 2.0]]
+                .map(|q| (q, s.locate(q, &mut free()).unwrap()))
+        });
+        for (m, turn) in axis_maps() {
+            for k in [-12i32, 0, 9] {
+                let size = 2f64.powi(k);
+                let to = |v: &P3| transform::apply(&m, v).map(|x| (x + 3.0) * size);
+                // A mirror turns every face inside out. Written the other way round it is a solid again.
+                let q = placed(&if turn { p.clone() } else { flipped(p) }, to);
+                assert_eq!(topology(&mesh(&q), &mut free()).unwrap(), plain, "{n}");
+                match (Solid::check(mesh(&q), &mut free()).unwrap(), &base) {
+                    (Ok(s), Ok(b)) => {
+                        assert_eq!(s.volume().value, b.volume().value * size.powi(3), "{n}");
+                        for (at, place) in inside.unwrap() {
+                            assert_eq!(s.locate(to(&at), &mut free()).unwrap(), place, "{n} {at:?}");
+                        }
+                    }
+                    (Err((_, a)), Err((_, b))) => assert_eq!(a, *b, "{n}"),
+                    _ => panic!("{n}: another verdict"),
+                }
+                let back = flipped(&q);
+                let (v, w) = (signed_volume(&mesh(&q), &mut free()), signed_volume(&mesh(&back), &mut free()));
+                let (v, w) = (bits(v.unwrap()), bits(w.unwrap()));
+                assert!((v.0 + w.0).abs() <= v.1 + w.1, "{n}: reversed faces give {} and {}", v.0, w.0);
+            }
+        }
+    }
+}
+
+/// Any turn, size and place. Rounding moves the corners a little, so counts stay the same and a volume is compared
+/// within what that rounding can change: the surface times the largest shift.
+#[test]
+fn slanting_turns_keep_the_verdict_and_nearly_the_volume() {
+    let mut r = Rng(2026);
+    for round in 0..150 {
+        let shapes = known_shapes();
+        let (p, want) = &shapes[round % shapes.len()];
+        let (size, wide) = (10f64.powi(r.below(5) as i32 - 2) * (1.0 + r.unit()), 10f64.powi(r.below(4) as i32));
+        let rotation = [r.unit(), r.unit(), r.unit()].map(|x| 720.0 * x - 360.0);
+        let position = [r.unit(), r.unit(), r.unit()].map(|x| wide * (x - 0.5));
+        let place = Placement { position, rotation, scale: [size; 3] }.affine().unwrap();
+        let q = placed(p, |v| place.point(v));
+        let (t, plain) = (topology(&mesh(&q), &mut free()).unwrap(), topology(&mesh(p), &mut free()).unwrap());
+        assert_eq!(t, plain, "{round}");
+        match (Solid::check(mesh(&q), &mut free()).unwrap(), want) {
+            (Ok(s), Ok((v, _))) => {
+                let (got, truth) = (s.volume(), v * size.powi(3));
+                let shift = 8.0 * f64::EPSILON * (wide + 10.0 * size);
+                assert!(
+                    (got.value - truth).abs() <= got.error + 200.0 * size * size * shift + 1e-14 * truth,
+                    "{round}: {got:?} {truth}"
+                );
+            }
+            (Err((_, d)), Err(e)) => assert_eq!(d.as_str(), *e, "{round}"),
+            (a, _) => panic!("{round}: another verdict, {:?}", a.err().map(|x| x.1)),
+        }
+    }
+}
+
+/// A chain of frames is the same as one frame after the other, and the way back ends where it began.
+#[test]
+fn a_chain_of_frames_is_one_frame_after_the_other() {
+    let mut r = Rng(37);
+    for _ in 0..200 {
+        let mut chain: Vec<Affine> = vec![];
+        for _ in 0..6 {
+            let position = [r.unit(), r.unit(), r.unit()].map(|x| 20.0 * x - 10.0);
+            let rotation = [r.unit(), r.unit(), r.unit()].map(|x| 360.0 * x);
+            let scale = [r.unit(), r.unit(), r.unit()].map(|x| (0.5 + x) * if r.below(4) == 0 { -1.0 } else { 1.0 });
+            chain.push(Placement { position, rotation, scale }.affine().unwrap());
+        }
+        let world = chain[1..].iter().fold(chain[0], |w, c| w.after(c).unwrap());
+        // It does not matter which two are put together first.
+        let tail = chain[2..].iter().fold(chain[1], |w, c| w.after(c).unwrap());
+        let other = chain[0].after(&tail).unwrap();
+        let p = [r.unit(), -r.unit(), 3.0 * r.unit()];
+        let steps = chain.iter().rev().fold(p, |q, a| a.point(&q));
+        let back = world.inverse().unwrap().point(&world.point(&p));
+        for k in 0..3 {
+            assert!((world.point(&p)[k] - steps[k]).abs() < 1e-11);
+            assert!((other.point(&p)[k] - steps[k]).abs() < 1e-11);
+            assert!((back[k] - p[k]).abs() < 1e-9, "{back:?} {p:?}");
+        }
+        assert_eq!(world.mirrors(), chain.iter().filter(|a| a.mirrors()).count() % 2 == 1);
+    }
+}

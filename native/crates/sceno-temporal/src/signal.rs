@@ -2,6 +2,9 @@
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use realfft::RealFftPlanner;
+use realfft::num_complex::Complex;
+
 use crate::Refusal;
 
 /// Samples of one signal: 23 minutes at 48 kHz.
@@ -72,6 +75,98 @@ pub fn gain(x: &[f32], decibels: f64) -> Result<(Vec<f32>, usize), Refusal> {
     }
     let over = out.iter().filter(|v| v.abs() > 1.0).count();
     Ok((out, over))
+}
+
+/// First sample whose size reaches a level, and one past the last. `None` where none does.
+///
+/// # Errors
+/// For a level that is not finite, or a sample that is not finite.
+pub fn span(x: &[f32], decibels: f64) -> Result<Option<(usize, usize)>, Refusal> {
+    checked(x)?;
+    if !decibels.is_finite() {
+        return Err(Refusal::NotFinite("level"));
+    }
+    let least = 10_f64.powf(decibels / 20.0);
+    let loud = |v: &f32| f64::from(v.abs()) >= least;
+    Ok(x.iter().position(loud).zip(x.iter().rposition(loud)).map(|(a, b)| (a, b + 1)))
+}
+
+/// The strongest steady tone in a signal.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Tone {
+    /// Cycles for each sample, up to a half. Times the sample rate, it is the frequency.
+    pub cycles: f64,
+    /// Highest value of the wave, where full scale is 1.
+    pub amplitude: f64,
+    /// Share of the signal's power that is this tone, up to 1. Low values mean that it is no single tone.
+    pub share: f64,
+}
+/// Samples that [`tone`] takes: 20 seconds at 48 kHz.
+pub const MAX_TONE: usize = 1 << 20;
+/// Cycles that have to be in the signal, and to be missing to half the sample rate. Nearer, the tone meets its own mirror.
+const CLEAR: usize = 8;
+
+/// Finds the tone with a transform and then narrows its frequency down between the lines of the transform.
+///
+/// # Errors
+/// For fewer than 32 samples or more than [`MAX_TONE`], silence, a sample that is not finite, and a tone within eight
+/// cycles of zero or of half the sample rate.
+pub fn tone(x: &[f32]) -> Result<Tone, Refusal> {
+    checked(x)?;
+    let n = x.len();
+    if !(4 * CLEAR..=MAX_TONE).contains(&n) {
+        return Err(Refusal::OutOfRange("samples of a tone"));
+    }
+    #[allow(clippy::cast_precision_loss, reason = "at most 2^20 samples")]
+    let (size, at) = (n as f64, |i: usize| i as f64);
+    let mean = x.iter().map(|v| f64::from(*v)).sum::<f64>() / size;
+    // A window that falls to nothing at both ends, so that the ends of the signal are no part of the answer.
+    let window = |i: usize| 0.5 - 0.5 * (std::f64::consts::TAU * (at(i) + 0.5) / size).cos();
+    let shaped: Vec<f64> = x.iter().enumerate().map(|(i, v)| (f64::from(*v) - mean) * window(i)).collect();
+    let power = shaped.iter().map(|v| v * v).sum::<f64>();
+    if power == 0.0 {
+        return Err(Refusal::NothingToMeasure("silent or constant"));
+    }
+    let transform = RealFftPlanner::<f64>::new().plan_fft_forward(n);
+    let (mut input, mut lines) = (shaped.clone(), transform.make_output_vec());
+    transform.process(&mut input, &mut lines).map_err(|_| Refusal::OutOfRange("samples of a tone"))?;
+    let peak = (1..lines.len()).max_by(|a, b| lines[*a].norm_sqr().total_cmp(&lines[*b].norm_sqr())).unwrap_or(0);
+    if peak < CLEAR || peak + CLEAR > n / 2 {
+        return Err(Refusal::OutOfRange("frequency of the tone"));
+    }
+    // How strongly the signal turns at one frequency. The turn is worked out anew for every block, so it does not wander.
+    let strength = |cycles: f64| {
+        let step = Complex::from_polar(1.0, -std::f64::consts::TAU * cycles);
+        let mut sum = Complex::new(0.0, 0.0);
+        for (k, part) in shaped.chunks(256).enumerate() {
+            let mut turn = Complex::from_polar(1.0, -std::f64::consts::TAU * (cycles * at(256 * k)).fract());
+            for v in part {
+                sum += turn * v;
+                turn *= step;
+            }
+        }
+        sum.norm()
+    };
+    // Between the two lines beside the peak there is one highest place. Each round keeps the golden part of the interval.
+    let golden = (5.0_f64.sqrt() - 1.0) / 2.0;
+    let (mut low, mut high) = ((at(peak) - 1.0) / size, (at(peak) + 1.0) / size);
+    let (mut a, mut b) = (high - golden * (high - low), low + golden * (high - low));
+    let (mut at_a, mut at_b) = (strength(a), strength(b));
+    for _ in 0..40 {
+        if at_a > at_b {
+            (high, b, at_b) = (b, a, at_a);
+            a = high - golden * (high - low);
+            at_a = strength(a);
+        } else {
+            (low, a, at_a) = (a, b, at_b);
+            b = low + golden * (high - low);
+            at_b = strength(b);
+        }
+    }
+    let cycles = f64::midpoint(low, high);
+    // The window has a mean of 1/2, and its square 3/8.
+    let amplitude = strength(cycles) * 4.0 / size;
+    Ok(Tone { cycles, amplitude, share: (amplitude * amplitude / 2.0 * 0.375 * size / power).min(1.0) })
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -180,7 +275,7 @@ impl Pair {
         let (a, b, count) = (&self.a.0, &self.b.0, 2 * self.reach + 1);
         // Long enough that no wanted offset meets another one around the end.
         let size = (a.len().max(b.len()) + self.reach + 1).next_power_of_two();
-        let mut plan = realfft::RealFftPlanner::<f64>::new();
+        let mut plan = RealFftPlanner::<f64>::new();
         let (forward, back) = (plan.plan_fft_forward(size), plan.plan_fft_inverse(size));
         let failed = |_| Refusal::OutOfRange("transform");
         let spectrum = |x: &[f64]| {

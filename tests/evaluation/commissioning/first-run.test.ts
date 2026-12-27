@@ -19,18 +19,21 @@ const host = discoverHost({ tool: () => null, system: { platform: () => 'linux',
 /** Complete, and about nothing real. */
 const PLAN: FirstRun = {
   schema: 'sceno.model.first-run/v1',
+  workload: { question: 'Does it name the right object in ten made-up scenes?', purpose: 'evaluation', data: 'synthetic', tools: [] },
   artifact: { id: 'example-model', revision: 'a'.repeat(40), format: 'gguf', quantization: 'q4_0', convertedFrom: null, files: [{ path: 'm.gguf', role: 'weights', bytes: GIB, sha256: sha256('w') }] },
   rights: { spdx: 'Apache-2.0', textSha256: sha256('licence'), reviewedBy: 'reviewer', permitsEvaluation: true },
   hardware: { fingerprint: host.fingerprint, productFingerprint: host.productFingerprint, device: 'cpu' },
   runtime: { name: 'llama-server', version: 'b1-7b923e6', buildDigest: sha256('build'), launchDigest: sha256('start') },
   memory: { requiredBytes: 2 * GIB, limitBytes: 3 * GIB, contextTokens: 4096 }, evaluation: { suiteDigest: sha256('suite'), cases: 3, mustPass: 3, scoredBy: 'scorer' },
   budget: { requests: 3, outputTokens: 256, wallMs: 60_000, notBefore: '2026-01-01T00:00:00.000Z', expiresAt: '2026-01-02T00:00:00.000Z', spendUsd: 0 },
+  killSwitch: { heldBy: 'operator', stopsWithinMs: 5000, triedAt: '2025-12-31T00:00:00.000Z', evidenceSha256: sha256('tried') },
   rollback: { returnTo: 'disabled', removeFiles: true, checkedBy: 'checker' }, people: { requestedBy: 'agent', approver: 'owner' },
 };
+const NOW = Date.parse('2026-01-01T06:00:00.000Z'), check = (plan: unknown): ReturnType<typeof checkFirstRun> => checkFirstRun(plan, host, NOW);
 const with_ = <K extends keyof FirstRun>(part: K, change: object): FirstRun => ({ ...PLAN, [part]: { ...PLAN[part] as object, ...change } });
 
 test('a complete plan is still BLOCKED, and shows what the owner would approve', () => {
-  const r = checkFirstRun(PLAN, host);
+  const r = check(PLAN);
   assert.deepEqual([r.status, r.open, r.problems, r.planDigest], ['BLOCKED', [], [], digestJson(PLAN)]);
   assert.deepEqual(r.gates.map((g) => g.id), ['product-pin', 'reviewed-authority', 'purpose', 'host', 'signed-grant']);
   const read = readProductAdmission(r.productAdmission!.document)!;
@@ -39,10 +42,10 @@ test('a complete plan is still BLOCKED, and shows what the owner would approve',
 });
 
 test('what nobody decided is open, and an empty plan says who has to decide', () => {
-  const r = checkFirstRun(EMPTY_PLAN, host);
-  assert.deepEqual([r.status, r.open.length, r.problems, r.productAdmission], ['BLOCKED', 9, [], null]);
-  assert.deepEqual(checkFirstRun({ ...PLAN, rights: null }, host).open.map((o) => o.part), ['rights']);
-  for (const bad of [null, [], {}, { ...PLAN, status: 'APPROVED' }, with_('budget', { spendUsd: 5 }), with_('rollback', { returnTo: 'hosted' })]) assert.match(checkFirstRun(bad, host).problems[0]!, /not a closed/);
+  const r = check(EMPTY_PLAN);
+  assert.deepEqual([r.status, r.open.length, r.problems, r.productAdmission], ['BLOCKED', 11, [], null]);
+  assert.deepEqual(check({ ...PLAN, rights: null }).open.map((o) => o.part), ['rights']);
+  for (const bad of [null, [], {}, { ...PLAN, status: 'APPROVED' }, with_('budget', { spendUsd: 5 }), with_('rollback', { returnTo: 'hosted' }), with_('workload', { data: 'customers' }), with_('workload', { purpose: 'serving' }), with_('killSwitch', { stopsWithinMs: 0 }), { ...PLAN, killSwitch: undefined }]) assert.match(check(bad).problems[0]!, /not a closed/);
 });
 
 test('each part is checked against the others and against this machine', () => {
@@ -53,11 +56,14 @@ test('each part is checked against the others and against this machine', () => {
     [with_('hardware', { device: 'cuda:0' }), /cannot be read/], [with_('memory', { requiredBytes: 4 * GIB }), /than it may take/], [with_('memory', { requiredBytes: GIB - 1 }), /weights alone/],
     [with_('memory', { requiredBytes: 14 * GIB, limitBytes: 15 * GIB }), /too little free/], [with_('evaluation', { mustPass: 4 }), /more cases/], [with_('budget', { requests: 2 }), /fewer requests/], [with_('budget', { outputTokens: 4096 }), /whole context/],
     [with_('budget', { expiresAt: '2026-01-09T00:00:00.000Z' }), /within 7 days/], [with_('people', { approver: 'Agent' }), /cannot approve/], [with_('people', { requestedBy: 'scorer' }), /cannot score/], [with_('people', { requestedBy: 'checker' }), /check the rollback/],
+    [with_('people', { requestedBy: 'operator' }), /hold the kill switch/], [with_('killSwitch', { triedAt: '2025-12-20T00:00:00.000Z' }), /was not tried/], [with_('killSwitch', { triedAt: '2026-01-01T12:00:00.000Z' }), /was not tried/],
     [with_('artifact', { files: [file, { ...file, path: 'n.gguf' }] }), /one weights file/],
   ];
-  for (const [plan, why] of cases) { const r = checkFirstRun(plan, host); assert.ok(r.problems.some((p) => why.test(p)), `${why}: ${r.problems.join('; ')}`); assert.equal(r.productAdmission, null); }
+  for (const [plan, why] of cases) { const r = check(plan); assert.ok(r.problems.some((p) => why.test(p)), `${why}: ${r.problems.join('; ')}`); assert.equal(r.productAdmission, null); }
+  assert.deepEqual(checkFirstRun(PLAN, host, NOW + 2 * 86_400_000).problems, ['the time of this plan is over']);
+  assert.equal(checkFirstRun(PLAN, host, NOW + 2 * 86_400_000).productAdmission, null);
   const vllm = { ...with_('runtime', { name: 'vllm', version: '0.36.0' }), artifact: { ...PLAN.artifact!, format: 'safetensors' as const, files: [{ ...file, path: 'm.safetensors' }] } };
-  assert.match(checkFirstRun(vllm, host).problems.join(), /vllm does not run on cpu/);
+  assert.match(check(vllm).problems.join(), /vllm does not run on cpu/);
 });
 
 const run = (...argv: string[]) => { const r = spawnSync(process.execPath, [fileURLToPath(new URL('../../../bin/sceno-model.mjs', import.meta.url)), ...argv], { encoding: 'utf8' }); return { code: r.status, result: JSON.parse(r.stdout) }; };

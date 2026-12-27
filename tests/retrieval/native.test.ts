@@ -64,6 +64,18 @@ test("the native search over a synthetic corpus", needsNative, async (t) => {
     await assert.rejects(index.search("retryDelay"), code("access-withdrawn"));
   });
 
+  await t.test("each hit needs its right again, for the text as it was given", async () => {
+    const given = structuredClone(chunks), admission = new FakeAdmission(chunks), asked: string[] = [];
+    const check = admission.check.bind(admission);
+    admission.check = (r) => { asked.push(r.subjectDigest); return check(r); };
+    const index = await NativeRetrieval.open(native, given, rights(admission)), first = await index.search("retryDelay");
+    // The caller's own copy changes later. What is held here doesn't, and neither does what the right is about.
+    for (const c of given) c.text = "something else";
+    asked.length = 0;
+    assert.deepEqual(await index.search("retryDelay"), first);
+    assert.ok(first.hits.length > 0);
+    assert.deepEqual(asked, first.hits.map((h) => subjectOf(chunks.find((c) => c.id === h.id)!)));
+  });
   await t.test("a near vector is a place to read and no evidence", async () => {
     const unit = (i: number) => Float32Array.from({ length: 8 }, (_, j) => (i === j ? 1 : 0)), of = new Map(chunks.slice(0, 8).map((c, i) => [c.id, unit(i)]));
     const index = await NativeRetrieval.open(native, chunks, rights(new FakeAdmission(chunks)), { encoder: "e", dimension: 8, of });

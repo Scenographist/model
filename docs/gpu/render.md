@@ -45,6 +45,8 @@ python -m pip install bpy==5.3.1
 SCENO_BPY_PYTHON=<that python> node bin/run-tests.mjs tests/production/render/offline.test.ts tests/production/render/offline-drawn.test.ts tests/production/render/offline-golden.test.ts tests/production/render/offline-sandbox.test.ts
 ```
 
+`SCENO_BPY_PYTHON=<that python> node bin/run.mjs scripts/skips.ts --with-renderer` runs the whole suite and checks that every test that only waited for Blender ran. Without the option the renderer is hidden, and all of them have to be skipped as listed.
+
 The comparison with three.js also needs `SCENO_PRODUCT_PATH` with its packages, and `SCENO_PLAYWRIGHT`.
 
 Measured on 27 December 2026 with Blender 5.3.1 on an Intel Xeon at 2.10 GHz, on a synthetic scene of six objects at 192 × 108 and 64 samples.
@@ -70,7 +72,7 @@ Then the scene was drawn wrong in one way at a time, and offered as if it were r
 | The poster is an older print | `object-colour` | 0.9999 |
 | The poster is read as linear | `object-colour`, `tile-colour`, `pixel-colour` | 0.9945 |
 
-Each was rejected. When the change is declared in the manifest, the pair is blocked before any pixel is compared. [The receipt](evidence/offline-still.json) holds the digests, versions, times and peak memory: 1.0 s from call to result, 0.4 s of it drawing, and 310 MB.
+Each was rejected. When the change is declared in the manifest, the pair is blocked before any pixel is compared. [The receipt](evidence/offline-still.json) holds the digests, versions, times and peak memory: 1.1 s from call to result, 0.4 s of it drawing, and 309 MB.
 
 **A review found that the first version passed its tests with textures turned over and spots, glow and background wrong,** because only the floor was compared with formulas. Those faults and four more were then put in one at a time, and each is found now.
 
@@ -105,8 +107,9 @@ The same scene, as data, goes to three.js r187 in Chromium on a software rasteri
 
 ## Limits
 
-- Surfaces in the same place shade each other and turn black in Cycles. At most 40,000 pixels are looked through, so a small overlap can be missed. Move one of them by 0.1 mm.
-
+- Surfaces in the same place shade each other and turn black in Cycles, so what the camera sees of them is refused. A grid of at most 40,000 pixels is looked through first. Then the places themselves are worked out from the triangles, however narrow, and every pixel in them is looked through. Move one of the surfaces by 0.1 mm.
+- That search has limits: 10 million pairs of neighbours and 400,000 pixels. **The receipt says how far it came** under `coincidence`. With `complete: false` a limit was reached, and such a place may be in the picture unnoticed. `narrow` counts places in sight that lie between the middles of the pixels, which can darken a part of a pixel. The caller has to look at both.
+- It takes time: at 1920 × 1080, building the scene took 1 s with 20,000 triangles, 6 s with 180,000, and 15 s with 500,000, where the limit was reached.
 - `camera-drift` is a hint. It appears when more than half of the objects moved. A camera 5 cm off was rejected, but as three moved objects.
 - The comparison limits are not calibrated. A pair needs the same seed: another seed gives other noise, and is blocked.
 - Blender reports 12 digits of the commit it was built from. The manifest now accepts 12 to 40.

@@ -637,6 +637,7 @@ fn a_scene_gives_its_objects_and_refuses_when_some_are_withheld() {
         lights: vec![],
         cameras: vec![],
         cues: vec![cue],
+        rules: vec![],
     };
     let scene = |i: &SceneInput| Scene::build(i.clone(), &Limits::MAX, &mut Work::unbounded()).unwrap();
     let (solids, cues) = solids_of(&scene(&input)).unwrap();
