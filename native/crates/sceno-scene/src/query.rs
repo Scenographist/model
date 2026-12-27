@@ -1,4 +1,4 @@
-use crate::scene::{Link, NONE, Scene, Trigger, WITHHELD};
+use crate::scene::{Link, NONE, Need, Rule, Scene, Trigger, WITHHELD};
 use sceno_geometry::bounds::Overlap;
 use sceno_geometry::obb::Gap;
 use sceno_geometry::transform::dot;
@@ -35,6 +35,25 @@ pub enum Query<'a> {
     /// Shown boxes that the straight line from the middle of the first to the middle of the second meets, nearest first.
     /// It is about boxes and one line, so it says neither that something is hidden nor that all of it is seen.
     OnLine(&'a str, &'a str),
+    /// The rule of this name.
+    Rule(&'a str),
+    /// The rules that name this object.
+    Rules(&'a str),
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kept {
+    No,
+    Yes,
+    /// An object of the rule is not there, has no size, or may not be seen.
+    Unknown,
+}
+#[derive(Clone, Debug, PartialEq)]
+pub struct RuleState {
+    pub id: String,
+    pub kept: Kept,
+    pub needed: f64,
+    /// `None` where it is not known.
+    pub actual: Option<f64>,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Aim {
@@ -83,6 +102,7 @@ pub enum Fact {
     /// Object, how sure, and the metres from the first middle to where its box is entered. A box that is not in this
     /// list is surely not on the line.
     Line(Vec<(String, Crossing, f64)>),
+    Rules(Vec<RuleState>),
 }
 #[derive(Clone, Debug, PartialEq)]
 pub struct Answer {
@@ -117,6 +137,8 @@ const EDGE_DEGREES: f64 = 1e-6;
 const EDGE: f64 = 1e-9;
 /// Far more than what is lost to rounding within 10 km.
 const LINE: f64 = 1e-8;
+/// The same as in the product's `shared/authoring-constraints.ts`: this much less still counts as kept.
+const SPARE: f64 = 1e-7;
 
 fn cross(u: &P3, v: &P3) -> P3 {
     [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]
@@ -386,7 +408,53 @@ impl Scene {
                 room.take(self, &by)?;
                 answer(Fact::Line(found.into_iter().map(|(i, s, at)| (name(i), s, at)).collect()), &by, room)
             }
+            Query::Rule(id) => {
+                let at = self.rules().binary_search_by(|r| r.id.as_str().cmp(id));
+                let at = at.map_err(|_| Error::new(Code::NotFound, "there is no such rule that you may see"))?;
+                let (state, by) = self.state(&self.rules()[at]);
+                room.add(1, id.len())?;
+                answer(Fact::Rules(vec![state]), &by, room)
+            }
+            Query::Rules(id) => {
+                let mut by = vec![self.number(id)?];
+                let mut found = vec![];
+                work.take(self.rules().len() as u64)?;
+                for r in self.rules() {
+                    if r.need.objects().iter().any(|l| matches!(l, Link::To(x) if x == id)) {
+                        room.add(1, r.id.len())?;
+                        let (state, of) = self.state(r);
+                        found.push(state);
+                        by.extend(of);
+                    }
+                }
+                answer(Fact::Rules(found), &by, room)
+            }
         }
+    }
+    /// The rule as it stands, and the objects that it rests on.
+    fn state(&self, r: &Rule) -> (RuleState, Vec<u32>) {
+        let number = |l: &Link| match l {
+            Link::To(id) => self.number(id).ok(),
+            _ => None,
+        };
+        let by: Vec<u32> = r.need.objects().iter().filter_map(number).collect();
+        let actual = match (&r.need, &by[..]) {
+            (Need::CentreDistance(_), &[a, b]) => self.offset(a, b).ok().map(|d| dot(&d, &d).sqrt()),
+            (Need::Width(_), &[i]) => self.place(i).ok().and_then(|w| {
+                let side = self.objects()[i as usize].size?[0];
+                let along = [0, 1, 2].map(|k| w.linear[k][0]);
+                // Turning changes no width. Without a scale the number stays as it was written.
+                let scale = dot(&along, &along).sqrt();
+                Some(if (scale - 1.0).abs() < 1e-12 { side } else { side * scale })
+            }),
+            _ => None,
+        };
+        let kept = match actual {
+            None => Kept::Unknown,
+            Some(x) if x + SPARE < r.metres => Kept::No,
+            Some(_) => Kept::Yes,
+        };
+        (RuleState { id: r.id.clone(), kept, needed: r.metres, actual }, by)
     }
     /// Boxes are kept slightly too large. As seen from them, two that touch would overlap.
     fn relation(&self, a: u32, b: u32) -> Result<Overlap> {

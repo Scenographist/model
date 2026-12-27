@@ -33,6 +33,7 @@ fn main() {
         lights: vec![],
         cameras: vec![],
         cues: vec![],
+        rules: vec![],
     };
     let ids: Vec<(String, String)> = (0..100_000).map(|k| (name(k * 7919 % n), name(k * 104_729 % n))).collect();
     let mut times = vec![vec![]; 6];
