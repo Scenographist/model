@@ -81,7 +81,7 @@ The throwaway repository is removed at the end, also after Ctrl+C. With `--keep`
 
 **The solved tree** is [296](https://github.com/Scenographist/model/pull/296), with [297](https://github.com/Scenographist/model/pull/297), [301](https://github.com/Scenographist/model/pull/301) and [308](https://github.com/Scenographist/model/pull/308) on top.
 
-**The checks on the solved tree** all pass, at `e0b8ab21`, tree `a9355d70`, in 27 minutes.
+**The checks on the solved tree** all pass, at `678073b2`, tree `4df913cd`, in 26 minutes.
 
 | Check | Passed | Failed | Skipped |
 | --- | ---: | ---: | ---: |
@@ -90,11 +90,11 @@ The throwaway repository is removed at the end, also after Ctrl+C. With `--keep`
 | Rust, debug and optimised, five workspaces | 930 | 0 | 2 |
 | of these, shaders on a software driver | 56 | 0 | 0 |
 | Rust side of the protocol | 13 | 0 | 0 |
-| Python | 1,143 | 0 | 4 |
+| Python | 1,154 | 0 | 4 |
 
 Also passed: format and types of Python, its side of the protocol, `npm run check`, `doctor`, and all seven locks. `--verify` accepts the receipt.
 
-While this ran, [270](https://github.com/Scenographist/model/pull/270), [283](https://github.com/Scenographist/model/pull/283) and [285](https://github.com/Scenographist/model/pull/285) took in main. With their new heads the commit is `12f081ab`. Its tree is the same to the last byte, so the results hold for it, and the manifest names it. `--verify` ties a receipt to one commit: the receipt of the checks belongs to `e0b8ab21`.
+[267](https://github.com/Scenographist/model/pull/267) got a new head after this run. The next one has to take it in.
 
 **With four more on top.** [312](https://github.com/Scenographist/model/pull/312), [319](https://github.com/Scenographist/model/pull/319), [320](https://github.com/Scenographist/model/pull/320) and [321](https://github.com/Scenographist/model/pull/321) stand on [301](https://github.com/Scenographist/model/pull/301) and [308](https://github.com/Scenographist/model/pull/308). All four together, at tree `e5f5945c`, gave 4,299 passed, 0 failed and 25 skipped with the product, a browser and Python. That was before the last merges. That tree is on no branch. [324](https://github.com/Scenographist/model/pull/324) shows a part of it and is not for merging either.
 

@@ -7,11 +7,11 @@
  },
  "product": {
   "pinned": "0c3769060f444938eb1e9a7a3e7d8a85b444665f",
-  "candidate": "5fd3f6a52d572dc95ced89c4f6498ffb51f16b26"
+  "candidate": "f1f05eeeefe6e62fdb201136a8da9a8713a181af"
  },
  "candidate": {
   "pullRequest": 308,
-  "head": "12f081abb76aff33b9495ea591f681e4fbad7e66"
+  "head": "678073b24a926b2286e13d9240dc54de48e2a3df"
  },
  "samePatch": [
   [
@@ -27,7 +27,7 @@
   {
    "number": 259,
    "branch": "s06/product-pin",
-   "head": "c88834941c811c86f4b5d23ceea9ab915b4994fc",
+   "head": "c0cd1f120be5b5fe464d0cf3b7f1c61161f3f4f4",
    "baseBranch": "main",
    "base": "70283f665f6f2dd403080d0670ed223ee3ef5398",
    "dependsOn": [],
@@ -45,7 +45,7 @@
   {
    "number": 210,
    "branch": "s06/stage-refresh",
-   "head": "7d7afa64450a918cbf95cb50ebedeca4bed1eeb1",
+   "head": "f02836c8cf8f56cd5d5aa267bf3dd6e20a760e9e",
    "baseBranch": "main",
    "base": "ec6d097ebdfe9f7e7e487245bd21e62c5c57e15f",
    "dependsOn": [],
@@ -339,9 +339,9 @@
   {
    "number": 257,
    "branch": "claude/238-simulation",
-   "head": "6ef7de1fa1796db2c8ff254f398bbe386959286c",
+   "head": "6cbaf800cb1de4b2f78e3f7dd1487c5f1b1d37ed",
    "baseBranch": "main",
-   "base": "dc25890d9fd98abfec88c3a3a08b2841b7c309cf",
+   "base": "ec6d097ebdfe9f7e7e487245bd21e62c5c57e15f",
    "dependsOn": [],
    "packages": []
   },
@@ -377,9 +377,9 @@
   {
    "number": 300,
    "branch": "claude/246-scene-pipeline",
-   "head": "ce06253c3dcd831d7bdf83a9395b7ec9ef3f84d3",
+   "head": "a04a6a5a137eeeabc69728d482294d884b408286",
    "baseBranch": "claude/246-tool-grounded-planner",
-   "base": "47cc4c2e69286242df31ee7dc77e1f5c662efead",
+   "base": "19b4da7ad1ac1cec91cb2d9e3277edb63b0a5fe4",
    "dependsOn": [
     275
    ],
@@ -410,7 +410,7 @@
   {
    "number": 274,
    "branch": "claude/243-compact-ranker",
-   "head": "4e168439cbe04e04c8e47b345a9a9274263d6ed5",
+   "head": "da2a4521a825c11eb12acf63796df832cccfba57",
    "baseBranch": "claude/233-baseline-planner",
    "base": "9a5c5c73f78dbcf2cdf31929ac9ac7dd8af2e261",
    "dependsOn": [
@@ -421,9 +421,9 @@
   {
    "number": 275,
    "branch": "claude/246-tool-grounded-planner",
-   "head": "47cc4c2e69286242df31ee7dc77e1f5c662efead",
+   "head": "19b4da7ad1ac1cec91cb2d9e3277edb63b0a5fe4",
    "baseBranch": "claude/243-compact-ranker",
-   "base": "4e168439cbe04e04c8e47b345a9a9274263d6ed5",
+   "base": "da2a4521a825c11eb12acf63796df832cccfba57",
    "dependsOn": [
     274
    ],
@@ -505,7 +505,7 @@
   {
    "number": 318,
    "branch": "claude/291-preference-evaluation",
-   "head": "4306fc932d3dba2a67cf35180d110d41a14c2988",
+   "head": "dfe8befbda2d91965992cbec3812921129be834f",
    "baseBranch": "claude/233-baseline-planner",
    "base": "9a5c5c73f78dbcf2cdf31929ac9ac7dd8af2e261",
    "dependsOn": [

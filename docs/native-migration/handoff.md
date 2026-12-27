@@ -1,14 +1,14 @@
 # Handoff of the native programme, 27 December 2026
 
-**Five native pull requests are on main. Nothing is deployed or trained.** The specialised model exists as code and rehearsals. No model with weights has run, and no GPU was there. On the tree with all branches every check passes: 3,705 tests in TypeScript, 4,218 with the product, 930 in Rust and 1,143 in Python. Nothing of that is a result about a model.
+**Five native pull requests are on main. Nothing is deployed or trained.** The specialised model exists as code and rehearsals. No model with weights has run, and no GPU was there. On the tree with all branches every check passes: 3,705 tests in TypeScript, 4,218 with the product, 930 in Rust and 1,154 in Python. Nothing of that is a result about a model.
 
 | What | Exactly |
 | --- | --- |
 | Main | `ec6d097ebdfe9f7e7e487245bd21e62c5c57e15f` |
-| All branches together | [296](https://github.com/Scenographist/model/pull/296), `deef6393` |
-| The tested commit, with the one protocol, the service and the benchmark on top | [308](https://github.com/Scenographist/model/pull/308), `12f081abb76aff33b9495ea591f681e4fbad7e66`. The checks ran on `e0b8ab21`, which has the same tree `a9355d70` |
+| All branches together | [296](https://github.com/Scenographist/model/pull/296), `50cf0f14` |
+| The tested commit, with the one protocol, the service and the benchmark on top | [308](https://github.com/Scenographist/model/pull/308), `678073b24a926b2286e13d9240dc54de48e2a3df`. Tree `4df913cd` |
 | Product, pinned and tested | `0c3769060f444938eb1e9a7a3e7d8a85b444665f` |
-| Product main, compared | `5fd3f6a52d572dc95ced89c4f6498ffb51f16b26`. It has moved to `108a85d1` since, and that commit could not be fetched here |
+| Product main, compared | `f1f05eeeefe6e62fdb201136a8da9a8713a181af`, of 20:08 UTC |
 
 ## Merged on 27 December
 
@@ -79,7 +79,7 @@ Never use a forced push or a reset on main. Before a revert of a merge that othe
 
 ## Checks on GitHub
 
-At 19:25 UTC 91 runs waited and none ran. Two of the open pull requests have a finished check on their present head, and both passed: [212](https://github.com/Scenographist/model/pull/212) and [311](https://github.com/Scenographist/model/pull/311). **Every other one waits, and so does the check of main at `ec6d097e`. GitHub has confirmed nothing about them.** A cancelled or waiting check is not a passed one.
+At 20:50 UTC every check has passed on the present head of 23 of the 60 open pull requests: [212](https://github.com/Scenographist/model/pull/212), [252](https://github.com/Scenographist/model/pull/252), [255](https://github.com/Scenographist/model/pull/255), [263](https://github.com/Scenographist/model/pull/263), [266](https://github.com/Scenographist/model/pull/266), [271](https://github.com/Scenographist/model/pull/271), [276](https://github.com/Scenographist/model/pull/276), [278](https://github.com/Scenographist/model/pull/278), [284](https://github.com/Scenographist/model/pull/284), [286](https://github.com/Scenographist/model/pull/286), [298](https://github.com/Scenographist/model/pull/298), [299](https://github.com/Scenographist/model/pull/299), [302](https://github.com/Scenographist/model/pull/302), [304](https://github.com/Scenographist/model/pull/304), [306](https://github.com/Scenographist/model/pull/306), [309](https://github.com/Scenographist/model/pull/309), [310](https://github.com/Scenographist/model/pull/310), [313](https://github.com/Scenographist/model/pull/313), [314](https://github.com/Scenographist/model/pull/314), [315](https://github.com/Scenographist/model/pull/315), [316](https://github.com/Scenographist/model/pull/316), [317](https://github.com/Scenographist/model/pull/317), [323](https://github.com/Scenographist/model/pull/323). **None of the others has a failure, but all of them still wait or run,** and so does the check of main at `ec6d097e`. A waiting check is not a passed one.
 
 The same commands ran here, on the tree with all branches. That is evidence for the tree and not for each branch alone.
 
@@ -103,8 +103,6 @@ One thing: [240](https://github.com/Scenographist/model/issues/240), a search th
 
 The seven parts that had no code this morning have a pull request now: [289](https://github.com/Scenographist/model/issues/289) in [314](https://github.com/Scenographist/model/pull/314), [290](https://github.com/Scenographist/model/issues/290) in [312](https://github.com/Scenographist/model/pull/312) and [301](https://github.com/Scenographist/model/pull/301), [291](https://github.com/Scenographist/model/issues/291) in [318](https://github.com/Scenographist/model/pull/318), [292](https://github.com/Scenographist/model/issues/292) in [313](https://github.com/Scenographist/model/pull/313), [293](https://github.com/Scenographist/model/issues/293) in [285](https://github.com/Scenographist/model/pull/285), [294](https://github.com/Scenographist/model/issues/294) in [319](https://github.com/Scenographist/model/pull/319) and [295](https://github.com/Scenographist/model/issues/295) in [315](https://github.com/Scenographist/model/pull/315). Nobody has reviewed them.
 
-**[318](https://github.com/Scenographist/model/pull/318) has two serious gaps.** An agent that wrote none of it found that its report accepts results of another candidate or of the training split, and that the count of reviews skips a check of the key. It releases nothing, so nothing is lost yet. Repair both before the merge. Session 01 knows.
-
 The owner opened 19 more issues in the evening, between 325 and 345. Of these [325](https://github.com/Scenographist/model/issues/325), [336](https://github.com/Scenographist/model/issues/336), [344](https://github.com/Scenographist/model/issues/344) and [345](https://github.com/Scenographist/model/issues/345) have a pull request, and nobody is assigned to 326 to 334.
 
 [The completion matrix](https://github.com/Scenographist/model/blob/s06/stage-refresh/docs/completion-matrix.md) has the state of every open issue, and [the closure packets](https://github.com/Scenographist/model/blob/s06/stage-refresh/docs/closure-packets.md) the evidence.
@@ -112,7 +110,7 @@ The owner opened 19 more issues in the evening, between 325 and 345. Of these [3
 ## Decisions of the owner
 
 1. **Who reviews.** A person who wrote none of it. On 26 December eight issues were closed on the owner's word that merged pull requests had been reviewed. Does that also hold for the other issues that are complete on main?
-2. **The pin** ([214](https://github.com/Scenographist/model/issues/214), [61](https://github.com/Scenographist/model/issues/61)). At product main `5fd3f6a5` 24 of 4,108 tests fail: 21 for causes that were known, one more digest that belongs to the new version, and two that ran out of time and pass alone. None shows a defect of the product. For [61](https://github.com/Scenographist/model/issues/61) that version gives no wrong verdict, and the pin still gives seven. Before the pin moves: the operation `calculate`, the payload of simulations, the checkpoint of an admission, and four kinds of equipment.
+2. **The pin** ([214](https://github.com/Scenographist/model/issues/214), [61](https://github.com/Scenographist/model/issues/61)). At product main `f1f05eee` 27 of 4,250 tests fail: 24 for causes that were known, one stored commit, one loader of a test that is repaired since, and one real change: sound from the side is spread by angle now. None shows a defect of the product. For [61](https://github.com/Scenographist/model/issues/61) the version `5fd3f6a5` gives no wrong verdict, and the pin still gives seven. Before the pin moves: the operation `calculate`, the payload of simulations, the checkpoint of an admission, four kinds of equipment, and the new spread of sound.
 3. **The first model** ([42](https://github.com/Scenographist/model/issues/42), [13](https://github.com/Scenographist/model/issues/13), product issues 1183 and 1184). Which, on which machine, under which limits. Product issues 1238 and 1252 follow from it. [One page](https://github.com/Scenographist/model/blob/s06/stage-refresh/docs/pilot/owner-decisions.md) has a suggested answer for all four.
 4. **The broker for Cloudflare** ([72](https://github.com/Scenographist/model/issues/72), [106](https://github.com/Scenographist/model/issues/106)). One process with a local file is decided. Open: machine, account, who pays and operates, copies, and how long records stay.
 5. **Data.** The export from Drive ([4](https://github.com/Scenographist/model/issues/4), [218](https://github.com/Scenographist/model/issues/218)), an encoder with its licence ([229](https://github.com/Scenographist/model/issues/229)), and a signature for training ([243](https://github.com/Scenographist/model/issues/243)).
