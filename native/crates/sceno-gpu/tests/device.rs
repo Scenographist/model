@@ -50,6 +50,8 @@ fn sizes_and_limits_are_checked_before_anything_reaches_the_device() {
     assert_eq!(run(Job { output_bytes: 6, ..job(&[&input], &one) }), "BAD_INPUT");
     assert_eq!(run(Job { output_bytes: MAX_JOB_BYTES + 4, ..job(&[&input], &one) }), "OVER_LIMIT");
     assert_eq!(run(Job { output_bytes: u64::MAX - 3, ..job(&[&input], &one) }), "OVER_LIMIT");
+    assert_eq!(run(Job { output_bytes: MAX_JOB_BYTES / 2, ..job(&[&input], &one) }), "OVER_LIMIT", "the output is held twice");
+    assert_eq!(run(Job { deadline: std::time::Duration::MAX, ..job(&[&input], &one) }), "BAD_INPUT");
     assert_eq!(run(job(&[&input], &[])), "BAD_INPUT");
     assert_eq!(run(job(&[&input], &[at(0, 0)])), "BAD_INPUT");
     assert_eq!(run(job(&[&input], &[at(0, e.limits.max_compute_workgroups_per_dimension + 1)])), "OVER_LIMIT");

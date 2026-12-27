@@ -56,8 +56,9 @@ pub fn measure(engine: &Engine) -> Result<Precision, Refusal> {
 
 impl Precision {
     /// WGSL asks for correct rounding of add, subtract and multiply, in a direction it leaves open, and 2.5 units for divide.
+    /// It defines a square root by a division and an inverse root of 2 units, which is less than 7 together.
     pub fn within_wgsl(&self) -> bool {
-        self.worst_ulp[..3].iter().all(|u| *u <= 1) && self.worst_ulp[3] <= 3
+        self.worst_ulp[..3].iter().all(|u| *u <= 1) && self.worst_ulp[3] <= 3 && self.worst_ulp[4] <= 7
     }
 }
 
@@ -73,9 +74,10 @@ mod tests {
     }
     #[test]
     fn a_wide_error_is_outside_wgsl() {
-        let p = Precision { pairs: 1, worst_ulp: [1, 1, 1, 3, 9], keeps_subnormals: false };
+        let p = Precision { pairs: 1, worst_ulp: [1, 1, 1, 3, 7], keeps_subnormals: false };
         assert!(p.within_wgsl());
         assert!(!Precision { worst_ulp: [0, 0, 2, 0, 0], ..p.clone() }.within_wgsl());
-        assert!(!Precision { worst_ulp: [0, 0, 0, 4, 0], ..p }.within_wgsl());
+        assert!(!Precision { worst_ulp: [0, 0, 0, 4, 0], ..p.clone() }.within_wgsl());
+        assert!(!Precision { worst_ulp: [0, 0, 0, 0, u32::MAX], ..p }.within_wgsl(), "a square root that is no number");
     }
 }

@@ -38,7 +38,7 @@ Without `device-tests` nothing touches a device. With it, a missing device makes
 
 ## Seen on 26 December 2026
 
-[The record](evidence/capabilities.json), from a container with an Intel Xeon at 2.10 GHz and 4 threads. It has no GPU, no CUDA and no Metal.
+The records for [llvmpipe](evidence/capabilities.json) and [SwiftShader](evidence/capabilities-swiftshader.json), from a container with an Intel Xeon at 2.10 GHz and 4 threads. It has no GPU, no CUDA and no Metal.
 
 | | llvmpipe, Mesa 25.2.8 | SwiftShader, from Chromium |
 | --- | --- | --- |
