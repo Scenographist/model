@@ -26,7 +26,14 @@ Issue #220. `.github/workflows/check.yml` is unchanged: it still checks and test
 
 **Licences.** Common free licences pass. Any other one stops the job until a person has decided and `REVIEWED` in `supply.ts` names the reason and the person. It holds one: `pathspec` (MPL-2.0), which `mypy` needs during development. The owner accepted it on 27 December 2026. Packages for another system are in the lock, but their licence is not read on Linux.
 
-**Rust and the product together.** Some tests compare a Rust program with the product. The workflow Product tests builds the programs and has the product, and it also starts when `native` or `tests/native` changes.
+**Rust and the product together.** Some tests compare a Rust program with the product. The workflow Product tests has everything at once: the pinned product, a sandbox, the Rust programs and the locked Python packages.
+
+- **It starts for every change except prose**, and on `main`. Before, it had a list of folders without `src`, `ml`, `contracts` and `tests`. So a change in `src` broke one of its tests, and nobody saw it until [pull request 249](https://github.com/Scenographist/model/pull/249).
+- **A test that is skipped although its program is there fails the run.** `scripts/product-tests.ts` lists each allowed skip with what ends the excuse.
+- **The planner's tests run again with the real solver.** `native.yml` runs them with recorded answers. Those hid that the planner still sent frames that the solver no longer reads.
+- **The price is time.** Four runs on 27 December took 12 to 19 minutes, before the Python part was added. Now almost every pull request needs one. If the queue gets too long, the owner can give the workflow a label or a nightly run instead.
+
+Not run anywhere, because GitHub's machines lack what they need: the tests with Blender (`SCENO_BPY_PYTHON`), with the receiving applications (`SCENO_RECEIVERS`), with a browser of a fixed version (`SCENO_PLAYWRIGHT`), and `gpu/worker`, whose agent the pinned product does not have.
 
 **List of parts.** Each run keeps one file for each lock, such as `native.cdx.json`, in the CycloneDX format, with name, version, digests and licence.
 

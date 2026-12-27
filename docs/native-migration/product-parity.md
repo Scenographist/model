@@ -9,6 +9,9 @@ Issue #214. Run on 26 and 27 December 2026. **The pin did not move.** This page 
 | First candidate, product main on 26 December | `fc301ba131ee00d04d3dac59795a188d61896a15` | 3,238 |
 | **Second candidate**, product main on 27 December | `fe546ba4c7b54997eaa2a36fd10c1221aa62cb59` | 3,328, and 57 commits after the first |
 
+| **Third candidate**, product main later on 27 December | `5fd3f6a52d572dc95ced89c4f6498ffb51f16b26` | 6 commits after the second. No file changed that this repository locks |
+| **Product pull request 1478**, its merge into an older main | `16464167a3b8aa0bd4f669b3c0299cf7b7e5fe6e` | Still open |
+
 ## Result
 
 | Product | Tests | Passed | Failed | Skipped |
@@ -24,6 +27,23 @@ The first run at the second candidate also counted two failures of the throwaway
 Without pull request 249, one test fails at the pin: `tests/assistant/integration.test.ts`, about a prompt that is too long.
 
 **Skipped on both:** the sandbox is there, so the test for a missing one has nothing to do; `SCENO_RECEIVERS` is not set; and the product has no `mesh.unionVolume`, `mesh.intersectionVolume` or `polygon.offsetArea`. **Skipped on a candidate only:** the golden scenes drawn wrong on purpose. The stored receipt names the pin, so there is nothing to compare with.
+
+### Third candidate and pull request 1478
+
+Run with all open work of this repository merged in a throwaway copy, so there are more tests than above.
+
+| Product | Tests | Passed | Failed | Skipped |
+| --- | --- | --- | --- | --- |
+| Third candidate | 4,108 | 4,015 | 24 | 67, mostly because this copy had no built Rust programs |
+| Pull request 1478 | 4,096 | 4,003 | 24 | 67 |
+
+Both fail the same 24:
+
+- 21 are in the list of the 23 below. The other two of the 23 are counted with the tests they contain.
+- `the Python side reads the same context` is new and belongs to **drift**. The stored case holds a digest of the scene's graph, and that names the product commit.
+- `tests/index/product.test.ts` and `tests/execution/engineering.test.ts` ran out of their 60 seconds beside other work. Alone they pass at the third candidate, in 46 and 50 seconds. That is close to the limit, so a slower machine may fail them.
+
+So no new cause was found, and the four decisions of a person below are still open.
 
 ## Repaired here, for the pin and the candidate
 
@@ -69,12 +89,23 @@ At the second candidate:
 
 | Contract | Result | Same on both sides? |
 | --- | --- | --- |
-| Model service, `contracts/model-service/contract.v1.json`, SHA-256 `d4818c9e…f10b01` | All tests here pass | **No.** The product’s main has no copy of it and no client for it. Issue #289 names product pull request 1478 for the other side; it was not read here |
+| Model service, `contracts/model-service/contract.v1.json`, SHA-256 `d4818c9e…f10b01` | All tests here pass | **In product pull request 1478, yes; on the product's main, no.** Main has neither a copy nor a client, also at the third candidate. The pull request holds the same bytes of the contract and of its shared cases |
 | Scene operations, `shared/scene.ts` and `shared/ranker/spec.ts` | Edits, refusals and questions about scenes pass. The vocabulary is `scene-ops/2026-12-11`, as at the pin | After a review of the new registrations |
 | Runtime admission, `admission/v1` | All tests here pass | Yes. The product's ledger can now be held against a checkpoint outside it. Without one, a restored older copy makes a revoked approval count again |
 | `model-admission/v1`, new in the product | The same document at both candidates. `src/admission/product-admission.ts` of [pull request 250](https://github.com/Scenographist/model/pull/250) reads it | Only for the purpose `qualification`. The pin does not have it |
 | `scenographist.ranker-artifact/v1`, in `shared/ranker/` | The product's own check accepts the manifest that [pull request 274](https://github.com/Scenographist/model/pull/274) writes, at the pin and at the candidate, and refuses one with a field too many | Yes, in form. There are no trained weights |
 | Jobs of the native agent, `native/agent/` | `gpu/worker` of [pull request 282](https://github.com/Scenographist/model/pull/282) passes 10 of 10 tests inside the candidate's own agent, on software Vulkan | **Not at the pin**, which has no `native/cloud/bundle.ts`. The worker needs a new pin |
+
+### The product's client against the service here
+
+`tests/service/product-client.test.ts` of [pull request 301](https://github.com/Scenographist/model/pull/301) takes the client from the product's Git objects and lets it talk to the service over a local connection. At `16464167` all four tests pass:
+
+- a command is accepted, also after the model has looked something up in the frozen scene;
+- the table of a brief is accepted, and one with a wrong or an extra value is refused;
+- the client refuses an altered or unsigned answer, and a script's answer when it wants a real model. The service refuses another key and another model;
+- a caller who stops waiting ends the run in the service.
+
+The model is a script in all of them. At the pin these tests are skipped, because there is no client.
 
 `polygon-clipping` is no longer a package of the product. A test program that reads the pin's locked packages cannot run the candidate; the throwaway copy had the candidate's own lock.
 

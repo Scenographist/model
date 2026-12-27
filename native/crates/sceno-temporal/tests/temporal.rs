@@ -5,11 +5,11 @@ use std::sync::atomic::AtomicBool;
 
 use sceno_temporal::Refusal;
 use sceno_temporal::clock::{
-    ClockMap, MAX_TICK, MAX_V2_TICK, Rate, Rounding, Samples, TICKS_PER_SECOND, V1_PER_V2, from_tick, to_show, to_tick,
-    to_ticks, v1_to_v2, v2_to_v1,
+    ClockMap, MAX_TICK, MAX_V2_TICK, Rate, Rounding, Samples, TICKS_PER_SECOND, Tempo, V1_PER_V2, from_tick, to_show,
+    to_tick, to_ticks, v1_to_v2, v2_to_v1,
 };
 use sceno_temporal::cues::{Command, Cue, Fired, Score, play};
-use sceno_temporal::signal::{self, Offset, Search, drift, gain, level, offset_by};
+use sceno_temporal::signal::{self, MAX_TONE, Offset, Search, drift, gain, level, offset_by, span, tone};
 use serde_json::Value;
 
 static GO: AtomicBool = AtomicBool::new(false);
@@ -437,4 +437,152 @@ fn pause_seek_and_repeats_equal_a_replay_tick_by_tick() {
     assert_eq!(play(&last, &[(0, Command::Seek(MAX_TICK + 1))], 1, 1), Err(Refusal::OutOfRange("seek")));
     assert_eq!(play(&last, &[(5, Command::Play), (4, Command::Pause)], 9, 1), Err(Refusal::OutOfOrder("commands")));
     assert_eq!(play(&last, &[(5, Command::Play)], 4, 1), Err(Refusal::OutOfOrder("commands")));
+}
+
+#[test]
+fn pulses_fall_where_the_tempo_puts_them() {
+    // 120 beats a minute is half a second for a beat. Then 90.0000 beats, and a tempo no whole tick can hold.
+    let changes = [(0, 500_000), (1_920, 666_666), (2_401, 461_538), (2_402, 1), (9_000, (1 << 24) - 1)];
+    let t = Tempo::new(480, &changes).unwrap();
+    assert_eq!(t.tick(480, Rounding::Exact), Ok(TICKS_PER_SECOND / 2));
+    assert_eq!(t.tick(1_920, Rounding::Exact), Ok(2 * TICKS_PER_SECOND));
+    assert_eq!(t.tick(1_921, Rounding::Exact), Err(Refusal::Inexact));
+    // Added up one pulse at a time, in 4,800ths of a tick.
+    let (mut parts, mut before) = (0_u128, 0);
+    for pulse in 0..12_000_u64 {
+        let low = u64::try_from(parts / 4_800).unwrap();
+        let up = u64::from(!parts.is_multiple_of(4_800));
+        assert_eq!(t.tick(pulse, Rounding::Floor), Ok(low), "pulse {pulse}");
+        assert_eq!(t.tick(pulse, Rounding::Ceil), Ok(low + up));
+        assert_eq!(t.pulse(low + up, Rounding::Floor), Ok(pulse), "the pulse that has begun at its tick");
+        if pulse > 0 && low + up > before {
+            assert_eq!(t.pulse(low + up - 1, Rounding::Floor), Ok(pulse - 1), "and not one tick earlier");
+        }
+        before = low + up;
+        parts += u128::from(changes.iter().rfind(|c| c.0 <= pulse).unwrap().1) * 7_056;
+    }
+    // Twelve hours at a tempo whose beats are no whole ticks.
+    let odd = Tempo::new(480, &[(0, 461_538)]).unwrap();
+    let beats = 12 * 3_600_000_000_u64 / 461_538;
+    assert_eq!(odd.tick(beats * 480, Rounding::Floor), Ok(beats * 461_538 * 7_056 / 10));
+    let end = odd.pulse(MAX_TICK, Rounding::Floor).unwrap();
+    assert!(odd.tick(end, Rounding::Floor).is_ok());
+    assert_eq!(odd.tick(end + 1, Rounding::Floor), Err(Refusal::OutOfRange("tick")));
+    assert_eq!(odd.tick(u64::MAX, Rounding::Floor), Err(Refusal::OutOfRange("tick")));
+    assert_eq!(odd.pulse(MAX_TICK + 1, Rounding::Floor), Err(Refusal::OutOfRange("tick")));
+    let refused = |division, changes: &[(u64, u32)]| Tempo::new(division, changes).unwrap_err();
+    for division in [0, 1 << 15] {
+        assert_eq!(refused(division, &[(0, 1)]), Refusal::OutOfRange("pulses for a quarter note"));
+    }
+    for tempo in [0, 1 << 24] {
+        assert_eq!(refused(480, &[(0, tempo)]), Refusal::OutOfRange("tempo"));
+    }
+    for bad in [&[][..], &[(1, 5)], &[(0, 5), (9, 5), (9, 6)], &[(0, 5), (9, 5), (3, 6)]] {
+        assert_eq!(refused(480, bad), Refusal::OutOfOrder("tempo changes"));
+    }
+    assert_eq!(refused(1, &[(0, (1 << 24) - 1), (u64::MAX, 1)]), Refusal::OutOfRange("tick"));
+}
+
+/// A tone of a known frequency, height and place, in silence. Nothing else knows how it was made.
+fn made(rate: f64, hz: f64, height: f64, seconds: (f64, f64), total: f64) -> Vec<f32> {
+    (0..(total * rate) as usize)
+        .map(|i| {
+            let t = i as f64 / rate;
+            let on = t >= seconds.0 && t < seconds.1;
+            if on { (height * (std::f64::consts::TAU * hz * (t - seconds.0) + 1.0).cos()) as f32 } else { 0.0 }
+        })
+        .collect()
+}
+
+#[test]
+fn a_tone_is_measured_as_it_was_made() {
+    for (rate, hz, height) in
+        [(48_000.0, 997.0, 0.5), (44_100.0, 440.0, 1.0), (48_000.0, 50.3, 0.01), (96_000.0, 19_999.7, 0.25)]
+    {
+        let x = made(rate, hz, height, (0.0, 1.0), 1.0);
+        let t = tone(&x).unwrap();
+        near(t.cycles * rate, hz, 1e-4);
+        near(t.amplitude, height, 1e-5 * height);
+        assert!(t.share > 0.9999, "{t:?}");
+        let l = level(&x).unwrap();
+        near(l.rms.unwrap(), 20.0 * (height / 2.0_f64.sqrt()).log10(), 0.01);
+        // A constant changes the level and not the tone. A gain of −6 dB halves its height, to 0.24%.
+        let raised: Vec<f32> = x.iter().map(|v| v * 0.5 + 0.25).collect();
+        near(tone(&raised).unwrap().amplitude, height / 2.0, 1e-4 * height);
+        near(tone(&gain(&x, -6.0).unwrap().0).unwrap().amplitude, height * 10_f64.powf(-0.3), 1e-5 * height);
+    }
+    // Two tones: the stronger one, and its share of the power, 0.8² of 0.8² + 0.4².
+    let two: Vec<f32> = made(48_000.0, 1_000.0, 0.8, (0.0, 1.0), 1.0)
+        .iter()
+        .zip(made(48_000.0, 3_100.0, 0.4, (0.0, 1.0), 1.0))
+        .map(|(a, b)| a + b)
+        .collect();
+    let t = tone(&two).unwrap();
+    near(t.cycles * 48_000.0, 1_000.0, 1e-4);
+    near(t.share, 0.8, 1e-4);
+    let mut state = 9_u64;
+    let noise: Vec<f32> = (0..48_000)
+        .map(|_| {
+            state = state * 48_271 % 2_147_483_647;
+            state as f32 / 1.073_741_8e9 - 1.0
+        })
+        .collect();
+    assert!(tone(&noise).unwrap().share < 0.01, "noise is no tone");
+    assert_eq!(tone(&[0.5; 100]), Err(Refusal::NothingToMeasure("silent or constant")));
+    assert_eq!(tone(&[0.5; 31]), Err(Refusal::OutOfRange("samples of a tone")));
+    assert_eq!(tone(&vec![0.5; MAX_TONE + 1]), Err(Refusal::OutOfRange("samples of a tone")));
+    for hz in [3.0, 23_998.0] {
+        let edge = made(48_000.0, hz, 0.5, (0.0, 1.0), 1.0);
+        assert_eq!(tone(&edge), Err(Refusal::OutOfRange("frequency of the tone")));
+    }
+}
+
+#[test]
+fn a_sound_keeps_its_place_length_and_pitch_at_another_sample_rate() {
+    // From 0.25 s to 1.75 s. The first sample is loud, because the wave does not start at zero.
+    for rate in [22_050, 44_100, 48_000, 96_000] {
+        let x = made(rate.into(), 1_000.0, 0.5, (0.25, 1.75), 2.0);
+        let (first, end) = span(&x, -40.0).unwrap().unwrap();
+        let unit = Rate::new(rate, 1).unwrap();
+        let sample = TICKS_PER_SECOND / u64::from(rate);
+        let at = |i: usize| to_tick(i as u64, unit, Rounding::Exact).unwrap();
+        assert!(at(first).abs_diff(TICKS_PER_SECOND / 4) <= sample, "{rate}: {first}");
+        assert!(at(end).abs_diff(TICKS_PER_SECOND * 7 / 4) <= 2 * sample, "{rate}: {end}");
+        near(tone(&x[first..end]).unwrap().cycles * f64::from(rate), 1_000.0, 1e-3);
+        // Its samples counted at 48 kHz and back: at most half a sample off, after two hours too.
+        let other = Rate::new(48_000, 1).unwrap();
+        for i in [first as u64, 7_200 * u64::from(rate) + 1] {
+            let there = from_tick(to_tick(i, unit, Rounding::Exact).unwrap(), other, Rounding::Nearest).unwrap();
+            let back = from_tick(to_tick(there, other, Rounding::Exact).unwrap(), unit, Rounding::Nearest).unwrap();
+            assert!(back.abs_diff(i) <= u64::from(rate > 48_000), "{rate}: {i} {back}");
+        }
+    }
+}
+
+#[test]
+fn a_restart_is_the_first_run_again_and_nothing_at_all_is_allowed() {
+    let score = Score::new((0..50).map(|i| cue(&format!("{i:02}"), "lamp", i * i % 97, 0, 0)).collect()).unwrap();
+    let once = play(&score, &[(0, Command::Play)], 100, 50).unwrap();
+    assert_eq!(once.len(), 50);
+    // Stopped in the middle, taken to the start and played again.
+    let again = [(0, Command::Play), (41, Command::Pause), (60, Command::Seek(0)), (75, Command::Play)];
+    let both = play(&score, &again, 175, 100).unwrap();
+    let cut = both.partition_point(|f| f.wall < 75);
+    assert_eq!(both[..cut], once[..once.partition_point(|f| f.wall < 41)]);
+    assert_eq!(both[cut..].iter().map(|f| Fired { wall: f.wall - 75, ..*f }).collect::<Vec<_>>(), once);
+
+    let nothing = Score::new(vec![]).unwrap();
+    assert_eq!(play(&nothing, &[(0, Command::Play)], 100, 0), Ok(vec![]));
+    assert_eq!(play(&score, &[], 0, 0), Ok(vec![]));
+    assert_eq!(play(&score, &[], 100, 0), Ok(vec![]), "nobody pressed play");
+    assert!(nothing.due(0, MAX_TICK).is_empty() && nothing.overlaps(0).unwrap().is_empty());
+    assert_eq!(to_ticks(&[], Rate::new(25, 1).unwrap(), Rounding::Exact), Ok(vec![]));
+    let empty: [f32; 0] = [];
+    assert_eq!(gain(&empty, 1.0), Ok((vec![], 0)));
+    assert_eq!((span(&empty, -60.0), span(&[0.0; 9], -60.0)), (Ok(None), Ok(None)));
+    assert_eq!(span(&[0.0, 0.1, 0.0, -0.1, 0.0], -20.1), Ok(Some((1, 4))));
+    assert_eq!(span(&[0.0], f64::NAN), Err(Refusal::NotFinite("level")));
+    assert!(span(&[f32::NAN], 0.0).is_err() && tone(&[f32::NAN; 64]).is_err());
+    assert!(level(&empty).is_err() && tone(&empty).is_err() && drift(&[]).is_err());
+    assert!(offset(&empty, &empty, 0, 1, &AtomicBool::new(false)).is_err());
 }

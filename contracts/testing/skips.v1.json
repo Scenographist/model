@@ -286,6 +286,22 @@
    "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
   },
   {
+   "file": "tests/evaluation/request-plan.test.ts",
+   "tests": [
+    "the scene graph and the product read the same frozen bytes, and the pinned product has no plan to compare"
+   ],
+   "groups": [],
+   "reasons": [
+    "blocked: set SCENO_PRODUCT_PATH to a product checkout at the locked revision"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin"
+   ],
+   "issue": 295,
+   "status": "ran and passed with everything there, at pin 0c37690, 27 December 2026",
+   "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
+  },
+  {
    "file": "tests/evaluation/trials/product-parity.test.ts",
    "tests": [
     "the thresholds and every decision match the pinned product"
@@ -370,6 +386,27 @@
    "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
   },
   {
+   "file": "tests/integration/edit-chain.test.ts",
+   "tests": [
+    "a planner that is stopped gives no plan, and a new one gives the same plan as before",
+    "a request becomes a preview: the expected move, checked four times, reversible, and applied by nobody",
+    "what changes on the way ends in a refusal with a code, and nothing is shown"
+   ],
+   "groups": [],
+   "reasons": [
+    "blocked: set SCENO_ML_PYTHON to an interpreter with the packages of ml/uv.lock"
+   ],
+   "needs": [
+    "SCENO_ML_PYTHON: an interpreter made with \"uv sync --locked\" in ml/",
+    "native/target/release/sceno-native",
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin",
+    "SCENO_PRODUCT_MODULES: the packages of the pinned lockfile"
+   ],
+   "issue": 248,
+   "status": "ran and passed with everything there, at pin 0c37690, 27 December 2026",
+   "remedy": "docs/native-migration/cutover.md has the command; the workflow Product tests has all four (#220)"
+  },
+  {
    "file": "tests/integration/withdrawal/chain.test.ts",
    "tests": [
     "a text that is withdrawn from the search takes its weight along",
@@ -390,6 +427,70 @@
    "issue": 293,
    "status": "ran and passed with everything there, at pin 0c37690, 27 December 2026",
    "remedy": "docs/ml/ingest.md has the command; no workflow has Python, Rust and the product together"
+  },
+  {
+   "file": "tests/integration/withdrawal/restart.test.ts",
+   "tests": [
+    "one file is withdrawn at every step, way: restart",
+    "the same bytes, allowed again, start a new life and end no old refusal"
+   ],
+   "groups": [],
+   "reasons": [
+    "blocked: build native/ first (cargo build --release)",
+    "blocked: set SCENO_ML_PYTHON to an interpreter with the packages of ml/uv.lock",
+    "blocked: set SCENO_PRODUCT_PATH to a product checkout at the locked revision"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin",
+    "SCENO_ML_PYTHON: Python with the packages of ml/uv.lock",
+    "sceno-index and sceno-retrieval, built from native/"
+   ],
+   "issue": 293,
+   "status": "ran and passed with everything there, 27 December 2026: node bin/run.mjs scripts/withdrawal-chain.ts",
+   "remedy": "none for the code; run scripts/withdrawal-chain.ts when a part of the chain changes, because the normal check has not all three programs"
+  },
+  {
+   "file": "tests/integration/withdrawal/size.test.ts",
+   "tests": [
+    "a withdrawal among 10 records",
+    "a withdrawal among 1000 records"
+   ],
+   "groups": [],
+   "reasons": [
+    "blocked: build native/ first (cargo build --release)",
+    "blocked: set SCENO_ML_PYTHON to an interpreter with the packages of ml/uv.lock",
+    "blocked: set SCENO_PRODUCT_PATH to a product checkout at the locked revision"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin",
+    "SCENO_ML_PYTHON: Python with the packages of ml/uv.lock",
+    "sceno-index and sceno-retrieval, built from native/"
+   ],
+   "issue": 293,
+   "status": "ran and passed with everything there, 27 December 2026: node bin/run.mjs scripts/withdrawal-chain.ts",
+   "remedy": "none for the code; run scripts/withdrawal-chain.ts when a part of the chain changes, because the normal check has not all three programs"
+  },
+  {
+   "file": "tests/integration/withdrawal/whole.test.ts",
+   "tests": [
+    "one file is withdrawn at every step, way: epoch",
+    "one file is withdrawn at every step, way: silent",
+    "one file is withdrawn at every step, way: told"
+   ],
+   "groups": [],
+   "reasons": [
+    "blocked: build native/ first (cargo build --release)",
+    "blocked: set SCENO_ML_PYTHON to an interpreter with the packages of ml/uv.lock",
+    "blocked: set SCENO_PRODUCT_PATH to a product checkout at the locked revision"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin",
+    "SCENO_ML_PYTHON: Python with the packages of ml/uv.lock",
+    "sceno-index and sceno-retrieval, built from native/"
+   ],
+   "issue": 293,
+   "status": "ran and passed with everything there, 27 December 2026: node bin/run.mjs scripts/withdrawal-chain.ts",
+   "remedy": "none for the code; run scripts/withdrawal-chain.ts when a part of the chain changes, because the normal check has not all three programs"
   },
   {
    "file": "tests/memory/product.test.ts",
@@ -618,6 +719,33 @@
    "issue": 224,
    "status": "ran and passed with everything there, at 04dd2b8, 27 December 2026",
    "remedy": "build it with \"cargo build --locked\" in native/"
+  },
+  {
+   "file": "tests/native/side-protocols.test.ts",
+   "tests": [
+    "sceno-index: a line over its limit is refused without waiting for its end",
+    "sceno-index: a scope answers its own project, reader, commit and epoch only",
+    "sceno-index: bytes are checked against their Git id, and too many or too few end it",
+    "sceno-index: says its contract, and an unreadable line ends the channel",
+    "sceno-job: refuses by exit code, writes a whole answer or none, and the same one each time",
+    "sceno-retrieval: a line over its limit is refused without waiting for its end",
+    "sceno-retrieval: a scope answers its own project, reader, commit and epoch only",
+    "sceno-retrieval: announced vectors have to be whole, finite and not too many",
+    "sceno-retrieval: says its contract, and an unreadable line ends the channel",
+    "the control side refuses another contract, and a program that stays silent is ended once and for all"
+   ],
+   "groups": [],
+   "reasons": [
+    "blocked: build native/ first (cargo build --release -p sceno-index)",
+    "blocked: build native/ first (cargo build --release -p sceno-job)",
+    "blocked: build native/ first (cargo build --release -p sceno-retrieval)"
+   ],
+   "needs": [
+    "native/target/release: sceno-index, sceno-retrieval and sceno-job, built from this commit"
+   ],
+   "issue": 222,
+   "status": "ran and passed with the programs built, 27 December 2026",
+   "remedy": "build them with cargo; the workflow Native does that"
   },
   {
    "file": "tests/orchestration/native-tools.test.ts",
@@ -960,7 +1088,9 @@
    "file": "tests/production/render/offline-drawn.test.ts",
    "tests": [
     "a GPU is refused, and never replaced by the CPU",
+    "a scene with more to compare than the limit is drawn and called incomplete",
     "a still repeats exactly, and one drawn wrong is rejected however alike the whole picture is",
+    "a strip narrower than the grid of looked-at pixels is found, and what was not looked at is said",
     "brightness and place agree with sums done by hand",
     "surfaces in the same place are refused where the camera sees them",
     "textures, spots, glow, metal, background, near and far agree with sums done by hand",
@@ -997,7 +1127,15 @@
    ],
    "issue": 239,
    "status": "ran and passed with Blender 5.3.1 and three.js r187 on a CPU, 27 December 2026",
-   "remedy": "none for the code; docs/gpu/render.md has the command"
+   "remedy": "none for the code; docs/gpu/render.md has the command",
+   "withRenderer": {
+    "tests": [
+     "three.js and Cycles show the same objects in the same places, and the same direct light"
+    ],
+    "reasons": [
+     "SCENO_PRODUCT_PATH is not set"
+    ]
+   }
   },
   {
    "file": "tests/production/render/offline-sandbox.test.ts",
@@ -1275,8 +1413,10 @@
     "a measurement comes from the scene, and never from a text that states one",
     "a quoted order stays a string, and nothing found is no answer",
     "a right that ends while the context is made voids it",
+    "an id that names another thing now makes another state, also under the same revision number",
     "code goes to engineers only, and weak hits to nobody",
     "disputed research comes whole or not at all, and one text comes once",
+    "each item says whether it was supplied, computed or inferred, and what is unavailable is no item",
     "geometry, frames, light, cameras, cues, files and hierarchy all come as computed facts",
     "names that people gave are never part of a computed fact",
     "places and fields count as well as texts",
@@ -1571,6 +1711,26 @@
    "issue": 248,
    "status": "ran and passed with the program built, 27 December 2026",
    "remedy": "build it with cargo; the workflow Native does that"
+  },
+  {
+   "file": "tests/service/product-client.test.ts",
+   "tests": [
+    "a brief becomes the table that the product asks for, and nothing beside it",
+    "a caller who stops waiting ends the run in the service",
+    "the product takes a signed proposal, also after the model looked at the scene",
+    "the product takes nothing that is altered, unsigned, of another key, off its schema or made by a script"
+   ],
+   "groups": [],
+   "reasons": [
+    "blocked: set SCENO_PRODUCT_PATH to a product checkout at the locked revision"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin, at a commit that has a client of the model service: product pull request 1478",
+    "SCENO_PRODUCT_MODULES: the packages of the pinned lockfile"
+   ],
+   "issue": 214,
+   "status": "ran and passed at product commit 1646416, 27 December 2026. The pin has no such client",
+   "remedy": "a pin that has the client; docs/native-migration/product-parity.md"
   },
   {
    "file": "tests/spatial/alternatives/product.test.ts",

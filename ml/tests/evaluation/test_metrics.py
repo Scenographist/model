@@ -45,14 +45,14 @@ def test_scorers_on_the_validation_split() -> None:
     split = {e["id"]: e["split"] for e in manifest["entries"]}  # type: ignore[index, union-attr, call-overload]
     pairs = [(s, labels[s.id]) for s in samples if split[s.id] == "validation"]
     runs = {name: run(pairs, scorer, name) for name, scorer in BASELINES.items()}
-    found = compare(pairs, runs, "wishes/1")
-    assert found == compare(pairs, {n: run(pairs, s, n) for n, s in BASELINES.items()}, "wishes/1")
+    found = compare(pairs, runs, "wishes/2")
+    assert found == compare(pairs, {n: run(pairs, s, n) for n, s in BASELINES.items()}, "wishes/2")
     scorers: dict[str, dict[str, float]] = found["scorers"]  # type: ignore[assignment]
     assert all(s["acceptedHardViolations"] == 0 for s in scorers.values())
-    assert scorers["wishes/1"]["ndcg"] > scorers["shuffled/1"]["ndcg"] > scorers["worst-first/1"]["ndcg"]
+    assert scorers["wishes/2"]["ndcg"] > scorers["shuffled/1"]["ndcg"] > scorers["worst-first/2"]["ndcg"]
     # Without the gate the controls would show broken edits. That is what the gate is for.
     assert scorers["shuffled/1"]["ungatedTopKFeasible"] < 0.8
-    assert latency(runs["wishes/1"])["count"] == len(pairs)
+    assert latency(runs["wishes/2"])["count"] == len(pairs)
 
 
 def test_the_committed_results_are_what_the_baselines_do() -> None:
@@ -63,12 +63,12 @@ def test_the_committed_results_are_what_the_baselines_do() -> None:
 def test_answering_only_a_few_tasks_does_not_pay() -> None:
     samples, labels, _ = frozen()
     pairs = [(s, labels[s.id]) for s in samples[:40]]
-    full, picky = run(pairs, wishes, "wishes/1"), run(pairs, wishes, "picky", min_margin=0.3)
-    found: Any = compare(pairs, {"wishes/1": full, "picky": picky}, "wishes/1")["scorers"]
+    full, picky = run(pairs, wishes, "wishes/2"), run(pairs, wishes, "picky", min_margin=0.3)
+    found: Any = compare(pairs, {"wishes/2": full, "picky": picky}, "wishes/2")["scorers"]
     wrong = found["picky"]["abstention"]["wrong"]
     assert 0 < wrong < 40 and found["picky"]["ndcgCount"] == 40
     assert found["picky"]["ndcg"] <= 1 - wrong / 40 + 1e-9 and found["picky"]["ndcgMinusReference"]["high95"] < 0
-    assert found["picky"]["answeredFamilies"] < found["wishes/1"]["answeredFamilies"] == 20
+    assert found["picky"]["answeredFamilies"] < found["wishes/2"]["answeredFamilies"] == 20
 
 
 def test_later_scenes_are_valid_and_one_revision_on() -> None:

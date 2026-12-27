@@ -308,7 +308,8 @@ impl Server {
             let (reply, fatal) = if line.len() > MAX_LINE_BYTES {
                 (Err(Refused("line-too-long")), true)
             } else {
-                match serde_json::from_slice::<Request>(&line) {
+                // Without its end, the line may be a part of a longer one.
+                match serde_json::from_slice::<Request>(if line.ends_with(b"\n") { &line } else { b"" }) {
                     Err(_) => (Err(Refused("invalid-request")), true),
                     Ok(request) => {
                         let reply = self.answer(request, input);

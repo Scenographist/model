@@ -61,3 +61,24 @@ An index pays when it is asked often: the build costs as much as about 20 questi
 ## Limits
 
 Boxes along the axes only. One thread. The layers of a box stay as they were built. The free space of `clear_way` has square corners.
+
+### Scenes that suit a tree, and scenes that do not
+
+The table above has boxes of one size, anywhere. That suits a tree. `measure_shapes` asks the same questions about six kinds of scenes and compares the first 100 answers of each with a plain loop in Rust, which knows nothing of the tree. All were the same. Xeon 2.10 GHz, one thread, 100,000 boxes, µs, index p50 / p95 and loop p50:
+
+| Scene | Overlap | Loop | Nearest | Loop | First on a way | Loop |
+|---|---|---|---|---|---|---|
+| boxes of 1 m anywhere | 1.9 / 4.0 | 371 | 2.1 / 4.6 | 215 | 2.9 / 6.6 | 520 |
+| 20 heaps | 0.1 / 0.9 | 162 | 2.3 / 9.5 | 221 | 0.8 / 2.8 | 520 |
+| rails, half as long as the room | 54 / 128 | 460 | 106 / 236 | 225 | 182 / 391 | 534 |
+| all on one floor | 1.3 / 2.9 | 329 | 1.8 / 3.6 | 219 | 1.8 / 3.8 | 512 |
+| from 1 cm to an eighth of the room | 4.9 / 10.0 | 385 | 4.3 / 8.1 | 216 | 6.7 / 12.9 | 521 |
+| all in one place | 0.1 / 0.3 | 173 | **1,386 / 1,442** | 231 | 0.1 / 0.6 | 514 |
+
+- **Long rails** are the bad case that can really happen, in a truss or with pipes: the index is only 2 to 9 times as fast as the loop. At a million rails the slowest 5% of the ways take more than 9 ms, as long as the loop.
+- **Many equal boxes** make "nearest" six times slower than the loop: all are equally near, the lowest number has to win, and the tree visits every one.
+- With **500 boxes**, the limit of the product, the loop takes 1 to 3 µs and the index 0.1 to 4.5 µs. That is no reason for an index.
+- In the heaps most questions fall into empty space and find nothing, so those times are kind to the index.
+- The build takes 36 ms at 100,000 boxes and 2.6 ms at 10,000, for every scene but the last much the same. It asks for memory 27 times, whatever the scene. A question asks for it fewer than 10 times.
+
+These are times inside the process. What the way there and back adds is in [interface.md](interface.md) and in the measurements of #247. [All numbers](evidence/box-shapes-2026-12-27.json).

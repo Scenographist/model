@@ -15,7 +15,7 @@ from scenographist_ml.planner.score import BASELINES, explain_wishes, wishes
 
 
 def ask(task: Task, **more: object) -> Response:
-    return plan(task, revision_of(task), wishes, "wishes/1", explain=explain_wishes, **more)  # type: ignore[arg-type]
+    return plan(task, revision_of(task), wishes, "wishes/2", explain=explain_wishes, **more)  # type: ignore[arg-type]
 
 
 def test_the_wished_edit_comes_first_with_reasons() -> None:
@@ -77,7 +77,7 @@ def test_stale_and_foreign_scenes() -> None:
     now = revision_of(task)
     for other in (replace(now, revision=now.revision + 1), replace(now, scene="another"), replace(now, sha256="0" * 64)):
         with pytest.raises(Refusal, match="STALE_REVISION"):
-            plan(task, other, wishes, "wishes/1")
+            plan(task, other, wishes, "wishes/2")
 
 
 def test_invented_references_are_refused_with_a_reason() -> None:
