@@ -3,6 +3,8 @@
  * contracts/testing/skips.v1.json; this compares it with a real run.
  *
  *   node bin/run.mjs scripts/skips.ts            run the suite as CI does and compare
+ *   SCENO_BPY_PYTHON=P node bin/run.mjs scripts/skips.ts --with-renderer
+ *                                                the same with an offline renderer: what only waits for it has to run, and nothing else
  *   node bin/run.mjs scripts/skips.ts --from F   compare the events of scripts/skip-reporter.mjs in F
  *   node bin/run.mjs scripts/skips.ts --write    run, then renew the names; needs, issue and remedy stay as they are
  */
@@ -25,6 +27,8 @@ export interface Entry {
   /** What was seen when everything was there. */
   status: string;
   remedy: string;
+  /** What is skipped even with an offline renderer, and what it says then. */
+  withRenderer?: { tests: string[]; reasons: string[] };
 }
 export interface Inventory { schema: 'sceno.model.skipped-tests/v1'; note: string; entries: Entry[] }
 export interface Totals { readonly skipped: number; readonly todo: number; readonly failed: number; readonly cancelled: number }
@@ -62,13 +66,19 @@ export function renew(list: Inventory, skips: readonly Skip[]): Inventory {
   const files = [...new Set(skips.map((s) => s.file))].sort();
   return { ...list, entries: files.map((file) => {
     const mine = skips.filter((s) => s.file === file), old = list.entries.find((e) => e.file === file), names = (group: boolean) => mine.filter((s) => s.group === group).map((s) => s.test).sort();
-    return { file, tests: names(false), groups: names(true), reasons: [...new Set(mine.map((s) => s.reason))].sort(), needs: old?.needs ?? [], issue: old?.issue ?? 0, status: old?.status ?? '', remedy: old?.remedy ?? '' };
+    return { file, tests: names(false), groups: names(true), reasons: [...new Set(mine.map((s) => s.reason))].sort(), needs: old?.needs ?? [], issue: old?.issue ?? 0, status: old?.status ?? '', remedy: old?.remedy ?? '', ...(old?.withRenderer ? { withRenderer: old.withRenderer } : {}) };
   }) };
 }
 
-function run(): string {
+/** What is left of the list where an offline renderer is there: the tests that only wait for it have to run. */
+export function withRenderer(list: Inventory): Inventory {
+  const waits = (e: Entry): boolean => e.reasons.every((r) => r.startsWith('SCENO_BPY_PYTHON '));
+  return { ...list, entries: list.entries.flatMap((e) => !waits(e) ? [e] : e.withRenderer ? [{ ...e, ...e.withRenderer, groups: [] }] : []) };
+}
+
+function run(renderer: boolean): string {
   const dir = mkdtempSync(join(tmpdir(), 'skips-')), file = join(dir, 'events.jsonl'), env: NodeJS.ProcessEnv = { ...process.env };
-  for (const k of ['SCENO_PRODUCT_PATH', 'SCENO_PRODUCT_MODULES', 'SCENO_PLAYWRIGHT', 'CLOUDFLARE_ALL_BRANCHES']) delete env[k];
+  for (const k of ['SCENO_PRODUCT_PATH', 'SCENO_PRODUCT_MODULES', 'SCENO_PLAYWRIGHT', 'CLOUDFLARE_ALL_BRANCHES', ...(renderer ? [] : ['SCENO_BPY_PYTHON'])]) delete env[k];
   try {
     const r = spawnSync(process.execPath, [join(root, 'bin/run-tests.mjs'), `--test-reporter=${join(root, 'scripts/skip-reporter.mjs')}`, '--test-reporter-destination=stdout', `--test-reporter-destination=${file}`, ...globSync('tests/**/*.test.ts', { cwd: root }).sort()], { cwd: root, env, stdio: ['ignore', 'ignore', 'inherit'] });
     if (r.error) throw r.error;
@@ -77,9 +87,12 @@ function run(): string {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const args = process.argv.slice(2), from = args.indexOf('--from'), { skips, totals } = readEvents(from >= 0 ? readFileSync(args[from + 1]!, 'utf8') : run());
+  const args = process.argv.slice(2), from = args.indexOf('--from'), renderer = args.includes('--with-renderer');
+  if (renderer && (args.includes('--write') || !process.env.SCENO_BPY_PYTHON)) { console.error('--with-renderer needs SCENO_BPY_PYTHON and does not go with --write'); process.exit(2); }
+  const { skips, totals } = readEvents(from >= 0 ? readFileSync(args[from + 1]!, 'utf8') : run(renderer));
   let list = JSON.parse(readFileSync(LIST, 'utf8')) as Inventory;
   if (args.includes('--write')) { list = renew(list, skips); writeFileSync(LIST, `${JSON.stringify(list, null, 1)}\n`); }
+  if (renderer) list = withRenderer(list);
   const found = problemsOf(list, skips, totals), n = (k: 'tests' | 'groups'): number => list.entries.reduce((a, e) => a + e[k].length, 0);
   for (const p of found) console.error(p);
   console.log(`${n('tests')} skipped tests and ${n('groups')} skipped groups in ${list.entries.length} files are listed; ${found.length} problems.`);

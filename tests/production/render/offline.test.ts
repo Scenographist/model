@@ -76,7 +76,7 @@ function finished(t: TestContext, grey: number, show: (x: number, y: number) => 
   writeFileSync(join(dir, 'linear.f32'), Buffer.from(new Float32Array(width * height * 3).fill(grey).buffer));
   writeFileSync(join(dir, 'mask.i32'), Buffer.from(new Int32Array(width * height).buffer));
   writeFileSync(join(dir, 'still.png'), png(width, height, (x, y) => [show(x, y), show(x, y), show(x, y)]));
-  const rest = JSON.stringify({ renderer: { name: 'stand-in', version: '1', build: 'a'.repeat(12) }, runtime: { name: 'sh', version: '1', os: 'Linux' }, processor: 'none', seconds: { build: 0, draw: 0, mask: 0 }, peakMemoryBytes: 1 }).slice(1);
+  const rest = JSON.stringify({ renderer: { name: 'stand-in', version: '1', build: 'a'.repeat(12) }, runtime: { name: 'sh', version: '1', os: 'Linux' }, processor: 'none', coincidence: { complete: true, places: 0, pixels: 0, narrow: 0 }, seconds: { build: 0, draw: 0, mask: 0 }, peakMemoryBytes: 1 }).slice(1);
   return standIn(t, `${before}\ncp ${dir}/* "$F/"; printf '{"sceneSha256":"%s",%s' "$(sha256sum "$F/scene.json" | cut -d' ' -f1)" '${rest}' > "$F/report.json"`);
 }
 
