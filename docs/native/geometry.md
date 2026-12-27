@@ -89,6 +89,7 @@ The TypeScript version answers less. It does not look for faces on a line, verti
 - **The goal of that pull request is not met**, so TypeScript stays the default: over the channel the kernel is slower at 10,000 faces, where it should be as fast, and 1.5 times as fast at 100,000, where it should be 3 times.
 - The rest is not the kernel. A question costs about 1.2 ms whatever its size. At 100,000 faces both sides together spend about 4 ms on SHA-256 and 1.5 ms on reading the buffers.
 - What made the kernel faster: the profile showed a third of the time in filling 12-byte sides and a quarter in sorting them. A side is now one 64-bit number. A closed surface needs no union-find: walking around each vertex once shows that it is whole. Positions go into buckets instead of a sort. A triangle that clearly has an area in one view is not looked at in the other two. The general way stays for every other mesh, and a test compares the two on 3,000 damaged tori and on all orientations of three small surfaces.
+- **Stage by stage**, p50 in milliseconds, 20 samples, from `scripts/native-stages.ts`: see the table below.
 - Not done: threads, because the kernel is a third of the time over the channel, so even four times as fast would not reach the goal. SIMD: walking through indices leaves little for it. Checking only what changed: no caller keeps a mesh between two questions yet.
 
 ```bash

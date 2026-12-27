@@ -3,7 +3,9 @@
 use crate::plan::{Answer, Body, Name, Plan, Unknown, UnknownCode, Witness, WitnessKind};
 use crate::problem::{Freedom, GoalKind, LimitKind, Move, Problem, id_of, tidy};
 use crate::sight::{Sight, visibility};
-use crate::way::{Ask, CONTACT_M, Claim, Fields, Footprint, along_route, boundaries, length, obstacles, open_beside};
+use crate::way::{
+    Ask, CONTACT_M, Claim, Edge, Fields, Footprint, along_route, boundaries, length, obstacles, open_beside,
+};
 use sceno_geometry::Polygon;
 use sceno_geometry::polygon::distance;
 use sceno_types::{P2, P3, Result, Work};
@@ -107,11 +109,13 @@ const MAX_IN_GOAL: usize = 100;
 #[derive(Debug)]
 pub struct Checker<'a> {
     problem: &'a Problem,
-    pub(crate) edges: Vec<(u32, P2, P2)>,
+    edges: Vec<Edge>,
+    /// Some door was not measured.
+    vague: bool,
     movable: Vec<u32>,
     beside: Vec<f64>,
     /// By body: what stands in its way without the movable objects.
-    fields: Vec<(Footprint, [Fields; 2])>,
+    fields: Vec<(Footprint, [Fields; 3])>,
 }
 impl<'a> Checker<'a> {
     /// Refuses a problem that contradicts itself.
@@ -126,6 +130,7 @@ impl<'a> Checker<'a> {
         Ok(Checker {
             problem,
             edges: boundaries(&problem.plan),
+            vague: problem.plan.doors.iter().any(|d| !d.measured),
             movable: movable.collect(),
             beside: open_beside(&problem.plan),
             fields: vec![],
@@ -147,7 +152,7 @@ impl<'a> Checker<'a> {
             }
         };
         work.take((bodies.len() + self.edges.len()) as u64)?;
-        let around = obstacles(bodies, without, &self.edges, f);
+        let around = obstacles(bodies, without, &self.edges, self.vague, f);
         let ask =
             Ask { plan: &self.problem.plan, bodies, movable: &self.movable, beside: &self.beside, from, to, f: *f };
         ask.any_way(&around, &mut self.fields[at].1, work)
@@ -161,7 +166,7 @@ impl<'a> Checker<'a> {
         work: &mut Work,
     ) -> Result<Claim> {
         work.take((bodies.len() + self.edges.len()) as u64)?;
-        let around = obstacles(bodies, without, &self.edges, f);
+        let around = obstacles(bodies, without, &self.edges, self.vague, f);
         along_route(&self.problem.plan, bodies, &around, &self.problem.plan.routes[route as usize], f, work)
     }
 
