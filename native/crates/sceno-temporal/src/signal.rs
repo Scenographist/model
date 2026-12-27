@@ -7,6 +7,7 @@ use crate::Refusal;
 /// Samples of one signal, and lags of one search.
 pub const MAX_SAMPLES: usize = 1 << 30;
 pub const MAX_LAG: usize = 1 << 24;
+pub const MAX_THREADS: usize = 256;
 const LANES: usize = 8;
 
 fn checked(x: &[f32]) -> Result<(), Refusal> {
@@ -102,7 +103,7 @@ pub fn offset(a: &[f32], b: &[f32], reach: usize, threads: usize, cancel: &Atomi
         let n = (a.len() - skip_a).min(b.len() - skip_b);
         product(&a[skip_a..skip_a + n], &b[skip_b..skip_b + n])
     };
-    let part = count.div_ceil(threads.max(1));
+    let part = count.div_ceil(threads.clamp(1, MAX_THREADS));
     let best = std::thread::scope(|scope| {
         let running: Vec<_> = (0..count)
             .step_by(part)

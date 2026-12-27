@@ -205,7 +205,7 @@ fn clicks_silence_and_ties() {
     // Two equal clicks fit equally well at −50 and 50. The lowest wins, with any number of threads.
     let mut two = click(450, 1.0);
     two[550] = 1.0;
-    for threads in 1..6 {
+    for threads in [1, 2, 3, 4, 5, usize::MAX] {
         assert_eq!(offset(&click(500, 1.0), &two, 200, threads, &GO).unwrap().samples, -50);
     }
     assert_eq!(offset(&click(1, 1.0), &vec![0.0; 1000], 10, 1, &GO), Err(Refusal::NothingToMeasure("silence")));
