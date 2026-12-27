@@ -12,7 +12,7 @@ type P3 = readonly [number, number, number];
 export interface NativeSection { readonly tag: number; readonly kind: "text" | "f64" | "u32" | "u64"; readonly data: ArrayBufferView }
 /** Which scene, and as whom. Both sides compare all of it before anything is answered. */
 export interface SceneAsked { readonly projectId: string; readonly sceneId: string; readonly revision: number; readonly sceneDigest: string; readonly viewDigest: string }
-export const QUESTIONS = ["world", "local", "relative", "bounds", "ancestors", "children", "centre-distance", "clear-gap", "relation", "lit-by", "cues"] as const;
+export const QUESTIONS = ["world", "local", "relative", "bounds", "ancestors", "children", "centre-distance", "clear-gap", "relation", "lit-by", "cues", "in-frame", "on-line"] as const;
 export interface SceneQuestion { readonly ask: (typeof QUESTIONS)[number]; readonly of: string; readonly to?: string }
 
 const NONE = 0xffffffff, WITHHELD = 0xfffffffe;
@@ -48,7 +48,14 @@ export function nativeScene(view: View, questions: readonly SceneQuestion[], ask
   const lights: number[] = [], beams: number[] = [], cameras: number[] = [], optics: number[] = [];
   const objectRef = (e: Entity) => seen.get(`is ${e.ref}`)![0]!.to;
   for (const l of of("light")) { const p = l.properties as { beamAngle: number; focus: Vec }; lights.push(text(l.nativeKey), link(objectRef(l), "mounted-on")); beams.push(p.beamAngle, ...vec(p.focus)); }
-  for (const c of of("camera")) { const p = c.properties as { sensorWidth: number; sensorHeight: number; focalLength: number }; cameras.push(text(c.nativeKey)); optics.push(p.sensorWidth, p.sensorHeight, p.focalLength); }
+  for (const c of of("camera")) {
+    const p = c.properties as { sensorWidth: number; sensorHeight: number; focalLength: number; aspect: string }, [w, h] = p.aspect.split(":").map(Number) as [number, number], ratio = w / h;
+    // Without a shape that can be read it has no frame, and the native side says so.
+    if (!(ratio > 0 && ratio < Infinity)) continue;
+    cameras.push(text(c.nativeKey));
+    // The largest part of the sensor with the chosen shape, as in facts.ts.
+    if (p.sensorWidth / p.sensorHeight > ratio) optics.push(p.sensorHeight * ratio, p.sensorHeight, p.focalLength); else optics.push(p.sensorWidth, p.sensorWidth / ratio, p.focalLength);
+  }
   const cues: number[] = [], ticks: bigint[] = [], targets: number[] = [];
   for (const c of of("cue")) {
     const p = c.properties as { order: number; trigger: { type: string; at?: number } };
@@ -82,7 +89,10 @@ export type NativeFact =
   | { readonly is: "contact"; readonly overlapping: boolean }
   | { readonly is: "relation"; readonly boxes: "disjoint" | "touching" | "overlapping"; readonly offset: P3 }
   | { readonly is: "lights"; readonly lights: readonly { readonly id: string; readonly inside: boolean | "undecided"; readonly degrees: number | null }[] }
-  | { readonly is: "cues"; readonly cues: readonly { readonly id: string; readonly tick: number | null }[] };
+  | { readonly is: "cues"; readonly cues: readonly { readonly id: string; readonly tick: number | null }[] }
+  | { readonly is: "frame"; readonly box: "outside" | "partly" | "whole" | "undecided"; /** Of its middle in front of the lens. */ readonly depth: number }
+  /** Boxes on the straight line, nearest first. What is not here is not on it; what is here can still be free, because a box is larger than the thing in it. */
+  | { readonly is: "line"; readonly boxes: readonly { readonly id: string; readonly crosses: true | "undecided"; readonly metres: number }[] };
 /** `complete` is false when something was left out for this reader. */
 export interface NativeAnswer { readonly fact: NativeFact; readonly witnesses: readonly string[]; readonly complete: boolean }
 
@@ -103,6 +113,8 @@ export function readAnswers(sections: ReadonlyMap<number, { readonly bytes: Buff
       () => ({ is: "relation", boxes: (["disjoint", "touching", "overlapping"] as const)[n[0]!]!, offset: three(1) }),
       () => ({ is: "lights", lights: ids.map((id, j) => ({ id, inside: n[2 * j] === 1 || "undecided", degrees: n[2 * j + 1]! < 0 ? null : n[2 * j + 1]! })) }),
       () => ({ is: "cues", cues: ids.map((id, j) => ({ id, tick: n[j]! < 0 ? null : n[j]! })) }),
+      () => ({ is: "frame", box: (["outside", "partly", "whole", "undecided"] as const)[n[0]!]!, depth: n[1]! }),
+      () => ({ is: "line", boxes: ids.map((id, j) => ({ id, crosses: n[2 * j] === 1 || "undecided", metres: n[2 * j + 1]! })) }),
     ];
     const fact = facts[row(i, 0)];
     if (!fact) throw new Refusal("native-answer", `there is no fact ${row(i, 0)}`);

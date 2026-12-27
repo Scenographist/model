@@ -31,8 +31,12 @@ Metres, degrees, Y up, right-handed. In a product scene every position is a worl
 | `relation` | how the boxes along the axes stand to each other, and the offset. Boxes that are apart or overlap by less than the rounding of their sides touch |
 | `lit-by` | lights with its middle in their beam, or too close to the edge to say |
 | `cues` | the cues that change it, with their tick if it is known |
+| `in-frame` | whether a box is wholly, partly or not in the frame of a camera, or too close to its edge to say; metres in front of the lens |
+| `on-line` | the shown boxes that the line between two middles meets, nearest first, with metres |
 
 Every answer names its witnesses: the objects whose records it rests on. Objects are sorted by id, compared byte by byte, so the same scene gives the same bytes in any order of input.
+
+**`on-line` is evidence about sight and not a verdict.** A box that is not listed is surely not on that line. A listed box can be larger than the thing in it, and one line says nothing about the rest of an object. So "nothing on the line" is not "wholly seen", and a listed box is not "hidden". A box that is only drawn, or passed within 10 nm, is `undecided`. Hidden objects are left out, because nobody draws them. Whether visitors see something is asked with points and room outlines in #24 and #230.
 
 `clear-gap` also works for turned boxes, which the TypeScript query refuses. It measures boxes and not the shapes in them.
 
@@ -57,8 +61,10 @@ Loops and missing parents, two things with one id, numbers that are not finite, 
 
 - 500 chains of quarter turns and whole scales, negative ones too, against `i64` arithmetic.
 - 60,000 pairs of boxes, plates, rods and points, turned at will. Every gap comes with two points and is proven: the planes through them, square to the line between them, keep the boxes apart. An overlap is shown by a common point.
+- `in-frame` against the TypeScript query, which defines it: 51 objects before, around and behind a camera, with four lenses and shapes of frame. And 4,000 random boxes with 60 points in each.
+- `on-line`: 20,000 turned boxes, up to 5 km away, against the nearest point of the box to the line, found by cutting the line in three again and again.
 - Against the TypeScript scene query: distances, gaps, hierarchy, light and frames for every pair of a synthetic exhibition. Boxes of every golden scene of #23 against corners worked out in the test.
-- `scripts/native-mutants.py`: 23 changes to this crate and to the gap between turned boxes, all noticed.
+- `scripts/native-mutants.py`: 42 changes to this crate and to the gap between turned boxes, all noticed.
 - 60,000 damaged requests: each gets an answer or a refusal.
 
 ## Speed
@@ -73,6 +79,8 @@ Xeon 2.80 GHz, one thread. `cargo run --release --example measure_scene -- <obje
 | 200,000 | 125.3 / 149.7 ms | 621 / 843 ms | 196 MB |
 
 The peak includes the questions and answers of the measurement.
+
+`on-line` looks at every object: 10 µs a line for 500 objects, 0.12 ms for 10,000, 1.5 ms for 100,000 (p50, Xeon 2.10 GHz, 27 December). For many lines through many objects, ask `sceno-spatial` first.
 
 **The product allows 500 objects in a scene.** At that size nobody needs Rust for speed:
 
