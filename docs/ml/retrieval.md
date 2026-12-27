@@ -54,6 +54,14 @@ I would ask for `bge-small-en-v1.5` first. It is small, has a clear licence and 
 - The network agrees with a second one, written in plain NumPy with 64-bit numbers and without padding, to 1e-5 in every row of a padded batch. So does the pair scorer.
 - Word pieces come from Hugging Face's `tokenizers` 0.23.3, the last version before 1.0 and the line that the published models were built with. The earlier code of our own agreed on ordinary text and differed on 16,513 of 20,000 random Unicode texts, because Python's Unicode tables have another version. It is gone.
 - **The version matters.** `tokenizers` 1.0.1 gives the same pieces for all 400 product files tried and others for 208 of the 20,000 random texts. So the version is part of the identity of every vector, and an update computes them again.
+- `ml/tests/retrieval/parity.py` holds 2,000 made-up texts in eight kinds, and a test holds their tokens. An update that cuts differently fails it. Texts with other tokens than 0.23.3, of 250 each:
+
+  | Kind | Version 1.0.1 | Our earlier code |
+  | --- | ---: | ---: |
+  | Plain, combining marks, composed letters, nine scripts, punctuation, words of 95 to 105 letters | 0 | 0 |
+  | Invisible separators | 0 | 114 |
+  | Characters added to Unicode in recent years | 48 | 142 |
+
 - A cut text has the same tokens as with the published file's own truncation.
 
 ## Tokenizer files
