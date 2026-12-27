@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { appendFileSync, copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
@@ -135,7 +135,7 @@ test("half a line is dropped, and an altered journal is refused as a whole", () 
   grow(l, "a", ONE);
   l.close();
   const whole = readFileSync(path, "utf8");
-  appendFileSync(path, whole.slice(0, 90));
+  appendFileSync(path, whole.slice(0, 40));
   const again = Lineage.open(path, options);
   assert.deepEqual(states(again, "a"), all);
   again.record(node("chunk", "b", { roots: [{ digest: TWO, revision: "1" }] }));
@@ -161,6 +161,140 @@ test("an older copy of the journal cannot bring a source back", () => {
   const back = Lineage.open(old, options);
   assert.deepEqual(states(back, "a"), none);
   back.close();
+});
+
+const gone = (digest: string, project = "p") => ({ kind: "asset", project, digest, withdrawn: true }) as const;
+
+test("noting a step again never takes a source away", () => {
+  const { s, options } = world(), l = new Lineage(options);
+  grow(l, "a", ONE); grow(l, "b", TWO);
+  l.record(node("search", "s", { parents: [at("vector", "a"), at("vector", "b")] }));
+  l.record(node("search", "s", { parents: [at("vector", "b")] }));
+  s.rights.delete(`p ${ONE}`);
+  assert.equal(l.live("p", at("search", "s")), false);
+  // Also across an epoch.
+  const w = world(), m = new Lineage(w.options);
+  m.record(node("chunk", "c", { roots: [{ digest: ONE, revision: "1" }, { digest: TWO, revision: "1" }] }));
+  w.s.epoch = 2;
+  m.record(node("chunk", "c", { roots: [{ digest: TWO, revision: "1" }] }));
+  assert.equal(m.live("p", at("chunk", "c")), true);
+  m.withdraw(gone(ONE));
+  assert.equal(m.live("p", at("chunk", "c")), false);
+});
+
+test("an epoch that goes back brings nothing back, also after a restart", () => {
+  const path = fresh(), { s, options } = world(), l = Lineage.open(path, options);
+  grow(l, "a", ONE);
+  s.epoch = 2;
+  assert.equal(l.live("p", at("chunk", "a")), false);
+  s.epoch = 1;
+  assert.deepEqual(states(l, "a"), none);
+  assert.throws(() => grow(l, "b", TWO), code("lineage-epoch"));
+  l.close();
+  const again = Lineage.open(path, options);
+  assert.deepEqual(states(again, "a"), none);
+  s.epoch = 2;
+  again.compact(); again.close();
+  s.epoch = 1;
+  const third = Lineage.open(path, options);
+  assert.throws(() => grow(third, "b", TWO), code("lineage-epoch"));
+  third.close();
+});
+
+test("news that comes before the authority knows ends the permission too", () => {
+  for (const event of [gone(ONE), { kind: "project", project: "p", withdrawn: true }] as const) {
+    const { s, options } = world(), l = new Lineage(options);
+    grow(l, "a", ONE); grow(l, "b", TWO, "q");
+    l.withdraw(event);
+    assert.throws(() => grow(l, "new", ONE), code("access-withdrawn"), event.kind);
+    assert.ok(l.explain("p", at("memory", "a")).because.length > 0);
+    assert.deepEqual(states(l, "b", "q"), all);
+    for (const p of ["p", "q"]) s.rights.set(`${p} ${ONE}`, `${p}-one-2`);
+    grow(l, "new", ONE);
+    assert.deepEqual(states(l, "new"), all, "a new decision counts");
+  }
+  // Nothing was made of it yet.
+  const { options } = world(), l = new Lineage(options);
+  l.withdraw(gone(ONE));
+  assert.throws(() => grow(l, "a", ONE), code("access-withdrawn"));
+  // One ID in two projects is two decisions.
+  const one = new Lineage({ ...options, entitlements: { epoch: () => 1, of: () => "same" } });
+  grow(one, "a", ONE); grow(one, "a", ONE, "q");
+  one.withdraw(gone(ONE));
+  assert.deepEqual([states(one, "a"), states(one, "a", "q")], [none, all]);
+});
+
+test("a withdrawal that can't be written down releases nothing, and the workers hear of it", () => {
+  const path = fresh(), w = world(); let full = false;
+  const l = Lineage.open(path, { ...w.options, crash: (step) => { if (full && step === "writing") throw new Error("no space"); } });
+  grow(l, "a", ONE); grow(l, "b", TWO);
+  full = true;
+  assert.throws(() => l.withdraw(gone(ONE)), /no space/);
+  full = false;
+  assert.deepEqual([states(l, "a"), states(l, "b"), w.s.told.flat().length], [none, none, 8]);
+  assert.throws(() => grow(l, "c", TWO), code("lineage-unwritable"));
+  l.close();
+  const again = Lineage.open(path, w.options);
+  assert.deepEqual(states(again, "b"), all);
+  again.withdraw(gone(ONE));
+  assert.deepEqual(states(again, "a"), none);
+  again.close();
+});
+
+test("an authority that can't answer stops the output and ends no permission", () => {
+  const { s, options } = world(); let dark = false;
+  const l = new Lineage({ ...options, entitlements: { epoch: () => s.epoch, of: (...a) => { if (dark) throw new Error("away"); return options.entitlements.of(...a); } } });
+  grow(l, "a", ONE);
+  dark = true;
+  assert.deepEqual([states(l, "a"), l.explain("p", at("result", "a")).state], [none, "unreadable"]);
+  assert.throws(() => grow(l, "b", ONE), code("access-withdrawn"));
+  dark = false;
+  assert.deepEqual(states(l, "a"), all);
+});
+
+test("a worker that is stuck holds up no other", async () => {
+  const { s, options } = world(), l = new Lineage({ ...options, evictMs: 20, evict: (f) => (f[0]!.project === "q" ? new Promise(() => {}) : options.evict(f)) });
+  grow(l, "a", ONE, "q"); grow(l, "a", ONE);
+  await assert.rejects(l.withdraw(gone(ONE, "q")).evicted, /did not say/);
+  await l.withdraw(gone(ONE)).evicted;
+  assert.deepEqual([s.told.flat().length, l.pending], [8, 1]);
+  await assert.rejects(l.settle(), /did not say/);
+});
+
+test("one opener at a time, and a lock that a crash left is taken over", () => {
+  const path = fresh(), { options } = world(), l = Lineage.open(path, options);
+  assert.throws(() => Lineage.open(path, options), code("lineage-locked"));
+  l.close();
+  assert.equal(existsSync(`${path}.lock`), false);
+  writeFileSync(`${path}.lock`, "1");
+  assert.throws(() => Lineage.open(path, options), code("lineage-locked"), "another process that runs");
+  for (const left of ["999999999", String(process.pid)]) { writeFileSync(`${path}.lock`, left); Lineage.open(path, options).close(); }
+  // A journal that can't be read leaves no lock.
+  writeFileSync(path, "x\n");
+  assert.throws(() => Lineage.open(path, options), code("lineage-altered"));
+  assert.equal(existsSync(`${path}.lock`), false);
+});
+
+test("compacting forgets no worker that still has to hear", async () => {
+  const path = fresh(), w = world(), l = Lineage.open(path, { ...w.options, evict: () => Promise.reject(new Error("gone")) });
+  grow(l, "a", ONE);
+  w.s.rights.set(`p ${ONE}`, "p-one-2");
+  await assert.rejects(l.withdraw(gone(ONE)).evicted);
+  // Made anew under the new decision while the worker still holds the old one.
+  l.record(node("chunk", "a", { purpose: "embed", roots: [{ digest: ONE, revision: "1" }] }));
+  l.compact(); l.close();
+  const again = Lineage.open(path, w.options);
+  assert.deepEqual([again.live("p", at("chunk", "a")), again.live("p", at("vector", "a")), again.pending], [true, false, 1]);
+  await again.settle();
+  assert.equal(w.s.told.flat().length, 8);
+  // Steps of an older epoch go only after the workers were told.
+  w.s.epoch = 2;
+  again.compact();
+  await again.settle();
+  assert.equal(w.s.told.flat().length, 9);
+  again.compact();
+  assert.equal(again.size, 3, "only the decisions stay");
+  again.close();
 });
 
 test("compacting keeps what stands, what is retired and what is still to be told", async () => {
@@ -193,6 +327,8 @@ test("the permissions of an operator name a decision, and a later one has anothe
   let held: Permissions = { schema: "sceno.model.research-permissions/v1", project: "p", files: [file] };
   const e = entitlementsFrom(() => held, () => now, () => 1), first = e.of("p", ONE, "embed");
   assert.ok(first && e.of("p", ONE, "cite") === first && e.of("q", ONE, "embed") === null && e.of("p", TWO, "embed") === null);
+  // Before the decision, or without a usable clock, nobody can tell. That is no withdrawal.
+  for (const clock of [Date.parse("2026-11-01T00:00:00Z"), NaN]) assert.throws(() => entitlementsFrom(() => held, () => clock, () => 1).of("p", ONE, "embed"), code("clock-unusable"));
   held = { ...held, files: [{ ...file, withdrawnAt: "2026-12-26T00:00:00Z" }] };
   assert.equal(e.of("p", ONE, "embed"), null);
   held = { ...held, files: [{ ...file, decidedAt: "2026-12-26T12:00:00Z" }] };

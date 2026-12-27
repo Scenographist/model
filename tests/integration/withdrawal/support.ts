@@ -33,7 +33,7 @@ import { assistant, everything } from '../../scene/query/support.ts';
 
 const at = (path: string) => fileURLToPath(new URL(`../../../${path}`, import.meta.url));
 const python = process.env.SCENO_ML_PYTHON, indexer = process.env.SCENO_INDEX_BIN ?? at('native/target/release/sceno-index'), searcher = process.env.SCENO_RETRIEVAL_BIN ?? at('native/target/release/sceno-retrieval');
-/** What is missing here. The command of docs/research/withdrawal.md fails for any of it, a plain test run says that it is blocked. */
+/** What is missing here. The command of docs/withdrawal.md fails for any of it, a plain test run says that it is blocked. */
 const absent = [...(process.env.SCENO_PRODUCT_PATH && existsSync(process.env.SCENO_PRODUCT_PATH) ? [] : ['set SCENO_PRODUCT_PATH to a product checkout at the locked revision']), ...(python ? [] : ['set SCENO_ML_PYTHON to an interpreter with the packages of ml/uv.lock']), ...([indexer, searcher].every(existsSync) ? [] : ['build native/ first (cargo build --release)'])];
 if (absent.length && process.env.SCENO_WITHDRAWAL_STRICT) throw new Error(`a program of the chain is missing: ${absent.join('; ')}`);
 export const needsAll = absent.length ? { skip: `blocked: ${absent[0]}` } : {};
@@ -102,6 +102,8 @@ export class Rights {
   }
   #change(digest: string, to: Partial<FilePermission>): void { this.held = { ...this.held, files: this.held.files.map((f) => (f.sha256 === digest ? { ...f, ...to } : f)) }; }
   withdraw(digest: string): void { this.#change(digest, { withdrawnAt: '2026-12-27T11:00:00Z' }); }
+  /** An authority that forgot the withdrawal, and gives the old decision again. */
+  forgetful(digest: string): void { this.#change(digest, { withdrawnAt: null }); }
   /** The same bytes, decided anew. */
   regrant(digest: string): void { this.#change(digest, { withdrawnAt: null, decidedAt: '2026-12-27T11:30:00Z' }); }
 }
@@ -114,12 +116,17 @@ export const ledgerOptions = (rights: readonly Rights[], evict: LineageOptions['
 const code = (e: unknown): string => (e as { code?: string }).code ?? String(e);
 export interface Given { readonly refused: string | null; readonly step: string; /** What left the system: texts, places, scores, counts, receipts and notes. */ readonly out: Said }
 
+export interface Made extends Origin { /** Digests of the files behind it. */ readonly from: readonly string[] }
 /** One project on its way. It keeps what a real control plane would keep, and nothing survives but the journal. */
 export class Chain {
   readonly #p: Programs; readonly #rights: Rights; readonly #sources: Sources; readonly #lineage: Lineage;
   readonly #searches = new Map<string, NativeRetrieval>(); readonly #gate: ProjectionGate;
   /** Everything that was written into the lineage, in order. */
-  readonly made: Origin[] = [];
+  readonly made: Made[] = [];
+  /** Projections and searches that the workers were told to forget. */
+  readonly forgotten = new Set<string>();
+  /** What has left the system in the run that is under way. */
+  out: Said = {};
   constructor(p: Programs, rights: Rights, sources: Sources, lineage: Lineage) {
     this.#p = p; this.#rights = rights; this.#sources = sources; this.#lineage = lineage;
     this.#gate = new ProjectionGate({ admission: this.#admission, clock: () => rights.now, drop: () => {} });
@@ -127,18 +134,21 @@ export class Chain {
   get #admission() { const r = this.#rights; return { epoch: () => r.epoch, check: () => ({ granted: true, epoch: r.epoch, reason: 'ok' }) }; }
   #note(stage: Stage, id: string, purpose: LineagePurpose, parents: readonly Origin[], roots?: NewNode['roots']): Origin {
     const { project: p } = this.#rights, node = { stage, id };
-    this.#lineage.record({ ...node, project: p, purpose, parents, ...(roots ? { roots } : {}) });
-    this.made.push(node);
+    const { sources } = this.#lineage.record({ ...node, project: p, purpose, parents, ...(roots ? { roots } : {}) });
+    this.made.push({ ...node, from: [...new Set(sources.map((s) => s.digest))] });
     return node;
   }
   live(node: Origin): boolean { return this.#lineage.live(this.#rights.project, node); }
   /** The workers forget. Asked again after a crash, for things they may not hold any more. */
   async forget(fallen: readonly LineageNode[]): Promise<void> {
     for (const n of fallen.filter((x) => x.project === this.#rights.project)) {
+      this.forgotten.add(`${n.stage}/${n.id}`);
       if (n.stage === 'projection') await this.#p.worker.ask({ op: 'drop', project: n.project, digest: n.id });
       if (n.stage === 'search') { const s = this.#searches.get(n.id); this.#searches.delete(n.id); s?.invalidate({ kind: 'project', project: n.project, withdrawn: true }); await s?.close(); }
     }
   }
+  /** Whether the Python worker still held it. It doesn't afterwards. */
+  async held(digest: string): Promise<boolean> { return (await this.#p.worker.ask({ op: 'drop', project: this.#rights.project, digest }))['gone'] === true; }
   #project(candidates: readonly Candidate[], use: 'cite' | 'embed', during: () => void = () => {}): { projection: Projection; node: Origin; chunks: Origin[] } {
     const { project: name } = this.#rights, r = this.#rights, records = recordsFrom(() => r.held, candidates, () => r.now);
     let asked = 0;
@@ -152,7 +162,7 @@ export class Chain {
 
   /** `at` is called at each barrier, and may take a source away there. */
   async run(barrier: (b: Barrier) => void = () => {}): Promise<Given> {
-    const r = this.#rights, { project: name } = r, about = { project: name, epoch: r.epoch, now: r.now }, out: Said = {}, repo = new SyntheticRepo();
+    const r = this.#rights, { project: name } = r, about = { project: name, epoch: r.epoch, now: r.now }, out: Said = (this.out = {}), repo = new SyntheticRepo();
     let step = 'index';
     const refusing = (s: Said): Said => { if (s['refused']) throw Object.assign(new Error('refused'), { code: s['refused'] }); return s; };
     try {

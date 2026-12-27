@@ -5,8 +5,8 @@
 // The process gets the declarations that policy and admission allow this principal
 // and nothing else, so what is denied can move no score, count or time of its own.
 // It returns IDs and numbers. Text and place always come from our own chunk.
-import { createHash } from "node:crypto";
 import type { Invalidation } from "../policy/engine.ts";
+import { createHash } from "node:crypto";
 import { NativeIndexProcess } from "../index/native.ts";
 import { deepFreeze } from "../policy/digest.ts";
 import { admitted, allowed, requireThat, type AdmissionPort, type PolicyPort } from "../research/ports.ts";

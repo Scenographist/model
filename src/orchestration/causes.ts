@@ -28,9 +28,10 @@ export interface Failure {
 }
 
 const RULES: readonly (readonly [RegExp, Cause, Turn, FindingKind | null])[] = [
+  // First, because it may stand behind the name of any step.
+  [/(?:^|:)(?:evidence-withdrawn|access[-_]withdrawn|evidence-from-another-commit|receipt-not-issued|lineage-retired)$/i, 'withdrawn', 'person', null],
   [/^(?:invalid-request|no-expertise|low-confidence|several-areas|no-paths)$/, 'routing', 'ask-again-more-exactly', null],
   [/^(?:needs-a-person|may-not-write|nobody-qualified)$/, 'authority', 'person', null],
-  [/^(?:evidence-withdrawn|evidence-from-another-commit)$|:receipt-not-issued$/, 'withdrawn', 'person', null],
   // Nobody knows yet whether the answer was there, so `sortFindings` puts it under `unclear` until somebody says.
   [/^(?:insufficient-evidence|planner-abstained|plan-without-evidence|no-code-evidence:.*)$/, 'evidence', 'person', 'retrieval-miss'],
   [/^(?:plan-without-a-test|no-patch-offered|patch-outside-the-issue)$/, 'repair', 'engineer', null],
