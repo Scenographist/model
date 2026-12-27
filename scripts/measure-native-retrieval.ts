@@ -56,7 +56,7 @@ function table(found: readonly Found[]) {
   const good = (l: Row[]) => ({ questions: l.length, recallAt5: mean(l.map((r) => r.r5)), recallAt10: mean(l.map((r) => r.r10)), mrrAt10: mean(l.map((r) => r.rr)), refused: l.filter((r) => r.refused).length, recallAt5AfterRefusals: mean(l.map((r) => (r.refused ? 0 : r.r5))),
     // Let through, and none of the first five is a right place.
     passedWithoutSource: l.filter((r) => !r.refused && r.r5 === 0).length });
-  const bad = (l: Row[]) => ({ questions: l.length, refused: l.filter((r) => r.refused).length, ofThemByWords: l.filter((r) => r.barred).length });
+  const bad = (l: Row[]) => ({ questions: l.length, refused: l.filter((r) => r.refused).length, ofThemByWords: l.filter((r) => r.barred).length, byTheSearchAlone: l.filter((r) => r.f.refused).length });
   const yes = rows.filter((r) => r.answerable), no = rows.filter((r) => !r.answerable), hits = rows.flatMap((r) => r.f.hits.flatMap((h) => h.places.map((p) => cited(p) === h.text)));
   return {
     answerable: good(yes), byKind: by(yes, (r) => r.q.kind, good), byDomain: by(yes, (r) => r.q.domain ?? "unknown", good), noAnswer: bad(no), noAnswerByKind: by(no, (r) => r.q.kind, bad), noAnswerByDomain: by(no, (r) => r.q.domain ?? "unknown", bad),

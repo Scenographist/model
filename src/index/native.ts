@@ -39,6 +39,13 @@ export interface NativeRelation {
 }
 export interface LanguageTally { readonly files: number; readonly symbols: number; readonly relations: number; readonly unboundCalls: number; readonly states: Readonly<Record<string, number>>; readonly notComplete: readonly { readonly path: string; readonly state: string; readonly errorLines: readonly number[] }[] }
 export interface NativeBuild { /** SHA-256 of the program that ran. */ readonly sha256: string; readonly parsers: Readonly<Record<string, string>> }
+/** JSON.stringify writes a lone surrogate as an escape, and nothing else that begins with `\ud8` to `\udf`. */
+const HALF = /(?<!\\)(?:\\\\)*\\ud[89a-f][0-9a-f]{2}/;
+/** What the program reads as a count. Anything else would stop it. */
+export function count(value: number): number {
+  if (!Number.isSafeInteger(value) || value < 0) throw new Refusal("invalid-limit", "a limit or line is no whole number");
+  return value;
+}
 type Reply = { ok: true; [key: string]: unknown } | { ok: false; code: string };
 
 /** One running program. Requests go one after the other. After any failure of the channel it is dead and every request refuses. */
@@ -100,11 +107,14 @@ export class NativeIndexProcess {
   }
   /** The answer, or a refusal with the program's own code. */
   ask(request: Readonly<Record<string, unknown>>, bytes?: Uint8Array): Promise<Record<string, unknown>> {
+    // The program stops at a line it can't read, for everybody. So half a character is refused here, and only for whoever sent it.
+    const line = JSON.stringify(request);
+    if (HALF.test(line)) return Promise.reject(new Refusal("invalid-text", "a text holds half a character"));
     const run = async (): Promise<Record<string, unknown>> => {
       const reply = await new Promise<Reply>((resolve, reject) => {
         if (this.#dead) return reject(new Refusal(this.#dead, "the native index is not running"));
         this.#waiting = { resolve, reject, timer: setTimeout(() => this.#stop("native-timeout"), this.#timeoutMs) };
-        this.#child.stdin?.write(`${JSON.stringify(request)}\n`);
+        this.#child.stdin?.write(`${line}\n`);
         if (bytes) this.#child.stdin?.write(bytes);
       });
       if (!reply.ok) throw new Refusal(reply.code, "the native index refused the request");
@@ -173,7 +183,7 @@ export class NativeIndex {
 
   /** An exact name, whole or its last part. All of them are given; none is picked. */
   async lookup(name: string, { path, kind, limit = 50 }: { path?: string; kind?: string; limit?: number } = {}): Promise<{ symbols: readonly NativeSymbol[]; truncated: boolean }> {
-    return this.#ask({ op: "lookup", name, limit, ...(path === undefined ? {} : { path }), ...(kind === undefined ? {} : { kind }) });
+    return this.#ask({ op: "lookup", name, limit: count(limit), ...(path === undefined ? {} : { path }), ...(kind === undefined ? {} : { kind }) });
   }
   async symbols(): Promise<NativeSymbol[]> {
     const out: NativeSymbol[] = [];
@@ -184,15 +194,15 @@ export class NativeIndex {
     }
     return out;
   }
-  async at(path: string, line: number): Promise<NativeSymbol | null> { return (await this.#ask<{ symbol: NativeSymbol | null }>({ op: "at", path, line })).symbol; }
+  async at(path: string, line: number): Promise<NativeSymbol | null> { return (await this.#ask<{ symbol: NativeSymbol | null }>({ op: "at", path, line: count(line) })).symbol; }
   /**
    * Where the syntax itself names this declaration. Never complete: a call through a
    * variable, a method of an unknown object or a string is not in it.
    */
   async references(id: string, limit = 500): Promise<{ references: readonly NativeReference[]; truncated: boolean; complete: false }> {
-    return { ...await this.#ask<{ references: NativeReference[]; truncated: boolean }>({ op: "references", id, limit }), complete: false };
+    return { ...await this.#ask<{ references: NativeReference[]; truncated: boolean }>({ op: "references", id, limit: count(limit) }), complete: false };
   }
-  async relations(path: string, limit = PAGE): Promise<{ relations: readonly NativeRelation[]; truncated: boolean }> { return this.#ask({ op: "outgoing", path, limit }); }
+  async relations(path: string, limit = PAGE): Promise<{ relations: readonly NativeRelation[]; truncated: boolean }> { return this.#ask({ op: "outgoing", path, limit: count(limit) }); }
 
   /** Whose rights and whose files these are. */
   get of(): { readonly project: string; readonly principal: string; readonly commit: string } { return { project: this.#scope.project, principal: this.#scope.principal, commit: this.commit }; }
