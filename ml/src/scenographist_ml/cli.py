@@ -53,17 +53,20 @@ def _times() -> dict[str, object]:
 
 
 def _evaluate(root: Path, check: bool) -> dict[str, object]:
+    from .evaluation.challenge import report  # noqa: PLC0415
     from .evaluation.compare import baselines  # noqa: PLC0415
     from .runtime.artifacts import pretty  # noqa: PLC0415
 
-    out, where = baselines(), root / "contracts/ml/scene-cue/baseline-results.v1.json"
-    if not where.parent.is_dir():
+    where = root / "contracts/ml/scene-cue"
+    if not where.is_dir():
         raise Refusal("NOT_IN_REPOSITORY", "run it in the repository, or name it with --root")
-    if not check:
-        where.write_bytes(pretty(out))
-    elif not where.is_file() or where.read_bytes() != pretty(out):
-        raise Refusal("RESULTS_STALE", "run `sceno-ml evaluate` and review the difference")
-    return dict(out)
+    results = {"baseline-results.v1.json": baselines(), "challenge-results.v1.json": report()}
+    for name, out in results.items():
+        if not check:
+            (where / name).write_bytes(pretty(out))
+        elif not (where / name).is_file() or (where / name).read_bytes() != pretty(out):
+            raise Refusal("RESULTS_STALE", "run `sceno-ml evaluate` and review the difference")
+    return {**results["baseline-results.v1.json"], "challenge": results["challenge-results.v1.json"]}
 
 
 def _rehearse(recipe: Path) -> dict[str, object]:
@@ -91,34 +94,37 @@ def _request(args: argparse.Namespace) -> dict[str, object]:
     from .ranker.train import request_for  # noqa: PLC0415
 
     recipe = _recipe(args.recipe)
-    return dict(draft(request_for(args.data, recipe, args.revision, args.resume_sha256), recipe))
+    return dict(draft(request_for(args.data, recipe, args.revision, args.resume_sha256, args.run), recipe))
 
 
 def _train(args: argparse.Namespace) -> dict[str, object]:
     import signal  # noqa: PLC0415
 
     from .canonical import parse_json  # noqa: PLC0415
-    from .ranker import authority, train  # noqa: PLC0415
+    from .ranker import (  # noqa: PLC0415
+        authority,
+        lifecycle,
+        train,
+    )
     from .ranker.checkpoint import read_manifest  # noqa: PLC0415
     from .ranker.model import build, parameters  # noqa: PLC0415
 
-    recipe, stop = _recipe(args.recipe), False
-
-    def halt(*_: object) -> None:
-        nonlocal stop
-        stop = True
-
-    signal.signal(signal.SIGINT, halt)
+    recipe, asked = _recipe(args.recipe), set[int]()
+    for number in (signal.SIGINT, signal.SIGTERM):
+        signal.signal(number, lambda n, _: asked.add(n))
+    # Ctrl+C cancels at the next step. A request to end, as from a scheduler, pauses after the epoch.
+    signals = train.Signals(cancelled=lambda: signal.SIGINT in asked, paused=lambda: signal.SIGTERM in asked)
     size = parameters(build(recipe.architecture, recipe.seed))
     verifier = authority.signed(parse_json(args.grant.read_bytes()), recipe, authority.REVIEWED_AUTHORITY, parameters=size)
     out = train.train(args.data, args.out, recipe, args.revision, verifier=verifier, resume=args.resume, resume_sha256=args.resume_sha256,
-                      cancelled=lambda: stop)  # fmt: skip
+                      signals=signals)  # fmt: skip
     p = out.progress
-    done = args.out / "best"
-    # A cancelled run has no result, only epochs to go on from.
-    where = done if done.exists() else max(args.out.glob("epoch-*"))
+    state = lifecycle.history(args.out)[-1].state
+    # Only a finished run has a result. The others have epochs to go on from, or nothing.
+    where = args.out / "best" if state == "finished" else max(args.out.glob("epoch-*"), default=None)
     return {"stop": out.stop, "epochs": p.epoch, "steps": p.step, "bestValidationLoss": p.best, "bestEpoch": p.best_epoch, "seconds": p.seconds,
-            "finished": where == done, "checkpoint": str(where), "checkpointSha256": read_manifest(where)["sha256"]}  # fmt: skip
+            "state": state,
+            "checkpoint": str(where) if where else None, "checkpointSha256": read_manifest(where)["sha256"] if where else None}  # fmt: skip
 
 
 def _after(args: argparse.Namespace) -> dict[str, object]:
@@ -135,7 +141,9 @@ def _ranker_commands(sub: Any) -> None:
     resume = ("--resume-sha256", {"help": "digest of the paused run to go on from"})
     checkpoint = ("checkpoint", {"type": Path}), ("sha256", {"help": "digest of its manifest"}), data
     own: dict[str, tuple[str, tuple[Any, ...]]] = {
-        "request": ("print what an owner has to sign before a run, without any signature", (recipe, data, revision, resume)),
+        "request": ("print what an owner has to sign before a run, without any signature", (
+            recipe, data, revision, resume, ("--run", {"required": True, "help": "name of the folder that the run will write"}),
+        )),
         "train": ("train under a signed permission; refused without one", (
             recipe, data, revision, resume, ("--grant", {"type": Path, "required": True}), ("--out", {"type": Path, "required": True}),
             ("--resume", {"type": Path}),
