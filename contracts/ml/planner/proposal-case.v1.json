@@ -199,6 +199,7 @@
    ],
    "candidatesSha256": "3c79382756d8bc67591b4a6caff3ed6a020293609ff549a25ba277c38e93e478",
    "contextSha256": null,
+   "drafts": null,
    "model": null,
    "notAllowed": [],
    "ranking": {
@@ -769,15 +770,19 @@
      },
      "schema": "scenographist-model.rank-response/v1",
      "scorer": {
-      "id": "wishes/1",
+      "id": "wishes/2",
       "learned": false
      },
      "uncertainty": {
       "margin": 0.0016750217386215238,
-      "tie": false
+      "tie": false,
+      "unbeaten": [
+       "cand-f2da1c072dfd7c1d"
+      ],
+      "wishesConflict": false
      }
     },
-    "scorer": "wishes/1",
+    "scorer": "wishes/2",
     "weights": null
    },
    "solver": {
@@ -830,6 +835,6 @@
   },
   "schema": "sceno.model.layout-proposal/v1",
   "status": "proposed",
-  "sha256": "9146c79fd4d6872640237cc20e064e49a1352e7476662ba6ad9fce68f839175c"
+  "sha256": "6b586d5fd93e0e7b9c4c20d5141b758c97957a85229f5ee0cc2d406695485cf0"
  }
 }

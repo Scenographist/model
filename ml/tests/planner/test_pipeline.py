@@ -462,6 +462,8 @@ def test_the_validation_tasks_with_the_real_program() -> None:
 
     native = Recorded().native
     assert native is not None
-    found: Any = measure(native)
-    assert found["proposalsThatBreakARule"] == found["proposalsWhereAbstentionWasExpected"] == 0
-    assert found["tasks"] > 100
+    # What is left has no layout within 3 m among 20,000 random ones for each task.
+    for name, none, some in (("validation", 34, 71), ("test", 44, 77), ("challenge", 24, 96)):
+        found: Any = measure(native, name)
+        assert found["proposalsThatBreakARule"] == found["proposalsWhereAbstentionWasExpected"] == 0
+        assert (found["counts"]["unanswerable abstained"], found["counts"]["answerable proposed"]) == (none, some)

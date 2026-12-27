@@ -10,41 +10,41 @@
   "threads": 4
  },
  "scorers": {
-  "wishes/1": {
+  "wishes/2": {
    "count": 838,
-   "p50Ms": 1.101293,
-   "p95Ms": 1.671012,
-   "maxMs": 2.023102
+   "p50Ms": 1.226498,
+   "p95Ms": 2.343306,
+   "maxMs": 3.275082
   },
   "product-reference/1": {
    "count": 838,
-   "p50Ms": 0.88198,
-   "p95Ms": 1.204851,
-   "maxMs": 1.450051
+   "p50Ms": 0.998959,
+   "p95Ms": 1.438209,
+   "maxMs": 4.143621
   },
   "shuffled/1": {
    "count": 838,
-   "p50Ms": 0.750791,
-   "p95Ms": 0.984799,
-   "maxMs": 1.21875
+   "p50Ms": 0.867665,
+   "p95Ms": 1.57792,
+   "maxMs": 2.450682
   },
-  "worst-first/1": {
+  "worst-first/2": {
    "count": 838,
-   "p50Ms": 1.083134,
-   "p95Ms": 1.6498,
-   "maxMs": 3.00738
+   "p50Ms": 1.33364,
+   "p95Ms": 3.00846,
+   "maxMs": 3.50792
   },
   "pairwise-linear/1:random-weights": {
    "count": 838,
-   "p50Ms": 1.743982,
-   "p95Ms": 2.344616,
-   "maxMs": 4.265522
+   "p50Ms": 1.942995,
+   "p95Ms": 3.315594,
+   "maxMs": 5.62884
   },
   "compact-set/1:random-weights": {
    "count": 838,
-   "p50Ms": 2.056227,
-   "p95Ms": 2.902966,
-   "maxMs": 6.905619
+   "p50Ms": 2.458296,
+   "p95Ms": 3.87214,
+   "maxMs": 15.551888
   }
  }
 }

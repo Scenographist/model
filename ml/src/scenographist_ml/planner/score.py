@@ -25,7 +25,7 @@ def product_reference(task: Task, candidates: Sequence[Candidate]) -> list[float
 
 #: Points lost for each unit of a feature. Chosen by hand from the meaning of the units, not fitted to labels.
 WISH_WEIGHTS: Mapping[str, float] = {
-    "distanceMissMetres": 1.0, "heightMissMetres": 1.0, "cueMissSeconds": 1.0, "objectsTouched": 0.1, "moved": 0.05,
+    "distanceMissMetres": 1.0, "heightMissMetres": 1.0, "cueMissSeconds": 1.0, "objectsTouched": 0.1, "op:cue": 0.1, "moved": 0.05,
 }  # fmt: skip
 
 
@@ -54,8 +54,10 @@ def worst_first(task: Task, candidates: Sequence[Candidate]) -> list[float]:
     return [-s for s in wishes(task, candidates)]
 
 
+#: The first version did not count changed cues, so an edit that moved a cue for nothing tied with one that did not.
+WISHES = "wishes/2"
 BASELINES: Mapping[str, Scorer] = {
-    "wishes/1": wishes, "product-reference/1": product_reference, "shuffled/1": shuffled, "worst-first/1": worst_first,
+    WISHES: wishes, "product-reference/1": product_reference, "shuffled/1": shuffled, "worst-first/2": worst_first,
 }  # fmt: skip
 
 
