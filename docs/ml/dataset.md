@@ -19,8 +19,9 @@ Nine kinds of task, 24 samples each: exhibition, stage, circulation, immersive, 
 ## Rules
 
 - **Hard rules and wishes are apart.** Edits that break a rule stay in the set, with the reason, as negative examples.
-- **Families stay together.** One room and its variants go to one split, by the product's own rule. A repeated family, an equal scene, or a layout that differs by less than about a quarter of a metre in two splits stops the build.
+- **Families stay together.** One room and its variants go to one split, by the product's own rule. A repeated family, an equal scene, or a layout whose objects are all within 25 cm of another one's, in two splits, stops the build.
 - **Labels can't leak.** A sample never holds a label. Labels of the test split are in a folder of their own, and training still runs where that folder is missing. Retrieval gets training briefs only.
+- **No hint in the text.** The kind of task is in the manifest only, because "infeasible" in a sample would give the answer away. The committed fixture shows labels of training families only.
 - **Withdrawal.** A manifest built with a withdrawn source leaves out everything made from it.
 - **Training is not granted.** Every sample says so, and the reader refuses any other value.
 
