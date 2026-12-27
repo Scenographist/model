@@ -1,0 +1,127 @@
+"""A length in metres from a flat drawing, or a reason why there is none.
+
+The rules are those of `src/multimodal/measure.ts`: one stated dimension sets the
+scale, and a second, independent one has to agree with it. Without both there is
+no number. A shared file of cases keeps the two the same.
+"""
+
+import math
+import re
+from collections.abc import Sequence
+from dataclasses import dataclass
+from typing import Literal
+
+from .observe import Observation
+
+type Axis = Literal["width", "depth", "height"]
+SIGMAS = 3.0
+STATED_TO = 0.0005
+AXIS_DEGREES = 2.0
+MAX_RELATIVE = 0.05
+_AXES: dict[str, tuple[Axis, Axis]] = {"plan": ("width", "depth"), "elevation": ("width", "height")}
+_UNIT = {"mm": 0.001, "cm": 0.01, "m": 1.0}
+
+
+@dataclass(frozen=True, slots=True)
+class Measured:
+    metres: float
+    sigma: float
+    metres_per_unit: float
+    anchor: str
+    witnesses: tuple[str, ...]
+    target: str
+
+
+@dataclass(frozen=True, slots=True)
+class Abstained:
+    reason: str
+
+
+def read_dimension(text: str) -> tuple[Axis | None, float] | None:
+    """`width 4.2 m` or `4200 mm`. No comma, because it means two things, and no number without a unit."""
+    m = re.fullmatch(r"(?:(width|depth|height) )?([0-9]{1,6}(?:\.[0-9]{1,4})?) ?(mm|cm|m)", text)
+    if not m:
+        return None
+    metres = float(m[2]) * _UNIT[m[3]]
+    axis: Axis | None = {"width": "width", "depth": "depth", "height": "height"}.get(m[1] or "")  # type: ignore[assignment]
+    return (axis, metres) if 0 < metres <= 1000 else None
+
+
+def _length(o: Observation) -> float:
+    return math.dist(o.points[0], o.points[1])
+
+
+def _direction(o: Observation) -> int | None:
+    """0 along x, 1 along y, None for a slanted line."""
+    dx, dy = (abs(o.points[1][k] - o.points[0][k]) for k in (0, 1))
+    limit = math.tan(math.radians(AXIS_DEGREES))
+    return 0 if dx > 0 and dy <= dx * limit else 1 if dy > 0 and dx <= dy * limit else None
+
+
+def _same_line(a: Observation, b: Observation) -> bool:
+    reach = SIGMAS * math.hypot(a.sigma, b.sigma)
+
+    def near(p: int, q: int) -> bool:
+        return math.dist(a.points[p], b.points[q]) <= reach
+
+    return (near(0, 0) and near(1, 1)) or (near(0, 1) and near(1, 0))
+
+
+def _relative(o: Observation) -> float:
+    return float(2 * o.sigma**2 / _length(o) ** 2)
+
+
+def measure(target: str, axis: Axis, found: Sequence[Observation]) -> Measured | Abstained:
+    if not found:
+        return Abstained("target-not-found")
+    first = found[0].source
+    if any((o.source.sha256, o.source.page, o.source.project) != (first.sha256, first.page, first.project) for o in found):
+        return Abstained("mixed-sources")
+    if first.view == "none":
+        return Abstained("no-geometry")
+    if first.view == "perspective":
+        return Abstained("perspective-view")
+    lines = [o for o in found if o.kind == "segment" and _length(o) > 0]
+    named = [o for o in lines if o.label == target]
+    if len(named) != 1:
+        return Abstained("duplicate-object" if named else "target-not-found")
+    wanted, axes = named[0], _AXES[first.view]
+    along = _direction(wanted)
+    if along is None:
+        return Abstained("not-along-an-axis")
+    if axis not in axes:
+        return Abstained("axis-not-in-view")
+    if axes[along] != axis:
+        return Abstained("axis-mislabeled")
+
+    stated = [(o, d[0], d[1], _direction(o)) for o in lines if (d := read_dimension(o.label))]
+    if any(a is not None and way is not None and axes[way] != a for _, a, _, way in stated):
+        return Abstained("axis-mislabeled")
+    # A drawing can be stretched, so only dimensions along the same direction count.
+    usable = sorted(((o, m) for o, _, m, way in stated if way == along), key=lambda s: (-_length(s[0]), s[0].id))
+    if not usable:
+        return Abstained("missing-scale")
+    anchor, known = usable[0]
+    per_unit = known / _length(anchor)
+    scale = _relative(anchor) + (STATED_TO / known) ** 2
+
+    def residual(o: Observation, metres: float) -> float:
+        return abs(_length(o) * per_unit - metres)
+
+    def spread(o: Observation, metres: float) -> float:
+        return metres * math.sqrt(_relative(o) + scale + (STATED_TO / metres) ** 2)
+
+    others = usable[1:]
+    if any(residual(o, m) > SIGMAS * spread(o, m) for o, m in others):
+        return Abstained("contradictory-references")
+    witnesses = [(o, m) for o, m in others if not _same_line(o, anchor)]
+    if not witnesses:
+        return Abstained("no-independent-witness")
+    strong = [o.id for o, m in witnesses if spread(o, m) / m <= MAX_RELATIVE]
+    if not strong:
+        return Abstained("witness-too-weak")
+    metres = _length(wanted) * per_unit
+    sigma = metres * math.sqrt(_relative(wanted) + scale)
+    if sigma / metres > MAX_RELATIVE:
+        return Abstained("too-uncertain")
+    return Measured(metres, sigma, per_unit, anchor.id, tuple(strong), wanted.id)
