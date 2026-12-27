@@ -59,4 +59,17 @@ Each network subtracts the mean and divides by the spread of every feature. Both
 
 ## Checkpoints
 
-Tensors are in safetensors. A manifest written last holds their digests and shapes, the recipe, code, data, features, environment and permission. Pickle is refused by content, a run that stopped halfway has no manifest and doesn't load, and only `trained` opens as a scorer. Random weights are `initial` and a run that hasn't ended is `paused`. A run that finished no epoch writes nothing. Time already spent counts when a run goes on.
+Tensors are in safetensors. A manifest holds their digests and shapes, the recipe, code, data, features, environment and permission. Pickle is refused by content, and only `trained` opens as a scorer. Random weights are `initial` and a run that hasn't ended is `paused`. A run that finished no epoch writes nothing. Time already spent counts when a run goes on.
+
+A checkpoint is written into a hidden folder, read back and checked. Then the permission is asked once more, and the folder gets its name in one step that can't replace another checkpoint. So a full disk or a killed process leaves nothing that opens, and the next run in that folder clears the hidden rest. Between the last question and the new name there is no lock on the permission: a withdrawal in that instant counts from the next question on.
+
+How a run ends, the strongest first:
+
+| End | Paused epochs of this run | `best` |
+| --- | --- | --- |
+| Permission withdrawn or run out | Removed | None |
+| Cancelled, also while the result is being written | The last two stay | None |
+| Fault, such as a full disk or a number that isn't finite | The last two stay | None |
+| Its own limit of time, steps, epochs or patience | The last two stay | Written |
+
+The permission is asked before every step. That takes 0.3 ms, and writing a paused `compact-set/1` 14 ms at the median and 49 ms at 95%. A folder takes one run at a time.
