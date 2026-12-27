@@ -28,15 +28,6 @@ packages = ["src/scenographist_ml"]
 required-version = ">=0.11"
 environments = ["sys_platform == 'linux'", "sys_platform == 'darwin' and platform_machine == 'arm64'"]
 
-# The CPU build on Linux. PyPI's Linux wheel brings several gigabytes of CUDA.
-[[tool.uv.index]]
-name = "pytorch-cpu"
-url = "https://download.pytorch.org/whl/cpu"
-explicit = true
-
-[tool.uv.sources]
-torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
-
 [tool.mypy]
 strict = true
 python_version = "3.12"
