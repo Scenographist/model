@@ -92,6 +92,12 @@ class ProjectionStore:
             need(False, "RIGHTS_EXPIRED", "a right has run out")
         return held.items
 
+    def check_current(self, projection: Projection, *, now_ms: int) -> None:
+        """A result can leave only under the exact projection used to compute it."""
+        self.items(projection.project, projection.use, epoch=projection.epoch, now_ms=now_ms)
+        need(self._held.get((projection.project, projection.use)) is projection, "ACCESS_WITHDRAWN", "the projection was replaced")
+        need(now_ms >= projection.issued_at, "RIGHTS_EXPIRED", "the projection is not yet valid")
+
     def derive[T](
         self,
         project: str,
