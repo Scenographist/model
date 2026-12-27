@@ -101,8 +101,19 @@ fn a_file_becomes_places_in_metres() {
     let axes = table.axes.unwrap();
     assert!((axes[0][2] - 1.0).abs() < 1e-12 && (axes[2][0] + 1.0).abs() < 1e-12);
     assert_eq!(g.nodes.iter().map(|n| n.in_scene).collect::<Vec<_>>(), [true, true, true, true, false]);
-    assert_eq!(g.cameras, [Camera::Perspective { yfov: 0.7, aspect: Some(1.5) }]);
-    assert_eq!(g.lights, [Light { kind: "spot", outer_cone: Some(0.3) }]);
+    assert_eq!(g.cameras, [Camera::Perspective { yfov: 0.7, aspect: Some(1.5), near: 0.1, far: None }]);
+    assert_eq!(
+        g.lights,
+        [Light {
+            name: None,
+            kind: "spot",
+            color: [1.0; 3],
+            intensity: 1.0,
+            range: None,
+            inner_cone: Some(0.0),
+            outer_cone: Some(0.3)
+        }]
+    );
     assert_eq!((g.nodes[3].light, g.nodes[2].camera, table.mesh), (Some(0), Some(0), Some(0)));
     assert_eq!(
         g.motions,
@@ -159,7 +170,7 @@ fn a_matrix_is_read_by_columns() {
         json!([1, 0, 0, 0, 1, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]),
     ] {
         let g = turned(m).unwrap();
-        assert!(g.nodes[1].axes.is_none() && g.unread.iter().any(|u| u.contains("shears or mirrors")));
+        assert!(g.nodes[1].axes.is_none() && g.unread.iter().any(|u| u.contains("sheared or mirrored")));
     }
     assert_eq!(turned(json!([1, 0, 0, 1, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])).unwrap_err().code, Code::MalformedInput);
     refused(Code::MalformedInput, "has a matrix and", |j| {
@@ -469,4 +480,211 @@ fn small_rules_that_random_damage_seldom_meets() {
         (g.motions[0].positions.as_slice(), g.unread.as_slice()),
         ([[0.5, -0.5, -0.5]].as_slice(), ["CUBICSPLINE between keys".to_owned()].as_slice())
     );
+}
+
+/// Each was a hang or a huge answer once, and the steps did not show it.
+#[test]
+fn small_files_do_not_take_long() {
+    let start = std::time::Instant::now();
+    // The library copies the bounds once for each part of a mesh that names them.
+    refused(Code::MalformedInput, "do not have 3 numbers", |j| {
+        j["accessors"][0]["min"] = json!(vec![0; 200_000]);
+        let p = j["meshes"][0]["primitives"][0].clone();
+        j["meshes"][0]["primitives"] = json!(vec![p; 8000]);
+    });
+    let names: Vec<String> = (0..100_000).map(|i| i.to_string()).collect();
+    assert_eq!(with(|j| j["extensionsUsed"] = json!(names)).unwrap().unread.len(), 100_000);
+    assert!(start.elapsed().as_secs() < 20, "{:?}", start.elapsed());
+    // 30 movements of 40,000 keys out of the same bytes.
+    let mut b = data();
+    for i in 0..40_000u32 {
+        b.extend((i as f32).to_le_bytes());
+    }
+    let mut j = scene();
+    j["buffers"][0]["byteLength"] = json!(b.len());
+    j["bufferViews"].as_array_mut().unwrap().push(json!({ "buffer": 0, "byteOffset": 200, "byteLength": 160_000 }));
+    j["accessors"][2] = json!({ "bufferView": 3, "componentType": 5126, "count": 13_333, "type": "SCALAR", "min": [0], "max": [13_332] });
+    j["accessors"][3] = json!({ "bufferView": 3, "componentType": 5126, "count": 13_333, "type": "VEC3" });
+    let nodes = vec![json!({}); 80];
+    let channels: Vec<Value> =
+        (5..85).map(|n| json!({ "sampler": 0, "target": { "node": n, "path": "translation" } })).collect();
+    j["nodes"].as_array_mut().unwrap().extend(nodes);
+    j["animations"][0]["channels"] = json!(channels);
+    // The keys go beyond 10 km.
+    assert_eq!(go(&file(&j.to_string(), &b), Look::Nothing).unwrap_err().code, Code::OutOfBounds);
+    j["nodes"].as_array_mut().unwrap().iter_mut().for_each(|n| n["scale"] = json!([0.1, 0.1, 0.1]));
+    let small: Vec<u8> =
+        b[..200].iter().copied().chain((0..40_000u32).flat_map(|i| (i as f32 / 8.0).to_le_bytes())).collect();
+    j["accessors"][2]["max"] = json!([1666.5]);
+    let e = go(&file(&j.to_string(), &small), Look::Nothing).unwrap_err();
+    assert!(e.code == Code::LimitExceeded && e.detail.contains("keys of movement"), "{e}");
+}
+
+/// By hand from "Accessors" and "Meshes" of the specification of glTF 2.0.
+#[test]
+fn data_that_breaks_its_layout_is_refused() {
+    refused(Code::MalformedInput, "has a step", |j| {
+        j["bufferViews"][1]["byteStride"] = json!(4);
+        j["accessors"][1]["count"] = json!(18);
+    });
+    refused(Code::MalformedInput, "has a step", |j| j["bufferViews"][2]["byteStride"] = json!(4));
+    refused(Code::MalformedInput, "aligned", |j| j["bufferViews"][1]["byteOffset"] = json!(95));
+    refused(Code::MalformedInput, "aligned", |j| {
+        j["bufferViews"][1]["byteLength"] = json!(74);
+        j["accessors"][1]["byteOffset"] = json!(1);
+    });
+    refused(Code::MalformedInput, "aligned", |j| {
+        j["accessors"][0]["count"] = json!(7);
+        j["bufferViews"][0]["byteStride"] = json!(13);
+    });
+    refused(Code::MalformedInput, "has a matrix", |j| {
+        j["nodes"][1] = json!({ "matrix": [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] })
+    });
+    // The index 255 of one byte is no vertex, also when there is one with that number.
+    let mut b: Vec<u8> = (0..256 * 3).flat_map(|_| 0.5f32.to_le_bytes()).collect();
+    for (index, good) in [(254u8, true), (255, false)] {
+        b.truncate(3072);
+        b.extend([0, 1, index, 0]);
+        let j = json!({
+            "asset": { "version": "2.0" }, "buffers": [{ "byteLength": 3076 }],
+            "bufferViews": [{ "buffer": 0, "byteLength": 3072 }, { "buffer": 0, "byteOffset": 3072, "byteLength": 3 }],
+            "accessors": [{ "bufferView": 0, "componentType": 5126, "count": 256, "type": "VEC3", "min": [0.5, 0.5, 0.5], "max": [0.5, 0.5, 0.5] }, { "bufferView": 1, "componentType": 5121, "count": 3, "type": "SCALAR" }],
+            "meshes": [{ "primitives": [{ "attributes": { "POSITION": 0 }, "indices": 1 }] }],
+        });
+        assert_eq!(go(&file(&j.to_string(), &b), Look::Nothing).is_ok(), good, "{index}");
+    }
+}
+
+#[test]
+fn broken_rules_and_lost_things_are_named() {
+    let says = |what: &str, edit: &dyn Fn(&mut Value)| {
+        let g = with(edit).unwrap_or_else(|e| panic!("{what}: {e}"));
+        assert!(g.problems.iter().any(|p| p.contains(what)), "{what}: {:?}", g.problems);
+        g
+    };
+    says("other bounds", &|j| j["accessors"][2]["max"] = json!([2]));
+    says("other bounds", &|j| j["accessors"][2].as_object_mut().unwrap().remove("min").map_or((), |_| ()));
+    says("other bounds", &|j| j["accessors"][0]["max"] = json!([0.5, 0.5, 0.6]));
+    says("normalized", &|j| j["accessors"][0]["normalized"] = json!(true));
+    says("scene 0 names node 1", &|j| j["scenes"][0]["nodes"] = json!([0, 1]));
+    says("scene 0 names node 3", &|j| j["scenes"][0]["nodes"] = json!([0, 3, 3]));
+    says("another number of values", &|j| j["meshes"][0]["primitives"][0]["attributes"]["NORMAL"] = json!(3));
+    says("picture 0", &|j| j["images"][0] = json!({ "name": "none" }));
+    says("picture 0", &|j| {
+        j["bufferViews"].as_array_mut().unwrap().push(json!({ "buffer": 0, "byteOffset": 190, "byteLength": 20 }));
+        j["images"][0] = json!({ "bufferView": 3, "mimeType": "image/png" });
+    });
+    says("fade outside its edge", &|j| {
+        j["extensions"]["KHR_lights_punctual"]["lights"][0]["spot"]["innerConeAngle"] = json!(0.3)
+    });
+    let deep = format!("{}1{}", "[".repeat(200), "]".repeat(200));
+    let text = scene().to_string().replace(r#""id":"table-1""#, &format!(r#""id":"table-1","x":{deep}"#));
+    assert_ne!(text, scene().to_string());
+    let g = go(&file(&text, &data()), Look::Nothing).unwrap();
+    assert!(g.nodes[1].id.is_none() && g.problems[0].contains("extras of node 1"));
+
+    // An extension is found wherever it is, unless it is in `extras`.
+    let g = says("does not list", &|j| j["nodes"][0]["extensions"] = json!({ "EXT_mesh_gpu_instancing": { "a": 1 } }));
+    assert_eq!(g.unread, ["extension EXT_mesh_gpu_instancing"]);
+    let g = says("KHR_draco", &|j| {
+        j["meshes"][0]["primitives"][0]["extensions"] = json!({ "KHR_draco_mesh_compression": {} })
+    });
+    assert_eq!(g.unread, ["extension KHR_draco_mesh_compression"]);
+    let g = says("KHR_lights_punctual", &|j| j["extensionsUsed"] = json!([]));
+    assert!(g.unread.is_empty());
+    assert!(with(|j| j["nodes"][1]["extras"] = json!({ "extensions": { "x": 1 } })).unwrap().problems.is_empty());
+
+    // Lists where records belong, wherever they are.
+    refused(Code::MalformedInput, "a list", |j| j["asset"] = json!([null, null, null, null, null, "2.0"]));
+    refused(Code::MalformedInput, "a list", |j| j["nodes"][4] = json!([]));
+    refused(Code::MalformedInput, "a list", |j| {
+        j["materials"][0]["pbrMetallicRoughness"]["baseColorTexture"] = json!([0])
+    });
+}
+
+#[test]
+fn cameras_and_lights_come_whole() {
+    let light = json!({ "name": "key", "type": "spot", "color": [1, 0.5, 0], "intensity": 5000, "range": 3, "spot": { "innerConeAngle": 0.1, "outerConeAngle": 0.5 } });
+    let g = with(|j| {
+        j["extensions"]["KHR_lights_punctual"]["lights"][0] = light;
+        // Not a whole number of 32 bits, and allowed here.
+        j["cameras"][0]["perspective"]["zfar"] = json!(10_000_000_000u64);
+    })
+    .unwrap();
+    let want = Light {
+        name: Some("key".into()),
+        kind: "spot",
+        color: [1.0, 0.5, 0.0],
+        intensity: 5000.0,
+        range: Some(3.0),
+        inner_cone: Some(0.1),
+        outer_cone: Some(0.5),
+    };
+    assert_eq!(g.lights, [want]);
+    assert_eq!(g.cameras, [Camera::Perspective { yfov: 0.7, aspect: Some(1.5), near: 0.1, far: Some(1e10) }]);
+    refused(Code::MalformedInput, "another kind", |j| j["cameras"][0]["type"] = json!("orthographic"));
+    refused(Code::MalformedInput, "cannot be", |j| j["cameras"][0]["perspective"]["znear"] = json!(-1));
+    refused(Code::MalformedInput, "cannot be", |j| j["cameras"][0]["perspective"]["zfar"] = json!(0.05));
+    refused(Code::MalformedInput, "cannot be", |j| {
+        j["extensions"]["KHR_lights_punctual"]["lights"][0]["range"] = json!(0)
+    });
+}
+
+/// A child that is turned by 45 degrees about y looks to (-1, 0, -1). Its parent moves that direction.
+#[test]
+fn a_mirror_or_a_stretch_above_leaves_no_turn() {
+    let turned = |scale: Value| {
+        let s = std::f64::consts::FRAC_PI_8;
+        with(|j| {
+            j["nodes"] = json!([{ "scale": scale, "children": [1] }, { "rotation": [0, s.sin(), 0, s.cos()] }, { "scale": [-1, 1, 1] }]);
+            j["animations"] = json!([]);
+            j["scenes"][0]["nodes"] = json!([0]);
+        })
+        .unwrap()
+    };
+    let look = |n: &Node| n.world.linear.map(|r| -r[2]);
+    for (scale, aim, exact) in [
+        ([1, 1, 1], [-1.0, -1.0], true),
+        ([3, 3, 3], [-3.0, -3.0], true),
+        ([-1, 1, 1], [1.0, -1.0], false),
+        ([4, 1, 1], [-4.0, -1.0], false),
+    ] {
+        let g = turned(json!(scale));
+        let got = look(&g.nodes[1]);
+        let r = std::f64::consts::FRAC_1_SQRT_2;
+        assert!((got[0] - aim[0] * r).abs() < 1e-12 && (got[2] - aim[1] * r).abs() < 1e-12, "{got:?}");
+        assert_eq!(g.nodes[1].axes.is_some(), exact, "{scale:?}");
+        assert!(g.nodes[2].axes.is_none() && g.unread.iter().any(|u| u.contains("sheared or mirrored")));
+    }
+    refused(Code::OutOfBounds, "node 1 moves", |j| {
+        j["nodes"][1].as_object_mut().unwrap().remove("mesh");
+        j["nodes"][0]["scale"] = json!([9000, 1, 1]);
+    });
+}
+
+#[test]
+fn names_of_files_are_decoded_once() {
+    for good in ["oak.png", "a/b.png", "oak%20table.png", "h%C3%A9.png", "100%25.png", "a%2Fb.png"] {
+        assert!(stays_beside(good), "{good}");
+    }
+    for bad in [
+        "",
+        "../a",
+        "%2e%2e/a",
+        "a%2F..%2Fb",
+        "%2Fetc",
+        "c%3A/a",
+        "a%5Cb",
+        "%",
+        "%4",
+        "%zz",
+        "%+1",
+        "a%00",
+        "%ff",
+        "a?b",
+        "a#b",
+        "http://a",
+    ] {
+        assert!(!stays_beside(bad), "{bad}");
+    }
 }

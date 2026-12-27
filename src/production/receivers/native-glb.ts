@@ -4,6 +4,7 @@
  */
 import type { P3 } from '../../spatial/geometry/exact.ts';
 import { SCENE, transform, type Mat3 } from '../../spatial/geometry/frames.ts';
+import { bounded, Budget } from '../bounded.ts';
 import { item, type Item, type Readback } from './contract.ts';
 
 /** First item and count. */
@@ -13,7 +14,7 @@ export interface NativeNode {
   /** Reached from the scene that the file shows. */
   readonly inScene: boolean; readonly extended: boolean;
   readonly linear: Mat3; readonly origin: P3;
-  /** The turn alone, or null when a matrix shears or mirrors. */
+  /** The turn in the world without scale, or null when the node is sheared or mirrored there. */
   readonly axes: Mat3 | null;
   readonly mesh: number | null; readonly camera: number | null; readonly light: number | null;
 }
@@ -34,8 +35,9 @@ export interface NativeGlb {
   readonly meshes: readonly { readonly name: string | null; readonly primitives: readonly { readonly positions: Range; readonly triangles: Range | null; readonly material: number | null }[]; readonly surface: NativeSurface | null }[];
   readonly materials: readonly { readonly name: string | null; readonly images: readonly number[] }[];
   readonly images: readonly { readonly name: string | null; readonly mimeType: string | null; readonly uri: string | null }[];
-  readonly cameras: readonly { readonly kind: 'perspective' | 'orthographic'; readonly yfov: number | null; readonly aspect: number | null }[];
-  readonly lights: readonly { readonly kind: string; readonly outerCone: number | null }[];
+  readonly cameras: readonly { readonly kind: 'perspective' | 'orthographic'; readonly yfov: number | null; readonly aspect: number | null; readonly near: number | null; readonly far: number | null }[];
+  /** Candela, or lux for a directional light; metres; radians from the axis. */
+  readonly lights: readonly { readonly name: string | null; readonly kind: string; readonly color: P3; readonly intensity: number; readonly range: number | null; readonly innerCone: number | null; readonly outerCone: number | null }[];
   readonly motions: readonly { readonly node: number; readonly times: readonly number[]; readonly positions: readonly P3[]; readonly interpolation: string }[];
   /** `staysBeside: false`: the name leads out of the folder, or is an address. */
   readonly files: readonly { readonly uri: string; readonly staysBeside: boolean }[];
@@ -45,8 +47,13 @@ export interface NativeGlb {
 }
 
 const micro = (x: number) => Math.round(x * 1e6) / 1e6;
-/** `positions` is section 2 of the answer. A file that leads elsewhere is never called found. */
-export function readbackOf(g: NativeGlb, positions: Float64Array, siblings: readonly string[] = [], gateMm = 36): Readback {
+/** `positions` is section 2 of the answer. A file that leads elsewhere is never called found. Many nodes can name one mesh, so the same budget as in `readGlb` counts every copy. */
+export const readbackOf = (g: NativeGlb, positions: Float64Array, siblings: readonly string[] = [], gateMm = 36): Readback => bounded('MALFORMED_GLB', 0, () => record(g, positions, siblings, gateMm));
+/** The program says `staysBeside` only if this can be decoded. */
+const fileName = (uri: string) => { try { return decodeURIComponent(uri); } catch { return uri; } };
+function record(g: NativeGlb, positions: Float64Array, siblings: readonly string[], gateMm: number): Readback {
+  const budget = new Budget('MALFORMED_GLB');
+  budget.take(g.nodes.length, 'nodes');
   const at = (n: NativeNode, p: P3) => transform(n.linear, p).map((x, k) => x + n.origin[k]!) as unknown as P3;
   const ending = (mime: string | null) => (mime === 'image/png' ? '.png' : mime === 'image/jpeg' ? '.jpg' : '');
   const picture = (i: number) => { const { uri, name, mimeType } = g.images[i]!; return uri ?? (name ? `${name}${/\.\w+$/.test(name) ? '' : ending(mimeType)}` : 'embedded'); };
@@ -54,7 +61,7 @@ export function readbackOf(g: NativeGlb, positions: Float64Array, siblings: read
   g.nodes.forEach((n, i) => {
     if (n.groupFor !== null || (n.mesh === null && n.camera === null && !n.extended && n.id === null)) return;
     const parts = n.mesh === null ? null : g.meshes[n.mesh]!.primitives, corners = new Map<string, P3>();
-    for (const { positions: [start, count] } of parts ?? []) for (let k = start; k < start + count; k++) { const p: P3 = [positions[3 * k]!, positions[3 * k + 1]!, positions[3 * k + 2]!]; corners.set(p.join(), at(n, p)); }
+    for (const { positions: [start, count] } of parts ?? []) { budget.take(3 * count, `node ${i}`); for (let k = start; k < start + count; k++) { const p: P3 = [positions[3 * k]!, positions[3 * k + 1]!, positions[3 * k + 2]!]; corners.set(p.join(), at(n, p)); } }
     // As in `readGlb`: a group stands for the object that it is made for.
     let up = n.parent, group = up === null ? null : g.nodes[up]!.groupFor;
     if (group !== null && group === n.id) { up = g.nodes[up!]!.parent; group = up === null ? null : g.nodes[up]!.groupFor; }
@@ -67,5 +74,5 @@ export function readbackOf(g: NativeGlb, positions: Float64Array, siblings: read
       motion: m ? { times: m.times.map(micro), positions: m.positions.map((p) => (above ? at(above, p) : p)) } : null,
     }));
   });
-  return { format: 'glb', by: { name: 'sceno-native glb.read', version: '1', build: null, options: 'none', plugins: {} }, evidence: 'file', frame: SCENE, declaredUnit: 'm', items, fps: null, openings: [], files: g.files.map(({ uri, staysBeside }) => ({ path: uri, found: staysBeside && siblings.includes(uri) })), problems: g.problems, unread: g.unread };
+  return { format: 'glb', by: { name: 'sceno-native glb.read', version: '1', build: null, options: 'none', plugins: {} }, evidence: 'file', frame: SCENE, declaredUnit: 'm', items, fps: null, openings: [], files: g.files.map(({ uri, staysBeside }) => ({ path: uri, found: staysBeside && (siblings.includes(uri) || siblings.includes(fileName(uri))) })), problems: g.problems, unread: g.unread };
 }

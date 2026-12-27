@@ -9,17 +9,19 @@ use gltf_json::accessor::{ComponentType, Type};
 use gltf_json::animation::{Interpolation, Property};
 use gltf_json::mesh::{Mode, Semantic};
 use gltf_json::validation::{Checked, Validate};
-use sceno_geometry::transform::{determinant, multiply};
+use sceno_geometry::transform::determinant;
 use sceno_geometry::{Aabb, Affine, Mesh as Surface, Solid, Topology, topology};
 use sceno_types::*;
 use serde::Deserialize;
-use std::collections::HashMap;
 use std::collections::hash_map::Entry;
+use std::collections::{HashMap, HashSet};
 
 pub const MAX_BYTES: usize = 256 << 20;
 pub const MAX_JSON_BYTES: usize = 32 << 20;
 /// How far a rotation may be from unit length. `f32` numbers are within 1e-6.
 const UNIT: f64 = 1e-4;
+/// Keys of movement in one file. They go into the answer as text.
+const MAX_KEYS: usize = 1_000_000;
 
 /// How closely the surface of each mesh is looked at.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -71,7 +73,7 @@ pub struct Node {
     /// Has an extension, known or not.
     pub extended: bool,
     pub world: Affine,
-    /// The turn without scale, or `None` when a matrix shears or mirrors.
+    /// The turn in the world without scale, or `None` when the node is sheared or mirrored there.
     pub axes: Option<M3>,
     pub mesh: Option<u32>,
     pub camera: Option<u32>,
@@ -117,12 +119,24 @@ pub enum Camera {
     Perspective {
         yfov: f64,
         aspect: Option<f64>,
+        /// Metres.
+        near: f64,
+        far: Option<f64>,
     },
     Orthographic,
 }
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Light {
+    pub name: Option<String>,
     pub kind: &'static str,
+    /// Linear red, green and blue.
+    pub color: P3,
+    /// Candela, or lux for a directional light.
+    pub intensity: f64,
+    /// Metres, or `None` for no end.
+    pub range: Option<f64>,
+    /// Radians from the axis to where the light starts to fade, for a spot.
+    pub inner_cone: Option<f64>,
     /// Radians from the axis to the edge, for a spot.
     pub outer_cone: Option<f64>,
 }
@@ -135,12 +149,27 @@ pub struct Motion {
     pub interpolation: &'static str,
 }
 
+/// `%20` and the like, once. `None` if that is no text.
+fn decoded(uri: &str) -> Option<String> {
+    let (b, mut out, mut i) = (uri.as_bytes(), Vec::with_capacity(uri.len()), 0);
+    while let Some(&c) = b.get(i) {
+        if c == b'%' {
+            let two = b.get(i + 1..i + 3).filter(|x| x.iter().all(u8::is_ascii_hexdigit))?;
+            out.push(u8::from_str_radix(str::from_utf8(two).ok()?, 16).ok()?);
+            i += 3;
+        } else {
+            out.push(c);
+            i += 1;
+        }
+    }
+    String::from_utf8(out).ok()
+}
 /// Is this the name of a file beside this one, and nothing that leads elsewhere?
 pub fn stays_beside(uri: &str) -> bool {
-    !uri.is_empty()
-        && !uri.contains(['\\', ':', '%', '?', '#'])
-        && !uri.chars().any(char::is_control)
-        && uri.split('/').all(|part| !part.is_empty() && part != "." && part != "..")
+    let Some(name) = decoded(uri).filter(|_| !uri.contains(['?', '#'])) else { return false };
+    !name.contains(['\\', ':'])
+        && !name.chars().any(char::is_control)
+        && name.split('/').all(|part| !part.is_empty() && part != "." && part != "..")
 }
 
 // `gltf-json` keeps numbers of places as `f32`. In the file they are decimals, so they are read once more as `f64`.
@@ -150,6 +179,8 @@ struct Exact {
     nodes: Vec<ExactNode>,
     #[serde(default)]
     cameras: Vec<ExactCamera>,
+    #[serde(default)]
+    accessors: Vec<Bounds>,
     #[serde(default)]
     extensions: ExactExtensions,
 }
@@ -161,14 +192,26 @@ struct ExactNode {
     matrix: Option<[f64; 16]>,
 }
 #[derive(Deserialize)]
+struct Bounds {
+    min: Option<Vec<f64>>,
+    max: Option<Vec<f64>>,
+}
+#[derive(Deserialize)]
 struct ExactCamera {
+    #[serde(rename = "type")]
+    kind: String,
     perspective: Option<ExactPerspective>,
+    orthographic: Option<serde::de::IgnoredAny>,
 }
 #[derive(Deserialize)]
 struct ExactPerspective {
     yfov: f64,
     #[serde(rename = "aspectRatio")]
     aspect: Option<f64>,
+    #[serde(rename = "znear")]
+    near: f64,
+    #[serde(rename = "zfar")]
+    far: Option<f64>,
 }
 #[derive(Deserialize, Default)]
 struct ExactExtensions {
@@ -182,10 +225,15 @@ struct ExactLights {
 }
 #[derive(Deserialize)]
 struct ExactLight {
+    color: Option<P3>,
+    intensity: Option<f64>,
+    range: Option<f64>,
     spot: Option<ExactSpot>,
 }
 #[derive(Deserialize)]
 struct ExactSpot {
+    #[serde(rename = "innerConeAngle")]
+    inner: Option<f64>,
     #[serde(rename = "outerConeAngle")]
     outer: Option<f64>,
 }
@@ -240,11 +288,12 @@ fn chunks<'a>(file: &'a [u8], unread: &mut Notes) -> Result<(&'a [u8], Option<&'
 }
 
 #[derive(Default)]
-struct Notes(Vec<String>);
+struct Notes(Vec<String>, HashSet<String>);
 impl Notes {
-    fn add(&mut self, what: impl Into<String>) {
-        let what = what.into();
-        if !self.0.contains(&what) {
+    fn add(&mut self, what: impl Into<String> + AsRef<str>) {
+        if !self.1.contains(what.as_ref()) {
+            let what = what.into();
+            self.1.insert(what.clone());
             self.0.push(what);
         }
     }
@@ -252,11 +301,13 @@ impl Notes {
 
 struct Reader<'a> {
     root: &'a gltf::Root,
+    bounds: &'a [Bounds],
     data: Option<&'a [u8]>,
     limits: Limits,
     /// Values that may still be read. Many accessors can name the same bytes.
     vertices_left: usize,
     triangles_left: usize,
+    keys_left: usize,
     positions: Vec<P3>,
     triangles: Vec<Tri>,
     known_positions: HashMap<usize, Range>,
@@ -273,7 +324,8 @@ fn take(left: &mut usize, n: usize, what: &str) -> Result<()> {
 }
 impl<'a> Reader<'a> {
     /// The bytes that an accessor may read, where it starts in them, its step and count.
-    fn view(&self, i: usize, want: Type) -> Result<(&'a gltf::Accessor, &'a [u8], Layout)> {
+    /// Only data of vertices may have a step.
+    fn view(&self, i: usize, want: Type, vertices: bool) -> Result<(&'a gltf::Accessor, &'a [u8], Layout)> {
         let a = self.root.accessors.get(i).ok_or_else(|| Error::malformed(format!("there is no accessor {i}")))?;
         if a.sparse.is_some() {
             return unsupported(format!("accessor {i} is sparse"));
@@ -302,13 +354,23 @@ impl<'a> Reader<'a> {
             return bad(format!("accessor {i} is empty"));
         }
         let stride = v.byte_stride.as_ref().map(|s| s.0);
+        if stride.is_some() && !vertices {
+            return bad(format!("accessor {i} is no data of vertices, and its view has a step"));
+        }
+        let item = match &a.component_type {
+            Checked::Valid(t) => t.0.size(),
+            Checked::Invalid => return bad(format!("accessor {i} holds numbers of an unknown type")),
+        };
+        if !start.is_multiple_of(item) || !offset.is_multiple_of(item) || stride.is_some_and(|s| !s.is_multiple_of(4)) {
+            return bad(format!("accessor {i} is not aligned to its numbers"));
+        }
         Ok((a, bytes, Layout { offset, stride, count, endian: Endian::Little }))
     }
     fn is_float(a: &gltf::Accessor) -> bool {
         matches!(&a.component_type, Checked::Valid(t) if t.0 == ComponentType::F32)
     }
-    fn points(&mut self, i: usize) -> Result<Vec<P3>> {
-        let (a, bytes, layout) = self.view(i, Type::Vec3)?;
+    fn points(&mut self, i: usize, vertices: bool) -> Result<Vec<P3>> {
+        let (a, bytes, layout) = self.view(i, Type::Vec3, vertices)?;
         if !Self::is_float(a) {
             return unsupported(format!("accessor {i} holds places in another type than 32-bit floats"));
         }
@@ -317,15 +379,14 @@ impl<'a> Reader<'a> {
         Ok(read_positions(bytes, ScalarType::F32, layout, &self.limits).map_err(name)?.points)
     }
     fn times(&mut self, i: usize) -> Result<Vec<f64>> {
-        let (a, bytes, layout) = self.view(i, Type::Scalar)?;
+        let (a, bytes, layout) = self.view(i, Type::Scalar, false)?;
         if !Self::is_float(a) {
             return unsupported(format!("accessor {i} holds times in another type than 32-bit floats"));
         }
         take(&mut self.vertices_left, layout.count, "points")?;
-        let step = layout.stride.unwrap_or(4);
         let mut out = reserve(layout.count, "times")?;
         for k in 0..layout.count {
-            let at = k.checked_mul(step).and_then(|x| x.checked_add(layout.offset));
+            let at = k.checked_mul(4).and_then(|x| x.checked_add(layout.offset));
             let Some(x) = at.and_then(|at| word(bytes, at)) else {
                 return bad(format!("accessor {i}: its items do not fit into {} bytes", bytes.len()));
             };
@@ -338,21 +399,27 @@ impl<'a> Reader<'a> {
         if out.first().is_some_and(|t| *t < 0.0) || out.windows(2).any(|w| w[0] >= w[1]) {
             self.problems.add(format!("the times of accessor {i} do not increase from 0"));
         }
+        let ends = [f64::INFINITY, f64::NEG_INFINITY];
+        let [least, most] = out.iter().fold(ends, |[a, b], t| [a.min(*t), b.max(*t)]);
+        self.bounded(i, &[least], &[most]);
         Ok(out)
+    }
+    /// Compares the bounds that the file states with those that are there, as 32-bit floats.
+    fn bounded(&mut self, i: usize, min: &[f64], max: &[f64]) {
+        let same = |stated: &Option<Vec<f64>>, real: &[f64]| {
+            stated.as_ref().is_some_and(|s| s.iter().map(|x| *x as f32).eq(real.iter().map(|x| *x as f32)))
+        };
+        if !same(&self.bounds[i].min, min) || !same(&self.bounds[i].max, max) {
+            self.problems.add(format!("accessor {i} states other bounds than its points have"));
+        }
     }
     fn places(&mut self, i: usize) -> Result<Range> {
         if let Some(r) = self.known_positions.get(&i) {
             return Ok(*r);
         }
-        let points = self.points(i)?;
-        let stated =
-            |v: &Option<serde_json::Value>| v.as_ref().and_then(|v| serde_json::from_value::<[f32; 3]>(v.clone()).ok());
-        let a = &self.root.accessors[i];
+        let points = self.points(i, true)?;
         let around = Aabb::of(&points);
-        let real = [around.min, around.max].map(|p| p.map(|x| x as f32));
-        if [stated(&a.min), stated(&a.max)] != real.map(Some) {
-            self.problems.add(format!("accessor {i} states other bounds than its points have"));
-        }
+        self.bounded(i, &around.min, &around.max);
         let r = Range { start: self.positions.len(), count: points.len() };
         self.positions.try_reserve(points.len()).map_err(|_| Error::new(Code::OutOfMemory, "no memory for points"))?;
         self.positions.extend(points);
@@ -367,7 +434,7 @@ impl<'a> Reader<'a> {
         }
         let start = self.triangles.len();
         let count = if let Some(i) = indices {
-            let (a, bytes, layout) = self.view(i, Type::Scalar)?;
+            let (a, bytes, layout) = self.view(i, Type::Scalar, false)?;
             let kind = match &a.component_type {
                 Checked::Valid(t) if t.0 == ComponentType::U8 => IndexType::U8,
                 Checked::Valid(t) if t.0 == ComponentType::U16 => IndexType::U16,
@@ -377,6 +444,14 @@ impl<'a> Reader<'a> {
             take(&mut self.triangles_left, layout.count / 3, "triangles")?;
             let name = |e: Error| Error::new(e.code, format!("accessor {i}: {}", e.detail));
             let read = read_indices(bytes, kind, layout, vertices, &self.limits).map_err(name)?.triangles;
+            let restart = match kind {
+                IndexType::U8 => u32::from(u8::MAX),
+                IndexType::U16 => u32::from(u16::MAX),
+                IndexType::U32 => u32::MAX,
+            };
+            if read.iter().flatten().any(|x| *x == restart) {
+                return bad(format!("accessor {i} has the index {restart}, which starts a new strip"));
+            }
             self.triangles
                 .try_reserve(read.len())
                 .map_err(|_| Error::new(Code::OutOfMemory, "no memory for triangles"))?;
@@ -436,8 +511,17 @@ impl<'a> Reader<'a> {
     }
 }
 
-/// The place of a node in its parent, and its turn.
-fn local(i: usize, n: &ExactNode) -> Result<(Affine, Option<M3>)> {
+/// The turn in a matrix that turns and makes larger, and nothing else.
+fn turn_of(linear: &M3) -> Option<M3> {
+    let length = [0, 1, 2].map(|c| (0..3).map(|r| linear[r][c].powi(2)).sum::<f64>().sqrt());
+    let axes = linear.map(|row| [0, 1, 2].map(|c| row[c] / length[c]));
+    let slant = [(0, 1), (0, 2), (1, 2)]
+        .iter()
+        .any(|(a, b)| (0..3).map(|r| axes[r][*a] * axes[r][*b]).sum::<f64>().abs() > UNIT);
+    (!slant && determinant(&axes) > 0.0).then_some(axes)
+}
+/// The place of a node in its parent.
+fn local(i: usize, n: &ExactNode) -> Result<Affine> {
     let name = |e: Error| match e.code {
         Code::MalformedInput => Error::new(Code::Unsupported, format!("node {i} is flattened to nothing")),
         c => Error::new(c, format!("node {i}: {}", e.detail)),
@@ -451,13 +535,7 @@ fn local(i: usize, n: &ExactNode) -> Result<(Affine, Option<M3>)> {
         }
         // By columns in the file.
         let linear: M3 = [0, 1, 2].map(|r| [0, 1, 2].map(|c| m[4 * c + r]));
-        let a = Affine::new(linear, [m[12], m[13], m[14]]).map_err(name)?;
-        let length = [0, 1, 2].map(|c| (0..3).map(|r| linear[r][c].powi(2)).sum::<f64>().sqrt());
-        let axes = linear.map(|row| [0, 1, 2].map(|c| row[c] / length[c]));
-        let slant = [(0, 1), (0, 2), (1, 2)]
-            .iter()
-            .any(|(a, b)| (0..3).map(|r| axes[r][*a] * axes[r][*b]).sum::<f64>().abs() > UNIT);
-        return Ok((a, (!slant && determinant(&axes) > 0.0).then_some(axes)));
+        return Affine::new(linear, [m[12], m[13], m[14]]).map_err(name);
     }
     let q = n.rotation.unwrap_or([0.0, 0.0, 0.0, 1.0]);
     let length = q.iter().map(|x| x * x).sum::<f64>().sqrt();
@@ -472,10 +550,10 @@ fn local(i: usize, n: &ExactNode) -> Result<(Affine, Option<M3>)> {
     ];
     let s = n.scale.unwrap_or([1.0; 3]);
     let linear = turn.map(|row| [0, 1, 2].map(|k| row[k] * s[k]));
-    Ok((Affine::new(linear, n.translation.unwrap_or_default()).map_err(name)?, Some(turn)))
+    Affine::new(linear, n.translation.unwrap_or_default()).map_err(name)
 }
 
-fn nodes(root: &gltf::Root, exact: &[ExactNode], work: &mut Work) -> Result<Vec<Node>> {
+fn nodes(root: &gltf::Root, exact: &[ExactNode], problems: &mut Notes, work: &mut Work) -> Result<Vec<Node>> {
     let n = root.nodes.len();
     work.take(n as u64)?;
     let mut parent: Vec<Option<u32>> = vec![None; n];
@@ -490,8 +568,14 @@ fn nodes(root: &gltf::Root, exact: &[ExactNode], work: &mut Work) -> Result<Vec<
     }
     let mut out = reserve(n, "nodes")?;
     for (i, (node, e)) in root.nodes.iter().zip(exact).enumerate() {
-        let (world, axes) = local(i, e)?;
-        let extras: Option<serde_json::Value> = node.extras.as_ref().and_then(|x| serde_json::from_str(x.get()).ok());
+        let world = local(i, e)?;
+        let extras: Option<serde_json::Value> = match node.extras.as_ref().map(|x| serde_json::from_str(x.get())) {
+            Some(Err(_)) => {
+                problems.add(format!("the extras of node {i} cannot be read, so its id is not known"));
+                None
+            }
+            x => x.and_then(std::result::Result::ok),
+        };
         let text = |k: &str| extras.as_ref().and_then(|x| x.get(k)).and_then(|x| x.as_str()).map(str::to_owned);
         out.push(Node {
             name: node.name.clone(),
@@ -501,7 +585,7 @@ fn nodes(root: &gltf::Root, exact: &[ExactNode], work: &mut Work) -> Result<Vec<
             in_scene: false,
             extended: node.extensions.is_some(),
             world,
-            axes,
+            axes: None,
             mesh: node.mesh.map(|m| m.value() as u32),
             camera: node.camera.map(|c| c.value() as u32),
             light: node
@@ -517,11 +601,11 @@ fn nodes(root: &gltf::Root, exact: &[ExactNode], work: &mut Work) -> Result<Vec<
     while let Some(&i) = queue.get(at) {
         at += 1;
         if let Some(p) = out[i].parent.map(|p| p as usize) {
-            let (up, turn) = (out[p].world, out[p].axes);
+            let up = out[p].world;
             let me = &mut out[i];
             me.world = up.after(&me.world).map_err(|e| Error::new(e.code, format!("node {i}: {}", e.detail)))?;
-            me.axes = turn.zip(me.axes).map(|(a, b)| multiply(&a, &b));
         }
+        out[i].axes = turn_of(&out[i].world.linear);
         check_point(&out[i].world.origin, i)
             .map_err(|e| Error::new(e.code, format!("node {i} is beyond ±{MAX_COORDINATE_M} m")))?;
         queue.extend(root.nodes[i].children.iter().flatten().map(|c| c.value()));
@@ -533,6 +617,14 @@ fn nodes(root: &gltf::Root, exact: &[ExactNode], work: &mut Work) -> Result<Vec<
         root.scenes.iter().enumerate().filter(|(i, _)| root.scene.is_none_or(|s| s.value() == *i)).collect();
     for r in shown.iter().flat_map(|(_, s)| &s.nodes) {
         out[r.value()].in_scene = true;
+    }
+    for (i, s) in root.scenes.iter().enumerate() {
+        let mut seen = HashSet::new();
+        for r in &s.nodes {
+            if out[r.value()].parent.is_some() || !seen.insert(r.value()) {
+                problems.add(format!("scene {i} names node {}, which has a parent or was named before", r.value()));
+            }
+        }
     }
     for i in queue {
         out[i].in_scene |= root.scenes.is_empty() || out[i].parent.is_some_and(|p| out[p as usize].in_scene);
@@ -547,7 +639,7 @@ pub fn read(file: &[u8], look: Look, limits: &Limits, work: &mut Work) -> Result
     let (mut unread, mut problems) = (Notes::default(), Notes::default());
     let (json, data) = chunks(file, &mut unread)?;
     work.take(file.len() as u64 / 64)?;
-    scan(json, work)?;
+    let used = scan(json, work)?;
     let broken = |e: serde_json::Error| Error::malformed(format!("the JSON is not glTF: {e}"));
     let root: gltf::Root = gltf::deserialize::from_slice(json).map_err(broken)?;
     let exact: Exact = serde_json::from_slice(json).map_err(broken)?;
@@ -572,6 +664,20 @@ pub fn read(file: &[u8], look: Look, limits: &Limits, work: &mut Work) -> Result
             }
         }
     }
+    // It also copies the bounds once for each part of a mesh that names them, so they have to be short.
+    for (i, (a, b)) in root.accessors.iter().zip(&exact.accessors).enumerate() {
+        let size = match a.type_ {
+            Checked::Valid(t) => t.multiplicity(),
+            Checked::Invalid => return bad(format!("accessor {i} has an unknown type")),
+        };
+        if [&b.min, &b.max].into_iter().flatten().any(|x| x.len() != size) {
+            return bad(format!("accessor {i} states bounds that do not have {size} numbers"));
+        }
+        let kind = a.component_type.as_ref();
+        if a.normalized && matches!(kind, Checked::Valid(t) if matches!(t.0, ComponentType::F32 | ComponentType::U32)) {
+            problems.add(format!("accessor {i} is normalized, which its numbers cannot be"));
+        }
+    }
     let mut first = None;
     root.validate(&root, gltf::Path::new, &mut |path, e| {
         first.get_or_insert_with(|| (path().to_string(), e));
@@ -582,6 +688,15 @@ pub fn read(file: &[u8], look: Look, limits: &Limits, work: &mut Work) -> Result
 
     let extensions = &root.extensions_used;
     extensions.iter().filter(|x| *x != "KHR_lights_punctual").for_each(|x| unread.add(format!("extension {x}")));
+    let listed: HashSet<&str> = extensions.iter().map(String::as_str).collect();
+    for x in used.into_iter().map(String::from_utf8_lossy).chain(root.extensions_required.iter().map(|x| x.into())) {
+        if !listed.contains(&*x) {
+            problems.add(format!("the file uses the extension {x} and does not list it"));
+            if x != "KHR_lights_punctual" {
+                unread.add(format!("extension {x}"));
+            }
+        }
+    }
     if !root.skins.is_empty() {
         unread.add("skins");
     }
@@ -590,12 +705,15 @@ pub fn read(file: &[u8], look: Look, limits: &Limits, work: &mut Work) -> Result
     {
         problems.add("the data in the file is longer than its buffer");
     }
+    let mut out_nodes = nodes(&root, &exact.nodes, &mut problems, work)?;
     let mut r = Reader {
         root: &root,
+        bounds: &exact.accessors,
         data,
         limits,
         vertices_left: limits.vertices,
         triangles_left: limits.triangles,
+        keys_left: limits.vertices.min(MAX_KEYS),
         positions: vec![],
         triangles: vec![],
         known_positions: HashMap::new(),
@@ -603,13 +721,12 @@ pub fn read(file: &[u8], look: Look, limits: &Limits, work: &mut Work) -> Result
         known_triangles: HashMap::new(),
         problems,
     };
-    let mut out_nodes = nodes(&root, &exact.nodes, work)?;
     let lights = root.extensions.as_ref().and_then(|x| x.khr_lights_punctual.as_ref()).map_or(&[][..], |l| &l.lights);
     if let Some(i) = out_nodes.iter().position(|n| n.light.is_some_and(|l| l as usize >= lights.len())) {
         return bad(format!("node {i} names a light that is not there"));
     }
     if out_nodes.iter().any(|n| n.axes.is_none()) {
-        unread.add("the turn of nodes with a matrix that shears or mirrors");
+        unread.add("the turn of nodes that are sheared or mirrored");
     }
     let mut meshes = reserve(root.meshes.len(), "meshes")?;
     for mesh in &root.meshes {
@@ -626,6 +743,10 @@ pub fn read(file: &[u8], look: Look, limits: &Limits, work: &mut Work) -> Result
                 unread.add("how points, lines, strips and fans are joined");
                 None
             };
+            let count = |i: usize| root.accessors.get(i).map(|a| a.count.0);
+            if p.attributes.values().any(|a| count(a.value()) != count(place.value())) {
+                r.problems.add(format!("mesh {} has a part with another number of values than places", meshes.len()));
+            }
             if p.attributes.len() > 1 {
                 unread.add("normals, texture coordinates and other data of vertices");
             }
@@ -686,7 +807,11 @@ pub fn read(file: &[u8], look: Look, limits: &Limits, work: &mut Work) -> Result
                 unread.add("movement passed on to children");
             }
             let Some(s) = a.samplers.get(c.sampler.value()) else { return bad("an animation has no sampler") };
-            let (times, mut positions) = (r.times(s.input.value())?, r.points(s.output.value())?);
+            if exact.nodes[node].matrix.is_some() {
+                return bad(format!("an animation moves node {node}, which has a matrix"));
+            }
+            let (times, mut positions) = (r.times(s.input.value())?, r.points(s.output.value(), false)?);
+            take(&mut r.keys_left, positions.len(), "keys of movement")?;
             work.take((times.len() + positions.len()) as u64)?;
             let (interpolation, each) = match s.interpolation {
                 Checked::Valid(Interpolation::Linear) => ("LINEAR", 1),
@@ -703,6 +828,11 @@ pub fn read(file: &[u8], look: Look, limits: &Limits, work: &mut Work) -> Result
             if each == 3 {
                 // A key holds a tangent, the value and a tangent.
                 positions = positions.into_iter().skip(1).step_by(3).collect();
+            }
+            let above = out_nodes[node].parent.map_or(Affine::IDENTITY, |p| out_nodes[p as usize].world);
+            for p in &positions {
+                check_point(&above.point(p), node)
+                    .map_err(|e| Error::new(e.code, format!("node {node} moves beyond ±{MAX_COORDINATE_M} m")))?;
             }
             motions.push(Motion { node: node as u32, times, positions, interpolation });
         }
@@ -727,14 +857,38 @@ pub fn read(file: &[u8], look: Look, limits: &Limits, work: &mut Work) -> Result
         .iter()
         .map(|i| Image { name: i.name.clone(), mime: i.mime_type.as_ref().map(|m| m.0.clone()), uri: outside(&i.uri) })
         .collect();
+    for (i, x) in root.images.iter().enumerate() {
+        let inside = x.buffer_view.map(|v| {
+            root.buffer_views.get(v.value()).is_some_and(|v| {
+                let end = v.byte_offset.unwrap_or_default().0.checked_add(v.byte_length.0);
+                let b = root.buffers.get(v.buffer.value());
+                b.is_some_and(|b| {
+                    let there = v.buffer.value() != 0
+                        || b.uri.is_some()
+                        || data.is_some_and(|d| d.len() as u64 >= b.byte_length.0);
+                    there && end.is_some_and(|e| e <= b.byte_length.0)
+                })
+            })
+        });
+        if inside == Some(false) || inside.is_some() == x.uri.is_some() {
+            r.problems.add(format!("picture {i} is nowhere, or in two places"));
+        }
+    }
     let buffers: Vec<String> = root.buffers.iter().filter_map(|b| outside(&b.uri)).collect();
     let mut cameras = vec![];
     for c in &exact.cameras {
+        let own = c.kind == "perspective";
+        if own != c.perspective.is_some() || own == c.orthographic.is_some() {
+            return bad(format!("a camera is {:?} and has the numbers of another kind", c.kind));
+        }
         cameras.push(match &c.perspective {
-            Some(p) if p.yfov > 0.0 && p.yfov < std::f64::consts::PI && p.aspect.is_none_or(|a| a > 0.0) => {
-                Camera::Perspective { yfov: p.yfov, aspect: p.aspect }
+            Some(p) => {
+                let angle = p.yfov > 0.0 && p.yfov < std::f64::consts::PI && p.aspect.is_none_or(|a| a > 0.0);
+                if !angle || p.near <= 0.0 || p.far.is_some_and(|f| f <= p.near) {
+                    return bad("a camera has an angle, an aspect ratio or a distance that cannot be");
+                }
+                Camera::Perspective { yfov: p.yfov, aspect: p.aspect, near: p.near, far: p.far }
             }
-            Some(_) => return bad("a camera has an angle or an aspect ratio that cannot be"),
             None => {
                 unread.add("orthographic cameras");
                 Camera::Orthographic
@@ -754,7 +908,27 @@ pub fn read(file: &[u8], look: Look, limits: &Limits, work: &mut Work) -> Result
         if outer.is_some_and(|a| !(a > 0.0 && a <= std::f64::consts::FRAC_PI_2)) {
             return bad("a spot light has an angle that cannot be");
         }
-        out_lights.push(Light { kind, outer_cone: outer });
+        let inner = e.spot.as_ref().filter(|_| spot).map(|s| s.inner.unwrap_or(0.0));
+        // Some programs write equal angles for an edge without a fade.
+        if inner.zip(outer).is_some_and(|(i, o)| !(0.0..o).contains(&i)) {
+            r.problems.add("a spot light starts to fade outside its edge");
+        }
+        let (color, intensity) = (e.color.unwrap_or([1.0; 3]), e.intensity.unwrap_or(1.0));
+        if color.iter().any(|x| *x < 0.0) || intensity < 0.0 || e.range.is_some_and(|x| x <= 0.0) {
+            return bad("a light has a colour, a strength or a range that cannot be");
+        }
+        if spot && e.spot.is_none() {
+            return bad("a spot light has no cone");
+        }
+        out_lights.push(Light {
+            name: l.name.clone(),
+            kind,
+            color,
+            intensity,
+            range: e.range,
+            inner_cone: inner,
+            outer_cone: outer,
+        });
     }
     out_nodes.shrink_to_fit();
     Ok(Glb {

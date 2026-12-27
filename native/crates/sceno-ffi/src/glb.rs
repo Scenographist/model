@@ -42,13 +42,27 @@ pub fn read(f: &Frame, limits: &Limits, work: &mut Work) -> Result<Vec<Section>>
             .cameras
             .iter()
             .map(|c| match c {
-                glb::Camera::Perspective { yfov, aspect } => {
-                    Camera { kind: "perspective", yfov: Some(*yfov), aspect: *aspect }
+                glb::Camera::Perspective { yfov, aspect, near, far } => {
+                    Camera { kind: "perspective", yfov: Some(*yfov), aspect: *aspect, near: Some(*near), far: *far }
                 }
-                glb::Camera::Orthographic => Camera { kind: "orthographic", yfov: None, aspect: None },
+                glb::Camera::Orthographic => {
+                    Camera { kind: "orthographic", yfov: None, aspect: None, near: None, far: None }
+                }
             })
             .collect(),
-        lights: g.lights.iter().map(|l| Light { kind: l.kind, outer_cone: l.outer_cone }).collect(),
+        lights: g
+            .lights
+            .iter()
+            .map(|l| Light {
+                name: l.name.as_deref(),
+                kind: l.kind,
+                color: l.color,
+                intensity: l.intensity,
+                range: l.range,
+                inner_cone: l.inner_cone,
+                outer_cone: l.outer_cone,
+            })
+            .collect(),
         motions: g
             .motions
             .iter()
@@ -83,7 +97,7 @@ struct Answer<'a> {
     materials: Vec<Material<'a>>,
     images: Vec<Image<'a>>,
     cameras: Vec<Camera>,
-    lights: Vec<Light>,
+    lights: Vec<Light<'a>>,
     motions: Vec<Motion<'a>>,
     files: Vec<File<'a>>,
     problems: &'a [String],
@@ -210,11 +224,18 @@ struct Camera {
     kind: &'static str,
     yfov: Option<f64>,
     aspect: Option<f64>,
+    near: Option<f64>,
+    far: Option<f64>,
 }
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct Light {
+struct Light<'a> {
+    name: Option<&'a str>,
     kind: &'static str,
+    color: P3,
+    intensity: f64,
+    range: Option<f64>,
+    inner_cone: Option<f64>,
     outer_cone: Option<f64>,
 }
 #[derive(Serialize)]
