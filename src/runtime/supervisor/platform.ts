@@ -20,7 +20,7 @@ export interface Plan {
   readonly limits: LaunchLimits;
 }
 export interface Command { readonly file: string; readonly args: readonly string[]; readonly env: Readonly<Record<string, string>>; /** Descriptors for 3, 4, 5 and so on. */ readonly fds: readonly number[] }
-export interface Usage { readonly bytes: number; readonly tasks: number }
+export interface Usage { readonly bytes: number; readonly tasks: number; /** Each process by its number and start time, so that a reused number is not taken for it. */ readonly members?: readonly string[] }
 
 export interface Platform {
   readonly name: 'bubblewrap' | 'seatbelt';
@@ -29,8 +29,8 @@ export interface Platform {
   command(plan: Plan): Command;
   /** What the process and all its descendants hold now, or null when that cannot be read. */
   usage(pid: number): Usage | null;
-  /** Kills what is left and says whether nothing is. */
-  end(pid: number, dir: string): Promise<boolean>;
+  /** Kills what is left and says whether nothing is. `members` were seen before, when the first process may be gone already. */
+  end(pid: number, dir: string, members?: readonly string[]): Promise<boolean>;
   /** A path that reaches the socket that is there now, even if the process puts something else in its place. Null while there is none. */
   pin(dir: string): { readonly path: string; close(): void } | null;
 }
@@ -49,6 +49,16 @@ const BWRAP = '/usr/bin/bwrap', PRLIMIT = '/usr/bin/prlimit', SETPRIV = '/usr/bi
 /** Opens a name without opening what it stands for. */
 const O_PATH = 0o10000000;
 const TMP_BYTES = 64 * 1024 ** 2;
+const GONE_MS = 20_000;
+
+/** Start time of a process, and whether it has given its memory back: a finished one that its parent has not collected holds none. */
+function statOf(pid: number): { start: string; released: boolean } | null {
+  let text: string;
+  try { text = readFileSync(`/proc/${pid}/stat`, 'utf8'); } catch { return null; }
+  // The name comes second, in brackets, and may hold anything.
+  const rest = text.slice(text.lastIndexOf(')') + 2).split(' ');
+  return { start: rest[19] ?? '', released: rest[0] === 'X' || (rest[0] === 'Z' && rest[17] === '1') };
+}
 
 export const linux: Platform = {
   name: 'bubblewrap',
@@ -89,14 +99,30 @@ export const linux: Platform = {
       }
     } catch { return null; }
     if (!parents.has(root)) return null;
-    const ours = (pid: number): boolean => { for (let p = pid, i = 0; p > 1 && i < 64; p = parents.get(p)?.parent ?? 0, i++) if (p === root) return true; return false; };
+    const children = new Map<number, number[]>();
+    for (const [pid, { parent }] of parents) children.set(parent, [...(children.get(parent) ?? []), pid]);
     let bytes = 0, tasks = 0;
-    for (const [pid, p] of parents) if (ours(pid)) { bytes += p.bytes; tasks += p.tasks; }
-    return { bytes, tasks };
+    const members: string[] = [];
+    // Each has one parent, so this visits every descendant once, at any depth.
+    for (const left = [root]; left.length;) {
+      const pid = left.pop()!, p = parents.get(pid)!;
+      bytes += p.bytes; tasks += p.tasks;
+      const start = statOf(pid)?.start;
+      if (start) members.push(`${pid}:${start}`);
+      left.push(...(children.get(pid) ?? []));
+    }
+    return { bytes, tasks, members };
   },
-  async end(pid, dir) {
+  async end(pid, dir, seen = []) {
+    const members = new Set([...seen, ...(linux.usage(pid)?.members ?? [])]);
     try { process.kill(-pid, 'SIGKILL'); } catch { /* the group is gone */ }
-    return sweep(dir);
+    if (!(await sweep(dir))) return false;
+    // A killed process still holds its memory for a while. The first process of the sandbox ends only after all others in it.
+    for (const end = performance.now() + GONE_MS; performance.now() < end; await new Promise((r) => setTimeout(r, 10))) {
+      for (const m of members) { const [n, start] = m.split(':'), now = statOf(Number(n)); if (!now || now.start !== start || now.released) members.delete(m); }
+      if (!members.size) return true;
+    }
+    return false;
   },
   pin(dir) {
     let fd: number;

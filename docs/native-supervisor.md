@@ -15,7 +15,12 @@ npm run --silent cli -- native --offline --fixture  # start, ask and end the no-
 4. **The sandbox is proven.** A probe starts under exactly the same rules and looks around. Any bad finding refuses the start.
 5. The model files are opened and hashed. They are given to the sandbox as open descriptors.
 6. Permission again. The process starts, and the socket and the runtime itself must report ready in time.
-7. The runtime's identity must match the profile, field for field. Only then can a prompt be sent.
+7. The program, its extra files and its folders must not have been written to since step 3.
+8. The runtime's identity must match the profile, field for field. Only then can a prompt be sent.
+
+A test authority can start only Node or the system's Python, with small scripts of this repository, no folder and no device. For a real grant the machine is read here and compared with the grant.
+
+Each request must have been taken from the budget by the gateway. Memory is judged once, before the load.
 
 There is no other runtime to fall back to, no download and no remote address. An endpoint of a supervised runtime is `owned:<name>`; the real socket is in a new private folder each time.
 
@@ -26,7 +31,7 @@ There is no other runtime to fall back to, no download and no remote address. An
 | State | Tested on Linux x86-64 | **Written, never run on a Mac** |
 | Network | None: its own empty network namespace | Rule: denied |
 | Files | `/usr`, the approved program and model, read-only | Rule: system libraries, the approved files |
-| Writes | 64 MiB in `/tmp`, its socket folder | Rule: its socket folder |
+| Writes | 64 MiB in `/tmp`, 64 MiB in its socket folder | Rule: its socket folder |
 | Other processes | Not visible | Visible by number only |
 | Environment | Five fixed values and what the launch names | The same |
 | Credentials | Refused by name in a launch, and never inherited | The same |
@@ -36,9 +41,9 @@ On both systems the probe decides. If the macOS rules turn out to be wrong, a st
 
 ## Limits and ends
 
-Every 100 ms the supervisor adds up the memory and threads of the process and all its descendants. It ends the process for too much memory, too many threads, too long a life or when it can no longer be read. A process can go over the memory limit between two looks. For CPU runtimes `strictMemory` also sets a kernel limit on private memory.
+Every 100 ms the supervisor adds up the memory and threads of the process and all its descendants. It ends the process for too much memory, too many threads, too many files in its socket folder, too long a life or when it can no longer be read. A process can go over a limit between two looks. For CPU runtimes `strictMemory` also sets a kernel limit on private memory.
 
-An end is a kill of the whole group, then a search for anything left. `released` is true only when nothing is. Otherwise the process is **quarantined** and this supervisor starts nothing more. If this program itself is killed, the kernel and a separate watcher end the runtime and remove its folder.
+An end is a kill of the whole group, then a search for anything left. `released` is true only when nothing is and every process of the sandbox has given its memory back, which can take seconds for a large model. Otherwise the process is **quarantined** and this supervisor starts nothing more. That also holds for the short probe. If this program itself is killed, the kernel and a separate watcher end the runtime and remove its folder.
 
 A restart is always a new, explicit load with every check from the start. Nothing restarts by itself.
 
@@ -54,6 +59,8 @@ Each step leaves a `sceno.model.supervisor-receipt/v1`: the step, digests, codes
 
 - There is no control group, so memory is watched and not capped for GPU runtimes. GPU memory is not watched here; each runtime gets its own limit.
 - There is no system call filter.
+- Folders of a runtime cannot be under `/home` or `/root`, because the sandbox must hide those.
+- A file of a runtime folder that is changed after the start is not noticed. Whoever can write there has to be trusted, so install it as another user.
 - `/usr` of this machine is visible, read-only.
 - The worker protocol `sceno.model.worker/v1` is internal. #222 defines the shared protocol; this one should move to it.
 

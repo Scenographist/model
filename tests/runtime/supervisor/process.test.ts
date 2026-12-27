@@ -1,10 +1,14 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { readdirSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { installNetworkGuard } from '../../../src/net/guard.ts';
+import { workerReady } from '../../../src/runtime/backends/worker/backend.ts';
+import { isFixtureLaunch } from '../../../src/runtime/supervisor/backend.ts';
+import { buildDigestOf, launchDigestOf, treeDigest } from '../../../src/runtime/supervisor/launch.ts';
 import { linux, type Platform } from '../../../src/runtime/supervisor/platform.ts';
 import { MAX_CRASHES, proveIsolation, Supervisor } from '../../../src/runtime/supervisor/process.ts';
 import { systemClock } from '../../../src/core/clock.ts';
@@ -12,7 +16,7 @@ import { workerRig, type WorkerRigOptions } from '../../../src/testing/native-wo
 import { NEEDS_SANDBOX, refusal, running, until } from './helpers.ts';
 
 installNetworkGuard('local-only', { relax: true });
-const text = { kind: 'text' } as const;
+const text = { kind: 'text' } as const, MB = 1024 ** 2;
 let made = 0;
 /** A name of its own for each rig, which its command line then holds through the identity. */
 const rig = (o: WorkerRigOptions = {}) => workerRig({ name: `t${process.pid}-${++made}`, ...o });
@@ -135,6 +139,75 @@ describe('a real process with no model', { skip: NEEDS_SANDBOX, concurrency: 3 }
     await assert.rejects(live.backend.countTokens('p', signal), { failure: 'NOT_AUTHORIZED' });
     await assert.rejects(live.backend.load(live.profile, signal), { failure: 'PROTOCOL_ERROR' });
     assert.deepEqual(await live.backend.unload(signal), { released: true });
+  });
+
+  it('the last request of a grant is answered, and the backend answers only what was paid for', async () => {
+    const budgets = { ...rig().grant.budgets, requests: 1 }, r = rig({ grant: { budgets } }), signal = AbortSignal.timeout(20_000);
+    await r.gateway.load();
+    assert.equal((await r.gateway.generate({ prompt: 'p', output: text })).ok, true);
+    assert.equal(await refusal(r.gateway.generate({ prompt: 'p', output: text })), 'BUDGET_EXHAUSTED');
+    const direct = rig();
+    await direct.backend.load(direct.profile, signal);
+    const request = { prompt: 'p', maxOutputTokens: 4, seed: 1, temperature: 0, stop: [], outputSchema: null } as const;
+    await assert.rejects((async () => { for await (const _ of direct.backend.generate(request, signal)); })(), { failure: 'NOT_AUTHORIZED' });
+    assert.deepEqual(await direct.backend.unload(signal), { released: true });
+  });
+
+  it('a test authority starts only an interpreter with small scripts of this repository', async () => {
+    const { launch } = rig(), dir = mkdtempSync(join(tmpdir(), 'sceno-rules-')), copy = join(dir, 'worker.mjs');
+    try {
+      copyFileSync(launch.support[0]!.path, copy);
+      const digest = 'a'.repeat(64);
+      assert.equal(isFixtureLaunch(launch), true);
+      for (const change of [{ program: { path: '/usr/bin/env', sha256: digest } }, { support: [{ ...launch.support[0]!, path: copy }] }, { trees: [{ path: '/opt/models/one', digest }] }, { devices: ['/dev/nvidia0'] }]) {
+        assert.equal(isFixtureLaunch({ ...launch, ...change }), false);
+        const r = rig({ launch: change });
+        assert.deepEqual([await refusal(r.gateway.load()), events(r.supervisor)], ['NOT_AUTHORIZED', []]);
+      }
+    } finally { rmSync(dir, { recursive: true }); }
+  });
+
+  it('a runtime file that is written to after it was checked is refused, also with the old content back', async () => {
+    const { launch } = rig(), dir = mkdtempSync(join(tmpdir(), 'sceno-rules-')), copy = join(dir, 'worker.mjs'), tree = join(dir, 'tree'), inTree = join(tree, 'part');
+    try {
+      copyFileSync(launch.support[0]!.path, copy);
+      mkdirSync(tree);
+      writeFileSync(inTree, 'one');
+      const signal = AbortSignal.timeout(40_000), mine = { ...launch, support: [{ ...launch.support[0]!, path: copy }], trees: [{ path: tree, digest: await treeDigest(tree, signal) }] };
+      const start = async (touch: string | null): Promise<string> => {
+        const supervisor = new Supervisor({ clock: systemClock });
+        const code = await refusal(supervisor.start({ name: 'touched', launch: mine, expected: { buildDigest: buildDigestOf(mine), launchDigest: launchDigestOf(mine) }, authorize: () => [], ready: workerReady, signal, open: async () => { if (touch) writeFileSync(touch, readFileSync(touch)); return null; } }));
+        assert.equal(await supervisor.endAll(), true);
+        return code;
+      };
+      assert.deepEqual([await start(null), await start(copy), await start(inTree)], ['OK', 'RUNTIME_MISMATCH', 'RUNTIME_MISMATCH']);
+    } finally { rmSync(dir, { recursive: true }); }
+  });
+
+  it('says that the memory is back only when no process holds any', async () => {
+    const memory = { requiredBytes: 128 * MB, limitBytes: 2048 * MB }, mark = `large-${process.pid}`;
+    const r = rig({ mode: 'large', profile: { memory }, limits: { memoryBytes: 2048 * MB }, launch: { env: { MARK: mark } } });
+    await r.gateway.load();
+    assert.ok(r.backend.process!.peakBytes > 1024 * MB);
+    const members = linux.usage(r.backend.process!.pid!)!.members!.map((m) => Number(m.split(':')[0]));
+    assert.ok(members.length >= 2);
+    await r.gateway.unload();
+    assert.equal(r.gateway.state, 'closed');
+    const held = members.filter((pid) => { try { return /^VmRSS:\s*[1-9]/m.test(readFileSync(`/proc/${pid}/status`, 'utf8')); } catch { return false; } });
+    assert.deepEqual(held, []);
+  });
+
+  it('a process that fills its socket folder is ended', async () => {
+    const r = rig({ mode: 'files' });
+    await r.gateway.load();
+    assert.ok(await until(() => r.backend.process!.state === 'stopped'));
+    assert.equal(r.backend.process!.endReason, 'files');
+  });
+
+  it('counts a process at any depth', async () => {
+    // Each shell waits for the next one.
+    const step = 'if [ "$1" -gt 0 ]; then /bin/sh -c "$0" "$0" "$(($1 - 1))"; :; else sleep 20; fi', child = spawn('/bin/sh', ['-c', step, step, '80'], { stdio: 'ignore', detached: true });
+    try { assert.ok(await until(() => (linux.usage(child.pid!)?.tasks ?? 0) >= 80)); } finally { process.kill(-child.pid!, 'SIGKILL'); }
   });
 
   it('two processes cannot have one name, and one that ended can be started again', async () => {
