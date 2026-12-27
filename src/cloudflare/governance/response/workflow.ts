@@ -1,8 +1,8 @@
 import { digestJson, HEX64 } from '../../../core/digest.ts';
 import { Refusal } from '../../../core/refusal.ts';
-import type { EvidencePort, Incident, Observation, Packet, Plan, Receipt, State } from './contract.ts';
+import type { Change, EvidencePort, Incident, Observation, Packet, Plan, Receipt, State } from './contract.ts';
 import { collect, describeIncident, incidentId, type Evidence } from './investigate.ts';
-import { packet, plan } from './packet.ts';
+import { laterChange, packet, plan } from './packet.ts';
 
 /** Every step that is allowed. Nothing leads to `resolved` except checked proof. */
 export const STEPS: Readonly<Record<State, readonly State[]>> = {
@@ -63,7 +63,11 @@ export interface Permission { readonly digest: string; readonly person: string; 
 
 /** Three good values within a moment prove nothing. */
 const PERIOD = 120_000;
-interface Case { incident: Incident; evidence: Evidence; plan: Plan | null; packet: Packet | null; receipts: Receipt[]; /** Every resource with an alert, and its limit. */ watched: ReadonlyMap<string, number>; closedAt: number | null }
+/** Values that end longer ago than this do not show that it is good now. */
+export const MAX_PROOF_AGE = 900_000;
+/** A receipt, and when the state that it speaks of was read back. */
+interface Seen { readonly receipt: Receipt; readonly targetRef: string; readonly at: number }
+interface Case { incident: Incident; evidence: Evidence; plan: Plan | null; packet: Packet | null; receipts: Seen[]; /** Every resource with an alert, and its limit. */ watched: ReadonlyMap<string, number>; closedAt: number | null }
 /** incident.investigate and remediation.plan, with their memory. Class L: it only computes. */
 export class Response {
   #port: EvidencePort; #now: () => number; #cases = new Map<string, Case>(); #log: { at: number; id: string; from: State | null; to: State; why: string }[] = [];
@@ -78,7 +82,7 @@ export class Response {
 
   /** The same environment, release and symptom is the same incident. Another release is another one. */
   investigate(input: { alertRef: string; windowRef: string; releaseRef: string | null }): Incident {
-    const evidence = collect(input, this.#port), old = this.#cases.get(incidentId(evidence.alert)) ?? null;
+    const evidence = collect(input, this.#port, this.#now()), old = this.#cases.get(incidentId(evidence.alert)) ?? null;
     // An expired plan is of no use: start again with fresh evidence. A question to a person does not expire.
     if (old?.plan && old.plan.action !== 'none' && old.plan.expiresAt <= this.#now() && ['proposed', 'published'].includes(old.incident.state)) this.#move(old, 'open', 'the plan expired');
     const next = describeIncident(evidence, old?.incident ?? null);
@@ -95,22 +99,37 @@ export class Response {
     c.plan = p; c.packet = packet(c.incident, p, c.evidence); return { plan: p, packet: c.packet };
   }
   published(id: string, numbers: { issue: number; upToDate?: boolean }): void { this.#move(this.#case(id), 'published', `issue ${numbers.issue}${numbers.upToDate === false ? ', which shows an earlier plan' : ''}`); }
-  /** What somebody did, on their own authority. It has to fit the plan, or a person's decision after an escalation. */
+  /** The state of a resource right now, asked of the port and never of the caller. */
+  #live(c: Case, ref: string): string | null { const { environment } = c.incident; return this.#port.services(environment).find((s) => s.environment === environment && s.ref === ref)?.stateDigest ?? null; }
+  /** Asks again, without changing anything: why the plan must not be carried out now, or null. */
+  outdated(id: string): 'later-change' | 'state' | 'unreadable' | null {
+    const { plan: p, evidence } = this.#case(id), blamed = evidence.changes.find((x: Change) => x.ref === p?.changeRef);
+    if (!p || !blamed) return null;
+    const e = this.#port.evidence(blamed.environment, blamed.at, this.#now());
+    if (laterChange(e.changes, blamed)) return 'later-change';
+    return e.unavailable.includes('changes') ? 'unreadable' : this.#live(this.#case(id), p.targetRef!) === p.stateDigest ? null : 'state';
+  }
+  /** What somebody did, on their own authority. It has to fit the plan, or a person's decision after an escalation. The state is read back, so a receipt alone moves nothing. */
   executed(id: string, r: Receipt): void {
     const c = this.#case(id), p = c.plan;
     if (!p || r.planRef !== p.ref || !/^person:[A-Za-z0-9._-]+$/.test(r.by) || r.at > this.#now() || r.at < p.createdAt || !HEX64.test(r.beforeDigest) || !HEX64.test(r.afterDigest)) throw new Refusal('INVALID_RECEIPT', 'the receipt does not belong to this plan, its time and a person, or has no state digests');
     if (p.action !== 'none' && r.at > p.expiresAt) throw new Refusal('STALE', 'the plan had expired');
     if (p.stateDigest !== null && r.beforeDigest !== p.stateDigest) throw new Refusal('STALE', 'the resource had changed since the plan');
-    this.#move(c, 'executed', r.outcome); c.receipts.push(r);
+    const targetRef = r.targetRef ?? p.targetRef ?? c.incident.resourceRef;
+    if (p.targetRef !== null && targetRef !== p.targetRef || !c.evidence.services.some((s) => s.ref === targetRef)) throw new Refusal('INVALID_RECEIPT', 'the receipt is about another resource');
+    if (!STEPS[c.incident.state].includes('executed')) throw new Refusal('WRONG_STATE', `an incident cannot go from ${c.incident.state} to executed`);
+    if (r.outcome === 'done' && this.#live(c, targetRef) !== r.afterDigest) throw new Refusal('NOT_SEEN', 'the live state is not the one in the receipt');
+    this.#move(c, 'executed', r.outcome); c.receipts.push({ receipt: { ...r }, targetRef, at: this.#now() });
   }
   /** Decides by values from after the repair, for every resource that had an alert. Without enough of them the incident stays unresolved. */
   verify(id: string, after: { observations: readonly Observation[]; unavailable: readonly string[] }): Incident {
-    const c = this.#case(id), r = c.receipts.at(-1), a = c.evidence.alert; if (!r || !['executed', 'unresolved'].includes(c.incident.state)) throw new Refusal('WRONG_STATE', 'there is no receipt to verify');
+    const c = this.#case(id), last = c.receipts.at(-1), a = c.evidence.alert; if (!last || !['executed', 'unresolved'].includes(c.incident.state)) throw new Refusal('WRONG_STATE', 'there is no receipt to verify');
+    const { receipt: r, targetRef } = last, was = c.evidence.services.find((s) => s.ref === targetRef)!.stateDigest, live = this.#live(c, targetRef), { toDigest } = c.plan!, now = this.#now();
     const proof = (ref: string, limit: number): string | null => {
-      const own = after.observations.filter((o) => o.environment === a.environment && o.metric === a.symptom && o.resourceRef === ref && o.at > r.at && o.at <= this.#now() && Number.isFinite(o.value)).sort((x, y) => x.at - y.at), last = own.slice(-3);
-      return new Set(last.map((o) => o.at)).size < 3 ? 'too few values after the repair' : last.some((o) => o.value > limit) ? 'the values are still over the limit' : last[2]!.at - last[0]!.at < PERIOD ? 'the values cover too short a time' : null;
+      const own = after.observations.filter((o) => o.environment === a.environment && o.metric === a.symptom && o.resourceRef === ref && o.at > last.at && o.at <= now && Number.isFinite(o.value)).sort((x, y) => x.at - y.at), three = own.slice(-3);
+      return new Set(three.map((o) => o.at)).size < 3 ? 'too few values after the repair' : three.some((o) => o.value > limit) ? 'the values are still over the limit' : three[2]!.at - three[0]!.at < PERIOD ? 'the values cover too short a time' : now - three[2]!.at > MAX_PROOF_AGE ? 'the newest value is too old' : null;
     };
-    const why = r.outcome !== 'done' ? 'the repair failed' : r.beforeDigest === r.afterDigest ? 'the receipt shows no change' : after.unavailable.length ? 'the metric source is not available' : [...c.watched].map(([ref, limit]) => proof(ref, limit)).find((x) => x !== null) ?? null;
+    const why = r.outcome !== 'done' ? 'the repair failed' : r.beforeDigest === r.afterDigest ? 'the receipt shows no change' : live !== r.afterDigest ? 'the live state is not the one in the receipt' : live === was ? 'the live state is still the one from the evidence' : toDigest !== null && live !== toDigest ? 'the live state is not the one that the plan leads to' : after.unavailable.length ? 'the metric source is not available' : [...c.watched].map(([ref, limit]) => proof(ref, limit)).find((x) => x !== null) ?? null;
     if (why === null) { this.#move(c, 'resolved', 'three good values'); c.closedAt = this.#now(); } else if (c.incident.state === 'executed') this.#move(c, 'unresolved', why);
     return c.incident;
   }
