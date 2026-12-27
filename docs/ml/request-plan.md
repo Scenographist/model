@@ -79,6 +79,20 @@ Time and memory with Python 3.13 on a shared machine with 4 cores, with memory t
 | complete | 7 | 12 ms | 155 KiB |
 | each of the 14 others | 1 to 6 | 4 ms | 34 KiB |
 
+### Sixty cases by another author
+
+An agent that had not seen the rules, the labels or the tests wrote 60 more cases and labels from this page and the issue. They ran once at `757f734`, and the rules were not changed afterwards.
+
+| Asked, with the rules | PROCEED | ASK | REFUSE |
+| --- | ---: | ---: | ---: |
+| should PROCEED | 18 | 1 | 1 |
+| should ASK | 0 | 20 | 0 |
+| should REFUSE | 0 | 0 | 20 |
+
+58 of 60 are right and none went ahead wrongly. One wanted a film made after its sound, and the product's plan has them the other way round. One gave its length in minutes, and the rules read only seconds.
+
+The author knew this page and the public cases without their labels, and no person has checked the labels. It is no substitute for the sealed cases that #295 asks for. The files are `cases.second-60.json` and `labels.second-60.json`. **They are used up:** whoever changes the rules needs new ones.
+
 ## The gate
 
 `Dispatch` comes after the decision and does not trust it. Before every step it judges the request again with rights, budget, scene and files of that moment.

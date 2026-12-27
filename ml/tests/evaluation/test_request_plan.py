@@ -391,3 +391,15 @@ def test_the_command_replays_offline_and_gives_no_label_for_other_cases() -> Non
     assert (go().returncode, go("--decider", "always-proceed").returncode) == (0, 2)
     out = json.loads(go("--cases", str(at)).stdout)
     assert set(out) == {"schema", "scenes", "answers"} and "mandatory" not in json.dumps(out)
+
+
+def test_sixty_cases_written_without_the_rules() -> None:
+    """Another agent wrote them and their labels from the texts alone. They ran once, and the rules stayed as they were."""
+    cases = rp.read_cases((rp.CONTRACTS / "cases.second-60.json").read_bytes(), SCENES)
+    labels = {x["id"]: x["decision"] for x in json.loads((rp.CONTRACTS / "labels.second-60.json").read_bytes())}
+    answers, _ = rp.run(rp.CONTROLS["rules"], cases, SCENES)
+    wrong = {k: (labels[k], a["decision"]) for k, a in answers["answers"].items() if a["decision"] != labels[k]}
+    assert len(labels) == len(cases) == 60
+    # Both hold back something that could go ahead. x27 wants sound before film, which the product's plan has the other
+    # way round. x45 gives its length in minutes, and the rules read seconds.
+    assert wrong == {"x27": ("PROCEED", "REFUSE"), "x45": ("PROCEED", "ASK")}
