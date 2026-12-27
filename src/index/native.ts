@@ -75,7 +75,8 @@ export class NativeIndexProcess {
 
   #stop(code: string): void {
     this.#dead ??= code;
-    this.#child.kill("SIGKILL");
+    // Without a number, kill would reach our own process group.
+    if (this.#child.pid !== undefined) this.#child.kill("SIGKILL");
     const waiting = this.#waiting;
     this.#waiting = null;
     if (waiting) { clearTimeout(waiting.timer); waiting.reject(new Refusal(this.#dead, "the native index gave no answer")); }

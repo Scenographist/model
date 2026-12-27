@@ -1,4 +1,6 @@
 export * from './functions.ts';
+export * from './native-adapters.ts';
+export * from './native-tools.ts';
 export * from './projection.ts';
 export * from './qualify.ts';
 export * from './specialists.ts';

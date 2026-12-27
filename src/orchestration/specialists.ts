@@ -38,7 +38,7 @@ const list = (text: string): readonly string[] => text.split(' ');
 export const SPECIALISTS: readonly Specialist[] = deepFreeze([
   {
     id: 'computational-geometry', functions: ['geometry'], responsibilities: ['bounds, polygons, meshes and distances', 'units and tolerance'],
-    areas: ['shared/units.ts', 'shared/blockout-geometry.ts', 'shared/world.ts', 'shared/native-cad/triangulate.ts', 'shared/lens/', 'shared/spatial-eval/', 'client/src/lib/geometry-measure.ts'],
+    areas: ['shared/units.ts', 'shared/blockout-geometry.ts', 'shared/world.ts', 'shared/native-cad/triangulate.ts', 'shared/lens/', 'shared/spatial-eval/', 'client/src/lib/geometry-measure.ts', 'native/crates/sceno-geometry/'],
     terms: list('polygon mesh vertex vertices triangle triangulate intersection perimeter winding concave convex watertight manifold sliver'), words: list('area bounding tolerance footprint topology distance clearance normal metre meter feet edge hole wall overlap gap surface volume scan point corner sightline measure'),
     context: ['the function and its callers', 'unit of every number', 'tolerance in use'], needs: NEEDS, outputs: ['cited answer', 'candidate patch and regression test'], validators: ['src/spatial/geometry/'],
     escalate: { when: 'a dimension is to be used for building or for a survey', pattern: /\b(as[- ]built|survey(ed|or)?|fabricat\w+|building permit)\b/i },
@@ -54,7 +54,7 @@ export const SPECIALISTS: readonly Specialist[] = deepFreeze([
   },
   {
     id: 'webgl-gpu', functions: ['offline-rendering', 'viewport'], responsibilities: ['shaders, buffers and frame time', 'memory of the graphics card', 'level of detail'],
-    areas: ['client/src/components/studio/world-renderer.ts', 'gpu/', 'native/cloud/', 'client/src/lib/lod-core.ts', 'client/src/lib/lod-limits.ts', 'client/src/lib/lod-optimize.ts', 'client/src/lib/lod.worker.ts'],
+    areas: ['client/src/components/studio/world-renderer.ts', 'gpu/', 'native/cloud/', 'client/src/lib/lod-core.ts', 'client/src/lib/lod-limits.ts', 'client/src/lib/lod-optimize.ts', 'client/src/lib/lod.worker.ts', 'native/crates/sceno-gpu/'],
     terms: list('webgl webgpu shader glsl wgsl gpu vram instancing drawcall fps framerate splat mipmap lod cuda'), words: list('buffer graphic canvas draw-call context-lost frame memory leak browser compile precision device'),
     context: ['the exact device and driver, or that they are unknown', 'triangle and texture counts'], needs: { answer: ['code'], patch: ['code', 'failing-test', 'receipt'] }, outputs: ['cited answer'], validators: ['src/bench/'],
     escalate: { when: 'hardware is to be bought or rented', pattern: /\b(buy|purchase|rent|order)\b.*\b(gpu|card|server|hardware)s?\b/i },
@@ -62,7 +62,7 @@ export const SPECIALISTS: readonly Specialist[] = deepFreeze([
   },
   {
     id: 'spatial-scene', functions: ['scene-graph', 'architect'], responsibilities: ['scene structure, identity, parents and transforms', 'revisions and batches of edits'],
-    areas: ['shared/scene.ts', 'shared/schema.ts', 'shared/scene-tools.ts', 'shared/scene-creation.ts', 'shared/revision-components.ts', 'worker/durable/SceneGraph.ts', 'worker/services/scene.ts', 'worker/services/sceneCommands.ts', 'client/src/lib/scene-history.ts', 'client/src/lib/scene-outbox.ts'],
+    areas: ['shared/scene.ts', 'shared/schema.ts', 'shared/scene-tools.ts', 'shared/scene-creation.ts', 'shared/revision-components.ts', 'worker/durable/SceneGraph.ts', 'worker/services/scene.ts', 'worker/services/sceneCommands.ts', 'client/src/lib/scene-history.ts', 'client/src/lib/scene-outbox.ts', 'native/crates/sceno-scene/'],
     terms: list('scenegraph reparent hierarchy quaternion undo redo snapshot'), words: list('scene parent child children transform revision batch operation duplicate identity locked move group rotate rotation position history delete edit select layer nudge'),
     context: ['the canonical scene schema', 'base revision', 'operations that exist'], needs: NEEDS, outputs: ['cited answer', 'candidate patch and regression test', 'scene proposal without a write'], validators: ['src/scene/contract/', 'src/scene/graph/'],
     escalate: { when: 'stored scenes of users would change', pattern: /\b(backfill|rewrite|migrate)\b.*\b(all|every|existing|stored)\b.*\bscenes?\b/i },
@@ -78,7 +78,7 @@ export const SPECIALISTS: readonly Specialist[] = deepFreeze([
   },
   {
     id: 'physics-simulation', functions: ['simulation'], responsibilities: ['motion, collision and stability of a solver', 'reconstruction and tracking'],
-    areas: ['shared/reconstruction/', 'shared/xr/', 'shared/lens/games/collision.ts'],
+    areas: ['shared/reconstruction/', 'shared/xr/', 'shared/lens/games/collision.ts', 'native/crates/sceno-simulation/'],
     terms: list('physics simulation simulate collision collider gravity friction solver timestep momentum cloth pendulum topple'), words: list('velocity rigid unstable penetration tunnelling settle fall drop swing bounce jitter rest float sink crate drape hang'),
     context: ['time step and units', 'initial state', 'a case with a known answer'], needs: NEEDS, outputs: ['cited answer', 'candidate patch and regression test'], validators: ['src/production/simulation/'],
     escalate: { when: 'people could be hurt if the answer is wrong', pattern: /\b(safe (working )?loads?|load[- ]bearing|rigging (load|safety|points?)|(will|can|could|does|is) (it|this|that|the|a)\b.{0,40}\b(hold|holds|carry|collapse|fall down|strong enough)\b|structural(ly)?|flying (a )?(person|performer))\b/i },
@@ -86,7 +86,7 @@ export const SPECIALISTS: readonly Specialist[] = deepFreeze([
   },
   {
     id: 'audio-temporal', functions: ['cue-reasoning', 'lighting-acoustics'], responsibilities: ['cues, tracks and the show clock', 'sound level and place'],
-    areas: ['shared/sound/', 'shared/sound-effects/', 'shared/playback/', 'client/src/lib/sound/', 'client/src/components/sound/', 'client/src/components/rehearsal/'],
+    areas: ['shared/sound/', 'shared/sound-effects/', 'shared/playback/', 'client/src/lib/sound/', 'client/src/components/sound/', 'client/src/components/rehearsal/', 'native/crates/sceno-temporal/'],
     terms: list('audio speaker reverb loudness decibel timecode acoustic playhead music'), words: list('sound cue timeline playback fade track seek scrub rehearsal attenuation loop loud quiet click thunder drift late operator show clock hear'),
     context: ['the clock in use', 'what a seek has to restore'], needs: NEEDS, outputs: ['cited answer', 'candidate patch and regression test'], validators: ['src/scene/graph/'],
     escalate: { when: 'hearing or an evacuation signal is concerned', pattern: /\b(hearing (damage|safety)|evacuation|alarm signal|exposure limit)\b/i },
@@ -115,6 +115,23 @@ export const SPECIALISTS: readonly Specialist[] = deepFreeze([
     context: ['all attempts, not the last one', 'who wrote the expected answers'], needs: { answer: ['code'], patch: ['code', 'failing-test'] }, outputs: ['test receipts', 'verdict bound to patch and base'], validators: ['src/execution/', 'src/ci/'],
     escalate: { when: 'a check is to be weakened', pattern: /\b(skip|disable|delete|remove|loosen|ignore|quarantine)\b.*\b(tests?|checks?|gates?|assertions?)\b/i },
     failureModes: ['takes a green run for a true sentence', 'tests what the fix does and not what failed', 'lets an answer leak into the question'],
+  },
+  // The next two only read: no function of the team may write there yet, and adding one is the owner's decision.
+  {
+    id: 'python-ml', functions: ['repository-intelligence', 'testing'], responsibilities: ['tensors, encoders and training code in Python', 'weight files, tokenizers and number types'],
+    areas: ['ml/', 'gpu/sam3d/'],
+    terms: list('pytorch torch numpy tensor autograd safetensors tokenizer dtype backpropagation logits'), words: list('gradient epoch python'),
+    context: ['exact versions of Python and PyTorch', 'number type and device', 'whether any model is admitted'], needs: NEEDS, outputs: ['cited answer', 'findings with cited lines'], validators: ['ml/tests/'],
+    escalate: { when: 'a model is to be fetched, trained or run for real', pattern: /\b(download|fetch|pull|train|fine[- ]?tune|deploy)\b.{0,40}\b(weights?|checkpoints?|models?|lora|encoders?)\b/i },
+    failureModes: ['takes made-up weights for a trained model', 'loads a file that can run code', 'reports a speed without the machine it was measured on'],
+  },
+  {
+    id: 'native-integration', functions: ['repository-intelligence', 'testing'], responsibilities: ['the boundary between TypeScript, Rust, C and C++', 'build, memory ownership and process limits'],
+    areas: ['native/crates/', 'scripts/backend-spike/'],
+    terms: list('ffi abi cpp cxx rust cargo rustc segfault clang'), words: list('linker toolchain'),
+    context: ['the frame or header of the boundary', 'toolchain and target', 'who frees what'], needs: NEEDS, outputs: ['cited answer', 'findings with cited lines'], validators: ['native/crates/'],
+    escalate: { when: 'a native program is to run outside its confinement', pattern: /\b(load|link|run|install)\b.{0,40}\b(unsigned|untrusted|third[- ]party) (librar(y|ies)|binar(y|ies)|plugins?|addons?)\b/i },
+    failureModes: ['assumes the layout of a type', 'trusts a length from the other side', 'hides a failure code of the program'],
   },
 ]);
 

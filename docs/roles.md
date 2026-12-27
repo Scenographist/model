@@ -41,7 +41,7 @@ Reviewers must be on the roster in the role they claim, and are never the author
 
 ## Specialists
 
-`src/orchestration/specialists.ts` puts ten fields of expertise on top of the functions below. A specialist adds no permission: tools and writing come from its functions, and those are limited by the product's roles. The file also lists the context each one needs and how it tends to fail.
+`src/orchestration/specialists.ts` puts twelve fields of expertise on top of the functions below. A specialist adds no permission: tools and writing come from its functions, and those are limited by the product's roles. The file also lists the context each one needs and how it tends to fail.
 
 | Specialist | Responsible for | Functions | Evidence for a patch | May return | Checks that decide | A person decides when |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -55,8 +55,10 @@ Reviewers must be on the roster in the role they claim, and are never the author
 | `cloudflare` | Workers, Durable Objects, D1, R2, queues and routes; plans for a change, never the change | infrastructure-security, architect | code, official-documentation, failing-test | cited answer; change plan for approval | `src/cloudflare/changes/`, `src/cloudflare/identity/` | something live would change |
 | `security` | sign-in, permissions and secrets; trust boundaries and dependencies | infrastructure-security | code, failing-test | findings with cited lines | `src/policy/`, `src/admission/` | a real secret or a real incident is concerned |
 | `testing-evaluation` | regression tests and negative controls; whether a measurement supports a claim | testing, independent-review | code, failing-test | test receipts; verdict bound to patch and base | `src/execution/`, `src/ci/` | a check is to be weakened |
+| `python-ml` | tensors, encoders and training code in Python; weight files, tokenizers and number types | repository-intelligence, testing | code, failing-test | cited answer; findings with cited lines | `ml/tests/` | a model is to be fetched, trained or run for real |
+| `native-integration` | the boundary between TypeScript, Rust, C and C++; build, memory ownership and process limits | repository-intelligence, testing | code, failing-test | cited answer; findings with cited lines | `native/crates/` | a native program is to run outside its confinement |
 
-An answer needs cited code. `cloudflare`, `security` and `testing-evaluation` only read: no function of the team may write there. Adding one is a decision for the owner.
+An answer needs cited code. `cloudflare`, `security`, `testing-evaluation`, `python-ml` and `native-integration` only read: no function of the team may write there. Adding one is a decision for the owner.
 
 ### Routing
 
@@ -82,6 +84,7 @@ Measured on requests that a separate agent wrote without seeing the router. The 
 
 - **Bounds:** calls, context bytes, attempts, tokens and time. A model call that doesn't say what it spent is recorded as unknown and counts afterwards for a fixed number of tokens (`unreported`, an estimate). The stop and the clock are read before and after every call.
 - **Evidence:** a plan has to cite code that was found at the base commit, and bring a test that fails there.
+- **Native tools:** optional. Their results can be cited like code, and have to stand until the end. See [native tools](native-agents.md).
 - **Retries:** only for reasons that speak of the fix alone. A sealed check, the test or the base ends the run.
 - **Ports:** each gets copies, and its answer is checked for shape. A receipt has to come from the engine and name exactly this patch.
 - **Files:** a patch that changes a file the issue names neither under `paths` nor `tests` ends the run, even if it works.
