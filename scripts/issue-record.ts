@@ -16,7 +16,7 @@ const sha = z.string().regex(/^[0-9a-f]{40}$/), number = z.number().int().positi
 const Criterion = z.strictObject({ text: z.string().min(1), state: z.enum(['main', 'pull', 'partly', 'waits', 'missing']) });
 const Item = z.strictObject({
   number, name: z.string(), session: z.string().regex(/^0[1-6]$/), criteria: z.array(Criterion).min(1), source: z.string(), tests: z.array(z.string()), onMain: z.string().nullable(), pulls: z.array(number),
-  agentReview: z.string(), /** Where a person's review is recorded. */ personReview: z.string().nullable(), blocker: z.strictObject({ kind: z.enum(['owner', 'rights', 'hardware', 'external']), text: z.string().min(1) }).nullable(), note: z.string().default(''),
+  agentReview: z.string(), /** Where a person's review is recorded. */ personReview: z.string().nullable(), /** How it was closed while no review by a person is on record. */ closedWith: z.string().min(1).optional(), blocker: z.strictObject({ kind: z.enum(['owner', 'rights', 'hardware', 'external']), text: z.string().min(1) }).nullable(), note: z.string().default(''),
 });
 const Pull = z.strictObject({ number, title: z.string(), head: sha, base: z.string(), branch: z.string(), checks: z.enum(['passed', 'failed', 'waiting', 'cancelled', 'none']) });
 export const Record_ = z.strictObject({
@@ -38,10 +38,11 @@ export const STATES = ['Completed and independently verified', 'Implemented and 
 export type State = (typeof STATES)[number];
 const BLOCKED = { owner: 'Blocked by owner decision', rights: 'Blocked by rights', hardware: 'Blocked by hardware or artifacts', external: 'Blocked by people or a service' } as const;
 
-/** Nobody types a state: it follows from the criteria, the checks and the review. */
+const isClosed = (i: IssueItem, r: IssueRecord) => r.export.issues.some((x) => x.number === i.number && x.state === 'closed');
+/** Nobody types a state: it follows from the criteria, the checks and the review. A closed issue without a review by a person is not verified. */
 export function stateOf(i: IssueItem, r: IssueRecord): State {
-  const on = (s: IssueItem['criteria'][number]['state']) => i.criteria.some((c) => c.state === s), pulls = r.export.pulls.filter((p) => i.pulls.includes(p.number));
-  if (r.export.issues.find((x) => x.number === i.number)?.state === 'closed') return 'Completed and independently verified';
+  const on = (s: IssueItem['criteria'][number]['state']) => i.criteria.some((c) => c.state === s), closed = isClosed(i, r), pulls = r.export.pulls.filter((p) => i.pulls.includes(p.number));
+  if (closed && i.personReview) return 'Completed and independently verified';
   if (on('missing')) return 'Implementation incomplete';
   if (r.tested.main.failing.some((f) => f.issue === i.number) || pulls.some((p) => p.checks === 'failed')) return 'CI failing';
   if (i.blocker) return BLOCKED[i.blocker.kind];
@@ -54,7 +55,7 @@ export function criterionState(c: IssueItem['criteria'][number], i: IssueItem, r
   if (c.state === 'pull') return 'Awaiting integration';
   if (c.state !== 'main') return i.blocker ? BLOCKED[i.blocker.kind] : 'Implementation incomplete';
   if (!i.personReview) return 'Implemented but unreviewed';
-  return r.export.issues.find((x) => x.number === i.number)?.state === 'closed' ? 'Completed and independently verified' : 'Implemented and tested';
+  return isClosed(i, r) ? 'Completed and independently verified' : 'Implemented and tested';
 }
 
 export interface Problem { readonly code: string; readonly issue: number; readonly text: string }
@@ -68,7 +69,8 @@ export function problems(r: IssueRecord): Problem[] {
   for (const i of r.items) {
     const closed = issues.get(i.number)?.state === 'closed', open = i.criteria.filter((c) => c.state === 'partly' || c.state === 'waits');
     if (closed && (open.length || i.criteria.some((c) => c.state !== 'main'))) add('CLOSED_TOO_EARLY', i.number, 'is closed, and a criterion is not met on main');
-    if (closed && !i.personReview) add('REVIEW_MISSING', i.number, 'is closed, and no review by a person is recorded');
+    if (closed && !i.personReview && !i.closedWith) add('REVIEW_MISSING', i.number, 'is closed, and no review by a person is recorded');
+    if (i.closedWith && (!closed || i.personReview)) add('CLOSED_WITH_WRONG', i.number, 'says how it was closed without a review, and it is open or has one');
     if (!closed && open.length && !i.blocker) add('BLOCKER_MISSING', i.number, `nothing says why this is open: ${open[0]!.text}`);
     if (!closed && !open.length && i.blocker) add('BLOCKER_WITHOUT_CRITERION', i.number, 'a blocker, and every criterion is met');
     if (i.criteria.some((c) => c.state === 'pull') && !i.pulls.length) add('PULL_MISSING', i.number, 'a criterion is met in a pull request that the record does not name');
@@ -85,10 +87,10 @@ export function problems(r: IssueRecord): Problem[] {
 }
 
 const line = (s: string) => s.replaceAll('|', '\\|').replaceAll('\n', ' '), link = (n: number, kind = 'pull') => `[${n}](https://github.com/Scenographist/model/${kind}/${n})`;
-const waiting = (i: IssueItem, s: State) => (s === 'Completed and independently verified' ? `Closed by the owner. [Review](${i.personReview})` : [i.blocker?.text, i.note, !i.blocker && !i.note ? 'The review by a person.' : ''].filter(Boolean).join(' '));
+const waiting = (i: IssueItem, s: State) => (s === 'Completed and independently verified' ? `Closed by the owner. [Review](${i.personReview})` : [i.closedWith && `Closed, ${i.closedWith}. No review by a person is on record.`, i.blocker?.text, i.note, !i.closedWith && !i.blocker && !i.note ? 'The review by a person.' : ''].filter(Boolean).join(' '));
 
 export function matrix(r: IssueRecord): string {
-  const rows = [...r.items].sort((a, b) => a.number - b.number).map((i) => ({ i, s: stateOf(i, r) })), open = rows.filter((x) => x.s !== 'Completed and independently verified'), stale = problems(r).filter((p) => p.code === 'STALE_HEAD' || p.code === 'HEAD_NOT_TESTED');
+  const rows = [...r.items].sort((a, b) => a.number - b.number).map((i) => ({ i, s: stateOf(i, r) })), open = rows.filter(({ i }) => !isClosed(i, r)), unreviewed = rows.filter(({ i }) => i.closedWith).map(({ i }) => link(i.number, 'issues')), stale = problems(r).filter((p) => p.code === 'STALE_HEAD' || p.code === 'HEAD_NOT_TESTED');
   const table = (from: number, to: number) => ['| Issue | Session | State | Criteria met | Pull requests | What is missing |', '| --- | --- | --- | --- | --- | --- |', ...rows.filter(({ i }) => i.number >= from && i.number <= to).map(({ i, s }) => {
     const main = i.criteria.filter((c) => c.state === 'main').length, pull = i.criteria.filter((c) => c.state === 'pull').length;
     return `| ${link(i.number, 'issues')} ${line(i.name)} | ${i.session} | ${s} | ${main ? `${main} on main` : ''}${main && pull ? ', ' : ''}${pull ? `${pull} in pull requests` : ''}${main || pull ? '' : '0'}, of ${i.criteria.length} | ${i.pulls.map((p) => link(p)).join(', ') || '-'} | ${line(waiting(i, s))} |`;
@@ -96,7 +98,7 @@ export function matrix(r: IssueRecord): string {
   return `<!-- Written by scripts/issue-record.ts from contracts/program/issues.v1.json. Change that file. -->
 # Completion matrix
 
-State of ${r.export.at.slice(0, 16).replace('T', ' ')} UTC, \`main\` at \`${r.export.main.slice(0, 8)}\`. ${open.length} implementation issues and ${r.epics.length} epics are open.
+State of ${r.export.at.slice(0, 16).replace('T', ' ')} UTC, \`main\` at \`${r.export.main.slice(0, 8)}\`. ${open.length} implementation issues and ${r.epics.length} epics are open.${unreviewed.length ? ` Closed, but without a review by a person on record: ${unreviewed.join(', ')}.` : ''}
 
 | State | Issues |
 | --- | ---: |
@@ -122,7 +124,7 @@ One row has one state, the one that is hardest to change. The packets give the s
 ${stale.length ? `- **Moved since that run:** ${[...new Set(stale.map((p) => Number(/pull request (\d+)/.exec(p.text)![1])))].sort((a, b) => a - b).map((n) => link(n)).join(', ')}.\n` : ''}
 ## Issues of the native programme
 
-${table(213, 299)}
+${table(213, Infinity)}
 
 ## Other issues
 
