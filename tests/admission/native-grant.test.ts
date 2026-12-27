@@ -275,6 +275,13 @@ describe('real models', () => {
     assert.equal(productFingerprint({ platform: 'linux', arch: 'x64', cpu: 'Example CPU', cores: 8, totalBytes: 2 ** 36, gpus: [{ name: 'Example GPU', memoryBytes: 24_576 * 2 ** 20 }] }), '1fc72b21968bcea1d7757427cf6dce6e08afe2f6c72a1e11fe3944751030b51e');
   });
 
+  it('a training grant of #243 opens no runtime, also when the same key signed it', () => {
+    const { authority, clock, admission } = papers(syntheticAuthority({ registered: false })), { grant, keyId, signature } = authority.issue(nativeGrant(profile, {}, [file]));
+    const denied = (signed: unknown): string[] => codes(new NativeAdmission({ signed, authority, scope: SCOPE, purpose: 'evaluation', machine: MACHINE, clock, productAdmission: admission.productAdmission }).denials(profile, sealProfile(profile).digest));
+    assert.deepEqual(denied({ schema: 'sceno.model.signed-training-grant/v1', keyId, grant: { schema: 'sceno.model.training-grant/v1', subject: 'training-run', purpose: 'training' }, signature }), ['ADMISSION_INVALID']);
+    assert.deepEqual(denied({ schema: 'sceno.model.signed-training-grant/v1', keyId, grant, signature }), ['ADMISSION_INVALID']);
+  });
+
   it('several files are named by one digest that no order changes', () => {
     const a = { ...file, path: 'a.safetensors' }, b = { ...file, path: 'b.safetensors', sha256: sha256('b') };
     assert.equal(filesDigest([a, b]), filesDigest([b, a]));

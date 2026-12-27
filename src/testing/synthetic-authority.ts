@@ -5,7 +5,6 @@ import { digestJson, sha256 } from '../core/digest.ts';
 import { FIXTURE_EPOCH } from '../core/clock.ts';
 import { type ArtifactFile, filesDigest, type GrantAuthority, grantMessage, keyIdOf, NATIVE_GRANT_SCHEMA, type NativeGrant, registerSyntheticAuthority, SIGNED_GRANT_SCHEMA, type SignedGrant } from '../admission/native-grant.ts';
 import { PRODUCT_ADMISSION_SCHEMA, type ProductAdmission, productDevice, productEndpoint } from '../admission/product-admission.ts';
-import { SIGNED_TRAINING_GRANT_SCHEMA, type SignedTrainingGrant, type TrainingGrant, trainingMessage } from '../admission/training-grant.ts';
 import { PRODUCT_REPOSITORY, PRODUCT_SHA } from '../product/pin.ts';
 import { type RuntimeProfile, sealProfile } from '../runtime/profile.ts';
 
@@ -15,7 +14,6 @@ export const MACHINE = Object.freeze({ fingerprint: sha256('synthetic machine'),
 export interface SyntheticAuthority extends GrantAuthority {
   readonly keyId: string;
   issue(grant: NativeGrant): SignedGrant;
-  issueTraining(grant: TrainingGrant): SignedTrainingGrant;
   /** The owner's word on any other document, by its digest. */
   approve(digest: string): void;
   /** Takes back every grant issued so far. */
@@ -35,10 +33,6 @@ export function syntheticAuthority({ registered = true, epoch: first = 1 }: { re
     issue(grant) {
       approvals.add(digestJson(grant));
       return { schema: SIGNED_GRANT_SCHEMA, keyId, grant, signature: sign(null, grantMessage(grant), privateKey).toString('base64') };
-    },
-    issueTraining(grant) {
-      approvals.add(digestJson(grant));
-      return { schema: SIGNED_TRAINING_GRANT_SCHEMA, keyId, grant, signature: sign(null, trainingMessage(grant), privateKey).toString('base64') };
     },
     approve: (digest) => { approvals.add(digest); },
     revoke: () => { epoch++; },
