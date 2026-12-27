@@ -79,14 +79,14 @@ Eight faults were put into the recipes one at a time. The tests found all eight.
 
 ## Bundles
 
-[The record](evidence/worker-bundles.json) names each file by digest. The program came out the same, byte for byte, from two folders with two package caches **on this one machine**. Another machine has not been tried. It needs the same Rust version and the same C linker.
+[The record](evidence/worker-bundles.json) names each file by digest. The program came out the same, byte for byte, from two folders with two package caches, and in a second cloud container, where another session built both and ran the 17 tests with them. It needs the same Rust version and the same C linker.
 
 A bundle holds the program, the two recipe files and a list of its crates: 6 in the CPU bundle and 70 in the GPU bundle, besides `sceno-job` itself. The list comes from the source and its lock file. Nothing in the program proves it. It has no model weights, credentials or addresses. The licences are what the crates state. Nobody has reviewed them.
 
 ## Limits
 
 - **The product does not list these recipes yet.** Someone has to add `recipes.mjs` to `native/agent/recipes.ts` and the folder to `native/cloud/bundle-pack.ts` there. This repository may not change the product.
-- The job service was run in local emulation only. Not run on another machine or in a cloud.
+- The job service was run in local emulation only. It has not run in a real cloud.
 - The agent offers GPU work only where the kernel enforces limits. That was not tried here.
 - `sceno-job` is started without a sandbox of its own. It relies on the agent's isolation, which the operator has to switch on.
 - A killed build leaves `/tmp/sceno-job-build`, and the next build says so.
