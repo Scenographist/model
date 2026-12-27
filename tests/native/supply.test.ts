@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { cargoLock, type Expected, freeLicence, licenceProblems, lockProblems, REPORT, type Report, reportProblems, sbom, uvLock, workflowProblems } from '../../src/native/supply.ts';
@@ -48,6 +49,12 @@ test('the list of parts is the same for the same lock, and changes with it', () 
   assert.notEqual(list(cargo(crate('one'))), list(cargo(crate('one', undefined, other))));
   assert.match(list(cargo(crate('one'))), /"expression":"MIT OR Apache-2.0"/);
   assert.ok(!list(cargo(crate('one'))).includes('"own"'));
+});
+
+test('a run that left no report fails, and says which are missing', () => {
+  const cwd = new URL('../../', import.meta.url), done = spawnSync(process.execPath, ['bin/run.mjs', 'scripts/native-ci.ts', 'collect', 'no-such-folder'], { cwd, encoding: 'utf8' });
+  assert.equal(done.status, 1);
+  for (const name of Object.keys(JOBS)) assert.match(done.stdout + done.stderr, new RegExp(`${name}: 0 reports`));
 });
 
 test('reports count only when all are there, true and of this commit', () => {
