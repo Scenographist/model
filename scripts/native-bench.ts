@@ -1,4 +1,4 @@
-// Runs what this machine can run of benchmarks/native/manifest.v3.json. What it
+// Runs what this machine can run of benchmarks/native/manifest.v4.json. What it
 // cannot run is written down as blocked, with what is missing.
 //   node bin/run.mjs scripts/native-bench.ts run <receipt.json>     builds the programs, then measures for about a minute
 //   node bin/run.mjs scripts/native-bench.ts inputs                 the digest of each input, for a new manifest
@@ -142,7 +142,7 @@ function softwareGpu(): boolean {
   const folder = mkdtempSync(join(tmpdir(), 'sceno-bench-')), from = join(folder, 'in.json');
   try { writeFileSync(from, '{"rays":[[0,0,0,0,1,0,9]],"boxes":[[-1,1,-1,1,2,1]]}'); return spawnSync(places.job, ['rays', 'software', '1', from, join(folder, 'out.json')]).status === 0; } finally { rmSync(folder, { recursive: true }); }
 }
-const manifests = [1, 2, 3].map((v) => readJson(`${root}benchmarks/native/manifest.v${v}.json`));
+const manifests = [1, 2, 3, 4].map((v) => readJson(`${root}benchmarks/native/manifest.v${v}.json`));
 const [command, file] = process.argv.slice(2), value = manifests.at(-1), { manifest, digest } = checkManifest(value);
 if (command === 'run' && file) {
   const version = (c: string, a: string): string | null => { const r = spawnSync(c, [a], { encoding: 'utf8', cwd: existsSync(`${root}native`) ? `${root}native` : root }); return r.status === 0 ? r.stdout.trim() : null; };

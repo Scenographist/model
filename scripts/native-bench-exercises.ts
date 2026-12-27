@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Workload } from '../src/bench/native/manifest.ts';
 import * as x from '../src/bench/native/exercises.ts';
-import { sha256 } from '../src/core/digest.ts';
+import { digestJson, sha256 } from '../src/core/digest.ts';
 import { type PlanAsk, plannerDigest, plannerRank, plannerSpec } from '../src/native-operations/planner.ts';
 import { tensor, type Tensor } from '../src/native/frame.ts';
 import { nativeSpec, sectionsOf, sectionTensor, text } from '../src/native/program.ts';
@@ -36,6 +36,7 @@ const now = (): number => performance.now();
 const within = (w: Workload, error: number): number => { const bound = w.expected!['within'] as number; return error <= bound ? bound : error; };
 
 /** A process on the shared channel. `judge` runs after the clock has stopped. */
+export const plannerInput = (rows: readonly { readonly sample: unknown; readonly labels: unknown }[]): string => digestJson(rows.map(({ sample, labels }) => ({ sample, labels })));
 async function channel(spec: WorkerSpec, program: { name: string; version: string; sha256: string }, w: Workload, name: string, make: () => readonly Tensor[], judge: (reply: Reply) => Pick<Attempted, 'seen' | 'error'>): Promise<Session> {
   const worker = await NativeWorker.start(spec);
   return { program, device: cpu, evidence: spec.evidence[0]!, end: () => worker.close(), once: async () => {
@@ -103,8 +104,9 @@ export function exercise(w: Workload, at: Places): Exercise | null {
       return { inputSha256: x.tensorsSha256(tensors), start: () => channel(spec, { name: 'pytorch', version, sha256: sha256(`${fileSha(at.torch)}${fileSha(file)}`) }, w, name, () => tensors, (r) => { const error = x.largest(numbers(r.tensors[0]!), want); return { seen: { within: within(w, error) }, error }; }) };
     }
     case 'planner.rank': {
-      const raw = readFileSync(join(at.root, w.input!.make), 'utf8'), rows = (JSON.parse(raw) as { rows: { sample: PlanAsk['sample']; labels: { expected: string; candidates: Record<string, { feasible: boolean }> } }[] }).rows;
-      return { inputSha256: sha256(raw), start: async () => {
+      const rows = (JSON.parse(readFileSync(join(at.root, w.input!.make), 'utf8')) as { rows: { sample: PlanAsk['sample']; labels: { expected: string; candidates: Record<string, { feasible: boolean }> } }[] }).rows;
+      // Only what is asked and what is right. The file also holds features, and a new version of those makes no other question.
+      return { inputSha256: plannerInput(rows), start: async () => {
         const worker = await NativeWorker.start(plannerSpec(at.python, at.root));
         return { program: { name: 'scenographist-planner', version: '1', sha256: plannerDigest(at.python, at.root) }, device: cpu, evidence: 'computed', end: () => worker.close(), once: async () => {
           const from = now(), all: Reply[] = [];

@@ -1,6 +1,6 @@
 # What native code has to prove
 
-`benchmarks/native/manifest.v3.json` lists the workloads: the question, the input with its digest, the expected answer, the number of runs, the limits and why each limit is what it is. It was committed before the first run. A receipt names the digest of the manifest, so a later change of a limit makes every old receipt invalid. The first manifest stays for the first receipts. The second one keeps its workloads and limits, and adds the kinds of work that had no program then. The third one only takes the new scene cue samples for the planner.
+`benchmarks/native/manifest.v4.json` lists the workloads: the question, the input with its digest, the expected answer, the number of runs, the limits and why each limit is what it is. It was committed before the first run. A receipt names the digest of the manifest, so a later change of a limit makes every old receipt invalid. The first manifest stays for the first receipts. The second one keeps its workloads and limits, and adds the kinds of work that had no program then. The third one only takes the new scene cue samples for the planner. The fourth one asks the same with the same limits: the digest for the planner now covers the scenes and the right answers, and no longer the features that the same file holds.
 
 ```bash
 node bin/run.mjs scripts/native-bench.ts run receipt.json
