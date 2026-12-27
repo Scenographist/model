@@ -60,7 +60,7 @@ The receipt binds tool, digest of the program, project, commit, agent, specialis
 
 `python-ml` and `native-integration`. Both only read: no function of the team may write there, and adding one is the owner's decision. Crates belong to the field they serve, for instance `native/crates/sceno-geometry/` to `computational-geometry`, which may propose patches.
 
-The 210 routing cases of #16 (60, 70, and the 80 of [#202](https://github.com/Scenographist/model/pull/202)) give the same counts with and without the two new fields: 50, 61 and 46 right. No independent case asks for one of the new fields yet, so how well words lead to them is unknown.
+How well words lead to a field is measured in [roles.md](roles.md#routing). The rule stands: name the paths.
 
 ## Compared with a run without native tools
 

@@ -14,6 +14,8 @@ pub enum Refusal {
     InvalidShader(String),
     /// The driver reported an error.
     Device(String),
+    /// The device or this process could not get the memory.
+    OutOfMemory(String),
     /// The device is gone. This engine will not run anything again.
     Lost(String),
     TimedOut(String),
@@ -29,6 +31,7 @@ impl Refusal {
             Self::OverLimit(_) => "OVER_LIMIT",
             Self::InvalidShader(_) => "INVALID_SHADER",
             Self::Device(_) => "DEVICE_ERROR",
+            Self::OutOfMemory(_) => "OUT_OF_MEMORY",
             Self::Lost(_) => "DEVICE_LOST",
             Self::TimedOut(_) => "TIMED_OUT",
             Self::Cancelled => "CANCELLED",
@@ -40,7 +43,7 @@ impl fmt::Display for Refusal {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let detail = match self {
             Self::NoAdapter(s) | Self::WrongKind(s) | Self::BadInput(s) | Self::OverLimit(s) => s,
-            Self::InvalidShader(s) | Self::Device(s) | Self::Lost(s) | Self::TimedOut(s) => s,
+            Self::InvalidShader(s) | Self::Device(s) | Self::OutOfMemory(s) | Self::Lost(s) | Self::TimedOut(s) => s,
             Self::Cancelled => "cancelled by the caller",
         };
         write!(f, "{}: {detail}", self.code())
