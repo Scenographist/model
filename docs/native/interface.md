@@ -90,7 +90,6 @@ Section 1 is the code, section 2 a sentence for people.
 | `OUT_OF_MEMORY` | the system gave no memory |
 | `STALE` | asked about another revision |
 | `NOT_FOUND` | not there, or not visible to the one who asks; the two are never told apart |
-
 | `WITHHELD` | the answer depends on something that the one who asks may not see |
 
 ## Run the tests that need the program
