@@ -1200,6 +1200,31 @@
    "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
   },
   {
+   "file": "tests/scene/context/native.test.ts",
+   "tests": [
+    "a cruel name in the native facts stays a name",
+    "a hidden object is one that does not exist, and a list that hides something says so",
+    "everything the scene knows about an object comes as background, and what it does not know is named",
+    "facts about another state of the scene void the context",
+    "the native scene settles what the scene query cannot, with its witnesses",
+    "two programs that disagree about a distance leave none of it",
+    "without a witness, a program or a finite number there is no fact"
+   ],
+   "groups": [],
+   "reasons": [
+    "blocked: set SCENO_PRODUCT_PATH to a product checkout at the locked revision",
+    "native/target has no sceno-native; run \"cargo build --locked\" in native/"
+   ],
+   "needs": [
+    "native/target/release/sceno-native, or the one in native/target/debug",
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin",
+    "SCENO_PRODUCT_MODULES: the packages of the pinned lockfile"
+   ],
+   "issue": 242,
+   "status": "ran and passed with everything there, at pin 0c37690, 27 December 2026",
+   "remedy": "build the program with \"cargo build --locked\" in native/, and run scripts/product-tests.ts when this part or the pin changes"
+  },
+  {
    "file": "tests/scene/contract/contract.test.ts",
    "tests": [
     "scene contract at the locked revision"
