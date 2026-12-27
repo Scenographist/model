@@ -25,7 +25,6 @@ Each crate that is locked in `Cargo.lock`, with its licence as its own manifest 
 | `tree-sitter-wesl` 0.1.0 | MIT | Grammar for WGSL. The older grammars do not know `alias`, `override` and `const`. | Computes. Its build script compiles C from the archive. |
 | `tree-sitter-yaml` 0.7.2 | MIT | Grammar for YAML. | Computes. Its build script compiles C from the archive. |
 | `unicode-normalization` 0.1.26 | (MIT OR Apache-2.0) AND Unicode-3.0 | Both sides of the search have to take words apart alike, and JavaScript does it after NFKC. | Computes. |
-| `libm` 0.2.16 | MIT | Sine and cosine with the same bits on every system. Those of the standard library come from the system. | Computes. |
 
 ## Brought by them
 
@@ -68,7 +67,6 @@ Used while building since #231, and in no program: `serde_derive` 1.0.230, `gltf
 | `tinyvec_macros` 0.1.1 | MIT OR Apache-2.0 OR Zlib |
 | `tree-sitter-language` 0.1.9 | MIT |
 | `unicode-ident` 1.0.27 | (MIT OR Apache-2.0) AND Unicode-3.0 |
-| `zmij` 1.0.23 | MIT |
 
 `serde_json`, `serde_core` and `zmij` have build scripts. They were read at these versions: they ask `rustc` for its version, choose features by it, and write one small module into the build folder.
 
