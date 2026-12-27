@@ -1,0 +1,387 @@
+{
+ "note": "The joined output of scripts/measure-native-index.ts and tests/index/second-reference/calls.py on one container. Speeds hold for that machine only.",
+ "measured": {
+  "pin": {
+   "commit": "0c3769060f444938eb1e9a7a3e7d8a85b444665f",
+   "build": {
+    "sha256": "17602f6ac69476edf460b3c1d2cb22d3a2cd7b3d04168e2b5ccd1387a67a22ae",
+    "parsers": {
+     "cpp": "tree-sitter-cpp 0.23.4",
+     "glsl": "tree-sitter-glsl 0.2.0",
+     "json": "tree-sitter-json 0.24.8",
+     "python": "tree-sitter-python 0.25.0",
+     "rust": "tree-sitter-rust 0.24.2",
+     "sql": "sqlite3-parser 0.17.0",
+     "toml": "tree-sitter-toml-ng 0.7.0",
+     "wgsl": "tree-sitter-wesl 0.1.0",
+     "yaml": "tree-sitter-yaml 0.7.2"
+    }
+   },
+   "machine": {
+    "cpus": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+    "node": "v22.24.0"
+   },
+   "files": 596,
+   "megabytes": 4.11,
+   "languages": {
+    "json": {
+     "files": 453,
+     "notComplete": [
+      {
+       "errorLines": [
+        32,
+        44,
+        180,
+        192,
+        327,
+        332
+       ],
+       "path": "tests/fixtures/parts/invalid-cases.json",
+       "state": "partial"
+      }
+     ],
+     "relations": 0,
+     "states": {
+      "complete": 452,
+      "partial": 1
+     },
+     "symbols": 9690,
+     "unboundCalls": 0
+    },
+    "python": {
+     "files": 70,
+     "notComplete": [],
+     "relations": 4025,
+     "states": {
+      "complete": 70
+     },
+     "symbols": 1209,
+     "unboundCalls": 5837
+    },
+    "rust": {
+     "files": 3,
+     "notComplete": [],
+     "relations": 21,
+     "states": {
+      "complete": 3
+     },
+     "symbols": 21,
+     "unboundCalls": 0
+    },
+    "sql": {
+     "files": 49,
+     "notComplete": [],
+     "relations": 300,
+     "states": {
+      "complete": 49
+     },
+     "symbols": 884,
+     "unboundCalls": 0
+    },
+    "toml": {
+     "files": 6,
+     "notComplete": [],
+     "relations": 0,
+     "states": {
+      "complete": 6
+     },
+     "symbols": 319,
+     "unboundCalls": 0
+    },
+    "wgsl": {
+     "files": 1,
+     "notComplete": [],
+     "relations": 0,
+     "states": {
+      "complete": 1
+     },
+     "symbols": 8,
+     "unboundCalls": 0
+    },
+    "yaml": {
+     "files": 14,
+     "notComplete": [],
+     "relations": 0,
+     "states": {
+      "complete": 14
+     },
+     "symbols": 152,
+     "unboundCalls": 0
+    }
+   },
+   "locators": {
+    "given": 12283,
+    "wrong": 0,
+    "idsTwice": 0
+   },
+   "ms": {
+    "cold": {
+     "p50": 575.31,
+     "max": 633.32
+    },
+    "sameCommitAgain": {
+     "p50": 38.19,
+     "max": 59.5
+    },
+    "lookup": {
+     "p50": 0.06,
+     "p95": 0.17,
+     "asked": 733
+    },
+    "references": {
+     "p50": 0.05,
+     "p95": 0.1
+    }
+   },
+   "megabytesPerSecond": 7.15,
+   "peakMegabytes": 33.41,
+   "list": "606e19e2ee13ce6c920a57b5347d0f1191e29d8ca8c967552b710c3d61c7e53e",
+   "coverage": {
+    "python": {
+     "reference": 942,
+     "sameLine": 942,
+     "otherLine": 0,
+     "missing": 0,
+     "onlyHere": 0,
+     "recall": 100,
+     "examples": []
+    },
+    "sql": {
+     "reference": 809,
+     "sameLine": 807,
+     "otherLine": 2,
+     "missing": 0,
+     "onlyHere": 0,
+     "recall": 99.75,
+     "examples": []
+    }
+   }
+  },
+  "laterMain": {
+   "commit": "fc301ba131ee00d04d3dac59795a188d61896a15",
+   "build": {
+    "sha256": "17602f6ac69476edf460b3c1d2cb22d3a2cd7b3d04168e2b5ccd1387a67a22ae",
+    "parsers": {
+     "cpp": "tree-sitter-cpp 0.23.4",
+     "glsl": "tree-sitter-glsl 0.2.0",
+     "json": "tree-sitter-json 0.24.8",
+     "python": "tree-sitter-python 0.25.0",
+     "rust": "tree-sitter-rust 0.24.2",
+     "sql": "sqlite3-parser 0.17.0",
+     "toml": "tree-sitter-toml-ng 0.7.0",
+     "wgsl": "tree-sitter-wesl 0.1.0",
+     "yaml": "tree-sitter-yaml 0.7.2"
+    }
+   },
+   "machine": {
+    "cpus": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+    "node": "v22.24.0"
+   },
+   "files": 660,
+   "megabytes": 4.71,
+   "languages": {
+    "cpp": {
+     "files": 3,
+     "notComplete": [],
+     "relations": 12,
+     "states": {
+      "complete": 3
+     },
+     "symbols": 7,
+     "unboundCalls": 0
+    },
+    "json": {
+     "files": 489,
+     "notComplete": [
+      {
+       "errorLines": [
+        32,
+        44,
+        180,
+        192,
+        327,
+        332
+       ],
+       "path": "tests/fixtures/parts/invalid-cases.json",
+       "state": "partial"
+      }
+     ],
+     "relations": 0,
+     "states": {
+      "complete": 488,
+      "partial": 1
+     },
+     "symbols": 10401,
+     "unboundCalls": 0
+    },
+    "python": {
+     "files": 90,
+     "notComplete": [],
+     "relations": 5130,
+     "states": {
+      "complete": 90
+     },
+     "symbols": 1579,
+     "unboundCalls": 7485
+    },
+    "rust": {
+     "files": 3,
+     "notComplete": [],
+     "relations": 25,
+     "states": {
+      "complete": 3
+     },
+     "symbols": 31,
+     "unboundCalls": 0
+    },
+    "sql": {
+     "files": 54,
+     "notComplete": [],
+     "relations": 329,
+     "states": {
+      "complete": 54
+     },
+     "symbols": 935,
+     "unboundCalls": 0
+    },
+    "toml": {
+     "files": 7,
+     "notComplete": [],
+     "relations": 0,
+     "states": {
+      "complete": 7
+     },
+     "symbols": 356,
+     "unboundCalls": 0
+    },
+    "wgsl": {
+     "files": 2,
+     "notComplete": [],
+     "relations": 0,
+     "states": {
+      "complete": 2
+     },
+     "symbols": 32,
+     "unboundCalls": 0
+    },
+    "yaml": {
+     "files": 15,
+     "notComplete": [],
+     "relations": 0,
+     "states": {
+      "complete": 15
+     },
+     "symbols": 159,
+     "unboundCalls": 0
+    }
+   },
+   "locators": {
+    "given": 13500,
+    "wrong": 0,
+    "idsTwice": 0
+   },
+   "ms": {
+    "cold": {
+     "p50": 668.03,
+     "max": 706.44
+    },
+    "sameCommitAgain": {
+     "p50": 42.25,
+     "max": 51.11
+    },
+    "lookup": {
+     "p50": 0.05,
+     "p95": 0.22,
+     "asked": 890
+    },
+    "references": {
+     "p50": 0.04,
+     "p95": 0.09
+    }
+   },
+   "megabytesPerSecond": 7.06,
+   "peakMegabytes": 37.68,
+   "list": "9673474a0236f35b9e1ec598e783521287379695a0bdc951ad4fa1a60bdcbfc3",
+   "coverage": {
+    "python": {
+     "reference": 1269,
+     "sameLine": 1269,
+     "otherLine": 0,
+     "missing": 0,
+     "onlyHere": 0,
+     "recall": 100,
+     "examples": []
+    },
+    "sql": {
+     "reference": 860,
+     "sameLine": 858,
+     "otherLine": 2,
+     "missing": 0,
+     "onlyHere": 0,
+     "recall": 99.77,
+     "examples": []
+    }
+   }
+  }
+ },
+ "calls": {
+  "pin": {
+   "commit": "0c3769060f444938eb1e9a7a3e7d8a85b444665f",
+   "program": "17602f6ac69476edf460b3c1d2cb22d3a2cd7b3d04168e2b5ccd1387a67a22ae",
+   "jedi": "0.19.2",
+   "calls": {
+    "ast": 9141,
+    "listed": 3304,
+    "countedAsUnbound": 5837
+   },
+   "compared": {
+    "resolved, same place": 1814,
+    "unknown, jedi finds it in the repository": 1,
+    "unknown, jedi finds nothing in the repository": 1489
+   },
+   "differ": [
+    {
+     "path": "gpu/sam3d/test_handler.py",
+     "line": 245,
+     "name": "quat_matrix",
+     "status": "unknown",
+     "jedi": [
+      [
+       "gpu/sam3d/pose.py",
+       24
+      ]
+     ]
+    }
+   ]
+  },
+  "laterMain": {
+   "commit": "fc301ba131ee00d04d3dac59795a188d61896a15",
+   "program": "17602f6ac69476edf460b3c1d2cb22d3a2cd7b3d04168e2b5ccd1387a67a22ae",
+   "jedi": "0.19.2",
+   "calls": {
+    "ast": 11712,
+    "listed": 4227,
+    "countedAsUnbound": 7485
+   },
+   "compared": {
+    "resolved, same place": 2300,
+    "unknown, jedi finds it in the repository": 1,
+    "unknown, jedi finds nothing in the repository": 1926
+   },
+   "differ": [
+    {
+     "path": "gpu/sam3d/test_handler.py",
+     "line": 245,
+     "name": "quat_matrix",
+     "status": "unknown",
+     "jedi": [
+      [
+       "gpu/sam3d/pose.py",
+       24
+      ]
+     ]
+    }
+   ]
+  }
+ }
+}
