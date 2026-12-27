@@ -86,7 +86,7 @@ def test_throughput_counts_every_task() -> None:
 
 def test_the_commands(made: tuple[Path, Path, str], tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     recipe = str(CONFIGS / "pairwise-linear.v1.json")
-    assert main(["request", recipe, "--data", str(made[0]), "--revision", CODE]) == 0
+    assert main(["request", recipe, "--data", str(made[0]), "--revision", CODE, "--run", "ranker-run-1"]) == 0
     draft = json.loads(capsys.readouterr().out)
     assert draft["approvedBy"] is None and draft["request"]["dataManifestSha256"] == read_manifest(made[0])["sha256"]
     (tmp_path / "grant.json").write_text(json.dumps(draft))

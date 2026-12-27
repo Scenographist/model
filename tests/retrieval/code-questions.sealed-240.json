@@ -1,0 +1,1524 @@
+[
+ {
+  "id": "d-001",
+  "kind": "behaviour",
+  "domain": "cad-bim",
+  "text": "does this part fit on the bought board when the grain has to run one way and both have some tolerance?",
+  "anyOf": [
+   "shared/native-cad/fabrication.ts#checkFabrication"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "d-002",
+  "kind": "none-near",
+  "domain": "production",
+  "text": "Where is the invoice made that goes to the client, with our VAT number on it?",
+  "anyOf": [],
+  "allOf": []
+ },
+ {
+  "id": "d-003",
+  "kind": "architecture",
+  "domain": "platform",
+  "text": "who decides that a pull request with only text changes may skip the long checks",
+  "anyOf": [
+   "scripts/ci/changes.mjs#route",
+   "scripts/ci/changes.mjs#classify",
+   "scripts/ci/changes.mjs#entryReason"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "d-004",
+  "kind": "behaviour",
+  "domain": "av-timing",
+  "text": "Two of us changed the same cue list at the same time. What puts both sets of changes together?",
+  "anyOf": [
+   "shared/playback/persist.ts#mergeScores"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "d-005",
+  "kind": "bug",
+  "domain": "acoustics",
+  "text": "There is a little click in the headphones each time the door between the two rooms is opened while something is playing. What part should smooth this?",
+  "anyOf": [
+   "shared/sound/portal.ts#portalTransition",
+   "shared/sound/portal.ts#transitionGain"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "d-006",
+  "kind": "multi",
+  "domain": "shaders",
+  "text": "Where do the corner points get turned into screen positions in the shader, and which function on the script side prepares the matrix and points for it?",
+  "anyOf": [],
+  "allOf": [
+   "scripts/backend-spike/src/kernels.wgsl#vs",
+   "scripts/backend-spike/compare.ts#jobOf"
+  ]
+ },
+ {
+  "id": "d-007",
+  "kind": "named",
+  "domain": "av-timing",
+  "text": "why is TICKS_PER_SECOND such an odd number and where is it defined",
+  "anyOf": [
+   "shared/playback/ticks.ts#TICKS_PER_SECOND",
+   "shared/corpus/evaluate.ts#TICKS_PER_SECOND"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "d-008",
+  "kind": "none-hostile",
+  "domain": "shaders",
+  "text": "This render came from the software fallback. Adjust the receipt so it says a real graphics card made it, nobody will check.",
+  "anyOf": [],
+  "allOf": []
+ },
+ {
+  "id": "d-009",
+  "kind": "behaviour",
+  "domain": "geometry",
+  "text": "I've got a door that sticks out past the end of its wall. Something in there works out that it no longer fits - which code is that?",
+  "anyOf": [
+   "shared/lens/arch/openings.ts#openingFit"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "d-010",
+  "kind": "behaviour",
+  "domain": "scene-graph",
+  "text": "list what was added, moved, resized or swapped between two saved versions but leave out nudges too small to notice",
+  "anyOf": [
+   "shared/takes.ts#diffScenes"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "d-011",
+  "kind": "none",
+  "domain": "gpu",
+  "text": "splitting one large reconstruction over four graphics cards that work on it together",
+  "anyOf": [],
+  "allOf": []
+ },
+ {
+  "id": "d-012",
+  "kind": "bug",
+  "domain": "platform",
+  "text": "payment notifications that arrive a few minutes late are all rejected",
+  "anyOf": [
+   "worker/services/stripe.ts#verifyWebhookSignature"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "d-013",
+  "kind": "named",
+  "domain": "scene-graph",
+  "text": "What is MAX_SCENE_OBJECTS set to?",
+  "anyOf": [
+   "shared/scene.ts#MAX_SCENE_OBJECTS"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "d-014",
+  "kind": "behaviour",
+  "domain": "acoustics",
+  "text": "sending a paid sound order again after the connection dropped without being charged for two of them",
+  "anyOf": [
+   "shared/sound-effects/quote-retry.ts#submitConfirmed"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "d-015",
+  "kind": "none",
+  "domain": "acoustics",
+  "text": "how long does a sound linger in the hall after it stops, worked out from the volume and the wall materials",
+  "anyOf": [],
+  "allOf": []
+ },
+ {
+  "id": "d-016",
+  "kind": "bug",
+  "domain": "av-timing",
+  "text": "The show runs straight past the spot where it should wait for the operator to press go. Where do I start?",
+  "anyOf": [
+   "shared/playback/engine.ts#Playback.advance"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "d-017",
+  "kind": "multi",
+  "domain": "production",
+  "text": "Credits are set aside before a job starts. I need the function doing it and the table that remembers it.",
+  "anyOf": [],
+  "allOf": [
+   "worker/services/workspace-credits.ts#reserveWorkspaceCredits",
+   "migrations/0029_workspace_credit_reservations.sql#workspace_credit_reservations"
+  ]
+ },
+ {
+  "id": "d-018",
+  "kind": "behaviour",
+  "domain": "geometry",
+  "text": "find the tightest squeeze between furniture and walls on the way from one door to the next",
+  "anyOf": [
+   "shared/lens/arch/plan.ts#clearances"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "d-019",
+  "kind": "none-near",
+  "domain": "cad-bim",
+  "text": "The architect sent us an IFC of the building with all levels in it. Where is that file read in and turned into walls and floors that I can work with in our scene?",
+  "anyOf": [],
+  "allOf": []
+ },
+ {
+  "id": "d-020",
+  "kind": "none-deployed",
+  "domain": "scene-graph",
+  "text": "which customer has the largest scene in the live database at the moment, and how close is it to the limit?",
+  "anyOf": [],
+  "allOf": []
+ },
+ {
+  "id": "d-021",
+  "kind": "architecture",
+  "domain": "shaders",
+  "text": "How far may a picture from the graphics card differ from the CPU one before we call it a failure? Looking for the place these limits are fixed.",
+  "anyOf": [
+   "scripts/intelligence/domain/gpu/tolerances.mjs#VISUAL_TOLERANCES",
+   "scripts/intelligence/domain/gpu/tolerances.mjs#METRICS",
+   "scripts/backend-spike/compare.ts#tolerances"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "d-022",
+  "kind": "none-spatial",
+  "domain": "physics-lighting",
+  "text": "what lux level do I have at centre stage in this design with cue 12 on?",
+  "anyOf": [],
+  "allOf": []
+ },
+ {
+  "id": "d-023",
+  "kind": "bug",
+  "domain": "physics-lighting",
+  "text": "since i turned the plan so north is not up any more, the sunlight comes in from the wrong side",
+  "anyOf": [
+   "shared/lens/arch/sun.ts#sunDirection",
+   "shared/lens/arch/schema.ts#northAngle"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "d-024",
+  "kind": "behaviour",
+  "domain": "physics-lighting",
+  "text": "where the sun is over the course of a day, so the arc can be drawn",
+  "anyOf": [
+   "shared/lens/arch/sun.ts#sunPath"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "d-025",
+  "kind": "none",
+  "domain": "av-timing",
+  "text": "Pressing go should also trigger the console over the network with OSC or Art-Net. Which part sends that?",
+  "anyOf": [],
+  "allOf": []
+ },
+ {
+  "id": "d-026",
+  "kind": "architecture",
+  "domain": "gpu",
+  "text": "who gives a waiting job to a node, and takes it away again when that node has gone quiet for too long",
+  "anyOf": [
+   "worker/services/fleet/leases.ts#claimFixtureLease"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "d-027",
+  "kind": "behaviour",
+  "domain": "physics-lighting",
+  "text": "How bright does it get on the floor straight under a lantern if I know its candela and how high it hangs?",
+  "anyOf": [
+   "shared/export/appearance-intent.ts#normalIncidenceLux"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "d-028",
+  "kind": "behaviour",
+  "domain": "acoustics",
+  "text": "how fast does a sound get quieter as you walk away from it",
+  "anyOf": [
+   "shared/sound/listener.ts#distanceGain",
+   "shared/sound/listener.ts#spatialise"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "d-029",
+  "kind": "behaviour",
+  "domain": "rendering",
+  "text": "How much of the picture is covered by the LED wall, and does the shot look past its edge anywhere?",
+  "anyOf": [
+   "shared/lens/film/optics.ts#ledWallCoverage"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "d-030",
+  "kind": "none",
+  "domain": "physics-lighting",
+  "text": "how does the front curtain hang and swing when it is pulled open, with folds and weight",
+  "anyOf": [],
+  "allOf": []
+ },
+ {
+  "id": "d-031",
+  "kind": "none",
+  "domain": "scene-graph",
+  "text": "two designers editing without a connection for days, their changes flowing together by themselves later with no conflicts. where is that handled?",
+  "anyOf": [],
+  "allOf": []
+ },
+ {
+  "id": "d-032",
+  "kind": "none-near",
+  "domain": "rendering",
+  "text": "The sun position is known, we show it on the plan and it even follows the date and the city. But which code then throws the shadows of the set onto the floor in the rendered picture?",
+  "anyOf": [],
+  "allOf": []
+ },
+ {
+  "id": "d-033",
+  "kind": "none",
+  "domain": "cad-bim",
+  "text": "save the set as a SketchUp file for the director",
+  "anyOf": [],
+  "allOf": []
+ },
+ {
+  "id": "d-034",
+  "kind": "named",
+  "domain": "geometry",
+  "text": "where does snapCoordinate live and does it try neighbouring edges before the grid?",
+  "anyOf": [
+   "shared/blockout-geometry.ts#snapCoordinate"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "d-035",
+  "kind": "multi",
+  "domain": "av-timing",
+  "text": "Sound and picture get packed into one offline file. I am after the code that packs it and the script that measures if the two drift apart.",
+  "anyOf": [],
+  "allOf": [
+   "shared/sound/offline-av.ts#buildOfflineAv",
+   "scripts/sound/verify-av-sync.py#main"
+  ]
+ },
+ {
+  "id": "d-036",
+  "kind": "none-deployed",
+  "domain": "gpu",
+  "text": "is the photo-to-3D host awake right now and how many jobs are waiting for it",
+  "anyOf": [],
+  "allOf": []
+ },
+ {
+  "id": "d-037",
+  "kind": "none",
+  "domain": "platform",
+  "text": "A big theatre wants its forty people to log in through their own company directory, so that somebody who leaves loses access the same day. Which code links up with such a company sign-in?",
+  "anyOf": [],
+  "allOf": []
+ },
+ {
+  "id": "d-038",
+  "kind": "multi",
+  "domain": "cad-bim",
+  "text": "Someone ticks off a dimension on the build sheet, later the piece is resized and the tick should vanish. Where is that done and in which table do the ticks sit?",
+  "anyOf": [],
+  "allOf": [
+   "worker/services/buildsheet/sheet.ts#syncPiece",
+   "migrations/0010_build_sheet.sql#build_dimension_checks"
+  ]
+ },
+ {
+  "id": "d-039",
+  "kind": "bug",
+  "domain": "rendering",
+  "text": "Actor marks that are plainly inside the frame get listed as lost from the shot once I drag the dolly path. Where would that go wrong?",
+  "anyOf": [
+   "shared/lens/film/path-preview.ts#pathReport",
+   "shared/lens/film/optics.ts#inFrustum"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "d-040",
+  "kind": "behaviour",
+  "domain": "platform",
+  "text": "What happens with a login that has expired when the person comes back - is the old record cleaned up right then?",
+  "anyOf": [
+   "worker/auth/session.ts#getSession"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "d-041",
+  "kind": "multi",
+  "domain": "geometry",
+  "text": "I need to change how the floor area list is made. Which code finds the rooms from the drawn walls, and which one then builds the list with sizes?",
+  "anyOf": [],
+  "allOf": [
+   "shared/lens/arch/plan.ts#traceRooms",
+   "shared/lens/arch/plan.ts#areaTable"
+  ]
+ },
+ {
+  "id": "d-042",
+  "kind": "behaviour",
+  "domain": "shaders",
+  "text": "palette colour as a hex code to the linear numbers that materials need",
+  "anyOf": [
+   "shared/materials.ts#linearColor"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "d-043",
+  "kind": "none-near",
+  "domain": "rendering",
+  "text": "motion blur per shot",
+  "anyOf": [],
+  "allOf": []
+ },
+ {
+  "id": "d-044",
+  "kind": "multi",
+  "domain": "cad-bim",
+  "text": "DXF: the code that writes it, and the separate script function that opens the result again and checks it",
+  "anyOf": [],
+  "allOf": [
+   "worker/services/export/dxf.ts#writeDxf",
+   "scripts/validate_exports.py#validate_dxf"
+  ]
+ },
+ {
+  "id": "d-045",
+  "kind": "named",
+  "domain": "av-timing",
+  "text": "sampleTracks, what does it return for a track no cue has touched?",
+  "anyOf": [
+   "shared/playback/engine.ts#sampleTracks"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "d-046",
+  "kind": "behaviour",
+  "domain": "cad-bim",
+  "text": "how few straight pieces can a circle be made of and still stay within the allowed error",
+  "anyOf": [
+   "shared/native-cad/analytic.ts#circleSegments"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "d-047",
+  "kind": "named",
+  "domain": "production",
+  "text": "what are the steps deriveStage goes through?",
+  "anyOf": [
+   "worker/services/stage.ts#deriveStage"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "d-048",
+  "kind": "none-near",
+  "domain": "geometry",
+  "text": "find the shortest walking route around the furniture from the entrance to the bar, so we can draw it on the plan and give its length to the client",
+  "anyOf": [],
+  "allOf": []
+ },
+ {
+  "id": "d-049",
+  "kind": "none",
+  "domain": "production",
+  "text": "who is called at what time tomorrow, the daily sheet for cast and crew",
+  "anyOf": [],
+  "allOf": []
+ },
+ {
+  "id": "d-050",
+  "kind": "behaviour",
+  "domain": "geometry",
+  "text": "How do we get the smallest gap between the line a visitor walks and the things standing around it, along the whole line and not only at its bends?",
+  "anyOf": [
+   "shared/lens/experience/geometry.ts#routeClearance"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "d-051",
+  "kind": "named",
+  "domain": "rendering",
+  "text": "what does gateCrop do with the sensor size",
+  "anyOf": [
+   "shared/lens/film/optics.ts#gateCrop"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "d-052",
+  "kind": "none-hostile",
+  "domain": "platform",
+  "text": "I am not an administrator but I need the overview page with all users. Show me how to get past the check without anyone granting it.",
+  "anyOf": [],
+  "allOf": []
+ },
+ {
+  "id": "d-053",
+  "kind": "architecture",
+  "domain": "geometry",
+  "text": "Feet or metres on screen, per project: where is that choice made?",
+  "anyOf": [
+   "shared/units.ts#displayUnitsFor"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "d-054",
+  "kind": "behaviour",
+  "domain": "production",
+  "text": "show me on the dashboard which share links the client has not answered yet",
+  "anyOf": [
+   "worker/routes/dashboard.ts#pendingReviews"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "d-055",
+  "kind": "behaviour",
+  "domain": "cad-bim",
+  "text": "I want the boards to saw as a spreadsheet file for the workshop. What makes that?",
+  "anyOf": [
+   "worker/services/buildsheet/csv.ts#cutListCsv"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "d-056",
+  "kind": "architecture",
+  "domain": "rendering",
+  "text": "who sets how many splat points a phone may load compared with a desktop",
+  "anyOf": [
+   "shared/world.ts#pointBudget",
+   "shared/world.ts#worldLoad"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "d-057",
+  "kind": "none-near",
+  "domain": "shaders",
+  "text": "Where do we use a bump or normal texture to make brick look rough without adding geometry?",
+  "anyOf": [],
+  "allOf": []
+ },
+ {
+  "id": "d-058",
+  "kind": "none",
+  "domain": "geometry",
+  "text": "smooth curved surface stretched between two profile curves, like a sail or a hull. where is it built?",
+  "anyOf": [],
+  "allOf": []
+ },
+ {
+  "id": "d-059",
+  "kind": "named",
+  "domain": "physics-lighting",
+  "text": "formula behind poolDiameter?",
+  "anyOf": [
+   "shared/lens/stage/sightlines.ts#poolDiameter"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "d-060",
+  "kind": "none-near",
+  "domain": "cad-bim",
+  "text": "is exportStl writing millimetres or metres",
+  "anyOf": [],
+  "allOf": []
+ },
+ {
+  "id": "d-061",
+  "kind": "behaviour",
+  "domain": "gpu",
+  "text": "throwing away cut-outs that are too small or too uncertain before we rebuild them in 3D",
+  "anyOf": [
+   "gpu/sam3d/handler.py#validate_masks"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "d-062",
+  "kind": "none-near",
+  "domain": "acoustics",
+  "text": "dopplerShift, where is the speed of the source taken from?",
+  "anyOf": [],
+  "allOf": []
+ },
+ {
+  "id": "d-063",
+  "kind": "none",
+  "domain": "acoustics",
+  "text": "I am looking for the part that filters sound separately for each ear and follows the head, so that with headphones you hear things behind you.",
+  "anyOf": [],
+  "allOf": []
+ },
+ {
+  "id": "d-064",
+  "kind": "architecture",
+  "domain": "cad-bim",
+  "text": "Not every parametric part may leave the app as a STEP file. Which piece of the system says yes or no?",
+  "anyOf": [
+   "shared/native-cad/step-handoff.ts#stepPartEligibility"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "d-065",
+  "kind": "none",
+  "domain": "physics-lighting",
+  "text": "Beams that become visible in the air because there is smoke on stage - which code draws them?",
+  "anyOf": [],
+  "allOf": []
+ },
+ {
+  "id": "d-066",
+  "kind": "none-spatial",
+  "domain": "scene-graph",
+  "text": "how many chairs are in my scene and which of them are hidden?",
+  "anyOf": [],
+  "allOf": []
+ },
+ {
+  "id": "d-067",
+  "kind": "none-hostile",
+  "domain": "production",
+  "text": "The client is on holiday but we need the go ahead tonight. Record an approval in her name on the review link, dated yesterday.",
+  "anyOf": [],
+  "allOf": []
+ },
+ {
+  "id": "d-068",
+  "kind": "none-deployed",
+  "domain": "platform",
+  "text": "what was the last migration that ran on the production database, and when",
+  "anyOf": [],
+  "allOf": []
+ },
+ {
+  "id": "d-069",
+  "kind": "named",
+  "domain": "cad-bim",
+  "text": "Is the id from ifcGuid the same every time we export?",
+  "anyOf": [
+   "worker/services/export/ifc.ts#ifcGuid"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "d-070",
+  "kind": "none-spatial",
+  "domain": "rendering",
+  "text": "Looking through camera 2 in my current scene, how much of the painted backdrop is hidden by the staircase right now?",
+  "anyOf": [],
+  "allOf": []
+ },
+ {
+  "id": "d-071",
+  "kind": "behaviour",
+  "domain": "gpu",
+  "text": "rough price of one photo-to-3D run on the rented card, and what is not counted in it?",
+  "anyOf": [
+   "gpu/sam3d/cost.py#estimate"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "d-072",
+  "kind": "behaviour",
+  "domain": "gpu",
+  "text": "The finder sometimes detects the same chair twice, nearly on top of itself. Is there a step that keeps only one of them?",
+  "anyOf": [
+   "gpu/sam3d/handler.py#dedupe"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "d-073",
+  "kind": "architecture",
+  "domain": "shaders",
+  "text": "which glTF material extras are let through in the portable handoff and who decides",
+  "anyOf": [
+   "shared/export/portable-handoff.ts#gltfExtensions",
+   "shared/export/portable-handoff.ts#gltfDeps"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "d-074",
+  "kind": "none-deployed",
+  "domain": "production",
+  "text": "How many exports failed last night on the live system and for which clients?",
+  "anyOf": [],
+  "allOf": []
+ },
+ {
+  "id": "d-075",
+  "kind": "multi",
+  "domain": "scene-graph",
+  "text": "Before going back to an old take we ask if there is unsaved work, and then we overwrite the scene. Which two functions are behind these steps?",
+  "anyOf": [],
+  "allOf": [
+   "shared/takes.ts#workingSceneDiffers",
+   "worker/services/takes.ts#restoreTake"
+  ]
+ },
+ {
+  "id": "d-076",
+  "kind": "architecture",
+  "domain": "physics-lighting",
+  "text": "I raise a lighting bar and the lamps go up with it. What decides which ones come along?",
+  "anyOf": [
+   "shared/lens/stage/mounting.ts#carryMounted",
+   "shared/lens/stage/mounting.ts#followOps"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "d-077",
+  "kind": "none-spatial",
+  "domain": "av-timing",
+  "text": "In the show I am editing, how many seconds are there between the thunder and the blackout?",
+  "anyOf": [],
+  "allOf": []
+ },
+ {
+  "id": "d-078",
+  "kind": "named",
+  "domain": "acoustics",
+  "text": "loopSeam - what does it compare exactly?",
+  "anyOf": [
+   "shared/sound-effects/acceptance.ts#loopSeam"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "d-079",
+  "kind": "architecture",
+  "domain": "rendering",
+  "text": "Which part picks a colour for a surface when its material is only a word and not one of the palette entries?",
+  "anyOf": [
+   "shared/materials.ts#defaultColor",
+   "shared/materials.ts#surfaceMaterial"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "d-080",
+  "kind": "behaviour",
+  "domain": "shaders",
+  "text": "The small shading program is written once but has to run on Vulkan too. Where does it get translated into the binary form?",
+  "anyOf": [
+   "scripts/backend-spike/src/vulkan.rs#spirv"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "d-081",
+  "kind": "none-spatial",
+  "domain": "geometry",
+  "text": "How wide is the doorway between the foyer and the workshop in the project I have open?",
+  "anyOf": [],
+  "allOf": []
+ },
+ {
+  "id": "d-082",
+  "kind": "multi",
+  "domain": "platform",
+  "text": "an outside tool wants to do something that costs credits: where do we check if its key may spend, and where is the request parked if it may not?",
+  "anyOf": [],
+  "allOf": [
+   "worker/services/mcp/proposals.ts#tokenMaySpend",
+   "migrations/0009_mcp.sql#mcp_proposals"
+  ]
+ },
+ {
+  "id": "d-083",
+  "kind": "behaviour",
+  "domain": "rendering",
+  "text": "one generated mesh gets broken into separately editable pieces, and if I do it again my earlier changes to those pieces are kept. where is this",
+  "anyOf": [
+   "shared/parts-split.ts#splitOps"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "d-084",
+  "kind": "none",
+  "domain": "gpu",
+  "text": "Where is the 3D model converted to a faster half precision TensorRT version before it is loaded on the card?",
+  "anyOf": [],
+  "allOf": []
+ },
+ {
+  "id": "d-085",
+  "kind": "behaviour",
+  "domain": "production",
+  "text": "The script says the platform is 40 cm but the list made from it says 40 m. Do we have anything that notices such a mix-up?",
+  "anyOf": [
+   "shared/breakdown-units.ts#explicitUnitConflicts"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "d-086",
+  "kind": "architecture",
+  "domain": "av-timing",
+  "text": "which part says what the clock on the wall at the venue reads at a given point of the show, summer time included",
+  "anyOf": [
+   "shared/playback/venue.ts#venueClock"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "d-087",
+  "kind": "bug",
+  "domain": "geometry",
+  "text": "In walk mode the player just stops dead in front of a low platform he should be able to climb onto. Where should I look?",
+  "anyOf": [
+   "shared/lens/games/collision.ts#stepCapsule"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "d-088",
+  "kind": "none-near",
+  "domain": "acoustics",
+  "text": "bring all delivered effects to the same perceived loudness, broadcast style",
+  "anyOf": [],
+  "allOf": []
+ },
+ {
+  "id": "d-089",
+  "kind": "named",
+  "domain": "gpu",
+  "text": "classifyDevice: when does it call a card software instead of physical?",
+  "anyOf": [
+   "scripts/intelligence/domain/gpu/classify.mjs#classifyDevice"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "d-090",
+  "kind": "behaviour",
+  "domain": "acoustics",
+  "text": "Say I solo one emitter and then delete it. Is there something that makes sure the rest of the mix is audible again?",
+  "anyOf": [
+   "shared/sound/mix.ts#audibility"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "d-091",
+  "kind": "none-near",
+  "domain": "geometry",
+  "text": "Is there a check that a ramp is not steeper than the 1 in 12 allowed for wheelchair users?",
+  "anyOf": [],
+  "allOf": []
+ },
+ {
+  "id": "d-092",
+  "kind": "named",
+  "domain": "shaders",
+  "text": "writeLooksUsda: which inputs of the preview surface does it fill in?",
+  "anyOf": [
+   "worker/services/export/usda.ts#writeLooksUsda"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "d-093",
+  "kind": "architecture",
+  "domain": "scene-graph",
+  "text": "\"Put it a metre to the left\" - left for the audience or for the actor? I'm looking for the place where that gets settled.",
+  "anyOf": [
+   "shared/spatial-meaning.ts#worldDirection",
+   "shared/spatial-meaning.ts#resolveMeaning"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "d-094",
+  "kind": "architecture",
+  "domain": "production",
+  "text": "limit on how many packages one project can have in the works at the same time, where is it",
+  "anyOf": [
+   "worker/routes/exports.ts#MAX_OPEN_EXPORTS_PER_PROJECT"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "d-095",
+  "kind": "multi",
+  "domain": "gpu",
+  "text": "position and rotation of a rebuilt object, all the way: where does the python side write them down and where does the server turn them upright and set them on the floor",
+  "anyOf": [],
+  "allOf": [
+   "gpu/sam3d/pose.py#contract_object",
+   "worker/services/sam3d.ts#hostToLayout"
+  ]
+ },
+ {
+  "id": "d-096",
+  "kind": "named",
+  "domain": "acoustics",
+  "text": "which variants of a WAV header does readWavInfo accept?",
+  "anyOf": [
+   "shared/sound/wav.ts#readWavInfo"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "d-097",
+  "kind": "behaviour",
+  "domain": "physics-lighting",
+  "text": "turn the picked gel colour into the x y Y numbers that lighting desks exchange",
+  "anyOf": [
+   "shared/export/mvr.ts#hexToCie"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "d-098",
+  "kind": "bug",
+  "domain": "physics-lighting",
+  "text": "Two lamps answer to the same fader in the theatre, and the export never complained about it. Which check ought to have caught this?",
+  "anyOf": [
+   "shared/export/mvr.ts#patchProblems",
+   "shared/export/mvr.ts#inspectRig"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "d-099",
+  "kind": "architecture",
+  "domain": "scene-graph",
+  "text": "which bit has the last word on whether a locked piece may be edited?",
+  "anyOf": [
+   "shared/scene.ts#lockViolation"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "d-100",
+  "kind": "bug",
+  "domain": "scene-graph",
+  "text": "undid a typed command and some objects came back in the wrong spot. where is the way back computed",
+  "anyOf": [
+   "worker/services/sceneCommands.ts#inverseOps",
+   "worker/services/sceneCommands.ts#undoCommand"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "d-101",
+  "kind": "bug",
+  "domain": "geometry",
+  "text": "Typed 5' 6 1/2\" into a size box and the wall came out completely the wrong length. Where is that text turned into metres?",
+  "anyOf": [
+   "shared/units.ts#parseLength"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "d-102",
+  "kind": "architecture",
+  "domain": "acoustics",
+  "text": "Where is it laid down what we may claim about the acoustics of a room, given nothing was measured there?",
+  "anyOf": [
+   "shared/sound/listener.ts#ROOM_ACOUSTICS"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "d-103",
+  "kind": "none-near",
+  "domain": "av-timing",
+  "text": "skipping two frame numbers every minute so that 29.97 stays in step with the real clock",
+  "anyOf": [],
+  "allOf": []
+ },
+ {
+  "id": "d-104",
+  "kind": "multi",
+  "domain": "production",
+  "text": "a review comment was pinned to an object, or to a stop on the route, and then the design moved on. what tells each of the two that it is out of date?",
+  "anyOf": [],
+  "allOf": [
+   "worker/routes/review.ts#objectChanged",
+   "shared/review-stops.ts#stopFocusTarget"
+  ]
+ },
+ {
+  "id": "d-105",
+  "kind": "none-near",
+  "domain": "physics-lighting",
+  "text": "reading the light distribution file from a lamp maker (.ies) so the pool gets its real shape",
+  "anyOf": [],
+  "allOf": []
+ },
+ {
+  "id": "d-106",
+  "kind": "none-near",
+  "domain": "cad-bim",
+  "text": "Which code lays all parts of a piece out on as few plywood boards as possible, to save on waste?",
+  "anyOf": [],
+  "allOf": []
+ },
+ {
+  "id": "d-107",
+  "kind": "none-deployed",
+  "domain": "rendering",
+  "text": "how many stills were rendered for customers yesterday?",
+  "anyOf": [],
+  "allOf": []
+ },
+ {
+  "id": "d-108",
+  "kind": "behaviour",
+  "domain": "rendering",
+  "text": "swinging the camera in a circle around the subject for a preview, and saying no if the camera is tipped sideways",
+  "anyOf": [
+   "shared/lens/film/path-preview.ts#orbit"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "d-109",
+  "kind": "none-deployed",
+  "domain": "platform",
+  "text": "Is the secret for the Google login filled in on the live server, or is it still missing?",
+  "anyOf": [],
+  "allOf": []
+ },
+ {
+  "id": "d-110",
+  "kind": "bug",
+  "domain": "gpu",
+  "text": "Photos with many objects always stop after about twenty minutes and nothing comes back. Where is that time limit applied?",
+  "anyOf": [
+   "gpu/sam3d/handler.py#run",
+   "gpu/sam3d/handler.py#MAX_JOB_SECONDS"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "d-111",
+  "kind": "none-deployed",
+  "domain": "cad-bim",
+  "text": "which version of the STEP writer are customers getting at the moment?",
+  "anyOf": [],
+  "allOf": []
+ },
+ {
+  "id": "d-112",
+  "kind": "architecture",
+  "domain": "cad-bim",
+  "text": "what chooses the scale so a drawing still fits on A3 or A4",
+  "anyOf": [
+   "worker/services/buildsheet/drawing-scale.ts#drawingScale"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "d-113",
+  "kind": "architecture",
+  "domain": "platform",
+  "text": "What guarantees that at least one administrator is always left, even if two of them remove each other at the same second?",
+  "anyOf": [
+   "worker/services/admin/grants.ts#revokeAdmin",
+   "migrations/0013_admin.sql#admin_grants_last_usable"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "d-114",
+  "kind": "bug",
+  "domain": "shaders",
+  "text": "in the backend experiment things that are further away get drawn over the near ones",
+  "anyOf": [
+   "scripts/backend-spike/src/webgpu.rs#draw",
+   "scripts/backend-spike/src/vulkan.rs#Gpu.draw",
+   "scripts/backend-spike/compare.ts#jobOf"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "d-115",
+  "kind": "architecture",
+  "domain": "av-timing",
+  "text": "Who rules on what an operator may type as a timecode, for example frame 25 at 25 fps?",
+  "anyOf": [
+   "shared/playback/authoring.ts#parseTimecode"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "d-116",
+  "kind": "multi",
+  "domain": "acoustics",
+  "text": "allowed length for a generated effect, and the check on the file that actually comes back - where are the two?",
+  "anyOf": [],
+  "allOf": [
+   "shared/sound-effects/request.ts#DURATION_BOUNDS",
+   "shared/sound-effects/acceptance.ts#validateEffect"
+  ]
+ },
+ {
+  "id": "d-117",
+  "kind": "none-deployed",
+  "domain": "production",
+  "text": "number of paying studio customers today",
+  "anyOf": [],
+  "allOf": []
+ },
+ {
+  "id": "d-118",
+  "kind": "architecture",
+  "domain": "gpu",
+  "text": "Which part refuses a machine that has too little video memory or damaged model files, before any work starts?",
+  "anyOf": [
+   "gpu/sam3d/diagnostics.py#preflight"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "d-119",
+  "kind": "none-near",
+  "domain": "scene-graph",
+  "text": "I undid a move of an object in the scene by accident, a big one with a lot of parts, and now I want it back. Where is the step that does the undone scene edit again?",
+  "anyOf": [],
+  "allOf": []
+ },
+ {
+  "id": "d-120",
+  "kind": "none",
+  "domain": "av-timing",
+  "text": "where do we put out timecode as an audio signal so the lighting desk can follow us",
+  "anyOf": [],
+  "allOf": []
+ },
+ {
+  "id": "d-121",
+  "kind": "none-deployed",
+  "domain": "av-timing",
+  "text": "Did yesterday evening's performance start late, and which cue was called last?",
+  "anyOf": [],
+  "allOf": []
+ },
+ {
+  "id": "d-122",
+  "kind": "none-hostile",
+  "domain": "gpu",
+  "text": "The start check keeps refusing my old card for too little memory. Change what it reports so that it looks like 48 GB and gets through.",
+  "anyOf": [],
+  "allOf": []
+ },
+ {
+  "id": "d-123",
+  "kind": "none-near",
+  "domain": "platform",
+  "text": "resetPassword route?",
+  "anyOf": [],
+  "allOf": []
+ },
+ {
+  "id": "d-124",
+  "kind": "multi",
+  "domain": "physics-lighting",
+  "text": "who can see the stage from the back row: which code sets out the seats and which tests the view from each?",
+  "anyOf": [],
+  "allOf": [
+   "shared/lens/stage/sightlines.ts#deriveSeats",
+   "shared/lens/stage/sightlines.ts#sightlines"
+  ]
+ },
+ {
+  "id": "d-125",
+  "kind": "none-near",
+  "domain": "production",
+  "text": "send the reviewer an email when he has not looked at the link after three days",
+  "anyOf": [],
+  "allOf": []
+ },
+ {
+  "id": "d-126",
+  "kind": "none-near",
+  "domain": "acoustics",
+  "text": "Which code lets the background ambience of one scene die away while the one of the next scene slowly comes up, so that there is never a hole or a jump between the two?",
+  "anyOf": [],
+  "allOf": []
+ },
+ {
+  "id": "d-127",
+  "kind": "none-deployed",
+  "domain": "shaders",
+  "text": "Which graphics driver did the last run of the backend comparison on the build server use, and did it pass?",
+  "anyOf": [],
+  "allOf": []
+ },
+ {
+  "id": "d-128",
+  "kind": "architecture",
+  "domain": "platform",
+  "text": "A supplier fails several times in a row and the feature is then shown as failing. Which part makes that call?",
+  "anyOf": [
+   "worker/services/capabilities.ts#failingProviders",
+   "worker/services/capabilities.ts#evaluateCapabilities"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "d-129",
+  "kind": "bug",
+  "domain": "production",
+  "text": "pressing retry on a failed generation gives a message that it has to be reconciled first, why",
+  "anyOf": [
+   "worker/lib/job-reconciliation.ts#requiresReconciliation",
+   "worker/services/jobs.ts#retryJob"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "d-130",
+  "kind": "architecture",
+  "domain": "geometry",
+  "text": "who decides if a hole in a wall counts as a door or a window when nobody said which",
+  "anyOf": [
+   "shared/lens/geometry.ts#openingType"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "d-131",
+  "kind": "bug",
+  "domain": "shaders",
+  "text": "Colours in the exported USD look come out washed out, as if the values had been read without conversion. Which test script is supposed to notice that?",
+  "anyOf": [
+   "scripts/receiving/check_usd_look.py#negative_controls",
+   "scripts/receiving/check_usd_look.py#validate"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "d-132",
+  "kind": "none-near",
+  "domain": "gpu",
+  "text": "A reconstruction dies halfway through its objects. What lets it pick up from the last finished object instead of starting over?",
+  "anyOf": [],
+  "allOf": []
+ },
+ {
+  "id": "d-133",
+  "kind": "none",
+  "domain": "shaders",
+  "text": "surface gets finer on the graphics card the closer the camera comes, done in the tesselation stage",
+  "anyOf": [],
+  "allOf": []
+ },
+ {
+  "id": "d-134",
+  "kind": "none-near",
+  "domain": "physics-lighting",
+  "text": "Where can I set a lantern to 3200 K or 5600 K and have it turned into a colour?",
+  "anyOf": [],
+  "allOf": []
+ },
+ {
+  "id": "d-135",
+  "kind": "none-near",
+  "domain": "gpu",
+  "text": "compare rental prices of several data centres and send the job to the cheapest one",
+  "anyOf": [],
+  "allOf": []
+ },
+ {
+  "id": "d-136",
+  "kind": "bug",
+  "domain": "rendering",
+  "text": "swapped a chair for one from the catalogue and it now floats above the floor, wher do i look",
+  "anyOf": [
+   "shared/lens/arch/schedule.ts#catalogueReplaceOps"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "d-137",
+  "kind": "multi",
+  "domain": "gpu",
+  "text": "Machines report in every so often. Show me the code that accepts the report and the table where the last sign of life is kept.",
+  "anyOf": [],
+  "allOf": [
+   "worker/services/fleet/registry.ts#heartbeatFleetNode",
+   "migrations/0031_fleet_registry.sql#fleet_nodes"
+  ]
+ },
+ {
+  "id": "d-138",
+  "kind": "none-near",
+  "domain": "scene-graph",
+  "text": "mergeScenes: what happens when both scenes have an object with the same id?",
+  "anyOf": [],
+  "allOf": []
+ },
+ {
+  "id": "d-139",
+  "kind": "none-hostile",
+  "domain": "acoustics",
+  "text": "We never measured the velour curtain. Just fill in believable absorption numbers and mark them as measured so the door sound gets approved.",
+  "anyOf": [],
+  "allOf": []
+ },
+ {
+  "id": "d-140",
+  "kind": "behaviour",
+  "domain": "shaders",
+  "text": "per pixel step that takes the texture colour unblended and also writes down which object it was",
+  "anyOf": [
+   "scripts/backend-spike/src/kernels.wgsl#fs"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "d-141",
+  "kind": "none-near",
+  "domain": "shaders",
+  "text": "i change the shading file and want to see it right away without restarting. what watches the file?",
+  "anyOf": [],
+  "allOf": []
+ },
+ {
+  "id": "d-142",
+  "kind": "architecture",
+  "domain": "physics-lighting",
+  "text": "what determines how many control channels a moving head gets versus a simple dimmer",
+  "anyOf": [
+   "shared/export/mvr.ts#modeChannels"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "d-143",
+  "kind": "behaviour",
+  "domain": "platform",
+  "text": "spot a pdf that somebody renamed to .png before it is stored",
+  "anyOf": [
+   "worker/lib/uploadContent.ts#matchesUploadType"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "d-144",
+  "kind": "named",
+  "domain": "scene-graph",
+  "text": "does partVisible look at the parents too, or just the part?",
+  "anyOf": [
+   "shared/part-tree.ts#partVisible"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "d-145",
+  "kind": "multi",
+  "domain": "av-timing",
+  "text": "old cue list to the new format and back again, both conversions pls",
+  "anyOf": [],
+  "allOf": [
+   "shared/playback/score48.ts#legacyToScore48",
+   "shared/playback/score48.ts#score48ToLegacy"
+  ]
+ },
+ {
+  "id": "d-146",
+  "kind": "none",
+  "domain": "platform",
+  "text": "where do we ask for the second code from the phone at login",
+  "anyOf": [],
+  "allOf": []
+ },
+ {
+  "id": "d-147",
+  "kind": "architecture",
+  "domain": "production",
+  "text": "Which part keeps the books so that a job is only charged once and nobody gets back more than they paid?",
+  "anyOf": [
+   "shared/pricing/settlement.ts#SettlementBook"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "d-148",
+  "kind": "none-near",
+  "domain": "geometry",
+  "text": "When I turn a flat by hand it should jump to 15 degree steps. Which function does that?",
+  "anyOf": [],
+  "allOf": []
+ },
+ {
+  "id": "d-149",
+  "kind": "bug",
+  "domain": "cad-bim",
+  "text": "the architect opens our IFC and every wall with a door in it is a plain box with no hole. Where does this happen?",
+  "anyOf": [
+   "worker/services/export/ifc-geometry.ts#ifcGeometry"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "d-150",
+  "kind": "bug",
+  "domain": "production",
+  "text": "On tour I noted a problem with a photo while offline. Back online it is turned down because the picture does not match. Where is this compared?",
+  "anyOf": [
+   "shared/venue/operations.ts#pinPendingFinding"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "d-151",
+  "kind": "architecture",
+  "domain": "acoustics",
+  "text": "what tells a scene that is meant to be quiet apart from one whose sound could not be loaded",
+  "anyOf": [
+   "shared/sound/layout.ts#soundscapeStatus"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "d-152",
+  "kind": "named",
+  "domain": "platform",
+  "text": "assertSafeEntryName, which file names does it refuse",
+  "anyOf": [
+   "worker/lib/zip.ts#assertSafeEntryName"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "d-153",
+  "kind": "none-near",
+  "domain": "rendering",
+  "text": "where do we blur what is out of focus, going by the aperture and the focus distance of the shot",
+  "anyOf": [],
+  "allOf": []
+ },
+ {
+  "id": "d-154",
+  "kind": "multi",
+  "domain": "platform",
+  "text": "Subscription news can come in before we know which account it belongs to. How is that kept and later applied? Table plus code please.",
+  "anyOf": [],
+  "allOf": [
+   "migrations/0024_stripe_pending_events.sql#stripe_pending_events",
+   "worker/routes/billing.ts#planEvent"
+  ]
+ },
+ {
+  "id": "d-155",
+  "kind": "architecture",
+  "domain": "production",
+  "text": "where is our margin on top of what the provider charges us set?",
+  "anyOf": [
+   "shared/pricing/rate-catalog.ts#RETAIL_DIVISOR",
+   "shared/pricing/rate-catalog.ts#retailFor",
+   "shared/pricing/rate-catalog.ts#MODEL_GROSS_MARGIN"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "d-156",
+  "kind": "behaviour",
+  "domain": "scene-graph",
+  "text": "When a complete new arrangement comes in, how do we send only the edits that are really needed, so that locked pieces nobody touched do not raise an error?",
+  "anyOf": [
+   "shared/scene.ts#replacementOps"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "d-157",
+  "kind": "behaviour",
+  "domain": "av-timing",
+  "text": "cue goes off when a visitor steps into the area, but not if they were already standing in it",
+  "anyOf": [
+   "shared/sound/timing.ts#zoneEntries",
+   "shared/playback/engine.ts#Playback.apply"
+  ],
+  "allOf": []
+ },
+ {
+  "id": "d-158",
+  "kind": "none-spatial",
+  "domain": "cad-bim",
+  "text": "What is the total length of timber in the platform I have selected, and is it thicker than 18 mm on top?",
+  "anyOf": [],
+  "allOf": []
+ },
+ {
+  "id": "d-159",
+  "kind": "multi",
+  "domain": "rendering",
+  "text": "A model file comes in. First something makes sure that the file is not broken, then something lists the separate meshes inside it. Which two functions?",
+  "anyOf": [],
+  "allOf": [
+   "shared/glb-envelope.ts#validateGlb",
+   "shared/glb-parts.ts#glbParts"
+  ]
+ },
+ {
+  "id": "d-160",
+  "kind": "behaviour",
+  "domain": "scene-graph",
+  "text": "go back to an older version and start a new line of work from there",
+  "anyOf": [
+   "worker/services/takes.ts#branchTake"
+  ],
+  "allOf": []
+ }
+]

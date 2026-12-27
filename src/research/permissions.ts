@@ -3,6 +3,8 @@
 // open a file answers none of them, and what a file says about its own license
 // is a claim. Private, like the manifest it lies next to.
 import { requireThat } from "./ports.ts";
+import { digestOf } from "./canonical.ts";
+import type { Entitlements } from "./lineage.ts";
 import type { Candidate, Use, UseRecord, UseRecords } from "./projection.ts";
 import { subjectOf } from "../retrieval/corpus.ts";
 
@@ -54,6 +56,23 @@ export function checkPermissions(value: unknown): Permissions {
 
 const NAMES: readonly (readonly [Permission, Use])[] = [["cite", "cite"], ["index", "index"], ["embed", "embed"], ["evaluate", "evaluate"], ["train", "train"], ["redistribute", "export"]];
 
+/** Names one person's decision about one file. The same bytes under a later decision have another name. */
+const decisionOf = (project: string, { withdrawnAt: _, ...f }: FilePermission): string => digestOf({ project, ...f });
+
+/** What the lineage (#293) asks at each step. `current` may give the same object as long as nothing changed. */
+export function entitlementsFrom(current: () => Permissions, clock: () => number, epoch: () => number): Entitlements {
+  let seen: Permissions | null = null, files = new Map<string, FilePermission>();
+  return {
+    epoch,
+    of(project, source, purpose) {
+      const p = current();
+      if (p !== seen) { files = new Map(checkPermissions(p).files.map((f) => [f.sha256, f])); seen = p; }
+      const f = files.get(source);
+      return f && p.project === project && answersFor({ ...p, files: [f] }, source, clock())?.granted.includes(purpose) ? decisionOf(project, f) : null;
+    },
+  };
+}
+
 /** What may be done with one file now. Nothing recorded, withdrawn, not yet decided or run out: nothing. */
 export function answersFor(p: Permissions, sha256: string, now: number): { readonly granted: readonly Permission[]; readonly expiresAt: number } | null {
   const f = p.files.find((x) => x.sha256 === sha256);
@@ -75,6 +94,7 @@ export function recordsFrom(current: () => Permissions, candidates: readonly Can
     const each = files.map((s) => answersFor(p, s, clock()));
     if (each.some((e) => e === null)) return null;
     const all = each as NonNullable<(typeof each)[number]>[];
-    return { uses: NAMES.filter(([k]) => all.every((e) => e.granted.includes(k))).map(([, use]) => use), expiresAt: Math.min(...all.map((e) => e.expiresAt)) };
+    return { uses: NAMES.filter(([k]) => all.every((e) => e.granted.includes(k))).map(([, use]) => use), expiresAt: Math.min(...all.map((e) => e.expiresAt)),
+      decision: digestOf(files.map((s) => decisionOf(project, p.files.find((f) => f.sha256 === s) as FilePermission))) };
   };
 }

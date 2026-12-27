@@ -30,7 +30,7 @@ const CALLS = { calls: [{ tool: 'move', input: { id: 'truss', position: { x: 0, 
 async function connect(t: TestContext, respond: Parameters<typeof setup>[0], over: Partial<Service> & { change?: (r: Response) => Promise<Response> | Response; wallMs?: number } = {}) {
   const { firstPartyCommandModel, firstPartyBreakdownModel } = await productModules(product(), PACKAGES, undefined, { 'cloudflare:workers': 'export class DurableObject {}' }).load<Client>(CLIENT);
   // The client reads the real time, so the service has to stand there too.
-  const s = await setup(respond, { start: Date.now() });
+  const s = await setup(respond, { now: Date.now() });
   const server = await listen(s.service, 'http://127.0.0.1:0');
   t.after(() => server.close());
   const seen: string[] = [], { change, wallMs, ...more } = over;

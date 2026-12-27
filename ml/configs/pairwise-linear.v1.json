@@ -1,7 +1,7 @@
 {
  "schema": "scenographist-model.ranker-recipe/v1",
  "status": "specified-not-run",
- "features": "scene-cue-features/2",
+ "features": "scene-cue-features/3",
  "vocabulary": "scene-ops/2026-12-11",
  "architecture": "pairwise-linear/1",
  "loss": "pairwise-logistic",

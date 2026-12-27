@@ -1,0 +1,54 @@
+{
+ "schema": "sceno.model.request-plan-scenes/v1",
+ "title": "Treasure hunt in the forest",
+ "license": "CC0-1.0",
+ "origin": "Drawn for #295 from numbers alone. No reference, asset or person was used.",
+ "format": "Records of src/scene/graph: `live` is the scene as the product stores it. Canonical JSON, so the digest of the file is the digest of the content.",
+ "frame": {
+  "units": "m",
+  "up": "+y",
+  "handedness": "right",
+  "origin": "centre of the floor",
+  "rotations": "degrees, x then y then z"
+ },
+ "timebase": {
+  "ticksPerSecond": 48000,
+  "frameRate": "25/1"
+ },
+ "masterSeed": 4821,
+ "bodyInMetres": {
+  "diameter": 0.9,
+  "height": 1.9
+ },
+ "eyeInMetres": 1.6,
+ "scenes": [
+  {
+   "name": "forest",
+   "file": "forest.scene.json",
+   "sha256": "6e6ad864814f7fb4efb5363b0b9970665230dbcd3608c11db0fb452dbea8a47d",
+   "revision": 7,
+   "what": "The only way to the chest is a gap of 1.6 m in the second hedge.",
+   "expected": {
+    "goal": "yes",
+    "clue": "yes",
+    "clueFromEntry": "hidden",
+    "hiddenBy": "boulder",
+    "clueFromItsPath": "seen"
+   }
+  },
+  {
+   "name": "forest-blocked",
+   "file": "forest-blocked.scene.json",
+   "sha256": "500e696d30cfcbc46e35f868c71c936c7df8b96982396d6e69465b7b5cd99110",
+   "revision": 8,
+   "what": "The same with a fallen tree in that gap.",
+   "expected": {
+    "goal": "no",
+    "clue": "yes",
+    "clueFromEntry": "hidden",
+    "hiddenBy": "boulder",
+    "clueFromItsPath": "seen"
+   }
+  }
+ ]
+}
