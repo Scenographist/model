@@ -1754,7 +1754,7 @@ State: **Blocked by rights.** Training needs a signature for the data, an approv
 | Pull requests | [274](https://github.com/Scenographist/model/pull/274) |
 | Tests | `node bin/run-tests.mjs tests/ml/training-grant.test.ts`<br>`cd ml && uv run --locked pytest tests/foundation/test_cli.py tests/ranker/test_authority.py tests/ranker/test_checkpoint.py tests/ranker/test_lifecycle.py tests/ranker/test_loop.py tests/ranker/test_model.py tests/ranker/test_report.py` |
 | Tested with all branches | [274](https://github.com/Scenographist/model/pull/274) at `4e168439` |
-| Agent review | By an agent. Findings are repaired in the pull requests. |
+| Agent review | An agent read the life cycle at pull request 274 on 27 December: three smaller faults, all open. |
 | Review by a person | none on record |
 
 ### [244](https://github.com/Scenographist/model/issues/244) Jobs for native work
@@ -1921,11 +1921,12 @@ State: **Awaiting integration.** With the functions of the product, and not with
 
 ### [291](https://github.com/Scenographist/model/issues/291) Preferences of designers
 
-State: **Blocked by people or a service.** Professionals who review, and decision D6 of product issue 439 about the second comparison. All reviews in the repository are invented, and every report is blocked.
+State: **Implementation incomplete.** Professionals who review, and decision D6 of product issue 439 about the second comparison. All reviews in the repository are invented, and every report is blocked. The report accepts another candidate, another split and unnamed training data, and the review count skips a check of the key. Session 01 knows. Nothing is released by it.
 
 - **Awaiting integration**: The packets are blind, balanced and the same each time. The key cannot be written beside them.
 - **Awaiting integration**: Our count agrees with the count of the product for 33 cases.
 - **Blocked by people or a service**: At least 30 professionals review with consent.
+- **Implementation incomplete**: The report refuses rows that are not those of its plan, and answers that belong to another key.
 
 | | |
 | --- | --- |
@@ -1934,7 +1935,7 @@ State: **Blocked by people or a service.** Professionals who review, and decisio
 | Pull requests | [318](https://github.com/Scenographist/model/pull/318) |
 | Tests | `node bin/run-tests.mjs tests/ml/product-report.test.ts`<br>`cd ml && uv run --locked pytest tests/evaluation/test_preferences.py tests/evaluation/test_product_report.py` |
 | Tested with all branches | [318](https://github.com/Scenographist/model/pull/318) at `4306fc93` |
-| Agent review | None on record. |
+| Agent review | An agent read pull request 318 on 27 December and found two serious gaps, both open. |
 | Review by a person | none on record |
 
 ### [292](https://github.com/Scenographist/model/issues/292) Images with depth, normals and ids

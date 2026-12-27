@@ -1,7 +1,7 @@
 {
  "schema": "scenographist-model.issue-record/v1",
  "export": {
-  "at": "2026-12-27T19:57:04.622Z",
+  "at": "2026-12-27T20:09:35.321Z",
   "main": "ec6d097ebdfe9f7e7e487245bd21e62c5c57e15f",
   "issues": [
    {
@@ -754,7 +754,7 @@
    {
     "number": 210,
     "title": "Work out the state of every issue from one checked record",
-    "head": "7d7afa64450a918cbf95cb50ebedeca4bed1eeb1",
+    "head": "ff50c45cc9c42a17e815b5c5a53d48d44378eb6c",
     "base": "main",
     "branch": "s06/stage-refresh",
     "checks": "waiting"
@@ -4583,7 +4583,7 @@
    "pulls": [
     274
    ],
-   "agentReview": "By an agent. Findings are repaired in the pull requests.",
+   "agentReview": "An agent read the life cycle at pull request 274 on 27 December: three smaller faults, all open.",
    "personReview": null,
    "blocker": {
     "kind": "rights",
@@ -4959,6 +4959,10 @@
     {
      "text": "At least 30 professionals review with consent.",
      "state": "waits"
+    },
+    {
+     "text": "The report refuses rows that are not those of its plan, and answers that belong to another key.",
+     "state": "missing"
     }
    ],
    "source": "contracts/ml/review/plan.v1.json/, contracts/ml/review/product-scores.v1.json/, contracts/ml/review/release-cases.v1.json/, contracts/ml/review/sample-reports.v1.json/, ml/src/scenographist_ml/cli.py/, ml/src/scenographist_ml/evaluation/",
@@ -4971,13 +4975,13 @@
    "pulls": [
     318
    ],
-   "agentReview": "None on record.",
+   "agentReview": "An agent read pull request 318 on 27 December and found two serious gaps, both open.",
    "personReview": null,
    "blocker": {
     "kind": "external",
     "text": "Professionals who review, and decision D6 of product issue 439 about the second comparison."
    },
-   "note": "All reviews in the repository are invented, and every report is blocked."
+   "note": "All reviews in the repository are invented, and every report is blocked. The report accepts another candidate, another split and unnamed training data, and the review count skips a check of the key. Session 01 knows. Nothing is released by it."
   },
   {
    "number": 292,

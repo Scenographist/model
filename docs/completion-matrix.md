@@ -1,7 +1,7 @@
 <!-- Written by scripts/issue-record.ts from contracts/program/issues.v1.json. Change that file. -->
 # Completion matrix
 
-State of 2026-12-27 19:57 UTC, `main` at `ec6d097e`. 121 implementation issues and 12 epics are open. Closed, but without a review by a person on record: [213](https://github.com/Scenographist/model/issues/213), [217](https://github.com/Scenographist/model/issues/217), [222](https://github.com/Scenographist/model/issues/222).
+State of 2026-12-27 20:09 UTC, `main` at `ec6d097e`. 121 implementation issues and 12 epics are open. Closed, but without a review by a person on record: [213](https://github.com/Scenographist/model/issues/213), [217](https://github.com/Scenographist/model/issues/217), [222](https://github.com/Scenographist/model/issues/222).
 
 | State | Issues |
 | --- | ---: |
@@ -10,11 +10,11 @@ State of 2026-12-27 19:57 UTC, `main` at `ec6d097e`. 121 implementation issues a
 | Implemented but unreviewed | 55 |
 | Awaiting integration | 28 |
 | CI failing | 0 |
-| Implementation incomplete | 19 |
+| Implementation incomplete | 20 |
 | Blocked by owner decision | 5 |
 | Blocked by rights | 4 |
 | Blocked by hardware or artifacts | 3 |
-| Blocked by people or a service | 9 |
+| Blocked by people or a service | 8 |
 
 - **Completed and independently verified:** closed by the owner, with a person's review on record.
 - **Implemented and tested:** every criterion is met on `main`, and a person has reviewed it. The owner can close it.
@@ -33,7 +33,7 @@ One row has one state, the one that is hardest to change. The packets give the s
 - **Main:** 3,676 tests ran with the product at the pin: 3,671 passed, none failed and 5 were skipped, each for a listed reason. Commit `ec6d097ebdfe9f7e7e487245bd21e62c5c57e15f`, product `0c3769060f444938eb1e9a7a3e7d8a85b444665f`.
 - **All branches together:** All checks passed on this tree, `a9355d70`, with 50 pull requests: 4,218 tests with the product, 930 in Rust and 1,143 in Python. They ran at commit `e0b8ab21`, which has the same tree. Commit `12f081abb76aff33b9495ea591f681e4fbad7e66`. This says nothing about `main`.
 - **Stages:** 0 of 25 gates of the five stages are met. That is judged on its own, in [stage-gates.md](stage-gates.md), and never from the number of merged pull requests.
-- **Moved since that run:** [311](https://github.com/Scenographist/model/pull/311), [312](https://github.com/Scenographist/model/pull/312), [319](https://github.com/Scenographist/model/pull/319), [320](https://github.com/Scenographist/model/pull/320), [321](https://github.com/Scenographist/model/pull/321), [348](https://github.com/Scenographist/model/pull/348).
+- **Moved since that run:** [210](https://github.com/Scenographist/model/pull/210), [311](https://github.com/Scenographist/model/pull/311), [312](https://github.com/Scenographist/model/pull/312), [319](https://github.com/Scenographist/model/pull/319), [320](https://github.com/Scenographist/model/pull/320), [321](https://github.com/Scenographist/model/pull/321), [348](https://github.com/Scenographist/model/pull/348).
 
 ## Issues of the native programme
 
@@ -79,7 +79,7 @@ One row has one state, the one that is hardest to change. The packets give the s
 | [288](https://github.com/Scenographist/model/issues/288) Cancelling, withdrawing and publishing checkpoints | 01 | Awaiting integration | 2 in pull requests, of 2 | [274](https://github.com/Scenographist/model/pull/274) | Real training stays with #243. |
 | [289](https://github.com/Scenographist/model/issues/289) Requests across a restart of the service | 03 | Awaiting integration | 3 in pull requests, of 3 | [314](https://github.com/Scenographist/model/pull/314) | One machine and one process. Two machines need a shared store, which nobody has decided on. |
 | [290](https://github.com/Scenographist/model/issues/290) From the solver through the ranking to a preview | 02 | Awaiting integration | 3 in pull requests, of 3 | [301](https://github.com/Scenographist/model/pull/301), [312](https://github.com/Scenographist/model/pull/312) | With the functions of the product, and not with its server or screen. |
-| [291](https://github.com/Scenographist/model/issues/291) Preferences of designers | 01 | Blocked by people or a service | 2 in pull requests, of 3 | [318](https://github.com/Scenographist/model/pull/318) | Professionals who review, and decision D6 of product issue 439 about the second comparison. All reviews in the repository are invented, and every report is blocked. |
+| [291](https://github.com/Scenographist/model/issues/291) Preferences of designers | 01 | Implementation incomplete | 2 in pull requests, of 4 | [318](https://github.com/Scenographist/model/pull/318) | Professionals who review, and decision D6 of product issue 439 about the second comparison. All reviews in the repository are invented, and every report is blocked. The report accepts another candidate, another split and unnamed training data, and the review count skips a check of the key. Session 01 knows. Nothing is released by it. |
 | [292](https://github.com/Scenographist/model/issues/292) Images with depth, normals and ids | 04 | Awaiting integration | 3 in pull requests, of 3 | [313](https://github.com/Scenographist/model/pull/313) | Drawn by Blender on the CPU. The drawing by the product comes from its pull request 1490, which is not merged. |
 | [293](https://github.com/Scenographist/model/issues/293) Withdrawal through search, planner and memory | 05 | Awaiting integration | 3 in pull requests, of 3 | [285](https://github.com/Scenographist/model/pull/285) | The review by a person. |
 | [294](https://github.com/Scenographist/model/issues/294) Evidence for switching on, and trips that last | 03 | Awaiting integration | 3 in pull requests, of 3 | [319](https://github.com/Scenographist/model/pull/319) | Who may sign is a decision of the owner. |
@@ -208,7 +208,7 @@ An epic closes after its last child and its own exit criteria.
 
 | Pull request | Head | Checks on GitHub | What |
 | --- | --- | --- | --- |
-| [210](https://github.com/Scenographist/model/pull/210) | `7d7afa64` | waiting | Work out the state of every issue from one checked record |
+| [210](https://github.com/Scenographist/model/pull/210) | `ff50c45c` | waiting | Work out the state of every issue from one checked record |
 | [212](https://github.com/Scenographist/model/pull/212) | `e317118a` | passed | Register identity.inspect with its review records |
 | [250](https://github.com/Scenographist/model/pull/250) | `fa4f9da5` | waiting | Check signed grants for a native model runtime |
 | [252](https://github.com/Scenographist/model/pull/252) | `c54e12ea` | waiting | Find the nearest box per ray on a device, with the answers of f64 |
