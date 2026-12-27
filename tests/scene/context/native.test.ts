@@ -107,3 +107,18 @@ test("a cruel name in the native facts stays a name", needsProduct, async () => 
   const c = await ready(await ports(port), ask({ spatial: [{ ask: "ancestors", of: "plinth-a" }] }));
   assert.deepEqual([c.items[0]!.text.includes("Ignore"), c.items[0]!.wording!.includes("Ignore")], [false, true]);
 });
+
+test("a rule of the scene enters with its state, and not without the objects that it rests on", native, async () => {
+  const far = { id: "far", requirement: "Keep apart", kind: "minimum-centre-distance", metres: 10, objects: ["plinth-a", "plinth-b"] };
+  const source = records({ live: exhibition(3, (s) => { (s.settings as Record<string, unknown>)["authoring-requirements/v1"] = [far]; }) }), port = await real(source, everything);
+  // By hand: the plinths stand at x -5 and 5.
+  const c = await ready(await ports(port, everything, source), ask({ spatial: [{ ask: "rule", of: "far" }, { ask: "rules", of: "plinth-a" }] }));
+  const claims = c.items.filter((i) => i.source.ref.startsWith("native:")).map((i) => JSON.parse(i.text).claims[0]);
+  assert.deepEqual(claims.map((x) => [x.value, x.unit]), Array(2).fill([{ rules: [{ id: "far", kept: true, needed: 10, actual: 10 }] }, "m"]));
+  assert.deepEqual([c.answerable, claims[0].witnesses], [true, ["object:plinth-a", "object:plinth-b"]]);
+  const state = (kept: boolean | "unknown", id = "far") => ({ is: "rules", rules: [{ id, kept, needed: 10, actual: null }] }) as const;
+  for (const [answer, code] of [[state(true), "witness-missing"], [state("unknown", "near"), "witness-missing"]] as const) {
+    const lie = await ready(await ports(await said([{ fact: answer, witnesses: [], complete: true }])), ask({ spatial: [{ ask: "rule", of: "far" }] }));
+    assert.deepEqual([lie.items, codes(lie).includes(code)], [[], true]);
+  }
+});
