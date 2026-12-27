@@ -2,7 +2,7 @@
 
 Issue #235. vLLM runs in its own process on one card, which [the supervisor](native-supervisor.md) starts, confines and ends. It can answer several requests at once.
 
-> **State: never run on a card, and vLLM itself was never installed here.** The starter, the adapter and all refusals are tested with a stand-in for vLLM. Every option was compared with the source of the pinned version. There is no measurement. Real models are refused, as everywhere here.
+> **State: never run on a card, and vLLM itself was never installed here.** The starter, the adapter and all refusals are tested with a stand-in for vLLM. Every option, and vLLM's checks at the start of `serve`, were compared with the source of the pinned version by reading it. There is no measurement. Real models are refused, as everywhere here.
 
 ```sh
 python3 -I ml/src/scenographist_ml/runtime/vllm_backend.py --probe
@@ -37,7 +37,7 @@ Anything else is refused with `HARDWARE_UNSUPPORTED` before a process starts. NV
 
 ## Other rules of the start
 
-No code from a model folder, no plugins, no adapters, no download, no usage reports, no request logs, no TCP port. vLLM's internal connections stay inside the sandbox, which has no network. The settings beside the model cannot change how an answer is chosen. JSON answers are forced into the schema by xgrammar and checked again by the gateway.
+No code from a model folder, no plugins, no adapters, no download, no usage reports, no request logs, no TCP port. vLLM does log its statistics, which are totals without text, because it gives no timings without them. vLLM's internal connections stay inside the sandbox, which has no network. The settings beside the model cannot change how an answer is chosen. JSON answers are forced into the schema by xgrammar and checked again by the gateway.
 
 A message with an unexpected id, a redirect, an error inside the stream or a second model in the list ends the request. A cancelled request closes its connection, and vLLM then stops working on it.
 
