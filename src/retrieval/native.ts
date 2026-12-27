@@ -10,6 +10,7 @@ import { deepFreeze } from "../policy/digest.ts";
 import { admitted, allowed, requireThat, type AdmissionPort, type PolicyPort } from "../research/ports.ts";
 import { intact, subjectOf, type Chunk, type Locator } from "./corpus.ts";
 import { EVERYDAY_WORDS, IDEAS } from "./glossary.ts";
+import { unanswerable, type Unanswerable } from "../assistant/question.ts";
 
 export const RETRIEVAL_CONTRACT = "scenographist-model.native-retrieval/v1";
 export const startRetrieval = (binary: string, options: { sha256?: string; timeoutMs?: number } = {}): Promise<NativeIndexProcess> => NativeIndexProcess.start(binary, { ...options, contract: RETRIEVAL_CONTRACT });
@@ -18,11 +19,12 @@ export const startRetrieval = (binary: string, options: { sha256?: string; timeo
 export interface Evidence {
   readonly asked: number; readonly unknown: number; readonly held: number; readonly about: number;
   readonly literal: number; readonly together: number; readonly gap: number; readonly support: number;
+  readonly mean: number; readonly silent: number; readonly lead: number;
 }
 export interface Vectors { /** Digest of the encoder's identity (#229). */ readonly encoder: string; readonly dimension: number; readonly of: ReadonlyMap<string, Float32Array> }
-export interface NativeHit { readonly rank: number; readonly id: string; readonly text: string; readonly locator: Locator; readonly version: string; readonly named: boolean; readonly lexical: number | null; readonly cosine: number | null }
-export interface NativeAnswer { readonly support: "sufficient" | "weak"; readonly hits: readonly NativeHit[]; readonly evidence: Evidence; readonly named: number; readonly unknownNames: number }
-export interface Rights { readonly principal: string; readonly project: string; readonly commit: string; readonly policy: PolicyPort; readonly admission: AdmissionPort; readonly now: () => number }
+export interface NativeHit { readonly rank: number; readonly id: string; readonly text: string; readonly locator: Locator; readonly version: string; readonly named: boolean; /** Declarations of the same constant with another value. */ readonly differs: readonly string[]; readonly lexical: number | null; readonly cosine: number | null }
+export interface NativeAnswer { readonly support: "sufficient" | "weak"; /** Why no search can answer it, whatever was found. */ readonly barred: Unanswerable | null; readonly hits: readonly NativeHit[]; readonly evidence: Evidence; readonly named: number; readonly unknownNames: number }
+export interface Rights { readonly principal: string; readonly project: string; readonly commit: string; readonly policy: PolicyPort; readonly admission: AdmissionPort; readonly now: () => number; /** The commit that is current now. Without it nobody checks whether this one is old. */ readonly head?: () => string }
 
 /** Hits that the verdict is about. */
 export const JUDGED = 5;
@@ -37,9 +39,9 @@ const bytesOf = (rows: readonly Float32Array[], dimension: number): Uint8Array =
 export class NativeRetrieval {
   readonly documents: number;
   readonly #process: NativeIndexProcess; readonly #rights: Rights; readonly #claim: Readonly<Record<string, unknown>>; readonly #epoch: number;
-  readonly #chunks: ReadonlyMap<string, Chunk>; readonly #vectors: Pick<Vectors, "encoder" | "dimension"> | null;
+  readonly #chunks: ReadonlyMap<string, Chunk>; readonly #differing: ReadonlyMap<string, readonly string[]>; readonly #vectors: Pick<Vectors, "encoder" | "dimension"> | null;
   private constructor(process: NativeIndexProcess, rights: Rights, claim: Readonly<Record<string, unknown>>, epoch: number, chunks: ReadonlyMap<string, Chunk>, vectors: Vectors | null) {
-    this.#process = process; this.#rights = rights; this.#claim = claim; this.#epoch = epoch; this.#chunks = chunks; this.#vectors = vectors; this.documents = chunks.size;
+    this.#process = process; this.#rights = rights; this.#claim = claim; this.#epoch = epoch; this.#chunks = chunks; this.#differing = differing(chunks.values()); this.#vectors = vectors; this.documents = chunks.size;
   }
 
   static async open(process: NativeIndexProcess, chunks: readonly Chunk[], rights: Rights, vectors: Vectors | null = null): Promise<NativeRetrieval> {
@@ -63,19 +65,20 @@ export class NativeRetrieval {
 
   /** What was found under rights that no longer hold is thrown away, and so is the scope. */
   async #still(): Promise<void> {
+    requireThat(!this.#rights.head || this.#rights.head() === this.#rights.commit, "stale-commit");
     if (this.#rights.admission.epoch() === this.#epoch) return;
     await this.close();
     requireThat(false, "access-withdrawn");
   }
 
   /** `vector` is the question under the same encoder. Without it only words and names count. */
-  async search(text: string, { limit = JUDGED, vector, least }: { limit?: number; vector?: { encoder: string; values: Float32Array }; least?: number } = {}): Promise<NativeAnswer> {
+  async search(text: string, { limit = JUDGED, vector, least, plain = false }: { limit?: number; vector?: { encoder: string; values: Float32Array }; least?: number; /** Rank as `code-index.ts` does, to compare both. */ plain?: boolean } = {}): Promise<NativeAnswer> {
     await this.#still();
     requireThat(least === undefined || (Number.isFinite(least) && Math.abs(least) <= 1), "invalid-limit");
     requireThat(Number.isSafeInteger(limit) && limit >= 1 && limit <= 200, "invalid-limit");
     requireThat(!vector || (this.#vectors !== null && vector.encoder === this.#vectors.encoder), "vector-of-another-encoder");
     const reply = await this.#process.ask(
-      { op: "search", claim: this.#claim, text, limit, judged: Math.min(JUDGED, limit), vector: vector ? { encoder: vector.encoder, dimension: vector.values.length } : null, least: least ?? null },
+      { op: "search", claim: this.#claim, text, limit, judged: Math.min(JUDGED, limit), vector: vector ? { encoder: vector.encoder, dimension: vector.values.length } : null, least: least ?? null, plain },
       vector && bytesOf([vector.values], vector.values.length)) as { hits: { id: string; named: boolean; lexical: number | null; cosine: number | null }[]; named: number; unknownNames: number; evidence: Evidence };
     await this.#still();
     const { evidence, named, unknownNames } = reply;
@@ -83,9 +86,10 @@ export class NativeRetrieval {
       const c = this.#chunks.get(h.id);
       // The process may only name what it was given, and the right is asked for again.
       if (!c || !mayUse(c, this.#rights, this.#epoch)) return requireThat(false, "access-withdrawn") as never;
-      return { rank: i + 1, id: c.id, text: c.text, locator: c.locator, version: c.version, named: h.named, lexical: h.lexical, cosine: h.cosine };
+      return { rank: i + 1, id: c.id, text: c.text, locator: c.locator, version: c.version, named: h.named, differs: (this.#differing.get(c.id) ?? []).filter((id) => mayUse(this.#chunks.get(id) as Chunk, this.#rights, this.#epoch)), lexical: h.lexical, cosine: h.cosine };
     });
-    return { support: enough({ evidence, named, unknownNames }) && hits.length ? "sufficient" : "weak", hits, evidence, named, unknownNames };
+    const barred = unanswerable(text);
+    return { support: barred === null && hits.length && enough({ evidence, named, unknownNames }) ? "sufficient" : "weak", barred, hits, evidence, named, unknownNames };
   }
   async close(): Promise<void> { await this.#process.ask({ op: "close", scope: this.#claim["scope"] }).catch(() => {}); }
 }
@@ -98,16 +102,44 @@ function mayUse(c: Chunk, { principal, project, commit, policy, admission, now }
 }
 
 /**
- * Whether the first hits are enough to answer from. They have to be about the
- * question and not only mention its words, and nothing important may be missing
- * from all of them. A cosine plays no part: near is not the same as answered.
- *
- * Set on the 220 older questions so that 95% of those without an answer are
- * declined. It then also declines many that have one (docs/native/retrieval.md).
+ * Constants that are written down more than once with different values, by the ID
+ * of each. A limit in TypeScript and its copy in Python must agree, and an answer
+ * from one of them has to say that the other exists. Which one is right is not
+ * decided here. Only plain numbers and strings are compared.
  */
-const ABOUT = 0.3, GAP = 0.2, GAP_WHEN_NAMED = 0.35, UNKNOWN = 1, ASKED = 64;
+function differing(chunks: Iterable<Chunk>): ReadonlyMap<string, readonly string[]> {
+  const by = new Map<string, { id: string; value: string }[]>();
+  for (const c of chunks) {
+    const name = c.keys[0] as string;
+    // One word such as `limit` is a different thing in every file.
+    if (!/^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+$/.test(name)) continue;
+    const value = /^(?:export )?(?:(?:const|static|pub const) )?[A-Z0-9_]+(?:: ?[\w.[\]]+)? ?= ?(-?\d[\d_]*(?:\.\d+)?|"[^"\\]*"|'[^'\\]*')(?: as const)?;?\s*(?:(?:\/\/|#).*)?$/.exec(c.text.trim())?.[1];
+    if (value === undefined) continue;
+    const plain = /^["']/.test(value) ? JSON.stringify(value.slice(1, -1)) : String(Number(value.replaceAll("_", "")));
+    by.set(name, [...(by.get(name) ?? []), { id: c.id, value: plain }]);
+  }
+  return new Map([...by.values()].filter((l) => new Set(l.map((x) => x.value)).size > 1).flatMap((l) => l.map((x) => [x.id, l.filter((o) => o.value !== x.value).map((o) => o.id)] as const)));
+}
+
+/**
+ * Whether the first hits are enough to answer from: a sum of four things, each of
+ * which can only speak for the question or only against it.
+ *
+ *   mean    the hits hold much of it together. One hit alone can be chance.
+ *   silent  a heavy word is in no name, path or comment, so nothing is about it.
+ *   lead    the first hit stands out from the tenth.
+ *   named   it spells out a declaration that exists, and none that doesn't.
+ *
+ * A cosine plays no part: near is not the same as answered. Set on the 340 older
+ * questions (docs/native/retrieval.md). How well the first score did (`support`)
+ * and how long a question is would fit those better, but only because the authors
+ * wrote longer questions when there was an answer.
+ */
+const WORTH = { mean: 2, silent: -3, lead: 1.2, named: 1 }, ENOUGH = 0.45, TOGETHER = 0.5, ASKED = 64;
 export function enough({ evidence: e, named, unknownNames }: Pick<NativeAnswer, "evidence" | "named" | "unknownNames">): boolean {
   // In a very long question no single word weighs enough to be missed, and the ranking didn't use all of it.
-  if (!(e.unknown <= UNKNOWN) || !(e.asked <= ASKED)) return false;
-  return (named > 0 && unknownNames === 0 && e.gap <= GAP_WHEN_NAMED) || (e.asked > 0 && e.about >= ABOUT && e.gap <= GAP);
+  if (!(e.asked <= ASKED) || !(e.mean > 0)) return false;
+  // Several missing words are each too light for `silent`. Half of the question has to be there at all.
+  if (!(e.together >= TOGETHER)) return false;
+  return WORTH.mean * e.mean + WORTH.silent * e.silent + WORTH.lead * e.lead + (named > 0 && unknownNames === 0 ? WORTH.named : 0) >= ENOUGH;
 }
