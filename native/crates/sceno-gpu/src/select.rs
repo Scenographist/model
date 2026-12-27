@@ -26,19 +26,31 @@ pub enum Choice {
 pub fn choose(workload: &str, cpu: &[(&str, Option<f64>)], devices: &[Measured]) -> Choice {
     let mut cpu_ms = f64::INFINITY;
     for (name, ms) in cpu {
-        match ms { Some(ms) if ms.is_finite() && *ms > 0.0 => cpu_ms = cpu_ms.min(*ms), _ => return Choice::Cpu { reason: format!("{name} was not measured on this workload") } }
+        match ms {
+            Some(ms) if ms.is_finite() && *ms > 0.0 => cpu_ms = cpu_ms.min(*ms),
+            _ => return Choice::Cpu { reason: format!("{name} was not measured on this workload") },
+        }
     }
-    if cpu.is_empty() { return Choice::Cpu { reason: "no CPU implementation was measured".into() }; }
+    if cpu.is_empty() {
+        return Choice::Cpu { reason: "no CPU implementation was measured".into() };
+    }
     let mut reasons = Vec::new();
     let mut best: Option<(&Measured, f64)> = None;
     for d in devices {
         let gain = cpu_ms / d.end_to_end_ms;
-        let fault = if d.workload != workload { Some("measured on another workload".into()) }
-            else if !d.class.is_gpu() { Some(format!("it is {}, not a GPU", d.class.name())) }
-            else if !d.correct { Some("its results differ from the reference".into()) }
-            else if !gain.is_finite() || gain <= 0.0 { Some("no usable time".into()) }
-            else if gain < REQUIRED_GAIN { Some(format!("{gain:.2} times the CPU, and {REQUIRED_GAIN} is needed")) }
-            else { None };
+        let fault = if d.workload != workload {
+            Some("measured on another workload".into())
+        } else if !d.class.is_gpu() {
+            Some(format!("it is {}, not a GPU", d.class.name()))
+        } else if !d.correct {
+            Some("its results differ from the reference".into())
+        } else if !gain.is_finite() || gain <= 0.0 {
+            Some("no usable time".into())
+        } else if gain < REQUIRED_GAIN {
+            Some(format!("{gain:.2} times the CPU, and {REQUIRED_GAIN} is needed"))
+        } else {
+            None
+        };
         match fault {
             Some(why) => reasons.push(format!("{}: {why}", d.name)),
             None if best.is_none_or(|(_, g)| gain > g) => best = Some((d, gain)),
@@ -47,7 +59,9 @@ pub fn choose(workload: &str, cpu: &[(&str, Option<f64>)], devices: &[Measured])
     }
     match best {
         Some((d, gain)) => Choice::Device { name: d.name.clone(), gain },
-        None => Choice::Cpu { reason: if reasons.is_empty() { "no device was measured".into() } else { reasons.join("; ") } },
+        None => Choice::Cpu {
+            reason: if reasons.is_empty() { "no device was measured".into() } else { reasons.join("; ") },
+        },
     }
 }
 
@@ -60,7 +74,10 @@ mod tests {
     }
     #[test]
     fn only_a_correct_measured_gain_on_reported_hardware_moves_work_off_the_cpu() {
-        assert_eq!(choose("w", &[("plain", Some(40.0)), ("index", Some(15.0))], &[device(Class::NvidiaGpu, 10.0)]), Choice::Device { name: "d".into(), gain: 1.5 });
+        assert_eq!(
+            choose("w", &[("plain", Some(40.0)), ("index", Some(15.0))], &[device(Class::NvidiaGpu, 10.0)]),
+            Choice::Device { name: "d".into(), gain: 1.5 }
+        );
         let stays = |d: Measured, word: &str| match choose("w", &[("plain", Some(40.0)), ("index", Some(15.0))], &[d]) {
             Choice::Cpu { reason } => assert!(reason.contains(word), "{reason}"),
             other => panic!("{other:?}"),
