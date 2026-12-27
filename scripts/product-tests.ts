@@ -30,7 +30,11 @@ export const EXPECTED: readonly { readonly test: string; /** A variable, or a fi
   { test: 'a software-rasterized viewport repeats, reports itself as software, and survives a real context loss', unless: 'SCENO_PLAYWRIGHT', why: 'It needs a browser.' },
   { test: 'a golden scene drawn wrong in one way at a time', unless: 'SCENO_PLAYWRIGHT', why: 'It needs a browser.' },
   { test: 'the applications give the recorded results again', unless: 'SCENO_RECEIVERS', why: 'It needs the receiving applications. docs/receiver-qualification.md says how to run it.' },
+  ...['the program gives the digest, the counts, the verdict and the volume of the reference', 'the program refuses with the codes of the reference and goes on']
+    .map((test) => ({ test, unless: 'native/target/release/sceno-native', why: 'It needs the built Rust program. The workflow Native builds it and runs these.' })),
   ...['mesh.unionVolume', 'mesh.intersectionVolume', 'polygon.offsetArea'].map((test) => ({ test, unless: null, reason: 'the product has no such operation', why: 'The pinned product does not offer it. The exact reference runs it.' })),
+  ...['a loop, a lost parent and damaged columns are refused', 'an older revision, changed rights and another project get no answer at all', 'cues and their ticks are read from the score', 'distances, gaps, hierarchy, light and frames are those of the scene query', 'every golden scene goes through, and its boxes contain the corners the product gives', 'nothing that is sent out names a hidden thing', 'what a reader may not see is refused or marked, and cannot be told apart from what is not there']
+    .map((test) => ({ test, unless: 'native/target/release/sceno-native', reason: 'native/target has no sceno-native; run "cargo build --locked" in native/', why: 'It needs the built Rust program and the product together. No workflow has both yet, so it runs by hand: docs/native/interface.md.' })),
 ];
 
 /** The skipped tests in the output of the spec reporter, by name and reason. */
