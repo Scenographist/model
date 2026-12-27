@@ -38,8 +38,12 @@ def _dataset(root: Path, check: bool) -> dict[str, object]:
 
 def _times() -> dict[str, object]:
     from .evaluation.compare import times  # noqa: PLC0415
+    from .ranker.model import build  # noqa: PLC0415
+    from .ranker.scorer import LearnedScorer  # noqa: PLC0415
 
-    return dict(times())
+    # The time does not depend on what the numbers are, so random ones will do.
+    rankers = {f"{a}:random-weights": LearnedScorer(build(a, 1), "random") for a in ("pairwise-linear/1", "compact-set/1")}
+    return dict(times(rankers))
 
 
 def _evaluate(root: Path, check: bool) -> dict[str, object]:
@@ -54,6 +58,19 @@ def _evaluate(root: Path, check: bool) -> dict[str, object]:
     return dict(out)
 
 
+def _rehearse(recipe: Path) -> dict[str, object]:
+    import tempfile  # noqa: PLC0415
+
+    from .canonical import parse_json  # noqa: PLC0415
+    from .data.files import frozen, write_dataset  # noqa: PLC0415
+    from .ranker.config import read_recipe  # noqa: PLC0415
+    from .ranker.train import rehearse  # noqa: PLC0415
+
+    with tempfile.TemporaryDirectory() as where:
+        write_dataset(Path(where), *frozen())
+        return dict(rehearse(Path(where), read_recipe(parse_json(recipe.read_bytes()))))
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="sceno-ml", description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -66,6 +83,8 @@ def main(argv: list[str] | None = None) -> int:
     scores = sub.add_parser("evaluate", help="run the baselines on the frozen data set")
     scores.add_argument("--root", type=Path, default=Path(), help="the repository")
     scores.add_argument("--check", action="store_true")
+    practice = sub.add_parser("rehearse", help="one epoch of forward and backward passes on random weights, without a step")
+    practice.add_argument("recipe", type=Path)
     args = parser.parse_args(argv)
     try:
         match args.command:
@@ -77,6 +96,8 @@ def main(argv: list[str] | None = None) -> int:
                 out = _times()
             case "evaluate":
                 out = _evaluate(args.root, args.check)
+            case "rehearse":
+                out = _rehearse(args.recipe)
             case _:
                 out = _dataset(args.root, args.check)
     except Refusal as refusal:
