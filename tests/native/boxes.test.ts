@@ -52,6 +52,12 @@ test('it passes the check that this repository has for every accelerator', { ski
   assert.ok(report.status === 'pass' && report.brute > 40 && report.extras === 0, JSON.stringify(report));
 });
 
+test('a number that a column cannot hold is refused before it is sent', () => {
+  const b: Aabb = { min: [0, 0, 0], max: [1, 1, 1] }, refused = (q: object, layers?: number[]) => assert.throws(() => boxColumns([b], [{ box: b, far: 1, k: 1, ...q } as BoxQuestion], layers), { code: 'native-question' }, JSON.stringify(q));
+  for (const x of [2 ** 32, NaN, 0.5, -1, Infinity]) { for (const ask of ['nearest', 'first'] as const) refused({ ask, motion: [1, 0, 0], k: x }); refused({ ask: 'overlap', layers: x }); refused({ ask: 'overlap', except: x }); refused({ ask: 'overlap' }, [x]); }
+  refused({ ask: 'overlap', except: 2 ** 32 - 1 }); // stands for "nothing"
+});
+
 test('damaged and impossible requests are refused', { skip }, () => {
   const b: Aabb = { min: [0, 0, 0], max: [1, 1, 1] }, code = (s: readonly Section[]) => send(s).sections.get(1)!.bytes.toString();
   assert.equal(code(boxColumns([{ min: [1, 0, 0], max: [0, 1, 1] }], [])), 'MALFORMED_INPUT');

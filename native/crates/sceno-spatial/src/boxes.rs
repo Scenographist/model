@@ -1,6 +1,8 @@
 use sceno_geometry::{Aabb, Contact, Sweep, Tree};
 use sceno_scene::Scene;
-use sceno_types::{Code, Digest, Error, Hasher, Keyed, Limits, P3, Result, SceneKey, Work, check_point, reserve};
+use sceno_types::{
+    Code, Digest, Error, Hasher, Keyed, Limits, MAX_COORDINATE_M, P3, Result, SceneKey, Work, check_point, reserve,
+};
 
 /// What an index was built from.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -60,6 +62,8 @@ fn content(boxes: &[Aabb], layers: &[u32]) -> Digest {
 fn bounded(boxes: &[Aabb]) -> Result<()> {
     boxes.iter().enumerate().try_for_each(|(i, b)| check_point(&b.min, i).and_then(|()| check_point(&b.max, i)))
 }
+/// The middle of an object is within 10 km, but its box may stick out. Up to here, squares of distances are finite.
+const WIDEST: f64 = 1e100;
 impl BoxIndex {
     pub fn build(
         boxes: Vec<Aabb>,
@@ -73,6 +77,9 @@ impl BoxIndex {
             return Err(Error::malformed(format!("{} boxes and {} layers", boxes.len(), layers.len())));
         }
         bounded(&boxes)?;
+        BoxIndex::placed(boxes, layers, stamp, work)
+    }
+    fn placed(boxes: Vec<Aabb>, layers: Vec<u32>, stamp: Stamp, work: &mut Work) -> Result<BoxIndex> {
         let content = content(&boxes, &layers);
         Ok(BoxIndex { tree: Tree::build(boxes, work)?, layers, stamp, content })
     }
@@ -225,7 +232,13 @@ impl SceneIndex {
             }
         }
         let stamp = Stamp { key: scene.key().clone(), view: *scene.view() };
-        Ok(SceneIndex { boxes: BoxIndex::build(parts.1, parts.2, stamp, limits, work)?, objects: parts.0 })
+        Limits::check("boxes", parts.1.len(), limits.triangles)?;
+        // This is also false for a number that is none.
+        let fits = |b: &Aabb| b.min.iter().chain(&b.max).all(|x| x.abs() <= WIDEST);
+        if !parts.1.iter().all(fits) {
+            return Err(Error::new(Code::OutOfBounds, "an object is too large"));
+        }
+        Ok(SceneIndex { boxes: BoxIndex::placed(parts.1, parts.2, stamp, work)?, objects: parts.0 })
     }
     /// The number of the object in the scene that a found item stands for.
     pub fn object(&self, item: u32) -> u32 {
@@ -258,9 +271,9 @@ impl Question {
     /// What a box meets that moves and has to keep `clearance` metres free on every side. The corners of the free
     /// space are square and not round, so it can find something that is slightly farther away.
     pub fn clear_way(moving: Aabb, motion: P3, clearance: f64, k: usize, filter: Filter) -> Result<Question> {
-        if !(clearance.is_finite() && clearance >= 0.0) {
+        if !(0.0..=MAX_COORDINATE_M).contains(&clearance) {
             return Err(Error::malformed(format!("a clearance of {clearance}")));
         }
-        Ok(Question::First { by: Sweep::new(moving.grow(clearance), motion, 1.0)?, k, filter })
+        Ok(Question::First { by: Sweep::new(moving, motion, 1.0)?.grown(clearance), k, filter })
     }
 }

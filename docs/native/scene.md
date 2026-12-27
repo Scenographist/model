@@ -28,13 +28,15 @@ Metres, degrees, Y up, right-handed. In a product scene every position is a worl
 | `bounds` | a box along the world's axes that contains the object |
 | `ancestors`, `children` | ids |
 | `centre-distance`, `clear-gap` | metres; for boxes that touch or overlap, which of the two |
-| `relation` | how the boxes along the axes stand to each other, and the offset |
+| `relation` | how the boxes along the axes stand to each other, and the offset. Boxes that are apart or overlap by less than the rounding of their sides touch |
 | `lit-by` | lights with its middle in their beam, or too close to the edge to say |
 | `cues` | the cues that change it, with their tick if it is known |
 
 Every answer names its witnesses: the objects whose records it rests on. Objects are sorted by id, compared byte by byte, so the same scene gives the same bytes in any order of input.
 
 `clear-gap` also works for turned boxes, which the TypeScript query refuses. It measures boxes and not the shapes in them.
+
+Names in the answers are counted before they are copied. A batch whose answers hold more names or bytes than the limits is refused as a whole. So a small request cannot fill the memory.
 
 ## Who may see what
 
@@ -56,7 +58,7 @@ Loops and missing parents, two things with one id, numbers that are not finite, 
 - 500 chains of quarter turns and whole scales, negative ones too, against `i64` arithmetic.
 - 60,000 pairs of boxes, plates, rods and points, turned at will. Every gap comes with two points and is proven: the planes through them, square to the line between them, keep the boxes apart. An overlap is shown by a common point.
 - Against the TypeScript scene query: distances, gaps, hierarchy, light and frames for every pair of a synthetic exhibition. Boxes of every golden scene of #23 against corners worked out in the test.
-- `scripts/native-mutants.py`: 19 changes to this crate and to the gap between turned boxes, all noticed.
+- `scripts/native-mutants.py`: 23 changes to this crate and to the gap between turned boxes, all noticed.
 - 60,000 damaged requests: each gets an answer or a refusal.
 
 ## Speed

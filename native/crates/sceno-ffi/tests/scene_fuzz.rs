@@ -95,3 +95,33 @@ fn damaged_columns_never_stop_the_program() {
     }
     assert!(done > 5_000 && refused > 5_000, "{done} answered, {refused} refused");
 }
+
+/// 2,000 objects of one kind whose name has a million bytes would need 2 GB.
+#[test]
+fn many_uses_of_one_long_text_are_refused() {
+    let mut s = scene();
+    let long = "k".repeat(1_000_000);
+    let digest = "ab".repeat(32);
+    let ids: Vec<String> = (0..2000).map(|i| format!("o{i}")).collect();
+    let mut texts = vec!["p", "s", &digest, "a", "b", &long, "cue"];
+    texts.extend(ids.iter().map(String::as_str));
+    let mut end = 0;
+    let ends: Vec<u32> = texts
+        .iter()
+        .map(|t| {
+            end += t.len() as u32;
+            end
+        })
+        .collect();
+    let none = u32::MAX;
+    let links: Vec<u32> = [3, 5, none, none, 31, 4, 5, 3, none, 31]
+        .into_iter()
+        .chain((0..2000).flat_map(|i| [7 + i, 5, none, none, 0]))
+        .collect();
+    s[0] = Section::text(10, &texts.concat());
+    s[1] = u32s(11, &ends);
+    s[4] = u32s(14, &links);
+    s[5] = Section::f64s(15, &vec![1.0; 12 * 2002]);
+    let a = go(s);
+    assert_eq!((a.what, a.section(1).unwrap().as_text().unwrap()), (REFUSED, "LIMIT_EXCEEDED"));
+}

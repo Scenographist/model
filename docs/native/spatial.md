@@ -31,11 +31,12 @@ An index carries its project, scene, revision, digest and the reader's view, and
 
 ## Evidence
 
+- Contacts at the very end of 4,000 motions, and the k first of many equal boxes, against a loop.
 - 720 moving boxes and 720 segments against Python's rational numbers (`scripts/native-exact-sweeps.py`): whole numbers, tenths, 10 km away, very small, flat boxes, corners missed by one step of an `f64`.
 - 36,000 random questions against a loop over every box, before and after `refit`. 18,000 segments against a loop over every face.
 - The exact TypeScript references `sweptAabb` and `aabbOverlap`, and the check of this repository for every accelerator, `verifyAccelerator`, through the real program.
 - The comparison with TypeScript found a fault that only the optimised program had: a contact at time -0 was sorted before one at 0. In Rust the sign of `max(0, -0)` is open, and the compiler used that. Tests of these crates have to run with `cargo test` **and** `cargo test --release`.
-- 25 damaged versions of this code, all noticed by the tests. The first run left 6 unnoticed: 2 were code that did nothing and are gone, and the tests were made stronger for the rest.
+- 27 damaged versions of this code, all noticed by the tests. The first run left 6 unnoticed: 2 were code that did nothing and are gone, and the tests were made stronger for the rest.
 
 ## Speed
 

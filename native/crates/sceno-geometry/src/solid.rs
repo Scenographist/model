@@ -18,7 +18,8 @@ pub enum Defect {
     Open,
     NonManifold,
     InconsistentOrientation,
-    /// The first pair of faces that meet elsewhere than at the corners and sides they share.
+    /// The first pair of faces that meet elsewhere than at the corners and sides they share. If there is none,
+    /// two faces of surfaces that pass through each other along sides at equal positions.
     SelfIntersection([u32; 2]),
     /// The component that starts with this face looks inward where it has to look outward.
     InwardOrientation(u32),
@@ -68,8 +69,7 @@ fn first_crossing(m: &Mesh<'_>, tree: &Tree, work: &mut Work) -> Result<Option<[
         )?;
         near.sort_unstable();
         for g in &near {
-            work.tick()?;
-            if faces_cross(m.corners(f), m.corners(*g as usize)) {
+            if faces_cross(m.corners(f), m.corners(*g as usize), work)? {
                 return Ok(Some([f as u32, *g]));
             }
         }
@@ -78,32 +78,128 @@ fn first_crossing(m: &Mesh<'_>, tree: &Tree, work: &mut Work) -> Result<Option<[
 }
 /// Whether two faces meet anywhere but at the corners and sides they share.
 /// Shared is meant by position, so a seam that was not welded is no crossing.
-fn faces_cross(f: [&P3; 3], g: [&P3; 3]) -> bool {
+/// Costs one step, and one for each segment that is looked at.
+fn faces_cross(f: [&P3; 3], g: [&P3; 3], work: &mut Work) -> Result<bool> {
+    work.tick()?;
     let in_f = f.map(|p| g.contains(&p));
     let in_g = g.map(|p| f.contains(&p));
-    let side = |t: [&P3; 3], own: [bool; 3], other: [&P3; 3]| {
+    let mut meets = |p: &P3, q: &P3, t: [&P3; 3]| work.tick().map(|()| segment_meets_triangle(p, q, t));
+    let mut side = |t: [&P3; 3], own: [bool; 3], other: [&P3; 3]| {
         // The side opposite the shared corner.
         let k = own.iter().position(|x| *x).unwrap_or(0);
-        segment_meets_triangle(t[(k + 1) % 3], t[(k + 2) % 3], other)
+        meets(t[(k + 1) % 3], t[(k + 2) % 3], other)
     };
-    match in_f.iter().filter(|x| **x).count() {
+    Ok(match in_f.iter().filter(|x| **x).count() {
         3 => true,
         2 => {
             let (i, j) = (in_f.iter().position(|x| !x).unwrap_or(0), in_g.iter().position(|x| !x).unwrap_or(0));
             let (a, b, s, t) = (f[i], g[j], f[(i + 1) % 3], f[(i + 2) % 3]);
             if sign3(s, t, a, b) != Sign::Zero {
-                return false;
+                return Ok(false);
             }
             // In one plane: folded over if both free corners are on the same side of the shared side.
-            let Some(axis) = normal(s, t, a).iter().position(|x| *x != Sign::Zero) else { return false };
+            let Some(axis) = normal(s, t, a).iter().position(|x| *x != Sign::Zero) else { return Ok(false) };
             let flat = |x: &P3| [x[(axis + 1) % 3], x[(axis + 2) % 3]];
             sign2(flat(s), flat(t), flat(a)) == sign2(flat(s), flat(t), flat(b))
         }
-        1 => side(f, in_f, g) || side(g, in_g, f),
-        _ => (0..3).any(|i| {
-            segment_meets_triangle(f[i], f[(i + 1) % 3], g) || segment_meets_triangle(g[i], g[(i + 1) % 3], f)
-        }),
+        1 => side(f, in_f, g)? || side(g, in_g, f)?,
+        _ => {
+            for i in 0..3 {
+                if meets(f[i], f[(i + 1) % 3], g)? || meets(g[i], g[(i + 1) % 3], f)? {
+                    return Ok(true);
+                }
+            }
+            false
+        }
+    })
+}
+
+/// A side of a face where vertices with other numbers have the same positions as its ends.
+struct Seam {
+    /// One vertex for each position, the lower number first.
+    at: [u32; 2],
+    /// The side by its own vertices. Two faces have it, because the mesh is closed and manifold.
+    side: [u32; 2],
+    face: u32,
+    apex: u32,
+}
+/// Surfaces that pass through each other exactly along sides at equal positions. No pair of faces shows this:
+/// each pair meets only where it may. Around such a side, two surfaces cross if their faces take turns.
+///
+/// Only for a closed manifold mesh in which [`first_crossing`] found nothing, so no two faces go the same way from a side.
+fn seam_crossing(m: &Mesh<'_>, work: &mut Work) -> Result<Option<[u32; 2]>> {
+    let points = m.vertices();
+    work.take(points.len() as u64 + m.triangles().len() as u64)?;
+    let mut order = reserve(points.len(), "positions")?;
+    // Adding zero turns −0 into 0. Bits are then equal exactly when the numbers are.
+    order.extend(points.iter().enumerate().map(|(i, p)| (p.map(|x| (x + 0.0).to_bits()), i as u32)));
+    order.sort_unstable();
+    // For each vertex that is not alone at its place, the lowest one there.
+    let mut lowest = reserve(points.len(), "positions")?;
+    lowest.resize(points.len(), u32::MAX);
+    for same in order.chunk_by(|a, b| a.0 == b.0).filter(|s| s.len() > 1) {
+        same.iter().for_each(|(_, i)| lowest[*i as usize] = same[0].1);
     }
+    drop(order);
+    let mut seams = vec![];
+    for (f, t) in m.triangles().iter().enumerate() {
+        for k in 0..3 {
+            let (i, j) = (t[k], t[(k + 1) % 3]);
+            let (a, b) = (lowest[i as usize], lowest[j as usize]);
+            if a != u32::MAX && b != u32::MAX {
+                let (at, side) = ([a.min(b), a.max(b)], [i.min(j), i.max(j)]);
+                seams.push(Seam { at, side, face: f as u32, apex: t[(k + 2) % 3] });
+            }
+        }
+    }
+    seams.sort_unstable_by_key(|s| (s.at, s.side, s.face));
+    let (mut first, mut around, mut open) = (None::<[u32; 2]>, vec![], Vec::<(usize, u32)>::new());
+    for place in seams.chunk_by(|a, b| a.at == b.at).filter(|p| p.len() > 2) {
+        work.take(16 * place.len() as u64)?;
+        let p = |v: u32| &points[v as usize];
+        let (s, t, zero) = (p(place[0].at[0]), p(place[0].at[1]), p(place[0].apex));
+        // Which quarter: the first face itself, the half turn after it, straight on, the half turn before it.
+        let part = |x: &P3| match sign3(s, t, zero, x) {
+            _ if x == zero => 0,
+            Sign::Positive => 1,
+            Sign::Zero => 2,
+            Sign::Negative => 3,
+        };
+        around.clear();
+        // Two faces of one side follow each other, so half the place is the number of their side.
+        around.extend(place.iter().enumerate().map(|(i, x)| (part(p(x.apex)), p(x.apex), i / 2, x.face)));
+        around.sort_unstable_by(|a, b| {
+            a.0.cmp(&b.0).then_with(|| match sign3(s, t, a.1, b.1) {
+                Sign::Positive => std::cmp::Ordering::Less,
+                Sign::Zero => std::cmp::Ordering::Equal,
+                Sign::Negative => std::cmp::Ordering::Greater,
+            })
+        });
+        // Take out faces that follow their partner, like brackets. What is left takes turns.
+        open.clear();
+        for &(_, _, side, face) in &around {
+            if open.last().is_some_and(|o| o.0 == side) {
+                open.pop();
+            } else {
+                open.push((side, face));
+            }
+        }
+        // Of the two faces that are closest together, the next one has its partner outside. These two cross.
+        let mut seen = vec![usize::MAX; place.len() / 2];
+        let mut best = None::<(usize, usize)>;
+        for (i, (side, _)) in open.iter().enumerate() {
+            let before = std::mem::replace(&mut seen[*side], i);
+            if before != usize::MAX && best.is_none_or(|(n, _)| i - before < n) {
+                best = Some((i - before, before));
+            }
+        }
+        if let Some((_, i)) = best {
+            let (f, g) = (open[i].1, open[i + 1].1);
+            let pair = [f.min(g), f.max(g)];
+            first = Some(first.map_or(pair, |x| x.min(pair)));
+        }
+    }
+    Ok(first)
 }
 
 /// A mesh that was shown to bound a solid with its faces outward.
@@ -147,7 +243,12 @@ impl<'a> Solid<'a> {
         if let Some(pair) = first_crossing(&m, &tree, work)? {
             return no(Defect::SelfIntersection(pair));
         }
-        // Shells that do not cross are each wholly inside or outside another one, so one point of each is enough:
+        if t.coincident_vertices > 0
+            && let Some(pair) = seam_crossing(&m, work)?
+        {
+            return no(Defect::SelfIntersection(pair));
+        }
+        // Shells that do not cross can still touch at corners and sides. They are each wholly inside or outside another one, so one point of each is enough:
         // an outward shell has to be outside the rest, a cavity inside it. Only then is every place counted 0 or 1 times.
         for (first, faces) in shells(m.triangles(), &root, t.components)? {
             let outward = sign_of(&m, faces.iter(), work)? == Sign::Positive;

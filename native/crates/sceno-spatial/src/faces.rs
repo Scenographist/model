@@ -84,5 +84,5 @@ impl FaceIndex {
 fn reach(from: P3, to: P3) -> Result<Sweep> {
     let widest = (0..3).fold(0.0f64, |m, k| m.max(from[k].abs()).max(to[k].abs()));
     let by = widest * f64::EPSILON;
-    Sweep::new(Aabb { min: from, max: from }.grow(by), [0, 1, 2].map(|k| to[k] - from[k]), 1.0)
+    Ok(Sweep::segment(from, to)?.grown(by))
 }

@@ -4,7 +4,7 @@ use crate::Aabb;
 use crate::big::{Big, common};
 use crate::predicates::{Sign, segment_meets_triangle, sign2, sign3};
 use crate::volume::two_sum;
-use sceno_types::{Code, Error, P3, Result, check_point};
+use sceno_types::{Code, Error, MAX_COORDINATE_M, P3, Result, check_point};
 use std::cmp::Ordering;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -57,7 +57,11 @@ impl Sweep {
         let m = Aabb::new(moving.min, moving.max)?;
         check_point(&m.min, 0)?;
         check_point(&m.max, 1)?;
-        check_point(&motion, 2)?;
+        // Between two points within 10 km lie up to 20 km.
+        if motion.iter().any(|x| x.is_nan() || x.abs() > 2.0 * MAX_COORDINATE_M) {
+            let code = if motion.iter().all(|x| x.is_finite()) { Code::OutOfBounds } else { Code::NonFinite };
+            return Err(Error::new(code, format!("a motion by {motion:?}")));
+        }
         if !far.is_finite() {
             return Err(Error::new(Code::NonFinite, format!("a motion ends at {far}")));
         }
@@ -67,6 +71,10 @@ impl Sweep {
         // Without time to move, it is a box that stands still.
         let (motion, far) = if far == 0.0 { ([0.0; 3], 1.0) } else { (motion, far) };
         Ok(Sweep { moving, motion, far })
+    }
+    /// The same motion of a box that is larger by `by` on every side. It may stick out of the allowed range.
+    pub fn grown(self, by: f64) -> Sweep {
+        if by == 0.0 { self } else { Sweep { moving: self.moving.grow(by), ..self } }
     }
     pub fn ray(origin: P3, direction: P3, far: f64) -> Result<Sweep> {
         Sweep::new(Aabb { min: origin, max: origin }, direction, far)
@@ -107,13 +115,13 @@ impl Sweep {
         let slack = 4.0 * f64::EPSILON * (enter.abs() + exit.abs()) + 1e-300;
         // Infinite times are not decided here.
         let clear = enter > exit + slack;
-        (!clear).then_some(enter)
+        // Rounding can put the start of a contact behind the end of the motion.
+        (!clear).then_some(if enter < self.far { enter } else { self.far })
     }
     /// Whether it meets the box. This is exact for the numbers as given.
     pub fn meets(&self, b: &Aabb) -> Option<Contact> {
         // The largest of the rounded times, so that it is never before the bound of a box around this one.
         let t = self.earliest(b)?;
-        let t = if t < self.far { t } else { self.far };
         let (mut enter, mut exit) = (Time { a: 0.0, b: 0.0, v: 1.0 }, Time { a: self.far, b: 0.0, v: 1.0 });
         let mut inside = true;
         for k in 0..3 {
