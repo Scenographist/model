@@ -1,0 +1,19 @@
+{
+ "schema": "scenographist-model.ranker-recipe/v1",
+ "status": "specified-not-run",
+ "features": "scene-cue-features/1",
+ "vocabulary": "scene-ops/2026-12-11",
+ "architecture": "pairwise-linear/1",
+ "loss": "pairwise-logistic",
+ "learningRate": 0.05,
+ "l2": 0.01,
+ "clip": 1.0,
+ "epochs": 200,
+ "batch": 32,
+ "warmupSteps": 0,
+ "patience": 20,
+ "minImprovement": 0.0001,
+ "maxSteps": 2000,
+ "maxSeconds": 300,
+ "seed": 7
+}

@@ -1,0 +1,117 @@
+"""Checkpoints: tensors in safetensors, everything else in a manifest that is written last.
+
+A directory without a manifest is a run that stopped halfway, and is refused.
+"""
+
+import re
+from collections.abc import Mapping
+from pathlib import Path
+from typing import Any, Literal
+
+import torch
+from torch import Tensor
+
+from ..canonical import Json, digest_of, parse_json, sha256_hex
+from ..data.features import CANDIDATE_FEATURES, FEATURE_VERSION, SCENE_FEATURES
+from ..data.scene import VOCABULARY
+from ..errors import Refusal, need
+from ..runtime.artifacts import from_bytes, pretty, read_file, shapes_of, to_bytes, write_new
+from ..runtime.tensors import environment
+from .config import Recipe, read_recipe
+from .loop import Progress
+from .model import Ranker, build
+
+CHECKPOINT_SCHEMA = "scenographist-model.ranker-checkpoint/v1"
+#: `initial` holds random numbers. Nothing may present it as a model.
+type Kind = Literal["initial", "trained"]
+_FIELDS = {
+    "schema", "kind", "recipe", "codeRevision", "dataManifestSha256", "grant", "progress", "files", "featureNames", "vocabulary", "environment",
+    "sha256",
+}  # fmt: skip
+
+
+def optimizer_tensors(optimizer: torch.optim.AdamW) -> dict[str, Tensor]:
+    """The running means and step counts of AdamW, by the number of the parameter."""
+    state = optimizer.state_dict()["state"]
+    return {f"{i}.{k}": v.to(torch.float64) if k == "step" else v for i, own in state.items() for k, v in own.items() if isinstance(v, Tensor)}
+
+
+def load_optimizer(optimizer: torch.optim.AdamW, tensors: Mapping[str, Tensor]) -> None:
+    state: dict[int, dict[str, Tensor]] = {}
+    for name, t in tensors.items():
+        i, _, key = name.partition(".")
+        state.setdefault(int(i), {})[key] = t.to(torch.float32) if key == "step" else t.clone()
+    optimizer.load_state_dict({**optimizer.state_dict(), "state": state})
+
+
+def save(
+    directory: Path, kind: Kind, state: Mapping[str, Tensor], recipe: Recipe, *, code_revision: str, manifest_sha256: str,
+    grant: str | None, progress: Progress | None = None, optimizer: torch.optim.AdamW | None = None, current: Mapping[str, Tensor] | None = None,
+) -> dict[str, Json]:  # fmt: skip
+    """`state` is what a scorer loads. `current` and `optimizer` are what a stopped run needs to go on."""
+    need(re.fullmatch(r"[0-9a-f]{40}", code_revision) and re.fullmatch(r"[0-9a-f]{64}", manifest_sha256), "CHECKPOINT_REFUSED", "full digests")
+    need((kind == "trained") == (grant is not None), "CHECKPOINT_REFUSED", "trained weights name their permission, and nothing else has one")
+    directory.mkdir(parents=True, exist_ok=False)
+    files: dict[str, Json] = {}
+    parts = {"weights": state, "current": current, "optimizer": optimizer_tensors(optimizer) if optimizer else None}
+    for name, tensors in parts.items():
+        if tensors is not None:
+            digest = write_new(directory / f"{name}.safetensors", to_bytes(tensors))
+            shapes: dict[str, Json] = {k: [t, list(s)] for k, (t, s) in shapes_of(tensors).items()}
+            files[name] = {"sha256": digest, "tensors": shapes}
+    at = progress or Progress()
+    body: dict[str, Json] = {
+        "schema": CHECKPOINT_SCHEMA, "kind": kind, "recipe": recipe.to_json(), "codeRevision": code_revision, "dataManifestSha256": manifest_sha256,
+        "grant": grant, "vocabulary": VOCABULARY, "environment": environment(), "files": files,
+        "progress": {"epoch": at.epoch, "step": at.step, "best": at.best if at.best_epoch >= 0 else None, "bestEpoch": at.best_epoch},
+        "featureNames": {"version": FEATURE_VERSION, "scene": list(SCENE_FEATURES), "candidate": list(CANDIDATE_FEATURES)},
+    }  # fmt: skip
+    manifest = {**body, "sha256": digest_of(body)}
+    write_new(directory / "manifest.json", pretty(manifest))
+    return manifest
+
+
+def read_manifest(directory: Path) -> dict[str, Any]:
+    m: dict[str, Any]
+    need((directory / "manifest.json").exists(), "CHECKPOINT_INCOMPLETE", "there is no manifest, so the run did not finish writing")
+    m = parse_json(read_file(directory, "manifest.json", 1024 * 1024))
+    need(isinstance(m, dict) and set(m) == _FIELDS and m["schema"] == CHECKPOINT_SCHEMA, "CHECKPOINT_REFUSED", "another kind of file")
+    need(digest_of({k: v for k, v in m.items() if k != "sha256"}) == m["sha256"], "CHECKPOINT_REFUSED", "the manifest was changed")
+    need(m["kind"] in ("initial", "trained") and (m["kind"] == "trained") == bool(m["grant"]), "CHECKPOINT_REFUSED", "kind and permission disagree")
+    names = {"version": FEATURE_VERSION, "scene": list(SCENE_FEATURES), "candidate": list(CANDIDATE_FEATURES)}
+    need(m["featureNames"] == names and m["vocabulary"] == VOCABULARY, "CHECKPOINT_REFUSED", "made for other features or operations")
+    return dict(m)
+
+
+def read_tensors(directory: Path, manifest: Mapping[str, Any], name: Literal["weights", "current", "optimizer"]) -> dict[str, Tensor]:
+    entry = manifest["files"].get(name)
+    if entry is None:
+        raise Refusal("CHECKPOINT_INCOMPLETE", f"it holds no {name}")
+    shapes = {k: (t, tuple(s)) for k, (t, s) in entry["tensors"].items()}
+    return from_bytes(read_file(directory, f"{name}.safetensors"), entry["sha256"], shapes)
+
+
+def load_ranker(directory: Path, expected_sha256: str) -> tuple[Ranker, dict[str, Any]]:
+    """`expected_sha256` is the digest of the manifest that somebody approved. A directory cannot vouch for itself."""
+    manifest = read_manifest(directory)
+    need(manifest["sha256"] == expected_sha256, "CHECKPOINT_REFUSED", "not the checkpoint that was asked for")
+    recipe = read_recipe(manifest["recipe"])
+    model = build(recipe.architecture, 0)
+    state = read_tensors(directory, manifest, "weights")
+    need(shapes_of(state) == shapes_of(model.state_dict()), "CHECKPOINT_REFUSED", "the tensors do not fit the architecture")
+    model.load_state_dict(state)
+    return model.eval(), manifest
+
+
+def product_manifest(manifest: Mapping[str, Any], version: str) -> dict[str, Json]:
+    """The product's `scenographist.ranker-artifact/v1`, for trained weights only."""
+    need(manifest["kind"] == "trained", "CHECKPOINT_REFUSED", "random numbers are not offered as an artifact")
+    return {
+        "schema": "scenographist.ranker-artifact/v1", "version": version, "codeRevision": manifest["codeRevision"],
+        "dataManifestDigest": manifest["dataManifestSha256"], "vocabularyVersion": VOCABULARY,
+        "weightsSha256": manifest["files"]["weights"]["sha256"], "thresholdsVersion": "1",
+    }  # fmt: skip
+
+
+def state_digest(state: Mapping[str, Tensor]) -> str:
+    return sha256_hex(to_bytes(state))

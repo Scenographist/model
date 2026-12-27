@@ -1,0 +1,35 @@
+"""Permission to train. Issue 219 defines who gives it. Until then the only verifier says no."""
+
+from collections.abc import Callable
+from dataclasses import dataclass
+
+from ..errors import Refusal, need
+
+
+@dataclass(frozen=True, slots=True)
+class Request:
+    """Exactly what would be trained on what. A permission for one of these is none for another."""
+
+    recipe_sha256: str
+    manifest_sha256: str
+    code_revision: str
+    purpose: str = "training"
+
+
+@dataclass(frozen=True, slots=True)
+class Grant:
+    reference: str
+    request: Request
+
+
+type Verifier = Callable[[Request], Grant]
+
+
+def no_authority(request: Request) -> Grant:
+    raise Refusal("TRAINING_NOT_AUTHORIZED", "admission/v1 denies training, and issue 219 has not put anything in its place")
+
+
+def permitted(request: Request, verifier: Verifier) -> Grant:
+    grant = verifier(request)
+    need(isinstance(grant, Grant) and grant.request == request and grant.reference, "TRAINING_NOT_AUTHORIZED", "a grant for something else")
+    return grant

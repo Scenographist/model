@@ -1,0 +1,239 @@
+"""Checkpoints, permissions and calibration. Every weight here is a random number, and the code says so."""
+
+import json
+import math
+import shutil
+from dataclasses import replace
+from pathlib import Path
+from typing import Any
+
+import pytest
+import torch
+
+from scenographist_ml.canonical import digest_of, sha256_hex
+from scenographist_ml.data.files import frozen, read_manifest, write_dataset
+from scenographist_ml.data.generate import generate, sample_of
+from scenographist_ml.data.labels import label
+from scenographist_ml.data.schema import judge
+from scenographist_ml.data.splits import build_manifest
+from scenographist_ml.errors import Refusal
+from scenographist_ml.evaluation.compare import compare, run
+from scenographist_ml.planner.baseline import plan, revision_of
+from scenographist_ml.planner.score import wishes
+from scenographist_ml.ranker import train as training
+from scenographist_ml.ranker.calibrate import best_temperature, choose_margin
+from scenographist_ml.ranker.checkpoint import (
+    load_optimizer,
+    load_ranker,
+    optimizer_tensors,
+    product_manifest,
+    read_tensors,
+    save,
+    state_digest,
+)
+from scenographist_ml.ranker.checkpoint import read_manifest as read_checkpoint
+from scenographist_ml.ranker.config import Recipe, read_recipe
+from scenographist_ml.ranker.grant import Grant, Request, permitted
+from scenographist_ml.ranker.loop import make_optimizer
+from scenographist_ml.ranker.model import build
+from scenographist_ml.ranker.scorer import LearnedScorer, open_scorer, promotion
+
+CONFIGS = Path(__file__).resolve().parents[2] / "configs"
+CODE, DATA = "c" * 40, "d" * 64
+
+
+def refused(code: str) -> Any:
+    return pytest.raises(Refusal, match=f"^{code}:")
+
+
+def recipe(name: str = "compact-set") -> Recipe:
+    return read_recipe(json.loads((CONFIGS / f"{name}.v1.json").read_text()))
+
+
+def start(where: Path, **more: Any) -> dict[str, Any]:
+    r = recipe()
+    return save(where, "initial", build(r.architecture, 1).state_dict(), r, code_revision=CODE, manifest_sha256=DATA, grant=None, **more)
+
+
+@pytest.fixture(scope="module")
+def data(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    root = tmp_path_factory.mktemp("data") / "set"
+    samples = generate(12, 1, "ranker-tests")
+    labels = {s.id: label(s) for s in samples}
+    write_dataset(root, samples, labels, build_manifest(samples, labels, "ranker-tests"))
+    return root
+
+
+def test_both_recipes_read_and_the_first_is_the_products() -> None:
+    linear = recipe("pairwise-linear")
+    assert (linear.learningRate, linear.l2, linear.epochs, linear.seed) == (0.05, 0.01, 200, 7)
+    assert linear.digest() != recipe().digest()
+
+
+@pytest.mark.parametrize(("field", "value"), [
+    ("epochs", 0), ("epochs", 2.0), ("epochs", True), ("learningRate", math.nan), ("learningRate", 5), ("loss", "mse"), ("architecture", "x"),
+    ("features", "scene-cue-features/0"), ("status", "trained"), ("note", "x"), ("maxSeconds", 10**9),
+])  # fmt: skip
+def test_recipes_outside_the_bounds(field: str, value: object) -> None:
+    with refused("CONFIG_REFUSED"):
+        read_recipe({**recipe().to_json(), field: value})
+
+
+def test_a_checkpoint_comes_back_exactly(tmp_path: Path) -> None:
+    m = start(tmp_path / "a")
+    again = start(tmp_path / "b")
+    assert m == again and (tmp_path / "a/weights.safetensors").read_bytes() == (tmp_path / "b/weights.safetensors").read_bytes()
+    model, manifest = load_ranker(tmp_path / "a", m["sha256"])
+    assert state_digest(model.state_dict()) == state_digest(build("compact-set/1", 1).state_dict()) == m["files"]["weights"]["sha256"]
+    assert manifest["kind"] == "initial" and manifest["grant"] is None and manifest["recipe"]["status"] == "specified-not-run"
+
+
+def test_random_numbers_are_never_offered_as_a_model(tmp_path: Path) -> None:
+    m = start(tmp_path / "a")
+    with refused("NOT_TRAINED"):
+        open_scorer(tmp_path / "a", m["sha256"])
+    with refused("CHECKPOINT_REFUSED"):
+        product_manifest(m, "1")
+    r = recipe()
+    state = build(r.architecture, 1).state_dict()
+    with refused("CHECKPOINT_REFUSED"):
+        save(tmp_path / "b", "trained", state, r, code_revision=CODE, manifest_sha256=DATA, grant=None)
+    with refused("CHECKPOINT_REFUSED"):
+        save(tmp_path / "b", "initial", state, r, code_revision=CODE, manifest_sha256=DATA, grant="g-1")
+    assert not (tmp_path / "b").exists()
+
+
+def test_broken_checkpoints(tmp_path: Path) -> None:
+    m = start(tmp_path / "a")
+
+    def copy(name: str) -> Path:
+        shutil.copytree(tmp_path / "a", tmp_path / name)
+        return tmp_path / name
+
+    stopped = copy("stopped")
+    (stopped / "manifest.json").unlink()
+    with refused("CHECKPOINT_INCOMPLETE"):
+        load_ranker(stopped, m["sha256"])
+    changed = copy("changed")
+    weights = bytearray((changed / "weights.safetensors").read_bytes())
+    weights[-1] ^= 1
+    (changed / "weights.safetensors").write_bytes(weights)
+    with refused("ARTIFACT_DIGEST_MISMATCH"):
+        load_ranker(changed, m["sha256"])
+    renamed = copy("renamed")
+    (renamed / "manifest.json").write_text(json.dumps({**m, "kind": "trained", "grant": "g"}))
+    with refused("CHECKPOINT_REFUSED"):
+        load_ranker(renamed, m["sha256"])
+    with refused("CHECKPOINT_REFUSED"):
+        load_ranker(tmp_path / "a", "0" * 64)
+    with refused("CHECKPOINT_INCOMPLETE"):
+        read_tensors(tmp_path / "a", read_checkpoint(tmp_path / "a"), "optimizer")
+
+    swapped = copy("swapped")
+    pickled = tmp_path / "pickled"
+    torch.save({"w": torch.zeros(1)}, pickled)
+    bad = pickled.read_bytes()
+    (swapped / "weights.safetensors").write_bytes(bad)
+    body = {k: v for k, v in m.items() if k != "sha256"}
+    body["files"] = {"weights": {**m["files"]["weights"], "sha256": sha256_hex(bad)}}
+    (swapped / "manifest.json").write_text(json.dumps({**body, "sha256": digest_of(body)}))
+    with refused("ARTIFACT_FORMAT_REFUSED"):
+        load_ranker(swapped, digest_of(body))
+
+
+def test_the_optimizer_comes_back_exactly(tmp_path: Path) -> None:
+    r = recipe()
+    model = torch.nn.Linear(2, 1)
+    optimizer = make_optimizer(model, r)
+    for _ in range(3):
+        optimizer.zero_grad()
+        model(torch.ones(1, 2)).sum().backward()
+        optimizer.step()
+    m = save(tmp_path / "a", "initial", model.state_dict(), r, code_revision=CODE, manifest_sha256=DATA, grant=None, optimizer=optimizer)
+    fresh = make_optimizer(model, r)
+    load_optimizer(fresh, read_tensors(tmp_path / "a", read_checkpoint(tmp_path / "a"), "optimizer"))
+    a, b = optimizer.state_dict()["state"], fresh.state_dict()["state"]
+    assert a.keys() == b.keys() and all(torch.equal(a[i][k], b[i][k]) and a[i][k].dtype == b[i][k].dtype for i in a for k in a[i])
+    assert len(optimizer_tensors(fresh)) == 6 and "optimizer" in str(m["files"])
+
+
+def test_training_is_refused_before_a_label_is_read(data: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def never(*_: object) -> Any:
+        raise AssertionError("data was read")
+
+    monkeypatch.setattr(training, "read_split", never)
+    with refused("TRAINING_NOT_AUTHORIZED"):
+        training.train(data, tmp_path / "out", recipe(), CODE)
+    assert not (tmp_path / "out").exists()
+
+
+def test_a_permission_is_for_one_recipe_one_data_set_one_code() -> None:
+    want = Request("a" * 64, DATA, CODE)
+    assert permitted(want, lambda r: Grant("g-1", r)).reference == "g-1"
+    for other in (replace(want, recipe_sha256="b" * 64), replace(want, manifest_sha256="b" * 64), replace(want, code_revision="b" * 40)):
+        with refused("TRAINING_NOT_AUTHORIZED"):
+            permitted(want, lambda _, other=other: Grant("g-1", other))  # type: ignore[misc]
+
+
+@pytest.mark.parametrize("name", ["pairwise-linear", "compact-set"])
+def test_a_rehearsal_runs_everything_and_learns_nothing(name: str, data: Path) -> None:
+    a, b = (training.rehearse(data, recipe(name)) for _ in range(2))
+    assert a == b and a["trained"] is False and a["weightsUnchanged"] is True
+    norm, loss = a["largestGradientNorm"], a["trainingLoss"]
+    assert isinstance(norm, float) and isinstance(loss, float) and 0 < norm < 1e3 and 0 < loss < 20
+
+
+def test_training_data_never_holds_a_test_family(data: Path) -> None:
+    entries: Any = read_manifest(data)["entries"]
+    test = {e["family"] for e in entries if e["split"] == "test"}
+    held = training._Data.read(data, recipe())
+    assert test and not test & {s.family for s, _ in held.training}
+    # Without the sealed labels everything still works: nothing reaches for them.
+    shutil.copytree(data, data.parent / "open")
+    shutil.rmtree(data.parent / "open" / "sealed")
+    assert training.rehearse(data.parent / "open", recipe())["trained"] is False
+
+
+def test_any_network_passes_the_same_gate() -> None:
+    """A random network behind the planner. Its order means nothing, but it can never show a forbidden edit."""
+    scorer = LearnedScorer(build("compact-set/1", 9), "random")
+    for s in generate(3, 1, "gate"):
+        r = plan(s.task, revision_of(s.task), scorer, scorer.name)
+        shown = {x.candidate.id for x in r.ranked}
+        assert all(judge(s.task, c).feasible for c in s.task.candidates if c.id in shown)
+        assert (r.reason is None) == (label(s).expected == "rank")
+    task = sample_of("stage", 0, 0, "x").task
+    assert plan(task, revision_of(task), scorer, "random").digest() == plan(task, revision_of(task), scorer, "random").digest()
+
+
+def test_nothing_is_promoted_today() -> None:
+    samples, labels, manifest = frozen()
+    entries: Any = manifest["entries"]
+    split = {e["id"]: e["split"] for e in entries}
+    pairs = [(s, labels[s.id]) for s in samples if split[s.id] == "validation"]
+    scorer = LearnedScorer(build("compact-set/1", 9), "random")
+    report = compare(pairs, {"wishes/1": run(pairs, wishes, "wishes/1"), "random": run(pairs, scorer, "random")}, "wishes/1")
+    found = promotion(report, "wishes/1", "random", 1.0, 0)
+    assert found["state"] == "blocked" and isinstance(found["reasons"], list) and len(found["reasons"]) >= 4
+    best = {"ndcgMinusReference": {"low95": 0.06}, "acceptedHardViolations": 0, "families": 40}
+    ideal = {"evidence": "measured-with-people", "reference": "wishes/1", "scorers": {"m": best}}
+    assert promotion(ideal, "wishes/1", "m", 5.0, 30) == {"state": "ready-for-owner-decision", "reasons": []}
+
+
+def test_temperature() -> None:
+    """Three of four lists chose the first of two places at score 2 against 0: softmax(2 / t) = 3/4 gives t = 2 / ln 3."""
+    scores = torch.tensor([[2.0, 0.0, -math.inf]] * 4, dtype=torch.float64)
+    mask = torch.tensor([[True, True, False]] * 4)
+    assert best_temperature(scores, torch.tensor([0, 0, 0, 1]), mask) == pytest.approx(2 / math.log(3), rel=1e-6)
+    with refused("CALIBRATION_REFUSED"):
+        best_temperature(scores, torch.tensor([0, 0, 0, 2]), mask)
+
+
+def test_the_margin_needs_enough_evidence() -> None:
+    assert choose_margin([(1.0, True)] * 5, 0.8).margin is None  # 5 of 5 is only 0.57 at the lower end
+    rows = [(0.1, False)] * 20 + [(0.5, True)] * 40
+    found = choose_margin(rows, 0.8)
+    assert found.margin == 0.5 and found.answered == found.right == 40 and found.lower95 == pytest.approx(40 / (40 + 1.959963984540054**2))
+    assert choose_margin([(0.5, False)] * 50, 0.8).margin is None and choose_margin([], 0.8).margin is None
+    with refused("CALIBRATION_REFUSED"):
+        choose_margin([(math.nan, True)], 0.8)
