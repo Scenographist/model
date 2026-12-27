@@ -1,14 +1,14 @@
 # Completion matrix
 
-State of 26 December 2026, `main` at `48bf4a5`. 68 implementation issues and 11 epics are open.
+State of 26 December 2026, `main` at `c4ea596`. 68 implementation issues and 11 epics are open.
 
 **None can close today.** Every issue asks for an independent review before closure, and none has one by a person. Reviews by agents are useful. They are not that review.
 
 | State | Issues |
 | --- | ---: |
 | COMPLETE AND VERIFIED | 0 |
-| READY FOR AUTHORIZED MERGE | 5 |
-| READY FOR INDEPENDENT REVIEW | 54 |
+| READY FOR AUTHORIZED MERGE | 0 |
+| READY FOR INDEPENDENT REVIEW | 59 |
 | BLOCKED ON TECHNICAL IMPLEMENTATION | 1 |
 | BLOCKED ON OWNER DECISION | 3 |
 | BLOCKED ON EXTERNAL VALIDATION | 5 |
@@ -38,7 +38,7 @@ State of 26 December 2026, `main` at `48bf4a5`. 68 implementation issues and 11 
 | #14 Read-only repository assistant | 04 | READY FOR INDEPENDENT REVIEW | 3 of 3 | `b36797f` | - | Only the review by a person. Answers come from a script and not from a model. |
 | #15 Verified repair memory | 04 | READY FOR INDEPENDENT REVIEW | 3 of 3 | `84933b5` | - | Only the review by a person. |
 | #16 Routing and fenced worktrees | 04 | READY FOR INDEPENDENT REVIEW | 4 of 4 | `67fbffb` | [202](https://github.com/Scenographist/model/pull/202) | Only the review by a person. The owner has not set the intervention limit, so L3 stays blocked, as the issue asks. |
-| #17 Isolated code changes | 04 | READY FOR AUTHORIZED MERGE | 2 of 2 | `93e84a0` | [206](https://github.com/Scenographist/model/pull/206) | Merge #206: a sandboxed job can outlive an owner that is killed in the first milliseconds (reproduced on `main`). Then the review. |
+| #17 Isolated code changes | 04 | READY FOR INDEPENDENT REVIEW | 2 of 2 | `c4ea596` | - | Only the review by a person. Its last repair, #206, is on `main`. |
 | #18 Advisory CI evidence | 04 | READY FOR INDEPENDENT REVIEW | 3 of 3 | `93e84a0` | - | Only the review by a person. |
 | #19 Patch review and draft PR packet | 04 | READY FOR INDEPENDENT REVIEW | 2 of 2 | `93e84a0` | - | Only the review by a person. |
 | #20 Experience graph | 05 | READY FOR INDEPENDENT REVIEW | 2 of 2 | `b36797f` | - | Only the review by a person. |
@@ -64,29 +64,29 @@ State of 26 December 2026, `main` at `48bf4a5`. 68 implementation issues and 11 
 | #42 First local run rehearsal | 06 | READY FOR INDEPENDENT REVIEW | 3 of 3 | `48bf4a5` | - | Only the review by a person. A real run also needs seven decisions of the owner. |
 | #61 Reject repeated indexed triangles before trusting mesh volume or genus | 05 | BLOCKED ON TECHNICAL IMPLEMENTATION | 0 of 3 | `48bf4a5` | - | The product has to refuse a doubled triangle, and the pin has to move. The model adapter closes the way only in part. |
 | #72 Freeze the broker boundary and integration decision | 01 | BLOCKED ON OWNER DECISION | 2 of 2 | `48bf4a5` | - | The owner chooses where the broker runs. Then the review. |
-| #74 Deterministic two-tenant transport and fault simulator | 06 | READY FOR INDEPENDENT REVIEW | 2 of 2 | `48bf4a5` | [189](https://github.com/Scenographist/model/pull/189) | Only the review by a person. |
+| #74 Deterministic two-tenant transport and fault simulator | 06 | READY FOR INDEPENDENT REVIEW | 2 of 2 | `2690969` | - | Only the review by a person. |
 | #75 Trusted project profiles, scoped handles and credential lifetimes | 01 | READY FOR INDEPENDENT REVIEW | 2 of 2 | `48bf4a5` | - | Only the review by a person. |
 | #82 Typed transport, pagination, retries and sanitized errors | 01 | READY FOR INDEPENDENT REVIEW | 2 of 2 | `48bf4a5` | - | Only the review by a person. |
 | #83 Operation policy and one-use human approvals | 01 | READY FOR INDEPENDENT REVIEW | 2 of 2 | `e05c5d1` | - | Only the review by a person. |
-| #84 Redacted decisions, dispatch intents and recovery receipts | 01 | READY FOR AUTHORIZED MERGE | 2 of 2 | `e05c5d1` | [193](https://github.com/Scenographist/model/pull/193) | Merge #193, so that no write leaves after its time. Then the review. The owner has not chosen the deployed store. |
-| #85 List accounts and zones and build the resource graph | 02 | READY FOR INDEPENDENT REVIEW | 2 of 2 | `48bf4a5` | [171](https://github.com/Scenographist/model/pull/171) | Only the review by a person. |
+| #84 Redacted decisions, dispatch intents and recovery receipts | 01 | READY FOR INDEPENDENT REVIEW | 2 of 2 | `2690969` | - | Only the review by a person. The owner has not chosen the deployed store. |
+| #85 List accounts and zones and build the resource graph | 02 | READY FOR INDEPENDENT REVIEW | 2 of 2 | `2690969` | - | Only the review by a person. |
 | #86 Reconcile Worker versions, source, bindings, routes, builds and Pages | 02 | READY FOR INDEPENDENT REVIEW | 2 of 2 | `48bf4a5` | - | Only the review by a person. |
 | #87 Inspect D1, R2, KV, queue consumers and Durable Objects | 02 | READY FOR INDEPENDENT REVIEW | 2 of 2 | `48bf4a5` | - | Only the review by a person. |
 | #88 Discover optional AI, Vectorize, Workflow and Container capabilities | 02 | READY FOR INDEPENDENT REVIEW | 2 of 2 | `48bf4a5` | - | Only the review by a person. |
-| #89 Compile validated change plans from scoped intent and ownership | 03 | READY FOR AUTHORIZED MERGE | 2 of 2 | `48bf4a5` | [193](https://github.com/Scenographist/model/pull/193) | Merge #193, so that no write leaves after its time. Then the review. |
-| #90 Collect DNS, TLS, WAF, Access and API Shield evidence | 02 | READY FOR INDEPENDENT REVIEW | 2 of 2 | `48bf4a5` | [171](https://github.com/Scenographist/model/pull/171) | Only the review by a person. |
-| #91 Query Worker analytics, queue health and security events | 02 | READY FOR INDEPENDENT REVIEW | 2 of 2 | `040886b` | [171](https://github.com/Scenographist/model/pull/171), [201](https://github.com/Scenographist/model/pull/201) | Only the review by a person. |
-| #92 Correlate logs and traces with build, deployment and service health | 02 | READY FOR INDEPENDENT REVIEW | 2 of 2 | `040886b` | [171](https://github.com/Scenographist/model/pull/171), [201](https://github.com/Scenographist/model/pull/201) | Only the review by a person. |
-| #93 Estimate per-operation costs and detect usage anomalies | 02 | READY FOR INDEPENDENT REVIEW | 2 of 2 | `040886b` | [201](https://github.com/Scenographist/model/pull/201) | Only the review by a person. |
+| #89 Compile validated change plans from scoped intent and ownership | 03 | READY FOR INDEPENDENT REVIEW | 2 of 2 | `2690969` | - | Only the review by a person. |
+| #90 Collect DNS, TLS, WAF, Access and API Shield evidence | 02 | READY FOR INDEPENDENT REVIEW | 2 of 2 | `2690969` | - | Only the review by a person. |
+| #91 Query Worker analytics, queue health and security events | 02 | READY FOR INDEPENDENT REVIEW | 2 of 2 | `2690969` | - | Only the review by a person. |
+| #92 Correlate logs and traces with build, deployment and service health | 02 | READY FOR INDEPENDENT REVIEW | 2 of 2 | `2690969` | - | Only the review by a person. |
+| #93 Estimate per-operation costs and detect usage anomalies | 02 | READY FOR INDEPENDENT REVIEW | 2 of 2 | `2690969` | - | Only the review by a person. |
 | #94 Serve a policy-filtered MCP registry over isolated stdio | 03 | READY FOR INDEPENDENT REVIEW | 2 of 2 | `48bf4a5` | - | Only the review by a person. |
-| #95 Evaluate defensive baselines and verify remediation | 02 | BLOCKED ON EXTERNAL VALIDATION | 1 of 2 | `d6bff39` | [172](https://github.com/Scenographist/model/pull/172) | People have to label the cases. The newest set meets the numbers of CF-P3, but agents wrote its labels. #172. |
+| #95 Evaluate defensive baselines and verify remediation | 02 | BLOCKED ON EXTERNAL VALIDATION | 1 of 2 | `2690969` | - | People have to label the cases. The newest set has 1 of 50 clean cases flagged, and agents wrote its labels. |
 | #96 Rehearse Worker builds, uploads and development deployments | 03 | READY FOR INDEPENDENT REVIEW | 2 of 2 | `e05c5d1` | - | Only the review by a person. A real release also needs to know what the version etag of the provider is. |
 | #97 Plan D1, R2, KV and queue lifecycle changes | 03 | READY FOR INDEPENDENT REVIEW | 2 of 2 | `e05c5d1` | - | Only the review by a person. |
-| #98 Gate DNS, route, TLS, WAF, Access and secret recipes | 03 | READY FOR AUTHORIZED MERGE | 2 of 2 | `48bf4a5` | [193](https://github.com/Scenographist/model/pull/193) | Merge #193. Then the review. |
+| #98 Gate DNS, route, TLS, WAF, Access and secret recipes | 03 | READY FOR INDEPENDENT REVIEW | 2 of 2 | `2690969` | - | Only the review by a person. |
 | #99 Verify paired releases and rehearse compatible rollback | 03 | READY FOR INDEPENDENT REVIEW | 2 of 2 | `e05c5d1` | - | Only the review by a person. |
 | #100 Cancellable MCP jobs, scoped sessions and optional HTTP | 03 | READY FOR INDEPENDENT REVIEW | 2 of 2 | `48bf4a5` | - | Only the review by a person. The HTTP contract is off. |
 | #101 Validate Claude Code, Codex and MLX client compatibility | 03 | BLOCKED ON EXTERNAL VALIDATION | 1 of 2 | `48bf4a5` | - | Claude Code, Codex and a local MLX model have to run against the server. Claude Code did, without a model. |
-| #102 Per-operation contract, redaction and isolation conformance | 06 | READY FOR AUTHORIZED MERGE | 1 of 2 | `48bf4a5` | [189](https://github.com/Scenographist/model/pull/189) | Merge #189, which judges the planner and the optional services. 23 permissions stay proposals until the provider confirms them. |
+| #102 Per-operation contract, redaction and isolation conformance | 06 | READY FOR INDEPENDENT REVIEW | 2 of 2 | `2690969` | - | Only the review by a person. 23 permissions stay proposals until the provider confirms them. |
 | #103 Score five phase gates, reliability, retrieval quality and cost | 06 | READY FOR INDEPENDENT REVIEW | 2 of 2 | `48bf4a5` | - | Only the review by a person. |
 | #104 Generate the operation handbook and offline quickstart | 01 | READY FOR INDEPENDENT REVIEW | 2 of 2 | `48bf4a5` | - | Only the review by a person. The handbook has to be printed again after each change of the catalogue. |
 | #105 Rehearse onboarding, rotation, incident recovery and upgrades | 06 | BLOCKED ON EXTERNAL VALIDATION | 1 of 2 | `48bf4a5` | - | A person who wrote none of it walks through the form from #200. |
@@ -104,7 +104,7 @@ None can close. An epic closes after its last child and its own exit criteria.
 | #62 Architecture and contracts | 3 of 4 (#72, #82, #106) | The owner has not chosen a host. #73 was closed without a review by a person. |
 | #63 Identity, approval and audit | 3 of 3 (#75, #83, #84) | Works offline. No reviewed evidence. |
 | #64 Resources and deployment graph | 4 of 4 (#85 to #88) | Every family has a fixture. The answers are checked in simulation only. |
-| #65 Changes, deployment and rollback | 5 of 5 (#89, #96 to #99) | One write each in simulation. A late write, and a write beside an unknown one, need #193. |
+| #65 Changes, deployment and rollback | 5 of 5 (#89, #96 to #99) | One write each in simulation. A late write, and a write beside an unknown one, are stopped since #193. |
 | #66 Defensive security | 2 of 2 (#90, #95) | Findings carry evidence and nothing is probed. No case was judged by a person. |
 | #67 Telemetry, incidents and cost | 3 of 3 (#91 to #93) | Unknown stays unknown in the tests. No reviewed evidence. |
 | #68 MCP tools for agents | 3 of 3 (#94, #100, #101) | Claude Code ran without a model, Codex and MLX not at all. |
@@ -118,24 +118,14 @@ Reviews here are by agents. They are not approvals.
 
 | Pull request | Head | What | Agent review |
 | --- | --- | --- | --- |
-| [171](https://github.com/Scenographist/model/pull/171) | `649f448` | One posture report | No finding open that blocks |
-| [172](https://github.com/Scenographist/model/pull/172) | `6e8d2f3` | Exceptions, and the rules evaluated again | No finding open |
-| [189](https://github.com/Scenographist/model/pull/189) | `032198f` | Planner and optional services in the conformance suite | Own work, not reviewed |
-| [193](https://github.com/Scenographist/model/pull/193) | `fe33804` | No write after its time | No finding open |
-| [201](https://github.com/Scenographist/model/pull/201) | `cf9f32d` | Incomplete evidence in signals | No finding open that blocks |
 | [202](https://github.com/Scenographist/model/pull/202) | `8227c17` | Routing at the edges | No finding open that blocks. Some ordinary questions about logins go to a person |
-| [205](https://github.com/Scenographist/model/pull/205) | `79b47f9` | This matrix, the list of skips and the stages | Own work, not reviewed |
-| [206](https://github.com/Scenographist/model/pull/206) | `90a109c` | A job ends with its owner | No finding open that blocks |
+| [249](https://github.com/Scenographist/model/pull/249) | `1aa7054` | A prompt that is too long gets the code that the assistant knows | By the author of this list, so not reviewed. It repairs a test that fails on main |
+
+The pull requests of the native programme, from 250 on, are not in this list. They belong to issues 211 to 248.
 
 ### Order
 
-Nothing is merged without the owner. Main at `48bf4a5` holds everything up to #200 except the ones below. They merge in this order without a conflict. All together, `scripts/product-tests.ts` ends with 0: 3,534 tests, 3,525 pass, 0 fail, 9 are skipped, each for a listed reason.
-
-1. #193 and #206.
-2. #172, #171, #201.
-3. #189.
-4. #205 with this matrix and the list of skips, then #202, whose product check needs that list.
-5. Then `node bin/run.mjs scripts/assess-stages.ts --write`, because #172 brings a newer security set. No stage changes.
+Nothing is merged without the owner. Main at `42bf2e5` holds #208 and #209. With the product, one test fails there: `tests/assistant/integration.test.ts`. #249 repairs it, so it comes first. With it, 3,597 tests run with the product: 3,592 pass, 0 fail and 5 are skipped, each for a listed reason.
 
 ## For the owner
 
