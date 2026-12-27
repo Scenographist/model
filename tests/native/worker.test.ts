@@ -98,6 +98,19 @@ test('a process that crashes, is deaf or writes rubbish is ended, and never used
   ]);
 });
 
+test('a process that does not read holds a large request back, and is ended only when its time is over', { skip }, async () => {
+  // Far more than a pipe holds. The process is stopped by a signal, so it cannot take the bytes.
+  const data = new Uint8Array(32 * 2 ** 20).fill(7), large = (maxWallMs: number): Ask => ask('test.echo', {}, { tensors: [tensor('a', 'u8', [data.length], data)], budget: { maxWallMs, maxMemoryBytes: 2 ** 30, maxOutputBytes: 2 ** 26 } });
+  const slow = await NativeWorker.start(spec()), stuck = await NativeWorker.start(spec());
+  process.kill(slow.pid as number, 'SIGSTOP'); process.kill(stuck.pid as number, 'SIGSTOP');
+  setTimeout(() => process.kill(slow.pid as number, 'SIGCONT'), 200);
+  const [answer, code] = await Promise.all([slow.ask(large(20_000)), stuck.ask(large(100)).then(() => 'answered', (e: { code: string }) => e.code)]);
+  assert.ok(Buffer.from((answer.tensors[0] as Tensor).data).equals(Buffer.from(data)));
+  assert.equal(code, 'WORKER_UNRESPONSIVE');
+  await Promise.all([slow.close(), stuck.close()]);
+  assert.ok(gone(stuck.pid));
+});
+
 test('a process that is not the expected one does not start', { skip }, async () => {
   const start = (change: { [K in keyof WorkerSpec]?: WorkerSpec[K] | undefined }): Promise<string> => NativeWorker.start(spec(change as Partial<WorkerSpec>)).then(async (w) => { await w.close(); return 'started'; }, (e: { code: string }) => e.code);
   assert.deepEqual(await Promise.all([
