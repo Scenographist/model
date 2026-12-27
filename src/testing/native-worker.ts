@@ -62,3 +62,16 @@ export function workerRig({ mode = 'good', name = 'no-weight', clock = systemClo
   });
   return { supervisor, authority, admission, grant, backend, profile, launch, gateway: new Gateway({ profile, backend, grant: admission, epoch: () => 1, deviceBytes, clock }) };
 }
+
+/** Acts once the next answer is really being written: after its first event, however busy the machine is. */
+export function whenWriting(rig: WorkerRig, act: () => void): void {
+  const { backend } = rig, { generate } = backend;
+  backend.generate = async function* (...asked) {
+    backend.generate = generate;
+    let waiting = true;
+    for await (const event of generate(...asked)) {
+      yield event;
+      if (waiting) { waiting = false; act(); }
+    }
+  };
+}
