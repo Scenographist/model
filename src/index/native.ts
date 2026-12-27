@@ -13,6 +13,7 @@ import { resolve as absolute } from "node:path";
 import type { GitObjectReader } from "../product/index.ts";
 import { Refusal } from "../product/index.ts";
 import { headerOf, MAX_RECORD_TEXT, noteAbove, type RetrievalSymbol } from "./retrieval-records.ts";
+import { foundIn, SCRIPT } from "./script-texts.ts";
 import type { SourceSpan } from "./index.ts";
 
 export const NATIVE_CONTRACT = "scenographist-model.native-index/v1";
@@ -30,14 +31,25 @@ export interface NativeSymbol {
   /** Removed by a later migration. Null where files are not run in order, or where one of them could not be read to its end. */
   readonly dropped: boolean | null;
   readonly renamedTo: string | null;
+  /** The statement that gave it that name. The declaration itself stays where the table was created. */
+  readonly renamedAt: { readonly path: string; readonly line: number } | null;
 }
 export interface NativeReference { readonly path: string; readonly blob: string; readonly line: number; readonly kind: string; readonly within: string | null }
+/** Read from the text of test files. Nothing says that a test ran. */
+export interface NativeTests {
+  /** Test files that name the declaration itself. */
+  readonly names: readonly NativeReference[];
+  /** Test files that import its whole file and do not say which part they use. */
+  readonly modules: readonly NativeReference[];
+  readonly truncated: boolean; readonly complete: false;
+}
 export interface NativeRelation {
+  /** SQL: `column-of`, `references`, `index-on`, `trigger-on`, `reads`, `writes`, `alters`, `renames`, `drops`. Python: `import`, `import-all`, `call`, `inherits`. Strings in any language: `reads`, `writes`, `path`, `starts`. */
   readonly kind: string; readonly line: number; readonly module: string | null; readonly name: string | null; readonly within: string | null;
   /** `unknown` is also the answer for a target that this caller may not read. */
   readonly status: "resolved" | "ambiguous" | "unknown"; readonly path: string | null; readonly symbol: string | null;
 }
-export interface LanguageTally { readonly files: number; readonly symbols: number; readonly relations: number; readonly unboundCalls: number; readonly states: Readonly<Record<string, number>>; readonly notComplete: readonly { readonly path: string; readonly state: string; readonly errorLines: readonly number[] }[] }
+export interface LanguageTally { readonly files: number; readonly symbols: number; readonly relations: number; readonly unboundCalls: number; /** Strings that begin as a query and can't be read, or whose table is put in while the program runs. */ readonly unreadQueries: number; readonly states: Readonly<Record<string, number>>; readonly notComplete: readonly { readonly path: string; readonly state: string; readonly errorLines: readonly number[] }[] }
 export interface NativeBuild { /** SHA-256 of the program that ran. */ readonly sha256: string; readonly parsers: Readonly<Record<string, string>> }
 /** JSON.stringify writes a lone surrogate as an escape, and nothing else that begins with `\ud8` to `\udf`. */
 const HALF = /(?<!\\)(?:\\\\)*\\ud[89a-f][0-9a-f]{2}/;
@@ -147,9 +159,10 @@ export class NativeIndex {
     this.#process = process; this.#reader = reader; this.#scope = scope; this.#claim = claim; this.commit = reader.commit; this.languages = languages; this.sent = sent;
   }
 
-  static async open(process: NativeIndexProcess, reader: GitObjectReader, scope: NativeScope): Promise<NativeIndex> {
+  /** `scripts` adds TypeScript and JavaScript, only for the queries and paths in their strings. No declaration comes from there. */
+  static async open(process: NativeIndexProcess, reader: GitObjectReader, scope: NativeScope, { scripts = false }: { scripts?: boolean } = {}): Promise<NativeIndex> {
     const epoch = scope.epoch(), { project, principal } = scope;
-    const files = reader.entries.filter((e) => e.type === "blob" && e.mode !== "120000" && EXTENSION.test(e.path)).map(({ path, blob, bytes }) => ({ path, blob, bytes })).filter(({ path, blob }) => scope.allowed({ path, blob }) === true);
+    const files = reader.entries.filter((e) => e.type === "blob" && e.mode !== "120000" && (EXTENSION.test(e.path) || (scripts && SCRIPT.test(e.path)))).map(({ path, blob, bytes }) => ({ path, blob, bytes })).filter(({ path, blob }) => scope.allowed({ path, blob }) === true);
     const entries = files.map(({ path, blob }) => ({ path, blob }));
     const { need } = await process.ask({ op: "need", project, epoch, files: entries }) as { need: number[] };
     const wanted = need.map((i) => files[i]!), small = wanted.filter((f) => (f.bytes ?? 0) <= MAX_FILE_BYTES);
@@ -158,7 +171,8 @@ export class NativeIndex {
       const head = { project, epoch, path: f.path, blob: f.blob };
       if ((f.bytes ?? 0) > MAX_FILE_BYTES) { await process.ask({ op: "skip", ...head, size: f.bytes }); continue; }
       const bytes = reader.read(f.path);
-      await process.ask({ op: "put", ...head, bytes: bytes.length }, bytes);
+      if (SCRIPT.test(f.path)) await process.ask({ op: "put-found", ...head, ...foundIn(f.path, bytes), bytes: bytes.length }, bytes);
+      else await process.ask({ op: "put", ...head, bytes: bytes.length }, bytes);
     }
     const claim = { scope: `s${++scopes}`, project, principal, commit: reader.commit, epoch };
     const { languages } = await process.ask({ op: "open", claim, files: entries }) as { languages: Record<string, LanguageTally> };
@@ -201,6 +215,11 @@ export class NativeIndex {
    */
   async references(id: string, limit = 500): Promise<{ references: readonly NativeReference[]; truncated: boolean; complete: false }> {
     return { ...await this.#ask<{ references: NativeReference[]; truncated: boolean }>({ op: "references", id, limit: count(limit) }), complete: false };
+  }
+  /** What test files say about a declaration, by the names that test runners look for. For TypeScript declarations `SymbolIndex.tests` answers this. */
+  async tests(id: string, limit = 500): Promise<NativeTests> {
+    const { names, modules, truncated } = await this.#ask<Omit<NativeTests, "complete">>({ op: "tests", id, limit: count(limit) });
+    return { names, modules, truncated, complete: false };
   }
   async relations(path: string, limit = PAGE): Promise<{ relations: readonly NativeRelation[]; truncated: boolean }> { return this.#ask({ op: "outgoing", path, limit: count(limit) }); }
 
