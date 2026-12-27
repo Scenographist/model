@@ -5,8 +5,8 @@
 | What | Exactly |
 | --- | --- |
 | Main | `ec6d097ebdfe9f7e7e487245bd21e62c5c57e15f` |
-| All branches together | [296](https://github.com/Scenographist/model/pull/296), `50cf0f14` |
-| The tested commit, with the one protocol, the service and the benchmark on top | [308](https://github.com/Scenographist/model/pull/308), `678073b24a926b2286e13d9240dc54de48e2a3df`. Tree `4df913cd` |
+| All branches together | [296](https://github.com/Scenographist/model/pull/296), `50ec0d80` |
+| The tested commit, with the one protocol, the service and the benchmark on top | [308](https://github.com/Scenographist/model/pull/308), `e9f10e0bf996b4b1892b76d16c55d19232e4f62b`. Tree `4df913cd`, tested at `678073b2` |
 | Product, pinned and tested | `0c3769060f444938eb1e9a7a3e7d8a85b444665f` |
 | Product main, compared | `f1f05eeeefe6e62fdb201136a8da9a8713a181af`, of 20:08 UTC |
 
@@ -60,7 +60,7 @@ One line after the other. Within a line, from left to right. **[296](https://git
 - **Merge [260](https://github.com/Scenographist/model/pull/260) before all others.** The job Product tests takes 18 to 19 minutes on GitHub, and main ends it at 20. One run was cancelled that way without a failed test. [260](https://github.com/Scenographist/model/pull/260) gives it 40. A branch that still has the old file gets the new limit with a merge of main.
 - **A stacked pull request points at the branch below it.** Before that one is merged, set its base to main. Then GitHub shows its own changes only.
 - **Six branches conflict with main or with each other**, all in lists or records. [integration.md](integration.md) names each and how it is solved.
-- **Three repairs belong to no branch below [297](https://github.com/Scenographist/model/pull/297).** They are on [296](https://github.com/Scenographist/model/pull/296): the words of [283](https://github.com/Scenographist/model/pull/283) for four questions of [299](https://github.com/Scenographist/model/pull/299) and [317](https://github.com/Scenographist/model/pull/317), the folder `src/storage` of [314](https://github.com/Scenographist/model/pull/314) in the module map, and the options that [314](https://github.com/Scenographist/model/pull/314) and [346](https://github.com/Scenographist/model/pull/346) both give the service. Take each along with the second of its two pull requests.
+- **Four repairs belong to no branch below [297](https://github.com/Scenographist/model/pull/297).** They are on [296](https://github.com/Scenographist/model/pull/296): the words of [283](https://github.com/Scenographist/model/pull/283) for four questions of [299](https://github.com/Scenographist/model/pull/299) and [317](https://github.com/Scenographist/model/pull/317), the folder `src/storage` of [314](https://github.com/Scenographist/model/pull/314) in the module map, and the options that [314](https://github.com/Scenographist/model/pull/314) and [346](https://github.com/Scenographist/model/pull/346) both give the service. The fourth is `contracts/ml/planner/solver-answers.v1.json` with its `proposal-case.v1.json`: the solver of [302](https://github.com/Scenographist/model/pull/302) and later writes one more field than the answers that the Python line recorded. Take each along with the second of its two pull requests.
 
 ## The way back
 

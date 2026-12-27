@@ -69,7 +69,7 @@ The throwaway repository is removed at the end, also after Ctrl+C. With `--keep`
 | [256](https://github.com/Scenographist/model/pull/256), [270](https://github.com/Scenographist/model/pull/270), [283](https://github.com/Scenographist/model/pull/283) | `native/Cargo.lock` | Keep one line for each crate, and let Cargo write the lock |
 | [285](https://github.com/Scenographist/model/pull/285) | `docs/closure-packets.md` | Take the file of [210](https://github.com/Scenographist/model/pull/210), and let `scripts/issue-record.ts write` make it again |
 
-**What Git does not see.** Branches that merge without a conflict can still break each other. Seven such places came up today, and [296](https://github.com/Scenographist/model/pull/296) or [301](https://github.com/Scenographist/model/pull/301) repairs each:
+**What Git does not see.** Branches that merge without a conflict can still break each other. Nine such places came up today, and [296](https://github.com/Scenographist/model/pull/296) or [301](https://github.com/Scenographist/model/pull/301) repairs each:
 
 - The words for four questions about a scene are missing where [283](https://github.com/Scenographist/model/pull/283) meets [299](https://github.com/Scenographist/model/pull/299) and [317](https://github.com/Scenographist/model/pull/317). The check of types fails.
 - The module map of [253](https://github.com/Scenographist/model/pull/253) did not know the folder `src/storage` of [314](https://github.com/Scenographist/model/pull/314).
@@ -77,6 +77,8 @@ The throwaway repository is removed at the end, also after Ctrl+C. With `--keep`
 - `src/service` imported a type of `src/scene`, which the module map forbids. Now it names the few facts that it reads.
 - The linter took a cancellation id in [343](https://github.com/Scenographist/model/pull/343) for a password. Only the check of Python found it, and its owner knows.
 - The crates that [346](https://github.com/Scenographist/model/pull/346) brings along were missing in the list of dependencies.
+- [297](https://github.com/Scenographist/model/pull/297) moved the solver to the new protocol, and its Python side followed in [301](https://github.com/Scenographist/model/pull/301) only. Alone it broke the planner. GitHub found that, because the rehearsal tests the top commit only. The change is in 297 now.
+- The recorded answers of the solver lacked a field that it writes since the Rust line went in.
 - Eleven tests that need the product or the native programs were not on the list of skipped tests.
 
 **The solved tree** is [296](https://github.com/Scenographist/model/pull/296), with [297](https://github.com/Scenographist/model/pull/297), [301](https://github.com/Scenographist/model/pull/301) and [308](https://github.com/Scenographist/model/pull/308) on top.
@@ -95,6 +97,8 @@ The throwaway repository is removed at the end, also after Ctrl+C. With `--keep`
 Also passed: format and types of Python, its side of the protocol, `npm run check`, `doctor`, and all seven locks. `--verify` accepts the receipt.
 
 [267](https://github.com/Scenographist/model/pull/267) got a new head after this run. The next one has to take it in.
+
+**Each of the lower two alone.** After those repairs [296](https://github.com/Scenographist/model/pull/296) and [297](https://github.com/Scenographist/model/pull/297) ran the whole suite with the product and their own programs. 297: 4,242 passed, 0 failed, 21 skipped. 296: 4,241 passed and one failed on an outdated program of this machine; with a new build that file passes. The top commit is `e9f10e0b` now, with the same tree as before.
 
 **With four more on top.** [312](https://github.com/Scenographist/model/pull/312), [319](https://github.com/Scenographist/model/pull/319), [320](https://github.com/Scenographist/model/pull/320) and [321](https://github.com/Scenographist/model/pull/321) stand on [301](https://github.com/Scenographist/model/pull/301) and [308](https://github.com/Scenographist/model/pull/308). All four together, at tree `e5f5945c`, gave 4,299 passed, 0 failed and 25 skipped with the product, a browser and Python. That was before the last merges. That tree is on no branch. [324](https://github.com/Scenographist/model/pull/324) shows a part of it and is not for merging either.
 
