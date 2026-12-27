@@ -7,6 +7,8 @@ Each crate that is locked in `Cargo.lock`, with its licence as its own manifest 
 | Crate | Licence | Why | What it is allowed to do |
 |---|---|---|---|
 | `sha2` 0.11.3 | MIT OR Apache-2.0 | Digests of meshes and scenes have to equal those of Node's `crypto`. Writing SHA-256 again would be one more thing to review. | Computes. No network, no files. |
+| `gltf-json` 1.4.1 | MIT OR Apache-2.0 | The structure of glTF 2.0 and a check of its references, for #231. Four faults of it and what is done about them are in `docs/native/interop.md`. | Reads text it is given. |
+| `serde` 1.0.230 | MIT OR Apache-2.0 | `gltf-json` needs it. Used here to read places as `f64` and to write the answer without building a tree first. | Reads and writes text. |
 | `libm` 0.2.16 | MIT | Sine and cosine with the same bits on every system. Those of the standard library come from the system. | Computes. |
 | `serde_json` 1.0.157 | MIT OR Apache-2.0 | Reads the questions about layouts in `sceno-ffi`, and the shared fixtures. It is in the program since #230; before that only in tests. It stops at 128 levels of nesting, and a question is at most 16 MiB. The product's `scripts/backend-spike` uses the same version. | Reads text it is given. |
 
@@ -27,9 +29,9 @@ Each crate that is locked in `Cargo.lock`, with its licence as its own manifest 
 | `serde_core` 1.0.230 | MIT OR Apache-2.0 |
 | `zmij` 1.0.23 | MIT |
 
-Locked and never built: `serde` 1.0.230, `serde_derive` 1.0.230, `proc-macro2` 1.0.112, `quote` 1.0.47, `syn` 3.0.10 (MIT OR Apache-2.0) and `unicode-ident` 1.0.27 (also Unicode-3.0). `serde_core` names them only to keep versions together; `cargo tree` lists them for no target that is built here.
+Used while building since #231, and in no program: `serde_derive` 1.0.230, `gltf-derive` 1.4.1, `proc-macro2` 1.0.112, `quote` 1.0.47, `syn` 3.0.10 and `syn` 2.0.119 (MIT OR Apache-2.0), `inflections` 1.1.1 (MIT) and `unicode-ident` 1.0.27 ((MIT OR Apache-2.0) AND Unicode-3.0). They write code from the shape of a type. `gltf-derive` wants the older `syn`.
 
-`serde_json`, `serde_core` and `zmij` have build scripts. They were read at these versions: they ask `rustc` for its version, choose features by it, and write one small module into the build folder.
+`serde_json`, `serde`, `serde_core`, `zmij`, `quote` and `proc-macro2` have build scripts. They were read at these versions: they ask `rustc` for its version, choose features by it, and write at most one small module into the build folder. `proc-macro2` also compiles a small file of its own to see what `rustc` can do.
 
 These crates contain `unsafe` code of their own, for processor instructions. The rule against `unsafe` covers the crates of this repository.
 

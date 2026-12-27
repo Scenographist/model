@@ -51,6 +51,28 @@ MUTANTS = [
     ('sceno-types', 'cache.rs', 's.key() == key && s.view() == view', 's.key() == key'),
     ('sceno-types', 'cache.rs', 's.key().revision < k.revision || ', ''),
     ('sceno-types', 'cache.rs', "let s = self.kept.remove(i);\n        self.kept.push(s.clone());\n        Some(s)", 'Some(self.kept[i].clone())'),
+    ('sceno-interop', 'scan.rs', 'whole && extras.is_none() && large()', 'false && whole && extras.is_none() && large()'),
+    ('sceno-interop', 'scan.rs', 'if extras == Some(depth) {', 'if false {'),
+    ('sceno-interop', 'scan.rs', 'if extras.is_some_and(|d| depth < d) {', 'if false {'),
+    ('sceno-interop', 'scan.rs', 'records += 1;', ''),
+    ('sceno-interop', 'glb.rs', 'if v.buffer.value() != 0 || b.uri.is_some() {', 'if v.buffer.value() != 0 {'),
+    ('sceno-interop', 'glb.rs', 'if a.sparse.is_some() {', 'if false {'),
+    ('sceno-interop', 'glb.rs', 'if word(file, 8).map(|n| n as usize) != Some(file.len()) {', 'if false {'),
+    ('sceno-interop', 'glb.rs', 'take(&mut self.vertices_left, layout.count, "points")?;\n        let name', 'let name'),
+    ('sceno-interop', 'glb.rs', 'Limits::check("triangles in one mesh", faces.len() + t.count, self.limits.triangles)?;', ''),
+    ('sceno-interop', 'glb.rs', 'm[4 * c + r]', 'm[4 * r + c]'),
+    ('sceno-interop', 'glb.rs', 'up.after(&me.world)', 'me.world.after(&up)'),
+    ('sceno-interop', 'glb.rs', '!slant && determinant(&axes) > 0.0', '!slant'),
+    ('sceno-interop', 'glb.rs', 'if c >= n || parent[c].is_some() {', 'if c >= n {'),
+    ('sceno-interop', 'glb.rs', 'if queue.len() < n {', 'if false {'),
+    ('sceno-interop', 'glb.rs', 'Some(a) if a.value() < root.accessors.len() => {}', 'Some(_) => {}'),
+    ('sceno-interop', 'glb.rs', 'if node >= root.nodes.len() {', 'if false {'),
+    ('sceno-interop', 'glb.rs', 'skip(1).step_by(3)', 'step_by(3)'),
+    ('sceno-interop', 'glb.rs', 'part != "." && part != ".."', 'part != "."'),
+    ('sceno-interop', 'glb.rs', '(x + 0.0).to_bits()', 'x.to_bits()'),
+    ('sceno-interop', 'glb.rs', 'if let Some(b) = n.mesh.and_then(|m| boxes[m as usize]) {', 'if let Some(b) = n.mesh.and_then(|m| boxes[m as usize]).filter(|_| false) {'),
+    ('sceno-interop', 'glb.rs', '(length - 1.0).abs() > UNIT || !length.is_finite()', '!length.is_finite()'),
+    ('sceno-interop', 'glb.rs', 'if times.len().checked_mul(each) != Some(positions.len()) {', 'if false {'),
     ('sceno-geometry', 'polygon.rs', '!(beside || one_side(Sign::Positive) || one_side(Sign::Negative))', '!beside'),
     ('sceno-geometry', 'polygon.rs', 'zone.locate(middle) != Location::Outside && ', ''),
     ('sceno-geometry', 'polygon.rs', 'points.reverse();', ''),
@@ -124,6 +146,9 @@ def worker(jobs):
         return [run((j, home)) for j in jobs]
 if __name__ == '__main__':
     jobs = [m for m in MUTANTS if len(sys.argv) < 2 or set(sys.argv[1:]) & set(m[:2])]
+    # With a test that fails anyway, every change would seem to be noticed.
+    crates = sorted({c for m in jobs for c in TESTED_BY.get(m[1], [m[0]])})
+    if subprocess.run(['cargo', 'test', '--locked', '-q', *(x for c in crates for x in ('-p', c))], cwd=ROOT / 'native', capture_output=True).returncode: sys.exit('the tests fail without any change')
     n = min(3, os.cpu_count() or 1)
     with concurrent.futures.ThreadPoolExecutor(n) as pool: results = [r for part in pool.map(worker, [jobs[i::n] for i in range(n)]) for r in part]
     print('\n'.join(sorted(r[0] for r in results)))
