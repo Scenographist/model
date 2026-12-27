@@ -370,6 +370,28 @@
    "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
   },
   {
+   "file": "tests/integration/withdrawal/chain.test.ts",
+   "tests": [
+    "a text that is withdrawn from the search takes its weight along",
+    "a withdrawal while a plan is made leaves no plan",
+    "one withdrawn file leaves the worker, survives its restart, and takes nothing else along"
+   ],
+   "groups": [],
+   "reasons": [
+    "blocked: build native/ first (cargo build --release -p sceno-retrieval)",
+    "blocked: set SCENO_ML_PYTHON to an interpreter with the packages of ml/uv.lock"
+   ],
+   "needs": [
+    "SCENO_ML_PYTHON: an interpreter made with \"uv sync --locked\" in ml/",
+    "native/target/release/sceno-retrieval",
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin",
+    "SCENO_PRODUCT_MODULES: the packages of the pinned lockfile"
+   ],
+   "issue": 293,
+   "status": "ran and passed with everything there, at pin 0c37690, 27 December 2026",
+   "remedy": "docs/ml/ingest.md has the command; no workflow has Python, Rust and the product together"
+  },
+  {
    "file": "tests/memory/product.test.ts",
    "tests": [
     "against the real product modules at the pin: sign, install, read, recall, revoke"
@@ -849,6 +871,22 @@
    "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
   },
   {
+   "file": "tests/production/journey/rehearse.test.ts",
+   "tests": [
+    "with pictures all four rehearse, the light agrees with the formula, and an old or altered scene is found"
+   ],
+   "groups": [],
+   "reasons": [
+    "SCENO_BPY_PYTHON is not set: no offline renderer was run"
+   ],
+   "needs": [
+    "SCENO_BPY_PYTHON: a Python with bpy 5.3.1"
+   ],
+   "issue": 33,
+   "status": "ran and passed with Blender 5.3.1 on a CPU, 27 December 2026",
+   "remedy": "none for the code; docs/second-revision-journey.md has the command"
+  },
+  {
    "file": "tests/production/receivers/apps.test.ts",
    "tests": [
     "the applications give the recorded results again"
@@ -916,6 +954,44 @@
    ],
    "issue": 239,
    "status": "ran and passed with Blender 5.3.1 on a CPU, 27 December 2026",
+   "remedy": "none for the code; docs/gpu/render.md has the command"
+  },
+  {
+   "file": "tests/production/render/offline-golden.test.ts",
+   "tests": [
+    "a shadow lies where straight lines from the lamp put it, and a see-through sheet lets its share past",
+    "exposure multiplies every value, moves nothing, and is in the PNG",
+    "see-through sheets mix in the order of distance, whatever the order of the list",
+    "the order of objects, materials and lights changes no shape and no value by more than noise",
+    "three kinds of likeness are answered apart",
+    "three.js and Cycles show the same objects in the same places, and the same direct light"
+   ],
+   "groups": [],
+   "reasons": [
+    "SCENO_BPY_PYTHON is not set: no offline renderer was run"
+   ],
+   "needs": [
+    "SCENO_BPY_PYTHON: a Python with bpy 5.3.1",
+    "SCENO_PRODUCT_PATH and SCENO_PLAYWRIGHT too, for the comparison with three.js"
+   ],
+   "issue": 239,
+   "status": "ran and passed with Blender 5.3.1 and three.js r187 on a CPU, 27 December 2026",
+   "remedy": "none for the code; docs/gpu/render.md has the command"
+  },
+  {
+   "file": "tests/production/render/offline-sandbox.test.ts",
+   "tests": [
+    "Cycles draws the same picture in the sandbox, and too little memory ends it"
+   ],
+   "groups": [],
+   "reasons": [
+    "SCENO_BPY_PYTHON is not set: no offline renderer was run"
+   ],
+   "needs": [
+    "SCENO_BPY_PYTHON: a Python with bpy 5.3.1"
+   ],
+   "issue": 239,
+   "status": "ran and passed with Blender 5.3.1 and bubblewrap 0.9.0, 27 December 2026",
    "remedy": "none for the code; docs/gpu/render.md has the command"
   },
   {

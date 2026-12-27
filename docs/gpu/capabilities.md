@@ -29,6 +29,8 @@ Without `device-tests` nothing touches a device. With it, a missing device makes
 | CPU model, threads, memory, AVX2, FMA, AVX-512 | the operating system and the processor |
 | Adapters: name, type, driver, version, features, limits | the driver, through `wgpu` (Vulkan, and Metal on Apple systems) |
 | Kind: `software`, `reported-hardware`, `unknown` | the reported type and the name rules of the product's `shared/device-class.ts` |
+| Class: `software-vulkan`, `nvidia-gpu`, `apple-gpu`, `other-gpu`, `unknown` | the kind, then the maker by vendor number, name and backend. If they contradict each other, `unknown` |
+| Budget of one job | 1 GiB here, less if a device limit is lower |
 | Precision | measured: 4,096 pairs through add, subtract, multiply, divide and square root, compared bit by bit with this CPU |
 | Status: `ready`, `inexact`, `failed` | whether that run worked |
 | Device memory | `unavailable`: `wgpu` does not report it |
@@ -36,7 +38,7 @@ Without `device-tests` nothing touches a device. With it, a missing device makes
 
 `reported-hardware` is what the driver says. It is not proof of a GPU. A remote or shared adapter is `unknown`, because the device behind it is hidden. Whatever cannot be read is `unavailable` with its reason.
 
-## Seen on 26 December 2026
+## Seen on 27 December 2026
 
 The records for [llvmpipe](evidence/capabilities.json) and [SwiftShader](evidence/capabilities-swiftshader.json), from a container with an Intel Xeon at 2.10 GHz and 4 threads. It has no GPU, no CUDA and no Metal.
 
@@ -60,9 +62,10 @@ cd <product> && node --import tsx <model>/gpu/product-kernels.mjs <sceno-gpu bin
 | Case | Answer |
 | --- | --- |
 | No adapter | `NO_ADAPTER` |
-| Only another kind of device | `WRONG_DEVICE_KIND`. Nothing takes its place |
+| Only another kind of device | `WRONG_DEVICE_KIND`. Nothing takes its place. A caller asks for `software`, `hardware` (any maker), `nvidia` or `apple` |
 | Empty buffer or one that is not whole words, no batches, a batch of zero | `BAD_INPUT` |
 | Over a device limit, or over 1 GiB in one job, with each buffer counted twice because it is held twice | `OVER_LIMIT`, before anything reaches the device |
+| The memory is not there | `OUT_OF_MEMORY` or `DEVICE_LOST`, and never an output. For a software device this is checked against the free memory of the machine first. **llvmpipe can end the whole process here**, so a worker needs a process of its own |
 | Shader does not compile or does not fit | `INVALID_SHADER`, and the device still works |
 | Device lost | `DEVICE_LOST`, also for every later job |
 | Not finished at the deadline | `TIMED_OUT`, and the device is given up because its work may still run |
@@ -72,7 +75,9 @@ Every refusal means that there is no output. A batch that has started runs to it
 
 ## Which device to use
 
-`select.rs` moves a workload off the CPU only if the device reports hardware, every result equals the reference, and the time from call to result is at least 1.5 times shorter than the best CPU version. That includes upload and readback. The number was written before any measurement.
+`select.rs` moves a workload off the CPU only if the device reports hardware, every result equals the reference, and the time from call to result is at least 1.5 times shorter than the best CPU version. That includes upload and readback. Every CPU version there is has to be measured on the same workload. If one is missing, the work stays on the CPU, because beating a slow method shows nothing. The number was written before any measurement.
+
+A result names the class of its device. Time is given by stage: preparing, uploading, handing over the batches, waiting for them, reading back.
 
 ## Dependencies
 

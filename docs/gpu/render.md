@@ -6,7 +6,7 @@
 
 ## What goes in
 
-`src/production/render/scene.ts` describes the scene: camera with vertical field of view, triangles, matte, standard and glowing materials, PNG textures, point, spot and sun lights in candela or lux, background and even light. Metres, Y up, linear Rec. 709. Settings are size, samples, seed, bounces and threads.
+`src/production/render/scene.ts` describes the scene: camera with vertical field of view, triangles, matte, standard and glowing materials, PNG textures, point, spot and sun lights in candela or lux, background and even light. A material can let a share of what is behind it through. Metres, Y up, linear Rec. 709. Settings are size, samples, seed, bounces, threads, exposure and memory.
 
 A scene may come from anywhere, so it is data only. There are no paths, scripts or Blender files in it.
 
@@ -17,16 +17,33 @@ A scene may come from anywhere, so it is data only. There are no paths, scripts 
 | Unknown colour space, broken geometry, camera, light or limit | `EVALUATION_REFUSED`, with every place named |
 | Two surfaces in the same place, where the camera sees them | `SURFACES_COINCIDE` |
 | Time is up, or the caller stops it | `TIMED_OUT`, `CANCELLED` |
+| The machine has no sandbox, or it would have to show too much | `ISOLATION_MISSING`, `ISOLATION_UNSAFE` |
 | The renderer is missing, fails, dies or read something else | `RENDERER_MISSING`, `RENDER_FAILED`, `RENDERER_LOST`, `INPUT_CHANGED` |
 
-The renderer runs as its own process in a new folder, sees none of the caller's environment, and is killed with everything it started. If the caller itself is killed, the renderer ends too, on Linux at once and elsewhere when its time is up, but its folder stays. The scene and the script are copied before drawing starts, so changes made meanwhile are neither drawn nor described. It is not a sandbox: it runs as the same user and could reach the network.
+The renderer runs as its own process in a new folder, sees none of the caller's environment, and is killed with everything it started. If the caller itself is killed, the renderer ends too, on Linux at once and elsewhere when its time is up, but its folder stays. The scene and the script are copied before drawing starts, so changes made meanwhile are neither drawn nor described.
+
+## Where it runs
+
+The caller has to choose `isolation`, and the receipt names it.
+
+| | `sandbox` | `process` |
+| --- | --- | --- |
+| Reads | `/usr`, its Python and its own folder | whatever the user can |
+| Writes | its own folder, and 64 MiB of `/tmp` in memory | whatever the user can |
+| Network and other processes | none | all |
+| Size of a file, processor time, memory for data | limited | not limited |
+| Time, environment, end with the caller | limited, empty, yes | the same |
+
+The sandbox is bubblewrap on Linux. Where it is missing or forbidden the drawing is refused, and never done without it. Use it for any scene that you did not make yourself. It shares the kernel of the machine, so it is no virtual machine, and all files together have no limit, only each one.
 
 ## Evidence
 
 ```bash
 python -m pip install bpy==5.3.1
-SCENO_BPY_PYTHON=<that python> node bin/run-tests.mjs tests/production/render/offline.test.ts tests/production/render/offline-drawn.test.ts
+SCENO_BPY_PYTHON=<that python> node bin/run-tests.mjs tests/production/render/offline.test.ts tests/production/render/offline-drawn.test.ts tests/production/render/offline-golden.test.ts tests/production/render/offline-sandbox.test.ts
 ```
+
+The comparison with three.js also needs `SCENO_PRODUCT_PATH` with its packages, and `SCENO_PLAYWRIGHT`.
 
 Measured on 27 December 2026 with Blender 5.3.1 on an Intel Xeon at 2.10 GHz, on a synthetic scene of six objects at 192 × 108 and 64 samples.
 
@@ -51,9 +68,38 @@ Then the scene was drawn wrong in one way at a time, and offered as if it were r
 | The poster is an older print | `object-colour` | 0.9999 |
 | The poster is read as linear | `object-colour`, `tile-colour`, `pixel-colour` | 0.9945 |
 
-Each was rejected. When the change is declared in the manifest, the pair is blocked before any pixel is compared. [The receipt](evidence/offline-still.json) holds the digests, versions, times and peak memory: 1.3 s from call to result, 0.5 s of it drawing, and 309 MB.
+Each was rejected. When the change is declared in the manifest, the pair is blocked before any pixel is compared. [The receipt](evidence/offline-still.json) holds the digests, versions, times and peak memory: 1.0 s from call to result, 0.4 s of it drawing, and 310 MB.
 
 **A review found that the first version passed its tests with textures turned over and spots, glow and background wrong,** because only the floor was compared with formulas. Those faults and four more were then put in one at a time, and each is found now.
+
+## Golden scenes
+
+The right answer is worked out in the test, not taken from an earlier picture.
+
+| Scene | Right answer | Result |
+| --- | --- | --- |
+| Shadow of a sheet | straight lines from the lamp | black inside, the formula outside, each within 1% |
+| Shadow of a sheet that hides 25% | 75% of the light | within 1% |
+| Two see-through sheets over a floor | nearest first, each by its share | within 0.02, and the same with the list turned round |
+| Objects and materials listed backwards | the same picture | no pixel shows another object, and it looks alike |
+| Exposure 2.5 | every value times 2.5, before the PNG is cut at white | within 0.001% |
+
+`compareKinds` answers three questions apart. None stands in for another.
+
+| Against the first picture | Every value equal | Same shapes in the same places | Looks alike |
+| --- | --- | --- | --- |
+| Drawn again | yes | yes | yes |
+| Another seed | no | yes | yes |
+| Another colour | no | yes | no |
+| The plinth 4 cm further right | no | no | no |
+
+## Against the three.js viewport
+
+The same scene, as data, goes to three.js r187 in Chromium on a software rasterizer. This is three.js with this scene, not the product's own viewport component.
+
+- **Shapes:** 11 of 20,736 pixels show another object, all of them on an edge. A lens of 41° for 40°, a camera 5 cm to the right and a missing sign are each found.
+- **Direct light of a lamp in candela:** at most 0.5% apart on the floor and 0.1% on the textured poster, which also shows that the texture is the right way round.
+- **What cannot agree:** three.js draws no shadows unless told to, a glowing object lights nothing there, and light does not bounce. Pictures of a whole scene therefore look different. `compareRenders` blocks that pair, and `compareKinds` compares only its shapes.
 
 ## Limits
 
@@ -62,8 +108,9 @@ Each was rejected. When the change is declared in the manifest, the pair is bloc
 - `camera-drift` is a hint. It appears when more than half of the objects moved. A camera 5 cm off was rejected, but as three moved objects.
 - The comparison limits are not calibrated. A pair needs the same seed: another seed gives other noise, and is blocked.
 - Blender reports 12 digits of the commit it was built from. The manifest now accepts 12 to 40.
-- Textures are read without smoothing. No normal maps, transparency, lens blur, measured lamps, or animation.
+- Textures are read without smoothing. A see-through surface does not bend light or tint it. No normal maps, lens blur, measured lamps, or animation.
+- A scene or receipt of version 1 is refused: opacity, exposure, memory and isolation are new.
 - Nothing converts a product take into this scene yet.
 - Blender is under the GPL. It is run as a separate program and is not part of this repository. Nobody has reviewed that legally.
 
-To take this back, delete `gpu/render`, `scene.ts`, `offline.ts`, `png.ts` and their tests, and restore the 40 digits in `manifest.ts`.
+To take this back, delete `gpu/render`, `scene.ts`, `offline.ts`, `sandbox.ts`, `kinds.ts`, `png.ts` and their tests, and restore the 40 digits in `manifest.ts`.

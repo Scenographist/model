@@ -110,7 +110,8 @@ fn main() {
         .collect();
     let d = nearest_device(&e, &rays, &boxes, Duration::from_secs(60), &c).unwrap().0;
     agree(&d, &index(&rays, &boxes), "whole numbers, device and index");
-    for (nr, nb) in [(1_000, 200), (10_000, 2_000), (100_000, 2_000), (10_000, 20_000)] {
+    let mut times = Vec::new();
+    for (nr, nb) in [(100, 200), (1_000, 200), (10_000, 200), (1_000, 2_000), (10_000, 2_000), (100_000, 2_000), (10_000, 20_000)] {
         let mut r = R(11);
         let boxes: Vec<Aabb> = (0..nb)
             .map(|_| {
@@ -149,5 +150,8 @@ fn main() {
         println!(
             "{{\"rays\":{nr},\"boxes\":{nb},\"indexOneThreadWithBuildMs\":{ti:.2},\"everyPairFourThreadsMs\":{t4:.2},\"softwareDeviceMs\":{td:.2}}}"
         );
+        times.push(format!("\"{nr}x{nb}\":{ti:.3}"));
     }
+    // For `examples/bench_rays.rs`.
+    std::fs::write(std::env::args().nth(1).unwrap(), format!("{{{}}}", times.join(","))).unwrap();
 }

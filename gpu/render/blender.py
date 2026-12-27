@@ -82,7 +82,10 @@ c.use_animated_seed = False
 c.sample_clamp_direct = c.sample_clamp_indirect = 0
 c.blur_glossy = 0
 c.max_bounces = c.diffuse_bounces = c.glossy_bounces = want["bounces"]
-c.transmission_bounces = c.transparent_max_bounces = c.volume_bounces = 0
+c.transmission_bounces = c.volume_bounces = 0
+# What is seen through counts apart from the bounces. 1024 is the most that Cycles takes.
+c.transparent_max_bounces = 1024 if any(m["opacity"] < 1 for m in scene["materials"]) else 0
+c.film_exposure = want["exposure"]
 c.caustics_reflective = c.caustics_refractive = True
 s.render.threads_mode = "FIXED"
 s.render.threads = want["threads"]
@@ -160,6 +163,13 @@ for m in scene["materials"]:
         tree.links.new(texture.outputs["Color"], times.inputs[0])
         times.inputs[1].default_value = m["color"]
         tree.links.new(times.outputs[0], slot)
+    if m["opacity"] < 1:
+        out = next(n for n in tree.nodes if n.type == "OUTPUT_MATERIAL")
+        clear, mix = tree.nodes.new("ShaderNodeBsdfTransparent"), tree.nodes.new("ShaderNodeMixShader")
+        mix.inputs[0].default_value = m["opacity"]
+        tree.links.new(clear.outputs[0], mix.inputs[1])
+        tree.links.new(node.outputs[0], mix.inputs[2])
+        tree.links.new(mix.outputs[0], out.inputs["Surface"])
     materials[m["id"]] = material
 
 objects = []
@@ -306,7 +316,7 @@ for index, thing in enumerate(objects):
 for lamp in lamps:
     lamp.hide_render = True
 shader(world, "ShaderNodeBackground", Color=(0, 0, 0, 1))
-c.samples, c.max_bounces = 1, 0
+c.samples, c.max_bounces, c.film_exposure = 1, 0, 1
 c.pixel_filter_type, c.filter_width = "BOX", 0.01
 draw("mask.exr", "OPEN_EXR", "32")
 linear, mask = pixels("linear.exr"), pixels("mask.exr")[:, :, 0]

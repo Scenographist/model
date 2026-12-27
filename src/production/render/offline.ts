@@ -15,6 +15,7 @@ import type { Render } from './compare.ts';
 import { readRgb } from './png.ts';
 import { imageProblems, linearDigest, srgbEncode, type LinearImage } from './image.ts';
 import { RENDER_SCHEMA, validateManifest, type RenderManifest } from './manifest.ts';
+import { environment, sandboxed } from './sandbox.ts';
 import { LIMITS, sceneDigest, settingProblems, type OfflineScene, type RenderSettings } from './scene.ts';
 
 const SCRIPT = fileURLToPath(new URL('../../../gpu/render/blender.py', import.meta.url));
@@ -32,12 +33,18 @@ export interface OfflineRequest {
   python: string;
   timeoutMs: number;
   signal?: AbortSignal;
+  /**
+   * `sandbox` shows the renderer the system's programs, its Python and its own folder, and no network, and is refused where
+   * that is not possible. `process` only starts it with an empty environment. There is no default, and the receipt says which it was.
+   */
+  isolation: 'sandbox' | 'process';
 }
 export interface OfflineReceipt {
-  schema: 'sceno.model.offline-render/v1';
+  schema: 'sceno.model.offline-render/v2';
   manifest: string;
   scene: string;
   settings: RenderSettings;
+  isolation: OfflineRequest['isolation'];
   /** Of the drawing script and the exact bytes it read. */
   script: string;
   input: string;
@@ -76,8 +83,11 @@ function checkedAssets(q: OfflineRequest): [string, Uint8Array][] {
 /** Runs the script. Kills its whole process group when time is up or the caller stops it. */
 function run(q: OfflineRequest, folder: string): Promise<void> {
   return new Promise((done, fail) => {
-    // Nothing of the caller's environment is passed on: it may hold secrets, and Blender reads settings from it.
-    const child = spawn(q.python, ['-I', join(folder, 'blender.py'), folder, String(Math.ceil(q.timeoutMs / 1e3) + 5), String(process.pid)], { cwd: folder, detached: true, stdio: ['ignore', 'ignore', 'pipe'], env: { PATH: '/usr/bin:/bin', HOME: folder, TMPDIR: folder, BLENDER_USER_RESOURCES: folder } });
+    const seconds = Math.ceil(q.timeoutMs / 1e3) + 5, args = (caller: number): string[] => ['-I', join(folder, 'blender.py'), folder, String(seconds), String(caller)];
+    // Inside the sandbox its first process, number 1, takes the caller's place, and ends with the caller. No file is larger than four 32-bit values for each pixel, and 16 MiB.
+    const bounds = { folder, memoryBytes: q.settings.memoryBytes, fileBytes: q.settings.width * q.settings.height * 16 + 2 ** 24, seconds: seconds * q.settings.threads };
+    const [program, all] = q.isolation === 'sandbox' ? sandboxed(q.python, args(1), bounds) : [q.python, args(process.pid)];
+    const child = spawn(program, all, { cwd: folder, detached: true, stdio: ['ignore', 'ignore', 'pipe'], env: environment(folder) });
     let why: Refusal | null = null, tail = '';
     const kill = (r: Refusal): void => { why ??= r; if (child.pid) try { process.kill(-child.pid, 'SIGKILL'); } catch { /* It has already ended. */ } };
     const timer = setTimeout(() => kill(new Refusal('TIMED_OUT', `no picture after ${q.timeoutMs} ms`)), q.timeoutMs);
@@ -89,11 +99,13 @@ function run(q: OfflineRequest, folder: string): Promise<void> {
     child.on('error', (e) => end(why ?? new Refusal('RENDERER_MISSING', e.message)));
     child.on('close', (code, signal) => {
       if (why || code === 0) return end(why);
+      // The sandbox reports a program that a signal ended as 128 and its number.
+      const ended = signal ?? (q.isolation === 'sandbox' && code! > 128 ? `signal ${code! - 128}` : null);
       if (code === 3) try {
         const r: unknown = JSON.parse(readFileSync(join(folder, 'refused.json'), 'utf8'));
         if (isRecord(r)) return end(new Refusal(String(r.code), String(r.detail)));
       } catch { /* Reported below. */ }
-      end(new Refusal(signal ? 'RENDERER_LOST' : 'RENDER_FAILED', `${signal ?? `exit ${code}`}: ${tail.trim().split('\n').at(-1) ?? ''}`));
+      end(new Refusal(ended ? 'RENDERER_LOST' : 'RENDER_FAILED', `${ended ?? `exit ${code}`}: ${tail.trim().split('\n').at(-1) ?? ''}`));
     });
   });
 }
@@ -111,6 +123,7 @@ export async function renderOffline(asked: OfflineRequest): Promise<OfflineStill
   const scene = sceneDigest(q.scene), wrong = settingProblems(q.settings);
   if (wrong.length) throw new EvaluationRefused(wrong);
   if (!Number.isSafeInteger(q.timeoutMs) || q.timeoutMs < 1 || q.timeoutMs > 86_400_000) throw new EvaluationRefused([problem('timeout', 'timeoutMs')]);
+  if (q.isolation !== 'sandbox' && q.isolation !== 'process') throw new EvaluationRefused([problem('isolation', 'isolation', 'sandbox or process')]);
   if (q.expected.revision !== q.scene.revision || q.expected.digest !== scene) refuse('STALE_SCENE', `revision ${q.expected.revision} was asked for, this is another state of the scene`);
   const code = readFileSync(SCRIPT), files = checkedAssets(q), started = performance.now(), folder = mkdtempSync(join(tmpdir(), 'sceno-still-'));
   try {
@@ -141,7 +154,7 @@ function collect(q: OfflineRequest, folder: string, scene: string, script: strin
     renderer: { name: report.renderer.name, version: report.renderer.version, sourceSha: report.renderer.build }, runtime: report.runtime,
     device: { executed: 'cpu', vendor: null, adapter: report.processor, driver: null, claimed: 'cpu' }, request: { backend: q.settings.backend, fallbackAllowed: false },
     // Bounces belong to how the picture is made, so they are part of the colour configuration that has to be equal.
-    seed, samples, width, height, color: { ...COLOR, configDigest: digest({ ...COLOR, bounces: q.settings.bounces }) }, exposure: 1, toneMap: 'none', environment: s.ambient.some((v) => v > 0) ? digest({ ambient: s.ambient }) : 'none', backgroundLinear: s.background,
+    seed, samples, width, height, color: { ...COLOR, configDigest: digest({ ...COLOR, bounces: q.settings.bounces }) }, exposure: q.settings.exposure, toneMap: 'none', environment: s.ambient.some((v) => v > 0) ? digest({ ambient: s.ambient }) : 'none', backgroundLinear: s.background,
     output: { linearDigest: linear, fileSha256: sha256(png) },
   };
   const wrong = [...validateManifest(manifest), ...imageProblems(image, 'image')];
@@ -150,7 +163,7 @@ function collect(q: OfflineRequest, folder: string, scene: string, script: strin
   return {
     render: { manifest, image }, png,
     receipt: {
-      schema: 'sceno.model.offline-render/v1', manifest: digest(manifest), scene, settings: q.settings, script, input, linear, picture: sha256(png),
+      schema: 'sceno.model.offline-render/v2', manifest: digest(manifest), scene, settings: q.settings, isolation: q.isolation, script, input, linear, picture: sha256(png),
       renderer: report.renderer, processor: report.processor, seconds: { ...report.seconds, total }, peakMemoryBytes: report.peakMemoryBytes,
     },
   };

@@ -409,6 +409,7 @@ Next to these issues there are packets for the epics #66 and #71. An audit of 27
 - met: Repeated same-profile fixtures meet pinned tolerances.
 - met: Deliberate missing objects, camera drift and color changes fail even if a global similarity score is high.
 - met: Unknown versions are blocked.
+- also, not on `main`: both revisions drawn offline twice with the same values; only the moved crate looks different. tests/production/journey/rehearse.test.ts.
 - waits for a person: independent review before closure.
 
 | | |
@@ -417,7 +418,7 @@ Next to these issues there are packets for the epics #66 and #71. An audit of 27
 | On main in | `48bf4a5` |
 | Tests | `node bin/run-tests.mjs tests/production/render/product-parity.test.ts tests/production/render/receipts.test.ts tests/production/render/regressions.test.ts tests/production/render/render.test.ts tests/production/render/viewport.test.ts tests/scene/look/drawn.test.ts tests/scene/look/look.test.ts` |
 | Agent review | No finding is known. |
-| Continues in | - |
+| Continues in | [267](https://github.com/Scenographist/model/pull/267) |
 | Can close | No |
 
 ### #28 CAD and BIM fidelity
@@ -463,6 +464,7 @@ Next to these issues there are packets for the epics #66 and #71. An audit of 27
 - met: At 24 fps a frame is 2,000 v2 ticks.
 - met: Nonintegral rates document rounding.
 - met: No double fire after recovery or action after cancellation.
+- also, not on `main`: the cues of the second revision survive a stop on every cue, and a cancelled cue stays dark. tests/production/journey/rehearse.test.ts.
 - waits for a person: independent review before closure.
 
 | | |
@@ -471,7 +473,7 @@ Next to these issues there are packets for the epics #66 and #71. An audit of 27
 | On main in | `058935a` |
 | Tests | `node bin/run-tests.mjs tests/production/rehearsal/cues.test.ts tests/production/rehearsal/product-parity.test.ts tests/production/rehearsal/regressions.test.ts tests/production/rehearsal/rehearsal.test.ts` |
 | Agent review | No finding is known. |
-| Continues in | - |
+| Continues in | [267](https://github.com/Scenographist/model/pull/267), [266](https://github.com/Scenographist/model/pull/266) |
 | Can close | No |
 
 ### #31 Simulation claims
@@ -481,6 +483,7 @@ Next to these issues there are packets for the epics #66 and #71. An audit of 27
 - met: Analytic cases meet predeclared tolerances.
 - met: A doubled distance yields a quarter of the ideal intensity under stated assumptions.
 - met: False convergence and invalid envelopes are rejected.
+- also, not on `main`: the light in the drawn picture is within 0.004% of the formula. tests/production/journey/rehearse.test.ts.
 - waits for a person: independent review before closure.
 
 | | |
@@ -489,7 +492,7 @@ Next to these issues there are packets for the epics #66 and #71. An audit of 27
 | On main in | `f4e4cbe` |
 | Tests | `node bin/run-tests.mjs tests/production/simulation/simulation.test.ts tests/production/simulation/product.test.ts` |
 | Agent review | No finding is known. |
-| Continues in | - |
+| Continues in | [267](https://github.com/Scenographist/model/pull/267), [257](https://github.com/Scenographist/model/pull/257) |
 | Can close | No |
 
 ### #32 Asset rights
@@ -517,6 +520,8 @@ Next to these issues there are packets for the epics #66 and #71. An audit of 27
 - met: All four routes produce independently scorable reports.
 - met: A correct geometry result cannot waive missing rights or receiver proof.
 - met: No return overwrites newer work.
+- also, not on `main`: one record for all four profiles, with the technical and the professional answer apart. With the product's own files stage passes technically; games, film and architecture are incomplete. docs/evidence/handoff-rehearsal.json.
+- waits for a person: each profile needs a run of its application and a named professional; architecture has no approved application.
 - waits for a person: independent review before closure.
 
 | | |
@@ -525,7 +530,7 @@ Next to these issues there are packets for the epics #66 and #71. An audit of 27
 | On main in | `fc35010` |
 | Tests | `node bin/run-tests.mjs tests/production/journey/journey.test.ts tests/production/journey/product.test.ts` |
 | Agent review | No finding is known. |
-| Continues in | - |
+| Continues in | [267](https://github.com/Scenographist/model/pull/267) |
 | Can close | No |
 
 ### #34 Drawing and image evidence
@@ -896,6 +901,24 @@ Next to these issues there are packets for the epics #66 and #71. An audit of 27
 | Tests | `node bin/run-tests.mjs tests/cloudflare/inventory/optional-services/capabilities.test.ts` |
 | Agent review | No finding is known. |
 | Continues in | - |
+| Can close | No |
+
+### #65 Changes, deployment and rollback (epic)
+
+**WAITS FOR ITS CHILDREN.** #89 and #96 to #99 are ready for review. Then the epic can close. All of it is simulation; nothing was deployed.
+
+- met in simulation: Every write has a preflight and a receipt, and no effect happens twice. tests/cloudflare/changes/planner/effect.test.ts, tests/cloudflare/changes/hosted/lifecycle.test.ts.
+- met in simulation: Incompatible migrations, stale plans and foreign ownership refuse. tests/cloudflare/changes/state-changes/state.test.ts, tests/cloudflare/changes/planner/planner.test.ts.
+- open: All linked issues have reviewed evidence. No person has reviewed one.
+- blocked: A real environment. It needs a separate authorization for every action.
+
+| | |
+| --- | --- |
+| Source | src/cloudflare/changes/ |
+| On main in | `42bf2e5` |
+| Tests | `node bin/run-tests.mjs tests/cloudflare/changes/*/*.test.ts tests/cloudflare/architecture/broker-release/planned.test.ts` |
+| Result | 643 of 643 pass, 27 December 2026 |
+| Agent review | No finding is known. |
 | Can close | No |
 
 ### #89 Compile validated change plans from scoped intent and ownership
