@@ -92,6 +92,11 @@ fn buckets<T: Copy + Default>(
     Ok((start, out))
 }
 
+/// Looks at the cancel switch from time to time in a loop whose steps were paid before.
+#[inline]
+fn look(i: usize, work: &mut Work) -> Result<()> {
+    if i.is_multiple_of(4096) { work.take(0) } else { Ok(()) }
+}
 /// Vertex 0 to 2 of a face that comes next.
 const NEXT: [usize; 3] = [1, 2, 0];
 
@@ -103,8 +108,9 @@ pub(crate) fn analyse(m: &Mesh<'_>, work: &mut Work) -> Result<(Topology, Vec<u3
     let (points, faces) = (m.vertices(), m.triangles());
     let mut t = Topology { faces: faces.len(), ..Topology::default() };
     work.take(points.len() as u64 + 4 * faces.len() as u64)?;
-    duplicates(m, &mut t)?;
+    duplicates(m, &mut t, work)?;
     for f in 0..faces.len() {
+        look(f, work)?;
         let [a, b, c] = m.corners(f);
         if collinear(a, b, c) {
             t.degenerate_faces += 1;
@@ -132,6 +138,7 @@ pub(crate) fn analyse(m: &Mesh<'_>, work: &mut Work) -> Result<(Topology, Vec<u3
         if faces[f as usize][k] == v { c } else { 3 * f + NEXT[k] as u32 }
     };
     for v in 0..points.len() as u32 {
+        look(v as usize, work)?;
         let own = &mut side[start[v as usize] as usize..start[v as usize + 1] as usize];
         own.sort_unstable();
         for e in own.chunk_by(|a, b| a.0 == b.0) {
@@ -169,6 +176,7 @@ pub(crate) fn analyse(m: &Mesh<'_>, work: &mut Work) -> Result<(Topology, Vec<u3
     let mut count = reserve(points.len(), "vertices")?;
     count.resize(points.len(), 0u32);
     for (f, x) in faces.iter().enumerate() {
+        look(f, work)?;
         for k in 0..3 {
             if x[k] == x[NEXT[k]] {
                 fans.join((3 * f + k) as u32, (3 * f + NEXT[k]) as u32);
@@ -176,6 +184,7 @@ pub(crate) fn analyse(m: &Mesh<'_>, work: &mut Work) -> Result<(Topology, Vec<u3
         }
     }
     for c in 0..3 * faces.len() as u32 {
+        look(c as usize, work)?;
         if fans.0[c as usize] == c {
             count[faces[c as usize / 3][c as usize % 3] as usize] += 1;
         }
@@ -188,12 +197,14 @@ pub(crate) fn analyse(m: &Mesh<'_>, work: &mut Work) -> Result<(Topology, Vec<u3
         }
     }
     drop((fans, crowded));
+    work.take(0)?;
     let mut roots = parts.0;
     for f in 0..roots.len() {
         // A root is lower than its members, so it is already final.
         roots[f] = roots[roots[f] as usize];
         t.components += usize::from(roots[f] == f as u32);
     }
+    work.take(0)?;
     t.unused_vertices = points.len() - t.vertices;
     t.coincident_vertices = coincident(m, &count, t.vertices)?;
     t.euler_characteristic = t.vertices as i64 - t.edges as i64 + t.faces as i64;
@@ -211,14 +222,15 @@ pub(crate) fn analyse(m: &Mesh<'_>, work: &mut Work) -> Result<(Topology, Vec<u3
     Ok((t, roots))
 }
 
-fn duplicates(m: &Mesh<'_>, t: &mut Topology) -> Result<()> {
+fn duplicates(m: &Mesh<'_>, t: &mut Topology, work: &mut Work) -> Result<()> {
     let sorted = m.triangles().iter().enumerate().map(|(f, x)| {
         let mut x = *x;
         x.sort_unstable();
         (x[0], (x[1], x[2], f as u32))
     });
     let (start, mut face) = buckets(m.vertices().len(), sorted, m.triangles().len())?;
-    for w in start.windows(2) {
+    for (v, w) in start.windows(2).enumerate() {
+        look(v, work)?;
         let own = &mut face[w[0] as usize..w[1] as usize];
         own.sort_unstable();
         for same in own.chunk_by(|a, b| (a.0, a.1) == (b.0, b.1)).filter(|s| s.len() > 1) {

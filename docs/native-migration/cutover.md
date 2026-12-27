@@ -32,7 +32,7 @@ The service has no way to write to a scene, an account or a bill. Without the `r
 | Operation | Correct | Fast enough | Next |
 | --- | --- | --- | --- |
 | `mesh.topology` | Agrees with every counted case | No. For 10,000 faces it takes twice the time of the TypeScript baseline, and for 100,000 about the same. The limits were 1 and 3 times faster | Keep TypeScript. A faster version of the present reference helps more than a move |
-| `mesh.solid` | No. It accepts some meshes that overlap themselves, and the TypeScript reference does too | Within its limit: about half a second for 100,000 faces. The TypeScript check stops at 632 faces | Repair both first. Session 02 has the example |
+| `mesh.solid` | Yes, on every case that was tried. Both once accepted surfaces that cross exactly along their sides. Since the repair in #255 both refuse them, also on 2,500 meshes built from tetrahedra (`scripts/mesh-oracle.ts`), whose right answer comes from the building and not from either program. 86 of those cross | Within its limit: about half a second for 100,000 faces. The TypeScript check stops at 632 faces | A person approves the canary |
 | planner and ranker in Python | Only a fixture exists | Not measured | Needs approved weights and the runtime of the pull requests about admission and supervision |
 | GPU kernels | Tested on a software renderer only | Not measured | Needs a machine with a GPU |
 

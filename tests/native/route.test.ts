@@ -10,6 +10,7 @@ import { tensor } from '../../src/native/frame.ts';
 import { meshSolid, meshTopology, computeSpec, type Solidity } from '../../src/native/mesh-operations.ts';
 import { type Approval, type Entry, NativeRoute, type Operation, readStages, type RouteOptions, type Setting } from '../../src/native/route.ts';
 import { NativeWorker, type Reply, type WorkerSpec } from '../../src/native/worker.ts';
+import type { Mesh } from '../../src/spatial/geometry/mesh.ts';
 import { TOPOLOGY_CASES } from '../../src/spatial/geometry/topology-cases.ts';
 
 const root = fileURLToPath(new URL('../../', import.meta.url)), PROGRAM = 'a'.repeat(64), OTHER = 'b'.repeat(64);
@@ -270,7 +271,10 @@ test('the Rust process gives the counted answers for every known mesh', { skip: 
     for (const [k, v] of Object.entries(c.expected)) assert.deepEqual(seen[k], v, `${c.id} ${k}`);
     await r.ask(meshSolid, c.mesh, caller);
   }
-  assert.equal(log.length, 2 * TOPOLOGY_CASES.length);
+  // Two pairs of cones over one triangle that cross exactly along its sides. Both programs once called this a solid.
+  const cones: Mesh = { vertices: [1, 2].flatMap((h) => [[0, 0, 0], [3, 0, 0], [0, 3, 0], [1, 1, h], [1, 1, h - 3]] as [number, number, number][]), triangles: [0, 5].flatMap((n) => [[0, 1, 3], [1, 2, 3], [2, 0, 3], [1, 0, 4], [2, 1, 4], [0, 2, 4]].map((t) => t.map((i) => i + n) as [number, number, number])) };
+  assert.deepEqual(await r.ask(meshSolid, cones, caller), { defect: 'self-intersection', volume: null });
+  assert.equal(log.length, 2 * TOPOLOGY_CASES.length + 1);
   assert.deepEqual([...new Set(brief(log))], ['canary native same']);
   assert.ok(log.some((e) => e.capability === 'mesh.solid'));
 });
