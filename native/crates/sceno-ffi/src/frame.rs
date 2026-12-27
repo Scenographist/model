@@ -203,3 +203,35 @@ fn fill(from: &mut impl Read, to: &mut [u8]) -> Result<usize> {
     }
     Ok(n)
 }
+
+fn array<const N: usize>(b: &[u8]) -> [u8; N] {
+    let mut a = [0; N];
+    a.copy_from_slice(b);
+    a
+}
+pub(crate) fn u32s(s: &Section) -> Result<Vec<u32>> {
+    if s.kind != Kind::U32 {
+        return Err(Error::malformed(format!("section {} does not hold whole numbers of 32 bits", s.tag)));
+    }
+    Ok(s.bytes.chunks_exact(4).map(|c| u32::from_le_bytes(array(c))).collect())
+}
+pub(crate) fn f64s(s: &Section) -> Result<Vec<f64>> {
+    if s.kind != Kind::F64 {
+        return Err(Error::malformed(format!("section {} does not hold numbers of 64 bits", s.tag)));
+    }
+    let xs: Vec<f64> = s.bytes.chunks_exact(8).map(|c| f64::from_le_bytes(array(c))).collect();
+    if xs.iter().any(|x| !x.is_finite()) {
+        return Err(Error::new(Code::NonFinite, format!("a number in section {} is not finite", s.tag)));
+    }
+    Ok(xs)
+}
+/// Rows of `N`. The two sections of a table have the same number of rows.
+pub(crate) fn rows<T: Copy, const N: usize>(xs: &[T], tag: u32) -> Result<&[[T; N]]> {
+    match xs.as_chunks() {
+        (rows, []) => Ok(rows),
+        _ => Err(Error::malformed(format!("section {tag} ends inside a row of {N}"))),
+    }
+}
+pub(crate) fn u32_section(tag: u32, xs: &[u32]) -> Section {
+    Section { tag, kind: Kind::U32, bytes: xs.iter().flat_map(|x| x.to_le_bytes()).collect() }
+}

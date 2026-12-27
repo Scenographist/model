@@ -14,9 +14,9 @@ pub struct Volume {
 
 /// The sum of two `f64` that do not overlap: about 106 bits.
 #[derive(Clone, Copy)]
-struct Dd(f64, f64);
+pub(crate) struct Dd(pub(crate) f64, f64);
 #[inline]
-fn two_sum(a: f64, b: f64) -> Dd {
+pub(crate) fn two_sum(a: f64, b: f64) -> Dd {
     let s = a + b;
     let t = s - a;
     Dd(s, (a - (s - t)) + (b - t))
@@ -40,18 +40,18 @@ fn two_product(a: f64, b: f64) -> Dd {
 }
 impl Dd {
     #[inline]
-    fn add(self, o: Dd) -> Dd {
+    pub(crate) fn add(self, o: Dd) -> Dd {
         let (s, t) = (two_sum(self.0, o.0), two_sum(self.1, o.1));
         let v = quick(s.0, s.1 + t.0);
         quick(v.0, v.1 + t.1)
     }
     #[inline]
-    fn mul(self, o: Dd) -> Dd {
+    pub(crate) fn mul(self, o: Dd) -> Dd {
         let p = two_product(self.0, o.0);
         quick(p.0, p.1 + (self.0 * o.1 + self.1 * o.0))
     }
     #[inline]
-    fn sub(self, o: Dd) -> Dd {
+    pub(crate) fn sub(self, o: Dd) -> Dd {
         self.add(Dd(-o.0, -o.1))
     }
 }

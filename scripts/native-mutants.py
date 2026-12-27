@@ -1,7 +1,7 @@
 """Damages the native crates on purpose, one change at a time, and checks that their tests notice.
 
 Works on copies in a temporary folder; the checkout is never changed.
-Run: python3 scripts/native-mutants.py [crate or file]
+Run: python3 scripts/native-mutants.py [crate or file …]
 """
 import concurrent.futures, os, pathlib, shutil, subprocess, sys, tempfile
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -48,9 +48,32 @@ MUTANTS = [
     ('sceno-scene', 'query.rs', 'complete: !self.partial()', 'complete: true'),
     ('sceno-scene', 'query.rs', 'l.beam_degrees / 2.0', 'l.beam_degrees'),
     ('sceno-scene', 'query.rs', 'if past < -EDGE_DEGREES', 'if past < EDGE_DEGREES'),
-    ('sceno-scene', 'cache.rs', 's.key() == key && s.view() == view', 's.key() == key'),
-    ('sceno-scene', 'cache.rs', 's.key().revision < k.revision || ', ''),
-    ('sceno-scene', 'cache.rs', "let s = self.kept.remove(i);\n        self.kept.push(s.clone());\n        Some(s)", 'Some(self.kept[i].clone())'),
+    ('sceno-types', 'cache.rs', 's.key() == key && s.view() == view', 's.key() == key'),
+    ('sceno-types', 'cache.rs', 's.key().revision < k.revision || ', ''),
+    ('sceno-types', 'cache.rs', "let s = self.kept.remove(i);\n        self.kept.push(s.clone());\n        Some(s)", 'Some(self.kept[i].clone())'),
+    ('sceno-geometry', 'sweep.rs', 'if s > enter {', 'if s >= enter {'),
+    ('sceno-geometry', 'sweep.rs', '4.0 * f64::EPSILON * (p.abs() + q.abs()) + 1e-300', '0.0'),
+    ('sceno-geometry', 'sweep.rs', '{ sign } else { sign.flip() }', '{ sign } else { sign }'),
+    ('sceno-geometry', 'sweep.rs', 'inside &= self.moving.min[k] < b.max[k] && b.min[k] < self.moving.max[k];', ''),
+    ('sceno-geometry', 'sweep.rs', 'grazing: !inside || o.is_eq()', 'grazing: !inside'),
+    ('sceno-geometry', 'sweep.rs', 'let (motion, far) = if far == 0.0 { ([0.0; 3], 1.0) } else { (motion, far) };', ''),
+    ('sceno-geometry', 'sweep.rs', 'b: self.moving.max[k], v };', 'b: self.moving.min[k], v };'),
+    ('sceno-geometry', 'sweep.rs', '&& sign2(p, q, s) != sign2(p, q, e) {', '{'),
+    ('sceno-geometry', 'tree.rs', 'at_least > out[k - 1].1', 'at_least >= out[k - 1].1'),
+    ('sceno-geometry', 'tree.rs', '.then(x.0.cmp(item))', ''),
+    ('sceno-geometry', 'tree.rs', 'if self.cost() <= before * 1.5 {', 'if false {'),
+    ('sceno-geometry', 'tree.rs', 'if self.cost() <= before * 1.5 {', 'if true {'),
+    ('sceno-geometry', 'tree.rs', 'self.nodes[i + 1].bounds.union(&self.nodes[n.at as usize].bounds)', 'self.nodes[i + 1].bounds'),
+    ('sceno-geometry', 'bounds.rs', '.max(o.min[k] - self.max[k])', ''),
+    ('sceno-spatial', 'boxes.rs', 'if out.len() - from == cap {', 'if false {'),
+    ('sceno-spatial', 'boxes.rs', '&& f.except != Some(i)', ''),
+    ('sceno-spatial', 'boxes.rs', 'self.content = content(&boxes, &self.layers);', ''),
+    ('sceno-spatial', 'boxes.rs', 'self.stamp = stamp;', ''),
+    ('sceno-spatial', 'boxes.rs', 'if self.stamp.view != asked.view {', 'if false {'),
+    ('sceno-spatial', 'boxes.rs', 'moving.grow(clearance)', 'moving'),
+    ('sceno-spatial', 'faces.rs', '.filter(|x| *x <= t + SAME_PLACE)', '.filter(|x| *x <= t)'),
+    ('sceno-spatial', 'faces.rs', '.map(|t| t - SAME_PLACE)', '.map(|t| t + 0.01)'),
+    ('sceno-spatial', 'faces.rs', 'widest * f64::EPSILON', '-widest * f64::EPSILON'),
     ('sceno-types', 'buffer.rs', 'if step < item {', 'if false {'),
     ('sceno-types', 'buffer.rs', 'if x as usize >= vertices {', 'if x as usize > vertices {'),
     ('sceno-types', 'buffer.rs', 'Some(end) if end <= bytes', 'Some(end) if end < bytes'),
@@ -58,14 +81,14 @@ MUTANTS = [
     ('sceno-types', 'limits.rs', 'if self.cancel.is_cancelled() {\n                return', 'if false {\n                return'),
 ]
 # Files whose tests are in another crate.
-TESTED_BY = {'obb.rs': 'sceno-scene'}
+TESTED_BY = {'obb.rs': ['sceno-scene'], 'sweep.rs': ['sceno-spatial'], 'tree.rs': ['sceno-geometry', 'sceno-spatial'], 'bounds.rs': ['sceno-geometry', 'sceno-spatial'], 'cache.rs': ['sceno-scene']}
 def run(job):
     (crate, file, old, new), home = job
     path = home / 'native/crates' / crate / 'src' / file
     text = path.read_text()
     if text.count(old) != 1: return f'{crate}/{file}: the text is there {text.count(old)} times: {old!r}', False
     path.write_text(text.replace(old, new))
-    try: r = subprocess.run(['cargo', 'test', '--locked', '-q', '-p', TESTED_BY.get(file, crate)], cwd=home / 'native', capture_output=True, text=True, timeout=240); code = r.returncode
+    try: r = subprocess.run(['cargo', 'test', '--locked', '-q', *(x for c in TESTED_BY.get(file, [crate]) for x in ('-p', c))], cwd=home / 'native', capture_output=True, text=True, timeout=240); code = r.returncode
     except subprocess.TimeoutExpired: code, r = 'time', None
     path.write_text(text)
     built = r is None or 'could not compile' not in r.stderr
@@ -78,7 +101,7 @@ def worker(jobs):
         shutil.copytree(ROOT / 'contracts/native-compute', home / 'contracts/native-compute')
         return [run((j, home)) for j in jobs]
 if __name__ == '__main__':
-    jobs = [m for m in MUTANTS if len(sys.argv) < 2 or sys.argv[1] in m[:2]]
+    jobs = [m for m in MUTANTS if len(sys.argv) < 2 or set(sys.argv[1:]) & set(m[:2])]
     n = min(3, os.cpu_count() or 1)
     with concurrent.futures.ThreadPoolExecutor(n) as pool: results = [r for part in pool.map(worker, [jobs[i::n] for i in range(n)]) for r in part]
     print('\n'.join(sorted(r[0] for r in results)))
