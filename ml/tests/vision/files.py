@@ -40,14 +40,14 @@ def drawing() -> Grey:
     return image
 
 
-def pdf(*pages: str, extra: str = "") -> bytes:
+def pdf(*pages: str, extra: str = "", states: str = "") -> bytes:
     """Pages of 400 by 300 points with these drawing operators."""
     kids = " ".join(f"{4 + 2 * i} 0 R" for i in range(len(pages)))
     objects = ["<< /Type /Catalog /Pages 2 0 R >>", f"<< /Type /Pages /Kids [{kids}] /Count {len(pages)} >>",
                "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"]  # fmt: skip
     for i, content in enumerate(pages):
         objects.append(f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 300] {extra} "
-                       f"/Resources << /Font << /F1 3 0 R >> >> /Contents {5 + 2 * i} 0 R >>")  # fmt: skip
+                       f"/Resources << {states}/Font << /F1 3 0 R >> >> /Contents {5 + 2 * i} 0 R >>")  # fmt: skip
         objects.append(f"<< /Length {len(content)} >>\nstream\n{content}\nendstream")
     out, offsets = b"%PDF-1.4\n", []
     for n, body in enumerate(objects, 1):

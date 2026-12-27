@@ -205,8 +205,11 @@ def test_the_shared_reading_is_what_this_reader_sees() -> None:
     assert json.loads(SHARED.read_text()) == doc
 
 
+STATES = "/ExtGState << /Calm << /LW 2 /CA 1 >> /Gone << /ca 0 >> /Faint << /CA 0.01 >> /Letters << /Font [3 0 R 9] >> >> "
+
+
 def drawn(content: str) -> list[Any]:
-    return [(m.points, m.text) for m in decode_pdf(pdf(content), 0).marks]
+    return [(m.points, m.text) for m in decode_pdf(pdf(content, states=STATES), 0).marks]
 
 
 def test_a_line_after_a_curve_starts_where_the_curve_ends() -> None:
@@ -217,7 +220,7 @@ def test_a_line_after_a_curve_starts_where_the_curve_ends() -> None:
 def test_closing_lines_and_boxes_are_there() -> None:
     a, b, c = (0, 300), (30, 300), (30, 260)
     want = [((a, b), ""), ((b, c), ""), ((c, a), "")]
-    assert drawn("0 0 m 30 0 l 30 40 l h S") == drawn("0 0 m 30 0 l 30 40 l s") == drawn("0 0 m 30 0 l 30 40 l b*") == want
+    assert drawn("0 0 m 30 0 l 30 40 l h S") == drawn("0 0 m 30 0 l 30 40 l s") == want
     # After closing, the next line starts at the start again.
     assert drawn("0 0 m 30 0 l 30 40 l h 0 9 l S")[3] == ((a, (0, 291)), "")
     assert [p for p, _ in drawn("10 10 20 5 re S")] == [
@@ -226,7 +229,8 @@ def test_closing_lines_and_boxes_are_there() -> None:
         ((30, 285), (10, 285)),
         ((10, 285), (10, 290)),
     ]
-    assert drawn("0 0 m 30 0 l f") == []
+    assert drawn("0 0 m 30 0 l n") == []
+    assert drawn("/Calm gs 0 0 m 30 0 l S") == [((a, b), "")]
 
 
 def test_text_on_the_next_line() -> None:
@@ -239,10 +243,16 @@ def test_text_on_the_next_line() -> None:
 @pytest.mark.parametrize("content", [
     "/X1 Do", "/OC /L1 BDC 0 0 m 9 0 l S EMC", "/S1 sh", "0 0 50 50 re W n", "BT /F1 9 Tf 3 Tr (4 m) Tj ET", "BT /F2 9 Tf (4 m) Tj ET", "Q",
     "9 9 l S", "BI /W 1 /H 1 /BPC 8 /CS /G ID x EI", "0 0 m 1 l S", "zz",
+    # A dimension that a person sees as a line, or does not see at all.
+    "20 20 300 1 re f", "20 20 300 1 re B", "20 20 m 320 20 l 320 21 l h f*", "20 20 m 100 20 200 20 320 20 c S", "20 20 m 200 24 320 20 v S",
+    "/Gone gs", "/Faint gs", "/Letters gs", "/Missing gs", "/P1 SCN",
+    # Clips that go through all corners of the page and still hide a part of it.
+    "0 0 m 400 300 l 400 0 l 0 300 l h W n", "0 0 m 400 300 l 400 0 l 0 300 l h W* n", "0 0 400 300 re 0 0 400 300 re W* n",
+    "0 0 400 300 re 90 90 m 90 200 200 200 200 90 c W* n", "0 0 m 400 0 l h 0 300 m 400 300 l h W n",
 ])  # fmt: skip
 def test_a_page_that_cannot_be_followed_is_refused(content: str) -> None:
     with refused("PDF_REFUSED"):
-        decode_pdf(pdf(PLAN + content), 0)
+        decode_pdf(pdf(PLAN + content, states=STATES), 0)
 
 
 def test_a_clip_around_the_whole_page_hides_nothing() -> None:
@@ -255,3 +265,8 @@ def test_the_largest_image_fits_into_the_limits() -> None:
     pixels[100:103, 1000:5000] = 0
     data = png(pixels)
     assert [o.points for o in observe(source(data), lambda: data, yes)] == [((1000, 101.5), (5000, 101.5))]
+
+
+def test_a_page_needs_no_fonts_or_states() -> None:
+    data = pdf("0 0 m 30 0 l S").replace(b"/Font << /F1 3 0 R >>", b"                     ")
+    assert [m.points for m in decode_pdf(data, 0).marks] == [((0, 300), (30, 300))]

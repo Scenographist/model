@@ -118,7 +118,7 @@ type Matrix = tuple[float, float, float, float, float, float]
 type Point = tuple[float, float]
 _ONE: Matrix = (1, 0, 0, 1, 0, 0)
 #: Operators that change colour, stroke or bookkeeping, and never where something is.
-_HARMLESS = frozenset("w J j M d ri i gs g G rg RG k K cs CS sc SC scn SCN BMC EMC MP DP BX EX Tc Tw Tz".split())
+_HARMLESS = frozenset("w J j M d ri i g G rg RG k K cs CS sc SC scn SCN BMC EMC MP DP BX EX Tc Tw Tz".split())
 _COUNT = {"cm": 6, "m": 2, "l": 2, "c": 6, "v": 4, "y": 4, "re": 4, "Tm": 6, "Td": 2, "TD": 2, "TL": 1, "Tr": 1, "Ts": 1}
 
 
@@ -135,15 +135,15 @@ def _refuse(why: str) -> Refusal:
 class _Reader:
     """Follows every operator of a page, or refuses the page. One that is skipped would move whatever comes after it."""
 
-    def __init__(self, box: tuple[float, float, float, float], fonts: set[str]) -> None:
-        self.box, self.fonts = box, fonts
+    def __init__(self, box: tuple[float, float, float, float], fonts: set[str], states: set[str]) -> None:
+        self.box, self.fonts, self.states = box, fonts, states
         self.marks: list[Mark] = []
         self.ctm = _ONE
         self.stack: list[tuple[Matrix, float, str | None]] = []
         self.lines: list[tuple[Point, Point]] = []
         self.start: Point | None = None
         self.at: Point | None = None
-        self.clip = False
+        self.clip = self.curved = False
         self.line_matrix = _ONE
         self.leading = 0.0
         self.font: str | None = None
@@ -164,6 +164,11 @@ class _Reader:
                 raise _refuse("an operand is no number") from error
             need(len(n) == _COUNT[name] and all(math.isfinite(v) for v in n), "PDF_REFUSED", f"the operands of {name}")
         if name in _HARMLESS:
+            # A pattern has a name instead of numbers, and it can paint nothing at all.
+            need(name not in ("scn", "SCN") or not any(isinstance(v, str) for v in operands), "PDF_REFUSED", "a pattern")
+            return
+        if name == "gs":
+            need(operands and str(operands[0]) in self.states, "PDF_REFUSED", "a state that can hide or change what is drawn")
             return
         if name in ("q", "Q", "cm"):
             self.state(name, n)
@@ -206,9 +211,13 @@ class _Reader:
             self.close()
             return
         to = self.place(n[-2], n[-1], self.ctm)
-        # A curve is no straight line and isn't reported, but what follows it starts at its end.
         if name == "l":
             self.lines.append((self.at, to))
+        else:
+            # A curve isn't reported, so it must not look like a line. What follows it starts at its end.
+            points = [self.place(n[i], n[i + 1], self.ctm) for i in range(0, len(n), 2)]
+            need(not _flat([self.at, *points]), "PDF_REFUSED", "a curve that looks like a line")
+            self.curved = True
         self.at = to
 
     def close(self) -> None:
@@ -220,19 +229,24 @@ class _Reader:
         if name in ("W", "W*"):
             self.clip = True
             return
-        if name in ("s", "b", "b*"):
+        # A filled area can be a thick line, and it can cover what was drawn before it.
+        need(name in ("S", "s", "n"), "PDF_REFUSED", "a filled area")
+        if name == "s":
             self.close()
         if self.clip:
             self.check_clip()
-        if name in ("S", "s", "B", "B*", "b", "b*"):
+        if name != "n":
             self.marks += [Mark("segment", line, "") for line in self.lines]
-        self.lines, self.start, self.at, self.clip = [], None, None, False
+        self.lines, self.start, self.at, self.clip, self.curved = [], None, None, False, False
 
     def check_clip(self) -> None:
         """A clip that hides nothing is fine. Behind any other one, a line may look shorter than it is written."""
         x0, y0, x1, y1 = self.box
         xs, ys = {p[0] for line in self.lines for p in line}, {p[1] for line in self.lines for p in line}
-        whole = len(self.lines) == 4 and len(xs) == len(ys) == 2
+        # Four different sides, each along an axis, are the outline of one rectangle.
+        sides = {frozenset(line) for line in self.lines}
+        along = all(a != b and (a[0] == b[0] or a[1] == b[1]) for a, b in self.lines)
+        whole = not self.curved and len(self.lines) == len(sides) == 4 and along and len(xs) == len(ys) == 2
         need(whole and min(xs) <= 0 and min(ys) <= 0 and max(xs) >= x1 - x0 and max(ys) >= y1 - y0, "PDF_REFUSED", "part of the page is hidden")
 
     def move_text(self, name: str, operands: list[Any], n: list[float]) -> None:
@@ -280,11 +294,42 @@ class _Reader:
         self.going_on = True
 
 
+def _flat(points: list[Point]) -> bool:
+    """Whether four points of a curve lie within a strip that is 20 times as long as wide."""
+    a, b = max(((p, q) for p in points for q in points), key=lambda pair: math.dist(*pair))
+    long = math.dist(a, b)
+    return long == 0 or max(abs((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])) for p in points) / long <= long / 20
+
+
+#: Entries of a graphics state that move and hide nothing, and the values of others that switch nothing on.
+_CALM = frozenset("/Type /LW /LC /LJ /ML /D /RI /OP /op /OPM /SA /FL /SM /AIS /TK".split())
+_OFF = {"/CA": (1,), "/ca": (1,), "/BM": ("/Normal", "/Compatible"), "/SMask": ("/None",)}
+
+
+def _resources(page: Any, kind: str) -> Any:
+    """Named things of one kind that the page may use. A page need not have any."""
+    found: Any = page
+    for key in ("/Resources", kind):
+        found = found.get(key)
+        if found is None:
+            return {}
+        found = found.get_object()
+    return found
+
+
+def _calm_states(page: Any) -> set[str]:
+    out = set()
+    for name, reference in _resources(page, "/ExtGState").items():
+        state = reference.get_object()
+        if all(k in _CALM or (k in _OFF and state[k] in _OFF[k]) for k in state):
+            out.add(str(name))
+    return out
+
+
 def _plain_fonts(page: Any) -> set[str]:
     """Names of fonts whose codes are ordinary letters. The others could show a 9 where the file says 4."""
-    fonts = page.get("/Resources", {}).get_object().get("/Font", {}).get_object()
     out = set()
-    for name, reference in fonts.items():
+    for name, reference in _resources(page, "/Font").items():
         font = reference.get_object()
         encoding = font.get("/Encoding", "/StandardEncoding")
         ordinary = isinstance(encoding, str) and encoding in ("/StandardEncoding", "/WinAnsiEncoding", "/MacRomanEncoding")
@@ -309,7 +354,7 @@ def decode_pdf(data: bytes, page: int) -> Page:
         need(p.cropbox == p.mediabox, "PDF_REFUSED", "part of the page is hidden")
         need("/Annots" not in p, "PDF_REFUSED", "notes on the page are not read")
         x0, y0, x1, y1 = (float(v) for v in p.mediabox)
-        follow = _Reader((x0, y0, x1, y1), _plain_fonts(p))
+        follow = _Reader((x0, y0, x1, y1), _plain_fonts(p), _calm_states(p))
         content = p.get_contents()
         for operands, operator in [] if content is None else ContentStream(content, reader).operations:
             name = operator.decode("latin1") if isinstance(operator, bytes) else str(operator)
