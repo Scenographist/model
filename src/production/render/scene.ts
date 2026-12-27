@@ -36,7 +36,7 @@ export interface RenderSettings {
   bounces: number;
   threads: number;
 }
-export const LIMITS = { objects: 5_000, corners: 3_000_000, materials: 1_000, lights: 256, assets: 256, assetBytes: 64 * 1024 * 1024, assetPixels: 8192 * 8192, samples: 4096, bounces: 16, threads: 64, metres: 1e5, light: 1e8 } as const;
+export const LIMITS = { objects: 5_000, corners: 3_000_000, materials: 1_000, lights: 256, assets: 256, assetBytes: 64 * 1024 * 1024, assetPixels: 8192 * 8192, allAssetPixels: 4 * 8192 * 8192, samples: 4096, bounces: 16, threads: 64, metres: 1e5, light: 1e8 } as const;
 
 const finite = (v: unknown, lo: number, hi: number): v is number => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi;
 const three = (v: unknown, lo: number, hi: number): v is Triple => Array.isArray(v) && v.length === 3 && v.every((x) => finite(x, lo, hi));
@@ -84,6 +84,7 @@ export function sceneProblems(v: unknown): Problem[] {
     need(matches(l.id, ID) && oneOf(l.kind, ['point', 'spot', 'sun'] as const) && point(l.position) && aims && cone && three(l.color, 0, 1) && finite(l.intensity, 0, LIMITS.light), 'light', `lights[${i}]`);
   });
   need(s.objects.length > 0, 'empty-scene', 'objects', 'a picture of nothing shows nothing');
+  const textured = new Set(s.materials.filter((m) => m.texture !== null).map((m) => m.id));
   let corners = 0;
   s.objects.forEach((o, i) => {
     need(matches(o.id, ID), 'id', `objects[${i}]`);
@@ -91,6 +92,7 @@ export function sceneProblems(v: unknown): Problem[] {
     if (!Array.isArray(o.positions) || !Array.isArray(o.triangles) || !(o.uvs === null || Array.isArray(o.uvs))) return need(false, 'geometry', `objects[${i}]`);
     corners += o.positions.length + 3 * o.triangles.length;
     if (corners > LIMITS.corners) return;
+    need(o.uvs !== null || !textured.has(o.material), 'uvs', `objects[${i}]`, 'a texture needs them');
     const n = o.positions.length;
     need(o.positions.every(point) && o.triangles.length > 0 && o.triangles.every((t) => three(t, 0, n - 1) && t.every(Number.isInteger) && new Set(t).size === 3), 'geometry', `objects[${i}]`);
     need(o.uvs === null || (o.uvs.length === n && o.uvs.every((u) => Array.isArray(u) && u.length === 2 && u.every((x) => finite(x, -1e4, 1e4)))), 'uvs', `objects[${i}]`);
@@ -102,7 +104,7 @@ export function settingProblems(r: RenderSettings): Problem[] {
   const e = closed(r, ['backend', 'width', 'height', 'samples', 'seed', 'bounces', 'threads'], 'render');
   if (e.length) return e;
   if (!oneOf(r.backend, ['cpu', 'gpu'] as const)) e.push(problem('backend', 'render.backend'));
-  if (!isUint(r.width, 16_384) || !isUint(r.height, 16_384) || r.width < 1 || r.height < 1 || r.width * r.height > MAX_PIXELS) e.push(problem('resolution', 'render.width'));
+  if (!isUint(r.width, 16_384) || !isUint(r.height, 16_384) || r.width < 4 || r.height < 4 || r.width * r.height > MAX_PIXELS) e.push(problem('resolution', 'render.width', 'at least 4 pixels each way'));
   if (!isUint(r.samples, LIMITS.samples) || r.samples < 1) e.push(problem('samples', 'render.samples'));
   if (!isUint(r.seed, 0x7fffffff)) e.push(problem('seed', 'render.seed', 'a whole number of 31 bits'));
   if (!isUint(r.bounces, LIMITS.bounces)) e.push(problem('bounces', 'render.bounces'));

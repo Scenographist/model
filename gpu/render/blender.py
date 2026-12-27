@@ -1,6 +1,6 @@
 """Draws one frozen scene with Blender's Cycles on the CPU. Called by src/production/render/offline.ts, which has checked the scene.
 
-    python -I blender.py <folder>
+    python -I blender.py <folder> <seconds> <process number of the caller>
 
 Reads <folder>/scene.json and the textures it lists. Writes linear.f32 (RGB), mask.i32, still.png and report.json there.
 Rows run from the top. The scene has metres and Y up; Blender has Z up.
@@ -11,27 +11,43 @@ import math
 import os
 import platform
 import resource
+import signal
 import sys
 import time
 
 began = time.perf_counter()
+# The caller watches the time, but the caller can die. Then the system ends this process, at once on Linux and in any
+# case when the time is up.
+signal.alarm(int(sys.argv[2]))
+if sys.platform == "linux":
+    import ctypes
+
+    ctypes.CDLL(None).prctl(1, signal.SIGKILL)
+    # It may have died before the line above.
+    if os.getppid() != int(sys.argv[3]):
+        sys.exit(4)
 folder = os.path.realpath(sys.argv[1])
 with open(os.path.join(folder, "scene.json"), "rb") as f:
     raw = f.read()
 scene = json.loads(raw)
 want = scene["render"]
 
-import bpy  # noqa: E402
-import numpy as np  # noqa: E402
-from mathutils import Matrix, Vector  # noqa: E402
-
-GPU_KINDS = ("OPTIX", "CUDA", "HIP", "ONEAPI", "METAL")
-
 
 def stop(code, detail):
     with open(os.path.join(folder, "refused.json"), "w", encoding="utf-8") as out:
         json.dump({"code": code, "detail": detail}, out)
     sys.exit(3)
+
+
+try:
+    import bpy
+except ImportError as e:
+    stop("RENDERER_MISSING", f"this Python has no Blender module: {e}")
+import numpy as np  # noqa: E402
+from mathutils import Matrix, Vector  # noqa: E402
+from mathutils.bvhtree import BVHTree  # noqa: E402
+
+GPU_KINDS = ("OPTIX", "CUDA", "HIP", "ONEAPI", "METAL")
 
 
 def z_up(p):
@@ -110,7 +126,10 @@ for slot, colour in ((1, scene["ambient"]), (2, scene["background"])):
     tree.links.new(node.outputs[0], both.inputs[slot])
 
 images = {}
+used = {m["texture"] for m in scene["materials"]}
 for a in scene["assets"]:
+    if a["id"] not in used:
+        continue
     image = bpy.data.images.load(os.path.join(folder, a["digest"] + ".png"))
     image.colorspace_settings.name = "sRGB" if a["colorSpace"] == "srgb" else "Non-Color"
     image.alpha_mode = "NONE"
@@ -160,8 +179,8 @@ for o in scene["objects"]:
 
 def look(thing, position, target):
     """Turns a camera or lamp, which look along their own -Z."""
-    a, b = z_up(position), z_up(target)
-    forward = (b - a).normalized()
+    # Subtracted before Blender rounds to 32 bits, or a near target far from the origin would be lost.
+    a, forward = z_up(position), z_up([t - p for p, t in zip(position, target)]).normalized()
     side = forward.cross(Vector((0, 0, 1)))
     # Straight up or down has no side of its own: take the scene's X, as the product does.
     side = side.normalized() if side.length > 1e-9 else Vector((1, 0, 0))
@@ -199,6 +218,45 @@ camera = bpy.data.objects.new("camera", lens)
 s.collection.objects.link(camera)
 look(camera, given["position"], given["target"])
 s.camera = camera
+
+
+def overlap(p, q, normal):
+    """Whether two triangles in one plane share more than an edge."""
+    size = max((p[i] - p[0]).length for i in (1, 2))
+    for t in (p, q):
+        for i in range(3):
+            across = normal.cross(t[(i + 1) % 3] - t[i]).normalized()
+            a, b = [across.dot(v - p[0]) for v in p], [across.dot(v - p[0]) for v in q]
+            if min(max(a), max(b)) - max(min(a), min(b)) <= 1e-5 * size:
+                return False
+    return True
+
+
+def refuse_coinciding():
+    """Two surfaces in the same place shade each other and turn black. What the camera sees of them is refused. A case
+    that stands on the floor is fine: nobody sees where they touch. Looks through at most 40,000 pixels."""
+    corners, faces, owner = [], [], []
+    for o in scene["objects"]:
+        first = len(corners)
+        corners += [z_up(p) for p in o["positions"]]
+        faces += [[first + i for i in t] for t in o["triangles"]]
+        owner += [o["id"]] * len(o["triangles"])
+    tree, turn, start = BVHTree.FromPolygons(corners, faces, all_triangles=True), camera.matrix_world.to_3x3(), camera.matrix_world.translation
+    w, h = want["width"], want["height"]
+    step, reach = max(1, math.ceil(math.sqrt(w * h / 40_000))), math.tan(lens.angle_y / 2)
+    for y in range(step // 2, h, step):
+        for x in range(step // 2, w, step):
+            ray = turn @ Vector((((2 * x + 1) / w - 1) * reach * w / h, (1 - (2 * y + 1) / h) * reach, -1))
+            place, normal, face, _ = tree.ray_cast(start + ray * lens.clip_start, ray)
+            if place is None:
+                continue
+            near = 1e-6 + 4e-7 * (place.length + (place - start).length)
+            for _, other_normal, other, _ in tree.find_nearest_range(place, near):
+                if other != face and abs(normal.dot(other_normal)) > 0.99999 and overlap([corners[i] for i in faces[face]], [corners[i] for i in faces[other]], normal):
+                    stop("SURFACES_COINCIDE", f"{owner[face]} and {owner[other]} lie in the same place, seen at pixel {x}, {y}")
+
+
+refuse_coinciding()
 built = time.perf_counter()
 
 
@@ -266,7 +324,11 @@ try:
         processor = next((line.split(":", 1)[1].strip() for line in f if line.startswith("model name")), platform.machine())
 except OSError:
     processor = platform.processor() or platform.machine()
-peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+# The system also counts what the caller held when it started this process. Linux knows the peak of this program alone.
+peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss * (1 if sys.platform == "darwin" else 1024)
+if sys.platform == "linux":
+    with open("/proc/self/status", encoding="ascii") as f:
+        peak = next(int(line.split()[1]) * 1024 for line in f if line.startswith("VmHWM"))
 with open(os.path.join(folder, "report.json"), "w", encoding="utf-8") as out:
     json.dump({
         "sceneSha256": hashlib.sha256(raw).hexdigest(),
@@ -275,7 +337,7 @@ with open(os.path.join(folder, "report.json"), "w", encoding="utf-8") as out:
         "processor": processor,
         "threads": want["threads"],
         "seconds": {"build": built - began, "draw": drawn - built, "mask": done - drawn},
-        "peakMemoryBytes": peak * (1 if sys.platform == "darwin" else 1024),
+        "peakMemoryBytes": peak,
     }, out)
 # Blender's own shutdown can hang or crash after the work is done.
 sys.stdout.flush()

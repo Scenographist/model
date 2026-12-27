@@ -12,7 +12,8 @@ import { fileURLToPath } from 'node:url';
 import { Refusal } from '../../core/refusal.ts';
 import { canonical, digest, EvaluationRefused, isRecord, problem, sha256 } from '../../evaluation/contracts/check.ts';
 import type { Render } from './compare.ts';
-import { imageProblems, linearDigest, type LinearImage } from './image.ts';
+import { readRgb } from './png.ts';
+import { imageProblems, linearDigest, srgbEncode, type LinearImage } from './image.ts';
 import { RENDER_SCHEMA, validateManifest, type RenderManifest } from './manifest.ts';
 import { LIMITS, sceneDigest, settingProblems, type OfflineScene, type RenderSettings } from './scene.ts';
 
@@ -57,6 +58,7 @@ function pngSize(b: Uint8Array): [number, number] | null {
   return v.length > 33 && v.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex')) && v.toString('latin1', 12, 16) === 'IHDR' ? [v.readUInt32BE(16), v.readUInt32BE(20)] : null;
 }
 function checkedAssets(q: OfflineRequest): [string, Uint8Array][] {
+  let pixels = 0;
   return q.scene.assets.map((a) => {
     const bytes = q.assets.get(a.id);
     if (!bytes) return refuse('ASSET_MISSING', a.id);
@@ -65,6 +67,8 @@ function checkedAssets(q: OfflineRequest): [string, Uint8Array][] {
     const size = pngSize(bytes);
     if (!size || !size[0] || !size[1]) return refuse('ASSET_UNREADABLE', `${a.id} is not a PNG file`);
     if (size[0] * size[1] > LIMITS.assetPixels) return refuse('ASSET_TOO_LARGE', `${a.id} is ${size[0]}×${size[1]}`);
+    pixels += size[0] * size[1];
+    if (pixels > LIMITS.allAssetPixels) return refuse('ASSET_TOO_LARGE', 'all textures together');
     return [a.digest, bytes];
   });
 }
@@ -73,7 +77,7 @@ function checkedAssets(q: OfflineRequest): [string, Uint8Array][] {
 function run(q: OfflineRequest, folder: string): Promise<void> {
   return new Promise((done, fail) => {
     // Nothing of the caller's environment is passed on: it may hold secrets, and Blender reads settings from it.
-    const child = spawn(q.python, ['-I', SCRIPT, folder], { cwd: folder, detached: true, stdio: ['ignore', 'ignore', 'pipe'], env: { PATH: '/usr/bin:/bin', HOME: folder, TMPDIR: folder, BLENDER_USER_RESOURCES: folder } });
+    const child = spawn(q.python, ['-I', join(folder, 'blender.py'), folder, String(Math.ceil(q.timeoutMs / 1e3) + 5), String(process.pid)], { cwd: folder, detached: true, stdio: ['ignore', 'ignore', 'pipe'], env: { PATH: '/usr/bin:/bin', HOME: folder, TMPDIR: folder, BLENDER_USER_RESOURCES: folder } });
     let why: Refusal | null = null, tail = '';
     const kill = (r: Refusal): void => { why ??= r; if (child.pid) try { process.kill(-child.pid, 'SIGKILL'); } catch { /* It has already ended. */ } };
     const timer = setTimeout(() => kill(new Refusal('TIMED_OUT', `no picture after ${q.timeoutMs} ms`)), q.timeoutMs);
@@ -94,24 +98,34 @@ function run(q: OfflineRequest, folder: string): Promise<void> {
   });
 }
 
-export async function renderOffline(q: OfflineRequest): Promise<OfflineStill> {
+/** Whether the file shows the linear picture: every value within one step of its place on the sRGB curve. */
+function shows(png: Uint8Array, { width, height, linear }: LinearImage): boolean {
+  const file = readRgb(png);
+  return file !== null && file.width === width && file.height === height
+    && file.pixels.every((v, i) => Math.abs(v - 255 * srgbEncode(Math.min(1, Math.max(0, linear[i]!)))) <= 1.001);
+}
+
+export async function renderOffline(asked: OfflineRequest): Promise<OfflineStill> {
+  // The caller may change its objects while the picture is drawn. What is described afterwards has to be what was drawn.
+  const q: OfflineRequest = { ...asked, scene: structuredClone(asked.scene), expected: { ...asked.expected }, settings: structuredClone(asked.settings) };
   const scene = sceneDigest(q.scene), wrong = settingProblems(q.settings);
   if (wrong.length) throw new EvaluationRefused(wrong);
   if (!Number.isSafeInteger(q.timeoutMs) || q.timeoutMs < 1 || q.timeoutMs > 86_400_000) throw new EvaluationRefused([problem('timeout', 'timeoutMs')]);
   if (q.expected.revision !== q.scene.revision || q.expected.digest !== scene) refuse('STALE_SCENE', `revision ${q.expected.revision} was asked for, this is another state of the scene`);
-  const files = checkedAssets(q), started = performance.now(), folder = mkdtempSync(join(tmpdir(), 'sceno-still-'));
+  const code = readFileSync(SCRIPT), files = checkedAssets(q), started = performance.now(), folder = mkdtempSync(join(tmpdir(), 'sceno-still-'));
   try {
     const input = canonical({ ...q.scene, render: q.settings });
+    writeFileSync(join(folder, 'blender.py'), code);
     writeFileSync(join(folder, 'scene.json'), input);
     for (const [name, bytes] of files) writeFileSync(join(folder, `${name}.png`), bytes);
     await run(q, folder);
-    return collect(q, folder, scene, sha256(input), (performance.now() - started) / 1e3);
+    return collect(q, folder, scene, sha256(code), sha256(input), (performance.now() - started) / 1e3);
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }
 }
 
-function collect(q: OfflineRequest, folder: string, scene: string, input: string, total: number): OfflineStill {
+function collect(q: OfflineRequest, folder: string, scene: string, script: string, input: string, total: number): OfflineStill {
   const { width, height, samples, seed } = q.settings, s = q.scene;
   const read = (name: string): Buffer => { try { return readFileSync(join(folder, name)); } catch { return refuse('RENDER_FAILED', `${name} is missing`); } };
   const report = JSON.parse(read('report.json').toString('utf8')) as { sceneSha256: string; renderer: OfflineReceipt['renderer']; runtime: RenderManifest['runtime']; processor: string; seconds: { build: number; draw: number; mask: number }; peakMemoryBytes: number };
@@ -127,15 +141,16 @@ function collect(q: OfflineRequest, folder: string, scene: string, input: string
     renderer: { name: report.renderer.name, version: report.renderer.version, sourceSha: report.renderer.build }, runtime: report.runtime,
     device: { executed: 'cpu', vendor: null, adapter: report.processor, driver: null, claimed: 'cpu' }, request: { backend: q.settings.backend, fallbackAllowed: false },
     // Bounces belong to how the picture is made, so they are part of the colour configuration that has to be equal.
-    seed, samples, width, height, color: { ...COLOR, configDigest: digest({ ...COLOR, bounces: q.settings.bounces }) }, exposure: 1, toneMap: 'none', environment: 'none', backgroundLinear: s.background,
+    seed, samples, width, height, color: { ...COLOR, configDigest: digest({ ...COLOR, bounces: q.settings.bounces }) }, exposure: 1, toneMap: 'none', environment: s.ambient.some((v) => v > 0) ? digest({ ambient: s.ambient }) : 'none', backgroundLinear: s.background,
     output: { linearDigest: linear, fileSha256: sha256(png) },
   };
   const wrong = [...validateManifest(manifest), ...imageProblems(image, 'image')];
   if (wrong.length) throw new EvaluationRefused(wrong);
+  if (!shows(png, image)) refuse('RENDER_FAILED', 'the PNG file does not show the picture that was drawn');
   return {
     render: { manifest, image }, png,
     receipt: {
-      schema: 'sceno.model.offline-render/v1', manifest: digest(manifest), scene, settings: q.settings, script: sha256(readFileSync(SCRIPT)), input, linear, picture: sha256(png),
+      schema: 'sceno.model.offline-render/v1', manifest: digest(manifest), scene, settings: q.settings, script, input, linear, picture: sha256(png),
       renderer: report.renderer, processor: report.processor, seconds: { ...report.seconds, total }, peakMemoryBytes: report.peakMemoryBytes,
     },
   };

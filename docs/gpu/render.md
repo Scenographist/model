@@ -13,12 +13,13 @@ A scene may come from anywhere, so it is data only. There are no paths, scripts 
 | Refused | Code |
 | --- | --- |
 | Another revision or content than the caller expects | `STALE_SCENE` |
-| Texture missing, with other content, not a PNG, or too large | `ASSET_MISSING`, `ASSET_CHANGED`, `ASSET_UNREADABLE`, `ASSET_TOO_LARGE` |
+| Texture missing, with other content, not a PNG, or too large alone or together | `ASSET_MISSING`, `ASSET_CHANGED`, `ASSET_UNREADABLE`, `ASSET_TOO_LARGE` |
 | Unknown colour space, broken geometry, camera, light or limit | `EVALUATION_REFUSED`, with every place named |
+| Two surfaces in the same place, where the camera sees them | `SURFACES_COINCIDE` |
 | Time is up, or the caller stops it | `TIMED_OUT`, `CANCELLED` |
 | The renderer is missing, fails, dies or read something else | `RENDERER_MISSING`, `RENDER_FAILED`, `RENDERER_LOST`, `INPUT_CHANGED` |
 
-The renderer runs as its own process in a new folder, sees none of the caller's environment, and is killed with everything it started. It is not a sandbox: it runs as the same user and could reach the network.
+The renderer runs as its own process in a new folder, sees none of the caller's environment, and is killed with everything it started. If the caller itself is killed, the renderer ends too, on Linux at once and elsewhere when its time is up, but its folder stays. The scene and the script are copied before drawing starts, so changes made meanwhile are neither drawn nor described. It is not a sandbox: it runs as the same user and could reach the network.
 
 ## Evidence
 
@@ -33,8 +34,9 @@ Measured on 26 December 2026 with Blender 5.3.1 on an Intel Xeon at 2.10 GHz, on
 | --- | --- |
 | Floor under a point lamp, a sun and even light, against the formulas | 7,646 pixels each; at most 0.5% off under the lamp, where a pixel covers an area; 0.0001% under the others |
 | Which object is in each pixel, against pinhole geometry | no pixel different |
+| Four corners of a texture, a spot with a hard and a soft edge, glow, polished metal with and without a bounce, background, near and far, and a target 10 µm away 1 km from the origin | the file's own bytes and the formulas: within 1% for the spot and the metal, 0.01% for the others |
 | Drawn again, with one thread for four | every value and both files the same |
-| The PNG against the sRGB curve | within one step of 255 |
+| The PNG against the sRGB curve | within one step of 255. This is checked for every still, and one that differs is refused |
 
 Then the scene was drawn wrong in one way at a time, and offered as if it were right:
 
@@ -51,7 +53,11 @@ Then the scene was drawn wrong in one way at a time, and offered as if it were r
 
 Each was rejected. When the change is declared in the manifest, the pair is blocked before any pixel is compared. [The receipt](evidence/offline-still.json) holds the digests, versions, times and peak memory: 1.1 s from call to result, 0.4 s of it drawing, and 502 MB.
 
+**A review found that the first version passed its tests with textures turned over and spots, glow and background wrong,** because only the floor was compared with formulas. Those faults and four more were then put in one at a time, and each is found now.
+
 ## Limits
+
+- Surfaces in the same place shade each other and turn black in Cycles. At most 40,000 pixels are looked through, so a small overlap can be missed. Move one of them by 0.1 mm.
 
 - `camera-drift` is a hint. It appears when more than half of the objects moved. A camera 5 cm off was rejected, but as three moved objects.
 - The comparison limits are not calibrated. A pair needs the same seed: another seed gives other noise, and is blocked.
@@ -60,4 +66,4 @@ Each was rejected. When the change is declared in the manifest, the pair is bloc
 - Nothing converts a product take into this scene yet.
 - Blender is under the GPL. It is run as a separate program and is not part of this repository. Nobody has reviewed that legally.
 
-To take this back, delete `gpu/render`, `scene.ts`, `offline.ts` and their tests, and restore the 40 digits in `manifest.ts`.
+To take this back, delete `gpu/render`, `scene.ts`, `offline.ts`, `png.ts` and their tests, and restore the 40 digits in `manifest.ts`.

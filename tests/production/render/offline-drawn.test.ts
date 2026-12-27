@@ -4,29 +4,19 @@
  * then the scene is drawn wrong in one way at a time.
  */
 import assert from 'node:assert/strict';
-import { writeFileSync } from 'node:fs';
+import { spawn, spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
-import { inflateSync } from 'node:zlib';
+import { fileURLToPath } from 'node:url';
 import { digest, sha256 } from '../../../src/evaluation/contracts/index.ts';
-import { compareRenders, comparisonProfile, profileDigest, renderOffline, srgbEncode, type OfflineScene, type OfflineStill, type Render } from '../../../src/production/render/index.ts';
+import { compareRenders, comparisonProfile, profileDigest, readRgb, renderOffline, srgbDecode, srgbEncode, type OfflineScene, type OfflineStill, type Render, type Triple } from '../../../src/production/render/index.ts';
 import { FLOOR, LAMP, onFloor, png, request, scene, SETTINGS } from './offline-scene.ts';
 
 const python = process.env.SCENO_BPY_PYTHON ?? '', skip = python ? false : 'SCENO_BPY_PYTHON is not set: no offline renderer was run';
 const { width: W, height: H } = SETTINGS;
 const compare = (reference: Render, candidate: Render) => compareRenders({ reference, candidate, approvedReference: digest(reference.manifest), profileId: 'offline-still-cpu', approvedProfile: profileDigest(comparisonProfile('offline-still-cpu')) });
-/** The rows of an 8-bit RGB PNG. */
-function display(file: Uint8Array): Buffer {
-  const b = Buffer.from(file), data: Buffer[] = [];
-  for (let at = 8; at < b.length; at += b.readUInt32BE(at) + 12) if (b.toString('latin1', at + 4, at + 8) === 'IDAT') data.push(b.subarray(at + 8, at + 8 + b.readUInt32BE(at)));
-  const raw = inflateSync(Buffer.concat(data)), line = W * 3, out = Buffer.alloc(line * H);
-  for (let y = 0; y < H; y++) for (let x = 0; x < line; x++) {
-    const left = x < 3 ? 0 : out[y * line + x - 3]!, up = y ? out[(y - 1) * line + x]! : 0, corner = y && x >= 3 ? out[(y - 1) * line + x - 3]! : 0, p = left + up - corner;
-    const paeth = Math.abs(p - left) <= Math.abs(p - up) && Math.abs(p - left) <= Math.abs(p - corner) ? left : Math.abs(p - up) <= Math.abs(p - corner) ? up : corner;
-    out[y * line + x] = raw[y * (line + 1) + 1 + x]! + [0, left, up, (left + up) >> 1, paeth][raw[y * (line + 1)]!]!;
-  }
-  return out;
-}
-
 test('brightness and place agree with sums done by hand', { skip, timeout: 60_000 }, async (t) => {
   const bare = (lights: OfflineScene['lights'], ambient = 0): OfflineScene => ({ ...scene(), objects: scene().objects.slice(0, 1), lights, ambient: [ambient, ambient, ambient] });
   const sun = { id: 'sun', kind: 'sun' as const, position: [0, 4, 0] as [number, number, number], target: [3, 0, 0] as [number, number, number], color: [1, 0.5, 0.25] as [number, number, number], intensity: 2, coneDeg: null, softness: null };
@@ -57,6 +47,65 @@ test('brightness and place agree with sums done by hand', { skip, timeout: 60_00
   });
 });
 
+test('textures, spots, glow, metal, background, near and far agree with sums done by hand', { skip, timeout: 60_000 }, async () => {
+  // Seen from 4 m above, looking straight down: right is +X and up in the picture is −Z.
+  type Part = Partial<OfflineScene>; const base = scene(), color: Triple = [0.5, 0.4, 0.3];
+  const plate = (y = 0): OfflineScene['objects'][number] => ({ id: 'plate', material: 'm', positions: [[-2, y, -2], [2, y, -2], [2, y, 2], [-2, y, 2]], triangles: [[0, 3, 2], [0, 2, 1]], uvs: [[0, 0], [1, 0], [1, 1], [0, 1]] });
+  const material = (over: Partial<OfflineScene['materials'][number]>): Part => ({ materials: [{ id: 'm', kind: 'matte', color, roughness: 1, metallic: 0, texture: null, ...over }] });
+  const down = (part: Part, over: Partial<OfflineScene['camera']> = {}): OfflineScene => ({ ...base, camera: { ...base.camera, position: [0, 4, 0], target: [0, 0, 0], verticalFovDeg: 40, ...over }, objects: [plate()], lights: [], assets: [], ambient: [0, 0, 0], ...material({}), ...part });
+  const spot = (softness: number): Part => ({ lights: [{ id: 'spot', kind: 'spot', position: [0, 2, 0], target: [0, 0, 0], color: [1, 0.5, 1], intensity: 20, coneDeg: 40, softness }] });
+  const at = async (s: OfflineScene, points: [number, number][], bounces = 0): Promise<number[][]> => {
+    const { image } = (await renderOffline(request(python, s, { settings: { ...SETTINGS, samples: 16, bounces, threads: 1 } }))).render;
+    // Points in metres on a plate that is 4 m below the camera.
+    const scale = H / 2 / (4 * Math.tan(Math.PI / 9));
+    return points.map(([x, z]) => { const i = Math.floor(H / 2 + z * scale) * W + Math.floor(W / 2 + x * scale); return [...image.linear.subarray(i * 3, i * 3 + 3)]; });
+  };
+  const close = (got: number[][], want: number[][], what: string, within = 0.005): void => got.forEach((g, i) => g.forEach((v, ch) => assert.ok(Math.abs(v - want[i]![ch]!) <= within * want[i]![ch]! + 1e-6, `${what} ${i}: ${g} for ${want[i]}`)));
+  const ring = (r: number): [number, number][] => [[r, 0], [-r, 0], [0, r], [0, -r]], none = [0, 0, 0];
+  const lit = (r: number): number[] => color.map((c, ch) => (c / Math.PI) * 20 * [1, 0.5, 1][ch]! * 2 / Math.hypot(r, 2) ** 3);
+  const print: Part = { assets: base.assets, ambient: [1, 1, 1], ...material({ texture: 'poster-file', color: [1, 1, 0.5] }) };
+  const ceiling: Part = { objects: [plate(), { ...plate(9), id: 'ceiling', material: 'lamp' }], materials: [{ id: 'm', kind: 'standard', color, roughness: 0, metallic: 1, texture: null }, { id: 'lamp', kind: 'glow', color: [3, 2, 1], roughness: 1, metallic: 0, texture: null }] };
+  const texel = (r: number, g: number, b: number): number[] => [srgbDecode(r / 255), srgbDecode(g / 255), srgbDecode(b / 255) / 2];
+  await Promise.all([
+    // The four corners of the poster file, by its own bytes.
+    at(down(print), [[-0.7, -0.7], [0.7, -0.7], [-0.7, 0.7], [0.7, 0.7]]).then((g) => close(g, [texel(200, 30, 30), texel(30, 160, 60), texel(40, 60, 190), texel(128, 128, 128)], 'texture', 1e-4)),
+    // A cone of 40° reaches 0.728 m from its middle, 2 m below.
+    at(down(spot(0)), [[0, 0], ...ring(0.6), ...ring(0.85)]).then((g) => close(g, [lit(0), ...ring(0.6).map(() => lit(0.6)), ...ring(0.85).map(() => none)], 'spot', 0.01)),
+    at(down(spot(1)), [[0.6, 0]]).then(([g]) => assert.ok(g![0]! > 0 && g![0]! < 0.7 * lit(0.6)[0]!, `a soft edge: ${g}`)),
+    at(down(material({ kind: 'glow', color: [3, 2, 1] })), [[0, 0]]).then((g) => close(g, [[3, 2, 1]], 'glow', 1e-4)),
+    // A polished metal shows the ceiling, times its own colour. Without a bounce there is nothing to see in it.
+    at(down(ceiling), [[0.3, 0.3]], 1).then((g) => close(g, [[1.5, 0.8, 0.3]], 'metal', 0.01)),
+    at(down({ ...ceiling, objects: [plate(), { ...plate(9), id: 'ceiling' }], ambient: [1, 1, 1] }), [[0.3, 0.3]], 0).then((g) => close(g, [none], 'metal without a bounce')),
+    at(down({}, { far: 3.5 }), [[0, 0]]).then((g) => close(g, [base.background], 'beyond far', 1e-4)),
+    at(down({ ambient: [1, 1, 1] }, { near: 4.5 }), [[0, 0]]).then((g) => close(g, [base.background], 'before near', 1e-4)),
+    // Far from the origin a target 10 µm away still says where to look.
+    at(down({ ambient: [1, 1, 1], objects: [{ ...plate(), positions: plate().positions.map(([x, y, z]): Triple => [x + 1000, y, z + 1000]) }] }, { position: [1000, 4, 1000], target: [1000, 3.99999, 1000] }), [[0, 0]]).then((g) => close(g, [color], 'near target', 1e-4)),
+  ]);
+});
+
+test('surfaces in the same place are refused where the camera sees them', { skip, timeout: 60_000 }, async () => {
+  const s = scene(), sheet = { ...s.objects[4]!, material: 'paint' }, other = (o: Partial<typeof sheet>): OfflineScene => ({ ...s, objects: [...s.objects, { ...sheet, id: 'sheet', ...o }] });
+  const quick = { settings: { ...SETTINGS, samples: 1, threads: 1 } };
+  // The scene itself has a plinth and a case that stand on the floor. That is not refused, and the other tests draw it.
+  await Promise.all([
+    { triangles: sheet.triangles.map(([a, b, c]): Triple => [c, b, a]) }, // The other side of the same sheet.
+    { triangles: [[0, 3, 1], [1, 3, 2]] as Triple[] }, // Cut along the other diagonal.
+    { positions: sheet.positions.map(([x, y, z]): Triple => [x + 0.5, y + 0.3, z]) }, // Half over it.
+  ].map((o) => assert.rejects(renderOffline(request(python, other(o), quick)), /SURFACES_COINCIDE: (poster and sheet|sheet and poster)/)));
+  const beside = sheet.positions.map(([x, y, z]): Triple => [x + 1, y, z]), before = sheet.positions.map(([x, y, z]): Triple => [x, y, z + 1e-4]);
+  await Promise.all([beside, before].map((positions) => renderOffline(request(python, other({ positions }), quick))));
+});
+
+test('the renderer ends when its caller dies', { skip: skip || (process.platform !== 'linux' && 'needs Linux'), timeout: 30_000 }, async () => {
+  const long = { width: 1920, height: 1080, samples: 4096 }, code = `const { renderOffline } = await import(${JSON.stringify(new URL('../../../src/production/render/index.ts', import.meta.url).href)}); const { request, SETTINGS } = await import(${JSON.stringify(new URL('./offline-scene.ts', import.meta.url).href)}); await renderOffline(request(${JSON.stringify(python)}, undefined, { settings: { ...SETTINGS, ...${JSON.stringify(long)} } }));`;
+  const TMPDIR = mkdtempSync(join(tmpdir(), 'orphan-')), running = (): string => spawnSync('pgrep', ['-f', TMPDIR], { encoding: 'utf8' }).stdout.trim();
+  const caller = spawn(process.execPath, ['--input-type=module', '-e', code], { env: { ...process.env, TMPDIR }, stdio: 'ignore' }), until = async (ok: () => boolean): Promise<void> => { while (!ok()) { assert.equal(caller.exitCode, null, 'the caller ended by itself'); await new Promise((r) => setTimeout(r, 50)); } };
+  // Long enough for the script to have asked for its end. The case of a caller that is dead by then is the last line.
+  try { await until(() => running() !== ''); await new Promise((r) => setTimeout(r, 700)); caller.kill('SIGKILL'); await until(() => running() === ''); await new Promise((r) => setTimeout(r, 1_000)); assert.equal(running(), ''); } finally { caller.kill('SIGKILL'); rmSync(TMPDIR, { recursive: true, force: true }); }
+  const script = fileURLToPath(new URL('../../../gpu/render/blender.py', import.meta.url));
+  assert.equal(spawnSync(python, ['-I', script, '/nowhere', '20', '1']).status, 4);
+});
+
 test('a still repeats exactly, and one drawn wrong is rejected however alike the whole picture is', { skip, timeout: 110_000 }, async (t) => {
   const draw = (s: OfflineScene, over: Partial<typeof SETTINGS> = {}, assets?: Map<string, Uint8Array>): Promise<OfflineStill> => renderOffline(request(python, s, { settings: { ...SETTINGS, ...over }, ...(assets ? { assets } : {}) }));
   const right = await draw(scene()), again = await draw(scene(), { threads: 1 });
@@ -69,7 +118,7 @@ test('a still repeats exactly, and one drawn wrong is rejected however alike the
   assert.ok(right.receipt.peakMemoryBytes > 1e8 && right.receipt.seconds.draw > 0);
 
   // The picture for people is the linear one through the sRGB curve, and nothing else.
-  const shown = display(right.png);
+  const shown = Buffer.from(readRgb(right.png)!.pixels);
   let off = 0;
   right.render.image.linear.forEach((v, i) => { off = Math.max(off, Math.abs(shown[i]! - srgbEncode(v) * 255)); });
   assert.ok(off <= 1, `a pixel is ${off} steps from the curve`);

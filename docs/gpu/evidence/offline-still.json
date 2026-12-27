@@ -7,7 +7,7 @@
  },
  "right": {
   "schema": "sceno.model.offline-render/v1",
-  "manifest": "11c4688b6e251e9e8755f4d7921c59ba8ddaafd51f1af830655c31acd1a5b467",
+  "manifest": "ef9d43a2062ed126924e88e9c71dd40b0a1e58e88e5c39fa4210362b4e343b2d",
   "scene": "13e33a1b340bf9f172ad5b35844ba0b50c6eb6030f06ce632505b6ca05e03c93",
   "settings": {
    "backend": "cpu",
@@ -18,9 +18,9 @@
    "bounces": 2,
    "threads": 4
   },
-  "script": "0302c5b8b442f98ef9436bd56b03aee5f8cf0f93fa847cf89b0ccc2bc3b2318f",
+  "script": "f03ac5f762b5c7ccdd76a4a1788b3e8525992c58ab3c3b8b0b63efc0e158e07d",
   "input": "b682417750e9a24475c769ff399d6b0d9a1b94a6e207c7ec405ed8f8fa9b18c4",
-  "linear": "68fbac9e03500444b53f6f6c42f3133376b58953a031f2a856c46093295461cc",
+  "linear": "eae45c0fc57322e102cf0bc756bb436a95faeddc4dfe9d99aaf487a81ef95d90",
   "picture": "812d690b3fe8c681da38d801a7f359a60981cc4c6d234af1ff99530fae54f1e3",
   "renderer": {
    "name": "Blender Cycles",
@@ -29,15 +29,15 @@
   },
   "processor": "Intel(R) Xeon(R) Processor @ 2.10GHz",
   "seconds": {
-   "build": 0.641286453000248,
-   "draw": 0.4223874199997226,
-   "mask": 0.014329619000363891,
-   "total": 1.1202828519999999
+   "build": 0.6943401589996938,
+   "draw": 0.5493367879998914,
+   "mask": 0.016741675000048417,
+   "total": 1.307232629
   },
-  "peakMemoryBytes": 502165504
+  "peakMemoryBytes": 308830208
  },
  "again": {
-  "linear": "68fbac9e03500444b53f6f6c42f3133376b58953a031f2a856c46093295461cc",
+  "linear": "eae45c0fc57322e102cf0bc756bb436a95faeddc4dfe9d99aaf487a81ef95d90",
   "picture": "812d690b3fe8c681da38d801a7f359a60981cc4c6d234af1ff99530fae54f1e3",
   "status": "accepted"
  },

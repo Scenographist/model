@@ -42,7 +42,7 @@ export interface RenderManifest {
   color: ColorPipeline;
   exposure: number;
   toneMap: string;
-  /** Digest of the environment map, or `none`. */
+  /** Digest of the environment map, or of the even light of an offline scene, or `none`. */
   environment: string;
   backgroundLinear: Triple;
   /** Digest of the linear pixels and object mask (see image.ts), and of the display file when there is one. */
