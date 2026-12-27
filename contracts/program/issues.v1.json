@@ -1,7 +1,7 @@
 {
  "schema": "scenographist-model.issue-record/v1",
  "export": {
-  "at": "2026-12-27T13:03:04.246Z",
+  "at": "2026-12-27T13:54:48.231Z",
   "main": "42bf2e533b61aeea62765c919a43f06a724b6461",
   "issues": [
    {
@@ -667,7 +667,7 @@
    {
     "number": 210,
     "title": "Work out the state of every issue from one checked record",
-    "head": "f8747c93875299002f8c44c84245d752c015f9af",
+    "head": "8d6144862c9b44b651c9c4b54cba6fcb9831be0d",
     "base": "main",
     "branch": "s06/stage-refresh",
     "checks": "waiting"
@@ -699,7 +699,7 @@
    {
     "number": 251,
     "title": "Find compute devices and run bounded kernels on them",
-    "head": "dab0b759e0d87e6dcefc79371683c89f721c0a47",
+    "head": "7efc9f5fe59040d4e9d34363ed7b726d813812bd",
     "base": "main",
     "branch": "claude/216-gpu-capabilities",
     "checks": "waiting"
@@ -707,7 +707,7 @@
    {
     "number": 252,
     "title": "Find the nearest box per ray on a device, with the answers of f64",
-    "head": "fb305c672be0849004e2778fc9d776627373122f",
+    "head": "771f663820b92d654a9762aea90b5161bc303ee3",
     "base": "main",
     "branch": "claude/237-ray-boxes",
     "checks": "waiting"
@@ -771,7 +771,7 @@
    {
     "number": 260,
     "title": "Check Rust, Python and the channel between them",
-    "head": "d5b35b3ef3fcf80f87fe4fd5357ac1b3acd1bfe0",
+    "head": "7cabfc61662934523a2663589b93395e4b9b5024",
     "base": "main",
     "branch": "s06/native-ci",
     "checks": "waiting"
@@ -947,7 +947,7 @@
    {
     "number": 282,
     "title": "Run native work under the product's agent, with receipts and reproducible bundles",
-    "head": "eb7ad2aa2cdbf9861109373d148549fc039be039",
+    "head": "09f1e4732e904d67da7dc9b97f1068df4b97ae9a",
     "base": "main",
     "branch": "claude/244-worker",
     "checks": "waiting"
@@ -987,7 +987,7 @@
    {
     "number": 296,
     "title": "Do not merge: all open branches together, for the checks",
-    "head": "1a1bebe63981383644368976f067681809ca7682",
+    "head": "c84bad42f01cf98b4c18617dd1f3458592fd6638",
     "base": "main",
     "branch": "s06/integration",
     "checks": "waiting"
@@ -995,7 +995,7 @@
    {
     "number": 297,
     "title": "Let sceno-native speak the shared protocol, and drop its own frames",
-    "head": "3733b59a19b7e7ebc27c7c4e62d4e7bfc4cfa515",
+    "head": "809a7e1d1f0a9e4e2100e773b51e4546db23f33e",
     "base": "s06/integration",
     "branch": "s06/one-protocol",
     "checks": "waiting"
@@ -1027,7 +1027,7 @@
    {
     "number": 301,
     "title": "Connect layouts, boxes, the planner and the scene context to the model service, in shadow",
-    "head": "7fe4d5af04ff4029095d5cd218ed953f3cb12d7e",
+    "head": "6c0ca2c5e93d72331cd5a9e907e4342b5001534b",
     "base": "s06/one-protocol",
     "branch": "s06/service-wiring",
     "checks": "waiting"
@@ -1083,7 +1083,7 @@
    {
     "number": 308,
     "title": "Benchmark ten kinds of native work, frozen before the first run",
-    "head": "8889ce73601f86c7fee033a000f17d91c7497429",
+    "head": "d50a2cfa13202f83f7cbbd2ef152cea8ea97410a",
     "base": "s06/service-wiring",
     "branch": "s06/bench-classes",
     "checks": "waiting"
@@ -1107,7 +1107,7 @@
    {
     "number": 311,
     "title": "Rehearse the merge of all native branches in a throwaway repository",
-    "head": "139febdb7382523eec49fd2d588e1665efe9190a",
+    "head": "f6d19dcd13c29ebd4e135fc0606e5b409a22973d",
     "base": "main",
     "branch": "s06/stack-rehearsal",
     "checks": "waiting"
@@ -1128,9 +1128,9 @@
    ]
   },
   "stack": {
-   "commit": "8889ce73601f86c7fee033a000f17d91c7497429",
-   "verdict": "failed",
-   "text": "3,603 TypeScript tests, 4,108 with the product at the pin, and all Python and Rust tests pass. One check fails: the source of sceno-gpu is not formatted (#216, #237).",
+   "commit": "d50a2cfa13202f83f7cbbd2ef152cea8ea97410a",
+   "verdict": "complete",
+   "text": "3,608 TypeScript tests, 4,113 with the product at the pin, 890 Rust tests and about 770 Python tests pass, and none fails. [What ran and what did not](https://github.com/Scenographist/model/blob/s06/stack-rehearsal/docs/native-migration/integration.md).",
    "heads": [
     {
      "pull": 249,
@@ -1146,11 +1146,11 @@
     },
     {
      "pull": 260,
-     "head": "d5b35b3ef3fcf80f87fe4fd5357ac1b3acd1bfe0"
+     "head": "7cabfc61662934523a2663589b93395e4b9b5024"
     },
     {
      "pull": 210,
-     "head": "d63108bb956376774b81c52c3496d2f6cad6d0b8"
+     "head": "8d6144862c9b44b651c9c4b54cba6fcb9831be0d"
     },
     {
      "pull": 202,
@@ -1262,11 +1262,11 @@
     },
     {
      "pull": 252,
-     "head": "fb305c672be0849004e2778fc9d776627373122f"
+     "head": "771f663820b92d654a9762aea90b5161bc303ee3"
     },
     {
      "pull": 251,
-     "head": "dab0b759e0d87e6dcefc79371683c89f721c0a47"
+     "head": "7efc9f5fe59040d4e9d34363ed7b726d813812bd"
     },
     {
      "pull": 257,
@@ -1282,7 +1282,7 @@
     },
     {
      "pull": 282,
-     "head": "eb7ad2aa2cdbf9861109373d148549fc039be039"
+     "head": "09f1e4732e904d67da7dc9b97f1068df4b97ae9a"
     },
     {
      "pull": 271,
@@ -1342,19 +1342,19 @@
     },
     {
      "pull": 308,
-     "head": "8889ce73601f86c7fee033a000f17d91c7497429"
+     "head": "d50a2cfa13202f83f7cbbd2ef152cea8ea97410a"
     },
     {
      "pull": 301,
-     "head": "7fe4d5af04ff4029095d5cd218ed953f3cb12d7e"
+     "head": "6c0ca2c5e93d72331cd5a9e907e4342b5001534b"
     },
     {
      "pull": 297,
-     "head": "3733b59a19b7e7ebc27c7c4e62d4e7bfc4cfa515"
+     "head": "809a7e1d1f0a9e4e2100e773b51e4546db23f33e"
     },
     {
      "pull": 296,
-     "head": "1a1bebe63981383644368976f067681809ca7682"
+     "head": "c84bad42f01cf98b4c18617dd1f3458592fd6638"
     }
    ]
   }
