@@ -58,7 +58,7 @@ export function nativeGrant(given: RuntimeProfile, overrides: Partial<NativeGran
     license: { spdx: 'Apache-2.0', textDigest: sha256('synthetic licence'), reviewedBy: 'reviewer', permits: ['evaluation'] },
     purpose: 'evaluation', scope: SCOPE, machine: MACHINE,
     budgets: { memoryBytes: memory.limitBytes, contextTokens: identity.contextTokens, outputTokens: limits.maxOutputTokens, wallMs: limits.maxWallMs, requests: 100 },
-    egress: 'none', requestedBy: 'agent', approvedBy: 'owner', epoch: 1, notBefore: FIXTURE_EPOCH, expiresAt: FIXTURE_EPOCH + 86_400_000,
+    tools: [], egress: 'none', requestedBy: 'agent', approvedBy: 'owner', epoch: 1, notBefore: FIXTURE_EPOCH, expiresAt: FIXTURE_EPOCH + 86_400_000,
     ...overrides,
   };
 }

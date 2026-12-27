@@ -164,6 +164,7 @@ export class ModelService {
     const { identity, memory } = this.#o.gateway.profile;
     if (this.#cancelled.has(`${request.caller.accountId} ${request.cancellationId}`)) return { code: 'CANCELLED', message: 'it was cancelled before it started' };
     if (request.model.id !== identity.modelId || request.model.revision !== identity.modelDigest) return { code: 'MODEL_NOT_SERVED', message: 'this service holds another model or revision' };
+    try { this.#o.gateway.requireTools(request.tools); } catch { return { code: 'TOOL_NOT_GRANTED', message: 'the approval of this model does not name one of these tools' }; }
     if (memory.requiredBytes > request.budget.maxMemoryBytes) return { code: 'RESOURCE_BUDGET', message: 'the model needs more memory than the request allows' };
     try {
       checkSchema(parseStrictJson(request.output.schemaText));
