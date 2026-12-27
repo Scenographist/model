@@ -713,7 +713,8 @@
     "every layout that is given passes the reference, also for a way through a door",
     "stale, without a scale, misspelt and about nothing",
     "the same layouts, ids, values and proofs as the reference, for 50 random questions without a search for a way",
-    "ways, routes and sight never say the opposite of the exact reference"
+    "ways, routes and sight never say the opposite of the exact reference",
+    "where a short move is proved to be too little, none of many places helps"
    ],
    "groups": [],
    "reasons": [
