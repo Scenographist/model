@@ -38,8 +38,12 @@ def _dataset(root: Path, check: bool) -> dict[str, object]:
 
 def _times() -> dict[str, object]:
     from .evaluation.compare import times  # noqa: PLC0415
+    from .ranker.model import build  # noqa: PLC0415
+    from .ranker.scorer import LearnedScorer  # noqa: PLC0415
 
-    return dict(times())
+    # The time does not depend on what the numbers are, so random ones will do.
+    rankers = {f"{a}:random-weights": LearnedScorer(build(a, 1), "random") for a in ("pairwise-linear/1", "compact-set/1")}
+    return dict(times(rankers))
 
 
 def _evaluate(root: Path, check: bool) -> dict[str, object]:

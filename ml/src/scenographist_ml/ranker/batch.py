@@ -15,8 +15,7 @@ from ..runtime.tensors import Placement, bounded_shape, checked
 MAX_BATCH = 256
 #: What one unit of each feature is divided by. Fixed by hand from the units, so nothing is learned from held-out data.
 _SCALE = {"moved": 5.0, "opCount": 4.0, "distanceMissMetres": 2.0, "heightMissMetres": 2.0, "cueMissSeconds": 5.0, "missImprovement": 5.0,
-          "tightestSlackMetres": 2.0, "neighbourChangeMetres": 5.0, "logObjects": 3.0, "logFloorArea": 5.0, "height": 5.0,
-          "candidates": 10.0}  # fmt: skip
+          "tightestSlackMetres": 2.0, "neighbourChangeMetres": 5.0, "logObjects": 3.0, "logFloorArea": 5.0, "height": 5.0,}  # fmt: skip
 
 
 @dataclass(frozen=True, slots=True)

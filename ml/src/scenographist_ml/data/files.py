@@ -92,11 +92,14 @@ def read_labels(value: object) -> Labels:
     return Labels(v["sample"], v["sampleSha256"], v["expected"], v["reason"], out)
 
 
-def read_split(root: Path, purpose: Purpose) -> list[tuple[Sample, Labels]]:
-    """The one split that this purpose may read, with every digest checked against the manifest."""
+def read_split(root: Path, purpose: Purpose, manifest_sha256: str | None = None) -> list[tuple[Sample, Labels]]:
+    """The one split that this purpose may read, with every digest checked against the manifest.
+
+    Whoever has a permission for one data set gives its digest, because a folder can be exchanged after the permission."""
     if purpose not in READS:
         raise Refusal("PURPOSE_REFUSED", "name training, selection or evaluation")
     manifest = read_manifest(root)
+    need(manifest_sha256 in (None, manifest["sha256"]), "DATASET_CHANGED", "not the data set that was named")
     out: list[tuple[Sample, Labels]] = []
     for name in READS[purpose]:
         entries = {e["id"]: e for e in manifest["entries"] if e["split"] == name}
