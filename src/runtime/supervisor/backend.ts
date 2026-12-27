@@ -27,7 +27,7 @@ export interface SupervisedOptions {
   readonly epoch: () => number;
   readonly deviceBytes: () => number | null;
   readonly clock: Clock;
-  /** Whether this machine can run it at all. Asked after the permission and before a process or a file. It throws a Refusal. */
+  /** Whether this machine can run it at all. Asked first, so that the answer is the real reason and not a missing memory figure. It throws a Refusal. */
   readonly supported?: () => void;
   /** Last look at the opened files, before the process gets them. It throws a Refusal. */
   readonly inspect?: (artifacts: Artifacts, profile: RuntimeProfile) => void;
@@ -73,11 +73,11 @@ export function supervisedBackend(options: SupervisedOptions): SupervisedBackend
       const { profile } = session;
       const { grant } = admission;
       if (!formats.includes(profile.format) || (folder === null) !== (profile.format === 'fixture') || profile.runtime.name !== runtime.name || profile.runtime.version !== runtime.version) throw new BackendError('IDENTITY_MISMATCH');
+      try { supported?.(); } catch (error) { throw error instanceof Refusal ? new BackendError(NAMED[error.code] ?? 'NOT_AUTHORIZED') : error; }
       if (denials().length) throw new BackendError('NOT_AUTHORIZED');
       // The process may hold what the grant allows and no more.
       if (launch.limits.memoryBytes > profile.memory.limitBytes) throw new BackendError('NOT_AUTHORIZED');
       try {
-        supported?.();
         owned = await supervisor.start({
           name, launch, signal, ready, authorize: denials,
           expected: { buildDigest: profile.runtime.buildDigest, launchDigest: grant?.runtime.launchDigest ?? '' },

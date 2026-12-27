@@ -25,8 +25,7 @@ const refusing: Platform = { ...linux, missing: () => [], command: () => { throw
 
 test('a machine that is not a Mac says so, and nothing is started or used instead', { skip: process.platform === 'darwin' ? 'this is a Mac' : false }, async () => {
   const r = rig({ host: discoverHost(), platform: refusing });
-  // The gateway gets no figure for Metal memory; the backend itself names the reason.
-  await assert.rejects(r.backend.load(r.profile, AbortSignal.timeout(5000)), (e: { failure?: string }) => ['HARDWARE_UNSUPPORTED', 'NOT_AUTHORIZED'].includes(e.failure!));
+  assert.equal(await refusal(r.gateway.load()), 'HARDWARE_UNSUPPORTED');
   assert.deepEqual([r.supervisor.receipts, r.backend.process], [[], null]);
   const cpu = rig({ device: 'cpu', platform: refusing });
   assert.equal(await refusal(cpu.gateway.load()), 'HARDWARE_UNSUPPORTED');
