@@ -46,36 +46,57 @@ No expected value comes from the Rust code.
 
 Plain `f64` arithmetic gets more than 100 of the 900 signs in space wrong, so the cases do test the exact part. 30,000 random meshes with odd numbers give an answer or a refusal and never a stop.
 
-`python3 scripts/native-mutants.py` damaged the crates in 36 ways for #221, one at a time. The tests notice all 36. In the first run 3 went unnoticed, and each of them led to a new test.
+`python3 scripts/native-mutants.py` damages the crates for #221 in 67 ways, one at a time. The tests notice all of them. Each change that went unnoticed at first led to a new test, with one exception: leaving out the check on opposite directions in the quick way for closed surfaces changes no answer in any test, because the walk around the vertices refuses the same meshes. That is seen and not proven, so the check stays.
 
 The TypeScript reference and this kernel were written with the same definitions in mind. A wrong definition would show only in the hand counts, the formulas and `mesh-oracle-exact.py`, which uses other mathematics.
 
 ## Speed and memory
 
-Measured on 26 December 2026, Intel Xeon 2.80 GHz, 4 cores, 16 GB, Node 22.24.0, Rust 1.97.0. One thread. A torus. Each number is the median of 3 reference runs (1 at a million faces) and 7 native runs, each in a process of its own; peaks are of the whole process, mesh included.
+Measured on 27 December 2026, Intel Xeon 2.10 GHz, 4 cores, 16 GB, Node 22.24.0, Rust 1.97.0. One thread. A torus. Each number is the median of 3 reference runs (1 at a million faces) and 41 native runs (9 at a million), each kind in a process of its own; peaks are of the whole process, mesh included. The receipt is `docs/native/evidence/geometry-speed-2026-12-27.json`.
 
-| Faces | Question | Reference | Native | Faster by | Reference peak | Native peak |
-|---|---|---|---|---|---|---|
-| 10,000 | topology | 149 ms | 1.3 ms | 114× | 149 MB | 4 MB |
-| 10,000 | volume | 81 ms | 1.3 ms | 62× | 95 MB | 3 MB |
-| 10,000 | solid | refuses | 40 ms | – | – | 4 MB |
-| 100,000 | topology | 1,348 ms | 15 ms | 92× | 444 MB | 10 MB |
-| 100,000 | volume | 546 ms | 13 ms | 41× | 168 MB | 5 MB |
-| 100,000 | solid | refuses | 266 ms | – | – | 17 MB |
-| 1,000,000 | topology | 14,692 ms | 162 ms | 91× | 1,551 MB | 78 MB |
-| 1,000,000 | volume | 5,686 ms | 131 ms | 43× | 402 MB | 26 MB |
-| 1,000,000 | solid | refuses | 2,010 ms | – | – | 130 MB |
+| Faces | Question | Reference | Native p50 | p95 | Faces a second | Reference peak | Native peak |
+|---|---|---|---|---|---|---|---|
+| 1,000 | topology | 13.6 ms | 0.04 ms | 0.04 ms | 27 M | 85 MB | 3 MB |
+| 1,000 | volume | 5.8 ms | 0.08 ms | 0.10 ms | 12 M | 77 MB | 3 MB |
+| 1,000 | solid | refuses | 4.6 ms | 4.9 ms | 0.2 M | – | 3 MB |
+| 10,000 | topology | 99 ms | 0.33 ms | 0.55 ms | 31 M | 150 MB | 4 MB |
+| 10,000 | volume | 49 ms | 0.82 ms | 0.85 ms | 12 M | 95 MB | 3 MB |
+| 10,000 | solid | refuses | 31 ms | 33 ms | 0.3 M | – | 4 MB |
+| 100,000 | topology | 1,085 ms | 6.1 ms | 6.8 ms | 16 M | 419 MB | 10 MB |
+| 100,000 | volume | 406 ms | 7.7 ms | 7.9 ms | 13 M | 168 MB | 5 MB |
+| 100,000 | solid | refuses | 212 ms | 232 ms | 0.5 M | – | 18 MB |
+| 1,000,000 | topology | 13,266 ms | 122 ms | 136 ms | 8 M | 1,529 MB | 72 MB |
+| 1,000,000 | volume | 4,029 ms | 86 ms | 87 ms | 12 M | 406 MB | 26 MB |
+| 1,000,000 | solid | refuses | 1,743 ms | 1,828 ms | 0.6 M | – | 147 MB |
 
-Through the program, with its start, the frame and the way back, the solid check takes 46, 286 and 2,196 ms.
+Through the program, with its start, the frame and the way back, the solid check takes 35, 220 and 1,706 ms. Making the frame in TypeScript takes 3, 17 and 213 ms more when the mesh comes as nested arrays.
 
-**Read this with care.** The reference was written to be clearly right: it uses fractions of `BigInt` and maps with text keys. A large part of the gain is the better method and not the language. A TypeScript version with the same filters and sorted arrays was not written, so nobody knows how much of the gain it would reach. What only this kernel does today is the solid check above 632 faces, where the reference would have to compare every pair.
+**Read this with care.** The reference was written to be clearly right: it uses fractions of `BigInt` and maps with text keys. A large part of the gain is the better method and not the language. The next section has a fair rival.
+
+### Topology against fast TypeScript
+
+[Pull request 279](https://github.com/Scenographist/model/pull/279) has a TypeScript version with typed arrays and one table, and asks the native process over its channel. A flat frame, its own mesh. Milliseconds, p50 / p95. Measured with that code and this kernel in one tree that was then thrown away:
+
+| Faces | Fast TypeScript | Native before, over the channel | Native now, over the channel | Kernel alone before | Now |
+|---|---|---|---|---|---|
+| 1,120 | 0.17 / 0.4 | 1.3 / 2.4 | 1.4 / 1.9 | 0.12 | 0.04 |
+| 10,416 | 1.8 / 2.6 | 3.6 / 4.7 | 2.9 / 4.0 | 1.12 | 0.49 |
+| 101,376 | 25.8 / 31.7 | 25.7 / 37.2 | 17.6 / 25.0 | 11.3 | 5.7 |
+| 988,800 | 391 / 412 | 268 / 357 | 211 / 250 | 141 | 102 |
+
+The TypeScript version answers less. It does not look for faces on a line, vertices in one place, or examples of a defect, and it takes meshes without repeated corners only. The kernel always answers everything.
+
+- **The goal of that pull request is not met**, so TypeScript stays the default: over the channel the kernel is slower at 10,000 faces, where it should be as fast, and 1.5 times as fast at 100,000, where it should be 3 times.
+- The rest is not the kernel. A question costs about 1.2 ms whatever its size. At 100,000 faces both sides together spend about 4 ms on SHA-256 and 1.5 ms on reading the buffers.
+- What made the kernel faster: the profile showed a third of the time in filling 12-byte sides and a quarter in sorting them. A side is now one 64-bit number. A closed surface needs no union-find: walking around each vertex once shows that it is whole. Positions go into buckets instead of a sort. A triangle that clearly has an area in one view is not looked at in the other two. The general way stays for every other mesh, and a test compares the two on 3,000 damaged tori and on all orientations of three small surfaces.
+- Not done: threads, because the kernel is a third of the time over the channel, so even four times as fast would not reach the goal. SIMD: walking through indices leaves little for it. Checking only what changed: no caller keeps a mesh between two questions yet.
 
 ```bash
 cd native && cargo build --release --locked --all-targets
 ```
 
 ```bash
-node bin/run.mjs scripts/native-benchmark.ts 1000000
+node bin/run.mjs scripts/native-benchmark.ts 1000000 receipt.json
 ```
 
 ## Limits
