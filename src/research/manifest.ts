@@ -14,7 +14,7 @@ export const COLUMN_KEYS = ["id", "resourceId", "claim", "version", "date", "cla
 export type ColumnKey = (typeof COLUMN_KEYS)[number];
 export type Columns = Readonly<Partial<Record<ColumnKey, string>>>;
 
-const REQUIRED: Readonly<Record<Role, readonly ColumnKey[]>> = {
+export const REQUIRED: Readonly<Record<Role, readonly ColumnKey[]>> = {
   original: ["id"], revision: ["id"], evidence: ["id", "resourceId"], correction: ["id", "field", "from", "to"],
   alias: ["alias", "canonical"], specification: ["id"], document: [],
 };
