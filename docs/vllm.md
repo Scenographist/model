@@ -19,14 +19,14 @@ The first says whether vLLM is installed, the second lists the cards, their driv
 | Card | One, `cuda:<number>`, compute capability 7.5 or later |
 | Driver | 580 or later, which NVIDIA requires for CUDA 13 |
 | Architecture | `llama`, `qwen2`, `qwen3`, text only, full attention |
-| Weights | safetensors, 16-bit (`bf16`, `f16`) or 4-bit AWQ (`awq-4bit-g<group>`) |
+| Weights | safetensors, 16-bit (`bf16`, `f16`) or 4-bit AWQ (`awq-4bit-g<group>`). The types and shapes of the tensors must match that name |
 
 Anything else is refused with `HARDWARE_UNSUPPORTED` before a process starts. NVIDIA's compatibility packages for older drivers are not accepted.
 
 ## Limits
 
 - **Memory of the card.** The cache has a fixed size: `(context x answers at once + 16 x (answers + 1)) x bytes per token`. Weights and cache must fit in what the profile declares, and that in the free memory of the card. vLLM needs some memory beyond this for its work, and nothing here can stop it from taking more: the profile must leave room, which only a measurement can show.
-- **Batch.** Each answer has a lane, at most 64. A lane takes one request at a time. `stepTokens` limits the work of one step, and vLLM refuses requests beyond its queue.
+- **Batch.** Each answer has a lane, at most 64. A lane takes one request at a time. `stepTokens` limits the work of one step, and vLLM refuses requests beyond its queue. That limit counts a cancelled answer until vLLM has dropped it, so there is one more place for each lane.
 - **Life.** The process starts with the first lane and ends with the last. A failure in one lane does not start another process.
 
 ## Nothing is shared between projects

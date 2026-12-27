@@ -2,7 +2,7 @@
 // what the files must look like, and the one way it is started. Flags and
 // environment: vllm/engine/arg_utils.py, vllm/entrypoints/common/cli_args.py
 // and vllm/envs.py at the revision in runtimes/vllm/runtime.v1.json.
-import type { Artifacts } from '../../../admission/artifacts.ts';
+import type { Artifacts, Tensor } from '../../../admission/artifacts.ts';
 import type { NativeAdmission } from '../../../admission/native-grant.ts';
 import type { Clock } from '../../../core/clock.ts';
 import { canonicalJson } from '../../../core/json-schema.ts';
@@ -15,7 +15,7 @@ import { lanes, MAX_LANES } from '../../supervisor/lanes.ts';
 import type { Launch, LaunchLimits } from '../../supervisor/launch.ts';
 import type { Supervisor } from '../../supervisor/process.ts';
 import { isObject } from '../chat-stream.ts';
-import { checkFolder, type FolderFacts, readFolder, unsupported } from '../model-folder.ts';
+import { checkFolder, checkPlain, type FolderFacts, matricesOf, mismatch, readFolder, unsupported } from '../model-folder.ts';
 import { vllmBackend, type VllmTiming } from './backend.ts';
 
 /** The build in runtimes/vllm/runtime.v1.json. */
@@ -38,15 +38,32 @@ export function checkCuda(host: HostCapability, device: string): void {
   if (Number(card.computeCapability) < VLLM_BUILD.computeCapability) throw unsupported(`compute capability ${card.computeCapability} is below ${VLLM_BUILD.computeCapability}`);
 }
 
+/** AWQ as vLLM loads it: eight weights in each I32, and a scale and a zero point for each group of inputs. Only the embedding and the last layer may stay in 16 bits. */
+export function checkAwqTensors(tensors: readonly Tensor[], group: number): void {
+  const { byName, matrices } = matricesOf(tensors);
+  let layers = 0;
+  for (const { name, dtype, shape } of matrices) {
+    if (/^(?:model\.embed_tokens|lm_head)\.weight$/.test(name)) { if (dtype !== 'F16' && dtype !== 'BF16') throw mismatch('a layer is not in 16 bits'); continue; }
+    const part = /^(.+)\.(qweight|qzeros|scales)$/.exec(name), [q, zeros, scales] = ['qweight', 'qzeros', 'scales'].map((x) => byName.get(`${part?.[1]}.${x}`));
+    if (!q || !zeros || !scales) throw mismatch('a layer is not quantized as the settings say');
+    if (part![2] !== 'qweight') continue;
+    layers++;
+    const [inputs, packed] = shape as [number, number], groups = inputs / group;
+    if (dtype !== 'I32' || zeros.dtype !== 'I32' || !/^B?F16$/.test(scales.dtype) || shape.length !== 2 || zeros.shape.join() !== [groups, packed].join() || scales.shape.join() !== [groups, packed * 8].join()) throw mismatch('a layer has other bits than the settings say');
+  }
+  if (!layers) throw mismatch('no layer is quantized');
+}
+
 export function inspectVllm(artifacts: Pick<Artifacts, 'files'>, profile: RuntimeProfile, sequences: number): VllmFacts {
-  const { config, facts } = readFolder(artifacts), q = config.quantization_config;
+  const { config, facts, tensors } = readFolder(artifacts), q = config.quantization_config;
   if (config.quantization !== undefined && config.quantization !== null) throw unsupported('a quantization made for MLX is not supported');
   if (facts.dtype === null) throw unsupported('only 16-bit or AWQ weights are supported');
   let quantization = facts.dtype === 'bfloat16' ? 'bf16' : 'f16';
   if (q !== undefined && q !== null) {
     if (!isObject(q) || q.quant_method !== 'awq' || q.bits !== 4 || !Number.isSafeInteger(q.group_size) || (q.version !== undefined && String(q.version).toLowerCase() !== 'gemm') || (Array.isArray(q.modules_to_not_convert) && q.modules_to_not_convert.length)) throw unsupported('the only quantization that is supported is 4-bit AWQ');
     quantization = `awq-4bit-g${q.group_size as number}`;
-  }
+    checkAwqTensors(tensors, q.group_size as number);
+  } else checkPlain(tensors, facts.dtype);
   checkFolder(facts, quantization, profile, sequences);
   return Object.freeze({ ...facts, quantization });
 }
@@ -82,7 +99,8 @@ export function vllmArguments({ profile, batch, kvBytesPerToken, dtype }: Pick<V
     // The settings of the model folder must not change how an answer is chosen.
     '--generation-config', 'vllm', '--language-model-only',
     '--tensor-parallel-size', '1', '--max-model-len', String(identity.contextTokens),
-    '--max-num-seqs', String(sequences), '--max-num-batched-tokens', String(stepTokens), '--max-num-queued-reqs', String(sequences + queued),
+    // A cancelled answer keeps its place for a moment, so each lane may have one more. No more than `sequences` run at once.
+    '--max-num-seqs', String(sequences), '--max-num-batched-tokens', String(stepTokens), '--max-num-queued-reqs', String(2 * sequences + queued),
     // A fixed size, so that it does not take what it finds. One block more for each answer, and one that vLLM keeps for itself.
     '--kv-cache-memory-bytes', String(kvBytesPerToken * (identity.contextTokens * sequences + KV_BLOCK * (sequences + 1))),
     // Nothing of one prompt is kept for another.

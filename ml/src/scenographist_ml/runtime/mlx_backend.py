@@ -145,7 +145,7 @@ class Engine:
         prompt, stop = self.tokens(request["prompt"]), StopAt(request["stop"])
         mx.random.seed(request["seed"])
         mx.reset_peak_memory()
-        first, made, reason = None, 0, "length"
+        first, made, reason, read = None, 0, "length", time.perf_counter()
         # A new cache for every request: nothing of an earlier prompt can be in it.
         parts = self._stream(self._model, self._tokenizer, prompt, max_tokens=request["maxOutputTokens"], sampler=self._sampler, prompt_cache=self._make_cache(self._model), prefill_step_size=PREFILL_STEP, prompt_progress_callback=lambda *_: check())
         try:
@@ -168,8 +168,9 @@ class Engine:
             emit(rest)
         now = time.perf_counter()
         first = first if first is not None else now
+        # The first token is seen only when the prompt has been read, so prefill includes making it.
         ms = lambda a, b: round((b - a) * 1000, 3)  # noqa: E731
-        return {"stopReason": reason, "usage": {"inputTokens": len(prompt), "outputTokens": made}, "timing": {"firstTokenMs": ms(started, first), "prefillMs": ms(started, first), "decodeMs": ms(first, now), "peakBytes": int(mx.get_peak_memory())}}
+        return {"stopReason": reason, "usage": {"inputTokens": len(prompt), "outputTokens": made}, "timing": {"firstTokenMs": ms(started, first), "prefillMs": ms(read, first), "decodeMs": ms(first, now), "peakBytes": int(mx.get_peak_memory())}}
 
 
 class Worker:

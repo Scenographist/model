@@ -47,7 +47,7 @@ Step 5 needs an independent review. An agent can prepare it and cannot approve i
 
 ## Limits
 
-- The request budget lives in memory. A restart starts it again; the epoch does not go back, when `fileFloor` is used.
+- The request budget is counted for each grant in the memory of one process, however many objects hold the grant. A restart or a second process starts it again; the epoch does not go back, when `fileFloor` is used.
 - "Not the same person" compares names. It cannot show who is behind a name.
 - The synthetic authority signs with a key that is new in every process. It can start a fixture and nothing else.
 - Someone with write access to an open file can still change it in place. `unchanged()` notices that; it does not prevent it. Files that group or others can write to are refused.

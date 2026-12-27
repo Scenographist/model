@@ -113,7 +113,7 @@ def main():
                 self.wfile.write(b"data: [DONE]\n\n")
                 return
             while prompt == "forever":
-                time.sleep(0.02)
+                time.sleep(0.2)  # vLLM too needs a moment to notice that a client has gone
                 one({"content": "w "})
             if prompt.startswith("together"):
                 time.sleep(0.4)

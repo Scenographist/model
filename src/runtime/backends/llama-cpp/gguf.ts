@@ -13,10 +13,10 @@ const MAX_KV = 4096, MAX_TENSORS = 65_536, MAX_STRING = 1024 ** 2, MAX_ITEMS = 2
 /** Architectures with plain full attention, so that the size of the cache follows from the header. Others need their own arithmetic first. */
 export const SUPPORTED_ARCHITECTURES: readonly string[] = ['llama', 'qwen2', 'qwen2moe', 'qwen3', 'qwen3moe'];
 
-/** general.file_type, from LlamaFileType. Only types whose name says what the file holds. */
+/** general.file_type, from LlamaFileType. IQ3_XS and IQ3_XXS are left out, because upstream puts much of them into smaller types than the name says. */
 const FILE_TYPES: Readonly<Record<number, string>> = {
   0: 'F32', 1: 'F16', 2: 'Q4_0', 3: 'Q4_1', 7: 'Q8_0', 8: 'Q5_0', 9: 'Q5_1', 10: 'Q2_K', 11: 'Q3_K_S', 12: 'Q3_K_M', 13: 'Q3_K_L', 14: 'Q4_K_S', 15: 'Q4_K_M', 16: 'Q5_K_S', 17: 'Q5_K_M', 18: 'Q6_K',
-  19: 'IQ2_XXS', 20: 'IQ2_XS', 21: 'Q2_K_S', 22: 'IQ3_XS', 23: 'IQ3_XXS', 24: 'IQ1_S', 25: 'IQ4_NL', 26: 'IQ3_S', 27: 'IQ3_M', 28: 'IQ2_S', 29: 'IQ2_M', 30: 'IQ4_XS', 31: 'IQ1_M', 32: 'BF16',
+  19: 'IQ2_XXS', 20: 'IQ2_XS', 21: 'Q2_K_S', 24: 'IQ1_S', 25: 'IQ4_NL', 26: 'IQ3_S', 27: 'IQ3_M', 28: 'IQ2_S', 29: 'IQ2_M', 30: 'IQ4_XS', 31: 'IQ1_M', 32: 'BF16',
 };
 /** ggml type: values in a block and bytes of a block, from GGML_QUANT_SIZES. */
 const TENSOR_TYPES: Readonly<Record<number, readonly [string, number, number]>> = {
@@ -24,6 +24,10 @@ const TENSOR_TYPES: Readonly<Record<number, readonly [string, number, number]>> 
   10: ['Q2_K', 256, 84], 11: ['Q3_K', 256, 110], 12: ['Q4_K', 256, 144], 13: ['Q5_K', 256, 176], 14: ['Q6_K', 256, 210],
   16: ['IQ2_XXS', 256, 66], 17: ['IQ2_XS', 256, 74], 18: ['IQ3_XXS', 256, 98], 19: ['IQ1_S', 256, 50], 20: ['IQ4_NL', 32, 18], 21: ['IQ3_S', 256, 110], 22: ['IQ2_S', 256, 82], 23: ['IQ4_XS', 256, 136], 29: ['IQ1_M', 256, 56], 30: ['BF16', 1, 2],
 };
+/** The tensor type that a file type is made of, as llama-quant.cpp chooses it. Some tensors get more bits, and none gets fewer. */
+const mainType = (quantization: string): string => ({ IQ2_S: 'IQ2_XS', IQ2_M: 'IQ2_S', IQ3_M: 'IQ3_S' } as Readonly<Record<string, string>>)[quantization] ?? quantization.replace(/^(Q\d_K)_[SML]$/, '$1');
+const bitsOf = (label: string): number => { const [, block, bytes] = Object.values(TENSOR_TYPES).find(([l]) => l === label)!; return (bytes * 8) / block; };
+
 /** Bytes of a fixed-size value. 8 is a string and 9 an array. */
 const SIZES: Readonly<Record<number, number>> = { 0: 1, 1: 1, 2: 2, 3: 2, 4: 4, 5: 4, 6: 4, 7: 1, 10: 8, 11: 8, 12: 8 };
 const INTEGERS = [0, 1, 2, 3, 4, 5, 10, 11];
@@ -44,6 +48,8 @@ export interface GgufFacts {
 
 const bad = (reason: string): Refusal => new Refusal('UNTRUSTED_FORMAT', `the GGUF header is not usable: ${reason}`);
 const unsupported = (reason: string): Refusal => new Refusal('HARDWARE_UNSUPPORTED', reason);
+
+const utf8 = (bytes: Buffer, what: string): string => { try { return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes); } catch { throw bad(`${what} is not UTF-8`); } };
 
 class Reader {
   #at = 0;
@@ -75,8 +81,7 @@ class Reader {
     return Number(n);
   }
   text(max: number, what: string): string {
-    const bytes = this.take(this.count(max, what));
-    try { return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes); } catch { throw bad(`${what} is not UTF-8`); }
+    return utf8(this.take(this.count(max, what)), what);
   }
 }
 
@@ -84,8 +89,10 @@ type Value = string | number | bigint | boolean | readonly (string | number | bi
 
 /** Reads one value and gives its bytes to `hash`. Of an array only the length is kept. */
 function readValue(r: Reader, type: number, hash: (b: Buffer) => void): Value {
+  const text = (): Buffer => { const n = r.take(8), length = n.readBigUInt64LE(); hash(n); if (length > BigInt(MAX_STRING)) throw bad('a text is too long'); const b = r.take(Number(length)); hash(b); return b; };
   const fixed = (t: number): string | number | bigint | boolean => {
-    if (t === 8) { const n = r.take(8), length = n.readBigUInt64LE(); hash(n); if (length > BigInt(MAX_STRING)) throw bad('a text is too long'); const b = r.take(Number(length)); hash(b); return b.toString('utf8'); }
+    // Two different broken texts must not become the same one.
+    if (t === 8) return utf8(text(), 'a text');
     const size = SIZES[t];
     if (size === undefined) throw bad(`value type ${t} is unknown`);
     const b = r.take(size);
@@ -104,7 +111,9 @@ function readValue(r: Reader, type: number, hash: (b: Buffer) => void): Value {
   if (item === 9) throw bad('a list holds lists');
   const size = SIZES[item];
   if (size !== undefined) for (let left = Number(length) * size; left > 0;) { const n = Math.min(left, CHUNK); hash(r.take(n)); left -= n; }
-  else for (let i = 0; i < Number(length); i++) fixed(item);
+  // Single tokens may be parts of a character.
+  else if (item === 8) for (let i = 0; i < Number(length); i++) text();
+  else throw bad(`value type ${item} is unknown`);
   return { length: Number(length) };
 }
 
@@ -152,7 +161,7 @@ export function readGguf(fd: number): GgufFacts {
   const alignment = integer('general.alignment', 32);
   if (alignment % 8 !== 0 || alignment > 2 ** 16) throw bad('the alignment is not usable');
   const pad = (n: number): number => Math.ceil(n / alignment) * alignment;
-  const names = new Set<string>(), tensorBytes: Record<string, number> = {};
+  const names = new Set<string>(), tensorBytes: Record<string, number> = {}, matrices = new Map<string, number>();
   let end = 0, padded = 0;
   for (let i = 0; i < tensors; i++) {
     const name = r.text(MAX_KEY, 'a tensor name');
@@ -171,8 +180,13 @@ export function readGguf(fd: number): GgufFacts {
     padded = pad(end);
     if (!Number.isSafeInteger(padded)) throw bad('the tensors are too large');
     tensorBytes[label] = (tensorBytes[label] ?? 0) + size;
+    // Norms and the like have one dimension and are never quantized.
+    if (dims > 1) matrices.set(label, (matrices.get(label) ?? 0) + elements);
   }
   if (tensors === 0) throw bad('there are no tensors');
+  // The file names its own type, so the tensors must agree.
+  const main = mainType(quantization), most = [...matrices].sort((a, b) => b[1] - a[1])[0]?.[0];
+  if (most !== main || [...matrices.keys()].some((l) => bitsOf(l) < bitsOf(main))) throw bad(`it calls itself ${quantization}, and its tensors are something else`);
   const start = pad(r.at);
   if (r.size < start + end || r.size > start + padded) throw bad('the size of the file does not fit its tensors');
 

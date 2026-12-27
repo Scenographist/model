@@ -24,6 +24,8 @@ Both say whether this machine can run MLX. On anything but macOS with Apple sili
 
 - The model folder holds only `config.json`, `tokenizer.json`, `tokenizer_config.json`, `chat_template.jinja`, the weights and three optional files. Any other file refuses.
 - The architecture is `llama`, `qwen2` or `qwen3`, with full attention. Vision parts, sliding windows, foreign quantizations and settings that differ by layer are refused.
+- The names, types and shapes of the tensors must say the same as the settings: every weight has the stated bits and group size, or the stated 16-bit type. MLX-LM takes the bits from the shapes, so a mixed model would otherwise run under a wrong name.
+- `head_dim` is needed for `qwen3` and refused for `qwen2` when it differs, because MLX-LM ignores it there.
 - Quantized weights need a conversion in the grant, made by the same MLX-LM version. An older conversion is stale and refused.
 - The chat template is in one place. After loading, the worker compares the template that MLX-LM will really use with the profile.
 - Weights and cache must fit in the memory that the profile declares, and that must fit in the working set that Metal recommends.

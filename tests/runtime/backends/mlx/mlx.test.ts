@@ -14,6 +14,7 @@ import { discoverHost } from '../../../../src/runtime/supervisor/capability.ts';
 import { checkLaunch } from '../../../../src/runtime/supervisor/launch.ts';
 import { linux, type Platform } from '../../../../src/runtime/supervisor/platform.ts';
 import { fixtureProfile } from '../../../../src/testing/fixture-backend.ts';
+import { safetensors, type TensorSpec } from '../../../../src/testing/safetensors.ts';
 import { MLX_WORKER, mlxRig, type MlxRigOptions, PYTHON } from '../../../../src/testing/native-mlx.ts';
 import { NEEDS_SANDBOX, refusal } from '../../supervisor/helpers.ts';
 
@@ -52,6 +53,10 @@ for stops, parts in [(['END'], ['a E', 'N', 'D b']), (['END'], ['a E', 'N', 'x']
         out.append(s.add(p))
         if s.hit: break
     print(repr(''.join(out) + ('' if s.hit else s.rest())), s.hit)`);
+  const busy = run('-c', `import runpy; m = runpy.run_path(${JSON.stringify(MLX_WORKER)}); w = m['Worker']({}); w.active = 1
+try: w.submit(None)
+except m['Refused'] as e: print(e.failure, w.active, w.jobs.qsize())`);
+  assert.equal(busy.stdout.trim(), 'REQUEST_TOO_LARGE 1 0', busy.stderr);
   assert.deepEqual(stops.stdout.trim().split('\n'), ["'a ' True", "'a ENx' False", "'a' True", "'x' False", "'a' True", "'EN' False"], stops.stderr);
 });
 
@@ -59,10 +64,14 @@ const dir = mkdtempSync(join(tmpdir(), 'sceno-mlx-'));
 after(() => rmSync(dir, { recursive: true, force: true }));
 const CONFIG = { model_type: 'qwen3', hidden_size: 1024, num_attention_heads: 16, num_key_value_heads: 8, head_dim: 128, num_hidden_layers: 28, max_position_embeddings: 40_960, dtype: 'bfloat16', quantization: { group_size: 64, bits: 4 } };
 const CONVERTED: NativeGrant['lineage'] = { kind: 'converted', sourceDigest: 'a'.repeat(64), sourceRevision: 'a'.repeat(40), converter: MLX_CONVERTER, converterDigest: 'a'.repeat(64), argumentsDigest: 'a'.repeat(64), reviewedBy: 'reviewer' };
-const KV = 28 * 8 * 128 * 4, PROFILE = (o: Partial<RuntimeProfile['identity']> = {}, requiredBytes = KV * 4096 + 16): RuntimeProfile => ({ ...fixtureProfile(), identity: { ...fixtureProfile().identity, quantization: 'mlx-4bit-g64', contextTokens: 4096, ...o }, memory: { requiredBytes, limitBytes: 2 ** 32 } });
+/** One layer of 128 inputs, quantized as MLX does it. */
+const layer = (name: string, bits: number, group = 64): TensorSpec[] => [[`${name}.weight`, 'U32', [2, (128 * bits) / 32]], [`${name}.scales`, 'BF16', [2, 128 / group]], [`${name}.biases`, 'BF16', [2, 128 / group]]];
+const NORM: TensorSpec = ['model.norm.weight', 'BF16', [8]], WEIGHTS = safetensors([...layer('model.layers.0.mlp.up_proj', 4), ...layer('model.embed_tokens', 4), NORM]);
+const PLAIN = (type: string): Buffer => safetensors([['model.embed_tokens.weight', type, [2, 128]], NORM]);
+const KV = 28 * 8 * 128 * 4, PROFILE = (o: Partial<RuntimeProfile['identity']> = {}, requiredBytes = KV * 4096 + WEIGHTS.length): RuntimeProfile => ({ ...fixtureProfile(), identity: { ...fixtureProfile().identity, quantization: 'mlx-4bit-g64', contextTokens: 4096, ...o }, memory: { requiredBytes, limitBytes: 2 ** 32 } });
 
-function inspect({ config = CONFIG as object, tokenizer = {} as object, files = {} as Record<string, [ArtifactFile['role'], string] | null>, profile = PROFILE(), lineage = CONVERTED } = {}): MlxFacts | string {
-  const all: Record<string, [ArtifactFile['role'], string] | null> = { 'config.json': ['config', JSON.stringify(config)], 'tokenizer.json': ['tokenizer', '{}'], 'tokenizer_config.json': ['tokenizer', JSON.stringify(tokenizer)], 'chat_template.jinja': ['template', 't'], 'model.safetensors': ['weights', 'x'.repeat(16)], ...files };
+function inspect({ config = CONFIG as object, tokenizer = {} as object, files = {} as Record<string, [ArtifactFile['role'], string | Buffer] | null>, profile = PROFILE(), lineage = CONVERTED } = {}): MlxFacts | string {
+  const all: Record<string, [ArtifactFile['role'], string | Buffer] | null> = { 'config.json': ['config', JSON.stringify(config)], 'tokenizer.json': ['tokenizer', '{}'], 'tokenizer_config.json': ['tokenizer', JSON.stringify(tokenizer)], 'chat_template.jinja': ['template', 't'], 'model.safetensors': ['weights', WEIGHTS], ...files };
   const fds: number[] = [];
   try {
     return inspectMlx({ files: Object.entries(all).flatMap(([path, f]) => { if (!f) return []; const location = join(dir, `${++made}`); writeFileSync(location, f[1]); const fd = openSync(location, 'r'); fds.push(fd); return [{ path, role: f[0], bytes: Buffer.byteLength(f[1]), sha256: sha256(f[1]), fd, location }]; }) }, profile, lineage);
@@ -70,18 +79,37 @@ function inspect({ config = CONFIG as object, tokenizer = {} as object, files = 
 }
 
 test('the settings beside the weights must be the ones in the profile', () => {
-  assert.deepEqual(inspect(), { modelType: 'qwen3', quantization: 'mlx-4bit-g64', contextTokens: 40_960, weightsBytes: 16, kvBytesPerToken: KV, dtype: 'bfloat16' });
+  assert.deepEqual(inspect(), { modelType: 'qwen3', quantization: 'mlx-4bit-g64', contextTokens: 40_960, weightsBytes: WEIGHTS.length, kvBytesPerToken: KV, dtype: 'bfloat16' });
   const { quantization: _q, ...plain } = CONFIG;
-  assert.equal((inspect({ config: plain, profile: PROFILE({ quantization: 'mlx-bf16' }), lineage: { kind: 'original' } }) as MlxFacts).quantization, 'mlx-bf16');
+  assert.equal((inspect({ config: plain, files: { 'model.safetensors': ['weights', PLAIN('BF16')] }, profile: PROFILE({ quantization: 'mlx-bf16' }, 2 ** 31), lineage: { kind: 'original' } }) as MlxFacts).quantization, 'mlx-bf16');
   const cases: [string, Parameters<typeof inspect>[0]][] = [
     ['ARTIFACT_MISMATCH', { lineage: { kind: 'original' } }], ['ARTIFACT_MISMATCH', { lineage: { ...CONVERTED, converter: 'mlx-lm-0.31.0' } }], ['ARTIFACT_MISMATCH', { profile: PROFILE({ quantization: 'mlx-8bit-g64' }) }],
-    ['ARTIFACT_MISMATCH', { profile: PROFILE({ contextTokens: 65_536 }, 2 ** 31) }], ['ARTIFACT_MISMATCH', { profile: PROFILE({}, KV * 4096 + 15) }], ['ARTIFACT_MISMATCH', { tokenizer: { chat_template: 'other' } }], ['ARTIFACT_MISMATCH', { config: { ...CONFIG, num_hidden_layers: 0 } }],
+    ['ARTIFACT_MISMATCH', { profile: PROFILE({ contextTokens: 65_536 }, 2 ** 31) }], ['ARTIFACT_MISMATCH', { profile: PROFILE({}, KV * 4096 + WEIGHTS.length - 1) }], ['ARTIFACT_MISMATCH', { tokenizer: { chat_template: 'other' } }], ['ARTIFACT_MISMATCH', { config: { ...CONFIG, num_hidden_layers: 0 } }],
     ['ARTIFACT_MISSING', { files: { 'chat_template.jinja': null } }], ['ARTIFACT_MISSING', { files: { 'tokenizer.json': null } }], ['ARTIFACT_MISSING', { files: { 'config.json': null } }],
     ['ARTIFACT_UNEXPECTED', { files: { 'adapters.safetensors': ['weights', 'x'] } }], ['ARTIFACT_UNEXPECTED', { files: { 'hf_quant_config.json': ['config', '{}'] } }], ['ARTIFACT_UNEXPECTED', { files: { 'chat_template.jinja': ['tokenizer', 't'] } }],
     ...([{ model_type: 'gemma3' }, { vision_config: {} }, { text_config: {} }, { quantization_config: { quant_method: 'awq' } }, { quantize_activations: true }, { use_sliding_window: true }, { layer_types: ['full_attention', 'sliding_attention'] },
       { quantization: { group_size: 64, bits: 4, mode: 'nvfp4' } }, { quantization: { group_size: 64, bits: 4, 'model.layers.0.mlp': { bits: 8 } } }, { quantization: undefined, dtype: 'float32' }] as object[]).map((c) => ['HARDWARE_UNSUPPORTED', { config: { ...CONFIG, ...c } }] as [string, Parameters<typeof inspect>[0]]),
   ];
   for (const [code, options] of cases) assert.equal(inspect(options), code, JSON.stringify(options));
+});
+
+test('the weights must have the quantization that the settings claim', () => {
+  const as = (...tensors: TensorSpec[]) => inspect({ files: { 'model.safetensors': ['weights', safetensors(tensors)] }, profile: PROFILE({}, 2 ** 31) }), good = layer('a', 4);
+  assert.equal(typeof as(...good, NORM), 'object');
+  for (const [what, ...tensors] of [
+    ['one layer in 8 bits', ...good, ...layer('b', 8)], ['one in 2 bits', ...good, ...layer('b', 2)], ['another group', ...good, ...layer('b', 4, 32)], ['one not quantized', ...good, ['b.weight', 'BF16', [2, 128]]],
+    ['no scales', good[0]!, good[2]!], ['no biases', good[0]!, good[1]!], ['only norms', NORM],
+  ] as [string, ...TensorSpec[]][]) assert.equal(as(...tensors), 'ARTIFACT_MISMATCH', what);
+  const { quantization: _q, ...plain } = CONFIG;
+  assert.equal(inspect({ config: plain, files: { 'model.safetensors': ['weights', PLAIN('F32')] }, profile: PROFILE({ quantization: 'mlx-bf16' }, 2 ** 31), lineage: { kind: 'original' } }), 'ARTIFACT_MISMATCH');
+  assert.equal(inspect({ files: { 'model.safetensors': ['weights', 'x'.repeat(16)] } }), 'UNTRUSTED_FORMAT');
+});
+
+test('a head size that MLX-LM would not use is refused', () => {
+  const { head_dim: _h, ...without } = CONFIG, qwen2 = { ...without, model_type: 'qwen2' };
+  assert.equal((inspect({ config: qwen2 }) as MlxFacts).kvBytesPerToken, KV / 2);
+  assert.equal(inspect({ config: { ...qwen2, head_dim: 1 } }), 'HARDWARE_UNSUPPORTED');
+  assert.equal(inspect({ config: without }), 'ARTIFACT_MISMATCH');
 });
 
 test('the worker is started from its own Python, offline and with no outside settings', () => {
@@ -106,6 +134,18 @@ describe('the real worker over a stand-in for MLX', { skip: NEEDS_SANDBOX || (PY
     assert.deepEqual([r.timings.length, r.timings[0]!.peakBytes], [4, 12345]);
     await r.gateway.unload();
     assert.deepEqual([r.gateway.state, r.backend.process!.state], ['closed', 'stopped']);
+  });
+  it('gives each request its own seed and cache, and counts and times what it did', async () => {
+    const r = rig();
+    await r.gateway.load();
+    const ask = async (prompt: string, maxOutputTokens = 16) => { const a = await r.gateway.generate({ prompt, output: text, maxOutputTokens }); assert.ok(a.ok, JSON.stringify(a)); return a; };
+    // The stand-in fails when a cache comes back or a limit was not set before the load.
+    for (let i = 0; i < 2; i++) assert.deepEqual((await ask('report')).output, { kind: 'text', text: `seed=42 memory=${512 * 1024 ** 2}` });
+    const all = await ask('timed'), cut = await ask('timed', 2);
+    assert.deepEqual([all.record.usage?.outputTokens, all.record.stopReason, cut.record.usage?.outputTokens, cut.record.stopReason], [4, 'stop', 2, 'length']);
+    const t = r.timings[2]!;
+    assert.ok(t.prefillMs >= 100 && t.firstTokenMs >= t.prefillMs && t.decodeMs >= 40, JSON.stringify(t));
+    await r.gateway.unload();
   });
   for (const [mode, code] of [['small', 'OUT_OF_MEMORY'], ['oom-load', 'OUT_OF_MEMORY'], ['no-metal', 'HARDWARE_UNSUPPORTED'], ['version', 'ARTIFACT_REFUSED'], ['template', 'ARTIFACT_REFUSED'], ['rotating', 'HARDWARE_UNSUPPORTED'], ['missing', 'PROTOCOL_ERROR']] as const) {
     it(`does not become ready: ${mode}`, async () => {

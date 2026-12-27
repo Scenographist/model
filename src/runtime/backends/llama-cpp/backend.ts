@@ -29,6 +29,8 @@ export interface LlamaTiming { readonly promptTokens: number; readonly promptMs:
 
 function timingOf(v: unknown): LlamaTiming | null {
   if (!isObject(v)) return null;
+  // Something of an earlier prompt was used again, which was forbidden.
+  if (v.cache_n !== 0) throw new BackendError('PROTOCOL_ERROR');
   const { prompt_n: promptTokens, prompt_ms: promptMs, predicted_n: outputTokens, predicted_ms: outputMs } = v, isTime = (t: unknown): t is number => typeof t === 'number' && Number.isFinite(t) && t >= 0;
   return isCount(promptTokens) && isTime(promptMs) && isCount(outputTokens) && isTime(outputMs) ? { promptTokens, promptMs, outputTokens, outputMs } : null;
 }
@@ -162,7 +164,14 @@ export function llamaCppBackend({ transport, settings: given, buildInfo, attest,
         },
       }, signal);
 
-      yield* chatStream(events, { modelId: session.identity.modelId, inputTokens: expectedInput, onEnd: (part) => { const timing = timingOf(part.timings); if (timing) onTiming?.(timing); } });
+      yield* chatStream(events, {
+        modelId: session.identity.modelId, inputTokens: expectedInput,
+        onEnd: (part, usage) => {
+          const timing = timingOf(part.timings);
+          // Times for another number of tokens are not the times of this answer.
+          if (timing && timing.promptTokens === usage.inputTokens && timing.outputTokens === usage.outputTokens) onTiming?.(timing);
+        },
+      });
     },
 
     /**
