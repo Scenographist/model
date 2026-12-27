@@ -2,6 +2,7 @@
 // append-only store of #84. Here each line names the one before it by digest, so
 // a line that was lost, changed or moved is seen when the file is read again.
 import { FileJournal, firstLink, JOURNAL_SCHEMA, type JournalContent, type JournalHeader, type JournalStore } from '../cloudflare/identity/audit/journal.ts';
+import { closeSync, constants, fstatSync, openSync, readFileSync } from 'node:fs';
 import { digestJson } from '../core/digest.ts';
 import { canonicalJson, type Schema, validate } from '../core/json-schema.ts';
 import { Refusal } from '../core/refusal.ts';
@@ -113,4 +114,16 @@ export function contentOf(bytes: Buffer): JournalContent {
   try { header = JSON.parse(first ?? ''); } catch { throw damaged('its first line'); }
   if (!validate(HEADER, header).valid) throw damaged('its first line');
   return { header: header as JournalHeader, lines, tornBytes: bytes.length - end };
+}
+
+const MAX_BYTES = 64 * 2 ** 20;
+/** The same for a file by its path. It takes no lock and changes nothing. */
+export function readContent(path: string): JournalContent {
+  let fd: number;
+  try { fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK); } catch { throw new Refusal('STORE_MISSING', 'the store cannot be opened'); }
+  try {
+    const s = fstatSync(fd);
+    if (!s.isFile() || s.size > MAX_BYTES) throw damaged('this is not a store');
+    return contentOf(readFileSync(fd));
+  } finally { closeSync(fd); }
 }

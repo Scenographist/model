@@ -38,11 +38,50 @@ The service has no way to write to a scene, an account or a bill. Without the `r
 | canary | the native path for a share of the projects, if both agree | the present path, each time |
 | active | native path | the present path when the native one fails |
 
-- `canary` and `active` need an approval: a person, a date, the digest of one program and the digest of the receipt they looked at. A new build of the program falls back to `shadow`. The file is read again at each start, and another file than the named one does not start. Between that reading and the start there is a short gap, so the service must not be able to write to the file.
+- `canary` and `active` need an approval: a person, a date, the digest of one program and the digest of the receipt they looked at. That entry is only a claim. It counts together with a signed decision, see below.
+- A new build of the program falls back to `shadow`. The file is read again at each start, and another file than the named one does not start. Between that reading and the start there is a short gap, so the service must not be able to write to the file.
 - What the present path refuses as input is refused on every path. A native answer has to have the exact form, and its counts have to fit each other and the mesh.
 - Each capability moves on its own. There is no switch for everything.
-- One difference switches a capability off, and so do three failures in a row. It stays off until the service is started again, so look at the log first. A comparison or a log that breaks never changes the answer.
+- One difference switches a capability off, and so do three failures in a row. It stays off after a restart and with a new program, until somebody signs a reset for exactly this trip. A comparison or a log that breaks never changes the answer.
 - An operation with a known fault cannot leave `shadow`, whatever the approval says.
+
+## What lets a native answer through
+
+`src/native-operations/promotion/decision.ts` checks all of this. If one part is missing, the operation runs in `shadow`.
+
+1. **A signed decision** for exactly this operation, version, stage, share, program, version of the program, manifest, receipt, kind of machine, number of attempts and environment. Two different people ask and approve. It lasts 90 days at most.
+2. **A reviewed key.** `REVIEWED_STAGE_KEYS` is empty, so today no decision counts. It takes a reviewed change in that file. The keys of tests count only in the environment `fixture`.
+3. **The owner's word now.** The authority is the same kind as for model grants. Its stop switch, its epoch and its approval of this decision are read for every question, also when an answer comes back.
+4. **The receipt itself**, found by the digest of its bytes in a folder that only the owner fills. The result is worked out again from the single attempts, against the present manifest. Fixtures do not count. A receipt about a model does not count either, because no field names its weights.
+5. **A store for trips** (`src/native-operations/promotion/trips.ts`).
+
+This says nothing about whether a model may run, and it is not a permission to serve customers. Those are other documents with other keys.
+
+### Trips
+
+- A trip is on disk before the log or the caller sees that the present path took over.
+- If the store cannot be written, nothing native answers any more. The log then says `TRIP_NOT_RECORDED` or `TRIP_STORE_DOWN`.
+- Before the first native answer of a process, the store says so. If that process does not end properly, the operation counts as tripped (`unclean-end`), because a difference may have been found and lost. So a crash or a power cut during a canary needs a reset as well.
+- Close the route first and the store after it.
+
+### Starting again after a trip
+
+1. `npm run --silent cli -- native-stages --offline --trips <path>` shows the trip, its reason and its id. It changes nothing.
+2. Find the cause in the log and repair it. A repaired program is another program, so it needs a new receipt and a new decision.
+3. A second person signs a reset for this id. `NativeRoute.reset` checks and records it. It works once.
+4. `STORE_DAMAGED` or `STORE_MISSING`: keep the file, and leave every operation in `shadow`. A new store forgets the trips, so whoever makes one first looks at the log for them.
+
+### What the checks cost
+
+Measured by `scripts/native-eligibility-cost.ts` on a 4-core Xeon virtual machine at 2.1 GHz, with a stand-in for the process:
+
+| | p50 | p95 |
+| --- | --- | --- |
+| A question in `shadow`, the default today | 1.1 µs | 2.5 µs |
+| The same in `active` | 2.0 µs | 5.9 µs |
+| Only the check of the stage, in `active` | 0.2 µs | 1.1 µs |
+
+At the start each decision costs about 2 to 20 ms, to read its receipt and to work out the result again.
 
 ## Where each operation stands
 
@@ -62,7 +101,7 @@ The baseline answers fewer questions than the Rust kernel: it does not count ver
 
 ## Going back
 
-1. Set the capability to `off` in the stages file and start the service again. `NativeRoute.switchOff` does the same at once inside a running service.
+1. Set the capability to `off` in the stages file and start the service again. `NativeRoute.switchOff` does the same at once inside a running service, and is remembered.
 2. Requests without a stored answer are sent again under their old id. The product keeps the request, debits once for each id and commits once for each id.
 3. If the fault is in the service itself, start the last approved version. The contract has not changed, so the product needs no change.
 
