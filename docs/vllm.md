@@ -30,6 +30,18 @@ Anything else is refused with `HARDWARE_UNSUPPORTED` before a process starts. NV
 - **Batch.** Each answer has a lane, at most 64. A lane takes one request at a time. `stepTokens` limits the work of one step, and vLLM refuses requests beyond its queue. That limit counts a cancelled answer until vLLM has dropped it, so there is one more place for each lane.
 - **Life.** The process starts with the first lane and ends with the last. A failure in one lane does not start another process.
 
+## How the pinned version shares the card
+
+Read in `vllm/v1/core/sched/scheduler.py`, `kv_cache_manager.py` and `block_pool.py` at the commit in `runtime.v1.json`. None of it was seen running.
+
+| Question | What vLLM does | What follows here |
+| --- | --- | --- |
+| Batching | Each step first gives tokens to the answers that run, then lets waiting requests in while `stepTokens` and lanes are left. A long prompt is read over several steps | A long prompt slows other answers but does not stop them. Smaller steps help them and make the prompt slower |
+| Paged cache | The cache is cut into blocks of 16 tokens when vLLM starts. Any free block fits any answer | A freed block is never too small, so the cache does not fragment. PyTorch's own memory for the work of a step can, and only a measurement shows that |
+| Too little cache | vLLM takes the newest answer, frees all its blocks and later computes it again from the start | The cache holds every lane at full context, so by this reading it never comes to that. If it did, an answer would be slow, not wrong |
+| Fairness | First come, first served. One answer never yields to another | Order is by arrival, inside one project. Between projects there is nothing to be fair about: they never share a process |
+| Cancelling | The answer leaves the running list and its blocks are freed. A step already on the card is finished first | One step is the least a cancellation can take. The benchmark measures the real time |
+
 ## Nothing is shared between projects
 
 - One process has one grant, and a grant has one project. Two projects never share a process.
