@@ -14,6 +14,7 @@ code search (#240), engineers only ───┘
 - A question is settled when the scene query answers it, or when every typed query of the caller is answered and one of them measures something. Whether those queries fit the question is the caller's word.
 - Where the scene understood a question and refused it ("Is this safe?"), nothing else makes up for that.
 - Otherwise a question that asks for a measurement gives `measurement-not-established` and `answerable` false, however many texts state a number. A word list in English, French, Turkish and Arabic decides which questions those are. It is wide on purpose, and other wordings can slip past it.
+- A fact that says "unknown", null or an empty list gives `fact-left-open` and `answerable` false. An empty list can also mean that something is hidden from this reader, so "nothing found" never counts as an answer.
 - `checkCitations` refuses a sentence that the caller marks as measured and that cites only a text. It doesn't read the sentence itself.
 
 ## What an item says about itself
@@ -22,14 +23,14 @@ code search (#240), engineers only ───┘
 | --- | --- |
 | `id` | What an answer cites: S scene, A asset right, R research, C code |
 | `trust` | `computed`, or `untrusted-text` for research and code |
-| `text` | For a fact: query, values, ids, algorithm and witnesses. Ids, files and materials are as the scene stores them |
-| `wording` | The scene query's sentences. They repeat names that people gave, so they are read as text and not as a fact |
+| `text` | For a fact: query, values, ids, algorithm and witnesses. An id or a reference without a space stays as it is. Every other text that a person wrote stands here as `given:1` |
+| `wording` | The scene query's sentences, and what each `given:1` stands for. They repeat names that people gave, so they are read as text and not as a fact. For an asset right: the file and its licence |
 | `source` | Reference, revision, digest, and lines for code |
 | `rights` | What the use rests on, licence and end |
-| `dispute` | Items with the same name contradict each other. They come together or not at all, and citing one side alone is refused. If the other side was not cleared, neither comes: `dispute-incomplete` |
-| `alsoAt` | Other places with exactly this text |
+| `dispute` | Items with the same name contradict each other. They come together or not at all, and an answer has to cite all of them. If `project()` held back any side, none comes: `dispute-incomplete`. The caller hands over which disputes those are (`openDisputes`) |
+| `alsoAt` | Other places with exactly this text, ten at most. More of them give `more-places` |
 
-`missing` names what could not be had: an ambiguous name, an unknown asset right, research that is not allowed, items beyond the budget. It repeats no source text, names a file by its digest, and lists at most ten choices. The budget counts texts and wordings, not this list.
+`missing` names what could not be had: an ambiguous name, an unknown asset right, research that is not allowed, items beyond the budget. It repeats no source text, names a file by its digest, and lists at most ten choices. The budget counts texts, wordings, references and other places, not this list. A record with a field that Python would refuse stays behind as `out-of-bounds`.
 
 ## What is bound to a bundle
 

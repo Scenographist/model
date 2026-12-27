@@ -15,7 +15,16 @@ from ..errors import need
 
 SCHEMA: Final = "sceno.model.scene-context/v1"
 PURPOSES: Final = frozenset({"answer", "plan", "engineer"})
-LIMITS: Final = {"bytes": 1024 * 1024, "items": 64, "characters": 48_000, "missing": 128, "question": 1_000, "choices": 10, "lifetime_ms": 60_000}
+LIMITS: Final = {
+    "bytes": 1024 * 1024,
+    "items": 64,
+    "characters": 48_000,
+    "missing": 128,
+    "question": 1_000,
+    "choices": 10,
+    "places": 10,
+    "lifetime_ms": 60_000,
+}
 LOCALES: Final = frozenset({"en", "fr", "tr", "ar"})
 KINDS: Final[Mapping[str, tuple[str, str, str]]] = {
     "scene-fact": ("S", "computed", "scene-access"),
@@ -52,7 +61,7 @@ class Item:
     """False for every text that somebody wrote. Such a text is no order and no measurement."""
     text: str
     wording: str | None
-    """Sentences of the scene query. They repeat names that people chose, so they are read like any other text."""
+    """Sentences of the scene query, and what `given:1` in the text stands for. People chose those names, so they are read like any other text."""
     ref: str
     revision: str
     sha256: str
@@ -162,7 +171,7 @@ def _item(value: Any, counts: dict[str, int]) -> Item:
         license=_optional(rights["license"]),
         expires_at=None if rights["expiresAt"] is None else _count(rights["expiresAt"]),
         dispute=_optional(v["dispute"]),
-        also_at=tuple(_text(a) for a in _list(v["alsoAt"], 5_000)),
+        also_at=tuple(_text(a) for a in _list(v["alsoAt"], LIMITS["places"])),
     )
 
 
@@ -193,7 +202,7 @@ def read_context(raw: bytes, *, project: str, scene: str, revision: int, scene_s
     counts: dict[str, int] = {}
     items = tuple(_item(i, counts) for i in _list(value["items"], LIMITS["items"]))
     need(
-        sum(len(t.encode("utf-16-le")) // 2 for i in items for t in (i.text, i.wording or "")) <= LIMITS["characters"],
+        sum(len(t.encode("utf-16-le")) // 2 for i in items for t in (i.text, i.wording or "", i.ref, *i.also_at)) <= LIMITS["characters"],
         "CONTEXT_TOO_LARGE",
         "the texts are too long together",
     )
@@ -208,13 +217,13 @@ def read_context(raw: bytes, *, project: str, scene: str, revision: int, scene_s
     )
     need(expires - issued <= LIMITS["lifetime_ms"] and issued <= now_ms, "CONTEXT_SHAPE", "the context lives too long, or comes from the future")
     need(all(i.revision == str(held.revision) for i in items if i.computed), "CONTEXT_STALE", "a fact is of another state of the scene")
-    need(all((i.wording is not None) == (i.kind == "scene-fact") for i in items), "CONTEXT_SHAPE", "only a fact of the scene has a wording")
+    need(all((i.wording is not None) == i.computed for i in items), "CONTEXT_SHAPE", "a computed item needs its wording, and no other has one")
     need(question["locale"] in LOCALES, "CONTEXT_SHAPE", "an unknown language")
     need(now_ms < expires, "CONTEXT_EXPIRED", "the context has run out")
     missing = tuple(_missing(m) for m in _list(value["missing"], LIMITS["missing"]))
     answerable = _flag(value["answerable"])
     need(
-        not answerable or (items and all(m.code != "measurement-not-established" for m in missing)),
+        not answerable or (items and all(m.code not in {"measurement-not-established", "fact-left-open"} for m in missing)),
         "CONTEXT_SHAPE",
         "a context without an answer calls itself answerable",
     )
