@@ -161,7 +161,8 @@ and `genus` also need zero repeated and zero degenerate faces.
 |---|---|---|
 | `0c376906`, the pin | 1.1.0 | 7, in 5 cases |
 | `d6977f68`, [product change](https://github.com/Scenographist/scenographist/pull/1053), merged since | 2.0.0 | 0, and all counts agree |
-| `fe546ba4`, product main on 27 December 2026 | 2.0.0 | 0, and all counts agree |
+| `fe546ba4`, product main earlier on 27 December 2026 | 2.0.0 | 0, and all counts agree |
+| `5fd3f6a5`, product main later that day | 2.0.0 | 0, and all counts agree. Not in the file above; the command below gives it |
 
 At the pin the test expects exactly those seven. It expects none once the oracle is
 2.0.0. Moving the pin is a separate review, and the committed evidence has to be written again then, because
