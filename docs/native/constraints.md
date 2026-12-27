@@ -32,17 +32,17 @@ An id that is invented, moves that do not belong to it, or a layout that is not 
 - Plain `f64` with bounds for its error in place of fractions. Overlap and containment are exact. A line of sight within 1e-9 m of an edge is `GRAZING_RAY`, where the reference may still decide.
 - It looks for a way on a grid, and through the middle of doors and gaps. A way that it gives was checked as a swept body. "No way" needs a proof on cells that cover the whole floor. Between the two it says unknown, more often than the reference and never against it.
 - Every point of a drawn route has to be in a room, and no cue may be listed twice.
-- A misspelt or unknown field is refused, so that a limit cannot vanish by a typing error.
+- A field that is misspelt, unknown or there twice is refused, so that a limit cannot vanish by a typing error.
 - The budget may be up to 1,000,000 and the grid up to 1,001 places a side. `complete` says that every place of the grid was tried, so `bestLoss` is the best **on that grid**.
 
 ## Evidence
 
-- **By hand:** 16 Rust tests with answers worked out on paper: a locked object, a door of 0.89 m for a body of 0.9 m, an impossible distance, overlapping cues, unknown sizes, a goal of weight 1,000 against a hard limit, bad ids, cancelling.
+- **By hand:** 17 Rust tests with answers worked out on paper: a locked object, a door of 0.89 m for a body of 0.9 m, an impossible distance, overlapping cues, unknown sizes, a goal of weight 1,000 against a hard limit, bad ids, cancelling.
 - **Small cases by trying everything:** `scripts/native_planner.py` tries up to 14,883 layouts in whole millimetres, with rules of its own. The number of permitted layouts and the best loss agree in all 5 cases.
 - **Against TypeScript:** 50 random questions have the same status, conflicts, ids, moves, values and gains. In 160 random scenes, a yes or no about ways, routes and sight never contradicts the exact reference.
 - **Damaged questions:** each value of a question that uses every kind of limit and goal is replaced by odd ones. There is always an answer or a refusal.
-- **After an automated review**, which found 11 faults: two doors that touch were called too narrow, a solid under the floor blocked every way, touching solids overlapped by 1e-16 m, a line of sight left a room through its corner unseen, a solid that is only drawn could get a yes, and small questions could take minutes or gigabytes. Each has a test. The first three were also in the TypeScript reference, and are repaired there too. The reviewer's own checks were then run again: 12,000 random scenes against sampling, 59,400 lines through a corner, and 1,000 places that touch, without a wrong answer.
-- 30 damaged versions of this code, all noticed by the Rust tests. The first run left 8 unnoticed, and the tests were made stronger.
+- **After an automated review**, which found 11 faults: two doors that touch were called too narrow, a solid under the floor blocked every way, touching solids overlapped by 1e-16 m, a line of sight left a room through its corner unseen, a solid that is only drawn could get a yes, and small questions could take minutes or gigabytes. Each has a test. The first three were also in the TypeScript reference, and are repaired there too. The reviewer's own checks were then run again: 12,000 random scenes against sampling, 59,400 lines through a corner, and 1,000 places that touch, without a wrong answer. A second automated review found the first two again, and three more: a field that is there twice silently replaced the first one, layouts kept all their witnesses and took 5 GB, and four broken versions of the code that no test noticed. All are repaired.
+- 34 damaged versions of this code, all noticed by the Rust tests. The first run left 8 unnoticed, and the tests were made stronger.
 
 These cases were written by the developer of the solver. They are not an independent qualification.
 
