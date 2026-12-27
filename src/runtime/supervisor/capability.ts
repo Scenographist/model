@@ -5,6 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { accessSync, constants } from 'node:fs';
 import os from 'node:os';
 import { available, type Observed, unavailable } from '../../bench/hardware/observation.ts';
+import { productFingerprint } from '../../admission/product-admission.ts';
 import { digestJson } from '../../core/digest.ts';
 import { platformHere } from './platform.ts';
 
@@ -23,6 +24,8 @@ export interface HostCapability {
   readonly sandbox: { readonly name: string | null; readonly missing: readonly string[] };
   /** Names this hardware. A changed part gives another one. */
   readonly fingerprint: string;
+  /** The same machine by the product's rule, which uses other facts. */
+  readonly productFingerprint: string;
 }
 
 /** Runs one system tool by its full path, with no shell and an empty environment. Null when it is not there or fails. */
@@ -64,12 +67,14 @@ export function discoverHost({ tool = systemTool, system = os, freeBytes = () =>
   const facts = { system: platform, arch, cpu: cpus[0]?.model.trim() ?? 'unknown', cores: cpus.length, memoryBytes: system.totalmem() };
   const sandbox = platform === process.platform ? platformHere() : null;
   const parts = { ...facts, gpus: gpus.state === 'available' ? gpus.value.map((g) => ({ uuid: g.uuid, driver: g.driver, totalBytes: g.totalBytes })) : null, apple: apple.state === 'available' ? apple.value.name : null };
-  return { ...facts, freeBytes: freeBytes(), gpus, apple, sandbox: { name: sandbox?.name ?? null, missing: sandbox?.missing() ?? [] }, fingerprint: digestJson(parts) };
+  const theirs = productFingerprint({ platform, arch, cpu: cpus[0]?.model ?? 'unknown', cores: cpus.length, totalBytes: facts.memoryBytes, gpus: gpus.state === 'available' ? gpus.value.map((g) => ({ name: g.name, memoryBytes: g.totalBytes })) : [] });
+  return { ...facts, productFingerprint: theirs, freeBytes: freeBytes(), gpus, apple, sandbox: { name: sandbox?.name ?? null, missing: sandbox?.missing() ?? [] }, fingerprint: digestJson(parts) };
 }
 
-let here: string | null = null;
-/** The fingerprint of the machine that this runs on, read once. */
-export const ownFingerprint = (): string => (here ??= discoverHost().fingerprint);
+export type MachineNames = Pick<HostCapability, 'fingerprint' | 'productFingerprint'>;
+let here: MachineNames | null = null;
+/** Both names of the machine that this runs on, read once. */
+export const ownMachine = (): MachineNames => (here ??= discoverHost());
 
 /** Bytes that a model could use on one device now, or null when nobody measured it. */
 export function deviceBytes(host: HostCapability, device: string): number | null {

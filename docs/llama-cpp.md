@@ -78,7 +78,7 @@ It is built without TLS, downloads, a web page or subprocesses. It cannot fetch 
 
 | Device | Arguments | State |
 | --- | --- | --- |
-| CPU, Linux x86-64 | `--device none` | The real binary was built, accepted every argument, and ended because the model file was missing |
+| CPU, Linux x86-64 | `--device none` | The real binary was built, and it answered with a file of random numbers. No model was run |
 | Apple Metal | `--device MTL0`, all layers on the GPU | Written from the source. Never built or run |
 | NVIDIA CUDA | `--device CUDA0`, one card visible | Written from the source. Never built or run |
 
@@ -86,10 +86,32 @@ It is built without TLS, downloads, a web page or subprocesses. It cannot fetch 
 
 | | |
 | --- | --- |
-| Real llama-server v1.2.0 | Version, device list, every argument, a missing model file, in the sandbox |
+| Real llama-server v1.2.0, CPU | Version, device list, every argument, a missing model file, in the sandbox |
+| The same, with random numbers | Load, identity, token count, repeat, schema, cancel, full context, times, end. See below |
 | Contract server, a real process | Start, handshake, streaming, schema, cancel, crash, memory limit, redirect, wrong template, end |
 | Fake server | All other answers and failures |
-| **Never tested** | Any answer of a real server with a model. Its HTTP shapes come from the source at the pinned commit |
+| **Never tested** | Any model, its quality, speed or memory. Metal and CUDA. Running out of memory with real weights |
+
+## Random numbers in the real server
+
+```bash
+node bin/run.mjs scripts/llama-random-run.ts /tmp/llama-build/bin/llama-server
+```
+
+`src/testing/random-gguf.ts` writes a 5.6 MB file in the shape of a small llama, filled with random numbers. The script runs it on the CPU, in the sandbox, and ends with 1 when any check fails. It is not part of the test suite, because CI has no llama-server.
+
+- It is no way to run a model. It takes no model file and runs only bytes with the digest in the code.
+- It first asks the gateway, which must refuse the file with `REAL_MODEL_DISABLED`. Then it uses the supervisor and the adapter directly, so **the approval path is not shown by it**.
+- The owner approved this run for this file on the CPU of the development machine on 2026-12-27. A run on other hardware or with other weights needs its own approval.
+
+Seen on 2026-12-27 with the pinned CPU build `d0f3aeb5…`, 4 threads of a Xeon at 2.10 GHz, the middle of 10 requests. **These times are those of a tiny file and say nothing about a real model:**
+
+| Prompt | First text | Input | Output |
+| --- | --- | --- | --- |
+| 81 tokens | 4.6 ms | 22 041 tokens/s | 3 349 tokens/s |
+| 1821 tokens | 143.8 ms | 12 774 tokens/s | 1 599 tokens/s |
+
+Start 331 ms with the sandbox proof, peak 44 MiB, and the process was gone 13 ms after the end was asked for.
 
 ## Limits
 
