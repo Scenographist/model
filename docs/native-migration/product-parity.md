@@ -8,8 +8,8 @@ Issue #214. Run on 26 and 27 December 2026. **The pin did not move.** This page 
 | Pin | `0c3769060f444938eb1e9a7a3e7d8a85b444665f` | 2,681 |
 | First candidate, product main on 26 December | `fc301ba131ee00d04d3dac59795a188d61896a15` | 3,238 |
 | **Second candidate**, product main on 27 December | `fe546ba4c7b54997eaa2a36fd10c1221aa62cb59` | 3,328, and 57 commits after the first |
-
 | **Third candidate**, product main later on 27 December | `5fd3f6a52d572dc95ced89c4f6498ffb51f16b26` | 6 commits after the second. No file changed that this repository locks |
+| **Fourth candidate**, product main at 20:08 UTC on 27 December | `f1f05eeeefe6e62fdb201136a8da9a8713a181af` | 3,356. No file changed that this repository locks |
 | **Product pull request 1478**, its merge into an older main | `16464167a3b8aa0bd4f669b3c0299cf7b7e5fe6e` | Still open |
 
 ## Result
@@ -43,7 +43,17 @@ Both fail the same 24:
 - `the Python side reads the same context` is new and belongs to **drift**. The stored case holds a digest of the scene's graph, and that names the product commit.
 - `tests/index/product.test.ts` and `tests/execution/engineering.test.ts` ran out of their 60 seconds beside other work. Alone they pass at the third candidate, in 46 and 50 seconds. That is close to the limit, so a slower machine may fail them.
 
-So no new cause was found, and the four decisions of a person below are still open.
+So these two gave no new cause, and the four decisions of a person below are still open.
+
+### Fourth candidate
+
+4,250 tests: 4,122 passed, 27 failed and 101 were skipped. Of the 27, 24 are known: the 23 below and the Python context above. The two that ran out of time passed. Three are new:
+
+- **Changed behaviour:** sound from the side. A source 3 m to the right and 4 m ahead was at 0.6 between middle and right, and is now at 0.41. The product now spreads the angle evenly, as browsers do, and moved its own reference with it. `tests/production/simulation/product.test.ts` holds the old value, which is right for the pin. **A new pin needs the new value, and somebody has to know that old mixes sound a little different.**
+- **Repaired here for both commits:** `tests/multimodal/route.test.ts`. The route now cleans its error log with a module that also belongs to a program which writes files. The test lets it load, with a file system that refuses every call. It passes at the pin and at this candidate.
+- **Drift:** `tests/research/sources.test.ts` stores the commit. Written again, it passes.
+
+The whole suite was not repeated after the repair, only these files. One signed design request went through all processes at this commit as well, see [pull request 348](https://github.com/Scenographist/model/pull/348).
 
 ## Repaired here, for the pin and the candidate
 

@@ -127,6 +127,7 @@ def fit(
         if after_epoch:
             after_epoch(at, best)
         if paused():
-            stop = "paused"
+            # A stronger end that came in the same moment counts, in the order of `lifecycle.ENDS`.
+            stop = "cancelled" if cancelled() else "seconds" if before + clock() - start >= recipe.maxSeconds else "paused"
             break
     return Outcome(stop, at, tuple(history), best)
