@@ -106,6 +106,9 @@ if (command === 'run' && file) {
   }
   const receipt: Receipt = { schema: RECEIPT_SCHEMA, manifestSha256: digest, commit, clean, at: new Date().toISOString(), host: describeHost(), toolchain: { node: process.version, python: version(PYTHON, '--version') ?? 'none', rustc: version('rustc', '--version') ?? 'none' }, results };
   writeFileSync(file, `${JSON.stringify(receipt)}\n`);
-  console.log(table(readReceipt(value, receipt)));
+  const rows = readReceipt(value, receipt);
+  console.log(table(rows));
+  // Slow is a result. A wrong or missing answer, or a receipt that does not count, is a failure.
+  if (rows.some((r) => r.failures || r.verdict === 'invalid')) process.exitCode = 1;
 } else if (command === 'table' && file) console.log(table(readReceipt(value, readJson(file) as Receipt)));
 else throw new Error('see the first lines of scripts/native-bench.ts');
