@@ -1,7 +1,8 @@
 // A real process that speaks the worker protocol and holds no model. Its
 // answers come from a hash. argv: socket, identity as JSON, how to misbehave.
 import { createHash } from 'node:crypto';
-import { symlinkSync } from 'node:fs';
+import { symlinkSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
 import { createServer } from 'node:http';
 
 const [socket, identityText, mode = 'good'] = process.argv.slice(2);
@@ -13,6 +14,8 @@ let active = 0;
 const eat = () => { for (;;) hoard.push(Buffer.alloc(16 * 1024 * 1024, 1)); };
 
 if (mode === 'exit') process.exit(3);
+if (mode === 'large') for (let i = 0; i < 64; i++) hoard.push(Buffer.alloc(16 * 1024 * 1024, 1));
+if (mode === 'files') setTimeout(() => { for (let i = 0; i < 2; i++) writeFileSync(`${dirname(socket)}/${i}`, Buffer.alloc(40 * 1024 * 1024)); }, 300);
 if (mode === 'silent') setInterval(() => {}, 1000);
 else createServer((req, res) => {
   const chunks = [];

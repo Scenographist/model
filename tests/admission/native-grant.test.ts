@@ -140,6 +140,12 @@ test('the request budget is spent once per prompt and then ends', async () => {
   assert.equal(await refusal(s.gateway.generate({ prompt: 'p', output: text })), 'BUDGET_EXHAUSTED');
   assert.throws(() => s.admission.spend(), { code: 'BUDGET_EXHAUSTED' });
   assert.equal(s.admission.spent, 2);
+  // The budget belongs to the grant and not to the object that holds it.
+  const other = new NativeAdmission({ signed: s.authority.issue(s.grant), authority: s.authority, scope: SCOPE, purpose: 'evaluation', machine: MACHINE, clock: s.clock });
+  assert.deepEqual([other.spent, other.denials(s.profile, s.gateway.profileDigest).map((d) => d.code)], [2, ['BUDGET_EXHAUSTED']]);
+  assert.throws(() => other.spend(), { code: 'BUDGET_EXHAUSTED' });
+  // Each request that was paid for can be used once.
+  assert.deepEqual([s.admission.redeem(), s.admission.redeem(), s.admission.redeem(), other.redeem()], [true, true, false, false]);
 });
 
 test('after a restart an old copy of the authority cannot bring a revoked grant back', () => {
@@ -198,8 +204,10 @@ describe('real models', () => {
   it('a review would open that one path and no other', () => {
     const authority = syntheticAuthority({ registered: false }), s = setup({ profile, files: [file], authority });
     const reviewed: ReviewedAuthority = { productSha: PRODUCT_SHA, keyIds: [authority.keyId], purposes: { evaluation: 'qualification' } };
-    const ask = (r: ReviewedAuthority | null, admission = s.admission, backend?: Backend): string[] => codes(nativeDenials(input(admission, backend), admission, r));
+    const ask = (r: ReviewedAuthority | null, admission = s.admission, backend?: Backend): string[] => codes(nativeDenials(input(admission, backend), admission, r, () => MACHINE.fingerprint));
     assert.deepEqual(ask(reviewed), []);
+    // The machine is read here; the caller's word for it is not enough.
+    assert.deepEqual(codes(nativeDenials(input(s.admission), s.admission, reviewed)), ['MACHINE_MISMATCH']);
     assert.deepEqual(ask({ ...reviewed, keyIds: [] }), ['AUTHORITY_UNREVIEWED']);
     assert.deepEqual(ask({ ...reviewed, productSha: 'c'.repeat(40) }), ['ADMISSION_STALE']);
     assert.deepEqual(ask({ ...reviewed, purposes: {} }), ['PURPOSE_UNSUPPORTED']);

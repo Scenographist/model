@@ -28,9 +28,10 @@ export const cudaStandIn = ({ driver = '580.95.05', compute = '8.9', freeMiB = 2
 });
 
 export interface VllmRig { readonly gateways: readonly Gateway[]; readonly vllm: SupervisedVllm; readonly supervisor: Supervisor; readonly authority: SyntheticAuthority; readonly timings: readonly VllmTiming[]; readonly profile: RuntimeProfile; readonly cacheKey: string }
-export interface VllmRigOptions { readonly mode?: string; readonly name?: string; readonly host?: HostCapability; readonly batch?: Partial<VllmBatch>; readonly device?: string; readonly profile?: Partial<RuntimeProfile>; readonly folder?: string | null; readonly platform?: Platform; readonly contextTokens?: number }
+export interface VllmRigOptions { readonly mode?: string; readonly name?: string; readonly host?: HostCapability | (() => HostCapability); readonly batch?: Partial<VllmBatch>; readonly device?: string; readonly profile?: Partial<RuntimeProfile>; readonly folder?: string | null; readonly platform?: Platform; readonly contextTokens?: number }
 
 export function vllmRig({ mode = 'good', name = 'vllm', host = cudaStandIn(), batch: more = {}, device = 'cuda:0', profile: other = {}, folder = null, platform, contextTokens = 4096 }: VllmRigOptions = {}): VllmRig {
+  const card = typeof host === 'function' ? host : () => host;
   const python = PYTHON ?? process.execPath, base = fixtureProfile(), clock = systemClock, authority = syntheticAuthority(), batch: VllmBatch = { sequences: 1, queued: 0, stepTokens: 2048, ...more };
   const file = (label: string, path: string) => ({ name: label, path, sha256: sha256(readFileSync(path)) }), identity = { ...base.identity, contextTokens };
   const launch: Launch = {
@@ -46,7 +47,7 @@ export function vllmRig({ mode = 'good', name = 'vllm', host = cudaStandIn(), ba
   const grant = { ...first, machine, runtime: { ...first.runtime, launchDigest: launchDigestOf(launch) }, notBefore: now - 1000, expiresAt: now + 3_600_000 };
   const admission = new NativeAdmission({ signed: authority.issue(grant), authority, scope: SCOPE, purpose: 'evaluation', machine, clock });
   const supervisor = new Supervisor({ clock, ...(platform ? { platform } : {}) }), timings: VllmTiming[] = [];
-  const vllm = supervisedVllm({ supervisor, name, launch, batch, host: () => host, folder, admission, epoch: () => 1, clock, onTiming: (t) => timings.push(t) });
-  const gateways = vllm.lanes.map((backend) => new Gateway({ profile, backend, grant: admission, epoch: () => 1, deviceBytes: deviceBytes(host, device) ?? 2 ** 33, clock }));
+  const vllm = supervisedVllm({ supervisor, name, launch, batch, host: card, folder, admission, epoch: () => 1, clock, onTiming: (t) => timings.push(t) });
+  const gateways = vllm.lanes.map((backend) => new Gateway({ profile, backend, grant: admission, epoch: () => 1, deviceBytes: deviceBytes(card(), device) ?? 2 ** 33, clock }));
   return { gateways, vllm, supervisor, authority, timings, profile, cacheKey: admission.cacheKey() };
 }

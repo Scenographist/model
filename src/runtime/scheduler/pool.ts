@@ -68,6 +68,12 @@ export class WarmPool {
     return first ? new Refusal(first.code, 'the permission for a loaded model is gone') : null;
   }
 
+  /** Ends a model whose permission is gone. When only its requests are spent, the last ones that were paid for may still finish. */
+  async #withdraw(e: Entry, gone: Refusal): Promise<void> {
+    if (gone.code !== 'BUDGET_EXHAUSTED' || e.free.length === e.gateways.length) return this.#drop(e, gone);
+    for (const w of e.waiting.splice(0)) w.refuse(gone);
+  }
+
   async #start(option: RuntimeOption, key: string): Promise<Entry> {
     const { budgetBytes } = this.#options, bytes = option.profile.memory.limitBytes, device = option.admission.grant?.machine.device ?? 'unknown', budget = budgetBytes(device);
     const held = (): Entry[] => [...this.#entries.values()].filter((e) => e.device === device);
@@ -104,7 +110,7 @@ export class WarmPool {
       if (!there) return this.#take(await this.#start(option, key), signal);
       if (there.state !== 'ready') throw new Refusal('RUNTIME_UNAVAILABLE', 'the model is being unloaded, or did not let go');
       const gone = this.#revoked(there);
-      if (gone) { await this.#drop(there, gone); throw gone; }
+      if (gone) { await this.#withdraw(there, gone); throw gone; }
       return this.#take(there, signal);
     });
     const gateway = await lane;
@@ -134,15 +140,15 @@ export class WarmPool {
 
   async #giveBack(e: Entry, gateway: Gateway): Promise<void> {
     if (e.state !== 'ready') return;
+    const gone = this.#revoked(e);
+    // The last one to come back ends the model. Nobody gets this lane again.
+    if (gone) { e.free.push(gateway); await this.#withdraw(e, gone); return; }
     if (gateway.state !== 'ready') {
       // One broken lane means one broken process.
-      const gone = this.#revoked(e);
-      if (!gone) this.#failed.set(e.key, 'RUNTIME_LOST');
-      await this.#drop(e, gone ?? new Refusal('RUNTIME_LOST', 'the runtime failed during another request'));
+      this.#failed.set(e.key, 'RUNTIME_LOST');
+      await this.#drop(e, new Refusal('RUNTIME_LOST', 'the runtime failed during another request'));
       return;
     }
-    const gone = this.#revoked(e);
-    if (gone) { await this.#drop(e, gone); return; }
     const next = e.waiting.shift();
     if (next) { next.give(gateway); return; }
     e.free.push(gateway);
@@ -151,7 +157,7 @@ export class WarmPool {
 
   /** Unloads everything whose permission is gone. For whoever learns of a revocation. */
   recheck(): Promise<void> {
-    return this.#inTurn(async () => { for (const e of [...this.#entries.values()]) { if (e.state !== 'ready') continue; const gone = this.#revoked(e); if (gone) await this.#drop(e, gone); } });
+    return this.#inTurn(async () => { for (const e of [...this.#entries.values()]) { if (e.state !== 'ready') continue; const gone = this.#revoked(e); if (gone) await this.#withdraw(e, gone); } });
   }
 
   close(): Promise<void> {

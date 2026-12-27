@@ -52,8 +52,9 @@ async function hash(fd: number, signal: AbortSignal | undefined): Promise<string
   }
 }
 
-/** Checks that a safetensors file is exactly a header and the tensors it names. */
-export function checkSafetensors(read: (length: number, position: number) => Buffer, size: number): void {
+export interface Tensor { readonly name: string; readonly dtype: string; readonly shape: readonly number[] }
+/** Checks that a safetensors file is exactly a header and the tensors it names, and returns those. */
+export function checkSafetensors(read: (length: number, position: number) => Buffer, size: number): readonly Tensor[] {
   const bad = (why: string): Refusal => new Refusal('UNTRUSTED_FORMAT', `safetensors: ${why}`);
   const first = read(8, 0);
   if (first.length < 8) throw bad('too short');
@@ -63,7 +64,7 @@ export function checkSafetensors(read: (length: number, position: number) => Buf
   // Not the strict parser: it refuses the large offsets that are normal here.
   try { header = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(read(Number(length), 8))); } catch { throw bad('header'); }
   if (header === null || typeof header !== 'object' || Array.isArray(header)) throw bad('header');
-  const spans: [number, number][] = [];
+  const spans: [number, number][] = [], tensors: Tensor[] = [];
   for (const [name, t] of Object.entries(header as Record<string, unknown>)) {
     if (name === '__metadata__') continue;
     const { dtype, shape, data_offsets: at } = (t ?? {}) as { dtype?: unknown; shape?: unknown; data_offsets?: unknown };
@@ -72,12 +73,16 @@ export function checkSafetensors(read: (length: number, position: number) => Buf
     const bytes = shape.reduce((a, b) => a * b, 1) * DTYPE_BITS[dtype]! / 8;
     if (at[1]! - at[0]! !== bytes) throw bad('tensor size');
     spans.push([at[0]!, at[1]!]);
+    tensors.push({ name, dtype, shape });
   }
   spans.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
   let end = 0;
   for (const [from, to] of spans) { if (from !== end) throw bad('a gap or an overlap'); end = to; }
   if (end !== size - 8 - Number(length)) throw bad('bytes that no tensor names');
+  return tensors;
 }
+/** The tensors of an open safetensors file. */
+export const tensorsOf = (file: Pick<OpenArtifact, 'fd' | 'bytes'>): readonly Tensor[] => checkSafetensors((length, at) => readAt(file.fd, length, at), file.bytes);
 
 function namesCode(value: unknown, deep: boolean): boolean {
   if (value === null || typeof value !== 'object') return false;

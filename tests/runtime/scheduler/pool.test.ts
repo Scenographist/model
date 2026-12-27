@@ -19,9 +19,9 @@ import { refusal } from '../supervisor/helpers.ts';
 const text = { kind: 'text' } as const, LIMIT = 4096;
 interface Made { readonly option: RuntimeOption; readonly authority: SyntheticAuthority; readonly backends: FixtureBackend[] }
 
-function make(clock: ManualClock, id: string, { lanes = 1, project = SCOPE.project, approvedBy = 'owner', ...backend }: FixtureBackendOptions & { lanes?: number; project?: string; approvedBy?: string } = {}): Made {
-  const profile = fixtureProfile({ endpoint: `inproc:${id}` }), authority = syntheticAuthority(), scope = { ...SCOPE, project }, backends: FixtureBackend[] = [];
-  const admission = new NativeAdmission({ signed: authority.issue(nativeGrant(profile, { scope, approvedBy })), authority, scope, purpose: 'evaluation', machine: MACHINE, clock });
+function make(clock: ManualClock, id: string, { lanes = 1, requests, project = SCOPE.project, approvedBy = 'owner', ...backend }: FixtureBackendOptions & { lanes?: number; requests?: number; project?: string; approvedBy?: string } = {}): Made {
+  const profile = fixtureProfile({ endpoint: `inproc:${id}` }), authority = syntheticAuthority(), scope = { ...SCOPE, project }, first = nativeGrant(profile, { scope, approvedBy }), backends: FixtureBackend[] = [];
+  const admission = new NativeAdmission({ signed: authority.issue({ ...first, budgets: { ...first.budgets, ...(requests ? { requests } : {}) } }), authority, scope, purpose: 'evaluation', machine: MACHINE, clock });
   const open = (): readonly Gateway[] => Array.from({ length: lanes }, () => { const b = fixtureBackend(profile, { clock, ...backend }); backends.push(b); return new Gateway({ profile, backend: b, grant: admission, epoch: () => 1, deviceBytes: 2 ** 30, clock }); });
   return { authority, backends, option: { id, candidate: id, build: id, runtime: 'fixture-runtime', platform: 'cpu', profile, admission, lanes, structured: 'checked', open } };
 }
@@ -100,6 +100,27 @@ test('a revoked permission ends a loaded model, also for whoever waits', async (
   c.authority.stop(false);
   await (await p.lease(c.option)).release();
   await p.close();
+});
+
+test('the last paid requests finish, although the grant is spent when the first comes back', async () => {
+  const clock = new ManualClock(FIXTURE_EPOCH), p = pool(clock), a = make(clock, 'a', { lanes: 2, requests: 2 });
+  const [x, y] = [await p.lease(a.option), await p.lease(a.option)], waiting = refusal(p.lease(a.option));
+  assert.ok((await x.gateway.generate({ prompt: 'x', output: text })).ok);
+  assert.ok((await y.gateway.generate({ prompt: 'y', output: text })).ok);
+  await x.release();
+  const unloads = (): number => a.backends.filter((b) => b.calls.includes('unload')).length;
+  // One lane is still in use: nobody new gets in, and nothing is stopped.
+  assert.deepEqual([await waiting, await refusal(p.lease(a.option)), unloads(), p.status()[0]?.busy], ['BUDGET_EXHAUSTED', 'BUDGET_EXHAUSTED', 0, 1]);
+  await p.recheck();
+  assert.equal(unloads(), 0);
+  await y.release();
+  assert.deepEqual([unloads(), p.status()], [2, []]);
+  // Any other end of the permission does not wait.
+  const b = make(clock, 'b', { lanes: 2 }), held = await p.lease(b.option);
+  b.authority.revoke();
+  await p.recheck();
+  assert.deepEqual(p.status(), []);
+  await held.release();
 });
 
 test('a runtime that failed is not started again without a new grant', async () => {

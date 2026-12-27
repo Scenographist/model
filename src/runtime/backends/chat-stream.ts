@@ -19,7 +19,7 @@ export interface ChatExpectation {
   /** The id that the answer must carry, when the server takes ours. */
   readonly id?: string;
   /** Gets the last part, which holds the server's own times. */
-  readonly onEnd?: (part: Fields) => void;
+  readonly onEnd?: (part: Fields, usage: { readonly inputTokens: number; readonly outputTokens: number }) => void;
 }
 
 export async function* chatStream(events: AsyncIterable<unknown>, { modelId, inputTokens, id: wanted, onEnd }: ChatExpectation): AsyncGenerator<StreamEvent> {
@@ -36,8 +36,9 @@ export async function* chatStream(events: AsyncIterable<unknown>, { modelId, inp
       // Something of an earlier prompt was used again, which was forbidden.
       if (isObject(details) && !absent(details.cached_tokens) && details.cached_tokens !== 0) throw new BackendError('PROTOCOL_ERROR');
       ended = true;
-      onEnd?.(part);
-      yield { type: 'end', stopReason: reason, usage: { inputTokens: usage.prompt_tokens, outputTokens: usage.completion_tokens } };
+      const used = { inputTokens: usage.prompt_tokens, outputTokens: usage.completion_tokens };
+      onEnd?.(part, used);
+      yield { type: 'end', stopReason: reason, usage: used };
       continue;
     }
     const choice = object(part.choices[0]), { content, role, ...rest } = object(choice.delta);

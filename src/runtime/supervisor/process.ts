@@ -2,7 +2,7 @@
 // it (#225). A process here belongs to this program: nothing attaches to one
 // that somebody else started, and nothing outside this folder can signal one.
 import { type ChildProcess, spawn } from 'node:child_process';
-import { closeSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { closeSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -12,13 +12,13 @@ import { type Clock, isoTime } from '../../core/clock.ts';
 import { Refusal } from '../../core/refusal.ts';
 import { BackendError } from '../backend.ts';
 import { ownedTransport, type Transport, type TransportLimits } from '../transport.ts';
-import { buildDigestOf, checkLaunch, type Launch, launchDigestOf, openPinned, treeDigest } from './launch.ts';
+import { buildDigestOf, checkLaunch, type Launch, launchDigestOf, openPinned, stampOf, treeDigest, treeStamp } from './launch.ts';
 import { type Pinned, type Plan, type Platform, platformHere } from './platform.ts';
 
 export const RECEIPT_SCHEMA = 'sceno.model.supervisor-receipt/v1';
 export type ProcessState = 'starting' | 'running' | 'stopping' | 'stopped' | 'quarantined';
 /** Why a process ended. */
-export type EndReason = 'requested' | 'memory' | 'tasks' | 'lifetime' | 'unwatchable' | 'crashed';
+export type EndReason = 'requested' | 'memory' | 'tasks' | 'lifetime' | 'files' | 'unwatchable' | 'crashed';
 
 /** What happened, without a path, a prompt, an output or any text that the process wrote. */
 export interface SupervisorReceipt {
@@ -77,6 +77,18 @@ const privateDir = (): string => {
   mkdirSync(join(dir, 's'), { mode: 0o700 });
   return dir;
 };
+/** Its folder is on a disk of this machine and is there for a socket, not for files. */
+const FOLDER_BYTES = 64 * 1024 ** 2, FOLDER_ENTRIES = 1024;
+export function overfull(folder: string): boolean {
+  let bytes = 0, entries = 0;
+  const walk = (path: string): boolean => readdirSync(path, { withFileTypes: true }).some((e) => {
+    const at = join(path, e.name), size = lstatSync(at, { throwIfNoEntry: false })?.size ?? 0;
+    bytes += size;
+    return ++entries > FOLDER_ENTRIES || bytes > FOLDER_BYTES || (e.isDirectory() && walk(at));
+  });
+  // Something that vanished between two looks is seen at the next one.
+  try { return walk(folder); } catch { return false; }
+}
 const pause = (ms: number, signal: AbortSignal): Promise<void> => new Promise((resolve, reject) => {
   const stop = (): void => { clearTimeout(timer); reject(signal.reason as Error); };
   const timer = setTimeout(() => { signal.removeEventListener('abort', stop); resolve(); }, ms);
@@ -169,6 +181,7 @@ export class RuntimeProcess {
   #reason: EndReason | null = null;
   #peak = 0;
   #log = 0;
+  #members: readonly string[] = [];
   #pin: { path: string; close(): void } | null = null;
   #ending: Promise<boolean> | null = null;
 
@@ -207,8 +220,10 @@ export class RuntimeProcess {
     const usage = this.#platform.usage(this.#child.pid);
     if (!usage) { if (this.#child.exitCode === null && this.#child.signalCode === null) void this.end('unwatchable'); return; }
     this.#peak = Math.max(this.#peak, usage.bytes);
+    this.#members = usage.members ?? [];
     if (usage.bytes > limits.memoryBytes) void this.end('memory');
     else if (usage.tasks > limits.tasks) void this.end('tasks');
+    else if (overfull(join(this.#dir, 's'))) void this.end('files');
   }
 
   /** Waits for the socket and then for the runtime itself. */
@@ -241,7 +256,7 @@ export class RuntimeProcess {
       const { pid } = this.#child;
       let gone = pid === undefined;
       if (pid !== undefined) {
-        try { gone = await this.#platform.end(pid, this.#dir); } catch { gone = false; }
+        try { gone = await this.#platform.end(pid, this.#dir, this.#members); } catch { gone = false; }
         // The direct child must be reaped too. Its number cannot be reused before that.
         gone = await Promise.race([this.#exited.then(() => gone), new Promise<false>((r) => { setTimeout(() => r(false), 2000).unref(); })]);
       }
@@ -257,6 +272,8 @@ export class RuntimeProcess {
   }
 }
 
+const treeStampOr = (path: string): string | null => { try { return treeStamp(path); } catch { return null; } };
+
 export interface SupervisorOptions { readonly clock: Clock; readonly platform?: Platform | null; readonly onReceipt?: (receipt: SupervisorReceipt) => void }
 /** After this many crashes of the same launch a person has to look. */
 export const MAX_CRASHES = 3;
@@ -267,6 +284,8 @@ export class Supervisor {
   readonly #platform: Platform | null;
   readonly #processes = new Map<string, RuntimeProcess | null>();
   readonly #crashes = new Map<string, number>();
+  /** Set for good when anything did not confirm its end, also the short probe. */
+  #quarantined = false;
   readonly receipts: SupervisorReceipt[] = [];
 
   constructor(options: SupervisorOptions) {
@@ -295,10 +314,11 @@ export class Supervisor {
     let started: RuntimeProcess | null = null, artifacts: Artifacts | null = null, dir: string | null = null, watcher: ChildProcess | null = null;
     const fds: number[] = [];
     let claimed = false;
+    const stamps: (() => boolean)[] = [], same = (): void => { if (!stamps.every((s) => s())) throw new Refusal('RUNTIME_MISMATCH', 'a file of the runtime was changed after it was checked'); };
     try {
       permitted();
       // One that did not go away may still hold the memory and the device.
-      if ([...this.#processes.values()].some((p) => p?.state === 'quarantined')) throw new Refusal('QUARANTINED', 'a process of this machine did not confirm its end');
+      if (this.#quarantined || [...this.#processes.values()].some((p) => p?.state === 'quarantined')) throw new Refusal('QUARANTINED', 'a process of this machine did not confirm its end');
       if (existing === null || (existing && existing.state !== 'stopped')) throw new Refusal('ALREADY_RUNNING', 'a process with this name is there');
       if ((this.#crashes.get(launchDigest) ?? 0) >= MAX_CRASHES) throw new Refusal('RESTART_REFUSED', `it crashed ${MAX_CRASHES} times`);
       this.#processes.set(name, null);
@@ -309,10 +329,14 @@ export class Supervisor {
       if (!platform) throw new Refusal('ISOLATION_UNAVAILABLE', 'no sandbox is known for this system');
       const missing = platform.missing();
       if (missing.length) throw new Refusal('ISOLATION_UNAVAILABLE', missing.map((m) => `${m.slice(m.lastIndexOf('/') + 1)} is missing`));
-      const pinned = async (label: string, path: string, sha256: string): Promise<Pinned> => { const { fd } = await openPinned(path, sha256, signal); fds.push(fd); return { name: label, path, fd }; };
+      const pinned = async (label: string, path: string, sha256: string): Promise<Pinned> => { const { fd, stamp } = await openPinned(path, sha256, signal); fds.push(fd); stamps.push(() => stampOf(fd) === stamp); return { name: label, path, fd }; };
       const program = await pinned('program', launch.program.path, launch.program.sha256), support: Pinned[] = [];
       for (const s of launch.support) support.push(await pinned(s.name, s.path, s.sha256));
-      for (const t of launch.trees) if (await treeDigest(t.path, signal) !== t.digest) throw new Refusal('RUNTIME_MISMATCH', 'the runtime folder is not the approved one');
+      for (const t of launch.trees) {
+        const stamp = treeStampOr(t.path);
+        if (await treeDigest(t.path, signal) !== t.digest) throw new Refusal('RUNTIME_MISMATCH', 'the runtime folder is not the approved one');
+        stamps.push(() => treeStampOr(t.path) === stamp);
+      }
       const proof = await proveIsolation(launch, platform, signal);
       if (proof.problems.length) throw new Refusal('ISOLATION_UNPROVEN', proof.problems);
       receipt('isolation-proven', []);
@@ -326,6 +350,7 @@ export class Supervisor {
       if (!(await new Promise<boolean>((r) => { w.on('spawn', () => r(true)); w.on('error', () => r(false)); }))) throw new Refusal('ISOLATION_UNAVAILABLE', 'the watcher did not start');
       permitted();
       signal.throwIfAborted();
+      same();
       const model = (artifacts?.files ?? []).map((f) => ({ name: f.path, path: f.location, fd: f.fd }));
       started = new RuntimeProcess(platform, { dir, program, support, model, trees: launch.trees.map((t) => t.path), devices: launch.devices, args: launch.args, env: launch.env, limits: launch.limits }, name, artifacts, watcher, (event, codes, more) => {
         if (event === 'ended' && codes[0] !== 'requested' && codes[0] !== 'lifetime') this.#crashes.set(launchDigest, (this.#crashes.get(launchDigest) ?? 0) + 1);
@@ -334,11 +359,14 @@ export class Supervisor {
       this.#processes.set(name, started);
       receipt('started', []);
       await started.waitReady(ready, signal);
+      // It was read by path or by an open file until now. A change since it was hashed means that something else may run.
+      same();
       return started;
     } catch (error) {
       if (started) await started.end();
       else { artifacts?.close(); if (dir) rmSync(dir, { recursive: true, force: true }); watcher?.stdin?.end(); }
       if (claimed && !started) this.#processes.delete(name);
+      if (error instanceof Refusal && error.code === 'QUARANTINED') this.#quarantined = true;
       const code = error instanceof Refusal || error instanceof BackendError ? (error instanceof Refusal ? error.code : error.failure) : deadline.aborted ? 'START_TIMEOUT' : 'START_FAILED';
       receipt('refused', [code, ...(error instanceof Refusal && code === 'ISOLATION_UNPROVEN' ? error.problems : [])]);
       if (deadline.aborted && !caller.aborted) throw new Refusal('START_TIMEOUT', `not ready within ${launch.limits.startMs} ms`);

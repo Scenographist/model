@@ -66,6 +66,7 @@ Of what is left, the smallest model wins. A larger one never wins for being fast
 - One model is loaded or unloaded at a time. Until that is done, new requests wait, also those for a model that is already loaded.
 - Each lane has one request, and a limited number may wait.
 - Permission is checked again at every request. After a revocation the model is unloaded and those who wait are refused.
+- When the requests of a grant are spent, the answers that were already paid for may finish. Whoever waits is refused, and the model is unloaded when the last one is back.
 - **When a runtime fails, nothing else takes over.** It is not started again until there is a new grant. The same grant signed again does not count.
 
 ## Limits

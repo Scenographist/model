@@ -13,6 +13,7 @@ import type { RuntimeProfile } from '../../../../src/runtime/profile.ts';
 import { discoverHost } from '../../../../src/runtime/supervisor/capability.ts';
 import { checkLaunch } from '../../../../src/runtime/supervisor/launch.ts';
 import { linux, type Platform } from '../../../../src/runtime/supervisor/platform.ts';
+import { safetensors, type TensorSpec } from '../../../../src/testing/safetensors.ts';
 import { fixtureProfile } from '../../../../src/testing/fixture-backend.ts';
 import { PYTHON } from '../../../../src/testing/native-mlx.ts';
 import { cudaStandIn, vllmRig, VLLM_STARTER, type VllmRigOptions } from '../../../../src/testing/native-vllm.ts';
@@ -52,10 +53,12 @@ const dir = mkdtempSync(join(tmpdir(), 'sceno-vllm-'));
 after(() => rmSync(dir, { recursive: true, force: true }));
 const CONFIG = { model_type: 'qwen3', hidden_size: 1024, num_attention_heads: 16, num_key_value_heads: 8, head_dim: 128, num_hidden_layers: 28, max_position_embeddings: 40_960, torch_dtype: 'bfloat16' }, KV = 28 * 8 * 128 * 4;
 const AWQ = { quant_method: 'awq', bits: 4, group_size: 128, version: 'gemm', zero_point: true };
-const PROFILE = (o: Partial<RuntimeProfile['identity']> = {}, requiredBytes = KV * 4096 * 2 + 16): RuntimeProfile => ({ ...fixtureProfile(), identity: { ...fixtureProfile().identity, quantization: 'bf16', contextTokens: 4096, ...o }, memory: { requiredBytes, limitBytes: 2 ** 34 } });
+const awq = (name: string, group = 128, bits = 4): TensorSpec[] => [[`${name}.qweight`, 'I32', [256, bits / 4]], [`${name}.qzeros`, 'I32', [256 / group, bits / 4]], [`${name}.scales`, 'F16', [256 / group, 8]]];
+const EMBED = (type = 'BF16'): TensorSpec => ['model.embed_tokens.weight', type, [2, 128]], NORM: TensorSpec = ['model.norm.weight', 'BF16', [8]], WEIGHTS = safetensors([EMBED(), NORM]);
+const PROFILE = (o: Partial<RuntimeProfile['identity']> = {}, requiredBytes = KV * 4096 * 2 + WEIGHTS.length): RuntimeProfile => ({ ...fixtureProfile(), identity: { ...fixtureProfile().identity, quantization: 'bf16', contextTokens: 4096, ...o }, memory: { requiredBytes, limitBytes: 2 ** 34 } });
 
-function inspect({ config = CONFIG as object, files = {} as Record<string, [ArtifactFile['role'], string]>, profile = PROFILE() } = {}): VllmFacts | string {
-  const all: Record<string, [ArtifactFile['role'], string]> = { 'config.json': ['config', JSON.stringify(config)], 'tokenizer.json': ['tokenizer', '{}'], 'tokenizer_config.json': ['tokenizer', '{}'], 'chat_template.jinja': ['template', 't'], 'model.safetensors': ['weights', 'x'.repeat(16)], ...files };
+function inspect({ config = CONFIG as object, files = {} as Record<string, [ArtifactFile['role'], string | Buffer]>, profile = PROFILE() } = {}): VllmFacts | string {
+  const all: Record<string, [ArtifactFile['role'], string | Buffer]> = { 'config.json': ['config', JSON.stringify(config)], 'tokenizer.json': ['tokenizer', '{}'], 'tokenizer_config.json': ['tokenizer', '{}'], 'chat_template.jinja': ['template', 't'], 'model.safetensors': ['weights', WEIGHTS], ...files };
   const fds: number[] = [];
   try {
     return inspectVllm({ files: Object.entries(all).map(([path, f]) => { const location = join(dir, `${++made}`); writeFileSync(location, f[1]); const fd = openSync(location, 'r'); fds.push(fd); return { path, role: f[0], bytes: Buffer.byteLength(f[1]), sha256: sha256(f[1]), fd, location }; }) }, profile, 2);
@@ -63,9 +66,14 @@ function inspect({ config = CONFIG as object, files = {} as Record<string, [Arti
 }
 
 test('only plain 16-bit and 4-bit AWQ weights of known architectures are accepted, with room for every answer', () => {
-  assert.deepEqual(inspect(), { modelType: 'qwen3', quantization: 'bf16', contextTokens: 40_960, weightsBytes: 16, kvBytesPerToken: KV, dtype: 'bfloat16' });
-  assert.equal((inspect({ config: { ...CONFIG, quantization_config: AWQ }, profile: PROFILE({ quantization: 'awq-4bit-g128' }) }) as VllmFacts).quantization, 'awq-4bit-g128');
-  assert.equal(inspect({ profile: PROFILE({}, KV * 4096 * 2 + 15) }), 'ARTIFACT_MISMATCH');
+  assert.deepEqual(inspect(), { modelType: 'qwen3', quantization: 'bf16', contextTokens: 40_960, weightsBytes: WEIGHTS.length, kvBytesPerToken: KV, dtype: 'bfloat16' });
+  const quantized = (...tensors: TensorSpec[]) => inspect({ config: { ...CONFIG, quantization_config: AWQ }, files: { 'model.safetensors': ['weights', safetensors(tensors)] }, profile: PROFILE({ quantization: 'awq-4bit-g128' }, 2 ** 33) });
+  assert.equal((quantized(EMBED('F16'), NORM, ...awq('a')) as VllmFacts).quantization, 'awq-4bit-g128');
+  // vLLM would convert or fail on these after minutes; the name in the profile must hold before.
+  for (const [what, ...tensors] of [['nothing quantized', EMBED()], ['one layer in 16 bits', ...awq('a'), ['b.weight', 'F16', [8, 8]]], ['8 bits', ...awq('a', 128, 8)], ['another group', ...awq('a', 64)], ['no zero points', ...awq('a').filter(([n]) => !n.endsWith('qzeros'))], ['32 bits', EMBED('F32'), ...awq('a')]] as [string, ...TensorSpec[]][]) assert.equal(quantized(...tensors), 'ARTIFACT_MISMATCH', what);
+  assert.equal(inspect({ files: { 'model.safetensors': ['weights', safetensors([EMBED('F32')])] } }), 'ARTIFACT_MISMATCH');
+  assert.equal(inspect({ config: { ...CONFIG, model_type: 'qwen2', head_dim: 1 } }), 'HARDWARE_UNSUPPORTED');
+  assert.equal(inspect({ profile: PROFILE({}, KV * 4096 * 2 + WEIGHTS.length - 1) }), 'ARTIFACT_MISMATCH');
   assert.equal(inspect({ profile: PROFILE({ quantization: 'awq-4bit-g128' }) }), 'ARTIFACT_MISMATCH');
   assert.equal(inspect({ files: { 'extra_embeddings.safetensors': ['weights', 'x'] } }), 'ARTIFACT_UNEXPECTED');
   for (const c of [{ model_type: 'deepseek_v3' }, { torch_dtype: 'float32' }, { quantization: { bits: 4, group_size: 64 } }, { vision_config: {} }, { quantization_config: { ...AWQ, bits: 8 } }, { quantization_config: { quant_method: 'fp8' } }, { quantization_config: { ...AWQ, modules_to_not_convert: ['lm_head'] } }]) assert.equal(inspect({ config: { ...CONFIG, ...c } }), 'HARDWARE_UNSUPPORTED', JSON.stringify(c));
@@ -77,7 +85,7 @@ test('one card, a fixed cache, no sharing and no outside code are part of the ap
   const l = vllmLaunch(options), value = (flag: string): string | undefined => l.args[l.args.indexOf(flag) + 1];
   checkLaunch(l);
   assert.deepEqual([l.devices, l.env.CUDA_VISIBLE_DEVICES, l.env.VLLM_PLUGINS, l.env.VLLM_NO_USAGE_STATS, l.env.HF_HUB_OFFLINE], [['/dev/nvidia3', '/dev/nvidiactl', '/dev/nvidia-uvm'], '3', 'none', '1', '1']);
-  assert.deepEqual([value('--kv-cache-memory-bytes'), value('--max-num-seqs'), value('--max-num-queued-reqs'), value('--uds')], [String(KV * (8192 + 3 * KV_BLOCK)), '2', '3', '{socket}']);
+  assert.deepEqual([value('--kv-cache-memory-bytes'), value('--max-num-seqs'), value('--max-num-queued-reqs'), value('--uds')], [String(KV * (8192 + 3 * KV_BLOCK)), '2', '5', '{socket}']);
   assert.ok(l.args.includes('--no-enable-prefix-caching'));
   assert.ok(!l.args.some((a) => /trust|remote-code|^--host|^--port|lora|api-key/.test(a)));
   assert.throws(() => vllmLaunch({ ...options, python: { ...python, path: '/usr/bin/python3' } }), { code: 'LAUNCH_REFUSED' });
@@ -148,6 +156,15 @@ describe('the real starter over a stand-in for vLLM', { skip: NEEDS_SANDBOX || (
       assert.equal(r.vllm.process!.state, 'stopped');
     });
   }
+  it('goes on when its own model has taken the memory that was free', async () => {
+    let free = 20_000;
+    const r = rig({ host: () => cudaStandIn({ freeMiB: free }) }), g = r.gateways[0]!;
+    await g.load();
+    free = 1;
+    const a = await g.generate({ prompt: 'x', output: text });
+    assert.ok(a.ok, JSON.stringify(a));
+    await g.unload();
+  });
   it('refuses an answer outside the schema, ends a cancelled one and stops when the permission goes', async () => {
     const { g: bad, a: wrong } = await one('invalid', 'q', { kind: 'json', schema });
     assert.equal(wrong.ok, false);
@@ -157,7 +174,7 @@ describe('the real starter over a stand-in for vLLM', { skip: NEEDS_SANDBOX || (
     const asked = g.generate({ prompt: 'forever', output: text, signal: stop.signal, maxOutputTokens: 16 });
     setTimeout(() => stop.abort(), 100);
     assert.equal((await asked).record.outcome, 'CANCELLED');
-    assert.ok((await g.generate({ prompt: 'x', output: text })).ok);
+    const x = await g.generate({ prompt: 'x', output: text }); assert.ok(x.ok, JSON.stringify(x));
     r.authority.revoke();
     assert.equal(await refusal(g.generate({ prompt: 'x', output: text })), 'ADMISSION_REVOKED');
     assert.equal(r.vllm.process!.state, 'stopped');

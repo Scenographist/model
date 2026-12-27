@@ -2,7 +2,7 @@
 // both read. What a runtime would interpret in a way that this file does not
 // account for is refused.
 import { readSync } from 'node:fs';
-import type { Artifacts, OpenArtifact } from '../../admission/artifacts.ts';
+import { type Artifacts, type OpenArtifact, type Tensor, tensorsOf } from '../../admission/artifacts.ts';
 import { Refusal } from '../../core/refusal.ts';
 import type { RuntimeProfile } from '../profile.ts';
 import { parseStrictJson } from '../strict-json.ts';
@@ -26,7 +26,7 @@ function settingsOf(file: OpenArtifact): Fields {
   return value;
 }
 
-export function readFolder({ files }: Pick<Artifacts, 'files'>): { config: Fields; facts: FolderFacts } {
+export function readFolder({ files }: Pick<Artifacts, 'files'>): { config: Fields; facts: FolderFacts; tensors: readonly Tensor[] } {
   const byName = (path: string): OpenArtifact => { const f = files.find((x) => x.path === path); if (!f) throw new Refusal('ARTIFACT_MISSING', `${path} is needed`); return f; };
   for (const f of files) if (ROLES[f.path] !== f.role && !(f.role === 'weights' && /^model(?:-\d{5}-of-\d{5})?\.safetensors$/.test(f.path))) throw new Refusal('ARTIFACT_UNEXPECTED', `${f.path} has no use here`);
   for (const needed of ['tokenizer.json', 'chat_template.jinja']) byName(needed);
@@ -40,15 +40,31 @@ export function readFolder({ files }: Pick<Artifacts, 'files'>): { config: Field
   if ((Array.isArray(config.layer_types) && config.layer_types.some((t) => t !== 'full_attention')) || config.use_sliding_window === true) throw unsupported('a sliding window is not supported');
 
   const integer = (key: string, fallback?: number): number => { const v = config[key] ?? fallback; if (!Number.isSafeInteger(v) || (v as number) < 1) throw mismatch(`${key} is missing or not a positive number`); return v as number; };
-  const heads = integer('num_attention_heads'), headDim = integer('head_dim', Math.floor(integer('hidden_size') / heads)), type = config.dtype ?? config.torch_dtype;
+  const heads = integer('num_attention_heads'), width = Math.floor(integer('hidden_size') / heads), headDim = integer('head_dim', width), type = config.dtype ?? config.torch_dtype;
+  // The model code does not read this setting for qwen2, so another value would only make the cache look smaller. For qwen3 it has a default of its own.
+  if (modelType === 'qwen2' && headDim !== width) throw unsupported('qwen2 has no head size of its own');
+  if (modelType === 'qwen3' && !config.head_dim) throw mismatch('head_dim is missing');
   return {
-    config,
+    config, tensors: files.filter((f) => f.role === 'weights').flatMap((f) => tensorsOf(f)),
     facts: {
       modelType, contextTokens: integer('max_position_embeddings'), weightsBytes: files.reduce((n, f) => n + (f.role === 'weights' ? f.bytes : 0), 0),
       kvBytesPerToken: integer('num_hidden_layers') * integer('num_key_value_heads', heads) * headDim * 2 * 2, // key and value, 16 bits each
       dtype: type === 'bfloat16' || type === 'float16' ? type : null,
     },
   };
+}
+
+/** The weights without the norms, which have one dimension and are never quantized. */
+export function matricesOf(tensors: readonly Tensor[]): { readonly byName: ReadonlyMap<string, Tensor>; readonly matrices: readonly Tensor[] } {
+  const byName = new Map(tensors.map((t) => [t.name, t])), matrices = tensors.filter((t) => t.shape.length > 1);
+  if (byName.size !== tensors.length) throw mismatch('a tensor is there twice');
+  if (!matrices.length) throw mismatch('there are no weights');
+  return { byName, matrices };
+}
+/** Weights that are not quantized must have the type that the settings name. */
+export function checkPlain(tensors: readonly Tensor[], dtype: string): void {
+  const type = dtype === 'bfloat16' ? 'BF16' : 'F16';
+  if (matricesOf(tensors).matrices.some((t) => t.dtype !== type)) throw mismatch(`not all weights are ${type}`);
 }
 
 /** What the profile claims must hold for the files. `sequences` is how many answers have a cache at once. */

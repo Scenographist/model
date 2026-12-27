@@ -21,7 +21,7 @@ The first replays a good answer, a malformed one and a timeout. The second asks 
 
 1. [Admission](native-admission.md) allows this file, this build, this launch and this purpose.
 2. The supervisor proves the sandbox, then opens and hashes the GGUF file.
-3. `gguf.ts` reads the header from the open file. The architecture, quantization, context, chat template and tokenizer must be the ones in the profile, and the profile must declare enough memory for the weights and the cache.
+3. `gguf.ts` reads the header from the open file. The quantization, context, chat template and tokenizer must be the ones in the profile, and the quantization must also agree with the types of the tensors. The architecture must be one of those below; the profile does not name it, and the profile must declare enough memory for the weights and the cache.
 4. llama-server starts with the one argument list in `launch.ts`. The grant names its digest.
 5. The handshake below. No prompt was sent until now.
 6. The prompt is counted by the server, then sent. The answer streams.
