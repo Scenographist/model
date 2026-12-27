@@ -24,6 +24,7 @@ const SAYS: Readonly<Record<SceneQuestion["ask"], string>> = {
   ancestors: "what it belongs to", children: "what belongs to it", "centre-distance": "metres between the middles", "clear-gap": "metres between the boxes around the objects, not between their shapes",
   relation: "how the boxes along the axes stand to each other", "lit-by": "lights whose beam holds its middle; nothing in the way is looked for", cues: "cues that change it, with their tick",
   "in-frame": "how much of the box around it a camera frames; nothing in the way is looked for", "on-line": "boxes that the line between the two middles meets, with the metres to them",
+  rule: "a rule that an author wrote down, with what it needs and what is there, metres", rules: "rules that an author wrote down about it, with what each needs and what is there, metres",
 };
 const PAIRS: ReadonlySet<string> = new Set(["relative", "centre-distance", "clear-gap", "relation", "in-frame", "on-line"]);
 const idsOf = (f: NativeFact): readonly string[] => (f.is === "objects" ? f.ids : f.is === "lights" ? f.lights.map((l) => l.id) : f.is === "cues" ? f.cues.map((c) => c.id) : f.is === "line" ? f.boxes.map((b) => b.id) : []);
@@ -39,17 +40,18 @@ export async function aboutNative(port: NativePort | undefined, questions: reado
   requireThat(answers.length === questions.length, "native-answer");
   const facts: Fact[] = [], missing: (readonly [string, string])[] = [];
   answers.forEach(({ fact, witnesses, complete }, i) => {
-    const q = questions[i]!, subject = `spatial.${i}:${q.ask}`, about = [q.of, ...(q.to === undefined ? [] : [q.to])];
+    const q = questions[i]!, subject = `spatial.${i}:${q.ask}`, about = q.ask === "rule" ? witnesses : [q.of, ...(q.to === undefined ? [] : [q.to])];
     if (fact.is === "refused") return void missing.push([`native-${fact.code.toLowerCase().replace(/[^a-z]+/g, "-")}`, subject]);
     // A number without the records it rests on is no evidence.
-    if (!about.every((id) => witnesses.includes(id))) return void missing.push(["witness-missing", subject]);
+    // A rule is no record itself, so what it is about has to be there.
+    if (!about.length || !about.every((id) => witnesses.includes(id))) return void missing.push(["witness-missing", subject]);
     if (!numbers(fact)) return void missing.push(["native-answer-not-finite", subject]);
     // A list may be short because something was left out for this reader. A distance between two seen things may not.
-    if (!complete && ["objects", "lights", "cues", "line"].includes(fact.is)) missing.push(["partial-view", subject]);
+    if (!complete && ["objects", "lights", "cues", "line", "rules"].includes(fact.is)) missing.push(["partial-view", subject]);
     const { is, ...rest } = fact, value = is === "contact" ? { ...rest, metres: 0 } : rest;
     facts.push({
       query: { kind: q.ask, of: q.of, ...(q.to === undefined ? {} : { to: q.to }) } as Fact["query"], contradictions: [], uncertainty: [],
-      claims: [{ statement: SAYS[q.ask], value, unit: is === "metres" || is === "box" || is === "transform" || is === "relation" || is === "contact" || is === "frame" || is === "line" ? "m" : null, frame: "scene-world", ids: [...new Set([...about, ...idsOf(fact)])], algorithm: `sceno-native:${q.ask} build ${port.build.slice(0, 16)}`,
+      claims: [{ statement: SAYS[q.ask], value, unit: is === "metres" || is === "box" || is === "transform" || is === "relation" || is === "contact" || is === "frame" || is === "line" || is === "rules" ? "m" : null, frame: "scene-world", ids: [...new Set([...about, ...idsOf(fact)])], algorithm: `sceno-native:${q.ask} build ${port.build.slice(0, 16)}`,
         evidence: witnesses.map((id) => ({ kind: "record" as const, ref: `object:${id}` })) }],
     });
   });

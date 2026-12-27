@@ -79,6 +79,10 @@ impl Work {
     pub fn unbounded() -> Self {
         Work::steps(u64::MAX)
     }
+    /// For a second thread of the same call: the same cancel switch, and steps that this one has paid for already.
+    pub fn beside(&self) -> Self {
+        Work::new(u64::MAX, self.cancel.clone())
+    }
     pub fn left(&self) -> u64 {
         self.left
     }

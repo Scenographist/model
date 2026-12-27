@@ -106,6 +106,17 @@ pub fn read_positions(bytes: &[u8], kind: ScalarType, layout: Layout, limits: &L
     let size = kind.size();
     let step = layout.step(3 * size, bytes.len())?;
     let mut points = reserve(layout.count, "positions")?;
+    if let (ScalarType::F64, Endian::Little, true) = (kind, layout.endian, step == 24)
+        && let (rows, []) = bytes[layout.offset..][..24 * layout.count].as_chunks::<8>()
+    {
+        // The usual case, in one pass. If a number is wrong, the loop below says which one.
+        points.extend(rows.as_chunks::<3>().0.iter().map(|p| p.map(f64::from_le_bytes)));
+        // NaN is not at most anything, so it fails here as well.
+        if points.iter().fold(true, |ok, p: &P3| ok & p.iter().fold(true, |ok, x| ok & (x.abs() <= MAX_COORDINATE_M))) {
+            return Ok(Positions { points, source: kind });
+        }
+        points.clear();
+    }
     for i in 0..layout.count {
         let at = layout.offset + i * step;
         let mut p = [0.0; 3];
@@ -141,6 +152,16 @@ pub fn read_indices(
     Limits::check("triangles", layout.count / 3, limits.triangles)?;
     let step = layout.step(kind.size(), bytes.len())?;
     let mut triangles = reserve(layout.count / 3, "triangles")?;
+    if let (IndexType::U32, Endian::Little, true) = (kind, layout.endian, step == 4)
+        && let (all, []) = bytes[layout.offset..][..4 * layout.count].as_chunks::<4>()
+    {
+        triangles.extend(all.as_chunks::<3>().0.iter().map(|t| t.map(u32::from_le_bytes)));
+        if triangles.iter().fold(true, |ok, t: &Tri| ok & t.iter().fold(true, |ok, i| ok & ((*i as usize) < vertices)))
+        {
+            return Ok(Indices { triangles, source: kind });
+        }
+        triangles.clear();
+    }
     let one = |i: usize| -> Result<u32> {
         let at = layout.offset + i * step;
         let x = match kind {

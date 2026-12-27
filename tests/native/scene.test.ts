@@ -106,9 +106,9 @@ test('the rules of the scene stand as the product says, kept, broken or without 
   const rules = [far('far', 10, 'plinth-a', 'plinth-b'), far('lamp', 5, 'plinth-a', 'lamp-1'), rule('wide', { kind: 'minimum-width', metres: 0.8, object: 'plinth-b' })];
   const live = exhibition(3, (s) => { (s.settings as Record<string, unknown>)['authoring-requirements/v1'] = rules; }), view = await viewOf(records({ live }));
   type Column = Uint32Array | Float64Array;
-  const send = (v: View, questions: readonly SceneQuestion[], change: (tag: number, data: Column) => Column | null = (_, d) => d) => {
+  const send = async (v: View, questions: readonly SceneQuestion[], change: (tag: number, data: Column) => Column | null = (_, d) => d): Promise<NativeAnswer[] | string> => {
     const sections = nativeScene(v, questions).flatMap((x) => { const data = change(x.tag, x.data as Column); return data ? [{ ...x, data }] : []; });
-    const [a] = readFrames(spawnSync(program!, [], { input: frame({ what: 5, id: 1, sections }) }).stdout);
+    const [a] = await callNative(program!, [{ op: 'scene.ask', sections }]);
     return a!.what === 0 ? readAnswers(a!.sections) : a!.sections.get(1)!.bytes.toString();
   };
   const each = rules.map((r) => ({ ask: 'rule', of: r.id }) as const);
@@ -120,29 +120,29 @@ test('the rules of the scene stand as the product says, kept, broken or without 
     assert.equal(verdicts.length, native.length);
     verdicts.forEach((p, i) => { const r = native[i]!; assert.equal(r.kept, { satisfied: true, violated: false, unknown: 'unknown' }[p.status as 'satisfied']); if (p.actual === null) assert.equal(r.actual, null); else assert.ok(Math.abs(p.actual - r.actual!) < 1e-12); });
   };
-  const kept = told(send(view, each));
+  const kept = told(await send(view, each));
   assert.deepEqual([kept.map((r) => r.kept), kept[0]!.actual, kept[2]!.actual], [[true, true, true], 10, 0.8]);
   same(kept, rules);
-  const broken = told(send(view, each, (tag, d) => (tag === 25 ? d.map((x) => x + 3) : d)));
+  const broken = told(await send(view, each, (tag, d) => (tag === 25 ? d.map((x) => x + 3) : d)));
   assert.deepEqual(broken.map((r) => r.kept), [false, false, false]);
   same(broken, rules.map((r) => ({ ...r, metres: (r as unknown as { metres: number }).metres + 3 })));
   // The first two rules name a thing that is not in the scene, as after a removal. The names of a rule are its own column.
-  const gone = told(send(view, each, (tag, d) => (tag === 24 ? d.map((x, i) => ((i === 3 || i === 7) ? d[0]! : x)) : d)));
+  const gone = told(await send(view, each, (tag, d) => (tag === 24 ? d.map((x, i) => ((i === 3 || i === 7) ? d[0]! : x)) : d)));
   assert.deepEqual(gone.map((r) => [r.kept, r.actual]), [['unknown', null], ['unknown', null], [true, 0.8]]);
   same(gone, rules.map((r, i) => (i < 2 ? { ...r, objects: ['plinth-a', 'far'] } : r)));
   // And such a revision cannot be stored: the product refuses it, so no graph is ever built from it.
   await assert.rejects(viewOf(records({ live: exhibition(3, (s) => { (s.settings as Record<string, unknown>)['authoring-requirements/v1'] = [far('gone', 1, 'plinth-a', 'plinth-c')]; }) })), { code: 'invalid-operation' });
 
-  const [of] = ask(view, { ask: 'rules', of: 'plinth-a' });
+  const [of] = await ask(view, { ask: 'rules', of: 'plinth-a' });
   assert.deepEqual([of!.fact.is === 'rules' && of!.fact.rules.map((r) => r.id), of!.witnesses], [['far', 'lamp'], ['lamp-1', 'plinth-a', 'plinth-b']]);
   // Who may not see the lamp learns no distance to it, and not that there is a rule about it.
-  const [lamp, other] = ask(await viewOf(records({ live }), without('object:lamp-1')), { ask: 'rule', of: 'lamp' }, { ask: 'rules', of: 'plinth-a' });
+  const [lamp, other] = await ask(await viewOf(records({ live }), without('object:lamp-1')), { ask: 'rule', of: 'lamp' }, { ask: 'rules', of: 'plinth-a' });
   assert.equal(plain(lamp!), '! NOT_FOUND');
   assert.deepEqual([other!.complete, other!.fact.is === 'rules' && other!.fact.rules.map((r) => r.id)], [false, ['far']]);
   // Without the two sections there are no rules, and with one of them the request is damaged.
   const about = [{ ask: 'rules', of: 'plinth-a' }] as const, only = (...tags: number[]) => send(view, about, (tag, d) => (tags.includes(tag) ? null : d));
-  assert.deepEqual((only(24, 25) as NativeAnswer[])[0]!.fact, { is: 'rules', rules: [] });
-  assert.deepEqual([only(24), only(25)], ['MALFORMED_INPUT', 'MALFORMED_INPUT']);
+  assert.deepEqual((await only(24, 25) as NativeAnswer[])[0]!.fact, { is: 'rules', rules: [] });
+  assert.deepEqual([await only(24), await only(25)], ['MALFORMED_INPUT', 'MALFORMED_INPUT']);
 });
 
 test('every golden scene goes through, and its boxes contain the corners the product gives', native, async () => {
@@ -213,8 +213,8 @@ test('after a removal the old revision is stale, the new one does not know the t
   const at = (revision: number, ...ids: string[]) => records({ live: sceneOf(all.filter((o) => ids.includes(o.id)), { revision }) });
   const before = askedOf(await viewOf(at(3, 'a', 'b', 'in-b'))), view = await viewOf(at(4, 'a'));
   const q: SceneQuestion[] = [{ ask: 'world', of: 'b' }, { ask: 'centre-distance', of: 'a', to: 'b' }, { ask: 'world', of: 'a' }];
-  assert.equal(call(view, q, before), 'STALE');
-  const [gone, far, still] = ask(view, ...q);
+  assert.equal(await call(view, q, before), 'STALE');
+  const [gone, far, still] = await ask(view, ...q);
   assert.deepEqual([plain(gone!), plain(far!), still!.fact.is, still!.complete], ['! NOT_FOUND', '! NOT_FOUND', 'transform', true]);
   // The product keeps no child without its parent, and no cue without the thing it changes. The native scene refuses the first as well (below).
   await assert.rejects(viewOf(at(4, 'a', 'in-b')), { name: 'Refusal' });

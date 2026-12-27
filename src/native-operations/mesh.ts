@@ -56,5 +56,5 @@ export const meshSolid: Operation<Mesh, Solidity> = {
   same: (a, b) => a.defect === b.defect && (a.volume === null) === (b.volume === null)
     && (!a.volume || !b.volume || (b.volume.error >= 0 && b.volume.error <= VOLUME_ERROR * Math.abs(a.volume.value) && Math.abs(a.volume.value - b.volume.value) <= b.volume.error + Number.EPSILON * Math.abs(a.volume.value))),
 };
-/** The Rust process. It gets no arguments, no environment and no credentials. */
+/** The Rust process. It gets no arguments, no environment but one setting for its memory and no credentials. */
 export const computeSpec = (command: string, cwd: string): WorkerSpec => nativeSpec(command, cwd, ['mesh.solid', 'mesh.topology']);

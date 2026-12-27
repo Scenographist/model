@@ -3,7 +3,9 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { describeHost } from '../../../src/bench/hardware/host.ts';
 import { checkManifest, type Manifest, type Workload } from '../../../src/bench/native/manifest.ts';
-import { approvalProblem, type Blocked, expectedDigest, type Measured, missing, readReceipt, type Receipt, RECEIPT_SCHEMA, table } from '../../../src/bench/native/receipt.ts';
+import { approvalProblem, type Blocked, expectedDigest, manifestOf, type Measured, missing, readReceipt, type Receipt, RECEIPT_SCHEMA, table } from '../../../src/bench/native/receipt.ts';
+import * as exercises from '../../../src/bench/native/exercises.ts';
+import { aabbOverlap } from '../../../src/spatial/geometry/bounds.ts';
 import { fastTopology, frameAnswer, frameMesh, meshSha256 } from '../../../src/bench/native/workloads.ts';
 import { signedVolumeQ, solidDefect, topology, type Mesh } from '../../../src/spatial/geometry/mesh.ts';
 import { TOPOLOGY_CASES } from '../../../src/spatial/geometry/topology-cases.ts';
@@ -11,6 +13,7 @@ import { TOPOLOGY_CASES } from '../../../src/spatial/geometry/topology-cases.ts'
 const folder = new URL('../../../benchmarks/native/', import.meta.url);
 const json = (path: string): unknown => JSON.parse(readFileSync(new URL(path, folder), 'utf8')) as unknown;
 const value = json('manifest.v1.json') as Manifest, { manifest, digest } = checkManifest(value);
+const older = json('manifest.v2.json') as Manifest, second = json('manifest.v3.json') as Manifest;
 const by = (id: string): Workload => manifest.workloads.find((w) => w.id === id) as Workload;
 const change = (id: string, edit: Partial<Workload>): Manifest => ({ ...value, workloads: value.workloads.map((w) => (w.id === id ? { ...w, ...edit } : w)) });
 
@@ -62,7 +65,7 @@ test('what misses a limit, fails or was not measured never counts as met', () =>
   assert.match(verdict({ runs: ran(mesh).runs.map(() => ({ ms: 1000, failure: null })) }), /^not met: 95th percentile in ms: 1000, the limit is 100; times faster/);
   assert.match(verdict({ peakBytes: 2 ** 40 }), /^not met: peak memory/);
   assert.match(verdict({ peakBytes: null }), /^blocked: peak memory in bytes: the process did not say/);
-  for (const failure of ['timeout', 'out-of-memory', 'wrong-answer', 'crash'] as const) assert.match(verdict({ runs: ran(mesh).runs.map((r, i) => (i ? r : { ms: null, failure })) }), new RegExp(`^not met: 1 of 20 attempts failed: ${failure}`));
+  for (const failure of ['timeout', 'out-of-memory', 'wrong-answer', 'crash'] as const) assert.match(verdict({ runs: ran(mesh).runs.map((r, i) => (i ? r : { ms: null, failure })) }), new RegExp(`^failed: 1 of 20 attempts failed: ${failure}`));
   assert.match(verdict({ evidence: 'fixture' }), /^fixture only/);
 });
 
@@ -116,5 +119,54 @@ test('what is missing is blocked with its reason, has no number, and classes sta
 });
 
 test('every receipt in the repository belongs to the manifest', () => {
-  for (const f of readdirSync(new URL('receipts/', folder)).filter((x) => x.endsWith('.json'))) assert.ok(readReceipt(value, json(`receipts/${f}`) as Receipt).every((r) => r.verdict !== 'invalid'), f);
+  for (const f of readdirSync(new URL('receipts/', folder)).filter((x) => x.endsWith('.json'))) { const r = json(`receipts/${f}`) as Receipt; assert.ok(readReceipt(manifestOf(r, [value, older, second]), r).every((x) => x.verdict !== 'invalid'), f); };
+});
+
+const two = checkManifest(second), of = (id: string): Workload => two.manifest.workloads.find((w) => w.id === id) as Workload;
+const judged = (w: Workload, edit: Partial<Measured>) => readReceipt(second, { ...receipt(ran(w, edit)), manifestSha256: two.digest }).find((r) => r.workload === w.id)!;
+
+test('the newest manifest keeps every limit of the first one, and names every kind of work', () => {
+  for (const w of manifest.workloads.filter((x) => !['gpu-ray-boxes', 'tensor-batch'].includes(x.id))) assert.deepEqual(of(w.id), w);
+  assert.deepEqual([...new Set(two.manifest.workloads.map((w) => w.class))], ['channel', 'geometry', 'spatial', 'solver', 'tensor', 'planner', 'ranker', 'inference', 'retrieval', 'simulation', 'gpu', 'rendering']);
+  assert.equal(manifestOf(receipt(), [value, second]), value);
+  assert.equal(manifestOf({ ...receipt(), manifestSha256: two.digest }, [value, second]), second);
+});
+
+test('the inputs have the answers that their formulas say', () => {
+  const l = exercises.lattice({ side: 8, questions: 12 }), { boxes, asked } = exercises.latticeBoxes(l), slow = asked.map((a) => boxes.flatMap((b, i) => (aabbOverlap(b, a).relation === 'disjoint' ? [] : [i])));
+  assert.deepEqual(exercises.latticeHits(l), slow);
+  assert.deepEqual(exercises.fastBoxes(exercises.flat(boxes), exercises.flat(asked)), slow);
+  assert.deepEqual(slow.map((h) => h.length), Array(12).fill(27));
+
+  const a = exercises.attention({ rows: 2, length: 3, width: 1 }), [v, n] = a.tensors.map((t) => Uint8Array.from(t.data).buffer) as [ArrayBuffer, ArrayBuffer];
+  assert.deepEqual([[...new Float32Array(v)], [...new Int32Array(n)], [...a.want]], [[0, 1e6, 1e6, 5, 8, 1e6], [1, 2], [0, 6.5]]);
+  const g = exercises.gradient({ rows: 3, width: 1 }), [x, y] = g.tensors.map((t) => [...new Float64Array(Uint8Array.from(t.data).buffer)]) as [number[], number[]], loss = (w: number): number => x.reduce((n, e, i) => n + (e * w - y[i]!) ** 2, 0) / 3;
+  assert.ok(Math.abs((loss(1e-4) - loss(-1e-4)) / 2e-4 - g.want[0]!) < 1e-6);
+
+  const f = exercises.floorLight({ side: 2, lamps: 3, triangles: 6 });
+  assert.equal(f.want[0], 1000 / 4 ** 2, 'straight below a lamp that hangs 4 m high');
+  assert.ok([2, 5, 8, 11].every((i) => f.want[i] === 0), 'the last lamp has a shade');
+  const r = exercises.cubeRays({ side: 3, rays: 10 });
+  r.input.rays.forEach(([px, , pz], i) => {
+    const above = r.input.boxes.flatMap((b, k) => (px! >= b[0]! && px! <= b[3]! && pz! >= b[2]! && pz! <= b[5]! ? [[k, b[1]!]] : []));
+    assert.deepEqual(r.want[i], above[0] ?? null);
+  });
+  const all = exercises.declarations({ declarations: 5000 }), names = new Set(all.map((d) => d.symbol));
+  assert.equal(names.size, 5000);
+  assert.ok(all.every((d) => d.text.split('\n').length === 3));
+  assert.deepEqual([exercises.largest([1, 200], [1, 100]), exercises.largest([NaN], [0]), exercises.largest([], [1])], [1, Infinity, Infinity]);
+});
+
+test('software, failed, unsupported and measured stay apart', () => {
+  const soft = of('gpu-rays-software'), hard = of('gpu-rays');
+  assert.equal(judged(soft, { device: { kind: 'software-gpu', name: 'llvmpipe' } }).verdict, 'software only');
+  assert.match(judged(soft, { device: { kind: 'gpu', name: 'x' } }).reasons.join(), /not the software driver/);
+  assert.match(judged(hard, { device: { kind: 'software-gpu', name: 'llvmpipe' } }).reasons.join(), /is not a GPU/);
+  const solver = of('solver-gaps');
+  assert.equal(judged(solver, { runs: ran(solver).runs.map((r, i) => (i ? r : { ms: null, failure: 'crash' })) }).verdict, 'failed');
+  const seen = judged(solver, { coldMs: 12, error: 1e-9 });
+  assert.deepEqual([seen.verdict, seen.cold, seen.error], ['met', { state: 'available', value: 12 }, { state: 'available', value: 1e-9 }]);
+  assert.match(judged(solver, { error: 'small' } as unknown as Partial<Measured>).reasons.join(), /error/);
+  const apple = readReceipt(second, { ...receipt({ workload: 'inference-first-token-apple', status: 'unsupported', missing: ['needs an Apple GPU'] }), manifestSha256: two.digest });
+  assert.equal(apple.find((r) => r.workload === 'inference-first-token-apple')?.verdict, 'unsupported');
 });
