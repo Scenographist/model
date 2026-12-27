@@ -34,6 +34,7 @@ test('a complete plan is still BLOCKED, and shows what the owner would approve',
   assert.deepEqual([r.status, r.open, r.problems, r.planDigest], ['BLOCKED', [], [], digestJson(PLAN)]);
   assert.deepEqual(r.gates.map((g) => g.id), ['product-pin', 'reviewed-authority', 'purpose', 'host', 'signed-grant']);
   const read = readProductAdmission(r.productAdmission!.document)!;
+  assert.equal(readProductAdmission({ ...r.productAdmission!.document, approver: 'Agent' }), null, 'nobody approves what they asked for');
   assert.deepEqual([read.digest, read.document.machine.fingerprint, read.document.model.sha256], [r.productAdmission!.digest, host.productFingerprint, sha256('w')]);
 });
 
