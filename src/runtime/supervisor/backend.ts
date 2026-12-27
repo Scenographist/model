@@ -29,6 +29,8 @@ export interface SupervisedOptions {
   readonly epoch: () => number;
   readonly deviceBytes: () => number | null;
   readonly clock: Clock;
+  /** Whether this machine can run it at all. Asked first, so that the answer is the real reason and not a missing memory figure. It throws a Refusal. */
+  readonly supported?: () => void;
   /** Last look at the opened files, before the process gets them. It throws a Refusal. */
   readonly inspect?: (artifacts: Artifacts, profile: RuntimeProfile) => void;
   readonly ready: (transport: Transport, signal: AbortSignal) => Promise<boolean>;
@@ -59,7 +61,7 @@ export function isFixtureLaunch({ program, support, trees, devices }: Launch): b
 }
 
 export function supervisedBackend(options: SupervisedOptions): SupervisedBackend {
-  const { supervisor, runtime, name, formats, launch, folder, admission, epoch, deviceBytes, clock, inspect, ready, connect } = options;
+  const { supervisor, runtime, name, formats, launch, folder, admission, epoch, deviceBytes, clock, supported, inspect, ready, connect } = options;
   let owned: RuntimeProcess | null = null, inner: Backend | null = null, session: { profile: RuntimeProfile; digest: string; deviceBytes: number | null } | null = null;
   // Asked here as well as in the gateway, so that nobody can load past it.
   const denials = (): readonly Denial[] => (session
@@ -85,6 +87,7 @@ export function supervisedBackend(options: SupervisedOptions): SupervisedBackend
       const { profile } = session;
       const { grant } = admission;
       if (!formats.includes(profile.format) || (folder === null) !== (profile.format === 'fixture') || profile.runtime.name !== runtime.name || profile.runtime.version !== runtime.version) throw new BackendError('IDENTITY_MISMATCH');
+      try { supported?.(); } catch (error) { throw error instanceof Refusal ? new BackendError(NAMED[error.code] ?? 'NOT_AUTHORIZED') : error; }
       if (denials().length) throw new BackendError('NOT_AUTHORIZED');
       if (isSyntheticAuthority(admission.authority) && !isFixtureLaunch(launch)) throw new BackendError('NOT_AUTHORIZED');
       // The process may hold what the grant allows and no more.
