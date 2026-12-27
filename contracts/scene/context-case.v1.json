@@ -21,7 +21,7 @@
    "id": "S1",
    "kind": "scene-fact",
    "trust": "computed",
-   "text": "[{\"statement\":\"The centres of Plinth (plinth-a) and Plinth (plinth-b) are 10 m apart.\",\"value\":10,\"unit\":\"m\",\"frame\":\"scene-world\",\"ids\":[\"plinth-a\",\"plinth-b\"],\"algorithm\":\"scene-query/v1\"}]\nnot certain: records you may not read are left out without notice",
+   "text": "{\"query\":{\"kind\":\"distance\",\"between\":[{\"id\":\"plinth-a\"},{\"id\":\"plinth-b\"}],\"measure\":\"centres\"},\"claims\":[{\"value\":10,\"unit\":\"m\",\"frame\":\"scene-world\",\"ids\":[\"plinth-a\",\"plinth-b\"],\"algorithm\":\"scene-query/v1\",\"witnesses\":[\"project-1/scene-1#geometry:plinth-a\",\"project-1/scene-1#geometry:plinth-b\"]}]}",
    "source": {
     "ref": "scene:distance",
     "revision": "3",
@@ -34,6 +34,7 @@
     "expiresAt": null
    },
    "dispute": null,
+   "wording": "The centres of Plinth (plinth-a) and Plinth (plinth-b) are 10 m apart.\nnot certain: records you may not read are left out without notice",
    "alsoAt": []
   },
   {
@@ -53,6 +54,7 @@
     "expiresAt": 50000
    },
    "dispute": "D1",
+   "wording": null,
    "alsoAt": []
   },
   {
@@ -72,10 +74,11 @@
     "expiresAt": 50000
    },
    "dispute": "D1",
+   "wording": null,
    "alsoAt": []
   }
  ],
  "missing": [],
  "answerable": true,
- "digest": "691ba8d25773997afe8d084f2f766e5f06b92caafacb6a1ca1234d983b9163b3"
+ "digest": "b5eaf8faade7063c6c8e20d55a69c8b3b5c32ccc957116a307f877b4a99a6aa9"
 }

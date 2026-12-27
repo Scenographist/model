@@ -11,33 +11,36 @@ code search (#240), engineers only ───┘
 ## A measurement is computed or missing
 
 - Distances, clearances, frames, light, cues and hierarchy come from the typed scene query, with its witnesses. Text and search can't supply them.
-- If the question asks for a measurement and no query settled it, the bundle says `measurement-not-established` and `answerable` is false, however many texts state a number.
-- `checkCitations` refuses a sentence with a number that cites only a text.
-- Whether a question asks for a measurement is decided by a word list in English, French, Turkish and Arabic. It is wide on purpose, and other wordings can slip past it. The check of the citations doesn't depend on it.
+- A question is settled when the scene query answers it, or when every typed query of the caller is answered and one of them measures something. Whether those queries fit the question is the caller's word.
+- Where the scene understood a question and refused it ("Is this safe?"), nothing else makes up for that.
+- Otherwise a question that asks for a measurement gives `measurement-not-established` and `answerable` false, however many texts state a number. A word list in English, French, Turkish and Arabic decides which questions those are. It is wide on purpose, and other wordings can slip past it.
+- `checkCitations` refuses a sentence that the caller marks as measured and that cites only a text. It doesn't read the sentence itself.
 
 ## What an item says about itself
 
 | Field | Meaning |
 | --- | --- |
 | `id` | What an answer cites: S scene, A asset right, R research, C code |
-| `trust` | `computed`, or `untrusted-text` for everything that somebody wrote |
+| `trust` | `computed`, or `untrusted-text` for research and code |
+| `text` | For a fact: query, values, ids, algorithm and witnesses. Ids, files and materials are as the scene stores them |
+| `wording` | The scene query's sentences. They repeat names that people gave, so they are read as text and not as a fact |
 | `source` | Reference, revision, digest, and lines for code |
 | `rights` | What the use rests on, licence and end |
-| `dispute` | Items with the same name contradict each other. They come together or not at all, and citing one side alone is refused |
+| `dispute` | Items with the same name contradict each other. They come together or not at all, and citing one side alone is refused. If the other side was not cleared, neither comes: `dispute-incomplete` |
 | `alsoAt` | Other places with exactly this text |
 
-`missing` names what could not be had: an ambiguous name, an unknown asset right, research that is not allowed, items beyond the budget. It repeats no source text.
+`missing` names what could not be had: an ambiguous name, an unknown asset right, research that is not allowed, items beyond the budget. It repeats no source text, names a file by its digest, and lists at most ten choices. The budget counts texts and wordings, not this list.
 
 ## What is bound to a bundle
 
-Project, scene, take, revision, digest of the scene and of its graph, epoch of rights, purpose, and an end at most one minute away. Scene, epoch and research are asked again at the end. If one of them changed, the answer is `context-outdated` and nothing else. Python refuses a bundle of another project, scene, revision, purpose or epoch, an expired one, and one whose digest doesn't match.
+Project, scene, take, revision, digest of the scene and of its graph, epoch of rights, purpose, and an end at most one minute away. Scene, epoch and research are asked again at the end. If one of them changed, the answer is `context-outdated` and nothing else. Python refuses a bundle of another project, scene, revision, purpose or epoch, an expired one, one that lives longer than a minute, and one whose digest doesn't match. The digest finds changes. It doesn't prove who made the bundle.
 
 | Purpose | Gets |
 | --- | --- |
 | `answer`, `plan` | Scene facts, asset rights, research cleared for `cite` |
 | `engineer` | The same, and code |
 
-A hidden object gives the same bundle as one that doesn't exist. A scene that the reader may not open gives none, and no other source is asked.
+Asked about directly, a hidden object gives the same bundle as one that doesn't exist. If a visible object refers to a hidden one, the scene query says `evidence-withheld`, as #25 decided: that tells that something is there, and not what. A scene that the reader may not open gives none, and no other source is asked.
 
 ## For the planner (#246)
 
@@ -49,13 +52,11 @@ A hidden object gives the same bundle as one that doesn't exist. A scene that th
 
 | Research records | p50 | p95 | Items | Characters |
 | ---: | ---: | ---: | ---: | ---: |
-| scene query alone | 1.4 ms | 11.5 ms | | |
-| 0 | 6.5 ms | 11.2 ms | 1 | 472 |
-| 100 | 12.4 ms | 22.7 ms | 32 | 12,997 |
-| 1,000 | 70 ms | 105 ms | 32 | 13,098 |
-| 5,000 | 438 ms | 671 ms | 32 | 13,149 |
-
-A test suite ran at the same time, so the p95 is higher than on a quiet machine.
+| scene query alone | 1.5 ms | 4.2 ms | | |
+| 0 | 6.3 ms | 7.4 ms | 1 | 691 |
+| 100 | 12.2 ms | 12.9 ms | 32 | 13,681 |
+| 1,000 | 66.4 ms | 102.6 ms | 32 | 13,782 |
+| 5,000 | 425 ms | 476 ms | 32 | 13,833 |
 
 Three scene queries are asked for each context: one before, one after and the one that was wanted. The rest is reading every record and checking the digest of all of them, each time.
 

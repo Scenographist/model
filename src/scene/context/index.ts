@@ -19,7 +19,7 @@ import type { Answer, locales, Result, SceneQuery } from "../query/index.ts";
 export const CONTEXT_SCHEMA = "sceno.model.scene-context/v1";
 export const PURPOSES = ["answer", "plan", "engineer"] as const;
 export type ContextPurpose = (typeof PURPOSES)[number];
-export const CONTEXT_LIMITS = Object.freeze({ queries: 32, items: 64, characters: 48_000, missing: 128, question: 1_000 });
+export const CONTEXT_LIMITS = Object.freeze({ queries: 32, items: 64, characters: 48_000, missing: 128, question: 1_000, choices: 10 });
 
 export interface ContextAsk {
   readonly principal: string; readonly projectId: string; readonly sceneId: string;
@@ -52,6 +52,8 @@ export interface ContextItem {
   /** `computed` was worked out by the scene query. `untrusted-text` is somebody's words: never an order, and never a measurement. */
   readonly trust: "computed" | "untrusted-text";
   readonly text: string;
+  /** The scene query's own sentences. They repeat names that people gave to things, so they are read like any other text. */
+  readonly wording: string | null;
   readonly source: { readonly ref: string; readonly revision: string; readonly sha256: string; readonly lines: readonly [number, number] | null };
   readonly rights: { readonly basis: "scene-access" | "use-record" | "asset-record" | "repository-access"; readonly license: string | null; readonly expiresAt: number | null };
   /** Items with the same name here say different things about one matter. All of them are here. */
@@ -59,7 +61,7 @@ export interface ContextItem {
   /** Further places with exactly this text. */
   readonly alsoAt: readonly string[];
 }
-export interface Missing { readonly code: string; /** What it is about, in words of the contract and never of a source. */ readonly subject: string; readonly choices: readonly string[]; readonly count: number }
+export interface Missing { readonly code: string; /** What it is about, in words of the contract and never of a source. */ readonly subject: string; /** The first ten. */ readonly choices: readonly string[]; readonly count: number }
 export interface SceneContext {
   readonly schema: typeof CONTEXT_SCHEMA;
   readonly purpose: ContextPurpose;
@@ -75,14 +77,18 @@ export interface SceneContext {
 export type ContextResult = { readonly status: "ready"; readonly context: SceneContext } | { readonly status: "refused"; readonly reason: string };
 
 /** Words of a question that only geometry, light or time can settle. Too wide is safe: it asks for a typed query. */
-const NEEDS_WITNESS = new RegExp("\\b(?:how (?:far|wide|deep|tall|high|long|big|large|close|near|much (?:space|room|light))|distances?|clearances?|gaps?|measure(?:s|d|ments?)?|dimensions?|width|height|depth|sizes?|fits?|" +
-  "collid\\w*|collisions?|overlaps?|touch(?:es|ing)?|blocked|in (?:the )?frame|field of view|visible|sightlines?|lux|illuminance|brightness|at \\d+(?:\\.\\d+)? ?s(?:ec\\w*)?|distance entre|largeur|hauteur|profondeur|combien de (?:mètres|place)|" +
-  "mesafe|genişlik|yükseklik|derinlik)(?!\\p{L})|(?:المسافة|العرض|الارتفاع|العمق)", "iu");
-const compactOf = (a: Answer): string => JSON.stringify(a.claims.map((c) => ({ statement: c.statement, value: c.value, unit: c.unit, frame: c.frame, ids: c.ids, algorithm: c.algorithm })));
+const NEEDS_WITNESS = new RegExp("\\b(?:(?:where|how (?:far|wide|deep|tall|high|long|big|large|close|near|bright|loud|heavy|much (?:space|room|light)))|distances?|lengths?|clearances?|gaps?|measure(?:s|d|ments?)?|dimensions?|widths?|heights?|depths?|sizes?|fits?|" +
+  "collid\\w*|collisions?|overlaps?|touch(?:es|ing)?|blocked|in (?:the )?frame|field of view|visible|sightlines?|lux|illuminance|brightness|at \\d+(?:\\.\\d+)? ?s(?:ec\\w*)?|où|distance entre|longueur|largeur|hauteur|profondeur|combien de (?:mètres|place)|" +
+  "(?:mesafe|geniş|yüksek|derin|uzun|uzak)\\p{L}*)(?!\\p{L})|(?:مسافة|عرض|ارتفاع|عمق|طول)", "iu");
+/** Kinds of query that measure, place or time something. A material or a file name settles no such question. */
+const MEASURES: ReadonlySet<SceneQuery["kind"]> = new Set(["position", "dimension", "distance", "relation", "passage", "visibility", "lighting", "camera", "in-frame", "cue", "cue-state"]);
+const factOf = (a: Answer): string => JSON.stringify({ query: a.query, claims: a.claims.map((c) => ({ value: c.value, unit: c.unit, frame: c.frame, ids: c.ids, algorithm: c.algorithm, witnesses: c.evidence.map((e) => (e.kind === "record" ? e.ref : `${e.witness.kind}: ${e.witness.ids.join(", ")}`)) })) });
+const wordingOf = (a: Answer): string => [...a.claims.map((c) => c.statement), ...a.contradictions.map((c) => `contradiction: ${c.detail}`), ...a.uncertainty.map((u) => `not certain: ${u}`)].join("\n");
+const wellFormed = (t: string): boolean => (t as unknown as { isWellFormed(): boolean }).isWellFormed();
 
 export async function sceneContext(ports: ContextPorts, ask: ContextAsk): Promise<ContextResult> {
   const { principal, projectId, sceneId, revision, purpose, text, locale } = ask, queries = ask.queries ?? [], budget = ask.budget ?? { items: 32, characters: 24_000 };
-  requireThat(PURPOSES.includes(purpose) && text.length <= CONTEXT_LIMITS.question && queries.length <= CONTEXT_LIMITS.queries, "context-request");
+  requireThat(PURPOSES.includes(purpose) && text.length <= CONTEXT_LIMITS.question && wellFormed(text) && queries.length <= CONTEXT_LIMITS.queries, "context-request");
   requireThat([budget.items, budget.characters].every((n) => Number.isSafeInteger(n) && n >= 0) && budget.items <= CONTEXT_LIMITS.items && budget.characters <= CONTEXT_LIMITS.characters, "context-budget");
   const base = { principal, projectId, sceneId, revision }, epoch = ports.epoch(), issuedAt = ports.now(), refuse = (reason: string): ContextResult => ({ status: "refused", reason });
   // The scene decides first. Without a scene that this reader may open there is no context, and no other port is asked.
@@ -90,34 +96,36 @@ export async function sceneContext(ports: ContextPorts, ask: ContextAsk): Promis
   const first = probe();
   if (first.status !== "answered") return refuse(first.status === "refused" ? first.reason : "scene-unreadable");
   const { source } = first, missing = new Map<string, Missing>(), items: ContextItem[] = [];
-  const lacks = (code: string, subject: string, choices: readonly string[] = []) => { const key = JSON.stringify([code, subject]), held = missing.get(key); missing.set(key, { code, subject, choices: held?.choices ?? choices, count: (held?.count ?? 0) + 1 }); };
+  const lacks = (code: string, subject: string, choices: readonly string[] = []) => { const key = JSON.stringify([code, subject]), held = missing.get(key); missing.set(key, { code, subject, choices: held?.choices ?? choices.slice(0, CONTEXT_LIMITS.choices), count: (held?.count ?? 0) + 1 }); };
   const same = (a: Answer) => digestOf(a.source) === digestOf(source);
 
   // Facts.
   const said = text.trim() ? ports.scene.answer({ ...base, ask: { text, locale } }) : null, facts: Answer[] = [], assets = new Set<string>();
-  const take = (r: Result, subject: string) => {
-    if (r.status === "answered") { if (!facts.some((f) => digestOf(f.query) === digestOf(r.query))) facts.push(r); }
+  let answered = 0;
+  const take = (r: Result, subject: string, typed: boolean) => {
+    if (r.status === "answered") { if (typed) answered++; if (!facts.some((f) => digestOf(f.query) === digestOf(r.query))) facts.push(r); }
     else if (r.status === "needs-answers") for (const q of r.questions) lacks(`ask:${q.about}`, `${subject}.${q.field}`, q.choices);
     else lacks(r.reason, subject);
   };
-  if (said && !(said.status === "refused" && said.reason === "not-understood")) take(said, "question");
-  queries.forEach((query, i) => take(ports.scene.answer({ ...base, ask: { query } }), `queries.${i}:${query.kind}`));
+  if (said && !(said.status === "refused" && said.reason === "not-understood")) take(said, "question", false);
+  queries.forEach((query, i) => take(ports.scene.answer({ ...base, ask: { query } }), `queries.${i}:${query.kind}`, true));
   if (!facts.every(same)) return refuse("context-outdated");
   for (const a of facts) {
-    const note = [...a.contradictions.map((c) => `contradiction: ${c.detail}`), ...a.uncertainty];
-    items.push(item("S", "scene-fact", "computed", `${compactOf(a)}${note.length ? `\nnot certain: ${note.join("; ")}` : ""}`, { ref: `scene:${a.query.kind}`, revision: String(source.revision), sha256: digestOf(a), lines: null }, { basis: "scene-access", license: null, expiresAt: null }));
+    items.push({ ...item("S", "scene-fact", "computed", factOf(a), { ref: `scene:${a.query.kind}`, revision: String(source.revision), sha256: digestOf(a), lines: null }, { basis: "scene-access", license: null, expiresAt: null }), wording: wordingOf(a) });
     if (a.query.kind === "asset") for (const c of a.claims) if (typeof c.value === "string") assets.add(c.value);
   }
   const unknown = facts.some((a) => a.claims.some((c) => c.value === "unknown"));
-  // The sentence itself has to be computed, or the typed queries have to be the caller's reading of it.
-  const measured = !NEEDS_WITNESS.test(text) || said?.status === "answered" || (queries.length > 0 && facts.length === queries.length);
+  // The sentence has to be computed, or every typed query of the caller, and one of those has to measure something.
+  // Where the scene understood the sentence and refused it, no text and no other query makes up for that.
+  const unread = said === null || (said.status === "refused" && said.reason === "not-understood"), refused = said?.status === "refused" && !unread;
+  const measured = answered === queries.length && !refused && (said?.status === "answered" || queries.some((q) => MEASURES.has(q.kind)) || (unread && !NEEDS_WITNESS.test(text)));
   if (!measured) lacks("measurement-not-established", "question");
 
   // Whether a file may be used. That it stands in the scene says nothing about it.
   for (const asset of [...assets].sort()) {
     const right = ports.assets?.right({ principal, projectId, asset, purpose }) ?? { status: "unknown", source: null, license: null, expiresAt: null };
     const holds = right.status === "granted" && right.source !== null && right.license !== null && (right.expiresAt === null || right.expiresAt > issuedAt);
-    if (!holds) { lacks(right.status === "denied" ? "asset-right-denied" : right.status === "granted" ? "asset-right-incomplete" : "asset-right-unknown", asset); continue; }
+    if (!holds) { lacks(right.status === "denied" ? "asset-right-denied" : right.status === "granted" ? "asset-right-incomplete" : "asset-right-unknown", `asset:${sha256(asset).slice(0, 16)}`); continue; }
     items.push(item("A", "asset-right", "computed", JSON.stringify({ asset, purpose, license: right.license }), { ref: `asset:${asset}`, revision: String(source.revision), sha256: right.source!, lines: null }, { basis: "asset-record", license: right.license, expiresAt: right.expiresAt }));
   }
 
@@ -134,7 +142,10 @@ export async function sceneContext(ports: ContextPorts, ask: ContextAsk): Promis
       let disputes = 0;
       for (const { i } of scored) {
         if (seen.has(i.id)) continue;
-        const group = i.conflictGroup === null ? [i] : p.items.filter((o) => o.conflictGroup === i.conflictGroup), dispute = new Set(group.map((o) => o.textSha256)).size > 1 ? `D${++disputes}` : null;
+        const group = i.conflictGroup === null ? [i] : p.items.filter((o) => o.conflictGroup === i.conflictGroup), others = new Set(group.map((o) => o.textSha256)).size > 1;
+        // The other side was not cleared for this use. One side alone would look settled.
+        if (i.conflictGroup !== null && !others) { for (const o of group) seen.add(o.id); lacks("dispute-incomplete", "research"); continue; }
+        const dispute = others ? `D${++disputes}` : null;
         for (const o of group) { seen.add(o.id); late.push(item("R", "research", "untrusted-text", o.text, { ref: o.canonicalId, revision: o.revision, sha256: o.textSha256, lines: null }, { basis: "use-record", license: o.license, expiresAt: o.expiresAt }, dispute)); }
       }
       if (!scored.length) lacks("no-research-found", "research");
@@ -160,14 +171,14 @@ export async function sceneContext(ports: ContextPorts, ask: ContextAsk): Promis
   }
   const kept: ContextItem[] = [];
   let used = 0;
-  const fits = (list: readonly ContextItem[]) => kept.length + list.length <= budget.items && used + list.reduce((n, i) => n + i.text.length, 0) <= budget.characters;
+  const fits = (list: readonly ContextItem[]) => kept.length + list.length <= budget.items && used + list.reduce((n, i) => n + sizeOf(i), 0) <= budget.characters;
   const tried = new Set<string>();
   for (const one of unique) {
     if (one.dispute !== null && tried.has(one.dispute)) continue;
     // A dispute stands together or not at all.
     const list = one.dispute === null ? [one] : unique.filter((o) => o.dispute === one.dispute);
     if (one.dispute !== null) tried.add(one.dispute);
-    if (fits(list)) for (const i of list) { kept.push(i); used += i.text.length; } else for (const i of list) lacks("over-budget", i.kind);
+    if (fits(list)) for (const i of list) { kept.push(i); used += sizeOf(i); } else for (const i of list) lacks("over-budget", i.kind);
   }
   const count: Record<string, number> = {}, numbered = kept.map((i) => ({ ...i, id: `${i.id}${(count[i.id] = (count[i.id] ?? 0) + 1)}` }));
 
@@ -186,11 +197,12 @@ export async function sceneContext(ports: ContextPorts, ask: ContextAsk): Promis
 
 const earlier = (a: number | null, b: number | null) => (a === null ? b : b === null ? a : Math.min(a, b));
 
-const item = (id: string, kind: ContextItem["kind"], trust: ContextItem["trust"], text: string, source: ContextItem["source"], rights: ContextItem["rights"], dispute: string | null = null): ContextItem => ({ id, kind, trust, text, source, rights, dispute, alsoAt: [] });
+const item = (id: string, kind: ContextItem["kind"], trust: ContextItem["trust"], text: string, source: ContextItem["source"], rights: ContextItem["rights"], dispute: string | null = null): ContextItem => ({ id, kind, trust, text, source, rights, dispute, wording: null, alsoAt: [] });
+const sizeOf = (i: ContextItem): number => i.text.length + (i.wording?.length ?? 0);
 
 /**
- * Checks the claims of an answer against its context. `measured` says that the
- * sentence states a number, a distance or a state of the scene: only a computed
+ * Checks the claims of an answer against its context. The caller says in
+ * `measured`, for each sentence, that it states a number, a distance or a state of the scene: only a computed
  * fact carries that, however well a text seems to say it.
  */
 export function checkCitations(context: SceneContext, claims: readonly { readonly cites: readonly string[]; readonly measured: boolean }[]): readonly string[] {
@@ -205,4 +217,4 @@ export function checkCitations(context: SceneContext, claims: readonly { readonl
 }
 
 /** The context as one line of data for a prompt. Inside JSON a quoted order stays a string. */
-export const contextLine = (context: SceneContext): string => JSON.stringify({ items: context.items.map(({ id, kind, trust, text, dispute }) => ({ id, kind, trust, text, dispute })), missing: context.missing, answerable: context.answerable }).replace(/[<>\u2028\u2029]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`);
+export const contextLine = (context: SceneContext): string => JSON.stringify({ items: context.items.map(({ id, kind, trust, text, wording, dispute }) => ({ id, kind, trust, text, wording, dispute })), missing: context.missing, answerable: context.answerable }).replace(/[<>\u2028\u2029]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`);

@@ -801,9 +801,11 @@
     "code goes to engineers only, and weak hits to nobody",
     "disputed research comes whole or not at all, and one text comes once",
     "geometry, frames, light, cameras, cues, files and hierarchy all come as computed facts",
+    "names that people gave are never part of a computed fact",
     "rights are asked per use, and a withdrawal on the way voids everything",
     "that a file stands in the scene gives nobody a right to it",
-    "the Python side reads the same context"
+    "the Python side reads the same context",
+    "what the scene could not say stays open, whatever a text says"
    ],
    "groups": [],
    "reasons": [

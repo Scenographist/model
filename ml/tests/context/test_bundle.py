@@ -88,6 +88,13 @@ def set_at(*path: Any, to: Any) -> Callable[[Any], None]:
         set_at("issuedAt", to=10**9),
         set_at("schema", to="sceno.model.scene-context/v2"),
         set_at("missing", to=[{"code": "a"}]),
+        set_at("missing", to=[{"code": "measurement-not-established", "subject": "question", "choices": [], "count": 1}]),
+        set_at("expiresAt", to=61_001),
+        set_at("issuedAt", to=1_001),
+        set_at("epoch", to=True),
+        set_at("question", "locale", to="xx"),
+        set_at("items", 0, "wording", to=None),
+        set_at("items", 1, "wording", to="x"),
     ],
 )
 def test_contents_that_the_contract_does_not_know(change: Callable[[Any], None]) -> None:
@@ -105,6 +112,13 @@ def test_an_altered_text_a_second_key_and_too_much() -> None:
     code = json.loads(CASE)["items"][1] | {"id": "C1", "kind": "code", "rights": {"basis": "repository-access", "license": None, "expiresAt": None}}
     with pytest.raises(Refusal, match="CONTEXT_SCOPE"):
         read(changed(lambda v: v["items"].append(code)))
+
+
+def test_a_fact_of_another_revision_and_half_a_character() -> None:
+    with pytest.raises(Refusal, match="CONTEXT_STALE"):
+        read(changed(set_at("items", 0, "source", "revision", to="99")))
+    with pytest.raises(Refusal):
+        read(CASE.replace("Which walkway", "\\ud83d walkway"))
 
 
 def test_an_order_inside_a_text_stays_a_string() -> None:
