@@ -10,7 +10,7 @@ import type { Artifacts } from '../../admission/artifacts.ts';
 import type { Denial } from '../../admission/native-grant.ts';
 import { type Clock, isoTime } from '../../core/clock.ts';
 import { Refusal } from '../../core/refusal.ts';
-import { BackendError } from '../backend.ts';
+import { BackendError, type BackendFailure } from '../backend.ts';
 import { ownedTransport, type Transport, type TransportLimits } from '../transport.ts';
 import { buildDigestOf, checkLaunch, type Launch, launchDigestOf, openPinned, stampOf, treeDigest, treeStamp } from './launch.ts';
 import { type Pinned, type Plan, type Platform, platformHere } from './platform.ts';
@@ -18,7 +18,9 @@ import { type Pinned, type Plan, type Platform, platformHere } from './platform.
 export const RECEIPT_SCHEMA = 'sceno.model.supervisor-receipt/v1';
 export type ProcessState = 'starting' | 'running' | 'stopping' | 'stopped' | 'quarantined';
 /** Why a process ended. */
-export type EndReason = 'requested' | 'memory' | 'tasks' | 'lifetime' | 'files' | 'unwatchable' | 'crashed';
+export type EndReason = 'requested' | 'memory' | 'tasks' | 'lifetime' | 'files' | 'unwatchable' | 'crashed' | 'revoked';
+/** What a caller is told about a process that was ended for a reason that it can act on. */
+export const endFailure = (reason: EndReason | null): BackendFailure => (reason === 'memory' ? 'OUT_OF_MEMORY' : reason === 'revoked' ? 'NOT_AUTHORIZED' : 'RUNTIME_UNREACHABLE');
 
 /** What happened, without a path, a prompt, an output or any text that the process wrote. */
 export interface SupervisorReceipt {
@@ -186,7 +188,7 @@ export class RuntimeProcess {
   #ending: Promise<boolean> | null = null;
 
   /** Use `Supervisor.start`. */
-  constructor(platform: Platform, plan: Plan, name: string, artifacts: Artifacts | null, watcher: ChildProcess, receipt: Note) {
+  constructor(platform: Platform, plan: Plan, name: string, artifacts: Artifacts | null, watcher: ChildProcess, receipt: Note, authorize: StartOptions['authorize']) {
     this.name = name;
     this.artifacts = artifacts;
     this.#platform = platform;
@@ -199,7 +201,7 @@ export class RuntimeProcess {
     this.#exited = new Promise((resolve) => { child.on('error', () => resolve()); child.on('exit', () => resolve()); });
     void this.#exited.then(() => this.end('crashed'));
     if (child.pid === undefined) return;
-    this.#timers.push(setInterval(() => this.#watch(plan.limits), WATCH_MS), setTimeout(() => void this.end('lifetime'), plan.limits.lifetimeMs));
+    this.#timers.push(setInterval(() => this.#watch(plan.limits, authorize), WATCH_MS), setTimeout(() => void this.end('lifetime'), plan.limits.lifetimeMs));
     for (const t of this.#timers) t.unref();
   }
 
@@ -212,10 +214,10 @@ export class RuntimeProcess {
   async #explain(error: unknown): Promise<unknown> {
     // The connection breaks a moment before the exit is seen.
     if (error instanceof BackendError && error.failure === 'RUNTIME_UNREACHABLE') await Promise.race([this.#exited, new Promise((r) => { setTimeout(r, 200).unref(); })]);
-    return this.#reason === 'memory' ? new BackendError('OUT_OF_MEMORY') : error;
+    return this.#reason === 'memory' || this.#reason === 'revoked' ? new BackendError(endFailure(this.#reason)) : error;
   }
 
-  #watch(limits: Launch['limits']): void {
+  #watch(limits: Launch['limits'], authorize: StartOptions['authorize']): void {
     if (this.#ending || this.#child.pid === undefined) return;
     const usage = this.#platform.usage(this.#child.pid);
     if (!usage) { if (this.#child.exitCode === null && this.#child.signalCode === null) void this.end('unwatchable'); return; }
@@ -224,13 +226,14 @@ export class RuntimeProcess {
     if (usage.bytes > limits.memoryBytes) void this.end('memory');
     else if (usage.tasks > limits.tasks) void this.end('tasks');
     else if (overfull(join(this.#dir, 's'))) void this.end('files');
+    else if (!stillPermitted(authorize)) void this.end('revoked');
   }
 
   /** Waits for the socket and then for the runtime itself. */
   async waitReady(ready: StartOptions['ready'], signal: AbortSignal): Promise<void> {
     for (;;) {
       signal.throwIfAborted();
-      if (this.#ending) throw new BackendError(this.#reason === 'memory' ? 'OUT_OF_MEMORY' : 'RUNTIME_UNREACHABLE');
+      if (this.#ending) throw new BackendError(endFailure(this.#reason));
       this.#pin ??= this.#platform.pin(this.#dir);
       if (this.#pin) {
         try { if (await ready(this.transport, signal)) break; } catch (error) {
@@ -277,6 +280,11 @@ const treeStampOr = (path: string): string | null => { try { return treeStamp(pa
 export interface SupervisorOptions { readonly clock: Clock; readonly platform?: Platform | null; readonly onReceipt?: (receipt: SupervisorReceipt) => void }
 /** After this many crashes of the same launch a person has to look. */
 export const MAX_CRASHES = 3;
+
+/** Also while an answer is being written. A last request that was paid for may finish, so a spent budget ends nothing. */
+function stillPermitted(authorize: StartOptions['authorize']): boolean {
+  try { return authorize().every((d) => d.code === 'BUDGET_EXHAUSTED'); } catch { return false; }
+}
 
 /** Owns every runtime process of this program. */
 export class Supervisor {
@@ -353,9 +361,9 @@ export class Supervisor {
       same();
       const model = (artifacts?.files ?? []).map((f) => ({ name: f.path, path: f.location, fd: f.fd }));
       started = new RuntimeProcess(platform, { dir, program, support, model, trees: launch.trees.map((t) => t.path), devices: launch.devices, args: launch.args, env: launch.env, limits: launch.limits }, name, artifacts, watcher, (event, codes, more) => {
-        if (event === 'ended' && codes[0] !== 'requested' && codes[0] !== 'lifetime') this.#crashes.set(launchDigest, (this.#crashes.get(launchDigest) ?? 0) + 1);
+        if (event === 'ended' && !['requested', 'lifetime', 'revoked'].includes(codes[0]!)) this.#crashes.set(launchDigest, (this.#crashes.get(launchDigest) ?? 0) + 1);
         receipt(event, codes, more);
-      });
+      }, authorize);
       this.#processes.set(name, started);
       receipt('started', []);
       await started.waitReady(ready, signal);
