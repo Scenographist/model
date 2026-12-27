@@ -36,4 +36,5 @@ def gradient(job: Job) -> Answer:
 
 
 if __name__ == "__main__":
-    serve(Worker("bench-tensors", torch.__version__, "bench", "computed", {("tensor.attend", 1): attend, ("tensor.gradient", 1): gradient}))
+    # A build tag comes after a plus, which the contract does not allow in a version.
+    serve(Worker("bench-tensors", str(torch.__version__).replace("+", "-"), "bench", "computed", {("tensor.attend", 1): attend, ("tensor.gradient", 1): gradient}))

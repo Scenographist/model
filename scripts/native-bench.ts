@@ -80,7 +80,9 @@ async function attempts(w: Workload, spec: WorkerSpec, given: Input): Promise<{ 
 const places: Places = { root, native: RUST, retrieval: `${root}native/target/release/sceno-retrieval`, job: `${root}native/target/release/sceno-job`, python: PYTHON, torch: `${root}ml/.venv/bin/python` };
 const rounded = (r: Run): Run => ({ ...r, ms: r.ms === null ? null : Number(r.ms.toFixed(3)) });
 async function measureExercise(w: Workload, e: Exercise): Promise<Measured | Blocked> {
-  const expected = w.expected as Record<string, unknown>, runs: Run[] = [], inside: number[] = [], before = performance.now(), s = await e.start();
+  const expected = w.expected as Record<string, unknown>, runs: Run[] = [], inside: number[] = [], before = performance.now(), s = await e.start().catch((f: { code?: string }) => f.code ?? 'no reason');
+  // There is no program to name then, so there is no measurement. The command fails all the same.
+  if (typeof s === 'string') { process.exitCode = 1; return { workload: w.id, status: 'blocked', missing: [`its program did not start: ${s}`] }; }
   let coldMs = 0, peak = 0, error: number | null = null;
   try {
     for (let i = -w.warmup; i < w.samples; i++) {

@@ -98,7 +98,7 @@ export function exercise(w: Workload, at: Places): Exercise | null {
     }
     case 'tensor.attend': case 'tensor.gradient': {
       const { tensors, want } = w.task === 'tensor.attend' ? x.attention(size) : x.gradient(size), file = join(at.root, 'benchmarks/native/tensors.py');
-      const version = spawnSync(at.torch, ['-c', 'import torch; print(torch.__version__)'], { encoding: 'utf8' }).stdout?.trim() ?? '', name = w.task;
+      const version = spawnSync(at.torch, ['-c', 'import torch; print(torch.__version__)'], { encoding: 'utf8' }).stdout?.trim().replace('+', '-') ?? '', name = w.task;
       const spec: WorkerSpec = { command: at.torch, args: ['-s', '-B', file], cwd: at.root, env: { PYTHONPATH: join(at.root, 'ml/src') }, runtime: { name: 'bench-tensors', version }, capabilities: ['tensor.attend', 'tensor.gradient'].map((n) => ({ name: n, version: 1 })), evidence: ['computed'] };
       return { inputSha256: x.tensorsSha256(tensors), start: () => channel(spec, { name: 'pytorch', version, sha256: sha256(`${fileSha(at.torch)}${fileSha(file)}`) }, w, name, () => tensors, (r) => { const error = x.largest(numbers(r.tensors[0]!), want); return { seen: { within: within(w, error) }, error }; }) };
     }
