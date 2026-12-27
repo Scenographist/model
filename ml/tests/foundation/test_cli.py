@@ -35,3 +35,9 @@ def test_a_smaller_installation_says_what_is_missing(monkeypatch: pytest.MonkeyP
     monkeypatch.setitem(sys.modules, "torch", None)
     assert main(["doctor"]) == 1
     assert json.loads(capsys.readouterr().err)["refused"] == "LIBRARY_MISSING"
+
+
+def test_evaluate_outside_of_the_repository(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["evaluate", "--root", str(tmp_path)]) == 1
+    assert json.loads(capsys.readouterr().err)["refused"] == "NOT_IN_REPOSITORY"
+    assert not list(tmp_path.iterdir())
