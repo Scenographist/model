@@ -139,8 +139,8 @@ impl Engine {
             }
             total = total.saturating_add(bytes);
         }
-        // The output is held twice: where the shader writes it and where the host reads it.
-        total = total.saturating_add(job.output_bytes);
+        // Everything is held twice: an input also in the memory it is copied from, the output also where the host reads it.
+        total = total.saturating_mul(2);
         if total > MAX_JOB_BYTES {
             return Err(Refusal::OverLimit(format!("{total} bytes in one job, and the budget is {MAX_JOB_BYTES}")));
         }
