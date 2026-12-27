@@ -17,7 +17,7 @@ import { type Ask, NativeWorker, type Reply, type WorkerSpec } from '../src/nati
 const root = fileURLToPath(new URL('../', import.meta.url)), sha = '0'.repeat(64);
 const readJson = (path: string): unknown => JSON.parse(readFileSync(path, 'utf8')) as unknown;
 const git = (...args: string[]): string => execFileSync('git', ['-C', root, ...args], { encoding: 'utf8' }).trim();
-const PYTHON = '/usr/bin/python3', RUST = process.env['SCENO_COMPUTE'] ?? `${root}native/target/release/sceno-compute`;
+const PYTHON = '/usr/bin/python3', CRATE = 'sceno-compute', RUST = `${root}native/target/release/${CRATE}`;
 const capability = (name: string) => ({ name, version: 1 });
 const python: WorkerSpec = { command: PYTHON, args: ['-s', '-B', 'tests/native/fixtures/worker.py'], cwd: root, env: { PYTHONPATH: `${root}ml/src` }, runtime: { name: 'fixture', version: '1' }, capabilities: ['test.echo', 'test.wait', 'test.trouble'].map(capability), evidence: ['fixture'] };
 const rust: WorkerSpec = { command: RUST, args: [], cwd: root, runtime: { name: 'sceno-compute', version: '0.1.0' }, capabilities: ['mesh.solid', 'mesh.topology'].map(capability), evidence: ['computed'] };
@@ -106,12 +106,14 @@ if (command === 'run' && file) {
   // A GPU is there when its own tool answers. PyTorch, weights and sealed tasks have no way in yet.
   const there = new Set<Need>(['cpu', ...(version('nvidia-smi', '-L') ? ['nvidia-gpu' as const] : [])]);
   const clean = git('status', '--porcelain') === '', commit = git('rev-parse', 'HEAD'), results: (Measured | Blocked)[] = [];
+  // A program that lies there from an earlier build, or from somebody else, would be measured under the name of this commit.
+  if (existsSync(`${root}native/crates/${CRATE}/Cargo.toml`)) for (const args of [['clean', '--release', '-p', CRATE], ['build', '--locked', '--release', '-p', CRATE]]) execFileSync('cargo', args, { cwd: `${root}native`, stdio: 'inherit' });
   for (const w of manifest.workloads) {
     const without = missing(w, there);
     if (w.task === null) without.push('no program for it is connected yet');
     results.push(without.length ? { workload: w.id, status: 'blocked', missing: without } : await measure(w));
   }
-  const receipt: Receipt = { schema: RECEIPT_SCHEMA, manifestSha256: digest, commit, clean, at: new Date().toISOString(), host: describeHost(), toolchain: { node: process.version, python: version(PYTHON, '--version') ?? 'none', rustc: version('rustc', '--version') ?? 'none' }, results };
+  const receipt: Receipt = { schema: RECEIPT_SCHEMA, manifestSha256: digest, commit, clean: clean && git('status', '--porcelain') === '' && git('rev-parse', 'HEAD') === commit, at: new Date().toISOString(), host: describeHost(), toolchain: { node: process.version, python: version(PYTHON, '--version') ?? 'none', rustc: version('rustc', '--version') ?? 'none' }, results };
   writeFileSync(file, `${JSON.stringify(receipt)}\n`);
   const rows = readReceipt(value, receipt);
   console.log(table(rows));

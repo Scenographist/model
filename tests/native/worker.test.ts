@@ -46,9 +46,9 @@ test('the memory of the parent is not counted as memory of the process', { skip 
 
 test('a handler that refuses, fails, prints or says too much gives an answer, and the process goes on', { skip }, async () => {
   const seen = [];
-  for (const kind of ['refuse', 'error', 'print', 'misshapen', 'large'])
+  for (const kind of ['refuse', 'error', 'print', 'misshapen', 'large', 'long'])
     seen.push(await worker.ask(ask('test.trouble', { kind }, kind === 'large' ? { budget: { maxWallMs: 5000, maxMemoryBytes: 2 ** 30, maxOutputBytes: 4096 } } : {})).then(({ response: r }) => [r.status, r.error?.code, r.error?.message.includes('secret')]));
-  assert.deepEqual(seen, [['refused', 'INPUT_REFUSED', false], ['failed', 'INTERNAL_ERROR', false], ['completed', undefined, undefined], ['failed', 'INTERNAL_ERROR', false], ['failed', 'OUTPUT_TOO_LARGE', false]]);
+  assert.deepEqual(seen, [['refused', 'INPUT_REFUSED', false], ['failed', 'INTERNAL_ERROR', false], ['completed', undefined, undefined], ['failed', 'INTERNAL_ERROR', false], ['failed', 'OUTPUT_TOO_LARGE', false], ['failed', 'OUTPUT_TOO_LARGE', false]]);
   const other = await worker.ask({ ...ask('test.echo'), capability: { name: 'test.echo', version: 2 } });
   assert.equal(other.response.error?.code, 'CAPABILITY_NOT_SERVED');
   assert.equal(worker.problem, null);
@@ -120,4 +120,33 @@ test('the process ends when its parent goes, also during work', { skip }, async 
   await own.close();
   assert.ok(performance.now() - begun < 2000, 'it did not wait to be killed');
   assert.equal(await running, 'WORKER_CLOSED');
+});
+
+const liar = (): Promise<NativeWorker> => NativeWorker.start({ command: python as string, args: ['-s', '-B', 'tests/native/fixtures/liar.py'], env: { PYTHONPATH: `${root}ml/src` }, cwd: root, runtime: { name: 'liar', version: '1' }, capabilities: [{ name: 'test.lie', version: 1 }], evidence: ['computed'], graceMs: 300 });
+const lie = (kind: string): Ask => ask('test.lie', { kind }, { budget: { maxWallMs: 5000, maxMemoryBytes: 2 ** 30, maxOutputBytes: 1000 } });
+test('an answer that does not belong to the question ends the process', { skip }, async () => {
+  const run = async (kind: string): Promise<string[]> => {
+    const own = await liar(), from = performance.now();
+    const code = await own.ask(lie(kind)).then((r) => `answered ${r.response.output?.text}`, (e: { code: string }) => e.code);
+    // Too much output is refused from the document: this process never sends the bytes themselves.
+    assert.ok(performance.now() - from < 2000, kind);
+    await new Promise((r) => { setTimeout(r, 150); });
+    const after = own.problem?.code ?? 'usable';
+    await own.close();
+    return [kind, code, after];
+  };
+  const kinds = ['nothing', 'another request', 'another digest', 'another profile', 'another build', 'another device', 'another schema', 'large', 'two answers', 'ready again', 'unasked'];
+  assert.deepEqual(await Promise.all(kinds.map(run)), [
+    ['nothing', 'answered 1', 'usable'], ['another request', 'WORKER_PROTOCOL', 'WORKER_PROTOCOL'], ['another digest', 'RESPONSE_FOR_ANOTHER_REQUEST', 'RESPONSE_FOR_ANOTHER_REQUEST'],
+    ['another profile', 'PROFILE_MISMATCH', 'PROFILE_MISMATCH'], ['another build', 'RUNTIME_MISMATCH', 'RUNTIME_MISMATCH'], ['another device', 'DEVICE_MISMATCH', 'DEVICE_MISMATCH'],
+    ['another schema', 'OUTPUT_SCHEMA_MISMATCH', 'OUTPUT_SCHEMA_MISMATCH'], ['large', 'OUTPUT_TOO_LARGE', 'OUTPUT_TOO_LARGE'], ['two answers', 'WORKER_PROTOCOL', 'WORKER_PROTOCOL'],
+    ['ready again', 'WORKER_PROTOCOL', 'WORKER_PROTOCOL'], ['unasked', 'answered 1', 'WORKER_PROTOCOL'],
+  ]);
+});
+
+test('a child that a process left behind holds nobody up', { skip }, async () => {
+  const own = await liar(), from = performance.now();
+  await assert.rejects(own.ask(lie('child')), { code: 'WORKER_ENDED' });
+  await own.close();
+  assert.ok(performance.now() - from < 2000);
 });

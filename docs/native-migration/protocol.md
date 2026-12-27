@@ -55,6 +55,7 @@ Numbers are little-endian. The control document follows, padded with zeros to a 
 | --- | --- | --- |
 | The channel is broken | `MAC_MISMATCH`, `TRUNCATED_FRAME`, `NOT_CANONICAL`, `BUFFER_DIGEST_MISMATCH` | The process is ended and never used again |
 | The request has no result | `BUSY`, `CANCELLED`, `DEADLINE_EXCEEDED`, `INPUT_REFUSED`, `OUTPUT_TOO_LARGE` | A signed response with the code. The process goes on |
+| The answer is not the one for this request | `RESPONSE_FOR_ANOTHER_REQUEST`, `PROFILE_MISMATCH`, a second answer, more than the budget | The process is ended. This is decided from the document, before memory is taken for its buffers |
 | The process is gone or deaf | `WORKER_ENDED`, `WORKER_UNRESPONSIVE` | It is killed after a grace period. Nobody gets half an answer |
 
 A request id stands for one request. The same id again gets `REQUEST_ID_REUSED`; the model service in front keeps answers for repeats. `maxMemoryBytes` is passed on and the peak is reported, but this channel does not enforce it. The sandbox does (#225).

@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { describeHost } from '../../../src/bench/hardware/host.ts';
 import { checkManifest, type Manifest, type Workload } from '../../../src/bench/native/manifest.ts';
-import { type Blocked, expectedDigest, type Measured, missing, readReceipt, type Receipt, RECEIPT_SCHEMA, table } from '../../../src/bench/native/receipt.ts';
+import { approvalProblem, type Blocked, expectedDigest, type Measured, missing, readReceipt, type Receipt, RECEIPT_SCHEMA, table } from '../../../src/bench/native/receipt.ts';
 import { fastTopology, frameAnswer, frameMesh, meshSha256 } from '../../../src/bench/native/workloads.ts';
 import { signedVolumeQ, solidDefect, topology, type Mesh } from '../../../src/spatial/geometry/mesh.ts';
 import { TOPOLOGY_CASES } from '../../../src/spatial/geometry/topology-cases.ts';
@@ -82,8 +82,25 @@ test('a receipt that was changed, shortened or made for something else is invali
   assert.match(all(receipt(ran({ ...mesh, id: 'other' }))), /^invalid: other is not in the manifest$/);
 });
 
+test('what the manifest cannot measure yet never counts, whatever a receipt says', () => {
+  const open = manifest.workloads.filter((w) => w.task === null || !w.input || !w.expected);
+  assert.ok(open.length >= 5);
+  for (const w of open) assert.match(verdict({ inputSha256: 'b'.repeat(64) }, w), /^invalid: the manifest has no program/, w.id);
+  for (const [edit, why] of [[{ evidence: 'anything' }, /evidence/], [{ inputSha256: undefined }, /inputSha256/], [{ peakBytes: '1' }, /peakBytes/], [{ extra: 1 }, /extra/]] as const)
+    assert.match(verdict(edit as unknown as Partial<Measured>), new RegExp(`^invalid: .*${why.source}`));
+});
+
+test('an approval needs a receipt that met every limit, with the same program', () => {
+  const all = manifest.workloads.filter((w) => w.task === mesh.task), good = receipt(...all.map((w) => ran(w))), sha = 'a'.repeat(64), task = mesh.task as string;
+  assert.equal(approvalProblem(value, good, task, sha), null);
+  assert.match(approvalProblem(value, good, task, 'b'.repeat(64)) ?? '', /another program/);
+  assert.match(approvalProblem(value, receipt(ran(mesh)), task, sha) ?? '', /blocked/);
+  assert.match(approvalProblem(value, receipt(...all.map((w) => ran(w, { baseline: ran(w).runs }))), task, sha) ?? '', /not met/);
+  assert.match(approvalProblem(value, good, 'mesh.other', sha) ?? '', /no workload/);
+});
+
 test('a software renderer is no GPU', () => {
-  const gpu: Workload = { ...by('gpu-ray-boxes'), input: { make: 'x', size: {}, sha256: 'd'.repeat(64) }, expected: { same: true } }, m = change('gpu-ray-boxes', { input: gpu.input, expected: gpu.expected });
+  const gpu: Workload = { ...by('gpu-ray-boxes'), input: { make: 'x', size: {}, sha256: 'd'.repeat(64) }, expected: { same: true }, task: 'gpu.ray' }, m = change('gpu-ray-boxes', { task: 'gpu.ray', input: gpu.input, expected: gpu.expected });
   const r = { ...receipt(ran(gpu, { device: { kind: 'software-gpu', name: 'llvmpipe' } })), manifestSha256: checkManifest(m).digest };
   assert.deepEqual(readReceipt(m, r).find((x) => x.workload === gpu.id)?.reasons, ['software-gpu is not a GPU']);
 });

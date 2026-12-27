@@ -12,7 +12,7 @@ It takes about half a minute. The receipt counts only from a clean commit. This 
 node bin/run.mjs scripts/native-bench.ts table benchmarks/native/receipts/2026-12-27-channel.json
 ```
 
-The geometry needs the program `native/target/release/sceno-compute`, or its path in `SCENO_COMPUTE`.
+The run builds `native/crates/sceno-compute` itself, from the commit that the receipt names. A program that is already there is not measured.
 
 ## How it decides
 
@@ -22,7 +22,7 @@ The geometry needs the program `native/target/release/sceno-compute`, or its pat
 | not met | A run failed or was wrong, or a limit does not hold |
 | fixture only | It ran, but a fixture answered. That shows that the harness works |
 | blocked | A device, program, weights, sealed tasks or a number is missing. The reason is listed, and there is no number |
-| invalid | Another manifest, input or expected answer, a missing run, changed files, or a software renderer in place of a GPU |
+| invalid | A workload that the manifest cannot measure yet, a receipt with another shape, another manifest, input or expected answer, a missing run, changed files, or a software renderer in place of a GPU |
 
 - The seven classes stay apart: channel, geometry, GPU, tensor, inference, retrieval and ranker. There is no total.
 - The 95th percentile needs 20 runs. Failed runs are counted and listed.
@@ -31,6 +31,8 @@ The geometry needs the program `native/target/release/sceno-compute`, or its pat
 - Before the limits of the channel were set, its cost was known from a first look. The manifest says so for these two workloads.
 
 This is a second kind of receipt next to `src/bench/hardware` and `src/evaluation`. Those still decide about hardware and about the quality of a model. A time from here says nothing about whether an answer is good.
+
+A receipt is a file, and somebody who can write files can write a false one. The checks find mistakes and old programs, not a person who wants to deceive. So whoever approves a stage runs the benchmark again. `approvalProblem` says whether a receipt can carry an approval: every workload of the operation is met, with the approved program.
 
 ## What is blocked
 

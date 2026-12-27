@@ -25,6 +25,8 @@ from .contract import LIMITS, PROTOCOL, ProtocolError
 from .frame import KEY_BYTES, Frame, FrameReader, Tensor, describe, encode_frame
 
 REMEMBERED: Final = 4096
+# As in the contract, /output/text.
+MAX_TEXT: Final = 1_000_000
 
 
 class Failure(Exception):
@@ -157,9 +159,9 @@ def _run(worker: Worker, frame: Frame, cancelled: threading.Event) -> tuple[dict
     }, tensors
 
 
-def _refusal(worker: Worker, frame: Frame, code: str, message: str) -> dict[str, Any]:
+def _refusal(worker: Worker, frame: Frame, code: str, message: str, status: str = "refused") -> dict[str, Any]:
     def refuse(_job: Job) -> Answer:
-        raise Failure(code, message)
+        raise Failure(code, message, status)
 
     capability = frame.control["capability"]
     refusing = Worker(
@@ -262,4 +264,10 @@ def serve(worker: Worker, source: BinaryIO | None = None, sink: BinaryIO | None 
         # The next request may come as soon as this answer is out.
         with lock:
             current.clear()
-        channel.send(control, tensors)
+        try:
+            channel.send(control, tensors)
+        except ProtocolError as error:
+            # Nothing was written: the answer itself is not allowed, most often because it is too long.
+            large = error.code == "FRAME_TOO_LARGE" or len((control["output"] or {}).get("text", "")) > MAX_TEXT
+            code = "OUTPUT_TOO_LARGE" if large else "INTERNAL_ERROR"
+            channel.send(_refusal(worker, frame, code, "the answer does not fit into a frame", "failed"))

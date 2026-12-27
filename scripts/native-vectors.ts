@@ -56,6 +56,8 @@ function jsonCases(): { name: string; text?: string; base64?: string; canonical?
     ok('a key like __proto__ is a key', '{"__proto__":1,"constructor":2}'),
     ok('32 levels', `${'['.repeat(32)}${']'.repeat(32)}`),
     ok('numbers', `[${numbers.join(',')}]`),
+    // The value lies exactly between two texts of the shortest length. The last digit has to be even.
+    ok('numbers half way between two texts', `[${ties().join(',')}]`),
     no('33 levels', `${'['.repeat(33)}${']'.repeat(33)}`),
     no('a repeated key', '{"a":1,"a":1}'), no('a repeated key in two spellings', '{"a":1,"\\u0061":2}'), no('a repeated key deep inside', '[{"x":{"b":1,"c":2,"b":3}}]'),
     no('half a pair, first', '"\\ud83c"'), no('half a pair, second', '"\\udfad"'), no('half a pair as a key', '{"\\ud800":1}'), no('two first halves', '"\\ud83c\\ud83c"'),
@@ -66,6 +68,16 @@ function jsonCases(): { name: string; text?: string; base64?: string; canonical?
   ];
 }
 
+function ties(): string[] {
+  const all = ['9007199254740993e-1', '80615882451968.62', '31189300846686.562', '-9007199254740993e-1'];
+  let seed = 20261228;
+  const next = (): number => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed; };
+  while (all.length < 200) {
+    const odd = (2n ** 52n + BigInt(next()) * 2n ** 20n + BigInt(next() >>> 12)) | 1n, bits = 2 + all.length % 6;
+    all.push((BigInt(5 ** bits) * odd).toString().replace(new RegExp(`(\\d{${bits}})$`), '.$1'));
+  }
+  return all;
+}
 type Doc = Record<string, unknown>;
 function controlCases(): { name: string; kind: string; text: string; code: string | null; repeat?: readonly [string, number] }[] {
   const p = [positions()];

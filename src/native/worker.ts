@@ -30,6 +30,8 @@ export type Ask = Omit<Request, 'protocol' | 'kind' | 'requestId' | 'cancellatio
 export interface Reply { readonly response: Response; readonly tensors: readonly Tensor[]; readonly requestSha256: string }
 
 const ENVIRONMENT = { LANG: 'C.UTF-8', TZ: 'UTC', PATH: '/usr/bin:/bin' };
+/** The last bytes of a process that has ended are there within this time. */
+const AFTER_EXIT_MS = 200;
 interface Waiting { readonly request: Request; readonly sha256: string; settle(result: Reply | Refusal): void }
 
 export class NativeWorker {
@@ -47,10 +49,13 @@ export class NativeWorker {
   private constructor(spec: WorkerSpec) {
     this.#spec = spec;
     this.#child = spawn(spec.command, spec.args, { cwd: spec.cwd, env: { ...ENVIRONMENT, ...spec.env }, stdio: ['pipe', 'pipe', 'ignore'], shell: false, windowsHide: true });
-    const reader = new FrameReader(this.#key, spec.maxPayloadBytes ?? LIMITS.payloadBytes);
+    const reader = new FrameReader(this.#key, spec.maxPayloadBytes ?? LIMITS.payloadBytes, (kind, control) => { if (kind !== 'ready') this.#expected(kind, control); });
     this.#closed = new Promise((resolve) => {
       this.#child.once('error', () => { this.#fail(new Refusal('WORKER_NOT_STARTED', 'the program could not be started')); resolve(); });
-      this.#child.once('close', () => { this.#fail(new Refusal('WORKER_ENDED', 'the process ended')); resolve(); });
+      const ended = (): void => { this.#fail(new Refusal('WORKER_ENDED', 'the process ended')); resolve(); };
+      this.#child.once('close', ended);
+      // 'close' waits for everybody who holds the output, also for a child that the process left behind.
+      this.#child.once('exit', () => { setTimeout(() => { ended(); this.#child.stdout?.destroy(); this.#child.stdin?.destroy(); }, AFTER_EXIT_MS).unref(); });
     });
     this.#child.stdout?.on('data', (chunk: Buffer) => {
       if (this.#problem) return;
@@ -107,13 +112,16 @@ export class NativeWorker {
       timers.push(setTimeout(() => this.#fail(new Refusal('WORKER_UNRESPONSIVE', 'the process did not stop when it was told to')), grace));
     };
     try {
-      return await new Promise<Reply>((resolve, reject) => {
+      const reply = await new Promise<Reply>((resolve, reject) => {
         this.#waiting.set(requestId, { request, sha256: controlSha256, settle: (r) => (r instanceof Refusal ? reject(r) : resolve(r)) });
         for (const part of parts) this.#child.stdin?.write(part);
         // The process keeps the deadline itself. This one is for a process that does not.
         timers.push(setTimeout(stop, request.budget.maxWallMs + grace));
         signal?.addEventListener('abort', stop, { once: true });
       });
+      // What came together with the answer can show that the process is broken.
+      if (this.#problem) throw this.#problem;
+      return reply;
     } finally {
       timers.forEach(clearTimeout);
       signal?.removeEventListener('abort', stop);
@@ -141,8 +149,16 @@ export class NativeWorker {
       this.#started?.();
       return;
     }
-    if (frame.kind !== 'response' || !this.#ready) throw new Refusal('WORKER_PROTOCOL', 'a frame came that nobody waits for');
-    const response = frame.control as Response, waiting = this.#waiting.get(response.requestId);
+    const waiting = this.#expected(frame.kind, frame.control);
+    // Each question has one answer. A second one finds nobody, and ends the process.
+    this.#waiting.delete(waiting.request.requestId);
+    waiting.settle({ response: frame.control as Response, tensors: frame.tensors, requestSha256: waiting.sha256 });
+  }
+
+  /** The question that this document answers. Everything it says is checked here, before its buffers are read. */
+  #expected(kind: Frame['kind'], control: Frame['control']): Waiting {
+    if (kind !== 'response' || !this.#ready) throw new Refusal('WORKER_PROTOCOL', 'a frame came that nobody waits for');
+    const response = control as Response, waiting = this.#waiting.get(response.requestId);
     if (!waiting) throw new Refusal('WORKER_PROTOCOL', 'an answer came that nobody waits for');
     const { evidence } = response;
     const problem = responseProblem(response, waiting.request, waiting.sha256)
@@ -150,7 +166,7 @@ export class NativeWorker {
       ?? (evidence.runtime.name === this.#ready.runtime.name && evidence.runtime.version === this.#ready.runtime.version && evidence.build === this.#ready.build ? null : 'RUNTIME_MISMATCH')
       ?? (this.#ready.devices.some((d) => d.available && d.kind === evidence.device.kind && d.name === evidence.device.name) ? null : 'DEVICE_MISMATCH');
     if (problem) throw new Refusal(problem, 'the answer does not fit the request');
-    waiting.settle({ response, tensors: frame.tensors, requestSha256: waiting.sha256 });
+    return waiting;
   }
 
   /** After this the process is of no use: what it would say next cannot be trusted. */
