@@ -34,6 +34,20 @@ pub struct Posting {
     pub counts: [u32; PARTS],
 }
 
+/// What this side adds to the ranking of `src/retrieval/code-index.ts`.
+#[derive(Debug, Clone, Copy)]
+pub struct Tuning {
+    /// What a word such as "show" or "work" is worth. It says little about what is asked.
+    pub everyday: f64,
+    /// How much of what the rest of the file says counts for each of its declarations.
+    pub file: f64,
+}
+impl Tuning {
+    pub const NATIVE: Self = Self { everyday: 0.5, file: 0.15 };
+    /// The ranking of the TypeScript side, for the test that compares both.
+    pub const PLAIN: Self = Self { everyday: 1.0, file: 0.0 };
+}
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Scored {
     pub row: u32,
@@ -47,6 +61,7 @@ pub fn best_first(a: &Scored, b: &Scored) -> Ordering {
 #[derive(Debug)]
 pub struct Lexical {
     rows: Vec<Row>,
+    files: usize,
     postings: HashMap<String, Vec<Posting>>,
     average: [f64; PARTS],
     synonyms: HashMap<String, Vec<String>>,
@@ -84,6 +99,7 @@ impl Lexical {
         let mut files: HashMap<&str, usize> = HashMap::new();
         let mut out = Self {
             rows: Vec::with_capacity(documents.len()),
+            files: 0,
             postings: HashMap::new(),
             average: [1.0; PARTS],
             synonyms: synonyms(&glossary.ideas),
@@ -127,6 +143,7 @@ impl Lexical {
             let file = *files.entry(&d.path).or_insert(next);
             out.rows.push(Row { file, minor: minor(&d.kind), length, links });
         }
+        out.files = files.len();
         #[allow(clippy::cast_precision_loss, reason = "counts of words are far below 2^52")]
         let n = documents.len().max(1) as f64;
         for (p, a) in out.average.iter_mut().enumerate() {
@@ -175,13 +192,16 @@ impl Lexical {
 
     /// The best rows, and the share that the first one reached of what the words could give.
     #[must_use]
-    pub fn search(&self, question: &str, limit: usize) -> (Vec<Scored>, f64) {
+    pub fn search(&self, question: &str, limit: usize, tuning: Tuning) -> (Vec<Scored>, f64) {
         let mut terms = Self::terms(question);
         terms.truncate(MAX_TERMS);
         let mut total = vec![0.0f64; self.rows.len()];
         let mut touched = vec![false; self.rows.len()];
         let mut best = vec![0.0f64; self.rows.len()];
+        let mut in_file = vec![0.0f64; self.files];
+        let mut best_in_file = vec![0.0f64; self.files];
         for term in &terms {
+            let worth_of_term = if self.is_everyday(term) { tuning.everyday } else { 1.0 };
             let mut rows: Vec<u32> = vec![];
             // The best of a word and its synonyms counts, not their sum: they are one thing that was asked for.
             for (word, worth) in self.sources(term) {
@@ -207,18 +227,26 @@ impl Lexical {
             for r in rows {
                 let at = r as usize;
                 if let (Some(b), Some(t), Some(seen)) = (best.get_mut(at), total.get_mut(at), touched.get_mut(at)) {
+                    *b *= worth_of_term;
                     *t += *b;
+                    if let Some(f) = self.rows.get(at).and_then(|r| best_in_file.get_mut(r.file)) {
+                        *f = f.max(*b);
+                    }
                     *b = 0.0;
                     *seen = true;
                 }
+            }
+            for (sum, b) in in_file.iter_mut().zip(&mut best_in_file) {
+                *sum += std::mem::take(b);
             }
         }
         let mut first: Vec<Scored> = (0u32..)
             .zip(total.iter().zip(&touched))
             .filter(|(_, (_, seen))| **seen)
             .map(|(row, (score, _))| {
-                let minor = self.rows.get(row as usize).is_some_and(|r| r.minor);
-                Scored { row, score: score * if minor { MINOR } else { 1.0 } }
+                let (minor, file) = self.rows.get(row as usize).map_or((false, 0), |r| (r.minor, r.file));
+                let around = in_file.get(file).copied().unwrap_or_default();
+                Scored { row, score: score * if minor { MINOR } else { 1.0 } + tuning.file * around }
             })
             .collect();
         first.sort_by(best_first);
