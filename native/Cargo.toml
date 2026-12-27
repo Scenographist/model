@@ -41,7 +41,6 @@ unicode-normalization = { version = "=0.1.26" }
 bumpalo = { version = "=3.20.3" }
 fallible-iterator = { version = "=0.3.0" }
 sqlite3-parser = { version = "=0.17.0" }
-unicode-normalization = { version = "=0.1.26" }
 tree-sitter = { version = "=0.27.3" }
 tree-sitter-cpp = { version = "=0.23.4" }
 tree-sitter-glsl = { version = "=0.2.0" }
