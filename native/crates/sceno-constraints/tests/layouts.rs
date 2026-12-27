@@ -417,6 +417,7 @@ fn cues_that_change_one_track_do_not_overlap() {
     waits.limits[1].kind = LimitKind::After { first: 0, then: 1, gap: 0 };
     assert_eq!(why(&check(&waits, &[])), [(Of::Limit(1), Why::TooEarly)]);
     waits.limits[0].kind = LimitKind::Window { cue: 0, from: 100, to: 149 };
+    assert_eq!(why(&check(&waits, &[]))[0], (Of::Limit(0), Why::OutsideWindow));
     waits.limits[1].kind = LimitKind::After { first: 1, then: 2, gap: 1 };
     let out = answer(&waits);
     assert_eq!(out.conflicts.iter().map(|c| c.why).collect::<Vec<_>>(), [Why::OutsideWindow, Why::TooEarly]);
@@ -743,4 +744,46 @@ fn steps_are_counted_where_the_work_is() {
     let start = std::time::Instant::now();
     assert_eq!(solve(&p, 10, &mut Work::unbounded()).unwrap().baseline.tried, 20_000);
     assert!(start.elapsed().as_secs() < 20, "{:?}", start.elapsed());
+}
+
+/// Broken versions that a second review found unnoticed.
+#[test]
+fn what_stays_may_stay_and_what_is_kept_is_small() {
+    // The plinth stands 0.9 m from the box, and no place of its zone is so far away. It may stay.
+    let mut i = rooms(1.2);
+    i.solids = vec![
+        solid("box", rect(3.0, 0.0, 3.5, 0.5)),
+        solid("x", rect(0.0, 3.9, 0.1, 4.0)),
+        solid("plinth", rect(1.6, 0.0, 2.1, 0.5)),
+    ];
+    let gap = LimitKind::Separation { objects: [0, 2], min: 0.9 };
+    let near = slide(rect(2.2, 0.0, 2.9, 0.6));
+    assert_eq!(answer(&problem(i.clone(), vec![near.clone()], vec![gap])).status, Status::Alternatives);
+    let more = LimitKind::Separation { objects: [0, 2], min: 0.91 };
+    assert_eq!(answer(&problem(i, vec![near], vec![more])).status, Status::Infeasible);
+    // The same for a cue: it starts at 5, may go to 20 or later, and has to end by 10.
+    let mut i = rooms(1.2);
+    i.cues = vec![cue("c", Some(5), 5, &[])];
+    let later = Freedom::Shift { cue: 0, earliest: 20, latest: 30 };
+    let by_ten = |to: u64| LimitKind::Window { cue: 0, from: 0, to };
+    assert_eq!(answer(&problem(i.clone(), vec![later.clone()], vec![by_ten(10)])).status, Status::Alternatives);
+    assert_eq!(answer(&problem(i, vec![later], vec![by_ten(9)])).status, Status::Infeasible);
+
+    // A door that nobody measured may be anywhere in its wall, so the wall hides nothing for sure.
+    let mut i = rooms(1.2);
+    i.solids[2] = solid("far", rect(6.0, 0.4, 6.5, 0.9));
+    let see = LimitKind::Visible { eye: [1.0, 1.6, 0.5], target: 2, points: vec![[6.0, 1.6, 0.5]] };
+    assert_eq!(why(&check(&problem(i.clone(), vec![], vec![see.clone()]), &[])), [(Of::Limit(0), Why::Hidden)]);
+    i.portals[0].measured = false;
+    let c = check(&problem(i, vec![], vec![see]), &[]);
+    assert_eq!(c.failures[0].unknowns, [Unknown { code: UnknownCode::UnmeasuredPortal, about: Some(Name::Portal(0)) }]);
+
+    // A layout with 900 limits has 900 witnesses. The answer has them, and each limit costs a step.
+    let mut i = rooms(1.2);
+    i.routes = vec![Route { id: "r".into(), points: vec![[1.0, 3.5], [2.0, 3.5]] }];
+    i.solids[2] = solid("plinth", rect(1.0, 1.0, 1.5, 1.5));
+    let mut p = problem(i, vec![slide(rect(0.0, 0.0, 3.0, 2.0))], vec![LimitKind::Route { route: 0, body: BODY }; 900]);
+    p.search.budget = 20;
+    let out = answer(&p);
+    assert!(out.unchanged.permitted() && out.alternatives[0].layout.witnesses.len() == 900);
 }

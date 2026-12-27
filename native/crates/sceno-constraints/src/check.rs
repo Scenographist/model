@@ -168,7 +168,7 @@ impl<'a> Checker<'a> {
     pub fn check(&mut self, raw: &[Move], work: &mut Work) -> Result<Checked> {
         let (problem, plan) = (self.problem, &self.problem.plan);
         let moves = tidy(plan, raw);
-        work.take(1 + plan.bodies.len() as u64)?;
+        work.take((1 + plan.bodies.len() + problem.limits.len() + problem.goals.len()) as u64)?;
         let mut bodies = plan.bodies.clone();
         let mut spans: Vec<Span> =
             plan.input.cues.iter().map(|c| Span { start: c.start, end: c.start.map(|s| s + c.ticks) }).collect();

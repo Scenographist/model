@@ -9,6 +9,7 @@ use sceno_constraints::{Freedom, GoalKind, LimitKind, Move, Name, Of, Plan};
 use sceno_geometry::Polygon;
 use sceno_types::*;
 use serde_json::{Map, Value, json};
+use std::collections::HashSet;
 
 const QUESTION: u32 = 1;
 const ORDER: u32 = 2;
@@ -19,7 +20,43 @@ const KEEP: u64 = 100;
 
 fn parse(s: &Section) -> Result<Value> {
     Limits::check("bytes of JSON", s.bytes.len(), MAX_JSON)?;
-    serde_json::from_str(s.as_text()?).map_err(|e| Error::malformed(format!("section {} is no JSON: {e}", s.tag)))
+    let text = s.as_text()?;
+    let bad = |e| Error::malformed(format!("section {} is no JSON: {e}", s.tag));
+    let value = serde_json::from_str(text).map_err(bad)?;
+    match twice(text).map_err(bad)? {
+        Some(key) => Err(Error::malformed(format!("the field {key:?} is there twice"))),
+        None => Ok(value),
+    }
+}
+/// A key that one object of this JSON has twice. The parser keeps the last one, so a second `"limits": []` at the end
+/// would take all limits away.
+fn twice(json: &str) -> serde_json::Result<Option<String>> {
+    let (b, mut open, mut i) = (json.as_bytes(), Vec::new(), 0);
+    while i < b.len() {
+        match b[i] {
+            b'{' => open.push(HashSet::new()),
+            b'}' => drop(open.pop()),
+            b'"' => {
+                let from = i;
+                i += 1;
+                while b[i] != b'"' {
+                    i += if b[i] == b'\\' { 2 } else { 1 };
+                }
+                let after = b[i + 1..].iter().find(|c| !c.is_ascii_whitespace());
+                if after == Some(&b':')
+                    && let Some(seen) = open.last_mut()
+                {
+                    let key: String = serde_json::from_str(&json[from..=i])?;
+                    if !seen.insert(key.clone()) {
+                        return Ok(Some(key));
+                    }
+                }
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    Ok(None)
 }
 
 /// A value and where it stands, for the sentence of a refusal.

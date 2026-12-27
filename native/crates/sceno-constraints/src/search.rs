@@ -219,20 +219,20 @@ impl Grid {
     }
 }
 
-/// About 100 bytes each.
-const MAX_WITNESSES: usize = 5_000_000;
+/// Values of goals that a search keeps, 16 bytes each.
+const MAX_VALUES: usize = 20_000_000;
 struct Tried {
     layouts: Vec<Checked>,
-    witnesses: usize,
     /// By id: the place in `layouts` of a permitted one, or how many rules another one broke.
     ids: BTreeMap<String, std::result::Result<usize, u32>>,
     failing: BTreeMap<Of, u32>,
 }
 impl Tried {
-    fn add(&mut self, c: Checked) -> Result<()> {
+    /// The witnesses of a permitted layout are dropped. Those that the answer gives are checked again for theirs.
+    fn add(&mut self, mut c: Checked) -> Result<()> {
         if c.permitted() {
-            self.witnesses += c.witnesses.len();
-            Limits::check("witnesses of all layouts", self.witnesses, MAX_WITNESSES)?;
+            Limits::check("values of all layouts", (self.layouts.len() + 1) * c.values.len(), MAX_VALUES)?;
+            c.witnesses = vec![];
             self.ids.insert(c.id.clone(), Ok(self.layouts.len()));
             self.layouts.push(c);
             return Ok(());
@@ -274,7 +274,7 @@ pub fn solve(problem: &Problem, keep: usize, work: &mut Work) -> Result<Outcome>
         return Ok(out);
     }
     let ranges: Vec<Range> = problem.freedoms.iter().filter_map(|f| Range::of(problem, f)).collect();
-    let mut tried = Tried { layouts: vec![], witnesses: 0, ids: BTreeMap::new(), failing: BTreeMap::new() };
+    let mut tried = Tried { layouts: vec![], ids: BTreeMap::new(), failing: BTreeMap::new() };
     tried.add(out.unchanged.clone())?;
     let budget = problem.search.budget;
     let start = || {
@@ -369,7 +369,7 @@ pub fn solve(problem: &Problem, keep: usize, work: &mut Work) -> Result<Outcome>
     let mut kept: Vec<Alternative> = Vec::new();
     for ((l, c), _) in front.into_iter().zip(beaten).filter(|(_, b)| !b) {
         if kept.len() < keep {
-            kept.push(Alternative { loss: l, gain: gain(&c), layout: c });
+            kept.push(Alternative { loss: l, gain: gain(&c), layout: checker.check(&c.moves, work)? });
         } else {
             out.left_out += 1;
         }

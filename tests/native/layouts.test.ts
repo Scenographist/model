@@ -116,6 +116,8 @@ test('stale, without a scale, misspelt and about nothing', { skip }, () => {
   const code = (s: string) => { const a = send([{ what: 7, sections: [s] }])[0]!; assert.equal(a.what, 1, s.slice(0, 80)); return a.sections.get(1)!.bytes.toString(); };
   // A limit that was misspelt must not become a limit that is missing.
   for (const s of [text.replace('"maxMoveM"', '"maxMoveMm"'), text.replace('"limits"', '"limit"'), text.replace('"passage"', '"pasage"'), text.replace('"object":"plinth"', '"object":"ghost"'), text.replace('"budget":40', '"budget":-1'), text.replace('"seed":1', '"seed":1.5'), text.replace('"scale":1', '"scale":0'), '{}', '[', `${'['.repeat(5000)}`]) assert.equal(code(s), 'MALFORMED_INPUT', s.slice(-90));
+  // A second list at the end would take all limits away.
+  for (const key of ['"limits"', '"lim\\u0069ts"']) assert.equal(code(`${text.slice(0, -1)},${key}:[]}`), 'MALFORMED_INPUT');
   assert.equal(code(text.replace('route-scene/v1', 'route-scene/v9')), 'UNSUPPORTED_VERSION');
 });
 
