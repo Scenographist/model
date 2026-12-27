@@ -31,6 +31,12 @@ def main(argv: list[str] | None = None) -> int:
     except Refusal as refusal:
         print(json.dumps({"refused": refusal.code, "message": refusal.message}), file=sys.stderr)
         return 1
+    except ModuleNotFoundError as missing:
+        # A smaller installation leaves whole libraries out. Another error in an import is a fault and stays one.
+        if missing.name not in ("scipy", "torch", "pypdf"):
+            raise
+        print(json.dumps({"refused": "LIBRARY_MISSING", "message": f"{missing.name} is in another dependency group"}), file=sys.stderr)
+        return 1
     print(json.dumps(out, indent=1))
     return 0
 

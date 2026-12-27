@@ -6,7 +6,26 @@
 cd ml && uv sync --locked
 ```
 
-This is the only step that uses the network. It installs the versions in `uv.lock`, each with its hash. On Linux it takes PyTorch's CPU build, because the build on PyPI brings several gigabytes of CUDA.
+This is the only step that uses the network. It installs the versions in `uv.lock`, each with its hash. On Linux it takes PyTorch's CPU build, so `download.pytorch.org` and `download-r2.pytorch.org` have to be reachable.
+
+## Profiles
+
+| Profile | Command in `ml/` | On disk | New process, first gradient | Peak memory |
+| --- | --- | --- | --- | --- |
+| Reference, which CI checks | `uv sync --locked` | 1.3 GB | 1.4 s | 236 MB |
+| PyTorch only | `uv sync --locked --no-default-groups --group cpu` | 1.1 GB | 1.6 s | 236 MB |
+| No PyTorch: data, baselines and the planner's rules | `uv sync --locked --no-default-groups` | 69 MB | 0.1 s to load NumPy | 29 MB |
+| One NVIDIA card, Linux | `cd profiles/cuda && uv sync --locked` | 6.0 GB | 1.7 s, on the CPU | 544 MB |
+
+Measured on 27 December 2026 with 4 processors, Python 3.13.18 and compiled bytecode ([record](evidence/footprint-2026-12-27.json)). Files were already in the system's memory, so a first start after a reboot takes longer. To measure an installation:
+
+```bash
+cd ml && uv run --locked python -m scenographist_ml.runtime.footprint
+```
+
+- **CUDA has its own lock.** One shared lock would list 39 NVIDIA packages for everybody. They are under NVIDIA's own licence, which a person has to accept first. The profile was installed and measured here without a card, so nothing has run on one.
+- **Apple silicon** uses the reference profile. The same PyTorch version reaches the GPU through MPS. That is locked and was not run. MPS has no 64-bit floats, so the gradient checks stay on the CPU.
+- **Groups** `scientific` (SciPy) and `vision` (pypdf) can be left out. A command that needs one says `LIBRARY_MISSING`.
 
 ## Check
 
@@ -32,7 +51,7 @@ MLX and CUDA have no adapter here. `doctor` reports whether they are present; th
 
 ## Adding a package
 
-One folder in `ml/src/scenographist_ml/` and one with the same name in `ml/tests/`, each with an `__init__.py`. New dependencies go through `ml/pyproject.toml` with an exact version, and then `uv lock`.
+One folder in `ml/src/scenographist_ml/` and one with the same name in `ml/tests/`, each with an `__init__.py`. New dependencies go through `ml/pyproject.toml` with an exact version, and then `uv lock`, also in `ml/profiles/cuda`. Session 1 owns both files: ask there instead of changing the lock on another branch.
 
 ## Going back
 

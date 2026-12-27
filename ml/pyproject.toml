@@ -3,18 +3,17 @@ name = "scenographist-ml"
 version = "0.1.0"
 description = "Tensor computation, datasets, rankers and evaluation for Scenographist."
 requires-python = ">=3.12,<3.14"
-dependencies = [
-  "numpy==2.5.5",
-  "pypdf==7.4.2",
-  "safetensors==0.8.0",
-  "scipy==1.18.1",
-  "torch==2.16.0",
-]
+# Data sets, baselines and the planner run with these alone. Everything heavier is in a group below.
+dependencies = ["numpy==2.5.5", "safetensors==0.8.0"]
 
 [project.scripts]
 sceno-ml = "scenographist_ml.cli:main"
 
 [dependency-groups]
+# PyTorch without CUDA. On Apple silicon the same version also drives the GPU through MPS.
+cpu = ["torch==2.16.0"]
+scientific = ["scipy==1.18.1"]
+vision = ["pypdf==7.4.2"]
 dev = ["mypy==2.5.0", "pytest==9.2.0", "ruff==0.17.8"]
 
 [build-system]
@@ -26,9 +25,11 @@ packages = ["src/scenographist_ml"]
 
 [tool.uv]
 required-version = ">=0.11"
+# Together the reference that CI checks. `--no-default-groups --group cpu` installs a part of it.
+default-groups = ["cpu", "scientific", "vision", "dev"]
 environments = ["sys_platform == 'linux'", "sys_platform == 'darwin' and platform_machine == 'arm64'"]
 
-# The CPU build on Linux. PyPI's Linux wheel brings several gigabytes of CUDA.
+# The CPU build on Linux. PyPI's Linux wheel brings several gigabytes of CUDA: see profiles/cuda, which has its own lock.
 [[tool.uv.index]]
 name = "pytorch-cpu"
 url = "https://download.pytorch.org/whl/cpu"
@@ -41,6 +42,11 @@ torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
 strict = true
 python_version = "3.12"
 files = ["src", "tests"]
+
+# SciPy publishes no types.
+[[tool.mypy.overrides]]
+module = "scipy.*"
+ignore_missing_imports = true
 
 [tool.ruff]
 line-length = 150
