@@ -753,15 +753,18 @@
   {
    "file": "tests/native/side-protocols.test.ts",
    "tests": [
+    "sceno-index: a last line without its end is no request",
     "sceno-index: a line over its limit is refused without waiting for its end",
     "sceno-index: a scope answers its own project, reader, commit and epoch only",
     "sceno-index: bytes are checked against their Git id, and too many or too few end it",
     "sceno-index: says its contract, and an unreadable line ends the channel",
     "sceno-job: refuses by exit code, writes a whole answer or none, and the same one each time",
+    "sceno-retrieval: a last line without its end is no request",
     "sceno-retrieval: a line over its limit is refused without waiting for its end",
     "sceno-retrieval: a scope answers its own project, reader, commit and epoch only",
     "sceno-retrieval: announced vectors have to be whole, finite and not too many",
     "sceno-retrieval: says its contract, and an unreadable line ends the channel",
+    "sceno-retrieval: vectors with another digest are refused, and the channel goes on",
     "the control side refuses another contract, and a program that stays silent is ended once and for all"
    ],
    "groups": [],
