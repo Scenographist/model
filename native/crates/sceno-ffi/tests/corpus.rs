@@ -16,6 +16,13 @@ fn go(what: u32, texts: &[&Value]) -> Result<Value, String> {
     let text = String::from_utf8(a.sections[0].bytes.to_vec()).unwrap();
     if a.what == DONE { Ok(serde_json::from_str(&text).unwrap()) } else { Err(text) }
 }
+const NO_LAYOUT: &str = "is no layout of this question";
+/// What the refusal of an order says besides its code.
+fn reason(problem: &Value, order: &Value) -> String {
+    let sections = vec![Section::text(1, &problem.to_string()), Section::text(2, &order.to_string())];
+    let a = answer(&Frame { what: LAYOUT_CONFIRM, id: 1, steps: 0, sections }, &Limits::MAX);
+    String::from_utf8(a.sections[1].bytes.to_vec()).unwrap()
+}
 fn list<'a>(v: &'a Value, key: &str) -> &'a Vec<Value> {
     v[key].as_array().unwrap_or_else(|| panic!("{key} in {v}"))
 }
@@ -145,18 +152,29 @@ fn an_id_from_another_question_is_checked_again() {
     drawn["scene"]["solids"][0]["measured"] = json!(false);
     // The box moves to 1 m from the column. In each of these, that is no longer permitted.
     let refused = [
-        ("more distance", change("/limits/0/minM", json!(1.001))),
-        ("less reach", change("/freedoms/0/maxMoveM", json!(5))),
-        ("smaller zone", change("/freedoms/0/zone", json!([[0, 0], [5, 0], [5, 7], [0, 7]]))),
-        ("locked", change("/scene/solids/1/locked", json!(true))),
-        ("no freedom", change("/freedoms", json!([]))),
-        ("larger column", change("/scene/solids/0/outline", json!([[3, 3], [4.5, 3], [4.5, 4], [3, 4]]))),
-        ("size not measured", drawn),
+        ("more distance", "box-column (TOO_CLOSE)", change("/limits/0/minM", json!(1.001))),
+        ("less reach", "freedom:box (TOO_FAR)", change("/freedoms/0/maxMoveM", json!(5))),
+        (
+            "smaller zone",
+            "freedom:box (LEAVES_ZONE)",
+            change("/freedoms/0/zone", json!([[0, 0], [5, 0], [5, 7], [0, 7]])),
+        ),
+        ("locked", "lock:box (MAY_NOT_MOVE)", change("/scene/solids/1/locked", json!(true))),
+        ("no freedom", NO_LAYOUT, change("/freedoms", json!([]))),
+        (
+            "larger column",
+            "box-column (TOO_CLOSE)",
+            change("/scene/solids/0/outline", json!([[3, 3], [4.5, 3], [4.5, 4], [3, 4]])),
+        ),
+        ("size not measured", "no-overlap (UNKNOWN), box-column (UNKNOWN)", drawn),
     ];
     let digest = |p: &Value| go(LAYOUT_SOLVE, &[p]).unwrap()["problem"].clone();
-    for (what, p) in refused {
+    for (what, why, p) in refused {
         assert_eq!(go(LAYOUT_CONFIRM, &[&p, &order(&solved["problem"])]), Err("STALE".into()), "{what}");
         assert_eq!(go(LAYOUT_CONFIRM, &[&p, &order(&digest(&p))]), Err("NOT_FOUND".into()), "{what}");
+        let id = a["id"].as_str().unwrap();
+        let text = if why == NO_LAYOUT { format!("{id:?} {why}") } else { format!("{id} is not permitted: {why}") };
+        assert_eq!(reason(&p, &order(&digest(&p))), text, "{what}");
     }
     for p in [case("target-moved"), later.clone()] {
         assert_eq!(go(LAYOUT_CONFIRM, &[&p, &order(&solved["problem"])]), Err("STALE".into()));
