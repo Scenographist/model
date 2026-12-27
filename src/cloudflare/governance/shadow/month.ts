@@ -31,7 +31,7 @@ export function unauthorized(stored: number, audit: readonly AuditEntry[], mode:
 /** Thirty simulated days, one look each hour. The world knows the truth; the governor sees only signals, some of them wrong. */
 export async function shadowMonth(options: { mode: Mode; seed: number; start: number; days?: number }): Promise<{ report: MonthReport; observed: Observed[]; audit: AuditEntry[] }> {
   let now = options.start; const { mode, seed } = options, days = options.days ?? 30, refs = ['worker-api', 'd1-main', 'kv-flags', 'pages-site'], inventory = new SimulatedInventory(refs, () => now), audit: AuditEntry[] = [];
-  const policy: Policy = { ref: 'policy-1', tenant: 'aurora', environment: 'development', mode, owner: 'person:owner', optIn: { person: 'person:owner', at: now }, startsAt: now, expiresAt: now + (days + 1) * DAY, staleAfterMs: 12 * HOUR, cooldownMs: HOUR, maxAttempts: 3, callsPerRefresh: 10, dailyCalls: 200 };
+  const policy: Policy = { ref: 'policy-1', tenant: 'aurora', environment: 'development', mode, owner: 'person:owner', approvers: ['person:owner'], optIn: { person: 'person:owner', at: now }, startsAt: now, expiresAt: now + (days + 1) * DAY, staleAfterMs: 12 * HOUR, cooldownMs: HOUR, maxAttempts: 3, callsPerRefresh: 10, dailyCalls: 200 };
   const governor = new Governor({ inventory, now: () => now, audit: { append: (e) => { audit.push(e); }, last: () => audit.at(-1) ?? null } }); governor.install(policy);
   const observed: Observed[] = [], failing = new Set<string>(); let run = 0, done = 0, episodes = 0, recovered = 0;
   for (let h = 1; h <= days * 24; h++) {

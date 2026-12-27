@@ -1,0 +1,169 @@
+{
+ "about": "python -m scenographist_ml.runtime.footprint in four installations, after compileall. The CUDA one ran on a machine without a card.",
+ "profiles": {
+  "data": {
+   "evidence": "measured",
+   "python": "3.13.18",
+   "machine": "x86_64",
+   "system": "Linux",
+   "processors": 4,
+   "repeats": 5,
+   "installedBytes": 69365760,
+   "parts": {
+    "python": {
+     "medianMs": 19.3,
+     "slowestMs": 19.9,
+     "peakBytes": 11780096
+    },
+    "package": {
+     "medianMs": 25.7,
+     "slowestMs": 28.6,
+     "peakBytes": 13377536
+    },
+    "numpy": {
+     "medianMs": 88.9,
+     "slowestMs": 93.0,
+     "peakBytes": 28975104
+    },
+    "safetensors": {
+     "medianMs": 91.9,
+     "slowestMs": 95.1,
+     "peakBytes": 29913088
+    },
+    "scipy": "not installed",
+    "torch": "not installed",
+    "torch, one gradient": "not installed"
+   }
+  },
+  "cpu": {
+   "evidence": "measured",
+   "python": "3.13.18",
+   "machine": "x86_64",
+   "system": "Linux",
+   "processors": 4,
+   "repeats": 5,
+   "installedBytes": 1087135744,
+   "parts": {
+    "python": {
+     "medianMs": 18.7,
+     "slowestMs": 19.5,
+     "peakBytes": 11862016
+    },
+    "package": {
+     "medianMs": 25.5,
+     "slowestMs": 27.2,
+     "peakBytes": 13271040
+    },
+    "numpy": {
+     "medianMs": 95.5,
+     "slowestMs": 96.2,
+     "peakBytes": 28942336
+    },
+    "safetensors": {
+     "medianMs": 94.4,
+     "slowestMs": 99.5,
+     "peakBytes": 29986816
+    },
+    "scipy": "not installed",
+    "torch": {
+     "medianMs": 1549.1,
+     "slowestMs": 1584.2,
+     "peakBytes": 230621184
+    },
+    "torch, one gradient": {
+     "medianMs": 1618.9,
+     "slowestMs": 1773.7,
+     "peakBytes": 236285952
+    }
+   }
+  },
+  "full": {
+   "evidence": "measured",
+   "python": "3.13.18",
+   "machine": "x86_64",
+   "system": "Linux",
+   "processors": 4,
+   "repeats": 5,
+   "installedBytes": 1318133760,
+   "parts": {
+    "python": {
+     "medianMs": 18.4,
+     "slowestMs": 20.7,
+     "peakBytes": 11882496
+    },
+    "package": {
+     "medianMs": 29.3,
+     "slowestMs": 31.6,
+     "peakBytes": 13307904
+    },
+    "numpy": {
+     "medianMs": 102.3,
+     "slowestMs": 106.6,
+     "peakBytes": 28999680
+    },
+    "safetensors": {
+     "medianMs": 125.5,
+     "slowestMs": 159.3,
+     "peakBytes": 29970432
+    },
+    "scipy": {
+     "medianMs": 359.2,
+     "slowestMs": 360.4,
+     "peakBytes": 61943808
+    },
+    "torch": {
+     "medianMs": 1389.6,
+     "slowestMs": 1452.1,
+     "peakBytes": 230641664
+    },
+    "torch, one gradient": {
+     "medianMs": 1392.0,
+     "slowestMs": 1422.4,
+     "peakBytes": 236335104
+    }
+   }
+  },
+  "cuda": {
+   "evidence": "measured",
+   "python": "3.13.18",
+   "machine": "x86_64",
+   "system": "Linux",
+   "processors": 4,
+   "repeats": 5,
+   "installedBytes": 5972172800,
+   "parts": {
+    "python": {
+     "medianMs": 16.1,
+     "slowestMs": 19.4,
+     "peakBytes": 11882496
+    },
+    "package": {
+     "medianMs": 26.2,
+     "slowestMs": 26.6,
+     "peakBytes": 13307904
+    },
+    "numpy": {
+     "medianMs": 86.1,
+     "slowestMs": 89.0,
+     "peakBytes": 28987392
+    },
+    "safetensors": {
+     "medianMs": 88.2,
+     "slowestMs": 91.2,
+     "peakBytes": 29982720
+    },
+    "scipy": "not installed",
+    "torch": {
+     "medianMs": 1627.9,
+     "slowestMs": 1659.6,
+     "peakBytes": 539045888
+    },
+    "torch, one gradient": {
+     "medianMs": 1660.2,
+     "slowestMs": 1730.7,
+     "peakBytes": 544391168
+    }
+   }
+  }
+ }
+}
