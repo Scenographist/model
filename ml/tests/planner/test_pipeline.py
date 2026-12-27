@@ -4,6 +4,7 @@ The solver's answers are in `contracts/ml/planner/solver-answers.v1.json`, as th
 `SCENO_NATIVE=<program>` the program itself answers and has to give the same. `SCENO_RECORD=1` then writes them.
 """
 
+import io
 import json
 import os
 import subprocess
@@ -23,8 +24,9 @@ from scenographist_ml.errors import Refusal
 from scenographist_ml.planner.baseline import plan, revision_of
 from scenographist_ml.planner.layout import Slide, ask_about, wished
 from scenographist_ml.planner.pipeline import Artifact, Live, Outside, Ranking, Request, run
-from scenographist_ml.planner.solver import SOLVE, NativeSolver, frame, read_frame, solve
+from scenographist_ml.planner.solver import NAMES, SOLVE, NativeSolver, ask_frame, read_reply, solve
 from scenographist_ml.planner.tools import Budget
+from scenographist_ml.protocol import KEY_BYTES, PROTOCOL, FrameReader, Tensor, describe, encode_frame
 from scenographist_ml.ranker.model import build
 from scenographist_ml.ranker.scorer import LearnedScorer
 
@@ -50,7 +52,7 @@ class Recorded:
     def ask(self, operation: int, texts: Sequence[bytes], check: Callable[[], None]) -> bytes:
         self.asked.append(operation)
         check()
-        key = sha256_hex(frame(operation, texts))
+        key = sha256_hex(" ".join([NAMES[operation], *map(sha256_hex, texts)]).encode())
         if self.native:
             try:
                 got: dict[str, str] = {"text": self.native.ask(operation, texts, check).decode()}
@@ -214,6 +216,11 @@ def test_no_answer_has_a_reason() -> None:
     unknown = replace(TASK, constraints=(Constraint("min-clearance", ("case", "lamp"), None),))
     p = World(unknown).ask(request(unknown))
     assert p["reason"] == "unknown-requirement" and p["evidence"]["ranking"]["response"]["questions"]
+    # Without a wish, the solver finds nothing better. The open question is still the reason.
+    silent = replace(unknown, objectives=())
+    p = World(silent).ask(request(silent))
+    assert (p["status"], p["reason"]) == ("abstained", "unknown-requirement")
+    assert p["evidence"]["ranking"]["response"]["questions"]
     calm = replace(TASK, constraints=(), objectives=())
     assert World(calm).ask(request(calm))["reason"] == "nothing-better"
     assert World(solver=None).ask(request())["reason"] == "solver-unavailable"
@@ -393,18 +400,48 @@ def test_the_bundle_that_the_context_builder_writes() -> None:
     assert World(document=sha, epochs=[5]).ask(replace(q, epoch=5), context=bundle)["reason"] == "CONTEXT_SCOPE"
 
 
+def said(key: bytes, request: str, *, error: str | None = None, name: str = "sceno-native", text: str = "text_1") -> bytes:
+    """What a solver writes: that it is ready, and one answer."""
+    build, version = "0" * 64, {"name": name, "version": "0.1.0"}
+    device = {"kind": "cpu", "name": "cpu"}
+    ready = {
+        "protocol": PROTOCOL, "kind": "ready", "runtime": version, "build": build, "capabilities": [{"name": "layout.solve", "version": 1}],
+        "devices": [{**device, "available": True, "reason": None}], "maxPayloadBytes": 1 << 20,
+    }  # fmt: skip
+    tensors = [] if error else [Tensor(text, "u8", (2,), b"{}")]
+    schema = {"schemaId": "sceno-native.steps", "schemaSha256": "0" * 64}
+    reply = {
+        "protocol": PROTOCOL, "kind": "response", "requestId": request, "requestSha256": "0" * 64, "status": "refused" if error else "completed",
+        "output": None if error else {**schema, "text": '{"steps":1}'}, "error": {"code": error, "message": "why"} if error else None,
+        "buffers": describe(tensors), "usage": {"wallMs": 1, "peakMemoryBytes": None},
+        "evidence": {"kind": "computed", "runtime": version, "build": build, "device": device, "profileSha256": "0" * 64},
+    }  # fmt: skip
+    return b"".join([*encode_frame(ready, [], key, 1), *encode_frame(reply, tensors, key, 2)])
+
+
 def test_frames() -> None:
-    answer = frame(0, [b"{}"])
-    assert read_frame(answer) == [b"{}"]
+    key, asked = b"k" * KEY_BYTES, "11111111-1111-4111-8111-111111111111"
+
+    def read(raw: bytes, request: str = asked) -> bytes:
+        return read_reply(io.BytesIO(raw), key, request)
+
+    answer = said(key, asked)
+    assert read(answer) == b"{}"
     for i in range(len(answer)):
-        # Byte 24 to 31 count the steps, and the digest of the head covers them too.
-        with pytest.raises(Refusal, match=r"^SOLVER_"):
-            read_frame(answer[:i] + bytes([answer[i] ^ 1]) + answer[i + 1 :])
-    for bad in (b"", answer[:-1], answer + b"x", answer * 2):
         with pytest.raises(Refusal, match=r"^SOLVER_FAILED"):
-            read_frame(bad)
-    with pytest.raises(Refusal, match=r"^SOLVER_STALE"):
-        read_frame(frame(1, [b"STALE", b"why"]))
+            read(answer[:i] + bytes([answer[i] ^ 1]) + answer[i + 1 :])
+    for bad in (b"", answer[:-1], said(b"x" * KEY_BYTES, asked), said(key, asked, name="other"), said(key, asked, text="text_2")):
+        with pytest.raises(Refusal, match=r"^SOLVER_FAILED"):
+            read(bad)
+    with pytest.raises(Refusal, match=r"^SOLVER_FAILED"):
+        read(answer, "22222222-2222-4222-8222-222222222222")
+    for code, wanted in (("STALE", "SOLVER_STALE"), ("OTHER", "SOLVER_REFUSED")):
+        with pytest.raises(Refusal, match=f"^{wanted}"):
+            read(said(key, asked, error=code))
+    request_id, raw = ask_frame(SOLVE, [b"a", b"bc"], key, 1.5)
+    sent = FrameReader(io.BytesIO(raw), key).read()
+    assert sent is not None and sent.control["requestId"] == request_id
+    assert [bytes(t.data) for t in sent.tensors] == [b"a", b"bc"] and sent.control["budget"]["maxWallMs"] == 1500
 
 
 def test_only_the_program_of_that_digest_runs(tmp_path: Path) -> None:
@@ -462,6 +499,8 @@ def test_the_validation_tasks_with_the_real_program() -> None:
 
     native = Recorded().native
     assert native is not None
-    found: Any = measure(native)
-    assert found["proposalsThatBreakARule"] == found["proposalsWhereAbstentionWasExpected"] == 0
-    assert found["tasks"] > 100
+    # What is left has no layout within 3 m among 20,000 random ones for each task.
+    for name, none, some in (("validation", 34, 71), ("test", 44, 77), ("challenge", 24, 96)):
+        found: Any = measure(native, name)
+        assert found["proposalsThatBreakARule"] == found["proposalsWhereAbstentionWasExpected"] == 0
+        assert (found["counts"]["unanswerable abstained"], found["counts"]["answerable proposed"]) == (none, some)

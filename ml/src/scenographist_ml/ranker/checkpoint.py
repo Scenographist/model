@@ -53,11 +53,11 @@ def load_optimizer(optimizer: torch.optim.AdamW, tensors: Mapping[str, Tensor]) 
 def save(
     directory: Path, kind: Kind, state: Mapping[str, Tensor], recipe: Recipe, *, code_revision: str, manifest_sha256: str,
     grant: str | None, progress: Progress | None = None, optimizer: torch.optim.AdamW | None = None, current: Mapping[str, Tensor] | None = None,
-    before_publish: Callable[[], None] = lambda: None,
+    before_publish: Callable[[str], None] = lambda _: None,
 ) -> dict[str, Json]:  # fmt: skip
     """`state` is what a scorer loads. `current` and `optimizer` are what a stopped run needs to go on.
 
-    `before_publish` runs when everything is written and checked. If it refuses, nothing appears.
+    `before_publish` gets the digest of the manifest when everything is written and checked. If it refuses, nothing appears.
     """
     need(re.fullmatch(r"[0-9a-f]{40}", code_revision) and re.fullmatch(r"[0-9a-f]{64}", manifest_sha256), "CHECKPOINT_REFUSED", "full digests")
     at = progress or Progress()
@@ -88,7 +88,7 @@ def save(
         for name in files:
             read_tensors(stage, written, name)  # type: ignore[arg-type]
         _sync(stage)
-        before_publish()
+        before_publish(str(manifest["sha256"]))
         try:
             # A folder with something in it can't be replaced by this, so of two writers one fails.
             stage.rename(directory)

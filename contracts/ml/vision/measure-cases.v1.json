@@ -1,6 +1,6 @@
 {
  "schema": "scenographist-model.measure-cases/v1",
- "about": "What a length in a flat drawing is, or why there is none. Worked out by hand: a line of 200 marked 4 m gives 0.02 m for each unit. Both languages run these cases. Lines are [id, label, x1, y1, x2, y2].",
+ "about": "What a length in a flat drawing is, or why there is none. Worked out by hand: a line of 200 marked 4 m gives 0.02 m for each unit. Both languages run these cases. Lines are [id, label, x1, y1, x2, y2], and notes are words elsewhere on the page.",
  "sigma": 0.5,
  "cases": [
   { "name": "scale and witness agree", "view": "plan", "target": "Riser", "axis": "width", "lines": [["a", "4 m", 0, 0, 200, 0], ["b", "width 3000 mm", 0, 20, 150, 20], ["t", "Riser", 0, 40, 100, 40]], "metres": 2 },
@@ -20,6 +20,12 @@
   { "name": "a name used twice", "view": "plan", "target": "Riser", "axis": "width", "lines": [["s", "Riser", 0, 0, 200, 0], ["t", "Riser", 0, 40, 100, 40]], "reason": "duplicate-object" },
   { "name": "an object too small to measure", "view": "plan", "target": "Riser", "axis": "width", "lines": [["a", "4 m", 0, 0, 200, 0], ["b", "3 m", 0, 20, 150, 20], ["t", "Riser", 0, 40, 5, 40]], "reason": "too-uncertain" },
   { "name": "a photograph", "view": "perspective", "target": "Riser", "axis": "width", "lines": [["a", "4 m", 0, 0, 200, 0], ["t", "Riser", 0, 40, 100, 40]], "reason": "perspective-view" },
-  { "name": "text without geometry", "view": "none", "target": "Riser", "axis": "width", "lines": [["a", "4 m", 0, 0, 200, 0], ["t", "Riser", 0, 40, 100, 40]], "reason": "no-geometry" }
+  { "name": "text without geometry", "view": "none", "target": "Riser", "axis": "width", "lines": [["a", "4 m", 0, 0, 200, 0], ["t", "Riser", 0, 40, 100, 40]], "reason": "no-geometry" },
+  { "name": "feet and inches", "view": "plan", "target": "Riser", "axis": "width", "lines": [["a", "12'-6\"", 0, 0, 200, 0], ["b", "width 6 ft 3 in", 0, 20, 100, 20], ["t", "Riser", 0, 40, 100, 40]], "metres": 1.905 },
+  { "name": "feet and metres disagree", "view": "plan", "target": "Riser", "axis": "width", "lines": [["a", "12'-6\"", 0, 0, 200, 0], ["b", "3 m", 0, 20, 150, 20], ["t", "Riser", 0, 40, 100, 40]], "reason": "contradictory-references" },
+  { "name": "the page gives the unit", "view": "plan", "target": "Riser", "axis": "width", "lines": [["a", "4000", 0, 0, 200, 0], ["b", "3000", 0, 20, 150, 20], ["t", "Riser", 0, 40, 100, 40]], "notes": ["All dimensions in mm"], "metres": 2 },
+  { "name": "the page gives two units", "view": "plan", "target": "Riser", "axis": "width", "lines": [["a", "4000", 0, 0, 200, 0], ["b", "3000", 0, 20, 150, 20], ["t", "Riser", 0, 40, 100, 40]], "notes": ["All dimensions in mm", "Dimensions are in centimetres."], "reason": "missing-scale" },
+  { "name": "a sentence gives no unit", "view": "plan", "target": "Riser", "axis": "width", "lines": [["a", "4000", 0, 0, 200, 0], ["b", "3000", 0, 20, 150, 20], ["t", "Riser", 0, 40, 100, 40]], "notes": ["All dimensions in mm unless told otherwise"], "reason": "missing-scale" },
+  { "name": "a unit of its own beats that of the page", "view": "plan", "target": "Riser", "axis": "width", "lines": [["a", "4 m", 0, 0, 200, 0], ["b", "3000", 0, 20, 150, 20], ["t", "Riser", 0, 40, 100, 40]], "notes": ["Dimensions in millimeters"], "metres": 2 }
  ]
 }

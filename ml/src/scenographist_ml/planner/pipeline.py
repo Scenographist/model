@@ -13,12 +13,14 @@ from dataclasses import dataclass, field, replace
 from typing import Literal, Protocol
 
 from ..canonical import Json, digest_of
-from ..data.candidates import Candidate
-from ..data.schema import MAX_CANDIDATES, Task
+from ..data.candidates import Candidate, make
+from ..data.scene import unknown_constraints
+from ..data.schema import MAX_CANDIDATES, Task, judge
 from ..errors import Refusal, need
 from .adapter import PlannerModel, Rank, by_wishes, propose
 from .baseline import Response, Revision, gate, revision_of
-from .layout import Question, Search, Slide, as_candidate, ask_about, wished
+from .layout import Question, Search, Slide, as_candidate, ask_about, ask_again, wished
+from .places import draft
 from .solver import UNCHANGED, Alternative, Solver, confirm, solve
 from .tools import TOOLS, Budget
 
@@ -162,6 +164,8 @@ class _Run:
     answer: str | None = None
     conflicts: Sequence[Mapping[str, Json]] = ()
     confirmed: str | None = None
+    #: Drafts that were judged, and those that are allowed. None when the solver had a word for everything.
+    drafts: tuple[int, Sequence[str]] | None = None
     not_allowed: Sequence[str] = ()
     offered: Sequence[Candidate] = ()
     response: Response | None = None
@@ -184,6 +188,7 @@ class _Run:
         return {
             "candidates": [c.id for c in self.offered], "candidatesSha256": digest_of([c.to_json() for c in self.offered]),
             "notAllowed": list(self.not_allowed), "solver": asked,
+            "drafts": None if self.drafts is None else {"tried": self.drafts[0], "allowed": list(self.drafts[1])},
             "ranking": ranked,
             "contextSha256": self.context.digest if self.context else None, "model": self.model,
         }  # fmt: skip
@@ -289,11 +294,32 @@ def _run(state: _Run, context: Context | None, budget: Budget) -> Proposal:
     chosen = next(c for c in offered if c.id == wanted)
 
     # The solver and the checks in this package share no code. Both have to say yes to the one that is proposed.
-    if outside.solver is not None and state.question is not None and chosen.id in by_solver:
-        state.confirmed = confirm(outside.solver, state.question.raw, [by_solver[chosen.id]], check)
+    if outside.solver is not None and state.question is not None:
+        if chosen.id in by_solver:
+            state.confirmed = confirm(outside.solver, state.question.raw, [by_solver[chosen.id]], check)
+        else:
+            state.confirmed = _finished(outside.solver, task, chosen, q.search, check)
     need([c.id for c in gate(replace(task, candidates=(chosen,))).passed] == [chosen.id], "HARD_CHECK_FAILED", "the choice breaks a rule")
     state.permission = unchanged(sorted({*(o.target for o in chosen.ops), *chosen.cues}))
     return state.end("proposed", None, chosen)
+
+
+def _finished(solver: Solver, task: Task, chosen: Candidate, search: Search, check: Callable[[], None]) -> str:
+    """What the solver says about the room after an edit that is not its own."""
+    verdict = judge(task, chosen)
+    if verdict.after is None:
+        raise Refusal("HARD_CHECK_FAILED", "the choice can't be made")
+    done = replace(task, scene=verdict.after, timing=replace(task.timing, cues=verdict.cues), candidates=())
+    found = solve(solver, ask_again(done, search).raw, check)
+    need([a.id for a in found.alternatives] == [UNCHANGED], "SOLVER_REFUSED", "the solver does not allow the finished room")
+    return found.answer_sha256
+
+
+def _unanswered(q: Request) -> list[str]:
+    """Requirements without a number about something that may change here."""
+    return [
+        " and ".join(c.objects) for c in unknown_constraints(q.task.constraints) if set(q.shifts if c.kind == "cue-gap" else q.slides) & {*c.objects}
+    ]
 
 
 def _candidates(state: _Run, check: Callable[[], None]) -> tuple[list[Candidate], dict[str, Alternative], str | None]:
@@ -321,7 +347,20 @@ def _candidates(state: _Run, check: Callable[[], None]) -> tuple[list[Candidate]
                 need(set(a.slides) <= set(q.slides) and _allowed(q, c), "FOREIGN_ID", "the solver moved something that may not move")
                 offered.setdefault(c.id, c)
                 by_solver[c.id] = a
+        # A proof that no layout can exist ends it. Otherwise what the solver has no word for is worked out here.
+        if q.slides and state.solved not in ("infeasible", "not-asked") and (state.question.left or state.question.unsaid):
+            made = draft(q.task, q.slides, check)
+            state.drafts = (made.tried, [c.id for c in made.kept])
+            for c in made.kept[: MAX_CANDIDATES - len(offered)]:
+                offered.setdefault(c.id, c)
     need(len(offered) <= MAX_CANDIDATES, "LIMIT_REFUSED", "too many candidates")
     if offered:
         return list(offered.values()), by_solver, None
+    if state.solved in ("alternatives", "exhausted") and (asks := _unanswered(q)):
+        # Nobody has said yet how much room or time is needed. That, and not "nothing better", is what a person has to know.
+        state.response = Response(revision_of(q.task), "hard-checks/1", False, (), (), ((make(()).id, tuple(asks)),), "unknown-requirement", None)
+        return [], by_solver, "unknown-requirement"
+    if state.drafts and state.solved == "alternatives" and not judge(q.task, make(())).feasible:
+        # What the solver is content with breaks a rule that it doesn't know, and no draft helped.
+        return [], by_solver, "search-exhausted"
     return [], by_solver, NOTHING_BECAUSE.get(state.solved or "") or ("nothing-allowed" if state.not_allowed else "no-candidates")

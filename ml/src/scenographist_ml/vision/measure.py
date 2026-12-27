@@ -24,6 +24,15 @@ POINT = 0.0254 / 72
 NOTE_WITHIN = 0.01
 _AXES: dict[str, tuple[Axis, Axis]] = {"plan": ("width", "depth"), "elevation": ("width", "height")}
 _UNIT = {"mm": 0.001, "cm": 0.01, "m": 1.0}
+FOOT, INCH = 0.3048, 0.0254
+_AXIS = r"(?:(width|depth|height) )?"
+_METRIC = re.compile(_AXIS + r"([0-9]{1,6}(?:\.[0-9]{1,4})?)(?: ?(mm|cm|m))?")
+#: 12'-6 1/2", 12 ft 6 in, 12', 6". Primes may be typed as quotes.
+_FEET = re.compile(
+    _AXIS
+    + r"(?:([0-9]{1,4}) ?(?:'|\u2032|\u2019|ft)(?=[ 0-9-]|$))?(?: ?-? ?([0-9]{1,3})(?: ([0-9]{1,2})/(2|4|8|16|32|64))? ?(?:\"|\u2033|\u201d|in))?"
+)
+_PAGE_UNIT = re.compile(r"(?:all )?dimensions (?:are )?in (mm|cm|m|millimet(?:re|er)s|centimet(?:re|er)s|met(?:re|er)s)\.?")
 
 
 @dataclass(frozen=True, slots=True)
@@ -41,13 +50,35 @@ class Abstained:
     reason: str
 
 
-def read_dimension(text: str) -> tuple[Axis | None, float] | None:
-    """`width 4.2 m` or `4200 mm`. No comma, because it means two things, and no number without a unit."""
-    m = re.fullmatch(r"(?:(width|depth|height) )?([0-9]{1,6}(?:\.[0-9]{1,4})?) ?(mm|cm|m)", text)
+def page_unit(found: Sequence[Observation]) -> str | None:
+    """The unit that a note gives to every bare number of the page: `All dimensions in mm`. None without a note, with two
+    that differ, or when only a recognizer read it."""
+    names = {"millim": "mm", "centim": "cm", "metres": "m", "meters": "m"}
+    notes = {m[1] for o in found if o.kind == "text" and o.label_from != "model" and (m := _PAGE_UNIT.fullmatch(o.label.lower()))}
+    units = {names.get(n[:6], n) for n in notes}
+    return units.pop() if len(units) == 1 else None
+
+
+def _metres(text: str, unit: str | None) -> tuple[str | None, float] | None:
+    if m := _METRIC.fullmatch(text):
+        return (m[1], float(m[2]) * _UNIT[u]) if (u := m[3] or unit) else None
+    m = _FEET.fullmatch(text)
+    if not m or (m[2] is None and m[3] is None) or (m[4] and int(m[4]) >= int(m[5])):
+        return None
+    if m[2] is not None and m[3] is not None and int(m[3]) >= 12:
+        return None
+    inches = int(m[3] or 0) + (int(m[4]) / int(m[5]) if m[4] else 0)
+    return m[1], int(m[2] or 0) * FOOT + inches * INCH
+
+
+def read_dimension(text: str, unit: str | None = None) -> tuple[Axis | None, float] | None:
+    """`width 4.2 m`, `4200 mm` or `13'-9 1/2"`. No comma, because it means two things, and no number without a unit,
+    unless the page gives one for all."""
+    m = _metres(text, unit)
     if not m:
         return None
-    metres = float(m[2]) * _UNIT[m[3]]
-    axis: Axis | None = {"width": "width", "depth": "depth", "height": "height"}.get(m[1] or "")  # type: ignore[assignment]
+    metres = m[1]
+    axis: Axis | None = {"width": "width", "depth": "depth", "height": "height"}.get(m[0] or "")  # type: ignore[assignment]
     return (axis, metres) if 0 < metres <= 1000 else None
 
 
@@ -141,7 +172,8 @@ def measure(target: str, axis: Axis, found: Sequence[Observation]) -> Measured |
     if axes[along] != axis:
         return Abstained("axis-mislabeled")
 
-    stated = [(o, d[0], d[1], _direction(o)) for o in lines if (d := read_dimension(o.label))]
+    unit = page_unit(found)
+    stated = [(o, d[0], d[1], _direction(o)) for o in lines if (d := read_dimension(o.label, unit))]
     if any(a is not None and way is not None and axes[way] != a for _, a, _, way in stated):
         return Abstained("axis-mislabeled")
     # A drawing can be stretched, so only dimensions along the same direction count.

@@ -1,10 +1,11 @@
-// Runs what this machine can run of benchmarks/native/manifest.v3.json. What it
+// Runs what this machine can run of benchmarks/native/manifest.v4.json. What it
 // cannot run is written down as blocked, with what is missing.
 //   node bin/run.mjs scripts/native-bench.ts run <receipt.json>     builds the programs, then measures for about a minute
 //   node bin/run.mjs scripts/native-bench.ts inputs                 the digest of each input, for a new manifest
 //   node bin/run.mjs scripts/native-bench.ts table <receipt.json>   computes the table again from the receipt
+//   node bin/run.mjs scripts/native-bench.ts page <page.html>       writes one page of all receipts in the repository, newest first
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -12,6 +13,7 @@ import { describeHost } from '../src/bench/hardware/host.ts';
 import { checkManifest, type Need, type Workload } from '../src/bench/native/manifest.ts';
 import { type Blocked, expectedDigest, manifestOf, type Failure, type Measured, missing, readReceipt, type Receipt, RECEIPT_SCHEMA, type Run, table } from '../src/bench/native/receipt.ts';
 import { type Exercise, exercise, type Places } from './native-bench-exercises.ts';
+import { page } from '../src/bench/native/page.ts';
 import { bytesInput, fastTopology, frameMesh, meshSha256 } from '../src/bench/native/workloads.ts';
 import { digestJson } from '../src/core/digest.ts';
 import { tensor, type Tensor } from '../src/native/frame.ts';
@@ -142,7 +144,7 @@ function softwareGpu(): boolean {
   const folder = mkdtempSync(join(tmpdir(), 'sceno-bench-')), from = join(folder, 'in.json');
   try { writeFileSync(from, '{"rays":[[0,0,0,0,1,0,9]],"boxes":[[-1,1,-1,1,2,1]]}'); return spawnSync(places.job, ['rays', 'software', '1', from, join(folder, 'out.json')]).status === 0; } finally { rmSync(folder, { recursive: true }); }
 }
-const manifests = [1, 2, 3].map((v) => readJson(`${root}benchmarks/native/manifest.v${v}.json`));
+const manifests = [1, 2, 3, 4].map((v) => readJson(`${root}benchmarks/native/manifest.v${v}.json`));
 const [command, file] = process.argv.slice(2), value = manifests.at(-1), { manifest, digest } = checkManifest(value);
 if (command === 'run' && file) {
   const version = (c: string, a: string): string | null => { const r = spawnSync(c, [a], { encoding: 'utf8', cwd: existsSync(`${root}native`) ? `${root}native` : root }); return r.status === 0 ? r.stdout.trim() : null; };
@@ -166,5 +168,8 @@ if (command === 'run' && file) {
   // Slow is a result. A wrong or missing answer, or a receipt that does not count, is a failure.
   if (rows.some((r) => r.failures || r.verdict === 'invalid')) process.exitCode = 1;
 } else if (command === 'inputs') for (const w of manifest.workloads) { const e = exercise(w, places); if (e) console.log(w.id, e.inputSha256); }
-else if (command === 'table' && file) console.log(table(readReceipt(manifestOf(readJson(file) as Receipt, manifests), readJson(file) as Receipt)));
+else if (command === 'page' && file) {
+  const folder = `${root}benchmarks/native/receipts/`;
+  writeFileSync(file, page(readdirSync(folder).filter((f) => f.endsWith('.json')).map((f) => { const r = readJson(folder + f) as Receipt; return { file: f, receipt: r, manifest: manifestOf(r, manifests) }; })), { flag: 'wx' });
+} else if (command === 'table' && file) console.log(table(readReceipt(manifestOf(readJson(file) as Receipt, manifests), readJson(file) as Receipt)));
 else throw new Error('see the first lines of scripts/native-bench.ts');

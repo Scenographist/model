@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { matrix, packets, problems, Record_, stateOf, type IssueItem, type IssueRecord } from '../../scripts/issue-record.ts';
+import { criterionState, matrix, packets, problems, Record_, stateOf, type IssueItem, type IssueRecord } from '../../scripts/issue-record.ts';
 
 const A = 'a'.repeat(40), B = 'b'.repeat(40), item = (over: Partial<IssueItem> = {}): IssueItem => ({ number: 5, name: 'A thing', session: '01', criteria: [{ text: 'It works.', state: 'pull' }], source: 'src/x/', tests: ['tests/x.test.ts', 'ml/tests/test_x.py', 'native/crates/sceno-x/tests/x.rs'], onMain: null, pulls: [9], agentReview: 'None.', personReview: null, blocker: null, note: '', ...over });
 const record = (items: IssueItem[] = [item()], over: Partial<IssueRecord> = {}, checks: 'passed' | 'failed' | 'waiting' = 'waiting', state: 'open' | 'closed' = 'open'): IssueRecord => Record_.parse({
@@ -19,6 +19,8 @@ test('each fault gets its code, and a record without one gets none', () => {
   assert.deepEqual(codes(record([item(), item()])), ['ISSUE_TWICE 5']);
   assert.deepEqual(codes(record([item(), item({ number: 6 })])), ['ISSUE_UNKNOWN 6']);
   assert.deepEqual(codes(record([item()], {}, 'waiting', 'closed')), ['CLOSED_TOO_EARLY 5', 'REVIEW_MISSING 5']);
+  assert.deepEqual(codes(record([item({ ...main, closedWith: 'by a merge' })], {}, 'waiting', 'closed')), []);
+  assert.deepEqual(codes(record([item({ ...main, closedWith: 'by a merge' })])), ['CLOSED_WITH_WRONG 5']);
   assert.deepEqual(codes(record([item({ criteria: [{ text: 'x', state: 'partly' }] })])), ['BLOCKER_MISSING 5']);
   assert.deepEqual(codes(record([item({ blocker: { kind: 'owner', text: 'x' } })])), ['BLOCKER_WITHOUT_CRITERION 5']);
   assert.deepEqual(codes(record([item({ pulls: [] })])), ['PULL_MISSING 5']);
@@ -31,14 +33,22 @@ test('each fault gets its code, and a record without one gets none', () => {
 
 test('the state follows from criteria, checks and review, and not from the number of pull requests', () => {
   const s = (i: Partial<IssueItem>, checks?: 'passed' | 'failed', closed?: 'closed') => { const r = record([item(i)], {}, checks, closed); return stateOf(r.items[0]!, r); }, open = [{ text: 'x', state: 'waits' as const }];
-  assert.equal(s({}), 'Ready for independent review');
-  assert.equal(s({}, 'passed'), 'Ready for independent review');
-  assert.equal(s({ personReview: 'u' }, 'passed'), 'Ready for authorized merge');
-  assert.equal(s({ personReview: 'u' }), 'Ready for independent review');
+  assert.equal(s({}), 'Awaiting integration');
+  assert.equal(s({ personReview: 'u' }, 'passed'), 'Awaiting integration', 'nobody but the owner merges');
+  assert.equal(s(main), 'Implemented but unreviewed');
+  assert.equal(s({ ...main, personReview: 'u' }), 'Implemented and tested');
   assert.equal(s({ personReview: 'u' }, 'failed'), 'CI failing');
   assert.equal(s({ criteria: [{ text: 'x', state: 'missing' }], blocker: { kind: 'owner', text: 'x' } }, 'failed'), 'Implementation incomplete');
-  for (const [kind, state] of [['owner', 'Blocked on owner decision'], ['hardware', 'Blocked on hardware'], ['external', 'Blocked on external validation']] as const) assert.equal(s({ criteria: open, blocker: { kind, text: 'x' } }), state);
-  assert.equal(s({ ...main, personReview: 'u' }, undefined, 'closed'), 'Complete and verified');
+  for (const [kind, state] of [['owner', 'Blocked by owner decision'], ['rights', 'Blocked by rights'], ['hardware', 'Blocked by hardware or artifacts'], ['external', 'Blocked by people or a service']] as const) assert.equal(s({ criteria: open, blocker: { kind, text: 'x' } }), state);
+  assert.equal(s({ ...main, personReview: 'u' }, undefined, 'closed'), 'Completed and independently verified');
+  assert.equal(s({ ...main, closedWith: 'by a merge' }, undefined, 'closed'), 'Implemented but unreviewed', 'a merge closes an issue and verifies nothing');
+});
+
+test('each criterion has a state of its own, and a review by an agent moves none', () => {
+  const all = (i: Partial<IssueItem>, state?: 'closed') => { const r = record([item({ criteria: (['main', 'pull', 'partly', 'waits', 'missing'] as const).map((s) => ({ text: s, state: s })), onMain: 'abc', agentReview: 'All good.', blocker: { kind: 'rights', text: 'x' }, ...i })], {}, 'passed', state); return r.items[0]!.criteria.map((c) => criterionState(c, r.items[0]!, r)); };
+  assert.deepEqual(all({}), ['Implemented but unreviewed', 'Awaiting integration', 'Blocked by rights', 'Blocked by rights', 'Implementation incomplete']);
+  assert.equal(all({ personReview: 'u' })[0], 'Implemented and tested');
+  assert.equal(all({ personReview: 'u' }, 'closed')[0], 'Completed and independently verified');
 });
 
 test('the pages are the same twice, keep their tables, and name a command for each language', () => {

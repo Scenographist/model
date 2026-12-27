@@ -1,4 +1,4 @@
-"""Runs the whole pipeline on the validation tasks with the real solver, and judges what comes out once more."""
+"""Runs the whole pipeline on synthetic tasks with the real solver, and judges what comes out once more."""
 
 import json
 import time
@@ -8,6 +8,8 @@ from dataclasses import replace
 from typing import Any
 
 from ..canonical import Json, canonical
+from ..data.challenge import challenges
+from ..data.challenge import manifest as challenge_manifest
 from ..data.files import frozen
 from ..data.schema import Sample, judge, open_questions, read_candidate
 from ..errors import need
@@ -26,7 +28,10 @@ def request_of(sample: Sample) -> Request | None:
     task, by = sample.task, sample.task.scene.by_id()
     targets = dict.fromkeys(o.target for c in task.candidates for o in c.ops if o.type == "move" and not by[o.target].locked)
     cues = dict.fromkeys(i for c in task.candidates for i in c.cues if i in task.timing.cues and i not in task.timing.muted)
-    slides = {i: Slide(REACH) for i in list(targets)[: MAX_FREEDOMS - 1]}
+    # Where a written edit raises something, that thing may be raised or lowered, anywhere between floor and ceiling.
+    lifted = {o.target for c in task.candidates for o in c.ops if o.type == "move" and isinstance(o.value, tuple) and o.target in by
+              and o.value[1] != by[o.target].position[1]}  # fmt: skip
+    slides = {i: Slide(REACH, None, (0.0, task.scene.bounds[2]) if i in lifted else None) for i in list(targets)[: MAX_FREEDOMS - 1]}
     shifts = dict.fromkeys(list(cues)[: MAX_FREEDOMS - len(slides)], (0, task.timing.duration - 1))
     if not slides and not shifts:
         return None
@@ -34,17 +39,26 @@ def request_of(sample: Sample) -> Request | None:
     return Request("synthetic", replace(task, candidates=()), DOCUMENT, 1, may, slides, shifts)
 
 
-def measure(solver: Solver) -> dict[str, Json]:
+def tasks_of(name: str) -> tuple[list[tuple[Sample, str, bool]], str]:
+    """Tasks with their kind and whether an answer is expected, and the digest of the set that they are from."""
+    if name == "challenge":
+        return [(c.sample, str(c.sample.task_family), c.answer == "choose") for c in challenges()], str(challenge_manifest()["sha256"])
     samples, labels, manifest = frozen()
     rows: Any = manifest["entries"]
     entry: dict[str, Any] = {e["id"]: e for e in rows}
+    own = [s for s in samples if entry[s.id]["split"] == name]
+    return [(s, entry[s.id]["taskFamily"], labels[s.id].expected == "rank") for s in own], str(manifest["sha256"])
+
+
+def measure(solver: Solver, name: str = "validation") -> dict[str, Json]:
+    need(name in ("validation", "test", "challenge"), "PURPOSE_REFUSED", "one of validation, test and challenge")
+    tasks, digest = tasks_of(name)
+    counts = {f"{a} {b}": 0 for a in ("answerable", "unanswerable") for b in ("proposed", "abstained", "refused")}
     ends: dict[str, Counter[str]] = {}
     refused: Counter[str] = Counter()
     times: list[float] = []
     broken = wrongly = skipped = shown = 0
-    for s in samples:
-        if entry[s.id]["split"] != "validation":
-            continue
+    for s, kind, answerable in tasks:
         q = request_of(s)
         if q is None:
             skipped += 1
@@ -55,20 +69,21 @@ def measure(solver: Solver) -> dict[str, Json]:
         times.append((time.perf_counter() - start) * 1000)
         p: Any = json.loads(canonical(made.to_json()))
         end = p["status"] if p["status"] == "proposed" else f"{p['status']}: {p['reason']}"
-        ends.setdefault(entry[s.id]["taskFamily"], Counter())[end] += 1
+        ends.setdefault(kind, Counter())[end] += 1
+        counts[f"{'answerable' if answerable else 'unanswerable'} {p['status']}"] += 1
         evidence = p["evidence"]
         shown += len(evidence["candidates"])
         if evidence["ranking"]:
             refused.update(w["code"] for r in evidence["ranking"]["response"]["refused"] for w in r["witnesses"])
         if p["status"] == "proposed":
-            wrongly += labels[s.id].expected == "abstain"
+            wrongly += not answerable
             chosen = next(r for r in evidence["ranking"]["response"]["ranked"] if r["id"] == p["candidateId"])
             broken += not _holds(q, chosen)
     need(times, "NOTHING_MEASURED", "no task has anything that may move")
     times.sort()
     return {
-        "manifestSha256": manifest["sha256"], "split": "validation", "solver": {"id": solver.name, "sha256": solver.sha256}, "reachMetres": REACH,
-        "tasks": len(times), "skipped": skipped, "ends": {k: dict(sorted(v.items())) for k, v in sorted(ends.items())},
+        "manifestSha256": digest, "split": name, "solver": {"id": solver.name, "sha256": solver.sha256}, "reachMetres": REACH,
+        "tasks": len(times), "skipped": skipped, "counts": dict(counts), "ends": {k: dict(sorted(v.items())) for k, v in sorted(ends.items())},
         "candidatesRanked": shown, "solverLayoutsRefusedByHardChecks": dict(sorted(refused.items())),
         "proposalsThatBreakARule": broken, "proposalsWhereAbstentionWasExpected": wrongly,
         "latency": {"p50Ms": times[len(times) // 2], "p95Ms": times[min(len(times) - 1, int(len(times) * 0.95))], "maxMs": times[-1]},

@@ -42,6 +42,18 @@ One entry of `permissions.json`, in `{ "schema": "sceno.model.research-permissio
 
 Then `npm run --silent cli -- research preflight --source <dir>` compares names and digests. It reads no row and permits nothing. It exits with 2 until every requested file is there, has its digest and may be read. Generated data never counts as complete.
 
+## Every source and its rights
+
+[`contracts/research/source-inventory.v1.json`](../../contracts/research/source-inventory.v1.json) lists the 14 sources that can be named in public: the research files that were asked for, the decisions and evidence of this repository, and the product source at the locked commit. **Every right of every one is `unknown`**, because no person has answered for any of them. That goes for our own code too: neither repository has a license file at its top level. The list has no digest of a research file, because nobody has exported one. A test fails when the list is out of date.
+
+For the real files the same list is private:
+
+```bash
+npm run --silent cli -- research sources --source /private/research --out /private/sources.json
+```
+
+It gives each file its revision, digest, what it claims about itself, the seven answers and a state: `listed`, `withdrawn`, `expired`, `not-yet-decided` or `nobody-answered`. A yes that ended becomes `denied`. An `unknown` stays `unknown`. Only counts are printed.
+
 ## What a record needs
 
 `src/research/projection.ts` makes one projection for one project, one use and one epoch. A record is in it only if every line holds:
@@ -116,4 +128,4 @@ SCENO_ML_PYTHON=ml/.venv/bin/python SCENO_PRODUCT_PATH=… SCENO_PRODUCT_MODULES
 
 In each case the other file stays usable, and what is made anew holds no word, count or place of the withdrawn one.
 
-This isn't all of #293. There is no single lineage record from file to memory note, no seeded interruptions and no measurement with 1,000 records. The receipts of the tool desk have their own test in `tests/orchestration/native-tools.test.ts`.
+The way from file to memory note, with its lineage record, interruptions and measurements, is in [the withdrawal guide](../withdrawal.md).

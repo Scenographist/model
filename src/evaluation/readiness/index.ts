@@ -5,3 +5,4 @@ export * from './state.ts';
 export * from './rehearsal.ts';
 export * from './stages.ts';
 export * from './record.ts';
+export * from './draw.ts';

@@ -242,10 +242,28 @@ def overlap(p, q, normal):
     return True
 
 
+# Triangles compared with a neighbour, and pixels looked through inside the places found.
+MOST_PAIRS, MOST_PIXELS = 10_000_000, 400_000
+
+
+def cut(shape, inside):
+    """The part of a convex polygon where a linear function is not negative."""
+    out, values = [], [inside(v) for v in shape]
+    for i, (v, now) in enumerate(zip(shape, values)):
+        last = values[i - 1]
+        if (now < 0) != (last < 0):
+            out.append(shape[i - 1].lerp(v, last / (last - now)))
+        if now >= 0:
+            out.append(v)
+    return out
+
+
 def refuse_coinciding():
     """Two surfaces in the same place shade each other and turn black. What the camera sees of them is refused. A case
-    that stands on the floor is fine: nobody sees where they touch. Goes on behind what is see-through. Looks through at
-    most 40,000 pixels."""
+    that stands on the floor is fine: nobody sees where they touch. Goes on behind what is see-through.
+
+    Looks through a grid of at most 40,000 pixels first. Then finds the places from the triangles, however narrow, and
+    looks through every pixel in them. Both have limits, and the answer says whether they were enough."""
     corners, faces, owner, clear = [], [], [], {m["id"] for m in scene["materials"] if m["opacity"] < 1}
     clear = {o["id"] for o in scene["objects"] if o["material"] in clear}
     for o in scene["objects"]:
@@ -256,24 +274,88 @@ def refuse_coinciding():
     tree, turn, start = BVHTree.FromPolygons(corners, faces, all_triangles=True), camera.matrix_world.to_3x3(), camera.matrix_world.translation
     w, h = want["width"], want["height"]
     step, reach = max(1, math.ceil(math.sqrt(w * h / 40_000))), math.tan(lens.angle_y / 2)
+    looked = set()
+
+    def slack(place):
+        return 1e-6 + 4e-7 * (place.length + (place - start).length)
+
+    def seen(x, y):
+        """The two surfaces in one place that the camera sees there."""
+        ray = turn @ Vector((((2 * x + 1) / w - 1) * reach * w / h, (1 - (2 * y + 1) / h) * reach, -1))
+        begin = start + ray * lens.clip_start
+        while True:
+            place, normal, face, _ = tree.ray_cast(begin, ray)
+            if place is None:
+                return None
+            near = slack(place)
+            for _, other_normal, other, _ in tree.find_nearest_range(place, near):
+                if other != face and abs(normal.dot(other_normal)) > 0.99999 and overlap([corners[i] for i in faces[face]], [corners[i] for i in faces[other]], normal):
+                    return owner[face], owner[other]
+            if owner[face] not in clear:
+                return None
+            begin = place + ray.normalized() * 2 * near
+
+    def look_at(x, y):
+        looked.add((x, y))
+        if two := seen(x, y):
+            stop("SURFACES_COINCIDE", f"{two[0]} and {two[1]} lie in the same place, seen at pixel {x}, {y}")
+
     for y in range(step // 2, h, step):
         for x in range(step // 2, w, step):
-            ray = turn @ Vector((((2 * x + 1) / w - 1) * reach * w / h, (1 - (2 * y + 1) / h) * reach, -1))
-            begin = start + ray * lens.clip_start
-            while True:
-                place, normal, face, _ = tree.ray_cast(begin, ray)
-                if place is None:
-                    break
-                near = 1e-6 + 4e-7 * (place.length + (place - start).length)
-                for _, other_normal, other, _ in tree.find_nearest_range(place, near):
-                    if other != face and abs(normal.dot(other_normal)) > 0.99999 and overlap([corners[i] for i in faces[face]], [corners[i] for i in faces[other]], normal):
-                        stop("SURFACES_COINCIDE", f"{owner[face]} and {owner[other]} lie in the same place, seen at pixel {x}, {y}")
-                if owner[face] not in clear:
-                    break
-                begin = place + ray.normalized() * 2 * near
+            look_at(x, y)
+
+    shapes = [[Vector(corners[i]) for i in f] for f in faces]
+    normals = [(b - a).cross(c - a).normalized() for a, b, c in shapes]
+    middles = [(a + b + c) / 3 for a, b, c in shapes]
+    sizes = [max((v - m).length for v in shape) for shape, m in zip(shapes, middles)]
+    forward, back = turn @ Vector((0, 0, -1)), turn.transposed()
+    pairs = places = narrow = 0
+    complete, most = True, len(looked) + MOST_PIXELS
+    # Each two are met from the smaller one, whose neighbourhood holds few others.
+    for face in sorted(range(len(faces)), key=lambda i: (sizes[i], i)):
+        shape, normal = shapes[face], normals[face]
+        around = tree.find_nearest_range(middles[face], sizes[face] + max(slack(v) for v in shape))
+        pairs += len(around)
+        if pairs > MOST_PAIRS:
+            complete = False
+            break
+        for _, _, other, _ in around:
+            if (sizes[other], other) <= (sizes[face], face) or abs(normal.dot(normals[other])) <= 0.99999 or not overlap(shape, shapes[other], normal):
+                continue
+            both, flat, a = shape, normals[other], shapes[other]
+            for i in range(3):
+                inward = flat.cross(a[(i + 1) % 3] - a[i])
+                both = cut(both, lambda v: inward.dot(v - a[i]))
+            both = cut(both, lambda v: forward.dot(v - start) - lens.clip_start)
+            if len(both) < 3:
+                continue
+            gaps = [flat.dot(v - a[0]) for v in both]
+            if max(min(gaps), -max(gaps)) > max(slack(v) for v in both):
+                continue
+            places += 1
+            flatly = [back @ (v - start) for v in both]
+            spots = [((v.x / -v.z / (reach * w / h) + 1) * w / 2 - 0.5, (1 - v.y / -v.z / reach) * h / 2 - 0.5) for v in flatly]
+            inside = 0
+            for y in range(max(0, math.ceil(min(v[1] for v in spots))), min(h - 1, math.floor(max(v[1] for v in spots))) + 1):
+                across = [p[0] + (q[0] - p[0]) * (y - p[1]) / (q[1] - p[1]) for p, q in zip(spots, spots[1:] + spots[:1]) if p[1] != q[1] and min(p[1], q[1]) <= y <= max(p[1], q[1])]
+                if not across:
+                    continue
+                for x in range(max(0, math.ceil(min(across))), min(w - 1, math.floor(max(across))) + 1):
+                    inside += 1
+                    if (x, y) in looked:
+                        continue
+                    if len(looked) >= most:
+                        complete = False
+                        break
+                    look_at(x, y)
+            if not inside:
+                # Between the middles of the pixels, so it darkens a part of a pixel at most.
+                x, y = (sum(v[k] for v in spots) / len(spots) for k in (0, 1))
+                narrow += -0.5 <= x <= w - 0.5 and -0.5 <= y <= h - 0.5 and seen(x, y) is not None
+    return {"complete": complete, "places": places, "pixels": len(looked), "narrow": narrow}
 
 
-refuse_coinciding()
+coincidence = refuse_coinciding()
 built = time.perf_counter()
 
 
@@ -353,6 +435,7 @@ with open(os.path.join(folder, "report.json"), "w", encoding="utf-8") as out:
         "runtime": {"name": "python", "version": platform.python_version(), "os": f"{platform.system()} {platform.release()} {platform.machine()}"},
         "processor": processor,
         "threads": want["threads"],
+        "coincidence": coincidence,
         "seconds": {"build": built - began, "draw": drawn - built, "mask": done - drawn},
         "peakMemoryBytes": peak,
     }, out)

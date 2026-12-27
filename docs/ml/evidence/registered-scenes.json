@@ -1,0 +1,518 @@
+{
+ "schema": "scenographist.registered-scene-record.v1",
+ "date": "2026-12-27",
+ "evidence": "synthetic",
+ "note": "Every row was judged against the reference in registered_scene.py. No GPU was used. The product's passes are those of its unmerged pull request 1490.",
+ "contractSha256": "ca7a78c99acee80245463caaa325c8e49006961fad10dc8ca23f7f36c88b848c",
+ "revisions": {
+  "doorway": "39d717468caa311166f5cb52627380eca676c1bad78410165e758b1de1efd08c",
+  "twins": "fca1c362aecbe210ffd6f458be9a5ebecc24e96f080855adb78d727d015736b5",
+  "stage": "717c1e0612e2f2d70d53f29269521fb32703c61b7c3d6db57f9d18b8736ec10f",
+  "tilted": "8d0be8b3f6720d8d76b8c43255a252ded558f6ef95d945c1b5fe5e0e08881d28"
+ },
+ "cycles": {
+  "processor": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+  "threads": 2,
+  "seed": 292,
+  "samples": 32,
+  "build": "6dba84d904e6",
+  "device": "cpu"
+ },
+ "notDrawn": [
+  {
+   "scene": "tilted",
+   "renderer": "Scenographist geometry passes",
+   "code": "CAMERA_UNSUPPORTED"
+  }
+ ],
+ "rows": [
+  {
+   "scene": "doorway",
+   "size": [
+    320,
+    240
+   ],
+   "renderer": "Blender Cycles",
+   "version": "5.3.1",
+   "seconds": {
+    "build": 0.538,
+    "rgb": 1.279,
+    "depth": 0.024,
+    "normal": 0.033,
+    "object": 0.03
+   },
+   "peakMemoryBytes": 314294272,
+   "verdict": "same",
+   "recall": 1.0,
+   "leastOverlap": 1.0,
+   "farthestOutlinePixels": 0.0,
+   "depthErrorMetres": {
+    "median": 1e-06,
+    "p95": 2.5e-05,
+    "max": 0.000127
+   },
+   "normalErrorDegrees": {
+    "median": 0.0,
+    "p95": 0.0,
+    "max": 1e-06
+   },
+   "files": {
+    "rgb": "cb9f6da2af8968dec3e6e867961fb504e3cc9edbfd7ca7888fd6568fda218067",
+    "depth": "7a2d9d3da8628b79057709c0137918f976f5a2400eac4c571795932dfbf784da",
+    "normal": "39188e07e0bc3a692e995b21595a8ee3bab3a802bda8f1ad3683b51fa3415451",
+    "object": "044448f553455f5cf55ef5a325578cd94f43d9aa657a6f553f0573c756dd4e4f"
+   }
+  },
+  {
+   "scene": "doorway",
+   "size": [
+    640,
+    480
+   ],
+   "renderer": "Blender Cycles",
+   "version": "5.3.1",
+   "seconds": {
+    "build": 0.507,
+    "rgb": 5.932,
+    "depth": 0.085,
+    "normal": 0.076,
+    "object": 0.082
+   },
+   "peakMemoryBytes": 357998592,
+   "verdict": "same",
+   "recall": 1.0,
+   "leastOverlap": 1.0,
+   "farthestOutlinePixels": 0.0,
+   "depthErrorMetres": {
+    "median": 1e-06,
+    "p95": 1.3e-05,
+    "max": 0.000105
+   },
+   "normalErrorDegrees": {
+    "median": 0.0,
+    "p95": 0.0,
+    "max": 1e-06
+   },
+   "files": {
+    "rgb": "a64ac3e281ee9cf3485083058bfe6e2de801702c32c264aeb870cef6ffc3b666",
+    "depth": "8ac6e4a9f6eb0956f12fa14155f07e1159fb0c4e0df1cd947f112eeb57706e15",
+    "normal": "7a35cd1983a7d66d628cfe7c18191385c1d8792afa2e09f56ef7d4af01dbf823",
+    "object": "ac1692adf3f61ee18bf67a5f88a65278f168b173cff0ee793a575729058df964"
+   }
+  },
+  {
+   "scene": "stage",
+   "size": [
+    320,
+    240
+   ],
+   "renderer": "Blender Cycles",
+   "version": "5.3.1",
+   "seconds": {
+    "build": 0.603,
+    "rgb": 1.132,
+    "depth": 0.026,
+    "normal": 0.026,
+    "object": 0.027
+   },
+   "peakMemoryBytes": 311164928,
+   "verdict": "same",
+   "recall": 1.0,
+   "leastOverlap": 1.0,
+   "farthestOutlinePixels": 0.0,
+   "depthErrorMetres": {
+    "median": 2.2e-05,
+    "p95": 0.000119,
+    "max": 0.000217
+   },
+   "normalErrorDegrees": {
+    "median": 0.0,
+    "p95": 0.0,
+    "max": 3e-06
+   },
+   "files": {
+    "rgb": "7961a411236b41efb94c3d0b018e52a3e2cb1c288ec8593696d29e5e80f6bcd4",
+    "depth": "80256f1238d3cf7c72bf0c9025bcec7dee05c8c70afa040f759481c2beb5f633",
+    "normal": "0590a59c450d52e26086b87dd6510db01271d060984e99f6057ae1f49ffc7969",
+    "object": "ece837d6e2722a65e35ae37fe9e462a08e16854c1c7e2557d2f07f1f7bdcb632"
+   }
+  },
+  {
+   "scene": "stage",
+   "size": [
+    640,
+    480
+   ],
+   "renderer": "Blender Cycles",
+   "version": "5.3.1",
+   "seconds": {
+    "build": 0.52,
+    "rgb": 3.249,
+    "depth": 0.067,
+    "normal": 0.072,
+    "object": 0.064
+   },
+   "peakMemoryBytes": 355405824,
+   "verdict": "same",
+   "recall": 1.0,
+   "leastOverlap": 0.998521,
+   "farthestOutlinePixels": 1.0,
+   "depthErrorMetres": {
+    "median": 1.2e-05,
+    "p95": 6.5e-05,
+    "max": 0.000153
+   },
+   "normalErrorDegrees": {
+    "median": 0.0,
+    "p95": 0.0,
+    "max": 3e-06
+   },
+   "files": {
+    "rgb": "7c431cfbe1c316e31b3076a27f2fd65ad25b695b05d5e1c4f9fe290f08387e0f",
+    "depth": "4fda6777837232f8f0626a9b18c82491ba9c8235bfb3fba9f20147d18f7b49c5",
+    "normal": "5413fa3c00ab18010e5c59c10f5e10ffa50c612787cc755e3d5136423b1416cf",
+    "object": "c55c7d5b7552dd88c3d78c0376dad520d2874e12c1961f0c76ac7cf19421e7ce"
+   }
+  },
+  {
+   "scene": "tilted",
+   "size": [
+    320,
+    240
+   ],
+   "renderer": "Blender Cycles",
+   "version": "5.3.1",
+   "seconds": {
+    "build": 0.511,
+    "rgb": 1.006,
+    "depth": 0.022,
+    "normal": 0.022,
+    "object": 0.021
+   },
+   "peakMemoryBytes": 313151488,
+   "verdict": "same",
+   "recall": 1.0,
+   "leastOverlap": 1.0,
+   "farthestOutlinePixels": 0.0,
+   "depthErrorMetres": {
+    "median": 1.3e-05,
+    "p95": 4.4e-05,
+    "max": 7e-05
+   },
+   "normalErrorDegrees": {
+    "median": 0.0,
+    "p95": 0.0,
+    "max": 8e-06
+   },
+   "files": {
+    "rgb": "eae25a06a10e340ab3693d438bafefa55c79d84429e5a6f6f0acb4a081f6a580",
+    "depth": "5e5f296d352eb29d181306982952f1e9a58edf09ed448de859c5594c9ac82572",
+    "normal": "9110b763039d787b518cb47031a77210dbc7098377a7ab27f3b8d5f88d7cabd6",
+    "object": "d180f41c64d84fa60027a75c2875241e1d5ee77a7da3ea81278010598f71085c"
+   }
+  },
+  {
+   "scene": "tilted",
+   "size": [
+    640,
+    480
+   ],
+   "renderer": "Blender Cycles",
+   "version": "5.3.1",
+   "seconds": {
+    "build": 0.503,
+    "rgb": 3.796,
+    "depth": 0.078,
+    "normal": 0.067,
+    "object": 0.066
+   },
+   "peakMemoryBytes": 356708352,
+   "verdict": "same",
+   "recall": 1.0,
+   "leastOverlap": 0.999789,
+   "farthestOutlinePixels": 1.0,
+   "depthErrorMetres": {
+    "median": 7e-06,
+    "p95": 2.3e-05,
+    "max": 3.8e-05
+   },
+   "normalErrorDegrees": {
+    "median": 0.0,
+    "p95": 0.0,
+    "max": 8e-06
+   },
+   "files": {
+    "rgb": "f8b96492b2ab46b866f97386edad4fecde17b066d8f4804a170ea1bafe9f7c87",
+    "depth": "7d3bda68f03073b842d44bca1dd546667a1c655d5dece8ce979f48f83810c301",
+    "normal": "8d4b74f3c22a2660d2f57834e989ab307b86c4d411bc951d4521783d12203578",
+    "object": "ae87d0a1f75cccf44221ce5c9a32c02f8004e27819b4845660f057c39c10eede"
+   }
+  },
+  {
+   "scene": "twins",
+   "size": [
+    320,
+    240
+   ],
+   "renderer": "Blender Cycles",
+   "version": "5.3.1",
+   "seconds": {
+    "build": 0.525,
+    "rgb": 1.151,
+    "depth": 0.032,
+    "normal": 0.03,
+    "object": 0.026
+   },
+   "peakMemoryBytes": 311959552,
+   "verdict": "same",
+   "recall": 1.0,
+   "leastOverlap": 0.999979,
+   "farthestOutlinePixels": 1.0,
+   "depthErrorMetres": {
+    "median": 1.3e-05,
+    "p95": 7.2e-05,
+    "max": 9.9e-05
+   },
+   "normalErrorDegrees": {
+    "median": 0.0,
+    "p95": 0.0,
+    "max": 0.0
+   },
+   "files": {
+    "rgb": "5724213cc059828f6d7fb5038d618f64ad89ced90580cd2969b37631e6117119",
+    "depth": "8f5ab3bafda38c1e26389135ecd89bac14315c7f520223954cb5a91e1cf2dc1c",
+    "normal": "410e8800f33ccccd6af39732a85c324d6e60b1812cf0a72da3af03e5e31338a7",
+    "object": "7f0b327dac96fb47838e2786d755898c6c26411d9348eb2b448c6040ce072cf4"
+   }
+  },
+  {
+   "scene": "twins",
+   "size": [
+    640,
+    480
+   ],
+   "renderer": "Blender Cycles",
+   "version": "5.3.1",
+   "seconds": {
+    "build": 0.521,
+    "rgb": 4.005,
+    "depth": 0.082,
+    "normal": 0.075,
+    "object": 0.07
+   },
+   "peakMemoryBytes": 356237312,
+   "verdict": "same",
+   "recall": 1.0,
+   "leastOverlap": 1.0,
+   "farthestOutlinePixels": 0.0,
+   "depthErrorMetres": {
+    "median": 7e-06,
+    "p95": 4e-05,
+    "max": 0.000125
+   },
+   "normalErrorDegrees": {
+    "median": 0.0,
+    "p95": 0.0,
+    "max": 0.0
+   },
+   "files": {
+    "rgb": "91a28e80d4d4c0954d75bc9fc6d155cb4ce4be480de20cd797190169ca7baa0f",
+    "depth": "fce7e323a66355340eb5cca6ae5f5366388314f5f64ec072334d1769dff3b3ce",
+    "normal": "3391ba1c221164f7a81ec1058b86b280ecfc9a56f7c77f08ad5de432d62f4679",
+    "object": "9249baa9c34b80f0f1e6b8cf31f4bb3d258aff134597f3312ad18cf489261a15"
+   }
+  },
+  {
+   "scene": "doorway",
+   "size": [
+    320,
+    240
+   ],
+   "renderer": "Scenographist geometry passes",
+   "version": "79a20a55012dfcfb3a7df74235f8c83d2a4ebbe6",
+   "seconds": {
+    "all": 0.052
+   },
+   "verdict": "same",
+   "recall": 1.0,
+   "leastOverlap": 1.0,
+   "farthestOutlinePixels": 0.0,
+   "depthErrorMetres": {
+    "median": 0.0,
+    "p95": 0.0,
+    "max": 0.0
+   },
+   "normalErrorDegrees": {
+    "median": 0.0,
+    "p95": 0.0,
+    "max": 1e-06
+   },
+   "files": {
+    "rgb": "567769a0b0fcb6ae58862582c6c0e10bf6b3a3fe136dcfb1c2c803156614a628",
+    "depth": "9c2c577b5a9f08df059fc02e5a3f8f4325a0f0f526f02538404e3ca00b21f3e7",
+    "normal": "0beb2b1bbd841759437a661a4b9d5d8831cdf950cf95b7587064d7e301a03f27",
+    "object": "044448f553455f5cf55ef5a325578cd94f43d9aa657a6f553f0573c756dd4e4f"
+   }
+  },
+  {
+   "scene": "doorway",
+   "size": [
+    640,
+    480
+   ],
+   "renderer": "Scenographist geometry passes",
+   "version": "79a20a55012dfcfb3a7df74235f8c83d2a4ebbe6",
+   "seconds": {
+    "all": 0.122
+   },
+   "verdict": "same",
+   "recall": 1.0,
+   "leastOverlap": 1.0,
+   "farthestOutlinePixels": 0.0,
+   "depthErrorMetres": {
+    "median": 0.0,
+    "p95": 0.0,
+    "max": 0.0
+   },
+   "normalErrorDegrees": {
+    "median": 0.0,
+    "p95": 0.0,
+    "max": 1e-06
+   },
+   "files": {
+    "rgb": "a91f84186cf005041c56e669aeb620bafa9e1fcaf053dcfb6fc28f75d998448d",
+    "depth": "7488e968d7bc85b7730b9d968416aa96de1bf0a391ab668168a20b9c484093eb",
+    "normal": "86adec39a26a5b5a7f0c6cf6a6ed001cb7f0ed751c0e6d193fc1741b72a6d89f",
+    "object": "ac1692adf3f61ee18bf67a5f88a65278f168b173cff0ee793a575729058df964"
+   }
+  },
+  {
+   "scene": "stage",
+   "size": [
+    320,
+    240
+   ],
+   "renderer": "Scenographist geometry passes",
+   "version": "79a20a55012dfcfb3a7df74235f8c83d2a4ebbe6",
+   "seconds": {
+    "all": 0.037
+   },
+   "verdict": "same",
+   "recall": 1.0,
+   "leastOverlap": 1.0,
+   "farthestOutlinePixels": 0.0,
+   "depthErrorMetres": {
+    "median": 0.0,
+    "p95": 0.0,
+    "max": 0.0
+   },
+   "normalErrorDegrees": {
+    "median": 0.0,
+    "p95": 0.0,
+    "max": 0.0
+   },
+   "files": {
+    "rgb": "652bc3589ad63c2c96e7eb56a3e0e2805e664bfd8f477324a8e6ed47d2013779",
+    "depth": "07fa50da14f5c757f828315a07a19302a4f1827c9861c0175e7f0eb0aecb5403",
+    "normal": "af8bcd33a01be58600044834f49a7b72b0ba0d6e0317417fc0fc81fd93fd3621",
+    "object": "ece837d6e2722a65e35ae37fe9e462a08e16854c1c7e2557d2f07f1f7bdcb632"
+   }
+  },
+  {
+   "scene": "stage",
+   "size": [
+    640,
+    480
+   ],
+   "renderer": "Scenographist geometry passes",
+   "version": "79a20a55012dfcfb3a7df74235f8c83d2a4ebbe6",
+   "seconds": {
+    "all": 0.101
+   },
+   "verdict": "same",
+   "recall": 1.0,
+   "leastOverlap": 1.0,
+   "farthestOutlinePixels": 0.0,
+   "depthErrorMetres": {
+    "median": 0.0,
+    "p95": 0.0,
+    "max": 1e-06
+   },
+   "normalErrorDegrees": {
+    "median": 0.0,
+    "p95": 0.0,
+    "max": 0.0
+   },
+   "files": {
+    "rgb": "b5120878bc99a394453a5003301b7daaee3006c64e73031a98dfb38090f9c36b",
+    "depth": "a3c50660e3bd7621e6945c010ec723a6ffb38dc04f7cab58cc7667f46e939bdd",
+    "normal": "64ffa5ceed06d20850a3576253f9d7954fd98ed61cc69225cb9f336ccd1802a2",
+    "object": "19a1e84c33f1b188172d6e78f3821518b6ac1d14b0df3c1c06501c179da833ea"
+   }
+  },
+  {
+   "scene": "twins",
+   "size": [
+    320,
+    240
+   ],
+   "renderer": "Scenographist geometry passes",
+   "version": "79a20a55012dfcfb3a7df74235f8c83d2a4ebbe6",
+   "seconds": {
+    "all": 0.049
+   },
+   "verdict": "same",
+   "recall": 1.0,
+   "leastOverlap": 1.0,
+   "farthestOutlinePixels": 0.0,
+   "depthErrorMetres": {
+    "median": 0.0,
+    "p95": 0.0,
+    "max": 0.0
+   },
+   "normalErrorDegrees": {
+    "median": 0.0,
+    "p95": 0.0,
+    "max": 0.0
+   },
+   "files": {
+    "rgb": "a319596e0c133d0720dd16ad498b6fe818c39a5290ae4a0aed1fc01a68e3c0b9",
+    "depth": "d1a0aaa4a64ffdfea97eb272ae96641d7ef876dca3db5bab0c705d434e93d557",
+    "normal": "3cbd9d3a659e019eb9777cee2b5e47c68ce8b823ad3ba41034bb4de247e78dd9",
+    "object": "e50b73b28c0ff2796b93ab8a11a9fdcd69234bf6705cddfe4bfadaa7b4918773"
+   }
+  },
+  {
+   "scene": "twins",
+   "size": [
+    640,
+    480
+   ],
+   "renderer": "Scenographist geometry passes",
+   "version": "79a20a55012dfcfb3a7df74235f8c83d2a4ebbe6",
+   "seconds": {
+    "all": 0.114
+   },
+   "verdict": "same",
+   "recall": 1.0,
+   "leastOverlap": 1.0,
+   "farthestOutlinePixels": 0.0,
+   "depthErrorMetres": {
+    "median": 0.0,
+    "p95": 0.0,
+    "max": 0.0
+   },
+   "normalErrorDegrees": {
+    "median": 0.0,
+    "p95": 0.0,
+    "max": 0.0
+   },
+   "files": {
+    "rgb": "83582822c3823c148105c2f1e2ed5f02a335cfb2eff32ec5b33e0805742a977c",
+    "depth": "f12d87a4ab0cbcf69d744e0d1578a4b085c860ce248b92e7de5f7c9bd7a1abaa",
+    "normal": "ab7b3410e5ae4353e1b6de3cc2e13cb3d9d46cf6d9e4038395edc56b3f434d06",
+    "object": "9249baa9c34b80f0f1e6b8cf31f4bb3d258aff134597f3312ad18cf489261a15"
+   }
+  }
+ ]
+}
