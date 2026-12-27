@@ -102,6 +102,10 @@ test('another project, purpose, machine or model is refused, and so is anything 
   const s = pick({ options: [{ ...real, build: 'small-a' }] });
   assert.ok(codes(s).includes('REAL_MODEL_DISABLED'));
   assert.deepEqual(out({ results: [] }), ['NOT_EVALUATED']);
+  // A build without a size is out and does not count as the smallest.
+  const unsized = fixtureCandidate({ id: 'small', builds: [{ ...small.builds[0]!, memoryBytes: { status: 'unknown', reason: 'nobody measured it' } }] });
+  const s2 = pick({ options: [A, L], registry: fixtureRegistry([unsized, large]) });
+  assert.deepEqual([chosen(s2), codes(s2).length > 0], ['large-a', true]);
   assert.equal(chosen(pick({ options: [] })), 'NO_OPTION');
   assert.throws(() => pick({ options: [A, A] }), RangeError);
   const mine = syntheticAuthority(), revoked: RuntimeOption = { ...A, admission: new NativeAdmission({ signed: mine.issue(nativeGrant(A.profile)), authority: mine, scope: SCOPE, purpose: 'evaluation', machine: MACHINE, clock }) };

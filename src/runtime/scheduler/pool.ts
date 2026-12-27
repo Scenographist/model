@@ -96,7 +96,7 @@ export class WarmPool {
     const key = option.admission.cacheKey();
     // The lane is taken in the same turn, so that nobody can unload it in between.
     const { entry, lane } = await this.#inTurn(async () => {
-      signal?.throwIfAborted();
+      if (signal?.aborted) throw new Refusal('CANCELLED', 'the caller cancelled before it began');
       if (this.#closed) throw new Refusal('UNLOADED', 'the pool is closed');
       const failed = this.#failed.get(key);
       if (failed) throw new Refusal('RUNTIME_FAILED_BEFORE', `it failed with ${failed}; a new grant is needed`);

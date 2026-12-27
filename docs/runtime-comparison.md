@@ -63,6 +63,7 @@ Of what is left, the smallest model wins. A larger one never wins for being fast
 - A loaded model belongs to one grant, and so to one project. Another project gets its own process or a refusal.
 - There is a memory budget for each device. Room is made by unloading what nobody uses, the oldest first. Nothing in use is stopped for another request.
 - A model that does not confirm that it let go keeps its place in the budget.
+- One model is loaded or unloaded at a time. Until that is done, new requests wait, also those for a model that is already loaded.
 - Each lane has one request, and a limited number may wait.
 - Permission is checked again at every request. After a revocation the model is unloaded and those who wait are refused.
 - **When a runtime fails, nothing else takes over.** It is not started again until there is a new grant. The same grant signed again does not count.

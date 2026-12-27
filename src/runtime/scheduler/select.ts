@@ -124,6 +124,8 @@ export function selectRuntime(input: SelectInput): Selection {
     else if (judged.outcome === 'abstain' && judged.reason !== 'UNRESOLVED_TIE') codes.add(judged.reason);
     else if (!registry.registry.roles[need.task.role].includes(o.candidate)) codes.add('NO_CANDIDATE');
     else modelBytes = valueOf(registry.registry.candidates.find((c) => c.id === o.candidate)!.builds.find((b) => b.id === o.build)?.memoryBytes ?? { status: 'unknown', reason: '' }) ?? 0;
+    // An unknown size must not count as the smallest.
+    if (!modelBytes && !codes.size) codes.add('SIZE_UNKNOWN');
 
     const m = measurement(input, digest, need.concurrency);
     let expectedMs = 0;

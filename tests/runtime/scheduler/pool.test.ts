@@ -42,6 +42,7 @@ test('a model is loaded once, waits in turn, and its queue is bounded', async ()
   await settle();
   stop.abort();
   assert.equal(await refusal(waiting), 'CANCELLED');
+  assert.equal(await refusal(p.lease(a.option, stop.signal)), 'CANCELLED');
   await l.release();
   assert.deepEqual([loads(a), p.status()], [1, [{ option: 'a', state: 'ready', busy: 0, waiting: 0, bytes: LIMIT }]]);
   await p.close();
