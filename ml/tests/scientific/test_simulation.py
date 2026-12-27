@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-from scipy.integrate import dblquad
+from scipy.integrate import dblquad, quad, simpson, solve_ivp
 from scipy.optimize import brentq, minimize_scalar
 from scipy.special import ellipk
 
@@ -80,6 +80,52 @@ class Light(Case):
         for a, b in pairwise(errors):
             self.assertAlmostEqual(math.log2(a / b), 2, delta=0.02)
 
+    def test_a_beam_brings_all_its_lumens_to_the_floor(self) -> None:
+        angles, candela = np.radians([0, 5, 12, 20, 30]), np.array([9000, 8000, 4000, 700, 0])
+        by_quadrature = quad(lambda a: 2 * math.pi * np.interp(a, angles, candela) * math.sin(a), 0, angles[-1], points=angles[1:-1], epsabs=1e-9)[0]
+        self.assertAlmostEqual(light.flux(angles, candela) / by_quadrature, 1, 12)
+        # An even source: 4 pi times its candela. A cosine beam: pi times.
+        self.assertAlmostEqual(light.flux([0, math.pi], [50, 50]), 200 * math.pi, 10)
+        fine = np.linspace(0, math.pi / 2, 4001)
+        self.assertAlmostEqual(light.flux(fine, 50 * np.cos(fine)), 50 * math.pi, 5)
+
+        def on_floor(r: float) -> float:
+            return float(light.beam([[r, 0, 0]], [[0, 1, 0]], ([[0, 4, 0]], [[0, -2, 0]]), (angles, candela), NONE).value[0, 0]) * 2 * math.pi * r
+
+        rings = (4 * np.tan(angles)).tolist()
+        lumens = quad(on_floor, 0, rings[-1], points=rings[1:-1], epsabs=1e-7, limit=200)[0]
+        self.assertAlmostEqual(lumens / by_quadrature, 1, 9)
+
+    def test_a_beam_turns_with_its_axis_and_ends_with_its_table(self) -> None:
+        table = ([0, math.radians(10), math.radians(20)], [1000, 600, 0])
+        lamp, down = [[0, 3, 0]], [[0, 1, 0]]
+        # At 45 degrees along the axis, and 5 and 25 degrees beside it.
+        lux = [
+            light.beam([[3 * math.tan(math.radians(45 + by)), 0, 0]], down, (lamp, [[1, -1, 0]]), table, NONE).value[0, 0] for by in (0, 5, -5, 25)
+        ]
+        far = [9 / math.cos(math.radians(45 + by)) ** 3 for by in (0, 5, -5)]
+        for got, want in zip(lux, [1000 * 3 / 3 / far[0], 800 / far[1], 800 / far[2], 0], strict=True):
+            self.assertAlmostEqual(got, want, 10)
+        wall = [[[-9, 1, -9], [9, 1, -9], [0, 1, 9]]]
+        self.assertEqual(light.beam([[0, 0, 0]], down, (lamp, [[0, -1, 0]]), table, wall).value[0, 0], 0)
+        for bad in (([0], [1]), ([0.1, 1], [1, 1]), ([0, 1, 1], [1, 1, 1]), ([0, 4], [1, 1]), ([0, 1], [1, -1])):
+            self.refused("OUT_OF_RANGE", light.flux, *bad)
+        self.refused("NO_DIRECTION", light.beam, [[0, 0, 0]], down, (lamp, [[0, 0, 0]]), table, NONE)
+
+    def test_the_half_shadow_of_a_wall_is_the_share_of_the_lamp_that_shows(self) -> None:
+        # A lamp of 5 cm radius 4 m up, as many small lamps, and the edge of a screen half way. Seen from the floor the
+        # edge moves over the lamp by as much as the point moves to the other side.
+        side = (np.arange(60) + 0.5) / 30 - 1
+        x, z = np.meshgrid(side, side)
+        inside = x**2 + z**2 < 1
+        lamps = np.stack([0.05 * x[inside], np.full(inside.sum(), 4.0), 0.05 * z[inside]], axis=1)
+        screen = [[[-50, 2, -50], [0, 2, -50], [0, 2, 50]], [[-50, 2, -50], [0, 2, 50], [-50, 2, 50]]]
+        for cut in (-1.2, -0.7, -0.2, 0.31, 0.8, 1.1):
+            point = [[-0.05 * cut, 0, 0]]
+            seen = [light.illuminance(point, [[0, 1, 0]], lamps, np.ones(len(lamps)), what).value.sum() for what in (screen, NONE)]
+            self.assertAlmostEqual(seen[0] / seen[1], float(light.share_of_disc(cut)), delta=0.012)
+        self.assertEqual(light.share_of_disc([-1, 0, 1, 2]).tolist(), [1, 0.5, 0, 0])
+
     def test_refusals(self) -> None:
         good = ([[0, 0, 0]], [[0, 1, 0]], [[0, 3, 0]], [100], NONE)
 
@@ -105,6 +151,12 @@ class Sound(Case):
         self.refused("OUT_OF_RANGE", sound.level, 94, 1, 0)
         self.refused("NOT_FINITE", sound.level, math.inf, 1, 2)
         self.refused("WRONG_SHAPE", sound.sum_levels, [])
+
+    def test_level_equals_the_intensity_followed_outwards(self) -> None:
+        # dI/dr = -2I/r - I·a·ln(10)/10: the same energy over a larger ball, less what the air takes.
+        for air in (0.0, 0.005, 0.1):
+            run = solve_ivp(lambda r, i, air=air: -2 * i / r - i * air * math.log(10) / 10, (1, 60), [1.0], method="DOP853", rtol=1e-12, atol=1e-30)
+            self.assertAlmostEqual(float(sound.level(94, 1, 60, air).value), 94 + 10 * math.log10(run.y[0, -1]), 9)
 
     def test_air_takes_what_the_standard_s_table_says(self) -> None:
         # Decibels per kilometre at 1000·10^(3k/10) Hz. Written from memory of ISO 9613-2, table 2: no copy was at hand. Check it against one.
@@ -166,6 +218,53 @@ class Motion(Case):
                 found += 1
                 self.assertAlmostEqual(got, float(want or 0), 9)
         self.assertGreater(found, 100)
+
+    def test_a_swing_keeps_its_energy_and_damping_takes_it_in_step(self) -> None:
+        def energy(state: Array) -> float:
+            return float((6 * state[1]) ** 2 / 2 + motion.GRAVITY * 6 * (1 - math.cos(state[0])))
+
+        before = energy(np.array([1.2, 0]))
+        for time in (3, 40):
+            self.assertAlmostEqual(energy(motion.swing(1.2, 0, 6, 0, time)[0]) / before, 1, 9)
+        # Lost energy is the work of the damping, c·(L·rate)², summed over the way.
+        times = np.linspace(0, 5, 401)
+        rates = np.array([0.0, *(motion.swing(1.2, 0, 6, 0.1, t)[0][1] for t in times[1:])])
+        self.assertAlmostEqual(before - energy(motion.swing(1.2, 0, 6, 0.1, 5)[0]), float(simpson(0.1 * (6 * rates) ** 2, x=times)), 6)
+
+    def test_falling_spheres_against_an_integrator_that_watches_the_gap(self) -> None:
+        ball = motion.MovingSphere
+        drop = motion.falling_touch(ball([0, 10, 0], 0.5, [0, 0, 0]), ball([0, 0, 0], 0.5, [0, 0, 0]), [0, -motion.GRAVITY, 0], [0, 0, 0], 5)
+        self.assertAlmostEqual(drop or 0, math.sqrt(18 / motion.GRAVITY), 12)
+        random, found, turned = np.random.default_rng(3), 0, 0
+        for _ in range(400):
+            (a, b, va, vb), (ga, gb) = random.uniform(-3, 3, (4, 3)), random.uniform(-2, 2, (2, 3))
+
+            def gap(_: float, y: Array) -> float:
+                return float(np.linalg.norm(y[:3])) - 1.5
+
+            gap.terminal, gap.direction = True, -1  # type: ignore[attr-defined]
+            pull = ga - gb
+            run = solve_ivp(
+                lambda _, y, pull=pull: [*y[3:], *pull], (0, 10), [*(a - b), *(va - vb)], events=gap, max_step=0.04, rtol=1e-10, atol=1e-12
+            )
+            want = 0.0 if gap(0, a - b) <= 0 else run.t_events[0][0] if len(run.t_events[0]) else None
+            got = motion.falling_touch(ball(a, 1, va), ball(b, 0.5, vb), ga, gb, 10)
+            self.assertEqual(got is None, want is None)
+            if got is not None:
+                found += 1
+                self.assertAlmostEqual(got, float(want or 0), 6)
+                turned += got > 0 and motion.spheres_touch(ball(a, 1, va), ball(b, 0.5, vb), 10) is None
+        self.assertGreater(found, 35)
+        self.assertGreater(turned, 5, "some touch only because they are pulled")
+        for i in range(50):
+            a, b, va, vb = random.uniform(-3, 3, (4, 3))
+            straight, bent = (
+                motion.spheres_touch(ball(a, 1, va), ball(b, 0.5, vb), 10),
+                motion.falling_touch(ball(a, 1, va), ball(b, 0.5, vb), [i, 1, 2], [i, 1, 2], 10),
+            )
+            self.assertEqual(straight is None, bent is None)
+            self.assertAlmostEqual(straight or 0, bent or 0, 9)
+        self.assertIsNone(motion.falling_touch(ball([5, 0, 0], 1, [0, 0, 0]), ball([0, 0, 0], 1, [0, 0, 0]), [0, 0, 0], [0, 0, 0], 10))
 
     def test_boxes_touch(self) -> None:
         a, still = motion.MovingBox([0, 0, 0], [1, 1, 1], [1, 0, 0]), [0, 0, 0]
