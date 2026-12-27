@@ -6,7 +6,8 @@ import { join } from 'node:path';
 import { describe, it, test } from 'node:test';
 import { type AdmissionOptions, type ArtifactFile, fileFloor, filesDigest, grantMessage, keyIdOf, memoryFloor, NativeAdmission, type NativeGrant, SIGNED_GRANT_SCHEMA } from '../../src/admission/native-grant.ts';
 import { FIXTURE_EPOCH, ManualClock } from '../../src/core/clock.ts';
-import { sha256 } from '../../src/core/digest.ts';
+import { PRODUCT_ADMISSION_SCHEMA, type ProductAdmission, productDevice, productEndpoint, productFingerprint, readProductAdmission } from '../../src/admission/product-admission.ts';
+import { digestJson, sha256 } from '../../src/core/digest.ts';
 import { Refusal } from '../../src/core/refusal.ts';
 import { PRODUCT_SHA } from '../../src/product/pin.ts';
 import { activationDenials, nativeDenials, REVIEWED_AUTHORITY, type ReviewedAuthority } from '../../src/runtime/activation.ts';
@@ -14,7 +15,7 @@ import { type Backend, registerNativeBackend } from '../../src/runtime/backend.t
 import { Gateway } from '../../src/runtime/gateway.ts';
 import { type RuntimeProfile, sealProfile } from '../../src/runtime/profile.ts';
 import { fixtureBackend, fixtureGrant, fixtureProfile } from '../../src/testing/fixture-backend.ts';
-import { MACHINE, nativeGrant, SCOPE, syntheticAuthority, type SyntheticAuthority } from '../../src/testing/synthetic-authority.ts';
+import { MACHINE, nativeGrant, productAdmission, SCOPE, syntheticAuthority, type SyntheticAuthority } from '../../src/testing/synthetic-authority.ts';
 
 type Change = Partial<AdmissionOptions>;
 function setup({ profile = fixtureProfile(), grant: over = {}, files, authority = syntheticAuthority(), options = {}, clock = new ManualClock(FIXTURE_EPOCH) }: { profile?: RuntimeProfile; grant?: Partial<NativeGrant>; files?: ArtifactFile[]; authority?: SyntheticAuthority; options?: Change; clock?: ManualClock } = {}) {
@@ -184,17 +185,23 @@ test('another project, purpose or grant never shares a cache key', () => {
 
 describe('real models', () => {
   const file: ArtifactFile = { path: 'm.gguf', role: 'weights', bytes: 24, sha256: sha256('weights') };
-  const profile = fixtureProfile({ format: 'gguf', identity: { ...fixtureProfile().identity, modelDigest: file.sha256 } });
+  const profile = fixtureProfile({ format: 'gguf', endpoint: 'unix:/owned/real', identity: { ...fixtureProfile().identity, modelDigest: file.sha256 } });
   const { digest } = sealProfile(profile);
   const supervised = (): Backend => registerNativeBackend({ ...fixtureBackend(profile) });
   const input = (admission: NativeAdmission, backend = supervised()) => ({ profile, profileDigest: digest, backend, grant: admission, epoch: 1, now: FIXTURE_EPOCH, deviceBytes: 1_000_000 });
   const codes = (d: readonly { code: string }[]): string[] => d.map((x) => x.code);
+  /** A grant that names the product's document, which the owner has approved as well. */
+  const papers = (authority: SyntheticAuthority, over: Partial<NativeGrant> = {}, files = [file], change: Partial<ProductAdmission> = {}) => {
+    const document = productAdmission(profile, nativeGrant(profile, over, files), change), named = digestJson(document);
+    authority.approve(named);
+    return setup({ profile, files, authority, grant: { productAdmissionDigest: named, ...over }, options: { productAdmission: document } });
+  };
 
   it('nobody has reviewed an authority for them', () => assert.equal(REVIEWED_AUTHORITY, null));
 
   it('a perfect grant is still refused, whoever signed it', async () => {
     for (const [registered, code] of [[true, 'REAL_MODEL_DISABLED'], [false, 'AUTHORITY_UNREVIEWED']] as const) {
-      const s = setup({ profile, files: [file], authority: syntheticAuthority({ registered }) });
+      const s = papers(syntheticAuthority({ registered }));
       assert.deepEqual(codes(activationDenials(input(s.admission))), [code]);
       assert.equal(await refusal(s.gateway.load()), code);
       assert.deepEqual(s.backend.calls, []);
@@ -202,7 +209,7 @@ describe('real models', () => {
   });
 
   it('a review would open that one path and no other', () => {
-    const authority = syntheticAuthority({ registered: false }), s = setup({ profile, files: [file], authority });
+    const authority = syntheticAuthority({ registered: false }), s = papers(authority);
     const reviewed: ReviewedAuthority = { productSha: PRODUCT_SHA, keyIds: [authority.keyId], purposes: { evaluation: 'qualification' } };
     const ask = (r: ReviewedAuthority | null, admission = s.admission, backend?: Backend): string[] => codes(nativeDenials(input(admission, backend), admission, r, () => MACHINE.fingerprint));
     assert.deepEqual(ask(reviewed), []);
@@ -213,7 +220,7 @@ describe('real models', () => {
     assert.deepEqual(ask({ ...reviewed, purposes: {} }), ['PURPOSE_UNSUPPORTED']);
     assert.deepEqual(ask(reviewed, s.admission, fixtureBackend(profile)), ['LIVE_BACKEND_DISABLED']);
     assert.deepEqual(ask(reviewed, s.admission, { ...fixtureBackend(profile) }), ['LIVE_BACKEND_DISABLED', 'LIVE_BACKEND_DISABLED']);
-    const g = (over: Partial<NativeGrant>, files = [file]): string[] => ask(reviewed, setup({ profile, files, authority, grant: over }).admission);
+    const g = (over: Partial<NativeGrant>, files = [file]): string[] => ask(reviewed, papers(authority, over, files).admission);
     assert.deepEqual(g({ productAdmissionDigest: null }), ['ADMISSION_INVALID']);
     assert.deepEqual(g({}, []), ['ADMISSION_INVALID']);
     assert.deepEqual(g({}, [file, { ...file, path: 'M.GGUF' }]).slice(0, 1), ['ADMISSION_INVALID']);
@@ -222,6 +229,52 @@ describe('real models', () => {
     const lineage = { kind: 'converted', sourceDigest: sha256('s'), sourceRevision: 'd'.repeat(40), converter: 'convert', converterDigest: sha256('c'), argumentsDigest: sha256('a') } as const;
     assert.deepEqual(g({ lineage: { ...lineage, reviewedBy: 'reviewer' } }), []);
     assert.deepEqual(g({ lineage: { ...lineage, reviewedBy: 'agent' } }), ['SELF_APPROVAL']);
+  });
+
+  it('the product document must be there, approved and about the same thing', () => {
+    const authority = syntheticAuthority({ registered: false }), grant = nativeGrant(profile, {}, [file]), day = 86_400_000;
+    const reviewed: ReviewedAuthority = { productSha: PRODUCT_SHA, keyIds: [authority.keyId], purposes: { evaluation: 'qualification' } };
+    const ask = (s: ReturnType<typeof setup>): string[] => codes(nativeDenials(input(s.admission), s.admission, reviewed));
+    const own = productAdmission(profile, grant), iso = (t: number): string => new Date(t).toISOString();
+    assert.deepEqual(ask(papers(authority)), []);
+    for (const [what, change, code] of [
+      ['repository', { repository: 'Scenographist/other' }, 'ADMISSION_MISMATCH'], ['weights', { model: { ...own.model, sha256: sha256('x') } }, 'ADMISSION_MISMATCH'], ['model', { model: { ...own.model, id: 'other' } }, 'ADMISSION_MISMATCH'],
+      ['licence', { license: { ...own.license, spdx: 'MIT' } }, 'ADMISSION_MISMATCH'], ['licence text', { license: { ...own.license, textSha256: sha256('x') } }, 'ADMISSION_MISMATCH'],
+      ['version', { runtime: { ...own.runtime, version: '2' } }, 'ADMISSION_MISMATCH'], ['program', { runtime: { ...own.runtime, sha256: sha256('x') } }, 'ADMISSION_MISMATCH'], ['libraries', { runtime: { ...own.runtime, libraries: { 'libllama.so': sha256('x') } } }, 'ADMISSION_MISMATCH'],
+      ['a port of the machine', { runtime: { ...own.runtime, endpoint: 'http://127.0.0.1:8080' } }, 'ADMISSION_MISMATCH'], ['device', { machine: { ...own.machine, device: 'gpu:0' } }, 'ADMISSION_MISMATCH'],
+      ['less context', { machine: { ...own.machine, context: 1 } }, 'BUDGET_REFUSED'], ['approved by whoever asked here', { requestedBy: 'someone', approver: 'AGENT' }, 'SELF_APPROVAL'], ['licence read by whoever asked there', { requestedBy: 'Reviewer' }, 'SELF_APPROVAL'],
+      ['ends before the grant', { expiresAt: iso(FIXTURE_EPOCH + day - 1) }, 'ADMISSION_STALE'], ['begins after the grant', { approvedAt: iso(FIXTURE_EPOCH + 1) }, 'ADMISSION_STALE'],
+      ['another purpose', { purpose: 'serving' }, 'ADMISSION_INVALID'], ['another host', { runtime: { ...own.runtime, endpoint: 'http://10.0.0.1:80' } }, 'ADMISSION_INVALID'], ['too long', { expiresAt: iso(FIXTURE_EPOCH + 91 * day) }, 'ADMISSION_INVALID'], ['one more field', { note: 'x' } as never, 'ADMISSION_INVALID'],
+    ] as const) assert.ok(ask(papers(authority, {}, [file], change)).includes(code), what);
+
+    const named = digestJson(own), given = (productAdmissionDocument: unknown) => setup({ profile, files: [file], authority, grant: { productAdmissionDigest: named }, options: { productAdmission: productAdmissionDocument } });
+    assert.deepEqual(ask(given(undefined)), ['ADMISSION_MISSING']);
+    assert.deepEqual(ask(given(() => own)), ['ADMISSION_INVALID']);
+    // Any other document than the named one, also when the owner approved it for something else.
+    const other = { ...own, expiresAt: iso(FIXTURE_EPOCH + 2 * day) };
+    authority.approve(digestJson(other));
+    assert.deepEqual(ask(given(other)), ['ADMISSION_MISMATCH']);
+    // The approval is asked for again each time.
+    const held = given(own);
+    assert.deepEqual(ask(held), []);
+    authority.withdraw(own);
+    assert.deepEqual(ask(held), ['ADMISSION_UNAPPROVED']);
+  });
+
+  it('the product cannot speak of serving, of Metal or of a runtime with a folder', () => {
+    const authority = syntheticAuthority({ registered: false }), reviewed: ReviewedAuthority = { productSha: PRODUCT_SHA, keyIds: [authority.keyId], purposes: { evaluation: 'qualification', serving: 'serving' } };
+    const license = { ...nativeGrant(profile).license, permits: ['serving'] } as const, serving = papers(authority, { purpose: 'serving', license });
+    const admission = new NativeAdmission({ signed: authority.issue(serving.grant), authority, scope: SCOPE, purpose: 'serving', machine: MACHINE, clock: serving.clock, productAdmission: serving.admission.productAdmission });
+    assert.deepEqual(codes(nativeDenials(input(admission), admission, reviewed)), ['PURPOSE_MISMATCH']);
+    assert.deepEqual([productDevice('metal'), productDevice('cuda:3'), productDevice('cpu'), productEndpoint('owned:llama'), productEndpoint('http://127.0.0.1:1')], [null, 'gpu:3', 'cpu', 'unix:/owned/llama', null]);
+  });
+
+  // Both digests were computed with the product's own code at PRODUCT_ADMISSION_READ_AT.
+  it('digests are the ones that the product computes', () => {
+    const h = (c: string): string => c.repeat(64);
+    const document = { schema: PRODUCT_ADMISSION_SCHEMA, repository: 'Scenographist/scenographist', model: { id: 'example-model', sha256: h('a') }, license: { spdx: 'Apache-2.0', textSha256: h('b'), reviewedBy: 'reviewer' }, runtime: { name: 'llama-server', version: 'b1-7b923e6', sha256: h('c'), libraries: {}, endpoint: 'unix:/owned/llama' }, machine: { fingerprint: h('d'), device: 'gpu:0', context: 4096 }, purpose: 'qualification', requestedBy: 'agent', approver: 'owner', approvedAt: '2026-12-27T00:00:00.000Z', expiresAt: '2027-01-27T00:00:00.000Z' };
+    assert.equal(readProductAdmission(document)?.digest, '6e3a25d0cefbf4436680ff582f7d30961e52f3349ca8cdcb6914874639df94da');
+    assert.equal(productFingerprint({ platform: 'linux', arch: 'x64', cpu: 'Example CPU', cores: 8, totalBytes: 2 ** 36, gpus: [{ name: 'Example GPU', memoryBytes: 24_576 * 2 ** 20 }] }), '1fc72b21968bcea1d7757427cf6dce6e08afe2f6c72a1e11fe3944751030b51e');
   });
 
   it('several files are named by one digest that no order changes', () => {
