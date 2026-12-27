@@ -14,6 +14,7 @@ from scenographist_ml.data.generate import sample_of
 from scenographist_ml.errors import Refusal
 from scenographist_ml.planner.adapter import Ask, Plan, Turn, propose
 from scenographist_ml.planner.baseline import revision_of
+from scenographist_ml.planner.tools import read_frozen
 
 from .test_bundle import CASE
 
@@ -144,7 +145,7 @@ def test_a_context_that_does_not_fit_is_refused_and_not_cut() -> None:
 def test_a_prompt_that_already_has_a_context_is_not_overwritten() -> None:
     model, c = Script(BEST), context()
     grounded = Grounded(model, c, lambda: True, lambda: 1_000)
-    asked = Ask(canonical({"data": {"context": {"items": []}}}), TASK.scene, (), (), 100, lambda: None)
+    asked = Ask(canonical({"data": {"context": {"items": []}}}), read_frozen(canonical(TASK.scene.to_json())), (), (), 100, lambda: None)
     with refused("PROMPT_SHAPE"):
         grounded.step(asked)
     assert model.asked == []
