@@ -82,7 +82,7 @@ def test_settings_that_make_no_sense() -> None:
 
 
 def test_a_study_needs_a_gap_people_and_permission() -> None:
-    request = Request("a" * 64, "b" * 64, "c" * 40)
+    request = Request("a" * 64, "b" * 64, "c" * 40, "c" * 64)
     today = may_start({"evidence": "synthetic", "scorers": {"wishes/1": {"ndcg": 0.99}}}, "wishes/1", request)
     against = today["against"]
     assert today["mayStart"] is False and isinstance(against, list) and len(against) == 3

@@ -17,7 +17,7 @@ from ..errors import Refusal, need
 from ..models.byte_transformer import ByteTransformer
 from .baseline import Response, Revision, gate, plan
 from .decode import Abstain, Choose, Tree, build_tree, decode, parse_step, permitted_answers
-from .prompt import PROMPT_VERSION, build_prompt, prompt_digest
+from .prompt import NOTHING, PROMPT_VERSION, Shown, build_prompt, prompt_digest
 from .score import explain_wishes, wishes
 from .tools import TOOLS, Budget, FrozenScene, ToolSession, read_frozen
 
@@ -79,7 +79,7 @@ class Plan:
 
 def propose(
     task: Task, current: Callable[[], Revision], model: PlannerModel | None, *, budget: Budget = Budget(),  # noqa: B008 - frozen
-    tools: Sequence[str] = tuple(TOOLS), declined: frozenset[str] = frozenset(), shown: Sequence[Json] = (),
+    tools: Sequence[str] = tuple(TOOLS), declined: frozenset[str] = frozenset(), shown: Shown = NOTHING,
     cancelled: Callable[[], bool] = lambda: False, clock: Callable[[], float] = time.monotonic,
 ) -> Plan:  # fmt: skip
     """`declined` are edits that a person said no to. They are not offered a second time.

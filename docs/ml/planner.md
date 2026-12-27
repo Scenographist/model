@@ -8,11 +8,11 @@ The model can do three things: ask one of four read-only questions about the sce
 | --- | --- |
 | Invented ids, numbers or tools | A local network gets minus infinity for every byte that leaves the closed list of answers. Answers from elsewhere are parsed strictly, and anything else ends the request |
 | A refused edit | It isn't in the prompt, isn't in the list, and the gate runs again after the choice |
-| Instructions in names or briefs | They are JSON strings under `data`. Hidden characters are removed from names, notes are left out, and no text can add a tool or an edit |
+| Instructions in names or briefs | They are JSON strings under `data`. Hidden characters are removed from the whole prompt, tool answers included, notes are left out, and no text can add a tool or an edit |
 | A scene that changes meanwhile | The revision is asked for again before the answer leaves |
 | An edit somebody declined | It isn't offered again |
 | Endless work | Limits on turns, tool calls, tokens and time. The caller can cancel |
-| Held-out examples in a prompt | Each example needs a training family and may have no other field |
+| Held-out examples in a prompt | Each example needs a training family and may have no other field. The check runs whenever a prompt is built |
 
 Without a model the answer is `unavailable`, with the baseline's order still in it. The four questions give the exact answers in `contracts/model-service/cases.v1.json`, which the TypeScript service runs too.
 

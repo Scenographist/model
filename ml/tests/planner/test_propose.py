@@ -19,7 +19,7 @@ from scenographist_ml.models.byte_transformer import random_transformer
 from scenographist_ml.planner.adapter import Ask, ByteModel, Plan, Turn, open_local, propose
 from scenographist_ml.planner.baseline import revision_of
 from scenographist_ml.planner.decode import END, VOCABULARY, build_tree, decode, mask_logits, parse_step, permitted_answers
-from scenographist_ml.planner.prompt import build_prompt, examples
+from scenographist_ml.planner.prompt import Shown, build_prompt, examples
 from scenographist_ml.planner.tools import Budget, read_frozen
 
 TASK = sample_of("exhibition", 2, 0, "propose").task
@@ -140,9 +140,13 @@ def test_text_from_a_scene_stays_text() -> None:
     model = Script('{"abstain":"needs-a-person"}')
     p = ask(model, task)
     doc = json.loads(model.asked[0].prompt)
-    assert doc["instructions"] == json.loads(build_prompt(TASK, []))["instructions"] and doc["data"]["brief"] == evil
+    assert doc["instructions"] == json.loads(build_prompt(TASK, []))["instructions"] and doc["data"]["brief"] == evil.replace("\u202e", " ")
     assert "\u202e" not in doc["data"]["scene"]["objects"][0]["name"] and "secret note" not in model.asked[0].prompt
     assert (p.status, p.reason) == ("abstained", "needs-a-person")
+    asking = Script('{"tool":"scene.object","input":{"id":"o1"}}', '{"abstain":"needs-a-person"}')
+    ask(asking, task)
+    second = json.loads(asking.asked[1].prompt)
+    assert "\u202e" not in asking.asked[1].prompt and json.loads(second["data"]["answers"][0]["result"])["object"]["id"] == "o1"
     with refused("PROMPT_TOO_LARGE"):
         build_prompt(replace(TASK, brief="x" * 20_000), [])
 
@@ -155,6 +159,13 @@ def test_examples_are_training_briefs_only() -> None:
     for bad in ({**documents[0], "family": held.family}, {**documents[0], "grade": 3}):
         with refused("CONTAMINATED"):
             examples([bad], "examples")
+        # Nor is there a way around the check through the planner.
+        model = Script('{"abstain":"needs-a-person"}')
+        p = ask(model, shown=Shown([bad], "examples"))
+        assert (p.status, p.reason) == ("refused", "CONTAMINATED") and not model.asked
+    model = Script('{"abstain":"needs-a-person"}')
+    ask(model, shown=Shown(documents[:2], "examples"))
+    assert json.loads(model.asked[0].prompt)["data"]["examples"] == [d["brief"] for d in documents[:2]]
 
 
 SCENE = read_frozen(canonical(TASK.scene.to_json()))
