@@ -3,6 +3,7 @@
 import argparse
 import json
 import sys
+from pathlib import Path
 
 from . import __version__
 from .errors import Refusal
@@ -20,14 +21,38 @@ def _smoke() -> dict[str, object]:
     return smoke()
 
 
+def _dataset(root: Path, check: bool) -> dict[str, object]:
+    from .data.files import CONTRACTS, committed  # noqa: PLC0415
+
+    where = root / CONTRACTS
+    files = committed()
+    stale = [n for n, b in files.items() if not (where / n).is_file() or (where / n).read_bytes() != b]
+    if check and stale:
+        raise Refusal("FIXTURE_STALE", f"{', '.join(stale)}: run `sceno-ml dataset` and review the difference")
+    if not check:
+        where.mkdir(parents=True, exist_ok=True)
+        for n, b in files.items():
+            (where / n).write_bytes(b)
+    return {"files": {n: len(b) for n, b in files.items()}, "changed": [] if check else stale}
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="sceno-ml", description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("doctor", help="what this machine can run")
     sub.add_parser("smoke", help="run real tensors on the CPU and compare with NumPy")
+    data = sub.add_parser("dataset", help="write the committed synthetic fixture, or check it")
+    data.add_argument("--root", type=Path, default=Path(), help="the repository")
+    data.add_argument("--check", action="store_true")
     args = parser.parse_args(argv)
     try:
-        out = _doctor() if args.command == "doctor" else _smoke()
+        match args.command:
+            case "doctor":
+                out = _doctor()
+            case "smoke":
+                out = _smoke()
+            case _:
+                out = _dataset(args.root, args.check)
     except Refusal as refusal:
         print(json.dumps({"refused": refusal.code, "message": refusal.message}), file=sys.stderr)
         return 1
