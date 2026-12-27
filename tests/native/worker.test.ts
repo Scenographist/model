@@ -37,6 +37,13 @@ test('a process says what it is, and answers with what it was given', { skip }, 
   assert.ok((response.usage.peakMemoryBytes as number) > 2 ** 20);
 });
 
+test('the memory of the parent is not counted as memory of the process', { skip }, async () => {
+  const large = Buffer.alloc(300 * 2 ** 20, 1), child = await NativeWorker.start(spec());
+  const { response } = await child.ask(ask('test.echo'));
+  await child.close();
+  assert.ok((response.usage.peakMemoryBytes as number) < 200 * 2 ** 20, `${response.usage.peakMemoryBytes} of ${large.length}`);
+});
+
 test('a handler that refuses, fails, prints or says too much gives an answer, and the process goes on', { skip }, async () => {
   const seen = [];
   for (const kind of ['refuse', 'error', 'print', 'misshapen', 'large'])

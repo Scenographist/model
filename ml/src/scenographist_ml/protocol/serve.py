@@ -93,6 +93,12 @@ class _Channel:
 
 
 def _peak_memory() -> int | None:
+    # On Linux getrusage also counts the parent, from the moment before this program started.
+    try:
+        with open("/proc/self/status", encoding="ascii") as status:
+            return next(int(line.split()[1]) * 1024 for line in status if line.startswith("VmHWM:"))
+    except (OSError, StopIteration):
+        pass
     if resource is None:
         return None
     peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
