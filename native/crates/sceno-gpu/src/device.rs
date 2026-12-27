@@ -2,13 +2,23 @@
 
 /// Names that mean a CPU, or a CPU program that implements a GPU API.
 const SOFTWARE: &[&str] = &[
-    "llvmpipe", "lavapipe", "softpipe", "swiftshader", "subzero", "swrast", "osmesa", "mesaoffscreen",
-    "microsoftbasicrender", "basicrenderdriver", "warp", "cpureference", "scenographistcpu",
+    "llvmpipe",
+    "lavapipe",
+    "softpipe",
+    "swiftshader",
+    "subzero",
+    "swrast",
+    "osmesa",
+    "mesaoffscreen",
+    "microsoftbasicrender",
+    "basicrenderdriver",
+    "warp",
+    "cpureference",
+    "scenographistcpu",
 ];
 /// Remote or shared adapters. The device behind them is not known.
-const VIRTUAL: &[&str] = &[
-    "virgl", "virtio", "venus", "vmwaresvga", "svga3d", "paravirtual", "parallelsdisplay", "qxl", "bochs", "cirrus",
-];
+const VIRTUAL: &[&str] =
+    &["virgl", "virtio", "venus", "vmwaresvga", "svga3d", "paravirtual", "parallelsdisplay", "qxl", "bochs", "cirrus"];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
@@ -41,9 +51,14 @@ impl Kind {
 /// `reported` is the type that the driver gives. Any sign of software wins over it.
 pub fn classify(reported: wgpu::DeviceType, names: &[&str]) -> Kind {
     let lower: Vec<String> = names.iter().map(|n| n.to_lowercase()).collect();
-    let flat: String = lower.iter().map(|n| n.chars().filter(char::is_ascii_alphanumeric).collect::<String>()).collect::<Vec<_>>().join("|");
+    let flat: String = lower
+        .iter()
+        .map(|n| n.chars().filter(char::is_ascii_alphanumeric).collect::<String>())
+        .collect::<Vec<_>>()
+        .join("|");
     let word = |w: &str| lower.iter().any(|n| n.split(|c: char| !c.is_ascii_alphanumeric()).any(|x| x == w));
-    if reported == wgpu::DeviceType::Cpu || SOFTWARE.iter().any(|s| flat.contains(s)) || word("cpu") || word("software") {
+    if reported == wgpu::DeviceType::Cpu || SOFTWARE.iter().any(|s| flat.contains(s)) || word("cpu") || word("software")
+    {
         Kind::Software
     } else if VIRTUAL.iter().any(|s| flat.contains(s)) {
         Kind::Unknown
@@ -129,12 +144,19 @@ mod tests {
     #[test]
     fn a_software_device_is_never_hardware_whatever_type_it_reports() {
         for (reported, name) in [
-            (Cpu, "Some GPU"), (DiscreteGpu, "llvmpipe (LLVM 20.1.2, 256 bits)"), (IntegratedGpu, "Swift Shader Device (Subzero)"),
-            (DiscreteGpu, "Software Rasterizer"), (Other, "CPU reference"),
+            (Cpu, "Some GPU"),
+            (DiscreteGpu, "llvmpipe (LLVM 20.1.2, 256 bits)"),
+            (IntegratedGpu, "Swift Shader Device (Subzero)"),
+            (DiscreteGpu, "Software Rasterizer"),
+            (Other, "CPU reference"),
         ] {
             assert_eq!(classify(reported, &[name, ""]), Kind::Software, "{name}");
         }
-        assert_eq!(classify(DiscreteGpu, &["Fine name", "Mesa llvmpipe"]), Kind::Software, "the driver name counts too");
+        assert_eq!(
+            classify(DiscreteGpu, &["Fine name", "Mesa llvmpipe"]),
+            Kind::Software,
+            "the driver name counts too"
+        );
     }
 
     #[test]
@@ -152,7 +174,9 @@ mod tests {
         assert_eq!(of("Intel Arc", NVIDIA, Vulkan, DiscreteGpu), Class::Unknown);
         assert_eq!(of("llvmpipe", NVIDIA, Vulkan, DiscreteGpu), Class::SoftwareVulkan, "software wins over the number");
         assert_eq!(of("NVIDIA GRID", NVIDIA, Vulkan, VirtualGpu), Class::Unknown);
-        for c in [Class::Cpu, Class::SoftwareVulkan, Class::Unknown] { assert!(!c.is_gpu(), "{}", c.name()); }
+        for c in [Class::Cpu, Class::SoftwareVulkan, Class::Unknown] {
+            assert!(!c.is_gpu(), "{}", c.name());
+        }
     }
 
     #[test]

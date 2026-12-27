@@ -35,17 +35,29 @@ const NONE: u32 = u32::MAX;
 
 fn check(rays: &[Ray], boxes: &[Aabb]) -> Result<(), Refusal> {
     if rays.len() > MAX_RAYS || boxes.len() > MAX_BOXES {
-        return Err(Refusal::OverLimit(format!("{} rays and {} boxes, and the limits are {MAX_RAYS} and {MAX_BOXES}", rays.len(), boxes.len())));
+        return Err(Refusal::OverLimit(format!(
+            "{} rays and {} boxes, and the limits are {MAX_RAYS} and {MAX_BOXES}",
+            rays.len(),
+            boxes.len()
+        )));
     }
     let fits = |v: f64| v.abs() <= MAX_COORDINATE;
     for (i, r) in rays.iter().enumerate() {
-        if !r.origin.iter().chain(&r.direction).all(|v| fits(*v)) || r.direction == [0.0; 3] || r.t_max.is_nan() || r.t_max < 0.0 {
-            return Err(Refusal::BadInput(format!("ray {i} needs coordinates up to {MAX_COORDINATE:e}, a direction, and a t_max of 0 or more")));
+        if !r.origin.iter().chain(&r.direction).all(|v| fits(*v))
+            || r.direction == [0.0; 3]
+            || r.t_max.is_nan()
+            || r.t_max < 0.0
+        {
+            return Err(Refusal::BadInput(format!(
+                "ray {i} needs coordinates up to {MAX_COORDINATE:e}, a direction, and a t_max of 0 or more"
+            )));
         }
     }
     for (i, b) in boxes.iter().enumerate() {
         if !(0..3).all(|k| fits(b.min[k]) && fits(b.max[k]) && b.min[k] <= b.max[k]) {
-            return Err(Refusal::BadInput(format!("box {i} needs coordinates up to {MAX_COORDINATE:e}, and min no greater than max")));
+            return Err(Refusal::BadInput(format!(
+                "box {i} needs coordinates up to {MAX_COORDINATE:e}, and min no greater than max"
+            )));
         }
     }
     Ok(())
@@ -56,14 +68,20 @@ pub fn meet(r: &Ray, b: &Aabb) -> Option<f64> {
     let (mut enter, mut exit) = (0.0f64, r.t_max);
     for k in 0..3 {
         if r.direction[k] == 0.0 {
-            if r.origin[k] < b.min[k] || r.origin[k] > b.max[k] { return None; }
+            if r.origin[k] < b.min[k] || r.origin[k] > b.max[k] {
+                return None;
+            }
             continue;
         }
         let (a, c) = ((b.min[k] - r.origin[k]) / r.direction[k], (b.max[k] - r.origin[k]) / r.direction[k]);
         let (near, far) = if r.direction[k] > 0.0 { (a, c) } else { (c, a) };
         // Compared by hand: `max` may turn 0 into minus 0.
-        if near > enter { enter = near; }
-        if far < exit { exit = far; }
+        if near > enter {
+            enter = near;
+        }
+        if far < exit {
+            exit = far;
+        }
     }
     (enter <= exit).then_some(enter)
 }
@@ -73,16 +91,25 @@ pub fn nearest_one(r: &Ray, boxes: &[Aabb]) -> Option<Hit> {
     let mut best: Option<Hit> = None;
     for (i, b) in boxes.iter().enumerate() {
         if let Some(t) = meet(r, b)
-            && best.is_none_or(|h| t < h.t) { best = Some(Hit { index: i as u32, t }); }
+            && best.is_none_or(|h| t < h.t)
+        {
+            best = Some(Hit { index: i as u32, t });
+        }
     }
     best
 }
 
 /// Boxes by coordinate, so that the compiler can use vectors. Gives the same bits as `nearest_one`.
-struct Columns { low: [Vec<f64>; 3], high: [Vec<f64>; 3] }
+struct Columns {
+    low: [Vec<f64>; 3],
+    high: [Vec<f64>; 3],
+}
 impl Columns {
     fn new(boxes: &[Aabb]) -> Self {
-        Self { low: [0, 1, 2].map(|k| boxes.iter().map(|b| b.min[k]).collect()), high: [0, 1, 2].map(|k| boxes.iter().map(|b| b.max[k]).collect()) }
+        Self {
+            low: [0, 1, 2].map(|k| boxes.iter().map(|b| b.min[k]).collect()),
+            high: [0, 1, 2].map(|k| boxes.iter().map(|b| b.max[k]).collect()),
+        }
     }
     fn nearest(&self, r: &Ray) -> Option<Hit> {
         const N: usize = 64;
@@ -93,9 +120,14 @@ impl Columns {
             let n = N.min(count - start);
             let (mut enter, mut exit) = ([0.0f64; N], [r.t_max; N]);
             for k in 0..3 {
-                let (low, high, o, d) = (&self.low[k][start..start + n], &self.high[k][start..start + n], r.origin[k], r.direction[k]);
+                let (low, high, o, d) =
+                    (&self.low[k][start..start + n], &self.high[k][start..start + n], r.origin[k], r.direction[k]);
                 if d == 0.0 {
-                    for i in 0..n { if o < low[i] || o > high[i] { exit[i] = -1.0; } }
+                    for i in 0..n {
+                        if o < low[i] || o > high[i] {
+                            exit[i] = -1.0;
+                        }
+                    }
                 } else {
                     let (near, far) = if d > 0.0 { (low, high) } else { (high, low) };
                     for i in 0..n {
@@ -106,7 +138,9 @@ impl Columns {
                 }
             }
             for i in 0..n {
-                if enter[i] <= exit[i] && (enter[i] < best.t || best.index == NONE) { best = Hit { index: (start + i) as u32, t: enter[i] }; }
+                if enter[i] <= exit[i] && (enter[i] < best.t || best.index == NONE) {
+                    best = Hit { index: (start + i) as u32, t: enter[i] };
+                }
             }
             start += n;
         }
@@ -125,9 +159,13 @@ pub fn nearest_cpu(rays: &[Ray], boxes: &[Aabb], threads: usize, cancel: &Cancel
     std::thread::scope(|s| {
         for (rays, out) in rays.chunks(share).zip(out.chunks_mut(share)) {
             let columns = &columns;
-            s.spawn(move || for (r, o) in rays.iter().zip(out) {
-                if cancel.is_cancelled() { return; }
-                *o = columns.nearest(r);
+            s.spawn(move || {
+                for (r, o) in rays.iter().zip(out) {
+                    if cancel.is_cancelled() {
+                        return;
+                    }
+                    *o = columns.nearest(r);
+                }
             });
         }
     });
@@ -157,44 +195,91 @@ fn fits_device(r: &Ray) -> bool {
 }
 
 /// The same answers as `nearest_cpu`, bit for bit. The device proposes, and f64 fills in what it could not decide.
-pub fn nearest_device(engine: &Engine, rays: &[Ray], boxes: &[Aabb], deadline: Duration, cancel: &Cancel) -> Result<(Vec<Option<Hit>>, Report), Refusal> {
+pub fn nearest_device(
+    engine: &Engine,
+    rays: &[Ray],
+    boxes: &[Aabb],
+    deadline: Duration,
+    cancel: &Cancel,
+) -> Result<(Vec<Option<Hit>>, Report), Refusal> {
     let start = Instant::now();
-    let Some(until) = start.checked_add(deadline) else { return Err(Refusal::BadInput("a deadline past the end of the clock".into())) };
-    let in_time = || if Instant::now() > until { Err(Refusal::TimedOut("the host did not finish before the deadline".into())) } else { Ok(()) };
+    let Some(until) = start.checked_add(deadline) else {
+        return Err(Refusal::BadInput("a deadline past the end of the clock".into()));
+    };
+    let in_time = || {
+        if Instant::now() > until {
+            Err(Refusal::TimedOut("the host did not finish before the deadline".into()))
+        } else {
+            Ok(())
+        }
+    };
     check(rays, boxes)?;
-    if cancel.is_cancelled() { return Err(Refusal::Cancelled); }
+    if cancel.is_cancelled() {
+        return Err(Refusal::Cancelled);
+    }
     let checked = start.elapsed();
-    if rays.is_empty() || boxes.is_empty() { return Ok((vec![None; rays.len()], Report { total: start.elapsed(), ..Default::default() })); }
+    if rays.is_empty() || boxes.is_empty() {
+        return Ok((vec![None; rays.len()], Report { total: start.elapsed(), ..Default::default() }));
+    }
 
     let put = |out: &mut Vec<u8>, v: f64| out.extend_from_slice(&(v as f32).to_le_bytes());
     let mut packed_rays = Vec::with_capacity(rays.len() * 32);
     for r in rays {
-        for v in r.origin { put(&mut packed_rays, v); }
+        for v in r.origin {
+            put(&mut packed_rays, v);
+        }
         put(&mut packed_rays, r.t_max.min(2f64.powi(100)));
-        for d in r.direction { put(&mut packed_rays, if d == 0.0 || !fits_device(r) { 0.0 } else { 1.0 / d }); }
+        for d in r.direction {
+            put(&mut packed_rays, if d == 0.0 || !fits_device(r) { 0.0 } else { 1.0 / d });
+        }
         put(&mut packed_rays, 0.0);
     }
     let mut packed_boxes = Vec::with_capacity(boxes.len() * 32);
     for b in boxes {
-        for side in [b.min, b.max] { for v in side { put(&mut packed_boxes, v); } put(&mut packed_boxes, 0.0); }
+        for side in [b.min, b.max] {
+            for v in side {
+                put(&mut packed_boxes, v);
+            }
+            put(&mut packed_boxes, 0.0);
+        }
     }
     let widest = engine.limits.max_compute_workgroups_per_dimension as usize * GROUP;
     let step = (PAIRS_PER_BATCH / boxes.len() / GROUP * GROUP).clamp(GROUP, widest);
-    let batches: Vec<Batch> = (0..rays.len()).step_by(step).map(|first| {
-        let count = step.min(rays.len() - first);
-        Batch { uniform: [first as u32, count as u32, boxes.len() as u32, 0], groups: [count.div_ceil(GROUP) as u32, 1, 1] }
-    }).collect();
+    let batches: Vec<Batch> = (0..rays.len())
+        .step_by(step)
+        .map(|first| {
+            let count = step.min(rays.len() - first);
+            Batch {
+                uniform: [first as u32, count as u32, boxes.len() as u32, 0],
+                groups: [count.div_ceil(GROUP) as u32, 1, 1],
+            }
+        })
+        .collect();
     in_time()?;
     let packed = start.elapsed();
     let deadline = until.saturating_duration_since(Instant::now());
-    let (out, device) = engine.run(&Job { shader: SHADER, entry: "main", inputs: &[&packed_rays, &packed_boxes], output_bytes: rays.len() as u64 * 8, batches: &batches, deadline }, cancel)?;
+    let (out, device) = engine.run(
+        &Job {
+            shader: SHADER,
+            entry: "main",
+            inputs: &[&packed_rays, &packed_boxes],
+            output_bytes: rays.len() as u64 * 8,
+            batches: &batches,
+            deadline,
+        },
+        cancel,
+    )?;
 
     let back = Instant::now();
     let mut open = Vec::new();
     let mut answers = Vec::with_capacity(rays.len());
     for (i, (r, a)) in rays.iter().zip(out.chunks_exact(8)).enumerate() {
-        if i % 1024 == 0 { in_time()?; }
-        if cancel.is_cancelled() { return Err(Refusal::Cancelled); }
+        if i % 1024 == 0 {
+            in_time()?;
+        }
+        if cancel.is_cancelled() {
+            return Err(Refusal::Cancelled);
+        }
         let word = |i: usize| u32::from_le_bytes([a[i], a[i + 1], a[i + 2], a[i + 3]]);
         let index = word(0);
         if word(4) != 0 || !fits_device(r) {
@@ -205,7 +290,9 @@ pub fn nearest_device(engine: &Engine, rays: &[Ray], boxes: &[Aabb], deadline: D
         } else {
             // A certain hit that f64 does not confirm, or a box that does not exist, means that the device is wrong.
             let Some(t) = boxes.get(index as usize).and_then(|b| meet(r, b)) else {
-                return Err(Refusal::Device(format!("the device answered box {index} for a ray that does not meet it")));
+                return Err(Refusal::Device(format!(
+                    "the device answered box {index} for a ray that does not meet it"
+                )));
             };
             answers.push(Some(Hit { index, t }));
         }
@@ -215,32 +302,59 @@ pub fn nearest_device(engine: &Engine, rays: &[Ray], boxes: &[Aabb], deadline: D
         let columns = Columns::new(boxes);
         for i in &open {
             in_time()?;
-            if cancel.is_cancelled() { return Err(Refusal::Cancelled); }
+            if cancel.is_cancelled() {
+                return Err(Refusal::Cancelled);
+            }
             answers[*i] = columns.nearest(&rays[*i]);
         }
     }
     in_time()?;
     let correct = back.elapsed() - validate;
-    Ok((answers, Report { check: checked, pack: packed - checked, device, validate, correct, total: start.elapsed(), undecided: open.len() }))
+    Ok((
+        answers,
+        Report {
+            check: checked,
+            pack: packed - checked,
+            device,
+            validate,
+            correct,
+            total: start.elapsed(),
+            undecided: open.len(),
+        },
+    ))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    fn cube(at: [f64; 3]) -> Aabb { Aabb { min: at, max: at.map(|v| v + 1.0) } }
-    fn ray(origin: [f64; 3], direction: [f64; 3]) -> Ray { Ray { origin, direction, t_max: f64::INFINITY } }
-    fn one(r: Ray, boxes: &[Aabb]) -> Option<Hit> { nearest_cpu(&[r], boxes, 1, &Cancel::default()).unwrap()[0] }
+    fn cube(at: [f64; 3]) -> Aabb {
+        Aabb { min: at, max: at.map(|v| v + 1.0) }
+    }
+    fn ray(origin: [f64; 3], direction: [f64; 3]) -> Ray {
+        Ray { origin, direction, t_max: f64::INFINITY }
+    }
+    fn one(r: Ray, boxes: &[Aabb]) -> Option<Hit> {
+        nearest_cpu(&[r], boxes, 1, &Cancel::default()).unwrap()[0]
+    }
 
     #[test]
     fn known_cases() {
         let boxes = [cube([4.0, 0.0, 0.0]), cube([2.0, 0.0, 0.0]), cube([2.0, 0.0, 0.0])];
         let hit = |index, t| Some(Hit { index, t });
-        assert_eq!(one(ray([0.0, 0.5, 0.5], [2.0, 0.0, 0.0]), &boxes), hit(1, 1.0), "t counts in the direction's units, and the lower index wins");
+        assert_eq!(
+            one(ray([0.0, 0.5, 0.5], [2.0, 0.0, 0.0]), &boxes),
+            hit(1, 1.0),
+            "t counts in the direction's units, and the lower index wins"
+        );
         assert_eq!(one(ray([2.5, 0.5, 0.5], [1.0, 0.0, 0.0]), &boxes), hit(1, 0.0), "inside");
         assert_eq!(one(ray([0.0, 1.0, 1.0], [1.0, 0.0, 0.0]), &boxes), hit(1, 2.0), "along an edge: boxes are closed");
         assert_eq!(one(ray([0.0, 1.0 + 1e-12, 0.5], [1.0, 0.0, 0.0]), &boxes), None);
         assert_eq!(one(ray([0.0, 0.5, 0.5], [-1.0, 0.0, 0.0]), &boxes), None, "behind");
-        assert_eq!(one(Ray { t_max: 2.0, ..ray([0.0, 0.5, 0.5], [1.0, 0.0, 0.0]) }, &boxes), hit(1, 2.0), "t_max belongs to the ray");
+        assert_eq!(
+            one(Ray { t_max: 2.0, ..ray([0.0, 0.5, 0.5], [1.0, 0.0, 0.0]) }, &boxes),
+            hit(1, 2.0),
+            "t_max belongs to the ray"
+        );
         assert_eq!(one(Ray { t_max: 1.999, ..ray([0.0, 0.5, 0.5], [1.0, 0.0, 0.0]) }, &boxes), None);
         assert_eq!(one(ray([0.0, 0.5, 0.5], [1.0, -0.0, 0.0]), &boxes), hit(1, 2.0), "minus zero is zero");
     }
@@ -258,22 +372,44 @@ mod tests {
         assert_eq!(code(Ray { t_max: -1.0, ..good }, b), "BAD_INPUT");
         assert_eq!(code(Ray { t_max: f64::NAN, ..good }, b), "BAD_INPUT");
         assert_eq!(code(good, Aabb { min: [2.0, 0.0, 0.0], ..b }), "BAD_INPUT");
-        assert_eq!(nearest_cpu(&vec![good; MAX_RAYS + 1], &[b], 1, &Cancel::default()).unwrap_err().code(), "OVER_LIMIT");
+        assert_eq!(
+            nearest_cpu(&vec![good; MAX_RAYS + 1], &[b], 1, &Cancel::default()).unwrap_err().code(),
+            "OVER_LIMIT"
+        );
     }
 
     #[test]
     fn vectors_and_threads_give_the_same_bits_as_the_plain_rule() {
         let mut s = 1u64;
-        let mut next = || { s = s.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407); (s >> 33) as f64 / (1u64 << 31) as f64 };
-        let boxes: Vec<Aabb> = (0..157).map(|_| { let c = [next() * 20.0, next() * 5.0, next() * 20.0]; let h = next() * 3.0; Aabb { min: c, max: c.map(|v| v + h) } }).collect();
-        let rays: Vec<Ray> = (0..801).map(|i| {
-            let mut d = [next() - 0.5, next() - 0.5, next() - 0.5];
-            if i % 5 == 0 { d[i % 3] = 0.0; }
-            Ray { origin: [next() * 20.0, next() * 5.0, next() * 20.0], direction: d, t_max: if i % 2 == 0 { f64::INFINITY } else { next() * 20.0 } }
-        }).collect();
+        let mut next = || {
+            s = s.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            (s >> 33) as f64 / (1u64 << 31) as f64
+        };
+        let boxes: Vec<Aabb> = (0..157)
+            .map(|_| {
+                let c = [next() * 20.0, next() * 5.0, next() * 20.0];
+                let h = next() * 3.0;
+                Aabb { min: c, max: c.map(|v| v + h) }
+            })
+            .collect();
+        let rays: Vec<Ray> = (0..801)
+            .map(|i| {
+                let mut d = [next() - 0.5, next() - 0.5, next() - 0.5];
+                if i % 5 == 0 {
+                    d[i % 3] = 0.0;
+                }
+                Ray {
+                    origin: [next() * 20.0, next() * 5.0, next() * 20.0],
+                    direction: d,
+                    t_max: if i % 2 == 0 { f64::INFINITY } else { next() * 20.0 },
+                }
+            })
+            .collect();
         let plain: Vec<Option<Hit>> = rays.iter().map(|r| nearest_one(r, &boxes)).collect();
         assert!(plain.iter().filter(|h| h.is_some()).count() > 200 && plain.iter().any(|h| h.is_none()));
-        for threads in [1, 3, 64] { assert_eq!(nearest_cpu(&rays, &boxes, threads, &Cancel::default()).unwrap(), plain); }
+        for threads in [1, 3, 64] {
+            assert_eq!(nearest_cpu(&rays, &boxes, threads, &Cancel::default()).unwrap(), plain);
+        }
         assert!(nearest_cpu(&[], &boxes, 4, &Cancel::default()).unwrap().is_empty());
         assert_eq!(nearest_cpu(&rays[..2], &[], 4, &Cancel::default()).unwrap(), [None, None]);
     }
@@ -281,7 +417,12 @@ mod tests {
     #[test]
     fn the_shader_is_valid_without_a_device() {
         let module = wgpu::naga::front::wgsl::parse_str(SHADER).unwrap();
-        wgpu::naga::valid::Validator::new(wgpu::naga::valid::ValidationFlags::all(), wgpu::naga::valid::Capabilities::empty()).validate(&module).unwrap();
+        wgpu::naga::valid::Validator::new(
+            wgpu::naga::valid::ValidationFlags::all(),
+            wgpu::naga::valid::Capabilities::empty(),
+        )
+        .validate(&module)
+        .unwrap();
         assert_eq!(module.entry_points[0].workgroup_size, [GROUP as u32, 1, 1]);
     }
 }
