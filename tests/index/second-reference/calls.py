@@ -5,14 +5,18 @@
 Needs `jedi`, which is no dependency of this repository. It unpacks the Python
 files of the commit into a temporary folder. It prints JSON: how many calls
 Python's own `ast` sees, how many the index lists or counts as unbound, and what
-jedi says about each listed one. The product runs none of its code here.
+jedi says about each listed one, about each imported name and about each base of
+a class. From jedi's answers it also makes its own list of which test file names
+which declaration. The product runs none of its code here.
 """
 
 import ast
 import collections
 import hashlib
 import json
+import os
 import pathlib
+import re
 import subprocess
 import sys
 import tempfile
@@ -52,37 +56,78 @@ with tempfile.TemporaryDirectory() as folder:
     symbols = {s["id"]: s for s in ask({"op": "list", "claim": claim, "from": 0, "limit": 5000})["symbols"]}
     project = jedi.Project(str(root), smart_sys_path=True)
     count, listed, seen, differ = collections.Counter(), 0, 0, []
+    others = {"import": collections.Counter(), "inherits": collections.Counter()}
+    tested, is_test = set(), lambda path: bool(re.search(r"(^|/)test_[^/]*\.py$|_test\.py$", path))  # noqa: E731
     for f in files:
         text = (root / f["path"]).read_text("utf-8")
-        nodes = [n for n in ast.walk(ast.parse(text)) if isinstance(n, ast.Call)]
+        lines, tree = text.splitlines(), ast.parse(text)
+        nodes = [n for n in ast.walk(tree) if isinstance(n, ast.Call)]
         seen += len(nodes)
-        calls = [r for r in ask({"op": "outgoing", "claim": claim, "path": f["path"], "limit": 5000})["relations"] if r["kind"] == "call"]
+        relations = ask({"op": "outgoing", "claim": claim, "path": f["path"], "limit": 5000})["relations"]
+        calls = [r for r in relations if r["kind"] == "call"]
         listed += len(calls)
-        script = jedi.Script(text, path=str(root / f["path"]), project=project) if calls else None
+        script = jedi.Script(text, path=str(root / f["path"]), project=project)
+
+        def places(line: int, column: int) -> set:
+            # Columns of `ast` are bytes, those of jedi characters.
+            column = len(lines[line - 1].encode()[:column].decode("utf-8", "ignore"))
+            try:
+                found = script.goto(line, column, follow_imports=True)
+            except Exception:
+                found = []
+            return {(str(d.module_path or "").removeprefix(f"{root}/"), d.line or 1, d.name, d.type) for d in found}
+
+        def end(node) -> tuple[int, int]:
+            return (node.lineno, node.col_offset) if isinstance(node, ast.Name) else (node.end_lineno, node.end_col_offset - 1)
+
+        def judge(relation: dict, found: set, name: str) -> str:
+            inside = {p for p in found if p[0] and not p[0].startswith("/")}
+            if relation["status"] != "resolved":
+                return f"{relation['status']}, jedi finds it in the repository" if inside else f"{relation['status']}, jedi finds nothing in the repository"
+            if not found:
+                return "resolved, jedi silent"
+            to = symbols.get(relation["symbol"])
+            if to:
+                same = (to["path"], to["nameLine"], to["name"].split(".")[-1]) in {p[:3] for p in found}
+            else:
+                same = relation["path"] in {p[0] for p in found if p[3] == "module"}
+            return "resolved, same place" if same else "resolved, another place"
+
+        def note(counter: collections.Counter, relation: dict, found: set, name: str) -> None:
+            what = judge(relation, found, name)
+            counter[what] += 1
+            if what in ("resolved, another place", "resolved, jedi silent") or what.endswith("finds it in the repository"):
+                differ.append({"path": f["path"], "line": relation["line"], "kind": relation["kind"], "name": relation["name"], "status": relation["status"], "jedi": sorted(map(list, found), key=str)[:3]})
+
         for call in calls:
             last = call["name"].split(".")[-1]
-            places = set()
+            found = set()
             for n in nodes:
-                if n.func.lineno != call["line"] or not isinstance(n.func, (ast.Name, ast.Attribute)):
-                    continue
-                name = isinstance(n.func, ast.Name)
-                line, column = (n.func.lineno, n.func.col_offset) if name else (n.func.end_lineno, n.func.end_col_offset - 1)
-                # Columns of `ast` are bytes, those of jedi characters.
-                column = len(text.splitlines()[line - 1].encode()[:column].decode("utf-8", "ignore"))
-                try:
-                    found = script.goto(line, column, follow_imports=True)
-                except Exception:
-                    found = []
-                places |= {(str(d.module_path or "").removeprefix(f"{root}/"), d.line) for d in found if d.name == last}
-            inside = {p for p in places if p[0] and not p[0].startswith("/")}
-            if call["status"] == "resolved":
-                to = symbols.get(call["symbol"])
-                what = "resolved, jedi silent" if not places else "resolved, same place" if to and (to["path"], to["nameLine"]) in places else "resolved, another place"
-            else:
-                what = f"{call['status']}, jedi finds it in the repository" if inside else f"{call['status']}, jedi finds nothing in the repository"
-            count[what] += 1
-            if what in ("resolved, another place", "resolved, jedi silent") or inside and call["status"] != "resolved":
-                differ.append({"path": f["path"], "line": call["line"], "name": call["name"], "status": call["status"], "jedi": sorted(map(list, places), key=str)[:3]})
+                if n.func.lineno == call["line"] and isinstance(n.func, (ast.Name, ast.Attribute)):
+                    found |= {p for p in places(*end(n.func)) if p[2] == last}
+            note(count, call, found, last)
+        aliases = [(a, n) for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) for a in n.names if a.name != "*"]
+        for r in relations:
+            if r["kind"] == "import" and r["name"]:
+                for a, _ in aliases:
+                    if (a.lineno, a.name) == (r["line"], r["name"]):
+                        note(others["import"], r, places(a.lineno, a.col_offset), a.name)
+                        break
+            elif r["kind"] == "inherits":
+                found = set()
+                for n in ast.walk(tree):
+                    if isinstance(n, ast.ClassDef):
+                        for base in n.bases:
+                            if base.lineno == r["line"] and isinstance(base, (ast.Name, ast.Attribute)) and ast.unparse(base).split(".")[-1] == r["name"].split(".")[-1]:
+                                found |= places(*end(base))
+                note(others["inherits"], r, found, r["name"])
+        if is_test(f["path"]):
+            for line, column in [(a.lineno, a.col_offset) for a, _ in aliases] + [end(n.func) for n in nodes if isinstance(n.func, (ast.Name, ast.Attribute))]:
+                tested |= {(f["path"], p[0], p[1]) for p in places(line, column) if p[0] and not p[0].startswith("/") and p[0] != f["path"] and p[3] != "module"}
+    named = set()
+    for s in symbols.values():
+        for r in ask({"op": "tests", "claim": claim, "id": s["id"], "limit": 5000})["names"]:
+            named.add((r["path"], s["path"], s["nameLine"]))
 index.stdin.close()
 print(
     json.dumps(
@@ -92,7 +137,10 @@ print(
             "jedi": jedi.__version__,
             "calls": {"ast": seen, "listed": listed, "countedAsUnbound": languages["python"]["unboundCalls"]},
             "compared": dict(sorted(count.items())),
-            "differ": differ[:40],
+            "importedNames": dict(sorted(others["import"].items())),
+            "bases": dict(sorted(others["inherits"].items())),
+            "testNamesDeclaration": {"jedi": len(tested), "same": len(tested & named), "missing": len(tested - named), "onlyHere": len(named - tested), "examples": sorted(map(list, tested ^ named))[:12]},
+            "differ": differ[: int(os.environ.get("DIFFER", "40"))],
         },
         indent=1,
     )
