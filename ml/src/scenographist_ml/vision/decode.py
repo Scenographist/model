@@ -4,9 +4,11 @@ Run them with `sandbox.read_isolated`, never directly on a file from outside.
 """
 
 import io
+import math
 import struct
 import zlib
 from dataclasses import dataclass
+from typing import Any
 
 import numpy as np
 from numpy.typing import NDArray
@@ -58,15 +60,21 @@ def decode_png(data: bytes) -> Grey:
     need(len(raw) == want and unpack.eof, "IMAGE_REFUSED", "more or fewer samples than the header says")
     rows = np.frombuffer(raw, np.uint8).reshape(height, stride + 1)
     need(int(rows[:, 0].max()) <= 4, "IMAGE_REFUSED", "an unknown filter")
-    out = np.zeros((height, stride), np.uint8)
+    out = np.zeros((height, width), np.uint8)
     above = np.zeros(stride, np.uint8)
     for y in range(height):
-        above = out[y] = _unfilter(int(rows[y, 0]), rows[y, 1:], above, channels)
-    pixels = out.reshape(height, width, channels).astype(np.float64)
-    if channels == 4:
-        need(bool((pixels[..., 3] == 255).all()), "IMAGE_REFUSED", "transparent")
-    grey = pixels[..., 0] if channels == 1 else pixels[..., :3] @ np.array([0.299, 0.587, 0.114])
-    return np.rint(grey).astype(np.uint8)
+        above = _unfilter(int(rows[y, 0]), rows[y, 1:], above, channels)
+        # One row at a time, because all of them as real numbers would need many times the memory.
+        out[y] = _grey(above.reshape(width, channels))
+    return out
+
+
+def _grey(row: Grey) -> Grey:
+    if row.shape[1] == 1:
+        return row[:, 0]
+    need(row.shape[1] == 3 or bool((row[:, 3] == 255).all()), "IMAGE_REFUSED", "transparent")
+    out: Grey = np.rint(row[:, :3] @ np.array([0.299, 0.587, 0.114])).astype(np.uint8)
+    return out
 
 
 def _unfilter(kind: int, row: Grey, above: Grey, step: int) -> Grey:
@@ -107,6 +115,11 @@ class Page:
 
 
 type Matrix = tuple[float, float, float, float, float, float]
+type Point = tuple[float, float]
+_ONE: Matrix = (1, 0, 0, 1, 0, 0)
+#: Operators that change colour, stroke or bookkeeping, and never where something is.
+_HARMLESS = frozenset("w J j M d ri i gs g G rg RG k K cs CS sc SC scn SCN BMC EMC MP DP BX EX Tc Tw Tz".split())
+_COUNT = {"cm": 6, "m": 2, "l": 2, "c": 6, "v": 4, "y": 4, "re": 4, "Tm": 6, "Td": 2, "TD": 2, "TL": 1, "Tr": 1, "Ts": 1}
 
 
 def _times(m: Matrix, n: Matrix) -> Matrix:
@@ -115,8 +128,173 @@ def _times(m: Matrix, n: Matrix) -> Matrix:
     return a * p + b * r, a * q + b * s, c * p + d * r, c * q + d * s, e * p + f * r + t, e * q + f * s + u
 
 
+def _refuse(why: str) -> Refusal:
+    return Refusal("PDF_REFUSED", why)
+
+
+class _Reader:
+    """Follows every operator of a page, or refuses the page. One that is skipped would move whatever comes after it."""
+
+    def __init__(self, box: tuple[float, float, float, float], fonts: set[str]) -> None:
+        self.box, self.fonts = box, fonts
+        self.marks: list[Mark] = []
+        self.ctm = _ONE
+        self.stack: list[tuple[Matrix, float, str | None]] = []
+        self.lines: list[tuple[Point, Point]] = []
+        self.start: Point | None = None
+        self.at: Point | None = None
+        self.clip = False
+        self.line_matrix = _ONE
+        self.leading = 0.0
+        self.font: str | None = None
+        #: True while a second piece of text would continue where the last one ended.
+        self.going_on = False
+
+    def place(self, x: float, y: float, m: Matrix) -> Point:
+        x0, _, _, y1 = self.box
+        return round(m[0] * x + m[2] * y + m[4] - x0, 6), round(y1 - (m[1] * x + m[3] * y + m[5]), 6)
+
+    def step(self, name: str, operands: list[Any]) -> None:
+        need(len(self.marks) + len(self.lines) <= MAX_MARKS and len(self.stack) <= 64, "PDF_REFUSED", "too much on one page")
+        n: list[float] = []
+        if name in _COUNT:
+            try:
+                n = [float(v) for v in operands]
+            except (TypeError, ValueError) as error:
+                raise _refuse("an operand is no number") from error
+            need(len(n) == _COUNT[name] and all(math.isfinite(v) for v in n), "PDF_REFUSED", f"the operands of {name}")
+        if name in _HARMLESS:
+            return
+        if name in ("q", "Q", "cm"):
+            self.state(name, n)
+        elif name in ("m", "l", "c", "v", "y", "h", "re"):
+            self.path(name, n)
+        elif name in ("S", "s", "f", "F", "f*", "B", "B*", "b", "b*", "n", "W", "W*"):
+            self.paint(name)
+        elif name in ("BT", "ET", "Tm", "Td", "TD", "T*", "TL", "Tr", "Ts", "Tf"):
+            self.move_text(name, operands, n)
+        elif name in ("Tj", "TJ", "'", '"'):
+            self.show(name, operands)
+        elif name == "BDC" and operands and str(operands[0]) != "/OC":
+            return
+        else:
+            # Among them forms, images and layers that can be hidden: each may hold a dimension that disagrees.
+            raise _refuse(f"{name[:8]!r} is not read")
+
+    def state(self, name: str, n: list[float]) -> None:
+        if name == "q":
+            self.stack.append((self.ctm, self.leading, self.font))
+        elif name == "Q":
+            need(self.stack, "PDF_REFUSED", "a state is restored that was never saved")
+            self.ctm, self.leading, self.font = self.stack.pop()
+        else:
+            self.ctm = _times((n[0], n[1], n[2], n[3], n[4], n[5]), self.ctm)
+
+    def path(self, name: str, n: list[float]) -> None:
+        if name == "re":
+            x, y, w, h = n
+            corners = [self.place(a, b, self.ctm) for a, b in ((x, y), (x + w, y), (x + w, y + h), (x, y + h))]
+            self.lines += [(corners[i], corners[(i + 1) % 4]) for i in range(4)]
+            self.start = self.at = corners[0]
+            return
+        if name == "m":
+            self.start = self.at = self.place(n[0], n[1], self.ctm)
+            return
+        if self.at is None or self.start is None:
+            raise _refuse("a path without a start")
+        if name == "h":
+            self.close()
+            return
+        to = self.place(n[-2], n[-1], self.ctm)
+        # A curve is no straight line and isn't reported, but what follows it starts at its end.
+        if name == "l":
+            self.lines.append((self.at, to))
+        self.at = to
+
+    def close(self) -> None:
+        if self.at and self.start and self.at != self.start:
+            self.lines.append((self.at, self.start))
+        self.at = self.start
+
+    def paint(self, name: str) -> None:
+        if name in ("W", "W*"):
+            self.clip = True
+            return
+        if name in ("s", "b", "b*"):
+            self.close()
+        if self.clip:
+            self.check_clip()
+        if name in ("S", "s", "B", "B*", "b", "b*"):
+            self.marks += [Mark("segment", line, "") for line in self.lines]
+        self.lines, self.start, self.at, self.clip = [], None, None, False
+
+    def check_clip(self) -> None:
+        """A clip that hides nothing is fine. Behind any other one, a line may look shorter than it is written."""
+        x0, y0, x1, y1 = self.box
+        xs, ys = {p[0] for line in self.lines for p in line}, {p[1] for line in self.lines for p in line}
+        whole = len(self.lines) == 4 and len(xs) == len(ys) == 2
+        need(whole and min(xs) <= 0 and min(ys) <= 0 and max(xs) >= x1 - x0 and max(ys) >= y1 - y0, "PDF_REFUSED", "part of the page is hidden")
+
+    def move_text(self, name: str, operands: list[Any], n: list[float]) -> None:
+        if name == "Tf":
+            self.font = str(operands[0]) if operands else None
+            return
+        if name == "TL":
+            self.leading = n[0]
+            return
+        if name in ("Tr", "Ts"):
+            need(n[0] == 0, "PDF_REFUSED", "invisible, outlined or shifted text")
+            return
+        self.going_on = False
+        if name in ("BT", "ET"):
+            self.line_matrix = _ONE
+        elif name == "Tm":
+            self.line_matrix = (n[0], n[1], n[2], n[3], n[4], n[5])
+        else:
+            if name == "TD":
+                self.leading = -n[1]
+            x, y = (0.0, -self.leading) if name == "T*" else (n[0], n[1])
+            self.line_matrix = _times((1, 0, 0, 1, x, y), self.line_matrix)
+
+    def show(self, name: str, operands: list[Any]) -> None:
+        need(self.font in self.fonts, "PDF_REFUSED", "a font with letters of its own")
+        need(operands, "PDF_REFUSED", "no text to show")
+        if name in ("'", '"'):
+            self.move_text("T*", [], [])
+        parts = operands[-1] if name == "TJ" else [operands[-1]]
+        need(isinstance(parts, list), "PDF_REFUSED", "no text to show")
+        text = ""
+        for part in parts:
+            if isinstance(part, str):
+                text += str(part)
+            elif isinstance(part, int | float):
+                # A wide gap is how many programs write a space.
+                text += " " if part <= -200 else ""
+            else:
+                raise _refuse("text that is not letters")
+        if self.going_on and self.marks and self.marks[-1].kind == "text":
+            last = self.marks.pop()
+            self.marks.append(Mark("text", last.points, (last.text + text)[:200]))
+        else:
+            self.marks.append(Mark("text", (self.place(0, 0, _times(self.line_matrix, self.ctm)),), text[:200]))
+        self.going_on = True
+
+
+def _plain_fonts(page: Any) -> set[str]:
+    """Names of fonts whose codes are ordinary letters. The others could show a 9 where the file says 4."""
+    fonts = page.get("/Resources", {}).get_object().get("/Font", {}).get_object()
+    out = set()
+    for name, reference in fonts.items():
+        font = reference.get_object()
+        encoding = font.get("/Encoding", "/StandardEncoding")
+        ordinary = isinstance(encoding, str) and encoding in ("/StandardEncoding", "/WinAnsiEncoding", "/MacRomanEncoding")
+        if font.get("/Subtype") in ("/Type1", "/TrueType") and ordinary:
+            out.add(str(name))
+    return out
+
+
 def decode_pdf(data: bytes, page: int) -> Page:
-    """Lines and words of one page. Curves, images, forms and fonts with their own encoding are not read."""
+    """Straight lines and words of one page. Refuses a page with something that it cannot follow."""
     from pypdf import PdfReader  # noqa: PLC0415 - only the isolated process needs it
     from pypdf.errors import PyPdfError  # noqa: PLC0415
     from pypdf.generic import ContentStream  # noqa: PLC0415
@@ -128,50 +306,14 @@ def decode_pdf(data: bytes, page: int) -> Page:
         need(0 <= page < len(reader.pages) <= MAX_PAGES, "PDF_REFUSED", "no such page, or too many")
         p = reader.pages[page]
         need(p.rotation == 0 and float(p.user_unit) == 1.0, "PDF_REFUSED", "a turned or rescaled page")
+        need(p.cropbox == p.mediabox, "PDF_REFUSED", "part of the page is hidden")
+        need("/Annots" not in p, "PDF_REFUSED", "notes on the page are not read")
         x0, y0, x1, y1 = (float(v) for v in p.mediabox)
+        follow = _Reader((x0, y0, x1, y1), _plain_fonts(p))
         content = p.get_contents()
-        operations = [] if content is None else ContentStream(content, reader).operations
-    except (PyPdfError, ValueError, KeyError, TypeError, AttributeError, RecursionError) as error:
-        raise Refusal("PDF_REFUSED", "the page cannot be read") from error
-    marks: list[Mark] = []
-    ctm: Matrix = (1, 0, 0, 1, 0, 0)
-    stack: list[Matrix] = []
-    text: Matrix = ctm
-    path: list[tuple[float, float]] = []
-    lines: list[tuple[tuple[float, float], tuple[float, float]]] = []
-
-    def on_page(x: float, y: float, m: Matrix) -> tuple[float, float]:
-        return round(m[0] * x + m[2] * y + m[4] - x0, 6), round(y1 - (m[1] * x + m[3] * y + m[5]), 6)
-
-    for operands, operator in operations:
-        need(len(marks) <= MAX_MARKS and len(lines) <= MAX_MARKS and len(stack) <= 64, "PDF_REFUSED", "too much on one page")
-        name = operator.decode("latin1") if isinstance(operator, bytes) else str(operator)
-        try:
-            n = [float(v) for v in operands] if name in ("cm", "m", "l", "Tm", "Td", "re") else []
-        except (TypeError, ValueError) as error:
-            raise Refusal("PDF_REFUSED", "an operand is no number") from error
-        if name == "q":
-            stack.append(ctm)
-        elif name == "Q":
-            ctm = stack.pop() if stack else ctm
-        elif name == "cm" and len(n) == 6:
-            ctm = _times((n[0], n[1], n[2], n[3], n[4], n[5]), ctm)
-        elif name == "m" and len(n) == 2:
-            path = [on_page(n[0], n[1], ctm)]
-        elif name == "l" and len(n) == 2 and path:
-            lines.append((path[-1], on_page(n[0], n[1], ctm)))
-            path.append(lines[-1][1])
-        elif name in ("S", "s", "B", "b"):
-            marks += [Mark("segment", line, "") for line in lines]
-            lines, path = [], []
-        elif name in ("f", "f*", "F", "n"):
-            lines, path = [], []
-        elif name == "BT":
-            text = (1, 0, 0, 1, 0, 0)
-        elif name == "Tm" and len(n) == 6:
-            text = (n[0], n[1], n[2], n[3], n[4], n[5])
-        elif name == "Td" and len(n) == 2:
-            text = _times((1, 0, 0, 1, n[0], n[1]), text)
-        elif name == "Tj" and operands and isinstance(operands[0], str):
-            marks.append(Mark("text", (on_page(0, 0, _times(text, ctm)),), str(operands[0])[:200]))
-    return Page(x1 - x0, y1 - y0, tuple(marks))
+        for operands, operator in [] if content is None else ContentStream(content, reader).operations:
+            name = operator.decode("latin1") if isinstance(operator, bytes) else str(operator)
+            follow.step(name, operands if isinstance(operands, list) else [operands])
+    except (PyPdfError, ValueError, KeyError, TypeError, AttributeError, IndexError, RecursionError) as error:
+        raise _refuse("the page cannot be read") from error
+    return Page(x1 - x0, y1 - y0, tuple(follow.marks))

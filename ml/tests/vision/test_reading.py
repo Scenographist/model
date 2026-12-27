@@ -141,16 +141,20 @@ def test_broken_pdfs(data: bytes) -> None:
 
 ESCAPES = {
     "network": "import socket; socket.socket().connect(('127.0.0.1', 9))", "program": "import subprocess; subprocess.run(['true'])",
-    "write": "open('/tmp/x-from-decoder', 'w')", "library": "import ctypes; ctypes.CDLL('libc.so.6')",
+    "write": "open('/tmp/x-from-decoder', 'w')", "empty": "import os; os.open(sys.argv[1], os.O_RDONLY | os.O_TRUNC)",
+    "library": "import ctypes; ctypes.CDLL('libc.so.6')",
 }  # fmt: skip
 
 
 @pytest.mark.parametrize("name", ESCAPES)
-def test_the_reader_cannot_reach_out(name: str, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_the_reader_cannot_reach_out(name: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     code = f"import sys; sys.path[:0] = {{paths!r}}; import ctypes; from scenographist_ml.vision.worker import lock_in; lock_in(); {ESCAPES[name]}"
     monkeypatch.setattr(sandbox, "_START", code)
+    kept = tmp_path / "kept"
+    kept.write_text("here")
     with pytest.raises(Refusal, match="stopped with 97"):
-        sandbox.run_worker([], b"")
+        sandbox.run_worker([str(kept)], b"")
+    assert kept.read_text() == "here"
     assert not Path("/tmp/x-from-decoder").exists()  # noqa: S108
 
 
@@ -199,3 +203,55 @@ def test_the_shared_reading_is_what_this_reader_sees() -> None:
         "reading": to_reading(found, 400, 300),
     }
     assert json.loads(SHARED.read_text()) == doc
+
+
+def drawn(content: str) -> list[Any]:
+    return [(m.points, m.text) for m in decode_pdf(pdf(content), 0).marks]
+
+
+def test_a_line_after_a_curve_starts_where_the_curve_ends() -> None:
+    assert drawn("0 0 m 10 50 50 90 100 100 c 150 100 l S") == [(((100, 200), (150, 200)), "")]
+    assert drawn("0 0 m 50 90 100 100 v 100 150 l S") == drawn("0 0 m 50 90 100 100 y 100 150 l S") == [(((100, 200), (100, 150)), "")]
+
+
+def test_closing_lines_and_boxes_are_there() -> None:
+    a, b, c = (0, 300), (30, 300), (30, 260)
+    want = [((a, b), ""), ((b, c), ""), ((c, a), "")]
+    assert drawn("0 0 m 30 0 l 30 40 l h S") == drawn("0 0 m 30 0 l 30 40 l s") == drawn("0 0 m 30 0 l 30 40 l b*") == want
+    # After closing, the next line starts at the start again.
+    assert drawn("0 0 m 30 0 l 30 40 l h 0 9 l S")[3] == ((a, (0, 291)), "")
+    assert [p for p, _ in drawn("10 10 20 5 re S")] == [
+        ((10, 290), (30, 290)),
+        ((30, 290), (30, 285)),
+        ((30, 285), (10, 285)),
+        ((10, 285), (10, 290)),
+    ]
+    assert drawn("0 0 m 30 0 l f") == []
+
+
+def test_text_on_the_next_line() -> None:
+    head = "BT /F1 10 Tf 10 100 Td (a) Tj "
+    assert drawn(head + "0 -12 TD (b) Tj T* (c) Tj ET") == [(((10, y),), t) for y, t in ((200, "a"), (212, "b"), (224, "c"))]
+    assert drawn(head + "12 TL (b) ' ET")[1] == (((10, 212),), "b")
+    assert drawn(head + "[(4) -300 (m)] TJ ET") == [(((10, 200),), "a4 m")]
+
+
+@pytest.mark.parametrize("content", [
+    "/X1 Do", "/OC /L1 BDC 0 0 m 9 0 l S EMC", "/S1 sh", "0 0 50 50 re W n", "BT /F1 9 Tf 3 Tr (4 m) Tj ET", "BT /F2 9 Tf (4 m) Tj ET", "Q",
+    "9 9 l S", "BI /W 1 /H 1 /BPC 8 /CS /G ID x EI", "0 0 m 1 l S", "zz",
+])  # fmt: skip
+def test_a_page_that_cannot_be_followed_is_refused(content: str) -> None:
+    with refused("PDF_REFUSED"):
+        decode_pdf(pdf(PLAN + content), 0)
+
+
+def test_a_clip_around_the_whole_page_hides_nothing() -> None:
+    assert decode_pdf(pdf("0 0 400 300 re W n " + PLAN), 0) == decode_pdf(pdf(PLAN), 0)
+
+
+def test_the_largest_image_fits_into_the_limits() -> None:
+    """Colour, which needs the most memory. The file is small because it is white."""
+    pixels = np.full((4000, 6000, 3), 255, np.uint8)
+    pixels[100:103, 1000:5000] = 0
+    data = png(pixels)
+    assert [o.points for o in observe(source(data), lambda: data, yes)] == [((1000, 101.5), (5000, 101.5))]

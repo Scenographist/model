@@ -16,7 +16,7 @@ _REFUSED = ("socket.", "subprocess.", "os.exec", "os.spawn", "os.posix_spawn", "
 def _hook(event: str, arguments: tuple[object, ...]) -> None:
     writes = event == "open" and (
         (isinstance(arguments[1], str) and set(arguments[1]) & set("wax+"))
-        or (isinstance(arguments[2], int) and arguments[2] & (os.O_WRONLY | os.O_RDWR | os.O_CREAT))
+        or (isinstance(arguments[2], int) and arguments[2] & (os.O_WRONLY | os.O_RDWR | os.O_CREAT | os.O_TRUNC | os.O_APPEND))
     )
     if writes or event.startswith(_REFUSED):
         # No exception: the code that asked could catch it.

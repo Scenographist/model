@@ -21,7 +21,9 @@ An observation is never a verified measurement by itself. The rules are those of
 | | Read | Refused or left out |
 | --- | --- | --- |
 | PNG | 8-bit grey or colour, up to 24 megapixels; lines along the axes | Transparent, interlaced, turned by EXIF, damaged, or anything after the end |
-| PDF | Straight lines and simple text on one of up to 50 pages | Encrypted, turned or rescaled pages. Curves, images, forms and special fonts are left out |
+| PDF | Straight lines and ordinary text on one of up to 50 pages. Curves are followed but not reported | A page with anything that can't be followed: forms, images, layers, clipping, notes, invisible text, fonts with letters of their own, rotation or encryption |
+
+A refused page is a drawing nobody measured. A skipped part could hold the dimension that disagrees, so nothing is skipped silently.
 
 An image has no readable labels, because there is no text recognition. A person has to name its lines, and the observation says that a person did.
 
@@ -31,4 +33,6 @@ An image has no readable labels, because there is no text recognition. A person 
 
 - The separate process stops mistakes and simple attacks. It is no protection against an exploit of Python itself. Files from strangers need a container without a network as well.
 - Whether a page is a plan or a perspective view comes from its record. Nothing here can see that.
+- Many PDFs from CAD programs use forms, layers or their own fonts, so this version refuses them.
+- Colour isn't looked at. A white line counts like a black one.
 - Only drawings made in the tests were read. How well this works on real ones is unknown.
