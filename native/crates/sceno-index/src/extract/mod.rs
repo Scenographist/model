@@ -2,19 +2,23 @@
 mod clike;
 mod config;
 mod python;
+mod python_text;
 mod rust;
 mod sql;
+mod tables;
+mod texts;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::ops::{ControlFlow, Range};
 use std::time::{Duration, Instant};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use tree_sitter::{Node, ParseOptions, ParseState, Parser};
 
 use crate::{
     Language, MAX_FILE_BYTES, MAX_HASHED_BYTES, MAX_NAME_BYTES, MAX_SYMBOLS_PER_FILE, MAX_TEXT_BYTES, PARSE_MS,
+    Refused, Result,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -47,6 +51,30 @@ pub struct Symbol {
     pub parent: Option<usize>,
     /// Which one it is, of those with the same name and kind in this file.
     pub ordinal: usize,
+    /// Python: the file binds the name in another way as well, so it can hold something else than this.
+    #[serde(skip)]
+    pub twice: bool,
+    /// Python: calling the class may give something else than an instance of it.
+    #[serde(skip)]
+    pub odd: bool,
+    /// Python: how many bases the class has, resolved or not.
+    #[serde(skip)]
+    pub bases: usize,
+}
+
+/// How a relation is to be resolved, where its names alone do not say it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Via {
+    #[default]
+    Name,
+    /// `self.method()`: `name` is `Class.method` of the class around it.
+    Own,
+    /// `x = Class()` and then `x.method()`.
+    Made,
+    /// `module` is a path from the folder of this file.
+    Folder,
+    /// `module` is a path from the folder where the program runs, which nobody wrote down.
+    Anywhere,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -60,6 +88,32 @@ pub struct Relation {
     pub line: usize,
     /// The innermost declaration around it.
     pub within: Option<usize>,
+    #[serde(skip)]
+    pub via: Via,
+}
+
+/// A name that a file binds to something of another one, so that a third file can import it from here.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Pass {
+    pub name: String,
+    pub module: String,
+    pub member: Option<String>,
+}
+
+/// What the caller's own parser found in a file of a language that is not parsed here.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(tag = "as", rename_all = "kebab-case", deny_unknown_fields)]
+pub enum Found {
+    /// The pieces of a string as byte ranges of the file, `null` where something is put in.
+    Text { parts: Vec<Option<(usize, usize)>> },
+    /// A path that is given to something that starts a program (`starts`) or that only names a file (`path`).
+    Path { at: usize, path: String, from: From, starts: bool },
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum From {
+    Folder,
+    Anywhere,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -73,10 +127,17 @@ pub struct Extract {
     pub relations: Vec<Relation>,
     /// Calls whose target the syntax alone does not give.
     pub unbound_calls: usize,
+    /// Strings that begin as a query and could not be read, or whose table is put in while the program runs.
+    pub unread_queries: usize,
+    /// Tables that a string of this file creates. A query beside it may mean that one.
+    #[serde(skip)]
+    pub own_tables: HashSet<String>,
+    #[serde(skip)]
+    pub passes: Vec<Pass>,
 }
 
 impl Extract {
-    fn empty(language: Language, state: State) -> Self {
+    pub(crate) fn empty(language: Language, state: State) -> Self {
         Self {
             language,
             parser: language.parser(),
@@ -85,6 +146,9 @@ impl Extract {
             symbols: vec![],
             relations: vec![],
             unbound_calls: 0,
+            unread_queries: 0,
+            own_tables: HashSet::new(),
+            passes: vec![],
         }
     }
 }
@@ -98,6 +162,51 @@ pub fn extract(language: Language, bytes: &[u8]) -> Extract {
         return Extract::empty(language, State::NotUtf8);
     }
     std::panic::catch_unwind(|| run(language, bytes)).unwrap_or_else(|_| Extract::empty(language, State::Failed))
+}
+
+/// For a file whose strings the caller's parser found. Every range has to lie in the file, between two characters.
+pub fn extract_found(language: Language, bytes: &[u8], found: &[Found], partial: bool) -> Result<Extract> {
+    if bytes.len() > MAX_FILE_BYTES {
+        return Ok(Extract::empty(language, State::TooLarge));
+    }
+    let Ok(text) = std::str::from_utf8(bytes) else { return Ok(Extract::empty(language, State::NotUtf8)) };
+    let mut last = 0;
+    for f in found {
+        let ok = match f {
+            Found::Path { at, path, .. } => {
+                text.is_char_boundary(*at) && *at < text.len() && !path.is_empty() && path.len() <= MAX_NAME_BYTES
+            }
+            // In order and apart from each other, so all of them together are no longer than the file.
+            Found::Text { parts } => parts.iter().flatten().all(|(from, to)| {
+                let ok = last <= *from && from <= to && text.is_char_boundary(*from) && text.is_char_boundary(*to);
+                last = *to;
+                ok
+            }),
+        };
+        if !ok {
+            return Err(Refused("invalid-found"));
+        }
+    }
+    let read = || {
+        let mut out = Builder::new(bytes, 0);
+        out.partial = partial;
+        for f in found {
+            match f {
+                Found::Text { parts } => {
+                    texts::read(&mut out, &texts::Text { parts: parts.clone(), escapes: true }, |_, _| None)
+                }
+                // A picture or a folder would only read `unknown`, whether it is there or not.
+                Found::Path { path, .. } if Language::of(path).is_none() => {}
+                Found::Path { at, path, from, starts } => {
+                    let via = if *from == From::Folder { Via::Folder } else { Via::Anywhere };
+                    let kind = if *starts { "starts" } else { "path" };
+                    out.relate(kind, Some(path.clone()), None, *at, None, via);
+                }
+            }
+        }
+        out.finish(language)
+    };
+    Ok(std::panic::catch_unwind(read).unwrap_or_else(|_| Extract::empty(language, State::Failed)))
 }
 
 fn run(language: Language, bytes: &[u8]) -> Extract {
@@ -131,7 +240,7 @@ fn run(language: Language, bytes: &[u8]) -> Extract {
         Language::Rust => rust::read(&mut out, root),
         Language::Wgsl | Language::Glsl | Language::Cpp => clike::read(&mut out, root),
         Language::Json | Language::Toml | Language::Yaml => config::read(&mut out, root),
-        Language::Sql => {}
+        Language::Sql | Language::Script => {}
     }
     out.finish(language)
 }
@@ -150,6 +259,11 @@ pub(crate) struct Builder<'a> {
     /// Bytes of names kept, and bytes hashed.
     text_bytes: usize,
     hashed_bytes: usize,
+    /// Bytes of queries that were given to the parser, in all readings.
+    read_bytes: usize,
+    unread_queries: usize,
+    own_tables: HashSet<String>,
+    passes: Vec<Pass>,
 }
 
 impl<'a> Builder<'a> {
@@ -169,6 +283,10 @@ impl<'a> Builder<'a> {
             ordinals: HashMap::new(),
             text_bytes: 0,
             hashed_bytes: 0,
+            read_bytes: 0,
+            unread_queries: 0,
+            own_tables: HashSet::new(),
+            passes: vec![],
         }
     }
     /// What the grammar saw: the file without its byte order mark.
@@ -258,6 +376,9 @@ impl<'a> Builder<'a> {
             partial: broken,
             parent,
             ordinal,
+            twice: false,
+            odd: false,
+            bases: 0,
         });
         Some(self.symbols.len() - 1)
     }
@@ -279,6 +400,17 @@ impl<'a> Builder<'a> {
         at: usize,
         within: Option<usize>,
     ) {
+        self.relate(kind, module, name, at, within, Via::Name);
+    }
+    fn relate(
+        &mut self,
+        kind: &'static str,
+        module: Option<String>,
+        name: Option<String>,
+        at: usize,
+        within: Option<usize>,
+        via: Via,
+    ) {
         let size = module.as_ref().map_or(0, String::len) + name.as_ref().map_or(0, String::len);
         if self.relations.len() >= MAX_SYMBOLS_PER_FILE
             || self.text_bytes >= MAX_TEXT_BYTES
@@ -288,7 +420,7 @@ impl<'a> Builder<'a> {
         }
         self.text_bytes += size;
         let start_byte = at + self.base;
-        self.relations.push(Relation { kind, module, name, start_byte, line: self.line(start_byte), within });
+        self.relations.push(Relation { kind, module, name, start_byte, line: self.line(start_byte), within, via });
     }
     fn finish(self, language: Language) -> Extract {
         let state = if self.partial { State::Partial } else { State::Complete };
@@ -300,6 +432,9 @@ impl<'a> Builder<'a> {
             symbols: self.symbols,
             relations: self.relations,
             unbound_calls: self.unbound_calls,
+            unread_queries: self.unread_queries,
+            own_tables: self.own_tables,
+            passes: self.passes,
         }
     }
 }
