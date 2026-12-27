@@ -18,6 +18,9 @@ publish = false
 # crate uses is not fetched and not locked. DEPENDENCIES.md gives the reason and the licence of those that are used.
 [workspace.dependencies]
 sceno-constraints = { path = "crates/sceno-constraints" }
+sceno-ffi = { path = "crates/sceno-ffi" }
+sceno-geometry = { path = "crates/sceno-geometry" }
+sceno-index = { path = "crates/sceno-index" }
 sceno-interop = { path = "crates/sceno-interop" }
 sceno-scene = { path = "crates/sceno-scene" }
 sceno-spatial = { path = "crates/sceno-spatial" }
@@ -29,6 +32,7 @@ sceno-protocol = { path = "crates/sceno-protocol" }
 libm = { version = "=0.2.16", default-features = false }
 serde = { version = "=1.0.230", features = ["derive"] }
 serde_json = { version = "=1.0.157", features = ["float_roundtrip"] }
+sha1 = { version = "=0.11.0", default-features = false }
 sha2 = { version = "=0.11.3", default-features = false }
 # sceno-index. Another grammar can give other symbols, so a new version is a decision.
 bumpalo = { version = "=3.20.3" }
