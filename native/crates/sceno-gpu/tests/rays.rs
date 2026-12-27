@@ -210,9 +210,22 @@ fn a_cancelled_and_a_lost_run_give_no_answers() {
     on_device(&e, &r, &b); // The first run also compiles the shader.
     let whole = on_device(&e, &r, &b).1;
     assert!(whole.undecided > 10_000, "{}", whole.undecided);
-    let some = whole.device.total + (whole.total - whole.device.total) / 3;
-    assert_eq!(nearest_device(&e, &r, &b, some, &Cancel::default()).unwrap_err().code(), "TIMED_OUT");
-    // Rays that the device decides count from call to result as well, with the packing before and the checks after.
+    // The limit falls into the host's part. Another run may be faster or slower, so it is tried until the host is the one
+    // that stops. An answer after the limit is wrong at any speed. A device that ran out of time is not used again.
+    let stopped_by_host = (0..20).any(|_| {
+        let limit = whole.device.total + (whole.total - whole.device.total) / 3;
+        match nearest_device(&engine(), &r, &b, limit, &Cancel::default()) {
+            Ok((_, report)) => {
+                assert!(report.total <= limit + Duration::from_millis(1), "{:?} for {limit:?}", report.total);
+                false
+            }
+            Err(e) => {
+                assert_eq!(e.code(), "TIMED_OUT");
+                e.to_string().contains("the host did not finish")
+            }
+        }
+    });
+    assert!(stopped_by_host, "the host's part never ran out of time");
     // Rays that the device decides count from call to result as well, with the packing before and the checks after.
     // A limit between what the device needs and what the whole call needs must never give a late answer.
     let many = room(&mut random, 2_000_000, 1, 1.0, 0.0);
