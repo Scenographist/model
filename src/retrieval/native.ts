@@ -81,7 +81,7 @@ export class NativeRetrieval {
    */
   invalidate(event: Invalidation): boolean {
     const { project } = this.#rights;
-    if (event.kind !== "all" && (event.project !== project || (event.kind === "asset" && ![...this.#chunks.values()].some((h) => h.subject === event.digest)))) return false;
+    if (event.kind !== "all" && (event.project !== project || (event.kind === "asset" && ![...this.#chunks.values()].some((c) => c.subject === event.digest)))) return false;
     this.#withdrawn = true;
     void this.close();
     return true;

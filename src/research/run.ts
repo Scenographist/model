@@ -10,6 +10,7 @@ import { encodeLedger, secondCount } from "./ledger.ts";
 import { checkManifest } from "./manifest.ts";
 import { denyAllPolicy, requireThat, type PolicyPort } from "./ports.ts";
 import { reconcile } from "./reconcile.ts";
+import { privateInventory, sourcesSummary } from "./sources.ts";
 import { encodeReport, publicSummary, readRegular, requirePrivate, storeOnce, type PublicSummary } from "./report.ts";
 
 /** Generated data needs no grant. Everything else waits for the policy module (#5). */
@@ -39,13 +40,28 @@ function openSource(source: string): { manifest: unknown; fixture: boolean; read
   return { manifest, fixture, read };
 }
 
+/** `permissions.json` next to the manifest, or null when nobody wrote one. */
+function permissionsIn(read: (path: string) => Buffer | null): unknown {
+  const bytes = read("permissions.json");
+  if (!bytes) return null;
+  try { return JSON.parse(bytes.toString("utf8")); } catch { throw new Refusal("permissions-shape", "permissions.json is not valid JSON"); }
+}
+
+/** The private list of sources with every right one by one (#218). No row of a source is read. */
+export function sourcesDirectory({ source, out, now }: { source: string; out: string; now: number }) {
+  const target = resolve(out);
+  requirePrivate(join(resolve(source), "manifest.json"));
+  requirePrivate(target);
+  const { manifest, read } = openSource(source), found = privateInventory(checkManifest(manifest), permissionsIn(read), now);
+  storeOnce(target, Buffer.from(`${JSON.stringify(found, null, 1)}\n`));
+  return sourcesSummary(found);
+}
+
 /** Whether an export holds everything that was asked for. Reads digests, never a row, and writes nothing. */
 export function preflightDirectory({ source, now }: { source: string; now: number }): Preflight {
   requirePrivate(join(resolve(source), "manifest.json"));
-  const { manifest, read } = openSource(source), bytes = read("permissions.json");
-  let permissions: unknown = null;
-  if (bytes) try { permissions = JSON.parse(bytes.toString("utf8")); } catch { throw new Refusal("permissions-shape", "permissions.json is not valid JSON"); }
-  return preflight(manifest, permissions, read, now);
+  const { manifest, read } = openSource(source);
+  return preflight(manifest, permissionsIn(read), read, now);
 }
 
 export function reconcileDirectory({ source, out, ledger, now, policy, inspection }: { source: string; out: string; /** Where to write one line per row. */ ledger?: string; now: number; policy?: PolicyPort; inspection?: InspectionPort }): RunSummary {
