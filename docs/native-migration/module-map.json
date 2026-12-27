@@ -229,7 +229,8 @@
    "paths": [
     "src/service",
     "src/runtime",
-    "src/native"
+    "src/native",
+    "src/native-operations"
    ],
    "now": "TypeScript",
    "target": "TypeScript in front, Python, Rust and existing runtimes behind",
@@ -348,7 +349,8 @@
    "class": "PROFILE",
    "paths": [
     "src/scene/graph",
-    "src/scene/query"
+    "src/scene/query",
+    "src/scene/context"
    ],
    "now": "TypeScript",
    "target": "Rust, native/crates/sceno-scene, for batches; TypeScript for single questions",
@@ -891,6 +893,16 @@
     "src/models"
    ],
    "why": "Infrastructure and models stay apart."
+  },
+  {
+   "from": "src/native-operations",
+   "never": [
+    "src/cloudflare",
+    "src/execution",
+    "src/product",
+    "src/testing"
+   ],
+   "why": "It connects a question, its present answer and the native one. It has no way to write or to deploy."
   },
   {
    "from": "src/scene",

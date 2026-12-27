@@ -11,23 +11,25 @@ import { type Blocked, expectedDigest, type Failure, type Measured, missing, rea
 import { bytesInput, fastTopology, frameMesh, meshSha256 } from '../src/bench/native/workloads.ts';
 import { digestJson } from '../src/core/digest.ts';
 import { tensor, type Tensor } from '../src/native/frame.ts';
+import { computeSpec, countsOf } from '../src/native-operations/mesh.ts';
+import { sectionsOf, sectionTensor } from '../src/native/program.ts';
 import { digestBytes } from '../src/native/protocol.ts';
 import { type Ask, NativeWorker, type Reply, type WorkerSpec } from '../src/native/worker.ts';
 
 const root = fileURLToPath(new URL('../', import.meta.url)), sha = '0'.repeat(64);
 const readJson = (path: string): unknown => JSON.parse(readFileSync(path, 'utf8')) as unknown;
 const git = (...args: string[]): string => execFileSync('git', ['-C', root, ...args], { encoding: 'utf8' }).trim();
-const PYTHON = '/usr/bin/python3', CRATE = 'sceno-compute', RUST = `${root}native/target/release/${CRATE}`;
+const PYTHON = '/usr/bin/python3', CRATE = 'sceno-ffi', RUST = `${root}native/target/release/sceno-native`;
 const capability = (name: string) => ({ name, version: 1 });
 const python: WorkerSpec = { command: PYTHON, args: ['-s', '-B', 'tests/native/fixtures/worker.py'], cwd: root, env: { PYTHONPATH: `${root}ml/src` }, runtime: { name: 'fixture', version: '1' }, capabilities: ['test.echo', 'test.wait', 'test.trouble'].map(capability), evidence: ['fixture'] };
-const rust: WorkerSpec = { command: RUST, args: [], cwd: root, runtime: { name: 'sceno-compute', version: '0.1.0' }, capabilities: ['mesh.solid', 'mesh.topology'].map(capability), evidence: ['computed'] };
+const rust = computeSpec(RUST, root);
 
 interface Input { readonly tensors: readonly Tensor[]; readonly sha256: string; baseline(): unknown }
 function input(w: Workload): Input {
   const size = w.input?.size ?? {};
   if (w.input?.make === 'pseudo-random bytes') { const b = bytesInput(size['bytes'] as number); return { sha256: digestBytes(b), tensors: b.length ? [tensor('data', 'u8', [b.length], b)] : [], baseline: () => null }; }
   const m = frameMesh(size['outer'] as number, size['inner'] as number);
-  return { sha256: meshSha256(m), tensors: [tensor('positions', 'f64', [m.positions.length / 3, 3], m.positions), tensor('triangles', 'u32', [m.triangles.length / 3, 3], m.triangles)], baseline: () => fastTopology(m) };
+  return { sha256: meshSha256(m), tensors: [sectionTensor({ tag: 1, kind: 'f64', data: m.positions }), sectionTensor({ tag: 2, kind: 'u32', data: m.triangles })], baseline: () => fastTopology(m) };
 }
 const ask = (w: Workload, name: string, tensors: readonly Tensor[], more: { text?: string; signal?: AbortSignal } = {}): Ask => ({
   caller: { accountId: 'benchmark', projectId: null }, scene: null, capability: capability(name), profile: { id: 'benchmark', revision: '1', sha256: sha },
@@ -62,10 +64,10 @@ async function attempts(w: Workload, spec: WorkerSpec, given: Input): Promise<{ 
     if (reply.response.status !== 'completed') return { ms, seen: { code: reply.response.error?.code }, reply };
     const same = (r: Reply): boolean => r.tensors.length === given.tensors.length && r.tensors.every((t, i) => Buffer.from(t.data).equals(Buffer.from((given.tensors[i] as Tensor).data)));
     if (echo) return { ms, seen: { same: replies.every(same) }, reply };
-    const seen = JSON.parse(reply.response.output?.text as string) as Record<string, unknown>, v = reply.tensors.find((t) => t.name === 'volume'), want = w.expected?.['volume'];
+    const found = sectionsOf(reply.tensors), v = found.get(2)?.bytes, want = w.expected?.['volume'], seen: Record<string, unknown> = w.task === 'mesh.solid' ? { solid: !found.has(3), defect: found.get(3)?.bytes.toString('utf8') ?? null } : { ...countsOf(found) };
     if (v && typeof want === 'number') {
       // The process says how far its volume can be off. That may be a billionth, and the right one has to lie within it.
-      const at = new DataView(v.data.buffer, v.data.byteOffset, 16), value = at.getFloat64(0, true), error = at.getFloat64(8, true);
+      const value = v.readDoubleLE(0), error = v.readDoubleLE(8);
       seen['volume'] = error <= 1e-9 * want && Math.abs(value - want) <= error ? want : value;
     }
     return { ms, seen, reply };

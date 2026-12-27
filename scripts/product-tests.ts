@@ -32,7 +32,7 @@ export const EXPECTED: readonly { readonly test: string; /** A variable, or a fi
   { test: 'the applications give the recorded results again', unless: 'SCENO_RECEIVERS', why: 'It needs the receiving applications. docs/receiver-qualification.md says how to run it.' },
   ...['the program gives the digest, the counts, the verdict and the volume of the reference', 'the program refuses with the codes of the reference and goes on']
     .map((test) => ({ test, unless: 'native/target/release/sceno-native', why: 'It needs the built Rust program. The workflow Native builds it and runs these.' })),
-  { test: 'the Rust process gives the counted answers for every known mesh', unless: 'native/target/release/sceno-compute', why: 'It needs the built Rust program. The workflow Native builds it and runs this.' },
+  { test: 'the Rust process gives the counted answers for every known mesh', unless: 'native/target/release/sceno-native', why: 'It needs the built Rust program. The workflow Native builds it and runs this.' },
   { test: 'the native index over a synthetic repository', unless: 'SCENO_INDEX_BIN', reason: 'blocked: build native/ first (cargo build --release -p sceno-index)', why: 'It needs the index program, and this job builds none yet (#220).' },
   { test: 'the native search over a synthetic corpus', unless: 'SCENO_RETRIEVAL_BIN', reason: 'blocked: build native/ first (cargo build --release -p sceno-retrieval)', why: 'It needs the search program, and this job builds none yet (#220).' },
   ...['the real programs answer through the desk'].map((test) => ({ test, unless: null, reason: 'blocked: build native/ first (cargo build --release)', why: 'It needs the native programs, and this job builds none yet (#220).' })),

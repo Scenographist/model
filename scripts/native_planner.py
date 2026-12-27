@@ -6,30 +6,35 @@ whole millimetres and ticks, so it has no rounding, and compares what is permitt
 
 Run: python3 scripts/native_planner.py native/target/release/sceno-native
 """
-import hashlib, itertools, json, math, struct, subprocess, sys
+import hashlib, itertools, json, math, os, pathlib, subprocess, sys, uuid
 
-SOLVE, CONFIRM = 7, 8
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / 'ml' / 'src'))
+from scenographist_ml.protocol import PROTOCOL, FrameReader, Tensor, describe, encode_frame  # noqa: E402
+
+SOLVE, CONFIRM = 'layout.solve', 'layout.confirm'
 
 
 def ask(program, requests, steps=0):
-    """Frames of docs/native/interface.md. Each request is an operation and its texts."""
-    out = b''
-    for number, (what, texts) in enumerate(requests):
-        head = b'SCENONAT' + struct.pack('<IIQQI', 1, what, number, steps, len(texts))
-        head += hashlib.sha256(head).digest()[:4]
-        for tag, t in enumerate(texts, 1):
-            row = struct.pack('<IIQ', tag, 1, len(t))
-            head += row + hashlib.sha256(row + t).digest()[:8]
-        out += head + b''.join(texts)
-    raw, at, answers = subprocess.run([program], input=out, capture_output=True, check=True, timeout=120).stdout, 0, []
-    while at < len(raw):
-        _, _, refused, _, _, n, _ = struct.unpack_from('<8sIIQQI4s', raw, at)
-        rows, at = [struct.unpack_from('<IIQ', raw, at + 40 + 24 * i) for i in range(n)], at + 40 + 24 * n
-        texts = []
-        for _, _, size in rows:
-            texts.append(raw[at:at + size].decode())
-            at += size
-        answers.append({'refused': texts[0], 'why': texts[1]} if refused else json.loads(texts[0]))
+    """Each request is an operation and its texts, which go as the buffers text_1, text_2. docs/native/interface.md."""
+    key, none, answers = os.urandom(32), {'schemaId': 'steps', 'schemaSha256': '0' * 64}, []
+    with subprocess.Popen([program], stdin=subprocess.PIPE, stdout=subprocess.PIPE) as p:
+        p.stdin.write(key)
+        p.stdin.flush()
+        reader = FrameReader(p.stdout, key)
+        assert reader.read().control['runtime']['name'] == 'sceno-native'
+        for number, (what, texts) in enumerate(requests, 1):
+            tensors = [Tensor(f'text_{i}', 'u8', (len(t),), t) for i, t in enumerate(texts, 1)]
+            request = {
+                'protocol': PROTOCOL, 'kind': 'request', 'requestId': str(uuid.uuid4()), 'cancellationId': str(uuid.uuid4()), 'caller': {'accountId': 'planner', 'projectId': None}, 'scene': None,
+                'capability': {'name': what, 'version': 1}, 'profile': {'id': 'none', 'revision': '1', 'sha256': '0' * 64}, 'budget': {'maxWallMs': 120_000, 'maxMemoryBytes': 2**32, 'maxOutputBytes': 2**28},
+                'input': {**none, 'text': json.dumps({'steps': steps}, separators=(',', ':'))}, 'output': none, 'buffers': describe(tensors),
+            }
+            p.stdin.writelines(encode_frame(request, tensors, key, number))
+            p.stdin.flush()
+            answer = reader.read()
+            assert answer.control['requestId'] == request['requestId']
+            error = answer.control['error']
+            answers.append({'refused': error['code'], 'why': error['message']} if error else json.loads(bytes(answer.tensors[0].data)))
     return answers
 
 

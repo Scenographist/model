@@ -68,7 +68,7 @@ The same issue, once with and once without: both end with the same verified patc
 
 ## Limits
 
-- The kernel speaks its provisional frames until #222 replaces them, so the caller brings the transport.
+- The caller brings the transport to `sceno-native`; `callNative` in `src/native/program.ts` is one.
 - The programs run as separate processes without environment or arguments of the agent. They are not confined by the sandbox of #219 yet.
 - An interrupted run throws its receipts away. A desk remembers only what it gave out in its own process.
 - The index and the search are shared processes. A cancelled question to them is no longer waited for, and it still ends in its own time.

@@ -7,8 +7,9 @@ import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { approvalProblem, type Receipt } from '../../src/bench/native/receipt.ts';
 import { tensor } from '../../src/native/frame.ts';
-import { meshSolid, meshTopology, computeSpec, type Solidity } from '../../src/native/mesh-operations.ts';
+import { meshSolid, meshTopology, computeSpec, type Solidity } from '../../src/native-operations/mesh.ts';
 import { type Approval, type Entry, NativeRoute, type Operation, readStages, type RouteOptions, type Setting } from '../../src/native/route.ts';
+import { type Section, sectionTensor, text } from '../../src/native/program.ts';
 import { NativeWorker, type Reply, type WorkerSpec } from '../../src/native/worker.ts';
 import type { Mesh } from '../../src/spatial/geometry/mesh.ts';
 import { TOPOLOGY_CASES } from '../../src/spatial/geometry/topology-cases.ts';
@@ -255,15 +256,18 @@ test('a volume agrees only within the error that the process names, and that err
 
 test('an answer of the wrong form, or one that contradicts itself or the mesh, is not read', () => {
   const mesh = (TOPOLOGY_CASES.find((c) => c.expected.watertight) as (typeof TOPOLOGY_CASES)[number]).mesh, right = meshTopology.present(mesh);
-  const reply = (text: string, volume?: readonly number[]): Reply => ({ response: { output: { text } }, tensors: volume ? [tensor('volume', 'f64', [volume.length], Float64Array.from(volume))] : [] }) as unknown as Reply;
-  assert.deepEqual(meshTopology.read(reply(JSON.stringify(right)), mesh), right);
-  for (const wrong of ['{"watertight":true}', '{"watertight":1e999}', JSON.stringify({ ...right, faces: right.faces + 2, edges: right.edges + 2 }), JSON.stringify({ ...right, edges: right.edges + 1 }), JSON.stringify({ ...right, boundaryEdges: 1 }), JSON.stringify({ ...right, extra: 1 }), JSON.stringify({ ...right, genus: null })]) assert.throws(() => meshTopology.read(reply(wrong), mesh), wrong);
-  assert.deepEqual(meshSolid.read(reply('{"defect":null}', [2, 1e-12]), mesh), { defect: null, volume: { value: 2, error: 1e-12 } });
-  for (const [text, volume] of [['{}', [2, 0]], ['{"defect":"other"}', undefined], ['{"defect":null}', undefined], ['{"defect":null}', [NaN, 0]], ['{"defect":null}', [-2, 0]], ['{"defect":null}', [2, 1]]] as const) assert.throws(() => meshSolid.read(reply(text, volume), mesh), text);
+  const u64 = (n: readonly number[]): Section => ({ tag: 1, kind: 'u64', data: BigInt64Array.from(n.map(BigInt)) }), reply = (...sections: readonly Section[]): Reply => ({ response: {}, tensors: sections.map(sectionTensor) }) as unknown as Reply;
+  const { watertight: _, genus, ...counts } = right, n = [...Object.values(counts) as number[], 1, 1, genus as number], put = (i: number, x: number): Section => u64(n.with(i, x));
+  assert.deepEqual(meshTopology.read(reply(u64(n)), mesh), right);
+  for (const wrong of [[], [u64(n.slice(1))], [text(1, 'x'.repeat(128))], [u64(n.with(2, right.faces + 2).with(1, right.edges + 2))], [put(1, right.edges + 1)], [put(4, 1)], [put(4, -1)], [put(13, 2)], [put(14, 0)], [u64([...n, 0])]]) assert.throws(() => meshTopology.read(reply(...wrong), mesh), JSON.stringify(wrong.map((w) => String(w.data))));
+  const volume = (...x: number[]): Section => ({ tag: 2, kind: 'f64', data: Float64Array.from(x) });
+  assert.deepEqual(meshSolid.read(reply(u64(n), volume(2, 1e-12)), mesh), { defect: null, volume: { value: 2, error: 1e-12 } });
+  assert.deepEqual(meshSolid.read(reply(u64(n), text(3, 'open')), mesh), { defect: 'open', volume: null });
+  for (const wrong of [[text(3, 'other')], [], [volume(2)], [volume(NaN, 0)], [volume(-2, 0)], [volume(2, 1)], [volume(2, 0), text(3, 'open')]]) assert.throws(() => meshSolid.read(reply(...wrong), mesh), JSON.stringify(wrong.map((w) => String(w.data))));
 });
 
-const program = process.env['SCENO_COMPUTE'] ?? `${root}native/target/release/sceno-compute`, built = existsSync(program);
-test('the Rust process gives the counted answers for every known mesh', { skip: built ? false : 'the Rust program is not built: cargo build --release -p sceno-compute in native/' }, async () => {
+const program = `${root}native/target/release/sceno-native`, built = existsSync(program);
+test('the Rust process gives the counted answers for every known mesh', { skip: built ? false : 'the Rust program is not built: cargo build --release -p sceno-ffi in native/' }, async () => {
   const sha256 = createHash('sha256').update(readFileSync(program)).digest('hex');
   const { r, log } = route(['mesh.topology', 'mesh.solid'].map((capability) => setting('canary', { capability, approval: { ...approval, programSha256: sha256 } })), { spec: computeSpec(program, root), programSha256: sha256 });
   for (const c of TOPOLOGY_CASES) {

@@ -1,6 +1,6 @@
 //! The operations a caller can ask for. Each takes typed sections and gives typed sections.
 
-use crate::frame::{Frame, Kind, Section, VERSION};
+use crate::frame::{Frame, Kind, Section};
 use sceno_geometry::{Defect, Mesh, Solid, Topology, topology};
 use sceno_types::*;
 
@@ -18,7 +18,7 @@ pub const LAYOUT_CONFIRM: u32 = 8;
 pub const GLB_READ: u32 = 9;
 /// Number and name of every operation.
 pub const OPERATIONS: &[(u32, &str)] = &[
-    (DESCRIBE, "describe"),
+    (DESCRIBE, "native.describe"),
     (MESH_DIGEST, "mesh.digest"),
     (MESH_TOPOLOGY, "mesh.topology"),
     (MESH_SOLID, "mesh.solid"),
@@ -92,7 +92,7 @@ fn run(f: &Frame, limits: &Limits, work: &mut Work) -> Result<Vec<Section>> {
             Ok(vec![
                 Section::text(1, concat!("sceno-native ", env!("CARGO_PKG_VERSION"))),
                 Section::text(2, &names.join("\n")),
-                Section::u64s(3, &[u64::from(VERSION), u64::from(ERROR_VERSION)]),
+                Section::u64s(3, &[u64::from(ERROR_VERSION)]),
                 Section::u64s(
                     4,
                     &[limits.vertices, limits.triangles, limits.objects, limits.bytes, limits.results]
@@ -133,10 +133,14 @@ fn run(f: &Frame, limits: &Limits, work: &mut Work) -> Result<Vec<Section>> {
     }
 }
 
-/// Answers one request. A refusal is an answer as well.
+/// Answers one call. A refusal is an answer as well.
 pub fn answer(f: &Frame, limits: &Limits) -> Frame {
+    answer_until(f, limits, Cancel::default())
+}
+/// The same, with a switch that another thread can set.
+pub fn answer_until(f: &Frame, limits: &Limits, cancel: Cancel) -> Frame {
     let allowed = if f.steps == 0 { DEFAULT_STEPS } else { f.steps };
-    let mut work = Work::steps(allowed);
+    let mut work = Work::new(allowed, cancel);
     match run(f, limits, &mut work) {
         Ok(sections) => Frame { what: crate::frame::DONE, id: f.id, steps: allowed - work.left(), sections },
         Err(e) => Frame::refusal(f.id, &e),
