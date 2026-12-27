@@ -1,6 +1,6 @@
 # What native code has to prove
 
-`benchmarks/native/manifest.v2.json` lists the workloads: the question, the input with its digest, the expected answer, the number of runs, the limits and why each limit is what it is. It was committed before the first run. A receipt names the digest of the manifest, so a later change of a limit makes every old receipt invalid. The first manifest stays for the first receipts. The second one keeps its workloads and limits, and adds the kinds of work that had no program then.
+`benchmarks/native/manifest.v3.json` lists the workloads: the question, the input with its digest, the expected answer, the number of runs, the limits and why each limit is what it is. It was committed before the first run. A receipt names the digest of the manifest, so a later change of a limit makes every old receipt invalid. The first manifest stays for the first receipts. The second one keeps its workloads and limits, and adds the kinds of work that had no program then. The third one only takes the new scene cue samples for the planner.
 
 ```bash
 node bin/run.mjs scripts/native-bench.ts run receipt.json
@@ -39,20 +39,20 @@ A receipt is a file, and somebody who can write files can write a false one. The
 
 ## What came out on 27 December 2026
 
-One machine with 4 cores and no GPU, commit `87fc2c88`. `benchmarks/native/receipts/2026-12-27-all-classes.json` holds every single run. All 20 attempts of every workload that ran were right.
+One machine with 4 cores and no GPU, commit `babde84b`. `benchmarks/native/receipts/2026-12-27-all-classes-after-merge.json` holds every single run. All 20 attempts of every workload that ran were right.
 
 | Workload | Verdict | p50 ms | p95 ms | What it says |
 | --- | --- | --- | --- | --- |
-| `spatial-boxes` | met | 68 | 82 | 3.1 times as fast as a loop in TypeScript, with the way there and back |
-| `solver-gaps` | met | 7.8 | 10 | Fast enough. But the best layout it gave moves the plinths 42% further than needed |
+| `spatial-boxes` | met | 64 | 68 | 3.3 times as fast as a loop in TypeScript, with the way there and back |
+| `solver-gaps` | met | 7.3 | 8.7 | Fast enough. But the best layout it gave moves the plinths 42% further than needed |
 | `tensor-attention` | met | 12 | 15 | Largest error 9e-8. The first answer takes 1.2 s, because PyTorch loads |
-| `tensor-gradient` | **not met** | 133 | 140 | The limit is 100. 112 of the 133 ms are outside the calculation: 34 MB go to the process |
-| `planner-orders` | met | 48 | 50 | Nine scenes. The planner without learning orders exactly the possible edits |
-| `retrieval-declarations` | **not met** | 19 | 24 | Right for all 60 questions and no withheld text shown. The search in TypeScript takes 2.7 ms for the same |
-| `simulation-floor-light` | met | 203 | 346 | Largest error 6e-16, with the start of the program and its files |
-| `gpu-rays-software` | software only | 124 | 137 | All 20,000 rays right on llvmpipe |
-| `channel-instead-of-json` | **not met** | 75 | 83 | 3.1 times as fast as JSON. The limit was 5 |
-| `mesh-topology-10k`, `-100k` | **not met** | 3.8, 27 | 4.4, 30 | 0.47 and 0.95 times as fast as TypeScript |
+| `tensor-gradient` | **not met** | 133 | 138 | The limit is 100. 111 of the 133 ms are outside the calculation: 34 MB go to the process |
+| `planner-orders` | met | 86 | 88 | Sixteen scenes. The planner without learning orders exactly the possible edits |
+| `retrieval-declarations` | **not met** | 25 | 36 | Right for all 60 questions and no withheld text shown. The search in TypeScript takes 2.5 ms for the same |
+| `simulation-floor-light` | met | 204 | 363 | Largest error 6e-16, with the start of the program and its files |
+| `gpu-rays-software` | software only | 121 | 132 | All 20,000 rays right on llvmpipe |
+| `channel-instead-of-json` | **not met** | 72 | 80 | 3.3 times as fast as JSON. The limit was 5 |
+| `mesh-topology-10k`, `-100k` | **not met** | 2.5, 16 | 2.8, 18 | 0.78 and 1.57 times as fast as TypeScript. The limits are 1 and 3 |
 
 - **Topology and the search over declarations stay in TypeScript** at these sizes. The corpus here is small and made up; `docs/native/retrieval.md` measures the product's own code.
 - The numbers of the channel and of JSON were known from a first look, and so were those of the boxes and the planner. The manifest says so. Nobody had timed the others. Two earlier runs of the harness ended with faults of the harness; no limit and no input changed after them.
