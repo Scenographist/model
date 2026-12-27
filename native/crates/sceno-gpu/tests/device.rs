@@ -1,6 +1,7 @@
 //! Runs on a real driver, here a software one. `cargo test --features device-tests`.
 use sceno_gpu::engine::{adapters, MAX_JOB_BYTES};
-use sceno_gpu::{Batch, Cancel, Engine, Job, Kind, Refusal, Want};
+use sceno_gpu::{Batch, Cancel, Engine, Job, Class, Kind, Refusal, Want};
+use std::os::unix::process::ExitStatusExt;
 use std::process::Command;
 use std::time::Duration;
 
@@ -26,15 +27,18 @@ fn runs_batches_and_returns_the_whole_output() {
     let input = bytes(&[1, 2, 3]);
     let (out, time) = engine().run(&job(&[&input], &[at(0, 1), at(1, 2)]), &Cancel::default()).unwrap();
     assert_eq!(out, bytes(&[2, 4, 6]));
-    assert!(time.total >= time.upload + time.compute + time.readback);
+    assert!(time.total >= time.upload + time.dispatch + time.compute + time.readback);
 }
 
 #[test]
 fn hardware_is_refused_when_there_is_none_and_nothing_takes_its_place() {
     if adapters().iter().any(|a| sceno_gpu::engine::kind_of(&a.get_info()) == Kind::ReportedHardware) { return; }
-    let refused = Engine::open(Want::Hardware).err().expect("no fallback");
-    assert_eq!(refused.code(), "WRONG_DEVICE_KIND");
-    assert!(refused.to_string().contains("software"), "{refused}");
+    for want in [Want::Hardware, Want::Nvidia, Want::Apple] {
+        let refused = Engine::open(want).err().expect("no fallback");
+        assert_eq!(refused.code(), "WRONG_DEVICE_KIND");
+        assert!(refused.to_string().contains("(software-vulkan)"), "{refused}");
+    }
+    assert_eq!(engine().class, Class::SoftwareVulkan);
     assert_eq!(Engine::choose(vec![], Want::Software).err().unwrap().code(), "NO_ADAPTER");
 }
 
@@ -114,6 +118,34 @@ fn work_that_takes_too_long_is_given_up_with_the_device() {
     let out = Command::new(std::env::current_exe().unwrap()).args(["--exact", "work_that_takes_too_long_is_given_up_with_the_device", "--nocapture"])
         .env("SCENO_GPU_SPIN", "1").output().unwrap();
     assert!(String::from_utf8_lossy(&out.stdout).contains("spin: TIMED_OUT DEVICE_LOST"), "{out:?}");
+}
+
+#[test]
+fn when_memory_runs_out_there_is_no_result() {
+    // In a process of its own, whose address space is limited once the device is open.
+    if std::env::var_os("SCENO_GPU_MEMORY").is_some() {
+        let e = engine();
+        let input = vec![0u8; 100 << 20];
+        let (inputs, batches) = ([input.as_slice()], [at(0, 3)]);
+        let job = Job { output_bytes: 100 << 20, ..job(&inputs, &batches) };
+        let whole = e.run(&job, &Cancel::default()).is_ok();
+        let status = std::fs::read_to_string("/proc/self/statm").unwrap();
+        let used = status.split(' ').next().unwrap().parse::<u64>().unwrap() * 4096;
+        let limit = |bytes: u64| assert!(Command::new("prlimit").args([format!("--pid={}", std::process::id()), format!("--as={bytes}:unlimited")]).status().unwrap().success());
+        limit(used + (150 << 20));
+        let short = e.run(&job, &Cancel::default()).map(|_| ()).map_err(|e| e.code());
+        println!("memory: {whole} {short:?}");
+        use std::io::Write;
+        std::io::stdout().flush().unwrap();
+        std::process::abort();
+    }
+    let out = Command::new(std::env::current_exe().unwrap()).args(["--exact", "when_memory_runs_out_there_is_no_result", "--nocapture"])
+        .env("SCENO_GPU_MEMORY", "1").output().unwrap();
+    // Either a refusal, or a driver that ends the process, as llvmpipe does. A worker therefore has a process of its own.
+    let said = String::from_utf8_lossy(&out.stdout);
+    let refused = ["OUT_OF_MEMORY", "DEVICE_LOST", "DEVICE_ERROR"].iter().any(|c| said.contains(&format!("memory: true Err(\"{c}\")")));
+    let ended = !said.contains("memory:") && out.status.signal() == Some(11);
+    assert!(refused || ended, "{out:?}");
 }
 
 fn probe(vars: &[(&str, &str)]) -> serde_json::Value {

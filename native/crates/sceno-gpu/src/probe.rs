@@ -1,7 +1,7 @@
 //! What this machine has. A fact that cannot be read says so with its reason, and is never guessed.
 use crate::engine::{adapters, kind_of};
 use crate::precision::{self, OPERATIONS};
-use crate::{device, Engine, Kind};
+use crate::{device, Class, Engine, Kind};
 use serde_json::{json, Value};
 use std::io::Read;
 use std::process::{Command, Stdio};
@@ -68,7 +68,7 @@ fn adapter(a: &wgpu::Adapter) -> Value {
         Err(e) => (json!({ "state": "failed", "code": e.code(), "check": e.to_string() }), unavailable("the check did not run")),
     };
     json!({
-        "name": info.name, "kind": kind_of(&info).name(), "reportedType": device::type_name(info.device_type), "backend": info.backend.to_str(),
+        "name": info.name, "kind": kind_of(&info).name(), "class": Class::of(&info).name(), "reportedType": device::type_name(info.device_type), "backend": info.backend.to_str(),
         "vendorId": info.vendor, "deviceId": info.device,
         "driver": if info.driver.is_empty() { unavailable("the backend gives no driver name") } else { available(json!({ "name": info.driver, "version": info.driver_info })) },
         "features": { "f64": has(wgpu::Features::SHADER_F64), "f16": has(wgpu::Features::SHADER_F16), "timestamps": has(wgpu::Features::TIMESTAMP_QUERY), "subgroups": has(wgpu::Features::SUBGROUP) },
@@ -81,6 +81,7 @@ fn adapter(a: &wgpu::Adapter) -> Value {
             "bufferBytes": limits.max_buffer_size,
         },
         "memoryBytes": unavailable("wgpu does not report device memory"),
+        "budgetBytes": crate::engine::MAX_JOB_BYTES,
         "precision": precision,
         "status": status,
     })

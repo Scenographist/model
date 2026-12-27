@@ -55,6 +55,62 @@ pub fn classify(reported: wgpu::DeviceType, names: &[&str]) -> Kind {
     }
 }
 
+/// The groups that results are reported in. What was measured in one says nothing about another.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Class {
+    Cpu,
+    /// A program on the CPU that takes Vulkan calls.
+    SoftwareVulkan,
+    /// Hardware as far as the driver says, by who made it.
+    NvidiaGpu,
+    AppleGpu,
+    OtherGpu,
+    Unknown,
+}
+
+const NVIDIA: u32 = 0x10de;
+const APPLE: u32 = 0x106b;
+
+impl Class {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Cpu => "cpu",
+            Self::SoftwareVulkan => "software-vulkan",
+            Self::NvidiaGpu => "nvidia-gpu",
+            Self::AppleGpu => "apple-gpu",
+            Self::OtherGpu => "other-gpu",
+            Self::Unknown => "unknown",
+        }
+    }
+
+    pub fn is_gpu(self) -> bool {
+        matches!(self, Self::NvidiaGpu | Self::AppleGpu | Self::OtherGpu)
+    }
+
+    /// A vendor counts only if number, name and backend agree. A contradiction makes the device unknown.
+    pub fn of(info: &wgpu::AdapterInfo) -> Self {
+        let names = [info.name.as_str(), info.driver.as_str(), info.driver_info.as_str()];
+        match classify(info.device_type, &names) {
+            Kind::Software => Self::SoftwareVulkan,
+            Kind::Unknown => Self::Unknown,
+            Kind::ReportedHardware => {
+                let name = info.name.to_lowercase();
+                let metal = info.backend == wgpu::Backend::Metal;
+                let says = |n: &str| name.split(|c: char| !c.is_ascii_alphanumeric()).any(|w| w == n);
+                let nvidia = info.vendor == NVIDIA || (metal && info.vendor == 0 && says("nvidia"));
+                // Metal gives no vendor number.
+                let apple = info.vendor == APPLE || (metal && info.vendor == 0 && says("apple"));
+                match (nvidia, apple) {
+                    (true, false) if !says("apple") && !says("amd") && !says("intel") => Self::NvidiaGpu,
+                    (false, true) if !says("nvidia") => Self::AppleGpu,
+                    (false, false) if !says("nvidia") && !says("apple") => Self::OtherGpu,
+                    _ => Self::Unknown,
+                }
+            }
+        }
+    }
+}
+
 pub fn type_name(t: wgpu::DeviceType) -> &'static str {
     match t {
         wgpu::DeviceType::Cpu => "cpu",
@@ -79,6 +135,24 @@ mod tests {
             assert_eq!(classify(reported, &[name, ""]), Kind::Software, "{name}");
         }
         assert_eq!(classify(DiscreteGpu, &["Fine name", "Mesa llvmpipe"]), Kind::Software, "the driver name counts too");
+    }
+
+    #[test]
+    fn a_vendor_counts_only_if_everything_agrees() {
+        let of = |name: &str, vendor, backend, device_type| {
+            Class::of(&wgpu::AdapterInfo { name: name.into(), vendor, ..wgpu::AdapterInfo::new(device_type, backend) })
+        };
+        use wgpu::Backend::{Metal, Vulkan};
+        assert_eq!(of("NVIDIA RTX A6000", NVIDIA, Vulkan, DiscreteGpu), Class::NvidiaGpu);
+        assert_eq!(of("Tesla T4", NVIDIA, Vulkan, DiscreteGpu), Class::NvidiaGpu);
+        assert_eq!(of("Apple M3", 0, Metal, IntegratedGpu), Class::AppleGpu);
+        assert_eq!(of("Apple M3", APPLE, Vulkan, IntegratedGpu), Class::AppleGpu, "through a Vulkan layer");
+        assert_eq!(of("AMD Radeon", 0x1002, Vulkan, DiscreteGpu), Class::OtherGpu);
+        assert_eq!(of("NVIDIA RTX", 0x1002, Vulkan, DiscreteGpu), Class::Unknown, "name against number");
+        assert_eq!(of("Intel Arc", NVIDIA, Vulkan, DiscreteGpu), Class::Unknown);
+        assert_eq!(of("llvmpipe", NVIDIA, Vulkan, DiscreteGpu), Class::SoftwareVulkan, "software wins over the number");
+        assert_eq!(of("NVIDIA GRID", NVIDIA, Vulkan, VirtualGpu), Class::Unknown);
+        for c in [Class::Cpu, Class::SoftwareVulkan, Class::Unknown] { assert!(!c.is_gpu(), "{}", c.name()); }
     }
 
     #[test]
