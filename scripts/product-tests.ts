@@ -23,10 +23,14 @@ const LIMIT = '--test-timeout=240000';
 const root = fileURLToPath(new URL('../', import.meta.url));
 
 /** Skipped although everything is there, and why that is right. */
+const SIDE: readonly (readonly [string, readonly string[]])[] = [
+  ['sceno-index', ['sceno-index: says its contract, and an unreadable line ends the channel', 'sceno-index: a line over its limit is refused without waiting for its end', 'sceno-index: bytes are checked against their Git id, and too many or too few end it', 'sceno-index: a scope answers its own project, reader, commit and epoch only', 'the control side refuses another contract, and a program that stays silent is ended once and for all']],
+  ['sceno-retrieval', ['sceno-retrieval: says its contract, and an unreadable line ends the channel', 'sceno-retrieval: a line over its limit is refused without waiting for its end', 'sceno-retrieval: announced vectors have to be whole, finite and not too many', 'sceno-retrieval: a scope answers its own project, reader, commit and epoch only']],
+  ['sceno-job', ['sceno-job: refuses by exit code, writes a whole answer or none, and the same one each time']],
+];
 const CLIENT_TESTS = ['the product takes a signed proposal, also after the model looked at the scene', 'a brief becomes the table that the product asks for, and nothing beside it', 'the product takes nothing that is altered, unsigned, of another key, off its schema or made by a script', 'a caller who stops waiting ends the run in the service'];
 export const EXPECTED: readonly { readonly test: string; /** A variable, or a file of this repository, that ends the excuse. */ readonly unless: string | null; /** What the test itself has to say, where its name alone is not enough. */ readonly reason?: string; readonly why: string }[] = [
   { test: 'refuses on this host when its sandbox is missing', unless: null, why: 'It checks a host without Bubblewrap. It runs in the normal CI.' },
-  ...CLIENT_TESTS.map((test) => ({ test, unless: null, reason: 'the product has no client of the model service at this commit', why: 'The client is in product pull request 1478 and not at the pin. docs/native-migration/product-parity.md says how it was run.' })),
   { test: 'the golden film scenes fill the frame as worked out by hand, and repeat', unless: 'SCENO_PLAYWRIGHT', why: 'It needs a browser.' },
   { test: 'the renderer draws the hand-worked numbers', unless: 'SCENO_PLAYWRIGHT', why: 'It needs a browser.' },
   { test: 'a software-rasterized viewport repeats, reports itself as software, and survives a real context loss', unless: 'SCENO_PLAYWRIGHT', why: 'It needs a browser.' },
@@ -57,6 +61,8 @@ export const EXPECTED: readonly { readonly test: string; /** A variable, or a fi
   ...['one withdrawn file leaves the worker, survives its restart, and takes nothing else along', 'a withdrawal while a plan is made leaves no plan',
     'a request becomes a preview: the expected move, checked four times, reversible, and applied by nobody', 'what changes on the way ends in a refusal with a code, and nothing is shown', 'a planner that is stopped gives no plan, and a new one gives the same plan as before'].map((test) => ({ test, unless: 'SCENO_ML_PYTHON', reason: 'blocked: set SCENO_ML_PYTHON to an interpreter with the packages of ml/uv.lock', why: 'They need the Python worker. docs/ml/ingest.md and docs/native-migration/cutover.md have the commands.' })),
   { test: 'a text that is withdrawn from the search takes its weight along', unless: 'native/target/release/sceno-retrieval', reason: 'blocked: build native/ first (cargo build --release -p sceno-retrieval)', why: 'It needs the search program, and this job builds none yet (#220).' },
+  ...SIDE.flatMap(([program, tests]) => tests.map((test) => ({ test, unless: `native/target/release/${program}`, reason: `blocked: build native/ first (cargo build --release -p ${program})`, why: 'It needs the built Rust program. The workflow Native builds it and runs this.' }))),
+  ...CLIENT_TESTS.map((test) => ({ test, unless: null, reason: 'the product has no client of the model service at this commit', why: 'The client is in product pull request 1478 and not at the pin. docs/native-migration/product-parity.md says how it was run.' })),
 ];
 
 /** The skipped tests in the output of the spec reporter, by name and reason. */

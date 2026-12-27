@@ -370,6 +370,27 @@
    "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
   },
   {
+   "file": "tests/integration/edit-chain.test.ts",
+   "tests": [
+    "a planner that is stopped gives no plan, and a new one gives the same plan as before",
+    "a request becomes a preview: the expected move, checked four times, reversible, and applied by nobody",
+    "what changes on the way ends in a refusal with a code, and nothing is shown"
+   ],
+   "groups": [],
+   "reasons": [
+    "blocked: set SCENO_ML_PYTHON to an interpreter with the packages of ml/uv.lock"
+   ],
+   "needs": [
+    "SCENO_ML_PYTHON: an interpreter made with \"uv sync --locked\" in ml/",
+    "native/target/release/sceno-native",
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin",
+    "SCENO_PRODUCT_MODULES: the packages of the pinned lockfile"
+   ],
+   "issue": 248,
+   "status": "ran and passed with everything there, at pin 0c37690, 27 December 2026",
+   "remedy": "docs/native-migration/cutover.md has the command; the workflow Product tests has all four (#220)"
+  },
+  {
    "file": "tests/integration/withdrawal/chain.test.ts",
    "tests": [
     "a text that is withdrawn from the search takes its weight along",
@@ -597,6 +618,33 @@
    "issue": 224,
    "status": "ran and passed with everything there, at 04dd2b8, 27 December 2026",
    "remedy": "build it with \"cargo build --locked\" in native/"
+  },
+  {
+   "file": "tests/native/side-protocols.test.ts",
+   "tests": [
+    "sceno-index: a line over its limit is refused without waiting for its end",
+    "sceno-index: a scope answers its own project, reader, commit and epoch only",
+    "sceno-index: bytes are checked against their Git id, and too many or too few end it",
+    "sceno-index: says its contract, and an unreadable line ends the channel",
+    "sceno-job: refuses by exit code, writes a whole answer or none, and the same one each time",
+    "sceno-retrieval: a line over its limit is refused without waiting for its end",
+    "sceno-retrieval: a scope answers its own project, reader, commit and epoch only",
+    "sceno-retrieval: announced vectors have to be whole, finite and not too many",
+    "sceno-retrieval: says its contract, and an unreadable line ends the channel",
+    "the control side refuses another contract, and a program that stays silent is ended once and for all"
+   ],
+   "groups": [],
+   "reasons": [
+    "blocked: build native/ first (cargo build --release -p sceno-index)",
+    "blocked: build native/ first (cargo build --release -p sceno-job)",
+    "blocked: build native/ first (cargo build --release -p sceno-retrieval)"
+   ],
+   "needs": [
+    "native/target/release: sceno-index, sceno-retrieval and sceno-job, built from this commit"
+   ],
+   "issue": 222,
+   "status": "ran and passed with the programs built, 27 December 2026",
+   "remedy": "build them with cargo; the workflow Native does that"
   },
   {
    "file": "tests/orchestration/native-tools.test.ts",
@@ -1550,6 +1598,26 @@
    "issue": 248,
    "status": "ran and passed with the program built, 27 December 2026",
    "remedy": "build it with cargo; the workflow Native does that"
+  },
+  {
+   "file": "tests/service/product-client.test.ts",
+   "tests": [
+    "a brief becomes the table that the product asks for, and nothing beside it",
+    "a caller who stops waiting ends the run in the service",
+    "the product takes a signed proposal, also after the model looked at the scene",
+    "the product takes nothing that is altered, unsigned, of another key, off its schema or made by a script"
+   ],
+   "groups": [],
+   "reasons": [
+    "blocked: set SCENO_PRODUCT_PATH to a product checkout at the locked revision"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin, at a commit that has a client of the model service: product pull request 1478",
+    "SCENO_PRODUCT_MODULES: the packages of the pinned lockfile"
+   ],
+   "issue": 214,
+   "status": "ran and passed at product commit 1646416, 27 December 2026. The pin has no such client",
+   "remedy": "a pin that has the client; docs/native-migration/product-parity.md"
   },
   {
    "file": "tests/spatial/alternatives/product.test.ts",
