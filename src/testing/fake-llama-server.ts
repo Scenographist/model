@@ -78,18 +78,19 @@ export interface CompletionChanges {
   readonly delta?: Readonly<Record<string, unknown>>;
   readonly choice?: Readonly<Record<string, unknown>>;
   readonly usage?: Readonly<Record<string, unknown>> | null;
+  readonly timings?: Readonly<Record<string, unknown>>;
   /** Merged into every part. */
   readonly rest?: Readonly<Record<string, unknown>>;
 }
 
 /** The parts of one streamed answer, in the order and shape of server_task_result_cmpl_final::to_json_oaicompat_chat_stream. */
-export function llamaParts(profile: RuntimeProfile, prompt: string, content: string, { finish = 'stop', delta = {}, choice = {}, usage = {}, rest = {} }: CompletionChanges = {}): Record<string, unknown>[] {
+export function llamaParts(profile: RuntimeProfile, prompt: string, content: string, { finish = 'stop', delta = {}, choice = {}, usage = {}, timings = {}, rest = {} }: CompletionChanges = {}): Record<string, unknown>[] {
   const part = (choices: unknown[], more = {}): Record<string, unknown> => ({ choices, created: 0, id: 'chatcmpl-fixture', model: profile.identity.modelId, system_fingerprint: FAKE_BUILD, object: 'chat.completion.chunk', ...more, ...rest });
   const one = (d: unknown, finish_reason: unknown = null, more = {}): Record<string, unknown> => part([{ finish_reason, index: 0, delta: d, ...more }]);
   const half = Math.ceil(content.length / 2), counts = { prompt_tokens: words(prompt), completion_tokens: words(content), total_tokens: words(prompt) + words(content), prompt_tokens_details: { cached_tokens: 0 } };
   return [
     one({ role: 'assistant', content: null }), one({ content: content.slice(0, half), ...delta }, null, choice), ...(content.length > 1 ? [one({ content: content.slice(half) })] : []), one({}, finish),
-    ...(usage === null ? [] : [part([], { usage: { ...counts, ...usage }, timings: { cache_n: 0, prompt_n: words(prompt), prompt_ms: 2, predicted_n: words(content), predicted_ms: 4 } })]),
+    ...(usage === null ? [] : [part([], { usage: { ...counts, ...usage }, timings: { cache_n: 0, prompt_n: words(prompt), prompt_ms: 2, predicted_n: words(content), predicted_ms: 4, ...timings } })]),
   ];
 }
 export const llamaCompletion = (profile: RuntimeProfile, prompt: string, content: string, changes: CompletionChanges = {}): HttpResponse => sse(llamaParts(profile, prompt, content, changes));

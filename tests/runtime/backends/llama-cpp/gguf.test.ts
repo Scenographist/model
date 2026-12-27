@@ -103,3 +103,19 @@ test('the server is started in one way for each device', () => {
   assert.deepEqual([cpu.devices, cuda.devices, cuda.env.CUDA_VISIBLE_DEVICES], [[], ['/dev/nvidia1', '/dev/nvidiactl', '/dev/nvidia-uvm'], '1']);
   for (const bad of [{ device: 'vulkan' }, { device: 'cuda' }, { device: 'cuda:1,2' }, { modelFile: '../m.gguf' }, { modelFile: '-m.gguf' }, { modelFile: 'm.bin' }, { threads: 0 }, { profile: base }]) assert.throws(() => make(bad), { code: 'LAUNCH_REFUSED' }, JSON.stringify(bad));
 });
+
+test('the tensors must be what the file calls itself', () => {
+  const t = (name: string, type: number, bytes: number, rows = 1) => ({ name, shape: [256, rows], type, bytes: bytes * rows }), norm = { name: 'output_norm.weight', shape: [8], type: 0, bytes: 32 };
+  const as = (fileType: number, ...tensors: Parameters<typeof t>[]): string => read(gguf({ entries: { 'general.file_type': ['u32', fileType] }, tensors: [...tensors.map((x) => t(...x)), norm] })).quantization;
+  // A mixture with some better tensors is what upstream makes.
+  assert.equal(as(15, ['a', 12, 144, 3], ['b', 14, 210]), 'Q4_K_M');
+  assert.equal(as(29, ['a', 22, 82, 2], ['b', 21, 110]), 'IQ2_M');
+  assert.equal(as(1, ['a', 1, 512]), 'F16');
+  for (const [type, ...tensors] of [[15, ['a', 0, 1024]], [15, ['a', 10, 84]], [15, ['a', 12, 144, 3], ['b', 10, 84]], [15, ['a', 12, 144], ['b', 14, 210, 3]], [7, ['a', 12, 144]]] as [number, ...Parameters<typeof t>[]][]) assert.throws(() => as(type, ...tensors), { code: 'UNTRUSTED_FORMAT' });
+  assert.throws(() => as(23, ['a', 18, 98]), { code: 'HARDWARE_UNSUPPORTED' });
+});
+
+test('a broken chat template is refused and not repaired', () => {
+  const broken = (b: number): Buffer => Buffer.concat([u64(3), Buffer.from([0x61, b, 0x62])]);
+  for (const b of [0xff, 0xfe]) assert.throws(() => read(gguf({ entries: { 'tokenizer.chat_template': ['raw', 8, broken(b)] } })), { code: 'UNTRUSTED_FORMAT' });
+});
