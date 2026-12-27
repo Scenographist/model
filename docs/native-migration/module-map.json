@@ -769,7 +769,9 @@
   }
  ],
  "pendingPaths": [
-  "src/native"
+  "src/native",
+  "src/native-operations",
+  "src/scene/context"
  ],
  "sessions": {
   "1": [
@@ -874,6 +876,16 @@
    "why": "The channel knows no capability, no product and no credential."
   },
   {
+   "from": "src/native-operations",
+   "never": [
+    "src/cloudflare",
+    "src/product",
+    "src/execution",
+    "src/testing"
+   ],
+   "why": "It connects a question, its present answer and the native one. It has no way to write or to deploy."
+  },
+  {
    "from": "src/service",
    "never": [
     "src/cloudflare",
@@ -893,16 +905,6 @@
     "src/models"
    ],
    "why": "Infrastructure and models stay apart."
-  },
-  {
-   "from": "src/native-operations",
-   "never": [
-    "src/cloudflare",
-    "src/execution",
-    "src/product",
-    "src/testing"
-   ],
-   "why": "It connects a question, its present answer and the native one. It has no way to write or to deploy."
   },
   {
    "from": "src/scene",

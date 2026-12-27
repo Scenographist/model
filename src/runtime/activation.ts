@@ -2,7 +2,8 @@
 // always no: the pin has no model admission, and nobody has reviewed the one on
 // the product's main for use here. No option, flag, key or grant changes that.
 // It takes a reviewed change to REVIEWED_AUTHORITY in this file.
-import { ownFingerprint } from './supervisor/capability.ts';
+import { type MachineNames, ownMachine } from './supervisor/capability.ts';
+import { readProductAdmission } from '../admission/product-admission.ts';
 import { GIT_SHA, HEX64 } from '../core/digest.ts';
 import { validate } from '../core/json-schema.ts';
 import { PRODUCT_SHA } from '../product/pin.ts';
@@ -97,7 +98,7 @@ export function activationDenials(input: ActivationInput): Denial[] {
  * tests can show what a review would open. The gateway always passes the
  * constant above.
  */
-export function nativeDenials(input: ActivationInput, admission: NativeAdmission, reviewed: ReviewedAuthority | null, fingerprint: () => string = ownFingerprint): Denial[] {
+export function nativeDenials(input: ActivationInput, admission: NativeAdmission, reviewed: ReviewedAuthority | null, here: () => MachineNames = ownMachine): Denial[] {
   const { profile, backend } = input;
   const out: Denial[] = [];
   const deny = (code: string, reason: string): void => { out.push({ code, reason }); };
@@ -111,7 +112,9 @@ export function nativeDenials(input: ActivationInput, admission: NativeAdmission
     if (profile.format === 'fixture') deny('ADMISSION_MISMATCH', 'a fixture needs no product authority');
     if (!native) deny('LIVE_BACKEND_DISABLED', 'a real model runs only under the supervisor');
     // Read here. What the caller says about the machine proves nothing.
-    if (grant && grant.machine.fingerprint !== fingerprint()) deny('MACHINE_MISMATCH', 'this is not the machine in the grant');
+    if (grant && grant.machine.fingerprint !== here().fingerprint) deny('MACHINE_MISMATCH', 'this is not the machine in the grant');
+    const named = readProductAdmission(admission.productAdmission);
+    if (named && named.document.machine.fingerprint !== here().productFingerprint) deny('MACHINE_MISMATCH', 'this is not the machine in the product admission');
     if (reviewed.productSha !== PRODUCT_SHA) deny('ADMISSION_STALE', 'the authority was reviewed at another product commit');
     if ([...authority.keys.keys()].some((id) => !reviewed.keyIds.includes(id))) deny('AUTHORITY_UNREVIEWED', 'the authority holds a key that was not reviewed');
     if (grant && !Object.hasOwn(reviewed.purposes, grant.purpose)) deny('PURPOSE_UNSUPPORTED', `the product cannot approve ${grant.purpose}`);
