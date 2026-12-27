@@ -92,9 +92,9 @@ class EmbeddingFrames(unittest.TestCase):
         self.refusal("ACCESS_WITHDRAWN")
 
     def test_cancel_before_dispatch(self) -> None:
-        token = "be1e3ad5-4f34-417d-a535-76196b541807"
-        self.parent.cancel({"protocol": "scenographist.native-compute/v1", "cancellationId": token})
-        self.ask(cancellationId=token)
+        cancellation = "be1e3ad5-4f34-417d-a535-76196b541807"
+        self.parent.cancel({"protocol": "scenographist.native-compute/v1", "cancellationId": cancellation})
+        self.ask(cancellationId=cancellation)
         self.refusal("CANCELLED")
         self.assertEqual(self.store.held(), 0)
 
