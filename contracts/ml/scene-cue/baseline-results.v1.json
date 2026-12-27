@@ -2,7 +2,7 @@
  "manifestSha256": "2b9d6bd49bbc4a0b0c4062ca7181986ea9b9c02f35a9992bae54bad373b61c5c",
  "test": {
   "evidence": "synthetic",
-  "reference": "wishes/1",
+  "reference": "wishes/2",
   "samples": 126,
   "schema": "scenographist-model.rank-evaluation/v1",
   "scorers": {
@@ -236,7 +236,7 @@
     "ungatedTopKCount": 246,
     "ungatedTopKFeasible": 0.577236
    },
-   "wishes/1": {
+   "wishes/2": {
     "abstention": {
      "correct": 44,
      "expected": 44,
@@ -351,7 +351,7 @@
     "ungatedTopKCount": 246,
     "ungatedTopKFeasible": 0.861789
    },
-   "worst-first/1": {
+   "worst-first/2": {
     "abstention": {
      "correct": 44,
      "expected": 44,
@@ -470,7 +470,7 @@
  },
  "validation": {
   "evidence": "synthetic",
-  "reference": "wishes/1",
+  "reference": "wishes/2",
   "samples": 110,
   "schema": "scenographist-model.rank-evaluation/v1",
   "scorers": {
@@ -694,7 +694,7 @@
     "ungatedTopKCount": 228,
     "ungatedTopKFeasible": 0.460526
    },
-   "wishes/1": {
+   "wishes/2": {
     "abstention": {
      "correct": 34,
      "expected": 34,
@@ -804,7 +804,7 @@
     "ungatedTopKCount": 228,
     "ungatedTopKFeasible": 0.846491
    },
-   "worst-first/1": {
+   "worst-first/2": {
     "abstention": {
      "correct": 34,
      "expected": 34,
