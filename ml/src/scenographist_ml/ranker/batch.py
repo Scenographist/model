@@ -1,4 +1,8 @@
-"""Tasks and labels as padded tensors. A padded or forbidden place is masked, and a mask is never a score."""
+"""Tasks and labels as padded tensors. A padded or forbidden place is masked, and a mask is never a score.
+
+The numbers are the features as they are. A ranker brings them to one scale itself, with values it learned on training
+data and keeps with its weights.
+"""
 
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -13,9 +17,6 @@ from ..planner.baseline import gate
 from ..runtime.tensors import Placement, bounded_shape, checked
 
 MAX_BATCH = 256
-#: What one unit of each feature is divided by. Fixed by hand from the units, so nothing is learned from held-out data.
-_SCALE = {"moved": 5.0, "opCount": 4.0, "distanceMissMetres": 2.0, "heightMissMetres": 2.0, "cueMissSeconds": 5.0, "missImprovement": 5.0,
-          "tightestSlackMetres": 2.0, "neighbourChangeMetres": 5.0, "logObjects": 3.0, "logFloorArea": 5.0, "height": 5.0,}  # fmt: skip
 
 
 @dataclass(frozen=True, slots=True)
@@ -43,8 +44,6 @@ def inputs(tasks: Sequence[Task], place: Placement = Placement()) -> Batch:  # n
         for j, (c, row) in enumerate(zip(task.candidates, rows, strict=True)):
             candidates[i, j] = torch.tensor(row, dtype=torch.float64)
             mask[i, j] = c.id in allowed
-    scene /= torch.tensor([_SCALE.get(n, 1.0) for n in SCENE_FEATURES], dtype=torch.float64)
-    candidates /= torch.tensor([_SCALE.get(n, 1.0) for n in CANDIDATE_FEATURES], dtype=torch.float64)
     device, dtype = place.torch_device, place.torch_dtype
     return Batch(
         checked(scene.to(device, dtype), (len(tasks), len(SCENE_FEATURES)), dtype, "scene"),
