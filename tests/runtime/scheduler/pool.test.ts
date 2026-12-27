@@ -19,10 +19,10 @@ import { refusal } from '../supervisor/helpers.ts';
 const text = { kind: 'text' } as const, LIMIT = 4096;
 interface Made { readonly option: RuntimeOption; readonly authority: SyntheticAuthority; readonly backends: FixtureBackend[] }
 
-function make(clock: ManualClock, id: string, { lanes = 1, requests, limitBytes = LIMIT, project = SCOPE.project, approvedBy = 'owner', ...backend }: FixtureBackendOptions & { lanes?: number; requests?: number; limitBytes?: number; project?: string; approvedBy?: string } = {}): Made {
+function make(clock: ManualClock, id: string, { lanes = 1, shared = true, requests, limitBytes = LIMIT, project = SCOPE.project, approvedBy = 'owner', ...backend }: FixtureBackendOptions & { lanes?: number; shared?: boolean; requests?: number; limitBytes?: number; project?: string; approvedBy?: string } = {}): Made {
   const profile = fixtureProfile({ endpoint: `inproc:${id}`, memory: { ...fixtureProfile().memory, limitBytes } }), authority = syntheticAuthority(), scope = { ...SCOPE, project }, first = nativeGrant(profile, { scope, approvedBy }), backends: FixtureBackend[] = [];
   const admission = new NativeAdmission({ signed: authority.issue({ ...first, budgets: { ...first.budgets, ...(requests ? { requests } : {}) } }), authority, scope, purpose: 'evaluation', machine: MACHINE, clock });
-  const open = (): readonly Gateway[] => Array.from({ length: lanes }, () => { const b = fixtureBackend(profile, { clock, ...backend }); backends.push(b); return new Gateway({ profile, backend: b, grant: admission, epoch: () => 1, deviceBytes: 2 ** 30, clock }); });
+  const open = (): readonly Gateway[] => Array.from({ length: lanes }, () => { const b = fixtureBackend(profile, { clock, ...backend }); backends.push(b); return new Gateway({ profile, shared, backend: b, grant: admission, epoch: () => 1, deviceBytes: 2 ** 30, clock }); });
   return { authority, backends, option: { id, candidate: id, build: id, runtime: 'fixture-runtime', platform: 'cpu', profile, admission, lanes, structured: 'checked', open } };
 }
 const pool = (clock: ManualClock, more: Partial<PoolOptions> = {}): WarmPool => new WarmPool({ clock, budgetBytes: () => 2 * LIMIT, maxWaiting: 1, idleMs: 10_000, ...more });
@@ -58,6 +58,7 @@ test('a caller with a short limit does not take the model from the others', asyn
   assert.ok((await y.gateway.generate({ prompt: 'y', output: text })).ok);
   assert.deepEqual([p.failure(a.option.admission.cacheKey()), p.status()[0]?.state], [null, 'ready']);
   await y.release(); await p.close();
+  assert.equal(await refusal(pool(clock).lease(make(clock, 'b', { shared: false }).option)), 'PROTOCOL_ERROR');
 });
 
 test('a loaded model is not lent to a caller whose own grant does not hold', async () => {

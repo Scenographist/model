@@ -43,6 +43,8 @@ export interface GatewayOptions {
   readonly epoch: () => number;
   readonly deviceBytes: number | null;
   readonly clock: Clock;
+  /** Other callers use the same model. A time limit below the one of the profile then ends only the request, and the model stays. Otherwise the runtime counts as hung. */
+  readonly shared?: boolean;
 }
 
 export interface GenerateInput {
@@ -103,6 +105,7 @@ export class Gateway {
     this.#enter('idle', true);
   }
 
+  get shared(): boolean { return this.#options.shared === true; }
   get state(): State { return this.#state; }
   get history(): readonly { readonly state: State; readonly at: string }[] { return this.#history.map((h) => ({ ...h })); }
 
@@ -320,8 +323,7 @@ export class Gateway {
       const stopped = await this.#stop(iterator);
       // unload() may already have moved on while the stream was stopping.
       if (this.#is('generating')) {
-        // A limit that the caller chose is like a cancellation. Only at the limit of the profile is the backend itself too slow.
-        const chosen = refusal.code === 'CANCELLED' || (refusal.code === 'WALL_BUDGET_EXCEEDED' && maxWallMs < limits.maxWallMs);
+        const chosen = refusal.code === 'CANCELLED' || (this.shared && refusal.code === 'WALL_BUDGET_EXCEEDED' && maxWallMs < limits.maxWallMs);
         if (stopped && (chosen || RECOVERABLE.has(refusal.code))) this.#enter('ready');
         else await this.unload();
       }

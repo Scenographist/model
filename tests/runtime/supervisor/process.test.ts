@@ -62,7 +62,6 @@ describe('a real process with no model', { skip: NEEDS_SANDBOX, concurrency: 3 }
     assert.match(events(r.supervisor).join(), /host-files-visible/);
   });
 
-  const SHORT = { maxOutputTokens: 16, maxWallMs: 1500, maxResponseBytes: 65_536, loadMs: 30_000, unloadMs: 10_000 };
   const failures: [string, string, string, RegExp][] = [
     ['oom', 'OUT_OF_MEMORY', 'closed', /ended:memory$/], ['crash', 'RUNTIME_UNREACHABLE', 'closed', /ended:crashed$/], ['stall', 'WALL_BUDGET_EXCEEDED', 'closed', /ended:requested$/],
     ['deaf', 'WALL_BUDGET_EXCEEDED', 'closed', /ended:requested$/], ['flood', 'RESPONSE_TOO_LARGE', 'closed', /ended:requested$/], ['malformed', 'PROTOCOL_ERROR', 'closed', /ended:requested$/],
@@ -70,9 +69,9 @@ describe('a real process with no model', { skip: NEEDS_SANDBOX, concurrency: 3 }
     ['redirect', 'REDIRECT_REFUSED', 'closed', /ended:requested$/], ['unsupported', 'HARDWARE_UNSUPPORTED', 'closed', /ended:requested$/],
   ];
   for (const [mode, code, state, last] of failures) it(`${mode}: ${code}, and nothing is left`, async () => {
-    const r = rig({ mode, profile: { limits: SHORT } });
+    const r = rig({ mode });
     await r.gateway.load();
-    const pid = r.backend.process!.pid!, a = await r.gateway.generate({ prompt: 'secret words', output: text });
+    const pid = r.backend.process!.pid!, a = await r.gateway.generate({ prompt: 'secret words', output: text, maxWallMs: 1500 });
     assert.deepEqual([a.ok, !a.ok && a.code, r.gateway.state, linux.usage(pid)], [false, code, state, null]);
     assert.match(events(r.supervisor).join(), last);
     // No other runtime is tried.
@@ -100,7 +99,7 @@ describe('a real process with no model', { skip: NEEDS_SANDBOX, concurrency: 3 }
   it('waits for a slow start', async () => { const r = rig({ mode: 'slow' }); await r.gateway.load(); await r.gateway.unload(); assert.equal(r.gateway.state, 'closed'); });
 
   it('a caller can cancel, and the process can then answer again', async () => {
-    const r = rig({ mode: 'stall', profile: { limits: SHORT } });
+    const r = rig({ mode: 'stall' });
     await r.gateway.load();
     const stop = new AbortController(), asked = r.gateway.generate({ prompt: 'p', output: text, signal: stop.signal });
     setTimeout(() => stop.abort(), 100);
@@ -108,10 +107,8 @@ describe('a real process with no model', { skip: NEEDS_SANDBOX, concurrency: 3 }
     assert.deepEqual([!a.ok && a.code, r.gateway.state, r.backend.process!.state], ['CANCELLED', 'ready', 'running']);
     // The next count waits until the worker says that it is idle.
     const again = await r.gateway.generate({ prompt: 'p', output: text, maxWallMs: 300 });
-    // The caller chose that limit. At the one of the profile the process is ended.
-    assert.deepEqual([!again.ok && again.code, r.gateway.state, r.backend.process!.state], ['WALL_BUDGET_EXCEEDED', 'ready', 'running']);
-    const last = await r.gateway.generate({ prompt: 'p', output: text });
-    assert.deepEqual([!last.ok && last.code, r.gateway.state], ['WALL_BUDGET_EXCEEDED', 'closed']);
+    assert.equal(!again.ok && again.code, 'WALL_BUDGET_EXCEEDED');
+    assert.equal(r.gateway.state, 'closed');
   });
 
   it('a log full of prompts is counted and dropped', async () => {

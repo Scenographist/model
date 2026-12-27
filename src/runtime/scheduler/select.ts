@@ -28,7 +28,7 @@ export interface RuntimeOption {
   readonly lanes: number;
   /** `forced`: the runtime can only write what fits the schema. `checked`: a wrong answer is refused afterwards. */
   readonly structured: 'forced' | 'checked';
-  /** New gateways, one for each lane. It starts nothing. */
+  /** New gateways, one for each lane, made with `shared`. It starts nothing. */
   readonly open: () => readonly Gateway[];
 }
 

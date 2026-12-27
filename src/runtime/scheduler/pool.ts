@@ -87,7 +87,8 @@ export class WarmPool {
       await this.#drop(oldest, new Refusal('EVICTED', 'the model was unloaded'));
     }
     const gateways = option.open();
-    if (gateways.length !== option.lanes || !gateways.length) throw new Refusal('PROTOCOL_ERROR', 'the option did not open its lanes');
+    // Without `shared`, one caller with a short limit would end the model of the others.
+    if (gateways.length !== option.lanes || !gateways.length || !gateways.every((g) => g.shared)) throw new Refusal('PROTOCOL_ERROR', 'the option did not open its lanes for sharing');
     const loaded = (async () => {
       const all = await Promise.allSettled(gateways.map((g) => g.load())), bad = all.find((r) => r.status === 'rejected');
       if (bad) throw bad.reason;

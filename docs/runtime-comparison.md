@@ -66,7 +66,7 @@ Of what is left, the smallest model wins. A larger one never wins for being fast
 - One model is loaded or unloaded at a time. Until that is done, new requests wait, also those for a model that is already loaded.
 - Each lane has one request, and a limited number may wait.
 - Permission is checked again at every request, for the loaded model and for the grant of whoever asks. After a revocation the model is unloaded and those who wait are refused. That happens at the next request, when somebody calls `recheck`, or at the latest when the model has been idle for its time.
-- A time limit that a caller chose ends only that request. At the limit of the profile the runtime itself counts as failed.
+- A time limit that a caller chose ends only that request, because the pool takes only gateways made with `shared`. At the limit of the profile the runtime itself counts as failed.
 - When the requests of a grant are spent, the answers that were already paid for may finish. Whoever waits is refused, and the model is unloaded when the last one is back.
 - **When a runtime fails, nothing else takes over.** It is not started again until there is a new grant. The same grant signed again does not count.
 
