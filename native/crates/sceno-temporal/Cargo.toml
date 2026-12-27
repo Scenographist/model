@@ -1,0 +1,27 @@
+[package]
+name = "sceno-temporal"
+description = "Exact show clocks, cue order, and gain, offset and drift of signals (#241)."
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.97"
+publish = false
+
+# Its own workspace until the shared one of #217 is on main.
+[workspace]
+
+[dev-dependencies]
+# Without float_roundtrip some numbers are read one unit in the last place off.
+serde_json = { version = "=1.0.157", features = ["float_roundtrip"] }
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+
+[profile.release]
+overflow-checks = true
+lto = "thin"
+codegen-units = 1
