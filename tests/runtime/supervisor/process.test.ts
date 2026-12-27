@@ -12,7 +12,7 @@ import { buildDigestOf, launchDigestOf, treeDigest } from '../../../src/runtime/
 import { linux, type Platform } from '../../../src/runtime/supervisor/platform.ts';
 import { MAX_CRASHES, proveIsolation, Supervisor } from '../../../src/runtime/supervisor/process.ts';
 import { ManualClock, systemClock } from '../../../src/core/clock.ts';
-import { type WorkerRig, workerRig, type WorkerRigOptions } from '../../../src/testing/native-worker.ts';
+import { type WorkerRig, whenWriting, workerRig, type WorkerRigOptions } from '../../../src/testing/native-worker.ts';
 import { NEEDS_SANDBOX, refusal, running, until } from './helpers.ts';
 
 installNetworkGuard('local-only', { relax: true });
@@ -135,9 +135,9 @@ describe('a real process with no model', { skip: NEEDS_SANDBOX, concurrency: 3 }
     // It has one second, which is less than an answer may take.
     const clock = new ManualClock(), r = rig({ mode: 'stall', clock, grant: { expiresAt: clock.now() + 1000 } });
     await r.gateway.load();
-    const pid = r.backend.process!.pid!, asked = r.gateway.generate({ prompt: 'p', output: text });
-    setTimeout(() => take(r, clock), 100);
-    const a = await asked;
+    const pid = r.backend.process!.pid!;
+    whenWriting(r, () => take(r, clock));
+    const a = await r.gateway.generate({ prompt: 'p', output: text });
     assert.deepEqual([a.ok, !a.ok && a.code, r.gateway.state, r.backend.process!.state, linux.usage(pid)], [false, 'NOT_AUTHORIZED', 'closed', 'stopped', null]);
     assert.match(events(r.supervisor).join(), /ended:revoked$/);
   });
