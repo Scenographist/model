@@ -214,6 +214,11 @@ def test_no_answer_has_a_reason() -> None:
     unknown = replace(TASK, constraints=(Constraint("min-clearance", ("case", "lamp"), None),))
     p = World(unknown).ask(request(unknown))
     assert p["reason"] == "unknown-requirement" and p["evidence"]["ranking"]["response"]["questions"]
+    # Without a wish, the solver finds nothing better. The open question is still the reason.
+    silent = replace(unknown, objectives=())
+    p = World(silent).ask(request(silent))
+    assert (p["status"], p["reason"]) == ("abstained", "unknown-requirement")
+    assert p["evidence"]["ranking"]["response"]["questions"]
     calm = replace(TASK, constraints=(), objectives=())
     assert World(calm).ask(request(calm))["reason"] == "nothing-better"
     assert World(solver=None).ask(request())["reason"] == "solver-unavailable"
