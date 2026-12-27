@@ -1,5 +1,7 @@
 # All native branches together
 
+[handoff.md](handoff.md) has the order to merge and what the owner decides.
+
 `scripts/rehearse-stack.mjs` puts the open branches together in a throwaway repository, and says what fits, what conflicts and what fails (#287). It pushes nothing, asks no network, and changes nothing in this repository: no branch, no worktree, no file.
 
 ```bash
@@ -10,7 +12,7 @@ git fetch origin
 node scripts/rehearse-stack.mjs --manifest contracts/testing/native-stack.v1.json --offline --out ../rehearsal
 ```
 
-It takes about twenty seconds. With `--stages all` it also runs every check, which takes about 45 minutes on four cores. `--stages locks,rust-gpu-debug` runs only those; the names are in the manifest.
+It takes about twenty seconds. With `--stages all` it also runs every check, which takes about 25 minutes on four cores. `--stages locks,rust-gpu-debug` runs only those; the names are in the manifest.
 
 **Every check runs code of the branches.** They see no settings, no home folder and no credentials of yours, and the package managers are told to stay offline. That is no sandbox: read a branch before you run it, and never do this where secrets lie around.
 
@@ -59,7 +61,7 @@ The throwaway repository is removed at the end, also after Ctrl+C. With `--keep`
 
 27 December 2026, 52 pull requests on main at `42bf2e53`.
 
-**Merged one after the other** (twice, both times tree `f68b337f`): 45 fit. One was already inside another. Six conflict, and all of them in lists that several branches add to:
+**Merged one after the other** (twice, both times tree `957bd35d`): 43 fit. One was already inside another. Eight conflict, and all of them in lists or records that several branches add to:
 
 | Pull request | File | How it is solved |
 | --- | --- | --- |
@@ -67,8 +69,23 @@ The throwaway repository is removed at the end, also after Ctrl+C. With `--keep`
 | [256](https://github.com/Scenographist/model/pull/256), [270](https://github.com/Scenographist/model/pull/270), [285](https://github.com/Scenographist/model/pull/285) | `native/Cargo.toml` and `Cargo.lock` | Keep one line for each crate, and let Cargo write the lock |
 | [277](https://github.com/Scenographist/model/pull/277) | `ml/pyproject.toml`, the CUDA one, and `uv.lock` | Keep the groups of both, and let uv write the locks |
 | [283](https://github.com/Scenographist/model/pull/283) | `scripts/product-tests.ts` | Keep one line for each test |
+| [267](https://github.com/Scenographist/model/pull/267), [303](https://github.com/Scenographist/model/pull/303) | `docs/closure-packets.md` | Take the file of [210](https://github.com/Scenographist/model/pull/210). It holds what both add, and a program writes it |
 
 **The solved tree** is [296](https://github.com/Scenographist/model/pull/296), with [297](https://github.com/Scenographist/model/pull/297), [301](https://github.com/Scenographist/model/pull/301) and [308](https://github.com/Scenographist/model/pull/308) on top.
 
-The checks on this tree are running.
+**The checks on the solved tree** all pass, at `d50a2cfa` in 25 minutes. `--verify` accepts the receipt.
+
+| Check | Passed | Failed | Skipped |
+| --- | ---: | ---: | ---: |
+| TypeScript, without the product | 3,608 | 0 | 173 |
+| TypeScript with the product at the pin | 4,113 | 0 | 25 |
+| Rust, debug and optimised, five workspaces | 890 | 0 | 2 |
+| of these, shaders on a software driver | 56 | 0 | 0 |
+| Rust side of the protocol | 13 | 0 | 0 |
+
+Also passed: Python with its format, types and about 770 tests, its side of the protocol, `npm run check`, `doctor`, and all seven locks.
+
+By hand on the same tree, because they need more than the rehearsal gives them: 17 tests with a browser, 3 with Python and the product together, and 17 of the job program with product main. All pass. The two job programs came out byte for byte as on the machine of their author.
+
+**Not run:** 14 tests of the offline renderer (Blender is not here), the receiving applications, and everything that needs a GPU, a Mac or weights.
 

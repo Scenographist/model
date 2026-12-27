@@ -11,7 +11,7 @@
  },
  "candidate": {
   "pullRequest": 308,
-  "head": "8889ce73601f86c7fee033a000f17d91c7497429"
+  "head": "d50a2cfa13202f83f7cbbd2ef152cea8ea97410a"
  },
  "samePatch": [
   [
@@ -56,7 +56,7 @@
   {
    "number": 260,
    "branch": "s06/native-ci",
-   "head": "d5b35b3ef3fcf80f87fe4fd5357ac1b3acd1bfe0",
+   "head": "7cabfc61662934523a2663589b93395e4b9b5024",
    "baseBranch": "main",
    "base": "42bf2e533b61aeea62765c919a43f06a724b6461",
    "dependsOn": [],
@@ -65,9 +65,9 @@
   {
    "number": 210,
    "branch": "s06/stage-refresh",
-   "head": "d63108bb956376774b81c52c3496d2f6cad6d0b8",
+   "head": "8d6144862c9b44b651c9c4b54cba6fcb9831be0d",
    "baseBranch": "main",
-   "base": "c4ea596723d05808fdcb3a74f9fd38507cbbec92",
+   "base": "42bf2e533b61aeea62765c919a43f06a724b6461",
    "dependsOn": [],
    "packages": []
   },
@@ -368,7 +368,7 @@
   {
    "number": 252,
    "branch": "claude/237-ray-boxes",
-   "head": "fb305c672be0849004e2778fc9d776627373122f",
+   "head": "771f663820b92d654a9762aea90b5161bc303ee3",
    "baseBranch": "main",
    "base": "42bf2e533b61aeea62765c919a43f06a724b6461",
    "dependsOn": [],
@@ -377,7 +377,7 @@
   {
    "number": 251,
    "branch": "claude/216-gpu-capabilities",
-   "head": "dab0b759e0d87e6dcefc79371683c89f721c0a47",
+   "head": "7efc9f5fe59040d4e9d34363ed7b726d813812bd",
    "baseBranch": "main",
    "base": "42bf2e533b61aeea62765c919a43f06a724b6461",
    "dependsOn": [],
@@ -419,13 +419,12 @@
   {
    "number": 282,
    "branch": "claude/244-worker",
-   "head": "eb7ad2aa2cdbf9861109373d148549fc039be039",
+   "head": "09f1e4732e904d67da7dc9b97f1068df4b97ae9a",
    "baseBranch": "main",
    "base": "42bf2e533b61aeea62765c919a43f06a724b6461",
    "dependsOn": [],
    "packages": [
-    "cargo:sceno-job",
-    "cargo:sceno-simulation"
+    "cargo:sceno-job"
    ]
   },
   {
