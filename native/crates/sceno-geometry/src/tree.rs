@@ -2,8 +2,29 @@
 
 use crate::Aabb;
 use sceno_types::{Error, P3, Result, Work, reserve};
+use std::cmp::Ordering;
+use std::collections::BinaryHeap;
 
 const LEAF: usize = 4;
+
+/// An item with its value, in order of the value and then of the number.
+struct Kept<T>((u32, f64, T));
+impl<T> Ord for Kept<T> {
+    fn cmp(&self, o: &Self) -> Ordering {
+        self.0.1.total_cmp(&o.0.1).then(self.0.0.cmp(&o.0.0))
+    }
+}
+impl<T> PartialOrd for Kept<T> {
+    fn partial_cmp(&self, o: &Self) -> Option<Ordering> {
+        Some(self.cmp(o))
+    }
+}
+impl<T> PartialEq for Kept<T> {
+    fn eq(&self, o: &Self) -> bool {
+        self.cmp(o).is_eq()
+    }
+}
+impl<T> Eq for Kept<T> {}
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Node {
@@ -119,11 +140,13 @@ impl Tree {
     ) -> Result<()> {
         out.clear();
         let Some(root) = self.nodes.first().and_then(|n| low(&n.bounds)).filter(|_| k > 0) else { return Ok(()) };
+        // The worst one is on top, so a new one costs few steps for any `k`.
+        let mut kept = BinaryHeap::<Kept<T>>::new();
         let mut stack = vec![(root, 0u32)];
         while let Some((at_least, i)) = stack.pop() {
             work.tick()?;
             // One that is equal can still win by its number.
-            if out.len() == k && at_least > out[k - 1].1 {
+            if kept.len() == k && kept.peek().is_some_and(|w| at_least > w.0.1) {
                 continue;
             }
             let n = &self.nodes[i as usize];
@@ -131,10 +154,11 @@ impl Tree {
                 for item in &self.items[n.at as usize..(n.at + n.count) as usize] {
                     work.tick()?;
                     if let Some((v, more)) = value(*item, &self.boxes[*item as usize], work)? {
-                        let at = out.partition_point(|x| x.1.total_cmp(&v).then(x.0.cmp(item)).is_lt());
-                        if at < k {
-                            out.truncate(k - 1);
-                            out.insert(at.min(out.len()), (*item, v, more));
+                        let new = Kept((*item, v, more));
+                        if kept.len() < k {
+                            kept.push(new);
+                        } else if let Some(mut worst) = kept.peek_mut().filter(|w| new < **w) {
+                            *worst = new;
                         }
                     }
                 }
@@ -147,6 +171,7 @@ impl Tree {
             }
             stack.extend(near.iter().filter_map(|(v, c)| v.map(|v| (v, *c))));
         }
+        out.extend(kept.into_sorted_vec().into_iter().map(|x| x.0));
         Ok(())
     }
     pub fn len(&self) -> usize {
