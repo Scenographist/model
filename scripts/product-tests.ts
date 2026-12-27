@@ -30,6 +30,8 @@ export const EXPECTED: readonly { readonly test: string; /** A variable, or a fi
   { test: 'a software-rasterized viewport repeats, reports itself as software, and survives a real context loss', unless: 'SCENO_PLAYWRIGHT', why: 'It needs a browser.' },
   { test: 'a golden scene drawn wrong in one way at a time', unless: 'SCENO_PLAYWRIGHT', why: 'It needs a browser.' },
   { test: 'the applications give the recorded results again', unless: 'SCENO_RECEIVERS', why: 'It needs the receiving applications. docs/receiver-qualification.md says how to run it.' },
+  ...['the program gives the digest, the counts, the verdict and the volume of the reference', 'the program refuses with the codes of the reference and goes on']
+    .map((test) => ({ test, unless: 'native/target/release/sceno-native', why: 'It needs the built Rust program. The workflow Native builds it and runs these.' })),
   ...['mesh.unionVolume', 'mesh.intersectionVolume', 'polygon.offsetArea'].map((test) => ({ test, unless: null, reason: 'the product has no such operation', why: 'The pinned product does not offer it. The exact reference runs it.' })),
 ];
 
