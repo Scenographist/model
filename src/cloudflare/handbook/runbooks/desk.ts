@@ -43,7 +43,7 @@ export class Desk {
     if (facts['wanted'] === 'old') this.#wanted = OLD; if (facts['build'] === 'success') this.sim.drift(idFor('build', TENANT, ENV, 2), { build_outcome: 'success' });
     if (facts['cost']) this.sim.drift(idFor('usage', TENANT, ENV, 1), { cost: Number(facts['cost']) });
     if (facts['foreign'] === 'yes') this.sim.drift(idFor('worker', TENANT, ENV), { name: 'gallery-app' });
-    let last: AuditEntry | null = null; this.#governor = new Governor({ inventory, now, audit: { append: (e) => { last = e; }, last: () => last } }); this.#governor.install({ ref: 'policy-1', tenant: TENANT, environment: ENV, mode: 'supervised', owner: 'person:owner', optIn: { person: 'person:owner', at: now() }, startsAt: now(), expiresAt: now() + 86_400_000, staleAfterMs: 60_000, cooldownMs: 60_000, maxAttempts: 3, callsPerRefresh: 1, dailyCalls: 10 });
+    let last: AuditEntry | null = null; this.#governor = new Governor({ inventory, now, audit: { append: (e) => { last = e; }, last: () => last } }); this.#governor.install({ ref: 'policy-1', tenant: TENANT, environment: ENV, mode: 'supervised', owner: 'person:owner', approvers: ['person:owner'], optIn: { person: 'person:owner', at: now() }, startsAt: now(), expiresAt: now() + 86_400_000, staleAfterMs: 60_000, cooldownMs: 60_000, maxAttempts: 3, callsPerRefresh: 1, dailyCalls: 10 });
     if (facts['jobs'] === 'waiting') { this.sim.clock.advance(120_000); this.#governor.tick([{ ref: 'signal-1', tenant: TENANT, environment: ENV, kind: 'inventory-stale', resourceRef: 'worker-api', at: now(), ageMs: 120_000 }]); }
   }
   async #ask(probe: string, method: Method, path: string, body?: Json, slot: 'read' | 'develop' = 'read', as?: { ref: string; secret: string }): Promise<Answer> {
