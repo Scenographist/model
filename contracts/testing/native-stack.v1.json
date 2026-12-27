@@ -11,7 +11,7 @@
  },
  "candidate": {
   "pullRequest": 308,
-  "head": "e9f10e0bf996b4b1892b76d16c55d19232e4f62b"
+  "head": "d1db6c74bbba4e6de246a5c00b131ef35c7d5d2b"
  },
  "samePatch": [
   [
@@ -45,7 +45,7 @@
   {
    "number": 210,
    "branch": "s06/stage-refresh",
-   "head": "f02836c8cf8f56cd5d5aa267bf3dd6e20a760e9e",
+   "head": "e252182a1f50d293e8677a1f782ac1340317f521",
    "baseBranch": "main",
    "base": "ec6d097ebdfe9f7e7e487245bd21e62c5c57e15f",
    "dependsOn": [],
@@ -359,7 +359,7 @@
   {
    "number": 267,
    "branch": "claude/239-render",
-   "head": "8394739aa09ebcdd63f06ba2bdbd3f1f2e594b89",
+   "head": "b26d2db4c2953736ff043078f3d7f1a88bd018ce",
    "baseBranch": "main",
    "base": "42bf2e533b61aeea62765c919a43f06a724b6461",
    "dependsOn": [],
