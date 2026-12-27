@@ -62,6 +62,16 @@ test('a failure ends its cell, is counted, and memory that ran out blocks the la
   assert.deepEqual(['REAL_MODEL_DISABLED', 'ADMISSION_REVOKED', 'INSUFFICIENT_MEMORY', 'LOAD_TIMEOUT'].map(stateOf), ['blocked', 'blocked', 'unsupported', 'failed']);
 });
 
+test('the first text is reported once, without the text, and a caller that throws changes nothing', async () => {
+  const session = subject('one').open(64, 1);
+  assert.ok('gateways' in session);
+  const [g] = session.gateways, calls: unknown[][] = [];
+  await g!.load();
+  const a = await g!.generate({ prompt: 'x', output: { kind: 'text' }, onFirstText: (...given: unknown[]) => { calls.push(given); throw new Error('mine'); } });
+  assert.deepEqual([a.ok && a.output, calls], [{ kind: 'text', text: 'a b c d' }, [[]]]);
+  await g!.unload();
+});
+
 test('runtimes are compared only when they served the same thing', async () => {
   const { cells } = await runServing([subject('one'), subject('two')], { ...PLAN, contexts: [64], concurrency: [1] }, HOST);
   const [same] = compareRuntimes({ cells });
