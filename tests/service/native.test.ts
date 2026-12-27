@@ -112,6 +112,26 @@ test('a mesh with a hole or an impossible corner is no proposal, and costs nothi
   }
 });
 
+test('no mesh hides from the check, and what is half a mesh or none is refused', async () => {
+  const { r } = route('off'), check = async (value: unknown, without?: 'refuse' | 'allow'): Promise<string | null> => (await meshReview(r, without)(value, { caller: { accountId: 'a', projectId: 'p' } } as Parameters<Review>[1], new AbortController().signal))?.code ?? null;
+  const CROSSED = { vertices: [...BOX.vertices, ...BOX.vertices.map((v) => v.map((x) => x + 0.5))], triangles: [...BOX.triangles, ...BOX.triangles.map((t) => t.map((i) => i + 8))] };
+  const fine = (n: number): unknown => ({ vertices: Array.from({ length: n * 8 }, (_, i) => { const v = BOX.vertices[i % 8] as number[]; return [(v[0] as number) + 2 * Math.floor(i / 8), v[1], v[2]]; }), triangles: Array.from({ length: n * 12 }, (_, i) => (BOX.triangles[i % 12] as number[]).map((k) => k + 8 * Math.floor(i / 12))) });
+  assert.deepEqual([
+    await check({ mesh: BOX }), await check({ mesh: { ...BOX, holes: [OPEN] } }), await check([BOX, { parts: { deep: OPEN } }]), await check(CROSSED),
+    await check({ positions: BOX.vertices, indices: BOX.triangles }), await check(JSON.stringify(BOX)), await check({ cue: 1 }, 'allow'),
+    await check({ vertices: BOX.vertices }), await check({ ...BOX, triangles: { 0: [0, 1, 2] } }), await check({ ...BOX, vertices: BOX.vertices.map(() => null) }), await check(fine(53)),
+  ], [null, 'MESH_NOT_CLOSED', 'MESH_NOT_CLOSED', 'MESH_NOT_SOLID', 'MESH_NOT_FOUND', 'MESH_NOT_FOUND', null, 'MESH_REFUSED', 'MESH_REFUSED', 'MESH_REFUSED', 'MESH_TOO_LARGE']);
+});
+
+test('the active path refuses the same impossible meshes as the present one', async () => {
+  const bad = [[0, 1.5, 2], [0, 4294967297, 2], [0, '1', 2]].map((t) => ({ ...BOX, triangles: [t, ...BOX.triangles.slice(1)] })), ragged = { ...BOX, vertices: [[0, 0, 0, 1], [0, 0], ...BOX.vertices.slice(2)] }, empty = { ...BOX, vertices: [[null, 0, 0], ...BOX.vertices.slice(1)] };
+  for (const stage of built ? (['off', 'active'] as const) : (['off'] as const)) {
+    const { r } = route(stage);
+    for (const mesh of [...bad, ragged, empty]) assert.equal((await meshReview(r)({ mesh }, { caller: { accountId: 'a', projectId: 'p' } } as Parameters<Review>[1], new AbortController().signal))?.code, 'MESH_REFUSED', stage);
+    assert.equal(r.tripped('mesh.topology'), null);
+  }
+});
+
 test('a check that breaks, hangs or is cancelled never lets a proposal through', async () => {
   const outcome = async (review: Review, during?: (send: Awaited<ReturnType<typeof start>>['send'], t: string) => Promise<unknown>): Promise<string> => {
     const { send } = await start(proposal(BOX), review), t = body(), answer = send(t);

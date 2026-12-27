@@ -6,7 +6,7 @@ Nothing native answers a user today. `contracts/native-compute/stages.v1.json` s
 
 1. The product sends a signed request to the model service (`contracts/model-service`, unchanged).
 2. The gateway decides whether a model may run. At present that means fixtures only.
-3. The proposal goes to a review before it is signed (`src/service/mesh-review.ts`). The review can stop a proposal with a code. It cannot change one.
+3. The proposal goes to a review before it is signed (`src/service/mesh-review.ts`). The review can stop a proposal with a code. It cannot change one. A proposal in which it finds no mesh is refused, unless the service is set up to allow that.
 4. The review asks its questions through `src/native/route.ts`, which picks the TypeScript or the native path.
 5. The product verifies the signature, checks the proposal with its own code, shows a preview, and commits only after a person agrees.
 
@@ -21,9 +21,10 @@ The service has no way to write to a scene, an account or a bill. Without the `r
 | canary | the native path for a share of the projects, if both agree | the present path, each time |
 | active | native path | the present path when the native one fails |
 
-- `canary` and `active` need an approval: a person, a date, the digest of one program and the digest of the receipt they looked at. A new build of the program falls back to `shadow`.
+- `canary` and `active` need an approval: a person, a date, the digest of one program and the digest of the receipt they looked at. A new build of the program falls back to `shadow`. The file is read again at each start, and another file than the named one does not start. Between that reading and the start there is a short gap, so the service must not be able to write to the file.
+- What the present path refuses as input is refused on every path. A native answer has to have the exact form, and its counts have to fit each other and the mesh.
 - Each capability moves on its own. There is no switch for everything.
-- One difference switches a capability off, and so do three failures in a row. It stays off until the service is started again, so look at the log first.
+- One difference switches a capability off, and so do three failures in a row. It stays off until the service is started again, so look at the log first. A comparison or a log that breaks never changes the answer.
 - An operation with a known fault cannot leave `shadow`, whatever the approval says.
 
 ## Where each operation stands
@@ -31,9 +32,11 @@ The service has no way to write to a scene, an account or a bill. Without the `r
 | Operation | Correct | Fast enough | Next |
 | --- | --- | --- | --- |
 | `mesh.topology` | Agrees with every counted case | No. For 10,000 faces it takes twice the time of the TypeScript baseline, and for 100,000 about the same. The limits were 1 and 3 times faster | Keep TypeScript. A faster version of the present reference helps more than a move |
-| `mesh.solid` | No. It accepts some meshes that overlap themselves, and the TypeScript reference does too | Within its limit: about half a second for 100,000 faces | Repair both first. Session 02 has the example |
+| `mesh.solid` | No. It accepts some meshes that overlap themselves, and the TypeScript reference does too | Within its limit: about half a second for 100,000 faces. The TypeScript check stops at 632 faces | Repair both first. Session 02 has the example |
 | planner and ranker in Python | Only a fixture exists | Not measured | Needs approved weights and the runtime of the pull requests about admission and supervision |
 | GPU kernels | Tested on a software renderer only | Not measured | Needs a machine with a GPU |
+
+The exact TypeScript check of `mesh.solid` compares every pair of faces and stops at 200,000 pairs. So a mesh with more than 632 faces is refused with `MESH_TOO_LARGE` when the review is on, and `shadow` gives no evidence for it: the log says `PRESENT_REFUSED`. For larger meshes the only independent check so far is the one mesh of the benchmark, whose volume is known from a formula.
 
 The baseline answers fewer questions than the Rust kernel: it does not count vertices at equal positions or faces with three corners in line. So the kernel does more work in its time. The receipts are in `benchmarks/native/receipts`.
 
