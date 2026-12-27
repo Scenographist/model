@@ -206,10 +206,10 @@ export function solidDefect(m: Mesh): SolidDefect | null {
   if (t.boundaryEdges) return 'open';
   if (t.nonManifoldEdges || t.nonManifoldVertices) return 'non-manifold';
   if (t.inconsistentEdges) return 'inconsistent-orientation';
-  if (selfIntersection(m)) return 'self-intersection';
+  if (selfIntersection(m) || crossesAlongSides(m)) return 'self-intersection';
   const parts = shells(m);
   if (parts.length === 1) return signedVolumeQ(m).sign() > 0 ? null : 'inward-orientation';
-  // The total can be positive although one shell is counted wrongly. Shells that do not cross are each wholly inside or outside another one,
+  // The total can be positive although one shell is counted wrongly. Shells that do not cross can touch at corners and sides. They are each wholly inside or outside another one,
   // so one point of each is enough: an outward shell has to lie outside the solid, a cavity inside it. Only then is every point counted 0 or 1 times.
   const v = m.vertices.map(q3), faces = parts.map((p) => p.triangles.map((x) => x.map((i) => v[i]!) as unknown as Tri)), third = new Q(1n, 3n);
   for (const [i, p] of parts.entries()) {
@@ -217,6 +217,28 @@ export function solidDefect(m: Mesh): SolidDefect | null {
     if (signedVolumeQ(p).sign() > 0) { if (depth !== 0) return 'nested-shell'; } else if (depth !== 1) return 'inward-orientation';
   }
   return null;
+}
+/**
+ * Whether surfaces pass through each other exactly along sides at equal positions. No pair of faces shows it, because each pair meets only where it
+ * may. Around such a side the faces of two surfaces take turns if these cross. For closed manifold meshes without another crossing.
+ */
+function crossesAlongSides(m: Mesh): boolean {
+  const v = m.vertices.map(q3), name = v.map((p) => p.join()), places = new Map<string, { from: Q3; to: Q3; faces: { side: string; apex: Q3 }[] }>();
+  for (const t of m.triangles) for (let k = 0; k < 3; k++) {
+    const i = t[k]!, j = t[(k + 1) % 3]!, [a, b] = name[i]! < name[j]! ? [i, j] : [j, i], at = `${name[a]};${name[b]}`;
+    const place = places.get(at) ?? { from: v[a]!, to: v[b]!, faces: [] };
+    place.faces.push({ side: i < j ? `${i},${j}` : `${j},${i}`, apex: v[t[(k + 2) % 3]!]! }); places.set(at, place);
+  }
+  for (const { from, to, faces } of places.values()) {
+    if (faces.length < 3) continue;
+    // Turning around the side from the first face: that face, the half turn after it, straight on, the half turn before it.
+    const zero = faces[0]!.apex, part = (p: Q3) => (eq3(p, zero) ? 0 : [3, 2, 1][orient3(from, to, zero, p) + 1]!);
+    faces.sort((a, b) => part(a.apex) - part(b.apex) || -orient3(from, to, a.apex, b.apex));
+    const open: string[] = [];
+    for (const { side } of faces) if (open.at(-1) === side) open.pop(); else open.push(side);
+    if (open.length) return true;
+  }
+  return false;
 }
 /** The parts of a mesh that no edge joins. */
 function shells(m: Mesh): Mesh[] {
