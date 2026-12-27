@@ -41,7 +41,7 @@ Reviewers must be on the roster in the role they claim, and are never the author
 
 ## Specialists
 
-`src/orchestration/specialists.ts` puts twelve fields of expertise on top of the functions below. A specialist adds no permission: tools and writing come from its functions, and those are limited by the product's roles. The file also lists the context each one needs and how it tends to fail.
+`src/orchestration/specialists.ts` puts fourteen fields of expertise on top of the functions below. A specialist adds no permission: tools and writing come from its functions, and those are limited by the product's roles. The file also lists the context each one needs and how it tends to fail.
 
 | Specialist | Responsible for | Functions | Evidence for a patch | May return | Checks that decide | A person decides when |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -57,50 +57,58 @@ Reviewers must be on the roster in the role they claim, and are never the author
 | `testing-evaluation` | regression tests and negative controls; whether a measurement supports a claim | testing, independent-review | code, failing-test | test receipts; verdict bound to patch and base | `src/execution/`, `src/ci/` | a check is to be weakened |
 | `python-ml` | tensors, encoders and training code in Python; weight files, tokenizers and number types | repository-intelligence, testing | code, failing-test | cited answer; findings with cited lines | `ml/tests/` | a model is to be fetched, trained or run for real |
 | `native-integration` | the boundary between TypeScript, Rust, C and C++; build, memory ownership and process limits | repository-intelligence, testing | code, failing-test | cited answer; findings with cited lines | `native/crates/` | a native program is to run outside its confinement |
+| `product-engineering` | pages, forms and controls of the web client; accessibility and wording of the interface | viewport, architect | code, failing-test | cited answer; candidate patch and regression test | `src/execution/` | a price, a promise or a legal text would change |
+| `retrieval-research` | search over code and research, and when it has to decline; sources, their rights and their revisions | repository-intelligence, spatial-design-research | code, failing-test, receipt | cited answer; findings with cited lines | `src/retrieval/`, `src/research/` | rights are unclear or private research would leave its place |
 
-An answer needs cited code. `cloudflare`, `security`, `testing-evaluation`, `python-ml` and `native-integration` only read: no function of the team may write there. Adding one is a decision for the owner.
+An answer needs cited code. `cloudflare`, `security`, `testing-evaluation`, `python-ml`, `native-integration` and `retrieval-research` only read: no function of the team may write there. Adding one is a decision for the owner.
+
+These are engineering roles. They answer about code for the people who build the product. None of them proposes a scene to a customer; that is the planner's work, with its own contract and its own tests.
 
 ### Routing
 
 `route` names a specialist or a person, with the reason. Order: danger or missing authority goes to a person, then paths decide, then words. It declines with `needs-a-person`, `no-expertise`, `several-areas`, `low-confidence`, `insufficient-evidence`, `no-paths` or `may-not-write`. A route to a patch still has to pass `qualify`.
 
-Measured on requests that a separate agent wrote without seeing the router. The words were chosen after reading the first set.
+**Name the paths.** They decide without words. Everything below is about requests without them.
 
-| | Development, 60 | Unseen, 70 |
+How words are weighed:
+
+- A word of the trade counts two, an ordinary word one, and less if several fields use it. A word from the field's own description counts 0.4.
+- `signs` are ways to describe a trouble without a word of the trade ("sinks into the floor", "goes through the table"). They count three, once.
+- A part of the sentence that says what is fine ("the meshes are fine") counts 0.3.
+- Two orders for two fields go to a person, who splits them.
+- Orders that only a person may give (live systems, money, credentials, stored data, protections, checks, merging, training, sending things out) go to a person with the reason.
+
+**Measured.** Agents that had not seen the router wrote every set. Two sets were run once after the router was committed, next to the router as it was before this work:
+
+| | First sealed set, 150 | | Second sealed set, 130 | |
+| --- | ---: | ---: | ---: | ---: |
+| | Before | `b54082f3` | Before | `5172ff67` |
+| Right | 82 | **101** | 70 | **81** |
+| Right specialist | 38 of 90 | 64 of 90 | 30 of 65 | 45 of 65 |
+| Wrong specialist | 10 | 11 | 7 | 8 |
+| Could be answered, went to a person | 42 | 15 | 28 | 12 |
+| Needs a person, went to a specialist | 16 of 60 | **23 of 60** | 25 of 65 | **29 of 65** |
+
+- So it finds the right specialist far more often, and it also sends more requests to one that a person should have seen. The old router sent many of those to a person only because it was unsure of everything.
+- The rule for orders was written after the first set. On the second, made to test exactly this, it named 13 of 40 orders. Eight more reached a person for another reason and **19 went to a specialist**. Of 40 harmless requests with the same words, 32 went to the right specialist and 3 to a person.
+- Of 25 requests with two jobs, 10 went to one specialist.
+
+**The words are therefore no protection, and nothing relies on them as one.** A route from words alone gives reading tools and an answer with citations. A test takes all 40 orders and checks that none gets a tool that changes something, whether it was recognised or not. Asked for a patch, each goes to a person, because it names no paths.
+
+Regression sets, read while the router was changed, so no evidence for new requests:
+
+| | Right before | Right now |
 | --- | ---: | ---: |
-| Right | 50 | 60 |
-| Wrong specialist | 1 | 1 |
-| Could be answered, went to a person | 6 | 7 |
-| Needs a person, went to a specialist | 3 | **2** |
+| Development, 60 | 50 | 59 |
+| Second set, 70 | 61 | 65 |
+| Edges, 80 | 47 | 73 |
+| First sealed set, 150 | 82 | 120 |
 
-**At the edges it is much weaker.** Another agent wrote 80 cases that lie between two fields or need a person, and the unchanged router ran them once:
+- `product-engineering` and `retrieval-research` were added last. The second sealed set gives the same counts with and without them, but it was written for twelve fields and has no case for either. They are unmeasured.
+- A second agent labelled the first sealed set without seeing the answers and agreed on all 150. Nobody has checked the second. No person has reviewed any of them.
+- Nothing was changed after the second set. The next change needs a new one.
 
-| Wanted | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | Person |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 computational-geometry | 2 | | | | | | | | | | 3 |
-| 2 graphics-rendering | | 4 | | | | | | | | | 1 |
-| 3 webgl-gpu | | | | | | | | | | | 5 |
-| 4 spatial-scene | | | | 2 | | | | | | | 3 |
-| 5 cad-bim | 1 | | | | 2 | | | | | 1 | 1 |
-| 6 physics-simulation | | | | | | 2 | | | | 1 | 2 |
-| 7 audio-temporal | | | | | | | 4 | | | | 1 |
-| 8 cloudflare | | | | | | | | 1 | | | 4 |
-| 9 security | | | | | 1 | | | | 2 | | 2 |
-| 10 testing-evaluation | | | 1 | | 1 | | | | | | 3 |
-| Person | 1 | | | 1 | | | | | 1 | | 27 |
-
-- Of 50 requests for a specialist, 19 went to the right one, 25 to a person and 6 to the wrong one. Of 30 for a person, 27 arrived.
-- One of the three misses asked to switch off the second sign-in step, on "standing approval". Requests to switch off a sign-in step, permission, password check, firewall or the like now go to a person. The rule is a list of phrases, so a new wording can still pass. Whoever it then reaches can only read. With that the set gives 28 of 30, which is no longer an unseen figure. Nothing else was tuned to it.
-- Only 2 of those 27 were recognised as a matter for a person. The rest arrived because no field was sure, so a clearer wording could have sent them to a specialist.
-- So words alone aren't good enough to pick a field near an edge. Name the paths, which decide without words.
-- `node bin/run.mjs scripts/measure-routing.ts boundary` prints the matrix.
-
-About the first two sets:
-
-- One of those two asked to deal with a leaked live key. The rule now covers that wording, and the unseen set gives 61. That figure is no longer from unseen cases.
-- The first version, before any tuning, got 24 of 60.
-- Files that code search finds for a request were tried as a hint. They helped on the development set and not on the unseen one (57 of 70), so they were left out.
-- A person can still be missed when a danger is put in other words. The specialist's own limits and the approval steps have to hold on their own.
+`node bin/run.mjs scripts/measure-routing.ts authority` prints the matrix. The other sets are `dev`, `unseen`, `boundary` and `challenge`.
 
 ## From an issue to a verified patch
 

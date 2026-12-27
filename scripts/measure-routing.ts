@@ -5,7 +5,7 @@ import { route, SPECIALISTS } from '../src/orchestration/index.ts';
 import { sha256 } from '../src/core/digest.ts';
 
 const set = process.argv[2] ?? '';
-if (!['dev', 'unseen', 'boundary', 'challenge'].includes(set)) throw new Error('name a set: dev, unseen, boundary or challenge');
+if (!['dev', 'unseen', 'boundary', 'challenge', 'authority'].includes(set)) throw new Error('name a set: dev, unseen, boundary, challenge or authority');
 const bytes = readFileSync(new URL(`../tests/orchestration/routing-cases.${set}.json`, import.meta.url));
 const cases = JSON.parse(bytes.toString('utf8')) as { id: string; text: string; paths: string[]; expect: string }[];
 const names = [...SPECIALISTS.map((s) => s.id), 'person'], counts = new Map<string, number>(), reasons = new Map<string, number>(), wrong: string[] = [];

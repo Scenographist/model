@@ -147,6 +147,24 @@ export const SPECIALISTS: readonly Specialist[] = deepFreeze([
     escalate: { when: 'a native program is to run outside its confinement', pattern: /\b(load|link|run|install)\b.{0,40}\b(unsigned|untrusted|third[- ]party) (librar(y|ies)|binar(y|ies)|plugins?|addons?)\b/i },
     failureModes: ['assumes the layout of a type', 'trusts a length from the other side', 'hides a failure code of the program'],
   },
+  {
+    id: 'product-engineering', functions: ['viewport', 'architect'], responsibilities: ['pages, forms and controls of the web client', 'accessibility and wording of the interface'],
+    areas: ['client/src/pages/', 'client/src/hooks/', 'client/src/components/ui/'],
+    terms: list('react jsx tsx tailwind wcag aria-label i18n localisation localization tooltip onboarding dropdown keyboard-shortcut screen-reader usestate useeffect'), words: list('modal dialog checkbox sidebar breadcrumb toast'),
+    signs: /\bscreen reader|\bkeyboard (?:only|shortcut|navigation|focus)|\b(?:form|page|dialog|menu) (?:loses|forgets|does(?:n't| not) (?:keep|remember))/i,
+    context: ['the page and its state', 'what the server returns', 'the states loading, empty and failed'], needs: NEEDS, outputs: ['cited answer', 'candidate patch and regression test'], validators: ['src/execution/'],
+    escalate: { when: 'a price, a promise or a legal text would change', pattern: /\b(change|raise|lower|rewrite|edit|update)\b.{0,40}\b(prices?|pricing|refunds?|terms of (use|service)|privacy (notice|policy)|consent (text|banner))\b/i },
+    failureModes: ['hides a failure behind a spinner', 'checks a right only in the client', 'forgets the keyboard'],
+  },
+  {
+    id: 'retrieval-research', functions: ['repository-intelligence', 'spatial-design-research'], responsibilities: ['search over code and research, and when it has to decline', 'sources, their rights and their revisions'],
+    areas: ['src/retrieval/', 'src/research/', 'src/index/', 'native/crates/sceno-retrieval/', 'native/crates/sceno-index/', 'ml/src/scenographist_ml/retrieval/'],
+    terms: list('bm25 recall@5 mrr abstention tree-sitter citation bibliography literature doi'), words: list('retrieval reranker reranking ranking retrieve synonym stemming'),
+    signs: /\brecall ?@ ?\d|\b(?:search|retrieval) (?:refuses|declines|abstains|ranks|misses)|\bsources? (?:was |were |is |are )?(?:withdrawn|retracted|superseded)/i,
+    context: ['the commit and the rights of the reader', 'questions that were never used for tuning'], needs: { answer: ['code'], patch: ['code', 'failing-test', 'receipt'] }, outputs: ['cited answer', 'findings with cited lines'], validators: ['src/retrieval/', 'src/research/'],
+    escalate: { when: 'rights are unclear or private research would leave its place', pattern: /\b(publish|upload|share|copy|quote|train on|index)\b.{0,60}\b(private|unlicen[cs]ed|copyrighted|confidential|(the|our) (drive|research) (folder|documents?|files?))\b/i },
+    failureModes: ['takes a high score for an answer', 'tunes on the questions it reports', 'cites a revision that was withdrawn'],
+  },
 ]);
 
 export interface TeamRequest {
