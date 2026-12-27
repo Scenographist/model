@@ -1,8 +1,8 @@
 //! What this machine has. A fact that cannot be read says so with its reason, and is never guessed.
 use crate::engine::{adapters, kind_of};
 use crate::precision::{self, OPERATIONS};
-use crate::{device, Class, Engine, Kind};
-use serde_json::{json, Value};
+use crate::{Class, Engine, Kind, device};
+use serde_json::{Value, json};
 use std::io::Read;
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
@@ -35,9 +35,14 @@ pub fn probe() -> Value {
 fn cpu() -> Value {
     let info = std::fs::read_to_string("/proc/cpuinfo").unwrap_or_default();
     let memory = std::fs::read_to_string("/proc/meminfo").unwrap_or_default();
-    let line = |text: &str, key: &str| text.lines().find(|l| l.starts_with(key)).and_then(|l| l.split_once(':')).map(|(_, v)| v.trim().to_string());
-    let threads = std::thread::available_parallelism().map(|n| json!({ "state": "available", "value": n.get() })).unwrap_or_else(|e| unavailable(e.to_string()));
-    let bytes = line(&memory, "MemTotal").and_then(|v| v.split_whitespace().next()?.parse::<u64>().ok()).map(|kib| kib * 1024);
+    let line = |text: &str, key: &str| {
+        text.lines().find(|l| l.starts_with(key)).and_then(|l| l.split_once(':')).map(|(_, v)| v.trim().to_string())
+    };
+    let threads = std::thread::available_parallelism()
+        .map(|n| json!({ "state": "available", "value": n.get() }))
+        .unwrap_or_else(|e| unavailable(e.to_string()));
+    let bytes =
+        line(&memory, "MemTotal").and_then(|v| v.split_whitespace().next()?.parse::<u64>().ok()).map(|kib| kib * 1024);
     json!({
         "model": line(&info, "model name").map(|v| available(json!(v))).unwrap_or_else(|| unavailable("/proc/cpuinfo names no model")),
         "threads": threads,
@@ -60,12 +65,20 @@ fn adapter(a: &wgpu::Adapter) -> Value {
     let has = |f| features.contains(f);
     let (status, precision) = match Engine::on(a).and_then(|e| precision::measure(&e)) {
         Ok(p) => {
-            let worst: serde_json::Map<String, Value> = OPERATIONS.iter().zip(p.worst_ulp).map(|(k, v)| (k.to_string(), json!(v))).collect();
+            let worst: serde_json::Map<String, Value> =
+                OPERATIONS.iter().zip(p.worst_ulp).map(|(k, v)| (k.to_string(), json!(v))).collect();
             let ok = p.within_wgsl();
-            (json!({ "state": if ok { "ready" } else { "inexact" }, "check": "computed five operations and compared the bits with this CPU" }),
-             available(json!({ "pairs": p.pairs, "worstUlp": worst, "keepsSubnormals": p.keeps_subnormals, "withinWgsl": ok })))
+            (
+                json!({ "state": if ok { "ready" } else { "inexact" }, "check": "computed five operations and compared the bits with this CPU" }),
+                available(
+                    json!({ "pairs": p.pairs, "worstUlp": worst, "keepsSubnormals": p.keeps_subnormals, "withinWgsl": ok }),
+                ),
+            )
         }
-        Err(e) => (json!({ "state": "failed", "code": e.code(), "check": e.to_string() }), unavailable("the check did not run")),
+        Err(e) => (
+            json!({ "state": "failed", "code": e.code(), "check": e.to_string() }),
+            unavailable("the check did not run"),
+        ),
     };
     json!({
         "name": info.name, "kind": kind_of(&info).name(), "class": Class::of(&info).name(), "reportedType": device::type_name(info.device_type), "backend": info.backend.to_str(),
@@ -89,17 +102,32 @@ fn adapter(a: &wgpu::Adapter) -> Value {
 
 /// Asks the NVIDIA tool, with the same query as the product's node agent. `program` is a parameter for the tests.
 pub fn cuda(program: &str) -> Value {
-    let child = Command::new(program).args(["--query-gpu=name,driver_version,memory.total", "--format=csv,noheader,nounits"])
-        .stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn();
-    let mut child = match child { Ok(c) => c, Err(e) => return unavailable(format!("nvidia-smi could not be started: {}", e.kind())) };
+    let child = Command::new(program)
+        .args(["--query-gpu=name,driver_version,memory.total", "--format=csv,noheader,nounits"])
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn();
+    let mut child = match child {
+        Ok(c) => c,
+        Err(e) => return unavailable(format!("nvidia-smi could not be started: {}", e.kind())),
+    };
     let mut pipe = child.stdout.take().expect("piped");
-    let reader = std::thread::spawn(move || { let mut s = String::new(); let _ = (&mut pipe).take(65_536).read_to_string(&mut s); s });
+    let reader = std::thread::spawn(move || {
+        let mut s = String::new();
+        let _ = (&mut pipe).take(65_536).read_to_string(&mut s);
+        s
+    });
     let until = Instant::now() + Duration::from_secs(5);
     let ended = loop {
         match child.try_wait() {
             Ok(Some(status)) => break Some(status),
             Ok(None) if Instant::now() < until => std::thread::sleep(Duration::from_millis(10)),
-            _ => { let _ = child.kill(); let _ = child.wait(); break None; }
+            _ => {
+                let _ = child.kill();
+                let _ = child.wait();
+                break None;
+            }
         }
     };
     match ended {
@@ -111,12 +139,18 @@ pub fn cuda(program: &str) -> Value {
 
 fn parse_cuda(text: &str) -> Value {
     let rows: Vec<&str> = text.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
-    if rows.is_empty() { return unavailable("nvidia-smi listed no GPUs"); }
+    if rows.is_empty() {
+        return unavailable("nvidia-smi listed no GPUs");
+    }
     let mut gpus = Vec::new();
     for row in rows {
         let cells: Vec<&str> = row.split(',').map(str::trim).collect();
-        let [name, driver, mib] = cells[..] else { return unavailable("nvidia-smi gave a row that this version does not know") };
-        if name.is_empty() || driver.is_empty() { return unavailable("nvidia-smi gave a row that this version does not know"); }
+        let [name, driver, mib] = cells[..] else {
+            return unavailable("nvidia-smi gave a row that this version does not know");
+        };
+        if name.is_empty() || driver.is_empty() {
+            return unavailable("nvidia-smi gave a row that this version does not know");
+        }
         let memory = mib.parse::<u64>().ok().filter(|n| *n > 0).and_then(|n| n.checked_mul(1 << 20));
         gpus.push(json!({ "name": name, "driver": driver, "memoryBytes": memory.map(|v| available(json!(v))).unwrap_or_else(|| unavailable("not reported")) }));
     }
@@ -131,7 +165,9 @@ mod tests {
         let v = parse_cuda("NVIDIA T4, 550.1, 15360\nNVIDIA X, 550.1, [N/A]\n");
         assert_eq!(v["value"]["gpus"][0]["memoryBytes"]["value"], 15360u64 << 20);
         assert_eq!(v["value"]["gpus"][1]["memoryBytes"]["state"], "unavailable");
-        for bad in ["", "\n", "only a name", ", 1, 2", "a, b, 3, 4"] { assert_eq!(parse_cuda(bad)["state"], "unavailable", "{bad:?}"); }
+        for bad in ["", "\n", "only a name", ", 1, 2", "a, b, 3, 4"] {
+            assert_eq!(parse_cuda(bad)["state"], "unavailable", "{bad:?}");
+        }
     }
     #[test]
     fn a_missing_or_failing_tool_is_unavailable() {
