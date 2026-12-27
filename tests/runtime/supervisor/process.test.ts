@@ -174,13 +174,16 @@ describe('a real process with no model', { skip: NEEDS_SANDBOX, concurrency: 3 }
       mkdirSync(tree);
       writeFileSync(inTree, 'one');
       const signal = AbortSignal.timeout(40_000), mine = { ...launch, support: [{ ...launch.support[0]!, path: copy }], trees: [{ path: tree, digest: await treeDigest(tree, signal) }] };
-      const start = async (touch: string | null): Promise<string> => {
+      const start = async (touch: string | null, late = false): Promise<string> => {
         const supervisor = new Supervisor({ clock: systemClock });
-        const code = await refusal(supervisor.start({ name: 'touched', launch: mine, expected: { buildDigest: buildDigestOf(mine), launchDigest: launchDigestOf(mine) }, authorize: () => [], ready: workerReady, signal, open: async () => { if (touch) writeFileSync(touch, readFileSync(touch)); return null; } }));
+        const code = await refusal(supervisor.start({ name: 'touched', launch: mine, expected: { buildDigest: buildDigestOf(mine), launchDigest: launchDigestOf(mine) }, authorize: () => [], signal,
+          ready: async (t, s) => { if (touch && late) writeFileSync(touch, readFileSync(touch)); return workerReady(t, s); },
+          open: async () => { if (touch && !late) writeFileSync(touch, readFileSync(touch)); return null; } }));
         assert.equal(await supervisor.endAll(), true);
         return code;
       };
-      assert.deepEqual([await start(null), await start(copy), await start(inTree)], ['OK', 'RUNTIME_MISMATCH', 'RUNTIME_MISMATCH']);
+      assert.deepEqual([await start(null)], ['OK']);
+      for (const touch of [copy, inTree]) for (const late of [false, true]) assert.equal(await start(touch, late), 'RUNTIME_MISMATCH', `${touch} ${late}`);
     } finally { rmSync(dir, { recursive: true }); }
   });
 
@@ -195,13 +198,21 @@ describe('a real process with no model', { skip: NEEDS_SANDBOX, concurrency: 3 }
     assert.equal(r.gateway.state, 'closed');
     const held = members.filter((pid) => { try { return /^VmRSS:\s*[1-9]/m.test(readFileSync(`/proc/${pid}/status`, 'utf8')); } catch { return false; } });
     assert.deepEqual(held, []);
+    // Nothing of a sandbox is left here but one process that was seen in it.
+    const slow = spawn('/bin/sleep', ['0.6'], { stdio: 'ignore' }), dir = mkdtempSync(join(tmpdir(), 'sceno-rules-'));
+    try {
+      const members = linux.usage(slow.pid!)!.members!;
+      assert.equal(await linux.end(2 ** 22 - 1, dir, members), true);
+      assert.equal(linux.usage(slow.pid!)?.bytes ?? 0, 0);
+    } finally { rmSync(dir, { recursive: true }); }
   });
 
   it('a process that fills its socket folder is ended', async () => {
     const r = rig({ mode: 'files' });
-    await r.gateway.load();
-    assert.ok(await until(() => r.backend.process!.state === 'stopped'));
-    assert.equal(r.backend.process!.endReason, 'files');
+    // It may be ended before or after it is ready.
+    await refusal(r.gateway.load());
+    assert.ok(await until(() => events(r.supervisor).some((e) => e.startsWith('ended'))));
+    assert.ok(events(r.supervisor).includes('ended:files'));
   });
 
   it('counts a process at any depth', async () => {
