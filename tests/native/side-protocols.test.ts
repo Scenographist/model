@@ -34,6 +34,9 @@ for (const [name, contract, unreadable, lineLimit] of [
     for (const bad of ['{"op":"launch"}\n', '{"op":"hello","more":1}\n', '{}\n', '\n', Buffer.from([0xff, 0xfe, 10]), '{"op":"hello"\n'])
       assert.deepEqual(codes(say(name, HELLO, bad, HELLO)), ['ok', unreadable], String(bad));
   });
+  test(`${name}: a last line without its end is no request`, needs(name), () => {
+    assert.deepEqual(codes(say(name, HELLO, HELLO.trimEnd())), ['ok', unreadable]);
+  });
   test(`${name}: a line over its limit is refused without waiting for its end`, needs(name), () => {
     const said = codes(say(name, HELLO, Buffer.alloc(lineLimit * 2 ** 20 + 2, 32)));
     assert.deepEqual(said, ['ok', name === 'sceno-index' ? 'line-too-long' : unreadable]);
@@ -58,18 +61,25 @@ test('sceno-index: a scope answers its own project, reader, commit and epoch onl
 });
 
 const document = { id: 'd1', path: 'a.py', name: 'lamp', kind: 'function', note: '', header: '', text: 'def lamp(): return 1' };
-const openSearch = (dimension: number) => line({ op: 'open', claim, glossary: { ideas: [], everyday: [] }, documents: [document], vectors: { encoder: 'e1', dimension, documents: ['d1'] } });
-const vector = (...v: number[]) => new Uint8Array(new Float32Array(v).buffer);
-const search = (over: object = {}) => line({ op: 'search', claim: { ...claim, ...over }, text: 'lamp', limit: 1, judged: 1, vector: { encoder: 'e1', dimension: 2 }, least: null });
+const vector = (...v: number[]) => new Uint8Array(new Float32Array(v).buffer), sha = (b: Uint8Array) => createHash('sha256').update(b).digest('hex');
+/** The line that opens a scope, and the bytes that follow it. */
+const openSearch = (dimension: number, bytes: Uint8Array, sha256: string | undefined = sha(bytes)): [string, Uint8Array] => [line({ op: 'open', claim, glossary: { ideas: [], everyday: [] }, documents: [document], vectors: { encoder: 'e1', dimension, documents: ['d1'], sha256 } }), bytes];
+const search = (over: object = {}, bytes = vector(1, 0), sha256 = sha(bytes)): [string, Uint8Array] => [line({ op: 'search', claim: { ...claim, ...over }, text: 'lamp', limit: 1, judged: 1, vector: { encoder: 'e1', dimension: 2, sha256 }, least: null }), bytes];
 
 test('sceno-retrieval: announced vectors have to be whole, finite and not too many', needs('sceno-retrieval'), () => {
-  assert.deepEqual(codes(say('sceno-retrieval', openSearch(2), vector(1, 0), search(), vector(1, 0))), ['ok', 'ok']);
-  assert.deepEqual(codes(say('sceno-retrieval', openSearch(2), vector(1))), ['truncated']);
-  assert.deepEqual(codes(say('sceno-retrieval', openSearch(2 ** 40), HELLO)), ['vectors-too-large']);
-  assert.notEqual(codes(say('sceno-retrieval', openSearch(2), vector(NaN, 0), HELLO))[0], 'ok');
+  assert.deepEqual(codes(say('sceno-retrieval', ...openSearch(2, vector(1, 0)), ...search())), ['ok', 'ok']);
+  assert.deepEqual(codes(say('sceno-retrieval', ...openSearch(2, vector(1)))), ['truncated']);
+  assert.deepEqual(codes(say('sceno-retrieval', openSearch(2 ** 40, vector())[0], HELLO)), ['vectors-too-large']);
+  assert.notEqual(codes(say('sceno-retrieval', ...openSearch(2, vector(NaN, 0)), HELLO))[0], 'ok');
+});
+test('sceno-retrieval: vectors with another digest are refused, and the channel goes on', needs('sceno-retrieval'), () => {
+  const other = sha(vector(0, 1));
+  assert.deepEqual(codes(say('sceno-retrieval', ...openSearch(2, vector(1, 0), other), HELLO)), ['vector-digest', 'ok']);
+  assert.deepEqual(codes(say('sceno-retrieval', ...openSearch(2, vector(1, 0)), ...search({}, vector(1, 0), other), ...search())), ['ok', 'vector-digest', 'ok']);
+  assert.notEqual(codes(say('sceno-retrieval', openSearch(2, vector(1, 0))[0].replace(/,"sha256":"\w+"/, ''), vector(1, 0)))[0], 'ok');
 });
 test('sceno-retrieval: a scope answers its own project, reader, commit and epoch only', needs('sceno-retrieval'), () => {
-  const v = vector(1, 0), said = codes(say('sceno-retrieval', openSearch(2), v, search({ project: 'project-2' }), v, search({ principal: 'reader-2' }), v, search({ commit: 'b'.repeat(40) }), v, search({ epoch: 3 }), v, line({ op: 'revoke', project: 'project-1', epoch: 5 }), search(), v));
+  const said = codes(say('sceno-retrieval', ...openSearch(2, vector(1, 0)), ...search({ project: 'project-2' }), ...search({ principal: 'reader-2' }), ...search({ commit: 'b'.repeat(40) }), ...search({ epoch: 3 }), line({ op: 'revoke', project: 'project-1', epoch: 5 }), ...search()));
   assert.equal(said[0], 'ok');
   assert.ok(said.slice(1, 5).every((c) => c !== 'ok') && said.at(-1) !== 'ok', JSON.stringify(said));
 });
