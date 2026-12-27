@@ -6,7 +6,7 @@ whole millimetres and ticks, so it has no rounding, and compares what is permitt
 
 Run: python3 scripts/native_planner.py native/target/release/sceno-native
 """
-import hashlib, itertools, json, math, struct, subprocess, sys
+import hashlib, itertools, json, math, pathlib, struct, subprocess, sys
 
 SOLVE, CONFIRM = 7, 8
 
@@ -121,7 +121,39 @@ CASES = [
 NOWHERE = dict(names=['a', 'b'], grid=11, gaps=[('a', 'b', 10001)], wishes=[('a', 5000, 4000)])
 
 
+def count_corpus():
+    """Tries each corpus question that only has distances and wishes, in halves of a metre, and compares with the paper."""
+    path = pathlib.Path(__file__).resolve().parent.parent / 'contracts/native-compute/fixtures/layout-corpus.v1.json'
+    counts = []
+    for case in json.loads(path.read_text())['layouts']:
+        p, want = case['problem'], case['expect']
+        if any(l['kind'] != 'separation' for l in p['limits']):
+            continue
+        box = {}
+        for s in p['scene']['solids']:
+            corners = [[2 * x for x in c] for c in s['outline']]
+            assert all(x == int(x) for c in corners for x in c)
+            box[s['id']] = [f(int(c[k]) for c in corners) for f, k in ((min, 0), (min, 1), (max, 0), (max, 1))]
+        free, permitted, best = [f['object'] for f in p['freedoms']], 0, None
+        size = {n: (b[2] - b[0], b[3] - b[1]) for n, b in box.items()}
+        # Seven places a side in a room of 7 m for a box of 1 m: whole metres.
+        for at in itertools.product([(x, z) for x in range(0, 14, 2) for z in range(0, 14, 2)], repeat=len(free)) if free else ():
+            now = {**box, **{n: [*a, a[0] + size[n][0], a[1] + size[n][1]] for n, a in zip(free, at)}}
+            if now == box:
+                continue
+            gap = lambda a, b: [max(0, now[a][k] - now[b][k + 2], now[b][k] - now[a][k + 2]) for k in (0, 1)]
+            apart = all(any(now[n][k] >= now[m][k + 2] or now[m][k] >= now[n][k + 2] for k in (0, 1)) for n in free if now[n] != box[n] for m in now if m != n)
+            if apart and all(sum(g * g for g in gap(*l['objects'])) >= (2 * l['minM']) ** 2 for l in p['limits']):
+                permitted += 1
+                loss = sum(math.dist([(now[g['object']][k] + now[g['object']][k + 2]) / 4 for k in (0, 1)], g['at']) for g in p['goals'])
+                best = loss if best is None else min(best, loss)
+        assert (permitted, best) == (want['feasible'], want.get('best')), (case['id'], permitted, best)
+        counts.append(f"{case['id']} {permitted}")
+    print('corpus:', ', '.join(counts))
+
+
 def main(program):
+    count_corpus()
     questions = [json.dumps(furniture(**c)).encode() for c in CASES]
     answers = ask(program, [(SOLVE, [q]) for q in questions])
     for case, got in zip(CASES, answers):

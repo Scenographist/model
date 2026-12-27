@@ -265,6 +265,49 @@ fn an_unknown_size_height_or_door_is_never_a_yes_or_a_proof() {
     assert!(Plan::build(unscaled, &Limits::MAX).unwrap().is_none());
 }
 
+/// The door can be anywhere on the straight wall that both rooms share. What blocks the way wherever that is, is a proof.
+#[test]
+fn a_door_of_unknown_width_does_not_hide_a_sure_no() {
+    let route = LimitKind::Route { route: 0, body: BODY };
+    let ask = |thing: Solid, far: P2, more: Vec<P2>| {
+        let mut i = rooms(1.2);
+        i.portals[0].measured = false;
+        // Walls that are drawn beside it may give way to it.
+        i.solids[2] = thing;
+        // Corners in the middle of the shared wall, from high to low as the first room goes round.
+        i.rooms[1].outline = rect(4.0, 0.0, 8.0, 4.0);
+        i.rooms[1].outline.extend(more);
+        i.routes = vec![Route { id: "r".into(), points: vec![[1.0, 2.0], far] }];
+        let way = LimitKind::Passage { from: [1.0, 2.0], to: far, body: BODY };
+        let c = check(&problem(i, vec![], vec![way, route.clone()]), &[]);
+        [0, 1].map(|k| c.failures.iter().find(|f| f.of == Of::Limit(k)).map_or(Answer::Yes, |f| f.answer()))
+    };
+    let far = [7.0, 2.0];
+    let case = |x: f64, a: f64, b: f64| solid("case", rect(x, a, x + 0.2, b));
+    // From wall to wall. The outer walls stay, so there is no way round outside.
+    assert_eq!(ask(case(5.0, 0.0, 4.0), far, vec![]), [Answer::No, Answer::No]);
+    // 0.8 m are too little and 1 m is enough.
+    assert_eq!(ask(case(5.0, 0.0, 3.2), far, vec![]), [Answer::No, Answer::No]);
+    assert_eq!(ask(case(5.0, 0.0, 3.0), far, vec![]), [Answer::Unknown, Answer::No]);
+    // A wall is not trusted to stay.
+    assert_eq!(ask(wall("case", rect(5.0, 0.0, 5.2, 4.0)), far, vec![]), [Answer::Unknown, Answer::Unknown]);
+    // Something in front of the drawn place. The door can be above it or below it, also past corners in a straight wall.
+    for (a, b) in [(0.0, 2.8), (1.2, 4.0)] {
+        for corners in [vec![], vec![[4.0, 2.7], [4.0, 1.3]]] {
+            let mut thing = case(4.0, a, b);
+            thing.outline = rect(4.0, a, 4.3, b);
+            assert_eq!(ask(thing, far, corners), [Answer::Unknown, Answer::No], "{a} to {b}");
+        }
+    }
+    // Two things that nobody knows, the door and how high a small thing hangs, and a pillar in the straight line.
+    let mut i = rooms(1.2);
+    i.portals[0].measured = false;
+    i.solids[0] = Solid { base: None, ..solid("hangs", rect(2.0, 0.0, 2.2, 0.5)) };
+    i.solids[2] = solid("pillar", rect(5.0, 1.8, 5.2, 2.2));
+    let c = check(&problem(i, vec![], vec![WAY]), &[]);
+    assert_eq!(c.failures[0].answer(), Answer::Unknown);
+}
+
 #[test]
 fn sight_goes_over_beside_and_not_through() {
     // From 1.6 m high at x = 1 to 0.5 m high at x = 3.9. At the plinth, x = 2.5 to 3.5, the line falls from 1.031 to 0.652 m.

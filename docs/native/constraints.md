@@ -27,6 +27,33 @@ An answer without a layout says which of these it is:
 | `exhausted` | `budget` | the tries ran out before the grid did |
 | `cannot-measure`, `stale` | – | the drawing has no scale, or another revision |
 
+### Unknown, claim by claim (#24)
+
+The same questions go to `src/spatial/routes` and to the Rust solver in debug and release. The answers were worked out on paper before: `contracts/native-compute/fixtures/layout-corpus.v1.json`, with the reason for each.
+
+| What is not known | A way | The drawn route | Sight |
+|---|---|---|---|
+| Unit, or who vouches for the scale | unknown | unknown | unknown |
+| Height of an obstacle across the room | unknown | unknown | yes, it is clear |
+| the same, and a door that is too narrow | **no** | **no** | yes |
+| Height of the body, under something that hangs | unknown | unknown | – |
+| Height of a screen in the line | – | – | unknown |
+| the same, and something high behind it | – | – | **no** |
+| Height of the eye | refused | refused | refused |
+| Width of the door | unknown | unknown | unknown |
+| the same, and a case from wall to wall behind it | **no** | **no** | **no** |
+| The body touches both sides of the door exactly | unknown | unknown | – |
+| The line grazes the top of a screen | – | – | unknown |
+
+A **no** beside an unknown rests only on what is known: it holds with every doubtful thing gone, and with the door anywhere on its wall. Without a scale there is no such proof, so everything stays unknown.
+
+| Claim, both implementations | Right yes | Right no | Rightly unknown | Wrong yes | Wrong no | Missed |
+|---|---|---|---|---|---|---|
+| Clearance | 10 | 14 | 8 | 0 | 0 | 0 |
+| Sight | 8 | 3 | 5 | 0 | 0 | 0 |
+
+The Rust code first said unknown about the way with the case behind the door. Now it proves the no. In 4,800 random scenes with a door that nobody measured it never contradicted the exact reference. In about a quarter of those that the reference proves blocked it still says unknown, because it does not trust any drawn wall there.
+
 If the work of the whole question is too much, it is refused with `WORK_BUDGET`, which is no answer about layouts.
 
 ## For a planner or a model that ranks
@@ -35,7 +62,7 @@ If the work of the whole question is too much, it is refused with `WORK_BUDGET`,
 2. Put the layouts in any order, and leave out what you like.
 3. Send the same text and the order: `layout.confirm`. Every layout is checked again.
 
-An id that is invented, moves that do not belong to it, or a layout that is not permitted is `NOT_FOUND`. An order for another question is `STALE`. One bad entry refuses the whole order. So a model decides what is liked, and never what is allowed.
+An id that is invented, moves that do not belong to it, or a layout that is not permitted is `NOT_FOUND`. The text of the refusal names each rule and the reason, for example `box-column (TOO_CLOSE)`. An order for another question is `STALE`. One bad entry refuses the whole order. So a model decides what is liked, and never what is allowed. An id from another question is checked anew, also if somebody puts the right digest: with more distance, less reach, a smaller zone, a lock, a larger column or a size that is only drawn, the old layout is `NOT_FOUND`.
 
 `scripts/native_planner.py` does this from Python with the standard library only. `src/spatial/alternatives/native.ts` has the types.
 
@@ -49,12 +76,13 @@ An id that is invented, moves that do not belong to it, or a layout that is not 
 
 ## Evidence
 
-- **By hand:** 17 Rust tests with answers worked out on paper: a locked object, a door of 0.89 m for a body of 0.9 m, an impossible distance, overlapping cues, unknown sizes, a goal of weight 1,000 against a hard limit, bad ids, cancelling.
+- **By hand:** 18 Rust tests with answers worked out on paper: a locked object, a door of 0.89 m for a body of 0.9 m, an impossible distance, overlapping cues, unknown sizes, a goal of weight 1,000 against a hard limit, bad ids, cancelling.
 - **Small cases by trying everything:** `scripts/native_planner.py` tries up to 14,883 layouts in whole millimetres, with rules of its own. The number of permitted layouts and the best loss agree in all 5 cases, and in a sixth nothing is permitted and the answer says so.
+- **On paper:** ten layout questions in the same file, on a changed target, four equally good places, an impossible distance, a lock, an unknown height, a grid that was tried and tries that ran out. Turned round, the question has the same answer. TypeScript answers the eight that are within its budget, and the Python script counts the permitted places of those with distances only.
 - **Against TypeScript:** 50 random questions have the same status, conflicts, ids, moves, values and gains. In 160 random scenes, a yes or no about ways, routes and sight never contradicts the exact reference.
 - **Damaged questions:** each value of a question that uses every kind of limit and goal is replaced by odd ones. There is always an answer or a refusal.
 - **After an automated review**, which found 11 faults: two doors that touch were called too narrow, a solid under the floor blocked every way, touching solids overlapped by 1e-16 m, a line of sight left a room through its corner unseen, a solid that is only drawn could get a yes, and small questions could take minutes or gigabytes. Each has a test. The first four were also in the TypeScript reference, and are repaired there too. The reference still accepts a route outside every room. The reviewer's own checks were then run again: 12,000 random scenes against sampling, 59,400 lines through a corner, and 1,000 places that touch, without a wrong answer. A second automated review found the first two again, and three more: a field that is there twice silently replaced the first one, layouts kept all their witnesses and took 5 GB, and four broken versions of the code that no test noticed. All are repaired.
-- 33 damaged versions of this code, all noticed by the Rust tests. The first run left 8 unnoticed, and the tests were made stronger.
+- 40 damaged versions of this code, all noticed by the Rust tests. The first run left 8 unnoticed, and the tests were made stronger.
 
 These cases were written by the developer of the solver. They are not an independent qualification.
 

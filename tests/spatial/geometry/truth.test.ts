@@ -25,6 +25,13 @@ test('the reference gives every count and every verdict', () => {
   }
 });
 
+/** Every way to write a face that keeps the surface: from the second corner, from the third, a different start for each face, and the whole mesh turned over. */
+const TURNS: Readonly<Record<string, (m: Mesh) => Mesh>> = Object.fromEntries(([['second first', () => 1, false], ['third first', () => 2, false], ['mixed', (i) => i % 3, false], ['turned over', () => 0, true], ['turned over and mixed', (i) => (2 * i + 1) % 3, true]] satisfies [string, (i: number) => number, boolean][])
+  .map(([name, by, over]) => [name, (m: Mesh): Mesh => ({ vertices: m.vertices, triangles: m.triangles.map((t, i) => { const k = by(i), r = [t[k]!, t[(k + 1) % 3]!, t[(k + 2) % 3]!] as const; return over ? [r[2], r[1], r[0]] as const : r; }) })]));
+test('no count depends on which corner comes first or on the side that is outside', () => {
+  for (const [name, turn] of Object.entries(TURNS)) assert.deepEqual(wrong((m) => topology(turn(m)), FIELDS), [], name);
+});
+
 const python = spawnSync('python3', ['--version']).status === 0;
 test('the file is what the oracle writes, and the oracle gives the 30 hand counts', { skip: python ? false : 'there is no python3' }, () => {
   const r = spawnSync('python3', ['-I', fileURLToPath(new URL('../../../scripts/mesh-oracle-exact.py', import.meta.url)), '--check'], { encoding: 'utf8' });
@@ -34,7 +41,11 @@ test('the file is what the oracle writes, and the oracle gives the 30 hand count
 const checkout = productFromEnvironment();
 test('the pinned product is wrong only where #61 says, and not at all from oracle 2.0.0', { skip: 'unavailable' in checkout ? `candidate not run: ${checkout.unavailable}` : false }, async () => {
   const oracle = await (checkout as ProductSource).load(ORACLE_PATH) as unknown as MeshOracle, count = (m: Mesh) => oracle.meshTopology(plain(m)), fixed = Number(oracle.ORACLE.version.split('.')[0]) >= 2;
-  assert.deepEqual(wrong(count, FIELDS.filter((f) => fixed || !['duplicateFaces', 'watertight', 'genus'].includes(f))), []);
+  const sound = FIELDS.filter((f) => fixed || !['duplicateFaces', 'watertight', 'genus'].includes(f));
+  for (const [name, turn] of Object.entries({ 'as written': (m: Mesh) => m, ...TURNS })) {
+    assert.deepEqual(wrong((m) => count(turn(m)), sound), [], name);
+    assert.deepEqual(wrong((m) => count(turn(m)), ['watertight', 'genus']), wrong(count, ['watertight', 'genus']), name);
+  }
   if (fixed) return;
   // Before the repair: a repeat turned the other way passes for closed, and a flat face gets a genus.
   const bad = new Set(wrong(count, ['watertight', 'genus']));
