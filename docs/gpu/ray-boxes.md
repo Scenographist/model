@@ -6,6 +6,8 @@ For each ray: which box does it meet first, and at which `t`? `rays.rs` answers 
 
 Measured on 26 December 2026 on synthetic rooms, one thread, existing TypeScript:
 
+A single measurement whose script was not kept. It chose the work and proves nothing else.
+
 | Work | Time per item |
 | --- | ---: |
 | exact line of sight against one solid (`segmentThroughPrism`) | 75,000 ns |
@@ -33,14 +35,15 @@ cd native/crates/sceno-gpu && cargo test --locked --release --features device-te
 | --- | --- |
 | Five rooms of 501 boxes, 4,099 rays each, from millimetres to 10⁹ m, some with flat boxes and axis-parallel rays | all 20,495 equal to the f64 rule |
 | 6,000 rays and 200 boxes on whole numbers, against exact fractions that share no code | all equal, among them edges, corners and equal distances |
+| Rays that end on their hit, and one step before and after it | equal |
 | A hit and a miss 10⁻¹² m apart | both right, both marked |
 | Sizes 1 to 129, no rays, no boxes, directions of 10⁻³⁰⁰, `t_max` 0 | equal |
 | NaN, infinity, inverted box, zero direction, too many rays | refused before the device |
-| Cancelled, lost device | refused, no answers |
+| Cancelled, lost device, deadline passed during the f64 work | refused, no answers |
 
-Rays left to f64: none in 4,099 in a normal room, and 1,642 when the room lies 100 km from the origin. Move a scene to its own origin first.
+Rays left to f64: none in 4,099 in a normal room, and 1,642 when the room lies 100 km from the origin. Move a scene to its own origin first. The deadline covers that work too.
 
-Five faults were put into the shader, one at a time: no interval, each of the three marks removed, and flat boxes taken as certain. The tests failed each time.
+Five faults were put into the shader, one at a time: no interval, each of the three marks removed, and flat boxes taken as certain. The tests failed each time. A review found a sixth that they missed, a hit taken as certain when it lies at `t_max`. A test finds it now.
 
 ## Time from call to result
 
@@ -55,6 +58,8 @@ Five faults were put into the shader, one at a time: no interval, each of the th
 | 10,000 × 2,000 | 76.54 ms | 19.36 ms | 32.02 ms | 0.60 |
 | 100,000 × 2,000 | 756.99 ms | 193.09 ms | 318.06 ms | 0.61 |
 | 10,000 × 20,000 | 754.69 ms | 196.04 ms | 340.86 ms | 0.57 |
+
+Two further runs on 27 December gave 0.34 to 0.97 in the last column, below 1 for every size.
 
 The device here is a program on the same CPU, so this says nothing about a GPU. `select.rs` keeps the work on the CPU: the device is software. On a GPU it would also have to be 1.5 times faster than the best CPU version, and that will be the tree of #223, which does not test every pair. To measure one:
 
