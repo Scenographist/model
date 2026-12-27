@@ -29,11 +29,11 @@ export const APPLE_STAND_IN: HostCapability = discoverHost({
 });
 
 export interface MlxRig { readonly gateway: Gateway; readonly backend: SupervisedBackend; readonly supervisor: Supervisor; readonly authority: SyntheticAuthority; readonly timings: readonly WorkerTiming[]; readonly profile: RuntimeProfile }
-export interface MlxRigOptions { readonly mode?: string; readonly name?: string; readonly host?: HostCapability; readonly device?: string; readonly profile?: Partial<RuntimeProfile>; readonly folder?: string | null; readonly platform?: Platform }
+export interface MlxRigOptions { readonly mode?: string; readonly name?: string; readonly host?: HostCapability; readonly device?: string; readonly profile?: Partial<RuntimeProfile>; readonly folder?: string | null; readonly platform?: Platform; readonly contextTokens?: number }
 
-export function mlxRig({ mode = 'good', name = 'mlx', host = APPLE_STAND_IN, device = 'metal', profile: other = {}, folder = null, platform }: MlxRigOptions = {}): MlxRig {
+export function mlxRig({ mode = 'good', name = 'mlx', host = APPLE_STAND_IN, device = 'metal', profile: other = {}, folder = null, platform, contextTokens }: MlxRigOptions = {}): MlxRig {
   const python = PYTHON ?? process.execPath, base = fixtureProfile(), clock = systemClock, authority = syntheticAuthority();
-  const file = (label: string, path: string) => ({ name: label, path, sha256: sha256(readFileSync(path)) }), identity = { ...base.identity, chatTemplateDigest: sha256(TEMPLATE) };
+  const file = (label: string, path: string) => ({ name: label, path, sha256: sha256(readFileSync(path)) }), identity = { ...base.identity, chatTemplateDigest: sha256(TEMPLATE), contextTokens: contextTokens ?? base.identity.contextTokens };
   const launch: Launch = {
     program: { path: python, sha256: sha256(readFileSync(python)) }, trees: [], env: {}, devices: [], support: [file('stand-in.py', STAND_IN), file('mlx_backend.py', MLX_WORKER)],
     args: ['-I', '-B', '{support:stand-in.py}', '{support:mlx_backend.py}', mode, '{socket}', '{model}', canonicalJson({ version: MLX_RUNTIME.version, identity, memoryBytes: 512 * MB, kvBytesPerToken: 8 })],

@@ -19,10 +19,10 @@ import { MACHINE, nativeGrant, SCOPE, syntheticAuthority, type SyntheticAuthorit
 const SERVER = fileURLToPath(new URL('./llama-contract-server.mjs', import.meta.url)), MB = 1024 ** 2;
 
 export interface LlamaRig { readonly gateway: Gateway; readonly backend: SupervisedBackend; readonly supervisor: Supervisor; readonly authority: SyntheticAuthority; readonly timings: readonly LlamaTiming[]; readonly profile: RuntimeProfile }
-export interface LlamaRigOptions { readonly mode?: string; readonly name?: string; readonly settings?: Partial<LlamaCppSettings>; readonly profile?: Partial<RuntimeProfile>; readonly folder?: string | null; readonly platform?: Platform }
+export interface LlamaRigOptions { readonly mode?: string; readonly name?: string; readonly settings?: Partial<LlamaCppSettings>; readonly profile?: Partial<RuntimeProfile>; readonly folder?: string | null; readonly platform?: Platform; readonly contextTokens?: number }
 
-export function llamaRig({ mode = 'good', name = 'llama', settings: changes = {}, profile: other = {}, folder = null, platform }: LlamaRigOptions = {}): LlamaRig {
-  const path = realpathSync(process.execPath), base = llamaProfile(), authority = syntheticAuthority(), clock = systemClock;
+export function llamaRig({ mode = 'good', name = 'llama', settings: changes = {}, profile: other = {}, folder = null, platform, contextTokens }: LlamaRigOptions = {}): LlamaRig {
+  const path = realpathSync(process.execPath), plain = llamaProfile(), base = { ...plain, identity: { ...plain.identity, contextTokens: contextTokens ?? plain.identity.contextTokens } }, authority = syntheticAuthority(), clock = systemClock;
   const facts = { modelId: base.identity.modelId, contextTokens: base.identity.contextTokens, template: '{{ fixture template }}', buildInfo: FAKE_BUILD };
   const launch: Launch = {
     program: { path, sha256: sha256(readFileSync(path)) }, support: [{ name: 'server.mjs', path: SERVER, sha256: sha256(readFileSync(SERVER)) }], trees: [], env: {}, devices: [],
@@ -30,7 +30,7 @@ export function llamaRig({ mode = 'good', name = 'llama', settings: changes = {}
   };
   const settings = llamaSettings({ launchDigest: launchDigestOf(launch), ...changes });
   const profile = llamaProfile(settings, {
-    endpoint: `owned:${name}`, runtime: { name: LLAMA_CPP_RUNTIME, version: FAKE_BUILD, buildDigest: buildDigestOf(launch) }, backendDigest: digestJson(settings),
+    identity: base.identity, endpoint: `owned:${name}`, runtime: { name: LLAMA_CPP_RUNTIME, version: FAKE_BUILD, buildDigest: buildDigestOf(launch) }, backendDigest: digestJson(settings),
     memory: { requiredBytes: 128 * MB, limitBytes: 512 * MB }, limits: { maxOutputTokens: 16, maxWallMs: 5000, maxResponseBytes: 65_536, loadMs: 30_000, unloadMs: 10_000 }, ...other,
   });
   const first = nativeGrant(profile), now = Date.now();
