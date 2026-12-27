@@ -35,6 +35,7 @@ export const BACKEND_FAILURES = Object.freeze({
   OUT_OF_MEMORY: 'the backend ran out of memory',
   RUNTIME_UNREACHABLE: 'the runtime could not be reached',
   RUNTIME_UNAVAILABLE: 'the runtime is not ready',
+  START_TIMEOUT: 'the runtime was not ready in time',
   REDIRECT_REFUSED: 'the runtime answered with a redirect',
   RESPONSE_TOO_LARGE: 'the runtime sent too much data',
   REQUEST_TOO_LARGE: 'the request is too large for the runtime',
