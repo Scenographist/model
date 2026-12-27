@@ -116,4 +116,4 @@ SCENO_ML_PYTHON=ml/.venv/bin/python SCENO_PRODUCT_PATH=… SCENO_PRODUCT_MODULES
 
 In each case the other file stays usable, and what is made anew holds no word, count or place of the withdrawn one.
 
-This isn't all of #293. There is no single lineage record from file to memory note, no seeded interruptions and no measurement with 1,000 records. The receipts of the tool desk have their own test in `tests/orchestration/native-tools.test.ts`.
+The way from file to memory note, with its lineage record, interruptions and measurements, is in [the withdrawal guide](../withdrawal.md).

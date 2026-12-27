@@ -360,6 +360,51 @@
    "remedy": "docs/ml/ingest.md has the command; no workflow has Python, Rust and the product together"
   },
   {
+   "file": "tests/integration/withdrawal/size.test.ts",
+   "tests": [
+    "a withdrawal among 10 records",
+    "a withdrawal among 1000 records"
+   ],
+   "groups": [],
+   "reasons": [
+    "blocked: build native/ first (cargo build --release)",
+    "blocked: set SCENO_ML_PYTHON to an interpreter with the packages of ml/uv.lock",
+    "blocked: set SCENO_PRODUCT_PATH to a product checkout at the locked revision"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin",
+    "SCENO_ML_PYTHON: Python with the packages of ml/uv.lock",
+    "sceno-index and sceno-retrieval, built from native/"
+   ],
+   "issue": 293,
+   "status": "ran and passed with everything there, 27 December 2026: node bin/run.mjs scripts/withdrawal-chain.ts",
+   "remedy": "none for the code; run scripts/withdrawal-chain.ts when a part of the chain changes, because the normal check has not all three programs"
+  },
+  {
+   "file": "tests/integration/withdrawal/whole.test.ts",
+   "tests": [
+    "one file is withdrawn at every step, way: epoch",
+    "one file is withdrawn at every step, way: restart",
+    "one file is withdrawn at every step, way: silent",
+    "one file is withdrawn at every step, way: told",
+    "the same bytes, allowed again, start a new life and end no old refusal"
+   ],
+   "groups": [],
+   "reasons": [
+    "blocked: build native/ first (cargo build --release)",
+    "blocked: set SCENO_ML_PYTHON to an interpreter with the packages of ml/uv.lock",
+    "blocked: set SCENO_PRODUCT_PATH to a product checkout at the locked revision"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin",
+    "SCENO_ML_PYTHON: Python with the packages of ml/uv.lock",
+    "sceno-index and sceno-retrieval, built from native/"
+   ],
+   "issue": 293,
+   "status": "ran and passed with everything there, 27 December 2026: node bin/run.mjs scripts/withdrawal-chain.ts",
+   "remedy": "none for the code; run scripts/withdrawal-chain.ts when a part of the chain changes, because the normal check has not all three programs"
+  },
+  {
    "file": "tests/memory/product.test.ts",
    "tests": [
     "against the real product modules at the pin: sign, install, read, recall, revoke"
