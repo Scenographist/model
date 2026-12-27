@@ -278,6 +278,62 @@ fn gaps_counted_by_hand() {
     );
 }
 
+/// Boxes whose sides are at equal numbers touch. Their stored boxes are slightly larger, and that must not show.
+#[test]
+fn boxes_side_by_side_touch() {
+    let sized = |id: &str, position: P3, size: P3| Object { size: Some(size), ..at(id, position) };
+    let far = 9000.0;
+    let s = build(input(
+        Space::World,
+        vec![
+            at("a", [0.0; 3]),
+            at("beside", [1.0, 0.0, 0.0]),
+            at("on", [0.0, 1.0, 0.0]),
+            at("corner", [1.0, 1.0, 1.0]),
+            at("deep", [0.999_999, 0.0, 0.0]),
+            at("near", [1.000_001, 0.0, 0.0]),
+            sized("poster", [0.0, 0.0, 0.5], [1.0, 1.0, 0.0]),
+            sized("p", [far, 0.0, 0.0], [0.2; 3]),
+            sized("q", [far + 0.3, 0.0, 0.0], [0.4, 0.2, 0.2]),
+            sized("r", [far + 0.301, 0.0, 0.0], [0.4, 0.2, 0.2]),
+            at("turned", [0.0, 0.0, 3.0]),
+        ],
+    ))
+    .unwrap();
+    let relation = |a: &str, b: &str| match (fact(&s, Query::Relation(a, b)), fact(&s, Query::Relation(b, a))) {
+        (Fact::Relation { relation: x, .. }, Fact::Relation { relation: y, .. }) if x == y => x,
+        f => panic!("{f:?}"),
+    };
+    for id in ["beside", "on", "corner", "poster"] {
+        assert_eq!(relation("a", id), Overlap::Touch, "{id}");
+        assert_eq!(fact(&s, Query::ClearGap("a", id)), Fact::Contact { overlapping: false }, "{id}");
+    }
+    assert_eq!((relation("a", "deep"), relation("a", "near")), (Overlap::Overlap, Overlap::Disjoint));
+    assert_eq!((relation("a", "a"), relation("a", "turned")), (Overlap::Overlap, Overlap::Disjoint));
+    assert_eq!((relation("p", "q"), relation("p", "r")), (Overlap::Touch, Overlap::Disjoint));
+}
+
+/// Every object asks for all above it. The answers would hold far more than the scene.
+#[test]
+fn a_small_batch_cannot_ask_for_a_huge_answer() {
+    let name = |i: usize| format!("{i:0>200}");
+    let mut chain: Vec<Object> = (0..400).map(|i| at(&name(i), [0.0; 3])).collect();
+    (1..400).for_each(|i| chain[i].parent = to(&name(i - 1)));
+    let i = input(Space::World, chain);
+    let s = build(i.clone()).unwrap();
+    let ids: Vec<String> = (0..400).map(name).collect();
+    let all: Vec<Query<'_>> = ids.iter().map(|i| Query::Ancestors(i)).collect();
+    let ask = |q: &[Query<'_>], l: Limits| s.ask(&i.key, &i.view, q, &l, &mut Work::unbounded()).map(|a| a.len());
+    // 400 with each: itself and those above it as witnesses, and the same for the list.
+    let names = 400 * 401;
+    assert_eq!(ask(&all, Limits { results: names, ..Limits::MAX }).unwrap(), 400);
+    assert_eq!(ask(&all, Limits { results: names - 1, ..Limits::MAX }).unwrap_err().code, Code::LimitExceeded);
+    assert_eq!(ask(&all, Limits { bytes: 200 * names, ..Limits::MAX }).unwrap(), 400);
+    assert_eq!(ask(&all, Limits { bytes: 200 * names - 1, ..Limits::MAX }).unwrap_err().code, Code::LimitExceeded);
+    // One question alone can be too much as well, before anything is copied.
+    assert!(ask(&all[399..], Limits { results: 399, ..Limits::MAX }).is_err());
+}
+
 fn show() -> SceneInput {
     let mut i = input(
         Space::World,

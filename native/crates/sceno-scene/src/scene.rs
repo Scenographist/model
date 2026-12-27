@@ -118,6 +118,10 @@ fn positive(x: f64, what: &str, id: &str) -> Result<()> {
     Ok(())
 }
 
+/// A box of this size around 0.
+fn around(size: &P3) -> Aabb {
+    Aabb { min: size.map(|x| -x / 2.0), max: size.map(|x| x / 2.0) }
+}
 impl Scene {
     pub fn build(mut input: SceneInput, limits: &Limits, work: &mut Work) -> Result<Scene> {
         let n = input.objects.len();
@@ -246,13 +250,17 @@ impl Scene {
                 input.objects[first].id
             )));
         }
-        let bounds = input.objects.iter().zip(&world).map(|(o, w)| {
-            o.size
-                .filter(|_| !w.origin[0].is_nan())
-                .map(|s| w.bounds(&Aabb { min: s.map(|x| -x / 2.0), max: s.map(|x| x / 2.0) }))
-        });
+        let bounds = input
+            .objects
+            .iter()
+            .zip(&world)
+            .map(|(o, w)| o.size.filter(|_| !w.origin[0].is_nan()).map(|s| w.bounds(&around(&s))));
         let bounds = bounds.collect();
         Ok(Scene { world, bounds, parent, child_start: start, child, input })
+    }
+    /// By how much each side of the box in [`Self::bounds`] may lie outside the true one.
+    pub(crate) fn slack(&self, i: u32) -> P3 {
+        self.input.objects[i as usize].size.map_or([0.0; 3], |s| self.world[i as usize].slack(&around(&s)))
     }
     pub fn key(&self) -> &SceneKey {
         &self.input.key
