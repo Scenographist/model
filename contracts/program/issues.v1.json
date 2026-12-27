@@ -1,7 +1,7 @@
 {
  "schema": "scenographist-model.issue-record/v1",
  "export": {
-  "at": "2026-12-27T20:52:19.965Z",
+  "at": "2026-12-27T23:07:28.957Z",
   "main": "ec6d097ebdfe9f7e7e487245bd21e62c5c57e15f",
   "issues": [
    {
@@ -754,10 +754,10 @@
    {
     "number": 210,
     "title": "Work out the state of every issue from one checked record",
-    "head": "f02836c8cf8f56cd5d5aa267bf3dd6e20a760e9e",
+    "head": "fad17c8d886558a30c7790725e279d1ce8fdcda2",
     "base": "main",
     "branch": "s06/stage-refresh",
-    "checks": "waiting"
+    "checks": "passed"
    },
    {
     "number": 212,
@@ -773,7 +773,7 @@
     "head": "fa4f9da5fb3bac3ba1edfafd2715be732f2e0a80",
     "base": "main",
     "branch": "native/admission",
-    "checks": "waiting"
+    "checks": "passed"
    },
    {
     "number": 252,
@@ -797,7 +797,7 @@
     "head": "aa40ba48aa4ca6adf1435c7eb49860fc1cc26302",
     "base": "main",
     "branch": "claude/eager-dijkstra-d74moj-native",
-    "checks": "waiting"
+    "checks": "passed"
    },
    {
     "number": 257,
@@ -805,7 +805,7 @@
     "head": "6cbaf800cb1de4b2f78e3f7dd1487c5f1b1d37ed",
     "base": "main",
     "branch": "claude/238-simulation",
-    "checks": "waiting"
+    "checks": "passed"
    },
    {
     "number": 258,
@@ -821,7 +821,7 @@
     "head": "c0cd1f120be5b5fe464d0cf3b7f1c61161f3f4f4",
     "base": "main",
     "branch": "s06/product-pin",
-    "checks": "waiting"
+    "checks": "passed"
    },
    {
     "number": 260,
@@ -845,7 +845,7 @@
     "head": "99e6066e0116a4c068600c4b03f558170819c8f0",
     "base": "main",
     "branch": "native/llama-cpp",
-    "checks": "waiting"
+    "checks": "passed"
    },
    {
     "number": 266,
@@ -861,7 +861,7 @@
     "head": "b26d2db4c2953736ff043078f3d7f1a88bd018ce",
     "base": "main",
     "branch": "claude/239-render",
-    "checks": "waiting"
+    "checks": "passed"
    },
    {
     "number": 268,
@@ -869,7 +869,7 @@
     "head": "7c2cddec650f388b7f26334c895a48c5cc9234db",
     "base": "main",
     "branch": "native/mlx",
-    "checks": "waiting"
+    "checks": "passed"
    },
    {
     "number": 270,
@@ -877,7 +877,7 @@
     "head": "712171051b2aa75725d270dbf4e87b7cdeff1381",
     "base": "main",
     "branch": "claude/eager-dijkstra-d74moj-hybrid",
-    "checks": "waiting"
+    "checks": "passed"
    },
    {
     "number": 271,
@@ -893,7 +893,7 @@
     "head": "37382ad5c5e9d0c0146e050c185f6a6537aef6b7",
     "base": "claude/215-ml-foundation",
     "branch": "claude/226-scene-cue-data",
-    "checks": "waiting"
+    "checks": "passed"
    },
    {
     "number": 273,
@@ -901,7 +901,7 @@
     "head": "9a5c5c73f78dbcf2cdf31929ac9ac7dd8af2e261",
     "base": "claude/226-scene-cue-data",
     "branch": "claude/233-baseline-planner",
-    "checks": "waiting"
+    "checks": "passed"
    },
    {
     "number": 274,
@@ -909,7 +909,7 @@
     "head": "da2a4521a825c11eb12acf63796df832cccfba57",
     "base": "claude/233-baseline-planner",
     "branch": "claude/243-compact-ranker",
-    "checks": "waiting"
+    "checks": "passed"
    },
    {
     "number": 275,
@@ -917,7 +917,7 @@
     "head": "19b4da7ad1ac1cec91cb2d9e3277edb63b0a5fe4",
     "base": "claude/243-compact-ranker",
     "branch": "claude/246-tool-grounded-planner",
-    "checks": "waiting"
+    "checks": "passed"
    },
    {
     "number": 276,
@@ -941,7 +941,7 @@
     "head": "23988ea242ac2270ec6666423c606b514be5678d",
     "base": "main",
     "branch": "native/vllm",
-    "checks": "waiting"
+    "checks": "passed"
    },
    {
     "number": 281,
@@ -949,7 +949,7 @@
     "head": "333c9095a043e1b8268d5032e8acc88e08507654",
     "base": "main",
     "branch": "native/selection",
-    "checks": "waiting"
+    "checks": "passed"
    },
    {
     "number": 283,
@@ -957,7 +957,7 @@
     "head": "1432914d4de72ef602bf693e36c6801b3c5e8db1",
     "base": "main",
     "branch": "claude/eager-dijkstra-d74moj-context",
-    "checks": "waiting"
+    "checks": "passed"
    },
    {
     "number": 284,
@@ -973,7 +973,7 @@
     "head": "4dbe5bd4c664104a2eb9c76b4cbb7063be4be861",
     "base": "main",
     "branch": "claude/eager-dijkstra-d74moj-agents",
-    "checks": "waiting"
+    "checks": "passed"
    },
    {
     "number": 286,
@@ -986,7 +986,7 @@
    {
     "number": 296,
     "title": "Do not merge: all open branches together, for the checks",
-    "head": "50cf0f149611a7017d36301455889ad2c48aee4c",
+    "head": "50ec0d806ee010178ee212e86a84dbebcfff2cca",
     "base": "main",
     "branch": "s06/integration",
     "checks": "waiting"
@@ -994,7 +994,7 @@
    {
     "number": 297,
     "title": "Let sceno-native speak the shared protocol, and drop its own frames",
-    "head": "a2db237e1b346aa864bef83509c48d24696925dd",
+    "head": "8c9c32c56205d1077713b2e275a225e7c0ec3aad",
     "base": "s06/integration",
     "branch": "s06/one-protocol",
     "checks": "waiting"
@@ -1021,12 +1021,12 @@
     "head": "a04a6a5a137eeeabc69728d482294d884b408286",
     "base": "claude/246-tool-grounded-planner",
     "branch": "claude/246-scene-pipeline",
-    "checks": "waiting"
+    "checks": "passed"
    },
    {
     "number": 301,
     "title": "Connect layouts, boxes, the planner and the scene context to the model service, in shadow",
-    "head": "96ffa8086619dce47f0bb069d8f8f5e15375b07c",
+    "head": "b9326b63c2dad50f4de2d5f806c971a8ba11df4d",
     "base": "s06/one-protocol",
     "branch": "s06/service-wiring",
     "checks": "waiting"
@@ -1066,7 +1066,7 @@
    {
     "number": 308,
     "title": "Benchmark ten kinds of native work, frozen before the first run",
-    "head": "678073b24a926b2286e13d9240dc54de48e2a3df",
+    "head": "e9f10e0bf996b4b1892b76d16c55d19232e4f62b",
     "base": "s06/service-wiring",
     "branch": "s06/bench-classes",
     "checks": "waiting"
@@ -1090,7 +1090,7 @@
    {
     "number": 311,
     "title": "Rehearse the merge of all native branches in a throwaway repository",
-    "head": "6e6c57601b5985ed41aaccafcb1aa115320c0195",
+    "head": "52cf2462753feef1329dbf6fccf3cbe81634158a",
     "base": "main",
     "branch": "s06/stack-rehearsal",
     "checks": "waiting"
@@ -1098,7 +1098,7 @@
    {
     "number": 312,
     "title": "Take a layout of the solver to an edit of the product and back (#290)",
-    "head": "3b96adcb6a81ffd8665200728b249c4fdfb4ce3c",
+    "head": "4d54fcf2e708f5829a5e68e0951bcd17a9929755",
     "base": "s06/service-wiring",
     "branch": "native/290-roundtrip",
     "checks": "waiting"
@@ -1149,12 +1149,12 @@
     "head": "dfe8befbda2d91965992cbec3812921129be834f",
     "base": "claude/233-baseline-planner",
     "branch": "claude/291-preference-evaluation",
-    "checks": "waiting"
+    "checks": "passed"
    },
    {
     "number": 319,
     "title": "Let a native answer through only with a signed decision, and remember trips",
-    "head": "0b1c6a09d67c1133ab2f4f7a056defc431272fba",
+    "head": "8a656ba1dc485112a249b0e5681d2dacabad8f83",
     "base": "s06/bench-classes",
     "branch": "native/294-eligibility",
     "checks": "waiting"
@@ -1162,7 +1162,7 @@
    {
     "number": 320,
     "title": "Mesh topology over the channel: 1.57 to 1.99 times as fast as TypeScript, limit of 3 still not met",
-    "head": "2f3bbc0b98d2f7d09e16c697211880c140885ee1",
+    "head": "742a99df43e8b0f14075939205419b3363b140ea",
     "base": "s06/bench-classes",
     "branch": "native/221-cost",
     "checks": "waiting"
@@ -1170,7 +1170,7 @@
    {
     "number": 321,
     "title": "Layout solver: prove it when the longest move is too short",
-    "head": "5aec31f0b464ea18be1c50fea915947a6fb8414c",
+    "head": "078804d8580fa22b22b7fc982df1d8ebbf3b4058",
     "base": "native/290-roundtrip",
     "branch": "native/230-short-moves",
     "checks": "waiting"
@@ -1181,7 +1181,7 @@
     "head": "5f9e0b601526c66b53606df93e2b68edd6edf9e8",
     "base": "main",
     "branch": "cf/64-one-replay",
-    "checks": "waiting"
+    "checks": "passed"
    },
    {
     "number": 323,
@@ -1197,7 +1197,7 @@
     "head": "f2b0f4d90afe16623598078e9e6fa09ffb69483a",
     "base": "native/230-short-moves",
     "branch": "native/211-together",
-    "checks": "waiting"
+    "checks": "failed"
    },
    {
     "number": 335,
@@ -1205,7 +1205,7 @@
     "head": "37b1d6968f1089a102c0e4bd7e1812582e8f437b",
     "base": "main",
     "branch": "fix/325-embedding-release",
-    "checks": "waiting"
+    "checks": "passed"
    },
    {
     "number": 343,
@@ -1213,7 +1213,7 @@
     "head": "29edd3481678a8fdcdecc9e47d46052717ac30c4",
     "base": "fix/325-embedding-release",
     "branch": "feat/336-embedding-channel",
-    "checks": "waiting"
+    "checks": "passed"
    },
    {
     "number": 346,
@@ -1221,7 +1221,7 @@
     "head": "f75cbc7c9c718405d9d0f48d69c4f2b67dccd039",
     "base": "main",
     "branch": "s06/native-protocol",
-    "checks": "waiting"
+    "checks": "passed"
    },
    {
     "number": 347,
@@ -1229,12 +1229,12 @@
     "head": "b4a2afba39db1b0bf3ac4ed5ae9ef45e4236a935",
     "base": "claude/215-ml-foundation",
     "branch": "s06/scene-outcomes",
-    "checks": "waiting"
+    "checks": "passed"
    },
    {
     "number": 348,
     "title": "Replay one design request through every process (#345)",
-    "head": "b1b50a6bf67ccbe6bcabcad860cabed1b339d394",
+    "head": "131ecec9857172c4c77d9f105ac985433114e3e4",
     "base": "native/294-eligibility",
     "branch": "s06/design-request",
     "checks": "waiting"
@@ -1249,9 +1249,9 @@
    "failing": []
   },
   "stack": {
-   "commit": "678073b24a926b2286e13d9240dc54de48e2a3df",
+   "commit": "e9f10e0bf996b4b1892b76d16c55d19232e4f62b",
    "verdict": "complete",
-   "text": "All checks passed with 50 pull requests: 4,218 tests with the product, 930 in Rust and 1,154 in Python, tree `4df913cd`. The receipt was verified again.",
+   "text": "All checks passed on this tree, `4df913cd`, with 50 pull requests: 4,218 tests with the product, 930 in Rust and 1,154 in Python.",
    "heads": [
     {
      "pull": 259,
@@ -1455,19 +1455,19 @@
     },
     {
      "pull": 308,
-     "head": "678073b24a926b2286e13d9240dc54de48e2a3df"
+     "head": "e9f10e0bf996b4b1892b76d16c55d19232e4f62b"
     },
     {
      "pull": 301,
-     "head": "96ffa8086619dce47f0bb069d8f8f5e15375b07c"
+     "head": "b9326b63c2dad50f4de2d5f806c971a8ba11df4d"
     },
     {
      "pull": 297,
-     "head": "a2db237e1b346aa864bef83509c48d24696925dd"
+     "head": "8c9c32c56205d1077713b2e275a225e7c0ec3aad"
     },
     {
      "pull": 296,
-     "head": "50cf0f149611a7017d36301455889ad2c48aee4c"
+     "head": "50ec0d806ee010178ee212e86a84dbebcfff2cca"
     }
    ]
   }
@@ -3690,8 +3690,9 @@
      "state": "pull"
     }
    ],
-   "source": ".github/native/uv.txt, .github/workflows/native-hardware.yml, .github/workflows/native.yml, .github/workflows/product-tests.yml, contracts/testing/skips.v1.json, native/crates/sceno-ffi/, scripts/mesh-oracle.ts, scripts/native-bench.ts and more",
+   "source": ".github/native/uv.txt, .github/workflows/native-hardware.yml, .github/workflows/native.yml, .github/workflows/product-tests.yml, contracts/ml/planner/proposal-case.v1.json/, contracts/ml/planner/solver-answers.v1.json/, contracts/testing/skips.v1.json, ml/src/scenographist_ml/planner/ and more",
    "tests": [
+    "ml/tests/planner/test_pipeline.py",
     "tests/native/boxes.test.ts",
     "tests/native/corpus.test.ts",
     "tests/native/glb.test.ts",
@@ -3779,8 +3780,9 @@
      "state": "main"
     }
    ],
-   "source": ".github/workflows/native.yml, benchmarks/native/manifest.v1.json, benchmarks/native/receipts/2026-12-27-channel.json/, contracts/native-compute/protocol.v1.json, contracts/native-compute/vectors.v1.json, contracts/testing/skips.v1.json, ml/src/scenographist_ml/protocol/, native/crates/sceno-ffi/ and more",
+   "source": ".github/workflows/native.yml, benchmarks/native/manifest.v1.json, benchmarks/native/receipts/2026-12-27-channel.json/, contracts/ml/planner/proposal-case.v1.json/, contracts/ml/planner/solver-answers.v1.json/, contracts/native-compute/protocol.v1.json, contracts/native-compute/vectors.v1.json, contracts/testing/skips.v1.json and more",
    "tests": [
+    "ml/tests/planner/test_pipeline.py",
     "ml/tests/protocol/test_serve.py",
     "ml/tests/protocol/test_vectors.py",
     "tests/bench/native/bench.test.ts",
@@ -3793,8 +3795,7 @@
     "tests/native/route.test.ts",
     "tests/native/scene.test.ts",
     "tests/native/worker.test.ts",
-    "tests/orchestration/native-tools.test.ts",
-    "tests/scene/context/native.test.ts"
+    "tests/orchestration/native-tools.test.ts"
    ],
    "onMain": "ec6d097e",
    "pulls": [
@@ -4774,22 +4775,22 @@
      "state": "pull"
     }
    ],
-   "source": ".github/workflows/native.yml, benchmarks/native/receipts/2026-12-27-geometry-after-review.json/, benchmarks/native/receipts/2026-12-27-geometry-solid-repaired.json/, benchmarks/native/receipts/2026-12-27-geometry.json/, contracts/ml/planner/proposal-case.v1.json/, contracts/ml/planner/solver-answers.v1.json/, contracts/native-compute/fixtures/exact.v1.json/, contracts/native-compute/fixtures/mesh-reference.v1.json/ and more",
+   "source": ".github/workflows/native.yml, benchmarks/native/receipts/2026-12-27-geometry-after-review.json/, benchmarks/native/receipts/2026-12-27-geometry-solid-repaired.json/, benchmarks/native/receipts/2026-12-27-geometry.json/, contracts/native-compute/fixtures/exact.v1.json/, contracts/native-compute/fixtures/mesh-reference.v1.json/, contracts/native-compute/fixtures/rotations.v1.json/, contracts/native-compute/fixtures/topology-cases.v1.json/ and more",
    "tests": [
-    "ml/tests/planner/test_pipeline.py",
     "ml/tests/planner/test_ranking_worker.py",
     "tests/integration/edit-chain.test.ts",
     "tests/native/interface.test.ts",
     "tests/native/kernel.test.ts",
     "tests/native/operations.test.ts",
     "tests/native/route.test.ts",
-    "tests/native/scene.test.ts",
     "tests/native/side-protocols.test.ts",
     "tests/runtime/gateway.test.ts",
     "tests/service/native-chain.test.ts",
     "tests/service/native.test.ts",
     "tests/service/product-client.test.ts",
-    "tests/spatial/geometry/reference.test.ts"
+    "tests/spatial/geometry/reference.test.ts",
+    "native/crates/sceno-compute/src/main.rs",
+    "native/crates/sceno-ffi/src/frame.rs"
    ],
    "onMain": null,
    "pulls": [
@@ -4921,15 +4922,13 @@
      "state": "pull"
     }
    ],
-   "source": ".github/workflows/native.yml, contracts/ml/planner/proposal-case.v1.json/, contracts/ml/planner/solver-answers.v1.json/, contracts/native-compute/layout-cases.v1.json, contracts/native-compute/stages.v1.json, contracts/testing/skips.v1.json, ml/src/scenographist_ml/planner/, scripts/native-layout-replay.ts and more",
+   "source": ".github/workflows/native.yml, contracts/native-compute/layout-cases.v1.json, contracts/native-compute/stages.v1.json, contracts/testing/skips.v1.json, ml/src/scenographist_ml/planner/, scripts/native-layout-replay.ts, scripts/native-layout-roundtrip.py, scripts/product-tests.ts and more",
    "tests": [
-    "ml/tests/planner/test_pipeline.py",
     "ml/tests/planner/test_ranking_worker.py",
     "tests/integration/edit-chain.test.ts",
     "tests/native/layout-roundtrip.test.ts",
     "tests/native/operations.test.ts",
     "tests/native/route.test.ts",
-    "tests/native/scene.test.ts",
     "tests/native/side-protocols.test.ts",
     "tests/service/native-chain.test.ts",
     "tests/service/product-client.test.ts"

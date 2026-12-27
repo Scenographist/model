@@ -1,7 +1,7 @@
 <!-- Written by scripts/issue-record.ts from contracts/program/issues.v1.json. Change that file. -->
 # Completion matrix
 
-State of 2026-12-27 20:52 UTC, `main` at `ec6d097e`. 121 implementation issues and 12 epics are open. Closed, but without a review by a person on record: [213](https://github.com/Scenographist/model/issues/213), [217](https://github.com/Scenographist/model/issues/217), [222](https://github.com/Scenographist/model/issues/222).
+State of 2026-12-27 23:07 UTC, `main` at `ec6d097e`. 121 implementation issues and 12 epics are open. Closed, but without a review by a person on record: [213](https://github.com/Scenographist/model/issues/213), [217](https://github.com/Scenographist/model/issues/217), [222](https://github.com/Scenographist/model/issues/222).
 
 | State | Issues |
 | --- | ---: |
@@ -31,9 +31,9 @@ One row has one state, the one that is hardest to change. The packets give the s
 ## What was tested
 
 - **Main:** 3,676 tests ran with the product at the pin: 3,671 passed, none failed and 5 were skipped, each for a listed reason. Commit `ec6d097ebdfe9f7e7e487245bd21e62c5c57e15f`, product `0c3769060f444938eb1e9a7a3e7d8a85b444665f`.
-- **All branches together:** All checks passed with 50 pull requests: 4,218 tests with the product, 930 in Rust and 1,154 in Python, tree `4df913cd`. The receipt was verified again. Commit `678073b24a926b2286e13d9240dc54de48e2a3df`. This says nothing about `main`.
+- **All branches together:** All checks passed on this tree, `4df913cd`, with 50 pull requests: 4,218 tests with the product, 930 in Rust and 1,154 in Python. Commit `e9f10e0bf996b4b1892b76d16c55d19232e4f62b`. This says nothing about `main`.
 - **Stages:** 0 of 25 gates of the five stages are met. That is judged on its own, in [stage-gates.md](stage-gates.md), and never from the number of merged pull requests.
-- **Moved since that run:** [267](https://github.com/Scenographist/model/pull/267), [311](https://github.com/Scenographist/model/pull/311), [312](https://github.com/Scenographist/model/pull/312), [319](https://github.com/Scenographist/model/pull/319), [320](https://github.com/Scenographist/model/pull/320), [321](https://github.com/Scenographist/model/pull/321), [348](https://github.com/Scenographist/model/pull/348).
+- **Moved since that run:** [210](https://github.com/Scenographist/model/pull/210), [267](https://github.com/Scenographist/model/pull/267), [311](https://github.com/Scenographist/model/pull/311), [312](https://github.com/Scenographist/model/pull/312), [319](https://github.com/Scenographist/model/pull/319), [320](https://github.com/Scenographist/model/pull/320), [321](https://github.com/Scenographist/model/pull/321), [348](https://github.com/Scenographist/model/pull/348).
 
 ## Issues of the native programme
 
@@ -208,67 +208,67 @@ An epic closes after its last child and its own exit criteria.
 
 | Pull request | Head | Checks on GitHub | What |
 | --- | --- | --- | --- |
-| [210](https://github.com/Scenographist/model/pull/210) | `f02836c8` | waiting | Work out the state of every issue from one checked record |
+| [210](https://github.com/Scenographist/model/pull/210) | `fad17c8d` | passed | Work out the state of every issue from one checked record |
 | [212](https://github.com/Scenographist/model/pull/212) | `e317118a` | passed | Register identity.inspect with its review records |
-| [250](https://github.com/Scenographist/model/pull/250) | `fa4f9da5` | waiting | Check signed grants for a native model runtime |
+| [250](https://github.com/Scenographist/model/pull/250) | `fa4f9da5` | passed | Check signed grants for a native model runtime |
 | [252](https://github.com/Scenographist/model/pull/252) | `c54e12ea` | passed | Find the nearest box per ray on a device, with the answers of f64 |
 | [255](https://github.com/Scenographist/model/pull/255) | `9e60c8b2` | passed | Add exact predicates, mesh topology and solid validation in Rust (#221) |
-| [256](https://github.com/Scenographist/model/pull/256) | `aa40ba48` | waiting | Add a native index for Python, SQL, Rust, shaders, C++ and configuration |
-| [257](https://github.com/Scenographist/model/pull/257) | `6cbaf800` | waiting | Compute light, sound loss and motion natively, against an independent reference |
+| [256](https://github.com/Scenographist/model/pull/256) | `aa40ba48` | passed | Add a native index for Python, SQL, Rust, shaders, C++ and configuration |
+| [257](https://github.com/Scenographist/model/pull/257) | `6cbaf800` | passed | Compute light, sound loss and motion natively, against an independent reference |
 | [258](https://github.com/Scenographist/model/pull/258) | `7515b717` | passed | Run a model runtime as a confined process that we own |
-| [259](https://github.com/Scenographist/model/pull/259) | `c0cd1f12` | waiting | Compare today's product with the pin |
+| [259](https://github.com/Scenographist/model/pull/259) | `c0cd1f12` | passed | Compare today's product with the pin |
 | [260](https://github.com/Scenographist/model/pull/260) | `a11365fc` | waiting | Check Rust, Python and the channel between them |
 | [263](https://github.com/Scenographist/model/pull/263) | `dd844f64` | cancelled | Add the native scene: one reader's view, batched facts and witnesses (#224) |
-| [264](https://github.com/Scenographist/model/pull/264) | `99e6066e` | waiting | Run llama.cpp as a confined process with checked GGUF files |
+| [264](https://github.com/Scenographist/model/pull/264) | `99e6066e` | passed | Run llama.cpp as a confined process with checked GGUF files |
 | [266](https://github.com/Scenographist/model/pull/266) | `2febbf1e` | passed | Add exact show clocks, cue order and signal measurement |
-| [267](https://github.com/Scenographist/model/pull/267) | `b26d2db4` | waiting | Draw offline stills in a sandbox, and rehearse a changed scene through four handoffs |
-| [268](https://github.com/Scenographist/model/pull/268) | `7c2cddec` | waiting | Run MLX-LM as a confined worker on Apple silicon |
-| [270](https://github.com/Scenographist/model/pull/270) | `71217105` | waiting | Native hybrid search with a gate, measured and kept off (#240) |
+| [267](https://github.com/Scenographist/model/pull/267) | `b26d2db4` | passed | Draw offline stills in a sandbox, and rehearse a changed scene through four handoffs |
+| [268](https://github.com/Scenographist/model/pull/268) | `7c2cddec` | passed | Run MLX-LM as a confined worker on Apple silicon |
+| [270](https://github.com/Scenographist/model/pull/270) | `71217105` | passed | Native hybrid search with a gate, measured and kept off (#240) |
 | [271](https://github.com/Scenographist/model/pull/271) | `1d55adaa` | passed | Add the Python ML workspace with checked tensors and safe weight files |
-| [272](https://github.com/Scenographist/model/pull/272) | `37382ad5` | waiting | Generate a scene and cue data set with splits, labels and features |
-| [273](https://github.com/Scenographist/model/pull/273) | `9a5c5c73` | waiting | Rank scene edits with hard checks, readable scorers and controls |
-| [274](https://github.com/Scenographist/model/pull/274) | `da2a4521` | waiting | Add two PyTorch rankers with a guarded training loop |
-| [275](https://github.com/Scenographist/model/pull/275) | `19b4da7a` | waiting | Let a planner model ask read-only tools and pick one checked edit |
+| [272](https://github.com/Scenographist/model/pull/272) | `37382ad5` | passed | Generate a scene and cue data set with splits, labels and features |
+| [273](https://github.com/Scenographist/model/pull/273) | `9a5c5c73` | passed | Rank scene edits with hard checks, readable scorers and controls |
+| [274](https://github.com/Scenographist/model/pull/274) | `da2a4521` | passed | Add two PyTorch rankers with a guarded training loop |
+| [275](https://github.com/Scenographist/model/pull/275) | `19b4da7a` | passed | Let a planner model ask read-only tools and pick one checked edit |
 | [276](https://github.com/Scenographist/model/pull/276) | `4eeecae6` | passed | Read lines, words and proven lengths from drawings |
 | [278](https://github.com/Scenographist/model/pull/278) | `911392c3` | cancelled | Add trees over boxes and faces with exact contacts and batched questions (#223) |
-| [280](https://github.com/Scenographist/model/pull/280) | `23988ea2` | waiting | Run vLLM as a confined process on one NVIDIA card |
-| [281](https://github.com/Scenographist/model/pull/281) | `333c9095` | waiting | Measure, choose and keep loaded model runtimes |
-| [283](https://github.com/Scenographist/model/pull/283) | `1432914d` | waiting | Build a bounded context for one question about a scene (#242) |
+| [280](https://github.com/Scenographist/model/pull/280) | `23988ea2` | passed | Run vLLM as a confined process on one NVIDIA card |
+| [281](https://github.com/Scenographist/model/pull/281) | `333c9095` | passed | Measure, choose and keep loaded model runtimes |
+| [283](https://github.com/Scenographist/model/pull/283) | `1432914d` | passed | Build a bounded context for one question about a scene (#242) |
 | [284](https://github.com/Scenographist/model/pull/284) | `08576758` | passed | Native layout solver with hard limits, cues and proofs (#230) |
-| [285](https://github.com/Scenographist/model/pull/285) | `4dbe5bd4` | waiting | Let engineering agents ask native programs, with receipts (#245) |
+| [285](https://github.com/Scenographist/model/pull/285) | `4dbe5bd4` | passed | Let engineering agents ask native programs, with receipts (#245) |
 | [286](https://github.com/Scenographist/model/pull/286) | `4f0b6b12` | cancelled | Native GLB reader as the interoperability pilot (#231) |
-| [296](https://github.com/Scenographist/model/pull/296) | `50cf0f14` | waiting | Do not merge: all open branches together, for the checks |
-| [297](https://github.com/Scenographist/model/pull/297) | `a2db237e` | waiting | Let sceno-native speak the shared protocol, and drop its own frames |
+| [296](https://github.com/Scenographist/model/pull/296) | `50ec0d80` | waiting | Do not merge: all open branches together, for the checks |
+| [297](https://github.com/Scenographist/model/pull/297) | `8c9c32c5` | waiting | Let sceno-native speak the shared protocol, and drop its own frames |
 | [298](https://github.com/Scenographist/model/pull/298) | `7346f4f3` | cancelled | Prove the mesh verdicts a second way, and make native topology twice as fast |
 | [299](https://github.com/Scenographist/model/pull/299) | `893d48c6` | cancelled | Native scene: what a camera frames, and what stands on a line of sight |
-| [300](https://github.com/Scenographist/model/pull/300) | `a04a6a5a` | waiting | Plan from a frozen scene to a typed proposal with the native solver |
-| [301](https://github.com/Scenographist/model/pull/301) | `96ffa808` | waiting | Connect layouts, boxes, the planner and the scene context to the model service, in shadow |
+| [300](https://github.com/Scenographist/model/pull/300) | `a04a6a5a` | passed | Plan from a frozen scene to a typed proposal with the native solver |
+| [301](https://github.com/Scenographist/model/pull/301) | `b9326b63` | waiting | Connect layouts, boxes, the planner and the scene context to the model service, in shadow |
 | [302](https://github.com/Scenographist/model/pull/302) | `49832f27` | cancelled | Native layout solver: say why a search stays open |
 | [304](https://github.com/Scenographist/model/pull/304) | `d062f791` | passed | Try Open CASCADE and IfcOpenShell on our CAD files |
 | [305](https://github.com/Scenographist/model/pull/305) | `b843e49e` | passed | Write down what a first real run needs, and check it |
 | [306](https://github.com/Scenographist/model/pull/306) | `8562c376` | passed | Report what one operation uses and costs |
-| [308](https://github.com/Scenographist/model/pull/308) | `678073b2` | waiting | Benchmark ten kinds of native work, frozen before the first run |
+| [308](https://github.com/Scenographist/model/pull/308) | `e9f10e0b` | waiting | Benchmark ten kinds of native work, frozen before the first run |
 | [309](https://github.com/Scenographist/model/pull/309) | `88962e6b` | cancelled | One corpus of layout questions answered on paper, and a proof beside an unmeasured door (#24, #230, #61, #221) |
 | [310](https://github.com/Scenographist/model/pull/310) | `cb51e470` | cancelled | What is met and what is open for each geometry issue (#217, #61) |
-| [311](https://github.com/Scenographist/model/pull/311) | `6e6c5760` | waiting | Rehearse the merge of all native branches in a throwaway repository |
-| [312](https://github.com/Scenographist/model/pull/312) | `3b96adcb` | waiting | Take a layout of the solver to an edit of the product and back (#290) |
+| [311](https://github.com/Scenographist/model/pull/311) | `52cf2462` | waiting | Rehearse the merge of all native branches in a throwaway repository |
+| [312](https://github.com/Scenographist/model/pull/312) | `4d54fcf2` | waiting | Take a layout of the solver to an edit of the product and back (#290) |
 | [313](https://github.com/Scenographist/model/pull/313) | `2c025bd4` | passed | Tell a new colour from a moved wall, with four registered scenes |
 | [314](https://github.com/Scenographist/model/pull/314) | `9b39e3f6` | passed | Remember requests across a restart of the model service |
 | [315](https://github.com/Scenographist/model/pull/315) | `f95cecde` | passed | Forest treasure hunt, and an evaluation of proceed, ask or refuse |
 | [316](https://github.com/Scenographist/model/pull/316) | `5e4bf29b` | passed | Geometry: shapes that are turned, mirrored and scaled, and what the box index costs by kind of scene |
 | [317](https://github.com/Scenographist/model/pull/317) | `94fb2099` | passed | Native scene: rules of the author as facts, and removal between revisions |
-| [318](https://github.com/Scenographist/model/pull/318) | `dfe8befb` | waiting | Blind review of edits, and the product's release rule on what people say |
-| [319](https://github.com/Scenographist/model/pull/319) | `0b1c6a09` | waiting | Let a native answer through only with a signed decision, and remember trips |
-| [320](https://github.com/Scenographist/model/pull/320) | `2f3bbc0b` | waiting | Mesh topology over the channel: 1.57 to 1.99 times as fast as TypeScript, limit of 3 still not met |
-| [321](https://github.com/Scenographist/model/pull/321) | `5aec31f0` | waiting | Layout solver: prove it when the longest move is too short |
-| [322](https://github.com/Scenographist/model/pull/322) | `5f9e0b60` | waiting | Cloudflare inventory: replay the whole of #64 in one run |
+| [318](https://github.com/Scenographist/model/pull/318) | `dfe8befb` | passed | Blind review of edits, and the product's release rule on what people say |
+| [319](https://github.com/Scenographist/model/pull/319) | `8a656ba1` | waiting | Let a native answer through only with a signed decision, and remember trips |
+| [320](https://github.com/Scenographist/model/pull/320) | `742a99df` | waiting | Mesh topology over the channel: 1.57 to 1.99 times as fast as TypeScript, limit of 3 still not met |
+| [321](https://github.com/Scenographist/model/pull/321) | `078804d8` | waiting | Layout solver: prove it when the longest move is too short |
+| [322](https://github.com/Scenographist/model/pull/322) | `5f9e0b60` | passed | Cloudflare inventory: replay the whole of #64 in one run |
 | [323](https://github.com/Scenographist/model/pull/323) | `f15995fd` | passed | Native: build twice and compare, and closure evidence at the new heads |
-| [324](https://github.com/Scenographist/model/pull/324) | `f2b0f4d9` | waiting | Integration (do not merge): the open native work in one tree |
-| [335](https://github.com/Scenographist/model/pull/335) | `37b1d696` | waiting | Recheck source rights before releasing embedding rows and isolate hash reuse |
-| [343](https://github.com/Scenographist/model/pull/343) | `29edd348` | waiting | Run retrieval.embed across the native channel with a real Python process |
-| [346](https://github.com/Scenographist/model/pull/346) | `f75cbc7c` | waiting | Bring the native checks of the service to main (work of 279) |
-| [347](https://github.com/Scenographist/model/pull/347) | `b4a2afba` | waiting | Judge a scene by what was asked for (#344) |
-| [348](https://github.com/Scenographist/model/pull/348) | `b1b50a6b` | waiting | Replay one design request through every process (#345) |
+| [324](https://github.com/Scenographist/model/pull/324) | `f2b0f4d9` | failed | Integration (do not merge): the open native work in one tree |
+| [335](https://github.com/Scenographist/model/pull/335) | `37b1d696` | passed | Recheck source rights before releasing embedding rows and isolate hash reuse |
+| [343](https://github.com/Scenographist/model/pull/343) | `29edd348` | passed | Run retrieval.embed across the native channel with a real Python process |
+| [346](https://github.com/Scenographist/model/pull/346) | `f75cbc7c` | passed | Bring the native checks of the service to main (work of 279) |
+| [347](https://github.com/Scenographist/model/pull/347) | `b4a2afba` | passed | Judge a scene by what was asked for (#344) |
+| [348](https://github.com/Scenographist/model/pull/348) | `131ecec9` | waiting | Replay one design request through every process (#345) |
 
 ## For the owner
 
