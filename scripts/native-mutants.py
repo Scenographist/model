@@ -203,6 +203,19 @@ MUTANTS = [
     ('sceno-scene', 'query.rs', 'chain([a, b]).collect();\n                room', 'chain([a]).collect();\n                room'),
     ('sceno-scene', 'query.rs', 'return Err(if self.partial() {\n                        withheld()', 'return Err(if false {\n                        withheld()'),
     ('sceno-scene', 'query.rs', '|a| rays.iter().map(|r| cross(a, r))', '|a| rays.iter().take(0).map(|r| cross(a, r))'),
+    ('sceno-scene', 'query.rs', 'Some(x) if x + SPARE < r.metres', 'Some(x) if x < r.metres'),
+    ('sceno-scene', 'query.rs', 'Some(x) if x + SPARE < r.metres', 'Some(x) if x + 2.0 * SPARE < r.metres'),
+    ('sceno-scene', 'query.rs', 'None => Kept::Unknown,', 'None => Kept::Yes,'),
+    ('sceno-scene', 'query.rs', 'side * scale })', 'side })'),
+    ('sceno-scene', 'query.rs', 'self.place(i).ok().and_then(|w| {', 'Some(&self.world[i as usize]).and_then(|w| {'),
+    ('sceno-scene', 'query.rs', 'r.need.objects().iter().any(|l| matches!(l, Link::To(x) if x == id))', '!r.need.objects().is_empty()'),
+    ('sceno-scene', 'query.rs', 'by.extend(of);', ''),
+    ('sceno-scene', 'scene.rs', '|| input.rules.iter().any(|r| r.need.objects().contains(&Link::Withheld))', ''),
+    ('sceno-scene', 'scene.rs', 'input.rules.sort_by(|a, b| a.id.cmp(&b.id));', ''),
+    ('sceno-scene', 'scene.rs', 'once(input.rules.iter().map(|r| r.id.as_str()), "rules")?;', ''),
+    ('sceno-scene', 'scene.rs', 'positive(r.metres, "length", &r.id)?;', ''),
+    ('sceno-scene', 'scene.rs', '                && a == b\n', '                && a == b && false\n'),
+    ('sceno-scene', 'scene.rs', 'Link::None => return Err(Error::malformed(format!("the rule {} names no object", r.id))),', 'Link::None => {}'),
 ]
 # Files whose tests are in another crate.
 TESTED_BY = {'polygon.rs': ['sceno-constraints'], 'obb.rs': ['sceno-scene'], 'sweep.rs': ['sceno-spatial'], 'tree.rs': ['sceno-geometry', 'sceno-spatial'], 'bounds.rs': ['sceno-geometry', 'sceno-spatial'], 'cache.rs': ['sceno-scene']}
