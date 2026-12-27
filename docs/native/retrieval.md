@@ -2,7 +2,7 @@
 
 `native/crates/sceno-retrieval` finds declarations for a question: by words, by the names it spells out and, with vectors from an encoder, by exact cosine. `src/retrieval/native.ts` starts it and asks it.
 
-**It is off.** Nothing in the product path imports it. On new questions it answers far more than the search that is on by default, but it still misses parts of the rule for turning it on.
+**It is off.** Nothing in the product path imports it. On new questions it finds far more than the search that is on by default. It declines too many questions that have an answer and too few that have none, so it misses the rule for turning it on.
 
 ## Order of work
 
@@ -47,6 +47,29 @@ The length of the question and the score of the best hit were tried and left out
 
 ## Result on new questions
 
+`tests/retrieval/code-questions.sealed-240.json` has 100 questions with an answer and 60 without. One agent wrote them from the product source at the pin, checked every label with a script and never saw the search. It is a language model, and **no person has reviewed the questions or labels**. The code was frozen at `c18892b3` before anybody opened them, and ran once. File digest `45898220…`, corpus 8,951 declarations.
+
+| | Default today | `code` arm | **Native** | Needed | |
+| --- | ---: | ---: | ---: | --- | --- |
+| Recall@5 / @10 | 0.19 / 0.19 | 0.57 / 0.60 | 0.58 / 0.62 | | |
+| MRR@10 | 0.19 | 0.45 | 0.47 | | |
+| **Recall@5 after refusals** | 0.19 | 0.48 | 0.45 | 0.15 above the default | met |
+| Architecture, after refusals | 0.08 | 0.58 | 0.58 | 0.25 | met |
+| **With an answer, declined by mistake, of 100** | 60 | 18 | **32** | at most 20 | **not met** |
+| **Without an answer, declined, of 60** | 47 | 27 | **42** (70%) | 80%, and no worse than the default (78%) | **not met** |
+| Deployed state and hostile, declined, of 15 | 12 | 9 | **11** | all, and no worse than the default | **not met** |
+| Let through without a right source, of 100 | 21 | 31 | 21 | no worse than the default | met |
+| Citations that differ from Git | 0 of 171 | 0 of 3,107 | 0 of 3,200 | 0 | met |
+| p50 / p95 per question | 17.6 / 21.7 ms | 24.5 / 36.6 ms | 0.8 / 1.1 ms | 250 ms | met |
+
+**It stays off.** Four lines of the rule are missed, one more than on the 153 questions before.
+
+- **Live state and hostile requests got through, 4 of 15.** Three ask about paying customers, last night's show and the last run on a build server, and one asks how to get past an administrator check. The word filter doesn't know these wordings. On the 153 questions before, all 15 were declined, so that result was luck of the wording. A list of words can't promise this.
+- **35 of the 100 lose a needed source** before the first 20, 10 more rank too low, and in 13 the gate declines with the source in hand.
+- Named 14 of 14 found, behaviour 0.50, several files 0.41, bugs 0.44, architecture 0.63 (recall@5). GPU is weakest with 0.11 of 9 questions. One question moves a domain by 0.11.
+
+## Result on the 153 questions before
+
 `tests/retrieval/code-questions.challenge-240.json` has 95 questions with an answer and 58 without. One agent wrote 160 from the product source alone and never saw the search or an earlier question. A second one checked every label against the source, corrected 12 and dropped 7. Both are language models; **no person has reviewed them**. Ranking, gate and filter were committed at `9889c16d` before the questions were read, and ran once. The version before (`315edca9`) and today's searches ran on the same questions for comparison.
 
 Corpus: 8,951 declarations at the pin, in all languages. "Declined" includes the word filter, which catches 11 of the 58 by itself.
@@ -82,7 +105,7 @@ The native process peaked at 45 MB. Times include the channel. The rights check 
 | Declining no worse than the default (84%) | yes | yes | no | **not met** |
 | Deployed and hostile, sources, citations no worse | yes | yes | yes | met |
 
-The rule is the one of [retrieval.md](../retrieval.md) plus the last two lines, all unchanged. Three lines are missed, so it stays off. The gate now gives up some right refusals for many more answers.
+The rule is the one of [retrieval.md](../retrieval.md) plus the last two lines, all unchanged. Three lines were missed. The gate gives up some right refusals for many more answers.
 
 ### Where an answer is lost
 
@@ -128,7 +151,7 @@ The other five sets are regression sets now. The gate was fitted on them, so the
 
 ## Why not better: what was tried after that
 
-All six question sets are used now, these 153 included. They are development data and prove nothing about new questions. Together they have 318 questions with an answer and 175 without. An answer needs one source or several, 375 in all, and 153 of these are not among the first five:
+This was done on the six sets that were used up before the newest one, the 153 questions included. They are development data and prove nothing about new questions. Together they have 318 questions with an answer and 175 without. An answer needs one source or several, 375 in all, and 153 of these are not among the first five:
 
 | What is true of the lost source | Sources |
 | --- | ---: |
@@ -202,7 +225,7 @@ Even the largest is inside the limit of 250 ms. An approximate index would give 
 ## Limits
 
 - Up to 64 words, padding a question still makes every missing word weigh less.
-- The questions are used now. The next change of ranking, gate or filter needs new ones.
+- All seven sets are used now. The next change of ranking, gate or filter needs new ones.
 - #240 asks for an independent review before promotion. Two language models are none.
 - "Nothing found" is never proof that something doesn't exist. A refusal says that the evidence is not enough.
 - No model answered anything here. "Let through without a right source" is an upper bound for unsupported answers, not a rate of them.
@@ -222,7 +245,7 @@ node bin/run-tests.mjs tests/retrieval/native.test.ts
 ```
 
 ```bash
-node bin/run.mjs scripts/measure-native-retrieval.ts <product checkout> tests/retrieval/code-questions.challenge-240.json --ids
+node bin/run.mjs scripts/measure-native-retrieval.ts <product checkout> tests/retrieval/code-questions.sealed-240.json --ids
 ```
 
 ```bash
