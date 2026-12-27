@@ -5,6 +5,7 @@ use sceno_geometry::bounds::Overlap;
 use sceno_geometry::{Affine, Placement};
 use sceno_scene::*;
 use sceno_types::*;
+use std::cell::Cell;
 
 /// Section numbers of a request. See docs/native/interface.md.
 const TEXT: u32 = 10;
@@ -63,10 +64,16 @@ fn same(a: usize, b: usize, what: &str) -> Result<()> {
 struct Texts<'a> {
     all: &'a str,
     ends: Vec<u32>,
+    /// Bytes that may still be copied. One long text can have many names that refer to it.
+    left: Cell<usize>,
 }
 impl<'a> Texts<'a> {
     fn read(f: &'a Frame, limits: &Limits) -> Result<Texts<'a>> {
-        let t = Texts { all: f.section(TEXT)?.as_text()?, ends: u32s(f.section(TEXT_ENDS)?)? };
+        let t = Texts {
+            all: f.section(TEXT)?.as_text()?,
+            ends: u32s(f.section(TEXT_ENDS)?)?,
+            left: Cell::new(limits.bytes),
+        };
         Limits::check("texts", t.ends.len(), limits.objects.saturating_mul(4))?;
         let sorted = t.ends.windows(2).all(|w| w[0] <= w[1]);
         if !sorted
@@ -83,11 +90,17 @@ impl<'a> Texts<'a> {
         let start = if at == 0 { 0 } else { self.ends[at - 1] as usize };
         Ok(&self.all[start..end])
     }
+    fn own(&self, i: u32) -> Result<String> {
+        let t = self.get(i)?;
+        let left = self.left.get().checked_sub(t.len());
+        self.left.set(left.ok_or_else(|| Error::new(Code::LimitExceeded, "the names have too many bytes together"))?);
+        Ok(t.to_owned())
+    }
     fn link(&self, i: u32) -> Result<Link> {
         Ok(match i {
             NONE => Link::None,
             WITHHELD => Link::Withheld,
-            i => Link::To(self.get(i)?.to_owned()),
+            i => Link::To(self.own(i)?),
         })
     }
 }
@@ -100,12 +113,7 @@ fn read(f: &Frame, t: &Texts<'_>, limits: &Limits) -> Result<(SceneInput, SceneK
         return Err(Error::malformed("the head of a scene has 8 names and 4 numbers"));
     };
     let key = |p: u32, s: u32, revision: u64, d: u32| -> Result<SceneKey> {
-        Ok(SceneKey {
-            project: t.get(p)?.to_owned(),
-            scene: t.get(s)?.to_owned(),
-            revision,
-            digest: Digest::parse(t.get(d)?)?,
-        })
+        Ok(SceneKey { project: t.own(p)?, scene: t.own(s)?, revision, digest: Digest::parse(t.get(d)?)? })
     };
     let (key, wanted) = (key(project, scene, revision, digest)?, key(p2, s2, asked, d2)?);
 
@@ -120,8 +128,8 @@ fn read(f: &Frame, t: &Texts<'_>, limits: &Limits) -> Result<(SceneInput, SceneK
         }
         let three = |k: usize| [n[k], n[k + 1], n[k + 2]];
         objects.push(Object {
-            id: t.get(id)?.to_owned(),
-            kind: t.get(kind)?.to_owned(),
+            id: t.own(id)?,
+            kind: t.own(kind)?,
             parent: t.link(parent)?,
             material: t.link(material)?,
             visible: flags & 1 != 0,
@@ -136,16 +144,17 @@ fn read(f: &Frame, t: &Texts<'_>, limits: &Limits) -> Result<(SceneInput, SceneK
     let (links, numbers) = (rows::<_, 2>(&links, LIGHT_LINKS)?, rows::<_, 4>(&numbers, LIGHT_NUMBERS)?);
     same(links.len(), numbers.len(), "lights")?;
     let lights = links.iter().zip(numbers).map(|(&[object, bar], &[beam_degrees, x, y, z])| {
-        Ok(Light { object: t.get(object)?.to_owned(), mounted_on: t.link(bar)?, beam_degrees, focus: [x, y, z] })
+        Ok(Light { object: t.own(object)?, mounted_on: t.link(bar)?, beam_degrees, focus: [x, y, z] })
     });
     let lights = lights.collect::<Result<_>>()?;
 
     let (links, numbers) = (u32s(f.section(CAMERA_LINKS)?)?, f64s(f.section(CAMERA_NUMBERS)?)?);
     let numbers = rows::<_, 3>(&numbers, CAMERA_NUMBERS)?;
     same(links.len(), numbers.len(), "cameras")?;
-    let cameras = links.iter().zip(numbers).map(|(object, &[w, h, focal_mm])| {
-        Ok(Camera { object: t.get(*object)?.to_owned(), sensor_mm: [w, h], focal_mm })
-    });
+    let cameras = links
+        .iter()
+        .zip(numbers)
+        .map(|(object, &[w, h, focal_mm])| Ok(Camera { object: t.own(*object)?, sensor_mm: [w, h], focal_mm }));
     let cameras = cameras.collect::<Result<_>>()?;
 
     let (links, ticks) = (u32s(f.section(CUE_LINKS)?)?, f.section(CUE_TICKS)?.as_u64s()?);
@@ -160,7 +169,7 @@ fn read(f: &Frame, t: &Texts<'_>, limits: &Limits) -> Result<(SceneInput, SceneK
             .ok_or_else(|| Error::malformed("the targets of the cues do not fit the cues"))?;
         from = end as usize;
         cues.push(Cue {
-            id: t.get(id)?.to_owned(),
+            id: t.own(id)?,
             order,
             trigger: if waits == 0 { Trigger::Time(tick) } else { Trigger::Waits },
             targets: own.iter().map(|i| t.link(*i)).collect::<Result<_>>()?,

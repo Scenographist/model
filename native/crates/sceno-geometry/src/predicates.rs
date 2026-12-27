@@ -91,7 +91,8 @@ pub(crate) fn sign3(a: &P3, b: &P3, c: &P3, d: &P3) -> Sign {
     let (t, v) = (ux * vy, uy * vx);
     let sum = wx * (p - q) + wy * (r - s) + wz * (t - v);
     let permanent = (p.abs() + q.abs()) * wx.abs() + (r.abs() + s.abs()) * wy.abs() + (t.abs() + v.abs()) * wz.abs();
-    if sum.abs() > O3D_BOUND_A * permanent + UNDERFLOW {
+    // What a product lost to underflow is multiplied by a third number, which can be huge.
+    if sum.abs() > O3D_BOUND_A * permanent + UNDERFLOW * (1.0 + wx.abs() + wy.abs() + wz.abs()) {
         return Sign::of(sum);
     }
     exact3(a, b, c, d)
