@@ -15,7 +15,7 @@ A scene may come from anywhere, so it is data only. There are no paths, scripts 
 | Another revision or content than the caller expects | `STALE_SCENE` |
 | Texture missing, with other content, not a PNG, or too large alone or together | `ASSET_MISSING`, `ASSET_CHANGED`, `ASSET_UNREADABLE`, `ASSET_TOO_LARGE` |
 | Unknown colour space, broken geometry, camera, light or limit | `EVALUATION_REFUSED`, with every place named |
-| Two surfaces in the same place, where the camera sees them | `SURFACES_COINCIDE` |
+| Two surfaces in the same place, where the camera sees them, also through something see-through | `SURFACES_COINCIDE` |
 | Time is up, or the caller stops it | `TIMED_OUT`, `CANCELLED` |
 | The machine has no sandbox, or it would have to show too much | `ISOLATION_MISSING`, `ISOLATION_UNSAFE` |
 | The renderer is missing, fails, dies or read something else | `RENDERER_MISSING`, `RENDER_FAILED`, `RENDERER_LOST`, `INPUT_CHANGED` |
@@ -28,13 +28,15 @@ The caller has to choose `isolation`, and the receipt names it.
 
 | | `sandbox` | `process` |
 | --- | --- | --- |
-| Reads | `/usr`, its Python and its own folder | whatever the user can |
-| Writes | its own folder, and 64 MiB of `/tmp` in memory | whatever the user can |
+| Reads | `/usr`, the `bin` and `lib` of its Python, and its own folder | whatever the user can |
+| Writes | its own folder, and in memory 64 MiB each of `/tmp` and `/dev/shm` | whatever the user can |
 | Network and other processes | none | all |
-| Size of a file, processor time, memory for data | limited | not limited |
+| Size of a file; processor time and private memory of each process | limited | not limited |
 | Time, environment, end with the caller | limited, empty, yes | the same |
 
-The sandbox is bubblewrap on Linux. Where it is missing or forbidden the drawing is refused, and never done without it. Use it for any scene that you did not make yourself. It shares the kernel of the machine, so it is no virtual machine, and all files together have no limit, only each one.
+The sandbox is bubblewrap on Linux. Where it is missing or forbidden the drawing is refused, and never done without it. Use it for any scene that you did not make yourself. It shares the kernel of the machine, so it is no virtual machine. **Three things have no limit:** all files together, memory that processes share, and the number of processes. A machine that draws for strangers needs a control group around it.
+
+The Python is never started outside the sandbox, not even to ask where it lives. What the renderer leaves is read as plain files of a bounded size: a link is not followed and a pipe is not waited for.
 
 ## Evidence
 
