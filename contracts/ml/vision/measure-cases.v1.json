@@ -1,0 +1,25 @@
+{
+ "schema": "scenographist-model.measure-cases/v1",
+ "about": "What a length in a flat drawing is, or why there is none. Worked out by hand: a line of 200 marked 4 m gives 0.02 m for each unit. Both languages run these cases. Lines are [id, label, x1, y1, x2, y2].",
+ "sigma": 0.5,
+ "cases": [
+  { "name": "scale and witness agree", "view": "plan", "target": "Riser", "axis": "width", "lines": [["a", "4 m", 0, 0, 200, 0], ["b", "width 3000 mm", 0, 20, 150, 20], ["t", "Riser", 0, 40, 100, 40]], "metres": 2 },
+  { "name": "the longest dimension sets the scale", "view": "elevation", "target": "Door", "axis": "height", "lines": [["a", "2 m", 0, 0, 0, 100], ["b", "height 6 m", 9, 0, 9, 300], ["t", "Door", 20, 0, 20, 105]], "metres": 2.1 },
+  { "name": "no dimension", "view": "plan", "target": "Riser", "axis": "width", "lines": [["t", "Riser", 0, 40, 100, 40]], "reason": "missing-scale" },
+  { "name": "a number without a unit is no dimension", "view": "plan", "target": "Riser", "axis": "width", "lines": [["a", "4", 0, 0, 200, 0], ["t", "Riser", 0, 40, 100, 40]], "reason": "missing-scale" },
+  { "name": "a comma has two meanings", "view": "plan", "target": "Riser", "axis": "width", "lines": [["a", "4,000 mm", 0, 0, 200, 0], ["t", "Riser", 0, 40, 100, 40]], "reason": "missing-scale" },
+  { "name": "one dimension is no witness", "view": "plan", "target": "Riser", "axis": "width", "lines": [["a", "4 m", 0, 0, 200, 0], ["t", "Riser", 0, 40, 100, 40]], "reason": "no-independent-witness" },
+  { "name": "the same line twice is no witness", "view": "plan", "target": "Riser", "axis": "width", "lines": [["a", "4 m", 0, 0, 200, 0], ["b", "4 m", 0, 1, 200, 1], ["t", "Riser", 0, 40, 100, 40]], "reason": "no-independent-witness" },
+  { "name": "two dimensions disagree", "view": "plan", "target": "Riser", "axis": "width", "lines": [["a", "4 m", 0, 0, 200, 0], ["b", "2 m", 0, 20, 150, 20], ["t", "Riser", 0, 40, 100, 40]], "reason": "contradictory-references" },
+  { "name": "a short witness proves nothing", "view": "plan", "target": "Riser", "axis": "width", "lines": [["a", "4 m", 0, 0, 200, 0], ["b", "0.2 m", 0, 20, 10, 20], ["t", "Riser", 0, 40, 100, 40]], "reason": "witness-too-weak" },
+  { "name": "a dimension across cannot scale a stretched drawing", "view": "plan", "target": "Riser", "axis": "width", "lines": [["a", "4 m", 0, 0, 0, 200], ["b", "3 m", 9, 0, 9, 150], ["t", "Riser", 0, 40, 100, 40]], "reason": "missing-scale" },
+  { "name": "a dimension names another axis", "view": "plan", "target": "Riser", "axis": "width", "lines": [["a", "depth 4 m", 0, 0, 200, 0], ["t", "Riser", 0, 40, 100, 40]], "reason": "axis-mislabeled" },
+  { "name": "a plan has no height", "view": "plan", "target": "Riser", "axis": "height", "lines": [["a", "4 m", 0, 0, 200, 0], ["t", "Riser", 0, 40, 100, 40]], "reason": "axis-not-in-view" },
+  { "name": "a slanted object", "view": "plan", "target": "Riser", "axis": "width", "lines": [["a", "4 m", 0, 0, 200, 0], ["t", "Riser", 0, 0, 100, 40]], "reason": "not-along-an-axis" },
+  { "name": "an object that is not there", "view": "plan", "target": "Tower", "axis": "width", "lines": [["a", "4 m", 0, 0, 200, 0]], "reason": "target-not-found" },
+  { "name": "a name used twice", "view": "plan", "target": "Riser", "axis": "width", "lines": [["s", "Riser", 0, 0, 200, 0], ["t", "Riser", 0, 40, 100, 40]], "reason": "duplicate-object" },
+  { "name": "an object too small to measure", "view": "plan", "target": "Riser", "axis": "width", "lines": [["a", "4 m", 0, 0, 200, 0], ["b", "3 m", 0, 20, 150, 20], ["t", "Riser", 0, 40, 5, 40]], "reason": "too-uncertain" },
+  { "name": "a photograph", "view": "perspective", "target": "Riser", "axis": "width", "lines": [["a", "4 m", 0, 0, 200, 0], ["t", "Riser", 0, 40, 100, 40]], "reason": "perspective-view" },
+  { "name": "text without geometry", "view": "none", "target": "Riser", "axis": "width", "lines": [["a", "4 m", 0, 0, 200, 0], ["t", "Riser", 0, 40, 100, 40]], "reason": "no-geometry" }
+ ]
+}
