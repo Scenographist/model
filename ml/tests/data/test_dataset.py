@@ -12,6 +12,7 @@ from scenographist_ml.data.features import CANDIDATE_FEATURES, SCENE_FEATURES, t
 from scenographist_ml.data.files import CONTRACTS, committed, frozen, read_split, write_dataset
 from scenographist_ml.data.generate import TASKS, generate, sample_of
 from scenographist_ml.data.labels import label
+from scenographist_ml.data.scene import TICKS_PER_SECOND
 from scenographist_ml.data.schema import judge, read_sample
 from scenographist_ml.data.splits import build_manifest, check_disjoint, near_copy, retrieval_documents, split_of
 from scenographist_ml.errors import Refusal
@@ -100,7 +101,7 @@ def test_a_near_copy_is_found_wherever_its_numbers_lie() -> None:
 
 def test_an_earlier_sample_with_other_cues_hides_no_near_copy() -> None:
     a = next(s for s in frozen()[0] if s.task.timing.cues)
-    later = replace(a.task.timing, cues={k: v + 10**6 for k, v in a.task.timing.cues.items()})
+    later = replace(a.task.timing, cues={k: v + 10 * TICKS_PER_SECOND for k, v in a.task.timing.cues.items()})
     first = replace(a, id="first", task=replace(a.task, timing=later))
     moved = tuple(replace(o, position=(o.position[0] + 0.1, *o.position[1:])) for o in a.task.scene.objects)
     copy = replace(a, id="copy", family="other", task=replace(a.task, scene=replace(a.task.scene, objects=moved)))
