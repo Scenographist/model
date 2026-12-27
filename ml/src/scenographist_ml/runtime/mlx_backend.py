@@ -24,24 +24,27 @@ import select
 import sys
 import threading
 import time
+from collections.abc import Callable
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 from socketserver import ThreadingMixIn, UnixStreamServer
+from typing import Any
 
 PROTOCOL = "sceno.model.worker/v1"
 RUNTIME = "mlx-lm"
 MAX_REQUEST_BYTES = 8 * 1024 * 1024
 PREFILL_STEP = 512  # a request can be cancelled between two steps
-REQUEST = {
+Json = dict[str, Any]
+REQUEST: Json = {
     "schema": str, "id": str, "prompt": str, "maxOutputTokens": int, "seed": int,
     "temperature": int, "stop": list, "outputSchema": (dict, type(None)),
-}
+}  # fmt: skip
 
 
 class Refused(Exception):
     """A failure with one of the names that the protocol knows."""
 
-    def __init__(self, failure: str):
+    def __init__(self, failure: str) -> None:
         super().__init__(failure)
         self.failure = failure
 
@@ -50,10 +53,13 @@ class Cancelled(Exception):
     """The client has gone."""
 
 
-def capability() -> dict:
+def capability() -> Json:
     """What can be said about this machine without loading anything. MLX exists for other systems too, but only Apple silicon is supported here."""
     system, machine = platform.system(), platform.machine()
-    found = {"schema": "sceno.model.mlx-capability/v1", "available": False, "reason": None, "system": system, "machine": machine, "versions": {}, "workingSetBytes": None, "memoryBytes": None}
+    found: Json = {
+        "schema": "sceno.model.mlx-capability/v1", "available": False, "reason": None, "system": system, "machine": machine,
+        "versions": {}, "workingSetBytes": None, "memoryBytes": None,
+    }  # fmt: skip
     if system != "Darwin" or machine != "arm64":
         return {**found, "reason": f"MLX is supported here only on macOS with Apple silicon; this is {system} on {machine}"}
     for name in ("mlx", "mlx-lm"):
@@ -62,14 +68,14 @@ def capability() -> dict:
         except importlib.metadata.PackageNotFoundError:
             return {**found, "reason": f"{name} is not installed"}
     try:
-        import mlx.core as mx
+        import mlx.core as mx  # noqa: PLC0415 - it exists only on a Mac
 
         if not mx.metal.is_available():
             return {**found, "reason": "MLX finds no Metal device"}
         info = mx.device_info()
         found["workingSetBytes"] = int(info["max_recommended_working_set_size"])
         found["memoryBytes"] = int(info["memory_size"])
-    except Exception:  # noqa: BLE001 - a broken installation is reported and not raised
+    except Exception:  # a broken installation is reported and not raised
         return {**found, "reason": "MLX does not start"}
     return {**found, "available": True}
 
@@ -84,10 +90,14 @@ def failure_of(error: BaseException) -> str:
     return "PROTOCOL_ERROR"
 
 
+def milliseconds(start: float, end: float) -> float:
+    return round((end - start) * 1000, 3)
+
+
 class StopAt:
     """Passes text on and holds back what could be the start of a stop text."""
 
-    def __init__(self, stops: list):
+    def __init__(self, stops: list[str]) -> None:
         self.stops, self.held, self.hit = stops, "", False
 
     def add(self, text: str) -> str:
@@ -110,7 +120,7 @@ class StopAt:
 class Engine:
     """The model. Every call after `__init__` comes from one thread, because MLX keeps its streams by thread."""
 
-    def __init__(self, folder: Path, settings: dict):
+    def __init__(self, folder: Path, settings: Json) -> None:
         found = capability()
         if not found["available"]:
             raise Refused("HARDWARE_UNSUPPORTED")
@@ -118,11 +128,12 @@ class Engine:
             raise Refused("ARTIFACT_REFUSED")
         if settings["memoryBytes"] > found["workingSetBytes"]:
             raise Refused("OUT_OF_MEMORY")
-        import mlx.core as mx
-        from mlx_lm.generate import stream_generate
-        from mlx_lm.models.cache import KVCache, make_prompt_cache
-        from mlx_lm.sample_utils import make_sampler
-        from mlx_lm.utils import load_model, load_tokenizer
+        # Here and not above, because they exist only on a Mac.
+        import mlx.core as mx  # noqa: PLC0415
+        from mlx_lm.generate import stream_generate  # noqa: PLC0415
+        from mlx_lm.models.cache import KVCache, make_prompt_cache  # noqa: PLC0415
+        from mlx_lm.sample_utils import make_sampler  # noqa: PLC0415
+        from mlx_lm.utils import load_model, load_tokenizer  # noqa: PLC0415
 
         self._mx, self._stream, self._make_cache, self._sampler = mx, stream_generate, make_prompt_cache, make_sampler(temp=0.0)
         mx.set_memory_limit(settings["memoryBytes"])
@@ -137,17 +148,21 @@ class Engine:
         if any(type(c) is not KVCache for c in make_prompt_cache(self._model)):
             raise Refused("HARDWARE_UNSUPPORTED")
 
-    def tokens(self, prompt: str) -> list:
-        return list(self._tokenizer.apply_chat_template([{"role": "user", "content": prompt}], add_generation_prompt=True, tokenize=True, return_dict=False))
+    def tokens(self, prompt: str) -> list[int]:
+        messages = [{"role": "user", "content": prompt}]
+        return list(self._tokenizer.apply_chat_template(messages, add_generation_prompt=True, tokenize=True, return_dict=False))
 
-    def generate(self, request: dict, emit, check) -> dict:
+    def generate(self, request: Json, emit: Callable[[str], None], check: Callable[[], None]) -> Json:
         mx, started = self._mx, time.perf_counter()
         prompt, stop = self.tokens(request["prompt"]), StopAt(request["stop"])
         mx.random.seed(request["seed"])
         mx.reset_peak_memory()
         first, made, reason, read = None, 0, "length", time.perf_counter()
         # A new cache for every request: nothing of an earlier prompt can be in it.
-        parts = self._stream(self._model, self._tokenizer, prompt, max_tokens=request["maxOutputTokens"], sampler=self._sampler, prompt_cache=self._make_cache(self._model), prefill_step_size=PREFILL_STEP, prompt_progress_callback=lambda *_: check())
+        parts = self._stream(
+            self._model, self._tokenizer, prompt, max_tokens=request["maxOutputTokens"], sampler=self._sampler,
+            prompt_cache=self._make_cache(self._model), prefill_step_size=PREFILL_STEP, prompt_progress_callback=lambda *_: check(),
+        )  # fmt: skip
         try:
             for part in parts:
                 check()
@@ -169,24 +184,28 @@ class Engine:
         now = time.perf_counter()
         first = first if first is not None else now
         # The first token is seen only when the prompt has been read, so prefill includes making it.
-        ms = lambda a, b: round((b - a) * 1000, 3)  # noqa: E731
-        return {"stopReason": reason, "usage": {"inputTokens": len(prompt), "outputTokens": made}, "timing": {"firstTokenMs": ms(started, first), "prefillMs": ms(read, first), "decodeMs": ms(first, now), "peakBytes": int(mx.get_peak_memory())}}
+        timing = {
+            "firstTokenMs": milliseconds(started, first), "prefillMs": milliseconds(read, first), "decodeMs": milliseconds(first, now),
+            "peakBytes": int(mx.get_peak_memory()),
+        }  # fmt: skip
+        return {"stopReason": reason, "usage": {"inputTokens": len(prompt), "outputTokens": made}, "timing": timing}
 
 
 class Worker:
     """What the connections share. Work for the model goes to the main thread through one queue."""
 
-    def __init__(self, settings: dict):
-        self.settings, self.state, self.failure = settings, "loading", None
-        self.jobs: queue.Queue = queue.Queue(maxsize=4)
+    def __init__(self, settings: Json) -> None:
+        self.settings, self.state = settings, "loading"
+        self.failure: str | None = None
+        self.jobs: queue.Queue[tuple[Callable[[Engine], None], threading.Event]] = queue.Queue(maxsize=4)
         self.active, self.lock = 0, threading.Lock()
 
-    def identity(self) -> dict:
+    def identity(self) -> Json:
         return {
             "schema": PROTOCOL, "runtime": {"name": RUNTIME, "version": self.settings["version"]}, "identity": self.settings["identity"],
             # MLX-LM has nothing that forces an answer into a schema. The gateway checks it.
             "capabilities": {"structuredOutput": False, "images": False, "kvBytesPerToken": self.settings["kvBytesPerToken"]},
-        }
+        }  # fmt: skip
 
     def run(self, engine: Engine) -> None:
         """The main thread, for good."""
@@ -201,7 +220,7 @@ class Worker:
                     self.active -= 1
                 done.set()
 
-    def submit(self, job) -> None:
+    def submit(self, job: Callable[[Engine], None]) -> None:
         with self.lock:
             # One answer at a time: the client waits until the last one has ended.
             if self.active:
@@ -212,8 +231,8 @@ class Worker:
         done.wait()
 
 
-def checked_request(raw: bytes, shape: dict) -> dict:
-    def once(pairs):
+def checked_request(raw: bytes, shape: Json) -> Json:
+    def once(pairs: list[tuple[str, Any]]) -> Json:
         if len({k for k, _ in pairs}) != len(pairs):
             raise ValueError("a name is there twice")
         return dict(pairs)
@@ -223,23 +242,25 @@ def checked_request(raw: bytes, shape: dict) -> dict:
         raise ValueError("wrong shape")
     if any(not isinstance(value[k], t) or (t is int and isinstance(value[k], bool)) for k, t in shape.items()) or len(value["id"]) != 36:
         raise ValueError("wrong type")
-    if "stop" in shape and (value["temperature"] != 0 or value["maxOutputTokens"] < 1 or not 0 <= value["seed"] < 2**32 or len(value["stop"]) > 8 or any(not isinstance(s, str) or not s for s in value["stop"])):
-        raise ValueError("out of range")
+    if "stop" in shape:
+        numbers = value["temperature"] == 0 and value["maxOutputTokens"] >= 1 and 0 <= value["seed"] < 2**32
+        if not numbers or len(value["stop"]) > 8 or any(not isinstance(s, str) or not s for s in value["stop"]):
+            raise ValueError("out of range")
     return value
 
 
-def handler(worker: Worker):
+def handler(worker: Worker) -> type[BaseHTTPRequestHandler]:
     class Handler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
         timeout = 30
 
-        def log_message(self, *_):  # a request line is nobody's business
+        def log_message(self, *_: object) -> None:  # a request line is nobody's business
             pass
 
-        def address_string(self):
+        def address_string(self) -> str:
             return "local"
 
-        def reply(self, value: dict, status: int = 200) -> None:
+        def reply(self, value: Json, status: int = 200) -> None:
             body = json.dumps(value).encode()
             self.send_response(status)
             self.send_header("Content-Type", "application/json")
@@ -272,13 +293,13 @@ def handler(worker: Worker):
                 return self.reply({"error": "request"}, 400)
             return self.count(request) if self.path == "/v1/count" else self.generate(request)
 
-        def count(self, request: dict) -> None:
-            answer: dict = {}
+        def count(self, request: Json) -> None:
+            answer: Json = {}
 
             def job(engine: Engine) -> None:
                 try:
                     answer.update(schema=PROTOCOL, id=request["id"], inputTokens=len(engine.tokens(request["prompt"])))
-                except Exception:  # noqa: BLE001 - the text of an error can hold the prompt
+                except Exception:  # noqa: S110 - the text of an error can hold the prompt
                     pass
 
             try:
@@ -291,10 +312,10 @@ def handler(worker: Worker):
             """The client sends nothing after its request, so anything to read is the end."""
             return bool(select.select([self.connection], [], [], 0)[0])
 
-        def generate(self, request: dict) -> None:
+        def generate(self, request: Json) -> None:
             n = 0
 
-            def event(kind: str, **fields) -> None:
+            def event(kind: str, **fields: Any) -> None:
                 nonlocal n
                 try:
                     self.wfile.write(f"data: {json.dumps({'id': request['id'], 'n': n, 'type': kind, **fields})}\n\n".encode())
@@ -311,7 +332,7 @@ def handler(worker: Worker):
                     end = engine.generate(request, lambda text: event("text", text=text), check)
                 except Cancelled:
                     raise
-                except Exception as error:  # noqa: BLE001 - only the name of the failure leaves
+                except Exception as error:  # only the name of the failure leaves
                     event("failed", failure=failure_of(error))
                 else:
                     event("end", **end)
@@ -337,11 +358,11 @@ class Server(ThreadingMixIn, UnixStreamServer):
     daemon_threads = True
     request_queue_size = 8
 
-    def get_request(self):
+    def get_request(self) -> tuple[Any, Any]:
         connection, _ = super().get_request()
         return connection, ("local", 0)
 
-    def handle_error(self, *_):  # a traceback can hold a prompt
+    def handle_error(self, *_: object) -> None:  # a traceback can hold a prompt
         pass
 
 
@@ -354,7 +375,7 @@ def serve(address: str, folder: str, text: str) -> None:
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
         engine = Engine(Path(folder), settings)
-    except BaseException as error:  # noqa: BLE001 - the reason is told on the socket, and the supervisor ends the process
+    except BaseException as error:  # the reason is told on the socket, and the supervisor ends the process
         known = error.failure if isinstance(error, Refused) else failure_of(error)
         worker.failure, worker.state = known, "failed"
         threading.Event().wait()
