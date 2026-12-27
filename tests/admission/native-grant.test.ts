@@ -15,7 +15,7 @@ import { type Backend, registerNativeBackend } from '../../src/runtime/backend.t
 import { Gateway } from '../../src/runtime/gateway.ts';
 import { type RuntimeProfile, sealProfile } from '../../src/runtime/profile.ts';
 import { fixtureBackend, fixtureGrant, fixtureProfile } from '../../src/testing/fixture-backend.ts';
-import { MACHINE, nativeGrant, productAdmission, SCOPE, syntheticAuthority, type SyntheticAuthority } from '../../src/testing/synthetic-authority.ts';
+import { MACHINE, nativeGrant, PRODUCT_MACHINE, productAdmission, SCOPE, syntheticAuthority, type SyntheticAuthority } from '../../src/testing/synthetic-authority.ts';
 
 type Change = Partial<AdmissionOptions>;
 function setup({ profile = fixtureProfile(), grant: over = {}, files, authority = syntheticAuthority(), options = {}, clock = new ManualClock(FIXTURE_EPOCH) }: { profile?: RuntimeProfile; grant?: Partial<NativeGrant>; files?: ArtifactFile[]; authority?: SyntheticAuthority; options?: Change; clock?: ManualClock } = {}) {
@@ -197,6 +197,8 @@ describe('real models', () => {
     return setup({ profile, files, authority, grant: { productAdmissionDigest: named, ...over }, options: { productAdmission: document } });
   };
 
+  const here = () => ({ fingerprint: MACHINE.fingerprint, productFingerprint: PRODUCT_MACHINE });
+
   it('nobody has reviewed an authority for them', () => assert.equal(REVIEWED_AUTHORITY, null));
 
   it('a perfect grant is still refused, whoever signed it', async () => {
@@ -211,10 +213,11 @@ describe('real models', () => {
   it('a review would open that one path and no other', () => {
     const authority = syntheticAuthority({ registered: false }), s = papers(authority);
     const reviewed: ReviewedAuthority = { productSha: PRODUCT_SHA, keyIds: [authority.keyId], purposes: { evaluation: 'qualification' } };
-    const ask = (r: ReviewedAuthority | null, admission = s.admission, backend?: Backend): string[] => codes(nativeDenials(input(admission, backend), admission, r, () => MACHINE.fingerprint));
+    const ask = (r: ReviewedAuthority | null, admission = s.admission, backend?: Backend): string[] => codes(nativeDenials(input(admission, backend), admission, r, here));
     assert.deepEqual(ask(reviewed), []);
     // The machine is read here; the caller's word for it is not enough.
-    assert.deepEqual(codes(nativeDenials(input(s.admission), s.admission, reviewed)), ['MACHINE_MISMATCH']);
+    assert.deepEqual(codes(nativeDenials(input(s.admission), s.admission, reviewed)), ['MACHINE_MISMATCH', 'MACHINE_MISMATCH']);
+    assert.deepEqual(codes(nativeDenials(input(s.admission), s.admission, reviewed, () => ({ ...here(), productFingerprint: sha256('x') }))), ['MACHINE_MISMATCH']);
     assert.deepEqual(ask({ ...reviewed, keyIds: [] }), ['AUTHORITY_UNREVIEWED']);
     assert.deepEqual(ask({ ...reviewed, productSha: 'c'.repeat(40) }), ['ADMISSION_STALE']);
     assert.deepEqual(ask({ ...reviewed, purposes: {} }), ['PURPOSE_UNSUPPORTED']);
@@ -234,7 +237,7 @@ describe('real models', () => {
   it('the product document must be there, approved and about the same thing', () => {
     const authority = syntheticAuthority({ registered: false }), grant = nativeGrant(profile, {}, [file]), day = 86_400_000;
     const reviewed: ReviewedAuthority = { productSha: PRODUCT_SHA, keyIds: [authority.keyId], purposes: { evaluation: 'qualification' } };
-    const ask = (s: ReturnType<typeof setup>): string[] => codes(nativeDenials(input(s.admission), s.admission, reviewed));
+    const ask = (s: ReturnType<typeof setup>): string[] => codes(nativeDenials(input(s.admission), s.admission, reviewed, here));
     const own = productAdmission(profile, grant), iso = (t: number): string => new Date(t).toISOString();
     assert.deepEqual(ask(papers(authority)), []);
     for (const [what, change, code] of [
@@ -265,7 +268,7 @@ describe('real models', () => {
     const authority = syntheticAuthority({ registered: false }), reviewed: ReviewedAuthority = { productSha: PRODUCT_SHA, keyIds: [authority.keyId], purposes: { evaluation: 'qualification', serving: 'serving' } };
     const license = { ...nativeGrant(profile).license, permits: ['serving'] } as const, serving = papers(authority, { purpose: 'serving', license });
     const admission = new NativeAdmission({ signed: authority.issue(serving.grant), authority, scope: SCOPE, purpose: 'serving', machine: MACHINE, clock: serving.clock, productAdmission: serving.admission.productAdmission });
-    assert.deepEqual(codes(nativeDenials(input(admission), admission, reviewed)), ['PURPOSE_MISMATCH']);
+    assert.deepEqual(codes(nativeDenials(input(admission), admission, reviewed, here)), ['PURPOSE_MISMATCH']);
     assert.deepEqual([productDevice('metal'), productDevice('cuda:3'), productDevice('cpu'), productEndpoint('owned:llama'), productEndpoint('http://127.0.0.1:1')], [null, 'gpu:3', 'cpu', 'unix:/owned/llama', null]);
   });
 
