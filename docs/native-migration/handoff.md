@@ -33,9 +33,9 @@ One line after the other. Within a line, from left to right. [296](https://githu
 
 ## Checks on GitHub
 
-GitHub starts about one job at a time for all branches. Of the last 100 runs none had ended by itself: 40 were cancelled, because a newer commit replaced them, and 60 waited. So the workflows for Rust and Python have never run there. The same commands ran here on the merged tree.
+GitHub starts about one job at a time for all branches. Of the last 100 runs at 13:34 UTC, 51 were cancelled, because a newer commit replaced them, and 49 waited. So the checks for Rust and Python have never finished there. The same commands ran here on the merged tree.
 
-The newest runs that failed are of 27 December, 10:10 and 10:13. Both failed on the one test that [249](https://github.com/Scenographist/model/pull/249) repairs, and nothing else.
+The newest runs that failed are of 27 December, 10:10 and 10:13. Both failed on the one test that [249](https://github.com/Scenographist/model/pull/249) repairs, and nothing else. The check `native` of [260](https://github.com/Scenographist/model/pull/260) also failed once, on a run that a newer commit had stopped. It crashed without saying why; now it names the missing reports.
 
 ## Measured
 
