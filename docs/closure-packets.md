@@ -1267,7 +1267,7 @@ A test command runs without the product. With `SCENO_PRODUCT_PATH` it also runs 
 | On main in | - |
 | Pull requests | [251](https://github.com/Scenographist/model/pull/251) |
 | Tests | `cd native/crates/sceno-gpu && cargo test --locked` |
-| Tested with all branches | [251](https://github.com/Scenographist/model/pull/251) at `dab0b759` |
+| Tested with all branches | [251](https://github.com/Scenographist/model/pull/251) at `7efc9f5f` |
 | Agent review | By an agent. Findings are repaired in the pull requests. |
 | Review by a person | none on record |
 
@@ -1339,7 +1339,7 @@ A test command runs without the product. With `SCENO_PRODUCT_PATH` it also runs 
 | On main in | - |
 | Pull requests | [260](https://github.com/Scenographist/model/pull/260), [297](https://github.com/Scenographist/model/pull/297) |
 | Tests | `node bin/run-tests.mjs tests/native/boxes.test.ts tests/native/corpus.test.ts tests/native/glb.test.ts tests/native/kernel.test.ts tests/native/layouts.test.ts tests/native/route.test.ts tests/native/scene.test.ts tests/native/supply.test.ts tests/orchestration/native-tools.test.ts tests/scene/context/native.test.ts tests/service/native.test.ts`<br>`cd native/crates/sceno-ffi && cargo test --locked` |
-| Tested with all branches | [260](https://github.com/Scenographist/model/pull/260) at `d5b35b3e`, [297](https://github.com/Scenographist/model/pull/297) at `3733b59a` |
+| Tested with all branches | [260](https://github.com/Scenographist/model/pull/260) at `7cabfc61`, [297](https://github.com/Scenographist/model/pull/297) at `809a7e1d` |
 | Agent review | None on record. |
 | Review by a person | none on record |
 
@@ -1375,7 +1375,7 @@ A test command runs without the product. With `SCENO_PRODUCT_PATH` it also runs 
 | On main in | - |
 | Pull requests | [261](https://github.com/Scenographist/model/pull/261), [262](https://github.com/Scenographist/model/pull/262), [297](https://github.com/Scenographist/model/pull/297) |
 | Tests | `node bin/run-tests.mjs tests/native/boxes.test.ts tests/native/corpus.test.ts tests/native/glb.test.ts tests/native/kernel.test.ts tests/native/layouts.test.ts tests/native/protocol.test.ts tests/native/route.test.ts tests/native/scene.test.ts tests/native/worker.test.ts tests/orchestration/native-tools.test.ts tests/scene/context/native.test.ts tests/service/native.test.ts`<br>`cd ml && uv run --locked pytest tests/protocol/test_serve.py tests/protocol/test_vectors.py` |
-| Tested with all branches | [261](https://github.com/Scenographist/model/pull/261) at `64825565`, [262](https://github.com/Scenographist/model/pull/262) at `d35da34c`, [297](https://github.com/Scenographist/model/pull/297) at `3733b59a` |
+| Tested with all branches | [261](https://github.com/Scenographist/model/pull/261) at `64825565`, [262](https://github.com/Scenographist/model/pull/262) at `d35da34c`, [297](https://github.com/Scenographist/model/pull/297) at `809a7e1d` |
 | Agent review | By an agent, but none on record for #297. |
 | Review by a person | none on record |
 
@@ -1465,7 +1465,7 @@ A test command runs without the product. With `SCENO_PRODUCT_PATH` it also runs 
 | On main in | - |
 | Pull requests | [269](https://github.com/Scenographist/model/pull/269), [308](https://github.com/Scenographist/model/pull/308) |
 | Tests | `node bin/run-tests.mjs tests/bench/native/bench.test.ts tests/native/route.test.ts` |
-| Tested with all branches | [269](https://github.com/Scenographist/model/pull/269) at `9b46ae2e`, [308](https://github.com/Scenographist/model/pull/308) at `8889ce73` |
+| Tested with all branches | [269](https://github.com/Scenographist/model/pull/269) at `9b46ae2e`, [308](https://github.com/Scenographist/model/pull/308) at `d50a2cfa` |
 | Agent review | By an agent, but none on record for #308. |
 | Review by a person | none on record |
 
@@ -1644,7 +1644,7 @@ A test command runs without the product. With `SCENO_PRODUCT_PATH` it also runs 
 | On main in | - |
 | Pull requests | [252](https://github.com/Scenographist/model/pull/252) |
 | Tests | `cd native/crates/sceno-gpu && cargo test --locked` |
-| Tested with all branches | [252](https://github.com/Scenographist/model/pull/252) at `fb305c67` |
+| Tested with all branches | [252](https://github.com/Scenographist/model/pull/252) at `771f6638` |
 | Agent review | By an agent. Findings are repaired in the pull requests. |
 | Review by a person | none on record |
 
@@ -1769,7 +1769,7 @@ A test command runs without the product. With `SCENO_PRODUCT_PATH` it also runs 
 | On main in | - |
 | Pull requests | [282](https://github.com/Scenographist/model/pull/282) |
 | Tests | `cd ml && uv run --locked pytest tests/scientific/test_simulation.py`<br>`cd native/crates/sceno-gpu && cargo test --locked`<br>`cd native/crates/sceno-job && cargo test --locked`<br>`cd native/crates/sceno-simulation && cargo test --locked` |
-| Tested with all branches | [282](https://github.com/Scenographist/model/pull/282) at `eb7ad2aa` |
+| Tested with all branches | [282](https://github.com/Scenographist/model/pull/282) at `09f1e473` |
 | Agent review | By an agent. Findings are repaired in the pull requests. |
 | Review by a person | none on record |
 
@@ -1840,7 +1840,7 @@ A test command runs without the product. With `SCENO_PRODUCT_PATH` it also runs 
 | On main in | - |
 | Pull requests | [279](https://github.com/Scenographist/model/pull/279), [301](https://github.com/Scenographist/model/pull/301) |
 | Tests | `node bin/run-tests.mjs tests/native/interface.test.ts tests/native/kernel.test.ts tests/native/operations.test.ts tests/native/route.test.ts tests/runtime/gateway.test.ts tests/service/native-chain.test.ts tests/service/native.test.ts tests/spatial/geometry/reference.test.ts`<br>`cd ml && uv run --locked pytest tests/planner/test_ranking_worker.py`<br>`cd native/crates/sceno-compute && cargo test --locked`<br>`cd native/crates/sceno-ffi && cargo test --locked`<br>`cd native/crates/sceno-geometry && cargo test --locked`<br>`cd native/crates/sceno-protocol && cargo test --locked`<br>`cd native/crates/sceno-types && cargo test --locked` |
-| Tested with all branches | [279](https://github.com/Scenographist/model/pull/279) at `82497188`, [301](https://github.com/Scenographist/model/pull/301) at `7fe4d5af` |
+| Tested with all branches | [279](https://github.com/Scenographist/model/pull/279) at `82497188`, [301](https://github.com/Scenographist/model/pull/301) at `6c0ca2c5` |
 | Agent review | By an agent, but none on record for #301. |
 | Review by a person | none on record |
 
