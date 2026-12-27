@@ -307,10 +307,10 @@
   },
   {
    "file": "tests/index/native.test.ts",
-   "tests": [],
-   "groups": [
+   "tests": [
     "the native index over a synthetic repository"
    ],
+   "groups": [],
    "reasons": [
     "blocked: build native/ first (cargo build --release -p sceno-index)"
    ],
@@ -775,10 +775,10 @@
   },
   {
    "file": "tests/retrieval/native.test.ts",
-   "tests": [],
-   "groups": [
+   "tests": [
     "the native search over a synthetic corpus"
    ],
+   "groups": [],
    "reasons": [
     "blocked: build native/ first (cargo build --release -p sceno-retrieval)"
    ],
