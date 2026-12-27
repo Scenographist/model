@@ -54,7 +54,7 @@ files = ["src", "tests"]
 module = "scipy.*"
 ignore_missing_imports = true
 
-# Only on a machine with that runtime. Both adapters load them when they start (#219).
+# Installed only on the machines that run them, and in no lock here.
 [[tool.mypy.overrides]]
 module = ["mlx.*", "mlx_lm.*", "vllm.*"]
 ignore_missing_imports = true
