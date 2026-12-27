@@ -61,13 +61,30 @@ Five faults were put into the shader, one at a time: no interval, each of the th
 
 Two further runs on 27 December gave 0.34 to 0.97 in the last column, below 1 for every size.
 
-The device here is a program on the same CPU, so this says nothing about a GPU. `select.rs` keeps the work on the CPU: the device is software. On a GPU it would also have to be 1.5 times faster than the best CPU version, and that will be the tree of #223, which does not test every pair. To measure one:
+The device here is a program on the same CPU, so this says nothing about a GPU. `select.rs` keeps the work on the CPU: the device is software. On a GPU it would also have to be 1.5 times faster than the best CPU version, and that is the index below. To measure one:
 
 ```bash
 cd native/crates/sceno-gpu && RUSTFLAGS="-C target-cpu=native" cargo run --locked --release --example bench_rays -- hardware
 ```
 
 Without a GPU that command is refused.
+
+## Against the independent CPU index
+
+Another session wrote a box index in Rust for [#223](https://github.com/Scenographist/model/issues/223), with its own geometry in f64. Both were run in one program on 27 December 2026, the index at `b17a6df6` ([program](../../native/crates/sceno-gpu/evidence/compare_index.rs)).
+
+**The answers are the same.** 30,000 rays on whole numbers, with edges, corners, equal distances and flat boxes, and 121,000 rays in rooms: the same box each time and the same `t`, bit for bit.
+
+**The index is faster than testing every pair, on one thread and with building it counted:**
+
+| Rays × boxes | Index, 1 thread | Every pair, 4 threads | Every pair, software device |
+| --- | ---: | ---: | ---: |
+| 1,000 × 200 | 0.47 ms | 0.52 to 0.57 ms | 0.75 to 0.90 ms |
+| 10,000 × 2,000 | 9.7 to 9.9 ms | 21 to 22 ms | 32 to 38 ms |
+| 100,000 × 2,000 | 93 to 94 ms | 201 to 203 ms | 314 to 317 ms |
+| 10,000 × 20,000 | 23 ms | 204 to 233 ms | 311 to 345 ms |
+
+Median of 7, two runs, without AVX-512. **So use the index.** This kernel is worth keeping only if a real GPU beats the index, and that has to be measured.
 
 ## Limits
 
