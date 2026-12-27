@@ -61,7 +61,7 @@ Loops and missing parents, two things with one id, numbers that are not finite, 
 
 ## Speed
 
-Xeon 2.80 GHz, one thread. `cargo run --release --example measure -p sceno-scene -- <objects>` and `node bin/run.mjs scripts/native-scene-benchmark.ts`.
+Xeon 2.80 GHz, one thread. `cargo run --release --example measure_scene -- <objects>` and `node bin/run.mjs scripts/native-scene-benchmark.ts`.
 
 | Objects | Build p50 / p95 | 100,000 gaps p50 / p95 | Peak memory |
 |---|---|---|---|

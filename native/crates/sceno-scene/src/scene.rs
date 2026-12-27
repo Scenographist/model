@@ -118,6 +118,17 @@ fn positive(x: f64, what: &str, id: &str) -> Result<()> {
     Ok(())
 }
 
+impl sceno_types::Keyed for Scene {
+    fn key(&self) -> &SceneKey {
+        &self.input.key
+    }
+    fn view(&self) -> &Digest {
+        &self.input.view
+    }
+    fn items(&self) -> usize {
+        self.len()
+    }
+}
 impl Scene {
     pub fn build(mut input: SceneInput, limits: &Limits, work: &mut Work) -> Result<Scene> {
         let n = input.objects.len();

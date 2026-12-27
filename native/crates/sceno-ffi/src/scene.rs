@@ -1,6 +1,6 @@
 //! Scenes and questions as columns of numbers. Texts are named by their place in one list.
 
-use crate::frame::{Frame, Kind, Section};
+use crate::frame::{Frame, Section, f64s, rows, u32_section, u32s};
 use sceno_geometry::bounds::Overlap;
 use sceno_geometry::{Affine, Placement};
 use sceno_scene::*;
@@ -25,34 +25,6 @@ const QUESTIONS: u32 = 23;
 const NONE: u32 = u32::MAX;
 const WITHHELD: u32 = u32::MAX - 1;
 
-fn array<const N: usize>(b: &[u8]) -> [u8; N] {
-    let mut a = [0; N];
-    a.copy_from_slice(b);
-    a
-}
-fn u32s(s: &Section) -> Result<Vec<u32>> {
-    if s.kind != Kind::U32 {
-        return Err(Error::malformed(format!("section {} does not hold whole numbers of 32 bits", s.tag)));
-    }
-    Ok(s.bytes.chunks_exact(4).map(|c| u32::from_le_bytes(array(c))).collect())
-}
-fn f64s(s: &Section) -> Result<Vec<f64>> {
-    if s.kind != Kind::F64 {
-        return Err(Error::malformed(format!("section {} does not hold numbers of 64 bits", s.tag)));
-    }
-    let xs: Vec<f64> = s.bytes.chunks_exact(8).map(|c| f64::from_le_bytes(array(c))).collect();
-    if xs.iter().any(|x| !x.is_finite()) {
-        return Err(Error::new(Code::NonFinite, format!("a number in section {} is not finite", s.tag)));
-    }
-    Ok(xs)
-}
-/// Rows of `N`. The two sections of a table have the same number of rows.
-fn rows<T: Copy, const N: usize>(xs: &[T], tag: u32) -> Result<&[[T; N]]> {
-    match xs.as_chunks() {
-        (rows, []) => Ok(rows),
-        _ => Err(Error::malformed(format!("section {tag} ends inside a row of {N}"))),
-    }
-}
 fn same(a: usize, b: usize, what: &str) -> Result<()> {
     if a != b {
         return Err(Error::malformed(format!("{what}: {a} rows of names and {b} rows of numbers")));
@@ -300,10 +272,10 @@ pub fn ask(f: &Frame, limits: &Limits, work: &mut Work) -> Result<Vec<Section>> 
     for a in scene.ask(&key, &view, &questions, limits, work)? {
         out.answer(&a, limits)?;
     }
-    let u32s = |tag: u32, xs: &[u32]| Section {
-        tag,
-        kind: Kind::U32,
-        bytes: xs.iter().flat_map(|x| x.to_le_bytes()).collect(),
-    };
-    Ok(vec![Section::text(1, &out.text), u32s(2, &out.ends), Section::f64s(3, &out.numbers), u32s(4, &out.rows)])
+    Ok(vec![
+        Section::text(1, &out.text),
+        u32_section(2, &out.ends),
+        Section::f64s(3, &out.numbers),
+        u32_section(4, &out.rows),
+    ])
 }

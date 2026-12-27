@@ -1,0 +1,18 @@
+[package]
+name = "sceno-spatial"
+description = "Trees over boxes and faces: overlap, nearest, rays and moving boxes, in batches"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+sceno-geometry.workspace = true
+sceno-scene.workspace = true
+sceno-types.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true
