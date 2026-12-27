@@ -8,8 +8,8 @@
 )]
 use std::time::Instant;
 
-use sceno_retrieval::gate::evidence;
-use sceno_retrieval::lexical::Lexical;
+use sceno_retrieval::gate::{evidence, lead};
+use sceno_retrieval::lexical::{Lexical, Tuning};
 use sceno_retrieval::names::Names;
 use sceno_retrieval::protocol::Server;
 use sceno_retrieval::vector::{Vectors, dot};
@@ -150,8 +150,8 @@ fn evidence_says_what_is_missing() {
         Glossary { ideas: vec![vec!["package".into(), "bundle".into()]], everyday: vec!["yesterday".into()] };
     let lexical = Lexical::build(&documents, &glossary);
     let about = |q: &str| {
-        let (hits, support) = lexical.search(q, 5);
-        evidence(&lexical, q, &hits.iter().map(|s| s.row).collect::<Vec<_>>(), support)
+        let (hits, support) = lexical.search(q, 5, Tuning::NATIVE);
+        evidence(&lexical, q, &hits.iter().map(|s| s.row).collect::<Vec<_>>(), support, lead(&hits))
     };
     let whole = about("export package");
     assert!(whole.held > 0.99 && whole.gap == 0.0 && whole.unknown == 0 && whole.asked == 2);
