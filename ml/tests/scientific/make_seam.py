@@ -16,7 +16,12 @@ type Point = list[float]
 FILE = Path(__file__).parents[3] / "native/crates/sceno-simulation/tests/seam.json"
 # One wall that lies level at a height with no exact binary form, and one that leans.
 WALLS = {
-    "level": [[0.12, 2.0999999999999996, 1.2799999999999998], [1.12, 2.0999999999999996, 1.2799999999999998], [1.12, 2.0999999999999996, 2.28], [0.12, 2.0999999999999996, 2.28]],
+    "level": [
+        [0.12, 2.0999999999999996, 1.2799999999999998],
+        [1.12, 2.0999999999999996, 1.2799999999999998],
+        [1.12, 2.0999999999999996, 2.28],
+        [0.12, 2.0999999999999996, 2.28],
+    ],
     "leaning": [[-0.3, 0.1, 0.7], [0.9, 0.4, 1.1], [0.7, 1.7, 0.2], [-0.5, 1.4, -0.2]],
 }
 
@@ -49,32 +54,33 @@ def meets(start: Point, end: Point, triangle: list[Point]) -> bool:
     return all(s >= 0 for s in sides)
 
 
+def ray(wall: list[Point], kind: str, place: tuple[float, float], way: Point, *, before: float = 1.7, after: float = 0.9) -> dict[str, Any]:
+    """Through a place given along the first and last side of the wall, from `before` on one side to `after` on the other."""
+    a, b, c, d = wall
+    at = [x + place[0] * (y - x) + place[1] * (z - x) for x, y, z in zip(a, b, d, strict=True)]
+    start, end = [x - before * w for x, w in zip(at, way, strict=True)], [x + after * w for x, w in zip(at, way, strict=True)]
+    return {"kind": kind, "from": start, "to": end, "blocked": meets(start, end, [a, b, c]) or meets(start, end, [a, c, d])}
+
+
+def rays(wall: list[Point]) -> list[dict[str, Any]]:
+    out = []
+    ways = [[0.0, 1.0, 0.0], [0.6, 1.0, -0.3], [-0.2, -1.0, 0.45], [2.0, 0.25, 1.0]]
+    for way, s in product(ways, (0.01, 1 / 3, 0.5, 0.77, 0.99)):
+        out.append(ray(wall, "on the shared side", (s, s), way))
+    for way, off, sign in product(ways, (1e-16, 1e-15, 1e-12, 1e-9, 1e-6, 1e-3), (1, -1)):
+        out.append(ray(wall, "beside the shared side", (0.4 + sign * off, 0.4), way))
+    for way, off in product(ways, (1e-9, 1e-6, 1e-3)):
+        out.append(ray(wall, "just inside the border", (1 - off, 0.4), way))
+        out.append(ray(wall, "just outside the border", (1 + off, 0.4), way))
+    for way in ways:
+        out.append(ray(wall, "lamp in front of the wall", (0.5, 0.5), way, after=-0.01))
+        out.append(ray(wall, "point behind the wall", (0.5, 0.5), way, before=-0.01))
+        out.append(ray(wall, "past the wall", (1.4, 0.4), way))
+    return out
+
+
 def seam() -> dict[str, Any]:
-    walls = []
-    for name, (a, b, c, d) in WALLS.items():
-        rays: list[dict[str, Any]] = []
-
-        def ray(kind: str, u: float, v: float, way: Point, before: float, after: float, corners: tuple[Point, ...] = (a, b, d), rays: list[dict[str, Any]] = rays) -> None:
-            """Through the place u along a-b and v along a-d of the wall, from `before` on one side to `after` on the other."""
-            o, right, up = corners
-            q = [x + u * (y - x) + v * (z - x) for x, y, z in zip(o, right, up, strict=True)]
-            start, end = [x - before * w for x, w in zip(q, way, strict=True)], [x + after * w for x, w in zip(q, way, strict=True)]
-            blocked = meets(start, end, [a, b, c]) or meets(start, end, [a, c, d])
-            rays.append({"kind": kind, "from": start, "to": end, "blocked": blocked})
-
-        ways = [[0.0, 1.0, 0.0], [0.6, 1.0, -0.3], [-0.2, -1.0, 0.45], [2.0, 0.25, 1.0]]
-        for way, s in product(ways, (0.01, 1 / 3, 0.5, 0.77, 0.99)):
-            ray("on the shared side", s, s, way, 1.7, 0.9)
-        for way, off, sign in product(ways, (1e-16, 1e-15, 1e-12, 1e-9, 1e-6, 1e-3), (1, -1)):
-            ray("beside the shared side", 0.4 + sign * off, 0.4, way, 1.7, 0.9)
-        for way, off in product(ways, (1e-9, 1e-6, 1e-3)):
-            ray("just inside the border", 1 - off, 0.4, way, 1.7, 0.9)
-            ray("just outside the border", 1 + off, 0.4, way, 1.7, 0.9)
-        for way in ways:
-            ray("lamp in front of the wall", 0.5, 0.5, way, 1.7, -0.01)
-            ray("point behind the wall", 0.5, 0.5, way, -0.01, 0.9)
-            ray("past the wall", 1.4, 0.4, way, 1.7, 0.9)
-        walls.append({"name": name, "corners": [a, b, c, d], "rays": rays})
+    walls = [{"name": name, "corners": corners, "rays": rays(corners)} for name, corners in WALLS.items()]
     return {"schema": "sceno.model.seam/v1", "evidence": "synthetic", "triangles": [[0, 1, 2], [0, 2, 3]], "walls": walls}
 
 
