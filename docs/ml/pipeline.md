@@ -1,0 +1,81 @@
+# From a scene to a proposal
+
+`planner/pipeline.py` answers one question about a frozen scene with one typed proposal, or with the reason for having none. It applies nothing.
+
+```text
+frozen scene → permission → context → layouts of the native solver, and offered edits
+→ hard checks → features and ranking → a model may pick → solver and hard checks again
+→ scene, rights and context again → proposal
+```
+
+**A number in a proposal** comes from the solver (`sceno-native`, [#230](https://github.com/Scenographist/model/issues/230)), from an edit that the caller offered, or from a time that somebody wished for. A model only names an id from the list.
+
+**Two judges.** The Rust solver and the Python hard checks share no code. Both must agree to the layout that is proposed. A rule that the solver can't express, such as "hidden from", is listed in the evidence as `leftToHardChecks`.
+
+## What ends a request
+
+| What happens | Answer |
+| --- | --- |
+| Scene or document changed, before or during the work | `refused: STALE_REVISION` |
+| No permission, or it was taken back meanwhile | `refused: NOT_PERMITTED` or `PERMISSION_CHANGED` |
+| A locked object, a muted cue, or an id from elsewhere | `refused: OBJECT_LOCKED`, `CUE_MUTED`, `FOREIGN_ID` |
+| An offered edit that nobody allowed | Not ranked, and listed under `notAllowed` |
+| A model writes an edit, an unknown id or an unknown tool | `refused`, with the code |
+| The solver answers another question, or damaged data | `refused: SOLVER_FAILED` |
+| The solver allows what a hard check forbids | That layout is dropped |
+| A context of another scene, purpose or time | `refused: CONTEXT_SCOPE` or `CONTEXT_EXPIRED` |
+| No layout can exist, with the solver's proof | `abstained: proved-infeasible` |
+| The solver ran out of tries | `abstained: search-exhausted`. A layout may still exist |
+| A rule has no number yet | `abstained: unknown-requirement` |
+| The learned ranker isn't sure | `abstained: not-confident` |
+| The caller stops | `cancelled`, and the solver's process is ended |
+
+## What a proposal holds
+
+`sceno.model.layout-proposal/v1` names the project, scene, revision and digests, the permission and its epoch, and the chosen candidate. `edit` is an `edit-request/v1` that the product's own proposer ([#22](https://github.com/Scenographist/model/issues/22)) reads and checks again. Cue times stand beside it, because the product has no operation for them.
+
+The evidence has the digests of the solver program, question, answer and confirmation, every candidate id, every refusal with its witness, the ranker with its weights, the context and the model's steps. One digest covers all of it. It shows that nothing was changed, not who wrote it.
+
+## As a process
+
+`planner/worker.py` serves the capability `scene.layout.propose` 1. One request holds one question (`sceno.model.layout-question/v1`) with the frozen scene, and the answer is the proposal.
+
+- The channel names project, scene, revision and document. If the question says something else, there is no proposal.
+- The profile digest covers the solver, the scorer and both schemas. A request for another profile is refused. `sceno-ml plan-serve --describe` prints it.
+- The evidence says `computed` and never `model`, because no weights are admitted.
+- It starts in 0.2 s and takes 25 MB, because torch is loaded only for a planner model. 30 questions one after the other took 41 ms at the median and 51 ms at 95%, the solver included, on a shared cloud CPU with the channel of pull request 261 at `64825565` beside this code.
+- The process can't see the live scene. The caller has to compare revision and rights once more before anybody sees the proposal. The product's proposer does it again.
+
+## Measured
+
+On the 110 synthetic validation tasks, with the real solver and `wishes/1` as ranker ([record](evidence/plan-check-2026-12-27.json)):
+
+- 44 proposals. None breaks a rule, and none is for one of the 34 tasks that have no answer.
+- 66 abstentions, each with a reason. 32 of them are for tasks that do have an answer among their written candidates. Mostly the solver doesn't know the rule (sight of something that isn't solid, order of two moving stops) or the wish (a height).
+- 28 ms median and 49 ms at 95% for each task, on a shared cloud CPU. A new solver process for each request is part of it.
+
+These are synthetic tasks. They say nothing about whether a designer likes the result.
+
+## Reproduce
+
+```bash
+cd native && cargo build --release --locked --bin sceno-native
+```
+
+```bash
+cd ml && uv run --locked sceno-ml plan-check --solver ../native/target/release/sceno-native --solver-sha256 "$(sha256sum ../native/target/release/sceno-native | cut -d' ' -f1)"
+```
+
+```bash
+cd ml && uv run --locked pytest tests/planner/test_pipeline.py
+```
+
+The tests use recorded answers of the real solver. With `SCENO_NATIVE=<program>` the program itself answers and has to give the same.
+
+## Not here yet
+
+- The solver is in [pull request 284](https://github.com/Scenographist/model/pull/284) and the context reader in [pull request 283](https://github.com/Scenographist/model/pull/283). Until they are merged, two tests are skipped. They were run with both beside this code.
+- No learned weights and no planner model are admitted. The order comes from `wishes/1`.
+- `sceno-ml plan-serve` answers on the internal channel ([#222](https://github.com/Scenographist/model/issues/222)). It needs the channel of [pull request 261](https://github.com/Scenographist/model/pull/261), and refuses with `PROTOCOL_MISSING` until that is merged. No service starts it yet.
+
+To go back, revert the commit. Nothing else calls this code.

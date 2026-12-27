@@ -19,6 +19,14 @@ Issues #94, #100, #92 and #93. The modules of these issues were first written ag
 
 **A refusal:** the same call with the handle of another session answers `denied`. The ledger says `TARGET_NOT_AVAILABLE`, and no adapter is called.
 
+## Who am I, and what may I do
+
+`identity.inspect` (#75) is answered here and asks no provider. `src/cloudflare/mcp/server/identity.ts` connects it. The view `profile` is an ordinary read. The views `permissions` and `tokenHealth` describe credentials, so each needs the right to sensitive reads and a person's approval for that one view, for as long as the approval lasts. The adapter asks for the approval itself as well.
+
+A session can ask only about its own project. A handle of another session, a handle that is no project, and a session that has ended all get `denied` and no reason.
+
+The broker for provider reads (`broker-release/compose.ts`) still answers `UNAVAILABLE` for it. A host sends the tool to `identityBroker`, as it does with `usage.inspect`.
+
 ## One change
 
 1. The gateway asks policy. Without an approval by a person the answer is `denied` with `approval-required`.

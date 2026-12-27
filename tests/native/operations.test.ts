@@ -63,7 +63,7 @@ test('Rust and TypeScript find the same boxes', { skip }, async () => {
   assert.throws(() => boxesMeet.check({ boxes: [{ min: [1, 0, 0], max: [0, 1, 1] }], asked: [] }), { code: 'MALFORMED_INPUT' });
 });
 
-const rows = (JSON.parse(readFileSync(`${root}contracts/ml/scene-cue/fixture.v1.json`, 'utf8')) as { rows: { sample: PlanAsk['sample']; labels: { candidates: Record<string, { feasible: boolean }> } }[] }).rows;
+const rows = (JSON.parse(readFileSync(`${root}contracts/ml/scene-cue/fixture.v2.json`, 'utf8')) as { rows: { sample: PlanAsk['sample']; labels: { candidates: Record<string, { feasible: boolean }> } }[] }).rows;
 const bundle = JSON.parse(readFileSync(`${root}contracts/scene/context-case.v1.json`, 'utf8')) as NonNullable<PlanAsk['context']>['bundle'];
 
 test('the Python planner orders only edits that the labels call valid, and loses none', { skip: noPython }, async () => {
@@ -94,7 +94,7 @@ test('one changed source file of the planner is another program', { skip: noPyth
   try {
     cpSync(`${root}ml/src/scenographist_ml`, join(copy, 'ml/src/scenographist_ml'), { recursive: true, filter: (p) => !p.endsWith('__pycache__') });
     assert.equal(plannerDigest(python!, copy), plannerDigest(python!, root));
-    writeFileSync(join(copy, 'ml/src/scenographist_ml/planner/score.py'), '\n', { flag: 'a' });
+    writeFileSync(join(copy, 'ml/src/scenographist_ml/planner/baseline.py'), '\n', { flag: 'a' });
     assert.notEqual(plannerDigest(python!, copy), plannerDigest(python!, root));
   } finally { rmSync(copy, { recursive: true }); }
 });

@@ -10,7 +10,7 @@ import type { SceneContext } from '../scene/context/index.ts';
 import { textTensor } from './text.ts';
 
 export interface PlanAsk {
-  /** One frozen sample, `scenographist-model.scene-cue-sample/v1`. */
+  /** One frozen sample, `scenographist-model.scene-cue-sample/v2`. */
   readonly sample: { readonly candidates: readonly { readonly id: string }[]; readonly sceneRevision: { readonly sceneId: string; readonly revision: number; readonly sha256: string } };
   /** What was found out about the scene, and what it has to belong to. The planner refuses one that does not. */
   readonly context?: { readonly bundle: SceneContext; readonly epoch: number; readonly nowMs: number };
@@ -60,6 +60,6 @@ export function plannerDigest(interpreter: string, root: string): string {
 }
 /** `interpreter` is an absolute path to Python 3.13. `-B` keeps it from writing next to the files that were hashed. */
 export const plannerSpec = (interpreter: string, root: string): WorkerSpec => ({
-  command: interpreter, args: ['-s', '-B', '-m', 'scenographist_ml.planner.worker'], cwd: root, env: { PYTHONPATH: join(root, 'ml/src') },
+  command: interpreter, args: ['-s', '-B', '-m', 'scenographist_ml.planner.ranking_worker'], cwd: root, env: { PYTHONPATH: join(root, 'ml/src') },
   runtime: { name: 'scenographist-planner', version: '1' }, capabilities: [plannerRank.capability], evidence: ['computed'],
 });

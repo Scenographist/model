@@ -20,7 +20,8 @@ The service has no way to write to a scene, an account or a bill. Without the `r
 | --- | --- | --- |
 | Meshes and boxes in Rust | `src/native-operations/mesh.ts` and `boxes.ts`, through the route | Same answers as the exact reference |
 | The solver of layouts in Rust | `layout.ts`, through the route | From the search to the signed answer, in all four stages, with a stand-in for the model |
-| The Python planner | `planner.ts` starts `scenographist_ml.planner.worker`. An approval names the interpreter and every source file | It orders only edits that the labels call possible. Its order reaches nobody |
+| The Python planner | `planner.ts` starts `scenographist_ml.planner.ranking_worker`. An approval names the interpreter and every source file | It orders only edits that the labels call possible. Its order reaches nobody |
+| The planner that uses the solver | `scenographist_ml.planner.worker` answers `scene.layout.propose` on the same channel | Not connected to the service yet. Its own tests start it |
 | The context of a scene | It goes along with the question to the planner, with the project, revision and rights it has to belong to | An old, changed or foreign one ends the request |
 | A model runtime | The gateway, as before. The supervisor starts the process | Fixtures only |
 | Jobs on a worker | Not through this service. The product's own agent takes them from its queue | `gpu/worker` passes 10 of 10 tests inside the agent of product commit `fe546ba4`. The pin has no such agent |

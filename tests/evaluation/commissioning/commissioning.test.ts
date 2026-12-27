@@ -21,7 +21,7 @@ test('the current pin is BLOCKED, and names each missing decision with its verif
   assert.equal(PRODUCT_SHA, CONTRACTS_READ_AT, 'after a pin change, read the product contracts again before touching this');
   const live = livePreflight({ ...profile, format: 'gguf' }, { ...backend }, ['test-events', 'repair']);
   assert.deepEqual([live.status, live.eligible, live.missing], ['BLOCKED', false, PREFLIGHT.map((i) => i.id)]);
-  assert.deepEqual(live.items.map((i) => i.code), ['UNSUPPORTED_BY_PRODUCT', 'UNSUPPORTED_BY_PRODUCT', 'DISABLED_HERE', 'NO_VERIFIER', ...APPROVAL_ITEMS.map(() => 'MISSING')]);
+  assert.deepEqual(live.items.map((i) => i.code), ['UNSUPPORTED_BY_PRODUCT', 'UNSUPPORTED_BY_PRODUCT', 'DISABLED_HERE', 'NO_REVIEWED_KEY', ...APPROVAL_ITEMS.map(() => 'MISSING')]);
   assert.deepEqual(APPROVAL_ITEMS.map((i) => i.id), ['rights', 'retrieval', 'model-installation', 'hardware-use', 'inference', 'benchmark', 'retention']);
   for (const i of live.items) {
     assert.ok(i.needs && i.decidedBy && i.verifiedBy && i.rollback.action && i.rollback.evidence && i.upstream, i.id);

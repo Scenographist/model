@@ -1,4 +1,4 @@
-use crate::check::{Checked, Checker, Of, TOLERANCE_M};
+use crate::check::{Checked, Checker, Of, TOLERANCE_M, Why};
 use crate::plan::Name;
 use crate::problem::{Freedom, Goal, GoalKind, Move, Problem, id_of, round, tidy};
 use crate::prove::{Conflict, conflicts};
@@ -21,6 +21,26 @@ impl Status {
             Status::Alternatives => "alternatives",
             Status::Infeasible => "infeasible",
             Status::Exhausted => "exhausted",
+        }
+    }
+}
+/// Why a search ended without a layout and without a proof. None of these says that there is no layout.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Open {
+    /// At least one layout broke no rule for sure, but something in it cannot be measured. To measure it can decide.
+    Unmeasured,
+    /// Every place of the grid surely breaks a rule. Between those places nothing was proved. More tries on this grid
+    /// change nothing; a finer grid or a wider freedom can.
+    GridTried,
+    /// The tries ran out before the grid did.
+    Budget,
+}
+impl Open {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Open::Unmeasured => "unmeasured",
+            Open::GridTried => "grid-tried",
+            Open::Budget => "budget",
         }
     }
 }
@@ -50,6 +70,8 @@ pub struct Outcome {
     /// How many more there were than the caller wanted.
     pub left_out: usize,
     pub conflicts: Vec<Conflict>,
+    /// For [`Status::Exhausted`] only.
+    pub open: Option<Open>,
     /// For a search that ran out: how many layouts failed each rule.
     pub failing: BTreeMap<Of, u32>,
     pub baseline: Effort,
@@ -226,6 +248,8 @@ struct Tried {
     /// By id: the place in `layouts` of a permitted one, or how many rules another one broke.
     ids: BTreeMap<String, std::result::Result<usize, u32>>,
     failing: BTreeMap<Of, u32>,
+    /// One layout broke no rule for sure.
+    unmeasured: bool,
 }
 impl Tried {
     /// The witnesses of a permitted layout are dropped. Those that the answer gives are checked again for theirs.
@@ -237,6 +261,7 @@ impl Tried {
             self.layouts.push(c);
             return Ok(());
         }
+        self.unmeasured |= c.failures.iter().all(|f| f.why == Why::Unknown);
         self.ids.insert(c.id, Err(c.failures.len() as u32));
         let mut of: Vec<Of> = c.failures.iter().map(|f| f.of).collect();
         of.sort_unstable();
@@ -266,6 +291,7 @@ pub fn solve(problem: &Problem, keep: usize, work: &mut Work) -> Result<Outcome>
         alternatives: vec![],
         left_out: 0,
         conflicts: found,
+        open: None,
         failing: BTreeMap::new(),
         baseline: Effort::default(),
         search: Effort::default(),
@@ -274,7 +300,7 @@ pub fn solve(problem: &Problem, keep: usize, work: &mut Work) -> Result<Outcome>
         return Ok(out);
     }
     let ranges: Vec<Range> = problem.freedoms.iter().filter_map(|f| Range::of(problem, f)).collect();
-    let mut tried = Tried { layouts: vec![], ids: BTreeMap::new(), failing: BTreeMap::new() };
+    let mut tried = Tried { layouts: vec![], ids: BTreeMap::new(), failing: BTreeMap::new(), unmeasured: false };
     tried.add(out.unchanged.clone())?;
     let budget = problem.search.budget;
     let start = || {
@@ -337,6 +363,14 @@ pub fn solve(problem: &Problem, keep: usize, work: &mut Work) -> Result<Outcome>
     }
     if tried.layouts.is_empty() {
         (out.status, out.failing) = (Status::Exhausted, tried.failing);
+        out.open = Some(if tried.unmeasured {
+            Open::Unmeasured
+            // If nothing may change, a sure no is a proof, so there is always a grid here.
+        } else if out.baseline.complete {
+            Open::GridTried
+        } else {
+            Open::Budget
+        });
         return Ok(out);
     }
     out.status = Status::Alternatives;

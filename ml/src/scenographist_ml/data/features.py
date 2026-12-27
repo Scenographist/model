@@ -9,21 +9,21 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from .candidates import Candidate
-from .scene import SUPPORTED_OPS, TICKS_PER_SECOND, constraint_failures, footprint_gap, scene_violations
+from .scene import PRODUCT_RULES, SUPPORTED_OPS, TICKS_PER_SECOND, constraint_failures, footprint_gap, scene_violations, unknown_constraints
 from .schema import Task, judge, open_questions
 
-FEATURE_VERSION = "scene-cue-features/1"
+FEATURE_VERSION = "scene-cue-features/2"
 PRODUCT_FEATURES = (
     "valid", "violations", "constraintFailures", "failureDelta", "opCount", "moved", "unsupportedOps",
 )  # fmt: skip
 CANDIDATE_FEATURES = (
     *PRODUCT_FEATURES,
     "distanceMissMetres", "heightMissMetres", "cueMissSeconds", "missImprovement", "tightestSlackMetres",
-    "objectsTouched", "neighbourChangeMetres", "openQuestions",
+    "objectsTouched", "neighbourChangeMetres", "openQuestions", "otherRuleFailures",
     *(f"op:{o}" for o in SUPPORTED_OPS), "op:cue",
 )  # fmt: skip
 SCENE_FEATURES = (
-    "logObjects", "logFloorArea", "height", "floorCovered", "clearances", "routes", "unknownRequirements", "objectives",
+    "logObjects", "logFloorArea", "height", "floorCovered", "clearances", "routes", "unknownRequirements", "objectives", "otherRules",
 )  # fmt: skip
 #: No single number may dominate because a room is large or an edit is absurd.
 LIMIT = 50.0
@@ -45,7 +45,10 @@ class ProductFeatures:
 
 
 def product_features(task: Task, candidate: Candidate) -> ProductFeatures:
-    """The product's `features()`. Its caller refuses unsupported operations earlier, so that count is always 0."""
+    """The product's `features()`, with the rules that the product knows.
+
+    Its caller refuses unsupported operations earlier, so that count is always 0.
+    """
     by_id = task.scene.by_id()
     moved = 0.0
     for op in candidate.ops:
@@ -55,8 +58,9 @@ def product_features(task: Task, candidate: Candidate) -> ProductFeatures:
     after = judge(task, candidate).after
     if after is None:
         return ProductFeatures(0, 1, 0, 1, len(candidate.ops), moved)
-    before = len(scene_violations(task.scene)) + len(constraint_failures(task.scene, task.constraints))
-    broken, failed = len(scene_violations(after)), len(constraint_failures(after, task.constraints))
+    rules = [c for c in task.constraints if c.kind in PRODUCT_RULES]
+    before = len(scene_violations(task.scene)) + len(constraint_failures(task.scene, rules))
+    broken, failed = len(scene_violations(after)), len(constraint_failures(after, rules))
     return ProductFeatures(int(broken == 0), broken, failed, broken + failed - before, len(candidate.ops), moved)
 
 
@@ -80,7 +84,9 @@ def _misses(task: Task, candidate: Candidate | None) -> tuple[float, float, floa
 
 
 def candidate_features(task: Task, candidate: Candidate) -> tuple[float, ...]:
-    after = judge(task, candidate).after or task.scene
+    verdict = judge(task, candidate)
+    after = verdict.after or task.scene
+    others = {c.kind for c in task.constraints} - {*PRODUCT_RULES}
     by_id, was = after.by_id(), task.scene.by_id()
     miss, before = _misses(task, candidate), _misses(task, None)
     slack = [
@@ -93,13 +99,14 @@ def candidate_features(task: Task, candidate: Candidate) -> tuple[float, ...]:
     pairs = [c.objects for c in task.constraints if c.kind == "min-clearance"]
     pairs += [o.refs for o in task.objectives if o.kind == "distance"]
     change = 0.0
-    for a, b in {(p[0], p[1]) for p in pairs}:
+    for a, b in sorted({(p[0], p[1]) for p in pairs}):
         if touched & {a, b} and a in by_id and b in by_id:
             change += abs(math.dist(by_id[a].position, by_id[b].position) - math.dist(was[a].position, was[b].position))
     kinds = [o.type for o in candidate.ops]
     values = (
         *product_features(task, candidate).values(), *miss, sum(before) - sum(miss), min(slack, default=0.0),
-        len(touched), change, len(open_questions(task, candidate)), *(kinds.count(o) for o in SUPPORTED_OPS),
+        len(touched), change, len(open_questions(task, candidate)),
+        sum(w["code"] in others for w in verdict.witnesses), *(kinds.count(o) for o in SUPPORTED_OPS),
         len(candidate.cues),
     )  # fmt: skip
     return tuple(max(-LIMIT, min(LIMIT, float(v))) for v in values)
@@ -112,8 +119,8 @@ def scene_features(task: Task) -> tuple[float, ...]:
     return (
         math.log1p(len(s.objects)), math.log1p(floor), min(LIMIT, s.bounds[2]),
         min(1.0, sum(o.size[0] * o.size[1] for o in s.objects) / floor), rules.count("min-clearance"),
-        rules.count("route-order"), sum(c.kind == "min-clearance" and c.metres is None for c in task.constraints),
-        len(task.objectives),
+        rules.count("route-order"), len(unknown_constraints(task.constraints)),
+        len(task.objectives), sum(k not in PRODUCT_RULES for k in rules),
     )  # fmt: skip
 
 

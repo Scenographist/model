@@ -13,19 +13,21 @@ It gives no order when there are no edits, none is allowed, a rule still has an 
 
 Synthetic data, so these numbers test the code and not anybody's taste. NDCG is over the first three places. Intervals are 95 percent, drawn by family.
 
-| Scorer | Validation NDCG@3 | Test NDCG@3 | Test: difference from `wishes` | Refused edits shown |
+| Scorer | Validation NDCG@3 (76 tasks) | Test NDCG@3 (82 tasks) | Test: difference from `wishes` | Refused edits shown |
 | --- | --- | --- | --- | --- |
-| `wishes/1` | 1.000 | 0.991 | | 0 |
-| `product-reference/1` | 0.723 | 0.627 | −0.485 to −0.239 | 0 |
-| `shuffled/1`, a control | 0.775 | 0.726 | −0.357 to −0.177 | 0 |
-| `worst-first/1`, a control | 0.569 | 0.401 | −0.712 to −0.456 | 0 |
+| `wishes/1` | 0.999 | 0.997 | | 0 |
+| `product-reference/1` | 0.751 | 0.704 | −0.364 to −0.222 | 0 |
+| `shuffled/1`, a random order | 0.769 | 0.728 | −0.331 to −0.208 | 0 |
+| `worst-first/1`, a control | 0.587 | 0.519 | −0.560 to −0.391 | 0 |
 
-- **The gate matters.** Without it, 29% of the first three places of `shuffled/1` on the test split would be refused edits, and 10% for `wishes/1`.
+- **The gate matters.** Without it, 42% of the first three places of a random order on the test split would be refused edits, and 14% for `wishes/1`.
 - **`wishes/1` is near the top by construction.** The labels come from a formula over the same distances. No learned model can show a benefit on them.
-- **`product-reference/1` is worse than chance here.** It prefers small edits and ignores the wishes in the brief. It was written for another question.
-- **Cue error** of the first edit on the six test samples with cues is 0 s for `wishes/1` and 6 s for `worst-first/1`.
-- **Retained later:** after other objects moved a little, 27 of 28 first edits on the test split were still allowed.
-- **Time** for one task, over all 216 on a shared 4-core cloud CPU: median 1.3 ms, 95th percentile 2.1 ms ([record](evidence/baseline-times-2026-12-27.json), made by `sceno-ml times`).
+- **`product-reference/1` is no better than a random order here.** It prefers small edits and ignores the wishes in the brief. It was written for another question.
+- **No answer** was given for all 34 validation tasks and all 44 test tasks that have none (at least 90% and 92% at the lower end of the interval), and for no other one. That is the gate's work, whatever the scorer.
+- **Cue error** of the first edit on the 18 test samples with cues is 0 s for `wishes/1` and 4.3 s for `worst-first/1`.
+- **Retained later:** after other objects moved a little, 81 of 82 first edits on the test split were still allowed.
+- **Each kind of task** has its own row in the results. By chance, no `sequence` task is in the validation split.
+- **Time** for one task, over all 838 on a shared 4-core cloud CPU: median 1.1 ms, 95th percentile 1.7 ms ([record](evidence/baseline-times-2026-12-27.json), made by `sceno-ml times`).
 - **No answer counts as 0** where one exists, so a scorer gains nothing by answering only the easy tasks.
 
 ```bash

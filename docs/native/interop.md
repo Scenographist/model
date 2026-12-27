@@ -27,6 +27,29 @@ GLB has large numeric buffers, a small and public specification, recorded runs o
 
 I have not reported these to the project; that is a decision for a person.
 
+### STEP and IFC: two mature libraries, tried
+
+`scripts/cad-library-trial.py` lets both read our small files, whole and damaged, each in a process of its own. Nothing of this is part of a program, and no dependency was added. 27 December 2026, from PyPI:
+
+| | Open CASCADE, `cadquery-ocp-novtk` 8.0.1.2.0 | IfcOpenShell 0.9.0.post1 |
+|---|---|---|
+| Licence, as the package states it | LGPL-2.1 with the Open CASCADE exception; the Python layer Apache-2.0 | LGPL-3.0 or later |
+| Size installed | about 410 MB | about 190 MB, and NumPy |
+| Load, read a small file, peak memory | 0.7 s, 5 to 12 ms, 307 MB | 0.1 to 0.5 s, 5 to 12 ms, 100 MB |
+| Volumes of block, bored plate, assembly in millimetres and metres | as worked out by hand, and as `readStep` | – |
+| Volume of the wall with its window | – | 2.0 m³, as by hand and `readIfc` |
+| A block without one side | called valid, with 0.8 m³; `readStep` says `open shell` and gives none | – |
+| A wall in millimetres in a file without `IfcProject` | – | reads the numbers as they are, 1,000 times too large. IFC names its units there, so our small file is not complete |
+| Damaged files | of 124: 89 answers, 25 refused, **8 crashed the process, 2 did not end within 10 s** | of 62: 32 answers, 30 errors, no crash |
+
+What follows:
+
+- **A process of its own is needed,** with limits on time and memory. A damaged file can end Open CASCADE at once.
+- **Its word is not enough.** Closedness, unit and volume have to be checked after it.
+- **Now nothing is added.** Our readers cover what the product writes. A library pays off for files from other CAD programs, with curved surfaces and many schemas. For that, two decisions are open: whether LGPL code may be shipped, and which real files count as the test. Both belong to a person.
+- OpenUSD 26.11 (about 210 MB, Tomorrow Open Source Technology License 1.0) was installed and not tried.
+- **This is a parser result.** It says nothing about FreeCAD, Revit or any other application.
+
 ## What it gives
 
 Always metres, right-handed, Y up, because glTF has nothing else.

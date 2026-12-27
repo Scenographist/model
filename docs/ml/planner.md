@@ -1,6 +1,6 @@
 # The planner around a language model
 
-`propose` lets a planner model pick one edit, with the [deterministic planner](baseline.md) as judge and as fallback. No model is admitted, so it runs today with scripted answers and with a random network, both marked `fixture`.
+The whole way from a scene to a proposal is in [pipeline.md](pipeline.md). `propose` lets a planner model pick one edit, with the [deterministic planner](baseline.md) as judge and as fallback. No model is admitted, so it runs today with scripted answers and with a random network, both marked `fixture`.
 
 The model can do three things: ask one of four read-only questions about the scene, choose an edit from the list, or abstain. It never writes an edit, so it can't invent a dimension.
 
