@@ -53,6 +53,8 @@ export interface GenerateInput {
   readonly maxOutputTokens?: number;
   readonly maxWallMs?: number;
   readonly signal?: AbortSignal;
+  /** Called once, with nothing, when the first text arrives. It is for timing: the text itself is only given out when all of it was checked. */
+  readonly onFirstText?: () => void;
 }
 
 export type GenerateResult =
@@ -214,7 +216,7 @@ export class Gateway {
     const { limits, sampling, identity, runtime } = this.profile;
     const { backend, clock } = this.#options;
     // Read once: the caller still holds `input` and could change it while the request runs.
-    const { prompt, signal: caller } = input;
+    const { prompt, signal: caller, onFirstText } = input;
     const maxOutputTokens = input.maxOutputTokens ?? limits.maxOutputTokens;
     const maxWallMs = input.maxWallMs ?? limits.maxWallMs;
     const maxInputTokens = input.maxInputTokens ?? identity.contextTokens;
@@ -287,6 +289,7 @@ export class Gateway {
           if (end) throw new Refusal('LATE_CHUNK', 'the backend sent data after the end event');
           if (!validate(EVENT_SCHEMA, step.value).valid) throw new Refusal('PROTOCOL_ERROR', 'the backend sent a malformed event');
           if (step.value.type === 'end') { end = step.value; continue; }
+          if (bytes === 0 && step.value.text !== '') try { onFirstText?.(); } catch { /* the caller's own problem */ }
           bytes += Buffer.byteLength(step.value.text);
           if (bytes > limits.maxResponseBytes) throw new Refusal('RESPONSE_TOO_LARGE', `the output is over ${limits.maxResponseBytes} bytes`);
           text += step.value.text;

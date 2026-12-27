@@ -1,6 +1,6 @@
 # Hardware benchmarks
 
-`src/bench/hardware/` plans benchmarks, reads four runtimes' output and writes receipts. It starts no runtime, and no hardware has been measured. Issue #13. Whole tasks, with tokens, tool calls, cost and failures, are in [run-usage.md](run-usage.md).
+`src/bench/hardware/` plans benchmarks, reads four runtimes' output and writes receipts. The plan and receipt described here read the output of other tools and start nothing. [runtime-comparison.md](runtime-comparison.md) describes the driver that starts a runtime and measures it. No hardware has been measured. Issue #13. Whole tasks, with tokens, tool calls, cost and failures, are in [run-usage.md](run-usage.md).
 
 ## Try it
 

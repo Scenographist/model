@@ -28,11 +28,11 @@ export const cudaStandIn = ({ driver = '580.95.05', compute = '8.9', freeMiB = 2
 });
 
 export interface VllmRig { readonly gateways: readonly Gateway[]; readonly vllm: SupervisedVllm; readonly supervisor: Supervisor; readonly authority: SyntheticAuthority; readonly timings: readonly VllmTiming[]; readonly profile: RuntimeProfile; readonly cacheKey: string }
-export interface VllmRigOptions { readonly mode?: string; readonly name?: string; readonly host?: HostCapability; readonly batch?: Partial<VllmBatch>; readonly device?: string; readonly profile?: Partial<RuntimeProfile>; readonly folder?: string | null; readonly platform?: Platform }
+export interface VllmRigOptions { readonly mode?: string; readonly name?: string; readonly host?: HostCapability; readonly batch?: Partial<VllmBatch>; readonly device?: string; readonly profile?: Partial<RuntimeProfile>; readonly folder?: string | null; readonly platform?: Platform; readonly contextTokens?: number }
 
-export function vllmRig({ mode = 'good', name = 'vllm', host = cudaStandIn(), batch: more = {}, device = 'cuda:0', profile: other = {}, folder = null, platform }: VllmRigOptions = {}): VllmRig {
+export function vllmRig({ mode = 'good', name = 'vllm', host = cudaStandIn(), batch: more = {}, device = 'cuda:0', profile: other = {}, folder = null, platform, contextTokens = 4096 }: VllmRigOptions = {}): VllmRig {
   const python = PYTHON ?? process.execPath, base = fixtureProfile(), clock = systemClock, authority = syntheticAuthority(), batch: VllmBatch = { sequences: 1, queued: 0, stepTokens: 2048, ...more };
-  const file = (label: string, path: string) => ({ name: label, path, sha256: sha256(readFileSync(path)) }), identity = { ...base.identity, contextTokens: 4096 };
+  const file = (label: string, path: string) => ({ name: label, path, sha256: sha256(readFileSync(path)) }), identity = { ...base.identity, contextTokens };
   const launch: Launch = {
     program: { path: python, sha256: sha256(readFileSync(python)) }, trees: [], devices: [], env: { VLLM_PLUGINS: 'none' }, support: [file('stand-in.py', STAND_IN), file('vllm_backend.py', VLLM_STARTER)],
     args: ['-I', '-B', '{support:stand-in.py}', '{support:vllm_backend.py}', mode, canonicalJson({ version: VLLM_RUNTIME.version, cuda: VLLM_BUILD.cuda }), ...vllmArguments({ profile: { ...base, identity }, batch, kvBytesPerToken: 8, dtype: 'bfloat16' })],

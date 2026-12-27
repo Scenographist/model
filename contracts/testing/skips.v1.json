@@ -56,6 +56,22 @@
    "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
   },
   {
+   "file": "tests/bench/hardware/serving.test.ts",
+   "tests": [
+    "the driver measures all three stand-ins as real processes"
+   ],
+   "groups": [],
+   "reasons": [
+    "this host has no working Bubblewrap"
+   ],
+   "needs": [
+    "Bubblewrap that can make its namespaces"
+   ],
+   "issue": 247,
+   "status": "ran and passed with Bubblewrap 0.9.0 and Python 3.13 on Linux x86-64, 27 December 2026",
+   "remedy": "none for the code; install Bubblewrap, or read the product workflow, which does"
+  },
+  {
    "file": "tests/ci/bundle.test.ts",
    "tests": [],
    "groups": [
