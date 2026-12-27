@@ -77,10 +77,18 @@ class Plan:
         return digest_of(self.to_json())
 
 
+type Rank = Callable[[Task, Revision], Response]
+
+
+def by_wishes(task: Task, current: Revision) -> Response:
+    return plan(task, current, wishes, "wishes/1", explain=explain_wishes)
+
+
 def propose(
     task: Task, current: Callable[[], Revision], model: PlannerModel | None, *, budget: Budget = Budget(),  # noqa: B008 - frozen
     tools: Sequence[str] = tuple(TOOLS), declined: frozenset[str] = frozenset(), shown: Shown = NOTHING,
     cancelled: Callable[[], bool] = lambda: False, clock: Callable[[], float] = time.monotonic,
+    rank: Rank = by_wishes, context: Json = None,
 ) -> Plan:  # fmt: skip
     """`declined` are edits that a person said no to. They are not offered a second time.
 
@@ -88,7 +96,7 @@ def propose(
     """
     need(set(tools) <= set(TOOLS), "TOOL_REFUSED", "an unknown tool")
     offered = replace(task, candidates=tuple(c for c in task.candidates if c.id not in declined))
-    response = plan(offered, current(), wishes, "wishes/1", explain=explain_wishes)
+    response = rank(offered, current())
     allowed = [r.candidate.id for r in response.ranked]
     prompts: list[str] = []
     tokens = 0
@@ -109,7 +117,7 @@ def propose(
     try:
         for _ in range(budget.max_turns):
             session.check()
-            prompt = build_prompt(offered, passed, transcript, shown=shown)
+            prompt = build_prompt(offered, passed, transcript, shown=shown, context=context)
             prompts.append(prompt_digest(prompt))
             # Once the tool budget is spent, only a decision is left to write.
             left = tools if len(session.evidence) < budget.max_tool_calls else ()
