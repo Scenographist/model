@@ -12,7 +12,7 @@ It is **not** the contract with the product. `contracts/model-service/contract.v
 
 ## One conversation
 
-1. The control plane starts the process with an empty environment and writes a random 32-byte key to its input.
+1. The control plane starts the process with an empty environment (`sceno-native` gets one value, which tells glibc to keep up to 64 MB between requests) and writes a random 32-byte key to its input.
 2. The process answers `ready`: its name, version, build, capabilities in order of name, and devices. If that is not what was expected, it is ended.
 3. The control plane sends a `request`. The process sends one `response`. One request at a time; a second one gets `BUSY`.
 4. A `cancel` may be sent at any moment, also before its request.
