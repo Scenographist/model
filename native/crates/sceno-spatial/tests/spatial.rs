@@ -362,10 +362,91 @@ fn an_index_of_a_scene_leaves_out_what_may_not_be_seen() {
     assert_eq!(line(u32::MAX), ["a", "c", "d"]);
     assert_eq!(line(SceneIndex::SHOWN), ["a", "c"]);
     assert_eq!(line(SceneIndex::HIDDEN), ["d"]);
+    // The middle of an object ends at 10 km. Its box sticks out, and is found there.
+    let edge = SceneInput {
+        key: stamp(1).key,
+        view: stamp(1).view,
+        partial: false,
+        space: Space::World,
+        objects: vec![object("far", 10_000.0, true)],
+        lights: vec![],
+        cameras: vec![],
+        cues: vec![],
+    };
+    let e = Scene::build(edge, &Limits::MAX, &mut Work::unbounded()).unwrap();
+    let e = SceneIndex::of(&e, &Limits::MAX, &mut Work::unbounded()).unwrap();
+    let here = Aabb::new([9_999.9, 0.0, 0.0], [10_000.0, 0.1, 0.1]).unwrap();
+    assert_eq!(ask(e.boxes(), Question::Overlap { with: here, filter: Filter::ALL }).len(), 1);
     assert_eq!((x.item(s.number("b").unwrap()), x.item(s.number("c").unwrap())), (None, Some(1)));
     let mut cache = IndexCache::new(2, 100);
     cache.put(std::sync::Arc::new(x));
     assert!(cache.get(&stamp(1).key, &stamp(1).view).is_some());
     assert!(cache.get(&stamp(2).key, &stamp(1).view).is_none());
     assert!(cache.get(&stamp(1).key, &Digest::of(b"another reader")).is_none());
+}
+
+#[test]
+fn ties_at_the_end_of_a_motion_go_to_the_lower_number() {
+    let one = Aabb::new([15.47, 0.0, 0.0], [16.47, 1.0, 1.0]).unwrap();
+    let x = build(vec![one; 8], vec![1; 8]);
+    let by = Sweep::ray([5.3, 0.5, 0.5], [11.3, 0.0, 0.0], 0.9).unwrap();
+    for k in 1..=8 {
+        let got = ask(&x, Question::First { by, k, filter: Filter::ALL });
+        assert_eq!(got.iter().map(|f| f.item).collect::<Vec<_>>(), (0..k as u32).collect::<Vec<_>>());
+        assert!(got.iter().all(|f| f.value <= 0.9));
+    }
+    // Contacts at the very end of motions of many lengths: what the tree gives is what the loop gives.
+    let mut r = Rng(9);
+    let mut ends = 0;
+    for _ in 0..4000 {
+        let (start, far) = (r.below(1000) as f64 / 100.0, (1 + r.below(30)) as f64 / 10.0);
+        let step = (1 + r.below(200)) as f64 / 10.0;
+        let wall = start + step * far;
+        let boxes: Vec<Aabb> =
+            (0..12).map(|i| Aabb::new([wall, 0.0, 0.0], [wall + f64::from(i % 3), 1.0, 1.0]).unwrap()).collect();
+        let x = build(boxes.clone(), vec![1; 12]);
+        let q = Question::First {
+            by: Sweep::ray([start, 0.5, 0.5], [step, 0.0, 0.0], far).unwrap(),
+            k: 5,
+            filter: Filter::ALL,
+        };
+        let mut want = brute(&boxes, &[1; 12], &q);
+        want.truncate(5);
+        ends += usize::from(!want.is_empty());
+        assert_eq!(ask(&x, q), want);
+    }
+    assert!(ends > 1000, "{ends}");
+}
+
+/// Asking for all of many equal boxes took quadratic time once, and the steps did not show it.
+#[test]
+fn asking_for_all_of_many_is_not_slow() {
+    let one = Aabb::new([0.0; 3], [1.0; 3]).unwrap();
+    let n = 200_000;
+    let x = build(vec![one; n], vec![1; n]);
+    let start = std::time::Instant::now();
+    let got = ask(&x, Question::Nearest { to: one, k: n, far: 1.0, filter: Filter::ALL });
+    assert!(got.len() == n && got.windows(2).all(|w| w[0].item < w[1].item));
+    // About 0.1 s in a debug build. With the old way it was more than 9 s in a release build.
+    assert!(start.elapsed().as_secs() < 5);
+}
+
+#[test]
+fn the_border_of_the_range_is_allowed() {
+    let e = 10_000.0;
+    let points =
+        vec![[e, 0.0, 0.0], [e, 1.0, 0.0], [e, 0.0, 1.0], [0.0, -1.0, -1.0], [0.0, 3.0, -1.0], [0.0, -1.0, 3.0]];
+    let faces = vec![[0, 1, 2], [3, 4, 5]];
+    let x = FaceIndex::build(points, faces, Digest::of(b"m"), &Limits::MAX, &mut Work::unbounded()).unwrap();
+    let w = &mut Work::unbounded();
+    let first = |a: P3, b: P3, w: &mut Work| x.first(a, b, w).unwrap().map(|h| (h.face, h.t));
+    assert!(!x.free([-6000.0, 0.0, 0.0], [6000.0, 0.0, 0.0], w).unwrap());
+    assert_eq!(first([-e, 0.25, 0.25], [e, 0.25, 0.25], w), Some((1, 0.5)));
+    assert_eq!(first([e, 0.25, 0.25], [-e, 0.25, 0.25], w), Some((0, 0.0)));
+    assert_eq!(code(x.free([e + 1.0, 0.0, 0.0], [0.0; 3], w)), Code::OutOfBounds);
+    let edge = Aabb::new([e - 1.0, 0.0, 0.0], [e, 1.0, 1.0]).unwrap();
+    assert!(Question::clear_way(edge, [-2.0 * e, 0.0, 0.0], 0.5, 1, Filter::ALL).is_ok());
+    for (motion, want) in [([f64::NAN, 0.0, 0.0], Code::NonFinite), ([-2.1 * e, 0.0, 0.0], Code::OutOfBounds)] {
+        assert_eq!(code(Question::clear_way(edge, motion, 0.5, 1, Filter::ALL)), want);
+    }
 }

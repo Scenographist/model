@@ -456,3 +456,155 @@ fn random_meshes_never_stop_the_program() {
     }
     assert!(refused > 3000 && judged > 3000, "{refused} refused, {judged} judged");
 }
+
+/// Faces from a triangle to a point above or below it, twice: closed, and the space between two heights over one ring.
+fn crescent(low: f64, high: f64, turn: usize) -> Parts {
+    let at = |p: P3| [p[turn % 3], p[(turn + 1) % 3], p[(turn + 2) % 3]];
+    let points = [[0.0, 0.0, 0.0], [3.0, 0.0, 0.0], [0.0, 3.0, 0.0], [1.0, 1.0, high], [1.0, 1.0, low]].map(at);
+    (points.to_vec(), vec![[0, 1, 3], [1, 2, 3], [2, 0, 3], [1, 0, 4], [2, 1, 4], [0, 2, 4]])
+}
+/// Two or three of them have the ring in common, by position and not by number. Whether they are apart, one in the
+/// other or through each other is seen from their heights alone.
+#[test]
+fn surfaces_that_cross_along_equal_sides_are_no_solid() {
+    let mut next = 1u64;
+    let mut random = |n: usize| {
+        next = next.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        (next >> 33) as usize % n
+    };
+    let mut seen = [0; 4];
+    for round in 0..3000 {
+        let mut heights: Vec<f64> = vec![];
+        let n = 2 + random(2);
+        while heights.len() < 2 * n {
+            let h = (random(33) as f64 - 16.0) / 4.0;
+            if !heights.contains(&h) {
+                heights.push(h);
+            }
+        }
+        let spans: Vec<[f64; 2]> = heights.chunks(2).map(|h| [h[0].min(h[1]), h[0].max(h[1])]).collect();
+        let hollow = random(3) == 0;
+        let mut all = (vec![], vec![]);
+        for (i, s) in spans.iter().enumerate() {
+            let c = crescent(s[0], s[1], round);
+            all = join(&all, &if hollow && i == 0 { flipped(&c) } else { c });
+        }
+        for i in (1..all.1.len()).rev() {
+            all.1.swap(i, random(i + 1));
+        }
+        let pairs = || (0..n).flat_map(|i| (0..n).filter(move |j| *j != i).map(move |j| (i, j)));
+        let inside = |(i, j): (usize, usize)| spans[j][0] < spans[i][0] && spans[i][1] < spans[j][1];
+        let crossed =
+            pairs().any(|(i, j)| spans[i][0] < spans[j][0] && spans[j][0] < spans[i][1] && spans[i][1] < spans[j][1]);
+        // How often the solid is counted between two neighbouring heights.
+        let mut sorted = heights.clone();
+        sorted.sort_by(f64::total_cmp);
+        let counted = sorted.windows(2).map(|w| {
+            let on = |s: &[f64; 2]| i32::from(s[0] <= w[0] && w[1] <= s[1]);
+            spans.iter().enumerate().map(|(i, s)| if hollow && i == 0 { -on(s) } else { on(s) }).sum::<i32>()
+        });
+        let good = counted.clone().all(|c| c == 0 || c == 1);
+        let m = mesh(&all);
+        assert_eq!(self_intersection(&m, &mut free()).unwrap(), None);
+        match Solid::check(m, &mut free()).unwrap() {
+            Ok(s) => {
+                assert!(good && !crossed, "{spans:?} {hollow}");
+                // The ring has the area 4.5, and a cone a third of area times height.
+                let want: f64 = spans
+                    .iter()
+                    .enumerate()
+                    .map(|(i, s)| if hollow && i == 0 { s[0] - s[1] } else { s[1] - s[0] })
+                    .sum();
+                assert!((s.volume().value - 1.5 * want).abs() < 1e-12);
+                seen[usize::from(hollow)] += 1;
+            }
+            Err((_, Defect::SelfIntersection([f, g]))) => {
+                assert!(crossed, "{spans:?}");
+                // The two faces belong to two that cross.
+                let who = |f: u32| all.1[f as usize][0] as usize / 5;
+                let (i, j) = (spans[who(f)], spans[who(g)]);
+                assert!((i[0] < j[0]) == (i[1] < j[1]) && i[0].max(j[0]) < i[1].min(j[1]) && f < g, "{i:?} {j:?}");
+                seen[2] += 1;
+            }
+            Err((_, d)) => {
+                assert!(matches!(d, Defect::NestedShell(_) | Defect::InwardOrientation(_)), "{d:?}");
+                assert!(!crossed && !good && (hollow || pairs().any(inside)), "{spans:?}");
+                seen[3] += 1;
+            }
+        }
+    }
+    assert!(seen.iter().all(|n| *n > 50), "{seen:?}");
+}
+
+/// One surface that is its own neighbour: a tube outside joins the top of one crescent to the bottom of the other.
+#[test]
+fn a_tube_does_not_hide_that_two_parts_cross() {
+    let joined = |a: [f64; 2], b: [f64; 2]| {
+        let (mut p, mut f) = join(&crescent(a[0], a[1], 0), &crescent(b[0], b[1], 0));
+        // Holes in the lowest face over the side 0, 1 and in the highest one. They lie over the same place.
+        let (top, bottom) = ([5usize, 6, 8], [0usize, 1, 4]);
+        f.retain(|t| *t != [5, 6, 8] && *t != [1, 0, 4]);
+        let inner = |p: &[P3], c: [usize; 3], i: usize| {
+            let [a, b, c] = [0, 1, 2].map(|k| p[c[(i + k) % 3]]);
+            [0, 1, 2].map(|k| (2.0 * a[k] + b[k] + c[k]) / 4.0)
+        };
+        let (up, down) = ([0, 1, 2].map(|i| inner(&p, top, i)), [0, 1, 2].map(|i| inner(&p, bottom, i)));
+        let bend = |g: fn(P3) -> P3| up.map(g);
+        let rings = [
+            up,
+            bend(|p| [p[0], p[1], 10.0]),
+            bend(|p| [p[0], -20.0, 30.0 + p[1]]),
+            bend(|p| [p[0], -40.0 - p[1], 10.0]),
+            bend(|p| [p[0], -40.0 - p[1], -10.0]),
+            bend(|p| [p[0], -20.0, -30.0 - p[1]]),
+            bend(|p| [p[0], p[1], -10.0]),
+            down,
+        ];
+        let from = p.len() as u32;
+        rings.iter().for_each(|r| p.extend(r));
+        for i in 0..3u32 {
+            let j = (i + 1) % 3;
+            let (a, b) = (top[i as usize] as u32, top[j as usize] as u32);
+            f.extend([[a, b, from + j], [a, from + j, from + i]]);
+            let (a, b, end) = (bottom[i as usize] as u32, bottom[j as usize] as u32, from + 21);
+            f.extend([[b, a, end + j], [a, end + i, end + j]]);
+            for r in 0..7 {
+                let (x, y) = (from + 3 * r, from + 3 * r + 3);
+                f.extend([[x + i, x + j, y + j], [x + i, y + j, y + i]]);
+            }
+        }
+        (p, f)
+    };
+    let good = joined([-2.0, -1.0], [1.0, 2.0]);
+    let s = Solid::check(mesh(&good), &mut free()).unwrap().unwrap();
+    assert_eq!((s.topology().components, s.topology().genus), (1, Some(0)));
+    let bad = joined([-2.0, 1.0], [-1.0, 2.0]);
+    let (t, d) = Solid::check(mesh(&bad), &mut free()).unwrap().unwrap_err();
+    assert!(t.watertight && t.components == 1 && self_intersection(&mesh(&bad), &mut free()).unwrap().is_none());
+    assert!(matches!(d, Defect::SelfIntersection(_)));
+}
+
+/// Moving a power of two from one factor to another changes no sign. In the middle of the range nothing underflows.
+#[test]
+fn tiny_and_huge_numbers_together_keep_their_sign() {
+    let b = [-1.1616802780005244e-162, 2.1510864381393553e-162, -1.1378182358811955e-162];
+    let c = [2.6357305928116944e-162, 1.4630527120027263e-162, -5.0296642340984695e-163];
+    let d = [-1.4858513863209878e200, -2.949118425217987e200, 2.272307389253079e200];
+    // By Python's rational numbers.
+    assert_eq!(orient3d([0.0; 3], b, c, d).unwrap(), Sign::Negative);
+    let mut next = 5u64;
+    let mut random = || {
+        next = next.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        (next >> 11) as f64 / (1u64 << 52) as f64 - 1.0
+    };
+    let mut both = [0, 0];
+    for _ in 0..20_000 {
+        let [b, c, d] = [0; 3].map(|_| [0; 3].map(|_| random()));
+        let by = |p: P3, n: i32| p.map(|x| x * 2f64.powi(n));
+        // The numbers have 53 bits, so these are exact: 2^-540 is far above the smallest number.
+        let want = orient3d([0.0; 3], b, c, d).unwrap();
+        assert_eq!(orient3d([0.0; 3], by(b, -540), by(c, -540), by(d, 900)).unwrap(), want);
+        both[usize::from(want == Sign::Positive)] += 1;
+    }
+    assert!(both[0] > 5000 && both[1] > 5000);
+}

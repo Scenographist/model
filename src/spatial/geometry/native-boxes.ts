@@ -13,11 +13,14 @@ export type BoxQuestion =
 /** `value` is metres for `nearest` and time for `first`. */
 export interface BoxFound { readonly item: number; readonly value: number; readonly touching: boolean }
 
+/** A typed array would cut such a number to another one without a word. */
+const whole = (x: number, what: string, most = 0xffffffff) => { if (!Number.isInteger(x) || x < 0 || x > most) throw new Refusal('native-question', `${what} is ${x}, not a whole number up to ${most}`); return x; };
+
 export function boxColumns(boxes: readonly Aabb[], questions: readonly BoxQuestion[], layers: readonly number[] = boxes.map(() => 1)) {
-  const kinds = questions.flatMap((q) => [{ overlap: 1, nearest: 2, first: 3 }[q.ask], q.layers ?? 0xffffffff, q.except ?? 0xffffffff, q.ask === 'overlap' ? 0 : q.k]);
+  const kinds = questions.flatMap((q) => [{ overlap: 1, nearest: 2, first: 3 }[q.ask], whole(q.layers ?? 0xffffffff, 'layers'), q.except === undefined ? 0xffffffff : whole(q.except, 'except', 0xfffffffe), q.ask === 'overlap' ? 0 : whole(q.k, 'k')]);
   const numbers = questions.flatMap((q) => [...q.box.min, ...q.box.max, ...(q.ask === 'first' ? q.motion : [0, 0, 0]), q.ask === 'overlap' ? 0 : q.far ?? 1]);
   return [
-    { tag: 1, kind: 'f64', data: Float64Array.from(boxes.flatMap((b) => [...b.min, ...b.max])) }, { tag: 2, kind: 'u32', data: Uint32Array.from(layers) },
+    { tag: 1, kind: 'f64', data: Float64Array.from(boxes.flatMap((b) => [...b.min, ...b.max])) }, { tag: 2, kind: 'u32', data: Uint32Array.from(layers, (x) => whole(x, 'a layer')) },
     { tag: 3, kind: 'u32', data: Uint32Array.from(kinds) }, { tag: 4, kind: 'f64', data: Float64Array.from(numbers) },
   ] as const;
 }
