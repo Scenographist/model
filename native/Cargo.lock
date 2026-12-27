@@ -202,6 +202,7 @@ version = "0.1.0"
 dependencies = [
  "sceno-geometry",
  "sceno-scene",
+ "sceno-spatial",
  "sceno-types",
 ]
 
@@ -250,6 +251,16 @@ name = "sceno-scene"
 version = "0.1.0"
 dependencies = [
  "sceno-geometry",
+ "sceno-types",
+ "serde_json",
+]
+
+[[package]]
+name = "sceno-spatial"
+version = "0.1.0"
+dependencies = [
+ "sceno-geometry",
+ "sceno-scene",
  "sceno-types",
  "serde_json",
 ]
