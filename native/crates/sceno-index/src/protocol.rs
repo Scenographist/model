@@ -6,6 +6,7 @@ use std::io::{BufRead, Read, Write};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+use crate::extract::Found;
 use crate::scope::{File, Scope};
 use crate::store::{Store, is_oid};
 use crate::{CONTRACT, Language, MAX_FILE_BYTES, MAX_FILES, MAX_LINE_BYTES, Refused, Result};
@@ -42,6 +43,17 @@ enum Request {
         epoch: u64,
         path: String,
         blob: String,
+        bytes: usize,
+    },
+    /// The same for a file that the caller's parser read, with what it found there.
+    PutFound {
+        project: String,
+        epoch: u64,
+        path: String,
+        blob: String,
+        found: Vec<Found>,
+        /// The caller's parser did not look at all of it.
+        partial: bool,
         bytes: usize,
     },
     Skip {
@@ -81,6 +93,11 @@ enum Request {
         line: usize,
     },
     References {
+        claim: Claim,
+        id: String,
+        limit: usize,
+    },
+    Tests {
         claim: Claim,
         id: String,
         limit: usize,
@@ -190,8 +207,25 @@ impl Server {
                 let mut content = vec![0; bytes];
                 input.read_exact(&mut content).map_err(|_| Refused("fatal-short-read"))?;
                 self.epoch(&project, epoch)?;
-                let made = self.store.put(&project, &blob, language(&path)?, &content)?;
+                let language = language(&path)?;
+                if language == Language::Script {
+                    return Err(Refused("unsupported-language"));
+                }
+                let made = self.store.put(&project, &blob, language, &content)?;
                 json!({ "state": made.state, "symbols": made.symbols.len() })
+            }
+            Request::PutFound { project, epoch, path, blob, found, partial, bytes } => {
+                if bytes > MAX_FILE_BYTES {
+                    return Err(Refused("fatal-too-many-bytes"));
+                }
+                let mut content = vec![0; bytes];
+                input.read_exact(&mut content).map_err(|_| Refused("fatal-short-read"))?;
+                self.epoch(&project, epoch)?;
+                if language(&path)? != Language::Script {
+                    return Err(Refused("unsupported-language"));
+                }
+                let made = self.store.put_found(&project, &blob, &content, &found, partial)?;
+                json!({ "state": made.state, "relations": made.relations.len() })
             }
             Request::Skip { project, epoch, path, blob, size } => {
                 self.epoch(&project, epoch)?;
@@ -254,6 +288,7 @@ impl Server {
                 let (references, truncated) = self.scope(&claim)?.references(&id, bounded(limit)?)?;
                 json!({ "references": references, "truncated": truncated })
             }
+            Request::Tests { claim, id, limit } => json!(self.scope(&claim)?.tests(&id, bounded(limit)?)?),
             Request::Outgoing { claim, path, limit } => {
                 let (relations, truncated) = self.scope(&claim)?.outgoing(&path, bounded(limit)?)?;
                 json!({ "relations": relations, "truncated": truncated })

@@ -281,6 +281,22 @@ fn hostile_input_ends_in_a_state() {
         (Rust, format!("mod {} {{ {}; }}", "k".repeat(500_000), many("struct a", 20_000, "; "))),
         (Cpp, format!("namespace {} {{ {}; }}", "k".repeat(500_000), many("int a", 20_000, "; "))),
         (Sql, format!("CREATE TABLE {} ({});", "k".repeat(500_000), many("a", 1_900, ", "))),
+        (Python, format!("x = {}a\n", "a + ".repeat(250_000))),
+        (Python, format!("x = {}'SELECT 1 FROM t'\n", "a + ".repeat(200_000))),
+        (Python, format!("x = 'SELECT * FROM t WHERE '{}\n", " + a".repeat(200_000))),
+        (Python, format!("f({})\n", many("a", 100_000, ", "))),
+        (Python, many("'SELECT 1 FROM t", 20_000, "'\n+") + "'"),
+        (Python, format!("{}x = f'SELECT {{a}} FROM {{b}}'\n", many("def f", 15_000, "(): 0\n") + "(): 0\n")),
+        (Python, format!("x = f'SELECT {}'\n", "{a}, ".repeat(100_000))),
+        (Python, "f'SELECT {a} {a} {a} {a} {a} {a} {a} {a} FROM t'\n+x\n".repeat(15_000)),
+        (Python, format!("a = __file__\n{}", many("open(a).parent.x", 30_000, "\n"))),
+        (Python, format!("open(x{})\n", ".parent".repeat(120_000))),
+        (Python, format!("{}\n{}", many("a", 20_000, " = b\n"), many("global a", 20_000, "\n"))),
+        (Python, many("class A(B):\n def f(self): self.g()\n#", 15_000, "\n")),
+        (Sql, many("CREATE TABLE t", 9_000, "(a REFERENCES t0(a));\n") + "(a);"),
+        (Sql, format!("SELECT * FROM {};", many("t", 60_000, ", "))),
+        (Sql, format!("CREATE VIEW v AS SELECT * FROM t{};", " JOIN (SELECT 1 FROM t)".repeat(20_000))),
+        (Sql, format!("{}SELECT 1{};", "SELECT * FROM (".repeat(30_000), ")".repeat(30_000))),
         (Sql, String::new()),
     ] {
         let started = std::time::Instant::now();
@@ -297,6 +313,14 @@ fn hostile_input_ends_in_a_state() {
 fn every_cut_of_a_file_gives_spans_inside_it() {
     let sources = [
         (Python, "@d\nclass K:\n    é = 1\n    def m(self, a=(1, 2)): return f'{self.x!r}'\n"),
+        (
+            Python,
+            "R = Path(__file__).parent\nq = f'SELECT é FROM {t} JOIN b' 'x\\n' + z\n(R / 'é.py').read_text()\nclass A(B):\n    def f(self): self.g(); x = A(); x.f()\n",
+        ),
+        (
+            Sql,
+            "CREATE VIEW \"é\" AS WITH c AS (SELECT * FROM a) SELECT * FROM c JOIN 'b'; CREATE INDEX i ON a(é COLLATE x); INSERT INTO [t] SELECT 1;",
+        ),
         (Rust, "#[a] pub fn f<T: Q>(x: T) -> u8 { mod i { struct S; } 1 }"),
         (
             Sql,
@@ -320,5 +344,126 @@ fn every_cut_of_a_file_gives_spans_inside_it() {
                 assert!(s.parent.is_none_or(|p| p < e.symbols.len()));
             }
         }
+    }
+}
+
+/// Kind, module and name of every relation of these kinds.
+fn said(e: &Extract, kinds: &[&str]) -> Vec<String> {
+    let of = |s: &Option<String>| s.clone().unwrap_or_else(|| "-".into());
+    let all = e.relations.iter().filter(|r| kinds.contains(&r.kind));
+    all.map(|r| format!("{}:{} {} {}", r.line, r.kind, of(&r.module), of(&r.name))).collect()
+}
+
+#[test]
+fn sql_says_which_table_and_column_each_part_belongs_to() {
+    let e = read(
+        Sql,
+        "CREATE TABLE a (id INTEGER, \"b id\" REFERENCES B(\"Id\"),\n x, y, FOREIGN KEY (x, y) REFERENCES c(p, q),\n FOREIGN KEY (x) REFERENCES d);\nCREATE INDEX i ON a(id, y COLLATE NOCASE DESC, lower(x));\nALTER TABLE a ADD COLUMN z REFERENCES e(id);\n",
+    );
+    assert_eq!(e.state, State::Complete);
+    assert_eq!(
+        said(&e, &["column-of"]),
+        ["1:column-of - a", "1:column-of - a", "2:column-of - a", "2:column-of - a", "5:column-of - a"]
+    );
+    let mut keys: Vec<_> = e
+        .relations
+        .iter()
+        .filter(|r| r.kind == "references")
+        .map(|r| (e.symbols[r.within.unwrap()].name.as_str(), r.name.as_deref().unwrap()))
+        .collect();
+    keys.sort_unstable();
+    assert_eq!(
+        keys,
+        [
+            ("a", "c"),
+            ("a", "d"),
+            ("a.b id", "B"),
+            ("a.b id", "B.Id"),
+            ("a.x", "c.p"),
+            ("a.y", "c.q"),
+            ("a.z", "e"),
+            ("a.z", "e.id")
+        ],
+        "a key without a list of columns names a table only"
+    );
+    assert_eq!(said(&e, &["index-on"]), ["4:index-on - a", "4:index-on - a.id", "4:index-on - a.y"]);
+}
+
+#[test]
+fn views_triggers_and_statements_say_what_they_use() {
+    let e = read(
+        Sql,
+        "CREATE VIEW v AS WITH c AS (SELECT * FROM a), d AS (SELECT * FROM c)\nSELECT * FROM c JOIN d JOIN b ON b.x IN (SELECT x FROM e);\nCREATE TRIGGER t AFTER INSERT ON a WHEN EXISTS (SELECT 1 FROM f) BEGIN\n INSERT INTO log SELECT NEW.x FROM g;\n DELETE FROM h WHERE x IN (SELECT x FROM a);\nEND;\nUPDATE k SET x = (SELECT 'FROM no' FROM l);\nCREATE TABLE n AS SELECT * FROM m;\n",
+    );
+    assert_eq!(e.state, State::Complete);
+    let mut uses = said(&e, &["reads", "writes"]);
+    uses.sort_unstable();
+    assert_eq!(
+        uses,
+        [
+            "1:reads - a",
+            "2:reads - b",
+            "2:reads - e",
+            "3:reads - f",
+            "4:reads - g",
+            "4:writes - log",
+            "5:reads - a",
+            "5:writes - h",
+            "7:reads - l",
+            "7:writes - k",
+            "8:reads - m"
+        ],
+        "the names of a WITH are no tables"
+    );
+}
+
+#[test]
+fn queries_in_strings_of_python() {
+    let uses = |text: &str| said(&read(Python, text), &["reads", "writes", "query"]);
+    for (text, wanted) in [
+        ("q = 'SELECT a FROM b'\n", vec!["1:reads - b"]),
+        ("q = \"\"\"\n  SELECT a\n  FROM b JOIN \\\n c\"\"\"\n", vec!["3:reads - b", "4:reads - c"]),
+        ("q = r'DELETE FROM b'\n", vec!["1:writes - b"]),
+        ("q = ('SELECT a '\n 'FROM b')\n", vec!["2:reads - b"]),
+        ("q = 'SELECT a ' + more + ' FROM b'\n", vec!["1:reads - b"]),
+        ("q = f'SELECT a FROM b WHERE x IN ({marks}) AND {rest}'\n", vec!["1:reads - b"]),
+        ("q = f'INSERT INTO b VALUES {rows}'\n", vec!["1:writes - b"]),
+        ("q = f'UPDATE b SET {pairs}'\n", vec!["1:writes - b"]),
+        // The table itself is computed: it is said that a query is there, and not on what.
+        ("q = f'SELECT a FROM {t}'\n", vec!["1:query - -"]),
+        ("q = f'SELECT a FROM b JOIN pre_{t}'\n", vec!["1:reads - b", "1:query - -"]),
+        ("q = f'WITH {parts} SELECT a FROM b'\n", vec!["1:query - -"]),
+        ("q = 'SELECT a FROM b WHERE ((('\n", vec!["1:query - -"]),
+        // Prose, a comment, and what does not begin as a query.
+        ("q = 'Select a file from the list'\n", vec![]),
+        ("q = 'Update the scene and set it'\n", vec![]),
+        ("'SELECT a FROM b'\n", vec![]),
+        ("q = b\nr = 'x SELECT a FROM b'\n", vec![]),
+        ("q = 'SELECT 1'\n", vec![]),
+    ] {
+        assert_eq!(uses(text), wanted, "{text}");
+    }
+}
+
+#[test]
+fn paths_of_python_begin_at_the_file() {
+    let paths = |text: &str| -> Vec<String> {
+        let e = read(Python, text);
+        e.relations.iter().filter(|r| r.kind == "path").map(|r| r.module.clone().unwrap()).collect()
+    };
+    for (text, wanted) in [
+        ("Path(__file__).parent / 'a' / 'b.wgsl'\n", vec!["./a/b.wgsl"]),
+        ("Path(__file__).resolve().parents[1] / 'b.sql'\n", vec!["./../b.sql"]),
+        ("open(os.path.join(os.path.dirname(__file__), 'x.py'))\n", vec!["./x.py"]),
+        ("R = Path(__file__).parent\n(R / 'x.py').read_text()\n", vec!["./x.py"]),
+        ("Path(__file__).with_name('y.sql')\n", vec!["./y.sql"]),
+        // Bound twice, computed, from elsewhere, or no language that is indexed.
+        ("R = Path(__file__).parent\ndef f(R): return R / 'x.py'\n", vec![]),
+        ("R = Path(__file__).parent\nR = Path('/')\nR / 'x.py'\n", vec![]),
+        ("Path(__file__).parent / name\n", vec![]),
+        ("Path.cwd() / 'x.py'\n", vec![]),
+        ("Path(__file__).parent / 'x.png'\n", vec![]),
+    ] {
+        assert_eq!(paths(text), wanted, "{text}");
     }
 }

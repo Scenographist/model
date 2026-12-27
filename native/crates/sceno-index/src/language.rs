@@ -12,13 +12,25 @@ pub enum Language {
     Json,
     Toml,
     Yaml,
+    /// TypeScript and JavaScript. Not parsed here: the TypeScript compiler says where strings and paths stand.
+    Script,
 }
 
 impl Language {
-    pub const ALL: [Language; 9] =
-        [Self::Python, Self::Rust, Self::Sql, Self::Wgsl, Self::Glsl, Self::Cpp, Self::Json, Self::Toml, Self::Yaml];
+    pub const ALL: [Language; 10] = [
+        Self::Python,
+        Self::Rust,
+        Self::Sql,
+        Self::Wgsl,
+        Self::Glsl,
+        Self::Cpp,
+        Self::Json,
+        Self::Toml,
+        Self::Yaml,
+        Self::Script,
+    ];
 
-    /// By extension only. TypeScript and JavaScript are missing on purpose: the TypeScript compiler reads them.
+    /// By extension only.
     pub fn of(path: &str) -> Option<Self> {
         let name = path.rsplit('/').next()?;
         let (stem, ext) = name.rsplit_once('.')?;
@@ -35,6 +47,7 @@ impl Language {
             "json" => Self::Json,
             "toml" => Self::Toml,
             "yml" | "yaml" => Self::Yaml,
+            "ts" | "tsx" | "mts" | "cts" | "js" | "jsx" | "mjs" | "cjs" => Self::Script,
             _ => return None,
         })
     }
@@ -51,6 +64,7 @@ impl Language {
             Self::Json => "tree-sitter-json 0.24.8",
             Self::Toml => "tree-sitter-toml-ng 0.7.0",
             Self::Yaml => "tree-sitter-yaml 0.7.2",
+            Self::Script => "the caller's parser, sqlite3-parser 0.17.0",
         }
     }
 
@@ -58,7 +72,7 @@ impl Language {
         Some(match self {
             Self::Python => tree_sitter_python::LANGUAGE.into(),
             Self::Rust => tree_sitter_rust::LANGUAGE.into(),
-            Self::Sql => return None,
+            Self::Sql | Self::Script => return None,
             Self::Wgsl => tree_sitter_wesl::LANGUAGE.into(),
             Self::Glsl => tree_sitter_glsl::LANGUAGE_GLSL.into(),
             Self::Cpp => tree_sitter_cpp::LANGUAGE.into(),

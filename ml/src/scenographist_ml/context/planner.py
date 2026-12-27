@@ -51,7 +51,7 @@ class Grounded:
         self._check()
         prompt = parse_json(ask.prompt)
         need(
-            isinstance(prompt, dict) and isinstance(prompt.get("data"), dict) and NAME not in prompt["data"],
+            isinstance(prompt, dict) and isinstance(prompt.get("data"), dict) and prompt["data"].get(NAME) is None,
             "PROMPT_SHAPE",
             "not the planner's prompt",
         )
