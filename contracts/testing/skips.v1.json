@@ -372,6 +372,25 @@
    "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
   },
   {
+   "file": "tests/native/boxes.test.ts",
+   "tests": [
+    "damaged and impossible requests are refused",
+    "it passes the check that this repository has for every accelerator",
+    "moving boxes meet what the exact reference says, in its order",
+    "overlaps and layers are those of a loop with the reference"
+   ],
+   "groups": [],
+   "reasons": [
+    "native/target has no sceno-native; run \"cargo build --locked\" in native/"
+   ],
+   "needs": [
+    "native/target/release/sceno-native, or the one in native/target/debug"
+   ],
+   "issue": 223,
+   "status": "ran and passed with everything there, at 04dd2b8, 27 December 2026",
+   "remedy": "build it with \"cargo build --locked\" in native/"
+  },
+  {
    "file": "tests/native/kernel.test.ts",
    "tests": [
     "the program gives the digest, the counts, the verdict and the volume of the reference",
