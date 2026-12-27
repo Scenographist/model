@@ -1,7 +1,7 @@
 {
  "schema": "scenographist-model.issue-record/v1",
  "export": {
-  "at": "2026-12-27T18:46:50.719Z",
+  "at": "2026-12-27T20:09:35.321Z",
   "main": "ec6d097ebdfe9f7e7e487245bd21e62c5c57e15f",
   "issues": [
    {
@@ -754,7 +754,7 @@
    {
     "number": 210,
     "title": "Work out the state of every issue from one checked record",
-    "head": "6ebb4cae010ba8313d8f1f2c659ff7190d3ec7b7",
+    "head": "ff50c45cc9c42a17e815b5c5a53d48d44378eb6c",
     "base": "main",
     "branch": "s06/stage-refresh",
     "checks": "waiting"
@@ -765,7 +765,7 @@
     "head": "e317118a0a9ef5390b8a70a319f9109269fcfea4",
     "base": "main",
     "branch": "claude/s01-identity-inspect",
-    "checks": "waiting"
+    "checks": "passed"
    },
    {
     "number": 250,
@@ -794,7 +794,7 @@
    {
     "number": 256,
     "title": "Add a native index for Python, SQL, Rust, shaders, C++ and configuration",
-    "head": "bf9cdca63771e0cf3bb18820c3d701fa07c6acbb",
+    "head": "aa40ba48aa4ca6adf1435c7eb49860fc1cc26302",
     "base": "main",
     "branch": "claude/eager-dijkstra-d74moj-native",
     "checks": "waiting"
@@ -874,7 +874,7 @@
    {
     "number": 270,
     "title": "Native hybrid search with a gate, measured and kept off (#240)",
-    "head": "6fa6d9b348d0ce90c72e3ebc12ed89d6d24e5de6",
+    "head": "712171051b2aa75725d270dbf4e87b7cdeff1381",
     "base": "main",
     "branch": "claude/eager-dijkstra-d74moj-hybrid",
     "checks": "waiting"
@@ -885,7 +885,7 @@
     "head": "1d55adaa063d3f55d22bee18c171adba354bfea6",
     "base": "main",
     "branch": "claude/215-ml-foundation",
-    "checks": "waiting"
+    "checks": "passed"
    },
    {
     "number": 272,
@@ -954,7 +954,7 @@
    {
     "number": 283,
     "title": "Build a bounded context for one question about a scene (#242)",
-    "head": "35252f4799153f97f3316b6683862162734482d7",
+    "head": "1432914d4de72ef602bf693e36c6801b3c5e8db1",
     "base": "main",
     "branch": "claude/eager-dijkstra-d74moj-context",
     "checks": "waiting"
@@ -970,7 +970,7 @@
    {
     "number": 285,
     "title": "Let engineering agents ask native programs, with receipts (#245)",
-    "head": "0069ede84cf2199c79563f81262e99b20734651a",
+    "head": "4dbe5bd4c664104a2eb9c76b4cbb7063be4be861",
     "base": "main",
     "branch": "claude/eager-dijkstra-d74moj-agents",
     "checks": "waiting"
@@ -986,7 +986,7 @@
    {
     "number": 296,
     "title": "Do not merge: all open branches together, for the checks",
-    "head": "dca3caa78e3b10bd013bd29a5573cd9f2d365ee3",
+    "head": "deef639313b30b626fb29acf06b7f432d5fb8e38",
     "base": "main",
     "branch": "s06/integration",
     "checks": "waiting"
@@ -994,7 +994,7 @@
    {
     "number": 297,
     "title": "Let sceno-native speak the shared protocol, and drop its own frames",
-    "head": "c9bbfa64da53109d500693b4378fa7b9e65ad56f",
+    "head": "3b6b574764202366cab954b429bf570174929e26",
     "base": "s06/integration",
     "branch": "s06/one-protocol",
     "checks": "waiting"
@@ -1026,7 +1026,7 @@
    {
     "number": 301,
     "title": "Connect layouts, boxes, the planner and the scene context to the model service, in shadow",
-    "head": "6cc529ba2bdb9c09950855fceed1e77a7d4bd4dd",
+    "head": "e8538cdd9db2e3cdc41c63d0b3c8fce309deb871",
     "base": "s06/one-protocol",
     "branch": "s06/service-wiring",
     "checks": "waiting"
@@ -1066,7 +1066,7 @@
    {
     "number": 308,
     "title": "Benchmark ten kinds of native work, frozen before the first run",
-    "head": "1dc84532b8097a85bccb61bb55e32c6918d068e9",
+    "head": "12f081abb76aff33b9495ea591f681e4fbad7e66",
     "base": "s06/service-wiring",
     "branch": "s06/bench-classes",
     "checks": "waiting"
@@ -1090,10 +1090,10 @@
    {
     "number": 311,
     "title": "Rehearse the merge of all native branches in a throwaway repository",
-    "head": "2844eec110992f46d252b69152aa88906ee52567",
+    "head": "05e9dcee644353f7955f9fde66c7596c7ba4c0db",
     "base": "main",
     "branch": "s06/stack-rehearsal",
-    "checks": "passed"
+    "checks": "waiting"
    },
    {
     "number": 312,
@@ -1222,6 +1222,22 @@
     "base": "main",
     "branch": "s06/native-protocol",
     "checks": "waiting"
+   },
+   {
+    "number": 347,
+    "title": "Judge a scene by what was asked for (#344)",
+    "head": "b4a2afba39db1b0bf3ac4ed5ae9ef45e4236a935",
+    "base": "claude/215-ml-foundation",
+    "branch": "s06/scene-outcomes",
+    "checks": "waiting"
+   },
+   {
+    "number": 348,
+    "title": "Replay one design request through every process (#345)",
+    "head": "7408c415dc5545861a9790891d6aa98457f04dbe",
+    "base": "native/294-eligibility",
+    "branch": "s06/design-request",
+    "checks": "waiting"
    }
   ]
  },
@@ -1233,14 +1249,10 @@
    "failing": []
   },
   "stack": {
-   "commit": "1dc84532b8097a85bccb61bb55e32c6918d068e9",
+   "commit": "12f081abb76aff33b9495ea591f681e4fbad7e66",
    "verdict": "complete",
-   "text": "Every check passes, with and without the product, and the program that reads the receipt again accepts it. Main at `ec6d097e` was inside that tree, as separate branches.",
+   "text": "All checks passed on this tree, `a9355d70`, with 50 pull requests: 4,218 tests with the product, 930 in Rust and 1,143 in Python. They ran at commit `e0b8ab21`, which has the same tree.",
    "heads": [
-    {
-     "pull": 253,
-     "head": "5b03e2e43939eae9e5802ae9b79af083f10d0ea7"
-    },
     {
      "pull": 259,
      "head": "c88834941c811c86f4b5d23ceea9ab915b4994fc"
@@ -1251,7 +1263,7 @@
     },
     {
      "pull": 210,
-     "head": "6ebb4cae010ba8313d8f1f2c659ff7190d3ec7b7"
+     "head": "7d7afa64450a918cbf95cb50ebedeca4bed1eeb1"
     },
     {
      "pull": 212,
@@ -1264,10 +1276,6 @@
     {
      "pull": 306,
      "head": "8562c376869bb18058d888108656c62101a1b564"
-    },
-    {
-     "pull": 254,
-     "head": "be25fd2fb0bb9282dde96114feaca85fd90c5d9e"
     },
     {
      "pull": 255,
@@ -1326,12 +1334,8 @@
      "head": "f15995fd09d55784f7da8f15474eb70e23fb41c2"
     },
     {
-     "pull": 261,
-     "head": "e4b9476a5ed709fcd163530c70132d1dc92ef952"
-    },
-    {
-     "pull": 279,
-     "head": "824971884390f56bf3a2d48f327e986c48021d1f"
+     "pull": 346,
+     "head": "f75cbc7c9c718405d9d0f48d69c4f2b67dccd039"
     },
     {
      "pull": 250,
@@ -1370,10 +1374,6 @@
      "head": "c54e12eaa6e28e57951993fe86251d3a6a3d3a98"
     },
     {
-     "pull": 251,
-     "head": "7efc9f5fe59040d4e9d34363ed7b726d813812bd"
-    },
-    {
      "pull": 257,
      "head": "6ef7de1fa1796db2c8ff254f398bbe386959286c"
     },
@@ -1384,10 +1384,6 @@
     {
      "pull": 267,
      "head": "8394739aa09ebcdd63f06ba2bdbd3f1f2e594b89"
-    },
-    {
-     "pull": 282,
-     "head": "8b2463afc1322f9ccdaa116f10333bc5074f342e"
     },
     {
      "pull": 271,
@@ -1419,19 +1415,19 @@
     },
     {
      "pull": 256,
-     "head": "bf9cdca63771e0cf3bb18820c3d701fa07c6acbb"
+     "head": "aa40ba48aa4ca6adf1435c7eb49860fc1cc26302"
     },
     {
      "pull": 270,
-     "head": "6fa6d9b348d0ce90c72e3ebc12ed89d6d24e5de6"
+     "head": "712171051b2aa75725d270dbf4e87b7cdeff1381"
     },
     {
      "pull": 283,
-     "head": "35252f4799153f97f3316b6683862162734482d7"
+     "head": "1432914d4de72ef602bf693e36c6801b3c5e8db1"
     },
     {
      "pull": 285,
-     "head": "0069ede84cf2199c79563f81262e99b20734651a"
+     "head": "4dbe5bd4c664104a2eb9c76b4cbb7063be4be861"
     },
     {
      "pull": 313,
@@ -1446,20 +1442,32 @@
      "head": "4306fc932d3dba2a67cf35180d110d41a14c2988"
     },
     {
+     "pull": 335,
+     "head": "37b1d6968f1089a102c0e4bd7e1812582e8f437b"
+    },
+    {
+     "pull": 343,
+     "head": "29edd3481678a8fdcdecc9e47d46052717ac30c4"
+    },
+    {
+     "pull": 347,
+     "head": "b4a2afba39db1b0bf3ac4ed5ae9ef45e4236a935"
+    },
+    {
      "pull": 308,
-     "head": "1dc84532b8097a85bccb61bb55e32c6918d068e9"
+     "head": "12f081abb76aff33b9495ea591f681e4fbad7e66"
     },
     {
      "pull": 301,
-     "head": "6cc529ba2bdb9c09950855fceed1e77a7d4bd4dd"
+     "head": "e8538cdd9db2e3cdc41c63d0b3c8fce309deb871"
     },
     {
      "pull": 297,
-     "head": "c9bbfa64da53109d500693b4378fa7b9e65ad56f"
+     "head": "3b6b574764202366cab954b429bf570174929e26"
     },
     {
      "pull": 296,
-     "head": "dca3caa78e3b10bd013bd29a5573cd9f2d365ee3"
+     "head": "deef639313b30b626fb29acf06b7f432d5fb8e38"
     }
    ]
   }
@@ -3996,10 +4004,9 @@
      "state": "partly"
     }
    ],
-   "source": "contracts/testing/skips.v1.json, native/crates/sceno-index/, scripts/measure-native-index.ts, scripts/product-tests.ts, src/index/native.ts, src/index/script-texts.ts, src/runtime/gateway.ts",
+   "source": "contracts/testing/skips.v1.json, native/crates/sceno-index/, scripts/measure-native-index.ts, scripts/product-tests.ts, src/index/native.ts, src/index/script-texts.ts",
    "tests": [
     "tests/index/native.test.ts",
-    "tests/runtime/gateway.test.ts",
     "tests/scripts/product-tests.test.ts",
     "native/crates/sceno-index/src/extract/clike.rs"
    ],
@@ -4453,17 +4460,14 @@
      "state": "missing"
     }
    ],
-   "source": "contracts/native-compute/fixtures/triangle.sha256/, contracts/testing/skips.v1.json, native/crates/sceno-ffi/, native/crates/sceno-index/, native/crates/sceno-retrieval/, native/crates/sceno-types/, scripts/measure-native-index.ts, scripts/measure-native-retrieval.ts and more",
+   "source": "contracts/testing/skips.v1.json, native/crates/sceno-index/, native/crates/sceno-retrieval/, scripts/measure-native-index.ts, scripts/measure-native-retrieval.ts, scripts/product-tests.ts, scripts/profile-native-retrieval.ts, scripts/retrieval-corpus.ts and more",
    "tests": [
     "tests/assistant/question.test.ts",
     "tests/index/native.test.ts",
-    "tests/native/interface.test.ts",
     "tests/retrieval/native.test.ts",
     "tests/scripts/product-tests.test.ts",
-    "native/crates/sceno-ffi/src/frame.rs",
     "native/crates/sceno-index/src/extract/clike.rs",
-    "native/crates/sceno-retrieval/src/gate.rs",
-    "native/crates/sceno-types/src/buffer.rs"
+    "native/crates/sceno-retrieval/src/gate.rs"
    ],
    "onMain": null,
    "pulls": [
@@ -4579,7 +4583,7 @@
    "pulls": [
     274
    ],
-   "agentReview": "By an agent. Findings are repaired in the pull requests.",
+   "agentReview": "An agent read the life cycle at pull request 274 on 27 December: three smaller faults, all open.",
    "personReview": null,
    "blocker": {
     "kind": "rights",
@@ -4955,6 +4959,10 @@
     {
      "text": "At least 30 professionals review with consent.",
      "state": "waits"
+    },
+    {
+     "text": "The report refuses rows that are not those of its plan, and answers that belong to another key.",
+     "state": "missing"
     }
    ],
    "source": "contracts/ml/review/plan.v1.json/, contracts/ml/review/product-scores.v1.json/, contracts/ml/review/release-cases.v1.json/, contracts/ml/review/sample-reports.v1.json/, ml/src/scenographist_ml/cli.py/, ml/src/scenographist_ml/evaluation/",
@@ -4967,13 +4975,13 @@
    "pulls": [
     318
    ],
-   "agentReview": "None on record.",
+   "agentReview": "An agent read pull request 318 on 27 December and found two serious gaps, both open.",
    "personReview": null,
    "blocker": {
     "kind": "external",
     "text": "Professionals who review, and decision D6 of product issue 439 about the second comparison."
    },
-   "note": "All reviews in the repository are invented, and every report is blocked."
+   "note": "All reviews in the repository are invented, and every report is blocked. The report accepts another candidate, another split and unnamed training data, and the review count skips a check of the key. Session 01 knows. Nothing is released by it."
   },
   {
    "number": 292,
@@ -5454,17 +5462,19 @@
    "criteria": [
     {
      "text": "Two different right answers pass, and every wrong one fails in the layer where it is wrong.",
-     "state": "missing"
+     "state": "pull"
     }
    ],
    "source": "-",
    "tests": [],
    "onMain": null,
-   "pulls": [],
-   "agentReview": "None yet.",
+   "pulls": [
+    347
+   ],
+   "agentReview": "An agent that saw only requests and scenes wrote 50 answers with verdicts. The judge agrees with all of them.",
    "personReview": null,
    "blocker": null,
-   "note": "Opened on 27 December."
+   "note": "Opened on 27 December. Nine shared cases show that the judge works. They are too few to measure a planner, and no planner was judged. The page names four cases that a person should decide."
   },
   {
    "number": 345,
@@ -5473,17 +5483,23 @@
    "criteria": [
     {
      "text": "The same request gives the same edit and restored content each time, no wrong preview appears, and a missing part is blocked.",
+     "state": "pull"
+    },
+    {
+     "text": "The client of the product, a learned order and a request in free text take part.",
      "state": "missing"
     }
    ],
    "source": "-",
    "tests": [],
    "onMain": null,
-   "pulls": [],
+   "pulls": [
+    348
+   ],
    "agentReview": "None yet.",
    "personReview": null,
    "blocker": null,
-   "note": "Opened on 27 December. Parts of it are tested in 301, 312, 314 and 319, each on another commit."
+   "note": "Opened on 27 December. The model is a script. The client of product pull request 1478 is not at the pin, and nothing here says anything about billing."
   }
  ],
  "epics": [
