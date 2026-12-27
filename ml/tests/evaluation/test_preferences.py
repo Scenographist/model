@@ -1,4 +1,5 @@
 import json
+import random
 from collections import Counter
 from dataclasses import fields, replace
 from pathlib import Path
@@ -10,7 +11,8 @@ from scenographist_ml.canonical import digest_of
 from scenographist_ml.data.candidates import make
 from scenographist_ml.data.schema import Task, judge
 from scenographist_ml.errors import Refusal
-from scenographist_ml.evaluation.preferences import UNCHANGED, Question, admit, build, new_secret, read_file, reviews, study, write
+from scenographist_ml.evaluation.metrics import wilson
+from scenographist_ml.evaluation.preferences import UNCHANGED, Question, _interval, admit, build, new_secret, read_file, reviews, study, write
 from scenographist_ml.evaluation.review import RULES, choice, invented, pairs, questions
 from scenographist_ml.planner.score import WISHES
 
@@ -120,7 +122,7 @@ def test_a_withdrawal_takes_every_answer_of_that_person_away() -> None:
     after: Any = study(PACKET, KEY, ROWS, ledger, WISHES)
     assert after["answers"] == {"received": len(ROWS), "counted": len(left), "repeated": 0, "withdrawn": len(ROWS) - len(left)}
     assert after["judgments"] == dict(by_hand(left, WISHES)[1]) != before["judgments"]
-    assert len(reviews(ROWS, PACKET, KEY, ledger, WISHES)) == after["judged"] < before["judged"]
+    assert len(reviews(PACKET, KEY, ROWS, ledger, WISHES).rows) == after["judged"] < before["judged"]
 
 
 def test_the_same_answer_twice_counts_once_and_two_different_ones_not_at_all() -> None:
@@ -132,6 +134,31 @@ def test_the_same_answer_twice_counts_once_and_two_different_ones_not_at_all() -
         admit([judged, {**judged, "outcome": "insufficient-information", "best": [], "judgments": {}}], PACKET, ledger)
 
 
+def test_leaving_a_broken_room_as_it_is_is_counted() -> None:
+    fine = {s.id: [c for c in s.task.candidates if judge(s.task, c).feasible] for s, _ in FOUND}
+    sample = next(s for s, _ in FOUND if not judge(s.task, make(())).feasible and len(fine[s.id]) > 1)
+    one, two = fine[sample.id][:2]
+    packet, key = build([Question(sample, {"a": one, "b": two, "idle": make(())})], SECRET)
+    out: Any = study(packet, key, [], {}, "idle")
+    assert out["notShown"] == {"noAnswer": 0, "leftBroken": 1}
+
+
+def test_many_people_on_one_room_are_not_many_rooms() -> None:
+    """Ten people who agree on every room. The interval has to hold the true share about 95 times in 100."""
+    held = narrow = 0
+    for n in range(100):
+        r = random.Random(n)  # noqa: S311 - not for secrets
+        marked = [(f"f{f}", float(yes)) for f in range(30) for yes in [r.random() < 0.6] * 10]
+        low, high = _interval(marked) or (0, 0)
+        held += low <= 0.6 <= high
+        few = wilson(sum(int(v) for _, v in marked), 300) or (0, 0)
+        narrow += few[0] <= 0.6 <= few[1]
+    assert held >= 90
+    assert narrow < 60
+    assert _interval([(f"f{f}", 1.0) for f in range(10)]) == wilson(10, 10)
+    assert _interval([("f", 1.0)] * 50) is None
+
+
 def test_nothing_counts_without_a_consent_for_this_purpose() -> None:
     for ledger in ({}, real(purposes=frozenset({"training"})), real(reviewer="reviewer-other")):
         with pytest.raises(Refusal, match="no consent"):
@@ -139,10 +166,10 @@ def test_nothing_counts_without_a_consent_for_this_purpose() -> None:
 
 
 def test_someone_who_is_no_professional_is_no_evidence_to_the_product() -> None:
-    assert all(r["synthetic"] for r in reviews(ROWS, PACKET, KEY, LEDGER, WISHES))
+    assert all(r["synthetic"] for r in reviews(PACKET, KEY, ROWS, LEDGER, WISHES).rows)
     amateurs = {k: replace(c, professional=False) for k, c in real().items()}
-    assert all(r["synthetic"] for r in reviews(ROWS, PACKET, KEY, amateurs, WISHES))
-    assert not any(r["synthetic"] for r in reviews(ROWS, PACKET, KEY, real(), WISHES))
+    assert all(r["synthetic"] for r in reviews(PACKET, KEY, ROWS, amateurs, WISHES).rows)
+    assert not any(r["synthetic"] for r in reviews(PACKET, KEY, ROWS, real(), WISHES).rows)
 
 
 def test_one_room_may_not_carry_a_study() -> None:
@@ -171,6 +198,14 @@ def test_a_wrong_answer_is_refused(row: dict[str, Any]) -> None:
 
 
 def test_a_key_or_packet_of_something_else_is_refused() -> None:
+    # Half of the questions under the same secret: the tokens fit, the letters need not.
+    half: Any = build(ASKED[::2], SECRET)[0]
+    rows, ledger = invented(half, 2)
+    for call in (study, reviews):
+        with pytest.raises(Refusal, match="another packet"):
+            call(half, KEY, rows, ledger, WISHES)
+        with pytest.raises(Refusal, match="key was changed"):
+            call(PACKET, {**KEY, "items": dict(list(KEY["items"].items())[1:])}, [], LEDGER, WISHES)
     changed = {**PACKET, "items": PACKET["items"][1:]}
     for packet, key in ((PACKET, {**KEY, "packetSha256": "0" * 64}), (changed, KEY)):
         with pytest.raises(Refusal):

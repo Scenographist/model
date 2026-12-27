@@ -101,13 +101,15 @@ class Bucket {
 }
 
 /** Newer products keep withdrawals in a Durable Object, and import its class. The route never makes one here. */
-const STAND_INS = { 'cloudflare:workers': 'export class DurableObject {}' };
+const CLOSED = ['closeSync', 'existsSync', 'fstatSync', 'fsyncSync', 'lstatSync', 'openSync', 'readFileSync', 'readSync', 'renameSync', 'rmSync', 'statSync', 'writeSync'];
+/** The cleaning of their error log shares a module with a program that writes files. The route never writes one, and here it can't. */
+const STAND_INS = { 'cloudflare:workers': 'export class DurableObject {}', 'node:fs': CLOSED.map((f) => `export const ${f} = () => { throw new Error('the route used ${f}'); };`).join('\n') };
 
 test("the pinned product's route takes the proposal as a suggestion and keeps its own rules", needsRoute, async () => {
   type Handler = (c: { set(k: string, v: string): void }, next: () => Promise<void>) => Promise<void>;
   interface App { use(p: string, h: Handler): void; route(p: string, r: unknown): void; onError(h: (e: Error & { status?: number }) => Response): void; request(p: string, i: object, env: object): Promise<Response> }
   const { Hono } = (await import(pathToFileURL(join(root, 'node_modules/hono/dist/index.js')).href)) as { Hono: new () => App };
-  const { default: drafts } = await productModules(product(), PACKAGES, undefined, STAND_INS).load<{ default: unknown }>('worker/routes/briefDrafts.ts');
+  const { default: drafts } = await productModules(product(), [...PACKAGES, 'node:crypto', 'node:path', 'node:zlib'], undefined, STAND_INS).load<{ default: unknown }>('worker/routes/briefDrafts.ts');
   const app = new Hono(), bucket = new Bucket(), base = 'users/u1/projects/p1/';
   app.use('*', async (c, next) => { c.set('userId', 'u1'); await next(); });
   app.route('/', drafts);
