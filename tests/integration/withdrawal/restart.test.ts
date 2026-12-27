@@ -11,7 +11,7 @@ import { Chain, ledgerOptions, MARK, needsAll, programs, Rights, source } from '
 const scratch = mkdtempSync(join(tmpdir(), 'sceno-again-'));
 after(() => rmSync(scratch, { recursive: true, force: true }));
 
-every('restart');
+test('one file is withdrawn at every step, way: restart', needsAll, (t) => every(t, 'restart'));
 
 test('the same bytes, allowed again, start a new life and end no old refusal', needsAll, async () => {
   const p = await programs(), sources = source(), ONE = sources[0]!, rights = new Rights('project-1', sources);

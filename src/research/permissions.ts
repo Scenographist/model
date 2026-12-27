@@ -67,8 +67,10 @@ export function entitlementsFrom(current: () => Permissions, clock: () => number
     of(project, source, purpose) {
       const p = current();
       if (p !== seen) { files = new Map(checkPermissions(p).files.map((f) => [f.sha256, f])); seen = p; }
-      const f = files.get(source);
-      return f && p.project === project && answersFor({ ...p, files: [f] }, source, clock())?.granted.includes(purpose) ? decisionOf(project, f) : null;
+      const f = files.get(source), now = clock();
+      // With such a clock nobody can tell. That is no withdrawal, and must not be written down as one.
+      requireThat(Number.isFinite(now) && !(f?.withdrawnAt === null && time(f.decidedAt) > now), "clock-unusable");
+      return f && p.project === project && answersFor({ ...p, files: [f] }, source, now)?.granted.includes(purpose) ? decisionOf(project, f) : null;
     },
   };
 }
@@ -77,7 +79,7 @@ export function entitlementsFrom(current: () => Permissions, clock: () => number
 export function answersFor(p: Permissions, sha256: string, now: number): { readonly granted: readonly Permission[]; readonly expiresAt: number } | null {
   const f = p.files.find((x) => x.sha256 === sha256);
   // A withdrawal counts from the moment it is written, also with a clock that lags.
-  if (!f || f.withdrawnAt !== null || time(f.decidedAt) > now || time(f.expiresAt) <= now) return null;
+  if (!f || f.withdrawnAt !== null || !(time(f.decidedAt) <= now && time(f.expiresAt) > now)) return null;
   return { granted: PERMISSIONS.filter((k) => f.answers[k] === "granted"), expiresAt: time(f.expiresAt) };
 }
 

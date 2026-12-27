@@ -56,7 +56,7 @@ Cancelling is noticed within 65,536 triangles, and at most 256 threads are start
 
 ## A fault in the product: light through a solid wall
 
-**The product at `fe546ba4` (27 December 2026) still has it.** `light.direct@1` decides with `blocks` in `native/compute/light.ts` whether a triangle hides a lamp. A wall is made of two triangles. Each works out the line between them on its own, so both can say that a ray passes just outside. The point behind the wall is then reported as lit.
+**The product's `main` still has it** (`5fd3f6a5`, 27 December 2026). The repair is proposed as product pull request 1605. `light.direct@1` decides with `blocks` in `native/compute/light.ts` whether a triangle hides a lamp. A wall is made of two triangles. Each works out the line between them on its own, so both can say that a ray passes just outside. The point behind the wall is then reported as lit.
 
 ```bash
 node --import tsx gpu/simulation/product-leak.mjs <product checkout>
@@ -73,13 +73,29 @@ Every ray in this test crosses the wall far from its border, so the right answer
 | Product at `fe546ba4` | 2,044 | 0 |
 | Proposed replacement, [`blocks.mjs`](../../gpu/simulation/blocks.mjs) | 0 | 0 |
 
+**The smallest case that shows it** is one wall of two triangles and 104 rays, in [`seam.json`](../../native/crates/sceno-simulation/tests/seam.json). There are two such walls, one level and one leaning. Every answer was worked out [in fractions](../../ml/tests/scientific/make_seam.py), so it has no rounding. The rays go through the shared side and up to 10⁻¹⁶ of the wall's width beside it, just inside and just outside the border, past the wall, and end before or start behind it. Both triangles take their corners in all six orders, which gives 7,488 questions.
+
+```bash
+node --import tsx gpu/simulation/product-seam.mjs <product checkout>
+```
+
+| | Wrong of 7,488 | Which |
+| --- | ---: | --- |
+| Product at the supported revision `0c376906` | not run | it has no `light.direct` yet |
+| Product at `fe546ba4` | 150 | light passes: 121 on the shared side, 29 beside it |
+| Product `main` at `5fd3f6a5` | 150 | the same |
+| Product pull request 1605 at `455d1758` | 0 | |
+| `blocks.mjs`, the Rust kernel, the Python reference | 0 | |
+
+[The record](evidence/simulation-seam.json) has the first wrong ray of each kind.
+
 **Proposed repair, for its own product pull request:** replace the body of `blocks`, keep its arguments, and add the 39,800 rays as a test to `native/agent/compute.test.ts`. Nothing else changes. Tried on a copy of the product at `fe546ba4`:
 
 - The ten tests of `compute.test.ts`, with the new one added, pass. In all of `native/agent`, 121 of 122 pass. The other one, control groups version 1, also fails in this container without the change.
 - A million random triangles and rays: the same answer as before in every case.
 - Time: 618 to 627 ms for the scene below, and 707 to 756 ms before.
 
-Two decisions are the product's. A stored result of `light.direct@1` can change where a ray met such a line, so the recipe may need a new version. The digest of the installed recipes changes in any case. To undo it, revert that one commit. The product has not been changed from here.
+Two decisions are the product's. A stored result of `light.direct@1` can change where a ray met such a line, so the recipe may need a new version. The digest of the installed recipes changes in any case. To undo it, revert that one commit. The pull request leaves the version as it is and asks for this decision.
 
 ## What the native code gains
 

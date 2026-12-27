@@ -5,6 +5,7 @@ use std::io::{BufRead, Read, Write};
 
 use serde::Deserialize;
 use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
 
 use crate::gate::{evidence, id_of, lead};
 use crate::lexical::{Lexical, Scored, Tuning};
@@ -35,12 +36,15 @@ struct Announced {
     encoder: String,
     dimension: usize,
     documents: Vec<String>,
+    /// Of the raw bytes that follow. A changed byte would only give another order.
+    sha256: String,
 }
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Question {
     encoder: String,
     dimension: usize,
+    sha256: String,
 }
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "kebab-case", deny_unknown_fields)]
@@ -222,7 +226,7 @@ impl Server {
                 let vectors = match vectors {
                     None => None,
                     Some(a) => {
-                        let values = floats(&read(input, vector_bytes(a.documents.len(), a.dimension)?)?);
+                        let values = vectors_of(input, a.documents.len(), a.dimension, &a.sha256)?;
                         Some((a, values))
                     }
                 };
@@ -237,7 +241,7 @@ impl Server {
             Request::Search { claim, text, limit, judged, vector, least, plain } => {
                 let values = match &vector {
                     None => vec![],
-                    Some(q) => floats(&read(input, vector_bytes(1, q.dimension)?)?),
+                    Some(q) => vectors_of(input, 1, q.dimension, &q.sha256)?,
                 };
                 self.search(
                     &claim,
@@ -290,6 +294,12 @@ impl Server {
     }
 }
 
+/// Reads all of the announced bytes before it judges them, so the channel can go on.
+fn vectors_of(input: &mut impl Read, rows: usize, dimension: usize, sha256: &str) -> Result<Vec<f32>> {
+    let bytes = read(input, vector_bytes(rows, dimension)?)?;
+    let actual: String = Sha256::digest(&bytes).iter().map(|b| format!("{b:02x}")).collect();
+    if actual == sha256 { Ok(floats(&bytes)) } else { Err(Refused("vector-digest")) }
+}
 fn read(input: &mut impl Read, size: usize) -> Result<Vec<u8>> {
     let mut out = vec![];
     input.take(size as u64).read_to_end(&mut out).map_err(|_| Refused("truncated"))?;

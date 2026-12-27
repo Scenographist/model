@@ -21,6 +21,7 @@ test('every way in which the workflow ends has a cause and somebody whose turn i
   const cause = (outcome: Run['outcome'], reason: string) => { const f = failureOf(run(outcome, reason)); return [f.cause, f.turn, f.gap]; };
   assert.deepEqual(cause('declined', 'evidence-withdrawn'), ['withdrawn', 'person', null]);
   assert.deepEqual(cause('failed', 'retrieve:receipt-not-issued'), ['withdrawn', 'person', null]);
+  for (const reason of ['no-code-evidence:evidence-withdrawn', 'retrieve:access-withdrawn', 'plan:ACCESS_WITHDRAWN']) assert.deepEqual(cause('failed', reason), ['withdrawn', 'person', null], reason);
   assert.deepEqual(cause('declined', 'planner-abstained'), ['evidence', 'person', 'retrieval-miss']);
   assert.deepEqual(cause('not-repaired', 'sealed-fail'), ['repair', 'engineer', null]);
   assert.deepEqual(cause('declined', 'something new'), ['unknown', 'person', null]);

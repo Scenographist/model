@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { chmodSync, existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { after, test } from "node:test";
@@ -25,6 +25,23 @@ class Rights implements NativeScope {
   epoch(): number { return this.now; }
   allowed({ path }: { path: string }): boolean { return !this.denied.test(path); }
 }
+
+test("a program that is no native index is stopped, and nothing stays behind", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "sceno-other-"));
+  // Each writes its process id first and then stays.
+  const other = (name: string, answer: string) => { const path = join(dir, name), pid = join(dir, `${name}.pid`); writeFileSync(path, `#!/bin/sh\necho $$ > ${pid}\nread line\n${answer}\nexec /bin/cat > /dev/null\n`, { mode: 0o755 }); return { path, pid }; };
+  try {
+    for (const [name, answer, want] of [["echo", `printf '%s\\n' "$line"`, "native-protocol"], ["null", "echo null", "native-protocol"], ["no", `echo '{"ok":false,"code":"busy"}'`, "busy"], ["old", `echo '{"ok":true,"contract":"v0"}'`, "native-contract"]] as const) {
+      const { path, pid } = other(name, answer);
+      await assert.rejects(NativeIndexProcess.start(path), code(want), name);
+      const id = Number(readFileSync(pid, "utf8"));
+      assert.ok(id > 0);
+      const alive = () => { try { process.kill(id, 0); return true; } catch { return false; } };
+      for (let n = 0; alive() && n < 100; n++) await new Promise((r) => setTimeout(r, 20));
+      assert.equal(alive(), false, `${name} still runs`);
+    }
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
 
 test("the native index over a synthetic repository", needsNative, async (t) => {
   const repo = new SyntheticRepo(), native = await NativeIndexProcess.start(binary);

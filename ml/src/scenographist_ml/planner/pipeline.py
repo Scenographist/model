@@ -14,6 +14,7 @@ from typing import Literal, Protocol
 
 from ..canonical import Json, digest_of
 from ..data.candidates import Candidate, make
+from ..data.scene import unknown_constraints
 from ..data.schema import MAX_CANDIDATES, Task, judge
 from ..errors import Refusal, need
 from .adapter import PlannerModel, Rank, by_wishes, propose
@@ -314,6 +315,13 @@ def _finished(solver: Solver, task: Task, chosen: Candidate, search: Search, che
     return found.answer_sha256
 
 
+def _unanswered(q: Request) -> list[str]:
+    """Requirements without a number about something that may change here."""
+    return [
+        " and ".join(c.objects) for c in unknown_constraints(q.task.constraints) if set(q.shifts if c.kind == "cue-gap" else q.slides) & {*c.objects}
+    ]
+
+
 def _candidates(state: _Run, check: Callable[[], None]) -> tuple[list[Candidate], dict[str, Alternative], str | None]:
     """The offered edits that are allowed, then the solver's layouts. Or the reason why there is nothing to rank."""
     q, solver = state.request, state.outside.solver
@@ -348,6 +356,10 @@ def _candidates(state: _Run, check: Callable[[], None]) -> tuple[list[Candidate]
     need(len(offered) <= MAX_CANDIDATES, "LIMIT_REFUSED", "too many candidates")
     if offered:
         return list(offered.values()), by_solver, None
+    if state.solved in ("alternatives", "exhausted") and (asks := _unanswered(q)):
+        # Nobody has said yet how much room or time is needed. That, and not "nothing better", is what a person has to know.
+        state.response = Response(revision_of(q.task), "hard-checks/1", False, (), (), ((make(()).id, tuple(asks)),), "unknown-requirement", None)
+        return [], by_solver, "unknown-requirement"
     if state.drafts and state.solved == "alternatives" and not judge(q.task, make(())).feasible:
         # What the solver is content with breaks a rule that it doesn't know, and no draft helped.
         return [], by_solver, "search-exhausted"

@@ -12,7 +12,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { digest, sha256 } from '../../../src/evaluation/contracts/index.ts';
 import { compareRenders, comparisonProfile, profileDigest, readRgb, renderOffline, srgbDecode, srgbEncode, type OfflineScene, type OfflineStill, type Render, type Triple } from '../../../src/production/render/index.ts';
-import { FLOOR, LAMP, onFloor, png, request, scene, SETTINGS } from './offline-scene.ts';
+import { box, FLOOR, LAMP, onFloor, png, request, scene, SETTINGS } from './offline-scene.ts';
 
 const python = process.env.SCENO_BPY_PYTHON ?? '', skip = python ? false : 'SCENO_BPY_PYTHON is not set: no offline renderer was run';
 const { width: W, height: H } = SETTINGS;
@@ -98,6 +98,26 @@ test('surfaces in the same place are refused where the camera sees them', { skip
   covered.objects = [...covered.objects, { id: 'pane', material: 'glass', positions: sheet.positions.map(([x, y, z]): Triple => [x, y, z + 0.5]), triangles: sheet.triangles, uvs: null }];
   await assert.rejects(renderOffline(request(python, covered, quick)), /SURFACES_COINCIDE/);
   await Promise.all([beside, before].map((positions) => renderOffline(request(python, other({ positions }), quick))));
+});
+
+test('a strip narrower than the grid of looked-at pixels is found, and what was not looked at is said', { skip, timeout: 100_000 }, async () => {
+  // The camera looks straight at the wall, 8 m away, so the strip stands upright in the picture. The grid takes every fifth column, and 762 and 767 are two of them.
+  const base = scene(), s = { ...base, camera: { ...base.camera, position: [0, 1.6, 6] as Triple, target: [0, 1.6, 0] as Triple } }, column = (x: number): number => ((x + 0.5) / 640 - 1) * 8 * Math.tan(Math.PI / 9) * (16 / 9);
+  const big = { settings: { ...SETTINGS, width: 1280, height: 720, samples: 1 } }, W = (width: number, x: number, z = -2): OfflineScene => ({ ...s, objects: [...s.objects, { id: 'strip', material: 'paint', positions: [[x, 1, z], [x + width, 1, z], [x + width, 2.8, z], [x, 2.8, z]], triangles: [[0, 1, 2], [0, 2, 3]], uvs: null }] });
+  await assert.rejects(renderOffline(request(python, W(0.02, column(763.2)), big)), /SURFACES_COINCIDE: (wall and strip|strip and wall) .* 76[45],/);
+  // The same strip a millimetre before the wall, one behind a screen, and one far narrower than a pixel.
+  const strip = W(0.02, column(763.2)), screen = { id: 'screen', material: 'red', ...box([1, 0, -1.5], [1.6, 3, 0.1]) };
+  const [before, hidden, hair] = await Promise.all([W(0.02, column(763.2), -1.999), { ...strip, objects: [...strip.objects, screen] }, W(1e-4, column(764.4))].map((x) => renderOffline(request(python, x, big))));
+  assert.deepEqual([before!, hidden!].map((x) => [x.receipt.coincidence.complete, x.receipt.coincidence.narrow]), [[true, 0], [true, 0]]);
+  assert.ok(hidden!.receipt.coincidence.places > before!.receipt.coincidence.places, 'it was found and is hidden');
+  assert.ok(hair!.receipt.coincidence.complete && hair!.receipt.coincidence.narrow > 0, JSON.stringify(hair!.receipt.coincidence));
+});
+
+test('a scene with more to compare than the limit is drawn and called incomplete', { skip, timeout: 100_000 }, async () => {
+  // Many equal triangles around one point are all neighbours of each other. They are behind the wall, so nothing is seen.
+  const s = scene(), n = 3_300, positions = Array.from({ length: n }, (_, i): Triple[] => { const a = (2 * Math.PI * i) / n; return [[0, 1, -6], [Math.cos(a), 1 + Math.sin(a), -6 + i / n], [Math.cos(a + 1), 1 + Math.sin(a + 1), -7 + i / n]]; }).flat();
+  const still = await renderOffline(request(python, { ...s, objects: [...s.objects, { id: 'knot', material: 'red', positions, triangles: Array.from({ length: n }, (_, i): Triple => [3 * i, 3 * i + 1, 3 * i + 2]), uvs: null }] }, { settings: { ...SETTINGS, samples: 1 } }));
+  assert.equal(still.receipt.coincidence.complete, false);
 });
 
 test('the renderer ends when its caller dies', { skip: skip || (process.platform !== 'linux' && 'needs Linux'), timeout: 30_000 }, async () => {

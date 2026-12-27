@@ -357,6 +357,12 @@ fn refuses_what_does_not_fit() {
             assert_eq!(answers, [json!({ "ok": false, "code": "invalid-request" })], "nothing after it is read");
         }
     }
+    let whole = json!({ "op": "hello" }).to_string();
+    assert_eq!(
+        t.raw(whole.as_bytes()),
+        [json!({ "ok": false, "code": "invalid-request" })],
+        "a line without its end may be a part of one"
+    );
     let huge =
         json!({ "op": "put", "project": "p", "epoch": 1, "path": "a.py", "blob": "0".repeat(40), "bytes": u32::MAX });
     assert_eq!(t.raw(format!("{huge}\n{{}}\n").as_bytes()), [json!({ "ok": false, "code": "fatal-too-many-bytes" })]);

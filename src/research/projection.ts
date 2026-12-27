@@ -183,7 +183,8 @@ export class ProjectionGate {
 
   #forget(which: (p: Projection) => boolean): number {
     const gone = [...this.#live.values()].filter(which);
-    for (const p of gone) this.#live.delete(p.digest);
+    // The same object can't be sent again. A new one asks for every right anew.
+    for (const p of gone) { this.#live.delete(p.digest); STILL.delete(p); }
     // Every worker is told, also when telling one of them fails.
     const failed: unknown[] = [];
     for (const p of gone) try { this.#drop(p); } catch (error) { failed.push(error); }
