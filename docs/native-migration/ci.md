@@ -26,6 +26,8 @@ Issue #220. `.github/workflows/check.yml` is unchanged: it still checks and test
 
 **Licences.** Common free licences pass. Any other one stops the job until a person has decided and `REVIEWED` in `supply.ts` names the reason and the person. The list is empty today. Packages for another system are in the lock, but their licence is not read on Linux.
 
+**Rust and the product together.** Some tests compare a Rust program with the product. The workflow Product tests builds the programs and has the product, and it also starts when `native` or `tests/native` changes.
+
 **List of parts.** Each run keeps one file for each lock, such as `native.cdx.json`, in the CycloneDX format, with name, version, digests and licence.
 
 **Same source, same file.** `rust` builds everything twice in two folders and compares SHA-256. The report keeps the digests with the commit, compiler and lock. It has not been compared between two machines.
