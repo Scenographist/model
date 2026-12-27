@@ -11,6 +11,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Literal
 
+from ..canonical import Json
 from .observe import Observation
 
 type Axis = Literal["width", "depth", "height"]
@@ -18,6 +19,9 @@ SIGMAS = 3.0
 STATED_TO = 0.0005
 AXIS_DEGREES = 2.0
 MAX_RELATIVE = 0.05
+#: Metres in a point, the unit of a PDF page, and how far a scale note may be off.
+POINT = 0.0254 / 72
+NOTE_WITHIN = 0.01
 _AXES: dict[str, tuple[Axis, Axis]] = {"plan": ("width", "depth"), "elevation": ("width", "height")}
 _UNIT = {"mm": 0.001, "cm": 0.01, "m": 1.0}
 
@@ -71,6 +75,49 @@ def _relative(o: Observation) -> float:
     return float(2 * o.sigma**2 / _length(o) ** 2)
 
 
+def read_scale_note(text: str) -> int | None:
+    """`1:50` or `Scale 1 : 50`."""
+    m = re.fullmatch(r"(?:[Ss]cale:? )?1 ?: ?([1-9][0-9]{0,4})", text)
+    return int(m[1]) if m else None
+
+
+@dataclass(frozen=True, slots=True)
+class Evidence:
+    """A length with everything that speaks for it. It is evidence for a person, and never a verified dimension."""
+
+    found: Measured
+    #: Bounds that hold the length in 95 of 100 cases, if the stated uncertainties are right.
+    low95: float
+    high95: float
+    #: Whether a note like `1:50` on the page says the same. A PDF page has a size of its own, a picture has none.
+    note: Literal["agrees", "none", "not-comparable"]
+
+    def to_json(self) -> dict[str, Json]:
+        f = self.found
+        return {
+            "metres": f.metres, "sigma": f.sigma, "interval95": [self.low95, self.high95], "metresPerUnit": f.metres_per_unit,
+            "anchor": f.anchor, "witnesses": list(f.witnesses), "target": f.target, "scaleNote": self.note,
+            "basis": "stated dimensions on the page", "authoritative": False,
+        }  # fmt: skip
+
+
+def evidence(target: str, axis: Axis, found: Sequence[Observation]) -> Evidence | Abstained:
+    """`measure`, and then what the page says about its own scale. A note alone never gives a length, because a page may
+    have been printed to fit. One that disagrees with the dimensions needs a person."""
+    m = measure(target, axis, found)
+    if isinstance(m, Abstained):
+        return m
+    notes = {n for o in found if o.kind == "text" and (n := read_scale_note(o.label))}
+    note: Literal["agrees", "none", "not-comparable"] = "none"
+    if notes and found[0].source.kind != "pdf":
+        note = "not-comparable"
+    elif notes:
+        if len(notes) > 1 or abs(notes.pop() * POINT / m.metres_per_unit - 1) > NOTE_WITHIN:
+            return Abstained("scale-note-disagrees")
+        note = "agrees"
+    return Evidence(m, m.metres - 1.96 * m.sigma, m.metres + 1.96 * m.sigma, note)
+
+
 def measure(target: str, axis: Axis, found: Sequence[Observation]) -> Measured | Abstained:
     if not found:
         return Abstained("target-not-found")
@@ -101,7 +148,11 @@ def measure(target: str, axis: Axis, found: Sequence[Observation]) -> Measured |
     usable = sorted(((o, m) for o, _, m, way in stated if way == along), key=lambda s: (-_length(s[0]), s[0].id))
     if not usable:
         return Abstained("missing-scale")
-    anchor, known = usable[0]
+    # What a recognizer read may speak against a scale. It can't make one.
+    trusted = [s for s in usable if s[0].label_from != "model"]
+    if not trusted:
+        return Abstained("unconfirmed-text")
+    anchor, known = trusted[0]
     per_unit = known / _length(anchor)
     scale = _relative(anchor) + (STATED_TO / known) ** 2
 
@@ -111,12 +162,12 @@ def measure(target: str, axis: Axis, found: Sequence[Observation]) -> Measured |
     def spread(o: Observation, metres: float) -> float:
         return metres * math.sqrt(_relative(o) + scale + (STATED_TO / metres) ** 2)
 
-    others = usable[1:]
+    others = [s for s in usable if s[0] is not anchor]
     if any(residual(o, m) > SIGMAS * spread(o, m) for o, m in others):
         return Abstained("contradictory-references")
-    witnesses = [(o, m) for o, m in others if not _same_line(o, anchor)]
+    witnesses = [(o, m) for o, m in others if o.label_from != "model" and not _same_line(o, anchor)]
     if not witnesses:
-        return Abstained("no-independent-witness")
+        return Abstained("no-independent-witness" if len(trusted) == len(usable) else "unconfirmed-text")
     strong = [o.id for o, m in witnesses if spread(o, m) / m <= MAX_RELATIVE]
     if not strong:
         return Abstained("witness-too-weak")

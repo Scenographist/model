@@ -10,11 +10,13 @@ cd ml && uv run --locked pytest tests/vision
 
 1. Permission is asked, and only then is the file loaded. Its digest must be the permitted one.
 2. A separate process decodes it, with limits on memory, time and output. It has no environment and can't open a connection, start a program or write a file.
-3. Permission is asked again. If it ended meanwhile, nobody gets the result.
+3. Permission is asked again every 50 ms while the file is read, and once more at the end. When it ends, the reader is stopped and nobody gets the result.
 4. Every observation keeps its source, page, region, transform and uncertainty. Its text is data.
 5. A length needs a stated dimension for the scale and a second, independent one that agrees. Otherwise there is a reason instead of a number.
 
-An observation is never a verified measurement by itself. The rules are those of [the existing evidence module](../multimodal-evidence.md): both languages run `contracts/ml/vision/measure-cases.v1.json`, 18 cases worked out by hand. What the Python reader sees on a PDF page also goes through the existing TypeScript code to a suggestion in the product's shape, which stays unconfirmed.
+An observation is never a verified measurement by itself, and every length says `authoritative: false`. `evidence` adds a 95% interval, and compares a note such as `1:50` on a PDF page with the stated dimensions. A note alone proves nothing, because a page may have been printed to fit. One that disagrees gives `scale-note-disagrees`.
+
+The rules are those of [the existing evidence module](../multimodal-evidence.md): both languages run `contracts/ml/vision/measure-cases.v1.json`, 18 cases worked out by hand. What the Python reader sees on a PDF page also goes through the existing TypeScript code to a suggestion in the product's shape, which stays unconfirmed.
 
 ## What is read
 
@@ -27,10 +29,26 @@ A refused page is a drawing nobody measured. A skipped part could hold the dimen
 
 An image has no readable labels, because there is no text recognition. A person has to name its lines, and the observation says that a person did.
 
+## Putting a page into the scene
+
+| | Needs | Gives |
+| --- | --- | --- |
+| `frame.to_source` | Crops and orientation of an image | The point in the upright image |
+| `align.align` | Three places on a plan that a person paired with measured floor positions, and one more as a test | Where a point is on the floor, with its uncertainty. It holds for one page and one scene revision, and only between the places |
+| `camera.check_cameras` | Four measured places in a picture | Which camera of the scene took it, or that none or several fit |
+| `camera.find_pose` | A camera with a known lens, four places and two as a test | A proposal for where the camera stood, with its uncertainty |
+
+Places on one line, a drawing in a mirror, a place that doesn't fit and a view in perspective are refused. The stated uncertainties were tested with random errors: about two in three are within one sigma, as they should be. Frames and cameras follow `src/multimodal`, and both languages run `contracts/ml/vision/align-cases.v1.json`.
+
+## Text recognition
+
+`ocr.TextReader` is where a recognizer would connect. None is admitted, so `load_reader` refuses. What one returns is checked for place, size and number, and marked with the digest of the recognizer. Such a word may name a line. It sets no scale until a person has read the same (`unconfirmed-text`), but it can speak against one.
+
 `compare` measures how two pictures of one scene differ and where. It refuses pictures of different scenes, revisions or cameras.
 
 ## Limits
 
+- One file: 32 MB, 20 seconds, 1 GB of memory, 8 MB of output. One PDF page: 8 MB of unpacked operators, 200,000 operators, 5,000 marks.
 - The separate process stops mistakes and simple attacks. It is no protection against an exploit of Python itself. Files from strangers need a container without a network as well.
 - Whether a page is a plan or a perspective view comes from its record. Nothing here can see that.
 - Many PDFs from CAD programs use forms, layers, filled areas or their own fonts, so this version refuses them.
