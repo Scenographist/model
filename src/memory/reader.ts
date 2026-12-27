@@ -69,6 +69,8 @@ export interface ReaderOptions {
   holdout: ReadonlySet<string>;
   /** The lines of a file at a commit, read from Git, or null. Without it no quote can be checked, and a record that quotes stays a note. */
   source?: (at: { sha: string; path: string; blob: string; startLine: number; endLine: number }) => string | null;
+  /** Whether every source behind a note still may be used (`Lineage.live`, #293). With it, a note of which nobody recorded the origin is not recalled. */
+  origin?: (project: string, id: string) => boolean;
   /** How long evidence of a kind may be used after it was gathered. */
   maxAgeMs?: Partial<Readonly<Record<Kind, number>>>;
 }
@@ -105,9 +107,10 @@ export class MemoryReader {
     return { id, accepted: problems.length === 0, problems };
   }
   notes(): readonly Note[] { return [...this.#notes.values()]; }
-  records(): readonly MemoryRecord[] { return structuredClone([...this.#records.values()]); }
+  records(): readonly MemoryRecord[] { return structuredClone([...this.#records].filter(([id, r]) => this.#stands(r.project, id)).map(([, r]) => r)); }
   get epoch(): number { return this.#epoch; }
 
+  #stands(project: string, id: string): boolean { try { return this.#o.origin?.(project, id) !== false; } catch { return false; } }
   /** Null when the authority cannot be read, is switched off, has gone back in time, or has no current generation. */
   #authority(): AuthoritySnapshot | null {
     let s: AuthoritySnapshot;
@@ -131,6 +134,7 @@ export class MemoryReader {
         a.reviewer === r.review?.by && s.reviewers.includes(a.reviewer) && a.rights[query.purpose] === "granted" &&
         (s.generation as { admissions: readonly string[] }).admissions.includes(r.admissionId as string), "not-admitted");
       need(a === undefined || now < a.expiresAt, "admission-expired");
+      need(this.#o.origin === undefined || this.#stands(r.project, id), "source-withdrawn");
       const given = r.applies.filter(({ path }) => Object.hasOwn(query.blobs, path));
       need(given.length === r.applies.length, "file-not-checked");
       need(given.every(({ path, blob }) => query.blobs[path] === blob), "file-changed");
@@ -217,7 +221,7 @@ export class MemoryReader {
     const s = this.#authority();
     if (!s) return null;
     const out = [...this.#current(s, query)].flatMap(([id, reasons]) => (reasons ? [{ id, kind: (this.#records.get(id) as MemoryRecord).kind, usable: !reasons.length, reasons }] : [])).sort((a, b) => byText(a.id, b.id));
-    return this.#authority()?.epoch === s.epoch ? out : null;
+    return this.#authority()?.epoch === s.epoch && out.every((x) => !x.usable || this.#stands(query.project, x.id)) ? out : null;
   }
 
   recall(query: MemoryQuery): Recall {
@@ -237,6 +241,8 @@ export class MemoryReader {
     const clear = (kinds: readonly Kind[], want: boolean) => matches.filter(([id, r]) => !disputed.has(id) && kinds.includes(r.kind) === want).map(show);
     const out = { candidates: clear(["negative", "hypothesis", "document"], false), failedApproaches: clear(["negative", "hypothesis"], true), wrongDocuments: clear(["document"], true), disputed: matches.filter(([id]) => disputed.has(id)).map(show) };
     if (this.#authority()?.epoch !== s.epoch) return NOTHING;
+    // A source can be withdrawn without a new epoch. Then the other notes were weighed against one that is gone.
+    if (usable.some(([id, r]) => !this.#stands(r.project, id))) return NOTHING;
     return matches.length ? { status: "found", ...out } : NOTHING;
   }
 }

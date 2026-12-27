@@ -17,10 +17,10 @@ export function money(micros: number, currency: string): string {
 const WHY: Record<NotAvailable, string> = { 'nothing-accepted': 'nothing accepted', 'cost-not-metered': 'some costs not metered', 'receipts-missing': 'receipts missing', 'mixed-currency': 'more than one currency' };
 export const perAccepted = (c: CostPerAccepted): string => ('notAvailable' in c ? na(c.notAvailable.map((x) => WHY[x]).join(', ')) : escape(money(c.micros, c.currency)));
 
-type Tone = 'good' | 'warning' | 'critical' | 'neutral';
+export type Tone = 'good' | 'warning' | 'critical' | 'neutral';
 const ICON: Record<Tone, string> = { good: '✓', warning: '!', critical: '✕', neutral: '–' };
-const badge = (tone: Tone, text: string): string => `<span class="badge ${tone}"><b aria-hidden="true">${ICON[tone]}</b>${escape(text)}</span>`;
-const table = (head: readonly string[], rows: readonly (readonly string[])[], empty: string): string => (rows.length ? `<div class="scroll"><table><thead><tr>${head.map((h) => `<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c, i) => (i ? `<td>${c}</td>` : `<th scope="row">${c}</th>`)).join('')}</tr>`).join('')}</tbody></table></div>` : `<p class="empty">${escape(empty)}</p>`);
+export const badge = (tone: Tone, text: string): string => `<span class="badge ${tone}"><b aria-hidden="true">${ICON[tone]}</b>${escape(text)}</span>`;
+export const table = (head: readonly string[], rows: readonly (readonly string[])[], empty: string): string => (rows.length ? `<div class="scroll"><table><thead><tr>${head.map((h) => `<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c, i) => (i ? `<td>${c}</td>` : `<th scope="row">${c}</th>`)).join('')}</tr>`).join('')}</tbody></table></div>` : `<p class="empty">${escape(empty)}</p>`);
 
 /** Rate, 95% interval and bar on a 0 to 100% axis. The numbers are also written beside it. */
 function strip(g: Group): string {
@@ -54,7 +54,7 @@ function detail(g: Group): string {
   return `<details><summary>${escape(g.taskClass)} · ${escape(g.model.id)} · ${escape(g.purpose)}</summary><dl>${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl><h4>Cost</h4>${costTable(g.costs)}${g.tasks.length ? `<h4>Tasks</h4>${table(['Task', 'Attempts in order', 'Accepted', 'Approval'], [...g.tasks].sort((a, b) => a.id.localeCompare(b.id, 'en', { numeric: true })).map((t) => [escape(t.id), t.outcomes.map(escape).join(', ') || badge('critical', 'no receipt'), t.accepted ? 'yes' : 'no', t.approval === 'current' ? 'current' : badge('warning', t.approval)]), '')}` : ''}</details>`;
 }
 
-const CSS = `:root{color-scheme:light dark;--page:#f9f9f9;--card:#fff;--ink:#191919;--soft:#666;--line:#e7e7e7;--base:#c2c2c2;--blue:#257de0;--range:#84b9f3;--good:#0aac23;--warning:#fbb315;--critical:#dc3c3d}
+export const CSS = `:root{color-scheme:light dark;--page:#f9f9f9;--card:#fff;--ink:#191919;--soft:#666;--line:#e7e7e7;--base:#c2c2c2;--blue:#257de0;--range:#84b9f3;--good:#0aac23;--warning:#fbb315;--critical:#dc3c3d}
 @media(prefers-color-scheme:dark){:root{--page:#0b0b0b;--card:#191919;--ink:#efefef;--soft:#9c9c9c;--line:#303030;--base:#474747;--blue:#338ced;--range:#1757ac}}
 *{box-sizing:border-box}body{margin:0;background:var(--page);color:var(--ink);font:15px/1.5 system-ui,sans-serif}main{max-width:1180px;margin:0 auto;padding:32px 20px 64px}
 h1{font-size:26px;line-height:1.2;margin:0 0 4px}h2{font-size:18px;margin:36px 0 4px}h4{margin:16px 0 4px;font-size:14px}p{margin:4px 0 12px;max-width:75ch}small,.soft,.empty,.na{color:var(--soft)}small{font-size:13px}

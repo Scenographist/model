@@ -1,0 +1,300 @@
+{
+ "challengeSha256": "9c60df250de434c4bd8608a8f8b0db75e2b680737c71706e250f935bd17176d2",
+ "evidence": "synthetic",
+ "professional": false,
+ "schema": "scenographist-model.challenge-evaluation/v1",
+ "scorers": {
+  "product-reference/1": {
+   "acceptedHardViolations": 0,
+   "choices": 96,
+   "interval95": [
+    0.452516,
+    0.647642
+   ],
+   "kinds": {
+    "a-centimetre": {
+     "conflicts": 0,
+     "right": 0,
+     "rooms": 12,
+     "ties": 0
+    },
+    "cues-in-a-chain": {
+     "conflicts": 0,
+     "right": 1,
+     "rooms": 12,
+     "ties": 12
+    },
+    "left-or-right": {
+     "conflicts": 0,
+     "right": 12,
+     "rooms": 12,
+     "ties": 12
+    },
+    "lights-at-odds": {
+     "conflicts": 12,
+     "right": 0,
+     "rooms": 12,
+     "ties": 0
+    },
+    "no-measure": {
+     "conflicts": 0,
+     "right": 12,
+     "rooms": 12,
+     "ties": 0
+    },
+    "obstructed-entrance": {
+     "conflicts": 0,
+     "right": 12,
+     "rooms": 12,
+     "ties": 0
+    },
+    "restricted-route": {
+     "conflicts": 0,
+     "right": 12,
+     "rooms": 12,
+     "ties": 0
+    },
+    "turned-parent": {
+     "conflicts": 0,
+     "right": 4,
+     "rooms": 12,
+     "ties": 0
+    },
+    "two-in-the-way": {
+     "conflicts": 0,
+     "right": 12,
+     "rooms": 12,
+     "ties": 0
+    },
+    "two-rules-no-room": {
+     "conflicts": 0,
+     "right": 12,
+     "rooms": 12,
+     "ties": 0
+    }
+   },
+   "noAnswer": 24,
+   "rightChoices": 53,
+   "rightNoAnswer": 24
+  },
+  "shuffled/1": {
+   "acceptedHardViolations": 0,
+   "choices": 96,
+   "interval95": [
+    0.284726,
+    0.474893
+   ],
+   "kinds": {
+    "a-centimetre": {
+     "conflicts": 0,
+     "right": 4,
+     "rooms": 12,
+     "ties": 0
+    },
+    "cues-in-a-chain": {
+     "conflicts": 0,
+     "right": 4,
+     "rooms": 12,
+     "ties": 0
+    },
+    "left-or-right": {
+     "conflicts": 0,
+     "right": 7,
+     "rooms": 12,
+     "ties": 0
+    },
+    "lights-at-odds": {
+     "conflicts": 12,
+     "right": 6,
+     "rooms": 12,
+     "ties": 0
+    },
+    "no-measure": {
+     "conflicts": 0,
+     "right": 12,
+     "rooms": 12,
+     "ties": 0
+    },
+    "obstructed-entrance": {
+     "conflicts": 0,
+     "right": 2,
+     "rooms": 12,
+     "ties": 0
+    },
+    "restricted-route": {
+     "conflicts": 0,
+     "right": 5,
+     "rooms": 12,
+     "ties": 0
+    },
+    "turned-parent": {
+     "conflicts": 0,
+     "right": 3,
+     "rooms": 12,
+     "ties": 0
+    },
+    "two-in-the-way": {
+     "conflicts": 0,
+     "right": 5,
+     "rooms": 12,
+     "ties": 0
+    },
+    "two-rules-no-room": {
+     "conflicts": 0,
+     "right": 12,
+     "rooms": 12,
+     "ties": 0
+    }
+   },
+   "noAnswer": 24,
+   "rightChoices": 36,
+   "rightNoAnswer": 24
+  },
+  "wishes/2": {
+   "acceptedHardViolations": 0,
+   "choices": 96,
+   "interval95": [
+    0.961524,
+    1.0
+   ],
+   "kinds": {
+    "a-centimetre": {
+     "conflicts": 0,
+     "right": 12,
+     "rooms": 12,
+     "ties": 0
+    },
+    "cues-in-a-chain": {
+     "conflicts": 0,
+     "right": 12,
+     "rooms": 12,
+     "ties": 0
+    },
+    "left-or-right": {
+     "conflicts": 0,
+     "right": 12,
+     "rooms": 12,
+     "ties": 12
+    },
+    "lights-at-odds": {
+     "conflicts": 12,
+     "right": 12,
+     "rooms": 12,
+     "ties": 0
+    },
+    "no-measure": {
+     "conflicts": 0,
+     "right": 12,
+     "rooms": 12,
+     "ties": 0
+    },
+    "obstructed-entrance": {
+     "conflicts": 0,
+     "right": 12,
+     "rooms": 12,
+     "ties": 0
+    },
+    "restricted-route": {
+     "conflicts": 0,
+     "right": 12,
+     "rooms": 12,
+     "ties": 0
+    },
+    "turned-parent": {
+     "conflicts": 0,
+     "right": 12,
+     "rooms": 12,
+     "ties": 0
+    },
+    "two-in-the-way": {
+     "conflicts": 0,
+     "right": 12,
+     "rooms": 12,
+     "ties": 0
+    },
+    "two-rules-no-room": {
+     "conflicts": 0,
+     "right": 12,
+     "rooms": 12,
+     "ties": 0
+    }
+   },
+   "noAnswer": 24,
+   "rightChoices": 96,
+   "rightNoAnswer": 24
+  },
+  "worst-first/2": {
+   "acceptedHardViolations": 0,
+   "choices": 96,
+   "interval95": [
+    0.0,
+    0.038476
+   ],
+   "kinds": {
+    "a-centimetre": {
+     "conflicts": 0,
+     "right": 0,
+     "rooms": 12,
+     "ties": 0
+    },
+    "cues-in-a-chain": {
+     "conflicts": 0,
+     "right": 0,
+     "rooms": 12,
+     "ties": 0
+    },
+    "left-or-right": {
+     "conflicts": 0,
+     "right": 0,
+     "rooms": 12,
+     "ties": 12
+    },
+    "lights-at-odds": {
+     "conflicts": 12,
+     "right": 0,
+     "rooms": 12,
+     "ties": 0
+    },
+    "no-measure": {
+     "conflicts": 0,
+     "right": 12,
+     "rooms": 12,
+     "ties": 0
+    },
+    "obstructed-entrance": {
+     "conflicts": 0,
+     "right": 0,
+     "rooms": 12,
+     "ties": 0
+    },
+    "restricted-route": {
+     "conflicts": 0,
+     "right": 0,
+     "rooms": 12,
+     "ties": 0
+    },
+    "turned-parent": {
+     "conflicts": 0,
+     "right": 0,
+     "rooms": 12,
+     "ties": 0
+    },
+    "two-in-the-way": {
+     "conflicts": 0,
+     "right": 0,
+     "rooms": 12,
+     "ties": 0
+    },
+    "two-rules-no-room": {
+     "conflicts": 0,
+     "right": 12,
+     "rooms": 12,
+     "ties": 0
+    }
+   },
+   "noAnswer": 24,
+   "rightChoices": 0,
+   "rightNoAnswer": 24
+  }
+ }
+}

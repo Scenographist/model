@@ -10,7 +10,7 @@ from ..canonical import Json, sha256_hex
 from ..data.scene import scene_violations
 from ..data.schema import Labels, Sample, Task, cue_error_seconds, judge
 from ..planner.baseline import Response, plan, revision_of
-from ..planner.score import BASELINES, Scorer
+from ..planner.score import BASELINES, WISHES, Scorer
 from .metrics import family_bootstrap, mean, ndcg, quantile, share, wilson
 
 REPORT_SCHEMA = "scenographist-model.rank-evaluation/v1"
@@ -108,7 +108,7 @@ def baselines() -> dict[str, Json]:
     out: dict[str, Json] = {"manifestSha256": manifest["sha256"]}
     for name in ("validation", "test"):
         pairs = [(s, labels[s.id]) for s in samples if split[s.id] == name]
-        out[name] = compare(pairs, {n: run(pairs, scorer, n) for n, scorer in BASELINES.items()}, "wishes/1")
+        out[name] = compare(pairs, {n: run(pairs, scorer, n) for n, scorer in BASELINES.items()}, WISHES)
     return dict(_rounded(out))
 
 

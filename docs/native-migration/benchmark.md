@@ -1,6 +1,6 @@
 # What native code has to prove
 
-`benchmarks/native/manifest.v3.json` lists the workloads: the question, the input with its digest, the expected answer, the number of runs, the limits and why each limit is what it is. It was committed before the first run. A receipt names the digest of the manifest, so a later change of a limit makes every old receipt invalid. The first manifest stays for the first receipts. The second one keeps its workloads and limits, and adds the kinds of work that had no program then. The third one only takes the new scene cue samples for the planner.
+`benchmarks/native/manifest.v4.json` lists the workloads: the question, the input with its digest, the expected answer, the number of runs, the limits and why each limit is what it is. It was committed before the first run. A receipt names the digest of the manifest, so a later change of a limit makes every old receipt invalid. The first manifest stays for the first receipts. The second one keeps its workloads and limits, and adds the kinds of work that had no program then. The third one only takes the new scene cue samples for the planner. The fourth one asks the same with the same limits: the digest for the planner now covers the scenes and the right answers, and no longer the features that the same file holds.
 
 ```bash
 node bin/run.mjs scripts/native-bench.ts run receipt.json
@@ -10,6 +10,12 @@ It takes about two minutes, half of it to build the programs. The receipt counts
 
 ```bash
 node bin/run.mjs scripts/native-bench.ts table benchmarks/native/receipts/2026-12-27-channel.json
+```
+
+This writes one local page of all receipts, with the newest numbers beside the earlier ones for the same input. It holds no script and asks nothing of a network:
+
+```bash
+node bin/run.mjs scripts/native-bench.ts page native.html
 ```
 
 The run builds `sceno-native`, `sceno-retrieval` and `sceno-job` itself, from the commit that the receipt names. A program that is already there is not measured.
@@ -39,6 +45,15 @@ A receipt is a file, and somebody who can write files can write a false one. The
 
 ## What came out on 27 December 2026
 
+The table below is from commit `babde84b`. A later run at `9f8a31fe`, with the work of all branches in it, gave the same verdict for every workload: `benchmarks/native/receipts/2026-12-27-all-classes-combined.json`. All 20 attempts of every workload that ran were right again.
+
+| What changed | Before | After |
+| --- | --- | --- |
+| Search over declarations, p50 | 25 ms | 7.6 ms. The rights of a text are worked out once and not for every question. TypeScript takes 2.7 ms, so the limit is still not met |
+| Everything else, p50 | | 2% to 26% slower. No verdict changed |
+
+The slower times come from the machine. 12 MB through the channel took 51 ms in the night and 77 ms now, so the code of the night and the code of now ran in turns, four times each: 64 to 69 ms for both. So a difference of a quarter between two receipts proves nothing by itself.
+
 One machine with 4 cores and no GPU, commit `babde84b`. `benchmarks/native/receipts/2026-12-27-all-classes-after-merge.json` holds every single run. All 20 attempts of every workload that ran were right.
 
 | Workload | Verdict | p50 ms | p95 ms | What it says |
@@ -55,6 +70,7 @@ One machine with 4 cores and no GPU, commit `babde84b`. `benchmarks/native/recei
 | `mesh-topology-10k`, `-100k` | **not met** | 2.5, 16 | 2.8, 18 | 0.78 and 1.57 times as fast as TypeScript. The limits are 1 and 3 |
 
 - **Topology and the search over declarations stay in TypeScript** at these sizes. The corpus here is small and made up; `docs/native/retrieval.md` measures the product's own code.
+- What is not met stays off or in TypeScript, and no limit was moved: the gradient (100 ms), the search over declarations, the channel against JSON (5 times) and the topology (1 and 3 times).
 - The numbers of the channel and of JSON were known from a first look, and so were those of the boxes and the planner. The manifest says so. Nobody had timed the others. Two earlier runs of the harness ended with faults of the harness; no limit and no input changed after them.
 - For the solver, the column for the largest error holds how much further than needed the plinths move. No limit was set for it before the run, so it is reported and not judged. The solver tries 400 layouts and says itself that its search is not complete. With 4,000 it came to 9%, in a separate look.
 - Not measured: tokens per second, device memory and cost. The two programs that are not on the channel do not report their memory.

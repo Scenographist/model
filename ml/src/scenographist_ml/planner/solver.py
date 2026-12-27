@@ -2,14 +2,17 @@
 
 The solver is a program of this repository, `sceno-native`. It is started only if its bytes have the expected
 digest, without a shell, an environment or arguments, and it is ended when the caller stops or the time is over.
-Frames are those of `docs/native/interface.md`. #222 will replace them, and `Solver` is where.
+It speaks the one internal protocol (`contracts/native-compute`); `docs/native/interface.md` has its operations.
 """
 
 import contextlib
 import json
 import os
-import struct
+import queue
 import subprocess
+import threading
+import time
+import uuid
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -17,6 +20,8 @@ from typing import Any, Protocol
 
 from ..canonical import Json, parse_json, sha256_hex
 from ..errors import Refusal, need
+from ..protocol import KEY_BYTES, PROTOCOL, FrameReader, ProtocolError, Tensor, describe, encode_frame
+from ..protocol.frame import Readable
 
 SOLVE, CONFIRM = 7, 8
 CONTRACT = "sceno.native.layouts/v1"
@@ -27,8 +32,7 @@ MAX_QUESTION = 1024 * 1024
 MAX_ANSWER = 16 * 1024 * 1024
 #: Steps of the solver. Its own default is ten times as many.
 STEPS = 100_000_000
-_MAGIC = b"SCENONAT"
-_HEAD, _ROW = struct.Struct("<8sIIQQI4s"), struct.Struct("<IIQ8s")
+NAMES = {SOLVE: "layout.solve", CONFIRM: "layout.confirm"}
 
 
 class Solver(Protocol):
@@ -59,44 +63,37 @@ class Solved:
     answer_sha256: str
 
 
-def frame(operation: int, texts: Sequence[bytes], number: int = 0, steps: int = STEPS) -> bytes:
-    head = _MAGIC + struct.pack("<IIQQI", 1, operation, number, steps, len(texts))
-    out = head + bytes.fromhex(sha256_hex(head))[:4]
-    for tag, text in enumerate(texts, 1):
-        row = struct.pack("<IIQ", tag, 1, len(text))
-        out += row + bytes.fromhex(sha256_hex(row + text))[:8]
-    return out + b"".join(texts)
+def ask_frame(operation: int, texts: Sequence[bytes], key: bytes, seconds: float, steps: int = STEPS) -> tuple[str, bytes]:
+    """The id of a request, and its frame. The texts go beside it as they are, so the solver digests the same bytes."""
+    need(operation in NAMES and all(texts), "SOLVER_FAILED", "not a question for the solver")
+    schema: dict[str, Json] = {"schemaId": "sceno-native.steps", "schemaSha256": sha256_hex(b"sceno-native.steps")}
+    tensors = [Tensor(f"text_{i}", "u8", (len(t),), t) for i, t in enumerate(texts, 1)]
+    request: dict[str, object] = {
+        "protocol": PROTOCOL, "kind": "request", "requestId": str(uuid.uuid4()), "cancellationId": str(uuid.uuid4()),
+        "caller": {"accountId": "sceno-ml-planner", "projectId": None}, "scene": None,
+        "capability": {"name": NAMES[operation], "version": 1}, "profile": {"id": "none", "revision": "1", "sha256": "0" * 64},
+        "budget": {"maxWallMs": max(1, int(seconds * 1000)), "maxMemoryBytes": 2**32, "maxOutputBytes": MAX_ANSWER},
+        "input": {**schema, "text": json.dumps({"steps": steps}, separators=(",", ":"))}, "output": schema, "buffers": describe(tensors),
+    }  # fmt: skip
+    return str(request["requestId"]), b"".join(encode_frame(request, tensors, key, 1))
 
 
-def read_frame(raw: bytes, number: int = 0) -> list[bytes]:
-    """The sections of one answer. A damaged frame, one more frame and an answer to something else are refused."""
-
-    def bad(what: str) -> Refusal:
-        return Refusal("SOLVER_FAILED", what)
-
-    if len(raw) < _HEAD.size:
-        raise bad("the answer is too short")
-    magic, version, refused, asked, _, count, check = _HEAD.unpack_from(raw)
-    if (magic, version, asked) != (_MAGIC, 1, number) or refused not in (0, 1) or bytes.fromhex(sha256_hex(raw[:36]))[:4] != check:
-        raise bad("not an answer to this request")
-    at = _HEAD.size + count * _ROW.size
-    if not 1 <= count <= 32 or len(raw) < at:
-        raise bad("a frame without its sections")
-    sections = []
-    for i in range(count):
-        place = _HEAD.size + i * _ROW.size
-        tag, kind, size, check = _ROW.unpack_from(raw, place)
-        text = raw[at : at + size]
-        if (tag, kind, len(text)) != (i + 1, 1, size) or bytes.fromhex(sha256_hex(raw[place : place + 16] + text))[:8] != check:
-            raise bad("a damaged section")
-        sections.append(text)
-        at += size
-    if at != len(raw):
-        raise bad("something follows the answer")
-    if refused:
-        code = sections[0].decode("ascii", "replace")
+def read_reply(source: Readable, key: bytes, request_id: str) -> bytes:
+    """The one text of the answer. Whatever is damaged, or an answer to something else, is refused."""
+    reader = FrameReader(source, key, MAX_ANSWER)
+    try:
+        ready, reply = reader.read(), reader.read()
+    except ProtocolError as error:
+        raise Refusal("SOLVER_FAILED", f"a damaged answer: {error.code}") from None
+    if ready is None or reply is None or (ready.kind, reply.kind) != ("ready", "response"):
+        raise Refusal("SOLVER_FAILED", "the solver ended without an answer")
+    ours = ready.control["runtime"]["name"] == NativeSolver.name and reply.control["requestId"] == request_id
+    need(ours, "SOLVER_FAILED", "an answer to something else")
+    if reply.control["status"] != "completed":
+        code = str((reply.control["error"] or {}).get("code"))
         raise Refusal("SOLVER_STALE" if code == "STALE" else "SOLVER_REFUSED", code[:64])
-    return sections
+    need([t.name for t in reply.tensors] == ["text_1"], "SOLVER_FAILED", "an answer without its text")
+    return bytes(reply.tensors[0].data)
 
 
 class NativeSolver:
@@ -117,30 +114,45 @@ class NativeSolver:
         child = subprocess.Popen(  # noqa: S603 - a checked program, no arguments, no shell
             [str(self.program)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env={}, cwd=os.sep,
         )  # fmt: skip
-        waited = 0.0
-        sent: bytes | None = frame(operation, texts)
+        key, got = os.urandom(KEY_BYTES), queue.SimpleQueue[bytes | Exception]()
+        request_id, question = ask_frame(operation, texts, key, self.seconds)
+        source, sink = child.stdout, child.stdin
+        if source is None or sink is None:
+            raise Refusal("SOLVER_FAILED", "a program without its pipes")
+
+        def talk() -> None:
+            try:
+                # A program that ended early may still have said why.
+                with contextlib.suppress(BrokenPipeError):
+                    sink.write(key + question)
+                    sink.flush()
+                got.put(read_reply(source, key, request_id))
+            except Exception as error:  # raised again below, in the thread that asked
+                got.put(error)
+
+        # The solver takes the end of its input as a cancellation, so the pipe stays open until the answer is here.
+        thread = threading.Thread(target=talk, daemon=True)
+        thread.start()
+        until = time.monotonic() + self.seconds
         try:
             while True:
                 try:
-                    out, _ = child.communicate(sent, timeout=0.02)
+                    answer = got.get(timeout=0.02)
                     break
-                except subprocess.TimeoutExpired:
-                    # What is left of it is still being written.
-                    sent = None
-                    waited += 0.02
+                except queue.Empty:
                     check()
-                    need(waited < self.seconds, "BUDGET_EXCEEDED", "the solver took too long")
+                    need(time.monotonic() < until, "BUDGET_EXCEEDED", "the solver took too long")
         finally:
-            if child.poll() is None:
-                child.kill()
+            child.kill()
             child.wait()
-            for pipe in (child.stdin, child.stdout):
-                if pipe is not None:
-                    # What was not sent to an ended program can't be sent any more.
-                    with contextlib.suppress(BrokenPipeError):
-                        pipe.close()
-        need(child.returncode == 0 and len(out) <= MAX_ANSWER, "SOLVER_FAILED", "the solver ended without an answer")
-        return read_frame(out)[0]
+            thread.join()
+            # What was not sent to an ended program can't be sent any more.
+            with contextlib.suppress(BrokenPipeError):
+                sink.close()
+            source.close()
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
 
 
 def _shape(ok: object) -> None:

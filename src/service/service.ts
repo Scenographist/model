@@ -24,13 +24,13 @@ export interface ServiceOptions {
   readonly clock: Clock;
   /** Nonces, answers and cancellations that may be remembered. When full, new work is refused, never old memory dropped. */
   readonly memory?: number;
-  /** What survives a restart. Without it everything is forgotten, which only a fixture may do. Its own limit counts instead of `memory`. */
-  readonly replay?: Replay;
   /**
    * Looks at a finished proposal before it is signed. It can stop the proposal
    * with a code, and cannot change it. Without it nothing is different.
    */
   readonly review?: Review;
+  /** What survives a restart. Without it everything is forgotten, which only a fixture may do. Its own limit counts instead of `memory`. */
+  readonly replay?: Replay;
 }
 export type Review = (proposal: unknown, request: ServiceRequest, signal: AbortSignal) => Promise<{ readonly code: string; readonly message: string } | null>;
 
@@ -195,6 +195,7 @@ export class ModelService {
     const { identity, memory } = this.#o.gateway.profile;
     if (this.#replay.isCancelled(scoped(request.caller.accountId, request.cancellationId))) return { code: 'CANCELLED', message: 'it was cancelled before it started' };
     if (request.model.id !== identity.modelId || request.model.revision !== identity.modelDigest) return { code: 'MODEL_NOT_SERVED', message: 'this service holds another model or revision' };
+    try { this.#o.gateway.requireTools(request.tools); } catch { return { code: 'TOOL_NOT_GRANTED', message: 'the approval of this model does not name one of these tools' }; }
     if (memory.requiredBytes > request.budget.maxMemoryBytes) return { code: 'RESOURCE_BUDGET', message: 'the model needs more memory than the request allows' };
     try {
       checkSchema(parseStrictJson(request.output.schemaText));

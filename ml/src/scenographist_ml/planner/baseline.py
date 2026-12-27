@@ -12,6 +12,7 @@ from typing import Literal
 
 from ..canonical import Json, digest_of
 from ..data.candidates import Candidate, conflicts
+from ..data.features import wish_misses
 from ..data.scene import Witness
 from ..data.schema import MAX_CANDIDATES, Task, Verdict, judge, open_questions
 from ..errors import Refusal, need
@@ -55,6 +56,10 @@ class Response:
     reason: Abstention | None
     #: Distance between the first two scores. It is no probability. None when there are fewer than two.
     margin: float | None
+    #: Allowed edits that no other one beats: none is as good at every wish and better at one. In ranked order.
+    unbeaten: tuple[str, ...] = ()
+    #: No single edit is best at every wish, so whoever chooses gives something up.
+    conflict: bool = False
 
     def to_json(self) -> dict[str, Json]:
         return {
@@ -68,7 +73,8 @@ class Response:
             ],
             "refused": [{"id": i, "witnesses": list(w)} for i, w in self.refused],
             "questions": [{"id": i, "unanswered": list(q)} for i, q in self.questions],
-            "uncertainty": {"margin": self.margin, "tie": self.margin is not None and self.margin <= TIE},
+            "uncertainty": {"margin": self.margin, "tie": self.margin is not None and self.margin <= TIE,
+                            "unbeaten": list(self.unbeaten), "wishesConflict": self.conflict},
         }  # fmt: skip
 
     def digest(self) -> str:
@@ -98,6 +104,17 @@ def gate(task: Task, verify: Verify = judge) -> Gate:
         else:
             passed.append(c)
     return Gate(tuple(passed), tuple(refused), tuple(questions))
+
+
+def trade(task: Task, candidates: Sequence[Candidate]) -> tuple[tuple[str, ...], bool]:
+    """Which edits are a real choice between the wishes of the brief. It reads what is measured, and no score."""
+    rows = [[round(m, 6) for m in wish_misses(task, c)] for c in candidates]
+    unbeaten = tuple(
+        c.id for c, row in zip(candidates, rows, strict=True)
+        if not any(other != row and all(a <= b for a, b in zip(other, row, strict=True)) for other in rows)
+    )  # fmt: skip
+    best = [min(column) for column in zip(*rows, strict=True)]
+    return unbeaten, bool(best) and best not in rows
 
 
 def plan(
@@ -135,4 +152,4 @@ def plan(
     if margin is not None and margin < min_margin:
         return abstain("not-confident", g, margin)
     ranked = tuple(Ranked(c, float(s), tuple(explain(task, c)) if explain else ()) for c, s in order[:limit])
-    return Response(current, scorer_id, learned, ranked, g.refused, g.questions, None, margin)
+    return Response(current, scorer_id, learned, ranked, g.refused, g.questions, None, margin, *trade(task, [c for c, _ in order]))

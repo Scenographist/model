@@ -21,13 +21,33 @@ The service has no way to write to a scene, an account or a bill. Without the `r
 | Meshes and boxes in Rust | `src/native-operations/mesh.ts` and `boxes.ts`, through the route | Same answers as the exact reference |
 | The solver of layouts in Rust | `layout.ts`, through the route | From the search to the signed answer, in all four stages, with a stand-in for the model |
 | The Python planner | `planner.ts` starts `scenographist_ml.planner.ranking_worker`. An approval names the interpreter and every source file | It orders only edits that the labels call possible. Its order reaches nobody |
-| The planner that uses the solver | `scenographist_ml.planner.worker` answers `scene.layout.propose` on the same channel | Not connected to the service yet. Its own tests start it |
+| The planner that uses the solver | `src/service/edit-planner.ts` asks it for one edit of a frozen scene. `edit-review.ts` compares the proposal with that edit word for word, and has every limit checked again through the route | `tests/integration/edit-chain.test.ts`, below. Nothing starts it outside of tests |
 | The context of a scene | It goes along with the question to the planner, with the project, revision and rights it has to belong to | An old, changed or foreign one ends the request |
 | A model runtime | The gateway, as before. The supervisor starts the process | Fixtures only |
 | Jobs on a worker | Not through this service. The product's own agent takes them from its queue | `gpu/worker` passes 10 of 10 tests inside the agent of product commit `fe546ba4`. The pin has no such agent |
 | A learned ranker | Not connected. `planner.ts` refuses an answer that says it was learned | Needs approved weights |
 
 `tests/native/operations.test.ts` and `tests/service/native-chain.test.ts` hold these.
+
+## One edit, from the request to the preview
+
+`tests/integration/edit-chain.test.ts` runs the parts together with the real programs: the product's scene and rules at the pin, the verified context with a research source, the solver in Rust, the planner in Python, the second check, the signature, the proposal and the product's `previewPlan`. A case stands half a metre from a locked pillar and needs one metre. The preview moves it by half a metre, can be undone, and is applied by nobody.
+
+| What goes wrong | What stops it |
+| --- | --- |
+| The scene has another revision or other content, before the plan | `STALE_REVISION` |
+| The scene changes after the answer was signed | `stale-revision` from the proposal |
+| Another project, a withdrawn source, changed or missing rights | `CONTEXT_SCOPE`, `CONTEXT_WITHDRAWN`, `PERMISSION_CHANGED`, `NOT_PERMITTED` |
+| A distance is not set, or cannot be reached | `unknown-requirement`, `search-exhausted` |
+| The model changes an operation, even harmlessly, or names another plan | `EDIT_CHANGED`, `EDIT_NOT_OFFERED` |
+| One byte of the answer changes | The signature |
+| The planner is killed | `WORKER_ENDED`. A new one gives the same plan |
+
+Run it with `SCENO_ML_PYTHON=<python with ml/uv.lock> SCENO_PRODUCT_PATH=<checkout at the pin> npm test -- tests/integration/edit-chain.test.ts`, after `cargo build --release` in `native/`.
+
+The model is a script that names the plan, and the scene is made up. So this shows that the parts fit and what stops an edit, and nothing about how good an edit is. Only floor moves can be checked a second time. Every other operation, and every change of a cue, is refused.
+
+The first run found a break that no single branch could show: the planner still sent the solver's old frames. Its own tests use recorded answers and passed.
 
 ## The stages
 

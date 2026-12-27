@@ -55,6 +55,8 @@ export interface NativeGrant {
   readonly scope: { readonly tenant: string; readonly project: string };
   readonly machine: { readonly fingerprint: string; readonly device: string };
   readonly budgets: { readonly memoryBytes: number; readonly contextTokens: number; readonly outputTokens: number; readonly wallMs: number; readonly requests: number };
+  /** Names of the tools that this model may ask for. A model that asks runs nothing: whoever offers a tool still decides. */
+  readonly tools: readonly string[];
   readonly egress: 'none';
   readonly requestedBy: string;
   readonly approvedBy: string;
@@ -88,7 +90,7 @@ const GRANT_JSON_SCHEMA = closed({
   scope: closed({ tenant: name, project: name }),
   machine: closed({ fingerprint: sha, device: { type: 'string', pattern: '^(?:cpu|metal|cuda:[0-9]{1,2})$' } }),
   budgets: closed({ memoryBytes: count(2 ** 50), contextTokens: count(1_048_576), outputTokens: count(65_536), wallMs: count(600_000), requests: count(1_000_000) }),
-  egress: { const: 'none' }, requestedBy: name, approvedBy: name,
+  tools: { type: 'array', maxItems: 64, uniqueItems: true, items: name }, egress: { const: 'none' }, requestedBy: name, approvedBy: name,
   epoch: { type: 'integer', minimum: 1 }, notBefore: { type: 'integer', minimum: 0 }, expiresAt: { type: 'integer', minimum: 0 },
 });
 const SIGNED_JSON_SCHEMA = closed({ schema: { const: SIGNED_GRANT_SCHEMA }, keyId: sha, grant: GRANT_JSON_SCHEMA, signature: { type: 'string', pattern: '^[A-Za-z0-9+/]{86}==$' } });
@@ -308,6 +310,9 @@ export class NativeAdmission {
       if (!list.length || filesDigest(list) !== digest) deny('ADMISSION_INVALID', `the ${role} digest does not name the listed files`);
     }
   }
+
+  /** The tools among these that the grant does not name. */
+  ungranted(tools: readonly string[]): string[] { return tools.filter((t) => !(this.grant?.tools ?? []).includes(t)); }
 
   /** Takes one request from the budget, at the last moment before a prompt leaves. */
   spend(): void {

@@ -54,6 +54,29 @@ Samples of each kind in each split. The split goes by a digest of the family, so
 | ambiguous (no edit is right: ask) | 100 | 16 | 24 |
 | infeasible (no edit is right) | 102 | 18 | 20 |
 
+## The challenge rooms
+
+The labels above come from a formula, so a high score can mean that a scorer found the formula. `data/challenge.py` has 120 other rooms, twelve of each of ten kinds, whose builder says which edits are right, which have to fail a rule and which are allowed and still wrong. The build stops when the hard rules disagree with the builder. `contracts/ml/scene-cue/challenge.v1.json` has the digest and the answer of each.
+
+| Kind | What makes it hard | Right |
+| --- | --- | --- |
+| obstructed-entrance | two things block one door, and moving either alone doesn't help | both moves |
+| restricted-route | the middle stop goes between two others and leaves a way along a wall | one |
+| turned-parent | a lamp on a turned rig; numbers in the rig's own frame are wrong | one |
+| a-centimetre | as near as a rule allows | one |
+| lights-at-odds | one lamp wanted near two things that stand far apart | any of three |
+| no-measure | one of two rules has no number | ask |
+| cues-in-a-chain | the light can't move without the music that follows it | both cues |
+| two-rules-no-room | each rule can be met alone, and the room is too narrow for both | none |
+| left-or-right | two places that mirror each other | either |
+| two-in-the-way | moving the only loose obstacle is not enough | move the camera |
+
+They are for measuring only: no split has them, and none nearly copies a room of the main set. They are still made up. They show whether a scorer keeps to the rules and the brief, not whether it has taste.
+
+## What a ranker sees
+
+`scene-cue-features/3` has 28 numbers for each edit and 16 for the room. Version 3 adds the wish that is missed most, how close a sight line passes to a solid thing, the tightest wait between two cues, lights and cameras that an edit touches, and what part of the room is locked or belongs to a parent. A measure that nobody gave is counted as unknown and never filled in.
+
 ## What must not change an answer
 
 `tests/data/test_invariance.py` gives every object and cue another name, reverses the order of all lists, and mirrors the room across its width and its depth. Labels and features stay the same for all 16 kinds. One rule knows left from right: the product reads "in order" as "from left to right", so a mirrored route is the reversed route. A room that is turned instead of mirrored is not tested.

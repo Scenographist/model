@@ -3,14 +3,16 @@
 `planner/pipeline.py` answers one question about a frozen scene with one typed proposal, or with the reason for having none. It applies nothing.
 
 ```text
-frozen scene → permission → context → layouts of the native solver, and offered edits
+frozen scene → permission → context → layouts of the native solver, offered edits, and drafted places
 → hard checks → features and ranking → a model may pick → solver and hard checks again
 → scene, rights and context again → proposal
 ```
 
-**A number in a proposal** comes from the solver (`sceno-native`, [#230](https://github.com/Scenographist/model/issues/230)), from an edit that the caller offered, or from a time that somebody wished for. A model only names an id from the list.
+**A number in a proposal** comes from the solver (`sceno-native`, [#230](https://github.com/Scenographist/model/issues/230)), from an edit that the caller offered, from a time that somebody wished for, or from a drafted place. A model only names an id from the list.
 
 **Two judges.** The Rust solver and the Python hard checks share no code. Both must agree to the layout that is proposed. A rule that the solver can't express, such as "hidden from", is listed in the evidence as `leftToHardChecks`.
+
+**Drafted places** (`planner/places.py`) are for what the solver has no word for: a height, an object that has to hide something, and stops of a route that move together. They are worked out from the task: where two wished distances cross, the line between two objects, the order of the stops. At most 600 are judged and 24 ranked. None leaves the area, distance or height that a person allowed, and a change of height needs a permission of its own (`lift`). The solver then judges the finished room, in which nothing may change. A proof by the solver that no layout can exist ends the request before any draft.
 
 ## What ends a request
 
@@ -26,6 +28,7 @@ frozen scene → permission → context → layouts of the native solver, and of
 | A context of another scene, purpose or time | `refused: CONTEXT_SCOPE` or `CONTEXT_EXPIRED` |
 | No layout can exist, with the solver's proof | `abstained: proved-infeasible` |
 | The solver ran out of tries | `abstained: search-exhausted`. A layout may still exist |
+| Neither the solver nor a draft found an allowed place | `abstained: search-exhausted` |
 | A rule has no number yet | `abstained: unknown-requirement` |
 | The learned ranker isn't sure | `abstained: not-confident` |
 | The caller stops | `cancelled`, and the solver's process is ended |
@@ -48,13 +51,27 @@ The evidence has the digests of the solver program, question, answer and confirm
 
 ## Measured
 
-On the 110 synthetic validation tasks, with the real solver and `wishes/1` as ranker ([record](evidence/plan-check-2026-12-27.json)):
+With the real solver, `wishes/2` as ranker, and 3 m of reach for every object ([record](evidence/plan-check-2026-12-27.json)). "Before" is the same pipeline without drafted places, on the same tasks and with the same solver.
 
-- 44 proposals. None breaks a rule, and none is for one of the 34 tasks that have no answer.
-- 66 abstentions, each with a reason. 32 of them are for tasks that do have an answer among their written candidates. Mostly the solver doesn't know the rule (sight of something that isn't solid, order of two moving stops) or the wish (a height).
-- 28 ms median and 49 ms at 95% for each task, on a shared cloud CPU. A new solver process for each request is part of it.
+| Tasks | | Proposal | No answer |
+| --- | --- | --- | --- |
+| Validation, 76 with an answer | before | 44 | 32 |
+| | now | **71** | **5** |
+| Validation, 34 without one | before and now | 0 | 34 |
+| Test, 82 with an answer | before | 55 | 27 |
+| | now | **77** | **5** |
+| Test, 44 without one | before and now | 0 | 44 |
+| [Challenge rooms](dataset.md#the-challenge-rooms), 96 with an answer | before | 73 | 23 |
+| | now | **96** | **0** |
+| Challenge rooms, 24 without one | before and now | 0 | 24 |
 
-These are synthetic tasks. They say nothing about whether a designer likes the result.
+- **No proposal breaks a rule**, in any set.
+- **Why it gave no answer before:** 13 of the 32 needed sight of a person, who is no solid, or two stops moving together. 10 needed something hidden, and 4 a height. For the other 5 of 32 that stay, the written answer moves an object further than 3 m.
+- **The 10 that stay** (5 and 5) have no allowed layout among 20,000 random ones each. No answer is right for them.
+- **How it was made:** by looking at the validation tasks. The test tasks and the challenge rooms were run afterwards, and nothing was changed for them.
+- **One input is new:** where a written edit raises something, the request now permits raising it. All other inputs are the same.
+- **Not judged here:** whether a proposal is the best one, or whether a designer likes it. In 2 of the 34 validation tasks without an answer, random search did find allowed places. There the pipeline still gives none.
+- **Time:** 32 ms median and 45 ms at 95% for a validation task on a shared cloud CPU, 25 and 38 before. New solver processes are part of it.
 
 ## Reproduce
 
@@ -70,12 +87,12 @@ cd ml && uv run --locked sceno-ml plan-check --solver ../native/target/release/s
 cd ml && uv run --locked pytest tests/planner/test_pipeline.py
 ```
 
-The tests use recorded answers of the real solver. With `SCENO_NATIVE=<program>` the program itself answers and has to give the same.
+The tests use recorded answers of the real solver. `plan-check --tasks test` and `--tasks challenge` run the other two sets. With `SCENO_NATIVE=<program>` the program itself answers and has to give the same.
 
 ## Not here yet
 
 - The solver is in [pull request 284](https://github.com/Scenographist/model/pull/284) and the context reader in [pull request 283](https://github.com/Scenographist/model/pull/283). Until they are merged, two tests are skipped. They were run with both beside this code.
-- No learned weights and no planner model are admitted. The order comes from `wishes/1`.
-- `sceno-ml plan-serve` answers on the internal channel ([#222](https://github.com/Scenographist/model/issues/222)). It needs the channel of [pull request 261](https://github.com/Scenographist/model/pull/261), and refuses with `PROTOCOL_MISSING` until that is merged. No service starts it yet.
+- No learned weights and no planner model are admitted. The order comes from `wishes/2`.
+- `sceno-ml plan-serve` answers on the internal channel ([#222](https://github.com/Scenographist/model/issues/222)). `src/service/edit-planner.ts` starts it, in tests only.
 
 To go back, revert the commit. Nothing else calls this code.
