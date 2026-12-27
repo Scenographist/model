@@ -307,10 +307,10 @@
   },
   {
    "file": "tests/index/native.test.ts",
-   "tests": [],
-   "groups": [
+   "tests": [
     "the native index over a synthetic repository"
    ],
+   "groups": [],
    "reasons": [
     "blocked: build native/ first (cargo build --release -p sceno-index)"
    ],
@@ -390,11 +390,10 @@
   {
    "file": "tests/orchestration/native-tools.test.ts",
    "tests": [
+    "the real programs answer through the desk",
     "the supervisor decides who may call, and a second writer or a revoked agent may not"
    ],
-   "groups": [
-    "the real programs answer through the desk"
-   ],
+   "groups": [],
    "reasons": [
     "blocked: build native/ first (cargo build --release)",
     "blocked: set SCENO_PRODUCT_PATH to a product checkout at the locked revision"
@@ -815,10 +814,10 @@
   },
   {
    "file": "tests/retrieval/native.test.ts",
-   "tests": [],
-   "groups": [
+   "tests": [
     "the native search over a synthetic corpus"
    ],
+   "groups": [],
    "reasons": [
     "blocked: build native/ first (cargo build --release -p sceno-retrieval)"
    ],
