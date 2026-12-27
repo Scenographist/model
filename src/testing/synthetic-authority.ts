@@ -4,18 +4,25 @@ import { generateKeyPairSync, sign } from 'node:crypto';
 import { digestJson, sha256 } from '../core/digest.ts';
 import { FIXTURE_EPOCH } from '../core/clock.ts';
 import { type ArtifactFile, filesDigest, type GrantAuthority, grantMessage, keyIdOf, NATIVE_GRANT_SCHEMA, type NativeGrant, registerSyntheticAuthority, SIGNED_GRANT_SCHEMA, type SignedGrant } from '../admission/native-grant.ts';
-import { PRODUCT_SHA } from '../product/pin.ts';
+import { PRODUCT_ADMISSION_SCHEMA, type ProductAdmission, productDevice, productEndpoint } from '../admission/product-admission.ts';
+import { SIGNED_TRAINING_GRANT_SCHEMA, type SignedTrainingGrant, type TrainingGrant, trainingMessage } from '../admission/training-grant.ts';
+import { PRODUCT_REPOSITORY, PRODUCT_SHA } from '../product/pin.ts';
 import { type RuntimeProfile, sealProfile } from '../runtime/profile.ts';
 
 export const SCOPE = Object.freeze({ tenant: 'synthetic-tenant', project: 'synthetic-project' });
 export const MACHINE = Object.freeze({ fingerprint: sha256('synthetic machine'), device: 'cpu' });
+/** The same made-up machine by the product's rule. */
+export const PRODUCT_MACHINE = sha256('the machine by the rule of the product');
 
 export interface SyntheticAuthority extends GrantAuthority {
   readonly keyId: string;
   issue(grant: NativeGrant): SignedGrant;
+  issueTraining(grant: TrainingGrant): SignedTrainingGrant;
+  /** The owner's word on any other document, by its digest. */
+  approve(digest: string): void;
   /** Takes back every grant issued so far. */
   revoke(): void;
-  withdraw(grant: NativeGrant): void;
+  withdraw(document: object): void;
   stop(on: boolean): void;
 }
 
@@ -31,8 +38,13 @@ export function syntheticAuthority({ registered = true, epoch: first = 1 }: { re
       approvals.add(digestJson(grant));
       return { schema: SIGNED_GRANT_SCHEMA, keyId, grant, signature: sign(null, grantMessage(grant), privateKey).toString('base64') };
     },
+    issueTraining(grant) {
+      approvals.add(digestJson(grant));
+      return { schema: SIGNED_TRAINING_GRANT_SCHEMA, keyId, grant, signature: sign(null, trainingMessage(grant), privateKey).toString('base64') };
+    },
+    approve: (digest) => { approvals.add(digest); },
     revoke: () => { epoch++; },
-    withdraw: (grant) => { approvals.delete(digestJson(grant)); },
+    withdraw: (document) => { approvals.delete(digestJson(document)); },
     stop: (on) => { stopped = on; },
   };
   return registered ? registerSyntheticAuthority(authority) : authority;
@@ -56,5 +68,16 @@ export function nativeGrant(given: RuntimeProfile, overrides: Partial<NativeGran
     budgets: { memoryBytes: memory.limitBytes, contextTokens: identity.contextTokens, outputTokens: limits.maxOutputTokens, wallMs: limits.maxWallMs, requests: 100 },
     egress: 'none', requestedBy: 'agent', approvedBy: 'owner', epoch: 1, notBefore: FIXTURE_EPOCH, expiresAt: FIXTURE_EPOCH + 86_400_000,
     ...overrides,
+  };
+}
+
+/** The product's document that fits a grant made here. A made-up one, about nothing real. */
+export function productAdmission(profile: RuntimeProfile, g: NativeGrant, overrides: Partial<ProductAdmission> = {}): ProductAdmission {
+  return {
+    schema: PRODUCT_ADMISSION_SCHEMA, repository: PRODUCT_REPOSITORY, model: { id: g.model.id, sha256: g.model.weightsDigest },
+    license: { spdx: g.license.spdx, textSha256: g.license.textDigest, reviewedBy: g.license.reviewedBy },
+    runtime: { name: g.runtime.name, version: g.runtime.version, sha256: g.runtime.buildDigest, libraries: {}, endpoint: productEndpoint(profile.endpoint) ?? 'unix:/none' },
+    machine: { fingerprint: PRODUCT_MACHINE, device: productDevice(g.machine.device) ?? 'cpu', context: g.budgets.contextTokens },
+    purpose: 'qualification', requestedBy: g.requestedBy, approver: g.approvedBy, approvedAt: new Date(g.notBefore).toISOString(), expiresAt: new Date(g.expiresAt).toISOString(), ...overrides,
   };
 }
