@@ -589,6 +589,22 @@
    "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
   },
   {
+   "file": "tests/production/journey/rehearse.test.ts",
+   "tests": [
+    "with pictures all four rehearse, the light agrees with the formula, and an old or altered scene is found"
+   ],
+   "groups": [],
+   "reasons": [
+    "SCENO_BPY_PYTHON is not set: no offline renderer was run"
+   ],
+   "needs": [
+    "SCENO_BPY_PYTHON: a Python with bpy 5.3.1"
+   ],
+   "issue": 33,
+   "status": "ran and passed with Blender 5.3.1 on a CPU, 27 December 2026",
+   "remedy": "none for the code; docs/second-revision-journey.md has the command"
+  },
+  {
    "file": "tests/production/receivers/apps.test.ts",
    "tests": [
     "the applications give the recorded results again"
