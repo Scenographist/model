@@ -156,3 +156,11 @@ test('the counter tells a wrong yes from a wrong no and from silence', () => {
   assert.deepEqual(score([row('no', 'yes'), row('unknown', 'yes'), row('yes', 'no'), row('yes', 'unknown'), row('unknown', 'unknown'), row('partial', 'partial'), row('no', 'partial')]).clearance,
     { falsePositive: 2, falseNegative: 1, truePositive: 1, trueNegative: 0, otherWrong: 1, missed: 1, rightlyUnknown: 1 });
 });
+
+test('a line that leaves a room through its corner crosses an edge where no wall is drawn', () => {
+  const corner: P3 = [5.74, 1.6, 3.74], room = { id: 'L', outline: [[0, 0], [4.6, 0], [5.74, 3.74], [0, 4]] as const };
+  for (let i = 1; i < 200; i++) {
+    const eye: P3 = [0.9, 1.6, 0.5 + 0.015 * i], to = corner.map((x, k) => x + 0.7 * (x - eye[k]!)) as unknown as P3, far = solid('far', rect(to[0] - 0.1, to[2] - 0.1, to[0] + 0.1, to[2] + 0.1));
+    assert.equal(assess(pair({ rooms: [room], solids: [far] }), { revision: 3, sight: { eye, target: { id: 'far', points: [to] } } }).claims[0]!.answer, 'unknown', String(i));
+  }
+});
