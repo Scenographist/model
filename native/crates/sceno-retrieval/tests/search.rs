@@ -13,7 +13,7 @@ use sceno_retrieval::lexical::{Lexical, Tuning};
 use sceno_retrieval::names::Names;
 use sceno_retrieval::protocol::Server;
 use sceno_retrieval::vector::{Vectors, dot};
-use sceno_retrieval::words::{proper_names, stems};
+use sceno_retrieval::words::{comments, proper_names, stems};
 use sceno_retrieval::{Document, Glossary, Refused};
 use serde_json::{Value, json};
 
@@ -173,6 +173,13 @@ fn words_are_taken_apart_as_on_the_other_side() {
         ["mov", "lamp", "glb", "fil", "policy", "wid", "über", "größe"]
     );
     assert_eq!(proper_names("PayPal and WebGPU, not SAML or Lamp; PayPal"), ["paypal", "webgpu"]);
+}
+
+#[test]
+fn a_hash_comment_keeps_what_stands_before_a_star_or_an_address() {
+    let text = "def f(a):\n    # The width of a * b, see https://example.test/x\n    return a  // 2";
+    assert_eq!(comments(text), " The width of a * b, see https://example.test/x  2");
+    assert_eq!(comments("  // one * two\n  * three"), " one * two  three");
 }
 
 fn talk(lines: &[(Value, Vec<u8>)]) -> Vec<Value> {

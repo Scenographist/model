@@ -40,18 +40,19 @@ const bytesOf = (rows: readonly Float32Array[], dimension: number): Uint8Array =
 export class NativeRetrieval {
   readonly documents: number;
   readonly #process: NativeIndexProcess; readonly #rights: Rights; readonly #claim: Readonly<Record<string, unknown>>; readonly #epoch: number;
-  readonly #chunks: ReadonlyMap<string, Chunk>; readonly #differing: ReadonlyMap<string, readonly string[]>; readonly #vectors: Pick<Vectors, "encoder" | "dimension"> | null;
+  readonly #chunks: ReadonlyMap<string, Held>; readonly #differing: ReadonlyMap<string, readonly string[]>; readonly #vectors: Pick<Vectors, "encoder" | "dimension"> | null;
   #withdrawn = false;
-  private constructor(process: NativeIndexProcess, rights: Rights, claim: Readonly<Record<string, unknown>>, epoch: number, chunks: ReadonlyMap<string, Chunk>, vectors: Vectors | null) {
-    this.#process = process; this.#rights = rights; this.#claim = claim; this.#epoch = epoch; this.#chunks = chunks; this.#differing = differing(chunks.values()); this.#vectors = vectors; this.documents = chunks.size;
+  private constructor(process: NativeIndexProcess, rights: Rights, claim: Readonly<Record<string, unknown>>, epoch: number, chunks: ReadonlyMap<string, Held>, vectors: Vectors | null) {
+    this.#process = process; this.#rights = rights; this.#claim = claim; this.#epoch = epoch; this.#chunks = chunks; this.#differing = differing([...chunks.values()].map((h) => h.chunk)); this.#vectors = vectors; this.documents = chunks.size;
   }
 
   static async open(process: NativeIndexProcess, chunks: readonly Chunk[], rights: Rights, vectors: Vectors | null = null): Promise<NativeRetrieval> {
     const epoch = rights.admission.epoch(), { project, principal, commit } = rights;
     requireThat(Number.isSafeInteger(epoch) && epoch >= 0 && /^[0-9a-f]{40}$/.test(commit), "rights-unknown");
     requireThat(chunks.every((c) => c.kind === "symbol" && intact(c)), "corpus-altered");
-    const mine = new Map(chunks.filter((c) => mayUse(c, rights, epoch)).map((c) => [c.id, deepFreeze(structuredClone(c))]));
-    const documents = [...mine.values()].map((c) => ({ id: c.id, path: c.locator.source, name: c.keys[0], kind: c.context?.kind ?? "", note: c.context?.note ?? "", header: c.context?.header ?? "", text: c.text }));
+    const held = chunks.map((c): Held => { const chunk = deepFreeze(structuredClone(c)); return { chunk, subject: subjectOf(chunk) }; });
+    const mine = new Map(held.filter((h) => mayUse(h, rights, epoch)).map((h) => [h.chunk.id, h]));
+    const documents = [...mine.values()].map(({ chunk: c }) => ({ id: c.id, path: c.locator.source, name: c.keys[0], kind: c.context?.kind ?? "", note: c.context?.note ?? "", header: c.context?.header ?? "", text: c.text }));
     // A vector is derived from its text, so it needs the same right.
     const own = vectors ? [...vectors.of].filter(([id]) => mine.has(id)) : [];
     const claim = { scope: `r${++scopes}`, project, principal, commit, epoch };
@@ -80,7 +81,7 @@ export class NativeRetrieval {
    */
   invalidate(event: Invalidation): boolean {
     const { project } = this.#rights;
-    if (event.kind !== "all" && (event.project !== project || (event.kind === "asset" && ![...this.#chunks.values()].some((c) => subjectOf(c) === event.digest)))) return false;
+    if (event.kind !== "all" && (event.project !== project || (event.kind === "asset" && ![...this.#chunks.values()].some((h) => h.subject === event.digest)))) return false;
     this.#withdrawn = true;
     void this.close();
     return true;
@@ -98,10 +99,11 @@ export class NativeRetrieval {
     await this.#still();
     const { evidence, named, unknownNames } = reply;
     const hits = reply.hits.map((h, i): NativeHit => {
-      const c = this.#chunks.get(h.id);
+      const own = this.#chunks.get(h.id);
       // The process may only name what it was given, and the right is asked for again.
-      if (!c || !mayUse(c, this.#rights, this.#epoch)) return requireThat(false, "access-withdrawn") as never;
-      return { rank: i + 1, id: c.id, text: c.text, locator: c.locator, version: c.version, named: h.named, differs: (this.#differing.get(c.id) ?? []).filter((id) => mayUse(this.#chunks.get(id) as Chunk, this.#rights, this.#epoch)), lexical: h.lexical, cosine: h.cosine };
+      if (!own || !mayUse(own, this.#rights, this.#epoch)) return requireThat(false, "access-withdrawn") as never;
+      const c = own.chunk;
+      return { rank: i + 1, id: c.id, text: c.text, locator: c.locator, version: c.version, named: h.named, differs: (this.#differing.get(c.id) ?? []).filter((id) => mayUse(this.#chunks.get(id) as Held, this.#rights, this.#epoch)), lexical: h.lexical, cosine: h.cosine };
     });
     const barred = unanswerable(text);
     return { support: barred === null && hits.length && enough({ evidence, named, unknownNames }) ? "sufficient" : "weak", barred, hits, evidence, named, unknownNames };
@@ -109,8 +111,10 @@ export class NativeRetrieval {
   async close(): Promise<void> { await this.#process.ask({ op: "close", scope: this.#claim["scope"] }).catch(() => {}); }
 }
 
-function mayUse(c: Chunk, { principal, project, commit, policy, admission, now }: Rights, epoch: number): boolean {
-  const subject = subjectOf(c), at = now(), purpose = "retrieval" as const;
+/** A frozen copy with the digest that its rights are about. Nothing can change it, so one digest is enough. */
+interface Held { readonly chunk: Chunk; readonly subject: string }
+function mayUse({ chunk: c, subject }: Held, { principal, project, commit, policy, admission, now }: Rights, epoch: number): boolean {
+  const at = now(), purpose = "retrieval" as const;
   return c.project === project && c.commit === commit &&
     allowed(policy, { principal, project, classification: c.classification, purpose, operation: "retrieve", origin: c.kind, subject, now: at }) &&
     admitted(admission, { subjectDigest: subject, project, purpose, now: at }, epoch);
