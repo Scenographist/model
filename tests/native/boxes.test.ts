@@ -22,6 +22,7 @@ const number = (i: number) => (i % 3 === 0 ? Math.floor(random() * 13) - 6 : i %
 const box = (i: number): Aabb => { const a = [0, 1, 2].map(() => number(i)), s = [0, 1, 2].map(() => (random() < 0.2 ? 0 : Math.abs(number(i)) / 2)); return { min: a as unknown as P3, max: a.map((x, k) => x + s[k]!) as unknown as P3 }; };
 
 test('moving boxes meet what the exact reference says, in its order', { skip }, () => {
+  seed = 223;
   let met = 0, grazed = 0;
   for (let i = 0; i < 45; i++) {
     const boxes = Array.from({ length: 40 }, () => box(i)), moving = Array.from({ length: 8 }, () => ({ box: box(i), motion: [0, 1, 2].map(() => (random() < 0.3 ? 0 : 2 * number(i))) as unknown as P3 }));
@@ -37,14 +38,16 @@ test('moving boxes meet what the exact reference says, in its order', { skip }, 
 });
 
 test('overlaps and layers are those of a loop with the reference', { skip }, () => {
+  seed = 223;
   const boxes = Array.from({ length: 300 }, (_, i) => box(i)), layers = boxes.map((_, i) => 1 << (i % 3)), asked = Array.from({ length: 100 }, (_, i) => box(i));
   const all = ask(boxes, asked.map((b, i) => ({ ask: 'overlap', box: b, layers: 1 + (i % 7), except: i })), layers);
   asked.forEach((b, i) => assert.deepEqual(all[i]!.map((f) => [f.item, f.touching]), boxes.flatMap((x, n) => { const r = aabbOverlap(x, b).relation; return r === 'disjoint' || n === i || !(layers[n]! & (1 + (i % 7))) ? [] : [[n, r === 'touch']]; })));
 });
 
 test('it passes the check that this repository has for every accelerator', { skip }, () => {
+  seed = 223;
   const m = plateWithOpening(3, 2, 0.5, { x0: 1, y0: 0.5, x1: 2, y1: 1.5 }), of = (t: readonly number[]): Aabb => { const p = t.map((i) => m.vertices[i]!); return { min: [0, 1, 2].map((k) => Math.min(...p.map((x) => x[k as 0]))) as unknown as P3, max: [0, 1, 2].map((k) => Math.max(...p.map((x) => x[k as 0]))) as unknown as P3 }; };
-  const faces = m.triangles.map(of), near = (x: P3): P3 => [x[0] / 4 + 1.5, x[1] / 4 + 1, x[2] / 4], queries = Array.from({ length: 60 }, (_, i) => { const b = box(i); return { min: near(b.min), max: near(b.max) }; });
+  const faces = m.triangles.map(of), near = (x: P3): P3 => [x[0] / 4 + 1.5, x[1] / 4 + 1, x[2] / 4], queries = Array.from({ length: 90 }, (_, i) => { const b = box(i); return { min: near(b.min), max: near(b.max) }; });
   const report = verifyAccelerator({ name: 'sceno-spatial', builtFrom: meshDigest(m), candidates: (b) => ask(faces, [{ ask: 'overlap', box: b }])[0]!.map((f) => f.item) }, m, queries);
   assert.ok(report.status === 'pass' && report.brute > 40 && report.extras === 0, JSON.stringify(report));
 });
