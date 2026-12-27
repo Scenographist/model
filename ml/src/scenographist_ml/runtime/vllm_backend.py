@@ -12,18 +12,19 @@ import importlib.metadata
 import json
 import platform
 import sys
+from typing import Any, NoReturn
 
 SCHEMA = "sceno.model.vllm-capability/v1"
 
 
-def installed(name):
+def installed(name: str) -> str | None:
     try:
         return importlib.metadata.version(name)
     except importlib.metadata.PackageNotFoundError:
         return None
 
 
-def capability():
+def capability() -> dict[str, Any]:
     """What can be said with no import of a GPU library. Cards and drivers are read by the supervisor."""
     system, machine, version = platform.system(), platform.machine(), installed("vllm")
     reason = None
@@ -34,25 +35,25 @@ def capability():
     return {"schema": SCHEMA, "available": reason is None, "reason": reason, "versions": {"vllm": version, "torch": installed("torch")}}
 
 
-def refuse(reason):
+def refuse(reason: str) -> NoReturn:
     print(f"refused: {reason}", file=sys.stderr)
     raise SystemExit(3)
 
 
-def start(settings, arguments):
+def start(settings: dict[str, Any], arguments: list[str]) -> None:
     found = capability()
     if not found["available"]:
         refuse(found["reason"])
     if found["versions"]["vllm"] != settings["version"]:
         refuse("another version of vLLM is installed")
-    import torch
+    import torch  # noqa: PLC0415 - slow, and not needed to say what is missing
 
     if torch.version.cuda != settings["cuda"]:
         refuse("PyTorch was built for another CUDA version")
     # Counts through the driver and does not start CUDA, which a parent process must not do.
     if torch.cuda.device_count() != 1:
         refuse("exactly one card must be visible")
-    from vllm.entrypoints.cli.main import main
+    from vllm.entrypoints.cli.main import main  # noqa: PLC0415 - it is an optional package
 
     sys.argv = ["vllm", *arguments]
     main()
