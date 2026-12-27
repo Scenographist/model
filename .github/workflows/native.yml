@@ -1,0 +1,195 @@
+# Rust, Python and the channel between the languages. check.yml stays as it is.
+# docs/native-migration/ci.md explains it.
+name: Native
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: native-${{ github.ref }}
+  cancel-in-progress: true
+# With pipefail, so that a failure in front of a pipe counts.
+defaults:
+  run:
+    shell: bash
+env:
+  CARGO_INCREMENTAL: '0'
+  CARGO_TERM_COLOR: never
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      rust: ${{ steps.parts.outputs.rust }}
+      python: ${{ steps.parts.outputs.python }}
+      protocol: ${{ steps.parts.outputs.protocol }}
+      software-gpu: ${{ steps.parts.outputs.software-gpu }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22.18.0
+      - id: parts
+        run: node bin/run.mjs scripts/native-ci.ts plan | tee -a "$GITHUB_OUTPUT"
+
+  rust:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22.18.0
+      - if: needs.plan.outputs.rust == 'true'
+        run: |
+          for folder in $(node bin/run.mjs scripts/native-ci.ts folders rust); do
+            echo "== $folder"
+            pushd "$folder"
+            rustup toolchain install
+            cargo fmt --check
+            cargo clippy --locked --all-targets -- -D warnings
+            cargo test --locked
+            popd
+          done
+      - if: needs.plan.outputs.rust == 'true'
+        run: |
+          node bin/run.mjs scripts/native-ci.ts supply rust native-reports
+          node bin/run.mjs scripts/native-ci.ts repeat rust native-reports
+      - run: node bin/run.mjs scripts/native-ci.ts report rust native-reports
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: native-rust
+          path: native-reports/*.json
+          if-no-files-found: error
+
+  python:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22.18.0
+      - if: needs.plan.outputs.python == 'true'
+        run: |
+          python3 -m venv "$RUNNER_TEMP/uv"
+          "$RUNNER_TEMP/uv/bin/pip" install --no-deps --only-binary :all: --require-hashes -r .github/native/uv.txt
+          echo "$RUNNER_TEMP/uv/bin" >> "$GITHUB_PATH"
+      - if: needs.plan.outputs.python == 'true'
+        working-directory: ml
+        run: |
+          uv sync --locked
+          uv run --locked ruff check .
+          uv run --locked ruff format --check .
+          uv run --locked mypy
+          uv run --locked pytest
+      - if: needs.plan.outputs.python == 'true'
+        run: node bin/run.mjs scripts/native-ci.ts supply python native-reports
+      - run: node bin/run.mjs scripts/native-ci.ts report python native-reports
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: native-python
+          path: native-reports/*.json
+          if-no-files-found: error
+
+  # The same vectors in three languages, and real processes in Python and Rust under the TypeScript supervisor.
+  protocol:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22.18.0
+      - if: needs.plan.outputs.protocol == 'true'
+        run: |
+          npm ci --ignore-scripts
+          node bin/run.mjs scripts/native-vectors.ts
+          node bin/run-tests.mjs tests/native/protocol.test.ts tests/native/worker.test.ts
+      - if: needs.plan.outputs.protocol == 'true'
+        working-directory: ml
+        run: PYTHONPATH=src python3 -W error -m unittest tests.protocol.test_vectors tests.protocol.test_serve
+      - if: needs.plan.outputs.protocol == 'true' && hashFiles('native/crates/sceno-protocol/Cargo.toml') != ''
+        run: |
+          (cd native && rustup toolchain install && cargo build --locked -p sceno-protocol --example fixture)
+          SCENO_NATIVE_FIXTURE="$PWD/native/target/debug/examples/fixture" node bin/run-tests.mjs tests/native/worker.test.ts
+      - if: needs.plan.outputs.protocol == 'true' && hashFiles('native/crates/sceno-compute/Cargo.toml') != ''
+        run: |
+          (cd native && cargo build --locked --release -p sceno-compute)
+          export SCENO_COMPUTE="$PWD/native/target/release/sceno-compute"
+          node bin/run-tests.mjs tests/native/route.test.ts tests/service/native.test.ts
+      # A wrong answer fails. A slow one does not: runners differ too much for that.
+      - if: needs.plan.outputs.protocol == 'true' && hashFiles('scripts/native-bench.ts') != ''
+        run: node bin/run.mjs scripts/native-bench.ts run "$RUNNER_TEMP/benchmark.json" | tee -a "$GITHUB_STEP_SUMMARY"
+      - run: node bin/run.mjs scripts/native-ci.ts report protocol native-reports
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: native-protocol
+          path: native-reports/*.json
+          if-no-files-found: error
+
+  # Mesa's lavapipe draws and computes on the CPU. It shows that shaders are right, and nothing about a GPU.
+  software-gpu:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22.18.0
+      - if: needs.plan.outputs.software-gpu == 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libvulkan1 mesa-vulkan-drivers
+          dpkg-query -W libvulkan1 mesa-vulkan-drivers | tee -a "$GITHUB_STEP_SUMMARY"
+      - if: needs.plan.outputs.software-gpu == 'true'
+        working-directory: native/crates/sceno-gpu
+        run: |
+          rustup toolchain install
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked
+          cargo test --locked --release --features device-tests
+      - if: needs.plan.outputs.software-gpu == 'true'
+        run: node bin/run.mjs scripts/native-ci.ts supply software-gpu native-reports
+      - run: node bin/run.mjs scripts/native-ci.ts report software-gpu native-reports
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: native-software-gpu
+          path: native-reports/*.json
+          if-no-files-found: error
+
+  # Fails when a job failed, was skipped, or left no report.
+  native:
+    if: always()
+    needs: [plan, rust, python, protocol, software-gpu]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22.18.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: native-*
+          path: native-reports
+          merge-multiple: true
+      - run: node bin/run.mjs scripts/native-ci.ts collect native-reports | tee -a "$GITHUB_STEP_SUMMARY"
