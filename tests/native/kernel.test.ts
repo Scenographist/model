@@ -33,7 +33,9 @@ const counts = (a: Answer) => {
   };
 };
 const box = boxMesh([0.1, 0.2, 0.3], [1.1, 1.7, 2.3]), plate = plateWithOpening(3, 2, 0.5, { x0: 1, y0: 0.5, x1: 2, y1: 1.5 });
-const cases: Mesh[] = [box, plate, { ...box, triangles: box.triangles.slice(1) }, { ...box, triangles: box.triangles.map(([a, b, c]) => [a, c, b] as const) }, { vertices: [[0, 0, 0], [1, 0, 0], [0, 1, 0]], triangles: [[0, 1, 2], [2, 1, 0]] }];
+const cases: Mesh[] = [box, plate, { ...box, triangles: box.triangles.slice(1) }, { ...box, triangles: box.triangles.map(([a, b, c]) => [a, c, b] as const) }, { vertices: [[0, 0, 0], [1, 0, 0], [0, 1, 0]], triangles: [[0, 1, 2], [2, 1, 0]] },
+  // Two pairs of cones over one triangle that pass through each other exactly along its sides.
+  { vertices: [1, 2].flatMap((h) => [[0, 0, 0], [3, 0, 0], [0, 3, 0], [1, 1, h], [1, 1, h - 3]] as [number, number, number][]), triangles: [0, 5].flatMap((n) => [[0, 1, 3], [1, 2, 3], [2, 0, 3], [1, 0, 4], [2, 1, 4], [0, 2, 4]].map((t) => t.map((i) => i + n) as [number, number, number])) }];
 
 test('the program gives the digest, the counts, the verdict and the volume of the reference', { skip }, () => {
   const all = ask(cases.flatMap((m) => [2, 3, 4].map((what) => ({ what, sections: sections(m) }))));

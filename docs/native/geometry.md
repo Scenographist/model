@@ -10,7 +10,7 @@ Exact answers to yes-or-no questions about triangle meshes, and volumes with a b
 | do a segment and a triangle meet? | `predicates::segment_meets_triangle` | exact, also in one plane |
 | how do the faces hang together? | `topology` | exact counts, and the first example of each defect |
 | do faces cross? | `solid::self_intersection` | exact; the first pair by number |
-| does the mesh bound a solid? | `Solid::check` | a solid, or the first of nine reasons |
+| does the mesh bound a solid? | `Solid::check` | a solid, or the first of nine reasons. Also finds surfaces that cross exactly along sides at equal positions |
 | where is a point? | `Solid::locate` | inside, boundary or outside; exact |
 | how large is it? | `Solid::volume` | `value ± error` in m³ |
 | which boxes meet this one? | `Tree::meeting` | exact, ascending numbers |
@@ -40,11 +40,12 @@ No expected value comes from the Rust code.
 | exact TypeScript reference | counts, verdict, first crossing pair of random meshes | 260 |
 | exact TypeScript reference | place of a point, 194 of them on a boundary | 600 |
 | formulas | boxes, tetrahedron, cavity, plates with 0 to 4 holes | in `tests/kernel.rs` |
+| heights of cones over one triangle | which of 2 or 3 surfaces with equal sides are apart, nested or crossed, and the volume | 3,000 |
 | laws | new order of faces and vertices, all faces reversed, one face reversed or removed | 60 rounds |
 
 Plain `f64` arithmetic gets more than 100 of the 900 signs in space wrong, so the cases do test the exact part. 30,000 random meshes with odd numbers give an answer or a refusal and never a stop.
 
-`python3 scripts/native-mutants.py` damages the crates in 30 ways, one at a time. The tests notice all 30. In the first run 3 went unnoticed, and each of them led to a new test.
+`python3 scripts/native-mutants.py` damages the crates in 36 ways, one at a time. The tests notice all 36. In the first run 3 went unnoticed, and each of them led to a new test.
 
 The TypeScript reference and this kernel were written with the same definitions in mind. A wrong definition would show only in the hand counts and the formulas.
 
@@ -78,6 +79,7 @@ node bin/run.mjs scripts/native-benchmark.ts 1000000
 
 ## Limits
 
+- A cancel takes effect within about a second for 4 million faces, not at once.
 - Triangles only. No repair, no welding, no Boolean operations.
 - Many touching shells in one mesh are slower, because each looks for the others.
 - Sine and cosine differ from Node's in the last digit for some angles: 83 of 3,600 entries of rotation matrices, by 2.2·10⁻¹⁶ at most. Quarter turns are exact in both.
@@ -87,6 +89,8 @@ node bin/run.mjs scripts/native-benchmark.ts 1000000
 ## Found in the reference
 
 `selfIntersection` of `src/spatial/geometry/mesh.ts` ends with a `TypeError` for some meshes with a face whose corners are on one line. `solidDefect` looks for such faces first, so its own answers are not affected. Not changed here.
+
+`solidDefect` accepted some meshes that overlap themselves, and so did this kernel until 27 December 2026. Two surfaces can pass through each other exactly along sides at equal positions. Then every pair of faces meets only where it may, and the overlap was counted twice in the volume. An automated review by another session found it. Comparing the two could not, because both had the same definition. Both are repaired: around each such side the faces of two surfaces must not take turns. The product's own check was not looked at for this.
 
 ## Roll back
 
