@@ -31,7 +31,7 @@ npm run --silent cli -- first-run --offline --plan <plan.json>   # check a plan 
 npm run --silent cli -- first-run --offline --fixture            # rehearse its whole life with no model
 ```
 
-The plan, `sceno.model.first-run/v1`, has nine parts: artifact and revision, rights, hardware, runtime, memory, evaluation, budget, rollback and people. The empty one names who decides each. Keep a filled plan outside this repository.
+The plan, `sceno.model.first-run/v1`, has eleven parts: workload, artifact and revision, rights, hardware, runtime, memory, evaluation, budget, kill switch, rollback and people. The workload can use synthetic or public data only. The kill switch must have been tried in the 7 days before the run, by somebody who did not ask for it. The empty one names who decides each. Keep a filled plan outside this repository.
 
 A part that is filled in is checked against the others and against this machine: whether the runtime reads that format on that device at the pinned version, whether the weights fit in the memory and the memory is free, whether the run ends within 7 days, costs nothing and is not approved by whoever asked for it. When everything fits, it prints the exact `model-admission/v1` document that the owner would approve in the product, and its digest. Printing it approves nothing.
 
