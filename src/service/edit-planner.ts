@@ -7,7 +7,6 @@ import { digestJson } from '../core/digest.ts';
 import { Refusal } from '../core/refusal.ts';
 import { type Capability, parseJson, type Request, type SchemaRef } from '../native/protocol.ts';
 import type { NativeWorker, WorkerSpec } from '../native/worker.ts';
-import type { SceneContext } from '../scene/context/index.ts';
 
 export const PLAN_EDIT: Capability = { name: 'scene.layout.propose', version: 1 };
 /** What the planner of this machine is: its solver, its scorer and the schemas that it reads and writes. */
@@ -34,12 +33,20 @@ export interface Planned {
   readonly edit: { readonly body: { readonly actions: readonly { readonly op: { readonly type: string } }[] }; readonly [field: string]: unknown } | null;
   readonly cues: readonly unknown[]; readonly sha256: string;
 }
+/**
+ * What this file reads of a scene context (`src/scene/context`). It is named here, because the service imports
+ * nothing of the scene: it must have no way to write one.
+ */
+export interface PlanContext {
+  readonly scene: { readonly projectId: string; readonly sceneId: string; readonly revision: number; readonly sha256: string };
+  readonly purpose: string; readonly epoch: number; readonly expiresAt: number; readonly answerable: boolean;
+}
 /** How things stand now. */
 export interface Now { readonly revision: number; readonly documentSha256: string; readonly epoch: number; readonly permission: string | null; /** Whether every source of the context may still be used. */ readonly cleared: boolean; readonly ms: number }
 
 const no = (code: string, message: string): never => { throw new Refusal(code, message); };
 /** Throws a code unless the question, the context and the present state belong together. */
-function still(q: PlanQuestion, context: SceneContext, now: Now): void {
+function still(q: PlanQuestion, context: PlanContext, now: Now): void {
   const s = context.scene;
   if (now.revision !== q.scene.revision || now.documentSha256 !== q.documentSha256) no('STALE_REVISION', 'the scene has changed');
   if (now.epoch !== q.epoch) no('PERMISSION_CHANGED', 'a right was taken back');
@@ -50,7 +57,7 @@ function still(q: PlanQuestion, context: SceneContext, now: Now): void {
   if (!context.answerable) no('CONTEXT_INCOMPLETE', 'the context leaves something open');
 }
 
-export async function planEdit(worker: NativeWorker, planner: Planner, q: PlanQuestion, context: SceneContext, o: { readonly accountId: string; readonly now: () => Now; readonly budget: Request['budget']; readonly signal?: AbortSignal }): Promise<Planned> {
+export async function planEdit(worker: NativeWorker, planner: Planner, q: PlanQuestion, context: PlanContext, o: { readonly accountId: string; readonly now: () => Now; readonly budget: Request['budget']; readonly signal?: AbortSignal }): Promise<Planned> {
   still(q, context, o.now());
   const { response: r } = await worker.ask({
     caller: { accountId: o.accountId, projectId: q.projectId }, scene: { sceneId: q.scene.id, baseRevision: q.scene.revision, snapshotSha256: q.documentSha256 },

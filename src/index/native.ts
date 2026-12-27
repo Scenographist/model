@@ -88,9 +88,11 @@ export class NativeIndexProcess {
     if (sha256 !== undefined && sha256 !== actual) throw new Refusal("native-build-mismatch", "this is another build of the native index");
     const child = spawn(binary, [], { stdio: ["pipe", "pipe", "ignore"], cwd: "/", env: {} });
     const made = new NativeIndexProcess(child, actual, timeoutMs);
-    const hello = await made.ask({ op: "hello" });
-    if (hello["contract"] !== contract) { made.close(); throw new Refusal("native-contract", "the native index speaks another contract"); }
-    made.#parsers = hello["parsers"] as Record<string, string>;
+    try {
+      const hello = await made.ask({ op: "hello" });
+      if (hello["contract"] !== contract) throw new Refusal("native-contract", "the native index speaks another contract");
+      made.#parsers = hello["parsers"] as Record<string, string>;
+    } catch (error) { made.close(); throw error; } // Otherwise the program would stay behind.
     return made;
   }
   get build(): NativeBuild { return { sha256: this.#sha256, parsers: this.#parsers }; }
@@ -129,7 +131,12 @@ export class NativeIndexProcess {
         this.#child.stdin?.write(`${line}\n`);
         if (bytes) this.#child.stdin?.write(bytes);
       });
-      if (!reply.ok) throw new Refusal(reply.code, "the native index refused the request");
+      if (reply?.ok !== true) {
+        // An answer that says neither yes nor why not comes from something else.
+        const code = (reply as { code?: unknown } | null)?.code;
+        if (typeof code !== "string") { this.#stop("native-protocol"); throw new Refusal("native-protocol", "the native index gave no readable answer"); }
+        throw new Refusal(code, "the native index refused the request");
+      }
       return reply;
     };
     const next = this.#last.then(run, run);

@@ -12,7 +12,7 @@ import { Gateway } from '../../../src/runtime/gateway.ts';
 import { sealProfile } from '../../../src/runtime/profile.ts';
 import { buildDigestOf, checkLaunch, type Launch, launchDigestOf, treeDigest } from '../../../src/runtime/supervisor/launch.ts';
 import { linux, type Plan, seatbeltRules } from '../../../src/runtime/supervisor/platform.ts';
-import { type Findings, isolationProblems } from '../../../src/runtime/supervisor/process.ts';
+import { type Findings, isolationProblems, Supervisor } from '../../../src/runtime/supervisor/process.ts';
 import { type FakeHandler, fakeTransport, type HttpResponse, socketTransport } from '../../../src/runtime/transport.ts';
 import { fixtureGrant, fixtureProfile } from '../../../src/testing/fixture-backend.ts';
 import { workerRig } from '../../../src/testing/native-worker.ts';
@@ -121,6 +121,16 @@ test('another program, launch or memory limit than the grant names is not starte
     const r = workerRig({ ...options, platform: { ...linux, command: () => { throw new Error('must not start'); }, missing: () => [] } });
     assert.equal(await refusal(r.gateway.load()), code);
     assert.equal(r.backend.process, null);
+  }
+});
+
+test('the caller can tell a missing runtime, a wrong file, lost time and a missing right apart', async () => {
+  for (const [reason, code] of [['RUNTIME_MISSING', 'RUNTIME_UNAVAILABLE'], ['START_FAILED', 'RUNTIME_UNAVAILABLE'], ['RUNTIME_MISMATCH', 'ARTIFACT_REFUSED'], ['ARTIFACT_MISMATCH', 'ARTIFACT_REFUSED'], ['START_TIMEOUT', 'START_TIMEOUT'], ['ADMISSION_REVOKED', 'NOT_AUTHORIZED']] as const) {
+    const supervisor = new Supervisor({ clock: systemClock, platform: linux });
+    supervisor.start = () => Promise.reject(new Refusal(reason, 'a detail that stays inside'));
+    const e = await workerRig({ supervisor }).gateway.load().then(() => null, (x: unknown) => x);
+    assert.ok(e instanceof Refusal && !JSON.stringify(e).includes('inside') && !e.message.includes('inside'));
+    assert.equal(e.code, code, reason);
   }
 });
 

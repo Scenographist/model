@@ -6,7 +6,7 @@
   "calibration": "not-calibrated"
  },
  "right": {
-  "schema": "sceno.model.offline-render/v2",
+  "schema": "sceno.model.offline-render/v3",
   "manifest": "f850c7c2d7566989c639bf73cd1ed70e0ad63256148191000c15664bb202c89a",
   "scene": "4cafd1e3f391ad33bf3f177c9b2024f4b5eee29094b697a66fd50b937f08cc71",
   "settings": {
@@ -21,7 +21,7 @@
    "memoryBytes": 4294967296
   },
   "isolation": "process",
-  "script": "57480762b7a65587c7dd179ef63f1bbcad6fdfd4d0270bbaaa1a221e63b801ff",
+  "script": "7d747fc5541ba08f09bb1ee06a4538ed7e8bffa4bf29ca55d61c232620301f3a",
   "input": "041c5a5cfa475a0a594c089ae28daac48d5a06577df960abc7cc427e0679299a",
   "linear": "eae45c0fc57322e102cf0bc756bb436a95faeddc4dfe9d99aaf487a81ef95d90",
   "picture": "812d690b3fe8c681da38d801a7f359a60981cc4c6d234af1ff99530fae54f1e3",
@@ -32,12 +32,18 @@
   },
   "processor": "Intel(R) Xeon(R) Processor @ 2.10GHz",
   "seconds": {
-   "build": 0.6575166980001086,
-   "draw": 1.6021461959999215,
-   "mask": 0.019116256999950565,
-   "total": 2.323102800999999
+   "build": 0.5942080070001339,
+   "draw": 0.41056446699985827,
+   "mask": 0.0155416069999319,
+   "total": 1.0639635439999984
   },
-  "peakMemoryBytes": 307691520
+  "peakMemoryBytes": 309399552,
+  "coincidence": {
+   "complete": true,
+   "places": 5,
+   "pixels": 20736,
+   "narrow": 0
+  }
  },
  "again": {
   "linear": "eae45c0fc57322e102cf0bc756bb436a95faeddc4dfe9d99aaf487a81ef95d90",

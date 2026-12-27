@@ -16,6 +16,7 @@ use sceno_retrieval::vector::{Vectors, dot};
 use sceno_retrieval::words::{comments, proper_names, stems};
 use sceno_retrieval::{Document, Glossary, Refused};
 use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
 
 fn doc(id: &str, path: &str, name: &str, note: &str, text: &str) -> Document {
     let s = str::to_owned;
@@ -182,10 +183,20 @@ fn a_hash_comment_keeps_what_stands_before_a_star_or_an_address() {
     assert_eq!(comments("  // one * two\n  * three"), " one * two  three");
 }
 
+fn sha256(bytes: &[u8]) -> String {
+    Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect()
+}
+/// Announces the digest of the bytes, unless a test gave another one.
 fn talk(lines: &[(Value, Vec<u8>)]) -> Vec<Value> {
     let mut input = vec![];
     for (v, bytes) in lines {
-        input.extend(serde_json::to_vec(v).unwrap());
+        let mut v = v.clone();
+        for key in ["vector", "vectors"] {
+            if v[key].is_object() && v[key]["sha256"].is_null() {
+                v[key]["sha256"] = json!(sha256(bytes));
+            }
+        }
+        input.extend(serde_json::to_vec(&v).unwrap());
         input.push(b'\n');
         input.extend(bytes);
     }
@@ -276,6 +287,16 @@ fn vectors_belong_to_one_encoder() {
         (&got[2]["code"], &got[3]["code"], &got[4]["ok"]),
         (&json!("vector-of-another-encoder"), &json!("vector-not-normal"), &json!(true))
     );
+    // A changed byte would be another order and no error. The channel goes on.
+    let mut changed = both.clone();
+    changed[0] ^= 1;
+    let mut opened = with(&["b", "a"]);
+    opened["vectors"]["sha256"] = json!(sha256(&both));
+    let mut asked = near("e1");
+    asked["vector"]["sha256"] = json!(sha256(&raw(&v)));
+    let got = talk(&[(opened, changed), (with(&["b", "a"]), both.clone()), (asked, raw(&w)), (near("e1"), raw(&w))]);
+    assert_eq!((&got[0]["code"], &got[2]["code"]), (&json!("vector-digest"), &json!("vector-digest")));
+    assert_eq!((&got[1]["ok"], &got[3]["ok"]), (&json!(true), &json!(true)));
     let denied = talk(&[(with(&["b", "d"]), both.clone()), (ask("me", 1, "export"), vec![])]);
     assert_eq!(
         (&denied[0]["code"], &denied[1]["code"]),
