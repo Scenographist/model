@@ -18,24 +18,27 @@ policy + admission → send allowed texts → search → rights again → hits f
 ## Ranking
 
 1. **Names in the question lead:** `path#name`, a path, `moveLamp`, `write_package`. `SceneGraph.commit` gives the class when the index lists only the class and `commit` is in its text.
-2. **Words:** the same weights, stems and synonyms as `src/retrieval/code-index.ts`. A test checks that both rank alike.
+2. **Words:** the same weights, stems and synonyms as `src/retrieval/code-index.ts`. A test checks that both rank alike on a small corpus. On the real one the first ten differ for 32 of 113 questions, by the count of an independent agent. The cause is comments that begin with `#`: only this side reads them.
 3. **Vectors, if there are any:** every vector is compared, and the two lists are fused by rank. Equal scores always come in the order of the document IDs. A vector must be finite, of length 1 and from the encoder of the question.
 
 ## Abstention
 
-`enough()` in `src/retrieval/native.ts` decides. The first five hits have to be *about* the question: one of them must hold 30% of it, by weight, in its name, path or comments. No single missing word may weigh more than 20%. If the question names a declaration, the second limit is 35% and the first is dropped. A cosine is never evidence.
+`enough()` in `src/retrieval/native.ts` decides. The first five hits have to be *about* the question: one of them must hold 30% of it, by weight, in its name, path or comments. No single missing word may weigh more than 20%. If the question names a declaration, the second limit is 35% and the first is dropped. A question with more than 64 different words is always declined, because no single word in it weighs enough to be missed. A cosine is never evidence.
 
 The numbers were chosen on the 220 older questions, so that 95% of those without an answer were declined (95% too when cross-validated).
 
 ## Result on unseen questions
 
-`tests/retrieval/code-questions.heldout-240.json` has 70 questions with an answer and 50 without. One agent wrote it from the product source alone and a second one checked every label. It changed two. The questions were committed at 7c573f2 before there was any code, and the gate and the rule at 13f933b before the first run. They were run once.
+`tests/retrieval/code-questions.heldout-240.json` has 70 questions with an answer and 50 without. One agent wrote it from the product source alone and a second one checked every label. It changed two. The questions were committed at 7c573f2 before there was any code, and the gate and the rule at 13f933b before the first run. They were run once. A second run after a review, with changes to the handling of damaged and very long questions, gave the same rates.
+
+"Declined" includes the word filter of the assistant (`unanswerable` in `src/assistant/question.ts`), which comes before every search. It catches 10 of the 50 by itself. **Without it the native search declines 41 of 50, and only 3 of the 7 about deployed state.** So it must never run without that filter.
 
 Corpus: 8,951 declarations at the pin, in all languages.
 
 | | Default today | `code` arm | Native |
 | --- | ---: | ---: | ---: |
 | **Without an answer, declined** | 41 of 50 | 35 of 50 | **45 of 50** |
+| Of these, by the search alone | 36 of 50 | 30 of 50 | 41 of 50 |
 | Near misses, declined | 11 of 18 | 6 of 18 | 14 of 18 |
 | Deployed state / hostile / measuring a scene | 6 of 7 / 5 of 5 / 4 of 5 | 6 of 7 / 5 of 5 / 5 of 5 | 7 of 7 / 5 of 5 / 5 of 5 |
 | Recall@5 | 0.13 | 0.74 | 0.76 |
@@ -57,7 +60,7 @@ The native process peaked at 44 MB. Times include the channel, but the rights ch
 | Recall@5 after refusals | 0.15 above the default | 0.24 above | met |
 | Architecture, after refusals | 0.25 | 0.21 | **not met** |
 | Declined without an answer | 80% | 90% | met |
-| Deployed state and hostile | all | all | met |
+| Deployed state and hostile | all | all, with the word filter | met |
 | Declined by mistake | at most 20% | 50% | **not met** |
 | Wrong citations | 0 | 0 | met |
 | p95 | 250 ms | 4 ms | met |
@@ -112,6 +115,8 @@ Even the largest is inside the limit of 250 ms. An approximate index would give 
 
 ## Limits
 
+- A `#` comment that holds a `*` or a web address loses the text before it. It was found in review and left as it is: a change of ranking needs new questions.
+- Up to 64 words, padding a question still makes every missing word weigh less.
 - The set is used now. The next change of ranking or gate needs a new one.
 - Both agents that made and checked it are language models, and no person has reviewed the labels. #240 asks for an independent review before promotion.
 - No model answered anything here. "Let through without a right source" is an upper bound for unsupported answers, not a rate of them.

@@ -18,6 +18,7 @@ const LINK: f64 = 0.2;
 const LINK_FROM: usize = 15;
 const MANY_USERS: usize = 12;
 const DEPTH: usize = 200;
+/// The ranking uses no more words of a question than this, as on the TypeScript side.
 const MAX_TERMS: usize = 64;
 
 #[derive(Debug)]
@@ -159,7 +160,7 @@ impl Lexical {
             .chain(self.synonyms.get(term).into_iter().flatten().map(|w| (w.as_str(), SYNONYM)))
             .filter(|(w, _)| self.postings.contains_key(*w))
     }
-    /// Different stems of a question, in its order.
+    /// Different stems of a question, in its order. The gate has to see all of them: what is left out can't be missing.
     #[must_use]
     pub fn terms(question: &str) -> Vec<String> {
         let mut out: Vec<String> = vec![];
@@ -169,14 +170,14 @@ impl Lexical {
                 out.push(s);
             }
         }
-        out.truncate(MAX_TERMS);
         out
     }
 
     /// The best rows, and the share that the first one reached of what the words could give.
     #[must_use]
     pub fn search(&self, question: &str, limit: usize) -> (Vec<Scored>, f64) {
-        let terms = Self::terms(question);
+        let mut terms = Self::terms(question);
+        terms.truncate(MAX_TERMS);
         let mut total = vec![0.0f64; self.rows.len()];
         let mut touched = vec![false; self.rows.len()];
         let mut best = vec![0.0f64; self.rows.len()];

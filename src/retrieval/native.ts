@@ -68,6 +68,8 @@ export class NativeRetrieval {
   /** `vector` is the question under the same encoder. Without it only words and names count. */
   async search(text: string, { limit = JUDGED, vector, least }: { limit?: number; vector?: { encoder: string; values: Float32Array }; least?: number } = {}): Promise<NativeAnswer> {
     await this.#still();
+    requireThat(least === undefined || (Number.isFinite(least) && Math.abs(least) <= 1), "invalid-limit");
+    requireThat(Number.isSafeInteger(limit) && limit >= 1 && limit <= 200, "invalid-limit");
     requireThat(!vector || (this.#vectors !== null && vector.encoder === this.#vectors.encoder), "vector-of-another-encoder");
     const reply = await this.#process.ask(
       { op: "search", claim: this.#claim, text, limit, judged: Math.min(JUDGED, limit), vector: vector ? { encoder: vector.encoder, dimension: vector.values.length } : null, least: least ?? null },
@@ -100,8 +102,9 @@ function mayUse(c: Chunk, { principal, project, commit, policy, admission, now }
  * Set on the 220 older questions so that 95% of those without an answer are
  * declined. It then also declines many that have one (docs/native/retrieval.md).
  */
-const ABOUT = 0.3, GAP = 0.2, GAP_WHEN_NAMED = 0.35, UNKNOWN = 1;
+const ABOUT = 0.3, GAP = 0.2, GAP_WHEN_NAMED = 0.35, UNKNOWN = 1, ASKED = 64;
 export function enough({ evidence: e, named, unknownNames }: Pick<NativeAnswer, "evidence" | "named" | "unknownNames">): boolean {
-  if (!(e.unknown <= UNKNOWN)) return false;
+  // In a very long question no single word weighs enough to be missed, and the ranking didn't use all of it.
+  if (!(e.unknown <= UNKNOWN) || !(e.asked <= ASKED)) return false;
   return (named > 0 && unknownNames === 0 && e.gap <= GAP_WHEN_NAMED) || (e.asked > 0 && e.about >= ABOUT && e.gap <= GAP);
 }
