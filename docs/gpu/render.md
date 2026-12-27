@@ -28,7 +28,7 @@ python -m pip install bpy==5.3.1
 SCENO_BPY_PYTHON=<that python> node bin/run-tests.mjs tests/production/render/offline.test.ts tests/production/render/offline-drawn.test.ts
 ```
 
-Measured on 26 December 2026 with Blender 5.3.1 on an Intel Xeon at 2.10 GHz, on a synthetic scene of six objects at 192 × 108 and 64 samples.
+Measured on 27 December 2026 with Blender 5.3.1 on an Intel Xeon at 2.10 GHz, on a synthetic scene of six objects at 192 × 108 and 64 samples.
 
 | Check | Result |
 | --- | --- |
@@ -51,7 +51,7 @@ Then the scene was drawn wrong in one way at a time, and offered as if it were r
 | The poster is an older print | `object-colour` | 0.9999 |
 | The poster is read as linear | `object-colour`, `tile-colour`, `pixel-colour` | 0.9945 |
 
-Each was rejected. When the change is declared in the manifest, the pair is blocked before any pixel is compared. [The receipt](evidence/offline-still.json) holds the digests, versions, times and peak memory: 1.1 s from call to result, 0.4 s of it drawing, and 502 MB.
+Each was rejected. When the change is declared in the manifest, the pair is blocked before any pixel is compared. [The receipt](evidence/offline-still.json) holds the digests, versions, times and peak memory: 1.3 s from call to result, 0.5 s of it drawing, and 309 MB.
 
 **A review found that the first version passed its tests with textures turned over and spots, glow and background wrong,** because only the floor was compared with formulas. Those faults and four more were then put in one at a time, and each is found now.
 
