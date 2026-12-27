@@ -720,7 +720,7 @@
    "title": "MLX on Apple hardware",
    "system": "engineering-agents",
    "language": "Python with Metal, existing",
-   "path": "ml/src/scenographist_ml/runtimes/mlx",
+   "path": "ml/src/scenographist_ml/runtime/mlx_backend.py",
    "ownerIssue": 234,
    "oracle": "the gateway conformance tests",
    "why": "Existing runtime. No Apple hardware here."
@@ -730,7 +730,7 @@
    "title": "vLLM on NVIDIA hardware",
    "system": "engineering-agents",
    "language": "Python with CUDA, existing",
-   "path": "ml/src/scenographist_ml/runtimes/vllm",
+   "path": "ml/src/scenographist_ml/runtime/vllm_backend.py",
    "ownerIssue": 235,
    "oracle": "the gateway conformance tests",
    "why": "Existing runtime. No NVIDIA hardware here."
