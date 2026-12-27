@@ -57,6 +57,14 @@ def test_a_question_comes_back_as_it_was() -> None:
     assert question(write_question(WHOLE, "grant-1")) == (WHOLE, "grant-1")
 
 
+def test_a_question_from_before_heights_still_reads() -> None:
+    text = write_question(WHOLE, "grant-1")
+    assert "lift" not in text
+    assert question(text)[0].slides["case"].lift is None
+    raised = replace(WHOLE, slides={"case": Slide(4.0, None, (0.0, 2.0))})
+    assert question(write_question(raised, "grant-1"))[0].slides == raised.slides
+
+
 def test_the_worker_gives_the_answer_of_the_pipeline() -> None:
     world, q = World(), request()
     direct = world.ask(q)

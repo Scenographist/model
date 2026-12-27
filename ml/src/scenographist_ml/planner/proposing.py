@@ -60,7 +60,7 @@ def write_question(q: Request, permission: str) -> str:
         "objectives": [o.to_json() for o in t.objectives], "timing": t.timing.to_json(), "candidates": [c.to_json() for c in t.candidates],
         "mayChange": {i: sorted(f) for i, f in q.may_change.items()},
         "slides": {
-            i: {"metres": s.metres, "area": list(s.area) if s.area else None, "lift": list(s.lift) if s.lift else None}
+            i: {"metres": s.metres, "area": list(s.area) if s.area else None, **({"lift": list(s.lift)} if s.lift else {})}
             for i, s in q.slides.items()
         },
         "shifts": {i: list(s) for i, s in q.shifts.items()},
@@ -96,7 +96,8 @@ def question(text: str) -> tuple[Request, str]:
     need(set(v["shifts"]) <= set(timing.cues), "QUESTION_REFUSED", "a cue that isn't there")
     slides = {}
     for i, s in v["slides"].items():
-        s = closed(s, ("metres", "area", "lift"), "a slide")  # noqa: PLW2901
+        # `lift` came later. Without it nothing is raised, so a question from before still reads the same.
+        s = closed({"lift": None, **s} if isinstance(s, dict) else s, ("metres", "area", "lift"), "a slide")  # noqa: PLW2901
         area, lift = s["area"], s["lift"]
         need(_number(s["metres"]) and 0 < s["metres"] <= 10_000, "QUESTION_REFUSED", "a distance")
         need(area is None or (isinstance(area, list) and len(area) == 4 and all(map(_number, area))), "QUESTION_REFUSED", "an area")
