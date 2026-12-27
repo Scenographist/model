@@ -41,11 +41,15 @@ On both systems the probe decides. If the macOS rules turn out to be wrong, a st
 
 ## Limits and ends
 
-Every 100 ms the supervisor adds up the memory and threads of the process and all its descendants. It ends the process for too much memory, too many threads, too many files in its socket folder, too long a life or when it can no longer be read. A process can go over a limit between two looks. For CPU runtimes `strictMemory` also sets a kernel limit on private memory.
+Every 100 ms the supervisor adds up the memory and threads of the process and all its descendants. It ends the process for too much memory, too many threads, too many files in its socket folder, too long a life, when it can no longer be read, or when its permission is gone. A process can go over a limit between two looks. For CPU runtimes `strictMemory` also sets a kernel limit on private memory.
 
 An end is a kill of the whole group, then a search for anything left. `released` is true only when nothing is and every process of the sandbox has given its memory back, which can take seconds for a large model. Otherwise the process is **quarantined** and this supervisor starts nothing more. That also holds for the short probe. If this program itself is killed, the kernel and a separate watcher end the runtime and remove its folder.
 
 A restart is always a new, explicit load with every check from the start. Nothing restarts by itself.
+
+## Permission is asked all the time
+
+The same watch asks for the whole permission again: the signature, the owner's approval, the epoch, the time and the kill switch. When any is gone the process is ended, also in the middle of an answer or while it does nothing, and the caller gets `NOT_AUTHORIZED` and no text. Only a spent request budget ends nothing, because the last request was paid for.
 
 ## Streaming and cancelling
 
@@ -54,6 +58,25 @@ The answer arrives as server-sent events and is passed on event by event. A slow
 ## Receipts
 
 Each step leaves a `sceno.model.supervisor-receipt/v1`: the step, digests, codes, peak memory, time and the size of the log. It never holds a path, a prompt, an answer or the log itself, because a runtime may print prompts.
+
+## What is proven with real processes
+
+All in `tests/runtime/supervisor/process.test.ts`, on Linux, with the worker that has no model.
+
+| Requirement | Test |
+| --- | --- |
+| Confinement, no network, no secret in the environment | sees no network, no host file, no other process and no secret |
+| Refused when one protection is missing | does not start when one part of the sandbox is taken away |
+| Only the approved, unchanged program and files | a runtime file that is written to after it was checked is refused; artifacts are opened first and passed as descriptors (`tests/admission/artifacts.test.ts`) |
+| Identity before the first prompt | does not become ready when it serves another model |
+| Deadline and cancellation | stall, deaf; a caller can cancel, and the process can then answer again |
+| Memory, threads, files, life | oom; too much memory before it is ready; too many threads; fills its socket folder; its time is over |
+| The whole tree ends | counts a process at any depth; a killed owner leaves no process and no folder behind |
+| Crashes and quarantine | after three crashes a person has to allow the next start; a process that is not seen to end is quarantined |
+| Permission taken back during an answer | an answer that is being written ends when... (four ways) |
+| No code from a model | the file types and settings that hold code are refused before a start: `tests/admission/artifacts.test.ts`, and each runtime's own tests |
+
+On macOS none of these ran.
 
 ## Limits of this work
 
