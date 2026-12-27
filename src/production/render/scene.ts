@@ -6,7 +6,7 @@
 import { closed, digest, EvaluationRefused, HEX64, ID, isRecord, isUint, matches, oneOf, problem, type Problem } from '../../evaluation/contracts/check.ts';
 import { MAX_PIXELS, type Triple } from './manifest.ts';
 
-export const SCENE_SCHEMA = 'sceno.model.offline-scene/v1';
+export const SCENE_SCHEMA = 'sceno.model.offline-scene/v2';
 /** Metres, Y up, right-handed. Colours are linear Rec. 709. */
 export interface OfflineScene {
   schema: typeof SCENE_SCHEMA;
@@ -16,8 +16,9 @@ export interface OfflineScene {
   camera: { id: string; revision: number; position: Triple; target: Triple; verticalFovDeg: number; near: number; far: number | null };
   /** World positions. `uvs` has one pair per position, v running down, or is null. */
   objects: { id: string; material: string; positions: Triple[]; triangles: Triple[]; uvs: [number, number][] | null }[];
-  /** `matte` is Lambert, `standard` is Blender's Principled shader, `glow` shows its colour as it is and lights the scene. */
-  materials: { id: string; kind: 'matte' | 'standard' | 'glow'; color: Triple; roughness: number; metallic: number; texture: string | null }[];
+  /** `matte` is Lambert, `standard` is Blender's Principled shader, `glow` shows its colour as it is and lights the scene.
+   * `opacity` below 1 lets that share of what is behind through, without bending it. */
+  materials: { id: string; kind: 'matte' | 'standard' | 'glow'; color: Triple; roughness: number; metallic: number; texture: string | null; opacity: number }[];
   /** `point` and `spot` in candela, `sun` in lux on a surface facing it. A sun shines from `position` towards `target`. */
   lights: { id: string; kind: 'point' | 'spot' | 'sun'; position: Triple; target: Triple | null; color: Triple; intensity: number; coneDeg: number | null; softness: number | null }[];
   /** PNG files by content. */
@@ -35,6 +36,10 @@ export interface RenderSettings {
   /** Times light may bounce between surfaces. 0 is direct light only. */
   bounces: number;
   threads: number;
+  /** What every value of the picture is multiplied by. 1 leaves it as it is. There is no tone curve. */
+  exposure: number;
+  /** Memory the renderer may use for its data. More ends the drawing. Only the sandbox enforces it. */
+  memoryBytes: number;
 }
 export const LIMITS = { objects: 5_000, corners: 3_000_000, materials: 1_000, lights: 256, assets: 256, assetBytes: 64 * 1024 * 1024, assetPixels: 8192 * 8192, allAssetPixels: 4 * 8192 * 8192, samples: 4096, bounces: 16, threads: 64, metres: 1e5, light: 1e8 } as const;
 
@@ -44,7 +49,7 @@ const point = (v: unknown): v is Triple => three(v, -LIMITS.metres, LIMITS.metre
 const apart = (a: Triple, b: Triple): boolean => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) > 1e-6;
 
 const SHAPES = {
-  objects: ['id', 'material', 'positions', 'triangles', 'uvs'], materials: ['id', 'kind', 'color', 'roughness', 'metallic', 'texture'],
+  objects: ['id', 'material', 'positions', 'triangles', 'uvs'], materials: ['id', 'kind', 'color', 'roughness', 'metallic', 'texture', 'opacity'],
   lights: ['id', 'kind', 'position', 'target', 'color', 'intensity', 'coneDeg', 'softness'], assets: ['id', 'digest', 'colorSpace'],
 } as const;
 
@@ -75,7 +80,7 @@ export function sceneProblems(v: unknown): Problem[] {
     need(oneOf(a.colorSpace, ['srgb', 'linear'] as const), 'color-space', `assets[${i}]`, 'srgb or linear');
   });
   s.materials.forEach((m, i) => {
-    need(matches(m.id, ID) && oneOf(m.kind, ['matte', 'standard', 'glow'] as const) && three(m.color, 0, m.kind === 'glow' ? LIMITS.light : 1) && finite(m.roughness, 0, 1) && finite(m.metallic, 0, 1), 'material', `materials[${i}]`);
+    need(matches(m.id, ID) && oneOf(m.kind, ['matte', 'standard', 'glow'] as const) && three(m.color, 0, m.kind === 'glow' ? LIMITS.light : 1) && finite(m.roughness, 0, 1) && finite(m.metallic, 0, 1) && finite(m.opacity, 0, 1), 'material', `materials[${i}]`);
     need(m.texture === null || assets.has(m.texture), 'missing-asset', `materials[${i}]`, String(m.texture).slice(0, 128));
   });
   s.lights.forEach((l, i) => {
@@ -101,7 +106,7 @@ export function sceneProblems(v: unknown): Problem[] {
   return e;
 }
 export function settingProblems(r: RenderSettings): Problem[] {
-  const e = closed(r, ['backend', 'width', 'height', 'samples', 'seed', 'bounces', 'threads'], 'render');
+  const e = closed(r, ['backend', 'width', 'height', 'samples', 'seed', 'bounces', 'threads', 'exposure', 'memoryBytes'], 'render');
   if (e.length) return e;
   if (!oneOf(r.backend, ['cpu', 'gpu'] as const)) e.push(problem('backend', 'render.backend'));
   if (!isUint(r.width, 16_384) || !isUint(r.height, 16_384) || r.width < 4 || r.height < 4 || r.width * r.height > MAX_PIXELS) e.push(problem('resolution', 'render.width', 'at least 4 pixels each way'));
@@ -109,6 +114,8 @@ export function settingProblems(r: RenderSettings): Problem[] {
   if (!isUint(r.seed, 0x7fffffff)) e.push(problem('seed', 'render.seed', 'a whole number of 31 bits'));
   if (!isUint(r.bounces, LIMITS.bounces)) e.push(problem('bounces', 'render.bounces'));
   if (!isUint(r.threads, LIMITS.threads) || r.threads < 1) e.push(problem('threads', 'render.threads'));
+  if (!finite(r.exposure, 0.01, 10)) e.push(problem('exposure', 'render.exposure', 'from 0.01 to 10'));
+  if (!isUint(r.memoryBytes, 2 ** 40) || r.memoryBytes < 2 ** 28) e.push(problem('memory', 'render.memoryBytes', 'at least 256 MiB'));
   return e;
 }
 /** Names a scene by its content. Refuses a scene that breaks a rule. */

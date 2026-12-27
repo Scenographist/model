@@ -51,7 +51,7 @@ test('textures, spots, glow, metal, background, near and far agree with sums don
   // Seen from 4 m above, looking straight down: right is +X and up in the picture is −Z.
   type Part = Partial<OfflineScene>; const base = scene(), color: Triple = [0.5, 0.4, 0.3];
   const plate = (y = 0): OfflineScene['objects'][number] => ({ id: 'plate', material: 'm', positions: [[-2, y, -2], [2, y, -2], [2, y, 2], [-2, y, 2]], triangles: [[0, 3, 2], [0, 2, 1]], uvs: [[0, 0], [1, 0], [1, 1], [0, 1]] });
-  const material = (over: Partial<OfflineScene['materials'][number]>): Part => ({ materials: [{ id: 'm', kind: 'matte', color, roughness: 1, metallic: 0, texture: null, ...over }] });
+  const material = (over: Partial<OfflineScene['materials'][number]>): Part => ({ materials: [{ id: 'm', kind: 'matte', color, roughness: 1, metallic: 0, texture: null, opacity: 1, ...over }] });
   const down = (part: Part, over: Partial<OfflineScene['camera']> = {}): OfflineScene => ({ ...base, camera: { ...base.camera, position: [0, 4, 0], target: [0, 0, 0], verticalFovDeg: 40, ...over }, objects: [plate()], lights: [], assets: [], ambient: [0, 0, 0], ...material({}), ...part });
   const spot = (softness: number): Part => ({ lights: [{ id: 'spot', kind: 'spot', position: [0, 2, 0], target: [0, 0, 0], color: [1, 0.5, 1], intensity: 20, coneDeg: 40, softness }] });
   const at = async (s: OfflineScene, points: [number, number][], bounces = 0): Promise<number[][]> => {
@@ -64,7 +64,7 @@ test('textures, spots, glow, metal, background, near and far agree with sums don
   const ring = (r: number): [number, number][] => [[r, 0], [-r, 0], [0, r], [0, -r]], none = [0, 0, 0];
   const lit = (r: number): number[] => color.map((c, ch) => (c / Math.PI) * 20 * [1, 0.5, 1][ch]! * 2 / Math.hypot(r, 2) ** 3);
   const print: Part = { assets: base.assets, ambient: [1, 1, 1], ...material({ texture: 'poster-file', color: [1, 1, 0.5] }) };
-  const ceiling: Part = { objects: [plate(), { ...plate(9), id: 'ceiling', material: 'lamp' }], materials: [{ id: 'm', kind: 'standard', color, roughness: 0, metallic: 1, texture: null }, { id: 'lamp', kind: 'glow', color: [3, 2, 1], roughness: 1, metallic: 0, texture: null }] };
+  const ceiling: Part = { objects: [plate(), { ...plate(9), id: 'ceiling', material: 'lamp' }], materials: [{ id: 'm', kind: 'standard', color, roughness: 0, metallic: 1, texture: null, opacity: 1 }, { id: 'lamp', kind: 'glow', color: [3, 2, 1], roughness: 1, metallic: 0, texture: null, opacity: 1 }] };
   const texel = (r: number, g: number, b: number): number[] => [srgbDecode(r / 255), srgbDecode(g / 255), srgbDecode(b / 255) / 2];
   await Promise.all([
     // The four corners of the poster file, by its own bytes.
