@@ -1,0 +1,825 @@
+{
+ "schema": "scenographist-model.native-stack/v1",
+ "about": "Which branches belong together, and what the result has to pass. scripts/rehearse-stack.mjs --refresh writes new heads; people write the rest.",
+ "repository": "Scenographist/model",
+ "model": {
+  "base": "42bf2e533b61aeea62765c919a43f06a724b6461"
+ },
+ "product": {
+  "pinned": "0c3769060f444938eb1e9a7a3e7d8a85b444665f",
+  "candidate": "fe546ba4c7b54997eaa2a36fd10c1221aa62cb59"
+ },
+ "candidate": {
+  "pullRequest": 308,
+  "head": "feccc5f113264d6af585fe7480c8caa24bcbb6b5"
+ },
+ "samePatch": [
+  [
+   "a9330df2c5eb7040b9081e557a34806c1ab413b6",
+   "95eec76ecc2c04fb0d29fbf6fcaf2ddaeec0af61"
+  ],
+  [
+   "ca0e2ef4b91b33de88758afefb2f82397cebed93",
+   "02e6530a57e46699875012167b6fc14b8277d577"
+  ]
+ ],
+ "pullRequests": [
+  {
+   "number": 249,
+   "branch": "s06/input-budget",
+   "head": "1aa7054bbde3ac8a08aaac9f250aada027526895",
+   "baseBranch": "main",
+   "base": "42bf2e533b61aeea62765c919a43f06a724b6461",
+   "dependsOn": [],
+   "packages": []
+  },
+  {
+   "number": 253,
+   "branch": "s06/native-architecture",
+   "head": "5b03e2e43939eae9e5802ae9b79af083f10d0ea7",
+   "baseBranch": "main",
+   "base": "42bf2e533b61aeea62765c919a43f06a724b6461",
+   "dependsOn": [],
+   "packages": []
+  },
+  {
+   "number": 259,
+   "branch": "s06/product-pin",
+   "head": "5f83c75ba63fd5a83c30aa7cb05725f4098041a4",
+   "baseBranch": "s06/input-budget",
+   "base": "1aa7054bbde3ac8a08aaac9f250aada027526895",
+   "dependsOn": [
+    249
+   ],
+   "packages": []
+  },
+  {
+   "number": 260,
+   "branch": "s06/native-ci",
+   "head": "d5b35b3ef3fcf80f87fe4fd5357ac1b3acd1bfe0",
+   "baseBranch": "main",
+   "base": "42bf2e533b61aeea62765c919a43f06a724b6461",
+   "dependsOn": [],
+   "packages": []
+  },
+  {
+   "number": 210,
+   "branch": "s06/stage-refresh",
+   "head": "d63108bb956376774b81c52c3496d2f6cad6d0b8",
+   "baseBranch": "main",
+   "base": "c4ea596723d05808fdcb3a74f9fd38507cbbec92",
+   "dependsOn": [],
+   "packages": []
+  },
+  {
+   "number": 202,
+   "branch": "claude/16-routing-evidence",
+   "head": "865c7adc5977d097cc17cc2bd7177176b0abf41f",
+   "baseBranch": "main",
+   "base": "c4ea596723d05808fdcb3a74f9fd38507cbbec92",
+   "dependsOn": [],
+   "packages": []
+  },
+  {
+   "number": 212,
+   "branch": "claude/s01-identity-inspect",
+   "head": "f07e7138a584c6a1d4050a3d5efe79709a0a5289",
+   "baseBranch": "main",
+   "base": "42bf2e533b61aeea62765c919a43f06a724b6461",
+   "dependsOn": [],
+   "packages": []
+  },
+  {
+   "number": 307,
+   "branch": "cf/identity-host",
+   "head": "5ce1acc19b805a6c9a40c379b7b7d92d6007ffc5",
+   "baseBranch": "claude/s01-identity-inspect",
+   "base": "f07e7138a584c6a1d4050a3d5efe79709a0a5289",
+   "dependsOn": [
+    212
+   ],
+   "packages": []
+  },
+  {
+   "number": 306,
+   "branch": "claude/93-cost-per-operation",
+   "head": "29808d637661a9dfc68b3f9049a8107b188f2646",
+   "baseBranch": "main",
+   "base": "42bf2e533b61aeea62765c919a43f06a724b6461",
+   "dependsOn": [],
+   "packages": []
+  },
+  {
+   "number": 254,
+   "branch": "native/217-workspace",
+   "head": "10222c300863e3f80e18f03374677b340e57eb75",
+   "baseBranch": "main",
+   "base": "42bf2e533b61aeea62765c919a43f06a724b6461",
+   "dependsOn": [],
+   "packages": [
+    "cargo:sceno-ffi",
+    "cargo:sceno-types"
+   ]
+  },
+  {
+   "number": 255,
+   "branch": "native/221-geometry",
+   "head": "4b4ac9cf30888a1e990a741d89e1a34d3d847aba",
+   "baseBranch": "native/217-workspace",
+   "base": "10222c300863e3f80e18f03374677b340e57eb75",
+   "dependsOn": [
+    254
+   ],
+   "packages": [
+    "cargo:sceno-geometry"
+   ]
+  },
+  {
+   "number": 263,
+   "branch": "native/224-scene",
+   "head": "70f4fdbf696acb81b4a6f8da7ccbfb3fbe7611ac",
+   "baseBranch": "native/221-geometry",
+   "base": "4b4ac9cf30888a1e990a741d89e1a34d3d847aba",
+   "dependsOn": [
+    255
+   ],
+   "packages": [
+    "cargo:sceno-scene"
+   ]
+  },
+  {
+   "number": 278,
+   "branch": "native/223-spatial",
+   "head": "4594bde07508fc70ceca7287c3f73853a65a894b",
+   "baseBranch": "native/224-scene",
+   "base": "70f4fdbf696acb81b4a6f8da7ccbfb3fbe7611ac",
+   "dependsOn": [
+    263
+   ],
+   "packages": [
+    "cargo:sceno-spatial"
+   ]
+  },
+  {
+   "number": 284,
+   "branch": "native/230-constraints",
+   "head": "5f0390061afdf6b0cdb82e818d385a3bf4341266",
+   "baseBranch": "native/223-spatial",
+   "base": "4594bde07508fc70ceca7287c3f73853a65a894b",
+   "dependsOn": [
+    278
+   ],
+   "packages": [
+    "cargo:sceno-constraints"
+   ]
+  },
+  {
+   "number": 286,
+   "branch": "native/231-interop",
+   "head": "d52a1345874708487e2b2593fa008d8723753ff3",
+   "baseBranch": "native/230-constraints",
+   "base": "5f0390061afdf6b0cdb82e818d385a3bf4341266",
+   "dependsOn": [
+    284
+   ],
+   "packages": [
+    "cargo:sceno-interop"
+   ]
+  },
+  {
+   "number": 298,
+   "branch": "native/221-proofs",
+   "head": "18881d32e4cfcdbe872008ce34bd60bc5ea1b15d",
+   "baseBranch": "native/231-interop",
+   "base": "d52a1345874708487e2b2593fa008d8723753ff3",
+   "dependsOn": [
+    286
+   ],
+   "packages": []
+  },
+  {
+   "number": 299,
+   "branch": "native/224-sight",
+   "head": "9dc1c871268899698a5044d41c0f5aea1a0edbf9",
+   "baseBranch": "native/221-proofs",
+   "base": "18881d32e4cfcdbe872008ce34bd60bc5ea1b15d",
+   "dependsOn": [
+    298
+   ],
+   "packages": []
+  },
+  {
+   "number": 302,
+   "branch": "native/230-open",
+   "head": "4f0b4969089c63c31bc5bdca9da6c87cc98d330b",
+   "baseBranch": "native/224-sight",
+   "base": "9dc1c871268899698a5044d41c0f5aea1a0edbf9",
+   "dependsOn": [
+    299
+   ],
+   "packages": []
+  },
+  {
+   "number": 304,
+   "branch": "native/231-cad-trial",
+   "head": "2cd75e9003797c062ee90e0a65c34e7a8df174e3",
+   "baseBranch": "native/230-open",
+   "base": "4f0b4969089c63c31bc5bdca9da6c87cc98d330b",
+   "dependsOn": [
+    302
+   ],
+   "packages": []
+  },
+  {
+   "number": 261,
+   "branch": "s06/native-protocol",
+   "head": "64825565ffb56f6d2f47b188da4f0a48e7554953",
+   "baseBranch": "main",
+   "base": "42bf2e533b61aeea62765c919a43f06a724b6461",
+   "dependsOn": [],
+   "packages": []
+  },
+  {
+   "number": 262,
+   "branch": "s06/native-protocol-rust",
+   "head": "d35da34c4ae6f3c44501f534221fa20ef103b78f",
+   "baseBranch": "native/217-workspace",
+   "base": "ef483d8661c3fc4e3e681b886c21f5c0e40e0db1",
+   "dependsOn": [
+    254
+   ],
+   "packages": [
+    "cargo:sceno-ffi",
+    "cargo:sceno-protocol",
+    "cargo:sceno-types"
+   ]
+  },
+  {
+   "number": 269,
+   "branch": "s06/native-benchmarks",
+   "head": "9b46ae2eaa48cde1d709bdde548906c38735ad4d",
+   "baseBranch": "s06/native-protocol",
+   "base": "3667373de9527b226c40f31baf5c97b7cc77ccda",
+   "dependsOn": [
+    261
+   ],
+   "packages": []
+  },
+  {
+   "number": 279,
+   "branch": "s06/native-service",
+   "head": "824971884390f56bf3a2d48f327e986c48021d1f",
+   "baseBranch": "s06/native-benchmarks",
+   "base": "9b46ae2eaa48cde1d709bdde548906c38735ad4d",
+   "dependsOn": [
+    269
+   ],
+   "packages": [
+    "cargo:sceno-geometry"
+   ]
+  },
+  {
+   "number": 250,
+   "branch": "native/admission",
+   "head": "8b2c188ba19ce1dcdecf28794ad5ab18689904d3",
+   "baseBranch": "main",
+   "base": "42bf2e533b61aeea62765c919a43f06a724b6461",
+   "dependsOn": [],
+   "packages": []
+  },
+  {
+   "number": 258,
+   "branch": "native/supervisor",
+   "head": "ef144d29f4a38809125111445e7b1a45572be32f",
+   "baseBranch": "main",
+   "base": "42bf2e533b61aeea62765c919a43f06a724b6461",
+   "dependsOn": [],
+   "packages": []
+  },
+  {
+   "number": 264,
+   "branch": "native/llama-cpp",
+   "head": "76f0bef160d7a18a60f6bbe7facbf386b022359e",
+   "baseBranch": "main",
+   "base": "42bf2e533b61aeea62765c919a43f06a724b6461",
+   "dependsOn": [],
+   "packages": []
+  },
+  {
+   "number": 268,
+   "branch": "native/mlx",
+   "head": "5378b6460426ec527ae5157c131d10c1589b87fe",
+   "baseBranch": "main",
+   "base": "42bf2e533b61aeea62765c919a43f06a724b6461",
+   "dependsOn": [],
+   "packages": []
+  },
+  {
+   "number": 280,
+   "branch": "native/vllm",
+   "head": "2607ee26437f3029b732ed08925070499d705091",
+   "baseBranch": "main",
+   "base": "42bf2e533b61aeea62765c919a43f06a724b6461",
+   "dependsOn": [],
+   "packages": []
+  },
+  {
+   "number": 281,
+   "branch": "native/selection",
+   "head": "f9d9a95ffd4986c9b95768b86f8ee535aa7d0458",
+   "baseBranch": "main",
+   "base": "42bf2e533b61aeea62765c919a43f06a724b6461",
+   "dependsOn": [],
+   "packages": []
+  },
+  {
+   "number": 305,
+   "branch": "native/first-run",
+   "head": "549038ce0f53ef6b2a42f39ff933fb8e5e32efbb",
+   "baseBranch": "native/selection",
+   "base": "f9d9a95ffd4986c9b95768b86f8ee535aa7d0458",
+   "dependsOn": [
+    281
+   ],
+   "packages": []
+  },
+  {
+   "number": 252,
+   "branch": "claude/237-ray-boxes",
+   "head": "fb305c672be0849004e2778fc9d776627373122f",
+   "baseBranch": "main",
+   "base": "42bf2e533b61aeea62765c919a43f06a724b6461",
+   "dependsOn": [],
+   "packages": []
+  },
+  {
+   "number": 251,
+   "branch": "claude/216-gpu-capabilities",
+   "head": "dab0b759e0d87e6dcefc79371683c89f721c0a47",
+   "baseBranch": "main",
+   "base": "42bf2e533b61aeea62765c919a43f06a724b6461",
+   "dependsOn": [],
+   "packages": [
+    "cargo:sceno-gpu"
+   ]
+  },
+  {
+   "number": 257,
+   "branch": "claude/238-simulation",
+   "head": "5f5fe6d4cf8a372a849e242cfb4fc2658a222336",
+   "baseBranch": "main",
+   "base": "42bf2e533b61aeea62765c919a43f06a724b6461",
+   "dependsOn": [],
+   "packages": [
+    "cargo:sceno-simulation"
+   ]
+  },
+  {
+   "number": 266,
+   "branch": "claude/241-temporal",
+   "head": "117b4cef08cf9619090b5add4fb0fdbbd4c30efc",
+   "baseBranch": "main",
+   "base": "42bf2e533b61aeea62765c919a43f06a724b6461",
+   "dependsOn": [],
+   "packages": [
+    "cargo:sceno-temporal"
+   ]
+  },
+  {
+   "number": 267,
+   "branch": "claude/239-render",
+   "head": "ef939317882a9b07f4bb426dce1891d90895e6de",
+   "baseBranch": "main",
+   "base": "42bf2e533b61aeea62765c919a43f06a724b6461",
+   "dependsOn": [],
+   "packages": []
+  },
+  {
+   "number": 282,
+   "branch": "claude/244-worker",
+   "head": "0f0983e5fba43d577f6c4577886c87398fcb4fe4",
+   "baseBranch": "main",
+   "base": "42bf2e533b61aeea62765c919a43f06a724b6461",
+   "dependsOn": [],
+   "packages": [
+    "cargo:sceno-gpu",
+    "cargo:sceno-job",
+    "cargo:sceno-simulation"
+   ]
+  },
+  {
+   "number": 271,
+   "branch": "claude/215-ml-foundation",
+   "head": "60b0dbd8c71e1f2b6b0f2ffc5d235a9c85542526",
+   "baseBranch": "main",
+   "base": "42bf2e533b61aeea62765c919a43f06a724b6461",
+   "dependsOn": [],
+   "packages": [
+    "python:scenographist-ml",
+    "python:scenographist-ml-cuda"
+   ]
+  },
+  {
+   "number": 300,
+   "branch": "claude/246-scene-pipeline",
+   "head": "21c4de0f0a3bf9854cd059ba38a84db7748beb58",
+   "baseBranch": "claude/246-tool-grounded-planner",
+   "base": "b505c399fc767f3906e266772a88c6cef65fe289",
+   "dependsOn": [
+    275
+   ],
+   "packages": []
+  },
+  {
+   "number": 272,
+   "branch": "claude/226-scene-cue-data",
+   "head": "1b109ae69449cdba638e166ca4ef315aa00dff6c",
+   "baseBranch": "claude/215-ml-foundation",
+   "base": "60b0dbd8c71e1f2b6b0f2ffc5d235a9c85542526",
+   "dependsOn": [
+    271
+   ],
+   "packages": []
+  },
+  {
+   "number": 273,
+   "branch": "claude/233-baseline-planner",
+   "head": "2994d62c6e93eaf14e70e3a10291be672b24f6e2",
+   "baseBranch": "claude/226-scene-cue-data",
+   "base": "1b109ae69449cdba638e166ca4ef315aa00dff6c",
+   "dependsOn": [
+    272
+   ],
+   "packages": []
+  },
+  {
+   "number": 274,
+   "branch": "claude/243-compact-ranker",
+   "head": "226f64673f3fff03f8d1ed8810b7d7951da17c24",
+   "baseBranch": "claude/233-baseline-planner",
+   "base": "2994d62c6e93eaf14e70e3a10291be672b24f6e2",
+   "dependsOn": [
+    273
+   ],
+   "packages": []
+  },
+  {
+   "number": 275,
+   "branch": "claude/246-tool-grounded-planner",
+   "head": "b505c399fc767f3906e266772a88c6cef65fe289",
+   "baseBranch": "claude/243-compact-ranker",
+   "base": "226f64673f3fff03f8d1ed8810b7d7951da17c24",
+   "dependsOn": [
+    274
+   ],
+   "packages": []
+  },
+  {
+   "number": 276,
+   "branch": "claude/236-reading-drawings",
+   "head": "948727c3c869d6c3cd3199df15c8de624e8368fc",
+   "baseBranch": "claude/215-ml-foundation",
+   "base": "60b0dbd8c71e1f2b6b0f2ffc5d235a9c85542526",
+   "dependsOn": [
+    271
+   ],
+   "packages": []
+  },
+  {
+   "number": 265,
+   "branch": "claude/eager-dijkstra-d74moj-ingest",
+   "head": "902c8c639838827d6f4697bb1a83d8cf4f22508e",
+   "baseBranch": "main",
+   "base": "42bf2e533b61aeea62765c919a43f06a724b6461",
+   "dependsOn": [],
+   "packages": [
+    "python:scenographist-ml"
+   ]
+  },
+  {
+   "number": 256,
+   "branch": "claude/eager-dijkstra-d74moj-native",
+   "head": "6bf5f9af387686c53d91153ac4abbe505dfdcf0b",
+   "baseBranch": "main",
+   "base": "42bf2e533b61aeea62765c919a43f06a724b6461",
+   "dependsOn": [],
+   "packages": [
+    "cargo:sceno-ffi",
+    "cargo:sceno-index",
+    "cargo:sceno-types"
+   ]
+  },
+  {
+   "number": 270,
+   "branch": "claude/eager-dijkstra-d74moj-hybrid",
+   "head": "7f45318cf003da2d40003aaf3d7f7359d31bc445",
+   "baseBranch": "main",
+   "base": "42bf2e533b61aeea62765c919a43f06a724b6461",
+   "dependsOn": [],
+   "packages": [
+    "cargo:sceno-retrieval"
+   ]
+  },
+  {
+   "number": 277,
+   "branch": "claude/eager-dijkstra-d74moj-embed",
+   "head": "e98d38bdd94fbcf303aa24e6540c9a87c458ee8f",
+   "baseBranch": "main",
+   "base": "42bf2e533b61aeea62765c919a43f06a724b6461",
+   "dependsOn": [],
+   "packages": []
+  },
+  {
+   "number": 283,
+   "branch": "claude/eager-dijkstra-d74moj-context",
+   "head": "a9330df2c5eb7040b9081e557a34806c1ab413b6",
+   "baseBranch": "main",
+   "base": "42bf2e533b61aeea62765c919a43f06a724b6461",
+   "dependsOn": [],
+   "packages": []
+  },
+  {
+   "number": 285,
+   "branch": "claude/eager-dijkstra-d74moj-agents",
+   "head": "95eec76ecc2c04fb0d29fbf6fcaf2ddaeec0af61",
+   "baseBranch": "main",
+   "base": "42bf2e533b61aeea62765c919a43f06a724b6461",
+   "dependsOn": [],
+   "packages": []
+  },
+  {
+   "number": 303,
+   "branch": "claude/eager-dijkstra-d74moj-incident",
+   "head": "a2d6e890862a73db679f359fd1921ac6c81b3da6",
+   "baseBranch": "main",
+   "base": "42bf2e533b61aeea62765c919a43f06a724b6461",
+   "dependsOn": [],
+   "packages": []
+  }
+ ],
+ "stages": [
+  {
+   "id": "node-packages",
+   "needs": [],
+   "command": [
+    "npm",
+    "ci",
+    "--ignore-scripts",
+    "--offline",
+    "--no-audit",
+    "--no-fund"
+   ],
+   "timeoutMs": 600000
+  },
+  {
+   "id": "node-check",
+   "needs": [
+    "node-packages"
+   ],
+   "command": [
+    "npm",
+    "run",
+    "check"
+   ],
+   "timeoutMs": 600000
+  },
+  {
+   "id": "node-doctor",
+   "needs": [
+    "node-packages"
+   ],
+   "command": [
+    "npm",
+    "run",
+    "--silent",
+    "cli",
+    "--",
+    "doctor",
+    "--offline",
+    "--fixture"
+   ],
+   "timeoutMs": 600000
+  },
+  {
+   "id": "rust-workspace-debug",
+   "needs": [],
+   "folder": "native",
+   "command": [
+    "sh",
+    "-ec",
+    "cargo fmt --check; cargo clippy --locked --all-targets -- -D warnings; cargo test --locked"
+   ],
+   "timeoutMs": 1200000
+  },
+  {
+   "id": "rust-workspace-release",
+   "needs": [],
+   "folder": "native",
+   "command": [
+    "sh",
+    "-ec",
+    "cargo build --locked --release; cargo test --locked --release"
+   ],
+   "timeoutMs": 1200000
+  },
+  {
+   "id": "rust-job-debug",
+   "needs": [],
+   "folder": "native/crates/sceno-job",
+   "command": [
+    "sh",
+    "-ec",
+    "cargo fmt --check; cargo clippy --locked --all-targets -- -D warnings; cargo test --locked"
+   ],
+   "timeoutMs": 1200000
+  },
+  {
+   "id": "rust-job-release",
+   "needs": [],
+   "folder": "native/crates/sceno-job",
+   "command": [
+    "sh",
+    "-ec",
+    "cargo build --locked --release; cargo test --locked --release"
+   ],
+   "timeoutMs": 1200000
+  },
+  {
+   "id": "rust-simulation-debug",
+   "needs": [],
+   "folder": "native/crates/sceno-simulation",
+   "command": [
+    "sh",
+    "-ec",
+    "cargo fmt --check; cargo clippy --locked --all-targets -- -D warnings; cargo test --locked"
+   ],
+   "timeoutMs": 1200000
+  },
+  {
+   "id": "rust-simulation-release",
+   "needs": [],
+   "folder": "native/crates/sceno-simulation",
+   "command": [
+    "sh",
+    "-ec",
+    "cargo build --locked --release; cargo test --locked --release"
+   ],
+   "timeoutMs": 1200000
+  },
+  {
+   "id": "rust-temporal-debug",
+   "needs": [],
+   "folder": "native/crates/sceno-temporal",
+   "command": [
+    "sh",
+    "-ec",
+    "cargo fmt --check; cargo clippy --locked --all-targets -- -D warnings; cargo test --locked"
+   ],
+   "timeoutMs": 1200000
+  },
+  {
+   "id": "rust-temporal-release",
+   "needs": [],
+   "folder": "native/crates/sceno-temporal",
+   "command": [
+    "sh",
+    "-ec",
+    "cargo build --locked --release; cargo test --locked --release"
+   ],
+   "timeoutMs": 1200000
+  },
+  {
+   "id": "rust-gpu-debug",
+   "needs": [],
+   "folder": "native/crates/sceno-gpu",
+   "command": [
+    "sh",
+    "-ec",
+    "cargo fmt --check; cargo clippy --locked --all-targets -- -D warnings; cargo test --locked"
+   ],
+   "timeoutMs": 1200000
+  },
+  {
+   "id": "rust-gpu-release-software",
+   "needs": [],
+   "folder": "native/crates/sceno-gpu",
+   "command": [
+    "sh",
+    "-ec",
+    "cargo test --locked --release --features device-tests"
+   ],
+   "device": "software",
+   "timeoutMs": 1200000
+  },
+  {
+   "id": "python-packages",
+   "needs": [],
+   "folder": "ml",
+   "command": [
+    "uv",
+    "sync",
+    "--locked",
+    "--offline"
+   ],
+   "timeoutMs": 600000
+  },
+  {
+   "id": "python-lint",
+   "needs": [
+    "python-packages"
+   ],
+   "folder": "ml",
+   "command": [
+    "sh",
+    "-ec",
+    "uv run --locked --offline ruff check .; uv run --locked --offline ruff format --check ."
+   ],
+   "timeoutMs": 600000
+  },
+  {
+   "id": "python-types",
+   "needs": [
+    "python-packages"
+   ],
+   "folder": "ml",
+   "command": [
+    "uv",
+    "run",
+    "--locked",
+    "--offline",
+    "mypy"
+   ],
+   "timeoutMs": 600000
+  },
+  {
+   "id": "python-tests",
+   "needs": [
+    "python-packages"
+   ],
+   "folder": "ml",
+   "command": [
+    "uv",
+    "run",
+    "--locked",
+    "--offline",
+    "pytest",
+    "-q"
+   ],
+   "timeoutMs": 1200000
+  },
+  {
+   "id": "protocol-python",
+   "needs": [
+    "node-packages"
+   ],
+   "folder": "ml",
+   "command": [
+    "sh",
+    "-ec",
+    "PYTHONPATH=src python3 -W error -m unittest tests.protocol.test_vectors tests.protocol.test_serve"
+   ],
+   "timeoutMs": 600000
+  },
+  {
+   "id": "protocol-rust",
+   "needs": [
+    "node-packages",
+    "rust-workspace-debug"
+   ],
+   "command": [
+    "sh",
+    "-ec",
+    "(cd native; cargo build --locked -p sceno-protocol --example fixture); node bin/run.mjs scripts/native-vectors.ts; SCENO_NATIVE_FIXTURE=\"$PWD/native/target/debug/examples/fixture\" node bin/run-tests.mjs tests/native/worker.test.ts"
+   ],
+   "timeoutMs": 600000
+  },
+  {
+   "id": "node-tests",
+   "needs": [
+    "node-packages",
+    "rust-workspace-release"
+   ],
+   "command": [
+    "node",
+    "bin/run-tests.mjs"
+   ],
+   "timeoutMs": 1800000
+  },
+  {
+   "id": "product-tests",
+   "needs": [
+    "node-packages",
+    "rust-workspace-release"
+   ],
+   "command": [
+    "node",
+    "bin/run-tests.mjs"
+   ],
+   "env": {
+    "CLOUDFLARE_ALL_BRANCHES": "1"
+   },
+   "product": "pinned",
+   "timeoutMs": 1800000
+  }
+ ]
+}
