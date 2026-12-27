@@ -12,23 +12,28 @@ A step holds its stage, ID, project, purpose and epoch, and for every source beh
 
 ## The contract
 
-- **Ask before every release.** `live` and `release` ask the authority again about every source. No answer, an unknown step or a missing link means no.
-- **A withdrawal counts at once.** It is on the disk before `withdraw` returns, and `live` says no from then on, however long the workers take to forget. `evicted` resolves when they have.
+- **Ask before every release.** `live` and `release` ask the authority again about every source. No answer, an unknown step or a missing link means no. An authority that can't be read stops the output for that time and ends nothing.
+- **A withdrawal counts at once.** It is on the disk before `withdraw` returns, and `live` says no from then on, however long the workers take to forget. `evicted` resolves when they have. A worker that is stuck fails after 10 seconds and holds up no other.
+- **News may come before the authority knows.** It still ends the permission that the authority gives, unless an older one is known that the news may be about.
+- **A step never loses a source** by being noted again. The ID of a step has to cover its content.
+- **An epoch never goes back.** The highest one is in the journal, and a lower one is refused.
+- **If a withdrawal can't be written down**, `withdraw` throws, nothing more is released, and the workers are told as long as the process runs. Give the news again after opening the journal anew.
 - **Lost news does no harm.** `live` finds a withdrawal that nobody reported, and writes it down.
 - **A permission is one decision.** The same bytes under a new decision have a new ID. Old steps stay ended, and the ID of an ended proposal, receipt or note is never accepted again. Everything has to be made and approved anew. Late news about the old decision also ends what was made since. This costs work, never safety.
 - **A new epoch** ends every step except memory, whose sources are asked for by themselves.
 - **After a restart** `settle` tells the workers again about every withdrawal that they may have missed. They may hear it twice.
-- **An altered journal** is refused as a whole. Half a last line, from a crash, is dropped: nobody was told that it counted.
+- **A damaged journal** is refused as a whole. Half a last line, from a crash, is dropped: nobody was told that it counted. The check has no key, so whoever may write the file can still cut whole lines off its end.
+- **One opener at a time.** A lock file holds the process ID, and one left by a crash is taken over.
 
 The memory reader takes `Lineage.live` as its option `origin`. With it, a note whose origin nobody recorded isn't recalled.
 
 ## An example
 
-`explain` says why something ended, without naming the source:
+`explain` says why something ended. It numbers the sources and names none:
 
 ```json
 { "stage": "memory", "state": "withdrawn",
-  "because": ["source 2d711642, revision 6b86b273, right to cite"], "through": ["receipt"] }
+  "because": ["source 1 of 2, right to cite"], "through": ["receipt"] }
 ```
 
 ## The tests
@@ -47,12 +52,18 @@ It takes about a minute and fails if a program is missing. It runs everything tw
 
 `contracts/research/withdrawal-cases.v1.json` names nine moments and four ways, so 36 cases. In each, two projects hold the same bytes, and one of two files is withdrawn in one project. Then:
 
-- the request that was under way is refused;
-- every step that rested on the file stays ended, also after a restart of all programs;
+- the request that was under way is refused, and nothing leaves after the withdrawal;
+- every step that rested on the file has ended, and every other one stands;
+- after a restart of all programs the journal alone knows this, even with an authority that says yes again;
+- the workers were told of every projection and search that held the file, and the Python worker has let go;
 - a new request gives exactly what a project gives that never had the file: texts, places, scores, counts, receipts and notes;
 - the other project loses nothing.
 
-Measured on 27 December 2026 on a shared machine with 4 cores, lowest and highest of four runs. The highest came while other work filled the machine:
+Two things the cases don't show. In the restart cases the programs are killed, which alone would stop the request. And a new request doesn't read a withdrawn file again, which here the test decides and not the product.
+
+A second reviewer, a language model, broke the code on purpose, and the first version of these tests still passed. With the same three faults put in again, 26, 27 and 9 tests fail now: steps that always count as live, workers that are never told, and a journal that forgets its withdrawals.
+
+Measured on 27 December 2026 on a shared machine with 4 cores, lowest and highest of four runs before the last repairs. Two runs after them gave the same picture, with 4 to 11 ms until the workers had forgotten. The highest came while other work filled the machine:
 
 | | 10 records | 1,000 records |
 | --- | --- | --- |
@@ -72,9 +83,11 @@ The memory is that of the whole processes, with the test runner.
 
 - The chain is put together in the tests. No service does it yet: #222 brings the transport, #219 an approved encoder.
 - What has already left the system can't be called back. The record can say which results those were.
-- One process writes a journal. An older copy of it doesn't know later withdrawals, but `live` asks the authority, so nothing returns unless the authority is wrong too.
-- `compact` removes ended steps before a decision once the workers have forgotten them. Ended proposals, receipts and notes stay for ever, as digests.
-- A journal takes 200,000 steps and 256 MB. Then `record` refuses, and nothing new is released.
+- An older copy of it doesn't know later withdrawals, but `live` asks the authority, so nothing returns unless the authority is wrong too.
+- `compact` removes ended steps before a decision once the workers have forgotten them. Steps of an older epoch go one round later. Ended proposals, receipts and notes stay for ever, as digests.
+- A journal takes 200,000 steps and 256 MB. The last 64 MB are kept for withdrawals. Then `record` refuses, and what stands stays usable.
+- Somebody who takes a withdrawal back without a new date of decision gives the old decision again. If nobody asked in between, this can't be seen.
+- If news about a second withdrawal comes before the authority knows, it looks like late news about the first. What was made has ended, but new steps are possible until the authority says no.
 
 ## Turn it off
 

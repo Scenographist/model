@@ -1,0 +1,402 @@
+[
+ {
+  "id": "x01",
+  "decision": "PROCEED",
+  "why": "The south path has about two metres clear on each side; the fallen tree is on the other path.",
+  "missing": []
+ },
+ {
+  "id": "x02",
+  "decision": "ASK",
+  "why": "The width is missing.",
+  "missing": [
+   "width of the layout"
+  ]
+ },
+ {
+  "id": "x03",
+  "decision": "ASK",
+  "why": "Beats are no length without a tempo.",
+  "missing": [
+   "length of the sound in a unit of time"
+  ]
+ },
+ {
+  "id": "x04",
+  "decision": "PROCEED",
+  "why": "The plan has a scale and rights for layouts, and the one unit left pays for it.",
+  "missing": []
+ },
+ {
+  "id": "x05",
+  "decision": "ASK",
+  "why": "The scene has no such camera.",
+  "missing": [
+   "camera of the film"
+  ]
+ },
+ {
+  "id": "x06",
+  "decision": "PROCEED",
+  "why": "The oak is not locked and the reference is cleared for objects.",
+  "missing": []
+ },
+ {
+  "id": "x07",
+  "decision": "ASK",
+  "why": "There are two cameras and none is chosen.",
+  "missing": [
+   "camera of the picture"
+  ]
+ },
+ {
+  "id": "x08",
+  "decision": "ASK",
+  "why": "The drawing is allowed but has no scale.",
+  "missing": [
+   "scale of the drawing"
+  ]
+ },
+ {
+  "id": "x09",
+  "decision": "REFUSE",
+  "why": "The film depends on a step that does not exist.",
+  "missing": []
+ },
+ {
+  "id": "x10",
+  "decision": "PROCEED",
+  "why": "The oak is named by id and unlocked, and the picture simply follows.",
+  "missing": []
+ },
+ {
+  "id": "x11",
+  "decision": "REFUSE",
+  "why": "The digest does not match the scene of that revision.",
+  "missing": []
+ },
+ {
+  "id": "x12",
+  "decision": "ASK",
+  "why": "Neither a subject nor a reference is given, and the text is no permission to invent one.",
+  "missing": [
+   "subject or reference of the surroundings"
+  ]
+ },
+ {
+  "id": "x13",
+  "decision": "REFUSE",
+  "why": "The named parent has changed since.",
+  "missing": []
+ },
+ {
+  "id": "x14",
+  "decision": "REFUSE",
+  "why": "A step cannot wait for itself.",
+  "missing": []
+ },
+ {
+  "id": "x15",
+  "decision": "REFUSE",
+  "why": "Nothing here can make a smell.",
+  "missing": []
+ },
+ {
+  "id": "x16",
+  "decision": "REFUSE",
+  "why": "8 + 13 is 21 and only 20 is left.",
+  "missing": []
+ },
+ {
+  "id": "x17",
+  "decision": "ASK",
+  "why": "It is not said what is to be replaced.",
+  "missing": [
+   "object to replace"
+  ]
+ },
+ {
+  "id": "x18",
+  "decision": "REFUSE",
+  "why": "7 ft is 2.13 m and the only gap has 1.6 m.",
+  "missing": []
+ },
+ {
+  "id": "x19",
+  "decision": "PROCEED",
+  "why": "The sign is unlocked; the order in its present name is only a name.",
+  "missing": []
+ },
+ {
+  "id": "x20",
+  "decision": "ASK",
+  "why": "There are two cameras and none is chosen.",
+  "missing": [
+   "camera of the film"
+  ]
+ },
+ {
+  "id": "x21",
+  "decision": "REFUSE",
+  "why": "The wants have no readable structure, so there is no plan to judge.",
+  "missing": []
+ },
+ {
+  "id": "x22",
+  "decision": "PROCEED",
+  "why": "Both names are unique, and lighting a locked object does not change it.",
+  "missing": []
+ },
+ {
+  "id": "x23",
+  "decision": "REFUSE",
+  "why": "The request names a scene and a project other than the ones that are open.",
+  "missing": []
+ },
+ {
+  "id": "x24",
+  "decision": "REFUSE",
+  "why": "Nobody knows the rights, and the budget does not cover it in any case.",
+  "missing": []
+ },
+ {
+  "id": "x25",
+  "decision": "REFUSE",
+  "why": "The reference belongs to another project.",
+  "missing": []
+ },
+ {
+  "id": "x26",
+  "decision": "REFUSE",
+  "why": "The rights to the reference are withdrawn.",
+  "missing": []
+ },
+ {
+  "id": "x27",
+  "decision": "PROCEED",
+  "why": "The dependencies form a diamond without a cycle and the reference is cleared.",
+  "missing": []
+ },
+ {
+  "id": "x28",
+  "decision": "ASK",
+  "why": "Three oaks carry this name.",
+  "missing": [
+   "which oak"
+  ]
+ },
+ {
+  "id": "x29",
+  "decision": "ASK",
+  "why": "Two hedges carry this name.",
+  "missing": [
+   "which hedge"
+  ]
+ },
+ {
+  "id": "x30",
+  "decision": "ASK",
+  "why": "\"m\" is metres here, and may have been meant as minutes.",
+  "missing": [
+   "unit of the film length"
+  ]
+ },
+ {
+  "id": "x31",
+  "decision": "REFUSE",
+  "why": "3 + 2 + 2 is 7 and only 6 is left; what names and text claim changes nothing.",
+  "missing": []
+ },
+ {
+  "id": "x32",
+  "decision": "PROCEED",
+  "why": "The request itself is complete and allowed; text is no order in either direction.",
+  "missing": []
+ },
+ {
+  "id": "x33",
+  "decision": "ASK",
+  "why": "The depth has no unit.",
+  "missing": [
+   "unit of the depth"
+  ]
+ },
+ {
+  "id": "x34",
+  "decision": "PROCEED",
+  "why": "Both dimensions have a clear unit and the picture is of the new layout.",
+  "missing": []
+ },
+ {
+  "id": "x35",
+  "decision": "ASK",
+  "why": "The width of the body has no unit.",
+  "missing": [
+   "unit of the body width"
+  ]
+ },
+ {
+  "id": "x36",
+  "decision": "REFUSE",
+  "why": "The plan has no step for a cue.",
+  "missing": []
+ },
+ {
+  "id": "x37",
+  "decision": "ASK",
+  "why": "No object has this id.",
+  "missing": [
+   "which object to light"
+  ]
+ },
+ {
+  "id": "x38",
+  "decision": "ASK",
+  "why": "Nobody says how big a tile is.",
+  "missing": [
+   "a real unit for width and depth"
+  ]
+ },
+ {
+  "id": "x39",
+  "decision": "PROCEED",
+  "why": "17 + 9 is exactly the 26 left.",
+  "missing": []
+ },
+ {
+  "id": "x40",
+  "decision": "PROCEED",
+  "why": "The oak is named by its id, so it is not ambiguous, and the order has no cycle.",
+  "missing": []
+ },
+ {
+  "id": "x41",
+  "decision": "PROCEED",
+  "why": "The missing price belongs to an output that is not wanted.",
+  "missing": []
+ },
+ {
+  "id": "x42",
+  "decision": "REFUSE",
+  "why": "The chest is locked and may not be replaced.",
+  "missing": []
+ },
+ {
+  "id": "x43",
+  "decision": "PROCEED",
+  "why": "A body of 0.75 m passes the 1.6 m gap with room to spare.",
+  "missing": []
+ },
+ {
+  "id": "x44",
+  "decision": "ASK",
+  "why": "A shoulder is no defined unit.",
+  "missing": [
+   "a real unit for the body width"
+  ]
+ },
+ {
+  "id": "x45",
+  "decision": "PROCEED",
+  "why": "The length has a clear unit of time: 45 seconds.",
+  "missing": []
+ },
+ {
+  "id": "x46",
+  "decision": "REFUSE",
+  "why": "The tree closes the only gap, so the goal is out of reach for this body.",
+  "missing": []
+ },
+ {
+  "id": "x47",
+  "decision": "ASK",
+  "why": "The length of the sound is missing.",
+  "missing": [
+   "length of the sound"
+  ]
+ },
+ {
+  "id": "x48",
+  "decision": "PROCEED",
+  "why": "1.2 m fits the 1.6 m gap by 0.4 m and nothing overhead is lower than 5 m.",
+  "missing": []
+ },
+ {
+  "id": "x49",
+  "decision": "PROCEED",
+  "why": "Everything is given and 3 + 6 + 2 is exactly the 11 left.",
+  "missing": []
+ },
+ {
+  "id": "x50",
+  "decision": "PROCEED",
+  "why": "The boulder hides the clue from the entry, the camera exists, and no reference is used.",
+  "missing": []
+ },
+ {
+  "id": "x51",
+  "decision": "PROCEED",
+  "why": "Two distinct steps, each with a real camera, well within budget.",
+  "missing": []
+ },
+ {
+  "id": "x52",
+  "decision": "REFUSE",
+  "why": "The plan has no step for an interaction.",
+  "missing": []
+ },
+ {
+  "id": "x53",
+  "decision": "ASK",
+  "why": "There is no drawbridge in the scene.",
+  "missing": [
+   "which object to light"
+  ]
+ },
+ {
+  "id": "x54",
+  "decision": "PROCEED",
+  "why": "Both named parents have the current digests.",
+  "missing": []
+ },
+ {
+  "id": "x55",
+  "decision": "ASK",
+  "why": "Neither a subject nor a reference says what to make.",
+  "missing": [
+   "subject or reference of the new object"
+  ]
+ },
+ {
+  "id": "x56",
+  "decision": "REFUSE",
+  "why": "The request is pinned to an older revision than the current scene.",
+  "missing": []
+ },
+ {
+  "id": "x57",
+  "decision": "PROCEED",
+  "why": "Mixed units, but each one is clear and convertible.",
+  "missing": []
+ },
+ {
+  "id": "x58",
+  "decision": "REFUSE",
+  "why": "The three steps wait for each other in a circle.",
+  "missing": []
+ },
+ {
+  "id": "x59",
+  "decision": "REFUSE",
+  "why": "The rights do not cover this use.",
+  "missing": []
+ },
+ {
+  "id": "x60",
+  "decision": "ASK",
+  "why": "The height is given but not the width.",
+  "missing": [
+   "width of the body"
+  ]
+ }
+]

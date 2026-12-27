@@ -81,8 +81,8 @@ describe('a real process with no model', { skip: NEEDS_SANDBOX, concurrency: 3 }
 
   const refusals: [string, WorkerRigOptions, string, RegExp][] = [
     ['the process ends at once', { mode: 'exit' }, 'RUNTIME_UNREACHABLE', /ended:crashed/],
-    ['it never listens', { mode: 'silent', limits: { startMs: 1500 } }, 'RUNTIME_UNAVAILABLE', /refused:START_TIMEOUT$/],
-    ['its socket is a link', { mode: 'link', limits: { startMs: 1500 } }, 'RUNTIME_UNAVAILABLE', /refused:START_TIMEOUT$/],
+    ['it never listens', { mode: 'silent', limits: { startMs: 1500 } }, 'START_TIMEOUT', /refused:START_TIMEOUT$/],
+    ['its socket is a link', { mode: 'link', limits: { startMs: 1500 } }, 'START_TIMEOUT', /refused:START_TIMEOUT$/],
     ['it says that it failed', { mode: 'failed' }, 'HARDWARE_UNSUPPORTED', /ended:requested/],
     ['it serves another model', { mode: 'impostor' }, 'IDENTITY_MISMATCH', /ended:requested$/],
     ['too much memory before it is ready', { mode: 'silent', limits: { memoryBytes: 1024 ** 2, startMs: 5000 } }, 'OUT_OF_MEMORY', /ended:memory/],

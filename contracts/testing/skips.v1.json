@@ -1067,7 +1067,9 @@
    "file": "tests/production/render/offline-drawn.test.ts",
    "tests": [
     "a GPU is refused, and never replaced by the CPU",
+    "a scene with more to compare than the limit is drawn and called incomplete",
     "a still repeats exactly, and one drawn wrong is rejected however alike the whole picture is",
+    "a strip narrower than the grid of looked-at pixels is found, and what was not looked at is said",
     "brightness and place agree with sums done by hand",
     "surfaces in the same place are refused where the camera sees them",
     "textures, spots, glow, metal, background, near and far agree with sums done by hand",
@@ -1104,7 +1106,15 @@
    ],
    "issue": 239,
    "status": "ran and passed with Blender 5.3.1 and three.js r187 on a CPU, 27 December 2026",
-   "remedy": "none for the code; docs/gpu/render.md has the command"
+   "remedy": "none for the code; docs/gpu/render.md has the command",
+   "withRenderer": {
+    "tests": [
+     "three.js and Cycles show the same objects in the same places, and the same direct light"
+    ],
+    "reasons": [
+     "SCENO_PRODUCT_PATH is not set"
+    ]
+   }
   },
   {
    "file": "tests/production/render/offline-sandbox.test.ts",

@@ -147,6 +147,63 @@ impl Samples {
     }
 }
 
+/// Musical time: pulses, so many to a quarter note, under tempos in whole microseconds for a quarter note, as a MIDI file
+/// holds them. A tempo may change anywhere: the time of a change is kept as a fraction and only the answer is rounded.
+#[derive(Clone, Debug)]
+pub struct Tempo {
+    /// Fractions of a tick in one tick. All times here are whole numbers of them.
+    parts_of_tick: u64,
+    /// First pulse, its time, and the length of a pulse from there on.
+    changes: Vec<(u64, u128, u64)>,
+}
+
+impl Tempo {
+    /// `changes` names the first pulse of each tempo, the first from pulse 0.
+    ///
+    /// # Errors
+    /// For pulses that do not rise from 0, and for a tempo or division that a MIDI file cannot hold.
+    pub fn new(pulses_per_quarter: u16, changes: &[(u64, u32)]) -> Result<Self, Refusal> {
+        if pulses_per_quarter == 0 || pulses_per_quarter >= 1 << 15 {
+            return Err(Refusal::OutOfRange("pulses for a quarter note"));
+        }
+        if changes.first().is_none_or(|c| c.0 != 0) || changes.windows(2).any(|w| w[1].0 <= w[0].0) {
+            return Err(Refusal::OutOfOrder("tempo changes"));
+        }
+        // A microsecond is 705.6 ticks, so a tenth of a tick for each pulse of a quarter note divides every pulse.
+        let parts_of_tick = 10 * u64::from(pulses_per_quarter);
+        let mut out: Vec<(u64, u128, u64)> = Vec::with_capacity(changes.len());
+        for (first, tempo) in changes {
+            if !(1..1 << 24).contains(tempo) {
+                return Err(Refusal::OutOfRange("tempo"));
+            }
+            let at = out.last().map_or(0, |(pulse, at, length)| at + u128::from(first - pulse) * u128::from(*length));
+            if at > u128::from(MAX_TICK) * u128::from(parts_of_tick) {
+                return Err(Refusal::OutOfRange("tick"));
+            }
+            out.push((*first, at, u64::from(*tempo) * (TICKS_PER_SECOND / 100_000)));
+        }
+        Ok(Self { parts_of_tick, changes: out })
+    }
+    /// The tick on which a pulse falls.
+    ///
+    /// # Errors
+    /// As [`to_tick`].
+    pub fn tick(&self, pulse: u64, rounding: Rounding) -> Result<u64, Refusal> {
+        let (first, at, length) = self.changes[self.changes.partition_point(|c| c.0 <= pulse) - 1];
+        let at = at + u128::from(pulse - first) * u128::from(length);
+        within(divide(at, self.parts_of_tick.into(), rounding)?, MAX_TICK, "tick")
+    }
+    /// The pulse at a tick, by the rules of [`from_tick`].
+    ///
+    /// # Errors
+    /// As [`from_tick`].
+    pub fn pulse(&self, tick: u64, rounding: Rounding) -> Result<u64, Refusal> {
+        let now = u128::from(within(tick.into(), MAX_TICK, "tick")?) * u128::from(self.parts_of_tick);
+        let (first, at, length) = self.changes[self.changes.partition_point(|c| c.1 <= now) - 1];
+        within(u128::from(first) + divide(now - at, length.into(), rounding)?, u64::MAX, "pulse")
+    }
+}
+
 /// Reads a source's own clock as show time: `show = show_at + (reading − source_at) · num / den`.
 #[derive(Clone, Copy, Debug)]
 pub struct ClockMap {

@@ -107,7 +107,7 @@ export class MemoryReader {
     return { id, accepted: problems.length === 0, problems };
   }
   notes(): readonly Note[] { return [...this.#notes.values()]; }
-  records(): readonly MemoryRecord[] { return structuredClone([...this.#records.values()]); }
+  records(): readonly MemoryRecord[] { return structuredClone([...this.#records].filter(([id, r]) => this.#stands(r.project, id)).map(([, r]) => r)); }
   get epoch(): number { return this.#epoch; }
 
   #stands(project: string, id: string): boolean { try { return this.#o.origin?.(project, id) !== false; } catch { return false; } }

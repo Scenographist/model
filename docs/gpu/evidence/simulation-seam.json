@@ -1,0 +1,144 @@
+{
+ "date": "2026-12-27",
+ "evidence": "synthetic",
+ "notRun": [
+  {
+   "product": "0c3769060f444938eb1e9a7a3e7d8a85b444665f",
+   "reason": "native/compute/light.ts does not exist there"
+  }
+ ],
+ "rows": [
+  {
+   "product": "fe546ba4c7b54997eaa2a36fd10c1221aa62cb59",
+   "asked": 7488,
+   "wrong": {
+    "on the shared side: light passes": 121,
+    "beside the shared side: light passes": 29
+   },
+   "firsts": {
+    "on the shared side: light passes": {
+     "wall": "level",
+     "from": [
+      1.45,
+      3.8,
+      1.5049999999999994
+     ],
+     "to": [
+      0.9299999999999998,
+      1.1999999999999997,
+      2.675
+     ],
+     "orders": [
+      [
+       0,
+       1,
+       2
+      ],
+      [
+       0,
+       1,
+       2
+      ]
+     ]
+    },
+    "beside the shared side: light passes": {
+     "wall": "leaning",
+     "from": [
+      -0.9200000000000013,
+      -0.9600000000000003,
+      1.0099999999999998
+     ],
+     "to": [
+      0.6399999999999988,
+      1.6399999999999997,
+      0.22999999999999965
+     ],
+     "orders": [
+      [
+       0,
+       1,
+       2
+      ],
+      [
+       1,
+       2,
+       0
+      ]
+     ]
+    }
+   },
+   "diagonalRays": 39800,
+   "throughTheWall": 2044
+  },
+  {
+   "product": "5fd3f6a52d572dc95ced89c4f6498ffb51f16b26",
+   "asked": 7488,
+   "wrong": {
+    "on the shared side: light passes": 121,
+    "beside the shared side: light passes": 29
+   },
+   "firsts": {
+    "on the shared side: light passes": {
+     "wall": "level",
+     "from": [
+      1.45,
+      3.8,
+      1.5049999999999994
+     ],
+     "to": [
+      0.9299999999999998,
+      1.1999999999999997,
+      2.675
+     ],
+     "orders": [
+      [
+       0,
+       1,
+       2
+      ],
+      [
+       0,
+       1,
+       2
+      ]
+     ]
+    },
+    "beside the shared side: light passes": {
+     "wall": "leaning",
+     "from": [
+      -0.9200000000000013,
+      -0.9600000000000003,
+      1.0099999999999998
+     ],
+     "to": [
+      0.6399999999999988,
+      1.6399999999999997,
+      0.22999999999999965
+     ],
+     "orders": [
+      [
+       0,
+       1,
+       2
+      ],
+      [
+       1,
+       2,
+       0
+      ]
+     ]
+    }
+   },
+   "diagonalRays": 39800,
+   "throughTheWall": 2044
+  },
+  {
+   "product": "455d1758dd656f0193abd679393e82f5123eaab3",
+   "asked": 7488,
+   "wrong": {},
+   "firsts": {},
+   "diagonalRays": 39800,
+   "throughTheWall": 0
+  }
+ ]
+}

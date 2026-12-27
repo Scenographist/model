@@ -1,0 +1,407 @@
+{
+ "scores": [
+  {
+   "runner": "authored-rules/1",
+   "briefId": "heldout-venue-black-box",
+   "domain": "venue",
+   "status": "scored",
+   "evidence": "authored-rules",
+   "featuresRequested": 3,
+   "featuresCovered": 3,
+   "hardFailures": {
+    "min-clearance": 1
+   },
+   "editSurvived": true,
+   "cueResiduals": [
+    0
+   ],
+   "costUsd": 0,
+   "latencyMs": null
+  },
+  {
+   "runner": "authored-rules/1",
+   "briefId": "heldout-game-corridor",
+   "domain": "game",
+   "status": "scored",
+   "evidence": "authored-rules",
+   "featuresRequested": 3,
+   "featuresCovered": 3,
+   "hardFailures": {},
+   "editSurvived": true,
+   "cueResiduals": [
+    0
+   ],
+   "costUsd": 0,
+   "latencyMs": null
+  },
+  {
+   "runner": "authored-rules/1",
+   "briefId": "heldout-film-kitchen",
+   "domain": "film",
+   "status": "scored",
+   "evidence": "authored-rules",
+   "featuresRequested": 3,
+   "featuresCovered": 3,
+   "hardFailures": {},
+   "editSurvived": true,
+   "cueResiduals": [
+    0
+   ],
+   "costUsd": 0,
+   "latencyMs": null
+  },
+  {
+   "runner": "made-up/full",
+   "briefId": "heldout-venue-black-box",
+   "domain": "venue",
+   "status": "scored",
+   "evidence": "model-recording",
+   "featuresRequested": 3,
+   "featuresCovered": 3,
+   "hardFailures": {
+    "min-clearance": 1
+   },
+   "editSurvived": true,
+   "cueResiduals": [
+    0.10000000141723356
+   ],
+   "costUsd": 0.1,
+   "latencyMs": 0.1
+  },
+  {
+   "runner": "made-up/full",
+   "briefId": "heldout-game-corridor",
+   "domain": "game",
+   "status": "scored",
+   "evidence": "synthetic",
+   "featuresRequested": 3,
+   "featuresCovered": 3,
+   "hardFailures": {},
+   "editSurvived": true,
+   "cueResiduals": [
+    0.20000000283446712
+   ],
+   "costUsd": 0.2,
+   "latencyMs": 0.2
+  },
+  {
+   "runner": "made-up/full",
+   "briefId": "heldout-film-kitchen",
+   "domain": "film",
+   "status": "scored",
+   "evidence": "model-recording",
+   "featuresRequested": 3,
+   "featuresCovered": 3,
+   "hardFailures": {},
+   "editSurvived": true,
+   "cueResiduals": [
+    0.3000000042517007
+   ],
+   "costUsd": 0.30000000000000004,
+   "latencyMs": 0.30000000000000004
+  },
+  {
+   "runner": "made-up/gap",
+   "briefId": "heldout-venue-black-box",
+   "domain": "venue",
+   "status": "scored",
+   "evidence": "model-recording",
+   "featuresRequested": 3,
+   "featuresCovered": 3,
+   "hardFailures": {
+    "min-clearance": 1
+   },
+   "editSurvived": true,
+   "cueResiduals": [
+    0
+   ],
+   "costUsd": 0.0007,
+   "latencyMs": 0.1
+  },
+  {
+   "runner": "made-up/gap",
+   "briefId": "heldout-game-corridor",
+   "domain": "game",
+   "status": "missing",
+   "evidence": null,
+   "featuresRequested": 3,
+   "featuresCovered": 0,
+   "hardFailures": {},
+   "editSurvived": null,
+   "cueResiduals": [
+    null
+   ],
+   "costUsd": null,
+   "latencyMs": null
+  },
+  {
+   "runner": "made-up/gap",
+   "briefId": "heldout-film-kitchen",
+   "domain": "film",
+   "status": "scored",
+   "evidence": "model-recording",
+   "featuresRequested": 3,
+   "featuresCovered": 3,
+   "hardFailures": {},
+   "editSurvived": true,
+   "cueResiduals": [
+    0
+   ],
+   "costUsd": 0.0007,
+   "latencyMs": 0.30000000000000004
+  },
+  {
+   "runner": "made-up/cost-unknown",
+   "briefId": "heldout-venue-black-box",
+   "domain": "venue",
+   "status": "scored",
+   "evidence": "model-recording",
+   "featuresRequested": 3,
+   "featuresCovered": 3,
+   "hardFailures": {
+    "min-clearance": 1
+   },
+   "editSurvived": true,
+   "cueResiduals": [
+    4.251700680272109e-9
+   ],
+   "costUsd": null,
+   "latencyMs": 0.1
+  },
+  {
+   "runner": "made-up/cost-unknown",
+   "briefId": "heldout-game-corridor",
+   "domain": "game",
+   "status": "scored",
+   "evidence": "synthetic",
+   "featuresRequested": 3,
+   "featuresCovered": 3,
+   "hardFailures": {},
+   "editSurvived": true,
+   "cueResiduals": [
+    8.503401360544218e-9
+   ],
+   "costUsd": 0.001,
+   "latencyMs": 0.2
+  },
+  {
+   "runner": "made-up/cost-unknown",
+   "briefId": "heldout-film-kitchen",
+   "domain": "film",
+   "status": "scored",
+   "evidence": "model-recording",
+   "featuresRequested": 3,
+   "featuresCovered": 3,
+   "hardFailures": {},
+   "editSurvived": true,
+   "cueResiduals": [
+    1.2755102040816326e-8
+   ],
+   "costUsd": 0.001,
+   "latencyMs": 0.30000000000000004
+  },
+  {
+   "runner": "made-up/broken",
+   "briefId": "heldout-venue-black-box",
+   "domain": "venue",
+   "status": "invalid",
+   "evidence": "synthetic",
+   "featuresRequested": 3,
+   "featuresCovered": 0,
+   "hardFailures": {},
+   "editSurvived": null,
+   "cueResiduals": [
+    null
+   ],
+   "costUsd": null,
+   "latencyMs": null
+  },
+  {
+   "runner": "made-up/broken",
+   "briefId": "heldout-game-corridor",
+   "domain": "game",
+   "status": "invalid",
+   "evidence": "synthetic",
+   "featuresRequested": 3,
+   "featuresCovered": 0,
+   "hardFailures": {},
+   "editSurvived": null,
+   "cueResiduals": [
+    null
+   ],
+   "costUsd": null,
+   "latencyMs": null
+  },
+  {
+   "runner": "made-up/broken",
+   "briefId": "heldout-film-kitchen",
+   "domain": "film",
+   "status": "invalid",
+   "evidence": "synthetic",
+   "featuresRequested": 3,
+   "featuresCovered": 0,
+   "hardFailures": {},
+   "editSurvived": null,
+   "cueResiduals": [
+    null
+   ],
+   "costUsd": null,
+   "latencyMs": null
+  }
+ ],
+ "summaries": [
+  {
+   "runner": "authored-rules/1",
+   "evidence": [
+    "authored-rules"
+   ],
+   "briefs": 3,
+   "scored": 3,
+   "missing": 0,
+   "coverage": 1,
+   "hardFailures": {
+    "min-clearance": 1
+   },
+   "editSurvival": 1,
+   "meanCueResidualSeconds": 0,
+   "costUsd": 0,
+   "latencyMs": "unknown",
+   "byDomain": {
+    "venue": {
+     "scored": 1,
+     "coverage": 1
+    },
+    "game": {
+     "scored": 1,
+     "coverage": 1
+    },
+    "film": {
+     "scored": 1,
+     "coverage": 1
+    }
+   }
+  },
+  {
+   "runner": "made-up/full",
+   "evidence": [
+    "model-recording",
+    "synthetic"
+   ],
+   "briefs": 3,
+   "scored": 3,
+   "missing": 0,
+   "coverage": 1,
+   "hardFailures": {
+    "min-clearance": 1
+   },
+   "editSurvival": 1,
+   "meanCueResidualSeconds": 0.20000000283446714,
+   "costUsd": 0.6000000000000001,
+   "latencyMs": 0.6000000000000001,
+   "byDomain": {
+    "venue": {
+     "scored": 1,
+     "coverage": 1
+    },
+    "game": {
+     "scored": 1,
+     "coverage": 1
+    },
+    "film": {
+     "scored": 1,
+     "coverage": 1
+    }
+   }
+  },
+  {
+   "runner": "made-up/gap",
+   "evidence": [
+    "model-recording"
+   ],
+   "briefs": 3,
+   "scored": 2,
+   "missing": 1,
+   "coverage": 1,
+   "hardFailures": {
+    "min-clearance": 1
+   },
+   "editSurvival": 1,
+   "meanCueResidualSeconds": 0,
+   "costUsd": 0.0014,
+   "latencyMs": 0.4,
+   "byDomain": {
+    "venue": {
+     "scored": 1,
+     "coverage": 1
+    },
+    "game": {
+     "scored": 0,
+     "coverage": null
+    },
+    "film": {
+     "scored": 1,
+     "coverage": 1
+    }
+   }
+  },
+  {
+   "runner": "made-up/cost-unknown",
+   "evidence": [
+    "model-recording",
+    "synthetic"
+   ],
+   "briefs": 3,
+   "scored": 3,
+   "missing": 0,
+   "coverage": 1,
+   "hardFailures": {
+    "min-clearance": 1
+   },
+   "editSurvival": 1,
+   "meanCueResidualSeconds": 8.503401360544218e-9,
+   "costUsd": "unknown",
+   "latencyMs": 0.6000000000000001,
+   "byDomain": {
+    "venue": {
+     "scored": 1,
+     "coverage": 1
+    },
+    "game": {
+     "scored": 1,
+     "coverage": 1
+    },
+    "film": {
+     "scored": 1,
+     "coverage": 1
+    }
+   }
+  },
+  {
+   "runner": "made-up/broken",
+   "evidence": [],
+   "briefs": 3,
+   "scored": 0,
+   "missing": 3,
+   "coverage": null,
+   "hardFailures": {},
+   "editSurvival": null,
+   "meanCueResidualSeconds": null,
+   "costUsd": "unknown",
+   "latencyMs": "unknown",
+   "byDomain": {
+    "venue": {
+     "scored": 0,
+     "coverage": null
+    },
+    "game": {
+     "scored": 0,
+     "coverage": null
+    },
+    "film": {
+     "scored": 0,
+     "coverage": null
+    }
+   }
+  }
+ ]
+}
