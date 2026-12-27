@@ -20,6 +20,7 @@ from scenographist_ml.errors import Refusal
 from scenographist_ml.evaluation.compare import compare, run
 from scenographist_ml.planner.baseline import plan, revision_of
 from scenographist_ml.planner.score import wishes
+from scenographist_ml.ranker import checkpoint
 from scenographist_ml.ranker import train as training
 from scenographist_ml.ranker.batch import inputs
 from scenographist_ml.ranker.calibrate import best_temperature, choose_margin
@@ -39,6 +40,7 @@ from scenographist_ml.ranker.grant import Grant, Request, permitted
 from scenographist_ml.ranker.loop import Outcome, Progress, copy_state, fit, make_optimizer
 from scenographist_ml.ranker.model import build
 from scenographist_ml.ranker.scorer import LearnedScorer, open_scorer, promotion
+from scenographist_ml.runtime.artifacts import write_new
 
 from .helpers import random_batch
 
@@ -277,7 +279,7 @@ def grants(times: int) -> Any:
     return verify
 
 
-def pretend(epochs: int, shift: float = 1.0) -> Any:
+def pretend(epochs: int, shift: float = 1.0, stop: Any = "epochs") -> Any:
     """Stands in for the loop. It takes no step and only adds a number, so no weight in these tests learns from the data."""
 
     def fit(model: torch.nn.Module, *_: object, after_epoch: Any, steps_per_epoch: int, **__: object) -> Outcome:
@@ -285,7 +287,7 @@ def pretend(epochs: int, shift: float = 1.0) -> Any:
         state = {k: v + shift for k, v in copy_state(model).items()}
         if epochs:
             after_epoch(at, state)
-        return Outcome("cancelled", at, (), state)
+        return Outcome(stop, at, (), state)
 
     return fit
 
@@ -307,6 +309,97 @@ def test_a_withdrawn_permission_takes_the_weights_with_it(times: int, data: Path
     with refused("TRAINING_NOT_AUTHORIZED"):
         training.train(data, tmp_path / "out", recipe(), CODE, verifier=grants(times))
     assert not list((tmp_path / "out").iterdir())
+
+
+def folders(where: Path) -> list[str]:
+    return sorted(p.name for p in where.iterdir())
+
+
+def test_a_cancelled_run_gives_no_ranker(data: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(training, "fit", pretend(1, stop="cancelled"))
+    out = training.train(data, tmp_path / "a", recipe(), CODE, verifier=grants(9))
+    # It can go on from its last epoch. Nothing that could score exists, also not in the answer.
+    assert (out.stop, out.state, folders(tmp_path / "a")) == ("cancelled", {}, ["epoch-0001"])
+    # The same when it is cancelled after the last step, while the result is being written.
+    monkeypatch.setattr(training, "fit", pretend(1))
+    out = training.train(data, tmp_path / "b", recipe(), CODE, verifier=grants(9), cancelled=lambda: True)
+    assert (out.stop, out.state, folders(tmp_path / "b")) == ("cancelled", {}, ["epoch-0001"])
+    # A withdrawal comes first: then the epochs go too.
+    monkeypatch.setattr(training, "fit", pretend(1, stop="cancelled"))
+    with refused("TRAINING_NOT_AUTHORIZED"):
+        training.train(data, tmp_path / "c", recipe(), CODE, verifier=grants(2), cancelled=lambda: True)
+    assert not folders(tmp_path / "c")
+
+
+def test_the_permission_is_asked_before_every_step(data: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    done: list[int] = []
+
+    def fit(_: torch.nn.Module, batches: Any, *__: object, **___: object) -> Outcome:
+        for i, _compute in enumerate(batches(0)):
+            done.append(i)
+        raise AssertionError
+
+    monkeypatch.setattr(training, "fit", fit)
+    with refused("TRAINING_NOT_AUTHORIZED"):
+        training.train(data, tmp_path / "out", recipe(), CODE, verifier=grants(2))
+    assert done == [0]
+
+
+@pytest.mark.parametrize("fails", range(6))
+def test_a_fault_while_writing_leaves_nothing(fails: int, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Before and after each file, after the check, and before the name appears."""
+    count = iter(range(9))
+
+    def faulty(real: Any) -> Any:
+        def work(*given: Any) -> Any:
+            if next(count) == fails:
+                raise OSError(28, "no space left")
+            return real(*given)
+
+        return work
+
+    monkeypatch.setattr(checkpoint, "write_new", faulty(write_new))
+    monkeypatch.setattr(checkpoint, "_sync", faulty(checkpoint._sync))
+    ask = faulty(lambda: None)
+    m, r = build("compact-set/1", 1), recipe()
+    keep: dict[str, Any] = {"code_revision": CODE, "manifest_sha256": DATA, "grant": "g", "progress": Progress(1, 9, 1.0, 0)}
+    where = tmp_path / "new"
+    with pytest.raises(OSError, match="no space"):
+        save(where, "paused", copy_state(m), r, current=copy_state(m), before_publish=ask, **keep)
+    # The last fault is after the name appeared. Then the folder is whole.
+    assert folders(tmp_path) == (["new"] if fails == 5 else [])
+    if fails == 5:
+        assert read_checkpoint(where)["kind"] == "paused"
+
+
+def test_two_writers(data: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    where = tmp_path / "same"
+    with refused("ARTIFACT_EXISTS"):
+        start(where, before_publish=lambda: start(where))
+    first = read_checkpoint(where)
+    assert folders(tmp_path) == ["same"]
+    with refused("ARTIFACT_EXISTS"):
+        start(where)
+    assert read_checkpoint(where) == first
+    # Two runs in one folder.
+    out = tmp_path / "out"
+    monkeypatch.setattr(training, "fit", pretend(1))
+    with training._alone(out), refused("RUN_BUSY"):
+        training.train(data, out, recipe(), CODE, verifier=grants(9))
+
+
+def test_what_a_killed_run_left_half_written(data: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    out = tmp_path / "out"
+    for name in (".staging-1", "somebody-elses"):
+        (out / name).mkdir(parents=True)
+    monkeypatch.setattr(training, "fit", pretend(1))
+    training.train(data, out, recipe(), CODE, verifier=grants(9))
+    assert folders(out) == ["best", "epoch-0001", "somebody-elses"]
+    # A second run does not touch the finished one.
+    done = read_checkpoint(out / "best")
+    with refused("ARTIFACT_EXISTS"):
+        training.train(data, out, recipe(), CODE, verifier=grants(9))
+    assert read_checkpoint(out / "best") == done and folders(out) == ["best", "epoch-0001", "somebody-elses"]
 
 
 def test_only_the_last_two_epochs_stay(data: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
