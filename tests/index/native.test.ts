@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { chmodSync, existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { after, test } from "node:test";
 import { mergeRecords, NativeIndex, NativeIndexProcess, type NativeScope } from "../../src/index/native.ts";
 import type { RetrievalSymbol } from "../../src/index/retrieval-records.ts";
+import { foundIn } from "../../src/index/script-texts.ts";
 import { SyntheticRepo } from "../product/support.ts";
 
 const binary = process.env.SCENO_INDEX_BIN ?? new URL("../../native/target/release/sceno-index", import.meta.url).pathname;
@@ -83,6 +85,39 @@ test("the native index over a synthetic repository", needsNative, async (t) => {
     const old = new Rights();
     await assert.rejects(NativeIndex.open(native, reader, old), code("stale-epoch"));
   });
+  await t.test("queries and paths of scripts are read only when asked for, inside the caller's rights", async () => {
+    const other = new SyntheticRepo(), fresh = await NativeIndexProcess.start(binary);
+    after(() => { fresh.close(); other.remove(); });
+    const from = other.reader(other.commit({
+      "db/migrations/1.sql": "CREATE TABLE jobs (id);\nCREATE TABLE hidden (id);\n", "gpu/run.py": "def f(): pass\n", "gpu/test_run.py": "from run import f\nf()\n",
+      "src/q.ts": "// é 🎭\nconst s = 'né 🎭';\ndb.prepare(`\n  SELECT id FROM jobs\n  WHERE id IN (${marks})`);\ndb.prepare('DELETE FROM hidden');\ndb.prepare(`SELECT * FROM ${s}`);\nspawn('python3', [new URL('../gpu/run.py', import.meta.url).pathname]);\nreadFileSync('gpu/none.py');\n",
+    }));
+    const said = async (index: NativeIndex) => (await index.relations("src/q.ts")).relations.map((r) => [r.line, r.kind, r.name ?? r.module, r.status, r.path]);
+    const off = await NativeIndex.open(fresh, from, new Rights());
+    assert.equal(off.languages["script"], undefined);
+    await assert.rejects(off.relations("src/q.ts"), code("unknown-path"));
+    const index = await NativeIndex.open(fresh, from, new Rights(), { scripts: true });
+    assert.deepEqual([index.sent, index.languages["script"]?.symbols, index.languages["script"]?.unreadQueries], [1, 0, 1]);
+    assert.deepEqual(await said(index), [
+      [4, "reads", "jobs", "resolved", "db/migrations/1.sql"], [6, "writes", "hidden", "resolved", "db/migrations/1.sql"], [7, "query", null, "unknown", null],
+      [8, "starts", "../gpu/run.py", "resolved", "gpu/run.py"], [9, "path", "gpu/none.py", "unknown", null],
+    ]);
+    const [jobs] = (await index.lookup("jobs", { kind: "table" })).symbols, [f] = (await index.lookup("f")).symbols;
+    assert.deepEqual((await index.references(jobs!.id)).references.filter((r) => r.kind === "reads").map((r) => [r.path, r.line]), [["src/q.ts", 4]]);
+    const tests = await index.tests(f!.id);
+    assert.deepEqual([tests.names.map((r) => [r.path, r.line, r.kind]), tests.modules, tests.complete], [[["gpu/test_run.py", 1, "import"], ["gpu/test_run.py", 2, "call"]], [], false]);
+    // What the caller may not read is as unknown as what is not there.
+    const guest = await NativeIndex.open(fresh, from, new Rights("guest", /sql$|run\.py$/), { scripts: true });
+    assert.deepEqual((await said(guest)).map((r) => [r[0], r[3], r[4]]), [4, 6, 7, 8, 9].map((line) => [line, "unknown", null]));
+    assert.equal(JSON.stringify(guest.languages).includes("migrations"), false);
+  });
+  await t.test("a script that is cut off anywhere is still taken", async () => {
+    const text = "\ufeffconst t = `SELECT ${a} FROM é${f('DELETE FROM b')} x`, u = 'UPDATE a ' + `SET ${b}`;\nspawn('x', [new URL('./r.py', import.meta.url).pathname, 'a/\\ud83d.py']); q('SELECT 1\\\n FROM 🎭');";
+    for (let cut = 0; cut <= text.length; cut++) for (const end of ["", "\n", "`", "\\"]) {
+      const bytes = Buffer.from(text.slice(0, cut) + end), blob = createHash("sha1").update(`blob ${bytes.length}\0`).update(bytes).digest("hex");
+      await native.ask({ op: "put-found", project: "cuts", epoch: 1, path: "a.ts", blob, ...foundIn("a.ts", bytes), bytes: bytes.length }, bytes);
+    }
+  });
   await t.test("records for retrieval leave out configuration and what was dropped", async () => {
     const rights = new Rights();
     rights.now = 2;
@@ -110,4 +145,38 @@ test("another build, no build and a program that misbehaves all refuse", async (
 test("the record type is the one of the compiler index", () => {
   const r: RetrievalSymbol = { symbol: "a", kind: "function", signature: "", path: "a.py", startLine: 1, endLine: 1, blob: "", commit: "", text: "a", stale: false, note: "", header: "" };
   assert.deepEqual(mergeRecords([r], []), [r]);
+});
+
+test("what a script says to other languages is found by its syntax", () => {
+  const read = (text: string, path = "a/b.ts") => {
+    const bytes = Buffer.from(text), { found, partial } = foundIn(path, bytes);
+    assert.equal(partial, false);
+    return found.map((f) => (f.as === "text" ? f.parts.map((p) => (p ? bytes.subarray(...p).toString() : null)) : `${f.starts ? "starts" : "path"} ${f.from} ${f.path}`));
+  };
+  const cases: [string, unknown[]][] = [
+    ["q('é🎭'); q('SELECT 1 FROM é')", [["SELECT 1 FROM é"]]],
+    ["q(`SELECT ${a} FROM ${b('DELETE FROM x')} y`)", [["SELECT ", null, " FROM ", null, " y"]]],
+    ["q('SELECT a ' + (more ? 'x' : 'y') + ` FROM ${t}`)", [["SELECT a ", null, " FROM ", null, ""]]],
+    ["q(('UPDATE a ' + 'SET b' as string))", [["UPDATE a ", "SET b"]]],
+    ["// 'SELECT 1 FROM a'\nconst s = 'x SELECT 1 FROM a', r = /'SELECT 1 FROM a'/", []],
+    ["type T = 'none'; const u = 'Select one of these';", []],
+    ["const here = dirname(fileURLToPath(import.meta.url)); readFileSync(join(here, '..', 'x.wgsl'))", ["path folder ./.", "path folder ../x.wgsl"]],
+    ["const at = import.meta.dirname; join(at, 'x.py'); resolve(at, '/etc/x.py'); join(at, name)", ["path folder ./x.py"]],
+    ["function f(at) { join(at, 'x.py') }\nconst at = import.meta.dirname;", []],
+    ["let at = import.meta.dirname; join(at, 'x.py')", []],
+    ["new URL('https://a.b/x.py', import.meta.url); new URL('./x.py?raw', import.meta.url); new URL('./x.py', base)", []],
+    ["import w from './w.wgsl?raw'; import './w.wgsl';", ["path folder ./w.wgsl"]],
+    ["spawn('python3', ['tools/run.py', '--out', '/tmp/x.py']); log('tools/run.py')", ["starts anywhere tools/run.py"]],
+    ["fileURLToPath(import.meta.url); new URL('\\ud83d.py', import.meta.url)", []],
+  ];
+  for (const [text, wanted] of cases) assert.deepEqual(read(text), wanted, text);
+  assert.deepEqual(read("const a = <p title='x'>{q('SELECT 1 FROM t')}</p>;", "a.tsx"), [["SELECT 1 FROM t"]]);
+});
+
+test("a hostile script costs only itself", () => {
+  const read = (text: string) => { const t = performance.now(), r = foundIn("a.ts", Buffer.from(text)); assert.ok(performance.now() - t < 20_000); return r; };
+  for (const text of [`q('SELECT 1 FROM a');${"(".repeat(200_000)}`, `q('SELECT 1 FROM a');${"[".repeat(200_000)}`]) assert.deepEqual(read(text), { found: [], partial: true });
+  const many = read("q('SELECT 1 FROM a');".repeat(48_000)), sum = read(`q('SELECT 1 FROM a'${"+x".repeat(300_000)})`), paths = read("new URL('./x.py', import.meta.url);".repeat(20_000));
+  assert.deepEqual([many.found.length, many.partial, sum.partial, paths.partial], [48_000, false, true, true]);
+  for (const r of [many, sum, paths]) assert.ok(JSON.stringify(r).length < 8 * 1024 * 1024);
 });
