@@ -1,0 +1,34 @@
+[package]
+name = "sceno-job"
+description = "Runs one native computation from an input file to an output file, for a worker of the product's agent (#244)."
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.97"
+publish = false
+
+# Its own workspace until the shared one of #217 is on main.
+[workspace]
+
+[features]
+# Adds the ray and box pass, and with it wgpu.
+gpu = ["dep:sceno-gpu"]
+
+[dependencies]
+sceno-gpu = { path = "../sceno-gpu", optional = true }
+sceno-simulation = { path = "../sceno-simulation" }
+# Without float_roundtrip some numbers are read one unit in the last place off.
+serde_json = { version = "=1.0.157", features = ["float_roundtrip"] }
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+
+[profile.release]
+overflow-checks = true
+lto = "thin"
+codegen-units = 1
+strip = true

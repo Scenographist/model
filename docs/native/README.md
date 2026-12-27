@@ -37,13 +37,15 @@ cd native && cargo fmt --check && cargo clippy --locked --all-targets -- -D warn
 
 | Threat | Answer |
 |---|---|
-| a header that promises a huge size | the table of sizes is checked against the limits before a section is read |
+| a header that promises a huge size | the table of sizes is checked against the limits before a section is read, and memory grows with the bytes that arrive |
 | a mesh that names a vertex that is not there | refused while reading, so later code never sees it |
 | endless work | a budget of steps; the caller can also end the process |
 | damaged or cut input | every byte is covered by a check, and after an error the program stops |
 | code from a dependency | exact versions, archive digests, a reason for each |
 
 Not covered: a caller that means harm and has the right to start the program. There is no sandbox around the process and no limit on its memory other than the counts above.
+
+How the crates of all branches come together: [workspace.md](workspace.md).
 
 ## Limits of this evidence
 
