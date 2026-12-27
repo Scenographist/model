@@ -37,7 +37,8 @@ A preview is bound to the project, the scene, its revision and SHA-256, the comm
 |---|---|
 | gallery | two edits: the plinth goes to x 2.5 or x −0.5, z 2. The grid has 9 different places, as the zone is as wide as the plinth, and 4 of them are permitted, as counted by hand |
 | `impossible` | proved: no place in the zone is 3 m from the lamp |
-| `short-move` | no place, but not proved. The proof looks at the zone and not at the longest move, so the answer is `grid-tried` |
+| `short-move` | proved impossible: 1.4 m are allowed, 0.6 of them to get out from under the lamp, and 0.9 m are asked |
+| `route-only` | no place, but not proved: the plinth may move by more than half its width, so no part of it surely stays in the way. The answer is `grid-tried` |
 | `unknown-height` | `unmeasured`: nobody said how tall the visitor is |
 | `unknown-scale` | `cannot-measure` |
 | `cue` | layouts exist, and all of them stay with a person |

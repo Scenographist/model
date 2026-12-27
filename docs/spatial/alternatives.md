@@ -33,10 +33,12 @@ Layouts that another one matches or beats on every goal are dropped. The rest ar
 
 - A solid only takes room or sight away. If a passage, route or sightline is a proven "no" with every movable object removed, it is "no" wherever they stand.
 - An object stays inside its zone, and the distance to a convex obstacle is largest at a corner of the zone. If that is too little, no place is far enough.
+- A distance grows by no more than the way that is moved, by one object or by both together. If two convex objects overlap, the shortest way out is spent first. So a longest move that is too short is proved.
+- A convex object that may move by less than half its width covers its middle at every place it can reach. If that middle alone blocks a way, a route or a line of sight, no place helps.
 - A locked object that is also listed as movable, fixed objects that are too close, and an object larger than the zone a limit asks for are direct contradictions.
 - An object larger than the zone it may move in stays where it is. That alone is no contradiction, and the proofs count it as fixed.
 
-Anything else is `exhausted`, not `infeasible`. The proofs do not cover conflicts between two movable objects.
+Anything else is `exhausted`, not `infeasible`. The proofs cover two movable objects only where their longest moves are too short together, and not where their zones are too small together.
 
 ## Method
 

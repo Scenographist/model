@@ -1,6 +1,6 @@
 {
  "schema": "sceno.native.layout-cases/v1",
- "note": "A gallery made up for #290. The places, distances and counts were worked out by hand before the code ran. Two expectations were corrected afterwards: the solver names a witness for the route only and none for a distance that is kept, and short-move is tried and not proved. Metres, degrees, Y up. The product keeps all places in the coordinates of the scene, also below a parent.",
+ "note": "A gallery made up for #290. The places, distances and counts were worked out by hand before the code ran. One expectation was corrected afterwards: the solver names a witness for the route only and none for a distance that is kept. For short-move the solver could not prove at first what paper says. Now it can, and route-only is a case that it still cannot prove. Metres, degrees, Y up. The product keeps all places in the coordinates of the scene, also below a parent.",
  "timebase": {
   "ticksPerSecond": 705600000
  },
@@ -385,7 +385,7 @@
   },
   {
    "id": "short-move",
-   "why": "The plinth may move by 1.4 m, and 1.5 m are needed. No place is permitted, but the proof of the solver looks at the zone and not at the longest move. So it says that it tried its grid, and does not say that it is proved.",
+   "why": "The plinth may move by 1.4 m, and 1.5 m are needed. It spends 0.6 m on getting out from under the lamp, so 0.8 m is the most, and 0.9 m are asked.",
    "brief": {
     "freedoms": [
      {
@@ -409,6 +409,52 @@
        ]
       ],
       "maxMoveM": 1.4
+     }
+    ]
+   },
+   "expect": {
+    "status": "infeasible",
+    "open": null
+   }
+  },
+  {
+   "id": "route-only",
+   "why": "Only the route counts, and the plinth may move by 0.7 m. It needs 0.95 m, so no place is permitted. But 0.7 m is more than half of the plinth, so no part of it stays covered at every place, and the solver has no proof. It says that it tried its grid.",
+   "brief": {
+    "freedoms": [
+     {
+      "object": "plinth",
+      "zone": [
+       [
+        -0.5,
+        -2.5
+       ],
+       [
+        0.5,
+        -2.5
+       ],
+       [
+        0.5,
+        2.5
+       ],
+       [
+        -0.5,
+        2.5
+       ]
+      ],
+      "maxMoveM": 0.7
+     }
+    ],
+    "limits": [
+     {
+      "id": "visit-free",
+      "kind": "route",
+      "routeId": "visit",
+      "footprint": {
+       "diameterM": 0.9,
+       "marginM": 0,
+       "heightM": 2.1
+      }
      }
     ]
    },

@@ -200,9 +200,17 @@
   },
   {
    "id": "short-move",
+   "status": "infeasible",
+   "open": null,
+   "problem": "d90737e9366f1116f372baccb264a510dc49deca6715eea6776a3f0e535ef2f0",
+   "offers": 0,
+   "manual": []
+  },
+  {
+   "id": "route-only",
    "status": "exhausted",
    "open": "grid-tried",
-   "problem": "d90737e9366f1116f372baccb264a510dc49deca6715eea6776a3f0e535ef2f0",
+   "problem": "60cf69ec5f1c7e159dadaa4c8764e1f6ea8e2a880983788393b0cf6213c19114",
    "offers": 0,
    "manual": []
   },

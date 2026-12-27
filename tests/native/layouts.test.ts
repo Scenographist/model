@@ -90,6 +90,33 @@ test('ways, routes and sight never say the opposite of the exact reference', { s
   assert.ok(n('passage unknown/yes') + n('passage unknown/no') + n('visible unknown/yes') + n('visible unknown/no') + n('route unknown/yes') + n('route unknown/no') < 0.03 * Object.values(pairs).reduce((a, b) => a + b), JSON.stringify(pairs));
 });
 
+test('where a short move is proved to be too little, none of many places helps', { skip }, async () => {
+  seed = 235;
+  const short = (i: number): number => (i % 3 ? place(0.02, 0.5, false) : place(0.5, 1.5, false));
+  const ps = Array.from({ length: 200 }, (_, i): Problem => {
+    const { scene, ids } = some(i, 4 + (i % 3)), foot = { diameterM: pick([0.6, 0.9]), marginM: 0, heightM: 1.8 };
+    const s: RouteScene = { ...scene, solids: scene.solids.map((x, k) => (k < 2 ? { ...x, locked: false } : x)), routes: [{ id: 'r', name: 'r', points: [[0.6, 2], [7.4, 2]] }] };
+    const free = ids.slice(0, 1 + (i % 2)).map((object): Freedom => ({ object, zone: rect(0, 0, 8, 4), maxMoveM: short(i) }));
+    const one = [{ id: 'l', kind: 'separation', objects: [ids[0]!, ids[1]!], minM: place(0.3, 2, true) }, { id: 'l', kind: 'route', routeId: 'r', footprint: foot }, { id: 'l', kind: 'visible', eye: eye(), target: { id: ids.at(-1)!, points: [onTop(s.solids.at(-1)!)] } }, { id: 'l', kind: 'passage', from: FROM, to: TO, footprint: foot }][i % 4] as Limit;
+    return { scene: s, revision: 3, freedoms: free, limits: [one], goals: [{ id: 'keep', kind: 'movement', weight: 1, scale: 1 }], outputs: {}, seed: i, budget: 1 };
+  });
+  assert.ok(ps.every((p) => p.scene.solids.length > 2 && p.freedoms.length > 0));
+  const got = await solve(ps), proved: Record<string, number> = {}, both: Record<string, number> = {};
+  ps.forEach((p, i) => {
+    const kind = p.limits[0]!.kind;
+    const here = got[i]!.conflicts.some((c) => c.limit === 'l'), there = findAlternatives(p).conflicts.some((c) => c.limit === 'l');
+    if (here && there) both[kind] = (both[kind] ?? 0) + 1;
+    if (!here && !there) return;
+    proved[kind] = (proved[kind] ?? 0) + 1;
+    // Places in all directions and up to the longest move, decided by the exact check and not by the proof.
+    for (let k = 0; k < (kind === 'passage' ? 12 : 60); k++) {
+      const moves = p.freedoms.map((f): Move => { const o = f as Freedom, turn = random() * 2 * Math.PI, far = o.maxMoveM * (k % 2 ? 1 : random()) * 0.999999; return { object: o.object, by: [far * Math.cos(turn), far * Math.sin(turn)] }; });
+      assert.ok(check(p, p.scene, moves).failures.some((f) => f.limit === 'l' && f.answer === 'no'), `question ${i}, ${kind}, ${JSON.stringify(moves)}`);
+    }
+  });
+  for (const k of ['separation', 'route', 'visible', 'passage']) assert.ok((both[k] ?? 0) >= 5, JSON.stringify([proved, both]));
+});
+
 /** A door of 1.2 m, and a plinth of 1 m that stands before it. */
 const doorway = (over: Partial<NativeProblem> = {}): NativeProblem => ({
   scene: pair({ solids: [solid('wall-n', rect(3.9, 0, 4.1, 1.4), { role: 'wall', locked: true }), solid('wall-s', rect(3.9, 2.6, 4.1, 4), { role: 'wall', locked: true }), solid('plinth', rect(2.5, 1.5, 3.5, 2.5), { top: 1 })], portals: [door(1.2)] }),

@@ -2,9 +2,11 @@
 //! change, so that what it names is the whole argument.
 //!
 //! - Ways, routes and sight: a solid only takes room or sight away. A no without all
-//!   movable objects is a no wherever they stand.
+//!   movable objects is a no wherever they stand. One that moves only a little leaves
+//!   its middle covered at every place it can reach, so that part of it stays.
 //! - Separation: an object stays in its zone, and the distance to a convex shape is
-//!   largest at a corner of the zone.
+//!   largest at a corner of the zone. It also grows by no more than the way moved,
+//!   less the way out if the two overlap.
 //! - Cues: a cue starts between its first and its last tick.
 
 use crate::check::{Checker, MAX_OCCLUDERS, Of, TOLERANCE_M, Why, pairs, share_track};
@@ -24,6 +26,9 @@ pub struct Conflict {
     pub best_and_need: Option<[f64; 2]>,
     pub witnesses: Vec<Witness>,
 }
+
+/// Far more than the rounding of a place to whole nanometres, and than the tolerance of a move.
+const ROUNDING_M: f64 = 1e-6;
 
 fn larger(o: &Polygon, zone: &Polygon) -> bool {
     (0..2).any(|k| o.size(k) > zone.size(k) + TOLERANCE_M)
@@ -66,6 +71,22 @@ pub fn conflicts(problem: &Problem, checker: &mut Checker, work: &mut Work) -> R
         }
     }
     let free: Vec<u32> = (0..bodies.len() as u32).filter(|i| zone_of(*i).is_some()).collect();
+    let reach = |i: u32| {
+        let far = problem.freedoms.iter().find_map(|f| match f {
+            Freedom::Slide { object, max_move, .. } if *object == i => Some(*max_move),
+            _ => None,
+        });
+        if zone_of(i).is_some() { far.unwrap_or(0.0) } else { 0.0 }
+    };
+    // What stays covered of those that move little, and those of which nothing does.
+    let (mut left, mut gone) = (bodies.clone(), Vec::new());
+    for i in &free {
+        match bodies[*i as usize].outline.core(reach(*i) + ROUNDING_M) {
+            Some(core) => left[*i as usize].outline = core,
+            None => gone.push(*i),
+        }
+    }
+    let left = &left[..];
     for (n, l) in problem.limits.iter().enumerate() {
         let of = Of::Limit(n as u32);
         let known = |ids: &[u32]| ids.iter().all(|i| bodies[*i as usize].measured);
@@ -91,39 +112,43 @@ pub fn conflicts(problem: &Problem, checker: &mut Checker, work: &mut Work) -> R
                 let names = vec![Name::Solid(*a), Name::Solid(*b)];
                 let best = match (zone_of(*a), zone_of(*b)) {
                     (None, None) => now,
-                    (Some(_), Some(_)) => continue,
+                    (Some(_), Some(_)) => f64::INFINITY,
                     (za, zb) => {
                         let (zone, other) = if let Some(z) = za.or(zb) {
                             (z, &bodies[if za.is_some() { *b } else { *a } as usize].outline)
                         } else {
                             continue;
                         };
-                        if !other.is_convex() {
-                            continue;
+                        if other.is_convex() {
+                            work.take(pairs(zone, other))?;
+                            // It may also stay where it is, which can be outside its zone.
+                            zone.points().iter().fold(now, |m, p| m.max(other.distance(*p)))
+                        } else {
+                            f64::INFINITY
                         }
-                        work.take(pairs(zone, other))?;
-                        // It may also stay where it is, which can be outside its zone.
-                        zone.points().iter().fold(now, |m, p| m.max(other.distance(*p)))
                     }
                 };
+                // The first part of the way is spent on getting out of each other.
+                let (here, there) = (&bodies[*a as usize].outline, &bodies[*b as usize].outline);
+                let best = best.min(now + (reach(*a) + reach(*b) - here.depth(there)).max(0.0));
                 if best < min - TOLERANCE_M {
                     say(of, Why::TooClose, names, Some([best, *min]), vec![]);
                 }
             }
             LimitKind::Passage { from, to, body } => {
-                let c = checker.any_way(bodies, &free, [*from, *to], body, work)?;
+                let c = checker.any_way(left, &gone, [*from, *to], body, work)?;
                 if let Some((why, names)) = refuted(c.answer, Why::NoWay, &c.witnesses) {
                     say(of, why, names, None, c.witnesses);
                 }
             }
             LimitKind::Route { route, body } => {
-                let c = checker.along(bodies, &free, *route, body, work)?;
+                let c = checker.along(left, &gone, *route, body, work)?;
                 if let Some((why, names)) = refuted(c.answer, Why::NoRoom, &c.witnesses) {
                     say(of, why, names, None, c.witnesses);
                 }
             }
             LimitKind::Visible { eye, target, points } if zone_of(*target).is_none() => {
-                let c = visibility(plan, bodies, &free, *eye, *target, points, MAX_OCCLUDERS, work)?;
+                let c = visibility(plan, left, &gone, *eye, *target, points, MAX_OCCLUDERS, work)?;
                 if let Some((why, names)) = refuted(c.answer, Why::Hidden, &c.witnesses) {
                     say(of, why, names, None, c.witnesses);
                 }
