@@ -15,7 +15,7 @@ A model can run here only when a signed grant names it exactly and the owner has
 | Use | one purpose, one tenant and project, one machine and device |
 | Limits | memory, context, output, time, number of requests, no network |
 | Validity | who asked, who approved, epoch, start and end (90 days at most) |
-| Product | the product commit and the digest of the product's own admission document |
+| Product | the product commit and the digest of the product's own admission document, which must be given, approved and about the same thing |
 
 The signature is Ed25519 over a line that names the schema, then canonical JSON. A key is known by the digest of its public part.
 
@@ -30,10 +30,41 @@ Before a load, before each request, again after the tokens of the prompt are cou
 | Place | State |
 | --- | --- |
 | Product pin `0c376906` | No model admission at all |
-| Product main `fc301ba1` | `sceno.intelligence.model-admission/v1`, for the purpose `qualification` only |
+| Product main `fe546ba4` | `sceno.intelligence.model-admission/v1`, for the purpose `qualification` only. It is not signed: the owner approves its digest |
 | Missing there | tokenizer, config and template digests; conversion; project; budgets; revocation epoch; the purposes `serving` and `training` |
 
 `REVIEWED_AUTHORITY` in `src/runtime/activation.ts` is `null`. No option or environment variable changes it. Tests pass a made-up review to the inner function to show what a real one would open; the gateway cannot do that.
+
+## The product's document
+
+`src/admission/product-admission.ts` reads `model-admission/v1` by the product's rules and compares it with the grant: repository, model, weights, licence, runtime, program, endpoint, machine, context, purpose, people and dates. The owner must have approved its digest, and that is asked again each time.
+
+Compared with the product's own code at `fe546ba4`: the same digest, the same machine fingerprint, and the same answer for all 798 documents that were made by damaging one field of a good one. The test keeps the two digests.
+
+**Four things that the product cannot say yet.** Each is refused here, not filled in:
+
+| Missing in the product | Consequence |
+| --- | --- |
+| A runtime that is a folder, such as Python with its packages | MLX-LM and vLLM cannot be admitted. llama.cpp is one program and can |
+| Apple Metal as a device | Nothing on a Mac's GPU can be admitted |
+| Weights in several files | Only models with one weights file |
+| A socket without a fixed path | We write `unix:/owned/<name>` for ours. The product has to agree |
+
+The product also names a machine by other facts than we do. Both fingerprints are kept, and each is compared with its own.
+
+`ranker-artifact/v1` is a manifest for trained rankers and permits nothing. It names no licence, machine or purpose.
+
+## Training
+
+`sceno.model.training-grant/v1` in `src/admission/training-grant.ts` permits one run. It is another document with another signature line, so a grant to answer is never one to train. It binds the recipe (with its limits on steps and time), the data manifest, the code and its digest, the paused run to go on from, who read the terms of the data and that they allow training, project, machine, number of runs, people, dates and epoch.
+
+```sh
+npm run --silent cli -- training-permit --offline --step begin < request.json
+```
+
+A trainer asks with `begin` before it reads a label, and with `keep` before it writes weights, so a permission that was taken back during the run counts.
+
+**Today the answer is always no.** The product denies training in `admission/v1` and has no word for it in `model-admission/v1`, and `REVIEWED_TRAINING_AUTHORITY` is `null`. The command knows no authority and has no option for one. A test authority cannot permit training either, because a trained weight stays.
 
 ## What the owner would do
 
@@ -47,6 +78,7 @@ Step 5 needs an independent review. An agent can prepare it and cannot approve i
 
 ## Limits
 
+- The number of training runs is counted like requests, in one process.
 - The request budget is counted for each grant in the memory of one process, however many objects hold the grant. A restart or a second process starts it again; the epoch does not go back, when `fileFloor` is used.
 - "Not the same person" compares names. It cannot show who is behind a name.
 - The synthetic authority signs with a key that is new in every process. It can start a fixture and nothing else.
@@ -55,7 +87,7 @@ Step 5 needs an independent review. An agent can prepare it and cannot approve i
 ## Reproduce
 
 ```sh
-node bin/run-tests.mjs tests/admission/native-grant.test.ts tests/admission/artifacts.test.ts
+node bin/run-tests.mjs tests/admission/native-grant.test.ts tests/admission/artifacts.test.ts tests/admission/training-grant.test.ts
 ```
 
 ## Undo
