@@ -43,6 +43,8 @@ export const EXPECTED: readonly { readonly test: string; /** A variable, or a fi
     .map((test) => ({ test, unless: 'native/target/release/sceno-native', reason: 'native/target has no sceno-native; run "cargo build --locked" in native/', why: 'It needs the built Rust program. The workflow Native builds it and runs these.' })),
   ...['the native scene settles what the scene query cannot, with its witnesses', 'a hidden object is one that does not exist, and a list that hides something says so']
     .map((test) => ({ test, unless: 'native/target/release/sceno-native', reason: 'native/target has no sceno-native; run "cargo build --locked" in native/', why: 'It needs the built Rust program and the product together.' })),
+  ...['one withdrawn file leaves the worker, survives its restart, and takes nothing else along', 'a withdrawal while a plan is made leaves no plan'].map((test) => ({ test, unless: 'SCENO_ML_PYTHON', reason: 'blocked: set SCENO_ML_PYTHON to an interpreter with the packages of ml/uv.lock', why: 'They need the Python worker. docs/ml/ingest.md has the command.' })),
+  { test: 'a text that is withdrawn from the search takes its weight along', unless: 'SCENO_RETRIEVAL_BIN', reason: 'blocked: build native/ first (cargo build --release -p sceno-retrieval)', why: 'It needs the search program, and this job builds none yet (#220).' },
 ];
 
 /** The skipped tests in the output of the spec reporter, by name and reason. */

@@ -5,6 +5,7 @@
 // The process gets the declarations that policy and admission allow this principal
 // and nothing else, so what is denied can move no score, count or time of its own.
 // It returns IDs and numbers. Text and place always come from our own chunk.
+import type { Invalidation } from "../policy/engine.ts";
 import { NativeIndexProcess } from "../index/native.ts";
 import { deepFreeze } from "../policy/digest.ts";
 import { admitted, allowed, requireThat, type AdmissionPort, type PolicyPort } from "../research/ports.ts";
@@ -40,6 +41,7 @@ export class NativeRetrieval {
   readonly documents: number;
   readonly #process: NativeIndexProcess; readonly #rights: Rights; readonly #claim: Readonly<Record<string, unknown>>; readonly #epoch: number;
   readonly #chunks: ReadonlyMap<string, Chunk>; readonly #differing: ReadonlyMap<string, readonly string[]>; readonly #vectors: Pick<Vectors, "encoder" | "dimension"> | null;
+  #withdrawn = false;
   private constructor(process: NativeIndexProcess, rights: Rights, claim: Readonly<Record<string, unknown>>, epoch: number, chunks: ReadonlyMap<string, Chunk>, vectors: Vectors | null) {
     this.#process = process; this.#rights = rights; this.#claim = claim; this.#epoch = epoch; this.#chunks = chunks; this.#differing = differing(chunks.values()); this.#vectors = vectors; this.documents = chunks.size;
   }
@@ -65,10 +67,23 @@ export class NativeRetrieval {
 
   /** What was found under rights that no longer hold is thrown away, and so is the scope. */
   async #still(): Promise<void> {
+    requireThat(!this.#withdrawn, "access-withdrawn");
     requireThat(!this.#rights.head || this.#rights.head() === this.#rights.commit, "stale-commit");
     if (this.#rights.admission.epoch() === this.#epoch) return;
     await this.close();
     requireThat(false, "access-withdrawn");
+  }
+
+  /**
+   * Give this to `PolicyEngine.onInvalidate`, for a withdrawal that raises no epoch. A withdrawn text would still
+   * weigh in the rank and the numbers of every other question, so the whole scope ends. Open it again without the text.
+   */
+  invalidate(event: Invalidation): boolean {
+    const { project } = this.#rights;
+    if (event.kind !== "all" && (event.project !== project || (event.kind === "asset" && ![...this.#chunks.values()].some((c) => subjectOf(c) === event.digest)))) return false;
+    this.#withdrawn = true;
+    void this.close();
+    return true;
   }
 
   /** `vector` is the question under the same encoder. Without it only words and names count. */
@@ -79,7 +94,7 @@ export class NativeRetrieval {
     requireThat(!vector || (this.#vectors !== null && vector.encoder === this.#vectors.encoder), "vector-of-another-encoder");
     const reply = await this.#process.ask(
       { op: "search", claim: this.#claim, text, limit, judged: Math.min(JUDGED, limit), vector: vector ? { encoder: vector.encoder, dimension: vector.values.length } : null, least: least ?? null, plain },
-      vector && bytesOf([vector.values], vector.values.length)) as { hits: { id: string; named: boolean; lexical: number | null; cosine: number | null }[]; named: number; unknownNames: number; evidence: Evidence };
+      vector && bytesOf([vector.values], vector.values.length)).catch((error: unknown) => { requireThat(!this.#withdrawn, "access-withdrawn"); throw error; }) as { hits: { id: string; named: boolean; lexical: number | null; cosine: number | null }[]; named: number; unknownNames: number; evidence: Evidence };
     await this.#still();
     const { evidence, named, unknownNames } = reply;
     const hits = reply.hits.map((h, i): NativeHit => {

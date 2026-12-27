@@ -338,6 +338,28 @@
    "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
   },
   {
+   "file": "tests/integration/withdrawal/chain.test.ts",
+   "tests": [
+    "a text that is withdrawn from the search takes its weight along",
+    "a withdrawal while a plan is made leaves no plan",
+    "one withdrawn file leaves the worker, survives its restart, and takes nothing else along"
+   ],
+   "groups": [],
+   "reasons": [
+    "blocked: build native/ first (cargo build --release -p sceno-retrieval)",
+    "blocked: set SCENO_ML_PYTHON to an interpreter with the packages of ml/uv.lock"
+   ],
+   "needs": [
+    "SCENO_ML_PYTHON: an interpreter made with \"uv sync --locked\" in ml/",
+    "native/target/release/sceno-retrieval",
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin",
+    "SCENO_PRODUCT_MODULES: the packages of the pinned lockfile"
+   ],
+   "issue": 293,
+   "status": "ran and passed with everything there, at pin 0c37690, 27 December 2026",
+   "remedy": "docs/ml/ingest.md has the command; no workflow has Python, Rust and the product together"
+  },
+  {
    "file": "tests/memory/product.test.ts",
    "tests": [
     "against the real product modules at the pin: sign, install, read, recall, revoke"

@@ -98,3 +98,22 @@ cd ml && uv run --locked pytest tests/ingest
 ## Roll back
 
 Revert the commit. Nothing imports either side yet, and nothing is stored.
+
+## The whole way at once (#293)
+
+`tests/integration/withdrawal/chain.test.ts` withdraws one file while the epoch stays the same, with the real Python worker and the real Rust search:
+
+```bash
+SCENO_ML_PYTHON=ml/.venv/bin/python SCENO_PRODUCT_PATH=… SCENO_PRODUCT_MODULES=… node bin/run-tests.mjs tests/integration/withdrawal/chain.test.ts
+```
+
+| Withdrawn | What happens |
+| --- | --- |
+| After the vectors were made | The gate says no at once. The worker drops the records and vectors, and refuses the same bytes a second time |
+| Before the worker starts again | A new worker remembers nothing. A new gate asks the permission itself, so the old projection isn't sent |
+| Before or while the planner's model works | No plan. Before, the model isn't asked at all |
+| During a search | The answer is thrown away and the scope ends, also when its first hit is another text: the withdrawn one had weighed in the numbers |
+
+In each case the other file stays usable, and what is made anew holds no word, count or place of the withdrawn one.
+
+This isn't all of #293. There is no single lineage record from file to memory note, no seeded interruptions and no measurement with 1,000 records. The receipts of the tool desk have their own test in `tests/orchestration/native-tools.test.ts`.
