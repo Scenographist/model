@@ -67,6 +67,10 @@ export function discoverHost({ tool = systemTool, system = os, freeBytes = () =>
   return { ...facts, freeBytes: freeBytes(), gpus, apple, sandbox: { name: sandbox?.name ?? null, missing: sandbox?.missing() ?? [] }, fingerprint: digestJson(parts) };
 }
 
+let here: string | null = null;
+/** The fingerprint of the machine that this runs on, read once. */
+export const ownFingerprint = (): string => (here ??= discoverHost().fingerprint);
+
 /** Bytes that a model could use on one device now, or null when nobody measured it. */
 export function deviceBytes(host: HostCapability, device: string): number | null {
   if (device === 'cpu') return host.freeBytes;

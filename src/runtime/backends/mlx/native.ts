@@ -2,7 +2,7 @@
 // started, and when this machine cannot run it. The worker itself is
 // ml/src/scenographist_ml/runtime/mlx_backend.py.
 import { readSync } from 'node:fs';
-import type { Artifacts, OpenArtifact } from '../../../admission/artifacts.ts';
+import { type Artifacts, type OpenArtifact, type Tensor, tensorsOf } from '../../../admission/artifacts.ts';
 import type { NativeAdmission, NativeGrant } from '../../../admission/native-grant.ts';
 import type { Clock } from '../../../core/clock.ts';
 import { canonicalJson } from '../../../core/json-schema.ts';
@@ -38,6 +38,21 @@ function settingsOf(file: OpenArtifact): Fields {
   return value;
 }
 
+/** The settings only claim a quantization. MLX-LM takes the bits of each layer from the shapes, so these must say the same. */
+export function checkMlxTensors(tensors: readonly Tensor[], as: { readonly bits: number; readonly group: number } | 'BF16' | 'F16'): void {
+  const byName = new Map(tensors.map((t) => [t.name, t]));
+  if (byName.size !== tensors.length) throw wrong('a tensor is there twice');
+  // Norms have one dimension and are never quantized.
+  const matrices = tensors.filter((t) => t.shape.length > 1);
+  if (!matrices.length) throw wrong('there are no weights');
+  if (typeof as === 'string') { if (matrices.some((t) => t.dtype !== as)) throw wrong(`not all weights are ${as}`); return; }
+  for (const { name, dtype, shape } of matrices) {
+    const part = /^(.+)\.(weight|scales|biases)$/.exec(name), scales = byName.get(`${part?.[1]}.scales`), biases = byName.get(`${part?.[1]}.biases`);
+    if (!part || !scales || !biases || biases.shape.join() !== scales.shape.join()) throw wrong('a layer is not quantized as the settings say');
+    if (part[2] === 'weight' && (dtype !== 'U32' || shape.length !== 2 || scales.shape.length !== 2 || scales.shape[0] !== shape[0] || shape[1]! * 32 !== as.bits * as.group * scales.shape[1]!)) throw wrong('a layer has other bits than the settings say');
+  }
+}
+
 /** Reads the settings beside the weights. Anything that MLX-LM would interpret in a way this file does not account for is refused. */
 export function inspectMlx(artifacts: Pick<Artifacts, 'files'>, profile: RuntimeProfile, lineage: NativeGrant['lineage']): MlxFacts {
   const { files } = artifacts, byName = (path: string): OpenArtifact => { const f = files.find((x) => x.path === path); if (!f) throw new Refusal('ARTIFACT_MISSING', `${path} is needed`); return f; };
@@ -57,20 +72,26 @@ export function inspectMlx(artifacts: Pick<Artifacts, 'files'>, profile: Runtime
   const integer = (key: string, fallback?: number): number => { const v = config[key] ?? fallback; if (!Number.isSafeInteger(v) || (v as number) < 1) throw wrong(`${key} is missing or not a positive number`); return v as number; };
   const { quantization: q } = config;
   let quantization: string;
+  const tensors = files.filter((f) => f.role === 'weights').flatMap((f) => tensorsOf(f));
   if (q === undefined || q === null) {
     const type = config.dtype ?? config.torch_dtype;
     if (type !== 'bfloat16' && type !== 'float16') throw unsupported('only 16-bit or quantized weights are supported');
     quantization = type === 'bfloat16' ? 'mlx-bf16' : 'mlx-f16';
+    checkMlxTensors(tensors, type === 'bfloat16' ? 'BF16' : 'F16');
   } else {
     if (!isObject(q) || !Number.isSafeInteger(q.bits) || !Number.isSafeInteger(q.group_size) || (q.mode !== undefined && q.mode !== 'affine')) throw unsupported('the quantization is unknown');
     // Settings by layer make the name say too little.
     if (Object.keys(q).some((k) => !['bits', 'group_size', 'mode'].includes(k))) throw unsupported('a quantization that differs by layer is not supported');
     quantization = `mlx-${q.bits as number}bit-g${q.group_size as number}`;
     if (lineage.kind !== 'converted') throw wrong('quantized MLX weights come from a conversion, and the grant names none');
+    checkMlxTensors(tensors, { bits: q.bits as number, group: q.group_size as number });
   }
   if (lineage.kind === 'converted' && lineage.converter !== MLX_CONVERTER) throw wrong(`the conversion was made by ${lineage.converter} and not by ${MLX_CONVERTER}`);
 
-  const heads = integer('num_attention_heads'), headDim = integer('head_dim', Math.floor(integer('hidden_size') / heads));
+  const heads = integer('num_attention_heads'), width = Math.floor(integer('hidden_size') / heads), headDim = integer('head_dim', width);
+  // MLX-LM does not read this setting for qwen2, so another value would only make the cache look smaller.
+  if (modelType === 'qwen2' && headDim !== width) throw unsupported('qwen2 has no head size of its own');
+  if (modelType === 'qwen3' && !config.head_dim) throw wrong('head_dim is missing');
   const facts: MlxFacts = Object.freeze({
     modelType, quantization, contextTokens: integer('max_position_embeddings'), weightsBytes: files.reduce((n, f) => n + (f.role === 'weights' ? f.bytes : 0), 0),
     kvBytesPerToken: integer('num_hidden_layers') * integer('num_key_value_heads', heads) * headDim * 2 * 2, // key and value, 16 bits each

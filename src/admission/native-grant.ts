@@ -165,6 +165,8 @@ export interface AdmissionOptions {
 
 const samePerson = (a: string, b: string): boolean => a.normalize('NFKC').toLowerCase() === b.normalize('NFKC').toLowerCase();
 const AUDIT_ENTRIES = 256;
+/** Requests taken from each grant in this process, whoever holds it. */
+const taken = new Map<string, number>();
 
 /** One signed grant in the hands of one caller. It holds no permission: ask `denials` every time. */
 export class NativeAdmission {
@@ -173,7 +175,9 @@ export class NativeAdmission {
   readonly #signed: SignedGrant | null;
   readonly #events: AdmissionEvent[] = [];
   readonly digest: string | null;
-  #requests = 0;
+  readonly #account: string;
+  /** Taken from the budget and not yet used by a runtime. */
+  #paid = 0;
 
   constructor(options: AdmissionOptions) {
     this.#options = { ...options, scope: { ...options.scope }, machine: { ...options.machine } };
@@ -182,11 +186,13 @@ export class NativeAdmission {
     try { if (validate(SIGNED_JSON_SCHEMA, options.signed).valid) copy = freeze(structuredClone(options.signed) as SignedGrant); } catch { /* not plain data */ }
     this.#signed = copy;
     this.digest = copy && digestJson(copy.grant);
+    this.#account = `${copy?.keyId}:${this.digest}`;
   }
 
   get authority(): GrantAuthority { return this.#options.authority; }
   get grant(): NativeGrant | null { return this.#signed?.grant ?? null; }
-  get spent(): number { return this.#requests; }
+  /** By everybody who holds this grant here. */
+  get spent(): number { return taken.get(this.#account) ?? 0; }
   get audit(): readonly AdmissionEvent[] { return this.#events; }
 
   /** Names everything a cached result or a warm model may be shared within. Another project always gets another key. */
@@ -245,7 +251,7 @@ export class NativeAdmission {
     const b = g.budgets;
     const over = [['memory', memory.limitBytes, b.memoryBytes], ['context', identity.contextTokens, b.contextTokens], ['output', limits.maxOutputTokens, b.outputTokens], ['time', limits.maxWallMs, b.wallMs]] as const;
     for (const [what, asked, allowed] of over) if (asked > allowed) deny('BUDGET_REFUSED', `the profile allows more ${what} than the grant`);
-    if (this.#requests >= b.requests) deny('BUDGET_EXHAUSTED', `all ${b.requests} requests of this grant are spent`);
+    if (this.spent >= b.requests) deny('BUDGET_EXHAUSTED', `all ${b.requests} requests of this grant are spent`);
 
     const now = clock.now();
     if (g.expiresAt <= g.notBefore || g.expiresAt - g.notBefore > MAX_GRANT_MS) deny('ADMISSION_INVALID', 'a grant must end within 90 days');
@@ -286,9 +292,16 @@ export class NativeAdmission {
   /** Takes one request from the budget, at the last moment before a prompt leaves. */
   spend(): void {
     const limit = this.grant?.budgets.requests ?? 0;
-    const refused = this.#requests >= limit;
-    if (!refused) this.#requests++;
+    const refused = this.spent >= limit;
+    if (!refused) { taken.set(this.#account, this.spent + 1); this.#paid++; }
     this.#log('spend', this.grant?.profileDigest ?? null, refused ? ['BUDGET_EXHAUSTED'] : []);
     if (refused) throw new Refusal('BUDGET_EXHAUSTED', `all ${limit} requests of this grant are spent`);
+  }
+
+  /** Whether a request was taken from the budget for this call. Each one counts once, so a runtime that asks here cannot be used past the budget. */
+  redeem(): boolean {
+    if (this.#paid === 0) return false;
+    this.#paid--;
+    return true;
   }
 }

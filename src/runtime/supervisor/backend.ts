@@ -1,9 +1,11 @@
 // A Backend whose process the supervisor owns. The protocol to the process is
 // an ordinary adapter; this adds everything around it: permission, files,
 // start, end and the wording of failures.
+import { existsSync, realpathSync, statSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import type { Artifacts } from '../../admission/artifacts.ts';
 import { openArtifacts } from '../../admission/artifacts.ts';
-import type { Denial, NativeAdmission } from '../../admission/native-grant.ts';
+import { type Denial, isSyntheticAuthority, type NativeAdmission } from '../../admission/native-grant.ts';
 import type { Clock } from '../../core/clock.ts';
 import { Refusal } from '../../core/refusal.ts';
 import { activationDenials } from '../activation.ts';
@@ -48,17 +50,28 @@ const NAMED: Readonly<Record<string, BackendFailure>> = {
   QUARANTINED: 'RUNTIME_UNAVAILABLE', ALREADY_RUNNING: 'RUNTIME_UNAVAILABLE', RESTART_REFUSED: 'RUNTIME_UNAVAILABLE', START_TIMEOUT: 'RUNTIME_UNAVAILABLE', START_FAILED: 'RUNTIME_UNAVAILABLE',
 };
 
+/** Where the scripts are that a test authority may start: the stand-ins and our own workers. */
+const SCRIPTS = ['../../testing/', '../../../ml/src/scenographist_ml/runtime/'].map((p) => fileURLToPath(new URL(p, import.meta.url)));
+const SCRIPT_BYTES = 1024 ** 2;
+/** A test authority starts Node or the system's Python with small scripts of this repository. It could otherwise start a real runtime with a real model hidden in it. */
+export function isFixtureLaunch({ program, support, trees, devices }: Launch): boolean {
+  const interpreter = program.path === realpathSync(process.execPath) || (/^\/usr\/bin\/python3\.\d+$/.test(program.path) && existsSync(program.path));
+  const script = (path: string): boolean => { try { const real = realpathSync(path); return SCRIPTS.some((d) => real.startsWith(d)) && /\.(?:mjs|py)$/.test(real) && statSync(real).size <= SCRIPT_BYTES; } catch { return false; } };
+  return interpreter && trees.length === 0 && devices.length === 0 && support.every((s) => script(s.path));
+}
+
 export function supervisedBackend(options: SupervisedOptions): SupervisedBackend {
   const { supervisor, runtime, name, formats, launch, folder, admission, epoch, deviceBytes, clock, supported, inspect, ready, connect } = options;
-  let owned: RuntimeProcess | null = null, inner: Backend | null = null, session: { profile: RuntimeProfile; digest: string } | null = null;
+  let owned: RuntimeProcess | null = null, inner: Backend | null = null, session: { profile: RuntimeProfile; digest: string; deviceBytes: number | null } | null = null;
   // Asked here as well as in the gateway, so that nobody can load past it.
   const denials = (): readonly Denial[] => (session
-    ? activationDenials({ profile: session.profile, profileDigest: session.digest, backend, grant: admission, epoch: epoch(), now: clock.now(), deviceBytes: deviceBytes() })
+    ? activationDenials({ profile: session.profile, profileDigest: session.digest, backend, grant: admission, epoch: epoch(), now: clock.now(), deviceBytes: session.deviceBytes })
     : [{ code: 'ADMISSION_MISSING', reason: 'nothing is loaded' }]);
-  const live = (): Backend => {
+  /** `paid`: the gateway has taken this request from the budget, so it may be the last one. */
+  const live = (paid = false): Backend => {
     if (!inner || !owned) throw new BackendError('RUNTIME_UNREACHABLE');
     if (owned.state !== 'running') throw new BackendError(owned.endReason === 'memory' ? 'OUT_OF_MEMORY' : 'RUNTIME_UNREACHABLE');
-    if (denials().length) throw new BackendError('NOT_AUTHORIZED');
+    if (denials().some((d) => !(paid && d.code === 'BUDGET_EXHAUSTED')) || (paid && !admission.redeem())) throw new BackendError('NOT_AUTHORIZED');
     if (owned.artifacts && !owned.artifacts.unchanged()) throw new BackendError('ARTIFACT_REFUSED');
     return inner;
   };
@@ -69,12 +82,14 @@ export function supervisedBackend(options: SupervisedOptions): SupervisedBackend
 
     async load(given: RuntimeProfile, signal: AbortSignal) {
       if (session) throw new BackendError('PROTOCOL_ERROR'); // one process for one backend, once
-      session = sealProfile(given);
+      // Read once, before the load. Later the model itself takes up what was free.
+      session = { ...sealProfile(given), deviceBytes: deviceBytes() };
       const { profile } = session;
       const { grant } = admission;
       if (!formats.includes(profile.format) || (folder === null) !== (profile.format === 'fixture') || profile.runtime.name !== runtime.name || profile.runtime.version !== runtime.version) throw new BackendError('IDENTITY_MISMATCH');
       try { supported?.(); } catch (error) { throw error instanceof Refusal ? new BackendError(NAMED[error.code] ?? 'NOT_AUTHORIZED') : error; }
       if (denials().length) throw new BackendError('NOT_AUTHORIZED');
+      if (isSyntheticAuthority(admission.authority) && !isFixtureLaunch(launch)) throw new BackendError('NOT_AUTHORIZED');
       // The process may hold what the grant allows and no more.
       if (launch.limits.memoryBytes > profile.memory.limitBytes) throw new BackendError('NOT_AUTHORIZED');
       try {
@@ -98,7 +113,7 @@ export function supervisedBackend(options: SupervisedOptions): SupervisedBackend
       }
     },
     async countTokens(text: string, signal: AbortSignal) { return live().countTokens(text, signal); },
-    async *generate(request: GenerateRequest, signal: AbortSignal): AsyncGenerator<StreamEvent> { yield* live().generate(request, signal); },
+    async *generate(request: GenerateRequest, signal: AbortSignal): AsyncGenerator<StreamEvent> { yield* live(true).generate(request, signal); },
     /** Ends the process, which is what gives the memory back. */
     async unload() {
       inner = null;

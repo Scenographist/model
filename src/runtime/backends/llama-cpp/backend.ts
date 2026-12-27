@@ -35,6 +35,8 @@ const object = (v: unknown): Fields => {
 const isCount = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) >= 0;
 function timingOf(v: unknown): LlamaTiming | null {
   if (!isObject(v)) return null;
+  // Something of an earlier prompt was used again, which was forbidden.
+  if (v.cache_n !== 0) throw new BackendError('PROTOCOL_ERROR');
   const { prompt_n: promptTokens, prompt_ms: promptMs, predicted_n: outputTokens, predicted_ms: outputMs } = v, isTime = (t: unknown): t is number => typeof t === 'number' && Number.isFinite(t) && t >= 0;
   return isCount(promptTokens) && isTime(promptMs) && isCount(outputTokens) && isTime(outputMs) ? { promptTokens, promptMs, outputTokens, outputMs } : null;
 }
@@ -184,7 +186,8 @@ export function llamaCppBackend({ transport, settings: given, buildInfo, attest,
           if (isObject(details) && details.cached_tokens !== undefined && details.cached_tokens !== 0) throw new BackendError('PROTOCOL_ERROR');
           ended = true;
           const timing = timingOf(part.timings);
-          if (timing) onTiming?.(timing);
+          // Times for another number of tokens are not the times of this answer.
+          if (timing && timing.promptTokens === usage.prompt_tokens && timing.outputTokens === usage.completion_tokens) onTiming?.(timing);
           yield { type: 'end', stopReason: reason, usage: { inputTokens: usage.prompt_tokens, outputTokens: usage.completion_tokens } };
           continue;
         }
