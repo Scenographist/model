@@ -1,6 +1,6 @@
 # Closure packets of the native geometry work
 
-Six native issues and eight older ones, on 27 December 2026. Everything below was run at `43c763c8`, the top of the stack, unless it says otherwise. The packets of all 68 issues at `main` are in [closure-packets.md](../closure-packets.md); this page is newer for the issues it names.
+Six native issues and eight older ones, on 27 December 2026. Rust and the native tests were run at `6056730b`, the top of the stack. The whole TypeScript suite and the older issues were run at `43c763c8`; the commit after it changes only the Rust text of one refusal, its test and a sentence. The packets of all 68 issues at `main` are in [closure-packets.md](../closure-packets.md); this page is newer for the issues it names.
 
 **No issue can close now.** None has an independent review by a person, and none of the native work is on `main`.
 
@@ -20,7 +20,7 @@ Merge from the top of this list to the bottom. Each contains the one before.
 | [299](https://github.com/Scenographist/model/pull/299) | `4b731eec` | #224, #223: sight, camera, frames |
 | [302](https://github.com/Scenographist/model/pull/302) | `17243dff` | #230: four different endings |
 | [304](https://github.com/Scenographist/model/pull/304) | `b0c3479b` | #231: STEP and IFC libraries tried |
-| [309](https://github.com/Scenographist/model/pull/309) | `43c763c8` | #24, #230, #61, #221: one corpus |
+| [309](https://github.com/Scenographist/model/pull/309) | `6056730b` | #24, #230, #61, #221: one corpus |
 
 ## Environment and commands
 
@@ -96,7 +96,7 @@ Limits: a hit in the index is a candidate and says so. It is no proof of a colli
 | Units and axes, order of results | met |
 | Time and bytes against TypeScript | met: [scene.md](scene.md) |
 
-Open: the answers have a fact, witnesses and `complete`. Session 05's context takes claims with a value, a unit and evidence. The adapter between them does not exist.
+The answers become claims with value, unit, frame and evidence in `src/scene/context/native.ts` of [283](https://github.com/Scenographist/model/pull/283), by Session 05. Two questions are not in it yet: what is on a line, and what a camera frames.
 
 ### #230 Layout solver
 
@@ -107,11 +107,11 @@ Open: the answers have a fact, witnesses and `complete`. Session 05's context ta
 | The same alternatives each time | met, also when objects and rules are given in another order |
 | Speed, quality and time limits | met: [constraints.md](constraints.md) |
 | Python can use it | met: `scripts/native_planner.py`, with its own count of the permitted places |
-| An id from another question | met: `STALE`, and `NOT_FOUND` with a digest that was put right by hand |
+| An id from another question | met: `STALE`, and `NOT_FOUND` with a digest that was put right by hand. The text names each broken rule |
 
 For #290 and the learned ranking of Session 01: they get `candidates` with an `id` and measured values. They give back ids in a new order. They cannot add one, and `layout.confirm` decides again before anything is shown.
 
-Limits: objects slide and do not turn. No mesh against mesh, no stability.
+Limits: objects slide and do not turn. No mesh against mesh, no stability. In the tests of [300](https://github.com/Scenographist/model/pull/300) Session 01 reports 32 of 110 tasks that have an answer and end without one, mostly because the solver has no such rule or wish: zones, time between cues, and wished heights or distances. I did not check that number.
 
 ### #231 Files
 
