@@ -45,6 +45,41 @@ The packet names the purpose, the reviewer roles, what is unresolved and which e
 A lost, repeated or unknown id, an omission or a deletion is on hold. A new asset, an unusable value or a protected field is rejected.
 Applying is refused if the design or the file changed after approval, if the return does not name its application, or if a check that passed would no longer pass.
 
+## The whole rehearsal, in one record
+
+`rehearseHandoff(...)` in `src/production/journey/rehearse.ts` goes through everything once for the second revision:
+
+| Part | What is done | Issue |
+|---|---|---|
+| Pictures | Take A and take B are drawn with Blender Cycles on the CPU through the film camera, B twice. The crate has to look different, and nothing else but the floor under it. | #26 |
+| Cues | The take's cues are replayed, replayed again, stopped exactly on every cue and continued, and cancelled one by one. The packet judges this replay and no typed list. | #30 |
+| Numbers | The light on three floor points, read from the picture, against E = I·cosθ / r². A spring at h, h/2 and h/4. Claims and tolerances are fixed before anything is drawn. | #31 |
+| Reports | The four reports above, on the files for take B. | #33 |
+
+Each profile then gets **two answers that never mix**:
+
+- `technical`: passed, failed or incomplete. It covers only what this computer checked.
+- `professional`: always `blocked`, with the list of what is needed. No input can change it, also not a made-up approval.
+
+Result with the product's own files at `0c376906`, in [evidence/handoff-rehearsal.json](evidence/handoff-rehearsal.json):
+
+| Profile | Technical | Why | Professional |
+|---|---|---|---|
+| Games | incomplete | The GLB also holds the door, the camera, the lights and their bar. The take does not say that a game expects them. | blocked: Godot run, level designer |
+| Film | incomplete | The product writes no USD here. | blocked: Blender run on a USD, director of photography |
+| Stage | passed | | blocked: BlenderDMX run, lighting designer |
+| Architecture | incomplete | The IFC also holds five elements that are not in the take. | blocked: no application is approved, BIM coordinator |
+
+With complete hand-made files all four pass technically, and all four stay blocked professionally.
+The light on the floor is within 0.004% of the formula; 1% was allowed. Two runs give the same record, digest included.
+
+The take does not say how bright a light is or what colour a wall has. Those values are assumed, and they are in the record as `look`.
+Lights shine evenly in all directions here, so this is no photometric plan of a real spot.
+
+```bash
+SCENO_BPY_PYTHON=<python with bpy 5.3.1> npm test -- tests/production/journey/rehearse.test.ts
+```
+
 ## Measured, synthetic
 
 - **False acceptance: 0 of 25.** Each fault was put alone into an otherwise complete case. Each reached only the industries that it concerns. These faults were written by the author of the checks, so this is not a rate for unseen faults.
@@ -64,11 +99,11 @@ npm test -- tests/production/journey/journey.test.ts
 SCENO_PRODUCT_PATH=../scenographist SCENO_PRODUCT_MODULES=.scratch/product-modules npm test -- tests/production/journey/product.test.ts
 ```
 
-Observed: 11 and 4 tests, all pass.
+Observed: 11 and 5 tests, all pass, and 6 for the whole rehearsal.
 
 ## Limits
 
-- The scene, rights, cut and rehearsal shapes are stand-ins until #20, #26, #30 and #32 are merged. Render comparison (#22) is not part of the reports.
+- The scene, rights and cut shapes are stand-ins. The four reports do not read the pictures; the whole rehearsal does.
 - No receiving application was run. "Accept" in the tests uses hand-made records to show the path; it is no evidence about Godot, Blender or BlenderDMX.
 - Reviewers in the tests are stand-ins. No professional has looked at this.
 - One wall along x, and pinhole cameras. A leaning box leaves the plan checks not run.

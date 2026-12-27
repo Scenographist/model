@@ -20,7 +20,7 @@ export function box([x, y, z]: Triple, [w, h, d]: Triple): Mesh {
 }
 /** A flat picture facing +Z, its top left corner first. */
 const picture = (x: number, y: number, z: number, w: number, h: number): Mesh => ({ positions: [[x, y + h, z], [x + w, y + h, z], [x + w, y, z], [x, y, z]], triangles: [[0, 3, 2], [0, 2, 1]], uvs: [[0, 0], [1, 0], [1, 1], [0, 1]] });
-const matte = (id: string, color: Triple, texture: string | null = null) => ({ id, kind: 'matte' as const, color, roughness: 1, metallic: 0, texture });
+const matte = (id: string, color: Triple, texture: string | null = null) => ({ id, kind: 'matte' as const, color, roughness: 1, metallic: 0, texture, opacity: 1 });
 
 export const FLOOR: Triple = [0.5, 0.45, 0.4], LAMP: Triple = [1.5, 3.5, 2];
 export const scene = (): OfflineScene => ({
@@ -34,15 +34,15 @@ export const scene = (): OfflineScene => ({
     { id: 'poster', material: 'print', ...picture(-0.3, 1.2, -1.95, 1, 1) },
     { id: 'sign', material: 'glow', ...box([2.2, 1.8, -1.9], [0.5, 0.2, 0.1]) },
   ],
-  materials: [matte('boards', FLOOR), matte('paint', [0.7, 0.7, 0.68]), matte('red', [0.6, 0.05, 0.04]), { id: 'metal', kind: 'standard', color: [0.5, 0.52, 0.55], roughness: 0.6, metallic: 0, texture: null }, matte('print', [1, 1, 1], 'poster-file'), { id: 'glow', kind: 'glow', color: [0.1, 0.6, 0.2], roughness: 1, metallic: 0, texture: null }],
+  materials: [matte('boards', FLOOR), matte('paint', [0.7, 0.7, 0.68]), matte('red', [0.6, 0.05, 0.04]), { id: 'metal', kind: 'standard', color: [0.5, 0.52, 0.55], roughness: 0.6, metallic: 0, texture: null, opacity: 1 }, matte('print', [1, 1, 1], 'poster-file'), { id: 'glow', kind: 'glow', color: [0.1, 0.6, 0.2], roughness: 1, metallic: 0, texture: null, opacity: 1 }],
   lights: [
     { id: 'key', kind: 'point', position: LAMP, target: null, color: [1, 1, 1], intensity: 12, coneDeg: null, softness: null },
     { id: 'spot', kind: 'spot', position: [-3, 3, 3], target: [-0.9, 0.8, 0.5], color: [1, 0.9, 0.7], intensity: 15, coneDeg: 30, softness: 0.2 },
   ],
   assets: [{ id: 'poster-file', digest: sha256(POSTER), colorSpace: 'srgb' }], background: [0.02, 0.02, 0.025], ambient: [0.05, 0.05, 0.05],
 });
-export const SETTINGS: RenderSettings = { backend: 'cpu', width: 192, height: 108, samples: 64, seed: 7, bounces: 2, threads: 4 };
-export const request = (python: string, s: OfflineScene = scene(), over: Partial<OfflineRequest> = {}): OfflineRequest => ({ id: 'still-1', scene: s, expected: { revision: s.revision, digest: sceneDigest(s) }, settings: SETTINGS, assets: new Map([['poster-file', POSTER]]), python, timeoutMs: 60_000, ...over });
+export const SETTINGS: RenderSettings = { backend: 'cpu', width: 192, height: 108, samples: 64, seed: 7, bounces: 2, threads: 4, exposure: 1, memoryBytes: 4 * 2 ** 30 };
+export const request = (python: string, s: OfflineScene = scene(), over: Partial<OfflineRequest> = {}): OfflineRequest => ({ id: 'still-1', scene: s, expected: { revision: s.revision, digest: sceneDigest(s) }, settings: SETTINGS, assets: new Map([['poster-file', POSTER]]), python, timeoutMs: 60_000, isolation: 'process', ...over });
 
 const sub = (a: Triple, b: Triple): Triple => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], unit = (a: Triple): Triple => { const l = Math.hypot(...a); return [a[0] / l, a[1] / l, a[2] / l]; };
 const cross = (a: Triple, b: Triple): Triple => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
