@@ -220,6 +220,22 @@
    "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
   },
   {
+   "file": "tests/evaluation/commissioning/first-run.test.ts",
+   "tests": [
+    "the whole life of a first run, with a real process and no model"
+   ],
+   "groups": [],
+   "reasons": [
+    "this host has no working Bubblewrap"
+   ],
+   "needs": [
+    "Bubblewrap that can make its namespaces"
+   ],
+   "issue": 42,
+   "status": "ran and passed with Bubblewrap 0.9.0, 27 December 2026",
+   "remedy": "none for the code; install Bubblewrap, or read the product workflow, which does"
+  },
+  {
    "file": "tests/evaluation/contracts/product-parity.test.ts",
    "tests": [
     "public smoke answers match the pinned product source",
