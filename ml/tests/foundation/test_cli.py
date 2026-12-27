@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 
 import pytest
 
@@ -14,7 +15,6 @@ def test_doctor_and_smoke(capsys: pytest.CaptureFixture[str]) -> None:
     assert receipt["evidence"] == "synthetic" and receipt["gradientError"] < receipt["limit"]
 
 
-def test_a_refusal_is_an_exit_code(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
-    monkeypatch.setattr("scenographist_ml.runtime.smoke.LIMIT", 0.0)
-    assert main(["smoke"]) == 1
-    assert json.loads(capsys.readouterr().err)["refused"] == "NOT_IN_AGREEMENT"
+def test_a_refusal_is_an_exit_code(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["dataset", "--check", "--root", str(tmp_path)]) == 1
+    assert json.loads(capsys.readouterr().err)["refused"] == "FIXTURE_STALE"
