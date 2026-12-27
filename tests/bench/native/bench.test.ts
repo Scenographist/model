@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { describeHost } from '../../../src/bench/hardware/host.ts';
 import { checkManifest, type Manifest, type Workload } from '../../../src/bench/native/manifest.ts';
 import { approvalProblem, type Blocked, expectedDigest, manifestOf, type Measured, missing, readReceipt, type Receipt, RECEIPT_SCHEMA, table } from '../../../src/bench/native/receipt.ts';
+import { page } from '../../../src/bench/native/page.ts';
 import * as exercises from '../../../src/bench/native/exercises.ts';
 import { aabbOverlap } from '../../../src/spatial/geometry/bounds.ts';
 import { plannerInput } from '../../../scripts/native-bench-exercises.ts';
@@ -179,4 +180,20 @@ test('software, failed, unsupported and measured stay apart', () => {
   assert.match(judged(solver, { error: 'small' } as unknown as Partial<Measured>).reasons.join(), /error/);
   const apple = readReceipt(second, { ...receipt({ workload: 'inference-first-token-apple', status: 'unsupported', missing: ['needs an Apple GPU'] }), manifestSha256: two.digest });
   assert.equal(apple.find((r) => r.workload === 'inference-first-token-apple')?.verdict, 'unsupported');
+});
+
+test('the page keeps kinds apart, compares only the same work, and runs nothing', () => {
+  const kept = (file: string, r: Receipt) => ({ file, receipt: r, manifest: manifestOf(r, [value, older, third, second]) });
+  const planner = of('planner-orders'), old = checkManifest(third), was = old.manifest.workloads.find((w) => w.id === planner.id)!, at = (r: Receipt, day: string, manifestSha256: string): Receipt => ({ ...r, at: `2026-12-${day}T00:00:00.000Z`, manifestSha256 });
+  const newest = at(receipt(ran(planner), ran(of('mesh-topology-100k')), { workload: 'gpu-rays', status: 'blocked', missing: ['<script>alert(1)</script>'] }), '28', two.digest);
+  const html = page([kept('old.json', at({ ...receipt(ran(was), ran(of('mesh-topology-100k'))), commit: 'd'.repeat(40) }, '27', old.digest)), kept('new.json', newest)]);
+  const rowOf = (id: string): string => html.split('<tr>').find((x) => x.includes(`>${id}<`))!;
+  assert.ok(html.indexOf('new.json') < html.indexOf('old.json'));
+  assert.match(rowOf('mesh-topology-100k'), /1\.09\u00a0ms at <code>dddddddd/);
+  assert.doesNotMatch(rowOf('planner-orders'), /dddddddd/, 'another input is no earlier run of the same work');
+  assert.match(rowOf('gpu-rays'), /blocked/);
+  assert.match(rowOf('gpu-rays'), /&#60;script/);
+  assert.doesNotMatch(html, /<script|<link|src=|https?:|total|average/i);
+  assert.equal(html.match(/<h3>/g)!.length, 12);
+  assert.throws(() => page([]), /no receipt/);
 });
