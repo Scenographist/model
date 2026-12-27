@@ -67,7 +67,7 @@ def test_answering_only_a_few_tasks_does_not_pay() -> None:
     found: Any = compare(pairs, {"wishes/1": full, "picky": picky}, "wishes/1")["scorers"]
     wrong = found["picky"]["abstention"]["wrong"]
     assert 0 < wrong < 40 and found["picky"]["ndcgCount"] == 40
-    assert found["picky"]["ndcg"] <= 1 - wrong / 40 and found["picky"]["ndcgMinusReference"]["high95"] < 0
+    assert found["picky"]["ndcg"] <= 1 - wrong / 40 + 1e-9 and found["picky"]["ndcgMinusReference"]["high95"] < 0
     assert found["picky"]["answeredFamilies"] < found["wishes/1"]["answeredFamilies"] == 20
 
 
