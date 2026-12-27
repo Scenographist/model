@@ -86,9 +86,9 @@ cd native/crates/sceno-gpu && RUSTFLAGS="-C target-cpu=native" cargo run --locke
 
 Another session wrote a box index in Rust for [#223](https://github.com/Scenographist/model/issues/223), with its own geometry in f64. Both were run in one program on 27 December 2026, the index at `57b89ad4` ([program](../../native/crates/sceno-gpu/evidence/compare_index.rs)).
 
-**The answers are the same.** 30,000 rays on whole numbers, with edges, corners, equal distances and flat boxes, and 121,000 rays in rooms: the same box each time and the same `t`, bit for bit.
+**The answers are the same.** 30,000 rays on whole numbers, with edges, corners, equal distances and flat boxes, and 132,100 rays in rooms: the same box each time and the same `t`, bit for bit.
 
-**The index is the better method from about 1,000 boxes on**, on one thread and with building it counted: the table above. With 200 boxes and 10,000 rays, testing every pair on four threads is faster. This kernel is worth keeping only if a real GPU beats the better of the two, and that has to be measured.
+**The index is the better method with 2,000 boxes or more**, on one thread and with building it counted: the table above. With 200 boxes and 10,000 rays, testing every pair on four threads is faster. This kernel is worth keeping only if a real GPU beats the better of the two, and that has to be measured.
 
 The program writes the times of the index to the file that `bench_rays` reads.
 
