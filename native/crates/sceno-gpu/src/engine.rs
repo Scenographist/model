@@ -1,6 +1,7 @@
 //! One open device and bounded work on it.
 use crate::Refusal;
 use crate::device::{Class, Kind, classify};
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, mpsc};
 use std::time::{Duration, Instant};
@@ -31,6 +32,13 @@ impl Want {
             Self::Apple => class == Class::AppleGpu,
         }
     }
+}
+
+type Compiled = (wgpu::BindGroupLayout, wgpu::ComputePipeline);
+
+/// The error of a set of scopes, if there was one. The innermost scope is closed first.
+fn caught(scopes: [wgpu::ErrorScopeGuard; 3]) -> Option<wgpu::Error> {
+    scopes.into_iter().rev().map(|s| pollster::block_on(s.pop())).fold(None, |a, b| a.or(b))
 }
 
 /// All buffers of one job together.
@@ -87,6 +95,8 @@ pub struct Engine {
     pub class: Class,
     pub limits: wgpu::Limits,
     lost: Arc<Mutex<Option<String>>>,
+    /// Compiled once per shader, entry point and number of inputs.
+    pipelines: Mutex<HashMap<(String, String, usize), Compiled>>,
 }
 
 pub fn instance() -> wgpu::Instance {
@@ -159,7 +169,16 @@ impl Engine {
             *note.lock().unwrap() = Some(format!("{reason:?} {message}").trim().to_string());
         });
         let limits = device.limits();
-        Ok(Self { device, queue, kind: kind_of(&info), class: Class::of(&info), info, limits, lost })
+        Ok(Self {
+            device,
+            queue,
+            kind: kind_of(&info),
+            class: Class::of(&info),
+            info,
+            limits,
+            lost,
+            pipelines: Mutex::default(),
+        })
     }
 
     pub fn lost(&self) -> Option<String> {
@@ -262,26 +281,18 @@ impl Engine {
         }
     }
 
-    /// Runs a job to its end and returns the whole output, or refuses. Never part of an output.
-    pub fn run(&self, job: &Job, cancel: &Cancel) -> Result<(Vec<u8>, Timing), Refusal> {
-        let start = Instant::now();
-        let Some(until) = start.checked_add(job.deadline) else {
-            return Err(Refusal::BadInput("a deadline past the end of the clock".into()));
-        };
-        if let Some(why) = self.lost() {
-            return Err(Refusal::Lost(why));
-        }
-        self.check(job)?;
-        if cancel.is_cancelled() {
-            return Err(Refusal::Cancelled);
-        }
+    fn scopes(&self) -> [wgpu::ErrorScopeGuard; 3] {
+        [wgpu::ErrorFilter::Internal, wgpu::ErrorFilter::OutOfMemory, wgpu::ErrorFilter::Validation]
+            .map(|f| self.device.push_error_scope(f))
+    }
 
-        let scopes = [wgpu::ErrorFilter::Internal, wgpu::ErrorFilter::OutOfMemory, wgpu::ErrorFilter::Validation]
-            .map(|f| self.device.push_error_scope(f));
-        let caught = |scopes: [wgpu::ErrorScopeGuard; 3]| {
-            // Innermost first.
-            scopes.into_iter().rev().map(|s| pollster::block_on(s.pop())).fold(None, |a, b| a.or(b))
-        };
+    /// The pipeline of this job, compiled if this engine has not seen it.
+    fn pipeline(&self, job: &Job) -> Result<Compiled, Refusal> {
+        let key = (job.shader.to_string(), job.entry.to_string(), job.inputs.len());
+        if let Some(known) = self.pipelines.lock().unwrap().get(&key) {
+            return Ok(known.clone());
+        }
+        let scopes = self.scopes();
         let module = self.device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: None,
             source: wgpu::ShaderSource::Wgsl(job.shader.into()),
@@ -318,10 +329,28 @@ impl Engine {
                 other => other,
             });
         }
+        self.pipelines.lock().unwrap().insert(key, (layout.clone(), pipeline.clone()));
+        Ok((layout, pipeline))
+    }
+
+    /// Runs a job to its end and returns the whole output, or refuses. Never part of an output.
+    pub fn run(&self, job: &Job, cancel: &Cancel) -> Result<(Vec<u8>, Timing), Refusal> {
+        let start = Instant::now();
+        let Some(until) = start.checked_add(job.deadline) else {
+            return Err(Refusal::BadInput("a deadline past the end of the clock".into()));
+        };
+        if let Some(why) = self.lost() {
+            return Err(Refusal::Lost(why));
+        }
+        self.check(job)?;
+        if cancel.is_cancelled() {
+            return Err(Refusal::Cancelled);
+        }
+
+        let (layout, pipeline) = self.pipeline(job)?;
         let prepared = Instant::now();
 
-        let scopes = [wgpu::ErrorFilter::Internal, wgpu::ErrorFilter::OutOfMemory, wgpu::ErrorFilter::Validation]
-            .map(|f| self.device.push_error_scope(f));
+        let scopes = self.scopes();
         let make = |size, usage| {
             self.device.create_buffer(&wgpu::BufferDescriptor { label: None, size, usage, mapped_at_creation: false })
         };
