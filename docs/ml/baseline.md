@@ -25,7 +25,8 @@ Synthetic data, so these numbers test the code and not anybody's taste. NDCG is 
 - **`product-reference/1` is worse than chance here.** It prefers small edits and ignores the wishes in the brief. It was written for another question.
 - **Cue error** of the first edit on the six test samples with cues is 0 s for `wishes/1` and 6 s for `worst-first/1`.
 - **Retained later:** after other objects moved a little, 27 of 28 first edits on the test split were still allowed.
-- **Time** for one task, over all 216 on a shared 4-core cloud CPU: median 1.2 ms, 95th percentile 1.9 ms.
+- **Time** for one task, over all 216 on a shared 4-core cloud CPU: median 1.3 ms, 95th percentile 2.1 ms ([record](evidence/baseline-times-2026-12-27.json), made by `sceno-ml times`).
+- **No answer counts as 0** where one exists, so a scorer gains nothing by answering only the easy tasks.
 
 ```bash
 cd ml && uv run --locked sceno-ml evaluate --check --root ..

@@ -92,7 +92,8 @@ class Rights:
 class Sample:
     id: str
     family: str
-    task_family: str
+    #: Known to the generator and written to the manifest only: "infeasible" would tell a reader what to answer.
+    task_family: str | None
     source: str
     seed: str
     task: Task
@@ -101,8 +102,8 @@ class Sample:
     def to_json(self) -> dict[str, Json]:
         t = self.task
         return {
-            "schema": SAMPLE_SCHEMA, "id": self.id, "family": self.family, "taskFamily": self.task_family,
-            "lineage": {"source": self.source, "seed": self.seed}, "rights": self.rights.to_json(),
+            "schema": SAMPLE_SCHEMA, "id": self.id, "family": self.family,
+            "lineage": {"generator": self.source.partition(":")[0], "seed": self.seed}, "rights": self.rights.to_json(),
             "vocabulary": VOCABULARY, "allowedOps": list(SUPPORTED_OPS),
             "sceneRevision": {"sceneId": t.scene.id, "revision": t.scene.revision, "sha256": t.scene.digest()},
             "scene": t.scene.to_json(), "brief": t.brief, "constraints": [c.to_json() for c in t.constraints],
@@ -112,7 +113,7 @@ class Sample:
 
 
 _SAMPLE_FIELDS = (
-    "schema", "id", "family", "taskFamily", "lineage", "rights", "vocabulary", "allowedOps", "sceneRevision", "scene",
+    "schema", "id", "family", "lineage", "rights", "vocabulary", "allowedOps", "sceneRevision", "scene",
     "brief", "constraints", "objectives", "timing", "candidates",
 )  # fmt: skip
 
@@ -152,8 +153,8 @@ def read_sample(value: object) -> Sample:
     need(v["schema"] == SAMPLE_SCHEMA and v["vocabulary"] == VOCABULARY, "SAMPLE_REFUSED", "another version")
     need(v["allowedOps"] == list(SUPPORTED_OPS), "SAMPLE_REFUSED", "other operations")
     need(v["rights"] == Rights().to_json(), "SAMPLE_REFUSED", "rights that this data set cannot have")
-    lineage = closed(v["lineage"], ("source", "seed"), "lineage")
-    ids = (v["id"], v["family"], v["taskFamily"], lineage["source"], lineage["seed"], v["brief"])
+    lineage = closed(v["lineage"], ("generator", "seed"), "lineage")
+    ids = (v["id"], v["family"], lineage["generator"], lineage["seed"], v["brief"])
     need(all(isinstance(i, str) and 0 < len(i) <= MAX_BRIEF for i in ids), "SAMPLE_REFUSED", "text")
     scene = read_scene(v["scene"])
     need(
@@ -168,7 +169,7 @@ def read_sample(value: object) -> Sample:
         scene, v["brief"], tuple(read_constraint(c) for c in v["constraints"]),
         tuple(read_objective(o, scene, timing) for o in v["objectives"]), timing, candidates,
     )  # fmt: skip
-    return Sample(v["id"], v["family"], v["taskFamily"], lineage["source"], lineage["seed"], task)
+    return Sample(v["id"], v["family"], None, lineage["generator"], lineage["seed"], task)
 
 
 @dataclass(frozen=True, slots=True)

@@ -18,7 +18,7 @@ import { applyOps, operationSchema, sceneSchema, validateScene } from "./shared/
 import { checkExample, constraintFailures, constraintSchema } from "./shared/corpus/example";
 import { splitOf } from "./shared/corpus/corpus";
 import { candidateId, features, referenceScore } from "./shared/ranker/spec";
-const { rows, seed } = JSON.parse(readFileSync(process.argv[2]!, "utf8"));
+const { rows, seed, families } = JSON.parse(readFileSync(process.argv[2]!, "utf8"));
 const out: unknown[] = [];
 (async () => {
   for (const { sample } of rows) {
@@ -37,14 +37,15 @@ const out: unknown[] = [];
     }
     const example = checkExample({ schema: "scenographist.experiential-example/v1", id: sample.id, familyId: sample.family, domain: "exhibit", brief: sample.brief, synthetic: true,
       privacy: { client: false }, references: [], measurements: [], revisions: [{ id: "r0", parent: null, recipe }], constraints: sample.constraints, time: [], edits: [], outcomes: [], reviews: [], checks: [] });
-    out.push({ id: sample.id, split: await splitOf(sample.family, seed), problems: example.problems, candidates });
+    out.push({ id: sample.id, problems: example.problems, candidates });
   }
-  process.stdout.write(JSON.stringify(out));
+  const splits = Object.fromEntries(await Promise.all(families.map(async (f: string) => [f, await splitOf(f, seed)])));
+  process.stdout.write(JSON.stringify({ out, splits }));
 })();
 `;
 
-interface Row { sample: { id: string; family: string; lineage: { seed: string }; candidates: { id: string; ops: unknown[]; cues: object }[] }; labels: { candidates: Record<string, { feasible: boolean; witnesses: { code: string }[] }> }; productFeatures: Record<string, number[]> }
-interface Answer { id: string; split: string; problems: string[]; candidates: Record<string, { id: string; codes: string[]; features: number[]; names: string[]; score: number }> }
+interface Row { sample: { id: string; family: string; candidates: { id: string; ops: unknown[]; cues: object }[] }; labels: { candidates: Record<string, { feasible: boolean; witnesses: { code: string }[] }> }; productFeatures: Record<string, number[]> }
+interface Answer { id: string; problems: string[]; candidates: Record<string, { id: string; codes: string[]; features: number[]; names: string[]; score: number }> }
 
 test('the product agrees with the Python rules on ids, checks, features and splits', { skip }, () => {
   const fixture = JSON.parse(readFileSync(FIXTURE, 'utf8')) as { rows: Row[]; featureNames: { product: string[] } };
@@ -53,16 +54,16 @@ test('the product agrees with the Python rules on ids, checks, features and spli
   const { dir, dispose } = productTree();
   try {
     writeFileSync(join(dir, 'probe.ts'), PROBE);
-    writeFileSync(join(dir, 'rows.json'), JSON.stringify({ rows: fixture.rows, seed: fixture.rows[0]!.sample.lineage.seed }));
+    writeFileSync(join(dir, 'rows.json'), JSON.stringify({ rows: fixture.rows, seed: manifest.seed, families: [...splits.keys()] }));
     const run = spawnSync(process.execPath, [join(dir, 'node_modules/tsx/dist/cli.mjs'), 'probe.ts', 'rows.json'], { cwd: dir, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
     assert.equal(run.status, 0, run.stderr.slice(0, 2000));
-    const answers = JSON.parse(run.stdout) as Answer[];
+    const { out: answers, splits: theirs } = JSON.parse(run.stdout) as { out: Answer[]; splits: Record<string, string> };
+    assert.deepEqual(theirs, Object.fromEntries(splits));
     assert.equal(answers.length, fixture.rows.length);
     let compared = 0;
     for (const [i, a] of answers.entries()) {
       const { sample, labels, productFeatures } = fixture.rows[i]!;
       assert.deepEqual(a.problems, [], `${sample.id}: the product takes the scene as an example`);
-      if (sample.lineage.seed === manifest.seed) assert.equal(a.split, splits.get(sample.family), sample.family);
       for (const c of sample.candidates) {
         const p = a.candidates[c.id]!, own = labels.candidates[c.id]!, where = `${sample.id} ${c.id}`;
         assert.deepEqual(p.names, fixture.featureNames.product);

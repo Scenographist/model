@@ -1,14 +1,18 @@
 """Splits by family, a guard against near copies, and the manifest of a data set."""
 
+import itertools
 from collections import Counter
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from typing import Literal
 
-from ..canonical import Json, canonical, digest_of, sha256_hex
+from ..canonical import Json, digest_of, sha256_hex
 from ..errors import Refusal, need
+from .scene import TICKS_PER_SECOND
 from .schema import Labels, Sample, sample_digest
 
 MANIFEST_SCHEMA = "scenographist-model.scene-cue-manifest/v1"
+#: Metres within which two places are one.
+NEAR = 0.25
 type Split = Literal["train", "validation", "test"]
 SPLITS: tuple[Split, ...] = ("train", "validation", "test")
 
@@ -19,24 +23,50 @@ def split_of(family: str, seed: str) -> Split:
     return "train" if u < 0.7 else "validation" if u < 0.85 else "test"
 
 
-def layout_fingerprint(sample: Sample) -> str:
-    """The same for two scenes that differ only in names, ids, order or by less than about a quarter of a metre."""
-    s = sample.task.scene
-    room: list[Json] = [round(b * 4) for b in s.bounds]
-    rows: list[Json] = [[o.kind, *(round(v * 4) for v in (*o.position, *o.size))] for o in s.objects]
-    things: list[Json] = sorted(rows, key=canonical)
-    cues: list[Json] = [*sorted(sample.task.timing.cues.values())]
-    return digest_of({"room": room, "things": things, "cues": cues, "rules": sorted(c.kind for c in sample.task.constraints)})
+def near_copy(a: Sample, b: Sample) -> bool:
+    """Whether one scene is the other with new names, another order and nothing further away than `NEAR` metres."""
+    s, t = a.task.scene, b.task.scene
+    cues = [sorted(x.task.timing.cues.values()) for x in (a, b)]
+    if len(s.objects) != len(t.objects) or len(cues[0]) != len(cues[1]) or not _close(s.bounds, t.bounds, NEAR):
+        return False
+    if not _close(cues[0], cues[1], TICKS_PER_SECOND):
+        return False
+    fits = [
+        [j for j, q in enumerate(t.objects) if o.kind == q.kind and _close((*o.position, *o.size), (*q.position, *q.size), NEAR)] for o in s.objects
+    ]
+    # A partner for each object: when a place is taken, whoever holds it looks for another one.
+    held: dict[int, int] = {}
+
+    def place(i: int, tried: set[int]) -> bool:
+        for j in fits[i]:
+            if j not in tried:
+                tried.add(j)
+                if j not in held or place(held[j], tried):
+                    held[j] = i
+                    return True
+        return False
+
+    return all(place(i, set()) for i in range(len(fits)))
+
+
+def _close(a: Sequence[float], b: Sequence[float], reach: float) -> bool:
+    return all(abs(x - y) <= reach for x, y in zip(a, b, strict=True))
 
 
 def check_disjoint(samples: Iterable[Sample], splits: Mapping[str, Split]) -> None:
     """Refuses a family, a scene or a near copy that is in two splits."""
     where: dict[tuple[str, str], Split] = {}
+    scenes: dict[tuple[str, Split], Sample] = {}
     for s in samples:
-        split = splits[s.id]
-        for kind, key in (("family", s.family), ("scene", s.task.scene.digest()), ("layout", layout_fingerprint(s))):
+        split, digest = splits[s.id], s.task.scene.digest()
+        for kind, key in (("family", s.family), ("scene", digest)):
             if where.setdefault((kind, key), split) != split:
                 raise Refusal("SPLIT_LEAK", f"one {kind} is in {where[kind, key]} and {split}")
+        scenes.setdefault((digest, split), s)
+    rows = [(split, s) for (_, split), s in scenes.items()]
+    for (one, a), (other, b) in itertools.combinations(rows, 2):
+        if one != other and near_copy(a, b):
+            raise Refusal("SPLIT_LEAK", f"one layout is in {one} and {other}")
 
 
 def build_manifest(samples: Sequence[Sample], labels: Mapping[str, Labels], seed: str, withdrawn: Collection[str] = ()) -> dict[str, Json]:

@@ -1,0 +1,38 @@
+{
+ "evidence": "measured",
+ "data": "synthetic",
+ "manifestSha256": "b9a7807f07f02eb9b9cc2b447686e68dfbeb0acce963dc9ec9459259f3572489",
+ "environment": {
+  "python": "3.13.18",
+  "torch": "2.16.0+cu132",
+  "machine": "x86_64",
+  "system": "Linux",
+  "threads": 4
+ },
+ "scorers": {
+  "wishes/1": {
+   "count": 216,
+   "p50Ms": 1.301029,
+   "p95Ms": 2.137867,
+   "maxMs": 2.675753
+  },
+  "product-reference/1": {
+   "count": 216,
+   "p50Ms": 0.930812,
+   "p95Ms": 1.229187,
+   "maxMs": 1.463067
+  },
+  "shuffled/1": {
+   "count": 216,
+   "p50Ms": 0.811269,
+   "p95Ms": 1.214369,
+   "maxMs": 1.545682
+  },
+  "worst-first/1": {
+   "count": 216,
+   "p50Ms": 1.195087,
+   "p95Ms": 1.838548,
+   "maxMs": 2.235118
+  }
+ }
+}
