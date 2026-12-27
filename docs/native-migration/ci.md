@@ -6,7 +6,7 @@ Issue #220. `.github/workflows/check.yml` is unchanged: it still checks and test
 | --- | --- | --- |
 | `rust` | Format, clippy with warnings as errors, tests, locks, licences, two builds compared | Report says `absent` |
 | `python` | Lock, `ruff`, `mypy`, tests, licences | The same |
-| `protocol` | The same vectors in three languages. Real processes in Python and Rust | The same |
+| `protocol` | The same vectors in three languages. Real processes in Python and Rust. The native service and the benchmark: a wrong answer fails, a slow one does not | The same |
 | `software-gpu` | Shaders on Mesa's software Vulkan | The same |
 | `native` | Reads the four reports. **Fails when one is missing, was made at another commit, with another toolchain or another lock** | |
 
