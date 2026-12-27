@@ -786,7 +786,7 @@
     "weights": null
    },
    "solver": {
-    "answerSha256": "2511dc52735e6b70f9a5679ae7ac18b3c8470d99c9f2b3782fd854a4d24b04a2",
+    "answerSha256": "a4927498448f7f61215a0b5b94e10a53b65302045cc3b4323418ee3f6c2d481e",
     "asked": {
      "rule-0": {
       "between": [
@@ -817,7 +817,7 @@
     "leftToHardChecks": [],
     "program": {
      "id": "sceno-native",
-     "sha256": "fb1f625018b03de73f3488cca31cb6cbaf6148ebf837e1eb14903e2b33e3f0b3"
+     "sha256": "b06855fc634c871d02f5cf8c369c88027e146f0ee6efbd21f9df73df5c950e0a"
     },
     "questionSha256": "66bc4bb5436c17d756d86eae310a26bea0d71a40b0b49cdc14663ace574b5a3a",
     "status": "alternatives"
@@ -835,6 +835,6 @@
   },
   "schema": "sceno.model.layout-proposal/v1",
   "status": "proposed",
-  "sha256": "6b586d5fd93e0e7b9c4c20d5141b758c97957a85229f5ee0cc2d406695485cf0"
+  "sha256": "3554522dbe1adcde242f9371a939391272e4a676c95044e58a26f25600495214"
  }
 }
