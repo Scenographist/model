@@ -32,7 +32,7 @@ The matrix is 4,096, 16,384 and 32,768 tokens, prompt and answer together, with 
 | Memory | The most that the process and its children held. The memory of a separate graphics card is not in it |
 | Failures | Every attempt that gave no answer, by code |
 
-The 50th and 95th percentile are given, the latter from 20 samples on. No prompt is used twice in a cell. Heat, power and quality are not measured here.
+The 50th and 95th percentile are given, the latter from 20 samples on. No prompt is used twice in a cell. A prompt that turns out too long is made shorter, and the smallest one is in the receipt. Heat, power and quality are not measured here.
 
 Each cell has one state, and a reason unless it finished:
 
@@ -53,7 +53,7 @@ Two runtimes are compared only when weights, tokenizer, template, quantization a
 - no valid grant for this project, purpose and machine, or a real model while no authority is reviewed;
 - the profile is not the build that the [model router](model-registry.md) judged, or the router refuses it for quality, licence or integrity;
 - too little context, output, lanes or free memory, or no forced JSON where that is needed;
-- no measurement of exactly this profile and load, on this machine, from the last 30 days; or one that is incomplete, was changed, or saw a failure;
+- no measurement of exactly this profile, start and device, with at least as many requests at once, on this machine, from the last 30 days; or one that is incomplete, was changed, or saw a failure;
 - too slow, too large or over the time for the task.
 
 Of what is left, the smallest model wins. A larger one never wins for being faster or already loaded. Between ways to serve one size, the loaded one wins, then the faster one, then the name. If nothing is left, the answer is to abstain.
@@ -65,7 +65,8 @@ Of what is left, the smallest model wins. A larger one never wins for being fast
 - A model that does not confirm that it let go keeps its place in the budget.
 - One model is loaded or unloaded at a time. Until that is done, new requests wait, also those for a model that is already loaded.
 - Each lane has one request, and a limited number may wait.
-- Permission is checked again at every request. After a revocation the model is unloaded and those who wait are refused.
+- Permission is checked again at every request, for the loaded model and for the grant of whoever asks. After a revocation the model is unloaded and those who wait are refused. That happens at the next request, when somebody calls `recheck`, or at the latest when the model has been idle for its time.
+- A time limit that a caller chose ends only that request. At the limit of the profile the runtime itself counts as failed.
 - When the requests of a grant are spent, the answers that were already paid for may finish. Whoever waits is refused, and the model is unloaded when the last one is back.
 - **When a runtime fails, nothing else takes over.** It is not started again until there is a new grant. The same grant signed again does not count.
 

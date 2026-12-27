@@ -70,9 +70,9 @@ export type Selection = { readonly needDigest: string; readonly rejected: readon
   | { readonly outcome: 'abstain'; readonly reason: 'NO_OPTION' | 'NONE_ELIGIBLE' }
 );
 
-/** The newest measurement of exactly this profile and load on this machine, or why there is none. */
-function measurement({ receipts, machine, now }: SelectInput, digest: string, concurrency: number): { cell: ServingCell; receipt: string } | string {
-  const all = receipts.flatMap((r) => r.cells.filter((c) => c.profileDigest === digest && c.concurrency === concurrency).map((cell) => ({ cell, r })));
+/** The newest measurement of exactly this profile, start and device on this machine, or why there is none. More requests at once than now are needed may have been measured, because that is slower. */
+function measurement({ receipts, machine, now }: SelectInput, { admission: { grant }, lanes }: RuntimeOption, digest: string, concurrency: number): { cell: ServingCell; receipt: string } | string {
+  const all = receipts.flatMap((r) => r.cells.filter((c) => c.profileDigest === digest && c.device === grant?.machine.device && c.launchDigest === grant.runtime.launchDigest && c.concurrency >= concurrency && c.concurrency <= lanes).map((cell) => ({ cell, r })));
   if (!all.length) return 'NOT_MEASURED';
   const here = all.filter(({ r }) => r.hostFingerprint === machine.fingerprint);
   if (!here.length) return 'MEASURED_ON_OTHER_HARDWARE';
@@ -81,7 +81,7 @@ function measurement({ receipts, machine, now }: SelectInput, digest: string, co
   // A receipt that was changed afterwards proves nothing.
   const sound = fresh.filter(({ r: { digest: own, ...body } }) => digestJson(body) === own);
   if (!sound.length) return 'INVALID_RECEIPT';
-  const newest = sound.sort((a, b) => Date.parse(b.r.measuredAt) - Date.parse(a.r.measuredAt) || (a.r.digest < b.r.digest ? -1 : 1))[0]!;
+  const newest = sound.sort((a, b) => a.cell.concurrency - b.cell.concurrency || Date.parse(b.r.measuredAt) - Date.parse(a.r.measuredAt) || (a.r.digest < b.r.digest ? -1 : 1))[0]!;
   return { cell: newest.cell, receipt: newest.r.digest };
 }
 
@@ -127,7 +127,7 @@ export function selectRuntime(input: SelectInput): Selection {
     // An unknown size must not count as the smallest.
     if (!modelBytes && !codes.size) codes.add('SIZE_UNKNOWN');
 
-    const m = measurement(input, digest, need.concurrency);
+    const m = measurement(input, o, digest, need.concurrency);
     let expectedMs = 0;
     if (typeof m === 'string') codes.add(m);
     else {

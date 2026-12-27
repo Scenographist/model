@@ -19,8 +19,8 @@ import { refusal } from '../supervisor/helpers.ts';
 const text = { kind: 'text' } as const, LIMIT = 4096;
 interface Made { readonly option: RuntimeOption; readonly authority: SyntheticAuthority; readonly backends: FixtureBackend[] }
 
-function make(clock: ManualClock, id: string, { lanes = 1, requests, project = SCOPE.project, approvedBy = 'owner', ...backend }: FixtureBackendOptions & { lanes?: number; requests?: number; project?: string; approvedBy?: string } = {}): Made {
-  const profile = fixtureProfile({ endpoint: `inproc:${id}` }), authority = syntheticAuthority(), scope = { ...SCOPE, project }, first = nativeGrant(profile, { scope, approvedBy }), backends: FixtureBackend[] = [];
+function make(clock: ManualClock, id: string, { lanes = 1, requests, limitBytes = LIMIT, project = SCOPE.project, approvedBy = 'owner', ...backend }: FixtureBackendOptions & { lanes?: number; requests?: number; limitBytes?: number; project?: string; approvedBy?: string } = {}): Made {
+  const profile = fixtureProfile({ endpoint: `inproc:${id}`, memory: { ...fixtureProfile().memory, limitBytes } }), authority = syntheticAuthority(), scope = { ...SCOPE, project }, first = nativeGrant(profile, { scope, approvedBy }), backends: FixtureBackend[] = [];
   const admission = new NativeAdmission({ signed: authority.issue({ ...first, budgets: { ...first.budgets, ...(requests ? { requests } : {}) } }), authority, scope, purpose: 'evaluation', machine: MACHINE, clock });
   const open = (): readonly Gateway[] => Array.from({ length: lanes }, () => { const b = fixtureBackend(profile, { clock, ...backend }); backends.push(b); return new Gateway({ profile, backend: b, grant: admission, epoch: () => 1, deviceBytes: 2 ** 30, clock }); });
   return { authority, backends, option: { id, candidate: id, build: id, runtime: 'fixture-runtime', platform: 'cpu', profile, admission, lanes, structured: 'checked', open } };
@@ -49,6 +49,33 @@ test('a model is loaded once, waits in turn, and its queue is bounded', async ()
   assert.deepEqual([p.status(), await refusal(p.lease(a.option))], [[], 'UNLOADED']);
 });
 
+test('a caller with a short limit does not take the model from the others', async () => {
+  const clock = new ManualClock(FIXTURE_EPOCH), p = pool(clock), a = make(clock, 'a', { lanes: 2, respond: (r) => (r.prompt === 'slow' ? [{ work: 5 }, { text: 'late' }] : 'ok') });
+  const [x, y] = [await p.lease(a.option), await p.lease(a.option)];
+  const late = await x.gateway.generate({ prompt: 'slow', output: text, maxWallMs: 1 });
+  assert.equal(!late.ok && late.code, 'WALL_BUDGET_EXCEEDED');
+  await x.release();
+  assert.ok((await y.gateway.generate({ prompt: 'y', output: text })).ok);
+  assert.deepEqual([p.failure(a.option.admission.cacheKey()), p.status()[0]?.state], [null, 'ready']);
+  await y.release(); await p.close();
+});
+
+test('a loaded model is not lent to a caller whose own grant does not hold', async () => {
+  const clock = new ManualClock(FIXTURE_EPOCH), p = pool(clock), a = make(clock, 'a');
+  await (await p.lease(a.option)).release();
+  const { grant } = a.option.admission, other = syntheticAuthority(), signed = other.issue(grant!);
+  const as = (admission: NativeAdmission): Promise<string> => refusal(p.lease({ ...a.option, admission }));
+  const forged = new NativeAdmission({ signed: { ...signed, signature: Buffer.alloc(64).toString('base64') }, authority: other, scope: SCOPE, purpose: 'evaluation', machine: MACHINE, clock });
+  assert.equal(forged.cacheKey(), a.option.admission.cacheKey());
+  assert.equal(await as(forged), 'SIGNATURE_INVALID');
+  other.stop(true);
+  assert.equal(await as(new NativeAdmission({ signed, authority: other, scope: SCOPE, purpose: 'evaluation', machine: MACHINE, clock })), 'KILL_SWITCH');
+  // It is still there for the one it belongs to.
+  await (await p.lease(a.option)).release();
+  assert.equal(loads(a), 1);
+  await p.close();
+});
+
 test('two projects never share what is loaded, even for the same model', async () => {
   const clock = new ManualClock(FIXTURE_EPOCH), p = pool(clock), a = make(clock, 'same'), b = make(clock, 'same', { project: 'other-project' });
   const [x, y] = [await p.lease(a.option), await p.lease(b.option)];
@@ -67,6 +94,13 @@ test('room is made only by unloading what nobody uses, the oldest first', async 
   await (await p.lease(c.option)).release();
   assert.deepEqual(p.status().map((s) => s.option), ['a', 'c']);
   assert.ok(b.backends[0]!.calls.includes('unload'));
+  // One in use and one idle: unloading the idle one would not be enough, so it stays.
+  const q = pool(clock), [d, e] = [make(clock, 'd'), make(clock, 'e')], big = make(clock, 'big', { limitBytes: 2 * LIMIT });
+  const busy = await q.lease(d.option);
+  await (await q.lease(e.option)).release();
+  assert.equal(await refusal(q.lease(big.option)), 'MEMORY_BUDGET');
+  assert.deepEqual(q.status().map((s) => s.option), ['d', 'e']);
+  await busy.release(); await q.close();
   const tiny = pool(clock, { budgetBytes: () => LIMIT - 1 });
   assert.equal(await refusal(tiny.lease(a.option)), 'MEMORY_BUDGET');
   await p.close();
@@ -171,7 +205,7 @@ test('serving chooses once: when the chosen runtime fails, no other one is tried
 function served(options: readonly RuntimeOption[], clock: ManualClock): Parameters<typeof serve>[1] {
   const one = summarize([available(1), available(1)]), GIB = 2 ** 30;
   const candidates = options.map(({ id, profile: { identity } }) => fixtureCandidate({ id, builds: [fixtureBuild({ id, tokenizerSha256: checkedFact(identity.tokenizerDigest), chatTemplateSha256: checkedFact(identity.chatTemplateDigest), files: checkedFact([{ name: 'w', bytes: 2 * GIB, sha256: identity.modelDigest }]), runtimes: checkedFact([{ name: 'fixture-runtime', platform: 'cpu', modalities: ['text'] }]) })] }));
-  const cells = options.map((o): ServingCell => ({ id: o.id, subject: o.id, runtime: o.runtime, device: 'cpu', contextTokens: 64, concurrency: 1, state: 'synthetic', reason: null, profileDigest: sealProfile(o.profile).digest, model: null, inputTokens: available(1), firstLoadMs: available(1), repeatLoadMs: available(1), peakBytes: available(1), attempts: 1, failures: {}, metrics: { firstTextMs: one, inputTokensPerSecond: one, decodeTokensPerSecond: one, wallMs: one, cancelMs: one } }));
+  const cells = options.map((o): ServingCell => ({ id: o.id, subject: o.id, runtime: o.runtime, device: 'cpu', contextTokens: 64, concurrency: 1, state: 'synthetic', reason: null, launchDigest: o.admission.grant!.runtime.launchDigest, profileDigest: sealProfile(o.profile).digest, model: null, inputTokens: available(1), firstLoadMs: available(1), repeatLoadMs: available(1), peakBytes: available(1), attempts: 1, failures: {}, metrics: { firstTextMs: one, inputTokensPerSecond: one, decodeTokensPerSecond: one, wallMs: one, cancelMs: one } }));
   const body = { schema: 'sceno.model.serving-receipt/v1', measuredAt: new Date(FIXTURE_EPOCH).toISOString(), hostFingerprint: MACHINE.fingerprint, plan: { contexts: [64], concurrency: [1], outputTokens: 4, warmups: 1, repetitions: 1, cancellations: 0, seed: 1 }, cells, counts: { measured: 0, synthetic: cells.length, unsupported: 0, blocked: 0, failed: 0 } } as const;
   return {
     options, registry: fixtureRegistry(candidates), results: candidates.map((c) => fixtureResult(c, { platform: 'cpu' })), receipts: [{ ...body, digest: digestJson(body) }], now: clock.now(),

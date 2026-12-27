@@ -5,6 +5,7 @@
 import type { Clock } from '../../core/clock.ts';
 import { Refusal } from '../../core/refusal.ts';
 import type { GenerateInput, GenerateResult, Gateway } from '../gateway.ts';
+import { sealProfile } from '../profile.ts';
 import { type RuntimeOption, type SelectInput, type Selection, selectRuntime } from './select.ts';
 
 export interface PoolOptions {
@@ -77,10 +78,13 @@ export class WarmPool {
   async #start(option: RuntimeOption, key: string): Promise<Entry> {
     const { budgetBytes } = this.#options, bytes = option.profile.memory.limitBytes, device = option.admission.grant?.machine.device ?? 'unknown', budget = budgetBytes(device);
     const held = (): Entry[] => [...this.#entries.values()].filter((e) => e.device === device);
-    while (held().reduce((n, e) => n + e.bytes, bytes) > budget) {
-      const idle = held().filter((e) => e.state === 'ready' && e.free.length === e.gateways.length && !e.waiting.length).sort((a, b) => a.used - b.used)[0];
-      if (!idle || bytes > budget) throw new Refusal('MEMORY_BUDGET', 'the models in use leave no room, and none is stopped for another');
-      await this.#drop(idle, new Refusal('EVICTED', 'the model was unloaded'));
+    const idle = (): Entry[] => held().filter((e) => e.state === 'ready' && e.free.length === e.gateways.length && !e.waiting.length).sort((a, b) => a.used - b.used);
+    const sum = (list: readonly Entry[]): number => list.reduce((n, e) => n + e.bytes, 0);
+    while (sum(held()) + bytes > budget) {
+      const [oldest] = idle();
+      // Nothing is unloaded when that would not be enough.
+      if (!oldest || sum(held()) - sum(idle()) + bytes > budget) throw new Refusal('MEMORY_BUDGET', 'the models in use leave no room, and none is stopped for another');
+      await this.#drop(oldest, new Refusal('EVICTED', 'the model was unloaded'));
     }
     const gateways = option.open();
     if (gateways.length !== option.lanes || !gateways.length) throw new Refusal('PROTOCOL_ERROR', 'the option did not open its lanes');
@@ -106,11 +110,15 @@ export class WarmPool {
       if (this.#closed) throw new Refusal('UNLOADED', 'the pool is closed');
       const failed = this.#failed.get(key);
       if (failed) throw new Refusal('RUNTIME_FAILED_BEFORE', `it failed with ${failed}; a new grant is needed`);
-      const there = this.#entries.get(key);
+      const there = this.#entries.get(key), { profile, digest } = sealProfile(option.profile);
+      // Whoever loaded it asked for themselves. This caller's own papers and authority count too.
+      const own = option.admission.denials(profile, digest)[0];
+      if (!there && own) throw new Refusal(own.code, own.reason);
       if (!there) return this.#take(await this.#start(option, key), signal);
       if (there.state !== 'ready') throw new Refusal('RUNTIME_UNAVAILABLE', 'the model is being unloaded, or did not let go');
       const gone = this.#revoked(there);
       if (gone) { await this.#withdraw(there, gone); throw gone; }
+      if (own) throw new Refusal(own.code, own.reason);
       return this.#take(there, signal);
     });
     const gateway = await lane;

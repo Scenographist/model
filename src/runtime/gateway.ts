@@ -320,7 +320,9 @@ export class Gateway {
       const stopped = await this.#stop(iterator);
       // unload() may already have moved on while the stream was stopping.
       if (this.#is('generating')) {
-        if (stopped && (RECOVERABLE.has(refusal.code) || refusal.code === 'CANCELLED')) this.#enter('ready');
+        // A limit that the caller chose is like a cancellation. Only at the limit of the profile is the backend itself too slow.
+        const chosen = refusal.code === 'CANCELLED' || (refusal.code === 'WALL_BUDGET_EXCEEDED' && maxWallMs < limits.maxWallMs);
+        if (stopped && (chosen || RECOVERABLE.has(refusal.code))) this.#enter('ready');
         else await this.unload();
       }
       return { ok: false, code: refusal.code, problems: refusal.problems, record: done };

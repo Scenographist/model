@@ -25,7 +25,7 @@ function subject(id: string, options: FixtureBackendOptions = {}, prompts: strin
       const base = fixtureProfile(), profile = fixtureProfile({ identity: { ...base.identity, contextTokens }, limits: { ...base.limits, maxWallMs: 5000 } }), authority = syntheticAuthority(), now = Date.now();
       const grant = new NativeAdmission({ signed: authority.issue(nativeGrant(profile, { notBefore: now - 1000, expiresAt: now + 100_000 })), authority, scope: SCOPE, purpose: 'evaluation', machine: MACHINE, clock: systemClock });
       const respond: FixtureBackendOptions['respond'] = (r) => { prompts.push(r.prompt); return [{ text: 'a b ' }, { text: 'c d' }]; };
-      return { peakBytes: () => 1000, gateways: Array.from({ length: concurrency }, () => new Gateway({ profile, backend: fixtureBackend(profile, { respond, ...options }), grant, epoch: () => 1, deviceBytes: 2 ** 30, clock: systemClock })) };
+      return { peakBytes: () => 1000, launchDigest: () => sha256('launch'), gateways: Array.from({ length: concurrency }, () => new Gateway({ profile, backend: fixtureBackend(profile, { respond, ...options }), grant, epoch: () => 1, deviceBytes: 2 ** 30, clock: systemClock })) };
     },
   };
 }
@@ -46,6 +46,15 @@ test('every planned cell is there, with samples, a prompt of the right size and 
   assert.equal(wordsFor(3, 50), wordsFor(3, 50));
   assert.notEqual(wordsFor(3, 50).split(' ')[0], wordsFor(4, 50).split(' ')[0]);
   assert.equal(wordsFor(3, 50).split(' ').length, 50);
+});
+
+test('a tokenizer that needs more tokens for some words does not make a sound runtime fail', async () => {
+  const tokens = (text: string): number => text.split(' ').reduce((n, w) => n + (w.length > 5 ? 2 : 1), 0);
+  const r = await runServing([subject('one', { tokens })], { ...PLAN, contexts: [1024, 4096], repetitions: 12 }, HOST);
+  for (const c of r.cells) {
+    assert.deepEqual([c.state, c.reason, c.failures, c.metrics.wallMs.samples], ['synthetic', null, {}, 12 * c.concurrency], c.id);
+    assert.ok(c.inputTokens.state === 'available' && c.inputTokens.value >= c.contextTokens * 0.9 && c.launchDigest !== null, JSON.stringify(c.inputTokens));
+  }
 });
 
 test('a failure ends its cell, is counted, and memory that ran out blocks the larger ones', async () => {

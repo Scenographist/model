@@ -28,6 +28,8 @@ export interface ServingSession {
   readonly gateways: readonly Gateway[];
   /** The most memory that the process held, or null when nobody looked. */
   readonly peakBytes: () => number | null;
+  /** The start that was approved and used, with its batch, device and cache. Null when nothing was started. */
+  readonly launchDigest: () => string | null;
 }
 export interface ServingSubject {
   readonly id: string;
@@ -49,6 +51,8 @@ export interface ServingCell {
   readonly reason: string | null;
   /** What exactly was served. Null when it was never known. */
   readonly profileDigest: string | null;
+  /** How it was started. The same profile can be started with other batches. */
+  readonly launchDigest: string | null;
   readonly model: { readonly weights: string; readonly tokenizer: string; readonly template: string; readonly quantization: string } | null;
   readonly inputTokens: Observed;
   /** The first start. The files may still have been in the memory of the system, so this is at most as slow as a cold start. */
@@ -78,6 +82,10 @@ const FAILED = /^(?:LOAD_|IDENTITY_|OUT_OF_MEMORY|RUNTIME_(?:UNAVAILABLE|UNREACH
 export const stateOf = (code: string): 'unsupported' | 'blocked' | 'failed' => (UNSUPPORTED.has(code) ? 'unsupported' : FAILED.test(code) ? 'failed' : 'blocked');
 
 const WORDS = ['table', 'river', 'window', 'garden', 'paper', 'light', 'stone', 'music', 'bridge', 'winter', 'letter', 'forest', 'copper', 'morning', 'harbour', 'pencil'];
+/** The prompt alone, or with room for the answer, is longer than the context. */
+const tooLong = ({ result: r }: Sample): boolean => !r.ok && (r.code === 'CONTEXT_EXCEEDED' || r.code === 'INPUT_BUDGET_EXCEEDED');
+/** A prompt is made shorter this often when it turned out too long. */
+const TRIES = 6;
 /** Words that are the same for the same seed, and different from the first word on for another one, so that no part of an answer can come from an earlier prompt. */
 export function wordsFor(seed: number, count: number): string {
   let x = (Math.imul(seed + 1, 0x9e3779b1) ^ 0x5bd1e995) >>> 0 || 1;
@@ -85,14 +93,14 @@ export function wordsFor(seed: number, count: number): string {
   return [`run${seed}`, ...Array.from({ length: Math.max(0, count - 1) }, () => WORDS[next() % WORDS.length])].slice(0, count).join(' ');
 }
 
-interface Sample { readonly result: GenerateResult; readonly firstMs: number | null; readonly wallMs: number }
+interface Sample { readonly words: number; readonly result: GenerateResult; readonly firstMs: number | null; readonly wallMs: number }
 const now = (): number => performance.now();
 
-async function ask(gateway: Gateway, prompt: string, maxOutputTokens: number): Promise<Sample> {
-  const started = now();
+async function ask(gateway: Gateway, seed: number, words: number, maxOutputTokens: number): Promise<Sample> {
+  const prompt = wordsFor(seed, words), started = now();
   let first: number | null = null;
   const result = await gateway.generate({ prompt, output: { kind: 'text' }, maxOutputTokens, onFirstText: () => { first = now() - started; } });
-  return { result, firstMs: first, wallMs: now() - started };
+  return { words, result, firstMs: first, wallMs: now() - started };
 }
 
 const rate = (count: number, ms: number): Observed => (count > 0 && ms > 0 ? available((count * 1000) / ms) : unavailable('too short to time'));
@@ -107,7 +115,7 @@ async function load({ gateways }: ServingSession): Promise<number> {
 
 export async function measureCell(subject: ServingSubject, contextTokens: number, concurrency: number, plan: ServingPlan): Promise<ServingCell> {
   const base = { id: `${subject.id}/${contextTokens}/c${concurrency}`, subject: subject.id, runtime: subject.runtime, device: subject.device, contextTokens, concurrency };
-  const empty = (state: CellState, reason: string): ServingCell => ({ ...base, state, reason, profileDigest: null, model: null, inputTokens: NONE, firstLoadMs: NONE, repeatLoadMs: NONE, metrics: NOTHING, peakBytes: NONE, attempts: 0, failures: {} });
+  const empty = (state: CellState, reason: string): ServingCell => ({ ...base, state, reason, profileDigest: null, launchDigest: null, model: null, inputTokens: NONE, firstLoadMs: NONE, repeatLoadMs: NONE, metrics: NOTHING, peakBytes: NONE, attempts: 0, failures: {} });
   const session = subject.open(contextTokens, concurrency);
   if ('state' in session) return empty(session.state, session.reason);
   const { gateways } = session, [head] = gateways;
@@ -123,9 +131,18 @@ export async function measureCell(subject: ServingSubject, contextTokens: number
   const output = Math.min(plan.outputTokens, head.profile.limits.maxOutputTokens), target = contextTokens - output;
   /** Words for one prompt of the wanted size. Tokens and words differ by a factor that belongs to the tokenizer. */
   let words = Math.max(1, Math.floor(target / 2));
+  /** Other words can have more tokens. A prompt that does not fit is refused before it is sent, so it says nothing about the runtime. */
+  const fitted = async (g: Gateway): Promise<Sample> => {
+    for (let i = 1, count = words; ; i++, count = Math.max(1, Math.floor(count * 0.985))) {
+      const s = await ask(g, next++, count, output);
+      if (!tooLong(s) || i === TRIES) return s;
+    }
+  };
   const round = async (keep: boolean): Promise<Sample[]> => {
-    const got = await Promise.all(gateways.map((g) => ask(g, wordsFor(next++, words), output)));
+    const got = await Promise.all(gateways.map(fitted));
     for (const s of got) {
+      // Expected while the size is searched, and no failure of the runtime.
+      if (!keep && tooLong(s)) continue;
       attempts++;
       synthetic ||= s.result.record.evidence !== 'model';
       if (!s.result.ok) failures[s.result.code] = (failures[s.result.code] ?? 0) + 1;
@@ -140,19 +157,18 @@ export async function measureCell(subject: ServingSubject, contextTokens: number
     for (let i = 0; i < 8 && stopped === null; i++) {
       const [s] = await round(false);
       size = s!.result.ok ? s!.result.record.usage!.inputTokens : 0;
-      if (s!.result.ok && size <= target && size >= target * 0.98) break;
-      if (!s!.result.ok && s!.result.code !== 'CONTEXT_EXCEEDED') { stopped = s!.result.code; break; }
-      // Too long is expected while searching, and says nothing about the runtime.
-      if (!s!.result.ok) { failures.CONTEXT_EXCEEDED! -= concurrency; attempts -= concurrency; if (!failures.CONTEXT_EXCEEDED) delete failures.CONTEXT_EXCEEDED; words = Math.max(1, Math.floor(words * 0.8)); }
-      else words = Math.max(1, Math.floor((words * target * 0.995) / size));
+      if (s!.result.ok && size >= target * 0.98) { words = s!.words; break; }
+      if (!s!.result.ok && !tooLong(s!)) { stopped = s!.result.code; break; }
+      if (!s!.result.ok) words = Math.max(1, Math.floor(words * 0.8));
+      else words = Math.max(1, Math.floor((s!.words * target * 0.995) / size));
     }
-    if (stopped === null && (size > target || size < target * 0.98)) stopped = 'no prompt of the right size was found';
+    if (stopped === null && size < target * 0.95) stopped = 'no prompt of the right size was found';
     for (let i = 0; i < plan.warmups && stopped === null; i++) await round(false);
     for (let i = 0; i < plan.repetitions && stopped === null; i++) await round(true);
     for (let i = 0; i < plan.cancellations && stopped === null; i++) {
       const stop = new AbortController();
       let at = 0;
-      const r = await head.generate({ prompt: wordsFor(next++, words), output: { kind: 'text' }, maxOutputTokens: output, signal: stop.signal, onFirstText: () => { at = now(); stop.abort(); } });
+      const r = await head.generate({ prompt: wordsFor(next++, Math.max(1, Math.floor(words * 0.9))), output: { kind: 'text' }, maxOutputTokens: output, signal: stop.signal, onFirstText: () => { at = now(); stop.abort(); } });
       // It may have finished first. That is not a cancellation.
       if (!r.ok && r.code === 'CANCELLED') cancels.push(now() - at);
       else if (!r.ok) { attempts++; failures[r.code] = (failures[r.code] ?? 0) + 1; }
@@ -171,7 +187,7 @@ export async function measureCell(subject: ServingSubject, contextTokens: number
   }
   const usage = samples.map((s) => s.result.record.usage!), none = 'no text arrived';
   return {
-    ...base, ...known, state: stopped !== null ? 'failed' : synthetic ? 'synthetic' : 'measured', reason: stopped, attempts, failures,
+    ...base, ...known, launchDigest: session.launchDigest(), state: stopped !== null ? 'failed' : synthetic ? 'synthetic' : 'measured', reason: stopped, attempts, failures,
     inputTokens: usage.length ? available(Math.min(...usage.map((u) => u.inputTokens))) : NONE, firstLoadMs: available(firstLoad), repeatLoadMs: repeat,
     peakBytes: peak === null || peak <= 0 ? unavailable('nobody looked') : available(peak),
     metrics: {

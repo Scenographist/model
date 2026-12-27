@@ -30,7 +30,7 @@ const A = option('small-a', 'small', 'run-a'), B = option('small-b', 'small', 'r
 
 const cell = (o: RuntimeOption, { first = 100, decode = 50, load = 1000, ...more }: Partial<ServingCell> & { first?: number; decode?: number; load?: number } = {}): ServingCell => {
   const same = (n: number) => summarize([available(n), available(n)]);
-  return { id: `${o.id}/8192/c1`, subject: o.id, runtime: o.runtime, device: 'cpu', contextTokens: 8192, concurrency: 1, state: 'synthetic', reason: null, profileDigest: sealProfile(o.profile).digest, model: null, inputTokens: available(8000), firstLoadMs: available(load), repeatLoadMs: available(load), peakBytes: available(GIB), attempts: 2, failures: {}, metrics: { firstTextMs: same(first), inputTokensPerSecond: same(1), decodeTokensPerSecond: same(decode), wallMs: same(1), cancelMs: same(1) }, ...more };
+  return { id: `${o.id}/8192/c1`, subject: o.id, runtime: o.runtime, device: 'cpu', contextTokens: 8192, concurrency: 1, state: 'synthetic', reason: null, profileDigest: sealProfile(o.profile).digest, launchDigest: o.admission.grant!.runtime.launchDigest, model: null, inputTokens: available(8000), firstLoadMs: available(load), repeatLoadMs: available(load), peakBytes: available(GIB), attempts: 2, failures: {}, metrics: { firstTextMs: same(first), inputTokensPerSecond: same(1), decodeTokensPerSecond: same(decode), wallMs: same(1), cancelMs: same(1) }, ...more };
 };
 const receipt = (cells: readonly ServingCell[], ageMs = 1000, hostFingerprint = MACHINE.fingerprint): ServingReceipt => {
   const body = { schema: 'sceno.model.serving-receipt/v1', measuredAt: new Date(FIXTURE_EPOCH - ageMs).toISOString(), hostFingerprint, plan: { contexts: [8192], concurrency: [1], outputTokens: 16, warmups: 1, repetitions: 2, cancellations: 0, seed: 1 }, cells, counts: { measured: 0, synthetic: cells.length, unsupported: 0, blocked: 0, failed: 0 } } as const;
@@ -61,6 +61,9 @@ test('without a fresh, whole and complete measurement of the same thing here, an
   assert.deepEqual(only(null), ['NOT_MEASURED']);
   assert.deepEqual(only(receipt([cell(B)])), ['NOT_MEASURED']);
   assert.deepEqual(only(receipt([cell(A, { concurrency: 2 })])), ['NOT_MEASURED']);
+  assert.deepEqual(only(receipt([cell(A, { device: 'cuda:0' })])), ['NOT_MEASURED']);
+  assert.deepEqual(only(receipt([cell(A, { launchDigest: sha256('another batch') })])), ['NOT_MEASURED']);
+  assert.deepEqual(only(receipt([cell(A, { launchDigest: null })])), ['NOT_MEASURED']);
   assert.deepEqual(only(receipt([cell(A)], 1000, sha256('another machine'))), ['MEASURED_ON_OTHER_HARDWARE']);
   assert.deepEqual(only(receipt([cell(A)], MAX_RECEIPT_AGE_MS + 1)), ['STALE_MEASUREMENT']);
   assert.deepEqual(only(receipt([cell(A)], -1000)), ['STALE_MEASUREMENT']);
@@ -70,6 +73,10 @@ test('without a fresh, whole and complete measurement of the same thing here, an
   assert.deepEqual(only(receipt([cell(A, { state: 'failed' })])), ['MEASUREMENT_FAILED']);
   assert.deepEqual(only(receipt([cell(A, { state: 'blocked' })])), ['MEASUREMENT_BLOCKED']);
   assert.deepEqual(only(receipt([cell(A, { failures: { OUT_OF_MEMORY: 1 } })])), ['FAILED_WHILE_MEASURED']);
+  // One start with two lanes is measured with two requests, which also covers one.
+  const two = { ...A, lanes: 2 };
+  assert.equal(chosen(pick({ options: [two], receipts: [receipt([cell(two, { concurrency: 2 })])] })), 'small-a');
+  assert.deepEqual(codes(pick({ options: [two], need: { concurrency: 2 }, receipts: [receipt([cell(two)])] })), ['NOT_MEASURED']);
   // The newest one counts, also when it is worse.
   assert.equal(chosen(pick({ options: [A], receipts: [receipt([cell(A)], 5000), receipt([cell(A, { decode: 1 })], 1000)] })), 'NONE_ELIGIBLE');
 });
