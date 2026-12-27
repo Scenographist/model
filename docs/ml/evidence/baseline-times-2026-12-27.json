@@ -1,38 +1,38 @@
 {
  "evidence": "measured",
  "data": "synthetic",
- "manifestSha256": "b9a7807f07f02eb9b9cc2b447686e68dfbeb0acce963dc9ec9459259f3572489",
+ "manifestSha256": "2b9d6bd49bbc4a0b0c4062ca7181986ea9b9c02f35a9992bae54bad373b61c5c",
  "environment": {
   "python": "3.13.18",
-  "torch": "2.16.0+cu132",
+  "torch": "2.16.0+cpu",
   "machine": "x86_64",
   "system": "Linux",
   "threads": 4
  },
  "scorers": {
   "wishes/1": {
-   "count": 216,
-   "p50Ms": 1.301029,
-   "p95Ms": 2.137867,
-   "maxMs": 2.675753
+   "count": 838,
+   "p50Ms": 1.122137,
+   "p95Ms": 1.691184,
+   "maxMs": 3.149789
   },
   "product-reference/1": {
-   "count": 216,
-   "p50Ms": 0.930812,
-   "p95Ms": 1.229187,
-   "maxMs": 1.463067
+   "count": 838,
+   "p50Ms": 0.905199,
+   "p95Ms": 1.225993,
+   "maxMs": 1.436573
   },
   "shuffled/1": {
-   "count": 216,
-   "p50Ms": 0.811269,
-   "p95Ms": 1.214369,
-   "maxMs": 1.545682
+   "count": 838,
+   "p50Ms": 0.758721,
+   "p95Ms": 0.996285,
+   "maxMs": 1.784023
   },
   "worst-first/1": {
-   "count": 216,
-   "p50Ms": 1.195087,
-   "p95Ms": 1.838548,
-   "maxMs": 2.235118
+   "count": 838,
+   "p50Ms": 1.097474,
+   "p95Ms": 1.702583,
+   "maxMs": 1.9422
   }
  }
 }

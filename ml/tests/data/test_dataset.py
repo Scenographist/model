@@ -1,4 +1,8 @@
 import json
+import os
+import re
+import subprocess
+import sys
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -10,11 +14,11 @@ from scenographist_ml.data import features
 from scenographist_ml.data.candidates import make
 from scenographist_ml.data.features import CANDIDATE_FEATURES, SCENE_FEATURES, table
 from scenographist_ml.data.files import CONTRACTS, committed, frozen, read_split, write_dataset
-from scenographist_ml.data.generate import TASKS, generate, sample_of
+from scenographist_ml.data.generate import ABSTAIN, TASKS, generate, sample_of
 from scenographist_ml.data.labels import label
 from scenographist_ml.data.scene import TICKS_PER_SECOND
-from scenographist_ml.data.schema import judge, read_sample
-from scenographist_ml.data.splits import build_manifest, check_disjoint, near_copy, retrieval_documents, split_of
+from scenographist_ml.data.schema import Sample, judge, read_sample
+from scenographist_ml.data.splits import apart, build_manifest, check_disjoint, lineage_problems, near_copy, retrieval_documents, split_of
 from scenographist_ml.errors import Refusal
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -29,19 +33,31 @@ def test_committed_files_are_what_the_generator_makes() -> None:
         assert (ROOT / CONTRACTS / name).read_bytes() == data, f"{name}: run `sceno-ml dataset`"
 
 
+def test_another_process_makes_the_same_bytes() -> None:
+    """The order of a set of names differs from process to process, and a sum of floats depends on its order."""
+    code = "import hashlib; from scenographist_ml.data.files import committed as c; print(hashlib.sha256(b''.join(c().values())).hexdigest())"
+    made = {
+        subprocess.run([sys.executable, "-c", code], env={**os.environ, "PYTHONHASHSEED": h}, capture_output=True, check=True).stdout
+        for h in ("1", "2")
+    }
+    assert len(made) == 1
+
+
 def test_manifest_counts_and_digest() -> None:
     samples, labels, manifest = frozen()
     counts: Any = manifest["counts"]
-    assert counts["samples"] == 216 == sum(counts["splits"].values()) and counts["families"] == 108
-    assert all(counts["splits"].values()) and counts["candidates"]["infeasible"] > 500 and counts["expectedAbstentions"] == 48
+    assert counts["samples"] == 838 == sum(counts["splits"].values()) == 2 * counts["families"] and manifest["nearCopiesLeftOut"] == 2
+    # Enough tasks without an answer in each held-out split to see one that is wrong in ten.
+    assert min(counts["splits"].values()) >= 100 and min(counts["expectedAbstentions"].values()) >= 30
+    assert counts["candidates"]["infeasible"] > 3000 and manifest["preference"] == {"basis": "synthetic-formula/1", "choicesByPeople": 0}
     assert digest_of({k: v for k, v in manifest.items() if k != "sha256"}) == manifest["sha256"]
     # The order in which samples are made does not matter.
-    assert build_manifest(samples[::-1], labels, "scene-cue-2026-12-27")["sha256"] == manifest["sha256"]
+    assert build_manifest(samples[::-1], labels, "scene-cue-2026-12-27", near_copies=2)["sha256"] == manifest["sha256"]
 
 
 def test_every_sample_reads_back_and_has_all_task_families() -> None:
     samples = generate(3, 1, "read-back")
-    assert {s.task_family for s in samples} == set(TASKS) and len(TASKS) == 9
+    assert {s.task_family for s in samples} == set(TASKS) and len(TASKS) == 16
     for s in samples:
         assert read_sample(parse_json(canonical(s.to_json()))).to_json() == s.to_json()
 
@@ -69,12 +85,13 @@ def test_changed_samples_are_refused(path: tuple[Any, ...], value: object, code:
 
 
 def test_labels_keep_the_broken_candidates_and_their_reasons() -> None:
-    for s in generate(4, 1, "labels"):
+    for s in generate(12, 1, "labels"):
         own = label(s)
         assert set(own.candidates) == {c.id for c in s.task.candidates}
         for c in own.candidates.values():
             assert c.feasible != bool(c.witnesses) and (c.feasible or c.grade == 0)
-        assert (own.expected == "abstain") == (s.task_family in ("ambiguous", "infeasible"))
+        assert (own.expected == "abstain") == (s.task_family in ABSTAIN)
+        assert (own.reason == "unknown-requirement") == (s.task_family == "ambiguous")
 
 
 def test_splits_share_no_family_scene_or_near_copy() -> None:
@@ -90,6 +107,57 @@ def test_splits_share_no_family_scene_or_near_copy() -> None:
     for kind, copy in copies.items():
         with pytest.raises(Refusal, match=f"SPLIT_LEAK: one {kind}"):
             check_disjoint([a, copy], splits)
+
+
+def test_near_copies_leave_the_split_that_weighs_less() -> None:
+    a, b = (next(s for s in generate(20, 1, "x") if split_of(s.family, "x") == w) for w in ("train", "test"))
+    copy = replace(a, task=replace(b.task, scene=replace(b.task.scene, id="other")))
+    assert apart([a, b], "x") == [a, b] and apart([copy, b], "x") == [b] == apart([b, copy], "x")
+
+
+def test_two_layouts_with_the_same_numbers_are_a_leak() -> None:
+    """The room is the same one, mirrored. A ranker sees no difference, although every place is another one."""
+    a = next(s for s in frozen()[0] if s.task_family == "exhibition")
+
+    def turned(x: float, y: float, z: float) -> tuple[float, float, float]:
+        return -x, y, z
+
+    scene = replace(a.task.scene, id="m", objects=tuple(replace(o, position=turned(*o.position)) for o in a.task.scene.objects))
+    edits = tuple(make([replace(o, value=turned(*o.value)) if o.type == "move" and isinstance(o.value, tuple) else o for o in c.ops])
+                  for c in a.task.candidates)  # fmt: skip
+    mirror = replace(a, id="m", family="m", task=replace(a.task, scene=scene, candidates=edits))
+    assert not near_copy(a, mirror)
+    with pytest.raises(Refusal, match="SPLIT_LEAK: one set of features"):
+        check_disjoint([a, mirror], {a.id: "train", "m": "test"})
+
+
+def test_the_manifest_alone_makes_every_sample_again() -> None:
+    manifest = frozen()[2]
+    assert lineage_problems(manifest) == []
+    entries: Any = manifest["entries"]
+    other = {**entries[5], "variant": 1 - entries[5]["variant"]}
+    assert lineage_problems({**manifest, "entries": [entries[0], other]}) == [other["id"]]
+
+
+def test_an_impossible_brief_reads_like_a_possible_one() -> None:
+    def shape(s: Sample) -> str:
+        return re.sub(r"[\d.]+", "#", s.task.brief)
+
+    possible = {shape(s) for s in frozen()[0] if s.task_family not in ABSTAIN}
+    impossible = {shape(s) for s in frozen()[0] if s.task_family == "infeasible"}
+    assert len(impossible) == 7 and impossible <= possible
+
+
+def test_a_place_in_the_list_says_nothing_about_the_grade() -> None:
+    first, last, count = 0.0, 0.0, 0
+    for s in frozen()[0]:
+        own = frozen()[1][s.id]
+        grades = [own.candidates[c.id].grade for c in s.task.candidates]
+        if own.expected == "rank":
+            first, last, count = first + grades[0], last + grades[-1], count + 1
+    # Two variants of a room are alike, so these are about 280 pairs. By chance the means differ by more than this
+    # once in a thousand data sets. They differed by 0.41 when the list was in the order of the ids.
+    assert count > 500 and abs(first - last) / count < 0.3
 
 
 def test_a_near_copy_is_found_wherever_its_numbers_lie() -> None:
@@ -117,14 +185,14 @@ def test_no_text_of_a_sample_names_its_task() -> None:
 
 
 def test_the_committed_fixture_shows_training_labels_only() -> None:
-    rows: Any = json.loads((ROOT / CONTRACTS / "fixture.v1.json").read_text())["rows"]
+    rows: Any = json.loads((ROOT / CONTRACTS / "fixture.v2.json").read_text())["rows"]
     assert len(rows) == len(TASKS) and {split_of(r["sample"]["family"], "scene-cue-2026-12-27") for r in rows} == {"train"}
 
 
 def test_withdrawn_sources_and_stale_labels() -> None:
     samples = generate(2, 1, "x")
     labels = {s.id: label(s) for s in samples}
-    left: Any = build_manifest(samples, labels, "x", withdrawn=["synthetic-scenes/1:stage"])
+    left: Any = build_manifest(samples, labels, "x", withdrawn=["synthetic-scenes/2:stage"])
     assert left["excluded"] == 2 and not [e for e in left["entries"] if e["taskFamily"] == "stage"]
     changed = replace(samples[0], task=replace(samples[0].task, brief="Another brief"))
     with refused("LABELS_STALE"):

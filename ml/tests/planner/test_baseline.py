@@ -44,9 +44,13 @@ def test_no_scorer_can_bring_back_a_broken_edit() -> None:
         assert not broken & seen
 
 
-def test_ambiguous_doorway_is_a_question() -> None:
-    r = ask(sample_of("ambiguous", 0, 0, "x").task)
-    assert r.reason == "unknown-requirement" and not r.ranked and r.questions[0][1] == ("o1 and o2",)
+def test_an_open_requirement_is_a_question() -> None:
+    asked = set()
+    for world in range(30):
+        r = ask(sample_of("ambiguous", world, 0, "x").task)
+        assert r.reason == "unknown-requirement" and not r.ranked
+        asked |= {q for _, questions in r.questions for q in questions}
+    assert {"o1 and o2", "scene-change and lights-up"} <= asked
 
 
 def test_reasons_for_no_answer() -> None:
