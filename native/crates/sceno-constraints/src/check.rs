@@ -93,6 +93,21 @@ impl Checked {
     }
 }
 
+impl Problem {
+    /// The rule by the name that the asker knows.
+    pub fn rule(&self, of: &Of) -> String {
+        let name = |n: &Name| self.plan.name(*n);
+        match of {
+            Of::Lock(n) => format!("lock:{}", name(n)),
+            Of::Freedom(n) => format!("freedom:{}", name(n)),
+            Of::Overlap => "no-overlap".into(),
+            Of::Clash => "no-clash".into(),
+            Of::Limit(i) => self.limits[*i as usize].id.clone(),
+            Of::Goal(i) => format!("goal:{}", self.goals[*i as usize].id),
+        }
+    }
+}
+
 /// A cue with the time at which it now starts.
 #[derive(Clone, Copy, Debug)]
 struct Span {

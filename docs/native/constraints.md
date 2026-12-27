@@ -62,7 +62,7 @@ If the work of the whole question is too much, it is refused with `WORK_BUDGET`,
 2. Put the layouts in any order, and leave out what you like.
 3. Send the same text and the order: `layout.confirm`. Every layout is checked again.
 
-An id that is invented, moves that do not belong to it, or a layout that is not permitted is `NOT_FOUND`. An order for another question is `STALE`. One bad entry refuses the whole order. So a model decides what is liked, and never what is allowed. An id from another question is checked anew, also if somebody puts the right digest: with more distance, less reach, a smaller zone, a lock, a larger column or a size that is only drawn, the old layout is `NOT_FOUND`.
+An id that is invented, moves that do not belong to it, or a layout that is not permitted is `NOT_FOUND`. The text of the refusal names each rule and the reason, for example `box-column (TOO_CLOSE)`. An order for another question is `STALE`. One bad entry refuses the whole order. So a model decides what is liked, and never what is allowed. An id from another question is checked anew, also if somebody puts the right digest: with more distance, less reach, a smaller zone, a lock, a larger column or a size that is only drawn, the old layout is `NOT_FOUND`.
 
 `scripts/native_planner.py` does this from Python with the standard library only. `src/spatial/alternatives/native.ts` has the types.
 

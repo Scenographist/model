@@ -1,4 +1,4 @@
-use crate::check::{Checked, Checker, Of, TOLERANCE_M, Why};
+use crate::check::{Checked, Checker, Failure, Of, TOLERANCE_M, Why};
 use crate::plan::Name;
 use crate::problem::{Freedom, Goal, GoalKind, Move, Problem, id_of, round, tidy};
 use crate::prove::{Conflict, conflicts};
@@ -453,7 +453,9 @@ pub fn confirm(
         }
         let c = checker.check(moves, work)?;
         if !c.permitted() {
-            return Err(Error::new(Code::NotFound, format!("{id} is not permitted")));
+            let why = |f: &Failure| format!("{} ({})", problem.rule(&f.of), f.why.as_str());
+            let why = c.failures.iter().map(why).collect::<Vec<_>>().join(", ");
+            return Err(Error::new(Code::NotFound, format!("{id} is not permitted: {why}")));
         }
         out.push(c);
     }
