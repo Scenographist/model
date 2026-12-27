@@ -4,6 +4,8 @@
         "value": [
             {
                 "backend": "vulkan",
+                "budgetBytes": 1073741824,
+                "class": "software-vulkan",
                 "deviceId": 0,
                 "driver": {
                     "state": "available",
@@ -63,7 +65,7 @@
     "cpu": {
         "memoryBytes": {
             "state": "available",
-            "value": 16868499456
+            "value": 16868573184
         },
         "model": {
             "state": "available",

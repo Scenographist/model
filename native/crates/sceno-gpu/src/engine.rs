@@ -1,5 +1,5 @@
 //! One open device and bounded work on it.
-use crate::device::{classify, Kind};
+use crate::device::{classify, Class, Kind};
 use crate::Refusal;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{mpsc, Arc, Mutex};
@@ -9,7 +9,18 @@ use std::time::{Duration, Instant};
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Want {
     Software,
+    /// A GPU of any maker.
     Hardware,
+    Nvidia,
+    Apple,
+}
+impl Want {
+    pub fn name(self) -> &'static str {
+        match self { Self::Software => "software", Self::Hardware => "hardware", Self::Nvidia => "nvidia", Self::Apple => "apple" }
+    }
+    pub fn takes(self, class: Class) -> bool {
+        match self { Self::Software => class == Class::SoftwareVulkan, Self::Hardware => class.is_gpu(), Self::Nvidia => class == Class::NvidiaGpu, Self::Apple => class == Class::AppleGpu }
+    }
 }
 
 /// All buffers of one job together.
@@ -47,9 +58,12 @@ pub struct Job<'a> {
 /// Wall time as the caller sees it. `total` includes everything else.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Timing {
+    /// Checking the job and compiling its shader.
     pub prepare: Duration,
     pub upload: Duration,
-    /// Submitting the batches and waiting for them.
+    /// Writing down and handing over the batches.
+    pub dispatch: Duration,
+    /// Waiting for the batches. A device may start before this, so it is what the host sees and not a device clock.
     pub compute: Duration,
     pub readback: Duration,
     pub total: Duration,
@@ -60,6 +74,7 @@ pub struct Engine {
     queue: wgpu::Queue,
     pub info: wgpu::AdapterInfo,
     pub kind: Kind,
+    pub class: Class,
     pub limits: wgpu::Limits,
     lost: Arc<Mutex<Option<String>>>,
 }
@@ -78,6 +93,18 @@ pub fn kind_of(info: &wgpu::AdapterInfo) -> Kind {
     classify(info.device_type, &[&info.name, &info.driver, &info.driver_info])
 }
 
+fn memory_left(meminfo: &str) -> Option<u64> {
+    let line = meminfo.lines().find_map(|l| l.strip_prefix("MemAvailable:"))?;
+    line.trim().strip_suffix(" kB")?.trim().parse::<u64>().ok()?.checked_mul(1024)
+}
+
+#[cfg(test)]
+#[test]
+fn reads_how_much_memory_is_left() {
+    assert_eq!(memory_left("MemTotal: 9 kB\nMemAvailable:    12 kB\nX: 1 kB\n"), Some(12_288));
+    for bad in ["", "MemAvailable: 12", "MemAvailable: x kB", "MemAvailable: 18446744073709551615 kB"] { assert_eq!(memory_left(bad), None); }
+}
+
 impl Engine {
     pub fn open(want: Want) -> Result<Self, Refusal> {
         Self::choose(adapters(), want)
@@ -88,10 +115,9 @@ impl Engine {
         if list.is_empty() {
             return Err(Refusal::NoAdapter("this machine offers no Vulkan or Metal adapter".into()));
         }
-        let seen: Vec<String> = list.iter().map(|a| { let i = a.get_info(); format!("{} ({})", i.name, kind_of(&i).name()) }).collect();
-        let needed = match want { Want::Software => Kind::Software, Want::Hardware => Kind::ReportedHardware };
-        let adapter = list.into_iter().find(|a| kind_of(&a.get_info()) == needed)
-            .ok_or_else(|| Refusal::WrongKind(format!("asked for {}, found only {}", needed.name(), seen.join(", "))))?;
+        let seen: Vec<String> = list.iter().map(|a| { let i = a.get_info(); format!("{} ({})", i.name, Class::of(&i).name()) }).collect();
+        let adapter = list.into_iter().find(|a| want.takes(Class::of(&a.get_info())))
+            .ok_or_else(|| Refusal::WrongKind(format!("asked for {}, found only {}", want.name(), seen.join(", "))))?;
         Self::on(&adapter)
     }
 
@@ -112,7 +138,7 @@ impl Engine {
             *note.lock().unwrap() = Some(format!("{reason:?} {message}").trim().to_string());
         });
         let limits = device.limits();
-        Ok(Self { device, queue, kind: kind_of(&info), info, limits, lost })
+        Ok(Self { device, queue, kind: kind_of(&info), class: Class::of(&info), info, limits, lost })
     }
 
     pub fn lost(&self) -> Option<String> {
@@ -144,6 +170,12 @@ impl Engine {
         if total > MAX_JOB_BYTES {
             return Err(Refusal::OverLimit(format!("{total} bytes in one job, and the budget is {MAX_JOB_BYTES}")));
         }
+        // A software device takes its memory from this machine. How much a GPU has left, wgpu does not say.
+        if let Some(left) = (self.kind == Kind::Software).then(|| std::fs::read_to_string("/proc/meminfo").ok()).flatten().and_then(|m| memory_left(&m))
+            && total > left
+        {
+            return Err(Refusal::OutOfMemory(format!("{total} bytes in one job, and this machine has {left} left")));
+        }
         if job.inputs.len() as u32 + 1 > l.max_storage_buffers_per_shader_stage {
             return Err(Refusal::OverLimit(format!("{} buffers, and this device takes {}", job.inputs.len() + 1, l.max_storage_buffers_per_shader_stage)));
         }
@@ -163,6 +195,14 @@ impl Engine {
 
     fn failed(&self, message: String) -> Refusal {
         match self.lost() { Some(why) => Refusal::Lost(why), None => Refusal::Device(message) }
+    }
+
+    fn refused(&self, error: &wgpu::Error) -> Refusal {
+        match (self.lost(), error) {
+            (Some(why), _) => Refusal::Lost(why),
+            (None, wgpu::Error::OutOfMemory { .. }) => Refusal::OutOfMemory("the device could not get the memory for this job".into()),
+            (None, e) => Refusal::Device(e.to_string()),
+        }
     }
 
     /// Waits for what was submitted. A device that does not answer in time is given up: its work may still be running.
@@ -190,7 +230,7 @@ impl Engine {
         let scopes = [wgpu::ErrorFilter::Internal, wgpu::ErrorFilter::OutOfMemory, wgpu::ErrorFilter::Validation].map(|f| self.device.push_error_scope(f));
         let caught = |scopes: [wgpu::ErrorScopeGuard; 3]| {
             // Innermost first.
-            scopes.into_iter().rev().map(|s| pollster::block_on(s.pop())).fold(None, |a, b| a.or(b)).map(|e| e.to_string())
+            scopes.into_iter().rev().map(|s| pollster::block_on(s.pop())).fold(None, |a, b| a.or(b))
         };
         let module = self.device.create_shader_module(wgpu::ShaderModuleDescriptor { label: None, source: wgpu::ShaderSource::Wgsl(job.shader.into()) });
         let entry = |binding, ty| wgpu::BindGroupLayoutEntry { binding, visibility: wgpu::ShaderStages::COMPUTE, count: None,
@@ -205,7 +245,7 @@ impl Engine {
         let pipeline = self.device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor { label: None, layout: Some(&pipeline_layout), module: &module,
             entry_point: Some(job.entry), compilation_options: Default::default(), cache: None });
         if let Some(e) = caught(scopes) {
-            return Err(if self.lost().is_some() { self.failed(e) } else { Refusal::InvalidShader(e) });
+            return Err(match self.refused(&e) { Refusal::Device(e) => Refusal::InvalidShader(e), other => other });
         }
         let prepared = Instant::now();
 
@@ -219,11 +259,13 @@ impl Engine {
         let output = make(job.output_bytes, wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC);
         let back = make(job.output_bytes, wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ);
         let index = self.queue.submit([]);
-        if let Some(e) = caught(scopes) { return Err(self.failed(e)); }
+        if let Some(e) = caught(scopes) { return Err(self.refused(&e)); }
         self.wait(index, until)?;
         let uploaded = Instant::now();
 
+        let mut dispatch = Duration::ZERO;
         for batch in job.batches {
+            let begun = Instant::now();
             if cancel.is_cancelled() { return Err(Refusal::Cancelled); }
             let scope = self.device.push_error_scope(wgpu::ErrorFilter::Validation);
             let uniform = make(16, wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST);
@@ -240,7 +282,8 @@ impl Engine {
                 pass.dispatch_workgroups(batch.groups[0], batch.groups[1], batch.groups[2]);
             }
             let index = self.queue.submit([encoder.finish()]);
-            if let Some(e) = pollster::block_on(scope.pop()) { return Err(self.failed(e.to_string())); }
+            if let Some(e) = pollster::block_on(scope.pop()) { return Err(self.refused(&e)); }
+            dispatch += begun.elapsed();
             self.wait(index, until)?;
         }
         let computed = Instant::now();
@@ -259,8 +302,11 @@ impl Engine {
             Ok(Err(e)) => return Err(self.failed(e.to_string())),
             Err(_) => return Err(self.failed("the output was never mapped".into())),
         }
-        let bytes = back.get_mapped_range(..).map_err(|e| self.failed(e.to_string()))?.to_vec();
+        let mapped = back.get_mapped_range(..).map_err(|e| self.failed(e.to_string()))?;
+        let mut bytes = Vec::new();
+        bytes.try_reserve_exact(mapped.len()).map_err(|_| Refusal::OutOfMemory("this process could not get the memory for the output".into()))?;
+        bytes.extend_from_slice(&mapped);
         let end = Instant::now();
-        Ok((bytes, Timing { prepare: prepared - start, upload: uploaded - prepared, compute: computed - uploaded, readback: end - computed, total: end - start }))
+        Ok((bytes, Timing { prepare: prepared - start, upload: uploaded - prepared, dispatch, compute: computed - uploaded - dispatch, readback: end - computed, total: end - start }))
     }
 }

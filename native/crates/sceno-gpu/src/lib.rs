@@ -10,6 +10,6 @@ pub mod probe;
 pub mod refusal;
 pub mod select;
 
-pub use device::Kind;
+pub use device::{Class, Kind};
 pub use engine::{Batch, Cancel, Engine, Job, Timing, Want};
 pub use refusal::Refusal;
