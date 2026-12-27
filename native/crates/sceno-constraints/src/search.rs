@@ -1,0 +1,422 @@
+use crate::check::{Checked, Checker, Of};
+use crate::plan::Name;
+use crate::problem::{Freedom, Goal, GoalKind, Move, Problem, id_of, round, tidy};
+use crate::prove::{Conflict, conflicts};
+use sceno_geometry::polygon::distance;
+use sceno_types::{Code, Digest, Error, P2, Result, Work};
+use std::collections::{BTreeMap, HashSet};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Status {
+    /// At least one permitted layout was found.
+    Alternatives,
+    /// Proved: nothing that may change can meet the limits.
+    Infeasible,
+    /// The tries ran out. A layout may still exist.
+    Exhausted,
+}
+impl Status {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Status::Alternatives => "alternatives",
+            Status::Infeasible => "infeasible",
+            Status::Exhausted => "exhausted",
+        }
+    }
+}
+#[derive(Clone, Debug, PartialEq)]
+pub struct Alternative {
+    pub layout: Checked,
+    /// Weighted loss, lower is better. It orders layouts and means nothing by itself.
+    pub loss: f64,
+    /// Against leaving all as it is, by goal. `None` if that cannot be measured. Above zero is better.
+    pub gain: Vec<Option<f64>>,
+}
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Effort {
+    pub tried: u32,
+    pub permitted: u32,
+    pub best_loss: Option<f64>,
+    /// Every place of the grid was tried, so `best_loss` is the best on that grid.
+    pub complete: bool,
+}
+#[derive(Clone, Debug, PartialEq)]
+pub struct Outcome {
+    pub status: Status,
+    pub problem: Digest,
+    pub unchanged: Checked,
+    /// Those that no other one beats on every goal, best loss first, then by id.
+    pub alternatives: Vec<Alternative>,
+    /// How many more there were than the caller wanted.
+    pub left_out: usize,
+    pub conflicts: Vec<Conflict>,
+    /// For a search that ran out: how many layouts failed each rule.
+    pub failing: BTreeMap<Of, u32>,
+    pub baseline: Effort,
+    pub search: Effort,
+}
+
+fn loss_of(g: &Goal, v: f64) -> f64 {
+    if matches!(g.kind, GoalKind::VisibleShare { .. }) { 1.0 - v } else { v }
+}
+fn loss(goals: &[Goal], c: &Checked) -> f64 {
+    let value = |v: &Option<f64>| v.unwrap_or(f64::INFINITY);
+    goals
+        .iter()
+        .zip(&c.values)
+        .fold(0.0, |s, (g, v)| if g.weight == 0.0 { s } else { s + g.weight * loss_of(g, value(v)) / g.scale })
+}
+fn better(g: &Goal, from: f64, to: f64) -> f64 {
+    loss_of(g, from) - loss_of(g, to)
+}
+const TIE: f64 = 1e-9;
+/// `a` is as good as `b` on every goal and better on one.
+pub fn dominates(goals: &[Goal], a: &[Option<f64>], b: &[Option<f64>]) -> bool {
+    let mut more = false;
+    for ((g, a), b) in goals.iter().zip(a).zip(b) {
+        let (Some(a), Some(b)) = (a, b) else { return false };
+        let d = better(g, *b, *a);
+        if d < -TIE {
+            return false;
+        }
+        more |= d > TIE;
+    }
+    more
+}
+
+/// SplitMix32, as in `src/spatial/alternatives`.
+struct Stream(u32);
+impl Stream {
+    fn next(&mut self) -> f64 {
+        self.0 = self.0.wrapping_add(0x9e37_79b9);
+        let mut z = self.0;
+        z = (z ^ (z >> 16)).wrapping_mul(0x21f0_aaad);
+        z = (z ^ (z >> 15)).wrapping_mul(0x735a_2d97);
+        f64::from(z ^ (z >> 15)) / 4_294_967_296.0
+    }
+}
+
+/// How far one thing may go, as changes. The exact zone is checked later.
+#[derive(Clone, Copy, Debug)]
+enum Range {
+    Slide { object: u32, lo: P2, hi: P2, reach: f64, from: P2 },
+    Shift { cue: u32, start: u64, lo: u64, hi: u64 },
+}
+impl Range {
+    fn of(problem: &Problem, f: &Freedom) -> Option<Range> {
+        match f {
+            Freedom::Slide { object, zone, max_move } => {
+                let o = &problem.plan.bodies[*object as usize].outline;
+                let c = o.centre();
+                let half = [0, 1].map(|k| o.points().iter().fold(0.0f64, |m, p| m.max((p[k] - c[k]).abs())));
+                let lo = [0, 1].map(|k| (zone.min[k] + half[k]).max(c[k] - max_move));
+                let hi = [0, 1].map(|k| (zone.max[k] - half[k]).min(c[k] + max_move));
+                Some(Range::Slide { object: *object, lo, hi, reach: *max_move, from: c })
+            }
+            Freedom::Shift { cue, earliest, latest } => {
+                let start = problem.plan.input.cues[*cue as usize].start?;
+                Some(Range::Shift { cue: *cue, start, lo: *earliest, hi: *latest })
+            }
+        }
+    }
+    fn stay(&self) -> Move {
+        match *self {
+            Range::Slide { object, .. } => Move::Slide { object, by: [0.0; 2] },
+            Range::Shift { cue, .. } => Move::Shift { cue, by: 0 },
+        }
+    }
+    /// No change first, then a grid of places, the smallest changes first.
+    fn grid(&self, n: u32) -> Vec<Move> {
+        let mut out = vec![self.stay()];
+        let at = |lo: f64, hi: f64, i: u32| lo + (hi - lo) * f64::from(i) / f64::from(n - 1);
+        match *self {
+            Range::Slide { object, lo, hi, reach, from } => {
+                let place = |i: u32| [at(lo[0], hi[0], i % n) - from[0], at(lo[1], hi[1], i / n) - from[1]];
+                let mut all: Vec<(f64, P2)> = (0..n * n)
+                    .map(place)
+                    .map(|by| (distance(by, [0.0; 2]), by))
+                    .filter(|m| m.0 <= reach && m.0 > 1e-9)
+                    .collect();
+                all.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1[0].total_cmp(&b.1[0])).then(a.1[1].total_cmp(&b.1[1])));
+                out.extend(all.into_iter().map(|(_, by)| Move::Slide { object, by }));
+            }
+            Range::Shift { cue, start, lo, hi } => {
+                let tick = |i: u32| lo + ((u128::from(hi - lo) * u128::from(i)) / u128::from(n - 1)) as u64;
+                let mut all: Vec<i64> = (0..n).map(|i| tick(i) as i64 - start as i64).filter(|b| *b != 0).collect();
+                all.sort_by_key(|b| (b.unsigned_abs(), *b));
+                all.dedup();
+                out.extend(all.into_iter().map(|by| Move::Shift { cue, by }));
+            }
+        }
+        out
+    }
+    /// Somewhere: anywhere it may go, or near `now`.
+    fn pick(&self, near: Option<(&[Move], f64)>, next: &mut Stream) -> Move {
+        let place = |lo: f64, hi: f64, now: Option<f64>, u: f64| match (near, now) {
+            (Some((_, spread)), now) => (now.unwrap_or(0.0) + (u * 2.0 - 1.0) * spread * (hi - lo)).max(lo).min(hi),
+            _ => lo + u * (hi - lo),
+        };
+        match *self {
+            Range::Slide { object, lo, hi, from, .. } => {
+                let now = near.and_then(|(b, _)| {
+                    b.iter().find_map(|m| {
+                        if let Move::Slide { object: o, by } = m { (*o == object).then_some(*by) } else { None }
+                    })
+                });
+                Move::Slide {
+                    object,
+                    by: [0, 1].map(|k| place(lo[k] - from[k], hi[k] - from[k], now.map(|n| n[k]), next.next())),
+                }
+            }
+            Range::Shift { cue, start, lo, hi } => {
+                let now = near.and_then(|(b, _)| {
+                    b.iter().find_map(|m| {
+                        if let Move::Shift { cue: c, by } = m { (*c == cue).then_some(*by as f64) } else { None }
+                    })
+                });
+                let (a, b) = (lo as i64 - start as i64, hi as i64 - start as i64);
+                Move::Shift { cue, by: (round(place(a as f64, b as f64, now, next.next())) as i64).clamp(a, b) }
+            }
+        }
+    }
+}
+/// All combinations of the lists, those with small numbers first.
+struct Grid {
+    lists: Vec<Vec<Move>>,
+    at: Vec<usize>,
+    sum: usize,
+}
+impl Grid {
+    fn next(&mut self) -> Option<Vec<Move>> {
+        let k = self.lists.len();
+        let most: usize = self.lists.iter().map(|l| l.len() - 1).sum();
+        loop {
+            // The next combination with the same sum, the last list following from the others.
+            let stepped = self.sum > 0
+                && (0..k - 1).rev().any(|i| {
+                    self.at[i] += 1;
+                    let used: usize = self.at[..=i].iter().sum();
+                    if self.at[i] < self.lists[i].len() && used <= self.sum {
+                        self.at[i + 1..].fill(0);
+                        return true;
+                    }
+                    false
+                });
+            if !stepped {
+                self.sum += 1;
+                if self.sum > most {
+                    return None;
+                }
+                self.at.fill(0);
+            }
+            let rest = self.sum - self.at[..k - 1].iter().sum::<usize>();
+            if rest < self.lists[k - 1].len() {
+                self.at[k - 1] = rest;
+                return Some(self.at.iter().zip(&self.lists).map(|(i, l)| l[*i]).collect());
+            }
+        }
+    }
+}
+
+struct Tried {
+    layouts: Vec<Checked>,
+    /// By id: the place in `layouts` of a permitted one, or how many rules another one broke.
+    ids: BTreeMap<String, std::result::Result<usize, u32>>,
+    failing: BTreeMap<Of, u32>,
+}
+impl Tried {
+    fn add(&mut self, c: Checked) {
+        if c.permitted() {
+            self.ids.insert(c.id.clone(), Ok(self.layouts.len()));
+            self.layouts.push(c);
+            return;
+        }
+        self.ids.insert(c.id, Err(c.failures.len() as u32));
+        let mut of: Vec<Of> = c.failures.iter().map(|f| f.of).collect();
+        of.sort_unstable();
+        of.dedup();
+        of.into_iter().for_each(|o| *self.failing.entry(o).or_default() += 1);
+    }
+}
+/// The best so far: fewest broken rules, then least loss, then lowest id.
+struct Best {
+    broken: u32,
+    loss: f64,
+    id: String,
+    moves: Vec<Move>,
+}
+
+/// Searches for permitted layouts. It gives at most `keep` of them. It proposes and never applies anything.
+pub fn solve(problem: &Problem, keep: usize, work: &mut Work) -> Result<Outcome> {
+    let mut checker = Checker::new(problem)?;
+    let (goals, plan) = (&problem.goals, &problem.plan);
+    let unchanged = checker.check(&[], work)?;
+    let found = conflicts(problem, &mut checker, work)?;
+    let mut out = Outcome {
+        status: Status::Infeasible,
+        problem: problem.digest,
+        unchanged,
+        alternatives: vec![],
+        left_out: 0,
+        conflicts: found,
+        failing: BTreeMap::new(),
+        baseline: Effort::default(),
+        search: Effort::default(),
+    };
+    if !out.conflicts.is_empty() {
+        return Ok(out);
+    }
+    let ranges: Vec<Range> = problem.freedoms.iter().filter_map(|f| Range::of(problem, f)).collect();
+    let mut tried = Tried { layouts: vec![], ids: BTreeMap::new(), failing: BTreeMap::new() };
+    tried.add(out.unchanged.clone());
+    let budget = problem.search.budget;
+    let start = || {
+        let loss = if out.unchanged.permitted() { loss(goals, &out.unchanged) } else { f64::INFINITY };
+        Best { broken: out.unchanged.failures.len() as u32, loss, id: out.unchanged.id.clone(), moves: vec![] }
+    };
+    // Each method pays for its own tries, though a layout that both propose is checked once.
+    let mut run = |propose: &mut dyn FnMut(u32, &Best) -> Option<Vec<Move>>| -> Result<Effort> {
+        let (mut e, mut best, mut misses) = (Effort::default(), start(), 0);
+        let mut own = HashSet::new();
+        while e.tried < budget && misses < 200 {
+            work.tick()?;
+            let Some(moves) = propose(e.tried, &best) else {
+                e.complete = true;
+                break;
+            };
+            let moves = tidy(plan, &moves);
+            let id = id_of(plan, &moves);
+            if moves.is_empty() || !own.insert(id.clone()) {
+                misses += 1;
+                continue;
+            }
+            misses = 0;
+            if !tried.ids.contains_key(&id) {
+                tried.add(checker.check(&moves, work)?);
+            }
+            e.tried += 1;
+            let (broken, l) = match tried.ids.get(&id) {
+                Some(Ok(i)) => (0, loss(goals, &tried.layouts[*i])),
+                Some(Err(n)) => (*n, f64::INFINITY),
+                None => continue,
+            };
+            if broken == 0 {
+                e.permitted += 1;
+                e.best_loss = Some(e.best_loss.map_or(l, |b: f64| if l < b { l } else { b }));
+            }
+            if (broken, l, &id) < (best.broken, best.loss, &best.id) {
+                best = Best { broken, loss: l, id, moves };
+            }
+        }
+        Ok(e)
+    };
+    if !ranges.is_empty() {
+        // Four long lists have more places than the budget can reach, so the ends of the lists are not needed.
+        let lists: Vec<Vec<Move>> = ranges.iter().map(|r| r.grid(problem.search.grid)).collect();
+        let mut grid = Grid { at: vec![0; lists.len()], lists, sum: 0 };
+        out.baseline = run(&mut |_, _| grid.next())?;
+        let mut next = Stream(problem.search.seed);
+        out.search = run(&mut |tried, best| {
+            // Half looks anywhere. Half looks near the best so far, closer and closer.
+            let spread = 0.5 * libm::pow(0.05, f64::from(tried) / f64::from(budget));
+            let near = (tried % 2 == 1).then_some((best.moves.as_slice(), spread));
+            Some(ranges.iter().map(|r| r.pick(near, &mut next)).collect())
+        })?;
+    }
+    if tried.layouts.is_empty() {
+        (out.status, out.failing) = (Status::Exhausted, tried.failing);
+        return Ok(out);
+    }
+    out.status = Status::Alternatives;
+    let stays = out.unchanged.permitted();
+    let gain = |c: &Checked| -> Vec<Option<f64>> {
+        goals
+            .iter()
+            .zip(out.unchanged.values.iter().zip(&c.values))
+            .map(|(g, (a, b))| a.zip(*b).map(|(a, b)| better(g, a, b)))
+            .collect()
+    };
+    // A change that changes no goal is not worth making.
+    let worth = |c: &Checked| c.moves.is_empty() || !stays || gain(c).iter().any(|g| g.is_some_and(|g| g.abs() > TIE));
+    let mut all: Vec<(f64, Checked)> = tried.layouts.into_iter().filter(worth).map(|c| (loss(goals, &c), c)).collect();
+    all.sort_by(|a, b| round(a.0 / TIE).total_cmp(&round(b.0 / TIE)).then_with(|| a.1.id.cmp(&b.1.id)));
+    // One that beats another on every goal has no greater loss, so it stands before it, but for ties.
+    let mut front: Vec<(f64, Checked)> = Vec::new();
+    for c in all {
+        work.take(front.len() as u64)?;
+        if !front.iter().any(|o| dominates(goals, &o.1.values, &c.1.values)) {
+            front.push(c);
+        }
+    }
+    let beaten: Vec<bool> = (0..front.len())
+        .map(|i| {
+            let ties = front[i + 1..].iter().take_while(|o| o.0 - front[i].0 <= 4.0 * TIE * (1.0 + front[i].0.abs()));
+            ties.into_iter().any(|o| dominates(goals, &o.1.values, &front[i].1.values))
+        })
+        .collect();
+    let mut kept: Vec<Alternative> = Vec::new();
+    for ((l, c), _) in front.into_iter().zip(beaten).filter(|(_, b)| !b) {
+        if kept.len() < keep {
+            kept.push(Alternative { loss: l, gain: gain(&c), layout: c });
+        } else {
+            out.left_out += 1;
+        }
+    }
+    out.alternatives = kept;
+    Ok(out)
+}
+
+/// For a planner or a model that ranks: takes back layouts in the order that it prefers, and checks each one again.
+///
+/// A ranking may leave layouts out. It may not bring in one that is not permitted, name one twice, or give an id
+/// that does not belong to its moves. One such entry refuses the whole ranking.
+pub fn confirm(
+    problem: &Problem,
+    asked: &Digest,
+    chosen: &[(String, Vec<Move>)],
+    work: &mut Work,
+) -> Result<Vec<Checked>> {
+    if *asked != problem.digest {
+        return Err(Error::new(Code::Stale, "the ranking is about another question"));
+    }
+    if chosen.len() > Problem::MAX_BUDGET as usize {
+        return Err(Error::new(Code::LimitExceeded, "more layouts than a search can give"));
+    }
+    let mut checker = Checker::new(problem)?;
+    let (mut seen, mut out) = (HashSet::new(), Vec::with_capacity(chosen.len()));
+    for (id, moves) in chosen {
+        let known = |m: &Move| {
+            let n = match m {
+                Move::Slide { object, .. } => Name::Solid(*object),
+                Move::Shift { cue, .. } => Name::Cue(*cue),
+            };
+            problem.freedoms.iter().any(|f| f.name() == n)
+        };
+        let twice = |m: &[Move]| {
+            (0..m.len()).any(|i| {
+                m[..i]
+                    .iter()
+                    .any(|o| std::mem::discriminant(o) == std::mem::discriminant(&m[i]) && same_thing(o, &m[i]))
+            })
+        };
+        if twice(moves) || !moves.iter().all(known) || id_of(&problem.plan, &tidy(&problem.plan, moves)) != *id {
+            return Err(Error::new(Code::NotFound, format!("{id:?} is no layout of this question")));
+        }
+        if !seen.insert(id) {
+            return Err(Error::malformed(format!("{id} is there twice")));
+        }
+        let c = checker.check(moves, work)?;
+        if !c.permitted() {
+            return Err(Error::new(Code::NotFound, format!("{id} is not permitted")));
+        }
+        out.push(c);
+    }
+    Ok(out)
+}
+fn same_thing(a: &Move, b: &Move) -> bool {
+    match (a, b) {
+        (Move::Slide { object: a, .. }, Move::Slide { object: b, .. }) => a == b,
+        (Move::Shift { cue: a, .. }, Move::Shift { cue: b, .. }) => a == b,
+        _ => false,
+    }
+}

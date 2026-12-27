@@ -51,6 +51,28 @@ MUTANTS = [
     ('sceno-types', 'cache.rs', 's.key() == key && s.view() == view', 's.key() == key'),
     ('sceno-types', 'cache.rs', 's.key().revision < k.revision || ', ''),
     ('sceno-types', 'cache.rs', "let s = self.kept.remove(i);\n        self.kept.push(s.clone());\n        Some(s)", 'Some(self.kept[i].clone())'),
+    ('sceno-geometry', 'polygon.rs', '!(beside || one_side(Sign::Positive) || one_side(Sign::Negative))', '!beside'),
+    ('sceno-geometry', 'polygon.rs', 'zone.locate(middle) != Location::Outside && ', ''),
+    ('sceno-geometry', 'polygon.rs', 'points.reverse();', ''),
+    ('sceno-constraints', 'problem.rs', 'if x - f >= 0.5 { f + 1.0 } else { f }', 'x.round_ties_even()'),
+    ('sceno-constraints', 'way.rs', 'f.free[j] + more >= self.f.need()', 'f.free[j] >= self.f.need()'),
+    ('sceno-constraints', 'way.rs', ' || (f.margin == 0.0 && near.spare <= CONTACT_M)', ''),
+    ('sceno-constraints', 'way.rs', 'self.gaps(around, 4.0 * h, &mut narrow, work)?;', ''),
+    ('sceno-constraints', 'way.rs', 'blocks == Some(true) && s.measured', 'blocks == Some(true)'),
+    ('sceno-constraints', 'way.rs', 'plan.doors.iter().filter(|d| d.measured && d.rooms', 'plan.doors.iter().filter(|d| d.rooms'),
+    ('sceno-constraints', 'sight.rs', '_ if !s.measured =>', '_ if false =>'),
+    ('sceno-constraints', 'sight.rs', '_ if s.opaque.is_none() =>', '_ if false =>'),
+    ('sceno-constraints', 'sight.rs', 'undrawn_walls(plan, bodies, eye, *p, &mut doubt);', ''),
+    ('sceno-constraints', 'check.rs', 'if b.over_or_under(o) {', 'if false {'),
+    ('sceno-constraints', 'check.rs', 's0 < t1 && t0 < s1', 's0 <= t1 && t0 <= s1'),
+    ('sceno-constraints', 'check.rs', '|| (s0 == t0)', ''),
+    ('sceno-constraints', 'check.rs', '.filter(|b| !b.locked)', ''),
+    ('sceno-constraints', 'prove.rs', 'm.max(other.distance(*p))', 'm.min(other.distance(*p))'),
+    ('sceno-constraints', 'prove.rs', 'if !other.is_convex() {', 'if false {'),
+    ('sceno-constraints', 'search.rs', 'if *asked != problem.digest {', 'if false {'),
+    ('sceno-constraints', 'search.rs', 'if !c.permitted() {', 'if false {'),
+    ('sceno-constraints', 'search.rs', 'if twice(moves) || ', 'if '),
+    ('sceno-constraints', 'search.rs', 'if d < -TIE {', 'if d < TIE {'),
     ('sceno-geometry', 'sweep.rs', 'if s > enter {', 'if s >= enter {'),
     ('sceno-geometry', 'sweep.rs', '4.0 * f64::EPSILON * (p.abs() + q.abs()) + 1e-300', '0.0'),
     ('sceno-geometry', 'sweep.rs', '{ sign } else { sign.flip() }', '{ sign } else { sign }'),
@@ -81,7 +103,7 @@ MUTANTS = [
     ('sceno-types', 'limits.rs', 'if self.cancel.is_cancelled() {\n                return', 'if false {\n                return'),
 ]
 # Files whose tests are in another crate.
-TESTED_BY = {'obb.rs': ['sceno-scene'], 'sweep.rs': ['sceno-spatial'], 'tree.rs': ['sceno-geometry', 'sceno-spatial'], 'bounds.rs': ['sceno-geometry', 'sceno-spatial'], 'cache.rs': ['sceno-scene']}
+TESTED_BY = {'polygon.rs': ['sceno-constraints'], 'obb.rs': ['sceno-scene'], 'sweep.rs': ['sceno-spatial'], 'tree.rs': ['sceno-geometry', 'sceno-spatial'], 'bounds.rs': ['sceno-geometry', 'sceno-spatial'], 'cache.rs': ['sceno-scene']}
 def run(job):
     (crate, file, old, new), home = job
     path = home / 'native/crates' / crate / 'src' / file
