@@ -1,8 +1,8 @@
 //! One open device and bounded work on it.
-use crate::device::{classify, Class, Kind};
 use crate::Refusal;
+use crate::device::{Class, Kind, classify};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{mpsc, Arc, Mutex};
+use std::sync::{Arc, Mutex, mpsc};
 use std::time::{Duration, Instant};
 
 /// The kind of device that the caller needs. There is no "any": software in place of a GPU has to be asked for.
@@ -16,10 +16,20 @@ pub enum Want {
 }
 impl Want {
     pub fn name(self) -> &'static str {
-        match self { Self::Software => "software", Self::Hardware => "hardware", Self::Nvidia => "nvidia", Self::Apple => "apple" }
+        match self {
+            Self::Software => "software",
+            Self::Hardware => "hardware",
+            Self::Nvidia => "nvidia",
+            Self::Apple => "apple",
+        }
     }
     pub fn takes(self, class: Class) -> bool {
-        match self { Self::Software => class == Class::SoftwareVulkan, Self::Hardware => class.is_gpu(), Self::Nvidia => class == Class::NvidiaGpu, Self::Apple => class == Class::AppleGpu }
+        match self {
+            Self::Software => class == Class::SoftwareVulkan,
+            Self::Hardware => class.is_gpu(),
+            Self::Nvidia => class == Class::NvidiaGpu,
+            Self::Apple => class == Class::AppleGpu,
+        }
     }
 }
 
@@ -102,7 +112,9 @@ fn memory_left(meminfo: &str) -> Option<u64> {
 #[test]
 fn reads_how_much_memory_is_left() {
     assert_eq!(memory_left("MemTotal: 9 kB\nMemAvailable:    12 kB\nX: 1 kB\n"), Some(12_288));
-    for bad in ["", "MemAvailable: 12", "MemAvailable: x kB", "MemAvailable: 18446744073709551615 kB"] { assert_eq!(memory_left(bad), None); }
+    for bad in ["", "MemAvailable: 12", "MemAvailable: x kB", "MemAvailable: 18446744073709551615 kB"] {
+        assert_eq!(memory_left(bad), None);
+    }
 }
 
 impl Engine {
@@ -115,8 +127,16 @@ impl Engine {
         if list.is_empty() {
             return Err(Refusal::NoAdapter("this machine offers no Vulkan or Metal adapter".into()));
         }
-        let seen: Vec<String> = list.iter().map(|a| { let i = a.get_info(); format!("{} ({})", i.name, Class::of(&i).name()) }).collect();
-        let adapter = list.into_iter().find(|a| want.takes(Class::of(&a.get_info())))
+        let seen: Vec<String> = list
+            .iter()
+            .map(|a| {
+                let i = a.get_info();
+                format!("{} ({})", i.name, Class::of(&i).name())
+            })
+            .collect();
+        let adapter = list
+            .into_iter()
+            .find(|a| want.takes(Class::of(&a.get_info())))
             .ok_or_else(|| Refusal::WrongKind(format!("asked for {}, found only {}", want.name(), seen.join(", "))))?;
         Self::on(&adapter)
     }
@@ -131,7 +151,8 @@ impl Engine {
             ..wgpu::Limits::default()
         };
         let descriptor = wgpu::DeviceDescriptor { required_limits, ..Default::default() };
-        let (device, queue) = pollster::block_on(adapter.request_device(&descriptor)).map_err(|e| Refusal::Device(e.to_string()))?;
+        let (device, queue) =
+            pollster::block_on(adapter.request_device(&descriptor)).map_err(|e| Refusal::Device(e.to_string()))?;
         let lost = Arc::new(Mutex::new(None));
         let note = lost.clone();
         device.set_device_lost_callback(move |reason, message| {
@@ -158,10 +179,14 @@ impl Engine {
         let mut total = 0u64;
         for bytes in job.inputs.iter().map(|b| b.len() as u64).chain([job.output_bytes]) {
             if bytes == 0 || bytes % 4 != 0 {
-                return Err(Refusal::BadInput(format!("a buffer of {bytes} bytes: it must hold at least one whole 32-bit word")));
+                return Err(Refusal::BadInput(format!(
+                    "a buffer of {bytes} bytes: it must hold at least one whole 32-bit word"
+                )));
             }
             if bytes > binding {
-                return Err(Refusal::OverLimit(format!("a buffer of {bytes} bytes, and this device binds at most {binding}")));
+                return Err(Refusal::OverLimit(format!(
+                    "a buffer of {bytes} bytes, and this device binds at most {binding}"
+                )));
             }
             total = total.saturating_add(bytes);
         }
@@ -171,13 +196,20 @@ impl Engine {
             return Err(Refusal::OverLimit(format!("{total} bytes in one job, and the budget is {MAX_JOB_BYTES}")));
         }
         // A software device takes its memory from this machine. How much a GPU has left, wgpu does not say.
-        if let Some(left) = (self.kind == Kind::Software).then(|| std::fs::read_to_string("/proc/meminfo").ok()).flatten().and_then(|m| memory_left(&m))
+        if let Some(left) = (self.kind == Kind::Software)
+            .then(|| std::fs::read_to_string("/proc/meminfo").ok())
+            .flatten()
+            .and_then(|m| memory_left(&m))
             && total > left
         {
             return Err(Refusal::OutOfMemory(format!("{total} bytes in one job, and this machine has {left} left")));
         }
         if job.inputs.len() as u32 + 1 > l.max_storage_buffers_per_shader_stage {
-            return Err(Refusal::OverLimit(format!("{} buffers, and this device takes {}", job.inputs.len() + 1, l.max_storage_buffers_per_shader_stage)));
+            return Err(Refusal::OverLimit(format!(
+                "{} buffers, and this device takes {}",
+                job.inputs.len() + 1,
+                l.max_storage_buffers_per_shader_stage
+            )));
         }
         if job.batches.is_empty() {
             return Err(Refusal::BadInput("no batches".into()));
@@ -187,20 +219,28 @@ impl Engine {
                 return Err(Refusal::BadInput("a batch without workgroups".into()));
             }
             if b.groups.iter().any(|g| *g > l.max_compute_workgroups_per_dimension) {
-                return Err(Refusal::OverLimit(format!("{:?} workgroups, and this device takes {} on a side", b.groups, l.max_compute_workgroups_per_dimension)));
+                return Err(Refusal::OverLimit(format!(
+                    "{:?} workgroups, and this device takes {} on a side",
+                    b.groups, l.max_compute_workgroups_per_dimension
+                )));
             }
         }
         Ok(())
     }
 
     fn failed(&self, message: String) -> Refusal {
-        match self.lost() { Some(why) => Refusal::Lost(why), None => Refusal::Device(message) }
+        match self.lost() {
+            Some(why) => Refusal::Lost(why),
+            None => Refusal::Device(message),
+        }
     }
 
     fn refused(&self, error: &wgpu::Error) -> Refusal {
         match (self.lost(), error) {
             (Some(why), _) => Refusal::Lost(why),
-            (None, wgpu::Error::OutOfMemory { .. }) => Refusal::OutOfMemory("the device could not get the memory for this job".into()),
+            (None, wgpu::Error::OutOfMemory { .. }) => {
+                Refusal::OutOfMemory("the device could not get the memory for this job".into())
+            }
             (None, e) => Refusal::Device(e.to_string()),
         }
     }
@@ -210,7 +250,10 @@ impl Engine {
         let Some(index) = index else { return Err(self.failed("the device did not take the work".into())) };
         let timeout = Some(until.saturating_duration_since(Instant::now()));
         match self.device.poll(wgpu::PollType::Wait { submission_index: Some(index), timeout }) {
-            Ok(_) => match self.lost() { Some(why) => Err(Refusal::Lost(why)), None => Ok(()) },
+            Ok(_) => match self.lost() {
+                Some(why) => Err(Refusal::Lost(why)),
+                None => Ok(()),
+            },
             Err(wgpu::PollError::Timeout) => {
                 self.lost.lock().unwrap().get_or_insert_with(|| "it did not finish in time".into());
                 Err(Refusal::TimedOut("the device did not finish before the deadline".into()))
@@ -222,58 +265,106 @@ impl Engine {
     /// Runs a job to its end and returns the whole output, or refuses. Never part of an output.
     pub fn run(&self, job: &Job, cancel: &Cancel) -> Result<(Vec<u8>, Timing), Refusal> {
         let start = Instant::now();
-        let Some(until) = start.checked_add(job.deadline) else { return Err(Refusal::BadInput("a deadline past the end of the clock".into())) };
-        if let Some(why) = self.lost() { return Err(Refusal::Lost(why)); }
+        let Some(until) = start.checked_add(job.deadline) else {
+            return Err(Refusal::BadInput("a deadline past the end of the clock".into()));
+        };
+        if let Some(why) = self.lost() {
+            return Err(Refusal::Lost(why));
+        }
         self.check(job)?;
-        if cancel.is_cancelled() { return Err(Refusal::Cancelled); }
+        if cancel.is_cancelled() {
+            return Err(Refusal::Cancelled);
+        }
 
-        let scopes = [wgpu::ErrorFilter::Internal, wgpu::ErrorFilter::OutOfMemory, wgpu::ErrorFilter::Validation].map(|f| self.device.push_error_scope(f));
+        let scopes = [wgpu::ErrorFilter::Internal, wgpu::ErrorFilter::OutOfMemory, wgpu::ErrorFilter::Validation]
+            .map(|f| self.device.push_error_scope(f));
         let caught = |scopes: [wgpu::ErrorScopeGuard; 3]| {
             // Innermost first.
             scopes.into_iter().rev().map(|s| pollster::block_on(s.pop())).fold(None, |a, b| a.or(b))
         };
-        let module = self.device.create_shader_module(wgpu::ShaderModuleDescriptor { label: None, source: wgpu::ShaderSource::Wgsl(job.shader.into()) });
-        let entry = |binding, ty| wgpu::BindGroupLayoutEntry { binding, visibility: wgpu::ShaderStages::COMPUTE, count: None,
-            ty: wgpu::BindingType::Buffer { ty, has_dynamic_offset: false, min_binding_size: None } };
+        let module = self.device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: None,
+            source: wgpu::ShaderSource::Wgsl(job.shader.into()),
+        });
+        let entry = |binding, ty| wgpu::BindGroupLayoutEntry {
+            binding,
+            visibility: wgpu::ShaderStages::COMPUTE,
+            count: None,
+            ty: wgpu::BindingType::Buffer { ty, has_dynamic_offset: false, min_binding_size: None },
+        };
         let storage = |read_only| wgpu::BufferBindingType::Storage { read_only };
         let last = job.inputs.len() as u32 + 1;
         let mut entries = vec![entry(0, wgpu::BufferBindingType::Uniform)];
         entries.extend((1..last).map(|b| entry(b, storage(true))));
         entries.push(entry(last, storage(false)));
-        let layout = self.device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor { label: None, entries: &entries });
-        let pipeline_layout = self.device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: None, bind_group_layouts: &[Some(&layout)], immediate_size: 0 });
-        let pipeline = self.device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor { label: None, layout: Some(&pipeline_layout), module: &module,
-            entry_point: Some(job.entry), compilation_options: Default::default(), cache: None });
+        let layout =
+            self.device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor { label: None, entries: &entries });
+        let pipeline_layout = self.device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: None,
+            bind_group_layouts: &[Some(&layout)],
+            immediate_size: 0,
+        });
+        let pipeline = self.device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+            label: None,
+            layout: Some(&pipeline_layout),
+            module: &module,
+            entry_point: Some(job.entry),
+            compilation_options: Default::default(),
+            cache: None,
+        });
         if let Some(e) = caught(scopes) {
-            return Err(match self.refused(&e) { Refusal::Device(e) => Refusal::InvalidShader(e), other => other });
+            return Err(match self.refused(&e) {
+                Refusal::Device(e) => Refusal::InvalidShader(e),
+                other => other,
+            });
         }
         let prepared = Instant::now();
 
-        let scopes = [wgpu::ErrorFilter::Internal, wgpu::ErrorFilter::OutOfMemory, wgpu::ErrorFilter::Validation].map(|f| self.device.push_error_scope(f));
-        let make = |size, usage| self.device.create_buffer(&wgpu::BufferDescriptor { label: None, size, usage, mapped_at_creation: false });
-        let inputs: Vec<wgpu::Buffer> = job.inputs.iter().map(|bytes| {
-            let b = make(bytes.len() as u64, wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST);
-            self.queue.write_buffer(&b, 0, bytes);
-            b
-        }).collect();
+        let scopes = [wgpu::ErrorFilter::Internal, wgpu::ErrorFilter::OutOfMemory, wgpu::ErrorFilter::Validation]
+            .map(|f| self.device.push_error_scope(f));
+        let make = |size, usage| {
+            self.device.create_buffer(&wgpu::BufferDescriptor { label: None, size, usage, mapped_at_creation: false })
+        };
+        let inputs: Vec<wgpu::Buffer> = job
+            .inputs
+            .iter()
+            .map(|bytes| {
+                let b = make(bytes.len() as u64, wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST);
+                self.queue.write_buffer(&b, 0, bytes);
+                b
+            })
+            .collect();
         let output = make(job.output_bytes, wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC);
         let back = make(job.output_bytes, wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ);
         let index = self.queue.submit([]);
-        if let Some(e) = caught(scopes) { return Err(self.refused(&e)); }
+        if let Some(e) = caught(scopes) {
+            return Err(self.refused(&e));
+        }
         self.wait(index, until)?;
         let uploaded = Instant::now();
 
         let mut dispatch = Duration::ZERO;
         for batch in job.batches {
             let begun = Instant::now();
-            if cancel.is_cancelled() { return Err(Refusal::Cancelled); }
+            if cancel.is_cancelled() {
+                return Err(Refusal::Cancelled);
+            }
             let scope = self.device.push_error_scope(wgpu::ErrorFilter::Validation);
             let uniform = make(16, wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST);
             let words: Vec<u8> = batch.uniform.iter().flat_map(|w| w.to_le_bytes()).collect();
             self.queue.write_buffer(&uniform, 0, &words);
-            let bound: Vec<wgpu::BindGroupEntry> = [&uniform].into_iter().chain(&inputs).chain([&output]).enumerate()
-                .map(|(i, b)| wgpu::BindGroupEntry { binding: i as u32, resource: b.as_entire_binding() }).collect();
-            let group = self.device.create_bind_group(&wgpu::BindGroupDescriptor { label: None, layout: &layout, entries: &bound });
+            let bound: Vec<wgpu::BindGroupEntry> = [&uniform]
+                .into_iter()
+                .chain(&inputs)
+                .chain([&output])
+                .enumerate()
+                .map(|(i, b)| wgpu::BindGroupEntry { binding: i as u32, resource: b.as_entire_binding() })
+                .collect();
+            let group = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: None,
+                layout: &layout,
+                entries: &bound,
+            });
             let mut encoder = self.device.create_command_encoder(&Default::default());
             {
                 let mut pass = encoder.begin_compute_pass(&Default::default());
@@ -282,20 +373,28 @@ impl Engine {
                 pass.dispatch_workgroups(batch.groups[0], batch.groups[1], batch.groups[2]);
             }
             let index = self.queue.submit([encoder.finish()]);
-            if let Some(e) = pollster::block_on(scope.pop()) { return Err(self.refused(&e)); }
+            if let Some(e) = pollster::block_on(scope.pop()) {
+                return Err(self.refused(&e));
+            }
             dispatch += begun.elapsed();
             self.wait(index, until)?;
         }
         let computed = Instant::now();
-        if cancel.is_cancelled() { return Err(Refusal::Cancelled); }
+        if cancel.is_cancelled() {
+            return Err(Refusal::Cancelled);
+        }
 
         let scope = self.device.push_error_scope(wgpu::ErrorFilter::Validation);
         let mut encoder = self.device.create_command_encoder(&Default::default());
         encoder.copy_buffer_to_buffer(&output, 0, &back, 0, job.output_bytes);
         let index = self.queue.submit([encoder.finish()]);
         let (tell, told) = mpsc::channel();
-        back.map_async(wgpu::MapMode::Read, .., move |r| { let _ = tell.send(r); });
-        if let Some(e) = pollster::block_on(scope.pop()) { return Err(self.failed(e.to_string())); }
+        back.map_async(wgpu::MapMode::Read, .., move |r| {
+            let _ = tell.send(r);
+        });
+        if let Some(e) = pollster::block_on(scope.pop()) {
+            return Err(self.failed(e.to_string()));
+        }
         self.wait(index, until)?;
         match told.try_recv() {
             Ok(Ok(())) => {}
@@ -304,9 +403,21 @@ impl Engine {
         }
         let mapped = back.get_mapped_range(..).map_err(|e| self.failed(e.to_string()))?;
         let mut bytes = Vec::new();
-        bytes.try_reserve_exact(mapped.len()).map_err(|_| Refusal::OutOfMemory("this process could not get the memory for the output".into()))?;
+        bytes
+            .try_reserve_exact(mapped.len())
+            .map_err(|_| Refusal::OutOfMemory("this process could not get the memory for the output".into()))?;
         bytes.extend_from_slice(&mapped);
         let end = Instant::now();
-        Ok((bytes, Timing { prepare: prepared - start, upload: uploaded - prepared, dispatch, compute: computed - uploaded - dispatch, readback: end - computed, total: end - start }))
+        Ok((
+            bytes,
+            Timing {
+                prepare: prepared - start,
+                upload: uploaded - prepared,
+                dispatch,
+                compute: computed - uploaded - dispatch,
+                readback: end - computed,
+                total: end - start,
+            },
+        ))
     }
 }
