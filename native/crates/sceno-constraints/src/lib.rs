@@ -24,5 +24,5 @@ pub use plan::{
 };
 pub use problem::{Freedom, Goal, GoalKind, Limit, LimitKind, Move, Problem, Search, id_of, tidy};
 pub use prove::{Conflict, conflicts};
-pub use search::{Alternative, Effort, Outcome, Status, confirm, dominates, solve};
+pub use search::{Alternative, Effort, Open, Outcome, Status, confirm, dominates, solve};
 pub use way::Footprint;
