@@ -41,7 +41,13 @@ def weights(seed: int = 0, labels: int | None = None) -> dict[str, torch.Tensor]
 
 
 def model(
-    root: Path, tensors: dict[str, torch.Tensor] | None = None, *, labels: int | None = None, raw: dict[str, bytes] | None = None, **over: Any
+    root: Path,
+    tensors: dict[str, torch.Tensor] | None = None,
+    *,
+    labels: int | None = None,
+    raw: dict[str, bytes] | None = None,
+    names: dict[str, str] | None = None,
+    **over: Any,
 ) -> Permit:
     """Writes the files and gives the permit for exactly these."""
     held = {
@@ -49,11 +55,11 @@ def model(
         "tokenizer": "\n".join(WORDS).encode() + b"\n",
         "weights": save(tensors if tensors is not None else weights(labels=labels)),
     } | (raw or {})
-    names = {"config": "config.json", "tokenizer": "vocab.txt", "weights": "model.safetensors"}
+    called = {"config": "config.json", "tokenizer": "vocab.txt", "weights": "model.safetensors"} | (names or {})
     files = []
     for role, data in held.items():
-        (root / names[role]).write_bytes(data)
-        files.append(PermittedFile(names[role], role, len(data), sha256_hex(data)))  # type: ignore[arg-type]
+        (root / called[role]).write_bytes(data)
+        files.append(PermittedFile(called[role], role, len(data), sha256_hex(data)))  # type: ignore[arg-type]
     fields: dict[str, Any] = {
         "grant_sha256": "a" * 64,
         "model": "fixture/tiny-bert",

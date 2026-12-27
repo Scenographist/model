@@ -193,10 +193,10 @@ def _open(root: Path, permit: Permit, *, labels: int | None) -> _Opened:
         need(len(data) == f.bytes and sha256_hex(data) == f.sha256, "ARTIFACT_DIGEST_MISMATCH", f"the {f.role} file is not the permitted one")
         held[f.role] = data
     config = _config(held["config"])
-    words = WordPiece(held["tokenizer"])
+    words = WordPiece.read(held["tokenizer"], json=next(f.name for f in permit.files if f.role == "tokenizer").endswith(".json"))
     need(words.size == config.vocab, "TOKENIZER_REFUSED", "the vocabulary does not belong to this config")
     weights = _weights(held["weights"], expected_shapes(config, labels))
-    return _Opened(Bert(config, weights), words, weights, {f.role: f.sha256 for f in permit.files}, f"torch {torch.__version__} cpu")
+    return _Opened(Bert(config, weights), words, weights, {f.role: f.sha256 for f in permit.files}, f"torch {torch.__version__} cpu, {words.build}")
 
 
 def _identity(o: _Opened, permit: Permit, pooling: str, dimension: int, instruction: str) -> EncoderIdentity:
