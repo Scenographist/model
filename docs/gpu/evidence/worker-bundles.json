@@ -39,8 +39,8 @@
     },
     {
       "kind": "gpu",
-      "revision": "244-gpu-4",
-      "sha256": "16a380852dd78c78624ccb3a5ccf343423197a9f3a420c18b70f8a5c0f62dc22",
+      "revision": "244-gpu-5",
+      "sha256": "23047526e4996928fd19b0ae3185fcad1b963457d22ed8b8d5d0d6036621abc8",
       "bytes": 5089280,
       "files": [
         {
@@ -64,7 +64,7 @@
         {
           "path": "native/worker/sceno-job",
           "bytes": 5060672,
-          "sha256": "40f8fc6e08110b9741cda1994c2f539c59d781f89864dc8fba7f597e671b53a4",
+          "sha256": "263191864574f63d95b3be4b85493006ee137e1cffa93310c4042dcc669ce488",
           "executable": true
         }
       ]
