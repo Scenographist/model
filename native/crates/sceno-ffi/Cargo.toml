@@ -1,0 +1,17 @@
+[package]
+name = "sceno-ffi"
+description = "The only process boundary of the native crates: bounded frames on standard input and output"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "sceno-native"
+path = "src/main.rs"
+
+[dependencies]
+sceno-types.workspace = true
+
+[lints]
+workspace = true
