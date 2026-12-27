@@ -48,6 +48,19 @@ def _evaluate(root: Path, check: bool) -> dict[str, object]:
     return dict(out)
 
 
+def _rehearse(recipe: Path) -> dict[str, object]:
+    import tempfile  # noqa: PLC0415
+
+    from .canonical import parse_json  # noqa: PLC0415
+    from .data.files import frozen, write_dataset  # noqa: PLC0415
+    from .ranker.config import read_recipe  # noqa: PLC0415
+    from .ranker.train import rehearse  # noqa: PLC0415
+
+    with tempfile.TemporaryDirectory() as where:
+        write_dataset(Path(where), *frozen())
+        return dict(rehearse(Path(where), read_recipe(parse_json(recipe.read_bytes()))))
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="sceno-ml", description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -59,6 +72,8 @@ def main(argv: list[str] | None = None) -> int:
     scores = sub.add_parser("evaluate", help="run the baselines on the frozen data set")
     scores.add_argument("--root", type=Path, default=Path(), help="the repository")
     scores.add_argument("--check", action="store_true")
+    practice = sub.add_parser("rehearse", help="one epoch of forward and backward passes on random weights, without a step")
+    practice.add_argument("recipe", type=Path)
     args = parser.parse_args(argv)
     try:
         match args.command:
@@ -68,6 +83,8 @@ def main(argv: list[str] | None = None) -> int:
                 out = _smoke()
             case "evaluate":
                 out = _evaluate(args.root, args.check)
+            case "rehearse":
+                out = _rehearse(args.recipe)
             case _:
                 out = _dataset(args.root, args.check)
     except Refusal as refusal:
