@@ -125,7 +125,7 @@ def falling_touch(a: MovingSphere, b: MovingSphere, pull_a: ArrayLike, pull_b: A
     if gap(0) <= 0:
         return 0.0
     slope = np.polynomial.Polynomial([2 * p @ v, 2 * (v @ v + 2 * p @ g), 6 * v @ g, 4 * g @ g])
-    turns = [float(t.real) for t in np.atleast_1d(slope.trim().roots()) if abs(t.imag) <= 1e-7 * (1 + abs(t)) and 0 < t.real < end]
+    turns = [float(t.real) for t in np.asarray(slope.trim().roots(), dtype=np.complex128) if abs(t.imag) <= 1e-7 * (1 + abs(t)) and 0 < t.real < end]
     before = 0.0
     for t in [*sorted(turns), end]:
         if gap(t) <= 1e-12 * r * r:
