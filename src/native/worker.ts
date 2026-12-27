@@ -4,6 +4,7 @@
 // can write to a scene.
 import { type ChildProcess, spawn } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
+import { isAbsolute } from 'node:path';
 import { Refusal } from '../core/refusal.ts';
 import { describe, encodeFrame, type Frame, FrameReader, KEY_BYTES, type Tensor } from './frame.ts';
 import { type Capability, LIMITS, PROTOCOL, type Ready, type Request, type Response, responseProblem } from './protocol.ts';
@@ -64,6 +65,8 @@ export class NativeWorker {
 
   /** Starts the process and waits until it says what it is. */
   static async start(spec: WorkerSpec): Promise<NativeWorker> {
+    // A relative path could name one file for whoever checked it and another one in `cwd`.
+    if (!isAbsolute(spec.command)) throw new Refusal('WORKER_NOT_STARTED', 'the program needs an absolute path');
     const worker = new NativeWorker(spec);
     let timer: NodeJS.Timeout | undefined;
     await new Promise<void>((resolve) => {
