@@ -47,44 +47,50 @@ Five faults were put into the shader, one at a time: no interval, each of the th
 
 ## Time from call to result
 
-[The record](evidence/ray-boxes-software.json): median of 7 on 4 threads of an Intel Xeon at 2.10 GHz, with checking, packing, upload, compute, readback and the f64 work. The CPU version uses AVX-512.
+[The record](evidence/ray-boxes-software.json): 27 December 2026, median of 7 on 4 threads of an Intel Xeon at 2.10 GHz, from call to result. "Every pair" tests every box with vectors of the processor. The index is the one described below, with building it counted, on one thread.
 
-| Rays × boxes | CPU, 1 thread | CPU, 4 threads | Software device | Device against best CPU |
-| --- | ---: | ---: | ---: | ---: |
-| 100 × 200 | 0.18 ms | 0.18 ms | 0.38 ms | 0.48 |
-| 1,000 × 200 | 0.91 ms | 0.51 ms | 0.74 ms | 0.69 |
-| 10,000 × 200 | 8.13 ms | 2.23 ms | 4.64 ms | 0.48 |
-| 1,000 × 2,000 | 7.53 ms | 2.20 ms | 6.24 ms | 0.35 |
-| 10,000 × 2,000 | 76.54 ms | 19.36 ms | 32.02 ms | 0.60 |
-| 100,000 × 2,000 | 756.99 ms | 193.09 ms | 318.06 ms | 0.61 |
-| 10,000 × 20,000 | 754.69 ms | 196.04 ms | 340.86 ms | 0.57 |
+| Rays × boxes | Every pair, 1 thread | Every pair, 4 threads | Index, 1 thread | Software device | Device against best CPU |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 100 × 200 | 0.16 ms | 0.18 ms | 0.07 ms | 0.40 ms | 0.17 |
+| 1,000 × 200 | 1.09 ms | 0.53 ms | 0.52 ms | 0.85 ms | 0.61 |
+| 10,000 × 200 | 8.33 ms | 2.45 ms | 4.97 ms | 4.34 ms | 0.56 |
+| 1,000 × 2,000 | 7.82 ms | 2.18 ms | 1.51 ms | 3.96 ms | 0.38 |
+| 10,000 × 2,000 | 77 ms | 20 ms | 11 ms | 31 ms | 0.35 |
+| 100,000 × 2,000 | 755 ms | 195 ms | 103 ms | 309 ms | 0.33 |
+| 10,000 × 20,000 | 769 ms | 197 ms | 24 ms | 306 ms | 0.08 |
 
-Two further runs on 27 December gave 0.34 to 0.97 in the last column, below 1 for every size.
+A second run gave 0.08 to 0.59 in the last column, below 1 for every size.
 
-The device here is a program on the same CPU, so this says nothing about a GPU. `select.rs` keeps the work on the CPU: the device is software. On a GPU it would also have to be 1.5 times faster than the best CPU version, and that is the index below. To measure one:
+Where the device's time goes, in milliseconds:
+
+| Rays × boxes | Check | Pack | Compile | Upload | Hand over | Compute | Read back | Validate | Correct in f64 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 100 × 200 | 0.00 | 0.00 | 0.01 | 0.06 | 0.03 | 0.21 | 0.06 | 0.00 | 0.00 |
+| 10,000 × 2,000 | 0.05 | 0.14 | 0.06 | 0.30 | 0.10 | 30.35 | 0.17 | 0.18 | 0.04 |
+| 100,000 × 2,000 | 0.82 | 1.61 | 0.06 | 1.44 | 0.43 | 301.44 | 0.50 | 2.43 | 0.16 |
+| 10,000 × 20,000 | 0.18 | 0.41 | 0.06 | 0.57 | 0.61 | 302.75 | 0.19 | 0.49 | 0.51 |
+
+The shader is compiled once per engine, before these runs. "Compute" is what the host waits for, not a device clock.
+
+**What a GPU would have to do.** For 10,000 × 20,000 the best CPU version needs 24 ms, so a device has to finish in 16 ms. About 3 ms of that go to everything but computing here, which leaves some 13 ms for what takes this software device 303 ms.
+
+The device here is a program on the same CPU, so this says nothing about a GPU. `select.rs` keeps the work on the CPU: the device is software. To measure a GPU, give the times of the index too. Without them no device is chosen:
 
 ```bash
-cd native/crates/sceno-gpu && RUSTFLAGS="-C target-cpu=native" cargo run --locked --release --example bench_rays -- hardware
+cd native/crates/sceno-gpu && RUSTFLAGS="-C target-cpu=native" cargo run --locked --release --example bench_rays -- hardware index.json
 ```
 
-Without a GPU that command is refused.
+`nvidia` and `apple` ask for that maker. Without such a GPU the command is refused.
 
 ## Against the independent CPU index
 
-Another session wrote a box index in Rust for [#223](https://github.com/Scenographist/model/issues/223), with its own geometry in f64. Both were run in one program on 27 December 2026, the index at `b17a6df6` ([program](../../native/crates/sceno-gpu/evidence/compare_index.rs)).
+Another session wrote a box index in Rust for [#223](https://github.com/Scenographist/model/issues/223), with its own geometry in f64. Both were run in one program on 27 December 2026, the index at `57b89ad4` ([program](../../native/crates/sceno-gpu/evidence/compare_index.rs)).
 
 **The answers are the same.** 30,000 rays on whole numbers, with edges, corners, equal distances and flat boxes, and 121,000 rays in rooms: the same box each time and the same `t`, bit for bit.
 
-**The index is faster than testing every pair, on one thread and with building it counted:**
+**The index is the better method from about 1,000 boxes on**, on one thread and with building it counted: the table above. With 200 boxes and 10,000 rays, testing every pair on four threads is faster. This kernel is worth keeping only if a real GPU beats the better of the two, and that has to be measured.
 
-| Rays × boxes | Index, 1 thread | Every pair, 4 threads | Every pair, software device |
-| --- | ---: | ---: | ---: |
-| 1,000 × 200 | 0.47 ms | 0.52 to 0.57 ms | 0.75 to 0.90 ms |
-| 10,000 × 2,000 | 9.7 to 9.9 ms | 21 to 22 ms | 32 to 38 ms |
-| 100,000 × 2,000 | 93 to 94 ms | 201 to 203 ms | 314 to 317 ms |
-| 10,000 × 20,000 | 23 ms | 204 to 233 ms | 311 to 345 ms |
-
-Median of 7, two runs, without AVX-512. **So use the index.** This kernel is worth keeping only if a real GPU beats the index, and that has to be measured.
+The program writes the times of the index to the file that `bench_rays` reads.
 
 ## Limits
 
