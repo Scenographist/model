@@ -38,7 +38,7 @@ The service has no way to write to a scene, an account or a bill. Without the `r
 
 The exact TypeScript check of `mesh.solid` compares every pair of faces and stops at 200,000 pairs. So a mesh with more than 632 faces is refused with `MESH_TOO_LARGE` when the review is on, and `shadow` gives no evidence for it: the log says `PRESENT_REFUSED`. For larger meshes the only independent check so far is the one mesh of the benchmark, whose volume is known from a formula.
 
-The baseline answers fewer questions than the Rust kernel: it does not count vertices at equal positions or faces with three corners in line. So the kernel does more work in its time. The receipts are in `benchmarks/native/receipts`.
+The baseline answers fewer questions than the Rust kernel: it does not count vertices at equal positions or faces with three corners in line. So the kernel does more work in its time. The receipts are in `benchmarks/native/receipts`; the newest one is `2026-12-27-geometry-after-review.json`.
 
 ## Going back
 
